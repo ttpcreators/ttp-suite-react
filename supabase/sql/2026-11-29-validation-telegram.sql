@@ -28,9 +28,16 @@ begin
     -- Une proposition déposée « validée » d'office ne compte jamais comme validée.
     new.valide_par := null;
     new.valide_le := null;
+    -- Écrite depuis l'app (session) : le compte connecté, jamais une connexion du connecteur.
+    if auth.uid() is not null then
+      new.cree_par := auth.uid();
+      new.grant_id := null;
+    end if;
     return new;
   end if;
   new.outil := old.outil;
+  new.cree_par := old.cree_par;
+  new.grant_id := old.grant_id;
   if new.statut = 'valide' and old.statut is distinct from 'valide' then
     v_tg := nullif(current_setting('agent.valideur_telegram', true), '');
     -- Une session (page Agents) l'emporte toujours ; sans session (rôle service), seulement le
