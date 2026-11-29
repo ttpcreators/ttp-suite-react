@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link2, Plus, Sparkles } from "@/components/icons";
+import { Link2, Mail, Plus, Sparkles } from "@/components/icons";
 import { SelectField, Picker } from "@/components/ui/form";
 import { StatusPill } from "@/components/ui/status-pill";
 import { HelpTip } from "@/components/ui/help-tip";
@@ -12,6 +12,8 @@ import { formatEuro, parseAmount, saveAppStateKey, useAppState } from "@/lib/app
 import { collabChoices, collabLabel, linkGroups, type CollabLite, type LinkData, type LinkTable } from "@/lib/collabLinks";
 import { collabIdReady, getCollabLink, loadCollabsLite, loadLinkData, openCollab, setCollabLink } from "@/lib/collabLinksDb";
 import { requestIntent } from "@/lib/openIntent";
+import { lienDuFil, nomBoite, type CollabMail } from "@/lib/collabMails";
+import { loadCollabMails } from "@/lib/collabMailsDb";
 
 /*
  * « La collab au centre » côté interface :
@@ -184,6 +186,15 @@ export function CollabLinkedPanel({ collab, onCreateInvoice, onPrepareRecap }: {
     };
   }, [live, tick, collab.id]);
   const groups = useMemo(() => (data ? linkGroups(collab, data, (v) => fmtDayAny(v)) : null), [data, collab]);
+  // Les fils de mail reliés à la collab (par Alfred ou l'équipe) : vide tant que le SQL n'est pas lancé.
+  const [mails, setMails] = useState<CollabMail[]>([]);
+  useEffect(() => {
+    let alive = true;
+    void loadCollabMails(collab.id).then((m) => alive && setMails(m));
+    return () => {
+      alive = false;
+    };
+  }, [live, collab.id]);
   const [autoTasks, setAutoTasks] = useCollabAutoTasks();
 
   const link = async (table: LinkTable, id: string) => {
@@ -214,7 +225,7 @@ export function CollabLinkedPanel({ collab, onCreateInvoice, onPrepareRecap }: {
         <h3 className="flex items-center gap-1.5 text-[17px] font-semibold text-foreground">
           Liés à la collab
           <HelpTip title="Liés à la collab">
-            <p>Tout ce qui concerne cette collab : brief, tâches, rendez-vous, factures et gifting.</p>
+            <p>Tout ce qui concerne cette collab : brief, tâches, rendez-vous, factures, gifting et mails.</p>
             <p>« Suggéré » : même marque et même créateur, pas encore relié.</p>
           </HelpTip>
         </h3>
@@ -310,6 +321,42 @@ export function CollabLinkedPanel({ collab, onCreateInvoice, onPrepareRecap }: {
               </div>
             );
           })}
+          {mails.length > 0 && (
+            <div>
+              <div className="mb-1 flex items-baseline justify-between text-[12px] font-medium text-muted-foreground">
+                <span className="flex items-center gap-1.5">
+                  Mails
+                  <HelpTip title="Mails">
+                    <p>Les fils de mail de cette collab (brief, validation, facture), reliés par Alfred ou l'équipe.</p>
+                  </HelpTip>
+                </span>
+                <span className="tabular-nums">{mails.length}</span>
+              </div>
+              <ul className="flex flex-col gap-1">
+                {mails.map((m) => {
+                  const lien = lienDuFil(m);
+                  const contenu = (
+                    <>
+                      <Mail className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[13px] font-medium text-foreground" title={m.objet ?? ""}>{m.objet || "Sans objet"}</div>
+                        <div className="truncate text-[12px] text-muted-foreground">{[nomBoite(m.boite), fmtDayAny(m.cree_le)].filter(Boolean).join(" · ")}</div>
+                      </div>
+                    </>
+                  );
+                  return (
+                    <li key={m.id}>
+                      {lien ? (
+                        <a href={lien} className="flex min-h-11 items-center gap-2 rounded-[12px] bg-surface px-3 py-1.5 transition-colors hover:bg-rowhover">{contenu}</a>
+                      ) : (
+                        <div className="flex min-h-11 items-center gap-2 rounded-[12px] bg-surface px-3 py-1.5">{contenu}</div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
         </div>
       )}
     </div>

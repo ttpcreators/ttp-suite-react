@@ -13,6 +13,7 @@
 // avant de partir (verrou.ts, appelé par callTool).
 // ============================================================================
 
+import { deepLinkUrl, makePayload, sendTo } from "../_shared/push.ts";
 import { refusCachetOutil } from "../_shared/cachet.ts";
 import { OUTILS_EQUIPE, doublonEquipe, doublonSoiMeme, ligneActionEquipe, type LigneMail } from "../_shared/equipeClaude.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
@@ -2351,6 +2352,94 @@ const avancerCollab: Tool = {
   },
 };
 
+// ── Les mails d'une collab (table collab_mails, demande de Marc du 29 novembre 2026) ─────────
+const relierMail: Tool = {
+  name: "relier_mail",
+  title: "Relier un mail à une collab",
+  description: "Rattache un fil de mail à une collab (brief, validation, facture, échange avec la marque) : la fiche de la collab le montre dans « Mails », et mails_collab retrouve ensuite la collab d'un fil sans hésiter. À faire dès qu'un fil concerne clairement UNE collab. Relier deux fois le même fil à la même collab ne change rien.",
+  write: true,
+  inputSchema: {
+    type: "object",
+    properties: {
+      collab: { type: "string", description: "Id de la collab (outil collabs)" },
+      boite: { type: "string", description: "partnerships, talent, ou l'adresse de la boîte du créateur" },
+      fil: { type: "string", description: "Id du fil Gmail (rechercher_mails, lire_mail)" },
+      objet: { type: "string", description: "Objet du fil" },
+    },
+    required: ["collab", "boite", "fil"],
+    additionalProperties: false,
+  },
+  run: async (sb, _c, a) => {
+    const id = str(a.collab, 40);
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return fail("Id de collab invalide.");
+    const fil = str(a.fil, 64);
+    if (!/^[A-Za-z0-9]{6,64}$/.test(fil)) return fail("Id de fil invalide.");
+    const boite = str(a.boite, 200).toLowerCase();
+    if (!boite) return fail("Donne la boîte du fil.");
+    const { data: c } = await sb.from("collabs").select("brand, creator").eq("id", id).maybeSingle<{ brand: string; creator: string | null }>();
+    if (!c) return fail("Collab introuvable.");
+    const { error } = await sb.from("collab_mails").upsert({ collab_id: id, boite, fil, objet: str(a.objet, 300) || null, ajoute_par: "Alfred" }, { onConflict: "collab_id,fil", ignoreDuplicates: false });
+    if (error) return fail(/collab_mails|PGRST205|42P01/.test(`${error.code} ${error.message}`) ? "La table des mails de collab n'existe pas encore (SQL 2026-11-29-collab-mails.sql à lancer)." : `Mail non relié : ${error.message}`);
+    return ok(`✓ Fil relié à ${c.brand} × ${titleCase(c.creator ?? "")} : il apparaît dans « Mails » de la collab.\n${lienApp("collabs", id)}`);
+  },
+};
+
+const mailsCollab: Tool = {
+  name: "mails_collab",
+  title: "Les mails d'une collab, ou la collab d'un mail",
+  description: "Avec `collab` : les fils de mail reliés à cette collab. Avec `fil` : la ou les collabs auxquelles ce fil est relié (à appeler AVANT de faire avancer une collab d'après un mail, pour ne pas se tromper de créateur quand une marque en a plusieurs).",
+  inputSchema: { type: "object", properties: { collab: { type: "string" }, fil: { type: "string" } }, additionalProperties: false },
+  run: async (sb, _c, a) => {
+    const id = str(a.collab, 40);
+    const fil = str(a.fil, 64);
+    if (!id && !fil) return fail("Donne `collab` ou `fil`.");
+    let q = sb.from("collab_mails").select("collab_id, boite, fil, objet, cree_le").order("cree_le", { ascending: false }).limit(50);
+    q = id ? q.eq("collab_id", id) : q.eq("fil", fil);
+    const { data, error } = await q;
+    if (error) return fail(/collab_mails|PGRST205|42P01/.test(`${error.code} ${error.message}`) ? "La table des mails de collab n'existe pas encore." : `Lecture impossible : ${error.message}`);
+    const rows = (data as Json[] | null) ?? [];
+    if (!rows.length) return ok(id ? "Aucun mail relié à cette collab." : "Ce fil n'est relié à aucune collab : retrouve la collab avec collabs (marque, créateur), puis relier_mail.");
+    const ids = [...new Set(rows.map((r) => String(r.collab_id)))];
+    const { data: cs } = await sb.from("collabs").select("id, brand, creator, step").in("id", ids);
+    const nom = new Map(((cs as Json[] | null) ?? []).map((c) => [String(c.id), `${c.brand} × ${titleCase(String(c.creator ?? ""))} (étape ${c.step}, collab ${c.id})`]));
+    return ok(rows.map((r) => `- ${nom.get(String(r.collab_id)) ?? r.collab_id} · ${r.boite} · fil ${r.fil}${r.objet ? ` · « ${r.objet} »` : ""}`).join("\n"));
+  },
+};
+
+// Prévenir un créateur dans son espace (demande de Marc, 29 novembre 2026) : une notification
+// sur ses appareils, qui ouvre le bon onglet. Jamais de montant (écran verrouillé).
+const ONGLETS_CREATEUR: Record<string, string> = { missions: "missions", planning: "planning", taches: "todo", gains: "gains", documents: "documents", mediakit: "mediakit", idees: "ideas" };
+const prevenirCreateur: Tool = {
+  name: "prevenir_createur",
+  title: "Prévenir un créateur dans son espace",
+  description: "Envoie une notification sur le téléphone d'un créateur (espace TTP), qui ouvre l'onglet donné : à chaque étape de sa collab (« La marque a validé ta vidéo », « Publie jeudi à 18 h »). Court (140 caractères), dans SA langue (fiche_createur), jamais de montant ni d'info d'un autre créateur. En plus du WhatsApp, pas à sa place.",
+  write: true,
+  inputSchema: {
+    type: "object",
+    properties: {
+      createur: { type: "string", description: "Nom du créateur (roster)" },
+      titre: { type: "string", description: "Titre court (40 caractères), ex. « Vidéo validée »" },
+      message: { type: "string", description: "Le texte (140 caractères au plus)" },
+      onglet: { type: "string", enum: Object.keys(ONGLETS_CREATEUR), description: "Ce qui s'ouvre au toucher (défaut : missions)" },
+    },
+    required: ["createur", "titre", "message"],
+    additionalProperties: false,
+  },
+  run: async (sb, _c, a) => {
+    const found = await rosterName(sb, str(a.createur, 80));
+    if ("error" in found) return fail(found.error);
+    const message = str(a.message, 200);
+    if (!message || message.length > 140) return fail("Message vide ou de plus de 140 caractères.");
+    if (/\d[\d\s.,]*\s?(€|eur|euros?|\$|usd)\b/i.test(message)) return fail("Pas de montant dans une notification (elle s'affiche sur l'écran verrouillé).");
+    const { data: c } = await sb.from("creators").select("lang").eq("name", found.name).maybeSingle<{ lang: string | null }>();
+    const lang = c?.lang === "en" ? "en" : "fr";
+    const tab = ONGLETS_CREATEUR[str(a.onglet, 20)] ?? "missions";
+    const r = await sendTo(sb, { creator: found.name }, makePayload({ kind: "agency-activity", url: deepLinkUrl({ open: "cs-tab", tab }), lang, title: str(a.titre, 40) || "TTP", body: message, tag: `ttp-alfred-${Date.now()}` }, { capitalize: true }));
+    if (!r.total) return ok(`${titleCase(found.name)} n'a pas activé les notifications sur son téléphone : rien n'est parti. Passe par WhatsApp.`);
+    return ok(`✓ Notification envoyée à ${titleCase(found.name)} (${r.sent} appareil(s)) : « ${message} »`);
+  },
+};
+
 // ── Agents (section Agents de l'app) ────────────────────────────────────────
 type AgentRow = { id: string; slug: string; nom: string; emoji: string; role: string | null; moteur: string; consignes: string; routines: { nom: string; quand: string; consigne: string }[]; actif: boolean };
 async function findAgent(sb: SupabaseClient, key: string): Promise<AgentRow | null> {
@@ -3577,7 +3666,7 @@ const lireContrat: Tool = {
 
 export const TOOLS: Tool[] = [
   pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
-  creerTache, cocherTache, creerEvenement, creerMeet, inviterRdv, statsCollab, aliasCreateurs, brouillonMail, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
+  creerTache, cocherTache, creerEvenement, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
   mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents,
   lireBrief, resumerBrief, lireContrat,
   compta, journalActivite, corbeille, stats, bilans, checklist, postsInstagram, sourcing, baseCreateurs, disposDuMoisTool, notifications,
