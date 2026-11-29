@@ -3,7 +3,7 @@
 // Le jeton (VALIDATION_BOT_TOKEN) et le groupe (VALIDATION_CHAT_ID) sont des secrets Supabase :
 // sans eux, rien n'est posté (la proposition reste dans la page Agents, comme avant).
 // ============================================================================
-import { messageProposition } from "./validationTelegram.ts";
+import { alerteHtml, messageProposition } from "./validationTelegram.ts";
 
 const jeton = () => Deno.env.get("VALIDATION_BOT_TOKEN") ?? "";
 export const groupeValidation = () => Deno.env.get("VALIDATION_CHAT_ID") ?? "";
@@ -38,15 +38,15 @@ export async function posterProposition(a: { id: string; type: string; cible?: s
 /**
  * Une alerte du serveur pour Marc (paiement, deal signé, mail en erreur, Alfred hors ligne,
  * réservation) : dans le groupe par TTP Validation, sinon (bot pas réglé) dans la discussion
- * privée avec le bot d'Alfred, comme avant. Texte brut (aucun HTML : un nom de marque ne peut rien
- * mettre en forme). Vrai si elle est partie.
+ * privée avec le bot d'Alfred, comme avant. Titre en gras, sans emoji, tout échappé (alerteHtml).
+ * Vrai si elle est partie.
  */
 export async function envoyerAlerte(texte: string): Promise<boolean> {
-  const t = String(texte ?? "").slice(0, 3500);
+  const t = alerteHtml(String(texte ?? "").slice(0, 3500));
   if (!t.trim()) return false;
   const groupe = groupeValidation();
   if (jeton() && groupe) {
-    const r = await apiValidation("sendMessage", { chat_id: groupe, text: t, disable_web_page_preview: true });
+    const r = await apiValidation("sendMessage", { chat_id: groupe, text: t, parse_mode: "HTML", disable_web_page_preview: true });
     if (r.ok) return true;
   }
   const bot = Deno.env.get("ALFRED_BOT_TOKEN") ?? "";
@@ -56,7 +56,7 @@ export async function envoyerAlerte(texte: string): Promise<boolean> {
     const r = await fetch(`https://api.telegram.org/bot${bot}/sendMessage`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ chat_id: chat, text: t, disable_web_page_preview: true }),
+      body: JSON.stringify({ chat_id: chat, text: t, parse_mode: "HTML", disable_web_page_preview: true }),
       signal: AbortSignal.timeout(6000),
     });
     return r.ok;
