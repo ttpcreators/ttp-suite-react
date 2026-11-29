@@ -60,6 +60,7 @@ export type NotifPrefs = {
   digestBirthdays?: boolean; // résumé matin : anniversaires créateurs du jour
   digestMonthly?: boolean; // résumé matin du 1er : récap CA du mois précédent
   digestWeekly?: boolean; // résumé du lundi : tâches & évènements de la semaine
+  pushCarteVendredi?: boolean; // vendredi 17 h : push « Ce que l'agence a fait pour toi » à chaque créateur
   digestAfternoon?: boolean; // point de mi-journée (14h) : ce qu'il reste à traiter
   digestStats?: boolean; // rappel quotidien : données créateurs à mettre à jour ce mois
   emailReceivedBell?: boolean; // cloche : mail reçu sur la boîte agence
@@ -1600,6 +1601,9 @@ export function Parametres() {
             </Card>
             <Card title="Résumé de la semaine" hint="Chaque lundi à 8h, un aperçu des tâches et évènements de la semaine à venir.">
               <PrefRow label="Résumé du lundi" hint="Tâches, briefs et évènements prévus du lundi au dimanche." checked={on(prefs.digestWeekly)} onChange={(v) => setPref("digestWeekly", v)} />
+            </Card>
+            <Card title="Carte du vendredi" hint="Chaque vendredi à 17h, chaque créateur reçoit « Ce que l'agence a fait pour toi » : tâches faites qui lui sont visibles, étapes de collab, briefs et documents envoyés. Jamais de montant ni rien d'interne.">
+              <PrefRow label="Notification aux créateurs" hint="La carte reste visible dans leur Accueil du vendredi au dimanche, même si la notification est coupée." checked={on(prefs.pushCarteVendredi)} onChange={(v) => setPref("pushCarteVendredi", v)} />
             </Card>
             <Card title="Données créateurs à jour" hint="Chaque jour à 9h, tant que des créateurs ne sont pas cochés « à jour » pour le mois en cours (roster).">
               <PrefRow

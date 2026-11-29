@@ -38,6 +38,12 @@ verify_jwt = false
 [functions.daily-digest]
 verify_jwt = false
 
+# carte-vendredi : « Ce que l'agence a fait pour toi », appelée par pg_cron le vendredi avec
+# le CRON_SECRET → verify_jwt=false ; le CRON_SECRET ou le JWT (créateur, agence) est vérifié
+# dans le code.
+[functions.carte-vendredi]
+verify_jwt = false
+
 # widget : le widget iPhone (app Scriptable, sans session) → verify_jwt=false ;
 # l'auth est la clé du widget (empreinte dans le blob agence, clé widgetKey), lecture seule.
 [functions.widget]
