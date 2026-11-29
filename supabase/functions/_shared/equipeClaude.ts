@@ -121,3 +121,24 @@ export function doublonEquipe(lignes: LigneMail[], adresses: string[], fil: stri
   }
   return null;
 }
+
+/**
+ * Le même membre qui prépare deux mails différents à la même personne dans la journée (cas
+ * MakeMyMask du 27 novembre 2026 : une réponse dans le vieux fil, puis un nouveau mail, les deux
+ * partis). Rappeler l'outil avec le même objet dans le même fil met à jour le brouillon : ce n'est
+ * pas un doublon. Renvoie la ligne d'avant, ou null.
+ */
+export function doublonSoiMeme(lignes: LigneMail[], adresses: string[], fil: string, objet: string): LigneMail | null {
+  const voulues = new Set(adresses.map((x) => x.trim().toLowerCase()).filter(Boolean));
+  const o = objet.trim().toLowerCase();
+  for (const l of lignes) {
+    const a = argsDe(l.summary);
+    const leurs = String(a.a ?? "").toLowerCase().split(/[,;\s]+/).filter((x) => x.includes("@"));
+    if (!leurs.some((x) => voulues.has(x))) continue;
+    const memeFil = (a.fil ?? "") === fil;
+    const memeObjet = String(a.objet ?? "").trim().toLowerCase() === o;
+    if (memeFil && memeObjet) continue; // mise à jour du même brouillon
+    return l;
+  }
+  return null;
+}

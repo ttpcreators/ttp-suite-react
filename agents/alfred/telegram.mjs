@@ -846,6 +846,19 @@ async function telechargerReseau(lien, dir, model) {
   return v ? await decouperVideo(v, dir, model) : "aucune vidéo trouvée derrière ce lien.";
 }
 
+/**
+ * Le débit vidéo (kbit/s) pour qu'une vidéo de `duree` secondes tienne sous `octetsMax` (son AAC à
+ * 128 kbit/s compris), plafonné à 8 000 kbit/s (au delà, rien ne se voit) ; null si c'est impossible
+ * en gardant une image correcte (moins de 700 kbit/s).
+ */
+export function debitVideo(duree, octetsMax = 22 * 1024 * 1024) {
+  const d = Number(duree);
+  if (!(d > 0)) return null;
+  const total = (octetsMax * 8) / d / 1000;
+  const video = Math.min(8000, Math.floor(total - 128));
+  return video >= 700 ? video : null;
+}
+
 /** Nom d'une pièce jointe de mail copiée sur l'iMac : « 20261124-153000-Brief Nova.pdf ». */
 export function nomPieceMail(nom, quand = new Date()) {
   const id = quand.toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-");
@@ -1556,6 +1569,38 @@ async function main() {
       ? `C'est une vidéo : node telegram.mjs preparer "${rel}" te donne ses images et sa transcription.`
       : /pdf|image\//.test(r.type) ? "Lis la avec Read (un PDF de plus de 10 pages : par tranches de 20 avec pages)." : "Lis la avec Read ; un document Word ou Excel illisible : demande le PDF.";
     console.log(`Pièce jointe prête : ${rel} (${Math.ceil(statSync(dest).size / 1024)} Ko). ${quoi}`);
+    return;
+  }
+
+  // Un fichier trop lourd pour un mail (VF d'une vidéo, demande de Marc du 29 novembre 2026) : déposé
+  // dans le stockage de l'app, et un lien de téléchargement valable 30 jours à mettre dans le mail.
+  //   node telegram.mjs lien <etat/…>
+  if (mode === "lien") {
+    let src = resolve(here, String(arg ?? ""));
+    if (!src.startsWith(join(here, "etat") + sep) || !existsSync(src)) return console.log("Donne un fichier de etat/ (etat/pieces/…, etat/previews/…).");
+    const MAX = 25 * 1024 * 1024;
+    let nom = src.split(sep).pop();
+    if (statSync(src).size > MAX && VIDEO_EXT.test(nom)) {
+      // Réenregistrée en H.264 pour tenir sous 25 Mo, en gardant la meilleure qualité possible.
+      const { stdout } = await promisify(execFile)("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", src]);
+      const kbps = debitVideo(Number(stdout.trim()));
+      if (!kbps) return console.log("Vidéo trop longue pour tenir sous 25 Mo avec une image correcte : demande à Marc de l'envoyer par WeTransfer.");
+      const out = join(here, "etat", "pieces", `${nom.replace(/\.[^.]+$/, "")}-envoi.mp4`);
+      mkdirSync(dirname(out), { recursive: true });
+      await promisify(execFile)("ffmpeg", ["-v", "error", "-y", "-i", src, "-vf", "scale='min(1080,iw)':-2", "-c:v", "libx264", "-preset", "medium", "-b:v", `${kbps}k`, "-maxrate", `${Math.round(kbps * 1.3)}k`, "-bufsize", `${kbps * 2}k`, "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out], { timeout: 900_000 });
+      if (statSync(out).size > MAX) return console.log("La vidéo dépasse encore 25 Mo après compression : demande à Marc de l'envoyer par WeTransfer.");
+      src = out;
+      nom = out.split(sep).pop();
+    }
+    const taille = statSync(src).size;
+    if (taille > MAX) return console.log(`Fichier de ${Math.round(taille / 1048576)} Mo (25 Mo au plus) : demande à Marc de l'envoyer par WeTransfer.`);
+    const depot = await pont(env, { action: "lien_depot", nom, taille }, { erreurs: true });
+    if (!depot?.url) return console.log(`Dépôt refusé : ${depot?.error ?? "réponse vide"}.`);
+    const put = await fetch(depot.url, { method: "PUT", headers: { "content-type": depot.type, "x-upsert": "false" }, body: readFileSync(src), signal: AbortSignal.timeout(600_000) }).catch((e) => ({ ok: false, status: e.message }));
+    if (!put.ok) return console.log(`Envoi du fichier raté (${put.status}) : réessaie, sinon WeTransfer.`);
+    const lien = await pont(env, { action: "lien_partage", path: depot.path, nom }, { erreurs: true });
+    if (!lien?.url) return console.log(`Lien refusé : ${lien?.error ?? "réponse vide"}.`);
+    console.log(`Lien de téléchargement (valable ${lien.jours} jours, ${Math.round(taille / 1048576)} Mo) :\n${lien.url}\nMets le dans le texte du mail (« Voici la vidéo : <lien> »), sur sa propre ligne.`);
     return;
   }
 

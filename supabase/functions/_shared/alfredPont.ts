@@ -81,3 +81,17 @@ export function typePhoto(nom: string): string | null {
   const ext = String(nom).toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? "";
   return ({ jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", heic: "image/heic" } as Record<string, string>)[ext] ?? null;
 }
+
+/**
+ * Un fichier partagé par lien (demande de Marc, 29 novembre 2026 : la VF d'une vidéo, trop lourde
+ * pour un mail) : le type d'après le nom, seulement ce qu'une marque attend (vidéo, PDF, image, zip).
+ */
+export function typeLien(nom: string): string | null {
+  const ext = String(nom).toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? "";
+  return ({ mp4: "video/mp4", mov: "video/quicktime", m4v: "video/mp4", pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", zip: "application/zip" } as Record<string, string>)[ext] ?? null;
+}
+
+/** 25 Mo : la limite du stockage « documents » de l'app. */
+export const LIEN_MAX_OCTETS = 25 * 1024 * 1024;
+/** Durée de validité du lien de téléchargement : 30 jours. */
+export const LIEN_JOURS = 30;

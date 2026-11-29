@@ -287,8 +287,39 @@ const VOCAL_MAX = 10 * 60; // au delà de 10 minutes, on ne transcrit pas
 /** Nom du fichier de cache d'un vocal (un par vocal, jamais retranscrit). */
 export const cleVocal = (chemin) => String(chemin).replace(/[^0-9A-Za-z._-]+/g, "_").slice(-150) + ".txt";
 
-function transcrire(chemin) {
-  const source = join(MEDIA_DIR, chemin);
+/**
+ * Un vocal que WhatsApp Desktop n'a pas téléchargé (demande de Marc, 29 novembre 2026 : « vocaux de
+ * Léna et Candice non transcrits ») : le pont WhatsApp de l'iMac (installer-whatsapp.sh, 127.0.0.1
+ * seulement) sait le télécharger lui même. Renvoie le chemin du fichier, ou null (pas de pont,
+ * message inconnu du pont).
+ */
+function telechargerParPont(stanza, chat) {
+  if (!stanza || !chat || !/^[A-Za-z0-9]+$/.test(String(stanza)) || !JID.test(String(chat))) return null;
+  try {
+    const out = execFileSync("curl", ["-s", "--max-time", "60", "-X", "POST", "-H", "Content-Type: application/json", "-d", JSON.stringify({ message_id: String(stanza), chat_jid: String(chat) }), `${PONT}/api/download`], { encoding: "utf8", timeout: 70_000, stdio: ["ignore", "pipe", "ignore"] });
+    const r = JSON.parse(out);
+    return r?.success && r.path && existsSync(r.path) ? r.path : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Ce qui manque pour transcrire sur ce Mac (diagnostic), ou une liste vide. */
+export function manquesTranscription() {
+  const manque = [];
+  for (const outil of ["ffmpeg", "whisper-cli"]) {
+    try {
+      execFileSync("which", [outil], { stdio: "ignore" });
+    } catch {
+      manque.push(outil);
+    }
+  }
+  if (!existsSync(MODELE)) manque.push(`le modèle whisper (${MODELE})`);
+  return manque;
+}
+
+function transcrire(chemin, absolu = false) {
+  const source = absolu ? chemin : join(MEDIA_DIR, chemin);
   if (!existsSync(source)) return { raison: "pas téléchargé sur ce Mac" };
   const dir = mkdtempSync(join(tmpdir(), "alfred-vocal-"));
   try {
@@ -297,7 +328,8 @@ function transcrire(chemin) {
     const texte = out.replace(/\s+/g, " ").trim();
     return texte ? { texte } : { raison: "rien d'audible" };
   } catch {
-    return { raison: "transcription ratée" };
+    const manque = manquesTranscription();
+    return { raison: manque.length ? `transcription impossible, il manque sur l'iMac : ${manque.join(", ")}` : "transcription ratée" };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -309,9 +341,19 @@ function vocaux(rows, compteur) {
   for (const m of [...rows].reverse()) {
     if (Number(m.type) !== 3) continue;
     m.vocal = { secondes: Number(m.duree) || 0 };
+    // Pas téléchargé par WhatsApp Desktop : le pont le télécharge, s'il est installé.
+    let absolu = null;
     if (!m.fichier) {
-      m.vocal.raison = "pas téléchargé sur ce Mac";
-      continue;
+      const cleSans = m.stanza ? join(VOCAUX, cleVocal(`pont-${m.stanza}`)) : null;
+      if (cleSans && existsSync(cleSans)) {
+        m.vocal.texte = readFileSync(cleSans, "utf8").trim();
+        continue;
+      }
+      if (compteur.reste <= 0 || m.vocal.secondes > VOCAL_MAX || !(absolu = telechargerParPont(m.stanza, m.chat))) {
+        m.vocal.raison = "pas téléchargé sur ce Mac (ouvre la discussion dans WhatsApp Desktop, ou vérifie le pont WhatsApp)";
+        continue;
+      }
+      m.fichier = `pont-${m.stanza}`;
     }
     const cache = join(VOCAUX, cleVocal(m.fichier));
     if (existsSync(cache)) {
@@ -327,7 +369,7 @@ function vocaux(rows, compteur) {
       continue;
     }
     compteur.reste -= 1;
-    const r = transcrire(m.fichier);
+    const r = absolu ? transcrire(absolu, true) : transcrire(m.fichier);
     Object.assign(m.vocal, r);
     if (r.texte) {
       mkdirSync(VOCAUX, { recursive: true });
@@ -340,13 +382,14 @@ function vocaux(rows, compteur) {
 function messages(q, jid, depuis, max) {
   const apres = depuis ? `and m.ZMESSAGEDATE >= ${dateVersApple(depuis)}` : "";
   const rows = q(`select m.Z_PK as id, m.ZMESSAGEDATE as date, m.ZISFROMME as moi, m.ZMESSAGETYPE as type, m.ZTEXT as texte, i.ZTITLE as titre,
-      i.ZMEDIALOCALPATH as fichier, i.ZMOVIEDURATION as duree,
+      i.ZMEDIALOCALPATH as fichier, i.ZMOVIEDURATION as duree, m.ZSTANZAID as stanza,
       coalesce(g.ZCONTACTNAME, g.ZFIRSTNAME) as membre
     from ZWAMESSAGE m join ZWACHATSESSION s on s.Z_PK = m.ZCHATSESSION
     left join ZWAMEDIAITEM i on i.Z_PK = m.ZMEDIAITEM
     left join ZWAGROUPMEMBER g on g.Z_PK = m.ZGROUPMEMBER
     where s.ZCONTACTJID = '${jid}' ${apres}
     order by m.ZMESSAGEDATE desc limit ${max}`);
+  for (const r of rows) r.chat = jid;
   return rows.reverse();
 }
 

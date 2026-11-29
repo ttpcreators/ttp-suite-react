@@ -18,6 +18,10 @@
 //   { action: "piece_mail", boite, fil, nom } → une pièce jointe d'un mail des boîtes reliées à l'app
 //       (partnerships, talent, boîte d'un créateur) : { nom, type, contenu } en base64, 25 Mo au plus,
 //       pour qu'Alfred la lise sur l'iMac (PDF, vidéo, image) quand Marc le lui demande
+//   { action: "lien_depot", nom, taille }  → une adresse d'envoi signée (stockage « documents »,
+//       25 Mo au plus) : l'iMac y envoie le fichier lui même, sans passer par cette fonction
+//   { action: "lien_partage", path, nom }  → un lien de téléchargement valable 30 jours, à mettre
+//       dans un mail (vidéo trop lourde pour une pièce jointe, demande de Marc du 29 novembre 2026)
 //   { action: "photo", nom, contenu, cible? } → une photo téléversée sur l'app (bucket public avatars),
 //       rangée selon la cible (cibleDePhoto) : photo de profil d'un créateur ou photo de son media kit ;
 //       renvoie { url, avant } (avant : l'ancienne adresse, pour le bouton Annuler) ; 10 Mo au plus ;
@@ -28,7 +32,7 @@
 // ============================================================================
 
 import { getServiceClient, timingSafeEqualStr } from "../_shared/google.ts";
-import { cibleDePhoto, commandesGagnantes, reglagesPropres, typePhoto } from "../_shared/alfredPont.ts";
+import { LIEN_JOURS, LIEN_MAX_OCTETS, cibleDePhoto, commandesGagnantes, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
 import { attachmentFromThread } from "../ttp-mcp/gmail.ts";
 import { nomPropre, tailleBase64, typeAccepte, typeDuNom } from "../_shared/piecesJointes.ts";
 import { couper, texteSur } from "../_shared/texteSur.ts";
@@ -149,6 +153,27 @@ Deno.serve(async (req: Request) => {
       if (e) return json({ error: e.message }, 500);
     }
     return json({ ok: true, url, avant, createur: createur?.name ?? null });
+  }
+
+  // Un fichier trop lourd pour un mail : l'iMac le dépose lui même, puis demande le lien.
+  if (body.action === "lien_depot") {
+    const nom = nomPropre(String(body.nom ?? ""));
+    const type = typeLien(nom);
+    const taille = Number(body.taille) || 0;
+    if (!type) return json({ error: "vidéo (mp4, mov), PDF, image ou zip seulement" }, 400);
+    if (taille <= 0 || taille > LIEN_MAX_OCTETS) return json({ error: `fichier vide ou de plus de ${LIEN_MAX_OCTETS / 1048576} Mo` }, 400);
+    const path = `alfred/liens/${maintenant.slice(0, 10)}/${crypto.randomUUID().slice(0, 8)}-${nom.replace(/[^A-Za-z0-9._-]/g, "_")}`;
+    const { data, error } = await getServiceClient().storage.from("documents").createSignedUploadUrl(path);
+    if (error || !data) return json({ error: error?.message ?? "adresse d'envoi refusée" }, 500);
+    return json({ ok: true, path, url: data.signedUrl, type });
+  }
+  if (body.action === "lien_partage") {
+    const path = String(body.path ?? "");
+    if (!/^alfred\/liens\/\d{4}-\d{2}-\d{2}\/[A-Za-z0-9._-]+$/.test(path)) return json({ error: "chemin refusé" }, 400);
+    const nom = nomPropre(String(body.nom ?? path.split("/").pop()));
+    const { data, error } = await getServiceClient().storage.from("documents").createSignedUrl(path, LIEN_JOURS * 86400, { download: nom });
+    if (error || !data?.signedUrl) return json({ error: error?.message ?? "lien refusé (fichier pas encore arrivé ?)" }, 400);
+    return json({ ok: true, url: data.signedUrl, jours: LIEN_JOURS });
   }
 
   if (body.action !== "pouls") return json({ error: "action" }, 400);
