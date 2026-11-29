@@ -1,11 +1,14 @@
 import { X } from "@/components/icons";
 import { Spin } from "@/components/ui/loader";
 import { PlatformIcon } from "@/components/ui/platform-icon";
+import { HelpTip } from "@/components/ui/help-tip";
 import { useT } from "@/lib/i18n";
 import { MESSAGES_RAISON, type EtatConnexion, type Raison } from "@/lib/instagram";
+import { ETAPES_IG } from "@/lib/igIncitation";
 
 /**
- * Espace créatrice : bandeau Instagram. Deux cas, avec la reconnexion en un clic :
+ * Espace créateur : bandeau Instagram, prioritaire sur la carte IgIncitationCarte (plus bas).
+ * Deux cas, avec la reconnexion en un clic :
  *  • retour d'Instagram en échec (raison lue dans l'adresse ou dans ig_connexions) :
  *    ce qui s'est passé, quoi faire, « Réessayer » ;
  *  • jeton expiré, ou qui expire dans moins de 7 jours sans avoir pu être prolongé :
@@ -56,5 +59,65 @@ export function IgConnexionBanner({ etat, joursRestants, raison, busy, onRetry, 
         </button>
       )}
     </div>
+  );
+}
+
+/**
+ * Espace créateur : carte « Connecte ton Instagram », en haut de l'Accueil, pour un créateur
+ * qui n'a jamais connecté son compte (règles dans src/lib/igIncitation.ts). Ce qu'il y gagne,
+ * les 3 étapes, le même bouton que partout (igConnect), et « Plus tard » (7 jours).
+ * Jamais affichée en même temps que le bandeau des échecs ci-dessus.
+ */
+export function IgIncitationCarte({ busy, onConnect, onLater }: {
+  busy: boolean;
+  onConnect: () => void;
+  onLater: () => void;
+}) {
+  const t = useT();
+  return (
+    <section aria-label={t("Connecte ton Instagram")} className="mb-4 rounded-2xl border border-border bg-surface p-4 shadow-sm">
+      <div className="flex items-start gap-3">
+        <PlatformIcon platform="instagram" className="mt-0.5 h-5 w-5 shrink-0 text-foreground" />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[15px] font-semibold leading-snug text-foreground">{t("Connecte ton Instagram")}</h2>
+          <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">
+            {t("Tes stats arrivent toutes seules, ton media kit reste à jour et ton rapport du mois se remplit sans capture.")}
+          </p>
+          <ol className="mt-3 flex flex-col gap-1.5">
+            {ETAPES_IG.map((etape, i) => (
+              <li key={etape} className="flex items-start gap-2 text-[13px] leading-snug text-foreground">
+                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-panel text-[11px] font-semibold tabular-nums text-muted-foreground">{i + 1}</span>
+                <span className="min-w-0 pt-px">
+                  {t(etape)}
+                  {i === 0 && (
+                    <HelpTip title={t("Passer en compte professionnel")} className="ml-1.5 align-[-2px]">
+                      {t("Dans Instagram : Paramètres › Compte › Passer à un compte professionnel (Créateur). C'est gratuit.")}
+                    </HelpTip>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-3.5 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onConnect}
+              disabled={busy}
+              className="flex min-h-11 items-center gap-1.5 rounded-full bg-foreground px-4 text-[13px] font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50"
+            >
+              {busy ? <Spin size={14} /> : <PlatformIcon platform="instagram" className="h-3.5 w-3.5" />}
+              {t("Connecter mon Instagram")}
+            </button>
+            <button
+              type="button"
+              onClick={onLater}
+              className="min-h-11 rounded-full px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
+            >
+              {t("Plus tard")}
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
