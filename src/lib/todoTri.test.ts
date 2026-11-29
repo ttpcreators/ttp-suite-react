@@ -4,6 +4,7 @@ import {
   JOURS_SANS_REPONSE,
   aTrier,
   activiteDepuisEcheance,
+  autreTacheDansFiche,
   dateReport,
   doneByClassee,
   estClassee,
@@ -12,9 +13,11 @@ import {
   gesteTri,
   joursDeRetard,
   joursEntre,
+  ouvrirTache,
   plusJours,
   relanceSansReponse,
   relancesSansReponse,
+  vueAAfficher,
   type TriTodo,
 } from "./todoTri";
 
@@ -204,5 +207,50 @@ describe("gesteTri", () => {
     expect(gesteTri({ key: "f", altKey: true })).toBeNull();
     expect(gesteTri({ key: "F", shiftKey: true })).toBeNull();
     expect(gesteTri({ key: "f", repeat: true })).toBeNull();
+  });
+});
+
+describe("vue pendant le tri", () => {
+  it("montre le tri en liste sans changer le mode mémorisé", () => {
+    expect(vueAAfficher(true, "colonnes")).toBe("liste");
+    expect(vueAAfficher(true, "liste")).toBe("liste");
+    // À la sortie du tri, la vue Colonnes choisie revient.
+    expect(vueAAfficher(false, "colonnes")).toBe("colonnes");
+    expect(vueAAfficher(false, "liste")).toBe("liste");
+  });
+});
+
+describe("ouvrirTache", () => {
+  it("ferme le tri quand la tâche vient d'un lien (notification, Alfred, « À corriger »)", () => {
+    // Ordinateur, vue liste : la fiche de droite montre la tâche du lien, pas celle du tri.
+    expect(ouvrirTache("lien", { triOuvert: true, vue: "liste", ordinateur: true })).toEqual({ triOuvert: false, feuille: false });
+    // Ordinateur, vue Colonnes mémorisée : on retrouve les colonnes, la tâche s'ouvre en feuille.
+    expect(ouvrirTache("lien", { triOuvert: true, vue: "colonnes", ordinateur: true })).toEqual({ triOuvert: false, feuille: true });
+    // Téléphone : feuille.
+    expect(ouvrirTache("lien", { triOuvert: true, vue: "liste", ordinateur: false })).toEqual({ triOuvert: false, feuille: true });
+  });
+
+  it("laisse le tri ouvert pour « Fiche » du tri sur téléphone", () => {
+    expect(ouvrirTache("ecran", { triOuvert: true, vue: "liste", ordinateur: false })).toEqual({ triOuvert: true, feuille: true });
+    expect(ouvrirTache("ecran", { triOuvert: true, vue: "colonnes", ordinateur: false })).toEqual({ triOuvert: true, feuille: true });
+  });
+
+  it("ouvre une ligne comme avant hors du tri", () => {
+    expect(ouvrirTache("ecran", { triOuvert: false, vue: "liste", ordinateur: true })).toEqual({ triOuvert: false, feuille: false });
+    expect(ouvrirTache("ecran", { triOuvert: false, vue: "colonnes", ordinateur: true })).toEqual({ triOuvert: false, feuille: true });
+    expect(ouvrirTache("lien", { triOuvert: false, vue: "liste", ordinateur: true })).toEqual({ triOuvert: false, feuille: false });
+  });
+});
+
+describe("autreTacheDansFiche", () => {
+  it("vide les brouillons quand la fiche passe à une autre tâche (le tri avance)", () => {
+    expect(autreTacheDansFiche("a", "b")).toBe(true);
+  });
+
+  it("garde les brouillons pour la même tâche, fiche refermée ou première ouverture", () => {
+    expect(autreTacheDansFiche("a", "a")).toBe(false);
+    expect(autreTacheDansFiche("a", null)).toBe(false); // feuille refermée : on garde le texte
+    expect(autreTacheDansFiche(null, "a")).toBe(false); // rien d'affiché avant
+    expect(autreTacheDansFiche(null, null)).toBe(false);
   });
 });

@@ -188,3 +188,35 @@ export function gesteTri(e: { key: string; shiftKey?: boolean; ctrlKey?: boolean
     default: return null;
   }
 }
+
+/** Mode de vue de la page To-do (mémorisé sur l'appareil). */
+export type VueTodo = "liste" | "colonnes";
+
+/**
+ * Vue affichée : le tri se montre en liste (fiche à droite sur ordinateur) sans toucher au mode
+ * mémorisé, pour que « Colonnes » revienne à la sortie du tri.
+ */
+export const vueAAfficher = (triOuvert: boolean, vue: VueTodo): VueTodo => (triOuvert ? "liste" : vue);
+
+/**
+ * Ouvrir une tâche. Depuis un lien (notification, Alfred, « À corriger ») : le tri se ferme,
+ * sinon la fiche resterait sur la tâche du tri. Depuis l'écran (une ligne, « Fiche » du tri sur
+ * téléphone) : le tri reste ouvert. `feuille` : la fiche s'ouvre en feuille (téléphone, ou vue
+ * Colonnes) et pas dans le panneau de droite.
+ */
+export function ouvrirTache(
+  origine: "lien" | "ecran",
+  e: { triOuvert: boolean; vue: VueTodo; ordinateur: boolean },
+): { triOuvert: boolean; feuille: boolean } {
+  const triOuvert = origine === "lien" ? false : e.triOuvert;
+  return { triOuvert, feuille: !e.ordinateur || vueAAfficher(triOuvert, e.vue) === "colonnes" };
+}
+
+/**
+ * Brouillons de la fiche (« Où en es-tu ? », « Ajouter une sous-tâche… ») : à vider quand la
+ * fiche montre une autre tâche que la dernière affichée (le tri avance, un lien en ouvre une),
+ * sinon le texte en cours partirait sur la mauvaise tâche. Fiche refermée (null) : on garde le
+ * texte, et rouvrir la même tâche le retrouve.
+ */
+export const autreTacheDansFiche = (derniere: string | null, affichee: string | null): boolean =>
+  affichee !== null && derniere !== null && affichee !== derniere;

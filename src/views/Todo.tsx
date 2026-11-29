@@ -68,7 +68,7 @@ import { DoneCircle, InfoRow } from "@/components/todo-parts";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { haptic } from "@/lib/haptics";
 import { TodoTri } from "@/components/todo-tri";
-import { aTrier, dateReport, estClassee, faitParSansMarque, relancesSansReponse } from "@/lib/todoTri";
+import { aTrier, autreTacheDansFiche, dateReport, estClassee, faitParSansMarque, ouvrirTache, relancesSansReponse, vueAAfficher } from "@/lib/todoTri";
 
 type Priority = "haute" | "moyenne" | "basse";
 type Source = "agency" | "creator";
@@ -279,7 +279,8 @@ export function Todo() {
   });
   // Repères « nouveau » : tâches sur lesquelles un créateur a écrit (activity_events).
   const activity = useActivityEvents("agency");
-  // Notification « du nouveau sur une tâche » : ouvre la fiche de la tâche.
+  // Lien vers une tâche (notification, Alfred, « À corriger ») : ouvre sa fiche, en fermant le
+  // tri s'il est ouvert (`ouvrirDepuisLien`, plus bas).
   const pickRef = useRef<(id: string) => void>(() => {});
   useIntent("todo:open", (id) => {
     if (id) pickRef.current(id);
@@ -563,6 +564,8 @@ export function Todo() {
   // Les tâches ouvertes en retard, une par une. « Passer » la met de côté le temps du tri.
   const [triOpen, setTriOpen] = useState(false);
   const [triPassees, setTriPassees] = useState<string[]>([]);
+  // Le tri s'affiche en liste sans écrire le mode mémorisé : « Colonnes » revient à la sortie.
+  const vueAffichee = vueAAfficher(triOpen, viewMode);
   /**
    * « Classer » : faite comme avec « Fait » (status, done, done_at), le repère « classée sans
    * suite » dans le « fait par ». Pour le créateur, rien ne change par rapport à « Fait » : même
@@ -882,7 +885,6 @@ export function Todo() {
   const triCourante = triListe.find((r) => !triPassees.includes(r.id)) ?? null;
   const triRelances = relancesSansReponse(scoped, today, (id) => activity.keys.has(`todo:${id}`));
   const ouvrirTri = () => {
-    setViewMode("liste");
     setTriPassees([]);
     setTriOpen(true);
   };
@@ -930,7 +932,7 @@ export function Todo() {
     terminees: scoped.filter((r) => r.done).length,
   };
   const activeKpi: KpiId | null =
-    viewMode !== "liste"
+    vueAffichee !== "liste"
       ? null
       : todoFilter === "retard" && priorityFilter == null
         ? "retard"
@@ -964,7 +966,7 @@ export function Todo() {
     const names = todoCreators(row);
     return { names, short: names.length ? creatorsLabel(names) : "Agence", full: names.length ? joinNames(names) : "Agence" };
   };
-  const showInspector = isDesktop && viewMode === "liste" && rows !== null && rows.length > 0;
+  const showInspector = isDesktop && vueAffichee === "liste" && rows !== null && rows.length > 0;
   const asideRef = useRef<HTMLElement>(null);
   useFitViewport(asideRef, showInspector);
   // La tâche choisie reste affichée tant qu'elle existe, même si un filtre mémorisé la cache
@@ -973,17 +975,34 @@ export function Todo() {
   // Pendant le tri, la fiche montre la tâche à trier.
   const inspected =
     (triOpen && triCourante) || ordered.find((r) => r.id === selId) || (selId ? (rows ?? []).find((r) => r.id === selId) : undefined) || ordered[0] || null;
-  const sheetRow = sheetOpen && (!isDesktop || viewMode === "colonnes") ? (rows ?? []).find((r) => r.id === selId) ?? null : null;
-  const pick = (id: string) => {
+  const sheetRow = sheetOpen && (!isDesktop || vueAffichee === "colonnes") ? (rows ?? []).find((r) => r.id === selId) ?? null : null;
+  // Brouillons de la fiche (« Où en es-tu ? », sous-tâche) liés à la tâche affichée : vidés quand
+  // elle change (le tri avance, un lien en ouvre une), sinon ils partiraient sur la mauvaise tâche.
+  const ficheId = sheetRow?.id ?? (showInspector ? inspected?.id ?? null : null);
+  const derniereFiche = useRef<string | null>(null);
+  useEffect(() => {
+    if (autreTacheDansFiche(derniereFiche.current, ficheId)) {
+      setSubInput("");
+      setPointInput("");
+    }
+    if (ficheId !== null) derniereFiche.current = ficheId;
+  }, [ficheId]);
+  // Ouvrir une tâche : depuis l'écran (ligne, « Fiche » du tri sur téléphone) le tri reste
+  // ouvert ; depuis un lien il se ferme, sinon la fiche resterait sur la tâche du tri.
+  const ouvrir = (id: string, origine: "lien" | "ecran") => {
+    const o = ouvrirTache(origine, { triOuvert: triOpen, vue: viewMode, ordinateur: isDesktop });
+    if (triOpen && !o.triOuvert) setTriOpen(false);
     if (id !== selId) {
       setSubInput("");
       setPointInput("");
     }
     setSelId(id);
-    if (!isDesktop || viewMode === "colonnes") setSheetOpen(true);
+    if (o.feuille) setSheetOpen(true);
     void markActivityRead("todo", id);
   };
-  pickRef.current = pick;
+  const pick = (id: string) => ouvrir(id, "ecran");
+  const ouvrirDepuisLien = (id: string) => ouvrir(id, "lien");
+  pickRef.current = ouvrirDepuisLien;
   const closeSheet = () => {
     setSheetOpen(false);
     setEditingId(null);
@@ -1676,7 +1695,7 @@ export function Todo() {
         onQuitter={() => setTriOpen(false)}
       />
     );
-  } else if (viewMode === "colonnes") {
+  } else if (vueAffichee === "colonnes") {
     content = renderColumns();
   } else if (query.trim() && filtered.length === 0) {
     content = <div className="rounded-[20px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">Aucun résultat pour « {query} »</div>;
@@ -1707,9 +1726,9 @@ export function Todo() {
             (creatorFilter != null ? 1 : 0) +
             (priorityFilter != null ? 1 : 0) +
             // Le filtre de statut n'existe (et ne s'applique) qu'en vue liste.
-            (viewMode === "liste" && todoFilter !== "encours" ? 1 : 0);
+            (vueAffichee === "liste" && todoFilter !== "encours" ? 1 : 0);
           const groups: FilterGroup[] = [
-            ...(viewMode === "liste"
+            ...(vueAffichee === "liste"
               ? [{
                   id: "statut",
                   label: "Statut",
@@ -1780,7 +1799,7 @@ export function Todo() {
             { value: "liste", label: "Liste", icon: <List className="h-3.5 w-3.5" />, hideLabel: "mobile" },
             { value: "colonnes", label: "Colonnes", icon: <Columns3 className="h-3.5 w-3.5" />, hideLabel: "mobile" },
           ]}
-          value={viewMode}
+          value={vueAffichee}
           onValueChange={(v) => {
             setTriOpen(false);
             setViewMode(v as "liste" | "colonnes");
