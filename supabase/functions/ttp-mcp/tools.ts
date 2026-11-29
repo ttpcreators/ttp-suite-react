@@ -593,7 +593,7 @@ const controleDonnees: Tool = {
   name: "controle_donnees",
   title: "Contrôle qualité des données",
   description:
-    "Les incohérences des données de TTP Suite, comme la section « À corriger » de la page Aujourd'hui : facture en brouillon échue, collab publiée depuis plus de 14 jours sans facture, facture payée ou créateur payé alors que la collab n'a pas suivi (et facture payée avant la publication, souvent un acompte), créateur absent du roster, prospect resté ouvert alors que la collab existe, cachet illisible, lien de brief cassé, tâche cochée pas « Fait », fiche créateur incomplète, étiquettes de contacts libres, droits d'utilisation qui expirent dans 30 jours (proposer une prolongation) ou expirés depuis moins de 90 jours (vérifier si la pub tourne encore). Chaque ligne : gravité, titre, détail, correction sûre s'il y en a une, lien « Voir les pubs Meta » pour un droit de type publicité, si elle demande une décision de Marc, lien et id [controle …]. Les problèmes masqués (« Ignorer ») sont retirés. Lecture seule. Les règles d'argent sont réservées aux fondateurs.",
+    "Les incohérences des données de TTP Suite, comme la section « À corriger » de la page Aujourd'hui : facture en brouillon échue, collab publiée depuis plus de 14 jours sans facture, facture payée ou créateur payé alors que la collab n'a pas suivi (et facture payée avant la publication, souvent un acompte), créateur absent du roster, prospect resté ouvert alors que la collab existe, cachet illisible, lien de brief cassé, tâche cochée pas « Fait », fiche créateur incomplète, étiquettes de contacts libres, droits d'utilisation qui expirent dans 30 jours (proposer une prolongation) ou expirés depuis moins de 90 jours (vérifier si la pub tourne encore). Et ce que voit chaque créateur, à signaler avant qu'il tombe dessus : nom de créateur écrit dans une idée, facture, tâche, brief ou collab qui ne correspond exactement à aucun compte (casse, accent : il ne voit pas l'élément), tâche de l'agence visible par un créateur qui cite un autre créateur du roster ou contient une adresse mail, un montant ou un taux de commission (relire la tâche ; ne rien masquer ni corriger soi même), pastille « nouveau » non lue sur une tâche, idée ou brief fait, fermé, supprimé ou devenu interne, collab en cours pas encore publiée sans changement d'étape depuis plus de 14 jours. Chaque ligne : gravité, titre, détail, correction sûre s'il y en a une, lien « Voir les pubs Meta » pour un droit de type publicité, si elle demande une décision de Marc, lien et id [controle …]. Les problèmes masqués (« Ignorer ») sont retirés. Lecture seule. Les règles d'argent sont réservées aux fondateurs.",
   inputSchema: { type: "object", properties: { inclure_ignores: { type: "boolean", description: "true : aussi les problèmes masqués dans l'app" } }, additionalProperties: false },
   run: async (sb, ctx, a) => {
     const today = isoDay();
@@ -603,15 +603,22 @@ const controleDonnees: Tool = {
       if (r.error) r = await sb.from(table).select("*").limit(20000);
       return r.error ? null : ((r.data as unknown as Json[] | null) ?? []);
     };
-    const [collabs, collabSteps, invoices, creators, briefs, prospects, todos, contacts] = await Promise.all([
+    const [collabs, collabSteps, invoices, creators, briefs, prospects, todos, contacts, idees, comptes, reperes] = await Promise.all([
       read("collabs", "id, brand, creator, step, status, brief_id, cachet, created_at"),
       read("collab_steps", "collab_id, step, reached_at"),
       ctx.founder ? read("invoices", "id, ref, party, amount, date, status, creator, collab_id, paid_at") : Promise.resolve(null),
       read("creators", "name, status, email, email_pro, phone, photo_url, platform"),
-      read("briefs", "id"),
+      read("briefs", "id, brand, creator, status"),
       read("prospects", "id, brand, stage, creator, collab_id, proposal, created_at"),
-      read("todos", "id, text, done, status"),
+      // Visibilité et texte des tâches : règles « ce que voit chaque créateur » (_shared/controleCreateurs.ts).
+      read("todos", "id, text, done, status, creator, creators, source, visible_createur, descr, progress, subtasks"),
       read("contacts", "id, tag"),
+      read("ideas", "id, text, creator, status"),
+      sb.from("profiles").select("creator_name").eq("role", "creator").not("creator_name", "is", null).limit(1000)
+        .then((r) => (r.error ? null : ((r.data ?? []) as { creator_name: string | null }[]).map((p) => p.creator_name ?? "").filter(Boolean))),
+      // Pastilles « nouveau » non lues des créateurs (mails exclus : pas d'état à vérifier).
+      sb.from("activity_events").select("id, creator, object_type, object_id, object_title, updated_at").eq("target", "creator").is("read_at", null).in("object_type", ["todo", "idea", "brief"]).limit(1000)
+        .then((r) => (r.error ? null : ((r.data ?? []) as unknown as Json[]))),
     ]);
     const st = await appState(sb).catch(() => null);
     const input = {
@@ -624,6 +631,9 @@ const controleDonnees: Tool = {
       prospects,
       todos,
       contacts,
+      idees,
+      comptes,
+      reperes,
       payouts: ctx.founder && st ? ((st.creatorPayouts ?? {}) as Record<string, unknown>) : null,
       cashModes: st ? ((st.collabCashMode ?? {}) as Record<string, string>) : null,
       contractHistory: st ? (st.contractHistory ?? []) : null,
@@ -631,7 +641,7 @@ const controleDonnees: Tool = {
     } as unknown as ControleInput;
     const all = controler(input);
     const list = a.inclure_ignores === true ? all : sansIgnores(all, lireIgnores(st?.[IGNORES_KEY]));
-    const nonLu = [collabs ? null : "collabs", creators ? null : "roster", briefs ? null : "briefs", prospects ? null : "prospects", todos ? null : "tâches", contacts ? null : "contacts", st ? null : "blob", ctx.founder && !invoices ? "factures" : null].filter(Boolean);
+    const nonLu = [collabs ? null : "collabs", creators ? null : "roster", briefs ? null : "briefs", prospects ? null : "prospects", todos ? null : "tâches", contacts ? null : "contacts", idees ? null : "idées", comptes ? null : "comptes créateurs", reperes ? null : "pastilles", st ? null : "blob", ctx.founder && !invoices ? "factures" : null].filter(Boolean);
     const decisions = list.filter((p) => p.decision).length;
     return ok([
       `# Contrôle des données du ${frDay(today)} · ${list.length} problème(s), dont ${decisions} à décider par Marc`,

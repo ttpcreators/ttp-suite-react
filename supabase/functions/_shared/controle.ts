@@ -18,6 +18,10 @@ import { foldName } from "./exclusivites.ts";
 import { estPublicite, etatDroit, lienPubsMeta, lireDroits } from "./alfredSuivi.ts";
 import { reversementRows, type Detail, type Payout } from "./reversements.ts";
 import { depotsEnAttente, joursDepuis, type Depot } from "./depots.ts";
+import {
+  JOURS_MISSION_FIGEE, compteSortes, difference, ditIndiscretions, elementsNommes, missionsFigees, nomsSansCompte, pastillesMortes, tachesIndiscretes,
+  type CcIdee, type CcRepere, type CcTodo,
+} from "./controleCreateurs.ts";
 
 export type Gravite = "haute" | "moyenne" | "basse";
 
@@ -39,7 +43,11 @@ export type RegleId =
   | "kit_incomplet"
   | "etiquettes_contacts"
   | "droits_expirent"
-  | "droits_expires";
+  | "droits_expires"
+  | "nom_sans_compte"
+  | "tache_indiscrete"
+  | "pastille_morte"
+  | "mission_figee";
 
 /** Où ouvrir l'élément dans l'app : une page (`vue`), l'objet visé, un créateur, une recherche. */
 export type Lien = { vue: string; item?: string; createur?: string; recherche?: string };
@@ -112,7 +120,12 @@ export type CtrlProspect = {
   proposal?: { creator?: string | null } | null;
   created_at?: string | null;
 };
-export type CtrlTodo = { id: string; text: string | null; done: boolean | null; status?: string | null };
+/** Tâche : les colonnes de visibilité et de texte (creator, creators, source, visible_createur,
+ *  descr, progress, subtasks) servent aux règles « ce que voit chaque créateur ». */
+export type CtrlTodo = CcTodo & { status?: string | null };
+export type CtrlIdee = CcIdee;
+export type CtrlRepere = CcRepere;
+export type CtrlBrief = { id: string; brand?: string | null; creator?: string | null; status?: string | null };
 export type CtrlContact = { id: string; tag?: string | null };
 
 export type ControleInput = {
@@ -123,7 +136,7 @@ export type ControleInput = {
   /** null : pas lues (membre de l'équipe) : les règles d'argent sont sautées. */
   invoices: CtrlInvoice[] | null;
   creators: CtrlCreator[] | null;
-  briefs: { id: string }[] | null;
+  briefs: CtrlBrief[] | null;
   prospects: CtrlProspect[] | null;
   todos: CtrlTodo[] | null;
   contacts: CtrlContact[] | null;
@@ -147,6 +160,13 @@ export type ControleInput = {
   depots?: Depot[] | null;
   /** Ids des documents dont le repère agence « document » n'est pas lu (SQL 2026-11-27). */
   depotsNonLus?: string[] | null;
+  /** Noms des comptes créateurs (`profiles.creator_name`, rôle creator) ; null ou absent : pas lus
+   *  (règle « nom sans compte » sautée, lecteurs d'une tâche = ses noms). */
+  comptes?: string[] | null;
+  /** Idées (`ideas` : id, text, creator, status) ; null ou absent : pas lues. */
+  idees?: CtrlIdee[] | null;
+  /** Pastilles « nouveau » non lues des créateurs (`activity_events`, target creator) ; null ou absent : pas lues. */
+  reperes?: CtrlRepere[] | null;
 };
 
 // ── Réglages ─────────────────────────────────────────────────────────────────
@@ -191,6 +211,10 @@ const ORDRE_REGLE: RegleId[] = [
   "tache_cochee",
   "fiche_incomplete",
   "kit_incomplet",
+  "tache_indiscrete",
+  "nom_sans_compte",
+  "pastille_morte",
+  "mission_figee",
   "paiement_avant_publication",
   "etiquettes_contacts",
 ];
@@ -797,7 +821,130 @@ export function controler(input: ControleInput): Probleme[] {
     }
   }
 
+  // 16 à 19. « Ce que voit chaque créateur » (_shared/controleCreateurs.ts) : signaler avant
+  // qu'un créateur tombe dessus. Rien n'est masqué ni corrigé tout seul (décision du 29/11).
+  const prenomDe = (n: string | null | undefined) => titleCase(txt(n)).split(" ")[0] || "le créateur";
+
+  // 16. Nom écrit qui ne correspond exactement à aucun compte : le créateur ne voit pas l'élément.
+  if (input.comptes) {
+    const elements = elementsNommes({ idees: input.idees, factures: input.invoices, todos: input.todos, briefs: input.briefs, collabs });
+    for (const g of nomsSansCompte(elements, input.comptes)) {
+      const premier = g.elements[0];
+      const lien: Lien =
+        premier.sorte === "collab" ? { vue: "collabs", item: premier.id }
+        : premier.sorte === "tache" ? { vue: "todo", item: premier.id }
+        : premier.sorte === "brief" ? { vue: "briefs", item: premier.id }
+        : premier.sorte === "idee" ? { vue: "ideas", item: premier.id }
+        : { vue: "facturation", recherche: premier.titre || undefined };
+      const exemples = g.elements.slice(0, 3).map((e) => `« ${court(e.titre || "sans titre", 40)} »`).join(", ");
+      add({
+        id: `nom_sans_compte:${foldName(g.compte).replace(/[^a-z0-9]+/g, "-")}:${codeCourt(g.ecrit)}`,
+        regle: "nom_sans_compte",
+        gravite: "haute",
+        titre: `Nom mal écrit, ${prenomDe(g.compte)} ne voit pas`,
+        detail: `« ${g.ecrit} » est écrit dans ${compteSortes(g.elements)} (${exemples}${g.elements.length > 3 ? "…" : ""}), mais le compte s'appelle « ${g.compte} » (différence : ${difference(g.ecrit, g.compte)}). La base compare les noms à l'identique : ${prenomDe(g.compte)} ne voit pas ces éléments dans son espace. Réécrire le nom comme le compte.`,
+        lien,
+        correction: null,
+        decision: false,
+      });
+    }
+  }
+
+  // 17. Tâche de l'agence visible par un créateur qui cite un autre créateur, une adresse mail,
+  // un montant ou un taux de commission. Les tâches d'Alfred restent visibles (décision de Marc) :
+  // la ligne dit quoi relire, sans recopier la valeur trouvée.
+  // Une ligne par tâche ouverte ; les tâches faites (encore lisibles dans son espace) sont
+  // regroupées en une ligne par créateur, pour ne pas noyer la liste.
+  if (input.todos && input.creators) {
+    const faites = new Map<string, { nom: string; n: number; premier: string }>();
+    for (const x of tachesIndiscretes(input.todos, input.creators.map((c) => c.name), input.comptes ?? null)) {
+      if (x.todo.done === true) {
+        for (const nom of x.lecteurs) {
+          const k = foldName(nom);
+          const g = faites.get(k) ?? { nom, n: 0, premier: x.todo.id };
+          g.n += 1;
+          faites.set(k, g);
+        }
+        continue;
+      }
+      const grave = x.trouve.includes("autre_createur") || x.trouve.includes("commission");
+      add({
+        id: `tache_indiscrete:${x.todo.id}`,
+        regle: "tache_indiscrete",
+        gravite: grave ? "haute" : "moyenne",
+        titre: `Tâche visible par ${x.lecteurs.map(prenomDe).join(", ")} à relire`,
+        detail: `« ${court(txt(x.todo.text) || "sans titre", 60)} » est visible dans l'espace de ${x.lecteurs.map((n) => titleCase(n)).join(", ")} et contient ${ditIndiscretions(x, titleCase)}. La relire : retirer ce passage, ou décocher « Visible par le créateur ».`,
+        lien: { vue: "todo", item: x.todo.id },
+        correction: null,
+        decision: false,
+      });
+    }
+    for (const [k, g] of faites) {
+      add({
+        id: `tache_indiscrete:faites:${k.replace(/[^a-z0-9]+/g, "-")}`,
+        regle: "tache_indiscrete",
+        gravite: "basse",
+        titre: `${g.n} tâche${g.n > 1 ? "s" : ""} faite${g.n > 1 ? "s" : ""} à relire : ${prenomDe(g.nom)}`,
+        detail: `${g.n} tâche${g.n > 1 ? "s" : ""} faite${g.n > 1 ? "s" : ""} de l'agence, encore lisible${g.n > 1 ? "s" : ""} dans l'espace de ${titleCase(g.nom)}, cite${g.n > 1 ? "nt" : ""} un autre créateur ou contien${g.n > 1 ? "nent" : "t"} une adresse mail, un montant ou un taux de commission. Les relire, ou décocher « Visible par le créateur ».`,
+        lien: { vue: "todo", item: g.premier },
+        correction: null,
+        decision: false,
+      });
+    }
+  }
+
+  // 18. Pastille « nouveau » non lue qui pointe vers un élément fait, fermé, supprimé ou interne.
+  if (input.reperes) {
+    const SORTE: Record<string, string> = { todo: "tâche", idea: "idée", brief: "brief" };
+    const CAUSE: Record<string, string> = { supprime: "supprimé", fait: "fait", publiee: "publié", termine: "terminé", interne: "devenu interne" };
+    for (const m of pastillesMortes(input.reperes, { todos: input.todos, idees: input.idees, briefs: input.briefs })) {
+      const r = m.repere;
+      const quoi = SORTE[r.object_type] ?? r.object_type;
+      const lien: Lien =
+        m.cause === "supprime" ? { vue: "corbeille" }
+        : r.object_type === "todo" ? { vue: "todo", item: r.object_id }
+        : r.object_type === "brief" ? { vue: "briefs", item: r.object_id }
+        : { vue: "ideas", item: r.object_id };
+      add({
+        id: `pastille_morte:${r.id}`,
+        regle: "pastille_morte",
+        gravite: "basse",
+        titre: `Pastille sur un élément ${CAUSE[m.cause]} : ${prenomDe(r.creator)}`,
+        detail: `${titleCase(txt(r.creator)) || "Un créateur"} a une pastille « nouveau » non lue${r.updated_at ? ` depuis le ${jourCourt(txt(r.updated_at).slice(0, 10))}` : ""} sur ${quoi === "idée" || quoi === "tâche" ? "une" : "un"} ${quoi}${txt(r.object_title) ? ` « ${court(txt(r.object_title), 50)} »` : ""}, ${CAUSE[m.cause]} depuis. Il peut l'ouvrir et ne rien trouver : vérifier l'élément, la pastille part quand il l'ouvre.`,
+        lien,
+        correction: null,
+        decision: false,
+      });
+    }
+  }
+
+  // 19. Mission figée : collab en cours, pas encore publiée, sans changement d'étape depuis plus
+  // de 14 jours. L'espace du créateur affiche toujours la même étape. Après la publication, les
+  // règles d'argent suivent.
+  if (input.collabSteps) {
+    for (const f of missionsFigees(collabs, input.collabSteps, today, JOURS_MISSION_FIGEE)) {
+      const c = f.collab as CtrlCollab;
+      add({
+        id: `mission_figee:${c.id}`,
+        regle: "mission_figee",
+        gravite: "moyenne",
+        titre: `Étape figée depuis ${f.jours} j : ${nomCollab(c)}`,
+        detail: `La collab ${nomCollab(c)} est à l'étape ${Number(c.step) || 0} depuis le ${jourCourt(f.depuis)}, sans changement : l'espace de ${prenomDe(c.creator)} affiche toujours cette étape. Avancer la collab si elle a bougé, sinon relancer.`,
+        lien: collabLien(c),
+        correction: null,
+        decision: false,
+      });
+    }
+  }
+
   return out.sort((a, b) => ORDRE_GRAVITE[a.gravite] - ORDRE_GRAVITE[b.gravite] || ORDRE_REGLE.indexOf(a.regle) - ORDRE_REGLE.indexOf(b.regle));
+}
+
+/** Code court et stable d'un texte (id d'un problème qui dépend d'une écriture exacte). */
+function codeCourt(s: string): string {
+  let h = 5381;
+  for (const ch of s) h = ((h * 33) ^ ch.codePointAt(0)!) >>> 0;
+  return h.toString(36);
 }
 
 // ── Problèmes masqués (« Ignorer ») ──────────────────────────────────────────
