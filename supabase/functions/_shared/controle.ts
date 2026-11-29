@@ -404,7 +404,8 @@ export function controler(input: ControleInput): Probleme[] {
       gravite: "haute",
       titre: `Brouillon échu : facture ${ref}`,
       detail: `La facture ${ref}${txt(iv.party) ? ` (${txt(iv.party)})` : ""}${txt(iv.amount) ? `, ${txt(iv.amount)}` : ""} est encore en brouillon alors que son échéance du ${jourCourt(due)} est passée. L'émettre avec une nouvelle échéance, ou l'annuler.`,
-      lien: { vue: "facturation", recherche: txt(iv.ref) || undefined },
+      // item : le lien du contrôle ouvre directement la fiche de la facture (Facturation, « facture:open »).
+      lien: { vue: "facturation", item: iv.id, recherche: txt(iv.ref) || undefined },
       correction: null,
       decision: true,
     });

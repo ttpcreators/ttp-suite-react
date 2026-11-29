@@ -84,6 +84,7 @@ export function ControleSection({ exclureCollabs }: { exclureCollabs: ReadonlySe
     if (l.createur) return go(`creator:${l.createur}`);
     if (l.vue === "collabs" && l.item) requestIntent("collab:open", l.item);
     if (l.vue === "todo" && l.item) requestIntent("todo:open", l.item);
+    if (l.vue === "facturation" && l.item) requestIntent("facture:open", l.item);
     if (l.recherche) setQuery(l.recherche);
     go(l.vue);
   };
