@@ -79,6 +79,14 @@ Une marque qui garde une vidéo en publicité après la fin de ses droits doit p
   - Un droit expiré : tu regardes si la marque utilise encore le contenu. Bibliothèque publicitaire de Meta (`WebFetch` sur https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=FR&search_type=keyword_unordered&q=<marque>) ; si la page ne se lit pas, tu donnes ce lien à Marc pour qu'il regarde d'un coup d'œil. Le contenu tourne encore : la facture de prolongation préparée comme une facture prête (« oui facture Marque »), et un mail courtois, jamais accusateur (« bonne nouvelle, la vidéo de Léa tourne toujours ; ses droits ont pris fin le …, voici la prolongation »).
   - Prolongation facturée ou refusée : `noter_droits` avec `clos` = true.
 
+## Les marques qui dorment (demande de Marc, 29 novembre 2026)
+
+Une marque qui a déjà travaillé avec l'agence et plus rien depuis des mois : la plus facile à faire revenir, elle connaît déjà la qualité du travail.
+- **Le premier lundi du mois**, avec la prospection : `marques_dormantes` (4 mois par défaut). L'outil écarte déjà les marques avec une collab en cours, une négociation ouverte ou un échange depuis moins de 30 jours. Tu prends les 3 premières au plus.
+- **Avant chaque relance**, « Déjà en cours ? » (voir « La prospection : Gianni ou Marc ») : le contact, les mails envoyés, `journal_agents` (Gianni l'a peut être déjà relancée par son propre Claude). Une marque qui avait dit non, ou qui était mécontente (bilan raté, retard de paiement, litige dans la mémoire) : tu ne la proposes pas.
+- **Le brouillon** (`creer_brouillon_mail`, dans le dernier fil avec la marque s'il existe) : un rappel court et précis de la dernière collab (le créateur, le résultat chiffré de `bilans` ou `stats_collab`, jamais inventé), ce qui a changé depuis (les nouveaux chiffres du créateur avec `fiche_createur`, un nouveau créateur du roster qui colle, vérifié avec `verifier_exclusivite`), et une idée concrète liée à leur prochain temps fort (voir « Les temps forts de l'année »). Selon `REDACTION.md`, aucun prix sans « À VÉRIFIER ». Le rapport de la dernière collab existe : tu le refais en PDF (voir « Les bilans et les renouvellements ») pour que Marc le joigne.
+- **Dans le point du lundi**, une ligne par marque : « Nova : 2 collabs avec Léa, rien depuis 5 mois, brouillon prêt », avec son bouton.
+
 ## Les vidéos qui cartonnent
 
 Au point du matin : `posts_createur` (sans créateur) donne les posts des 7 derniers jours qui font au moins deux fois les chiffres habituels du créateur. Pour chacun, une seule fois (noté dans `etat/suivi.md`, type « cartonne ») :
