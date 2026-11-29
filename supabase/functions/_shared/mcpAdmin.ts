@@ -1,3 +1,4 @@
+import { normaliserChamps } from "./argsAlias.ts";
 // ============================================================================
 // _shared/mcpAdmin.ts : « accès complet » de Claude à l'app (connecteur ttp-mcp, outils
 // réservés aux fondateurs). Règles PURES, testées par mcpAdmin.test.ts :
@@ -57,7 +58,8 @@ export function writableFields(table: string, fields: Record<string, unknown>): 
   const rule = TABLES[table];
   const ok: Record<string, unknown> = {};
   const refused: string[] = [];
-  for (const [k, v] of Object.entries(fields ?? {})) {
+  // Un champ sous un autre nom (`title` pour `text` d'une tâche) : rangé sous son vrai nom.
+  for (const [k, v] of Object.entries(normaliserChamps(table, fields ?? {}).champs)) {
     const bad = !/^[a-z_][a-z0-9_]{0,40}$/.test(k) || SYSTEM.has(k) || SECRET.test(k) || (rule?.only && !rule.only.includes(k));
     if (bad) refused.push(k);
     else if (typeof v === "string" && rule?.json?.includes(k)) {
