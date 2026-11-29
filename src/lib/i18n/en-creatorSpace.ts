@@ -1,5 +1,14 @@
+import { CARTE_EN } from "../../../supabase/functions/_shared/carteVendredi.ts";
+
 /** Traductions anglaises (clé = texte français exact affiché dans l'app). */
 export const EN_CREATORSPACE: Record<string, string> = {
+  // ── Carte du vendredi « Ce que l'agence a fait pour toi » (src/components/carte-vendredi.tsx) :
+  //    les lignes viennent du serveur, leurs traductions de _shared/carteVendredi.ts.
+  ...CARTE_EN,
+  "Du {du} au {au}": "From {du} to {au}",
+  "Collab": "Collab",
+  "Document": "Document",
+  "Et {n} de plus": "And {n} more",
   "Mon argent": "My money",
   "Mes chiffres": "My numbers",
   "Mes documents": "My documents",
