@@ -130,5 +130,8 @@ describe("cachet saisi dans l'app (forme de _shared/cachet.ts)", () => {
     expect(parseAmountStrict(ecrireCachet({ montant: 1250.5, devise: "EUR", affiliation: false }))).toBe(1250.5);
     expect(parseAmountStrict(ecrireCachet({ montant: null, devise: "EUR", affiliation: true }))).toBeNull();
     expect(dealKind(ecrireCachet({ montant: 0, devise: "EUR", affiliation: false }))).toBe("gifting");
+    const gift = ecrireCachet({ montant: null, devise: "EUR", affiliation: false, gifting: true });
+    expect(dealKind(gift)).toBe("gifting");
+    expect(cachetAmount(gift)).toBe(0);
   });
 });

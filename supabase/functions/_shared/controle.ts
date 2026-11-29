@@ -581,7 +581,7 @@ export function controler(input: ControleInput): Probleme[] {
       detail:
         lu === "devise"
           ? `Cachet « ${txt(c.cachet)} » : une devise que l'app ne reconnaît pas, la facture partirait en euros. Écrire le montant en euros, ou en USD, GBP ou CHF.`
-          : `Cachet « ${txt(c.cachet)} » : l'app n'y lit pas un montant unique, la facture et les chiffres seraient faux. Écrire un seul montant (« 1 500 € HT »), ou « gifting ».`,
+          : `Cachet « ${txt(c.cachet)} » : l'app n'y lit pas un montant unique, la facture et les chiffres seraient faux. Ouvrir la collab et choisir la nature du cachet (montant fixe, gifting, affiliation seule ou fixe + affiliation), avec le montant HT s'il y en a un.`,
       lien: collabLien(c),
       correction: null,
       decision: true,
