@@ -36,6 +36,8 @@ import { verifierKitsDuMail } from "./kitGarde.ts";
 import { bloquant, journaliserEnvoi, verifierAvantEnvoi } from "./envois.ts";
 import { nomAuteur } from "../_shared/auteurEnvoi.ts";
 import { tacheEnDouble, type TacheOuverte } from "../_shared/todoDoublon.ts";
+import { CHAMPS_INTERNE, alerteTache, nomsEcrits, phraseAVoir, phraseInterne, tacheAgenceLue, verdictModification } from "../_shared/tacheDiscrete.ts";
+import { nomsDuRoster } from "../_shared/tacheDiscreteDb.ts";
 import { couper, str } from "../_shared/texteSur.ts";
 import { triggerSync } from "../_shared/google.ts";
 import { lireLignes, problemeTaux, problemeTotalHt } from "../_shared/lignesFacture.ts";
@@ -148,6 +150,25 @@ async function reglesTache(sb: SupabaseClient, ctx: Ctx, f: Json): Promise<strin
     : null;
 }
 
+/** « zoé fictive » → « Zoé Fictive » (noms des créateurs dans les résultats). */
+const casse = (s: string) => s.toLowerCase().replace(/(^|[\s'-])\p{L}/gu, (m) => m.toUpperCase());
+
+/**
+ * Tâche que creer_element rendrait visible (case cochée, ou demandée au créateur) avec un
+ * passage que le créateur ne doit pas lire (_shared/tacheDiscrete.ts) : écrite en interne.
+ * Renvoie de quoi écrire la phrase du résultat (après la création, avec l'id), sinon null.
+ */
+async function tacheCreeeDiscrete(sb: SupabaseClient, f: Json): Promise<((id?: string) => string) | null> {
+  const t = { source: "agency", ...f } as Json;
+  if (t.source !== "agency" || !tacheAgenceLue(t)) return null;
+  const alerte = alerteTache(t, await nomsDuRoster(sb), casse);
+  if (!alerte) return null;
+  f.visible_createur = CHAMPS_INTERNE.visible_createur;
+  if ("pour_createur" in f) f.pour_createur = CHAMPS_INTERNE.pour_createur;
+  const noms = nomsEcrits(t);
+  return (id) => phraseInterne(alerte, noms, casse, id);
+}
+
 /** Qui voit la tâche créée (même règle que la base, todos_read). */
 function vueTache(r: Json): string {
   const cites = (Array.isArray(r.creators) && r.creators.length > 0) || !!r.creator;
@@ -177,9 +198,11 @@ const creerElement: AdminTool = {
     const { ok: fields, refused } = writableFields(t.table, obj(a.champs) ?? {});
     if (!Object.keys(fields).length) return fail("Aucun champ à enregistrer.");
     if (t.table === "events") fields.sync_source = "agence"; // poussé vers Google Agenda
+    let discrete: ((id?: string) => string) | null = null;
     if (t.table === "todos") {
       const refus = await reglesTache(sb, ctx, fields);
       if (refus) return fail(refus);
+      discrete = await tacheCreeeDiscrete(sb, fields);
     }
     // Cachet d'une collab : même forme que l'app (« 1 500 € HT », « gifting », « affiliation »,
     // « 1 500 € HT + affiliation »). Illisible : refusé, avec les formes acceptées.
@@ -200,7 +223,7 @@ const creerElement: AdminTool = {
     // Collab créée : le prospect ouvert de la marque passe « Signé » (étapes automatiques).
     const signe = t.table === "collabs" && (data as Json).status !== "perdue" ? await apresCollabSignee(sb, String((data as Json).id)) : null;
     const exclu = t.table === "creators" && "exclu" in fields ? await copierExclu(sb, data as Json) : "";
-    const vue = t.table === "todos" ? vueTache(data as Json) : "";
+    const vue = t.table === "todos" ? (discrete ? `\n${discrete(String((data as Json).id ?? "") || undefined)}` : vueTache(data as Json)) : "";
     return ok(`✓ ${rule.label} créé${refused.length ? ` (champs ignorés : ${refused.join(", ")})` : ""}.${signe ? `\n${ligneProspectSigne(signe.brand)}` : ""}${vue}\n${json(readableRow(data as Json))}${exclu}`);
   },
 };
@@ -244,6 +267,20 @@ const modifierElement: AdminTool = {
     const { data: before, error: e1 } = await sb.from(t.table).select("*").eq(key, id).maybeSingle();
     if (e1) return fail(`Lecture impossible : ${e1.message}`);
     if (!before) return fail(`${rule.label} introuvable (${id}).`);
+    // Tâche qui deviendrait (ou resterait) visible avec un passage que le créateur ne doit pas
+    // lire, et dont on touche le texte, les créateurs ou la visibilité : repassée en interne
+    // (_shared/tacheDiscrete.ts). Une modification sans rapport (échéance, statut) la laisse
+    // visible, avec un avertissement.
+    let noteTache = "";
+    if (t.table === "todos") {
+      const v = verdictModification(before as Json, fields, await nomsDuRoster(sb), casse);
+      const noms = nomsEcrits({ ...(before as Json), ...fields });
+      if (v.interne && v.alerte) {
+        fields.visible_createur = CHAMPS_INTERNE.visible_createur;
+        if ("pour_createur" in (before as Json) || "pour_createur" in fields) fields.pour_createur = CHAMPS_INTERNE.pour_createur;
+        noteTache = `\n${phraseInterne(v.alerte, noms, casse, id)}`;
+      } else if (v.alerte) noteTache = `\n${phraseAVoir(v.alerte, noms, casse)}`;
+    }
     const patch = t.table === "events" ? { ...fields, sync_source: "agence" } : fields;
     const { data: after, error } = await sb.from(t.table).update(patch).eq(key, id).select("*").maybeSingle();
     if (error) return fail(`Modification refusée : ${error.message}`);
@@ -262,7 +299,7 @@ const modifierElement: AdminTool = {
       if (signe) auto.push(ligneProspectSigne(signe.brand));
     }
     const exclu = t.table === "creators" && "exclu" in fields ? await copierExclu(sb, after as Json | null) : "";
-    return ok(`✓ ${rule.label} modifié${refused.length ? ` (champs refusés : ${refused.join(", ")})` : ""}.\n${changes.join("\n")}${auto.length ? `\n${auto.join("\n")}` : ""}${exclu}`);
+    return ok(`✓ ${rule.label} modifié${refused.length ? ` (champs refusés : ${refused.join(", ")})` : ""}.\n${changes.join("\n")}${auto.length ? `\n${auto.join("\n")}` : ""}${exclu}${noteTache}`);
   },
 };
 

@@ -131,6 +131,8 @@ export type CtrlContact = { id: string; tag?: string | null };
 export type ControleInput = {
   /** Jour de référence, « AAAA-MM-JJ » (heure de Paris). */
   aujourdhui: string;
+  /** Instant du contrôle (ISO), pour les tâches faites masquées au bout de 7 jours. Absent : midi (UTC) du jour de référence. */
+  maintenant?: string;
   collabs: CtrlCollab[] | null;
   collabSteps: CtrlStep[] | null;
   /** null : pas lues (membre de l'équipe) : les règles d'argent sont sautées. */
@@ -385,6 +387,7 @@ export const collabOuverte = (c: Pick<CtrlCollab, "status" | "step">) => collabE
 export function controler(input: ControleInput): Probleme[] {
   const out: Probleme[] = [];
   const today = input.aujourdhui;
+  const maintenant = Date.parse(input.maintenant ?? "") || Date.parse(`${today}T12:00:00Z`);
   const add = (p: Omit<Probleme, "url" | "titre"> & { titre: string }) => out.push({ ...p, titre: court(p.titre), url: urlDe(p.lien) });
   const collabs = input.collabs ?? [];
   const collabLien = (c: CtrlCollab): Lien => ({ vue: "collabs", item: c.id });
@@ -864,10 +867,11 @@ export function controler(input: ControleInput): Probleme[] {
   // un montant ou un taux de commission. Les tâches d'Alfred restent visibles (décision de Marc) :
   // la ligne dit quoi relire, sans recopier la valeur trouvée.
   // Une ligne par tâche ouverte ; les tâches faites (encore lisibles dans son espace) sont
-  // regroupées en une ligne par créateur, pour ne pas noyer la liste.
+  // regroupées en une ligne par créateur, pour ne pas noyer la liste. Une tâche faite depuis
+  // plus de 7 jours (ou sans date) n'est plus lue par le créateur : elle n'est plus comptée.
   if (input.todos && input.creators) {
     const faites = new Map<string, { nom: string; n: number; premier: string }>();
-    for (const x of tachesIndiscretes(input.todos, input.creators.map((c) => c.name), input.comptes ?? null)) {
+    for (const x of tachesIndiscretes(input.todos, input.creators.map((c) => c.name), input.comptes ?? null, maintenant)) {
       if (x.todo.done === true) {
         for (const nom of x.lecteurs) {
           const k = foldName(nom);
@@ -895,7 +899,7 @@ export function controler(input: ControleInput): Probleme[] {
         regle: "tache_indiscrete",
         gravite: "basse",
         titre: `${g.n} tâche${g.n > 1 ? "s" : ""} faite${g.n > 1 ? "s" : ""} à relire : ${prenomDe(g.nom)}`,
-        detail: `${g.n} tâche${g.n > 1 ? "s" : ""} faite${g.n > 1 ? "s" : ""} de l'agence, encore lisible${g.n > 1 ? "s" : ""} dans l'espace de ${titleCase(g.nom)}, cite${g.n > 1 ? "nt" : ""} un autre créateur ou contien${g.n > 1 ? "nent" : "t"} une adresse mail, un montant ou un taux de commission. Les relire, ou décocher « Visible par le créateur ».`,
+        detail: `${g.n} tâche${g.n > 1 ? "s" : ""} faite${g.n > 1 ? "s" : ""} de l'agence, encore lisible${g.n > 1 ? "s" : ""} dans l'espace de ${titleCase(g.nom)}, cite${g.n > 1 ? "nt" : ""} un autre créateur ou contien${g.n > 1 ? "nent" : "t"} une adresse mail, un montant ou un taux de commission. Elles quittent son espace 7 jours après avoir été faites ; d'ici là, les relire ou décocher « Visible par le créateur ».`,
         lien: { vue: "todo", item: g.premier },
         correction: null,
         decision: false,
@@ -907,7 +911,7 @@ export function controler(input: ControleInput): Probleme[] {
   if (input.reperes) {
     const SORTE: Record<string, string> = { todo: "tâche", idea: "idée", brief: "brief" };
     const CAUSE: Record<string, string> = { supprime: "supprimé", fait: "fait", publiee: "publié", termine: "terminé", interne: "devenu interne" };
-    for (const m of pastillesMortes(input.reperes, { todos: input.todos, idees: input.idees, briefs: input.briefs })) {
+    for (const m of pastillesMortes(input.reperes, { todos: input.todos, idees: input.idees, briefs: input.briefs }, maintenant)) {
       const r = m.repere;
       const quoi = SORTE[r.object_type] ?? r.object_type;
       const lien: Lien =

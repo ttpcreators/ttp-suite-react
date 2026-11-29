@@ -69,6 +69,8 @@ import { REGLES_OFFRE, STRATEGIE_VERSION, strategieTexte } from "../_shared/stra
 import { chargerTableau, tableauLundi, tableauTexte } from "../_shared/tableauLundi.ts";
 import { devisARelancer } from "../_shared/devisRelances.ts";
 import { lireMarqueChaude, texteMarquesChaudes, type MarqueChaude } from "../_shared/marquesChaudes.ts";
+import { alerteTache, phraseInterne } from "../_shared/tacheDiscrete.ts";
+import { nomsDuRoster } from "../_shared/tacheDiscreteDb.ts";
 import { IGNORES_KEY, controler, ligneProbleme, lireIgnores, sansIgnores, type ControleInput } from "../_shared/controle.ts";
 import { creatorFloor, creatorTarifText, gridDiff, methodText, pastRates, pastRatesText, readTarifGrid, type CreatorForTarif, type InvoiceItemForPast } from "../_shared/tarif.ts";
 
@@ -613,7 +615,7 @@ const controleDonnees: Tool = {
       read("prospects", "id, brand, stage, creator, collab_id, proposal, created_at"),
       // Visibilité et texte des tâches : règles « ce que voit chaque créateur » (_shared/controleCreateurs.ts) ;
       // étiquette et collab : la tâche de relance d'une mission figée (_shared/relanceFigees.ts).
-      read("todos", "id, text, done, status, creator, creators, source, visible_createur, descr, progress, subtasks, tag, collab_id, created_at"),
+      read("todos", "id, text, done, done_at, status, creator, creators, source, visible_createur, descr, progress, subtasks, tag, collab_id, created_at"),
       read("contacts", "id, tag"),
       read("ideas", "id, text, creator, status"),
       sb.from("profiles").select("creator_name").eq("role", "creator").not("creator_name", "is", null).limit(1000)
@@ -625,6 +627,7 @@ const controleDonnees: Tool = {
     const st = await appState(sb).catch(() => null);
     const input = {
       aujourdhui: today,
+      maintenant: new Date().toISOString(),
       collabs,
       collabSteps,
       invoices,
@@ -1501,7 +1504,7 @@ const creerTache: Tool = {
       echeance: { type: "string", description: "AAAA-MM-JJ (facultatif)" },
       createur: { type: "string", description: "Créateur concerné (facultatif)" },
       createurs: { type: "array", items: { type: "string" }, maxItems: 20, description: "Plusieurs créateurs concernés (facultatif)" },
-      visible_createur: { type: "boolean", description: "Par défaut true : le créateur voit la tâche dans son espace, titre et détails compris (Marc veut qu'il voie tout le travail fait pour lui). false SEULEMENT si la tâche cite une info qu'il ne doit pas lire : commission ou décision de l'agence à son sujet, prix ou négociation avec une marque, un autre créateur, un conflit ou une personne à écarter." },
+      visible_createur: { type: "boolean", description: "Par défaut true : le créateur voit la tâche dans son espace, titre et détails compris (Marc veut qu'il voie tout le travail fait pour lui). false SEULEMENT si la tâche cite une info qu'il ne doit pas lire : commission ou décision de l'agence à son sujet, prix ou négociation avec une marque, un autre créateur, un conflit ou une personne à écarter. Une tâche dont le titre ou les détails contiennent un autre créateur du roster, une adresse mail (hors ttpcreators), un montant ou un taux de commission est créée interne d'office : le résultat dit quoi retirer avant de la rendre visible." },
       priorite: { type: "string", enum: ["haute", "moyenne", "basse"] },
       forcer: { type: "boolean", description: "true seulement si une tâche proche existe mais que c'est vraiment une autre tâche" },
     },
@@ -1533,14 +1536,21 @@ const creerTache: Tool = {
     }
     const { data: top } = await sb.from("todos").select("sort_order").order("sort_order", { ascending: true }).limit(1);
     const order = ((top as { sort_order: number }[] | null)?.[0]?.sort_order ?? 0) - 1;
+    const descr = str(a.details, 2000) || null;
+    // Visible demandé (ou par défaut) mais un passage que le créateur ne doit pas lire (autre
+    // créateur, adresse mail, montant, commission : _shared/tacheDiscrete.ts) : créée en
+    // interne, et le résultat dit pourquoi et comment la rendre visible (décision du 29/11).
+    const veutVisible = names.length > 0 && visibleParDefaut(ctx, a.visible_createur);
+    const alerte = veutVisible ? alerteTache({ text: titre, descr, creators: names }, await nomsDuRoster(sb), titleCase) : null;
+    const visible = veutVisible && !alerte;
     const row = {
-      text: titre, descr: str(a.details, 2000) || null, due: due ?? "—", creator: names[0] ?? null,
+      text: titre, descr, due: due ?? "—", creator: names[0] ?? null,
       priority: ["haute", "moyenne", "basse"].includes(str(a.priorite)) ? str(a.priorite) : "moyenne",
       source: "agency", status: "À faire", sort_order: order, tag: ctx.name ? `Claude · ${ctx.name}` : "Claude",
       // Interne par défaut (colonne SQL 2026-11-24, défaut false) : n'envoyée que si true.
       // Visible par défaut (choix de Marc, 24/11/2026) ; false seulement si demandé. Connexion
       // d'un agent autonome : interne sauf visible_createur true (verrou des agents).
-      ...(names.length && visibleParDefaut(ctx, a.visible_createur) ? { visible_createur: true } : {}),
+      ...(visible ? { visible_createur: true } : {}),
     };
     let { data: cree, error } = await sb.from("todos").insert({ ...row, creators: names }).select("id").maybeSingle();
     // Colonne `creators` absente (SQL pas encore lancé) : seul le premier créateur est enregistré.
@@ -1551,7 +1561,8 @@ const creerTache: Tool = {
     }
     if (error) return fail(`Tâche non créée : ${error.message}`);
     const pour = names.length ? ` pour ${names.map((n) => titleCase(n)).join(", ")}` : "";
-    const vue = names.length ? (visibleParDefaut(ctx, a.visible_createur) ? " Visible dans l'espace du créateur (titre et détails)." : " Interne : le créateur ne la voit pas.") : "";
+    const idCree = (cree as Json | null)?.id ? String((cree as Json).id) : undefined;
+    const vue = !names.length ? "" : visible ? " Visible dans l'espace du créateur (titre et détails)." : alerte ? `\n${phraseInterne(alerte, names, titleCase, idCree)}` : " Interne : le créateur ne la voit pas.";
     return ok(`Tâche créée : « ${titre} »${pour}${due ? `, échéance le ${frDay(due)}` : ""}.${(cree as Json | null)?.id ? `\n${lienApp("todo", String((cree as Json).id))}` : ""}${vue}${onlyFirst ? ` (Seul ${titleCase(names[0])} est enregistré : la base n'a pas encore la mise à jour « plusieurs créateurs ».)` : ""}`);
   },
 };

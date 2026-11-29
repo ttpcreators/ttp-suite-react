@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  briefTermine, compteSortes, createursCites, difference, ditIndiscretions, elementsNommes, ideePubliee, indiscretionsTexte, missionsFigees, nomCanonique, nomsSansCompte, pastillesMortes, pliAmbigu,
-  tacheAgenceVisible, tachesIndiscretes, texteTache,
+  briefTermine, compteSortes, createursCites, difference, ditIndiscretions, elementsNommes, ideePubliee, indiscretionsTache, indiscretionsTexte, missionsFigees, nomCanonique, nomsSansCompte, pastillesMortes, pliAmbigu,
+  tacheAgenceVisible, tacheFaiteMasquee, tachesIndiscretes, texteTache,
   type CcTodo,
 } from "./controleCreateurs.ts";
 import { controler, type ControleInput } from "./controle.ts";
@@ -222,5 +222,51 @@ describe("dans le contrôle", () => {
     const run = (ecrit: string) => controler(base({ comptes: COMPTES, briefs: [{ id: "b1", creator: ecrit }] }))[0].id;
     expect(run("zoé test")).toBe(run("zoé test"));
     expect(run("zoé test")).not.toBe(run("ZOE TEST"));
+  });
+});
+
+describe("tâche de l'agence faite : masquée au créateur au bout de 7 jours", () => {
+  const MAINTENANT = Date.parse("2026-11-29T12:00:00Z");
+  const faite = (done_at: string | null, o: Partial<CcTodo> = {}) => tache({ done: true, done_at, ...o });
+  it("faite depuis 7 jours ou plus, ou sans date : masquée", () => {
+    expect(tacheFaiteMasquee(faite("2026-11-22T12:00:00Z"), MAINTENANT)).toBe(true);
+    expect(tacheFaiteMasquee(faite("2026-10-01T08:00:00Z"), MAINTENANT)).toBe(true);
+    expect(tacheFaiteMasquee(faite(null), MAINTENANT)).toBe(true);
+    expect(tacheFaiteMasquee(faite("pas une date"), MAINTENANT)).toBe(true);
+  });
+  it("faite depuis moins de 7 jours, pas faite, à lui, ou date pas lue : visible", () => {
+    expect(tacheFaiteMasquee(faite("2026-11-22T12:00:01Z"), MAINTENANT)).toBe(false);
+    expect(tacheFaiteMasquee(tache({ done: false, done_at: null }), MAINTENANT)).toBe(false);
+    expect(tacheFaiteMasquee(faite(null, { source: "creator" }), MAINTENANT)).toBe(false);
+    expect(tacheFaiteMasquee(tache({ done: true }), MAINTENANT)).toBe(false);
+  });
+  it("contrôle : une tâche faite déjà masquée n'est plus comptée", () => {
+    const todos = [faite("2026-11-01T10:00:00Z", { id: "vieille", descr: "900 €" }), faite("2026-11-27T10:00:00Z", { id: "recente", descr: "900 €" })];
+    expect(tachesIndiscretes(todos, ROSTER, COMPTES, MAINTENANT).map((x) => x.todo.id)).toEqual(["recente"]);
+  });
+  it("pastille sur une tâche faite déjà masquée : sautée (la base ne la montre plus)", () => {
+    const r = (id: string, object_id: string) => ({ id, creator: "ZOÉ TEST", object_type: "todo", object_id });
+    const out = pastillesMortes([r("e1", "vieille"), r("e2", "recente")], { todos: [faite(null, { id: "vieille" }), faite("2026-11-28T10:00:00Z", { id: "recente" })] }, MAINTENANT);
+    expect(out.map((m) => [m.repere.id, m.cause])).toEqual([["e2", "fait"]]);
+  });
+  it("dans le contrôle : la ligne des tâches faites ne compte que les visibles", () => {
+    const out = controler({
+      aujourdhui: "2026-11-29",
+      maintenant: "2026-11-29T12:00:00Z",
+      collabs: [], collabSteps: [], invoices: [], briefs: [], prospects: [], contacts: [], payouts: {}, cashModes: {}, contractHistory: [],
+      creators: ROSTER.map((name) => ({ name, status: "pause" })),
+      comptes: COMPTES,
+      todos: [
+        { ...faite("2026-11-01T10:00:00Z", { id: "a", descr: "contact@marque.test" }), status: "Fait" },
+        { ...faite(null, { id: "b", descr: "contact@marque.test" }), status: "Fait" },
+        { ...faite("2026-11-28T10:00:00Z", { id: "c", descr: "contact@marque.test" }), status: "Fait" },
+      ],
+    });
+    expect(out.map((p) => p.titre)).toEqual(["1 tâche faite à relire : Zoé"]);
+    expect(out[0].detail).toContain("7 jours");
+  });
+  it("indiscretionsTache : ses propres noms exclus, le reste trouvé", () => {
+    expect(indiscretionsTache(tache({ text: "Live avec Nora Fictive", descr: "20 % de com" }), ROSTER)).toEqual({ trouve: ["autre_createur", "commission"], autres: ["Nora Fictive"] });
+    expect(indiscretionsTache(tache({ text: "Tournage ZOÉ TEST" }), ROSTER)).toEqual({ trouve: [], autres: [] });
   });
 });

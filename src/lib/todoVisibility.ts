@@ -12,10 +12,25 @@
  * cachent les tâches internes avant même le SQL (colonne absente = interne).
  */
 
+import { tacheFaiteMasquee } from "../../supabase/functions/_shared/controleCreateurs.ts";
+
 export type TodoVisibilite = { source?: string | null; visible_createur?: boolean | null };
 
 export function visiblePourCreateur(t: TodoVisibilite): boolean {
   return t.source !== "agency" || t.visible_createur === true;
+}
+
+/*
+ * Ce que montre l'espace du créateur (et son aperçu agence) : une tâche visible, sauf une
+ * tâche de l'agence faite depuis plus de 7 jours ou faite sans date (règle todos_read du SQL
+ * 2026-11-29-taches-faites-masquees, même formule : `tacheFaiteMasquee`). Ses propres tâches
+ * restent. Sans `done_at` dans la ligne (colonne pas lue), rien n'est masqué en plus. La To-do
+ * de l'agence garde `visiblePourCreateur` : elle voit tout.
+ */
+export type TodoEspace = TodoVisibilite & { done?: boolean | null; done_at?: string | null };
+
+export function visibleDansSonEspace(t: TodoEspace, maintenant: Date | number = Date.now()): boolean {
+  return visiblePourCreateur(t) && !tacheFaiteMasquee(t, maintenant);
 }
 
 /*
