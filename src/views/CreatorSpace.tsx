@@ -25,7 +25,8 @@ import { namePattern, sameName } from "@/lib/nameMatch";
 import { toast } from "@/components/ui/toast";
 import { openExternal, openLater } from "@/lib/openLater";
 import { consumeIgReturn, etatConnexion, igConnect, igDisconnect, MESSAGES_RAISON, useIgConnexions, type IgCreator, type Raison } from "@/lib/instagram";
-import { IgConnexionBanner } from "@/components/ig-connexion-banner";
+import { IgConnexionBanner, IgIncitationCarte } from "@/components/ig-connexion-banner";
+import { CLE_PLUS_TARD_IG, finPlusTard, lirePlusTard, montrerIncitationIg } from "@/lib/igIncitation";
 import { IgFeedStats } from "@/components/ig-feed-stats";
 import { consumeTtReturn, ttConnect, ttDisconnect, type TtCreator } from "@/lib/tiktok";
 import { consumeYtReturn, ytConnect, ytDisconnect, type YtCreator } from "@/lib/youtube";
@@ -1463,6 +1464,23 @@ export function CreatorSpace({
   // Dernier échec à montrer : celui du retour, sinon un échec de moins de 3 jours (pas l'agence qui règle).
   const igEchecRecent: Raison | null =
     igRetour ?? (igEtat.etat === "echec" && igDernier && Date.now() - Date.parse(igDernier.at) < 3 * 86400000 ? (MESSAGES_RAISON[igDernier.raison as Raison] ? (igDernier.raison as Raison) : "agence") : null);
+  // Carte « Connecte ton Instagram » (haut de l'Accueil) : jamais connecté, bandeau des échecs
+  // prioritaire, « Plus tard » = 7 jours sur cet appareil (règles dans src/lib/igIncitation.ts).
+  const [igPlusTard, setIgPlusTard] = useState<number | null>(() => lirePlusTard(lsGet(CLE_PLUS_TARD_IG)));
+  const igIncitation = montrerIncitationIg({
+    active: FEATURES.connect.instagram,
+    apercu: !!preview,
+    ficheChargee: creatorReady && !!creator,
+    link: creator?.ig?.link ?? null,
+    essais: igEssais,
+    echecRecent: igEchecRecent != null,
+    plusTardJusqua: igPlusTard,
+  });
+  const igPlusTardClic = () => {
+    const fin = finPlusTard();
+    lsSet(CLE_PLUS_TARD_IG, String(fin));
+    setIgPlusTard(fin);
+  };
   const sendStatsFiles = async (files: FileList | null) => {
     const list = Array.from(files ?? []).slice(0, 6); // 6 captures max
     if (list.length === 0) return;
@@ -2773,6 +2791,10 @@ export function CreatorSpace({
                 setIgBandeauFerme(true);
               }}
             />
+          )}
+          {/* Instagram jamais connecté : carte d'incitation en haut de l'Accueil (après le bandeau). */}
+          {tab === "accueil" && igIncitation && (
+            <IgIncitationCarte busy={igBusy} onConnect={() => void connectIg()} onLater={igPlusTardClic} />
           )}
 
           {/* (Nav mobile : barre d'onglets flottante fixe en bas, voir plus bas.) */}

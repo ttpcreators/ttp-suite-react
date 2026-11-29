@@ -27,6 +27,13 @@ import { useRosterAudience } from "@/lib/rosterAudience";
 import { useActivityEvents } from "@/lib/useActivityEvents";
 import { infosEvents } from "@/lib/activityEvents";
 import { NewDot } from "@/components/ui/new-dot";
+import { FilterPanel } from "@/components/ui/filter-panel";
+import { useStickyState } from "@/lib/useStickyState";
+import { etatIgRoster, type EtatIgRoster } from "@/lib/igIncitation";
+import { IgRelancePastille } from "@/components/ig-relance";
+
+/** Filtre « Instagram » du Roster (créateurs qui n'ont pas connecté leur compte). */
+const IG_FILTRES = ["tous", "a_connecter", "connecte"] as const;
 
 type CreatorRow = {
   id: string;
@@ -46,6 +53,9 @@ type CreatorRow = {
   phone?: string | null;
   commission?: string | null;
   mediakit?: unknown;
+  /** Colonne `ig` (ig-sync, ig-callback) : seul `link` sert ici (connexion Instagram). */
+  ig?: { link?: { expires?: string | null } | null; insightsWhy?: string | null } | null;
+  lang?: string | null;
 };
 
 type Creator = {
@@ -63,6 +73,9 @@ type Creator = {
   statsMonth: string;
   /** Champs lus par la complétude de la fiche (src/lib/ficheComplete.ts). */
   fiche: FicheLite;
+  /** Connexion Instagram (absente d'un roster en cache d'une version précédente). */
+  igEtat?: EtatIgRoster;
+  lang?: string;
 };
 
 function mapCreator(r: CreatorRow): Creator {
@@ -80,8 +93,13 @@ function mapCreator(r: CreatorRow): Creator {
     sort_order: r.sort_order,
     statsMonth: r.stats_month ?? "",
     fiche: { name: r.name, email: r.email, email_pro: r.email_pro, phone: r.phone, photo_url: r.photo_url, platform: r.platform, commission: r.commission, mediakit: r.mediakit },
+    igEtat: etatIgRoster(r.ig),
+    lang: r.lang ?? "fr",
   };
 }
+
+/** Créateur actif dont l'Instagram n'est pas (ou plus) connecté : à relancer. */
+const igARelancer = (c: Creator) => c.status !== "inactif" && (c.igEtat === "a_connecter" || c.igEtat === "a_reconnecter");
 
 /** Mois courant "YYYY-MM" (fuseau local agence) + libellé "juillet 2026" + « de mars »
  *  mais « d'octobre » (élision devant une voyelle). Calculé au RENDU, pas au chargement
@@ -110,6 +128,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
   const [error, setError] = useState(false);
   const { query } = useSearch();
   const [pageQ, setPageQ] = useState("");
+  const [igFiltre, setIgFiltre] = useStickyState("roster:instagram", IG_FILTRES, "tous");
   const live = useLiveKey();
   const { NOW_MONTH, MONTH_LABEL, MONTH_PREP } = currentMonthInfo();
   // Point « nouveau » : le créateur a modifié ses infos (repère écrit par la base, vague 1),
@@ -269,9 +288,13 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
     }
   };
 
+  const igOk = (c: Creator) =>
+    igFiltre === "tous" || (igFiltre === "a_connecter" ? igARelancer(c) : c.igEtat === "connecte");
   const filtered = rows.filter((c) =>
-    matchQuery(query, c.name, c.handle, c.niche, c.platform) && matchWords(pageQ, c.name, c.handle, c.niche, c.platform, c.status),
+    matchQuery(query, c.name, c.handle, c.niche, c.platform) && matchWords(pageQ, c.name, c.handle, c.niche, c.platform, c.status) && igOk(c),
   );
+  const nbIgARelancer = rows.filter(igARelancer).length;
+  const nbIgConnectes = rows.filter((c) => c.igEtat === "connecte").length;
 
   // Créateurs actifs pas encore à jour pour le mois courant (pour la bannière).
   const staleCount = rows.filter(
@@ -368,7 +391,24 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
       {rows.length > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <PillSearch value={pageQ} onChange={setPageQ} placeholder="Rechercher un créateur, un @…" />
-          {pageQ.trim() && (
+          <FilterPanel
+            groups={[
+              {
+                id: "instagram",
+                label: "Instagram",
+                value: igFiltre,
+                onChange: (v) => setIgFiltre(v as (typeof IG_FILTRES)[number]),
+                options: [
+                  { value: "tous", label: "Tous" },
+                  { value: "a_connecter", label: "À connecter", count: nbIgARelancer },
+                  { value: "connecte", label: "Connecté", count: nbIgConnectes },
+                ],
+              },
+            ]}
+            activeCount={igFiltre === "tous" ? 0 : 1}
+            onClear={() => setIgFiltre("tous")}
+          />
+          {(pageQ.trim() || igFiltre !== "tous") && (
             <span className="ml-auto whitespace-nowrap text-[13px] tabular-nums text-muted-foreground">
               {filtered.length} créateur{filtered.length > 1 ? "s" : ""}<span className="text-faint"> / {rows.length}</span>
             </span>
@@ -376,10 +416,10 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
         </div>
       )}
 
-      {(query.trim() || pageQ.trim()) && filtered.length === 0 ? (
+      {(query.trim() || pageQ.trim() || igFiltre !== "tous") && filtered.length === 0 ? (
         <div className="rounded-xl border border-border bg-card shadow-sm">
           <div className="px-4 py-8 text-center text-sm text-muted-foreground">
-            Aucun résultat pour « {pageQ.trim() || query} »
+            {pageQ.trim() || query.trim() ? `Aucun résultat pour « ${pageQ.trim() || query} »` : "Aucun"}
           </div>
         </div>
       ) : (
@@ -464,6 +504,10 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
                 {/* Bloc droit mobile : à jour + statut (point de couleur) */}
                 <div className="flex shrink-0 items-center gap-2 md:contents">
                   <div className="flex items-center justify-end gap-2 md:col-start-6">
+                    {/* Instagram pas connecté : pastille, et « Copier la relance » pour un fondateur. */}
+                    {igARelancer(c) && (
+                      <IgRelancePastille nom={c.name} lang={c.lang} etat={c.igEtat === "a_reconnecter" ? "a_reconnecter" : "a_connecter"} founder={founder} />
+                    )}
                     {c.status !== "inactif" &&
                       (c.statsMonth === NOW_MONTH ? (
                         <button

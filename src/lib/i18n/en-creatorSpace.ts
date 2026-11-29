@@ -153,6 +153,16 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Tes stats Instagram (vues, comptes touchés, audience) arrivent toutes seules chaque jour, sans capture. Il faut un compte pro ou créateur. Tu peux déconnecter quand tu veux.":
     "Your Instagram stats (views, accounts reached, audience) come in automatically every day, no screenshots needed. You need a professional or creator account. You can disconnect whenever you like.",
   "Connecter mon Instagram": "Connect my Instagram",
+  // Carte « Connecte ton Instagram » en haut de l'Accueil (IgIncitationCarte, src/lib/igIncitation.ts)
+  "Connecte ton Instagram": "Connect your Instagram",
+  "Tes stats arrivent toutes seules, ton media kit reste à jour et ton rapport du mois se remplit sans capture.":
+    "Your stats come in on their own, your media kit stays up to date and your monthly report fills itself, no screenshots.",
+  "Ton compte Instagram est professionnel (Créateur)": "Your Instagram account is professional (Creator)",
+  "Touche « Connecter mon Instagram »": "Tap \"Connect my Instagram\"",
+  "Choisis « Instagram », puis le bon compte, et accepte": "Choose \"Instagram\", then the right account, and accept",
+  "Passer en compte professionnel": "Switch to a professional account",
+  "Dans Instagram : Paramètres › Compte › Passer à un compte professionnel (Créateur). C'est gratuit.":
+    "In Instagram: Settings › Account › Switch to professional account (Creator). It's free.",
   "Connecte aussi ton TikTok": "Connect your TikTok too",
   "Tes abonnés, tes j'aime et les vues de chacune de tes vidéos (collabs comprises) arrivent tout seuls chaque jour. Tu peux déconnecter quand tu veux.":
     "Your followers, likes and the views on each of your videos (collabs included) come in automatically every day. You can disconnect whenever you like.",
