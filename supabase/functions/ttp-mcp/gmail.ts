@@ -80,7 +80,9 @@ export async function searchThreads(sb: SupabaseClient, box: string | undefined,
         try {
           const t = await gjson(token, `${GMAIL}/threads/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`);
           const msgs = (t.messages as Msg[] | undefined) ?? [];
-          const last = msgs[msgs.length - 1];
+          // Un brouillon pas encore envoyé n'est pas « le dernier mot » du fil (rechercher_mails).
+          const envoyes = msgs.filter((m) => !m.labelIds?.includes("DRAFT"));
+          const last = envoyes[envoyes.length - 1] ?? msgs[msgs.length - 1];
           const first = msgs[0];
           const ts = Number(last?.internalDate ?? 0);
           return {

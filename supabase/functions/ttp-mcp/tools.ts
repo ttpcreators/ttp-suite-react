@@ -70,6 +70,7 @@ import { REGLES_OFFRE, STRATEGIE_VERSION, strategieTexte } from "../_shared/stra
 import { chargerTableau, tableauLundi, tableauTexte } from "../_shared/tableauLundi.ts";
 import { devisARelancer } from "../_shared/devisRelances.ts";
 import { marquesDormantes } from "../_shared/marquesDormantes.ts";
+import { adressesDe as adressesDossier, domaineDe, texteDossier, vientDeNous } from "../_shared/dossier.ts";
 import { posterProposition } from "../_shared/validationBot.ts";
 import { normaliserArgs } from "../_shared/argsAlias.ts";
 import { lireMarqueChaude, texteMarquesChaudes, type MarqueChaude } from "../_shared/marquesChaudes.ts";
@@ -998,7 +999,7 @@ const verifierExclusivite: Tool = {
 const rechercherMails: Tool = {
   name: "rechercher_mails",
   title: "Rechercher dans les mails",
-  description: "Cherche dans les boîtes Gmail de l'agence (partnerships@ et talent@), spams compris avec « in:spam ». Avec boite « partout » : aussi les boîtes des créateurs connectées (à utiliser pour vérifier qu'un mail, une facture ou une relance n'est pas déjà partie : Marc envoie souvent depuis la boîte du créateur). La requête suit la syntaxe Gmail : « from:nike », « is:unread », « newer_than:7d », « subject:contrat », « in:sent », etc. Vide = derniers mails de la boîte de réception. Non lus comptés comme l'app et le point du jour : « in:inbox is:unread -category:promotions -category:social » avec max 25. Renvoie l'id du fil pour lire_mail.",
+  description: "Cherche dans les boîtes Gmail de l'agence (partnerships@ et talent@), spams compris avec « in:spam ». Avec boite « partout » : aussi les boîtes des créateurs connectées (à utiliser pour vérifier qu'un mail, une facture ou une relance n'est pas déjà partie : Marc envoie souvent depuis la boîte du créateur). La requête suit la syntaxe Gmail : « from:nike », « is:unread », « newer_than:7d », « subject:contrat », « in:sent », etc. Vide = derniers mails de la boîte de réception. Non lus comptés comme l'app et le point du jour : « in:inbox is:unread -category:promotions -category:social » avec max 25. Chaque fil donne le dernier message résumé et qui a eu le dernier mot (nous ou eux) : souvent, ça suffit. N'ouvre le fil (lire_mail) que pour y répondre, citer un passage ou lire une pièce jointe. Pour tout savoir d'une marque, commence par dossier.",
   inputSchema: {
     type: "object",
     properties: {
@@ -1016,7 +1017,10 @@ const rechercherMails: Tool = {
       if ("error" in p) return fail(p.error);
     }
     const { threads, errors } = await searchThreads(sb, demande === "toutes" ? undefined : demande || undefined, q, int(a.max, 10, 1, 25), ctx.founder);
-    const out = [`# Mails · « ${q} »`, ...threads.map((t) => `- ${t.unread ? "● " : ""}${t.date} · ${t.from} · « ${t.subject} »${t.messages > 1 ? ` (${t.messages} messages)` : ""}\n  ${t.snippet.slice(0, 160)}\n  [fil ${t.threadId} · boîte ${t.box}]`)];
+    // Le dernier mot (nous ou eux) et le dernier message résumé (demande de Marc, 29/11/2026 :
+    // moins de tokens) : le fil ne s'ouvre en entier (lire_mail) que pour répondre ou une pièce jointe.
+    const domaineAgence = Deno.env.get("AGENCY_MAIL_DOMAIN") ?? "ttpcreators.pro";
+    const out = [`# Mails · « ${q} »`, ...threads.map((t) => `- ${t.unread ? "● " : ""}${t.date} · ${t.from} · « ${t.subject} »${t.messages > 1 ? ` (${t.messages} messages)` : ""} · dernier mot : ${vientDeNous(t.from, String(t.box), domaineAgence) ? "nous" : "eux"}\n  ${t.snippet.slice(0, 240)}\n  [fil ${t.threadId} · boîte ${t.box}]`)];
     if (!threads.length) out.push("Aucun mail trouvé.");
     else if (threads.length >= int(a.max, 10, 1, 25)) out.push(`\n(${threads.length} premiers fils seulement : il y en a peut-être d'autres, relance avec max plus grand.)`);
     if (errors.length) out.push(`\nBoîtes illisibles : ${errors.join(" ; ")}`);
@@ -1261,6 +1265,85 @@ const collabs: Tool = {
     const since = await stepSince(sb, rows);
     const LABEL = COLLAB_LABEL;
     return ok([`# Collabs (${st}) · ${rows.length}`, ...rows.map((r) => `- ${r.brand} × ${titleCase(String(r.creator ?? ""))}${r.title ? ` · ${r.title}` : ""} · étape ${r.step}/11 « ${COLLAB_STEPS[Number(r.step) - 1] ?? ""} » · ${LABEL[stateOf(r)] ?? stateOf(r)}${r.cachet ? ` · ${r.cachet}` : ""}${r.deliverables ? ` · ${r.deliverables}` : ""} · sur cette étape depuis le ${String(since.get(String(r.id)) ?? "").slice(0, 10) || "?"} [collab ${r.id}]`)].join("\n"));
+  },
+};
+
+const dossierTool: Tool = {
+  name: "dossier",
+  title: "Dossier d'une marque (tout en un appel)",
+  description: "TOUT sur une marque en UN appel, à utiliser AVANT contacts, pipeline, collabs, rechercher_mails ou journal_agents : ses fiches contact (séquence, dernier échange, adresse en erreur), son étape au pipeline, ses collabs, ses 5 derniers mails notés par l'app (reçus et envoyés, avec le fil et la boîte), la liste « ne plus contacter », et pour un fondateur : ses factures, ce que l'équipe a fait par son Claude depuis 15 jours et ce que les agents ont noté. Nom exact d'abord ; un nom partiel qui désigne plusieurs marques est refusé (précise). Lecture en base seulement (rapide, peu de texte). Pour relire un mail en entier : lire_mail avec le fil et la boîte.",
+  inputSchema: { type: "object", properties: { marque: { type: "string", description: "Nom de la marque (exact de préférence), ou une adresse e-mail" } }, required: ["marque"], additionalProperties: false },
+  run: async (sb, ctx, a) => {
+    const q = str(a.marque, 80).replace(/^@+/, "").trim();
+    if (q.length < 2) return fail("Donne le nom de la marque (2 caractères au moins) ou une adresse.");
+    const cle = (v: unknown) => String(v ?? "").trim().toLowerCase();
+    const COLS = "id, brand, person, email, tag, sequence, email_check, touches";
+    let contacts: Json[] = [];
+    let marque = q;
+    if (/@/.test(q)) {
+      // Une adresse : la fiche exacte, sinon une fiche du même domaine (hors messageries grand public).
+      const { data, error } = await sb.from("contacts").select(COLS).ilike("email", exact(q)).limit(8);
+      if (error) return fail(`Lecture des contacts impossible : ${error.message}`);
+      contacts = (data as Json[] | null) ?? [];
+      const dom = domaineDe(q);
+      if (!contacts.length && dom) contacts = (((await sb.from("contacts").select(COLS).ilike("email", `%@${exact(dom)}`).limit(8)).data) as Json[] | null) ?? [];
+      marque = String(contacts[0]?.brand ?? q);
+    } else {
+      // Le nom exact d'abord ; sinon le partiel, refusé s'il désigne plusieurs marques.
+      const { data, error } = await sb.from("contacts").select(COLS).ilike("brand", exact(q)).limit(8);
+      if (error) return fail(`Lecture des contacts impossible : ${error.message}`);
+      contacts = (data as Json[] | null) ?? [];
+      if (!contacts.length) {
+        const part = (((await sb.from("contacts").select(COLS).ilike("brand", like(q)).limit(30)).data) as Json[] | null) ?? [];
+        const marques = [...new Map(part.map((c) => [cle(c.brand), String(c.brand ?? "").trim()])).values()].filter(Boolean);
+        if (marques.length > 1) return fail(`Plusieurs marques correspondent à « ${q} » : ${marques.slice(0, 8).join(", ")}. Précise le nom.`);
+        contacts = part;
+      }
+      if (contacts.length) marque = String(contacts[0].brand ?? q).trim() || q;
+    }
+    contacts = contacts.filter((c) => !c.brand || cle(c.brand) === cle(marque) || /@/.test(q)).slice(0, 8);
+    const uniques = [...new Set([...(/@/.test(q) ? [q.toLowerCase()] : []), ...adressesDossier(contacts)])].slice(0, 8);
+    const domaines = [...new Set(uniques.map(domaineDe).filter(Boolean))].slice(0, 3);
+    // Le nom exact, puis le partiel s'il n'y a rien (prospects, collabs, factures).
+    const exactPuisPartiel = async (table: string, col: string, select: string, ordre: string | null, n: number): Promise<Json[]> => {
+      const base = (motif: string) => {
+        const r = sb.from(table).select(select).ilike(col, motif);
+        return (ordre ? r.order(ordre, { ascending: false }) : r).limit(n);
+      };
+      const ex = ((await base(exact(marque))).data as Json[] | null) ?? [];
+      return ex.length ? ex : (((await base(like(marque))).data as Json[] | null) ?? []);
+    };
+    const depuis = new Date(Date.now() - 15 * 86400000).toISOString();
+    // Un nom court (« Nu ») trouverait n'importe quoi dans un texte libre : seulement les adresses.
+    const clefs = [...(marque.length >= 4 ? [marque] : []), ...uniques].slice(0, 6).map((x) => `summary.ilike.%${x.replace(/[%_,()\\*]/g, "")}%`).join(",");
+    const vide = Promise.resolve({ data: [] as Json[] });
+    const [prospects, collabsRows, factures, ech, eq, jo, bl] = await Promise.all([
+      exactPuisPartiel("prospects", "brand", "brand, stage, value, contact", null, 3),
+      exactPuisPartiel("collabs", "brand", "id, creator, step, status, cachet, updated_at", "updated_at", 5),
+      // L'argent et le travail des autres : réservés aux fondateurs (FOUNDER_ONLY, journal_agents).
+      ctx.founder ? exactPuisPartiel("invoices", "party", "ref, status, amount, date", "created_at", 4) : Promise.resolve([] as Json[]),
+      uniques.length
+        ? (ctx.founder
+          ? sb.from("email_activity").select("direction, subject, snippet, created_at, thread_id, box").in("contact_email", uniques).order("created_at", { ascending: false }).limit(5)
+          : sb.from("email_activity").select("direction, subject, snippet, created_at, thread_id, box").in("contact_email", uniques).or("box.is.null,box.in.(partnerships,talent)").order("created_at", { ascending: false }).limit(5))
+        : vide,
+      ctx.founder && clefs ? sb.from("mcp_log").select("user_id, tool, summary, at").eq("ok", true).in("tool", [...OUTILS_EQUIPE]).gte("at", depuis).or(clefs).order("at", { ascending: false }).limit(12) : vide,
+      ctx.founder && marque.length >= 4 ? sb.schema("agent").from("journal").select("cree_le, action, detail").ilike("detail", like(marque)).order("cree_le", { ascending: false }).limit(4) : vide,
+      uniques.length || domaines.length
+        ? sb.from("ne_plus_contacter").select("email, domaine, raison").or([...uniques.map((e) => `email.ilike.${e.replace(/[,()%_*\\]/g, "")}`), ...domaines.map((d) => `domaine.ilike.${d.replace(/[,()%_*\\]/g, "")}`)].join(",")).limit(5)
+        : vide,
+    ]);
+    const logs = ((eq as { data: unknown }).data as Json[] | null) ?? [];
+    const ids = [...new Set(logs.map((r) => String(r.user_id)))];
+    const { data: profs } = ids.length ? await sb.from("profiles").select("user_id, display_name, role").in("user_id", ids) : { data: [] };
+    const nom = new Map(((profs as Json[] | null) ?? []).map((p) => [String(p.user_id), String(p.display_name || p.role || "?").replace(/\.\w*$/, "")]));
+    const equipe = logs.map((r) => ({ qui: nom.get(String(r.user_id)) ?? "?", quand: String(r.at ?? ""), quoi: ligneActionEquipe(String(r.tool), r.summary as string | null) }));
+    return ok(texteDossier({
+      marque, contacts, prospects, collabs: collabsRows, factures,
+      echanges: ((ech as { data: unknown }).data as Json[] | null) ?? [], equipe,
+      journal: (((jo as { data: unknown }).data) as Json[] | null) ?? [], bloque: ((bl as { data: unknown }).data as Json[] | null) ?? [],
+      fondateur: ctx.founder,
+    }));
   },
 };
 
@@ -3708,7 +3791,7 @@ const lireContrat: Tool = {
 };
 
 export const TOOLS: Tool[] = [
-  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, marquesDormantesTool, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
+  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, marquesDormantesTool, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
   creerTache, cocherTache, creerEvenement, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
   mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents,
   lireBrief, resumerBrief, lireContrat,
