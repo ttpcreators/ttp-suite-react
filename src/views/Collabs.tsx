@@ -47,7 +47,6 @@ import { CollabLinkedPanel, useCollabAutoTasks } from "@/components/collab-links
 import { CollabExcluPanel } from "@/components/exclu-alert";
 import { CollabCreatorPanel } from "@/components/collab-creator";
 import { CachetField } from "@/components/cachet-field";
-import { CACHET_ILLISIBLE } from "../../supabase/functions/_shared/cachet.ts";
 import { createStepTask } from "@/lib/collabLinksDb";
 import { autoCollabSignee } from "@/lib/collabAutoDb";
 import { lireCollabPrefill } from "@/lib/quotes";
@@ -207,7 +206,7 @@ export function Collabs() {
   const [deliverables, setDeliverables] = useState("");
   const [cachet, setCachet] = useState("");
   // Montant tapé illisible dans le champ Cachet : enregistrement bloqué (cachet jamais vidé).
-  const [cachetBad, setCachetBad] = useState(false);
+  const [cachetBad, setCachetBad] = useState<string | null>(null);
   const [note, setNote] = useState("");
   // « Nouvelle collab » de la palette ⌘K : ouvre le formulaire de création. « Créer la collab »
   // d'un devis accepté (Facturation › Devis) le préremplit : marque, créateur, livrables, cachet.
@@ -220,7 +219,7 @@ export function Collabs() {
     setCreator(p.creator);
     setDeliverables(p.deliverables);
     setCachet(p.cachet);
-    setCachetBad(false);
+    setCachetBad(null);
   });
 
   // édition
@@ -233,7 +232,7 @@ export function Collabs() {
   const [eTitle, setETitle] = useState("");
   const [eDeliverables, setEDeliverables] = useState("");
   const [eCachet, setECachet] = useState("");
-  const [eCachetBad, setECachetBad] = useState(false);
+  const [eCachetBad, setECachetBad] = useState<string | null>(null);
   const [eCreator, setECreator] = useState("");
   const [eNote, setENote] = useState("");
   const [eSite, setESite] = useState("");
@@ -424,12 +423,12 @@ export function Collabs() {
   };
 
   const resetForm = () => {
-    setBrand(""); setCreator(""); setContact(""); setTitle(""); setDeliverables(""); setCachet(""); setCachetBad(false); setNote("");
+    setBrand(""); setCreator(""); setContact(""); setTitle(""); setDeliverables(""); setCachet(""); setCachetBad(null); setNote("");
   };
 
   const submit = async () => {
     if (!brand.trim()) return toast("Renseigne la marque");
-    if (cachetBad) return toast(CACHET_ILLISIBLE);
+    if (cachetBad) return toast(cachetBad);
     const row = {
       brand: brand.trim(), creator: creator || null, contact: contact.trim() || null,
       title: title.trim() || null, deliverables: deliverables.trim() || null,
@@ -457,14 +456,14 @@ export function Collabs() {
     setETitle(row.title ?? "");
     setEDeliverables(row.deliverables ?? "");
     setECachet(row.cachet ?? "");
-    setECachetBad(false);
+    setECachetBad(null);
     setECreator(row.creator ?? "");
     setENote(row.note ?? "");
     setESite(siteOf(row.brand));
   };
   const saveEdit = async (id: string) => {
     if (!eBrand.trim()) return toast("Renseigne la marque");
-    if (eCachetBad) return toast(CACHET_ILLISIBLE);
+    if (eCachetBad) return toast(eCachetBad);
     const patch = {
       brand: eBrand.trim(), contact: eContact.trim() || null, title: eTitle.trim() || null,
       deliverables: eDeliverables.trim() || null, cachet: eCachet.trim() || null,

@@ -202,6 +202,8 @@ describe("cachet", () => {
     // Formes standard du champ cachet de l'app : jamais illisibles.
     expect(lectureCachet("Affiliation seule")).toBe("ok");
     expect(lectureCachet("550 € + affiliation")).toBe("ok");
+    expect(lectureCachet("1 500 € HT + affiliation")).toBe("ok");
+    expect(lectureCachet("1 500 $ HT")).toBe("ok");
     expect(lectureCachet("1 500 $")).toBe("ok");
     expect(lectureCachet("300 £ + affiliation")).toBe("ok");
     expect(lectureCachet("800 CHF")).toBe("ok");

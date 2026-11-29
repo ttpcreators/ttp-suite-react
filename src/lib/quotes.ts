@@ -92,7 +92,7 @@ export function collabDepuisDevis(q: { brand: string; creator?: string | null; c
     brand: q.brand.trim(),
     creator: String(q.creator ?? "").trim(),
     deliverables: lignes.join(", "),
-    cachet: cachet ? `${cachet} HT` : "",
+    cachet: cachet ?? "",
   };
 }
 

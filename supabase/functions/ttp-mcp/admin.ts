@@ -21,7 +21,7 @@ import {
 } from "../_shared/mcpAdmin.ts";
 import { eurRateOf } from "../_shared/reversements.ts";
 import { estUuid, plageUuid } from "../_shared/idCourt.ts";
-import { normaliserCachet } from "../_shared/cachet.ts";
+import { verifierCachet } from "../_shared/cachet.ts";
 import { normaliserTag } from "../_shared/contactTags.ts";
 import { apresCollabSignee, apresFacturePayee } from "../_shared/collabAutoDb.ts";
 import { gagneeHorsBilan, ligneAvance, ligneProspectSigne } from "../_shared/collabAuto.ts";
@@ -160,7 +160,7 @@ const creerElement: AdminTool = {
   name: "creer_element",
   title: "Créer un élément",
   description:
-    "Crée une ligne dans une table de l'app (fondateurs) : contact, créateur, collab, brief, tâche, rendez-vous, gifting, idée, prospect, scouting… `champs` = colonnes de la table (lis d'abord une ligne existante avec lire_donnees pour connaître les colonnes et leur format ; une colonne JSON, comme un media kit, s'envoie en objet, pas en texte). Pour une facture, utilise preparer_facture. Pour une tâche, préférer creer_tache ; une tâche créée ici suit les mêmes règles (étiquette « Claude », visible par le créateur cité sauf visible_createur false, refus d'un doublon). Demande l'accord de l'utilisateur avant.",
+    "Crée une ligne dans une table de l'app (fondateurs) : contact, créateur, collab, brief, tâche, rendez-vous, gifting, idée, prospect, scouting… `champs` = colonnes de la table (lis d'abord une ligne existante avec lire_donnees pour connaître les colonnes et leur format ; une colonne JSON, comme un media kit, s'envoie en objet, pas en texte). Pour une facture, utilise preparer_facture. Cachet d'une collab : « 1 500 € HT », « gifting », « affiliation » ou « 1 500 € HT + affiliation » ; un autre texte est refusé. Pour une tâche, préférer creer_tache ; une tâche créée ici suit les mêmes règles (étiquette « Claude », visible par le créateur cité sauf visible_createur false, refus d'un doublon). Demande l'accord de l'utilisateur avant.",
   inputSchema: {
     type: "object",
     properties: { table: { type: "string", enum: TABLE_ENUM }, champs: { type: "object" } },
@@ -181,8 +181,13 @@ const creerElement: AdminTool = {
       const refus = await reglesTache(sb, ctx, fields);
       if (refus) return fail(refus);
     }
-    // Cachet d'une collab : même forme que l'app (« 550 € », « 550 $ + affiliation »).
-    if (t.table === "collabs" && "cachet" in fields) fields.cachet = normaliserCachet(fields.cachet);
+    // Cachet d'une collab : même forme que l'app (« 1 500 € HT », « gifting », « affiliation »,
+    // « 1 500 € HT + affiliation »). Illisible : refusé, avec les formes acceptées.
+    if (t.table === "collabs" && "cachet" in fields) {
+      const c = verifierCachet(fields.cachet);
+      if ("erreur" in c) return fail(c.erreur);
+      fields.cachet = c.valeur;
+    }
     if (t.table === "contacts" && typeof fields.tag === "string") fields.tag = normaliserTag(fields.tag); // liste fermée
     // Rangé en dernier, comme dans l'app (si la table a un ordre).
     if (!("sort_order" in fields)) {
@@ -205,7 +210,7 @@ const modifierElement: AdminTool = {
   name: "modifier_element",
   title: "Modifier un élément",
   description:
-    "Modifie une ligne de l'app (fondateurs) : n'importe quel champ d'un contact, créateur, collab, brief, tâche, rendez-vous, gifting, prospect, scouting, statut d'une facture… Lis d'abord la ligne (lire_donnees) pour avoir son id et le format des champs ; une colonne JSON, comme un media kit, s'envoie en objet, pas en texte. Renvoie l'avant / l'après de chaque champ (pour revenir en arrière si besoin). Demande l'accord de l'utilisateur avant.",
+    "Modifie une ligne de l'app (fondateurs) : n'importe quel champ d'un contact, créateur, collab, brief, tâche, rendez-vous, gifting, prospect, scouting, statut d'une facture… Lis d'abord la ligne (lire_donnees) pour avoir son id et le format des champs ; une colonne JSON, comme un media kit, s'envoie en objet, pas en texte. Cachet d'une collab : « 1 500 € HT », « gifting », « affiliation » ou « 1 500 € HT + affiliation » ; un autre texte est refusé. Renvoie l'avant / l'après de chaque champ (pour revenir en arrière si besoin). Demande l'accord de l'utilisateur avant.",
   inputSchema: {
     type: "object",
     properties: { table: { type: "string", enum: TABLE_ENUM }, id: { type: "string" }, champs: { type: "object" } },
@@ -230,7 +235,11 @@ const modifierElement: AdminTool = {
     }
     const { ok: fields, refused } = writableFields(t.table, obj(a.champs) ?? {});
     if (!Object.keys(fields).length) return fail(`Aucun champ modifiable${refused.length ? ` (refusés : ${refused.join(", ")})` : ""}.`);
-    if (t.table === "collabs" && "cachet" in fields) fields.cachet = normaliserCachet(fields.cachet);
+    if (t.table === "collabs" && "cachet" in fields) {
+      const c = verifierCachet(fields.cachet);
+      if ("erreur" in c) return fail(c.erreur);
+      fields.cachet = c.valeur;
+    }
     if (t.table === "contacts" && typeof fields.tag === "string") fields.tag = normaliserTag(fields.tag); // liste fermée
     const { data: before, error: e1 } = await sb.from(t.table).select("*").eq(key, id).maybeSingle();
     if (e1) return fail(`Lecture impossible : ${e1.message}`);

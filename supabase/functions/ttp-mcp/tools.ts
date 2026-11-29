@@ -13,6 +13,7 @@
 // avant de partir (verrou.ts, appelé par callTool).
 // ============================================================================
 
+import { refusCachetOutil } from "../_shared/cachet.ts";
 import { OUTILS_EQUIPE, doublonEquipe, ligneActionEquipe, type LigneMail } from "../_shared/equipeClaude.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { APP_TIMEZONE, CALENDAR_ID, gcalFetch, triggerSync } from "../_shared/google.ts";
@@ -3603,7 +3604,9 @@ export async function callTool(sb: SupabaseClient, ctx: Ctx, name: string, args:
     // Connexion d'un agent autonome (Alfred) : un envoi ou une action irréversible ne part
     // qu'avec une validation faite dans l'app (verrou.ts), consommée avant l'outil. Sans effet
     // sur les autres connexions.
-    const v = await verrouAgent(sb, ctx, name, args ?? {});
+    // Cachet de collab illisible : refusé avant le verrou (aucune validation consommée).
+    const cachetRefuse = refusCachetOutil(name, args ?? {});
+    const v = cachetRefuse ? { ok: false as const, texte: cachetRefuse } : await verrouAgent(sb, ctx, name, args ?? {});
     if (!v.ok) res = fail(v.texte);
     else {
       consommees = v.consommees ?? 0;
