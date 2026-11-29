@@ -6,7 +6,9 @@
 //   1. nom_sans_compte : un nom de créateur écrit dans une donnée (idée, facture, tâche,
 //      brief, collab) qui ne correspond EXACTEMENT à aucun compte. La base compare les noms
 //      à l'identique (règles `creator = my_creator()`) : à une majuscule, un accent ou une
-//      espace près, le créateur ne voit pas l'élément ;
+//      espace près, le créateur ne voit pas l'élément. Depuis le SQL 2026-11-29-noms-canoniques,
+//      la base remet elle-même ces noms comme le compte à chaque écriture (nomCanonique est
+//      le miroir de sa règle) ; restent signalés les noms ambigus et les factures émises ;
 //   2. tache_indiscrete : une tâche de l'agence visible par un créateur qui cite un autre
 //      créateur du roster, ou contient une adresse mail, un montant ou un taux de commission ;
 //   3. pastille_morte : une pastille « nouveau » (activity_events non lu) qui pointe vers un
@@ -38,7 +40,7 @@ export type CcTodo = {
 };
 export type CcIdee = { id: string; text?: string | null; creator?: string | null; status?: string | null };
 export type CcBrief = { id: string; brand?: string | null; creator?: string | null; status?: string | null };
-export type CcFacture = { id: string; ref?: string | null; creator?: string | null };
+export type CcFacture = { id: string; ref?: string | null; creator?: string | null; status?: string | null };
 /** Repère « nouveau » destiné à un créateur (activity_events, target = 'creator', read_at vide). */
 export type CcRepere = { id: string; creator: string | null; object_type: string; object_id: string; object_title?: string | null; updated_at?: string | null };
 
@@ -52,8 +54,9 @@ const txt = (v: unknown) => String(v ?? "").trim();
 
 // ── 1. Nom écrit qui ne correspond à aucun compte ───────────────────────────
 export type SorteElement = "idee" | "facture" | "tache" | "brief" | "collab";
-/** Un élément et les noms de créateurs qui lui donnent un lecteur (tâche : `creator` et `creators`). */
-export type ElementNomme = { sorte: SorteElement; id: string; noms: string[]; titre: string };
+/** Un élément et les noms de créateurs qui lui donnent un lecteur (tâche : `creator` et `creators`).
+ *  `fige` : facture émise (statut autre que « brouillon »), dont la base ne change jamais le nom. */
+export type ElementNomme = { sorte: SorteElement; id: string; noms: string[]; titre: string; fige?: boolean };
 /** Un nom mal écrit : `ecrit` (tel quel dans les données) au lieu de `compte` (nom du compte). */
 export type NomSansCompte = { ecrit: string; compte: string; elements: ElementNomme[] };
 
@@ -68,7 +71,9 @@ export function elementsNommes(d: {
   const out: ElementNomme[] = [];
   const un = (n: unknown) => (typeof n === "string" && n.trim() ? [n] : []);
   for (const i of d.idees ?? []) out.push({ sorte: "idee", id: i.id, noms: un(i.creator), titre: txt(i.text) });
-  for (const f of d.factures ?? []) out.push({ sorte: "facture", id: f.id, noms: un(f.creator), titre: txt(f.ref) });
+  for (const f of d.factures ?? []) {
+    out.push({ sorte: "facture", id: f.id, noms: un(f.creator), titre: txt(f.ref), ...(f.status != null && f.status !== "brouillon" ? { fige: true } : {}) });
+  }
   for (const t of d.todos ?? []) {
     const noms = [...un(t.creator), ...(Array.isArray(t.creators) ? t.creators.flatMap(un) : [])];
     out.push({ sorte: "tache", id: t.id, noms: [...new Set(noms)], titre: txt(t.text) });
@@ -105,6 +110,26 @@ export function nomsSansCompte(elements: ElementNomme[], comptes: string[]): Nom
     }
   }
   return [...groupes.values()];
+}
+
+/**
+ * Miroir de la fonction SQL `nom_createur_canonique` (2026-11-29-noms-canoniques.sql) : le nom
+ * exact du compte quand `nom` lui ressemble une fois plié (foldName : casse, accents, espaces,
+ * ponctuation) et qu'aucun autre nom (compte ou fiche du roster) n'a le même pli ; sinon `nom`
+ * tel quel. Dans le doute, rien ne change.
+ */
+export function nomCanonique(nom: string, comptes: string[], roster: string[] = []): string {
+  if (!nom.trim() || comptes.includes(nom)) return nom;
+  const k = foldName(nom);
+  if (!k) return nom;
+  const memes = [...new Set([...comptes, ...roster].filter((n) => foldName(n) === k))];
+  return memes.length === 1 && comptes.includes(memes[0]) ? memes[0] : nom;
+}
+
+/** Plusieurs noms (comptes ou fiches du roster) ont le même pli que `compte` : la base n'y touche pas. */
+export function pliAmbigu(compte: string, comptes: string[], roster: string[] = []): boolean {
+  const k = foldName(compte);
+  return new Set([...comptes, ...roster].filter((n) => foldName(n) === k)).size > 1;
 }
 
 /** « 2 tâches, 1 facture » (ordre fixe). */
