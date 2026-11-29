@@ -56,6 +56,11 @@ describe("sansDoublonAujourdhui", () => {
     expect(list.map((p) => p.id)).toEqual(["publiee_sans_facture:c1", "publiee_sans_facture:c2"]);
     expect(sansDoublonAujourdhui(list, new Set(["c1"])).map((p) => p.id)).toEqual(["publiee_sans_facture:c2"]);
   });
+  it("mission figée : pas répétée quand la collab est déjà dans « Collabs à faire avancer »", () => {
+    const figees = controler(input({ creators: [{ name: "ZZZ Test", status: "pause" }], collabs: [{ id: "c3", brand: "Gamma", creator: "ZZZ Test", step: 3, status: "active", cachet: "gifting", created_at: "2026-10-01" }] }));
+    expect(figees.map((p) => p.id)).toEqual(["mission_figee:c3"]);
+    expect(sansDoublonAujourdhui(figees, new Set(["c3"]))).toEqual([]);
+  });
   it("teinte par gravité (jamais le rouge de l'argent en retard)", () => {
     expect([toneOf("haute"), toneOf("moyenne"), toneOf("basse")]).toEqual(["wait", "info", "closed"]);
   });
