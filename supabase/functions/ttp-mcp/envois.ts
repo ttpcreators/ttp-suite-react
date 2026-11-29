@@ -19,6 +19,8 @@
 // (email_activity.source, _shared/mailRecu.ts), et un rebond n'y compte que s'il suit un envoi
 // réel de l'agence à l'adresse (_shared/ancreRebond.ts) ; « ne plus contacter » compare les adresses
 // exactement (« * » refusé, retrait par id, envois prévus retirés adresse par adresse).
+// Depuis le 29/11 (demande de Marc) : chaque destinataire sans fiche contact en reçoit une, à la
+// programmation puis juste avant l'envoi (fichesPourLaFile, règle dans _shared/ficheFile.ts).
 // Règles pures : _shared/fileEnvoi.ts. Tables : SQL 2026-11-25-file-envoi, puis
 // 2026-11-27-verrou-connexions (envoi_file.proposition et grant_id).
 // ============================================================================
@@ -35,6 +37,7 @@ import { colonneAuteurAbsente, idDejaJournalise, lignesEnvoi, nomAuteur, sansAut
 import { couper, str, texteSur } from "../_shared/texteSur.ts";
 import { ilikeContient, ilikeExact, lignesExactes } from "../_shared/ilikeExact.ts";
 import { envoisVers } from "../_shared/ancreRebond.ts";
+import { fichesAManquer, texteFiches, type Connu, type FicheFile } from "../_shared/ficheFile.ts";
 import {
   ANCRE_REBOND_JOURS, MAX_PROGRAMMES, REGLES, adresses, cleSociete, dansLaFenetre, etatPalier, journalDesAdresses, jourParis, ligneFile, lignesVers, planifier, quandCourt, raisonDeBloquer,
   rebondsAncres, rebondsDuJournal, rebondsQuiComptent, texteListe, type EnvoiRecent, type EtatPalier, type FicheVerifiee, type LigneFile, type MailRecu, type NePlusContacter,
@@ -187,13 +190,73 @@ export async function journaliserEnvoi(sb: SupabaseClient, m: { box: string; to:
   }
 }
 
+/** Filtre .or() « colonne vaut exactement une de ces adresses » (casse ignorée), motifs de _shared/ilikeExact.ts. */
+const ouExact = (cols: string[], emails: string[]) =>
+  emails.flatMap((e) => {
+    const m = ilikeExact(e);
+    return m === null ? [] : cols.map((c) => `${c}.ilike.${JSON.stringify(m)}`);
+  }).join(",");
+
+/**
+ * Une fiche contact minimale pour chaque destinataire qui n'en a pas (demande de Marc du 29/11,
+ * règle dans _shared/ficheFile.ts) : appelée par programmer_envoi, puis juste avant chaque envoi de
+ * la file. Sans fiche, le suivi après envoi, les séquences, les réponses et les rebonds ne
+ * s'appliquent pas. Comparaison exacte des adresses ; jamais pour l'agence, la boîte qui envoie,
+ * un créateur du roster ni la liste « ne plus contacter ». Une lecture ratée : rien n'est créé
+ * (jamais de doublon à l'aveugle), et l'envoi n'est jamais bloqué. Renvoie les fiches créées.
+ */
+export async function fichesPourLaFile(sb: SupabaseClient, champs: string[], box: string): Promise<FicheFile[]> {
+  try {
+    const vises = [...new Set(champs.flatMap((c) => adresses(c)))].filter((e) => e.split("@")[1] !== AGENCE && ilikeExact(e) !== null);
+    if (!vises.length) return [];
+    const existants: string[] = [];
+    const exclues: string[] = box.includes("@") ? [box] : [];
+    const connus = new Map<string, Connu>();
+    // Par paquets de 20 adresses : la requête reste courte, et la limite ne coupe rien.
+    for (let i = 0; i < vises.length; i += 20) {
+      const paquet = vises.slice(i, i + 20);
+      const [c, k, s] = await Promise.all([
+        sb.from("contacts").select("email").or(ouExact(["email"], paquet)).limit(200),
+        sb.from("creators").select("email, email_pro").or(ouExact(["email", "email_pro"], paquet)).limit(200),
+        sb.from("creator_pool").select("email, name, handle").or(ouExact(["email"], paquet)).limit(200),
+      ]);
+      if (c.error || k.error) {
+        console.warn("ttp-mcp fiches de la file : carnet ou roster illisible, aucune fiche créée", (c.error ?? k.error)?.message);
+        return [];
+      }
+      const carnet = (c.data as Json[] | null) ?? [];
+      const roster = (k.data as Json[] | null) ?? [];
+      // Le scouting ne sert qu'à nommer la fiche : illisible, la fiche est créée sans.
+      const scouting = s.error ? [] : ((s.data as Json[] | null) ?? []);
+      for (const e of paquet) {
+        if (lignesExactes(carnet, "email", e).length) existants.push(e);
+        if (lignesExactes(roster, "email", e).length || lignesExactes(roster, "email_pro", e).length) exclues.push(e);
+        const vu = lignesExactes(scouting, "email", e)[0];
+        if (vu) connus.set(e, { nom: str(vu.name, 120) || null, handle: str(vu.handle, 60) || null });
+      }
+    }
+    const liste = await lireListe(sb);
+    const fiches = fichesAManquer({ champs, existants, liste, agence: AGENCE, exclues, connus });
+    if (!fiches.length) return [];
+    const { error } = await sb.from("contacts").insert(fiches);
+    if (error) {
+      console.warn("ttp-mcp fiches de la file : création refusée", error.message);
+      return [];
+    }
+    return fiches;
+  } catch (e) {
+    console.warn("ttp-mcp fiches de la file : aucune fiche créée", (e as Error).message);
+    return [];
+  }
+}
+
 // ── Outils ──────────────────────────────────────────────────────────────────
 
 const programmerEnvoi: AdminTool = {
   name: "programmer_envoi",
   title: "Programmer l'envoi de brouillons validés",
   description:
-    `Met dans la file d'envoi une liste de brouillons Gmail préparés par Claude (ids de creer_brouillon_mail), ${MAX_PROGRAMMES} au plus. À n'appeler qu'après le « oui » explicite de l'utilisateur pour CETTE liste d'ids. Rien ne part tout de suite : chaque mail reçoit une heure d'envoi, en semaine de 8 h 30 à 18 h 30 (heure de Paris), avec 3 à 7 minutes d'écart et ${REGLES.parJour} mails au plus par jour et par boîte. Juste avant chaque envoi, le mail est revérifié (liste « ne plus contacter », adresse en erreur, déjà un premier mail chez la même société depuis ${REGLES.doublonJours} jours, media kit) et annulé si besoin. Pour les mails de prospection ; une réponse urgente part avec envoyer_brouillon. Suivre avec file_envoi, retirer avec annuler_envoi.`,
+    `Met dans la file d'envoi une liste de brouillons Gmail préparés par Claude (ids de creer_brouillon_mail), ${MAX_PROGRAMMES} au plus. À n'appeler qu'après le « oui » explicite de l'utilisateur pour CETTE liste d'ids. Rien ne part tout de suite : chaque mail reçoit une heure d'envoi, en semaine de 8 h 30 à 18 h 30 (heure de Paris), avec 3 à 7 minutes d'écart et ${REGLES.parJour} mails au plus par jour et par boîte. Juste avant chaque envoi, le mail est revérifié (liste « ne plus contacter », adresse en erreur, déjà un premier mail chez la même société depuis ${REGLES.doublonJours} jours, media kit) et annulé si besoin. Chaque destinataire sans fiche contact en reçoit une (étiquette « File d'envoi »), pour le suivi, les séquences, les réponses et les rebonds. Pour les mails de prospection ; une réponse urgente part avec envoyer_brouillon. Suivre avec file_envoi, retirer avec annuler_envoi.`,
   inputSchema: {
     type: "object",
     properties: {
@@ -222,7 +285,7 @@ const programmerEnvoi: AdminTool = {
     const enFile = new Set(((dejaLa as Json[] | null) ?? []).map((r) => String(r.brouillon)));
 
     const refus: string[] = [];
-    const bons: { id: string; to: string; subject: string; reponse: boolean }[] = [];
+    const bons: { id: string; to: string; cc: string; subject: string; reponse: boolean }[] = [];
     const societes = new Set<string>();
     for (const id of ids) {
       if (enFile.has(id)) {
@@ -253,7 +316,7 @@ const programmerEnvoi: AdminTool = {
           continue;
         }
         cles.forEach((k) => societes.add(k));
-        bons.push({ id, to: b.to, subject: b.subject, reponse: b.reponse });
+        bons.push({ id, to: b.to, cc: b.cc, subject: b.subject, reponse: b.reponse });
       } catch (e) {
         const m = (e as Error).message ?? "";
         refus.push(`- ${id} : ${/gmail_404/.test(m) ? "introuvable (déjà envoyé ou supprimé)" : /not_connected|invalid_grant/.test(m) ? "boîte non connectée" : m.slice(0, 120)}`);
@@ -287,11 +350,15 @@ const programmerEnvoi: AdminTool = {
       ({ error } = await sb.from("envoi_file").insert(lignes.map((l) => Object.fromEntries(Object.entries(l).filter(([k]) => !NOUVELLES.includes(k))))));
     }
     if (error) return fail(`Rien n'a été programmé : ${error.message}`);
+    // Une fiche contact pour chaque destinataire qui n'en a pas (demande de Marc du 29/11) : le
+    // suivi après envoi, les séquences, les réponses et les rebonds s'y appliquent ensuite.
+    const fiches = await fichesPourLaFile(sb, bons.flatMap((b) => [b.to, b.cc]), String(box));
     return ok([
       `# ${bons.length} mail(s) programmé(s) · ${lot}`,
       `Premier envoi ${quandCourt(heures[0])}, dernier ${quandCourt(heures[heures.length - 1])}. Rien n'est encore parti.`,
       ...bons.map((b, i) => `- ${quandCourt(heures[i])} → ${b.to} · « ${b.subject} »`),
       refus.length ? `\nPas programmés (${refus.length}) :\n${refus.join("\n")}` : "",
+      texteFiches(fiches),
       "Suivre : file_envoi. Retirer : annuler_envoi (un mail ou tout le lot).",
       // Un agent qui écarte la proposition (statut par défaut d'ecarter_proposition) annulerait
       // son propre envoi : la file relit la validation juste avant de l'envoyer.
@@ -535,6 +602,9 @@ async function envoyerUne(sb: SupabaseClient, row: Ligne): Promise<string> {
     if (raison) return await fin("annule", { erreur: raison.slice(0, 300) });
     const invalide = await adressesInvalides(sb, dest);
     if (invalide) return await fin("annule", { erreur: invalide.slice(0, 300) });
+    // Filet : un destinataire ajouté au brouillon depuis la programmation reçoit aussi sa fiche,
+    // avant l'envoi, pour que le suivi d'après envoi (touche, séquence) la trouve. Jamais bloquant.
+    await fichesPourLaFile(sb, [b.to, b.cc], String(box));
     const r = await sendDraft(sb, box, row.brouillon, undefined, verifierAvantEnvoi(sb, row.createur || undefined, true), message);
     // Le mail est parti : le statut « envoyé » doit être écrit, même si les textes relus chez
     // Gmail sont refusés (sinon la ligne finirait en « échec » et le mail pourrait repartir).

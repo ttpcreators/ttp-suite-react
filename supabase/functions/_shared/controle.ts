@@ -188,8 +188,8 @@ export const JOURS_DEPOT_SANS_SUITE = 3;
 export const IGNORES_KEY = "controleIgnores";
 /** Étiquettes de la page Contacts (src/views/Contacts.tsx, TAG_OPTIONS). */
 export const ETIQUETTES_CONTACTS = ["Marque", "Agence", "Agence RP", "Média", "PME", "Freelance", "Autre"];
-/** Étiquettes posées par l'app elle-même (contact d'un créateur, demande reçue par le site). */
-export const ETIQUETTES_SYSTEME = ["Perso", "Lead site"];
+/** Étiquettes posées par l'app elle-même (contact d'un créateur, demande reçue par le site, destinataire de la file d'envoi). */
+export const ETIQUETTES_SYSTEME = ["Perso", "Lead site", "File d'envoi"];
 /** Étapes de prospect closes (Signé, ou perdu). */
 const PROSPECT_CLOS = new Set(["signe", "perdue", "perdu"]);
 
