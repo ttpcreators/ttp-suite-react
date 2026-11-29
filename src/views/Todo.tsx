@@ -59,7 +59,7 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { X, Pencil, Trash2, MessageSquarePlus, Check, List, Columns3, UserRound, Building2, Plus, Upload, Type, AlignLeft, CalendarClock, ArrowUp, Forward, RotateCcw, Paperclip } from "@/components/icons";
+import { X, Pencil, Trash2, MessageSquarePlus, Check, List, Columns3, UserRound, Building2, Plus, Upload, Type, AlignLeft, CalendarClock, ArrowUp, Forward, RotateCcw, Paperclip, ChevronRight } from "@/components/icons";
 import { WeeklyRoutines } from "@/components/WeeklyRoutines";
 import { FileCard, fileFormatOf } from "@/components/ui/file-card-collections";
 import { PageHeaderRow } from "@/components/ui/page-header";
@@ -67,6 +67,8 @@ import { PhoneStrip } from "@/components/ui/phone-bar";
 import { DoneCircle, InfoRow } from "@/components/todo-parts";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { haptic } from "@/lib/haptics";
+import { TodoTri } from "@/components/todo-tri";
+import { aTrier, autreTacheDansFiche, dateReport, estClassee, faitParSansMarque, ouvrirTache, relancesSansReponse, vueAAfficher } from "@/lib/todoTri";
 
 type Priority = "haute" | "moyenne" | "basse";
 type Source = "agency" | "creator";
@@ -174,11 +176,13 @@ const postponeBase = (r: Row): string => {
   return iso && iso > today ? iso : today;
 };
 
-/** « le 3 oct. à 14:32 · Marc » : quand et par qui une tâche a été faite. */
-const formatDone = (r: Pick<Row, "done_at" | "done_by">): string | null =>
-  r.done_at
-    ? `le ${fmtDayTime(r.done_at)}${r.done_by ? ` · ${r.done_by}` : ""}`
-    : null;
+/** « le 3 oct. à 14:32 · Marc » : quand et par qui une tâche a été faite (ou classée : le
+ *  repère « classée sans suite » est dit par le libellé de la ligne, pas répété ici). */
+const formatDone = (r: Pick<Row, "done_at" | "done_by">): string | null => {
+  if (!r.done_at) return null;
+  const qui = faitParSansMarque(r.done_by);
+  return `le ${fmtDayTime(r.done_at)}${qui ? ` · ${qui}` : ""}`;
+};
 
 // Écran large (≥ 1024 px) : liste + fiche à droite. En dessous, la fiche s'ouvre en feuille.
 const desktopMq = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(min-width: 1024px)") : null;
@@ -275,7 +279,8 @@ export function Todo() {
   });
   // Repères « nouveau » : tâches sur lesquelles un créateur a écrit (activity_events).
   const activity = useActivityEvents("agency");
-  // Notification « du nouveau sur une tâche » : ouvre la fiche de la tâche.
+  // Lien vers une tâche (notification, Alfred, « À corriger ») : ouvre sa fiche, en fermant le
+  // tri s'il est ouvert (`ouvrirDepuisLien`, plus bas).
   const pickRef = useRef<(id: string) => void>(() => {});
   useIntent("todo:open", (id) => {
     if (id) pickRef.current(id);
@@ -554,6 +559,44 @@ export function Todo() {
   };
   /** Rond à cocher : faite ↔ à refaire. */
   const toggleDone = (row: Row) => void setStatusTo(row.id, row.done ? "À faire" : "Fait");
+
+  // ── Mode « À trier » (src/lib/todoTri.ts, src/components/todo-tri.tsx) ──
+  // Les tâches ouvertes en retard, une par une. « Passer » la met de côté le temps du tri.
+  const [triOpen, setTriOpen] = useState(false);
+  const [triPassees, setTriPassees] = useState<string[]>([]);
+  // Le tri s'affiche en liste sans écrire le mode mémorisé : « Colonnes » revient à la sortie.
+  const vueAffichee = vueAAfficher(triOpen, viewMode);
+  /**
+   * « Classer » : faite comme avec « Fait » (status, done, done_at), le repère « classée sans
+   * suite » dans le « fait par ». Pour le créateur, rien ne change par rapport à « Fait » : même
+   * ligne en base hors `done_by` (qu'il ne lit pas), même notification. Seule différence côté
+   * agence : la relance d'une facture n'est pas notée sur la facture (rien n'a été relancé).
+   */
+  const classer = async (row: Row): Promise<boolean> => {
+    const saved = await writeTodoStatus(row.id, "Fait", { classee: true });
+    if (!saved) return false;
+    setRows((prev) => (prev ?? []).map((r) => (r.id === row.id ? { ...r, ...saved } : r)));
+    notifyTaskDone(row, "Fait");
+    return true;
+  };
+  const triFait = (row: Row) => setStatusTo(row.id, "Fait");
+  const triReporter = async (row: Row) => {
+    const iso = dateReport(todayISO());
+    if (await patchTodo(row.id, () => ({ due: iso }))) toast(`Échéance reportée au ${dueLabel(iso)} ✓`);
+  };
+  const triClasser = async (row: Row) => {
+    toast((await classer(row)) ? "Tâche classée ✓" : "Tâche non enregistrée, réessaie");
+  };
+  // Relances sans réponse, d'un coup : jamais une tâche visible par un créateur (relanceSansReponse).
+  const triClasserRelances = async (list: Row[]) => {
+    let ok = 0;
+    for (const r of list) if (await classer(r)) ok += 1;
+    toast(
+      ok === list.length
+        ? `${ok} relance${ok > 1 ? "s" : ""} classée${ok > 1 ? "s" : ""} ✓`
+        : `${ok} sur ${list.length} relances classées, les autres non enregistrées : réessaie`,
+    );
+  };
 
   // Édition de la tâche ouverte (dans la fiche) : liée à UNE tâche.
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -836,6 +879,15 @@ export function Todo() {
     }
     return true;
   });
+  // À trier : sur la même base que les tuiles (recherche + créateur choisi), la plus ancienne d'abord.
+  const today = todayISO();
+  const triListe = aTrier(scoped, today);
+  const triCourante = triListe.find((r) => !triPassees.includes(r.id)) ?? null;
+  const triRelances = relancesSansReponse(scoped, today, (id) => activity.keys.has(`todo:${id}`));
+  const ouvrirTri = () => {
+    setTriPassees([]);
+    setTriOpen(true);
+  };
   // + filtre priorité (sans le filtre de statut) : base des colonnes.
   const filteredBase = scoped.filter((row) => priorityFilter == null || row.priority === priorityFilter);
   // Vue liste : on applique en plus le filtre En cours / En retard / Terminées / Toutes.
@@ -880,7 +932,7 @@ export function Todo() {
     terminees: scoped.filter((r) => r.done).length,
   };
   const activeKpi: KpiId | null =
-    viewMode !== "liste"
+    vueAffichee !== "liste"
       ? null
       : todoFilter === "retard" && priorityFilter == null
         ? "retard"
@@ -892,6 +944,7 @@ export function Todo() {
               ? "terminees"
               : null;
   const pickKpi = (id: KpiId) => {
+    setTriOpen(false);
     setViewMode("liste");
     // Re-cliquer une tuile active (autre que « En cours ») revient à la vue par défaut.
     const target = activeKpi === id ? "encours" : id;
@@ -913,24 +966,43 @@ export function Todo() {
     const names = todoCreators(row);
     return { names, short: names.length ? creatorsLabel(names) : "Agence", full: names.length ? joinNames(names) : "Agence" };
   };
-  const showInspector = isDesktop && viewMode === "liste" && rows !== null && rows.length > 0;
+  const showInspector = isDesktop && vueAffichee === "liste" && rows !== null && rows.length > 0;
   const asideRef = useRef<HTMLElement>(null);
   useFitViewport(asideRef, showInspector);
   // La tâche choisie reste affichée tant qu'elle existe, même si un filtre mémorisé la cache
   // ou qu'un collègue vient de la terminer : sinon la fiche basculait sur la première de la
   // liste (mauvaise tâche ouverte depuis une notification, point d'avancement ajouté ailleurs).
-  const inspected = ordered.find((r) => r.id === selId) ?? (selId ? (rows ?? []).find((r) => r.id === selId) : undefined) ?? ordered[0] ?? null;
-  const sheetRow = sheetOpen && (!isDesktop || viewMode === "colonnes") ? (rows ?? []).find((r) => r.id === selId) ?? null : null;
-  const pick = (id: string) => {
+  // Pendant le tri, la fiche montre la tâche à trier.
+  const inspected =
+    (triOpen && triCourante) || ordered.find((r) => r.id === selId) || (selId ? (rows ?? []).find((r) => r.id === selId) : undefined) || ordered[0] || null;
+  const sheetRow = sheetOpen && (!isDesktop || vueAffichee === "colonnes") ? (rows ?? []).find((r) => r.id === selId) ?? null : null;
+  // Brouillons de la fiche (« Où en es-tu ? », sous-tâche) liés à la tâche affichée : vidés quand
+  // elle change (le tri avance, un lien en ouvre une), sinon ils partiraient sur la mauvaise tâche.
+  const ficheId = sheetRow?.id ?? (showInspector ? inspected?.id ?? null : null);
+  const derniereFiche = useRef<string | null>(null);
+  useEffect(() => {
+    if (autreTacheDansFiche(derniereFiche.current, ficheId)) {
+      setSubInput("");
+      setPointInput("");
+    }
+    if (ficheId !== null) derniereFiche.current = ficheId;
+  }, [ficheId]);
+  // Ouvrir une tâche : depuis l'écran (ligne, « Fiche » du tri sur téléphone) le tri reste
+  // ouvert ; depuis un lien il se ferme, sinon la fiche resterait sur la tâche du tri.
+  const ouvrir = (id: string, origine: "lien" | "ecran") => {
+    const o = ouvrirTache(origine, { triOuvert: triOpen, vue: viewMode, ordinateur: isDesktop });
+    if (triOpen && !o.triOuvert) setTriOpen(false);
     if (id !== selId) {
       setSubInput("");
       setPointInput("");
     }
     setSelId(id);
-    if (!isDesktop || viewMode === "colonnes") setSheetOpen(true);
+    if (o.feuille) setSheetOpen(true);
     void markActivityRead("todo", id);
   };
-  pickRef.current = pick;
+  const pick = (id: string) => ouvrir(id, "ecran");
+  const ouvrirDepuisLien = (id: string) => ouvrir(id, "lien");
+  pickRef.current = ouvrirDepuisLien;
   const closeSheet = () => {
     setSheetOpen(false);
     setEditingId(null);
@@ -1006,7 +1078,11 @@ export function Todo() {
                 {/* Trois infos au plus : qui · une date · pièces jointes. La date (déjà dans la fiche)
                     laisse la place au titre sur téléphone. */}
                 {row.done && row.done_at ? (
-                  <span className={TONE_TEXT.ok}>· faite le {shortDay(row.done_at)}</span>
+                  estClassee(row) ? (
+                    <span>· classée le {shortDay(row.done_at)}</span>
+                  ) : (
+                    <span className={TONE_TEXT.ok}>· faite le {shortDay(row.done_at)}</span>
+                  )
                 ) : row.source === "creator" ? (
                   <span>· demandée{day && <span className="max-sm:hidden"> le {day}</span>}</span>
                 ) : (
@@ -1233,7 +1309,7 @@ export function Todo() {
               </InfoRow>
             )}
             <ObjectCollabLink table="todos" id={row.id} creator={row.creator} asRow />
-            {row.done && formatDone(row) && <InfoRow label="Faite">{formatDone(row)}</InfoRow>}
+            {row.done && formatDone(row) && <InfoRow label={estClassee(row) ? "Classée sans suite" : "Faite"}>{formatDone(row)}</InfoRow>}
           </dl>
           {/* Tâche lue par le créateur qui contient un passage de trop : le dire, sans bloquer. */}
           {row.source !== "creator" && (row.visible_createur === true || row.pour_createur === true) && (
@@ -1588,7 +1664,38 @@ export function Todo() {
         <p className="text-sm text-muted-foreground">Aucune tâche pour l'instant. Ajoute-en une avec « + Tâche » ou la barre d'ajout rapide.</p>
       </div>
     );
-  } else if (viewMode === "colonnes") {
+  } else if (triOpen) {
+    content = (
+      <TodoTri
+        courante={triCourante}
+        restantes={triListe.length}
+        passees={triListe.filter((r) => triPassees.includes(r.id)).length}
+        relances={triRelances}
+        aujourdhui={today}
+        whoOf={whoOf}
+        photoOf={photoOf}
+        noteOf={noteOf}
+        clavier={!sheetRow && !toTrash && !confirmAtt}
+        fiche={!showInspector}
+        onFait={triFait}
+        onReporter={triReporter}
+        onClasser={triClasser}
+        onClasserRelances={triClasserRelances}
+        onFiche={(row) => pick(row.id)}
+        onPasser={(row) => setTriPassees((l) => [...l.filter((id) => id !== row.id), row.id])}
+        onRevenir={() => {
+          // La dernière passée encore à trier (une tâche faite ailleurs entre-temps ne compte plus).
+          const encore = new Set(triListe.map((r) => r.id));
+          setTriPassees((l) => {
+            for (let i = l.length - 1; i >= 0; i -= 1) if (encore.has(l[i])) return [...l.slice(0, i), ...l.slice(i + 1)];
+            return l;
+          });
+        }}
+        onReprendre={() => setTriPassees([])}
+        onQuitter={() => setTriOpen(false)}
+      />
+    );
+  } else if (vueAffichee === "colonnes") {
     content = renderColumns();
   } else if (query.trim() && filtered.length === 0) {
     content = <div className="rounded-[20px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">Aucun résultat pour « {query} »</div>;
@@ -1619,9 +1726,9 @@ export function Todo() {
             (creatorFilter != null ? 1 : 0) +
             (priorityFilter != null ? 1 : 0) +
             // Le filtre de statut n'existe (et ne s'applique) qu'en vue liste.
-            (viewMode === "liste" && todoFilter !== "encours" ? 1 : 0);
+            (vueAffichee === "liste" && todoFilter !== "encours" ? 1 : 0);
           const groups: FilterGroup[] = [
-            ...(viewMode === "liste"
+            ...(vueAffichee === "liste"
               ? [{
                   id: "statut",
                   label: "Statut",
@@ -1692,8 +1799,11 @@ export function Todo() {
             { value: "liste", label: "Liste", icon: <List className="h-3.5 w-3.5" />, hideLabel: "mobile" },
             { value: "colonnes", label: "Colonnes", icon: <Columns3 className="h-3.5 w-3.5" />, hideLabel: "mobile" },
           ]}
-          value={viewMode}
-          onValueChange={(v) => setViewMode(v as "liste" | "colonnes")}
+          value={vueAffichee}
+          onValueChange={(v) => {
+            setTriOpen(false);
+            setViewMode(v as "liste" | "colonnes");
+          }}
         />
         <AddMenuButton
           label="Tâche"
@@ -1895,6 +2005,26 @@ export function Todo() {
                 </ul>
               )}
             </form>
+          )}
+
+          {/* « X à trier » : ouvre le tri des tâches en retard, une par une. */}
+          {rows !== null && !triOpen && triListe.length > 0 && (
+            <button
+              type="button"
+              onClick={ouvrirTri}
+              className="mb-3 flex h-11 w-full items-center gap-2.5 rounded-full bg-surface px-4 text-left transition-colors hover:bg-rowhover"
+            >
+              <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", TONE_DOT.wait)} />
+              <span className="text-[14px] font-semibold tabular-nums text-foreground">{triListe.length} à trier</span>
+              {triRelances.length > 0 && (
+                <span className="truncate text-[12px] text-muted-foreground max-sm:hidden">
+                  · dont {triRelances.length} relance{triRelances.length > 1 ? "s" : ""} sans réponse
+                </span>
+              )}
+              <span className="ml-auto flex shrink-0 items-center gap-0.5 text-[13px] font-semibold text-primary">
+                Trier <ChevronRight className="h-4 w-4" />
+              </span>
+            </button>
           )}
 
           {content}
