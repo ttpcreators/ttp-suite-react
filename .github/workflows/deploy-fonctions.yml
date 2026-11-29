@@ -19,8 +19,10 @@ name: Déploiement des fonctions
 #   1. créer l'environnement « fonctions » (s'il a été créé tout seul au premier lancement,
 #      il existe déjà, sans aucune règle) ;
 #   2. Deployment branches and tags : « Selected branches and tags », main seulement ;
-#   3. Required reviewers : un fondateur, et cocher « Prevent self-review » (sans cette case,
-#      celui qui lance le déploiement l'approuve lui-même) ;
+#   3. Required reviewers : le compte du fondateur (ttpcreators). NE PAS cocher « Prevent
+#      self-review » : les déploiements sont lancés depuis ce même compte (par Claude, sur le oui
+#      de Marc), la case les bloquerait tous. Décocher « Allow administrators to bypass ».
+#      Fait le 29/11/2026 : chaque déploiement attend le clic « Approve » de Marc sur GitHub ;
 #   4. y créer le secret SUPABASE_ACCESS_TOKEN, puis supprimer le secret de dépôt du même nom
 #      (Settings › Secrets and variables › Actions), puis changer ce jeton dans Supabase
 #      (Account › Access Tokens).
