@@ -243,7 +243,7 @@ function GmailLogo({ className = "h-4 w-4" }: { className?: string }) {
 }
 
 // Liste FERMÉE (supabase/functions/_shared/contactTags.ts, partagée avec l'outil Claude) :
-// toute saisie est ramenée à l'une de ces valeurs ; « Perso » et « Lead site » sont posés par l'app.
+// toute saisie est ramenée à l'une de ces valeurs ; « Perso », « Lead site » et « File d'envoi » sont posés par l'app.
 const TAG_OPTIONS = CONTACT_TAGS.map((t) => ({ value: t, label: t }));
 
 const ALL_TAGS = "__all__";

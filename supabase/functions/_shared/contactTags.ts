@@ -16,8 +16,10 @@ export type ContactTag = (typeof CONTACT_TAGS)[number];
 export const TAG_PERSO = "Perso";
 /** Demande reçue par le site (fonctions site-lead et rdv, qui comptent ces contacts). */
 export const TAG_LEAD_SITE = "Lead site";
+/** Destinataire de la file d'envoi qui n'avait pas de fiche (ttp-mcp/envois.ts, _shared/ficheFile.ts). */
+export const TAG_FILE_ENVOI = "File d'envoi";
 /** Catégories posées par l'app elle-même : acceptées, jamais proposées au choix. */
-export const SYSTEM_TAGS = [TAG_PERSO, TAG_LEAD_SITE] as const;
+export const SYSTEM_TAGS = [TAG_PERSO, TAG_LEAD_SITE, TAG_FILE_ENVOI] as const;
 
 const fold = (s: string) =>
   s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();

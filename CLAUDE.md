@@ -298,7 +298,9 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
     société depuis 30 jours, media kit, et pour un brouillon programmé par un agent la validation
     toujours en place (chaque ligne garde sa connexion, `envoi_file.grant_id` : cochée « agent »
     après la programmation, une ligne sans validation ne part pas) ; la file s'arrête si les
-    rebonds montent. Règles dans `_shared/fileEnvoi.ts`. Un nouvel outil qui envoie de la
+    rebonds montent. Règles dans `_shared/fileEnvoi.ts`. Chaque destinataire sans fiche contact en
+    reçoit une, étiquette « File d'envoi » (à la programmation et juste avant l'envoi,
+    `_shared/ficheFile.ts`), pour que le suivi, les séquences, les réponses et les rebonds s'y appliquent. Un nouvel outil qui envoie de la
     prospection passe par ces contrôles.
   - **Anti-doublon d'équipe** : `creer_brouillon_mail` refuse un nouveau mail à une personne à
     qui un autre membre de l'équipe a écrit par son propre Claude depuis 15 jours, ou une réponse
