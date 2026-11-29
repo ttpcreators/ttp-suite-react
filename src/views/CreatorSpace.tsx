@@ -17,6 +17,7 @@ import { HelpTip } from "@/components/ui/help-tip";
 import { fmtDay, frDate, todayISO, toISODate } from "@/lib/dates";
 import { notifyAgency, notifyAgencyChange, notifyCreator } from "@/lib/push";
 import { PushCard } from "@/components/ui/push-card";
+import { CarteVendredi } from "@/components/carte-vendredi";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { dbInsert, dbUpdate, dbDelete, nextOrder } from "@/lib/db";
 import { writeTodoStatus } from "@/lib/todoStatus";
@@ -2996,6 +2997,10 @@ export function CreatorSpace({
                   );
                 })()}
               </div>
+
+              {/* Carte du vendredi : ce que l'agence a fait pour lui cette semaine (du vendredi au
+                  dimanche, liste filtrée par la fonction carte-vendredi). */}
+              <CarteVendredi creator={name} />
 
               {/* Notifications : au second plan, sous les 3 questions. */}
               <PushCard mails={mailsOn} />

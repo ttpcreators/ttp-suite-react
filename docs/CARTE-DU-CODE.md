@@ -300,6 +300,7 @@ fonction avec `Authorization: Bearer <CRON_SECRET>`.
 | `create-access` | Crée un compte ou remet un mot de passe | `Acces.tsx` | oui | fondateur | |
 | `team-notify` | Push « qui fait quoi » aux autres comptes agence | `team.ts` | oui | rôle agence | |
 | `daily-digest` | Résumés push (matin, semaine, après-midi, rappel des stats) et notifications d'activité | pg_cron, `push.ts`, `diagnostics.ts` | non | CRON_SECRET ou JWT | `0 6,7 * * *`, `0 6,7 * * 1`, `0 12,13 * * *`, `0 7,8 * * *` |
+| `carte-vendredi` | « Ce que l'agence a fait pour toi » : la carte de la semaine d'un créateur (filtrée ici, règles `_shared/carteVendredi.ts`) et le push du vendredi 17 h | `carte-vendredi.tsx`, pg_cron | non | CRON_SECRET ou JWT (créateur = la sienne ; agence = le créateur demandé) | `0 15,16 * * 5` |
 | `report-error` | Journal des crashs + push agence (anti-spam) | `errorReport.ts` | non | aucun (crash possible hors connexion) | |
 | `monthly-backup` | Sauvegarde mensuelle envoyée par mail aux fondateurs : CSV, réglages (sans le coffre), PDF des media kits, archive dans le bucket privé `backups` (logique `_shared/backup.ts`, `backupStatus.ts`, `drive.ts`) | pg_cron, `Parametres.tsx` | non | CRON_SECRET ou fondateur | `0 6 1 * *` |
 | `mediakit-publish` | « Publier maintenant » des media kits : relance le déploiement du site (`GITHUB_SITE_TOKEN`) | `publish-site-button.tsx` | non | rôle agence | |
@@ -330,6 +331,7 @@ commandes en base contiennent le secret des crons : ne jamais les recopier dans 
 | `google-sync-hourly` | `17 * * * *` | `google-sync` |
 | `google-watch-renew` | `0 1 * * *` | `google-watch-renew` |
 | `ttp-daily-digest`, `ttp-weekly-digest`, `ttp-afternoon-digest`, `ttp-stats-reminder` | `0 6,7 * * *`, `0 6,7 * * 1`, `0 12,13 * * *`, `0 7,8 * * *` | `daily-digest` |
+| `carte-vendredi` | `0 15,16 * * 5` | `carte-vendredi` |
 | `ig-sync-quotidien`, `ig-sync-soir` | `20 5 * * *`, `30 14 * * *` | `ig-sync` |
 | `tt-sync-quotidien`, `tt-sync-soir` | `0 6 * * *`, `45 14 * * *` | `tt-sync` |
 | `yt-sync-quotidien`, `yt-sync-soir` | `15 6 * * *`, `50 14 * * *` | `yt-sync` |
