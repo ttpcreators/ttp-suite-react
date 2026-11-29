@@ -66,7 +66,10 @@ describe("facture en brouillon échue", () => {
     const out = controler(base({ invoices: [{ id: "i1", ref: "2026-101", status: "brouillon", date: "2026-11-20" }, { id: "i2", ref: "2026-102", status: "brouillon", date: "01/11/2026" }] }));
     expect(out.map((p) => p.id)).toEqual(["brouillon_echu:i1", "brouillon_echu:i2"]);
     expect(out[0].gravite).toBe("haute");
-    expect(out[0].lien).toEqual({ vue: "facturation", recherche: "2026-101" });
+    expect(out[0].lien).toEqual({ vue: "facturation", item: "i1", recherche: "2026-101" });
+    // Le lien ouvre directement la fiche de la facture.
+    expect(out[0].url).toContain("view=facturation");
+    expect(out[0].url).toContain("item=i1");
   });
   it("échéance future, aujourd'hui, ou facture émise : rien", () => {
     expect(regles({ invoices: [{ id: "i1", status: "brouillon", date: "2026-11-23" }, { id: "i2", status: "brouillon", date: "2026-12-01" }, { id: "i3", status: "attente", date: "2026-11-01" }] })).toEqual([]);

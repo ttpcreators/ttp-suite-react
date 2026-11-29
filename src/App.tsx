@@ -851,6 +851,8 @@ export default function App() {
         if (l.view === "todo" && l.item) requestIntent("todo:open", l.item);
         // Un lien d'Alfred (« Ouvrir dans l'app ») sur une collab : la fiche de la collab.
         if (l.view === "collabs" && l.item) requestIntent("collab:open", l.item);
+        // Lien du contrôle sur une facture (brouillon échu) : la fiche de la facture.
+        if (l.view === "facturation" && l.item) requestIntent("facture:open", l.item);
         navigateCurrentTab(l.view as ViewId);
       } else {
         requestIntent("mail:open", JSON.stringify({ thread: l.thread, box: l.box }));

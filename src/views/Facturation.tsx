@@ -1,6 +1,7 @@
 import { peekInvoicePrefill, putInvoicePrefill, takeInvoicePrefill } from "@/lib/invoicePrefill";
 import { addDaysISO, collabAProposer, collabDepuisDevis, nextQuoteRef, quoteShownStatus, QUOTE_STATUS_LABEL, QUOTE_STATUS_OPTIONS, QUOTE_VALIDITY_DAYS, type QuoteShownStatus, type QuoteStatus } from "@/lib/quotes";
-import { requestIntent } from "@/lib/openIntent";
+import { requestIntent, useIntent } from "@/lib/openIntent";
+import { DELAI_PAIEMENT_JOURS, erreurEcheance, estBrouillonEchu, nouvelleEcheance } from "@/lib/factureEchue";
 import { useSetNavSub } from "@/lib/navSub";
 import { setCollabLink } from "@/lib/collabLinksDb";
 import { autoFacturePayee } from "@/lib/collabAutoDb";
@@ -26,6 +27,7 @@ import {
   Check,
   FileSignature,
   Handshake,
+  CalendarClock,
 } from "@/components/icons";
 import { StatsBento } from "@/components/ui/stats-bento";
 import { brouillonsLegende, encaisserLegende, encaisserResume } from "@/lib/facturationResume";
@@ -42,7 +44,7 @@ import { toast } from "@/components/ui/toast";
 import { AddButton, TextField, Field, Picker } from "@/components/ui/form";
 import { Loader, Spin } from "@/components/ui/loader";
 import { InvoiceSheet, EditorCard, EditorSection, ClientChip } from "@/components/invoice-editor";
-import { ActionMenu, type ActionItem } from "@/components/ui/action-menu";
+import { ActionMenu, ConfirmDialog, type ActionItem } from "@/components/ui/action-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { PeriodFilter, periodsFrom, inPeriod, periodToRange, periodLabel } from "@/components/ui/period-filter";
@@ -618,7 +620,7 @@ function detailPartOf(draft: Draft): Details {
 
 /**
  * Nouvelle facture vide (brouillon). TVA : le régime de la page Compta (franchise par défaut,
- * modifiable par facture). Échéance : 30 jours après l'émission, jamais le jour même (une
+ * modifiable par facture). Échéance : 30 jours après l'émission (DELAI_PAIEMENT_JOURS), jamais le jour même (une
  * facture préparée d'avance passait « en retard » avant même la livraison).
  */
 function blankDraft(refs: string[], bankId: string, franchise = true): Draft {
@@ -635,7 +637,7 @@ function blankDraft(refs: string[], bankId: string, franchise = true): Draft {
     clientVat: "",
     tpoRef: "",
     issueDate: todayISO(),
-    dueDate: addDaysISO(todayISO(), 30),
+    dueDate: addDaysISO(todayISO(), DELAI_PAIEMENT_JOURS),
     items: [{ id: uid(), label: "", qty: 1, unit: 0 }],
     franchise,
     vatRate: 20,
@@ -711,6 +713,28 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
   const [preview, setPreview] = useState<{ html: string; ref: string; email: string; brand: string } | null>(null);
   // Fiche « marge » ouverte au clic sur une facture (détail HT / TVA / commission).
   const [finView, setFinView] = useState<Row | null>(null);
+  // « Émettre » un brouillon échu : nouvelle échéance proposée (modifiable), puis confirmation.
+  const [reemission, setReemission] = useState<{ row: Row; due: string; confirmer: boolean } | null>(null);
+  const [emitting, setEmitting] = useState(false);
+  // Lien du contrôle (brouillon échu) : la fiche de cette facture, ouverte dès la liste chargée.
+  const [factureAOuvrir, setFactureAOuvrir] = useState<string | null>(null);
+  useIntent("facture:open", (id) => {
+    if (!id) return;
+    // Onglet Devis à l'écran : on passe sur Factures, qui reprend la demande.
+    if (quoteMode) {
+      setNavSub("factures");
+      requestIntent("facture:open", id);
+      return;
+    }
+    setFactureAOuvrir(id);
+  });
+  useEffect(() => {
+    if (!factureAOuvrir || !rows) return;
+    const r = rows.find((x) => x.id === factureAOuvrir);
+    setFactureAOuvrir(null);
+    if (r) setFinView(r);
+    else toast("Facture introuvable");
+  }, [factureAOuvrir, rows]);
   // Éditeur en page : relecture en cours, empreinte du dernier état enregistré (pour
   // « Modifications non enregistrées »), confirmation de sortie, aperçu affiché ou non.
   const [editorLoading, setEditorLoading] = useState(false);
@@ -1159,7 +1183,12 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
     }
   }
 
-  async function doSaveDraft(draft: Draft) {
+  /**
+   * Enregistre une facture (création, modification, changement de statut : c'est aussi le
+   * circuit d'émission). « details » : la ligne est enregistrée mais pas ses détails (à
+   * réenregistrer) ; « echec » : rien n'est enregistré.
+   */
+  async function doSaveDraft(draft: Draft, okMessage?: string): Promise<"ok" | "echec" | "details"> {
     const isNew = !draft.id;
     const t = totalsOf(draft.items, draft.franchise, draft.vatRate, draft.commissionRate);
     const party = draft.creator ? `${draft.brand.trim()} × ${firstName(draft.creator)}` : draft.brand.trim();
@@ -1179,7 +1208,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       const { data: refRows, error: refErr } = await supabase.from("invoices").select("ref");
       if (refErr) {
         toast("Erreur, réessaie");
-        return;
+        return "echec";
       }
       summary.ref = nextRefFrom(((refRows as { ref: string }[]) ?? []).map((x) => x.ref));
       draft = { ...draft, ref: summary.ref };
@@ -1188,14 +1217,14 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
     if (id) {
       if (!(await dbUpdate("invoices", id, summary))) {
         toast("Erreur, réessaie");
-        return;
+        return "echec";
       }
       setRows(invoices.map((x) => (x.id === id ? { ...x, ...summary } : x)));
     } else {
       const created = await dbInsert("invoices", { ...summary, sort_order: nextOrder(invoices) });
       if (!created) {
         toast("Erreur, réessaie");
-        return;
+        return "echec";
       }
       id = (created as unknown as Row).id;
       setRows([created as unknown as Row, ...invoices]);
@@ -1228,7 +1257,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       freshState = await getAppState();
     } catch {
       toast("Facture enregistrée, mais pas ses détails : clique de nouveau sur « Enregistrer »");
-      return;
+      return "details";
     }
     // Facture tirée d'un devis : le devis passe « Accepté » et garde le numéro de sa facture.
     if (isNew && draft.fromQuote) {
@@ -1256,12 +1285,69 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
     if (!okDetails) {
       // Fenêtre gardée ouverte : un nouveau clic réenregistre les détails (sans doublon).
       toast("Facture enregistrée, mais pas ses détails : clique de nouveau sur « Enregistrer »");
-      return;
+      return "details";
     }
-    toast(isNew ? "Facture créée ✓" : "Facture modifiée ✓");
+    toast(okMessage ?? (isNew ? "Facture créée ✓" : "Facture modifiée ✓"));
     setConfirmLeave(false);
     setMobilePreview(false);
     setDraft(null);
+    return "ok";
+  }
+
+  /**
+   * « Émettre » un brouillon échu avec une nouvelle échéance. Seul un BROUILLON est touché :
+   * le statut est relu en base juste avant, et une facture déjà émise est laissée telle quelle
+   * (jamais supprimée ni renumérotée). L'émission passe par le circuit habituel de l'éditeur
+   * (doSaveDraft : même numéro, détails, liens, étapes automatiques), avec le statut
+   * « En attente », l'échéance choisie et la date d'émission du jour.
+   */
+  async function emettreAvecEcheance(r: Row, due: string): Promise<boolean> {
+    if (r.status !== "brouillon") {
+      toast("Seul un brouillon peut être émis ici");
+      return false;
+    }
+    const today = todayISO();
+    const bad = erreurEcheance(due, today);
+    if (bad) {
+      toast(bad);
+      return false;
+    }
+    const { data: enBase, error: e } = await supabase.from("invoices").select("status").eq("id", r.id).maybeSingle<{ status: InvoiceStatus }>();
+    if (e || !enBase) {
+      toast("Lecture impossible : réessaie dans un instant");
+      return false;
+    }
+    if (enBase.status !== "brouillon") {
+      setRows((list) => list?.map((x) => (x.id === r.id ? { ...x, status: enBase.status } : x)) ?? list);
+      toast(`La facture ${r.ref} n'est plus un brouillon : rien n'a changé`);
+      return false;
+    }
+    // Détails relus frais (comme « Modifier ») : la facture émise garde ses vraies lignes.
+    let fresh: Record<string, Details>;
+    try {
+      invalidateAppState();
+      fresh = ((await getAppState())["invoiceDetails"] as Record<string, Details>) ?? {};
+    } catch {
+      toast("Lecture impossible : réessaie dans un instant");
+      return false;
+    }
+    setDetails(fresh);
+    const existing = fresh[r.id];
+    const d = existing ? { ...existing, tpoRef: existing.tpoRef ?? "" } : detailsFor(r);
+    const party = r.party ?? "";
+    const brand = party.includes("×") ? party.split("×")[0].trim() : party;
+    const next: Draft = { ...d, id: r.id, ref: r.ref, brand, creator: r.creator ?? "", status: "attente", issueDate: today, dueDate: due };
+    if (!next.brand.trim()) {
+      toast("Renseigne la marque / campagne : ouvre « Modifier »");
+      return false;
+    }
+    const res = await doSaveDraft(next, `Facture ${r.ref} émise ✓ · échéance ${fmtDay(due)}`);
+    if (res === "details") {
+      // Émise, détails pas encore écrits : l'éditeur s'ouvre sur la facture pour réenregistrer.
+      setDraft(next);
+      setBaseline("");
+    }
+    return res !== "echec";
   }
 
   function buildHTML(r: Row): string {
@@ -2032,7 +2118,10 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
               // Collab de la facture : étape « Paiement marque reçu » (jamais bloquant).
               if (status === "payee" && before !== "payee") void autoFacturePayee(r.id).then((msgs) => msgs.forEach((m) => toast(m)));
             };
+            const echu = estBrouillonEchu(r, todayISO());
             const menuItems: ActionItem[] = [
+              // Brouillon échu (signalé par le contrôle) : émis avec une nouvelle échéance.
+              ...(echu ? [{ key: "emit", label: "Émettre", icon: CalendarClock, onClick: () => setReemission({ row: r, due: nouvelleEcheance(todayISO()), confirmer: false }) }] : []),
               { key: "edit", label: "Modifier", icon: Pencil, onClick: () => void openEdit(r) },
               { key: "preview", label: "Aperçu", icon: Eye, onClick: openPreview },
               { key: "send", label: "Envoyer au client", icon: Send, onClick: () => sendInvoice(r) },
@@ -2125,6 +2214,9 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
             onClose={() => setFinView(null)}
             footer={
               <>
+                {estBrouillonEchu(r, todayISO()) && (
+                  <button type="button" className={ghostBtn} onClick={() => { setFinView(null); setReemission({ row: r, due: nouvelleEcheance(todayISO()), confirmer: false }); }}>Émettre</button>
+                )}
                 <button type="button" className={ghostBtn} onClick={() => { setFinView(null); void openEdit(r); }}>Modifier</button>
                 <button type="button" className={ghostBtn} onClick={() => { setFinView(null); downloadInvoice(r); }}>Enregistrer en PDF</button>
                 <button type="button" className={ghostBtn} onClick={() => { setFinView(null); sendInvoice(r); }}>Envoyer au client</button>
@@ -2153,6 +2245,56 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
               {d?.items?.length ? "Calcul à partir des lignes de la facture." : "Ancienne facture sans détail : le montant enregistré est traité comme HT, sans TVA. Ouvre « Modifier » pour préciser."}
             </p>
           </Modal>
+        );
+      })()}
+
+      {/* ── Émettre un brouillon échu avec une nouvelle échéance ── */}
+      {reemission && (() => {
+        const { row: r, due } = reemission;
+        const bad = erreurEcheance(due, todayISO());
+        const close = () => { if (!emitting) setReemission(null); };
+        const go = async () => {
+          if (emitting) return;
+          setEmitting(true);
+          const ok = await emettreAvecEcheance(r, due);
+          setEmitting(false);
+          if (ok) setReemission(null);
+          else setReemission((x) => (x ? { ...x, confirmer: false } : x));
+        };
+        return (
+          <>
+            <Modal
+              title="Émettre avec une nouvelle échéance"
+              onClose={close}
+              footer={
+                <>
+                  <button type="button" className={ghostBtn} onClick={close} disabled={emitting}>Annuler</button>
+                  <button type="button" className={cn(primaryBtn, "disabled:opacity-60")} disabled={!!bad || emitting} onClick={() => setReemission({ ...reemission, confirmer: true })}>
+                    {emitting ? <Spin size={14} /> : "Émettre"}
+                  </button>
+                </>
+              }
+            >
+              <div className="mb-3 flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
+                <span className="font-medium text-foreground">#{r.ref} · {r.party}</span>
+                <span>· échue le {uiDate(r.date)}</span>
+              </div>
+              <TextField label="Nouvelle échéance" type="date" value={due} onChange={(v) => setReemission({ ...reemission, due: v })} />
+              {bad && <p className="mt-1.5 text-[11px] text-muted-foreground">{bad}</p>}
+              <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">
+                Proposée à {DELAI_PAIEMENT_JOURS} jours. La facture passe « En attente », datée d'aujourd'hui, avec son numéro.
+              </p>
+            </Modal>
+            {reemission.confirmer && (
+              <ConfirmDialog
+                title="Émettre la facture"
+                message={`Émettre la facture ${r.ref} (${r.party}), échéance le ${frDate(due)} ? C'est définitif : une facture émise ne se supprime plus, elle peut seulement être annulée.`}
+                confirmLabel="Émettre"
+                onConfirm={() => void go()}
+                onCancel={() => setReemission({ ...reemission, confirmer: false })}
+              />
+            )}
+          </>
         );
       })()}
 
