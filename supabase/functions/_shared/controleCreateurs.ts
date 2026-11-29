@@ -15,6 +15,8 @@
 //      élément fait, fermé, supprimé ou devenu interne ;
 //   4. mission_figee : une collab en cours, pas encore publiée, sans changement d'étape depuis
 //      plus de 14 jours, que l'espace du créateur affiche donc toujours à la même étape.
+//      Une tâche interne « Relancer … » est créée toute seule chaque matin pour ces collabs
+//      (_shared/relanceFigees.ts, appelée par daily-digest) ; la règle dit si elle existe.
 // Le contrôle SIGNALE seulement (décision de Marc du 29/11) : il ne masque rien et ne corrige
 // rien tout seul. Chaque fonction ne lit que ce qu'on lui donne. Testé par
 // controleCreateurs.test.ts.
@@ -37,6 +39,10 @@ export type CcTodo = {
   descr?: string | null;
   progress?: string | null;
   subtasks?: unknown;
+  /** Étiquette et collab liée : repèrent la tâche de relance d'une mission figée (TAG_RELANCE). */
+  tag?: string | null;
+  collab_id?: string | null;
+  created_at?: string | null;
 };
 export type CcIdee = { id: string; text?: string | null; creator?: string | null; status?: string | null };
 export type CcBrief = { id: string; brand?: string | null; creator?: string | null; status?: string | null };
@@ -278,6 +284,18 @@ export function pastillesMortes(reperes: CcRepere[], d: { todos?: CcTodo[] | nul
 
 // ── 4. Mission figée ────────────────────────────────────────────────────────
 export type MissionFigee = { collab: CcCollab; depuis: string; jours: number };
+
+/**
+ * Étiquette de la tâche « Relancer … » créée toute seule pour une mission figée
+ * (_shared/relanceFigees.ts). Avec `collab_id`, c'est le marqueur de la tâche : jamais son
+ * texte. L'app garde cette étiquette quand on change « Pour qui » (creatorsPatch).
+ */
+export const TAG_RELANCE = "RELANCE";
+/** Tâche de relance d'une mission figée : étiquette RELANCE et collab liée. */
+export const estRelance = (t: Pick<CcTodo, "tag" | "collab_id">): boolean => t.tag === TAG_RELANCE && !!txt(t.collab_id);
+/** La tâche de relance encore ouverte (pas cochée) de cette collab, s'il y en a une. */
+export const relanceOuverte = (todos: readonly CcTodo[], collabId: string): CcTodo | null =>
+  todos.find((t) => estRelance(t) && t.collab_id === collabId && t.done !== true) ?? null;
 
 const jourIso = (v: unknown) => (/^\d{4}-\d{2}-\d{2}/.test(txt(v)) ? txt(v).slice(0, 10) : "");
 const joursEntre = (a: string, b: string) => {

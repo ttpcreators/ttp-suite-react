@@ -15,6 +15,7 @@ import { reversementRows, reversementTotals, type Detail, type Payout } from "..
 import { deepLinkUrl, loadAppBlob, makePayload, pushReady, sendTo, type Audience } from "../_shared/push.ts";
 import type { PushKind } from "../_shared/pushPayload.ts";
 import { factureEnRetard } from "../_shared/factureRetard.ts";
+import { relancerFigees } from "../_shared/relanceFigeesDb.ts";
 
 const CRON_SECRET = Deno.env.get("CRON_SECRET") ?? "";
 
@@ -496,6 +497,12 @@ Deno.serve(async (req: Request) => {
   }
 
   // ─── QUOTIDIEN ───
+  // 0) Missions figées (collab sans changement d'étape depuis 14 jours) : tâche interne
+  //    « Relancer … » pour l'agence, une seule ouverte par collab, cochée toute seule quand la
+  //    collab avance (_shared/relanceFigees.ts). Indépendant des préférences de notification ;
+  //    ne lève jamais, le résumé part même si elle échoue.
+  const relance = await relancerFigees(sb, today);
+
   // 1) Factures en retard : statut « retard », ou « attente » dont l'échéance est passée (même
   //    règle que Facturation et la cloche, _shared/factureRetard.ts ; constat W23).
   const { data: inv } = await sb.from("invoices").select("status,date").in("status", ["retard", "attente"]);
@@ -617,10 +624,10 @@ Deno.serve(async (req: Request) => {
   if (monthlyLine && prefOn(prefs, "digestMonthly")) money.push(monthlyLine);
 
   const full = [...lines, ...money];
-  if (full.length === 0) return jsonRes({ ok: true, sent: 0, reason: "rien à signaler", today });
+  if (full.length === 0) return jsonRes({ ok: true, sent: 0, reason: "rien à signaler", today, relance });
 
   const make = (body: string[]): Msg => ({ title: "Ta journée", body: body.join(" · "), url: "/", tag: `ttp-daily-${today}` });
   const rF = await sendToAll(sb, make(full), "founders");
   const rM = lines.length ? await sendToAll(sb, make(lines), "members") : { sent: 0 };
-  return jsonRes({ ok: true, founders: rF, members: rM, digest: full.join(" · "), today });
+  return jsonRes({ ok: true, founders: rF, members: rM, digest: full.join(" · "), today, relance });
 });

@@ -7,6 +7,7 @@
  * `creator` existe : tout ici retombe sur elle.
  */
 import { titleCase } from "./utils";
+import { TAG_RELANCE } from "../../supabase/functions/_shared/controleCreateurs.ts";
 
 export type TodoCreatorsRow = { creator?: string | null; creators?: readonly (string | null)[] | null };
 
@@ -118,15 +119,23 @@ export function creatorsColumnMissing(e: { code?: string | null; message?: strin
 export const isClaudeTag = (tag: string | null | undefined): boolean => /^\s*claude\b/i.test(tag ?? "");
 
 /**
+ * Étiquette qui sert de marqueur et ne doit pas changer avec « Pour qui » : « Claude · … »
+ * (Alfred, règles du 24/11) et RELANCE (tâche de relance d'une mission figée, repérée par
+ * cette étiquette et sa collab : _shared/relanceFigees.ts).
+ */
+export const tagGarde = (tag: string | null | undefined): boolean => isClaudeTag(tag) || tag === TAG_RELANCE;
+
+/**
  * Champs à écrire pour une liste de créateurs : `creator` = le premier (ou null, tâche
  * agence), `tag`, et `creators` seulement si la colonne existe. `currentTag` : l'étiquette
- * actuelle de la tâche ; une étiquette « Claude · … » est gardée telle quelle (constat W4).
+ * actuelle de la tâche ; une étiquette « Claude · … » ou RELANCE est gardée telle quelle
+ * (constat W4, tagGarde).
  */
 export function creatorsPatch(list: readonly string[], withColumn: boolean, currentTag?: string | null): { creator: string | null; tag: string; creators?: string[] } {
   const names = normalizeCreators(list);
   return {
     creator: names[0] ?? null,
-    tag: currentTag && isClaudeTag(currentTag) ? currentTag : names.length ? "CRÉATEUR" : "AGENCE",
+    tag: currentTag && tagGarde(currentTag) ? currentTag : names.length ? "CRÉATEUR" : "AGENCE",
     ...(withColumn ? { creators: names } : {}),
   };
 }

@@ -19,7 +19,7 @@ import { estPublicite, etatDroit, lienPubsMeta, lireDroits } from "./alfredSuivi
 import { reversementRows, type Detail, type Payout } from "./reversements.ts";
 import { depotsEnAttente, joursDepuis, type Depot } from "./depots.ts";
 import {
-  JOURS_MISSION_FIGEE, compteSortes, difference, ditIndiscretions, elementsNommes, missionsFigees, nomsSansCompte, pastillesMortes, pliAmbigu, tachesIndiscretes,
+  JOURS_MISSION_FIGEE, compteSortes, difference, ditIndiscretions, elementsNommes, missionsFigees, nomsSansCompte, pastillesMortes, pliAmbigu, relanceOuverte, tachesIndiscretes,
   type CcIdee, type CcRepere, type CcTodo,
 } from "./controleCreateurs.ts";
 
@@ -930,16 +930,22 @@ export function controler(input: ControleInput): Probleme[] {
 
   // 19. Mission figée : collab en cours, pas encore publiée, sans changement d'étape depuis plus
   // de 14 jours. L'espace du créateur affiche toujours la même étape. Après la publication, les
-  // règles d'argent suivent.
+  // règles d'argent suivent. Une tâche interne « Relancer … » est créée toute seule chaque matin
+  // (_shared/relanceFigees.ts) : le détail dit si elle est déjà dans la To-do.
   if (input.collabSteps) {
     for (const f of missionsFigees(collabs, input.collabSteps, today, JOURS_MISSION_FIGEE)) {
       const c = f.collab as CtrlCollab;
+      const tache = input.todos ? relanceOuverte(input.todos, c.id) : null;
+      const creee = tache ? dateIso(tache.created_at, today) : "";
+      const suite = tache
+        ? `Une tâche de relance a été créée${creee ? ` le ${jourCourt(creee)}` : ""} dans la To-do : relancer la marque, puis avancer la collab si elle a bougé.`
+        : "Une tâche de relance est créée toute seule dans la To-do au passage de 8 h. Avancer la collab si elle a bougé, sinon relancer.";
       add({
         id: `mission_figee:${c.id}`,
         regle: "mission_figee",
         gravite: "moyenne",
         titre: `Étape figée depuis ${f.jours} j : ${nomCollab(c)}`,
-        detail: `La collab ${nomCollab(c)} est à l'étape ${Number(c.step) || 0} depuis le ${jourCourt(f.depuis)}, sans changement : l'espace de ${prenomDe(c.creator)} affiche toujours cette étape. Avancer la collab si elle a bougé, sinon relancer.`,
+        detail: `La collab ${nomCollab(c)} est à l'étape ${Number(c.step) || 0} depuis le ${jourCourt(f.depuis)}, sans changement : l'espace de ${prenomDe(c.creator)} affiche toujours cette étape. ${suite}`,
         lien: collabLien(c),
         correction: null,
         decision: false,
