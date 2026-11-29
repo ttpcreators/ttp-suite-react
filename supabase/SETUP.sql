@@ -3892,3 +3892,104 @@ alter table public.notes enable row level security;
 drop policy if exists "lecture agence" on public.notes;
 create policy "lecture agence" on public.notes for select to authenticated
   using ((auth.jwt() ->> 'email') = 'marcbouraoui@gmail.com');
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- Noms canoniques (2026-11-29, sql/2026-11-29-noms-canoniques.sql, qui garde la reprise de
+-- l'existant et le détail). Un nom de créateur écrit autrement que son compte (casse, accents,
+-- espaces) est remis comme le compte à chaque écriture, pour que `creator = my_creator()` le
+-- trouve. Rien ne change si plusieurs noms (comptes ou fiches) ont le même pli. Factures :
+-- brouillons seulement (une facture émise garde le nom imprimé). Le déclencheur, nommé en
+-- « zz_ », passe après les gardes et ne bloque jamais une écriture.
+-- ════════════════════════════════════════════════════════════════════════════
+-- 1) Pli d'un nom (miroir de foldName) -----------------------------------------------------
+create or replace function public.pli_nom(p_nom text) returns text
+  language sql immutable parallel safe set search_path = public, pg_temp as $$
+  select btrim(regexp_replace(
+           lower(translate(regexp_replace(normalize(coalesce(p_nom, ''), NFD), '[̀-ͯ]', '', 'g'), '’‘', '''''')),
+           '[^a-z0-9'']+', ' ', 'g'));
+$$;
+
+-- 2) Nom canonique ---------------------------------------------------------------------------
+create or replace function public.nom_createur_canonique(p_nom text) returns text
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare
+  k text;
+  noms text[];
+begin
+  if p_nom is null or btrim(p_nom) = '' then
+    return p_nom;
+  end if;
+  -- Déjà le nom exact d'un compte : le cas courant, rien à faire.
+  if exists (select 1 from public.profiles p where p.role = 'creator' and p.creator_name = p_nom) then
+    return p_nom;
+  end if;
+  k := public.pli_nom(p_nom);
+  if k = '' then
+    return p_nom;
+  end if;
+  select array_agg(distinct x.n) into noms
+    from (select p.creator_name as n from public.profiles p where p.role = 'creator' and p.creator_name is not null
+          union
+          select c.name from public.creators c where c.name is not null) x
+   where public.pli_nom(x.n) = k;
+  -- Un seul nom porte ce pli, et c'est un compte : c'est lui. Sinon (aucun, plusieurs, ou
+  -- seulement une fiche sans compte) : le texte reçu.
+  if cardinality(noms) = 1
+     and exists (select 1 from public.profiles p where p.role = 'creator' and p.creator_name = noms[1]) then
+    return noms[1];
+  end if;
+  return p_nom;
+exception when others then
+  return p_nom;
+end $$;
+revoke execute on function public.nom_createur_canonique(text) from public, anon, authenticated;
+
+-- 3) Déclencheur -----------------------------------------------------------------------------
+create or replace function public.creator_nom_canonique() returns trigger
+  language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_creator text;
+  v_creators text[];
+begin
+  begin
+    -- Facture : seulement un brouillon (une facture émise garde son nom tel qu'imprimé).
+    if tg_table_name = 'invoices' then
+      if new.status is distinct from 'brouillon' then
+        return new;
+      end if;
+    end if;
+    v_creator := public.nom_createur_canonique(new.creator);
+    if tg_table_name = 'todos' then
+      v_creators := new.creators;
+      if new.creators is not null then
+        -- Chaque nom remis comme le compte, sans doublon, dans l'ordre (le 1er reste le
+        -- créateur principal, comme todos_creators_sync).
+        select coalesce(array_agg(y.n order by y.pos), '{}'::text[]) into v_creators
+          from (select distinct on (x.n) x.n, x.pos
+                  from (select public.nom_createur_canonique(u.n) as n, u.pos
+                          from unnest(new.creators) with ordinality as u(n, pos)) x
+                 order by x.n, x.pos) y;
+      end if;
+      new.creators := v_creators;
+    end if;
+    new.creator := v_creator;
+  exception when others then
+    null; -- jamais bloquant : la valeur reçue reste
+  end;
+  return new;
+end $$;
+revoke execute on function public.creator_nom_canonique() from public, anon, authenticated;
+
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['todos', 'ideas', 'briefs', 'collabs', 'invoices', 'collab_posts',
+                           'contacts', 'gifting', 'messages', 'documents'] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('drop trigger if exists zz_creator_nom_canonique on public.%I', t);
+      execute format('create trigger zz_creator_nom_canonique before insert or update on public.%I '
+                     'for each row execute function public.creator_nom_canonique()', t);
+    end if;
+  end loop;
+end $$;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  briefTermine, compteSortes, createursCites, difference, ditIndiscretions, elementsNommes, ideePubliee, indiscretionsTexte, missionsFigees, nomsSansCompte, pastillesMortes,
+  briefTermine, compteSortes, createursCites, difference, ditIndiscretions, elementsNommes, ideePubliee, indiscretionsTexte, missionsFigees, nomCanonique, nomsSansCompte, pastillesMortes, pliAmbigu,
   tacheAgenceVisible, tachesIndiscretes, texteTache,
   type CcTodo,
 } from "./controleCreateurs.ts";
@@ -44,6 +44,38 @@ describe("règle 1 : nom écrit qui ne correspond à aucun compte", () => {
     expect(difference("Zoé Test", "ZOÉ TEST")).toBe("majuscules");
     expect(difference("zoe test", "ZOÉ TEST")).toBe("majuscules et accents");
     expect(difference("Zoé Test", "Zoé Test")).toBe("accent codé autrement");
+  });
+});
+
+describe("nom canonique (miroir de nom_createur_canonique en SQL)", () => {
+  it("casse, accents, espaces et ponctuation : le nom exact du compte", () => {
+    expect(nomCanonique("zoé test", COMPTES, ROSTER)).toBe("ZOÉ TEST");
+    expect(nomCanonique("Zoe  Test ", COMPTES, ROSTER)).toBe("ZOÉ TEST");
+    expect(nomCanonique("zoe-test", COMPTES, ROSTER)).toBe("ZOÉ TEST");
+    expect(nomCanonique("LINA EXEMPLE", COMPTES, ROSTER)).toBe("Lina Exemple");
+  });
+  it("déjà exact, vide, ou sans compte qui lui ressemble : tel quel", () => {
+    expect(nomCanonique("ZOÉ TEST", COMPTES, ROSTER)).toBe("ZOÉ TEST");
+    expect(nomCanonique("", COMPTES, ROSTER)).toBe("");
+    expect(nomCanonique("  ", COMPTES, ROSTER)).toBe("  ");
+    expect(nomCanonique("nora fictive", COMPTES, ROSTER)).toBe("nora fictive");
+    expect(nomCanonique("Personne Inconnue", COMPTES, ROSTER)).toBe("Personne Inconnue");
+    expect(nomCanonique("???", COMPTES, ROSTER)).toBe("???");
+  });
+  it("deux comptes avec le même pli : rien ne change", () => {
+    const comptes = ["Zoé Test", "ZOE TEST"];
+    expect(nomCanonique("zoe test", comptes)).toBe("zoe test");
+    expect(pliAmbigu("Zoé Test", comptes)).toBe(true);
+  });
+  it("une fiche du roster écrite autrement que le compte : rien ne change (peut-être une autre personne)", () => {
+    expect(nomCanonique("zoe test", COMPTES, [...ROSTER, "Zoe Test"])).toBe("zoe test");
+    expect(nomCanonique("Zoe Test", COMPTES, [...ROSTER, "Zoe Test"])).toBe("Zoe Test");
+    expect(pliAmbigu("ZOÉ TEST", COMPTES, [...ROSTER, "Zoe Test"])).toBe(true);
+    expect(pliAmbigu("ZOÉ TEST", COMPTES, ROSTER)).toBe(false);
+  });
+  it("facture émise marquée figée, brouillon non", () => {
+    const el = elementsNommes({ factures: [{ id: "f1", ref: "2026-1", creator: "zoé test", status: "attente" }, { id: "f2", ref: "", creator: "zoé test", status: "brouillon" }] });
+    expect(el.map((e) => [e.id, !!e.fige])).toEqual([["f1", true], ["f2", false]]);
   });
 });
 
@@ -169,6 +201,12 @@ describe("dans le contrôle", () => {
       expect(p.correction).toBeNull();
     }
     expect(out.find((p) => p.regle === "tache_indiscrete")?.gravite).toBe("haute");
+  });
+  it("nom mal écrit : le texte dit si la base corrige, si c'est ambigu, ou si la facture est émise", () => {
+    const detail = (o: Partial<ControleInput>) => controler(base({ comptes: COMPTES, ...o })).find((p) => p.regle === "nom_sans_compte")?.detail ?? "";
+    expect(detail({ idees: [{ id: "i1", text: "Idée", creator: "zoé test" }] })).toContain("La base remet ce nom comme le compte");
+    expect(detail({ invoices: [{ id: "f1", ref: "2026-1", creator: "zoé test", status: "payee" }] })).toContain("Facture émise");
+    expect(detail({ creators: [...ROSTER, "Zoe Test"].map((name) => ({ name })), idees: [{ id: "i1", text: "Idée", creator: "zoé test" }] })).toContain("Réécrire le nom comme le compte");
   });
   it("tâches faites : une seule ligne par créateur", () => {
     const fait = (id: string) => ({ ...tache({ id, descr: "contact@marque.test", done: true }), status: "Fait" });

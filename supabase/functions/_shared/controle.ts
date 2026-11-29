@@ -19,7 +19,7 @@ import { estPublicite, etatDroit, lienPubsMeta, lireDroits } from "./alfredSuivi
 import { reversementRows, type Detail, type Payout } from "./reversements.ts";
 import { depotsEnAttente, joursDepuis, type Depot } from "./depots.ts";
 import {
-  JOURS_MISSION_FIGEE, compteSortes, difference, ditIndiscretions, elementsNommes, missionsFigees, nomsSansCompte, pastillesMortes, tachesIndiscretes,
+  JOURS_MISSION_FIGEE, compteSortes, difference, ditIndiscretions, elementsNommes, missionsFigees, nomsSansCompte, pastillesMortes, pliAmbigu, tachesIndiscretes,
   type CcIdee, type CcRepere, type CcTodo,
 } from "./controleCreateurs.ts";
 
@@ -826,8 +826,12 @@ export function controler(input: ControleInput): Probleme[] {
   const prenomDe = (n: string | null | undefined) => titleCase(txt(n)).split(" ")[0] || "le créateur";
 
   // 16. Nom écrit qui ne correspond exactement à aucun compte : le créateur ne voit pas l'élément.
+  // Depuis le SQL 2026-11-29-noms-canoniques, la base remet ces noms comme le compte à chaque
+  // écriture, sauf un nom ambigu (même pli qu'un autre compte ou qu'une autre fiche) et une
+  // facture émise (contenu légal figé) : le texte dit lequel des cas s'applique.
   if (input.comptes) {
     const elements = elementsNommes({ idees: input.idees, factures: input.invoices, todos: input.todos, briefs: input.briefs, collabs });
+    const roster = (input.creators ?? []).map((c) => c.name).filter((n): n is string => typeof n === "string");
     for (const g of nomsSansCompte(elements, input.comptes)) {
       const premier = g.elements[0];
       const lien: Lien =
@@ -837,12 +841,18 @@ export function controler(input: ControleInput): Probleme[] {
         : premier.sorte === "idee" ? { vue: "ideas", item: premier.id }
         : { vue: "facturation", recherche: premier.titre || undefined };
       const exemples = g.elements.slice(0, 3).map((e) => `« ${court(e.titre || "sans titre", 40)} »`).join(", ");
+      const figees = g.elements.filter((e) => e.fige).length;
+      const quoiFaire = pliAmbigu(g.compte, input.comptes, roster)
+        ? "Un autre compte ou une autre fiche s'écrit pareil une fois simplifié : la base ne corrige pas ce nom toute seule. Réécrire le nom comme le compte."
+        : figees === g.elements.length
+        ? "Facture émise : la base ne change pas son nom (contenu légal figé). La corriger à la main seulement si elle peut encore l'être."
+        : `La base remet ce nom comme le compte à la prochaine modification${figees ? " (sauf les factures émises, à corriger à la main seulement si elles peuvent l'être)" : ""}. S'il reste signalé, la reprise des noms (SQL du 29/11) n'est pas encore lancée.`;
       add({
         id: `nom_sans_compte:${foldName(g.compte).replace(/[^a-z0-9]+/g, "-")}:${codeCourt(g.ecrit)}`,
         regle: "nom_sans_compte",
         gravite: "haute",
         titre: `Nom mal écrit, ${prenomDe(g.compte)} ne voit pas`,
-        detail: `« ${g.ecrit} » est écrit dans ${compteSortes(g.elements)} (${exemples}${g.elements.length > 3 ? "…" : ""}), mais le compte s'appelle « ${g.compte} » (différence : ${difference(g.ecrit, g.compte)}). La base compare les noms à l'identique : ${prenomDe(g.compte)} ne voit pas ces éléments dans son espace. Réécrire le nom comme le compte.`,
+        detail: `« ${g.ecrit} » est écrit dans ${compteSortes(g.elements)} (${exemples}${g.elements.length > 3 ? "…" : ""}), mais le compte s'appelle « ${g.compte} » (différence : ${difference(g.ecrit, g.compte)}). La base compare les noms à l'identique : ${prenomDe(g.compte)} ne voit pas ces éléments dans son espace. ${quoiFaire}`,
         lien,
         correction: null,
         decision: false,
