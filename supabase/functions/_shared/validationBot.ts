@@ -34,3 +34,55 @@ export async function posterProposition(a: { id: string; type: string; cible?: s
   const r = await apiValidation("sendMessage", { chat_id: groupe, text: m.text, parse_mode: "HTML", disable_web_page_preview: true, reply_markup: { inline_keyboard: m.boutons } });
   return r.ok;
 }
+
+/**
+ * Une alerte du serveur pour Marc (paiement, deal signé, mail en erreur, Alfred hors ligne,
+ * réservation) : dans le groupe par TTP Validation, sinon (bot pas réglé) dans la discussion
+ * privée avec le bot d'Alfred, comme avant. Texte brut (aucun HTML : un nom de marque ne peut rien
+ * mettre en forme). Vrai si elle est partie.
+ */
+export async function envoyerAlerte(texte: string): Promise<boolean> {
+  const t = String(texte ?? "").slice(0, 3500);
+  if (!t.trim()) return false;
+  const groupe = groupeValidation();
+  if (jeton() && groupe) {
+    const r = await apiValidation("sendMessage", { chat_id: groupe, text: t, disable_web_page_preview: true });
+    if (r.ok) return true;
+  }
+  const bot = Deno.env.get("ALFRED_BOT_TOKEN") ?? "";
+  const chat = Deno.env.get("TELEGRAM_CHAT_ID") ?? "";
+  if (!bot || !chat) return false;
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${bot}/sendMessage`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chat_id: chat, text: t, disable_web_page_preview: true }),
+      signal: AbortSignal.timeout(6000),
+    });
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
+
+type Sb = { schema: (s: string) => { from: (t: string) => any } };
+
+/**
+ * Vide le carnet des alertes (agent.alertes_telegram, SQL 2026-11-29-alertes-telegram) : chaque
+ * alerte est prise une seule fois (envoye_le posé avant l'envoi), et remise en attente si
+ * Telegram échoue (5 essais au plus, alertes de moins d'un jour). Renvoie le nombre envoyé.
+ */
+export async function viderAlertes(sb: Sb, max = 20): Promise<number> {
+  const db = sb.schema("agent");
+  const depuis = new Date(Date.now() - 86_400_000).toISOString();
+  const { data, error } = await db.from("alertes_telegram").select("id, texte, essais").is("envoye_le", null).lt("essais", 5).gte("cree_le", depuis).order("cree_le").limit(max);
+  if (error || !Array.isArray(data)) return 0;
+  let n = 0;
+  for (const a of data as { id: string; texte: string; essais: number }[]) {
+    const { data: pris } = await db.from("alertes_telegram").update({ envoye_le: new Date().toISOString() }).eq("id", a.id).is("envoye_le", null).select("id");
+    if (!Array.isArray(pris) || !pris.length) continue; // prise par un autre appel
+    if (await envoyerAlerte(a.texte)) n++;
+    else await db.from("alertes_telegram").update({ envoye_le: null, essais: (a.essais ?? 0) + 1 }).eq("id", a.id);
+  }
+  return n;
+}
