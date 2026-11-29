@@ -14,7 +14,7 @@
 // ============================================================================
 
 import { refusCachetOutil } from "../_shared/cachet.ts";
-import { OUTILS_EQUIPE, doublonEquipe, ligneActionEquipe, type LigneMail } from "../_shared/equipeClaude.ts";
+import { OUTILS_EQUIPE, doublonEquipe, doublonSoiMeme, ligneActionEquipe, type LigneMail } from "../_shared/equipeClaude.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { APP_TIMEZONE, CALENDAR_ID, gcalFetch, triggerSync } from "../_shared/google.ts";
 import { fusionInvites, meetEventBody, meetLinkOf, parseMeetRequest } from "../_shared/meetEvent.ts";
@@ -1947,6 +1947,7 @@ const brouillonMail: Tool = {
       },
       envoyer_en_tant_que: { type: "string", description: "Facultatif : alias mail d'un créateur (ex. prenomnom@ttpcreators.pro, via alias_createurs ou fiche_createur) pour écrire EN SON NOM. Accepté seulement s'il est réglé dans « Envoyer en tant que » de la boîte dans Gmail ; les réponses de la marque reviennent sur l'alias." },
       createur: { type: "string", description: "Le créateur proposé dans ce mail de prospection (nom du roster). Son media kit est comparé aux chiffres réels : un kit faux bloque le brouillon. Reconnu aussi par son @, son adresse en cci, son alias ou son kit joint." },
+      autre_sujet: { type: "boolean", description: "true quand tu as déjà préparé aujourd'hui un mail à ce destinataire, et que celui-ci parle vraiment d'autre chose (l'outil a refusé pour éviter un doublon de ta part)." },
       forcer: { type: "boolean", description: "true seulement si Marc l'a demandé pour CE mail : un autre membre de l'équipe (Gianni, Marc) a déjà préparé ou envoyé un mail à ce destinataire, ou une réponse dans ce fil, et l'outil a refusé pour éviter un doublon." },
       chiffres_kit: {
         type: "array",
@@ -1981,6 +1982,8 @@ const brouillonMail: Tool = {
     if (a.forcer !== true) {
       const d = await doublonDansEquipe(sb, ctx.userId, adressesDe(to), fil);
       if (d) return fail(`Brouillon non créé : doublon. ${d.qui} a déjà ${d.tool === "envoyer_mail" ? "envoyé" : "préparé"} ${fil ? "une réponse dans ce fil" : `un mail à ${adressesDe(to).join(", ")}`} le ${new Date(d.at).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} (${ligneActionEquipe(d.tool, d.summary)}). Ne prépare rien de plus : dis le à Marc. forcer: true seulement s'il le demande pour ce mail.`);
+      const moi = a.autre_sujet === true ? null : await doublonDeMoi(sb, ctx.userId, adressesDe(to), fil, str(a.objet, 300));
+      if (moi) return fail(`Brouillon non créé : tu as déjà préparé un autre mail à ${adressesDe(to).join(", ")} aujourd'hui, le ${new Date(moi.at).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} (${ligneActionEquipe(moi.tool, moi.summary)}). Même sujet : reprends ce brouillon-là (même objet, même fil) au lieu d'en faire un second. Vraiment un autre sujet : rappelle avec autre_sujet: true.`);
     }
     // Seulement le message : une note pour Marc ou un « [prénom] » partirait chez le destinataire.
     const probleme = problemeTexteDestinataire(str(a.message, 20000));
@@ -2400,6 +2403,16 @@ const noterJournal: Tool = {
     return ok(`✓ Noté dans le journal de ${ag.nom} : ${str(a.action, 120)}.`);
   },
 };
+
+/** Un autre mail que la même personne a préparé ou envoyé au même destinataire depuis 24 heures (pas une mise à jour du même brouillon). */
+async function doublonDeMoi(sb: SupabaseClient, userId: string, adresses: string[], fil: string, objet: string): Promise<LigneMail | null> {
+  if (!userId || !adresses.length) return null;
+  const depuis = new Date(Date.now() - 86400000).toISOString();
+  const { data, error } = await sb.from("mcp_log").select("tool, summary, at").eq("ok", true).eq("user_id", userId).in("tool", ["creer_brouillon_mail", "envoyer_mail"]).gte("at", depuis)
+    .or(adresses.slice(0, 5).map((x) => `summary.ilike.%${x.replace(/[%,()]/g, "")}%`).join(",")).order("at", { ascending: false }).limit(30);
+  if (error || !data?.length) return null;
+  return doublonSoiMeme((data as { tool: string; summary: string | null; at: string }[]).map((r) => ({ ...r, qui: "toi" })), adresses, fil, objet);
+}
 
 /** Le dernier mail qu'un autre membre de l'équipe a préparé ou envoyé au même destinataire (15 jours) ou dans le même fil (2 jours). */
 async function doublonDansEquipe(sb: SupabaseClient, userId: string, adresses: string[], fil: string): Promise<LigneMail | null> {

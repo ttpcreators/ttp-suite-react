@@ -56,3 +56,16 @@ describe("pas de doublon de message dans l'équipe", () => {
     expect(doublonEquipe([l({ a: "autre@exemple.fr" })], ["adele@exemple.fr"], "")).toBeNull();
   });
 });
+
+import { doublonSoiMeme } from "./equipeClaude.ts";
+
+describe("pas deux mails différents à la même personne dans la journée", () => {
+  const l = (o: object) => ({ tool: "creer_brouillon_mail", summary: JSON.stringify(o), at: "2026-11-27T07:47:00Z", qui: "Gianni" });
+  it("repère une réponse dans un vieux fil puis un nouveau mail", () => {
+    expect(doublonSoiMeme([l({ a: "collab@exemple.fr", fil: "vieux1", objet: "Re: Candice" })], ["collab@exemple.fr"], "", "Candice pour janvier")).not.toBeNull();
+  });
+  it("laisse passer la mise à jour du même brouillon", () => {
+    expect(doublonSoiMeme([l({ a: "collab@exemple.fr", objet: "Candice pour janvier" })], ["collab@exemple.fr"], "", "Candice pour janvier")).toBeNull();
+    expect(doublonSoiMeme([l({ a: "autre@exemple.fr", objet: "x" })], ["collab@exemple.fr"], "", "y")).toBeNull();
+  });
+});

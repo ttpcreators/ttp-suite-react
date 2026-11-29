@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien } from "../telegram.mjs";
+import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien } from "../telegram.mjs";
 
 describe("Alfred : messages Telegram", () => {
   it("échappe le MarkdownV2 hors et dans un bloc de code", () => {
@@ -508,5 +508,18 @@ describe("pièces des mails et vidéos des réseaux (24 novembre 2026)", () => {
     expect(nomPieceMail("Brief Nova.pdf", quand)).toBe("20261124-153000-Brief Nova.pdf");
     expect(nomPieceMail("../../config.env", quand)).toBe("20261124-153000-_.._config.env");
     expect(nomPieceMail("", quand)).toBe("20261124-153000-piece");
+  });
+});
+
+describe("vidéo trop lourde pour un mail (29 novembre 2026)", () => {
+  it("choisit un débit qui tient sous 22 Mo", () => {
+    const k = debitVideo(45) as number;
+    expect(k).toBeGreaterThan(3000);
+    expect(((k + 128) * 1000 * 45) / 8).toBeLessThan(22 * 1024 * 1024);
+  });
+  it("plafonne les vidéos courtes et refuse les trop longues", () => {
+    expect(debitVideo(10)).toBe(8000);
+    expect(debitVideo(600)).toBeNull();
+    expect(debitVideo(0)).toBeNull();
   });
 });

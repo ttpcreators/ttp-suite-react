@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alfredHorsLigne, cibleDePhoto, commandesGagnantes, reglagesPropres, REGLAGES_DE_BASE, typePhoto } from "./alfredPont.ts";
+import { alfredHorsLigne, cibleDePhoto, commandesGagnantes, reglagesPropres, REGLAGES_DE_BASE, typeLien, typePhoto } from "./alfredPont.ts";
 
 describe("pont Alfred ↔ app", () => {
   it("complète et borne les réglages", () => {
@@ -41,5 +41,11 @@ describe("pont Alfred ↔ app", () => {
     expect(typePhoto("Léna.JPG")).toBe("image/jpeg");
     expect(typePhoto("a.heic")).toBe("image/heic");
     expect(typePhoto("contrat.pdf")).toBeNull();
+  });
+
+  it("ne partage par lien que ce qu'une marque attend", () => {
+    expect(typeLien("VF Opera.MOV")).toBe("video/quicktime");
+    expect(typeLien("brief.pdf")).toBe("application/pdf");
+    expect(typeLien("script.sh")).toBeNull();
   });
 });

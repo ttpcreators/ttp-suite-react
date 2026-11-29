@@ -318,7 +318,7 @@ valides_app="noter_reversement modifier_element supprimer_element reglages_app p
 # (trouvé le 2026-11-12). En plus, chaque commande Bash le ramène dans son dossier (plus bas).
 ici="/$PWD"
 allowed=("Read($ici/**)" "Edit($ici/etat/**)" "WebFetch" "WebSearch" "Skill" "Bash(node telegram.mjs telecharger:*)" "Bash(node telegram.mjs joindre:*)" "Bash(node telegram.mjs raccourcis)" "Bash(node telegram.mjs preparer:*)" "Bash(node telegram.mjs deposer:*)"
-  "Bash(node telegram.mjs piece-mail:*)"
+  "Bash(node telegram.mjs piece-mail:*)" "Bash(node telegram.mjs lien:*)"
   "Bash(python3 .claude/skills/ffmpeg-skill/scripts/check.py:*)" "Bash(python3 .claude/skills/ffmpeg-skill/scripts/probe.py:*)" "Bash(python3 $PWD/.claude/skills/ffmpeg-skill/scripts/check.py:*)" "Bash(python3 $PWD/.claude/skills/ffmpeg-skill/scripts/probe.py:*)" "Bash(node passage.mjs conso-bilan:*)" "Bash(node spark.mjs:*)" "Bash(node whatsapp.mjs:*)" "Bash(node araignee.mjs:*)"
   "mcp__legifrance")
 # mcp__legifrance : les codes, lois et décisions de justice, en lecture seule (fiches/juridique.md).
