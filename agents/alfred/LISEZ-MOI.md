@@ -138,6 +138,24 @@ Pour l'activer (une fois, après le SQL `supabase/sql/2026-11-27-securite-alfred
 
 Ce qui change ensuite : un « oui » sur Telegram, une délégation « envoi autorisé » ou les relances automatiques ne suffisent plus pour envoyer. Chaque mail part après sa validation dans la page Agents (aussi depuis Telegram, bouton « Ouvrir dans l'app »). Les versements, factures, suppressions, réglages et invitations Google hors de l'agence passent par une proposition validée qui porte l'appel exact. `envoyer_mail` et `envoyer_dm` lui sont fermés. Pour revenir en arrière : retirer la ligne de `config.env` et couper la connexion dans Paramètres › Assistants IA.
 
+## Le groupe TTP Validation : confirmer un envoi d'un toucher
+
+Avec le verrou du connecteur, chaque envoi d'Alfred demande une validation. Pour la faire sans quitter Telegram, un deuxième bot, **TTP Validation**, poste chaque brouillon exact dans un groupe à trois (Marc, Alfred, TTP Validation), avec ✅ Confirmer et ❌ Refuser. Ce bot est géré seulement par le serveur (fonction `validation-telegram`) : son jeton n'est jamais sur l'iMac. Un clic ne compte que s'il vient de l'identifiant Telegram de Marc, dans ce groupe. Il valide seulement les propositions de l'agent de Marc, de moins de 7 jours (`supabase/sql/2026-11-29-validation-telegram.sql`).
+
+Les gestes de Marc, une fois :
+1. **Créer le bot** : dans Telegram, @BotFather, `/newbot`, nom « TTP Validation », puis un identifiant qui finit par `bot`. Garder le jeton qu'il donne (ne jamais le coller dans une discussion ni une capture).
+2. **Laisser Alfred lire le groupe** : toujours dans @BotFather, `/setprivacy`, choisir le bot d'Alfred, puis **Disable**. Alfred ne tient compte que des messages de Marc.
+3. **Créer le groupe** : un nouveau groupe Telegram avec le bot d'Alfred et TTP Validation, personne d'autre.
+4. **Poser les secrets** dans Supabase (Edge Functions › Secrets, ou `supabase secrets set NOM=valeur --project-ref zizvggziggswhrbuyhuo`) :
+   - `VALIDATION_BOT_TOKEN` : le jeton du point 1 ;
+   - `VALIDATION_WEBHOOK_SECRET` : une longue suite au hasard (`openssl rand -hex 32` dans le Terminal) ;
+   - `VALIDATION_COMPTE_ID` : l'identifiant du compte TTP Suite de Marc (donné par la session Claude, il n'est pas dans le dépôt).
+   `TELEGRAM_CHAT_ID` (l'identifiant de Marc) existe déjà.
+5. **Brancher le bot** (avec la session Claude, après le SQL et le déploiement de `validation-telegram` et `ttp-mcp`) : le webhook du bot est posé vers `https://zizvggziggswhrbuyhuo.supabase.co/functions/v1/validation-telegram`, avec le secret du point 4.
+6. **L'identifiant du groupe** : écrire `/id` dans le groupe. TTP Validation répond (à Marc seulement) l'identifiant, qui commence par `-100`. Le poser dans le secret `VALIDATION_CHAT_ID`, et dans `~/Code/TTPAlfred/config.env` sur l'iMac : la ligne `ALFRED_GROUPE_ID=<identifiant>`. Puis `zsh ~/Code/TTPAlfred/mise-a-jour.sh` pour qu'Alfred passe dans le groupe (sans cette ligne, il reste dans la discussion privée).
+
+Ensuite : Alfred prépare un mail, le bot le poste dans le groupe, Marc touche ✅ Confirmer, et Alfred l'envoie dans la minute (il relit les nouvelles de l'app toutes les 15 secondes). Pour revenir en arrière : retirer `ALFRED_GROUPE_ID` de `config.env` et le secret `VALIDATION_BOT_TOKEN` ; la validation se fait alors dans la page Agents, comme avant.
+
 ## Si Alfred ne répond plus
 
 - Le Mac doit être allumé et pas en veille. Messages et points ratés sont traités au réveil.

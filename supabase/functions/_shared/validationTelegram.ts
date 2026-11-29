@@ -1,0 +1,103 @@
+// ============================================================================
+// _shared/validationTelegram.ts : le bot « TTP Validation » (demande de Marc, 29 novembre 2026,
+// option « A » : un seul toucher sur « ✅ Confirmer », sans ouvrir de page).
+// ----------------------------------------------------------------------------
+// Un deuxième bot, géré seulement par le serveur : son jeton (VALIDATION_BOT_TOKEN) n'existe que
+// dans les secrets Supabase, jamais sur l'iMac ni dans le dépôt. Il poste dans le groupe à trois
+// (Marc, Alfred, TTP Validation : VALIDATION_CHAT_ID) chaque proposition de l'agent de Marc, telle
+// que le serveur l'a lue, avec ✅ Confirmer et ❌ Refuser. Le clic arrive sur la fonction
+// validation-telegram, qui ne l'accepte que :
+//   • avec l'en-tête secret du webhook (VALIDATION_WEBHOOK_SECRET), comparé en temps constant ;
+//   • venant de l'identifiant Telegram personnel de Marc (TELEGRAM_CHAT_ID), quel que soit le
+//     groupe : un inconnu entré dans le groupe ne valide rien ;
+//   • sur un message du groupe configuré.
+// Puis agent.valider_par_telegram (SQL 2026-11-29-validation-telegram) fait le reste des
+// contrôles (proposition encore à valider, moins de 7 jours, agent du compte de Marc).
+// Règles PURES, testées par validationTelegram.test.ts.
+// ============================================================================
+
+export type Clic =
+  | { ok: true; valider: boolean; action: string; callbackId: string; chatId: number; messageId: number }
+  | { ok: false; raison: "pas_un_clic" | "inconnu" | "autre_groupe" | "donnee"; callbackId?: string };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Comparaison en temps constant (le secret du webhook). Vide d'un côté : refusé. */
+export function memeSecret(recu: string | null | undefined, attendu: string | null | undefined): boolean {
+  const a = new TextEncoder().encode(String(recu ?? ""));
+  const b = new TextEncoder().encode(String(attendu ?? ""));
+  if (!a.length || !b.length || a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i];
+  return d === 0;
+}
+
+/** Les données d'un bouton : « v:<id> » (Confirmer) ou « r:<id> » (Refuser), 38 octets. */
+export const donneeBouton = (valider: boolean, id: string) => `${valider ? "v" : "r"}:${id}`;
+
+type Update = { callback_query?: { id?: string; data?: string; from?: { id?: number | string }; message?: { message_id?: number; chat?: { id?: number | string } } } };
+
+export function lireClic(u: Update, { marcId, groupeId }: { marcId: string; groupeId: string }): Clic {
+  const c = u?.callback_query;
+  if (!c?.id) return { ok: false, raison: "pas_un_clic" };
+  const callbackId = String(c.id);
+  if (!marcId || String(c.from?.id ?? "") !== String(marcId)) return { ok: false, raison: "inconnu", callbackId };
+  const chat = c.message?.chat?.id;
+  if (!groupeId || String(chat ?? "") !== String(groupeId)) return { ok: false, raison: "autre_groupe", callbackId };
+  const m = /^([vr]):(.+)$/.exec(String(c.data ?? ""));
+  if (!m || !UUID.test(m[2])) return { ok: false, raison: "donnee", callbackId };
+  return { ok: true, valider: m[1] === "v", action: m[2].toLowerCase(), callbackId, chatId: Number(chat), messageId: Number(c.message?.message_id) };
+}
+
+/** « /id » écrit par Marc (dans le groupe ou en privé) : le bot répond l'identifiant de la discussion. */
+export function demandeId(u: { message?: { text?: string; from?: { id?: number | string }; chat?: { id?: number | string } } }, marcId: string): number | null {
+  const m = u?.message;
+  if (!m || !marcId || String(m.from?.id ?? "") !== String(marcId)) return null;
+  if (!/^\/id(@\w+)?\s*$/i.test(String(m.text ?? "").trim())) return null;
+  const id = Number(m.chat?.id);
+  return Number.isFinite(id) ? id : null;
+}
+
+/** Réponse au clic (petite bulle de Telegram) selon ce que la base a répondu. */
+export function texteResultat(r: { ok?: boolean; statut?: string; raison?: string } | null): string {
+  if (!r) return "Erreur, réessaie dans un instant.";
+  if (r.ok) return r.statut === "ecarte" ? "Refusé ✓ Rien ne part." : "Validé ✓ Alfred l'envoie dans la minute.";
+  switch (r.raison) {
+    case "deja": return r.statut === "ecarte" ? "Déjà refusée." : "Déjà validée.";
+    case "perimee": return "Proposition de plus de 7 jours : demande à Alfred de la refaire.";
+    case "introuvable": return "Proposition introuvable (supprimée ?).";
+    case "connexion": return "Pas une proposition de ton agent : à valider dans la page Agents.";
+    case "page_agents": return "Celle ci se valide dans la page Agents.";
+    case "compte": return "Compte de validation mal réglé (secret VALIDATION_COMPTE_ID).";
+    default: return "Erreur, réessaie dans un instant.";
+  }
+}
+
+export const REFUS_CLIC: Record<string, string> = {
+  inconnu: "Seul Marc peut valider.",
+  autre_groupe: "Ce bouton ne vaut que dans le groupe de validation.",
+  donnee: "Bouton illisible.",
+};
+
+const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** Le message posté dans le groupe : la proposition telle que le serveur l'a écrite (HTML de Telegram). */
+export function messageProposition(a: { id: string; type: string; cible?: string | null; contexte?: string | null; contenu?: string | null }): { text: string; boutons: { text: string; callback_data: string }[][] } {
+  const titre = a.type === "brouillon_mail" ? "✉️ Mail à confirmer" : "⚙️ Action à confirmer";
+  const max = 3300; // Telegram : 4 096 caractères par message, balises comprises
+  const contenu = String(a.contenu ?? "").trim();
+  const corps = contenu.length > max ? `${contenu.slice(0, max)}…\n(suite dans la page Agents)` : contenu;
+  const text = [
+    `<b>${esc(titre)}</b>${a.cible ? ` · ${esc(a.cible)}` : ""}`,
+    a.contexte ? esc(String(a.contexte).slice(0, 400)) : "",
+    corps ? `<blockquote expandable>${esc(corps)}</blockquote>` : "",
+  ].filter(Boolean).join("\n\n");
+  return { text, boutons: [[{ text: "✅ Confirmer", callback_data: donneeBouton(true, a.id) }, { text: "❌ Refuser", callback_data: donneeBouton(false, a.id) }]] };
+}
+
+/** Le même message après le clic : sans boutons, avec la décision en tête. */
+export function messageApres(texteAvant: string, r: { ok?: boolean; statut?: string } | null): string | null {
+  if (!r?.ok) return null;
+  const tete = r.statut === "ecarte" ? "❌ <b>Refusé</b> : rien ne part." : "✅ <b>Validé</b> : envoi en cours.";
+  return `${tete}\n\n${texteAvant}`.slice(0, 4000);
+}
