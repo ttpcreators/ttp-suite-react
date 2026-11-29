@@ -4,6 +4,7 @@ import { supabase } from "./supabase";
 import { synchroAgendaApresEcriture } from "./googleCalendar";
 import { todayISO } from "./dates";
 import { taskEventTitles } from "../../supabase/functions/_shared/taskEvent.ts";
+import { doneByClassee } from "./todoTri";
 
 export type TodoStatusPatch = { status: string; done: boolean; done_at?: string | null; done_by?: string | null };
 
@@ -12,11 +13,14 @@ export type TodoStatusPatch = { status: string; done: boolean; done_at?: string 
  * trace tant que le SQL équipe n'est pas lancé. Renvoie ce qui a été enregistré.
  * Partagé par la page To-do, « Aujourd'hui » (bouton « Terminer ») et l'espace créateur.
  * Tâche faite : son évènement d'agenda « Tâche : … » à venir est retiré (clearTaskEvents).
+ * `classee` (« Classer » du mode À trier, src/lib/todoTri.ts) : faite comme avec « Fait », avec
+ * le repère « classée sans suite » dans le « fait par », que le créateur ne lit pas.
  */
-export async function writeTodoStatus(id: string, status: string): Promise<TodoStatusPatch | null> {
+export async function writeTodoStatus(id: string, status: string, opts?: { classee?: boolean }): Promise<TodoStatusPatch | null> {
   const isDone = status === "Fait";
+  const nom = isDone ? await myDisplayName() : "";
   const traced: TodoStatusPatch = isDone
-    ? { status, done: true, done_at: new Date().toISOString(), done_by: await myDisplayName() }
+    ? { status, done: true, done_at: new Date().toISOString(), done_by: opts?.classee ? doneByClassee(nom) : nom }
     : { status, done: false, done_at: null, done_by: null };
   let saved: TodoStatusPatch | null = null;
   if (await dbUpdate("todos", id, traced)) saved = traced;
