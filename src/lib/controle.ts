@@ -20,10 +20,13 @@ export {
   type ControleInput,
   type Correction,
   type CtrlCollab,
+  type CtrlBrief,
   type CtrlContact,
   type CtrlCreator,
   type CtrlInvoice,
+  type CtrlIdee,
   type CtrlProspect,
+  type CtrlRepere,
   type CtrlStep,
   type CtrlTodo,
   type Gravite,
@@ -32,15 +35,16 @@ export {
   type Probleme,
   type RegleId,
 } from "../../supabase/functions/_shared/controle.ts";
+export { JOURS_MISSION_FIGEE } from "../../supabase/functions/_shared/controleCreateurs.ts";
 
 /**
  * Pas de doublon avec la page : une collab déjà listée dans « Collabs à faire avancer »
  * (bloquée depuis 7 jours) n'est pas répétée par « publiée sans facture », qui dit la même
- * chose (elle n'avance plus après la publication). Les dépôts sans suite des créateurs sont
+ * chose (elle n'avance plus après la publication), ni par « mission figée ». Les dépôts sans suite des créateurs sont
  * dans « Les créateurs attendent » : jamais répétés dans « À corriger ».
  */
 export function sansDoublonAujourdhui(list: Probleme[], collabsAffichees: ReadonlySet<string>): Probleme[] {
-  return list.filter((p) => p.regle !== "depot_sans_suite" && !(p.regle === "publiee_sans_facture" && p.lien.item && collabsAffichees.has(p.lien.item)));
+  return list.filter((p) => p.regle !== "depot_sans_suite" && !((p.regle === "publiee_sans_facture" || p.regle === "mission_figee") && p.lien.item && collabsAffichees.has(p.lien.item)));
 }
 
 /** Teinte de la tuile d'une gravité (orange pour ce qui demande un geste, gris sinon). */

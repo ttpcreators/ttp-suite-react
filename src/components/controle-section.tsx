@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarClock, ChevronRight, Contact, FileText, Handshake, ListChecks, Receipt, Users, Wallet, type LucideIcon } from "@/components/icons";
+import { Bell, CalendarClock, ChevronRight, Contact, Eye, FileText, Handshake, ListChecks, Receipt, Timer, Users, Wallet, type LucideIcon } from "@/components/icons";
 import { IconTile } from "@/components/ui/icon-tile";
 import { toast } from "@/components/ui/toast";
 import { useAppState } from "@/lib/appState";
@@ -39,6 +39,10 @@ const ICON: Record<RegleId, LucideIcon> = {
   etiquettes_contacts: Contact,
   droits_expirent: CalendarClock,
   droits_expires: CalendarClock,
+  nom_sans_compte: Users,
+  tache_indiscrete: Eye,
+  pastille_morte: Bell,
+  mission_figee: Timer,
 };
 
 const FOLD = ["ouvert", "ferme"] as const;
