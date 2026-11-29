@@ -147,4 +147,11 @@ describe("message de relance WhatsApp", () => {
     expect(prenomRelance("  noa  ")).toBe("Noa");
     expect(prenomRelance(undefined)).toBe("");
   });
+
+  it("prénom composé : majuscule après le tiret, comme dans l'espace créateur", () => {
+    expect(prenomRelance("MARIE-LOU TEST")).toBe("Marie-Lou");
+    expect(prenomRelance("Jean-Marc Dupont")).toBe("Jean-Marc");
+    expect(prenomRelance("ÉLISE TEST")).toBe("Élise");
+    expect(messageRelanceIg({ nom: "MARIE-LOU TEST", url: "https://exemple.test/l" })).toMatch(/^Hello Marie-Lou !/);
+  });
 });

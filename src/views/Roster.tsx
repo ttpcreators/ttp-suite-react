@@ -31,6 +31,7 @@ import { FilterPanel } from "@/components/ui/filter-panel";
 import { useStickyState } from "@/lib/useStickyState";
 import { etatIgRoster, type EtatIgRoster } from "@/lib/igIncitation";
 import { IgRelancePastille } from "@/components/ig-relance";
+import { FEATURES } from "@/lib/features";
 
 /** Filtre « Instagram » du Roster (créateurs qui n'ont pas connecté leur compte). */
 const IG_FILTRES = ["tous", "a_connecter", "connecte"] as const;
@@ -504,9 +505,11 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
                 {/* Bloc droit mobile : à jour + statut (point de couleur) */}
                 <div className="flex shrink-0 items-center gap-2 md:contents">
                   <div className="flex items-center justify-end gap-2 md:col-start-6">
-                    {/* Instagram pas connecté : pastille, et « Copier la relance » pour un fondateur. */}
+                    {/* Instagram pas connecté : pastille, et « Copier la relance » pour un fondateur,
+                        seulement quand le bouton est ouvert côté créateur (FEATURES.connect.instagram,
+                        App Review Meta) : sinon le lien mène à un échec, la pastille reste une info. */}
                     {igARelancer(c) && (
-                      <IgRelancePastille nom={c.name} lang={c.lang} etat={c.igEtat === "a_reconnecter" ? "a_reconnecter" : "a_connecter"} founder={founder} />
+                      <IgRelancePastille nom={c.name} lang={c.lang} etat={c.igEtat === "a_reconnecter" ? "a_reconnecter" : "a_connecter"} founder={founder && FEATURES.connect.instagram} />
                     )}
                     {c.status !== "inactif" &&
                       (c.statsMonth === NOW_MONTH ? (
@@ -535,9 +538,11 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
                   </div>
                 </div>
 
-                {/* Réordonner (↑↓) + action supprimer */}
+                {/* Réordonner (↑↓) + action supprimer. Flèches seulement sur la liste complète :
+                    filtrée (recherche, filtre Instagram), move() échangerait avec un créateur masqué
+                    (sort_order du media kit et du site changé sans que rien ne bouge à l'écran). */}
                 <div className="flex shrink-0 items-center justify-end gap-1 md:col-start-7">
-                  {!query.trim() && (() => {
+                  {!query.trim() && !pageQ.trim() && igFiltre === "tous" && (() => {
                     const idx = rows.findIndex((r) => r.id === c.id);
                     return (
                       <div className="hidden flex-col sm:flex" onClick={(e) => e.stopPropagation()}>

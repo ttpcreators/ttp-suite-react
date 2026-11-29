@@ -13,6 +13,7 @@
  * Sans React ni Supabase : les règles de la connexion viennent de _shared/igConnexion.ts.
  */
 import { etatConnexion, JOUR_MS, LIEN_IG_TTL_MS, type EssaiIg } from "../../supabase/functions/_shared/igConnexion.ts";
+import { titleCase } from "./utils";
 
 // ── Carte de l'espace créateur ───────────────────────────────────────────────
 /** « Plus tard » masque la carte pendant 7 jours. */
@@ -87,10 +88,12 @@ export function etatIgRoster(
   return etat === "connecte" || etat === "bientot_expire" ? "connecte" : "a_connecter";
 }
 
-/** Prénom pour le message (« LÉA MARTIN » → « Léa ») ; vide si aucun nom. */
+/**
+ * Prénom pour le message (« LÉA MARTIN » → « Léa », « MARIE-LOU » → « Marie-Lou ») ; vide si
+ * aucun nom. Même règle que l'espace créateur (titleCase : majuscule après tiret et apostrophe).
+ */
 export function prenomRelance(nom: string | null | undefined): string {
-  const w = String(nom ?? "").trim().split(/\s+/)[0] ?? "";
-  return w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : "";
+  return titleCase(String(nom ?? "").trim().split(/\s+/)[0] ?? "");
 }
 
 /** Durée du lien en jours (même valeur que le serveur). */
