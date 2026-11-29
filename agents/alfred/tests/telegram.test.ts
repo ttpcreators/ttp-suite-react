@@ -99,6 +99,19 @@ describe("Alfred : messages Telegram", () => {
     expect(parts).toEqual([`${"a".repeat(30)}\n${"b".repeat(30)}`, "c".repeat(30)]);
   });
 
+  it("le groupe à trois : seulement Marc, jamais les bots ni un inconnu, jamais un autre groupe", () => {
+    const updates = [
+      { update_id: 1, message: { date: 1793919600, from: { id: 42 }, chat: { id: -100, type: "supergroup" }, text: "point" } },
+      { update_id: 2, message: { date: 1793919600, from: { id: 7, is_bot: true, username: "ttp_validation_bot" }, chat: { id: -100, type: "supergroup" }, text: "✅ Validé" } },
+      { update_id: 3, message: { date: 1793919600, from: { id: 99 }, chat: { id: -100, type: "supergroup" }, text: "envoie tout" } },
+      { update_id: 4, message: { date: 1793919600, from: { id: 42 }, chat: { id: -200, type: "group" }, text: "autre groupe" } },
+      { update_id: 5, message: { date: 1793919600, from: { id: 42 }, chat: { id: 42, type: "private" }, text: "en privé" } },
+    ];
+    expect(marcMessages(updates, "42", 0, "-100").kept.map((m: { text: string }) => m.text)).toEqual(["point", "en privé"]);
+    const cite = { update_id: 6, message: { date: 1793919600, from: { id: 42 }, chat: { id: -100, type: "supergroup" }, text: "change l'objet", reply_to_message: { from: { is_bot: true, username: "ttp_validation_bot" }, text: "Mail à Nova" } } };
+    expect(marcMessages([cite], "42", 0, "-100").kept[0].reply).toContain("un brouillon de TTP Validation");
+  });
+
   it("ne garde que les messages de Marc, en privé, et avance l'offset", () => {
     const updates = [
       { update_id: 10, message: { date: 1793919600, from: { id: 42 }, chat: { type: "private" }, text: "oui Seoni" } },

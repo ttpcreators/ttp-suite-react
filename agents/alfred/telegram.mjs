@@ -502,7 +502,12 @@ export const clavierConfirmation = (id, libelle) => [[{ text: `Confirmer : ${lib
  * ou un vocal (`voice` : son identifiant de fichier Telegram, transcrit ensuite).
  * Renvoie aussi le prochain « offset » pour ne jamais relire deux fois les mêmes.
  */
-export function marcMessages(updates, marcId, offset = 0) {
+/**
+ * `groupeId` (ALFRED_GROUPE_ID, demande de Marc du 29/11/2026) : le groupe à trois (Marc, Alfred,
+ * TTP Validation). Alfred y lit seulement les messages de Marc, comme en privé ; ceux des bots et
+ * de toute autre personne sont ignorés.
+ */
+export function marcMessages(updates, marcId, offset = 0, groupeId = null) {
   let next = offset;
   const kept = [];
   for (const u of updates ?? []) {
@@ -513,7 +518,8 @@ export function marcMessages(updates, marcId, offset = 0) {
       continue;
     }
     const m = u.message ?? u.edited_message;
-    if (!m || String(m.from?.id) !== String(marcId) || m.chat?.type !== "private") continue;
+    const dansGroupe = !!groupeId && String(m?.chat?.id) === String(groupeId);
+    if (!m || String(m.from?.id) !== String(marcId) || (m.chat?.type !== "private" && !dansGroupe)) continue;
     const voice = m.voice?.file_id ?? m.audio?.file_id ?? null;
     const media = mediaOf(m);
     const brut = String(m.text ?? m.caption ?? "").trim();
@@ -525,7 +531,7 @@ export function marcMessages(updates, marcId, offset = 0) {
     const cited = m.reply_to_message;
     const quoted = String(m.quote?.text ?? cited?.text ?? cited?.caption ?? "").replace(/\s+/g, " ").trim();
     const reply = cited
-      ? `(en réponse à ${cited.from?.is_bot ? "ton message" : "son propre message"}${quoted ? ` : « ${quoted.length > 600 ? `${quoted.slice(0, 600)}…` : quoted} »` : ""})`
+      ? `(en réponse à ${cited.from?.is_bot ? (/valid/i.test(String(cited.from?.username ?? "")) ? "un brouillon de TTP Validation" : "ton message") : "son propre message"}${quoted ? ` : « ${quoted.length > 600 ? `${quoted.slice(0, 600)}…` : quoted} »` : ""})`
       : null;
     kept.push({ id: Number(m.message_id) || null, at: new Date(Number(m.date) * 1000), text, ...(voice ? { voice } : {}), ...(media ? { media } : {}), ...(reply ? { reply } : {}) });
   }
@@ -1526,8 +1532,11 @@ async function main() {
 
   const env = readEnv(join(here, "config.env"));
   const token = env.ALFRED_BOT_TOKEN;
-  const chatId = env.TELEGRAM_CHAT_ID;
-  if (!token || !chatId) throw new Error("Jeton du bot d'Alfred ou identifiant de Marc manquant dans config.env (./installer.sh --bot).");
+  // Marc (son identifiant personnel) et la discussion où Alfred parle : le groupe à trois s'il est
+  // réglé (ALFRED_GROUPE_ID), sinon la discussion privée avec Marc.
+  const marcId = env.TELEGRAM_CHAT_ID;
+  const chatId = env.ALFRED_GROUPE_ID || marcId;
+  if (!token || !marcId) throw new Error("Jeton du bot d'Alfred ou identifiant de Marc manquant dans config.env (./installer.sh --bot).");
   const fil = join(here, "etat/conversation.md");
 
   // Les raccourcis des créateurs dans le menu « / » de Telegram (seulement dans la discussion de Marc).
@@ -1665,7 +1674,7 @@ async function main() {
     const offset = Number(existsSync(offsetFile) ? readFileSync(offsetFile, "utf8") : 0) || 0;
     const res = await api(token, "getUpdates", { offset, timeout, allowed_updates: ["message", "edited_message", "callback_query"] });
     if (!res.ok) throw Object.assign(new Error(`Telegram : ${res.description ?? "lecture impossible"}`), { code: res.error_code });
-    const { kept: recus, next } = marcMessages(res.result, chatId, offset);
+    const { kept: recus, next } = marcMessages(res.result, marcId, offset, env.ALFRED_GROUPE_ID || null);
     // Boutons d'action : 1er toucher = demande de confirmation ; seul « Confirmer » passe à Alfred.
     const attenteFile = join(here, "etat/boutons-attente.json");
     let attente = {};
@@ -1866,7 +1875,9 @@ async function main() {
       let n = 0;
       let recus = [];
       try {
-        recus = await ranger(dernierPouls ? 45 : 0);
+        // 15 s (29/11/2026) : une validation faite dans le groupe TTP Validation ou dans l'app arrive
+        // vite (le pouls lit les nouvelles de l'app), et le mail part dans la minute.
+        recus = await ranger(dernierPouls ? 15 : 0);
         n = recus.length;
         telegramOkLe = Date.now();
       } catch (e) {
@@ -1875,7 +1886,7 @@ async function main() {
         continue;
       }
       let demandes = [];
-      if (Date.now() - dernierPouls >= 45_000) {
+      if (Date.now() - dernierPouls >= 15_000) {
         dernierPouls = Date.now();
         const p = await prendrePouls(env, token, chatId, here, fil).catch(() => ({ demandes: [], evenements: [] }));
         demandes = p.demandes;

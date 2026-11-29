@@ -4039,3 +4039,103 @@ begin
     end if;
   end loop;
 end $$;
+
+
+-- ============================================================================
+-- Valider les envois d'Alfred depuis Telegram (sql/2026-11-29-validation-telegram.sql) :
+-- le déclencheur de validation accepte, sans session, le compte posé par
+-- agent.valider_par_telegram (rôle service seulement, l'agent du compte qui valide).
+-- Remplace les versions plus haut de agent.action_validation et agent.action_validee.
+-- ============================================================================
+-- 1. Le déclencheur de validation : sans session, le compte posé par valider_par_telegram ----
+create or replace function agent.action_validation() returns trigger
+  language plpgsql set search_path = public, agent, pg_temp as $$
+declare
+  v_tg text;
+begin
+  if tg_op = 'INSERT' then
+    -- Une proposition déposée « validée » d'office ne compte jamais comme validée.
+    new.valide_par := null;
+    new.valide_le := null;
+    -- Écrite depuis l'app (session) : le compte connecté, jamais une connexion du connecteur.
+    if auth.uid() is not null then
+      new.cree_par := auth.uid();
+      new.grant_id := null;
+    end if;
+    return new;
+  end if;
+  new.outil := old.outil;
+  new.cree_par := old.cree_par;
+  new.grant_id := old.grant_id;
+  if new.statut = 'valide' and old.statut is distinct from 'valide' then
+    v_tg := nullif(current_setting('agent.valideur_telegram', true), '');
+    -- Une session (page Agents) l'emporte toujours ; sans session (rôle service), seulement le
+    -- compte posé par agent.valider_par_telegram, sinon personne (la validation ne compte pas).
+    new.valide_par := coalesce(auth.uid(), case when v_tg ~ '^[0-9a-f-]{36}$' then v_tg::uuid end);
+    new.valide_le := now();
+  else
+    new.valide_par := old.valide_par;
+    new.valide_le := old.valide_le;
+  end if;
+  return new;
+end $$;
+drop trigger if exists alfred_action_validation on agent.actions;
+create trigger alfred_action_validation before insert or update on agent.actions
+  for each row execute function agent.action_validation();
+
+-- 2. La nouvelle « validé » pour Alfred : l'auteur, même sans session --------------------------
+create or replace function agent.action_validee() returns trigger
+language plpgsql security definer set search_path = public, agent as $$
+begin
+  if new.statut = 'valide' and coalesce(old.statut, '') <> 'valide' and new.valide_par is not null then
+    insert into agent.evenements (type, cible, detail, lien, auteur)
+    values ('valide_dans_app', new.cible, coalesce(new.contexte, '') || ' [action ' || new.id || ']', '/?open=view&view=agent',
+      coalesce(agent.qui_agit(), (select coalesce(nullif(trim(p.display_name), ''), 'Marc') from public.profiles p where p.user_id = new.valide_par limit 1)));
+  end if;
+  return new;
+exception when others then
+  return new;
+end $$;
+drop trigger if exists alfred_action_validee on agent.actions;
+create trigger alfred_action_validee after update on agent.actions
+  for each row execute function agent.action_validee();
+revoke execute on function agent.action_validee() from public, anon, authenticated;
+
+-- 3. Valider ou refuser depuis Telegram (rôle service seulement) ----------------------------
+create or replace function agent.valider_par_telegram(p_action uuid, p_valider boolean, p_compte uuid)
+returns jsonb
+language plpgsql security definer set search_path = public, agent, pg_temp as $$
+declare
+  a agent.actions%rowtype;
+  g record;
+begin
+  if not exists (select 1 from public.profiles p where p.user_id = p_compte and p.role = 'agency' and coalesce(p.agency_role, 'member') = 'founder') then
+    return jsonb_build_object('ok', false, 'raison', 'compte');
+  end if;
+  select * into a from agent.actions where id = p_action for update;
+  if not found then return jsonb_build_object('ok', false, 'raison', 'introuvable'); end if;
+  if a.statut <> 'a_valider' then return jsonb_build_object('ok', false, 'raison', 'deja', 'statut', a.statut, 'cible', a.cible); end if;
+  if a.cree_le < now() - interval '7 days' then return jsonb_build_object('ok', false, 'raison', 'perimee', 'cible', a.cible); end if;
+  if a.grant_id is null then return jsonb_build_object('ok', false, 'raison', 'connexion', 'cible', a.cible); end if;
+  select gr.user_id, gr.valideur, gr.agent, gr.revoked_at into g from public.mcp_grants gr where gr.id = a.grant_id;
+  -- Seulement l'agent du compte qui valide (jamais celui d'un autre membre), sans autre valideur.
+  if not found or g.revoked_at is not null or not g.agent or g.user_id <> p_compte or (g.valideur is not null and g.valideur <> p_compte) then
+    return jsonb_build_object('ok', false, 'raison', 'connexion', 'cible', a.cible);
+  end if;
+  if not p_valider then
+    update agent.actions set statut = 'ecarte', traite_le = now() where id = a.id;
+    insert into agent.journal (action, detail) values ('marc_ecarte', coalesce(a.type, '') || ' · ' || coalesce(a.cible, '') || ' · depuis Telegram');
+    return jsonb_build_object('ok', true, 'statut', 'ecarte', 'cible', a.cible, 'type', a.type);
+  end if;
+  -- Seulement les envois et appels que l'agent fait lui même (pas une étape de collab ni un message à copier).
+  if a.type <> 'brouillon_mail' and a.outil is null then
+    return jsonb_build_object('ok', false, 'raison', 'page_agents', 'cible', a.cible);
+  end if;
+  perform set_config('agent.valideur_telegram', p_compte::text, true);
+  update agent.actions set statut = 'valide', traite_le = now() where id = a.id;
+  perform set_config('agent.valideur_telegram', '', true);
+  insert into agent.journal (action, detail) values ('marc_valide', coalesce(a.type, '') || ' · ' || coalesce(a.cible, '') || ' · depuis Telegram');
+  return jsonb_build_object('ok', true, 'statut', 'valide', 'cible', a.cible, 'type', a.type);
+end $$;
+revoke all on function agent.valider_par_telegram(uuid, boolean, uuid) from public, anon, authenticated;
+grant execute on function agent.valider_par_telegram(uuid, boolean, uuid) to service_role;
