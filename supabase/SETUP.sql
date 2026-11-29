@@ -3345,6 +3345,25 @@ drop trigger if exists briefs_creator_guard on public.briefs;
 create trigger briefs_creator_guard before update on public.briefs
   for each row execute function public.briefs_creator_guard();
 
+-- Mails reliés aux collabs (sql/2026-11-29-collab-mails.sql) -------------------
+create table if not exists public.collab_mails (
+  id         uuid primary key default gen_random_uuid(),
+  collab_id  uuid not null references public.collabs(id) on delete cascade,
+  boite      text not null check (length(boite) between 1 and 200),
+  fil        text not null check (fil ~ '^[A-Za-z0-9]{6,64}$'),
+  objet      text check (objet is null or length(objet) <= 300),
+  ajoute_par text,
+  cree_le    timestamptz not null default now()
+);
+create unique index if not exists collab_mails_collab_fil_idx on public.collab_mails (collab_id, fil);
+create index if not exists collab_mails_fil_idx on public.collab_mails (fil);
+alter table public.collab_mails enable row level security;
+revoke all on public.collab_mails from anon;
+grant select, insert, update, delete on public.collab_mails to authenticated;
+drop policy if exists collab_mails_agence on public.collab_mails;
+create policy collab_mails_agence on public.collab_mails for all to authenticated
+  using (public.is_agency()) with check (public.is_agency());
+
 -- 2) Posts publiés et stats à 7 jours -----------------------------------------
 create table if not exists public.collab_posts (
   id           uuid primary key default gen_random_uuid(),
