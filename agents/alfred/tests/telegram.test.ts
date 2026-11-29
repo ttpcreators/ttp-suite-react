@@ -99,6 +99,13 @@ describe("Alfred : messages Telegram", () => {
     expect(parts).toEqual([`${"a".repeat(30)}\n${"b".repeat(30)}`, "c".repeat(30)]);
   });
 
+  it("*italique* pour une précision, jamais dans une adresse ou un mot", () => {
+    const h = enHtml("La facture Nova est payée, *d'après le relevé du 28 novembre*.\nÉcris à ttp_validation_bot ou a*b*c, 2 * 3 = 6.");
+    expect(h).toContain("<i>d'après le relevé du 28 novembre</i>");
+    expect(h).toContain("a*b*c");
+    expect(h).toContain("2 * 3 = 6");
+  });
+
   it("le groupe à trois : seulement Marc, jamais les bots ni un inconnu, jamais un autre groupe", () => {
     const updates = [
       { update_id: 1, message: { date: 1793919600, from: { id: 42 }, chat: { id: -100, type: "supergroup" }, text: "point" } },

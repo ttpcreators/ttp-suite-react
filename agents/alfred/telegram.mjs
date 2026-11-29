@@ -139,6 +139,8 @@ export function enHtml(text) {
   const enLigne = (l) =>
     escapeHtml(l)
       .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>")
+      // *italique* (demande de Marc, 29/11/2026) : une précision ou une source ; jamais au milieu d'un mot.
+      .replace(/(^|[\s(«])\*([^*\s][^*\n]*?)\*(?=$|[\s).,;:!?»])/g, "$1<i>$2</i>")
       .replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, t, u) => `<a href="${u.replace(/"/g, "%22")}">${t}</a>`)
       .replace(/(^|[\s(])(https?:\/\/[^\s<]{50,})/g, (_, a, u) => `${a}<a href="${u.replace(/"/g, "%22")}">lien</a>`)
       .replace(RUBRIQUE, "<b>$1</b>");

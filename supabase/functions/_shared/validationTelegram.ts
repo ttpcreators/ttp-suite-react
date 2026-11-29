@@ -61,7 +61,7 @@ export function demandeId(u: { message?: { text?: string; from?: { id?: number |
 /** Réponse au clic (petite bulle de Telegram) selon ce que la base a répondu. */
 export function texteResultat(r: { ok?: boolean; statut?: string; raison?: string } | null): string {
   if (!r) return "Erreur, réessaie dans un instant.";
-  if (r.ok) return r.statut === "ecarte" ? "Refusé ✓ Rien ne part." : "Validé ✓ Alfred l'envoie dans la minute.";
+  if (r.ok) return r.statut === "ecarte" ? "Refusé. Rien ne part." : "Validé. Alfred l'envoie dans la minute.";
   switch (r.raison) {
     case "deja": return r.statut === "ecarte" ? "Déjà refusée." : "Déjà validée.";
     case "perimee": return "Proposition de plus de 7 jours : demande à Alfred de la refaire.";
@@ -83,21 +83,38 @@ const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g,
 
 /** Le message posté dans le groupe : la proposition telle que le serveur l'a écrite (HTML de Telegram). */
 export function messageProposition(a: { id: string; type: string; cible?: string | null; contexte?: string | null; contenu?: string | null }): { text: string; boutons: { text: string; callback_data: string }[][] } {
-  const titre = a.type === "brouillon_mail" ? "✉️ Mail à confirmer" : "⚙️ Action à confirmer";
+  const titre = a.type === "brouillon_mail" ? "Mail à confirmer" : "Action à confirmer";
   const max = 3300; // Telegram : 4 096 caractères par message, balises comprises
   const contenu = String(a.contenu ?? "").trim();
   const corps = contenu.length > max ? `${contenu.slice(0, max)}…\n(suite dans la page Agents)` : contenu;
   const text = [
     `<b>${esc(titre)}</b>${a.cible ? ` · ${esc(a.cible)}` : ""}`,
-    a.contexte ? esc(String(a.contexte).slice(0, 400)) : "",
+    a.contexte ? `<i>${esc(String(a.contexte).slice(0, 400))}</i>` : "",
     corps ? `<blockquote expandable>${esc(corps)}</blockquote>` : "",
   ].filter(Boolean).join("\n\n");
-  return { text, boutons: [[{ text: "✅ Confirmer", callback_data: donneeBouton(true, a.id) }, { text: "❌ Refuser", callback_data: donneeBouton(false, a.id) }]] };
+  return { text, boutons: [[{ text: "Confirmer", callback_data: donneeBouton(true, a.id) }, { text: "Refuser", callback_data: donneeBouton(false, a.id) }]] };
 }
 
 /** Le même message après le clic : sans boutons, avec la décision en tête. */
 export function messageApres(texteAvant: string, r: { ok?: boolean; statut?: string } | null): string | null {
   if (!r?.ok) return null;
-  const tete = r.statut === "ecarte" ? "❌ <b>Refusé</b> : rien ne part." : "✅ <b>Validé</b> : envoi en cours.";
+  const tete = r.statut === "ecarte" ? "<b>Refusé</b> · rien ne part." : "<b>Validé</b> · envoi en cours.";
   return `${tete}\n\n${texteAvant}`.slice(0, 4000);
+}
+
+/**
+ * Une alerte du serveur, présentée sobrement (demande de Marc, 29/11/2026 : « classe, pro,
+ * concis, pas surchargé en emojis ») : sans emoji, le titre en gras, le détail en dessous.
+ * « 💶 Facture payée : F-12 · Nova · 1 500 € » → « <b>Facture payée</b>\nF-12 · Nova · 1 500 € ».
+ * Tout le texte est échappé : un nom de marque ne met rien en forme.
+ */
+export function alerteHtml(texte: string): string {
+  const brut = String(texte ?? "")
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const m = /^([^:]{3,60}?) : (.+)$/.exec(brut);
+  // Une phrase prend sa majuscule (« l'iMac… » → « L'iMac… »), jamais une adresse ni une référence.
+  const maj = (t: string) => (/^[a-zà-ÿ][a-zà-ÿ]*['’\s]/.test(t) ? t.charAt(0).toLocaleUpperCase("fr") + t.slice(1) : t);
+  return m ? `<b>${esc(m[1])}</b>\n${esc(maj(m[2]))}` : esc(brut);
 }

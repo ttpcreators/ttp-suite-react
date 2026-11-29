@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demandeId, donneeBouton, lireClic, memeSecret, messageApres, messageProposition, texteResultat } from "./validationTelegram.ts";
+import { alerteHtml, demandeId, donneeBouton, lireClic, memeSecret, messageApres, messageProposition, texteResultat } from "./validationTelegram.ts";
 
 const ID = "0a263cc9-6bb4-4c8c-9a10-bc2b4bd16af4";
 const cfg = { marcId: "42", groupeId: "-1001" };
@@ -61,7 +61,18 @@ describe("textes", () => {
     expect(m.text).toContain("Bonjour &amp; merci");
     expect(m.boutons[0].map((b) => b.callback_data)).toEqual([`v:${ID}`, `r:${ID}`]);
     expect(Buffer.byteLength(m.boutons[0][0].callback_data)).toBeLessThanOrEqual(64);
-    expect(messageApres("X", { ok: true, statut: "valide" })).toMatch(/^✅ <b>Validé<\/b>/);
+    expect(messageApres("X", { ok: true, statut: "valide" })).toMatch(/^<b>Validé<\/b>/);
+    expect(m.boutons[0].map((b) => b.text)).toEqual(["Confirmer", "Refuser"]);
+    expect(m.text).not.toMatch(/[✉️⚙️✅❌]/u);
     expect(messageApres("X", { ok: false })).toBeNull();
+  });
+});
+
+describe("alerteHtml", () => {
+  it("sans emoji, le titre en gras, tout échappé", () => {
+    expect(alerteHtml("💶 Facture payée : F-2026-012 · Nova <SAS> · 1 500 € HT")).toBe("<b>Facture payée</b>\nF-2026-012 · Nova &lt;SAS&gt; · 1 500 € HT");
+    expect(alerteHtml("🔴 Alfred ne répond plus depuis 21 h 30 : l'iMac est peut-être éteint.")).toBe("<b>Alfred ne répond plus depuis 21 h 30</b>\nL'iMac est peut-être éteint.");
+    expect(alerteHtml("⚠️ Mail revenu en erreur : julie@nova.fr")).toBe("<b>Mail revenu en erreur</b>\njulie@nova.fr");
+    expect(alerteHtml("Rien à mettre en titre")).toBe("Rien à mettre en titre");
   });
 });
