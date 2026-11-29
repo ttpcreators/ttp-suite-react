@@ -91,4 +91,10 @@ describe("todoCreators", () => {
     expect(creatorsPatch(["Créatrice A"], false, "AGENCE")).toEqual({ creator: "Créatrice A", tag: "CRÉATEUR" });
     expect(creatorsPatch([], false, "Mail")).toEqual({ creator: null, tag: "AGENCE" });
   });
+
+  it("l'étiquette RELANCE (relance d'une mission figée) est gardée, c'est le marqueur de la tâche", () => {
+    expect(creatorsPatch(["Créatrice A"], true, "RELANCE")).toEqual({ creator: "Créatrice A", tag: "RELANCE", creators: ["Créatrice A"] });
+    expect(creatorsPatch([], false, "RELANCE")).toEqual({ creator: null, tag: "RELANCE" });
+    expect(creatorsPatch([], false, "relance")).toEqual({ creator: null, tag: "AGENCE" });
+  });
 });

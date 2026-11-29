@@ -611,8 +611,9 @@ const controleDonnees: Tool = {
       read("creators", "name, status, email, email_pro, phone, photo_url, platform"),
       read("briefs", "id, brand, creator, status"),
       read("prospects", "id, brand, stage, creator, collab_id, proposal, created_at"),
-      // Visibilité et texte des tâches : règles « ce que voit chaque créateur » (_shared/controleCreateurs.ts).
-      read("todos", "id, text, done, status, creator, creators, source, visible_createur, descr, progress, subtasks"),
+      // Visibilité et texte des tâches : règles « ce que voit chaque créateur » (_shared/controleCreateurs.ts) ;
+      // étiquette et collab : la tâche de relance d'une mission figée (_shared/relanceFigees.ts).
+      read("todos", "id, text, done, status, creator, creators, source, visible_createur, descr, progress, subtasks, tag, collab_id, created_at"),
       read("contacts", "id, tag"),
       read("ideas", "id, text, creator, status"),
       sb.from("profiles").select("creator_name").eq("role", "creator").not("creator_name", "is", null).limit(1000)
