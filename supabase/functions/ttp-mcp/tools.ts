@@ -69,6 +69,7 @@ import { genererDisposDuMois } from "../_shared/disposDuMoisDb.ts";
 import { REGLES_OFFRE, STRATEGIE_VERSION, strategieTexte } from "../_shared/strategie.ts";
 import { chargerTableau, tableauLundi, tableauTexte } from "../_shared/tableauLundi.ts";
 import { devisARelancer } from "../_shared/devisRelances.ts";
+import { marquesDormantes } from "../_shared/marquesDormantes.ts";
 import { lireMarqueChaude, texteMarquesChaudes, type MarqueChaude } from "../_shared/marquesChaudes.ts";
 import { alerteTache, phraseInterne } from "../_shared/tacheDiscrete.ts";
 import { nomsDuRoster } from "../_shared/tacheDiscreteDb.ts";
@@ -1253,6 +1254,30 @@ const collabs: Tool = {
   },
 };
 
+const marquesDormantesTool: Tool = {
+  name: "marques_dormantes",
+  title: "Marques qui dorment",
+  description: "Les marques qui ont déjà fait une vraie collab (publiée au moins) et plus rien depuis N mois (4 par défaut) : nombre de collabs, créateurs, date de la dernière, étape au pipeline. Exclues d'office : une collab en cours, une négociation ouverte, un échange noté depuis moins de 30 jours (quelqu'un s'en occupe déjà). Pour préparer une relance avec les nouveaux chiffres du créateur et le bilan de la dernière collab. Rien n'est envoyé.",
+  inputSchema: { type: "object", properties: { mois: { type: "number", description: "Sans collab depuis au moins N mois (défaut 4, de 2 à 24)" }, limite: { type: "number", description: "Nombre maximum (défaut 10)" } }, additionalProperties: false },
+  run: async (sb, _c, a) => {
+    const mois = Math.max(2, Math.min(24, Math.round(Number(a.mois) || 4)));
+    const limite = Math.max(1, Math.min(50, Math.round(Number(a.limite) || 10)));
+    const [col, pro, con] = await Promise.all([
+      sb.from("collabs").select("brand, creator, step, status, updated_at, created_at").limit(5000),
+      sb.from("prospects").select("brand, stage").limit(2000),
+      sb.from("contacts").select("brand, touches").limit(5000),
+    ]);
+    if (col.error) return fail(`Lecture des collabs impossible : ${col.error.message}`);
+    const rows = marquesDormantes((col.data as Json[] | null) ?? [], { prospects: (pro.data as Json[] | null) ?? [], contacts: (con.data as Json[] | null) ?? [], aujourdhui: isoDay(), mois });
+    if (!rows.length) return ok(`Aucune marque sans collab depuis ${mois} mois (hors celles déjà suivies).`);
+    return ok([
+      `# ${rows.length} marque(s) sans collab depuis ${mois} mois ou plus${rows.length > limite ? ` (les ${limite} premières)` : ""}`,
+      ...rows.slice(0, limite).map((r) => `- ${r.marque} · ${r.collabs} collab(s) avec ${r.createurs.map((n) => titleCase(n)).join(", ") || "?"} · dernière le ${frDay(r.derniere)} (${r.mois} mois)${r.pipeline ? ` · pipeline : ${r.pipeline}` : ""}`),
+      "Avant chaque relance : le contact (contacts), les mails envoyés (rechercher_mails), journal_agents, puis les nouveaux chiffres du créateur (fiche_createur) et le bilan de la dernière collab (bilans, stats_collab).",
+    ].join("\n"));
+  },
+};
+
 const planning: Tool = {
   name: "planning",
   title: "Planning",
@@ -2408,7 +2433,7 @@ const mailsCollab: Tool = {
 
 // Prévenir un créateur dans son espace (demande de Marc, 29 novembre 2026) : une notification
 // sur ses appareils, qui ouvre le bon onglet. Jamais de montant (écran verrouillé).
-const ONGLETS_CREATEUR: Record<string, string> = { missions: "missions", planning: "planning", taches: "todo", gains: "gains", documents: "documents", mediakit: "mediakit", idees: "ideas" };
+const ONGLETS_CREATEUR: Record<string, string> = { missions: "missions", planning: "planning", taches: "todo", gains: "gains", documents: "documents", mediakit: "mediakit", idees: "ideas", rapport: "rapport" };
 const prevenirCreateur: Tool = {
   name: "prevenir_createur",
   title: "Prévenir un créateur dans son espace",
@@ -3665,7 +3690,7 @@ const lireContrat: Tool = {
 };
 
 export const TOOLS: Tool[] = [
-  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
+  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, marquesDormantesTool, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
   creerTache, cocherTache, creerEvenement, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
   mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents,
   lireBrief, resumerBrief, lireContrat,
