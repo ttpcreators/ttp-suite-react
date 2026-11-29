@@ -71,6 +71,7 @@ import { chargerTableau, tableauLundi, tableauTexte } from "../_shared/tableauLu
 import { devisARelancer } from "../_shared/devisRelances.ts";
 import { marquesDormantes } from "../_shared/marquesDormantes.ts";
 import { adressesDe as adressesDossier, domaineDe, texteDossier, vientDeNous } from "../_shared/dossier.ts";
+import { URL_RECHERCHE, requeteEntreprise, texteEntreprise } from "../_shared/ficheEntreprise.ts";
 import { posterProposition } from "../_shared/validationBot.ts";
 import { normaliserArgs } from "../_shared/argsAlias.ts";
 import { lireMarqueChaude, texteMarquesChaudes, type MarqueChaude } from "../_shared/marquesChaudes.ts";
@@ -1344,6 +1345,35 @@ const dossierTool: Tool = {
       journal: (((jo as { data: unknown }).data) as Json[] | null) ?? [], bloque: ((bl as { data: unknown }).data as Json[] | null) ?? [],
       fondateur: ctx.founder,
     }));
+  },
+};
+
+const ficheEntreprise: Tool = {
+  name: "fiche_entreprise",
+  title: "Fiche officielle d'une entreprise (SIREN, siège, état)",
+  description: "La fiche publique d'une entreprise française, d'après l'API Recherche d'entreprises de l'État (INSEE et RNE, gratuite) : nom officiel, forme juridique, SIREN, SIRET du siège, TVA intracommunautaire, adresse du siège, date de création, comptes publiés, dirigeants, et des alertes (société fermée, créée depuis moins d'un an, résultat négatif). À appeler avant un contrat, une première facture ou un devis important, pour vérifier une nouvelle marque, et pour remplir le client exactement. Par nom, SIREN (9 chiffres) ou SIRET (14). Une entreprise étrangère n'y est pas.",
+  inputSchema: { type: "object", properties: { entreprise: { type: "string", description: "Nom, SIREN ou SIRET" }, max: { type: "number", description: "Résultats (1 à 5, défaut 3)" } }, required: ["entreprise"], additionalProperties: false },
+  run: async (_sb, _c, a) => {
+    const r = requeteEntreprise(str(a.entreprise, 120));
+    if ("erreur" in r) return fail(r.erreur);
+    const n = int(a.max, 3, 1, 5);
+    let res: Response;
+    try {
+      res = await fetch(`${URL_RECHERCHE}?q=${encodeURIComponent(r.q)}&per_page=${n}`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000) });
+    } catch {
+      return fail("Le registre des entreprises ne répond pas : réessaie dans un instant.");
+    }
+    if (res.status === 429) return fail("Le registre des entreprises limite les appels : réessaie dans une minute.");
+    if (!res.ok) return fail(`Le registre des entreprises a refusé la recherche (${res.status}).`);
+    const d = (await res.json().catch(() => null)) as { results?: Json[]; total_results?: number } | null;
+    const lignes = (d?.results ?? []).slice(0, n);
+    if (!lignes.length) return ok(`Aucune entreprise française trouvée pour « ${r.q} ». Une marque étrangère n'y est pas : demande-lui son numéro d'immatriculation.`);
+    const aujourdhui = isoDay();
+    return ok([
+      `# Registre des entreprises · « ${r.q} »${(d?.total_results ?? 0) > lignes.length ? ` (${lignes.length} sur ${d?.total_results}, les plus proches)` : ""}`,
+      ...lignes.map((x) => texteEntreprise(x, aujourdhui)),
+      "Plusieurs résultats : vérifie le bon avec l'adresse ou le site de la marque avant de remplir un contrat ou une facture.",
+    ].join("\n\n"));
   },
 };
 
@@ -3791,7 +3821,7 @@ const lireContrat: Tool = {
 };
 
 export const TOOLS: Tool[] = [
-  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, marquesDormantesTool, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
+  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
   creerTache, cocherTache, creerEvenement, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
   mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents,
   lireBrief, resumerBrief, lireContrat,
@@ -3814,7 +3844,7 @@ const DESTRUCTIFS = new Set([
 const MONDE_OUVERT = new Set([
   "envoyer_mail", "envoyer_dm", "envoyer_brouillon", "envoyer_brouillons_valides", "programmer_envoi", "creer_meet", "inviter_rdv",
   "lire_site_marque", "trouver_emails_marque", "trouver_email_personne", "lire_profil_instagram", "lire_profils_instagram",
-  "maj_chiffres_mediakit", "dispos_du_mois", "importer_historique_instagram", "scanner_base_createurs",
+  "maj_chiffres_mediakit", "dispos_du_mois", "importer_historique_instagram", "scanner_base_createurs", "fiche_entreprise",
 ]);
 const ECRIVENT_AUSSI = new Set(["lien_boite_createur", "lien_connexion_instagram"]);
 
