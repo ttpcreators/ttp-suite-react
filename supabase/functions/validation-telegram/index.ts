@@ -7,11 +7,12 @@
 // setWebhook et rangé dans le secret VALIDATION_WEBHOOK_SECRET. Le clic ne compte que s'il vient
 // de l'identifiant Telegram de Marc (TELEGRAM_CHAT_ID) dans le groupe (VALIDATION_CHAT_ID) ; la
 // base fait le reste (agent.valider_par_telegram, au nom du compte VALIDATION_COMPTE_ID).
+// Route /alertes : envoie les alertes du serveur rangées dans agent.alertes_telegram.
 // Règles : _shared/validationTelegram.ts. Rien d'autre n'est possible par ce bot.
 // ============================================================================
 import { getServiceClient } from "../_shared/google.ts";
 import { REFUS_CLIC, demandeId, lireClic, memeSecret, messageApres, texteResultat } from "../_shared/validationTelegram.ts";
-import { apiValidation, groupeValidation } from "../_shared/validationBot.ts";
+import { apiValidation, groupeValidation, viderAlertes } from "../_shared/validationBot.ts";
 
 const SECRET = Deno.env.get("VALIDATION_WEBHOOK_SECRET") ?? "";
 const MARC = Deno.env.get("TELEGRAM_CHAT_ID") ?? "";
@@ -22,6 +23,13 @@ const fini = () => new Response("ok", { status: 200 });
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("method", { status: 405 });
+  // Route /alertes (SQL 2026-11-29-alertes-telegram) : le réveil envoyé par la base après chaque
+  // alerte rangée. Sans secret : elle ne fait que vider le carnet (rien n'entre par là), au plus
+  // 20 alertes par appel.
+  if (new URL(req.url).pathname.endsWith("/alertes")) {
+    const n = await viderAlertes(getServiceClient()).catch(() => 0);
+    return new Response(JSON.stringify({ ok: true, envoyees: n }), { status: 200, headers: { "content-type": "application/json" } });
+  }
   if (!SECRET || !memeSecret(req.headers.get("x-telegram-bot-api-secret-token"), SECRET)) return new Response("unauthorized", { status: 401 });
   const u = await req.json().catch(() => ({})) as Record<string, any>;
 

@@ -19,6 +19,7 @@ import { getServiceClient, timingSafeEqualStr } from "../_shared/google.ts";
 import { makePayload, pushReady, sendTo } from "../_shared/push.ts";
 import { veilleAlfred } from "../_shared/watchdog.ts";
 import { alfredHorsLigne } from "../_shared/alfredPont.ts";
+import { envoyerAlerte, viderAlertes } from "../_shared/validationBot.ts";
 
 const CRON_SECRET = Deno.env.get("CRON_SECRET") ?? "";
 
@@ -43,14 +44,14 @@ Deno.serve(async (req: Request) => {
       const r = await sendTo(sb, { agency: true, audience: "founders" }, makePayload({ kind: "digest", title: `${alfred.nom} hors ligne`, body: message, tag: "alfred-hors-ligne", url: "/?open=view&view=agent" }));
       sentPouls = r.sent;
     }
-    const bot = Deno.env.get("ALFRED_BOT_TOKEN") ?? "";
-    const chat = Deno.env.get("TELEGRAM_CHAT_ID") ?? "";
-    if (bot && chat) {
-      await fetch(`https://api.telegram.org/bot${bot}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: `🔴 ${message}` }) }).catch(() => null);
-    }
+    // Le groupe Telegram par TTP Validation, sinon le bot d'Alfred en privé (_shared/validationBot.ts).
+    const telegram = await envoyerAlerte(`🔴 ${message}`).catch(() => false);
     await db.from("agents").update({ hors_ligne_alerte_le: new Date().toISOString() }).eq("id", alfred.id);
-    await db.from("journal").insert({ action: "alfred_hors_ligne", detail: `Alerte envoyée (${sentPouls} téléphone(s)${bot && chat ? ", Telegram" : ""}) : ${message}`, agent_id: alfred.id });
+    await db.from("journal").insert({ action: "alfred_hors_ligne", detail: `Alerte envoyée (${sentPouls} téléphone(s)${telegram ? ", Telegram" : ""}) : ${message}`, agent_id: alfred.id });
   }
+
+  // Filet des alertes en direct (paiement, deal, mail en erreur) : un réveil perdu est rattrapé ici.
+  await viderAlertes(sb).catch(() => 0);
 
   const since = new Date(Date.now() - 36 * 3600 * 1000).toISOString();
   const { data: rows, error } = await db.from("journal").select("action, cree_le").eq("agent_id", alfred.id).gte("cree_le", since).order("cree_le", { ascending: false }).limit(200);

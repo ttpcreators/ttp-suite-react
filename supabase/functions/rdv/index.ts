@@ -25,6 +25,7 @@ import { meetEventBody, meetLinkOf } from "../_shared/meetEvent.ts";
 import { makePayload, pushReady, sendTo } from "../_shared/push.ts";
 import { lireSequence } from "../_shared/sequence.ts";
 import { LEAD_TAG } from "../_shared/siteLead.ts";
+import { envoyerAlerte } from "../_shared/validationBot.ts";
 import { ilikeExact, lignesExactes } from "../_shared/ilikeExact.ts";
 import {
   INVITATION_RDV, RDV_KEY, RDV_ORIGINS, creneauOk, creneauxLibres, lireRdv, lireReservation, mailRdv, occupeDepuisEvenements, quandFr, tacheRdv, texteTelegramRdv,
@@ -36,17 +37,9 @@ type Sb = ReturnType<typeof getServiceClient>;
 
 const AGENCY_DOMAIN = (Deno.env.get("AGENCY_MAIL_DOMAIN") ?? "ttpcreators.pro").toLowerCase();
 
-/** Message sur le Telegram de Marc, par le bot d'Alfred (mêmes secrets qu'agent-watchdog). */
+/** Message sur le Telegram de Marc : le groupe par TTP Validation, sinon le bot d'Alfred en privé. */
 async function telegramMarc(text: string): Promise<void> {
-  const bot = Deno.env.get("ALFRED_BOT_TOKEN") ?? "";
-  const chat = Deno.env.get("TELEGRAM_CHAT_ID") ?? "";
-  if (!bot || !chat) return;
-  await fetch(`https://api.telegram.org/bot${bot}/sendMessage`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ chat_id: chat, text }),
-    signal: AbortSignal.timeout(4000),
-  });
+  await envoyerAlerte(text);
 }
 
 /** Mail de la boîte partnerships@ à elle-même (connexion Google de l'app, comme monthly-backup). */
