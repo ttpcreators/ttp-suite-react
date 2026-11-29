@@ -78,7 +78,7 @@ import { collabIdMissing } from "@/lib/collabLinks";
 import { CreatorToday } from "@/components/CreatorToday";
 import { sharedWithText } from "@/lib/todoCreators";
 import { selectTodosFor } from "@/lib/todoCreatorsDb";
-import { evenementInterne, pourCreateurColumnMissing, pourToi, visibiliteColumnMissing, visiblePourCreateur } from "@/lib/todoVisibility";
+import { evenementInterne, pourCreateurColumnMissing, pourToi, visibiliteColumnMissing, visibleDansSonEspace } from "@/lib/todoVisibility";
 import { ctDroits, ctPeutRetirer } from "@/lib/creatorTodos";
 import { infosPatch } from "@/lib/creatorInfos";
 import { countsByPage, keepOpen, sameOpenObjects, throttlePush, unreadKeys, type OpenObjects } from "@/lib/activityEvents";
@@ -139,7 +139,7 @@ type Creator = {
 type Subtask = { id: string; text: string; done: boolean };
 type Attachment = { name: string; size: string; path: string };
 // pour_createur : tâche de l'agence demandée au créateur (SQL 2026-11-27 ; undefined tant que la colonne manque).
-type Todo = { id: string; text: string; descr: string | null; due: string | null; priority: string | null; done: boolean; status?: string | null; sort_order?: number; subtasks?: Subtask[] | null; attachments?: Attachment[] | null; creator?: string | null; creators?: string[] | null; created_at?: string | null; source?: string | null; progress?: string | null; pour_createur?: boolean | null };
+type Todo = { id: string; text: string; descr: string | null; due: string | null; priority: string | null; done: boolean; status?: string | null; sort_order?: number; subtasks?: Subtask[] | null; attachments?: Attachment[] | null; creator?: string | null; creators?: string[] | null; created_at?: string | null; source?: string | null; progress?: string | null; pour_createur?: boolean | null; done_at?: string | null };
 
 let _stid = 0;
 const stid = () => `st${Date.now().toString(36)}${(_stid += 1)}`;
@@ -852,10 +852,11 @@ export function CreatorSpace({
     // Points d'avancement (`progress`, SQL 2026-10-22) : sans la colonne, on recharge sans elle.
     // Tâches internes de l'agence (pas cochées « Visible par le créateur ») : jamais ici,
     // même dans l'aperçu agence (lib/todoVisibility). Sans la colonne : toutes cachées.
+    // Tâche de l'agence faite depuis plus de 7 jours : plus ici non plus (SQL 2026-11-29).
     // « Pour toi » ou « Ton agence s'en occupe » (`pour_createur`, SQL 2026-11-27) : sans la
     // colonne, on relit sans elle et tout reste « Pour toi ». Vue absente une fois, elle n'est
     // plus demandée pendant la visite (sinon une lecture refusée à chaque rafraîchissement).
-    const TODO_COLS = "id,text,descr,due,priority,done,status,sort_order,subtasks,attachments,created_at,source";
+    const TODO_COLS = "id,text,descr,due,priority,done,done_at,status,sort_order,subtasks,attachments,created_at,source";
     const loadTodos = async (cols: string) => {
       const avecPour = !pourCreateurAbsent.current;
       let r = await selectTodosFor<Todo>(name, `${cols},visible_createur${avecPour ? ",pour_createur" : ""}`);
@@ -864,7 +865,7 @@ export function CreatorSpace({
         r = await selectTodosFor<Todo>(name, `${cols},visible_createur`);
       } else if (avecPour && !r.error) pourCreateurOn.current = true;
       if (r.error && visibiliteColumnMissing(r.error)) r = await selectTodosFor<Todo>(name, cols);
-      return { data: r.data ? r.data.filter(visiblePourCreateur) : r.data, error: r.error };
+      return { data: r.data ? r.data.filter(visibleDansSonEspace) : r.data, error: r.error };
     };
     void loadTodos(`${TODO_COLS},progress`).then(async ({ data, error }) => {
       if (error && progressColumnMissing(error)) {

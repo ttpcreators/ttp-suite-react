@@ -39,7 +39,7 @@ export async function chargerControle(founder: boolean, aujourdhui: string): Pro
     lire<NonNullable<ControleInput["briefs"]>[number]>("briefs", "id,brand,creator,status"),
     lire<NonNullable<ControleInput["prospects"]>[number]>("prospects", "id,brand,stage,creator,collab_id,proposal,created_at"),
     // Visibilité et texte des tâches : règles « ce que voit chaque créateur ».
-    lire<NonNullable<ControleInput["todos"]>[number]>("todos", "id,text,done,status,creator,creators,source,visible_createur,descr,progress,subtasks,tag,collab_id,created_at"),
+    lire<NonNullable<ControleInput["todos"]>[number]>("todos", "id,text,done,done_at,status,creator,creators,source,visible_createur,descr,progress,subtasks,tag,collab_id,created_at"),
     lire<NonNullable<ControleInput["contacts"]>[number]>("contacts", "id,tag"),
     lire<NonNullable<ControleInput["idees"]>[number]>("ideas", "id,text,creator,status", 2000),
     lireComptes(),
@@ -47,6 +47,7 @@ export async function chargerControle(founder: boolean, aujourdhui: string): Pro
   ]);
   return {
     aujourdhui,
+    maintenant: new Date().toISOString(),
     collabs,
     collabSteps,
     invoices,

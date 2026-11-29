@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evenementInterne, pourCreateurColumnMissing, pourToi, visibiliteColumnMissing, visiblePourCreateur } from "./todoVisibility";
+import { evenementInterne, pourCreateurColumnMissing, pourToi, visibiliteColumnMissing, visibleDansSonEspace, visiblePourCreateur } from "./todoVisibility";
 
 describe("visiblePourCreateur", () => {
   it("cache une tâche de l'agence tant qu'elle n'est pas cochée visible", () => {
@@ -69,5 +69,21 @@ describe("pourToi (vague 1)", () => {
     expect(pourCreateurColumnMissing({ code: "42703", message: "column todos.visible_createur does not exist" })).toBe(false);
     expect(pourCreateurColumnMissing({ code: "42501", message: "permission denied" })).toBe(false);
     expect(pourCreateurColumnMissing(undefined)).toBe(false);
+  });
+});
+
+describe("visibleDansSonEspace (tâche faite masquée au bout de 7 jours)", () => {
+  const MAINTENANT = Date.parse("2026-11-29T12:00:00Z");
+  it("tâche de l'agence faite depuis plus de 7 jours, ou sans date : plus dans son espace", () => {
+    expect(visibleDansSonEspace({ source: "agency", visible_createur: true, done: true, done_at: "2026-11-20T09:00:00Z" }, MAINTENANT)).toBe(false);
+    expect(visibleDansSonEspace({ source: "agency", visible_createur: true, done: true, done_at: null }, MAINTENANT)).toBe(false);
+  });
+  it("faite depuis moins de 7 jours, pas faite, ou sa propre tâche : toujours là", () => {
+    expect(visibleDansSonEspace({ source: "agency", visible_createur: true, done: true, done_at: "2026-11-25T09:00:00Z" }, MAINTENANT)).toBe(true);
+    expect(visibleDansSonEspace({ source: "agency", visible_createur: true, done: false, done_at: null }, MAINTENANT)).toBe(true);
+    expect(visibleDansSonEspace({ source: "creator", done: true, done_at: "2026-01-01T00:00:00Z" }, MAINTENANT)).toBe(true);
+  });
+  it("tâche interne : jamais", () => {
+    expect(visibleDansSonEspace({ source: "agency", visible_createur: false, done: false }, MAINTENANT)).toBe(false);
   });
 });

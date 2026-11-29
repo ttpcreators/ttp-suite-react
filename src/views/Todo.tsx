@@ -43,6 +43,8 @@ import { CollabField, ObjectCollabLink, linkNewToCollab } from "@/components/col
 import { noteCreatorsColumn, todosHaveCreators } from "@/lib/todoCreatorsDb";
 import { aPrevenirApresConfier, creatorsANotifier, memesCreateurs, mentionCachee, patchConfier, pushFinTache, visibiliteCreation } from "@/lib/todoDemande";
 import { notePourCreateurColumn, todosHavePourCreateur } from "@/lib/todoDemandeDb";
+import { AlerteTacheVisible } from "@/components/tache-discrete";
+import { alerteTache } from "../../supabase/functions/_shared/tacheDiscrete.ts";
 import { Checkbox } from "@/components/ui/checkbox";
 import { appendPoint, latestPoint, parsePoints, progressColumnMissing } from "@/lib/todoProgress";
 import { TONE_DOT, TONE_TEXT, type StatusTone } from "@/lib/statusTone";
@@ -56,7 +58,7 @@ import {
   SelectContent,
   SelectItem,
 } from "@/components/ui/select";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { X, Pencil, Trash2, MessageSquarePlus, Check, List, Columns3, UserRound, Building2, Plus, Upload, Type, AlignLeft, CalendarClock, ArrowUp, Forward, RotateCcw, Paperclip } from "@/components/icons";
 import { WeeklyRoutines } from "@/components/WeeklyRoutines";
 import { FileCard, fileFormatOf } from "@/components/ui/file-card-collections";
@@ -245,6 +247,8 @@ export function Todo() {
   const [error, setError] = useState(false);
   const { query } = useSearch();
   const creators = useCreators();
+  // Noms du roster : « un autre créateur » dans l'avertissement des tâches visibles.
+  const roster = useMemo(() => creators.map((c) => c.name), [creators]);
   const live = useLiveKey();
   const isDesktop = useIsDesktop();
   const isPhone = useIsPhone();
@@ -261,6 +265,9 @@ export function Todo() {
   // Bouton dédié « Tâche agence » : ouvre le formulaire verrouillé sur l'agence
   // (aucun créateur) et masque le champ « Pour qui » → tâche interne, sans créateur.
   const [forceAgency, setForceAgency] = useState(false);
+  // « Passer en interne » de l'avertissement du formulaire (adresse, montant, commission ou autre
+  // créateur dans une tâche que le créateur verrait) : la tâche est créée avec les deux cases à false.
+  const [formInterne, setFormInterne] = useState(false);
   // « + » d'Aujourd'hui ou « Nouvelle tâche » de la palette ⌘K : ouvre le formulaire.
   useIntent("todo:new", () => {
     setForceAgency(false);
@@ -684,7 +691,7 @@ export function Todo() {
   }, [live]);
 
   /** Création d'une tâche (formulaire complet ET barre d'ajout rapide). Renvoie la ligne créée. */
-  const createTodo = async (f: { text: string; descr: string; note: string; due: string; priority: Priority; creators: string[] }): Promise<Row | null> => {
+  const createTodo = async (f: { text: string; descr: string; note: string; due: string; priority: Priority; creators: string[]; interne?: boolean }): Promise<Row | null> => {
     const row = {
       text: f.text.trim(),
       descr: f.descr.trim() || null,
@@ -698,7 +705,8 @@ export function Todo() {
       // ou la laissent suivie par l'agence). « L'agence (tâche interne) » : les deux à false.
       // Ailleurs : les tâches d'Alfred sont visibles du créateur (décision du 24/11) mais suivies
       // par l'agence (pour_createur false) ; les rappels automatiques des collabs restent internes.
-      ...visibiliteCreation(f.creators.length, await todosHavePourCreateur()),
+      // « Passer en interne » (avertissement du formulaire) : les deux cases à false.
+      ...visibiliteCreation(f.interne ? 0 : f.creators.length, await todosHavePourCreateur()),
       done: false,
       sort_order: nextOrder(rows ?? []),
     };
@@ -714,7 +722,7 @@ export function Todo() {
     if (f.note.trim() && !(await saveNote(createdRow.id, f.note))) toast("Avancement non enregistré, réessaie");
     // Push à chaque créateur concerné (s'il a activé les notifs sur son téléphone).
     for (const name of shownTo(createdRow)) notifyCreator("task", name, f.text.trim(), createdRow.id);
-    toast(f.creators.length ? `Tâche ajoutée ✓ · visible par ${creatorsLabel(f.creators)}` : "Tâche ajoutée ✓");
+    toast(f.creators.length && !f.interne ? `Tâche ajoutée ✓ · visible par ${creatorsLabel(f.creators)}` : f.creators.length ? "Tâche ajoutée ✓ · interne" : "Tâche ajoutée ✓");
     return createdRow;
   };
 
@@ -723,12 +731,13 @@ export function Todo() {
       toast("Renseigne la tâche");
       return;
     }
-    const created = await createTodo({ text, descr, note, due, priority, creators: forceAgency ? [] : creatorList });
+    const created = await createTodo({ text, descr, note, due, priority, creators: forceAgency ? [] : creatorList, interne: formInterne });
     if (!created) return;
     void linkNewToCollab("todos", created.id, collabId);
     setCollabId("");
     setFormOpen(false);
     setForceAgency(false);
+    setFormInterne(false);
     setText("");
     setDescr("");
     setNote("");
@@ -779,6 +788,10 @@ export function Todo() {
         creators: parsed.creators,
       });
       if (created) setQuick("");
+      // Ajout rapide visible par un créateur avec un passage de trop : pas de place pour
+      // l'avertissement sous la barre, il est dans la fiche (« Passer en interne »).
+      if (created && created.visible_createur && alerteTache({ text: created.text, creators: parsed.creators }, roster))
+        toast("Visible par le créateur, à relire : ouvre la fiche pour la passer en interne");
     } catch {
       toast("Erreur, réessaie");
     } finally {
@@ -1057,6 +1070,13 @@ export function Todo() {
         <Field label="Pour qui">
           <CreatorMultiPicker ariaLabel="Pour qui" value={editCreators} onChange={setEditCreators} creators={creators} agencyLabel="L'agence (tâche interne)" />
         </Field>
+        {row.source !== "creator" && row.visible_createur === true && editCreators.length > 0 && (
+          <AlerteTacheVisible
+            tache={{ text: editText, descr: editDescr, progress: editNote, subtasks: row.subtasks, creators: editCreators }}
+            roster={roster}
+            onInterne={() => void setVisibleCreateur(row, false)}
+          />
+        )}
       </div>
       <div className="flex items-center justify-end gap-2">
         <button
@@ -1215,6 +1235,10 @@ export function Todo() {
             <ObjectCollabLink table="todos" id={row.id} creator={row.creator} asRow />
             {row.done && formatDone(row) && <InfoRow label="Faite">{formatDone(row)}</InfoRow>}
           </dl>
+          {/* Tâche lue par le créateur qui contient un passage de trop : le dire, sans bloquer. */}
+          {row.source !== "creator" && (row.visible_createur === true || row.pour_createur === true) && (
+            <AlerteTacheVisible tache={{ ...row, progress: noteOf(row.id) }} roster={roster} onInterne={() => void setVisibleCreateur(row, false)} />
+          )}
 
           {/* Sous-tâches */}
           <section className="flex flex-col gap-2">
@@ -1748,6 +1772,7 @@ export function Todo() {
             onClose={() => {
               setFormOpen(false);
               setForceAgency(false);
+              setFormInterne(false);
             }}
             onSubmit={submit}
           >
@@ -1773,6 +1798,16 @@ export function Todo() {
               </Field>
             )}
             <CollabField value={collabId} onChange={setCollabId} creator={forceAgency ? null : creatorList[0] ?? null} />
+            {!forceAgency && creatorList.length > 0 && (formInterne ? (
+              <p className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted-foreground">
+                Tâche interne : le créateur ne la verra pas.
+                <button type="button" onClick={() => setFormInterne(false)} className="font-medium text-foreground underline-offset-2 hover:underline">
+                  Rendre visible
+                </button>
+              </p>
+            ) : (
+              <AlerteTacheVisible tache={{ text, descr, progress: note, creators: creatorList }} roster={roster} onInterne={() => setFormInterne(true)} />
+            ))}
           </InlineForm>
 
           {/* Tâches qui reviennent chaque semaine (date et auteur de chaque « Fait ») */}

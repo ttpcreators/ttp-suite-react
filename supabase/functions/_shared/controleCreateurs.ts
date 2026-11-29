@@ -10,7 +10,8 @@
 //      la base remet elle-même ces noms comme le compte à chaque écriture (nomCanonique est
 //      le miroir de sa règle) ; restent signalés les noms ambigus et les factures émises ;
 //   2. tache_indiscrete : une tâche de l'agence visible par un créateur qui cite un autre
-//      créateur du roster, ou contient une adresse mail, un montant ou un taux de commission ;
+//      créateur du roster, ou contient une adresse mail, un montant ou un taux de commission
+//      (une tâche faite depuis plus de 7 jours n'est plus lue par lui : plus comptée) ;
 //   3. pastille_morte : une pastille « nouveau » (activity_events non lu) qui pointe vers un
 //      élément fait, fermé, supprimé ou devenu interne ;
 //   4. mission_figee : une collab en cours, pas encore publiée, sans changement d'étape depuis
@@ -43,6 +44,9 @@ export type CcTodo = {
   tag?: string | null;
   collab_id?: string | null;
   created_at?: string | null;
+  /** Date où la tâche a été faite (todos.done_at). Absente = pas lue : la tâche n'est jamais
+   *  tenue pour masquée. */
+  done_at?: string | null;
 };
 export type CcIdee = { id: string; text?: string | null; creator?: string | null; status?: string | null };
 export type CcBrief = { id: string; brand?: string | null; creator?: string | null; status?: string | null };
@@ -57,6 +61,23 @@ export const JOURS_MISSION_FIGEE = 14;
 export const ETAPE_FIN_MISSION = 6;
 
 const txt = (v: unknown) => String(v ?? "").trim();
+
+// ── Tâche faite masquée au créateur ─────────────────────────────────────────
+/** Une tâche de l'agence faite quitte l'espace du créateur au bout de N jours (décision de Marc du 29/11). */
+export const JOURS_TACHE_FAITE_VISIBLE = 7;
+
+/**
+ * Tâche de l'agence faite depuis plus de 7 jours, ou faite sans date : le créateur ne la lit
+ * plus (règle todos_read, SQL 2026-11-29-taches-faites-masquees.sql ; l'espace créateur
+ * applique la même formule avant le SQL). Ses propres tâches ne sont jamais masquées. Une
+ * date absente du tableau (colonne pas lue) ne masque rien.
+ */
+export function tacheFaiteMasquee(t: { source?: string | null; done?: boolean | null; done_at?: string | null }, maintenant: Date | number = Date.now()): boolean {
+  if (t.source !== "agency" || t.done !== true || !("done_at" in t)) return false;
+  const fait = t.done_at ? Date.parse(String(t.done_at)) : NaN;
+  if (Number.isNaN(fait)) return true;
+  return fait <= Number(maintenant) - JOURS_TACHE_FAITE_VISIBLE * 86400000;
+}
 
 // ── 1. Nom écrit qui ne correspond à aucun compte ───────────────────────────
 export type SorteElement = "idee" | "facture" | "tache" | "brief" | "collab";
@@ -215,24 +236,38 @@ export function createursCites(texte: string, roster: string[], exclus: string[]
   return out;
 }
 
+/** Les noms d'une tâche (`creator` puis `creators`), rognés, sans doublon. */
+export const nomsTache = (t: Pick<CcTodo, "creator" | "creators">): string[] =>
+  [...new Set([txt(t.creator), ...(Array.isArray(t.creators) ? t.creators.map(txt) : [])].filter(Boolean))];
+
+/**
+ * Ce qu'une tâche dirait de trop à ses créateurs : un autre créateur du roster (ses propres
+ * noms exclus), une adresse mail hors agence, un montant, un taux de commission. Sert au
+ * contrôle quotidien ET à l'écriture (formulaire de l'app, connecteur : _shared/tacheDiscrete.ts).
+ */
+export function indiscretionsTache(t: CcTodo, roster: string[]): Pick<TacheIndiscrete, "trouve" | "autres"> {
+  const texte = texteTache(t);
+  const autres = createursCites(texte, roster, nomsTache(t));
+  return { trouve: [...(autres.length ? (["autre_createur"] as Indiscretion[]) : []), ...indiscretionsTexte(texte)], autres };
+}
+
 /**
  * Tâches de l'agence visibles par un créateur qui citent un autre créateur du roster, une
  * adresse mail, un montant ou un taux de commission. Lecteurs : les noms de la tâche qui
  * ont un compte (tous ses noms si les comptes ne sont pas lus) ; sans lecteur, personne ne
  * la voit et elle n'est pas signalée. Les noms des lecteurs ne comptent pas comme « autre
- * créateur » (une tâche partagée cite ses deux créateurs).
+ * créateur » (une tâche partagée cite ses deux créateurs). Une tâche faite déjà masquée au
+ * créateur (`tacheFaiteMasquee`) n'est plus comptée.
  */
-export function tachesIndiscretes(todos: CcTodo[], roster: string[], comptes: string[] | null): TacheIndiscrete[] {
+export function tachesIndiscretes(todos: CcTodo[], roster: string[], comptes: string[] | null, maintenant: Date | number = Date.now()): TacheIndiscrete[] {
   const out: TacheIndiscrete[] = [];
   const exacts = comptes ? new Set(comptes) : null;
   for (const t of todos) {
-    if (!tacheAgenceVisible(t)) continue;
-    const noms = [...new Set([txt(t.creator), ...(Array.isArray(t.creators) ? t.creators.map(txt) : [])].filter(Boolean))];
+    if (!tacheAgenceVisible(t) || tacheFaiteMasquee(t, maintenant)) continue;
+    const noms = nomsTache(t);
     const lecteurs = exacts ? noms.filter((n) => exacts.has(n)) : noms;
     if (!lecteurs.length) continue;
-    const texte = texteTache(t);
-    const autres = createursCites(texte, roster, noms);
-    const trouve: Indiscretion[] = [...(autres.length ? (["autre_createur"] as Indiscretion[]) : []), ...indiscretionsTexte(texte)];
+    const { trouve, autres } = indiscretionsTache(t, roster);
     if (trouve.length) out.push({ todo: t, lecteurs, trouve, autres });
   }
   return out;
@@ -258,8 +293,10 @@ export const ideePubliee = (status: string | null | undefined) => foldName(statu
  * Pastilles non lues d'un créateur dont l'élément est fait, publié, terminé, supprimé ou
  * devenu interne (tâche de l'agence décochée « Visible par le créateur »). Un type dont la
  * table n'est pas lue (null) est sauté, ainsi que les fils de mail (pas d'état à vérifier).
+ * Une tâche faite déjà masquée au créateur est sautée : la base ne lui montre plus son
+ * repère (activity_events_read relit la tâche), il ne peut pas tomber dessus.
  */
-export function pastillesMortes(reperes: CcRepere[], d: { todos?: CcTodo[] | null; idees?: CcIdee[] | null; briefs?: CcBrief[] | null }): PastilleMorte[] {
+export function pastillesMortes(reperes: CcRepere[], d: { todos?: CcTodo[] | null; idees?: CcIdee[] | null; briefs?: CcBrief[] | null }, maintenant: Date | number = Date.now()): PastilleMorte[] {
   const todos = d.todos ? new Map(d.todos.map((t) => [String(t.id), t])) : null;
   const idees = d.idees ? new Map(d.idees.map((i) => [String(i.id), i])) : null;
   const briefs = d.briefs ? new Map(d.briefs.map((b) => [String(b.id), b])) : null;
@@ -269,6 +306,7 @@ export function pastillesMortes(reperes: CcRepere[], d: { todos?: CcTodo[] | nul
     let cause: CauseMorte | null = null;
     if (r.object_type === "todo" && todos) {
       const t = todos.get(id);
+      if (t && tacheFaiteMasquee(t, maintenant)) continue;
       cause = !t ? "supprime" : t.done === true ? "fait" : t.source === "agency" && t.visible_createur === false ? "interne" : null;
     } else if (r.object_type === "idea" && idees) {
       const i = idees.get(id);

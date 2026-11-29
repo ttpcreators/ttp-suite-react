@@ -2517,6 +2517,30 @@ alter table public.creator_mail_status_log add constraint creator_mail_status_lo
 -- 1) To-do : traçabilité du « Fait ».
 alter table public.todos add column if not exists done_at timestamptz;
 alter table public.todos add column if not exists done_by text;
+-- Date « faite le » posée par la base (2026-11-29, sql/2026-11-29-taches-faites-masquees.sql) :
+-- maintenant si la tâche passe à faite sans date, vidée quand elle redevient « à faire ».
+create or replace function public.todos_fait_le() returns trigger
+  language plpgsql set search_path = public, pg_temp as $$
+begin
+  if new.done is true then
+    if tg_op = 'INSERT' then
+      new.done_at := coalesce(new.done_at, now());
+    elsif old.done is not true then
+      if new.done_at is null or new.done_at is not distinct from old.done_at then
+        new.done_at := now();
+      end if;
+    elsif new.done_at is null then
+      new.done_at := coalesce(old.done_at, now());
+    end if;
+  elsif tg_op = 'UPDATE' and old.done is true and new.done_at is not distinct from old.done_at then
+    new.done_at := null;
+  end if;
+  return new;
+end $$;
+revoke execute on function public.todos_fait_le() from public, anon, authenticated;
+drop trigger if exists todos_d_fait_le on public.todos;
+create trigger todos_d_fait_le before insert or update on public.todos
+  for each row execute function public.todos_fait_le();
 
 -- 2) To-do « Chaque semaine » (agence uniquement).
 create table if not exists public.todo_routines (
@@ -2793,10 +2817,13 @@ drop policy if exists todos_read   on public.todos;
 drop policy if exists todos_insert on public.todos;
 drop policy if exists todos_update on public.todos;
 drop policy if exists todos_delete on public.todos;
+-- Tâches faites masquées (2026-11-29, sql/2026-11-29-taches-faites-masquees.sql) : une tâche
+-- de l'agence faite depuis plus de 7 jours (ou faite sans date) n'est plus lue par le créateur.
 create policy todos_read on public.todos for select to authenticated
   using (public.is_agency() or (
     (creator = public.my_creator() or public.my_creator() = any(creators))
-    and (source is distinct from 'agency' or visible_createur)));
+    and (source is distinct from 'agency'
+         or (visible_createur and (done is not true or done_at > now() - interval '7 days')))));
 create policy todos_insert on public.todos for insert to authenticated
   with check (public.is_agency() or creator = public.my_creator());
 create policy todos_update on public.todos for update to authenticated

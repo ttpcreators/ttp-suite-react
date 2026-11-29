@@ -7,7 +7,8 @@
 -- par 2026-11-27-taches-pour-createur.sql (un créateur ne supprime plus une tâche de
 -- l'agence). Relancé, ce fichier la remettrait dans sa version du 24/11, sans aucune
 -- erreur : un créateur pourrait de nouveau supprimer pour de bon une tâche de l'agence
--- visible par lui (relance, suivi), sans Corbeille.
+-- visible par lui (relance, suivi), sans Corbeille. Sa règle todos_read est aussi remplacée
+-- par 2026-11-29-taches-faites-masquees.sql (tâche faite masquée au bout de 7 jours).
 --
 -- Avant : un créateur lisait TOUTE tâche où il figure (creator / creators), donc
 -- aussi les tâches internes de l'agence et d'Alfred à son sujet (relances de
