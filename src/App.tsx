@@ -20,7 +20,7 @@ import { useNotifications } from "@/lib/useNotifications";
 import { useNavBadges } from "@/lib/useNavBadges";
 import { useActivityEvents } from "@/lib/useActivityEvents";
 import { markNavSeen } from "@/lib/navSeen";
-import { useCreators } from "@/lib/useCreators";
+import { creatorNameById, useCreators } from "@/lib/useCreators";
 import { useAppState, saveAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { DEFAULT_HIDDEN_PAGES, HIDDEN_PAGES_EVENT, hiddenPagesOf } from "@/lib/hiddenPages";
 import { maybeAutoRun } from "@/lib/diagnostics";
@@ -48,7 +48,8 @@ import { IosBackButton, IosBarIcon, IosGroup, IosNavBar, IosRow, IosTabBar, type
 import { MoreScreen } from "@/components/mobile/more-screen";
 import { PullToRefresh } from "@/components/mobile/pull-to-refresh";
 import { OfflineBanner } from "@/components/mobile/offline-banner";
-import { onDeepLink, setCurrentPlace, takeDeepLink } from "@/lib/deepLink";
+import { creatorIdOf, onDeepLink, setCurrentPlace, takeDeepLink } from "@/lib/deepLink";
+import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
 import { requestIntent } from "@/lib/openIntent";
 import { collabTabRedirect } from "@/lib/collabTabs";
 import { PAGE_MERGES, pageMerge } from "@/lib/pageMerges";
@@ -755,7 +756,8 @@ export default function App() {
     (items) => ({ id: FAVORIS_ID, label: "Favoris", icon: Star, fixed: true, items }),
   );
 
-  const { items: notifs, dismiss: dismissNotifs } = useNotifications();
+  // Cloche : lue pour l'agence seulement (un créateur ne la voit jamais : pas de lectures pour rien).
+  const { items: notifs, dismiss: dismissNotifs } = useNotifications(profile?.role === "agency");
   // Pastilles du menu, des onglets iPhone et de l'écran « Plus » : nouveautés pas encore
   // vues + choses à traiter, par page. Une page ouverte compte comme vue (à l'ouverture,
   // en la quittant et quand l'app passe en arrière-plan).
@@ -823,6 +825,14 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [screenKey, iosPhone]);
   const scrollTop = () => scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  // Glisser depuis le bord gauche fait comme le bouton « ‹ » de la barre de titre : fiche
+  // créateur → page d'origine, page ouverte depuis « Plus » → « Plus ». Un mail ouvert dans
+  // Mails (ou dans la fiche) se referme d'abord : sa zone est plus profonde.
+  const edgeBack = phoneScreen ? null
+    : detailCreator ? () => setDetailCreator(null)
+    : !tabIds.includes(active) ? () => setPhoneScreen("more")
+    : null;
+  useEdgeSwipeBack(scrollRef, edgeBack, iosPhone);
 
   // Pastille sur l'icône de l'app (écran d'accueil iPhone) : même chiffre que la cloche
   // (notifications ni lues ni archivées), remise au bon chiffre au retour au premier plan
@@ -841,11 +851,30 @@ export default function App() {
   }, [isAgency, onMails, space, active]);
 
   // Lien d'ouverture d'une notification (src/lib/deepLink.ts) : Mails, sur le fil du mail.
+  const creatorLinkReq = useRef(0);
   useEffect(() => {
     if (!isAgency) return;
     const run = () => {
       const l = takeDeepLink((x) => x.open === "mails" || (x.open === "view" && isNavView(x.view)));
       if (!l || (l.open !== "mails" && l.open !== "view")) return;
+      // Lien d'une fiche créateur (« Partager le lien », cloche) : sa fiche, par-dessus le Roster
+      // (Retour y revient). Créateur introuvable (supprimé) : le Roster seul.
+      const creatorId = creatorIdOf(l);
+      if (creatorId) {
+        const req = ++creatorLinkReq.current;
+        navigateCurrentTab("roster");
+        setSub(null);
+        setDetailCreator(null);
+        setSpace("agency");
+        setPhoneScreen(null);
+        void creatorNameById(creatorId).then((name) => {
+          if (req !== creatorLinkReq.current) return; // un autre lien est arrivé entre-temps
+          if (name) setDetailCreator(name);
+          else toast("Fiche introuvable");
+        });
+        return;
+      }
+      creatorLinkReq.current++;
       if (l.open === "view") {
         // Du nouveau d'un créateur (tâche, idée, brief) : la page, sur l'objet si possible.
         if (l.view === "todo" && l.item) requestIntent("todo:open", l.item);

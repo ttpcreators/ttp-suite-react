@@ -30,6 +30,7 @@ import { Initial, MailItem, fmtWhen } from "@/components/mail-reader";
 import { RailButton, SearchField, ToolButton, UnreadToggle, mailCardBtnCls, mailCardCls, mailCardListCls, pillCls } from "@/components/mail-shell";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
+import { signalBell } from "@/lib/bellRefresh";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { HelpTip } from "@/components/ui/help-tip";
 import { Overlay } from "@/components/mobile/ios-sheet";
@@ -958,6 +959,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
           }, 30_000);
           return;
         }
+        signalBell("creator_mail_notes"); // « Message sur un mail » quitte la cloche
         markCreatorNotesRead(creator, threadId);
         const read = (n: MailNote) => (!n.agency_read_at && n.by_role !== "agency" ? { ...n, agency_read_at: now } : n);
         setThreadNotes((c) => (c && c.id === threadId ? { id: threadId, list: c.list.map(read) } : c));
@@ -973,9 +975,11 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
     };
   }, [mode, creator, feedEl, unreadSig, threadIdForRead]);
 
-  // Lecture d'un échange (espace créateur) : retour par glissement depuis le bord gauche.
+  // Lecture d'un échange : retour par glissement depuis le bord gauche (espace créateur, et
+  // côté agence dans la fiche créateur ou Mails › Par créateur, où il passe avant la fiche).
+  // Sur grand écran la lecture est à droite : un doigt contre le bord gauche n'y tombe jamais.
   const viewRef = useRef<HTMLElement>(null);
-  useEdgeSwipeBack(viewRef, openId ? () => setOpenId(null) : null, simple);
+  useEdgeSwipeBack(viewRef, openId ? () => setOpenId(null) : null);
 
   // Images distantes masquées côté créateur (et dans l'aperçu agence) tant qu'on ne les demande pas.
   const blockImages = mode !== "agency";

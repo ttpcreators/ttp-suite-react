@@ -51,6 +51,21 @@ export function invalidateCreators() {
   _promise = null;
 }
 
+/**
+ * Nom d'un créateur par son identifiant (lien vers sa fiche, src/lib/deepLink.ts) : la liste
+ * en mémoire, sinon la base (créateur ajouté depuis). null si introuvable ou lecture en échec.
+ */
+export async function creatorNameById(id: string): Promise<string | null> {
+  const hit = (await getCreators()).find((c) => c.id === id);
+  if (hit) return hit.name;
+  try {
+    const { data, error } = await supabase.from("creators").select("name").eq("id", id).maybeSingle();
+    return error || !data ? null : ((data as { name: string | null }).name ?? null);
+  } catch {
+    return null;
+  }
+}
+
 /** Liste des créateurs (pour les sélecteurs « pour qui ? » et le portail). */
 export function useCreators() {
   const [creators, setCreators] = useState<CreatorLite[]>(_cache ?? []);

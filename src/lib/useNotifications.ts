@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import { getAppState, invalidateAppState, refreshAppState, saveAppStateKey } from "./appState";
 import { useLiveKey } from "./useLive";
+import { BELL_SIGNAL_DELAY_MS, bellReadDue, onBellSignal } from "./bellRefresh";
+import { creatorDeepLink } from "./deepLink";
 import { EMPTY, fmtAgoSince, fmtDay, todayISO } from "./dates";
 import { titleCase } from "./utils";
 import { conceptColumnsMissing, conceptState } from "./briefConcept";
@@ -37,23 +39,69 @@ let lastApp: Record<string, unknown> = {};
 
 /** Notifications dérivées des vraies données : activité créateur, factures en retard, briefs et concepts à valider, événements.
  *  Les IDs sont STABLES (contenu, pas index) pour que l'effacement persiste :
- *  les ids effacés sont mémorisés dans le blob agence `notifDismissed`. */
-export function useNotifications(): { items: NotificationItem[]; dismiss: (ids: string[]) => void } {
+ *  les ids effacés sont mémorisés dans le blob agence `notifDismissed`.
+ *  `enabled` : agence seulement (un créateur ne voit jamais la cloche, aucune lecture pour lui). */
+export function useNotifications(enabled = true): { items: NotificationItem[]; dismiss: (ids: string[]) => void } {
   const [items, setItems] = useState<NotificationItem[]>([]);
-  // Rejoue le fetch à chaque tick live : indispensable après une connexion par
-  // formulaire (le premier fetch part AVANT l'auth → RLS renvoie vide) et pour
-  // garder la cloche à jour sans recharger la page.
+  // Tick live (toutes les 20 s quand on se sert de l'app) : la cloche ne relit la base qu'une
+  // fois par minute au plus (src/lib/bellRefresh.ts, comme les pastilles du menu). Le tick reste
+  // utile après une connexion par formulaire (un fetch parti AVANT l'auth renvoie vide).
   const live = useLiveKey();
+  // Retour dans l'app, ou action qui concerne la cloche (signalBell) : relecture sans attendre.
+  const [kick, setKick] = useState(0);
+  const lastAt = useRef(0);
+  const forced = useRef(false);
+  const req = useRef(0); // seule la dernière lecture lancée s'affiche
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!enabled) return;
+    let timer: number | undefined;
+    const force = () => {
+      forced.current = true;
+      setKick((k) => k + 1);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") force();
+    };
+    const off = onBellSignal(() => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(force, BELL_SIGNAL_DELAY_MS);
+    });
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      off();
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [enabled]);
 
   useEffect(() => {
-    let alive = true;
+    if (!enabled) {
+      // Plus agence (déconnexion…) : lecture en cours ignorée, liste vide (voir le retour du hook).
+      req.current++;
+      lastAt.current = 0;
+      return;
+    }
+    if (!bellReadDue({ now: Date.now(), lastAt: lastAt.current, forced: forced.current })) return;
+    forced.current = false;
+    lastAt.current = Date.now();
+    const my = ++req.current;
+    // Lecture dépassée (une plus récente est partie) ou cloche démontée : résultat ignoré.
+    const alive = () => mounted.current && req.current === my;
     const run = async () => {
     // Attend la restauration de la session : un fetch pré-auth renvoie des
     // listes vides (RLS) et mettrait en cache un blob vide → les notifications
     // effacées réapparaîtraient au refresh. On repart toujours d'un blob frais.
     const { data: s } = await supabase.auth.getSession();
-    if (!alive) return;
+    if (!alive()) return;
     if (!s.session) {
+      lastAt.current = 0; // pas encore connecté : on réessaie au prochain tick
       setItems([]);
       return;
     }
@@ -77,8 +125,9 @@ export function useNotifications(): { items: NotificationItem[]; dismiss: (ids: 
       supabase.from("events").select("title,who,created_at").eq("source", "creator").or("deleted.is.null,deleted.eq.false").gte("created_at", weekAgo).order("created_at", { ascending: false }).limit(8),
       // « * » : marche avant/après la colonne read_at (mail ouvert dans Gmail ou Spark).
       supabase.from("email_activity").select("*").eq("direction", "in").gte("created_at", emailSince).order("created_at", { ascending: false }).limit(8),
-      // Bugs remontés par l'app (agence uniquement via RLS). « * » : marche avant/après la colonne resolved_at.
-      supabase.from("error_log").select("*").gte("created_at", weekAgo).order("created_at", { ascending: false }).limit(100),
+      // Bugs remontés par l'app (agence uniquement via RLS), non résolus : seulement les colonnes
+      // utiles (pas les piles d'erreur). resolved_at est en prod depuis le 2026-10-03.
+      supabase.from("error_log").select("id,message,created_at,resolved_at").is("resolved_at", null).gte("created_at", weekAgo).order("created_at", { ascending: false }).limit(100),
       // Mails créatrices : leurs avis (En cours / Validé / Refusé) et leurs messages non lus.
       supabase.from("creator_mail_status_log").select("id,creator,status,comment,created_at").eq("by_role", "creator")
         .gte("created_at", weekAgo).order("created_at", { ascending: false }).limit(8),
@@ -89,13 +138,14 @@ export function useNotifications(): { items: NotificationItem[]; dismiss: (ids: 
         .gte("created_at", new Date(Date.now() - 3 * 86400000).toISOString())
         .order("created_at", { ascending: false }).limit(15),
       teamNames(),
-      supabase.from("creators").select("name,birth,status"),
+      supabase.from("creators").select("id,name,birth,status"),
       // Concepts proposés par les créateurs (colonnes du SQL 2026-11-23 ; absentes : aucune ligne).
       supabase.from("briefs").select("id,brand,creator,concept,concept_status,concept_at").eq("concept_status", "propose"),
     ]).then(([inv, br, ev, app, tdC, idC, evC, mailIn, bugs, mailAvis, mailNotes, team, names, crea, conc]) => {
-      if (!alive) return;
+      if (!alive()) return;
       if (inv.error || br.error || ev.error) {
         console.error("Chargement des notifications échoué:", { inv: inv.error, br: br.error, ev: ev.error });
+        lastAt.current = 0; // nouvel essai au prochain tick
         setItems([]);
         return;
       }
@@ -119,9 +169,12 @@ export function useNotifications(): { items: NotificationItem[]; dismiss: (ids: 
       const prefs = ((app as Record<string, unknown>).notifPrefs as Record<string, boolean | undefined>) ?? {};
       // Anniversaires des créateurs : la veille et le jour J (même réglage que le résumé du matin).
       if (prefs.digestBirthdays !== false && !crea.error) {
-        for (const b of upcomingBirthdays((crea.data ?? []) as { name: string; birth: string | null; status: string | null }[], todayStr)) {
+        const creaRows = (crea.data ?? []) as { id?: string | null; name: string; birth: string | null; status: string | null }[];
+        const idOf = new Map(creaRows.map((r) => [r.name, r.id ?? null]));
+        for (const b of upcomingBirthdays(creaRows, todayStr)) {
           const who = titleCase(b.name);
           const age = b.age ? `${b.age} ans` : "";
+          const id = idOf.get(b.name);
           out.push({
             id: `${b.when === "today" ? "bday" : "bday-eve"}:${b.date}:${b.name}`,
             title: b.when === "today" ? `Anniversaire de ${who} aujourd'hui` : `Anniversaire de ${who} demain`,
@@ -129,6 +182,8 @@ export function useNotifications(): { items: NotificationItem[]; dismiss: (ids: 
             time: b.when === "today" ? "aujourd'hui" : "demain",
             kind: "event",
             page: "roster",
+            // Toucher la ligne ouvre sa fiche (lien par identifiant, src/lib/deepLink.ts).
+            ...(id ? { link: creatorDeepLink(id) } : {}),
           });
         }
       }
@@ -289,17 +344,14 @@ export function useNotifications(): { items: NotificationItem[]; dismiss: (ids: 
       const dismissed = new Set(((app as Record<string, unknown>).notifDismissed as string[]) ?? []);
       setItems(out.filter((n) => !dismissed.has(n.id)));
     }).catch((e) => {
-      if (!alive) return;
-      console.error("Notifications — échec réseau:", e);
+      if (!alive()) return;
+      console.error("Notifications : échec réseau:", e);
+      lastAt.current = 0; // nouvel essai au prochain tick
       setItems([]);
     });
     };
-    run();
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live]);
+    void run();
+  }, [live, kick, enabled]);
 
   /** Efface définitivement (persiste les ids dans le blob agence, tous appareils).
    *  Sérialisé : deux effacements rapprochés ne se court-circuitent pas (chacun
@@ -323,5 +375,7 @@ export function useNotifications(): { items: NotificationItem[]; dismiss: (ids: 
     });
   };
 
-  return { items, dismiss };
+  return { items: enabled ? items : NO_ITEMS, dismiss };
 }
+
+const NO_ITEMS: NotificationItem[] = [];

@@ -3,7 +3,7 @@ import { contractEnd as contractEndIso } from "@/lib/anticipation";
 import { lazyImport } from "@/lib/appUpdate";
 import { fmtCompact } from "@/lib/timeSeries";
 import { useEffect, useRef, useState, lazy, Suspense, type ReactNode } from "react";
-import { ArrowLeft, ExternalLink, Copy, Pencil, Check, X, ArrowUpRight, Share2, IdCard, ScrollText, Receipt, ListChecks, FileText, Lightbulb, Mail, TrendingUp, type LucideIcon } from "@/components/icons";
+import { ArrowLeft, ExternalLink, Copy, Pencil, Check, X, ArrowUpRight, Share, Share2, IdCard, ScrollText, Receipt, ListChecks, FileText, Lightbulb, Mail, TrendingUp, type LucideIcon } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { selectTodosFor } from "@/lib/todoCreatorsDb";
 import { cn, titleCase } from "@/lib/utils";
@@ -25,6 +25,8 @@ import { useAppState, mergeAppStateKey, listAppStateKey, getAppState, invalidate
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { champsModifies, infosEvents, type ActivityEvent } from "@/lib/activityEvents";
 import { NewDot } from "@/components/ui/new-dot";
+import { absoluteDeepLink, creatorDeepLink } from "@/lib/deepLink";
+import { shareLink } from "@/lib/shareLink";
 
 const CreatorMailsAgency = lazy(lazyImport(() => import("./CreatorMails").then((m) => ({ default: m.CreatorMailsAgency }))));
 import { parseAmount, formatEuro } from "@/lib/money";
@@ -1084,6 +1086,15 @@ export function CreatorDetail({
     </>
   );
 
+  // « Partager le lien » : l'adresse de cette fiche (son identifiant, jamais son nom). Téléphone :
+  // le menu de partage ; ordinateur : copiée. Appelé dans le clic (le menu l'exige sur iPhone).
+  const shareFiche = () => {
+    if (!c?.id) return;
+    void shareLink(absoluteDeepLink(creatorDeepLink(c.id), window.location.origin), `Fiche de ${titleCase(name)}`).then((r) => {
+      if (r === "copied") toast("Lien copié");
+    });
+  };
+
   return (
     <div>
       <button
@@ -1102,6 +1113,7 @@ export function CreatorDetail({
           ...(mail ? [{ key: "mail", label: "E-mail", icon: <Mail className="h-[19px] w-[19px]" />, href: `mailto:${mail}` }] : []),
           ...(profile?.url ? [{ key: "profil", label: profile.label, icon: platIcon(profile.key), href: profile.url }] : []),
           { key: "evolution", label: "Évolution", icon: <TrendingUp className="h-[19px] w-[19px]" />, onClick: () => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "suivi" })) },
+          ...(c?.id ? [{ key: "partager", label: "Partager", icon: <Share className="h-[19px] w-[19px]" />, onClick: shareFiche }] : []),
         ];
         const btn = "flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-xl bg-surface px-1 py-2.5 text-[12px] font-medium text-primary";
         return (
@@ -1170,6 +1182,15 @@ export function CreatorDetail({
             </div>
           </div>
         </div>
+        {c?.id && (
+          <button
+            type="button"
+            onClick={shareFiche}
+            className="flex w-full shrink-0 items-center justify-center gap-2 rounded-full border border-border bg-surface px-4 py-2.5 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover sm:w-auto"
+          >
+            <Share className="h-4 w-4" /> Partager le lien
+          </button>
+        )}
         <button
           onClick={() => onOpenPortal(name)}
           className="flex w-full shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 sm:w-auto"

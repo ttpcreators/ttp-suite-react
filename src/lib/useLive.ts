@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { signalBell } from "./bellRefresh";
 
 /**
  * Synchronisation temps quasi-réel, sans backend supplémentaire.
@@ -75,6 +76,7 @@ function fireAll() {
 export function refreshNow() {
   lastFire = 0;
   fireAll();
+  signalBell(); // la cloche aussi, sans attendre sa minute (src/lib/bellRefresh.ts)
 }
 
 function ensureStarted() {
