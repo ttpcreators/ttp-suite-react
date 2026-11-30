@@ -29,7 +29,7 @@ export const VIEW_HINTS: Partial<Record<ViewId, string>> = {
   echeances: "Les contrats qui arrivent à leur fin, à renouveler ou à renégocier à temps.",
   exclusivites: "Qui est en exclusivité avec quelle marque, contre quels concurrents et jusqu'à quand. L'app ne te propose jamais un créateur bloqué, en prospection comme en réponse à une marque. « Lire un contrat » remplit la fiche depuis le PDF.",
   contacts: "Ton carnet de marques et d'agences, avec le suivi de vos échanges.",
-  whatsapp: "Les marques à contacter ou à relancer aujourd'hui, et par quel canal.",
+  whatsapp: "Les marques à contacter ou à relancer aujourd'hui, et par quel canal. En haut, les relances J+5 et J+12 des séquences de prospection.",
   mails: "Tes deux boîtes mail, partnerships@ et talent@, au même endroit.",
   messages: "Les messages privés Instagram de TTP : recherche, emails et suivi de prospection remplis tout seuls.",
   prospection: "Les marques que tu démarches, étape par étape jusqu'à la signature.",
