@@ -4600,7 +4600,8 @@ export function CreatorSpace({
                   <div className="flex flex-col gap-4">
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                       {editInput(t("Ville"), "ville")}
-                      {editInput(t("Téléphone"), "phone", undefined, "tel")}
+                      {/* Son propre numéro proposé, sauf quand l'agence modifie la fiche depuis la preview. */}
+                      {editInput(t("Téléphone"), "phone", undefined, preview ? "tel" : "telPerso")}
                       {editInput(t("Email perso"), "email", undefined, "email")}
                       {editInput(t("Email pro"), "email_pro", undefined, "email")}
                       {editInput(t("Instagram"), "instagram", undefined, "handle")}

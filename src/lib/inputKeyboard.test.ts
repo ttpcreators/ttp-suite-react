@@ -2,8 +2,11 @@ import { describe, it, expect } from "vitest";
 import { keyboardProps, keyboardForType } from "./inputKeyboard";
 
 describe("keyboardProps", () => {
-  it("téléphone : pavé tel et numéro proposé", () => {
-    expect(keyboardProps("tel")).toEqual({ type: "tel", inputMode: "tel", autoComplete: "tel" });
+  it("numéro d'un autre : pavé tel, sans proposer celui de la personne connectée", () => {
+    expect(keyboardProps("tel")).toEqual({ type: "tel", inputMode: "tel", autoComplete: "off" });
+  });
+  it("son propre numéro : pavé tel et numéro enregistré proposé", () => {
+    expect(keyboardProps("telPerso")).toEqual({ type: "tel", inputMode: "tel", autoComplete: "tel" });
   });
   it("e-mail : clavier e-mail, ni majuscule ni correction", () => {
     expect(keyboardProps("email")).toEqual({ type: "email", inputMode: "email", autoCapitalize: "none", autoCorrect: "off", spellCheck: false });
@@ -38,6 +41,9 @@ describe("keyboardForType", () => {
   it("déduit le clavier des types e-mail et tel", () => {
     expect(keyboardForType("email")).toBe("email");
     expect(keyboardForType("tel")).toBe("tel");
+  });
+  it("type tel : jamais le numéro de la personne connectée proposé", () => {
+    expect(keyboardProps(keyboardForType("tel")).autoComplete).toBe("off");
   });
   it("les autres types ne changent rien", () => {
     expect(keyboardForType("text")).toBeUndefined();

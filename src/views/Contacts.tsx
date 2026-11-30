@@ -45,7 +45,7 @@ import { PlatformIcon } from "@/components/ui/platform-icon";
 import { Spin } from "@/components/ui/loader";
 import { feEnrich } from "@/lib/fullenrich";
 import { contactCard } from "@/lib/contactCard";
-import { instagramUrl, telHref } from "@/lib/contactLinks";
+import { firstPhone, instagramUrl, telHref } from "@/lib/contactLinks";
 import { TelField } from "@/components/tel-field";
 import { brandRecord, mergeMailHistory, sameBrand, type BrandMail } from "@/lib/brandRecord";
 import { loadBrandData, loadEmailActivity, type BrandData } from "@/lib/brandRecordDb";
@@ -538,8 +538,9 @@ export function Contacts() {
     window.open(mailtoHref(email, subject, body), "_self");
     logTouch(row, "email");
   };
+  // Premier numéro seulement (« 06… / 01… ») : comme « Appeler », sinon les chiffres se collent.
   const openWhatsApp = (row: Row) => {
-    const url = waHref(row.phone, waMode);
+    const url = waHref(firstPhone(row.phone), waMode);
     if (!url) {
       toast("Numéro illisible pour WhatsApp");
       return;
@@ -1124,12 +1125,12 @@ export function Contacts() {
       ? due
         ? { label: "Écrire", title: "Mail de relance pré-rempli (noté à l'envoi)", run: () => writeTo(row, true), urgent: true }
         : { label: "Écrire", title: "Écrire un email à ce contact", run: () => openMail(row), urgent: false }
-      : waLink(row.phone)
+      : waLink(firstPhone(row.phone))
         ? { label: "Écrire", title: "Ouvre WhatsApp et note le contact", run: () => openWhatsApp(row), urgent: due }
         : null;
   // Menu ⋯ : toutes les actions d'un contact (ligne et fiche).
   const rowActions = (row: Row) => [
-    ...(waLink(row.phone) ? [{ key: "wa", label: "Ouvrir WhatsApp", icon: MessageCircle, onClick: () => openWhatsApp(row) }] : []),
+    ...(waLink(firstPhone(row.phone)) ? [{ key: "wa", label: "Ouvrir WhatsApp", icon: MessageCircle, onClick: () => openWhatsApp(row) }] : []),
     ...(telHref(row.phone) ? [{ key: "tel", label: "Appeler", icon: Phone, onClick: () => callRow(row) }] : []),
     ...(row.email
       ? [
@@ -1273,7 +1274,7 @@ export function Contacts() {
     const kindNext = nextKind(list, row.last_contacted);
     const last = lastTouch(list);
     const { title, sub } = contactTitle(row);
-    const wa = waLink(row.phone);
+    const wa = waLink(firstPhone(row.phone));
     const CANAL_BTNS: { canal: TouchCanal; icon: LucideIcon }[] = [
       { canal: "whatsapp", icon: MessageCircle },
       { canal: "instagram", icon: AtSign },

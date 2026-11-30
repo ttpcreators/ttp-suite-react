@@ -23,6 +23,14 @@ describe("firstPhone", () => {
   it("un seul numéro reste tel quel", () => {
     expect(firstPhone("+33 6 12 34 56 78")).toBe("+33 6 12 34 56 78");
   });
+  it("ne coupe pas un numéro écrit avec des « / » ni une précision sans chiffres", () => {
+    expect(firstPhone("06/12/34/56/78")).toBe("06/12/34/56/78");
+    expect(firstPhone("06 12 34 56 78 / bureau")).toBe("06 12 34 56 78 / bureau");
+  });
+  it("coupe sur le bon séparateur quand les numéros ont des « / »", () => {
+    expect(firstPhone("06/12/34/56/78 ou 07/11/22/33/44")).toBe("06/12/34/56/78");
+    expect(firstPhone("06/12/34/56/78, 07/11/22/33/44")).toBe("06/12/34/56/78");
+  });
 });
 
 describe("telHref", () => {
@@ -39,6 +47,18 @@ describe("telHref", () => {
   });
   it("premier numéro seulement", () => {
     expect(telHref("06 12 34 56 78 / 01 23 45 67 89")).toBe("tel:0612345678");
+  });
+  it("numéro écrit avec des « / »", () => {
+    expect(telHref("06/12/34/56/78")).toBe("tel:0612345678");
+  });
+  it("indicatif lu après nettoyage : parenthèses ou « Tél : » devant", () => {
+    expect(telHref("(+33) 6 12 34 56 78")).toBe("tel:+33612345678");
+    expect(telHref("Tél : +33 6 12 34 56 78")).toBe("tel:+33612345678");
+    expect(telHref("Tel. 0033 6 12 34 56 78")).toBe("tel:+33612345678");
+  });
+  it("numéro français saisi sans le 0 → 0 remis devant", () => {
+    expect(telHref("6 12 34 56 78")).toBe("tel:0612345678");
+    expect(telHref("(0)6 12 34 56 78")).toBe("tel:0612345678");
   });
   it("vide ou illisible → null", () => {
     expect(telHref("")).toBeNull();
@@ -57,6 +77,11 @@ describe("whatsappHref", () => {
   });
   it("premier numéro seulement", () => {
     expect(whatsappHref("06 12 34 56 78 / 01 23 45 67 89")).toBe("https://wa.me/33612345678");
+  });
+  it("mêmes formats que l'appel : « / », parenthèses, sans le 0", () => {
+    expect(whatsappHref("06/12/34/56/78")).toBe("https://wa.me/33612345678");
+    expect(whatsappHref("(+33) 6 12 34 56 78")).toBe("https://wa.me/33612345678");
+    expect(whatsappHref("6 12 34 56 78")).toBe("https://wa.me/33612345678");
   });
   it("vide → null", () => {
     expect(whatsappHref("—")).toBeNull();
