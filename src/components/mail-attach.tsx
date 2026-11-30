@@ -3,6 +3,7 @@ import { Paperclip, X } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
 import { ATTACH_MAX_BYTES, ATTACH_MAX_LABEL, type OutAttachment } from "@/lib/mailSend";
+import { isPdfAttachment } from "@/lib/docMail";
 
 const fmtSize = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} Mo` : `${Math.max(1, Math.round(n / 1024))} Ko`);
 
@@ -62,15 +63,24 @@ export function AttachButton({ onFiles, label = "Joindre", className, total }: {
   );
 }
 
-/** Fichiers joints, chacun retirable. */
-export function AttachChips({ files, onRemove }: { files: OutAttachment[]; onRemove: (i: number) => void }) {
+/**
+ * Fichiers joints, chacun retirable. `onOpen` : le nom d'un PDF l'ouvre (le relire avant
+ * d'envoyer) ; les autres fichiers ne s'ouvrent jamais depuis l'app (HTML, SVG : faille).
+ */
+export function AttachChips({ files, onRemove, onOpen }: { files: OutAttachment[]; onRemove: (i: number) => void; onOpen?: (i: number) => void }) {
   if (!files.length) return null;
   return (
     <div className="flex flex-wrap gap-1.5">
       {files.map((f, i) => (
         <span key={`${f.filename}-${i}`} className="flex max-w-full items-center gap-1.5 rounded-lg border border-border bg-muted/50 py-1 pl-2.5 pr-1 text-[12px]">
           <Paperclip className="h-3 w-3 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 truncate font-medium text-foreground">{f.filename}</span>
+          {onOpen && isPdfAttachment(f) ? (
+            <button type="button" onClick={() => onOpen(i)} title={`Ouvrir ${f.filename}`} className="relative min-w-0 truncate text-left font-medium text-foreground underline-offset-2 before:absolute before:inset-x-0 before:-inset-y-3 before:content-[''] hover:underline">
+              {f.filename}
+            </button>
+          ) : (
+            <span className="min-w-0 truncate font-medium text-foreground">{f.filename}</span>
+          )}
           <span className="shrink-0 text-faint">{fmtSize(f.size)}</span>
           <button type="button" onClick={() => onRemove(i)} aria-label={`Retirer ${f.filename}`} className="grid h-5 w-5 shrink-0 place-items-center rounded text-faint hover:bg-rowhover hover:text-foreground">
             <X className="h-3 w-3" />

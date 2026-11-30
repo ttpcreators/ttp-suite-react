@@ -7,6 +7,18 @@ import {
 } from "@/lib/mailSend";
 import { toast } from "@/components/ui/toast";
 import { holdUpdate } from "@/lib/appUpdate";
+import { docFromDraftKey } from "@/lib/docMail";
+import { markQuoteSent } from "@/lib/docMailDb";
+
+/** Devis renvoyé par « Réessayer » : il passe « Envoyé », comme envoyé depuis sa fenêtre (Facturation). */
+async function quoteSentAfterRetry(id: string) {
+  try {
+    const q = await markQuoteSent(id);
+    if (q) toast(q.ref ? `Devis ${q.ref} marqué « Envoyé »` : "Devis marqué « Envoyé »");
+  } catch {
+    toast("Mail envoyé, mais le devis n'est pas passé « Envoyé » : change son statut dans Devis", { variant: "warning" });
+  }
+}
 
 /** Texte lisible d'un corps HTML (pour « Copier le texte »). */
 function htmlToText(html: string): string {
@@ -56,6 +68,8 @@ export function UndoSendBar() {
     const r = await retryFailedSend(f.id);
     setRetrying(null);
     toast(r.ok ? "Mail envoyé ✓" : sendErrorText(r.error));
+    const doc = r.ok ? docFromDraftKey(f.draftKey) : null;
+    if (doc?.kind === "devis") void quoteSentAfterRetry(doc.id);
   };
   const copy = async (f: FailedSend) => {
     try {
