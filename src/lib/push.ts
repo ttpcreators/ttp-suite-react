@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { changeText, throttlePush, type ActivityWhat } from "@/lib/activityEvents";
+import { CLE_NOTIF_COUPEES } from "@/lib/notifIncitation";
 
 /** Clé publique VAPID — sûre à exposer côté client (la privée est un secret Supabase). */
 export const VAPID_PUBLIC_KEY =
@@ -134,6 +135,17 @@ async function getReg(): Promise<ServiceWorkerRegistration> {
   return ready ?? reg;
 }
 
+/** Notifications coupées exprès (« Désactiver ») sur cet appareil : gardé en localStorage pour
+ *  que la carte « Active les notifications » de l'Accueil créateur ne les repropose pas. */
+function noterChoixDesactive(off: boolean): void {
+  try {
+    if (off) localStorage.setItem(CLE_NOTIF_COUPEES, "1");
+    else localStorage.removeItem(CLE_NOTIF_COUPEES);
+  } catch {
+    /* stockage indisponible : la carte pourra revenir, sans gravité */
+  }
+}
+
 export type PushState =
   | "unsupported" // navigateur incompatible
   | "needs-install" // iOS : à ouvrir depuis l'écran d'accueil
@@ -145,8 +157,11 @@ export type PushState =
 export function usePush() {
   const [state, setState] = useState<PushState>("default");
   const [busy, setBusy] = useState(false);
+  // `ready` : l'état de l'appareil est lu (avant, `state` vaut « default » par défaut). La carte
+  // de l'Accueil l'attend pour ne pas s'afficher un instant sur un téléphone déjà abonné.
+  const [ready, setReady] = useState(false);
 
-  const refresh = useCallback(async () => {
+  const read = useCallback(async () => {
     if (!pushSupported()) {
       setState(isIOS() && !isStandalone() ? "needs-install" : "unsupported");
       return;
@@ -167,6 +182,13 @@ export function usePush() {
       setState("default");
     }
   }, []);
+  const refresh = useCallback(async () => {
+    try {
+      await read();
+    } finally {
+      setReady(true);
+    }
+  }, [read]);
 
   useEffect(() => {
     refresh();
@@ -207,6 +229,7 @@ export function usePush() {
         return false;
       }
       setState("enabled");
+      noterChoixDesactive(false);
       return true;
     } catch {
       setState("default");
@@ -227,6 +250,8 @@ export function usePush() {
         await sub.unsubscribe();
       }
       setState("disabled");
+      // Coupées exprès sur cet appareil : la carte de l'Accueil ne les repropose pas.
+      noterChoixDesactive(true);
     } finally {
       setBusy(false);
     }
@@ -240,5 +265,5 @@ export function usePush() {
     return { ok: true, sent: d.sent ?? 0, total: d.total ?? 0, detail: d.firstError ?? null };
   }, []);
 
-  return { state, busy, enable, disable, refresh, sendTest };
+  return { state, ready, busy, enable, disable, refresh, sendTest };
 }

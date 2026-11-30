@@ -18,7 +18,7 @@ import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
 import { UndoBar, undoable } from "@/components/creator-undo";
 import { HelpTip } from "@/components/ui/help-tip";
 import { fmtDay, frDate, todayISO, toISODate } from "@/lib/dates";
-import { notifyAgency, notifyAgencyChange, notifyCreator } from "@/lib/push";
+import { notifyAgency, notifyAgencyChange, notifyCreator, usePush } from "@/lib/push";
 import { PushCard } from "@/components/ui/push-card";
 import { CarteVendredi } from "@/components/carte-vendredi";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -30,6 +30,8 @@ import { openExternal, openLater } from "@/lib/openLater";
 import { consumeIgReturn, etatConnexion, igConnect, igDisconnect, MESSAGES_RAISON, useIgConnexions, type IgCreator, type Raison } from "@/lib/instagram";
 import { IgConnexionBanner, IgIncitationCarte } from "@/components/ig-connexion-banner";
 import { CLE_PLUS_TARD_IG, finPlusTard, lirePlusTard, montrerIncitationIg } from "@/lib/igIncitation";
+import { NotifIncitationCarte } from "@/components/notif-incitation";
+import { CLE_NOTIF_COUPEES, CLE_PLUS_TARD_NOTIF, etapeNotif, finPlusTardNotif, lirePlusTardNotif } from "@/lib/notifIncitation";
 import { IgFeedStats } from "@/components/ig-feed-stats";
 import { consumeTtReturn, ttConnect, ttDisconnect, type TtCreator } from "@/lib/tiktok";
 import { consumeYtReturn, ytConnect, ytDisconnect, type YtCreator } from "@/lib/youtube";
@@ -89,7 +91,7 @@ import { countsByPage, keepOpen, sameOpenObjects, throttlePush, unreadKeys, type
 import { agencyAwaits, progressColumnMissing } from "@/lib/todoProgress";
 import { CreatorTodos } from "@/components/CreatorTodos";
 import { invoiceHT } from "@/lib/invoice";
-import { invoiceTone, netGains, netShare, partyBrand, payoutStatus, realGains, type RealPayout, type ReportDetail } from "@/lib/creatorGains";
+import { derniereFacture, invoiceTone, netGains, netShare, partyBrand, payoutStatus, realGains, type RealPayout, type ReportDetail } from "@/lib/creatorGains";
 import { OWED_LABEL, owedByCollab, owedForCollab, owedPhrase, type OwedInvoice } from "@/lib/creatorOwed";
 import { cleanConcept, CONCEPT_MAX, conceptState, type BriefConcept } from "@/lib/briefConcept";
 import { loadBriefConcepts, markBriefRead, proposeConcept } from "@/lib/briefConceptDb";
@@ -1508,6 +1510,34 @@ export function CreatorSpace({
     lsSet(CLE_PLUS_TARD_IG, String(fin));
     setIgPlusTard(fin);
   };
+  // Carte « Installe l'app » puis « Active les notifications » (haut de l'Accueil), tant que
+  // les notifications ne sont pas actives sur CET appareil (règles dans src/lib/notifIncitation.ts).
+  // « Plus tard » = 3 jours sur cet appareil. Une seule carte à la fois en haut de l'Accueil :
+  // elle passe avant la carte Instagram (règle des 3 questions visibles sans défiler).
+  const push = usePush();
+  // Relu à chaque retour sur l'Accueil : activées (ou coupées) entre-temps dans Menu › Réglages.
+  const refreshPush = push.refresh;
+  useEffect(() => {
+    if (tab === "accueil" && !preview) void refreshPush();
+  }, [tab, preview, refreshPush]);
+  const [notifPlusTard, setNotifPlusTard] = useState<number | null>(() => lirePlusTardNotif(lsGet(CLE_PLUS_TARD_NOTIF)));
+  const notifEtape = etapeNotif({ etat: push.ready ? push.state : null, apercu: !!preview, plusTardJusqua: notifPlusTard, coupeesExpres: lsGet(CLE_NOTIF_COUPEES) === "1" });
+  const notifPlusTardClic = () => {
+    const fin = finPlusTardNotif();
+    lsSet(CLE_PLUS_TARD_NOTIF, String(fin));
+    setNotifPlusTard(fin);
+  };
+  const activerNotifs = async () => {
+    haptic("succes"); // dans le geste (iPhone), avant le premier await
+    const ok = await push.enable();
+    if (ok) {
+      toast(t("Notifications activées ✓"));
+      return;
+    }
+    const perm = typeof Notification !== "undefined" ? Notification.permission : "default";
+    if (perm === "denied") toast(t("Notifications bloquées. Autorise-les dans les réglages de ton téléphone."));
+    else if (perm === "granted") toast(t("Activation échouée, réessaie"));
+  };
   const sendStatsFiles = async (files: FileList | null) => {
     const list = Array.from(files ?? []).slice(0, 6); // 6 captures max
     if (list.length === 0) return;
@@ -2826,8 +2856,13 @@ export function CreatorSpace({
               }}
             />
           )}
+          {/* Notifications pas encore actives sur cet appareil : « Installe l'app » (iPhone dans
+              Safari) puis « Active les notifications ». Carte compacte, avant celle d'Instagram. */}
+          {tab === "accueil" && notifEtape && (
+            <NotifIncitationCarte etape={notifEtape} mails={mailsOn} busy={push.busy} onEnable={() => void activerNotifs()} onLater={notifPlusTardClic} />
+          )}
           {/* Instagram jamais connecté : carte d'incitation en haut de l'Accueil (après le bandeau). */}
-          {tab === "accueil" && igIncitation && (
+          {tab === "accueil" && igIncitation && !notifEtape && (
             <IgIncitationCarte busy={igBusy} onConnect={() => void connectIg()} onLater={igPlusTardClic} />
           )}
 
@@ -2901,7 +2936,10 @@ export function CreatorSpace({
             const nextBrief = briefs
               .filter((b) => (toISODate(b.due) || "") >= todayIso)
               .sort((a, b) => (toISODate(a.due) || "").localeCompare(toISODate(b.due) || ""))[0];
-            const lastInv = invoices[0];
+            // « Dernière facture » : facture de l'agence à la marque ; on montre la marque seule et la
+            // part nette du créateur, comme « Tu vas toucher » (src/lib/creatorGains.ts).
+            const lastFact = derniereFacture({ invoices, creatorName: name, ratePct: rate, money });
+            const lastInv = lastFact?.inv;
             const topEr = platformLatest[0]?.er ?? creator?.er ?? null;
             // Même total que le Roster (chiffres du jour compris), sinon le dernier point de la
             // courbe, sinon la fiche.
@@ -3016,7 +3054,14 @@ export function CreatorSpace({
                     if (a?.key === "brief") waits.push({ id: `b-${m.id}`, icon: FileText, text: t("Brief {brand} à lire", { brand: m.brand }), run: () => goMission(m) });
                   }
                   for (const td of todos) {
-                    if (!td.done && agencyAwaits(td.progress)) waits.push({ id: `t-${td.id}`, icon: MessageSquare, text: t("Ton agence t'a écrit : {task}", { task: td.text }), run: () => setTab("todo") });
+                    if (!td.done && agencyAwaits(td.progress)) waits.push({
+                      id: `t-${td.id}`, icon: MessageSquare, text: t("Ton agence t'a écrit : {task}", { task: td.text }),
+                      // Ouvre la tâche elle-même (même chemin que « Ta prochaine étape »).
+                      run: () => {
+                        setTab("todo");
+                        setTaskView(td);
+                      },
+                    });
                   }
                   if (mailBadge > 0) {
                     waits.push({ id: "mail", icon: Mail, text: plural(mailBadge, "{n} message de marque", "{n} messages de marque"), run: () => setTab("mails") });
@@ -3059,8 +3104,9 @@ export function CreatorSpace({
                   dimanche, liste filtrée par la fonction carte-vendredi). */}
               <CarteVendredi creator={name} />
 
-              {/* Notifications : au second plan, sous les 3 questions. */}
-              <PushCard mails={mailsOn} />
+              {/* Notifications : plus de carte ici. Tant qu'elles ne sont pas actives, la carte
+                  « Installe l'app » / « Active les notifications » est en haut de l'Accueil ;
+                  ensuite, elles se gèrent dans Menu › Réglages (PushCard). */}
 
               {/* Favoris : accès direct aux rubriques préférées (ajoutées depuis Profil ou le menu). */}
               <section aria-label={t("Tes favoris")} className="flex flex-col gap-2">
@@ -3234,14 +3280,21 @@ export function CreatorSpace({
                       <div className="text-[12px] text-faint">{t("Aucun rendez-vous à venir.")}</div>
                     ) : (
                       <div className="flex flex-col gap-2">
+                        {/* Un rendez-vous ouvre l'agenda (Planning), où il se lit en entier. */}
                         {upcoming.map((e) => (
-                          <div key={e.id} className="flex items-center gap-3 rounded-xl bg-panel px-3 py-2.5">
+                          <button
+                            key={e.id}
+                            type="button"
+                            onClick={() => setTab("planning")}
+                            className="flex w-full items-center gap-3 rounded-xl bg-panel px-3 py-2.5 text-left transition-colors hover:bg-rowhover max-md:min-h-11"
+                          >
                             <span className="shrink-0 text-[11px] font-medium tabular-nums text-muted-foreground">
                               {evIso(e).slice(8, 10)}/{evIso(e).slice(5, 7)}
                               {e.time && e.time !== "—" ? ` · ${e.time}` : ""}
                             </span>
                             <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{e.title}</span>
-                          </div>
+                            <ChevronRight className="h-4 w-4 shrink-0 text-faint md:hidden" />
+                          </button>
                         ))}
                       </div>
                     )}
@@ -3252,12 +3305,14 @@ export function CreatorSpace({
                       <dl className="flex flex-col gap-2.5 text-[13px]">
                         <div className="flex items-center justify-between gap-3">
                           <dt className="text-muted-foreground">{t("Marque")}</dt>
-                          <dd className="truncate font-medium text-foreground">{lastInv.party || "—"}</dd>
+                          <dd className="truncate font-medium text-foreground">{lastFact?.brand || "—"}</dd>
                         </div>
-                        <div className="flex items-center justify-between gap-3">
-                          <dt className="text-muted-foreground">{t("Montant")}</dt>
-                          <dd className="font-medium tabular-nums text-foreground">{parseAmount(lastInv.amount) > 0 ? formatEuro(parseAmount(lastInv.amount)) : lastInv.amount || "—"}</dd>
-                        </div>
+                        {lastFact?.part != null && (
+                          <div className="flex items-center justify-between gap-3">
+                            <dt className="text-muted-foreground">{t("Ta part")}</dt>
+                            <dd className="font-medium tabular-nums text-foreground">{formatEuro(lastFact.part)}</dd>
+                          </div>
+                        )}
                         <div className="flex items-center justify-between gap-3">
                           <dt className="text-muted-foreground">{t("Statut")}</dt>
                           <dd>
@@ -3315,9 +3370,11 @@ export function CreatorSpace({
               </div>
 
 
-              {/* Tâches, briefs et le globe (touche déco) */}
+              {/* Tâches, briefs et le globe (touche déco). Téléphone : « Mes tâches » et « Mes
+                  briefs » sont cachés, ils répétaient la To-do et « Mes missions » plus haut (plus
+                  complètes) ; le globe reste. L'ordinateur ne change pas. */}
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                <DashPanel>
+                <DashPanel className="max-md:hidden">
                   <div className="px-5 py-5">
                     <DashSectionTitle
                       icon={ListChecks}
@@ -3328,16 +3385,25 @@ export function CreatorSpace({
                     {openTodos.length === 0 ? (
                       <div className="text-[12px] text-faint">{t("Rien à faire pour le moment.")}</div>
                     ) : (
-                      openTodos.slice(0, 5).map((t) => (
-                        <div key={t.id} className="flex items-center gap-2.5 border-b border-border py-2 last:border-0">
+                      // Une ligne ouvre sa tâche (même chemin que « Ta prochaine étape »).
+                      openTodos.slice(0, 5).map((td) => (
+                        <button
+                          key={td.id}
+                          type="button"
+                          onClick={() => {
+                            setTab("todo");
+                            setTaskView(td);
+                          }}
+                          className="flex w-full items-center gap-2.5 border-b border-border py-2 text-left transition-colors last:border-0 hover:text-primary"
+                        >
                           <span className="h-4 w-4 shrink-0 rounded-[5px] border border-faint" />
-                          <span className="min-w-0 flex-1 truncate text-[13px]">{t.text}</span>
-                        </div>
+                          <span className="min-w-0 flex-1 truncate text-[13px]">{td.text}</span>
+                        </button>
                       ))
                     )}
                   </div>
                 </DashPanel>
-                <DashPanel>
+                <DashPanel className="max-md:hidden">
                   <div className="px-5 py-5">
                     <DashSectionTitle
                       icon={FileText}
@@ -3348,14 +3414,24 @@ export function CreatorSpace({
                     {briefs.length === 0 ? (
                       <div className="text-[12px] text-faint">{t("Aucun brief pour le moment.")}</div>
                     ) : (
+                      // Une ligne ouvre la fiche de sa collab (sinon la liste des Collabs).
                       briefs.slice(0, 5).map((b) => (
-                        <div key={b.id} className="flex items-center gap-3 border-b border-border py-2.5 last:border-0">
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate text-[13px] font-medium">{b.brand}</div>
-                            <div className="truncate text-[11px] text-muted-foreground">{b.deliverables || t("Livrables à préciser")}</div>
-                          </div>
+                        <button
+                          key={b.id}
+                          type="button"
+                          onClick={() => {
+                            const m = missions.find((x) => x.brief?.id === b.id);
+                            if (m) goMission(m);
+                            else setTab("missions");
+                          }}
+                          className="flex w-full items-center gap-3 border-b border-border py-2.5 text-left transition-colors last:border-0 hover:text-primary"
+                        >
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[13px] font-medium">{b.brand}</span>
+                            <span className="block truncate text-[11px] text-muted-foreground">{b.deliverables || t("Livrables à préciser")}</span>
+                          </span>
                           <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{frDate(b.due)}</span>
-                        </div>
+                        </button>
                       ))
                     )}
                   </div>
