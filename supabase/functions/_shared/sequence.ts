@@ -110,6 +110,43 @@ export function apresMail(s: Sequence, c: ContactCanaux, now: Date): Sequence | 
   return s.statut === "en_cours" && s.canal === "email" ? etapeFaite(s, c, now) : null;
 }
 
+// ── Mail vu après coup (relève des mails envoyés : gmail-reconcile) ─────────
+
+/** Une relance partie jusqu'à 2 jours avant sa date compte pour son étape (week-end, jour férié). */
+export const AVANCE_JOURS = 2;
+/** Séquence écrite moins de 10 minutes avant le mail : déjà à jour (écart d'horloge avec Gmail). */
+export const MARGE_MAJ_MS = 10 * 60_000;
+
+/** Jour de Paris (AAAA-MM-JJ) d'un instant : les dates de la séquence sont des jours de Paris. */
+export function jourParis(ms: number): string {
+  return new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+}
+
+/**
+ * Un mail ENVOYÉ à ce contact, vu après coup (relève gmail-reconcile, ou mail noté par l'app),
+ * compte-t-il pour la prochaine étape ? Oui seulement si :
+ *   - la séquence est en cours et attend un mail ;
+ *   - elle n'a pas été écrite depuis ce mail (`maj`) : sinon Alfred (suiviApresEnvoi de
+ *     ttp-mcp/prospection.ts, qui écrit `maj` juste après l'envoi), la file d'envoi ou un passage
+ *     précédent de la relève l'ont déjà fait avancer, et on ne double pas ;
+ *   - le mail part au plus AVANCE_JOURS avant la date prévue : un mail plus ancien (le premier
+ *     mail lui-même, un échange sans rapport) n'est pas la relance.
+ */
+export function mailCompte(s: Sequence, mailMs: number): boolean {
+  if (s.statut !== "en_cours" || s.canal !== "email" || !s.prochaine || !Number.isFinite(mailMs)) return false;
+  const maj = Date.parse(s.maj);
+  if (Number.isFinite(maj) && maj >= mailMs - MARGE_MAJ_MS) return false;
+  return jourParis(mailMs) >= addDays(s.prochaine, -AVANCE_JOURS);
+}
+
+/**
+ * Avance la séquence pour un mail vu après coup, ou null (rien à faire). L'heure du mail devient
+ * `maj` : relire le même mail (rejeu de la relève) ne fait plus rien.
+ */
+export function apresMailVu(s: Sequence, c: ContactCanaux, mailMs: number): Sequence | null {
+  return mailCompte(s, mailMs) ? apresMail(s, c, new Date(mailMs)) : null;
+}
+
 /** Arrêt (réponse, rebond, demande de retrait, ou à la main). */
 export function arreter(s: Sequence, raison: string, now: Date, reponse?: Reponse): Sequence {
   return { ...s, etape: null, canal: null, prochaine: null, statut: "arretee", raison, reponse: reponse ?? s.reponse, maj: now.toISOString() };

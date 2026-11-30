@@ -12,7 +12,7 @@ import {
   SelectField,
 } from "@/components/ui/form";
 import { ActionMenu } from "@/components/ui/action-menu";
-import { ArrowRight, Handshake, Pencil, Trash2, PanelsTopLeft, Columns3, ChevronLeft, Mail } from "@/components/icons";
+import { ArrowRight, Handshake, Pencil, Trash2, PanelsTopLeft, Columns3, ChevronLeft, Mail, Clock } from "@/components/icons";
 import { CreatorPickerField } from "@/components/ui/creator-picker";
 import { todayParis, useBlockedCreators, useExclusivites } from "@/lib/useExclusivites";
 import { conflictsFor } from "../../supabase/functions/_shared/exclusivites.ts";
@@ -20,8 +20,16 @@ import { useCreators } from "@/lib/useCreators";
 import { cachetOf, collabFromProspect, type Proposal } from "@/lib/prospectProposal";
 import { markProspectSigned, proposalColumnsReady, prospectCollabId } from "@/lib/prospectsDb";
 import { openCollab } from "@/lib/collabLinksDb";
-import { fmtDay } from "@/lib/dates";
+import { fmtAgoDays, fmtAgoSince, fmtDay } from "@/lib/dates";
 import { titleCase } from "@/lib/utils";
+import { FilterPanel } from "@/components/ui/filter-panel";
+import { HelpTip } from "@/components/ui/help-tip";
+import { TONE_SOFT, TONE_TEXT } from "@/lib/statusTone";
+import {
+  IMMOBILE_JOURS, cleMarque, clientesQuiDorment, dernierMouvement, joursImmobile, plusAnciennesDabord,
+  quelMouvement, updatedAtAbsente, type MarqueDormante,
+} from "@/lib/prospectMouvement";
+import type { CollabIn } from "../../supabase/functions/_shared/marquesDormantes.ts";
 import { useEffect, useState, type ReactNode } from "react";
 import { useStickyState } from "@/lib/useStickyState";
 import { StatsBento } from "@/components/ui/stats-bento";
@@ -85,6 +93,13 @@ const DOT_CLASS: Record<NonNullable<Row["tone"]>, string> = {
 
 const STAGE_OPTIONS = STAGE_ORDER.map((s) => ({ value: s, label: stageLabel(s) }));
 
+// Onglet « Clientes qui dorment » de la barre des étapes : la liste d'Alfred (marques_dormantes),
+// pas une étape du pipeline.
+const DORMANTES = "__dormantes__";
+const chipLabel = (s: string) => (s === DORMANTES ? "Clientes qui dorment" : stageLabel(s));
+
+type ContactRow = { id: string; brand: string | null; person: string | null; email: string | null; touches?: unknown; last_contacted?: string | null };
+
 /**
  * `embedded` : onglet « Négociations » de la page Collabs (classeur). Maître-détail par
  * défaut (Colonnes en option), compteurs en tête, « Écrire » au contact de la marque. La page
@@ -110,18 +125,32 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
   const [selId, setSelId] = useState<string | null>(null);
   const [phoneDetail, setPhoneDetail] = useState(false);
   const [mail, setMail] = useState<{ key: string; to: string; subject: string; body: string } | null>(null);
-  // Contacts des marques (fiche Contacts) : lien contact_id, sinon même nom de marque.
-  const [brandContacts, setBrandContacts] = useState<{ id: string; brand: string | null; person: string | null; email: string | null }[]>([]);
+  // Contacts des marques (fiche Contacts) : lien contact_id, sinon même nom de marque. Leur
+  // journal (touches, last_contacted) donne le dernier échange noté avec la marque.
+  const [brandContacts, setBrandContacts] = useState<ContactRow[]>([]);
   useEffect(() => {
-    if (!embedded) return;
     let alive = true;
-    void supabase.from("contacts").select("id, brand, person, email").then(({ data }) => {
-      if (alive && data) setBrandContacts(data as typeof brandContacts);
+    void supabase.from("contacts").select("id, brand, person, email, touches, last_contacted").then(({ data }) => {
+      if (alive && data) setBrandContacts(data as ContactRow[]);
     });
     return () => {
       alive = false;
     };
-  }, [embedded]);
+  }, []);
+  // Collabs (marque, créateur, étape, statut, dates) : pour « Clientes qui dorment », la règle
+  // d'Alfred. Lecture ratée : l'onglet ne s'affiche pas.
+  const [collabsLite, setCollabsLite] = useState<CollabIn[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void supabase.from("collabs").select("brand, creator, step, status, updated_at, created_at").limit(5000).then(({ data, error }) => {
+      if (alive && !error && data) setCollabsLite(data as CollabIn[]);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  // Ordre des marques : celui du pipeline, ou le dernier mouvement le plus ancien d'abord.
+  const [ordre, setOrdre] = useStickyState<"pipeline" | "anciennes">("collabs:nego-ordre", ["pipeline", "anciennes"], "pipeline");
   // Chiffres Instagram de la marque (fiche contact du même nom, mis à jour par ig-sync).
   const [igByBrand] = useIgColumn<IgBrand>("contacts", "brand");
 
@@ -173,23 +202,26 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
 
   useEffect(() => {
     let active = true;
-    void proposalColumnsReady().then((full) => supabase
-      .from("prospects")
-      .select(full ? "id, brand, contact, value, stage, tone, sort_order, creator, deliverables, proposal, contact_id, collab_id" : "id, brand, contact, value, stage, tone, sort_order")
-      .order("sort_order")
-      .then(({ data, error }) => {
-        if (!active) return;
-        // Échec d'un rafraîchissement : on garde la liste déjà affichée (jamais vidée)
-        if (error) {
-          setError(true);
-          setRows((r) => r ?? []);
-          return;
-        }
-        const list = (data as unknown as Row[]) ?? [];
-        setCache("prospects", list);
-        setRows(list);
-        setError(false); // un chargement réussi efface l'erreur précédente
-      }));
+    void (async () => {
+      const full = await proposalColumnsReady();
+      const cols = full ? "id, brand, contact, value, stage, tone, sort_order, creator, deliverables, proposal, contact_id, collab_id" : "id, brand, contact, value, stage, tone, sort_order";
+      const load = (c: string) => supabase.from("prospects").select(c).order("sort_order");
+      // Date du dernier changement (SQL 2026-11-27) ; colonne absente : on recharge sans elle.
+      let res = await load(`${cols}, updated_at`);
+      if (updatedAtAbsente(res.error)) res = await load(cols);
+      const { data, error } = res;
+      if (!active) return;
+      // Échec d'un rafraîchissement : on garde la liste déjà affichée (jamais vidée)
+      if (error) {
+        setError(true);
+        setRows((r) => r ?? []);
+        return;
+      }
+      const list = (data as unknown as Row[]) ?? [];
+      setCache("prospects", list);
+      setRows(list);
+      setError(false); // un chargement réussi efface l'erreur précédente
+    })();
     return () => {
       active = false;
     };
@@ -214,7 +246,9 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
   // Modification (marque, contact, valeur, étape) : optimiste avec retour arrière si échec.
   const saveEdit = async (id: string, patch: Partial<Row>) => {
     const before = rows ?? [];
-    setRows(before.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+    // La base repose updated_at à l'écriture : la ligne n'est plus « immobile » tout de suite.
+    const now = new Date().toISOString();
+    setRows(before.map((r) => (r.id === id ? { ...r, ...patch, ...(r.updated_at !== undefined ? { updated_at: now } : {}) } : r)));
     if (await dbUpdate("prospects", id, patch)) return true;
     setRows(before);
     toast("Erreur, réessaie");
@@ -256,12 +290,30 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
   // Erreur affichée seulement s'il n'y a rien à montrer
   const showError = error && !rows?.length;
 
+  // Dernier mouvement de chaque marque (échange noté ou changement de la ligne) et pistes
+  // ouvertes immobiles depuis IMMOBILE_JOURS (src/lib/prospectMouvement.ts).
+  const nowMs = Date.now();
+  const mouvementOf = (r: Row) => dernierMouvement(r, brandContacts);
+  const immobileOf = (r: Row) => joursImmobile(r, brandContacts, nowMs);
+  const immobiles = rows ? rows.filter((r) => immobileOf(r) !== null).length : 0;
+
   const header = (
     <PageHeaderRow>
-      <div className="text-sm text-muted-foreground">
-        {rows === null || showError
-          ? null
-          : `${rows.length} marque${rows.length > 1 ? "s" : ""} en cours`}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
+        {rows === null || showError ? null : (
+          <>
+            <span>{`${rows.length} marque${rows.length > 1 ? "s" : ""} en cours`}</span>
+            {immobiles > 0 && (
+              <>
+                <span className={TONE_TEXT.wait}>{`· ${immobiles} immobile${immobiles > 1 ? "s" : ""} depuis ${IMMOBILE_JOURS} j ou +`}</span>
+                <HelpTip title="Marques immobiles">
+                  <p>Une piste ouverte (ni signée, ni perdue) sans aucun mouvement depuis {IMMOBILE_JOURS} jours : ni échange noté avec la marque (journal de sa fiche contact, mails envoyés), ni changement de sa ligne ici.</p>
+                  <p>« Les plus anciennes d'abord », dans Filtres, les met en tête.</p>
+                </HelpTip>
+              </>
+            )}
+          </>
+        )}
       </div>
       <AddButton label={embedded ? "Négociation" : "Prospect"} onClick={() => { resetForm(); setFormOpen(true); }} />
     </PageHeaderRow>
@@ -342,37 +394,71 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
   // Stages présents dans les données, dans l'ordre canonique du pipeline puis
   // toute étape hors liste (pour les chips de filtre).
   const presentStages = new Set(rows.map((row) => stageKey(row.stage)));
+  // Clientes qui dorment : la liste d'Alfred (marques_dormantes), onglet affiché s'il y en a.
+  const dormantes: MarqueDormante[] = collabsLite ? clientesQuiDorment(collabsLite, rows, brandContacts, todayParis()) : [];
   const stageChips = [
     "Tous",
     ...STAGE_ORDER.filter((s) => presentStages.has(s)),
     ...[...presentStages].filter((s) => !STAGE_ORDER.includes(s)),
+    ...(dormantes.length ? [DORMANTES] : []),
   ];
   // Étape filtrée disparue (dernière ligne déplacée/supprimée) → on retombe sur « Tous ».
   const effStage = stageChips.includes(stageFilter) ? stageFilter : "Tous";
+  const dormantMode = effStage === DORMANTES;
 
-  const stageBar = (
+  const stageTabs = (
     <Tabs
-      className="mb-4"
       label="Filtrer par étape"
-      items={stageChips.map((chip) => ({ value: chip, label: stageLabel(chip) }))}
+      items={stageChips.map((chip) => ({ value: chip, label: chipLabel(chip), ...(chip === DORMANTES ? { count: dormantes.length } : {}) }))}
       value={effStage}
       onValueChange={setStageFilter}
     />
   );
+  const layoutTabs = embedded ? (
+    <Tabs
+      size="sm"
+      label="Affichage des négociations"
+      value={layout}
+      onValueChange={(v) => setLayout(v as "detail" | "colonnes")}
+      items={[
+        { value: "detail", label: "Détail", icon: <PanelsTopLeft className="h-3.5 w-3.5" />, hideLabel: "mobile" },
+        { value: "colonnes", label: "Colonnes", icon: <Columns3 className="h-3.5 w-3.5" />, hideLabel: "mobile" },
+      ]}
+    />
+  ) : undefined;
+  const toolbar = (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      {stageTabs}
+      <FilterPanel
+        activeCount={ordre === "anciennes" ? 1 : 0}
+        onClear={() => setOrdre("pipeline")}
+        groups={[{
+          id: "ordre",
+          label: "Ordre",
+          value: ordre,
+          onChange: (v) => setOrdre(v === "anciennes" ? "anciennes" : "pipeline"),
+          options: [{ value: "pipeline", label: "Pipeline" }, { value: "anciennes", label: "Les plus anciennes d'abord" }],
+        }]}
+        right={layoutTabs}
+      />
+    </div>
+  );
 
-  const filtered = rows.filter(
+  const matched = rows.filter(
     (row) =>
       matchQuery(query, row.brand, row.contact, row.stage) &&
       (effStage === "Tous" || stageKey(row.stage) === effStage),
   );
+  // « Les plus anciennes d'abord » : dernier mouvement le plus ancien en tête de chaque étape.
+  const filtered = ordre === "anciennes" ? plusAnciennesDabord(matched, (r) => mouvementOf(r)?.date) : matched;
 
-  if (query.trim() && filtered.length === 0) {
+  if (!dormantMode && query.trim() && filtered.length === 0) {
     return (
       <div>
         {header}
         {form}
         {convertForm}
-        {stageBar}
+        {toolbar}
         <div className="rounded-2xl border border-border bg-surface shadow-sm">
           <div className="px-4 py-8 text-center text-sm text-muted-foreground">
             Aucun résultat pour « {query} »
@@ -414,22 +500,20 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
     return named ?? same.find((c) => c.person && c.person !== "—") ?? same[0];
   };
   const photoOf = (name?: string | null) => (name ? creators.find((c) => c.name.toLowerCase() === name.toLowerCase())?.photo_url ?? null : null);
-
-  const toolbar = embedded ? (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-      <Tabs label="Filtrer par étape" items={stageChips.map((chip) => ({ value: chip, label: stageLabel(chip) }))} value={effStage} onValueChange={setStageFilter} />
-      <Tabs
-        size="sm"
-        label="Affichage des négociations"
-        value={layout}
-        onValueChange={(v) => setLayout(v as "detail" | "colonnes")}
-        items={[
-          { value: "detail", label: "Détail", icon: <PanelsTopLeft className="h-3.5 w-3.5" />, hideLabel: "mobile" },
-          { value: "colonnes", label: "Colonnes", icon: <Columns3 className="h-3.5 w-3.5" />, hideLabel: "mobile" },
-        ]}
-      />
-    </div>
-  ) : stageBar;
+  /** Badge « Immobile depuis X j » : ce que dit la date, au survol (échange noté ou fiche modifiée). */
+  const immobileBadge = (r: Row, className?: string) => {
+    const d = immobileOf(r);
+    const m = d !== null ? mouvementOf(r) : null;
+    if (d === null || !m) return null;
+    return (
+      <span
+        className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold", TONE_SOFT.wait, className)}
+        title={`${quelMouvement(m)} le ${fmtDay(m.date)}${m.source === "fiche" ? ", aucun échange noté depuis" : ""}`}
+      >
+        <Clock className="h-3 w-3" /> Immobile depuis {fmtAgoDays(d)}
+      </span>
+    );
+  };
 
   const bento = embedded ? (() => {
     const c = negotiationCounts(rows);
@@ -444,6 +528,69 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
       />
     );
   })() : null;
+
+  // « Clientes qui dorment » : la liste d'Alfred, avec « Écrire » au contact de la marque.
+  if (dormantMode) {
+    const visibles = dormantes.filter((d) => matchQuery(query, d.marque, ...d.createurs));
+    const liste = ordre === "anciennes" ? [...visibles].sort((a, b) => a.derniere.localeCompare(b.derniere)) : visibles;
+    const contactDeMarque = (marque: string) => {
+      const k = cleMarque(marque);
+      const same = brandContacts.filter((c) => c.email && cleMarque(c.brand) === k);
+      return same.find((c) => c.person && c.person !== "—") ?? same[0];
+    };
+    return (
+      <div>
+        {header}
+        {form}
+        {convertForm}
+        {bento}
+        {toolbar}
+        <div className="mb-2 flex items-center gap-1.5 px-1 text-[12px] font-medium text-muted-foreground">
+          Sans collab depuis 4 mois ou plus
+          <HelpTip title="Clientes qui dorment">
+            <p>Les marques qui ont déjà fait une vraie collab (publiée au moins) et plus rien depuis 4 mois. Exclues : une collab en cours, une négociation ouverte, un échange noté depuis moins de 30 jours.</p>
+            <p>C'est la même liste qu'Alfred : à relancer avec les nouveaux chiffres du créateur et le bilan de la dernière collab.</p>
+          </HelpTip>
+        </div>
+        {liste.length === 0 ? (
+          <div className="rounded-2xl border border-border bg-surface px-4 py-8 text-center text-sm text-muted-foreground">
+            {query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune"}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-0.5 rounded-[22px] bg-surface p-3">
+            {liste.map((d) => {
+              const ct = contactDeMarque(d.marque);
+              return (
+                <div key={d.marque} className="flex min-h-11 items-center gap-3 rounded-[14px] px-2.5 py-2">
+                  <BrandTile brand={d.marque} email={ct?.email} creator={d.createurs[0]} photoUrl={photoOf(d.createurs[0])} />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[14px] font-semibold text-foreground">{d.marque}</div>
+                    <div className="truncate text-[12px] text-muted-foreground">
+                      {[
+                        `${d.collabs} collab${d.collabs > 1 ? "s" : ""}`,
+                        d.createurs.map((n) => titleCase(n)).join(", "),
+                        `dernière il y a ${fmtAgoSince(d.derniere, nowMs)}`,
+                      ].filter(Boolean).join(" · ")}
+                    </div>
+                  </div>
+                  {ct?.email && (
+                    <button
+                      type="button"
+                      onClick={() => setMail({ key: `dort:${d.marque}`, to: ct.email as string, subject: d.marque, body: "" })}
+                      className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-field px-4 text-[14px] font-semibold text-foreground transition-colors hover:bg-rowhover"
+                    >
+                      <Mail className="h-4 w-4" /> Écrire
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <NewMailDialog open={!!mail} floating defaultBox="partnerships" prefill={mail} onClose={() => setMail(null)} />
+      </div>
+    );
+  }
 
   if (detailMode) {
     const sel = filtered.find((r) => r.id === selId) ?? filtered[0];
@@ -466,7 +613,11 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
               row={(r, on) => ({
                 tile: <BrandTile brand={r.brand} email={contactOf(r)?.email} creator={r.creator} photoUrl={photoOf(r.creator)} onAccent={on} />,
                 title: `${r.brand}${r.creator ? ` × ${firstNameOf(r.creator)}` : ""}`,
-                sub: [excluOf(r.creator, r.brand) ?? "", r.deliverables ?? "", r.proposal ? priceRange(r.proposal.min, r.proposal.max, false) : r.value && r.value !== "—" ? r.value : ""].filter(Boolean).slice(0, 2).join(" · "),
+                sub: (() => {
+                  const d = immobileOf(r);
+                  const imm = d !== null ? `Immobile depuis ${fmtAgoDays(d)}` : "";
+                  return [imm, excluOf(r.creator, r.brand) ?? "", r.deliverables ?? "", r.proposal ? priceRange(r.proposal.min, r.proposal.max, false) : r.value && r.value !== "—" ? r.value : ""].filter(Boolean).slice(0, imm ? 3 : 2).join(" · ");
+                })(),
               })}
             />
           </div>
@@ -488,6 +639,13 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                   ["Proposition", sel.proposal ? `${priceRange(sel.proposal.min, sel.proposal.max)} · cible ${formatEuro(sel.proposal.target)}` : sel.value && sel.value !== "—" ? sel.value : "—"],
                   ["Contact", ct ? [ct.person, ct.email].filter(Boolean).join(" · ") || "—" : sel.contact || "—"],
                   ["Proposée le", sel.proposal?.at ? fmtDay(sel.proposal.at) : "—"],
+                  ["Dernier mouvement", (() => {
+                    // Le libellé dit ce que date la ligne : un échange noté, ou seulement la fiche modifiée.
+                    const m = mouvementOf(sel);
+                    if (!m) return "—";
+                    const txt = `${quelMouvement(m)} le ${fmtDay(m.date)} · ${fmtAgoSince(m.date, nowMs)}`;
+                    return immobileOf(sel) !== null ? <span className={TONE_TEXT.wait}>{txt}</span> : txt;
+                  })()],
                 ];
                 return (
                   <div className="flex flex-col gap-4 rounded-[22px] bg-surface p-4 sm:p-5">
@@ -632,6 +790,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                         {card.contact}
                       </p>
                     )}
+                    {immobileBadge(card, "mt-1.5 ml-[15px]")}
                     <BrandIgInline ig={igByBrand[card.brand.trim().toLowerCase()]} className="mt-0.5 block truncate pl-[15px] text-[11px] text-faint empty:hidden" />
                     {(card.creator || card.deliverables) && (
                       <p className="mt-1.5 truncate pl-[15px] text-[11px] text-muted-foreground" title={[card.creator ? titleCase(card.creator) : "", card.deliverables ?? ""].filter(Boolean).join(" · ")}>

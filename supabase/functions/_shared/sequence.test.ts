@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aRelancer, adresseEnRebond, apresMail, arreter, demarrerSequence, estReponseAuto, etapeFaite, etapesPour, lireSequence, tacheVisio } from "./sequence.ts";
+import { aRelancer, adresseEnRebond, apresMail, apresMailVu, arreter, demarrerSequence, estReponseAuto, etapeFaite, etapesPour, jourParis, lireSequence, mailCompte, tacheVisio } from "./sequence.ts";
 
 const NOW = new Date("2026-11-20T10:00:00Z");
 const tout = { linkedin: "https://linkedin.com/in/x", instagram: "@marque", phone: "+33600000000" };
@@ -53,6 +53,46 @@ describe("aRelancer", () => {
   it("filtre par canal et par étape", () => {
     expect(aRelancer([b, a], "2026-11-21", { canal: "email" }).map((r) => r.id)).toEqual(["a", "b"]);
     expect(aRelancer([b, a], "2026-11-21", { etape: "J+5" }).map((r) => r.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("mail vu après coup (gmail-reconcile)", () => {
+  const ms = (iso: string) => Date.parse(iso);
+  const s = demarrerSequence({}, "2026-11-20", NOW); // J+5 le 25, maj = NOW
+  it("le premier mail lui-même et un mail sans rapport juste après ne comptent pas", () => {
+    expect(mailCompte(s, ms("2026-11-20T09:59:00Z"))).toBe(false);
+    expect(mailCompte(s, ms("2026-11-21T15:00:00Z"))).toBe(false);
+  });
+  it("une relance partie jusqu'à 2 jours avant sa date compte, en jour de Paris", () => {
+    expect(mailCompte(s, ms("2026-11-22T22:30:00Z"))).toBe(false); // 22 nov. à Paris
+    expect(mailCompte(s, ms("2026-11-22T23:30:00Z"))).toBe(true); // déjà le 23 à Paris
+    expect(jourParis(ms("2026-11-22T23:30:00Z"))).toBe("2026-11-23");
+  });
+  it("avance une seule fois : rejouer le même mail, ou un deuxième mail le même jour, ne fait rien", () => {
+    const mail = ms("2026-11-25T10:00:00Z");
+    const s2 = apresMailVu(s, {}, mail)!;
+    expect(s2).toMatchObject({ faites: ["J0", "J+5"], etape: "J+12", prochaine: "2026-12-02", maj: "2026-11-25T10:00:00.000Z" });
+    expect(apresMailVu(s2, {}, mail)).toBeNull();
+    expect(apresMailVu(s2, {}, ms("2026-11-25T16:00:00Z"))).toBeNull();
+  });
+  it("déjà avancée par Alfred juste après l'envoi : pas de double avance, même en retard ou avec une horloge décalée", () => {
+    const alfred = apresMail(s, {}, new Date("2026-11-25T10:00:02Z"))!;
+    expect(apresMailVu(alfred, {}, ms("2026-11-25T10:00:00Z"))).toBeNull();
+    expect(apresMailVu(alfred, {}, ms("2026-11-25T10:00:30Z"))).toBeNull();
+    const tard = apresMail(s, {}, new Date("2026-11-30T09:00:05Z"))!; // J+5 parti le 30, J+12 prévu le 2
+    expect(apresMailVu(tard, {}, ms("2026-11-30T09:00:00Z"))).toBeNull();
+  });
+  it("rattrapage : J+5 puis J+12 relus dans le même passage, la séquence finit", () => {
+    const s2 = apresMailVu(s, {}, ms("2026-11-25T10:00:00Z"))!;
+    expect(apresMailVu(s2, {}, ms("2026-12-02T09:00:00Z"))).toMatchObject({ statut: "finie", faites: ["J0", "J+5", "J+12"] });
+  });
+  it("arrêtée, ou étape qui n'est pas un mail : rien", () => {
+    expect(apresMailVu(arreter(s, "réponse", NOW), {}, ms("2026-11-26T10:00:00Z"))).toBeNull();
+    expect(mailCompte({ ...s, canal: "linkedin" }, ms("2026-11-26T10:00:00Z"))).toBe(false);
+  });
+  it("sans date de mise à jour, seule la date prévue décide", () => {
+    expect(mailCompte({ ...s, maj: "" }, ms("2026-11-24T10:00:00Z"))).toBe(true);
+    expect(mailCompte({ ...s, maj: "" }, ms("2026-11-20T10:00:00Z"))).toBe(false);
   });
 });
 

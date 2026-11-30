@@ -1,11 +1,11 @@
-import { fmtAgoSince, fmtDay } from "@/lib/dates";
+import { fmtAgoDays, fmtAgoSince, fmtDay } from "@/lib/dates";
 import { useStickyState } from "@/lib/useStickyState";
 import { supabase } from "@/lib/supabase";
 import { cn, initials, titleCase } from "@/lib/utils";
 import { MailAvatar } from "@/components/mail-avatar";
 import { brandDomainFrom } from "@/lib/mailAvatar";
 import {
-  MessageCircle, Mail, Phone, AtSign, Check, Clock, Send, ScrollText, ChevronDown, UserRound,
+  MessageCircle, Mail, Phone, AtSign, Check, Clock, Send, ScrollText, ChevronDown, UserRound, CalendarClock, Sparkles,
 } from "@/components/icons";
 import { useEffect, useState } from "react";
 import { toast } from "@/components/ui/toast";
@@ -22,6 +22,12 @@ import { getCache, setCache } from "@/lib/viewCache";
 import { useAppState, type AppState } from "@/lib/appState";
 import { MailComposer, type ComposerContact } from "@/components/mail-composer";
 import { updateTouches, applyTouchChange, type TouchChange } from "@/lib/touchesDb";
+import { HelpTip } from "@/components/ui/help-tip";
+import { haptic } from "@/lib/haptics";
+import { TONE_SOFT } from "@/lib/statusTone";
+import { claudeUrl } from "@/lib/mailThreadContext";
+import { etapeLabel, promptRelance, sequencesDuJour, type RelanceDue } from "@/lib/sequencesDuJour";
+import { jourParis } from "../../supabase/functions/_shared/sequence.ts";
 import {
   parseTouches, sortTouches, lastTouch, needsRelance, nextKind, lastActivityMs,
   buildTouchesPatch, derivedStatus, waLink, waHref, touchId, igHandle,
@@ -51,7 +57,12 @@ type Row = {
   creator?: string | null;
   last_contacted?: string | null;
   touches?: unknown;
+  // Séquence de prospection et adresse vérifiée (SQL 2026-11-20-sequences-contacts ; absentes avant).
+  sequence?: unknown;
+  email_check?: unknown;
 };
+
+type View = "all" | "sequences" | "relance" | "jamais" | "encours";
 
 const TONE_CLS: Record<DerivedTone, string> = {
   never: "bg-rowhover text-muted-foreground",
@@ -71,7 +82,7 @@ export function WhatsappView() {
   const [journalOpen, setJournalOpen] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
   const [composeFor, setComposeFor] = useState<Row | null>(null);
-  const [view, setView] = useStickyState("a-contacter:file", ["all", "relance", "jamais", "encours"] as const, "all");
+  const [view, setView] = useStickyState("a-contacter:file", ["all", "sequences", "relance", "jamais", "encours"] as const, "all");
   const [tagFilter, setTagFilter] = useState("__all__");
   const { query } = useSearch();
   const live = useLiveKey();
@@ -167,13 +178,19 @@ export function WhatsappView() {
   };
   const all = pool.map(enrich);
 
+  // Séquences de prospection (J+5, J+12) dues aujourd'hui ou en retard : mêmes règles qu'Alfred
+  // (src/lib/sequencesDuJour.ts). Sans la colonne `sequence`, la liste est vide et la file cachée.
+  const seqDues = sequencesDuJour(pool, jourParis(Date.now()));
+  const seqAFaire = seqDues.filter((x) => !x.partie).length;
+  const showSeqTab = seqDues.length > 0 || view === "sequences";
+
   const aRelancer = all
     .filter((x) => needsRelance(x.list, x.r.last_contacted, relanceDays))
     .sort((a, b) => a.lastMs - b.lastMs); // le plus ancien d'abord
   const jamais = all.filter((x) => x.status.tone === "never" && (waLink(x.r.phone) || x.r.email));
   const enCours = all.filter((x) => x.lastMs > 0 && !needsRelance(x.list, x.r.last_contacted, relanceDays));
   // « Tous » = contacts réellement affichés dans les sections (dédoublonnés), pour des compteurs cohérents.
-  const shownCount = new Set([...aRelancer, ...jamais, ...enCours].map((x) => x.r.id)).size;
+  const shownCount = new Set([...seqDues, ...aRelancer, ...jamais, ...enCours].map((x) => x.r.id)).size;
   // Jamais contactés mais sans téléphone ni email : absents de la section « Jamais contactés ».
   const jamaisSansCoord = all.filter((x) => x.status.tone === "never" && !(waLink(x.r.phone) || x.r.email)).length;
 
@@ -276,6 +293,76 @@ export function WhatsappView() {
     );
   };
 
+  // « Préparer » : Claude (connecteur) écrit la relance en brouillon dans le fil du premier mail.
+  // Onglet ouvert DANS le clic (iPhone bloque un window.open après un await).
+  const prepare = (x: RelanceDue<Row>) => {
+    const prompt = promptRelance(x.r, x.seq);
+    const { url, full } = claudeUrl(prompt);
+    if (!full) void navigator.clipboard?.writeText(prompt).catch(() => {});
+    window.open(url, "_blank", "noopener");
+    haptic("succes");
+    toast("Demande ouverte dans Claude : le brouillon arrivera dans Gmail");
+  };
+
+  const SequenceRow = ({ x }: { x: RelanceDue<Row> }) => (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 transition-colors hover:bg-rowhover sm:flex-nowrap sm:gap-y-0">
+      <MailAvatar
+        name={x.r.person !== "—" ? x.r.person : x.r.brand}
+        email={x.r.email}
+        brand={x.r.brand}
+        brandDomain={brandDomainFrom(rows ?? [], x.r.brand)}
+        className="h-9 w-9 rounded-[9px]"
+        fallback={initials(x.r.person !== "—" ? x.r.person : x.r.brand)}
+        fallbackClassName="bg-panel text-[11px] font-bold text-foreground"
+      />
+      <div className="min-w-0 flex-1 basis-[calc(100%-48px)] sm:basis-auto">
+        <div className="truncate text-[13px] font-semibold text-foreground">{x.r.brand}</div>
+        <div className="mt-0.5 truncate text-[11px] text-faint">
+          {[
+            etapeLabel(x.seq.etape),
+            x.partie ? "mail parti" : x.retard > 0 ? `en retard de ${fmtAgoDays(x.retard)}` : "aujourd'hui",
+            x.seq.createur ? titleCase(x.seq.createur) : "",
+          ].filter(Boolean).join(" · ")}
+        </div>
+      </div>
+      <div className="flex w-full items-center gap-1.5 pl-12 sm:w-auto sm:shrink-0 sm:justify-end sm:pl-0">
+        {x.partie ? (
+          <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-medium", TONE_SOFT.progress)}>Envoyé</span>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => prepare(x)}
+              title="Claude écrit la relance en brouillon dans Gmail, rien n'est envoyé"
+              className="inline-flex h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 lg:h-9"
+            >
+              <Sparkles className="h-4 w-4" /> Préparer
+            </button>
+            {x.r.email && (
+              <button
+                type="button"
+                onClick={() => act(x.r, "email")}
+                aria-label="Écrire depuis un modèle"
+                title="Écrire depuis un modèle (relance)"
+                className="grid h-11 w-11 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground lg:h-9 lg:w-9"
+              >
+                <Mail className="h-4 w-4" />
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+
+  const fileOptions = [
+    { value: "all", label: "Tous", count: shownCount },
+    ...(showSeqTab ? [{ value: "sequences", label: "Séquences", count: seqAFaire }] : []),
+    { value: "relance", label: "À relancer", count: aRelancer.length },
+    { value: "jamais", label: "Jamais contactés", count: jamais.length },
+    { value: "encours", label: "En cours", count: enCours.length },
+  ];
+
   const composerContact: ComposerContact | null = composeFor
     ? {
         email: composeFor.email,
@@ -325,13 +412,8 @@ export function WhatsappView() {
           className="mb-4"
           label="Choisir la file à afficher"
           value={view}
-          onChange={(v) => setView(v as "all" | "relance" | "jamais" | "encours")}
-          options={[
-            { value: "all", label: "Tous", count: shownCount },
-            { value: "relance", label: "À relancer", count: aRelancer.length },
-            { value: "jamais", label: "Jamais contactés", count: jamais.length },
-            { value: "encours", label: "En cours", count: enCours.length },
-          ]}
+          onChange={(v) => setView(v as View)}
+          options={fileOptions}
           after={tagList.length > 0 ? (
             <FilterPanel
               activeCount={tagFilter !== "__all__" ? 1 : 0}
@@ -347,13 +429,8 @@ export function WhatsappView() {
           label="Choisir la file à afficher"
           wrap
           value={view}
-          onValueChange={(v) => setView(v as "all" | "relance" | "jamais" | "encours")}
-          items={[
-            { value: "all", label: "Tous", count: shownCount },
-            { value: "relance", label: "À relancer", count: aRelancer.length },
-            { value: "jamais", label: "Jamais contactés", count: jamais.length },
-            { value: "encours", label: "En cours", count: enCours.length },
-          ]}
+          onValueChange={(v) => setView(v as View)}
+          items={fileOptions}
         />
         {tagList.length > 0 && (
           <Tabs
@@ -374,6 +451,25 @@ export function WhatsappView() {
             ? `Aucun résultat pour « ${query} »`
             : "Aucune marque à contacter. Ajoute des contacts dans Contacts, ou trouve des marques dans Sourcing › Radar à marques."}
         </div>
+      )}
+
+      {/* 0) Séquences du jour : relances J+5 et J+12 dues ou en retard */}
+      {pool.length > 0 && ((view === "all" && seqDues.length > 0) || view === "sequences") && (
+        <section className="mb-5">
+          <div className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
+            <CalendarClock className="h-3 w-3" /> Séquences du jour ({seqAFaire})
+            <HelpTip title="Séquences du jour">
+              <p>Les relances J+5 et J+12 des séquences de prospection prévues aujourd'hui ou en retard, avec le créateur proposé.</p>
+              <p>« Préparer » demande à Claude d'écrire la relance en brouillon dans le fil du premier mail. Rien n'est envoyé.</p>
+              <p>Un mail parti à la marque, depuis l'app ou depuis Gmail, fait avancer sa séquence à la relève suivante (toutes les heures). En attendant, il est marqué « Envoyé ».</p>
+            </HelpTip>
+          </div>
+          {seqDues.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-[12px] text-faint">Aucune</div>
+          ) : (
+            <div className="overflow-hidden rounded-2xl border border-border bg-surface divide-y divide-border">{seqDues.map((x) => <SequenceRow key={x.r.id} x={x} />)}</div>
+          )}
+        </section>
       )}
 
       {/* 1) À relancer aujourd'hui */}
