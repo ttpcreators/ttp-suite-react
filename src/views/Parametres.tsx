@@ -61,6 +61,7 @@ export type NotifPrefs = {
   digestMonthly?: boolean; // résumé matin du 1er : récap CA du mois précédent
   digestWeekly?: boolean; // résumé du lundi : tâches & évènements de la semaine
   pushCarteVendredi?: boolean; // vendredi 17 h : push « Ce que l'agence a fait pour toi » à chaque créateur
+  pushRappelsCreateurs?: boolean; // 8 h : le rappel du matin de chaque créateur (au plus un, daily-digest)
   digestAfternoon?: boolean; // point de mi-journée (14h) : ce qu'il reste à traiter
   digestStats?: boolean; // rappel quotidien : données créateurs à mettre à jour ce mois
   emailReceivedBell?: boolean; // cloche : mail reçu sur la boîte agence
@@ -133,6 +134,7 @@ const ENTRIES: Entry[] = [
       { title: "Résumé du matin", keywords: ["8h", "évènements", "tâches", "briefs", "contrats", "factures", "rdv", "reversements", "anniversaires", "récap mensuel"] },
       { title: "Point de mi-journée", keywords: ["14h", "après-midi", "rappel"] },
       { title: "Résumé de la semaine", keywords: ["lundi", "semaine"] },
+      { title: "Rappels du matin aux créateurs", keywords: ["rappel", "créateurs", "rendu", "brief", "stats", "notification"] },
       { title: "Données créateurs à jour", keywords: ["stats", "roster", "mensuel", "abonnés"] },
       { title: "Sauvegarde mensuelle", keywords: ["sauvegarde", "backup", "csv", "export", "media kit", "crash"] },
       { title: "Rendez-vous (page publique)", keywords: ["rendez-vous", "rdv", "visio", "calendly", "réserver", "demi-journée", "agenda"] },
@@ -1604,6 +1606,9 @@ export function Parametres() {
             </Card>
             <Card title="Carte du vendredi" hint="Chaque vendredi à 17h, chaque créateur reçoit « Ce que l'agence a fait pour toi » : tâches faites qui lui sont visibles, étapes de collab, briefs et documents envoyés. Jamais de montant ni rien d'interne.">
               <PrefRow label="Notification aux créateurs" hint="La carte reste visible dans leur Accueil du vendredi au dimanche, même si la notification est coupée." checked={on(prefs.pushCarteVendredi)} onChange={(v) => setPref("pushCarteVendredi", v)} />
+            </Card>
+            <Card title="Rappels du matin aux créateurs" hint="Chaque matin à 8h, chaque créateur qui a activé les notifications reçoit au plus un rappel, le plus urgent : contenu à rendre aujourd'hui ou demain, stats à 7 jours, brief pas lu depuis 2 jours, stats du mois (du 1er au 3). Jamais de montant ni rien d'interne.">
+              <PrefRow label="Rappels aux créateurs" hint="Chaque créateur peut aussi les couper dans ses réglages." checked={on(prefs.pushRappelsCreateurs)} onChange={(v) => setPref("pushRappelsCreateurs", v)} />
             </Card>
             <Card title="Données créateurs à jour" hint="Chaque jour à 9h, tant que des créateurs ne sont pas cochés « à jour » pour le mois en cours (roster).">
               <PrefRow

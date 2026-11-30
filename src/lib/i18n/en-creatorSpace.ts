@@ -18,6 +18,10 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Réglages": "Settings",
   "Modifier les favoris": "Edit favorites",
   "Tes favoris s'affichent sur l'Accueil.": "Your favorites show on Home.",
+  // Réglages › « Rappels du matin » (src/components/rappels-matin.tsx).
+  "Rappels du matin": "Morning reminders",
+  "Chaque matin, au plus une notification : un contenu à rendre, tes stats à envoyer ou un brief à lire. Il faut que les notifications soient activées.":
+    "Every morning, at most one notification: content due, stats to send or a brief to read. Notifications must be turned on.",
   "Tout ce que l'agence a sur toi": "Everything your agency has on you",
   "Chargement de tes collabs": "Loading your collabs",
   "Pas de collab en cours.": "No collab in progress.",

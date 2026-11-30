@@ -4,6 +4,8 @@
 // Résumé matinal poussé sur les téléphones (Web Push). Appelé par pg_cron une
 // fois par jour. Calcule 4 catégories depuis les vraies données puis envoie
 // UNE notification groupée à chaque abonnement (table push_subscriptions).
+// Au même passage de 8 h : le rappel du matin de chaque créateur abonné (au plus un,
+// _shared/rappelsCreateurs.ts et rappelsCreateursDb.ts).
 //
 // AUTH : verify_jwt=false + on exige le CRON_SECRET (même secret que google-sync).
 // Secrets requis : VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, CRON_SECRET.
@@ -16,6 +18,7 @@ import { deepLinkUrl, loadAppBlob, makePayload, pushReady, sendTo, type Audience
 import type { PushKind } from "../_shared/pushPayload.ts";
 import { factureEnRetard } from "../_shared/factureRetard.ts";
 import { relancerFigees } from "../_shared/relanceFigeesDb.ts";
+import { apercuRappels, envoyerRappels, essaiRappel, nomEssaiValide } from "../_shared/rappelsCreateursDb.ts";
 
 const CRON_SECRET = Deno.env.get("CRON_SECRET") ?? "";
 
@@ -403,6 +406,20 @@ Deno.serve(async (req: Request) => {
     return jsonRes({ ok: true, test: true, ...r });
   }
 
+  // ─── RAPPELS DU MATIN AUX CRÉATEURS : essais (agence ou CRON_SECRET, à la main) ───
+  // { kind: "rappels" } : ce qui partirait ce matin, sans rien envoyer ;
+  // { kind: "rappels", essai: "ZZZ …" } : le rappel d'un compte de test, envoyé tout de suite.
+  // Le vrai passage est dans le résumé QUOTIDIEN ci-dessous (_shared/rappelsCreateursDb.ts).
+  if (body?.kind === "rappels") {
+    const essai = String((body as { essai?: string }).essai ?? "").trim();
+    const envoi = (nom: string, lang: "fr" | "en", msg: Msg) => pushToCreator(sb, nom, msg, lang);
+    if (essai) {
+      if (!nomEssaiValide(essai)) return jsonRes({ error: "essai_reserve_aux_comptes_zzz" }, 400);
+      return jsonRes({ ok: true, essai: true, today, ...(await essaiRappel(sb, today, essai, envoi)) });
+    }
+    return jsonRes({ ok: true, today, ...(await apercuRappels(sb, today)) });
+  }
+
   // ─── Résumé poussé (cron) : QUOTIDIEN 8h (défaut) · HEBDO lundi 8h (kind="weekly")
   //     · MI-JOURNÉE 14h (kind="afternoon") ───
   // Chaque cron tape à 2 heures UTC encadrant l'heure voulue ; on ne garde QUE le
@@ -502,6 +519,18 @@ Deno.serve(async (req: Request) => {
   //    collab avance (_shared/relanceFigees.ts). Indépendant des préférences de notification ;
   //    ne lève jamais, le résumé part même si elle échoue.
   const relance = await relancerFigees(sb, today);
+
+  // 0 bis) Rappels du matin aux créateurs (_shared/rappelsCreateurs.ts) : au plus un par créateur
+  //    abonné aux notifications, le plus urgent (contenu à rendre, stats à 7 jours, brief pas lu,
+  //    stats du mois). Seulement au vrai passage du cron (jamais sous `force` ni par un appel de
+  //    l'agence) : sans le journal du SQL 2026-11-30, c'est ce passage unique qui évite les
+  //    doublons. Réglage agence `notifPrefs.pushRappelsCreateurs` ; chaque créateur peut les
+  //    couper (creators.rappels_matin). Ne lève jamais, le résumé de l'agence part quand même.
+  const rappels = caller.role !== "cron" || force
+    ? { saute: "hors_passage_du_cron" }
+    : !prefOn(prefs, "pushRappelsCreateurs")
+      ? { saute: "pref_off" }
+      : await envoyerRappels(sb, today, (nom, lang, msg) => pushToCreator(sb, nom, msg, lang));
 
   // 1) Factures en retard : statut « retard », ou « attente » dont l'échéance est passée (même
   //    règle que Facturation et la cloche, _shared/factureRetard.ts ; constat W23).
@@ -624,10 +653,10 @@ Deno.serve(async (req: Request) => {
   if (monthlyLine && prefOn(prefs, "digestMonthly")) money.push(monthlyLine);
 
   const full = [...lines, ...money];
-  if (full.length === 0) return jsonRes({ ok: true, sent: 0, reason: "rien à signaler", today, relance });
+  if (full.length === 0) return jsonRes({ ok: true, sent: 0, reason: "rien à signaler", today, relance, rappels });
 
   const make = (body: string[]): Msg => ({ title: "Ta journée", body: body.join(" · "), url: "/", tag: `ttp-daily-${today}` });
   const rF = await sendToAll(sb, make(full), "founders");
   const rM = lines.length ? await sendToAll(sb, make(lines), "members") : { sent: 0 };
-  return jsonRes({ ok: true, founders: rF, members: rM, digest: full.join(" · "), today, relance });
+  return jsonRes({ ok: true, founders: rF, members: rM, digest: full.join(" · "), today, relance, rappels });
 });
