@@ -6,6 +6,7 @@ import { invoiceTotals, type InvoiceDetailLike } from "./invoice";
 import { DEFAULT_COMMISSION, rateFor } from "./commission";
 import { titleCase } from "./utils";
 import { joursDepuis, type GroupeDepots } from "../../supabase/functions/_shared/depots.ts";
+import type { PendingDeclaration } from "./compta";
 
 /*
  * « Aujourd'hui » : la liste d'actions de la journée, construite à partir des données
@@ -45,7 +46,7 @@ export type AujBrief = { id: string; brand: string | null; creator: string | nul
 /** Mails non lus par boîte (coup d'œil Gmail) ; null = inconnu (Google non relié, erreur). */
 export type MailUnread = { box: string; label: string; count: number }[] | null;
 
-export type ItemKind = "relance" | "event" | "todo" | "brief" | "mails" | "echeance" | "contrat" | "collab" | "stats" | "depot";
+export type ItemKind = "relance" | "event" | "todo" | "brief" | "mails" | "echeance" | "contrat" | "collab" | "stats" | "depot" | "declaration";
 export type SectionId = "argent" | "today" | "createurs" | "tomorrow" | "collabs" | "week" | "later";
 
 /** Échéance de contrat suivie (blob agence `contractDeadlines`, page Échéances). */
@@ -96,6 +97,8 @@ export type TodayItem = {
   staleCreators?: string[];
   /** Dépôts d'un créateur qui attendent l'agence (contenu, facture, stats). */
   depot?: GroupeDepots;
+  /** Déclaration URSSAF à faire (page Compta, fondateurs). */
+  declaration?: PendingDeclaration;
 };
 
 export type DoneEntry = { id: string; label: string; kind: "relance" | "todo" | "fait" };
@@ -103,7 +106,7 @@ export type DoneEntry = { id: string; label: string; kind: "relance" | "todo" | 
 export type TodaySection = { id: SectionId; title: string; right: string; items: TodayItem[] };
 
 /** Minutes par type d'action : des ordres de grandeur, volontairement simples. */
-export const MINUTES: Record<Exclude<ItemKind, "mails" | "stats">, number> = { relance: 2, todo: 3, event: 2, brief: 3, echeance: 2, contrat: 5, collab: 3, depot: 3 };
+export const MINUTES: Record<Exclude<ItemKind, "mails" | "stats">, number> = { relance: 2, todo: 3, event: 2, brief: 3, echeance: 2, contrat: 5, collab: 3, depot: 3, declaration: 10 };
 /** Tri des mails : environ 30 s par mail non lu, entre 2 et 20 min. */
 export const mailMinutes = (n: number) => Math.min(20, Math.max(2, Math.ceil(n / 2)));
 
@@ -499,7 +502,7 @@ const TALENT_KINDS: ItemKind[] = ["event", "todo", "brief", "contrat", "collab",
 /** Filtre « Tout / Argent / Talents / Boîte ». */
 export function filterItems(items: TodayItem[], f: TodayFilter): TodayItem[] {
   if (f === "tout") return items;
-  if (f === "argent") return items.filter((i) => i.kind === "relance" || i.kind === "echeance");
+  if (f === "argent") return items.filter((i) => i.kind === "relance" || i.kind === "echeance" || i.kind === "declaration");
   if (f === "boite") return items.filter((i) => i.kind === "mails");
   return items.filter((i) => TALENT_KINDS.includes(i.kind));
 }
@@ -545,8 +548,8 @@ export function summaryLine(items: TodayItem[]): string {
   return `${n} action${n > 1 ? "s" : ""} à traiter${parts.length > 1 ? ` (${parts.join(", ")})` : ""} · environ\u00a0${dur}`;
 }
 
-const KIND_SINGULAR: Record<ItemKind, string> = { relance: "relance", event: "rendez-vous", todo: "tâche", brief: "brief", mails: "boîte mail", echeance: "échéance", contrat: "contrat", collab: "collab", stats: "stats", depot: "dépôt" };
-const KIND_PLURAL: Record<ItemKind, string> = { relance: "relances", event: "rendez-vous", todo: "tâches", brief: "briefs", mails: "boîtes mail", echeance: "échéances", contrat: "contrats", collab: "collabs", stats: "stats", depot: "dépôts" };
+const KIND_SINGULAR: Record<ItemKind, string> = { relance: "relance", event: "rendez-vous", todo: "tâche", brief: "brief", mails: "boîte mail", echeance: "échéance", contrat: "contrat", collab: "collab", stats: "stats", depot: "dépôt", declaration: "déclaration" };
+const KIND_PLURAL: Record<ItemKind, string> = { relance: "relances", event: "rendez-vous", todo: "tâches", brief: "briefs", mails: "boîtes mail", echeance: "échéances", contrat: "contrats", collab: "collabs", stats: "stats", depot: "dépôts", declaration: "déclarations" };
 
 // ── Genre d'une ligne : l'icône dit de quoi on parle (24 nov. 2026) ─────────
 /** Genre affiché par l'icône de la ligne. Une tâche reprend le genre de ce qu'elle concerne. */
@@ -580,6 +583,7 @@ export function genreOf(it: Pick<TodayItem, "kind" | "title" | "todo" | "depot">
       return it.depot?.type === "facture" ? "facture" : it.depot?.type === "stats" ? "stats" : "collab";
     case "relance":
     case "echeance":
+    case "declaration":
       return "facture";
     case "mails":
       return "mail";
