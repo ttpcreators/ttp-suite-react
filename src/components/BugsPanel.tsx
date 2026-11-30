@@ -3,6 +3,7 @@ import { useStickyState } from "@/lib/useStickyState";
 import { useCallback, useEffect, useState } from "react";
 import { Bug, Check, ChevronDown, ChevronUp, Copy, RefreshCw } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
+import { signalBell } from "@/lib/bellRefresh";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
 import { Tabs } from "@/components/ui/animated-tabs";
@@ -76,6 +77,7 @@ export function BugsPanel() {
     const { error } = await supabase.from("error_log").update({ resolved_at: now }).in("id", ids);
     if (error) return toast(/resolved_at/.test(error.message) ? "Pas encore activé (mise à jour en attente)." : "Impossible de marquer résolu");
     setRows((l) => l?.map((r) => (ids.includes(r.id) ? { ...r, resolved_at: now } : r)) ?? l);
+    signalBell("error_log");
     toast("Bug marqué résolu ✓");
   };
   const copy = async (g: Group) => {

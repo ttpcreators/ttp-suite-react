@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { briefResumePrompt, hasResume, parseResume, RESUME_BLOCKS, type BriefResume, type ResumeKey } from "@/lib/briefResume";
 import { claudeUrl } from "@/lib/mailThreadContext";
 import { cn } from "@/lib/utils";
+import { usePageActive } from "@/lib/useLive";
 
 const ICONS: Record<ResumeKey, typeof Check> = { faire: Check, eviter: Ban, livrables: CalendarClock, mentions: AtSign };
 
@@ -74,8 +75,10 @@ export function useBriefResumeClaude(onResume: (id: string, r: BriefResume) => v
     toast("Résumé de Claude reçu ✓");
   }, [waiting]);
 
+  // Page gardée ouverte mais cachée (iPhone, onglet quitté) : on attend son retour pour regarder.
+  const pageActive = usePageActive();
   useEffect(() => {
-    if (!waiting) return;
+    if (!waiting || !pageActive) return;
     const onBack = () => { if (document.visibilityState === "visible") void check(); };
     document.addEventListener("visibilitychange", onBack);
     window.addEventListener("focus", onBack);
@@ -85,7 +88,7 @@ export function useBriefResumeClaude(onResume: (id: string, r: BriefResume) => v
       window.removeEventListener("focus", onBack);
       window.clearInterval(iv);
     };
-  }, [waiting, check]);
+  }, [waiting, check, pageActive]);
 
   const ask = (b: { id: string; brand: string; creator?: string | null; resume?: BriefResume | null }) => {
     const prompt = briefResumePrompt(b);
