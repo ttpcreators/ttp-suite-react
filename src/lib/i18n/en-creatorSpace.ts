@@ -576,7 +576,6 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Masquer pour aujourd'hui": "Hide for today",
   "Comment l'as-tu envoyé ?": "How did you send it?",
   "Colle le lien WeTransfer ou Drive": "Paste the WeTransfer or Drive link",
-  "Envoyer le lien": "Send the link",
   "Par mail": "By email",
   "Aperçu : rien n'est envoyé à l'agence.": "Preview: nothing is sent to the agency.",
   "Terminer": "Complete",

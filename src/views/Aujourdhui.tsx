@@ -686,8 +686,10 @@ export function Aujourdhui() {
 
   const filters = money ? TODAY_FILTERS : TODAY_FILTERS.filter((f) => f !== "argent");
   const [filter, setFilter] = useStickyState<TodayFilter>("aujourdhui:filtre", filters, "tout");
-  // « C'est fait » cache aussi une ligne d'anticipation (contrat, collab, échéance) pour la journée.
-  const all = useMemo(() => [...items, ...waiting, ...ahead.filter((it) => !isHandled(handled, it.id, todayISO))], [items, waiting, ahead, handled, todayISO]);
+  // « C'est fait » cache aussi une ligne d'anticipation (contrat, collab, échéance) pour la journée ;
+  // « + N à anticiper cette semaine » compte la même liste que l'affichage.
+  const aheadShown = useMemo(() => ahead.filter((it) => !isHandled(handled, it.id, todayISO)), [ahead, handled, todayISO]);
+  const all = useMemo(() => [...items, ...waiting, ...aheadShown], [items, waiting, aheadShown]);
   const visible = useMemo(() => filterItems(all, filter), [all, filter]);
   const sections = useMemo(() => sectionsOf(visible, now), [visible, now]);
   // « Cette semaine » et « À anticiper » : repliées par défaut quand elles sont longues.
@@ -1014,7 +1016,7 @@ export function Aujourdhui() {
   }
 
   const total = items.length + done.length;
-  const aheadLine = anticipationLine(ahead);
+  const aheadLine = anticipationLine(aheadShown);
   const morning = now.getHours() < 12;
   const inspector = selected ? (
     <Inspector

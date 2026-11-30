@@ -10,7 +10,7 @@ import type { RelanceInvoice, Reminders } from "./relance";
  *     Contacts, sinon un champ vide à remplir ;
  *   - une relance d'impayé n'est comptée (compteur `invoiceReminders`, qui choisit le ton
  *     de la suivante) qu'une fois le mail vraiment parti : après le délai d'annulation et
- *     la réponse de Gmail, ou après « Je l'ai envoyée » quand on passe par son app mail.
+ *     la réponse de Gmail, ou après « Confirmer l'envoi » quand on passe par son app mail.
  *     Un rappel avant l'échéance n'est jamais compté ;
  *   - une seule fenêtre à la fois, ouverte par `ouvrirRelanceFacture` (petit magasin sans
  *     React), et les pages qui affichent le compteur écoutent `ecouterRelanceNotee`.
@@ -66,7 +66,7 @@ export type IssueEnvoi = "envoye" | "confirme" | "annule" | "echec" | "ouvert";
 
 /**
  * La relance est-elle comptée ? Seulement une relance d'impayé vraiment partie : envoyée
- * par Gmail, ou confirmée « Je l'ai envoyée » après l'ouverture dans l'app mail.
+ * par Gmail, ou confirmée par « Confirmer l'envoi » après l'ouverture dans l'app mail.
  */
 export function compteLaRelance(genre: RelanceGenre, issue: IssueEnvoi): boolean {
   return genre === "relance" && (issue === "envoye" || issue === "confirme");

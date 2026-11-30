@@ -556,7 +556,7 @@ function ContentSentForm({ busy, onSend, onCancel }: { busy: boolean; onSend: (e
         disabled={busy || !raw.trim()}
         className="flex h-12 w-full items-center justify-center rounded-full bg-primary px-4 text-[15px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
       >
-        {t("Envoyer le lien")}
+        {t("Envoyer")}
       </button>
       <button type="button" disabled={busy} onClick={() => onSend({ via: "mail" })} className={cn(secondaryBtn, "w-full")}>
         <Mail className="h-4 w-4 shrink-0" /> <span className="whitespace-nowrap">{t("Par mail")}</span>

@@ -1,4 +1,6 @@
 import { normalizeLink } from "./collabPosts";
+import { mentionsBrand } from "./collabLinks";
+import type { NsDoc } from "./creatorNextStep";
 
 /**
  * « C'est fait » sur un contenu à rendre, page Aujourd'hui du créateur (logique PURE, testée
@@ -7,6 +9,8 @@ import { normalizeLink } from "./collabPosts";
  * qui existe déjà : un petit fichier texte dans SON dossier (`creator-uploads/<compte>/…`,
  * type « contenu », relié à la collab), qui apparaît dans « Les créateurs attendent » de la
  * page Aujourd'hui de l'agence et dans Documents, avec le push « contenu envoyé ».
+ * Une fois déposé, la ligne « à rendre » du brief ne revient plus le lendemain
+ * (contenuDejaEnvoye, lu par creatorToday.ts) : pas de nouveau dépôt ni de nouveau push.
  * Écriture : src/lib/contenuEnvoyeDb.ts.
  */
 
@@ -68,4 +72,40 @@ export const LIEN_DEPOT = /\/contenu-lien-[^/]*\.txt$/;
 export function lienDuDepot(texte: string): string | null {
   const m = /^Lien : (\S+)\s*$/m.exec(texte);
   return m ? lienContenu(m[1]) : null;
+}
+
+/**
+ * Marque d'un dépôt de contenu, lue dans son nom : « Contenu {marque} · … » (« C'est fait »
+ * ci-dessus, ou « Envoyer mon contenu » d'une mission), « Content {marque} · … » (espace en
+ * anglais). Seulement entre le mot et le premier « · », jamais la date. "" : aucune.
+ */
+export function marqueDepotContenu(name: string | null | undefined): string {
+  const m = /^(?:Contenu|Content)\b(.*?)(?:\s+·\s|$)/.exec(String(name ?? "").trim());
+  return m ? m[1].trim() : "";
+}
+
+/**
+ * Un dépôt de contenu couvre la ligne « à rendre » au plus 30 jours : au-delà, si l'agence
+ * n'a toujours pas fait avancer le brief, la ligne revient (jamais de masquage sans limite).
+ */
+export const CONTENU_JOURS = 30;
+
+/**
+ * Le créateur a-t-il déjà envoyé le contenu de ce brief ? Un de SES dépôts de type
+ * « contenu » (chemin `creator-uploads/…`, jamais un fichier de l'agence) de moins de 30
+ * jours : relié à la collab du brief, sinon, sans lien vers une collab, qui cite la marque du
+ * brief. Même filet que les dépôts de facture de « Ta prochaine étape » (creatorNextStep.ts).
+ */
+export function contenuDejaEnvoye(
+  docs: readonly NsDoc[] | null | undefined,
+  cible: { brand: string; collabId: string | null },
+  now: Date,
+): boolean {
+  return (docs ?? []).some((d) => {
+    if (d.type !== "contenu" || !String(d.path ?? "").startsWith("creator-uploads/")) return false;
+    const at = Date.parse(d.created_at ?? "");
+    if (!Number.isFinite(at) || now.getTime() - at > CONTENU_JOURS * 86_400_000) return false;
+    if (d.collab_id) return d.collab_id === cible.collabId;
+    return mentionsBrand(marqueDepotContenu(d.name), cible.brand);
+  });
 }

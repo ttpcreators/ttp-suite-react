@@ -26,7 +26,7 @@ import {
  * Aujourd'hui, Facturation › Relances et la palette ⌘K : elle survit à un changement de page
  * et se rouvre avec le texte si l'envoi est annulé ou refusé.
  *   - Relance d'impayé : comptée (`recordReminder`) seulement une fois le mail parti, ou après
- *     « Je l'ai envoyée » quand on passe par « Ouvrir dans mon app mail » ;
+ *     « Confirmer l'envoi » quand on passe par son app mail (« Ouvrir ailleurs ») ;
  *   - rappel avant l'échéance : jamais compté.
  * Le texte est celui de lib/relance.ts, déjà signé « TTP Creators » : la signature des
  * Réglages Mails n'est pas ajoutée (sinon deux signatures).
@@ -63,7 +63,7 @@ function FactureRelanceDialog({ demande }: { demande: RelanceDemande }) {
   const [body, setBody] = useState(demande.body);
   const [box, setBox] = useState<MailBox>(demande.box ?? "partnerships");
   const [aide, setAide] = useState(demande.to ? "" : "Recherche de l'adresse…");
-  // « confirmer » : le mail a été ouvert dans l'app mail, on attend « Je l'ai envoyée ».
+  // « confirmer » : le mail a été ouvert dans l'app mail, on attend « Confirmer l'envoi ».
   const [etape, setEtape] = useState<"ecrire" | "confirmer">("ecrire");
   const [noting, setNoting] = useState(false);
   const titre = `${relance ? "Relancer" : "Rappel"} · Facture #${iv.ref}`;
@@ -117,7 +117,7 @@ function FactureRelanceDialog({ demande }: { demande: RelanceDemande }) {
     fermer();
   };
 
-  // Repli : l'app mail du téléphone ou du Mac. Une relance n'est comptée qu'après « Je l'ai envoyée ».
+  // Repli : l'app mail du téléphone ou du Mac. Une relance n'est comptée qu'après « Confirmer l'envoi ».
   const openInMailApp = () => {
     window.location.href = relanceMailto(to, subject.trim(), body.trim());
     if (relance) setEtape("confirmer");
@@ -161,11 +161,11 @@ function FactureRelanceDialog({ demande }: { demande: RelanceDemande }) {
               <p className="text-muted-foreground">Une fois le mail parti, dis-le ici : la relance sera notée et la suivante prendra le bon ton.</p>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-5 py-3">
-              <button type="button" onClick={fermer} className={ghostBtn}>
-                Pas envoyée
+              <button type="button" onClick={fermer} title="Pas envoyée : la relance n'est pas notée" className={ghostBtn}>
+                Fermer
               </button>
-              <button type="button" onClick={() => void confirmSent()} disabled={noting} className={mainBtn}>
-                {noting ? <Spin size={14} /> : <Check className="h-4 w-4" />} Je l'ai envoyée
+              <button type="button" onClick={() => void confirmSent()} disabled={noting} title="Le mail est parti : la relance est notée" className={mainBtn}>
+                {noting ? <Spin size={14} /> : <Check className="h-4 w-4" />} Confirmer l'envoi
               </button>
             </div>
           </>
@@ -184,8 +184,8 @@ function FactureRelanceDialog({ demande }: { demande: RelanceDemande }) {
               <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={10} aria-label="Message" className={cn(field, "resize-y py-2.5 leading-relaxed")} />
             </div>
             <div className="flex flex-wrap items-center gap-2 border-t border-border px-5 py-3">
-              <button type="button" onClick={openInMailApp} className={ghostBtn}>
-                <ExternalLink className="h-3.5 w-3.5" /> Ouvrir dans mon app mail
+              <button type="button" onClick={openInMailApp} title="Ouvrir dans mon app mail" className={ghostBtn}>
+                <ExternalLink className="h-3.5 w-3.5" /> Ouvrir ailleurs
               </button>
               <span className="text-[11.5px] text-faint max-sm:hidden">{settings.delaySec ? `Annulable ${settings.delaySec} s` : ""}</span>
               <button type="button" onClick={send} className={cn(mainBtn, "ml-auto")}>
