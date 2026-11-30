@@ -142,6 +142,31 @@ export function monthlyStatsSent(docs: readonly NsDoc[], now: Date): boolean {
   });
 }
 
+/**
+ * Collabs dont la facture est vraiment attendue du créateur : à l'étape facturation (8 à
+ * 10), sans facture de l'agence pour cette collab, et sans dépôt de sa part. Une facture
+ * qu'il a déjà déposée pour cette collab suffit : reliée à la collab, sinon un dépôt récent
+ * qui cite la marque, ou qui n'en cite aucune quand une seule collab attend sa facture.
+ * Seulement SES dépôts (chemin `creator-uploads/…`, comme monthlyStatsSent), jamais un
+ * fichier de l'agence. Même règle pour « Ta prochaine étape » et pour le bouton « Déposer
+ * ma facture » d'une mission (carte et fiche).
+ */
+export function invoiceDepositDue(input: Pick<NextStepInput, "collabs" | "invoices" | "docs" | "now">): NsCollab[] {
+  const waiting = input.collabs.filter(
+    (c) => c.status !== "perdue" && c.status !== "archivee" && !isDone(c.step) && c.step >= 8 && c.step <= 10 && !input.invoices.some((i) => invoiceForCollab(i, c)),
+  );
+  const deposits = (input.docs ?? []).filter((d) => d.type === "facture" && String(d.path ?? "").startsWith("creator-uploads/"));
+  const depositFor = (d: NsDoc, c: NsCollab) => {
+    if (d.collab_id) return d.collab_id === c.id;
+    const at = Date.parse(d.created_at ?? "");
+    if (!Number.isFinite(at) || input.now.getTime() - at > DEPOSIT_DAYS * 86_400_000) return false;
+    const brand = depositBrand(d.name);
+    if (mentionsBrand(brand, c.brand)) return true;
+    return waiting.length === 1 && !input.collabs.some((x) => mentionsBrand(brand, x.brand));
+  };
+  return waiting.filter((c) => !deposits.some((d) => depositFor(d, c)));
+}
+
 export function creatorSteps(input: NextStepInput): NextStep[] {
   const today = localISO(input.now);
   const out: NextStep[] = [];
@@ -172,24 +197,8 @@ export function creatorSteps(input: NextStepInput): NextStep[] {
   }
 
   // ── Collabs à l'étape facturation (8 à 10) dont la facture n'apparaît pas : on propose
-  // le dépôt (même filet que « Déposer ma facture »). Une facture qu'il a déjà déposée
-  // pour cette collab suffit : reliée à la collab, sinon un dépôt récent qui cite la marque,
-  // ou qui n'en cite aucune quand une seule collab attend sa facture. Seulement SES dépôts
-  // (chemin `creator-uploads/…`, comme monthlyStatsSent), jamais un fichier de l'agence.
-  const waiting = input.collabs.filter(
-    (c) => c.status !== "perdue" && c.status !== "archivee" && !isDone(c.step) && c.step >= 8 && c.step <= 10 && !input.invoices.some((i) => invoiceForCollab(i, c)),
-  );
-  const deposits = (input.docs ?? []).filter((d) => d.type === "facture" && String(d.path ?? "").startsWith("creator-uploads/"));
-  const depositFor = (d: NsDoc, c: NsCollab) => {
-    if (d.collab_id) return d.collab_id === c.id;
-    const at = Date.parse(d.created_at ?? "");
-    if (!Number.isFinite(at) || input.now.getTime() - at > DEPOSIT_DAYS * 86_400_000) return false;
-    const brand = depositBrand(d.name);
-    if (mentionsBrand(brand, c.brand)) return true;
-    return waiting.length === 1 && !input.collabs.some((x) => mentionsBrand(brand, x.brand));
-  };
-  for (const c of waiting) {
-    if (deposits.some((d) => depositFor(d, c))) continue;
+  // le dépôt (même filet que « Déposer ma facture », règle dans invoiceDepositDue).
+  for (const c of invoiceDepositDue(input)) {
     out.push({
       id: `invoice:${c.id}`, kind: "invoice", title: "Ta facture {brand} n'apparaît pas", vars: { brand: c.brand },
       detail: "Dépose-la, ton agence la reçoit aussitôt.", detailVars: {}, due: null, days: null, bucket: 6, target: { tab: "gains", collabId: c.id },

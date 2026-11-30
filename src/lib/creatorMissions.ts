@@ -202,8 +202,11 @@ export type MissionActionKey = "brief" | "content" | "invoice" | "open";
  * marque n'est affiché dans l'app : le bouton ouvre simplement la fiche.
  * `briefRead` : « J'ai lu » déjà touché (colonne read_at). Plus de « Lire le brief » ; à
  * l'étape 2, la suite (script, concept) se fait dans la fiche, comme « Ta prochaine étape ».
+ * `invoiceDue` : sa facture est vraiment attendue (invoiceDepositDue de creatorNextStep.ts :
+ * ni facture de l'agence, ni dépôt de sa part) ; false : « Ouvrir » au lieu de « Déposer ma
+ * facture ». Non précisé : l'ancienne règle (étape 8 et plus).
  */
-export function missionAction(m: Pick<Mission, "step" | "brief" | "collab" | "done">, briefRead = false): { key: MissionActionKey; label: string } | null {
+export function missionAction(m: Pick<Mission, "step" | "brief" | "collab" | "done">, briefRead = false, invoiceDue = true): { key: MissionActionKey; label: string } | null {
   const stage = creatorStage(m);
   if (stage >= 4) return null;
   if (stage <= 0) {
@@ -212,7 +215,7 @@ export function missionAction(m: Pick<Mission, "step" | "brief" | "collab" | "do
     if (stage < 0 || (briefRead && m.collab && m.step === 2)) return { key: "open", label: "Ouvrir" };
     return { key: "content", label: "Envoyer mon contenu" };
   }
-  if (m.collab && (m.step ?? 0) >= 8) return { key: "invoice", label: "Déposer ma facture" };
+  if (m.collab && (m.step ?? 0) >= 8 && invoiceDue) return { key: "invoice", label: "Déposer ma facture" };
   return { key: "open", label: "Ouvrir" };
 }
 
