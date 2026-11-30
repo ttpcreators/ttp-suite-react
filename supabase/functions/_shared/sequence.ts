@@ -140,27 +140,47 @@ export function jourParis(ms: number): string {
  *     mail lui-même, un échange sans rapport) n'est pas la relance ;
  *   - quand la dernière étape faite est une relance par mail (pas le seul premier mail, que la
  *     date prévue suffit à écarter), le mail part au moins ECART_MIN_JOURS jours de Paris après
- *     elle (`maj`, posé quand elle a été faite).
+ *     le mail qui a fait cette relance (repereEcart, d'après `journal`, les mails du journal de
+ *     la fiche donnés par mailsDuJournal ; sans journal, `maj`).
  */
-export function mailCompte(s: Sequence, mailMs: number): boolean {
+export function mailCompte(s: Sequence, mailMs: number, journal: readonly number[] = []): boolean {
   if (s.statut !== "en_cours" || s.canal !== "email" || !s.prochaine || !Number.isFinite(mailMs)) return false;
   const jour = jourParis(mailMs);
   const maj = Date.parse(s.maj);
   if (Number.isFinite(maj)) {
     if (maj >= mailMs - MARGE_MAJ_MS) return false;
-    const derniere = s.faites[s.faites.length - 1];
-    const relanceFaite = !!derniere && derniere !== "J0" && ETAPES.find((e) => e.etape === derniere)?.canal === "email";
-    if (relanceFaite && jour < addDays(jourParis(maj), ECART_MIN_JOURS)) return false;
+    const derniere = ETAPES.find((e) => e.etape === s.faites[s.faites.length - 1]);
+    const relanceFaite = !!derniere && derniere.etape !== "J0" && derniere.canal === "email";
+    if (relanceFaite && jour < addDays(jourParis(repereEcart(s, derniere, maj, journal)), ECART_MIN_JOURS)) return false;
   }
   return jour >= addDays(s.prochaine, -AVANCE_JOURS);
 }
 
 /**
- * Avance la séquence pour un mail vu après coup, ou null (rien à faire). L'heure du mail devient
- * `maj` : relire le même mail (rejeu de la relève) ne fait plus rien.
+ * D'où se mesure l'écart de ECART_MIN_JOURS : le mail qui a fait la dernière relance, pas
+ * forcément `maj`. `maj` vaut l'heure de ce mail quand la relève avance (apresMailVu) ou juste
+ * après l'envoi (Alfred), mais l'heure du CLIC quand sequence_contact etape_faite avance une
+ * relance notée en retard (« Fait » de l'app, lui, la date du mail noté) : mesuré depuis le clic,
+ * l'écart écarterait la vraie relance suivante (J+5 partie le 30/11, « Fait » le 1/12, J+12
+ * le 2/12 : jamais comptée). Repère : le dernier mail du journal parti au plus tôt AVANCE_JOURS
+ * avant la date prévue de cette relance et au plus tard à `maj` (marge d'horloge MARGE_MAJ_MS),
+ * jamais après `maj` ; sans un tel mail, `maj` (règle d'avant).
  */
-export function apresMailVu(s: Sequence, c: ContactCanaux, mailMs: number): Sequence | null {
-  return mailCompte(s, mailMs) ? apresMail(s, c, new Date(mailMs)) : null;
+function repereEcart(s: Sequence, derniere: EtapeDef, maj: number, journal: readonly number[]): number {
+  const depuis = addDays(addDays(s.debut, derniere.jour), -AVANCE_JOURS);
+  let repere: number | null = null;
+  for (const ms of journal) {
+    if (ms <= maj + MARGE_MAJ_MS && jourParis(ms) >= depuis && (repere === null || ms > repere)) repere = ms;
+  }
+  return repere === null ? maj : Math.min(repere, maj);
+}
+
+/**
+ * Avance la séquence pour un mail vu après coup, ou null (rien à faire). L'heure du mail devient
+ * `maj` : relire le même mail (rejeu de la relève) ne fait plus rien. `journal` : mailCompte.
+ */
+export function apresMailVu(s: Sequence, c: ContactCanaux, mailMs: number, journal: readonly number[] = []): Sequence | null {
+  return mailCompte(s, mailMs, journal) ? apresMail(s, c, new Date(mailMs)) : null;
 }
 
 /**
@@ -189,11 +209,13 @@ export function mailsDuJournal(touches: unknown): number[] {
 /**
  * La séquence avancée d'après le journal de la fiche (mailsDuJournal, du plus ancien au plus
  * récent, règle apresMailVu), ou null si rien ne change. Rejouable à chaque passage de la
- * relève : un mail déjà pris en compte est plus ancien que `maj` et ne compte plus.
+ * relève : un mail déjà pris en compte est plus ancien que `maj` et ne compte plus. L'écart après
+ * une relance se mesure depuis le mail qui l'a faite (repereEcart), même avancée par un clic.
  */
 export function avancerParJournal(s: Sequence, touches: unknown): Sequence | null {
+  const mails = mailsDuJournal(touches);
   let cur = s;
-  for (const ms of mailsDuJournal(touches)) cur = apresMailVu(cur, {}, ms) ?? cur;
+  for (const ms of mails) cur = apresMailVu(cur, {}, ms, mails) ?? cur;
   return cur === s ? null : cur;
 }
 

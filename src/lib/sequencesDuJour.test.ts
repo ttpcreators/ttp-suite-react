@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apresMail, arreter, avancerParJournal, demarrerSequence } from "../../supabase/functions/_shared/sequence.ts";
+import { apresMail, arreter, avancerParJournal, demarrerSequence, etapeFaite } from "../../supabase/functions/_shared/sequence.ts";
 import { ATTENTE_RELEVE_MS, etapeLabel, faitPossible, promptRelance, sequencesDuJour } from "./sequencesDuJour";
 
 const NOW = new Date("2026-11-20T10:00:00Z");
@@ -72,6 +72,34 @@ describe("Fait", () => {
     expect(faitPossible({ partie: true, partieLe: now - ATTENTE_RELEVE_MS }, now)).toBe(true);
     expect(faitPossible({ partie: true, partieLe: now - 10 * 60_000 }, now)).toBe(false);
     expect(faitPossible({ partie: false, partieLe: null }, now)).toBe(false);
+  });
+
+  const j5 = { id: "gm1", date: "2026-11-30T09:00:00Z", canal: "email", kind: "relance" };
+  const j12 = { id: "gm2", date: "2026-12-02T10:00:00Z", canal: "email", kind: "relance" };
+
+  it("J+5 le 30/11, « Fait » le 1/12, J+12 le 2/12 : la ligne passe « Envoyé » et la séquence finit", () => {
+    const [x] = sequencesDuJour([{ id: "x", sequence: s, touches: [j5] }], "2026-11-30");
+    expect(x).toMatchObject({ partie: true, partieLe: Date.parse(j5.date) });
+    // « Fait » daté du clic (etape_faite d'Alfred, ou l'app avant cette correction) et « Fait » de l'app, daté du mail noté.
+    const clic = etapeFaite(s, {}, new Date("2026-12-01T09:00:00Z"))!;
+    const app = etapeFaite(s, {}, new Date(x.partieLe!))!;
+    for (const fait of [clic, app]) {
+      for (const jour of ["2026-12-02", "2026-12-05"]) {
+        const [y] = sequencesDuJour([{ id: "x", sequence: fait, touches: [j5, j12] }], jour);
+        expect(y.seq.etape).toBe("J+12");
+        expect(y).toMatchObject({ partie: true, partieLe: Date.parse(j12.date) });
+      }
+      expect(avancerParJournal(fait, [j5, j12])).toMatchObject({ statut: "finie", faites: ["J0", "J+5", "J+12"] });
+    }
+  });
+
+  it("« Fait » daté du mail noté : même cliqué après le départ de la J+12, la séquence finit", () => {
+    const [x] = sequencesDuJour([{ id: "x", sequence: s, touches: [j5, j12] }], "2026-12-03");
+    expect(x.seq.etape).toBe("J+5");
+    expect(x.partieLe).toBe(Date.parse(j5.date));
+    const fait = etapeFaite(s, {}, new Date(x.partieLe!))!;
+    expect(sequencesDuJour([{ id: "x", sequence: fait, touches: [j5, j12] }], "2026-12-03")[0]).toMatchObject({ partie: true, partieLe: Date.parse(j12.date) });
+    expect(avancerParJournal(fait, [j5, j12])).toMatchObject({ statut: "finie" });
   });
 });
 

@@ -166,6 +166,26 @@ describe("journal de la fiche (relève et app, même règle)", () => {
     expect(avancerParJournal(s, journal)).toMatchObject({ faites: ["J0", "J+5"], etape: "J+12", statut: "en_cours" });
   });
 
+  it("« Fait » cliqué en retard (maj = l'heure du clic) : l'écart part du mail noté, la J+12 du lendemain du clic compte", () => {
+    // J+5 partie en retard le 30/11 à 9 h, la relève ne suivait pas ; « Fait » (ou etape_faite d'Alfred) le 1/12 à 9 h.
+    const fait = etapeFaite(s, {}, new Date("2026-12-01T09:00:00Z"))!;
+    expect(fait).toMatchObject({ faites: ["J0", "J+5"], etape: "J+12", prochaine: "2026-12-02", maj: "2026-12-01T09:00:00.000Z" });
+    const j5 = t("gm1", "2026-11-30T09:00:00Z");
+    expect(avancerParJournal(fait, [j5])).toBeNull(); // pas de double avance
+    expect(avancerParJournal(fait, [j5, t("ps", "2026-12-01T10:00:00Z")])).toBeNull(); // moins de 2 jours après la J+5
+    expect(avancerParJournal(fait, [j5, t("gm2", "2026-12-02T10:00:00Z")])).toMatchObject({ statut: "finie", faites: ["J0", "J+5", "J+12"] });
+    // Sans le mail noté au journal, l'écart se mesure depuis `maj` (règle d'avant).
+    expect(mailCompte(fait, ms("2026-12-02T10:00:00Z"))).toBe(false);
+    expect(mailCompte(fait, ms("2026-12-02T10:00:00Z"), [ms("2026-11-30T09:00:00Z")])).toBe(true);
+  });
+
+  it("avancée par Alfred juste après l'envoi : l'écart part toujours de cet envoi, touches d'Alfred et de la relève comprises", () => {
+    const alfred = apresMail(s, {}, new Date("2026-11-30T09:00:05Z"))!; // J+5 en retard, J+12 le 2/12
+    const journal = [t("seq1", "2026-11-30"), t("gm1", "2026-11-30T09:00:07Z"), t("ps", "2026-12-01T10:00:00Z")];
+    expect(avancerParJournal(alfred, journal)).toBeNull();
+    expect(avancerParJournal(alfred, [...journal, t("gm2", "2026-12-02T09:00:00Z")])).toMatchObject({ statut: "finie" });
+  });
+
   it("déjà avancée par Alfred ou par « Fait » : rien", () => {
     const alfred = apresMail(s, {}, new Date("2026-11-25T10:00:05Z"))!;
     expect(avancerParJournal(alfred, [t("gm1", "2026-11-25T10:00:00Z"), t("seq1", "2026-11-25")])).toBeNull();

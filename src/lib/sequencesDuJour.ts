@@ -39,7 +39,8 @@ export function sequencesDuJour<T extends { sequence?: unknown; email_check?: un
   aujourdhui: string,
 ): RelanceDue<T>[] {
   const dues = aRelancer(rows, aujourdhui, { canal: "email" }).map((x) => {
-    const partieLe = mailsDuJournal(x.touches).find((ms) => mailCompte(x.seq, ms)) ?? null;
+    const mails = mailsDuJournal(x.touches);
+    const partieLe = mails.find((ms) => mailCompte(x.seq, ms, mails)) ?? null;
     return { r: x as T, seq: x.seq, retard: Math.max(0, joursEntre(x.seq.prochaine!, aujourdhui)), partie: partieLe !== null, partieLe };
   });
   // Tri stable : l'ordre d'aRelancer (date prévue) est gardé à l'intérieur de chaque groupe.

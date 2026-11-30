@@ -311,13 +311,14 @@ export function WhatsappView() {
   // « Fait » : la relance notée n'a pas fait avancer la séquence après un passage de la relève
   // (relève pas encore déployée, ou en panne). L'étape avance à la main, sans double avance :
   // écriture seulement si la séquence n'a pas changé depuis sa lecture (src/lib/sequenceDb.ts).
+  // L'étape est datée de l'heure du mail noté (partieLe), pas du clic : la relance suivante compte.
   const setSequence = (id: string, sequence: unknown) =>
     setRows((prev) => (prev ? prev.map((r) => (r.id === id ? { ...r, sequence } : r)) : prev));
   const fait = async (x: RelanceDue<Row>) => {
     if (faitEnCours) return;
     haptic("succes"); // avant le premier await (tic d'iOS dans le geste)
     setFaitEnCours(x.r.id);
-    const res = await marquerEtapeFaite(x.r.id, x.r.sequence);
+    const res = await marquerEtapeFaite(x.r.id, x.r.sequence, x.partieLe !== null ? new Date(x.partieLe) : undefined);
     setFaitEnCours(null);
     if (res.ok) {
       setSequence(x.r.id, res.sequence);

@@ -15,10 +15,16 @@ export type FaitResultat =
   | { ok: false; raison: "change"; sequence?: unknown }
   | { ok: false; raison: "erreur" };
 
-/** La prochaine étape prévue (relance partie) est faite. `lue` : la colonne `sequence` telle que l'app l'a lue. */
-export async function marquerEtapeFaite(contactId: string, lue: unknown, now = new Date()): Promise<FaitResultat> {
+/**
+ * La prochaine étape prévue (relance partie) est faite. `lue` : la colonne `sequence` telle que
+ * l'app l'a lue. `le` : l'heure du mail noté pour cette étape (`partieLe` des Séquences du jour),
+ * qui devient `maj`, comme quand la relève avance elle-même (apresMailVu) : l'étape date de
+ * l'envoi, pas du clic. La relance suivante est alors comptée par la relève et par l'app dès
+ * qu'elle part, même si elle est déjà partie au moment du clic.
+ */
+export async function marquerEtapeFaite(contactId: string, lue: unknown, le = new Date()): Promise<FaitResultat> {
   const seq = lireSequence(lue);
-  const next = seq ? etapeFaite(seq, {}, now) : null;
+  const next = seq ? etapeFaite(seq, {}, le) : null;
   if (!next) return { ok: false, raison: "change" };
   const majLue = (lue as { maj?: unknown } | null)?.maj;
   const maj = supabase.from("contacts").update({ sequence: next }).eq("id", contactId);
