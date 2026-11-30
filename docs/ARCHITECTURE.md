@@ -22,6 +22,23 @@ Navigateur (React SPA)  ──anon key──►  Supabase (Postgres + RLS + Auth
 - Le **connecteur Claude** (`ttp-mcp`) est une Edge Function : Claude, ChatGPT et l'agent
   Alfred lisent et écrivent dans l'app par lui, avec un jeton propre à chaque connexion.
 
+### Pages gardées ouvertes (ordinateur et iPhone)
+
+Une page quittée n'est pas toujours démontée : elle reste ouverte et cachée, pour qu'on la
+retrouve telle quelle (sous-onglet, recherche, mail ouvert, saisie, défilement).
+
+- Ordinateur, à partir de deux onglets ou d'un volet : `aliveIds` dans `src/App.tsx`.
+- iPhone : les pages des onglets du bas déjà vues et la dernière ouverte depuis « Plus », 5 au
+  plus (`src/lib/keptPages.ts`, enveloppe `src/components/mobile/kept-page.tsx`). « Plus »,
+  « Rechercher » et la fiche créateur passent par-dessus sans les démonter.
+
+Dans une page cachée, `usePageActive()` (`src/lib/useLive.ts`) vaut `false` : ses
+rafraîchissements attendent son retour (`useLive`), et tout ce qui tourne en continu doit s'y
+arrêter. Un `setInterval`, une animation sans fin ou un sondage ajouté dans une page lit donc
+`usePageActive()` (modèles : `useAlfred` dans `alfred-app.tsx`, `IgPlanner.tsx`). Les feuilles
+iPhone (`IosSheet`, `IosActionSheet`) se cachent avec leur page ; les chargements (`Loader`)
+cessent de s'animer.
+
 ## Rôles & sécurité (RLS)
 
 - Table `profiles` : `role` = `agency` | `creator`, `creator_name` ; pour l'agence,

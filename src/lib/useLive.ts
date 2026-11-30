@@ -104,6 +104,14 @@ function ensureStarted() {
 export const PageActiveContext = createContext(true);
 
 /**
+ * false dans une page gardée en mémoire mais cachée (iPhone : onglet du bas quitté ; ordinateur :
+ * onglet en arrière-plan) : ses sondages, animations et feuilles attendent qu'elle réapparaisse.
+ */
+export function usePageActive(): boolean {
+  return useContext(PageActiveContext);
+}
+
+/**
  * Enregistre `cb` pour qu'il s'exécute à chaque « tick » de rafraîchissement.
  * `cb` peut changer à chaque rendu sans se ré-abonner (on garde la dernière
  * version via une ref). Dans une page masquée, les ticks sont mis de côté et

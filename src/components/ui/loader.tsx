@@ -8,6 +8,7 @@ import { useEffect, useId, useState } from "react";
 import { EASE_IN_OUT } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
+import { usePageActive } from "@/lib/useLive";
 
 export type LoaderVariant =
   | "spinner"
@@ -57,21 +58,23 @@ export function Loader({ variant = "spinner", size = 32, speed = 1, label, class
   const reduce = useReducedMotion() ?? false;
   const t = useT();
   const text = label ?? t("Chargement");
+  // Page gardée ouverte mais cachée (iPhone, onglet quitté) : rien ne s'anime pour personne.
+  const v: LoaderVariant | null = usePageActive() ? variant : null;
   return (
     <span role="status" aria-label={text} className={cn("inline-flex items-center justify-center text-foreground", className)}>
-      {variant === "spinner" && <Spinner size={size} speed={speed} reduce={reduce} />}
-      {variant === "dots" && <Dots size={size} speed={speed} reduce={reduce} />}
-      {variant === "bars" && <Bars size={size} speed={speed} reduce={reduce} />}
-      {variant === "dot-matrix" && <DotMatrix size={size} speed={speed} reduce={reduce} />}
-      {variant === "dither" && <Dither size={size} speed={speed} reduce={reduce} />}
-      {ASCII_SETS[variant] && <Ascii frames={ASCII_SETS[variant]} size={size} speed={speed} reduce={reduce} />}
-      {variant === "morph" && <Morph size={size} speed={speed} reduce={reduce} />}
-      {variant === "comet" && <Comet size={size} speed={speed} reduce={reduce} />}
-      {variant === "scramble" && <Scramble size={size} speed={speed} reduce={reduce} />}
-      {variant === "metaballs" && <Metaballs size={size} speed={speed} reduce={reduce} />}
-      {variant === "newton" && <Newton size={size} speed={speed} reduce={reduce} />}
-      {variant === "helix" && <Helix size={size} speed={speed} reduce={reduce} />}
-      {variant === "percent" && <Percent size={size} speed={speed} reduce={reduce} />}
+      {v === "spinner" && <Spinner size={size} speed={speed} reduce={reduce} />}
+      {v === "dots" && <Dots size={size} speed={speed} reduce={reduce} />}
+      {v === "bars" && <Bars size={size} speed={speed} reduce={reduce} />}
+      {v === "dot-matrix" && <DotMatrix size={size} speed={speed} reduce={reduce} />}
+      {v === "dither" && <Dither size={size} speed={speed} reduce={reduce} />}
+      {v && ASCII_SETS[v] && <Ascii frames={ASCII_SETS[v]} size={size} speed={speed} reduce={reduce} />}
+      {v === "morph" && <Morph size={size} speed={speed} reduce={reduce} />}
+      {v === "comet" && <Comet size={size} speed={speed} reduce={reduce} />}
+      {v === "scramble" && <Scramble size={size} speed={speed} reduce={reduce} />}
+      {v === "metaballs" && <Metaballs size={size} speed={speed} reduce={reduce} />}
+      {v === "newton" && <Newton size={size} speed={speed} reduce={reduce} />}
+      {v === "helix" && <Helix size={size} speed={speed} reduce={reduce} />}
+      {v === "percent" && <Percent size={size} speed={speed} reduce={reduce} />}
       <span className="sr-only">{text}</span>
     </span>
   );

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback, type ComponentType, type MouseEvent as ReactMouseEvent } from "react";
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback, type ComponentType, type MouseEvent as ReactMouseEvent } from "react";
 import { lazyImport } from "@/lib/appUpdate";
 import { PageActiveContext } from "@/lib/useLive";
 import { SIGNATURE_KEY, setCurrentSignature, validSig } from "@/lib/agencySignature";
@@ -48,6 +48,8 @@ import { IosBackButton, IosBarIcon, IosGroup, IosNavBar, IosRow, IosTabBar, type
 import { MoreScreen } from "@/components/mobile/more-screen";
 import { PullToRefresh } from "@/components/mobile/pull-to-refresh";
 import { OfflineBanner } from "@/components/mobile/offline-banner";
+import { KeptPage } from "@/components/mobile/kept-page";
+import { keptPages, subToRestore, touchRecent } from "@/lib/keptPages";
 import { creatorIdOf, onDeepLink, setCurrentPlace, takeDeepLink } from "@/lib/deepLink";
 import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
 import { requestIntent } from "@/lib/openIntent";
@@ -190,6 +192,17 @@ function ViewContent({
     </div>
   );
 }
+
+/**
+ * iPhone : page gardée ouverte (cachée) d'un onglet du bas à l'autre. Mémorisée : elle ne se
+ * redessine pas à chaque mise à jour de la coque (pastilles, cloche), seulement quand ce qu'elle
+ * lit change. Ses données viennent de ses propres lectures et des contextes, jamais des props.
+ */
+const PhoneKeptView = memo(ViewContent);
+
+/** Pages réservées aux fondateurs (cachées à un membre, côté menus comme côté pages). */
+const FOUNDER_ONLY: ViewId[] = ["facturation", "reversements", "compta", "relances", "echeances", "acces", "diagnostique", "agent"];
+const NO_HIDDEN_IDS: ViewId[] = [];
 
 /** Vues sans en-tête de page posé par App (elles affichent leur propre titre, ou aucun). */
 const NO_PAGE_HEADER: ViewId[] = ["mails", "parametres"];
@@ -502,6 +515,34 @@ export default function App() {
     setVisitedIds((prev) => (prev.includes(active) ? prev : [...prev, active].slice(-8)));
   }, [active]);
 
+  // iPhone : pages vues, la plus récente d'abord. src/lib/keptPages.ts en tire les pages gardées
+  // ouvertes (cachées) : les onglets du bas déjà visités et la dernière page ouverte depuis « Plus ».
+  const [phoneRecent, setPhoneRecent] = useState<ViewId[]>([]);
+  useEffect(() => {
+    setPhoneRecent((prev) => touchRecent(prev, active));
+  }, [active]);
+  // Sous-onglet de chaque page (Mails › DM Instagram, Roster › Accompagnement…), retrouvé en y
+  // revenant par la barre du bas ou « Plus » tant que la page est restée ouverte.
+  const subMem = useRef(new Map<ViewId, string | null>());
+  useEffect(() => {
+    subMem.current.set(active, sub);
+  }, [active, sub]);
+  // Une page cachée qui change elle-même de sous-onglet le note pour son retour, sans toucher
+  // à celui de la page affichée. Une fonction stable par page.
+  const subSetters = useRef(new Map<ViewId, (s: string | null) => void>());
+  const subSetterFor = (id: ViewId) => {
+    let set = subSetters.current.get(id);
+    if (!set) {
+      set = (s: string | null) => {
+        subMem.current.set(id, s);
+      };
+      subSetters.current.set(id, set);
+    }
+    return set;
+  };
+  // Recherche partagée : même objet tant que la requête ne change pas (moins de rendus inutiles).
+  const searchValue = useMemo(() => ({ query, setQuery }), [query]);
+
   // Anti double-montage : jamais la MÊME vue dans les deux volets (évite les ids
   // SVG / compteurs de module dupliqués). Si ça arrive, on ferme le volet droit.
   useEffect(() => {
@@ -710,10 +751,11 @@ export default function App() {
   };
   const toggleTheme = () => setTheme(dark ? lastLight.current : "noir");
   const logout = () => supabase.auth.signOut();
-  const openDetail = (name: string) => {
+  // Stable : les pages gardées ouvertes sur iPhone (PhoneKeptView) ne se redessinent pas pour elle.
+  const openDetail = useCallback((name: string) => {
     setDetailCreator(name);
     setPhoneScreen(null);
-  };
+  }, []);
   // Navigation depuis la recherche globale : garde la requête pour que la vue
   // cible filtre dessus (contrairement à `select` qui remet à zéro).
   const gotoSearch = (id: ViewId) => {
@@ -734,8 +776,8 @@ export default function App() {
 
   // Rôle agence : fondateur = accès total ; membre = tout SAUF Finance & Accès.
   const isFounder = agencyRole === "founder";
-  const FOUNDER_ONLY: ViewId[] = ["facturation", "reversements", "compta", "relances", "echeances", "acces", "diagnostique", "agent"];
-  const hiddenIds = isFounder ? [] : FOUNDER_ONLY;
+  // Liste stable d'un rendu à l'autre : les pages gardées ouvertes qui la lisent ne se redessinent pas pour rien.
+  const hiddenIds = isFounder ? NO_HIDDEN_IDS : FOUNDER_ONLY;
   const canSee = (id: ViewId) => !hiddenIds.includes(id);
   // Dans les menus : ni les pages fondateur (pour un membre), ni les pages rangées.
   const navHidden = [...hiddenIds, ...parked];
@@ -806,6 +848,18 @@ export default function App() {
     { id: "__more", label: "Plus", icon: TtpMore, dot: Object.entries(navBadges).some(([id, c]) => c > 0 && !tabIds.includes(pageMerge(id)?.view ?? (id as ViewId)) && inNav(id as ViewId)) },
   ];
   const iosActive = phoneScreen === "more" ? "__more" : phoneScreen === "search" ? "" : tabIds.includes(active) ? active : "__more";
+  // Pages gardées ouvertes (cachées) sur iPhone : au plus 5, jamais une page réservée aux fondateurs pour un membre.
+  const phoneKept = iosPhone ? keptPages({ recent: phoneRecent, active, tabs: tabIds, allowed: canSee }) : [];
+  // Page affichée : celle en cours, sauf quand « Plus », « Rechercher » ou une fiche créateur passe par-dessus.
+  const phonePageShown = !phoneScreen && !detailCreator;
+  // Barre du bas et « Plus » : une page restée ouverte rouvre son sous-onglet (un sous-onglet demandé l'emporte).
+  const phoneSelect = (id: ViewId, subId?: string) => select(id, subId ?? subToRestore(id, phoneKept, subMem.current));
+  // Écran « Rechercher » : garde la requête (la page filtre dessus) et rouvre le sous-onglet de
+  // la page si elle est restée ouverte, au lieu de lui passer celui de la page d'avant.
+  const phoneGotoSearch = (id: ViewId) => {
+    gotoSearch(id);
+    setSub(subToRestore(id, phoneKept, subMem.current) ?? null);
+  };
   // Chaque écran garde sa position de défilement, comme les onglets d'une app iOS.
   const screenKey = phoneScreen ?? (detailCreator ? `d:${detailCreator}` : active);
   const scrollMem = useRef(new Map<string, number>());
@@ -819,7 +873,8 @@ export default function App() {
     const y = scrollMem.current.get(screenKey) ?? 0;
     el.scrollTop = y;
     lastScroll.current = y;
-    if (!y) return;
+    // Page restée ouverte : sa hauteur est déjà là, la position est retrouvée tout de suite.
+    if (!y || Math.abs(el.scrollTop - y) < 2) return;
     // La page peut finir de charger après coup : on reprend la position une fois.
     const t = window.setTimeout(() => { el.scrollTop = y; }, 250);
     return () => window.clearTimeout(t);
@@ -1083,7 +1138,8 @@ export default function App() {
   // propre en-tête ; Paramètres : le titre vit en tête de sa colonne de réglages).
   const showPrimaryH1 = !detailCreator && !NO_PAGE_HEADER.includes(active);
   // Multi-pages actif dès qu'il y a ≥ 2 onglets ou un volet latéral.
-  // (Mode iPhone : toujours une seule page à la fois, comme une app.)
+  // (Mode iPhone : une seule page affichée à la fois, comme une app ; les onglets du bas déjà
+  // vus restent ouverts et cachés dans la mise en page simple, voir phoneKept.)
   const multi = !iosPhone && (tabs.length > 1 || splitShown != null);
   // Overlay = fiche créateur (rendue PAR-DESSUS les vues nav, qui restent montées
   // en dessous pour ne pas perdre leur état).
@@ -1095,7 +1151,7 @@ export default function App() {
   return (
     <ThemeContext.Provider value={{ dark, toggle: toggleTheme, theme, setTheme }}>
     <RestrictedViewsContext.Provider value={hiddenIds}>
-    <SearchContext.Provider value={{ query, setQuery }}>
+    <SearchContext.Provider value={searchValue}>
     <NavSubSetContext.Provider value={setSub}>
       <div className={iosPhone ? "app-frame h-[100dvh] bg-background" : "app-frame h-[100dvh] bg-background p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] md:p-[14px] md:pt-[14px] md:pb-[14px]"}>
         <div className={cn("flex h-full overflow-hidden", !iosPhone && "md:gap-3.5")}>
@@ -1172,6 +1228,33 @@ export default function App() {
                   topBar
                 )}
                 <main className={cn("px-4 md:px-8", iosPhone ? "pt-1" : "pt-5 md:pt-8")}>
+                  {/* iPhone : les pages des onglets du bas déjà vues (et la dernière ouverte depuis « Plus »)
+                      restent ouvertes et cachées ; une seule est affichée (src/lib/keptPages.ts). « Plus »,
+                      « Rechercher » et la fiche créateur passent par-dessus sans les démonter. */}
+                  {phoneKept.map((id) => {
+                    const shown = phonePageShown && id === active;
+                    const current = id === active;
+                    return (
+                      <KeptPage key={id} shown={shown} navSlot={navSlot}>
+                        <ErrorBoundary variant="inline" label="Cette page" resetKey={shown ? `tab:${id}` : `tab:${id}:cachée`}>
+                          <Suspense fallback={PANE_FALLBACK}>
+                            <NavSubSetContext.Provider value={current ? setSub : subSetterFor(id)}>
+                              <NavSubContext.Provider value={current ? sub : subMem.current.get(id) ?? null}>
+                                {NO_PAGE_HEADER.includes(id) ? (
+                                  <PhoneKeptView active={id} onOpenCreator={openDetail} />
+                                ) : (
+                                  <PageFrame title={viewTitle(id)} hint={VIEW_HINTS[id]}>
+                                    <PhoneKeptView active={id} onOpenCreator={openDetail} />
+                                  </PageFrame>
+                                )}
+                              </NavSubContext.Provider>
+                            </NavSubSetContext.Provider>
+                          </Suspense>
+                        </ErrorBoundary>
+                      </KeptPage>
+                    );
+                  })}
+                  {(!iosPhone || !phonePageShown || !canSee(active)) && (
                   <NavActionSlotContext.Provider value={iosPhone && !phoneScreen ? navSlot : null}>
                   <ErrorBoundary variant="inline" label="Cette page" resetKey={`${space}:${detailCreator ?? ""}:${active}:${phoneScreen ?? ""}`}>
                     <Suspense fallback={PANE_FALLBACK}>
@@ -1188,7 +1271,7 @@ export default function App() {
                               ...navFiltered.map((f) => ({ id: f.id, label: f.label, items: f.items })),
                               { id: "autres", label: "Autres", items: [{ id: "corbeille", label: "Corbeille", icon: Trash2 }] },
                             ]}
-                            onSelect={(id, subId) => select(id as ViewId, subId)}
+                            onSelect={(id, subId) => phoneSelect(id as ViewId, subId)}
                             dark={dark}
                             onToggleTheme={toggleTheme}
                             onExit={logout}
@@ -1202,7 +1285,7 @@ export default function App() {
                         </PageFrame>
                       ) : iosPhone && phoneScreen === "search" ? (
                         <PageFrame title="Rechercher">
-                          <GlobalSearch inline autoFocus query={query} setQuery={setQuery} onOpenCreator={openDetail} onGoto={gotoSearch} hidden={navHidden} />
+                          <GlobalSearch inline autoFocus query={query} setQuery={setQuery} onOpenCreator={openDetail} onGoto={phoneGotoSearch} hidden={navHidden} />
                         </PageFrame>
                       ) : showPrimaryH1 ? (
                         <PageFrame title={title} hint={VIEW_HINTS[active]}>{mainInner}</PageFrame>
@@ -1212,6 +1295,7 @@ export default function App() {
                     </Suspense>
                   </ErrorBoundary>
                   </NavActionSlotContext.Provider>
+                  )}
                 </main>
               </div>
             ) : (
@@ -1299,7 +1383,7 @@ export default function App() {
           <IosTabBar
             items={iosTabs}
             active={iosActive}
-            onSelect={(id) => (id === "__more" ? setPhoneScreen("more") : select(id as ViewId))}
+            onSelect={(id) => (id === "__more" ? setPhoneScreen("more") : phoneSelect(id as ViewId))}
             onReselect={(id) => {
               // Comme iOS : retoucher l'onglet ouvert revient à sa racine, puis en haut.
               if (id === "__more" && phoneScreen !== "more") setPhoneScreen("more");
