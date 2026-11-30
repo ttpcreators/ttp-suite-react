@@ -62,7 +62,7 @@ export function explainItem(it: ItemLike): Explain | null {
     case "relance":
       return {
         meaning: `${brand} n'a pas payé cette facture : l'échéance est dépassée${it.lateDays ? ` de ${it.lateDays} jour${it.lateDays > 1 ? "s" : ""}` : ""}.`,
-        action: "Envoie la relance préparée ci-dessous.",
+        action: "Envoie la relance préparée ci-dessous. Si la marque a déjà payé, touche « Payée ».",
       };
     case "echeance":
       return {
