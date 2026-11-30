@@ -17,6 +17,7 @@ import { HelpTip } from "@/components/ui/help-tip";
 import { fmtDay, frDate, todayISO, toISODate } from "@/lib/dates";
 import { notifyAgency, notifyAgencyChange, notifyCreator } from "@/lib/push";
 import { PushCard } from "@/components/ui/push-card";
+import { RappelsMatin } from "@/components/rappels-matin";
 import { CarteVendredi } from "@/components/carte-vendredi";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { dbInsert, dbUpdate, dbDelete, nextOrder } from "@/lib/db";
@@ -4504,6 +4505,7 @@ export function CreatorSpace({
               <section className="flex flex-col gap-2">
                 <h2 className="px-4 text-[0.8125rem] uppercase tracking-[0.02em] text-muted-foreground">{t("Réglages")}</h2>
                 <PushCard mails={mailsOn} />
+                <RappelsMatin creator={name} preview={!!preview} />
               </section>
 
 
