@@ -10,7 +10,7 @@ import { Overlay } from "@/components/mobile/ios-sheet";
 import { ConfirmDialog } from "@/components/ui/action-menu";
 import { HelpTip } from "@/components/ui/help-tip";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
-import { useLiveKey } from "@/lib/useLive";
+import { useLiveKey, usePageActive } from "@/lib/useLive";
 import { myDisplayName } from "@/lib/team";
 import { fmtCompact } from "@/lib/timeSeries";
 import {
@@ -193,11 +193,13 @@ export function IgPlanner({ focusId, onFocused }: { focusId?: string | null; onF
 
   // Pendant qu'un post part (ou va partir), on rafraîchit la liste toutes les 20 s.
   const pending = (rows ?? []).some((r) => r.status === "en_cours" || (r.status === "programme" && r.scheduled_at && Date.parse(r.scheduled_at) < Date.now() + 120_000));
+  // Page gardée ouverte mais cachée (iPhone, onglet quitté) : pas de sondage, la page se relit au retour.
+  const pageActive = usePageActive();
   useEffect(() => {
-    if (!pending) return;
+    if (!pending || !pageActive) return;
     const t = window.setInterval(() => setReload((n) => n + 1), 20_000);
     return () => window.clearInterval(t);
-  }, [pending]);
+  }, [pending, pageActive]);
 
   // Ouverture demandée depuis l'agenda (clic sur une puce « Post Instagram »).
   useEffect(() => {

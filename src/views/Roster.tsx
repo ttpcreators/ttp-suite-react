@@ -384,9 +384,10 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
           value={handle}
           onChange={(v) => setHandle(typeHandle(v))}
           placeholder="@pseudo"
+          keyboard="handle"
         />
         <TextField label="Niche" value={niche} onChange={setNiche} />
-        <TextField label="Commission (%)" value={commission} onChange={setCommission} placeholder="20" />
+        <TextField label="Commission (%)" value={commission} onChange={setCommission} placeholder="20" keyboard="decimal" />
       </InlineForm>
 
       {rows.length > 0 && (

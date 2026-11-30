@@ -3,6 +3,7 @@ import { toISODate } from "./dates";
 import { formatEuro, parseAmount } from "./money";
 import { isDone, stepDef } from "./collabs";
 import { titleCase } from "./utils";
+import { periodName, type PendingDeclaration } from "./compta";
 import {
   LATER_TO,
   MINUTES,
@@ -37,7 +38,9 @@ import {
  *   - factures « En attente » pas encore en retard dont l'échéance approche (Facturation) ;
  *   - contrats qui finissent sous 30 jours, ou déjà finis sans renouvellement (Échéances) ;
  *   - collabs en cours bloquées depuis 7 jours ou plus sur la même étape (Collabs) ;
- *   - à partir du 25, créateurs sans stats du mois (Roster, « Marquer à jour »).
+ *   - à partir du 25, créateurs sans stats du mois (Roster, « Marquer à jour ») ;
+ *   - déclaration URSSAF de 7 jours avant sa date limite jusqu'à « C'est déclaré » (Compta),
+ *     rangée dans « Aujourd'hui » le dernier jour et une fois en retard.
  * « Cette semaine » = J+2 à J+7 (plus les relances sans date : contrats échus, collabs
  * bloquées, stats) ; « À anticiper » = J+8 à J+30. Ce que « Demain » ne couvrait pas
  * encore (tâches de demain, factures qui arrivent à échéance aujourd'hui ou demain) y
@@ -52,6 +55,8 @@ export const STATS_FROM_DAY = 25;
 export const CONTRACT_WINDOW = 30;
 /** Lignes visibles d'une section repliée. */
 export const COLLAPSED_COUNT = 5;
+/** Une déclaration URSSAF se rappelle 7 jours avant sa date limite (puis jusqu'à « C'est déclaré »). */
+export const DECLARATION_WINDOW = 7;
 
 /** Relance des stats : environ une minute par créateur, entre 2 et 15 min. */
 export const statsMinutes = (n: number) => Math.min(15, Math.max(2, n));
@@ -157,6 +162,8 @@ export type AnticipationInput = {
   collabs: AujCollab[] | null;
   collabSteps: Record<string, AujCollabStep[]>;
   statsCreators: AujStatsCreator[] | null;
+  /** Déclarations pas encore faites (page Compta) ; null ou absent si Compta n'est pas accessible. */
+  declarations?: PendingDeclaration[] | null;
   snoozed: SnoozeMap;
   now: Date;
 };
@@ -168,7 +175,7 @@ const isTodoOpen = (t: AujTodo) => !t.done && t.status !== "Fait";
  * puis les stats, les tâches de priorité haute, et enfin le reste par date puis heure.
  */
 function rank(it: TodayItem): number {
-  if (it.kind === "contrat" && (it.daysLeft ?? 0) < 0) return 0;
+  if ((it.kind === "contrat" || it.kind === "declaration") && (it.daysLeft ?? 0) < 0) return 0;
   if (it.kind === "collab") return 0;
   if (it.kind === "stats") return 1;
   if (it.priority) return 2;
@@ -368,7 +375,59 @@ export function buildAnticipation(input: AnticipationInput): TodayItem[] {
     });
   }
 
+  out.push(...declarationItems(input.declarations ?? [], today, hidden));
+
   return out.sort(compareAnticipation);
+}
+
+// ── Déclarations URSSAF (même calcul que la page Compta) ─────────────────────
+/**
+ * Une ligne par déclaration URSSAF à faire, de 7 jours avant la date limite jusqu'à
+ * « C'est déclaré » (page Compta), retard compris. La TVA n'a pas de rappel : sa date dépend du
+ * régime de TVA, que l'app ne connaît pas.
+ */
+export function declarationItems(list: readonly PendingDeclaration[], today: string, hidden: (id: string) => boolean): TodayItem[] {
+  const out: TodayItem[] = [];
+  for (const d of list) {
+    if (d.kind !== "urssaf" || !d.deadline) continue;
+    const left = daysBetween(today, d.deadline);
+    const id = `decl:${d.kind}:${d.period}`;
+    if (left > DECLARATION_WINDOW || hidden(id)) continue;
+    const late = left < 0;
+    out.push({
+      id,
+      kind: "declaration",
+      // Dernier jour pour déclarer, ou déjà en retard (pénalité URSSAF) : « Aujourd'hui », pour ne
+      // pas la croire remise au lendemain ; la veille : « Demain » ; avant : « Cette semaine ».
+      section: left <= 0 ? "today" : left === 1 ? "tomorrow" : "week",
+      title: `Déclarer l'${d.title}`,
+      sub: `${formatEuro(d.amount)} de cotisations · ${formatEuro(d.ca)} de CA`,
+      meta: dayMonth(d.deadline),
+      metaSub: late ? `en retard de ${-left} j` : left === 0 ? "aujourd'hui" : inDays(left),
+      metaTone: late ? "late" : "wait",
+      tone: late ? "late" : "wait",
+      verb: "Déclarer",
+      minutes: MINUTES.declaration,
+      amount: d.amount,
+      declaration: { ...d, daysLeft: left, late },
+      dateISO: d.deadline,
+      daysLeft: left,
+    });
+  }
+  return out;
+}
+
+/** Panneau de droite d'une ligne de déclaration : titre, lignes d'infos et pastille. */
+export function declarationDetail(d: PendingDeclaration, daysLeft: number): { eyebrow: string; rows: [string, string][]; pill: { tone: "late" | "wait"; text: string } } {
+  return {
+    eyebrow: "Déclaration URSSAF",
+    rows: [
+      ["Période", periodName(d.period)],
+      ["Chiffre d'affaires", formatEuro(d.ca)],
+      ...(d.deadline ? [["Date limite", dayMonth(d.deadline)] as [string, string]] : []),
+    ],
+    pill: daysLeft < 0 ? { tone: "late", text: `En retard de ${-daysLeft} j` } : { tone: "wait", text: daysLeft === 0 ? "À faire aujourd'hui" : `À faire ${inDays(daysLeft)}` },
+  };
 }
 
 /** Lignes montrées d'une section : tout, ou les 5 premières tant qu'elle est repliée. */

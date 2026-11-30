@@ -1,23 +1,31 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { BarChart3, CalendarDays, Camera, Check, ChevronRight, FileText, ListChecks, PenLine, Phone, Receipt, X, type LucideIcon } from "@/components/icons";
+import { BarChart3, CalendarDays, Camera, Check, ChevronRight, EyeOff, FileText, ListChecks, Mail, PenLine, Phone, Receipt, X, type LucideIcon } from "@/components/icons";
 import { IconTile } from "@/components/ui/icon-tile";
 import { Kbd } from "@/components/ui/kbd";
 import { ProgressRing } from "@/components/ui/progress-ring";
 import { Overlay } from "@/components/mobile/ios-sheet";
+import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { EMPTY, fmtAgoDays, fmtDay } from "@/lib/dates";
 import { useLang, useLocale, useT } from "@/lib/i18n";
 import { TONE_TEXT, type StatusTone } from "@/lib/statusTone";
-import { addDaysISO, handledToday, localISO, markHandled, parseHandled, parseSnooze, snooze, unmarkHandled, type HandledMap, type SnoozeMap } from "@/lib/aujourdhui";
+import { addDaysISO, handledToday, localISO } from "@/lib/aujourdhui";
 import type { NextStep, NextStepInput } from "@/lib/creatorNextStep";
-import { CT_HANDLED_KEY, CT_SNOOZE_KEY, creatorKindLabel, creatorTodayItems, creatorTodaySections, creatorVerb, type CtItem } from "@/lib/creatorToday";
+import { contentTarget, creatorKindLabel, creatorTodayItems, creatorTodaySections, creatorVerb, ctDoneMode, isContentStepId, type CtItem } from "@/lib/creatorToday";
+import { lienContenu, type ContenuEnvoi } from "@/lib/contenuEnvoye";
+import { useTodayMarks } from "@/lib/useTodayMarks";
+import { haptic } from "@/lib/haptics";
 
 /*
  * Page « Aujourd'hui » de l'espace créateur, dans l'esprit de la page agence :
  * carte d'état (anneau, « Tout est traité »), actions rangées par moment, panneau
  * détail à droite (feuille du bas sur téléphone), raccourcis J / K / E sur ordinateur.
  * Données : celles que l'espace lit déjà (RLS du créateur), logique dans src/lib/creatorToday.ts.
+ * « Demain » et « C'est fait » suivent le compte sur tous ses appareils (useTodayMarks).
+ * Le bouton à côté de « Demain » ne fait jamais croire que l'agence est prévenue (ctDoneMode) :
+ * un contenu demande comment il est parti puis le dépose (onContentSent), stats et facture
+ * ouvrent l'envoi, le reste se masque pour la journée.
  */
 
 // Panneau détail à droite à partir de 1280 px (en dessous, la liste n'avait plus que ~380 px).
@@ -31,21 +39,6 @@ function useIsLg(): boolean {
     () => lgMq?.matches ?? false,
     () => false,
   );
-}
-
-function readKey(key: string): string | null {
-  try {
-    return globalThis.localStorage?.getItem(key) ?? null;
-  } catch {
-    return null;
-  }
-}
-function writeKey(key: string, v: unknown) {
-  try {
-    globalThis.localStorage?.setItem(key, JSON.stringify(v));
-  } catch {
-    /* stockage indisponible : l'état reste pour la session */
-  }
 }
 
 const ICON: Record<NextStep["kind"], LucideIcon> = {
@@ -71,18 +64,28 @@ type Props = {
   isHigh?: (todoId: string) => boolean;
   /** En bas de la liste : « Mes réseaux » (connexions et chiffres clés). */
   footer?: ReactNode;
+  /** Aperçu de l'agence : gestes gardés sur l'appareil seulement, rien n'est déposé. */
+  apercu?: boolean;
+  /**
+   * « C'est fait » sur un contenu à rendre : dépose la preuve d'envoi (lien ou mail) et
+   * prévient l'agence ; true seulement si c'est enregistré. Absent : le bouton masque la ligne.
+   */
+  onContentSent?: (input: { brand: string; collabId: string | null; envoi: ContenuEnvoi }) => Promise<boolean>;
 };
 
-export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer }: Props) {
+export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer, apercu, onContentSent }: Props) {
   const t = useT();
   const lang = useLang();
   const locale = useLocale();
   const plural = (n: number, one: string, many: string) => t((lang === "en" ? n === 1 : n <= 1) ? one : many, { n });
   const isLg = useIsLg();
 
-  const [snoozed, setSnoozed] = useState<SnoozeMap>(() => parseSnooze(readKey(CT_SNOOZE_KEY)));
-  const [handled, setHandled] = useState<HandledMap>(() => parseHandled(readKey(CT_HANDLED_KEY)));
+  const marks = useTodayMarks("createur", { apercu });
+  const { snoozed, handled } = marks;
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // « Comment l'as-tu envoyé ? » ouvert pour cette ligne (contenu à rendre).
+  const [asking, setAsking] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [doneOpen, setDoneOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -100,6 +103,7 @@ export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer }: Props
   const select = useCallback(
     (id: string, openSheet: boolean) => {
       setSelectedId(id);
+      setAsking(null);
       if (openSheet && !isLg) setSheetOpen(true);
       document.querySelector(`[data-ct-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" });
     },
@@ -108,21 +112,39 @@ export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer }: Props
 
   const label = (s: CtItem) => t(s.title, s.vars);
   const doHandled = (s: CtItem) => {
-    const next = markHandled(handled, s.id, label(s), today);
-    setHandled(next);
-    writeKey(CT_HANDLED_KEY, next);
+    marks.markDone(s.id, label(s));
+    setAsking(null);
     setSheetOpen(false);
   };
-  const undoHandled = (id: string) => {
-    const next = unmarkHandled(handled, id);
-    setHandled(next);
-    writeKey(CT_HANDLED_KEY, next);
-  };
+  const undoHandled = (id: string) => marks.unmarkDone(id);
   const doSnooze = (s: CtItem) => {
-    const next = snooze(snoozed, s.id, addDaysISO(today, 1), today);
-    setSnoozed(next);
-    writeKey(CT_SNOOZE_KEY, next);
+    marks.snoozeUntil(s.id, addDaysISO(today, 1));
+    setAsking(null);
     setSheetOpen(false);
+  };
+  // Sans dépôt possible (bouton non câblé), un contenu se masque comme le reste : jamais de faux « prévenu ».
+  const doneMode = (s: CtItem) => {
+    const m = ctDoneMode(s);
+    return m === "contenu" && !onContentSent ? "masquer" : m;
+  };
+  /** Le contenu est parti hors de l'app : dépôt + push à l'agence, puis la ligne se range. */
+  const sendContent = async (s: CtItem, envoi: ContenuEnvoi) => {
+    if (sending) return;
+    if (apercu || !onContentSent) {
+      toast(t("Aperçu : rien n'est envoyé à l'agence."));
+      setAsking(null);
+      return;
+    }
+    haptic("succes"); // dans le geste (iPhone)
+    setSending(true);
+    const ok = await onContentSent({ ...contentTarget(s, data), envoi });
+    setSending(false);
+    if (!ok) {
+      toast(t("Ça n'a pas marché. Réessaie dans un instant."), { variant: "error" });
+      return;
+    }
+    toast(t("C'est noté ✓ Ton agence le voit"));
+    doHandled(s);
   };
   /** Le verbe de la ligne : une tâche se termine ici, le reste s'ouvre là où il se traite. */
   const act = async (s: CtItem) => {
@@ -185,6 +207,15 @@ export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer }: Props
   const sectionRight = (from?: string, to?: string, n = 0) =>
     from && to ? t("{from} au {to}", { from: fmtDay(from, locale), to: fmtDay(to, locale) }) : from ? fmtDay(from, locale) : String(n);
 
+  // Le bouton à côté de « Demain » (ctDoneMode) : « C'est fait » ou « Masquer ».
+  const secondaryOf = (s: CtItem): Secondary | undefined => {
+    const mode = doneMode(s);
+    if (mode === "todo") return undefined;
+    if (mode === "contenu") return { label: t("C'est fait"), check: true, onClick: () => setAsking(s.id) };
+    if (mode === "envoi") return { label: t("C'est fait"), check: true, onClick: () => void act(s) };
+    return { label: t("Masquer"), title: t("Masquer pour aujourd'hui"), onClick: () => doHandled(s) };
+  };
+
   const inspector = selected ? (
     <Inspector
       it={selected}
@@ -198,12 +229,18 @@ export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer }: Props
       verb={t(creatorVerb(selected))}
       busy={busy}
       onPrimary={() => void act(selected)}
-      onHandled={selected.target.tab === "todo" ? undefined : () => doHandled(selected)}
+      secondary={secondaryOf(selected)}
       onSnooze={() => doSnooze(selected)}
       onClose={() => {
         setSelectedId(null);
+        setAsking(null);
         setSheetOpen(false);
       }}
+      ask={
+        asking === selected.id ? (
+          <ContentSentForm key={selected.id} busy={sending} onSend={(envoi) => void sendContent(selected, envoi)} onCancel={() => setAsking(null)} />
+        ) : null
+      }
     />
   ) : null;
 
@@ -331,7 +368,8 @@ export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer }: Props
                           <Check />
                         </IconTile>
                         <span className="min-w-0 flex-1 truncate text-[14px] text-muted-foreground line-through decoration-faint">{d.label}</span>
-                        {!d.id.startsWith("todo:") && (
+                        {/* Tâche terminée ou contenu signalé à l'agence : pas d'« Annuler » (l'agence est déjà prévenue). */}
+                        {!d.id.startsWith("todo:") && !(onContentSent && !apercu && isContentStepId(d.id)) && (
                           <button
                             type="button"
                             onClick={() => undoHandled(d.id)}
@@ -392,9 +430,12 @@ export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer }: Props
   );
 }
 
-const secondaryBtn = "flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-field px-3 text-[14px] font-semibold text-foreground transition-colors hover:bg-rowhover";
+const secondaryBtn = "flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-field px-3 text-[14px] font-semibold text-foreground transition-colors hover:bg-rowhover disabled:opacity-60";
 
-function Inspector({ it, title, kind, rows, verb, busy, onPrimary, onHandled, onSnooze, onClose }: {
+/** Le bouton à côté de « Demain » : son nom, son infobulle, la coche, son geste. */
+type Secondary = { label: string; title?: string; check?: boolean; onClick: () => void };
+
+function Inspector({ it, title, kind, rows, verb, busy, onPrimary, secondary, onSnooze, onClose, ask }: {
   it: CtItem;
   title: string;
   kind: string;
@@ -402,9 +443,11 @@ function Inspector({ it, title, kind, rows, verb, busy, onPrimary, onHandled, on
   verb: string;
   busy: boolean;
   onPrimary: () => void;
-  onHandled?: () => void;
+  secondary?: Secondary;
   onSnooze: () => void;
   onClose: () => void;
+  /** « Comment l'as-tu envoyé ? » (contenu à rendre), à la place des boutons du bas. */
+  ask?: ReactNode;
 }) {
   const t = useT();
   return (
@@ -431,26 +474,93 @@ function Inspector({ it, title, kind, rows, verb, busy, onPrimary, onHandled, on
           ))}
         </dl>
       </div>
-      <div className="shrink-0 space-y-2 pt-3">
-        <button
-          type="button"
-          onClick={onPrimary}
-          disabled={busy && it.target.tab === "todo"}
-          className="flex h-12 w-full items-center justify-center rounded-full bg-primary px-4 text-[15px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
-        >
-          {verb}
-        </button>
-        <div className="flex gap-2">
-          {onHandled && (
-            <button type="button" onClick={onHandled} className={secondaryBtn}>
-              <Check className="h-4 w-4 shrink-0" /> <span className="whitespace-nowrap">{t("C'est fait")}</span>
-            </button>
-          )}
-          <button type="button" onClick={onSnooze} className={secondaryBtn}>
-            {t("Demain")}
+      {ask ?? (
+        <div className="shrink-0 space-y-2 pt-3">
+          <button
+            type="button"
+            onClick={onPrimary}
+            disabled={busy && it.target.tab === "todo"}
+            className="flex h-12 w-full items-center justify-center rounded-full bg-primary px-4 text-[15px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+          >
+            {verb}
           </button>
+          <div className="flex gap-2">
+            {secondary && (
+              <button type="button" onClick={secondary.onClick} title={secondary.title} aria-label={secondary.title} className={secondaryBtn}>
+                {secondary.check ? <Check className="h-4 w-4 shrink-0" /> : <EyeOff className="h-4 w-4 shrink-0" />}
+                <span className="whitespace-nowrap">{secondary.label}</span>
+              </button>
+            )}
+            <button type="button" onClick={onSnooze} className={secondaryBtn}>
+              {t("Demain")}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
     </div>
+  );
+}
+
+/**
+ * « C'est fait » sur un contenu à rendre : comment est-il parti ? Un lien collé (WeTransfer,
+ * Drive…) ou « Par mail ». Rien n'est envoyé tant qu'on n'a pas touché un des deux.
+ */
+function ContentSentForm({ busy, onSend, onCancel }: { busy: boolean; onSend: (envoi: ContenuEnvoi) => void; onCancel: () => void }) {
+  const t = useT();
+  const [raw, setRaw] = useState("");
+  const [bad, setBad] = useState(false);
+  const sendLink = () => {
+    const url = lienContenu(raw);
+    if (!url) {
+      setBad(true);
+      return;
+    }
+    onSend({ via: "lien", url });
+  };
+  return (
+    <form
+      className="shrink-0 space-y-2 pt-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        sendLink();
+      }}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-[15px] font-semibold text-foreground">{t("Comment l'as-tu envoyé ?")}</span>
+        <button type="button" onClick={onCancel} className="-mr-2 h-11 shrink-0 rounded-full px-3 text-[14px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+          {t("Annuler")}
+        </button>
+      </div>
+      <input
+        type="url"
+        inputMode="url"
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        value={raw}
+        onChange={(e) => {
+          setRaw(e.target.value);
+          setBad(false);
+        }}
+        placeholder={t("Colle le lien WeTransfer ou Drive")}
+        aria-label={t("Colle le lien WeTransfer ou Drive")}
+        aria-invalid={bad || undefined}
+        className={cn(
+          "h-12 w-full rounded-[14px] bg-field px-4 text-[16px] text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring",
+          bad && "ring-2 ring-wait",
+        )}
+      />
+      {bad && <p className={cn("px-1 text-[13px]", TONE_TEXT.wait)}>{t("Lien illisible")}</p>}
+      <button
+        type="submit"
+        disabled={busy || !raw.trim()}
+        className="flex h-12 w-full items-center justify-center rounded-full bg-primary px-4 text-[15px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+      >
+        {t("Envoyer")}
+      </button>
+      <button type="button" disabled={busy} onClick={() => onSend({ via: "mail" })} className={cn(secondaryBtn, "w-full")}>
+        <Mail className="h-4 w-4 shrink-0" /> <span className="whitespace-nowrap">{t("Par mail")}</span>
+      </button>
+    </form>
   );
 }

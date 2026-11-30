@@ -1,22 +1,24 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, Settings2, X } from "@/components/icons";
-import { supabase } from "@/lib/supabase";
-import { useAppState, saveAppStateKey, mergeAppStateKey, formatEuro, type AppState } from "@/lib/appState";
+import { useAppState, mergeAppStateKey, formatEuro, type AppState } from "@/lib/appState";
 import { useCreators } from "@/lib/useCreators";
 import { useLiveKey } from "@/lib/useLive";
 import { getCache, setCache } from "@/lib/viewCache";
 import { collabRateFor, commissionMap, contractRatesFrom, dealOriginOf, DEFAULT_COMMISSION, rateFor } from "@/lib/commission";
-import { collabIdMissing, guessCollabId } from "@/lib/collabLinks";
 import {
-  billingFor, cashModeFor, collabTake, comptePro, invoiceLine, mandatesFrom, readSettings, socialRate, thresholdAlerts,
-  type Billing, type CashMode, type ComptaDetail, type ComptaInvoice, type ComptaSettings, type Payout,
+  billingFor, cashModeFor, collabTake, comptaLines, comptePro, mandatesFrom, periodName, readDeclared, readSettings, recentDeclarations, socialRate, thresholdAlerts,
+  type Billing, type CashMode, type ComptaCollab, type ComptaDetail, type ComptaInvoice, type ComptaSettings, type Declared, type DeclKind, type Payout,
+  type PendingDeclaration, type RecentDeclaration,
 } from "@/lib/compta";
+import { loadComptaCollabs, loadComptaInvoices, setDeclared } from "@/lib/comptaDb";
 import { ACTIVITIES, RATE_SOURCES, RATES_CHECKED, type Activity } from "@/lib/comptaRates";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { HelpTip } from "@/components/ui/help-tip";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
+import { StatusPill } from "@/components/ui/status-pill";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { toast } from "@/components/ui/toast";
+import { haptic } from "@/lib/haptics";
 import { fmtDay } from "@/lib/dates";
 import { cn, titleCase } from "@/lib/utils";
 
@@ -27,28 +29,18 @@ import { cn, titleCase } from "@/lib/utils";
  * taux et seuils officiels : src/lib/comptaRates.ts (sources dans docs/compta-micro.md).
  */
 
-type CollabRow = { id: string; brand: string; creator: string | null; cachet: string | null; status: string };
-
 const todayISO = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 const pct = (n: number) => `${String(Math.round(n * 100) / 100).replace(".", ",")} %`;
 
-async function loadInvoices(): Promise<ComptaInvoice[] | null> {
-  const withLink = await supabase.from("invoices").select("id,ref,amount,status,creator,collab_id,date,party,paid_at");
-  if (!withLink.error) return (withLink.data as ComptaInvoice[]) ?? [];
-  if (!collabIdMissing(withLink.error)) return null;
-  const plain = await supabase.from("invoices").select("id,amount,status,creator,date,party");
-  return plain.error ? null : ((plain.data as ComptaInvoice[]) ?? []);
-}
-
 export function Compta() {
   const live = useLiveKey();
   const creators = useCreators();
   const { data: app } = useAppState<AppState>();
   const [invoices, setInvoices] = useState<ComptaInvoice[] | null>(() => getCache<ComptaInvoice[]>("comptaInvoices"));
-  const [collabs, setCollabs] = useState<CollabRow[]>(() => getCache<CollabRow[]>("comptaCollabs") ?? []);
+  const [collabs, setCollabs] = useState<ComptaCollab[]>(() => getCache<ComptaCollab[]>("comptaCollabs") ?? []);
   const [error, setError] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Qui encaisse, changé ici ligne par ligne (même réglage que la fiche collab : blob `collabCashMode`).
@@ -56,18 +48,20 @@ export function Compta() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [local, setLocal] = useState<Record<string, string>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
+  // « C'est déclaré » enregistrés ou annulés ici, pas encore relus (null = annulé).
+  const [localDecl, setLocalDecl] = useState<Record<string, Declared[string] | null>>({});
+  const [declBusy, setDeclBusy] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
-    void Promise.all([loadInvoices(), supabase.from("collabs").select("id,brand,creator,cachet,status")]).then(([inv, col]) => {
+    void Promise.all([loadComptaInvoices(), loadComptaCollabs()]).then(([inv, rows]) => {
       if (!alive) return;
       if (inv) {
         setInvoices(inv);
         setCache("comptaInvoices", inv);
         setError(false);
       } else setError(true);
-      if (!col.error) {
-        const rows = ((col.data as CollabRow[]) ?? []).filter((c) => c.status !== "perdue");
+      if (rows) {
         setCollabs(rows);
         setCache("comptaCollabs", rows);
       }
@@ -79,6 +73,16 @@ export function Compta() {
 
   const rawSettings = app?.comptaSettings;
   const settings = useMemo(() => readSettings(rawSettings), [rawSettings]);
+  // Nouveau blob relu : il porte déjà les déclarations faites ici.
+  useEffect(() => setLocalDecl({}), [rawSettings]);
+  const declared = useMemo(() => {
+    const out: Declared = { ...readDeclared(rawSettings) };
+    for (const [key, v] of Object.entries(localDecl)) {
+      if (v) out[key] = v;
+      else delete out[key];
+    }
+    return out;
+  }, [rawSettings, localDecl]);
   const computed = useMemo(() => {
     if (!invoices) return null;
     const details = (app?.invoiceDetails as Record<string, ComptaDetail>) ?? {};
@@ -88,18 +92,9 @@ export function Compta() {
     const saved = (app?.creatorCommission as Record<string, number>) ?? {};
     const rateOf = (name: string | null) => rateFor(name, roster, saved, DEFAULT_COMMISSION);
     const contracts = contractRatesFrom(app?.contractHistory);
-    // Facture de commission : son créateur est celui de sa collab (pour le mode et le taux).
-    const collabById = new Map(collabs.map((c) => [c.id, c]));
-    // Anciennes factures sans collab enregistrée : reliées à LA collab de même marque et même
-    // créateur (sinon la commission était estimée, et la facture payée restait « à recevoir »).
-    const lines = invoices
-      .map((iv) => (iv.collab_id ? iv : { ...iv, collab_id: guessCollabId("invoices", iv, collabs) }))
-      .filter((iv) => iv.status !== "brouillon" && iv.status !== "annulee")
-      .map((iv) => {
-        const who = iv.creator ?? collabById.get(iv.collab_id ?? "")?.creator ?? null;
-        return invoiceLine(iv, details[iv.id], rateOf(who), cashModeFor(iv.collab_id, who, modes, mandates), settings, billingFor(iv.collab_id, modes, settings));
-      });
-    const box = comptePro(lines, (app?.creatorPayouts as Record<string, Payout[]>) ?? {}, settings, todayISO());
+    const lines = comptaLines({ invoices, collabs, details, modes, mandates, rateOf, settings });
+    const today = todayISO();
+    const box = comptePro(lines, (app?.creatorPayouts as Record<string, Payout[]>) ?? {}, settings, today, declared);
     const takes = collabs
       .map((c) => {
         // Estimation sans facture : taux du contrat selon l'origine du deal (même règle que la fiche collab).
@@ -108,8 +103,8 @@ export function Compta() {
       })
       .filter((x) => x.t.commission > 0)
       .sort((a, b) => Number(a.t.received) - Number(b.t.received) || b.t.commission - a.t.commission);
-    return { box, takes, alerts: thresholdAlerts(box.caYear, settings), modes };
-  }, [invoices, collabs, app, creators, settings, local]);
+    return { box, takes, alerts: thresholdAlerts(box.caYear, settings), modes, recent: recentDeclarations(declared, today) };
+  }, [invoices, collabs, app, creators, settings, local, declared]);
 
   if (!computed) {
     return error ? (
@@ -118,7 +113,24 @@ export function Compta() {
       <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
     );
   }
-  const { box, takes, alerts, modes } = computed;
+  const { box, takes, alerts, modes, recent } = computed;
+
+  // « C'est déclaré » / « Annuler » : affiché tout de suite, enregistré dans `comptaSettings`.
+  const declare = async (kind: DeclKind, period: string, on: boolean) => {
+    const key = `${kind}:${period}`;
+    if (declBusy) return;
+    haptic(on ? "succes" : "retrait");
+    const at = new Date().toISOString();
+    setDeclBusy(key);
+    setLocalDecl((m) => ({ ...m, [key]: on ? { at } : null }));
+    const ok = await setDeclared(kind, period, on, at);
+    setDeclBusy(null);
+    if (!ok) {
+      setLocalDecl(({ [key]: _drop, ...rest }) => rest);
+      haptic("erreur");
+      toast("Erreur, réessaie");
+    }
+  };
 
   const saveMode = async (collabId: string, value: string) => {
     if (savingId || modes[collabId] === value) return;
@@ -177,14 +189,14 @@ export function Compta() {
             À mettre de côté
             <HelpTip title="À mettre de côté">
               <p>Créateurs : leur part des factures payées, pas encore versée.</p>
-              <p>URSSAF : {pct(socialRate(settings))} du chiffre d'affaires des périodes pas encore déclarées ({box.openPeriods.join(", ") || "aucune"}). Le chiffre d'affaires, c'est ta commission quand le créateur encaisse ou que la facture est à son nom (mandat), mais TOUT le HT d'une facture émise au nom de l'agence : c'est pour ça que ce montant peut dépasser les cotisations de « Ce que je prends ».</p>
-              <p>TVA : celle encaissée sur ces mêmes périodes, due à l'État.</p>
+              <p>URSSAF : {pct(socialRate(settings))} du chiffre d'affaires des périodes pas encore déclarées ({box.openPeriods.map(periodName).join(", ") || "aucune"}), même si la date limite est passée : tant que tu n'as pas touché « C'est déclaré », c'est encore à payer. Le chiffre d'affaires, c'est ta commission quand le créateur encaisse ou que la facture est à son nom (mandat), mais TOUT le HT d'une facture émise au nom de l'agence : c'est pour ça que ce montant peut dépasser les cotisations de « Ce que je prends ».</p>
+              <p>TVA : celle encaissée sur les périodes où elle n'est pas encore déclarée, due à l'État.</p>
             </HelpTip>
           </div>
           <div className="mt-1.5 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-foreground">{formatEuro(aside)}</div>
           <div className="mt-2 flex flex-col gap-0.5 text-[12px] tabular-nums text-muted-foreground">
             <span>Créateurs {formatEuro(box.aside.createurs)}</span>
-            <span>URSSAF {formatEuro(box.aside.urssaf)} · {pct(socialRate(settings))} de {formatEuro(box.openCA)} de CA{box.openPeriods.length ? ` (${box.openPeriods.join(", ")})` : ""}</span>
+            <span>URSSAF {formatEuro(box.aside.urssaf)} · {pct(socialRate(settings))} de {formatEuro(box.openCA)} de CA</span>
             {box.aside.tva > 0 && <span>TVA {formatEuro(box.aside.tva)} à déclarer</span>}
             {box.tvaDeclared > 0 && <span className="text-faint">TVA déjà déclarée cette année : {formatEuro(box.tvaDeclared)}</span>}
           </div>
@@ -194,6 +206,8 @@ export function Compta() {
           <div className={cn("mt-1.5 text-[28px] font-bold leading-none tracking-tight tabular-nums", box.dispo < 0 ? "text-dangertext" : "text-foreground")}>{formatEuro(box.dispo)}</div>
         </div>
       </section>
+
+      <Declarations pending={box.pending} recent={recent} settings={settings} busy={declBusy} onDeclare={(kind, period, on) => void declare(kind, period, on)} />
 
       {/* Ce que je prends */}
       <section className="flex flex-col gap-2">
@@ -257,6 +271,88 @@ export function Compta() {
   );
 }
 
+/**
+ * « À déclarer » : chaque période pas encore déclarée, écrite en clair avec ses montants et sa
+ * date limite, et le bouton « C'est déclaré » une fois la période terminée. Dessous, les
+ * déclarations des 30 derniers jours, pour annuler un geste fait par erreur.
+ */
+function Declarations({ pending, recent, settings, busy, onDeclare }: {
+  pending: PendingDeclaration[];
+  recent: RecentDeclaration[];
+  settings: ComptaSettings;
+  busy: string | null;
+  onDeclare: (kind: DeclKind, period: string, on: boolean) => void;
+}) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="flex items-center gap-1.5 px-1 text-[15px] font-semibold text-foreground">
+        À déclarer
+        <HelpTip title="À déclarer">
+          <p>URSSAF : tu déclares ton chiffre d'affaires {settings.declaration === "mois" ? "chaque mois" : "chaque trimestre"} et tu paies les cotisations au plus tard à la fin du mois qui suit. Une fois fait sur le site de l'URSSAF, touche « C'est déclaré » : le montant sort de « À mettre de côté ».</p>
+          <p>Sans « C'est déclaré », le montant reste à mettre de côté, même après la date limite, et l'Accueil te le rappelle à partir de 7 jours avant.</p>
+          {settings.vatRegime === "assujetti" && <p>TVA : sa date dépend de ton régime de TVA (déclaration mensuelle, trimestrielle ou annuelle), que l'app ne connaît pas. Touche « C'est déclaré » quand la TVA de la période est déclarée.</p>}
+        </HelpTip>
+      </h3>
+      {pending.length === 0 && recent.length === 0 ? (
+        <div className="rounded-2xl bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">Aucune</div>
+      ) : (
+        <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+          {pending.map((d) => {
+            // Bouton plein quand c'est urgent (date limite sous 7 jours ou passée), gris sinon.
+            const urgent = d.late || (d.daysLeft != null && d.daysLeft <= 7);
+            return (
+              <div key={`${d.kind}:${d.period}`} className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-0">
+                <div className="min-w-0 flex-1">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="truncate text-[14px] font-medium text-foreground">{d.title}</span>
+                    {d.late && <StatusPill tone="late" size="xs">En retard</StatusPill>}
+                  </div>
+                  <div className="mt-0.5 text-[12px] leading-snug tabular-nums text-muted-foreground">
+                    {d.kind === "urssaf" && d.deadline
+                      ? `${formatEuro(d.ca)} de chiffre d'affaires · ${formatEuro(d.amount)} de cotisations · à déclarer avant le ${fmtDay(d.deadline)}`
+                      : `${formatEuro(d.amount)} de TVA encaissée · date selon ton régime de TVA`}
+                  </div>
+                </div>
+                {d.ended ? (
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => onDeclare(d.kind, d.period, true)}
+                    className={cn(
+                      "h-11 shrink-0 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold transition-colors disabled:opacity-50",
+                      urgent ? "bg-primary text-primary-foreground hover:opacity-90" : "bg-field text-foreground hover:bg-rowhover",
+                    )}
+                  >
+                    C'est déclaré
+                  </button>
+                ) : (
+                  <span className="shrink-0 text-[12px] text-faint">En cours</span>
+                )}
+              </div>
+            );
+          })}
+          {recent.map((r) => (
+            <div key={`fait:${r.kind}:${r.period}`} className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-0">
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[14px] font-medium text-muted-foreground">{r.title}</div>
+                <div className="mt-0.5 text-[12px] text-faint">Déclaré le {fmtDay(r.at)}{r.by ? ` · ${r.by}` : ""}</div>
+              </div>
+              <button
+                type="button"
+                disabled={busy !== null}
+                onClick={() => onDeclare(r.kind, r.period, false)}
+                className="h-11 shrink-0 rounded-full px-4 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-50"
+              >
+                Annuler
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -279,7 +375,8 @@ function SettingsSheet({ settings, onClose }: { settings: ComptaSettings; onClos
     const rate = Number(rateText.replace(",", "."));
     if (!(rate > 0 && rate < 100)) return toast("Taux URSSAF invalide");
     setBusy(true);
-    const ok = await saveAppStateKey("comptaSettings", { ...s, urssafRate: rate, saved: true });
+    // Fusion, pas réécriture : les « C'est déclaré » rangés dans la même clé restent.
+    const ok = await mergeAppStateKey("comptaSettings", { ...s, urssafRate: rate, saved: true });
     setBusy(false);
     if (!ok) return toast("Erreur, réessaie");
     toast("Réglages enregistrés ✓");

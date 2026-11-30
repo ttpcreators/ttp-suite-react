@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 import { toast } from "@/components/ui/toast";
 import type { MailBox } from "@/lib/mailSend";
+import { usePageActive } from "@/lib/useLive";
 
 /**
  * « Rédiger avec Claude » dans la zone de réponse d'un mail, SANS clé API payante :
@@ -73,8 +74,10 @@ export function useClaudeReply(opts: ClaudeThread | undefined, current: string, 
   }, [check]);
 
   // En attente de Claude : on regarde au retour sur l'onglet, et toutes les 5 s (10 min max).
+  // Page gardée ouverte mais cachée (iPhone, onglet quitté) : on attend son retour pour regarder.
+  const pageActive = usePageActive();
   useEffect(() => {
-    if (!waiting) return;
+    if (!waiting || !pageActive) return;
     const onBack = () => { if (document.visibilityState === "visible") void check(); };
     document.addEventListener("visibilitychange", onBack);
     window.addEventListener("focus", onBack);
@@ -86,7 +89,7 @@ export function useClaudeReply(opts: ClaudeThread | undefined, current: string, 
       window.clearInterval(timer);
       window.clearTimeout(stop);
     };
-  }, [waiting, check]);
+  }, [waiting, check, pageActive]);
 
   const markUsed = async (d: Draft) => {
     await supabase.from("mail_reply_drafts").update({ used_at: new Date().toISOString() }).eq("id", d.id).then(() => {}, () => {});

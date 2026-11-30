@@ -34,6 +34,7 @@ import { buildRecap, publicationDate, readyForRecap, type CollabForRecap, type S
 import { loadCollabPosts } from "@/lib/collabPostsDb";
 import { dbUpdate } from "@/lib/db";
 import { EMPTY, fmtDay, todayISO } from "@/lib/dates";
+import { keyboardProps } from "@/lib/inputKeyboard";
 import { CreatorPickerField } from "@/components/ui/creator-picker";
 
 /** Une petite statistique de campagne (label / valeur). */
@@ -609,7 +610,8 @@ export function Debrief() {
   }
 
   // Adresse de la marque pour l'envoi du bilan : contact de la collab s'il a une adresse,
-  // sinon le contact du carnet de cette marque (le plus récemment contacté). "" sinon.
+  // sinon le contact du carnet de cette marque (le plus récemment contacté ; fiches de
+  // l'agence seulement, jamais un contact ajouté par un créateur). "" sinon.
   async function brandEmail(brand: string, collabId?: string): Promise<string> {
     const isMail = (v: unknown) => /^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(String(v ?? "").trim());
     if (collabId) {
@@ -619,7 +621,7 @@ export function Debrief() {
     }
     const b = brand.trim().replace(/[\\%_]/g, (m) => `\\${m}`);
     if (!b) return "";
-    const { data } = await supabase.from("contacts").select("email, last_contacted").ilike("brand", b).not("email", "is", null).order("last_contacted", { ascending: false, nullsFirst: false }).limit(5);
+    const { data } = await supabase.from("contacts").select("email, last_contacted").ilike("brand", b).is("creator", null).not("email", "is", null).order("last_contacted", { ascending: false, nullsFirst: false }).limit(5);
     return String(((data as { email: string }[] | null) ?? []).find((c) => isMail(c.email))?.email ?? "").trim().toLowerCase();
   }
 
@@ -1082,7 +1084,7 @@ export function Debrief() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1">
                   <span className="text-[11px] font-medium text-muted-foreground">Email de la marque</span>
-                  <input value={shareTo} onChange={(e) => setShareTo(e.target.value)} type="email" placeholder="contact@marque.com" className="rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" />
+                  <input value={shareTo} onChange={(e) => setShareTo(e.target.value)} {...keyboardProps("email")} placeholder="contact@marque.com" className="rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" />
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="text-[11px] font-medium text-muted-foreground">Objet</span>

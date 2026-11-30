@@ -1,6 +1,7 @@
 import { supabase } from "./supabase";
 import { pokeTeam } from "./team";
 import { synchroAgendaApresEcriture } from "./googleCalendar";
+import { signalBell } from "./bellRefresh";
 
 /**
  * Helpers de mutation Supabase (miroir de _dbInsert / _dbUpdate / _dbDelete de
@@ -19,6 +20,7 @@ export async function dbInsert<T extends Record<string, unknown>>(
     return null;
   }
   pokeTeam(table); // prévient l'équipe agence (« Gianni a ajouté… »)
+  signalBell(table); // la cloche relit si elle lit cette table (src/lib/bellRefresh.ts)
   if (table === "events") synchroAgendaApresEcriture();
   return (data && (data[0] as T & { id: string })) || null;
 }
@@ -42,6 +44,7 @@ export async function dbUpdate(
   // arrière (ex : un créateur qui tente d'éditer un évènement multi-créateurs de l'agence).
   const ok = (data?.length ?? 0) > 0;
   if (ok) pokeTeam(table, patch);
+  if (ok) signalBell(table);
   if (ok && table === "events") synchroAgendaApresEcriture();
   return ok;
 }
@@ -62,6 +65,7 @@ export async function dbDelete(table: string, id: string): Promise<boolean> {
     }
     if (data?.length) {
       pokeTeam("events", { deleted: true });
+      signalBell("events");
       synchroAgendaApresEcriture();
     }
     return (data?.length ?? 0) > 0;
@@ -72,7 +76,10 @@ export async function dbDelete(table: string, id: string): Promise<boolean> {
     console.warn(`[db] delete ${table}:`, error.message);
     return false;
   }
-  if (data?.length) pokeTeam(table);
+  if (data?.length) {
+    pokeTeam(table);
+    signalBell(table);
+  }
   return (data?.length ?? 0) > 0;
 }
 

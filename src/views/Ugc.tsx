@@ -157,7 +157,7 @@ export function Ugc() {
         <TextField label="Tarif" value={draft.rate} onChange={(v) => set("rate", v)} placeholder="ex 150 € / vidéo" />
         <SelectField label="Statut" value={draft.status} onChange={(v) => set("status", v)} options={STATUSES} />
         <TextField label="Email" value={draft.email} onChange={(v) => set("email", v)} type="email" />
-        <TextField label="Téléphone" value={draft.phone} onChange={(v) => set("phone", v)} />
+        <TextField label="Téléphone" value={draft.phone} onChange={(v) => set("phone", v)} type="tel" />
         <TextField label="Ville" value={draft.city} onChange={(v) => set("city", v)} />
         <TextField label="Notes" value={draft.notes} onChange={(v) => set("notes", v)} />
       </InlineForm>

@@ -10,6 +10,8 @@ import { supabase } from "@/lib/supabase";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { alfredEnLigne, heuresTexte, lireReglages, type ReglagesAlfred } from "@/lib/alfredApp";
+import { collabDeepLink } from "@/lib/deepLink";
+import { usePageActive } from "@/lib/useLive";
 
 type AlfredRow = { id: string; nom: string; vu_le: string | null; passage: string | null; passage_le: string | null; reglages: Record<string, unknown> | null };
 type Demande = { id: string; texte: string; contexte: string | null; lien: string | null; auteur: string | null; statut: string; reponse: string | null; cree_le: string; repondu_le: string | null };
@@ -40,11 +42,14 @@ export function useAlfred(): { alfred: AlfredRow | null; recharger: () => void }
       .limit(1)
       .then(({ data, error }) => setAlfred(error ? null : (((data as AlfredRow[] | null) ?? [])[0] ?? null)));
   }, []);
+  // Page gardée ouverte mais cachée (iPhone, onglet quitté) : pas de relecture, reprise au retour.
+  const pageActive = usePageActive();
   useEffect(() => {
+    if (!pageActive) return;
     recharger();
     const t = setInterval(recharger, 60_000);
     return () => clearInterval(t);
-  }, [recharger]);
+  }, [recharger, pageActive]);
   return { alfred, recharger };
 }
 
@@ -81,11 +86,14 @@ export function DemanderAlfred({ contexte, lien, titre = "Demander à Alfred" }:
     if (lien) q = q.eq("lien", lien);
     void q.then(({ data, error }) => setListe(error ? null : ((data as Demande[] | null) ?? [])));
   }, [lien]);
+  // Page gardée ouverte mais cachée (iPhone, onglet quitté) : pas de relecture, reprise au retour.
+  const pageActive = usePageActive();
   useEffect(() => {
+    if (!pageActive) return;
     charger();
     const t = setInterval(charger, 20_000);
     return () => clearInterval(t);
-  }, [charger]);
+  }, [charger, pageActive]);
   if (liste === null) return null; // table pas encore créée : rien à montrer
 
   const envoyer = async () => {
@@ -255,7 +263,7 @@ export function AlfredSurCollab({ collab }: { collab: { id: string; brand: strin
   if (!fondateur) return null;
   return (
     <>
-      <DemanderAlfred titre="Demander à Alfred sur ce dossier" contexte={`Collab ${collab.brand}${collab.creator ? ` × ${collab.creator}` : ""}`} lien={`/?open=view&view=collabs&item=${collab.id}`} />
+      <DemanderAlfred titre="Demander à Alfred sur ce dossier" contexte={`Collab ${collab.brand}${collab.creator ? ` × ${collab.creator}` : ""}`} lien={collabDeepLink(collab.id)} />
       <DossierCollab collab={collab} />
     </>
   );
@@ -273,7 +281,7 @@ export function DossierCollab({ collab }: { collab: { id: string; brand: string;
       supabase.from("todos").select("text, created_at, done, done_at, done_by").eq("collab_id", collab.id).limit(40),
       supabase.from("invoices").select("ref, status, created_at, paid_at").eq("collab_id", collab.id).limit(10),
       supabase.from("contacts").select("brand, touches").ilike("brand", like).limit(3),
-      supabase.schema("agent").from("demandes").select("cree_le, texte, auteur, reponse, repondu_le").eq("lien", `/?open=view&view=collabs&item=${collab.id}`).limit(20),
+      supabase.schema("agent").from("demandes").select("cree_le, texte, auteur, reponse, repondu_le").eq("lien", collabDeepLink(collab.id)).limit(20),
     ]).then(([act, jr, td, inv, ct, dm]) => {
       if (!vivant) return;
       const out: Ligne[] = [];

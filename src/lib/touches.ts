@@ -17,6 +17,8 @@ export type Touch = {
   canal: TouchCanal;
   kind: TouchKind;
   note?: string;
+  /** Posé par la relève des mails envoyés (gmail-reconcile) : le contact n'était qu'en copie. Ne fait pas avancer sa séquence. */
+  cc?: boolean;
 };
 
 export const CANAL_LABELS: Record<TouchCanal, string> = {

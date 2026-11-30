@@ -1,5 +1,6 @@
 "use client";
 import { Loader } from "@/components/ui/loader";
+import { usePageActive } from "@/lib/useLive";
 
 import {
   Check,
@@ -160,6 +161,8 @@ export function AnimatedBadge({
   ...rest
 }: AnimatedBadgeProps) {
   const reduce = useReducedMotion();
+  // Page gardée ouverte mais cachée (iPhone, onglet quitté) : la pulsation s'arrête.
+  const pageActive = usePageActive();
   const Icon = ICONS[status];
 
   const resolvedContentKey =
@@ -181,7 +184,7 @@ export function AnimatedBadge({
       )}
       {...rest}
     >
-      {pulse && !reduce ? (
+      {pulse && !reduce && pageActive ? (
         <motion.span
           aria-hidden
           className="absolute inset-0 rounded-full bg-current opacity-10"

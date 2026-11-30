@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { signalBell } from "./bellRefresh";
 
 /**
  * Lu dans l'app → lu dans Gmail (et donc dans Spark, qui lit Gmail). Sert à la cloche :
@@ -45,8 +46,9 @@ export async function syncMailsRead(refs: MailRef[], read: boolean): Promise<str
 export async function markActivity(threads: string[], read: boolean): Promise<void> {
   if (!threads.length) return;
   try {
-    await supabase.from("email_activity").update({ read_at: read ? new Date().toISOString() : null })
+    const { error } = await supabase.from("email_activity").update({ read_at: read ? new Date().toISOString() : null })
       .eq("direction", "in").in("thread_id", threads);
+    if (!error) signalBell("email_activity");
   } catch {
     /* colonne absente ou réseau : la relève rattrapera */
   }

@@ -2,12 +2,12 @@ import { fmtDay } from "@/lib/dates";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { TtpBrief, TtpChecklist, TtpCollabs, TtpContract, TtpInvoice, TtpMail, TtpPhone, TtpPipeline, TtpPlanning, TtpSpark, TtpStats, TtpTodo } from "@/components/icons/ttp-icons";
 import { createPortal } from "react-dom";
-import { ArrowUpRight, Check, ChevronRight, Pencil, Plus, X, type LucideIcon } from "@/components/icons";
+import { ArrowUpRight, Banknote, Check, ChevronRight, Pencil, Plus, X, type LucideIcon } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { cn, titleCase } from "@/lib/utils";
 import { useAppState, type AppState } from "@/lib/appState";
 import { useLiveKey } from "@/lib/useLive";
-import { getCache, setCache } from "@/lib/viewCache";
+import { getCache, isFromCopy, setCache } from "@/lib/viewCache";
 import { useStickyState } from "@/lib/useStickyState";
 import { useSearch } from "@/lib/search";
 import { useCreators } from "@/lib/useCreators";
@@ -22,13 +22,18 @@ import { useNavActionSlot } from "@/lib/navAction";
 import { requestIntent } from "@/lib/openIntent";
 import { openCommandPalette } from "@/lib/commandPalette";
 import { useRestrictedViews } from "@/lib/restrictedViews";
-import { parseDueDate, rappelEcheanceEmail, relanceEmail, relanceMailto, type Reminders } from "@/lib/relance";
-import { recordReminder, useRelanceInvoices } from "@/lib/useRelanceInvoices";
+import { parseDueDate, rappelEcheanceEmail, relanceEmail, type RelanceInvoice, type Reminders } from "@/lib/relance";
+import { useRelanceInvoices } from "@/lib/useRelanceInvoices";
+import { useComptaDeclarations } from "@/lib/useComptaDeclarations";
+import { setDeclared } from "@/lib/comptaDb";
+import { useTodayMarks } from "@/lib/useTodayMarks";
+import { LIEN_DEPOT, lienDuDepot } from "@/lib/contenuEnvoye";
+import { ecouterRelanceNotee, ouvrirRelanceFacture } from "@/lib/factureRelance";
+import { changerStatutFacture, lireFacture } from "@/lib/factureStatutDb";
 import { writeTodoStatus } from "@/lib/todoStatus";
 import { useMailUnread } from "@/lib/useMailUnread";
 import { TONE_TEXT } from "@/lib/statusTone";
 import {
-  SNOOZE_KEY,
   TODAY_FILTERS,
   addDaysISO,
   buildToday,
@@ -44,16 +49,9 @@ import {
   tileTone,
   type ItemGenre,
   localISO,
-  parseSnooze,
-  parseHandled,
-  markHandled,
-  unmarkHandled,
   isHandled,
   handledToday,
-  HANDLED_KEY,
-  type HandledMap,
   sectionsOf,
-  snooze,
   summaryLine,
   type AujBrief,
   type AujCollab,
@@ -64,11 +62,10 @@ import {
   type AujTodo,
   type InvDetailsLite,
   type SectionId,
-  type SnoozeMap,
   type TodayFilter,
   type TodayItem,
 } from "@/lib/aujourdhui";
-import { anticipationLine, buildAnticipation, collapseItems, contractTypeLabel, groupSteps, inDays } from "@/lib/anticipation";
+import { anticipationLine, buildAnticipation, collapseItems, contractTypeLabel, declarationDetail, groupSteps, inDays } from "@/lib/anticipation";
 import { explainItem } from "@/lib/todayExplain";
 import { ControleSection } from "@/components/controle-section";
 import { Tabs } from "@/components/ui/animated-tabs";
@@ -108,22 +105,6 @@ function useIsLg(): boolean {
     () => !!lgMq?.matches,
     () => true,
   );
-}
-
-function readHandled(): HandledMap {
-  try {
-    return parseHandled(localStorage.getItem(HANDLED_KEY));
-  } catch {
-    return {};
-  }
-}
-
-function readSnooze(): SnoozeMap {
-  try {
-    return parseSnooze(localStorage.getItem(SNOOZE_KEY));
-  } catch {
-    return {};
-  }
 }
 
 const longDate = (d: Date) => fmtDay(d);
@@ -179,6 +160,8 @@ function primaryLabel(it: TodayItem): string {
       return "Ouvrir le roster";
     case "depot":
       return (it.depot?.ids.length ?? 0) > 1 ? "Voir dans Documents" : "Ouvrir le fichier";
+    case "declaration":
+      return "Ouvrir la compta";
   }
 }
 
@@ -262,17 +245,26 @@ type InspectorProps = {
   onSnooze: () => void;
   /** « C'est fait » : pour tout ce que le bouton principal ne termine pas lui-même. */
   onHandled?: () => void;
+  /** Déclaration URSSAF : « C'est déclaré », enregistré comme dans la page Compta (à la place de « C'est fait »). */
+  onDeclared?: () => void;
   /** Facture pas encore échue : rappel en douceur, action discrète (lien sous les boutons). */
   onRappel?: () => void;
+  /** « Payée » (facture en retard ou à échéance), après une confirmation légère : comme le badge de Facturation. */
+  onPaid?: () => void;
   onClose: () => void;
   onOpenSource: () => void;
   /** Dépôt d'un créateur : ouvre un de ses fichiers (et le marque vu). */
   onOpenFile?: (id: string) => void;
 };
 
-function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onPrimary, onSnooze, onHandled, onRappel, onClose, onOpenSource, onOpenFile }: InspectorProps) {
+function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onPrimary, onSnooze, onHandled, onDeclared, onRappel, onPaid, onClose, onOpenSource, onOpenFile }: InspectorProps) {
   const [editing, setEditing] = useState(false);
-  useEffect(() => setEditing(false), [it.id]);
+  // « Payée » demande une confirmation (c'est de l'argent) : la question remplace les boutons.
+  const [askPaid, setAskPaid] = useState(false);
+  useEffect(() => {
+    setEditing(false);
+    setAskPaid(false);
+  }, [it.id]);
   const iv = it.invoice;
   // Le brouillon de relance ne concerne que l'argent en retard (pas une échéance à venir).
   const mail = iv && it.kind === "relance" ? relanceEmail(iv, reminders[iv.id]?.count ?? 0) : null;
@@ -315,6 +307,11 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
       ["Sur cette étape depuis", `${c.staleDays} j`],
     ];
     pill = <StatusPill tone="wait" size="md">Sans changement depuis {c.staleDays} j</StatusPill>;
+  } else if (it.declaration) {
+    const d = declarationDetail(it.declaration, it.daysLeft ?? 0);
+    eyebrow = d.eyebrow;
+    rows = d.rows;
+    pill = <StatusPill tone={d.pill.tone} size="md">{d.pill.text}</StatusPill>;
   } else if (it.kind === "stats") {
     const names = it.staleCreators ?? [];
     eyebrow = "Stats du mois";
@@ -418,8 +415,18 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
 
         {mail && (
           <div className="mt-4 rounded-[16px] border border-border p-4">
-            <div className="flex items-center gap-1.5 text-[13.5px] font-semibold text-primary">
-              <TtpSpark className="h-3.5 w-3.5" /> Relance préparée
+            <div className="flex items-center gap-1.5">
+              <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[13.5px] font-semibold text-primary">
+                <TtpSpark className="h-3.5 w-3.5 shrink-0" /> Relance préparée
+              </span>
+              {/* « Modifier » vit ici, avec le texte qu'il change (la rangée du bas garde Payée, C'est fait, Demain). */}
+              <button
+                type="button"
+                onClick={() => setEditing((v) => !v)}
+                className="-my-2 -mr-2 flex h-11 shrink-0 items-center gap-1 rounded-full px-3 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground sm:h-8"
+              >
+                {editing ? <><Check className="h-3.5 w-3.5" /> Terminé</> : <><Pencil className="h-3.5 w-3.5" /> Modifier</>}
+              </button>
             </div>
             <div className="mt-1 truncate text-[13px] text-muted-foreground">Objet : {mail.subject}</div>
             {editing ? (
@@ -437,6 +444,32 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
         )}
       </div>
 
+      {askPaid && onPaid && iv ? (
+        <div className="shrink-0 pt-3">
+          <div className="rounded-[16px] bg-field p-4">
+            <p className="text-[15px] font-semibold text-foreground">La marque a payé ?</p>
+            <p className="mt-1 text-[13.5px] leading-relaxed text-muted-foreground">
+              La facture #{iv.ref} passe en payée, comme dans Facturation.{iv.creator ? " Le créateur est prévenu si un versement lui revient." : ""}
+            </p>
+            <div className="mt-3 flex gap-2">
+              <button type="button" onClick={() => setAskPaid(false)} className={cn(secondaryBtn, "bg-surface")}>
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAskPaid(false);
+                  onPaid();
+                }}
+                disabled={busy}
+                className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-primary px-3 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+              >
+                <Check className="h-4 w-4 shrink-0" /> Confirmer
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
       <div className="shrink-0 space-y-2 pt-3">
         <button
           type="button"
@@ -447,9 +480,9 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
           {primaryLabel(it)}
         </button>
         <div className="flex gap-2">
-          {mail && (
-            <button type="button" onClick={() => setEditing((v) => !v)} className={secondaryBtn}>
-              {editing ? <><Check className="h-4 w-4" /> Terminé</> : <><Pencil className="h-4 w-4" /> Modifier</>}
+          {onPaid && iv && (
+            <button type="button" onClick={() => setAskPaid(true)} disabled={busy} className={cn(secondaryBtn, "disabled:opacity-60")}>
+              <Banknote className="h-4 w-4 shrink-0" /> <span className="whitespace-nowrap">Payée</span>
             </button>
           )}
           {onHandled && (
@@ -457,17 +490,23 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
               <Check className="h-4 w-4 shrink-0" /> <span className="whitespace-nowrap">C'est fait</span>
             </button>
           )}
+          {onDeclared && (
+            <button type="button" onClick={onDeclared} disabled={busy} className={`${secondaryBtn} disabled:opacity-60`}>
+              <Check className="h-4 w-4 shrink-0" /> <span className="whitespace-nowrap">C'est déclaré</span>
+            </button>
+          )}
           <button type="button" onClick={onSnooze} className={secondaryBtn}>
             Demain
           </button>
         </div>
-        {mail && <p className="text-center text-[12.5px] text-muted-foreground">S'ouvre dans ta messagerie, puis la relance est notée.</p>}
+        {mail && <p className="text-center text-[12.5px] text-muted-foreground">Tu la relis avant l'envoi. Elle est notée une fois partie.</p>}
         {onRappel && (
           <button type="button" onClick={onRappel} className="mx-auto flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground">
             <TtpMail className="h-3.5 w-3.5" /> Écrire un rappel
           </button>
         )}
       </div>
+      )}
     </div>
   );
 }
@@ -477,12 +516,31 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
 export function Aujourdhui() {
   const restricted = useRestrictedViews();
   const money = !restricted.includes("relances");
+  // « Payée » : seulement pour qui peut changer le statut d'une facture dans Facturation.
+  const canPay = !restricted.includes("facturation");
   const canAgent = !restricted.includes("agent");
   const live = useLiveKey();
   const { setQuery } = useSearch();
   const creators = useCreators();
   const { data: app } = useAppState<AppState>();
-  const { invoices } = useRelanceInvoices(money);
+  const { invoices: readInvoices } = useRelanceInvoices(money);
+  // Factures passées « Payée » ici : sorties de la liste tout de suite, sans attendre la relecture.
+  const [paidHere, setPaidHere] = useState<ReadonlySet<string>>(() => new Set());
+  const invoices = useMemo(
+    () => (readInvoices && paidHere.size ? readInvoices.map((iv) => (paidHere.has(iv.id) ? { ...iv, status: "payee" } : iv)) : readInvoices),
+    [readInvoices, paidHere],
+  );
+  // Déclarations URSSAF à faire (mêmes chiffres que la page Compta), pour ceux qui voient Compta.
+  const pendingDeclarations = useComptaDeclarations(money && !restricted.includes("compta"));
+  // « C'est déclaré » touchés ici, pas encore relus dans le blob : la ligne part tout de suite.
+  // Un nouveau `comptaSettings` relu porte déjà la déclaration (ou son annulation dans Compta).
+  const [declaredNow, setDeclaredNow] = useState<Record<string, true>>({});
+  const rawCompta = app?.comptaSettings;
+  useEffect(() => setDeclaredNow({}), [rawCompta]);
+  const declarations = useMemo(
+    () => pendingDeclarations?.filter((d) => !declaredNow[`${d.kind}:${d.period}`]) ?? null,
+    [pendingDeclarations, declaredNow],
+  );
   const mails = useMailUnread();
 
   // Mêmes requêtes que To-do, Planning (agenda) et Aperçu (briefs).
@@ -589,14 +647,18 @@ export function Aujourdhui() {
   const [localRem, setLocalRem] = useState<Reminders | null>(null);
   const liveRem = app?.invoiceReminders;
   useEffect(() => setLocalRem(null), [liveRem]);
+  // Relance envoyée depuis la fenêtre de relance (components/facture-relance.tsx) : comptée tout de suite ici.
+  useEffect(() => ecouterRelanceNotee(setLocalRem), []);
   const reminders: Reminders = useMemo(() => localRem ?? ((liveRem as Reminders | undefined) ?? {}), [localRem, liveRem]);
   const details = (app?.invoiceDetails as Record<string, InvDetailsLite & { clientEmail?: string }> | undefined) ?? {};
   const legacyRates = (app?.creatorCommission as Record<string, number> | undefined) ?? {};
   const roster = useMemo(() => commissionMap(creators), [creators]);
   const rateFor = (creator: string | null) => commissionRateFor(creator, roster, legacyRates);
 
-  // Reports « Demain » (par appareil).
-  const [snoozed, setSnoozed] = useState<SnoozeMap>(readSnooze);
+  // « Demain » et « C'est fait » : gardés pour le compte connecté, sur tous ses appareils
+  // (table today_marks, copie sur l'appareil en repli : lib/useTodayMarks.ts). Chacun sa liste.
+  const marks = useTodayMarks("agence");
+  const { snoozed, handled } = marks;
   // L'heure courante, rafraîchie à chaque tick (le « dans 5 h » reste juste).
   const [now, setNow] = useState(() => new Date());
   useEffect(() => setNow(new Date()), [live, snoozed, localRem]);
@@ -605,24 +667,15 @@ export function Aujourdhui() {
     () => buildToday({ invoices, reminders, todos, events, briefs, mails, snoozed, money, now }),
     [invoices, reminders, todos, events, briefs, mails, snoozed, money, now],
   );
-  // « C'est fait » (par appareil) : caché pour la journée, compté dans « déjà faites ».
-  const [handled, setHandled] = useState<HandledMap>(readHandled);
+  // « C'est fait » : caché pour la journée, compté dans « déjà faites ».
   const todayISO = localISO(now);
   const items = useMemo(() => built.items.filter((it) => !isHandled(handled, it.id, todayISO)), [built.items, handled, todayISO]);
   const done = useMemo(() => [...built.done, ...handledToday(handled, todayISO)], [built.done, handled, todayISO]);
-  const saveHandled = (next: HandledMap) => {
-    setHandled(next);
-    try {
-      localStorage.setItem(HANDLED_KEY, JSON.stringify(next));
-    } catch {
-      /* stockage indisponible : vaut pour la session */
-    }
-  };
 
   // Échéances de contrats : blob agence, seulement si la page Échéances est ouverte à ce profil.
   const canContracts = !restricted.includes("echeances");
   const contracts = canContracts ? ((app?.contractDeadlines as AujDeadline[] | undefined) ?? null) : null;
-  const ahead = useMemo(
+  const aheadAll = useMemo(
     () =>
       buildAnticipation({
         todos,
@@ -633,14 +686,20 @@ export function Aujourdhui() {
         collabs,
         collabSteps: stepsByCollab,
         statsCreators,
+        declarations,
         snoozed,
         now,
       }),
-    [todos, events, briefs, money, invoices, contracts, collabs, stepsByCollab, statsCreators, snoozed, now],
+    [todos, events, briefs, money, invoices, contracts, collabs, stepsByCollab, statsCreators, declarations, snoozed, now],
   );
+  // « C'est fait » retire aussi une ligne d'anticipation (contrat, collab, stats, rendez-vous…)
+  // pour la journée, comme les lignes du jour : sinon le bouton ne fait rien de visible.
+  const ahead = useMemo(() => aheadAll.filter((it) => !isHandled(handled, it.id, todayISO)), [aheadAll, handled, todayISO]);
+  // Ce qui est rangé dans « Aujourd'hui » compte dans la journée (déclaration URSSAF du jour ou en retard).
+  const dayItems = useMemo(() => [...items, ...ahead.filter((it) => it.section === "today")], [items, ahead]);
 
-  // « À corriger » ne répète pas une collab déjà dans « Collabs à faire avancer ».
-  const stuckCollabs = useMemo(() => new Set(ahead.flatMap((i) => (i.kind === "collab" && i.collab ? [i.collab.id] : []))), [ahead]);
+  // « À corriger » ne répète pas une collab déjà dans « Collabs à faire avancer » (même cachée par « C'est fait »).
+  const stuckCollabs = useMemo(() => new Set(aheadAll.flatMap((i) => (i.kind === "collab" && i.collab ? [i.collab.id] : []))), [aheadAll]);
 
   const waiting = useMemo(
     () =>
@@ -732,50 +791,96 @@ export function Aujourdhui() {
   const [busy, setBusy] = useState(false);
 
   const doHandled = (it: TodayItem) => {
-    saveHandled(markHandled(handled, it.id, it.title, localISO(new Date())));
+    marks.markDone(it.id, it.title);
     toast("C'est fait ✓");
   };
   const undoHandled = (id: string) => {
-    saveHandled(unmarkHandled(handled, id));
+    marks.unmarkDone(id);
     toast("Remis dans la liste");
   };
 
-  const doSnooze = (it: TodayItem) => {
-    const today = localISO(new Date());
-    const next = snooze(snoozed, it.id, addDaysISO(today, 1), today);
-    setSnoozed(next);
-    try {
-      localStorage.setItem(SNOOZE_KEY, JSON.stringify(next));
-    } catch {
-      /* stockage indisponible : le report vaut pour la session */
+  // « C'est déclaré » : même geste que la page Compta (entrée de `comptaSettings`, pour tous les
+  // appareils et pour Alfred). La ligne part tout de suite ; elle revient si l'écriture échoue.
+  // « Annuler » reste dans la page Compta.
+  const declare = async (it: TodayItem) => {
+    const d = it.declaration;
+    if (!d || busy) return;
+    haptic("succes"); // avant le premier await (iPhone)
+    const key = `${d.kind}:${d.period}`;
+    setBusy(true);
+    setDeclaredNow((m) => ({ ...m, [key]: true }));
+    const ok = await setDeclared(d.kind, d.period, true);
+    setBusy(false);
+    if (!ok) {
+      setDeclaredNow(({ [key]: _drop, ...rest }) => rest);
+      haptic("erreur");
+      toast("Erreur, déclaration non enregistrée. Réessaie");
+      return;
     }
+    toast("Déclaration enregistrée ✓");
+  };
+
+  const doSnooze = (it: TodayItem) => {
+    marks.snoozeUntil(it.id, addDaysISO(localISO(new Date()), 1));
     toast("Reporté à demain");
   };
 
-  const sendRelance = async (it: TodayItem) => {
+  // Même fenêtre que Relances et la palette : la relance part de la boîte de l'agence (délai
+  // « Annuler l'envoi ») et n'est comptée qu'une fois partie (components/facture-relance.tsx).
+  const sendRelance = (it: TodayItem) => {
     const iv = it.invoice;
-    if (!iv || busy) return;
+    if (!iv) return;
     const { subject, body } = relanceEmail(iv, reminders[iv.id]?.count ?? 0);
-    // Même envoi que la page Relances : la messagerie s'ouvre avec le texte, puis la relance est notée.
-    window.location.href = relanceMailto(details[iv.id]?.clientEmail ?? "", subject, drafts[iv.id] ?? body);
-    setBusy(true);
-    const next = await recordReminder(iv.id);
-    setBusy(false);
-    if (!next) {
-      toast("Erreur, relance non enregistrée. Réessaie");
-      return;
-    }
-    setLocalRem(next);
-    toast("Relance enregistrée ✓");
+    ouvrirRelanceFacture({ invoice: iv, genre: "relance", subject, body: drafts[iv.id] || body });
   };
 
-  // Facture pas encore échue : rappel doux dans la messagerie (rien n'est noté comme relance).
+  // Facture pas encore échue : rappel doux, même fenêtre (rien n'est noté comme relance).
   const sendRappel = (it: TodayItem) => {
     const iv = it.invoice;
     if (!iv) return;
     const due = parseDueDate(iv.date);
     const { subject, body } = rappelEcheanceEmail(iv, due ? fmtDay(due) : "prévue");
-    window.location.href = relanceMailto(details[iv.id]?.clientEmail ?? "", subject, body);
+    ouvrirRelanceFacture({ invoice: iv, genre: "rappel", subject, body });
+  };
+
+  // « Payée » : exactement le badge de statut de Facturation (changerStatutFacture : statut,
+  // « ton versement arrive » au créateur, collab à « Paiement marque reçu »). Le statut est
+  // relu en base juste avant : une facture déjà payée, annulée ou redevenue brouillon ne bouge pas.
+  const markPaid = async (it: TodayItem) => {
+    const iv = it.invoice;
+    if (!iv || busy || !canPay) return;
+    haptic("succes");
+    setBusy(true);
+    const f = await lireFacture(iv.id);
+    const hide = () => {
+      setPaidHere((prev) => new Set(prev).add(iv.id));
+      const cached = getCache<RelanceInvoice[]>("relanceInvoices");
+      if (cached) setCache("relanceInvoices", cached.map((x) => (x.id === iv.id ? { ...x, status: "payee" } : x)));
+    };
+    if (!f) {
+      setBusy(false);
+      return toast("Lecture impossible, réessaie");
+    }
+    if (f === "absente") {
+      setBusy(false);
+      return toast(`Facture ${iv.ref} introuvable : rien n'a changé`);
+    }
+    if (f.status === "payee") {
+      setBusy(false);
+      hide();
+      return toast(`Facture ${iv.ref} déjà payée`);
+    }
+    if (f.status === "annulee" || f.status === "brouillon") {
+      setBusy(false);
+      return toast(`Facture ${iv.ref} ${f.status === "annulee" ? "annulée" : "en brouillon"} : rien n'a changé`);
+    }
+    const collabModes = (app?.collabCashMode as Record<string, string> | undefined) ?? {};
+    const facture = { id: iv.id, before: f.status, creator: f.creator, party: f.party, kind: details[iv.id]?.kind, collabId: f.collab_id };
+    const ok = await changerStatutFacture(facture, "payee", collabModes, (m) => toast(m));
+    setBusy(false);
+    if (!ok) return toast("Statut non enregistré, réessaie");
+    hide();
+    toast(`Facture ${iv.ref} : Payée`);
   };
 
   const finishTodo = async (it: TodayItem) => {
@@ -803,10 +908,17 @@ export function Aujourdhui() {
 
   // Dépôt d'un créateur : ouvrir le fichier le marque vu (repère « document » lu), comme dans
   // Documents ; « C'est vu » marque tout le groupe. L'onglet s'ouvre dans le clic (iPhone).
+  // Lien collé par le créateur (« C'est fait » sur un contenu, lib/contenuEnvoye.ts) : le
+  // lien WeTransfer ou Drive s'ouvre directement ; s'il est illisible, le petit fichier texte.
   const openDepotFile = (id: string) => {
     const path = (depots ?? []).find((d) => d.id === id)?.path;
     if (!path) return toast("Fichier indisponible");
     void openLater(async () => {
+      if (LIEN_DEPOT.test(path)) {
+        const file = await supabase.storage.from("documents").download(path);
+        const url = file.data ? lienDuDepot(await file.data.text()) : null;
+        if (url) return url;
+      }
       const { data, error } = await supabase.storage.from("documents").createSignedUrl(path, 3600);
       return error || !data?.signedUrl ? null : data.signedUrl;
     }).then((ok) => {
@@ -831,6 +943,7 @@ export function Aujourdhui() {
     if (it.kind === "todo") return void finishTodo(it);
     if (it.kind === "mails") return go("mails");
     if (it.kind === "brief") return go("briefs");
+    if (it.kind === "declaration") return go("compta");
     if (it.kind === "echeance" || it.kind === "contrat" || it.kind === "collab" || it.kind === "stats") return openSource(it);
     return go("planning");
   };
@@ -845,6 +958,7 @@ export function Aujourdhui() {
     }
     if (it.kind === "contrat") return go("echeances");
     if (it.kind === "stats") return go("roster");
+    if (it.kind === "declaration") return go("compta");
     if (it.kind === "collab" && it.collab) {
       requestIntent("collab:open", it.collab.id); // la page Collabs ouvre sa fiche
       return go("collabs");
@@ -940,7 +1054,10 @@ export function Aujourdhui() {
   );
 
   const [doneOpen, setDoneOpen] = useState(false);
-  const loading = todos === null || events === null || briefs === null || (money && invoices === null);
+  // Ouverture sur la copie de l'appareil (src/lib/viewCache.ts) : la journée s'affiche sans
+  // attendre les factures (jamais gardées sur l'appareil), qui la complètent en arrivant.
+  const [openedOnCopy] = useState(() => isFromCopy("todos"));
+  const loading = todos === null || events === null || briefs === null || (money && invoices === null && !openedOnCopy);
   if (loading) {
     return (
       <div ref={rootRef}>
@@ -954,9 +1071,10 @@ export function Aujourdhui() {
     );
   }
 
-  const total = items.length + done.length;
+  const total = dayItems.length + done.length;
   const aheadLine = anticipationLine(ahead);
   const morning = now.getHours() < 12;
+  // Une déclaration n'a pas de « C'est fait » (il ne l'enregistrerait pas) : « C'est déclaré » à la place.
   const inspector = selected ? (
     <Inspector
       it={selected}
@@ -971,8 +1089,10 @@ export function Aujourdhui() {
       busy={busy}
       onPrimary={() => act(selected)}
       onSnooze={() => doSnooze(selected)}
-      onHandled={selected.kind === "todo" ? undefined : selected.kind === "depot" ? () => void depotSeen(selected) : () => doHandled(selected)}
+      onHandled={selected.kind === "todo" || selected.kind === "declaration" ? undefined : selected.kind === "depot" ? () => void depotSeen(selected) : () => doHandled(selected)}
+      onDeclared={selected.kind === "declaration" && selected.declaration?.ended ? () => void declare(selected) : undefined}
       onRappel={selected.kind === "echeance" && selected.invoice ? () => sendRappel(selected) : undefined}
+      onPaid={canPay && selected.invoice && (selected.kind === "relance" || selected.kind === "echeance") ? () => void markPaid(selected) : undefined}
       onClose={() => {
         setSelectedId(null);
         setSheetOpen(false);
@@ -992,7 +1112,7 @@ export function Aujourdhui() {
             <ProgressRing value={total ? done.length / total : 1} />
             <div className="min-w-0 flex-1">
               <div className="text-[16px] font-semibold leading-snug text-foreground">
-                {items.length ? summaryLine(items) : "Tout est traité"}
+                {dayItems.length ? summaryLine(dayItems) : "Tout est traité"}
               </div>
               {done.length > 0 && (
                 <div className="text-[14px] leading-snug text-muted-foreground">

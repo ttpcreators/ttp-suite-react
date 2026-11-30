@@ -1,0 +1,95 @@
+/**
+ * « Envoyer au client » d'une facture ou d'un devis (page Facturation) : destinataire,
+ * objet et texte du mail préparé dans le rédacteur de l'app, PDF déjà joint.
+ * Logique pure, testée dans `docMail.test.ts` ; la recherche dans Contacts est dans
+ * `docMailDb.ts`.
+ */
+
+const EMAIL_RE = /^[^@\s<>,;"]+@[^@\s<>,;"]+\.[^@\s<>,;"]+$/;
+
+export const isEmail = (v: unknown): boolean => EMAIL_RE.test(String(v ?? "").trim());
+
+/** Première adresse valide d'un champ (« a@b.fr, c@d.fr » ou « Nom <a@b.fr> »), en minuscules. */
+export function firstEmail(raw: unknown): string {
+  for (const part of String(raw ?? "").split(/[,;\s<>]+/)) {
+    const v = part.trim().toLowerCase();
+    if (isEmail(v)) return v;
+  }
+  return "";
+}
+
+/** Adresse d'une fiche de Contacts : la plus récemment contactée d'abord (lignes déjà triées). */
+export function pickContactEmail(rows: { email?: string | null }[] | null | undefined): string {
+  for (const r of rows ?? []) {
+    const e = firstEmail(r.email);
+    if (e) return e;
+  }
+  return "";
+}
+
+/** Noms de marque à chercher dans Contacts : la marque, puis le nom du client s'il diffère. */
+export function brandNames(...names: (string | null | undefined)[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const n of names) {
+    const v = String(n ?? "").trim();
+    if (!v || v === "—" || seen.has(v.toLowerCase())) continue;
+    seen.add(v.toLowerCase());
+    out.push(v);
+  }
+  return out;
+}
+
+/** Échappe `%`, `_` et `\` pour un `ilike` qui cherche le nom exact (sans majuscules). */
+export const likeExact = (s: string): string => s.trim().replace(/[\\%_]/g, (m) => `\\${m}`);
+
+export type DocMailInput = {
+  kind: "facture" | "devis";
+  ref: string;
+  issuerName: string;
+  /** Montant déjà mis en forme comme dans le document (« 1 273,00 € », « 900,00 € HT »). */
+  amount: string;
+  /** Échéance (facture) ou fin de validité (devis), au format du document (« 30/12/2026 »). */
+  date: string;
+};
+
+/** Objet et texte du mail (même texte que l'ancien envoi par l'app mail de l'appareil). */
+export function docMailText(o: DocMailInput): { subject: string; body: string } {
+  const issuer = o.issuerName.trim() || "TTP Creators";
+  if (o.kind === "devis") {
+    return {
+      subject: `Devis ${o.ref} · ${issuer}`,
+      body: [
+        "Bonjour,",
+        "",
+        `Veuillez trouver ci-joint notre devis ${o.ref} d'un montant de ${o.amount}, valable jusqu'au ${o.date}.`,
+        "Pour l'accepter, il vous suffit de nous le retourner daté et signé, avec la mention « Bon pour accord ».",
+        "",
+        "Bien cordialement,",
+        issuer,
+      ].join("\n"),
+    };
+  }
+  return {
+    subject: `Facture ${o.ref} · ${issuer}`,
+    body: ["Bonjour,", "", `Veuillez trouver ci-joint la facture ${o.ref} d'un montant de ${o.amount}.`, `Échéance : ${o.date}.`, "", "Bien cordialement,", issuer].join("\n"),
+  };
+}
+
+/** Clé du brouillon gardé sur l'appareil : un par facture ou par devis. */
+export const docMailKey = (kind: "facture" | "devis", id: string): string => `${kind}:${id}`;
+
+/** Clé complète du brouillon dans la fenêtre « Nouveau mail » (préfixe `contact:` des mails pré-remplis). */
+export const docDraftKey = (kind: "facture" | "devis", id: string): string => `contact:${docMailKey(kind, id)}`;
+
+/** Document d'une clé de brouillon (`contact:devis:<id>`), null pour tout autre mail. */
+export function docFromDraftKey(key: string | null | undefined): { kind: "facture" | "devis"; id: string } | null {
+  const m = /^contact:(facture|devis):(.+)$/.exec(String(key ?? ""));
+  return m ? { kind: m[1] as "facture" | "devis", id: m[2] } : null;
+}
+
+/**
+ * Pièce jointe qu'on peut ouvrir pour la relire : un PDF seulement. Un autre fichier (HTML,
+ * SVG) ouvert depuis l'app tournerait dans son origine, avec la session de l'utilisateur.
+ */
+export const isPdfAttachment = (f: { mimeType?: string | null }): boolean => String(f.mimeType ?? "").trim().toLowerCase() === "application/pdf";

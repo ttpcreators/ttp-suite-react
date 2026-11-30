@@ -9,6 +9,7 @@ import { supabase } from "@/lib/supabase";
 import { fmtAgo, fmtEr, igWhyText, noteQuota } from "@/lib/instagram";
 import { fmtCompact } from "@/lib/timeSeries";
 import { cn, initials } from "@/lib/utils";
+import { keyboardProps } from "@/lib/inputKeyboard";
 import { IgDmStart } from "@/components/ig-dm-start";
 import { sansFormule } from "@/lib/fichierSur";
 
@@ -221,6 +222,7 @@ export function CreatorLookup({ inScouting, onAdd }: {
           onChange={(e) => setQ(e.target.value)}
           placeholder="Analyser un créateur : tape son @ Instagram"
           aria-label="@ Instagram d'un créateur"
+          {...keyboardProps("handle")}
           className="h-10 min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-faint max-md:text-[16px]"
         />
         <button type="submit" disabled={!q.trim() || busy} className="flex h-10 shrink-0 items-center gap-1.5 rounded-[12px] bg-primary px-4 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40">

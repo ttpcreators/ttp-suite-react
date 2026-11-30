@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback, type ComponentType, type MouseEvent as ReactMouseEvent } from "react";
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback, type ComponentType, type MouseEvent as ReactMouseEvent } from "react";
 import { lazyImport } from "@/lib/appUpdate";
 import { PageActiveContext } from "@/lib/useLive";
 import { SIGNATURE_KEY, setCurrentSignature, validSig } from "@/lib/agencySignature";
@@ -6,7 +6,7 @@ import { Loader } from "@/components/ui/loader";
 import { Moon, Sun, X, Columns2, SquareArrowRight, Plus, LogOut, Star, StarOff, Trash2, Eye } from "@/components/icons";
 import { cn, titleCase } from "@/lib/utils";
 import { restoreTabs, navigateTab, addTab, closeTab as closeTabState } from "@/lib/tabs";
-import type { Session } from "@supabase/supabase-js";
+import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { TtpHome, TtpMore, TtpSearch, TtpStar } from "@/components/icons/ttp-icons";
 import { CommandPalette } from "@/components/CommandPalette";
@@ -15,12 +15,13 @@ import { RestrictedViewsContext } from "@/lib/restrictedViews";
 import { Toaster, toast } from "@/components/ui/toast";
 import { consumeIgReturn, RAISON_AGENCE } from "@/lib/instagram";
 import { UndoSendBar } from "@/components/ui/undo-send";
+import { FactureRelanceHost } from "@/components/facture-relance";
 import { Notifications } from "@/components/ui/notifications";
 import { useNotifications } from "@/lib/useNotifications";
 import { useNavBadges } from "@/lib/useNavBadges";
 import { useActivityEvents } from "@/lib/useActivityEvents";
 import { markNavSeen } from "@/lib/navSeen";
-import { useCreators } from "@/lib/useCreators";
+import { creatorNameById, useCreators } from "@/lib/useCreators";
 import { useAppState, saveAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { DEFAULT_HIDDEN_PAGES, HIDDEN_PAGES_EVENT, hiddenPagesOf } from "@/lib/hiddenPages";
 import { maybeAutoRun } from "@/lib/diagnostics";
@@ -48,7 +49,13 @@ import { IosBackButton, IosBarIcon, IosGroup, IosNavBar, IosRow, IosTabBar, type
 import { MoreScreen } from "@/components/mobile/more-screen";
 import { PullToRefresh } from "@/components/mobile/pull-to-refresh";
 import { OfflineBanner } from "@/components/mobile/offline-banner";
-import { onDeepLink, setCurrentPlace, takeDeepLink } from "@/lib/deepLink";
+import { applyCopies, saveProfileCopy, startCopies, wipeCopies } from "@/lib/viewCache";
+import { COPY_READ_WAIT_MS, PAGE_COPY_KEYS, PROFILE_COPY_WAIT_MS, isNetworkFailure } from "@/lib/viewCopy";
+import { useCopyAge } from "@/lib/useCopyAge";
+import { KeptPage } from "@/components/mobile/kept-page";
+import { keptPages, subToRestore, touchRecent } from "@/lib/keptPages";
+import { creatorIdOf, onDeepLink, setCurrentPlace, takeDeepLink } from "@/lib/deepLink";
+import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
 import { requestIntent } from "@/lib/openIntent";
 import { collabTabRedirect } from "@/lib/collabTabs";
 import { PAGE_MERGES, pageMerge } from "@/lib/pageMerges";
@@ -189,6 +196,17 @@ function ViewContent({
     </div>
   );
 }
+
+/**
+ * iPhone : page gardée ouverte (cachée) d'un onglet du bas à l'autre. Mémorisée : elle ne se
+ * redessine pas à chaque mise à jour de la coque (pastilles, cloche), seulement quand ce qu'elle
+ * lit change. Ses données viennent de ses propres lectures et des contextes, jamais des props.
+ */
+const PhoneKeptView = memo(ViewContent);
+
+/** Pages réservées aux fondateurs (cachées à un membre, côté menus comme côté pages). */
+const FOUNDER_ONLY: ViewId[] = ["facturation", "reversements", "compta", "relances", "echeances", "acces", "diagnostique", "agent"];
+const NO_HIDDEN_IDS: ViewId[] = [];
 
 /** Vues sans en-tête de page posé par App (elles affichent leur propre titre, ou aucun). */
 const NO_PAGE_HEADER: ViewId[] = ["mails", "parametres"];
@@ -501,6 +519,34 @@ export default function App() {
     setVisitedIds((prev) => (prev.includes(active) ? prev : [...prev, active].slice(-8)));
   }, [active]);
 
+  // iPhone : pages vues, la plus récente d'abord. src/lib/keptPages.ts en tire les pages gardées
+  // ouvertes (cachées) : les onglets du bas déjà visités et la dernière page ouverte depuis « Plus ».
+  const [phoneRecent, setPhoneRecent] = useState<ViewId[]>([]);
+  useEffect(() => {
+    setPhoneRecent((prev) => touchRecent(prev, active));
+  }, [active]);
+  // Sous-onglet de chaque page (Mails › DM Instagram, Roster › Accompagnement…), retrouvé en y
+  // revenant par la barre du bas ou « Plus » tant que la page est restée ouverte.
+  const subMem = useRef(new Map<ViewId, string | null>());
+  useEffect(() => {
+    subMem.current.set(active, sub);
+  }, [active, sub]);
+  // Une page cachée qui change elle-même de sous-onglet le note pour son retour, sans toucher
+  // à celui de la page affichée. Une fonction stable par page.
+  const subSetters = useRef(new Map<ViewId, (s: string | null) => void>());
+  const subSetterFor = (id: ViewId) => {
+    let set = subSetters.current.get(id);
+    if (!set) {
+      set = (s: string | null) => {
+        subMem.current.set(id, s);
+      };
+      subSetters.current.set(id, set);
+    }
+    return set;
+  };
+  // Recherche partagée : même objet tant que la requête ne change pas (moins de rendus inutiles).
+  const searchValue = useMemo(() => ({ query, setQuery }), [query]);
+
   // Anti double-montage : jamais la MÊME vue dans les deux volets (évite les ids
   // SVG / compteurs de module dupliqués). Si ça arrive, on ferme le volet droit.
   useEffect(() => {
@@ -553,17 +599,24 @@ export default function App() {
 
   useEffect(() => {
     let hadSession = false;
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getSession().then(({ data, error }) => {
       hadSession ||= !!data.session;
+      // Personne de connecté (hors simple panne de réseau, qui garde la session) : la copie
+      // des écrans gardée sur l'appareil part aussi (src/lib/viewCache.ts).
+      if (!data.session && !isAuthRetryableFetchError(error)) void wipeCopies();
       setSession(data.session);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
       // Déconnexion : on recharge l'app. Les mémoires partagées (blob agence, pages gardées
       // en cache, factures de la palette…) ne passent jamais au compte suivant, sur un
-      // appareil partagé (agence puis créateur, fondateur puis membre).
-      if (e === "SIGNED_OUT" && hadSession) {
-        window.location.reload();
-        return;
+      // appareil partagé (agence puis créateur, fondateur puis membre). Le rechargement ne
+      // vide pas ce qui est gardé sur l'appareil : la copie des écrans est effacée avant.
+      if (e === "SIGNED_OUT") {
+        const reload = hadSession;
+        void wipeCopies().finally(() => {
+          if (reload) window.location.reload();
+        });
+        if (reload) return;
       }
       if (e === "PASSWORD_RECOVERY") {
         setRecovery(true);
@@ -610,17 +663,44 @@ export default function App() {
   // Rôle de l'utilisateur connecté (agence vs créateur). Clé = id utilisateur (pas
   // l'objet session, renouvelé à chaque rafraîchissement du jeton).
   const uid = session ? session.user.id : session;
+  // Rôle agence retenu sur l'appareil, utilisé faute de réseau (src/lib/viewCopy.ts) : la coque
+  // s'ouvre sur la copie des écrans, et le vrai profil est relu dès que le réseau répond.
+  const [profileFromCopy, setProfileFromCopy] = useState(false);
   useEffect(() => {
     // Nouvelle session : on repart de zéro → le rôle de l'utilisateur précédent ne
     // fuit jamais et le spinner s'affiche avant la coque.
     setProfile(uid === null ? null : undefined);
     setAgencyRole("pending");
     setTeamSession(null);
+    setProfileFromCopy(false);
     if (!uid) return;
     let alive = true;
     let attempt = 0;
+    let fromCopy = false;
+    let retry: ReturnType<typeof setTimeout> | null = null;
     setProfileError(false);
+    // Copie de l'appareil (écrans + rôle retenu), lue pendant que le profil arrive.
+    const remembered = startCopies(uid);
+    // Pas de réseau (hors ligne, ou aucune réponse au bout de PROFILE_COPY_WAIT_MS) : le rôle
+    // retenu ouvre la coque agence. Seul un compte agence retient son rôle (jamais un créateur
+    // ni un compte non rattaché), et seulement celui de CE compte : un défaut réseau ne change
+    // jamais le rôle, il fait seulement réutiliser le dernier rôle confirmé par le serveur.
+    const openOnRemembered = () => {
+      void remembered.then((p) => {
+        if (!alive || fromCopy || !p) return;
+        fromCopy = true;
+        setAgencyRole(p.agency_role);
+        setTeamSession(uid);
+        setProfileFromCopy(true);
+        setProfileError(false);
+        setProfile({ role: "agency", creator_name: null });
+        // Réessais épuisés avant la lecture du rôle retenu : le profil est quand même relu en fond.
+        retry ??= setTimeout(load, 30_000);
+      });
+    };
+    const watchdog = setTimeout(openOnRemembered, PROFILE_COPY_WAIT_MS);
     const load = () => {
+      retry = null;
       supabase
         .from("profiles")
         .select("role,creator_name,agency_role")
@@ -630,37 +710,90 @@ export default function App() {
           if (!alive) return;
           if (error) {
             console.error("Chargement du profil échoué:", error);
+            if (isNetworkFailure(error.message, navigator.onLine)) openOnRemembered();
+            // Le serveur a répondu (droits, panne) : on n'ouvre pas la coque sur le rôle retenu.
+            else clearTimeout(watchdog);
             // Réessais bornés. Sur échec réseau/RLS, NE PAS basculer en « agence » :
             // un créateur atterrirait dans le mauvais espace. On réessaie puis, si
             // l'échec persiste, on montre un écran de secours (Réessayer / Se déconnecter)
-            // au lieu d'un spinner infini. Un défaut réseau ne change JAMAIS le rôle.
+            // au lieu d'un spinner infini. Coque ouverte sur le rôle retenu : on réessaie en
+            // fond (et au retour du réseau, plus bas).
             if (attempt < 3) {
               attempt += 1;
-              setTimeout(load, 800 * attempt);
+              retry = setTimeout(load, 800 * attempt);
+            } else if (fromCopy) {
+              retry = setTimeout(load, 30_000);
             } else {
               setProfileError(true);
             }
             return;
           }
+          clearTimeout(watchdog);
           // Ligne absente = compte non rattaché (écran dédié, jamais la coque agence).
           const row = data as { role: string; creator_name: string | null; agency_role?: string | null } | null;
+          // Rôle retenu démenti par le serveur : la copie part et l'app repart de zéro.
+          if (fromCopy && row?.role !== "agency") {
+            void wipeCopies().finally(() => window.location.reload());
+            return;
+          }
+          fromCopy = false;
+          setProfileFromCopy(false);
           setAgencyRole(row?.agency_role || "member");
           // Session agence : ses actions préviennent le reste de l'équipe (« qui fait quoi »).
           setTeamSession(row?.role === "agency" ? uid : null);
           setProfile(row ? { role: row.role, creator_name: row.creator_name } : { role: "none", creator_name: null });
+          // Rôle retenu pour la prochaine ouverture sans réseau (agence seulement) ; un autre
+          // rôle ne garde aucune copie sur l'appareil.
+          if (row?.role === "agency") void saveProfileCopy(uid, row);
+          else void wipeCopies();
         });
     };
+    // Retour du réseau alors que la coque tourne sur le rôle retenu : profil relu tout de suite.
+    const onOnline = () => {
+      if (!fromCopy) return;
+      if (retry) clearTimeout(retry);
+      load();
+    };
+    window.addEventListener("online", onOnline);
     load();
     return () => {
       alive = false;
+      clearTimeout(watchdog);
+      if (retry) clearTimeout(retry);
+      window.removeEventListener("online", onOnline);
     };
   }, [uid, profileReload]);
 
-  // Audit de santé auto (matin/soir) : au chargement, si le dernier date de +8 h.
-  // Réservé au fondateur (les checks lisent des données finance/RLS).
+  // Copie des écrans de l'appareil : lue avant d'afficher la coque agence (au plus
+  // COPY_READ_WAIT_MS ; plus lente, elle n'est pas attendue et les pages chargent comme avant),
+  // puis versée dans le cache des pages une fois le rôle agence connu (src/lib/viewCache.ts).
+  const [copiesReadFor, setCopiesReadFor] = useState<string | null>(null);
   useEffect(() => {
-    if (profile?.role === "agency" && agencyRole === "founder") void maybeAutoRun();
-  }, [profile, agencyRole]);
+    if (!uid) return;
+    let alive = true;
+    const done = () => {
+      if (alive) setCopiesReadFor(uid);
+    };
+    const timer = setTimeout(done, COPY_READ_WAIT_MS);
+    void startCopies(uid).finally(() => {
+      clearTimeout(timer);
+      done();
+    });
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [uid]);
+  const copiesUid = profile?.role === "agency" && uid && copiesReadFor === uid ? uid : null;
+  // Versée pendant le rendu (sans effet si c'est déjà fait) : les pages, rendues juste après,
+  // trouvent la copie dans le cache dès leur premier rendu.
+  if (copiesUid) applyCopies(copiesUid);
+
+  // Audit de santé auto (matin/soir) : au chargement, si le dernier date de +8 h.
+  // Réservé au fondateur (les checks lisent des données finance/RLS), jamais sur le rôle retenu.
+  useEffect(() => {
+    if (profile?.role === "agency" && agencyRole === "founder" && !profileFromCopy) void maybeAutoRun();
+  }, [profile, agencyRole, profileFromCopy]);
 
   const select = (id: ViewId, subId?: string) => {
     // Page devenue onglet d'une autre (refonte du menu) : on ouvre la page hôte, sur cet onglet.
@@ -709,10 +842,11 @@ export default function App() {
   };
   const toggleTheme = () => setTheme(dark ? lastLight.current : "noir");
   const logout = () => supabase.auth.signOut();
-  const openDetail = (name: string) => {
+  // Stable : les pages gardées ouvertes sur iPhone (PhoneKeptView) ne se redessinent pas pour elle.
+  const openDetail = useCallback((name: string) => {
     setDetailCreator(name);
     setPhoneScreen(null);
-  };
+  }, []);
   // Navigation depuis la recherche globale : garde la requête pour que la vue
   // cible filtre dessus (contrairement à `select` qui remet à zéro).
   const gotoSearch = (id: ViewId) => {
@@ -733,8 +867,8 @@ export default function App() {
 
   // Rôle agence : fondateur = accès total ; membre = tout SAUF Finance & Accès.
   const isFounder = agencyRole === "founder";
-  const FOUNDER_ONLY: ViewId[] = ["facturation", "reversements", "compta", "relances", "echeances", "acces", "diagnostique", "agent"];
-  const hiddenIds = isFounder ? [] : FOUNDER_ONLY;
+  // Liste stable d'un rendu à l'autre : les pages gardées ouvertes qui la lisent ne se redessinent pas pour rien.
+  const hiddenIds = isFounder ? NO_HIDDEN_IDS : FOUNDER_ONLY;
   const canSee = (id: ViewId) => !hiddenIds.includes(id);
   // Dans les menus : ni les pages fondateur (pour un membre), ni les pages rangées.
   const navHidden = [...hiddenIds, ...parked];
@@ -755,7 +889,11 @@ export default function App() {
     (items) => ({ id: FAVORIS_ID, label: "Favoris", icon: Star, fixed: true, items }),
   );
 
-  const { items: notifs, dismiss: dismissNotifs } = useNotifications();
+  // Page qui affiche encore la copie de l'appareil (src/lib/viewCopy.ts) : sa date, pour la
+  // mention « À jour à … » sous le bandeau hors connexion. Rien sur une fiche créateur ni « Plus ».
+  const copyAt = useCopyAge(detailCreator || phoneScreen ? [] : (PAGE_COPY_KEYS[active] ?? []));
+  // Cloche : lue pour l'agence seulement (un créateur ne la voit jamais : pas de lectures pour rien).
+  const { items: notifs, dismiss: dismissNotifs } = useNotifications(profile?.role === "agency");
   // Pastilles du menu, des onglets iPhone et de l'écran « Plus » : nouveautés pas encore
   // vues + choses à traiter, par page. Une page ouverte compte comme vue (à l'ouverture,
   // en la quittant et quand l'app passe en arrière-plan).
@@ -804,6 +942,18 @@ export default function App() {
     { id: "__more", label: "Plus", icon: TtpMore, dot: Object.entries(navBadges).some(([id, c]) => c > 0 && !tabIds.includes(pageMerge(id)?.view ?? (id as ViewId)) && inNav(id as ViewId)) },
   ];
   const iosActive = phoneScreen === "more" ? "__more" : phoneScreen === "search" ? "" : tabIds.includes(active) ? active : "__more";
+  // Pages gardées ouvertes (cachées) sur iPhone : au plus 5, jamais une page réservée aux fondateurs pour un membre.
+  const phoneKept = iosPhone ? keptPages({ recent: phoneRecent, active, tabs: tabIds, allowed: canSee }) : [];
+  // Page affichée : celle en cours, sauf quand « Plus », « Rechercher » ou une fiche créateur passe par-dessus.
+  const phonePageShown = !phoneScreen && !detailCreator;
+  // Barre du bas et « Plus » : une page restée ouverte rouvre son sous-onglet (un sous-onglet demandé l'emporte).
+  const phoneSelect = (id: ViewId, subId?: string) => select(id, subId ?? subToRestore(id, phoneKept, subMem.current));
+  // Écran « Rechercher » : garde la requête (la page filtre dessus) et rouvre le sous-onglet de
+  // la page si elle est restée ouverte, au lieu de lui passer celui de la page d'avant.
+  const phoneGotoSearch = (id: ViewId) => {
+    gotoSearch(id);
+    setSub(subToRestore(id, phoneKept, subMem.current) ?? null);
+  };
   // Chaque écran garde sa position de défilement, comme les onglets d'une app iOS.
   const screenKey = phoneScreen ?? (detailCreator ? `d:${detailCreator}` : active);
   const scrollMem = useRef(new Map<string, number>());
@@ -817,12 +967,21 @@ export default function App() {
     const y = scrollMem.current.get(screenKey) ?? 0;
     el.scrollTop = y;
     lastScroll.current = y;
-    if (!y) return;
+    // Page restée ouverte : sa hauteur est déjà là, la position est retrouvée tout de suite.
+    if (!y || Math.abs(el.scrollTop - y) < 2) return;
     // La page peut finir de charger après coup : on reprend la position une fois.
     const t = window.setTimeout(() => { el.scrollTop = y; }, 250);
     return () => window.clearTimeout(t);
   }, [screenKey, iosPhone]);
   const scrollTop = () => scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  // Glisser depuis le bord gauche fait comme le bouton « ‹ » de la barre de titre : fiche
+  // créateur → page d'origine, page ouverte depuis « Plus » → « Plus ». Un mail ouvert dans
+  // Mails (ou dans la fiche) se referme d'abord : sa zone est plus profonde.
+  const edgeBack = phoneScreen ? null
+    : detailCreator ? () => setDetailCreator(null)
+    : !tabIds.includes(active) ? () => setPhoneScreen("more")
+    : null;
+  useEdgeSwipeBack(scrollRef, edgeBack, iosPhone);
 
   // Pastille sur l'icône de l'app (écran d'accueil iPhone) : même chiffre que la cloche
   // (notifications ni lues ni archivées), remise au bon chiffre au retour au premier plan
@@ -841,11 +1000,30 @@ export default function App() {
   }, [isAgency, onMails, space, active]);
 
   // Lien d'ouverture d'une notification (src/lib/deepLink.ts) : Mails, sur le fil du mail.
+  const creatorLinkReq = useRef(0);
   useEffect(() => {
     if (!isAgency) return;
     const run = () => {
       const l = takeDeepLink((x) => x.open === "mails" || (x.open === "view" && isNavView(x.view)));
       if (!l || (l.open !== "mails" && l.open !== "view")) return;
+      // Lien d'une fiche créateur (« Partager le lien », cloche) : sa fiche, par-dessus le Roster
+      // (Retour y revient). Créateur introuvable (supprimé) : le Roster seul.
+      const creatorId = creatorIdOf(l);
+      if (creatorId) {
+        const req = ++creatorLinkReq.current;
+        navigateCurrentTab("roster");
+        setSub(null);
+        setDetailCreator(null);
+        setSpace("agency");
+        setPhoneScreen(null);
+        void creatorNameById(creatorId).then((name) => {
+          if (req !== creatorLinkReq.current) return; // un autre lien est arrivé entre-temps
+          if (name) setDetailCreator(name);
+          else toast("Fiche introuvable");
+        });
+        return;
+      }
+      creatorLinkReq.current++;
       if (l.open === "view") {
         // Du nouveau d'un créateur (tâche, idée, brief) : la page, sur l'objet si possible.
         if (l.view === "todo" && l.item) requestIntent("todo:open", l.item);
@@ -969,6 +1147,16 @@ export default function App() {
     );
   }
 
+  // Copie des écrans pas encore lue : on attend (un instant, voir COPY_READ_WAIT_MS) pour que
+  // chaque page la trouve à son premier rendu.
+  if (!copiesUid) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-background">
+        <Loader variant="dot-matrix" size={26} className="text-muted-foreground" />
+      </div>
+    );
+  }
+
   // Portail créateur (mode agence) : on rend le VRAI espace créateur en PLEIN ÉCRAN
   // (mêmes onglets/données via RLS agence) avec une bannière de sortie + un sélecteur.
   // → visualiser l'espace d'un créateur sans se déconnecter.
@@ -1054,7 +1242,8 @@ export default function App() {
   // propre en-tête ; Paramètres : le titre vit en tête de sa colonne de réglages).
   const showPrimaryH1 = !detailCreator && !NO_PAGE_HEADER.includes(active);
   // Multi-pages actif dès qu'il y a ≥ 2 onglets ou un volet latéral.
-  // (Mode iPhone : toujours une seule page à la fois, comme une app.)
+  // (Mode iPhone : une seule page affichée à la fois, comme une app ; les onglets du bas déjà
+  // vus restent ouverts et cachés dans la mise en page simple, voir phoneKept.)
   const multi = !iosPhone && (tabs.length > 1 || splitShown != null);
   // Overlay = fiche créateur (rendue PAR-DESSUS les vues nav, qui restent montées
   // en dessous pour ne pas perdre leur état).
@@ -1066,7 +1255,7 @@ export default function App() {
   return (
     <ThemeContext.Provider value={{ dark, toggle: toggleTheme, theme, setTheme }}>
     <RestrictedViewsContext.Provider value={hiddenIds}>
-    <SearchContext.Provider value={{ query, setQuery }}>
+    <SearchContext.Provider value={searchValue}>
     <NavSubSetContext.Provider value={setSub}>
       <div className={iosPhone ? "app-frame h-[100dvh] bg-background" : "app-frame h-[100dvh] bg-background p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] md:p-[14px] md:pt-[14px] md:pb-[14px]"}>
         <div className={cn("flex h-full overflow-hidden", !iosPhone && "md:gap-3.5")}>
@@ -1143,6 +1332,33 @@ export default function App() {
                   topBar
                 )}
                 <main className={cn("px-4 md:px-8", iosPhone ? "pt-1" : "pt-5 md:pt-8")}>
+                  {/* iPhone : les pages des onglets du bas déjà vues (et la dernière ouverte depuis « Plus »)
+                      restent ouvertes et cachées ; une seule est affichée (src/lib/keptPages.ts). « Plus »,
+                      « Rechercher » et la fiche créateur passent par-dessus sans les démonter. */}
+                  {phoneKept.map((id) => {
+                    const shown = phonePageShown && id === active;
+                    const current = id === active;
+                    return (
+                      <KeptPage key={id} shown={shown} navSlot={navSlot}>
+                        <ErrorBoundary variant="inline" label="Cette page" resetKey={shown ? `tab:${id}` : `tab:${id}:cachée`}>
+                          <Suspense fallback={PANE_FALLBACK}>
+                            <NavSubSetContext.Provider value={current ? setSub : subSetterFor(id)}>
+                              <NavSubContext.Provider value={current ? sub : subMem.current.get(id) ?? null}>
+                                {NO_PAGE_HEADER.includes(id) ? (
+                                  <PhoneKeptView active={id} onOpenCreator={openDetail} />
+                                ) : (
+                                  <PageFrame title={viewTitle(id)} hint={VIEW_HINTS[id]}>
+                                    <PhoneKeptView active={id} onOpenCreator={openDetail} />
+                                  </PageFrame>
+                                )}
+                              </NavSubContext.Provider>
+                            </NavSubSetContext.Provider>
+                          </Suspense>
+                        </ErrorBoundary>
+                      </KeptPage>
+                    );
+                  })}
+                  {(!iosPhone || !phonePageShown || !canSee(active)) && (
                   <NavActionSlotContext.Provider value={iosPhone && !phoneScreen ? navSlot : null}>
                   <ErrorBoundary variant="inline" label="Cette page" resetKey={`${space}:${detailCreator ?? ""}:${active}:${phoneScreen ?? ""}`}>
                     <Suspense fallback={PANE_FALLBACK}>
@@ -1159,7 +1375,7 @@ export default function App() {
                               ...navFiltered.map((f) => ({ id: f.id, label: f.label, items: f.items })),
                               { id: "autres", label: "Autres", items: [{ id: "corbeille", label: "Corbeille", icon: Trash2 }] },
                             ]}
-                            onSelect={(id, subId) => select(id as ViewId, subId)}
+                            onSelect={(id, subId) => phoneSelect(id as ViewId, subId)}
                             dark={dark}
                             onToggleTheme={toggleTheme}
                             onExit={logout}
@@ -1173,7 +1389,7 @@ export default function App() {
                         </PageFrame>
                       ) : iosPhone && phoneScreen === "search" ? (
                         <PageFrame title="Rechercher">
-                          <GlobalSearch inline autoFocus query={query} setQuery={setQuery} onOpenCreator={openDetail} onGoto={gotoSearch} hidden={navHidden} />
+                          <GlobalSearch inline autoFocus query={query} setQuery={setQuery} onOpenCreator={openDetail} onGoto={phoneGotoSearch} hidden={navHidden} />
                         </PageFrame>
                       ) : showPrimaryH1 ? (
                         <PageFrame title={title} hint={VIEW_HINTS[active]}>{mainInner}</PageFrame>
@@ -1183,6 +1399,7 @@ export default function App() {
                     </Suspense>
                   </ErrorBoundary>
                   </NavActionSlotContext.Provider>
+                  )}
                 </main>
               </div>
             ) : (
@@ -1264,13 +1481,13 @@ export default function App() {
         </div>
 
         {iosPhone && <PullToRefresh scrollRef={scrollRef} />}
-        <OfflineBanner />
+        <OfflineBanner copyAt={copyAt} />
         {/* Mode iPhone : barre d'onglets en bas */}
         {iosPhone && (
           <IosTabBar
             items={iosTabs}
             active={iosActive}
-            onSelect={(id) => (id === "__more" ? setPhoneScreen("more") : select(id as ViewId))}
+            onSelect={(id) => (id === "__more" ? setPhoneScreen("more") : phoneSelect(id as ViewId))}
             onReselect={(id) => {
               // Comme iOS : retoucher l'onglet ouvert revient à sa racine, puis en haut.
               if (id === "__more" && phoneScreen !== "more") setPhoneScreen("more");
@@ -1362,6 +1579,8 @@ export default function App() {
       <Toaster />
       <AgencySignatureSync />
       <UndoSendBar />
+      {/* Relance d'une facture envoyée depuis l'app (Aujourd'hui, Relances, palette ⌘K). */}
+      <FactureRelanceHost />
       {/* Palette ⌘K : actions, pages, recherche et Alfred, depuis n'importe quelle page. */}
       <CommandPalette hidden={navHidden} restricted={hiddenIds} onSelect={select} onGoto={gotoSearch} onOpenCreator={openDetail} setQuery={setQuery} />
     </NavSubSetContext.Provider>

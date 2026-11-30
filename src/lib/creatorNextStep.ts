@@ -6,6 +6,7 @@ import { isDone } from "./collabs";
 import { conceptState } from "./briefConcept";
 import { partyBrand, sameBrand } from "./brandRecord";
 import { mentionsBrand } from "./collabLinks";
+import { contenuDejaEnvoye } from "./contenuEnvoye";
 
 /**
  * « Ta prochaine étape » de l'espace créateur (logique PURE, testable sous Node).
@@ -182,17 +183,21 @@ export function creatorSteps(input: NextStepInput): NextStep[] {
     // Lire le brief puis écrire son script : à l'étape 2 seulement (à l'étape 3, le concept
     // est validé), tant qu'aucun concept n'est proposé. Brief seul : pas de carte script.
     const atBrief = c?.step === 2 && conceptState(concept) === "aucun";
+    // Contenu déjà envoyé (son dépôt « contenu » : « C'est fait » de la page Aujourd'hui ou
+    // « Envoyer mon contenu ») : plus de ligne « à rendre » tant que l'agence n'a pas fait
+    // avancer le brief (30 jours au plus, contenuEnvoye.ts).
+    const sent = contenuDejaEnvoye(input.docs, { brand: b.brand ?? "", collabId: c?.id ?? null }, input.now);
     if (days != null && days < 0) {
-      out.push({ ...base, id: `brief-late:${b.id}`, kind: "deliverable", title: "Rendre ton contenu {brand}", ...text(b.deliverables, "Livrables à préciser"), bucket: 0 });
+      if (!sent) out.push({ ...base, id: `brief-late:${b.id}`, kind: "deliverable", title: "Rendre ton contenu {brand}", ...text(b.deliverables, "Livrables à préciser"), bucket: 0 });
     } else if (days != null && days <= 2) {
-      out.push({ ...base, id: `brief-soon:${b.id}`, kind: "deliverable", title: "Contenu à rendre pour {brand}", ...text(b.deliverables, "Livrables à préciser"), bucket: 1 });
+      if (!sent) out.push({ ...base, id: `brief-soon:${b.id}`, kind: "deliverable", title: "Contenu à rendre pour {brand}", ...text(b.deliverables, "Livrables à préciser"), bucket: 1 });
     } else if (atBrief && concept && !concept.read_at) {
       // Type « deliverable » : le bouton de la page Aujourd'hui dit « Ouvrir ».
       out.push({ ...base, id: `brief-read:${b.id}`, kind: "deliverable", title: "Lire le brief {brand}", detail: "Puis touche « J'ai lu » : ton agence le voit.", detailVars: {}, bucket: 2 });
     } else if (atBrief && !b.consignes?.trim()) {
       out.push({ ...base, id: `brief-script:${b.id}`, kind: "script", title: "Écrire ton script pour {brand}", detail: "Ton agence le voit dès que tu l'enregistres.", detailVars: {}, bucket: 3 });
     } else if (days != null && days <= 14) {
-      out.push({ ...base, id: `brief-next:${b.id}`, kind: "deliverable", title: "Contenu à rendre pour {brand}", ...text(b.deliverables, "Livrables à préciser"), bucket: 4 });
+      if (!sent) out.push({ ...base, id: `brief-next:${b.id}`, kind: "deliverable", title: "Contenu à rendre pour {brand}", ...text(b.deliverables, "Livrables à préciser"), bucket: 4 });
     }
   }
 

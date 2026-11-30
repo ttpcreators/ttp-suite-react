@@ -355,6 +355,8 @@ create policy creators_agency_delete  on public.creators for delete to authentic
 alter table public.creators add column if not exists lang text not null default 'fr';
 alter table public.creators drop constraint if exists creators_lang_check;
 alter table public.creators add constraint creators_lang_check check (lang in ('fr', 'en'));
+-- Rappels du matin aux créateurs : le créateur peut les couper (sql/2026-11-30-rappels-createurs.sql).
+alter table public.creators add column if not exists rappels_matin boolean not null default true;
 
 -- Sans compte connecté (serveur, SQL Editor) : rien n'est bloqué (sql/2026-10-25-audit).
 -- Tarifs du media kit verrouillés pour le créateur (sql/2026-11-27-securite-14).
@@ -1354,6 +1356,24 @@ create policy push_sub_upd on public.push_subscriptions for update to authentica
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy push_sub_del on public.push_subscriptions for delete to authenticated
   using (public.is_agency() or user_id = auth.uid());
+
+-- Journal des rappels du matin aux créateurs (sql/2026-11-30-rappels-createurs.sql) : un par
+-- créateur et par jour (clé primaire), écrit par daily-digest (rôle service) seulement.
+create table if not exists public.rappels_createurs (
+  creator    text not null,
+  jour       date not null,
+  type       text not null check (length(type) between 1 and 40),
+  ref        text check (ref is null or length(ref) <= 100),
+  created_at timestamptz not null default now(),
+  primary key (creator, jour)
+);
+alter table public.rappels_createurs enable row level security;
+revoke all on public.rappels_createurs from anon;
+revoke insert, update, delete on public.rappels_createurs from authenticated;
+grant select on public.rappels_createurs to authenticated;
+drop policy if exists rappels_createurs_lecture on public.rappels_createurs;
+create policy rappels_createurs_lecture on public.rappels_createurs for select to authenticated
+  using (public.is_agency() or creator = public.my_creator());
 
 -- ─── 7.4 Blob agence : écriture atomique + backup quotidien (sql/07) ──────────
 -- app_state_set : écrit UNE clé du blob __app_state__ en une instruction (jsonb_set
@@ -4226,3 +4246,50 @@ create trigger alerte_rebond after insert on public.email_activity
   for each row execute function agent.alerte_rebond();
 
 revoke execute on function agent.alerte_facture(), agent.alerte_deal(), agent.alerte_rebond() from public, anon, authenticated;
+
+-- ============================================================================
+-- « C'est fait » et « Demain » de la page Aujourd'hui, par compte (sql/2026-11-30-gestes-aujourdhui.sql) :
+-- agence et créateur, synchronisés entre appareils. RLS : ses propres lignes seulement.
+-- ============================================================================
+create table if not exists public.today_marks (
+  user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  page       text not null check (page in ('agence', 'createur')),
+  item       text not null check (char_length(item) between 1 and 300),
+  kind       text not null check (kind in ('fait', 'demain')),
+  day        date not null,
+  label      text not null default '' check (char_length(label) <= 300),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, page, kind, item)
+);
+alter table public.today_marks enable row level security;
+drop policy if exists today_marks_own on public.today_marks;
+create policy today_marks_own on public.today_marks for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+revoke all on public.today_marks from anon;
+grant select, insert, update, delete on public.today_marks to authenticated;
+
+-- Date de la dernière écriture, posée par la base.
+create or replace function public.today_marks_touch() returns trigger
+language plpgsql set search_path = public, pg_temp as $$
+begin
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists today_marks_touch on public.today_marks;
+create trigger today_marks_touch before insert or update on public.today_marks
+  for each row execute function public.today_marks_touch();
+
+-- Purge : les vieilles lignes du compte qui écrit (droits de l'appelant, donc RLS).
+create or replace function public.today_marks_purge() returns trigger
+language plpgsql set search_path = public, pg_temp as $$
+begin
+  if auth.uid() is not null then
+    delete from public.today_marks where user_id = auth.uid() and day < current_date - 14;
+  end if;
+  return null;
+end $$;
+drop trigger if exists today_marks_purge on public.today_marks;
+create trigger today_marks_purge after insert on public.today_marks
+  for each statement execute function public.today_marks_purge();
+revoke execute on function public.today_marks_touch(), public.today_marks_purge() from public, anon, authenticated;
+

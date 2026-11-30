@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { creatorTodayItems, creatorTodaySections, creatorVerb, sectionFor } from "./creatorToday";
+import { contentTarget, creatorTodayItems, creatorTodaySections, creatorVerb, ctDoneMode, sectionFor } from "./creatorToday";
 import { markHandled, snooze } from "./aujourdhui";
+import { creatorSteps, type NsDoc } from "./creatorNextStep";
 
 const NOW = new Date(2026, 9, 22, 10);
 const base = { briefs: [], collabs: [], todos: [], events: [], invoices: [], statsStale: false, now: NOW, snoozed: {}, handled: {} };
@@ -85,5 +86,60 @@ describe("Aujourd'hui du créateur", () => {
       ["brief-later:b3", "later"],
       ["brief-later:bs", "later"],
     ]);
+  });
+
+  it("un contenu dit envoyé ne revient pas le lendemain (pas de nouveau dépôt ni de nouveau push)", () => {
+    // Le 21/10, « C'est fait » sur « Rendre ton contenu Marque X » : dépôt relié à la collab.
+    const briefs = [
+      { id: "b1", brand: "Marque X", deliverables: "1 Reel", due: "2026-10-20", status: "en cours", consignes: "ok" },
+      { id: "b2", brand: "Marque Y", deliverables: "1 Story", due: "2026-10-21", status: "en cours", consignes: "ok" },
+    ];
+    const collabs = [{ id: "c1", brand: "Marque X", step: 4, status: "active", brief_id: "b1" }];
+    const depot: NsDoc = { type: "contenu", name: "Contenu Marque X · lien WeTransfer · 21 oct.", path: "creator-uploads/u1/contenu-lien-1.txt", created_at: "2026-10-21T18:00:00Z", collab_id: "c1" };
+    const handledHier = markHandled({}, "brief-late:b1", "Rendre ton contenu Marque X", "2026-10-21");
+    // Le 22/10 : la marque d'hier est échue, mais le dépôt garde la ligne cachée.
+    const ids = (docs: NsDoc[]) => creatorTodayItems({ ...base, briefs, collabs, docs, handled: handledHier }).map((i) => i.id);
+    expect(ids([])).toEqual(["brief-late:b1", "brief-late:b2"]);
+    expect(ids([depot])).toEqual(["brief-late:b2"]);
+    // Brief seul (sans collab) : un dépôt sans lien de la même marque suffit.
+    expect(ids([depot, { ...depot, name: "Contenu Marque Y · envoyé par mail · 21 oct.", collab_id: null }])).toEqual([]);
+    // Jamais un fichier de l'agence, ni un dépôt d'une autre collab, ni un dépôt de plus de 30 jours.
+    expect(ids([{ ...depot, path: "agence/contenu.txt" }])).toEqual(["brief-late:b1", "brief-late:b2"]);
+    expect(ids([{ ...depot, collab_id: "autre" }])).toEqual(["brief-late:b1", "brief-late:b2"]);
+    expect(ids([{ ...depot, created_at: "2026-09-01T10:00:00Z" }])).toEqual(["brief-late:b1", "brief-late:b2"]);
+    // « Ta prochaine étape » de l'Accueil suit la même règle.
+    expect(creatorSteps({ ...base, briefs, collabs, docs: [depot] }).map((s) => s.id)).toEqual(["brief-late:b2"]);
+    // « À anticiper » (au-delà de 14 jours) aussi.
+    const loin = [{ ...briefs[0], due: "2026-11-11" }];
+    expect(creatorTodayItems({ ...base, briefs: loin, collabs }).map((i) => i.id)).toEqual(["brief-later:b1"]);
+    expect(creatorTodayItems({ ...base, briefs: loin, collabs, docs: [depot] }).map((i) => i.id)).toEqual([]);
+  });
+
+  it("« C'est fait » ne fait jamais croire que l'agence est prévenue", () => {
+    const step = (id: string, kind: Parameters<typeof ctDoneMode>[0]["kind"], target: Parameters<typeof ctDoneMode>[0]["target"] = { tab: "missions", briefId: "b1" }) => ({ id, kind, target });
+    expect(ctDoneMode(step("todo:t1", "todo", { tab: "todo", todoId: "t1" }))).toBe("todo");
+    expect(ctDoneMode(step("brief-late:b1", "deliverable"))).toBe("contenu");
+    expect(ctDoneMode(step("brief-soon:b1", "deliverable"))).toBe("contenu");
+    expect(ctDoneMode(step("brief-next:b1", "deliverable"))).toBe("contenu");
+    expect(ctDoneMode(step("brief-later:b1", "deliverable"))).toBe("contenu");
+    // « Lire le brief » est de type deliverable mais n'est pas un contenu à rendre.
+    expect(ctDoneMode(step("brief-read:b1", "deliverable"))).toBe("masquer");
+    expect(ctDoneMode(step("brief-script:b1", "script"))).toBe("masquer");
+    expect(ctDoneMode(step("event:e1", "event", { tab: "planning" }))).toBe("masquer");
+    expect(ctDoneMode(step("stats", "stats", { tab: "stats" }))).toBe("envoi");
+    expect(ctDoneMode(step("invoice:c1", "invoice", { tab: "gains", collabId: "c1" }))).toBe("envoi");
+  });
+
+  it("retrouve la marque et la collab d'un contenu à rendre", () => {
+    const data = {
+      briefs: [
+        { id: "b1", brand: "Marque X", deliverables: null, due: null, status: "en cours", consignes: null },
+        { id: "b2", brand: "Marque Y", deliverables: null, due: null, status: "en cours", consignes: null },
+      ],
+      collabs: [{ id: "c1", brand: "Marque X", step: 4, status: "active", brief_id: "b1" }],
+    };
+    expect(contentTarget({ target: { tab: "missions", briefId: "b1" }, vars: { brand: "Marque X" } }, data)).toEqual({ brand: "Marque X", collabId: "c1" });
+    expect(contentTarget({ target: { tab: "missions", briefId: "b2" }, vars: { brand: "Marque Y" } }, data)).toEqual({ brand: "Marque Y", collabId: null });
+    expect(contentTarget({ target: { tab: "missions", briefId: "inconnu" }, vars: { brand: "—" } }, data)).toEqual({ brand: "", collabId: null });
   });
 });

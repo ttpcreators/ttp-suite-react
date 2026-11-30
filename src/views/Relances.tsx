@@ -1,10 +1,11 @@
 import { fmtDay } from "@/lib/dates";
 import { useEffect, useMemo, useState } from "react";
-import { Copy, Mail, BellRing, Check } from "@/components/icons";
+import { Copy, Send, BellRing, Check } from "@/components/icons";
 import { useAppState, parseAmount, formatEuro, type AppState } from "@/lib/appState";
 import { titleCase } from "@/lib/utils";
-import { overdueInvoices, parseDueDate, relanceEmail, relanceMailto, type RelanceInvoice, type Reminders } from "@/lib/relance";
+import { overdueInvoices, parseDueDate, relanceEmail, type RelanceInvoice, type Reminders } from "@/lib/relance";
 import { recordReminder, useRelanceInvoices } from "@/lib/useRelanceInvoices";
+import { ecouterRelanceNotee, ouvrirRelanceFacture } from "@/lib/factureRelance";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { toast } from "@/components/ui/toast";
 
@@ -13,6 +14,9 @@ import { toast } from "@/components/ui/toast";
  * dont l'échéance est passée), avec un email de relance pré-rédigé (ton qui monte
  * selon le nombre de relances) et le suivi de la dernière relance (blob `invoiceReminders`).
  * Règles et email partagés avec « Aujourd'hui » et la palette ⌘K : lib/relance.ts.
+ * « Relancer » ouvre la fenêtre de relance commune (components/facture-relance.tsx) : envoi
+ * depuis la boîte de l'agence, compté seulement une fois parti. « Marquer relancé » note une
+ * relance faite ailleurs (téléphone, autre messagerie).
  */
 
 type Inv = RelanceInvoice;
@@ -31,6 +35,8 @@ export function Relances() {
   useEffect(() => {
     setLocalRem(null);
   }, [liveRem]);
+  // Relance envoyée depuis la fenêtre de relance : comptée tout de suite ici.
+  useEffect(() => ecouterRelanceNotee(setLocalRem), []);
 
   const overdue = useMemo(() => (invoices ? overdueInvoices(invoices) : []), [invoices]);
 
@@ -57,11 +63,10 @@ export function Relances() {
     }
   };
 
-  const openMail = (inv: Inv) => {
+  // Relance envoyée depuis la boîte de l'agence (destinataire : facture, sinon Contacts).
+  const openRelance = (inv: Inv) => {
     const { subject, body } = relanceEmail(inv, reminders[inv.id]?.count ?? 0);
-    // Destinataire = email client saisi sur la facture (blob invoiceDetails), si connu
-    const details = (app?.invoiceDetails as Record<string, { clientEmail?: string }> | undefined) ?? {};
-    window.location.href = relanceMailto(details[inv.id]?.clientEmail ?? "", subject, body);
+    ouvrirRelanceFacture({ invoice: inv, genre: "relance", subject, body });
   };
 
   // Erreur affichée seulement s'il n'y a rien à montrer (sinon on garde les données en place)
@@ -133,14 +138,14 @@ export function Relances() {
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <button type="button" onClick={() => copyEmail(iv)} className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+                  <button type="button" onClick={() => copyEmail(iv)} className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-semibold max-sm:h-11 text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
                     <Copy className="h-3.5 w-3.5" /> Copier l'email
                   </button>
-                  <button type="button" onClick={() => openMail(iv)} className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
-                    <Mail className="h-3.5 w-3.5" /> Ouvrir le mail
-                  </button>
-                  <button type="button" onClick={() => markReminded(iv.id)} className="flex items-center gap-1.5 rounded-full bg-primary px-3 py-2 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90">
+                  <button type="button" onClick={() => markReminded(iv.id)} className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-semibold max-sm:h-11 text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
                     <BellRing className="h-3.5 w-3.5" /> Marquer relancé
+                  </button>
+                  <button type="button" onClick={() => openRelance(iv)} className="flex items-center gap-1.5 rounded-full bg-primary px-3 py-2 text-[12px] font-semibold max-sm:h-11 text-primary-foreground transition-opacity hover:opacity-90">
+                    <Send className="h-3.5 w-3.5" /> Relancer
                   </button>
                   {rem ? (
                     <span className="flex items-center gap-1 text-[11px] text-faint">
