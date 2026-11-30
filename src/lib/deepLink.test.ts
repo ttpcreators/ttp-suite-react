@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { absoluteDeepLink, collabDeepLink, creatorDeepLink, creatorIdOf, parseDeepLink } from "./deepLink";
+
+// Identifiants fictifs (forme uuid de creators.id et collabs.id).
+const CREATOR_ID = "0b6f2c1e-4d3a-4c8e-9a51-2f7e8d9c0a1b";
+const COLLAB_ID = "7c1d9e20-5b4f-4e2a-8f63-1a2b3c4d5e6f";
+
+describe("lien de collab", () => {
+  it("garde exactement la forme déjà écrite dans les demandes à Alfred", () => {
+    expect(collabDeepLink(COLLAB_ID)).toBe(`/?open=view&view=collabs&item=${COLLAB_ID}`);
+  });
+});
+
+describe("lien de fiche créateur", () => {
+  it("porte l'identifiant, jamais le nom", () => {
+    expect(creatorDeepLink(CREATOR_ID)).toBe(`/?open=view&view=roster&item=${CREATOR_ID}`);
+  });
+
+  it("se relit en lien « view » sur le Roster (une ancienne version de l'app ouvre le Roster)", () => {
+    expect(parseDeepLink(creatorDeepLink(CREATOR_ID))).toEqual({ open: "view", view: "roster", item: CREATOR_ID });
+  });
+
+  it("creatorIdOf : seulement un uuid sur le Roster", () => {
+    expect(creatorIdOf(parseDeepLink(creatorDeepLink(CREATOR_ID)))).toBe(CREATOR_ID);
+    expect(creatorIdOf(parseDeepLink(`/?open=view&view=roster&item=${CREATOR_ID.toUpperCase()}`))).toBe(CREATOR_ID.toUpperCase());
+    expect(creatorIdOf(parseDeepLink("/?open=view&view=roster"))).toBe(null);
+    expect(creatorIdOf(parseDeepLink("/?open=view&view=roster&item=Lena_Exemple"))).toBe(null);
+    expect(creatorIdOf(parseDeepLink(collabDeepLink(COLLAB_ID)))).toBe(null);
+    expect(creatorIdOf(parseDeepLink(`/?open=cs-tab&tab=roster&item=${CREATOR_ID}`))).toBe(null);
+    expect(creatorIdOf(null)).toBe(null);
+  });
+
+  it("un nom avec espaces ou accents ne passe pas dans un lien", () => {
+    expect(parseDeepLink("/?open=view&view=roster&item=L%C3%A9na%20Exemple")).toEqual({ open: "view", view: "roster" });
+  });
+
+  it("adresse complète à partager", () => {
+    expect(absoluteDeepLink(creatorDeepLink(CREATOR_ID), "https://app.exemple.test")).toBe(
+      `https://app.exemple.test/?open=view&view=roster&item=${CREATOR_ID}`,
+    );
+  });
+});

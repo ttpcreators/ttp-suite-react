@@ -5,6 +5,7 @@ import { Check, type LucideIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { useIsPhone } from "@/lib/iosUi";
 import { useT } from "@/lib/i18n";
+import { usePageActive } from "@/lib/useLive";
 
 /*
  * Feuilles façon iOS (mode iPhone, téléphone seulement) :
@@ -21,15 +22,19 @@ export function useIosPhone(): boolean {
 
 const SPRING = { type: "spring" as const, damping: 34, stiffness: 380, mass: 0.9 };
 
-/** Bloque le défilement de la page derrière une feuille ouverte. */
-function useLockScroll() {
+/**
+ * Bloque le défilement de la page derrière une feuille ouverte. `on` false : feuille d'une page
+ * gardée ouverte mais cachée (iPhone, onglet du bas quitté), qui ne bloque rien.
+ */
+function useLockScroll(on = true) {
   useEffect(() => {
+    if (!on) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = prev;
     };
-  }, []);
+  }, [on]);
 }
 
 /**
@@ -40,9 +45,12 @@ function useLockScroll() {
 export function IosSheet({ onClose, children, zIndex = 1000, label }: { onClose: () => void; children: ReactNode; zIndex?: number; label?: string }) {
   const drag = useDragControls();
   const reduce = useReducedMotion();
-  useLockScroll();
+  // Feuille d'une page gardée ouverte mais cachée (iPhone : on est passé à un autre onglet, ou un
+  // lien a ouvert une autre page) : elle reste ouverte avec sa saisie, mais cachée jusqu'au retour.
+  const shown = usePageActive();
+  useLockScroll(shown);
   return createPortal(
-    <div className="ios-sheet fixed inset-0 flex items-end justify-center" style={{ zIndex }} role="dialog" aria-modal="true" aria-label={label}>
+    <div hidden={!shown} className="ios-sheet fixed inset-0 flex items-end justify-center" style={{ zIndex }} role={shown ? "dialog" : undefined} aria-modal={shown ? true : undefined} aria-label={label}>
       <motion.div
         className="absolute inset-0 bg-black/40"
         initial={{ opacity: 0 }}
@@ -98,9 +106,11 @@ export function IosActionSheet({ title, message, actions, onCancel, cancelLabel:
   const reduce = useReducedMotion();
   const t = useT();
   const cancelLabel = cancelLabelProp ?? t("Annuler");
-  useLockScroll();
+  // Comme IosSheet : cachée avec sa page (iPhone, onglet du bas quitté).
+  const shown = usePageActive();
+  useLockScroll(shown);
   return createPortal(
-    <div className="fixed inset-0 z-[1200] flex items-end justify-center" role="dialog" aria-modal="true" aria-label={title ?? t("Actions")}>
+    <div hidden={!shown} className="fixed inset-0 z-[1200] flex items-end justify-center" role={shown ? "dialog" : undefined} aria-modal={shown ? true : undefined} aria-label={title ?? t("Actions")}>
       <motion.div className="absolute inset-0 bg-black/40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reduce ? 0 : 0.2 }} onClick={onCancel} />
       <motion.div
         className="relative flex w-full flex-col gap-2 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"

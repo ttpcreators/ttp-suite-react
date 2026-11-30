@@ -60,12 +60,18 @@ import { docHead, pdfFileTitle, ttpLogoImg } from "@/lib/pdfDoc";
 import { notifyCreator } from "@/lib/push";
 import { factureDonneReversement } from "@/lib/argentPush";
 import { partyBrand } from "@/lib/brandRecord";
+import { texteMarqueAPaye } from "@/lib/factureStatut";
+import { changerStatutFacture } from "@/lib/factureStatutDb";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { PhoneMenu } from "@/components/ui/phone-bar";
 import { IosSheet, Overlay } from "@/components/mobile/ios-sheet";
 import { useIsPhone } from "@/lib/iosUi";
 import { CreatorPicker } from "@/components/ui/creator-picker";
 import { isOverdueInvoice } from "@/lib/relance";
+import { NewMailDialog, type MailPrefill } from "@/components/mail-tools";
+import { htmlToPdfAttachment } from "@/lib/htmlPdf";
+import { brandNames, docMailKey, docMailText, firstEmail } from "@/lib/docMail";
+import { brandContactEmail, markQuoteSent as markQuoteSentInBlob } from "@/lib/docMailDb";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -711,6 +717,14 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
   // Comptes bancaires : après un échec d'enregistrement, fermer (croix, Échap) annule au lieu de bloquer.
   const banksFailed = useRef(false);
   const [preview, setPreview] = useState<{ html: string; ref: string; email: string; brand: string } | null>(null);
+  // « Envoyer au client » : mail préparé dans le rédacteur de l'app, PDF joint. `rev` : nouvelle
+  // préparation (fenêtre refaite avec le nouveau contenu) ; `n` : nouvelle ouverture (fenêtre
+  // ré-agrandie) ; `quoteId` : devis à passer « Envoyé » une fois le mail parti.
+  type DocMail = MailPrefill & { n: number; ref: string; quoteId?: string };
+  const [docMail, setDocMail] = useState<DocMail | null>(null);
+  // Document dont le PDF se prépare (bouton en attente), garde synchrone contre le double clic.
+  const [preparing, setPreparing] = useState<string | null>(null);
+  const preparingRef = useRef(false);
   // Fiche « marge » ouverte au clic sur une facture (détail HT / TVA / commission).
   const [finView, setFinView] = useState<Row | null>(null);
   // « Émettre » un brouillon échu : nouvelle échéance proposée (modifiable), puis confirmation.
@@ -1109,23 +1123,72 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
     return invoiceHTML({ issuer, bank: null, details: { ...q, tpoRef: q.tpoRef ?? "" }, ref: q.ref, brand: q.brand, creator: q.creator || null, totals: t, creatorLegal: legalOf(q.creator), doc: "devis" });
   }
 
-  /** Mail au client + impression du PDF à joindre ; un brouillon passe « Envoyé ». */
+  /**
+   * « Envoyer au client » d'une facture ou d'un devis : le PDF est fabriqué (même rendu que
+   * « Enregistrer en PDF », numéro, montants et mentions lus tels quels), l'adresse est celle
+   * du document, sinon celle de la marque dans Contacts. Le rédacteur de mails de l'app
+   * s'ouvre (partnerships@, délai d'annulation), PDF joint : Marc relit et touche Envoyer.
+   * PDF impossible à fabriquer : le rédacteur s'ouvre sans pièce jointe et le dit ;
+   * « Enregistrer en PDF » reste le repli.
+   */
+  async function openDocMail(o: { kind: "facture" | "devis"; id: string; ref: string; html: string; docEmail: string; names: string[]; amount: string; date: string; quoteId?: string }) {
+    if (preparingRef.current) return;
+    preparingRef.current = true;
+    setPreparing(o.id);
+    toast(`Préparation du PDF ${o.kind === "devis" ? "du devis" : "de la facture"} ${o.ref}…`, { variant: "info" });
+    try {
+      const docTo = firstEmail(o.docEmail);
+      const [pdf, found] = await Promise.all([
+        htmlToPdfAttachment(o.html).catch(() => null),
+        docTo ? Promise.resolve("") : brandContactEmail(o.names).catch(() => ""),
+      ]);
+      const to = docTo || found;
+      const { subject, body } = docMailText({ kind: o.kind, ref: o.ref, issuerName: issuer.name, amount: o.amount, date: o.date });
+      const now = Date.now();
+      const m = {
+        key: docMailKey(o.kind, o.id), to, subject, body, attachments: pdf ? [pdf] : [], box: "partnerships" as const, rev: now, n: now, ref: o.ref,
+        // Adresse devinée (fiche de la marque dans Contacts), pas écrite sur le document.
+        ...(found && !docTo ? { toNote: "Adresse prise dans Contacts, pas sur le document : vérifie-la avant d'envoyer." } : {}),
+        ...(o.quoteId ? { quoteId: o.quoteId, unconfirmedHint: "S'il est bien dans Envoyés, passe le devis « Envoyé » à la main." } : {}),
+      };
+      setDocMail(m);
+      if (!pdf) toast("PDF non joint : passe par « Enregistrer en PDF », puis joins le fichier", { variant: "warning" });
+      else if (!to) toast("Adresse du client introuvable : indique le destinataire", { variant: "warning" });
+    } finally {
+      preparingRef.current = false;
+      setPreparing(null);
+    }
+  }
+
+  /**
+   * Envoi échoué ou annulé : la fenêtre de CE document revient (pas celle du dernier document
+   * préparé). Déjà rouverte par un nouveau « Envoyer au client » : la préparation la plus
+   * récente est gardée, ré-agrandie.
+   */
+  function reopenDocMail(m: DocMail) {
+    setDocMail((cur) => (cur && cur.key === m.key && (cur.rev ?? 0) > (m.rev ?? 0) ? { ...cur, n: Date.now() } : { ...m, n: Date.now() }));
+  }
+
+  /**
+   * Mail du devis vraiment parti : un brouillon passe « Envoyé » (`markQuoteSent` de
+   * docMailDb.ts, aussi appelé par « Réessayer » des envois échoués).
+   */
+  async function markQuoteSent(id: string, ref: string) {
+    try {
+      const next = await markQuoteSentInBlob<Quote>(id);
+      if (!next) return;
+      setQuotes((list) => list.map((x) => (x.id === id ? next : x)));
+      toast(`Devis ${ref} marqué « Envoyé »`);
+    } catch {
+      toast(`Mail envoyé, mais le devis ${ref} n'est pas passé « Envoyé » : change son statut`, { variant: "warning" });
+    }
+  }
+
+  /** Devis au client, PDF joint ; il passe « Envoyé » seulement une fois le mail parti. */
   function sendQuote(q: Quote) {
     const t = totalsOf(q.items ?? [], q.franchise, q.vatRate, q.commissionRate);
-    const amount = q.franchise ? `${euro2(t.ht)} HT` : `${euro2(t.ht)} HT (${euro2(t.ttc)} TTC)`;
-    const subject = `Devis ${q.ref} · ${issuer.name}`;
-    const body = [
-      `Bonjour,`,
-      ``,
-      `Veuillez trouver ci-joint notre devis ${q.ref} d'un montant de ${amount}, valable jusqu'au ${frDate(q.dueDate)}.`,
-      `Pour l'accepter, il vous suffit de nous le retourner daté et signé, avec la mention « Bon pour accord ».`,
-      ``,
-      `Bien cordialement,`,
-      issuer.name,
-    ].join("\n");
-    window.location.href = `mailto:${encodeURIComponent(q.clientEmail || "")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    printHtml(quoteHTML(q));
-    if (q.status === "brouillon") void patchQuote(q, { status: "envoye" }, `Devis ${q.ref} marqué « Envoyé »`);
+    const amount = q.franchise ? `${money(t.ht, q.currency)} HT` : `${money(t.ht, q.currency)} HT (${money(t.ttc, q.currency)} TTC)`;
+    void openDocMail({ kind: "devis", id: q.id, ref: q.ref, html: quoteHTML(q), docEmail: q.clientEmail, names: brandNames(q.brand, q.clientName), amount, date: frDate(q.dueDate), quoteId: q.id });
   }
 
   /** Devis accepté → formulaire de collab prérempli (page Collabs) ; rien n'est créé sans « Créer ». */
@@ -1242,7 +1305,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       const collabId = draft.collabId || invoices.find((x) => x.id === id)?.collab_id || null;
       const brand = draft.brand.trim();
       if (brand && factureDonneReversement({ kind: draft.kind, collabId }, (appData?.collabCashMode as Record<string, string> | undefined) ?? {}))
-        notifyCreator("brand-paid", draft.creator, `${brand} a payé · ton versement arrive`, undefined, brand);
+        notifyCreator("brand-paid", draft.creator, texteMarqueAPaye(brand), undefined, brand);
     }
     // Facture d'une collab passée « Payée » : la collab atteint « Paiement marque reçu » (jamais bloquant).
     if (!wasPaid && draft.status === "payee" && id) void autoFacturePayee(id, draft.collabId).then((msgs) => msgs.forEach((m) => toast(m)));
@@ -1365,23 +1428,11 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
     printHtml(buildHTML(r));
   }
 
+  /** Facture au client, PDF joint (son statut ne change pas : il n'existe pas d'état « envoyée »). */
   function sendInvoice(r: Row) {
     const d = detailsFor(r);
     const t = totalsOf(d.items, d.franchise, d.vatRate, d.commissionRate);
-    const subject = `Facture ${r.ref} · ${issuer.name}`;
-    const body = [
-      `Bonjour,`,
-      ``,
-      `Veuillez trouver ci-joint la facture ${r.ref} d'un montant de ${money(t.ttc, d.currency)}.`,
-      `Échéance : ${frDate(d.dueDate)}.`,
-      ``,
-      `Bien cordialement,`,
-      issuer.name,
-    ].join("\n");
-    const to = encodeURIComponent(d.clientEmail || "");
-    window.location.href = `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    // Ouvre aussi l'impression → « Enregistrer en PDF » pour joindre la facture au mail.
-    downloadInvoice(r);
+    void openDocMail({ kind: "facture", id: r.id, ref: r.ref, html: buildHTML(r), docEmail: d.clientEmail, names: brandNames(partyBrand(r.party), d.clientName), amount: money(t.ttc, d.currency), date: frDate(d.dueDate) });
   }
 
   async function saveIssuer() {
@@ -1551,8 +1602,18 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
               <Eye className="h-4 w-4" /> Aperçu
             </button>
             {canSend && (savedRow || savedQuote) && (
-              <button type="button" onClick={() => (savedQuote ? sendQuote(savedQuote) : savedRow && sendInvoice(savedRow))} className={editorBtn}>
-                <Send className="h-4 w-4" /> Envoyer au client
+              <button
+                type="button"
+                disabled={!!preparing}
+                onClick={() => {
+                  // Téléphone : l'éditeur (feuille) laisse place au rédacteur de mails.
+                  if (phone) closeEditor(true);
+                  if (savedQuote) sendQuote(savedQuote);
+                  else if (savedRow) sendInvoice(savedRow);
+                }}
+                className={cn(editorBtn, "disabled:opacity-60")}
+              >
+                {preparing && preparing === (savedQuote?.id ?? savedRow?.id) ? <Spin size={15} /> : <Send className="h-4 w-4" />} Envoyer au client
               </button>
             )}
             {canSend && savedQuote && !savedQuote.invoiceId && (
@@ -1600,7 +1661,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                 <TextField label="Client (nom ou société)" value={draft.clientName} onChange={(v) => setDraft({ ...draft, clientName: v })} />
                 <TextField label="Email du client" type="email" value={draft.clientEmail} onChange={(v) => setDraft({ ...draft, clientEmail: v })} placeholder="compta@marque.com" />
                 <TextField label="Adresse de facturation" value={draft.clientAddress} onChange={(v) => setDraft({ ...draft, clientAddress: v })} className="sm:col-span-2" />
-                <TextField label="SIRET du client" value={draft.clientSiret} onChange={(v) => setDraft({ ...draft, clientSiret: v })} />
+                <TextField label="SIRET du client" value={draft.clientSiret} onChange={(v) => setDraft({ ...draft, clientSiret: v })} keyboard="numeric" />
                 <TextField label="N° TVA du client" value={draft.clientVat} onChange={(v) => setDraft({ ...draft, clientVat: v })} />
                 <TextField label="Référence TPO" value={draft.tpoRef} onChange={(v) => setDraft({ ...draft, tpoRef: v.trim() })} placeholder="TPO20261470" />
                 <Field label={`N° de ${docWord}`}>
@@ -2103,20 +2164,19 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
             };
             const openPreview = () => setPreview({ html: buildHTML(r), ref: r.ref, email: detailsFor(r).clientEmail, brand: r.party });
             // Changement de statut depuis le badge : affiché tout de suite, annulé si la base refuse.
+            // Écriture et suites (la marque a payé, constat W15 : « ton versement arrive » au créateur,
+            // sans montant ni numéro ; collab à « Paiement marque reçu », jamais bloquant) :
+            // changerStatutFacture (lib/factureStatutDb.ts), partagé avec « Payée » d'Aujourd'hui.
             const pickStatus = async (status: InvoiceStatus) => {
               const before = r.status;
               setRows((list) => list?.map((x) => (x.id === r.id ? { ...x, status } : x)) ?? list);
-              if (!(await dbUpdate("invoices", r.id, { status }))) {
+              const collabModes = (appData?.collabCashMode as Record<string, string> | undefined) ?? {};
+              const facture = { id: r.id, before, creator: r.creator, party: r.party, kind: detailsFor(r).kind, collabId: r.collab_id };
+              if (!(await changerStatutFacture(facture, status, collabModes, (m) => toast(m)))) {
                 setRows((list) => list?.map((x) => (x.id === r.id ? { ...x, status: before } : x)) ?? list);
                 return toast("Statut non enregistré, réessaie");
               }
               toast(`Facture ${r.ref} : ${metaOf(status).label}`);
-              // La marque a payé (constat W15) : même règle que l'éditeur, sans montant ni numéro.
-              const brand = partyBrand(r.party);
-              if (status === "payee" && before !== "payee" && r.creator && brand && factureDonneReversement({ kind: detailsFor(r).kind, collabId: r.collab_id }, (appData?.collabCashMode as Record<string, string> | undefined) ?? {}))
-                notifyCreator("brand-paid", r.creator, `${brand} a payé · ton versement arrive`, undefined, brand);
-              // Collab de la facture : étape « Paiement marque reçu » (jamais bloquant).
-              if (status === "payee" && before !== "payee") void autoFacturePayee(r.id).then((msgs) => msgs.forEach((m) => toast(m)));
             };
             const echu = estBrouillonEchu(r, todayISO());
             const menuItems: ActionItem[] = [
@@ -2314,12 +2374,12 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
             <TextField label="Nom / dénomination" value={issuerDraft.name} onChange={(v) => setIssuerDraft({ ...issuerDraft, name: v })} className="min-w-[180px] flex-[2]" />
             <TextField label="Forme juridique / capital" value={issuerDraft.legalForm} onChange={(v) => setIssuerDraft({ ...issuerDraft, legalForm: v })} className="min-w-[180px] flex-1" />
             <TextField label="Adresse" value={issuerDraft.address} onChange={(v) => setIssuerDraft({ ...issuerDraft, address: v })} className="min-w-full flex-[2]" />
-            <TextField label="SIRET" value={issuerDraft.siret} onChange={(v) => setIssuerDraft({ ...issuerDraft, siret: v })} className="min-w-[150px] flex-1" />
+            <TextField label="SIRET" value={issuerDraft.siret} onChange={(v) => setIssuerDraft({ ...issuerDraft, siret: v })} className="min-w-[150px] flex-1" keyboard="numeric" />
             <TextField label="RCS" value={issuerDraft.rcs} onChange={(v) => setIssuerDraft({ ...issuerDraft, rcs: v })} className="min-w-[130px] flex-1" />
             <TextField label="APE / NAF" value={issuerDraft.ape} onChange={(v) => setIssuerDraft({ ...issuerDraft, ape: v })} className="min-w-[120px] flex-1" />
             <TextField label="N° TVA intracom." value={issuerDraft.vat} onChange={(v) => setIssuerDraft({ ...issuerDraft, vat: v })} className="min-w-[150px] flex-1" />
             <TextField label="Email" type="email" value={issuerDraft.email} onChange={(v) => setIssuerDraft({ ...issuerDraft, email: v })} className="min-w-[170px] flex-1" />
-            <TextField label="Téléphone" value={issuerDraft.phone} onChange={(v) => setIssuerDraft({ ...issuerDraft, phone: v })} className="min-w-[150px] flex-1" />
+            <TextField label="Téléphone" value={issuerDraft.phone} onChange={(v) => setIssuerDraft({ ...issuerDraft, phone: v })} className="min-w-[150px] flex-1" type="tel" />
           </div>
           <p className="mt-3 text-[11px] text-faint">Ces informations apparaissent en en-tête de chaque facture (mentions légales obligatoires).</p>
         </Modal>
@@ -2363,6 +2423,19 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
           </div>
         </Modal>
       )}
+
+      {/* ── « Envoyer au client » : rédacteur de mails de l'app, PDF joint ── */}
+      <NewMailDialog
+        open={!!docMail}
+        floating
+        expandKey={docMail?.n}
+        defaultBox="partnerships"
+        prefill={docMail}
+        onClose={() => setDocMail(null)}
+        // Le `docMail` de ce rendu : send() garde les fonctions du moment de l'envoi.
+        onReopen={docMail ? () => reopenDocMail(docMail) : undefined}
+        onSent={docMail?.quoteId ? () => void markQuoteSent(docMail.quoteId as string, docMail.ref) : undefined}
+      />
 
       {/* ── Aperçu facture ── */}
       {preview && (

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLive } from "./useLive";
 import { supabase } from "./supabase";
+import { signalBellKey } from "./bellRefresh";
 
 /**
  * Toute la donnée "modules" de l'app (factures, to-do, briefs, prospects,
@@ -124,6 +125,7 @@ export async function saveAppStateKey(key: string, value: unknown): Promise<bool
     // Cache local à jour sans refetch. Jamais de cache partiel {[key]: value} :
     // si le cache est vide, le prochain get relira le blob complet.
     if (_cache) _cache = { ..._cache, [key]: value } as AppState;
+    signalBellKey(key); // réglages de la cloche, fins de contrat : la cloche relit
     return true;
   }
   // Fallback legacy (réécriture de tout le blob) UNIQUEMENT si la fonction SQL
@@ -155,6 +157,7 @@ export async function mergeAppStateKey(key: string, set: Record<string, unknown>
       for (const k of remove) delete cur[k];
       _cache = { ..._cache, [key]: { ...cur, ...set } } as AppState;
     }
+    signalBellKey(key);
     return true;
   }
   if (!isMissingFunction(error)) {
@@ -187,6 +190,7 @@ export async function listAppStateKey(key: string, upsert: { id: string }[], rem
       const cur = Array.isArray(_cache[key]) ? (_cache[key] as { id: string }[]) : [];
       _cache = { ..._cache, [key]: apply(cur) } as AppState;
     }
+    signalBellKey(key);
     return true;
   }
   if (!isMissingFunction(error)) {

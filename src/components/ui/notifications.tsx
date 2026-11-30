@@ -9,6 +9,7 @@ import { viewTitle } from "@/lib/nav";
 import { actorInitials, toggleIds, unreadCount as countUnread, useNotifLocal, writeIds } from "@/lib/notifLocal";
 import type { StatusTone } from "@/lib/statusTone";
 import { syncMailsRead, type MailRef } from "@/lib/mailReadSync";
+import { openDeepLink } from "@/lib/deepLink";
 
 export type NotifKind = "team" | "creator" | "email" | "facture" | "brief" | "event" | "contrat" | "bug";
 
@@ -24,6 +25,8 @@ export interface NotificationItem {
   read?: boolean;
   /** Mail reçu : la lire ici la marque lue dans Gmail (et Spark). */
   mail?: MailRef;
+  /** Lien interne ouvert au toucher, à la place de la page (fiche d'un créateur, src/lib/deepLink.ts). */
+  link?: string;
 }
 
 /** Types de notifications (ordre d'affichage des filtres). */
@@ -179,7 +182,12 @@ export function Notifications({
   });
   const unreadCount = countUnread(items.filter((n) => !n.read).map((n) => n.id), read, archived);
   const go = (id: string) => {
-    const page = items.find((n) => n.id === id)?.page;
+    const n = items.find((x) => x.id === id);
+    if (n?.link && openDeepLink(n.link)) {
+      setOpen(false);
+      return;
+    }
+    const page = n?.page;
     if (page && onOpenPage) {
       onOpenPage(page);
       setOpen(false);

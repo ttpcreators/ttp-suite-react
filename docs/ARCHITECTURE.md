@@ -22,6 +22,50 @@ Navigateur (React SPA)  ──anon key──►  Supabase (Postgres + RLS + Auth
 - Le **connecteur Claude** (`ttp-mcp`) est une Edge Function : Claude, ChatGPT et l'agent
   Alfred lisent et écrivent dans l'app par lui, avec un jeton propre à chaque connexion.
 
+### Pages gardées ouvertes (ordinateur et iPhone)
+
+Une page quittée n'est pas toujours démontée : elle reste ouverte et cachée, pour qu'on la
+retrouve telle quelle (sous-onglet, recherche, mail ouvert, saisie, défilement).
+
+- Ordinateur, à partir de deux onglets ou d'un volet : `aliveIds` dans `src/App.tsx`.
+- iPhone : les pages des onglets du bas déjà vues et la dernière ouverte depuis « Plus », 5 au
+  plus (`src/lib/keptPages.ts`, enveloppe `src/components/mobile/kept-page.tsx`). « Plus »,
+  « Rechercher » et la fiche créateur passent par-dessus sans les démonter.
+
+Dans une page cachée, `usePageActive()` (`src/lib/useLive.ts`) vaut `false` : ses
+rafraîchissements attendent son retour (`useLive`), et tout ce qui tourne en continu doit s'y
+arrêter. Un `setInterval`, une animation sans fin ou un sondage ajouté dans une page lit donc
+`usePageActive()` (modèles : `useAlfred` dans `alfred-app.tsx`, `IgPlanner.tsx`). Les feuilles
+iPhone (`IosSheet`, `IosActionSheet`) se cachent avec leur page ; les chargements (`Loader`)
+cessent de s'animer.
+
+### Copie des écrans sur l'appareil (30/11)
+
+Le cache des pages (`src/lib/viewCache.ts`) vit en mémoire. Pour un compte agence, une partie
+est aussi gardée sur l'appareil, pour rouvrir l'app tout de suite (et la relire sans réseau).
+
+- **Liste blanche** `COPY_KEYS` (`src/lib/viewCopy.ts`) : Accueil, To-do, Planning, Collabs et
+  liste des Mails (sans l'extrait du texte, première page). Jamais l'argent réservé aux
+  fondateurs (factures, compta, reversements, relances, chiffre d'affaires), ni le texte ou les
+  brouillons des mails. Une nouvelle clé de `getCache`/`setCache` reste en mémoire tant qu'elle
+  n'est pas ajoutée à cette liste. Si une page change la forme de ce qu'elle range sous une clé
+  gardée, augmenter le `shape` de la clé (les anciennes copies deviennent illisibles).
+- **Rangement** (`src/lib/viewCopyStore.ts`) : IndexedDB (`ttp-copies`), sinon localStorage
+  plafonné (`ttp:copie:*`). Chaque enregistrement porte le compte, la version de format et sa
+  date ; il expire au bout de 7 jours. Le compte propriétaire est noté à part
+  (`ttp:copie-compte`) : un autre compte, ou personne de noté, et tout est effacé avant lecture.
+- **Effacement** : à la déconnexion (`SIGNED_OUT`, avant le rechargement), au démarrage sans
+  session, quand le profil n'est pas agence, et au changement de compte.
+- **Ouverture** (`src/App.tsx`) : la copie est lue pendant que le profil arrive (600 ms au plus),
+  puis versée dans le cache avant le premier rendu des pages (`applyCopies`). Chaque page la
+  montre tout de suite ; la mention « À jour à 14:32 » (`OfflineBanner`, `useCopyAge`) reste tant
+  que le réseau n'a pas répondu pour la page (affichée après 1 s, tout de suite hors ligne).
+- **Rôle retenu** : le rôle agence confirmé par le serveur est gardé avec la copie. Il ne sert
+  que si la lecture du profil échoue faute de réseau (ou reste sans réponse 6 s) ; le profil est
+  relu au retour du réseau, et un rôle démenti efface la copie puis recharge l'app. Un créateur
+  ou un compte non rattaché ne retient rien. Limite : hors ligne avec une session expirée
+  (jeton de plus d'une heure), Supabase ne rend pas la session et l'écran de connexion s'affiche.
+
 ## Rôles & sécurité (RLS)
 
 - Table `profiles` : `role` = `agency` | `creator`, `creator_name` ; pour l'agence,

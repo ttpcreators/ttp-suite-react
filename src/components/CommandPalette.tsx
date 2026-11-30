@@ -7,8 +7,9 @@ import { cn, titleCase } from "@/lib/utils";
 import { NAV, type ViewId } from "@/lib/nav";
 import { PAGE_ALIASES } from "@/lib/pageAliases";
 import { PALETTE_EVENT, rankEntries, relanceActionLabel, stepIndex } from "@/lib/commandPalette";
-import { overdueInvoices, relanceEmail, relanceMailto, type Reminders } from "@/lib/relance";
-import { recordReminder, useRelanceInvoices } from "@/lib/useRelanceInvoices";
+import { overdueInvoices, relanceEmail, type Reminders } from "@/lib/relance";
+import { useRelanceInvoices } from "@/lib/useRelanceInvoices";
+import { ecouterRelanceNotee, ouvrirRelanceFacture } from "@/lib/factureRelance";
 import { useGlobalSearch } from "@/lib/useGlobalSearch";
 import { useAppState, type AppState } from "@/lib/appState";
 import { requestIntent } from "@/lib/openIntent";
@@ -18,7 +19,6 @@ import type { StatusTone } from "@/lib/statusTone";
 import { IconTile } from "@/components/ui/icon-tile";
 import { Kbd } from "@/components/ui/kbd";
 import { KIND_META } from "@/lib/searchKinds";
-import { toast } from "@/components/ui/toast";
 
 /**
  * Palette ⌘K (espace agence) : tout faire au clavier depuis n'importe quelle page.
@@ -27,7 +27,8 @@ import { toast } from "@/components/ui/toast";
  *   • Aller à : les pages du menu (sans les pages rangées ni celles du profil fondateur) ;
  *   • Résultats : la recherche globale (créateurs, contacts, factures, briefs…) ;
  *   • Demander à Alfred : ouvre la page Agents.
- * ↑ ↓ naviguer, ↵ ouvrir, ⌘ ↵ exécuter sans ouvrir (relance), Échap fermer, ⌘ J Alfred.
+ * ↑ ↓ naviguer, ↵ ouvrir, ⌘ ↵ exécuter sans ouvrir (relance : la fenêtre de relance commune,
+ * components/facture-relance.tsx, comptée seulement une fois le mail parti), Échap fermer, ⌘ J Alfred.
  * Classement et libellés : lib/commandPalette.ts (testés).
  */
 
@@ -125,10 +126,10 @@ export function CommandPalette({
   const [localRem, setLocalRem] = useState<Reminders | null>(null);
   const liveRem = app?.invoiceReminders;
   useEffect(() => setLocalRem(null), [liveRem]);
+  useEffect(() => ecouterRelanceNotee(setLocalRem), []);
 
   const entries = useMemo<Entry[]>(() => {
     const reminders: Reminders = localRem ?? ((liveRem as Reminders | undefined) ?? {});
-    const details = (app?.invoiceDetails as Record<string, { clientEmail?: string }> | undefined) ?? {};
     const query = q.trim();
     const out: Entry[] = [];
 
@@ -150,12 +151,7 @@ export function CommandPalette({
           run: () => go("relances"),
           exec: () => {
             const { subject, body } = relanceEmail(iv, reminders[iv.id]?.count ?? 0);
-            window.location.href = relanceMailto(details[iv.id]?.clientEmail ?? "", subject, body);
-            void recordReminder(iv.id).then((next) => {
-              if (!next) return toast("Erreur, relance non enregistrée. Réessaie");
-              setLocalRem(next);
-              toast("Relance enregistrée ✓");
-            });
+            ouvrirRelanceFacture({ invoice: iv, genre: "relance", subject, body });
           },
         });
       }
@@ -226,7 +222,7 @@ export function CommandPalette({
       out.push({ key: "agent", group: "agent", label: `« ${query} »`, meta: "⌘ J", icon: TtpSpark, tone: "info", run: () => go("agent") });
     }
     return out;
-  }, [q, invoices, money, canAgent, hidden, rawHits, app, liveRem, localRem, onSelect, onGoto, onOpenCreator, setQuery]);
+  }, [q, invoices, money, canAgent, hidden, rawHits, liveRem, localRem, onSelect, onGoto, onOpenCreator, setQuery]);
 
   // La sélection revient en tête quand la liste change de nature (nouvelle frappe).
   useEffect(() => setIndex(0), [q]);

@@ -18,6 +18,8 @@ export type MailBoxName = "partnerships" | "talent";
  *   • `/?open=view&view=<page>&item=<id>` : une page de l'agence (todo, ideas, briefs…),
  *     sur l'objet visé quand la page sait l'ouvrir ;
  *   • `/?open=cs-tab&tab=<onglet>&item=<id>` : un onglet de l'espace créateur.
+ * Et (2026-11-30) `/?open=view&view=roster&item=<creators.id>` : la fiche d'un créateur
+ * (creatorDeepLink, bouton « Partager le lien » de la fiche, anniversaires de la cloche).
  */
 export type DeepLink =
   | { open: "mails"; thread?: string; box?: MailBoxName }
@@ -74,6 +76,33 @@ export function buildDeepLink(l: DeepLink): string {
   return `/?${q.toString()}`;
 }
 
+/** Lien d'une collab (sa fiche dans Collabs). Aussi la clé des demandes à Alfred sur ce dossier. */
+export function collabDeepLink(id: string): string {
+  return buildDeepLink({ open: "view", view: "collabs", item: id });
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Lien d'une fiche créateur, par son identifiant (creators.id, un uuid) :
+ * `/?open=view&view=roster&item=<id>`. L'agence arrive sur la fiche, par-dessus le Roster ;
+ * une ancienne version de l'app ouvre le Roster ; un créateur reste sur son espace (seule
+ * la coque de l'agence prend les liens « view »). Ni nom ni donnée dans l'adresse.
+ */
+export function creatorDeepLink(id: string): string {
+  return buildDeepLink({ open: "view", view: "roster", item: id });
+}
+
+/** L'identifiant de fiche créateur porté par un lien, ou null (pas un lien de fiche). */
+export function creatorIdOf(l: DeepLink | null): string | null {
+  return l?.open === "view" && l.view === "roster" && l.item && UUID_RE.test(l.item) ? l.item : null;
+}
+
+/** Adresse complète d'un lien de l'app (« /?open=… »), à partager hors de l'app. */
+export function absoluteDeepLink(path: string, origin: string): string {
+  return new URL(path, origin).toString();
+}
+
 /** L'adresse sans les paramètres du lien (le reste est gardé). */
 export function stripDeepLink(href: string): string {
   const u = new URL(href, "https://x.invalid");
@@ -118,6 +147,14 @@ export function initDeepLinks(): void {
       port?.postMessage({ place: document.visibilityState === "visible" ? place : "" });
     }
   });
+}
+
+/** Ouvre un lien depuis l'app elle-même (ligne de la cloche), comme une notification. false si ce n'en est pas un. */
+export function openDeepLink(href: string): boolean {
+  const l = parseDeepLink(href);
+  if (!l || typeof window === "undefined") return false;
+  deliver(l);
+  return true;
 }
 
 /** Page affichée (agence : id de la vue ; créateur : « cs-<onglet> »). */

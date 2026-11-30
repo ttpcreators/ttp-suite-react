@@ -52,6 +52,7 @@ import { addrOf, addrsOf, replyPlan } from "@/lib/mailReply";
 import { ignoreSender, unignoreSender, useIgnoredSenders } from "@/lib/mailIgnored";
 import { isIgnoredSender, type IgnoredSenders } from "../../supabase/functions/_shared/mailIgnore.ts";
 import { haptic } from "@/lib/haptics";
+import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
 
 // Espace mails d'un créateur (statuts, remarques, suivi), chargé seulement à la demande.
 const CreatorMailsAgency = lazy(lazyImport(() => import("@/views/CreatorMails").then((m) => ({ default: m.CreatorMailsAgency }))));
@@ -1162,6 +1163,9 @@ export function Mails() {
     setThreadMsgs(null);
     setThreadErr(null);
   };
+  // iPhone : glisser depuis le bord gauche referme le mail ouvert (comme « ‹ Mails »). Sans
+  // mail ouvert, la coque prend le geste (page ouverte depuis « Plus » → « Plus »).
+  useEdgeSwipeBack(rootRef, thread ? closeThread : null, phone);
   useLayoutEffect(() => {
     if (thread || listScroll.current == null) return;
     const sc = scrollParent(rootRef.current);

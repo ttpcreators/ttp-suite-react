@@ -15,6 +15,7 @@ import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
 import { UndoBar, undoable } from "@/components/creator-undo";
 import { HelpTip } from "@/components/ui/help-tip";
 import { fmtDay, frDate, todayISO, toISODate } from "@/lib/dates";
+import { keyboardProps, type KeyboardKind } from "@/lib/inputKeyboard";
 import { notifyAgency, notifyAgencyChange, notifyCreator } from "@/lib/push";
 import { PushCard } from "@/components/ui/push-card";
 import { RappelsMatin } from "@/components/rappels-matin";
@@ -78,6 +79,7 @@ import { insertCreatorDoc } from "@/lib/creatorDocsDb";
 import { mailBadgeCount } from "@/lib/creatorMailBadge";
 import { collabIdMissing } from "@/lib/collabLinks";
 import { CreatorToday } from "@/components/CreatorToday";
+import { deposerContenuEnvoye } from "@/lib/contenuEnvoyeDb";
 import { sharedWithText } from "@/lib/todoCreators";
 import { selectTodosFor } from "@/lib/todoCreatorsDb";
 import { evenementInterne, pourCreateurColumnMissing, pourToi, visibiliteColumnMissing, visibleDansSonEspace } from "@/lib/todoVisibility";
@@ -2206,11 +2208,13 @@ export function CreatorSpace({
     );
   };
 
-  const editInput = (label: string, k: keyof Creator, placeholder?: string, type?: string) => (
+  // `kind` : « date », ou le clavier du téléphone pour ce champ (src/lib/inputKeyboard.ts).
+  const editInput = (label: string, k: keyof Creator, placeholder?: string, kind?: KeyboardKind | "date") => (
     <label className="flex flex-col gap-1">
       <span className="text-[12px] font-medium text-muted-foreground">{label}</span>
       <input
-        type={type}
+        type={kind === "date" ? "date" : undefined}
+        {...keyboardProps(kind === "date" ? undefined : kind)}
         value={(form[k] as string) ?? ""}
         onChange={(e) => setField(k, e.target.value)}
         placeholder={placeholder}
@@ -2818,6 +2822,15 @@ export function CreatorSpace({
             <CreatorToday
               data={{ briefs, collabs, todos, events, invoices, statsStale, concepts, docs }}
               onOpen={openStep}
+              apercu={!!preview}
+              onContentSent={async ({ brand, collabId, envoi }) => {
+                // Contenu parti hors de l'app : preuve déposée dans son dossier (« Les créateurs attendent » côté agence), puis push.
+                const doc = await deposerContenuEnvoye({ creator: name, brand, collabId, envoi, jour: fmtDay(new Date()) });
+                if (!doc) return false;
+                setDocs((prev) => [{ created_at: new Date().toISOString(), ...doc }, ...prev]);
+                pingAgency("contenu", `${envoi.via === "lien" ? "Lien du contenu" : "Contenu envoyé par mail"}${brand ? ` · ${brand}` : ""}`, doc.id);
+                return true;
+              }}
               onDoneTodo={async (id) => {
                 const td = todos.find((x) => x.id === id);
                 return td ? markTodo(td, true) : false;
@@ -4599,13 +4612,14 @@ export function CreatorSpace({
                   <div className="flex flex-col gap-4">
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                       {editInput(t("Ville"), "ville")}
-                      {editInput(t("Téléphone"), "phone")}
-                      {editInput(t("Email perso"), "email")}
-                      {editInput(t("Email pro"), "email_pro")}
-                      {editInput(t("Instagram"), "instagram")}
-                      {editInput(t("TikTok"), "tiktok")}
+                      {/* Son propre numéro proposé, sauf quand l'agence modifie la fiche depuis la preview. */}
+                      {editInput(t("Téléphone"), "phone", undefined, preview ? "tel" : "telPerso")}
+                      {editInput(t("Email perso"), "email", undefined, "email")}
+                      {editInput(t("Email pro"), "email_pro", undefined, "email")}
+                      {editInput(t("Instagram"), "instagram", undefined, "handle")}
+                      {editInput(t("TikTok"), "tiktok", undefined, "handle")}
                       {editInput(t("Adresse"), "address")}
-                      {editInput(t("SIREN"), "siren")}
+                      {editInput(t("SIREN"), "siren", undefined, "numeric")}
                       {editInput(t("Naissance"), "birth", undefined, "date")}
                     </div>
                     <div className="text-[12px] font-medium text-muted-foreground">{t("Statistiques")}</div>

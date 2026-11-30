@@ -4243,3 +4243,50 @@ create trigger alerte_rebond after insert on public.email_activity
   for each row execute function agent.alerte_rebond();
 
 revoke execute on function agent.alerte_facture(), agent.alerte_deal(), agent.alerte_rebond() from public, anon, authenticated;
+
+-- ============================================================================
+-- « C'est fait » et « Demain » de la page Aujourd'hui, par compte (sql/2026-11-30-gestes-aujourdhui.sql) :
+-- agence et créateur, synchronisés entre appareils. RLS : ses propres lignes seulement.
+-- ============================================================================
+create table if not exists public.today_marks (
+  user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  page       text not null check (page in ('agence', 'createur')),
+  item       text not null check (char_length(item) between 1 and 300),
+  kind       text not null check (kind in ('fait', 'demain')),
+  day        date not null,
+  label      text not null default '' check (char_length(label) <= 300),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, page, kind, item)
+);
+alter table public.today_marks enable row level security;
+drop policy if exists today_marks_own on public.today_marks;
+create policy today_marks_own on public.today_marks for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+revoke all on public.today_marks from anon;
+grant select, insert, update, delete on public.today_marks to authenticated;
+
+-- Date de la dernière écriture, posée par la base.
+create or replace function public.today_marks_touch() returns trigger
+language plpgsql set search_path = public, pg_temp as $$
+begin
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists today_marks_touch on public.today_marks;
+create trigger today_marks_touch before insert or update on public.today_marks
+  for each row execute function public.today_marks_touch();
+
+-- Purge : les vieilles lignes du compte qui écrit (droits de l'appelant, donc RLS).
+create or replace function public.today_marks_purge() returns trigger
+language plpgsql set search_path = public, pg_temp as $$
+begin
+  if auth.uid() is not null then
+    delete from public.today_marks where user_id = auth.uid() and day < current_date - 14;
+  end if;
+  return null;
+end $$;
+drop trigger if exists today_marks_purge on public.today_marks;
+create trigger today_marks_purge after insert on public.today_marks
+  for each statement execute function public.today_marks_purge();
+revoke execute on function public.today_marks_touch(), public.today_marks_purge() from public, anon, authenticated;
+
