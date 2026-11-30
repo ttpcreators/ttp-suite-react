@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { signalBell } from "./bellRefresh";
 
 /**
  * Synchronisation temps quasi-réel, sans backend supplémentaire.
@@ -75,6 +76,7 @@ function fireAll() {
 export function refreshNow() {
   lastFire = 0;
   fireAll();
+  signalBell(); // la cloche aussi, sans attendre sa minute (src/lib/bellRefresh.ts)
 }
 
 function ensureStarted() {
@@ -100,6 +102,14 @@ function ensureStarted() {
  * par-dessus) : ses rafraîchissements attendent qu'elle redevienne visible.
  */
 export const PageActiveContext = createContext(true);
+
+/**
+ * false dans une page gardée en mémoire mais cachée (iPhone : onglet du bas quitté ; ordinateur :
+ * onglet en arrière-plan) : ses sondages, animations et feuilles attendent qu'elle réapparaisse.
+ */
+export function usePageActive(): boolean {
+  return useContext(PageActiveContext);
+}
 
 /**
  * Enregistre `cb` pour qu'il s'exécute à chaque « tick » de rafraîchissement.

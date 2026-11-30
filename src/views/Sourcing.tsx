@@ -31,6 +31,7 @@ import { PEPITE, scoreBreakdown, scoreOf, scoreTone, type ScoreBreakdown } from 
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { fmtCompact } from "@/lib/timeSeries";
 import { EMPTY, fmtDay } from "@/lib/dates";
+import { keyboardProps } from "@/lib/inputKeyboard";
 import { fmtEr, igWhyText, noteQuota } from "@/lib/instagram";
 import { loadRadar, RADAR_ERROR_TEXT, RADAR_LIMIT, type RadarLoadError } from "@/lib/radarLoad";
 import { reportError } from "@/lib/errorReport";
@@ -1098,15 +1099,16 @@ function CreatorFinder({ paused }: { paused: boolean }) {
             </div>
             {isList ? (
               isYt ? (
-                <textarea aria-label="Liste de chaînes" value={ytList} onChange={(e) => setYtList(e.target.value)} rows={4} placeholder={"@lea.fit\nyoutube.com/@camilleyoga\nyoutube.com/channel/UC…"} className="w-full resize-y rounded-[14px] bg-field px-3 py-2.5 text-[14px] leading-relaxed text-foreground outline-none placeholder:text-faint" />
+                <textarea aria-label="Liste de chaînes" value={ytList} onChange={(e) => setYtList(e.target.value)} {...keyboardProps("handle")} rows={4} placeholder={"@lea.fit\nyoutube.com/@camilleyoga\nyoutube.com/channel/UC…"} className="w-full resize-y rounded-[14px] bg-field px-3 py-2.5 text-[14px] leading-relaxed text-foreground outline-none placeholder:text-faint" />
               ) : (
-                <textarea aria-label="Liste de @" value={listIn} onChange={(e) => setListIn(e.target.value)} rows={4} placeholder={"@lea.fit\n@ines.run\ninstagram.com/camille.yoga"} className="w-full resize-y rounded-[14px] bg-field px-3 py-2.5 text-[14px] leading-relaxed text-foreground outline-none placeholder:text-faint" />
+                <textarea aria-label="Liste de @" value={listIn} onChange={(e) => setListIn(e.target.value)} {...keyboardProps("handle")} rows={4} placeholder={"@lea.fit\n@ines.run\ninstagram.com/camille.yoga"} className="w-full resize-y rounded-[14px] bg-field px-3 py-2.5 text-[14px] leading-relaxed text-foreground outline-none placeholder:text-faint" />
               )
             ) : (
               <label className="flex h-11 min-w-0 items-center gap-1.5 rounded-full bg-field px-4">
                 {isYt && ytSource === "search" ? <Search className="h-4 w-4 shrink-0 text-faint" /> : !isYt ? <span aria-hidden className="text-[15px] font-medium text-faint">@</span> : null}
                 <input
                   aria-label={isYt ? (ytSource === "search" ? "Thème" : "Marque") : source === "marque" ? "@ de la marque" : "@ du créateur"}
+                  {...keyboardProps(isYt ? undefined : "handle")}
                   value={inputVal}
                   onChange={(e) => setInput(e.target.value)}
                   placeholder={inputHint}

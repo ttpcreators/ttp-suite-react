@@ -37,7 +37,8 @@ export function SwipeRow({ actions, children, className }: { actions: SwipeActio
     setOpen(false);
   };
   return (
-    <div className={cn("relative overflow-hidden", className)}>
+    // Ligne ouverte : la tirer vers la droite la referme, sans déclencher le retour par le bord (useEdgeSwipeBack).
+    <div className={cn("relative overflow-hidden", className)} data-no-edge-back={open || undefined}>
       <motion.div className="absolute inset-y-0 right-0 flex" style={{ width: W, opacity: actionsShown }} aria-hidden={!open}>
         {actions.map((a) => (
           <button

@@ -1,6 +1,7 @@
 import { parseAmount, parseAmountStrict } from "./money";
 import { cents, invoiceTotals, PAYOUT_TOLERANCE_EUR, totalsOf, type InvoiceDetailLike } from "./invoice";
 import { ACTIVITIES, MICRO_CEILING, VAT_FRANCHISE, type Activity } from "./comptaRates";
+import { guessCollabId } from "./collabLinks";
 
 /**
  * Compta de l'agence en micro-entreprise (logique PURE, testée par compta.test.ts).
@@ -209,6 +210,119 @@ export function periodDeadline(period: string): string {
   return end.toISOString().slice(0, 10);
 }
 
+/** Dernier jour de la période elle-même (31 déc. pour « 2026-T4 », 31 oct. pour « 2026-10 »). */
+export function periodEnd(period: string): string {
+  const y = Number(period.slice(0, 4));
+  const last = period.includes("-T") ? Number(period.slice(6)) * 3 : Number(period.slice(5, 7));
+  return new Date(Date.UTC(y, last, 0)).toISOString().slice(0, 10);
+}
+
+const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+
+/** « 4e trimestre 2026 », « 1er trimestre 2027 », « octobre 2026 » (au lieu de « 2026-T4 »). */
+export function periodName(period: string): string {
+  const y = period.slice(0, 4);
+  if (period.includes("-T")) {
+    const q = Number(period.slice(6));
+    return `${q === 1 ? "1er" : `${q}e`} trimestre ${y}`;
+  }
+  return `${MONTHS[Number(period.slice(5, 7)) - 1] ?? period.slice(5, 7)} ${y}`;
+}
+
+// ── Déclarations (URSSAF, TVA) ──────────────────────────────────────────────────
+export type DeclKind = "urssaf" | "tva";
+
+/** « URSSAF du 4e trimestre 2026 », « URSSAF d'octobre 2026 », « TVA de mai 2026 ». */
+export function declarationTitle(kind: DeclKind, period: string): string {
+  const who = kind === "urssaf" ? "URSSAF" : "TVA";
+  const name = periodName(period);
+  if (period.includes("-T")) return `${who} du ${name}`;
+  return /^[aeiou]/i.test(name) ? `${who} d'${name}` : `${who} de ${name}`;
+}
+
+/**
+ * « C'est déclaré » (page Compta) : une entrée par déclaration dans la clé d'argent
+ * `comptaSettings` (fondateurs seulement, pas de SQL), à côté des réglages :
+ * `"declared:urssaf:2026-T4": { at: "2026-12-03T…", by: "Marc" }`. Une entrée par clé, pour
+ * que deux fondateurs qui déclarent en même temps ne s'effacent pas (app_state_merge).
+ */
+export const DECLARED_PREFIX = "declared:";
+export const declaredKey = (kind: DeclKind, period: string) => `${DECLARED_PREFIX}${kind}:${period}`;
+/** Déclarations enregistrées, par « urssaf:2026-T4 ». */
+export type Declared = Record<string, { at: string; by?: string }>;
+const DECLARED_RE = /^declared:(urssaf|tva):(\d{4}-(?:T[1-4]|0[1-9]|1[0-2]))$/;
+
+/** Déclarations lues dans `comptaSettings` (clés inconnues ou abîmées ignorées). */
+export function readDeclared(raw: unknown): Declared {
+  const out: Declared = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const [key, v] of Object.entries(raw as Record<string, unknown>)) {
+    const m = DECLARED_RE.exec(key);
+    if (!m || !v) continue;
+    const o = (typeof v === "object" ? v : {}) as { at?: unknown; by?: unknown };
+    const by = typeof o.by === "string" ? o.by.trim() : "";
+    out[`${m[1]}:${m[2]}`] = { at: typeof o.at === "string" ? o.at : "", ...(by ? { by } : {}) };
+  }
+  return out;
+}
+
+/**
+ * Jusqu'au 30 novembre 2026, l'app supposait déclarée et payée toute période dont la date
+ * limite était passée, sans rien enregistrer. Pour ne pas faire surgir d'alertes « en retard »
+ * sur un passé déjà réglé, une période dont la date limite est passée AVANT le 1er décembre
+ * 2026 reste considérée comme déclarée. Les suivantes (à commencer par le 4e trimestre 2026,
+ * à déclarer avant le 31 janvier 2027) ne sortent de « À mettre de côté » que par
+ * « C'est déclaré ».
+ */
+export const DECLARATIONS_FROM = "2026-12-01";
+
+/** La déclaration de cette période est-elle faite (enregistrée, ou ancienne période réglée) ? */
+export function isDeclared(declared: Declared, kind: DeclKind, period: string, today: string): boolean {
+  if (declared[`${kind}:${period}`]) return true;
+  const deadline = periodDeadline(period);
+  return deadline < DECLARATIONS_FROM && deadline < today;
+}
+
+/** Jours entre deux dates « AAAA-MM-JJ » (b − a). */
+const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
+
+/** Une déclaration pas encore faite. */
+export type PendingDeclaration = {
+  kind: DeclKind;
+  period: string;
+  /** « URSSAF du 4e trimestre 2026 ». */
+  title: string;
+  /**
+   * Date limite. URSSAF : fin du mois qui suit la période. TVA : null, son calendrier dépend
+   * du régime de TVA (mensuel, trimestriel, annuel), que l'app ne connaît pas.
+   */
+  deadline: string | null;
+  /** Jours avant la date limite (négatif : dépassée) ; null sans date. */
+  daysLeft: number | null;
+  /** Période terminée : on peut la déclarer. */
+  ended: boolean;
+  /** Date limite passée sans « C'est déclaré ». */
+  late: boolean;
+  /** Chiffre d'affaires de l'agence sur la période. */
+  ca: number;
+  /** Cotisations (URSSAF) ou TVA encaissée (TVA). */
+  amount: number;
+};
+
+export type RecentDeclaration = { kind: DeclKind; period: string; title: string; at: string; by?: string };
+
+/** Déclarations enregistrées depuis `days` jours au plus (pour pouvoir annuler un « C'est déclaré »). */
+export function recentDeclarations(declared: Declared, today: string, days = 30): RecentDeclaration[] {
+  const out: RecentDeclaration[] = [];
+  for (const [key, d] of Object.entries(declared)) {
+    const day = parisDay(d.at);
+    if (!day || dayDiff(day, today) > days) continue;
+    const [kind, period] = key.split(":") as [DeclKind, string];
+    out.push({ kind, period, title: declarationTitle(kind, period), at: d.at, ...(d.by ? { by: d.by } : {}) });
+  }
+  return out.sort((a, b) => b.at.localeCompare(a.at));
+}
+
 // ── Compte pro ──────────────────────────────────────────────────────────────────
 export type Payout = { amount: number; date?: string };
 export type ComptePro = {
@@ -221,26 +335,33 @@ export type ComptePro = {
   aside: {
     /** Dû aux créateurs, pas encore versé. */
     createurs: number;
-    /** Cotisations des périodes pas encore échues. */
+    /** Cotisations des périodes pas encore déclarées (même échues : un oubli reste à payer). */
     urssaf: number;
-    /** TVA encaissée des périodes pas encore échues. */
+    /** TVA encaissée des périodes pas encore déclarées. */
     tva: number;
   };
   /** Solde moins tout ce qui est à mettre de côté. */
   dispo: number;
   /** Chiffre d'affaires de l'agence encaissé sur l'année civile en cours. */
   caYear: number;
-  /** Périodes non échues prises en compte (« 2026-T4 »…). */
+  /** Périodes pas encore déclarées prises en compte (« 2026-T4 »…). */
   openPeriods: string[];
-  /** Chiffre d'affaires de ces périodes (base des cotisations à mettre de côté). */
+  /** Chiffre d'affaires des périodes URSSAF pas encore déclarées (base des cotisations à mettre de côté). */
   openCA: number;
-  /** TVA des périodes déjà échues de l'année (supposée déclarée et payée). */
+  /** TVA des périodes déjà déclarées de l'année. */
   tvaDeclared: number;
+  /** Déclarations à faire, par période (les plus anciennes, donc les retards, d'abord). */
+  pending: PendingDeclaration[];
 };
 
 const k = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
 
-export function comptePro(lines: InvoiceLine[], payouts: Record<string, Payout[]>, s: ComptaSettings, today: string): ComptePro {
+/**
+ * `declared` : les « C'est déclaré » enregistrés (readDeclared). Une période sort de « À mettre
+ * de côté » quand elle est déclarée, jamais parce que sa date limite est passée (sauf les
+ * anciennes périodes, voir DECLARATIONS_FROM).
+ */
+export function comptePro(lines: InvoiceLine[], payouts: Record<string, Payout[]>, s: ComptaSettings, today: string, declared: Declared = {}): ComptePro {
   const encaisse = cents(lines.reduce((a, l) => a + l.cashIn, 0));
   let verse = 0;
   const paidBy = new Map<string, number>();
@@ -259,29 +380,46 @@ export function comptePro(lines: InvoiceLine[], payouts: Record<string, Payout[]
     const rest = due - (paidBy.get(name) ?? 0);
     if (rest > PAYOUT_TOLERANCE_EUR) createurs += rest;
   }
-  const open = new Set<string>();
-  let urssaf = 0;
-  let tva = 0;
-  let openCA = 0;
+  const year = today.slice(0, 4);
+  // Totaux par période de déclaration.
+  const byPeriod = new Map<string, { ca: number; social: number; vat: number }>();
   let tvaDeclared = 0;
   for (const l of lines) {
     if (!l.day || (!l.social && !l.vatDue)) continue;
     const p = periodOf(l.day, s.declaration);
-    if (periodDeadline(p) < today) {
-      // Période échue : déjà déclarée et payée (affiché à part).
-      if (l.day.startsWith(today.slice(0, 4))) tvaDeclared += l.vatDue;
-      continue;
-    }
-    open.add(p);
-    urssaf += l.social;
-    tva += l.vatDue;
-    openCA += l.agencyCA;
+    const acc = byPeriod.get(p) ?? { ca: 0, social: 0, vat: 0 };
+    acc.ca += l.agencyCA;
+    acc.social += l.social;
+    acc.vat += l.vatDue;
+    byPeriod.set(p, acc);
+    // TVA déjà déclarée cette année (affichée à part).
+    if (l.vatDue && l.day.startsWith(year) && isDeclared(declared, "tva", p, today)) tvaDeclared += l.vatDue;
   }
-  const year = today.slice(0, 4);
+  const open = new Set<string>();
+  const pending: PendingDeclaration[] = [];
+  let urssaf = 0;
+  let tva = 0;
+  let openCA = 0;
+  for (const [p, acc] of byPeriod) {
+    const ended = periodEnd(p) < today;
+    if (acc.social > 0 && !isDeclared(declared, "urssaf", p, today)) {
+      const deadline = periodDeadline(p);
+      open.add(p);
+      urssaf += acc.social;
+      openCA += acc.ca;
+      pending.push({ kind: "urssaf", period: p, title: declarationTitle("urssaf", p), deadline, daysLeft: dayDiff(today, deadline), ended, late: deadline < today, ca: cents(acc.ca), amount: cents(acc.social) });
+    }
+    if (acc.vat > 0 && !isDeclared(declared, "tva", p, today)) {
+      open.add(p);
+      tva += acc.vat;
+      pending.push({ kind: "tva", period: p, title: declarationTitle("tva", p), deadline: null, daysLeft: null, ended, late: false, ca: cents(acc.ca), amount: cents(acc.vat) });
+    }
+  }
+  pending.sort((a, b) => a.period.localeCompare(b.period) || (a.kind === b.kind ? 0 : a.kind === "urssaf" ? -1 : 1));
   const caYear = cents(lines.reduce((a, l) => a + (l.day?.startsWith(year) ? l.agencyCA : 0), 0));
   const solde = cents(encaisse - verse);
   const aside = { createurs: cents(createurs), urssaf: cents(urssaf), tva: cents(tva) };
-  return { encaisse, verse, solde, aside, dispo: cents(solde - aside.createurs - aside.urssaf - aside.tva), caYear, openPeriods: [...open].sort(), openCA: cents(openCA), tvaDeclared: cents(tvaDeclared) };
+  return { encaisse, verse, solde, aside, dispo: cents(solde - aside.createurs - aside.urssaf - aside.tva), caYear, openPeriods: [...open].sort(), openCA: cents(openCA), tvaDeclared: cents(tvaDeclared), pending };
 }
 
 // ── Seuils ──────────────────────────────────────────────────────────────────────
@@ -356,6 +494,35 @@ export function billingFor(collabId: string | null | undefined, collabModes: Rec
   if (set === "mandat") return "mandat";
   if (set === "agence") return "agence";
   return s.facturation;
+}
+
+/** Collab telle que la lit la page Compta. */
+export type ComptaCollab = { id: string; brand: string; creator: string | null; cachet: string | null; status: string };
+
+/**
+ * Les factures vues par la compta (même calcul pour la page Compta et le rappel de l'Accueil) :
+ * hors brouillons et annulées ; une ancienne facture sans collab enregistrée est reliée à LA
+ * collab de même marque et même créateur (sinon la commission était estimée, et la facture
+ * payée restait « à recevoir ») ; une facture de commission prend le créateur de sa collab.
+ */
+export function comptaLines(input: {
+  invoices: readonly ComptaInvoice[];
+  collabs: readonly ComptaCollab[];
+  details: Record<string, ComptaDetail | undefined>;
+  modes: Record<string, string>;
+  mandates: Record<string, boolean>;
+  rateOf: (creator: string | null) => number;
+  settings: ComptaSettings;
+}): InvoiceLine[] {
+  const { collabs, details, modes, mandates, settings } = input;
+  const collabById = new Map(collabs.map((c) => [c.id, c]));
+  return input.invoices
+    .map((iv) => (iv.collab_id ? iv : { ...iv, collab_id: guessCollabId("invoices", iv, collabs) }))
+    .filter((iv) => iv.status !== "brouillon" && iv.status !== "annulee")
+    .map((iv) => {
+      const who = iv.creator ?? collabById.get(iv.collab_id ?? "")?.creator ?? null;
+      return invoiceLine(iv, details[iv.id], input.rateOf(who), cashModeFor(iv.collab_id, who, modes, mandates), settings, billingFor(iv.collab_id, modes, settings));
+    });
 }
 
 /** Contrats de représentation (blob `contractHistory`) → mandat d'encaissement par créateur (le plus récent). */

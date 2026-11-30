@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  billingFor, cashModeFor, collabTake, comptePro, DEFAULT_SETTINGS, invoiceLine, mandatesFrom, periodDeadline, periodOf, readSettings, socialRate, thresholdAlerts,
+  billingFor, cashModeFor, collabTake, comptaLines, comptePro, declarationTitle, declaredKey, DECLARATIONS_FROM, DEFAULT_SETTINGS, invoiceLine, isDeclared, mandatesFrom,
+  periodDeadline, periodEnd, periodName, periodOf, readDeclared, readSettings, recentDeclarations, socialRate, thresholdAlerts,
   type ComptaSettings,
 } from "./compta";
 
@@ -124,5 +125,107 @@ describe("jour de paiement à l'heure de Paris (audit 2026-11-11)", () => {
     expect(parisDay("2026-11-11T10:00:00Z")).toBe("2026-11-11");
     expect(parisDay("2026-11-11")).toBe("2026-11-11");
     expect(parisDay(null)).toBeNull();
+  });
+});
+
+describe("compta : déclarations URSSAF et TVA (rappel, « C'est déclaré »)", () => {
+  // Une facture de 1 000 € payée à l'agence, encaissée le jour donné (CA 1 000 €, 258 € de cotisations).
+  const paidOn = (id: string, day: string, s: ComptaSettings = S) => invoiceLine(inv(id, "1 000 €", "payee", { date: day }), null, 20, "agence", s);
+
+  it("dates limites : fin du mois qui suit, changement d'année, février", () => {
+    expect(periodDeadline("2026-T3")).toBe("2026-10-31");
+    expect(periodDeadline("2026-T4")).toBe("2027-01-31"); // trimestre de fin d'année : l'année suivante
+    expect(periodDeadline("2026-12")).toBe("2027-01-31");
+    expect(periodDeadline("2027-01")).toBe("2027-02-28");
+    expect(periodDeadline("2028-01")).toBe("2028-02-29"); // année bissextile
+    expect(periodEnd("2026-T4")).toBe("2026-12-31");
+    expect(periodEnd("2027-T1")).toBe("2027-03-31");
+    expect(periodEnd("2026-11")).toBe("2026-11-30");
+  });
+
+  it("intitulés en clair (plus de « 2026-T4 »)", () => {
+    expect(periodName("2026-T4")).toBe("4e trimestre 2026");
+    expect(periodName("2027-T1")).toBe("1er trimestre 2027");
+    expect(periodName("2026-10")).toBe("octobre 2026");
+    expect(declarationTitle("urssaf", "2026-T4")).toBe("URSSAF du 4e trimestre 2026");
+    expect(declarationTitle("urssaf", "2026-10")).toBe("URSSAF d'octobre 2026");
+    expect(declarationTitle("urssaf", "2027-08")).toBe("URSSAF d'août 2027");
+    expect(declarationTitle("tva", "2026-11")).toBe("TVA de novembre 2026");
+  });
+
+  it("période en cours : à mettre de côté, avec sa date limite, pas encore déclarable", () => {
+    const r = comptePro([paidOn("a", "2026-11-10")], {}, S, "2026-11-30");
+    expect(r.aside.urssaf).toBe(258);
+    expect(r.pending).toEqual([
+      { kind: "urssaf", period: "2026-T4", title: "URSSAF du 4e trimestre 2026", deadline: "2027-01-31", daysLeft: 62, ended: false, late: false, ca: 1000, amount: 258 },
+    ]);
+  });
+
+  it("période échue sans « C'est déclaré » : reste à mettre de côté et passe en retard", () => {
+    const r = comptePro([paidOn("a", "2026-11-10")], {}, S, "2027-02-03");
+    expect(r.aside.urssaf).toBe(258);
+    expect(r.openPeriods).toEqual(["2026-T4"]);
+    expect(r.pending[0]).toMatchObject({ period: "2026-T4", ended: true, late: true, daysLeft: -3 });
+    expect(r.dispo).toBe(1000 - 800 - 258); // encaissé − dû au créateur − URSSAF
+  });
+
+  it("« C'est déclaré » : la période sort de « À mettre de côté » et du rappel", () => {
+    const declared = readDeclared({ ...S, "declared:urssaf:2026-T4": { at: "2027-01-12T09:00:00Z", by: "Marc" } });
+    const r = comptePro([paidOn("a", "2026-11-10"), paidOn("b", "2027-01-05")], {}, S, "2027-02-03", declared);
+    expect(r.aside.urssaf).toBe(258); // seul le 1er trimestre 2027 reste
+    expect(r.pending.map((p) => p.period)).toEqual(["2027-T1"]);
+    expect(r.pending[0]).toMatchObject({ late: false, ended: false, deadline: "2027-04-30" });
+  });
+
+  it("anciennes périodes : date limite passée avant le 1er décembre 2026 = déjà déclarées", () => {
+    expect(DECLARATIONS_FROM).toBe("2026-12-01");
+    // 3e trimestre 2026 (date limite 31 oct.) : réglé avant la nouveauté, pas d'alerte.
+    const r = comptePro([paidOn("a", "2026-08-10"), paidOn("b", "2026-11-10")], {}, S, "2027-02-03");
+    expect(r.pending.map((p) => p.period)).toEqual(["2026-T4"]);
+    expect(isDeclared({}, "urssaf", "2026-T3", "2027-02-03")).toBe(true);
+    expect(isDeclared({}, "urssaf", "2026-T4", "2027-02-03")).toBe(false);
+    // Déclaration au mois : octobre 2026 (date limite 30 nov.) reste à faire le 30 nov., réglé à partir du 1er déc.
+    expect(isDeclared({}, "urssaf", "2026-10", "2026-11-30")).toBe(false);
+    expect(isDeclared({}, "urssaf", "2026-10", "2026-12-01")).toBe(true);
+    expect(isDeclared({}, "urssaf", "2026-11", "2027-01-05")).toBe(false); // date limite 31 déc. : après la règle
+  });
+
+  it("TVA (agence assujettie) : montant sans date limite, déclarée à part de l'URSSAF", () => {
+    const A: ComptaSettings = { ...S, vatRegime: "assujetti" };
+    const detail = { items: [{ id: "x", label: "Reel", qty: 1, unit: 1000 }], franchise: false, vatRate: 20, commissionRate: 20 };
+    const line = invoiceLine(inv("a", "1 200 €", "payee", { date: "2027-01-10" }), detail, 20, "agence", A);
+    const r = comptePro([line], {}, A, "2027-05-10");
+    expect(r.aside.tva).toBe(200);
+    expect(r.pending.map((p) => [p.kind, p.deadline, p.late])).toEqual([["urssaf", "2027-04-30", true], ["tva", null, false]]);
+    const tvaDone = comptePro([line], {}, A, "2027-05-10", readDeclared({ "declared:tva:2027-T1": { at: "2027-04-20T10:00:00Z" } }));
+    expect(tvaDone.aside.tva).toBe(0);
+    expect(tvaDone.tvaDeclared).toBe(200);
+    expect(tvaDone.aside.urssaf).toBe(258); // l'URSSAF reste à déclarer
+  });
+
+  it("déclarations enregistrées : clés abîmées ignorées, annulation possible 30 jours", () => {
+    const d = readDeclared({ activity: "bnc", "declared:urssaf:2026-T4": { at: "2027-01-12T09:00:00Z", by: " Gianni " }, "declared:urssaf:2026-T9": { at: "x" }, "declared:impots:2026-T4": { at: "x" }, "declared:tva:2026-12": true });
+    expect(d).toEqual({ "urssaf:2026-T4": { at: "2027-01-12T09:00:00Z", by: "Gianni" }, "tva:2026-12": { at: "" } });
+    expect(declaredKey("urssaf", "2026-T4")).toBe("declared:urssaf:2026-T4");
+    expect(recentDeclarations(d, "2027-01-20")).toEqual([{ kind: "urssaf", period: "2026-T4", title: "URSSAF du 4e trimestre 2026", at: "2027-01-12T09:00:00Z", by: "Gianni" }]);
+    expect(recentDeclarations(d, "2027-03-01")).toEqual([]);
+  });
+
+  it("factures vues par la compta : brouillons et annulées écartées, collab devinée", () => {
+    const collabs = [{ id: "c1", brand: "Nike", creator: "Léa Test", cachet: null, status: "active" }];
+    const lines = comptaLines({
+      invoices: [
+        { id: "a", amount: "1 000 €", status: "payee", creator: "Léa Test", party: "Nike", date: "2026-10-01" },
+        { id: "b", amount: "500 €", status: "brouillon", creator: "Léa Test", date: "2026-10-01" },
+        { id: "c", amount: "500 €", status: "annulee", creator: "Léa Test", date: "2026-10-01" },
+      ],
+      collabs,
+      details: {},
+      modes: { c1: "agence" },
+      mandates: {},
+      rateOf: () => 20,
+      settings: S,
+    });
+    expect(lines.map((l) => [l.id, l.collabId, l.agencyCA])).toEqual([["a", "c1", 1000]]);
   });
 });

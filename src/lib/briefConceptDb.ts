@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { CONCEPT_COLS, conceptColumnsMissing, type BriefConcept } from "./briefConcept";
+import { signalBell } from "./bellRefresh";
 
 /*
  * Accès base de « J'ai lu » et du concept d'un brief (logique pure : briefConcept.ts).
@@ -21,7 +22,9 @@ export async function loadBriefConcepts(by: { creator?: string; ids?: string[] }
 
 async function patchBrief(id: string, patch: Record<string, unknown>): Promise<BriefConcept | null> {
   const { data, error } = await supabase.from("briefs").update(patch).eq("id", id).select(CONCEPT_COLS).maybeSingle();
-  return error || !data ? null : (data as BriefConcept);
+  if (error || !data) return null;
+  signalBell("briefs");
+  return data as BriefConcept;
 }
 
 /** « J'ai lu » : la date est posée par le serveur. */

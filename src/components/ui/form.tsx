@@ -8,6 +8,7 @@ import { Select, SelectTrigger, SelectContent, SelectItem } from "./select";
 import { DateInput } from "./date-range-picker";
 import { useT } from "@/lib/i18n";
 import { useCreatorMention, type MentionCreator } from "./creator-mention";
+import { keyboardForType, keyboardProps, type KeyboardKind } from "@/lib/inputKeyboard";
 
 // Enveloppe « input group » : la BORDURE + le halo de focus sont portés par le
 // conteneur (pas par l'input), et une icône optionnelle vit à l'intérieur du champ
@@ -187,6 +188,7 @@ export function TextField({
   className,
   icon: Icon,
   mentions,
+  keyboard,
 }: {
   label: string;
   value: string;
@@ -197,9 +199,12 @@ export function TextField({
   icon?: LucideIcon;
   /** Roster : « @ » propose les créateurs (photo + nom) et insère « @Léna ». */
   mentions?: readonly MentionCreator[];
+  /** Clavier du téléphone (`src/lib/inputKeyboard.ts`) ; déduit de `type` pour « email » et « tel ». */
+  keyboard?: KeyboardKind;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const mention = useCreatorMention(ref, type === "text" ? mentions : undefined, value, onChange);
+  const { type: kbType, ...kb } = keyboardProps(keyboard ?? keyboardForType(type));
   // Dates : même calendrier que le sélecteur de période (pas le calendrier natif).
   if (type === "date") {
     return (
@@ -216,7 +221,8 @@ export function TextField({
         {Icon && <Icon className="h-4 w-4 shrink-0 text-faint" />}
         <input
           ref={ref}
-          type={type}
+          type={kbType ?? type}
+          {...kb}
           value={value}
           onChange={(e) => {
             onChange(e.target.value);
