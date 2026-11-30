@@ -693,6 +693,11 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Dépose-la ici. Ton agence la reçoit aussitôt.": "Drop it here. Your agency gets it right away.",
   "Contenu envoyé à ton agence": "Content sent to your agency",
   "Envoi pour {brand}…": "Uploading for {brand}…",
+  // Envoi par morceaux qui reprend après une coupure (src/lib/envoiResumable.ts, 2026-11-30)
+  "Envoi en pause": "Upload paused",
+  "Réseau coupé, nouvel essai…": "Connection lost, trying again…",
+  "Réseau coupé. L'envoi reprend tout seul dès qu'il revient.": "Connection lost. The upload picks up on its own once it's back.",
+  "Reprendre": "Resume",
   "Ton agence : {label}": "Your agency: {label}",
   "Ouvre un échange pour voir où il en est. Donne ton avis : En cours, Validé ou Refusé. Écris à ton manager avec « Ajouter une remarque ».": "Open a conversation to see where it stands. Give your view: In progress, Approved or Declined. Write to your manager with “Add a note”.",
   "Bienvenue {name}. Tout se fait ici, en **2 minutes** de lecture.": "Welcome {name}. Everything happens here, in a **2-minute** read.",

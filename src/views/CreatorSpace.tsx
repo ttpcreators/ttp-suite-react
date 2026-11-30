@@ -7,8 +7,10 @@ import { motion, AnimatePresence } from "motion/react";
 import NumberFlow from "@number-flow/react";
 import { fmtCompact } from "@/lib/timeSeries";
 import { cumulativeFollowers, type LiveOther } from "@/lib/rosterAudience";
-import { LayoutDashboard, ListChecks, SquareCheckBig, ChevronRight, Camera, PenLine, CircleCheck, FileText, MessageSquare, Sparkles, Globe2, CalendarDays, Files, Image as ImageIcon, Receipt, Upload, Mail, ShieldCheck, Package, LogOut, Moon, Sun, Pencil, Check, Trash2, TrendingUp, ExternalLink, BarChart3, Contact, X, Copy, List, Columns3, PanelLeftOpen, Share, Share2, Plus, Eye, ArrowLeft } from "@/components/icons";
-import { supabase } from "@/lib/supabase";
+import { LayoutDashboard, ListChecks, SquareCheckBig, ChevronRight, Camera, PenLine, CircleCheck, FileText, MessageSquare, Sparkles, Globe2, CalendarDays, Files, Image as ImageIcon, Receipt, Upload, Mail, ShieldCheck, Package, LogOut, Moon, Sun, Pencil, Check, Trash2, TrendingUp, ExternalLink, BarChart3, Contact, X, Copy, List, Columns3, PanelLeftOpen, Share, Share2, Plus, Eye, ArrowLeft, WifiOff } from "@/components/icons";
+import { supabase, SUPABASE_URL } from "@/lib/supabase";
+import { endpointResumable, envoyerParMorceaux, estDoublon, estDoublonErreur, metadonneesTus, typeFichier, utiliserResumable } from "@/lib/envoiResumable";
+import { envoyerSigneXhr, transportXhr } from "@/lib/envoiResumableXhr";
 import { extensionDepot } from "@/lib/fichierSur";
 import { DOCUMENTS_MAX_MO, DOCUMENTS_MAX_OCTETS, messageEchecDepot, messageTropLourd, raisonEchecEnvoi, raisonEchecStockage, tropLourds, type EchecStockage, type FichierDepot } from "@/lib/depotFichier";
 import { envNavigateur, partagerLien, peutPartager } from "@/lib/partage";
@@ -154,6 +156,24 @@ type Brief = { id: string; brand: string | null; deliverables: string | null; du
 type Ev = { id: string; date: string | null; day: number | null; time: string | null; title: string | null; type: string | null; who?: string | null; description?: string | null };
 // collab_id : collab du dépôt fait depuis une mission (SQL 2026-11-27 ; absente avant).
 type Doc = { id: string; name: string; type: string | null; size: string | null; path: string | null; created_at: string | null; collab_id?: string | null };
+// « Envoyer mon contenu » en cours ou en pause : les fichiers, leur chemin fixé au départ (une
+// reprise vise le même chemin), le fichier en cours, l'adresse de son envoi par morceaux à
+// reprendre, et les fiches créées pas encore annoncées à l'agence.
+type EnvoiContenu = {
+  m: Mission;
+  files: File[];
+  paths: string[];
+  i: number;
+  sent: number;
+  total: number;
+  added: Doc[];
+  tusUrl: string | null;
+  /** Octets du fichier en cours confirmés par le serveur (barre juste pendant la pause). */
+  confirme: number;
+  repris: boolean;
+  enCours: boolean;
+};
+type EtatEnvoi = "envoi" | "reprise" | "pause";
 // collab_id : collab de la facture (relue sans la colonne si elle manque).
 type Invoice = { ref: string | null; party: string | null; amount: string | null; date: string | null; status: string | null; collab_id?: string | null };
 type Contact = { id: string; brand: string; person: string | null; role: string | null; email: string | null; phone: string | null; sort_order?: number };
@@ -1324,26 +1344,150 @@ export function CreatorSpace({
 
   // ── « Envoyer mon contenu » : photos et vidéos depuis la pellicule, rangées dans SON dossier
   // du bucket `documents` (même stockage et mêmes droits que le dépôt de facture), avec une
-  // barre de progression (URL d'envoi signée + XHR, la librairie ne donne pas l'avancement).
+  // barre de progression. Jusqu'à 6 Mo : URL d'envoi signée + XHR (la librairie ne donne pas
+  // l'avancement). Au-delà : envoi par morceaux de 6 Mo (protocole TUS de Supabase,
+  // src/lib/envoiResumable.ts) qui reprend là où il s'est arrêté quand le réseau coupe. Après
+  // les nouveaux essais automatiques, l'envoi passe en pause : « Reprendre », ou tout seul quand
+  // le réseau revient. La limite reste celle du bucket (25 Mo, src/lib/depotFichier.ts).
   const contentFileRef = useRef<HTMLInputElement>(null);
   const contentFor = useRef<Mission | null>(null);
-  const [contentUp, setContentUp] = useState<{ brand: string; pct: number; done: boolean } | null>(null);
+  const [contentUp, setContentUp] = useState<{ brand: string; pct: number; done: boolean; etat?: EtatEnvoi } | null>(null);
+  const contentJob = useRef<EnvoiContenu | null>(null);
   const pickContent = (m: Mission) => {
     contentFor.current = m;
     contentFileRef.current?.click(); // dans le clic (sinon le téléphone bloque le sélecteur)
   };
-  // Statut et corps de la réponse gardés : un refus « trop gros » (413) n'est pas une coupure réseau (statut 0).
-  const putWithProgress = (url: string, file: File, onPct: (n: number) => void) =>
-    new Promise<{ ok: boolean; status: number; body: string }>((resolve) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open("PUT", url);
-      xhr.setRequestHeader("content-type", file.type || "application/octet-stream");
-      xhr.setRequestHeader("x-upsert", "false");
-      xhr.upload.onprogress = (e) => e.lengthComputable && onPct(e.loaded / e.total);
-      xhr.onload = () => resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, body: String(xhr.responseText ?? "") });
-      xhr.onerror = () => resolve({ ok: false, status: 0, body: "" });
-      xhr.send(file);
-    });
+  const jetonSession = async () => (await supabase.auth.getSession()).data.session?.access_token ?? null;
+  /** Un fichier : par morceaux au-delà de 6 Mo, sinon en une fois. Rend le motif d'un échec. */
+  const envoyerUnContenu = async (job: EnvoiContenu, file: File, path: string, onOctets: (n: number) => void, onReessai: () => void): Promise<{ ok: true } | { ok: false; raison: EchecStockage }> => {
+    const contentType = typeFichier(file);
+    if (utiliserResumable(file.size)) {
+      const endpoint = endpointResumable(SUPABASE_URL);
+      const urlAvant = job.tusUrl;
+      const r = await envoyerParMorceaux({
+        taille: file.size,
+        metadonnees: metadonneesTus({ bucketName: "documents", objectName: path, contentType, cacheControl: "3600" }),
+        endpoint,
+        transport: transportXhr({ endpoint, fichier: file, jeton: jetonSession }),
+        url: job.tusUrl,
+        onAvance: onOctets,
+        onReessai,
+      });
+      if (r.ok) return { ok: true };
+      job.tusUrl = r.url;
+      // Même envoi qu'avant : ce qui était confirmé le reste, même si le serveur n'a pas répondu cette fois.
+      job.confirme = r.url && r.url === urlAvant ? Math.max(job.confirme, r.envoye) : r.envoye;
+      const raison = raisonEchecEnvoi(r.status, r.corps);
+      // Envoi par morceaux refusé avant d'avoir commencé (version du stockage, réglage) : filet,
+      // l'envoi en une fois comme avant. Jamais pour un fichier trop gros ou d'un type refusé.
+      const filet = r.creation && raison !== "trop-gros" && raison !== "type" && navigator.onLine !== false;
+      if (!filet) return { ok: false, raison };
+    }
+    const signed = await supabase.storage.from("documents").createSignedUploadUrl(path);
+    if (!signed.data?.signedUrl) {
+      // Reprise d'un fichier déjà tenté : « déjà présent » veut dire que le premier envoi avait fini.
+      if (job.repris && estDoublonErreur(signed.error)) return { ok: true };
+      return { ok: false, raison: raisonEchecStockage(signed.error) };
+    }
+    const res = await envoyerSigneXhr(signed.data.signedUrl, file, contentType, (f) => onOctets(f * file.size));
+    if (res.ok || (job.repris && estDoublon(res.status, res.body))) return { ok: true };
+    job.confirme = 0; // l'envoi en une fois repart du début
+    return { ok: false, raison: raisonEchecEnvoi(res.status, res.body) };
+  };
+  const runContentJob = async (job: EnvoiContenu) => {
+    if (job.enCours) return;
+    job.enCours = true;
+    const { m } = job;
+    // Rien n'est affiché pour un envoi annulé (un morceau encore en route finit sans bruit).
+    const montrer = (octets: number, etat: EtatEnvoi = "envoi") => {
+      if (contentJob.current === job) setContentUp({ brand: m.brand, pct: Math.min(1, (job.sent + octets) / job.total), done: false, etat });
+    };
+    // Les fiches déjà créées : montrées, et l'agence prévenue (une notification pour le lot).
+    const annoncer = () => {
+      if (!job.added.length) return;
+      const added = job.added;
+      job.added = [];
+      setDocs((prev) => [...added, ...prev]);
+      pingAgency("contenu", `${t("Contenu envoyé")} · ${m.brand}`, added[0]?.id);
+    };
+    const arreter = () => {
+      contentJob.current = null;
+      setContentUp(null);
+    };
+    try {
+      montrer(job.confirme); // reprise : la barre repart de ce qui est déjà arrivé
+      for (; job.i < job.files.length; job.i++) {
+        const file = job.files[job.i];
+        const path = job.paths[job.i];
+        // Nouvel essai automatique : même barre, le titre dit « nouvel essai ».
+        const reprise = () => setContentUp((c) => (contentJob.current === job && c && !c.done ? { ...c, etat: "reprise" } : c));
+        const res = await envoyerUnContenu(job, file, path, (n) => montrer(n), reprise);
+        if (contentJob.current !== job) return; // annulé entre-temps
+        if (!res.ok) {
+          annoncer();
+          if (res.raison === "reseau") {
+            // Réseau coupé après les nouveaux essais : pause, on reprendra ce fichier où il en est.
+            job.repris = true;
+            haptic("erreur");
+            montrer(job.confirme, "pause");
+            return;
+          }
+          arreter();
+          toastEchecDepot(res.raison, file);
+          return;
+        }
+        job.tusUrl = null;
+        job.confirme = 0;
+        job.repris = false;
+        job.sent += file.size;
+        const created = await insertCreatorDoc({
+          creator: name,
+          name: `${t("Contenu")} ${m.brand} · ${fmtDay(new Date(), locale)}${job.files.length > 1 ? ` (${job.i + 1})` : ""}`,
+          type: "contenu",
+          size: `${Math.max(1, Math.round(file.size / 1024))} Ko`,
+          path,
+          sort_order: 0,
+        }, m.collab?.id);
+        if (!created) {
+          await supabase.storage.from("documents").remove([path]).catch(() => {});
+          annoncer();
+          arreter();
+          toast(t("Envoi interrompu. Réessaie dans un instant."), { variant: "error" });
+          return;
+        }
+        job.added.push(created as unknown as Doc);
+        montrer(0);
+      }
+      contentJob.current = null;
+      annoncer();
+      haptic("succes");
+      setContentUp({ brand: m.brand, pct: 1, done: true });
+      window.setTimeout(() => setContentUp((c) => (c?.done ? null : c)), 2200);
+    } finally {
+      job.enCours = false;
+    }
+  };
+  const resumeContent = () => {
+    const job = contentJob.current;
+    if (job && !job.enCours) void runContentJob(job);
+  };
+  const cancelContent = () => {
+    contentJob.current = null;
+    setContentUp(null);
+  };
+  // En pause, l'envoi reprend tout seul quand le téléphone retrouve du réseau.
+  const enPause = contentUp?.etat === "pause";
+  useEffect(() => {
+    if (!enPause) return;
+    const reprendre = () => {
+      const job = contentJob.current;
+      if (job && !job.enCours) void runContentJob(job);
+    };
+    window.addEventListener("online", reprendre);
+    return () => window.removeEventListener("online", reprendre);
+    // runContentJob lit l'envoi dans contentJob (ref) : pas besoin de le suivre.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enPause]);
   const sendContentFiles = async (list: FileList | null) => {
     const m = contentFor.current;
     const files = [...(list ?? [])];
@@ -1366,49 +1510,22 @@ export function CreatorSpace({
       toast(t("Session expirée. Reconnecte-toi."), { variant: "error" });
       return;
     }
-    const total = files.reduce((n, f) => n + f.size, 0) || 1;
-    let sent = 0;
-    setContentUp({ brand: m.brand, pct: 0, done: false });
-    const added: Doc[] = [];
-    for (const [i, file] of files.entries()) {
-      const ext = extensionDepot(file) ?? "bin";
-      const path = `creator-uploads/${uid}/contenu-${Date.now()}-${i}.${ext}`;
-      const signed = await supabase.storage.from("documents").createSignedUploadUrl(path);
-      const res = signed.data?.signedUrl
-        ? await putWithProgress(signed.data.signedUrl, file, (f) => setContentUp({ brand: m.brand, pct: (sent + f * file.size) / total, done: false }))
-        : null;
-      if (!res?.ok) {
-        setContentUp(null);
-        // Les fichiers déjà partis restent dans son dossier : on les montre et l'agence est prévenue.
-        if (added.length) {
-          setDocs((prev) => [...added, ...prev]);
-          pingAgency("contenu", `${t("Contenu envoyé")} · ${m.brand}`, added[0]?.id);
-        }
-        toastEchecDepot(res ? raisonEchecEnvoi(res.status, res.body) : raisonEchecStockage(signed.error), file);
-        return;
-      }
-      sent += file.size;
-      const created = await insertCreatorDoc({
-        creator: name,
-        name: `${t("Contenu")} ${m.brand} · ${fmtDay(new Date(), locale)}${files.length > 1 ? ` (${i + 1})` : ""}`,
-        type: "contenu",
-        size: `${Math.max(1, Math.round(file.size / 1024))} Ko`,
-        path,
-        sort_order: 0,
-      }, m.collab?.id);
-      if (!created) {
-        await supabase.storage.from("documents").remove([path]).catch(() => {});
-        setContentUp(null);
-        toast(t("Envoi interrompu. Réessaie dans un instant."), { variant: "error" });
-        return;
-      }
-      added.push(created as unknown as Doc);
-    }
-    setDocs((prev) => [...added, ...prev]);
-    pingAgency("contenu", `${t("Contenu envoyé")} · ${m.brand}`, added[0]?.id);
-    haptic("succes");
-    setContentUp({ brand: m.brand, pct: 1, done: true });
-    window.setTimeout(() => setContentUp(null), 2200);
+    const stamp = Date.now();
+    const job: EnvoiContenu = {
+      m,
+      files,
+      paths: files.map((f, i) => `creator-uploads/${uid}/contenu-${stamp}-${i}.${extensionDepot(f) ?? "bin"}`),
+      i: 0,
+      sent: 0,
+      total: files.reduce((n, f) => n + f.size, 0) || 1,
+      added: [],
+      tusUrl: null,
+      confirme: 0,
+      repris: false,
+      enCours: false,
+    };
+    contentJob.current = job;
+    await runContentJob(job);
   };
 
   // ── Envoi des CAPTURES DE STATS par le créateur (pour son media kit).
@@ -5037,22 +5154,44 @@ export function CreatorSpace({
       <input ref={contentFileRef} type="file" accept="image/*,video/*" multiple className="hidden" onChange={(e) => { const f = e.target.files; void sendContentFiles(f).finally(() => { e.target.value = ""; }); }} />
       {contentUp && (
         <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[1302] flex justify-center px-4 md:bottom-6">
-          <div className="w-full max-w-[420px] rounded-[20px] bg-surface px-4 py-3.5 shadow-lg">
+          <div className={cn("w-full max-w-[420px] rounded-[20px] bg-surface px-4 py-3.5 shadow-lg", contentUp.etat === "pause" && "pointer-events-auto")}>
             <div className="flex items-center gap-2.5">
               {contentUp.done ? (
                 <span className="grid h-7 w-7 place-items-center rounded-full bg-[var(--st-ok,#16a34a)] text-white"><Check className="h-4 w-4" strokeWidth={3} /></span>
+              ) : contentUp.etat === "pause" || contentUp.etat === "reprise" ? (
+                <WifiOff className="h-5 w-5 text-muted-foreground" />
               ) : (
                 <Upload className="h-5 w-5 text-primary" />
               )}
               <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-foreground">
-                {contentUp.done ? t("Contenu envoyé à ton agence") : t("Envoi pour {brand}…", { brand: contentUp.brand })}
+                {contentUp.done
+                  ? t("Contenu envoyé à ton agence")
+                  : contentUp.etat === "pause"
+                    ? t("Envoi en pause")
+                    : contentUp.etat === "reprise"
+                      ? t("Réseau coupé, nouvel essai…")
+                      : t("Envoi pour {brand}…", { brand: contentUp.brand })}
               </span>
               {!contentUp.done && <span className="text-[14px] font-semibold tabular-nums text-muted-foreground">{Math.round(contentUp.pct * 100)} %</span>}
             </div>
             {!contentUp.done && (
               <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-field">
-                <div className="h-full rounded-full bg-primary transition-[width] duration-200 ease-out" style={{ width: `${Math.round(contentUp.pct * 100)}%` }} />
+                <div className={cn("h-full rounded-full transition-[width] duration-200 ease-out", contentUp.etat === "pause" ? "bg-muted-foreground" : "bg-primary")} style={{ width: `${Math.round(contentUp.pct * 100)}%` }} />
               </div>
+            )}
+            {/* Pause après une coupure : ce qui est arrivé reste, la suite repart de là. */}
+            {contentUp.etat === "pause" && (
+              <>
+                <p className="mt-2 text-[13px] text-muted-foreground">{t("Réseau coupé. L'envoi reprend tout seul dès qu'il revient.")}</p>
+                <div className="mt-3 flex gap-2">
+                  <button type="button" onClick={cancelContent} className="h-11 flex-1 rounded-full bg-field px-4 text-[15px] font-semibold text-foreground transition-transform duration-200 ease-out active:scale-[0.98]">
+                    {t("Annuler")}
+                  </button>
+                  <button type="button" onClick={resumeContent} className="h-11 flex-1 rounded-full bg-primary px-4 text-[15px] font-semibold text-primary-foreground transition-transform duration-200 ease-out active:scale-[0.98]">
+                    {t("Reprendre")}
+                  </button>
+                </div>
+              </>
             )}
           </div>
         </div>
