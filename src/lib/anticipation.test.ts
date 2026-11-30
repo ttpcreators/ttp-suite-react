@@ -284,13 +284,17 @@ describe("anticipation : déclaration URSSAF (page Compta)", () => {
     expect(it).toMatchObject({ id: "decl:urssaf:2026-T4", kind: "declaration", section: "week", title: "Déclarer l'URSSAF du 4e trimestre 2026", sub: `${formatEuro(258)} de cotisations · ${formatEuro(1000)} de CA`, metaSub: "dans 7 j", metaTone: "wait", amount: 258, daysLeft: 7 });
     expect(it.title.length).toBeLessThanOrEqual(45);
   });
-  it("veille et jour J : « Demain », comme une facture qui arrive à échéance", () => {
+  it("veille : « Demain » ; jour J : « Aujourd'hui », dernier jour pour déclarer", () => {
     expect(at(2027, 1, 30)[0]).toMatchObject({ section: "tomorrow", metaSub: "demain" });
-    expect(at(2027, 1, 31)[0]).toMatchObject({ section: "tomorrow", metaSub: "aujourd'hui" });
+    const jourJ = at(2027, 1, 31);
+    expect(jourJ[0]).toMatchObject({ section: "today", metaSub: "aujourd'hui" });
+    // L'Accueil la range bien sous « Aujourd'hui », pas sous « Demain ».
+    expect(sectionsOf(jourJ, new Date(2027, 0, 31, 9)).map((s) => s.id)).toEqual(["today"]);
+    expect(anticipationLine(jourJ)).toBe("");
   });
-  it("date passée sans « C'est déclaré » : reste, en retard, en tête", () => {
+  it("date passée sans « C'est déclaré » : reste, en retard, dans « Aujourd'hui » et en tête", () => {
     const items = buildAnticipation({ ...base, declarations: [t4({ late: true })], todos: [todo("a", "2027-02-04", { priority: "haute" })], now: new Date(2027, 1, 3, 9) });
-    expect(items[0]).toMatchObject({ kind: "declaration", section: "week", metaSub: "en retard de 3 j", metaTone: "late", daysLeft: -3 });
+    expect(items[0]).toMatchObject({ kind: "declaration", section: "today", metaSub: "en retard de 3 j", metaTone: "late", daysLeft: -3 });
     expect(items[0].declaration?.late).toBe(true);
   });
   it("TVA (date inconnue), Compta fermée ou ligne reportée : rien", () => {

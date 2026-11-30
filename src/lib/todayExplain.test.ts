@@ -31,5 +31,7 @@ describe("explication d'une déclaration URSSAF", () => {
     const e = explainItem({ kind: "declaration", daysLeft: -3, declaration: d });
     expect(e?.meaning).toContain("est passée");
     expect(e?.action).toContain("Si c'est déjà fait");
+    // Le bouton est sur la ligne même de l'Accueil, plus seulement dans la page Compta.
+    expect(e?.action).toContain("« C'est déclaré » ci-dessous");
   });
 });

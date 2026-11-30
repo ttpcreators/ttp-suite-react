@@ -39,7 +39,8 @@ import {
  *   - contrats qui finissent sous 30 jours, ou déjà finis sans renouvellement (Échéances) ;
  *   - collabs en cours bloquées depuis 7 jours ou plus sur la même étape (Collabs) ;
  *   - à partir du 25, créateurs sans stats du mois (Roster, « Marquer à jour ») ;
- *   - déclaration URSSAF de 7 jours avant sa date limite jusqu'à « C'est déclaré » (Compta).
+ *   - déclaration URSSAF de 7 jours avant sa date limite jusqu'à « C'est déclaré » (Compta),
+ *     rangée dans « Aujourd'hui » le dernier jour et une fois en retard.
  * « Cette semaine » = J+2 à J+7 (plus les relances sans date : contrats échus, collabs
  * bloquées, stats) ; « À anticiper » = J+8 à J+30. Ce que « Demain » ne couvrait pas
  * encore (tâches de demain, factures qui arrivent à échéance aujourd'hui ou demain) y
@@ -396,8 +397,9 @@ export function declarationItems(list: readonly PendingDeclaration[], today: str
     out.push({
       id,
       kind: "declaration",
-      // Comme une facture : l'échéance d'aujourd'hui ou de demain va dans « Demain » ; un retard reste en tête de la semaine.
-      section: !late && left <= 1 ? "tomorrow" : "week",
+      // Dernier jour pour déclarer, ou déjà en retard (pénalité URSSAF) : « Aujourd'hui », pour ne
+      // pas la croire remise au lendemain ; la veille : « Demain » ; avant : « Cette semaine ».
+      section: left <= 0 ? "today" : left === 1 ? "tomorrow" : "week",
       title: `Déclarer l'${d.title}`,
       sub: `${formatEuro(d.amount)} de cotisations · ${formatEuro(d.ca)} de CA`,
       meta: dayMonth(d.deadline),

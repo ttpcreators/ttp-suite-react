@@ -104,12 +104,12 @@ export function explainItem(it: ItemLike): Explain | null {
       if ((it.daysLeft ?? 0) < 0) {
         return {
           meaning: `La date limite de la ${d.title} (${date}) est passée, et la déclaration n'est pas notée comme faite : les ${formatEuro(d.amount)} de cotisations restent à mettre de côté.`,
-          action: "Si c'est déjà fait, touche « C'est déclaré » dans la page Compta. Sinon, déclare et paie au plus vite sur le site de l'URSSAF.",
+          action: "Si c'est déjà fait, touche « C'est déclaré » ci-dessous. Sinon, déclare et paie au plus vite sur le site de l'URSSAF.",
         };
       }
       return {
         meaning: `Le chiffre d'affaires de la période (${formatEuro(d.ca)}) est à déclarer à l'URSSAF, et les cotisations (${formatEuro(d.amount)}) à payer, avant le ${date}.`,
-        action: "Déclare et paie sur le site de l'URSSAF, puis touche « C'est déclaré » dans la page Compta.",
+        action: "Déclare et paie sur le site de l'URSSAF, puis touche « C'est déclaré » ci-dessous.",
       };
     }
     default:

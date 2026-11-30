@@ -84,7 +84,10 @@ aux marques » de la page Compta.
   considérées comme déclarées : pas d'alerte sur un passé déjà réglé. Le 4e trimestre 2026 est
   la première période à déclarer dans l'app.
 - **Accueil** : une ligne « Déclarer l'URSSAF du … » 7 jours avant la date limite, jusqu'à
-  « C'est déclaré » (fondateurs seulement), montant et date compris. L'outil `compta` du
+  « C'est déclaré » (fondateurs seulement), montant et date compris. Elle passe dans « Demain »
+  la veille, puis dans « Aujourd'hui » le dernier jour et tant qu'elle est en retard. Son
+  panneau a le même bouton « C'est déclaré » que la page Compta (pas de « C'est fait », qui
+  n'enregistrerait rien) ; « Annuler » reste dans la page Compta. L'outil `compta` du
   connecteur (Alfred) liste les mêmes déclarations à faire.
 - **TVA** (agence assujettie seulement ; en franchise rien n'est compté) : montant par période et
   « C'est déclaré » à part, mais **aucune date limite** : elle dépend du régime de TVA (CA3
