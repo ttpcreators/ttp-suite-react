@@ -36,7 +36,7 @@ import { lireConnexion, origineProposition, type ConnexionClaude } from "../_sha
 import { adressesDe, adressesInvalides } from "./prospection.ts";
 import { addressList, mailHtml, sparkLink } from "../_shared/mcpAdmin.ts";
 import { guessEventKind } from "../_shared/eventKind.ts";
-import { comptaSummary, parisDay, type ComptaInv } from "../_shared/compta.ts";
+import { comptaSummary, parisDay, periodName, type ComptaInv } from "../_shared/compta.ts";
 import { activityText } from "../_shared/activityText.ts";
 import { upcomingBirthdays } from "../_shared/birthdays.ts";
 import { activeRosterNames, amountOf, contractList, invoiceTotals, pctOf, reversementRows, reversementsTexte, type Detail, type Payout, type RevInvoice } from "../_shared/reversements.ts";
@@ -3125,7 +3125,7 @@ const resumerBrief: Tool = {
 const compta: Tool = {
   name: "compta",
   title: "Compta de l'agence",
-  description: "Page Compta (réservé aux fondateurs) : ce qu'il devrait y avoir sur le compte pro, à mettre de côté (créateurs, URSSAF, TVA), vraiment disponible, chiffre d'affaires encaissé de l'année. Mêmes chiffres que la page Compta.",
+  description: "Page Compta (réservé aux fondateurs) : ce qu'il devrait y avoir sur le compte pro, à mettre de côté (créateurs, URSSAF, TVA), vraiment disponible, chiffre d'affaires encaissé de l'année, déclarations URSSAF pas encore notées faites (date limite, retard). Mêmes chiffres que la page Compta.",
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
   founder: true,
   run: async (sb) => {
@@ -3156,9 +3156,11 @@ const compta: Tool = {
     return ok([
       `# Compta · ${c.activity} · TVA ${c.settings.vatRegime === "franchise" ? "franchise (293 B)" : `${c.settings.vatRate} %`}`,
       `- Sur le compte pro : ${eur(c.solde)} (encaissé ${eur(c.encaisse)} − versé aux créateurs ${eur(c.verse)})`,
-      `- À mettre de côté : ${eur(c.aside.createurs + c.aside.urssaf + c.aside.tva)} · créateurs ${eur(c.aside.createurs)} · URSSAF ${eur(c.aside.urssaf)} (${pctTxt} de ${eur(c.openCA)} de CA${c.openPeriods.length ? `, ${c.openPeriods.join(", ")}` : ""}) · TVA ${eur(c.aside.tva)}`,
+      `- À mettre de côté : ${eur(c.aside.createurs + c.aside.urssaf + c.aside.tva)} · créateurs ${eur(c.aside.createurs)} · URSSAF ${eur(c.aside.urssaf)} (${pctTxt} de ${eur(c.openCA)} de CA${c.openPeriods.length ? `, ${c.openPeriods.map(periodName).join(", ")}` : ""}) · TVA ${eur(c.aside.tva)}`,
       `- Vraiment disponible : ${eur(c.dispo)}`,
       `- CA encaissé ${today.slice(0, 4)} : ${eur(c.caYear)}`,
+      // Déclarations pas encore notées faites (« C'est déclaré » dans la page Compta).
+      ...c.declarations.map((d) => `- À déclarer : ${d.titre}, ${eur(d.cotisations)} de cotisations sur ${eur(d.ca)} de CA, avant le ${frDay(d.dateLimite)} ${d.dateLimite.slice(0, 4)}${d.enRetard ? " (EN RETARD : date limite passée)" : ""}`),
     ].join("\n"));
   },
 };

@@ -15,6 +15,8 @@ import {
   type DraftBase, type MailBox, type OutAttachment,
 } from "@/lib/mailSend";
 import { useAttachments } from "@/lib/useAttachments";
+import { isPdfAttachment } from "@/lib/docMail";
+import { asPrefillText, rebasePrefillDraft, type PrefillText } from "@/lib/prefillDraft";
 import { AttachButton, AttachChips } from "@/components/mail-attach";
 import { BoxChip, BoxPicker } from "@/components/mail-box-chip";
 import { cleanSignature } from "@/lib/mailSignature";
@@ -196,7 +198,11 @@ function IgnoredSendersSection() {
 
 // ── Brouillons ──────────────────────────────────────────────────────────────
 type FwdDraft = DraftBase & { to: string; cc: string; bcc: string; note: string; box: MailBox; keepOriginal: boolean; sig: boolean };
-type NewDraft = DraftBase & { to: string; cc: string; bcc: string; subject: string; body: string; box: MailBox; sig: boolean; /** Alias choisi dans « De : » ("" = la boîte). */ from?: string };
+type NewDraft = DraftBase & {
+  to: string; cc: string; bcc: string; subject: string; body: string; box: MailBox; sig: boolean; /** Alias choisi dans « De : » ("" = la boîte). */ from?: string;
+  /** Mail pré-rempli : texte proposé quand le brouillon a été écrit (document corrigé depuis ?). */
+  seed?: PrefillText;
+};
 
 /**
  * Brouillons gardés sur cet appareil, mis à jour en direct : réponses (clés
@@ -763,20 +769,68 @@ export function NewMailDialog({
   /** Fenêtre flottante : change à chaque demande d'ouverture (la ré-agrandit si elle est réduite). */
   expandKey?: number;
   /**
-   * Mail pré-rempli (page Contacts : « Écrire », « Relancer »). `key` : un brouillon par
-   * contact, gardé sur l'appareil s'il est modifié puis fermé.
+   * Mail pré-rempli (page Contacts : « Écrire », « Relancer » ; Facturation : « Envoyer au
+   * client », PDF joint). `key` : un brouillon par contact ou par document, gardé sur
+   * l'appareil s'il est modifié puis fermé. `attachments` : pièces déjà jointes.
    */
-  prefill?: { key: string; to: string; subject?: string; body?: string } | null;
+  prefill?: MailPrefill | null;
 }) {
   if (!open) return null;
   const key = gmailDraft ? gmailDraftLocalKey(gmailDraft) : prefill ? `contact:${prefill.key}` : NEW_KEY;
   return (
-    <NewMailPanel key={key} draftKey={key} gmailDraft={gmailDraft ?? null} onGmailDraftDone={onGmailDraftDone} prefill={prefill ?? null}
+    // Nouvelle préparation du même document (`rev`) : la fenêtre déjà ouverte est refaite.
+    <NewMailPanel key={prefill?.rev ? `${key}#${prefill.rev}` : key} draftKey={key} gmailDraft={gmailDraft ?? null} onGmailDraftDone={onGmailDraftDone} prefill={prefill ?? null}
       defaultBox={defaultBox} onClose={onClose} onSent={onSent} onReopen={onReopen} floating={floating} expandKey={expandKey} />
   );
 }
 
 const NEW_KEY = "new";
+
+/** Mail pré-rempli d'une fenêtre « Nouveau mail ». */
+export type MailPrefill = {
+  key: string; to: string; subject?: string; body?: string; attachments?: OutAttachment[];
+  /** Boîte d'envoi imposée (facture : partnerships@), sinon la dernière utilisée sur l'appareil. */
+  box?: MailBox;
+  /**
+   * Préparation du contenu à partir d'un document (Facturation : chaque « Envoyer au
+   * client ») : une nouvelle valeur refait la fenêtre déjà ouverte avec le nouveau PDF, le
+   * nouveau texte et le nouveau destinataire, et un brouillon gardé suit le document corrigé
+   * (`rebasePrefillDraft`) ou le signale à relire. Sans `rev` (Contacts) : le brouillon gardé
+   * l'emporte, tel quel.
+   */
+  rev?: number;
+  /** Repère au-dessus des champs tant que le destinataire proposé est gardé (adresse devinée, à vérifier). */
+  toNote?: string;
+  /** Ajouté au message d'un envoi non confirmé (réseau) : ce qui reste à faire s'il est parti quand même. */
+  unconfirmedHint?: string;
+};
+const NO_FILES: OutAttachment[] = [];
+/**
+ * Pièces jointes d'office d'un mail pré-rempli (PDF d'une facture ou d'un devis) : jamais
+ * reprises d'un brouillon gardé, la nouvelle préparation joint le PDF à jour (même si son
+ * nom a changé, marque ou créateur corrigé).
+ */
+const prefillFiles = new WeakSet<OutAttachment>();
+/** Mêmes pièces jointes (nom et taille), dans le même ordre. */
+const sameFiles = (a: OutAttachment[], b: OutAttachment[]) => a.length === b.length && a.every((f, i) => f.filename === b[i].filename && f.size === b[i].size);
+
+/**
+ * Ouvre un PDF joint dans un nouvel onglet (le relire avant d'envoyer). PDF seulement, type
+ * imposé : un autre fichier (HTML, SVG) ouvert ici tournerait dans l'origine de l'app.
+ */
+function openAttachment(f: OutAttachment) {
+  if (!isPdfAttachment(f)) return;
+  try {
+    const bin = atob(f.contentBase64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+    window.open(url, "_blank", "noopener");
+    setTimeout(() => URL.revokeObjectURL(url), 120_000);
+  } catch {
+    toast("Ouverture impossible");
+  }
+}
 
 /** Boîte du dernier mail envoyé depuis « Nouveau mail » (cet appareil) : proposée d'office la fois suivante. */
 const LAST_BOX_KEY = "ttp:mail-last-box";
@@ -804,14 +858,27 @@ function gmailSeed(g: GmailDraftRow): Omit<NewDraft, "sig" | "at"> {
 function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox, onClose, onSent, onReopen, floating, expandKey, prefill }: {
   draftKey: string; gmailDraft: GmailDraftRow | null; onGmailDraftDone?: (d: GmailDraftRow, deleted: boolean) => void;
   defaultBox: MailBox; onClose: () => void; onSent?: (p: { to: string; cc: string[] }) => void; onReopen?: () => void; floating?: boolean; expandKey?: number;
-  prefill: { key: string; to: string; subject?: string; body?: string } | null;
+  prefill: MailPrefill | null;
 }) {
   const settings = useMailSettings();
   // Brouillon Gmail ou mail pré-rempli : la copie modifiée sur cet appareil d'abord, sinon tel quel.
   const [seed] = useState(() =>
-    gmailDraft ? gmailSeed(gmailDraft) : prefill ? { to: prefill.to, cc: "", bcc: "", subject: prefill.subject ?? "", body: prefill.body ?? "", box: lastBox() ?? defaultBox } : null,
+    gmailDraft ? gmailSeed(gmailDraft) : prefill ? { to: prefill.to, cc: "", bcc: "", subject: prefill.subject ?? "", body: prefill.body ?? "", box: prefill.box ?? lastBox() ?? defaultBox } : null,
   );
-  const [local] = useState(() => readDraft<NewDraft>(dkey));
+  // Mail pré-rempli dont le texte proposé a changé depuis le brouillon gardé (facture ou devis
+  // corrigé) : ce que Marc n'a pas retouché suit le document, le reste est signalé à relire.
+  const tracked = !!prefill?.rev && !gmailDraft;
+  const [init] = useState(() => {
+    const raw = readDraft<NewDraft>(dkey);
+    if (!raw || !tracked || !seed) return { local: raw, stale: null as PrefillText | null };
+    const old = asPrefillText(raw.seed);
+    const r = rebasePrefillDraft({ to: raw.to ?? "", subject: raw.subject ?? "", body: raw.body ?? "" }, old, { to: seed.to, subject: seed.subject, body: seed.body });
+    return { local: { ...raw, ...r.text }, stale: r.clean ? null : old };
+  });
+  const local = init.local;
+  // Texte proposé du brouillon tant que Marc n'a pas vu le changement du document (null : rien à relire).
+  const [staleSeed, setStaleSeed] = useState<PrefillText | null>(init.stale);
+  const seedText: PrefillText | undefined = tracked && seed ? (staleSeed ?? { to: seed.to, subject: seed.subject, body: seed.body }) : undefined;
   const d: Partial<NewDraft> | null = local ?? seed;
   const [to, setTo] = useState(d?.to ?? "");
   const [cc, setCc] = useState(d?.cc ?? "");
@@ -823,23 +890,26 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
   const sender = useSender(box, local?.from ?? "");
   const from = sender.from;
   const [ask, setAsk] = useState(false);
-  const att = useAttachments();
-  useEffect(() => {
-    const files = getDraftFiles(dkey);
-    if (files.length) att.setFiles(files);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Pièces jointes : celles du mail pré-rempli (le PDF tout juste fabriqué du document), plus
+  // celles que Marc a jointes lui-même à ce brouillon (gardées en mémoire), jamais un PDF
+  // d'une préparation précédente.
+  const [seedFiles] = useState<OutAttachment[]>(() => {
+    const files = prefill?.attachments ?? NO_FILES;
+    for (const f of files) prefillFiles.add(f);
+    return files;
+  });
+  const att = useAttachments(() => [...seedFiles, ...getDraftFiles(dkey).filter((f) => !prefillFiles.has(f))]);
 
   const hasContent = !!(to.trim() || cc.trim() || bcc.trim() || subject.trim() || body.trim() || att.files.length);
   // Brouillon Gmail : une copie locale n'est gardée que s'il a été modifié sur cet appareil.
-  const changed = !seed || to !== seed.to || cc !== seed.cc || bcc !== seed.bcc || subject !== seed.subject || body !== seed.body || box !== seed.box || !!from || att.files.length > 0;
+  const changed = !seed || to !== seed.to || cc !== seed.cc || bcc !== seed.bcc || subject !== seed.subject || body !== seed.body || box !== seed.box || !!from || !sameFiles(att.files, seedFiles);
   const keepLocal = hasContent && changed;
   // Brouillon gardé tant que la fenêtre est ouverte.
   useEffect(() => {
-    if (keepLocal) writeDraft(dkey, { to, cc, bcc, subject, body, box, sig, from, at: Date.now() } satisfies NewDraft);
+    if (keepLocal) writeDraft(dkey, { to, cc, bcc, subject, body, box, sig, from, seed: seedText, at: Date.now() } satisfies NewDraft);
     else if (readDraftRaw<NewDraft>(dkey) && !readDraftRaw<NewDraft>(dkey)?.sendingAt) writeDraft(dkey, null);
     setDraftFiles(dkey, att.files);
-  }, [keepLocal, to, cc, bcc, subject, body, box, sig, from, att.files]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [keepLocal, to, cc, bcc, subject, body, box, sig, from, att.files, staleSeed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fenêtre flottante (pas sur téléphone) : réductible, Cc / Cci repliés par défaut.
   const phone = useIosPhone();
@@ -886,7 +956,7 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
       attachments: att.files, source: "manual", ...(alias ? { from: alias.email } : {}),
     };
     const fromLabel = alias?.email ?? BOX_LABEL[box];
-    writeDraft(dkey, { to, cc, bcc, subject, body, box, sig, from, at: Date.now() } satisfies NewDraft);
+    writeDraft(dkey, { to, cc, bcc, subject, body, box, sig, from, seed: seedText, at: Date.now() } satisfies NewDraft);
     setDraftFiles(dkey, att.files);
     markDraftSending(dkey);
     rememberBox(box);
@@ -896,9 +966,12 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
       onReopen?.();
     };
     scheduleSend(label, settings.delaySec, async () => {
-      const r = await sendGmail(params, { label });
+      // Mail pré-rempli : sa clé suit un envoi échoué, pour qu'un renvoi par « Réessayer » fasse
+      // la même chose qu'ici (devis passé « Envoyé », brouillon effacé).
+      const r = await sendGmail(params, { label, ...(prefill ? { draftKey: dkey } : {}) });
       if (!r.ok) {
-        toast(sendFailText(r.error, r.detail));
+        const hint = r.error === "reseau" && prefill?.unconfirmedHint ? ` ${prefill.unconfirmedHint}` : "";
+        toast(`${sendFailText(r.error, r.detail)}${hint}`);
         return reopen();
       }
       clearSentDraft(dkey);
@@ -925,6 +998,38 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
     <div role="note" className="flex items-start gap-2 border-b border-border bg-muted/50 px-4 py-2 text-[12px] text-muted-foreground">
       <CircleAlert className="mt-px h-3.5 w-3.5 shrink-0" />
       <span className="min-w-0 flex-1">{gmailNotes.join(" ")}</span>
+    </div>
+  );
+  // Mail pré-rempli : document corrigé depuis le brouillon (« Actualiser » reprend son texte),
+  // adresse devinée à vérifier tant qu'elle est gardée.
+  const refresh = () => {
+    if (!seed) return;
+    setTo(seed.to);
+    setSubject(seed.subject);
+    setBody(seed.body);
+    setStaleSeed(null);
+  };
+  const guessedTo = !!prefill?.toNote && !!to.trim() && to.trim().toLowerCase() === prefill.to.trim().toLowerCase();
+  const prefillNotes = [
+    staleSeed ? "Le document a changé depuis ce brouillon : relis le destinataire, l'objet et le texte avant d'envoyer." : "",
+    guessedTo ? (prefill?.toNote ?? "") : "",
+  ].filter(Boolean);
+  const prefillNote = prefillNotes.length > 0 && (
+    <div role="note" className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-muted/50 px-4 py-2 text-[12px] text-muted-foreground">
+      <CircleAlert className="h-3.5 w-3.5 shrink-0" />
+      <span className="min-w-0 flex-1">{prefillNotes.join(" ")}</span>
+      {staleSeed && (
+        <span className="flex shrink-0 items-center gap-1">
+          <button type="button" onClick={refresh} title="Remplacer par le texte du document"
+            className="min-h-11 rounded-full px-3 text-[12px] font-semibold text-foreground transition-colors hover:bg-rowhover sm:min-h-7">
+            Actualiser
+          </button>
+          <button type="button" onClick={() => setStaleSeed(null)} aria-label="Masquer" title="Masquer"
+            className="grid h-11 w-11 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground sm:h-7 sm:w-7">
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </span>
+      )}
     </div>
   );
   const title = gmailDraft ? "Brouillon Gmail" : d ? "Brouillon" : "Nouveau message";
@@ -967,6 +1072,7 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
           <>
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
               {gmailNote}
+              {prefillNote}
               <SenderLine s={sender} className={cn(row, "gap-3")} labelClassName="w-10" />
               <div className={row}>
                 <span aria-hidden className="w-10 shrink-0 text-[12.5px] text-muted-foreground">À</span>
@@ -1007,7 +1113,7 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
                 aria-label="Message"
                 className="block min-h-[220px] w-full flex-1 resize-none bg-transparent px-4 py-3 text-[13px] leading-relaxed text-foreground outline-none placeholder:text-faint"
               />
-              {att.files.length > 0 && <div className="px-4 pb-3"><AttachChips files={att.files} onRemove={att.remove} /></div>}
+              {att.files.length > 0 && <div className="px-4 pb-3"><AttachChips files={att.files} onRemove={att.remove} onOpen={(i) => openAttachment(att.files[i])} /></div>}
             </div>
             {ask ? (
               <KeepDraftBar onKeep={onClose} onDiscard={() => { writeDraft(dkey, null); onClose(); }} />
@@ -1040,6 +1146,7 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
           </button>
         </div>
         {gmailNote}
+        {prefillNote}
         <div className="flex-1 space-y-2.5 overflow-y-auto px-5 py-4">
           <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
             <span>Envoyer depuis</span>
@@ -1067,7 +1174,7 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
             aria-label="Message"
             className="w-full resize-y rounded-md border border-border bg-surface px-3 py-2.5 text-[13px] leading-relaxed text-foreground outline-none placeholder:text-faint focus:border-primary"
           />
-          <AttachChips files={att.files} onRemove={att.remove} />
+          <AttachChips files={att.files} onRemove={att.remove} onOpen={(i) => openAttachment(att.files[i])} />
         </div>
         {ask ? (
           <KeepDraftBar onKeep={onClose} onDiscard={() => { writeDraft(dkey, null); onClose(); }} />

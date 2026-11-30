@@ -72,6 +72,38 @@ function periodDeadline(p: string): string {
   const last = p.includes("-T") ? Number(p.slice(6)) * 3 : Number(p.slice(5, 7));
   return new Date(Date.UTC(y, last + 1, 0)).toISOString().slice(0, 10);
 }
+const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+/** « 4e trimestre 2026 », « 1er trimestre 2027 », « octobre 2026 ». */
+export function periodName(p: string): string {
+  if (p.includes("-T")) { const q = Number(p.slice(6)); return `${q === 1 ? "1er" : `${q}e`} trimestre ${p.slice(0, 4)}`; }
+  return `${MONTHS[Number(p.slice(5, 7)) - 1] ?? p.slice(5, 7)} ${p.slice(0, 4)}`;
+}
+const urssafTitle = (p: string) => {
+  const name = periodName(p);
+  return p.includes("-T") ? `URSSAF du ${name}` : /^[aeiou]/i.test(name) ? `URSSAF d'${name}` : `URSSAF de ${name}`;
+};
+
+// « C'est déclaré » de la page Compta : clés `declared:<urssaf|tva>:<période>` de `comptaSettings`.
+// Une période échue n'est plus supposée déclarée, sauf si sa date limite est passée avant le
+// 1er décembre 2026 (avant cette nouveauté, rien n'était enregistré). Même règle que l'app.
+const DECLARATIONS_FROM = "2026-12-01";
+const DECLARED_RE = /^declared:(urssaf|tva):(\d{4}-(?:T[1-4]|0[1-9]|1[0-2]))$/;
+function declaredOf(raw: unknown): Set<string> {
+  const out = new Set<string>();
+  if (!raw || typeof raw !== "object") return out;
+  for (const [key, v] of Object.entries(raw as Record<string, unknown>)) {
+    const m = DECLARED_RE.exec(key);
+    if (m && v) out.add(`${m[1]}:${m[2]}`);
+  }
+  return out;
+}
+const isDeclared = (declared: Set<string>, kind: "urssaf" | "tva", p: string, today: string) => {
+  if (declared.has(`${kind}:${p}`)) return true;
+  const deadline = periodDeadline(p);
+  return deadline < DECLARATIONS_FROM && deadline < today;
+};
+/** Déclaration URSSAF pas encore faite (« C'est déclaré » pas touché dans la page Compta). */
+export type DeclarationDue = { titre: string; ca: number; cotisations: number; dateLimite: string; enRetard: boolean };
 
 /** Résumé de la page Compta (mêmes chiffres que l'app). */
 export function comptaSummary(input: {
@@ -103,19 +135,32 @@ export function comptaSummary(input: {
     const rest = due - (paidBy.get(name) ?? 0);
     if (rest > PAYOUT_TOLERANCE_EUR) createurs += rest;
   }
-  const open = new Set<string>();
-  let urssaf = 0, tva = 0, openCA = 0;
+  // Par période : à mettre de côté tant que la déclaration n'est pas notée faite, même échue.
+  const declared = declaredOf(input.settings);
+  const byPeriod = new Map<string, { ca: number; social: number; vat: number }>();
   for (const l of lines) {
     if (!l.day || (!l.social && !l.vatDue)) continue;
     const p = periodOf(l.day, s.declaration);
-    if (periodDeadline(p) < input.today) continue;
-    open.add(p); urssaf += l.social; tva += l.vatDue; openCA += l.agencyCA;
+    const acc = byPeriod.get(p) ?? { ca: 0, social: 0, vat: 0 };
+    acc.ca += l.agencyCA; acc.social += l.social; acc.vat += l.vatDue;
+    byPeriod.set(p, acc);
+  }
+  const open = new Set<string>();
+  const declarations: DeclarationDue[] = [];
+  let urssaf = 0, tva = 0, openCA = 0;
+  for (const [p, acc] of [...byPeriod].sort(([a], [b]) => a.localeCompare(b))) {
+    if (acc.social > 0 && !isDeclared(declared, "urssaf", p, input.today)) {
+      const dateLimite = periodDeadline(p);
+      open.add(p); urssaf += acc.social; openCA += acc.ca;
+      declarations.push({ titre: urssafTitle(p), ca: cents(acc.ca), cotisations: cents(acc.social), dateLimite, enRetard: dateLimite < input.today });
+    }
+    if (acc.vat > 0 && !isDeclared(declared, "tva", p, input.today)) { open.add(p); tva += acc.vat; }
   }
   const caYear = cents(lines.reduce((a, l) => a + (l.day?.startsWith(input.today.slice(0, 4)) ? l.agencyCA : 0), 0));
   const solde = cents(encaisse - cents(verse));
   const aside = { createurs: cents(createurs), urssaf: cents(urssaf), tva: cents(tva) };
   return {
-    settings: s, rate: socialRate(s), encaisse, verse: cents(verse), solde, aside, openCA: cents(openCA), openPeriods: [...open].sort(), caYear,
+    settings: s, rate: socialRate(s), encaisse, verse: cents(verse), solde, aside, openCA: cents(openCA), openPeriods: [...open].sort(), caYear, declarations,
     dispo: cents(solde - aside.createurs - aside.urssaf - aside.tva), activity: ACTIVITIES[s.activity].label,
   };
 }

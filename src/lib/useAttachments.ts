@@ -2,9 +2,12 @@ import { useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { ATTACH_MAX_BYTES, readAttachment, type OutAttachment } from "@/lib/mailSend";
 
-/** Pièces jointes d'un mail en cours d'écriture (18 Mo au total). */
-export function useAttachments() {
-  const [files, setFiles] = useState<OutAttachment[]>([]);
+/**
+ * Pièces jointes d'un mail en cours d'écriture (18 Mo au total). `initial` : pièces déjà
+ * jointes à l'ouverture (brouillon gardé, PDF d'une facture).
+ */
+export function useAttachments(initial?: OutAttachment[] | (() => OutAttachment[])) {
+  const [files, setFiles] = useState<OutAttachment[]>(initial ?? []);
   const total = files.reduce((n, f) => n + f.size, 0);
 
   const add = async (list: FileList | null) => {

@@ -610,7 +610,8 @@ export function Debrief() {
   }
 
   // Adresse de la marque pour l'envoi du bilan : contact de la collab s'il a une adresse,
-  // sinon le contact du carnet de cette marque (le plus récemment contacté). "" sinon.
+  // sinon le contact du carnet de cette marque (le plus récemment contacté ; fiches de
+  // l'agence seulement, jamais un contact ajouté par un créateur). "" sinon.
   async function brandEmail(brand: string, collabId?: string): Promise<string> {
     const isMail = (v: unknown) => /^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(String(v ?? "").trim());
     if (collabId) {
@@ -620,7 +621,7 @@ export function Debrief() {
     }
     const b = brand.trim().replace(/[\\%_]/g, (m) => `\\${m}`);
     if (!b) return "";
-    const { data } = await supabase.from("contacts").select("email, last_contacted").ilike("brand", b).not("email", "is", null).order("last_contacted", { ascending: false, nullsFirst: false }).limit(5);
+    const { data } = await supabase.from("contacts").select("email, last_contacted").ilike("brand", b).is("creator", null).not("email", "is", null).order("last_contacted", { ascending: false, nullsFirst: false }).limit(5);
     return String(((data as { email: string }[] | null) ?? []).find((c) => isMail(c.email))?.email ?? "").trim().toLowerCase();
   }
 

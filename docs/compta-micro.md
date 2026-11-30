@@ -15,7 +15,7 @@ se valide avec un expert-comptable.
 
 - Taux : [service-public.gouv.fr, F36232](https://entreprendre.service-public.gouv.fr/vosdroits/F36232) (page « vérifiée le 1er janvier 2026 »).
 - Formation professionnelle : [service-public.gouv.fr, F23459](https://entreprendre.service-public.gouv.fr/vosdroits/F23459) : 0,1 % commerce, 0,3 % artisanat, 0,2 % libéral.
-- Déclaration et paiement chaque mois ou chaque trimestre, au plus tard à la fin du mois qui suit la période (l'app compte « à mettre de côté » les périodes dont cette date n'est pas passée).
+- Déclaration et paiement chaque mois ou chaque trimestre, au plus tard à la fin du mois qui suit la période (`periodDeadline` : 31 janvier pour le 4e trimestre, 30 avril pour le 1er). Voir « Déclarations » plus bas.
 
 **Catégorie de l'agence : à confirmer.** Une agence d'influence qui touche des commissions
 sur les contrats de ses talents fait de l'intermédiation ; selon la façon dont l'activité a été
@@ -62,12 +62,40 @@ aux marques » de la page Compta.
   payées par les créateurs, moins les versements aux créateurs (page Reversements). Solde
   théorique : les autres dépenses et rentrées de l'agence n'y sont pas.
 - **À mettre de côté** : part des créateurs pas encore versée ; cotisations des périodes pas
-  encore échues ; TVA encaissée sur ces périodes.
+  encore déclarées, même échues (un oubli reste à payer) ; TVA encaissée des périodes où elle
+  n'est pas encore déclarée.
 - **Vraiment disponible** = solde − à mettre de côté.
 - **Ce que je prends** (par collab) : commission HT, cotisations, net.
 - **Deux façons d'encaisser** par collab (fiche collab) : l'agence encaisse puis reverse, ou le
   créateur encaisse et l'agence lui facture sa commission (« Créer la facture » prépare la bonne).
   Défaut : le « mandat d'encaissement » du contrat de représentation du créateur, sinon l'agence.
+
+## Déclarations (« À déclarer », depuis le 30 novembre 2026)
+
+- La page Compta écrit chaque période en clair : « URSSAF du 4e trimestre 2026 : chiffre
+  d'affaires, cotisations, à déclarer avant le 31 janv. 2027 ». Le bouton « C'est déclaré »
+  apparaît une fois la période terminée ; il range `declared:urssaf:<période>` (date, prénom)
+  dans la clé d'argent `comptaSettings` (fondateurs, pas de SQL). « Annuler » reste possible
+  30 jours.
+- Une période ne sort plus de « À mettre de côté » parce que sa date limite est passée : seulement
+  par « C'est déclaré ». Échue sans déclaration, elle passe « En retard ».
+- **Anciennes périodes** : avant cette nouveauté, l'app supposait réglée toute période échue.
+  Celles dont la date limite est passée avant le 1er décembre 2026 (`DECLARATIONS_FROM`) restent
+  considérées comme déclarées : pas d'alerte sur un passé déjà réglé. Le 4e trimestre 2026 est
+  la première période à déclarer dans l'app.
+- **Accueil** : une ligne « Déclarer l'URSSAF du … » 7 jours avant la date limite, jusqu'à
+  « C'est déclaré » (fondateurs seulement), montant et date compris. Elle passe dans « Demain »
+  la veille, puis dans « Aujourd'hui » le dernier jour et tant qu'elle est en retard. Son
+  panneau a le même bouton « C'est déclaré » que la page Compta (pas de « C'est fait », qui
+  n'enregistrerait rien) ; « Annuler » reste dans la page Compta. L'outil `compta` du
+  connecteur (Alfred) liste les mêmes déclarations à faire.
+- **TVA** (agence assujettie seulement ; en franchise rien n'est compté) : montant par période et
+  « C'est déclaré » à part, mais **aucune date limite** : elle dépend du régime de TVA (CA3
+  mensuelle ou trimestrielle, CA12 annuelle avec acomptes), que l'app ne connaît pas. Pas de
+  rappel à l'Accueil pour la TVA.
+- **Pas modélisé** : la déclaration à zéro d'une période sans chiffre d'affaires (aucune ligne
+  ne s'affiche alors). Changer « Chaque mois / Chaque trimestre » change les périodes : une
+  déclaration notée sur l'ancien découpage ne compte plus.
 
 **Limite** : l'app ne connaît pas la date réelle des virements (pas de colonne « payée le ») ; une
 facture compte à sa date d'émission, sinon à son échéance.
