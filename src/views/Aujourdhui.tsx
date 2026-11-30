@@ -24,6 +24,7 @@ import { openCommandPalette } from "@/lib/commandPalette";
 import { useRestrictedViews } from "@/lib/restrictedViews";
 import { parseDueDate, rappelEcheanceEmail, relanceEmail, relanceMailto, type Reminders } from "@/lib/relance";
 import { recordReminder, useRelanceInvoices } from "@/lib/useRelanceInvoices";
+import { useComptaDeclarations } from "@/lib/useComptaDeclarations";
 import { writeTodoStatus } from "@/lib/todoStatus";
 import { useMailUnread } from "@/lib/useMailUnread";
 import { TONE_TEXT } from "@/lib/statusTone";
@@ -68,7 +69,7 @@ import {
   type TodayFilter,
   type TodayItem,
 } from "@/lib/aujourdhui";
-import { anticipationLine, buildAnticipation, collapseItems, contractTypeLabel, groupSteps, inDays } from "@/lib/anticipation";
+import { anticipationLine, buildAnticipation, collapseItems, contractTypeLabel, declarationDetail, groupSteps, inDays } from "@/lib/anticipation";
 import { explainItem } from "@/lib/todayExplain";
 import { ControleSection } from "@/components/controle-section";
 import { Tabs } from "@/components/ui/animated-tabs";
@@ -179,6 +180,8 @@ function primaryLabel(it: TodayItem): string {
       return "Ouvrir le roster";
     case "depot":
       return (it.depot?.ids.length ?? 0) > 1 ? "Voir dans Documents" : "Ouvrir le fichier";
+    case "declaration":
+      return "Ouvrir la compta";
   }
 }
 
@@ -315,6 +318,11 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
       ["Sur cette étape depuis", `${c.staleDays} j`],
     ];
     pill = <StatusPill tone="wait" size="md">Sans changement depuis {c.staleDays} j</StatusPill>;
+  } else if (it.declaration) {
+    const d = declarationDetail(it.declaration, it.daysLeft ?? 0);
+    eyebrow = d.eyebrow;
+    rows = d.rows;
+    pill = <StatusPill tone={d.pill.tone} size="md">{d.pill.text}</StatusPill>;
   } else if (it.kind === "stats") {
     const names = it.staleCreators ?? [];
     eyebrow = "Stats du mois";
@@ -483,6 +491,8 @@ export function Aujourdhui() {
   const creators = useCreators();
   const { data: app } = useAppState<AppState>();
   const { invoices } = useRelanceInvoices(money);
+  // Déclarations URSSAF à faire (mêmes chiffres que la page Compta), pour ceux qui voient Compta.
+  const declarations = useComptaDeclarations(money && !restricted.includes("compta"));
   const mails = useMailUnread();
 
   // Mêmes requêtes que To-do, Planning (agenda) et Aperçu (briefs).
@@ -633,10 +643,11 @@ export function Aujourdhui() {
         collabs,
         collabSteps: stepsByCollab,
         statsCreators,
+        declarations,
         snoozed,
         now,
       }),
-    [todos, events, briefs, money, invoices, contracts, collabs, stepsByCollab, statsCreators, snoozed, now],
+    [todos, events, briefs, money, invoices, contracts, collabs, stepsByCollab, statsCreators, declarations, snoozed, now],
   );
 
   // « À corriger » ne répète pas une collab déjà dans « Collabs à faire avancer ».
@@ -831,6 +842,7 @@ export function Aujourdhui() {
     if (it.kind === "todo") return void finishTodo(it);
     if (it.kind === "mails") return go("mails");
     if (it.kind === "brief") return go("briefs");
+    if (it.kind === "declaration") return go("compta");
     if (it.kind === "echeance" || it.kind === "contrat" || it.kind === "collab" || it.kind === "stats") return openSource(it);
     return go("planning");
   };
@@ -845,6 +857,7 @@ export function Aujourdhui() {
     }
     if (it.kind === "contrat") return go("echeances");
     if (it.kind === "stats") return go("roster");
+    if (it.kind === "declaration") return go("compta");
     if (it.kind === "collab" && it.collab) {
       requestIntent("collab:open", it.collab.id); // la page Collabs ouvre sa fiche
       return go("collabs");

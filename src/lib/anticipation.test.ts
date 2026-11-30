@@ -7,11 +7,14 @@ import {
   collapseItems,
   contractEnd,
   contractsToRenew,
+  declarationDetail,
   groupSteps,
   sectionFor,
   statsMissing,
   type AnticipationInput,
 } from "./anticipation";
+import type { PendingDeclaration } from "./compta";
+import { formatEuro } from "./money";
 
 // Mercredi 21 octobre 2026, 9 h 30 (heure locale) : « Cette semaine » = 23 au 28 oct.
 const NOW = new Date(2026, 9, 21, 9, 30);
@@ -263,5 +266,48 @@ describe("page", () => {
     expect(collapseItems(list, false)).toEqual({ shown: [1, 2, 3, 4, 5], hidden: 3 });
     expect(collapseItems(list, true)).toEqual({ shown: list, hidden: 0 });
     expect(collapseItems([1, 2, 3, 4, 5, 6], false)).toEqual({ shown: [1, 2, 3, 4, 5, 6], hidden: 0 });
+  });
+});
+
+describe("anticipation : déclaration URSSAF (page Compta)", () => {
+  // 4e trimestre 2026 pas encore déclaré : date limite 31 janvier 2027 (montants fictifs).
+  const t4 = (over: Partial<PendingDeclaration> = {}): PendingDeclaration => ({
+    kind: "urssaf", period: "2026-T4", title: "URSSAF du 4e trimestre 2026", deadline: "2027-01-31", daysLeft: 0, ended: true, late: false, ca: 1000, amount: 258, ...over,
+  });
+  const at = (y: number, m: number, d: number) => buildAnticipation({ ...base, declarations: [t4()], now: new Date(y, m - 1, d, 9) });
+
+  it("rien avant 7 jours de la date limite", () => {
+    expect(at(2027, 1, 23)).toEqual([]); // J-8
+  });
+  it("de J-7 à J-2 : « Cette semaine », avec le montant et la date", () => {
+    const [it] = at(2027, 1, 24); // J-7
+    expect(it).toMatchObject({ id: "decl:urssaf:2026-T4", kind: "declaration", section: "week", title: "Déclarer l'URSSAF du 4e trimestre 2026", sub: `${formatEuro(258)} de cotisations · ${formatEuro(1000)} de CA`, metaSub: "dans 7 j", metaTone: "wait", amount: 258, daysLeft: 7 });
+    expect(it.title.length).toBeLessThanOrEqual(45);
+  });
+  it("veille et jour J : « Demain », comme une facture qui arrive à échéance", () => {
+    expect(at(2027, 1, 30)[0]).toMatchObject({ section: "tomorrow", metaSub: "demain" });
+    expect(at(2027, 1, 31)[0]).toMatchObject({ section: "tomorrow", metaSub: "aujourd'hui" });
+  });
+  it("date passée sans « C'est déclaré » : reste, en retard, en tête", () => {
+    const items = buildAnticipation({ ...base, declarations: [t4({ late: true })], todos: [todo("a", "2027-02-04", { priority: "haute" })], now: new Date(2027, 1, 3, 9) });
+    expect(items[0]).toMatchObject({ kind: "declaration", section: "week", metaSub: "en retard de 3 j", metaTone: "late", daysLeft: -3 });
+    expect(items[0].declaration?.late).toBe(true);
+  });
+  it("TVA (date inconnue), Compta fermée ou ligne reportée : rien", () => {
+    const tva = t4({ kind: "tva", title: "TVA du 4e trimestre 2026", deadline: null, daysLeft: null });
+    expect(buildAnticipation({ ...base, declarations: [tva], now: new Date(2027, 0, 30, 9) })).toEqual([]);
+    expect(buildAnticipation({ ...base, declarations: null, now: new Date(2027, 0, 30, 9) })).toEqual([]);
+    expect(buildAnticipation({ ...base, declarations: [t4()], snoozed: { "decl:urssaf:2026-T4": "2027-01-31" }, now: new Date(2027, 0, 30, 9) })).toEqual([]);
+  });
+  it("filtre « Argent » et panneau de droite", () => {
+    const items = at(2027, 1, 28);
+    expect(filterItems(items, "argent")).toHaveLength(1);
+    expect(filterItems(items, "talents")).toHaveLength(0);
+    expect(declarationDetail(t4(), -2)).toEqual({
+      eyebrow: "Déclaration URSSAF",
+      rows: [["Période", "4e trimestre 2026"], ["Chiffre d'affaires", formatEuro(1000)], ["Date limite", expect.stringContaining("31 janv.")]],
+      pill: { tone: "late", text: "En retard de 2 j" },
+    });
+    expect(declarationDetail(t4(), 3).pill).toEqual({ tone: "wait", text: "À faire dans 3 j" });
   });
 });

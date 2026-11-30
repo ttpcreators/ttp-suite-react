@@ -4,6 +4,9 @@
  * ce que ça veut dire, puis quoi faire. Logique PURE, testée par todayExplain.test.ts.
  */
 
+import { fmtDay } from "./dates";
+import { formatEuro } from "./money";
+
 export type Explain = { meaning: string; action: string };
 
 /** Prénom lisible (« ROMANE LEFORT » → « Romane »). */
@@ -51,6 +54,7 @@ type ItemLike = {
   brief?: { brand?: string | null; creator?: string | null } | null;
   staleCreators?: string[];
   unread?: number;
+  declaration?: { title: string; deadline: string | null; ca: number; amount: number } | null;
 };
 
 /** Explication d'une ligne d'Aujourd'hui, ou null si la ligne parle d'elle-même (tâche, rendez-vous). */
@@ -93,6 +97,21 @@ export function explainItem(it: ItemLike): Explain | null {
         meaning: "Des mails non lus attendent dans les boîtes de l'agence.",
         action: "Ouvre Mails et traite-les.",
       };
+    case "declaration": {
+      const d = it.declaration;
+      if (!d) return null;
+      const date = d.deadline ? fmtDay(d.deadline) : "";
+      if ((it.daysLeft ?? 0) < 0) {
+        return {
+          meaning: `La date limite de la ${d.title} (${date}) est passée, et la déclaration n'est pas notée comme faite : les ${formatEuro(d.amount)} de cotisations restent à mettre de côté.`,
+          action: "Si c'est déjà fait, touche « C'est déclaré » dans la page Compta. Sinon, déclare et paie au plus vite sur le site de l'URSSAF.",
+        };
+      }
+      return {
+        meaning: `Le chiffre d'affaires de la période (${formatEuro(d.ca)}) est à déclarer à l'URSSAF, et les cotisations (${formatEuro(d.amount)}) à payer, avant le ${date}.`,
+        action: "Déclare et paie sur le site de l'URSSAF, puis touche « C'est déclaré » dans la page Compta.",
+      };
+    }
     default:
       return null;
   }
