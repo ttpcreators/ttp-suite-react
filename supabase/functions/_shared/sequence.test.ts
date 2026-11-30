@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aRelancer, adresseEnRebond, apresMail, apresMailVu, arreter, demarrerSequence, estReponseAuto, etapeFaite, etapesPour, jourParis, lireSequence, mailCompte, tacheVisio } from "./sequence.ts";
+import { aRelancer, adresseEnRebond, apresMail, apresMailVu, arreter, avancerParJournal, demarrerSequence, estReponseAuto, etapeFaite, etapesPour, jourParis, lireSequence, mailCompte, mailsDuJournal, tacheVisio } from "./sequence.ts";
 
 const NOW = new Date("2026-11-20T10:00:00Z");
 const tout = { linkedin: "https://linkedin.com/in/x", instagram: "@marque", phone: "+33600000000" };
@@ -93,6 +93,84 @@ describe("mail vu après coup (gmail-reconcile)", () => {
   it("sans date de mise à jour, seule la date prévue décide", () => {
     expect(mailCompte({ ...s, maj: "" }, ms("2026-11-24T10:00:00Z"))).toBe(true);
     expect(mailCompte({ ...s, maj: "" }, ms("2026-11-20T10:00:00Z"))).toBe(false);
+  });
+  it("J+5 parti en retard le 30/11, puis un second mail le même jour ou le lendemain : reste sur J+12, en cours", () => {
+    // Relève : la J+5 vue après coup (maj = l'heure du mail).
+    const j5 = apresMailVu(s, {}, ms("2026-11-30T09:00:00Z"))!;
+    expect(j5).toMatchObject({ faites: ["J0", "J+5"], etape: "J+12", prochaine: "2026-12-02", statut: "en_cours" });
+    for (const second of ["2026-11-30T09:30:00Z", "2026-11-30T17:00:00Z", "2026-12-01T10:00:00Z", "2026-12-01T22:30:00Z"]) {
+      expect(apresMailVu(j5, {}, ms(second))).toBeNull();
+    }
+    // Alfred : la J+5 envoyée en retard (maj posé juste après l'envoi), un autre mail part ensuite.
+    const alfred = apresMail(s, {}, new Date("2026-11-30T09:00:05Z"))!;
+    expect(apresMailVu(alfred, {}, ms("2026-11-30T09:30:00Z"))).toBeNull();
+    expect(apresMailVu(alfred, {}, ms("2026-12-01T10:00:00Z"))).toBeNull();
+    // La vraie J+12, deux jours plus tard, compte.
+    expect(apresMailVu(j5, {}, ms("2026-12-02T09:00:00Z"))).toMatchObject({ statut: "finie", faites: ["J0", "J+5", "J+12"] });
+  });
+  it("J+5 partie après la date de la J+12 : un second mail le même jour ne coche pas la J+12", () => {
+    const j5 = apresMailVu(s, {}, ms("2026-12-03T09:00:00Z"))!;
+    expect(j5).toMatchObject({ etape: "J+12", prochaine: "2026-12-02" });
+    expect(apresMailVu(j5, {}, ms("2026-12-03T10:00:00Z"))).toBeNull();
+    expect(apresMailVu(j5, {}, ms("2026-12-05T09:00:00Z"))).toMatchObject({ statut: "finie" });
+  });
+  it("après une ancienne étape LinkedIn notée à la main, la relance mail du lendemain compte (l'écart ne vaut qu'après une relance mail)", () => {
+    const vieille = { ...demarrerSequence({}, "2026-11-20", NOW), etape: "J+1", canal: "linkedin" as const, prochaine: "2026-11-21" };
+    const apresLinkedin = etapeFaite(vieille, {}, new Date("2026-11-24T16:00:00Z"))!; // J+5 mail le 25
+    expect(apresLinkedin).toMatchObject({ faites: ["J0", "J+1"], etape: "J+5" });
+    expect(mailCompte(apresLinkedin, ms("2026-11-25T09:00:00Z"))).toBe(true);
+  });
+});
+
+describe("journal de la fiche (relève et app, même règle)", () => {
+  const ms = (iso: string) => Date.parse(iso);
+  const s = demarrerSequence({}, "2026-11-20", NOW); // J+5 le 25, maj = NOW
+  const t = (id: string, date: string, extra: Record<string, unknown> = {}) => ({ id, date, canal: "email", kind: "relance", ...extra });
+
+  it("mails envoyés seulement, du plus ancien au plus récent : ni réponse reçue, ni autre canal, ni contact en copie", () => {
+    const journal = [
+      t("gm3", "2026-11-26T08:00:00Z"),
+      t("r1", "2026-11-25T12:00:00Z", { kind: "reponse" }),
+      t("w1", "2026-11-25T12:00:00Z", { canal: "whatsapp" }),
+      t("gm2", "2026-11-25T11:00:00Z", { cc: true }),
+      t("cl1", "2026-11-24"),
+      { id: "x", canal: "email", kind: "relance" },
+      null,
+    ];
+    expect(mailsDuJournal(journal)).toEqual([ms("2026-11-24"), ms("2026-11-26T08:00:00Z")]);
+    expect(mailsDuJournal(null)).toEqual([]);
+    expect(mailsDuJournal("abîmé")).toEqual([]);
+  });
+
+  it("une relance déjà notée (ancienne relève, app avant le déploiement, à la main) fait avancer au passage suivant", () => {
+    const journal = [t("gm0", "2026-11-20T09:59:00Z", { kind: "contact" }), t("gm1", "2026-11-25T10:00:00Z")];
+    expect(avancerParJournal(s, journal)).toMatchObject({ faites: ["J0", "J+5"], etape: "J+12", maj: "2026-11-25T10:00:00.000Z" });
+    expect(avancerParJournal(s, [t("cl1", "2026-11-25")])).toMatchObject({ faites: ["J0", "J+5"], etape: "J+12" });
+  });
+
+  it("rejouable : le passage suivant ne fait plus rien ; le premier mail seul ou un mail en copie non plus", () => {
+    const journal = [t("gm1", "2026-11-25T10:00:00Z")];
+    const s2 = avancerParJournal(s, journal)!;
+    expect(avancerParJournal(s2, journal)).toBeNull();
+    expect(avancerParJournal(s, [t("gm0", "2026-11-20T09:59:00Z", { kind: "contact" })])).toBeNull();
+    expect(avancerParJournal(s, [t("gm2", "2026-11-25T10:00:00Z", { cc: true })])).toBeNull();
+  });
+
+  it("J+5 et J+12 notées pendant que la relève ne suivait pas les séquences : les deux étapes, une fois chacune", () => {
+    const journal = [t("gm2", "2026-12-02T09:00:00Z"), t("gm1", "2026-11-25T10:00:00Z"), t("gm1b", "2026-11-25T10:20:00Z")];
+    expect(avancerParJournal(s, journal)).toMatchObject({ statut: "finie", faites: ["J0", "J+5", "J+12"] });
+  });
+
+  it("la même relance notée deux fois (relève et à la main) n'avance qu'une étape", () => {
+    const journal = [t("gm1", "2026-11-30T09:00:00Z"), t("cl1", "2026-11-30")];
+    expect(avancerParJournal(s, journal)).toMatchObject({ faites: ["J0", "J+5"], etape: "J+12", statut: "en_cours" });
+  });
+
+  it("déjà avancée par Alfred ou par « Fait » : rien", () => {
+    const alfred = apresMail(s, {}, new Date("2026-11-25T10:00:05Z"))!;
+    expect(avancerParJournal(alfred, [t("gm1", "2026-11-25T10:00:00Z"), t("seq1", "2026-11-25")])).toBeNull();
+    const fait = etapeFaite(s, {}, new Date("2026-11-27T08:00:00Z"))!;
+    expect(avancerParJournal(fait, [t("cl1", "2026-11-26")])).toBeNull();
   });
 });
 

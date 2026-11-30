@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { apresMail, arreter, demarrerSequence } from "../../supabase/functions/_shared/sequence.ts";
-import { etapeLabel, promptRelance, sequencesDuJour } from "./sequencesDuJour";
+import { apresMail, arreter, avancerParJournal, demarrerSequence } from "../../supabase/functions/_shared/sequence.ts";
+import { ATTENTE_RELEVE_MS, etapeLabel, faitPossible, promptRelance, sequencesDuJour } from "./sequencesDuJour";
 
 const NOW = new Date("2026-11-20T10:00:00Z");
 const s = demarrerSequence({}, "2026-11-20", NOW, "Léa Exemple"); // J+5 prévu le 25
@@ -39,6 +39,39 @@ describe("sequencesDuJour", () => {
       { id: "t2", date: "2026-11-25T08:30:00Z", canal: "whatsapp", kind: "relance" },
     ];
     expect(sequencesDuJour([{ id: "x", sequence: s, touches }], "2026-11-25")[0].partie).toBe(false);
+  });
+
+  it("un mail où la marque n'était qu'en copie ne compte pas ; un échange noté à la main, oui", () => {
+    const cc = [{ id: "gm2", date: "2026-11-25T09:00:00Z", canal: "email", kind: "relance", cc: true }];
+    expect(sequencesDuJour([{ id: "x", sequence: s, touches: cc }], "2026-11-25")[0]).toMatchObject({ partie: false, partieLe: null });
+    const main = [{ id: "cl1", date: "2026-11-25", canal: "email", kind: "relance" }];
+    expect(sequencesDuJour([{ id: "x", sequence: s, touches: main }], "2026-11-25")[0]).toMatchObject({ partie: true, partieLe: Date.parse("2026-11-25") });
+  });
+
+  it("même règle que la relève : une ligne « Envoyé » avance au passage suivant, une ligne à faire n'avance pas", () => {
+    const journaux = [
+      [],
+      [{ id: "gm0", date: "2026-11-20T09:59:00Z", canal: "email", kind: "contact" }],
+      [{ id: "gm1", date: "2026-11-25T09:00:00Z", canal: "email", kind: "relance" }],
+      [{ id: "gm1", date: "2026-11-23T09:00:00Z", canal: "email", kind: "relance" }],
+      [{ id: "gm1", date: "2026-11-21T09:00:00Z", canal: "email", kind: "relance" }],
+      [{ id: "gm2", date: "2026-11-25T09:00:00Z", canal: "email", kind: "relance", cc: true }],
+      [{ id: "r1", date: "2026-11-25T09:00:00Z", canal: "email", kind: "reponse" }],
+      [{ id: "cl1", date: "2026-11-24", canal: "email", kind: "relance" }],
+    ];
+    for (const touches of journaux) {
+      const [x] = sequencesDuJour([{ id: "x", sequence: s, touches }], "2026-11-25");
+      expect(avancerParJournal(s, touches) !== null).toBe(x.partie);
+    }
+  });
+});
+
+describe("Fait", () => {
+  const now = Date.parse("2026-11-25T12:00:00Z");
+  it("seulement sur une ligne « Envoyé » restée telle après un passage de la relève", () => {
+    expect(faitPossible({ partie: true, partieLe: now - ATTENTE_RELEVE_MS }, now)).toBe(true);
+    expect(faitPossible({ partie: true, partieLe: now - 10 * 60_000 }, now)).toBe(false);
+    expect(faitPossible({ partie: false, partieLe: null }, now)).toBe(false);
   });
 });
 

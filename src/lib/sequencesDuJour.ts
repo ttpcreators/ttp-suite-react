@@ -3,22 +3,32 @@
  * prospection (colonne `contacts.sequence`) dues aujourd'hui ou en retard, avec le créateur
  * proposé et la demande à Claude pour préparer le mail.
  *
- * Mêmes règles qu'Alfred : `aRelancer` (outil contacts_a_relancer) et `mailCompte` (relève
- * gmail-reconcile), importées de supabase/functions/_shared/sequence.ts, jamais recopiées.
- * Une relance déjà partie (mail noté par l'app ou par la relève, pas encore pris en compte par
- * la séquence) est marquée « partie » : la séquence avancera à la relève suivante.
+ * Mêmes règles qu'Alfred et que la relève : `aRelancer` (outil contacts_a_relancer),
+ * `mailsDuJournal` et `mailCompte` (relève gmail-reconcile, `avancerParJournal`), importées de
+ * supabase/functions/_shared/sequence.ts, jamais recopiées. Une relance déjà notée au journal
+ * de la fiche (par l'app à l'envoi, par la relève, ou à la main) est marquée « partie » : la
+ * relève, qui lit le même journal avec la même règle, fait avancer la séquence à son passage
+ * suivant. Si elle ne l'a pas fait après ATTENTE_RELEVE_MS (relève pas encore déployée, ou en
+ * panne), « Fait » l'avance à la main (src/lib/sequenceDb.ts).
  * Logique PURE, testée par sequencesDuJour.test.ts.
  */
-import { aRelancer, ETAPES, mailCompte, type Sequence } from "../../supabase/functions/_shared/sequence.ts";
-import { parseTouches } from "./touches";
+import { aRelancer, ETAPES, mailCompte, mailsDuJournal, type Sequence } from "../../supabase/functions/_shared/sequence.ts";
+
+/**
+ * La relève passe toutes les heures (à :12) : une relance notée depuis plus de 75 minutes a
+ * connu au moins un passage. Au-delà, une ligne restée « Envoyé » propose « Fait ».
+ */
+export const ATTENTE_RELEVE_MS = 75 * 60_000;
 
 export type RelanceDue<T> = {
   r: T;
   seq: Sequence;
   /** Jours de retard sur la date prévue (0 : aujourd'hui). */
   retard: number;
-  /** Un mail est déjà parti pour cette étape : la séquence avancera à la prochaine relève. */
+  /** Un mail est déjà noté pour cette étape : la séquence avancera à la prochaine relève. */
   partie: boolean;
+  /** Instant (ms) du premier mail noté qui compte pour l'étape, null si aucun. */
+  partieLe: number | null;
 };
 
 const joursEntre = (a: string, b: string) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 86_400_000);
@@ -29,11 +39,16 @@ export function sequencesDuJour<T extends { sequence?: unknown; email_check?: un
   aujourdhui: string,
 ): RelanceDue<T>[] {
   const dues = aRelancer(rows, aujourdhui, { canal: "email" }).map((x) => {
-    const partie = parseTouches(x.touches).some((t) => t.canal === "email" && t.kind !== "reponse" && mailCompte(x.seq, Date.parse(t.date)));
-    return { r: x as T, seq: x.seq, retard: Math.max(0, joursEntre(x.seq.prochaine!, aujourdhui)), partie };
+    const partieLe = mailsDuJournal(x.touches).find((ms) => mailCompte(x.seq, ms)) ?? null;
+    return { r: x as T, seq: x.seq, retard: Math.max(0, joursEntre(x.seq.prochaine!, aujourdhui)), partie: partieLe !== null, partieLe };
   });
   // Tri stable : l'ordre d'aRelancer (date prévue) est gardé à l'intérieur de chaque groupe.
   return [...dues.filter((d) => !d.partie), ...dues.filter((d) => d.partie)];
+}
+
+/** « Envoyé » depuis plus d'un passage de la relève : « Fait » avance la séquence à la main. */
+export function faitPossible(x: Pick<RelanceDue<unknown>, "partie" | "partieLe">, now: number): boolean {
+  return x.partie && x.partieLe !== null && now - x.partieLe >= ATTENTE_RELEVE_MS;
 }
 
 /** Nom court de l'étape : « Relance J+5 », « Dernière relance J+12 ». */

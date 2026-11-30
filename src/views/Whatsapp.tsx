@@ -26,7 +26,8 @@ import { HelpTip } from "@/components/ui/help-tip";
 import { haptic } from "@/lib/haptics";
 import { TONE_SOFT } from "@/lib/statusTone";
 import { claudeUrl } from "@/lib/mailThreadContext";
-import { etapeLabel, promptRelance, sequencesDuJour, type RelanceDue } from "@/lib/sequencesDuJour";
+import { etapeLabel, faitPossible, promptRelance, sequencesDuJour, type RelanceDue } from "@/lib/sequencesDuJour";
+import { marquerEtapeFaite } from "@/lib/sequenceDb";
 import { jourParis } from "../../supabase/functions/_shared/sequence.ts";
 import {
   parseTouches, sortTouches, lastTouch, needsRelance, nextKind, lastActivityMs,
@@ -84,6 +85,8 @@ export function WhatsappView() {
   const [composeFor, setComposeFor] = useState<Row | null>(null);
   const [view, setView] = useStickyState("a-contacter:file", ["all", "sequences", "relance", "jamais", "encours"] as const, "all");
   const [tagFilter, setTagFilter] = useState("__all__");
+  // « Fait » en cours d'écriture (id du contact) : un seul à la fois, pas de double clic.
+  const [faitEnCours, setFaitEnCours] = useState<string | null>(null);
   const { query } = useSearch();
   const live = useLiveKey();
 
@@ -180,7 +183,8 @@ export function WhatsappView() {
 
   // Séquences de prospection (J+5, J+12) dues aujourd'hui ou en retard : mêmes règles qu'Alfred
   // (src/lib/sequencesDuJour.ts). Sans la colonne `sequence`, la liste est vide et la file cachée.
-  const seqDues = sequencesDuJour(pool, jourParis(Date.now()));
+  const nowMs = Date.now();
+  const seqDues = sequencesDuJour(pool, jourParis(nowMs));
   const seqAFaire = seqDues.filter((x) => !x.partie).length;
   const showSeqTab = seqDues.length > 0 || view === "sequences";
 
@@ -304,6 +308,30 @@ export function WhatsappView() {
     toast("Demande ouverte dans Claude : le brouillon arrivera dans Gmail");
   };
 
+  // « Fait » : la relance notée n'a pas fait avancer la séquence après un passage de la relève
+  // (relève pas encore déployée, ou en panne). L'étape avance à la main, sans double avance :
+  // écriture seulement si la séquence n'a pas changé depuis sa lecture (src/lib/sequenceDb.ts).
+  const setSequence = (id: string, sequence: unknown) =>
+    setRows((prev) => (prev ? prev.map((r) => (r.id === id ? { ...r, sequence } : r)) : prev));
+  const fait = async (x: RelanceDue<Row>) => {
+    if (faitEnCours) return;
+    haptic("succes"); // avant le premier await (tic d'iOS dans le geste)
+    setFaitEnCours(x.r.id);
+    const res = await marquerEtapeFaite(x.r.id, x.r.sequence);
+    setFaitEnCours(null);
+    if (res.ok) {
+      setSequence(x.r.id, res.sequence);
+      const s = res.sequence;
+      toast(s.statut === "finie" || !s.prochaine ? "Séquence terminée" : `Séquence avancée : ${etapeLabel(s.etape)} le ${fmtDay(s.prochaine)}`);
+    } else if (res.raison === "change") {
+      if (res.sequence !== undefined) setSequence(x.r.id, res.sequence);
+      toast("Séquence déjà à jour");
+    } else {
+      haptic("erreur");
+      toast("Erreur, réessaie");
+    }
+  };
+
   const SequenceRow = ({ x }: { x: RelanceDue<Row> }) => (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 transition-colors hover:bg-rowhover sm:flex-nowrap sm:gap-y-0">
       <MailAvatar
@@ -327,7 +355,20 @@ export function WhatsappView() {
       </div>
       <div className="flex w-full items-center gap-1.5 pl-12 sm:w-auto sm:shrink-0 sm:justify-end sm:pl-0">
         {x.partie ? (
-          <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-medium", TONE_SOFT.progress)}>Envoyé</span>
+          <>
+            <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-medium", TONE_SOFT.progress)}>Envoyé</span>
+            {faitPossible(x, nowMs) && (
+              <button
+                type="button"
+                onClick={() => void fait(x)}
+                disabled={faitEnCours !== null}
+                title="La relance est partie : passer la séquence à l'étape suivante"
+                className="inline-flex h-11 items-center gap-1.5 rounded-full border border-border px-4 text-[13px] font-semibold text-foreground transition-colors hover:bg-rowhover disabled:opacity-50 lg:h-9"
+              >
+                <Check className="h-4 w-4" /> Fait
+              </button>
+            )}
+          </>
         ) : (
           <>
             <button
@@ -461,7 +502,7 @@ export function WhatsappView() {
             <HelpTip title="Séquences du jour">
               <p>Les relances J+5 et J+12 des séquences de prospection prévues aujourd'hui ou en retard, avec le créateur proposé.</p>
               <p>« Préparer » demande à Claude d'écrire la relance en brouillon dans le fil du premier mail. Rien n'est envoyé.</p>
-              <p>Un mail parti à la marque, depuis l'app ou depuis Gmail, fait avancer sa séquence à la relève suivante (toutes les heures). En attendant, il est marqué « Envoyé ».</p>
+              <p>Une relance partie à la marque (depuis l'app, depuis Gmail, ou notée à la main dans sa fiche) fait avancer sa séquence à la relève suivante, toutes les heures. En attendant, elle est marquée « Envoyé ». Si elle le reste, « Fait » avance la séquence à la main.</p>
             </HelpTip>
           </div>
           {seqDues.length === 0 ? (

@@ -127,11 +127,15 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
   const [mail, setMail] = useState<{ key: string; to: string; subject: string; body: string } | null>(null);
   // Contacts des marques (fiche Contacts) : lien contact_id, sinon même nom de marque. Leur
   // journal (touches, last_contacted) donne le dernier échange noté avec la marque.
-  const [brandContacts, setBrandContacts] = useState<ContactRow[]>([]);
+  // null tant qu'ils ne sont pas lus avec succès (chargement, ou lecture ratée) : le badge
+  // « Immobile », le compteur, l'ordre « anciennes » et « Clientes qui dorment » restent alors
+  // cachés, plutôt que calculés sans les échanges (faux « immobiles »).
+  const [brandContacts, setBrandContacts] = useState<ContactRow[] | null>(null);
+  const contactsLus = brandContacts ?? [];
   useEffect(() => {
     let alive = true;
-    void supabase.from("contacts").select("id, brand, person, email, touches, last_contacted").then(({ data }) => {
-      if (alive && data) setBrandContacts(data as ContactRow[]);
+    void supabase.from("contacts").select("id, brand, person, email, touches, last_contacted").then(({ data, error }) => {
+      if (alive && !error && data) setBrandContacts(data as ContactRow[]);
     });
     return () => {
       alive = false;
@@ -291,11 +295,14 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
   const showError = error && !rows?.length;
 
   // Dernier mouvement de chaque marque (échange noté ou changement de la ligne) et pistes
-  // ouvertes immobiles depuis IMMOBILE_JOURS (src/lib/prospectMouvement.ts).
+  // ouvertes immobiles depuis IMMOBILE_JOURS (src/lib/prospectMouvement.ts). Seulement une fois
+  // les contacts lus : sans leurs échanges, une marque relancée hier paraîtrait immobile.
   const nowMs = Date.now();
-  const mouvementOf = (r: Row) => dernierMouvement(r, brandContacts);
-  const immobileOf = (r: Row) => joursImmobile(r, brandContacts, nowMs);
-  const immobiles = rows ? rows.filter((r) => immobileOf(r) !== null).length : 0;
+  const mouvementOf = (r: Row) => (brandContacts ? dernierMouvement(r, brandContacts) : null);
+  const immobileOf = (r: Row) => (brandContacts ? joursImmobile(r, brandContacts, nowMs) : null);
+  const immobiles = rows && brandContacts ? rows.filter((r) => immobileOf(r) !== null).length : 0;
+  // Ordre « les plus anciennes d'abord » : seulement avec les contacts (sinon celui du pipeline).
+  const ordreEff = brandContacts ? ordre : "pipeline";
 
   const header = (
     <PageHeaderRow>
@@ -395,7 +402,9 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
   // toute étape hors liste (pour les chips de filtre).
   const presentStages = new Set(rows.map((row) => stageKey(row.stage)));
   // Clientes qui dorment : la liste d'Alfred (marques_dormantes), onglet affiché s'il y en a.
-  const dormantes: MarqueDormante[] = collabsLite ? clientesQuiDorment(collabsLite, rows, brandContacts, todayParis()) : [];
+  // Contacts et collabs lus tous les deux : sans le journal des contacts, la règle « échange noté
+  // depuis moins de 30 jours » ne s'appliquerait pas.
+  const dormantes: MarqueDormante[] = collabsLite && brandContacts ? clientesQuiDorment(collabsLite, rows, brandContacts, todayParis()) : [];
   const stageChips = [
     "Tous",
     ...STAGE_ORDER.filter((s) => presentStages.has(s)),
@@ -429,18 +438,21 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
   const toolbar = (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
       {stageTabs}
-      <FilterPanel
-        activeCount={ordre === "anciennes" ? 1 : 0}
-        onClear={() => setOrdre("pipeline")}
-        groups={[{
-          id: "ordre",
-          label: "Ordre",
-          value: ordre,
-          onChange: (v) => setOrdre(v === "anciennes" ? "anciennes" : "pipeline"),
-          options: [{ value: "pipeline", label: "Pipeline" }, { value: "anciennes", label: "Les plus anciennes d'abord" }],
-        }]}
-        right={layoutTabs}
-      />
+      {/* Filtre d'ordre seulement une fois les contacts lus (dernier échange noté connu). */}
+      {!brandContacts ? layoutTabs : (
+        <FilterPanel
+          activeCount={ordre === "anciennes" ? 1 : 0}
+          onClear={() => setOrdre("pipeline")}
+          groups={[{
+            id: "ordre",
+            label: "Ordre",
+            value: ordre,
+            onChange: (v) => setOrdre(v === "anciennes" ? "anciennes" : "pipeline"),
+            options: [{ value: "pipeline", label: "Pipeline" }, { value: "anciennes", label: "Les plus anciennes d'abord" }],
+          }]}
+          right={layoutTabs}
+        />
+      )}
     </div>
   );
 
@@ -450,7 +462,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
       (effStage === "Tous" || stageKey(row.stage) === effStage),
   );
   // « Les plus anciennes d'abord » : dernier mouvement le plus ancien en tête de chaque étape.
-  const filtered = ordre === "anciennes" ? plusAnciennesDabord(matched, (r) => mouvementOf(r)?.date) : matched;
+  const filtered = ordreEff === "anciennes" ? plusAnciennesDabord(matched, (r) => mouvementOf(r)?.date) : matched;
 
   if (!dormantMode && query.trim() && filtered.length === 0) {
     return (
@@ -488,14 +500,14 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
   // (adresse ou prénom) parmi les contacts de la marque, sinon un contact de la marque
   // (audit du 2 nov., n° 42 : la personne nommée chez la marque, pas l'adresse générique press@).
   const contactOf = (r: Row) => {
-    const byId = r.contact_id ? brandContacts.find((c) => c.id === r.contact_id) : undefined;
+    const byId = r.contact_id ? contactsLus.find((c) => c.id === r.contact_id) : undefined;
     if (byId) return byId;
     const said = (r.contact ?? "").trim().toLowerCase();
     if (said) {
-      const exact = brandContacts.find((c) => (c.email ?? "").toLowerCase() === said);
+      const exact = contactsLus.find((c) => (c.email ?? "").toLowerCase() === said);
       if (exact) return exact;
     }
-    const same = brandContacts.filter((c) => (c.brand ?? "").trim().toLowerCase() === r.brand.trim().toLowerCase() && c.email);
+    const same = contactsLus.filter((c) => (c.brand ?? "").trim().toLowerCase() === r.brand.trim().toLowerCase() && c.email);
     const named = said && !said.includes("@") ? same.find((c) => (c.person ?? "").toLowerCase().split(/\s+/).includes(said.split(/\s+/)[0])) : undefined;
     return named ?? same.find((c) => c.person && c.person !== "—") ?? same[0];
   };
@@ -532,10 +544,10 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
   // « Clientes qui dorment » : la liste d'Alfred, avec « Écrire » au contact de la marque.
   if (dormantMode) {
     const visibles = dormantes.filter((d) => matchQuery(query, d.marque, ...d.createurs));
-    const liste = ordre === "anciennes" ? [...visibles].sort((a, b) => a.derniere.localeCompare(b.derniere)) : visibles;
+    const liste = ordreEff === "anciennes" ? [...visibles].sort((a, b) => a.derniere.localeCompare(b.derniere)) : visibles;
     const contactDeMarque = (marque: string) => {
       const k = cleMarque(marque);
-      const same = brandContacts.filter((c) => c.email && cleMarque(c.brand) === k);
+      const same = contactsLus.filter((c) => c.email && cleMarque(c.brand) === k);
       return same.find((c) => c.person && c.person !== "—") ?? same[0];
     };
     return (
@@ -639,13 +651,14 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                   ["Proposition", sel.proposal ? `${priceRange(sel.proposal.min, sel.proposal.max)} · cible ${formatEuro(sel.proposal.target)}` : sel.value && sel.value !== "—" ? sel.value : "—"],
                   ["Contact", ct ? [ct.person, ct.email].filter(Boolean).join(" · ") || "—" : sel.contact || "—"],
                   ["Proposée le", sel.proposal?.at ? fmtDay(sel.proposal.at) : "—"],
-                  ["Dernier mouvement", (() => {
+                  // Ligne affichée une fois les contacts lus (sinon la date ignorerait les échanges).
+                  ...(brandContacts ? [["Dernier mouvement", (() => {
                     // Le libellé dit ce que date la ligne : un échange noté, ou seulement la fiche modifiée.
                     const m = mouvementOf(sel);
                     if (!m) return "—";
                     const txt = `${quelMouvement(m)} le ${fmtDay(m.date)} · ${fmtAgoSince(m.date, nowMs)}`;
                     return immobileOf(sel) !== null ? <span className={TONE_TEXT.wait}>{txt}</span> : txt;
-                  })()],
+                  })()] as [string, ReactNode]] : []),
                 ];
                 return (
                   <div className="flex flex-col gap-4 rounded-[22px] bg-surface p-4 sm:p-5">

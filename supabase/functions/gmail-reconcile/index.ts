@@ -7,14 +7,19 @@
 //   • contacts.last_contacted (si plus récent) ;
 //   • contacts.touches : une entrée {canal:"email", kind:contact|relance}
 //     par mail, id = "gm<messageId>" → naturellement dédoublonné, un même
-//     mail ne sera jamais compté deux fois même si le cron rejoue ;
-//   • contacts.sequence (depuis le 30/11/2026) : un mail parti à un contact en
-//     séquence de prospection (destinataire direct, champ À) fait avancer son
-//     étape J+5 ou J+12, depuis l'app comme depuis Gmail. Une seule fois : les
-//     envois d'Alfred ont déjà fait avancer la séquence (suiviApresEnvoi de
-//     ttp-mcp/prospection.ts) et la règle `apresMailVu` (_shared/sequence.ts)
-//     le voit à la date `maj` ; l'écriture n'a lieu que si personne n'a changé
-//     la séquence depuis sa lecture. Colonne absente : la relève continue sans.
+//     mail ne sera jamais compté deux fois même si le cron rejoue ; `cc: true`
+//     quand le contact n'était qu'en copie (champ Cc, pas À) ;
+//   • contacts.sequence (depuis le 30/11/2026) : à CHAQUE passage, chaque fiche
+//     en séquence de prospection par mail avance d'après son journal
+//     (`avancerParJournal` de _shared/sequence.ts) : une relance notée, par cette
+//     relève, par l'app à l'envoi ou à la main, fait avancer l'étape J+5 ou J+12,
+//     même si le mail a été lu avant (ancienne version de la relève, déployée
+//     après la fusion). C'est la règle de l'app (« Envoyé » dans Séquences du
+//     jour) : une ligne « Envoyé » avance toujours au passage suivant. Une seule
+//     fois : un mail plus ancien que `maj` (Alfred, « Fait », passage précédent)
+//     ne compte plus, et l'écriture n'a lieu que si personne n'a changé la
+//     séquence depuis sa lecture. Indépendant des curseurs ; colonne absente :
+//     la relève continue sans.
 // Résultat : les statuts de la page WhatsApp et les filtres « À relancer »
 // avancent sans que Marc ouvre quoi que ce soit.
 //
@@ -28,7 +33,7 @@
 import { getServiceClient, getAccessToken, corsHeaders, timingSafeEqualStr } from "../_shared/google.ts";
 import { boxToken, talentAddress } from "../_shared/gmailBox.ts";
 import { gfetch, mapPool } from "../_shared/gfetch.ts";
-import { apresMailVu, lireSequence, type Sequence } from "../_shared/sequence.ts";
+import { avancerParJournal, lireSequence } from "../_shared/sequence.ts";
 
 const CRON_SECRET = Deno.env.get("CRON_SECRET") ?? "";
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
@@ -36,7 +41,7 @@ const MAX_PAGES = 10; // 1 000 mails envoyés max par passage et par boîte
 type Sb = ReturnType<typeof getServiceClient>;
 type Header = { name: string; value: string };
 
-type Touch = { id: string; date: string; canal: string; kind: string; note?: string };
+type Touch = { id: string; date: string; canal: string; kind: string; note?: string; cc?: boolean };
 
 async function authorized(req: Request, sb: Sb): Promise<boolean> {
   const authz = req.headers.get("Authorization") ?? "";
@@ -90,6 +95,45 @@ function parseEmails(header: string): string[] {
   return [...out];
 }
 
+/** Colonne `contacts.sequence` absente (SQL 2026-11-20-sequences-contacts pas lancé). */
+const colSequenceAbsente = (e: { code?: string; message?: string } | null) =>
+  !!e && (e.code === "42703" || e.code === "PGRST204" || /column .*sequence|sequence.* (does not exist|schema cache)/i.test(e.message ?? ""));
+
+/**
+ * Séquences de prospection : chaque fiche en séquence par mail avance d'après son journal
+ * (avancerParJournal, même règle que l'app), lu au début de ce passage. Rejouable, indépendant des
+ * curseurs : une écriture ratée est reprise au passage suivant. Écrite seulement si la séquence
+ * n'a pas changé depuis sa lecture (Alfred, la file d'envoi, « Fait » dans l'app, une réponse lue
+ * par gmail-poll) : jamais de double avance. Renvoie le nombre de séquences avancées, ou null
+ * (colonne absente ou lecture impossible).
+ */
+async function avancerSequences(sb: Sb): Promise<number | null> {
+  type Fiche = { id: string; touches: unknown; sequence: unknown };
+  const fiches: Fiche[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb.from("contacts").select("id,touches,sequence")
+      .eq("sequence->>statut", "en_cours").eq("sequence->>canal", "email").order("id").range(from, from + 999);
+    if (error) {
+      if (!colSequenceAbsente(error)) console.error("gmail-reconcile sequences", error.message);
+      return null;
+    }
+    fiches.push(...((data ?? []) as Fiche[]));
+    if (!data || data.length < 1000) break;
+  }
+  let avancees = 0;
+  for (const f of fiches) {
+    const seq = lireSequence(f.sequence);
+    const next = seq ? avancerParJournal(seq, f.touches) : null;
+    if (!next) continue;
+    const majLue = (f.sequence as { maj?: unknown } | null)?.maj;
+    const maj = sb.from("contacts").update({ sequence: next }).eq("id", f.id);
+    const { data, error } = await (typeof majLue === "string" ? maj.eq("sequence->>maj", majLue) : maj.is("sequence->>maj", null)).select("id");
+    if (error) console.error("gmail-reconcile sequence", error.message);
+    else if (data?.length) avancees++;
+  }
+  return avancees;
+}
+
 Deno.serve(async (req: Request) => {
   const cors = corsHeaders(req.headers.get("Origin"));
   const jsonRes = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
@@ -98,7 +142,8 @@ Deno.serve(async (req: Request) => {
   const sb = getServiceClient();
   if (!(await authorized(req, sb))) return jsonRes({ error: "unauthorized" }, 401);
 
-  // `to` : À et Cc (touches) ; `direct` : le champ À seul (séquences, comme suiviApresEnvoi).
+  // `to` : À et Cc (touches) ; `direct` : le champ À seul (un contact seulement en copie est
+  // noté `cc: true` et ne fait pas avancer sa séquence, comme suiviApresEnvoi).
   type Sent = { id: string; ts: number; to: string[]; direct: string[] };
   type Scan = { sent: Sent[]; complete: boolean };
 
@@ -194,7 +239,7 @@ Deno.serve(async (req: Request) => {
     } catch { /* compte de service indisponible : partnerships@ seul */ }
   }
 
-  if (!scanned) return jsonRes({ ok: true, skipped: "aucune_boite" });
+  if (!scanned) return jsonRes({ ok: true, skipped: "aucune_boite", sequences: await avancerSequences(sb) });
   sent.sort((a, b) => a.ts - b.ts);
 
   // Carnet : tous les contacts avec email, indexés par adresse. Lecture ratée = on s'arrête
@@ -225,82 +270,42 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  // Séquences de prospection (SQL 2026-11-20-sequences-contacts) : colonne lue si elle existe.
-  // Absente (SQL pas lancé) : la relève note les touches comme avant, sans séquence.
-  type Fiche = { touches: unknown; last_contacted: string | null; sequence?: unknown };
-  const colSequenceAbsente = (e: { code?: string; message?: string } | null) =>
-    !!e && (e.code === "42703" || e.code === "PGRST204" || /column .*sequence|sequence.* (does not exist|schema cache)/i.test(e.message ?? ""));
-  let avecSequence = true;
-  async function lireFiche(id: string) {
-    if (avecSequence) {
-      const r = await sb.from("contacts").select("touches,last_contacted,sequence").eq("id", id).maybeSingle<Fiche>();
-      if (!colSequenceAbsente(r.error)) return r;
-      avecSequence = false;
-    }
-    return await sb.from("contacts").select("touches,last_contacted").eq("id", id).maybeSingle<Fiche>();
-  }
-
   let updated = 0;
   let touchesAdded = 0;
-  let sequences = 0;
   let allSaved = true;
   for (const [contactId, hits] of perContact) {
     // Relit la fiche JUSTE avant d'écrire : une touche ajoutée entre-temps (app, autre
     // passage, DM Instagram) n'est pas écrasée.
-    const { data: row, error: re } = await lireFiche(contactId);
+    const { data: row, error: re } = await sb.from("contacts").select("touches,last_contacted").eq("id", contactId).maybeSingle<{ touches: unknown; last_contacted: string | null }>();
     if (re || !row) {
       if (re) allSaved = false;
       continue;
     }
-    hits.sort((a, b) => a.ts - b.ts);
     const existing: Touch[] = Array.isArray(row.touches) ? (row.touches as Touch[]) : [];
     const known = new Set(existing.map((t) => t.id));
     let hasActivity = existing.length > 0 || !!row.last_contacted;
     const additions: Touch[] = [];
-    for (const h of hits) {
+    for (const h of hits.sort((a, b) => a.ts - b.ts)) {
       const tid = `gm${h.id}`;
-      if (known.has(tid)) continue; // déjà journalisé (rejeu du cron)
-      additions.push({ id: tid, date: new Date(h.ts).toISOString(), canal: "email", kind: hasActivity ? "relance" : "contact" });
+      if (known.has(tid)) continue; // déjà journalisé (rejeu du cron, ou par l'app à l'envoi)
+      const cc = !h.direct.some((a) => byEmail.get(a) === contactId);
+      additions.push({ id: tid, date: new Date(h.ts).toISOString(), canal: "email", kind: hasActivity ? "relance" : "contact", ...(cc ? { cc: true } : {}) });
       known.add(tid);
       hasActivity = true;
     }
-
-    // Séquence : chaque mail où le contact est destinataire direct, du plus ancien au plus
-    // récent, y compris ceux déjà notés par l'app (touche « gm<id> » posée à l'envoi). La règle
-    // apresMailVu refuse un mail déjà pris en compte (Alfred, passage précédent) : idempotent.
-    const seqLue = avecSequence ? lireSequence(row.sequence) : null;
-    let seq: Sequence | null = seqLue;
-    for (const h of hits) {
-      if (!seq || !h.direct.some((a) => byEmail.get(a) === contactId)) continue;
-      seq = apresMailVu(seq, {}, h.ts) ?? seq;
+    if (!additions.length) continue;
+    const nextTouches = [...additions.reverse(), ...existing]; // plus récent d'abord
+    const newestMs = Math.max(...hits.map((h) => h.ts));
+    const patch: Record<string, unknown> = { touches: nextTouches };
+    if (!row.last_contacted || newestMs > new Date(row.last_contacted).getTime())
+      patch.last_contacted = new Date(newestMs).toISOString();
+    const { error } = await sb.from("contacts").update(patch).eq("id", contactId);
+    if (error) {
+      allSaved = false;
+      continue;
     }
-
-    if (additions.length) {
-      const nextTouches = [...additions.reverse(), ...existing]; // plus récent d'abord
-      const newestMs = Math.max(...hits.map((h) => h.ts));
-      const patch: Record<string, unknown> = { touches: nextTouches };
-      if (!row.last_contacted || newestMs > new Date(row.last_contacted).getTime())
-        patch.last_contacted = new Date(newestMs).toISOString();
-      const { error } = await sb.from("contacts").update(patch).eq("id", contactId);
-      if (error) {
-        allSaved = false; // la séquence attend le passage suivant, qui relira ces mails
-        continue;
-      }
-      updated++;
-      touchesAdded += additions.length;
-    }
-
-    if (seq && seqLue && seq !== seqLue) {
-      // Écrite seulement si personne ne l'a changée depuis la lecture (Alfred, la file
-      // d'envoi, une réponse lue par gmail-poll) : sinon on la laisse, jamais de double avance.
-      const majLue = (row.sequence as { maj?: unknown } | null)?.maj;
-      const maj = sb.from("contacts").update({ sequence: seq }).eq("id", contactId);
-      const { data: ecrites, error } = await (typeof majLue === "string" ? maj.eq("sequence->>maj", majLue) : maj.is("sequence->>maj", null)).select("id");
-      if (error) {
-        console.error("gmail-reconcile sequence", error.message);
-        allSaved = false;
-      } else if (ecrites?.length) sequences++;
-    }
+    updated++;
+    touchesAdded += additions.length;
   }
 
   // Curseurs avancés seulement si tout est enregistré : sinon le prochain passage relit.
@@ -309,5 +314,7 @@ Deno.serve(async (req: Request) => {
     for (const c of cursors) nextState[c.key] = c.value;
     await saveStateKey(sb, "gmailReconcileState", nextState);
   }
+  // Séquences : d'après le journal des fiches, touches de ce passage comprises.
+  const sequences = await avancerSequences(sb);
   return jsonRes({ ok: true, mails: sent.length, contacts: updated, touches: touchesAdded, sequences, complete: allSaved && cursors.length === scanned });
 });
