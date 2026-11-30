@@ -1024,7 +1024,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
 
           <InlineForm open={formOpen} title={editId ? K.editTitle : K.newTitle} onClose={() => setFormOpen(false)} onSubmit={submit} submitLabel={editId ? "Enregistrer" : "Ajouter"}>
             <TextField label="Nom" value={fName} onChange={setFName} placeholder={K.namePh} className="min-w-[200px] flex-[2]" />
-            <TextField label="Compte Instagram ou YouTube" value={fHandle} onChange={setFHandle} placeholder={K.handlePh} className="min-w-[150px] flex-1" />
+            <TextField label="Compte Instagram ou YouTube" value={fHandle} onChange={setFHandle} placeholder={K.handlePh} className="min-w-[150px] flex-1" keyboard="handle" />
             <TextField label="Email" value={fEmail} onChange={setFEmail} type="email" placeholder={K.emailPh} className="min-w-[180px] flex-1" />
             <div className="flex min-w-full flex-col gap-1">
               <span className="text-[12px] font-medium text-muted-foreground">{K.catLabel} <span className="font-normal text-faint">(vide : l'app la devine via Instagram)</span></span>

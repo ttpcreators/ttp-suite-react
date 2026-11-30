@@ -3,6 +3,7 @@ import { Spin } from "@/components/ui/loader";
 import { Binoculars, Check, ExternalLink, Plus, RefreshCw, Trash2, TrendingDown, TrendingUp, Minus, Wallet, Users } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { cn, initials } from "@/lib/utils";
+import { keyboardProps } from "@/lib/inputKeyboard";
 import { toast } from "@/components/ui/toast";
 import { HelpTip } from "@/components/ui/help-tip";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
@@ -194,6 +195,7 @@ export function RivalWatch() {
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && input.trim() && void follow(input)}
             placeholder="@ d'une agence concurrente (ou lien Instagram)"
+            {...keyboardProps("handle")}
             className={cn(IN, "min-w-0 flex-1")}
           />
           <button type="button" disabled={adding || !input.trim()} onClick={() => void follow(input)} className="flex h-10 items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50">
