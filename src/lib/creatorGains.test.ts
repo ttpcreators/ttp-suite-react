@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gainsSummary, invoiceNet, invoiceTone, partyBrand, realGains, type GainInvoice } from "./creatorGains";
+import { derniereFacture, gainsSummary, invoiceNet, invoiceTone, partyBrand, realGains, type GainInvoice } from "./creatorGains";
 
 const NOW = new Date(2026, 9, 20, 9, 30);
 const inv = (over: Partial<GainInvoice>): GainInvoice => ({ ref: "F1", party: "JNPR", amount: "100", date: null, status: "attente", ...over });
@@ -143,5 +143,67 @@ describe("factures sans reversement (audit 2026-11-22)", () => {
     expect(g.owed).toBe(800);
     expect(g.coming).toBe(800);
     expect(g.lines.map((l) => l.key)).toEqual(["owed"]);
+  });
+});
+
+describe("« Dernière facture » de l'Accueil (facture de l'agence à la marque)", () => {
+  // Noms et montants fictifs.
+  const last = (over: Partial<GainInvoice> = {}): GainInvoice => ({ ref: "F-0042", party: "Marque Test x Léa", amount: "1000", date: "2026-12-12", status: "attente", ...over });
+
+  it("affiche la marque seule et la part nette du créateur, comme « Tu vas toucher »", () => {
+    const d = derniereFacture({ invoices: [last(), last({ ref: "F-0041", party: "Autre" })], creatorName: "LEA TEST", ratePct: 20 });
+    expect(d?.brand).toBe("Marque Test");
+    expect(d?.part).toBe(800);
+    expect(d?.inv.ref).toBe("F-0042");
+  });
+
+  it("prend le détail exact de creator-report quand il est lu (taux de la facture)", () => {
+    const d = derniereFacture({
+      invoices: [last()],
+      creatorName: "Léa Test",
+      ratePct: 20,
+      money: {
+        invoices: [{ id: "i1", ref: "F-0042", party: "Marque Test x Léa", amount: "1200", date: null, status: "attente" }],
+        details: { i1: { items: [{ id: "a", label: "Reel", qty: 1, unit: 1000 }], franchise: false, vatRate: 20, commissionRate: 25 } },
+      },
+    });
+    expect(d?.part).toBe(750);
+  });
+
+  it("pas de part pour une facture sans reversement par l'agence (commission, la marque paie le créateur)", () => {
+    const d = derniereFacture({
+      invoices: [last()],
+      creatorName: "Léa Test",
+      ratePct: 20,
+      money: { invoices: [{ id: "i1", ref: "F-0042", party: "Marque Test", amount: "1000", date: null, status: "attente" }], details: {}, noPayout: ["i1"] },
+    });
+    expect(d?.brand).toBe("Marque Test");
+    expect(d?.part).toBeNull();
+  });
+
+  it("sans référence connue de creator-report : le taux de sa fiche ; montant illisible : pas de part", () => {
+    const money = { invoices: [{ id: "i9", ref: "AUTRE", party: "X", amount: "50", date: null, status: "payee" }], details: {} };
+    expect(derniereFacture({ invoices: [last()], creatorName: "Léa", ratePct: 20, money })?.part).toBe(800);
+    expect(derniereFacture({ invoices: [last({ ref: null })], creatorName: "Léa", ratePct: 20, money })?.part).toBe(800);
+    expect(derniereFacture({ invoices: [last({ amount: "à définir" })], creatorName: "Léa", ratePct: 20 })?.part).toBeNull();
+  });
+
+  it("pas de part pour une facture annulée : elle ne sera jamais payée (marque et pastille gardées)", () => {
+    const d = derniereFacture({ invoices: [last({ status: "annulee" }), last({ ref: "F-0041" })], creatorName: "Léa Test", ratePct: 20 });
+    expect(d?.inv.ref).toBe("F-0042");
+    expect(d?.brand).toBe("Marque Test");
+    expect(d?.part).toBeNull();
+    // Même avec le détail de creator-report, qui sait qu'elle est annulée.
+    const lue = derniereFacture({
+      invoices: [last()],
+      creatorName: "Léa Test",
+      ratePct: 20,
+      money: { invoices: [{ id: "i1", ref: "F-0042", party: "Marque Test", amount: "1000", date: null, status: "annulee" }], details: {} },
+    });
+    expect(lue?.part).toBeNull();
+  });
+
+  it("aucune facture : rien", () => {
+    expect(derniereFacture({ invoices: [], creatorName: "Léa", ratePct: 20 })).toBeNull();
   });
 });

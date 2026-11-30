@@ -7,16 +7,21 @@ import { motion, AnimatePresence } from "motion/react";
 import NumberFlow from "@number-flow/react";
 import { fmtCompact } from "@/lib/timeSeries";
 import { cumulativeFollowers, type LiveOther } from "@/lib/rosterAudience";
-import { LayoutDashboard, ListChecks, SquareCheckBig, ChevronRight, Camera, PenLine, CircleCheck, FileText, MessageSquare, Sparkles, Globe2, CalendarDays, Files, Image as ImageIcon, Receipt, Upload, Mail, ShieldCheck, Package, LogOut, Moon, Sun, Pencil, Check, Trash2, TrendingUp, ExternalLink, BarChart3, Contact, X, Copy, List, Columns3, PanelLeftOpen, Share2, Plus, Eye, ArrowLeft } from "@/components/icons";
-import { supabase } from "@/lib/supabase";
+import { LayoutDashboard, ListChecks, SquareCheckBig, ChevronRight, Camera, PenLine, CircleCheck, FileText, MessageSquare, Sparkles, Globe2, CalendarDays, Files, Image as ImageIcon, Receipt, Upload, Mail, ShieldCheck, Package, LogOut, Moon, Sun, Pencil, Check, Trash2, TrendingUp, ExternalLink, BarChart3, Contact, X, Copy, List, Columns3, PanelLeftOpen, Share, Share2, Plus, Eye, ArrowLeft, WifiOff } from "@/components/icons";
+import { supabase, SUPABASE_URL } from "@/lib/supabase";
+import { endpointResumable, envoyerParMorceaux, estDoublon, estDoublonErreur, metadonneesTus, peutRelancerSeul, RELANCE_PAUSE_MS, typeFichier, utiliserResumable } from "@/lib/envoiResumable";
+import { envoyerSigneXhr, transportXhr } from "@/lib/envoiResumableXhr";
 import { extensionDepot } from "@/lib/fichierSur";
+import { DOCUMENTS_MAX_MO, DOCUMENTS_MAX_OCTETS, messageEchecDepot, messageTropLourd, raisonEchecEnvoi, raisonEchecStockage, tropLourds, type EchecStockage, type FichierDepot } from "@/lib/depotFichier";
+import { envNavigateur, partagerLien, peutPartager } from "@/lib/partage";
+import { haptic } from "@/lib/haptics";
 import { titleCase, cn, initials } from "@/lib/utils";
 import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
 import { UndoBar, undoable } from "@/components/creator-undo";
 import { HelpTip } from "@/components/ui/help-tip";
 import { fmtDay, frDate, todayISO, toISODate } from "@/lib/dates";
 import { keyboardProps, type KeyboardKind } from "@/lib/inputKeyboard";
-import { notifyAgency, notifyAgencyChange, notifyCreator } from "@/lib/push";
+import { notifyAgency, notifyAgencyChange, notifyCreator, usePush } from "@/lib/push";
 import { PushCard } from "@/components/ui/push-card";
 import { RappelsMatin } from "@/components/rappels-matin";
 import { CarteVendredi } from "@/components/carte-vendredi";
@@ -29,6 +34,8 @@ import { openExternal, openLater } from "@/lib/openLater";
 import { consumeIgReturn, etatConnexion, igConnect, igDisconnect, MESSAGES_RAISON, useIgConnexions, type IgCreator, type Raison } from "@/lib/instagram";
 import { IgConnexionBanner, IgIncitationCarte } from "@/components/ig-connexion-banner";
 import { CLE_PLUS_TARD_IG, finPlusTard, lirePlusTard, montrerIncitationIg } from "@/lib/igIncitation";
+import { NotifIncitationCarte } from "@/components/notif-incitation";
+import { CLE_NOTIF_COUPEES, CLE_PLUS_TARD_NOTIF, etapeNotif, finPlusTardNotif, lirePlusTardNotif } from "@/lib/notifIncitation";
 import { IgFeedStats } from "@/components/ig-feed-stats";
 import { consumeTtReturn, ttConnect, ttDisconnect, type TtCreator } from "@/lib/tiktok";
 import { consumeYtReturn, ytConnect, ytDisconnect, type YtCreator } from "@/lib/youtube";
@@ -74,7 +81,7 @@ import { briefPdfDoc, type BriefPdfLink } from "@/lib/briefPdf";
 import { brandInitial, briefKey, buildMissions, CREATOR_STAGES, creatorStage, missionAction, missionState, type Mission, type MissionCollab } from "@/lib/creatorMissions";
 import { BriefBlocks, MissionCard, MissionStages } from "@/components/creator-missions";
 import { SkeletonCard, SkeletonFigure, SkeletonList } from "@/components/creator-skeleton";
-import { creatorSteps, monthlyStatsSent, whenLabel, type NextStep } from "@/lib/creatorNextStep";
+import { creatorSteps, invoiceDepositDue, monthlyStatsSent, whenLabel, type NextStep } from "@/lib/creatorNextStep";
 import { insertCreatorDoc } from "@/lib/creatorDocsDb";
 import { mailBadgeCount } from "@/lib/creatorMailBadge";
 import { collabIdMissing } from "@/lib/collabLinks";
@@ -89,8 +96,8 @@ import { countsByPage, keepOpen, sameOpenObjects, throttlePush, unreadKeys, type
 import { agencyAwaits, progressColumnMissing } from "@/lib/todoProgress";
 import { CreatorTodos } from "@/components/CreatorTodos";
 import { invoiceHT } from "@/lib/invoice";
-import { invoiceTone, netGains, netShare, partyBrand, payoutStatus, realGains, type RealPayout, type ReportDetail } from "@/lib/creatorGains";
-import { OWED_LABEL, owedByCollab, type OwedInvoice } from "@/lib/creatorOwed";
+import { derniereFacture, invoiceTone, netGains, netShare, partyBrand, payoutStatus, realGains, type RealPayout, type ReportDetail } from "@/lib/creatorGains";
+import { OWED_LABEL, owedByCollab, owedForCollab, owedPhrase, type OwedInvoice } from "@/lib/creatorOwed";
 import { cleanConcept, CONCEPT_MAX, conceptState, type BriefConcept } from "@/lib/briefConcept";
 import { loadBriefConcepts, markBriefRead, proposeConcept } from "@/lib/briefConceptDb";
 import { hasStats, isSocialPostLink, metricAmbigu, normalizeLink, parseMetric, platformLabel, POST_METRICS, postStepTarget, statsDueDay, type CollabPost, type PostMetric } from "@/lib/collabPosts";
@@ -152,6 +159,27 @@ type Brief = { id: string; brand: string | null; deliverables: string | null; du
 type Ev = { id: string; date: string | null; day: number | null; time: string | null; title: string | null; type: string | null; who?: string | null; description?: string | null };
 // collab_id : collab du dépôt fait depuis une mission (SQL 2026-11-27 ; absente avant).
 type Doc = { id: string; name: string; type: string | null; size: string | null; path: string | null; created_at: string | null; collab_id?: string | null };
+// « Envoyer mon contenu » en cours ou en pause : les fichiers, leur chemin fixé au départ (une
+// reprise vise le même chemin), le fichier en cours, l'adresse de son envoi par morceaux à
+// reprendre, et les fiches créées pas encore annoncées à l'agence.
+type EnvoiContenu = {
+  m: Mission;
+  files: File[];
+  paths: string[];
+  i: number;
+  sent: number;
+  total: number;
+  added: Doc[];
+  tusUrl: string | null;
+  /** Octets du fichier en cours confirmés par le serveur (barre juste pendant la pause). */
+  confirme: number;
+  repris: boolean;
+  enCours: boolean;
+  /** Nouvel essai automatique depuis la pause : la carte reste « en pause » (Annuler, Reprendre)
+   *  tant que rien de nouveau n'arrive. */
+  discret: boolean;
+};
+type EtatEnvoi = "envoi" | "reprise" | "pause";
 // collab_id : collab de la facture (relue sans la colonne si elle manque).
 type Invoice = { ref: string | null; party: string | null; amount: string | null; date: string | null; status: string | null; collab_id?: string | null };
 type Contact = { id: string; brand: string; person: string | null; role: string | null; email: string | null; phone: string | null; sort_order?: number };
@@ -981,6 +1009,16 @@ export function CreatorSpace({
       .catch(() => { if (alive) setMkLive(false); });
     return () => { alive = false; };
   }, [mkUrl]);
+  // « Partager » : le menu de partage du téléphone (WhatsApp, Instagram, Mail, AirDrop) avec le
+  // lien prêt, sinon la copie du lien (src/lib/partage.ts). Sans menu de partage (ordinateur),
+  // le bouton n'apparaît pas : « Copier le lien » est juste à côté. Appelé dans le clic (iPhone).
+  const canShare = useMemo(() => peutPartager(), []);
+  const shareMediakit = (url: string) => {
+    void partagerLien({ title: t("Media kit de {name}", { name: titleCase(name) }), url }, envNavigateur()).then((r) => {
+      if (r === "copie") toast(t("Lien copié ✓"));
+      else if (r === "echec") window.prompt(t("Copie ce lien :"), url);
+    });
+  };
 
   // Le créateur peut faire évoluer le statut de ses briefs (synchro agence via la table).
   const setBriefStatus = async (id: string, status: string) => {
@@ -1110,6 +1148,12 @@ export function CreatorSpace({
     setStatsCapture(null);
     setStatsForm(Object.fromEntries(POST_METRICS.map(({ key }) => [key, p[key] == null ? "" : String(p[key])])) as Record<PostMetric, string>);
   };
+  // Envoi refusé par le stockage : le vrai motif (trop gros, type refusé, autre refus) avec une
+  // solution, et « Vérifie ta connexion » seulement sans réponse du serveur (src/lib/depotFichier.ts).
+  const toastEchecDepot = (raison: EchecStockage, file: FichierDepot) => {
+    const msg = messageEchecDepot(raison, file, DOCUMENTS_MAX_OCTETS, locale);
+    toast(t(msg.key, msg.vars), { variant: "error", duration: raison === "trop-gros" ? 8000 : undefined });
+  };
   /** Capture des stats : rangée dans SON dossier, comme « Envoyer mes stats », reliée à sa collab. */
   const uploadCapture = async (file: File, brand: string, collabId: string | null): Promise<string | null> => {
     if (file.size > 15 * 1024 * 1024) {
@@ -1130,7 +1174,7 @@ export function CreatorSpace({
     const path = `creator-uploads/${uid}/stats-${Date.now()}.${ext}`;
     const up = await supabase.storage.from("documents").upload(path, file, { contentType: file.type || undefined, upsert: false });
     if (up.error) {
-      toast(t("Envoi interrompu. Vérifie ta connexion et réessaie."));
+      toastEchecDepot(raisonEchecStockage(up.error), file);
       return null;
     }
     const created = await insertCreatorDoc({
@@ -1279,7 +1323,7 @@ export function CreatorSpace({
         upsert: false,
       });
       if (up.error) {
-        toast(t("Envoi interrompu. Vérifie ta connexion et réessaie."));
+        toastEchecDepot(raisonEchecStockage(up.error), file);
         return;
       }
       const created = await insertCreatorDoc({
@@ -1293,7 +1337,7 @@ export function CreatorSpace({
       if (!created) {
         // Ligne refusée → on ne laisse pas un fichier orphelin dans le bucket.
         await supabase.storage.from("documents").remove([path]).catch(() => {});
-        toast(t("Envoi interrompu. Vérifie ta connexion et réessaie."));
+        toast(t("Envoi interrompu. Réessaie dans un instant."), { variant: "error" });
         return;
       }
       setDocs((prev) => [created as unknown as Doc, ...prev]);
@@ -1306,32 +1350,212 @@ export function CreatorSpace({
 
   // ── « Envoyer mon contenu » : photos et vidéos depuis la pellicule, rangées dans SON dossier
   // du bucket `documents` (même stockage et mêmes droits que le dépôt de facture), avec une
-  // barre de progression (URL d'envoi signée + XHR, la librairie ne donne pas l'avancement).
+  // barre de progression. Jusqu'à 6 Mo : URL d'envoi signée + XHR (la librairie ne donne pas
+  // l'avancement). Au-delà : envoi par morceaux de 6 Mo (protocole TUS de Supabase,
+  // src/lib/envoiResumable.ts) qui reprend là où il s'est arrêté quand le réseau coupe. Après
+  // les nouveaux essais automatiques, l'envoi passe en pause : « Reprendre », ou tout seul (retour
+  // du réseau, retour dans l'app, ou nouvel essai toutes les 25 s). La limite reste celle du
+  // bucket (25 Mo, src/lib/depotFichier.ts). Un seul envoi à la fois : un second lot
+  // remplacerait le premier, dont le fichier arriverait sans fiche ni message à l'agence.
   const contentFileRef = useRef<HTMLInputElement>(null);
   const contentFor = useRef<Mission | null>(null);
-  const [contentUp, setContentUp] = useState<{ brand: string; pct: number; done: boolean } | null>(null);
-  const CONTENT_MAX = 50 * 1024 * 1024;
+  const [contentUp, setContentUp] = useState<{ brand: string; pct: number; done: boolean; etat?: EtatEnvoi } | null>(null);
+  const contentJob = useRef<EnvoiContenu | null>(null);
+  /** Un envoi est déjà en cours ou en pause : on le dit, et rien d'autre ne part. */
+  const envoiOccupe = () => {
+    const job = contentJob.current;
+    if (!job) return false;
+    haptic("erreur");
+    toast(job.enCours && !job.discret ? t("Un envoi est déjà en cours. Attends qu'il finisse.") : t("Un envoi est en pause. Reprends-le ou annule-le d'abord."), { variant: "error" });
+    return true;
+  };
   const pickContent = (m: Mission) => {
+    if (envoiOccupe()) return;
     contentFor.current = m;
     contentFileRef.current?.click(); // dans le clic (sinon le téléphone bloque le sélecteur)
   };
-  const putWithProgress = (url: string, file: File, onPct: (n: number) => void) =>
-    new Promise<boolean>((resolve) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open("PUT", url);
-      xhr.setRequestHeader("content-type", file.type || "application/octet-stream");
-      xhr.setRequestHeader("x-upsert", "false");
-      xhr.upload.onprogress = (e) => e.lengthComputable && onPct(e.loaded / e.total);
-      xhr.onload = () => resolve(xhr.status >= 200 && xhr.status < 300);
-      xhr.onerror = () => resolve(false);
-      xhr.send(file);
-    });
+  const jetonSession = async () => (await supabase.auth.getSession()).data.session?.access_token ?? null;
+  /** Un fichier : par morceaux au-delà de 6 Mo, sinon en une fois. Rend le motif d'un échec. */
+  const envoyerUnContenu = async (job: EnvoiContenu, file: File, path: string, onOctets: (n: number) => void, onReessai: () => void): Promise<{ ok: true } | { ok: false; raison: EchecStockage }> => {
+    const contentType = typeFichier(file);
+    if (utiliserResumable(file.size)) {
+      const endpoint = endpointResumable(SUPABASE_URL);
+      const urlAvant = job.tusUrl;
+      const r = await envoyerParMorceaux({
+        taille: file.size,
+        metadonnees: metadonneesTus({ bucketName: "documents", objectName: path, contentType, cacheControl: "3600" }),
+        endpoint,
+        transport: transportXhr({ endpoint, fichier: file, jeton: jetonSession }),
+        url: job.tusUrl,
+        onAvance: onOctets,
+        onReessai,
+      });
+      if (r.ok) return { ok: true };
+      job.tusUrl = r.url;
+      // Même envoi qu'avant : ce qui était confirmé le reste, même si le serveur n'a pas répondu cette fois.
+      job.confirme = r.url && r.url === urlAvant ? Math.max(job.confirme, r.envoye) : r.envoye;
+      const raison = raisonEchecEnvoi(r.status, r.corps);
+      // Envoi par morceaux refusé avant d'avoir commencé (version du stockage, réglage) : filet,
+      // l'envoi en une fois comme avant. Jamais pour un fichier trop gros ou d'un type refusé.
+      const filet = r.creation && raison !== "trop-gros" && raison !== "type" && navigator.onLine !== false;
+      if (!filet) return { ok: false, raison };
+    }
+    const signed = await supabase.storage.from("documents").createSignedUploadUrl(path);
+    if (!signed.data?.signedUrl) {
+      // Reprise d'un fichier déjà tenté : « déjà présent » veut dire que le premier envoi avait fini.
+      if (job.repris && estDoublonErreur(signed.error)) return { ok: true };
+      return { ok: false, raison: raisonEchecStockage(signed.error) };
+    }
+    const res = await envoyerSigneXhr(signed.data.signedUrl, file, contentType, (f) => onOctets(f * file.size));
+    if (res.ok || (job.repris && estDoublon(res.status, res.body))) return { ok: true };
+    job.confirme = 0; // l'envoi en une fois repart du début
+    return { ok: false, raison: raisonEchecEnvoi(res.status, res.body) };
+  };
+  /** `auto` : nouvel essai lancé tout seul depuis la pause (minuteur, réseau ou retour dans l'app). */
+  const runContentJob = async (job: EnvoiContenu, auto = false) => {
+    if (job.enCours) return;
+    job.enCours = true;
+    job.discret = auto;
+    const { m } = job;
+    const depart = { i: job.i, octets: job.confirme };
+    // Rien n'est affiché pour un envoi annulé (un morceau encore en route finit sans bruit).
+    // Essai automatique : la carte reste en pause jusqu'aux premiers octets nouveaux.
+    const montrer = (octets: number, etat: EtatEnvoi = "envoi") => {
+      if (job.discret && etat === "envoi") {
+        if (job.i === depart.i && octets <= depart.octets) etat = "pause";
+        else job.discret = false;
+      }
+      if (contentJob.current === job) setContentUp({ brand: m.brand, pct: Math.min(1, (job.sent + octets) / job.total), done: false, etat });
+    };
+    // Les fiches déjà créées : montrées, et l'agence prévenue (une notification pour le lot).
+    const annoncer = () => {
+      if (!job.added.length) return;
+      const added = job.added;
+      job.added = [];
+      setDocs((prev) => [...added, ...prev]);
+      pingAgency("contenu", `${t("Contenu envoyé")} · ${m.brand}`, added[0]?.id);
+    };
+    const arreter = () => {
+      contentJob.current = null;
+      setContentUp(null);
+    };
+    try {
+      montrer(job.confirme); // reprise : la barre repart de ce qui est déjà arrivé
+      for (; job.i < job.files.length; job.i++) {
+        const file = job.files[job.i];
+        const path = job.paths[job.i];
+        // Nouvel essai automatique : même barre, le titre dit « nouvel essai » (sauf pendant un
+        // essai discret depuis la pause : la carte reste en pause).
+        const reprise = () => {
+          if (job.discret) return;
+          setContentUp((c) => (contentJob.current === job && c && !c.done ? { ...c, etat: "reprise" } : c));
+        };
+        const res = await envoyerUnContenu(job, file, path, (n) => montrer(n), reprise);
+        if (contentJob.current !== job) {
+          // Annulé pendant l'envoi : rien ne se perd en silence. Les fiches déjà créées sont
+          // montrées et annoncées à l'agence ; le fichier arrivé sans fiche est retiré.
+          if (res.ok) await supabase.storage.from("documents").remove([path]).catch(() => {});
+          annoncer();
+          return;
+        }
+        if (!res.ok) {
+          annoncer();
+          if (res.raison === "reseau") {
+            // Réseau coupé après les nouveaux essais : pause, on reprendra ce fichier où il en est.
+            // Une seule vibration par coupure (pas à chaque essai automatique raté).
+            if (!job.repris) haptic("erreur");
+            job.repris = true;
+            job.discret = false;
+            montrer(job.confirme, "pause");
+            return;
+          }
+          arreter();
+          toastEchecDepot(res.raison, file);
+          return;
+        }
+        job.tusUrl = null;
+        job.confirme = 0;
+        job.repris = false;
+        job.sent += file.size;
+        const created = await insertCreatorDoc({
+          creator: name,
+          name: `${t("Contenu")} ${m.brand} · ${fmtDay(new Date(), locale)}${job.files.length > 1 ? ` (${job.i + 1})` : ""}`,
+          type: "contenu",
+          size: `${Math.max(1, Math.round(file.size / 1024))} Ko`,
+          path,
+          sort_order: 0,
+        }, m.collab?.id);
+        if (!created) {
+          await supabase.storage.from("documents").remove([path]).catch(() => {});
+          annoncer();
+          arreter();
+          toast(t("Envoi interrompu. Réessaie dans un instant."), { variant: "error" });
+          return;
+        }
+        job.added.push(created as unknown as Doc);
+        montrer(0);
+      }
+      contentJob.current = null;
+      annoncer();
+      haptic("succes");
+      setContentUp({ brand: m.brand, pct: 1, done: true });
+      window.setTimeout(() => setContentUp((c) => (c?.done ? null : c)), 2200);
+    } finally {
+      job.enCours = false;
+    }
+  };
+  const resumeContent = () => {
+    const job = contentJob.current;
+    if (!job) return;
+    if (!job.enCours) {
+      void runContentJob(job);
+      return;
+    }
+    // Un essai automatique tourne déjà en silence : on l'affiche, sans en lancer un second.
+    if (job.discret) {
+      job.discret = false;
+      setContentUp((c) => (c && !c.done ? { ...c, etat: "envoi" } : c));
+    }
+  };
+  const cancelContent = () => {
+    contentJob.current = null;
+    setContentUp(null);
+  };
+  // En pause, l'envoi reprend tout seul : retour du réseau (« online »), retour dans l'app, et
+  // nouvel essai toutes les 25 s, car sur iPhone le navigateur se croit presque toujours en
+  // ligne et « online » ne vient jamais (src/lib/envoiResumable.ts, RELANCE_PAUSE_MS).
+  const enPause = contentUp?.etat === "pause";
+  useEffect(() => {
+    if (!enPause) return;
+    const reprendre = () => {
+      const job = contentJob.current;
+      if (job && peutRelancerSeul({ enCours: job.enCours, enLigne: navigator.onLine })) void runContentJob(job, true);
+    };
+    const auPremierPlan = () => {
+      if (document.visibilityState === "visible") reprendre();
+    };
+    const minuteur = window.setInterval(reprendre, RELANCE_PAUSE_MS);
+    window.addEventListener("online", reprendre);
+    window.addEventListener("focus", reprendre);
+    document.addEventListener("visibilitychange", auPremierPlan);
+    return () => {
+      window.clearInterval(minuteur);
+      window.removeEventListener("online", reprendre);
+      window.removeEventListener("focus", reprendre);
+      document.removeEventListener("visibilitychange", auPremierPlan);
+    };
+    // runContentJob lit l'envoi dans contentJob (ref) : pas besoin de le suivre.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enPause]);
   const sendContentFiles = async (list: FileList | null) => {
     const m = contentFor.current;
     const files = [...(list ?? [])];
     if (!m || !files.length) return;
-    if (files.some((f) => f.size > CONTENT_MAX)) {
-      toast(t("Fichier trop lourd : 50 Mo au plus. Envoie-le par WeTransfer."), { variant: "error" });
+    // Limite du bucket documents (25 Mo par fichier) : refusé AVANT l'envoi, avec la taille et une solution.
+    const lourds = tropLourds(files, DOCUMENTS_MAX_OCTETS);
+    if (lourds) {
+      const msg = messageTropLourd(lourds.plusLourd, DOCUMENTS_MAX_OCTETS, locale, lourds.nombre);
+      toast(t(msg.key, msg.vars), { variant: "error", duration: 8000 });
       return;
     }
     const refuse = files.find((f) => !extensionDepot(f));
@@ -1345,44 +1569,25 @@ export function CreatorSpace({
       toast(t("Session expirée. Reconnecte-toi."), { variant: "error" });
       return;
     }
-    const total = files.reduce((n, f) => n + f.size, 0) || 1;
-    let sent = 0;
-    setContentUp({ brand: m.brand, pct: 0, done: false });
-    const added: Doc[] = [];
-    for (const [i, file] of files.entries()) {
-      const ext = extensionDepot(file) ?? "bin";
-      const path = `creator-uploads/${uid}/contenu-${Date.now()}-${i}.${ext}`;
-      const signed = await supabase.storage.from("documents").createSignedUploadUrl(path);
-      const ok = signed.data?.signedUrl
-        ? await putWithProgress(signed.data.signedUrl, file, (f) => setContentUp({ brand: m.brand, pct: (sent + f * file.size) / total, done: false }))
-        : false;
-      if (!ok) {
-        setContentUp(null);
-        toast(t("Envoi interrompu. Vérifie ta connexion et réessaie."), { variant: "error" });
-        return;
-      }
-      sent += file.size;
-      const created = await insertCreatorDoc({
-        creator: name,
-        name: `${t("Contenu")} ${m.brand} · ${fmtDay(new Date(), locale)}${files.length > 1 ? ` (${i + 1})` : ""}`,
-        type: "contenu",
-        size: `${Math.max(1, Math.round(file.size / 1024))} Ko`,
-        path,
-        sort_order: 0,
-      }, m.collab?.id);
-      if (!created) {
-        await supabase.storage.from("documents").remove([path]).catch(() => {});
-        setContentUp(null);
-        toast(t("Envoi interrompu. Réessaie dans un instant."), { variant: "error" });
-        return;
-      }
-      added.push(created as unknown as Doc);
-    }
-    setDocs((prev) => [...added, ...prev]);
-    pingAgency("contenu", `${t("Contenu envoyé")} · ${m.brand}`, added[0]?.id);
-    if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate?.([10, 40, 10]);
-    setContentUp({ brand: m.brand, pct: 1, done: true });
-    window.setTimeout(() => setContentUp(null), 2200);
+    // Un autre lot parti entre-temps : on ne le remplace jamais (son fichier serait perdu).
+    if (envoiOccupe()) return;
+    const stamp = Date.now();
+    const job: EnvoiContenu = {
+      m,
+      files,
+      paths: files.map((f, i) => `creator-uploads/${uid}/contenu-${stamp}-${i}.${extensionDepot(f) ?? "bin"}`),
+      i: 0,
+      sent: 0,
+      total: files.reduce((n, f) => n + f.size, 0) || 1,
+      added: [],
+      tusUrl: null,
+      confirme: 0,
+      repris: false,
+      enCours: false,
+      discret: false,
+    };
+    contentJob.current = job;
+    await runContentJob(job);
   };
 
   // ── Envoi des CAPTURES DE STATS par le créateur (pour son media kit).
@@ -1484,6 +1689,34 @@ export function CreatorSpace({
     lsSet(CLE_PLUS_TARD_IG, String(fin));
     setIgPlusTard(fin);
   };
+  // Carte « Installe l'app » puis « Active les notifications » (haut de l'Accueil), tant que
+  // les notifications ne sont pas actives sur CET appareil (règles dans src/lib/notifIncitation.ts).
+  // « Plus tard » = 3 jours sur cet appareil. Une seule carte à la fois en haut de l'Accueil :
+  // elle passe avant la carte Instagram (règle des 3 questions visibles sans défiler).
+  const push = usePush();
+  // Relu à chaque retour sur l'Accueil : activées (ou coupées) entre-temps dans Menu › Réglages.
+  const refreshPush = push.refresh;
+  useEffect(() => {
+    if (tab === "accueil" && !preview) void refreshPush();
+  }, [tab, preview, refreshPush]);
+  const [notifPlusTard, setNotifPlusTard] = useState<number | null>(() => lirePlusTardNotif(lsGet(CLE_PLUS_TARD_NOTIF)));
+  const notifEtape = etapeNotif({ etat: push.ready ? push.state : null, apercu: !!preview, plusTardJusqua: notifPlusTard, coupeesExpres: lsGet(CLE_NOTIF_COUPEES) === "1" });
+  const notifPlusTardClic = () => {
+    const fin = finPlusTardNotif();
+    lsSet(CLE_PLUS_TARD_NOTIF, String(fin));
+    setNotifPlusTard(fin);
+  };
+  const activerNotifs = async () => {
+    haptic("succes"); // dans le geste (iPhone), avant le premier await
+    const ok = await push.enable();
+    if (ok) {
+      toast(t("Notifications activées ✓"));
+      return;
+    }
+    const perm = typeof Notification !== "undefined" ? Notification.permission : "default";
+    if (perm === "denied") toast(t("Notifications bloquées. Autorise-les dans les réglages de ton téléphone."));
+    else if (perm === "granted") toast(t("Activation échouée, réessaie"));
+  };
   const sendStatsFiles = async (files: FileList | null) => {
     const list = Array.from(files ?? []).slice(0, 6); // 6 captures max
     if (list.length === 0) return;
@@ -1510,7 +1743,7 @@ export function CreatorSpace({
         const path = `creator-uploads/${uid}/stats-${Date.now()}-${ok}.${ext}`;
         const up = await supabase.storage.from("documents").upload(path, file, { contentType: file.type || undefined, upsert: false });
         if (up.error) {
-          toast(t("Envoi interrompu. Vérifie ta connexion et réessaie."));
+          toastEchecDepot(raisonEchecStockage(up.error), file);
           continue;
         }
         const created = await dbInsert("documents", {
@@ -1938,11 +2171,6 @@ export function CreatorSpace({
     </div>
   );
 
-  // « Total facturé » = factures réellement émises. Un brouillon de l'agence n'est pas
-  // encore facturé → ne doit pas être annoncé comme tel à la créatrice (même règle que
-  // le KPI « CA facturé » côté agence).
-  const totalFacture = htInvoices.filter((i) => i.status !== "brouillon" && i.status !== "annulee").reduce((a, i) => a + i.ht, 0);
-
   /** Tâche que le créateur vient de terminer : son repère « nouveau » n'a plus lieu d'être, et
    *  l'agence est prévenue quand c'est une tâche qu'elle lui avait demandée (push « tâche
    *  terminée », coupé par le réglage « Aussi quand il écrit sur une tâche »), une fois par
@@ -2129,7 +2357,7 @@ export function CreatorSpace({
         if (!ext) { toast(t("«\u00A0{file}\u00A0» : type de fichier non accepté (PDF, photo, vidéo, son, Office, texte, CSV ou zip)", { file: file.name })); continue; }
         const path = `creator-uploads/${uid}/todo-attachments/${todo.id}/${Date.now()}-${added.length}.${ext}`;
         const up = await supabase.storage.from("documents").upload(path, file, { contentType: file.type || undefined, upsert: false });
-        if (up.error) { toast(t("Envoi interrompu. Vérifie ta connexion et réessaie.")); continue; }
+        if (up.error) { toastEchecDepot(raisonEchecStockage(up.error), file); continue; }
         added.push({ name: file.name, size: `${Math.max(1, Math.round(file.size / 1024))} Ko`, path });
       }
       if (added.length) await patchTodo(todo.id, (x) => ({ attachments: [...(x.attachments ?? []), ...added] }));
@@ -2396,6 +2624,13 @@ export function CreatorSpace({
   const steps = useMemo(
     () => creatorSteps({ briefs, collabs, todos, events, invoices, statsStale, concepts, docs, now: new Date() }),
     [briefs, collabs, todos, events, invoices, statsStale, concepts, docs],
+  );
+  // Collabs dont la facture est vraiment attendue (même règle que « Ta prochaine étape ») : le
+  // bouton « Déposer ma facture » d'une mission (carte et fiche) n'apparaît que pour elles.
+  // Rien tant que factures et dépôts ne sont pas lus (sinon le bouton s'affiche puis disparaît).
+  const invoiceDue = useMemo(
+    () => new Set(ready.invoices && ready.docs ? invoiceDepositDue({ collabs, invoices, docs, now: new Date() }).map((c) => c.id) : []),
+    [ready.invoices, ready.docs, collabs, invoices, docs],
   );
   // Ce qu'elle touche vraiment : brut moins la commission de SA fiche (src/lib/creatorGains.ts).
   const rate = parseCommissionPct(creator?.commission) ?? DEFAULT_COMMISSION;
@@ -2797,8 +3032,13 @@ export function CreatorSpace({
               }}
             />
           )}
+          {/* Notifications pas encore actives sur cet appareil : « Installe l'app » (iPhone dans
+              Safari) puis « Active les notifications ». Carte compacte, avant celle d'Instagram. */}
+          {tab === "accueil" && notifEtape && (
+            <NotifIncitationCarte etape={notifEtape} mails={mailsOn} busy={push.busy} onEnable={() => void activerNotifs()} onLater={notifPlusTardClic} />
+          )}
           {/* Instagram jamais connecté : carte d'incitation en haut de l'Accueil (après le bandeau). */}
-          {tab === "accueil" && igIncitation && (
+          {tab === "accueil" && igIncitation && !notifEtape && (
             <IgIncitationCarte busy={igBusy} onConnect={() => void connectIg()} onLater={igPlusTardClic} />
           )}
 
@@ -2881,7 +3121,10 @@ export function CreatorSpace({
             const nextBrief = briefs
               .filter((b) => (toISODate(b.due) || "") >= todayIso)
               .sort((a, b) => (toISODate(a.due) || "").localeCompare(toISODate(b.due) || ""))[0];
-            const lastInv = invoices[0];
+            // « Dernière facture » : facture de l'agence à la marque ; on montre la marque seule et la
+            // part nette du créateur, comme « Tu vas toucher » (src/lib/creatorGains.ts).
+            const lastFact = derniereFacture({ invoices, creatorName: name, ratePct: rate, money });
+            const lastInv = lastFact?.inv;
             const topEr = platformLatest[0]?.er ?? creator?.er ?? null;
             // Même total que le Roster (chiffres du jour compris), sinon le dernier point de la
             // courbe, sinon la fiche.
@@ -2899,7 +3142,8 @@ export function CreatorSpace({
             const kpis: { label: string; value: string; foot: ReactNode }[] = [
               { label: t("Abonnés"), value: followersNow ? fmtCompact(followersNow) : "—", foot: <Delta value={followersDelta} suffix={t("vs relevé préc.")} /> },
               { label: t("Engagement"), value: topEr ? String(topEr) : "—", foot: platformLatest[0]?.platformLabel ?? t("Dernière mesure de ton agence") },
-              { label: t("CA encaissé HT"), value: formatEuro(caEncaisse), foot: t("sur {amount} facturés", { amount: formatEuro(totalFacture) }) },
+              // Même net que « Tu vas toucher » et la page Gains (pas le brut facturé à la marque).
+              { label: t("Déjà versé"), value: formatEuro(net.paid), foot: t("Net, commission déduite") },
               { label: t("To-do"), value: String(openTodos.length), foot: `${plural(briefs.length, "{n} brief", "{n} briefs")} · ${plural(ideas.length, "{n} idée", "{n} idées")}` },
             ];
             // Ses dépôts aussi : sinon « Envoyer tes stats du mois » s'affiche un instant puis disparaît.
@@ -2990,13 +3234,20 @@ export function CreatorSpace({
                   const waits: Wait[] = [];
                   for (const m of missions) {
                     if (m.done) continue;
-                    const a = missionAction(m, briefRead(m));
+                    const a = missionAction(m, briefRead(m), !!m.collab && invoiceDue.has(m.collab.id));
                     // « Lire le brief » : seulement quand le brief a quelque chose à lire et tant
                     // que « J'ai lu » n'est pas touché (missionAction).
                     if (a?.key === "brief") waits.push({ id: `b-${m.id}`, icon: FileText, text: t("Brief {brand} à lire", { brand: m.brand }), run: () => goMission(m) });
                   }
                   for (const td of todos) {
-                    if (!td.done && agencyAwaits(td.progress)) waits.push({ id: `t-${td.id}`, icon: MessageSquare, text: t("Ton agence t'a écrit : {task}", { task: td.text }), run: () => setTab("todo") });
+                    if (!td.done && agencyAwaits(td.progress)) waits.push({
+                      id: `t-${td.id}`, icon: MessageSquare, text: t("Ton agence t'a écrit : {task}", { task: td.text }),
+                      // Ouvre la tâche elle-même (même chemin que « Ta prochaine étape »).
+                      run: () => {
+                        setTab("todo");
+                        setTaskView(td);
+                      },
+                    });
                   }
                   if (mailBadge > 0) {
                     waits.push({ id: "mail", icon: Mail, text: plural(mailBadge, "{n} message de marque", "{n} messages de marque"), run: () => setTab("mails") });
@@ -3039,8 +3290,9 @@ export function CreatorSpace({
                   dimanche, liste filtrée par la fonction carte-vendredi). */}
               <CarteVendredi creator={name} />
 
-              {/* Notifications : au second plan, sous les 3 questions. */}
-              <PushCard mails={mailsOn} />
+              {/* Notifications : plus de carte ici. Tant qu'elles ne sont pas actives, la carte
+                  « Installe l'app » / « Active les notifications » est en haut de l'Accueil ;
+                  ensuite, elles se gèrent dans Menu › Réglages (PushCard). */}
 
               {/* Favoris : accès direct aux rubriques préférées (ajoutées depuis Profil ou le menu). */}
               <section aria-label={t("Tes favoris")} className="flex flex-col gap-2">
@@ -3214,14 +3466,21 @@ export function CreatorSpace({
                       <div className="text-[12px] text-faint">{t("Aucun rendez-vous à venir.")}</div>
                     ) : (
                       <div className="flex flex-col gap-2">
+                        {/* Un rendez-vous ouvre l'agenda (Planning), où il se lit en entier. */}
                         {upcoming.map((e) => (
-                          <div key={e.id} className="flex items-center gap-3 rounded-xl bg-panel px-3 py-2.5">
+                          <button
+                            key={e.id}
+                            type="button"
+                            onClick={() => setTab("planning")}
+                            className="flex w-full items-center gap-3 rounded-xl bg-panel px-3 py-2.5 text-left transition-colors hover:bg-rowhover max-md:min-h-11"
+                          >
                             <span className="shrink-0 text-[11px] font-medium tabular-nums text-muted-foreground">
                               {evIso(e).slice(8, 10)}/{evIso(e).slice(5, 7)}
                               {e.time && e.time !== "—" ? ` · ${e.time}` : ""}
                             </span>
                             <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{e.title}</span>
-                          </div>
+                            <ChevronRight className="h-4 w-4 shrink-0 text-faint md:hidden" />
+                          </button>
                         ))}
                       </div>
                     )}
@@ -3232,12 +3491,14 @@ export function CreatorSpace({
                       <dl className="flex flex-col gap-2.5 text-[13px]">
                         <div className="flex items-center justify-between gap-3">
                           <dt className="text-muted-foreground">{t("Marque")}</dt>
-                          <dd className="truncate font-medium text-foreground">{lastInv.party || "—"}</dd>
+                          <dd className="truncate font-medium text-foreground">{lastFact?.brand || "—"}</dd>
                         </div>
-                        <div className="flex items-center justify-between gap-3">
-                          <dt className="text-muted-foreground">{t("Montant")}</dt>
-                          <dd className="font-medium tabular-nums text-foreground">{parseAmount(lastInv.amount) > 0 ? formatEuro(parseAmount(lastInv.amount)) : lastInv.amount || "—"}</dd>
-                        </div>
+                        {lastFact?.part != null && (
+                          <div className="flex items-center justify-between gap-3">
+                            <dt className="text-muted-foreground">{t("Ta part")}</dt>
+                            <dd className="font-medium tabular-nums text-foreground">{formatEuro(lastFact.part)}</dd>
+                          </div>
+                        )}
                         <div className="flex items-center justify-between gap-3">
                           <dt className="text-muted-foreground">{t("Statut")}</dt>
                           <dd>
@@ -3263,18 +3524,28 @@ export function CreatorSpace({
                           href={mkUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-muted px-3 py-2 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover"
+                          className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-muted px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover md:h-9"
                         >
-                          <ExternalLink className="h-3.5 w-3.5" /> {t("Voir mon media kit")}
+                          <ExternalLink className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{t("Voir mon media kit")}</span>
                         </a>
+                        {canShare && (
+                          <button
+                            type="button"
+                            onClick={() => shareMediakit(mkUrl)}
+                            className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-muted px-3.5 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover md:h-9"
+                          >
+                            <Share className="h-3.5 w-3.5" /> {t("Partager")}
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
                             navigator.clipboard?.writeText(mkUrl);
                             toast(t("Lien copié ✓"));
                           }}
-                          className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
+                          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground md:h-9 md:w-9"
                           title={t("Copier le lien")}
+                          aria-label={t("Copier le lien")}
                         >
                           <Copy className="h-4 w-4" />
                         </button>
@@ -3285,9 +3556,11 @@ export function CreatorSpace({
               </div>
 
 
-              {/* Tâches, briefs et le globe (touche déco) */}
+              {/* Tâches, briefs et le globe (touche déco). Téléphone : « Mes tâches » et « Mes
+                  briefs » sont cachés, ils répétaient la To-do et « Mes missions » plus haut (plus
+                  complètes) ; le globe reste. L'ordinateur ne change pas. */}
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                <DashPanel>
+                <DashPanel className="max-md:hidden">
                   <div className="px-5 py-5">
                     <DashSectionTitle
                       icon={ListChecks}
@@ -3298,16 +3571,25 @@ export function CreatorSpace({
                     {openTodos.length === 0 ? (
                       <div className="text-[12px] text-faint">{t("Rien à faire pour le moment.")}</div>
                     ) : (
-                      openTodos.slice(0, 5).map((t) => (
-                        <div key={t.id} className="flex items-center gap-2.5 border-b border-border py-2 last:border-0">
+                      // Une ligne ouvre sa tâche (même chemin que « Ta prochaine étape »).
+                      openTodos.slice(0, 5).map((td) => (
+                        <button
+                          key={td.id}
+                          type="button"
+                          onClick={() => {
+                            setTab("todo");
+                            setTaskView(td);
+                          }}
+                          className="flex w-full items-center gap-2.5 border-b border-border py-2 text-left transition-colors last:border-0 hover:text-primary"
+                        >
                           <span className="h-4 w-4 shrink-0 rounded-[5px] border border-faint" />
-                          <span className="min-w-0 flex-1 truncate text-[13px]">{t.text}</span>
-                        </div>
+                          <span className="min-w-0 flex-1 truncate text-[13px]">{td.text}</span>
+                        </button>
                       ))
                     )}
                   </div>
                 </DashPanel>
-                <DashPanel>
+                <DashPanel className="max-md:hidden">
                   <div className="px-5 py-5">
                     <DashSectionTitle
                       icon={FileText}
@@ -3318,14 +3600,24 @@ export function CreatorSpace({
                     {briefs.length === 0 ? (
                       <div className="text-[12px] text-faint">{t("Aucun brief pour le moment.")}</div>
                     ) : (
+                      // Une ligne ouvre la fiche de sa collab (sinon la liste des Collabs).
                       briefs.slice(0, 5).map((b) => (
-                        <div key={b.id} className="flex items-center gap-3 border-b border-border py-2.5 last:border-0">
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate text-[13px] font-medium">{b.brand}</div>
-                            <div className="truncate text-[11px] text-muted-foreground">{b.deliverables || t("Livrables à préciser")}</div>
-                          </div>
+                        <button
+                          key={b.id}
+                          type="button"
+                          onClick={() => {
+                            const m = missions.find((x) => x.brief?.id === b.id);
+                            if (m) goMission(m);
+                            else setTab("missions");
+                          }}
+                          className="flex w-full items-center gap-3 border-b border-border py-2.5 text-left transition-colors last:border-0 hover:text-primary"
+                        >
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[13px] font-medium">{b.brand}</span>
+                            <span className="block truncate text-[11px] text-muted-foreground">{b.deliverables || t("Livrables à préciser")}</span>
+                          </span>
                           <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{frDate(b.due)}</span>
-                        </div>
+                        </button>
                       ))
                     )}
                   </div>
@@ -3768,6 +4060,7 @@ export function CreatorSpace({
                           whenText={m.due && !m.done ? whenText(daysBetweenIso(todayIso, m.due)) : null}
                           late={!m.done && !!m.due && m.due < todayIso}
                           briefRead={briefRead(m)}
+                          invoiceDue={!!m.collab && invoiceDue.has(m.collab.id)}
                           onOpen={() => goMission(m)}
                           onAction={(key) => {
                             // Facture et contenu : le sélecteur de fichier s'ouvre dans le clic (sinon bloqué).
@@ -3792,6 +4085,9 @@ export function CreatorSpace({
             const days = m.due ? daysBetweenIso(todayIso, m.due) : null;
             const contact = brandContact(m.brand);
             const st = missionState(m, todayIso);
+            // Ton paiement : ses lignes de « Ce qu'on te doit » pour cette collab (même calcul que
+            // Gains, src/lib/creatorOwed.ts). Rien avant la facture : le cachet reste caché.
+            const pay = owedForCollab(owed, m.collab?.id);
             return (
               <div className="mx-auto flex w-full max-w-[720px] flex-col gap-4">
                 {!iosPhone && (
@@ -3812,6 +4108,36 @@ export function CreatorSpace({
                 <div className="rounded-[20px] border border-border bg-surface px-2 py-4 shadow-sm">
                   <MissionStages stage={creatorStage(m)} />
                 </div>
+
+                {/* Ton paiement : montant net et où en est l'argent, en une phrase datée */}
+                {pay && (
+                  <div className="rounded-[20px] border border-border bg-surface p-5 shadow-sm">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <h2 className="text-[18px] font-bold tracking-[-0.01em]">{t("Ton paiement")}</h2>
+                        <HelpTip title={t("Ton paiement")}>
+                          {t("Montant net : ce que tu touches, commission déduite. Le détail de tous tes paiements est dans Gains.")}
+                        </HelpTip>
+                      </div>
+                      <span className="whitespace-nowrap text-[22px] font-bold tracking-tight tabular-nums">{formatEuro(pay.total)}</span>
+                    </div>
+                    <div className="mt-2 flex flex-col gap-2">
+                      {pay.lines.map((l) => {
+                        const phrase = owedPhrase(l, (iso) => fmtDay(iso, locale), "collab");
+                        const tone = OWED_LABEL[l.status];
+                        return (
+                          <div key={l.key} className="flex items-start justify-between gap-3">
+                            <span className="min-w-0 text-[14px] leading-snug text-muted-foreground">
+                              {pay.lines.length > 1 ? `${formatEuro(l.amount)} · ` : ""}
+                              {t(phrase.key, phrase.vars)}
+                            </span>
+                            <StatusPill tone={tone.tone} size="xs" className="shrink-0">{t(tone.pill)}</StatusPill>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {/* Prochaine échéance */}
                 {m.due && !m.done && (
@@ -4024,16 +4350,20 @@ export function CreatorSpace({
                   </div>
                 )}
 
-                {/* Envoyer mon contenu : tant que la mission n'est pas publiée */}
+                {/* Envoyer mon contenu : tant que la mission n'est pas publiée. La limite du stockage
+                    (25 Mo par fichier, src/lib/depotFichier.ts) est dite avant l'envoi. */}
                 {!m.done && creatorStage(m) >= 0 && creatorStage(m) <= 2 && (
-                  <button
-                    type="button"
-                    onClick={() => pickContent(m)}
-                    disabled={!!contentUp && !contentUp.done}
-                    className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 text-[16px] font-semibold text-primary-foreground shadow-sm transition-transform duration-200 ease-out active:scale-[0.98] disabled:opacity-50"
-                  >
-                    <Upload className="h-5 w-5" /> {t("Envoyer mon contenu")}
-                  </button>
+                  <div className="flex flex-col items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => pickContent(m)}
+                      disabled={!!contentUp && !contentUp.done}
+                      className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 text-[16px] font-semibold text-primary-foreground shadow-sm transition-transform duration-200 ease-out active:scale-[0.98] disabled:opacity-50"
+                    >
+                      <Upload className="h-5 w-5" /> {t("Envoyer mon contenu")}
+                    </button>
+                    <p className="text-center text-[13px] text-muted-foreground">{t("{max} Mo au plus par fichier", { max: DOCUMENTS_MAX_MO })}</p>
+                  </div>
                 )}
 
                 {/* Ta publication : lien du post, puis stats à 7 jours (table collab_posts, SQL 2026-11-23 ; caché avant) */}
@@ -4188,8 +4518,9 @@ export function CreatorSpace({
                   </div>
                 )}
 
-                {/* Paiement : la facture, si l'agence ne l'a pas encore saisie */}
-                {m.step != null && m.step >= 8 && (
+                {/* Paiement : la facture, seulement si elle est vraiment attendue (ni facture de
+                    l'agence, ni dépôt de sa part : invoiceDepositDue, comme « Ta prochaine étape ») */}
+                {m.collab && invoiceDue.has(m.collab.id) && (
                   <div className="flex flex-col items-center gap-2 pt-1">
                     <button
                       type="button"
@@ -4334,24 +4665,34 @@ export function CreatorSpace({
                   </div>
                 </div>
                 {mkLive === true && mkUrl && (
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => {
                         navigator.clipboard?.writeText(mkUrl);
                         toast(t("Lien copié ✓"));
                       }}
-                      className="grid h-9 w-9 place-items-center rounded-full bg-panel text-faint transition-colors hover:bg-rowhover hover:text-foreground"
+                      className="grid h-11 w-11 place-items-center rounded-full bg-panel text-faint transition-colors hover:bg-rowhover hover:text-foreground md:h-9 md:w-9"
                       title={t("Copier le lien")}
+                      aria-label={t("Copier le lien")}
                     >
                       <Copy className="h-4 w-4" />
                     </button>
+                    {canShare && (
+                      <button
+                        type="button"
+                        onClick={() => shareMediakit(mkUrl)}
+                        className="flex h-11 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-rowhover md:h-9"
+                      >
+                        <Share className="h-3.5 w-3.5" /> {t("Partager")}
+                      </button>
+                    )}
                     {creator?.mediakit?.ugc?.enabled && (
                       <a
                         href={`${mkUrl}ugc/`}
                         target="_blank"
                         rel="noreferrer"
-                        className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 py-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
+                        className="flex h-11 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground md:h-9"
                       >
                         <Sparkles className="h-3.5 w-3.5" /> {t("Kit UGC")}
                       </a>
@@ -4360,7 +4701,7 @@ export function CreatorSpace({
                       href={mkUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-2.5 text-xs font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
+                      className="flex h-11 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90 md:h-9"
                     >
                       <ExternalLink className="h-3.5 w-3.5" /> {t("Ouvrir")}
                     </a>
@@ -4759,17 +5100,14 @@ export function CreatorSpace({
                       owed.map((l, i) => {
                         const st = OWED_LABEL[l.status];
                         const title = brandOnly(l.brand) || t("Versement");
-                        const when = l.date ? fmtDay(l.date, locale) : "";
-                        const text = l.status === "verse" ? (when ? t(st.text, { date: when }) : t("Versé")) : t(st.text);
+                        // Échéance, jour où la marque a payé, ou jour du versement ; sans date connue, rien.
+                        const phrase = owedPhrase(l, (iso) => fmtDay(iso, locale));
                         return (
                           <div key={l.key} className={cn("flex min-h-[60px] items-center gap-3 px-4 py-2.5", i > 0 && "border-t border-border")}>
                             <IconTile tone="info"><span className="text-[17px] font-bold">{brandInitial(title)}</span></IconTile>
                             <div className="min-w-0 flex-1">
                               <div className="truncate text-[16px] font-semibold text-foreground">{title}</div>
-                              <div className="text-[13px] text-muted-foreground">
-                                {text}
-                                {l.status === "marque" && when ? ` · ${t("échéance {date}", { date: when })}` : ""}
-                              </div>
+                              <div className="text-[13px] text-muted-foreground">{t(phrase.key, phrase.vars)}</div>
                             </div>
                             <div className="flex shrink-0 flex-col items-end gap-1">
                               <span className="whitespace-nowrap text-[16px] font-bold tracking-tight tabular-nums">{formatEuro(l.amount)}</span>
@@ -4887,22 +5225,44 @@ export function CreatorSpace({
       <input ref={contentFileRef} type="file" accept="image/*,video/*" multiple className="hidden" onChange={(e) => { const f = e.target.files; void sendContentFiles(f).finally(() => { e.target.value = ""; }); }} />
       {contentUp && (
         <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[1302] flex justify-center px-4 md:bottom-6">
-          <div className="w-full max-w-[420px] rounded-[20px] bg-surface px-4 py-3.5 shadow-lg">
+          <div className={cn("w-full max-w-[420px] rounded-[20px] bg-surface px-4 py-3.5 shadow-lg", contentUp.etat === "pause" && "pointer-events-auto")}>
             <div className="flex items-center gap-2.5">
               {contentUp.done ? (
                 <span className="grid h-7 w-7 place-items-center rounded-full bg-[var(--st-ok,#16a34a)] text-white"><Check className="h-4 w-4" strokeWidth={3} /></span>
+              ) : contentUp.etat === "pause" || contentUp.etat === "reprise" ? (
+                <WifiOff className="h-5 w-5 text-muted-foreground" />
               ) : (
                 <Upload className="h-5 w-5 text-primary" />
               )}
               <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-foreground">
-                {contentUp.done ? t("Contenu envoyé à ton agence") : t("Envoi pour {brand}…", { brand: contentUp.brand })}
+                {contentUp.done
+                  ? t("Contenu envoyé à ton agence")
+                  : contentUp.etat === "pause"
+                    ? t("Envoi en pause")
+                    : contentUp.etat === "reprise"
+                      ? t("Réseau coupé, nouvel essai…")
+                      : t("Envoi pour {brand}…", { brand: contentUp.brand })}
               </span>
               {!contentUp.done && <span className="text-[14px] font-semibold tabular-nums text-muted-foreground">{Math.round(contentUp.pct * 100)} %</span>}
             </div>
             {!contentUp.done && (
               <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-field">
-                <div className="h-full rounded-full bg-primary transition-[width] duration-200 ease-out" style={{ width: `${Math.round(contentUp.pct * 100)}%` }} />
+                <div className={cn("h-full rounded-full transition-[width] duration-200 ease-out", contentUp.etat === "pause" ? "bg-muted-foreground" : "bg-primary")} style={{ width: `${Math.round(contentUp.pct * 100)}%` }} />
               </div>
+            )}
+            {/* Pause après une coupure : ce qui est arrivé reste, la suite repart de là. */}
+            {contentUp.etat === "pause" && (
+              <>
+                <p className="mt-2 text-[13px] text-muted-foreground">{t("Réseau coupé. L'envoi reprend tout seul dès qu'il revient.")}</p>
+                <div className="mt-3 flex gap-2">
+                  <button type="button" onClick={cancelContent} className="h-11 flex-1 rounded-full bg-field px-4 text-[15px] font-semibold text-foreground transition-transform duration-200 ease-out active:scale-[0.98]">
+                    {t("Annuler")}
+                  </button>
+                  <button type="button" onClick={resumeContent} className="h-11 flex-1 rounded-full bg-primary px-4 text-[15px] font-semibold text-primary-foreground transition-transform duration-200 ease-out active:scale-[0.98]">
+                    {t("Reprendre")}
+                  </button>
+                </div>
+              </>
             )}
           </div>
         </div>

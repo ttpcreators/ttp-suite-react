@@ -91,6 +91,9 @@ describe("étapes vues par le créateur", () => {
     expect(missionAction(buildMissions([], [brief({ status: "valider" })])[0])?.key).toBe("open");
     expect(missionAction(withStep(6))?.label).toBe("Ouvrir");
     expect(missionAction(withStep(8))?.label).toBe("Déposer ma facture");
+    // Facture déjà faite par l'agence ou déjà déposée : la carte ouvre la fiche.
+    expect(missionAction(withStep(8), false, false)).toEqual({ key: "open", label: "Ouvrir" });
+    expect(missionAction(withStep(9), false, true)?.key).toBe("invoice");
     expect(missionAction(withStep(10))).toBeNull();
     expect(missionAction(withStep(1, "active", false))?.label).toBe("Ouvrir");
     expect(missionAction(buildMissions([], [brief({ status: "cours" })])[0])?.label).toBe("Envoyer mon contenu");

@@ -156,11 +156,12 @@ export const EN_SHARED: Record<string, string> = {
   "Activer": "Turn on",
   "Désactiver": "Turn off",
   "Reste au courant en temps réel": "Stay up to date in real time",
-  "Tu reçois une alerte quand ton agence te confie une tâche, ajoute un rendez-vous ou un document.":
-    "You'll get an alert when your agency gives you a task or adds a meeting or a document.",
+  "Tu reçois une alerte quand ton agence te confie une tâche, ajoute un rendez-vous ou un document, et quand la marque a payé.":
+    "You'll get an alert when your agency gives you a task or adds a meeting or a document, and when the brand has paid.",
   "Cadeaux / gifting reçus": "Gifts received",
   "Tâches et documents ajoutés": "New tasks and documents",
   "Rendez-vous ajoutés": "New meetings",
+  "Paiement de la marque, versement de ta part": "Brand payments and your payouts",
   "Nouveaux mails des marques": "New emails from brands",
   "Activées sur ce téléphone": "On for this phone",
   "Sur iPhone :": "On iPhone:",

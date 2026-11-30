@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { creatorSteps, depositBrand, invoiceForCollab, monthlyStatsSent, openBriefs, pickNextStep, whenLabel, type NextStepInput, type NsCollab, type NsDoc } from "./creatorNextStep";
+import { creatorSteps, depositBrand, invoiceDepositDue, invoiceForCollab, monthlyStatsSent, openBriefs, pickNextStep, whenLabel, type NextStepInput, type NsCollab, type NsDoc } from "./creatorNextStep";
 
 // Mardi 20 octobre 2026, 9 h 30 (heure locale).
 const NOW = new Date(2026, 9, 20, 9, 30);
@@ -172,6 +172,18 @@ describe("prochaine étape du créateur", () => {
       expect(ids({ collabs: [waiting()], docs: [doc({ type: "contenu" })] })).toEqual(["invoice:c1"]);
       // Fichier facture de l'agence (page Documents, hors creator-uploads/) : la carte reste.
       expect(ids({ collabs: [waiting()], docs: [doc({ name: "facture-scan.pdf", path: "1730000000000-facture-scan.pdf" })] })).toEqual(["invoice:c1"]);
+    });
+
+    it("bouton « Déposer ma facture » d'une mission : même règle que la carte", () => {
+      const due = (input: Partial<NextStepInput>) => invoiceDepositDue({ ...base, ...input }).map((c) => c.id);
+      const doc: NsDoc = { type: "facture", name: "Facture · Créatrice · 10 oct.", path: "creator-uploads/u1/facture-1.pdf", created_at: "2026-10-10T10:00:00Z", collab_id: "c1" };
+      expect(due({ collabs: [waiting()] })).toEqual(["c1"]);
+      // Facture de l'agence, dépôt déjà fait, collab terminée (11), perdue ou avant la facturation : pas de bouton.
+      expect(due({ collabs: [waiting()], invoices: [{ party: "Autre", collab_id: "c1" }] })).toEqual([]);
+      expect(due({ collabs: [waiting()], docs: [doc] })).toEqual([]);
+      expect(due({ collabs: [waiting({ step: 11 })] })).toEqual([]);
+      expect(due({ collabs: [waiting({ status: "perdue" })] })).toEqual([]);
+      expect(due({ collabs: [waiting({ step: 7 })] })).toEqual([]);
     });
 
     it("la marque d'un dépôt se lit après « Facture », jamais dans le nom du créateur ni dans la date", () => {

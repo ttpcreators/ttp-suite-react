@@ -217,3 +217,39 @@ export const PAYOUT_LABEL: Record<PayoutKey, { label: string; tone: StatusTone }
   encours: { label: "En cours", tone: "progress" },
   verse: { label: "Versé", tone: "ok" },
 };
+
+// ── « Dernière facture » de l'Accueil créateur ──────────────────────────────
+/*
+ * La « facture » est celle de l'AGENCE à la MARQUE (table `invoices`, client = `party`,
+ * souvent « Marque x Prénom », montant = brut facturé à la marque). Le créateur, lui, touche
+ * sa part nette : on affiche donc la marque seule (partyBrand) et sa part, calculée comme
+ * « Tu vas toucher » et la page Gains (détail exact de creator-report s'il est lu, sinon le
+ * taux de sa fiche). Une facture sans reversement par l'agence (commission, ou la marque paie
+ * le créateur, `noPayout` de creator-report) n'a pas de « part » : null, la ligne est cachée.
+ * Une facture annulée non plus : elle ne sera jamais payée (même règle que « Tu vas toucher »,
+ * « Ce qu'on te doit » et gainsSummary), seule sa pastille « Annulée » reste.
+ */
+export type DerniereFacture = { inv: GainInvoice; brand: string; part: number | null };
+
+export function derniereFacture(x: {
+  /** Ses factures, la plus récente d'abord (comme l'espace les lit). */
+  invoices: readonly GainInvoice[];
+  creatorName: string;
+  ratePct: number;
+  /** Réponse de creator-report (détail des factures, factures sans reversement) ; null si pas lue. */
+  money?: { invoices: readonly ReportInvoice[]; details: Record<string, ReportDetail>; noPayout?: readonly string[] } | null;
+}): DerniereFacture | null {
+  const inv = x.invoices[0];
+  if (!inv) return null;
+  const brand = partyBrand(inv.party, x.creatorName);
+  const ref = String(inv.ref ?? "").trim();
+  const match = ref && x.money ? x.money.invoices.find((m) => String(m.ref ?? "").trim() === ref) : undefined;
+  if (inv.status === "annulee" || match?.status === "annulee") return { inv, brand, part: null };
+  if (match) {
+    if (x.money?.noPayout?.includes(match.id)) return { inv, brand, part: null };
+    const part = invoiceNet(match, x.money?.details ?? {}, x.ratePct);
+    return { inv, brand, part: part > 0 ? part : null };
+  }
+  const amount = parseAmount(inv.amount);
+  return { inv, brand, part: amount > 0 ? netShare(amount, x.ratePct) : null };
+}
