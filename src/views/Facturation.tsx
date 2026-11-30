@@ -59,6 +59,7 @@ import { printHtml } from "@/lib/printPdf";
 import { docHead, pdfFileTitle, ttpLogoImg } from "@/lib/pdfDoc";
 import { notifyCreator } from "@/lib/push";
 import { factureDonneReversement } from "@/lib/argentPush";
+import { partyBrand } from "@/lib/brandRecord";
 import { texteMarqueAPaye } from "@/lib/factureStatut";
 import { changerStatutFacture } from "@/lib/factureStatutDb";
 import { PageHeaderRow } from "@/components/ui/page-header";
