@@ -24,13 +24,14 @@ import { openCommandPalette } from "@/lib/commandPalette";
 import { useRestrictedViews } from "@/lib/restrictedViews";
 import { parseDueDate, rappelEcheanceEmail, relanceEmail, type RelanceInvoice, type Reminders } from "@/lib/relance";
 import { useRelanceInvoices } from "@/lib/useRelanceInvoices";
+import { useTodayMarks } from "@/lib/useTodayMarks";
+import { LIEN_DEPOT, lienDuDepot } from "@/lib/contenuEnvoye";
 import { ecouterRelanceNotee, ouvrirRelanceFacture } from "@/lib/factureRelance";
 import { changerStatutFacture, lireFacture } from "@/lib/factureStatutDb";
 import { writeTodoStatus } from "@/lib/todoStatus";
 import { useMailUnread } from "@/lib/useMailUnread";
 import { TONE_TEXT } from "@/lib/statusTone";
 import {
-  SNOOZE_KEY,
   TODAY_FILTERS,
   addDaysISO,
   buildToday,
@@ -46,16 +47,9 @@ import {
   tileTone,
   type ItemGenre,
   localISO,
-  parseSnooze,
-  parseHandled,
-  markHandled,
-  unmarkHandled,
   isHandled,
   handledToday,
-  HANDLED_KEY,
-  type HandledMap,
   sectionsOf,
-  snooze,
   summaryLine,
   type AujBrief,
   type AujCollab,
@@ -66,7 +60,6 @@ import {
   type AujTodo,
   type InvDetailsLite,
   type SectionId,
-  type SnoozeMap,
   type TodayFilter,
   type TodayItem,
 } from "@/lib/aujourdhui";
@@ -110,22 +103,6 @@ function useIsLg(): boolean {
     () => !!lgMq?.matches,
     () => true,
   );
-}
-
-function readHandled(): HandledMap {
-  try {
-    return parseHandled(localStorage.getItem(HANDLED_KEY));
-  } catch {
-    return {};
-  }
-}
-
-function readSnooze(): SnoozeMap {
-  try {
-    return parseSnooze(localStorage.getItem(SNOOZE_KEY));
-  } catch {
-    return {};
-  }
 }
 
 const longDate = (d: Date) => fmtDay(d);
@@ -651,8 +628,10 @@ export function Aujourdhui() {
   const roster = useMemo(() => commissionMap(creators), [creators]);
   const rateFor = (creator: string | null) => commissionRateFor(creator, roster, legacyRates);
 
-  // Reports « Demain » (par appareil).
-  const [snoozed, setSnoozed] = useState<SnoozeMap>(readSnooze);
+  // « Demain » et « C'est fait » : gardés pour le compte connecté, sur tous ses appareils
+  // (table today_marks, copie sur l'appareil en repli : lib/useTodayMarks.ts). Chacun sa liste.
+  const marks = useTodayMarks("agence");
+  const { snoozed, handled } = marks;
   // L'heure courante, rafraîchie à chaque tick (le « dans 5 h » reste juste).
   const [now, setNow] = useState(() => new Date());
   useEffect(() => setNow(new Date()), [live, snoozed, localRem]);
@@ -661,19 +640,10 @@ export function Aujourdhui() {
     () => buildToday({ invoices, reminders, todos, events, briefs, mails, snoozed, money, now }),
     [invoices, reminders, todos, events, briefs, mails, snoozed, money, now],
   );
-  // « C'est fait » (par appareil) : caché pour la journée, compté dans « déjà faites ».
-  const [handled, setHandled] = useState<HandledMap>(readHandled);
+  // « C'est fait » : caché pour la journée, compté dans « déjà faites ».
   const todayISO = localISO(now);
   const items = useMemo(() => built.items.filter((it) => !isHandled(handled, it.id, todayISO)), [built.items, handled, todayISO]);
   const done = useMemo(() => [...built.done, ...handledToday(handled, todayISO)], [built.done, handled, todayISO]);
-  const saveHandled = (next: HandledMap) => {
-    setHandled(next);
-    try {
-      localStorage.setItem(HANDLED_KEY, JSON.stringify(next));
-    } catch {
-      /* stockage indisponible : vaut pour la session */
-    }
-  };
 
   // Échéances de contrats : blob agence, seulement si la page Échéances est ouverte à ce profil.
   const canContracts = !restricted.includes("echeances");
@@ -716,7 +686,8 @@ export function Aujourdhui() {
 
   const filters = money ? TODAY_FILTERS : TODAY_FILTERS.filter((f) => f !== "argent");
   const [filter, setFilter] = useStickyState<TodayFilter>("aujourdhui:filtre", filters, "tout");
-  const all = useMemo(() => [...items, ...waiting, ...ahead], [items, waiting, ahead]);
+  // « C'est fait » cache aussi une ligne d'anticipation (contrat, collab, échéance) pour la journée.
+  const all = useMemo(() => [...items, ...waiting, ...ahead.filter((it) => !isHandled(handled, it.id, todayISO))], [items, waiting, ahead, handled, todayISO]);
   const visible = useMemo(() => filterItems(all, filter), [all, filter]);
   const sections = useMemo(() => sectionsOf(visible, now), [visible, now]);
   // « Cette semaine » et « À anticiper » : repliées par défaut quand elles sont longues.
@@ -788,23 +759,16 @@ export function Aujourdhui() {
   const [busy, setBusy] = useState(false);
 
   const doHandled = (it: TodayItem) => {
-    saveHandled(markHandled(handled, it.id, it.title, localISO(new Date())));
+    marks.markDone(it.id, it.title);
     toast("C'est fait ✓");
   };
   const undoHandled = (id: string) => {
-    saveHandled(unmarkHandled(handled, id));
+    marks.unmarkDone(id);
     toast("Remis dans la liste");
   };
 
   const doSnooze = (it: TodayItem) => {
-    const today = localISO(new Date());
-    const next = snooze(snoozed, it.id, addDaysISO(today, 1), today);
-    setSnoozed(next);
-    try {
-      localStorage.setItem(SNOOZE_KEY, JSON.stringify(next));
-    } catch {
-      /* stockage indisponible : le report vaut pour la session */
-    }
+    marks.snoozeUntil(it.id, addDaysISO(localISO(new Date()), 1));
     toast("Reporté à demain");
   };
 
@@ -891,10 +855,17 @@ export function Aujourdhui() {
 
   // Dépôt d'un créateur : ouvrir le fichier le marque vu (repère « document » lu), comme dans
   // Documents ; « C'est vu » marque tout le groupe. L'onglet s'ouvre dans le clic (iPhone).
+  // Lien collé par le créateur (« C'est fait » sur un contenu, lib/contenuEnvoye.ts) : le
+  // lien WeTransfer ou Drive s'ouvre directement ; s'il est illisible, le petit fichier texte.
   const openDepotFile = (id: string) => {
     const path = (depots ?? []).find((d) => d.id === id)?.path;
     if (!path) return toast("Fichier indisponible");
     void openLater(async () => {
+      if (LIEN_DEPOT.test(path)) {
+        const file = await supabase.storage.from("documents").download(path);
+        const url = file.data ? lienDuDepot(await file.data.text()) : null;
+        if (url) return url;
+      }
       const { data, error } = await supabase.storage.from("documents").createSignedUrl(path, 3600);
       return error || !data?.signedUrl ? null : data.signedUrl;
     }).then((ok) => {

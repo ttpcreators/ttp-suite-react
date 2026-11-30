@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { creatorTodayItems, creatorTodaySections, creatorVerb, sectionFor } from "./creatorToday";
+import { contentTarget, creatorTodayItems, creatorTodaySections, creatorVerb, ctDoneMode, sectionFor } from "./creatorToday";
 import { markHandled, snooze } from "./aujourdhui";
 
 const NOW = new Date(2026, 9, 22, 10);
@@ -85,5 +85,33 @@ describe("Aujourd'hui du créateur", () => {
       ["brief-later:b3", "later"],
       ["brief-later:bs", "later"],
     ]);
+  });
+
+  it("« C'est fait » ne fait jamais croire que l'agence est prévenue", () => {
+    const step = (id: string, kind: Parameters<typeof ctDoneMode>[0]["kind"], target: Parameters<typeof ctDoneMode>[0]["target"] = { tab: "missions", briefId: "b1" }) => ({ id, kind, target });
+    expect(ctDoneMode(step("todo:t1", "todo", { tab: "todo", todoId: "t1" }))).toBe("todo");
+    expect(ctDoneMode(step("brief-late:b1", "deliverable"))).toBe("contenu");
+    expect(ctDoneMode(step("brief-soon:b1", "deliverable"))).toBe("contenu");
+    expect(ctDoneMode(step("brief-next:b1", "deliverable"))).toBe("contenu");
+    expect(ctDoneMode(step("brief-later:b1", "deliverable"))).toBe("contenu");
+    // « Lire le brief » est de type deliverable mais n'est pas un contenu à rendre.
+    expect(ctDoneMode(step("brief-read:b1", "deliverable"))).toBe("masquer");
+    expect(ctDoneMode(step("brief-script:b1", "script"))).toBe("masquer");
+    expect(ctDoneMode(step("event:e1", "event", { tab: "planning" }))).toBe("masquer");
+    expect(ctDoneMode(step("stats", "stats", { tab: "stats" }))).toBe("envoi");
+    expect(ctDoneMode(step("invoice:c1", "invoice", { tab: "gains", collabId: "c1" }))).toBe("envoi");
+  });
+
+  it("retrouve la marque et la collab d'un contenu à rendre", () => {
+    const data = {
+      briefs: [
+        { id: "b1", brand: "Marque X", deliverables: null, due: null, status: "en cours", consignes: null },
+        { id: "b2", brand: "Marque Y", deliverables: null, due: null, status: "en cours", consignes: null },
+      ],
+      collabs: [{ id: "c1", brand: "Marque X", step: 4, status: "active", brief_id: "b1" }],
+    };
+    expect(contentTarget({ target: { tab: "missions", briefId: "b1" }, vars: { brand: "Marque X" } }, data)).toEqual({ brand: "Marque X", collabId: "c1" });
+    expect(contentTarget({ target: { tab: "missions", briefId: "b2" }, vars: { brand: "Marque Y" } }, data)).toEqual({ brand: "Marque Y", collabId: null });
+    expect(contentTarget({ target: { tab: "missions", briefId: "inconnu" }, vars: { brand: "—" } }, data)).toEqual({ brand: "", collabId: null });
   });
 });

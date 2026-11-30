@@ -183,7 +183,9 @@ export function invoiceTitle(iv: Pick<RelanceInvoice, "party" | "creator">): str
   return party || who || "Facture";
 }
 
-// ── Snooze (« Demain ») : par appareil, id → jour de retour ──────────────────
+// ── Snooze (« Demain ») : id → jour de retour ─────────────────────────────────
+// Gardé pour le compte sur tous ses appareils (useTodayMarks.ts) ; SNOOZE_KEY est l'ancienne
+// clé par appareil, reprise une fois.
 export type SnoozeMap = Record<string, string>;
 export const SNOOZE_KEY = "ttp:ui:aujourdhui:snooze";
 /** Lit le stockage (valeur illisible → vide). */
@@ -206,7 +208,8 @@ export function snooze(map: SnoozeMap, id: string, until: string, today: string)
 }
 
 // ── « C'est fait » : un élément traité à la main (rendez-vous préparé, mail trié…) ──
-// Caché pour la journée et compté dans « déjà faites » ; par appareil, comme « Demain ».
+// Caché pour la journée et compté dans « déjà faites » ; suit le compte, comme « Demain »
+// (useTodayMarks.ts ; HANDLED_KEY est l'ancienne clé par appareil, reprise une fois).
 export type HandledMap = Record<string, { day: string; label: string }>;
 export const HANDLED_KEY = "ttp:ui:aujourdhui:fait";
 export function parseHandled(raw: string | null): HandledMap {

@@ -77,6 +77,7 @@ import { insertCreatorDoc } from "@/lib/creatorDocsDb";
 import { mailBadgeCount } from "@/lib/creatorMailBadge";
 import { collabIdMissing } from "@/lib/collabLinks";
 import { CreatorToday } from "@/components/CreatorToday";
+import { deposerContenuEnvoye } from "@/lib/contenuEnvoyeDb";
 import { sharedWithText } from "@/lib/todoCreators";
 import { selectTodosFor } from "@/lib/todoCreatorsDb";
 import { evenementInterne, pourCreateurColumnMissing, pourToi, visibiliteColumnMissing, visibleDansSonEspace } from "@/lib/todoVisibility";
@@ -2817,6 +2818,15 @@ export function CreatorSpace({
             <CreatorToday
               data={{ briefs, collabs, todos, events, invoices, statsStale, concepts, docs }}
               onOpen={openStep}
+              apercu={!!preview}
+              onContentSent={async ({ brand, collabId, envoi }) => {
+                // Contenu parti hors de l'app : preuve déposée dans son dossier (« Les créateurs attendent » côté agence), puis push.
+                const doc = await deposerContenuEnvoye({ creator: name, brand, collabId, envoi, jour: fmtDay(new Date()) });
+                if (!doc) return false;
+                setDocs((prev) => [{ created_at: new Date().toISOString(), ...doc }, ...prev]);
+                pingAgency("contenu", `${envoi.via === "lien" ? "Lien du contenu" : "Contenu envoyé par mail"}${brand ? ` · ${brand}` : ""}`, doc.id);
+                return true;
+              }}
               onDoneTodo={async (id) => {
                 const td = todos.find((x) => x.id === id);
                 return td ? markTodo(td, true) : false;
