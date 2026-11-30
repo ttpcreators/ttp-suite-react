@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { brandNames, docMailKey, docMailText, firstEmail, isEmail, likeExact, pickContactEmail } from "./docMail";
+
+describe("adresses", () => {
+  it("isEmail", () => {
+    expect(isEmail("compta@marque-test.fr")).toBe(true);
+    expect(isEmail(" compta@marque-test.fr ")).toBe(true);
+    expect(isEmail("compta@marque")).toBe(false);
+    expect(isEmail("")).toBe(false);
+  });
+  it("firstEmail prend la première adresse valide, en minuscules", () => {
+    expect(firstEmail("Compta@Marque-Test.fr")).toBe("compta@marque-test.fr");
+    expect(firstEmail("Service compta <factures@marque-test.fr>, autre@marque-test.fr")).toBe("factures@marque-test.fr");
+    expect(firstEmail("pas d'adresse")).toBe("");
+    expect(firstEmail(null)).toBe("");
+  });
+  it("pickContactEmail saute les fiches sans adresse valide", () => {
+    expect(pickContactEmail([{ email: "" }, { email: "x" }, { email: "alex@marque-test.fr" }, { email: "zoe@marque-test.fr" }])).toBe("alex@marque-test.fr");
+    expect(pickContactEmail(null)).toBe("");
+  });
+  it("brandNames : marque puis nom du client, sans doublon", () => {
+    expect(brandNames("Marque Test", "MARQUE TEST", "Marque Test SAS", "", "—", null)).toEqual(["Marque Test", "Marque Test SAS"]);
+  });
+  it("likeExact échappe les jokers de ilike", () => {
+    expect(likeExact(" 100%_bio ")).toBe("100\\%\\_bio");
+  });
+});
+
+describe("docMailText", () => {
+  it("facture : objet, montant et échéance", () => {
+    const m = docMailText({ kind: "facture", ref: "2026-185", issuerName: "TTP Creators", amount: "1 273,00 €", date: "30/12/2026" });
+    expect(m.subject).toBe("Facture 2026-185 · TTP Creators");
+    expect(m.body).toContain("la facture 2026-185 d'un montant de 1 273,00 €.");
+    expect(m.body).toContain("Échéance : 30/12/2026.");
+    expect(m.body.startsWith("Bonjour,\n\n")).toBe(true);
+  });
+  it("devis : validité et bon pour accord", () => {
+    const m = docMailText({ kind: "devis", ref: "D-2026-004", issuerName: "", amount: "900,00 € HT", date: "15/12/2026" });
+    expect(m.subject).toBe("Devis D-2026-004 · TTP Creators");
+    expect(m.body).toContain("notre devis D-2026-004 d'un montant de 900,00 € HT, valable jusqu'au 15/12/2026.");
+    expect(m.body).toContain("« Bon pour accord »");
+  });
+  it("aucun tiret long dans les textes", () => {
+    const f = docMailText({ kind: "facture", ref: "1", issuerName: "TTP Creators", amount: "1 €", date: "01/01/2027" });
+    const d = docMailText({ kind: "devis", ref: "1", issuerName: "TTP Creators", amount: "1 €", date: "01/01/2027" });
+    expect(`${f.subject}${f.body}${d.subject}${d.body}`).not.toMatch(/[–—]/);
+  });
+  it("une clé de brouillon par document", () => {
+    expect(docMailKey("devis", "q123")).toBe("devis:q123");
+  });
+});

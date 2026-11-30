@@ -763,10 +763,11 @@ export function NewMailDialog({
   /** Fenêtre flottante : change à chaque demande d'ouverture (la ré-agrandit si elle est réduite). */
   expandKey?: number;
   /**
-   * Mail pré-rempli (page Contacts : « Écrire », « Relancer »). `key` : un brouillon par
-   * contact, gardé sur l'appareil s'il est modifié puis fermé.
+   * Mail pré-rempli (page Contacts : « Écrire », « Relancer » ; Facturation : « Envoyer au
+   * client », PDF joint). `key` : un brouillon par contact ou par document, gardé sur
+   * l'appareil s'il est modifié puis fermé. `attachments` : pièces déjà jointes.
    */
-  prefill?: { key: string; to: string; subject?: string; body?: string } | null;
+  prefill?: MailPrefill | null;
 }) {
   if (!open) return null;
   const key = gmailDraft ? gmailDraftLocalKey(gmailDraft) : prefill ? `contact:${prefill.key}` : NEW_KEY;
@@ -777,6 +778,30 @@ export function NewMailDialog({
 }
 
 const NEW_KEY = "new";
+
+/** Mail pré-rempli d'une fenêtre « Nouveau mail ». */
+export type MailPrefill = {
+  key: string; to: string; subject?: string; body?: string; attachments?: OutAttachment[];
+  /** Boîte d'envoi imposée (facture : partnerships@), sinon la dernière utilisée sur l'appareil. */
+  box?: MailBox;
+};
+const NO_FILES: OutAttachment[] = [];
+/** Mêmes pièces jointes (nom et taille), dans le même ordre. */
+const sameFiles = (a: OutAttachment[], b: OutAttachment[]) => a.length === b.length && a.every((f, i) => f.filename === b[i].filename && f.size === b[i].size);
+
+/** Ouvre une pièce jointe dans un nouvel onglet (relire le PDF avant d'envoyer). */
+function openAttachment(f: OutAttachment) {
+  try {
+    const bin = atob(f.contentBase64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([bytes], { type: f.mimeType || "application/octet-stream" }));
+    window.open(url, "_blank", "noopener");
+    setTimeout(() => URL.revokeObjectURL(url), 120_000);
+  } catch {
+    toast("Ouverture impossible");
+  }
+}
 
 /** Boîte du dernier mail envoyé depuis « Nouveau mail » (cet appareil) : proposée d'office la fois suivante. */
 const LAST_BOX_KEY = "ttp:mail-last-box";
@@ -804,12 +829,12 @@ function gmailSeed(g: GmailDraftRow): Omit<NewDraft, "sig" | "at"> {
 function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox, onClose, onSent, onReopen, floating, expandKey, prefill }: {
   draftKey: string; gmailDraft: GmailDraftRow | null; onGmailDraftDone?: (d: GmailDraftRow, deleted: boolean) => void;
   defaultBox: MailBox; onClose: () => void; onSent?: (p: { to: string; cc: string[] }) => void; onReopen?: () => void; floating?: boolean; expandKey?: number;
-  prefill: { key: string; to: string; subject?: string; body?: string } | null;
+  prefill: MailPrefill | null;
 }) {
   const settings = useMailSettings();
   // Brouillon Gmail ou mail pré-rempli : la copie modifiée sur cet appareil d'abord, sinon tel quel.
   const [seed] = useState(() =>
-    gmailDraft ? gmailSeed(gmailDraft) : prefill ? { to: prefill.to, cc: "", bcc: "", subject: prefill.subject ?? "", body: prefill.body ?? "", box: lastBox() ?? defaultBox } : null,
+    gmailDraft ? gmailSeed(gmailDraft) : prefill ? { to: prefill.to, cc: "", bcc: "", subject: prefill.subject ?? "", body: prefill.body ?? "", box: prefill.box ?? lastBox() ?? defaultBox } : null,
   );
   const [local] = useState(() => readDraft<NewDraft>(dkey));
   const d: Partial<NewDraft> | null = local ?? seed;
@@ -823,16 +848,19 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
   const sender = useSender(box, local?.from ?? "");
   const from = sender.from;
   const [ask, setAsk] = useState(false);
-  const att = useAttachments();
-  useEffect(() => {
-    const files = getDraftFiles(dkey);
-    if (files.length) att.setFiles(files);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Pièces jointes : celles du mail pré-rempli (le PDF tout juste fabriqué d'une facture
+  // remplace une ancienne version du même nom), plus celles gardées en mémoire pour ce brouillon.
+  const [seedFiles] = useState<OutAttachment[]>(() => prefill?.attachments ?? NO_FILES);
+  const att = useAttachments(() => {
+    const kept = getDraftFiles(dkey);
+    if (!seedFiles.length) return kept;
+    const names = new Set(seedFiles.map((f) => f.filename));
+    return [...seedFiles, ...kept.filter((f) => !names.has(f.filename))];
+  });
 
   const hasContent = !!(to.trim() || cc.trim() || bcc.trim() || subject.trim() || body.trim() || att.files.length);
   // Brouillon Gmail : une copie locale n'est gardée que s'il a été modifié sur cet appareil.
-  const changed = !seed || to !== seed.to || cc !== seed.cc || bcc !== seed.bcc || subject !== seed.subject || body !== seed.body || box !== seed.box || !!from || att.files.length > 0;
+  const changed = !seed || to !== seed.to || cc !== seed.cc || bcc !== seed.bcc || subject !== seed.subject || body !== seed.body || box !== seed.box || !!from || !sameFiles(att.files, seedFiles);
   const keepLocal = hasContent && changed;
   // Brouillon gardé tant que la fenêtre est ouverte.
   useEffect(() => {
@@ -1007,7 +1035,7 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
                 aria-label="Message"
                 className="block min-h-[220px] w-full flex-1 resize-none bg-transparent px-4 py-3 text-[13px] leading-relaxed text-foreground outline-none placeholder:text-faint"
               />
-              {att.files.length > 0 && <div className="px-4 pb-3"><AttachChips files={att.files} onRemove={att.remove} /></div>}
+              {att.files.length > 0 && <div className="px-4 pb-3"><AttachChips files={att.files} onRemove={att.remove} onOpen={(i) => openAttachment(att.files[i])} /></div>}
             </div>
             {ask ? (
               <KeepDraftBar onKeep={onClose} onDiscard={() => { writeDraft(dkey, null); onClose(); }} />
@@ -1067,7 +1095,7 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
             aria-label="Message"
             className="w-full resize-y rounded-md border border-border bg-surface px-3 py-2.5 text-[13px] leading-relaxed text-foreground outline-none placeholder:text-faint focus:border-primary"
           />
-          <AttachChips files={att.files} onRemove={att.remove} />
+          <AttachChips files={att.files} onRemove={att.remove} onOpen={(i) => openAttachment(att.files[i])} />
         </div>
         {ask ? (
           <KeepDraftBar onKeep={onClose} onDiscard={() => { writeDraft(dkey, null); onClose(); }} />
