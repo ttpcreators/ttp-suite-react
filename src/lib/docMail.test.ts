@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brandNames, docMailKey, docMailText, firstEmail, isEmail, likeExact, pickContactEmail } from "./docMail";
+import { brandNames, docDraftKey, docFromDraftKey, docMailKey, docMailText, firstEmail, isEmail, isPdfAttachment, likeExact, pickContactEmail } from "./docMail";
 
 describe("adresses", () => {
   it("isEmail", () => {
@@ -47,5 +47,22 @@ describe("docMailText", () => {
   });
   it("une clé de brouillon par document", () => {
     expect(docMailKey("devis", "q123")).toBe("devis:q123");
+  });
+  it("clé du brouillon : aller et retour", () => {
+    expect(docDraftKey("devis", "q123")).toBe("contact:devis:q123");
+    expect(docFromDraftKey(docDraftKey("facture", "f-9"))).toEqual({ kind: "facture", id: "f-9" });
+    expect(docFromDraftKey("contact:3f2a")).toBeNull();
+    expect(docFromDraftKey("new")).toBeNull();
+    expect(docFromDraftKey(undefined)).toBeNull();
+  });
+});
+
+describe("isPdfAttachment", () => {
+  it("seul un PDF s'ouvre", () => {
+    expect(isPdfAttachment({ mimeType: "application/pdf" })).toBe(true);
+    expect(isPdfAttachment({ mimeType: "Application/PDF" })).toBe(true);
+    expect(isPdfAttachment({ mimeType: "text/html" })).toBe(false);
+    expect(isPdfAttachment({ mimeType: "image/svg+xml" })).toBe(false);
+    expect(isPdfAttachment({ mimeType: "" })).toBe(false);
   });
 });

@@ -69,7 +69,7 @@ import { isOverdueInvoice } from "@/lib/relance";
 import { NewMailDialog, type MailPrefill } from "@/components/mail-tools";
 import { htmlToPdfAttachment } from "@/lib/htmlPdf";
 import { brandNames, docMailKey, docMailText, firstEmail } from "@/lib/docMail";
-import { brandContactEmail } from "@/lib/docMailDb";
+import { brandContactEmail, markQuoteSent as markQuoteSentInBlob } from "@/lib/docMailDb";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -715,10 +715,11 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
   // Comptes bancaires : après un échec d'enregistrement, fermer (croix, Échap) annule au lieu de bloquer.
   const banksFailed = useRef(false);
   const [preview, setPreview] = useState<{ html: string; ref: string; email: string; brand: string } | null>(null);
-  // « Envoyer au client » : mail préparé dans le rédacteur de l'app, PDF joint. `n` : nouvelle
-  // ouverture (fenêtre ré-agrandie) ; `quoteId` : devis à passer « Envoyé » une fois le mail parti.
-  const [docMail, setDocMail] = useState<(MailPrefill & { n: number; ref: string; quoteId?: string }) | null>(null);
-  const lastDocMail = useRef<(MailPrefill & { n: number; ref: string; quoteId?: string }) | null>(null);
+  // « Envoyer au client » : mail préparé dans le rédacteur de l'app, PDF joint. `rev` : nouvelle
+  // préparation (fenêtre refaite avec le nouveau contenu) ; `n` : nouvelle ouverture (fenêtre
+  // ré-agrandie) ; `quoteId` : devis à passer « Envoyé » une fois le mail parti.
+  type DocMail = MailPrefill & { n: number; ref: string; quoteId?: string };
+  const [docMail, setDocMail] = useState<DocMail | null>(null);
   // Document dont le PDF se prépare (bouton en attente), garde synchrone contre le double clic.
   const [preparing, setPreparing] = useState<string | null>(null);
   const preparingRef = useRef(false);
@@ -1134,13 +1135,20 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
     setPreparing(o.id);
     toast(`Préparation du PDF ${o.kind === "devis" ? "du devis" : "de la facture"} ${o.ref}…`, { variant: "info" });
     try {
-      const [pdf, to] = await Promise.all([
+      const docTo = firstEmail(o.docEmail);
+      const [pdf, found] = await Promise.all([
         htmlToPdfAttachment(o.html).catch(() => null),
-        (async () => firstEmail(o.docEmail) || (await brandContactEmail(o.names)))().catch(() => ""),
+        docTo ? Promise.resolve("") : brandContactEmail(o.names).catch(() => ""),
       ]);
+      const to = docTo || found;
       const { subject, body } = docMailText({ kind: o.kind, ref: o.ref, issuerName: issuer.name, amount: o.amount, date: o.date });
-      const m = { key: docMailKey(o.kind, o.id), to, subject, body, attachments: pdf ? [pdf] : [], box: "partnerships" as const, n: Date.now(), ref: o.ref, ...(o.quoteId ? { quoteId: o.quoteId } : {}) };
-      lastDocMail.current = m;
+      const now = Date.now();
+      const m = {
+        key: docMailKey(o.kind, o.id), to, subject, body, attachments: pdf ? [pdf] : [], box: "partnerships" as const, rev: now, n: now, ref: o.ref,
+        // Adresse devinée (fiche de la marque dans Contacts), pas écrite sur le document.
+        ...(found && !docTo ? { toNote: "Adresse prise dans Contacts, pas sur le document : vérifie-la avant d'envoyer." } : {}),
+        ...(o.quoteId ? { quoteId: o.quoteId, unconfirmedHint: "S'il est bien dans Envoyés, passe le devis « Envoyé » à la main." } : {}),
+      };
       setDocMail(m);
       if (!pdf) toast("PDF non joint : passe par « Enregistrer en PDF », puis joins le fichier", { variant: "warning" });
       else if (!to) toast("Adresse du client introuvable : indique le destinataire", { variant: "warning" });
@@ -1151,17 +1159,22 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
   }
 
   /**
-   * Mail du devis vraiment parti : un brouillon passe « Envoyé » (date gardée pour les
-   * relances J+2, J+5, J+10). Devis relu juste avant : un changement fait ailleurs pendant
-   * le délai d'annulation n'est pas écrasé.
+   * Envoi échoué ou annulé : la fenêtre de CE document revient (pas celle du dernier document
+   * préparé). Déjà rouverte par un nouveau « Envoyer au client » : la préparation la plus
+   * récente est gardée, ré-agrandie.
+   */
+  function reopenDocMail(m: DocMail) {
+    setDocMail((cur) => (cur && cur.key === m.key && (cur.rev ?? 0) > (m.rev ?? 0) ? { ...cur, n: Date.now() } : { ...m, n: Date.now() }));
+  }
+
+  /**
+   * Mail du devis vraiment parti : un brouillon passe « Envoyé » (`markQuoteSent` de
+   * docMailDb.ts, aussi appelé par « Réessayer » des envois échoués).
    */
   async function markQuoteSent(id: string, ref: string) {
     try {
-      invalidateAppState();
-      const fresh = ((await getAppState())["quotes"] as Quote[] | undefined)?.find((x) => x.id === id);
-      if (!fresh || fresh.status !== "brouillon") return;
-      const next: Quote = { ...fresh, status: "envoye", sentAt: fresh.sentAt ?? todayISO() };
-      if (!(await listAppStateKey("quotes", [next]))) throw new Error("devis");
+      const next = await markQuoteSentInBlob<Quote>(id);
+      if (!next) return;
       setQuotes((list) => list.map((x) => (x.id === id ? next : x)));
       toast(`Devis ${ref} marqué « Envoyé »`);
     } catch {
@@ -2418,7 +2431,8 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
         defaultBox="partnerships"
         prefill={docMail}
         onClose={() => setDocMail(null)}
-        onReopen={() => lastDocMail.current && setDocMail({ ...lastDocMail.current, n: Date.now() })}
+        // Le `docMail` de ce rendu : send() garde les fonctions du moment de l'envoi.
+        onReopen={docMail ? () => reopenDocMail(docMail) : undefined}
         onSent={docMail?.quoteId ? () => void markQuoteSent(docMail.quoteId as string, docMail.ref) : undefined}
       />
 

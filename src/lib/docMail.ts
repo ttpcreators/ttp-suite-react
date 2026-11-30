@@ -78,3 +78,18 @@ export function docMailText(o: DocMailInput): { subject: string; body: string } 
 
 /** Clé du brouillon gardé sur l'appareil : un par facture ou par devis. */
 export const docMailKey = (kind: "facture" | "devis", id: string): string => `${kind}:${id}`;
+
+/** Clé complète du brouillon dans la fenêtre « Nouveau mail » (préfixe `contact:` des mails pré-remplis). */
+export const docDraftKey = (kind: "facture" | "devis", id: string): string => `contact:${docMailKey(kind, id)}`;
+
+/** Document d'une clé de brouillon (`contact:devis:<id>`), null pour tout autre mail. */
+export function docFromDraftKey(key: string | null | undefined): { kind: "facture" | "devis"; id: string } | null {
+  const m = /^contact:(facture|devis):(.+)$/.exec(String(key ?? ""));
+  return m ? { kind: m[1] as "facture" | "devis", id: m[2] } : null;
+}
+
+/**
+ * Pièce jointe qu'on peut ouvrir pour la relire : un PDF seulement. Un autre fichier (HTML,
+ * SVG) ouvert depuis l'app tournerait dans son origine, avec la session de l'utilisateur.
+ */
+export const isPdfAttachment = (f: { mimeType?: string | null }): boolean => String(f.mimeType ?? "").trim().toLowerCase() === "application/pdf";

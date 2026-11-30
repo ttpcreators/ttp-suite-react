@@ -258,8 +258,10 @@ Exemple à copier : `briefHTML` dans `src/views/Briefs.tsx`.
    `appAssetUrl()` (adresses absolues obligatoires dans l'iframe d'impression).
 4. **Imprimer** : `printHtml(html)` (`src/lib/printPdf.ts`) sur un clic. **Joindre à un
    mail** : `htmlToPdfAttachment(html)` (`src/lib/htmlPdf.ts`) fabrique le même document en
-   vrai fichier PDF, puis `NewMailDialog` avec `prefill.attachments` (modèle : « Envoyer au
-   client » de `src/views/Facturation.tsx`).
+   vrai fichier PDF, puis `NewMailDialog` avec `prefill.attachments` et `prefill.rev` (une
+   valeur neuve à chaque préparation : la fenêtre déjà ouverte est refaite, un brouillon gardé
+   suit le document corrigé ou le signale, un ancien PDF n'est jamais repris ; modèle :
+   « Envoyer au client » de `src/views/Facturation.tsx`).
 5. **Côté créateur** : textes via `t()`, et `lang: "en"` pour un créateur anglophone (modèle
    `src/components/MonthlyReport.tsx`).
 6. **Vérifier** : `npm run build`, puis « Enregistrer au format PDF » dans Chrome et Safari
