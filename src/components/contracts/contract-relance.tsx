@@ -13,7 +13,7 @@ import { creatorEmail, loadBrandContacts } from "@/lib/contractRegistryDb";
 /*
  * « Relancer » un contrat en attente de signature. Réutilise l'envoi de mails de l'app
  * (gmail-send via sendGmail, délai « Annuler l'envoi », signature des réglages Mails) ;
- * « Ouvrir dans mon app mail » passe par un lien mailto: prérempli.
+ * « Ouvrir ailleurs » (son app mail) passe par un lien mailto: prérempli.
  * Destinataire proposé : le contact de la marque (page Contacts) ou, pour la
  * représentation, l'e-mail du créateur (sa fiche).
  */
@@ -109,8 +109,8 @@ export function ContractRelanceDialog({ row, onClose }: { row: ContractRow; onCl
           <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={9} aria-label="Message" className={cn(field, "resize-y py-2.5 leading-relaxed")} />
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t border-border px-5 py-3">
-          <button type="button" onClick={openInMailApp} className="flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-[12.5px] font-medium text-foreground transition-colors hover:bg-rowhover">
-            <ExternalLink className="h-3.5 w-3.5" /> Ouvrir dans mon app mail
+          <button type="button" onClick={openInMailApp} title="Ouvrir dans mon app mail" className="flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-[12.5px] font-medium text-foreground transition-colors hover:bg-rowhover">
+            <ExternalLink className="h-3.5 w-3.5" /> Ouvrir ailleurs
           </button>
           <span className="text-[11.5px] text-faint max-sm:hidden">{settings.delaySec ? `Annulable ${settings.delaySec} s` : ""}</span>
           <button type="button" onClick={send} className="ml-auto flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90">

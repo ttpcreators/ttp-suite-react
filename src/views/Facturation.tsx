@@ -60,6 +60,8 @@ import { docHead, pdfFileTitle, ttpLogoImg } from "@/lib/pdfDoc";
 import { notifyCreator } from "@/lib/push";
 import { factureDonneReversement } from "@/lib/argentPush";
 import { partyBrand } from "@/lib/brandRecord";
+import { texteMarqueAPaye } from "@/lib/factureStatut";
+import { changerStatutFacture } from "@/lib/factureStatutDb";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { PhoneMenu } from "@/components/ui/phone-bar";
 import { IosSheet, Overlay } from "@/components/mobile/ios-sheet";
@@ -1303,7 +1305,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       const collabId = draft.collabId || invoices.find((x) => x.id === id)?.collab_id || null;
       const brand = draft.brand.trim();
       if (brand && factureDonneReversement({ kind: draft.kind, collabId }, (appData?.collabCashMode as Record<string, string> | undefined) ?? {}))
-        notifyCreator("brand-paid", draft.creator, `${brand} a payé · ton versement arrive`, undefined, brand);
+        notifyCreator("brand-paid", draft.creator, texteMarqueAPaye(brand), undefined, brand);
     }
     // Facture d'une collab passée « Payée » : la collab atteint « Paiement marque reçu » (jamais bloquant).
     if (!wasPaid && draft.status === "payee" && id) void autoFacturePayee(id, draft.collabId).then((msgs) => msgs.forEach((m) => toast(m)));
@@ -2162,20 +2164,19 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
             };
             const openPreview = () => setPreview({ html: buildHTML(r), ref: r.ref, email: detailsFor(r).clientEmail, brand: r.party });
             // Changement de statut depuis le badge : affiché tout de suite, annulé si la base refuse.
+            // Écriture et suites (la marque a payé, constat W15 : « ton versement arrive » au créateur,
+            // sans montant ni numéro ; collab à « Paiement marque reçu », jamais bloquant) :
+            // changerStatutFacture (lib/factureStatutDb.ts), partagé avec « Payée » d'Aujourd'hui.
             const pickStatus = async (status: InvoiceStatus) => {
               const before = r.status;
               setRows((list) => list?.map((x) => (x.id === r.id ? { ...x, status } : x)) ?? list);
-              if (!(await dbUpdate("invoices", r.id, { status }))) {
+              const collabModes = (appData?.collabCashMode as Record<string, string> | undefined) ?? {};
+              const facture = { id: r.id, before, creator: r.creator, party: r.party, kind: detailsFor(r).kind, collabId: r.collab_id };
+              if (!(await changerStatutFacture(facture, status, collabModes, (m) => toast(m)))) {
                 setRows((list) => list?.map((x) => (x.id === r.id ? { ...x, status: before } : x)) ?? list);
                 return toast("Statut non enregistré, réessaie");
               }
               toast(`Facture ${r.ref} : ${metaOf(status).label}`);
-              // La marque a payé (constat W15) : même règle que l'éditeur, sans montant ni numéro.
-              const brand = partyBrand(r.party);
-              if (status === "payee" && before !== "payee" && r.creator && brand && factureDonneReversement({ kind: detailsFor(r).kind, collabId: r.collab_id }, (appData?.collabCashMode as Record<string, string> | undefined) ?? {}))
-                notifyCreator("brand-paid", r.creator, `${brand} a payé · ton versement arrive`, undefined, brand);
-              // Collab de la facture : étape « Paiement marque reçu » (jamais bloquant).
-              if (status === "payee" && before !== "payee") void autoFacturePayee(r.id).then((msgs) => msgs.forEach((m) => toast(m)));
             };
             const echu = estBrouillonEchu(r, todayISO());
             const menuItems: ActionItem[] = [

@@ -1,7 +1,8 @@
 import { creatorSteps, openBriefs, type NextStep, type NextStepInput } from "./creatorNextStep";
 import { addDaysISO, daysBetween, eventISO, isHandled, isSnoozed, localISO, LATER_TO, WEEK_FROM, WEEK_TO, type HandledMap, type SnoozeMap } from "./aujourdhui";
-import { briefKey } from "./creatorMissions";
+import { briefKey, pairCollabBriefs } from "./creatorMissions";
 import { toISODate } from "./dates";
+import { contenuDejaEnvoye } from "./contenuEnvoye";
 
 /**
  * Page « Aujourd'hui » de l'espace créateur (logique PURE, testable sous Node), dans
@@ -10,15 +11,21 @@ import { toISODate } from "./dates";
  *     Demain, Cette semaine (J+2 à J+7), À anticiper (J+8 à J+30).
  * Les actions viennent de « Ta prochaine étape » (creatorNextStep.ts : briefs, collabs à
  * facturer, tâches, planning, stats du mois), complétées des contenus et rendez-vous des
- * 30 prochains jours. « Demain » (report) et « C'est fait » sont gardés sur l'appareil,
- * avec les mêmes règles que la page agence (aujourdhui.ts).
+ * 30 prochains jours. « Demain » (report) et « C'est fait » suivent le compte sur tous ses
+ * appareils (src/lib/useTodayMarks.ts), avec les mêmes règles que la page agence (aujourdhui.ts).
+ * Le bouton secondaire ne prétend jamais prévenir l'agence quand ce n'est pas le cas
+ * (ctDoneMode) : contenu → dire comment il est parti, stats et facture → l'envoi, le reste
+ * → « Masquer » pour la journée. La marque « C'est fait » ne dure qu'un jour : un contenu
+ * déjà déposé (« C'est fait » ou « Envoyer mon contenu ») reste caché par son dépôt
+ * (contenuDejaEnvoye, dans creatorSteps et ci-dessous), sinon il reviendrait le lendemain et
+ * chaque nouveau « C'est fait » redéposerait un fichier et repréviendrait l'agence.
  */
 
 export type CtSectionId = "late" | "today" | "tomorrow" | "week" | "later";
 export type CtItem = NextStep & { section: CtSectionId };
 export type CtSection = { id: CtSectionId; title: string; from?: string; to?: string; items: CtItem[] };
 
-/** Stockage par appareil, séparé de celui de la page agence. */
+/** Anciennes clés par appareil (avant le 30/11), reprises une fois par useTodayMarks. */
 export const CT_SNOOZE_KEY = "ttp:ui:createur:aujourdhui:snooze";
 export const CT_HANDLED_KEY = "ttp:ui:createur:aujourdhui:fait";
 
@@ -43,8 +50,10 @@ export function creatorTodayItems(input: CreatorTodayInput): CtItem[] {
   // « Ta prochaine étape » (openBriefs) : jamais un brief « À valider », ni celui d'une
   // collab à la signature ou dont le contenu est déjà validé.
   const briefsSeen = new Set(base.map((s) => (s.target.tab === "missions" ? s.target.briefId : undefined)).filter(Boolean));
-  for (const { brief: b } of openBriefs(input)) {
+  // Contenu déjà envoyé (dépôt « contenu ») : ni ici ni dans « Ta prochaine étape » (creatorSteps).
+  for (const { brief: b, collab } of openBriefs(input)) {
     if (briefsSeen.has(b.id) || briefKey(b.status ?? "attente") === "terminé") continue;
+    if (contenuDejaEnvoye(input.docs, { brand: b.brand ?? "", collabId: collab?.id ?? null }, input.now)) continue;
     const due = toISODate(b.due) || null;
     if (!due) continue;
     const days = daysBetween(today, due);
@@ -140,4 +149,38 @@ export function creatorKindLabel(s: Pick<NextStep, "kind">): string {
     default:
       return "Contenu";
   }
+}
+
+/**
+ * Le bouton secondaire d'une action (à côté de « Demain ») :
+ *   - « todo »    : aucun, la tâche se termine avec le bouton principal ;
+ *   - « contenu » : « C'est fait » demande comment le contenu est parti (lien ou mail) et
+ *                   prévient l'agence par un dépôt ; sans dépôt enregistré, rien n'est caché ;
+ *   - « envoi »   : « C'est fait » ouvre l'envoi des stats ou le dépôt de la facture (la ligne
+ *                   part d'elle-même une fois l'envoi fait) ;
+ *   - « masquer » : « Masquer » cache la ligne pour la journée, sans rien dire à l'agence
+ *                   (rendez-vous, brief à lire, script : l'agence voit déjà « J'ai lu » et le script).
+ */
+export type CtDoneMode = "todo" | "contenu" | "envoi" | "masquer";
+export function ctDoneMode(s: Pick<NextStep, "id" | "kind" | "target">): CtDoneMode {
+  if (s.target.tab === "todo") return "todo";
+  if (s.kind === "stats" || s.kind === "invoice") return "envoi";
+  if (s.kind === "deliverable" && isContentStepId(s.id)) return "contenu";
+  return "masquer";
+}
+
+/** Un contenu à rendre (pas « Lire le brief ») : une fois dit envoyé, l'agence est prévenue, pas de retour en arrière. */
+export const isContentStepId = (id: string) => /^brief-(late|soon|next|later):/.test(id);
+
+/** Marque et collab d'un contenu à rendre (collab reliée au brief comme dans Missions ; null : brief seul). */
+export function contentTarget(
+  s: Pick<NextStep, "target" | "vars">,
+  data: Pick<NextStepInput, "briefs" | "collabs">,
+): { brand: string; collabId: string | null } {
+  const briefId = s.target.tab === "missions" ? s.target.briefId : undefined;
+  const brief = briefId ? data.briefs.find((b) => b.id === briefId) : undefined;
+  let collabId: string | null = null;
+  if (brief) for (const [cid, b] of pairCollabBriefs(data.collabs, data.briefs)) if (b.id === brief.id) collabId = cid;
+  const brand = (brief?.brand ?? s.vars.brand ?? "").trim();
+  return { brand: brand === "—" ? "" : brand, collabId };
 }
