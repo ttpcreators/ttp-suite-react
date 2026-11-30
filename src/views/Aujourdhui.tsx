@@ -24,6 +24,8 @@ import { openCommandPalette } from "@/lib/commandPalette";
 import { useRestrictedViews } from "@/lib/restrictedViews";
 import { parseDueDate, rappelEcheanceEmail, relanceEmail, relanceMailto, type Reminders } from "@/lib/relance";
 import { recordReminder, useRelanceInvoices } from "@/lib/useRelanceInvoices";
+import { useComptaDeclarations } from "@/lib/useComptaDeclarations";
+import { setDeclared } from "@/lib/comptaDb";
 import { writeTodoStatus } from "@/lib/todoStatus";
 import { useMailUnread } from "@/lib/useMailUnread";
 import { TONE_TEXT } from "@/lib/statusTone";
@@ -68,7 +70,7 @@ import {
   type TodayFilter,
   type TodayItem,
 } from "@/lib/aujourdhui";
-import { anticipationLine, buildAnticipation, collapseItems, contractTypeLabel, groupSteps, inDays } from "@/lib/anticipation";
+import { anticipationLine, buildAnticipation, collapseItems, contractTypeLabel, declarationDetail, groupSteps, inDays } from "@/lib/anticipation";
 import { explainItem } from "@/lib/todayExplain";
 import { ControleSection } from "@/components/controle-section";
 import { Tabs } from "@/components/ui/animated-tabs";
@@ -179,6 +181,8 @@ function primaryLabel(it: TodayItem): string {
       return "Ouvrir le roster";
     case "depot":
       return (it.depot?.ids.length ?? 0) > 1 ? "Voir dans Documents" : "Ouvrir le fichier";
+    case "declaration":
+      return "Ouvrir la compta";
   }
 }
 
@@ -262,6 +266,8 @@ type InspectorProps = {
   onSnooze: () => void;
   /** « C'est fait » : pour tout ce que le bouton principal ne termine pas lui-même. */
   onHandled?: () => void;
+  /** Déclaration URSSAF : « C'est déclaré », enregistré comme dans la page Compta (à la place de « C'est fait »). */
+  onDeclared?: () => void;
   /** Facture pas encore échue : rappel en douceur, action discrète (lien sous les boutons). */
   onRappel?: () => void;
   onClose: () => void;
@@ -270,7 +276,7 @@ type InspectorProps = {
   onOpenFile?: (id: string) => void;
 };
 
-function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onPrimary, onSnooze, onHandled, onRappel, onClose, onOpenSource, onOpenFile }: InspectorProps) {
+function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onPrimary, onSnooze, onHandled, onDeclared, onRappel, onClose, onOpenSource, onOpenFile }: InspectorProps) {
   const [editing, setEditing] = useState(false);
   useEffect(() => setEditing(false), [it.id]);
   const iv = it.invoice;
@@ -315,6 +321,11 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
       ["Sur cette étape depuis", `${c.staleDays} j`],
     ];
     pill = <StatusPill tone="wait" size="md">Sans changement depuis {c.staleDays} j</StatusPill>;
+  } else if (it.declaration) {
+    const d = declarationDetail(it.declaration, it.daysLeft ?? 0);
+    eyebrow = d.eyebrow;
+    rows = d.rows;
+    pill = <StatusPill tone={d.pill.tone} size="md">{d.pill.text}</StatusPill>;
   } else if (it.kind === "stats") {
     const names = it.staleCreators ?? [];
     eyebrow = "Stats du mois";
@@ -457,6 +468,11 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
               <Check className="h-4 w-4 shrink-0" /> <span className="whitespace-nowrap">C'est fait</span>
             </button>
           )}
+          {onDeclared && (
+            <button type="button" onClick={onDeclared} disabled={busy} className={`${secondaryBtn} disabled:opacity-60`}>
+              <Check className="h-4 w-4 shrink-0" /> <span className="whitespace-nowrap">C'est déclaré</span>
+            </button>
+          )}
           <button type="button" onClick={onSnooze} className={secondaryBtn}>
             Demain
           </button>
@@ -483,6 +499,17 @@ export function Aujourdhui() {
   const creators = useCreators();
   const { data: app } = useAppState<AppState>();
   const { invoices } = useRelanceInvoices(money);
+  // Déclarations URSSAF à faire (mêmes chiffres que la page Compta), pour ceux qui voient Compta.
+  const pendingDeclarations = useComptaDeclarations(money && !restricted.includes("compta"));
+  // « C'est déclaré » touchés ici, pas encore relus dans le blob : la ligne part tout de suite.
+  // Un nouveau `comptaSettings` relu porte déjà la déclaration (ou son annulation dans Compta).
+  const [declaredNow, setDeclaredNow] = useState<Record<string, true>>({});
+  const rawCompta = app?.comptaSettings;
+  useEffect(() => setDeclaredNow({}), [rawCompta]);
+  const declarations = useMemo(
+    () => pendingDeclarations?.filter((d) => !declaredNow[`${d.kind}:${d.period}`]) ?? null,
+    [pendingDeclarations, declaredNow],
+  );
   const mails = useMailUnread();
 
   // Mêmes requêtes que To-do, Planning (agenda) et Aperçu (briefs).
@@ -622,7 +649,7 @@ export function Aujourdhui() {
   // Échéances de contrats : blob agence, seulement si la page Échéances est ouverte à ce profil.
   const canContracts = !restricted.includes("echeances");
   const contracts = canContracts ? ((app?.contractDeadlines as AujDeadline[] | undefined) ?? null) : null;
-  const ahead = useMemo(
+  const aheadAll = useMemo(
     () =>
       buildAnticipation({
         todos,
@@ -633,14 +660,20 @@ export function Aujourdhui() {
         collabs,
         collabSteps: stepsByCollab,
         statsCreators,
+        declarations,
         snoozed,
         now,
       }),
-    [todos, events, briefs, money, invoices, contracts, collabs, stepsByCollab, statsCreators, snoozed, now],
+    [todos, events, briefs, money, invoices, contracts, collabs, stepsByCollab, statsCreators, declarations, snoozed, now],
   );
+  // « C'est fait » retire aussi une ligne d'anticipation (contrat, collab, stats, rendez-vous…)
+  // pour la journée, comme les lignes du jour : sinon le bouton ne fait rien de visible.
+  const ahead = useMemo(() => aheadAll.filter((it) => !isHandled(handled, it.id, todayISO)), [aheadAll, handled, todayISO]);
+  // Ce qui est rangé dans « Aujourd'hui » compte dans la journée (déclaration URSSAF du jour ou en retard).
+  const dayItems = useMemo(() => [...items, ...ahead.filter((it) => it.section === "today")], [items, ahead]);
 
-  // « À corriger » ne répète pas une collab déjà dans « Collabs à faire avancer ».
-  const stuckCollabs = useMemo(() => new Set(ahead.flatMap((i) => (i.kind === "collab" && i.collab ? [i.collab.id] : []))), [ahead]);
+  // « À corriger » ne répète pas une collab déjà dans « Collabs à faire avancer » (même cachée par « C'est fait »).
+  const stuckCollabs = useMemo(() => new Set(aheadAll.flatMap((i) => (i.kind === "collab" && i.collab ? [i.collab.id] : []))), [aheadAll]);
 
   const waiting = useMemo(
     () =>
@@ -740,6 +773,27 @@ export function Aujourdhui() {
     toast("Remis dans la liste");
   };
 
+  // « C'est déclaré » : même geste que la page Compta (entrée de `comptaSettings`, pour tous les
+  // appareils et pour Alfred). La ligne part tout de suite ; elle revient si l'écriture échoue.
+  // « Annuler » reste dans la page Compta.
+  const declare = async (it: TodayItem) => {
+    const d = it.declaration;
+    if (!d || busy) return;
+    haptic("succes"); // avant le premier await (iPhone)
+    const key = `${d.kind}:${d.period}`;
+    setBusy(true);
+    setDeclaredNow((m) => ({ ...m, [key]: true }));
+    const ok = await setDeclared(d.kind, d.period, true);
+    setBusy(false);
+    if (!ok) {
+      setDeclaredNow(({ [key]: _drop, ...rest }) => rest);
+      haptic("erreur");
+      toast("Erreur, déclaration non enregistrée. Réessaie");
+      return;
+    }
+    toast("Déclaration enregistrée ✓");
+  };
+
   const doSnooze = (it: TodayItem) => {
     const today = localISO(new Date());
     const next = snooze(snoozed, it.id, addDaysISO(today, 1), today);
@@ -831,6 +885,7 @@ export function Aujourdhui() {
     if (it.kind === "todo") return void finishTodo(it);
     if (it.kind === "mails") return go("mails");
     if (it.kind === "brief") return go("briefs");
+    if (it.kind === "declaration") return go("compta");
     if (it.kind === "echeance" || it.kind === "contrat" || it.kind === "collab" || it.kind === "stats") return openSource(it);
     return go("planning");
   };
@@ -845,6 +900,7 @@ export function Aujourdhui() {
     }
     if (it.kind === "contrat") return go("echeances");
     if (it.kind === "stats") return go("roster");
+    if (it.kind === "declaration") return go("compta");
     if (it.kind === "collab" && it.collab) {
       requestIntent("collab:open", it.collab.id); // la page Collabs ouvre sa fiche
       return go("collabs");
@@ -957,9 +1013,10 @@ export function Aujourdhui() {
     );
   }
 
-  const total = items.length + done.length;
+  const total = dayItems.length + done.length;
   const aheadLine = anticipationLine(ahead);
   const morning = now.getHours() < 12;
+  // Une déclaration n'a pas de « C'est fait » (il ne l'enregistrerait pas) : « C'est déclaré » à la place.
   const inspector = selected ? (
     <Inspector
       it={selected}
@@ -974,7 +1031,8 @@ export function Aujourdhui() {
       busy={busy}
       onPrimary={() => act(selected)}
       onSnooze={() => doSnooze(selected)}
-      onHandled={selected.kind === "todo" ? undefined : selected.kind === "depot" ? () => void depotSeen(selected) : () => doHandled(selected)}
+      onHandled={selected.kind === "todo" || selected.kind === "declaration" ? undefined : selected.kind === "depot" ? () => void depotSeen(selected) : () => doHandled(selected)}
+      onDeclared={selected.kind === "declaration" && selected.declaration?.ended ? () => void declare(selected) : undefined}
       onRappel={selected.kind === "echeance" && selected.invoice ? () => sendRappel(selected) : undefined}
       onClose={() => {
         setSelectedId(null);
@@ -995,7 +1053,7 @@ export function Aujourdhui() {
             <ProgressRing value={total ? done.length / total : 1} />
             <div className="min-w-0 flex-1">
               <div className="text-[16px] font-semibold leading-snug text-foreground">
-                {items.length ? summaryLine(items) : "Tout est traité"}
+                {dayItems.length ? summaryLine(dayItems) : "Tout est traité"}
               </div>
               {done.length > 0 && (
                 <div className="text-[14px] leading-snug text-muted-foreground">

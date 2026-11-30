@@ -367,6 +367,11 @@ Tous les PDF de l'app partagent UNE identité, celle des media kits du site (dir
   - `pdfFileTitle` pour le nom de fichier.
 - Polices Instrument Serif et Sans dans `public/fonts/`.
 - Impression via `printHtml` (`src/lib/printPdf.ts`), qui attend polices et images.
+- Vrai fichier PDF (pièce jointe, « Envoyer au client » de Facturation) : `htmlToPdfAttachment`
+  (`src/lib/htmlPdf.ts`). Le même HTML est mis en page par le navigateur, puis jsPDF (chargé à
+  la demande) écrit le fichier avec les polices `.ttf` de `public/fonts/` (à garder identiques
+  aux `.woff2`). Non rendus : pseudo-éléments (`::before`), SVG en ligne, en-tête de tableau
+  répété sur chaque page. « Enregistrer en PDF » reste le repli.
 - Tout nouveau PDF réutilise ces briques : pas de nouvelle feuille de style.
 - Le corps d'EMAIL du bilan (`debriefHTML`) reste à part (styles en ligne : les clients mail
   ignorent `<style>`).

@@ -3,7 +3,7 @@ import { contractEnd as contractEndIso } from "@/lib/anticipation";
 import { lazyImport } from "@/lib/appUpdate";
 import { fmtCompact } from "@/lib/timeSeries";
 import { useEffect, useRef, useState, lazy, Suspense, type ReactNode } from "react";
-import { ArrowLeft, ExternalLink, Copy, Pencil, Check, X, ArrowUpRight, Share, Share2, IdCard, ScrollText, Receipt, ListChecks, FileText, Lightbulb, Mail, TrendingUp, type LucideIcon } from "@/components/icons";
+import { ArrowLeft, ExternalLink, Copy, Pencil, Check, X, ArrowUpRight, Share, Share2, IdCard, ScrollText, Receipt, ListChecks, FileText, Lightbulb, Mail, TrendingUp, Phone, type LucideIcon } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { selectTodosFor } from "@/lib/todoCreatorsDb";
 import { cn, titleCase } from "@/lib/utils";
@@ -73,6 +73,9 @@ import { EditorialProfileCard, MonthlyTracking, JournalCard, CreatorAlerts } fro
 import { MonthlyReport } from "@/components/MonthlyReport";
 import { DateInput } from "@/components/ui/date-range-picker";
 import { SelectField } from "@/components/ui/form";
+import { TelField } from "@/components/tel-field";
+import { instagramUrl, telHref, tiktokUrl } from "@/lib/contactLinks";
+import { keyboardProps, type KeyboardKind } from "@/lib/inputKeyboard";
 import { InstagramCard } from "@/components/InstagramCard";
 import { IgFeedStats } from "@/components/ig-feed-stats";
 import { TikTokCard } from "@/components/TikTokCard";
@@ -479,12 +482,14 @@ export function CreatorDetail({
     toast("Infos copiées ✓");
   };
 
-  const field = (label: string, key: keyof Coord, type?: string) => (
+  // `kind` : « date », ou le clavier du téléphone pour ce champ (src/lib/inputKeyboard.ts).
+  const field = (label: string, key: keyof Coord, kind?: KeyboardKind | "date") => (
     <div>
       <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">{label}</div>
       <input
         id={`fiche-${key}`}
-        type={type}
+        type={kind === "date" ? "date" : undefined}
+        {...keyboardProps(kind === "date" ? undefined : kind)}
         value={form[key] ?? ""}
         onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
         placeholder="—"
@@ -493,14 +498,24 @@ export function CreatorDetail({
     </div>
   );
 
-  const copyRow = (label: string, value: string) => {
+  // `href` : la valeur s'ouvre d'un toucher (profil Instagram ou TikTok), le bouton copie toujours.
+  const copyRow = (label: string, value: string, href?: string | null) => {
     const v = value?.trim() ?? "";
+    const text = (
+      <>
+        <div className="text-[11px] font-medium text-muted-foreground">{label}</div>
+        <div className={cn("truncate text-sm", v && href && "text-primary")}>{v || "—"}</div>
+      </>
+    );
     return (
       <div className="flex items-center justify-between gap-3 rounded-lg bg-panel px-3 py-2.5">
-        <div className="min-w-0">
-          <div className="text-[11px] font-medium text-muted-foreground">{label}</div>
-          <div className="truncate text-sm">{v || "—"}</div>
-        </div>
+        {v && href ? (
+          <a href={href} target="_blank" rel="noreferrer" title={`Ouvrir ${label}`} className="min-w-0 flex-1">
+            {text}
+          </a>
+        ) : (
+          <div className="min-w-0">{text}</div>
+        )}
         {v && (
           <button
             type="button"
@@ -838,7 +853,7 @@ export function CreatorDetail({
                   <span className="text-sm font-medium text-foreground">Créateur en exclusivité</span>
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {field("Pseudo (@)", "handle")}
+                  {field("Pseudo (@)", "handle", "handle")}
                   {field("Niche", "niche")}
                   {field("Plateforme", "platform")}
                   <SelectField
@@ -848,26 +863,26 @@ export function CreatorDetail({
                     options={STATUS_OPTIONS}
                   />
                   {field("Ville", "ville")}
-                  {field("Téléphone", "phone")}
-                  {field("Email perso", "email")}
-                  {field("Email pro", "email_pro")}
-                  {field("Instagram", "instagram")}
-                  {field("TikTok", "tiktok")}
+                  {field("Téléphone", "phone", "tel")}
+                  {field("Email perso", "email", "email")}
+                  {field("Email pro", "email_pro", "email")}
+                  {field("Instagram", "instagram", "handle")}
+                  {field("TikTok", "tiktok", "handle")}
                   {field("Adresse", "address")}
-                  {field("SIREN", "siren")}
+                  {field("SIREN", "siren", "numeric")}
                   {field("Naissance", "birth", "date")}
-                  {field("Commission (%)", "commission")}
+                  {field("Commission (%)", "commission", "decimal")}
                 </div>
               </div>
             ) : (
               <>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-1">
                   {copyRow("Ville", form.ville ?? "")}
-                  {copyRow("Téléphone", form.phone ?? "")}
+                  <TelField value={form.phone} className="flex items-center justify-between gap-3 rounded-lg bg-panel px-3 py-2.5" valueClassName="text-sm" />
                   {copyRow("Email perso", form.email ?? "")}
                   {copyRow("Email pro", form.email_pro ?? "")}
-                  {copyRow("Instagram", form.instagram ?? "")}
-                  {copyRow("TikTok", form.tiktok ?? "")}
+                  {copyRow("Instagram", form.instagram ?? "", instagramUrl(form.instagram))}
+                  {copyRow("TikTok", form.tiktok ?? "", tiktokUrl(form.tiktok))}
                   {copyRow("Adresse", form.address ?? "")}
                   {copyRow("SIREN", form.siren ?? "")}
                   {copyRow("Naissance", fmtDayAny(form.birth) || "—")}
@@ -1111,6 +1126,7 @@ export function CreatorDetail({
         const actions: { key: string; label: string; icon: ReactNode; onClick?: () => void; href?: string }[] = [
           { key: "portail", label: "Son espace", icon: <ExternalLink className="h-[19px] w-[19px]" />, onClick: () => onOpenPortal(name) },
           ...(mail ? [{ key: "mail", label: "E-mail", icon: <Mail className="h-[19px] w-[19px]" />, href: `mailto:${mail}` }] : []),
+          ...(telHref(c?.phone) ? [{ key: "appel", label: "Appeler", icon: <Phone className="h-[19px] w-[19px]" />, href: telHref(c?.phone) ?? undefined }] : []),
           ...(profile?.url ? [{ key: "profil", label: profile.label, icon: platIcon(profile.key), href: profile.url }] : []),
           { key: "evolution", label: "Évolution", icon: <TrendingUp className="h-[19px] w-[19px]" />, onClick: () => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "suivi" })) },
           ...(c?.id ? [{ key: "partager", label: "Partager", icon: <Share className="h-[19px] w-[19px]" />, onClick: shareFiche }] : []),
@@ -1138,7 +1154,7 @@ export function CreatorDetail({
             <div className="mt-4 flex w-full gap-2">
               {actions.map((a) =>
                 a.href ? (
-                  <a key={a.key} href={a.href} target={a.key === "mail" ? undefined : "_blank"} rel="noreferrer" className={btn}>
+                  <a key={a.key} href={a.href} target={a.key === "mail" || a.key === "appel" ? undefined : "_blank"} rel="noreferrer" className={btn}>
                     {a.icon}
                     <span className="max-w-full truncate">{a.label}</span>
                   </a>

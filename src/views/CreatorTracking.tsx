@@ -19,6 +19,7 @@ import {
 } from "@/lib/creatorTracking";
 import { DateInput, MonthPicker } from "@/components/ui/date-range-picker";
 import { useT } from "@/lib/i18n";
+import { EMPTY, fmtDay } from "@/lib/dates";
 
 const IN = "w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-primary/15";
 const LBL = "mb-1 block text-[12px] font-medium text-muted-foreground";
@@ -836,8 +837,47 @@ export function RosterTracking({ onOpen }: { onOpen?: (name: string) => void }) 
         ))}
       </div>
 
-      {/* Tableau dans UN panneau, lignes séparées par des filets */}
-      <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+      {/* Téléphone : une carte par créateur (le tableau de 720 px ne tient pas). Toucher ouvre la fiche. */}
+      <div className="flex flex-col gap-2.5 md:hidden">
+        {rows.length === 0 && (
+          <div className="rounded-2xl border border-dashed border-border bg-surface px-4 py-10 text-center text-[13px] text-muted-foreground">Aucun créateur au roster.</div>
+        )}
+        {rows.map((r) => {
+          const body = (
+            <>
+              <div className="flex items-center justify-between gap-3">
+                <span className="min-w-0 truncate text-[15px] font-semibold text-foreground">{titleCase(r.name)}</span>
+                <span className="inline-flex shrink-0 items-center gap-1.5 text-[12px] text-muted-foreground">
+                  <span className={cn("size-2 rounded-full", TRAJECTORY_META[r.traj].dot)} /> {TRAJECTORY_META[r.traj].label}
+                </span>
+              </div>
+              <div className="mt-1 text-[12px] tabular-nums text-muted-foreground">
+                Dernier contact {fmtDay(r.last) || EMPTY} <span className="text-faint">·</span> Prochain point {fmtDay(r.next) || EMPTY}
+              </div>
+              {r.alerts.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {r.alerts.map((a, i) => (
+                    <span key={i} className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", a.level === "danger" ? "bg-wait-soft text-wait" : "bg-muted text-muted-foreground")}>
+                      {a.label}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </>
+          );
+          const card = "block w-full rounded-2xl border border-border bg-surface p-3.5 text-left shadow-sm";
+          return onOpen ? (
+            <button key={r.name} type="button" data-haptic="nav" onClick={() => onOpen(r.name)} className={cn(card, "transition-colors hover:bg-rowhover")}>
+              {body}
+            </button>
+          ) : (
+            <div key={r.name} className={card}>{body}</div>
+          );
+        })}
+      </div>
+
+      {/* Ordinateur : tableau dans UN panneau, lignes séparées par des filets */}
+      <div className="hidden overflow-hidden rounded-2xl border border-border bg-surface md:block">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left">
             <thead>
