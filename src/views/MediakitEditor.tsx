@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { siteSlugify, siteSlugFor, type MkRow } from "@/lib/mediakitSlug";
+import { keyboardProps } from "@/lib/inputKeyboard";
 import { Plus, Trash2, Save, ExternalLink, ChevronLeft, Wand2, Image as ImageIcon, Check, Sparkles, Euro, UserRound, Users, BarChart3, Share2, ListChecks, Store, Languages, type LucideIcon } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { ImageField } from "@/components/ui/image-field";
@@ -1031,7 +1032,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className={LBL}>@ (indicatif)</label>
-                    <input value={ugc.handle ?? ""} onChange={(e) => patchUgc({ handle: e.target.value.replace(/^@/, "") })} placeholder="pseudo" className={IN} />
+                    <input value={ugc.handle ?? ""} onChange={(e) => patchUgc({ handle: e.target.value.replace(/^@/, "") })} placeholder="pseudo" {...keyboardProps("handle")} className={IN} />
                   </div>
                   <div>
                     <label className={LBL}>Abonnés (indicatif)</label>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Plus, Star, Trash2, Code2, X, Upload, Pencil } from "@/components/icons";
 import { cn } from "@/lib/utils";
+import { keyboardProps, type KeyboardKind } from "@/lib/inputKeyboard";
 import {
   useMailSignatures,
   htmlSignatureMarkup,
@@ -213,9 +214,9 @@ export function SignaturePicker({
               </div>
               <SigField label="Nom" v={fields.name} set={(v) => setFields((x) => ({ ...x, name: v }))} />
               <SigField label="Rôle" v={fields.role} set={(v) => setFields((x) => ({ ...x, role: v }))} />
-              <SigField label="Mobile" v={fields.phone} set={(v) => setFields((x) => ({ ...x, phone: v }))} />
-              <SigField label="Instagram (sans @)" v={fields.instagram} set={(v) => setFields((x) => ({ ...x, instagram: v }))} />
-              <SigField label="Email" v={fields.email} set={(v) => setFields((x) => ({ ...x, email: v }))} />
+              <SigField label="Mobile" v={fields.phone} set={(v) => setFields((x) => ({ ...x, phone: v }))} kind="tel" />
+              <SigField label="Instagram (sans @)" v={fields.instagram} set={(v) => setFields((x) => ({ ...x, instagram: v }))} kind="handle" />
+              <SigField label="Email" v={fields.email} set={(v) => setFields((x) => ({ ...x, email: v }))} kind="email" />
 
               <div>
                 <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Aperçu</div>
@@ -245,11 +246,12 @@ export function SignaturePicker({
   );
 }
 
-function SigField({ label, v, set }: { label: string; v: string; set: (v: string) => void }) {
+function SigField({ label, v, set, kind }: { label: string; v: string; set: (v: string) => void; kind?: KeyboardKind }) {
   return (
     <label className="flex flex-col gap-1">
       <span className="text-[11px] font-medium text-muted-foreground">{label}</span>
       <input
+        {...keyboardProps(kind)}
         value={v}
         onChange={(e) => set(e.target.value)}
         className="rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"

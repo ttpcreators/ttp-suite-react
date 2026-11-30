@@ -45,6 +45,8 @@ import { PlatformIcon } from "@/components/ui/platform-icon";
 import { Spin } from "@/components/ui/loader";
 import { feEnrich } from "@/lib/fullenrich";
 import { contactCard } from "@/lib/contactCard";
+import { instagramUrl, telHref } from "@/lib/contactLinks";
+import { TelField } from "@/components/tel-field";
 import { brandRecord, mergeMailHistory, sameBrand, type BrandMail } from "@/lib/brandRecord";
 import { loadBrandData, loadEmailActivity, type BrandData } from "@/lib/brandRecordDb";
 import { loadProspects } from "@/lib/prospectsDb";
@@ -366,15 +368,24 @@ function composeEmailHtml(message: string, sig?: MailSignature | null): string {
   );
 }
 
-function CopyField({ label, value }: { label: string; value: string }) {
+function CopyField({ label, value, href }: { label: string; value: string; /** Lien ouvert d'un toucher (ex. profil Instagram). */ href?: string | null }) {
   // « — » = champ de remplissage en base : affiché comme vide.
   const v = value && value.trim() && value.trim() !== "—" ? value.trim() : "";
+  const text = (
+    <>
+      <div className="text-[11px] font-medium text-muted-foreground">{label}</div>
+      <div className={cn("truncate text-[13px]", !v ? "text-faint" : href ? "text-primary" : "text-foreground")}>{v || EMPTY}</div>
+    </>
+  );
   return (
     <div className="flex items-center justify-between gap-3 rounded-[12px] bg-panel px-3 py-2">
-      <div className="min-w-0">
-        <div className="text-[11px] font-medium text-muted-foreground">{label}</div>
-        <div className={cn("truncate text-[13px]", v ? "text-foreground" : "text-faint")}>{v || EMPTY}</div>
-      </div>
+      {v && href ? (
+        <a href={href} target="_blank" rel="noreferrer" title={`Ouvrir ${label}`} className="min-w-0 flex-1">
+          {text}
+        </a>
+      ) : (
+        <div className="min-w-0">{text}</div>
+      )}
       {v && (
         <button
           type="button"
@@ -535,6 +546,16 @@ export function Contacts() {
     }
     window.open(url, "_blank", "noopener");
     logTouch(row, "whatsapp");
+  };
+  // « Appeler » : le numéro se compose dans le clic (iPhone) et l'appel est noté, comme WhatsApp.
+  const callRow = (row: Row) => {
+    const url = telHref(row.phone);
+    if (!url) {
+      toast("Numéro illisible");
+      return;
+    }
+    window.open(url, "_self");
+    logTouch(row, "tel");
   };
 
   // Collabs et prospects (fiche marque, et marques en affaire pour les filtres de relance).
@@ -1109,6 +1130,7 @@ export function Contacts() {
   // Menu ⋯ : toutes les actions d'un contact (ligne et fiche).
   const rowActions = (row: Row) => [
     ...(waLink(row.phone) ? [{ key: "wa", label: "Ouvrir WhatsApp", icon: MessageCircle, onClick: () => openWhatsApp(row) }] : []),
+    ...(telHref(row.phone) ? [{ key: "tel", label: "Appeler", icon: Phone, onClick: () => callRow(row) }] : []),
     ...(row.email
       ? [
           { key: "email", label: "Écrire", icon: Mail, onClick: () => openMail(row) },
@@ -1572,8 +1594,14 @@ export function Contacts() {
               )}
               <CopyField label="Rôle" value={row.role} />
               <CopyField label="Email" value={row.email} />
-              <CopyField label="Téléphone" value={row.phone} />
-              {row.instagram && <CopyField label="Instagram" value={row.instagram} />}
+              <TelField
+                value={row.phone}
+                onCall={() => callRow(row)}
+                onWhatsApp={() => openWhatsApp(row)}
+                className="flex items-center justify-between gap-3 rounded-[12px] bg-panel px-3 py-2"
+                valueClassName="text-[13px]"
+              />
+              {row.instagram && <CopyField label="Instagram" value={row.instagram} href={instagramUrl(row.instagram)} />}
               {row.linkedin && (
                 <a href={row.linkedin} target="_blank" rel="noreferrer" className="flex items-center gap-2.5 rounded-[14px] bg-field px-3.5 py-3 text-[14px] font-medium text-foreground transition-colors hover:bg-rowhover">
                   <PlatformIcon platform="linkedin" className="h-4 w-4 text-[#0a66c2]" />
@@ -1947,8 +1975,8 @@ export function Contacts() {
               options={(SYSTEM_TAGS as readonly string[]).includes(tag) ? [...TAG_OPTIONS, { value: tag, label: tag }] : TAG_OPTIONS}
             />
             <TextField label="Email" value={email} onChange={setEmail} type="email" />
-            <TextField label="Téléphone" value={phone} onChange={setPhone} />
-            <TextField label="Instagram" value={insta} onChange={(v) => setInsta(typeHandle(v))} placeholder="@lamarque" className="sm:min-w-[150px]" />
+            <TextField label="Téléphone" value={phone} onChange={setPhone} type="tel" />
+            <TextField label="Instagram" value={insta} onChange={(v) => setInsta(typeHandle(v))} placeholder="@lamarque" className="sm:min-w-[150px]" keyboard="handle" />
             <TextField label="Ville" value={city} onChange={setCity} placeholder="Paris" className="sm:min-w-[130px]" />
             {tagOld && (
               <span className="basis-full text-[11px] text-muted-foreground">

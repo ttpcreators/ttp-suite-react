@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { MoreHorizontal, AlertTriangle, type LucideIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
@@ -79,9 +79,27 @@ export function ConfirmDialog({
 /**
  * Bouton d'actions compact (⋯) : regroupe plusieurs actions dans un menu déroulant
  * pour gagner de l'espace. Menu rendu en PORTAL (jamais rogné). Une action peut
- * demander une confirmation (ex. suppression).
+ * demander une confirmation (ex. suppression). Avec `children`, le bouton affiche ce
+ * contenu à la place du « ⋯ » (ex. la ligne « Téléphone » d'une fiche, `tel-field.tsx`).
  */
-export function ActionMenu({ items, buttonClassName, align = "right" }: { items: ActionItem[]; buttonClassName?: string; align?: "left" | "right" }) {
+export function ActionMenu({
+  items,
+  buttonClassName,
+  align = "right",
+  label,
+  sheetTitle,
+  children,
+}: {
+  items: ActionItem[];
+  buttonClassName?: string;
+  align?: "left" | "right";
+  /** Nom du bouton (info-bulle, lecteur d'écran) : « Actions » par défaut. */
+  label?: string;
+  /** Titre de la feuille d'actions sur iPhone (ex. le numéro à appeler). */
+  sheetTitle?: string;
+  /** Contenu du bouton à la place du « ⋯ » : le bouton ne garde alors que `buttonClassName`. */
+  children?: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [confirmItem, setConfirmItem] = useState<ActionItem | null>(null);
@@ -125,17 +143,18 @@ export function ActionMenu({ items, buttonClassName, align = "right" }: { items:
         ref={btnRef}
         type="button"
         onClick={toggle}
-        title={t("Actions")}
-        aria-label={t("Actions")}
+        title={label ?? t("Actions")}
+        aria-label={label ?? t("Actions")}
         aria-haspopup="menu"
         aria-expanded={open}
-        className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground", buttonClassName)}
+        className={children ? buttonClassName : cn("grid h-9 w-9 shrink-0 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground", buttonClassName)}
       >
-        <MoreHorizontal className="h-4 w-4" />
+        {children ?? <MoreHorizontal className="h-4 w-4" />}
       </button>
 
       {open && ios && (
         <IosActionSheet
+          title={sheetTitle}
           actions={items.map((it) => ({ key: it.key, label: it.label, icon: it.icon, danger: it.danger, onClick: () => runItem(it) }))}
           onCancel={() => setOpen(false)}
         />

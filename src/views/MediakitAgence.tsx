@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Plus, Trash2, Save, ExternalLink, Building2, CalendarHeart, FileText, BarChart3, Columns3, Languages } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
+import { keyboardProps } from "@/lib/inputKeyboard";
 import { toast } from "@/components/ui/toast";
 import { ImageField } from "@/components/ui/image-field";
 import { PublishSiteButton } from "@/components/publish-site-button";
@@ -625,6 +626,7 @@ export function AgencyTab() {
                   value={kit.contact.instagram}
                   onChange={(e) => patchContact({ instagram: e.target.value.replace(/^@/, "") })}
                   placeholder="ttp.creators"
+                  {...keyboardProps("handle")}
                   className={IN}
                 />
               </div>
@@ -633,6 +635,7 @@ export function AgencyTab() {
                 <input
                   value={kit.contact.phone}
                   onChange={(e) => patchContact({ phone: e.target.value })}
+                  {...keyboardProps("tel")}
                   placeholder="07 66 25 98 03"
                   className={IN}
                 />
@@ -642,6 +645,7 @@ export function AgencyTab() {
                 <input
                   value={kit.contact.email}
                   onChange={(e) => patchContact({ email: e.target.value })}
+                  {...keyboardProps("email")}
                   placeholder="partnerships@ttpcreators.pro"
                   className={IN}
                 />
