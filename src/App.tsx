@@ -6,7 +6,7 @@ import { Loader } from "@/components/ui/loader";
 import { Moon, Sun, X, Columns2, SquareArrowRight, Plus, LogOut, Star, StarOff, Trash2, Eye } from "@/components/icons";
 import { cn, titleCase } from "@/lib/utils";
 import { restoreTabs, navigateTab, addTab, closeTab as closeTabState } from "@/lib/tabs";
-import type { Session } from "@supabase/supabase-js";
+import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { TtpHome, TtpMore, TtpSearch, TtpStar } from "@/components/icons/ttp-icons";
 import { CommandPalette } from "@/components/CommandPalette";
@@ -48,6 +48,9 @@ import { IosBackButton, IosBarIcon, IosGroup, IosNavBar, IosRow, IosTabBar, type
 import { MoreScreen } from "@/components/mobile/more-screen";
 import { PullToRefresh } from "@/components/mobile/pull-to-refresh";
 import { OfflineBanner } from "@/components/mobile/offline-banner";
+import { applyCopies, saveProfileCopy, startCopies, wipeCopies } from "@/lib/viewCache";
+import { COPY_READ_WAIT_MS, PAGE_COPY_KEYS, PROFILE_COPY_WAIT_MS, isNetworkFailure } from "@/lib/viewCopy";
+import { useCopyAge } from "@/lib/useCopyAge";
 import { KeptPage } from "@/components/mobile/kept-page";
 import { keptPages, subToRestore, touchRecent } from "@/lib/keptPages";
 import { creatorIdOf, onDeepLink, setCurrentPlace, takeDeepLink } from "@/lib/deepLink";
@@ -595,17 +598,24 @@ export default function App() {
 
   useEffect(() => {
     let hadSession = false;
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getSession().then(({ data, error }) => {
       hadSession ||= !!data.session;
+      // Personne de connecté (hors simple panne de réseau, qui garde la session) : la copie
+      // des écrans gardée sur l'appareil part aussi (src/lib/viewCache.ts).
+      if (!data.session && !isAuthRetryableFetchError(error)) void wipeCopies();
       setSession(data.session);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
       // Déconnexion : on recharge l'app. Les mémoires partagées (blob agence, pages gardées
       // en cache, factures de la palette…) ne passent jamais au compte suivant, sur un
-      // appareil partagé (agence puis créateur, fondateur puis membre).
-      if (e === "SIGNED_OUT" && hadSession) {
-        window.location.reload();
-        return;
+      // appareil partagé (agence puis créateur, fondateur puis membre). Le rechargement ne
+      // vide pas ce qui est gardé sur l'appareil : la copie des écrans est effacée avant.
+      if (e === "SIGNED_OUT") {
+        const reload = hadSession;
+        void wipeCopies().finally(() => {
+          if (reload) window.location.reload();
+        });
+        if (reload) return;
       }
       if (e === "PASSWORD_RECOVERY") {
         setRecovery(true);
@@ -652,17 +662,44 @@ export default function App() {
   // Rôle de l'utilisateur connecté (agence vs créateur). Clé = id utilisateur (pas
   // l'objet session, renouvelé à chaque rafraîchissement du jeton).
   const uid = session ? session.user.id : session;
+  // Rôle agence retenu sur l'appareil, utilisé faute de réseau (src/lib/viewCopy.ts) : la coque
+  // s'ouvre sur la copie des écrans, et le vrai profil est relu dès que le réseau répond.
+  const [profileFromCopy, setProfileFromCopy] = useState(false);
   useEffect(() => {
     // Nouvelle session : on repart de zéro → le rôle de l'utilisateur précédent ne
     // fuit jamais et le spinner s'affiche avant la coque.
     setProfile(uid === null ? null : undefined);
     setAgencyRole("pending");
     setTeamSession(null);
+    setProfileFromCopy(false);
     if (!uid) return;
     let alive = true;
     let attempt = 0;
+    let fromCopy = false;
+    let retry: ReturnType<typeof setTimeout> | null = null;
     setProfileError(false);
+    // Copie de l'appareil (écrans + rôle retenu), lue pendant que le profil arrive.
+    const remembered = startCopies(uid);
+    // Pas de réseau (hors ligne, ou aucune réponse au bout de PROFILE_COPY_WAIT_MS) : le rôle
+    // retenu ouvre la coque agence. Seul un compte agence retient son rôle (jamais un créateur
+    // ni un compte non rattaché), et seulement celui de CE compte : un défaut réseau ne change
+    // jamais le rôle, il fait seulement réutiliser le dernier rôle confirmé par le serveur.
+    const openOnRemembered = () => {
+      void remembered.then((p) => {
+        if (!alive || fromCopy || !p) return;
+        fromCopy = true;
+        setAgencyRole(p.agency_role);
+        setTeamSession(uid);
+        setProfileFromCopy(true);
+        setProfileError(false);
+        setProfile({ role: "agency", creator_name: null });
+        // Réessais épuisés avant la lecture du rôle retenu : le profil est quand même relu en fond.
+        retry ??= setTimeout(load, 30_000);
+      });
+    };
+    const watchdog = setTimeout(openOnRemembered, PROFILE_COPY_WAIT_MS);
     const load = () => {
+      retry = null;
       supabase
         .from("profiles")
         .select("role,creator_name,agency_role")
@@ -672,37 +709,90 @@ export default function App() {
           if (!alive) return;
           if (error) {
             console.error("Chargement du profil échoué:", error);
+            if (isNetworkFailure(error.message, navigator.onLine)) openOnRemembered();
+            // Le serveur a répondu (droits, panne) : on n'ouvre pas la coque sur le rôle retenu.
+            else clearTimeout(watchdog);
             // Réessais bornés. Sur échec réseau/RLS, NE PAS basculer en « agence » :
             // un créateur atterrirait dans le mauvais espace. On réessaie puis, si
             // l'échec persiste, on montre un écran de secours (Réessayer / Se déconnecter)
-            // au lieu d'un spinner infini. Un défaut réseau ne change JAMAIS le rôle.
+            // au lieu d'un spinner infini. Coque ouverte sur le rôle retenu : on réessaie en
+            // fond (et au retour du réseau, plus bas).
             if (attempt < 3) {
               attempt += 1;
-              setTimeout(load, 800 * attempt);
+              retry = setTimeout(load, 800 * attempt);
+            } else if (fromCopy) {
+              retry = setTimeout(load, 30_000);
             } else {
               setProfileError(true);
             }
             return;
           }
+          clearTimeout(watchdog);
           // Ligne absente = compte non rattaché (écran dédié, jamais la coque agence).
           const row = data as { role: string; creator_name: string | null; agency_role?: string | null } | null;
+          // Rôle retenu démenti par le serveur : la copie part et l'app repart de zéro.
+          if (fromCopy && row?.role !== "agency") {
+            void wipeCopies().finally(() => window.location.reload());
+            return;
+          }
+          fromCopy = false;
+          setProfileFromCopy(false);
           setAgencyRole(row?.agency_role || "member");
           // Session agence : ses actions préviennent le reste de l'équipe (« qui fait quoi »).
           setTeamSession(row?.role === "agency" ? uid : null);
           setProfile(row ? { role: row.role, creator_name: row.creator_name } : { role: "none", creator_name: null });
+          // Rôle retenu pour la prochaine ouverture sans réseau (agence seulement) ; un autre
+          // rôle ne garde aucune copie sur l'appareil.
+          if (row?.role === "agency") void saveProfileCopy(uid, row);
+          else void wipeCopies();
         });
     };
+    // Retour du réseau alors que la coque tourne sur le rôle retenu : profil relu tout de suite.
+    const onOnline = () => {
+      if (!fromCopy) return;
+      if (retry) clearTimeout(retry);
+      load();
+    };
+    window.addEventListener("online", onOnline);
     load();
     return () => {
       alive = false;
+      clearTimeout(watchdog);
+      if (retry) clearTimeout(retry);
+      window.removeEventListener("online", onOnline);
     };
   }, [uid, profileReload]);
 
-  // Audit de santé auto (matin/soir) : au chargement, si le dernier date de +8 h.
-  // Réservé au fondateur (les checks lisent des données finance/RLS).
+  // Copie des écrans de l'appareil : lue avant d'afficher la coque agence (au plus
+  // COPY_READ_WAIT_MS ; plus lente, elle n'est pas attendue et les pages chargent comme avant),
+  // puis versée dans le cache des pages une fois le rôle agence connu (src/lib/viewCache.ts).
+  const [copiesReadFor, setCopiesReadFor] = useState<string | null>(null);
   useEffect(() => {
-    if (profile?.role === "agency" && agencyRole === "founder") void maybeAutoRun();
-  }, [profile, agencyRole]);
+    if (!uid) return;
+    let alive = true;
+    const done = () => {
+      if (alive) setCopiesReadFor(uid);
+    };
+    const timer = setTimeout(done, COPY_READ_WAIT_MS);
+    void startCopies(uid).finally(() => {
+      clearTimeout(timer);
+      done();
+    });
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [uid]);
+  const copiesUid = profile?.role === "agency" && uid && copiesReadFor === uid ? uid : null;
+  // Versée pendant le rendu (sans effet si c'est déjà fait) : les pages, rendues juste après,
+  // trouvent la copie dans le cache dès leur premier rendu.
+  if (copiesUid) applyCopies(copiesUid);
+
+  // Audit de santé auto (matin/soir) : au chargement, si le dernier date de +8 h.
+  // Réservé au fondateur (les checks lisent des données finance/RLS), jamais sur le rôle retenu.
+  useEffect(() => {
+    if (profile?.role === "agency" && agencyRole === "founder" && !profileFromCopy) void maybeAutoRun();
+  }, [profile, agencyRole, profileFromCopy]);
 
   const select = (id: ViewId, subId?: string) => {
     // Page devenue onglet d'une autre (refonte du menu) : on ouvre la page hôte, sur cet onglet.
@@ -798,6 +888,9 @@ export default function App() {
     (items) => ({ id: FAVORIS_ID, label: "Favoris", icon: Star, fixed: true, items }),
   );
 
+  // Page qui affiche encore la copie de l'appareil (src/lib/viewCopy.ts) : sa date, pour la
+  // mention « À jour à … » sous le bandeau hors connexion. Rien sur une fiche créateur ni « Plus ».
+  const copyAt = useCopyAge(detailCreator || phoneScreen ? [] : (PAGE_COPY_KEYS[active] ?? []));
   // Cloche : lue pour l'agence seulement (un créateur ne la voit jamais : pas de lectures pour rien).
   const { items: notifs, dismiss: dismissNotifs } = useNotifications(profile?.role === "agency");
   // Pastilles du menu, des onglets iPhone et de l'écran « Plus » : nouveautés pas encore
@@ -1049,6 +1142,16 @@ export default function App() {
             </button>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  // Copie des écrans pas encore lue : on attend (un instant, voir COPY_READ_WAIT_MS) pour que
+  // chaque page la trouve à son premier rendu.
+  if (!copiesUid) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-background">
+        <Loader variant="dot-matrix" size={26} className="text-muted-foreground" />
       </div>
     );
   }
@@ -1377,7 +1480,7 @@ export default function App() {
         </div>
 
         {iosPhone && <PullToRefresh scrollRef={scrollRef} />}
-        <OfflineBanner />
+        <OfflineBanner copyAt={copyAt} />
         {/* Mode iPhone : barre d'onglets en bas */}
         {iosPhone && (
           <IosTabBar

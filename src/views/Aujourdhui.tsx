@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { cn, titleCase } from "@/lib/utils";
 import { useAppState, type AppState } from "@/lib/appState";
 import { useLiveKey } from "@/lib/useLive";
-import { getCache, setCache } from "@/lib/viewCache";
+import { getCache, isFromCopy, setCache } from "@/lib/viewCache";
 import { useStickyState } from "@/lib/useStickyState";
 import { useSearch } from "@/lib/search";
 import { useCreators } from "@/lib/useCreators";
@@ -940,7 +940,10 @@ export function Aujourdhui() {
   );
 
   const [doneOpen, setDoneOpen] = useState(false);
-  const loading = todos === null || events === null || briefs === null || (money && invoices === null);
+  // Ouverture sur la copie de l'appareil (src/lib/viewCache.ts) : la journée s'affiche sans
+  // attendre les factures (jamais gardées sur l'appareil), qui la complètent en arrivant.
+  const [openedOnCopy] = useState(() => isFromCopy("todos"));
+  const loading = todos === null || events === null || briefs === null || (money && invoices === null && !openedOnCopy);
   if (loading) {
     return (
       <div ref={rootRef}>
