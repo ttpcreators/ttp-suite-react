@@ -1,6 +1,7 @@
 import type { StatusTone } from "./statusTone";
 import { cents, PAYOUT_TOLERANCE_EUR } from "./invoice";
 import { toISODate } from "./dates";
+import { parisDay } from "./compta";
 import { invoiceNet, type RealPayout, type ReportDetail, type ReportInvoice } from "./creatorGains";
 
 /**
@@ -39,6 +40,12 @@ export const OWED_LABEL: Record<OwedKey, { text: string; pill: string; tone: Sta
 
 const ORDER: Record<OwedKey, number> = { arrive: 0, marque: 1, verse: 2 };
 const day = (v: unknown) => toISODate(v) || null;
+/**
+ * `paid_at` est un horodatage (posé à now() au passage en « Payée »), renvoyé en UTC : son jour
+ * se lit à l'heure de Paris, comme Facturation (une facture payée le 4 déc. à 0 h 30 à Paris
+ * vaut « 2026-12-03T23:30:00+00:00 », et doit rester le 4 déc.).
+ */
+const paidDay = (v: unknown) => parisDay(v) || null;
 
 export function owedByCollab(input: {
   invoices: OwedInvoice[];
@@ -72,7 +79,7 @@ export function owedByCollab(input: {
     if (inv.status === "annulee" || input.skip?.has(inv.id)) continue;
     const net = invoiceNet(inv, input.details, input.ratePct);
     if (net <= 0) continue;
-    if (inv.status === "payee") paid.push({ inv, net, paidOn: String(day(inv.paid_at) ?? day(inv.date) ?? "") });
+    if (inv.status === "payee") paid.push({ inv, net, paidOn: String(paidDay(inv.paid_at) ?? day(inv.date) ?? "") });
     else add(inv, "marque", net, day(inv.date));
   }
 
@@ -105,7 +112,7 @@ export function owedByCollab(input: {
       if (covered > 0) add(p.inv, "verse", p.net, lastDate);
     } else {
       add(p.inv, "verse", covered, lastDate);
-      add(p.inv, "arrive", rest, day(p.inv.paid_at));
+      add(p.inv, "arrive", rest, paidDay(p.inv.paid_at));
     }
   }
 

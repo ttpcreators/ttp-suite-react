@@ -10,6 +10,8 @@ import {
   estDoublonErreur,
   lireOffset,
   metadonneesTus,
+  peutRelancerSeul,
+  RELANCE_PAUSE_MS,
   typeFichier,
   urlResumable,
   utiliserResumable,
@@ -84,6 +86,20 @@ describe("utiliserResumable et endpointResumable", () => {
   it("construit le point d'entrée du projet", () => {
     expect(endpointResumable("https://projet-test.supabase.co")).toBe(ENDPOINT);
     expect(endpointResumable("https://projet-test.supabase.co/")).toBe(ENDPOINT);
+  });
+});
+
+describe("peutRelancerSeul (reprise automatique d'un envoi en pause)", () => {
+  it("relance un envoi arrêté quand le téléphone se croit en ligne, même sans événement « online »", () => {
+    expect(RELANCE_PAUSE_MS).toBeGreaterThanOrEqual(20_000);
+    expect(RELANCE_PAUSE_MS).toBeLessThanOrEqual(30_000);
+    expect(peutRelancerSeul({ enCours: false, enLigne: true })).toBe(true);
+    // Navigateur sans navigator.onLine : on tente quand même.
+    expect(peutRelancerSeul({ enCours: false })).toBe(true);
+  });
+  it("ne relance ni un envoi qui tourne déjà, ni un téléphone hors ligne", () => {
+    expect(peutRelancerSeul({ enCours: true, enLigne: true })).toBe(false);
+    expect(peutRelancerSeul({ enCours: false, enLigne: false })).toBe(false);
   });
 });
 

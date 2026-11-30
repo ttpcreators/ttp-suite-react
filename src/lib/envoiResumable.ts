@@ -23,6 +23,18 @@ export const TUS_MORCEAU = 6 * 1024 * 1024;
 /** Attentes avant chaque nouvel essai (5 essais, environ 40 s au total). */
 export const DELAIS_REESSAI: readonly number[] = [1000, 3000, 5000, 10000, 20000];
 
+/**
+ * Envoi en pause : nouvel essai automatique toutes les 25 s. Sur iPhone, `navigator.onLine`
+ * reste presque toujours vrai (métro, 4G sans données, réseau très faible) : l'événement
+ * « online » ne vient alors jamais, et l'envoi ne repartirait pas tout seul sans ce minuteur.
+ */
+export const RELANCE_PAUSE_MS = 25_000;
+
+/** Relancer seul un envoi en pause : il ne tourne pas déjà, et le téléphone ne se dit pas hors ligne. */
+export function peutRelancerSeul(o: { enCours: boolean; enLigne?: boolean | null }): boolean {
+  return !o.enCours && o.enLigne !== false;
+}
+
 /** Au-delà d'un morceau, l'envoi passe par morceaux ; en dessous, l'envoi signé en une fois suffit. */
 export function utiliserResumable(taille: number): boolean {
   return taille > TUS_MORCEAU;

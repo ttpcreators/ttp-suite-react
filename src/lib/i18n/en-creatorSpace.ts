@@ -216,7 +216,7 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Dernière mesure de ton agence": "Latest measurement from your agency",
   "CA encaissé": "Revenue received",
   "CA encaissé HT": "Revenue received (excl. VAT)",
-  "sur {amount} facturés": "of {amount} invoiced",
+  "Net, commission déduite": "Net, after commission",
   "{n} brief": "{n} brief",
   "{n} briefs": "{n} briefs",
   "{n} idée": "{n} idea",
@@ -698,6 +698,9 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Réseau coupé, nouvel essai…": "Connection lost, trying again…",
   "Réseau coupé. L'envoi reprend tout seul dès qu'il revient.": "Connection lost. The upload picks up on its own once it's back.",
   "Reprendre": "Resume",
+  // Un seul envoi à la fois (un second lot ne remplace jamais le premier)
+  "Un envoi est déjà en cours. Attends qu'il finisse.": "An upload is already in progress. Wait for it to finish.",
+  "Un envoi est en pause. Reprends-le ou annule-le d'abord.": "An upload is paused. Resume or cancel it first.",
   "Ton agence : {label}": "Your agency: {label}",
   "Ouvre un échange pour voir où il en est. Donne ton avis : En cours, Validé ou Refusé. Écris à ton manager avec « Ajouter une remarque ».": "Open a conversation to see where it stands. Give your view: In progress, Approved or Declined. Write to your manager with “Add a note”.",
   "Bienvenue {name}. Tout se fait ici, en **2 minutes** de lecture.": "Welcome {name}. Everything happens here, in a **2-minute** read.",

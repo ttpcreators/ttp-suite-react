@@ -188,6 +188,21 @@ describe("« Dernière facture » de l'Accueil (facture de l'agence à la marque
     expect(derniereFacture({ invoices: [last({ amount: "à définir" })], creatorName: "Léa", ratePct: 20 })?.part).toBeNull();
   });
 
+  it("pas de part pour une facture annulée : elle ne sera jamais payée (marque et pastille gardées)", () => {
+    const d = derniereFacture({ invoices: [last({ status: "annulee" }), last({ ref: "F-0041" })], creatorName: "Léa Test", ratePct: 20 });
+    expect(d?.inv.ref).toBe("F-0042");
+    expect(d?.brand).toBe("Marque Test");
+    expect(d?.part).toBeNull();
+    // Même avec le détail de creator-report, qui sait qu'elle est annulée.
+    const lue = derniereFacture({
+      invoices: [last()],
+      creatorName: "Léa Test",
+      ratePct: 20,
+      money: { invoices: [{ id: "i1", ref: "F-0042", party: "Marque Test", amount: "1000", date: null, status: "annulee" }], details: {} },
+    });
+    expect(lue?.part).toBeNull();
+  });
+
   it("aucune facture : rien", () => {
     expect(derniereFacture({ invoices: [], creatorName: "Léa", ratePct: 20 })).toBeNull();
   });

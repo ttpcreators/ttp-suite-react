@@ -9,7 +9,7 @@ import { fmtCompact } from "@/lib/timeSeries";
 import { cumulativeFollowers, type LiveOther } from "@/lib/rosterAudience";
 import { LayoutDashboard, ListChecks, SquareCheckBig, ChevronRight, Camera, PenLine, CircleCheck, FileText, MessageSquare, Sparkles, Globe2, CalendarDays, Files, Image as ImageIcon, Receipt, Upload, Mail, ShieldCheck, Package, LogOut, Moon, Sun, Pencil, Check, Trash2, TrendingUp, ExternalLink, BarChart3, Contact, X, Copy, List, Columns3, PanelLeftOpen, Share, Share2, Plus, Eye, ArrowLeft, WifiOff } from "@/components/icons";
 import { supabase, SUPABASE_URL } from "@/lib/supabase";
-import { endpointResumable, envoyerParMorceaux, estDoublon, estDoublonErreur, metadonneesTus, typeFichier, utiliserResumable } from "@/lib/envoiResumable";
+import { endpointResumable, envoyerParMorceaux, estDoublon, estDoublonErreur, metadonneesTus, peutRelancerSeul, RELANCE_PAUSE_MS, typeFichier, utiliserResumable } from "@/lib/envoiResumable";
 import { envoyerSigneXhr, transportXhr } from "@/lib/envoiResumableXhr";
 import { extensionDepot } from "@/lib/fichierSur";
 import { DOCUMENTS_MAX_MO, DOCUMENTS_MAX_OCTETS, messageEchecDepot, messageTropLourd, raisonEchecEnvoi, raisonEchecStockage, tropLourds, type EchecStockage, type FichierDepot } from "@/lib/depotFichier";
@@ -172,6 +172,9 @@ type EnvoiContenu = {
   confirme: number;
   repris: boolean;
   enCours: boolean;
+  /** Nouvel essai automatique depuis la pause : la carte reste « en pause » (Annuler, Reprendre)
+   *  tant que rien de nouveau n'arrive. */
+  discret: boolean;
 };
 type EtatEnvoi = "envoi" | "reprise" | "pause";
 // collab_id : collab de la facture (relue sans la colonne si elle manque).
@@ -1347,13 +1350,24 @@ export function CreatorSpace({
   // barre de progression. Jusqu'à 6 Mo : URL d'envoi signée + XHR (la librairie ne donne pas
   // l'avancement). Au-delà : envoi par morceaux de 6 Mo (protocole TUS de Supabase,
   // src/lib/envoiResumable.ts) qui reprend là où il s'est arrêté quand le réseau coupe. Après
-  // les nouveaux essais automatiques, l'envoi passe en pause : « Reprendre », ou tout seul quand
-  // le réseau revient. La limite reste celle du bucket (25 Mo, src/lib/depotFichier.ts).
+  // les nouveaux essais automatiques, l'envoi passe en pause : « Reprendre », ou tout seul (retour
+  // du réseau, retour dans l'app, ou nouvel essai toutes les 25 s). La limite reste celle du
+  // bucket (25 Mo, src/lib/depotFichier.ts). Un seul envoi à la fois : un second lot
+  // remplacerait le premier, dont le fichier arriverait sans fiche ni message à l'agence.
   const contentFileRef = useRef<HTMLInputElement>(null);
   const contentFor = useRef<Mission | null>(null);
   const [contentUp, setContentUp] = useState<{ brand: string; pct: number; done: boolean; etat?: EtatEnvoi } | null>(null);
   const contentJob = useRef<EnvoiContenu | null>(null);
+  /** Un envoi est déjà en cours ou en pause : on le dit, et rien d'autre ne part. */
+  const envoiOccupe = () => {
+    const job = contentJob.current;
+    if (!job) return false;
+    haptic("erreur");
+    toast(job.enCours && !job.discret ? t("Un envoi est déjà en cours. Attends qu'il finisse.") : t("Un envoi est en pause. Reprends-le ou annule-le d'abord."), { variant: "error" });
+    return true;
+  };
   const pickContent = (m: Mission) => {
+    if (envoiOccupe()) return;
     contentFor.current = m;
     contentFileRef.current?.click(); // dans le clic (sinon le téléphone bloque le sélecteur)
   };
@@ -1394,12 +1408,20 @@ export function CreatorSpace({
     job.confirme = 0; // l'envoi en une fois repart du début
     return { ok: false, raison: raisonEchecEnvoi(res.status, res.body) };
   };
-  const runContentJob = async (job: EnvoiContenu) => {
+  /** `auto` : nouvel essai lancé tout seul depuis la pause (minuteur, réseau ou retour dans l'app). */
+  const runContentJob = async (job: EnvoiContenu, auto = false) => {
     if (job.enCours) return;
     job.enCours = true;
+    job.discret = auto;
     const { m } = job;
+    const depart = { i: job.i, octets: job.confirme };
     // Rien n'est affiché pour un envoi annulé (un morceau encore en route finit sans bruit).
+    // Essai automatique : la carte reste en pause jusqu'aux premiers octets nouveaux.
     const montrer = (octets: number, etat: EtatEnvoi = "envoi") => {
+      if (job.discret && etat === "envoi") {
+        if (job.i === depart.i && octets <= depart.octets) etat = "pause";
+        else job.discret = false;
+      }
       if (contentJob.current === job) setContentUp({ brand: m.brand, pct: Math.min(1, (job.sent + octets) / job.total), done: false, etat });
     };
     // Les fiches déjà créées : montrées, et l'agence prévenue (une notification pour le lot).
@@ -1419,16 +1441,28 @@ export function CreatorSpace({
       for (; job.i < job.files.length; job.i++) {
         const file = job.files[job.i];
         const path = job.paths[job.i];
-        // Nouvel essai automatique : même barre, le titre dit « nouvel essai ».
-        const reprise = () => setContentUp((c) => (contentJob.current === job && c && !c.done ? { ...c, etat: "reprise" } : c));
+        // Nouvel essai automatique : même barre, le titre dit « nouvel essai » (sauf pendant un
+        // essai discret depuis la pause : la carte reste en pause).
+        const reprise = () => {
+          if (job.discret) return;
+          setContentUp((c) => (contentJob.current === job && c && !c.done ? { ...c, etat: "reprise" } : c));
+        };
         const res = await envoyerUnContenu(job, file, path, (n) => montrer(n), reprise);
-        if (contentJob.current !== job) return; // annulé entre-temps
+        if (contentJob.current !== job) {
+          // Annulé pendant l'envoi : rien ne se perd en silence. Les fiches déjà créées sont
+          // montrées et annoncées à l'agence ; le fichier arrivé sans fiche est retiré.
+          if (res.ok) await supabase.storage.from("documents").remove([path]).catch(() => {});
+          annoncer();
+          return;
+        }
         if (!res.ok) {
           annoncer();
           if (res.raison === "reseau") {
             // Réseau coupé après les nouveaux essais : pause, on reprendra ce fichier où il en est.
+            // Une seule vibration par coupure (pas à chaque essai automatique raté).
+            if (!job.repris) haptic("erreur");
             job.repris = true;
-            haptic("erreur");
+            job.discret = false;
             montrer(job.confirme, "pause");
             return;
           }
@@ -1469,22 +1503,44 @@ export function CreatorSpace({
   };
   const resumeContent = () => {
     const job = contentJob.current;
-    if (job && !job.enCours) void runContentJob(job);
+    if (!job) return;
+    if (!job.enCours) {
+      void runContentJob(job);
+      return;
+    }
+    // Un essai automatique tourne déjà en silence : on l'affiche, sans en lancer un second.
+    if (job.discret) {
+      job.discret = false;
+      setContentUp((c) => (c && !c.done ? { ...c, etat: "envoi" } : c));
+    }
   };
   const cancelContent = () => {
     contentJob.current = null;
     setContentUp(null);
   };
-  // En pause, l'envoi reprend tout seul quand le téléphone retrouve du réseau.
+  // En pause, l'envoi reprend tout seul : retour du réseau (« online »), retour dans l'app, et
+  // nouvel essai toutes les 25 s, car sur iPhone le navigateur se croit presque toujours en
+  // ligne et « online » ne vient jamais (src/lib/envoiResumable.ts, RELANCE_PAUSE_MS).
   const enPause = contentUp?.etat === "pause";
   useEffect(() => {
     if (!enPause) return;
     const reprendre = () => {
       const job = contentJob.current;
-      if (job && !job.enCours) void runContentJob(job);
+      if (job && peutRelancerSeul({ enCours: job.enCours, enLigne: navigator.onLine })) void runContentJob(job, true);
     };
+    const auPremierPlan = () => {
+      if (document.visibilityState === "visible") reprendre();
+    };
+    const minuteur = window.setInterval(reprendre, RELANCE_PAUSE_MS);
     window.addEventListener("online", reprendre);
-    return () => window.removeEventListener("online", reprendre);
+    window.addEventListener("focus", reprendre);
+    document.addEventListener("visibilitychange", auPremierPlan);
+    return () => {
+      window.clearInterval(minuteur);
+      window.removeEventListener("online", reprendre);
+      window.removeEventListener("focus", reprendre);
+      document.removeEventListener("visibilitychange", auPremierPlan);
+    };
     // runContentJob lit l'envoi dans contentJob (ref) : pas besoin de le suivre.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enPause]);
@@ -1510,6 +1566,8 @@ export function CreatorSpace({
       toast(t("Session expirée. Reconnecte-toi."), { variant: "error" });
       return;
     }
+    // Un autre lot parti entre-temps : on ne le remplace jamais (son fichier serait perdu).
+    if (envoiOccupe()) return;
     const stamp = Date.now();
     const job: EnvoiContenu = {
       m,
@@ -1523,6 +1581,7 @@ export function CreatorSpace({
       confirme: 0,
       repris: false,
       enCours: false,
+      discret: false,
     };
     contentJob.current = job;
     await runContentJob(job);
@@ -2108,11 +2167,6 @@ export function CreatorSpace({
       })}
     </div>
   );
-
-  // « Total facturé » = factures réellement émises. Un brouillon de l'agence n'est pas
-  // encore facturé → ne doit pas être annoncé comme tel à la créatrice (même règle que
-  // le KPI « CA facturé » côté agence).
-  const totalFacture = htInvoices.filter((i) => i.status !== "brouillon" && i.status !== "annulee").reduce((a, i) => a + i.ht, 0);
 
   /** Tâche que le créateur vient de terminer : son repère « nouveau » n'a plus lieu d'être, et
    *  l'agence est prévenue quand c'est une tâche qu'elle lui avait demandée (push « tâche
@@ -3074,7 +3128,8 @@ export function CreatorSpace({
             const kpis: { label: string; value: string; foot: ReactNode }[] = [
               { label: t("Abonnés"), value: followersNow ? fmtCompact(followersNow) : "—", foot: <Delta value={followersDelta} suffix={t("vs relevé préc.")} /> },
               { label: t("Engagement"), value: topEr ? String(topEr) : "—", foot: platformLatest[0]?.platformLabel ?? t("Dernière mesure de ton agence") },
-              { label: t("CA encaissé HT"), value: formatEuro(caEncaisse), foot: t("sur {amount} facturés", { amount: formatEuro(totalFacture) }) },
+              // Même net que « Tu vas toucher » et la page Gains (pas le brut facturé à la marque).
+              { label: t("Déjà versé"), value: formatEuro(net.paid), foot: t("Net, commission déduite") },
               { label: t("To-do"), value: String(openTodos.length), foot: `${plural(briefs.length, "{n} brief", "{n} briefs")} · ${plural(ideas.length, "{n} idée", "{n} idées")}` },
             ];
             // Ses dépôts aussi : sinon « Envoyer tes stats du mois » s'affiche un instant puis disparaît.

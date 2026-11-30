@@ -19,6 +19,14 @@ describe("ce qu'on doit au créateur, collab par collab", () => {
     expect(l.map((x) => [x.status, x.amount, x.date])).toEqual([["arrive", 800, "2026-11-10"]]);
   });
 
+  it("le jour du paiement se lit à l'heure de Paris : payée le 4 déc. à 0 h 30, pas le 3", () => {
+    const apresMinuit = owedByCollab({ invoices: [inv("f1", { collab_id: "c1", status: "payee", paid_at: "2026-12-03T23:30:00Z" })], details: {}, payouts: [], ratePct: 20, collabs });
+    expect(apresMinuit.map((x) => [x.status, x.date])).toEqual([["arrive", "2026-12-04"]]);
+    // Format renvoyé par PostgREST (décalage explicite) et heure d'été.
+    const ete = owedByCollab({ invoices: [inv("f1", { collab_id: "c1", status: "payee", paid_at: "2026-06-30T22:15:00+00:00" })], details: {}, payouts: [], ratePct: 20, collabs });
+    expect(ete.map((x) => x.date)).toEqual(["2026-07-01"]);
+  });
+
   it("sans date de paiement (ancienne fonction) : pas de date sur « arrive », jamais l'échéance à la place", () => {
     const l = owedByCollab({ invoices: [inv("f1", { collab_id: "c1", status: "payee", date: "2026-11-01" })], details: {}, payouts: [], ratePct: 20, collabs });
     expect(l.map((x) => [x.status, x.date])).toEqual([["arrive", null]]);

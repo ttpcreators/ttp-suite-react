@@ -226,6 +226,8 @@ export const PAYOUT_LABEL: Record<PayoutKey, { label: string; tone: StatusTone }
  * « Tu vas toucher » et la page Gains (détail exact de creator-report s'il est lu, sinon le
  * taux de sa fiche). Une facture sans reversement par l'agence (commission, ou la marque paie
  * le créateur, `noPayout` de creator-report) n'a pas de « part » : null, la ligne est cachée.
+ * Une facture annulée non plus : elle ne sera jamais payée (même règle que « Tu vas toucher »,
+ * « Ce qu'on te doit » et gainsSummary), seule sa pastille « Annulée » reste.
  */
 export type DerniereFacture = { inv: GainInvoice; brand: string; part: number | null };
 
@@ -242,6 +244,7 @@ export function derniereFacture(x: {
   const brand = partyBrand(inv.party, x.creatorName);
   const ref = String(inv.ref ?? "").trim();
   const match = ref && x.money ? x.money.invoices.find((m) => String(m.ref ?? "").trim() === ref) : undefined;
+  if (inv.status === "annulee" || match?.status === "annulee") return { inv, brand, part: null };
   if (match) {
     if (x.money?.noPayout?.includes(match.id)) return { inv, brand, part: null };
     const part = invoiceNet(match, x.money?.details ?? {}, x.ratePct);
