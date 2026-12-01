@@ -22,6 +22,15 @@ describe("Alfred : discussions WhatsApp", () => {
     expect(trouver(liste, "Inconnu")).toBeNull();
   });
 
+  it("un bout de nom ne vise qu'une seule discussion (jamais Léa pour Léana)", () => {
+    const l = lireListe("33600000001@s.whatsapp.net | Léana Test\n33600000002@s.whatsapp.net | Léa Exemple\n33600000003@s.whatsapp.net | Zoé Test\n");
+    expect(trouver(l, "Léa")?.jid).toBe("33600000002@s.whatsapp.net");
+    expect(trouver(l, "Léan")).toBeNull();
+    expect(trouver(l, "Test")).toBeNull();
+    expect(trouver(l, "zoe")?.jid).toBe("33600000003@s.whatsapp.net");
+    expect(trouver(l, "Léa Exemple")?.jid).toBe("33600000002@s.whatsapp.net");
+  });
+
   it("retrouve un sujet déjà traité, tous les mots, sans accents", () => {
     expect(contientMots("Farid : voici la Facture de Léna", ["facture", "lena"])).toBe(true);
     expect(contientMots("Farid : voici le devis", ["facture", "farid"])).toBe(false);

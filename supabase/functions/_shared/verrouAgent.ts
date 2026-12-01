@@ -48,6 +48,9 @@ export const OUTILS_A_VALIDER = [
   "avancer_collab", "creer_element", "noter_droits", "noter_lecon", "ajouter_modele", "memoire_createur",
   "lien_boite_createur", "lien_connexion_instagram", "maj_chiffres_mediakit",
   "trouver_emails_marque", "trouver_email_personne", "scanner_base_createurs", "importer_historique_instagram",
+  // Depuis le 1/12 (audit avant l'autonomie d'Alfred) : une notification au créateur qui donne une
+  // date, une validation, une publication ou de l'argent (voir notificationSure).
+  "prevenir_createur",
 ] as const;
 
 /** Outils qui envoient des brouillons (validation : une proposition brouillon_mail par id). */
@@ -113,6 +116,25 @@ export function inviteExterne(invites: unknown, agence: string): boolean {
   return false;
 }
 
+// Une notification au créateur part seule seulement si elle n'engage rien : pas de chiffre (date,
+// heure, montant), pas de jour, et aucun mot de validation, de publication, d'argent, de contrat
+// ou d'annulation. « Ton brief Nova est disponible » part seule ; « Nova a validé ta vidéo,
+// publie jeudi » attend la validation de Marc (une erreur de créateur ou de collab se voit).
+const ENGAGE = new RegExp(
+  "(^|[^\\p{L}])(" + [
+    "valid\\p{L}*", "publi\\p{L}*", "post\\p{L}*", "poste[rz]?", "en ligne", "go",
+    "pa(ie|y)\\p{L}*", "payé\\p{L}*", "paiement\\p{L}*", "virement\\p{L}*", "vers\\p{L}*", "factur\\p{L}*", "cachet\\p{L}*", "argent", "gains?", "re[çc]u\\p{L}*",
+    "sign\\p{L}*", "contrat\\p{L}*", "annul\\p{L}*", "report\\p{L}*", "refus\\p{L}*", "modif\\p{L}*", "urgent\\p{L}*",
+    "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche", "demain", "aujourd'hui", "ce soir", "ce matin", "semaine",
+    "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "tomorrow", "today", "tonight", "approv\\p{L}*", "paid", "payment",
+  ].join("|") + ")(?=$|[^\\p{L}])",
+  "iu",
+);
+export function notificationSure(a: Args): boolean {
+  const t = `${str(a.titre, 200)} ${str(a.message, 400)}`;
+  return !/\d/.test(t) && !/[€$£]/.test(t) && !ENGAGE.test(t);
+}
+
 /** Ce qu'un appel d'agent demande avant de partir (null : rien, l'outil tourne comme d'habitude). */
 export function besoinValidation(nom: string, a: Args, agence: string): Besoin {
   switch (nom) {
@@ -148,6 +170,8 @@ export function besoinValidation(nom: string, a: Args, agence: string): Besoin {
     }
     case "noter_droits":
       return rempli(a.prix) || a.clos !== undefined ? { genre: "outil" } : null;
+    case "prevenir_createur":
+      return notificationSure(a) ? null : { genre: "outil" };
     case "memoire_createur":
       return str(a.info) ? { genre: "outil" } : null;
     case "reglages_app":

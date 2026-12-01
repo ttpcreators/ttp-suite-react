@@ -288,18 +288,25 @@ done < etat/delegations.md
 # irréversible (ttp-mcp/verrou.ts), et le connecteur de Marc lui est fermé.
 connecteur=$(reglage ALFRED_CONNECTEUR)
 [[ "$connecteur" =~ '^[A-Za-z0-9_-]+$' ]] || connecteur=""
-if [[ -n "$connecteur" ]]; then
-  ttp_tout="mcp__${connecteur}"
-else
-  ttp_tout="mcp__claude_ai_TTP_Suite"
+# Obligatoire depuis le 1er décembre 2026 (audit avant l'autonomie d'Alfred) : sans son connecteur
+# propre, rien côté serveur ne contrôle ses envois. Le passage ne démarre pas et Marc est prévenu,
+# une fois par heure au plus.
+if [[ -z "$connecteur" ]]; then
+  echo "$(date '+%F %T') : ALFRED_CONNECTEUR absent de config.env, passage arrêté" >> "$LOG"
+  if [[ -z "$(find etat/alerte-connecteur -mmin -60 2>/dev/null)" ]]; then
+    touch etat/alerte-connecteur
+    node telegram.mjs texte "Je ne démarre pas : mon connecteur verrouillé n'est pas réglé sur l'iMac (ALFRED_CONNECTEUR dans config.env). Sans lui, rien ne contrôle mes envois. La marche à suivre est dans LISEZ-MOI.md." >> "$LOG" 2>&1
+  fi
+  exit 1
 fi
+ttp_tout="mcp__${connecteur}"
 ttp="${ttp_tout}__"
 lire="scouting fiche_entreprise dossier marques_dormantes posts_instagram alias_createurs lire_contrat mes_agents corbeille devis_a_relancer tableau_lundi contacts_a_relancer strategie objectifs modeles_mails base_createurs boites_createurs lien_boite_createur lien_connexion_instagram droits_usage posts_createur brouillons_claude journal_agents stats_collab compta lire_agent point_du_jour rechercher lister_createurs fiche_createur contrats verifier_exclusivite rechercher_mails lire_mail dm_instagram contacts pipeline collabs planning taches factures reversements methode_tarif memoire_createur lire_brief notifications checklist bilans sourcing stats journal_activite lire_donnees a_valider controle_donnees file_envoi dm_sans_reponse lire_site_marque createurs_a_contacter mails_collab"
 agir="preparer_contrat sequence_contact marquer_lu ajouter_modele proposer_action ecarter_proposition noter_reversement brouillon_post_instagram noter_droits noter_journal creer_meet ajouter_au_scouting changer_statut_scouting creer_brouillon_mail supprimer_brouillon preparer_devis creer_tache cocher_tache avancer_collab creer_element modifier_element ajouter_contact noter_echange_contact creer_evenement dispos_du_mois relier_mail prevenir_createur"
 sur_oui="envoyer_brouillon envoyer_brouillons_valides programmer_envoi noter_lecon maj_chiffres_mediakit inviter_rdv"
 interdits="envoyer_mail envoyer_dm supprimer_element reglages_app preparer_facture preparer_reponse_mail resumer_brief ajouter_contacts annuler_envoi ne_plus_contacter noter_contact_createur importer_historique_instagram scanner_base_createurs lire_profil_instagram lire_profils_instagram trouver_emails_marque trouver_email_personne"
 # Les actions que le serveur ne laisse passer qu'avec une validation faite dans l'app (connecteur propre à Alfred).
-valides_app="noter_reversement modifier_element supprimer_element reglages_app preparer_facture creer_meet inviter_rdv"
+valides_app="noter_reversement modifier_element supprimer_element reglages_app preparer_facture creer_meet inviter_rdv prevenir_createur"
 # Seule commande permise : télécharger et découper une vidéo dont le lien est dans un mail.
 # Skill : ses skills (.claude/skills, voir skills/LISEZ-MOI.md du dépôt), des consignes à lire.
 # WhatsApp (choix de Marc le 2026-11-10, élargi au pro le 2026-11-15) : lecture des discussions de
@@ -324,7 +331,8 @@ allowed=("Read($ici/**)" "Edit($ici/etat/**)" "WebFetch" "WebSearch" "Skill" "Ba
 # mcp__legifrance : les codes, lois et décisions de justice, en lecture seule (fiches/juridique.md).
 # ffmpeg-skill (demande de Marc le 2026-11-27) : seulement les outils qui MESURENT une vidéo (check, probe ; loudness.py écrit une copie, exclu).
 denied=("mcp__claude_ai_Gmail" "mcp__plugin_telegram_telegram" "Bash(spark:*)"
-  "Edit($ici/etat/whatsapp-autorises.txt)" "Edit($ici/etat/whatsapp-a-envoyer/**)" "Edit($ici/etat/whatsapp-envoyes/**)")
+  "Edit($ici/etat/whatsapp-autorises.txt)" "Edit($ici/etat/whatsapp-a-envoyer/**)" "Edit($ici/etat/whatsapp-envoyes/**)"
+  "Edit($ici/etat/whatsapp-oui/**)")
 # Connecteur propre à Alfred : celui de Marc (sans verrou) lui est fermé, dans tous les passages.
 [[ -n "$connecteur" ]] && denied+=("mcp__claude_ai_TTP_Suite")
 # Envoi WhatsApp (choix de Marc le 2026-11-15) : `whatsapp.mjs envoyer` ne fait partir que le texte

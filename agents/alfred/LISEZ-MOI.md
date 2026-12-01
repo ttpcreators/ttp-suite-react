@@ -127,9 +127,9 @@ Ses consignes de fond et les leçons apprises se règlent aussi dans l'app : Age
 
 Alfred se met à jour tout seul (`mise-a-jour.sh`, launchd `com.ttp.alfred.maj`, chaque nuit à 4 h et au démarrage du Mac) : il regarde sur GitHub la dernière version du dossier `agents/alfred` de `main`, la contrôle, l'installe (sans toucher à `config.env`, `REDACTION.md` ni `etat/`) et prévient Marc sur Telegram. Une nouveauté d'Alfred arrive donc sur le Mac la nuit qui suit sa mise en ligne. Journal : `etat/mises-a-jour.log`. Pour l'appliquer tout de suite : `zsh ~/Code/TTPAlfred/mise-a-jour.sh`.
 
-## Son propre connecteur : validation dans l'app (facultatif)
+## Son propre connecteur : validation dans l'app (obligatoire)
 
-Par défaut, Alfred passe par le connecteur « TTP Suite » du compte Claude de Marc, comme les sessions de Marc. Avec son propre connecteur, marqué « agent », le serveur exige en plus une validation faite dans l'app (page Agents) avant chaque envoi et chaque action irréversible (`supabase/functions/ttp-mcp/verrou.ts`).
+**Obligatoire depuis le 1er décembre 2026** : sans `ALFRED_CONNECTEUR` dans `config.env`, `alfred.sh` ne démarre aucun passage et prévient Marc sur Telegram (une fois par heure au plus). Avec son propre connecteur, marqué « agent », le serveur exige en plus une validation faite dans l'app (page Agents) avant chaque envoi et chaque action irréversible (`supabase/functions/ttp-mcp/verrou.ts`).
 
 Pour l'activer (une fois, après le SQL `supabase/sql/2026-11-27-securite-alfred.sql` et le déploiement de `ttp-mcp`), étapes 1 à 3 à la suite (entre les deux, un passage d'Alfred n'aurait pas les outils de TTP Suite) :
 1. Dans `~/Code/TTPAlfred/config.env`, ajouter la ligne `ALFRED_CONNECTEUR=ttp_alfred`.
