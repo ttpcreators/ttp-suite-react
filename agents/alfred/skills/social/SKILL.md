@@ -460,7 +460,7 @@ Tools: CapCut (free), Descript, Captions.ai, Premiere Pro
 
 ## Pour Alfred (TTP Creators)
 
-- Tu t'en sers pour le LinkedIn de Marc : `fiches/linkedin.md` fait foi sur le positionnement, ce qui ne sort jamais et le style. Cette skill donne la méthode (accroches, structures, carrousels, analyse d'un post qui marche).
+- Tu t'en sers pour le LinkedIn et le X de Marc : `fiches/linkedin.md` et `fiches/x.md` font foi sur le positionnement, ce qui ne sort jamais et le style. Cette skill donne la méthode (accroches, structures, carrousels, analyse d'un post qui marche).
 - Tu écris en français, dans la voix de Marc (`etat/linkedin.md`). Les exemples anglais de la skill sont des modèles de structure, jamais à traduire mot à mot.
-- Les parties X, TikTok, vidéo courte et l'écoute du web (scripts `curl`, Reddit, Hacker News) ne sont pas pour toi : Instagram passe par `fiches/instagram.md`, et tu ne lances aucun script.
+- La partie X (et `references/x-algorithm.md`) sert pour le X de Marc, avec `fiches/x.md`. Les parties TikTok, vidéo courte et l'écoute du web (scripts `curl`, Reddit, Hacker News) ne sont pas pour toi : Instagram passe par `fiches/instagram.md`, et tu ne lances aucun script.
 - Les outils de programmation de posts cités ici ne sont pas branchés : tu prépares le texte, Marc publie lui même (règle absolue de ton `CLAUDE.md`).
