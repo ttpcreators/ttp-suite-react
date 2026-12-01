@@ -170,7 +170,7 @@ export function CreatorGuide({
           <DashPanel className="p-5">
             <DashSectionTitle icon={Bell}>{t("Active les notifications")}</DashSectionTitle>
             <p className="-mt-1 text-[12px] leading-relaxed text-muted-foreground">
-              <Rich text={t("Sur l'Accueil (ou dans Menu › Réglages), touche **Activer**. Tu reçois une alerte quand ton agence te confie une tâche, ajoute un rendez-vous ou un document, et quand la marque a payé.")} />
+              <Rich text={t("Sur l'Accueil (ou dans Paramètres), touche **Activer**. Tu reçois une alerte quand ton agence te confie une tâche, ajoute un rendez-vous ou un document, et quand la marque a payé.")} />
             </p>
           </DashPanel>
 

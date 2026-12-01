@@ -90,6 +90,9 @@ export const TtpSpark = make("TtpSpark", <path d="M12 3 L13.8 10.2 L21 12 L13.8 
 export const TtpHistory = make("TtpHistory", <><path d="M8 3.5 H16 L20.5 8 V16 L16 20.5 H8 L3.5 16 V8 Z" /><path d="M12 7.5 V12 H15.5" /></>);
 export const TtpFiles = make("TtpFiles", <><path d="M8 3 H20 V17 H8 Z" /><path d="M4 7 V21 H16" /></>);
 export const TtpTemplate = make("TtpTemplate", <><path d="M3 4 H21 V20 H3 Z" /><path d="M3 9 H21 M10 9 V20" /></>);
+// Espace créateur (2026-12-01) : « Mes réseaux » (deux maillons) et « Paramètres » (deux curseurs).
+export const TtpLinked = make("TtpLinked", <><path d="M10 14 L14 10" /><path d="M8.5 11 L5.5 14 L10 18.5 L13 15.5" /><path d="M11 8.5 L14 5.5 L18.5 10 L15.5 13" /></>);
+export const TtpSettings = make("TtpSettings", <><path d="M4 7.5 H20 M4 16.5 H20" /><path d="M9 5 V10 M15 14 V19" /></>);
 export const TtpChecklist = make("TtpChecklist", <><path d="M4 4 H20 V20 H4 Z" /><path d="M8 12 L11 15 L16 9" /></>);
 export const TtpLock = make("TtpLock", <><path d="M6.5 11 V7.5 L12 3.5 L17.5 7.5 V11" /><path d="M4 11 H20 V21 H4 Z" /><path d="M12 14.5 V17.5" /></>);
 export const TtpSliders = make("TtpSliders", <><path d="M4 7 H20 M4 12 H20 M4 17 H20" /><path d="M8 5 V9 M15 10 V14 M10 15 V19" /></>);

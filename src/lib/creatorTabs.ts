@@ -13,7 +13,8 @@ export type CsTab =
   | "accueil" | "missions" | "mails" | "gains" | "profil"
   | "guide" | "evolution" | "rapport" | "debrief" | "roadmap"
   | "aujourdhui" | "todo" | "ideas" | "gifting" | "planning"
-  | "mediakit" | "documents" | "contacts" | "infos";
+  | "mediakit" | "documents" | "contacts" | "infos"
+  | "reseaux" | "parametres";
 
 /** Les rubriques principales de la barre du bas (suivies de « Plus », le Menu). */
 export const CS_MAIN_TABS = ["accueil", "missions", "todo", "mails"] as const satisfies readonly CsTab[];
@@ -32,6 +33,8 @@ export const CS_ALL_TABS: readonly CsTab[] = [
   "guide", "evolution", "rapport", "debrief", "roadmap",
   "aujourdhui", "gains", "ideas", "gifting", "planning",
   "mediakit", "documents", "contacts", "infos",
+  // Pages dédiées (2026-12-01) : réseaux connectés et paramètres, sortis du Menu.
+  "reseaux", "parametres",
 ];
 
 /**
@@ -46,6 +49,8 @@ export const CS_TAB_ALIASES: Record<string, CsTab> = {
   facturation: "gains",
   __more: "profil",
   messages: "mails",
+  settings: "parametres",
+  reglages: "parametres",
 };
 
 /** Valeur lue dans le stockage → onglet valide (Accueil par défaut). */
@@ -75,8 +80,11 @@ export const CS_FIXED_FAVORITES: readonly CsTab[] = ["accueil", "todo", "ideas",
 /** Rubriques regroupées dans une autre (refonte du menu) : plus de favori à part. */
 const CS_MERGED: readonly CsTab[] = ["aujourdhui", "gifting", "rapport", "debrief"];
 
+/** Pages de compte (réseaux, paramètres) : toujours en bas du menu, pas en favori. */
+const CS_ACCOUNT: readonly CsTab[] = ["reseaux", "parametres"];
+
 /** Rubriques qu'on peut ajouter ou retirer des favoris (ni Plus, ni les favoris d'office). */
-export const CS_FAVORABLE: readonly CsTab[] = CS_ALL_TABS.filter((t) => t !== "profil" && !CS_FIXED_FAVORITES.includes(t) && !CS_MERGED.includes(t));
+export const CS_FAVORABLE: readonly CsTab[] = CS_ALL_TABS.filter((t) => t !== "profil" && !CS_FIXED_FAVORITES.includes(t) && !CS_MERGED.includes(t) && !CS_ACCOUNT.includes(t));
 
 /** Favoris choisis d'office pour un créateur qui n'a encore rien choisi (en plus des fixes). */
 export const CS_DEFAULT_FAVORITES: readonly CsTab[] = [];
