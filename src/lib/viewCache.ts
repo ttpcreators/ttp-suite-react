@@ -80,12 +80,17 @@ export function startCopies(uid: string): Promise<ProfileCopy | null> {
  * clés encore vides, puis les nouvelles données s'écrivent sur l'appareil. À appeler AVANT
  * d'afficher les pages (elles lisent le cache à leur premier rendu). Une copie lue trop tard
  * n'est pas utilisée.
+ * `write` faux (app ouverte en lecture, session expirée hors connexion : sessionHorsLigne.ts) :
+ * la copie est montrée mais rien n'est écrit sur l'appareil ; un appel suivant avec `write`
+ * vrai (la session est revenue) ouvre les écritures.
  */
-export function applyCopies(uid: string): void {
+export function applyCopies(uid: string, write = true): void {
+  if (write && liveUid !== uid) {
+    liveUid = uid;
+    disk.enable(uid);
+  }
   if (appliedUid === uid) return;
   appliedUid = uid;
-  liveUid = uid;
-  disk.enable(uid);
   const staged = disk.stagedFor(uid);
   if (staged?.entries.length) {
     for (const e of staged.entries) {

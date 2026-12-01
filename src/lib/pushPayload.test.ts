@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { clip, deepLinkUrl, makePayload, pushTopic, safeUrl, tidyText } from "../../supabase/functions/_shared/pushPayload.ts";
+import { clip, creatorFicheUrl, creatorPushUrl, deepLinkUrl, makePayload, pushTopic, safeUrl, tidyText } from "../../supabase/functions/_shared/pushPayload.ts";
 import {
   agencyMailPayloads, cleanSnippet, creatorAddresses, creatorMailPayloads, creatorsForMail, decodeEntities, groupByThread,
   senderName, type CreatorMailSetting, type NewMail,
 } from "../../supabase/functions/_shared/mailNotif.ts";
-import { buildDeepLink, parseDeepLink, stripDeepLink } from "./deepLink";
+import { buildDeepLink, creatorDeepLink, creatorIdOf, parseDeepLink, stripDeepLink } from "./deepLink";
 
 let seq = 0;
 const mail = (p: Partial<NewMail> = {}): NewMail => ({
@@ -194,5 +194,27 @@ describe("mails des créateurs : qui prévenir", () => {
   it("libellé du créateur posé sur le mail", () => {
     const lab: CreatorMailSetting = { creator: "Léa", alias: null, label_id: "Label_7", enabled: true };
     expect(creatorsForMail(mail({ to: "partnerships@ttpcreators.pro", labelIds: ["INBOX", "Label_7"] }), [lab], DOMAIN)).toEqual(["Léa"]);
+  });
+});
+
+describe("fiche d'un créateur dans une notification", () => {
+  const ID = "0b6a2f4e-1c3d-4e5f-8a9b-0c1d2e3f4a5b";
+
+  it("même adresse que le lien de la fiche dans l'app (creatorDeepLink), relue comme une fiche", () => {
+    expect(creatorFicheUrl(ID)).toBe(creatorDeepLink(ID));
+    expect(creatorIdOf(parseDeepLink(creatorFicheUrl(ID)!))).toBe(ID);
+    expect(makePayload({ kind: "digest", title: "t", body: "b", tag: "x", url: creatorFicheUrl(ID)! }).url).toBe(creatorDeepLink(ID));
+  });
+
+  it("rien qu'un uuid : pas de nom ni d'autre valeur dans l'adresse", () => {
+    expect(creatorFicheUrl("Léna Exemple")).toBeNull();
+    expect(creatorFicheUrl("")).toBeNull();
+    expect(creatorFicheUrl(undefined)).toBeNull();
+  });
+
+  it("activité d'un créateur : la page de l'objet d'abord, sinon sa fiche, sinon l'accueil", () => {
+    expect(creatorPushUrl({ vue: "todo", item: "t1", creatorId: ID })).toBe("/?open=view&view=todo&item=t1");
+    expect(creatorPushUrl({ vue: null, creatorId: ID })).toBe(creatorDeepLink(ID));
+    expect(creatorPushUrl({ vue: "", creatorId: "pas-un-uuid" })).toBe("/");
   });
 });

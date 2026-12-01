@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { requeteBloquee } from "./sessionHorsLigne";
 
 // Nouveau projet Supabase (migration egress). La clé anon est publique par
 // design (sécurité via les policies RLS). Ne jamais mettre la clé service_role ici.
@@ -58,11 +59,40 @@ export function setRemember(remember: boolean): void {
   }
 }
 
+// Clé de la session gardée (la valeur par défaut de supabase-js, écrite ici pour la relire).
+export const AUTH_STORAGE_KEY = `sb-${new URL(SUPABASE_URL).hostname.split(".")[0]}-auth-token`;
+
+/** Session gardée sur l'appareil, texte brut (src/lib/sessionHorsLigne.ts la lit). */
+export function storedSessionRaw(): string | null {
+  return authStorage.getItem(AUTH_STORAGE_KEY);
+}
+
+/** Oublie la session gardée sur l'appareil (déconnexion hors connexion, où signOut échoue). */
+export function forgetStoredSession(): void {
+  for (const k of [AUTH_STORAGE_KEY, `${AUTH_STORAGE_KEY}-user`, `${AUTH_STORAGE_KEY}-code-verifier`]) authStorage.removeItem(k);
+}
+
+// Mode lecture hors connexion sans session (src/App.tsx) : aucune requête de données ne part,
+// seule Supabase Auth reste joignable pour que la session revienne (requeteBloquee).
+let dataBlocked = false;
+export function setDataBlocked(on: boolean): void {
+  dataBlocked = on;
+}
+export const isDataBlocked = (): boolean => dataBlocked;
+const guardedFetch: typeof fetch = (input, init) => {
+  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  // Même message qu'une vraie coupure : les pages gardent la copie (isNetworkFailure).
+  if (requeteBloquee(url, dataBlocked)) return Promise.reject(new TypeError("Failed to fetch (hors connexion, session à rafraîchir)"));
+  return fetch(input, init);
+};
+
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: true,
     storage: authStorage,
+    storageKey: AUTH_STORAGE_KEY,
   },
+  global: { fetch: guardedFetch },
 });
