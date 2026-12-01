@@ -1,0 +1,156 @@
+import { useEffect, useState } from "react";
+import { HelpTip } from "@/components/ui/help-tip";
+import { toast } from "@/components/ui/toast";
+import { formatEuro, mergeAppStateKey, useAppState, type AppState } from "@/lib/appState";
+import { cibleDuMois } from "@/lib/apporteurs";
+import { commissionMap, DEFAULT_COMMISSION, rateFor } from "@/lib/commission";
+import type { InvoiceDetailLike } from "@/lib/invoice";
+import { bilanPerdus, RAISONS_PERTE, rentabilite, type InvoiceRow, type ProspectPerdu, type RaisonPerte } from "@/lib/pilotage";
+import { supabase } from "@/lib/supabase";
+import { useCreators } from "@/lib/useCreators";
+import { useLiveKey } from "@/lib/useLive";
+import { cn, titleCase } from "@/lib/utils";
+import { previsionMois } from "../../supabase/functions/_shared/croissance.ts";
+
+/**
+ * Pilotage en € (lot 5, 2026-12-01), page Objectifs : prévision du mois (encaissé, factures en
+ * attente, pipeline pondéré), qui rapporte sur 12 mois (créateurs, marques), et les deals
+ * perdus par raison (raison notée ici, blob `prospectPerte`).
+ */
+export function PilotageArgent() {
+  const live = useLiveKey();
+  const creators = useCreators();
+  const { data: app } = useAppState<AppState>();
+  const [invoices, setInvoices] = useState<InvoiceRow[] | null>(null);
+  const [prospects, setProspects] = useState<(ProspectPerdu & { stage: string | null })[]>([]);
+  const [localRaisons, setLocalRaisons] = useState<Record<string, RaisonPerte>>({});
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+  const mois = today.slice(0, 7);
+
+  useEffect(() => {
+    let alive = true;
+    void Promise.all([
+      supabase.from("invoices").select("id,party,creator,amount,status,paid_at,date"),
+      supabase.from("prospects").select("id,brand,value,stage,updated_at"),
+    ]).then(([iv, pr]) => {
+      if (!alive) return;
+      if (iv.data) setInvoices(iv.data as InvoiceRow[]);
+      if (pr.data) setProspects(pr.data as (ProspectPerdu & { stage: string | null })[]);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [live]);
+
+  if (!invoices) return null;
+  const details = (app?.invoiceDetails as Record<string, InvoiceDetailLike> | undefined) ?? {};
+  const roster = commissionMap(creators);
+  const saved = (app?.creatorCommission as Record<string, number> | undefined) ?? {};
+  const renta = rentabilite(invoices, details, (c) => rateFor(c, roster, saved, DEFAULT_COMMISSION), today);
+
+  const finMois = `${mois}-31`;
+  const prev = previsionMois({
+    payees: invoices.filter((i) => i.status === "payee" && (i.paid_at ?? "").slice(0, 7) === mois),
+    enAttente: invoices.filter((i) => (i.status === "attente" || i.status === "retard") && String(i.date ?? "") <= finMois),
+    collabsAFacturer: [],
+    prospects: prospects.filter((p) => !["signé", "signe", "perdu"].includes(String(p.stage ?? "").trim().toLowerCase())),
+  });
+  const cible = cibleDuMois(mois);
+
+  const raisons = { ...((app?.prospectPerte as Record<string, RaisonPerte> | undefined) ?? {}), ...localRaisons };
+  const perdus = bilanPerdus(prospects, raisons);
+  const perdusListe = prospects.filter((p) => String(p.stage ?? "").trim().toLowerCase() === "perdu");
+  const noter = async (id: string, r: RaisonPerte) => {
+    setLocalRaisons((m) => ({ ...m, [id]: r }));
+    if (!(await mergeAppStateKey("prospectPerte", { [id]: r }))) toast("Non enregistré, réessaie");
+  };
+
+  const top = <T,>(xs: T[]) => xs.slice(0, 5);
+  return (
+    <div className="mb-5 grid grid-cols-1 gap-3 lg:grid-cols-3">
+      {/* Prévision du mois */}
+      <section className="rounded-2xl border border-border bg-surface p-5">
+        <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+          Prévision du mois
+          <HelpTip title="Prévision du mois">
+            <p>Montants facturés aux marques : déjà encaissé ce mois-ci, factures en attente à 70 %, et pipeline pondéré par l'étape (contact 15 %, proposition 40 %…). Même calcul qu'Alfred.</p>
+          </HelpTip>
+        </div>
+        <div className="mt-1.5 text-[26px] font-semibold leading-none tracking-tight tabular-nums text-foreground">{formatEuro(Math.round(prev.total))}</div>
+        {cible && <div className="mt-1 text-[12px] text-muted-foreground">{Math.round((prev.total / cible) * 100)} % de la cible ({formatEuro(cible)})</div>}
+        <div className="mt-3 flex flex-col gap-1 text-[12px] tabular-nums text-muted-foreground">
+          <span>Encaissé {formatEuro(Math.round(prev.encaisse))}</span>
+          <span>Factures en attente (70 %) {formatEuro(Math.round(prev.factures))}</span>
+          <span>Pipeline pondéré {formatEuro(Math.round(prev.pipeline))}</span>
+        </div>
+      </section>
+
+      {/* Qui rapporte */}
+      <section className="rounded-2xl border border-border bg-surface p-5">
+        <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+          Qui rapporte (12 mois)
+          <HelpTip title="Qui rapporte">
+            <p>Factures payées des 12 derniers mois. Créateurs : la commission de l'agence sur leurs factures. Marques : le HT payé.</p>
+          </HelpTip>
+        </div>
+        <div className="mt-1 text-[12px] tabular-nums text-muted-foreground">
+          {formatEuro(renta.totalHt)} HT · {formatEuro(renta.totalCommission)} de commission
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-3 text-[12px]">
+          <div>
+            <div className="mb-1 font-medium text-foreground">Créateurs</div>
+            {top(renta.createurs).map((c) => (
+              <div key={c.name} className="flex justify-between gap-2 py-0.5">
+                <span className="truncate">{titleCase(c.name)}</span>
+                <span className="shrink-0 tabular-nums text-muted-foreground">{formatEuro(c.commission)}</span>
+              </div>
+            ))}
+          </div>
+          <div>
+            <div className="mb-1 font-medium text-foreground">Marques</div>
+            {top(renta.marques).map((m) => (
+              <div key={m.brand} className="flex justify-between gap-2 py-0.5">
+                <span className="truncate">{m.brand}</span>
+                <span className="shrink-0 tabular-nums text-muted-foreground">{formatEuro(m.ht)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Deals perdus */}
+      <section className="rounded-2xl border border-border bg-surface p-5">
+        <div className="text-[13px] text-muted-foreground">Deals perdus · {perdus.total}</div>
+        {perdus.parRaison.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {perdus.parRaison.map((r) => (
+              <span key={r.raison} className="rounded-full bg-panel px-2.5 py-1 text-[12px] tabular-nums text-foreground">
+                {r.raison} · {r.n}
+              </span>
+            ))}
+          </div>
+        )}
+        {perdusListe.some((p) => !raisons[p.id]) && (
+          <div className="mt-3 flex flex-col gap-2">
+            <div className="text-[12px] text-muted-foreground">Pourquoi on les a perdus ? Note la raison :</div>
+            {perdusListe
+              .filter((p) => !raisons[p.id])
+              .slice(0, 4)
+              .map((p) => (
+                <div key={p.id} className="text-[12px]">
+                  <div className="font-medium text-foreground">{p.brand || "Marque"}</div>
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {RAISONS_PERTE.map((r) => (
+                      <button key={r} type="button" onClick={() => void noter(p.id, r)} className={cn("h-6 rounded-full border border-border px-2 text-[11px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground")}>
+                        {r}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

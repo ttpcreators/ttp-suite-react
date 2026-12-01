@@ -30,6 +30,8 @@ import { cn } from "@/lib/utils";
 import ObjectivesTrend from "./charts/ObjectivesTrend";
 import { MondayBoard } from "@/components/monday-board";
 import { ResultatsCommerciaux } from "@/components/resultats-commerciaux";
+import { PilotageArgent } from "@/components/pilotage-argent";
+import { useIsFounder } from "@/lib/useFounder";
 
 /** Un objectif du mois : intitulé, CA réalisé, cible, progression (%) et ton. */
 type Objective = {
@@ -233,6 +235,8 @@ function withIds(list: Objective[]): Objective[] {
 }
 
 export function Objectifs() {
+  // Pilotage en € (factures, commissions) : fondateurs seulement, comme la page Facturation.
+  const isFounder = useIsFounder() === true;
   const { data, loading, error } = useAppState<ObjByMonth>(
     (s: AppState) => (s["objByMonth"] as ObjByMonth) ?? {}
   );
@@ -401,6 +405,7 @@ export function Objectifs() {
       </PageHeaderRow>
 
       {selectedMonth === CURRENT_KEY && <ResultatsCommerciaux />}
+      {selectedMonth === CURRENT_KEY && isFounder && <PilotageArgent />}
       {selectedMonth === CURRENT_KEY && <MondayBoard />}
 
       <InlineForm
