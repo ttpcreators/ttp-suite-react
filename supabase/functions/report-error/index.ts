@@ -40,7 +40,9 @@ Deno.serve(async (req: Request) => {
   const componentStack = couper(String(body.componentStack ?? ""), 4000);
   const url = couper(String(body.url ?? ""), 300);
   const userAgent = couper(String(body.userAgent ?? ""), 300);
-  const role = couper(String(body.role ?? ""), 20);
+  // Rôle pris dans une liste fermée : l'alerte Telegram (déclencheur alerte_bug, SQL
+  // 2026-12-01) le cite, et l'appelant n'est pas authentifié.
+  const role = body.role === "agency" || body.role === "creator" ? body.role : "";
 
   const sb = getServiceClient();
 
