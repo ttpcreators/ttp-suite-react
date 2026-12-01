@@ -10,6 +10,8 @@
 //   node passage.mjs reussi                       le passage a marché : plus de reprise prévue
 //   node passage.mjs conso <sortie.json> <mode> <modèle> <envois>   une ligne de plus dans etat/conso.log
 //   node passage.mjs conso-bilan [jours]          ce qui consomme, par sorte de passage (7 jours par défaut)
+//   node passage.mjs numeroter <recu>             numérote les messages de Marc du passage (n° 1, n° 2…)
+//   node passage.mjs manquants <recu> <traites>   les messages qu'Alfred n'a pas cochés comme traités
 // <origine> : « marc » (il vient d'écrire), « auto » (launchd, toutes les heures) ou « reprise »
 // (l'écoute relance une réponse remise à plus tard).
 import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -297,6 +299,37 @@ export function bilanConso(texte, { jours = 7, maintenant = Date.now() } = {}) {
   ].join("\n");
 }
 
+// ── Rien d'oublié (demande de Marc, 1er décembre 2026 : « si je le bombarde de questions, qu'il
+// n'oublie rien et réponde bien à tout ») ──────────────────────────────────────────────────
+// Chaque message de Marc du passage porte un numéro ; Alfred coche chaque numéro dans
+// etat/traites(-reponse).txt (« n° 2 · répondu »). Un numéro non coché : alfred.sh relance un
+// passage de rattrapage, puis prévient Marc s'il en manque encore.
+const ENTETE = /^\[[^\]]*\] /;
+const NUMERO = /^\(message n° \d+\) /;
+
+/** Numérote chaque message (une entrée commence par « [date] ») ; relancer ne renumérote pas en double. */
+export function numeroter(texte) {
+  let n = 0;
+  const lignes = String(texte ?? "").split("\n").map((l) => {
+    const m = ENTETE.exec(l);
+    if (!m) return l;
+    n++;
+    return `${m[0]}(message n° ${n}) ${l.slice(m[0].length).replace(NUMERO, "")}`;
+  });
+  return { texte: lignes.join("\n"), n };
+}
+
+/** Les messages non cochés dans `traites`, avec le début de leur texte pour la consigne de rattrapage. */
+export function manquants(recu, traites) {
+  const faits = new Set([...String(traites ?? "").matchAll(/n°\s*(\d+)/g)].map((m) => Number(m[1])));
+  const out = [];
+  for (const l of String(recu ?? "").split("\n")) {
+    const m = /^\[[^\]]*\] \(message n° (\d+)\) (.*)$/.exec(l);
+    if (m && !faits.has(Number(m[1]))) out.push({ n: Number(m[1]), debut: m[2].replace(/\s+/g, " ").trim().slice(0, 80) });
+  }
+  return out;
+}
+
 function main() {
   const here = dirname(fileURLToPath(import.meta.url));
   const [cmd, ...args] = process.argv.slice(2);
@@ -315,6 +348,12 @@ function main() {
   }
   if (cmd === "conso-bilan") return console.log(bilanConso(lire(join(here, "etat", "conso.log")), { jours: Number(args[0]) || 7, maintenant }));
   if (cmd === "reussi") return rmSync(fichierReprise, { force: true });
+  if (cmd === "numeroter") {
+    const { texte, n } = numeroter(lire(args[0]));
+    if (n) writeFileSync(args[0], texte);
+    return console.log(n);
+  }
+  if (cmd === "manquants") return console.log(manquants(lire(args[0]), lire(args[1])).map((x) => `n° ${x.n} « ${x.debut} »`).join(" ; "));
   if (cmd === "attente") {
     const [mode, origine] = args;
     const message = messageAttente({ reprise: lireReprise(lire(fichierReprise)), mode, origine, maintenant });

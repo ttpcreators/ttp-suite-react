@@ -1892,13 +1892,18 @@ async function main() {
       }
     }, 60_000);
     writeFileSync(join(here, "etat/ecoute-vu"), String(Date.now()));
+    // Les messages arrivés pendant une réponse (demande de Marc, 1er décembre 2026 : « si je le
+    // bombarde de questions ») : rangés tout de suite (👀 dans la seconde), et la réponse suivante
+    // part dès que la précédente est finie.
+    let report = [];
     for (;;) {
       let n = 0;
       let recus = [];
       try {
         // 15 s (29/11/2026) : une validation faite dans le groupe TTP Validation ou dans l'app arrive
         // vite (le pouls lit les nouvelles de l'app), et le mail part dans la minute.
-        recus = await ranger(dernierPouls ? 15 : 0);
+        recus = [...report, ...(await ranger(report.length ? 0 : dernierPouls ? 15 : 0))];
+        report = [];
         n = recus.length;
         telegramOkLe = Date.now();
       } catch (e) {
@@ -1943,7 +1948,24 @@ async function main() {
       typing();
       const tick = setInterval(typing, 4_000);
       const coeur = setInterval(vivant, 60_000);
-      const code = await lancer(["--reponse", ...(reprise ? ["reprise"] : [])]);
+      // Pendant que Claude répond, l'écoute continue : les nouveaux messages sont rangés pour le passage suivant.
+      const passage = lancer(["--reponse", ...(reprise ? ["reprise"] : [])]);
+      let fini = false;
+      let code = 1;
+      passage.then((c) => {
+        fini = true;
+        code = c;
+      });
+      while (!fini) {
+        await Promise.race([passage, sleep(2_000)]);
+        if (fini) break;
+        try {
+          report.push(...(await ranger(1)));
+          telegramOkLe = Date.now();
+        } catch {
+          await sleep(3_000);
+        }
+      }
       clearInterval(tick);
       clearInterval(coeur);
       // Les demandes de l'app reçoivent la réponse d'Alfred, visible aussi dans l'app.
