@@ -95,3 +95,23 @@ export function typeLien(nom: string): string | null {
 export const LIEN_MAX_OCTETS = 25 * 1024 * 1024;
 /** Durée de validité du lien de téléchargement : 30 jours. */
 export const LIEN_JOURS = 30;
+/**
+ * Au delà de 25 Mo (demande de Marc, 1er décembre 2026 : « transmettre peu importe le poids ») :
+ * le stockage privé « transferts », jusqu'à 5 Go, sans recompresser la vidéo.
+ */
+export const GROS_MAX_OCTETS = 5 * 1024 * 1024 * 1024;
+
+/** Où déposer un fichier à partager selon sa taille : stockage et préfixe du chemin, ou une erreur. */
+export function depotLien(taille: number): { bucket: "documents" | "transferts"; prefixe: string } | { erreur: string } {
+  if (!(taille > 0)) return { erreur: "fichier vide" };
+  if (taille <= LIEN_MAX_OCTETS) return { bucket: "documents", prefixe: "alfred/liens" };
+  if (taille <= GROS_MAX_OCTETS) return { bucket: "transferts", prefixe: "alfred/gros" };
+  return { erreur: `fichier de plus de ${GROS_MAX_OCTETS / 1073741824} Go` };
+}
+
+/** Le stockage d'un chemin déjà déposé (pour le lien), ou null si le chemin n'est pas d'Alfred. */
+export function bucketDuChemin(path: string): "documents" | "transferts" | null {
+  if (/^alfred\/liens\/\d{4}-\d{2}-\d{2}\/[A-Za-z0-9._-]+$/.test(path)) return "documents";
+  if (/^alfred\/gros\/\d{4}-\d{2}-\d{2}\/[A-Za-z0-9._-]+$/.test(path)) return "transferts";
+  return null;
+}

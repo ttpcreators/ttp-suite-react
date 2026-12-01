@@ -32,7 +32,7 @@
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { homedir, tmpdir } from "node:os";
-import { appendFileSync, closeSync, copyFileSync, createWriteStream, openSync, readSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, copyFileSync, createReadStream, createWriteStream, openSync, readSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { dirname, join, resolve, sep } from "node:path";
@@ -1692,28 +1692,39 @@ async function main() {
     let src = resolve(here, String(arg ?? ""));
     if (!src.startsWith(join(here, "etat") + sep) || !existsSync(src)) return console.log("Donne un fichier de etat/ (etat/pieces/…, etat/previews/…).");
     const MAX = 25 * 1024 * 1024;
+    const GROS = 5 * 1024 * 1024 * 1024;
     let nom = src.split(sep).pop();
-    if (statSync(src).size > MAX && VIDEO_EXT.test(nom)) {
-      // Réenregistrée en H.264 pour tenir sous 25 Mo, en gardant la meilleure qualité possible.
+    // Dépose le fichier (jusqu'à 25 Mo dans « documents », au delà dans « transferts », 5 Go) et
+    // renvoie le lien, ou la raison du refus (1er décembre 2026 : « peu importe le poids »).
+    const deposer = async (fichier, nomFichier) => {
+      const taille = statSync(fichier).size;
+      const depot = await pont(env, { action: "lien_depot", nom: nomFichier, taille }, { erreurs: true });
+      if (!depot?.url) return { refus: depot?.error ?? "réponse vide" };
+      // Lu par morceaux : une vidéo de plusieurs Go ne tient pas en mémoire d'un coup.
+      const put = await fetch(depot.url, { method: "PUT", headers: { "content-type": depot.type, "content-length": String(taille), "x-upsert": "false" }, body: Readable.toWeb(createReadStream(fichier)), duplex: "half", signal: AbortSignal.timeout(3_600_000) }).catch((e) => ({ ok: false, status: e.message }));
+      if (!put.ok) return { refus: `envoi du fichier raté (${put.status})` };
+      const lien = await pont(env, { action: "lien_partage", path: depot.path, nom: nomFichier }, { erreurs: true });
+      if (!lien?.url) return { refus: lien?.error ?? "lien refusé" };
+      return { url: lien.url, jours: lien.jours, taille };
+    };
+    if (statSync(src).size > GROS) return console.log(`Fichier de ${Math.round(statSync(src).size / 1073741824)} Go (5 Go au plus) : demande à Marc de l'envoyer par WeTransfer.`);
+    let r = await deposer(src, nom);
+    // Ancien pont ou stockage « transferts » pas encore créé : une vidéo est réenregistrée pour tenir
+    // sous 25 Mo, comme avant.
+    if (r.refus && statSync(src).size > MAX && VIDEO_EXT.test(nom)) {
       const { stdout } = await promisify(execFile)("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", src]);
       const kbps = debitVideo(Number(stdout.trim()));
-      if (!kbps) return console.log("Vidéo trop longue pour tenir sous 25 Mo avec une image correcte : demande à Marc de l'envoyer par WeTransfer.");
+      if (!kbps) return console.log(`Dépôt refusé (${r.refus}) et vidéo trop longue pour tenir sous 25 Mo : demande à Marc de l'envoyer par WeTransfer.`);
       const out = join(here, "etat", "pieces", `${nom.replace(/\.[^.]+$/, "")}-envoi.mp4`);
       mkdirSync(dirname(out), { recursive: true });
       await promisify(execFile)("ffmpeg", ["-v", "error", "-y", "-i", src, "-vf", "scale='min(1080,iw)':-2", "-c:v", "libx264", "-preset", "medium", "-b:v", `${kbps}k`, "-maxrate", `${Math.round(kbps * 1.3)}k`, "-bufsize", `${kbps * 2}k`, "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out], { timeout: 900_000 });
       if (statSync(out).size > MAX) return console.log("La vidéo dépasse encore 25 Mo après compression : demande à Marc de l'envoyer par WeTransfer.");
       src = out;
       nom = out.split(sep).pop();
+      r = await deposer(src, nom);
     }
-    const taille = statSync(src).size;
-    if (taille > MAX) return console.log(`Fichier de ${Math.round(taille / 1048576)} Mo (25 Mo au plus) : demande à Marc de l'envoyer par WeTransfer.`);
-    const depot = await pont(env, { action: "lien_depot", nom, taille }, { erreurs: true });
-    if (!depot?.url) return console.log(`Dépôt refusé : ${depot?.error ?? "réponse vide"}.`);
-    const put = await fetch(depot.url, { method: "PUT", headers: { "content-type": depot.type, "x-upsert": "false" }, body: readFileSync(src), signal: AbortSignal.timeout(600_000) }).catch((e) => ({ ok: false, status: e.message }));
-    if (!put.ok) return console.log(`Envoi du fichier raté (${put.status}) : réessaie, sinon WeTransfer.`);
-    const lien = await pont(env, { action: "lien_partage", path: depot.path, nom }, { erreurs: true });
-    if (!lien?.url) return console.log(`Lien refusé : ${lien?.error ?? "réponse vide"}.`);
-    console.log(`Lien de téléchargement (valable ${lien.jours} jours, ${Math.round(taille / 1048576)} Mo) :\n${lien.url}\nMets le dans le texte du mail (« Voici la vidéo : <lien> »), sur sa propre ligne.`);
+    if (r.refus) return console.log(`Dépôt refusé : ${r.refus}. Réessaie, sinon WeTransfer.`);
+    console.log(`Lien de téléchargement (valable ${r.jours} jours, ${Math.round(r.taille / 1048576)} Mo, qualité d'origine) :\n${r.url}\nMets le dans le texte du mail (« Voici la vidéo : <lien> »), sur sa propre ligne.`);
     return;
   }
 

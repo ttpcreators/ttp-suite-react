@@ -1176,6 +1176,11 @@ create policy documents_creator_insert on public.documents for insert to authent
 insert into storage.buckets (id, name, public, file_size_limit)
   values ('documents','documents', false, 26214400)
   on conflict (id) do update set file_size_limit = excluded.file_size_limit;
+-- Les fichiers lourds qu'Alfred partage par lien (plus de 25 Mo, jusqu'à 5 Go) : stockage privé,
+-- sans règle d'accès, seul le serveur y écrit (sql/2026-12-01-transferts-lourds.sql).
+insert into storage.buckets (id, name, public, file_size_limit)
+  values ('transferts', 'transferts', false, 5368709120)
+  on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit;
 -- En attente du oui de Marc (pas reporté ici exprès, le fichier daté fait foi) : bucket privé
 -- « contenus » à 500 Mo pour les seules vidéos des créateurs, et colonne documents.bucket
 -- (sql/2026-11-30-contenus-500mo.sql). À reporter ici après application.

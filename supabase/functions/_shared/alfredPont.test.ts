@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alfredHorsLigne, cibleDePhoto, commandesGagnantes, reglagesPropres, REGLAGES_DE_BASE, typeLien, typePhoto } from "./alfredPont.ts";
+import { alfredHorsLigne, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, reglagesPropres, REGLAGES_DE_BASE, typeLien, typePhoto } from "./alfredPont.ts";
 
 describe("pont Alfred ↔ app", () => {
   it("complète et borne les réglages", () => {
@@ -47,5 +47,19 @@ describe("pont Alfred ↔ app", () => {
     expect(typeLien("VF Opera.MOV")).toBe("video/quicktime");
     expect(typeLien("brief.pdf")).toBe("application/pdf");
     expect(typeLien("script.sh")).toBeNull();
+  });
+});
+
+describe("les fichiers lourds à partager", () => {
+  it("choisit le stockage selon la taille", () => {
+    expect(depotLien(10 * 1048576)).toEqual({ bucket: "documents", prefixe: "alfred/liens" });
+    expect(depotLien(800 * 1048576)).toEqual({ bucket: "transferts", prefixe: "alfred/gros" });
+    expect(depotLien(6 * 1073741824)).toHaveProperty("erreur");
+    expect(depotLien(0)).toHaveProperty("erreur");
+  });
+  it("retrouve le stockage d'un chemin d'Alfred, et seulement d'Alfred", () => {
+    expect(bucketDuChemin("alfred/gros/2026-12-01/ab12cd34-video.mp4")).toBe("transferts");
+    expect(bucketDuChemin("alfred/liens/2026-12-01/ab12cd34-brief.pdf")).toBe("documents");
+    expect(bucketDuChemin("createurs/zoe/contrat.pdf")).toBeNull();
   });
 });
