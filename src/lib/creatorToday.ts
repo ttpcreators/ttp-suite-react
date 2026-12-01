@@ -75,7 +75,7 @@ export function creatorTodayItems(input: CreatorTodayInput): CtItem[] {
     extra.push({
       id: `event:${e.id}`, kind: "event", title: "{text}", vars: { text: e.title || "Rendez-vous" },
       detail: time ? "Rendez-vous à {time}" : "Rendez-vous", detailVars: time ? { time } : {},
-      due: iso, days, bucket: 8, target: { tab: "planning" },
+      due: iso, days, bucket: 8, target: { tab: "planning", eventId: e.id },
     });
   }
   const out: CtItem[] = [];

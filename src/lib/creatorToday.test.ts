@@ -44,6 +44,8 @@ describe("Aujourd'hui du créateur", () => {
       ["event:e2", "later"],
       ["brief-later:b1", "later"],
     ]);
+    // Un rendez-vous (même au-delà de la semaine) ouvre CE rendez-vous dans le Planning.
+    expect(items.find((i) => i.id === "event:e2")?.target).toEqual({ tab: "planning", eventId: "e2" });
     const sections = creatorTodaySections(items, NOW);
     expect(sections.map((s) => [s.id, s.from ?? null, s.to ?? null])).toEqual([
       ["today", null, null],
