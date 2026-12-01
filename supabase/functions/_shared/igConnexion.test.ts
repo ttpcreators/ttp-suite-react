@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  actionAgence,
   ALERTE_EXPIRATION_MS,
+  choisirCompte,
+  codeDejaUtilise,
+  handleIg,
   JOUR_MS,
   LIEN_IG_TTL_MS,
   MESSAGES_RAISON,
@@ -28,6 +32,19 @@ describe("raison d'un échec de connexion Instagram", () => {
     expect(raisonEchec("autorisation", "access_denied: user_cancelled_pro_account_conversion")).toBe("pas_pro");
     expect(raisonEchec("compte_pas_pro", "PERSONAL")).toBe("pas_pro");
   });
+  it("journal réel : « Permissions error » = refus (ou écran d'erreur de Meta)", () => {
+    expect(raisonEchec("autorisation", "access_denied · user_denied · Permissions error")).toBe("refus");
+  });
+  it("journal réel : aucun compte partagé, instagram_basic pas accordé", () => {
+    expect(raisonEchec("profil", "OAuthException 100: (#100) Requires instagram_basic permission to manage the object")).toBe("sans_compte");
+    expect(raisonEchec("profil", "aucun compte Instagram professionnel partagé avec l'app pendant la connexion")).toBe("sans_compte");
+  });
+  it("code déjà utilisé : reconnu (retour reçu deux fois)", () => {
+    expect(codeDejaUtilise("OAuthException 100: This authorization code has been used.")).toBe(true);
+    expect(codeDejaUtilise("Matching code was not found or was already used")).toBe(false);
+    expect(codeDejaUtilise("Error validating verification code")).toBe(false);
+    expect(codeDejaUtilise(null)).toBe(false);
+  });
   it("compte sans rôle sur l'app", () => {
     expect(raisonEchec("autorisation", "Insufficient Developer Role")).toBe("pas_autorise");
   });
@@ -53,12 +70,44 @@ describe("raison d'un échec de connexion Instagram", () => {
       expect(RAISON_AGENCE[r].length).toBeGreaterThan(5);
     }
     expect(MESSAGES_RAISON.pas_pro.texte).toContain("Passer à un compte professionnel");
+    expect(MESSAGES_RAISON.refus.texte).toContain("accepte tout");
+    expect(MESSAGES_RAISON.refus.texte).toContain("testeur");
+    expect(MESSAGES_RAISON.sans_compte.texte).toContain("choisis « Instagram »");
+    expect(MESSAGES_RAISON.sans_compte.texte).toContain("coche ton compte");
+  });
+  it("aucun texte de Meta dans les messages du créateur", () => {
+    for (const r of RAISONS) expect(`${MESSAGES_RAISON[r].titre} ${MESSAGES_RAISON[r].texte}`).not.toMatch(/oauth|exception|#\d|instagram_basic|permission/i);
+  });
+  it("chaque raison a une action pour l'agence, avec le @ quand on le connaît", () => {
+    for (const r of RAISONS) expect(actionAgence(r).length).toBeGreaterThan(10);
+    expect(actionAgence("pas_autorise", "@Compte_Test")).toContain("ajoute @compte_test comme testeur");
+    expect(actionAgence("refus", "")).toContain("ajoute son compte comme testeur");
+    expect(actionAgence("sans_compte", "https://www.instagram.com/compte.test/")).toContain("@compte.test");
+    expect(actionAgence("lien_invalide")).toContain("nouveau lien");
+    expect(actionAgence("pas_pro", "<script>")).not.toContain("<");
   });
   it("le paramètre d'adresse ne laisse passer qu'une raison connue", () => {
     expect(lireRaison("pas_pro")).toBe("pas_pro");
     expect(lireRaison("<script>")).toBe("agence");
     expect(lireRaison(null)).toBe("agence");
     expect(lireRaison("constructor")).toBe("agence");
+  });
+});
+
+describe("@ Instagram et choix du compte partagé", () => {
+  it("@ propre depuis un @, un nom ou une adresse ; vide sinon", () => {
+    expect(handleIg("@Compte_Test")).toBe("compte_test");
+    expect(handleIg("https://instagram.com/compte.test?igsh=x")).toBe("compte.test");
+    expect(handleIg("deux mots")).toBe("");
+    expect(handleIg(null)).toBe("");
+  });
+  it("plusieurs comptes partagés : celui de la fiche, sinon le premier", () => {
+    const liste = [{ id: "1", username: "autre_compte" }, { id: "2", username: "Compte_Test" }];
+    expect(choisirCompte(liste, ["@compte_test"])?.id).toBe("2");
+    expect(choisirCompte(liste, ["inconnu"])?.id).toBe("1");
+    expect(choisirCompte(liste)?.id).toBe("1");
+    expect(choisirCompte([{ id: "", username: "x" }])).toBeNull();
+    expect(choisirCompte([])).toBeNull();
   });
 });
 

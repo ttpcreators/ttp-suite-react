@@ -31,7 +31,7 @@
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { getJson, GRAPH_VERSION, postImage, tidySecret } from "./instagram.ts";
-import { estComptePro, messageBrut } from "./igConnexion.ts";
+import { choisirCompte, estComptePro, messageBrut } from "./igConnexion.ts";
 
 const IG_APP_ID = tidySecret(Deno.env.get("IG_APP_ID"));
 const IG_APP_SECRET = tidySecret(Deno.env.get("IG_APP_SECRET"));
@@ -94,8 +94,8 @@ function metaError(b: Record<string, unknown>): string {
  * quand l'échange échoue (vérifié le 25/11/2026 : « This authorization code has been
  * used ») : pas de nouvel essai avec le même code.
  */
-export async function exchangeCode(code: string): Promise<Echange> {
-  return unifiee() ? await echangeUnifie(code) : await echangeInstagram(code);
+export async function exchangeCode(code: string, handles: readonly (string | null | undefined)[] = []): Promise<Echange> {
+  return unifiee() ? await echangeUnifie(code, handles) : await echangeInstagram(code);
 }
 
 /**
@@ -104,7 +104,7 @@ export async function exchangeCode(code: string): Promise<Echange> {
  * Instagram partagé par /me/assigned_instagram_accounts (/me = l'utilisateur système
  * de son portefeuille, pas son compte Instagram).
  */
-async function echangeUnifie(code: string): Promise<Echange> {
+async function echangeUnifie(code: string, handles: readonly (string | null | undefined)[]): Promise<Echange> {
   const q = new URLSearchParams({ client_id: META_APP_ID, client_secret: META_APP_SECRET, redirect_uri: IG_REDIRECT_URI, code });
   const t = await getJson(`${FB_GRAPH}/oauth/access_token?${q}`);
   const token = String(t.access_token ?? "");
@@ -112,9 +112,11 @@ async function echangeUnifie(code: string): Promise<Echange> {
   const comptes = await getJson(`${FB_GRAPH}/me/assigned_instagram_accounts?fields=id,username&access_token=${encodeURIComponent(token)}`);
   if (comptes.error) return { ok: false, etape: "profil", message: metaError(comptes) };
   const liste = (comptes.data as { id?: string; username?: string }[] | undefined) ?? [];
-  const c = liste.find((x) => x.id);
+  // Plusieurs comptes partagés (une agence, un compte perso pro…) : celui dont le @ est
+  // celui de sa fiche, sinon le premier (_shared/igConnexion.ts, choisirCompte).
+  const c = choisirCompte(liste, handles);
   if (!c) return { ok: false, etape: "profil", message: "aucun compte Instagram professionnel partagé avec l'app pendant la connexion" };
-  if (liste.length > 1) console.log("ig-login", `plusieurs comptes partagés (${liste.length}), premier gardé : @${c.username ?? c.id}`);
+  if (liste.length > 1) console.log("ig-login", `plusieurs comptes partagés (${liste.length}), gardé : @${c.username ?? c.id}`);
   // Seuls les comptes professionnels peuvent être partagés : pas de account_type ici.
   const expiresIn = Number(t.expires_in ?? 0) || null; // absent : n'expire pas (configuration « Jamais »)
   return { ok: true, token, expiresIn, userId: String(c.id), username: String(c.username ?? ""), accountType: "" };
@@ -178,13 +180,15 @@ const valueOf = (v: Val | undefined) => v?.total_value?.value ?? v?.values?.redu
 
 /** Totaux des 28 derniers jours (couverture, vues, interactions, comptes engagés). */
 type Totals = { reach: number | null; views: number | null; interactions: number | null; engaged: number | null };
-export async function accountTotals(token: string, igId: string): Promise<Totals | { error: string }> {
+export async function accountTotals(token: string, igId: string): Promise<Totals | { error: string; detail: string }> {
   const until = Math.floor(Date.now() / 1000);
   const since = until - 28 * 86400;
   const r = await getJson(
     `${graphe(token)}/${igId}/insights?metric=reach,views,total_interactions,accounts_engaged&period=day&metric_type=total_value&since=${since}&until=${until}&access_token=${encodeURIComponent(token)}`,
   );
-  if (r.error) return { error: String((r.error as { message?: string }).message ?? "insights") };
+  // error : le message seul (ig-sync y cherche « token », « session »…) ; detail : type, code et
+  // message, sans jeton (gardé pour la fiche, vue agence).
+  if (r.error) return { error: String((r.error as { message?: string }).message ?? "insights"), detail: metaError(r) };
   const by = new Map(((r.data as Val[] | undefined) ?? []).map((v) => [v.name, v]));
   return { reach: valueOf(by.get("reach")), views: valueOf(by.get("views")), interactions: valueOf(by.get("total_interactions")), engaged: valueOf(by.get("accounts_engaged")) };
 }

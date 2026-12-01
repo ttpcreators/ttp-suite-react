@@ -201,10 +201,17 @@ async function syncCreator(ctx: Ctx, c: CreatorRow): Promise<Json> {
     // Date d'expiration affichée (fiche, bandeau de l'espace) = celle du jeton, prolongé ou non.
     if (prev.link && typeof prev.link === "object" && acc.expires_at) next.link = { ...(prev.link as Json), expires: acc.expires_at };
     const [tot, aud, reels] = await Promise.all([accountTotals(token, acc.ig_user_id), audience(token, acc.ig_user_id), recentReels(token, acc.ig_user_id)]);
-    if ("error" in tot) next.insightsWhy = /token|session|oauth/i.test(tot.error) ? "jeton" : "insights";
-    else {
+    if ("error" in tot) {
+      next.insightsWhy = /token|session|oauth/i.test(tot.error) ? "jeton" : "insights";
+      // Message de Meta gardé pour la carte Instagram de la fiche (vue agence seulement) :
+      // sans lui, « insights » ne disait pas pourquoi (relevé le 01/12/2026 sur les deux
+      // comptes reliés : autorisation instagram_manage_insights absente de la configuration).
+      next.insightsErr = couper(tot.detail, 200);
+      console.error("ig-sync statistiques privées", c.id, tot.detail);
+    } else {
       next.insights = { at: now, reach: tot.reach, views: tot.views, interactions: tot.interactions, engaged: tot.engaged, ...(aud ?? {}), ...(reels ?? {}) };
       next.insightsWhy = null;
+      next.insightsErr = null;
     }
   }
   if (media && inBudget(ctx)) {

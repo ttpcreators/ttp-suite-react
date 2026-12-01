@@ -6,7 +6,7 @@
 // Le state est signé HMAC-SHA256 avec STATE_SIGNING_SECRET (secret serveur, JAMAIS
 // exposé au front). Format : base64url(payloadJson) + "." + base64url(hmac).
 // Payload : { origin, nonce, iat }. TTL 10 min par défaut ; l'appelant peut en passer
-// une autre à verifyState (ig-callback : 30 min pour un départ par lien, voir
+// une autre à verifyState (ig-callback : 30 min pour tous les départs Instagram, voir
 // _shared/igRetour.ts). Comparaison à temps constant.
 //
 // signState() est appelé par google-connect-url / ig-connect (serveur) ;

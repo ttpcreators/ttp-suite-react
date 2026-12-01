@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
 import { fmtCompact } from "@/lib/timeSeries";
 import { PlatformIcon } from "@/components/ui/platform-icon";
-import { essaisRates, etatConnexion, fmtAgo, fmtEr, fmtPerWeek, followersDelta, igConnect, igDisconnect, igLien, igRefresh, igWhyText, lireRaison, RAISON_AGENCE, useIgConnexions, type IgCreator, type IgSplit } from "@/lib/instagram";
+import { actionAgence, essaisRates, etatConnexion, fmtAgo, fmtEr, fmtPerWeek, followersDelta, igConnect, igDisconnect, igLien, igRefresh, igWhyText, lireRaison, RAISON_AGENCE, useIgConnexions, type IgCreator, type IgSplit } from "@/lib/instagram";
 import { useIsFounder } from "@/lib/useFounder";
 
 const jour = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "—");
@@ -60,7 +60,7 @@ export function InstagramCard({ creatorId, name, ig, onChange, className }: {
     setBusy("link");
     const ok = await igDisconnect(name);
     setBusy("");
-    if (ok && ig) onChange({ ...ig, link: null, insights: null, insightsWhy: null });
+    if (ok && ig) onChange({ ...ig, link: null, insights: null, insightsWhy: null, insightsErr: null });
     toast(ok ? "Instagram déconnecté" : "Erreur, réessaie");
   };
 
@@ -138,7 +138,14 @@ export function InstagramCard({ creatorId, name, ig, onChange, className }: {
               </div>
             ) : (
               <div className="mt-1.5 text-[11px] text-faint">
-                {ig.insightsWhy === "jeton" ? "Le lien a expiré : il doit reconnecter son Instagram." : "Ses statistiques privées arrivent au prochain passage."}
+                {ig.insightsWhy === "jeton"
+                  ? "Le lien a expiré : il doit reconnecter son Instagram."
+                  : ig.insightsWhy === "insights"
+                    ? "Meta refuse ses statistiques privées. À vérifier : instagram_manage_insights dans la configuration Facebook Login for Business, son accès avancé (ou un rôle sur l'app pour ce compte), puis le reconnecter avec le lien."
+                    : "Ses statistiques privées arrivent au prochain passage."}
+                {ig.insightsWhy === "insights" && ig.insightsErr && (
+                  <div className="mt-1 break-words rounded-lg bg-panel px-2.5 py-1.5 font-mono text-[10px] leading-snug">Meta : {ig.insightsErr}</div>
+                )}
               </div>
             )}
             {ins && <div className="mt-2 text-[10px] text-faint">Reportées dans son media kit (vues, âge, villes, pays) · {fmtAgo(ins.at)}</div>}
@@ -151,6 +158,7 @@ export function InstagramCard({ creatorId, name, ig, onChange, className }: {
                   ? <>
                       <span className="font-medium text-dangertext">Connexion ratée</span> le {jour(dernier.at)}
                       {rates > 1 ? ` (${rates} essais)` : ""} : {RAISON_AGENCE[lireRaison(dernier.raison)]}.
+                      {" "}À faire : {actionAgence(lireRaison(dernier.raison), ig?.username ?? dernier.ig_username)}.
                     </>
                   : "Jamais connecté. Couverture, vues et audience : il connecte son Instagram (depuis son espace, ou ici avec lui)."}
               </span>

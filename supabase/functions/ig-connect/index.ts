@@ -2,8 +2,8 @@
 // ig-connect/index.ts : une créatrice connecte (ou déconnecte) SON Instagram.
 // ----------------------------------------------------------------------------
 // POST { action: "start", origin } → { url } : page d'accord d'Instagram, avec un
-//   `state` signé (anti-CSRF, 10 min) qui porte l'id de la créatrice ; Instagram
-//   renvoie ensuite vers ig-callback.
+//   `state` signé (anti-CSRF, 30 min : _shared/igRetour.ts) qui porte l'id de la
+//   créatrice ; Instagram renvoie ensuite vers ig-callback.
 // POST { action: "disconnect" } → efface le jeton (table ig_accounts) et le lien.
 // POST { action: "lien", creator } → { url, expires } : lien de connexion à envoyer
 //   par WhatsApp (7 jours, cette créatrice seulement, sans compte TTP) ; FONDATEURS
@@ -64,7 +64,7 @@ Deno.serve(async (req: Request) => {
   if (body.action === "disconnect") {
     await sb.from("ig_accounts").delete().eq("creator_id", creator.id);
     // Chiffres privés effacés, y compris ceux de chaque post du feed (« Mes stats »).
-    const ig = { ...(creator.ig ?? {}), link: null, insights: null, insightsWhy: null, feed: publicFeed(creator.ig?.feed) };
+    const ig = { ...(creator.ig ?? {}), link: null, insights: null, insightsWhy: null, insightsErr: null, feed: publicFeed(creator.ig?.feed) };
     await sb.from("creators").update({ ig }).eq("id", creator.id);
     return res({ ok: true });
   }

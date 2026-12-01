@@ -3,11 +3,16 @@ import { describe, expect, it } from "vitest";
 import {
   aideFaite,
   departParLien,
+  DOUBLON_ATTENTE_MS,
+  DOUBLON_DELAI_ANCIEN_MS,
+  DUREE_STATE_IG_MS,
   DUREE_STATE_LIEN_MS,
   dureeState,
   ECHECS_AVANT_AIDE,
   FAIT_PAR_AIDE,
+  type EssaiDoublon,
   fautAide,
+  issueDoublon,
   ligneAide,
   messageExpire,
   prenomAide,
@@ -17,31 +22,65 @@ import {
   titreAide,
 } from "./igRetour.ts";
 import { STATE_TTL_MS } from "./state.ts";
+import { LIEN_IG_TTL_MS } from "./igConnexion.ts";
 
 const now = Date.parse("2026-11-27T12:00:00Z");
 const MIN = 60_000;
 const essai = (minutesAvant: number, ok = false) => ({ at: new Date(now - minutesAvant * MIN).toISOString(), ok });
 
 describe("temps accepté au retour d'Instagram", () => {
-  it("30 min pour un départ par lien (anciens et nouveaux jetons), 10 min depuis l'app", () => {
+  it("30 min pour tous les départs (lien, espace, agence), Google garde ses 10 min", () => {
+    expect(DUREE_STATE_IG_MS).toBe(30 * MIN);
     expect(DUREE_STATE_LIEN_MS).toBe(30 * MIN);
     expect(STATE_TTL_MS).toBe(10 * MIN);
-    expect(dureeState("lien")).toBe(30 * MIN);
-    expect(dureeState("lien:1764240000000")).toBe(30 * MIN);
-    expect(dureeState("espace")).toBe(10 * MIN);
-    expect(dureeState("agence")).toBe(10 * MIN);
-    expect(dureeState(undefined)).toBe(10 * MIN);
+    for (const v of ["lien", "lien:1764240000000", "espace", "agence", undefined]) expect(dureeState(v)).toBe(30 * MIN);
+    expect(departParLien("lien:1764240000000")).toBe(true);
     expect(departParLien("lienx")).toBe(false);
   });
-  it("un créateur parti d'un lien a 30 min pour revenir, plus 10 min depuis l'app", () => {
-    expect(stateExpire({ iat: now - 25 * MIN, via: "lien:1764240000000" }, now)).toBe(false);
-    expect(stateExpire({ iat: now - 31 * MIN, via: "lien:1764240000000" }, now)).toBe(true);
-    expect(stateExpire({ iat: now - 9 * MIN, via: "espace" }, now)).toBe(false);
-    expect(stateExpire({ iat: now - 11 * MIN, via: "espace" }, now)).toBe(true);
+  it("revenir en 25 min passe, en 31 min non, quel que soit le départ", () => {
+    for (const via of ["lien:1764240000000", "espace", "agence"]) {
+      expect(stateExpire({ iat: now - 25 * MIN, via }, now)).toBe(false);
+      expect(stateExpire({ iat: now - 31 * MIN, via }, now)).toBe(true);
+    }
   });
   it("le message noté dit le vrai temps", () => {
     expect(messageExpire("lien:1764240000000")).toBe("state_expired (plus de 30 minutes entre le départ et le retour)");
-    expect(messageExpire("agence")).toBe("state_expired (plus de 10 minutes entre le départ et le retour)");
+    expect(messageExpire("agence")).toBe("state_expired (plus de 30 minutes entre le départ et le retour)");
+  });
+  it("le lien de l'agence (7 jours) et le state (30 min) sont deux durées distinctes", () => {
+    expect(LIEN_IG_TTL_MS).toBe(7 * 24 * 60 * MIN);
+    expect(LIEN_IG_TTL_MS).toBeGreaterThan(DUREE_STATE_IG_MS);
+  });
+});
+
+describe("retour reçu deux fois avec le même code (30/11/2026)", () => {
+  const debut = now;
+  const a = (msApres: number, x: Partial<EssaiDoublon>): EssaiDoublon => ({ at: new Date(debut + msApres).toISOString(), ok: false, ...x });
+  const USED = "OAuthException 100: This authorization code has been used.";
+  it("l'autre appel a réussi : même page « connecté », sans faux échec", () => {
+    expect(issueDoublon([a(300, { ok: true, etape: "ok", ig_username: "compte_test" })], debut, debut + 500)).toEqual({ ok: true, username: "compte_test" });
+  });
+  it("l'autre appel a échoué plus loin : même raison que lui (le cas du 30/11)", () => {
+    const essais = [
+      a(400, { etape: "profil", raison: "sans_compte", message: "OAuthException 100: (#100) Requires instagram_basic permission to manage the object" }),
+      a(-36_000, { etape: "autorisation", raison: "refus", message: "access_denied · user_denied · Permissions error" }),
+    ];
+    expect(issueDoublon(essais, debut, debut + 600)).toEqual({ ok: false, raison: "sans_compte" });
+  });
+  it("rien encore : on attend (null) ; un refus d'avant le code ou un autre doublon ne comptent pas", () => {
+    expect(issueDoublon([], debut, debut + 100)).toBeNull();
+    expect(issueDoublon([a(-20_000, { etape: "autorisation", raison: "refus" })], debut, debut + 9_000)).toBeNull();
+    expect(issueDoublon([a(100, { etape: "echange", raison: "expire", message: USED })], debut, debut + 9_000)).toBeNull();
+    expect(issueDoublon([a(-16 * MIN, { ok: true, etape: "ok" })], debut, debut + 9_000)).toBeNull();
+  });
+  it("un résultat d'avant cet appel (page rechargée) n'est pris qu'après une courte attente", () => {
+    const vieux = [a(-5 * MIN, { ok: true, etape: "ok", ig_username: "compte_test" })];
+    expect(issueDoublon(vieux, debut, debut + 1_000)).toBeNull();
+    expect(issueDoublon(vieux, debut, debut + DOUBLON_DELAI_ANCIEN_MS)).toEqual({ ok: true, username: "compte_test" });
+    expect(DOUBLON_ATTENTE_MS).toBeGreaterThan(DOUBLON_DELAI_ANCIEN_MS);
+  });
+  it("une raison inconnue en base devient « agence », jamais un texte libre", () => {
+    expect(issueDoublon([a(200, { etape: "echange", raison: "<b>" })], debut, debut + 300)).toEqual({ ok: false, raison: "agence" });
   });
 });
 
@@ -95,10 +134,22 @@ describe("tâche « Aider … à connecter Instagram »", () => {
   });
 });
 
-describe("page de fin du lien (public/instagram-relie)", () => {
-  it("explique qu'un « refus » peut venir d'un écran d'erreur de Meta", () => {
-    const html = readFileSync(new URL("../../../public/instagram-relie/index.html", import.meta.url), "utf8");
-    expect(html).toContain("refus: \"Instagram t'a montré une erreur au lieu du bouton « Autoriser » ?");
-    expect(html).toContain("if (Object.prototype.hasOwnProperty.call(AIDE, code)) para([AIDE[code]]);");
+describe("page de fin (public/instagram-relie)", () => {
+  const html = readFileSync(new URL("../../../public/instagram-relie/index.html", import.meta.url), "utf8");
+  it("jamais d'impasse : « Réessayer », « Revenir à mon espace » ou « Ouvrir mon espace TTP »", () => {
+    expect(html).toContain('bouton("Réessayer", "https://zizvggziggswhrbuyhuo.supabase.co/functions/v1/ig-callback?lien="');
+    expect(html).toContain('bouton("Revenir à mon espace", "/?instagram=connected")');
+    expect(html).toContain('else if (!reessai) bouton("Ouvrir mon espace TTP", "/", false);');
+  });
+  it("rien de l'adresse n'est lu comme du HTML", () => {
+    expect(html).not.toMatch(/innerHTML|document\.write/);
+  });
+});
+
+describe("tâche d'aide : la dernière raison et ce que l'agence doit faire", () => {
+  it("ajoute la ligne « Dernier essai … À faire … » avec le @ connu", () => {
+    const l = ligneAide({ nom: "CRÉATRICE A", rates: 2, now: new Date("2026-11-30T21:00:00Z"), raison: "sans_compte", handle: "compte_test" });
+    expect(String(l.descr)).toContain("Dernier essai : aucun compte Instagram partagé");
+    expect(String(l.descr)).toContain("ajoute @compte_test comme testeur");
   });
 });
