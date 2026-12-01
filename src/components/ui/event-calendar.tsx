@@ -241,7 +241,7 @@ export function EventCalendar({
   // Téléphone : l'agenda en liste se lit mieux qu'une grille de mois.
   // Nouveau style (2026-12-02) : la semaine en grille horaire par défaut sur ordinateur (clé neuve :
   // tout le monde repart sur la semaine une fois), la liste au téléphone.
-  const [view, setView] = useStickyState<View>("agenda:vue2", ["day", "week", "month", "list"], () => (isPhoneNow() ? "list" : "week"));
+  const [view, setView] = useStickyState<View>("agenda:vue2", ["day", "week", "month", "list"], () => (isPhoneNow() ? "day" : "week"));
   // Vue « Semaine » mémorisée : la page rouvre sur la semaine d'aujourd'hui, pas sur celle du
   // 1er du mois (les rendez-vous du jour étaient invisibles tant qu'on ne cliquait pas « Aujourd'hui »).
   useEffect(() => {
@@ -394,6 +394,72 @@ export function EventCalendar({
 
   return (
     <div className="flex flex-col gap-4">
+      {/* En-tête téléphone (2026-12-02) : le mois et les flèches, puis les vues en pleine largeur. */}
+      {phone ? (
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1 truncate text-[22px] font-bold capitalize tracking-tight text-foreground">
+              {view === "list"
+                ? t("Agenda")
+                : (() => {
+                    const ref = view === "week" ? addDays(startOfWeek(cursor), 3) : cursor;
+                    return (
+                      <>
+                        {monthsOf(lang)[ref.getMonth()]} <span className="text-[15px] font-medium text-muted-foreground">{ref.getFullYear()}</span>
+                      </>
+                    );
+                  })()}
+            </div>
+            {view !== "list" && (
+              <>
+                <button type="button" onClick={goToday} className="h-9 rounded-full bg-field px-3.5 text-[13px] font-semibold text-foreground">
+                  {t("Aujourd'hui")}
+                </button>
+                <button type="button" onClick={() => shift(-1)} aria-label={t("Précédent")} className="grid h-9 w-9 place-items-center rounded-full bg-field text-foreground">
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button type="button" onClick={() => shift(1)} aria-label={t("Suivant")} className="grid h-9 w-9 place-items-center rounded-full bg-field text-foreground">
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </>
+            )}
+          </div>
+          <Tabs
+            size="md"
+            fullWidth
+            label={t("Vue du calendrier")}
+            value={view}
+            onValueChange={(next) => {
+              const v = next as View;
+              const now = new Date();
+              now.setHours(0, 0, 0, 0);
+              if (v === "week") setCursor((c) => startOfWeek(view === "day" ? c : now));
+              if (v === "day") setCursor((c) => (toKey(startOfWeek(now)) === toKey(startOfWeek(c)) ? now : new Date(c)));
+              if (v === "month") setCursor((c) => { const ref = view === "week" ? addDays(startOfWeek(c), 3) : c; return new Date(ref.getFullYear(), ref.getMonth(), 1); });
+              setView(v);
+            }}
+            items={[
+              { value: "day", label: t("Jour") },
+              { value: "week", label: t("Semaine") },
+              { value: "month", label: t("Mois") },
+              { value: "list", label: t("Liste") },
+            ]}
+          />
+          {(view === "day" || view === "week") && (
+            <WeekStrip
+              start={startOfWeek(cursor)}
+              selected={view === "day" ? toKey(cursor) : null}
+              tKey={tKey}
+              marks={marks}
+              onPick={(d) => {
+                setCursor(d);
+                setView("day");
+              }}
+            />
+          )}
+        </div>
+      ) : (
+      <>
       {/* En-tête */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         {/* Vue Liste : pas de navigation par mois (la liste a son propre filtre À venir / Passés / Tous). */}
@@ -438,11 +504,11 @@ export function EventCalendar({
             // Jour : aujourd'hui s'il est dans la semaine ou le mois affiché, sinon le premier jour affiché.
             if (v === "day") setCursor((c) => { const now = new Date(); now.setHours(0, 0, 0, 0); const memeSemaine = toKey(startOfWeek(now)) === toKey(startOfWeek(c)); const memeMois = c.getFullYear() === now.getFullYear() && c.getMonth() === now.getMonth(); return memeSemaine || (view === "month" && memeMois) ? now : new Date(c); });
             // Mois : recale au 1er du mois du curseur (cohérent + pas d'overflow).
-            if (v === "month") setCursor((c) => new Date(c.getFullYear(), c.getMonth(), 1));
+            if (v === "month") setCursor((c) => { const ref = view === "week" ? addDays(startOfWeek(c), 3) : c; return new Date(ref.getFullYear(), ref.getMonth(), 1); });
             setView(v);
           }}
           items={[
-            ...(pro ? [{ value: "day", label: t("Jour") }] : []),
+            { value: "day", label: t("Jour") },
             { value: "week", label: t("Semaine") },
             { value: "month", label: t("Mois") },
             { value: "list", label: t("Liste") },
@@ -455,8 +521,11 @@ export function EventCalendar({
         )}
       </div>
 
+      </>
+      )}
+
       {/* Filtres de catégorie (cliquables), puis la légende des types de rendez-vous. */}
-      <div className={cn("flex flex-wrap items-center gap-x-1 gap-y-1.5", pro && view !== "list" && "lg:hidden")}>
+      <div className={cn("flex items-center gap-x-1 gap-y-1.5", phone ? "-mx-1 flex-nowrap overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "flex-wrap", pro && view !== "list" && "lg:hidden")}>
         {toolbarExtra}
         {KIND_META.map((k) => {
           const on = kinds[k.id];
@@ -470,7 +539,7 @@ export function EventCalendar({
               aria-pressed={on}
               onClick={() => setKinds((s) => ({ ...s, [k.id]: !s[k.id] }))}
               className={cn(
-                "flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition-colors",
+                "flex h-7 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition-colors",
                 on ? "border-border bg-surface text-foreground" : "border-transparent text-faint line-through decoration-faint/60 hover:text-muted-foreground",
               )}
               title={on ? t("Masquer : {label}", { label: t(k.label) }) : t("Afficher : {label}", { label: t(k.label) })}
@@ -481,7 +550,7 @@ export function EventCalendar({
           );
         })}
         <span className="mx-2 h-4 w-px shrink-0 bg-border max-sm:hidden" />
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1", phone && "hidden")}>
           {TYPE_OPTIONS.map((o) => (
             <span key={o.value} className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
               <span className={cn("h-3 w-[3px] shrink-0 rounded-full", typeBg(o.value))} />
@@ -623,14 +692,14 @@ function MonthView({
                 i % 7 === 6 && "border-r-0",
                 i >= 35 && "border-b-0",
                 (!inMonth || i % 7 >= 5) && "bg-panel/50",
-                isToday && "bg-primary/[0.05]",
+                isToday && "bg-field/60",
               )}
             >
               <span
                 className={cn(
                   "grid h-6 min-w-6 place-items-center self-start rounded-full px-1 text-[12px] font-medium tabular-nums",
                   inMonth ? "text-foreground" : "text-faint",
-                  isToday && "bg-primary text-primary-foreground",
+                  isToday && "bg-foreground text-background",
                 )}
               >
                 {d.getDate()}
@@ -735,7 +804,7 @@ function WeekView({
             key={key}
             className={cn(
               "flex flex-col rounded-2xl border bg-surface shadow-sm",
-              isToday ? "border-primary" : "border-border",
+              isToday ? "border-foreground/50" : "border-border",
             )}
           >
             <button
@@ -743,11 +812,11 @@ function WeekView({
               onClick={() => onCellClick(key)}
               className={cn(
                 "flex items-center justify-between rounded-t-2xl border-b border-border px-3 py-2 text-left transition-colors hover:bg-rowhover",
-                isToday && "bg-primary/10",
+                isToday && "bg-field",
               )}
             >
               <span className="text-[12px] font-medium text-muted-foreground">{daysOf(lang)[i]}</span>
-              <span className={cn("text-sm font-semibold tabular-nums", isToday ? "text-primary" : "text-foreground")}>
+              <span className={cn("grid h-6 min-w-6 place-items-center rounded-full px-1 text-sm font-semibold tabular-nums", isToday ? "bg-foreground text-background" : "text-foreground")}>
                 {d.getDate()}
               </span>
             </button>
@@ -760,9 +829,8 @@ function WeekView({
                   key={e.id}
                   type="button"
                   onClick={() => onEventClick(e)}
-                  className="flex items-start gap-2 rounded-lg border border-border bg-panel px-2 py-1.5 text-left transition-colors hover:bg-rowhover"
+                  className={cn("flex items-start gap-2 rounded-xl border px-2.5 py-2 text-left transition-transform active:scale-[0.99]", pastelOf(e).card)}
                 >
-                  <span className={cn("mt-1 h-2 w-2 shrink-0 rounded-full", chipBg(e))} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[12px] font-medium text-foreground">{e.title}</span>
                     <span className="block truncate text-[10px] text-muted-foreground">
@@ -828,32 +896,27 @@ function ListView({ events, onEventClick }: { events: Ev[]; onEventClick: (e: Ev
         </div>
       ) : (
         groups.map(([date, evs]) => (
-        <div key={date} className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
-          <div className="border-b border-border bg-panel px-4 py-2 text-[12px] font-medium text-muted-foreground">
+        <div key={date} className="flex flex-col gap-2">
+          <div className={cn("px-1 text-[13px] font-semibold capitalize", date === today ? "text-foreground" : "text-muted-foreground")}>
             {formatListDay(date, lang)}
           </div>
-          <div>
-            {evs.map((e) => (
-              <button
-                key={e.id}
-                type="button"
-                onClick={() => onEventClick(e)}
-                className="flex w-full items-center gap-3 border-b border-border px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-rowhover"
-              >
-                <span className="w-12 shrink-0 text-[12px] font-medium tabular-nums text-muted-foreground">
-                  {e.time || "—"}
-                </span>
-                <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", chipBg(e))} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-foreground">{e.title}</span>
-                  <span className="block truncate text-[11px] text-muted-foreground">
-                    <span className={chipText(e)}>{chipLabel(e, t)}</span>
-                    {e.who && ` · ${titleCase(e.who)}`}
-                  </span>
-                </span>
-              </button>
-            ))}
-          </div>
+          {evs.map((e) => (
+            <button
+              key={e.id}
+              type="button"
+              onClick={() => onEventClick(e)}
+              className={cn("flex w-full items-start gap-3 rounded-2xl border px-4 py-3 text-left transition-transform active:scale-[0.99]", pastelOf(e).card)}
+            >
+              <span className={cn("w-11 shrink-0 pt-0.5 tabular-nums", e.time ? "text-[13px] font-semibold text-foreground" : "text-[11px] text-muted-foreground")}>{e.time || t("Journée")}</span>
+              <span className="min-w-0 flex-1">
+                <span className={cn("block text-[11px] font-semibold", pastelOf(e).tag)}>{chipLabel(e, t)}</span>
+                <span className="block truncate text-[15px] font-semibold text-foreground">{e.title}</span>
+                {(e.who || e.description) && (
+                  <span className="block truncate text-[12px] text-muted-foreground">{[e.who ? titleCase(e.who) : "", e.description ?? ""].filter(Boolean).join(" · ")}</span>
+                )}
+              </span>
+            </button>
+          ))}
         </div>
         ))
       )}
@@ -1126,8 +1189,8 @@ function TimeGridView({
 
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-surface">
-      {/* En-têtes des jours */}
-      <div className="grid border-b border-border" style={{ gridTemplateColumns: cols }}>
+      {/* En-têtes des jours (pas pour un seul jour : la date est déjà au-dessus) */}
+      <div className={cn("grid border-b border-border", days.length === 1 && "hidden")} style={{ gridTemplateColumns: cols }}>
         <div className="flex items-end justify-center pb-2 text-[10px] text-faint">GMT+1</div>
         {days.map((d) => {
           const key = toKey(d);
@@ -1198,8 +1261,8 @@ function TimeGridView({
                       <span className={cn("truncate text-[10px] font-semibold", p.tag)}>
                         {chipLabel(e, t)} · <span className="tabular-nums">{e.time}</span>
                       </span>
-                      <span className="mt-0.5 line-clamp-2 text-[12px] font-semibold leading-snug text-foreground">{e.title}</span>
-                      {e.description && <span className="mt-0.5 truncate text-[10px] text-muted-foreground">{e.description}</span>}
+                      <span className={cn("mt-0.5 text-[12px] font-semibold leading-snug text-foreground", n > 1 ? "line-clamp-1" : "line-clamp-2")}>{e.title}</span>
+                      {e.description && n === 1 && <span className="mt-0.5 truncate text-[10px] text-muted-foreground">{e.description}</span>}
                       {e.who && (
                         <span className="mt-auto flex min-w-0 items-center gap-1 text-[10px] text-muted-foreground">
                           <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-surface text-[8px] font-semibold text-foreground ring-1 ring-border">{titleCase(e.who).charAt(0)}</span>
@@ -1272,6 +1335,32 @@ function MiniMonth({ selected, tKey, marks, onPick }: { selected: Date; tKey: st
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** Téléphone : les 7 jours de la semaine en pastilles (point = jour occupé), un toucher ouvre ce jour. */
+function WeekStrip({ start, selected, tKey, marks, onPick }: { start: Date; selected: string | null; tKey: string; marks: Set<string>; onPick: (d: Date) => void }) {
+  const lang = useLang();
+  return (
+    <div className="grid grid-cols-7 gap-1">
+      {Array.from({ length: 7 }, (_, i) => addDays(start, i)).map((d, i) => {
+        const key = toKey(d);
+        const isSel = key === selected;
+        const isToday = key === tKey;
+        return (
+          <button
+            key={key}
+            type="button"
+            onClick={() => onPick(d)}
+            className={cn("flex flex-col items-center gap-1 rounded-2xl py-2 transition-colors", isSel ? "bg-foreground text-background" : "bg-surface text-foreground")}
+          >
+            <span className={cn("text-[11px] font-medium", isSel ? "text-background/70" : "text-muted-foreground")}>{daysOf(lang)[i].slice(0, 3)}</span>
+            <span className={cn("text-[16px] font-semibold tabular-nums", isToday && !isSel && "underline decoration-2 underline-offset-4")}>{d.getDate()}</span>
+            <span className={cn("h-1 w-1 rounded-full", marks.has(key) ? (isSel ? "bg-background" : "bg-muted-foreground") : "bg-transparent")} />
+          </button>
+        );
+      })}
     </div>
   );
 }
