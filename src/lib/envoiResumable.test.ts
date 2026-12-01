@@ -320,3 +320,42 @@ describe("envoyerParMorceaux", () => {
     expect(r.ok).toBe(false);
   });
 });
+
+describe("onUrl : l'adresse de l'envoi, gardée pour reprendre après une fermeture de l'app", () => {
+  const meta = metadonneesTus({ bucketName: "documents", objectName: "creator-uploads/u1/contenu-1-0.mp4" });
+
+  it("annoncée une fois à la création, pas à la reprise d'un envoi déjà créé", async () => {
+    const s = fauxServeur();
+    const urls: string[] = [];
+    // L'app se ferme après le 1er morceau (ici : coupure, hors ligne, l'envoi s'arrête).
+    s.pannes.PATCH = (n) => (n === 2 ? s.rep(0) : null);
+    const r1 = await envoyerParMorceaux({ taille: 14 * MO, metadonnees: meta, endpoint: ENDPOINT, transport: s.transport, onUrl: (u) => urls.push(u), ...sansAttente, enLigne: () => false });
+    expect(r1.ok).toBe(false);
+    expect(urls).toEqual([`${new URL(ENDPOINT).origin}/storage/v1/upload/resumable/env-1`]);
+    if (r1.ok) return;
+    expect(r1.url).toBe(urls[0]);
+
+    // App rouverte, même fichier : reprise avec l'adresse gardée, rien de nouveau à garder,
+    // et le 1er morceau n'est pas renvoyé.
+    s.pannes.PATCH = undefined;
+    const autres: string[] = [];
+    const r2 = await envoyerParMorceaux({ taille: 14 * MO, metadonnees: meta, endpoint: ENDPOINT, transport: s.transport, url: urls[0], onUrl: (u) => autres.push(u), ...sansAttente });
+    expect(r2.ok).toBe(true);
+    expect(autres).toEqual([]);
+    expect(s.compte.POST).toBe(1);
+    expect(s.morceaux).toEqual([6 * MO, 6 * MO, 2 * MO]);
+  });
+
+  it("annoncée de nouveau quand le serveur a perdu l'envoi (plus de 24 h) et qu'il est recréé", async () => {
+    const s = fauxServeur();
+    const urls: string[] = [];
+    const r = await envoyerParMorceaux({
+      taille: 14 * MO, metadonnees: meta, endpoint: ENDPOINT, transport: s.transport,
+      url: `${new URL(ENDPOINT).origin}/storage/v1/upload/resumable/perdu`, onUrl: (u) => urls.push(u), ...sansAttente,
+    });
+    expect(r.ok).toBe(true);
+    expect(s.journal[0]).toBe("HEAD");
+    expect(urls).toEqual([`${new URL(ENDPOINT).origin}/storage/v1/upload/resumable/env-1`]);
+  });
+});
+

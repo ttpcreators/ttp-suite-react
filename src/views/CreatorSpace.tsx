@@ -11,6 +11,7 @@ import { LayoutDashboard, ListChecks, SquareCheckBig, ChevronRight, Camera, PenL
 import { supabase, SUPABASE_URL } from "@/lib/supabase";
 import { endpointResumable, envoyerParMorceaux, estDoublon, estDoublonErreur, metadonneesTus, peutRelancerSeul, RELANCE_PAUSE_MS, typeFichier, utiliserResumable } from "@/lib/envoiResumable";
 import { envoyerSigneXhr, transportXhr } from "@/lib/envoiResumableXhr";
+import { BATTEMENT_MS, decisionReprise, garderEnvoi, lireGarde, oublierEnvoi, placerReprise, type EnvoiInterrompu } from "@/lib/envoiInterrompu";
 import { extensionDepot } from "@/lib/fichierSur";
 import { DOCUMENTS_MAX_MO, DOCUMENTS_MAX_OCTETS, messageEchecDepot, messageTropLourd, raisonEchecEnvoi, raisonEchecStockage, tropLourds, type EchecStockage, type FichierDepot } from "@/lib/depotFichier";
 import { envNavigateur, partagerLien, peutPartager } from "@/lib/partage";
@@ -95,8 +96,7 @@ import { infosPatch } from "@/lib/creatorInfos";
 import { countsByPage, keepOpen, sameOpenObjects, throttlePush, unreadKeys, type OpenObjects } from "@/lib/activityEvents";
 import { agencyAwaits, progressColumnMissing } from "@/lib/todoProgress";
 import { CreatorTodos } from "@/components/CreatorTodos";
-import { invoiceHT } from "@/lib/invoice";
-import { derniereFacture, invoiceTone, netGains, netShare, partyBrand, payoutStatus, realGains, type RealPayout, type ReportDetail } from "@/lib/creatorGains";
+import { derniereFacture, encaissePourToi, invoiceTone, netGains, netShare, partyBrand, payoutStatus, realGains, type RealPayout, type ReportDetail } from "@/lib/creatorGains";
 import { OWED_LABEL, owedByCollab, owedForCollab, owedPhrase, type OwedInvoice } from "@/lib/creatorOwed";
 import { cleanConcept, CONCEPT_MAX, conceptState, type BriefConcept } from "@/lib/briefConcept";
 import { loadBriefConcepts, markBriefRead, proposeConcept } from "@/lib/briefConceptDb";
@@ -163,7 +163,10 @@ type Doc = { id: string; name: string; type: string | null; size: string | null;
 // reprise vise le même chemin), le fichier en cours, l'adresse de son envoi par morceaux à
 // reprendre, et les fiches créées pas encore annoncées à l'agence.
 type EnvoiContenu = {
-  m: Mission;
+  /** Mission du dépôt : marque affichée et collab (rien d'autre n'est utile à l'envoi). */
+  m: CibleEnvoi;
+  /** Compte qui envoie (dossier `creator-uploads/<uid>/`). */
+  uid: string;
   files: File[];
   paths: string[];
   i: number;
@@ -178,7 +181,11 @@ type EnvoiContenu = {
   /** Nouvel essai automatique depuis la pause : la carte reste « en pause » (Annuler, Reprendre)
    *  tant que rien de nouveau n'arrive. */
   discret: boolean;
+  /** Ce qui est gardé sur l'appareil pour le fichier en cours (envoi par morceaux), pour le
+   *  reprendre après une fermeture de l'app (src/lib/envoiInterrompu.ts) ; null sinon. */
+  garde: EnvoiInterrompu | null;
 };
+type CibleEnvoi = { brand: string; collabId: string | null };
 type EtatEnvoi = "envoi" | "reprise" | "pause";
 // collab_id : collab de la facture (relue sans la colonne si elle manque).
 type Invoice = { ref: string | null; party: string | null; amount: string | null; date: string | null; status: string | null; collab_id?: string | null };
@@ -523,6 +530,8 @@ export function CreatorSpace({
   const shownFavs = useMemo(() => csFavoritesShown(favs), [favs]);
   // Mission ouverte (fiche) dans l'onglet Missions ; null = la liste.
   const [missionId, setMissionId] = useState<string | null>(null);
+  // Rendez-vous à ouvrir dans le Planning (touché dans l'Accueil ou Aujourd'hui) ; vidé une fois ouvert.
+  const [planningFocus, setPlanningFocus] = useState<string | null>(null);
   const setTab = (next: Tab | string) => {
     let n = normalizeCsTab(next);
     if (n === "gifting") {
@@ -1358,7 +1367,12 @@ export function CreatorSpace({
   // bucket (25 Mo, src/lib/depotFichier.ts). Un seul envoi à la fois : un second lot
   // remplacerait le premier, dont le fichier arriverait sans fiche ni message à l'agence.
   const contentFileRef = useRef<HTMLInputElement>(null);
-  const contentFor = useRef<Mission | null>(null);
+  const contentFor = useRef<CibleEnvoi | null>(null);
+  // Envoi interrompu par la fermeture de l'app (src/lib/envoiInterrompu.ts) : carte « Envoi
+  // interrompu », et la reprise choisie (le fichier se choisit à nouveau).
+  const ongletEnvoi = useRef(`o${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
+  const [interrompu, setInterrompu] = useState<EnvoiInterrompu | null>(null);
+  const repriseDe = useRef<EnvoiInterrompu | null>(null);
   const [contentUp, setContentUp] = useState<{ brand: string; pct: number; done: boolean; etat?: EtatEnvoi } | null>(null);
   const contentJob = useRef<EnvoiContenu | null>(null);
   /** Un envoi est déjà en cours ou en pause : on le dit, et rien d'autre ne part. */
@@ -1371,7 +1385,8 @@ export function CreatorSpace({
   };
   const pickContent = (m: Mission) => {
     if (envoiOccupe()) return;
-    contentFor.current = m;
+    contentFor.current = { brand: m.brand, collabId: m.collab?.id ?? null };
+    repriseDe.current = null;
     contentFileRef.current?.click(); // dans le clic (sinon le téléphone bloque le sélecteur)
   };
   const jetonSession = async () => (await supabase.auth.getSession()).data.session?.access_token ?? null;
@@ -1381,14 +1396,36 @@ export function CreatorSpace({
     if (utiliserResumable(file.size)) {
       const endpoint = endpointResumable(SUPABASE_URL);
       const urlAvant = job.tusUrl;
+      // Gardé sur l'appareil dès que l'envoi existe sur le serveur, avec un signe de vie toutes
+      // les 5 s (un autre onglet ouvert ne le croit pas interrompu). Jamais après une annulation.
+      let battu = 0;
+      const actif = () => contentJob.current === job;
       const r = await envoyerParMorceaux({
         taille: file.size,
         metadonnees: metadonneesTus({ bucketName: "documents", objectName: path, contentType, cacheControl: "3600" }),
         endpoint,
         transport: transportXhr({ endpoint, fichier: file, jeton: jetonSession }),
         url: job.tusUrl,
-        onAvance: onOctets,
+        onAvance: (n) => {
+          onOctets(n);
+          const now = Date.now();
+          if (job.garde && actif() && now - battu >= BATTEMENT_MS) {
+            battu = now;
+            job.garde = { ...job.garde, vu: now };
+            garderEnvoi(job.garde);
+          }
+        },
         onReessai,
+        onUrl: (url) => {
+          if (!actif()) return;
+          const now = Date.now();
+          job.garde = {
+            v: 1, uid: job.uid, marque: job.m.brand, collab: job.m.collabId,
+            nom: file.name, taille: file.size, modifie: file.lastModified,
+            chemin: path, url, debut: now, vu: now, onglet: ongletEnvoi.current,
+          };
+          garderEnvoi(job.garde);
+        },
       });
       if (r.ok) return { ok: true };
       job.tusUrl = r.url;
@@ -1438,6 +1475,7 @@ export function CreatorSpace({
     const arreter = () => {
       contentJob.current = null;
       setContentUp(null);
+      oublierGarde(job);
     };
     try {
       montrer(job.confirme); // reprise : la barre repart de ce qui est déjà arrivé
@@ -1476,6 +1514,7 @@ export function CreatorSpace({
         job.tusUrl = null;
         job.confirme = 0;
         job.repris = false;
+        oublierGarde(job); // ce fichier est arrivé : plus rien à reprendre
         job.sent += file.size;
         const created = await insertCreatorDoc({
           creator: name,
@@ -1484,7 +1523,7 @@ export function CreatorSpace({
           size: `${Math.max(1, Math.round(file.size / 1024))} Ko`,
           path,
           sort_order: 0,
-        }, m.collab?.id);
+        }, m.collabId ?? undefined);
         if (!created) {
           await supabase.storage.from("documents").remove([path]).catch(() => {});
           annoncer();
@@ -1518,8 +1557,57 @@ export function CreatorSpace({
     }
   };
   const cancelContent = () => {
+    const job = contentJob.current;
     contentJob.current = null;
     setContentUp(null);
+    if (job) oublierGarde(job);
+  };
+  /** Plus rien à reprendre pour cet envoi (réussi, annulé ou refusé) : effacé de l'appareil. */
+  function oublierGarde(job: EnvoiContenu) {
+    if (!job.garde) return;
+    job.garde = null;
+    // Seulement si c'est encore le nôtre (un autre onglet a pu en garder un depuis).
+    if (lireGarde()?.onglet === ongletEnvoi.current) oublierEnvoi();
+  }
+  // App rouverte : un envoi interrompu par la fermeture de l'app ? (src/lib/envoiInterrompu.ts)
+  // Revu au retour dans l'app ; un envoi encore vivant dans un autre onglet est attendu.
+  useEffect(() => {
+    if (preview) return;
+    let alive = true;
+    let minuteur: number | undefined;
+    const verifier = async () => {
+      window.clearTimeout(minuteur);
+      const { data } = await supabase.auth.getSession();
+      if (!alive) return;
+      const rec = lireGarde();
+      const d = decisionReprise(rec, { uid: data.session?.user.id, maintenant: Date.now(), onglet: ongletEnvoi.current, endpoint: endpointResumable(SUPABASE_URL) });
+      if (d.action === "effacer") oublierEnvoi();
+      if (d.action === "attendre") minuteur = window.setTimeout(() => void verifier(), d.ms);
+      setInterrompu(d.action === "montrer" ? rec : null);
+    };
+    void verifier();
+    const auPremierPlan = () => {
+      if (document.visibilityState === "visible") void verifier();
+    };
+    document.addEventListener("visibilitychange", auPremierPlan);
+    return () => {
+      alive = false;
+      window.clearTimeout(minuteur);
+      document.removeEventListener("visibilitychange", auPremierPlan);
+    };
+  }, [preview]);
+  /** « Reprendre » : le navigateur a oublié le fichier, le créateur le choisit à nouveau. */
+  const reprendreInterrompu = () => {
+    const rec = interrompu;
+    if (!rec || envoiOccupe()) return;
+    repriseDe.current = rec;
+    contentFor.current = { brand: rec.marque, collabId: rec.collab };
+    contentFileRef.current?.click(); // dans le clic (sinon le téléphone bloque le sélecteur)
+  };
+  const abandonnerInterrompu = () => {
+    repriseDe.current = null;
+    setInterrompu(null);
+    oublierEnvoi();
   };
   // En pause, l'envoi reprend tout seul : retour du réseau (« online »), retour dans l'app, et
   // nouvel essai toutes les 25 s, car sur iPhone le navigateur se croit presque toujours en
@@ -1571,21 +1659,42 @@ export function CreatorSpace({
     }
     // Un autre lot parti entre-temps : on ne le remplace jamais (son fichier serait perdu).
     if (envoiOccupe()) return;
+    // Reprise d'un envoi interrompu : le même fichier (nom, taille, date) repart de là où il
+    // s'était arrêté (son adresse et son chemin) ; sinon tout part du début.
+    const rec = repriseDe.current;
+    repriseDe.current = null;
+    let ordre = files;
+    let reprise: EnvoiInterrompu | null = null;
+    if (rec) {
+      const p = placerReprise(files, rec);
+      if (p.repris && rec.uid === uid) {
+        ordre = p.files;
+        reprise = rec;
+      } else {
+        oublierEnvoi();
+        toast(t("Ce n'est pas le même fichier : l'envoi repart du début."));
+      }
+      setInterrompu(null);
+    }
     const stamp = Date.now();
     const job: EnvoiContenu = {
       m,
-      files,
-      paths: files.map((f, i) => `creator-uploads/${uid}/contenu-${stamp}-${i}.${extensionDepot(f) ?? "bin"}`),
+      uid,
+      files: ordre,
+      paths: ordre.map((f, i) => (i === 0 && reprise ? reprise.chemin : `creator-uploads/${uid}/contenu-${stamp}-${i}.${extensionDepot(f) ?? "bin"}`)),
       i: 0,
       sent: 0,
-      total: files.reduce((n, f) => n + f.size, 0) || 1,
+      total: ordre.reduce((n, f) => n + f.size, 0) || 1,
       added: [],
-      tusUrl: null,
+      tusUrl: reprise?.url ?? null,
       confirme: 0,
-      repris: false,
+      // « Déjà présent » veut alors dire que l'envoi d'avant avait fini.
+      repris: !!reprise,
       enCours: false,
       discret: false,
+      garde: reprise ? { ...reprise, onglet: ongletEnvoi.current, vu: Date.now() } : null,
     };
+    if (job.garde) garderEnvoi(job.garde);
     contentJob.current = job;
     await runContentJob(job);
   };
@@ -2100,13 +2209,6 @@ export function CreatorSpace({
       alive = false;
     };
   }, [preview]);
-  // Chiffre d'affaires en HORS TAXES, comme côté agence (choix de Marc, 2026-10-25) : lignes de
-  // chaque facture envoyées par `creator-report`, sinon le montant enregistré (supposé HT).
-  const htInvoices = money
-    ? money.invoices.map((i) => ({ status: i.status, ht: invoiceHT(parseAmount(i.amount), money.details[i.id]) }))
-    : invoices.map((i) => ({ status: i.status, ht: parseAmount(i.amount) }));
-  // CA encaissé HT = factures payées du créateur (auto, cohérent avec l'agence).
-  const caEncaisse = htInvoices.filter((i) => i.status === "payee").reduce((a, i) => a + i.ht, 0);
   // Dernière mesure d'engagement PAR plateforme → abonnés cumulés + ER par réseau.
   const platformLatest = (() => {
     const m = new Map<string, SuiviEntry>();
@@ -2636,6 +2738,9 @@ export function CreatorSpace({
   const rate = parseCommissionPct(creator?.commission) ?? DEFAULT_COMMISSION;
   const real = useMemo(() => (money ? realGains(money.invoices, money.details, money.payouts, rate, new Date(), new Set(money.noPayout ?? [])) : null), [money, rate]);
   const net = useMemo(() => real ?? netGains(invoices, rate), [real, invoices, rate]);
+  // « Encaissé pour toi » (Mes informations › Statistiques) : part nette des factures payées,
+  // même calcul que Gains et « Dernière facture » (plus le brut facturé à la marque).
+  const encaisse = useMemo(() => encaissePourToi({ invoices, ratePct: rate, money }), [invoices, rate, money]);
   // « Ce qu'on te doit », collab par collab (src/lib/creatorOwed.ts), avec les vrais versements.
   const owed = useMemo(
     () => (money ? owedByCollab({ invoices: money.invoices, details: money.details, payouts: money.payouts, ratePct: rate, collabs, skip: new Set(money.noPayout ?? []) }) : null),
@@ -2686,6 +2791,11 @@ export function CreatorSpace({
       setBriefScriptText(m.brief.consignes ?? "");
     }
   };
+  /** Un rendez-vous : le Planning, placé sur lui et sa fiche ouverte (src/lib/agendaFocus.ts). */
+  const openRdv = (id: string | null) => {
+    setPlanningFocus(id);
+    setTab("planning");
+  };
   /** Action principale d'une étape : là où elle se traite, en un tap. */
   const openStep = (s: NextStep) => {
     const tg = s.target;
@@ -2707,7 +2817,8 @@ export function CreatorSpace({
       pickInvoice(c ? { id: c.id, brand: c.brand } : null);
       return;
     }
-    setTab(tg.tab);
+    // Reste : le Planning, ouvert sur le rendez-vous de l'étape.
+    openRdv(tg.eventId ?? null);
   };
   const stepVerb = (s: NextStep) =>
     s.kind === "script" ? t("Écrire mon script")
@@ -3466,12 +3577,12 @@ export function CreatorSpace({
                       <div className="text-[12px] text-faint">{t("Aucun rendez-vous à venir.")}</div>
                     ) : (
                       <div className="flex flex-col gap-2">
-                        {/* Un rendez-vous ouvre l'agenda (Planning), où il se lit en entier. */}
+                        {/* Un rendez-vous ouvre sa fiche dans le Planning, placé sur son mois ou sa semaine. */}
                         {upcoming.map((e) => (
                           <button
                             key={e.id}
                             type="button"
-                            onClick={() => setTab("planning")}
+                            onClick={() => openRdv(e.id)}
                             className="flex w-full items-center gap-3 rounded-xl bg-panel px-3 py-2.5 text-left transition-colors hover:bg-rowhover max-md:min-h-11"
                           >
                             <span className="shrink-0 text-[11px] font-medium tabular-nums text-muted-foreground">
@@ -4571,6 +4682,8 @@ export function CreatorSpace({
                 setTab(kind === "brief" ? "briefs" : kind === "facture" ? "facturation" : kind === "contrat" || kind === "exclu" ? "documents" : kind === "anniv" ? "infos" : "todo")
               }
               creators={[]}
+              focusId={planningFocus}
+              onFocusDone={() => setPlanningFocus(null)}
               // Évènement partagé (« A, B ») : la RLS refuserait l'écriture → lecture seule.
               isReadOnly={(e) => (e.who ?? "").includes(",")}
               // « Avec qui » imposé : la créatrice ne peut pas se retirer de son propre évènement.
@@ -4969,7 +5082,7 @@ export function CreatorSpace({
                       {editInput(t("Engagement"), "er")}
                       {editInput(t("Portée"), "reach")}
                     </div>
-                    <p className="text-[11px] text-faint">{t("Le CA est calculé automatiquement depuis tes factures payées.")}</p>
+                    <p className="text-[11px] text-faint">{t("« Encaissé pour toi » se calcule tout seul depuis tes factures payées, commission déduite.")}</p>
                   </div>
                 ) : (
                   <>
@@ -5009,7 +5122,7 @@ export function CreatorSpace({
                                 {t("Abonnés cumulés")}{platformLatest.length > 1 ? ` · ${t("{n} réseaux", { n: platformLatest.length })}` : ""}
                               </div>
                             </div>
-                            <StatTile label={t("CA encaissé HT")} value={caEncaisse || null} kind="eur" />
+                            <StatTile label={t("Encaissé pour toi")} value={encaisse || null} kind="eur" />
                           </div>
                           {/* Engagement par plateforme (on sait de quel réseau il s'agit) */}
                           <div className="rounded-xl bg-panel p-4">
@@ -5264,6 +5377,26 @@ export function CreatorSpace({
                 </div>
               </>
             )}
+          </div>
+        </div>
+      )}
+      {/* Envoi interrompu par la fermeture de l'app : le fichier se choisit à nouveau (src/lib/envoiInterrompu.ts). */}
+      {interrompu && !contentUp && (
+        <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[1302] flex justify-center px-4 md:bottom-6">
+          <div className="pointer-events-auto w-full max-w-[420px] rounded-[20px] bg-surface px-4 py-3.5 shadow-lg">
+            <div className="flex items-center gap-2.5">
+              <Upload className="h-5 w-5 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-foreground">{t("Envoi interrompu : {file}", { file: interrompu.nom })}</span>
+            </div>
+            <p className="mt-2 text-[13px] text-muted-foreground">{t("Choisis à nouveau ce fichier : l'envoi reprend là où il s'était arrêté.")}</p>
+            <div className="mt-3 flex gap-2">
+              <button type="button" onClick={abandonnerInterrompu} className="h-11 flex-1 rounded-full bg-field px-4 text-[15px] font-semibold text-foreground transition-transform duration-200 ease-out active:scale-[0.98]">
+                {t("Annuler")}
+              </button>
+              <button type="button" onClick={reprendreInterrompu} className="h-11 flex-1 rounded-full bg-primary px-4 text-[15px] font-semibold text-primary-foreground transition-transform duration-200 ease-out active:scale-[0.98]">
+                {t("Reprendre")}
+              </button>
+            </div>
           </div>
         </div>
       )}

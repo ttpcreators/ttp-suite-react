@@ -1,4 +1,5 @@
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback, type ComponentType, type MouseEvent as ReactMouseEvent } from "react";
+import { oublierEnvoi } from "@/lib/envoiInterrompu";
 import { lazyImport } from "@/lib/appUpdate";
 import { PageActiveContext } from "@/lib/useLive";
 import { SIGNATURE_KEY, setCurrentSignature, validSig } from "@/lib/agencySignature";
@@ -41,6 +42,7 @@ import { NavSubContext, NavSubSetContext } from "@/lib/navSub";
 import { setTeamSession } from "@/lib/team";
 import { forgetStoredSession, isDataBlocked, setDataBlocked, storedSessionRaw, supabase } from "@/lib/supabase";
 import { compteHorsLigne, jetonExpire, lireSessionGardee } from "@/lib/sessionHorsLigne";
+import { setReportRole } from "@/lib/errorReport";
 import { SearchContext } from "@/lib/search";
 import { ThemeContext } from "@/lib/theme";
 import { AgencyAvatar, MyName } from "@/components/ui/agency-avatar";
@@ -447,6 +449,8 @@ export default function App() {
   // Finance & Accès). Défaut 'pending' (non fondateur) : les pages fondateur restent
   // masquées tant que le rôle n'est pas chargé, et aussi en cas d'erreur.
   const [agencyRole, setAgencyRole] = useState<string>("pending");
+  // Journal des bugs : dans quel espace (agence ou créateur) le bug est arrivé.
+  useEffect(() => setReportRole(profile?.role), [profile?.role]);
 
   // Navigue l'onglet COURANT vers `id` (comme un lien dans Chrome) : remplace la
   // page de l'onglet actif, ou bascule dessus s'il est déjà ouvert.
@@ -645,6 +649,7 @@ export default function App() {
         setDataBlocked(false);
         setOfflineUid(null);
         void wipeCopies();
+        oublierEnvoi();
       }
       setSession(data.session);
     });
@@ -667,6 +672,9 @@ export default function App() {
       // appareil partagé (agence puis créateur, fondateur puis membre). Le rechargement ne
       // vide pas ce qui est gardé sur l'appareil : la copie des écrans est effacée avant.
       if (e === "SIGNED_OUT") {
+        // Envoi de vidéo interrompu gardé sur l'appareil (src/lib/envoiInterrompu.ts) : jamais
+        // proposé au compte suivant.
+        oublierEnvoi();
         const reload = hadSession;
         setDataBlocked(false);
         setOfflineUid(null);
