@@ -98,7 +98,8 @@ export function messageProposition(a: { id: string; type: string; cible?: string
 /** Le même message après le clic : sans boutons, avec la décision en tête. */
 export function messageApres(texteAvant: string, r: { ok?: boolean; statut?: string } | null): string | null {
   if (!r?.ok) return null;
-  const tete = r.statut === "ecarte" ? "<b>Refusé</b> · rien ne part." : "<b>Validé</b> · envoi en cours.";
+  // Une icône, pas une phrase (demande de Marc, 1er décembre 2026) : on voit d'un coup d'œil que c'est fait.
+  const tete = r.statut === "ecarte" ? "❌ <b>Refusé</b>" : "✅ <b>Validé</b>";
   return `${tete}\n\n${texteAvant}`.slice(0, 4000);
 }
 
