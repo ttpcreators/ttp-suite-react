@@ -69,6 +69,7 @@ import { fusionProfil, texteNegociations, texteProfil } from "../_shared/negocia
 import { margeDeal, texteMarge } from "../_shared/margeDeal.ts";
 import { semaine, texteQualite, type Appel } from "../_shared/qualiteAgent.ts";
 import { ANGLES, tauxParAngle, texteTaux, type Brouillon, type Echange } from "../_shared/tauxReponse.ts";
+import { casClient, marquesAutour, previsionMois, textePrevision, type PostCite } from "../_shared/croissance.ts";
 import { ENTETE_KIT, verifierKitsDuMail } from "./kitGarde.ts";
 import { tacheEnDouble, type TacheOuverte } from "../_shared/todoDoublon.ts";
 import { taskEventTitles } from "../_shared/taskEvent.ts";
@@ -1358,6 +1359,86 @@ const negociationsTool: Tool = {
     if (tableAbsente(error)) return fail(SQL_NEGO);
     if (error) return fail(`Lecture impossible : ${error.message}`);
     return ok(texteNegociations((data as Json[] | null) ?? [], `# Négociations${marque ? ` · ${marque}` : ""}${secteur ? ` · ${secteur}` : ""} (${jours} derniers jours)`));
+  },
+};
+
+// ── Croissance (demande de Marc, 1er décembre 2026) : cas clients, marques autour des créateurs,
+// prévision du mois (_shared/croissance.ts) ──────────────────────────────────────────────
+const casClientsTool: Tool = {
+  name: "cas_clients",
+  title: "Les cas clients de l'agence",
+  description: "Les collabs réussies devenues des preuves courtes, citables en prospection et dans les media kits : marque × créateur, période, couverture, engagement, vues, ventes (et combien de fois le budget), points forts. Tirées des bilans de campagne (page Bilan). Avec `secteur` ou `createur` : seulement ceux qui ressemblent. Jamais le prix payé.",
+  inputSchema: { type: "object", properties: { createur: { type: "string" }, marque: { type: "string" } }, additionalProperties: false },
+  run: async (sb, _c, a) => {
+    const st = await appState(sb);
+    const c = str(a.createur, 80).toLowerCase();
+    const m = str(a.marque, 80).toLowerCase();
+    const cas = (Array.isArray(st.debriefData) ? (st.debriefData as Json[]) : [])
+      .filter((d) => (!c || String(d.creator ?? "").toLowerCase().includes(c)) && (!m || String(d.brand ?? "").toLowerCase().includes(m)))
+      .map(casClient).filter(Boolean) as string[];
+    return ok(cas.length ? [`# Cas clients (${cas.length})`, ...cas.slice(0, 15), "", "À citer en une phrase dans un mail (« pour une marque comme vous, Léa a fait … »), jamais le prix."].join("\n") : "Aucun bilan chiffré pour l'instant : remplis la page Bilan après chaque collab, Alfred s'en servira.");
+  },
+};
+
+const marquesAutourTool: Tool = {
+  name: "marques_autour",
+  title: "Les marques qui tournent autour de nos créateurs",
+  description: "Les comptes de marques que nos créateurs citent d'eux mêmes (@) dans leurs posts récents, hors autres créateurs du roster et hors marques déjà suivies (collabs, pipeline, contacts) : des contacts tièdes, la marque connaît déjà le créateur. Classées par nombre de créateurs qui la citent. « sponsorisé » : le post était déjà une collab (avec une autre agence ou en direct), donc la marque paie des créateurs.",
+  inputSchema: { type: "object", properties: { jours: { type: "number", description: "Les N derniers jours (défaut 60)" } }, additionalProperties: false },
+  run: async (sb, _c, a) => {
+    const jours = int(a.jours, 60, 7, 365);
+    const depuis = new Date(Date.now() - jours * 86400000).toISOString().slice(0, 10);
+    const [{ data: cr }, { data: co }, { data: pr }, { data: ct }] = await Promise.all([
+      sb.from("creators").select("name, handle, instagram, tiktok, status, ig"),
+      sb.from("collabs").select("brand").limit(2000),
+      sb.from("prospects").select("brand").limit(2000),
+      sb.from("contacts").select("brand, instagram").limit(5000),
+    ]);
+    const createurs = (cr as Json[] | null) ?? [];
+    const posts: PostCite[] = [];
+    for (const c of createurs) {
+      const feed = Array.isArray((c.ig as Json | null)?.feed) ? ((c.ig as Json).feed as Json[]) : [];
+      for (const p of feed) {
+        const date = String(p.date ?? p.timestamp ?? p.at ?? "").slice(0, 10);
+        if (date && date < depuis) continue;
+        posts.push({ createur: titleCase(String(c.name)), caption: String(p.caption ?? ""), date });
+      }
+    }
+    const exclus = [
+      ...createurs.flatMap((c) => [c.name, c.handle, c.instagram, c.tiktok].map((x) => String(x ?? "").replace(/^@/, ""))),
+      ...[...((co as Json[] | null) ?? []), ...((pr as Json[] | null) ?? []), ...((ct as Json[] | null) ?? [])].flatMap((x) => [x.brand, x.instagram].map((y) => String(y ?? "").replace(/^@/, ""))),
+    ];
+    const pistes = marquesAutour(posts, exclus).slice(0, 15);
+    if (!pistes.length) return ok(`Aucune marque citée par nos créateurs sur ${jours} jours en dehors de celles déjà suivies.`);
+    return ok([`# Les marques autour de nos créateurs (${jours} jours)`, ...pistes.map((p) => `- @${p.handle} · citée par ${p.createurs.join(", ")} (${p.fois} post${p.fois > 1 ? "s" : ""}, dernier le ${p.dernier || "?"})${p.sponsorise ? " · sponsorisé : elle paie déjà des créateurs" : " · organique"}`), "", "Vérifie que c'est bien une marque (pas un ami, un lieu) avant de la proposer ; puis « Les marques à contacter, pour Marc »."].join("\n"));
+  },
+};
+
+const previsionTool: Tool = {
+  name: "prevision_mois",
+  title: "Prévision du mois",
+  description: "Fondateurs. Ce que l'agence encaissera probablement ce mois (HT, montants facturés aux marques) : déjà encaissé, factures en attente (70 %), collabs publiées à facturer (40 %), pipeline pondéré par étape (Signé 80 %, Négociation 50 %, Devis 40 %, Discussion 25 %, Contact 15 %, Prospection 5 %), comparé à l'objectif du mois. Pour dire à Marc où mettre son énergie.",
+  inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  founder: true,
+  run: async (sb) => {
+    const mois = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }).slice(0, 7);
+    const [{ data: payees }, { data: attente }, { data: col }, { data: inv }, { data: pros }] = await Promise.all([
+      sb.from("invoices").select("amount, paid_at").eq("status", "payee").gte("paid_at", `${mois}-01`),
+      sb.from("invoices").select("amount, status").in("status", ["attente", "retard"]),
+      sb.from("collabs").select("id, brand, creator, cachet, step, status").gte("step", 6).lt("step", 8),
+      sb.from("invoices").select("collab_id, status").not("collab_id", "is", null),
+      sb.from("prospects").select("brand, stage, value, collab_id"),
+    ]);
+    const facturees = new Set(((inv as Json[] | null) ?? []).filter((f) => f.status !== "annulee").map((f) => String(f.collab_id)));
+    const st = await appState(sb);
+    const obj = objectifsDuMois(st.objByMonth, mois, mois).map((o) => Number(String(o.target ?? "").replace(/[^\d.]/g, ""))).find((n) => n > 0) ?? null;
+    const p = previsionMois({
+      payees: (payees as Json[] | null) ?? [], enAttente: (attente as Json[] | null) ?? [],
+      collabsAFacturer: ((col as Json[] | null) ?? []).filter((c) => !facturees.has(String(c.id)) && !/perdu|annul/i.test(String(c.status ?? ""))),
+      // Un deal signé devenu collab est déjà compté dans les collabs : pas deux fois.
+      prospects: ((pros as Json[] | null) ?? []).filter((x) => !/perdu/i.test(String(x.stage ?? "")) && !(/sign/i.test(String(x.stage ?? "")) && x.collab_id)),
+    });
+    return ok(textePrevision(p, obj, mois));
   },
 };
 
@@ -4242,7 +4323,7 @@ const lireContrat: Tool = {
 };
 
 export const TOOLS: Tool[] = [
-  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, tauxReponseTool, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
+  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, tauxReponseTool, casClientsTool, marquesAutourTool, previsionTool, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
   creerTache, cocherTache, creerEvenement, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
   mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents, faitSeul,
   lireBrief, resumerBrief, lireContrat,

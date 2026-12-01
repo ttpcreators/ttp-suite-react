@@ -433,6 +433,7 @@ commandes en base contiennent le secret des crons : ne jamais les recopier dans 
 | `margeDeal.ts` | La marge réelle d'un deal : commission (règle de la Facturation), frais, temps, marge nette, date d'encaissement, avance au créateur (logique pure, testée) | `ttp-mcp` (`marge_deal`) |
 | `qualiteAgent.ts` | Le compteur d'erreurs d'Alfred : refus du serveur par famille, propositions écartées, actions annulées, semaine contre semaine (logique pure, testée) | `ttp-mcp` (`qualite_alfred`) |
 | `tauxReponse.ts` | Le taux de réponse des premiers mails de prospection, par angle d'accroche (logique pure, testée) | `ttp-mcp` (`taux_reponse`, `angle` de `creer_brouillon_mail`) |
+| `croissance.ts` | Cas clients tirés des bilans, marques citées par nos créateurs dans leurs posts, prévision pondérée du mois (logique pure, testée) | `ttp-mcp` (`cas_clients`, `marques_autour`, `prevision_mois`) |
 | `equipeClaude.ts` | Ce que les autres membres de l'équipe ont fait par leur propre Claude (lu dans `mcp_log`), et l'anti-doublon d'équipe des brouillons (15 jours pour un nouveau mail, 2 jours dans un fil) | `ttp-mcp` (`tools.ts`) |
 | `alfredOutils.ts` | Logique des outils `objectifs`, `modeles_mails` et `ajouter_modele` | `ttp-mcp` |
 | `alfredPont.ts` | Logique du pont entre l'iMac d'Alfred et l'app | `alfred-pont`, `agent-watchdog` |
