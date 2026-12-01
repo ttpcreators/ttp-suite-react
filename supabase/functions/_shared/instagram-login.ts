@@ -31,7 +31,7 @@
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { getJson, GRAPH_VERSION, postImage, tidySecret } from "./instagram.ts";
-import { choisirCompte, estComptePro, messageBrut, resumeJeton } from "./igConnexion.ts";
+import { choisirCompte, comptesDesPages, estComptePro, messageBrut, resumeJeton, typeJeton } from "./igConnexion.ts";
 
 const IG_APP_ID = tidySecret(Deno.env.get("IG_APP_ID"));
 const IG_APP_SECRET = tidySecret(Deno.env.get("IG_APP_SECRET"));
@@ -111,8 +111,13 @@ async function echangeUnifie(code: string, handles: readonly (string | null | un
   if (!token) return { ok: false, etape: "echange", message: metaError(t) || "code_refuse" };
   // Diagnostic (1er décembre 2026) : permissions vraiment accordées par Meta, notées avec
   // chaque essai (jamais le jeton). Sans effet sur la connexion si Meta ne répond pas.
-  const diag = resumeJeton(await getJson(`${FB_GRAPH}/debug_token?input_token=${encodeURIComponent(token)}&access_token=${encodeURIComponent(`${META_APP_ID}|${META_APP_SECRET}`)}`));
+  const debug = await getJson(`${FB_GRAPH}/debug_token?input_token=${encodeURIComponent(token)}&access_token=${encodeURIComponent(`${META_APP_ID}|${META_APP_SECRET}`)}`);
+  const diag = resumeJeton(debug);
   console.log("ig-login", diag);
+  // Configuration « Token d'accès utilisateur » (1er décembre 2026) : en accès standard, Meta
+  // n'accorde instagram_basic et instagram_manage_insights qu'avec ce type de jeton (le jeton
+  // « utilisateur système » ne recevait que public_profile, même pour l'administrateur).
+  if (typeJeton(debug) === "USER") return await echangeUtilisateur(token, handles, diag);
   const comptes = await getJson(`${FB_GRAPH}/me/assigned_instagram_accounts?fields=id,username&access_token=${encodeURIComponent(token)}`);
   if (comptes.error) return { ok: false, etape: "profil", message: messageBrut(`${metaError(comptes)} · ${diag}`) };
   const liste = (comptes.data as { id?: string; username?: string }[] | undefined) ?? [];
@@ -124,6 +129,26 @@ async function echangeUnifie(code: string, handles: readonly (string | null | un
   // Seuls les comptes professionnels peuvent être partagés : pas de account_type ici.
   const expiresIn = Number(t.expires_in ?? 0) || null; // absent : n'expire pas (configuration « Jamais »)
   return { ok: true, token, expiresIn, userId: String(c.id), username: String(c.username ?? ""), accountType: "" };
+}
+
+/**
+ * Jeton « utilisateur » : jeton longue durée (60 jours, fb_exchange_token), puis les Pages de
+ * la personne et leur compte Instagram pro (/me/accounts). On garde le jeton de la Page reliée
+ * au compte choisi : venu d'un jeton longue durée, il n'expire pas, et il lit les statistiques
+ * du compte Instagram (graph.facebook.com, comme la connexion unifiée).
+ */
+async function echangeUtilisateur(court: string, handles: readonly (string | null | undefined)[], diag: string): Promise<Echange> {
+  const q = new URLSearchParams({ grant_type: "fb_exchange_token", client_id: META_APP_ID, client_secret: META_APP_SECRET, fb_exchange_token: court });
+  const l = await getJson(`${FB_GRAPH}/oauth/access_token?${q}`);
+  const long = String(l.access_token ?? "");
+  if (!long) return { ok: false, etape: "jeton_long", message: messageBrut(`${metaError(l)} · ${diag}`) };
+  const pages = await getJson(`${FB_GRAPH}/me/accounts?fields=access_token,instagram_business_account{id,username}&limit=100&access_token=${encodeURIComponent(long)}`);
+  if (pages.error) return { ok: false, etape: "profil", message: messageBrut(`${metaError(pages)} · ${diag}`) };
+  const liste = comptesDesPages(pages);
+  const c = choisirCompte(liste, handles);
+  if (!c) return { ok: false, etape: "profil", message: messageBrut(`aucun compte Instagram professionnel relié à une Page partagée pendant la connexion · ${diag}`) };
+  if (liste.length > 1) console.log("ig-login", `plusieurs comptes (${liste.length}), gardé : @${c.username || c.id}`);
+  return { ok: true, token: c.pageToken, expiresIn: null, userId: c.id, username: c.username, accountType: "" };
 }
 
 /** Ancienne connexion Instagram (Business Login) : jeton court → jeton 60 jours. */
