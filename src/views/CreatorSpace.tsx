@@ -1,8 +1,8 @@
 import { useStickyState } from "@/lib/useStickyState";
 import { lazyImport } from "@/lib/appUpdate";
-import { TtpMail, TtpMore, TtpStar, TtpContacts, TtpEvolution, TtpFiles, TtpGains, TtpGuide, TtpHome, TtpIdea, TtpMediakit, TtpMission, TtpPlanning, TtpRoad, TtpTodo } from "@/components/icons/ttp-icons";
+import { TtpMail, TtpMore, TtpStar, TtpContacts, TtpEvolution, TtpFiles, TtpGains, TtpGuide, TtpHome, TtpIdea, TtpMediakit, TtpMission, TtpPlanning, TtpRoad, TtpTodo, TtpLinked, TtpSettings } from "@/components/icons/ttp-icons";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, lazy, Suspense, type ReactNode } from "react";
-import { Spin } from "@/components/ui/loader";
+
 import { motion, AnimatePresence } from "motion/react";
 import NumberFlow from "@number-flow/react";
 import { fmtCompact } from "@/lib/timeSeries";
@@ -73,7 +73,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { IconTile } from "@/components/ui/icon-tile";
 import { TONE_TEXT, type StatusTone } from "@/lib/statusTone";
 import { useTheme } from "@/lib/theme";
-import { THEME_CHOICES, type ThemeChoice } from "@/lib/accent";
+import type { ThemeChoice } from "@/lib/accent";
 import { CS_BAR_TABS, CS_FAVORABLE, csFavoritesShown, isMainTab, normalizeCsTab, ownerTab, parseCsFavorites, toggleCsFavorite, type CsTab } from "@/lib/creatorTabs";
 import { discussionStage, normalizeMissionTab, sortDiscussions, type CreatorDiscussion, type MissionTab } from "@/lib/collabTabs";
 import { StaticFolderTabs } from "@/components/ui/folder-tabs";
@@ -110,6 +110,8 @@ import { OfflineBanner } from "@/components/mobile/offline-banner";
 import { Delta, DashPanel, DashSectionTitle, DashWideLink } from "@/components/ui/dash";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { PasswordSettings } from "@/components/password-form";
+import { NetworkConnectCard } from "@/components/network-connect-card";
+import { LangSwitch } from "@/components/lang-switch";
 import { DoubleAuthSettings } from "@/components/double-auth";
 import { FEATURES } from "@/lib/features";
 import { onDeepLink, setCurrentPlace, takeDeepLink } from "@/lib/deepLink";
@@ -210,6 +212,8 @@ const CREATOR_GROUPS: {
   icon: typeof LayoutDashboard;
   items: { id: Tab; label: string; icon: typeof LayoutDashboard }[];
 }[] = [
+  // Refonte du rangement (demande de Marc, 2026-12-01) : chaque famille par usage, et le compte
+  // (réseaux connectés, paramètres, guide) toujours en bas, au lieu d'être noyé dans le Menu.
   {
     id: "cs-espace",
     label: "Mon espace",
@@ -218,12 +222,8 @@ const CREATOR_GROUPS: {
       { id: "accueil", label: "Accueil", icon: TtpHome },
       { id: "missions", label: "Collabs", icon: TtpMission },
       { id: "gains", label: "Gains", icon: TtpGains },
-      // Mes informations : coordonnées et chiffres, faciles à retrouver (demande de Marc, 2026-10-24).
-      { id: "infos", label: "Mes informations", icon: Contact },
       // Messages (boîte mail) : section activée par l'agence (sinon un message l'explique).
       { id: "mails", label: "Mail", icon: TtpMail },
-      // Le Menu : ouvert par l'avatar en haut à droite au téléphone.
-      { id: "profil", label: "Menu", icon: TtpMore },
     ],
   },
   {
@@ -231,7 +231,6 @@ const CREATOR_GROUPS: {
     label: "Mon travail",
     icon: ListChecks,
     items: [
-      // Refonte du menu (2026-10-30) : Aujourd'hui vit dans l'Accueil, Gifting dans Collabs.
       { id: "todo", label: "To-do", icon: TtpTodo },
       { id: "ideas", label: "Idées", icon: TtpIdea },
       { id: "planning", label: "Planning", icon: TtpPlanning },
@@ -239,10 +238,9 @@ const CREATOR_GROUPS: {
   },
   {
     id: "cs-suivi",
-    label: "Mon suivi",
+    label: "Mes chiffres",
     icon: TrendingUp,
     items: [
-      { id: "guide", label: "Guide", icon: TtpGuide },
       // Mon rapport et Bilans : onglets de Mes stats (STATS_TABS).
       { id: "evolution", label: "Mes stats", icon: TtpEvolution },
       { id: "roadmap", label: "Ma feuille de route", icon: TtpRoad },
@@ -250,16 +248,32 @@ const CREATOR_GROUPS: {
   },
   {
     id: "cs-ressources",
-    label: "Ressources",
+    label: "Mon dossier",
     icon: Files,
     items: [
+      { id: "infos", label: "Mes informations", icon: Contact },
       { id: "mediakit", label: "Media kit", icon: TtpMediakit },
       { id: "documents", label: "Documents", icon: TtpFiles },
       { id: "contacts", label: "Contacts", icon: TtpContacts },
     ],
   },
+  {
+    id: "cs-compte",
+    label: "Mon compte",
+    icon: TtpSettings,
+    items: [
+      { id: "reseaux", label: "Réseaux connectés", icon: TtpLinked },
+      { id: "parametres", label: "Paramètres", icon: TtpSettings },
+      { id: "guide", label: "Guide", icon: TtpGuide },
+    ],
+  },
 ];
-const TABS: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = CREATOR_GROUPS.flatMap((g) => g.items);
+// Le Menu (« Plus » du téléphone, avatar) n'est plus dans le menu de l'ordinateur : il n'y servait
+// qu'à doubler les rubriques. Il garde son titre pour la barre du téléphone.
+const TABS: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
+  ...CREATOR_GROUPS.flatMap((g) => g.items),
+  { id: "profil", label: "Menu", icon: TtpMore },
+];
 
 /** Mes stats (refonte du menu) : ses chiffres de réseaux, le rapport du mois et les bilans de campagne. */
 const STATS_TABS: { value: Tab; label: string }[] = [
@@ -278,7 +292,7 @@ const MENU_GROUPS: { id: string; title: string; items: Tab[] }[] = [
   { id: "travail", title: "Mon travail", items: ["ideas", "planning"] },
   { id: "chiffres", title: "Mes chiffres", items: ["evolution", "roadmap"] },
   { id: "documents", title: "Mon dossier", items: ["mediakit", "documents", "contacts"] },
-  { id: "aide", title: "Aide", items: ["guide"] },
+  { id: "compte", title: "Mon compte", items: ["reseaux", "parametres", "guide"] },
 ];
 
 /** Carte animée (identique à l'Aperçu agence : entrée douce + délai décalé). */
@@ -376,7 +390,9 @@ const TAB_HINTS: Partial<Record<Tab, string>> = {
   missions: "Tes collabs et tes briefs : où en est chaque mission, ce qu'il faut livrer et pour quand.",
   mails: "Les mails des marques qui t'écrivent, suivis avec ton agence.",
   gains: "Ce que tu as gagné, ce qui arrive, et ta facture si l'agence ne l'a pas encore saisie.",
-  profil: "Toutes tes rubriques, puis tes infos, tes réseaux connectés et tes réglages.",
+  profil: "Toutes tes rubriques, tes réseaux et tes paramètres.",
+  reseaux: "Relie ton Instagram et ton TikTok : tes stats arrivent toutes seules, sans capture d'écran.",
+  parametres: "Langue, apparence, notifications et sécurité de ton espace.",
   aujourdhui: "Tout ce qui t'attend, rangé par moment : contenus à rendre, rendez-vous, tâches, stats et factures. « Demain » repousse une action d'un jour, « C'est fait » la range.",
   todo: "Ce que tu as à faire, et tout ce dont tu as besoin de la part de l'agence.",
   ideas: "Tes idées de contenus et de collabs : l'agence les voit et peut rebondir.",
@@ -1803,7 +1819,7 @@ export function CreatorSpace({
   // « Plus tard » = 3 jours sur cet appareil. Une seule carte à la fois en haut de l'Accueil :
   // elle passe avant la carte Instagram (règle des 3 questions visibles sans défiler).
   const push = usePush();
-  // Relu à chaque retour sur l'Accueil : activées (ou coupées) entre-temps dans Menu › Réglages.
+  // Relu à chaque retour sur l'Accueil : activées (ou coupées) entre-temps dans Paramètres.
   const refreshPush = push.refresh;
   useEffect(() => {
     if (tab === "accueil" && !preview) void refreshPush();
@@ -2565,140 +2581,79 @@ export function CreatorSpace({
   // Réseaux connectés (Instagram, TikTok, YouTube) : mêmes blocs dans « Envoyer mes
   // stats » et dans Profil.
   const networkBlocks = (
-    <>
-      {/* Le plus simple : connecter son Instagram (stats automatiques) */}
+    <div className="flex flex-col gap-3">
       {(FEATURES.connect.instagram || !!creator?.ig?.link) && (
-        <div className="mb-3 rounded-xl border border-border bg-surface p-3.5">
-          {creator?.ig?.link ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] leading-relaxed text-foreground">
-              <span className="flex items-start gap-1.5">
-                <PlatformIcon platform="instagram" className="mt-[3px] h-3.5 w-3.5 shrink-0" />
-                <span>
-                  <span className="font-semibold">{t("Instagram connecté")}</span>
-                  {t("{account} : tes stats Instagram arrivent toutes seules. Les captures ne servent plus que pour tes autres réseaux.", { account: creator.ig.link.username ? ` (@${creator.ig.link.username})` : "" })}
-                  {(igEtat.etat === "expire" || igEtat.etat === "bientot_expire") && !preview && (
-                    <button type="button" onClick={() => void connectIg()} disabled={igBusy} className="ml-1 font-semibold text-foreground underline underline-offset-2 disabled:opacity-50">
-                      {igEtat.etat === "expire" ? t("Lien expiré : reconnecter") : t("Expire dans {n} j : reconnecter", { n: igEtat.joursRestants ?? 0 })}
-                    </button>
-                  )}
-                </span>
-              </span>
-              {!preview && (
-                <button type="button" onClick={() => void disconnectIg()} disabled={igBusy} className="text-[11px] text-faint transition-colors hover:text-dangertext disabled:opacity-50">
-                  {t("Déconnecter")}
+        <NetworkConnectCard
+          platform="instagram"
+          name="Instagram"
+          connected={!!creator?.ig?.link}
+          account={creator?.ig?.link?.username ? `@${creator.ig.link.username}` : null}
+          since={creator?.ig?.link?.at ?? null}
+          gets={t("Tes vues, tes comptes touchés et ton audience arrivent tout seuls chaque jour, sans capture d'écran.")}
+          promise={t("Lecture seule : on ne voit jamais tes messages et on ne publie rien.")}
+          help={
+            !creator?.ig?.link ? (
+              <HelpTip title={t(TITRE_AIDE_PAGE_FB)} className="align-[-2px]">
+                {t(AIDE_PAGE_FB)}
+              </HelpTip>
+            ) : null
+          }
+          notice={
+            creator?.ig?.link ? (
+              (igEtat.etat === "expire" || igEtat.etat === "bientot_expire") && !preview ? (
+                <button type="button" onClick={() => void connectIg()} disabled={igBusy} className="text-left font-semibold underline underline-offset-2 disabled:opacity-50">
+                  {igEtat.etat === "expire" ? t("Lien expiré : reconnecter") : t("Expire dans {n} j : reconnecter", { n: igEtat.joursRestants ?? 0 })}
                 </button>
-              )}
-            </div>
-          ) : (
-            <>
-              <div className="mb-1 flex items-center gap-1.5 text-[12px] font-semibold text-foreground">
-                <PlatformIcon platform="instagram" className="h-3.5 w-3.5" /> {t("Encore plus simple : connecte ton Instagram")}
-              </div>
-              <div className="mb-2.5 text-[11px] leading-relaxed text-muted-foreground">
-                {t("Tes stats Instagram (vues, comptes touchés, audience) arrivent toutes seules chaque jour, sans capture. Il faut un compte pro ou créateur, relié à une page Facebook : tu te connectes avec Facebook, tu choisis cette page et tu acceptes tout. Tu peux déconnecter quand tu veux.")}
-                <HelpTip title={t(TITRE_AIDE_PAGE_FB)} className="ml-1 align-[-2px]">
-                  {t(AIDE_PAGE_FB)}
-                </HelpTip>
-              </div>
-              {igEchecRecent && (
-                <div role="status" className="mb-2.5 rounded-lg bg-panel px-3 py-2 text-[11px] leading-relaxed text-foreground">
-                  <span className="font-semibold">{t(MESSAGES_RAISON[igEchecRecent].titre)}</span> · {t(MESSAGES_RAISON[igEchecRecent].texte)}
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={() => void connectIg()}
-                disabled={igBusy || !!preview}
-                title={preview ? "Le créateur le fait depuis son espace" : undefined}
-                className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-foreground py-2.5 text-[12px] font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-40"
-              >
-                {igBusy ? <Spin size={14} /> : <PlatformIcon platform="instagram" className="h-3.5 w-3.5" />} {igEchecRecent ? t("Réessayer") : t("Connecter mon Instagram")}
-              </button>
-            </>
-          )}
-        </div>
+              ) : null
+            ) : igEchecRecent ? (
+              <>
+                <span className="font-semibold">{t(MESSAGES_RAISON[igEchecRecent].titre)}</span> · {t(MESSAGES_RAISON[igEchecRecent].texte)}
+              </>
+            ) : (
+              t("Il faut un compte Instagram pro ou créateur, relié à une page Facebook : tu te connectes avec Facebook, tu choisis cette page et tu acceptes.")
+            )
+          }
+          connectLabel={igEchecRecent ? t("Réessayer") : undefined}
+          busy={igBusy}
+          preview={!!preview}
+          disconnectWarning={t("Tes stats Instagram ne seront plus mises à jour, et tes statistiques privées sont effacées. Tu pourras le reconnecter quand tu veux.")}
+          onConnect={() => void connectIg()}
+          onDisconnect={() => void disconnectIg()}
+        />
       )}
-
-      {/* Pareil pour TikTok */}
       {(FEATURES.connect.tiktok || !!creator?.tt?.link) && (
-        <div className="mb-3 rounded-xl border border-border bg-surface p-3.5">
-          {creator?.tt?.link ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] leading-relaxed text-foreground">
-              <span className="flex items-start gap-1.5">
-                <PlatformIcon platform="tiktok" className="mt-[3px] h-3.5 w-3.5 shrink-0" />
-                <span>
-                  <span className="font-semibold">{t("TikTok connecté")}</span>
-                  {t("{account} : tes abonnés et les vues de tes vidéos arrivent tout seuls.", { account: creator.tt.link.username ? ` (@${creator.tt.link.username})` : "" })}
-                </span>
-              </span>
-              {!preview && (
-                <button type="button" onClick={() => void disconnectTt()} disabled={ttBusy} className="text-[11px] text-faint transition-colors hover:text-dangertext disabled:opacity-50">
-                  {t("Déconnecter")}
-                </button>
-              )}
-            </div>
-          ) : (
-            <>
-              <div className="mb-1 flex items-center gap-1.5 text-[12px] font-semibold text-foreground">
-                <PlatformIcon platform="tiktok" className="h-3.5 w-3.5" /> {t("Connecte aussi ton TikTok")}
-              </div>
-              <div className="mb-2.5 text-[11px] leading-relaxed text-muted-foreground">
-                {t("Tes abonnés, tes j'aime et les vues de chacune de tes vidéos (collabs comprises) arrivent tout seuls chaque jour. Tu peux déconnecter quand tu veux.")}
-              </div>
-              <button
-                type="button"
-                onClick={() => void connectTt()}
-                disabled={ttBusy || !!preview}
-                title={preview ? "Le créateur le fait depuis son espace" : undefined}
-                className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-border py-2.5 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-40"
-              >
-                {ttBusy ? <Spin size={14} /> : <PlatformIcon platform="tiktok" className="h-3.5 w-3.5" />} {t("Connecter mon TikTok")}
-              </button>
-            </>
-          )}
-        </div>
+        <NetworkConnectCard
+          platform="tiktok"
+          name="TikTok"
+          connected={!!creator?.tt?.link}
+          account={creator?.tt?.link?.username ? `@${creator.tt.link.username}` : null}
+          since={creator?.tt?.link?.at ?? null}
+          gets={t("Tes abonnés, tes j'aime et les vues de chacune de tes vidéos (collabs comprises) arrivent tout seuls chaque jour.")}
+          promise={t("Lecture seule : on ne publie rien sur ton compte.")}
+          busy={ttBusy}
+          preview={!!preview}
+          disconnectWarning={t("Tes stats TikTok ne seront plus mises à jour. Tu pourras le reconnecter quand tu veux.")}
+          onConnect={() => void connectTt()}
+          onDisconnect={() => void disconnectTt()}
+        />
       )}
-
-      {/* Et YouTube (stats YouTube Studio, lecture seule) */}
       {(FEATURES.connect.youtube || !!creator?.yt?.link) && (
-        <div className="mb-3 rounded-xl border border-border bg-surface p-3.5">
-          {creator?.yt?.link ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] leading-relaxed text-foreground">
-              <span className="flex items-start gap-1.5">
-                <PlatformIcon platform="youtube" className="mt-[3px] h-3.5 w-3.5 shrink-0" />
-                <span>
-                  <span className="font-semibold">{t("YouTube connecté")}</span>
-                  {t("{account} : tes vues, ton temps de visionnage et ton audience arrivent tout seuls.", { account: creator.yt.link.title ? ` (${creator.yt.link.title})` : "" })}
-                </span>
-              </span>
-              {!preview && (
-                <button type="button" onClick={() => void disconnectYt()} disabled={ytBusy} className="text-[11px] text-faint transition-colors hover:text-dangertext disabled:opacity-50">
-                  {t("Déconnecter")}
-                </button>
-              )}
-            </div>
-          ) : (
-            <>
-              <div className="mb-1 flex items-center gap-1.5 text-[12px] font-semibold text-foreground">
-                <PlatformIcon platform="youtube" className="h-3.5 w-3.5" /> {t("Tu as une chaîne YouTube ?")}
-              </div>
-              <div className="mb-2.5 text-[11px] leading-relaxed text-muted-foreground">
-                {t("Connecte-la : tes stats YouTube Studio (vues, heures regardées, abonnés gagnés, audience) arrivent toutes seules. Lecture seule, on ne peut rien publier ni modifier. Tu peux déconnecter quand tu veux : tes données YouTube sont alors effacées.")}
-              </div>
-              <button
-                type="button"
-                onClick={() => void connectYt()}
-                disabled={ytBusy || !!preview}
-                title={preview ? "Le créateur le fait depuis son espace" : undefined}
-                className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-border py-2.5 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-40"
-              >
-                {ytBusy ? <Spin size={14} /> : <PlatformIcon platform="youtube" className="h-3.5 w-3.5" />} {t("Connecter mon YouTube")}
-              </button>
-            </>
-          )}
-        </div>
+        <NetworkConnectCard
+          platform="youtube"
+          name="YouTube"
+          connected={!!creator?.yt?.link}
+          account={creator?.yt?.link?.title ?? null}
+          since={creator?.yt?.link?.at ?? null}
+          gets={t("Tes vues, tes heures regardées, tes abonnés gagnés et ton audience YouTube Studio arrivent tout seuls.")}
+          promise={t("Lecture seule : on ne peut rien publier ni modifier.")}
+          busy={ytBusy}
+          preview={!!preview}
+          disconnectWarning={t("Tes stats YouTube ne seront plus mises à jour, et tes données YouTube sont effacées. Tu pourras la reconnecter quand tu veux.")}
+          onConnect={() => void connectYt()}
+          onDisconnect={() => void disconnectYt()}
+        />
       )}
-    </>
+    </div>
   );
 
 
@@ -3023,6 +2978,15 @@ export function CreatorSpace({
               ))}
             </nav>
             <div className="mt-auto flex w-full flex-col items-center gap-1 pt-2">
+              <button
+                type="button"
+                disabled={!creator}
+                onClick={() => void setSpaceLang(lang === "fr" ? "en" : "fr")}
+                title={lang === "fr" ? "English" : "Français"}
+                className={cn(sbRailCls(false), "text-[12px] font-semibold")}
+              >
+                {lang === "fr" ? "EN" : "FR"}
+              </button>
               <button type="button" onClick={onToggleTheme} title={dark ? t("Mode clair") : t("Mode sombre")} className={sbRailCls(false)}>
                 {dark ? <Sun className="h-[18px] w-[18px]" strokeWidth={1.75} /> : <Moon className="h-[18px] w-[18px]" strokeWidth={1.75} />}
               </button>
@@ -3043,6 +3007,11 @@ export function CreatorSpace({
               onTogglePin={(id) => isFavorable(id) && toggleFav(id as CsTab)}
               header={<SidebarBrand title={t("Espace créateur")} sub="TTP Creators" onCollapse={() => setSbCollapsed(true)} />}
               footer={
+                <>
+                <div className="flex items-center justify-between gap-2 px-3 pb-2">
+                  <span className="text-[12px] text-muted-foreground">{t("Langue")}</span>
+                  <LangSwitch compact lang={lang} disabled={!creator} onChange={(l) => void setSpaceLang(l)} />
+                </div>
                 <SidebarUser
                   avatar={
                     creator?.photo_url ? (
@@ -3060,6 +3029,7 @@ export function CreatorSpace({
                     { icon: preview ? ArrowLeft : LogOut, label: exitTitle, onClick: exitAction },
                   ]}
                 />
+                </>
               }
             />
           </div>
@@ -3091,7 +3061,9 @@ export function CreatorSpace({
                 ) : null
               }
               right={
-                tab !== "profil" ? (
+                <div className="flex items-center gap-1">
+                <LangSwitch compact lang={lang} disabled={!creator} onChange={(l) => void setSpaceLang(l)} />
+                {tab !== "profil" ? (
                   <button
                     type="button"
                     onClick={() => setTab("profil")}
@@ -3104,7 +3076,8 @@ export function CreatorSpace({
                       <span className="grid h-8 w-8 place-items-center rounded-full bg-field text-[12px] font-semibold text-foreground">{initials(name)}</span>
                     )}
                   </button>
-                ) : null
+                ) : null}
+                </div>
               }
             />
           )}
@@ -3406,7 +3379,7 @@ export function CreatorSpace({
 
               {/* Notifications : plus de carte ici. Tant qu'elles ne sont pas actives, la carte
                   « Installe l'app » / « Active les notifications » est en haut de l'Accueil ;
-                  ensuite, elles se gèrent dans Menu › Réglages (PushCard). */}
+                  ensuite, elles se gèrent dans Paramètres (PushCard). */}
 
               {/* Favoris : accès direct aux rubriques préférées (ajoutées depuis Profil ou le menu). */}
               <section aria-label={t("Tes favoris")} className="flex flex-col gap-2">
@@ -4972,57 +4945,72 @@ export function CreatorSpace({
                 {favEdit && <p className="text-[13px] leading-snug text-muted-foreground">{t("Tes favoris s'affichent sur l'Accueil.")}</p>}
               </div>
 
-              <section className="flex flex-col gap-2">
-                <h2 className="px-4 text-[0.8125rem] uppercase tracking-[0.02em] text-muted-foreground">{t("Réglages")}</h2>
-                <PushCard mails={mailsOn} />
-                <RappelsMatin creator={name} preview={!!preview} />
-              </section>
-
-
-              {/* Réseaux connectés : leurs stats arrivent toutes seules */}
-              {(FEATURES.connect.instagram || !!creator?.ig?.link || FEATURES.connect.tiktok || !!creator?.tt?.link || FEATURES.connect.youtube || !!creator?.yt?.link) && (
-                <section className="flex flex-col">
-                  <h2 className="px-4 pb-1.5 text-[0.8125rem] uppercase tracking-[0.02em] text-muted-foreground">{t("Réseaux connectés")}</h2>
-                  <div className="[&>div:last-child]:mb-0">{networkBlocks}</div>
-                </section>
-              )}
-
-              <IosGroup>
-                {/* Langue de l'espace : pour un créateur anglophone (l'agence le règle aussi sur sa fiche). */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-3.5 py-3">
-                  <span className="text-[16px] text-foreground">{t("Langue de l'espace")}</span>
-                  <div className="flex gap-1" role="group" aria-label={t("Langue de l'espace")}>
-                    {(["fr", "en"] as const).map((l) => (
-                      <button key={l} type="button" aria-pressed={lang === l} disabled={!creator} onClick={() => void setSpaceLang(l)}
-                        className={cn("h-11 rounded-full px-4 text-[15px] font-medium transition-colors disabled:opacity-50", lang === l ? "bg-foreground text-background" : "text-muted-foreground hover:bg-rowhover hover:text-foreground")}>
-                        {l === "fr" ? "Français" : "English"}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                {/* Thème (propre à cet appareil) : Clair, Sombre ou Auto (suit le téléphone, par défaut) */}
-                <div className="flex flex-col gap-2 px-3.5 py-3">
-                  <span className="text-[16px] text-foreground">{t("Thème")}</span>
-                  <Tabs
-                    size="sm"
-                    fullWidth
-                    label={t("Thème")}
-                    value={themeCtx.theme === "verre" ? "clair" : themeCtx.theme}
-                    onValueChange={(v) => themeCtx.setTheme(v as ThemeChoice)}
-                    items={THEME_CHOICES.filter((c) => c.value !== "verre").map((c) => ({ value: c.value, label: c.value === "noir" ? t("Sombre") : t(c.label) }))}
-                  />
-                </div>
-              </IosGroup>
-
-
-              {/* Mot de passe (constat W3) : jamais dans l'aperçu agence, il changerait celui du compte agence. */}
-              {!preview && <PasswordSettings variant="ios" />}
-              {!preview && <DoubleAuthSettings variant="ios" />}
-
               <IosGroup>
                 <IosRow icon={preview ? ArrowLeft : LogOut} label={exitTitle} destructive chevron={false} onClick={exitAction} />
               </IosGroup>
             </div>
+          )}
+
+          {/* Mes réseaux (2026-12-01) : une grande carte par réseau, « Connecter » et « Déconnecter » bien visibles. */}
+          {tab === "reseaux" && (
+            <>
+              <div className="mx-auto flex w-full max-w-[720px] flex-col gap-4">
+                {networkBlocks}
+                <p className="px-1 text-[13px] leading-relaxed text-muted-foreground">
+                  {t("Pour tes autres réseaux, envoie une capture de tes statistiques une fois par mois.")}{" "}
+                  <button type="button" onClick={() => setStatsModalOpen(true)} className="font-medium text-primary">
+                    {t("Envoyer mes stats")}
+                  </button>
+                </p>
+              </div>
+            </>
+          )}
+
+          {/* Paramètres (2026-12-01) : sortis du Menu, rangés par thème. */}
+          {tab === "parametres" && (
+            <>
+              <div className="mx-auto flex w-full max-w-[720px] flex-col gap-6">
+                <IosGroup title={t("Langue")}>
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-3">
+                    <span className="text-[16px] text-foreground">{t("Langue de l'espace")}</span>
+                    <LangSwitch lang={lang} disabled={!creator} onChange={(l) => void setSpaceLang(l)} />
+                  </div>
+                </IosGroup>
+                <IosGroup title={t("Apparence")}>
+                  {/* Propre à cet appareil. Clair par défaut ; Auto suit le réglage du téléphone ou de l'ordinateur. */}
+                  <div className="px-3.5 py-3">
+                    <Tabs
+                      size="sm"
+                      fullWidth
+                      label={t("Apparence")}
+                      value={themeCtx.theme === "noir" || themeCtx.theme === "auto" ? themeCtx.theme : "studio"}
+                      onValueChange={(v) => themeCtx.setTheme(v as ThemeChoice)}
+                      items={[
+                        { value: "studio", label: t("Clair") },
+                        { value: "noir", label: t("Sombre") },
+                        { value: "auto", label: t("Auto") },
+                      ]}
+                    />
+                  </div>
+                </IosGroup>
+                <section className="flex flex-col gap-2">
+                  <h2 className="px-4 text-[0.8125rem] uppercase tracking-[0.02em] text-muted-foreground">{t("Notifications")}</h2>
+                  <PushCard mails={mailsOn} />
+                  <RappelsMatin creator={name} preview={!!preview} />
+                </section>
+                {/* Mot de passe : jamais dans l'aperçu agence, il changerait celui du compte agence. */}
+                {!preview && (
+                  <section className="flex flex-col gap-2">
+                    <h2 className="px-4 text-[0.8125rem] uppercase tracking-[0.02em] text-muted-foreground">{t("Sécurité")}</h2>
+                    <PasswordSettings variant="ios" />
+                    <DoubleAuthSettings variant="ios" />
+                  </section>
+                )}
+                <IosGroup>
+                  <IosRow icon={preview ? ArrowLeft : LogOut} label={exitTitle} destructive chevron={false} onClick={exitAction} />
+                </IosGroup>
+              </div>
+            </>
           )}
 
           {/* Gains (ex-Facturation) : à recevoir, encaissé, à venir, historique + dépôt de facture.
