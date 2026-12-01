@@ -60,3 +60,14 @@ describe("vientDeNous", () => {
     expect(vientDeNous("", "talent")).toBe(false);
   });
 });
+
+describe("profils et négociations dans le dossier", () => {
+  it("les personnes pour tous, les négos pour les fondateurs", () => {
+    const d = { ...vide, profils: [{ email: "julie@nova.fr", personne: "Julie", style: "pressée" }], negos: [{ issue: "gagnee", prix_demande: 2000, prix_obtenu: 1600, deblocage: "story en plus" }] };
+    const t = texteDossier(d);
+    expect(t).toContain("## Les personnes (profil pro)");
+    expect(t).toContain("style : pressée");
+    expect(t).toContain("En moyenne, ils ont accepté 80 % du prix demandé.");
+    expect(texteDossier({ ...d, fondateur: false })).not.toContain("Négociations");
+  });
+});

@@ -427,6 +427,7 @@ commandes en base contiennent le secret des crons : ne jamais les recopier dans 
 | `controleMail.ts` | Les erreurs bêtes d'un mail : prénom salué, marque du destinataire, jour d'une date (logique pure, testée) | `ttp-mcp` (`creer_brouillon_mail`) |
 | `tonPro.ts` | Le ton de l'agence : refuse surnoms, familiarités et lettres étirées (copie dans `agents/alfred/texte.mjs`, testée à l'identique) | `ttp-mcp` (`creer_brouillon_mail`, `prevenir_createur`) |
 | `argentSuivi.ts` | Collabs publiées sans facture et factures restées en brouillon (logique pure, testée) | `ttp-mcp` (`argent_a_suivre`) |
+| `negociation.ts` | Carnet de négociation (chiffres par secteur, prix obtenu sur prix demandé) et profils pro des interlocuteurs (logique pure, testée) | `ttp-mcp` (`noter_negociation`, `negociations`, `profil_contact`, `dossier`) |
 | `equipeClaude.ts` | Ce que les autres membres de l'équipe ont fait par leur propre Claude (lu dans `mcp_log`), et l'anti-doublon d'équipe des brouillons (15 jours pour un nouveau mail, 2 jours dans un fil) | `ttp-mcp` (`tools.ts`) |
 | `alfredOutils.ts` | Logique des outils `objectifs`, `modeles_mails` et `ajouter_modele` | `ttp-mcp` |
 | `alfredPont.ts` | Logique du pont entre l'iMac d'Alfred et l'app | `alfred-pont`, `agent-watchdog` |

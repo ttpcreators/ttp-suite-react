@@ -65,6 +65,7 @@ import { texteDossierCreateur } from "../_shared/dossierCreateur.ts";
 import { refusDate, refusMarque, refusPrenom } from "../_shared/controleMail.ts";
 import { brouillonsOublies, collabsSansFacture, texteArgent } from "../_shared/argentSuivi.ts";
 import { refusTon } from "../_shared/tonPro.ts";
+import { fusionProfil, texteNegociations, texteProfil } from "../_shared/negociation.ts";
 import { ENTETE_KIT, verifierKitsDuMail } from "./kitGarde.ts";
 import { tacheEnDouble, type TacheOuverte } from "../_shared/todoDoublon.ts";
 import { taskEventTitles } from "../_shared/taskEvent.ts";
@@ -1279,6 +1280,117 @@ const collabs: Tool = {
   },
 };
 
+// ── Négociation et profils des interlocuteurs (demande de Marc, 1er décembre 2026) ──────────
+const tableAbsente = (e: { code?: string; message?: string } | null) => !!e && /PGRST205|42P01|does not exist|schema cache/i.test(`${e.code} ${e.message}`);
+const SQL_NEGO = "La table n'existe pas encore en prod (SQL 2026-12-01-negociation-profils.sql à lancer par Marc).";
+const montant = (v: unknown) => {
+  const n = Number(String(v ?? "").replace(/[^\d.,]/g, "").replace(",", "."));
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+
+const noterNegociation: Tool = {
+  name: "noter_negociation",
+  title: "Noter une négociation",
+  description: "Le carnet de négociation (fondateurs) : à chaque négociation avec une marque, ce qui s'est dit, et l'issue quand elle tombe. Prix demandé et obtenu (HT, en euros), livrables, secteur, objections de la marque, ce qui a débloqué, qui décidait vraiment. Sans `id` : une nouvelle négo ; avec `id` : seuls les champs donnés changent (l'issue quand la marque signe ou refuse). C'est ce qui permet ensuite de négocier avec les vrais chiffres de l'agence (negociations).",
+  write: true,
+  founder: true,
+  inputSchema: {
+    type: "object",
+    properties: {
+      id: { type: "string", description: "Id d'une négo déjà notée, pour la mettre à jour" },
+      marque: { type: "string" }, createur: { type: "string" }, collab: { type: "string", description: "Id de la collab, si elle existe" },
+      secteur: { type: "string", description: "beauté, sport, food, tech, mode, voyage…" },
+      livrables: { type: "string" }, prix_demande: { type: "number" }, prix_obtenu: { type: "number" },
+      issue: { type: "string", enum: ["en_cours", "gagnee", "perdue"] },
+      objections: { type: "string" }, deblocage: { type: "string", description: "Ce qui a fait signer (ou ce qui a manqué)" },
+      decideur: { type: "string", description: "Qui décidait vraiment (rôle, pas de vie privée)" }, notes: { type: "string" },
+    },
+    additionalProperties: false,
+  },
+  run: async (sb, _c, a) => {
+    const id = str(a.id, 40);
+    const champs: Json = {};
+    for (const k of ["marque", "createur", "secteur", "livrables", "objections", "deblocage", "decideur", "notes"]) {
+      const v = str(a[k], k === "notes" || k === "objections" || k === "deblocage" ? 1000 : 200);
+      if (v) champs[k] = v;
+    }
+    const d = montant(a.prix_demande);
+    const o = montant(a.prix_obtenu);
+    if (d) champs.prix_demande = d;
+    if (o) champs.prix_obtenu = o;
+    if (["en_cours", "gagnee", "perdue"].includes(str(a.issue, 10))) champs.issue = str(a.issue, 10);
+    const collab = str(a.collab, 40);
+    if (/^[0-9a-f-]{36}$/i.test(collab)) champs.collab_id = collab;
+    const db = sb.schema("agent").from("negociations");
+    if (id) {
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return fail("Id de négo invalide.");
+      if (!Object.keys(champs).length) return fail("Rien à changer.");
+      const { data, error } = await db.update(champs).eq("id", id).select("id, marque, issue").maybeSingle<Json>();
+      if (tableAbsente(error)) return fail(SQL_NEGO);
+      if (error || !data) return fail(`Négo non mise à jour : ${error?.message ?? "introuvable"}.`);
+      return ok(`✓ Négo ${data.marque} mise à jour (${data.issue}). [négo ${data.id}]`);
+    }
+    if (!champs.marque) return fail("Donne la marque.");
+    const { data, error } = await db.insert(champs).select("id, marque").maybeSingle<Json>();
+    if (tableAbsente(error)) return fail(SQL_NEGO);
+    if (error || !data) return fail(`Négo non notée : ${error?.message ?? "réponse vide"}.`);
+    return ok(`✓ Négo ${data.marque} notée. Garde son id pour noter l'issue : [négo ${data.id}]`);
+  },
+};
+
+const negociationsTool: Tool = {
+  name: "negociations",
+  title: "Le carnet de négociation",
+  description: "Fondateurs. Les négociations passées de l'agence, avec les chiffres : par secteur, le taux de deals gagnés et le prix obtenu rapporté au prix demandé ; puis les dernières négos (objections, ce qui a débloqué, qui décidait). À lire AVANT de répondre à une marque sur un prix : ton argument et ta marge viennent de là, jamais d'une intuition.",
+  inputSchema: { type: "object", properties: { marque: { type: "string" }, secteur: { type: "string" }, jours: { type: "number", description: "Les N derniers jours (défaut 365)" } }, additionalProperties: false },
+  founder: true,
+  run: async (sb, _c, a) => {
+    const jours = int(a.jours, 365, 1, 3650);
+    let q = sb.schema("agent").from("negociations").select("*").gte("cree_le", new Date(Date.now() - jours * 86400000).toISOString()).order("maj_le", { ascending: false }).limit(300);
+    const marque = str(a.marque, 80);
+    const secteur = str(a.secteur, 40);
+    if (marque) q = q.ilike("marque", like(marque));
+    if (secteur) q = q.ilike("secteur", like(secteur));
+    const { data, error } = await q;
+    if (tableAbsente(error)) return fail(SQL_NEGO);
+    if (error) return fail(`Lecture impossible : ${error.message}`);
+    return ok(texteNegociations((data as Json[] | null) ?? [], `# Négociations${marque ? ` · ${marque}` : ""}${secteur ? ` · ${secteur}` : ""} (${jours} derniers jours)`));
+  },
+};
+
+const profilContact: Tool = {
+  name: "profil_contact",
+  title: "Profil pro d'un interlocuteur",
+  description: "Le profil PRO d'une personne côté marque ou agence, par son adresse : son style (direct, formel, pressé), son délai de réponse habituel, qui décide, ce qui la fait avancer, ce qui la bloque, et des notes datées. Avec seulement `email` : le lit. Avec d'autres champs : seuls ceux donnés changent, une `note` s'ajoute sans effacer les autres. Jamais de vie privée ni de santé : seulement le travail. Repris dans `dossier`.",
+  write: true,
+  inputSchema: {
+    type: "object",
+    properties: {
+      email: { type: "string" }, marque: { type: "string" }, personne: { type: "string" },
+      style: { type: "string" }, delai: { type: "string", description: "« répond en 1 jour », « lent, relancer à J+5 »" },
+      decideur: { type: "string", description: "Décide seul, ou qui décide au-dessus" },
+      leviers: { type: "string", description: "Ce qui la fait avancer (chiffres, exemples, délais courts…)" },
+      freins: { type: "string", description: "Ce qui la bloque (prix, droits, validation interne…)" },
+      note: { type: "string", description: "Une observation datée, ajoutée aux notes" },
+    },
+    required: ["email"],
+    additionalProperties: false,
+  },
+  run: async (sb, _c, a) => {
+    const email = str(a.email, 200).toLowerCase().replace(/^.*<([^>]+)>.*$/, "$1");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail("Adresse invalide.");
+    const db = sb.schema("agent").from("profils_contacts");
+    const { data: avant, error: e1 } = await db.select("*").eq("email", email).maybeSingle<Json>();
+    if (tableAbsente(e1)) return fail(SQL_NEGO);
+    if (e1) return fail(`Lecture impossible : ${e1.message}`);
+    const champs = fusionProfil(avant ?? null, a, new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }));
+    if (!Object.keys(champs).length) return ok(avant ? texteProfil(avant) : `Aucun profil pour ${email}.`);
+    const { data, error } = await db.upsert({ email, ...champs }, { onConflict: "email" }).select("*").maybeSingle<Json>();
+    if (error || !data) return fail(`Profil non enregistré : ${error?.message ?? "réponse vide"}.`);
+    return ok(`✓ Profil à jour\n${texteProfil(data)}`);
+  },
+};
+
 // Le dossier d'un créateur (demande de Marc, 1er décembre 2026) : tout son contexte en un appel,
 // avant chaque message qui le concerne (_shared/dossierCreateur.ts pour la mise en forme).
 const dossierCreateurTool: Tool = {
@@ -1409,6 +1521,12 @@ const dossierTool: Tool = {
         ? sb.from("ne_plus_contacter").select("email, domaine, raison").or([...uniques.map((e) => `email.ilike.${e.replace(/[,()%_*\\]/g, "")}`), ...domaines.map((d) => `domaine.ilike.${d.replace(/[,()%_*\\]/g, "")}`)].join(",")).limit(5)
         : vide,
     ]);
+    // Profils des personnes et négociations passées (sql/2026-12-01-negociation-profils) : table
+    // absente en prod, rubriques vides.
+    const [{ data: profils }, { data: negos }] = await Promise.all([
+      uniques.length ? sb.schema("agent").from("profils_contacts").select("*").in("email", uniques).limit(5) : Promise.resolve({ data: [] as Json[] }),
+      ctx.founder ? sb.schema("agent").from("negociations").select("*").ilike("marque", exact(marque)).order("maj_le", { ascending: false }).limit(8) : Promise.resolve({ data: [] as Json[] }),
+    ]);
     const logs = ((eq as { data: unknown }).data as Json[] | null) ?? [];
     const ids = [...new Set(logs.map((r) => String(r.user_id)))];
     const { data: profs } = ids.length ? await sb.from("profiles").select("user_id, display_name, role").in("user_id", ids) : { data: [] };
@@ -1418,7 +1536,7 @@ const dossierTool: Tool = {
       marque, contacts, prospects, collabs: collabsRows, factures,
       echanges: ((ech as { data: unknown }).data as Json[] | null) ?? [], equipe,
       journal: (((jo as { data: unknown }).data) as Json[] | null) ?? [], bloque: ((bl as { data: unknown }).data as Json[] | null) ?? [],
-      fondateur: ctx.founder,
+      fondateur: ctx.founder, profils: (profils as Json[] | null) ?? [], negos: (negos as Json[] | null) ?? [],
     }));
   },
 };
@@ -4009,7 +4127,7 @@ const lireContrat: Tool = {
 };
 
 export const TOOLS: Tool[] = [
-  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
+  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, noterNegociation, negociationsTool, profilContact, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
   creerTache, cocherTache, creerEvenement, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
   mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents, faitSeul,
   lireBrief, resumerBrief, lireContrat,
