@@ -37,7 +37,12 @@ export function erreurJournal(res: { text?: unknown; isError?: boolean }): strin
 export function ligneJournal(p: { userId: string; grantId: string; tool: string; args: unknown; res: { text?: unknown; isError?: boolean } }): LigneJournal {
   let summary = "";
   try {
-    summary = couper(JSON.stringify(p.args ?? {}), MAX_RESUME);
+    // Les valeurs courtes d'abord (1er décembre 2026) : le résumé est coupé à MAX_RESUME, et un long
+    // texte de mail en tête faisait disparaître les champs utiles (angle, createur, fil).
+    const args = p.args && typeof p.args === "object" && !Array.isArray(p.args)
+      ? Object.fromEntries(Object.entries(p.args as Record<string, unknown>).sort((x, y) => (JSON.stringify(x[1]) ?? "").length - (JSON.stringify(y[1]) ?? "").length))
+      : p.args ?? {};
+    summary = couper(JSON.stringify(args), MAX_RESUME);
   } catch {
     summary = "";
   }

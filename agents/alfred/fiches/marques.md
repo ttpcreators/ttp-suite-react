@@ -97,6 +97,12 @@ Au point du matin : `posts_createur` (sans créateur) donne les posts des 7 dern
 - un mot de félicitations au créateur, prêt à copier ;
 - tu le gardes pour la revue des tarifs du mois.
 
+## Le calendrier de chaque marque (demande de Marc, 1er décembre 2026)
+
+Chaque marque achète de l'influence à ses moments à elle (son lancement de printemps, sa rentrée, son Black Friday). On la contacte **6 à 8 semaines avant**, quand elle choisit ses créateurs, pas quand le budget est parti.
+- **Repérer ses moments** : ses collabs passées avec nous (`collabs`, `dossier` : les mois), l'historique de ses pubs (bibliothèque des pubs Meta, radar Sourcing : quand elle commence à publier), ses lancements (site, presse). Tu notes ses mois forts dans son profil (`profil_contact` de son interlocuteur principal, `note` « Moments forts : mars (printemps), septembre (rentrée) »).
+- **Le 1er de chaque mois**, au point du matin : les marques dont un moment fort tombe dans 6 à 8 semaines, trois au plus, chacune avec le créateur à proposer et le premier mail prêt (ou la tâche de Gianni), selon « Les demandes de contact ». Une marque déjà en discussion n'y figure pas.
+
 ## Les temps forts de l'année
 
 Les marques réservent leurs créateurs 6 à 10 semaines avant un temps fort (dès septembre pour Black Friday et Noël). Dans la prospection du lundi, quand un temps fort arrive dans cette fenêtre, au moins une piste par créateur concerné est tournée vers lui, avec des idées de contenu à cette occasion, et le rapport du lundi le rappelle. Les dates exactes de l'année se vérifient sur le web.

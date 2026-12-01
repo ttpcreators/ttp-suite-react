@@ -67,6 +67,8 @@ import { brouillonsOublies, collabsSansFacture, texteArgent } from "../_shared/a
 import { refusTon } from "../_shared/tonPro.ts";
 import { fusionProfil, texteNegociations, texteProfil } from "../_shared/negociation.ts";
 import { margeDeal, texteMarge } from "../_shared/margeDeal.ts";
+import { semaine, texteQualite, type Appel } from "../_shared/qualiteAgent.ts";
+import { ANGLES, tauxParAngle, texteTaux, type Brouillon, type Echange } from "../_shared/tauxReponse.ts";
 import { ENTETE_KIT, verifierKitsDuMail } from "./kitGarde.ts";
 import { tacheEnDouble, type TacheOuverte } from "../_shared/todoDoublon.ts";
 import { taskEventTitles } from "../_shared/taskEvent.ts";
@@ -1359,6 +1361,63 @@ const negociationsTool: Tool = {
   },
 };
 
+// Ce qui fait répondre les marques (demande de Marc, 1er décembre 2026).
+const tauxReponseTool: Tool = {
+  name: "taux_reponse",
+  title: "Ce qui fait répondre les marques",
+  description: "Le taux de réponse des premiers mails de prospection, par angle d'accroche (une idée de vidéo, un chiffre fort, un concurrent, un temps fort, un résultat passé, une recommandation), sur les N derniers jours (défaut 90). Compte les mails vraiment partis et ceux qui ont eu une réponse dans les 21 jours. À lire avant d'écrire une prospection : prendre l'angle qui marche.",
+  inputSchema: { type: "object", properties: { jours: { type: "number", description: "Les N derniers jours (défaut 90)" } }, additionalProperties: false },
+  run: async (sb, _c, a) => {
+    const jours = int(a.jours, 90, 7, 365);
+    const depuis = new Date(Date.now() - jours * 86400000).toISOString();
+    const { data: logs, error } = await sb.from("mcp_log").select("summary, at").eq("tool", "creer_brouillon_mail").eq("ok", true).gte("at", depuis).ilike("summary", '%"angle":%').limit(5000);
+    if (error) return fail(`Journal illisible : ${error.message}`);
+    const brouillons: Brouillon[] = [];
+    for (const l of (logs as { summary: string | null; at: string }[] | null) ?? []) {
+      const angle = /"angle":"([a-z_]+)"/.exec(String(l.summary))?.[1];
+      const dest = /"a":"([^"]*)"/.exec(String(l.summary))?.[1] ?? "";
+      if (angle && !/"fil":"[A-Za-z0-9]+"/.test(String(l.summary))) brouillons.push({ at: l.at, angle, a: adressesDe(dest) });
+    }
+    const adresses = [...new Set(brouillons.flatMap((b) => b.a.map((x) => x.toLowerCase())))];
+    const echanges: Echange[] = [];
+    for (let i = 0; i < adresses.length; i += 200) {
+      const { data } = await sb.from("email_activity").select("contact_email, direction, created_at").in("contact_email", adresses.slice(i, i + 200)).gte("created_at", depuis).limit(10000);
+      echanges.push(...(((data as Echange[] | null) ?? [])));
+    }
+    return ok(texteTaux(tauxParAngle(brouillons, echanges), jours));
+  },
+};
+
+// Le compteur d'erreurs d'Alfred (demande de Marc, 1er décembre 2026), pour le conseil du lundi.
+const qualiteAgent: Tool = {
+  name: "qualite_alfred",
+  title: "Le compteur d'erreurs d'Alfred",
+  description: "Fondateurs. Les 7 derniers jours d'une connexion « agent autonome » (Alfred), comparés à la semaine d'avant : les refus du serveur (erreurs attrapées avant de partir) par famille (ton familier, mauvais prénom, mauvaise collab, tâche sans preuve…), les propositions écartées par Marc et les actions annulées. Pour le conseil du lundi : savoir si Alfred progresse, et quelle règle renforcer.",
+  inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  founder: true,
+  run: async (sb, ctx) => {
+    const now = Date.now();
+    const d14 = new Date(now - 14 * 86400000).toISOString();
+    const d7 = new Date(now - 7 * 86400000).toISOString();
+    // La connexion d'Alfred : celle qui appelle si c'est un agent, sinon toutes les connexions « agent ».
+    const { data: grants } = ctx.agent ? { data: [{ id: ctx.grantId }] } : await sb.from("mcp_grants").select("id").eq("agent", true).is("revoked_at", null);
+    const ids = ((grants as Json[] | null) ?? []).map((g) => String(g.id));
+    if (!ids.length) return ok("Aucune connexion « agent autonome » active.");
+    const [{ data: logs, error }, { data: act }] = await Promise.all([
+      sb.from("mcp_log").select("tool, ok, error, summary, at").in("grant_id", ids).gte("at", d14).limit(20000),
+      sb.schema("agent").from("actions").select("statut, cree_le, grant_id").in("grant_id", ids).eq("statut", "ecarte").gte("cree_le", d14).limit(5000),
+    ]);
+    if (error) return fail(`Journal illisible : ${error.message}`);
+    const l = (logs as Appel[] | null) ?? [];
+    const e = (act as Json[] | null) ?? [];
+    const recent = (x: string) => x >= d7;
+    return ok(texteQualite(
+      semaine(l.filter((a) => recent(a.at)), e.filter((a) => recent(String(a.cree_le))).length),
+      semaine(l.filter((a) => !recent(a.at)), e.filter((a) => !recent(String(a.cree_le))).length),
+    ));
+  },
+};
+
 // La marge réelle d'un deal avant de l'accepter (demande de Marc, 1er décembre 2026).
 const margeDealTool: Tool = {
   name: "marge_deal",
@@ -2358,6 +2417,7 @@ const brouillonMail: Tool = {
       createur: { type: "string", description: "Le créateur proposé dans ce mail de PROSPECTION (nom du roster). Son media kit est comparé aux chiffres réels : un kit faux bloque le brouillon. Reconnu aussi par son @, son adresse en cci, son alias ou son kit joint. Il est mis en copie cachée tout seul (voir concerne)." },
       concerne: { type: "string", description: "Hors prospection : le créateur dont parle ce mail (nom du roster), pour sa collab (brief, vidéo à valider, publication, planning). À donner CHAQUE FOIS qu'un mail concerne un créateur. Lui (comme `createur`) est mis en copie cachée tout seul, sauf si le mail parle d'argent ou de négociation (prix, cachet, devis, facture, droits, contrat, exclusivité) ou d'un refus. Aucun contrôle de media kit." },
       sans_createur: { type: "boolean", description: "true seulement si Marc ne veut pas que le créateur voie CE mail : il n'est pas mis en copie cachée automatiquement." },
+      angle: { type: "string", enum: [...ANGLES], description: "PREMIER mail de prospection : l'angle d'accroche choisi (une idée de vidéo, un chiffre fort, un concurrent, un temps fort, un résultat passé, une recommandation). Sert à mesurer ce qui fait répondre les marques (taux_reponse)." },
       montant_ok: { type: "boolean", description: "Mail À un créateur qui cite un montant : true seulement si c'est SON propre montant (son cachet), vérifié pour CE mail. Sinon le brouillon est refusé." },
       autre_sujet: { type: "boolean", description: "true quand tu as déjà préparé aujourd'hui un mail à ce destinataire, et que celui-ci parle vraiment d'autre chose (l'outil a refusé pour éviter un doublon de ta part)." },
       forcer: { type: "boolean", description: "true seulement si Marc l'a demandé pour CE mail : un autre membre de l'équipe (Gianni, Marc) a déjà préparé ou envoyé un mail à ce destinataire, ou une réponse dans ce fil, et l'outil a refusé pour éviter un doublon." },
@@ -4182,7 +4242,7 @@ const lireContrat: Tool = {
 };
 
 export const TOOLS: Tool[] = [
-  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, noterNegociation, negociationsTool, profilContact, margeDealTool, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
+  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, tauxReponseTool, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
   creerTache, cocherTache, creerEvenement, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
   mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents, faitSeul,
   lireBrief, resumerBrief, lireContrat,

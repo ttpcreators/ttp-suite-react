@@ -29,7 +29,7 @@ if [[ "$1" == "--bot" ]]; then
   exit 0
 fi
 
-cp "$SRC/CLAUDE.md" "$SRC/alfred.sh" "$SRC/ecoute.sh" "$SRC/installer-whatsapp.sh" "$SRC/telegram.mjs" "$SRC/whatsapp.mjs" "$SRC/spark.mjs" "$SRC/passage.mjs" "$SRC/contrats.mjs" "$SRC/texte.mjs" "$SRC/araignee.mjs" "$SRC/mise-a-jour.sh" "$DEST/"
+cp "$SRC/CLAUDE.md" "$SRC/alfred.sh" "$SRC/ecoute.sh" "$SRC/installer-whatsapp.sh" "$SRC/telegram.mjs" "$SRC/whatsapp.mjs" "$SRC/spark.mjs" "$SRC/passage.mjs" "$SRC/contrats.mjs" "$SRC/texte.mjs" "$SRC/araignee.mjs" "$SRC/formulaires.mjs" "$SRC/mise-a-jour.sh" "$DEST/"
 chmod +x "$DEST/alfred.sh" "$DEST/ecoute.sh" "$DEST/mise-a-jour.sh"
 # Ses fiches (consignes détaillées par sujet, lues à la demande) : toujours la version du dépôt.
 [ -d "$SRC/fiches" ] && rsync -a --delete "$SRC/fiches/" "$DEST/fiches/"
@@ -40,6 +40,11 @@ chmod +x "$DEST/alfred.sh" "$DEST/ecoute.sh" "$DEST/mise-a-jour.sh"
 if [ -d "$SRC/skills" ]; then
   mkdir -p "$DEST/.claude/skills"
   for d in "$SRC"/skills/*(/N); do rsync -a --delete "$d/" "$DEST/.claude/skills/${d:t}/"; done
+fi
+# Ses sous-agents (agents/<nom>.md, 1er décembre 2026 : le relecteur) : dans .claude/agents.
+if [ -d "$SRC/agents" ]; then
+  mkdir -p "$DEST/.claude/agents"
+  for f in "$SRC"/agents/*.md(N); do cp "$f" "$DEST/.claude/agents/"; done
 fi
 # Légifrance et Judilibre (demande de Marc le 2026-11-23, voir legifrance/LISEZ-MOI.md) : branché
 # seulement si les clés PISTE sont dans config.env et qu'un Python 3.10+ existe. Un échec ne bloque
@@ -93,7 +98,7 @@ PY
 # au programme (anciennes versions, essais) part dans archives/rangement-<date>, jamais supprimé ;
 # les fichiers temporaires oubliés dans etat/ depuis plus d'un jour sont retirés.
 garde=(CLAUDE.md alfred.sh ecoute.sh installer-whatsapp.sh telegram.mjs whatsapp.mjs spark.mjs passage.mjs
-  contrats.mjs texte.mjs araignee.mjs mise-a-jour.sh config.env REDACTION.md .mcp.json .claude
+  contrats.mjs texte.mjs araignee.mjs formulaires.mjs mise-a-jour.sh config.env REDACTION.md .mcp.json .claude
   etat fiches examen legifrance archives)
 rangement="$DEST/archives/rangement-$(date +%Y-%m-%d)"
 for f in "$DEST"/*(DN); do
