@@ -170,6 +170,9 @@ export function besoinValidation(nom: string, a: Args, agence: string): Besoin {
     }
     case "noter_droits":
       return rempli(a.prix) || a.clos !== undefined ? { genre: "outil" } : null;
+    case "supprimer_element":
+      // Une tâche : le serveur vérifie qu'elle vient de cette connexion (admin.ts), sinon refus.
+      return str(a.table, 40) === "todos" ? null : { genre: "outil" };
     case "prevenir_createur":
       return notificationSure(a) ? null : { genre: "outil" };
     case "memoire_createur":

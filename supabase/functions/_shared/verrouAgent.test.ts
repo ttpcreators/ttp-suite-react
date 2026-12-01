@@ -136,7 +136,7 @@ describe("ce qu'un appel d'agent demande", () => {
 
   it("les actions irréversibles : un appel validé", () => {
     expect(besoinValidation("noter_reversement", { createur: "Zoé Test", montant: 400 }, AGENCE)).toEqual({ genre: "outil" });
-    expect(besoinValidation("supprimer_element", { table: "todos", id: "x" }, AGENCE)).toEqual({ genre: "outil" });
+    expect(besoinValidation("supprimer_element", { table: "contacts", id: "x" }, AGENCE)).toEqual({ genre: "outil" });
     expect(besoinValidation("modifier_element", { table: "invoices", id: "x", champs: { status: "payee" } }, AGENCE)).toEqual({ genre: "outil" });
     expect(besoinValidation("modifier_element", { table: " invoices ", id: "x", champs: {} }, AGENCE)).toEqual({ genre: "outil" });
     expect(besoinValidation("modifier_element", { table: "todos", id: "x", champs: { done: true } }, AGENCE)).toBeNull();
@@ -416,5 +416,12 @@ describe("prevenir_createur (audit du 1er décembre 2026)", () => {
     expect(b("Rappel", "Tournage le 12/12.")).toEqual({ genre: "outil" });
     expect(b("Rappel", "C'est pour demain.")).toEqual({ genre: "outil" });
     expect(b("Approved", "Nova approved your video.")).toEqual({ genre: "outil" });
+  });
+});
+
+describe("supprimer_element d'une tâche (bouton Annuler du bilan du soir)", () => {
+  it("une tâche : contrôlée par le serveur (sa propre tâche) ; autre chose : validée", () => {
+    expect(besoinValidation("supprimer_element", { table: "todos", id: "t1" }, "ttpcreators.pro")).toBeNull();
+    expect(besoinValidation("supprimer_element", { table: "collabs", id: "c1" }, "ttpcreators.pro")).toEqual({ genre: "outil" });
   });
 });

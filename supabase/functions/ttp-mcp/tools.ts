@@ -59,6 +59,8 @@ import { CREE_PAR_CLAUDE, preparerBrouillonPost } from "../_shared/igDraft.ts";
 import { appliquerChiffres } from "../_shared/mediakitChiffres.ts";
 import { appelsCorrection, controlerKit, createursDuMail, piecesKit, texteControle, type FicheRoster, type Mesure } from "../_shared/mediakitControle.ts";
 import { cciAvecCreateurs } from "../_shared/cciCreateur.ts";
+import { createursDestinataires, refusMailCreateur } from "../_shared/mailCreateur.ts";
+import { OUTILS_LUS, texteFaitSeul, type LigneLog } from "../_shared/faitSeul.ts";
 import { ENTETE_KIT, verifierKitsDuMail } from "./kitGarde.ts";
 import { tacheEnDouble, type TacheOuverte } from "../_shared/todoDoublon.ts";
 import { taskEventTitles } from "../_shared/taskEvent.ts";
@@ -2114,6 +2116,7 @@ const brouillonMail: Tool = {
       createur: { type: "string", description: "Le créateur proposé dans ce mail de PROSPECTION (nom du roster). Son media kit est comparé aux chiffres réels : un kit faux bloque le brouillon. Reconnu aussi par son @, son adresse en cci, son alias ou son kit joint. Il est mis en copie cachée tout seul (voir concerne)." },
       concerne: { type: "string", description: "Hors prospection : le créateur dont parle ce mail (nom du roster), pour sa collab (brief, vidéo à valider, publication, planning). À donner CHAQUE FOIS qu'un mail concerne un créateur. Lui (comme `createur`) est mis en copie cachée tout seul, sauf si le mail parle d'argent ou de négociation (prix, cachet, devis, facture, droits, contrat, exclusivité) ou d'un refus. Aucun contrôle de media kit." },
       sans_createur: { type: "boolean", description: "true seulement si Marc ne veut pas que le créateur voie CE mail : il n'est pas mis en copie cachée automatiquement." },
+      montant_ok: { type: "boolean", description: "Mail À un créateur qui cite un montant : true seulement si c'est SON propre montant (son cachet), vérifié pour CE mail. Sinon le brouillon est refusé." },
       autre_sujet: { type: "boolean", description: "true quand tu as déjà préparé aujourd'hui un mail à ce destinataire, et que celui-ci parle vraiment d'autre chose (l'outil a refusé pour éviter un doublon de ta part)." },
       forcer: { type: "boolean", description: "true seulement si Marc l'a demandé pour CE mail : un autre membre de l'équipe (Gianni, Marc) a déjà préparé ou envoyé un mail à ce destinataire, ou une réponse dans ce fil, et l'outil a refusé pour éviter un doublon." },
       chiffres_kit: {
@@ -2176,6 +2179,13 @@ const brouillonMail: Tool = {
       .filter((c, k, l) => l.findIndex((x) => x.name === c.name) === k);
     const deduits = nommes.length ? [] : createursDuMail(roster, { ...indices, texte: `${str(a.objet, 300)}\n${str(a.message, 20000)}` });
     const concernes = nommes.length ? nommes : deduits.length === 1 ? deduits : [];
+    // Un mail À un créateur ne parle que de lui (demande de Marc, 1er décembre 2026) : ni autre
+    // créateur, ni commission, ni montant sauf le sien (_shared/mailCreateur.ts).
+    const refusCreateur = refusMailCreateur({
+      lecteurs: createursDestinataires(roster, adressesDe(to)).map((c) => c.name), roster: roster.map((c) => c.name),
+      objet: str(a.objet, 300), texte: str(a.message, 20000), montantOk: a.montant_ok === true, titleCase,
+    });
+    if (refusCreateur) return fail(refusCreateur);
     const copie = cciAvecCreateurs({
       createurs: concernes, cci, a: adressesDe(to), objet: str(a.objet, 300), texte: str(a.message, 20000),
       boite: box, alias, sansCreateur: a.sans_createur === true,
@@ -2665,6 +2675,34 @@ async function agentJournalSince(sb: SupabaseClient, jours: number, agentKey: st
     action: String(r.action ?? ""), detail: String(r.detail ?? ""),
   }));
 }
+
+// Le bilan du soir d'Alfred (demande de Marc, 1er décembre 2026) : ce que SA connexion a changé
+// seule dans l'app, lu dans mcp_log (jamais dans ce qu'il a noté lui même : rien ne manque).
+const faitSeul: Tool = {
+  name: "fait_seul",
+  title: "Ce que j'ai changé seul aujourd'hui",
+  description: "Pour le bilan du soir : tout ce que CETTE connexion a changé dans l'app depuis minuit (heure de Paris), ou les N dernières heures : collabs avancées, notifications aux créateurs, tâches créées, cochées ou modifiées, rendez-vous, mails reliés, envois validés ; plus le nombre de brouillons et de propositions. Une ligne par changement, avec l'heure et le détail.",
+  inputSchema: { type: "object", properties: { heures: { type: "number", description: "Les N dernières heures (1 à 168). Défaut : depuis minuit, heure de Paris." } }, additionalProperties: false },
+  run: async (sb, ctx, a) => {
+    const h = int(a.heures, 0, 1, 168);
+    let depuis: number;
+    let quand: string;
+    if (h) {
+      depuis = Date.now() - h * 3600000;
+      quand = `${h} h`;
+    } else {
+      const jour = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+      const maintenant = new Date();
+      const decalage = Date.parse(maintenant.toLocaleString("en-US", { timeZone: "Europe/Paris" })) - Date.parse(maintenant.toLocaleString("en-US", { timeZone: "UTC" }));
+      depuis = Date.parse(`${jour}T00:00:00Z`) - decalage;
+      quand = "minuit";
+    }
+    const { data, error } = await sb.from("mcp_log").select("tool, summary, at").eq("grant_id", ctx.grantId).eq("ok", true)
+      .in("tool", OUTILS_LUS).gte("at", new Date(depuis).toISOString()).order("at", { ascending: true }).limit(400);
+    if (error) return fail(`Journal illisible : ${error.message}`);
+    return ok(texteFaitSeul((data as LigneLog[] | null) ?? [], quand));
+  },
+};
 
 const noterJournal: Tool = {
   name: "noter_journal",
@@ -3864,7 +3902,7 @@ const lireContrat: Tool = {
 export const TOOLS: Tool[] = [
   pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
   creerTache, cocherTache, creerEvenement, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
-  mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents,
+  mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents, faitSeul,
   lireBrief, resumerBrief, lireContrat,
   compta, journalActivite, corbeille, stats, bilans, checklist, postsInstagram, sourcing, baseCreateurs, disposDuMoisTool, notifications,
   droitsUsage, noterDroits, postsCreateur, preparerContrat,
