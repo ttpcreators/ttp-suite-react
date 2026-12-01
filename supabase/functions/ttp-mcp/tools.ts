@@ -65,6 +65,7 @@ import { texteDossierCreateur } from "../_shared/dossierCreateur.ts";
 import { refusDate, refusMarque, refusPrenom } from "../_shared/controleMail.ts";
 import { brouillonsOublies, collabsSansFacture, texteArgent } from "../_shared/argentSuivi.ts";
 import { refusTon } from "../_shared/tonPro.ts";
+import { BOUCLE, montantsDuTexte, refusDatePlanning, refusMontant, refusNouveauFil, refusPieceJointe, texteBoucle } from "../_shared/gardesMail.ts";
 import { fusionProfil, texteNegociations, texteProfil } from "../_shared/negociation.ts";
 import { margeDeal, texteMarge } from "../_shared/margeDeal.ts";
 import { semaine, texteQualite, type Appel } from "../_shared/qualiteAgent.ts";
@@ -2514,7 +2515,8 @@ const brouillonMail: Tool = {
       concerne: { type: "string", description: "Hors prospection : le créateur dont parle ce mail (nom du roster), pour sa collab (brief, vidéo à valider, publication, planning). À donner CHAQUE FOIS qu'un mail concerne un créateur. Lui (comme `createur`) est mis en copie cachée tout seul, sauf si le mail parle d'argent ou de négociation (prix, cachet, devis, facture, droits, contrat, exclusivité) ou d'un refus. Aucun contrôle de media kit." },
       sans_createur: { type: "boolean", description: "true seulement si Marc ne veut pas que le créateur voie CE mail : il n'est pas mis en copie cachée automatiquement." },
       angle: { type: "string", enum: [...ANGLES], description: "PREMIER mail de prospection : l'angle d'accroche choisi (une idée de vidéo, un chiffre fort, un concurrent, un temps fort, un résultat passé, une recommandation). Sert à mesurer ce qui fait répondre les marques (taux_reponse)." },
-      montant_ok: { type: "boolean", description: "Mail À un créateur qui cite un montant : true seulement si c'est SON propre montant (son cachet), vérifié pour CE mail. Sinon le brouillon est refusé." },
+      montant_ok: { type: "boolean", description: "true seulement si CHAQUE montant du mail vient d'un fait vérifié pour CE mail (devis, cachet de la collab, mail de la marque, Marc te l'a donné). Pour un agent, un montant inconnu de l'app est refusé. Mail À un créateur : seulement SON propre montant (son cachet)." },
+      nouveau_fil: { type: "boolean", description: "true seulement si ce mail ouvre vraiment un autre sujet alors qu'une discussion est en cours avec cette personne (sinon : réponds dans le fil existant, l'outil le refuse pour un agent)." },
       autre_sujet: { type: "boolean", description: "true quand tu as déjà préparé aujourd'hui un mail à ce destinataire, et que celui-ci parle vraiment d'autre chose (l'outil a refusé pour éviter un doublon de ta part)." },
       forcer: { type: "boolean", description: "true seulement si Marc l'a demandé pour CE mail : un autre membre de l'équipe (Gianni, Marc) a déjà préparé ou envoyé un mail à ce destinataire, ou une réponse dans ce fil, et l'outil a refusé pour éviter un doublon." },
       chiffres_kit: {
@@ -2592,6 +2594,37 @@ const brouillonMail: Tool = {
       const marques = [...new Set([...((cs as Json[] | null) ?? []), ...((ps as Json[] | null) ?? [])].map((x) => String(x.brand ?? "").trim()).filter(Boolean))];
       const erreur = refusTon(`${objet}\n${texte}`) ?? refusPrenom(texte, destinataires) ?? refusMarque(objet, texte, marqueDest, marques) ?? refusDate(objet, texte, new Date(`${new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" })}T00:00:00Z`));
       if (erreur) return fail(erreur);
+      // Quatre garde-fous de plus pour un agent (demande de Marc, 1er décembre 2026,
+      // _shared/gardesMail.ts) : pièce jointe annoncée, montant inconnu, date contraire au
+      // Planning, nouveau mail au lieu de répondre dans le fil en cours.
+      if (ctx.agent) {
+        const nbPieces = Array.isArray(a.pieces_jointes) ? a.pieces_jointes.length : 0;
+        const nomsCrea = [str(a.concerne, 80), str(a.createur, 80)].filter(Boolean);
+        const pres = (q: string) => `%${q.replace(/[%_,()]/g, " ").trim()}%`;
+        const [cRes, pRes, nRes, fRes, eRes, aRes] = await Promise.all([
+          marqueDest || nomsCrea.length
+            ? sb.from("collabs").select("cachet").or([marqueDest ? `brand.ilike.${pres(marqueDest)}` : "", ...nomsCrea.map((n) => `creator.ilike.${pres(n)}`)].filter(Boolean).join(",")).limit(200)
+            : Promise.resolve({ data: [] }),
+          marqueDest ? sb.from("prospects").select("value").ilike("brand", pres(marqueDest)).limit(50) : Promise.resolve({ data: [] }),
+          marqueDest ? sb.schema("agent").from("negociations").select("prix_demande, prix_obtenu").ilike("marque", pres(marqueDest)).limit(50) : Promise.resolve({ data: [] }),
+          /^[A-Za-z0-9]+$/.test(fil) ? sb.from("email_activity").select("subject, snippet").eq("thread_id", fil).limit(50) : Promise.resolve({ data: [] }),
+          marqueDest ? sb.from("events").select("date, title").ilike("title", pres(marqueDest)).not("deleted", "is", true).limit(100) : Promise.resolve({ data: [] }),
+          sb.from("email_activity").select("thread_id, created_at, subject").in("contact_email", dests).gte("created_at", new Date(Date.now() - 30 * 86400000).toISOString()).limit(50),
+        ]);
+        const rows = (r: { data: unknown }) => ((r.data as Json[] | null) ?? []);
+        const connus = [
+          ...rows(cRes).map((x) => amountOf(x.cachet)),
+          ...rows(pRes).map((x) => amountOf(x.value)),
+          ...rows(nRes).flatMap((x) => [amountOf(x.prix_demande), amountOf(x.prix_obtenu)]),
+          ...rows(fRes).flatMap((x) => montantsDuTexte(`${x.subject ?? ""} ${x.snippet ?? ""}`)),
+        ].filter((n) => n > 0);
+        const auj = new Date(`${new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" })}T00:00:00Z`);
+        const garde = refusPieceJointe(texte, nbPieces)
+          ?? refusMontant(texte, connus, a.montant_ok === true)
+          ?? refusDatePlanning(`${objet}\n${texte}`, rows(eRes).filter((x) => x.date).map((x) => ({ date: String(x.date), title: String(x.title ?? "") })), auj)
+          ?? refusNouveauFil({ fil: /^[A-Za-z0-9]+$/.test(fil) ? fil : "", nouveauFil: a.nouveau_fil === true, echanges: rows(aRes).map((x) => ({ thread_id: x.thread_id ? String(x.thread_id) : null, created_at: String(x.created_at), subject: x.subject ? String(x.subject) : null })), maintenant: Date.now() });
+        if (garde) return fail(garde);
+      }
     }
     const indices = { a: adressesDe(to), copies: cci };
     // Nommés (`createur`, `concerne`) : ceux-là. Sinon, reconnus dans le texte (@, kit) : seulement
@@ -4385,7 +4418,7 @@ export async function callTool(sb: SupabaseClient, ctx: Ctx, name: string, args:
   const t = TOOLS.find((x) => x.name === name);
   if (!t) return fail(`Outil inconnu : ${name}`);
   if (t.founder && !ctx.founder) return fail("Réservé aux fondateurs de l'agence.");
-  let res: ToolResult;
+  let res: ToolResult = fail("Erreur inconnue.");
   let consommees = 0;
   try {
     // Connexion d'un agent autonome (Alfred) : un envoi ou une action irréversible ne part
@@ -4393,6 +4426,21 @@ export async function callTool(sb: SupabaseClient, ctx: Ctx, name: string, args:
     // sur les autres connexions.
     // Cachet de collab illisible : refusé avant le verrou (aucune validation consommée).
     const cachetRefuse = refusCachetOutil(name, args ?? {});
+    // Les boucles (demande de Marc, 1er décembre 2026) : le même appel d'agent déjà refusé deux
+    // fois dans l'heure est bloqué, et Marc est prévenu (_shared/gardesMail.ts).
+    if (ctx.agent && !cachetRefuse) {
+      const resume = ligneJournal({ userId: ctx.userId, grantId: ctx.grantId, tool: name, args, res: { text: "" } }).summary;
+      const { count } = await sb.from("mcp_log").select("id", { count: "exact", head: true }).eq("grant_id", ctx.grantId).eq("tool", name).eq("ok", false)
+        .eq("summary", resume).gte("at", new Date(Date.now() - BOUCLE.minutes * 60000).toISOString());
+      if ((count ?? 0) >= BOUCLE.essais) {
+        sb.schema("agent").from("journal").insert({ action: "Boucle bloquée", detail: `${name} : ${String(resume ?? "").slice(0, 240)}` }).then(() => {}, () => {});
+        if (count === BOUCLE.essais) {
+          sendTo(sb, { agency: true, audience: "founders" }, makePayload({ kind: "agency-activity", url: deepLinkUrl({ open: "view", view: "agent" }), title: "Alfred tourne en rond", body: `${name} refusé ${count} fois dans l'heure : bloqué.`, tag: `ttp-boucle-${name}` })).catch(() => {});
+        }
+        res = fail(texteBoucle(name));
+        throw new Error("__boucle__");
+      }
+    }
     const v = cachetRefuse ? { ok: false as const, texte: cachetRefuse } : await verrouAgent(sb, ctx, name, args ?? {});
     if (!v.ok) res = fail(v.texte);
     else {
@@ -4404,7 +4452,7 @@ export async function callTool(sb: SupabaseClient, ctx: Ctx, name: string, args:
       res = await t.run(sb, v.validations ? { ...ctx, validations: v.validations, propositions: v.propositions, messages: v.messages } : ctx, norm.args);
     }
   } catch (e) {
-    res = fail(`Erreur : ${(e as Error).message}`);
+    if ((e as Error).message !== "__boucle__") res = fail(`Erreur : ${(e as Error).message}`);
   }
   if (consommees && res.isError) res = { ...res, text: `${res.text}\n\n(Verrou agent : la validation utilisée pour cet appel a servi et ne vaut plus. Pour réessayer, repropose avec proposer_action.)` };
   // Lot de brouillons : un brouillon sauté (✗) a aussi utilisé sa validation.
