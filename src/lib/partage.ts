@@ -55,3 +55,42 @@ export function envNavigateur(): PartageEnv {
 export function peutPartager(env: PartageEnv = envNavigateur()): boolean {
   return !!env.share;
 }
+
+// ── Partager un FICHIER (PDF des statistiques Instagram) ──────────────────────
+export type PartageFichierEnv = {
+  canShare?: (d: { files: File[] }) => boolean;
+  share?: (d: { files: File[]; title?: string }) => Promise<void>;
+};
+
+/** Le navigateur sait-il partager ce fichier (iPhone : Safari, app installée) ? */
+export function peutPartagerFichier(file: File, env: PartageFichierEnv): boolean {
+  if (!env.share || !env.canShare) return false;
+  try {
+    return env.canShare({ files: [file] });
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Menu de partage du téléphone avec le fichier joint. iPhone : à appeler DANS le clic,
+ * sans `await` avant (le fichier doit déjà être prêt). « echec » : l'appelant télécharge.
+ */
+export async function partagerFichier(file: File, title: string, env: PartageFichierEnv): Promise<"partage" | "annule" | "echec"> {
+  if (!peutPartagerFichier(file, env)) return "echec";
+  try {
+    await env.share!({ files: [file], title });
+    return "partage";
+  } catch (e) {
+    return estAnnulation(e) ? "annule" : "echec";
+  }
+}
+
+/** Partage de fichiers du navigateur (absent : undefined). */
+export function envFichierNavigateur(): PartageFichierEnv {
+  const nav = typeof navigator !== "undefined" ? navigator : undefined;
+  return {
+    canShare: nav && typeof nav.canShare === "function" ? (d) => nav.canShare(d) : undefined,
+    share: nav && typeof nav.share === "function" ? (d) => nav.share(d) : undefined,
+  };
+}

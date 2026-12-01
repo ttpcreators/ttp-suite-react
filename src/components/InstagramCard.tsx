@@ -2,12 +2,13 @@ import { EMPTY, fmtAgoSince } from "@/lib/dates";
 import { useState } from "react";
 import { Spin } from "@/components/ui/loader";
 import { Copy, ExternalLink, Link2, RefreshCw, Unlink } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { cn, titleCase } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
 import { fmtCompact } from "@/lib/timeSeries";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { actionAgence, essaisRates, etatConnexion, fmtAgo, fmtEr, fmtPerWeek, followersDelta, igConnect, igDisconnect, igLien, igRefresh, igWhyText, lireRaison, RAISON_AGENCE, useIgConnexions, type IgCreator, type IgSplit } from "@/lib/instagram";
 import { useIsFounder } from "@/lib/useFounder";
+import { IgStatsExportButton } from "@/components/IgStatsExportButton";
 
 const jour = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "—");
 
@@ -149,6 +150,8 @@ export function InstagramCard({ creatorId, name, ig, onChange, className }: {
               </div>
             )}
             {ins && <div className="mt-2 text-[10px] text-faint">Reportées dans son media kit (vues, âge, villes, pays) · {fmtAgo(ins.at)}</div>}
+            {/* Preuve pour une marque : fondateurs et membres (aucun montant dans le document). */}
+            <IgStatsExportButton name={titleCase(name)} ig={ig} />
           </>
         ) : (
           <>
