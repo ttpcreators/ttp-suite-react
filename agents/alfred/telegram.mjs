@@ -1473,7 +1473,7 @@ export function ligneEvenement(e) {
 /** Une demande écrite dans l'app (« Demander à Alfred »), rangée comme un message de Marc. */
 export function messageDemande(d) {
   const deMarc = /^marc/i.test(String(d.auteur ?? ""));
-  const qui = deMarc ? "(demande écrite dans l'app)" : `(demande écrite dans l'app par ${d.auteur ?? "un membre de l'équipe"} : l'associé de Marc ; rien ne part sans le « oui » de Marc)`;
+  const qui = deMarc ? (/^siri$/i.test(String(d.contexte ?? "")) ? "(demande dictée à Siri)" : "(demande écrite dans l'app)") : `(demande écrite dans l'app par ${d.auteur ?? "un membre de l'équipe"} : l'associé de Marc ; rien ne part sans le « oui » de Marc)`;
   const ou = [d.contexte, d.lien ? `Ouvrir dans l'app : https://app.ttpcreators.pro${String(d.lien).startsWith("/") ? "" : "/"}${d.lien}` : ""].filter(Boolean).join(" · ");
   return `${qui}${ou ? ` [${ou}]` : ""}\n${String(d.texte ?? "").trim()}`;
 }

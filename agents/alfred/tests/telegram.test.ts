@@ -466,6 +466,7 @@ describe("raccourcis des créateurs", () => {
     it("range une demande de l'app comme un message, en disant qui l'a écrite", () => {
       expect(messageDemande({ texte: "Relance Nova", auteur: "Marc", contexte: "Collab Nova × Léna" })).toBe("(demande écrite dans l'app) [Collab Nova × Léna]\nRelance Nova");
       expect(messageDemande({ texte: "Relance Nova", auteur: "Gianni" })).toContain("par Gianni");
+      expect(messageDemande({ texte: "Relance Nova", auteur: "Marc (Siri)", contexte: "Siri" })).toBe("(demande dictée à Siri) [Siri]\nRelance Nova");
       expect(messageDemande({ texte: "Relance Nova", auteur: "Gianni" })).toContain("rien ne part sans le « oui » de Marc");
     });
 
