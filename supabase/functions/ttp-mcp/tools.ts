@@ -913,6 +913,18 @@ const aValider: Tool = {
   },
 };
 
+/** L'id complet d'une proposition encore ouverte, à partir de l'id ou de ses 8 premiers caractères au moins. */
+async function idProposition(sb: SupabaseClient, brut: string): Promise<{ id: string } | { erreur: string }> {
+  const x = brut.trim().toLowerCase().replace(/^proposition\s+/, "");
+  if (/^[0-9a-f-]{36}$/.test(x)) return { id: x };
+  if (!/^[0-9a-f]{8,35}$/.test(x.replace(/-/g, ""))) return { erreur: `Id de proposition invalide : « ${brut} ». Prends l'id exact (36 caractères) dans a_valider, ligne « [proposition …] ».` };
+  const { data, error } = await sb.schema("agent").from("actions").select("id").in("statut", ["a_valider", "valide"]).limit(300);
+  if (error) return { erreur: `Propositions illisibles : ${error.message}` };
+  const ids = ((data as { id: string }[] | null) ?? []).map((r) => String(r.id)).filter((i) => i.startsWith(x));
+  if (ids.length === 1) return { id: ids[0] };
+  return { erreur: ids.length ? `« ${brut} » désigne ${ids.length} propositions : donne l'id complet (a_valider).` : `Aucune proposition ouverte ne commence par « ${brut} » : déjà traitée, ou id faux. Vérifie avec a_valider.` };
+}
+
 const ecarterProposition: Tool = {
   name: "ecarter_proposition",
   title: "Écarter une proposition d'agent",
@@ -921,9 +933,12 @@ const ecarterProposition: Tool = {
   write: true,
   founder: true,
   run: async (sb, _c, a) => {
-    const id = str(a.proposition, 40);
-    if (!/^[0-9a-f-]{36}$/i.test(id)) return fail("Id de proposition invalide.");
     const db = sb.schema("agent");
+    // L'agent donnait souvent les 8 premiers caractères de l'id (30/11 et 01/12) : un début d'id
+    // qui ne désigne qu'une proposition encore ouverte suffit.
+    const lu = await idProposition(sb, str(a.proposition, 40));
+    if ("erreur" in lu) return fail(lu.erreur);
+    const id = lu.id;
     const statut = str(a.statut) === "envoye" ? "envoye" : "ecarte";
     const { data, error } = await db.from("actions").update({ statut, traite_le: new Date().toISOString() }).eq("id", id).in("statut", ["a_valider", "valide"]).select("type, cible");
     if (error) return fail(`Proposition non mise à jour : ${error.message}`);

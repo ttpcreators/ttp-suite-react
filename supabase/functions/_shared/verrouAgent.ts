@@ -444,6 +444,10 @@ export function refusInterdit(nom: string, raison: string): string {
 }
 
 /** Ligne ajoutée aux refus quand la connexion a un valideur (seule sa validation compte). */
+/** Ajouté à chaque refus : l'agent réessayait le même envoi bloqué (3 fois le même brouillon, 30/11). */
+export const NE_PAS_REESSAYER =
+  "Ne réessaie pas cet appel avant la validation : il sera refusé de la même façon. Une seule proposition suffit : regarde a_valider avant d'en déposer une autre, puis passe à la suite.";
+
 export function noteValideur(nom: string | null | undefined): string | null {
   return nom ? `Pour cette connexion, seule une validation de ${nom} compte.` : null;
 }
@@ -461,6 +465,7 @@ export function refusBrouillons(nom: string, manquants: { id: string; pourquoi: 
     `${ENTETE} ${nom} demande que chaque brouillon soit validé dans l'app, par ${qui}.`,
     ...manquants.map((m) => `- ${m.id} : ${m.pourquoi}`),
     `Pour chacun : proposer_action (type brouillon_mail, un seul brouillon par proposition : paramètres brouillon et boite, ou « brouillon <id> · boîte <boîte> » dans contexte ; le serveur lit lui même le brouillon et le montre tel quel), ${qui} le valide dans la page Agents, puis tu l'envoies sans le modifier. Un « oui » sur Telegram ne suffit pas pour ce connecteur.`,
+    NE_PAS_REESSAYER,
     ...(note ? [note] : []),
   ].join("\n");
 }
@@ -473,6 +478,7 @@ export function refusOutil(nom: string, a: Args, valideur: string | null = null)
     `${ENTETE} ${nom} demande une validation dans l'app pour cet appel précis, par ${qui}.`,
     `Dépose-le avec proposer_action : type « alerte », outil = { "nom": "${nom}", "arguments": ${canonique(a)} }, et en contenu pourquoi (avec la preuve).`,
     `Quand ${qui} l'a validé dans la page Agents, tu rappelles l'outil avec exactement les mêmes arguments, une seule fois (la validation sert à cet appel, même s'il échoue : reproposer alors). Un « oui » sur Telegram ne suffit pas pour ce connecteur.`,
+    NE_PAS_REESSAYER,
     ...(note ? [note] : []),
   ].join("\n");
 }
