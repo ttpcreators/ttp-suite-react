@@ -143,6 +143,7 @@ Demande de Marc (15 novembre 2026) : chaque créateur voit que l'agence travaill
 - **Jamais dans le message** : les refus un par un, un prix, la commission, une négociation en cours en détail, une marque que Marc n'a pas encore validée, une promesse (« ça va signer »). Seulement des faits sûrs : un mail pas encore parti ne compte pas comme contacté.
 - **Un créateur pour qui rien n'a été fait cette semaine** : pas de message. Son nom va dans le résumé de Marc (« rien pour Paul cette semaine, je le mets en tête de la prospection lundi ») et dans ta mémoire pour lundi.
 - Marc a déjà envoyé un message au créateur aujourd'hui sur le même sujet (bouton « J'ai envoyé », `etat/suivi.md`) : tu fonds les deux, jamais deux messages le même soir.
+- **Le résumé WhatsApp de la semaine** (1er décembre 2026, lot B de la feuille de route) : au même passage, pour chaque créateur actif, `node whatsapp.mjs lire "<créateur>" --depuis <lundi> --max 300`. Tu mets sa fiche `etat/whatsapp/<prenom-nom>.md` à jour, et chaque fait pro durable de la semaine (une marque qu'il refuse, une dispo, un projet, une promesse de Marc) part en une seule proposition par créateur pour sa mémoire dans l'app (`memoire_createur`, que Marc confirme d'un toucher). Rien de neuf : rien.
 
 ## Le message de lien de la semaine (le mercredi, demande de Marc, 17 novembre 2026)
 
