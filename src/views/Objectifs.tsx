@@ -29,6 +29,7 @@ import {
 import { cn } from "@/lib/utils";
 import ObjectivesTrend from "./charts/ObjectivesTrend";
 import { MondayBoard } from "@/components/monday-board";
+import { ResultatsCommerciaux } from "@/components/resultats-commerciaux";
 
 /** Un objectif du mois : intitulé, CA réalisé, cible, progression (%) et ton. */
 type Objective = {
@@ -399,6 +400,7 @@ export function Objectifs() {
         </div>
       </PageHeaderRow>
 
+      {selectedMonth === CURRENT_KEY && <ResultatsCommerciaux />}
       {selectedMonth === CURRENT_KEY && <MondayBoard />}
 
       <InlineForm
