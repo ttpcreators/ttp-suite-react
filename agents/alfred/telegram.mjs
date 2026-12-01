@@ -78,6 +78,47 @@ export function chunks(text, limit = LIMIT) {
 }
 
 /** HTML de Telegram : seuls &, < et > s'échappent. */
+/**
+ * Le texte d'un point à écouter (demande de Marc, 1er décembre 2026, lot F) : sans mise en forme,
+ * sans liens ni boutons, avec des pauses, pour la voix de l'iMac (`say`).
+ */
+export function texteParle(texte) {
+  return String(texte ?? "")
+    .split("\n")
+    .filter((l) => !/^\s*(Bouton\s*:|Ouvrir dans|Détail\s*:)/i.test(l))
+    .map((l) => l.replace(/https?:\/\/\S+/g, "").replace(/[*_`>#]/g, "").replace(/\s·\s/g, ", ").replace(/€/g, " euros").trim())
+    .filter(Boolean)
+    .map((l) => (/[.!?:]$/.test(l) ? l : `${l}.`))
+    .join("\n");
+}
+
+/** Fabrique le fichier audio (m4a) d'un texte avec la voix française de macOS. Renvoie son chemin, ou null. */
+async function enAudio(texte, nom) {
+  const base = join(tmpdir(), `alfred-${process.pid}-${Date.now()}`);
+  try {
+    const voix = process.env.ALFRED_VOIX || "Thomas";
+    await promisify(execFile)("say", ["-v", voix, "-r", "185", "-o", `${base}.aiff`, texteParle(texte)], { timeout: 120000 });
+    await promisify(execFile)("afconvert", ["-f", "m4af", "-d", "aac", `${base}.aiff`, `${base}.m4a`], { timeout: 120000 });
+    rmSync(`${base}.aiff`, { force: true });
+    return existsSync(`${base}.m4a`) ? `${base}.m4a` : null;
+  } catch (e) {
+    console.error(`${new Date().toISOString()} audio ${nom} : ${e.message}`);
+    rmSync(`${base}.aiff`, { force: true });
+    return null;
+  }
+}
+
+async function sendAudio(token, chatId, path, titre) {
+  const form = new FormData();
+  form.append("chat_id", String(chatId));
+  form.append("title", titre);
+  form.append("performer", "Alfred");
+  form.append("disable_notification", "true");
+  form.append("audio", new Blob([readFileSync(path)]), `${titre}.m4a`);
+  const res = await fetch(`https://api.telegram.org/bot${token}/sendAudio`, { method: "POST", body: form }).then((r) => r.json());
+  if (!res.ok) throw new Error(`Telegram a refusé l'audio : ${res.description ?? "erreur inconnue"}`);
+}
+
 export const escapeHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** Un lien seul sur sa ligne (« Ouvrir dans Spark : https://… ») : devient un bouton. */
@@ -1195,6 +1236,25 @@ async function envoyerFichiers({ token, chatId, here, dir, names, fil, supprimer
     // Pont WhatsApp installé (ALFRED_WA_ENVOI=1 dans config.env) : le texte est gardé tel que Marc
     // le voit, et son bouton « Envoyer » le fait partir après confirmation (whatsapp.mjs envoyer).
     // « Sujet : … » (ligne retirée du message) : le message répond au précédent du même dossier.
+    // Un « -audio.txt » : le point à écouter, lu par la voix de l'iMac (lot F, 1er décembre 2026).
+    // Sans voix ou sans conversion, le texte part comme un message normal.
+    if (name.endsWith("-audio.txt")) {
+      const parle = readFileSync(chemin, "utf8");
+      const audio = await enAudio(parle, name);
+      try {
+        if (audio) {
+          await sendAudio(token, chatId, audio, `Point du ${new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}`);
+          appendFileSync(fil, `\n### ${stamp()} · Alfred\n(audio envoyé : ${name})\n`);
+          n++;
+          if (supprimer) rmSync(chemin, { force: true });
+          continue;
+        }
+      } catch (e) {
+        console.error(`${new Date().toISOString()} ${name} : ${e.message}`);
+      } finally {
+        if (audio) rmSync(audio, { force: true });
+      }
+    }
     const { sujet, texte: brut } = name.endsWith(".txt") ? extraireSujet(readFileSync(chemin, "utf8")) : { sujet: null, texte: "" };
     const cle = sujet ? cleSujet(sujet) : "";
     let garde = waActif ? aEnvoyerWhatsApp(name, brut) : null;

@@ -22,6 +22,7 @@ import { AlfredStatut, DemanderAlfred, ReglagesAlfredCarte, useAlfred } from "@/
 import { assignFigurines, figurineSrc, type AgentFigurine } from "@/lib/agentAvatars";
 import { mergeAppStateKey, useAppState as useAgentAppState } from "@/lib/appState";
 import { AValiderFile } from "@/components/a-valider-file";
+import { FiabiliteAlfred } from "@/components/fiabilite-alfred";
 import { avanceCollabOf, gesteValider, statutApresValidation, texteModifie, typeAffiche } from "@/lib/aValider";
 import { avancerCollabDepuisFile, noterModification } from "@/lib/aValiderDb";
 import { lireConnexionsClaude } from "@/lib/connexionsClaudeDb";
@@ -686,6 +687,10 @@ export function AgentView() {
               La configuration des agents n'est pas encore activée : une mise à jour est en attente.
             </div>
           ) : overview}
+      {/* La fiabilité d'Alfred : refus du serveur, erreurs qui reviennent, permis à points */}
+      <Section icon={TriangleAlert} title="Fiabilité d'Alfred" collapsible defaultOpen={false}>
+        <FiabiliteAlfred />
+      </Section>
       {/* 1) Le cockpit du jour */}
       <Section icon={Gauge} title="Cockpit du jour">
         {dernierCockpit ? (

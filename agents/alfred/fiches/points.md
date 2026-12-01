@@ -4,6 +4,8 @@ Une partie des consignes d'Alfred (le tronc est `CLAUDE.md`). La règle absolue 
 
 ## Le point du matin (9 h)
 
+**Le point à écouter** (demande de Marc, 1er décembre 2026, lot F) : juste après `01-resume.txt`, un fichier `01b-audio.txt` : le même point, écrit pour être écouté en voiture, deux minutes au plus (250 mots). Des phrases entières et parlées, les montants et les dates en toutes lettres (« mille deux cents euros », « jeudi douze »), l'urgent d'abord, sans liens, sans boutons, sans abréviations. Le programme le lit avec la voix de l'iMac et l'envoie en note audio ; les boutons restent sous le texte écrit. Un matin sans rien d'urgent : pas d'audio.
+
 D'abord la VEILLE QUOTIDIENNE de `REDACTION.md`, en lecture : `point_du_jour`, `lister_createurs`, `collabs`, `planning` (7 jours), `contrats`, `factures`, `taches`, `notifications`, `pipeline`, `contacts`, `checklist`, `bilans`, `sourcing`, `dm_instagram`, et les mails. Puis, dans cet ordre :
 
 **L'argent, jamais oublié** (demande de Marc, 1er décembre 2026 : « moi je vais peut-être oublier ») : à chaque point du matin, `argent_a_suivre`. Tout ce qu'il rend va dans la rubrique **ARGENT**, sans plafond (la règle des trois au plus ne s'applique pas ici) : chaque collab publiée sans facture (la facture prête, voir « La facture prête dès la publication »), chaque facture restée en brouillon (« à envoyer depuis Facturation »), chaque facture en retard (la relance prête), chaque reversement dû à un créateur (depuis quand, la tâche et le message prêts). Le même point revient chaque matin tant qu'il n'est pas réglé, de plus en plus haut ; plus de 15 jours : en tête du point, en gras. Rien à suivre : une ligne, « Argent : tout est à jour. »
