@@ -24,12 +24,14 @@ export type MailBoxName = "partnerships" | "talent";
 export type DeepLink =
   | { open: "mails"; thread?: string; box?: MailBoxName }
   | { open: "cs-mails"; thread?: string }
-  | { open: "view"; view: string; item?: string }
+  | { open: "view"; view: string; item?: string; chercher?: string }
   | { open: "cs-tab"; tab: string; item?: string };
 
 const THREAD_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const PAGE_RE = /^[a-z][a-z-]{1,24}$/;
-const PARAMS = ["open", "thread", "box", "view", "tab", "item"];
+const PARAMS = ["open", "thread", "box", "view", "tab", "item", "chercher"];
+/** Une marque à chercher dans « Trouver des contacts » (lien d'Alfred, 1er décembre 2026) : lettres, chiffres, espaces, . & ' -. */
+const CHERCHER_RE = /^[\p{L}\d][\p{L}\d .&'’-]{0,59}$/u;
 
 /** Lit un lien (adresse complète, chemin ou simple « ?… »). null si ce n'en est pas un. */
 export function parseDeepLink(input: string): DeepLink | null {
@@ -54,7 +56,9 @@ export function parseDeepLink(input: string): DeepLink | null {
   const item = THREAD_RE.test(it) ? it : undefined;
   if (open === "view") {
     const view = q.get("view") ?? "";
-    return PAGE_RE.test(view) ? { open, view, ...(item ? { item } : {}) } : null;
+    const c = (q.get("chercher") ?? "").trim();
+    const chercher = view === "contacts" && CHERCHER_RE.test(c) ? c : undefined;
+    return PAGE_RE.test(view) ? { open, view, ...(item ? { item } : {}), ...(chercher ? { chercher } : {}) } : null;
   }
   if (open === "cs-tab") {
     const tab = q.get("tab") ?? "";

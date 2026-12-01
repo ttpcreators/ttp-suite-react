@@ -40,3 +40,13 @@ describe("lien de fiche créateur", () => {
     );
   });
 });
+
+describe("lien vers « Trouver des contacts » (marque proposée par Alfred)", () => {
+  it("la marque est lue sur la page Contacts seulement, sans caractère bizarre", () => {
+    expect(parseDeepLink("/?open=view&view=contacts&chercher=Opera%20Air")).toEqual({ open: "view", view: "contacts", chercher: "Opera Air" });
+    expect(parseDeepLink("/?open=view&view=contacts&chercher=L%27Or%C3%A9al%20%26%20Co")).toEqual({ open: "view", view: "contacts", chercher: "L'Oréal & Co" });
+    expect(parseDeepLink("/?open=view&view=todo&chercher=Nova")).toEqual({ open: "view", view: "todo" });
+    expect(parseDeepLink("/?open=view&view=contacts&chercher=%3Cscript%3E")).toEqual({ open: "view", view: "contacts" });
+  });
+});
+
