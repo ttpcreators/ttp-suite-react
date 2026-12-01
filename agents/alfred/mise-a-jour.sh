@@ -18,7 +18,11 @@ info=$(curl -fsS --max-time 30 "https://api.github.com/repos/$REPO/commits?path=
 sha=$(print -r -- "$info" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const c=JSON.parse(s)[0];console.log(c.sha)}catch{}})')
 titre=$(print -r -- "$info" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s)[0].commit.message.split("\n")[0])}catch{}})')
 [[ "$sha" =~ '^[0-9a-f]{40}$' ]] || { note "réponse GitHub illisible"; exit 0; }
-[[ "$(cat "$DEST/etat/version-programme" 2>/dev/null)" == "$sha" ]] && exit 0
+# Déjà la dernière : rien à faire. Sur « /maj » de Marc (ALFRED_MAJ_DEMANDEE), il le sait.
+if [[ "$(cat "$DEST/etat/version-programme" 2>/dev/null)" == "$sha" ]]; then
+  [[ -n "$ALFRED_MAJ_DEMANDEE" ]] && (cd "$DEST" && node telegram.mjs texte "Déjà à jour : ${titre:-dernière version}." >> "$LOG" 2>&1)
+  exit 0
+fi
 
 # Téléchargement de cette version précise, dans un dossier temporaire.
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/alfred-maj.XXXXXX")
@@ -65,7 +69,7 @@ if ALFRED_MAJ=1 zsh "$SRC/installer.sh" >> "$LOG" 2>&1; then
   (cd "$DEST" && node telegram.mjs raccourcis >> "$LOG" 2>&1)
   (cd "$DEST" && node telegram.mjs clavier >> "$LOG" 2>&1)
   note "installé : $sha · $titre"
-  (cd "$DEST" && node telegram.mjs texte "Je me suis mis à jour tout seul. Nouveauté : ${titre:-version du $(date '+%d/%m')}." >> "$LOG" 2>&1)
+  (cd "$DEST" && node telegram.mjs texte "${ALFRED_MAJ_DEMANDEE:+✅ }Mis à jour. Nouveauté : ${titre:-version du $(date '+%d/%m')}." >> "$LOG" 2>&1)
 else
   note "installation ratée ($sha)"
   (cd "$DEST" && node telegram.mjs texte "Ma mise à jour automatique a échoué cette nuit. Rien n'est cassé, je tourne sur l'ancienne version. Détail dans etat/mises-a-jour.log sur l'iMac." >> "$LOG" 2>&1)
