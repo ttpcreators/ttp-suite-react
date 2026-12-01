@@ -253,3 +253,31 @@ export function derniereFacture(x: {
   const amount = parseAmount(inv.amount);
   return { inv, brand, part: amount > 0 ? netShare(amount, x.ratePct) : null };
 }
+
+// ── « Encaissé pour toi » (Mes informations › Statistiques) ─────────────────
+/*
+ * Ce que les marques ont payé POUR le créateur, commission déduite : la part nette des
+ * factures payées, exactement comme le « dû » de la page Gains (realGains) et « Ta part » de
+ * la dernière facture. Avant, la vignette « CA encaissé HT » montrait le brut facturé à la
+ * marque, seul chiffre brut de l'espace. Sans creator-report (pas encore lu, ou en échec) :
+ * le taux de sa fiche sur les factures qu'il lit. Une facture annulée, ou sans reversement
+ * (commission, la marque paie le créateur : `noPayout`), ne compte pas.
+ */
+export function encaissePourToi(x: {
+  invoices: readonly GainInvoice[];
+  ratePct: number;
+  money?: { invoices: readonly ReportInvoice[]; details: Record<string, ReportDetail>; noPayout?: readonly string[] } | null;
+}): number {
+  if (x.money) {
+    const skip = new Set(x.money.noPayout ?? []);
+    let s = 0;
+    for (const inv of x.money.invoices) {
+      if (inv.status !== "payee" || skip.has(inv.id)) continue;
+      s += invoiceNet(inv, x.money.details, x.ratePct);
+    }
+    return cents(s);
+  }
+  let s = 0;
+  for (const inv of x.invoices) if (inv.status === "payee") s += netShare(parseAmount(inv.amount), x.ratePct);
+  return cents(s);
+}

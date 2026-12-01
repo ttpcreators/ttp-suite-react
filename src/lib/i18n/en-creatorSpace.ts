@@ -219,7 +219,7 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Engagement": "Engagement",
   "Dernière mesure de ton agence": "Latest measurement from your agency",
   "CA encaissé": "Revenue received",
-  "CA encaissé HT": "Revenue received (excl. VAT)",
+  "Encaissé pour toi": "Received for you",
   "Net, commission déduite": "Net, after commission",
   "{n} brief": "{n} brief",
   "{n} briefs": "{n} briefs",
@@ -276,7 +276,7 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Naissance": "Date of birth",
   "Statistiques": "Statistics",
   "Portée": "Reach",
-  "Le CA est calculé automatiquement depuis tes factures payées.": "Revenue is calculated automatically from your paid invoices.",
+  "« Encaissé pour toi » se calcule tout seul depuis tes factures payées, commission déduite.": "“Received for you” is calculated automatically from your paid invoices, after commission.",
   "Coordonnées": "Contact details",
   "Engagement par plateforme": "Engagement by platform",
   "Engagement global · {er}": "Overall engagement · {er}",
@@ -810,4 +810,8 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Paiements et messages": "Payments and messages",
   "Notifications activées ✓": "Notifications on ✓",
   "Notifications bloquées. Autorise-les dans les réglages de ton téléphone.": "Notifications are blocked. Allow them in your phone's settings.",
+  // Envoi interrompu par la fermeture de l'app (src/lib/envoiInterrompu.ts)
+  "Envoi interrompu : {file}": "Upload interrupted: {file}",
+  "Choisis à nouveau ce fichier : l'envoi reprend là où il s'était arrêté.": "Choose this file again: the upload picks up where it stopped.",
+  "Ce n'est pas le même fichier : l'envoi repart du début.": "This isn't the same file: the upload starts over.",
 };

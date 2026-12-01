@@ -56,6 +56,8 @@ describe("prochaine étape du créateur", () => {
     expect(steps.map((x) => x.id)).toEqual(["event:e1", "todo:t1"]);
     expect(steps[0].detailVars.time).toBe("14:00");
     expect(steps[0].days).toBe(1);
+    // Toucher l'étape ouvre CE rendez-vous dans le Planning.
+    expect(steps[0].target).toEqual({ tab: "planning", eventId: "e1" });
   });
 
   it("les rendez-vous passés ou lointains et les tâches faites sont ignorés", () => {

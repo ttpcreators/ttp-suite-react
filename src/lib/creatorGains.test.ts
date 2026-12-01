@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { derniereFacture, gainsSummary, invoiceNet, invoiceTone, partyBrand, realGains, type GainInvoice } from "./creatorGains";
+import { derniereFacture, encaissePourToi, gainsSummary, invoiceNet, invoiceTone, partyBrand, realGains, type GainInvoice } from "./creatorGains";
 
 const NOW = new Date(2026, 9, 20, 9, 30);
 const inv = (over: Partial<GainInvoice>): GainInvoice => ({ ref: "F1", party: "JNPR", amount: "100", date: null, status: "attente", ...over });
@@ -205,5 +205,36 @@ describe("« Dernière facture » de l'Accueil (facture de l'agence à la marque
 
   it("aucune facture : rien", () => {
     expect(derniereFacture({ invoices: [], creatorName: "Léa", ratePct: 20 })).toBeNull();
+  });
+});
+
+describe("encaissePourToi (vignette « Encaissé pour toi »)", () => {
+  const payee = (over: Partial<GainInvoice> = {}): GainInvoice => inv({ status: "payee", amount: "1000", ...over });
+
+  it("part nette des factures payées (taux de sa fiche), pas le brut facturé à la marque", () => {
+    const v = encaissePourToi({ invoices: [payee(), payee({ ref: "F2", amount: "500" }), inv({ status: "attente", amount: "900" })], ratePct: 20 });
+    expect(v).toBe(1200);
+  });
+
+  it("ignore les annulées et les brouillons", () => {
+    expect(encaissePourToi({ invoices: [payee({ status: "annulee" }), payee({ status: "brouillon" })], ratePct: 20 })).toBe(0);
+  });
+
+  it("avec creator-report : même calcul que la page Gains (détail exact, sans les factures sans reversement)", () => {
+    const money = {
+      invoices: [
+        { id: "a", ref: "F1", party: "M", amount: "1000", date: null, status: "payee" },
+        { id: "b", ref: "F2", party: "M", amount: "1000", date: null, status: "payee" },
+        { id: "c", ref: "F3", party: "M", amount: "1000", date: null, status: "attente" },
+        { id: "d", ref: "F4", party: "M", amount: "1000", date: null, status: "payee" },
+      ],
+      details: { b: { items: [{ id: "l1", label: "Post", qty: 1, unit: 1000 }], franchise: true, commissionRate: 10 } },
+      noPayout: ["d"],
+    };
+    const v = encaissePourToi({ invoices: [], ratePct: 20, money });
+    expect(v).toBe(800 + 900);
+    // Identique au « dû » de realGains (versé + en cours, sans virement).
+    const r = realGains(money.invoices, money.details, [], 20, NOW, new Set(money.noPayout));
+    expect(v).toBe(r.owed);
   });
 });

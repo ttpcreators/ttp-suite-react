@@ -41,7 +41,8 @@ export type NextStepKind = "deliverable" | "validate" | "script" | "event" | "to
 export type NextStepTarget =
   | { tab: "missions"; briefId?: string; collabId?: string }
   | { tab: "todo"; todoId: string }
-  | { tab: "planning" }
+  /** `eventId` : le rendez-vous à ouvrir dans le Planning (src/lib/agendaFocus.ts). */
+  | { tab: "planning"; eventId?: string }
   | { tab: "gains"; collabId?: string }
   | { tab: "stats" };
 
@@ -221,7 +222,7 @@ export function creatorSteps(input: NextStepInput): NextStep[] {
       // Sans titre : la clé « Rendez-vous » elle-même, pour qu'elle soit traduite.
       id: `event:${e.id}`, kind: "event", ...(e.title?.trim() ? { title: "{text}", vars: { text: e.title.trim() } } : { title: "Rendez-vous", vars: {} }),
       detail: time ? "Rendez-vous à {time}" : "Rendez-vous", detailVars: time ? { time } : {},
-      due: iso, days, bucket: days <= 1 ? 1 : 4, target: { tab: "planning" },
+      due: iso, days, bucket: days <= 1 ? 1 : 4, target: { tab: "planning", eventId: e.id },
     });
   }
 

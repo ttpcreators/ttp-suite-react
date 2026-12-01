@@ -155,6 +155,9 @@ export type OptionsTus = {
   onAvance?: (octets: number) => void;
   /** Un essai va être refait après `delai` ms (pour afficher « nouvel essai… »). */
   onReessai?: (essai: number, delai: number) => void;
+  /** Un envoi vient d'être créé sur le serveur (au départ, ou recréé après sa perte) : son
+   *  adresse, gardée sur l'appareil pour reprendre après une fermeture de l'app (envoiInterrompu.ts). */
+  onUrl?: (url: string) => void;
 };
 
 export type ResultatTus =
@@ -217,6 +220,7 @@ export async function envoyerParMorceaux(o: OptionsTus): Promise<ResultatTus> {
         dejaCree = true;
         offset = 0;
         besoinPosition = false;
+        o.onUrl?.(lu);
         o.onAvance?.(0);
         continue;
       }

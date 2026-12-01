@@ -11,6 +11,7 @@ import { Tabs } from "@/components/ui/animated-tabs";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { isPhoneNow, useIsPhone } from "@/lib/iosUi";
 import { useLang, useT, type Lang } from "@/lib/i18n";
+import { curseurAgenda, rdvAOuvrir } from "@/lib/agendaFocus";
 
 type T = (fr: string, vars?: Record<string, string | number>) => string;
 
@@ -202,6 +203,8 @@ export function EventCalendar({
   navAdd = false,
   collabLinks = false,
   toolbarExtra,
+  focusId = null,
+  onFocusDone,
 }: {
   events: Ev[];
   /** Peuvent renvoyer false (ou Promise<false>) en cas d'échec : la modale reste ouverte. */
@@ -221,6 +224,10 @@ export function EventCalendar({
   collabLinks?: boolean;
   /** Contrôle ajouté en tête de la ligne des filtres (ex. choix d'une créatrice). */
   toolbarExtra?: ReactNode;
+  /** Rendez-vous à ouvrir (espace créateur : touché dans l'Accueil) : l'agenda se place sur
+   *  son mois ou sa semaine et ouvre sa fiche, puis appelle `onFocusDone`. */
+  focusId?: string | null;
+  onFocusDone?: () => void;
 }) {
   const t = useT();
   const phone = useIsPhone();
@@ -243,6 +250,18 @@ export function EventCalendar({
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false); // enregistrement / suppression en cours
+  // Ouverture sur un rendez-vous (src/lib/agendaFocus.ts) : son mois (ou sa semaine), puis sa
+  // fiche. Introuvable (supprimé entre-temps) : l'agenda s'ouvre simplement.
+  useEffect(() => {
+    if (!focusId) return;
+    const e = rdvAOuvrir(events, focusId);
+    if (e) {
+      const c = curseurAgenda(e.date, view);
+      if (c) setCursor(c);
+      openEdit(e);
+    }
+    onFocusDone?.();
+  }, [focusId]); // eslint-disable-line react-hooks/exhaustive-deps
   // Filtres de catégorie (événements / briefs / to-do) — actifs par défaut.
   const [kinds, setKinds] = useState<Record<Kind, boolean>>({ event: true, brief: true, todo: true, facture: true, post: true, contrat: true, exclu: true, anniv: true });
 

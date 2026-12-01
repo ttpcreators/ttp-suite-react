@@ -1,4 +1,5 @@
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback, type ComponentType, type MouseEvent as ReactMouseEvent } from "react";
+import { oublierEnvoi } from "@/lib/envoiInterrompu";
 import { lazyImport } from "@/lib/appUpdate";
 import { PageActiveContext } from "@/lib/useLive";
 import { SIGNATURE_KEY, setCurrentSignature, validSig } from "@/lib/agencySignature";
@@ -606,7 +607,10 @@ export default function App() {
       hadSession ||= !!data.session;
       // Personne de connecté (hors simple panne de réseau, qui garde la session) : la copie
       // des écrans gardée sur l'appareil part aussi (src/lib/viewCache.ts).
-      if (!data.session && !isAuthRetryableFetchError(error)) void wipeCopies();
+      if (!data.session && !isAuthRetryableFetchError(error)) {
+        void wipeCopies();
+        oublierEnvoi();
+      }
       setSession(data.session);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
@@ -615,6 +619,9 @@ export default function App() {
       // appareil partagé (agence puis créateur, fondateur puis membre). Le rechargement ne
       // vide pas ce qui est gardé sur l'appareil : la copie des écrans est effacée avant.
       if (e === "SIGNED_OUT") {
+        // Envoi de vidéo interrompu gardé sur l'appareil (src/lib/envoiInterrompu.ts) : jamais
+        // proposé au compte suivant.
+        oublierEnvoi();
         const reload = hadSession;
         void wipeCopies().finally(() => {
           if (reload) window.location.reload();
