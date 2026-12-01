@@ -420,6 +420,7 @@ commandes en base contiennent le secret des crons : ne jamais les recopier dans 
 | `verrouAgent.ts` | Verrou des agents autonomes : ce qu'un appel d'agent doit faire valider dans la page Agents (`besoinValidation`, `OUTILS_A_VALIDER`), valideur imposé par la connexion, validation et connexion relues juste avant un envoi de la file (`validationTient`, `raisonConnexionFile`) | `ttp-mcp` (`verrou.ts`, `tools.ts`, `envois.ts`) |
 | `connexionsClaude.ts` | Connexions du connecteur vues par les fondateurs (lecture de `connexions_claude()`, tri, titre) et origine d'une proposition d'agent (« Claude de Gianni », « l'agent autonome de Marc ») | `ttp-mcp` (`tools.ts` : `a_valider`), app (Paramètres › Connexions Claude, page Agents) |
 | `oauthRetour.ts` | Adresses de retour autorisées du connecteur (Claude, ChatGPT, agents en local) et destination montrée sur la page d'accord | `ttp-mcp` (`oauth.ts`), `src/connecteur/main.tsx` |
+| `cciCreateur.ts` | Le créateur concerné par un mail mis en copie cachée tout seul, sauf l'argent, la négociation et les refus (logique pure, testée) | `ttp-mcp` (`creer_brouillon_mail`) |
 | `equipeClaude.ts` | Ce que les autres membres de l'équipe ont fait par leur propre Claude (lu dans `mcp_log`), et l'anti-doublon d'équipe des brouillons (15 jours pour un nouveau mail, 2 jours dans un fil) | `ttp-mcp` (`tools.ts`) |
 | `alfredOutils.ts` | Logique des outils `objectifs`, `modeles_mails` et `ajouter_modele` | `ttp-mcp` |
 | `alfredPont.ts` | Logique du pont entre l'iMac d'Alfred et l'app | `alfred-pont`, `agent-watchdog` |
