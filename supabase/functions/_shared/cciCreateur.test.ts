@@ -48,3 +48,17 @@ describe("cciAvecCreateurs", () => {
     expect(cciAvecCreateurs({ ...base, createurs: [{ name: "Léo Test", email_pro: "leo.pro@exemple.fr" }] }).cci).toEqual(["leo.pro@exemple.fr"]);
   });
 });
+
+describe("un mail qui présente le roster ou plusieurs créateurs", () => {
+  it("personne en copie automatique", () => {
+    const r = cciAvecCreateurs({ ...base, texte: "Suite à votre échange avec Zoé, je vous présente notre roster." });
+    expect(r.cci).toEqual([]);
+    expect(r.note).toContain("plusieurs créateurs ou le roster");
+    expect(cciAvecCreateurs({ ...base, texte: "Voici nos talents sport et lifestyle." }).cci).toEqual([]);
+    expect(cciAvecCreateurs({ ...base, texte: "Zoé ou Léo pourraient vous plaire.", cites: ["Léo Test"] }).cci).toEqual([]);
+  });
+  it("un Cci mis à la main reste ; un mail sur un seul créateur garde sa copie", () => {
+    expect(cciAvecCreateurs({ ...base, cci: ["zoe.createur@exemple.fr"], texte: "Notre roster complet." }).cci).toEqual(["zoe.createur@exemple.fr"]);
+    expect(cciAvecCreateurs({ ...base, texte: "Je vous propose Zoé pour votre lancement.", cites: ["Zoé Test"] }).cci).toEqual(["zoe.createur@exemple.fr"]);
+  });
+});

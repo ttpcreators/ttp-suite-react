@@ -59,7 +59,7 @@ import { CREE_PAR_CLAUDE, preparerBrouillonPost } from "../_shared/igDraft.ts";
 import { appliquerChiffres } from "../_shared/mediakitChiffres.ts";
 import { appelsCorrection, controlerKit, createursDuMail, piecesKit, texteControle, type FicheRoster, type Mesure } from "../_shared/mediakitControle.ts";
 import { cciAvecCreateurs } from "../_shared/cciCreateur.ts";
-import { createursDestinataires, refusMailCreateur } from "../_shared/mailCreateur.ts";
+import { autresCites, createursDestinataires, refusMailCreateur } from "../_shared/mailCreateur.ts";
 import { OUTILS_LUS, texteFaitSeul, type LigneLog } from "../_shared/faitSeul.ts";
 import { ENTETE_KIT, verifierKitsDuMail } from "./kitGarde.ts";
 import { tacheEnDouble, type TacheOuverte } from "../_shared/todoDoublon.ts";
@@ -2189,6 +2189,7 @@ const brouillonMail: Tool = {
     const copie = cciAvecCreateurs({
       createurs: concernes, cci, a: adressesDe(to), objet: str(a.objet, 300), texte: str(a.message, 20000),
       boite: box, alias, sansCreateur: a.sans_createur === true,
+      cites: autresCites(`${str(a.objet, 300)}\n${str(a.message, 20000)}`, roster.map((c) => c.name), []),
     });
     const cciMail = copie.cci;
     try {

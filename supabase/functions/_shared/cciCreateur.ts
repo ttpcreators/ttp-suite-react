@@ -30,6 +30,18 @@ const ARGENT = [
 ];
 const REFUS = mot("malheureusement|refus\\p{L}*|d[ée]clin\\p{L}*|pas retenu\\p{L}*|pas donner suite|ne donnerons pas suite|pas de suite favorable");
 
+// Un mail qui présente l'agence ou plusieurs créateurs (« notre roster », « nos talents ») ne
+// concerne plus un créateur en particulier (demande de Marc, 1er décembre 2026 : un contact
+// trouvé grâce à la demande reçue par Léa, à qui il propose tout le roster : Léa n'a pas à le voir).
+const ROSTER = mot(
+  "(notre|le|tout le) roster|nos (cr[ée]ateur(rice)?s|cr[ée]atrices|talents|profils|influenceu(r|se)s|athl[eè]tes|sportifs)|nos media ?kits|(plusieurs|d'autres|autres) (cr[ée]ateur(rice)?s|cr[ée]atrices|talents|profils)|(s[ée]lection|catalogue) de (cr[ée]ateur(rice)?s|talents|profils)|l'agence et (ses|nos) talents",
+);
+
+/** Le mail parle du roster ou de plusieurs créateurs : personne n'est mis en copie automatiquement. */
+export function sujetRoster(objet: string, texte: string, cites: string[] = []): boolean {
+  return new Set(cites).size >= 2 || ROSTER.test(`${objet}\n${texte}`);
+}
+
 /** Ce mail parle d'argent, de négociation ou annonce un refus : le créateur n'est pas ajouté. */
 export function sujetReserve(objet: string, texte: string): "argent" | "refus" | null {
   const t = `${objet}\n${texte}`;
@@ -56,6 +68,8 @@ export function cciAvecCreateurs(o: {
   /** Envoi au nom d'un créateur (`envoyer_en_tant_que`). */
   alias?: string;
   sansCreateur?: boolean;
+  /** Les créateurs du roster cités dans le mail (nom complet ou prénom unique). */
+  cites?: string[];
 }): CciAuto {
   const cci = [...o.cci];
   const sans = (note = ""): CciAuto => ({ cci, ajoutes: [], note });
@@ -63,6 +77,10 @@ export function cciAvecCreateurs(o: {
   const noms = o.createurs.map((c) => c.name).join(", ");
   if (o.sansCreateur) return sans(`\nCopie cachée : ${noms} pas mis en copie (sans_createur).`);
   if (String(o.boite).includes("@") || mail(o.alias)) return sans();
+  if (sujetRoster(o.objet, o.texte, [...o.createurs.map((c) => c.name), ...(o.cites ?? [])])) {
+    const manuels = o.createurs.filter((c) => [mail(c.email), mail(c.email_pro)].some((x) => x && o.cci.map(mail).includes(x)));
+    return manuels.length === o.createurs.length ? sans() : sans(`\nCopie cachée : personne en copie automatique, le mail présente plusieurs créateurs ou le roster (${noms} ne le reçoit pas).`);
+  }
   const reserve = sujetReserve(o.objet, o.texte);
   const deja = new Set([...o.a, ...(o.cc ?? []), ...o.cci].map(mail));
   const ajoutes: string[] = [];
