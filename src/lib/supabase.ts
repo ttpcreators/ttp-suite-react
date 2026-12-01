@@ -58,7 +58,45 @@ export function setRemember(remember: boolean): void {
   }
 }
 
+/** Refus de la base (réponse ≥ 400 de /rest/v1/), lu par le journal des bugs (`errorReport.ts`). */
+export type DbFailureInfo = { status: number; url: string; method: string; body: unknown };
+let onDbFailure: ((f: DbFailureInfo) => void) | null = null;
+/** Branché une fois au démarrage par `installGlobalErrorReporting` (pas d'import circulaire). */
+export function watchDbFailures(fn: (f: DbFailureInfo) => void): void {
+  onDbFailure = fn;
+}
+
+/**
+ * La base ne lève jamais d'exception dans l'app (supabase-js renvoie `{ error }`) : sans ce
+ * relais, un refus du code (colonne inconnue, valeur refusée…) finissait en toast, jamais au
+ * journal. On lit une copie de la réponse, sans retarder ni modifier celle de l'app.
+ */
+const watchedFetch: typeof fetch = async (input, init) => {
+  const res = await fetch(input, init);
+  const cb = onDbFailure;
+  if (cb && res.status >= 400) {
+    try {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.includes("/rest/v1/")) {
+        const method = init?.method ?? (typeof input === "object" && "method" in input ? input.method : "GET");
+        const report = (body: unknown) => {
+          try {
+            cb({ status: res.status, url, method, body });
+          } catch {
+            /* le journal ne doit jamais casser une requête */
+          }
+        };
+        void res.clone().json().then(report, () => report(null));
+      }
+    } catch {
+      /* idem */
+    }
+  }
+  return res;
+};
+
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
+  global: { fetch: watchedFetch },
   auth: {
     persistSession: true,
     autoRefreshToken: true,

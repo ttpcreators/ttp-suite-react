@@ -1,13 +1,23 @@
-import { supabase } from "@/lib/supabase";
+import { supabase, watchDbFailures } from "@/lib/supabase";
+import { dbBugMessage, reportRole, testMessage, type ReportRole } from "@/lib/bugSignal";
 
 /*
  * Remontée des bugs (n'importe lequel) : journal `error_log` + notif push agence
  * (fonction report-error). Trois sources :
  *   - plantage d'un écran (ErrorBoundary) ;
  *   - erreur JavaScript non rattrapée (window « error ») ;
- *   - action asynchrone qui échoue sans être gérée (« unhandledrejection »).
+ *   - action asynchrone qui échoue sans être gérée (« unhandledrejection ») ;
+ *   - refus de la base qui trahit un bug du code (colonne inconnue, valeur refusée, panne
+ *     du serveur…), même quand l'écran l'a rattrapé en toast (règles : bugSignal.ts).
  * Best-effort : ne lève JAMAIS, ne bloque jamais l'app.
  */
+
+// Rôle de la personne connectée (agence ou créateur), posé par App.tsx : dit dans quel
+// espace le bug est arrivé (Diagnostic, alerte Telegram).
+let role: ReportRole = "";
+export function setReportRole(r: unknown) {
+  role = reportRole(r);
+}
 
 // Anti-répétition (session) : on n'envoie pas 10× la même erreur au serveur.
 const reported = new Set<string>();
@@ -56,6 +66,7 @@ export function reportError(err: unknown, opts: { componentStack?: string; page?
           // Adresse sans « ? » ni « # » : un lien de connexion y porte ses jetons.
           url: typeof location !== "undefined" ? location.origin + location.pathname : "",
           userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "",
+          role,
         },
       })
       .catch(() => {});
@@ -74,4 +85,33 @@ export function installGlobalErrorReporting() {
   window.addEventListener("unhandledrejection", (ev) => {
     reportError(ev.reason, { source: "action" });
   });
+  watchDbFailures((f) => {
+    const message = dbBugMessage(f);
+    if (message) reportError({ message, stack: "" }, { source: "base" });
+  });
+}
+
+/**
+ * Bouton « Tester l'alerte » (Diagnostic) : envoie une erreur marquée « [test] » par le même
+ * chemin qu'un vrai bug (report-error → journal → notification et alerte Telegram), sans
+ * passer par l'anti-répétition de la session. Renvoie la réponse de la fonction, ou null.
+ */
+export async function sendTestError(): Promise<{ logged?: boolean; pushed?: number } | null> {
+  try {
+    const { data, error } = await supabase.functions.invoke("report-error", {
+      body: {
+        message: testMessage(),
+        page: "Diagnostic",
+        stack: "",
+        componentStack: "",
+        url: location.origin + location.pathname,
+        userAgent: navigator.userAgent,
+        role: role || "agency",
+      },
+    });
+    if (error) return null;
+    return (data ?? {}) as { logged?: boolean; pushed?: number };
+  } catch {
+    return null;
+  }
 }
