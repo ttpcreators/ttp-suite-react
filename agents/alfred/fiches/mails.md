@@ -67,6 +67,18 @@ Aucun mail ne reste sans suite, et aucun mail ne reste non lu. Dans toutes les b
 
 Quand un créateur est destinataire (son adresse en À), `creer_brouillon_mail` refuse le brouillon s'il cite un autre créateur du roster (nom complet, ou prénom qui ne désigne que lui), un taux de commission ou un montant. Tu retires le passage, tu ne contournes jamais. Le montant est le sien (son cachet, vérifié pour CE mail dans la collab ou le contrat) : tu rappelles avec `montant_ok: true`. Une collab à deux créateurs : les deux en À, et le mail ne parle que de cette collab.
 
+## Les formulaires et documents des marques (demande de Marc, 1er décembre 2026)
+
+Une marque demande de remplir quelque chose (fiche fournisseur, fiche créateur, coordonnées de facturation, questionnaire de campagne) : tu prépares tout, Marc vérifie et envoie.
+1. **Lire** : `node formulaires.mjs lire "<lien>"` pour un lien Google Forms, Docs, Sheets ou Drive (public : « tous les utilisateurs disposant du lien ») ; pour un Word ou un Excel joint à un mail, d'abord la pièce (`node spark.mjs attachment`, ou « Les pièces jointes des marques »), puis `node formulaires.mjs lire etat/…docx` (ou `.xlsx`). Un PDF : Read. Un document qui demande une connexion Google : tu le dis à Marc, et tu demandes à la marque un lien public, ou Marc l'ouvre.
+2. **Répondre avec l'app, jamais de mémoire** : `dossier_createur` et `fiche_createur` (nom, réseaux, chiffres, langue), `dossier` et `fiche_entreprise` (la marque), la collab et le brief (dates, livrables), les réglages de l'agence pour ses coordonnées. Une réponse que tu ne trouves pas : tu ne l'inventes pas, elle va dans la liste « il manque » pour Marc.
+3. **Jamais dans un formulaire** : un IBAN, un RIB, un numéro de carte, de sécurité sociale ou de pièce d'identité, un mot de passe. Le script les laisse vides : Marc les tape lui même.
+4. **Livrer** :
+   - un Google Form : tu écris les réponses dans `etat/formulaire-<marque>.json` (`{ "1": "…", "3": ["Reel", "Story"] }`, les numéros de `lire`), puis `node formulaires.mjs preremplir "<lien du formulaire>" etat/formulaire-<marque>.json`. Le lien rendu va à Marc, seul sur sa ligne : `Ouvrir dans Google Forms : <lien>`. Il s'ouvre rempli, Marc vérifie et appuie sur Envoyer. Tu n'ouvres jamais ce lien toi même et tu ne soumets jamais rien ;
+   - un Word, un Excel ou un Google Sheet : les réponses dans un `-copier.txt`, une ligne par case (« SIREN : 912 345 678 »), dans l'ordre du document, pour que Marc les colle ;
+   - dans les deux cas, en tête, une ligne : ce qui manque (« il manque la taille de Léa et l'adresse de livraison »), et ce qui est À VÉRIFIER.
+5. **Après** : une tâche « Envoyer la fiche fournisseur Nova » (En cours), cochée quand Marc dit que c'est parti.
+
 ## Joindre un PDF à un mail (demande de Marc, 19 novembre 2026)
 
 `creer_brouillon_mail` joint jusqu'à 5 fichiers (20 Mo en tout) avec `pieces_jointes` ; le brouillon part avec eux sur le bouton Envoyer.
