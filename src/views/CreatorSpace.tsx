@@ -113,6 +113,8 @@ import { PasswordSettings } from "@/components/password-form";
 import { NetworkConnectCard } from "@/components/network-connect-card";
 import { LangSwitch } from "@/components/lang-switch";
 import { ceMois } from "@/lib/creatorMois";
+import { avisAFaire, lireObjectifs, partSponso, SPONSO_MAX, trimestre, type Objectifs } from "@/lib/creatorPlus";
+import { readFeed } from "@/lib/igFeed";
 import { engagementsEnCours, type DroitRow, type ExcluRow } from "@/lib/creatorEngagements";
 import { IgStatsExportButton } from "@/components/IgStatsExportButton";
 import { hasPrivateStats } from "@/lib/igStatsExport";
@@ -152,6 +154,7 @@ type Creator = {
   ig?: IgCreator | null; // chiffres Instagram (ig-sync) + lien « Instagram connecté »
   tt?: TtCreator | null; // chiffres TikTok (tt-sync) + lien « TikTok connecté »
   yt?: YtCreator | null; // chiffres YouTube (yt-sync) + lien « YouTube connecté »
+  objectifs?: unknown; // objectif de revenus et avis du trimestre (sql/2026-12-01-objectifs-createur) : absent avant le SQL
 };
 type Subtask = { id: string; text: string; done: boolean };
 type Attachment = { name: string; size: string; path: string };
@@ -2713,6 +2716,36 @@ export function CreatorSpace({
   const moisToday = useMemo(() => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()), []);
   const moisGains = useMemo(() => (owed ? ceMois(owed, moisToday) : null), [owed, moisToday]);
   const engagements = useMemo(() => engagementsEnCours(myEcheances, moisToday), [myEcheances, moisToday]);
+  // Lot 6 (2026-12-01) : objectif de revenus, avis du trimestre (colonne `objectifs`, présente après le SQL),
+  // part de posts sponsorisés, et recommandation d'un créateur (tâche pour l'agence).
+  const objectifsOn = !!creator && Object.hasOwn(creator, "objectifs");
+  const objectifs = useMemo(() => lireObjectifs(creator?.objectifs), [creator?.objectifs]);
+  const saveObjectifs = async (next: Objectifs) => {
+    if (!creator) return false;
+    const ok = await dbUpdate("creators", creator.id, { objectifs: next });
+    if (ok) setCreator({ ...creator, objectifs: next });
+    else toast(t("Ça n'a pas marché. Réessaie dans un instant."));
+    return !!ok;
+  };
+  const [objDraft, setObjDraft] = useState<string | null>(null);
+  const [avisNote, setAvisNote] = useState(0);
+  const [avisTexte, setAvisTexte] = useState("");
+  const sponso = useMemo(() => partSponso(readFeed(creator?.ig?.feed)), [creator?.ig?.feed]);
+  const [recoOpen, setRecoOpen] = useState(false);
+  const [recoNom, setRecoNom] = useState("");
+  const [recoNote, setRecoNote] = useState("");
+  const recommander = async () => {
+    if (!recoNom.trim()) return toast(t("Écris son nom ou son @"));
+    const text = `Recommandation : ${recoNom.trim()}`;
+    const created = await dbInsert("todos", { text, descr: recoNote.trim(), tag: "PERSO", due: "—", creator: name, priority: "moyenne", source: "createur", done: false, sort_order: nextOrder(todos) });
+    if (!created) return toast(t("Ça n'a pas marché. Réessaie dans un instant."));
+    setTodos([created as unknown as Todo, ...todos]);
+    notifyAgency("tache", name, text);
+    toast(t("Merci ! Ton agence va le contacter ✓"));
+    setRecoOpen(false);
+    setRecoNom("");
+    setRecoNote("");
+  };
   const themeCtx = useTheme();
   // Thème clair d'office (demande de Marc, 2026-12-01). Jusqu'ici, une créatrice qui n'avait rien
   // choisi passait en « Auto » (sombre si son téléphone l'est) : une seule fois, ce « Auto » posé
@@ -3389,6 +3422,40 @@ export function CreatorSpace({
 
               {/* Carte du vendredi : ce que l'agence a fait pour lui cette semaine (du vendredi au
                   dimanche, liste filtrée par la fonction carte-vendredi). */}
+              {/* Avis du trimestre (lot 6) : une note de 1 à 5 sur l'agence, une fois par trimestre. */}
+              {objectifsOn && !preview && avisAFaire(objectifs, moisToday) && (
+                <div className="rounded-[22px] border border-border bg-surface p-5 shadow-sm">
+                  <div className="text-[16px] font-semibold text-foreground">{t("Comment ça se passe avec ton agence ?")}</div>
+                  <p className="mt-1 text-[14px] text-muted-foreground">{t("Une note de 1 à 5, une fois par trimestre. Marc la lit lui-même.")}</p>
+                  <div className="mt-3 flex gap-2" role="group" aria-label={t("Ta note")}>
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <button key={n} type="button" aria-pressed={avisNote === n} onClick={() => setAvisNote(n)} className={cn("h-11 w-11 rounded-full text-[16px] font-semibold transition-colors", avisNote >= n ? "bg-primary text-primary-foreground" : "bg-field text-muted-foreground")}>
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                  {avisNote > 0 && (
+                    <div className="mt-3 flex flex-col gap-2">
+                      <textarea value={avisTexte} onChange={(e) => setAvisTexte(e.target.value)} rows={2} placeholder={t("Ce qui va, ce qui pourrait aller mieux (facultatif)")} className="rounded-xl border border-border bg-field px-3 py-2 text-[15px] text-foreground" />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const at = new Date().toISOString();
+                          if (await saveObjectifs({ ...objectifs, avis: { ...(objectifs.avis ?? {}), [trimestre(moisToday)]: { note: avisNote, ...(avisTexte.trim() ? { commentaire: avisTexte.trim() } : {}), at } } })) {
+                            toast(t("Merci pour ton avis ✓"));
+                            setAvisNote(0);
+                            setAvisTexte("");
+                          }
+                        }}
+                        className="h-11 self-start rounded-full bg-foreground px-5 text-[15px] font-semibold text-background"
+                      >
+                        {t("Envoyer")}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <CarteVendredi creator={name} />
 
               {/* Notifications : plus de carte ici. Tant qu'elles ne sont pas actives, la carte
@@ -3763,6 +3830,19 @@ export function CreatorSpace({
                   <p className="mt-1 text-[14px] leading-relaxed text-muted-foreground">{t("Un PDF propre aux couleurs de TTP : tes chiffres sur 28 jours, ton audience et tes meilleurs posts, donnés par Instagram.")}</p>
                 </div>
                 <IgStatsExportButton big name={titleCase(name)} ig={creator?.ig} />
+              </div>
+            )}
+            {/* Part de posts sponsorisés (lot 6) : au-delà de 30 %, l'engagement baisse en général. */}
+            {sponso && (
+              <div className={cn("rounded-[22px] border p-5 shadow-sm", sponso.pct > SPONSO_MAX ? "border-wait/40 bg-wait-soft" : "border-border bg-surface")}>
+                <div className="text-[16px] font-semibold text-foreground">
+                  {t("{n} posts sponsorisés sur tes {total} derniers ({pct} %)", { n: sponso.sponso, total: sponso.total, pct: sponso.pct })}
+                </div>
+                <p className="mt-1 text-[14px] leading-relaxed text-muted-foreground">
+                  {sponso.pct > SPONSO_MAX
+                    ? t("C'est beaucoup : au-delà de 30 %, ta communauté décroche souvent. Glisse plus de contenus perso entre deux collabs, tes prochaines collabs marcheront mieux.")
+                    : t("Bon équilibre : garde au moins 2 contenus perso pour 1 sponsorisé, c'est ce qui garde ta communauté engagée.")}
+                </p>
               </div>
             )}
             {suiviErr ? (
@@ -5009,6 +5089,25 @@ export function CreatorSpace({
                 {favEdit && <p className="text-[13px] leading-snug text-muted-foreground">{t("Tes favoris s'affichent sur l'Accueil.")}</p>}
               </div>
 
+              {/* Recommander un créateur (lot 6) : une tâche pour l'agence, prévenue tout de suite. */}
+              {!preview && (
+                <IosGroup>
+                  {!recoOpen ? (
+                    <IosRow icon={TtpContacts} label={t("Recommander un créateur")} onClick={() => setRecoOpen(true)} chevron />
+                  ) : (
+                    <div className="flex flex-col gap-2 px-3.5 py-3">
+                      <div className="text-[16px] font-semibold text-foreground">{t("Tu connais un créateur qui devrait nous rejoindre ?")}</div>
+                      <input value={recoNom} onChange={(e) => setRecoNom(e.target.value)} placeholder={t("Son nom ou son @")} className="h-11 rounded-xl border border-border bg-field px-3 text-[15px] text-foreground" />
+                      <textarea value={recoNote} onChange={(e) => setRecoNote(e.target.value)} rows={2} placeholder={t("Pourquoi lui ou elle ? (facultatif)")} className="rounded-xl border border-border bg-field px-3 py-2 text-[15px] text-foreground" />
+                      <div className="flex gap-2">
+                        <button type="button" onClick={() => void recommander()} className="h-11 rounded-full bg-foreground px-5 text-[15px] font-semibold text-background">{t("Envoyer à l'agence")}</button>
+                        <button type="button" onClick={() => setRecoOpen(false)} className="h-11 rounded-full px-4 text-[15px] text-muted-foreground">{t("Annuler")}</button>
+                      </div>
+                    </div>
+                  )}
+                </IosGroup>
+              )}
+
               <IosGroup>
                 <IosRow icon={preview ? ArrowLeft : LogOut} label={exitTitle} destructive chevron={false} onClick={exitAction} />
               </IosGroup>
@@ -5237,6 +5336,63 @@ export function CreatorSpace({
           )}
           {tab === "gains" && ready.invoices && (
             <div className="flex flex-col gap-4">
+              {/* Objectif de revenus (lot 6) : ce qu'elle veut gagner par mois, et où elle en est (versé + ce qui arrive). */}
+              {objectifsOn && !preview && (
+                <div className="rounded-[22px] bg-surface p-5 shadow-sm md:p-6">
+                  {objectifs.revenuMensuel && objDraft === null ? (
+                    <>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="text-[14px] font-semibold text-muted-foreground">{t("Ton objectif : {amount} par mois", { amount: formatEuro(objectifs.revenuMensuel) })}</div>
+                        <button type="button" onClick={() => setObjDraft(String(objectifs.revenuMensuel))} className="text-[13px] font-medium text-primary">{t("Modifier")}</button>
+                      </div>
+                      {(() => {
+                        const verse = moisGains?.verse ?? 0;
+                        const probable = verse + (moisGains?.total ?? 0);
+                        const pct = Math.min(100, Math.round((probable / objectifs.revenuMensuel) * 100));
+                        const pctVerse = Math.min(100, Math.round((verse / objectifs.revenuMensuel) * 100));
+                        return (
+                          <>
+                            <div className="relative mt-3 h-3 overflow-hidden rounded-full bg-field">
+                              <div className="absolute inset-y-0 left-0 rounded-full bg-primary/35" style={{ width: `${pct}%` }} />
+                              <div className="absolute inset-y-0 left-0 rounded-full bg-primary" style={{ width: `${pctVerse}%` }} />
+                            </div>
+                            <div className="mt-2 text-[13px] text-muted-foreground">
+                              {t("{verse} déjà versé ce mois-ci, {probable} avec ce qui arrive ({pct} % de ton objectif).", { verse: formatEuro(verse), probable: formatEuro(probable), pct })}
+                            </div>
+                          </>
+                        );
+                      })()}
+                    </>
+                  ) : (
+                    <div className="flex flex-col gap-2">
+                      <div className="text-[14px] font-semibold text-muted-foreground">{t("Combien veux-tu gagner par mois ?")}</div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          value={objDraft ?? ""}
+                          onChange={(e) => setObjDraft(e.target.value)}
+                          inputMode="numeric"
+                          placeholder="2 000"
+                          className="h-11 w-36 rounded-xl border border-border bg-field px-3 text-right text-[16px] tabular-nums text-foreground"
+                        />
+                        <span className="text-[15px] text-muted-foreground">€</span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const n = Number(String(objDraft ?? "").replace(/\s/g, "").replace(",", "."));
+                            if (!Number.isFinite(n) || n <= 0) return toast(t("Écris un montant"));
+                            if (await saveObjectifs({ ...objectifs, revenuMensuel: Math.round(n) })) setObjDraft(null);
+                          }}
+                          className="h-11 rounded-full bg-foreground px-5 text-[15px] font-semibold text-background"
+                        >
+                          {t("Enregistrer")}
+                        </button>
+                      </div>
+                      <p className="text-[13px] text-muted-foreground">{t("Ton agence le voit et cherche les collabs pour l'atteindre.")}</p>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Ce mois-ci (2026-12-01) : ce qu'elle peut encore toucher d'ici la fin du mois, en net (src/lib/creatorMois.ts). */}
               {moisGains && (moisGains.total > 0 || moisGains.verse > 0) && (
                 <div className="rounded-[22px] bg-surface p-5 shadow-sm md:p-6">
