@@ -71,6 +71,8 @@ import { fusionProfil, texteNegociations, texteProfil } from "../_shared/negocia
 import { margeDeal, texteMarge } from "../_shared/margeDeal.ts";
 import { semaine, texteQualite, type Appel } from "../_shared/qualiteAgent.ts";
 import { lignePaiement } from "../_shared/paiementMarque.ts";
+import { dejaSuivie, texteDejaSuivie } from "../_shared/suiviMarque.ts";
+import { bilanSemaine, texteBilan, type AppelOk, type FacturePayee } from "../_shared/bilanAlfred.ts";
 import { FORMATS, dealsDepuis, prixConseille, textePrix } from "../_shared/prixConseil.ts";
 import { permisParFamille, textePermis, type Proposition } from "../_shared/permis.ts";
 import { ANGLES, tauxParAngle, texteTaux, type Brouillon, type Echange } from "../_shared/tauxReponse.ts";
@@ -1542,6 +1544,32 @@ const prixConseilleTool: Tool = {
   },
 };
 
+// Ce qu'Alfred a fait gagner dans la semaine (demande de Marc, 1er décembre 2026, lot H).
+const bilanAlfredTool: Tool = {
+  name: "bilan_alfred",
+  title: "Ce qu'Alfred a fait gagner cette semaine",
+  description: "Fondateurs. Les 7 derniers jours d'une connexion « agent autonome » : le temps gagné (chaque action réussie compte un temps estimé prudent : un mail préparé 8 min, un devis 15 min, une tâche 2 min…) et l'argent encaissé après une relance qu'il a préparée (facture payée dans les 30 jours d'un brouillon de relance à la même marque). Pour le bilan du vendredi.",
+  inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  founder: true,
+  run: async (sb, ctx) => {
+    const { data: grants } = ctx.agent ? { data: [{ id: ctx.grantId }] } : await sb.from("mcp_grants").select("id").eq("agent", true).is("revoked_at", null);
+    const ids = ((grants as Json[] | null) ?? []).map((g) => String(g.id));
+    if (!ids.length) return ok("Aucune connexion « agent autonome » active.");
+    const d7 = new Date(Date.now() - 7 * 86400000).toISOString();
+    const d37 = new Date(Date.now() - 37 * 86400000).toISOString();
+    const [{ data: logs, error }, { data: factures }] = await Promise.all([
+      sb.from("mcp_log").select("tool, summary, at").in("grant_id", ids).eq("ok", true).gte("at", d37).limit(20000),
+      sb.from("invoices").select("party, amount, paid_at, ref").gte("paid_at", d7.slice(0, 10)).limit(500),
+    ]);
+    if (error) return fail(`Journal illisible : ${error.message}`);
+    const tous = (logs as AppelOk[] | null) ?? [];
+    // Le temps : la semaine seulement ; l'argent : les relances des 37 derniers jours comptent.
+    const b = bilanSemaine(tous, (factures as FacturePayee[] | null) ?? []);
+    const semaine = bilanSemaine(tous.filter((x) => x.at >= d7), []);
+    return ok(texteBilan({ ...semaine, recuperes: b.recuperes }));
+  },
+};
+
 // Le permis à points d'Alfred (demande de Marc, 1er décembre 2026), pour le conseil du lundi.
 const permisAlfred: Tool = {
   name: "permis_alfred",
@@ -2853,17 +2881,25 @@ const ajouterContact: Tool = {
   write: true,
   inputSchema: {
     type: "object",
-    properties: CHAMPS_CONTACT,
+    properties: { ...CHAMPS_CONTACT, forcer: { type: "boolean", description: "Agent seulement : true si Marc a demandé une fiche de plus pour une marque déjà suivie par l'équipe." } },
     required: ["marque"],
     additionalProperties: false,
   },
-  run: async (sb, _c, a) => {
+  run: async (sb, ctx, a) => {
     const lu = lireContact(a);
     if ("erreur" in lu) return fail(`Contact non créé : ${lu.erreur}.`);
     const carnet = await carnetPourDoublons(sb);
     if (!carnet) return fail("Contact non créé : le carnet n'a pas pu être relu pour chercher les doublons. Réessayer.");
     const d = chercherDoublon(lu.c, carnet);
     if (d.identique) return ok(`Contact déjà présent : ${d.identique.brand ?? lu.c.brand} [contact ${d.identique.id}].`);
+    // Le verrou anti-doublon entre Alfred et les agents de Gianni (lot H, 1er décembre 2026) : une
+    // marque déjà suivie (séquence en cours, échange depuis moins de 30 jours) ne reçoit pas une
+    // fiche de plus d'un agent (_shared/suiviMarque.ts).
+    if (ctx.agent && a.forcer !== true && d.memeMarque.length) {
+      const { data: suivies } = await sb.from("contacts").select("id, brand, person, email, sequence, touches").in("id", d.memeMarque.map((x) => x.id).slice(0, 20));
+      const suivie = dejaSuivie((suivies as Json[] | null)?.map((x) => ({ ...x, id: String(x.id) })) ?? [], Date.now());
+      if (suivie) return fail(texteDejaSuivie(suivie, String(lu.c.brand ?? "")));
+    }
     const { data, error } = await sb.from("contacts").insert(lu.c).select("id").single<{ id: string }>();
     if (error) return fail(`Contact non créé : ${error.message}`);
     return ok([`Contact ajouté : ${lu.c.brand} [contact ${data.id}].`, ...lu.remarques.map((r) => `Remarque : ${r}.`), alerteMemeMarque(d.memeMarque)].filter(Boolean).join("\n"));
@@ -4419,7 +4455,7 @@ const lireContrat: Tool = {
 };
 
 export const TOOLS: Tool[] = [
-  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, permisAlfred, prixConseilleTool, tauxReponseTool, casClientsTool, marquesAutourTool, previsionTool, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
+  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, permisAlfred, prixConseilleTool, bilanAlfredTool, tauxReponseTool, casClientsTool, marquesAutourTool, previsionTool, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
   creerTache, cocherTache, creerEvenement, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
   mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents, faitSeul,
   lireBrief, resumerBrief, lireContrat,

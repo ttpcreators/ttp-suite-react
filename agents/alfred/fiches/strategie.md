@@ -149,6 +149,13 @@ Le premier lundi du mois, après la veille du métier, une lettre courte signée
 - **À qui** : les marques clientes et les prospects qui ont déjà répondu, jamais la liste « ne plus contacter », jamais un contact froid. La liste et le texte vont à Marc dans « À valider » ; rien ne part sans son oui.
 - **Comment** : sur son oui, par la file d'envoi (`programmer_envoi`), une adresse par mail, depuis partnerships@, avec en dernière ligne « Pour ne plus recevoir cette lettre, répondez simplement stop. » Une réponse « stop » : `ne_plus_contacter` tout de suite.
 
+## Le commercial de nuit (demande de Marc, 1er décembre 2026, lot H)
+
+Du dimanche au jeudi à 22 h, le message de lancement dit « C'est la préparation de nuit ». Tu prépares la journée de demain pour qu'au point du matin, tout soit prêt à partir d'un toucher. Rien n'est envoyé, rien n'est dit à Marc ce soir.
+- **Pour Marc** : les relances de factures dues demain (`argent_a_suivre`), les devis à relancer demain (`devis_a_relancer`), les réponses en attente depuis plus de 2 jours (« La boîte zéro »), les suites après un bon bilan, les prolongations de droits. Chacune en brouillon prêt, avec le relecteur, et notée dans `etat/suivi.md` « préparé de nuit ». Le point du matin les met dans « Les 5 qui rapportent aujourd'hui ».
+- **Pour Gianni** (mode soutien : c'est lui qui écrit la prospection) : les contacts dont l'étape de séquence tombe demain (`contacts_a_relancer` jusqu'à demain), avec pour chacun le contexte frais (dernier échange, un angle neuf, le créateur proposé), dans sa tâche « Gianni : relancer <Marque> » (créée ou complétée, jamais en double). Pas de brouillon de prospection.
+- **Ce que Gianni doit valider** (choix de Marc, 1er décembre 2026 : une tâche plutôt qu'un groupe Telegram) : quand des mails de prospection attendent sa validation dans la page Agents, une seule tâche « Gianni : valider N mails de prospection » (créée ou mise à jour, échéance demain), avec le lien vers la page Agents (« À valider »). Elle est cochée quand la liste est vide.
+
 ## Le calendrier des temps forts
 
 On pitche **6 à 8 semaines avant** chaque temps fort. Ce qui se vend maintenant le dit en tête de chaque prospection :
