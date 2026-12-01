@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lireSignedRequest, signedRequestDuCorps, signerSignedRequest } from "./metaSignedRequest.ts";
+import { lireSignedRequest, lireSignedRequestCles, signedRequestDuCorps, signerSignedRequest } from "./metaSignedRequest.ts";
 
 // Faux secret de test : jamais la clé de l'app.
 const SECRET = "secret-de-test-pas-le-vrai";
@@ -58,6 +58,32 @@ describe("lireSignedRequest", () => {
       expect(await lireSignedRequest(SECRET, x)).toEqual({ ok: false, raison: "forme" });
     }
     expect(await lireSignedRequest("", sr)).toEqual({ ok: false, raison: "secret_manquant" });
+  });
+});
+
+describe("lireSignedRequestCles (clé de l'app Meta, puis l'ancienne clé Instagram)", () => {
+  const META = "cle-meta-de-test";
+  const IG = "cle-instagram-de-test";
+  it("accepte une signature faite avec la clé de l'app Meta (rang 0)", async () => {
+    const r = await lireSignedRequestCles([META, IG], await signerSignedRequest(META, PAYLOAD));
+    expect(r).toMatchObject({ ok: true, userId: "17841400000000000", cle: 0 });
+  });
+  it("accepte en secours une signature faite avec l'ancienne clé Instagram (rang 1)", async () => {
+    const r = await lireSignedRequestCles([META, IG], await signerSignedRequest(IG, PAYLOAD));
+    expect(r).toMatchObject({ ok: true, cle: 1 });
+  });
+  it("saute une clé absente", async () => {
+    const r = await lireSignedRequestCles(["", IG], await signerSignedRequest(IG, PAYLOAD));
+    expect(r).toMatchObject({ ok: true, cle: 1 });
+  });
+  it("refuse une signature faite avec une autre clé", async () => {
+    expect(await lireSignedRequestCles([META, IG], await signerSignedRequest("autre", PAYLOAD))).toEqual({ ok: false, raison: "signature" });
+  });
+  it("sans aucune clé : secret_manquant", async () => {
+    expect(await lireSignedRequestCles(["", undefined, null], await signerSignedRequest(META, PAYLOAD))).toEqual({ ok: false, raison: "secret_manquant" });
+  });
+  it("une forme cassée est refusée sans essayer les autres clés", async () => {
+    expect(await lireSignedRequestCles([META, IG], "abc")).toEqual({ ok: false, raison: "forme" });
   });
 });
 

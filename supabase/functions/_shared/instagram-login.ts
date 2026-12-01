@@ -9,9 +9,11 @@
 //    active dès que IG_CONFIG_ID est posé. Page de connexion de Facebook Login for
 //    Business (www.facebook.com/dialog/oauth + config_id), où la créatrice choisit
 //    « Instagram » ou « Facebook ». Code échangé sur graph.facebook.com avec l'ID et
-//    la clé secrète de l'APP META (META_APP_ID, META_APP_SECRET), puis compte lu par
-//    /me/assigned_instagram_accounts. Jeton « utilisateur système » (EAA…) dont la
-//    durée dépend de la configuration (« Jamais » conseillé) : pas de prolongation.
+//    la clé secrète de l'APP META (META_APP_ID, META_APP_SECRET). Depuis le 1er décembre
+//    2026, la configuration donne un jeton « utilisateur » : jeton longue durée, puis
+//    /me/accounts (Pages de la personne et leur compte Instagram pro), jeton de la Page
+//    gardé (echangeUtilisateur). Ancien cas, jeton « utilisateur système » : compte lu par
+//    /me/assigned_instagram_accounts. Pas de prolongation (jetons sans fin).
 //    Appels sur graph.facebook.com avec l'id du compte Instagram.
 // 2. « Connexion Instagram » (Business Login, ancienne, obsolète d'après Meta) :
 //    IG_APP_ID + IG_APP_SECRET, www.instagram.com/oauth/authorize, jeton IGAA… de
@@ -31,7 +33,7 @@
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { getJson, GRAPH_VERSION, postImage, tidySecret } from "./instagram.ts";
-import { choisirCompte, comptesDesPages, estComptePro, messageBrut, resumeJeton, typeJeton } from "./igConnexion.ts";
+import { choisirCompte, comptesDesPages, estComptePro, idUtilisateurDebug, messageBrut, resumeJeton, typeJeton } from "./igConnexion.ts";
 
 const IG_APP_ID = tidySecret(Deno.env.get("IG_APP_ID"));
 const IG_APP_SECRET = tidySecret(Deno.env.get("IG_APP_SECRET"));
@@ -77,7 +79,9 @@ export function authorizeUrl(state: string): string {
 }
 
 export type Echange =
-  | { ok: true; token: string; expiresIn: number | null; userId: string; username: string; accountType: string }
+  // fbUserId : identifiant Facebook de la personne pour l'app (connexion unifiée), "" sinon.
+  // Meta l'envoie aux rappels ig-deauth et ig-data-deletion : noté par ig-callback.
+  | { ok: true; token: string; expiresIn: number | null; userId: string; username: string; accountType: string; fbUserId?: string }
   | { ok: false; etape: "echange" | "jeton_long" | "profil" | "compte_pas_pro"; message: string; username?: string; accountType?: string };
 
 /** Message d'erreur d'une réponse de Meta (formes api.instagram.com et graph.*.com). */
@@ -113,11 +117,12 @@ async function echangeUnifie(code: string, handles: readonly (string | null | un
   // chaque essai (jamais le jeton). Sans effet sur la connexion si Meta ne répond pas.
   const debug = await getJson(`${FB_GRAPH}/debug_token?input_token=${encodeURIComponent(token)}&access_token=${encodeURIComponent(`${META_APP_ID}|${META_APP_SECRET}`)}`);
   const diag = resumeJeton(debug);
+  const fbUserId = idUtilisateurDebug(debug);
   console.log("ig-login", diag);
   // Configuration « Token d'accès utilisateur » (1er décembre 2026) : en accès standard, Meta
   // n'accorde instagram_basic et instagram_manage_insights qu'avec ce type de jeton (le jeton
   // « utilisateur système » ne recevait que public_profile, même pour l'administrateur).
-  if (typeJeton(debug) === "USER") return await echangeUtilisateur(token, handles, diag);
+  if (typeJeton(debug) === "USER") return await echangeUtilisateur(token, handles, diag, fbUserId);
   const comptes = await getJson(`${FB_GRAPH}/me/assigned_instagram_accounts?fields=id,username&access_token=${encodeURIComponent(token)}`);
   if (comptes.error) return { ok: false, etape: "profil", message: messageBrut(`${metaError(comptes)} · ${diag}`) };
   const liste = (comptes.data as { id?: string; username?: string }[] | undefined) ?? [];
@@ -128,7 +133,7 @@ async function echangeUnifie(code: string, handles: readonly (string | null | un
   if (liste.length > 1) console.log("ig-login", `plusieurs comptes partagés (${liste.length}), gardé : @${c.username ?? c.id}`);
   // Seuls les comptes professionnels peuvent être partagés : pas de account_type ici.
   const expiresIn = Number(t.expires_in ?? 0) || null; // absent : n'expire pas (configuration « Jamais »)
-  return { ok: true, token, expiresIn, userId: String(c.id), username: String(c.username ?? ""), accountType: "" };
+  return { ok: true, token, expiresIn, userId: String(c.id), username: String(c.username ?? ""), accountType: "", fbUserId };
 }
 
 /**
@@ -137,7 +142,7 @@ async function echangeUnifie(code: string, handles: readonly (string | null | un
  * au compte choisi : venu d'un jeton longue durée, il n'expire pas, et il lit les statistiques
  * du compte Instagram (graph.facebook.com, comme la connexion unifiée).
  */
-async function echangeUtilisateur(court: string, handles: readonly (string | null | undefined)[], diag: string): Promise<Echange> {
+async function echangeUtilisateur(court: string, handles: readonly (string | null | undefined)[], diag: string, fbUserId: string): Promise<Echange> {
   const q = new URLSearchParams({ grant_type: "fb_exchange_token", client_id: META_APP_ID, client_secret: META_APP_SECRET, fb_exchange_token: court });
   const l = await getJson(`${FB_GRAPH}/oauth/access_token?${q}`);
   const long = String(l.access_token ?? "");
@@ -148,7 +153,7 @@ async function echangeUtilisateur(court: string, handles: readonly (string | nul
   const c = choisirCompte(liste, handles);
   if (!c) return { ok: false, etape: "profil", message: messageBrut(`aucun compte Instagram professionnel relié à une Page partagée pendant la connexion · ${diag}`) };
   if (liste.length > 1) console.log("ig-login", `plusieurs comptes (${liste.length}), gardé : @${c.username || c.id}`);
-  return { ok: true, token: c.pageToken, expiresIn: null, userId: c.id, username: c.username, accountType: "" };
+  return { ok: true, token: c.pageToken, expiresIn: null, userId: c.id, username: c.username, accountType: "", fbUserId };
 }
 
 /** Ancienne connexion Instagram (Business Login) : jeton court → jeton 60 jours. */

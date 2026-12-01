@@ -854,7 +854,7 @@ const lienConnexionInstagram: AdminTool = {
   // Connexion unifiée (Facebook Login for Business, IG_CONFIG_ID posé) ou, en secours, l'ancienne
   // connexion Instagram : le texte suit celle qui tourne (_shared/instagram-login.ts).
   description:
-    `Donne le lien (valable 7 jours, pour ce créateur seulement) qui connecte son compte Instagram pro à TTP Suite sans passer par l'app : le créateur l'ouvre sur son téléphone (WhatsApp, Safari), ${unifiee() ? "choisit « Instagram » (pas « Facebook ») sur la page de Meta, se connecte et accepte" : "se connecte à Instagram et touche « Autoriser »"} ; ses stats privées (vues, couverture, audience) arrivent ensuite toutes seules. Avant la validation de Meta (App Review), son compte doit avoir un rôle sur l'app ou être testeur. Donne aussi l'état actuel (connecté, échecs et leur raison). Le lien ne part jamais tout seul : il va à Marc, qui l'envoie.`,
+    `Donne le lien (valable 7 jours, pour ce créateur seulement) qui connecte son compte Instagram pro à TTP Suite sans passer par l'app : le créateur l'ouvre sur son téléphone (WhatsApp, Safari), ${unifiee() ? "se connecte avec Facebook, choisit la page Facebook reliée à son Instagram pro et accepte tout" : "se connecte à Instagram et touche « Autoriser »"} ; ses stats privées (vues, couverture, audience) arrivent ensuite toutes seules. Avant la validation de Meta (App Review), son compte doit avoir un rôle sur l'app ou être testeur. Donne aussi l'état actuel (connecté, échecs et leur raison). Le lien ne part jamais tout seul : il va à Marc, qui l'envoie.`,
   inputSchema: {
     type: "object",
     properties: { createur: { type: "string", description: "Nom du créateur, tel qu'au roster" } },
@@ -889,7 +889,7 @@ const lienConnexionInstagram: AdminTool = {
       urlLien(jeton),
       `État : ${ligneEtat}`,
       (unifiee()
-        ? "Sur son téléphone, le créateur ouvre le lien, choisit « Instagram » (pas « Facebook ») sur la page de Meta, se connecte avec son compte pro (ou créateur) et accepte."
+        ? "Sur son téléphone, le créateur ouvre le lien, se connecte avec Facebook, choisit la page Facebook reliée à son Instagram pro (ou créateur) et accepte tout. Sans page reliée : Instagram › Modifier le profil › Page, ou page Facebook › Paramètres › Comptes liés."
         : "Sur son téléphone, le créateur ouvre le lien, se connecte à Instagram avec son compte pro (ou créateur) et touche « Autoriser ».") +
         " Si ça coince, la page lui dit quoi faire (par exemple : " + MESSAGES_RAISON.pas_pro.texte + ")",
       "Tant que Meta n'a pas validé l'app (App Review), son compte doit avoir un rôle sur l'app ou être testeur.",

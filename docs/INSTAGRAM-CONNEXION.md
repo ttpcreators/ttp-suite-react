@@ -9,6 +9,36 @@ Légende : **[code]** = vérifié dans le code de ce dépôt ; **[journal]** = r
 `ig_connexions` ou les journaux des fonctions ; **[Meta, doc]** = écrit dans la documentation
 publique de Meta ; **[hypothèse]** = déduit, pas encore vérifié.
 
+## 0. Depuis le 1er décembre 2026 : jeton « utilisateur »
+
+La configuration Facebook Login for Business donne désormais un **jeton d'accès utilisateur**
+(avant : jeton « utilisateur système »). Pourquoi [journal, diagnostic du 1er décembre] :
+`debug_token` (résumé noté avec chaque essai, `resumeJeton`) montrait que le jeton
+« utilisateur système » ne recevait que `public_profile`, même pour l'administrateur de l'app :
+en accès standard, Meta n'accordait ni `instagram_basic` ni `instagram_manage_insights` à ce
+type de jeton. Avec le jeton utilisateur, les quatre autorisations sont accordées, le premier
+compte a été relié et ses statistiques arrivent.
+
+- Configuration : « Token d'accès utilisateur » ; éléments : **Pages** et **Comptes Instagram** ;
+  autorisations : `instagram_basic`, `instagram_manage_insights`, `pages_show_list`,
+  `pages_read_engagement` (accès standard au 1er décembre ; accès avancé demandé ensuite :
+  `meta-app-review.md`, « Envoi de l'examen, décembre 2026 »).
+- Code [code] : `echangeUnifie` lit le type de jeton (`typeJeton`) ; jeton `USER` →
+  `echangeUtilisateur` (`_shared/instagram-login.ts`) : jeton longue durée
+  (`fb_exchange_token`), puis `/me/accounts` (les Pages de la personne et le compte Instagram
+  pro relié à chacune, `comptesDesPages`), et on garde le **jeton de la Page** reliée au compte
+  choisi (il n'expire pas). Le chemin « utilisateur système » (`/me/assigned_instagram_accounts`)
+  reste pour l'ancien cas.
+- Conséquence pour le créateur : son Instagram pro doit être **relié à une page Facebook**, et
+  c'est cette page qu'il choisit pendant la connexion. Sans page reliée : raison `sans_compte`,
+  avec le chemin pour la relier (Instagram › Modifier le profil › Page, ou Centre de comptes ;
+  ou page Facebook › Paramètres › Comptes liés).
+- Rappels de Meta (`ig-deauth`, `ig-data-deletion`) : signature avec `META_APP_SECRET`
+  (`IG_APP_SECRET` en secours) ; le `user_id` reçu est l'identifiant Facebook de la personne
+  pour l'app. `ig-callback` le note dans la ligne `ok` de `ig_connexions`
+  (« (fb_user_id <id>) », lu dans `debug_token`), et les rappels retrouvent la créatrice par lui
+  (`_shared/igSuppressionDb.ts`), sinon par `ig_accounts.ig_user_id` (ancienne connexion).
+
 ## 1. Le parcours
 
 1. **Départ** [code]
@@ -19,15 +49,18 @@ publique de Meta ; **[hypothèse]** = déduit, pas encore vérifié.
      cette créatrice. Il est vérifié au départ, puis `ig-callback` envoie vers Meta avec un
      `state` neuf.
 2. **Page de Meta** [code] : Facebook Login for Business (`www.facebook.com/dialog/oauth`,
-   `config_id` = secret `IG_CONFIG_ID`, `prompt=login`). La créatrice choisit « Instagram » (ou
-   « Facebook »), se connecte, coche son compte et accepte.
+   `config_id` = secret `IG_CONFIG_ID`, `prompt=login`). Depuis le 1er décembre : la créatrice
+   se connecte avec **Facebook**, choisit la **page Facebook reliée à son Instagram pro** (et ce
+   compte Instagram), puis accepte tout.
 3. **Retour** [code] : `ig-callback?code=…&state=…`. Le `state` vaut **30 minutes** (tous les
    départs, `DUREE_STATE_IG_MS`, `_shared/igRetour.ts`). Échange du code
-   (`graph.facebook.com/oauth/access_token`), puis compte lu par
-   `/me/assigned_instagram_accounts`. Plusieurs comptes partagés : celui dont le @ est celui de
-   la fiche, sinon le premier (`choisirCompte`).
+   (`graph.facebook.com/oauth/access_token`), `debug_token` (type de jeton, autorisations,
+   identifiant Facebook), puis compte lu par `/me/accounts` (jeton utilisateur, § 0) ou
+   `/me/assigned_instagram_accounts` (ancien jeton « utilisateur système »). Plusieurs comptes :
+   celui dont le @ est celui de la fiche, sinon le premier (`choisirCompte`).
 4. **Enregistrement** [code] : jeton dans `ig_accounts` (jamais lisible depuis l'app),
-   `creators.ig.link` pour l'affichage, ligne `ok` dans `ig_connexions`, push aux fondateurs,
+   `creators.ig.link` pour l'affichage, ligne `ok` dans `ig_connexions` (message
+   « (fb_user_id <id>) » pour les rappels de Meta), push aux fondateurs,
    tâche d'aide cochée toute seule, puis `ig-sync` lit ses chiffres tout de suite.
 5. **Page de fin** [code] : `app.ttpcreators.pro/instagram-relie/` pour un départ par lien ou
    depuis l'espace créateur (bouton « Revenir à mon espace »), retour dans l'app pour un
@@ -45,7 +78,7 @@ connecter Instagram » après 2 échecs en 24 h.
 | Ce que dit le journal | Cause | Ce que voit le créateur | Ce que l'agence doit faire |
 |---|---|---|---|
 | `access_denied · user_denied · Permissions error` (étape autorisation, 5 fois) [journal] | Refus, OU écran d'erreur de Meta fermé : un compte sans rôle sur l'app ne peut pas accorder des autorisations en accès standard [Meta, doc]. Meta renvoie la même erreur dans les deux cas [hypothèse]. | « Instagram n'a pas donné l'accès » : réessayer en acceptant tout ; si Meta affiche une erreur, l'agence l'ajoute comme testeur. | Ajouter son @ comme testeur (§ 3.2) tant que l'examen n'est pas validé ; sinon renvoyer le lien. |
-| `(#100) Requires instagram_basic permission to manage the object` (étape profil, 30/11) [journal] | Le code est bon mais `instagram_basic` n'a pas été accordé : option « Facebook » choisie, compte pas coché, ou compte sans rôle sur l'app. | Nouvelle raison **`sans_compte`** : choisir « Instagram », cocher son compte, compte professionnel ; sinon pas encore autorisé par Meta. | Vérifier avec lui, puis l'ajouter comme testeur s'il n'a pas de rôle. |
+| `(#100) Requires instagram_basic permission to manage the object` (étape profil, 30/11) [journal] | Le code est bon mais `instagram_basic` n'a pas été accordé : option « Facebook » choisie, compte pas coché, ou compte sans rôle sur l'app. | Raison **`sans_compte`** (texte revu le 01/12) : « Aucun compte Instagram pro trouvé » ; Instagram pro relié à une page Facebook, choisir cette page pendant la connexion, avec le chemin pour relier la page. | Vérifier avec lui, puis l'ajouter comme testeur s'il n'a pas de rôle. |
 | `This authorization code has been used` (30/11, 300 ms avant l'échec ci-dessus, même code) [journal] | `ig-callback` appelé **deux fois** avec le même code. Causes probables : préchargement par le navigateur (intégré à Instagram, WhatsApp ou Facebook, ou Safari) ou double redirection de la page de Meta [hypothèse]. | **Corrigé** : le second appel ne note rien et attend le résultat du premier (10 s au plus, `issueDoublon`), puis mène à la même page de fin. Plus de faux « La connexion a expiré ». | Rien : plus de faux push « connexion ratée ». |
 | `state_expired (plus de 10 minutes…)` via un lien (27/11) [journal] | Fonction de l'époque à 10 min. Se connecter à Meta (code SMS, mot de passe oublié) prend plus. | **Corrigé** : 30 min pour tous les départs. Si c'est encore trop : « Réessayer » repart du lien en un toucher (tant que le lien a moins de 7 jours). | Rien, ou renvoyer le lien. |
 | `Error validating verification code / redirect_uri` (25/11, 5 fois) [journal] | Ancienne connexion Instagram, abandonnée le 25/11 (#248). | — | Rien (voir `meta-app-review.md`). |
@@ -85,6 +118,11 @@ depuis le code : chaque ligne dit ce qu'elle change.
 
 ### 3.2 Rôles et testeurs (menu « Rôles dans l'application » › « Rôles »)
 
+**Depuis le 1er décembre** (connexion par Facebook, jeton utilisateur) : c'est le **compte
+Facebook** du créateur qui doit avoir un rôle (Testeur, invitation acceptée sur
+developers.facebook.com/requests), tant que l'accès avancé n'est pas validé. Les lignes
+ci-dessous sur le « Testeur Instagram » datent de l'ancien parcours (« choisir Instagram »).
+
 - **Ajouter des personnes** › **Testeur Instagram** : saisir le @ du créateur. Le créateur
   accepte dans Instagram › Paramètres et activité › **Sites web et apps** › **Invitations de
   testeur** (ou instagram.com/accounts/manage_access). Sans acceptation, rien ne change.
@@ -100,11 +138,13 @@ depuis le code : chaque ligne dit ce qu'elle change.
 
 - La configuration dont l'ID est le secret Supabase `IG_CONFIG_ID` (sa valeur ne s'écrit
   nulle part ; commande pour la reposer dans `meta-app-review.md`).
-- **Type de jeton** : jeton d'accès utilisateur système. **Expiration** : « Jamais »
-  conseillé (sinon les créateurs devront se reconnecter à l'échéance ; le code le gère).
-- **Actifs** : comptes Instagram. **Autorisations** : `instagram_basic` **et**
-  `instagram_manage_insights`. Sans la seconde, la connexion réussit mais les statistiques
-  privées sont refusées (`insightsWhy = "insights"`, cas des deux comptes actuels).
+- **Type de jeton** : **jeton d'accès utilisateur** depuis le 1er décembre 2026 (§ 0 : le jeton
+  « utilisateur système » ne recevait que `public_profile` en accès standard). Le code garde le
+  jeton de la Page, sans fin.
+- **Actifs** : Pages et comptes Instagram. **Autorisations** : `instagram_basic`,
+  `instagram_manage_insights`, `pages_show_list`, `pages_read_engagement`. Sans
+  `instagram_manage_insights`, la connexion réussit mais les statistiques privées sont refusées
+  (`insightsWhy = "insights"`).
 - Une autorisation ajoutée demande un nouvel accord : les comptes déjà reliés doivent se
   reconnecter (lien de la fiche › « Copier le lien de connexion »).
 - **Adresse de retour** : « Paramètres de Facebook Login for Business » › URI de redirection
@@ -113,8 +153,8 @@ depuis le code : chaque ligne dit ce qu'elle change.
 
 ### 3.4 Accès avancé (menu « Examen de l'app » › « Autorisations et fonctionnalités »)
 
-- `instagram_basic` et `instagram_manage_insights` : passer de « Accès standard » à « Accès
-  avancé » (« Demander l'accès avancé »). Une app Entreprise a l'accès standard d'office ;
+- `instagram_basic`, `instagram_manage_insights`, `pages_show_list` et `pages_read_engagement` :
+  passer de « Accès standard » à « Accès avancé » (« Demander l'accès avancé »). Une app Entreprise a l'accès standard d'office ;
   l'accès avancé demande la vérification de l'entreprise (faite) et l'examen [Meta, doc].
 - Une fois l'accès avancé obtenu, n'importe quel compte professionnel peut se connecter :
   plus besoin de testeurs. Repasser en standard couperait l'accès aux comptes sans rôle.
@@ -130,8 +170,9 @@ depuis le code : chaque ligne dit ce qu'elle change.
   de large au plus, sans son, curseur agrandi. Une autorisation absente de la vidéo = refus.
   Scénario : `meta-app-review.md` § 4.
 - **Instructions de test** : un compte de test `ZZZ-*` et les étapes (`meta-app-review.md` § 5).
-- Avant l'envoi : bouton visible (`FEATURES.connect.instagram`), rappels de désautorisation et
-  de suppression des données en place (`meta-app-review.md`, partie 2, étape 2).
+- Avant l'envoi : bouton visible (`FEATURES.connect.instagram`, `true` depuis décembre), rappels
+  de désautorisation et de suppression des données déployés et essayés (`meta-app-review.md`,
+  « Envoi de l'examen, décembre 2026 », § 0).
 
 ## 4. Après chaque réglage : vérifier
 

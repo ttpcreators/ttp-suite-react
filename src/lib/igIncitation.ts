@@ -69,10 +69,18 @@ export function montrerIncitationIg(x: {
 
 /** Les 3 étapes de la carte (clés de traduction, dans l'ordre). */
 export const ETAPES_IG = [
-  "Ton compte Instagram est professionnel (Créateur)",
+  "Ton compte Instagram est professionnel et relié à une page Facebook",
   "Touche « Connecter mon Instagram »",
-  "Choisis « Instagram », puis le bon compte, et accepte",
+  "Connecte-toi avec Facebook, choisis cette page et accepte tout",
 ] as const;
+
+/**
+ * Aide « Relier ta page Facebook » (clé de traduction) : la connexion passe par Facebook et
+ * trouve le compte Instagram pro par la page Facebook qui lui est reliée (jeton
+ * « utilisateur », 1er décembre 2026). Même chemin que MESSAGES_RAISON.sans_compte.
+ */
+export const TITRE_AIDE_PAGE_FB = "Relier ta page Facebook";
+export const AIDE_PAGE_FB = "Dans Instagram : ton profil › Modifier le profil › Page › Connecter ou créer une page (selon la version : Paramètres › Centre de comptes). Ou depuis ta page Facebook : Paramètres › Comptes liés › Instagram. Pas encore de page ? Tu peux en créer une gratuitement au même endroit.";
 
 // ── Roster (agence) ──────────────────────────────────────────────────────────
 export type EtatIgRoster = "connecte" | "a_connecter" | "a_reconnecter";
@@ -109,9 +117,9 @@ export function messageRelanceIg(x: { nom: string | null | undefined; url: strin
     return [
       `Hi${p ? ` ${p}` : ""}! Connect your Instagram to TTP, it takes a minute: your stats come in on their own, your media kit stays up to date and your monthly report fills itself, no screenshots.`,
       "",
-      "1. Your Instagram account must be professional (Creator)",
+      "1. Your Instagram account must be professional (Creator) and linked to a Facebook Page",
       "2. Open the link below",
-      "3. Choose \"Instagram\", then the right account, and accept",
+      "3. Log in with Facebook, choose that Page and accept everything",
       "",
       x.url,
       `(link valid for ${JOURS_LIEN} days)`,
@@ -120,9 +128,9 @@ export function messageRelanceIg(x: { nom: string | null | undefined; url: strin
   return [
     `Hello${p ? ` ${p}` : ""} ! Connecte ton Instagram à TTP, ça prend une minute : tes stats arrivent toutes seules, ton media kit reste à jour et ton rapport du mois se remplit sans capture.`,
     "",
-    "1. Ton compte Instagram doit être professionnel (Créateur)",
+    "1. Ton compte Instagram doit être professionnel (Créateur) et relié à une page Facebook",
     "2. Ouvre le lien ci-dessous",
-    "3. Choisis « Instagram », puis le bon compte, et accepte",
+    "3. Connecte-toi avec Facebook, choisis cette page et accepte tout",
     "",
     x.url,
     `(lien valable ${JOURS_LIEN} jours)`,

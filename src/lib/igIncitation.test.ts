@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { EN } from "./i18n/en";
 import {
   CLE_PLUS_TARD_IG,
+  AIDE_PAGE_FB,
   ETAPES_IG,
+  TITRE_AIDE_PAGE_FB,
   etatIgRoster,
   finPlusTard,
   lirePlusTard,
@@ -92,6 +94,8 @@ describe("carte « Connecte ton Instagram » de l'espace créateur", () => {
   it("chaque étape de la carte est traduite en anglais", () => {
     expect(ETAPES_IG).toHaveLength(3);
     for (const e of ETAPES_IG) expect(EN[e], e).toBeTruthy();
+    expect(EN[TITRE_AIDE_PAGE_FB]).toBeTruthy();
+    expect(EN[AIDE_PAGE_FB]).toBeTruthy();
   });
 });
 
@@ -117,9 +121,10 @@ describe("message de relance WhatsApp", () => {
     expect(m).toContain("tes stats arrivent toutes seules");
     expect(m).toContain("ton media kit reste à jour");
     expect(m).toContain("ton rapport du mois");
-    expect(m).toContain("1. Ton compte Instagram doit être professionnel (Créateur)");
+    expect(m).toContain("1. Ton compte Instagram doit être professionnel (Créateur) et relié à une page Facebook");
     expect(m).toContain("2. Ouvre le lien ci-dessous");
-    expect(m).toContain("3. Choisis « Instagram », puis le bon compte, et accepte");
+    expect(m).toContain("3. Connecte-toi avec Facebook, choisis cette page et accepte tout");
+    expect(m).not.toContain("Choisis « Instagram »");
     expect(m.split("\n")).toContain(url); // le lien seul sur sa ligne (aperçu WhatsApp)
     expect(m).toContain("(lien valable 7 jours)");
   });
@@ -128,6 +133,7 @@ describe("message de relance WhatsApp", () => {
     const m = messageRelanceIg({ nom: "zoé test", url, lang: "en" });
     expect(m.startsWith("Hi Zoé! Connect your Instagram to TTP")).toBe(true);
     expect(m.split("\n")).toContain(url);
+    expect(m).toContain("3. Log in with Facebook, choose that Page and accept everything");
     expect(m).toContain("(link valid for 7 days)");
   });
 

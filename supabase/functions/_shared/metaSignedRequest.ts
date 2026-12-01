@@ -1,7 +1,11 @@
 // ============================================================================
 // _shared/metaSignedRequest.ts : lecture PURE du `signed_request` que Meta envoie
 // aux adresses « annulation d'autorisation » (ig-deauth) et « suppression des
-// données » (ig-data-deletion) de l'app Instagram.
+// données » (ig-data-deletion). Depuis la connexion Facebook Login for Business
+// (décembre 2026), c'est l'app META qui appelle : signature avec META_APP_SECRET, et
+// user_id = identifiant Facebook de la personne pour cette app (pas l'id Instagram).
+// lireSignedRequestCles essaie plusieurs clés dans l'ordre (META_APP_SECRET, puis
+// IG_APP_SECRET de l'ancienne app Instagram en secours).
 // ----------------------------------------------------------------------------
 // Format de Meta : `<signature>.<payload>`, les deux en base64url sans « = ».
 //   • payload = JSON { algorithm: "HMAC-SHA256", issued_at, user_id, … } ;
@@ -63,6 +67,24 @@ export async function lireSignedRequest(secret: string, signedRequest: string | 
   const userId = typeof p.user_id === "string" || typeof p.user_id === "number" ? String(p.user_id).trim() : "";
   if (!/^\d{1,30}$/.test(userId)) return { ok: false, raison: "utilisateur" };
   return { ok: true, userId, issuedAt: typeof p.issued_at === "number" ? p.issued_at : null, payload: p };
+}
+
+/**
+ * Comme lireSignedRequest, en essayant chaque clé dans l'ordre (les vides sont sautées).
+ * `cle` : rang de la clé qui a signé, dans la liste donnée. Une erreur qui ne vient pas de
+ * la signature (forme, payload…) est rendue tout de suite : changer de clé n'y changerait rien.
+ */
+export async function lireSignedRequestCles(secrets: readonly (string | null | undefined)[], signedRequest: string | null | undefined): Promise<SignedRequestLu & { cle?: number }> {
+  let essaye = false;
+  for (let i = 0; i < secrets.length; i++) {
+    const secret = secrets[i];
+    if (!secret) continue;
+    essaye = true;
+    const r = await lireSignedRequest(secret, signedRequest);
+    if (r.ok) return { ...r, cle: i };
+    if (r.raison !== "signature") return r;
+  }
+  return { ok: false, raison: essaye ? "signature" : "secret_manquant" };
 }
 
 /** Fabrique un signed_request comme Meta (tests, essais à la main). */

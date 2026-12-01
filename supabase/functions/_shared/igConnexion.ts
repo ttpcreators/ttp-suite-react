@@ -46,10 +46,12 @@ export const codeDejaUtilise = (message: string | null | undefined): boolean =>
  * Raison d'un échec, à partir de l'étape et du message brut de Meta. Tout ce qui
  * n'est pas du fait de la créatrice (adresse de retour, clé secrète, réseau, base)
  * donne « agence » : ce n'est pas à elle de le régler.
- * « sans_compte » : le code est bon, mais aucun compte Instagram n'est arrivé avec
- * (instagram_basic pas accordé : option « Facebook » choisie, compte pas coché, ou compte
- * sans rôle sur l'app tant que Meta n'a pas validé l'accès avancé ; relevé le 30/11/2026 :
- * « (#100) Requires instagram_basic permission to manage the object »).
+ * « sans_compte » : le code est bon, mais aucun compte Instagram n'est arrivé avec. Parcours
+ * actuel (jeton « utilisateur », 1er décembre 2026) : le compte Instagram pro vient de la
+ * page Facebook choisie pendant la connexion. Causes : aucune page Facebook reliée à son
+ * Instagram pro, page ou compte décoché, ou compte sans rôle sur l'app tant que Meta n'a pas
+ * validé l'accès avancé (relevé le 30/11/2026 : « (#100) Requires instagram_basic permission
+ * to manage the object »).
  */
 export function raisonEchec(etape: Etape, message = ""): Raison {
   const m = message.toLowerCase();
@@ -71,12 +73,12 @@ export function raisonEchec(etape: Etape, message = ""): Raison {
  */
 export const MESSAGES_RAISON: Record<Raison, { titre: string; texte: string }> = {
   refus: {
-    titre: "Instagram n'a pas donné l'accès",
-    texte: "Réessaie et accepte tout : garde les cases cochées, puis touche « Autoriser ». Si Instagram t'affiche une erreur à la place, ton compte n'est pas encore autorisé par Meta : l'agence est prévenue, elle t'ajoute comme testeur et te dit quand réessayer.",
+    titre: "Meta n'a pas donné l'accès",
+    texte: "Réessaie : connecte-toi avec Facebook, choisis la page Facebook reliée à ton Instagram pro, garde tout coché et accepte tout jusqu'au bout. Si Facebook t'affiche une erreur à la place, ton compte n'est pas encore autorisé par Meta : l'agence est prévenue, elle t'ajoute comme testeur et te dit quand réessayer.",
   },
   sans_compte: {
-    titre: "Ton compte Instagram n'a pas été partagé",
-    texte: "Réessaie : choisis « Instagram » (pas Facebook), puis coche ton compte quand on te le demande et accepte tout. Il doit être un compte professionnel. S'il n'apparaît pas, il n'est pas encore autorisé par Meta : l'agence est prévenue.",
+    titre: "Aucun compte Instagram pro trouvé",
+    texte: "Ton Instagram pro doit être relié à une page Facebook, et c'est cette page que tu choisis pendant la connexion. Pas encore de page reliée ? Dans Instagram : ton profil › Modifier le profil › Page › Connecter ou créer (selon la version : Paramètres › Centre de comptes). Ou depuis ta page Facebook : Paramètres › Comptes liés › Instagram. Puis réessaie : connecte-toi avec Facebook, choisis cette page, garde ton compte Instagram coché et accepte tout.",
   },
   pas_pro: {
     titre: "Ton compte Instagram n'est pas un compte professionnel",
@@ -103,7 +105,7 @@ export const MESSAGES_RAISON: Record<Raison, { titre: string; texte: string }> =
 /** La même raison en une ligne, pour la fiche de la créatrice (vue agence). */
 export const RAISON_AGENCE: Record<Raison, string> = {
   refus: "accès refusé, ou écran d'erreur de Meta (compte sans rôle sur l'app)",
-  sans_compte: "aucun compte Instagram partagé (instagram_basic pas accordé)",
+  sans_compte: "aucun compte Instagram pro trouvé (pas de page Facebook reliée, page ou compte décoché, ou instagram_basic pas accordé)",
   pas_pro: "compte personnel, pas professionnel",
   pas_autorise: "compte pas autorisé par Meta (testeur ou validation)",
   expire: "connexion expirée en route",
@@ -127,12 +129,13 @@ export function handleIg(v: unknown): string {
 export function actionAgence(raison: Raison, handle?: string | null): string {
   const h = handleIg(handle);
   const qui = h ? `@${h}` : "son compte";
-  const testeur = `ajoute ${qui} comme testeur dans l'app Meta (Rôles de l'application) tant que Meta n'a pas validé l'examen`;
+  // Connexion par Facebook : le rôle se donne au compte FACEBOOK de la personne (pas à son @).
+  const testeur = `ajoute ${h ? `le compte Facebook de ${qui}` : "son compte Facebook"} comme testeur dans l'app Meta (Rôles de l'application › Testeurs) tant que Meta n'a pas validé l'accès avancé`;
   switch (raison) {
     case "refus":
       return `s'il a vu une erreur au lieu du bouton « Autoriser » : ${testeur} ; sinon, renvoie le lien et dis-lui de tout accepter`;
     case "sans_compte":
-      return `vérifie avec lui : option « Instagram », compte coché, compte professionnel ; s'il n'a pas de rôle sur l'app, ${testeur}`;
+      return `vérifie avec lui : Instagram professionnel, relié à une page Facebook (Instagram › Modifier le profil › Page), cette page choisie et son compte coché pendant la connexion ; s'il n'a pas de rôle sur l'app, ${testeur}`;
     case "pas_pro":
       return "dis-lui de passer en compte professionnel (Créateur), puis renvoie le lien";
     case "pas_autorise":
@@ -337,4 +340,16 @@ export function comptesDesPages(reponse: unknown): { id: string; username: strin
     out.push({ id: ig.id, username: typeof ig.username === "string" ? ig.username : "", pageToken: p.access_token });
   }
   return out;
+}
+
+/**
+ * Identifiant Facebook de la personne pour cette app (`data.user_id` de `debug_token`), "" si
+ * absent. C'est lui que Meta envoie dans le `signed_request` des rappels « annulation » et
+ * « suppression des données » (ig-deauth, ig-data-deletion) : ig-callback le note dans la
+ * ligne « ok » de ig_connexions (format : _shared/igSuppression.ts, noteFbUserId).
+ */
+export function idUtilisateurDebug(debug: unknown): string {
+  const id = (debug as { data?: { user_id?: unknown } } | null)?.data?.user_id;
+  const s = typeof id === "string" || typeof id === "number" ? String(id).trim() : "";
+  return /^\d{1,30}$/.test(s) ? s : "";
 }

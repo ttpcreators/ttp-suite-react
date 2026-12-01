@@ -4,7 +4,7 @@ import { PlatformIcon } from "@/components/ui/platform-icon";
 import { HelpTip } from "@/components/ui/help-tip";
 import { useT } from "@/lib/i18n";
 import { MESSAGES_RAISON, type EtatConnexion, type Raison } from "@/lib/instagram";
-import { ETAPES_IG } from "@/lib/igIncitation";
+import { AIDE_PAGE_FB, ETAPES_IG, TITRE_AIDE_PAGE_FB } from "@/lib/igIncitation";
 
 /**
  * Espace créateur : bandeau Instagram, prioritaire sur la carte IgIncitationCarte (plus bas).
@@ -90,9 +90,14 @@ export function IgIncitationCarte({ busy, onConnect, onLater }: {
                 <span className="min-w-0 pt-px">
                   {t(etape)}
                   {i === 0 && (
-                    <HelpTip title={t("Passer en compte professionnel")} className="ml-1.5 align-[-2px]">
-                      {t("Dans Instagram : Paramètres › Compte › Passer à un compte professionnel (Créateur). C'est gratuit.")}
-                    </HelpTip>
+                    <>
+                      <HelpTip title={t("Passer en compte professionnel")} className="ml-1.5 align-[-2px]">
+                        {t("Dans Instagram : Paramètres › Compte › Passer à un compte professionnel (Créateur). C'est gratuit.")}
+                      </HelpTip>
+                      <HelpTip title={t(TITRE_AIDE_PAGE_FB)} className="ml-1 align-[-2px]">
+                        {t(AIDE_PAGE_FB)}
+                      </HelpTip>
+                    </>
                   )}
                 </span>
               </li>

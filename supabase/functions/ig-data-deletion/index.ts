@@ -1,21 +1,25 @@
 // ============================================================================
-// ig-data-deletion/index.ts : « URL de la demande de suppression des données » de
-// l'app Instagram (Meta › Instagram › Configuration de l'API avec connexion
-// Instagram › Paramètres de connexion professionnelle).
+// ig-data-deletion/index.ts : « URL de la demande de suppression des données ».
+// Connexion actuelle (décembre 2026) : app Meta › Facebook Login for Business ›
+// Paramètres › « URL de demande de suppression des données ». (Ancienne app Instagram :
+// Instagram › Paramètres de connexion professionnelle, même adresse.)
 // ----------------------------------------------------------------------------
 // Meta appelle cette adresse quand une créatrice demande l'effacement des données
 // que TTP Creators a reçues de son compte : POST formulaire `signed_request`.
-// 1. Signature vérifiée avec IG_APP_SECRET (_shared/metaSignedRequest.ts) : invalide
-//    → 400, rien n'est fait ni noté.
-// 2. Compte retrouvé par user_id dans ig_accounts.ig_user_id, sinon (annulation déjà
-//    passée par ig-deauth, qui a supprimé le jeton) par la ligne « annulation » de
-//    ig_connexions qui porte ce user_id. Effacé (règles dans
-//    _shared/igSuppression.ts) : le jeton (ig_accounts), creators.ig.link / insights /
-//    insightsWhy, les chiffres privés des posts du feed et des posts de ses collabs,
-//    les mesures d'engagement relevées avec son jeton (blob, engagementHistory), le @
-//    et le type de compte des lignes de ig_connexions de cette créatrice.
+// 1. Signature vérifiée avec META_APP_SECRET (app Meta), sinon IG_APP_SECRET (ancienne
+//    app Instagram) en secours (_shared/metaSignedRequest.ts) : invalide → 400, rien
+//    n'est fait ni noté.
+// 2. Créatrice(s) retrouvée(s) (_shared/igSuppressionDb.ts) : par l'identifiant Facebook
+//    noté « (fb_user_id <id>) » à la connexion réussie, sinon par ig_accounts.ig_user_id
+//    (ancienne connexion), sinon (annulation déjà passée par ig-deauth, qui a supprimé le
+//    jeton) par la ligne « annulation » de ig_connexions qui porte ce user_id. Effacé
+//    (règles dans _shared/igSuppression.ts) : le jeton (ig_accounts), creators.ig.link /
+//    insights / insightsWhy, les chiffres privés des posts du feed et des posts de ses
+//    collabs, les mesures d'engagement relevées avec son jeton (blob, engagementHistory),
+//    le @ et le type de compte des lignes de ig_connexions de cette créatrice.
 //    Gardé : sa fiche, les chiffres publics, le media kit et tout ce que l'agence saisit.
-// 3. Une ligne dans ig_connexions (étape « suppression ») avec le code de confirmation.
+// 3. Une ligne dans ig_connexions (étape « suppression ») par créatrice, avec le code de
+//    confirmation (un seul code par demande).
 // 4. Réponse 200 JSON demandée par Meta : { url, confirmation_code }, où url est la
 //    page statique app.ttpcreators.pro/instagram-donnees/?code=… (Supabase sert les
 //    pages HTML des fonctions en texte brut, d'où la page de l'app).
@@ -30,9 +34,11 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4
 import { getServiceClient } from "../_shared/google.ts";
 import { tidySecret } from "../_shared/instagram.ts";
 import { readAppState } from "../_shared/appState.ts";
-import { lireSignedRequest, signedRequestDuCorps } from "../_shared/metaSignedRequest.ts";
+import { lireSignedRequestCles, signedRequestDuCorps } from "../_shared/metaSignedRequest.ts";
 import { codeConfirmation, collabIgSansStatsPrivees, igSansDonneesPrivees, mesuresAutoInstagram, urlStatutSuppression } from "../_shared/igSuppression.ts";
+import { retrouverCreatrices } from "../_shared/igSuppressionDb.ts";
 
+const CLES = ["META_APP_SECRET", "IG_APP_SECRET"] as const;
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
 // Motif ilike EXACT : « _ » et « % » d'un nom ne servent pas de jokers (même règle que ig-sync).
 const exactName = (s: string) => s.replace(/[\\%_]/g, (m) => `\\${m}`);
@@ -77,24 +83,10 @@ async function effacer(sb: SupabaseClient, creatorId: string): Promise<string[]>
   return rates;
 }
 
-/**
- * Meta envoie souvent l'annulation (ig-deauth, qui supprime la ligne de ig_accounts)
- * AVANT la demande de suppression : la créatrice est alors retrouvée par la ligne
- * « annulation » de ig_connexions, qui porte « (user_id <id>) » dans son message.
- */
-async function creatriceAnnulee(sb: SupabaseClient, userId: string): Promise<{ creator_id: string } | null> {
-  if (!/^\d+$/.test(userId)) return null;
-  const { data, error } = await sb.from("ig_connexions").select("creator_id").eq("etape", "annulation").not("creator_id", "is", null)
-    .ilike("message", `%(user_id ${userId})%`).order("at", { ascending: false }).limit(1);
-  if (error) console.error("ig-data-deletion ig_connexions", error.message);
-  const id = (data as { creator_id: string | null }[] | null)?.[0]?.creator_id;
-  return id ? { creator_id: id } : null;
-}
-
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "methode" }, 405);
   const body = await req.text().catch(() => "");
-  const lu = await lireSignedRequest(tidySecret(Deno.env.get("IG_APP_SECRET")), signedRequestDuCorps(body, req.headers.get("Content-Type") ?? ""));
+  const lu = await lireSignedRequestCles(CLES.map((k) => tidySecret(Deno.env.get(k))), signedRequestDuCorps(body, req.headers.get("Content-Type") ?? ""));
   if (!lu.ok) {
     console.error("ig-data-deletion signed_request refusé", lu.raison);
     return json({ error: "signed_request_invalide" }, 400);
@@ -102,26 +94,31 @@ Deno.serve(async (req: Request) => {
 
   const sb = getServiceClient();
   const code = codeConfirmation();
-  let { data: acc, error: accErr } = await sb.from("ig_accounts").select("creator_id").eq("ig_user_id", lu.userId).maybeSingle<{ creator_id: string }>();
-  if (accErr) console.error("ig-data-deletion ig_accounts", accErr.message);
-  if (!acc && !accErr) acc = await creatriceAnnulee(sb, lu.userId);
+  const t = await retrouverCreatrices(sb, lu.userId, { annulation: true });
+  if (t.erreur) console.error("ig-data-deletion recherche", t.erreur);
+  const base = `Demande de suppression des données Instagram reçue de Meta (user_id ${lu.userId}), confirmation ${code}`;
 
-  let message = `Demande de suppression des données Instagram reçue de Meta (user_id ${lu.userId}), confirmation ${code}`;
-  let rates: string[] = [];
-  if (acc) {
-    rates = await effacer(sb, acc.creator_id);
-    message += rates.length ? ` ; À REPRENDRE : ${rates.join(" ; ")}` : " ; jeton, lien et statistiques privées effacés";
-  } else if (accErr) {
-    message += ` ; À REPRENDRE : lecture de ig_accounts impossible (${accErr.message})`;
-  } else {
-    message += " ; aucun compte connecté avec cet identifiant (rien à effacer)";
+  const lignes: { creator_id: string | null; ok: boolean; message: string }[] = [];
+  const toutesRates: string[] = [];
+  for (const creatorId of t.ids) {
+    const rates = await effacer(sb, creatorId);
+    toutesRates.push(...rates);
+    lignes.push({
+      creator_id: creatorId, ok: rates.length === 0,
+      message: `${base}, retrouvée par ${t.par}` + (rates.length ? ` ; À REPRENDRE : ${rates.join(" ; ")}` : " ; jeton, lien et statistiques privées effacés"),
+    });
+  }
+  if (!lignes.length) {
+    lignes.push(t.erreur
+      ? { creator_id: null, ok: false, message: `${base} ; À REPRENDRE : recherche impossible (${t.erreur})` }
+      : { creator_id: null, ok: true, message: `${base} ; aucun compte connecté avec cet identifiant (rien à effacer)` });
   }
 
-  const { error: logErr } = await sb.from("ig_connexions").insert({
-    creator_id: acc?.creator_id ?? null, via: "meta", etape: "suppression", ok: !accErr && rates.length === 0, raison: null,
-    message: message.slice(0, 400), ig_username: null, account_type: null,
-  });
+  const { error: logErr } = await sb.from("ig_connexions").insert(lignes.map((l) => ({
+    creator_id: l.creator_id, via: "meta", etape: "suppression", ok: l.ok, raison: null,
+    message: l.message.slice(0, 400), ig_username: null, account_type: null,
+  })));
   if (logErr) console.error("ig-data-deletion ig_connexions", logErr.message);
-  console.log("ig-data-deletion", JSON.stringify({ creator: acc?.creator_id ?? null, code, rates }));
+  console.log("ig-data-deletion", JSON.stringify({ creators: t.ids, par: t.par, cle: CLES[lu.cle ?? 0], code, rates: toutesRates }));
   return json({ url: urlStatutSuppression(code), confirmation_code: code });
 });

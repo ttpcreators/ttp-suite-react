@@ -9,7 +9,11 @@ export const FEATURES = {
   hashtagSearch: false,
   /** Espace créateur → « Envoyer mes stats » → « Connecter mon … », et imports du Debrief. */
   connect: {
-    instagram: false, // connexion unifiée Meta : App Review à faire (instagram_basic + instagram_manage_insights)
+    // Connexion Facebook Login for Business, jeton « utilisateur » (marche depuis le 2026-12-01).
+    // Ouvert avant l'accès avancé de Meta : seuls les comptes Facebook qui ont un rôle sur l'app
+    // passent ; les autres voient « Meta n'a pas donné l'accès » ou « Aucun compte Instagram
+    // pro trouvé », et l'agence est prévenue (docs/meta-app-review.md).
+    instagram: true,
     tiktok: true, // app TikTok validée le 2026-10-20, clés de Production posées le 2026-10-21
     youtube: false, // app Google en test, mise en pause par Marc
   },
