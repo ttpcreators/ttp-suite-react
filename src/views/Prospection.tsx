@@ -5,6 +5,7 @@ import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
+import { mergeAppStateKey, useAppState, type AppState } from "@/lib/appState";
 import {
   AddButton,
   InlineForm,
@@ -106,6 +107,21 @@ type ContactRow = { id: string; brand: string | null; person: string | null; ema
  * Pipeline autonome (anciens liens) reste identique.
  */
 export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
+  // Lot 8 : prospects passés à Marc pour le closing (blob agence `prospectRelais`, clé = id).
+  type Relais = { at: string; note: string };
+  const { data: relaisBlob } = useAppState<Record<string, Relais>>((st: AppState) => (st.prospectRelais as Record<string, Relais> | undefined) ?? {});
+  const [relaisLocal, setRelaisLocal] = useState<Record<string, Relais | null>>({});
+  const relais: Record<string, Relais> = Object.fromEntries(
+    Object.entries({ ...(relaisBlob ?? {}), ...relaisLocal }).filter((e): e is [string, Relais] => !!e[1]),
+  );
+  const setRelais = async (id: string, v: Relais | null) => {
+    setRelaisLocal((m) => ({ ...m, [id]: v }));
+    const ok = v ? await mergeAppStateKey("prospectRelais", { [id]: v }) : await mergeAppStateKey("prospectRelais", {}, [id]);
+    if (!ok) {
+      setRelaisLocal(({ [id]: _drop, ...rest }) => rest);
+      toast("Non enregistré, réessaie");
+    } else toast(v ? "Passé à Marc pour le closing ✓" : "Retiré ✓");
+  };
   const [rows, setRows] = useState<Row[] | null>(() =>
     getCache<Row[]>("prospects"),
   );
@@ -766,6 +782,11 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                         {card.brand}
                       </span>
                       {card.value && <span className="shrink-0 text-[13px] font-medium tabular-nums text-foreground">{card.value}</span>}
+                      {relais?.[card.id] && (
+                        <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary" title={relais[card.id].note || "Passé à Marc pour le closing"}>
+                          À closer
+                        </span>
+                      )}
                       <ActionMenu
                         buttonClassName="-my-2.5"
                         items={[
@@ -775,6 +796,10 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                             icon: Pencil,
                             onClick: () => startEdit(card),
                           },
+                          // Lot 8 : passage de relais (Gianni amène, Marc close), gardé dans le blob `prospectRelais`.
+                          relais?.[card.id]
+                            ? { key: "relais", label: "Retirer « À closer »", icon: ArrowRight, onClick: () => void setRelais(card.id, null) }
+                            : { key: "relais", label: "Passer à Marc pour closer", icon: ArrowRight, onClick: () => void setRelais(card.id, { at: new Date().toISOString(), note: "" }) },
                           card.collab_id
                             ? { key: "collab", label: "Ouvrir la collab", icon: Handshake, onClick: () => void openCollab(card.collab_id as string) }
                             : { key: "collab", label: "Signer", icon: Handshake, onClick: () => startConvert(card) },

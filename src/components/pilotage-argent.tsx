@@ -12,6 +12,7 @@ import { useLiveKey } from "@/lib/useLive";
 import { cn, titleCase } from "@/lib/utils";
 import { previsionMois } from "../../supabase/functions/_shared/croissance.ts";
 import { lireObjectifs, trimestre } from "@/lib/creatorPlus";
+import { nichesQuiRapportent } from "@/lib/talentScore";
 
 /**
  * Pilotage en € (lot 5, 2026-12-01), page Objectifs : prévision du mois (encaissé, factures en
@@ -27,6 +28,7 @@ export function PilotageArgent() {
   const [localRaisons, setLocalRaisons] = useState<Record<string, RaisonPerte>>({});
   // Avis du trimestre des créateurs (colonne `objectifs`, SQL du 2026-12-01 ; rien avant).
   const [avis, setAvis] = useState<{ name: string; note: number; commentaire?: string }[]>([]);
+  const [niches, setNiches] = useState<{ name: string; niche: string | null }[]>([]);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
   const mois = today.slice(0, 7);
 
@@ -42,10 +44,10 @@ export function PilotageArgent() {
     });
     void supabase
       .from("creators")
-      .select("name,objectifs")
-      .not("objectifs", "is", null)
+      .select("name,niche,objectifs")
       .then(({ data, error }) => {
         if (!alive || error || !data) return;
+        setNiches((data as { name: string; niche: string | null }[]).map((c) => ({ name: c.name, niche: c.niche })));
         const t = trimestre(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()));
         setAvis(
           (data as { name: string; objectifs: unknown }[])
@@ -65,6 +67,8 @@ export function PilotageArgent() {
   const roster = commissionMap(creators);
   const saved = (app?.creatorCommission as Record<string, number> | undefined) ?? {};
   const renta = rentabilite(invoices, details, (c) => rateFor(c, roster, saved, DEFAULT_COMMISSION), today);
+  // Lot 8 : niches du roster qui rapportent le plus par créateur (où recruter).
+  const parNiche = nichesQuiRapportent(niches, new Map(renta.createurs.map((c) => [c.name.trim().toLowerCase(), c.ht])));
 
   const finMois = `${mois}-31`;
   const prev = previsionMois({
@@ -187,6 +191,18 @@ export function PilotageArgent() {
         </section>
       )}
 
+      {parNiche.length > 1 && (
+        <section className="rounded-2xl border border-border bg-surface p-5 lg:col-span-3">
+          <div className="text-[13px] text-muted-foreground">Niches qui rapportent le plus par créateur (12 mois) : recrute en priorité là où ça paie</div>
+          <div className="mt-2 flex flex-wrap gap-2 text-[12px]">
+            {parNiche.slice(0, 6).map((n) => (
+              <span key={n.niche} className="rounded-full bg-panel px-3 py-1.5 tabular-nums text-foreground">
+                {n.niche} · {formatEuro(n.parCreateur)} par créateur · {n.createurs} créateur{n.createurs > 1 ? "s" : ""}
+              </span>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
