@@ -412,7 +412,10 @@ export const VERSION_CLAVIER = "1";
 export const COMMANDES_AJOUTEES = [
   "/valider = Ce qui attend mon oui, tout de suite (comme la liste de 17 h)",
   "/createurs = Mes créateurs, une ligne chacun avec son raccourci",
+  "/maj = Mets-toi à jour maintenant (sans attendre 4 h)",
 ];
+/** « /maj » (ou « mets-toi à jour ») : la mise à jour tout de suite, sans réveiller Claude (demande de Marc, 1er décembre 2026). */
+export const demandeMaj = (texte) => /^\s*(\/maj(@\w+)?|\/miseajour|mets[- ]toi [àa] jour)\s*[.!]?\s*$/i.test(String(texte ?? ""));
 export function ajouterCommandes(texte, deja) {
   const faites = new Set(String(deja ?? "").split("\n").map((l) => l.trim()).filter(Boolean));
   let out = String(texte ?? "");
@@ -1813,6 +1816,17 @@ async function main() {
       const prete = await preparerMedia(token, m.media, join(here, dir), model);
       m.text = `(pièce jointe : ${m.media.name} · ${prete.replace(join(here, ""), "")})${m.text ? `\n${m.text}` : ""}`;
     }
+    // « /maj » : la mise à jour part tout de suite, détachée (elle relance l'écoute à la fin), et
+    // le message ne va pas à Claude.
+    for (const m of kept.filter((x) => !x.toucher && demandeMaj(x.text))) {
+      if (m.id) api(token, "setMessageReaction", { chat_id: chatId, message_id: m.id, reaction: [{ type: "emoji", emoji: "👌" }] }).catch(() => {});
+      const p = spawn("/bin/zsh", [join(here, "mise-a-jour.sh")], { detached: true, stdio: "ignore", env: { ...process.env, ALFRED_MAJ_DEMANDEE: "1" } });
+      p.on("error", () => {});
+      p.unref();
+    }
+    const sansMaj = kept.filter((x) => x.toucher || !demandeMaj(x.text));
+    kept.length = 0;
+    kept.push(...sansMaj);
     for (const m of kept) {
       // Bouton fixe du bas de l'écran (« Point », « À valider »…) : la commande qu'il vaut.
       const fixe = !m.toucher && commandeFixe(m.text);
