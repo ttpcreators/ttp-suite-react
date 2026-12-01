@@ -1,0 +1,20 @@
+# Feuille de route de décembre 2026 (« le reste goooo »)
+
+Liste validée par Marc le 1er décembre 2026 : les idées 1 à 93 (les « nouvelles sources de
+revenus », 94 à 100, sont écartées). Partage du travail :
+
+- **App web** (`src/`, SQL qui va avec) : session « Instagram créateurs », un lot = une PR.
+- **Alfred et agents de Gianni** (`supabase/functions/ttp-mcp`, consignes, `agents/`) : session
+  « Alfred Agent ». Points Alfred déjà faits le 1er décembre : PR 341 à 354.
+
+| Lot | Contenu | État |
+|---|---|---|
+| 1. Devis qui rapportent plus | Options en plus chiffrées au barème (#2, #9, #10), alerte sous le plancher du créateur ou les 500 € HT (#6), acompte 30 / 50 % sur le devis et facture d'acompte, conseillé aux nouvelles marques (#29), « À relancer aujourd'hui » J+2 / J+5 / J+10 avec mails de relance prêts (#30). Déjà là avant : tarif TARIF avec droits, exclusivité, urgence, retouches (page Tarifs). | ✅ ce lot |
+| 2. Encaisser plus vite | Facture et relances automatiques (#43), délais de paiement par marque (#50), alerte de concentration (#48), trésorerie à 90 jours (#47), reversements préparés (#46) | ⏳ |
+| 3. Zéro conflit | Exclusivités bloquées à la création d'une collab (#41), calendrier commun des publications (#40), check-list loi influence (#90, #36) | ⏳ |
+| 4. Gianni | Commission calculée (#79), tableau de résultats (#81, #19), passage de relais (#20), score de chaleur (#21), objectifs partagés (#88) | ⏳ |
+| 5. Pilotage | Tableau du lundi en € (#83), rentabilité par créateur et par marque (#84, #85), prévision du trimestre (#86), deals perdus (#31) | ⏳ |
+| 6. Créateurs | Objectifs de revenus (#51), documents (#57), part de sponsorisé (#56), satisfaction (#61), parrainage (#62), « pourquoi cette vidéo a marché » (#55) | ⏳ |
+| 7. Livraison des collabs | Étapes et prochaine action (#33), validation du script par lien (#34), dépôt de la vidéo (#35), stats du post publié (#37), bilan automatique (#38) | ⏳ |
+| 8. Scouting et prospection | Score de rentabilité d'un talent (#63), trous du roster (#65), faux abonnés (#66), radar des marques (#13 à #15), mini media kit par marque (#18) | ⏳ |
+| Plus tard (service extérieur à choisir avec Marc) | Paiement en ligne (#44), signature électronique (#28), rapprochement bancaire (#49), Factur-X (#45, PR 314), messagerie intégrée (#59) | 🔒 à décider |

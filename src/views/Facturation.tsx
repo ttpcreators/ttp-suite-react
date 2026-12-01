@@ -50,6 +50,8 @@ import { FilterBar } from "@/components/ui/filter-bar";
 import { PeriodFilter, periodsFrom, inPeriod, periodToRange, periodLabel } from "@/components/ui/period-filter";
 import { fullMonthOf, rangeLabel } from "@/lib/dateRange";
 import { useCreators } from "@/lib/useCreators";
+import { ACOMPTE_DEFAUT, acompte as acompteMontants, alertePrix, baseHorsOptions, devisOptions, marqueNouvelle, OPTION_PREFIX, relancesAFaire } from "@/lib/devisPlus";
+import { creatorFloor, readTarifGrid } from "@/lib/pricingTTP";
 import { commissionMap, rateFor } from "@/lib/commission";
 import { useLiveKey } from "@/lib/useLive";
 import { getCache, setCache } from "@/lib/viewCache";
@@ -130,6 +132,8 @@ type Details = {
   /** Devise de la facture (absente = EUR) et valeur d'une unité en euros, pour le CA et la commission. */
   currency?: string;
   fxRate?: number;
+  /** Devis : acompte demandé à la signature (% du total), affiché sur le devis (lot 1, 2026-12-01). */
+  acompte?: number;
 };
 
 type Draft = Details & {
@@ -165,6 +169,8 @@ type Quote = Details & {
   /** Facture créée depuis ce devis. */
   invoiceId?: string;
   invoiceRef?: string;
+  /** Relances déjà faites (« J+2 », « J+5 », « J+10 ») : elles sortent de « À relancer ». */
+  relances?: string[];
 };
 
 // ─── Constantes ──────────────────────────────────────────────────────────────
@@ -398,9 +404,14 @@ function invoiceHTML(o: {
     ? `<section class="sec accord"><h2>Bon pour accord</h2><div class="sign">
        <div>Date</div><div>Nom, signature et cachet du client, précédés de la mention « Bon pour accord »</div></div></section>`
     : "";
+  // Devis avec acompte : montant demandé à la signature, solde à la livraison.
+  const acompteText =
+    quote && d.acompte
+      ? ` Un acompte de ${d.acompte} % (${money(Math.round(totals.ttc * d.acompte) / 100, d.currency)}${d.franchise ? "" : " TTC"}) est demandé à la signature ; le solde est facturé à la livraison.`
+      : "";
   const legalText = quote
     ? `Devis valable jusqu'au ${frDate(d.dueDate)}. Pour l'accepter, retournez-le daté et signé, précédé de la mention
-  « Bon pour accord ». Les prestations acceptées seront facturées aux montants indiqués ci-dessus.${d.franchise ? " TVA non applicable, art. 293 B du CGI." : ""}`
+  « Bon pour accord ». Les prestations acceptées seront facturées aux montants indiqués ci-dessus.${acompteText}${d.franchise ? " TVA non applicable, art. 293 B du CGI." : ""}`
     : `Conditions de règlement : paiement par virement au plus tard le ${frDate(d.dueDate)}.
   En cas de retard de paiement, application de pénalités égales à trois fois le taux d'intérêt légal, ainsi qu'une
   indemnité forfaitaire pour frais de recouvrement de 40 € (art. L441-10 et D441-5 du Code de commerce).
@@ -621,6 +632,7 @@ function detailPartOf(draft: Draft): Details {
     ...(draft.kind === "commission" ? { kind: "commission" as const } : {}),
     ...(draft.kind !== "commission" && draft.onBehalf !== undefined ? { onBehalf: draft.onBehalf } : {}),
     ...(draft.currency && draft.currency !== "EUR" ? { currency: draft.currency, fxRate: draft.fxRate } : {}),
+    ...(draft.doc === "devis" && draft.acompte ? { acompte: draft.acompte } : {}),
   };
 }
 
@@ -1086,6 +1098,9 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       createdAt: prev?.createdAt ?? todayISO(),
       ...(draft.collabId ? { collabId: draft.collabId } : {}),
       ...(prev?.invoiceId ? { invoiceId: prev.invoiceId, invoiceRef: prev.invoiceRef } : {}),
+      // Date d'envoi (relances J+2, J+5, J+10) : gardée, ou posée au passage à « Envoyé » depuis l'éditeur.
+      ...(prev?.sentAt ? { sentAt: prev.sentAt } : draft.quoteStatus === "envoye" ? { sentAt: todayISO() } : {}),
+      ...(prev?.relances ? { relances: prev.relances } : {}),
     };
     if (!(await listAppStateKey("quotes", [quote], [], true))) {
       toast("Erreur, réessaie");
@@ -1131,7 +1146,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
    * PDF impossible à fabriquer : le rédacteur s'ouvre sans pièce jointe et le dit ;
    * « Enregistrer en PDF » reste le repli.
    */
-  async function openDocMail(o: { kind: "facture" | "devis"; id: string; ref: string; html: string; docEmail: string; names: string[]; amount: string; date: string; quoteId?: string }) {
+  async function openDocMail(o: { kind: "facture" | "devis"; id: string; ref: string; html: string; docEmail: string; names: string[]; amount: string; date: string; quoteId?: string; relance?: string; sentOn?: string }) {
     if (preparingRef.current) return;
     preparingRef.current = true;
     setPreparing(o.id);
@@ -1143,7 +1158,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
         docTo ? Promise.resolve("") : brandContactEmail(o.names).catch(() => ""),
       ]);
       const to = docTo || found;
-      const { subject, body } = docMailText({ kind: o.kind, ref: o.ref, issuerName: issuer.name, amount: o.amount, date: o.date });
+      const { subject, body } = docMailText({ kind: o.kind, ref: o.ref, issuerName: issuer.name, amount: o.amount, date: o.date, relance: o.relance, sentOn: o.sentOn });
       const now = Date.now();
       const m = {
         key: docMailKey(o.kind, o.id), to, subject, body, attachments: pdf ? [pdf] : [], box: "partnerships" as const, rev: now, n: now, ref: o.ref,
@@ -1185,10 +1200,46 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
   }
 
   /** Devis au client, PDF joint ; il passe « Envoyé » seulement une fois le mail parti. */
-  function sendQuote(q: Quote) {
+  function sendQuote(q: Quote, relance?: string) {
     const t = totalsOf(q.items ?? [], q.franchise, q.vatRate, q.commissionRate);
     const amount = q.franchise ? `${money(t.ht, q.currency)} HT` : `${money(t.ht, q.currency)} HT (${money(t.ttc, q.currency)} TTC)`;
-    void openDocMail({ kind: "devis", id: q.id, ref: q.ref, html: quoteHTML(q), docEmail: q.clientEmail, names: brandNames(q.brand, q.clientName), amount, date: frDate(q.dueDate), quoteId: q.id });
+    void openDocMail({ kind: "devis", id: q.id, ref: q.ref, html: quoteHTML(q), docEmail: q.clientEmail, names: brandNames(q.brand, q.clientName), amount, date: frDate(q.dueDate), quoteId: q.id, ...(relance ? { relance, sentOn: q.sentAt ? frDate(q.sentAt) : undefined } : {}) });
+  }
+
+  /** Relance d'un devis envoyé (J+2, J+5, J+10) : le mail est préparé, la relance sort de « À relancer ». */
+  function relanceQuote(q: Quote, relance: string) {
+    sendQuote(q, relance);
+    if (!(q.relances ?? []).includes(relance)) void patchQuote(q, { relances: [...(q.relances ?? []), relance] });
+  }
+
+  /** Devis avec acompte → facture d'acompte (une ligne, % du devis), à vérifier puis enregistrer. */
+  function acompteInvoice(q: Quote) {
+    if (!q.acompte) return;
+    const t = totalsOf(q.items ?? [], q.franchise, q.vatRate, q.commissionRate);
+    const m = acompteMontants(q.acompte, t.ht, t.ttc);
+    const ok = putInvoicePrefill({
+      creator: q.creator,
+      brand: q.brand,
+      lines: [],
+      franchise: q.franchise,
+      ...(q.onBehalf !== undefined ? { onBehalf: q.onBehalf } : {}),
+      ...(q.collabId ? { collabId: q.collabId } : {}),
+      ...(q.currency && q.currency !== "EUR" ? { currency: q.currency } : {}),
+      details: {
+        clientName: q.clientName,
+        clientEmail: q.clientEmail,
+        clientAddress: q.clientAddress,
+        clientSiret: q.clientSiret,
+        clientVat: q.clientVat,
+        tpoRef: q.tpoRef ?? "",
+        items: [{ id: uid(), label: `Acompte de ${q.acompte} % sur le devis ${q.ref}`, qty: 1, unit: m.ht }],
+        vatRate: q.vatRate,
+        commissionRate: q.commissionRate,
+        notes: `Acompte à régler à la signature du devis ${q.ref}. Le solde sera facturé à la livraison.`,
+      },
+    });
+    if (!ok) return toast("Impossible de préparer la facture d'acompte");
+    setNavSub("factures");
   }
 
   /** Devis accepté → formulaire de collab prérempli (page Collabs) ; rien n'est créé sans « Créer ». */
@@ -1488,6 +1539,15 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
   }
 
   const draftTotals = draft ? totalsOf(draft.items, draft.franchise, draft.vatRate, draft.commissionRate) : null;
+  // Devis : options chiffrées (barème), alerte de prix (plancher du créateur, minimum de l'agence), marque nouvelle.
+  const tarifGrid = readTarifGrid((appData?.pricingRates as Record<string, unknown> | undefined)?.ttp);
+  const quoteBase = draft?.doc === "devis" ? baseHorsOptions(draft.items) : 0;
+  const quoteOptions = draft?.doc === "devis" ? devisOptions(tarifGrid, quoteBase) : [];
+  const quoteCreatorId = draft?.creator ? creators.find((c) => c.name.trim().toLowerCase() === draft.creator.trim().toLowerCase())?.id ?? null : null;
+  const quoteFloor = quoteCreatorId ? creatorFloor((appData?.pricingRates as Record<string, unknown> | undefined)?.ttpFloors, quoteCreatorId, tarifGrid).value : null;
+  const quoteContents = draft?.doc === "devis" ? draft.items.filter((i) => !i.label.startsWith(OPTION_PREFIX) && i.unit > 0).reduce((n, i) => n + (i.qty || 0), 0) : 0;
+  const quotePriceAlert = draft?.doc === "devis" && draftTotals ? alertePrix(draftTotals.ht, { floor: quoteFloor, contents: quoteContents }) : null;
+  const quoteNewBrand = draft?.doc === "devis" && draft.brand.trim() ? marqueNouvelle(draft.brand, (rows ?? []).filter((r) => r.status === "payee").map((r) => r.party)) : false;
   const bankOptions = [
     { value: "", label: banks.length ? "Aucun compte" : "Ajoute d'abord un compte" },
     ...banks.map((b) => ({ value: b.id, label: b.label || b.iban || "Compte" })),
@@ -1754,7 +1814,33 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                 >
                   <Plus className="h-4 w-4" /> Ajouter une ligne
                 </button>
+                {/* Devis : options en plus, chiffrées avec le barème de l'agence (page Tarifs). */}
+                {isQuote && quoteOptions.length > 0 && (
+                  <div className="mt-3">
+                    <div className="mb-1.5 text-[12px] text-muted-foreground">Options en plus (barème de l'agence)</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {quoteOptions.map((o) => {
+                        const already = draft.items.some((x) => x.label === o.label);
+                        return (
+                          <button
+                            key={o.id}
+                            type="button"
+                            disabled={already}
+                            onClick={() => setDraft({ ...draft, items: [...draft.items.filter((x) => x.label.trim() || x.unit), { id: uid(), label: o.label, qty: 1, unit: o.amount }] })}
+                            className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-surface px-3 text-[12px] text-foreground transition-colors hover:bg-rowhover disabled:opacity-40"
+                            title={`${o.label.replace(OPTION_PREFIX, "")} : ${o.hint}`}
+                          >
+                            <Plus className="h-3.5 w-3.5" /> {o.label.replace(OPTION_PREFIX, "")} · {euroUi(o.amount)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
+              {isQuote && quotePriceAlert && (
+                <div role="status" className="mt-3 rounded-xl border border-amber/40 bg-amber/10 px-3.5 py-2.5 text-[13px] text-foreground">{quotePriceAlert}</div>
+              )}
 
               <div className="mt-4 grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2">
                 {draft.kind !== "commission" && (
@@ -1778,6 +1864,21 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                     options={VAT_OPTIONS}
                   />
                 </Field>
+                {isQuote && (
+                  <Field label="Acompte à la signature">
+                    <Picker
+                      ariaLabel="Acompte à la signature"
+                      value={String(draft.acompte ?? 0)}
+                      onChange={(v) => setDraft({ ...draft, acompte: Number(v) || undefined })}
+                      options={[
+                        { value: "0", label: "Aucun" },
+                        { value: "30", label: "30 %" },
+                        { value: "50", label: "50 %" },
+                      ]}
+                    />
+                    {!draft.acompte && quoteNewBrand && <span className="mt-1 block text-[12px] text-muted-foreground">Nouvelle marque (aucune facture payée) : un acompte de {ACOMPTE_DEFAUT} % est conseillé.</span>}
+                  </Field>
+                )}
                 <Field label="Devise">
                   <Picker
                     ariaLabel="Devise"
@@ -1876,6 +1977,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
     const answered = quotes.filter((q) => ["accepte", "refuse", "expire"].includes(shown(q)));
     const sumHT = (l: Quote[]) => l.reduce((a, q) => a + htOfQuote(q).ht, 0);
     const chips = [{ value: "Tous", label: "Tous" }, ...(["brouillon", "envoye", "accepte", "refuse", "expire"] as const).map((v) => ({ value: v, label: QUOTE_STATUS_LABEL[v] }))];
+    const aRelancer = relancesAFaire(quotes, today);
     const tiles = [
       { label: "En attente de réponse", value: euroUi(sumHT(pending)), foot: `${pending.length} devis envoyé${pending.length > 1 ? "s" : ""}, HT` },
       { label: "Acceptés", value: euroUi(sumHT(accepted)), foot: `${accepted.length} devis, HT`, strong: true },
@@ -1906,6 +2008,32 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
               </div>
             ))}
           </div>
+        )}
+
+        {/* Devis à relancer aujourd'hui (J+2, J+5, J+10 après l'envoi), une seule ligne par devis. */}
+        {aRelancer.length > 0 && (
+          <section className="mb-5 rounded-2xl border border-border bg-surface p-4">
+            <div className="mb-2 text-[14px] font-semibold text-foreground">À relancer aujourd'hui · {aRelancer.length}</div>
+            <div className="flex flex-col">
+              {aRelancer.map((r, i) => {
+                const q = quotes.find((x) => x.id === r.id);
+                if (!q) return null;
+                return (
+                  <div key={r.id} className={cn("flex flex-wrap items-center gap-3 py-2.5", i > 0 && "border-t border-border")}>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[14px] font-medium text-foreground">{q.creator ? `${q.brand} × ${firstName(q.creator)}` : q.brand} · {q.ref}</div>
+                      <div className="text-[12px] text-muted-foreground">
+                        Relance {r.relance} · envoyé le {frDate(r.envoyeLe)} · {euroUi(htOfQuote(q).ht)} HT{r.expire ? " · validité dépassée" : ""}
+                      </div>
+                    </div>
+                    <button type="button" onClick={() => relanceQuote(q, r.relance)} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-[12px] font-semibold text-background transition-opacity hover:opacity-90">
+                      <Send className="h-3.5 w-3.5" /> Préparer la relance
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
         )}
 
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -1955,6 +2083,8 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                 { key: "edit", label: "Modifier", icon: Pencil, onClick: () => void openEditQuote(q) },
                 { key: "preview", label: "Aperçu", icon: Eye, onClick: () => setPreview({ html: quoteHTML(q), ref: q.ref, email: q.clientEmail, brand: party }) },
                 { key: "send", label: "Envoyer au client", icon: Send, onClick: () => sendQuote(q) },
+                ...(st === "envoye" ? [{ key: "relance", label: "Relancer la marque", icon: Send, onClick: () => relanceQuote(q, aRelancer.find((x) => x.id === q.id)?.relance ?? "J+5") }] : []),
+                ...(q.acompte ? [{ key: "acompte", label: `Facture d'acompte (${q.acompte} %)`, icon: FileSignature, onClick: () => acompteInvoice(q) }] : []),
                 { key: "download", label: "Enregistrer en PDF", icon: Download, onClick: () => printHtml(quoteHTML(q)) },
                 ...(q.invoiceId ? [] : [{ key: "invoice", label: "Transformer en facture", icon: FileSignature, onClick: () => convertQuote(q) }]),
                 { key: "delete", label: "Supprimer", icon: Trash2, danger: true, onClick: () => void deleteQuote(q), confirm: { title: "Supprimer le devis", message: `Supprimer le devis ${q.ref} (${party}) ?${q.invoiceRef ? ` Sa facture ${q.invoiceRef} reste.` : ""}`, confirmLabel: "Supprimer" } },

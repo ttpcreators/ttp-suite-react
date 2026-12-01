@@ -51,11 +51,29 @@ export type DocMailInput = {
   amount: string;
   /** Échéance (facture) ou fin de validité (devis), au format du document (« 30/12/2026 »). */
   date: string;
+  /** Devis : relance « J+2 », « J+5 » ou « J+10 » (texte de relance au lieu de l'envoi). */
+  relance?: string;
+  /** Devis relancé : jour de l'envoi, au format du document. */
+  sentOn?: string;
 };
 
 /** Objet et texte du mail (même texte que l'ancien envoi par l'app mail de l'appareil). */
 export function docMailText(o: DocMailInput): { subject: string; body: string } {
   const issuer = o.issuerName.trim() || "TTP Creators";
+  if (o.kind === "devis" && o.relance) {
+    // Relances du closing (stratégie du 20/11/2026) : J+2 douce, J+5 avec la date limite, J+10 dernière.
+    const envoi = o.sentOn ? ` envoyé le ${o.sentOn}` : "";
+    const corps =
+      o.relance === "J+2"
+        ? [`Je me permets de revenir vers vous au sujet de notre devis ${o.ref}${envoi}, d'un montant de ${o.amount}.`, "Avez-vous pu en prendre connaissance ? Je reste disponible pour en parler ou l'ajuster à votre besoin."]
+        : o.relance === "J+5"
+          ? [`Je reviens vers vous pour notre devis ${o.ref} (${o.amount}).`, `Pour tenir vos dates et bloquer le planning du créateur, pouvez-vous nous confirmer votre accord avant le ${o.date} ?`]
+          : [`Dernier rappel pour notre devis ${o.ref} (${o.amount}), valable jusqu'au ${o.date}.`, "Sans retour de votre part, nous libérerons le créneau du créateur pour d'autres demandes. Si le projet est décalé, dites-le-moi simplement : on en reparlera au bon moment."];
+    return {
+      subject: `Relance · Devis ${o.ref} · ${issuer}`,
+      body: ["Bonjour,", "", ...corps, "", "Bien cordialement,", issuer].join("\n"),
+    };
+  }
   if (o.kind === "devis") {
     return {
       subject: `Devis ${o.ref} · ${issuer}`,
