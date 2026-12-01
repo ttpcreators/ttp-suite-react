@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cciAvecCreateurs, sujetReserve } from "./cciCreateur.ts";
+import { boiteAttendue, cciAvecCreateurs, sujetReserve } from "./cciCreateur.ts";
 
 const zoe = { name: "Zoé Test", email: "zoe.createur@exemple.fr" };
 const base = { createurs: [zoe], cci: [] as string[], a: ["julie@nova.fr"], objet: "Collab Zoé × Nova", texte: "Bonjour Julie, voici la vidéo finale de Zoé.", boite: "partnerships" };
@@ -60,5 +60,15 @@ describe("un mail qui présente le roster ou plusieurs créateurs", () => {
   it("un Cci mis à la main reste ; un mail sur un seul créateur garde sa copie", () => {
     expect(cciAvecCreateurs({ ...base, cci: ["zoe.createur@exemple.fr"], texte: "Notre roster complet." }).cci).toEqual(["zoe.createur@exemple.fr"]);
     expect(cciAvecCreateurs({ ...base, texte: "Je vous propose Zoé pour votre lancement.", cites: ["Zoé Test"] }).cci).toEqual(["zoe.createur@exemple.fr"]);
+  });
+});
+
+describe("boiteAttendue", () => {
+  it("roster : partnerships ; un créateur : talent ; fil ou boîte de créateur : pas d'avis", () => {
+    expect(boiteAttendue({ boite: "talent", fil: false, roster: true, createurs: 1 })).toBe("partnerships");
+    expect(boiteAttendue({ boite: "partnerships", fil: false, roster: false, createurs: 1 })).toBe("talent");
+    expect(boiteAttendue({ boite: "partnerships", fil: false, roster: false, createurs: 0 })).toBeNull();
+    expect(boiteAttendue({ boite: "partnerships", fil: true, roster: false, createurs: 1 })).toBeNull();
+    expect(boiteAttendue({ boite: "zoe.createur@exemple.fr", fil: false, roster: true, createurs: 1 })).toBeNull();
   });
 });

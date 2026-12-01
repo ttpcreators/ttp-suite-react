@@ -42,6 +42,17 @@ export function sujetRoster(objet: string, texte: string, cites: string[] = []):
   return new Set(cites).size >= 2 || ROSTER.test(`${objet}\n${texte}`);
 }
 
+/**
+ * La boîte d'un NOUVEAU mail (règle de Marc, 1er décembre 2026) : le roster ou l'agence en
+ * général part de partnerships@ ; un mail pour un créateur précis part de talent@, avec lui en
+ * copie cachée. null : pas d'avis (aucun créateur, réponse dans un fil, boîte d'un créateur).
+ */
+export function boiteAttendue(o: { boite: string; fil: boolean; roster: boolean; createurs: number }): "partnerships" | "talent" | null {
+  if (o.fil || String(o.boite).includes("@")) return null;
+  if (o.roster) return "partnerships";
+  return o.createurs > 0 ? "talent" : null;
+}
+
 /** Ce mail parle d'argent, de négociation ou annonce un refus : le créateur n'est pas ajouté. */
 export function sujetReserve(objet: string, texte: string): "argent" | "refus" | null {
   const t = `${objet}\n${texte}`;
