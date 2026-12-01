@@ -312,3 +312,29 @@ export function resumeJeton(debug: unknown): string {
   const liste = [...parScope.entries()].map(([s, n]) => (n == null ? s : `${s} (${n} objet${n > 1 ? "s" : ""})`));
   return messageBrut(`jeton ${type} ${valide} · ${liste.length ? liste.join(", ") : "aucune permission"}`);
 }
+
+/** Type du jeton selon `debug_token` (« USER », « SYSTEM_USER »…), "" si illisible. */
+export function typeJeton(debug: unknown): string {
+  const t = (debug as { data?: { type?: unknown } } | null)?.data?.type;
+  return typeof t === "string" ? t.toUpperCase() : "";
+}
+
+/**
+ * Comptes Instagram pro lus par un jeton « utilisateur » (configuration Facebook Login for
+ * Business avec « Token d'accès utilisateur », 1er décembre 2026) : réponse de
+ * /me/accounts?fields=access_token,instagram_business_account{id,username}. Chaque Page
+ * reliée à un compte Instagram pro donne ce compte et le jeton de la Page (qui n'expire pas
+ * quand il vient d'un jeton utilisateur longue durée). Pages sans Instagram ignorées.
+ */
+export function comptesDesPages(reponse: unknown): { id: string; username: string; pageToken: string }[] {
+  const data = (reponse as { data?: unknown } | null)?.data;
+  if (!Array.isArray(data)) return [];
+  const out: { id: string; username: string; pageToken: string }[] = [];
+  for (const p of data as { access_token?: unknown; instagram_business_account?: { id?: unknown; username?: unknown } }[]) {
+    const ig = p?.instagram_business_account;
+    if (!ig || typeof ig.id !== "string" || !ig.id) continue;
+    if (typeof p.access_token !== "string" || !p.access_token) continue;
+    out.push({ id: ig.id, username: typeof ig.username === "string" ? ig.username : "", pageToken: p.access_token });
+  }
+  return out;
+}

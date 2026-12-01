@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  comptesDesPages,
+  typeJeton,
   resumeJeton,
   actionAgence,
   ALERTE_EXPIRATION_MS,
@@ -218,5 +220,23 @@ describe("resumeJeton (diagnostic des permissions accordées)", () => {
     expect(resumeJeton(null)).toBe("debug_token illisible");
     expect(resumeJeton({ error: { message: "x" } })).toBe("debug_token illisible");
     expect(resumeJeton({ data: { type: "USER", is_valid: false } })).toBe("jeton USER INVALIDE · aucune permission");
+  });
+});
+
+describe("jeton utilisateur (Pages → compte Instagram)", () => {
+  it("typeJeton lit le type, en majuscules", () => {
+    expect(typeJeton({ data: { type: "user" } })).toBe("USER");
+    expect(typeJeton(null)).toBe("");
+  });
+  it("comptesDesPages garde les Pages reliées à un Instagram pro, avec leur jeton", () => {
+    const r = comptesDesPages({
+      data: [
+        { access_token: "page-a", instagram_business_account: { id: "17841", username: "compte_test" } },
+        { access_token: "page-b" },
+        { instagram_business_account: { id: "17842", username: "sans_jeton" } },
+      ],
+    });
+    expect(r).toEqual([{ id: "17841", username: "compte_test", pageToken: "page-a" }]);
+    expect(comptesDesPages({ error: { message: "x" } })).toEqual([]);
   });
 });
