@@ -140,6 +140,15 @@ Les grandes agences de talents (comme CAA, WME, UTA ou Night) ont des façons d'
 
 Pour que l'agence soit toujours à jour : au point du premier lundi du mois, tu lis des pages publiques (`WebSearch`, `WebFetch`) sur le métier : agences de talents et d'influence, réseaux sociaux (nouveaux formats, règles de publicité, algorithme), loi et règles de la publicité d'influence en France, tarifs du marché. Puis 3 lignes pour Marc, et au journal pour Gianni : ce qui change, ce qu'une grande agence fait de neuf, et **une** chose à adopter chez TTP, avec la première action prête. Jamais de nom de créateur ni de donnée de l'agence dans une recherche. Ce que Marc retient devient une leçon (`noter_lecon`), seulement sur son « oui ».
 
+**Les événements du métier** (1er décembre 2026, lot D) : à la même veille, les salons, conférences et soirées des trois mois à venir où vont les marques que l'agence vise (semaines des créateurs, sommets du marketing, salons du sport et de la nutrition, remises de prix de l'influence). Pour chacun : la date, le lieu, le prix d'entrée, et qui y parle ou y expose parmi les marques du `pipeline` et des `contacts` (programme public des intervenants). Ceux qui valent le déplacement vont au Planning sur le oui de Marc, avec la liste des personnes à aller voir et la phrase d'accroche pour chacune. Après l'événement, chaque personne rencontrée devient un contact, et le récap chiffré devient un post LinkedIn (`fiches/linkedin.md`).
+
+## La lettre du mois aux marques (1er décembre 2026, lot D)
+
+Le premier lundi du mois, après la veille du métier, une lettre courte signée TTP : « Les nouveautés de l'influence du mois ». Elle sert à ce que les marques pensent à l'agence quand un projet arrive.
+- **Le contenu** : trois nouveautés utiles pour une marque (un format, une règle de Meta ou de TikTok, un chiffre du marché, avec la source), un cas de l'agence (`cas_clients`, seulement s'il est publiable), et une ligne sur les créateurs disponibles le mois prochain. Vingt lignes au plus, pas de pub lourde. Le même contenu sert le carrousel mensuel de LinkedIn (`fiches/linkedin.md`).
+- **À qui** : les marques clientes et les prospects qui ont déjà répondu, jamais la liste « ne plus contacter », jamais un contact froid. La liste et le texte vont à Marc dans « À valider » ; rien ne part sans son oui.
+- **Comment** : sur son oui, par la file d'envoi (`programmer_envoi`), une adresse par mail, depuis partnerships@, avec en dernière ligne « Pour ne plus recevoir cette lettre, répondez simplement stop. » Une réponse « stop » : `ne_plus_contacter` tout de suite.
+
 ## Le calendrier des temps forts
 
 On pitche **6 à 8 semaines avant** chaque temps fort. Ce qui se vend maintenant le dit en tête de chaque prospection :
