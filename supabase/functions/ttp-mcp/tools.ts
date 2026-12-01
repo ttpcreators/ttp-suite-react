@@ -69,6 +69,7 @@ import { BOUCLE, montantsDuTexte, refusDatePlanning, refusMontant, refusNouveauF
 import { fusionProfil, texteNegociations, texteProfil } from "../_shared/negociation.ts";
 import { margeDeal, texteMarge } from "../_shared/margeDeal.ts";
 import { semaine, texteQualite, type Appel } from "../_shared/qualiteAgent.ts";
+import { permisParFamille, textePermis, type Proposition } from "../_shared/permis.ts";
 import { ANGLES, tauxParAngle, texteTaux, type Brouillon, type Echange } from "../_shared/tauxReponse.ts";
 import { casClient, marquesAutour, previsionMois, textePrevision, type PostCite } from "../_shared/croissance.ts";
 import { ENTETE_KIT, verifierKitsDuMail } from "./kitGarde.ts";
@@ -1512,6 +1513,25 @@ const qualiteAgent: Tool = {
       semaine(l.filter((a) => recent(a.at)), e.filter((a) => recent(String(a.cree_le))).length),
       semaine(l.filter((a) => !recent(a.at)), e.filter((a) => !recent(String(a.cree_le))).length),
     ));
+  },
+};
+
+// Le permis à points d'Alfred (demande de Marc, 1er décembre 2026), pour le conseil du lundi.
+const permisAlfred: Tool = {
+  name: "permis_alfred",
+  title: "Le permis à points d'Alfred",
+  description: "Fondateurs. Pour chaque famille de propositions d'une connexion « agent autonome » (relance de facture, réponse à une marque, prospection, message WhatsApp…), sur 30 jours : combien Marc en a validé, combien ont été écartées. Une famille avec au moins 20 validées et moins de 10 % d'écart atteint le permis : l'agent PROPOSE alors à Marc une délégation permanente pour cette famille ; rien ne s'ouvre sans son oui.",
+  inputSchema: { type: "object", properties: { jours: { type: "number", description: "Les N derniers jours (défaut 30, 90 au plus)" } }, additionalProperties: false },
+  founder: true,
+  run: async (sb, ctx, a) => {
+    const jours = int(a.jours, 30, 7, 90);
+    const { data: grants } = ctx.agent ? { data: [{ id: ctx.grantId }] } : await sb.from("mcp_grants").select("id").eq("agent", true).is("revoked_at", null);
+    const ids = ((grants as Json[] | null) ?? []).map((g) => String(g.id));
+    if (!ids.length) return ok("Aucune connexion « agent autonome » active.");
+    const { data, error } = await sb.schema("agent").from("actions").select("type, contexte, cible, statut").in("grant_id", ids)
+      .gte("cree_le", new Date(Date.now() - jours * 86400000).toISOString()).limit(5000);
+    if (error) return fail(`Propositions illisibles : ${error.message}`);
+    return ok(textePermis(permisParFamille((data as Proposition[] | null) ?? []), jours));
   },
 };
 
@@ -4371,7 +4391,7 @@ const lireContrat: Tool = {
 };
 
 export const TOOLS: Tool[] = [
-  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, tauxReponseTool, casClientsTool, marquesAutourTool, previsionTool, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
+  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, permisAlfred, tauxReponseTool, casClientsTool, marquesAutourTool, previsionTool, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
   creerTache, cocherTache, creerEvenement, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
   mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents, faitSeul,
   lireBrief, resumerBrief, lireContrat,
