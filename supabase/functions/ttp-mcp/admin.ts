@@ -304,6 +304,18 @@ const modifierElement: AdminTool = {
 };
 
 // ── 4. Supprimer (Corbeille) ────────────────────────────────────────────────
+/** La tâche a-t-elle été créée par cette connexion (creer_tache, même titre) depuis 7 jours ? */
+async function tacheDeCetteConnexion(sb: SupabaseClient, grantId: string, r: Json): Promise<boolean> {
+  const cree = Date.parse(String(r.created_at ?? ""));
+  if (!Number.isFinite(cree) || Date.now() - cree > 7 * 86400000) return false;
+  const titre = String(r.text ?? "").trim();
+  if (!titre) return false;
+  const { data } = await sb.from("mcp_log").select("summary").eq("grant_id", grantId).eq("tool", "creer_tache").eq("ok", true)
+    .gte("at", new Date(cree - 10 * 60000).toISOString()).lte("at", new Date(cree + 10 * 60000).toISOString()).limit(50);
+  const cle = JSON.stringify(titre.slice(0, 80)).slice(0, -1);
+  return ((data as { summary: string | null }[] | null) ?? []).some((l) => String(l.summary ?? "").includes(`"titre":${cle}`));
+}
+
 const supprimerElement: AdminTool = {
   name: "supprimer_element",
   title: "Supprimer (vers la Corbeille)",
@@ -318,7 +330,7 @@ const supprimerElement: AdminTool = {
   write: true,
   founder: true,
   destructive: true,
-  run: async (sb, _c, a) => {
+  run: async (sb, ctx, a) => {
     const t = tableOf(a);
     if ("error" in t) return fail(t.error);
     const rule = TABLES[t.table];
@@ -328,6 +340,12 @@ const supprimerElement: AdminTool = {
     if (e1) return fail(`Lecture impossible : ${e1.message}`);
     if (!row) return fail(`${rule.label} introuvable (${id}).`);
     const r = row as Json;
+    // Un agent retire sans validation seulement une tâche qu'il a créée lui même (bouton Annuler du
+    // bilan du soir, 1er décembre 2026) : sa connexion l'a créée (creer_tache, même titre) depuis
+    // 7 jours au plus. Toute autre suppression d'un agent reste validée (verrouAgent.ts).
+    if (ctx.agent && t.table === "todos" && !ctx.validations && !(await tacheDeCetteConnexion(sb, ctx.grantId, r))) {
+      return fail("Cette tâche n'a pas été créée par toi ces 7 derniers jours : propose sa suppression à Marc (proposer_action, outil supprimer_element).");
+    }
     const name = String(r[rule.search[0]] ?? rule.label);
     // Une facture émise ne se supprime pas (numérotation continue) : elle s'annule (règle de l'app).
     if (t.table === "invoices" && r.status !== "brouillon") {
