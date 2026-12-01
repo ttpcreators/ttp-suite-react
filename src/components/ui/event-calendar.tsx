@@ -1,7 +1,7 @@
 import { CollabField, ObjectCollabLink } from "@/components/collab-links";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, X, Trash2 } from "@/components/icons";
+import { ChevronLeft, ChevronRight, X, Trash2, SlidersHorizontal } from "@/components/icons";
 import { AddButton, Field, TextField, TextAreaField, SelectField } from "@/components/ui/form";
 import { CreatorPicker } from "@/components/ui/creator-picker";
 import { ConfirmDialog } from "@/components/ui/action-menu";
@@ -381,6 +381,26 @@ export function EventCalendar({
     }
   }
 
+  // Téléphone : filtres repliés derrière un bouton, gestes de glissement.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const hiddenKinds = (Object.keys(kinds) as Kind[]).filter((k) => !kinds[k] && events.some((e) => evKind(e) === k)).length;
+  const swipe = (onSwipe: (dir: 1 | -1) => void) => {
+    let x0: number | null = null;
+    let y0 = 0;
+    return {
+      onTouchStart: (ev: React.TouchEvent) => {
+        x0 = ev.touches[0].clientX;
+        y0 = ev.touches[0].clientY;
+      },
+      onTouchEnd: (ev: React.TouchEvent) => {
+        if (x0 === null) return;
+        const dx = ev.changedTouches[0].clientX - x0;
+        const dy = ev.changedTouches[0].clientY - y0;
+        x0 = null;
+        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) onSwipe(dx < 0 ? 1 : -1);
+      },
+    };
+  };
   const headerTitle =
     view === "week"
       ? weekRangeTitle(cursor, lang)
@@ -394,68 +414,83 @@ export function EventCalendar({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* En-tête téléphone (2026-12-02) : le mois et les flèches, puis les vues en pleine largeur. */}
+      {/* En-tête téléphone (2026-12-02, revu) : le mois, Aujourd'hui et Filtres ; les vues en
+          segments ; le bandeau des jours (glisser = semaine d'avant / d'après). */}
       {phone ? (
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
-            <div className="min-w-0 flex-1 truncate text-[22px] font-bold capitalize tracking-tight text-foreground">
+            <div className="min-w-0 flex-1 truncate text-[26px] font-bold capitalize leading-none tracking-tight text-foreground">
               {view === "list"
                 ? t("Agenda")
                 : (() => {
                     const ref = view === "week" ? addDays(startOfWeek(cursor), 3) : cursor;
                     return (
                       <>
-                        {monthsOf(lang)[ref.getMonth()]} <span className="text-[15px] font-medium text-muted-foreground">{ref.getFullYear()}</span>
+                        {monthsOf(lang)[ref.getMonth()]} <span className="text-[17px] font-semibold text-faint">{ref.getFullYear()}</span>
                       </>
                     );
                   })()}
             </div>
-            {view !== "list" && (
+            {view === "month" && (
               <>
-                <button type="button" onClick={goToday} className="h-9 rounded-full bg-field px-3.5 text-[13px] font-semibold text-foreground">
-                  {t("Aujourd'hui")}
-                </button>
-                <button type="button" onClick={() => shift(-1)} aria-label={t("Précédent")} className="grid h-9 w-9 place-items-center rounded-full bg-field text-foreground">
+                <button type="button" onClick={() => shift(-1)} aria-label={t("Précédent")} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface text-foreground shadow-sm ring-1 ring-border">
                   <ChevronLeft className="h-4 w-4" />
                 </button>
-                <button type="button" onClick={() => shift(1)} aria-label={t("Suivant")} className="grid h-9 w-9 place-items-center rounded-full bg-field text-foreground">
+                <button type="button" onClick={() => shift(1)} aria-label={t("Suivant")} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface text-foreground shadow-sm ring-1 ring-border">
                   <ChevronRight className="h-4 w-4" />
                 </button>
               </>
             )}
+            {view !== "list" && view !== "month" && (
+              <button type="button" onClick={goToday} className="h-9 shrink-0 rounded-full bg-surface px-3.5 text-[13px] font-semibold text-foreground shadow-sm ring-1 ring-border">
+                {t("Aujourd'hui")}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setFiltersOpen((o) => !o)}
+              aria-expanded={filtersOpen}
+              aria-label={t("Filtres")}
+              className={cn("relative grid h-9 w-9 shrink-0 place-items-center rounded-full shadow-sm ring-1 ring-border", filtersOpen ? "bg-foreground text-background" : "bg-surface text-foreground")}
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+              {hiddenKinds > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">{hiddenKinds}</span>}
+            </button>
           </div>
-          <Tabs
-            size="md"
-            fullWidth
-            label={t("Vue du calendrier")}
-            value={view}
-            onValueChange={(next) => {
-              const v = next as View;
-              const now = new Date();
-              now.setHours(0, 0, 0, 0);
-              if (v === "week") setCursor((c) => startOfWeek(view === "day" ? c : now));
-              if (v === "day") setCursor((c) => (toKey(startOfWeek(now)) === toKey(startOfWeek(c)) ? now : new Date(c)));
-              if (v === "month") setCursor((c) => { const ref = view === "week" ? addDays(startOfWeek(c), 3) : c; return new Date(ref.getFullYear(), ref.getMonth(), 1); });
-              setView(v);
-            }}
-            items={[
-              { value: "day", label: t("Jour") },
-              { value: "week", label: t("Semaine") },
-              { value: "month", label: t("Mois") },
-              { value: "list", label: t("Liste") },
-            ]}
-          />
+          <div role="tablist" aria-label={t("Vue du calendrier")} className="grid grid-cols-4 rounded-full bg-field p-1">
+            {(["day", "week", "month", "list"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                role="tab"
+                aria-selected={view === v}
+                onClick={() => {
+                  const now = new Date();
+                  now.setHours(0, 0, 0, 0);
+                  if (v === "week") setCursor((c) => startOfWeek(view === "day" ? c : now));
+                  if (v === "day") setCursor((c) => (toKey(startOfWeek(now)) === toKey(startOfWeek(c)) ? now : new Date(c)));
+                  if (v === "month") setCursor((c) => { const ref = view === "week" ? addDays(startOfWeek(c), 3) : c; return new Date(ref.getFullYear(), ref.getMonth(), 1); });
+                  setView(v);
+                }}
+                className={cn("h-9 rounded-full text-[14px] font-semibold transition-colors", view === v ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground")}
+              >
+                {t(v === "day" ? "Jour" : v === "week" ? "Semaine" : v === "month" ? "Mois" : "Liste")}
+              </button>
+            ))}
+          </div>
           {(view === "day" || view === "week") && (
-            <WeekStrip
-              start={startOfWeek(cursor)}
-              selected={view === "day" ? toKey(cursor) : null}
-              tKey={tKey}
-              marks={marks}
-              onPick={(d) => {
-                setCursor(d);
-                setView("day");
-              }}
-            />
+            <div {...swipe((dir) => setCursor((c) => addDays(c, dir * 7)))}>
+              <WeekStrip
+                start={startOfWeek(cursor)}
+                selected={view === "day" ? toKey(cursor) : null}
+                tKey={tKey}
+                marks={marks}
+                onPick={(d) => {
+                  setCursor(d);
+                  setView("day");
+                }}
+              />
+            </div>
           )}
         </div>
       ) : (
@@ -525,7 +560,7 @@ export function EventCalendar({
       )}
 
       {/* Filtres de catégorie (cliquables), puis la légende des types de rendez-vous. */}
-      <div className={cn("flex items-center gap-x-1 gap-y-1.5", phone ? "-mx-1 flex-nowrap overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "flex-wrap", pro && view !== "list" && "lg:hidden")}>
+      <div className={cn("flex items-center gap-x-1 gap-y-1.5", phone ? "flex-wrap" : "flex-wrap", phone && !filtersOpen && "hidden", pro && view !== "list" && "lg:hidden")}>
         {toolbarExtra}
         {KIND_META.map((k) => {
           const on = kinds[k.id];
@@ -539,7 +574,7 @@ export function EventCalendar({
               aria-pressed={on}
               onClick={() => setKinds((s) => ({ ...s, [k.id]: !s[k.id] }))}
               className={cn(
-                "flex h-7 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition-colors",
+                phone ? "flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium transition-colors" : "flex h-7 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition-colors",
                 on ? "border-border bg-surface text-foreground" : "border-transparent text-faint line-through decoration-faint/60 hover:text-muted-foreground",
               )}
               title={on ? t("Masquer : {label}", { label: t(k.label) }) : t("Afficher : {label}", { label: t(k.label) })}
@@ -602,16 +637,49 @@ export function EventCalendar({
           </aside>
         )}
         <div className="min-w-0">
-          {view === "month" && (
-            <MonthView cursor={cursor} byDay={byDay} tKey={tKey} onCellClick={openCreate} onEventClick={handleEventClick} />
-          )}
+          {view === "month" &&
+            (phone ? (
+              // Téléphone : glisser = mois d'avant / d'après, un toucher sur un jour ouvre ce jour.
+              <div {...swipe((dir) => shift(dir))}>
+                <MonthView
+                  cursor={cursor}
+                  byDay={byDay}
+                  tKey={tKey}
+                  onCellClick={(key) => {
+                    const [y, m, dd] = key.split("-").map(Number);
+                    setCursor(new Date(y, m - 1, dd));
+                    setView("day");
+                  }}
+                  onEventClick={handleEventClick}
+                />
+              </div>
+            ) : (
+              <MonthView cursor={cursor} byDay={byDay} tKey={tKey} onCellClick={openCreate} onEventClick={handleEventClick} />
+            ))}
           {view === "week" &&
             (pro ? (
               <TimeGridView days={Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(cursor), i))} byDay={byDay} tKey={tKey} onCellClick={openCreate} onEventClick={handleEventClick} />
             ) : (
               <WeekView cursor={cursor} byDay={byDay} tKey={tKey} onCellClick={openCreate} onEventClick={handleEventClick} />
             ))}
-          {view === "day" && <TimeGridView days={[cursor]} byDay={byDay} tKey={tKey} onCellClick={openCreate} onEventClick={handleEventClick} />}
+          {view === "day" &&
+            (phone ? (
+              <div {...swipe((dir) => setCursor((c) => addDays(c, dir)))}>
+                <TimeGridView compact days={[cursor]} byDay={byDay} tKey={tKey} onCellClick={openCreate} onEventClick={handleEventClick} />
+              </div>
+            ) : (
+              <TimeGridView days={[cursor]} byDay={byDay} tKey={tKey} onCellClick={openCreate} onEventClick={handleEventClick} />
+            ))}
+          {phone && !navAdd && (
+            <button
+              type="button"
+              onClick={() => openCreate(view === "day" ? toKey(cursor) : tKey)}
+              aria-label={t("Événement")}
+              className="fixed bottom-[calc(env(safe-area-inset-bottom)+92px)] right-5 z-30 grid h-14 w-14 place-items-center rounded-full bg-foreground text-[28px] font-light leading-none text-background shadow-lg active:scale-95"
+            >
+              +
+            </button>
+          )}
           {view === "list" && <ListView events={visibleEvents} onEventClick={handleEventClick} />}
         </div>
       </div>
@@ -688,7 +756,7 @@ function MonthView({
               type="button"
               onClick={() => onCellClick(key)}
               className={cn(
-                "group relative flex min-h-[92px] flex-col gap-1 border-b border-r border-border p-1.5 text-left transition-colors hover:bg-rowhover md:min-h-[112px]",
+                "group relative flex min-h-[64px] flex-col items-center gap-1 border-b border-r border-border p-1.5 text-left transition-colors hover:bg-rowhover sm:min-h-[92px] sm:items-stretch md:min-h-[112px]",
                 i % 7 === 6 && "border-r-0",
                 i >= 35 && "border-b-0",
                 (!inMonth || i % 7 >= 5) && "bg-panel/50",
@@ -697,7 +765,7 @@ function MonthView({
             >
               <span
                 className={cn(
-                  "grid h-6 min-w-6 place-items-center self-start rounded-full px-1 text-[12px] font-medium tabular-nums",
+                  "grid h-7 min-w-7 place-items-center rounded-full px-1 text-[13px] font-medium tabular-nums sm:h-6 sm:min-w-6 sm:self-start sm:text-[12px]",
                   inMonth ? "text-foreground" : "text-faint",
                   isToday && "bg-foreground text-background",
                 )}
@@ -1164,7 +1232,10 @@ function TimeGridView({
   tKey,
   onCellClick,
   onEventClick,
+  compact = false,
 }: {
+  /** Téléphone : gouttière étroite, heures « 9h », pas de défilement interne (la page défile). */
+  compact?: boolean;
   days: Date[];
   byDay: Map<string, Ev[]>;
   tKey: string;
@@ -1180,15 +1251,16 @@ function TimeGridView({
   }, []);
   const hours = Array.from({ length: HOUR_END - HOUR_START + 1 }, (_, i) => HOUR_START + i);
   const nowMin = now.getHours() * 60 + now.getMinutes();
-  const nowTop = ((nowMin - HOUR_START * 60) / 60) * HOUR_PX;
+  const nowTop = ((nowMin - HOUR_START * 60) / 60) * (compact ? 76 : HOUR_PX);
   const showNow = days.some((d) => toKey(d) === tKey) && nowMin >= HOUR_START * 60 && nowMin <= HOUR_END * 60;
   const nowLabel = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
-  const cols = `56px repeat(${days.length}, minmax(0, 1fr))`;
+  const hourPx = compact ? 76 : HOUR_PX;
+  const cols = `${compact ? 44 : 56}px repeat(${days.length}, minmax(0, 1fr))`;
   const allDay = days.map((d) => (byDay.get(toKey(d)) ?? []).filter((e) => minutesOf(e.time) === null));
   const hasAllDay = allDay.some((l) => l.length);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+    <div className={cn("overflow-hidden border-border bg-surface", compact ? "rounded-[22px] border shadow-sm" : "rounded-2xl border")}>
       {/* En-têtes des jours (pas pour un seul jour : la date est déjà au-dessus) */}
       <div className={cn("grid border-b border-border", days.length === 1 && "hidden")} style={{ gridTemplateColumns: cols }}>
         <div className="flex items-end justify-center pb-2 text-[10px] text-faint">GMT+1</div>
@@ -1223,12 +1295,12 @@ function TimeGridView({
       )}
 
       {/* Grille horaire */}
-      <div className="max-h-[70vh] overflow-y-auto">
-        <div className="relative grid" style={{ gridTemplateColumns: cols, height: (HOUR_END - HOUR_START) * HOUR_PX }}>
+      <div className={cn(!compact && "max-h-[70vh] overflow-y-auto")}>
+        <div className="relative grid" style={{ gridTemplateColumns: cols, height: (HOUR_END - HOUR_START) * hourPx }}>
           <div className="relative">
             {hours.slice(0, -1).map((h) => (
-              <div key={h} className="absolute right-2 -translate-y-1/2 text-[11px] tabular-nums text-faint" style={{ top: (h - HOUR_START) * HOUR_PX }}>
-                {h > HOUR_START ? `${h}:00` : ""}
+              <div key={h} className="absolute right-2 -translate-y-1/2 text-[11px] tabular-nums text-faint" style={{ top: (h - HOUR_START) * hourPx }}>
+                {h > HOUR_START ? (compact ? `${h}h` : `${h}:00`) : ""}
               </div>
             ))}
           </div>
@@ -1244,29 +1316,30 @@ function TimeGridView({
                     aria-label={`${key} ${h}:00`}
                     onClick={() => onCellClick(key, `${pad2(h)}:00`)}
                     className="absolute inset-x-0 border-t border-border/60 transition-colors hover:bg-rowhover/60"
-                    style={{ top: (h - HOUR_START) * HOUR_PX, height: HOUR_PX }}
+                    style={{ top: (h - HOUR_START) * hourPx, height: hourPx }}
                   />
                 ))}
                 {placed.map(({ e, top, col, cols: n }) => {
-                  const y = Math.max(0, ((top - HOUR_START * 60) / 60) * HOUR_PX);
+                  const y = Math.max(0, ((top - HOUR_START * 60) / 60) * hourPx);
                   const p = pastelOf(e);
                   return (
                     <button
                       key={e.id}
                       type="button"
                       onClick={() => onEventClick(e)}
-                      className={cn("absolute flex flex-col overflow-hidden rounded-xl border p-2 text-left shadow-sm transition-transform hover:z-10 hover:-translate-y-px", p.card)}
-                      style={{ top: y + 2, height: HOUR_PX - 4, left: `calc(${(col / n) * 100}% + 3px)`, width: `calc(${100 / n}% - 6px)` }}
+                      className={cn("absolute flex flex-col overflow-hidden rounded-xl border text-left shadow-sm transition-transform hover:z-10 hover:-translate-y-px", compact ? "py-2 pl-3 pr-2" : "p-2", p.card)}
+                      style={{ top: y + 2, height: hourPx - 4, left: `calc(${(col / n) * 100}% + 3px)`, width: `calc(${100 / n}% - 6px)` }}
                     >
-                      <span className={cn("truncate text-[10px] font-semibold", p.tag)}>
+                      {compact && <span aria-hidden className={cn("absolute inset-y-2 left-1 w-[3px] rounded-full bg-current opacity-60", p.tag)} />}
+                      <span className={cn("truncate font-semibold", compact ? "text-[11px]" : "text-[10px]", p.tag)}>
                         {chipLabel(e, t)} · <span className="tabular-nums">{e.time}</span>
                       </span>
-                      <span className={cn("mt-0.5 text-[12px] font-semibold leading-snug text-foreground", n > 1 ? "line-clamp-1" : "line-clamp-2")}>{e.title}</span>
-                      {e.description && n === 1 && <span className="mt-0.5 truncate text-[10px] text-muted-foreground">{e.description}</span>}
-                      {e.who && (
-                        <span className="mt-auto flex min-w-0 items-center gap-1 text-[10px] text-muted-foreground">
-                          <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-surface text-[8px] font-semibold text-foreground ring-1 ring-border">{titleCase(e.who).charAt(0)}</span>
-                          <span className="truncate">{titleCase(e.who)}</span>
+                      <span className={cn("mt-0.5 font-semibold leading-snug text-foreground", compact ? "line-clamp-1 text-[14px]" : n > 1 ? "line-clamp-1 text-[12px]" : "line-clamp-2 text-[12px]")}>{e.title}</span>
+                      {e.description && n === 1 && !compact && <span className="mt-0.5 truncate text-[10px] text-muted-foreground">{e.description}</span>}
+                      {(e.who || (compact && e.description)) && (
+                        <span className={cn("mt-auto flex min-w-0 items-center gap-1 text-muted-foreground", compact ? "text-[12px]" : "text-[10px]")}>
+                          {e.who && <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-surface text-[8px] font-semibold text-foreground ring-1 ring-border">{titleCase(e.who).charAt(0)}</span>}
+                          <span className="truncate">{[e.who ? titleCase(e.who) : "", compact && n === 1 ? e.description ?? "" : ""].filter(Boolean).join(" · ")}</span>
                         </span>
                       )}
                     </button>

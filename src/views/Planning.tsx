@@ -25,6 +25,7 @@ import type { AujDeadline } from "@/lib/aujourdhui";
 import { ChevronDown } from "@/components/icons";
 import { titleCase } from "@/lib/utils";
 import { fmtDay } from "@/lib/dates";
+import { useIsPhone } from "@/lib/iosUi";
 import { birthdayEcheances, contractEcheances, excluEcheances, type BirthCreator } from "@/lib/planningEcheances";
 
 /**
@@ -86,6 +87,7 @@ function localDay(iso: string): { date: string; time: string } | null {
 }
 
 function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
+  const phone = useIsPhone();
   const [rows, setRows] = useState<Ev[] | null>(() => getCache<Ev[]>("events"));
   // Échéances briefs + to-do datées, superposées en lecture seule.
   const [overlays, setOverlays] = useState<Ev[]>([]);
@@ -331,7 +333,7 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
           ))}
         </div>
       )}
-      <GoogleConnect />
+      {!phone && <GoogleConnect />}
       <EventCalendar
         events={allEvents}
         onCreate={onCreate}
@@ -368,6 +370,7 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
           )
         }
       />
+      {phone && <GoogleConnect />}
     </div>
   );
 }
