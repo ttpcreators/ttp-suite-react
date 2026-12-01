@@ -1830,6 +1830,7 @@ const cocherTache: Tool = {
     properties: {
       tache: { type: "string", description: "Id de la tâche (outil taches) ou son titre" },
       fait: { type: "boolean", description: "true (défaut) : faite ; false : à refaire" },
+      preuve: { type: "string", description: "Ce qui prouve que c'est fait (obligatoire pour un agent qui coche) : « mail envoyé à Julie le 2/12, fil 1a2b · boîte talent », « WhatsApp de Léa du 2/12 : vidéo envoyée », « facture F-12 passée payée », « Marc l'a dit le 2/12 ». Gardée au journal des agents, jamais montrée au créateur." },
     },
     required: ["tache"],
     additionalProperties: false,
@@ -1854,6 +1855,11 @@ const cocherTache: Tool = {
     if (!rows.length) return fail(`Aucune tâche ${done ? "ouverte" : "faite"} « ${key} ». Utilise l'id donné par taches.`);
     if (rows.length > 1) return fail(`Plusieurs tâches correspondent, rien n'est coché :\n${rows.map((r) => `- ${r.text} · id ${r.id}`).join("\n")}`);
     const t = rows[0];
+    // Cocher sur preuve (demande de Marc, 1er décembre 2026) : un agent dit ce qui prouve que c'est
+    // fait ; la preuve va au journal des agents (lu par Marc et Gianni), jamais dans la tâche, que
+    // le créateur peut lire.
+    const preuve = str(a.preuve, 300);
+    if (done && ctx.agent && preuve.length < 8) return fail(`Rien n'est coché : donne la preuve que « ${t.text} » est faite (preuve : le mail envoyé et son fil, le message reçu, le statut dans l'app, ou « Marc l'a dit le … »). Pas de preuve : laisse-la ouverte.`);
     const status = done ? "Fait" : "À faire";
     const traced = done ? { status, done, done_at: new Date().toISOString(), done_by: ctx.name ? `Claude · ${ctx.name}` : "Claude" } : { status, done, done_at: null, done_by: null };
     let { error: e } = await sb.from("todos").update(traced).eq("id", String(t.id));
@@ -1875,7 +1881,10 @@ const cocherTache: Tool = {
         }
       }
     }
-    return ok(`✓ Tâche ${done ? "cochée" : "rouverte"} : ${t.text}${retires ? `\n(Retiré de l'agenda : ${retires} évènement${retires > 1 ? "s" : ""} « Tâche : … » à venir.)` : ""}\n${lienApp("todo", String(t.id))}`);
+    if (done && preuve) {
+      await sb.schema("agent").from("journal").insert({ action: "Tâche cochée", detail: couper(`${t.text} · preuve : ${preuve}`, 300) }).then(() => {}, () => {});
+    }
+    return ok(`✓ Tâche ${done ? "cochée" : "rouverte"} : ${t.text}${preuve && done ? ` (preuve : ${preuve})` : ""}${retires ? `\n(Retiré de l'agenda : ${retires} évènement${retires > 1 ? "s" : ""} « Tâche : … » à venir.)` : ""}\n${lienApp("todo", String(t.id))}`);
   },
 };
 
