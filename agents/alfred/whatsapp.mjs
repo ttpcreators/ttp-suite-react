@@ -48,6 +48,8 @@ const EPOQUE_APPLE = 978307200;
 const JID = /^[0-9A-Za-z@._-]+$/;
 const A_ENVOYER = "etat/whatsapp-a-envoyer";
 const ENVOYES = "etat/whatsapp-envoyes";
+/** Les « oui » de Marc, un fichier par texte, posés par telegram.mjs quand il touche « Envoyer ». */
+const OUI = "etat/whatsapp-oui";
 const PONT = process.env.WA_PONT || "http://127.0.0.1:8080";
 /** Un texte préparé part dans les 7 jours, ensuite il est trop vieux (Marc l'a peut être oublié). */
 const VALIDITE_MS = 7 * 24 * 3600 * 1000;
@@ -94,7 +96,13 @@ export function lireListe(texte) {
 export function trouver(liste, cle) {
   const k = normaliser(cle).trim();
   if (!k) return null;
-  return liste.find((x) => x.jid === cle.trim()) ?? liste.find((x) => normaliser(x.nom) === k) ?? liste.find((x) => normaliser(x.nom).includes(k)) ?? null;
+  const exact = liste.find((x) => x.jid === cle.trim()) ?? liste.find((x) => normaliser(x.nom) === k);
+  if (exact) return exact;
+  // Un bout de nom (« Léa ») : seulement s'il ne désigne qu'une discussion, jamais « Léa » pour
+  // « Léana » quand les deux existent (audit du 1er décembre 2026).
+  const motEntier = new RegExp(`(^|[^a-z0-9])${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z0-9])`);
+  const proches = liste.filter((x) => motEntier.test(normaliser(x.nom)));
+  return proches.length === 1 ? proches[0] : null;
 }
 
 /**
@@ -538,6 +546,8 @@ async function envoyer(id) {
   const fichier = join(A_ENVOYER, `${id}.txt`);
   if (!existsSync(fichier)) throw new Error(`Texte ${id} introuvable ou déjà envoyé (${ENVOYES}/).`);
   if (Date.now() - statSync(fichier).mtimeMs > VALIDITE_MS) throw new Error(`Texte ${id} préparé il y a plus de 7 jours : remontre le à Marc avant de l'envoyer.`);
+  // Seul le bouton « Envoyer » de CE texte le fait partir (audit du 1er décembre 2026).
+  if (!existsSync(join(OUI, id))) throw new Error(`Marc n'a pas touché « Envoyer » sous ce texte (${id}) : rien n'est parti. Demande-lui de toucher le bouton Envoyer du message, un « oui » écrit ne suffit pas.`);
   const prep = lirePreparation(readFileSync(fichier, "utf8"));
   if (prep.erreur) throw new Error(prep.erreur);
   const refus = refusEnvoi(prep.texte);
@@ -560,6 +570,7 @@ async function envoyer(id) {
   if (!res.ok || !r.success) throw new Error(`WhatsApp a refusé l'envoi : ${r.message ?? res.status}. Rien n'est parti.`);
   mkdirSync(ENVOYES, { recursive: true });
   renameSync(fichier, join(ENVOYES, `${id}.txt`));
+  rmSync(join(OUI, id), { force: true });
   appendFileSync(join(ENVOYES, "journal.log"), `${heure(new Date())} · ${id} · ${entree.nom}\n`);
   console.log(`Envoyé sur WhatsApp à ${entree.nom} (${heure(new Date())}).`);
 }

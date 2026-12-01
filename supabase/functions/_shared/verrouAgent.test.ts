@@ -400,3 +400,21 @@ describe("les messages et le texte montré à Marc", () => {
     expect(problemeOutilPropose(null, props)).toContain("illisible");
   });
 });
+
+describe("prevenir_createur (audit du 1er décembre 2026)", () => {
+  const b = (titre: string, message: string) => besoinValidation("prevenir_createur", { createur: "Zoé Test", titre, message }, "ttpcreators.pro");
+  it("une notification qui n'engage rien part seule", () => {
+    expect(b("Brief disponible", "Ton brief Nova est dans ton espace.")).toBeNull();
+    expect(b("Rapport prêt", "Ton rapport du mois est prêt.")).toBeNull();
+    expect(b("Media kit", "Ton media kit a été mis à jour.")).toBeNull();
+  });
+  it("date, validation, publication, argent, contrat : validation de Marc", () => {
+    expect(b("Vidéo validée", "Nova a validé ta vidéo.")).toEqual({ genre: "outil" });
+    expect(b("Publication", "Publie jeudi à 18 h.")).toEqual({ genre: "outil" });
+    expect(b("Bonne nouvelle", "Le paiement de Nova est arrivé.")).toEqual({ genre: "outil" });
+    expect(b("Contrat", "Ton contrat est prêt à signer.")).toEqual({ genre: "outil" });
+    expect(b("Rappel", "Tournage le 12/12.")).toEqual({ genre: "outil" });
+    expect(b("Rappel", "C'est pour demain.")).toEqual({ genre: "outil" });
+    expect(b("Approved", "Nova approved your video.")).toEqual({ genre: "outil" });
+  });
+});

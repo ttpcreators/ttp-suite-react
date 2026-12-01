@@ -497,6 +497,20 @@ export function etapeToucher(data, attente = {}, libelle = "") {
 }
 
 /** Le clavier de confirmation qui remplace les boutons le temps de valider. */
+/**
+ * Le « oui » d'un WhatsApp lié à SON texte (audit du 1er décembre 2026) : un toucher de Marc sur le
+ * bouton « Envoyer » d'un texte (« oui whatsapp <id> ») pose etat/whatsapp-oui/<id>, que seul ce
+ * programme écrit. whatsapp.mjs envoyer n'envoie que les textes qui ont ce marqueur : un « oui »
+ * écrit pour un autre message ne fait plus partir un texte en attente.
+ */
+export const idOuiWhatsApp = (data) => /^oui whatsapp ([a-z0-9]{6,12})$/.exec(String(data ?? "").trim())?.[1] ?? null;
+function marquerOuiWhatsApp(here, data) {
+  const id = idOuiWhatsApp(data);
+  if (!id) return;
+  mkdirSync(join(here, "etat/whatsapp-oui"), { recursive: true });
+  writeFileSync(join(here, "etat/whatsapp-oui", id), new Date().toISOString());
+}
+
 export const clavierConfirmation = (id, libelle) => [[{ text: `Confirmer : ${libelle}`.slice(0, 60), callback_data: `ok:${id}` }, { text: "Annuler", callback_data: `non:${id}` }]];
 
 /**
@@ -1749,6 +1763,7 @@ async function main() {
       if (etape.action === "direct") {
         await clavierDe(t, t.clavier.map((l) => l.map((b) => (b.callback_data === t.data ? { text: "Envoyé ✓", callback_data: "deja-envoye" } : b))));
         await repondre(t, "Envoyé. Alfred met la to-do à jour.");
+        marquerOuiWhatsApp(here, t.data);
         kept.push({ ...m, text: `${t.data} (bouton « Envoyer », confirmé)` });
       } else if (etape.action === "demander") {
         const id = Math.random().toString(36).slice(2, 10);
@@ -1760,6 +1775,7 @@ async function main() {
         delete attente[etape.id];
         await clavierDe(t, e.clavier.map((l) => l.filter((b) => b.callback_data !== e.data)).filter((l) => l.length));
         await repondre(t, "C'est noté, Alfred s'en occupe.");
+        marquerOuiWhatsApp(here, e.data);
         kept.push({ ...m, text: `${e.data} (bouton « ${e.libelle} », confirmé)` });
       } else if (etape.action === "annuler") {
         delete attente[etape.id];

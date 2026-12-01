@@ -282,8 +282,8 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
     page Agents (`ttp-mcp/verrou.ts`, règles `_shared/verrouAgent.ts`), par le valideur de la
     connexion s'il y en a un (`mcp_grants.valideur`). Chaque proposition garde son compte et sa
     connexion (`agent.actions.cree_par`, `grant_id`), affichés dans la page Agents. Un nouvel
-    outil qui envoie ou agit sans retour possible s'ajoute à `besoinValidation`. Pas encore
-    activé pour Alfred : l'étape sur l'iMac reste à faire par Marc (`agents/alfred/LISEZ-MOI.md`).
+    outil qui envoie ou agit sans retour possible s'ajoute à `besoinValidation`. Actif pour Alfred,
+    et obligatoire depuis le 1er décembre 2026 : sans son connecteur, `alfred.sh` ne démarre pas.
   - Pour un membre, un mail n'est jamais envoyé : brouillon seulement. Les fondateurs ont
     en plus des outils qui envoient vraiment (`envoyer_mail`, `envoyer_brouillon`,
     `envoyer_dm` depuis le 2026-10-28, puis `envoyer_brouillons_valides` et `programmer_envoi` ;

@@ -2506,14 +2506,21 @@ const avancerCollab: Tool = {
   title: "Changer l'étape d'une collab",
   description: "Passe une collab à une étape (1 Signature, 2 Brief transmis, 3 Concept validé, 4 Tournage, 5 Validation marque, 6 Publication, 7 Stats à 7 jours, 8 Facture envoyée, 9 Paiement marque reçu, 10 Créateur payé, 11 Bilan). Une collab n'avance que vers l'avant ; revenir à une étape d'avant (bouton Annuler, correction de Marc) demande `revenir` = true. Renvoie l'étape d'avant, pour pouvoir annuler.",
   write: true,
-  inputSchema: { type: "object", properties: { collab: { type: "string", description: "Id de la collab (outil collabs)" }, etape: { type: "number" }, revenir: { type: "boolean", description: "true pour revenir à une étape d'avant (Annuler, correction de Marc)" } }, required: ["collab", "etape"], additionalProperties: false },
-  run: async (sb, _c, a) => {
+  inputSchema: { type: "object", properties: { collab: { type: "string", description: "Id de la collab (outil collabs)" }, etape: { type: "number" }, revenir: { type: "boolean", description: "true pour revenir à une étape d'avant (Annuler, correction de Marc)" }, createur: { type: "string", description: "Le créateur de cette collab, tel que tu le penses (obligatoire pour un agent) : si ce n'est pas celui de la collab, rien ne change (mauvaise collab)." } }, required: ["collab", "etape"], additionalProperties: false },
+  run: async (sb, ctx, a) => {
     const id = str(a.collab, 40);
     if (!/^[0-9a-f-]{36}$/i.test(id)) return fail("Id de collab invalide.");
     const step = int(a.etape, 0, 1, 11);
     if (!step) return fail("Étape entre 1 et 11.");
-    const { data: avant } = await sb.from("collabs").select("step").eq("id", id).maybeSingle<{ step: number | null }>();
+    const { data: avant } = await sb.from("collabs").select("step, brand, creator").eq("id", id).maybeSingle<{ step: number | null; brand: string; creator: string | null }>();
     if (!avant) return fail("Collab introuvable.");
+    // Audit du 1er décembre 2026 : une marque peut avoir plusieurs créateurs. Un agent dit pour qui
+    // il avance la collab ; si ce n'est pas le créateur de la fiche, il s'est trompé de collab.
+    const pense = str(a.createur, 80);
+    if (ctx.agent && !pense) return fail(`Donne \`createur\` : le créateur de cette collab tel que tu le penses (ici, collab ${avant.brand} × ${titleCase(avant.creator ?? "")}).`);
+    if (pense && plieNom(pense) !== plieNom(avant.creator ?? "") && !plieNom(avant.creator ?? "").split(" ").includes(plieNom(pense))) {
+      return fail(`Mauvaise collab : ${id} est ${avant.brand} × ${titleCase(avant.creator ?? "")}, pas ${pense}. Rien n'a changé. Retrouve la bonne avec collabs (marque et créateur).`);
+    }
     const ancienne = Number(avant.step) || 1;
     if (step === ancienne) return ok(`Déjà à l'étape ${step} « ${COLLAB_STEPS[step - 1]} » : rien de changé.`);
     if (step < ancienne && a.revenir !== true) return fail(`La collab est déjà à l'étape ${ancienne} « ${COLLAB_STEPS[ancienne - 1]} », plus loin que ${step} : rien de changé (revenir: true seulement pour annuler ou sur la demande de Marc).`);
@@ -2579,6 +2586,8 @@ const mailsCollab: Tool = {
 
 // Prévenir un créateur dans son espace (demande de Marc, 29 novembre 2026) : une notification
 // sur ses appareils, qui ouvre le bon onglet. Jamais de montant (écran verrouillé).
+/** Nom comparable : sans accents, sans majuscules, espaces simples. */
+const plieNom = (s: string) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 const ONGLETS_CREATEUR: Record<string, string> = { missions: "missions", planning: "planning", taches: "todo", gains: "gains", documents: "documents", mediakit: "mediakit", idees: "ideas", rapport: "rapport" };
 const prevenirCreateur: Tool = {
   name: "prevenir_createur",
@@ -2592,6 +2601,7 @@ const prevenirCreateur: Tool = {
       titre: { type: "string", description: "Titre court (40 caractères), ex. « Vidéo validée »" },
       message: { type: "string", description: "Le texte (140 caractères au plus)" },
       onglet: { type: "string", enum: Object.keys(ONGLETS_CREATEUR), description: "Ce qui s'ouvre au toucher (défaut : missions)" },
+      collab: { type: "string", description: "Id de la collab dont parle la notification (à donner dès qu'elle parle d'une collab) : elle doit être celle de ce créateur, sinon rien ne part." },
     },
     required: ["createur", "titre", "message"],
     additionalProperties: false,
@@ -2602,6 +2612,12 @@ const prevenirCreateur: Tool = {
     const message = str(a.message, 200);
     if (!message || message.length > 140) return fail("Message vide ou de plus de 140 caractères.");
     if (/\d[\d\s.,]*\s?(€|eur|euros?|\$|usd)\b/i.test(message)) return fail("Pas de montant dans une notification (elle s'affiche sur l'écran verrouillé).");
+    const collabId = str(a.collab, 40);
+    if (collabId) {
+      const { data: col } = /^[0-9a-f-]{36}$/i.test(collabId) ? await sb.from("collabs").select("brand, creator").eq("id", collabId).maybeSingle<{ brand: string; creator: string | null }>() : { data: null };
+      if (!col) return fail("Collab introuvable : rien n'est parti.");
+      if (plieNom(col.creator ?? "") !== plieNom(found.name)) return fail(`Mauvais créateur : la collab ${col.brand} est celle de ${titleCase(col.creator ?? "")}, pas de ${titleCase(found.name)}. Rien n'est parti.`);
+    }
     const { data: c } = await sb.from("creators").select("lang").eq("name", found.name).maybeSingle<{ lang: string | null }>();
     const lang = c?.lang === "en" ? "en" : "fr";
     const tab = ONGLETS_CREATEUR[str(a.onglet, 20)] ?? "missions";
