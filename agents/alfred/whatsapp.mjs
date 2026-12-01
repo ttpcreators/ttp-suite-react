@@ -38,7 +38,7 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readF
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { separerNotes } from "./texte.mjs";
+import { separerNotes, tonFamilier } from "./texte.mjs";
 
 const BASE = join(homedir(), "Library/Group Containers/group.net.whatsapp.WhatsApp.shared/ChatStorage.sqlite");
 const CONTACTS = join(BASE, "..", "ContactsV2.sqlite");
@@ -232,6 +232,8 @@ export function refusEnvoi(texte) {
   if (notes.length) return `Le message contient une note pour Marc (« ${notes[0]} ») : il ne part pas.`;
   if (trous.length) return `Le message a un trou à compléter (${trous.join(", ")}) : il ne part pas.`;
   if (propre !== t.replace(/\n{3,}/g, "\n\n")) return "Le message contient autre chose que le texte à envoyer.";
+  const ton = tonFamilier(t);
+  if (ton) return `Ton trop familier, ${ton} : il ne part pas. Règle de Marc : « Hello Léa, » ou « Bonjour Léa, », jamais de surnom ni de lettres étirées.`;
   return null;
 }
 
