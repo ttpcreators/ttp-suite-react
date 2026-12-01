@@ -504,15 +504,18 @@ function main() {
   if (mode === "piece") {
     const id = Number(args[0]);
     if (!Number.isInteger(id) || id <= 0) throw new Error("Usage : node whatsapp.mjs piece <n° de la pièce> (le numéro « pièce 123 » d'une ligne)");
-    const [p] = avecBase((q) => q(`select s.ZCONTACTJID as jid, m.ZMESSAGETYPE as type, i.ZMEDIALOCALPATH as fichier, i.ZTITLE as titre
+    const [p] = avecBase((q) => q(`select s.ZCONTACTJID as jid, m.ZMESSAGETYPE as type, i.ZMEDIALOCALPATH as fichier, i.ZTITLE as titre, m.ZSTANZAID as stanza
       from ZWAMESSAGE m join ZWACHATSESSION s on s.Z_PK = m.ZCHATSESSION left join ZWAMEDIAITEM i on i.Z_PK = m.ZMEDIAITEM where m.Z_PK = ${id}`));
     // Seulement une pièce d'une discussion autorisée : les autres restent fermées.
     if (!p || !liste.some((x) => x.jid === p.jid)) throw new Error(`Pièce ${id} introuvable dans les discussions autorisées.`);
-    if (!PIECES.has(Number(p.type)) || !p.fichier) throw new Error(`Pièce ${id} : pas de fichier sur ce Mac (pas téléchargé par WhatsApp Desktop).`);
-    const source = join(MEDIA_DIR, p.fichier);
-    if (!existsSync(source)) throw new Error(`Pièce ${id} : fichier absent de ce Mac (ouvre-le une fois dans WhatsApp Desktop pour le télécharger).`);
+    if (!PIECES.has(Number(p.type))) throw new Error(`Pièce ${id} : ce message n'a pas de fichier.`);
+    // Pas encore téléchargée par WhatsApp Desktop (vidéo lourde, PDF jamais ouvert) : le pont
+    // WhatsApp de l'iMac la télécharge lui même (1er décembre 2026, demande de Marc).
+    let source = p.fichier ? join(MEDIA_DIR, p.fichier) : null;
+    if (!source || !existsSync(source)) source = telechargerParPont(p.stanza, p.jid);
+    if (!source || !existsSync(source)) throw new Error(`Pièce ${id} : fichier absent de ce Mac et le pont WhatsApp n'a pas pu la télécharger. Demande à Marc de l'ouvrir une fois dans WhatsApp Desktop.`);
     mkdirSync("etat/pieces", { recursive: true });
-    const dest = join("etat/pieces", nomPiece(id, p.titre && /\.[a-z0-9]{2,5}$/i.test(p.titre) ? p.titre : p.fichier));
+    const dest = join("etat/pieces", nomPiece(id, p.titre && /\.[a-z0-9]{2,5}$/i.test(p.titre) ? p.titre : (p.fichier || source.split("/").pop())));
     copyFileSync(source, dest);
     // Un document Word (ou RTF, OpenDocument) : son texte à côté, lisible directement.
     if (/\.(docx?|rtf|odt|pages)$/i.test(dest)) {

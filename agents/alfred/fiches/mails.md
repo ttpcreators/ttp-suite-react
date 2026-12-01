@@ -67,6 +67,12 @@ Aucun mail ne reste sans suite, et aucun mail ne reste non lu. Dans toutes les b
 - dans toutes les sources : les boîtes (« partout »), Spark, WhatsApp (`node whatsapp.mjs fouiller`), les contrats (`lire_contrat`), le carnet de négociation (`negociations`), le `dossier` de la marque.
 Ta réponse cite la source exacte (le mail du 6 novembre, le contrat, le message WhatsApp), ou dit clairement que tu n'as rien trouvé et où tu as cherché.
 
+## Les fichiers lourds et les pièces WhatsApp (1er décembre 2026)
+
+- **Ouvrir** : une pièce d'une discussion WhatsApp (« pièce 123 ») : `node whatsapp.mjs piece 123`. Même si WhatsApp Desktop ne l'a pas encore téléchargée, le pont de l'iMac va la chercher. Un PDF ou une photo : tu la lis (Read) ; une vidéo : `node telegram.mjs preparer etat/pieces/…` (ses images et sa transcription) ; un Word : son texte est à côté.
+- **Transmettre, peu importe le poids** : `node telegram.mjs lien etat/…`. Jusqu'à 25 Mo, le fichier peut aussi être joint au mail (`deposer`) ; au delà et jusqu'à 5 Go, il part en qualité d'origine dans le stockage de l'app, et tu mets le lien de téléchargement (valable 30 jours) sur sa propre ligne dans le mail. Plus de 5 Go : WeTransfer, par Marc.
+- Une vidéo de créateur pour une marque : toujours en qualité d'origine, jamais recompressée si le lien passe.
+
 ## Les erreurs bêtes, arrêtées par le serveur (demande de Marc, 1er décembre 2026)
 
 `creer_brouillon_mail` refuse un brouillon qui salue un autre prénom que celui du destinataire (« Bonjour Léa » à julie@), qui parle d'une autre marque de l'agence sans jamais citer celle du destinataire, ou dont un jour ne colle pas à sa date (« jeudi 12 » quand le 12 est un samedi). Tu relis, tu corriges le vrai problème (mauvais destinataire, mauvais fil, mauvaise date), jamais en retirant la phrase pour passer.

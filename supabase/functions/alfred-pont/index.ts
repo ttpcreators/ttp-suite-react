@@ -32,7 +32,7 @@
 // ============================================================================
 
 import { getServiceClient, timingSafeEqualStr } from "../_shared/google.ts";
-import { LIEN_JOURS, LIEN_MAX_OCTETS, cibleDePhoto, commandesGagnantes, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
+import { LIEN_JOURS, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
 import { attachmentFromThread } from "../ttp-mcp/gmail.ts";
 import { nomPropre, tailleBase64, typeAccepte, typeDuNom } from "../_shared/piecesJointes.ts";
 import { couper, texteSur } from "../_shared/texteSur.ts";
@@ -161,17 +161,20 @@ Deno.serve(async (req: Request) => {
     const type = typeLien(nom);
     const taille = Number(body.taille) || 0;
     if (!type) return json({ error: "vidéo (mp4, mov), PDF, image ou zip seulement" }, 400);
-    if (taille <= 0 || taille > LIEN_MAX_OCTETS) return json({ error: `fichier vide ou de plus de ${LIEN_MAX_OCTETS / 1048576} Mo` }, 400);
-    const path = `alfred/liens/${maintenant.slice(0, 10)}/${crypto.randomUUID().slice(0, 8)}-${nom.replace(/[^A-Za-z0-9._-]/g, "_")}`;
-    const { data, error } = await getServiceClient().storage.from("documents").createSignedUploadUrl(path);
+    // Jusqu'à 25 Mo : « documents » ; au delà, « transferts » (5 Go), sans recompresser.
+    const ou = depotLien(taille);
+    if ("erreur" in ou) return json({ error: ou.erreur }, 400);
+    const path = `${ou.prefixe}/${maintenant.slice(0, 10)}/${crypto.randomUUID().slice(0, 8)}-${nom.replace(/[^A-Za-z0-9._-]/g, "_")}`;
+    const { data, error } = await getServiceClient().storage.from(ou.bucket).createSignedUploadUrl(path);
     if (error || !data) return json({ error: error?.message ?? "adresse d'envoi refusée" }, 500);
     return json({ ok: true, path, url: data.signedUrl, type });
   }
   if (body.action === "lien_partage") {
     const path = String(body.path ?? "");
-    if (!/^alfred\/liens\/\d{4}-\d{2}-\d{2}\/[A-Za-z0-9._-]+$/.test(path)) return json({ error: "chemin refusé" }, 400);
+    const bucket = bucketDuChemin(path);
+    if (!bucket) return json({ error: "chemin refusé" }, 400);
     const nom = nomPropre(String(body.nom ?? path.split("/").pop()));
-    const { data, error } = await getServiceClient().storage.from("documents").createSignedUrl(path, LIEN_JOURS * 86400, { download: nom });
+    const { data, error } = await getServiceClient().storage.from(bucket).createSignedUrl(path, LIEN_JOURS * 86400, { download: nom });
     if (error || !data?.signedUrl) return json({ error: error?.message ?? "lien refusé (fichier pas encore arrivé ?)" }, 400);
     return json({ ok: true, url: data.signedUrl, jours: LIEN_JOURS });
   }
