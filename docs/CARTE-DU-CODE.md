@@ -423,6 +423,10 @@ commandes en base contiennent le secret des crons : ne jamais les recopier dans 
 | `cciCreateur.ts` | Le créateur concerné par un mail mis en copie cachée tout seul, sauf l'argent, la négociation et les refus (logique pure, testée) | `ttp-mcp` (`creer_brouillon_mail`) |
 | `mailCreateur.ts` | Un mail écrit à un créateur ne cite ni autre créateur, ni commission, ni montant (sauf le sien, `montant_ok`) (logique pure, testée) | `ttp-mcp` (`creer_brouillon_mail`) |
 | `faitSeul.ts` | Ce qu'une connexion (Alfred) a changé seule dans l'app depuis minuit, lu dans `mcp_log`, pour le bilan du soir (logique pure, testée) | `ttp-mcp` (`fait_seul`) |
+| `dossierCreateur.ts` | Le dossier d'un créateur en un appel (mémoire, REFUS et PRÉFÉRENCE, collabs, briefs, tâches, dates, mails), mise en forme pure, testée | `ttp-mcp` (`dossier_createur`) |
+| `controleMail.ts` | Les erreurs bêtes d'un mail : prénom salué, marque du destinataire, jour d'une date (logique pure, testée) | `ttp-mcp` (`creer_brouillon_mail`) |
+| `tonPro.ts` | Le ton de l'agence : refuse surnoms, familiarités et lettres étirées (copie dans `agents/alfred/texte.mjs`, testée à l'identique) | `ttp-mcp` (`creer_brouillon_mail`, `prevenir_createur`) |
+| `argentSuivi.ts` | Collabs publiées sans facture et factures restées en brouillon (logique pure, testée) | `ttp-mcp` (`argent_a_suivre`) |
 | `equipeClaude.ts` | Ce que les autres membres de l'équipe ont fait par leur propre Claude (lu dans `mcp_log`), et l'anti-doublon d'équipe des brouillons (15 jours pour un nouveau mail, 2 jours dans un fil) | `ttp-mcp` (`tools.ts`) |
 | `alfredOutils.ts` | Logique des outils `objectifs`, `modeles_mails` et `ajouter_modele` | `ttp-mcp` |
 | `alfredPont.ts` | Logique du pont entre l'iMac d'Alfred et l'app | `alfred-pont`, `agent-watchdog` |

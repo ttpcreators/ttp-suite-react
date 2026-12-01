@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { memoireTriee, texteDossierCreateur, type DossierCreateur } from "./dossierCreateur.ts";
+
+const vide: DossierCreateur = { nom: "Zoé Test", fiche: {}, memoire: [], collabs: [], briefs: [], taches: [], rdv: [], echanges: [] };
+
+describe("texteDossierCreateur", () => {
+  it("vide : court, et le dit", () => {
+    const t = texteDossierCreateur(vide);
+    expect(t).toContain("# Dossier Zoé Test");
+    expect(t).toContain("Rien de noté.");
+    expect(t).toContain("Collabs en cours\nAucune.");
+  });
+  it("tout en une page, REFUS en tête, collabs finies cachées", () => {
+    const t = texteDossierCreateur({
+      ...vide,
+      fiche: { handle: "zoe.test", lang: "en", commission: "20 %" },
+      memoire: [{ info: "Aime les tournages le week end", cree_le: "2026-11-02" }, { info: "REFUS : alcool (WhatsApp)", date: "2026-11-11" }],
+      collabs: [{ id: "c1", brand: "Nova", step: 3, status: "active", cachet: "800 € HT", updated_at: "2026-11-30" }, { id: "c2", brand: "Fitaya", step: 11, status: "active" }],
+      taches: [{ text: "Envoyer la V2", due: "2026-12-03" }],
+      rdv: [{ date: "2026-12-10", time: "18:00", title: "Publication Nova" }],
+    });
+    expect(t).toContain("écrit en ANGLAIS");
+    expect(t.indexOf("REFUS : alcool")).toBeLessThan(t.indexOf("Aime les tournages"));
+    expect(t).toContain("Nova · étape 3/11 « Concept validé » · 800 € HT");
+    expect(t).not.toContain("Fitaya");
+    expect(t).toContain("- 10/12 18:00 · Publication Nova");
+    expect(t).toContain("Commission : 20 %");
+  });
+  it("un membre ne voit ni cachet ni commission", () => {
+    const t = texteDossierCreateur({ ...vide, fondateur: false, fiche: { commission: "20 %" }, collabs: [{ id: "c1", brand: "Nova", step: 2, cachet: "800 € HT" }] });
+    expect(t).not.toContain("800");
+    expect(t).not.toContain("Commission");
+  });
+  it("memoireTriee : REFUS, puis PRÉFÉRENCE, puis le reste", () => {
+    expect(memoireTriee([{ info: "x" }, { info: "PRÉFÉRENCE : y" }, { info: "REFUS : z" }]).map((m) => m.info)).toEqual(["REFUS : z", "PRÉFÉRENCE : y", "x"]);
+  });
+});

@@ -61,6 +61,10 @@ import { appelsCorrection, controlerKit, createursDuMail, piecesKit, texteContro
 import { boiteAttendue, cciAvecCreateurs, sujetRoster } from "../_shared/cciCreateur.ts";
 import { autresCites, createursDestinataires, refusMailCreateur } from "../_shared/mailCreateur.ts";
 import { OUTILS_LUS, texteFaitSeul, type LigneLog } from "../_shared/faitSeul.ts";
+import { texteDossierCreateur } from "../_shared/dossierCreateur.ts";
+import { refusDate, refusMarque, refusPrenom } from "../_shared/controleMail.ts";
+import { brouillonsOublies, collabsSansFacture, texteArgent } from "../_shared/argentSuivi.ts";
+import { refusTon } from "../_shared/tonPro.ts";
 import { ENTETE_KIT, verifierKitsDuMail } from "./kitGarde.ts";
 import { tacheEnDouble, type TacheOuverte } from "../_shared/todoDoublon.ts";
 import { taskEventTitles } from "../_shared/taskEvent.ts";
@@ -1275,6 +1279,71 @@ const collabs: Tool = {
   },
 };
 
+// Le dossier d'un créateur (demande de Marc, 1er décembre 2026) : tout son contexte en un appel,
+// avant chaque message qui le concerne (_shared/dossierCreateur.ts pour la mise en forme).
+const dossierCreateurTool: Tool = {
+  name: "dossier_createur",
+  title: "Dossier d'un créateur (tout en un appel)",
+  description: "TOUT sur un créateur en UN appel, à utiliser AVANT de lui écrire, de parler de lui à une marque ou de faire avancer sa collab : sa langue, ce qu'il aime ou refuse (REFUS, PRÉFÉRENCE) et sa mémoire, ses collabs en cours avec leur étape et leur id, ses briefs ouverts, ses tâches ouvertes, ses rendez-vous et publications à venir, ses 5 derniers mails notés par l'app (fil et boîte). Pour un fondateur : cachets et commission (internes). Lecture en base seulement. Ses WhatsApp ne sont pas ici (iMac).",
+  inputSchema: { type: "object", properties: { createur: { type: "string", description: "Nom du créateur (roster)" } }, required: ["createur"], additionalProperties: false },
+  run: async (sb, ctx, a) => {
+    const found = await rosterName(sb, str(a.createur, 80));
+    if ("error" in found) return fail(found.error);
+    const nom = found.name;
+    const { data: fiche } = await sb.from("creators").select("name, handle, niche, status, lang, exclu, email, email_pro, commission").eq("name", nom).maybeSingle<Json>();
+    const adresses = [fiche?.email, fiche?.email_pro].map((e) => String(e ?? "").trim().toLowerCase()).filter((e) => /@/.test(e));
+    const aujourdhui = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+    const prenom = nom.trim().split(/\s+/)[0] ?? "";
+    const motif = (x: string) => JSON.stringify(like(x));
+    const vide = Promise.resolve({ data: [] as Json[] });
+    const [mem, col, br, t1, t2, ev, ech] = await Promise.all([
+      sb.schema("agent").from("memoire_createurs").select("info, date, cree_le").ilike("creatrice", like(nom)).order("cree_le", { ascending: false }).limit(30),
+      sb.from("collabs").select("id, brand, step, status, cachet, deliverables, updated_at").ilike("creator", exact(nom)).order("updated_at", { ascending: false }).limit(20),
+      sb.from("briefs").select("brand, status, due, concept_status").ilike("creator", exact(nom)).not("status", "ilike", "%termin%").order("created_at", { ascending: false }).limit(5),
+      sb.from("todos").select("text, due, status, created_at").eq("done", false).ilike("creator", exact(nom)).order("due", { ascending: true, nullsFirst: false }).limit(8),
+      sb.from("todos").select("text, due, status, created_at").eq("done", false).contains("creators", [nom]).order("due", { ascending: true, nullsFirst: false }).limit(8),
+      sb.from("events").select("date, time, title, who").gte("date", aujourdhui).not("deleted", "is", true)
+        .or([`who.ilike.${motif(nom)}`, `title.ilike.${motif(nom)}`, ...(prenom.length >= 3 ? [`who.ilike.${motif(prenom)}`] : [])].join(",")).order("date", { ascending: true }).limit(8),
+      adresses.length
+        ? (ctx.founder
+          ? sb.from("email_activity").select("direction, subject, snippet, created_at, thread_id, box").in("contact_email", adresses).order("created_at", { ascending: false }).limit(5)
+          : sb.from("email_activity").select("direction, subject, snippet, created_at, thread_id, box").in("contact_email", adresses).or("box.is.null,box.in.(partnerships,talent)").order("created_at", { ascending: false }).limit(5))
+        : vide,
+    ]);
+    const lignes = (r: unknown) => (((r as { data: unknown }).data as Json[] | null) ?? []);
+    const taches = [...lignes(t1), ...lignes(t2)].filter((t, i, l) => l.findIndex((x) => x.text === t.text) === i);
+    return ok(texteDossierCreateur({
+      nom: titleCase(nom), fiche: fiche ?? {}, memoire: lignes(mem), collabs: lignes(col), briefs: lignes(br),
+      taches, rdv: lignes(ev), echanges: lignes(ech), fondateur: ctx.founder,
+    }));
+  },
+};
+
+// L'argent à ne jamais oublier (demande de Marc, 1er décembre 2026), en un appel et sans plafond.
+const argentASuivre: Tool = {
+  name: "argent_a_suivre",
+  title: "L'argent à suivre",
+  description: "Réservé aux fondateurs. TOUT l'argent qui attend, sans plafond, en un appel : les collabs publiées (étape 6 ou plus) sans facture, les factures restées en brouillon depuis plus de 2 jours, les factures en retard (même règle que l'app) et les reversements dus aux créateurs. À appeler à chaque point du matin : rien de cette liste ne doit être oublié.",
+  inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  founder: true,
+  run: async (sb, ctx) => {
+    const [{ data: cs, error: e1 }, { data: fs, error: e2 }, retard, dus] = await Promise.all([
+      sb.from("collabs").select("id, brand, creator, step, status, updated_at").gte("step", 6).limit(500),
+      sb.from("invoices").select("ref, party, amount, status, creator, collab_id, created_at").limit(2000),
+      factures.run(sb, ctx, { statut: "retard" }),
+      reversements.run(sb, ctx, {}),
+    ]);
+    if (e1 || e2) return fail(`Lecture impossible : ${(e1 ?? e2)?.message}`);
+    const lesFactures = (fs as Json[] | null) ?? [];
+    return ok(texteArgent({
+      sansFacture: collabsSansFacture((cs as Json[] | null) ?? [], lesFactures),
+      brouillons: brouillonsOublies(lesFactures),
+      retard: retard.isError ? `Lecture impossible : ${retard.text}` : retard.text,
+      reversements: dus.isError ? `Lecture impossible : ${dus.text}` : dus.text,
+    }));
+  },
+};
+
 const dossierTool: Tool = {
   name: "dossier",
   title: "Dossier d'une marque (tout en un appel)",
@@ -2171,6 +2240,30 @@ const brouillonMail: Tool = {
     // l'argent, la négociation et les refus (_shared/cciCreateur.ts). Roster illisible : rien d'ajouté.
     const { data: fichesCci } = await sb.from("creators").select("*");
     const roster = (fichesCci as FicheRoster[] | null) ?? [];
+    // Les erreurs bêtes, arrêtées avant le brouillon (demande de Marc, 1er décembre 2026) : le
+    // prénom salué, la marque du destinataire, le jour d'une date (_shared/controleMail.ts).
+    {
+      const dests = adressesDe(to).map((x) => x.toLowerCase());
+      const [{ data: fichesDest }, { data: cs }, { data: ps }] = await Promise.all([
+        sb.from("contacts").select("email, person, brand").in("email", dests).limit(20),
+        sb.from("collabs").select("brand").order("updated_at", { ascending: false }).limit(500),
+        sb.from("prospects").select("brand").limit(1000),
+      ]);
+      const fd = (fichesDest as Json[] | null) ?? [];
+      const destinataires = dests.map((e) => ({
+        email: e,
+        noms: [
+          ...fd.filter((c) => String(c.email ?? "").toLowerCase() === e).map((c) => String(c.person ?? "").trim()),
+          ...roster.filter((c) => [c.email, c.email_pro].some((x) => String(x ?? "").trim().toLowerCase() === e)).map((c) => String(c.name)),
+        ].filter(Boolean),
+      }));
+      const objet = str(a.objet, 300);
+      const texte = str(a.message, 20000);
+      const marqueDest = String(fd.find((c) => String(c.brand ?? "").trim())?.brand ?? "");
+      const marques = [...new Set([...((cs as Json[] | null) ?? []), ...((ps as Json[] | null) ?? [])].map((x) => String(x.brand ?? "").trim()).filter(Boolean))];
+      const erreur = refusTon(`${objet}\n${texte}`) ?? refusPrenom(texte, destinataires) ?? refusMarque(objet, texte, marqueDest, marques) ?? refusDate(objet, texte, new Date(`${new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" })}T00:00:00Z`));
+      if (erreur) return fail(erreur);
+    }
     const indices = { a: adressesDe(to), copies: cci };
     // Nommés (`createur`, `concerne`) : ceux-là. Sinon, reconnus dans le texte (@, kit) : seulement
     // s'il n'y en a qu'un, jamais deux créateurs en copie du même mail par déduction (audit du 1/12).
@@ -2635,6 +2728,8 @@ const prevenirCreateur: Tool = {
     if ("error" in found) return fail(found.error);
     const message = str(a.message, 200);
     if (!message || message.length > 140) return fail("Message vide ou de plus de 140 caractères.");
+    const ton = refusTon(`${str(a.titre, 40)}\n${message}`);
+    if (ton) return fail(ton.replace("Brouillon non créé", "Rien n'est parti"));
     if (/\d[\d\s.,]*\s?(€|eur|euros?|\$|usd)\b/i.test(message)) return fail("Pas de montant dans une notification (elle s'affiche sur l'écran verrouillé).");
     const collabId = str(a.collab, 40);
     if (collabId) {
@@ -3914,7 +4009,7 @@ const lireContrat: Tool = {
 };
 
 export const TOOLS: Tool[] = [
-  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
+  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
   creerTache, cocherTache, creerEvenement, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
   mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents, faitSeul,
   lireBrief, resumerBrief, lireContrat,

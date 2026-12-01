@@ -39,7 +39,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { pieceAutorisee } from "./spark.mjs";
 import { oublierRepriseSi, repriseDue } from "./passage.mjs";
-import { separerNotes } from "./texte.mjs";
+import { separerNotes, tonFamilier } from "./texte.mjs";
 
 const LIMIT = 4000; // Telegram plafonne à 4096 caractères par message.
 
@@ -1193,7 +1193,10 @@ async function envoyerFichiers({ token, chatId, here, dir, names, fil, supprimer
     // « Sujet : … » (ligne retirée du message) : le message répond au précédent du même dossier.
     const { sujet, texte: brut } = name.endsWith(".txt") ? extraireSujet(readFileSync(chemin, "utf8")) : { sujet: null, texte: "" };
     const cle = sujet ? cleSujet(sujet) : "";
-    const garde = waActif ? aEnvoyerWhatsApp(name, brut) : null;
+    let garde = waActif ? aEnvoyerWhatsApp(name, brut) : null;
+    // Ton trop familier (règle de Marc, 1er décembre 2026) : pas de bouton Envoyer, et Marc voit pourquoi.
+    const tonFaux = garde ? tonFamilier(garde) : null;
+    if (tonFaux) garde = null;
     let waEnvoi = null;
     if (garde) {
       waEnvoi = Math.random().toString(36).slice(2, 10).padEnd(8, "0");
@@ -1201,7 +1204,7 @@ async function envoyerFichiers({ token, chatId, here, dir, names, fil, supprimer
       writeFileSync(join(here, "etat/whatsapp-a-envoyer", `${waEnvoi}.txt`), garde);
     }
     const messages = name.endsWith(".txt")
-      ? messagesFor(name, brut, { waEnvoi })
+      ? messagesFor(name, tonFaux ? `${brut.trimEnd()}\n\n*Pas de bouton Envoyer : ton trop familier (${tonFaux}). Demande à Alfred de le réécrire.*` : brut, { waEnvoi })
       : name.endsWith(".contrat.json")
         ? await contratDepuisJson(chemin, name)
         : name.endsWith(".rapport.json")
