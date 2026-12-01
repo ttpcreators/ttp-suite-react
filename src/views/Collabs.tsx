@@ -48,6 +48,7 @@ import { CollabExcluPanel } from "@/components/exclu-alert";
 import { CollabCreatorPanel } from "@/components/collab-creator";
 import { CachetField } from "@/components/cachet-field";
 import { CollabConformite } from "@/components/collab-conformite";
+import { prochaineAction, QUI_LABEL } from "@/lib/collabQui";
 import { CollabApporteur } from "@/components/collab-apporteur";
 import { createStepTask } from "@/lib/collabLinksDb";
 import { autoCollabSignee } from "@/lib/collabAutoDb";
@@ -830,6 +831,17 @@ export function Collabs() {
           {reached && (
             <div className="mt-1.5 text-[10px] text-faint">Depuis le {fmtDayAny(reached)}</div>
           )}
+          {/* Lot 7 : la prochaine étape, qui doit agir, et si l'attente est normale. */}
+          {isInProgress(row.status, row.step) && (() => {
+            const next = prochaineAction(row.step, daysSince(reached));
+            if (!next) return null;
+            return (
+              <div className={cn("mt-1.5 text-[11px]", next.enRetard ? "font-semibold text-dangertext" : "text-muted-foreground")}>
+                Prochaine : {stepDef(next.step).short} · à faire par {QUI_LABEL[next.qui]}
+                {next.enRetard ? ` (normalement sous ${next.delai} j)` : ""}
+              </div>
+            );
+          })()}
         </div>
 
         {/* Note de création */}
@@ -1248,6 +1260,28 @@ export function Collabs() {
             small={{ value: String(staleCount), label: `Bloquées depuis ${STALE_DAYS} j ou +` }}
             accent={{ value: String(won), label: "Bouclées / gagnées", icon: TtpTrophy }}
           />
+        );
+      })()}
+
+      {/* Lot 7 : collabs en retard, par qui doit agir (délais normaux de src/lib/collabQui.ts). */}
+      {rows !== null && (() => {
+        const late = activeRows
+          .map((r) => ({ r, n: prochaineAction(r.step, daysSince(reachedAt(r))) }))
+          .filter((x) => x.n?.enRetard);
+        if (!late.length) return null;
+        const by = (q: "marque" | "createur" | "agence") => late.filter((x) => x.n?.qui === q);
+        const parts = (["agence", "createur", "marque"] as const)
+          .map((q) => ({ q, l: by(q) }))
+          .filter((x) => x.l.length);
+        return (
+          <div className="mb-4 rounded-2xl bg-wait-soft px-4 py-3 text-[13px] text-wait">
+            <span className="font-semibold">{late.length} collab{late.length > 1 ? "s" : ""} en retard</span>
+            {parts.map(({ q, l }) => (
+              <span key={q}>
+                {" "}· {q === "agence" ? "à toi" : q === "createur" ? "chez le créateur" : "chez la marque"} : {l.map((x) => x.r.brand).join(", ")}
+              </span>
+            ))}
+          </div>
         );
       })()}
 
