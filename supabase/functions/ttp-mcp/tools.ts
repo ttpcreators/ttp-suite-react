@@ -56,7 +56,8 @@ import { nomPropre, problemePieces, typeDuNom, type Piece } from "../_shared/pie
 import { CATEGORIES_MODELES, objectifsDuMois, problemeModele, type Objectif } from "../_shared/alfredOutils.ts";
 import { CREE_PAR_CLAUDE, preparerBrouillonPost } from "../_shared/igDraft.ts";
 import { appliquerChiffres } from "../_shared/mediakitChiffres.ts";
-import { appelsCorrection, controlerKit, piecesKit, texteControle, type Mesure } from "../_shared/mediakitControle.ts";
+import { appelsCorrection, controlerKit, createursDuMail, piecesKit, texteControle, type FicheRoster, type Mesure } from "../_shared/mediakitControle.ts";
+import { cciAvecCreateurs } from "../_shared/cciCreateur.ts";
 import { ENTETE_KIT, verifierKitsDuMail } from "./kitGarde.ts";
 import { tacheEnDouble, type TacheOuverte } from "../_shared/todoDoublon.ts";
 import { taskEventTitles } from "../_shared/taskEvent.ts";
@@ -2107,7 +2108,9 @@ const brouillonMail: Tool = {
         items: { type: "object", properties: { document: { type: "string" }, fil: { type: "string" }, nom: { type: "string" }, boite: { type: "string" }, url: { type: "string" } }, additionalProperties: false },
       },
       envoyer_en_tant_que: { type: "string", description: "Facultatif : alias mail d'un créateur (ex. prenomnom@ttpcreators.pro, via alias_createurs ou fiche_createur) pour écrire EN SON NOM. Accepté seulement s'il est réglé dans « Envoyer en tant que » de la boîte dans Gmail ; les réponses de la marque reviennent sur l'alias." },
-      createur: { type: "string", description: "Le créateur proposé dans ce mail de prospection (nom du roster). Son media kit est comparé aux chiffres réels : un kit faux bloque le brouillon. Reconnu aussi par son @, son adresse en cci, son alias ou son kit joint." },
+      createur: { type: "string", description: "Le créateur proposé dans ce mail de PROSPECTION (nom du roster). Son media kit est comparé aux chiffres réels : un kit faux bloque le brouillon. Reconnu aussi par son @, son adresse en cci, son alias ou son kit joint. Il est mis en copie cachée tout seul (voir concerne)." },
+      concerne: { type: "string", description: "Hors prospection : le créateur dont parle ce mail (nom du roster), pour sa collab (brief, vidéo à valider, publication, planning). À donner CHAQUE FOIS qu'un mail concerne un créateur. Lui (comme `createur`) est mis en copie cachée tout seul, sauf si le mail parle d'argent ou de négociation (prix, cachet, devis, facture, droits, contrat, exclusivité) ou d'un refus. Aucun contrôle de media kit." },
+      sans_createur: { type: "boolean", description: "true seulement si Marc ne veut pas que le créateur voie CE mail : il n'est pas mis en copie cachée automatiquement." },
       autre_sujet: { type: "boolean", description: "true quand tu as déjà préparé aujourd'hui un mail à ce destinataire, et que celui-ci parle vraiment d'autre chose (l'outil a refusé pour éviter un doublon de ta part)." },
       forcer: { type: "boolean", description: "true seulement si Marc l'a demandé pour CE mail : un autre membre de l'équipe (Gianni, Marc) a déjà préparé ou envoyé un mail à ce destinataire, ou une réponse dans ce fil, et l'outil a refusé pour éviter un doublon." },
       chiffres_kit: {
@@ -2158,6 +2161,20 @@ const brouillonMail: Tool = {
       reponse: /^[A-Za-z0-9]+$/.test(fil), pieces: kitsJoints, chiffresKit: a.chiffres_kit,
     });
     if (kit.refus) return fail(kit.refus);
+    // Le créateur concerné en copie cachée, tout seul (demande de Marc, 1er décembre 2026), sauf
+    // l'argent, la négociation et les refus (_shared/cciCreateur.ts). Roster illisible : rien d'ajouté.
+    const { data: fichesCci } = await sb.from("creators").select("*");
+    const roster = (fichesCci as FicheRoster[] | null) ?? [];
+    const indices = { a: adressesDe(to), copies: cci };
+    const concernes = [
+      ...createursDuMail(roster, { ...indices, createur: str(a.createur, 80), texte: `${str(a.objet, 300)}\n${str(a.message, 20000)}` }),
+      ...(str(a.concerne, 80) ? createursDuMail(roster, { ...indices, createur: str(a.concerne, 80) }) : []),
+    ].filter((c, k, l) => l.findIndex((x) => x.name === c.name) === k);
+    const copie = cciAvecCreateurs({
+      createurs: concernes, cci, a: adressesDe(to), objet: str(a.objet, 300), texte: str(a.message, 20000),
+      boite: box, alias, sansCreateur: a.sans_createur === true,
+    });
+    const cciMail = copie.cci;
     try {
       // Alias : vérifié dans les « Envoyer en tant que » de la boîte avant de préparer quoi que ce soit.
       let from: SendAs | undefined;
@@ -2193,7 +2210,7 @@ const brouillonMail: Tool = {
       // une pièce introuvable ou refusée : rien n'est créé, Alfred le dit à Marc.
       const pieces = await piecesDuBrouillon(sb, box, a.pieces_jointes, ctx.founder);
       if ("erreur" in pieces) return fail(pieces.erreur);
-      const r = await createDraft(sb, box, to, str(a.objet, 300), str(a.message, 20000), /^[A-Za-z0-9]+$/.test(fil) ? fil : undefined, html, cci, from, pieces.liste, kit.kitJoint ? [`${ENTETE_KIT}: verifie`] : []);
+      const r = await createDraft(sb, box, to, str(a.objet, 300), str(a.message, 20000), /^[A-Za-z0-9]+$/.test(fil) ? fil : undefined, html, cciMail, from, pieces.liste, kit.kitJoint ? [`${ENTETE_KIT}: verifie`] : []);
       const de = from ? ` (de ${from.email}${from.name ? `, « ${from.name} »` : ""})` : "";
       const how = r.replaced
         ? `Brouillon MIS À JOUR dans ${box.includes("@") ? box : `${box}@`}${de} (il remplace celui déjà préparé pour ${to}, aucun doublon${r.removed ? `, ${r.removed} ancien${r.removed > 1 ? "s" : ""} doublon${r.removed > 1 ? "s" : ""} supprimé${r.removed > 1 ? "s" : ""}` : ""})`
@@ -2207,7 +2224,7 @@ const brouillonMail: Tool = {
         // Boîte d'un créateur : pas encore dans la page Mails de l'app, seulement Spark.
         liens = `${spark ? `\nOuvrir dans Spark : ${spark}` : ""}${thread && !box.includes("@") ? `\nOuvrir dans l'app : https://app.ttpcreators.pro/?open=mails&thread=${thread}&box=${box}` : ""}`;
       }
-      return ok(`${how}${cci.length ? ` (en copie cachée : ${cci.join(", ")})` : ""}${pieces.liste.length ? ` avec ${pieces.liste.length} pièce(s) jointe(s) : ${pieces.liste.map((x) => x.nom).join(", ")}` : ""} : « ${str(a.objet, 300)} ». À relire et envoyer depuis Gmail, Spark ou l'app (Mails, dossier Brouillons).${r.id ? ` Id du brouillon : ${r.id}.` : ""}${liens}${dejaVu}${kit.note}`);
+      return ok(`${how}${cciMail.length ? ` (en copie cachée : ${cciMail.join(", ")})` : ""}${pieces.liste.length ? ` avec ${pieces.liste.length} pièce(s) jointe(s) : ${pieces.liste.map((x) => x.nom).join(", ")}` : ""} : « ${str(a.objet, 300)} ». À relire et envoyer depuis Gmail, Spark ou l'app (Mails, dossier Brouillons).${r.id ? ` Id du brouillon : ${r.id}.` : ""}${liens}${copie.note}${dejaVu}${kit.note}`);
     } catch (e) {
       return fail(`Brouillon non créé : ${(e as Error).message}`);
     }
