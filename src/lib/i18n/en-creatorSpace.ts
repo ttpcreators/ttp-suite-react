@@ -892,4 +892,5 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Mes agendas": "My calendars",
   "Types de rendez-vous": "Event types",
   "Journée": "All day",
+  "Agenda": "Calendar",
 };
