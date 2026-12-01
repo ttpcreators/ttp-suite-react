@@ -8,6 +8,8 @@
 // Mise en forme PURE, testée par dossier.test.ts.
 // ============================================================================
 
+import { statsNegociations, texteProfil } from "./negociation.ts";
+
 type J = Record<string, unknown>;
 
 export type Dossier = {
@@ -22,6 +24,9 @@ export type Dossier = {
   bloque: J[];
   /** Faux pour un membre : pas de rubrique Factures (l'argent est réservé aux fondateurs). */
   fondateur?: boolean;
+  /** Profils pro des interlocuteurs (agent.profils_contacts) et négociations passées (fondateurs). */
+  profils?: J[];
+  negos?: J[];
 };
 
 const s = (v: unknown, n = 120) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -56,6 +61,17 @@ export function texteDossier(d: Dossier): string {
       dernierTouche(c.touches),
     ].filter(Boolean);
     out.push(`- ${bits.join(" · ")}`);
+  }
+
+  if (d.profils?.length) {
+    out.push("\n## Les personnes (profil pro)");
+    for (const p of d.profils.slice(0, 5)) out.push(texteProfil(p));
+  }
+  if (d.fondateur !== false && d.negos?.length) {
+    const st = statsNegociations(d.negos)[0];
+    out.push(`\n## Négociations avec eux (${d.negos.length})`);
+    for (const n of d.negos.slice(0, 4)) out.push(`- ${s(n.issue, 10)}${n.prix_demande ? ` · demandé ${s(n.prix_demande, 12)} €` : ""}${n.prix_obtenu ? ` · obtenu ${s(n.prix_obtenu, 12)} €` : ""}${n.deblocage ? ` · a débloqué : ${s(n.deblocage, 80)}` : ""}${n.objections ? ` · objections : ${s(n.objections, 80)}` : ""}`);
+    if (st?.ratio) out.push(`En moyenne, ils ont accepté ${Math.round(st.ratio * 100)} % du prix demandé.`);
   }
 
   if (d.prospects.length) out.push(`\n## Pipeline\n${d.prospects.slice(0, 3).map((p) => `- ${s(p.stage, 30) || "?"}${p.value ? ` · ${s(p.value, 30)}` : ""}${p.contact ? ` · ${s(p.contact, 60)}` : ""}`).join("\n")}`);
