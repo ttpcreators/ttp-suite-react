@@ -54,7 +54,7 @@ Chaque mercredi à 11 h (passage « le recrutement de la semaine »), tu fais gr
 
 ## Le bilan du vendredi (demande de Marc, 16 novembre 2026)
 
-Au point du vendredi soir, avant **Demain**, la semaine de l'agence en cinq lignes, pour Marc seulement, avec des chiffres vrais (lundi à vendredi) :
+Au point du vendredi soir, avant **Demain**, la semaine de l'agence en cinq lignes, pour Marc seulement, avec des chiffres vrais (lundi à vendredi). Puis une ligne à part, **Ce que je t'ai fait gagner** (lot H, 1er décembre 2026) : `bilan_alfred` (le temps gagné, et l'argent encaissé après une de tes relances) :
 1. **Argent encaissé** : les factures payées cette semaine (`factures`), le total HT, et ce qui reste dû en retard.
 2. **Collabs publiées** : les collabs passées à « Publication » ou après cette semaine (`collabs`, `stats_collab`), créateur × marque.
 3. **Deals signés** : contrats signés et deals gagnés au `pipeline`, avec le montant.

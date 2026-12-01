@@ -19,6 +19,7 @@
 //   node telegram.mjs raccourcis           met les raccourcis des créateurs (etat/raccourcis.txt) dans le menu « / »
 //   node telegram.mjs clavier [--forcer]   envoie les boutons fixes du bas de l'écran (une fois par version)
 //   node telegram.mjs deposer <etat/…>     dépose un fichier de l'iMac dans l'app, pour le joindre à un mail
+//   node telegram.mjs rapport-pdf <etat/…rapport.json>  fabrique le PDF d'un rapport de stats, à déposer ensuite
 //   node telegram.mjs joindre <id> [ordre] copie une pièce jointe d'un mail (Spark) dans le dossier
 //                                          d'envoi du passage (ALFRED_ENVOI, sinon etat/envoi) :
 //                                          elle part à Marc avec le prochain envoi, sous son nom d'origine
@@ -1640,6 +1641,26 @@ async function main() {
     const r = await pont(env, { action: "deposer", nom: nomAffiche(src.split(sep).pop()), contenu: readFileSync(src).toString("base64") });
     if (!r?.path) return console.log(`Dépôt refusé${r?.error ? ` (${r.error})` : ""} : PDF, image, Word, Excel, PowerPoint ou CSV.`);
     console.log(`Déposé : ${r.nom}. Pour le joindre : creer_brouillon_mail avec pieces_jointes [{ "document": "${r.path}" }]`);
+    return;
+  }
+
+  // Le PDF d'un rapport de stats, à joindre à une relance (lot H, 1er décembre 2026) :
+  //   node telegram.mjs rapport-pdf etat/rapports/<nom>.rapport.json
+  // fabrique le PDF (même moteur que le rapport de fin de collab) dans etat/rapports/ et donne son
+  // chemin : ensuite « node telegram.mjs deposer <chemin> » pour le joindre au brouillon.
+  if (mode === "rapport-pdf") {
+    const src = resolve(here, String(arg ?? ""));
+    if (!src.startsWith(join(here, "etat") + sep) || !src.endsWith(".rapport.json") || !existsSync(src)) return console.log("Donne un fichier etat/…/<nom>.rapport.json.");
+    const [m] = await rapportDepuisJson(src, src.split(sep).pop());
+    if (!m?.file) return console.log(m?.plain ?? "Rapport impossible à fabriquer.");
+    const pdf = await enPdf(m.file);
+    rmSync(m.file, { force: true });
+    if (!pdf) return console.log("PDF impossible à fabriquer (Chrome introuvable sur l'iMac).");
+    mkdirSync(join(here, "etat/rapports"), { recursive: true });
+    const dest = join(here, "etat/rapports", src.split(sep).pop().replace(/\.rapport\.json$/, ".pdf"));
+    copyFileSync(pdf, dest);
+    rmSync(pdf, { force: true });
+    console.log(`PDF prêt : ${dest.slice(here.length + 1)}. Pour le joindre : node telegram.mjs deposer ${dest.slice(here.length + 1)}`);
     return;
   }
 
