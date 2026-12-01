@@ -71,6 +71,7 @@ import { fusionProfil, texteNegociations, texteProfil } from "../_shared/negocia
 import { margeDeal, texteMarge } from "../_shared/margeDeal.ts";
 import { semaine, texteQualite, type Appel } from "../_shared/qualiteAgent.ts";
 import { lignePaiement } from "../_shared/paiementMarque.ts";
+import { FORMATS, dealsDepuis, prixConseille, textePrix } from "../_shared/prixConseil.ts";
 import { permisParFamille, textePermis, type Proposition } from "../_shared/permis.ts";
 import { ANGLES, tauxParAngle, texteTaux, type Brouillon, type Echange } from "../_shared/tauxReponse.ts";
 import { casClient, marquesAutour, previsionMois, textePrevision, type PostCite } from "../_shared/croissance.ts";
@@ -1515,6 +1516,29 @@ const qualiteAgent: Tool = {
       semaine(l.filter((a) => recent(a.at)), e.filter((a) => recent(String(a.cree_le))).length),
       semaine(l.filter((a) => !recent(a.at)), e.filter((a) => !recent(String(a.cree_le))).length),
     ));
+  },
+};
+
+// Le prix conseillé à partir des vrais deals (demande de Marc, 1er décembre 2026, lot C).
+const prixConseilleTool: Tool = {
+  name: "prix_conseille",
+  title: "Prix conseillé d'après les vrais deals",
+  description: "Fondateurs. Pour un créateur et un format (reel, story, tiktok, post, youtube, ugc), la fourchette des prix RÉELLEMENT signés (cachets des collabs, prix obtenus du carnet de négociation), la médiane et les trois derniers deals. À croiser avec methode_tarif (barème, plancher) avant toute proposition de prix.",
+  inputSchema: { type: "object", properties: { createur: { type: "string" }, format: { type: "string", enum: Object.keys(FORMATS) } }, required: ["createur", "format"], additionalProperties: false },
+  founder: true,
+  run: async (sb, _c, a) => {
+    const nom = await rosterName(sb, str(a.createur, 80));
+    if ("error" in nom) return fail(nom.error);
+    const format = str(a.format, 20);
+    if (!FORMATS[format]) return fail("Format inconnu.");
+    const motif = `%${nom.name.replace(/[%_,()]/g, " ").trim()}%`;
+    const [{ data: cs, error }, { data: ns }] = await Promise.all([
+      sb.from("collabs").select("brand, cachet, deliverables, title, updated_at, created_at").ilike("creator", motif).limit(300),
+      sb.schema("agent").from("negociations").select("marque, prix_obtenu, livrables, issue, maj_le, cree_le").ilike("createur", motif).limit(200),
+    ]);
+    if (error) return fail(`Collabs illisibles : ${error.message}`);
+    const deals = dealsDepuis((cs as Json[] | null) ?? [], (ns as Json[] | null) ?? []);
+    return ok(textePrix(titleCase(nom.name), format, prixConseille(deals, format)));
   },
 };
 
@@ -4395,7 +4419,7 @@ const lireContrat: Tool = {
 };
 
 export const TOOLS: Tool[] = [
-  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, permisAlfred, tauxReponseTool, casClientsTool, marquesAutourTool, previsionTool, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
+  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, permisAlfred, prixConseilleTool, tauxReponseTool, casClientsTool, marquesAutourTool, previsionTool, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
   creerTache, cocherTache, creerEvenement, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
   mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents, faitSeul,
   lireBrief, resumerBrief, lireContrat,
