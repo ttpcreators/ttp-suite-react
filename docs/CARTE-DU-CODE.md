@@ -431,6 +431,7 @@ commandes en base contiennent le secret des crons : ne jamais les recopier dans 
 | `argentSuivi.ts` | Collabs publiées sans facture et factures restées en brouillon (logique pure, testée) | `ttp-mcp` (`argent_a_suivre`) |
 | `negociation.ts` | Carnet de négociation (chiffres par secteur, prix obtenu sur prix demandé) et profils pro des interlocuteurs (logique pure, testée) | `ttp-mcp` (`noter_negociation`, `negociations`, `profil_contact`, `dossier`) |
 | `margeDeal.ts` | La marge réelle d'un deal : commission (règle de la Facturation), frais, temps, marge nette, date d'encaissement, avance au créateur (logique pure, testée) | `ttp-mcp` (`marge_deal`) |
+| `permis.ts` | Le permis à points d'Alfred : ses propositions par famille sur 30 jours, validées ou écartées, et les familles qui atteignent le permis (logique pure, testée) | `ttp-mcp` (`permis_alfred`) |
 | `qualiteAgent.ts` | Le compteur d'erreurs d'Alfred : refus du serveur par famille, propositions écartées, actions annulées, semaine contre semaine (logique pure, testée) | `ttp-mcp` (`qualite_alfred`) |
 | `tauxReponse.ts` | Le taux de réponse des premiers mails de prospection, par angle d'accroche (logique pure, testée) | `ttp-mcp` (`taux_reponse`, `angle` de `creer_brouillon_mail`) |
 | `croissance.ts` | Cas clients tirés des bilans, marques citées par nos créateurs dans leurs posts, prévision pondérée du mois (logique pure, testée) | `ttp-mcp` (`cas_clients`, `marques_autour`, `prevision_mois`) |
