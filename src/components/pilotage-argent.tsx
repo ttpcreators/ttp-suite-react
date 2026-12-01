@@ -11,6 +11,7 @@ import { useCreators } from "@/lib/useCreators";
 import { useLiveKey } from "@/lib/useLive";
 import { cn, titleCase } from "@/lib/utils";
 import { previsionMois } from "../../supabase/functions/_shared/croissance.ts";
+import { lireObjectifs, trimestre } from "@/lib/creatorPlus";
 
 /**
  * Pilotage en € (lot 5, 2026-12-01), page Objectifs : prévision du mois (encaissé, factures en
@@ -24,6 +25,8 @@ export function PilotageArgent() {
   const [invoices, setInvoices] = useState<InvoiceRow[] | null>(null);
   const [prospects, setProspects] = useState<(ProspectPerdu & { stage: string | null })[]>([]);
   const [localRaisons, setLocalRaisons] = useState<Record<string, RaisonPerte>>({});
+  // Avis du trimestre des créateurs (colonne `objectifs`, SQL du 2026-12-01 ; rien avant).
+  const [avis, setAvis] = useState<{ name: string; note: number; commentaire?: string }[]>([]);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
   const mois = today.slice(0, 7);
 
@@ -37,6 +40,21 @@ export function PilotageArgent() {
       if (iv.data) setInvoices(iv.data as InvoiceRow[]);
       if (pr.data) setProspects(pr.data as (ProspectPerdu & { stage: string | null })[]);
     });
+    void supabase
+      .from("creators")
+      .select("name,objectifs")
+      .not("objectifs", "is", null)
+      .then(({ data, error }) => {
+        if (!alive || error || !data) return;
+        const t = trimestre(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()));
+        setAvis(
+          (data as { name: string; objectifs: unknown }[])
+            .map((c) => ({ name: c.name, a: lireObjectifs(c.objectifs).avis?.[t] }))
+            .filter((x): x is { name: string; a: NonNullable<typeof x.a> } => !!x.a)
+            .map((x) => ({ name: x.name, note: x.a.note, commentaire: x.a.commentaire }))
+            .sort((a, b) => a.note - b.note),
+        );
+      });
     return () => {
       alive = false;
     };
@@ -151,6 +169,24 @@ export function PilotageArgent() {
           </div>
         )}
       </section>
+      {/* Avis des créateurs ce trimestre (lot 6) */}
+      {avis.length > 0 && (
+        <section className="rounded-2xl border border-border bg-surface p-5 lg:col-span-3">
+          <div className="text-[13px] text-muted-foreground">
+            Avis des créateurs ce trimestre · moyenne {String(Math.round((avis.reduce((s, a) => s + a.note, 0) / avis.length) * 10) / 10).replace(".", ",")} / 5 ({avis.length})
+          </div>
+          <div className="mt-2 flex flex-col gap-1 text-[12px]">
+            {avis.map((a) => (
+              <div key={a.name} className={cn("flex gap-2", a.note <= 3 && "text-dangertext")}>
+                <span className="w-32 shrink-0 truncate font-medium">{titleCase(a.name)}</span>
+                <span className="w-10 shrink-0 tabular-nums">{a.note}/5</span>
+                <span className="min-w-0 flex-1 text-muted-foreground">{a.commentaire ?? ""}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
     </div>
   );
 }
