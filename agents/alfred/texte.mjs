@@ -50,3 +50,24 @@ export function tonFamilier(texte) {
   if (mot) return `« ${mot} » (lettres étirées)`;
   return null;
 }
+
+// ── Zéro remplissage dans les messages à Marc (demande de Marc, 1er décembre 2026 : « qu'il ne
+// parle pas pour rien, qu'il aille à l'essentiel ») ─────────────────────────────────────
+// Retire les lignes vides de sens en tête (« Bien reçu ! », « C'est noté. ») et en fin
+// (« N'hésite pas… », « Je reste dispo », « Bonne journée »). Seulement pour les messages À Marc,
+// jamais pour un texte à envoyer (mail, WhatsApp, à copier). Un message fait d'une seule de ces
+// lignes reste tel quel (ce peut être toute la réponse).
+const DEBUT_VIDE = /^\s*(bien re[çc]u|re[çc]u|compris|c'est not[ée]|not[ée]|parfait|top|super|d'accord|ok|tr[eè]s bien|entendu|avec plaisir|bonne question)\s*[!.,:…]*\s*$/i;
+const FIN_VIDE = /^\s*(n'h[ée]site (pas|surtout pas)\b.*|je reste (dispo|disponible|[àa] ta disposition)\b.*|(dis|fais)[- ]moi si (tu as besoin|besoin|[çc]a te va)\b.*|bonne (journ[ée]e|soir[ée]e|fin de journ[ée]e)\b.*|[àa] (ta|votre) disposition\b.*|j'esp[eè]re que [çc]a (t'aide|aide)\b.*)\s*$/i;
+
+export function sansRemplissage(texte) {
+  const lignes = String(texte ?? "").split("\n");
+  const pleines = () => lignes.filter((l) => l.trim()).length;
+  while (pleines() > 1 && lignes.length && (DEBUT_VIDE.test(lignes[0]) || !lignes[0].trim())) {
+    if (lignes[0].trim() && pleines() <= 1) break;
+    lignes.shift();
+  }
+  while (pleines() > 1 && lignes.length && (FIN_VIDE.test(lignes[lignes.length - 1]) || !lignes[lignes.length - 1].trim())) lignes.pop();
+  return lignes.join("\n").replace(/\n+$/, "");
+}
+

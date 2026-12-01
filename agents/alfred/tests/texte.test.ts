@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { separerNotes } from "../texte.mjs";
+import { sansRemplissage, separerNotes } from "../texte.mjs";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
 import { messagesFor } from "../telegram.mjs";
 import { problemeTexteDestinataire } from "../../../supabase/functions/_shared/texteDestinataire.ts";
@@ -47,3 +47,16 @@ describe("Alfred : le bouton « J'ai envoyé »", () => {
     expect(copie.boutons.flat().find((b: { text: string }) => b.text === "J'ai envoyé").callback_data).toBe("envoye:Paul");
   });
 });
+
+describe("sansRemplissage : les messages à Marc vont à l'essentiel", () => {
+  it("retire les lignes vides de sens en tête et en fin", () => {
+    expect(sansRemplissage("Bien reçu !\nOui, payée le 28/11.\nN'hésite pas si besoin.")).toBe("Oui, payée le 28/11.");
+    expect(sansRemplissage("Compris.\n\nNon, pas encore.\n\nBonne journée !")).toBe("Non, pas encore.");
+  });
+  it("garde un message fait d'une seule ligne, et les vraies questions", () => {
+    expect(sansRemplissage("Bien reçu !")).toBe("Bien reçu !");
+    expect(sansRemplissage("Oui.\nDis-moi si tu veux que je relance Julie.")).toBe("Oui.\nDis-moi si tu veux que je relance Julie.");
+    expect(sansRemplissage("Parfait le brief de Nova est arrivé.")).toBe("Parfait le brief de Nova est arrivé.");
+  });
+});
+
