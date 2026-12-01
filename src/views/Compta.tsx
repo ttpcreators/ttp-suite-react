@@ -21,6 +21,8 @@ import { toast } from "@/components/ui/toast";
 import { haptic } from "@/lib/haptics";
 import { fmtDay } from "@/lib/dates";
 import { cn, titleCase } from "@/lib/utils";
+import { CONCENTRATION_MAX, concentration, delaisParMarque, tresorerie90, type Tranche } from "@/lib/tresorerie";
+import { totalsOf, type LineItem } from "@/lib/invoice";
 
 /**
  * Compta de l'agence (micro-entreprise), fondateurs seulement : ce qu'il devrait y avoir sur
@@ -103,7 +105,24 @@ export function Compta() {
       })
       .filter((x) => x.t.commission > 0)
       .sort((a, b) => Number(a.t.received) - Number(b.t.received) || b.t.commission - a.t.commission);
-    return { box, takes, alerts: thresholdAlerts(box.caYear, settings), modes, recent: recentDeclarations(declared, today) };
+    // Lot 2 (2026-12-01) : trésorerie à 90 jours, marque trop lourde, marques qui paient en retard.
+    type QuoteLite = { ref?: string; brand?: string; status?: string; invoiceId?: string; items?: LineItem[]; franchise?: boolean; vatRate?: number; commissionRate?: number };
+    const accepted = (((app?.quotes as QuoteLite[] | undefined) ?? []).filter((q) => q.status === "accepte" && !q.invoiceId))
+      .map((q) => {
+        const t = totalsOf(q.items ?? [], !!q.franchise, q.vatRate ?? 20, q.commissionRate ?? DEFAULT_COMMISSION);
+        return { label: `${q.brand || "Devis"} ${q.ref ?? ""}`.trim(), ttc: t.ttc, owedCreator: t.reversal };
+      });
+    const tva = box.pending.filter((p) => p.kind === "tva").reduce((a, p) => a + p.amount, 0);
+    const treso = tresorerie90({ lines, invoices, accepted, owedNow: box.aside.createurs, pending: box.pending, tvaAside: tva || box.aside.tva, today });
+    const conc = concentration(lines, invoices, today);
+    const alerts = [
+      ...thresholdAlerts(box.caYear, settings),
+      ...(conc && conc.share > CONCENTRATION_MAX
+        ? [{ level: "wait" as const, text: `${conc.brand} pèse ${conc.share} % de ton chiffre des 12 derniers mois (${formatEuro(conc.ht)} HT sur ${formatEuro(conc.total)}). Au-delà de ${CONCENTRATION_MAX} %, si elle s'arrête, l'agence le sent : cherche 2 ou 3 marques du même niveau.` }]
+        : []),
+    ];
+    const lents = delaisParMarque(invoices).filter((d) => d.retardMoyen > 0).slice(0, 6);
+    return { box, takes, alerts, modes, recent: recentDeclarations(declared, today), treso, lents };
   }, [invoices, collabs, app, creators, settings, local, declared]);
 
   if (!computed) {
@@ -113,7 +132,7 @@ export function Compta() {
       <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
     );
   }
-  const { box, takes, alerts, modes, recent } = computed;
+  const { box, takes, alerts, modes, recent, treso, lents } = computed;
 
   // « C'est déclaré » / « Annuler » : affiché tout de suite, enregistré dans `comptaSettings`.
   const declare = async (kind: DeclKind, period: string, on: boolean) => {
@@ -206,6 +225,27 @@ export function Compta() {
           <div className={cn("mt-1.5 text-[28px] font-bold leading-none tracking-tight tabular-nums", box.dispo < 0 ? "text-dangertext" : "text-foreground")}>{formatEuro(box.dispo)}</div>
         </div>
       </section>
+
+      <TresorerieSection tranches={treso} />
+      {lents.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h3 className="px-1 text-[15px] font-semibold text-foreground">Marques qui paient en retard</h3>
+          <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+            {lents.map((d, i) => (
+              <div key={d.brand} className={cn("flex items-center gap-3 px-4 py-3 text-[13px]", i > 0 && "border-t border-border")}>
+                <span className="min-w-0 flex-1 truncate font-medium text-foreground">{d.brand}</span>
+                <span className="tabular-nums text-muted-foreground">{d.factures} facture{d.factures > 1 ? "s" : ""}</span>
+                <span className={cn("w-40 text-right tabular-nums", d.retardMoyen >= 15 ? "text-dangertext" : "text-wait")}>
+                  {d.retardMoyen} j de retard en moyenne
+                </span>
+              </div>
+            ))}
+            <div className="border-t border-border px-4 py-2.5 text-[12px] text-muted-foreground">
+              Au-delà de 15 jours de retard en moyenne : demande un acompte de 50 % au prochain devis (champ « Acompte à la signature »).
+            </div>
+          </div>
+        </section>
+      )}
 
       <Declarations pending={box.pending} recent={recent} settings={settings} busy={declBusy} onDeclare={(kind, period, on) => void declare(kind, period, on)} />
 
@@ -446,5 +486,59 @@ function SettingsSheet({ settings, onClose }: { settings: ComptaSettings; onClos
         </div>
       </div>
     </Overlay>
+  );
+}
+
+
+/** Trésorerie à 90 jours (lot 2, 2026-12-01) : entrées et sorties par tranche de 30 jours (src/lib/tresorerie.ts). */
+function TresorerieSection({ tranches }: { tranches: Tranche[] }) {
+  const [open, setOpen] = useState<number | null>(null);
+  if (!tranches.some((t) => t.in || t.out)) return null;
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="flex items-center gap-1.5 px-1 text-[15px] font-semibold text-foreground">
+        Trésorerie à 90 jours
+        <HelpTip title="Trésorerie à 90 jours">
+          <p>Entrées : factures pas encore payées, à leur échéance (celles en retard comptent dans les 30 jours), et devis acceptés pas encore facturés (comptés à 31-60 jours, en gris).</p>
+          <p>Sorties : la part des créateurs (quand la marque paie), les créateurs déjà dus, l'URSSAF à sa date limite et la TVA encaissée à déclarer. Les autres dépenses de l'agence n'y sont pas.</p>
+        </HelpTip>
+      </h3>
+      <div className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-border bg-border md:grid-cols-3">
+        {tranches.map((t, i) => (
+          <button key={t.label} type="button" onClick={() => setOpen(open === i ? null : i)} className="flex flex-col bg-surface px-5 py-4 text-left transition-colors hover:bg-rowhover">
+            <span className="text-[13px] text-muted-foreground">{t.label}</span>
+            <span className={cn("mt-1.5 text-[24px] font-semibold leading-none tracking-tight tabular-nums", t.net < 0 ? "text-dangertext" : "text-foreground")}>
+              {t.net >= 0 ? "+" : ""}
+              {formatEuro(t.net)}
+            </span>
+            <span className="mt-2 text-[12px] tabular-nums text-muted-foreground">
+              Entrées {formatEuro(t.in)} · Sorties {formatEuro(t.out)}
+            </span>
+          </button>
+        ))}
+      </div>
+      {open !== null && (
+        <div className="grid grid-cols-1 gap-3 rounded-2xl border border-border bg-surface p-4 text-[13px] md:grid-cols-2">
+          {(["entrees", "sorties"] as const).map((k) => (
+            <div key={k}>
+              <div className="mb-1.5 font-medium text-foreground">{k === "entrees" ? "Entrées" : "Sorties"} · {tranches[open].label.toLowerCase()}</div>
+              {tranches[open][k].length === 0 ? (
+                <div className="text-muted-foreground">Rien.</div>
+              ) : (
+                tranches[open][k].map((m, j) => (
+                  <div key={j} className={cn("flex items-center justify-between gap-3 py-1", !m.sure && "text-muted-foreground")}>
+                    <span className="min-w-0 truncate">
+                      {m.label}
+                      {m.day ? <span className="text-faint"> · {fmtDay(m.day)}</span> : null}
+                    </span>
+                    <span className="shrink-0 tabular-nums">{formatEuro(m.amount)}</span>
+                  </div>
+                ))
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
