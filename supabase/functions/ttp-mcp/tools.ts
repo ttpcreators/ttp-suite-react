@@ -66,6 +66,7 @@ import { refusDate, refusMarque, refusPrenom } from "../_shared/controleMail.ts"
 import { brouillonsOublies, collabsSansFacture, texteArgent } from "../_shared/argentSuivi.ts";
 import { refusTon } from "../_shared/tonPro.ts";
 import { fusionProfil, texteNegociations, texteProfil } from "../_shared/negociation.ts";
+import { margeDeal, texteMarge } from "../_shared/margeDeal.ts";
 import { ENTETE_KIT, verifierKitsDuMail } from "./kitGarde.ts";
 import { tacheEnDouble, type TacheOuverte } from "../_shared/todoDoublon.ts";
 import { taskEventTitles } from "../_shared/taskEvent.ts";
@@ -1355,6 +1356,51 @@ const negociationsTool: Tool = {
     if (tableAbsente(error)) return fail(SQL_NEGO);
     if (error) return fail(`Lecture impossible : ${error.message}`);
     return ok(texteNegociations((data as Json[] | null) ?? [], `# Négociations${marque ? ` · ${marque}` : ""}${secteur ? ` · ${secteur}` : ""} (${jours} derniers jours)`));
+  },
+};
+
+// La marge réelle d'un deal avant de l'accepter (demande de Marc, 1er décembre 2026).
+const margeDealTool: Tool = {
+  name: "marge_deal",
+  title: "Marge réelle d'un deal",
+  description: "Fondateurs. Avant d'accepter ou de proposer un prix : ce que l'agence garde VRAIMENT. Commission (taux du créateur, même règle que la Facturation : rien sous 100 € HT), part du créateur, moins les frais avancés et le temps de gestion, la marge nette (en euros, en % du prix, par heure), la date où l'argent arrive (délai de paiement), et l'argent avancé par l'agence d'ici là. Alerte si le deal fait perdre de l'argent, si le temps mange la commission, ou s'il crée un trou de trésorerie. Sans `heures` ni `cout_heure` : 3 h à 40 € par défaut, dit comme hypothèse.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      prix_ht: { type: "number", description: "Prix HT proposé à la marque, en euros" },
+      createur: { type: "string", description: "Le créateur (son taux de commission est lu sur sa fiche)" },
+      commission: { type: "number", description: "Taux de commission en %, si différent de la fiche" },
+      frais: { type: "number", description: "Frais avancés par l'agence, en euros HT" },
+      heures: { type: "number", description: "Heures de gestion prévues (brief, allers-retours, validations, facture, relances)" },
+      cout_heure: { type: "number", description: "Ce que vaut une heure de l'agence, en euros" },
+      delai_jours: { type: "number", description: "Délai de paiement de la marque en jours (défaut 30)" },
+      avance_createur: { type: "boolean", description: "L'agence paie le créateur avant d'être payée" },
+      facture_le: { type: "string", description: "Date d'envoi prévue de la facture, AAAA-MM-JJ" },
+    },
+    required: ["prix_ht"],
+    additionalProperties: false,
+  },
+  founder: true,
+  run: async (sb, _c, a) => {
+    const prix = Number(a.prix_ht);
+    if (!Number.isFinite(prix) || prix <= 0) return fail("Donne le prix HT (en euros).");
+    let taux: unknown = a.commission;
+    let qui = "";
+    if (taux === undefined && str(a.createur, 80)) {
+      const found = await rosterName(sb, str(a.createur, 80));
+      if ("error" in found) return fail(found.error);
+      qui = titleCase(found.name);
+      const { data } = await sb.from("creators").select("commission").eq("name", found.name).maybeSingle<{ commission: string | null }>();
+      taux = data?.commission ?? undefined;
+    }
+    const hypothese = a.heures === undefined && a.cout_heure === undefined;
+    const deal = {
+      prixHt: prix, commission: taux, frais: Number(a.frais) || 0,
+      heures: a.heures === undefined ? 3 : Number(a.heures), coutHeure: a.cout_heure === undefined ? 40 : Number(a.cout_heure),
+      delaiJours: a.delai_jours === undefined ? 30 : Number(a.delai_jours), avanceCreateur: a.avance_createur === true, factureLe: str(a.facture_le, 10),
+    };
+    const m = margeDeal(deal, new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }));
+    return ok(`${texteMarge(deal, m, `Marge réelle${qui ? ` · ${qui}` : ""}`)}${hypothese ? "\n(Temps de gestion : hypothèse de 3 h à 40 €, à corriger avec heures et cout_heure.)" : ""}`);
   },
 };
 
@@ -4127,7 +4173,7 @@ const lireContrat: Tool = {
 };
 
 export const TOOLS: Tool[] = [
-  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, noterNegociation, negociationsTool, profilContact, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
+  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, noterNegociation, negociationsTool, profilContact, margeDealTool, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
   creerTache, cocherTache, creerEvenement, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
   mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents, faitSeul,
   lireBrief, resumerBrief, lireContrat,
