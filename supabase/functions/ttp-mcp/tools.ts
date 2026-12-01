@@ -70,6 +70,7 @@ import { BOUCLE, montantsDuTexte, refusDatePlanning, refusMontant, refusNouveauF
 import { fusionProfil, texteNegociations, texteProfil } from "../_shared/negociation.ts";
 import { margeDeal, texteMarge } from "../_shared/margeDeal.ts";
 import { semaine, texteQualite, type Appel } from "../_shared/qualiteAgent.ts";
+import { lignePaiement } from "../_shared/paiementMarque.ts";
 import { permisParFamille, textePermis, type Proposition } from "../_shared/permis.ts";
 import { ANGLES, tauxParAngle, texteTaux, type Brouillon, type Echange } from "../_shared/tauxReponse.ts";
 import { casClient, marquesAutour, previsionMois, textePrevision, type PostCite } from "../_shared/croissance.ts";
@@ -1750,6 +1751,8 @@ const dossierTool: Tool = {
       uniques.length ? sb.schema("agent").from("profils_contacts").select("*").in("email", uniques).limit(5) : Promise.resolve({ data: [] as Json[] }),
       ctx.founder ? sb.schema("agent").from("negociations").select("*").ilike("marque", exact(marque)).order("maj_le", { ascending: false }).limit(8) : Promise.resolve({ data: [] as Json[] }),
     ]);
+    // Comment la marque paie (lot B de la feuille de route, 1er décembre 2026) : fondateurs seulement.
+    const paiement = ctx.founder ? lignePaiement(await exactPuisPartiel("invoices", "party", "amount, date, paid_at, status", "created_at", 60), Date.now()) : null;
     const logs = ((eq as { data: unknown }).data as Json[] | null) ?? [];
     const ids = [...new Set(logs.map((r) => String(r.user_id)))];
     const { data: profs } = ids.length ? await sb.from("profiles").select("user_id, display_name, role").in("user_id", ids) : { data: [] };
@@ -1760,7 +1763,7 @@ const dossierTool: Tool = {
       echanges: ((ech as { data: unknown }).data as Json[] | null) ?? [], equipe,
       journal: (((jo as { data: unknown }).data) as Json[] | null) ?? [], bloque: ((bl as { data: unknown }).data as Json[] | null) ?? [],
       fondateur: ctx.founder, profils: (profils as Json[] | null) ?? [], negos: (negos as Json[] | null) ?? [],
-    }));
+    }) + (paiement ? `\n${paiement}` : ""));
   },
 };
 
