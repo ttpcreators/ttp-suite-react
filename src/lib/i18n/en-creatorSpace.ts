@@ -154,16 +154,19 @@ export const EN_CREATORSPACE: Record<string, string> = {
     "{account}: your views, watch time and audience come in automatically.",
   "Déconnecter": "Disconnect",
   "Encore plus simple : connecte ton Instagram": "Even simpler: connect your Instagram",
-  "Tes stats Instagram (vues, comptes touchés, audience) arrivent toutes seules chaque jour, sans capture. Il faut un compte pro ou créateur. Tu peux déconnecter quand tu veux.":
-    "Your Instagram stats (views, accounts reached, audience) come in automatically every day, no screenshots needed. You need a professional or creator account. You can disconnect whenever you like.",
+  "Tes stats Instagram (vues, comptes touchés, audience) arrivent toutes seules chaque jour, sans capture. Il faut un compte pro ou créateur, relié à une page Facebook : tu te connectes avec Facebook, tu choisis cette page et tu acceptes tout. Tu peux déconnecter quand tu veux.":
+    "Your Instagram stats (views, accounts reached, audience) come in automatically every day, no screenshots needed. You need a professional or creator account linked to a Facebook Page: you log in with Facebook, choose that Page and accept everything. You can disconnect whenever you like.",
   "Connecter mon Instagram": "Connect my Instagram",
   // Carte « Connecte ton Instagram » en haut de l'Accueil (IgIncitationCarte, src/lib/igIncitation.ts)
   "Connecte ton Instagram": "Connect your Instagram",
   "Tes stats arrivent toutes seules, ton media kit reste à jour et ton rapport du mois se remplit sans capture.":
     "Your stats come in on their own, your media kit stays up to date and your monthly report fills itself, no screenshots.",
-  "Ton compte Instagram est professionnel (Créateur)": "Your Instagram account is professional (Creator)",
+  "Ton compte Instagram est professionnel et relié à une page Facebook": "Your Instagram account is professional and linked to a Facebook Page",
   "Touche « Connecter mon Instagram »": "Tap \"Connect my Instagram\"",
-  "Choisis « Instagram », puis le bon compte, et accepte": "Choose \"Instagram\", then the right account, and accept",
+  "Connecte-toi avec Facebook, choisis cette page et accepte tout": "Log in with Facebook, choose that Page and accept everything",
+  "Relier ta page Facebook": "Link your Facebook Page",
+  "Dans Instagram : ton profil › Modifier le profil › Page › Connecter ou créer une page (selon la version : Paramètres › Centre de comptes). Ou depuis ta page Facebook : Paramètres › Comptes liés › Instagram. Pas encore de page ? Tu peux en créer une gratuitement au même endroit.":
+    "In Instagram: your profile › Edit profile › Page › Connect or create a Page (depending on the version: Settings › Accounts Center). Or from your Facebook Page: Settings › Linked accounts › Instagram. No Page yet? You can create one for free in the same place.",
   "Passer en compte professionnel": "Switch to a professional account",
   "Dans Instagram : Paramètres › Compte › Passer à un compte professionnel (Créateur). C'est gratuit.":
     "In Instagram: Settings › Account › Switch to professional account (Creator). It's free.",
@@ -780,10 +783,10 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Colle un lien Instagram, TikTok ou YouTube": "Paste an Instagram, TikTok or YouTube link",
   "Pas encore lu": "Not read yet",
   // Connexion Instagram : raisons d'échec et reconnexion (_shared/igConnexion.ts)
-  "Instagram n'a pas donné l'accès": "Instagram didn't grant access",
-  "Réessaie et accepte tout : garde les cases cochées, puis touche « Autoriser ». Si Instagram t'affiche une erreur à la place, ton compte n'est pas encore autorisé par Meta : l'agence est prévenue, elle t'ajoute comme testeur et te dit quand réessayer.": "Try again and accept everything: keep the boxes ticked, then tap “Allow”. If Instagram shows you an error instead, your account isn't authorised by Meta yet: your agency has been told, they'll add you as a tester and let you know when to try again.",
-  "Ton compte Instagram n'a pas été partagé": "Your Instagram account wasn't shared",
-  "Réessaie : choisis « Instagram » (pas Facebook), puis coche ton compte quand on te le demande et accepte tout. Il doit être un compte professionnel. S'il n'apparaît pas, il n'est pas encore autorisé par Meta : l'agence est prévenue.": "Try again: choose “Instagram” (not Facebook), then tick your account when asked and accept everything. It must be a professional account. If it doesn't show up, it isn't authorised by Meta yet: your agency has been told.",
+  "Meta n'a pas donné l'accès": "Meta didn't grant access",
+  "Réessaie : connecte-toi avec Facebook, choisis la page Facebook reliée à ton Instagram pro, garde tout coché et accepte tout jusqu'au bout. Si Facebook t'affiche une erreur à la place, ton compte n'est pas encore autorisé par Meta : l'agence est prévenue, elle t'ajoute comme testeur et te dit quand réessayer.": "Try again: log in with Facebook, choose the Facebook Page linked to your professional Instagram, keep everything ticked and accept all the way through. If Facebook shows you an error instead, your account isn't authorised by Meta yet: your agency has been told, they'll add you as a tester and let you know when to try again.",
+  "Aucun compte Instagram pro trouvé": "No professional Instagram account found",
+  "Ton Instagram pro doit être relié à une page Facebook, et c'est cette page que tu choisis pendant la connexion. Pas encore de page reliée ? Dans Instagram : ton profil › Modifier le profil › Page › Connecter ou créer (selon la version : Paramètres › Centre de comptes). Ou depuis ta page Facebook : Paramètres › Comptes liés › Instagram. Puis réessaie : connecte-toi avec Facebook, choisis cette page, garde ton compte Instagram coché et accepte tout.": "Your professional Instagram must be linked to a Facebook Page, and that is the Page you choose when you connect. No Page linked yet? In Instagram: your profile › Edit profile › Page › Connect or create (depending on the version: Settings › Accounts Center). Or from your Facebook Page: Settings › Linked accounts › Instagram. Then try again: log in with Facebook, choose that Page, keep your Instagram account ticked and accept everything.",
   "Ton compte Instagram n'est pas un compte professionnel": "Your Instagram account isn't a professional account",
   "Dans Instagram : ton profil › menu ☰ › Type de compte et outils › Passer à un compte professionnel, choisis « Créateur » (c'est gratuit), puis réessaie.": "In Instagram: your profile › ☰ menu › Account type and tools › Switch to professional account, choose “Creator” (it's free), then try again.",
   "Ton compte n'est pas encore autorisé par Meta": "Your account isn't authorised by Meta yet",

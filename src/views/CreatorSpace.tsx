@@ -34,7 +34,7 @@ import { toast } from "@/components/ui/toast";
 import { openExternal, openLater } from "@/lib/openLater";
 import { consumeIgReturn, etatConnexion, igConnect, igDisconnect, MESSAGES_RAISON, useIgConnexions, type IgCreator, type Raison } from "@/lib/instagram";
 import { IgConnexionBanner, IgIncitationCarte } from "@/components/ig-connexion-banner";
-import { CLE_PLUS_TARD_IG, finPlusTard, lirePlusTard, montrerIncitationIg } from "@/lib/igIncitation";
+import { AIDE_PAGE_FB, CLE_PLUS_TARD_IG, finPlusTard, lirePlusTard, montrerIncitationIg, TITRE_AIDE_PAGE_FB } from "@/lib/igIncitation";
 import { NotifIncitationCarte } from "@/components/notif-incitation";
 import { CLE_NOTIF_COUPEES, CLE_PLUS_TARD_NOTIF, etapeNotif, finPlusTardNotif, lirePlusTardNotif } from "@/lib/notifIncitation";
 import { IgFeedStats } from "@/components/ig-feed-stats";
@@ -2595,7 +2595,10 @@ export function CreatorSpace({
                 <PlatformIcon platform="instagram" className="h-3.5 w-3.5" /> {t("Encore plus simple : connecte ton Instagram")}
               </div>
               <div className="mb-2.5 text-[11px] leading-relaxed text-muted-foreground">
-                {t("Tes stats Instagram (vues, comptes touchés, audience) arrivent toutes seules chaque jour, sans capture. Il faut un compte pro ou créateur. Tu peux déconnecter quand tu veux.")}
+                {t("Tes stats Instagram (vues, comptes touchés, audience) arrivent toutes seules chaque jour, sans capture. Il faut un compte pro ou créateur, relié à une page Facebook : tu te connectes avec Facebook, tu choisis cette page et tu acceptes tout. Tu peux déconnecter quand tu veux.")}
+                <HelpTip title={t(TITRE_AIDE_PAGE_FB)} className="ml-1 align-[-2px]">
+                  {t(AIDE_PAGE_FB)}
+                </HelpTip>
               </div>
               {igEchecRecent && (
                 <div role="status" className="mb-2.5 rounded-lg bg-panel px-3 py-2 text-[11px] leading-relaxed text-foreground">

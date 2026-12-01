@@ -116,7 +116,8 @@ describe("tâche « Aider … à connecter Instagram »", () => {
     expect(String(l.tag)).not.toMatch(/claude/i);
     expect(String(l.descr)).toContain("2 essais ratés en 24 h");
     expect(String(l.descr)).toContain("Roster › fiche de Créatrice › carte Instagram");
-    expect(String(l.descr)).toContain("Testeur Instagram");
+    expect(String(l.descr)).toContain("relié à une page Facebook");
+    expect(String(l.descr)).toContain("son compte Facebook ajouté comme testeur");
     expect(String(l.descr)).not.toMatch(/[—–]/);
   });
   it("sans pièce jointe : la To-do prendrait un lien vers une fiche pour un fichier", () => {
@@ -149,7 +150,7 @@ describe("page de fin (public/instagram-relie)", () => {
 describe("tâche d'aide : la dernière raison et ce que l'agence doit faire", () => {
   it("ajoute la ligne « Dernier essai … À faire … » avec le @ connu", () => {
     const l = ligneAide({ nom: "CRÉATRICE A", rates: 2, now: new Date("2026-11-30T21:00:00Z"), raison: "sans_compte", handle: "compte_test" });
-    expect(String(l.descr)).toContain("Dernier essai : aucun compte Instagram partagé");
-    expect(String(l.descr)).toContain("ajoute @compte_test comme testeur");
+    expect(String(l.descr)).toContain("Dernier essai : aucun compte Instagram pro trouvé");
+    expect(String(l.descr)).toContain("ajoute le compte Facebook de @compte_test comme testeur");
   });
 });

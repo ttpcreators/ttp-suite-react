@@ -19,6 +19,8 @@
 //    c. Jeton rangé dans ig_accounts (jamais lisible depuis l'app) ; creators.ig.link
 //       = { username, at, expires } pour l'affichage « Instagram connecté ».
 //    d. Première synchro de ses chiffres (ig-sync, en arrière-plan).
+//    e. Ligne « ok » de ig_connexions : message « (fb_user_id <id>) » (connexion unifiée),
+//       lu par ig-deauth et ig-data-deletion (_shared/igSuppressionDb.ts).
 // 3. CHAQUE tentative, réussie ou non, est notée dans ig_connexions (date, créatrice,
 //    étape, raison, message brut de Meta) et l'agence (fondateurs) reçoit un push avec
 //    la raison ET ce qu'elle doit faire (actionAgence : ajouter son @ comme testeur…).
@@ -43,6 +45,7 @@ import { genNonce, signState, type StatePayload, verifyState } from "../_shared/
 import { authorizeUrl, exchangeCode, loginReady, SCOPES } from "../_shared/instagram-login.ts";
 import { actionAgence, codeDejaUtilise, type EssaiIg, type Etape, handleIg, LIEN_IG_TTL_MS, lireLien, messageBrut, PAGE_FIN_IG, type Raison, RAISON_AGENCE, raisonEchec, signerLien } from "../_shared/igConnexion.ts";
 import { aideFaite, DOUBLON_ATTENTE_MS, DOUBLON_FENETRE_MS, DOUBLON_PAS_MS, type EssaiDoublon, fautAide, FENETRE_AIDE_MS, issueDoublon, type IssueDoublon, ligneAide, messageExpire, ratesRecents, stateExpire, titreAide } from "../_shared/igRetour.ts";
+import { noteFbUserId } from "../_shared/igSuppression.ts";
 import { sendTo } from "../_shared/push.ts";
 import { creatorFicheUrl, makePayload } from "../_shared/pushPayload.ts";
 
@@ -279,7 +282,9 @@ Deno.serve(async (req: Request) => {
   const { data: c } = await sb.from("creators").select("ig").eq("id", creatorId).maybeSingle<{ ig: Record<string, unknown> | null }>();
   const { error: e2 } = await sb.from("creators").update({ ig: { ...(c?.ig ?? {}), link: { username: r.username, at: now.toISOString(), expires }, insightsWhy: null, insightsErr: null } }).eq("id", creatorId);
   if (e2) return echec("enregistrement", `creators.ig : ${e2.message}`, { username: r.username, accountType: r.accountType });
-  await noter(sb, { creatorId, via, etape: "ok", ok: true, username: r.username, accountType: r.accountType });
+  // L'identifiant Facebook de la personne (connexion unifiée) : Meta l'envoie aux rappels
+  // ig-deauth et ig-data-deletion, qui retrouvent la créatrice grâce à cette note.
+  await noter(sb, { creatorId, via, etape: "ok", ok: true, username: r.username, accountType: r.accountType, message: r.fbUserId ? noteFbUserId(r.fbUserId) : undefined });
 
   // Ses chiffres tout de suite, sans attendre le passage de la nuit.
   waitUntil(

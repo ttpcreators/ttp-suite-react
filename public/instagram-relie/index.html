@@ -56,8 +56,8 @@
     texte.appendChild(a);
   }
   var MESSAGES = {
-    refus: ["Instagram n'a pas donné l'accès", "Réessaie et accepte tout : garde les cases cochées, puis touche « Autoriser ». Si Instagram t'affiche une erreur à la place, ton compte n'est pas encore autorisé par Meta : l'agence est prévenue, elle t'ajoute comme testeur et te dit quand réessayer."],
-    sans_compte: ["Ton compte Instagram n'a pas été partagé", "Réessaie : choisis « Instagram » (pas Facebook), puis coche ton compte quand on te le demande et accepte tout. Il doit être un compte professionnel. S'il n'apparaît pas, il n'est pas encore autorisé par Meta : l'agence est prévenue."],
+    refus: ["Meta n'a pas donné l'accès", "Réessaie : connecte-toi avec Facebook, choisis la page Facebook reliée à ton Instagram pro, garde tout coché et accepte tout jusqu'au bout. Si Facebook t'affiche une erreur à la place, ton compte n'est pas encore autorisé par Meta : l'agence est prévenue, elle t'ajoute comme testeur et te dit quand réessayer."],
+    sans_compte: ["Aucun compte Instagram pro trouvé", "Ton Instagram pro doit être relié à une page Facebook, et c'est cette page que tu choisis pendant la connexion. Pas encore de page reliée ? Dans Instagram : ton profil › Modifier le profil › Page › Connecter ou créer (selon la version : Paramètres › Centre de comptes). Ou depuis ta page Facebook : Paramètres › Comptes liés › Instagram. Puis réessaie : connecte-toi avec Facebook, choisis cette page, garde ton compte Instagram coché et accepte tout."],
     pas_pro: ["Ton compte Instagram n'est pas un compte professionnel", "Dans Instagram : ton profil › menu ☰ › Type de compte et outils › Passer à un compte professionnel, choisis « Créateur » (c'est gratuit), puis réessaie."],
     pas_autorise: ["Ton compte n'est pas encore autorisé par Meta", "L'agence est prévenue : elle t'ajoute comme testeur. Accepte l'invitation de Meta si tu en reçois une, puis réessaie quand l'agence te le dit."],
     expire: ["La connexion a expiré", "Ça a pris un peu trop de temps. Recommence, ça prend une minute."],
@@ -74,7 +74,7 @@
     if (/^[A-Za-z0-9._]{1,30}$/.test(compte)) para(["Ton compte ", { b: "@" + compte }, " est relié à TTP Creators."]);
     else para(["Ton compte Instagram est relié à TTP Creators."]);
     para(["Tes stats (vues, comptes touchés, audience) arrivent maintenant toutes seules, sans capture d'écran. Tu peux fermer cette page."]);
-    para(["Tu peux retirer l'accès quand tu veux : Instagram › Paramètres › Sites web et apps."]);
+    para(["Tu peux retirer l'accès quand tu veux : Facebook › Paramètres et confidentialité › Paramètres › Intégrations professionnelles."]);
     if (depuisApp) bouton("Revenir à mon espace", "/?instagram=connected");
   } else {
     var code = q.get("raison");

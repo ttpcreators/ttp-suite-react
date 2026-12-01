@@ -118,9 +118,10 @@ export function texteAide(rates: number, nom: string, derniere?: { raison?: stri
     `${rates} essais ratés en 24 h. Le détail (raison, message de Meta) : ${fiche}.`,
     ...(r ? [`Dernier essai : ${RAISON_AGENCE[r]}. À faire : ${actionAgence(r, derniere?.handle)}.`] : []),
     "À vérifier ensemble :",
-    "1. compte Instagram Professionnel ou Créateur ;",
-    "2. tant que Meta n'a pas validé l'app : son @ ajouté comme « Testeur Instagram » (Meta › Rôles dans l'application), invitation acceptée dans Instagram › Paramètres › Sites web et apps ;",
-    "3. lien neuf (carte Instagram › Copier le lien de connexion), en restant en ligne pendant la connexion.",
+    "1. compte Instagram Professionnel ou Créateur, relié à une page Facebook (Instagram › Modifier le profil › Page, ou page Facebook › Paramètres › Comptes liés) ;",
+    "2. pendant la connexion : se connecter avec Facebook, choisir CETTE page, garder son compte Instagram coché et tout accepter ;",
+    "3. tant que Meta n'a pas validé l'accès avancé : son compte Facebook ajouté comme testeur (Meta › Rôles de l'application › Testeurs), invitation acceptée ;",
+    "4. lien neuf (carte Instagram › Copier le lien de connexion), en restant en ligne pendant la connexion.",
     "La tâche se coche toute seule quand la connexion réussit.",
   ].join("\n");
 }

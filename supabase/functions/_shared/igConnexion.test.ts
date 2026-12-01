@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   comptesDesPages,
   typeJeton,
+  idUtilisateurDebug,
   resumeJeton,
   actionAgence,
   ALERTE_EXPIRATION_MS,
@@ -75,16 +76,18 @@ describe("raison d'un échec de connexion Instagram", () => {
     expect(MESSAGES_RAISON.pas_pro.texte).toContain("Passer à un compte professionnel");
     expect(MESSAGES_RAISON.refus.texte).toContain("accepte tout");
     expect(MESSAGES_RAISON.refus.texte).toContain("testeur");
-    expect(MESSAGES_RAISON.sans_compte.texte).toContain("choisis « Instagram »");
-    expect(MESSAGES_RAISON.sans_compte.texte).toContain("coche ton compte");
+    expect(MESSAGES_RAISON.sans_compte.texte).toContain("relié à une page Facebook");
+    expect(MESSAGES_RAISON.sans_compte.texte).toContain("Centre de comptes");
+    expect(MESSAGES_RAISON.sans_compte.texte).toContain("Comptes liés");
+    expect(MESSAGES_RAISON.sans_compte.texte).not.toContain("choisis « Instagram »");
   });
   it("aucun texte de Meta dans les messages du créateur", () => {
     for (const r of RAISONS) expect(`${MESSAGES_RAISON[r].titre} ${MESSAGES_RAISON[r].texte}`).not.toMatch(/oauth|exception|#\d|instagram_basic|permission/i);
   });
   it("chaque raison a une action pour l'agence, avec le @ quand on le connaît", () => {
     for (const r of RAISONS) expect(actionAgence(r).length).toBeGreaterThan(10);
-    expect(actionAgence("pas_autorise", "@Compte_Test")).toContain("ajoute @compte_test comme testeur");
-    expect(actionAgence("refus", "")).toContain("ajoute son compte comme testeur");
+    expect(actionAgence("pas_autorise", "@Compte_Test")).toContain("ajoute le compte Facebook de @compte_test comme testeur");
+    expect(actionAgence("refus", "")).toContain("ajoute son compte Facebook comme testeur");
     expect(actionAgence("sans_compte", "https://www.instagram.com/compte.test/")).toContain("@compte.test");
     expect(actionAgence("lien_invalide")).toContain("nouveau lien");
     expect(actionAgence("pas_pro", "<script>")).not.toContain("<");
@@ -238,5 +241,18 @@ describe("jeton utilisateur (Pages → compte Instagram)", () => {
     });
     expect(r).toEqual([{ id: "17841", username: "compte_test", pageToken: "page-a" }]);
     expect(comptesDesPages({ error: { message: "x" } })).toEqual([]);
+  });
+});
+
+describe("idUtilisateurDebug (identifiant Facebook pour les rappels de Meta)", () => {
+  it("lit data.user_id, texte ou nombre", () => {
+    expect(idUtilisateurDebug({ data: { type: "USER", user_id: "1234567890" } })).toBe("1234567890");
+    expect(idUtilisateurDebug({ data: { user_id: 42 } })).toBe("42");
+  });
+  it("rend \"\" si absent ou étrange", () => {
+    expect(idUtilisateurDebug({ data: {} })).toBe("");
+    expect(idUtilisateurDebug({ data: { user_id: "12 OR 1=1" } })).toBe("");
+    expect(idUtilisateurDebug(null)).toBe("");
+    expect(idUtilisateurDebug({ error: { message: "x" } })).toBe("");
   });
 });

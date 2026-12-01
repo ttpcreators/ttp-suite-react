@@ -4,24 +4,25 @@ Deux demandes à Meta, sur la même app :
 
 1. **DM du compte de l'agence** (`instagram_manage_messages`) : envoyée le 2026-10-15,
    **accès avancé validé le 2026-10-28**. Voir la partie 1.
-2. **Instagram des créateurs** (« Connecter mon Instagram ») : connexion unifiée de Meta
-   depuis le 2026-11-25 (#248), **examen pas encore envoyé**. Voir la partie 2 et « Envoi de
-   l'examen, novembre 2026 ».
+2. **Instagram des créateurs** (« Connecter mon Instagram ») : Facebook Login for Business
+   depuis le 2026-11-25 (#248), avec un **jeton utilisateur** depuis le 2026-12-01 (premier
+   compte relié, statistiques reçues). **Accès avancé pas encore demandé.** Voir la partie 2 et
+   « Envoi de l'examen, décembre 2026 ».
 
 App Meta : « TTP Suite Scouting », ID `1085983370893343`, type Entreprise, portefeuille
 « TTP Creators » (ex « The Insider's Private Society », ID `1226405722196594`), entreprise vérifiée,
 **mode Live depuis le 2026-10-15**.
 
-## Où on en est (2026-11-27)
+## Où on en est (2026-12-01)
 
 | Sujet | État |
 |---|---|
 | DM de l'agence (`instagram_manage_messages`) | ✅ Accès avancé validé le 28/10. Depuis, l'équipe répond aussi aux DM depuis l'app (`ig-send`). |
-| Connexion unifiée des créateurs (#248) | ✅ Secret `IG_CONFIG_ID` posé par Marc (sa valeur ne s'écrit nulle part), fonctions déployées le 25/11. ✅ Deux comptes reliés le 26/11 (un par le lien WhatsApp, un depuis l'espace créateur), tous deux avec un jeton de la connexion unifiée. |
-| Autorisations de la configuration | `instagram_basic` ✅ · `instagram_manage_insights` ⏳ à ajouter · `public_profile` : accès avancé déjà demandé. |
-| Statistiques privées des deux comptes reliés | ⏳ Meta refuse encore leur lecture (`creators.ig.insightsWhy` = « insights » au 27/11). C'est cohérent avec `instagram_manage_insights` absent de la configuration : à revérifier après l'ajout. |
-| Rappels `ig-deauth` et `ig-data-deletion` | ⏳ Version actuelle déployée le 25/11 (clé `IG_APP_SECRET`, recherche par `ig_user_id`) : à adapter à l'app Meta (`META_APP_SECRET`), à redéployer après un oui et à essayer, avant de les coller dans Meta (partie 2, « Ce qu'il reste à faire », étape 2). |
-| Vidéo, textes anglais, envoi de l'examen | ⏳ À faire : voir « Envoi de l'examen, novembre 2026 ». |
+| Connexion des créateurs | ✅ Marche depuis le 01/12 avec un **jeton utilisateur** (configuration Facebook Login for Business « Token d'accès utilisateur », éléments Pages et Comptes Instagram). Premier compte relié, ses statistiques arrivent. Pourquoi ce changement : [`INSTAGRAM-CONNEXION.md`](INSTAGRAM-CONNEXION.md) § 0. |
+| Autorisations de la configuration | ✅ `instagram_basic`, `instagram_manage_insights`, `pages_show_list`, `pages_read_engagement`, toutes en **accès standard** : seuls les comptes Facebook qui ont un rôle sur l'app peuvent se connecter. ⏳ Accès avancé à demander pour les quatre. |
+| Rappels `ig-deauth` et `ig-data-deletion` | ⏳ Code prêt (branche `meta-examen-createurs`) : signature avec `META_APP_SECRET` (`IG_APP_SECRET` en secours), créatrice retrouvée par l'identifiant Facebook noté à la connexion. À fusionner, déployer avec `ig-callback`, essayer, puis coller dans Meta (« Envoi de l'examen, décembre 2026 », § 0 et § 1). |
+| Bouton « Connecter mon Instagram » | ⏳ `FEATURES.connect.instagram = true` dans la même branche : visible pour tous les créateurs dès la fusion. Avant l'accès avancé, un créateur sans rôle verra « Meta n'a pas donné l'accès » ou « Aucun compte Instagram pro trouvé », et l'agence est prévenue. |
+| Vidéo, textes anglais, envoi de l'examen | ⏳ À faire : « Envoi de l'examen, décembre 2026 ». |
 
 ---
 
@@ -190,6 +191,11 @@ de connexion dans `supabase/functions/_shared/instagram-login.ts`.
 
 ## Comment ça marche depuis le 25/11 (#248)
 
+> **Mis à jour le 01/12/2026.** Le parcours ci-dessous (« choisir Instagram »,
+> `/me/assigned_instagram_accounts`, jeton « utilisateur système ») est l'ancien. Depuis le
+> 01/12 : jeton utilisateur, connexion avec Facebook, choix de la page Facebook reliée à
+> l'Instagram pro, `/me/accounts`. Détail : [`INSTAGRAM-CONNEXION.md`](INSTAGRAM-CONNEXION.md) § 0.
+
 - **Produit Meta** : Facebook Login for Business, sur l'app « TTP Suite Scouting »
   (`1085983370893343`). Plus d'app Instagram ni d'autorisations `instagram_business_*` :
   l'ancienne connexion Instagram (app Instagram `1794104085073381`) est abandonnée (voir le
@@ -216,6 +222,10 @@ de connexion dans `supabase/functions/_shared/instagram-login.ts`.
   fiche du créateur, côté agence) et un push part aux fondateurs.
 
 ## Ce qu'il reste à faire, dans l'ordre
+
+> **Remplacé le 01/12/2026** par « Envoi de l'examen, décembre 2026 », § 0. Étapes 1 à 3
+> faites ou prêtes : `instagram_manage_insights` est dans la configuration, les rappels sont
+> adaptés dans la branche `meta-examen-createurs`, le bouton y est ouvert. Gardé comme relevé.
 
 1. **Ajouter `instagram_manage_insights` à la configuration** (Marc) : Meta › Mes apps ›
    « TTP Suite Scouting » › Facebook Login for Business › Configurations › la configuration de
@@ -299,39 +309,76 @@ Please make sure your redirect_uri is identical to the one you used in the OAuth
 
 ---
 
-# Envoi de l'examen, novembre 2026 (connexion unifiée des créateurs)
+# Envoi de l'examen, décembre 2026 (connexion des créateurs, jeton utilisateur)
 
-Demande : **accès avancé** à `instagram_manage_insights` pour l'app Meta « TTP Suite Scouting »
-(`1085983370893343`), produit Facebook Login for Business. Pour `instagram_basic` : vérifier
-dans Examen de l'app › Autorisations et fonctionnalités s'il a déjà l'accès avancé (il était
-dans la demande d'octobre) ; sinon, le demander aussi. `public_profile` : déjà demandé. Plus
+Demande : **accès avancé** pour les quatre autorisations de la configuration Facebook Login for
+Business de l'app « TTP Suite Scouting » : `instagram_basic`, `instagram_manage_insights`,
+`pages_show_list`, `pages_read_engagement`. But : que tous les créateurs puissent se connecter
+sans rôle sur l'app. `public_profile` vient avec la connexion Facebook (déjà demandé). Plus
 d'`instagram_business_*` ni d'app Instagram. Tout ce qu'il faut coller est ci-dessous, dans
 l'ordre où Meta le demande.
 
-## 0. Avant d'ouvrir le formulaire (sinon l'examen sera refusé)
+Le parcours réel, tel que le code le fait (`ig-connect`, `ig-callback`,
+`_shared/instagram-login.ts`) :
 
-1. **Configuration complète** : `instagram_manage_insights` ajoutée, puis un essai réel avec un
-   compte de test : « Instagram connecté » et des statistiques sur sa fiche. La connexion
-   elle-même marche déjà (deux comptes reliés le 26/11).
-2. **Rappels prêts** : `ig-deauth` et `ig-data-deletion` adaptés à l'app Meta, déployés et
-   essayés (§ 1). Vérifier aussi que
-   `https://app.ttpcreators.pro/instagram-donnees/?code=IG-ABCDEFGHJK` affiche « Tes données
-   Instagram ont été supprimées » et le code.
-3. **Montrer le bouton dans l'espace créateur** : « Connecter mon Instagram » est caché tant
-   que `FEATURES.connect.instagram` vaut `false` (`src/lib/features.ts`). Le passer à `true`
-   dans une PR avant de filmer. Les créateurs sans rôle sur l'app verront alors « Ton compte
-   n'est pas encore autorisé par Meta » (message déjà prévu). Les examinateurs de Meta doivent
-   voir ce bouton.
-4. **Compte de démonstration** (voir § 5) et **compte Instagram de test** : un compte Instagram
-   **professionnel** (Créateur ou Entreprise) qui n'est pas celui d'un vrai créateur, et qui
-   peut se connecter avant l'accord (rôle sur l'app : Rôles dans l'application).
+1. le créateur touche « Connecter mon Instagram » (espace créateur) ou ouvre le lien préparé
+   par l'agence ;
+2. page de Meta : il **se connecte avec Facebook** ;
+3. il **choisit la page Facebook reliée à son Instagram pro** (et ce compte Instagram) ;
+4. il **accepte tout** (écran des autorisations) ;
+5. retour : page « Instagram connecté ✓ » (`app.ttpcreators.pro/instagram-relie/`), bouton
+   « Revenir à mon espace » ; `ig-sync` lit ses chiffres tout de suite.
 
-## 1. Les deux adresses de rappel (après l'étape 2 de la partie 2)
+Côté serveur : code → jeton utilisateur → jeton longue durée → `/me/accounts` (ses Pages et le
+compte Instagram pro relié à chacune) → on garde le jeton de la Page reliée au compte choisi, qui
+sert à lire le compte Instagram (médias, statistiques, audience). Rien n'est lu ni écrit sur la
+Page elle-même.
+
+## 0. Ce qui est prêt, et ce qui reste à faire avant d'envoyer
+
+**Prêt** (branche `meta-examen-createurs`, pas encore fusionnée au 01/12) :
+
+- connexion qui marche en accès standard (premier compte relié le 01/12, statistiques reçues) ;
+- rappels `ig-deauth` et `ig-data-deletion` adaptés à l'app Meta : signature avec
+  `META_APP_SECRET`, `IG_APP_SECRET` en secours ; créatrice retrouvée par l'identifiant Facebook
+  noté à la connexion réussie (« (fb_user_id <id>) » dans la ligne `ok` de `ig_connexions`), sinon
+  par `ig_accounts.ig_user_id` (ancienne connexion), sinon (suppression après annulation) par la
+  ligne « annulation ». Sans SQL. Testés (`metaSignedRequest.test.ts`, `igSuppression.test.ts`) ;
+- bouton « Connecter mon Instagram » ouvert (`FEATURES.connect.instagram = true`) ;
+- textes de l'espace créateur, de la page de fin et de la raison `sans_compte` alignés sur le
+  parcours réel (Facebook, choix de la page), avec l'aide « Relier ta page Facebook » ;
+- déconnexion (« Déconnecter ») : jeton, lien et chiffres privés effacés (`ig-connect`).
+
+**À faire, dans l'ordre :**
+
+1. **Fusionner** la PR, puis **déployer** `ig-callback`, `ig-deauth`, `ig-data-deletion` (et
+   `ttp-mcp`, textes seulement) après un oui (« Déploiement des fonctions »). Vérifier que le
+   secret `META_APP_SECRET` est posé (il l'est : la connexion s'en sert).
+2. **Reconnecter le compte de test une fois** : le compte relié le 01/12 l'a été avant ce code,
+   sa ligne `ok` n'a pas d'identifiant Facebook ; un rappel ne le retrouverait que par l'ancien
+   chemin (qui ne marche pas avec l'app Meta). Après reconnexion : la ligne `ok` de
+   `ig_connexions` finit par « (fb_user_id …) ».
+3. **Coller les deux adresses de rappel** (§ 1), puis **les essayer** avec le compte de test :
+   Facebook › Paramètres et confidentialité › Paramètres › **Intégrations professionnelles** ›
+   retirer l'app de TTP. Attendu : une ligne « annulation » dans `ig_connexions` qui dit
+   « retrouvée par fb_user_id », et la fiche du créateur de test n'est plus « Instagram connecté ».
+   Si Meta propose aussi d'envoyer une demande de suppression : ligne « suppression » avec un code
+   `IG-…`. Vérifier aussi `https://app.ttpcreators.pro/instagram-donnees/?code=IG-ABCDEFGHJK`
+   (« Tes données Instagram ont été supprimées » et le code). Puis reconnecter le compte de test.
+4. **Compte de démonstration** (§ 5) et **comptes de test Meta** : un compte Facebook de test
+   (ni celui de Marc, ni celui d'un créateur) qui a un rôle sur l'app, une page Facebook de test
+   reliée à un compte Instagram **professionnel** de test.
+5. **Vérifier le tableau d'examen** : Examen de l'app › Autorisations et fonctionnalités. Meta
+   demande en général au moins un appel réussi récent avec chaque autorisation avant d'ouvrir
+   l'accès avancé : les connexions et `ig-sync` du compte de test en font chaque jour.
+6. **Filmer** (§ 4), puis **remplir et envoyer** (§ 6).
+
+## 1. Les adresses de rappel (Facebook Login for Business › Paramètres)
 
 Où : Meta › Mes apps › « TTP Suite Scouting » › **Facebook Login for Business** ›
-**Paramètres**. Plus dans « Paramètres de connexion professionnelle » de l'API Instagram :
-c'était l'ancienne voie. Si Meta n'y propose pas la suppression des données : Paramètres de
-l'app › Général (voir § 2).
+**Paramètres**. (Plus dans « Paramètres de connexion professionnelle » de l'API Instagram :
+ancienne voie.) Si Meta n'y propose pas la suppression des données : Paramètres de l'app ›
+Général (§ 2).
 
 | Champ Meta | Adresse à coller |
 |---|---|
@@ -339,22 +386,19 @@ l'app › Général (voir § 2).
 | URL de la demande de suppression des données (Data deletion request URL) | `https://zizvggziggswhrbuyhuo.supabase.co/functions/v1/ig-data-deletion` |
 
 Ne rien changer aux « URI de redirection OAuth valides » : l'adresse de `ig-callback` y est déjà
-(la connexion marche). Enregistrer.
+(la connexion marche). Enregistrer. **Après le déploiement seulement** (§ 0, étape 1) : avant,
+la version en ligne vérifie la signature avec l'ancienne clé et répond 400 à l'app Meta.
 
-Ce que feront ces adresses une fois adaptées : Meta les appelle en POST avec un
-`signed_request` signé avec la clé secrète de l'app Meta (`META_APP_SECRET`). Signature fausse
-→ 400, rien n'est fait.
+Ce que font ces adresses : Meta les appelle en POST avec un `signed_request`. Signature
+vérifiée avec `META_APP_SECRET` (puis `IG_APP_SECRET` en secours) ; fausse → 400, rien n'est fait.
+Le `user_id` reçu est l'identifiant Facebook de la personne pour l'app.
 - `ig-deauth` : le créateur a retiré l'app → jeton supprimé, « Instagram connecté » retiré de
-  sa fiche, ligne « annulation » dans `ig_connexions`.
+  sa fiche, ligne « annulation » dans `ig_connexions` (une par créateur retrouvé).
 - `ig-data-deletion` : demande d'effacement → jeton, lien et statistiques privées effacés
   (couverture, vues, interactions, audience, chiffres privés des posts et des posts de collabs,
   mesures d'engagement automatiques) ; la fiche et les chiffres publics restent. Répond à Meta
   `{ "url": "https://app.ttpcreators.pro/instagram-donnees/?code=IG-…", "confirmation_code": "IG-…" }`
   et note la demande (avec le code) dans `ig_connexions`.
-
-**État au 27/11** : le code vérifie encore la signature avec `IG_APP_SECRET` (clé de l'app
-Instagram) et cherche le compte par `ig_accounts.ig_user_id`. Un appel de l'app Meta serait donc
-refusé (400) ou ne trouverait pas le compte. D'où l'étape 2 de la partie 2.
 
 ## 2. Fiche de l'app (Paramètres de l'app › Général) : déjà en place, à vérifier
 
@@ -362,140 +406,195 @@ refusé (400) ou ne trouverait pas le compte. D'où l'étape 2 de la partie 2.
 - Conditions de service : `https://ttpcreators.pro/conditions/`
 - Suppression des données, « URL d'instructions » : `https://ttpcreators.pro/confidentialite/#suppression`
   (si Meta propose plutôt « URL de rappel de suppression des données », mettre l'adresse
-  `ig-data-deletion` du § 1, une fois adaptée).
+  `ig-data-deletion` du § 1).
 - Domaines : `ttpcreators.pro`, `app.ttpcreators.pro` ; e-mail : `partnerships@ttpcreators.pro`.
 
-## 3. « Comment votre app utilise cette autorisation » (à coller en anglais)
+## 3. « How will your app use this permission? » (à coller en anglais)
+
+Les quatre textes commencent par le même paragraphe (le recopier à chaque fois : chaque
+autorisation est lue séparément).
 
 **instagram_manage_insights**
 
 > TTP Creators is a talent management agency based in France. TTP Suite
 > (https://app.ttpcreators.pro) is the web app we give to the content creators we represent:
-> each creator has a private space, created by our agency. In that space, the creator clicks
-> "Connect my Instagram", chooses Instagram on the Facebook Login for Business page and shares
-> their own Instagram professional account with our app. We use instagram_manage_insights to
-> read the insights of that account and of its own media: reach, views, interactions, saves and
-> shares over the last 28 days and per post, and the aggregated audience breakdown (age, gender,
-> top cities and countries, as percentages only, with no data about individual followers).
-> These figures are shown to the creator in their space ("My stats") and to our agency team on
-> the creator record. They fill in the creator's media kit and the campaign reports we send to
-> the brands the creator works with, replacing the screenshots creators used to send us by hand
-> every month. We never sell this data or share it with third parties other than in these
-> campaign reports. When the creator disconnects, the access token and the private insights are
-> deleted.
+> each creator has a private space, created by our agency (there is no public sign-up). In that
+> space, the creator clicks "Connect my Instagram", logs in with Facebook, selects the Facebook
+> Page linked to their own Instagram professional account and accepts the requested
+> permissions. We use instagram_manage_insights to read the insights of that Instagram account
+> and of its own media: reach, views, total interactions and accounts engaged over the last 28
+> days, reach, views, saves and shares per post, and the aggregated follower demographics (age,
+> gender, top cities and countries, shown as percentages only, with no data about individual
+> followers). These figures are shown to the creator in their space ("My stats") and to our
+> agency team on the creator record, where the team can export them as a PDF for the brands the
+> creator works with. They replace the screenshots creators used to send us by hand every
+> month. We never sell this data. When the creator disconnects, the access token and the
+> private insights are deleted.
 
-Traduction pour Marc : le créateur relie son propre compte pro depuis son espace, en
-choisissant Instagram sur la page de Meta. Nous lisons les statistiques de ce compte et de ses
-publications (couverture, vues, interactions, enregistrements, partages sur 28 jours et par
-post) et la répartition de son audience (âge, genre, villes et pays, en pourcentages, rien sur
-un abonné en particulier). Il les voit dans « Mes stats », l'agence sur sa fiche. Elles
-remplissent son media kit et les bilans envoyés aux marques de ses campagnes, à la place des
-captures d'écran. Rien n'est vendu ni partagé en dehors de ces bilans. S'il se déconnecte, le
-jeton et les statistiques privées sont effacés.
+Traduction pour Marc : le créateur relie son propre compte pro depuis son espace : il se
+connecte avec Facebook, choisit la page Facebook reliée à son Instagram pro et accepte. Nous
+lisons les statistiques de ce compte et de ses publications (couverture, vues, interactions et
+comptes engagés sur 28 jours ; couverture, vues, enregistrements et partages par post) et la
+répartition de son audience (âge, genre, villes et pays, en pourcentages, rien sur un abonné en
+particulier). Il les voit dans « Mes stats », l'agence sur sa fiche, d'où elle peut les exporter
+en PDF pour les marques. Elles remplacent les captures d'écran. Rien n'est vendu. S'il se
+déconnecte, le jeton et les statistiques privées sont effacés.
 
-**instagram_basic** (seulement s'il n'a pas déjà l'accès avancé)
+**instagram_basic**
 
 > TTP Creators is a talent management agency based in France. TTP Suite
 > (https://app.ttpcreators.pro) is the web app we give to the content creators we represent:
 > each creator has a private space, created by our agency. In that space, the creator clicks
-> "Connect my Instagram", chooses Instagram on the Facebook Login for Business page and shares
-> their own Instagram professional account with our app. We use instagram_basic only to
-> identify the shared account (account ID, username, profile picture and follower count) and to
-> list its own recent media (ID, permalink, date, type, like and comment counts), so that the
-> creator's statistics and sponsored posts are attached to the right creator record in our app.
-> This is read-only: the app never publishes, comments, sends messages or changes anything on
-> the creator's account. The data is visible only to the creator and to our agency team. The
-> creator can disconnect at any time from their space; the access token is then deleted.
+> "Connect my Instagram", logs in with Facebook, selects the Facebook Page linked to their own
+> Instagram professional account and accepts the requested permissions. We use instagram_basic
+> to identify that Instagram professional account (account ID and username) and to list its own
+> recent media (media ID, type, publication date, image or thumbnail URL), so that the creator's
+> statistics and posts are attached to the right creator record in our app. This is read-only:
+> the app never publishes, comments, sends messages or changes anything on the creator's
+> account. The data is visible only to the creator and to our agency team. The creator can
+> disconnect at any time from their space; the access token is then deleted.
 
-Traduction pour Marc : nous utilisons instagram_basic seulement pour reconnaître le compte
-partagé (id, @, photo, abonnés) et lister ses publications récentes (id, lien, date, type,
-likes, commentaires), afin de rattacher ses statistiques et ses posts sponsorisés à la bonne
-fiche. Lecture seule : rien n'est publié, commenté ni envoyé depuis son compte. Seuls le
-créateur et l'agence voient ces données. Il peut se déconnecter à tout moment ; son jeton est
-alors supprimé.
+Traduction pour Marc : nous utilisons instagram_basic pour reconnaître le compte Instagram pro
+(id et @) et lister ses publications récentes (id, type, date, image ou miniature), afin de
+rattacher ses statistiques et ses posts à la bonne fiche. Lecture seule : rien n'est publié,
+commenté ni envoyé depuis son compte. Seuls le créateur et l'agence voient ces données. Il peut
+se déconnecter à tout moment ; son jeton est alors supprimé.
+
+**pages_show_list**
+
+> TTP Creators is a talent management agency based in France. TTP Suite
+> (https://app.ttpcreators.pro) is the web app we give to the content creators we represent.
+> To connect their Instagram professional account, the creator logs in with Facebook and selects
+> the Facebook Page linked to that Instagram account. With the Instagram Graph API, an Instagram
+> professional account is reached through the Facebook Page it is linked to. We use
+> pages_show_list only once, right after the creator logs in, to list the Pages the creator
+> selected and find the Instagram professional account linked to each of them
+> (instagram_business_account). If several are found, we keep the one whose username matches
+> the creator record. We do not store the list of Pages, and we do not display, publish or
+> manage anything on the Pages. This is read-only.
+
+Traduction pour Marc : un compte Instagram pro se lit, dans l'API de Meta, à travers la page
+Facebook à laquelle il est relié. Nous utilisons pages_show_list une seule fois, juste après la
+connexion, pour lister les pages que le créateur a choisies et trouver le compte Instagram pro
+relié à chacune. S'il y en a plusieurs, on garde celui dont le @ est celui de sa fiche. La liste
+des pages n'est pas gardée, et rien n'est affiché, publié ni géré sur les pages. Lecture seule.
+
+**pages_read_engagement**
+
+> TTP Creators is a talent management agency based in France. TTP Suite
+> (https://app.ttpcreators.pro) is the web app we give to the content creators we represent.
+> When the creator connects their Instagram professional account, they select the Facebook Page
+> linked to it. We use pages_read_engagement only to read, on that Page, the linked Instagram
+> professional account (instagram_business_account field) and the Page access token. That token
+> is stored on our server (never visible in the app) and is used only to read the Instagram
+> account's own media and insights described in instagram_basic and instagram_manage_insights.
+> We do not read the Page's posts, comments, followers or any other Page content, and we never
+> publish or change anything on the Page. This is read-only. The token is deleted when the
+> creator disconnects or removes our app.
+
+Traduction pour Marc : nous utilisons pages_read_engagement seulement pour lire, sur la page
+choisie, le compte Instagram pro qui y est relié et le jeton de la page. Ce jeton est gardé sur
+notre serveur (jamais visible dans l'app) et sert uniquement à lire les publications et les
+statistiques du compte Instagram (voir les deux autres textes). Nous ne lisons ni les posts, ni
+les commentaires, ni les abonnés de la page, et rien n'est publié ni modifié. Lecture seule. Le
+jeton est supprimé quand le créateur se déconnecte ou retire l'app.
 
 **public_profile** (déjà demandé ; texte de secours si Meta le redemande)
 
-> Facebook Login for Business includes public_profile by default. Our app does not read, store
-> or display any Facebook profile data: the login is only used so that the creator can share
-> their own Instagram professional account with our app (see instagram_basic and
-> instagram_manage_insights).
+> Facebook Login for Business includes public_profile by default. Our app does not store or
+> display any Facebook profile data: the login is only used so that the creator can connect
+> their own Instagram professional account through the Facebook Page linked to it. We only keep
+> the app-scoped user ID returned by Meta, to process deauthorization and data deletion
+> callbacks for that user.
 
-Phrase à ajouter à la fin des textes, **seulement après l'essai des rappels (§ 1)** :
+Traduction pour Marc : nous ne gardons ni n'affichons aucune donnée du profil Facebook ; seul
+l'identifiant Facebook propre à l'app est noté, pour traiter les rappels d'annulation et de
+suppression.
+
+Phrase à ajouter à la fin de chaque texte, **seulement après l'essai des rappels (§ 0, étape 3)** :
 
 > Deauthorize and data deletion callbacks are implemented: if the creator removes our app or
 > asks Meta to delete their data, the access token and the private insights are deleted.
 
 Pour chaque autorisation : cocher la case de l'usage autorisé, joindre la vidéo (§ 4), et aux
 questions « intégration pour plusieurs clients professionnels ? » / « au nom d'un client
-individuel ? » répondre comme pour la demande d'octobre (Non / Non), sauf si Meta les pose
-autrement pour Facebook Login for Business (alors : les comptes connectés sont ceux des
-créateurs, qui les relient eux-mêmes).
+individuel ? » répondre comme en octobre (Non / Non), sauf si Meta les pose autrement pour
+Facebook Login for Business (alors : les comptes connectés sont ceux des créateurs, qui les
+relient eux-mêmes).
 
-## 4. Vidéo d'écran (1 à 2 minutes)
+## 4. Vidéo d'écran (environ 2 minutes)
 
-Préparer : espace du compte de démonstration en **anglais** (Profil › Langue de l'espace ›
-English), compte Instagram de test déconnecté au départ, navigateur sans autre onglet, aucun
-vrai créateur à l'écran (la fiche agence montrée est celle du créateur de démonstration).
-La fiche agence est en français : ajouter des sous-titres anglais courts, ou s'appuyer sur les
-« Notes for the reviewer » ci-dessous.
+Préparer :
+- espace du compte de démonstration en **anglais** (Profil › Langue de l'espace › English) ;
+- compte Instagram de test **déconnecté** au départ, Facebook déconnecté dans ce navigateur ;
+- navigateur sans autre onglet ni favori visible, curseur agrandi ; au moins 1080 px de haut ;
+- aucun vrai créateur à l'écran : la fiche agence montrée est celle du créateur de démonstration ;
+- la page de fin « Instagram connecté ✓ » et la vue agence sont en **français** : les
+  sous-titres anglais ci-dessous les expliquent.
 
 | Temps | À l'écran | Sous-titre (anglais) |
 |---|---|---|
-| 0:00 | `https://app.ttpcreators.pro`, connexion avec le compte de démonstration de créateur | "A creator represented by our agency logs in to their TTP Suite space." |
-| 0:10 | Espace créateur › « Send my stats » (ou « My stats ») : carte « Even simpler: connect your Instagram » | "The creator chooses to connect their Instagram professional account." |
-| 0:18 | Clic sur **Connect my Instagram** | |
-| 0:20 | Page de Meta (Facebook Login for Business) : choisir **Instagram** | "On Meta's login page, the creator chooses Instagram." |
-| 0:28 | Connexion au compte Instagram de test | "Instagram login with the creator's own account." |
-| 0:35 | Écran de Meta : le compte professionnel à partager et les autorisations demandées, puis accepter | "The creator shares their professional account and grants instagram_basic and instagram_manage_insights." |
-| 0:45 | Retour dans l'espace : « Instagram connected ✓ Your stats now come in automatically » | "Back in TTP Suite, the account is connected." |
-| 0:55 | « My stats » : posts récents avec vues, couverture (« reach »), enregistrements, partages | "The creator's own insights: views, reach, saves, shares per post." |
-| 1:10 | Se déconnecter, se connecter avec le compte agence › Roster › fiche du créateur de démonstration › carte « Instagram du jour » : connecté (@ du compte de test), couverture 28 j, vues 28 j, vues des reels, audience âge / genre / villes / pays | "Our agency team sees the connection status and the insights on the creator record." |
-| 1:30 | Media kit du créateur : lignes Instagram et audience remplies | "They fill in the creator's media kit for brands." |
-| 1:40 | Retour dans l'espace créateur › **Déconnecter / Disconnect** | "The creator can disconnect at any time: the token is deleted." |
+| 0:00 | `https://app.ttpcreators.pro`, connexion avec le compte de démonstration | "A creator represented by our agency logs in to their private TTP Suite space (demo account)." |
+| 0:08 | Accueil : carte « Connect your Instagram » (ou « Send my stats »), clic sur **Connect my Instagram** | "The creator chooses to connect their Instagram professional account." |
+| 0:15 | Page de Meta : **connexion avec Facebook** (compte Facebook de test) | "Meta's Facebook Login for Business page: the creator logs in with Facebook." |
+| 0:25 | Choix de la **page Facebook** reliée au compte Instagram pro de test, puis du compte Instagram | "The creator selects the Facebook Page linked to their Instagram professional account (pages_show_list)." |
+| 0:38 | **Écran des autorisations** : les quatre autorisations listées, tout accepter | "The creator grants instagram_basic, instagram_manage_insights, pages_show_list and pages_read_engagement." |
+| 0:50 | Retour : page « Instagram connecté ✓ » (français), clic sur « Revenir à mon espace » ; message « Instagram connected ✓ » | "Back in TTP Suite: the Instagram account is connected." |
+| 1:00 | **My stats** › Socials : posts récents avec vues, couverture, enregistrements, partages ; chiffres 28 jours et audience (actualiser la page si la première synchro n'est pas finie) | "The creator sees their own insights (instagram_basic, instagram_manage_insights)." |
+| 1:15 | Se déconnecter, se connecter avec le compte agence › Roster › fiche du créateur de démonstration › carte « Instagram du jour » : connecté (@ du compte de test), couverture et vues 28 jours, audience | "Agency view (in French): our team sees the connection status and the insights on the creator record." |
+| 1:30 | Même carte › **Exporter les stats** : le PDF se télécharge, l'ouvrir | "The agency exports these statistics as a PDF for the brands the creator works with." |
+| 1:40 | Retour dans l'espace créateur › Profile › Connected accounts › **Disconnect** : « Instagram disconnected » | "The creator can disconnect at any time: the access token and private insights are deleted." |
 | 1:50 | Fin | |
 
-Si l'audience est vide (compte de test avec trop peu d'abonnés : Meta ne donne l'audience qu'à
-partir de 100 abonnés), le dire dans les notes plutôt que de couper.
+Si l'audience est vide (compte de test avec trop peu d'abonnés : Meta ne la donne qu'à partir
+de 100 abonnés), le dire dans les notes plutôt que de couper.
 
 ## 5. Identifiants de test (« instructions pour l'examen »)
 
 Meta demande de pouvoir se connecter à l'app. Ce que Marc crée lui-même (aucun mot de passe
 n'est écrit ici ni dans Git) :
 
-1. **Une fiche créateur fictive** dans le Roster, par exemple « Demo Meta Review » (aucune
+1. **Une fiche créateur fictive** dans le Roster, au nom d'un compte de test (`ZZZ-Demo`, aucune
    vraie personne, aucune vraie marque), statut actif.
 2. **Un compte créateur** relié à cette fiche : page **Accès** › nouveau compte, rôle
-   « créateur », fiche « Demo Meta Review », avec une adresse de l'agence réservée à ça (par
-   exemple un alias de `partnerships@ttpcreators.pro`). Le mot de passe est choisi par Marc et
-   montré une seule fois par l'app : le copier directement dans le formulaire de Meta. Le
-   changer (« Nouveau mot de passe ») après la décision de Meta.
+   « créateur », avec une adresse de l'agence réservée à ça (un alias de
+   `partnerships@ttpcreators.pro`). Le mot de passe est montré une seule fois par l'app : le
+   copier directement dans le formulaire de Meta. Le changer après la décision de Meta.
 3. Passer l'espace de ce compte en anglais (§ 4).
 4. Dans le formulaire : URL `https://app.ttpcreators.pro`, l'adresse et le mot de passe de ce
-   compte, et le texte ci-dessous. Ce compte ne voit que la fiche fictive : aucune donnée de
-   créateur réel n'est exposée.
-5. Pour l'étape Instagram, les examinateurs utilisent leur propre compte professionnel de
-   test. Si Meta demande aussi un compte Instagram, donner le compte de test du § 0.4 (jamais
-   celui d'un créateur).
+   compte, et les notes ci-dessous. Ce compte ne voit que la fiche fictive.
+5. Pour l'étape Facebook, les examinateurs utilisent en général leur propre compte. Si Meta
+   demande un compte : le compte Facebook de test du § 0 (étape 4), **sans validation en deux
+   étapes** (sinon ils ne pourront pas se connecter), avec sa page reliée au compte Instagram pro
+   de test. Jamais le compte de Marc ni celui d'un créateur.
 6. « Facebook Login intégré ? » : **Oui** (Facebook Login for Business, pour la connexion des
-   créateurs). En octobre, la réponse était Non.
+   créateurs).
 
 **Notes for the reviewer** (à adapter avec les temps réels de la vidéo) :
 
 > TTP Suite (https://app.ttpcreators.pro) is the private web app of TTP Creators, a talent
 > management agency. Creators we represent get a personal space created by our agency (there is
 > no public sign-up). Test login (creator space, demo data only): see the credentials above.
-> Steps: 1) Log in; the space can be switched to English in Profile > Space language.
-> 2) Open "Send my stats" and click "Connect my Instagram". 3) On the Facebook Login for
-> Business page, choose Instagram, log in with an Instagram professional (Creator or Business)
-> account, share it with our app and allow the requested permissions. 4) You are redirected
-> back to TTP Suite: "Instagram connected". Insights appear in "My stats" after the first sync
-> (a few seconds; refresh the page). 5) "Disconnect" deletes the access token and the private
-> insights. The agency view of the creator record (shown in the screencast, in French) displays
-> the connection status, reach and views over 28 days, and the aggregated audience.
-> On the creator's account, the app is read-only: it never publishes or sends anything there.
+> Steps: 1) Log in. The space can be switched to English in Profile > Space language.
+> 2) Click "Connect my Instagram" (home card, or "Send my stats", or Profile > Connected
+> socials). 3) On Meta's Facebook Login for Business page, log in with Facebook, select the
+> Facebook Page linked to an Instagram professional (Creator or Business) account, keep that
+> Instagram account selected and accept the requested permissions. 4) You are redirected to a
+> confirmation page ("Instagram connecté ✓", in French) with a button back to the space.
+> Insights appear in "My stats" > "Socials" after the first sync (a few seconds; refresh the
+> page). 5) "Disconnect" (Profile > Connected accounts) deletes the access token and the private
+> insights. The agency view shown in the screencast (in French, agency staff only) displays the
+> connection status, reach and views over 28 days, the aggregated audience, and the "Exporter
+> les stats" (export statistics) PDF. The app is read-only on the creator's Instagram account
+> and Facebook Page: it never publishes, comments or sends anything there.
 
-À ajouter seulement après l'essai des rappels (§ 1) :
+Traduction pour Marc : présentation de l'app, identifiants, puis les étapes : se connecter,
+« Connect my Instagram », connexion Facebook, choix de la page reliée à l'Instagram pro,
+accepter ; retour sur une page de confirmation en français ; statistiques dans « My stats »
+après la première synchro ; « Disconnect » efface le jeton et les statistiques privées ; la vue
+agence (en français) et l'export PDF ; lecture seule sur Instagram et sur la page.
+
+À ajouter seulement après l'essai des rappels (§ 0, étape 3) :
 
 > Deauthorize callback: https://zizvggziggswhrbuyhuo.supabase.co/functions/v1/ig-deauth.
 > Data deletion callback: https://zizvggziggswhrbuyhuo.supabase.co/functions/v1/ig-data-deletion
@@ -504,15 +603,19 @@ n'est écrit ici ni dans Git) :
 ## 6. Les menus Meta, dans l'ordre
 
 1. developers.facebook.com › **Mes apps** › « TTP Suite Scouting ».
-2. **Facebook Login for Business** › Configurations › la configuration de TTP (son ID est dans
-   le secret `IG_CONFIG_ID`) : `instagram_manage_insights` ajoutée (partie 2, étape 1).
-3. **Facebook Login for Business** › Paramètres : les deux adresses du § 1, une fois les rappels
-   adaptés et essayés › Enregistrer.
+2. **Facebook Login for Business** › **Configurations** › la configuration de TTP (son ID est
+   dans le secret `IG_CONFIG_ID`) : vérifier « Token d'accès utilisateur », éléments Pages et
+   Comptes Instagram, les quatre autorisations. Ne rien changer.
+3. **Facebook Login for Business** › **Paramètres** : les deux adresses du § 1 (après le
+   déploiement) › Enregistrer.
 4. **Paramètres de l'app › Général** : vérifier le § 2.
-5. **Examen de l'app** › **Autorisations et fonctionnalités** › `instagram_manage_insights` ›
-   **Demander l'accès avancé** ; idem pour `instagram_basic` s'il ne l'a pas encore.
-6. **Examen de l'app** › **Demandes** (la demande en cours) : pour chaque autorisation, le texte
+5. **Rôles dans l'application** › **Rôles** : le compte Facebook de test a le rôle Testeur
+   (invitation acceptée).
+6. **Examen de l'app** › **Autorisations et fonctionnalités** : pour `instagram_basic`,
+   `instagram_manage_insights`, `pages_show_list` et `pages_read_engagement` ›
+   **Demander l'accès avancé** (les quatre dans la même demande).
+7. **Examen de l'app** › **Demandes** (la demande en cours) : pour chaque autorisation, le texte
    du § 3 et la vidéo du § 4 ; « Traitement des données » : mêmes réponses qu'en octobre (voir
    « Formulaire envoyé » plus haut) ; « Instructions pour l'examen » : § 5 › **Envoyer**.
-7. Après l'accord : `FEATURES.connect.instagram` reste à `true`, et les créateurs n'ont plus
-   besoin d'un rôle sur l'app pour se connecter.
+8. Après l'accord : plus besoin de rôle sur l'app pour se connecter. Mettre à jour le tableau
+   « Où on en est » et `INSTAGRAM-CONNEXION.md` § 3.2.

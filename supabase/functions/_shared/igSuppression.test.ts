@@ -3,9 +3,12 @@ import {
   CODE_CONFIRMATION,
   codeConfirmation,
   collabIgSansStatsPrivees,
+  creatricesDuFbUser,
+  fbUserIdDuMessage,
   igSansDonneesPrivees,
   igSansLien,
   mesuresAutoInstagram,
+  noteFbUserId,
   urlStatutSuppression,
 } from "./igSuppression.ts";
 
@@ -74,5 +77,40 @@ describe("mesuresAutoInstagram", () => {
   });
   it("rend une liste vide sur un historique illisible", () => {
     expect(mesuresAutoInstagram(undefined, C)).toEqual([]);
+  });
+});
+
+describe("identifiant Facebook noté à la connexion (rappels de Meta)", () => {
+  it("note et relecture", () => {
+    expect(noteFbUserId("1234567890")).toBe("(fb_user_id 1234567890)");
+    expect(fbUserIdDuMessage("(fb_user_id 1234567890)")).toBe("1234567890");
+    expect(fbUserIdDuMessage("autre chose (fb_user_id 42) fin")).toBe("42");
+    expect(fbUserIdDuMessage("Accès retiré (user_id 42)")).toBeNull();
+    expect(fbUserIdDuMessage(null)).toBeNull();
+  });
+
+  const A = "00000000-0000-4000-8000-00000000000a";
+  const B = "00000000-0000-4000-8000-00000000000b";
+  it("garde les créatrices dont la DERNIÈRE connexion réussie porte cet identifiant", () => {
+    const lignes = [
+      { creator_id: A, at: "2026-12-01T10:00:00Z", message: "(fb_user_id 111)" },
+      { creator_id: B, at: "2026-12-01T09:00:00Z", message: "(fb_user_id 111)" },
+      // B s'est reconnectée ensuite depuis un autre compte Facebook : plus touchée par 111.
+      { creator_id: B, at: "2026-12-02T09:00:00Z", message: "(fb_user_id 222)" },
+    ];
+    expect(creatricesDuFbUser(lignes, "111")).toEqual([A]);
+    expect(creatricesDuFbUser(lignes, "222")).toEqual([B]);
+    expect(creatricesDuFbUser(lignes, "333")).toEqual([]);
+  });
+  it("une même personne peut avoir relié deux créatrices ; lignes sans créatrice ignorées", () => {
+    const lignes = [
+      { creator_id: A, at: "2026-12-01T10:00:00Z", message: "(fb_user_id 111)" },
+      { creator_id: B, at: "2026-12-01T11:00:00Z", message: "(fb_user_id 111)" },
+      { creator_id: null, at: "2026-12-01T12:00:00Z", message: "(fb_user_id 111)" },
+    ];
+    expect(creatricesDuFbUser(lignes, "111").sort()).toEqual([A, B]);
+  });
+  it("ancienne connexion réussie sans note : pas retrouvée par ce chemin", () => {
+    expect(creatricesDuFbUser([{ creator_id: A, at: "2026-12-01T10:00:00Z", message: null }], "111")).toEqual([]);
   });
 });

@@ -81,3 +81,34 @@ export function mesuresAutoInstagram(hist: unknown, creatorId: string): string[]
     .map((h) => String(h.id ?? ""))
     .filter(Boolean);
 }
+
+// ── Retrouver la créatrice d'un rappel de Meta ──────────────────────────────
+// Connexion Facebook Login for Business (décembre 2026) : le user_id du signed_request est
+// l'identifiant Facebook de la personne pour l'app, pas l'id Instagram. ig-callback le note
+// dans la ligne « ok » de ig_connexions, à la fin du message : « (fb_user_id <id>) ».
+// Pas de colonne en plus : le message sert déjà de mémoire pour la piste « annulation ».
+
+/** Note ajoutée au message de la ligne « ok » (format à garder : lu par creatricesDuFbUser). */
+export const noteFbUserId = (id: string) => `(fb_user_id ${id})`;
+
+/** Identifiant Facebook noté dans un message de ig_connexions ; null sinon. */
+export function fbUserIdDuMessage(message: string | null | undefined): string | null {
+  return String(message ?? "").match(/\(fb_user_id (\d{1,30})\)/)?.[1] ?? null;
+}
+
+export type LigneOk = { creator_id: string | null; at: string; message: string | null };
+
+/**
+ * Créatrices dont la DERNIÈRE connexion réussie porte cet identifiant Facebook (une même
+ * personne peut avoir relié plusieurs comptes ; une créatrice reconnectée depuis un autre
+ * compte Facebook n'est plus touchée par l'ancien). `lignes` : lignes « ok » de ces créatrices.
+ */
+export function creatricesDuFbUser(lignes: readonly LigneOk[], fbUserId: string): string[] {
+  const derniere = new Map<string, LigneOk>();
+  for (const l of lignes) {
+    if (!l.creator_id) continue;
+    const prev = derniere.get(l.creator_id);
+    if (!prev || Date.parse(l.at) > Date.parse(prev.at)) derniere.set(l.creator_id, l);
+  }
+  return [...derniere.values()].filter((l) => fbUserIdDuMessage(l.message) === fbUserId).map((l) => l.creator_id!);
+}
