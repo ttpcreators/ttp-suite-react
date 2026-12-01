@@ -1,3 +1,4 @@
+import { sponsosRapproches } from "@/lib/conformite";
 import { guessEventKind } from "@/lib/eventKind";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
@@ -23,6 +24,7 @@ import { useExclusivites } from "@/lib/useExclusivites";
 import type { AujDeadline } from "@/lib/aujourdhui";
 import { ChevronDown } from "@/components/icons";
 import { titleCase } from "@/lib/utils";
+import { fmtDay } from "@/lib/dates";
 import { birthdayEcheances, contractEcheances, excluEcheances, type BirthCreator } from "@/lib/planningEcheances";
 
 /**
@@ -311,8 +313,24 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
     return false;
   };
 
+  // Lot 3 (2026-12-01) : un créateur avec deux marques à moins de 2 jours d'écart (rendus des briefs).
+  const proches = sponsosRapproches(
+    overlays.filter((e) => e.kind === "brief").map((e) => ({ id: e.id, brand: e.title, creator: e.who, due: e.date })),
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()),
+  );
+
   return (
     <div className="space-y-4">
+      {proches.length > 0 && (
+        <div role="note" className="rounded-2xl bg-wait-soft px-4 py-3 text-[13px] text-wait">
+          <div className="font-semibold">Sponsos trop rapprochés</div>
+          {proches.map((p) => (
+            <div key={p.creator + p.days.join()}>
+              {titleCase(p.creator)} : {p.brands.join(" et ")} ({p.days.map((d) => fmtDay(d)).join(" puis ")}). Espace-les d'au moins 2 jours pour que les deux marques aient leur visibilité.
+            </div>
+          ))}
+        </div>
+      )}
       <GoogleConnect />
       <EventCalendar
         events={allEvents}
