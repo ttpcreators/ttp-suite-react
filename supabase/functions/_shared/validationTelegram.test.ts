@@ -61,7 +61,8 @@ describe("textes", () => {
     expect(m.text).toContain("Bonjour &amp; merci");
     expect(m.boutons[0].map((b) => b.callback_data)).toEqual([`v:${ID}`, `r:${ID}`]);
     expect(Buffer.byteLength(m.boutons[0][0].callback_data)).toBeLessThanOrEqual(64);
-    expect(messageApres("X", { ok: true, statut: "valide" })).toMatch(/^<b>Validé<\/b>/);
+    expect(messageApres("X", { ok: true, statut: "valide" })).toMatch(/^✅ <b>Validé<\/b>/);
+    expect(messageApres("X", { ok: true, statut: "ecarte" })).toMatch(/^❌ <b>Refusé<\/b>/);
     expect(m.boutons[0].map((b) => b.text)).toEqual(["Confirmer", "Refuser"]);
     expect(m.text).not.toMatch(/[✉️⚙️✅❌]/u);
     expect(messageApres("X", { ok: false })).toBeNull();

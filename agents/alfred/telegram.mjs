@@ -1721,9 +1721,9 @@ async function main() {
       }
       const t = m.toucher;
       change = true;
-      // « J'ai envoyé » : rien ne part, pas de confirmation ; le bouton devient « Envoyé ✓ ».
+      // « J'ai envoyé » : rien ne part, pas de confirmation ; le bouton devient « ✅ Envoyé ».
       if (String(t.data).startsWith(ENVOYE)) {
-        await clavierDe(t, t.clavier.map((l) => l.map((b) => (b.callback_data === t.data ? { text: "Envoyé ✓", callback_data: "deja-envoye" } : b))));
+        await clavierDe(t, t.clavier.map((l) => l.map((b) => (b.callback_data === t.data ? { text: "✅ Envoyé", callback_data: "deja-envoye" } : b))));
         await repondre(t, "Noté, Alfred met la to-do à jour.");
         kept.push({ ...m, text: messageEnvoye(t.data) });
         continue;
@@ -1764,7 +1764,7 @@ async function main() {
       const libelle = /« (.+) »\)$/.exec(m.text)?.[1] ?? "Envoyer";
       const etape = etapeToucher(t.data, attente, libelle);
       if (etape.action === "direct") {
-        await clavierDe(t, t.clavier.map((l) => l.map((b) => (b.callback_data === t.data ? { text: "Envoyé ✓", callback_data: "deja-envoye" } : b))));
+        await clavierDe(t, t.clavier.map((l) => l.map((b) => (b.callback_data === t.data ? { text: "✅ Envoyé", callback_data: "deja-envoye" } : b))));
         await repondre(t, "Envoyé. Alfred met la to-do à jour.");
         marquerOuiWhatsApp(here, t.data);
         kept.push({ ...m, text: `${t.data} (bouton « Envoyer », confirmé)` });
@@ -1776,7 +1776,8 @@ async function main() {
       } else if (etape.action === "valider") {
         const e = etape.entree;
         delete attente[etape.id];
-        await clavierDe(t, e.clavier.map((l) => l.filter((b) => b.callback_data !== e.data)).filter((l) => l.length));
+        // Le bouton touché devient « ✅ libellé » (demande de Marc, 1er décembre 2026 : une icône, pas un message).
+        await clavierDe(t, e.clavier.map((l) => l.map((b) => (b.callback_data === e.data ? { text: `✅ ${e.libelle}`.slice(0, 40), callback_data: "deja-envoye" } : b))));
         await repondre(t, "C'est noté, Alfred s'en occupe.");
         marquerOuiWhatsApp(here, e.data);
         kept.push({ ...m, text: `${e.data} (bouton « ${e.libelle} », confirmé)` });
