@@ -2166,10 +2166,13 @@ const brouillonMail: Tool = {
     const { data: fichesCci } = await sb.from("creators").select("*");
     const roster = (fichesCci as FicheRoster[] | null) ?? [];
     const indices = { a: adressesDe(to), copies: cci };
-    const concernes = [
-      ...createursDuMail(roster, { ...indices, createur: str(a.createur, 80), texte: `${str(a.objet, 300)}\n${str(a.message, 20000)}` }),
-      ...(str(a.concerne, 80) ? createursDuMail(roster, { ...indices, createur: str(a.concerne, 80) }) : []),
-    ].filter((c, k, l) => l.findIndex((x) => x.name === c.name) === k);
+    // Nommés (`createur`, `concerne`) : ceux-là. Sinon, reconnus dans le texte (@, kit) : seulement
+    // s'il n'y en a qu'un, jamais deux créateurs en copie du même mail par déduction (audit du 1/12).
+    const nommes = [str(a.createur, 80), str(a.concerne, 80)].filter(Boolean)
+      .flatMap((nom) => createursDuMail(roster, { ...indices, createur: nom }))
+      .filter((c, k, l) => l.findIndex((x) => x.name === c.name) === k);
+    const deduits = nommes.length ? [] : createursDuMail(roster, { ...indices, texte: `${str(a.objet, 300)}\n${str(a.message, 20000)}` });
+    const concernes = nommes.length ? nommes : deduits.length === 1 ? deduits : [];
     const copie = cciAvecCreateurs({
       createurs: concernes, cci, a: adressesDe(to), objet: str(a.objet, 300), texte: str(a.message, 20000),
       boite: box, alias, sansCreateur: a.sans_createur === true,
