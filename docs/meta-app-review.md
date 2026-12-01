@@ -6,8 +6,8 @@ Deux demandes à Meta, sur la même app :
    **accès avancé validé le 2026-10-28**. Voir la partie 1.
 2. **Instagram des créateurs** (« Connecter mon Instagram ») : Facebook Login for Business
    depuis le 2026-11-25 (#248), avec un **jeton utilisateur** depuis le 2026-12-01 (premier
-   compte relié, statistiques reçues). **Accès avancé pas encore demandé.** Voir la partie 2 et
-   « Envoi de l'examen, décembre 2026 ».
+   compte relié, statistiques reçues). **Accès avancé demandé le 2026-12-01 (examen en cours, environ 20 jours).**
+   Voir la partie 2 et « Envoi de l'examen, décembre 2026 ».
 
 App Meta : « TTP Suite Scouting », ID `1085983370893343`, type Entreprise, portefeuille
 « TTP Creators » (ex « The Insider's Private Society », ID `1226405722196594`), entreprise vérifiée,
@@ -19,10 +19,10 @@ App Meta : « TTP Suite Scouting », ID `1085983370893343`, type Entreprise, por
 |---|---|
 | DM de l'agence (`instagram_manage_messages`) | ✅ Accès avancé validé le 28/10. Depuis, l'équipe répond aussi aux DM depuis l'app (`ig-send`). |
 | Connexion des créateurs | ✅ Marche depuis le 01/12 avec un **jeton utilisateur** (configuration Facebook Login for Business « Token d'accès utilisateur », éléments Pages et Comptes Instagram). Premier compte relié, ses statistiques arrivent. Pourquoi ce changement : [`INSTAGRAM-CONNEXION.md`](INSTAGRAM-CONNEXION.md) § 0. |
-| Autorisations de la configuration | ✅ `instagram_basic`, `instagram_manage_insights`, `pages_show_list`, `pages_read_engagement`, toutes en **accès standard** : seuls les comptes Facebook qui ont un rôle sur l'app peuvent se connecter. ⏳ Accès avancé à demander pour les quatre. |
-| Rappels `ig-deauth` et `ig-data-deletion` | ⏳ Code prêt (branche `meta-examen-createurs`) : signature avec `META_APP_SECRET` (`IG_APP_SECRET` en secours), créatrice retrouvée par l'identifiant Facebook noté à la connexion. À fusionner, déployer avec `ig-callback`, essayer, puis coller dans Meta (« Envoi de l'examen, décembre 2026 », § 0 et § 1). |
-| Bouton « Connecter mon Instagram » | ⏳ `FEATURES.connect.instagram = true` dans la même branche : visible pour tous les créateurs dès la fusion. Avant l'accès avancé, un créateur sans rôle verra « Meta n'a pas donné l'accès » ou « Aucun compte Instagram pro trouvé », et l'agence est prévenue. |
-| Vidéo, textes anglais, envoi de l'examen | ⏳ À faire : « Envoi de l'examen, décembre 2026 ». |
+| Autorisations de la configuration | ⏳ `instagram_basic`, `instagram_manage_insights`, `pages_show_list`, `pages_read_engagement` : **accès avancé demandé le 01/12** (examen en cours, Meta annonce environ 20 jours). D'ici là, seuls les comptes Facebook qui ont un rôle sur l'app (les créateurs ajoutés en Testeur) peuvent se connecter. Renouvellement de `public_profile` et `instagram_manage_messages` dans la même demande. |
+| Rappels `ig-deauth` et `ig-data-deletion` | ✅ Fusionnés (#340), déployés et collés dans Facebook Login for Business › Paramètres le 01/12. Identifiant Facebook bien noté à la connexion. Essai du retrait de l'app pas encore fait (il couperait la connexion du compte de test). |
+| Bouton « Connecter mon Instagram » | ✅ Visible pour tous les créateurs depuis #340. |
+| Vidéo, textes anglais, envoi de l'examen | ✅ Envoyés le 01/12 : vidéo d'1 min 15 sous-titrée en anglais (parcours créateur complet avec l'écran des autorisations, vue agence et export PDF, déconnexion), textes du § 3, notes du § 5 avec le compte de démonstration (fiche « ZZZ Test Instagram », espace en anglais). Changer son mot de passe après la décision de Meta. |
 
 ---
 
