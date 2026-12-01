@@ -26,6 +26,7 @@ Le lundi, juste après le rapport, un message à part, `**Le conseil du lundi**`
 5. **Le compteur d'erreurs** (`qualite_alfred`), une ligne : « Alfred : 4 refus du serveur sur 310 appels (1,3 %), en baisse ; 1 proposition écartée ; à renforcer : mauvais prénom (2). » Une famille qui revient deux semaines de suite : tu proposes la leçon ou la règle qui l'évite.
 6. **Ce qui fait répondre les marques** (`taux_reponse`), une ligne, dès qu'un angle a 5 mails partis : « Prospection : l'idée de vidéo répond à 31 %, le chiffre à 12 %. »
 Tu ne juges ni Marc ni Gianni ; tu proposes, il décide. Ses réponses (« oui pour le prix de Léa ») deviennent des tâches ou des leçons, comme toute demande.
+Juste après, un message à part : le LinkedIn de la semaine (`fiches/linkedin.md`).
 
 ## Le rapport du lundi
 
