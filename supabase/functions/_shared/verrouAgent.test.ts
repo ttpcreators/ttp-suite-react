@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   OUTILS_A_VALIDER, besoinValidation, brouillonCite, brouillonDe, canonique, citeBrouillon, empreinteBrouillon, empreinteChangee, inviteExterne, lireOutil, memeAppel, memeConnexion,
-  modifieApres, noteValideur, problemeOutilPropose, propositionBrouillon, raisonConnexionFile, refusBrouillons, refusOutil,
+  modifieApres, NE_PAS_REESSAYER, noteValideur, problemeOutilPropose, propositionBrouillon, raisonConnexionFile, refusBrouillons, refusOutil,
   texteOutil, validationBrouillon, validationOutil, validationTient, validationValable, type BrouillonComplet, type PropositionRelue, type Validation,
 } from "./verrouAgent.ts";
 
@@ -48,6 +48,10 @@ describe("le valideur choisi pour une connexion (Paramètres › Connexions Clau
     expect(refusBrouillons("programmer_envoi", [{ id: "r-1", pourquoi: "pas validé" }], "Marc")).toContain("seule une validation de Marc compte");
     expect(refusOutil("supprimer_element", { id: "x" }, "Marc").split("\n").at(-1)).toBe("Pour cette connexion, seule une validation de Marc compte.");
     expect(refusBrouillons("programmer_envoi", [{ id: "r-1", pourquoi: "pas validé" }])).not.toContain("seule une validation");
+  });
+  it("le refus dit de ne pas réessayer le même appel", () => {
+    expect(refusBrouillons("envoyer_brouillon", [{ id: "r-1", pourquoi: "pas validé" }])).toContain(NE_PAS_REESSAYER);
+    expect(refusOutil("maj_chiffres_mediakit", { createur: "Zoé Test" })).toContain(NE_PAS_REESSAYER);
   });
   it("le refus nomme partout le valideur choisi, sinon « un fondateur » (jamais Marc en dur)", () => {
     const b = refusBrouillons("programmer_envoi", [{ id: "r-1", pourquoi: "pas validé" }], "Zoé");
