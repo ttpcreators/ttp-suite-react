@@ -3821,6 +3821,12 @@ create trigger alfred_action_equipe after insert on public.agency_activity
 create or replace function agent.demande_auteur() returns trigger
 language plpgsql security definer set search_path = public, agent as $$
 begin
+  -- Une demande déposée par le serveur (raccourci Siri de Marc, fonction alfred-raccourci) garde
+  -- l'auteur qu'il a écrit (sql/2026-12-02-alfred-siri.sql).
+  if coalesce(auth.role(), '') = 'service_role' and nullif(trim(new.auteur), '') is not null then
+    new.auteur_id := null;
+    return new;
+  end if;
   new.auteur := agent.qui_agit();
   new.auteur_id := auth.uid();
   return new;

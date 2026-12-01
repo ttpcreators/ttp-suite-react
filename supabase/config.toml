@@ -54,6 +54,11 @@ verify_jwt = false
 [functions.site-lead]
 verify_jwt = false
 
+# alfred-raccourci : « Dis Siri, Alfred » depuis l'iPhone de Marc → verify_jwt=false ;
+# protégé par le secret ALFRED_RACCOURCI_SECRET (en-tête x-alfred-cle), 30 demandes par heure.
+[functions.alfred-raccourci]
+verify_jwt = false
+
 # rdv : page publique « Réserver une visio avec Marc » (app.ttpcreators.pro/rdv/) → verify_jwt=false ;
 # CORS app, piège à robots, créneau revérifié, 10 réservations par heure, push sans texte du visiteur.
 [functions.rdv]
