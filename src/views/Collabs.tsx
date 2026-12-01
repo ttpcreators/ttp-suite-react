@@ -48,6 +48,7 @@ import { CollabExcluPanel } from "@/components/exclu-alert";
 import { CollabCreatorPanel } from "@/components/collab-creator";
 import { CachetField } from "@/components/cachet-field";
 import { CollabConformite } from "@/components/collab-conformite";
+import { CollabApporteur } from "@/components/collab-apporteur";
 import { createStepTask } from "@/lib/collabLinksDb";
 import { autoCollabSignee } from "@/lib/collabAutoDb";
 import { lireCollabPrefill } from "@/lib/quotes";
@@ -864,6 +865,7 @@ export function Collabs() {
 
         {/* Historique détaillé des 11 étapes (dates) */}
         {isOpen && stepsListFor(row)}
+        {isOpen && <CollabApporteur collabId={row.id} />}
         {isOpen && <CollabConformite collabId={row.id} montantHt={cachetAmount(row.cachet)} />}
       </div>
     );
@@ -950,6 +952,7 @@ export function Collabs() {
           </div>
         </div>
         {expanded.has(row.id) && stepsListFor(row)}
+        {expanded.has(row.id) && <CollabApporteur collabId={row.id} />}
         {expanded.has(row.id) && <CollabConformite collabId={row.id} montantHt={cachetAmount(row.cachet)} />}
       </div>
     );
