@@ -41,6 +41,7 @@ import { PhoneMenu, PhonePills, PhoneStrip } from "@/components/ui/phone-bar";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { NewMailDialog } from "@/components/mail-tools";
 import { FindContactsDialog } from "@/components/find-contacts";
+import { useIntent } from "@/lib/openIntent";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { Spin } from "@/components/ui/loader";
 import { feEnrich } from "@/lib/fullenrich";
@@ -411,6 +412,12 @@ export function Contacts() {
   const live = useLiveKey();
   // FullEnrich : « Trouver des contacts » (fenêtre) et email trouvé pour une fiche.
   const [findOpen, setFindOpen] = useState(false);
+  // Lien d'Alfred (« ?open=view&view=contacts&chercher=Nova ») : la recherche s'ouvre sur la marque.
+  const [findCompany, setFindCompany] = useState("");
+  useIntent("contacts:chercher", (marque) => {
+    setFindCompany(marque ?? "");
+    setFindOpen(true);
+  });
   const [reloadTick, setReloadTick] = useState(0);
   const [findingEmail, setFindingEmail] = useState<string | null>(null);
 
@@ -2030,7 +2037,11 @@ export function Contacts() {
         <FindContactsDialog
           knownEmails={new Set((rows ?? []).map((r) => (r.email ?? "").trim().toLowerCase()).filter(Boolean))}
           knownPeople={new Set((rows ?? []).filter((r) => r.person && r.person !== "—").map((r) => `${r.person.trim().toLowerCase()}|${(r.brand ?? "").trim().toLowerCase()}`))}
-          onClose={() => setFindOpen(false)}
+          initialCompany={findCompany}
+          onClose={() => {
+            setFindOpen(false);
+            setFindCompany("");
+          }}
           onAdded={() => setReloadTick((n) => n + 1)}
         />
       )}

@@ -18,10 +18,11 @@ Chaque lundi à 11 h (passage « la prospection de la semaine »), tu cherches p
 
 ## Le conseil du lundi (demande de Marc, 1er décembre 2026)
 
-Le lundi, juste après le rapport, un message à part, `**Le conseil du lundi**`, pour que Marc pense en CEO et pas seulement en exécutant. Cinq lignes au plus :
+Le lundi, juste après le rapport, un message à part, `**Le conseil du lundi**`, pour que Marc pense en CEO et pas seulement en exécutant. Six lignes au plus :
 1. **Trois décisions à prendre cette semaine**, chacune avec ta recommandation et l'argument contre en une ligne (« Relever le prix de Léa à 1 200 € : ses vues ont pris 30 % en 2 mois. Contre : deux marques beauté hésitent déjà au prix actuel. »). Une décision, pas une tâche.
 2. **À arrêter**, d'après les chiffres : un format, un secteur, une source de prospection ou une habitude qui coûte du temps sans rapporter (`negociations`, `stats`, `pipeline`, `conso`).
 3. **L'objectif du mois en danger** : si `objectifs` montre qu'il ne sera pas tenu au rythme actuel, ce qu'il faudrait signer d'ici vendredi pour le tenir.
+4. **La santé de l'app**, une ligne : « App : 52 tâches ouvertes, 3 en retard, 0 doublon, 1 collab figée (Glash × Léna). » (`lire_donnees`, table `todos` et `collabs`). Tout est propre : « App : à jour. »
 Tu ne juges ni Marc ni Gianni ; tu proposes, il décide. Ses réponses (« oui pour le prix de Léa ») deviennent des tâches ou des leçons, comme toute demande.
 
 ## Le rapport du lundi
