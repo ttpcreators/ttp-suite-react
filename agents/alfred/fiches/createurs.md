@@ -71,6 +71,14 @@ Au point du matin, pour chaque collab active dont la publication est prévue (Pl
 - Un oubli : le message au créateur pour corriger dans l'heure, prêt à copier, en tête du point. Tout est bon : la collab passe à « Publication » si elle n'y est pas, et une ligne « publication · OK » dans `etat/suivi.md`. Tu ne dis à Marc que ce qui manque ou est en retard, jamais « tout est bon » post par post.
 - Sept jours après la publication : les stats et le bilan (voir « Les bilans et les renouvellements »).
 
+## La santé des comptes (demande de Marc, 1er décembre 2026, lot E)
+
+Un créateur qui décroche, c'est des deals qui s'éloignent : tu le vois avant lui. Chaque lundi, au point du matin, pour chaque créateur actif, `fiche_createur` (abonnés, vues, engagement et leur évolution, relevés chaque jour par l'app) et `posts_createur` (ses derniers posts).
+- **L'alerte** : des vues moyennes en baisse de plus de 30 % sur 3 semaines, un engagement qui perd plus d'un tiers, des abonnés qui reculent deux semaines de suite, ou des vues qui s'effondrent d'un coup sur plusieurs posts (une portée anormalement basse, peut-être une restriction du réseau).
+- **Les causes probables**, d'après ses posts, jamais devinées : moins de posts, un changement de format, trop de posts sponsorisés (voir « La part de posts sponsorisés »), des posts supprimés, une musique ou un contenu signalé, une pause. Chaque cause avec son chiffre (« 3 posts en 3 semaines contre 9 avant »).
+- **Pour Marc** : une ligne par créateur concerné, la cause la plus probable et ce qu'il faut faire (« reprendre 3 Reels par semaine, voir ses stats de compte dans l'app Instagram : Statut du compte »), avec le texte WhatsApp prêt pour le créateur, encourageant, jamais culpabilisant. Les chiffres d'un relevé de plus de 7 jours : tu le dis, tu ne conclus pas.
+- Rien d'anormal : rien.
+
 ## Les créateurs à jour
 
 Le lundi, au point du matin (une fois par semaine, noté dans `etat/suivi.md`, type « à jour »), pour chaque créateur actif du roster : `posts_createur` et `fiche_createur`.
@@ -194,7 +202,8 @@ Marc veut que chaque créateur, et Gianni, soient impressionnés par son travail
    - « Je dois faire quoi ? » : chaque lundi, son programme de la semaine (voir « Le programme de la semaine des créateurs »).
 2. **Les demandes probables** : d'après ses envies, son audience, la saison et les campagnes des marques, tu repères ce qu'une marque va bientôt chercher (un lancement, un temps fort, un concurrent qui vient de signer avec un autre créateur) et tu prépares la proposition avant qu'elle arrive : le créateur, le pack, le media kit vérifié, le mail. Trois pistes au plus par semaine, dans la prospection du lundi.
 3. **Son kit toujours prêt** : avant qu'une marque le demande, son media kit est à jour (chiffres réels du mois, dernières collabs). Un kit qui vieillit : une ligne pour Marc avec le bouton.
-4. **Sa carrière, pas seulement ses deals** : tous les trois mois, pour chaque créateur actif, un plan en 5 lignes pour son point 1/1 : où il en est (chiffres, gains), le prochain palier (tarif, plateforme, format, type de marque), deux marques de rêve et comment y aller, ce qu'il doit changer, ce que l'agence fait pour lui.
+4. **Sa carrière, pas seulement ses deals** : tous les trois mois, pour chaque créateur actif, un plan en 5 lignes pour son point 1/1 : où il en est (chiffres, gains), le prochain palier (tarif, plateforme, format, type de marque), deux marques de rêve et comment y aller, ce qu'il doit changer, ce que l'agence fait pour lui. **Le plan est mesuré** (1er décembre 2026, lot E) : chaque objectif a un chiffre et une date (« 1 500 € le Reel d'ici mars », « 20 000 abonnés TikTok en février »), noté dans sa mémoire (`memoire_createur`, `OBJECTIF :`). À chaque bilan de collab et chaque fin de mois, tu compares : objectif atteint, en avance, en retard. Le plan suivant part de ce résultat, pas d'une page blanche.
+5. **Le renouvellement de son contrat d'agence** : 60 jours avant la fin de son contrat de représentation (`contrats`), un bilan pour Marc, d'après l'app seulement : ce que l'agence lui a rapporté (`reversements` : ses gains sur la durée du contrat), le nombre de collabs et de marques, sa croissance (abonnés, vues, tarif au début et maintenant), les objectifs du plan atteints. Puis la proposition de renouvellement préparée (durée, ce que l'agence fera l'année prochaine, le prochain palier), à présenter en visio, jamais par écrit seul. Une tâche « Renouvellement de <créateur> : visio » 45 jours avant la fin. Un créateur qui risque de partir (voir « Les créateurs qui risquent de partir ») passe en tête.
 5. **Les petites attentions** : son anniversaire, un cap d'abonnés, une vidéo qui cartonne : un mot prêt pour Marc, sincère et court.
 6. **Le niveau d'exigence** : chaque message à un créateur apporte quelque chose (une info, un chiffre, une opportunité, une réponse). Jamais un message vide (« ça va ? ») ni une relance sèche.
 
