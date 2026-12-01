@@ -41,6 +41,7 @@ import { FAVORIS_BASE, FAVORIS_ID, MAX_PINS, NAV, findItem, findPinnable, viewTi
 import { NavSubContext, NavSubSetContext } from "@/lib/navSub";
 import { setTeamSession } from "@/lib/team";
 import { supabase } from "@/lib/supabase";
+import { setReportRole } from "@/lib/errorReport";
 import { SearchContext } from "@/lib/search";
 import { ThemeContext } from "@/lib/theme";
 import { AgencyAvatar, MyName } from "@/components/ui/agency-avatar";
@@ -444,6 +445,8 @@ export default function App() {
   // Finance & Accès). Défaut 'pending' (non fondateur) : les pages fondateur restent
   // masquées tant que le rôle n'est pas chargé, et aussi en cas d'erreur.
   const [agencyRole, setAgencyRole] = useState<string>("pending");
+  // Journal des bugs : dans quel espace (agence ou créateur) le bug est arrivé.
+  useEffect(() => setReportRole(profile?.role), [profile?.role]);
 
   // Navigue l'onglet COURANT vers `id` (comme un lien dans Chrome) : remplace la
   // page de l'onglet actif, ou bascule dessus s'il est déjà ouvert.

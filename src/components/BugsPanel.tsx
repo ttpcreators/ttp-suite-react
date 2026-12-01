@@ -1,7 +1,8 @@
 import { fmtDayTime } from "@/lib/dates";
 import { useStickyState } from "@/lib/useStickyState";
 import { useCallback, useEffect, useState } from "react";
-import { Bug, Check, ChevronDown, ChevronUp, Copy, RefreshCw } from "@/components/icons";
+import { Bell, Bug, Check, ChevronDown, ChevronUp, Copy, RefreshCw } from "@/components/icons";
+import { sendTestError } from "@/lib/errorReport";
 import { supabase } from "@/lib/supabase";
 import { signalBell } from "@/lib/bellRefresh";
 import { cn } from "@/lib/utils";
@@ -12,7 +13,9 @@ import { Tabs } from "@/components/ui/animated-tabs";
  * « Bugs signalés » (page Diagnostique) : tout ce que l'app a remonté
  * (plantage d'écran, erreur JS, action qui échoue). Regroupés par message.
  * « Copier pour Claude » copie un rapport prêt à coller ; « Marquer résolu »
- * range le bug (toutes ses occurrences).
+ * range le bug (toutes ses occurrences). « Tester l'alerte » envoie une erreur marquée
+ * « [test] » par le même chemin qu'un vrai bug : elle doit apparaître ici, sur le téléphone
+ * et dans le groupe Telegram (au plus une alerte de test toutes les 10 minutes).
  */
 
 type Row = {
@@ -55,6 +58,7 @@ export function BugsPanel() {
   const [filter, setFilter] = useStickyState("bugs:filtre", ["open", "all"] as const, "open");
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [testing, setTesting] = useState(false);
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -80,6 +84,15 @@ export function BugsPanel() {
     signalBell("error_log");
     toast("Bug marqué résolu ✓");
   };
+  const test = async () => {
+    setTesting(true);
+    const r = await sendTestError();
+    setTesting(false);
+    if (!r?.logged) return toast("Erreur de test non reçue par le serveur : le journal des bugs ne marche pas.", { variant: "error" });
+    toast("Erreur de test reçue ✓ Regarde ton téléphone et le groupe Telegram (une alerte toutes les 10 min au plus).", { variant: "success", duration: 8000 });
+    void load();
+    signalBell("error_log");
+  };
   const copy = async (g: Group) => {
     try {
       await navigator.clipboard.writeText(reportText(g));
@@ -97,11 +110,16 @@ export function BugsPanel() {
         </span>
         <div className="min-w-0 flex-1">
           <div className="text-sm font-semibold text-foreground">Bugs signalés</div>
-          <div className="text-[11px] text-faint">Remontés automatiquement depuis l'app (30 derniers jours). Tu es aussi prévenu sur ton téléphone.</div>
+          <div className="text-[11px] text-faint">Remontés automatiquement depuis l'app (30 derniers jours). Tu es aussi prévenu sur ton téléphone et dans le groupe Telegram.</div>
         </div>
         <button type="button" onClick={() => void load()} disabled={busy}
           className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 text-[12px] font-semibold text-foreground shadow-sm transition-colors hover:bg-rowhover disabled:opacity-60">
           <RefreshCw className={cn("h-3.5 w-3.5", busy && "animate-spin")} /> Actualiser
+        </button>
+        <button type="button" onClick={() => void test()} disabled={testing}
+          title="Envoie une erreur « [test] » par le même chemin qu'un vrai bug"
+          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 text-[12px] font-semibold text-foreground shadow-sm transition-colors hover:bg-rowhover disabled:opacity-60">
+          <Bell className="h-3.5 w-3.5" /> {testing ? "Envoi…" : "Tester l'alerte"}
         </button>
       </div>
       <Tabs
