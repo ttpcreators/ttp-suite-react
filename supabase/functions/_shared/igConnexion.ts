@@ -4,7 +4,9 @@
 // ----------------------------------------------------------------------------
 // • raisonEchec(étape, message de Meta) → raison courte (refus, pas_pro, expire…).
 // • MESSAGES_RAISON : ce que voit la créatrice (titre, quoi faire) ; RAISON_AGENCE :
-//   la même raison en une ligne pour la fiche (vue agence).
+//   la même raison en une ligne pour la fiche (vue agence) ; actionAgence : ce que
+//   l'agence doit faire (ajouter son @ comme testeur, renvoyer le lien…).
+// • choisirCompte : plusieurs comptes Instagram partagés → celui du créateur.
 // • etatConnexion(…) : connecté, bientôt expiré, expiré, échec, jamais tenté.
 // • signerLien / lireLien : lien de connexion envoyé par WhatsApp (7 jours, une
 //   créatrice), signé HMAC-SHA256 avec le secret du serveur (STATE_SIGNING_SECRET).
@@ -28,44 +30,61 @@ export type Etape =
   | "ok";
 
 /** Raison affichée (paramètre `raison` du retour, colonne ig_connexions.raison). */
-export type Raison = "refus" | "pas_pro" | "pas_autorise" | "expire" | "lien_invalide" | "agence";
-export const RAISONS: readonly Raison[] = ["refus", "pas_pro", "pas_autorise", "expire", "lien_invalide", "agence"];
+export type Raison = "refus" | "sans_compte" | "pas_pro" | "pas_autorise" | "expire" | "lien_invalide" | "agence";
+export const RAISONS: readonly Raison[] = ["refus", "sans_compte", "pas_pro", "pas_autorise", "expire", "lien_invalide", "agence"];
 
 /** Lit un paramètre d'adresse : une raison connue, sinon « agence » (jamais un texte libre). */
 export function lireRaison(v: string | null | undefined): Raison {
   return (RAISONS as readonly string[]).includes(String(v ?? "")) ? (v as Raison) : "agence";
 }
 
+/** Meta a refusé l'échange parce que ce code a DÉJÀ servi (souvent : le même retour reçu deux fois). */
+export const codeDejaUtilise = (message: string | null | undefined): boolean =>
+  /authorization code has been used|code (?:was|has been) already used|already been used/i.test(String(message ?? ""));
+
 /**
  * Raison d'un échec, à partir de l'étape et du message brut de Meta. Tout ce qui
  * n'est pas du fait de la créatrice (adresse de retour, clé secrète, réseau, base)
  * donne « agence » : ce n'est pas à elle de le régler.
+ * « sans_compte » : le code est bon, mais aucun compte Instagram n'est arrivé avec
+ * (instagram_basic pas accordé : option « Facebook » choisie, compte pas coché, ou compte
+ * sans rôle sur l'app tant que Meta n'a pas validé l'accès avancé ; relevé le 30/11/2026 :
+ * « (#100) Requires instagram_basic permission to manage the object »).
  */
 export function raisonEchec(etape: Etape, message = ""): Raison {
   const m = message.toLowerCase();
   if (etape === "lien") return "lien_invalide";
   if (etape === "etat") return "expire";
   if (etape === "compte_pas_pro") return "pas_pro";
+  if (/requires instagram_basic|requires instagram_manage_insights|aucun compte instagram/.test(m)) return "sans_compte";
   if (/pro_account|professional|business account|creator account|personal account/.test(m)) return "pas_pro";
   if (/insufficient developer role|tester|app role|not authorized for this app|not been approved/.test(m)) return "pas_autorise";
   if (etape === "autorisation") return /denied|cancel/.test(m) ? "refus" : "agence";
-  if (etape === "echange" && /already used|has been used|matching code was not found|expired/.test(m)) return "expire";
+  if (etape === "echange" && (codeDejaUtilise(m) || /matching code was not found|expired/.test(m))) return "expire";
   return "agence";
 }
 
-/** Ce que voit la créatrice, en français simple (traduit à l'affichage par l'espace). */
+/**
+ * Ce que voit la créatrice, en français simple (traduit à l'affichage par l'espace).
+ * Jamais de texte venu de Meta ici : seulement ces phrases. La page de fin du lien
+ * (public/instagram-relie/index.html) a les mêmes, mot pour mot (vérifié par les tests).
+ */
 export const MESSAGES_RAISON: Record<Raison, { titre: string; texte: string }> = {
   refus: {
-    titre: "Tu as refusé l'accès",
-    texte: "Instagram ne nous a rien transmis. Si c'était une erreur, réessaie et touche « Autoriser ».",
+    titre: "Instagram n'a pas donné l'accès",
+    texte: "Réessaie et accepte tout : garde les cases cochées, puis touche « Autoriser ». Si Instagram t'affiche une erreur à la place, ton compte n'est pas encore autorisé par Meta : l'agence est prévenue, elle t'ajoute comme testeur et te dit quand réessayer.",
+  },
+  sans_compte: {
+    titre: "Ton compte Instagram n'a pas été partagé",
+    texte: "Réessaie : choisis « Instagram » (pas Facebook), puis coche ton compte quand on te le demande et accepte tout. Il doit être un compte professionnel. S'il n'apparaît pas, il n'est pas encore autorisé par Meta : l'agence est prévenue.",
   },
   pas_pro: {
     titre: "Ton compte Instagram n'est pas un compte professionnel",
-    texte: "Dans Instagram : Paramètres › Compte › Passer à un compte professionnel (Créateur), puis réessaie.",
+    texte: "Dans Instagram : ton profil › menu ☰ › Type de compte et outils › Passer à un compte professionnel, choisis « Créateur » (c'est gratuit), puis réessaie.",
   },
   pas_autorise: {
     titre: "Ton compte n'est pas encore autorisé par Meta",
-    texte: "L'agence est prévenue : elle t'ajoute et te dit quand réessayer.",
+    texte: "L'agence est prévenue : elle t'ajoute comme testeur. Accepte l'invitation de Meta si tu en reçois une, puis réessaie quand l'agence te le dit.",
   },
   expire: {
     titre: "La connexion a expiré",
@@ -73,7 +92,7 @@ export const MESSAGES_RAISON: Record<Raison, { titre: string; texte: string }> =
   },
   lien_invalide: {
     titre: "Ce lien n'est plus valable",
-    texte: "Demande un nouveau lien à l'agence, ou connecte ton Instagram depuis ton espace TTP.",
+    texte: "Il a expiré ou il a été mal copié. Demande un nouveau lien à l'agence, ou connecte ton Instagram depuis ton espace TTP.",
   },
   agence: {
     titre: "Problème de notre côté",
@@ -83,13 +102,62 @@ export const MESSAGES_RAISON: Record<Raison, { titre: string; texte: string }> =
 
 /** La même raison en une ligne, pour la fiche de la créatrice (vue agence). */
 export const RAISON_AGENCE: Record<Raison, string> = {
-  refus: "elle a refusé l'accès",
+  refus: "accès refusé, ou écran d'erreur de Meta (compte sans rôle sur l'app)",
+  sans_compte: "aucun compte Instagram partagé (instagram_basic pas accordé)",
   pas_pro: "compte personnel, pas professionnel",
   pas_autorise: "compte pas autorisé par Meta (testeur ou validation)",
   expire: "connexion expirée en route",
   lien_invalide: "lien de connexion invalide ou expiré",
   agence: "réglage Meta ou serveur (message de Meta ci-dessous)",
 };
+
+/** @ propre (lettres, chiffres, « . » et « _ », 30 au plus) tiré d'un @, d'un nom ou d'une adresse instagram.com ; "" sinon. */
+export function handleIg(v: unknown): string {
+  let s = String(v ?? "").trim();
+  const url = s.match(/instagram\.com\/([^/?#\s]+)/i);
+  if (url) s = url[1];
+  s = s.replace(/^@+/, "").trim();
+  return /^[A-Za-z0-9._]{1,30}$/.test(s) ? s.toLowerCase() : "";
+}
+
+/**
+ * Ce que l'agence doit faire, selon la raison (push aux fondateurs, carte Instagram de la
+ * fiche, tâche « Aider … »). `handle` : le @ connu du créateur, sinon « son compte ».
+ */
+export function actionAgence(raison: Raison, handle?: string | null): string {
+  const h = handleIg(handle);
+  const qui = h ? `@${h}` : "son compte";
+  const testeur = `ajoute ${qui} comme testeur dans l'app Meta (Rôles de l'application) tant que Meta n'a pas validé l'examen`;
+  switch (raison) {
+    case "refus":
+      return `s'il a vu une erreur au lieu du bouton « Autoriser » : ${testeur} ; sinon, renvoie le lien et dis-lui de tout accepter`;
+    case "sans_compte":
+      return `vérifie avec lui : option « Instagram », compte coché, compte professionnel ; s'il n'a pas de rôle sur l'app, ${testeur}`;
+    case "pas_pro":
+      return "dis-lui de passer en compte professionnel (Créateur), puis renvoie le lien";
+    case "pas_autorise":
+      return `${testeur}, attends qu'il accepte l'invitation, puis renvoie le lien`;
+    case "expire":
+      return "renvoie-lui le lien : il a 30 minutes pour aller au bout";
+    case "lien_invalide":
+      return "envoie-lui un nouveau lien (fiche › carte Instagram › Copier le lien de connexion)";
+    default:
+      return "lis le message de Meta sur sa fiche (réglage Meta ou serveur) ; ce n'est pas à lui de le régler";
+  }
+}
+
+/**
+ * Compte gardé quand plusieurs comptes Instagram sont partagés pendant la connexion :
+ * celui dont le @ est celui connu du créateur, sinon le premier.
+ */
+export function choisirCompte<T extends { id?: string | null; username?: string | null }>(
+  liste: readonly T[],
+  handles: readonly (string | null | undefined)[] = [],
+): T | null {
+  const avecId = liste.filter((x) => !!x.id);
+  const connus = new Set(handles.map(handleIg).filter(Boolean));
+  return avecId.find((x) => connus.has(handleIg(x.username))) ?? avecId[0] ?? null;
+}
 
 /** Compte pro ? true / false ; null si Meta n'a pas donné le type (on ne bloque pas). */
 export function estComptePro(accountType: unknown): boolean | null {

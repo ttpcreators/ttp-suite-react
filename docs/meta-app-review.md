@@ -180,6 +180,9 @@ dans le champ « notes » de la demande.
 
 # Partie 2. « Connecter mon Instagram » (créateurs) : connexion unifiée
 
+> Causes d'échec relevées et checklist des réglages Meta à jour (01/12/2026) :
+> [`INSTAGRAM-CONNEXION.md`](INSTAGRAM-CONNEXION.md).
+
 Ce que ça donne : couverture, vues, interactions 28 j, audience (âge, genre, villes, pays), vues
 et couverture moyennes des derniers reels, stats des posts de collab ; reporté dans la fiche, le
 media kit et le calculateur de prix. Code : `ig-connect`, `ig-callback`, `ig-sync`, et les règles

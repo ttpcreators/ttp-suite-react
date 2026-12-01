@@ -155,3 +155,13 @@ describe("message de relance WhatsApp", () => {
     expect(messageRelanceIg({ nom: "MARIE-LOU TEST", url: "https://exemple.test/l" })).toMatch(/^Hello Marie-Lou !/);
   });
 });
+
+describe("messages de connexion Instagram traduits", () => {
+  it("chaque raison d'échec (titre et texte) a sa traduction anglaise", async () => {
+    const { MESSAGES_RAISON } = await import("../../supabase/functions/_shared/igConnexion.ts");
+    for (const m of Object.values(MESSAGES_RAISON)) {
+      expect(EN[m.titre], m.titre).toBeTruthy();
+      expect(EN[m.texte], m.texte).toBeTruthy();
+    }
+  });
+});

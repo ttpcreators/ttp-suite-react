@@ -16,6 +16,7 @@ import { lireRaison, type EssaiIg, type Raison } from "../../supabase/functions/
 
 // Règles de la connexion (raisons, messages, état, lien) : une seule source, partagée avec le serveur.
 export {
+  actionAgence,
   essaisRates,
   etatConnexion,
   lireRaison,
@@ -69,6 +70,8 @@ export type IgCreator = {
     country?: IgSplit;
   } | null;
   insightsWhy?: string | null;
+  /** Message de Meta quand les statistiques privées sont refusées (ig-sync) : vue agence seulement. */
+  insightsErr?: string | null;
   /** Ses 12 derniers posts (page « Mes stats ») : lus avec readFeed (src/lib/igFeed.ts). */
   feed?: FeedPost[];
 };
