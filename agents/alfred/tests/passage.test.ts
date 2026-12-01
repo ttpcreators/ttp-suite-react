@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { bilanConso, ligneConso, decider, heureReprise, lireReprise, lireSortie, messageAttente, messageEchec, oublierRepriseSi, VEILLE, VIGIE, quand, repriseDue } from "../passage.mjs";
+import { bilanConso, ligneConso, manquants, numeroter, decider, heureReprise, lireReprise, lireSortie, messageAttente, messageEchec, oublierRepriseSi, VEILLE, VIGIE, quand, repriseDue } from "../passage.mjs";
 
 // Mercredi 12 novembre 2026, 12 h 56 (heure locale).
 const MAINTENANT = new Date(2026, 10, 12, 12, 56).getTime();
@@ -192,5 +192,22 @@ describe("la consommation de chaque passage", () => {
     expect(b).toContain("- la veille : 2 passage(s), 100 % des jetons, 84 s et 23 tours en moyenne, 1 sans rien envoyer à Marc");
     expect(b).not.toContain("vieux");
     expect(bilanConso("", { maintenant })).toContain("Aucun passage");
+  });
+});
+
+describe("rien d'oublié : messages numérotés et cochés", () => {
+  const recu = "[2026-12-01 10:00] Salut, et Nova ?\nsuite du message\n\n[2026-12-01 10:01] Facture Léa ?\n\n[2026-12-01 10:02] Merci\n";
+  it("numérote chaque message une seule fois, même relancé", () => {
+    const r = numeroter(recu);
+    expect(r.n).toBe(3);
+    expect(r.texte).toContain("[2026-12-01 10:01] (message n° 2) Facture Léa ?");
+    expect(r.texte).toContain("suite du message");
+    expect(numeroter(r.texte).texte).toBe(r.texte);
+  });
+  it("les numéros non cochés, avec le début du texte", () => {
+    const { texte } = numeroter(recu);
+    expect(manquants(texte, "n° 1 · répondu\nn° 3 · rien à répondre")).toEqual([{ n: 2, debut: "Facture Léa ?" }]);
+    expect(manquants(texte, "")).toHaveLength(3);
+    expect(manquants(texte, "n°1 répondu, n° 2 fait, n° 3 rien")).toEqual([]);
   });
 });

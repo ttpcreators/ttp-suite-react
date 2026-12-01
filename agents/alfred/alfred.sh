@@ -119,6 +119,11 @@ if [[ "$1" != "--evenements" && "$1" != "--examen" && "$1" != "--correction" ]] 
   [ -f etat/file-recue-ids.txt ] && mv etat/file-recue-ids.txt "$RECU_IDS"
 fi
 recus=$(grep -c '^\[' "$RECU")
+# Rien d'oublié (demande de Marc, 1er décembre 2026) : chaque message du passage porte un numéro,
+# qu'Alfred coche dans $TRAITES ; un numéro non coché est rattrapé à la fin du passage.
+TRAITES="etat/traites${ENVOI#etat/envoi}.txt"
+rm -f "$TRAITES"
+(( recus > 0 )) && node passage.mjs numeroter "$RECU" > /dev/null 2>> "$LOG"
 
 jour=$(date +%u)
 heure=$((10#$(date +%H)))
@@ -407,6 +412,7 @@ elif (( recus > 0 )); then
 else
   messages="Marc ne t'a rien écrit depuis la dernière fois."
 fi
+(( recus > 0 )) && messages="$messages Ses messages sont numérotés (message n° 1, n° 2…) : tu traites CHACUN, et s'il y en a plusieurs, une réponse par message, qui cite la question en une ligne. À la fin, écris $TRAITES avec l'outil Write, une ligne par numéro : « n° 1 · répondu », « n° 2 · fait », « n° 3 · rien à répondre ». Un numéro absent te sera redonné."
 (( delegue )) && messages="$messages Une délégation avec envoi autorisé est en cours (etat/delegations.md) : tu peux envoyer ce qu'elle couvre, et seulement ça."
 (( ${#rdv_dus} > 0 )) && messages="$messages Rendez-vous dans environ une heure, à préparer (voir « La fiche avant chaque rendez-vous ») : ${(j:; :)rdv_dus}."
 (( recus == 0 && ! delegue && ! envoi_valide )) && messages="$messages Tu ne peux envoyer aucun mail pendant ce passage."
@@ -476,6 +482,18 @@ if [[ "$etat" == (surcharge|autre) ]] && (( ${#envois} == 0 && ! deja )); then
   echo "$(date) : nouvel essai dans 20 s" >> "$LOG"
   sleep 20
   lancer
+fi
+# Rien d'oublié : un message de Marc non coché dans $TRAITES est rattrapé tout de suite, une fois ;
+# s'il en manque encore, Marc le sait (jamais une question sans réponse en silence).
+if [[ "$etat" == ok ]] && (( recus >= 2 )); then
+  manque=$(node passage.mjs manquants "$RECU" "$TRAITES" 2>> "$LOG")
+  if [[ -n "$manque" ]]; then
+    echo "$(date) : messages non traités ($manque), rattrapage" >> "$LOG"
+    consigne="RATTRAPAGE : dans ce passage, tu n'as pas traité ces messages de Marc (ils sont dans $RECU) : $manque. Réponds à chacun maintenant, une réponse par message qui cite la question en une ligne, dans $ENVOI/, puis ajoute leurs lignes dans $TRAITES. Ne refais pas ce qui est déjà fait ou déjà envoyé. $consigne"
+    lancer
+    manque=$(node passage.mjs manquants "$RECU" "$TRAITES" 2>> "$LOG")
+    [[ -n "$manque" && "$etat" == ok ]] && node telegram.mjs texte "Je n'ai pas réussi à traiter ces messages : $manque. Redis-les-moi en un message." >> "$LOG" 2>&1
+  fi
 fi
 # Claude a répondu sans déposer de fichier : sa réponse part quand même, telle quelle (sauf pour
 # la veille, silencieuse quand rien d'important n'est arrivé).
