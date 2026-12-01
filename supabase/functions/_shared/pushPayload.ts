@@ -130,6 +130,28 @@ export function deepLinkUrl(
   return `/?${q.toString()}`;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Fiche d'un créateur dans l'espace agence : « /?open=view&view=roster&item=<creators.id> »
+ * (miroir de creatorDeepLink, src/lib/deepLink.ts). Rien d'autre que l'identifiant (un uuid) :
+ * ni nom ni donnée dans l'adresse, et la fiche ne s'ouvre que dans la coque agence, connectée.
+ * null si l'identifiant n'est pas un uuid.
+ */
+export function creatorFicheUrl(id: unknown): string | null {
+  const s = String(id ?? "").trim();
+  return UUID_RE.test(s) ? deepLinkUrl({ open: "view", view: "roster", item: s }) : null;
+}
+
+/**
+ * Adresse d'une notification de l'agence sur un créateur : la page de l'objet quand elle est
+ * connue (tâche, idée, brief, document…), sinon la fiche du créateur, sinon l'accueil.
+ */
+export function creatorPushUrl(p: { vue?: string | null; item?: string | null; creatorId?: string | null }): string {
+  if (p.vue) return deepLinkUrl({ open: "view", view: p.vue, ...(p.item ? { item: p.item } : {}) });
+  return creatorFicheUrl(p.creatorId) ?? "/";
+}
+
 /** Topic Web Push (≤ 32 caractères base64url) : un push en attente du même fil est remplacé. */
 export function pushTopic(tag: string): string {
   return tag.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 32);

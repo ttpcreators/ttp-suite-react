@@ -40,7 +40,8 @@ import { codeAttendu } from "@/lib/doubleAuth";
 import { FAVORIS_BASE, FAVORIS_ID, MAX_PINS, NAV, findItem, findPinnable, viewTitle, withFavorites, type NavFamily, type NavItem, type ViewId } from "@/lib/nav";
 import { NavSubContext, NavSubSetContext } from "@/lib/navSub";
 import { setTeamSession } from "@/lib/team";
-import { supabase } from "@/lib/supabase";
+import { forgetStoredSession, isDataBlocked, setDataBlocked, storedSessionRaw, supabase } from "@/lib/supabase";
+import { compteHorsLigne, jetonExpire, lireSessionGardee } from "@/lib/sessionHorsLigne";
 import { setReportRole } from "@/lib/errorReport";
 import { SearchContext } from "@/lib/search";
 import { ThemeContext } from "@/lib/theme";
@@ -319,6 +320,9 @@ function AgencySignatureSync() {
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
+  // Session expirée sans réseau : compte ouvert EN LECTURE sur la copie de l'appareil, en
+  // attendant que la session revienne (src/lib/sessionHorsLigne.ts). null hors de ce cas.
+  const [offlineUid, setOfflineUid] = useState<string | null>(null);
   // Session ouverte par le lien « Mot de passe oublié » : on demande d'abord le nouveau mot de passe.
   const [recovery, setRecovery] = useState(RETOUR_LIEN === "recovery");
   const [active, setActive] = useState<ViewId>(() => {
@@ -603,16 +607,65 @@ export default function App() {
 
   useEffect(() => {
     let hadSession = false;
+    let alive = true;
+    // Session revenue (ou jamais perdue) : le mode lecture s'arrête, les requêtes repartent.
+    const gotSession = (s: Session | null) => {
+      if (!s) return;
+      hadSession = true;
+      setDataBlocked(false);
+      setOfflineUid(null);
+    };
+    // Session gardée mais pas rafraîchie faute de réseau : l'app s'ouvre en lecture sur la copie
+    // de CE compte, s'il a retenu son rôle agence sur l'appareil et sans code de double
+    // authentification en attente (compteHorsLigne). Les requêtes de données sont coupées avant
+    // l'affichage (rien ne part avec la clé publique, rien ne s'enregistre).
+    let offlineTried = false;
+    const tryOffline = () => {
+      if (offlineTried || hadSession) return;
+      const gardee = lireSessionGardee(storedSessionRaw());
+      if (!gardee || !jetonExpire(gardee, Date.now())) return;
+      offlineTried = true;
+      void startCopies(gardee.uid).then((p) => {
+        const id = compteHorsLigne(gardee, p);
+        if (!alive || hadSession || !id) {
+          offlineTried = false;
+          return;
+        }
+        // Une déconnexion venue du serveur (session refusée au retour du réseau) recharge l'app.
+        hadSession = true;
+        setDataBlocked(true);
+        setOfflineUid(id);
+      });
+    };
+    // getSession() attend ~25 s hors connexion quand le jeton a expiré : on n'attend pas autant.
+    const offlineTimer = setTimeout(tryOffline, navigator.onLine === false ? 0 : PROFILE_COPY_WAIT_MS);
     supabase.auth.getSession().then(({ data, error }) => {
-      hadSession ||= !!data.session;
+      clearTimeout(offlineTimer);
+      gotSession(data.session);
+      if (!data.session && isAuthRetryableFetchError(error)) tryOffline();
       // Personne de connecté (hors simple panne de réseau, qui garde la session) : la copie
       // des écrans gardée sur l'appareil part aussi (src/lib/viewCache.ts).
       if (!data.session && !isAuthRetryableFetchError(error)) {
+        setDataBlocked(false);
+        setOfflineUid(null);
         void wipeCopies();
         oublierEnvoi();
       }
       setSession(data.session);
     });
+    // Mode lecture : au retour du réseau, puis toutes les 20 s, on redemande la session
+    // (Supabase la rafraîchit ; TOKEN_REFRESHED arrive alors ici, plus bas).
+    const retrySession = () => {
+      if (!isDataBlocked() || !navigator.onLine) return;
+      void supabase.auth.getSession().then(({ data }) => {
+        if (alive && data.session) {
+          gotSession(data.session);
+          setSession(data.session);
+        }
+      });
+    };
+    window.addEventListener("online", retrySession);
+    const sessionTimer = setInterval(retrySession, 20_000);
     const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
       // Déconnexion : on recharge l'app. Les mémoires partagées (blob agence, pages gardées
       // en cache, factures de la palette…) ne passent jamais au compte suivant, sur un
@@ -623,6 +676,8 @@ export default function App() {
         // proposé au compte suivant.
         oublierEnvoi();
         const reload = hadSession;
+        setDataBlocked(false);
+        setOfflineUid(null);
         void wipeCopies().finally(() => {
           if (reload) window.location.reload();
         });
@@ -635,10 +690,16 @@ export default function App() {
         // (hors du rappel : un appel à Supabase Auth dedans attendrait la fin du rappel).
         setTimeout(() => void couperMesConnexionsClaude(), 0);
       }
-      hadSession ||= !!s;
+      gotSession(s);
       setSession(s);
     });
-    return () => sub.subscription.unsubscribe();
+    return () => {
+      alive = false;
+      clearTimeout(offlineTimer);
+      clearInterval(sessionTimer);
+      window.removeEventListener("online", retrySession);
+      sub.subscription.unsubscribe();
+    };
   }, []);
 
   // Double authentification (facultative, src/lib/doubleAuth.ts) : un compte qui l'a activée
@@ -672,10 +733,12 @@ export default function App() {
 
   // Rôle de l'utilisateur connecté (agence vs créateur). Clé = id utilisateur (pas
   // l'objet session, renouvelé à chaque rafraîchissement du jeton).
-  const uid = session ? session.user.id : session;
+  // Mode lecture hors connexion (offlineUid) : le compte de la session gardée, sans session.
+  const uid = session ? session.user.id : (offlineUid ?? session);
   // Rôle agence retenu sur l'appareil, utilisé faute de réseau (src/lib/viewCopy.ts) : la coque
   // s'ouvre sur la copie des écrans, et le vrai profil est relu dès que le réseau répond.
   const [profileFromCopy, setProfileFromCopy] = useState(false);
+  const reloadProfileFromCopy = useRef<(() => void) | null>(null);
   useEffect(() => {
     // Nouvelle session : on repart de zéro → le rôle de l'utilisateur précédent ne
     // fuit jamais et le spinner s'affiche avant la coque.
@@ -687,6 +750,7 @@ export default function App() {
     let alive = true;
     let attempt = 0;
     let fromCopy = false;
+    let absentOnce = false;
     let retry: ReturnType<typeof setTimeout> | null = null;
     setProfileError(false);
     // Copie de l'appareil (écrans + rôle retenu), lue pendant que le profil arrive.
@@ -708,7 +772,8 @@ export default function App() {
         retry ??= setTimeout(load, 30_000);
       });
     };
-    const watchdog = setTimeout(openOnRemembered, PROFILE_COPY_WAIT_MS);
+    // Ouverte en lecture faute de session (requêtes coupées) : pas la peine d'attendre le réseau.
+    const watchdog = setTimeout(openOnRemembered, isDataBlocked() ? 0 : PROFILE_COPY_WAIT_MS);
     const load = () => {
       retry = null;
       supabase
@@ -741,6 +806,13 @@ export default function App() {
           clearTimeout(watchdog);
           // Ligne absente = compte non rattaché (écran dédié, jamais la coque agence).
           const row = data as { role: string; creator_name: string | null; agency_role?: string | null } | null;
+          // Profil absent juste au retour de la session (une requête partie sans elle) : relu une
+          // fois avant de conclure.
+          if (fromCopy && !row && !absentOnce) {
+            absentOnce = true;
+            retry = setTimeout(load, 1500);
+            return;
+          }
           // Rôle retenu démenti par le serveur : la copie part et l'app repart de zéro.
           if (fromCopy && row?.role !== "agency") {
             void wipeCopies().finally(() => window.location.reload());
@@ -764,6 +836,8 @@ export default function App() {
       if (retry) clearTimeout(retry);
       load();
     };
+    // Session revenue après une ouverture en lecture (session expirée hors connexion) : même chose.
+    reloadProfileFromCopy.current = onOnline;
     window.addEventListener("online", onOnline);
     load();
     return () => {
@@ -771,8 +845,13 @@ export default function App() {
       clearTimeout(watchdog);
       if (retry) clearTimeout(retry);
       window.removeEventListener("online", onOnline);
+      reloadProfileFromCopy.current = null;
     };
   }, [uid, profileReload]);
+  const hasSession = !!session;
+  useEffect(() => {
+    if (hasSession) reloadProfileFromCopy.current?.();
+  }, [hasSession]);
 
   // Copie des écrans de l'appareil : lue avant d'afficher la coque agence (au plus
   // COPY_READ_WAIT_MS ; plus lente, elle n'est pas attendue et les pages chargent comme avant),
@@ -797,7 +876,8 @@ export default function App() {
   const copiesUid = profile?.role === "agency" && uid && copiesReadFor === uid ? uid : null;
   // Versée pendant le rendu (sans effet si c'est déjà fait) : les pages, rendues juste après,
   // trouvent la copie dans le cache dès leur premier rendu.
-  if (copiesUid) applyCopies(copiesUid);
+  // Ouverture en lecture sans session : la copie est montrée, rien ne s'écrit sur l'appareil.
+  if (copiesUid) applyCopies(copiesUid, !!session);
 
   // Audit de santé auto (matin/soir) : au chargement, si le dernier date de +8 h.
   // Réservé au fondateur (les checks lisent des données finance/RLS), jamais sur le rôle retenu.
@@ -851,7 +931,19 @@ export default function App() {
     setCtxMenu({ id, x, y });
   };
   const toggleTheme = () => setTheme(dark ? lastLight.current : "noir");
-  const logout = () => supabase.auth.signOut();
+  // Ouverte en lecture sans session (hors connexion) : signOut() échouerait sans rien effacer.
+  // La copie de l'appareil et la session gardée partent ici, puis l'app repart de zéro.
+  const logout = () => {
+    if (!session && offlineUid) {
+      setDataBlocked(false);
+      void wipeCopies().finally(() => {
+        forgetStoredSession();
+        window.location.reload();
+      });
+      return;
+    }
+    void supabase.auth.signOut();
+  };
   // Stable : les pages gardées ouvertes sur iPhone (PhoneKeptView) ne se redessinent pas pour elle.
   const openDetail = useCallback((name: string) => {
     setDetailCreator(name);
@@ -907,7 +999,7 @@ export default function App() {
   // Pastilles du menu, des onglets iPhone et de l'écran « Plus » : nouveautés pas encore
   // vues + choses à traiter, par page. Une page ouverte compte comme vue (à l'ouverture,
   // en la quittant et quand l'app passe en arrière-plan).
-  const seenUid = session?.user.id;
+  const seenUid = uid ?? undefined;
   const viewing = useMemo(() => [active, splitShown].filter((x): x is ViewId => !!x), [active, splitShown]);
   const navBadgesBase = useNavBadges(seenUid, notifs, viewing);
   // + objets sur lesquels un créateur a écrit (tâches, idées, briefs, mails) : repères
@@ -1055,22 +1147,24 @@ export default function App() {
     return onDeepLink(run);
   }, [isAgency, navigateCurrentTab]);
 
-  if (session === undefined) {
+  if (session === undefined && !offlineUid) {
     return (
       <div className="grid min-h-screen place-items-center bg-background">
         <Loader variant="dot-matrix" size={26} className="text-muted-foreground" />
       </div>
     );
   }
-  if (!session) return <Login lienPerime={RETOUR_LIEN === "expired"} />;
-  if (codeDemande === undefined) {
+  if (!session && !offlineUid) return <Login lienPerime={RETOUR_LIEN === "expired"} />;
+  // Session revenue sur une app ouverte en lecture : la coque reste affichée pendant la
+  // vérification (un code demandé remplace bien la coque, plus bas).
+  if (session && codeDemande === undefined && !profileFromCopy) {
     return (
       <div className="grid min-h-screen place-items-center bg-background">
         <Loader variant="dot-matrix" size={26} className="text-muted-foreground" />
       </div>
     );
   }
-  if (codeDemande) return <DoubleAuthCodeScreen onDone={() => setCodeDemande(false)} onLogout={logout} />;
+  if (session && codeDemande) return <DoubleAuthCodeScreen onDone={() => setCodeDemande(false)} onLogout={logout} />;
   if (profile === undefined) {
     // Session OK mais profil pas encore chargé. Si les réessais ont tous échoué, on
     // propose une sortie (Réessayer / Se déconnecter) plutôt qu'un spinner sans fin.
@@ -1284,7 +1378,7 @@ export default function App() {
               favOrder={favOrder}
               onFavReorder={(ids) => void saveFavOrder(ids)}
               hidden={navHidden}
-              userId={session.user.id}
+              userId={uid!}
               badges={navBadges}
               search={<GlobalSearch variant="sidebar" query={query} setQuery={setQuery} onOpenCreator={openDetail} onGoto={gotoSearch} hidden={navHidden} onActivate={openCommandPalette} />}
               tools={
@@ -1376,8 +1470,8 @@ export default function App() {
                         <PageFrame title="Plus">
                           <MoreScreen
                             profile={{
-                              avatar: <AgencyAvatar userId={session.user.id} readOnly className="h-[54px] w-[54px]" rounded="rounded-full" />,
-                              name: <MyName userId={session.user.id} fallback="Marc & Gianni" />,
+                              avatar: <AgencyAvatar userId={uid!} readOnly className="h-[54px] w-[54px]" rounded="rounded-full" />,
+                              name: <MyName userId={uid!} fallback="Marc & Gianni" />,
                               sub: isFounder ? "Direction · TTP" : "Équipe · TTP",
                               onClick: () => select("parametres"),
                             }}
@@ -1491,7 +1585,7 @@ export default function App() {
         </div>
 
         {iosPhone && <PullToRefresh scrollRef={scrollRef} />}
-        <OfflineBanner copyAt={copyAt} />
+        <OfflineBanner copyAt={copyAt} forced={!session && !!offlineUid} />
         {/* Mode iPhone : barre d'onglets en bas */}
         {iosPhone && (
           <IosTabBar

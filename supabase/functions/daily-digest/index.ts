@@ -15,7 +15,7 @@ import { getServiceClient, corsHeaders, timingSafeEqualStr } from "../_shared/go
 import { readAppState } from "../_shared/appState.ts";
 import { reversementRows, reversementTotals, type Detail, type Payout } from "../_shared/reversements.ts";
 import { deepLinkUrl, loadAppBlob, makePayload, pushReady, sendTo, type Audience } from "../_shared/push.ts";
-import type { PushKind } from "../_shared/pushPayload.ts";
+import { creatorFicheUrl, creatorPushUrl, type PushKind } from "../_shared/pushPayload.ts";
 import { factureEnRetard } from "../_shared/factureRetard.ts";
 import { relancerFigees } from "../_shared/relanceFigeesDb.ts";
 import { apercuRappels, envoyerRappels, essaiRappel, nomEssaiValide } from "../_shared/rappelsCreateursDb.ts";
@@ -253,6 +253,12 @@ Deno.serve(async (req: Request) => {
     const item = String(body.item ?? "");
     const aKind = String(body.kind ?? "tache");
     const vue = VIEW[aKind] ?? (DEPOT_SI_ITEM.has(aKind) && item ? "documents" : "");
+    // Sans page pour l'objet (contact, cadeau, message sur un mail…) : la fiche du créateur.
+    let creatorId: string | null = null;
+    if (!vue) {
+      const { data: cr } = await sb.from("creators").select("id").eq("name", rawWho).limit(1);
+      creatorId = ((cr ?? []) as { id: string }[])[0]?.id ?? null;
+    }
     const activityTitle = customText(texts, KEYA[aKind] ?? "a_task", DEFA[aKind] ?? "{createur} · nouvelle activité")
       .replace(/\{createur\}/g, who)
       .slice(0, 120);
@@ -266,7 +272,7 @@ Deno.serve(async (req: Request) => {
       title: activityTitle,
       body: what,
       tag: DEPOTS.has(aKind) ? `ttp-creator-${who}-${aKind}` : `ttp-creator-${who}`,
-      ...(vue ? { url: deepLinkUrl({ open: "view", view: vue, ...(item ? { item } : {}) }) } : {}),
+      url: creatorPushUrl({ vue, item, creatorId }),
     }, "all", "creator-activity");
     return jsonRes({ ok: true, creatorActivity: true, ...r });
   }
@@ -440,7 +446,7 @@ Deno.serve(async (req: Request) => {
     const prefsS = await loadPrefs(sb);
     if (!prefOn(prefsS, "digestStats")) return jsonRes({ ok: true, skipped: "pref_off_stats" });
     const month = parisMonth();
-    const { data: cr } = await sb.from("creators").select("name,stats_month,status");
+    const { data: cr } = await sb.from("creators").select("id,name,stats_month,status");
     const active = (cr ?? []).filter((c) => String((c as { status?: string }).status ?? "actif").toLowerCase() !== "inactif");
     const stale = active.filter((c) => String((c as { stats_month?: string | null }).stats_month ?? "") !== month);
     if (stale.length === 0) return jsonRes({ ok: true, sent: 0, reason: "tous à jour", month });
@@ -448,7 +454,8 @@ Deno.serve(async (req: Request) => {
     const payloadS = {
       title: "Données à mettre à jour",
       body: stale.length <= 3 ? `${names.join(", ")} · ${parisMonthLabel()}` : `${stale.length} créateurs pas à jour pour ${parisMonthLabel()}`,
-      url: "/",
+      // Un seul créateur en retard : sa fiche s'ouvre au toucher.
+      url: (stale.length === 1 ? creatorFicheUrl((stale[0] as { id?: string }).id) : null) ?? "/",
       tag: `ttp-stats-${today}`, // tag daté → relance chaque jour tant que c'est stale
     };
     const rS = await sendToAll(sb, payloadS);
@@ -570,33 +577,35 @@ Deno.serve(async (req: Request) => {
   const rdvTomorrow = (ev ?? []).filter((e) => e.date === tomorrow).length;
 
   // 7) Créateurs : anniversaires du jour + taux de commission (pour les reversements)
-  const { data: crRows } = await sb.from("creators").select("name,birth,commission,status");
-  const creators = (crRows ?? []) as { name: string; birth: string | null; commission: string | null; status: string | null }[];
+  const { data: crRows } = await sb.from("creators").select("id,name,birth,commission,status");
+  const creators = (crRows ?? []) as { id: string; name: string; birth: string | null; commission: string | null; status: string | null }[];
   const md = today.slice(5); // "MM-DD"
   const mdTomorrow = addDaysISO(today, 1).slice(5);
   const activeCreators = creators.filter((c) => String(c.status ?? "actif").toLowerCase() !== "inactif");
-  const bornOn = (mmdd: string) => activeCreators
-    .filter((c) => { const iso = toISO(c.birth); return iso !== "" && iso.slice(5) === mmdd; })
-    .map((c) => capName(c.name));
+  const bornOnRows = (mmdd: string) => activeCreators
+    .filter((c) => { const iso = toISO(c.birth); return iso !== "" && iso.slice(5) === mmdd; });
+  const bornOn = (mmdd: string) => bornOnRows(mmdd).map((c) => capName(c.name));
   const birthdays = bornOn(md);
-  const birthdaysTomorrow = bornOn(mdTomorrow);
 
   // Anniversaires : notification DÉDIÉE (en plus de la ligne du résumé) le jour J,
   // et un rappel la veille pour préparer un message ou un cadeau. Pref « digestBirthdays ».
   if (prefOn(prefs, "digestBirthdays")) {
-    for (const n of birthdays) {
+    // Au toucher : la fiche du créateur (creatorFicheUrl, son identifiant seul).
+    for (const c of bornOnRows(md)) {
+      const n = capName(c.name);
       await sendToAll(sb, {
         title: `Anniversaire de ${n}`,
         body: "C'est aujourd'hui.",
-        url: "/",
+        url: creatorFicheUrl(c.id) ?? "/",
         tag: `ttp-birthday-${today}-${n}`,
       });
     }
-    for (const n of birthdaysTomorrow) {
+    for (const c of bornOnRows(mdTomorrow)) {
+      const n = capName(c.name);
       await sendToAll(sb, {
         title: `Anniversaire de ${n} demain`,
         body: "Un message ou un petit cadeau ?",
-        url: "/",
+        url: creatorFicheUrl(c.id) ?? "/",
         tag: `ttp-birthday-eve-${today}-${n}`,
       });
     }

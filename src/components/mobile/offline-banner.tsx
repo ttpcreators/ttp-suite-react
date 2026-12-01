@@ -43,9 +43,11 @@ function useAfter(on: boolean, ms: number): boolean {
  * (src/lib/viewCache.ts). Une petite mention « À jour à 14:32 » la donne, tout de suite hors
  * connexion, après une seconde sinon, jusqu'à l'arrivée des données fraîches.
  */
-export function OfflineBanner({ copyAt = null }: { copyAt?: number | null }) {
+export function OfflineBanner({ copyAt = null, forced = false }: { copyAt?: number | null; forced?: boolean }) {
   const t = useT();
-  const offline = useOffline();
+  // `forced` : app ouverte en lecture faute de session (src/lib/sessionHorsLigne.ts), même si
+  // l'appareil se croit en ligne, tant que la session n'est pas revenue.
+  const offline = useOffline() || forced;
   const slow = useAfter(copyAt != null, COPY_PILL_DELAY_MS);
   const showCopy = copyAt != null && (offline || slow);
   if (!offline && !showCopy) return null;

@@ -33,7 +33,7 @@ import { authorizeUrl, exchangeCode, loginReady, SCOPES } from "../_shared/insta
 import { type EssaiIg, type Etape, lireLien, messageBrut, PAGE_FIN_IG, type Raison, RAISON_AGENCE, raisonEchec, signerLien } from "../_shared/igConnexion.ts";
 import { aideFaite, fautAide, FENETRE_AIDE_MS, ligneAide, messageExpire, ratesRecents, stateExpire, titreAide } from "../_shared/igRetour.ts";
 import { sendTo } from "../_shared/push.ts";
-import { deepLinkUrl, makePayload } from "../_shared/pushPayload.ts";
+import { creatorFicheUrl, makePayload } from "../_shared/pushPayload.ts";
 
 const SECRET = () => Deno.env.get("STATE_SIGNING_SECRET") ?? "";
 
@@ -112,7 +112,7 @@ async function prevenir(sb: SupabaseClient, creatorId: string, raison: Raison | 
     await sendTo(sb, { agency: true, audience: "founders" }, makePayload({
       title: raison ? "Instagram : connexion ratée" : "Instagram connecté",
       body: raison ? `${nom} · ${RAISON_AGENCE[raison]}` : `${nom}${username ? ` · @${username}` : ""}`,
-      url: deepLinkUrl({ open: "view", view: "roster", item: creatorId }),
+      url: creatorFicheUrl(creatorId) ?? "/",
       tag: `ig-connexion-${creatorId}`,
       kind: raison ? "error" : "creator-activity",
     }));

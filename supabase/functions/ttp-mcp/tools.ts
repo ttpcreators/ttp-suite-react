@@ -14,6 +14,7 @@
 // ============================================================================
 
 import { deepLinkUrl, makePayload, sendTo } from "../_shared/push.ts";
+import { ligneFicheCreateur, lignePage } from "../_shared/lienApp.ts";
 import { refusCachetOutil } from "../_shared/cachet.ts";
 import { OUTILS_EQUIPE, doublonEquipe, doublonSoiMeme, ligneActionEquipe, type LigneMail } from "../_shared/equipeClaude.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
@@ -428,6 +429,9 @@ const ficheCreateur: Tool = {
         `Avant de proposer ${titleCase(name)} à une marque de ce secteur : demander à Marc de confirmer ou d'écarter la ligne (page Exclusivités). Ne pas écarter non plus le créateur sur la seule foi de cette ligne.`,
       );
     if (ctx.founder) out.push(`\n## Factures`, lines(((inv.data as Json[] | null) ?? []).map((f) => `- ${f.ref} · ${f.party} · ${money(f.amount)} · ${INVOICE_STATUS[invoiceStatus(f, today)] ?? f.status} · échéance ${dueText(f.date)}`), "Aucune."));
+    // Lien de sa fiche dans l'app (son identifiant seul) : à recopier tel quel quand Alfred parle de ce créateur.
+    const fiche = ligneFicheCreateur(c.id);
+    if (fiche) out.push(`\n${fiche}`);
     return ok(out.filter(Boolean).join("\n"));
   },
 };
@@ -1030,8 +1034,7 @@ const rechercherMails: Tool = {
 };
 
 /** « Ouvrir dans l'app : … » : un bouton sous le message d'Alfred, qui ouvre la bonne page (demande de Marc, 17/11/2026). */
-const lienApp = (view: string, item?: string) =>
-  `Ouvrir dans l'app : https://app.ttpcreators.pro/?open=view&view=${view}${item && /^[A-Za-z0-9_-]{1,64}$/.test(item) ? `&item=${item}` : ""}`;
+const lienApp = (view: string, item?: string) => lignePage(view, item);
 
 const lireMail: Tool = {
   name: "lire_mail",
@@ -3394,7 +3397,7 @@ const majChiffresMediakit: Tool = {
     if (!r.changements.length) return ok(`Media kit de ${titleCase(found.name)} déjà à jour (${str(a.plateforme, 20)}) : rien n'a changé.`);
     const { error: e2 } = await sb.from("creators").update({ mediakit: r.mediakit }).eq("id", row.id);
     if (e2) return fail(`Media kit non mis à jour : ${e2.message}`);
-    return ok(`✓ Media kit de ${titleCase(found.name)} mis à jour (${str(a.plateforme, 20)}) :\n${r.changements.map((x) => `• ${x}`).join("\n")}\nLa page publique les affiche tout de suite ; le PDF téléchargeable suit dans l'heure (le site se refait toutes les heures).`);
+    return ok(`✓ Media kit de ${titleCase(found.name)} mis à jour (${str(a.plateforme, 20)}) :\n${r.changements.map((x) => `• ${x}`).join("\n")}\nLa page publique les affiche tout de suite ; le PDF téléchargeable suit dans l'heure (le site se refait toutes les heures).${ligneFicheCreateur(row.id) ? `\n${ligneFicheCreateur(row.id)}` : ""}`);
   },
 };
 
