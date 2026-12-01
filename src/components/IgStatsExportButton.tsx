@@ -19,6 +19,8 @@ import { htmlToPdfAttachment } from "@/lib/htmlPdf";
 import { printHtml } from "@/lib/printPdf";
 import { envFichierNavigateur, partagerFichier, peutPartagerFichier } from "@/lib/partage";
 import type { IgCreator } from "@/lib/instagram";
+import { useT } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 const btn =
   "flex min-h-9 items-center gap-1.5 rounded-full border border-border px-3 text-[11px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-50";
@@ -73,7 +75,9 @@ function download(file: File) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-export function IgStatsExportButton({ name, ig }: { name: string; ig: IgCreator | null | undefined }) {
+export function IgStatsExportButton({ name, ig, big }: { name: string; ig: IgCreator | null | undefined; /** Espace créateur : gros bouton. */ big?: boolean }) {
+  const t = useT();
+  const cls = big ? "flex h-11 items-center gap-2 rounded-full bg-foreground px-5 text-[15px] font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-50" : btn;
   const doc = useMemo(() => buildIgStatsDoc({ name, ig }), [name, ig]);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState<File | null>(null);
@@ -97,12 +101,12 @@ export function IgStatsExportButton({ name, ig }: { name: string; ig: IgCreator 
         setReady(file);
       } else {
         download(file);
-        toast("PDF téléchargé ✓");
+        toast(t("PDF téléchargé ✓"));
       }
     } catch {
       // Fichier impossible (polices, réseau) : la boîte d'impression, « Enregistrer en PDF ».
       printHtml(html);
-      toast("Choisis « Enregistrer en PDF »");
+      toast(t("Choisis « Enregistrer en PDF »"));
     } finally {
       setBusy(false);
     }
@@ -113,29 +117,29 @@ export function IgStatsExportButton({ name, ig }: { name: string; ig: IgCreator 
     void partagerFichier(file, doc.fileTitle, envFichierNavigateur()).then((r) => {
       if (r === "echec") {
         download(file);
-        toast("PDF téléchargé ✓");
+        toast(t("PDF téléchargé ✓"));
       }
     });
   };
 
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-2">
+    <div className={cn("flex flex-wrap items-center gap-2", !big && "mt-3")}>
       <button
         type="button"
         onClick={exporter}
         disabled={busy}
-        title="Document de preuve pour une marque : chiffres clés, audience et meilleurs posts (statistiques privées données par Meta)"
-        className={btn}
+        title={t("Document de preuve pour une marque : chiffres clés, audience et meilleurs posts (statistiques privées données par Meta)")}
+        className={cls}
       >
-        {busy ? <Spin size={14} /> : <FileDown className="h-3.5 w-3.5" />} Exporter les stats
+        {busy ? <Spin size={14} /> : <FileDown className={big ? "h-4 w-4" : "h-3.5 w-3.5"} />} {big ? t("Exporter mes stats en PDF") : t("Exporter les stats")}
       </button>
       {ready && (
         <>
           <button type="button" onClick={() => partager(ready)} className={btn}>
-            <Share className="h-3.5 w-3.5" /> Partager
+            <Share className="h-3.5 w-3.5" /> {t("Partager")}
           </button>
           <button type="button" onClick={() => download(ready)} className={btn}>
-            <Download className="h-3.5 w-3.5" /> Télécharger
+            <Download className="h-3.5 w-3.5" /> {t("Télécharger")}
           </button>
         </>
       )}
