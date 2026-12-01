@@ -1041,7 +1041,7 @@ export function CreatorDetail({
               <div key={`${v.ref}-${i}`} className="flex items-center justify-between border-b border-border py-2 last:border-0">
                 <div className="min-w-0">
                   <div className="truncate text-xs font-medium">{v.party}</div>
-                  <div className="text-[10px] text-faint">#{v.ref}{v.date ? ` · Échéance ${v.date}` : ""}</div>
+                  <div className="text-[10px] text-faint">{v.ref ? `#${v.ref}` : "Brouillon"}{v.date ? ` · Échéance ${v.date}` : ""}</div>
                 </div>
                 <span className="text-[13px] font-medium tabular-nums">{parseAmount(v.amount) > 0 ? formatEuro(parseAmount(v.amount)) : v.amount || "—"}</span>
               </div>

@@ -875,7 +875,7 @@ export function Aujourdhui() {
       return toast(`Facture ${iv.ref} ${f.status === "annulee" ? "annulée" : "en brouillon"} : rien n'a changé`);
     }
     const collabModes = (app?.collabCashMode as Record<string, string> | undefined) ?? {};
-    const facture = { id: iv.id, before: f.status, creator: f.creator, party: f.party, kind: details[iv.id]?.kind, collabId: f.collab_id };
+    const facture = { id: iv.id, ref: f.ref, before: f.status, creator: f.creator, party: f.party, kind: details[iv.id]?.kind, collabId: f.collab_id };
     const ok = await changerStatutFacture(facture, "payee", collabModes, (m) => toast(m));
     setBusy(false);
     if (!ok) return toast("Statut non enregistré, réessaie");

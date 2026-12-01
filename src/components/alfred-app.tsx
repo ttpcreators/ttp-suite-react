@@ -294,8 +294,8 @@ export function DossierCollab({ collab }: { collab: { id: string; brand: string;
         if (t.done && t.done_at) out.push({ quand: t.done_at, quoi: `Tâche faite : ${t.text}`, qui: t.done_by });
       }
       for (const f of (inv.data as { ref: string; status: string; created_at: string; paid_at: string | null }[] | null) ?? []) {
-        out.push({ quand: f.created_at, quoi: `Facture ${f.ref} créée` });
-        if (f.paid_at) out.push({ quand: f.paid_at, quoi: `Facture ${f.ref} payée` });
+        out.push({ quand: f.created_at, quoi: f.ref ? `Facture ${f.ref} créée` : "Brouillon de facture créé" });
+        if (f.paid_at) out.push({ quand: f.paid_at, quoi: `Facture ${f.ref ?? ""} payée` });
       }
       for (const c of (ct.data as { brand: string; touches: unknown }[] | null) ?? [])
         for (const x of Array.isArray(c.touches) ? (c.touches as Record<string, unknown>[]) : [])
