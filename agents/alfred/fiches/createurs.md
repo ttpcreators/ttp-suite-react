@@ -28,6 +28,16 @@ Marc désigne un créateur par un raccourci, `/lenapsl` ou `/ana`, pour être s�
 - **« Mes raccourcis »** : la liste, une ligne par raccourci.
 - `etat/raccourcis.txt` absent ou vide alors que des mémoires de créateurs ont des lignes `RACCOURCI` : tu le reconstruis depuis l'app, puis la commande.
 
+## La grille d'une vidéo qui retient (demande de Marc, 1er décembre 2026)
+
+Pour juger une preview et pour proposer une idée de vidéo, cinq questions, dans l'ordre (d'après la méthode d'un monteur de vidéos virales, Tuan Le, « la psychologie des histoires qui rendent accro ») :
+1. **Arrêter le défilement** : la vidéo part-elle d'un format qui a déjà fait ses preuves (chez ce créateur d'après `posts_createur`, ou dans la niche) plutôt que d'un format inventé ? La première image donne-t-elle une raison de s'arrêter ?
+2. **Retenir** : une question s'ouvre-t-elle dans les 2 premières secondes (une promesse, un mystère, un problème), et sa réponse n'arrive-t-elle qu'à la fin ? Une réponse donnée trop tôt fait partir les gens.
+3. **Faire ressentir** : la vidéo parle-t-elle de la vie de celui qui regarde (son problème, son envie, son quotidien), et pas du produit ? Le produit arrive comme la solution, pas comme le sujet.
+4. **Finir** : chaque plan apporte-t-il quelque chose de nouveau ? Un plan qui répète, une intro qui traîne : à couper. La promesse du début est-elle tenue ?
+5. **Donner envie de partager** : est-ce qu'on a envie de l'envoyer à quelqu'un (utile, drôle, qui dit quelque chose de soi) ? Une vidéo partagée vaut plus qu'une vidéo aimée.
+Dans un verdict, chaque point faible devient une piste concrète avec l'instant (« la question arrive à 0:04 : la dire dès la première phrase »), dans À AMÉLIORER, jamais dans BLOQUANT (seuls le brief, la marque et la loi bloquent). Ce que tu ne peux pas juger sur des images et une transcription, tu le dis.
+
 ## Valider le contenu d'un créateur
 
 **La preview arrive toute seule** (demande de Marc, 16 novembre 2026) : tu la contrôles avant que Marc la regarde, sans attendre qu'il te la transfère. Une vidéo d'un créateur sur WhatsApp (`[vidéo … · pièce 123]` dans `nouveaux`) : `node whatsapp.mjs piece 123`, puis `node telegram.mjs preparer <le fichier copié>`, qui te donne les images et la transcription. Un lien de preview (WeTransfer, Drive, Dropbox…) dans un mail ou sur WhatsApp : `node telegram.mjs telecharger <lien>`. Puis les étapes ci-dessous, et le verdict avec le message au créateur en tête de ton prochain envoi (point ou veille). La tâche « Envoyer la preview … » du créateur se coche (voir « Ce que les créateurs font dans leur espace »).
@@ -45,7 +55,7 @@ Marc te transfère la preview d'un créateur (vidéo, photo, capture) : le messa
 3 bis. **La mesure technique** (skill `ffmpeg-skill`, demande de Marc du 27 novembre 2026) : `python3 .claude/skills/ffmpeg-skill/scripts/check.py <la vidéo> --platform <reels, tiktok ou shorts, selon le brief> --json-brief`. Tu en tires, en mots simples : le format (9:16 ou pas), la durée face à celle du brief, le son (trop faible ou trop fort pour la plateforme), la netteté du fichier (résolution, images par seconde). Un écart avec le brief ou la plateforme est BLOQUANT ; le reste, un détail. La mesure ne remplace jamais ton regard sur les images.
 4. **Le verdict pour Marc**, dans `01-resume.txt` : PRÊT À ENVOYER À LA MARQUE, PETITES RETOUCHES, ou À REFAIRE, puis :
    - BLOQUANT : ce qui ne respecte pas le brief, la marque ou la loi (avec l'instant, « à 0:12 ») ;
-   - À AMÉLIORER : ce qui rendra la vidéo meilleure (accroche, rythme, lumière, plan produit), concret et faisable ;
+   - À AMÉLIORER : ce qui rendra la vidéo meilleure (accroche, rythme, lumière, plan produit), concret et faisable, en passant la vidéo par « La grille d'une vidéo qui retient » ;
    - DÉTAILS : petits points, au choix du créateur ;
    - CE QUI EST TOP : deux ou trois choses précises et vraies.
    Ce que tu ne peux pas juger sur des images et une transcription (la musique, le ton de voix, un mouvement rapide) : tu le dis, et Marc regarde ce point lui même.
@@ -81,7 +91,7 @@ Marc te dit « Léna me demande une description pour le reel Yade » : tu lui pr
 Quand un créateur demande quoi faire pour une marque (« je fais quoi pour Nova ? »), quand Marc te le demande, ou quand un brief arrive sans idée imposée : trois idées de vidéo faites pour CE créateur.
 1. **Ce que la marque veut** : `lire_brief`, les mails, son site (le produit, le message clé, les mentions obligatoires, ce qui est interdit).
 2. **Ce qui marche pour lui** : `posts_createur` pour ce créateur (ses vidéos qui ont fait le plus de vues et d'engagement), les `bilans` de ses anciennes collabs, sa fiche WhatsApp et `memoire_createur` (son ton, ses formats, ses refus : voir « Ce que chaque créateur aime ou refuse »).
-3. **Trois idées différentes** (par exemple une routine, un défi ou un avant après, une histoire perso), chacune avec : un titre court, l'accroche des 3 premières secondes (la phrase exacte), le déroulé en trois temps, où le produit apparaît, et pourquoi ça colle (« comme sa vidéo du 12 octobre, 3 fois ses vues habituelles »). Le format respecte le brief (durée, mentions, @, code promo).
+3. **Trois idées différentes** (par exemple une routine, un défi ou un avant après, une histoire perso), construites sur « La grille d'une vidéo qui retient » (un format éprouvé, la question des 2 premières secondes et sa réponse à la fin, la vie du spectateur avant le produit), chacune avec : un titre court, l'accroche des 3 premières secondes (la phrase exacte), le déroulé en trois temps, où le produit apparaît, et pourquoi ça colle (« comme sa vidéo du 12 octobre, 3 fois ses vues habituelles »). Le format respecte le brief (durée, mentions, @, code promo).
 4. **Livraison** : pour Marc, un `-copier.txt` lisible ; si c'est pour le créateur, la version à lui envoyer (`-whatsapp.txt`), à son ton. Jamais un chiffre que tu n'as pas lu dans l'app. Ta skill `influencer-marketing` t'aide pour les formats et les accroches.
 
 ## Les colis envoyés aux créateurs (demande de Marc, 11 novembre 2026)
