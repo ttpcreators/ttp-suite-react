@@ -47,6 +47,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Marc est prévenu sur Telegram, avec le bouton qui ouvre la page d'approbation (demande de Marc,
+  # 1er décembre 2026 : approuver depuis l'iPhone). Ce job n'a aucun jeton Supabase. Il ne fait
+  # rien sans les secrets de dépôt TELEGRAM_VALIDATION_TOKEN (le jeton du bot « TTP Validation »)
+  # et TELEGRAM_VALIDATION_CHAT (l'identifiant du groupe), à poser par Marc dans Settings ›
+  # Secrets and variables › Actions.
+  prevenir:
+    name: prévenir Marc
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Message Telegram avec le bouton d'approbation
+        env:
+          JETON: ${{ secrets.TELEGRAM_VALIDATION_TOKEN }}
+          GROUPE: ${{ secrets.TELEGRAM_VALIDATION_CHAT }}
+          FONCTIONS: ${{ inputs.fonctions }}
+          LIEN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ -z "$JETON" ] || [ -z "$GROUPE" ]; then echo "Secrets Telegram absents : rien n'est envoyé."; exit 0; fi
+          corps=$(jq -n --arg chat "$GROUPE" --arg f "$FONCTIONS" --arg url "$LIEN" '{chat_id: $chat, parse_mode: "HTML", text: ("<b>Déploiement à approuver</b>\n" + ($f | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;"))), reply_markup: {inline_keyboard: [[{text: "Approuver sur GitHub", url: $url}]]}}')
+          curl -fsS --max-time 20 -H "Content-Type: application/json" -d "$corps" "https://api.telegram.org/bot${JETON}/sendMessage" > /dev/null || echo "Telegram n'a pas répondu (sans effet sur le déploiement)."
+
   deployer:
     name: déployer
     runs-on: ubuntu-latest

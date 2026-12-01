@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp } from "../telegram.mjs";
+import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj } from "../telegram.mjs";
 
 describe("Alfred : messages Telegram", () => {
   it("échappe le MarkdownV2 hors et dans un bloc de code", () => {
@@ -378,9 +378,9 @@ describe("raccourcis des créateurs", () => {
 
     it("ajoute une seule fois les nouvelles commandes", () => {
       const a = ajouterCommandes("/point = Où j'en suis\n", "");
-      expect(a.nouvelles).toEqual(["/valider", "/createurs"]);
+      expect(a.nouvelles).toEqual(["/valider", "/createurs", "/maj"]);
       expect(a.texte).toContain("/valider = ");
-      const b = ajouterCommandes("/point = Où j'en suis\n", "/valider\n/createurs\n");
+      const b = ajouterCommandes("/point = Où j'en suis\n", "/valider\n/createurs\n/maj\n");
       expect(b.nouvelles).toEqual([]);
       expect(b.texte).toBe("/point = Où j'en suis\n");
     });
@@ -552,3 +552,11 @@ describe("le « oui » d'un WhatsApp lié à son bouton", () => {
     expect(idOuiWhatsApp("")).toBeNull();
   });
 });
+
+describe("/maj : la mise à jour depuis le téléphone", () => {
+  it("reconnue seulement seule", () => {
+    for (const t of ["/maj", "/MAJ", "/maj@AlfredBot", "/miseajour", "mets-toi à jour", "Mets toi a jour !"]) expect(demandeMaj(t), t).toBe(true);
+    for (const t of ["/majeur", "la maj de Léa", "/maj stp et le point", ""]) expect(demandeMaj(t), t).toBe(false);
+  });
+});
+
