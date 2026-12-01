@@ -143,6 +143,13 @@ Deno.serve(async (req: Request) => {
   await sb.from("todos").insert({ text: tacheLead(lead), descr: `${lead.email}${lead.message ? `\n${lead.message}` : ""}`, priority: "haute", due: jourParis(now), done: false }).then(({ error }) => {
     if (error) console.warn("site-lead tâche refusée", error.message);
   }, () => {});
+  // Alfred la reçoit dans la minute (agent.evenements, lu par alfred-pont) pour préparer la
+  // réponse en 5 minutes (demande de Marc, 1er décembre 2026, lot D). Jamais bloquant.
+  await sb.schema("agent").from("evenements").insert({
+    type: "Demande du site", cible: lead.marque, auteur: "Site ttpcreators.pro",
+    detail: `${lead.nom ? `${lead.nom} · ` : ""}${lead.email}${lead.message ? ` · ${lead.message.slice(0, 400)}` : ""}`,
+    lien: "/?open=view&view=todo",
+  }).then(({ error }) => { if (error) console.warn("site-lead événement Alfred refusé", error.message); }, () => {});
   if (pushReady()) {
     await sendTo(sb, { agency: true }, makePayload({ kind: "team", title: "Demande de roster sur le site", body: "Une marque veut recevoir le roster. Détail dans la to-do.", url: "/?open=view&view=todo", tag: "ttp-site-lead" })).catch(() => {});
   }
