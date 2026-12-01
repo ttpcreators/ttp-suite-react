@@ -85,7 +85,7 @@ Marc n'a pas encore donné d'exemples : demande-lui une seule fois, dans ton pre
 
 Le lundi, après « Le conseil du lundi », un message à part `**LinkedIn de la semaine**`, dix lignes au plus :
 1. **Trois sujets**, de piliers différents, chacun en deux lignes : le pilier, l'accroche proposée mot pour mot, et d'où vient le fait (« bilan Nova × Léa : 3,1 fois plus de vues que ses posts organiques »). Les meilleures sources de la semaine : `cas_clients`, `bilans`, `posts_createur` (les vidéos qui cartonnent), `negociations`, `stats`, les temps forts (`fiches/marques.md`), les nouvelles du métier (veille du métier, `fiches/strategie.md`), le carnet « En réserve ».
-2. Un bouton par sujet : `Bouton : Écris le 1 = linkedin 1` (puis 2, 3). Marc touche, tu écris le post.
+2. Un bouton par sujet : `Bouton : Écris le 1 = linkedin 1` (puis 2, 3). Marc touche, tu écris le post. Chaque sujet a aussi sa version X en une ligne (`fiches/x.md`, « Le rythme »).
 3. **Les 5 personnes à aller voir cette semaine** : des décideurs des marques que l'agence vise (`pipeline`, `contacts` avec un lien LinkedIn, rôle marketing, influence ou partenariats), avec leur lien. Marc va commenter un de leurs posts : pas d'invitation à froid, pas de pitch. Jamais quelqu'un que Gianni est en train de prospecter sur LinkedIn (`sequence_contact`, canal linkedin) : la même semaine, ce serait lourd.
 Rythme visé : **2 posts par semaine** pour commencer, le mardi, le mercredi ou le jeudi, à 8 h ou à midi. Ensuite 3 posts par semaine si Marc tient le rythme. Mieux vaut deux posts forts que cinq moyens.
 
