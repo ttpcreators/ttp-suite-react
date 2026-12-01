@@ -37,7 +37,7 @@ export type OverlayKind = Exclude<Kind, "event">;
 /** Catégories affichées seulement quand il y en a (agenda agence, pas l'espace créateur). */
 const OPTIONAL_KINDS: Kind[] = ["post", "contrat", "exclu", "anniv"];
 
-type View = "month" | "week" | "list";
+type View = "day" | "week" | "month" | "list";
 
 const TYPE_OPTIONS = [
   { value: "call", label: "Call" },
@@ -239,14 +239,16 @@ export function EventCalendar({
     return d;
   });
   // Téléphone : l'agenda en liste se lit mieux qu'une grille de mois.
-  const [view, setView] = useStickyState<View>("agenda:vue", ["month", "week", "list"], () => (isPhoneNow() ? "list" : "month"));
+  // Nouveau style (2026-12-02) : la semaine en grille horaire par défaut sur ordinateur (clé neuve :
+  // tout le monde repart sur la semaine une fois), la liste au téléphone.
+  const [view, setView] = useStickyState<View>("agenda:vue2", ["day", "week", "month", "list"], () => (isPhoneNow() ? "list" : "week"));
   // Vue « Semaine » mémorisée : la page rouvre sur la semaine d'aujourd'hui, pas sur celle du
   // 1er du mois (les rendez-vous du jour étaient invisibles tant qu'on ne cliquait pas « Aujourd'hui »).
   useEffect(() => {
-    if (view !== "week") return;
+    if (view !== "week" && view !== "day") return;
     const d = new Date();
     d.setHours(0, 0, 0, 0);
-    setCursor(startOfWeek(d));
+    setCursor(view === "week" ? startOfWeek(d) : d);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false); // enregistrement / suppression en cours
@@ -292,7 +294,10 @@ export function EventCalendar({
   // Navigation
   function goToday() {
     const d = new Date();
-    if (view === "week") {
+    if (view === "day") {
+      d.setHours(0, 0, 0, 0);
+      setCursor(d);
+    } else if (view === "week") {
       d.setHours(0, 0, 0, 0);
       setCursor(startOfWeek(d));
     } else {
@@ -305,6 +310,7 @@ export function EventCalendar({
     setCursor((c) => {
       const d = new Date(c);
       if (view === "week") d.setDate(d.getDate() + delta * 7);
+      else if (view === "day") d.setDate(d.getDate() + delta);
       else {
         // Normalise au 1er du mois AVANT de décaler : avec un jour ≥ 29 (curseur
         // hérité de la vue semaine), setMonth déborderait et sauterait un mois.
@@ -316,8 +322,19 @@ export function EventCalendar({
   }
 
   // Ouverture des modales
-  function openCreate(date: string) {
-    setDraft(emptyDraft(date));
+  function openCreate(date: string, time?: string) {
+    setDraft({ ...emptyDraft(date), ...(time ? { time } : {}) });
+  }
+  /** Mini-calendrier : place l'agenda sur ce jour (sa semaine, son mois, ou le jour lui-même). */
+  function pickDay(d: Date) {
+    const x = new Date(d);
+    x.setHours(0, 0, 0, 0);
+    if (view === "week") setCursor(startOfWeek(x));
+    else if (view === "month") setCursor(new Date(x.getFullYear(), x.getMonth(), 1));
+    else {
+      setCursor(x);
+      if (view === "list") setView("day");
+    }
   }
   function openEdit(e: Ev) {
     setDraft({ id: e.id, date: e.date, time: e.time, title: e.title, type: e.type, who: e.who ?? "", description: e.description ?? "", readOnly: isReadOnly?.(e) ?? false });
@@ -364,7 +381,16 @@ export function EventCalendar({
     }
   }
 
-  const headerTitle = view === "week" ? weekRangeTitle(cursor, lang) : monthTitle(cursor, lang);
+  const headerTitle =
+    view === "week"
+      ? weekRangeTitle(cursor, lang)
+      : view === "day"
+        ? cursor.toLocaleDateString(lang === "en" ? "en-GB" : "fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+        : monthTitle(cursor, lang);
+  // Ordinateur : colonne de gauche (mini-calendrier, « Mes agendas ») et grille horaire.
+  const pro = !phone;
+  const marks = useMemo(() => new Set(visibleEvents.map((e) => e.date)), [visibleEvents]);
+  const kindFilters = KIND_META.filter((k) => !(OPTIONAL_KINDS.includes(k.id) && !events.some((e) => evKind(e) === k.id)));
 
   return (
     <div className="flex flex-col gap-4">
@@ -409,20 +435,28 @@ export function EventCalendar({
             const v = next as View;
             // Mois en cours affiché : la semaine d'aujourd'hui, sinon celle du 1er du mois affiché.
             if (v === "week") setCursor((c) => { const now = new Date(); now.setHours(0, 0, 0, 0); return startOfWeek(c.getFullYear() === now.getFullYear() && c.getMonth() === now.getMonth() ? now : c); });
+            // Jour : aujourd'hui s'il est dans la semaine ou le mois affiché, sinon le premier jour affiché.
+            if (v === "day") setCursor((c) => { const now = new Date(); now.setHours(0, 0, 0, 0); const memeSemaine = toKey(startOfWeek(now)) === toKey(startOfWeek(c)); const memeMois = c.getFullYear() === now.getFullYear() && c.getMonth() === now.getMonth(); return memeSemaine || (view === "month" && memeMois) ? now : new Date(c); });
             // Mois : recale au 1er du mois du curseur (cohérent + pas d'overflow).
             if (v === "month") setCursor((c) => new Date(c.getFullYear(), c.getMonth(), 1));
             setView(v);
           }}
           items={[
-            { value: "month", label: t("Mois") },
+            ...(pro ? [{ value: "day", label: t("Jour") }] : []),
             { value: "week", label: t("Semaine") },
+            { value: "month", label: t("Mois") },
             { value: "list", label: t("Liste") },
           ]}
         />
+        {pro && (
+          <button type="button" onClick={() => openCreate(view === "day" ? toKey(cursor) : tKey)} className="flex h-9 items-center gap-1.5 rounded-full bg-foreground px-4 text-[13px] font-semibold text-background transition-opacity hover:opacity-90">
+            + {t("Événement")}
+          </button>
+        )}
       </div>
 
       {/* Filtres de catégorie (cliquables), puis la légende des types de rendez-vous. */}
-      <div className="flex flex-wrap items-center gap-x-1 gap-y-1.5">
+      <div className={cn("flex flex-wrap items-center gap-x-1 gap-y-1.5", pro && view !== "list" && "lg:hidden")}>
         {toolbarExtra}
         {KIND_META.map((k) => {
           const on = kinds[k.id];
@@ -458,13 +492,60 @@ export function EventCalendar({
       </div>
 
       {navAdd && phone && <AddButton navBar label={t("Événement")} onClick={() => openCreate(tKey)} />}
-      {view === "month" && (
-        <MonthView cursor={cursor} byDay={byDay} tKey={tKey} onCellClick={openCreate} onEventClick={handleEventClick} />
-      )}
-      {view === "week" && (
-        <WeekView cursor={cursor} byDay={byDay} tKey={tKey} onCellClick={openCreate} onEventClick={handleEventClick} />
-      )}
-      {view === "list" && <ListView events={visibleEvents} onEventClick={handleEventClick} />}
+      <div className={cn(pro && view !== "list" && "grid items-start gap-4 lg:grid-cols-[264px_minmax(0,1fr)]")}>
+        {pro && view !== "list" && (
+          <aside className="hidden flex-col gap-3 lg:flex">
+            <MiniMonth
+              selected={view === "week" && toKey(startOfWeek(new Date())) === toKey(cursor) ? new Date() : cursor}
+              tKey={tKey}
+              marks={marks}
+              onPick={pickDay}
+            />
+            {toolbarExtra && <div>{toolbarExtra}</div>}
+            <div className="rounded-2xl border border-border bg-surface p-3">
+              <div className="mb-1.5 px-1 text-[12px] font-semibold text-foreground">{t("Mes agendas")}</div>
+              {kindFilters.map((k) => {
+                const on = kinds[k.id];
+                const count = events.filter((e) => evKind(e) === k.id).length;
+                const p = PASTEL[k.id === "event" ? "event" : k.id] ?? PASTEL.event;
+                return (
+                  <button key={k.id} type="button" aria-pressed={on} onClick={() => setKinds((st) => ({ ...st, [k.id]: !st[k.id] }))} className="flex w-full items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-left text-[13px] transition-colors hover:bg-rowhover">
+                    <span className={cn("grid h-4 w-4 shrink-0 place-items-center rounded border", on ? "border-foreground bg-foreground text-background" : "border-border")}>
+                      {on && <span className="text-[10px] leading-none">✓</span>}
+                    </span>
+                    <span className={cn("h-2.5 w-2.5 shrink-0 rounded-sm border", p.card)} />
+                    <span className={cn("flex-1", on ? "text-foreground" : "text-faint")}>{t(k.label)}</span>
+                    <span className="text-[11px] tabular-nums text-faint">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="rounded-2xl border border-border bg-surface p-3">
+              <div className="mb-1.5 px-1 text-[12px] font-semibold text-foreground">{t("Types de rendez-vous")}</div>
+              <div className="flex flex-wrap gap-1.5 px-1">
+                {TYPE_OPTIONS.map((o) => (
+                  <span key={o.value} className={cn("rounded-md border px-2 py-0.5 text-[11px] font-medium", PASTEL[o.value]?.card, PASTEL[o.value]?.tag)}>
+                    {t(o.label)}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </aside>
+        )}
+        <div className="min-w-0">
+          {view === "month" && (
+            <MonthView cursor={cursor} byDay={byDay} tKey={tKey} onCellClick={openCreate} onEventClick={handleEventClick} />
+          )}
+          {view === "week" &&
+            (pro ? (
+              <TimeGridView days={Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(cursor), i))} byDay={byDay} tKey={tKey} onCellClick={openCreate} onEventClick={handleEventClick} />
+            ) : (
+              <WeekView cursor={cursor} byDay={byDay} tKey={tKey} onCellClick={openCreate} onEventClick={handleEventClick} />
+            ))}
+          {view === "day" && <TimeGridView days={[cursor]} byDay={byDay} tKey={tKey} onCellClick={openCreate} onEventClick={handleEventClick} />}
+          {view === "list" && <ListView events={visibleEvents} onEventClick={handleEventClick} />}
+        </div>
+      </div>
 
       {draft && (
         <EventModal
@@ -946,5 +1027,251 @@ function EventModal({
         )}
       </form>
     </Overlay>
+  );
+}
+
+// ─── Style « calendrier pro » (demande de Marc, 2026-12-02) ──────────────────
+// Grille horaire (Jour / Semaine) façon agenda : cartes pastel par type, ligne de l'heure
+// actuelle, mini-calendrier et « Mes agendas » à gauche (ordinateur).
+
+/** Carte pastel d'un rendez-vous ou d'une échéance : fond doux, pastille et texte de la même famille. */
+const PASTEL: Record<string, { card: string; tag: string }> = {
+  call: { card: "bg-blue-50 border-blue-200/70 dark:bg-blue-500/10 dark:border-blue-400/20", tag: "text-blue-700 dark:text-blue-300" },
+  reunion: { card: "bg-sky-50 border-sky-200/70 dark:bg-sky-500/10 dark:border-sky-400/20", tag: "text-sky-700 dark:text-sky-300" },
+  collab: { card: "bg-emerald-50 border-emerald-200/70 dark:bg-emerald-500/10 dark:border-emerald-400/20", tag: "text-emerald-700 dark:text-emerald-300" },
+  shoot: { card: "bg-zinc-100 border-zinc-200 dark:bg-zinc-500/15 dark:border-zinc-400/20", tag: "text-zinc-700 dark:text-zinc-300" },
+  event: { card: "bg-violet-50 border-violet-200/70 dark:bg-violet-500/10 dark:border-violet-400/20", tag: "text-violet-700 dark:text-violet-300" },
+  voyage: { card: "bg-amber-50 border-amber-200/70 dark:bg-amber-500/10 dark:border-amber-400/20", tag: "text-amber-700 dark:text-amber-300" },
+  deadline: { card: "bg-red-50 border-red-200/70 dark:bg-red-500/10 dark:border-red-400/20", tag: "text-red-700 dark:text-red-300" },
+  brief: { card: "bg-teal-50 border-teal-200/70 dark:bg-teal-500/10 dark:border-teal-400/20", tag: "text-teal-700 dark:text-teal-300" },
+  todo: { card: "bg-indigo-50 border-indigo-200/70 dark:bg-indigo-500/10 dark:border-indigo-400/20", tag: "text-indigo-700 dark:text-indigo-300" },
+  facture: { card: "bg-green-50 border-green-200/70 dark:bg-green-500/10 dark:border-green-400/20", tag: "text-green-700 dark:text-green-300" },
+  post: { card: "bg-pink-50 border-pink-200/70 dark:bg-pink-500/10 dark:border-pink-400/20", tag: "text-pink-700 dark:text-pink-300" },
+  contrat: { card: "bg-zinc-100 border-zinc-200 dark:bg-zinc-500/15 dark:border-zinc-400/20", tag: "text-zinc-700 dark:text-zinc-300" },
+  exclu: { card: "bg-zinc-100 border-zinc-200 dark:bg-zinc-500/15 dark:border-zinc-400/20", tag: "text-zinc-700 dark:text-zinc-300" },
+  anniv: { card: "bg-yellow-50 border-yellow-200/70 dark:bg-yellow-500/10 dark:border-yellow-400/20", tag: "text-yellow-800 dark:text-yellow-300" },
+};
+function pastelOf(e: Ev) {
+  const k = e.kind && e.kind !== "event" ? e.kind : e.type;
+  return PASTEL[k] ?? PASTEL.event;
+}
+
+const HOUR_START = 7;
+const HOUR_END = 22;
+const HOUR_PX = 80;
+
+/** « 14:30 » → minutes depuis minuit, null sans heure lisible. */
+function minutesOf(time: string): number | null {
+  const m = /^(\d{1,2})[:hH](\d{2})?/.exec(time.trim());
+  if (!m) return null;
+  const h = Number(m[1]);
+  const mn = Number(m[2] ?? 0);
+  return h >= 0 && h < 24 && mn < 60 ? h * 60 + mn : null;
+}
+
+/** Colonnes côte à côte pour les rendez-vous qui se chevauchent (durée affichée : 1 h). */
+function layoutDay(evs: Ev[]): { e: Ev; top: number; col: number; cols: number }[] {
+  const timed = evs
+    .map((e) => ({ e, m: minutesOf(e.time) }))
+    .filter((x): x is { e: Ev; m: number } => x.m !== null)
+    .sort((a, b) => a.m - b.m);
+  const out: { e: Ev; top: number; col: number; cols: number }[] = [];
+  let cluster: { e: Ev; m: number; col: number }[] = [];
+  let clusterEnd = -1;
+  const flush = () => {
+    const cols = Math.max(1, ...cluster.map((c) => c.col + 1));
+    for (const c of cluster) out.push({ e: c.e, top: c.m, col: c.col, cols });
+    cluster = [];
+  };
+  for (const x of timed) {
+    if (cluster.length && x.m >= clusterEnd) flush();
+    const used = new Set(cluster.filter((c) => c.m + 60 > x.m).map((c) => c.col));
+    let col = 0;
+    while (used.has(col)) col++;
+    cluster.push({ ...x, col });
+    clusterEnd = Math.max(clusterEnd, x.m + 60);
+  }
+  if (cluster.length) flush();
+  return out;
+}
+
+function TimeGridView({
+  days,
+  byDay,
+  tKey,
+  onCellClick,
+  onEventClick,
+}: {
+  days: Date[];
+  byDay: Map<string, Ev[]>;
+  tKey: string;
+  onCellClick: (date: string, time?: string) => void;
+  onEventClick: (e: Ev) => void;
+}) {
+  const t = useT();
+  const lang = useLang();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  const hours = Array.from({ length: HOUR_END - HOUR_START + 1 }, (_, i) => HOUR_START + i);
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const nowTop = ((nowMin - HOUR_START * 60) / 60) * HOUR_PX;
+  const showNow = days.some((d) => toKey(d) === tKey) && nowMin >= HOUR_START * 60 && nowMin <= HOUR_END * 60;
+  const nowLabel = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+  const cols = `56px repeat(${days.length}, minmax(0, 1fr))`;
+  const allDay = days.map((d) => (byDay.get(toKey(d)) ?? []).filter((e) => minutesOf(e.time) === null));
+  const hasAllDay = allDay.some((l) => l.length);
+
+  return (
+    <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+      {/* En-têtes des jours */}
+      <div className="grid border-b border-border" style={{ gridTemplateColumns: cols }}>
+        <div className="flex items-end justify-center pb-2 text-[10px] text-faint">GMT+1</div>
+        {days.map((d) => {
+          const key = toKey(d);
+          const isToday = key === tKey;
+          return (
+            <button key={key} type="button" onClick={() => onCellClick(key)} className="flex items-center justify-center gap-1.5 border-l border-border py-3 text-[13px] transition-colors hover:bg-rowhover">
+              <span className={cn("font-medium", isToday ? "text-foreground" : "text-muted-foreground")}>{daysOf(lang)[mondayIndex(d)]}</span>
+              <span className={cn("grid h-6 min-w-6 place-items-center rounded-full px-1 text-[12px] font-semibold tabular-nums", isToday ? "bg-foreground text-background" : "bg-field text-foreground")}>{d.getDate()}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Toute la journée : échéances sans heure (briefs, to-do, factures…) */}
+      {hasAllDay && (
+        <div className="grid border-b border-border" style={{ gridTemplateColumns: cols }}>
+          <div className="flex items-start justify-center pt-2 text-[10px] leading-tight text-faint">{t("Journée")}</div>
+          {allDay.map((list, i) => (
+            <div key={i} className="flex min-w-0 flex-col gap-1 border-l border-border p-1.5">
+              {list.slice(0, 3).map((e) => (
+                <button key={e.id} type="button" onClick={() => onEventClick(e)} className={cn("truncate rounded-md border px-1.5 py-1 text-left text-[11px] font-medium text-foreground", pastelOf(e).card)} title={`${chipLabel(e, t)} · ${e.title}`}>
+                  <span className={cn("mr-1", pastelOf(e).tag)}>{chipLabel(e, t)}</span>
+                  {e.title}
+                </button>
+              ))}
+              {list.length > 3 && <span className="px-1 text-[10px] text-faint">+{list.length - 3}</span>}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Grille horaire */}
+      <div className="max-h-[70vh] overflow-y-auto">
+        <div className="relative grid" style={{ gridTemplateColumns: cols, height: (HOUR_END - HOUR_START) * HOUR_PX }}>
+          <div className="relative">
+            {hours.slice(0, -1).map((h) => (
+              <div key={h} className="absolute right-2 -translate-y-1/2 text-[11px] tabular-nums text-faint" style={{ top: (h - HOUR_START) * HOUR_PX }}>
+                {h > HOUR_START ? `${h}:00` : ""}
+              </div>
+            ))}
+          </div>
+          {days.map((d) => {
+            const key = toKey(d);
+            const placed = layoutDay(byDay.get(key) ?? []);
+            return (
+              <div key={key} className={cn("relative border-l border-border", key === tKey && "bg-field/40")}>
+                {hours.slice(0, -1).map((h) => (
+                  <button
+                    key={h}
+                    type="button"
+                    aria-label={`${key} ${h}:00`}
+                    onClick={() => onCellClick(key, `${pad2(h)}:00`)}
+                    className="absolute inset-x-0 border-t border-border/60 transition-colors hover:bg-rowhover/60"
+                    style={{ top: (h - HOUR_START) * HOUR_PX, height: HOUR_PX }}
+                  />
+                ))}
+                {placed.map(({ e, top, col, cols: n }) => {
+                  const y = Math.max(0, ((top - HOUR_START * 60) / 60) * HOUR_PX);
+                  const p = pastelOf(e);
+                  return (
+                    <button
+                      key={e.id}
+                      type="button"
+                      onClick={() => onEventClick(e)}
+                      className={cn("absolute flex flex-col overflow-hidden rounded-xl border p-2 text-left shadow-sm transition-transform hover:z-10 hover:-translate-y-px", p.card)}
+                      style={{ top: y + 2, height: HOUR_PX - 4, left: `calc(${(col / n) * 100}% + 3px)`, width: `calc(${100 / n}% - 6px)` }}
+                    >
+                      <span className={cn("truncate text-[10px] font-semibold", p.tag)}>
+                        {chipLabel(e, t)} · <span className="tabular-nums">{e.time}</span>
+                      </span>
+                      <span className="mt-0.5 line-clamp-2 text-[12px] font-semibold leading-snug text-foreground">{e.title}</span>
+                      {e.description && <span className="mt-0.5 truncate text-[10px] text-muted-foreground">{e.description}</span>}
+                      {e.who && (
+                        <span className="mt-auto flex min-w-0 items-center gap-1 text-[10px] text-muted-foreground">
+                          <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-surface text-[8px] font-semibold text-foreground ring-1 ring-border">{titleCase(e.who).charAt(0)}</span>
+                          <span className="truncate">{titleCase(e.who)}</span>
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
+          {/* Heure actuelle */}
+          {showNow && (
+            <div className="pointer-events-none absolute inset-x-0 z-20 flex items-center" style={{ top: nowTop }}>
+              <span className="ml-1 rounded-full bg-foreground px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-background">{nowLabel}</span>
+              <span className="h-px flex-1 bg-foreground" />
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Mini-calendrier du mois (colonne de gauche) : un clic place l'agenda sur ce jour. */
+function MiniMonth({ selected, tKey, marks, onPick }: { selected: Date; tKey: string; marks: Set<string>; onPick: (d: Date) => void }) {
+  const lang = useLang();
+  const t = useT();
+  const [month, setMonth] = useState(() => new Date(selected.getFullYear(), selected.getMonth(), 1));
+  useEffect(() => setMonth(new Date(selected.getFullYear(), selected.getMonth(), 1)), [selected]);
+  const first = startOfWeek(month);
+  const cells = Array.from({ length: 42 }, (_, i) => addDays(first, i));
+  const selKey = toKey(selected);
+  return (
+    <div className="rounded-2xl border border-border bg-surface p-3">
+      <div className="mb-2 flex items-center justify-between">
+        <button type="button" onClick={() => setMonth((m) => new Date(m.getFullYear(), m.getMonth() - 1, 1))} aria-label={t("Précédent")} className="grid h-7 w-7 place-items-center rounded-lg border border-border text-muted-foreground hover:bg-rowhover">
+          <ChevronLeft className="h-3.5 w-3.5" />
+        </button>
+        <span className="text-[13px] font-semibold capitalize text-foreground">{monthTitle(month, lang)}</span>
+        <button type="button" onClick={() => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + 1, 1))} aria-label={t("Suivant")} className="grid h-7 w-7 place-items-center rounded-lg border border-border text-muted-foreground hover:bg-rowhover">
+          <ChevronRight className="h-3.5 w-3.5" />
+        </button>
+      </div>
+      <div className="grid grid-cols-7 text-center text-[10px] font-medium uppercase text-faint">
+        {daysOf(lang).map((d) => (
+          <span key={d} className="py-1">{d.slice(0, 2)}</span>
+        ))}
+      </div>
+      <div className="grid grid-cols-7 gap-y-0.5 text-center">
+        {cells.map((d) => {
+          const key = toKey(d);
+          const out = d.getMonth() !== month.getMonth();
+          const isSel = key === selKey;
+          const isToday = key === tKey;
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => onPick(d)}
+              className={cn(
+                "relative mx-auto grid h-8 w-8 place-items-center rounded-full text-[12px] tabular-nums transition-colors",
+                isSel ? "bg-foreground font-semibold text-background" : isToday ? "font-semibold text-foreground ring-1 ring-foreground/30" : out ? "text-faint" : "text-foreground hover:bg-rowhover",
+              )}
+            >
+              {d.getDate()}
+              {marks.has(key) && !isSel && <span className="absolute bottom-1 h-1 w-1 rounded-full bg-muted-foreground" />}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }

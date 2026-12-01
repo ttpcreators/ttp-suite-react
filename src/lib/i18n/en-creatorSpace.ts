@@ -887,4 +887,9 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Envoyer à l'agence": "Send to the agency",
   "Écris son nom ou son @": "Enter their name or @",
   "Merci ! Ton agence va le contacter ✓": "Thanks! Your agency will reach out ✓",
+  // Planning, nouveau style (2026-12-02)
+  "Jour": "Day",
+  "Mes agendas": "My calendars",
+  "Types de rendez-vous": "Event types",
+  "Journée": "All day",
 };

@@ -7,7 +7,7 @@
  * l'agenda (mois du rendez-vous, ou lundi de sa semaine en vue Semaine).
  */
 
-export type VueAgenda = "month" | "week" | "list";
+export type VueAgenda = "day" | "month" | "week" | "list";
 
 /** Date locale d'une clé « AAAA-MM-JJ », null si illisible. */
 function jourLocal(iso: string | null | undefined): Date | null {
@@ -21,6 +21,7 @@ function jourLocal(iso: string | null | undefined): Date | null {
 export function curseurAgenda(iso: string | null | undefined, vue: VueAgenda): Date | null {
   const d = jourLocal(iso);
   if (!d) return null;
+  if (vue === "day") return d;
   if (vue === "week") {
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
     return d;
