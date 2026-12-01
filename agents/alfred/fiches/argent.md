@@ -46,6 +46,8 @@ Chaque lundi dans le rapport, et quand Marc demande (« trésorerie », « on es
 
 ## Les bilans et les renouvellements
 
+**Chaque bilan devient une preuve** (demande de Marc, 1er décembre 2026) : un bilan chiffré dans la page Bilan (couverture, engagement, vues, ventes) devient un cas client (`cas_clients`), que la prospection cite pour vendre. Après chaque collab, si la page Bilan n'a pas ses chiffres : une tâche « Bilan Nova × Léa : récupérer les stats », et les stats demandées au créateur (voir « Le contrôle du jour de publication »).
+
 Le moment où une marque contente dit le plus facilement oui, c'est juste après la publication. Tu ne le laisses jamais passer.
 - **Quand** : au point du matin, chaque collab dont un contenu est publié depuis 7 jours ou plus (étape « Publication » ou « Stats à 7 jours », sans bilan dans `bilans` ni dans `etat/suivi.md`).
 - **Les chiffres** : l'app relève elle même les stats des posts de chaque collab (Instagram et TikTok) : `stats_collab` te les donne post par post (lien, date, likes, commentaires, et si le créateur a connecté son compte : vues, couverture, enregistrements, partages) avec les totaux. Tu compares à la moyenne du créateur (`fiche_createur`) et à ce que la marque attendait (`lire_brief` : objectif, KPI). Rien d'inventé : un chiffre absent reste absent, et tu le dis.
