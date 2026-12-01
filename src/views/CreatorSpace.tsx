@@ -112,6 +112,10 @@ import { Overlay } from "@/components/mobile/ios-sheet";
 import { PasswordSettings } from "@/components/password-form";
 import { NetworkConnectCard } from "@/components/network-connect-card";
 import { LangSwitch } from "@/components/lang-switch";
+import { ceMois } from "@/lib/creatorMois";
+import { engagementsEnCours, type DroitRow, type ExcluRow } from "@/lib/creatorEngagements";
+import { IgStatsExportButton } from "@/components/IgStatsExportButton";
+import { hasPrivateStats } from "@/lib/igStatsExport";
 import { DoubleAuthSettings } from "@/components/double-auth";
 import { FEATURES } from "@/lib/features";
 import { onDeepLink, setCurrentPlace, takeDeepLink } from "@/lib/deepLink";
@@ -807,7 +811,7 @@ export function CreatorSpace({
   const [events, setEvents] = useState<Ev[]>([]);
   // Ses fins de contrat et ses exclusivités confirmées (fonction creator_echeances : le blob
   // agence n'est pas lisible par le créateur). Fonction absente ou erreur : rien.
-  const [myEcheances, setMyEcheances] = useState<{ contrats: AujDeadline[]; exclusivites: { id: string; creator: string; brand: string; end: string | null }[] }>({ contrats: [], exclusivites: [] });
+  const [myEcheances, setMyEcheances] = useState<{ contrats: AujDeadline[]; exclusivites: (ExcluRow & { creator: string; brand: string })[]; droits: DroitRow[] }>({ contrats: [], exclusivites: [], droits: [] });
   const [docs, setDocs] = useState<Doc[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   // Vrais versements et net exact : fonction serveur `creator-report` (filtrée sur la créatrice).
@@ -946,8 +950,9 @@ export function CreatorSpace({
     supabase.from("gifting").select(GIFT_COLS).eq("creator", name).order("sort_order", { ascending: false }).then(({ data, error }) => apply(error) && setGifts((data as GiftRow[]) ?? []));
     void supabase.rpc("creator_echeances", { p_creator: name }).then(({ data, error }) => {
       if (!alive || error || !data) return;
-      const d = data as { contrats?: AujDeadline[]; exclusivites?: { id: string; creator: string; brand: string; end: string | null }[] };
-      setMyEcheances({ contrats: Array.isArray(d.contrats) ? d.contrats : [], exclusivites: Array.isArray(d.exclusivites) ? d.exclusivites : [] });
+      const d = data as { contrats?: AujDeadline[]; exclusivites?: (ExcluRow & { creator: string; brand: string })[]; droits?: DroitRow[] };
+      // `droits` : seulement après le SQL du 2026-12-01 (avant, la liste manque : rien ne s'affiche).
+      setMyEcheances({ contrats: Array.isArray(d.contrats) ? d.contrats : [], exclusivites: Array.isArray(d.exclusivites) ? d.exclusivites : [], droits: Array.isArray(d.droits) ? d.droits : [] });
     });
     void supabase.rpc("creator_discussions", { p_creator: name }).then(({ data, error }) => {
       if (!alive) return;
@@ -2704,12 +2709,21 @@ export function CreatorSpace({
     () => (money ? owedByCollab({ invoices: money.invoices, details: money.details, payouts: money.payouts, ratePct: rate, collabs, skip: new Set(money.noPayout ?? []) }) : null),
     [money, rate, collabs],
   );
+  // Jour de Paris (AAAA-MM-JJ) et « Ce mois-ci » de la page Gains.
+  const moisToday = useMemo(() => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()), []);
+  const moisGains = useMemo(() => (owed ? ceMois(owed, moisToday) : null), [owed, moisToday]);
+  const engagements = useMemo(() => engagementsEnCours(myEcheances, moisToday), [myEcheances, moisToday]);
   const themeCtx = useTheme();
-  // Mode sombre automatique : une créatrice qui n'a rien choisi suit le réglage du téléphone.
+  // Thème clair d'office (demande de Marc, 2026-12-01). Jusqu'ici, une créatrice qui n'avait rien
+  // choisi passait en « Auto » (sombre si son téléphone l'est) : une seule fois, ce « Auto » posé
+  // par l'app redevient Clair. Ce qu'elle choisit ensuite dans Paramètres est gardé.
   useEffect(() => {
     if (preview) return;
     try {
-      if (localStorage.getItem("ttp:theme") == null) themeCtx.setTheme("auto");
+      if (localStorage.getItem("ttp:theme-clair") == null) {
+        if (localStorage.getItem("ttp:theme") === "auto") themeCtx.setTheme("studio");
+        localStorage.setItem("ttp:theme-clair", "1");
+      }
     } catch {
       /* stockage indisponible : on garde le thème du moment */
     }
@@ -3741,6 +3755,16 @@ export function CreatorSpace({
           {tab === "evolution" && (
             <div className="flex flex-col gap-8">
             <IgFeedStats ig={creator?.ig} onConnect={preview ? undefined : () => void connectIg()} connectBusy={igBusy} />
+            {/* Preuve pour une marque (2026-12-01) : le même PDF que l'agence sort de la fiche (src/lib/igStatsExport.ts). */}
+            {hasPrivateStats(creator?.ig) && (
+              <div className="flex flex-col gap-3 rounded-[22px] border border-border bg-surface p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <div className="text-[16px] font-semibold text-foreground">{t("Une marque te demande une preuve de tes stats ?")}</div>
+                  <p className="mt-1 text-[14px] leading-relaxed text-muted-foreground">{t("Un PDF propre aux couleurs de TTP : tes chiffres sur 28 jours, ton audience et tes meilleurs posts, donnés par Instagram.")}</p>
+                </div>
+                <IgStatsExportButton big name={titleCase(name)} ig={creator?.ig} />
+              </div>
+            )}
             {suiviErr ? (
               <div className="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm">
                 <div className="text-sm font-medium text-foreground">{t("Chargement impossible")}</div>
@@ -4080,6 +4104,46 @@ export function CreatorSpace({
           )}
 
           {/* Missions : collabs (étape sur 11) + briefs, en liste ; un tap ouvre la fiche */}
+          {/* Ce que tu ne peux pas faire en ce moment (2026-12-01) : exclusivités et droits accordés en cours (src/lib/creatorEngagements.ts). */}
+          {tab === "missions" && !openMission && engagements.length > 0 && (
+            <section className="mb-4 rounded-[22px] border border-border bg-surface p-5 shadow-sm">
+              <h2 className="text-[16px] font-semibold text-foreground">{t("À garder en tête avant d'accepter une collab")}</h2>
+              <div className="mt-2 flex flex-col">
+                {engagements.map((e, i) => (
+                  <div key={e.kind + e.id} className={cn("flex items-start gap-3 py-3", i > 0 && "border-t border-border")}>
+                    <span className={cn("mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-[13px] font-bold", e.kind === "exclu" ? "bg-danger/10 text-dangertext" : "bg-field text-foreground")}>
+                      {e.kind === "exclu" ? "!" : brandInitial(e.brand)}
+                    </span>
+                    <div className="min-w-0 flex-1 text-[14px] leading-relaxed">
+                      {e.kind === "exclu" ? (
+                        <>
+                          <div className="font-semibold text-foreground">{t("Exclusivité {brand}", { brand: e.brand })}</div>
+                          <div className="text-muted-foreground">
+                            {e.avoid.length
+                              ? t("Pas de collab avec : {names}.", { names: e.avoid.join(", ") })
+                              : e.scope
+                                ? t("Pas de collab avec une autre marque du secteur {scope}.", { scope: e.scope })
+                                : t("Pas de collab avec une marque concurrente.")}{" "}
+                            {e.end ? t("Jusqu'au {date}.", { date: fmtDay(e.end, locale) }) : t("Sans date de fin.")}
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="font-semibold text-foreground">{t("{brand} peut réutiliser ton contenu", { brand: e.brand })}</div>
+                          <div className="text-muted-foreground">
+                            {[e.type, e.content].filter(Boolean).join(" · ")}
+                            {e.type || e.content ? ". " : ""}
+                            {e.end ? t("Jusqu'au {date}.", { date: fmtDay(e.end, locale) }) : t("Sans date de fin.")}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">{t("Une marque te contacte en direct ? Parles-en à ton agence avant de dire oui.")}</p>
+            </section>
+          )}
           {tab === "missions" && !openMission && (
             <StaticFolderTabs
               label={t("Missions, gifting et discussions")}
@@ -5173,6 +5237,40 @@ export function CreatorSpace({
           )}
           {tab === "gains" && ready.invoices && (
             <div className="flex flex-col gap-4">
+              {/* Ce mois-ci (2026-12-01) : ce qu'elle peut encore toucher d'ici la fin du mois, en net (src/lib/creatorMois.ts). */}
+              {moisGains && (moisGains.total > 0 || moisGains.verse > 0) && (
+                <div className="rounded-[22px] bg-surface p-5 shadow-sm md:p-6">
+                  <div className="text-[14px] font-semibold text-muted-foreground">
+                    {t("D'ici fin {month}", { month: new Intl.DateTimeFormat(locale, { month: "long" }).format(new Date(`${moisGains.mois}-15T12:00:00`)) })}
+                  </div>
+                  <div className="mt-1 truncate text-[36px] font-bold leading-tight tracking-[-0.03em] tabular-nums">{formatEuro(moisGains.total)}</div>
+                  <div className="mt-1 text-[14px] text-muted-foreground">
+                    {moisGains.verse > 0
+                      ? t("Plus {amount} déjà versé ce mois-ci.", { amount: formatEuro(moisGains.verse) })
+                      : t("Estimation en net, si les marques paient à l'heure.")}
+                  </div>
+                  {moisGains.lignes.length > 0 && (
+                    <div className="mt-4 flex flex-col">
+                      {moisGains.lignes.map((l, i) => (
+                        <div key={l.key} className={cn("flex items-center gap-3 py-2.5", i > 0 && "border-t border-border")}>
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-[15px] font-semibold text-foreground">{brandOnly(l.brand) || t("Versement")}</div>
+                            <div className="text-[13px] text-muted-foreground">
+                              {l.status === "arrive"
+                                ? t("Payée par la marque, ton versement arrive")
+                                : l.date && l.date < moisToday
+                                  ? t("En retard de paiement, ton agence relance")
+                                  : t("La marque doit payer avant le {date}", { date: l.date ? fmtDay(l.date, locale) : "" })}
+                            </div>
+                          </div>
+                          <span className="whitespace-nowrap text-[15px] font-bold tabular-nums">{formatEuro(l.amount)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Ce qui arrive : montants NETS, ce qu'elle touche vraiment (src/lib/creatorGains.ts). */}
               <div className="rounded-[22px] bg-surface p-5 shadow-sm md:p-6">
                 <div className="text-[14px] font-semibold text-muted-foreground">{t("Ce qui arrive")}</div>
