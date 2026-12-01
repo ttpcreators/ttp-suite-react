@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  resumeJeton,
   actionAgence,
   ALERTE_EXPIRATION_MS,
   choisirCompte,
@@ -195,5 +196,27 @@ describe("page de fin du lien (public/instagram-relie)", () => {
     for (const r of RAISONS) {
       expect(html).toContain(`${r}: ["${MESSAGES_RAISON[r].titre}", "${MESSAGES_RAISON[r].texte}"]`);
     }
+  });
+});
+
+describe("resumeJeton (diagnostic des permissions accordées)", () => {
+  it("liste chaque permission avec le nombre d'objets, sans le jeton", () => {
+    const r = resumeJeton({
+      data: {
+        type: "SYSTEM_USER",
+        is_valid: true,
+        scopes: ["instagram_basic", "instagram_manage_insights", "business_management"],
+        granular_scopes: [
+          { scope: "instagram_basic", target_ids: [] },
+          { scope: "business_management", target_ids: ["1"] },
+        ],
+      },
+    });
+    expect(r).toBe("jeton SYSTEM_USER valide · instagram_basic (0 objet), business_management (1 objet), instagram_manage_insights");
+  });
+  it("dit quand la réponse est illisible ou sans permission", () => {
+    expect(resumeJeton(null)).toBe("debug_token illisible");
+    expect(resumeJeton({ error: { message: "x" } })).toBe("debug_token illisible");
+    expect(resumeJeton({ data: { type: "USER", is_valid: false } })).toBe("jeton USER INVALIDE · aucune permission");
   });
 });

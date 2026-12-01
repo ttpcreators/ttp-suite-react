@@ -31,7 +31,7 @@
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { getJson, GRAPH_VERSION, postImage, tidySecret } from "./instagram.ts";
-import { choisirCompte, estComptePro, messageBrut } from "./igConnexion.ts";
+import { choisirCompte, estComptePro, messageBrut, resumeJeton } from "./igConnexion.ts";
 
 const IG_APP_ID = tidySecret(Deno.env.get("IG_APP_ID"));
 const IG_APP_SECRET = tidySecret(Deno.env.get("IG_APP_SECRET"));
@@ -109,13 +109,17 @@ async function echangeUnifie(code: string, handles: readonly (string | null | un
   const t = await getJson(`${FB_GRAPH}/oauth/access_token?${q}`);
   const token = String(t.access_token ?? "");
   if (!token) return { ok: false, etape: "echange", message: metaError(t) || "code_refuse" };
+  // Diagnostic (1er décembre 2026) : permissions vraiment accordées par Meta, notées avec
+  // chaque essai (jamais le jeton). Sans effet sur la connexion si Meta ne répond pas.
+  const diag = resumeJeton(await getJson(`${FB_GRAPH}/debug_token?input_token=${encodeURIComponent(token)}&access_token=${encodeURIComponent(`${META_APP_ID}|${META_APP_SECRET}`)}`));
+  console.log("ig-login", diag);
   const comptes = await getJson(`${FB_GRAPH}/me/assigned_instagram_accounts?fields=id,username&access_token=${encodeURIComponent(token)}`);
-  if (comptes.error) return { ok: false, etape: "profil", message: metaError(comptes) };
+  if (comptes.error) return { ok: false, etape: "profil", message: messageBrut(`${metaError(comptes)} · ${diag}`) };
   const liste = (comptes.data as { id?: string; username?: string }[] | undefined) ?? [];
   // Plusieurs comptes partagés (une agence, un compte perso pro…) : celui dont le @ est
   // celui de sa fiche, sinon le premier (_shared/igConnexion.ts, choisirCompte).
   const c = choisirCompte(liste, handles);
-  if (!c) return { ok: false, etape: "profil", message: "aucun compte Instagram professionnel partagé avec l'app pendant la connexion" };
+  if (!c) return { ok: false, etape: "profil", message: messageBrut(`aucun compte Instagram professionnel partagé avec l'app pendant la connexion · ${diag}`) };
   if (liste.length > 1) console.log("ig-login", `plusieurs comptes partagés (${liste.length}), gardé : @${c.username ?? c.id}`);
   // Seuls les comptes professionnels peuvent être partagés : pas de account_type ici.
   const expiresIn = Number(t.expires_in ?? 0) || null; // absent : n'expire pas (configuration « Jamais »)

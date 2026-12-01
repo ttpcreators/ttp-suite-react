@@ -287,3 +287,28 @@ export function messageBrut(v: unknown): string {
     400,
   );
 }
+
+/**
+ * Diagnostic d'une connexion (1er décembre 2026) : résumé d'une réponse de
+ * `debug_token` de Meta, sans le jeton. Dit quelles permissions Meta a vraiment
+ * accordées, et sur combien d'objets (comptes Instagram, entreprises) chacune porte.
+ * Exemple : « jeton SYSTEM_USER valide · instagram_basic (0 objet), business_management (1) ».
+ * Une permission listée avec 0 objet : accordée, mais sur aucun compte (cause classique de
+ * « Requires instagram_basic permission to manage the object »).
+ */
+export function resumeJeton(debug: unknown): string {
+  const d = (debug as { data?: Record<string, unknown> } | null)?.data;
+  if (!d || typeof d !== "object") return "debug_token illisible";
+  const type = typeof d.type === "string" ? d.type : "?";
+  const valide = d.is_valid === true ? "valide" : "INVALIDE";
+  const granulaires = Array.isArray(d.granular_scopes) ? (d.granular_scopes as { scope?: unknown; target_ids?: unknown }[]) : [];
+  const parScope = new Map<string, number | null>();
+  for (const g of granulaires) {
+    if (typeof g?.scope !== "string") continue;
+    parScope.set(g.scope, Array.isArray(g.target_ids) ? g.target_ids.length : null);
+  }
+  const scopes = Array.isArray(d.scopes) ? (d.scopes as unknown[]).filter((s): s is string => typeof s === "string") : [];
+  for (const s of scopes) if (!parScope.has(s)) parScope.set(s, null);
+  const liste = [...parScope.entries()].map(([s, n]) => (n == null ? s : `${s} (${n} objet${n > 1 ? "s" : ""})`));
+  return messageBrut(`jeton ${type} ${valide} · ${liste.length ? liste.join(", ") : "aucune permission"}`);
+}
