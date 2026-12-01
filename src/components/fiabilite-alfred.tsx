@@ -1,0 +1,108 @@
+// La fiabilité d'Alfred, dans la page Agents (demande de Marc, 1er décembre 2026, lot F) : ses
+// refus du serveur sur 7 jours comparés à la semaine d'avant, les erreurs qui reviennent, et son
+// permis à points (familles de propositions validées sans faute). Mêmes calculs que les outils
+// qualite_alfred et permis_alfred du connecteur (_shared/qualiteAgent.ts, _shared/permis.ts).
+
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import { lireConnexionsClaude } from "@/lib/connexionsClaudeDb";
+import { TONE_SOFT } from "@/lib/statusTone";
+import { cn } from "@/lib/utils";
+import { semaine, type Appel, type Semaine } from "../../supabase/functions/_shared/qualiteAgent.ts";
+import { permisParFamille, PERMIS, type Proposition } from "../../supabase/functions/_shared/permis.ts";
+
+type Etat =
+  | { etat: "chargement" }
+  | { etat: "vide" }
+  | { etat: "erreur"; message: string }
+  | { etat: "ok"; cette: Semaine; avant: Semaine; permis: ReturnType<typeof permisParFamille> };
+
+const taux = (s: Semaine) => (s.appels ? Math.round((s.refus / s.appels) * 1000) / 10 : 0);
+
+export function FiabiliteAlfred() {
+  const [e, setE] = useState<Etat>({ etat: "chargement" });
+  useEffect(() => {
+    let vivant = true;
+    (async () => {
+      const lc = await lireConnexionsClaude();
+      if (lc.etat !== "ok") return vivant && setE({ etat: "erreur", message: lc.etat === "sql" ? "Mise à jour de la base en attente." : lc.message });
+      const ids = lc.liste.filter((c) => c.agent && !c.coupeeLe).map((c) => c.id);
+      if (!ids.length) return vivant && setE({ etat: "vide" });
+      const maintenant = Date.now();
+      const d14 = new Date(maintenant - 14 * 86400000).toISOString();
+      const d7 = new Date(maintenant - 7 * 86400000).toISOString();
+      const d30 = new Date(maintenant - 30 * 86400000).toISOString();
+      const [logs, actions] = await Promise.all([
+        supabase.from("mcp_log").select("tool, ok, error, summary, at").in("grant_id", ids).gte("at", d14).limit(20000),
+        supabase.schema("agent").from("actions").select("type, contexte, cible, statut, cree_le").in("grant_id", ids).gte("cree_le", d30).limit(5000),
+      ]);
+      if (!vivant) return;
+      if (logs.error) return setE({ etat: "erreur", message: logs.error.message });
+      const l = (logs.data as Appel[] | null) ?? [];
+      const a = (actions.data as (Proposition & { cree_le: string })[] | null) ?? [];
+      const ecartees = (depuis: string, jusqua?: string) => a.filter((x) => x.statut === "ecarte" && x.cree_le >= depuis && (!jusqua || x.cree_le < jusqua)).length;
+      setE({
+        etat: "ok",
+        cette: semaine(l.filter((x) => x.at >= d7), ecartees(d7)),
+        avant: semaine(l.filter((x) => x.at < d7), ecartees(d14, d7)),
+        permis: permisParFamille(a),
+      });
+    })().catch((err: Error) => vivant && setE({ etat: "erreur", message: err.message }));
+    return () => {
+      vivant = false;
+    };
+  }, []);
+
+  if (e.etat === "chargement") return <div className="text-[12px] text-faint">Chargement…</div>;
+  if (e.etat === "vide") return <div className="text-[12px] text-faint">Aucune connexion « agent autonome » active.</div>;
+  if (e.etat === "erreur") return <div className="text-[12px] text-faint">Fiabilité illisible : {e.message}</div>;
+  const t = taux(e.cette);
+  const tAvant = taux(e.avant);
+  const sens = t < tAvant ? "en baisse" : t > tAvant ? "en hausse" : "stable";
+  return (
+    <div className="space-y-3 text-[12px]">
+      <div>
+        <div className="text-[13px] font-semibold tabular-nums text-foreground">
+          {e.cette.refus} refus sur {e.cette.appels} appels ({t} %)
+        </div>
+        <div className="text-muted-foreground">
+          7 derniers jours · {sens} (semaine d'avant : {tAvant} %) · {e.cette.ecartees} proposition(s) écartée(s)
+        </div>
+      </div>
+      {e.cette.familles.length > 0 && (
+        <div>
+          <div className="mb-1 font-medium text-foreground">Les erreurs qui reviennent</div>
+          <ul className="space-y-0.5 text-muted-foreground">
+            {e.cette.familles.slice(0, 4).map(([f, n]) => (
+              <li key={f} className="flex justify-between gap-3">
+                <span>{f}</span>
+                <span className="tabular-nums">{n}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div>
+        <div className="mb-1 font-medium text-foreground">Permis à points (30 jours)</div>
+        {e.permis.length ? (
+          <ul className="space-y-1">
+            {e.permis.slice(0, 6).map((f) => (
+              <li key={f.famille} className="flex items-center justify-between gap-3 text-muted-foreground">
+                <span>{f.famille}</span>
+                <span className="flex items-center gap-2 tabular-nums">
+                  {f.envoyees} validée(s) · {f.ecartees} écartée(s)
+                  {f.permis && <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", TONE_SOFT.ok)}>Permis</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="text-faint">Aucune proposition sur 30 jours.</div>
+        )}
+        <div className="mt-1 text-faint">
+          Permis : {PERMIS.envoyees} validées au moins, moins de {Math.round(PERMIS.tauxEcart * 100)} % écartées. Alfred propose alors une délégation ; rien ne s'ouvre sans ton oui.
+        </div>
+      </div>
+    </div>
+  );
+}

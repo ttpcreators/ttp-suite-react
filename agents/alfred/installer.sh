@@ -29,7 +29,7 @@ if [[ "$1" == "--bot" ]]; then
   exit 0
 fi
 
-cp "$SRC/CLAUDE.md" "$SRC/alfred.sh" "$SRC/ecoute.sh" "$SRC/installer-whatsapp.sh" "$SRC/telegram.mjs" "$SRC/whatsapp.mjs" "$SRC/spark.mjs" "$SRC/passage.mjs" "$SRC/contrats.mjs" "$SRC/texte.mjs" "$SRC/araignee.mjs" "$SRC/formulaires.mjs" "$SRC/mise-a-jour.sh" "$DEST/"
+cp "$SRC/CLAUDE.md" "$SRC/alfred.sh" "$SRC/ecoute.sh" "$SRC/installer-whatsapp.sh" "$SRC/telegram.mjs" "$SRC/whatsapp.mjs" "$SRC/spark.mjs" "$SRC/passage.mjs" "$SRC/contrats.mjs" "$SRC/texte.mjs" "$SRC/araignee.mjs" "$SRC/formulaires.mjs" "$SRC/mise-a-jour.sh" "$SRC/relais.sh" "$DEST/"
 chmod +x "$DEST/alfred.sh" "$DEST/ecoute.sh" "$DEST/mise-a-jour.sh"
 # Ses fiches (consignes détaillées par sujet, lues à la demande) : toujours la version du dépôt.
 [ -d "$SRC/fiches" ] && rsync -a --delete "$SRC/fiches/" "$DEST/fiches/"
@@ -97,7 +97,7 @@ PY
 # Le dossier reste propre (demande de Marc le 2026-11-24) : ce qui traîne à la racine et n'est plus
 # au programme (anciennes versions, essais) part dans archives/rangement-<date>, jamais supprimé ;
 # les fichiers temporaires oubliés dans etat/ depuis plus d'un jour sont retirés.
-garde=(CLAUDE.md alfred.sh ecoute.sh installer-whatsapp.sh telegram.mjs whatsapp.mjs spark.mjs passage.mjs
+garde=(CLAUDE.md alfred.sh relais.sh ecoute.sh installer-whatsapp.sh telegram.mjs whatsapp.mjs spark.mjs passage.mjs
   contrats.mjs texte.mjs araignee.mjs formulaires.mjs mise-a-jour.sh config.env REDACTION.md .mcp.json .claude
   etat fiches examen legifrance archives)
 rangement="$DEST/archives/rangement-$(date +%Y-%m-%d)"

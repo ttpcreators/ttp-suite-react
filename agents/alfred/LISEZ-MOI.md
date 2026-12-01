@@ -156,6 +156,14 @@ Les gestes de Marc, une fois :
 
 Ensuite : Alfred prépare un mail, le bot le poste dans le groupe, Marc touche ✅ Confirmer, et Alfred l'envoie dans la minute (il relit les nouvelles de l'app toutes les 15 secondes). Pour revenir en arrière : retirer `ALFRED_GROUPE_ID` de `config.env` et le secret `VALIDATION_BOT_TOKEN` ; la validation se fait alors dans la page Agents, comme avant.
 
+## Le relais par le MacBook (1er décembre 2026)
+
+Deux Alfred branchés sur le même bot Telegram se volent les messages : un seul tourne à la fois.
+1. **Une fois, sur le MacBook** : installer Alfred comme sur l'iMac (dossier `~/Code/TTPAlfred`, `config.env` avec les mêmes réglages, Claude Code connecté au compte de Marc avec le connecteur TTP Suite verrouillé, puis `zsh installer.sh`). Puis le mettre en veille : `zsh ~/Code/TTPAlfred/relais.sh rendre`.
+2. **L'iMac tombe** : sur le MacBook, `zsh ~/Code/TTPAlfred/relais.sh prendre`. Alfred le dit sur Telegram et, au premier passage, remet sa mémoire en place depuis la sauvegarde du soir (`lire_sauvegarde`).
+3. **L'iMac revient** : d'abord `zsh ~/Code/TTPAlfred/relais.sh rendre` sur le MacBook, ensuite rallumer l'iMac.
+`zsh relais.sh etat` dit si Alfred tourne sur cette machine.
+
 ## Si Alfred ne répond plus
 
 - Le Mac doit être allumé et pas en veille. Messages et points ratés sont traités au réveil.
