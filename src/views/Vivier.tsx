@@ -32,6 +32,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { StatusPill } from "@/components/ui/status-pill";
 import { IconTile } from "@/components/ui/icon-tile";
 import { TONE_DOT } from "@/lib/statusTone";
+import { signalTalent } from "@/lib/talentScore";
 import { SCOUT_SORTS, SCOUT_STEPS, SCOUT_TONE, engagementBarPct, engagementTone, nextScoutStep, sortScouting, stepState, type ScoutSort, type ScoutStatus } from "@/lib/scouting";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { createPortal } from "react-dom";
@@ -1103,6 +1104,20 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                       <div className="flex min-w-0 items-center gap-1.5">
                         <span className="truncate text-[14px] font-semibold text-foreground">{r.name}</span>
                         {r.last_contacted && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-signal" title="Déjà contacté" />}
+                        {/* Lot 8 : potentiel (0-100) et signaux d'alerte (src/lib/talentScore.ts). */}
+                        {(() => {
+                          const sig = signalTalent({ followers: fol, er: er ?? null, perWeek: tracking[r.id]?.igPw ?? null, growth: snapsOf(r.id).length >= 2 ? g : null });
+                          if (sig.score === null) return null;
+                          return (
+                            <span
+                              title={sig.alertes.length ? sig.alertes.join(" · ") : "Potentiel : engagement face à sa taille, régularité et taille du compte"}
+                              className={cn("shrink-0 rounded-full px-1.5 py-px text-[10px] font-semibold tabular-nums", sig.alertes.length ? "bg-dangersoft text-dangertext" : sig.score >= 70 ? "bg-signal/15 text-signal" : "bg-field text-muted-foreground")}
+                            >
+                              {sig.alertes.length ? "⚠ " : ""}
+                              {sig.score}
+                            </span>
+                          );
+                        })()}
                         {/* Petit écran : la catégorie reste dans la fiche */}
                         <span className="hidden min-w-0 @md:contents">{tagPill(r)}</span>
                       </div>
