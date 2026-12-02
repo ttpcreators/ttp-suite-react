@@ -93,6 +93,7 @@
   --rowhover: rgba(118, 118, 128, 0.08);
   --shadow-float: 0 10px 40px rgba(30, 40, 80, 0.1);
   --segment: #ffffff; /* onglet choisi d'un contrôle segmenté */
+  --nav: #e9e9ec; /* menu de gauche (rail et panneau) : gris givré, monochrome */
   --badge: #ff3b30; /* pastille de notification (compteur) */
   --brand: #49060e; /* bordeaux du logo TTP (fond derrière le monogramme) */
 
@@ -169,6 +170,7 @@
   --field: rgba(118, 118, 128, 0.12);
   --rowhover: rgba(255, 255, 255, 0.55);
   --segment: rgba(255, 255, 255, 0.92);
+  --nav: rgba(255, 255, 255, 0.42);
 }
 
 /* ── Noir : le soir, écrans OLED ──────────────────────────────────────────── */
@@ -199,6 +201,7 @@
   --rowhover: rgba(118, 118, 128, 0.18);
   --shadow-float: 0 10px 40px rgba(0, 0, 0, 0.5);
   --segment: #636366;
+  --nav: #1c1c1e;
   --badge: #ff453a;
   --chart-2: #40c8e0;
   --chart-3: #30d158;
@@ -271,6 +274,7 @@
   --color-input: var(--input);
   --color-field: var(--field);
   --color-segment: var(--segment);
+  --color-nav: var(--nav);
   --color-badge: var(--badge);
   --color-brand: var(--brand);
   /* Priorité haute (tâches) : rouge vif, demandé par Marc. Même rouge que les pastilles de nombre. */
@@ -798,6 +802,7 @@ body {
   --input: rgba(17, 17, 19, 0.09);
   --rowhover: rgba(17, 17, 19, 0.035);
   --segment: #ffffff;
+  --nav: #e9e9ec;
   --shadow-float: 0 18px 50px rgba(17, 17, 19, 0.1);
   --badge: #ff2d55;
 
