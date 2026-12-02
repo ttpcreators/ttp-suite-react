@@ -98,6 +98,7 @@ import { lireMarqueChaude, texteMarquesChaudes, type MarqueChaude } from "../_sh
 import { alerteTache, phraseInterne } from "../_shared/tacheDiscrete.ts";
 import { nomsDuRoster } from "../_shared/tacheDiscreteDb.ts";
 import { IGNORES_KEY, controler, ligneProbleme, lireIgnores, sansIgnores, type ControleInput } from "../_shared/controle.ts";
+import { briefDeCollab, planBrief, STATUTS_BRIEF, type ChampsBrief } from "../_shared/remplirBrief.ts";
 import { creatorFloor, creatorTarifText, gridDiff, methodText, pastRates, pastRatesText, readTarifGrid, type CreatorForTarif, type InvoiceItemForPast } from "../_shared/tarif.ts";
 
 type Json = Record<string, unknown>;
@@ -3753,6 +3754,158 @@ const resumerBrief: Tool = {
   },
 };
 
+// Remplir un brief (demande de Marc, 2 décembre 2026) : crée ou complète le brief comme la page
+// Briefs, relié à sa collab dans les deux sens. Tout l'app lit la table `briefs` : page Briefs,
+// fiche de la collab, espace du créateur, Planning (échéance), Aujourd'hui, notifications.
+type BriefPlein = ChampsBrief & { id: string; brand: string; creator: string | null; collab_id: string | null; pdf: unknown };
+const BRIEF_PLEIN = "id, brand, creator, deliverables, due, budget, objectif, consignes, status, collab_id, pdf";
+const remplirBrief: Tool = {
+  name: "remplir_brief",
+  title: "Remplir un brief",
+  description: "Crée ou complète un brief dans TTP Suite (page Briefs), relié à sa collab : il s'affiche aussitôt partout (page Briefs, fiche de la collab, espace du créateur onglet Missions, Planning à l'échéance, Aujourd'hui). Donner la collab (id, de préférence : chaque collab active a déjà son brief, on le complète), ou l'id du brief, ou la marque et le créateur. Seuls les champs donnés sont écrits ; lire_brief d'abord pour ne rien écraser. Ne prévient pas le créateur (prevenir_createur ensuite, si Marc le veut).",
+  write: true,
+  inputSchema: {
+    type: "object",
+    properties: {
+      collab: { type: "string", description: "Id de la collab (collabs) : son brief est complété, ou créé et relié" },
+      brief: { type: "string", description: "Id du brief à compléter" },
+      marque: { type: "string", description: "Marque (sans collab ni brief : retrouve le brief ouvert, sinon en crée un)" },
+      createur: { type: "string", description: "Créateur du roster" },
+      livrables: { type: "string", description: "Ex. « 1 Reel + 3 stories »" },
+      echeance: { type: "string", description: "Date AAAA-MM-JJ (ou JJ/MM/AAAA) ; vide pour l'effacer" },
+      budget: { type: "string", description: "Ex. « 1 500 € HT » (le créateur ne le voit pas dans son espace)" },
+      objectif: { type: "string" },
+      script: { type: "string", description: "Consignes ou script pour le créateur (champ Script de la page Briefs, visible par le créateur)" },
+      statut: { type: "string", enum: [...STATUTS_BRIEF], description: "attente, valider, cours (fait avancer la collab à l'étape 2), terminé (étape 6)" },
+      document: { type: "string", description: "Id d'un PDF de la page Documents à joindre comme brief de la marque" },
+      a_faire: listSchema("Résumé : ce que la marque attend"),
+      a_ne_pas_faire: listSchema("Résumé : interdits"),
+      livrables_et_dates: listSchema("Résumé : formats, dates"),
+      mentions_obligatoires: listSchema("Résumé : #, @, code promo, lien"),
+    },
+    additionalProperties: false,
+  },
+  run: async (sb, _c, a) => {
+    const briefId = str(a.brief, 40), collabId = str(a.collab, 40);
+    if (briefId && !isUuid(briefId)) return fail("Id de brief invalide.");
+    if (collabId && !isUuid(collabId)) return fail("Id de collab invalide.");
+    let createur = "";
+    if (str(a.createur, 80)) {
+      const r = await rosterName(sb, str(a.createur, 80));
+      if ("error" in r) return fail(r.error);
+      createur = r.name;
+    }
+    // 1. La collab et le brief visés.
+    type ColRow = { id: string; brand: string; creator: string | null; brief_id: string | null; deliverables: string | null; status: string | null };
+    let collab: ColRow | null = null;
+    let brief: BriefPlein | null = null;
+    if (briefId) {
+      const { data, error } = await sb.from("briefs").select(BRIEF_PLEIN).eq("id", briefId).maybeSingle<BriefPlein>();
+      if (error) return fail(`Lecture impossible : ${error.message}`);
+      if (!data) return fail("Brief introuvable.");
+      brief = data;
+    }
+    const idCollab = collabId || brief?.collab_id || "";
+    if (idCollab) {
+      const { data } = await sb.from("collabs").select("id, brand, creator, brief_id, deliverables, status").eq("id", idCollab).maybeSingle<ColRow>();
+      if (!data && collabId) return fail("Collab introuvable.");
+      collab = data ?? null;
+    }
+    if (collab && brief && brief.collab_id && brief.collab_id !== collab.id) return fail("Ce brief est relié à une autre collab : rien n'est écrit.");
+    if (collab && !brief) {
+      const { data } = await sb.from("briefs").select(BRIEF_PLEIN).or(`collab_id.eq.${collab.id}${collab.brief_id ? `,id.eq.${collab.brief_id}` : ""}`).limit(5);
+      brief = briefDeCollab(collab, (data as BriefPlein[] | null) ?? []);
+    }
+    if (!brief && !collab) {
+      const m = str(a.marque, 80);
+      if (!m) return fail("Donne la collab, l'id du brief, ou la marque.");
+      let q = sb.from("briefs").select(BRIEF_PLEIN).ilike("brand", like(m)).not("status", "ilike", "%termin%").order("created_at", { ascending: false }).limit(5);
+      if (createur) q = q.ilike("creator", exact(createur));
+      const { data } = await q;
+      const rows = (data as BriefPlein[] | null) ?? [];
+      if (rows.length > 1) return ok(["Plusieurs briefs ouverts correspondent, redemande avec l'id :", ...rows.map((r) => `- ${r.id} · ${r.brand} × ${titleCase(r.creator)} · échéance ${clean(r.due) || "?"}`)].join("\n"));
+      brief = rows[0] ?? null;
+      if (!brief) {
+        // Pas de brief : la collab active de cette marque et de ce créateur, s'il y en a une seule.
+        let qc = sb.from("collabs").select("id, brand, creator, brief_id, deliverables, status").ilike("brand", like(m)).in("status", ["active", "gagnee"]).limit(3);
+        if (createur) qc = qc.ilike("creator", exact(createur));
+        const { data: cs } = await qc;
+        const list = (cs as ColRow[] | null) ?? [];
+        if (list.length === 1) collab = list[0];
+      } else if (brief.collab_id) {
+        const { data } = await sb.from("collabs").select("id, brand, creator, brief_id, deliverables, status").eq("id", brief.collab_id).maybeSingle<ColRow>();
+        collab = data ?? null;
+      }
+    }
+    if (brief && createur && brief.creator && plieNom(brief.creator) !== plieNom(createur)) return fail(`Ce brief est celui de ${titleCase(brief.creator)}, pas de ${titleCase(createur)} : rien n'est écrit.`);
+    // 2. Ce qui change.
+    const plan = planBrief(brief, { livrables: a.livrables, echeance: a.echeance, budget: a.budget, objectif: a.objectif, script: a.script, statut: a.statut });
+    if ("erreur" in plan) return fail(plan.erreur);
+    const patch: Record<string, unknown> = { ...plan.patch };
+    const lignes = plan.changements.map((c) => `- ${c.champ} : ${c.avant} → ${c.apres}`);
+    const docId = str(a.document, 40);
+    if (docId) {
+      if (!isUuid(docId)) return fail("Id de document invalide.");
+      const { data: d } = await sb.from("documents").select("id, name, path").eq("id", docId).maybeSingle<{ id: string; name: string; path: string }>();
+      if (!d) return fail("Document introuvable dans la page Documents.");
+      if (!String(d.path).toLowerCase().endsWith(".pdf")) return fail("Ce document n'est pas un PDF.");
+      patch.pdf = { name: d.name, path: d.path, docId: String(d.id) };
+      lignes.push(`- PDF de la marque : ${d.name}`);
+    }
+    const resume = { faire: listArg(a.a_faire), eviter: listArg(a.a_ne_pas_faire), livrables: listArg(a.livrables_et_dates), mentions: listArg(a.mentions_obligatoires), maj_le: new Date().toISOString(), par: "claude" };
+    const avecResume = resume.faire.length + resume.eviter.length + resume.livrables.length + resume.mentions.length > 0;
+    if (avecResume) { patch.resume = resume; lignes.push("- Résumé en haut du brief"); }
+    // 3. Écrire.
+    let id = brief?.id ?? "";
+    let cree = false;
+    if (!brief) {
+      const marque = collab?.brand ?? str(a.marque, 80);
+      const qui = collab?.creator ?? createur;
+      if (!marque) return fail("Marque manquante pour créer le brief.");
+      if (!qui) return fail("Créateur manquant pour créer le brief (sinon il n'apparaît dans aucun espace créateur).");
+      if (collab && plan.patch.deliverables === "" && collab.deliverables) patch.deliverables = collab.deliverables;
+      const { data: last } = await sb.from("briefs").select("sort_order").order("sort_order", { ascending: false }).limit(1);
+      const ordre = Number(((last as Json[] | null) ?? [])[0]?.sort_order ?? 0) + 1;
+      const row = { brand: marque, creator: qui, who: qui, tone: "cyan", sort_order: ordre, ...patch, ...(collab ? { collab_id: collab.id } : {}) };
+      let ins = await sb.from("briefs").insert(row).select("id").maybeSingle<{ id: string }>();
+      if (ins.error && /resume/i.test(ins.error.message) && avecResume) {
+        delete (row as Record<string, unknown>).resume;
+        ins = await sb.from("briefs").insert(row).select("id").maybeSingle<{ id: string }>();
+      }
+      if (ins.error || !ins.data) return fail(`Brief non créé : ${ins.error?.message ?? "refusé"}`);
+      id = ins.data.id;
+      cree = true;
+    } else {
+      if (collab && !brief.collab_id) patch.collab_id = collab.id;
+      if (!Object.keys(patch).length) return ok(`Rien à changer : le brief ${brief.brand} × ${titleCase(brief.creator)} a déjà ces valeurs (id ${brief.id}).`);
+      const { data, error } = await sb.from("briefs").update(patch).eq("id", brief.id).select("id");
+      if (error) return fail(/resume/i.test(error.message) ? "Le résumé des briefs n'est pas encore installé (SQL) : relance sans les listes du résumé." : `Brief non modifié : ${error.message}`);
+      if (!data?.length) return fail("Brief non modifié (refusé par la base).");
+    }
+    // 4. La collab désigne son brief, et reçoit les livrables si elle n'en a pas.
+    const avert: string[] = [];
+    if (collab) {
+      const pc: Record<string, unknown> = {};
+      if (collab.brief_id !== id && (!collab.brief_id || cree)) pc.brief_id = id;
+      const liv = String(patch.deliverables ?? "").trim();
+      if (liv && !String(collab.deliverables ?? "").trim()) pc.deliverables = liv;
+      if (Object.keys(pc).length) {
+        const { error } = await sb.from("collabs").update(pc).eq("id", collab.id);
+        if (error) avert.push(`Collab pas mise à jour (${error.message}) : relie-la depuis la fiche du brief.`);
+      }
+    } else avert.push("Aucune collab reliée : il apparaît dans Briefs, l'espace du créateur et le Planning, pas sur une fiche de collab.");
+    const { data: fin } = await sb.from("briefs").select(BRIEF_PLEIN).eq("id", id).maybeSingle<BriefPlein>();
+    const b = fin ?? ({ brand: collab?.brand ?? str(a.marque, 80), creator: collab?.creator ?? createur } as BriefPlein);
+    return ok([
+      `✓ Brief ${b.brand} × ${titleCase(b.creator)} ${cree ? "créé" : "mis à jour"} (id ${id})${collab ? `, relié à la collab ${collab.id.slice(0, 8)}` : ""}.`,
+      ...(lignes.length ? lignes : ["- (seul le lien avec la collab a changé)"]),
+      `Visible dans : page Briefs, ${collab ? "fiche de la collab, " : ""}espace de ${titleCase(b.creator)} (Missions)${clean(b.due) ? `, Planning au ${clean(b.due)}` : ""}, Aujourd'hui.`,
+      ...avert,
+      "Le créateur n'est pas prévenu : prevenir_createur (onglet missions) si Marc le veut.",
+    ].join("\n"));
+  },
+};
+
 // ── Pages que le connecteur ne voyait pas (audit du 2 nov., n° 20) ─────────────
 const compta: Tool = {
   name: "compta",
@@ -4458,7 +4611,7 @@ export const TOOLS: Tool[] = [
   pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, permisAlfred, prixConseilleTool, bilanAlfredTool, tauxReponseTool, casClientsTool, marquesAutourTool, previsionTool, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
   creerTache, cocherTache, creerEvenement, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
   mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents, faitSeul,
-  lireBrief, resumerBrief, lireContrat,
+  lireBrief, resumerBrief, remplirBrief, lireContrat,
   compta, journalActivite, corbeille, stats, bilans, checklist, postsInstagram, sourcing, baseCreateurs, disposDuMoisTool, notifications,
   droitsUsage, noterDroits, postsCreateur, preparerContrat,
   ...ADMIN_TOOLS,
