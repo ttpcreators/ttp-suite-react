@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X } from "@/components/icons";
-import { Alert, type AlertVariant } from "@/components/ui/alert";
+import type { AlertVariant } from "@/components/ui/alert";
 import { EN } from "@/lib/i18n/en";
 import { haptic } from "@/lib/haptics";
 
 /*
- * Notifications du bas (agence + créateur) au design « Alert » :
- * carte bordée, icône à gauche, croix pour fermer. Le type est déduit du message
+ * Notifications du bas (agence + créateur) : pilule pleine et monochrome (noire en
+ * clair, blanche en noir), comme le menu de gauche (décembre 2026, demandé par Marc),
+ * icône discrète à gauche, croix pour fermer ; seule une erreur garde un point rouge. Le type est déduit du message
  * (✓ → réussi, « erreur / impossible / échec… » → erreur, « attention / aucun… » →
  * avertissement), ou forcé via toast(message, { variant }).
  */
@@ -62,11 +63,11 @@ function inferVariant(raw: string): AlertVariant {
 }
 
 const ICONS: Record<AlertVariant, ReactNode> = {
-  success: <CircleCheck className="text-signaltext" size={16} strokeWidth={2} />,
-  error: <CircleAlert className="text-dangertext" size={16} strokeWidth={2} />,
-  warning: <TriangleAlert className="text-muted-foreground" size={16} strokeWidth={2} />,
-  info: <Info className="text-muted-foreground" size={16} strokeWidth={2} />,
-  default: <Info className="text-muted-foreground" size={16} strokeWidth={2} />,
+  success: <CircleCheck className="shrink-0 text-background/70" size={16} strokeWidth={2} />,
+  error: <CircleAlert className="shrink-0 text-badge" size={16} strokeWidth={2.25} />,
+  warning: <TriangleAlert className="shrink-0 text-background/70" size={16} strokeWidth={2} />,
+  info: <Info className="shrink-0 text-background/70" size={16} strokeWidth={2} />,
+  default: <Info className="shrink-0 text-background/70" size={16} strokeWidth={2} />,
 };
 
 export function Toaster() {
@@ -99,27 +100,23 @@ export function Toaster() {
       className="pointer-events-none fixed inset-x-0 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[1300] flex flex-col items-center gap-2 px-4 md:bottom-6"
     >
       {items.map((i) => (
-        <Alert
+        <div
           key={i.id}
-          isNotification
-          variant={i.variant}
-          layout="row"
-          icon={ICONS[i.variant]}
-          className="pointer-events-auto w-full animate-[ttp-toast-in_.2s_ease] sm:w-auto sm:min-w-[300px]"
-          action={
-            <button
-              type="button"
-              onClick={() => close(i.id)}
-              aria-label="Fermer la notification"
-              // Zone de toucher de 44 px (le rond visible reste de 28 px).
-              className="relative -my-1 -me-1 grid h-7 w-7 place-items-center after:absolute after:-inset-2 after:content-[''] rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          }
+          role={i.variant === "error" ? "alert" : "status"}
+          className="pointer-events-auto flex max-w-full items-center gap-2.5 rounded-full bg-foreground py-2 pe-2 ps-4 text-background shadow-[var(--shadow-float)] animate-[ttp-toast-in_.2s_ease] sm:max-w-[520px]"
         >
-          <p className="text-sm">{i.message}</p>
-        </Alert>
+          {ICONS[i.variant]}
+          <p className="min-w-0 flex-1 text-[13.5px] font-medium leading-snug">{i.message}</p>
+          <button
+            type="button"
+            onClick={() => close(i.id)}
+            aria-label="Fermer la notification"
+            // Zone de toucher de 44 px (le rond visible reste de 28 px).
+            className="relative grid h-7 w-7 shrink-0 place-items-center rounded-full text-background/55 transition-colors after:absolute after:-inset-2 after:content-[''] hover:bg-background/15 hover:text-background"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
       ))}
     </div>
   );
