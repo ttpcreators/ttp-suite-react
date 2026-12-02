@@ -1238,19 +1238,77 @@ function ConnexionsPane() {
   );
 }
 
-function NotifTextRow({ field, value, onChange, onSave }: { field: NotifTextField; value: string; onChange: (v: string) => void; onSave: () => void }) {
+/** Exemple de détail affiché sous le titre dans l'aperçu (fictif). */
+const NOTIF_EXEMPLES: Record<string, string> = {
+  c_task: "Envoyer le script à la marque avant vendredi",
+  c_brief: "Marque Exemple · un Reel de 30 s",
+  c_debrief: "Bilan de ta collab avec Marque Exemple",
+  c_document: "Contrat Marque Exemple.pdf",
+  c_event: "Tournage · jeudi 14 h",
+  c_mediakit: "Tes chiffres de décembre sont en ligne",
+  c_taskdone: "Ton media kit a été envoyé",
+  c_idea: "Une série de vidéos pour janvier",
+  c_gift: "Un coffret de Marque Exemple arrive",
+  c_invoice: "Facture de décembre",
+  c_payout: "Ton versement est parti",
+  c_brandpaid: "Marque Exemple a réglé la facture",
+};
+const notifExemple = (key: string) =>
+  NOTIF_EXEMPLES[key] ?? "Touche pour voir le détail";
+
+/**
+ * Aperçu d'une notification telle qu'elle s'affiche sur le téléphone (bannière façon
+ * iPhone) : icône de l'app, nom, heure, titre en gras, détail dessous.
+ */
+function NotifPreview({ title, body }: { title: string; body: string }) {
   return (
-    <div className="flex flex-col gap-1">
-      <span className="text-[12px] font-semibold text-foreground">{field.label}</span>
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onBlur={onSave}
-        placeholder={field.def}
-        aria-label={field.label}
-        className="h-9 w-full rounded-[10px] bg-field px-3 text-[13px] text-foreground outline-none focus:ring-2 focus:ring-primary/30"
-      />
-      {field.hint && <span className="text-[11px] leading-snug text-muted-foreground">{field.hint}</span>}
+    <div className="rounded-[22px] bg-field p-4">
+      <div className="mx-auto flex max-w-[400px] items-start gap-3 rounded-[18px] bg-surface p-3 shadow-[0_6px_24px_rgba(0,0,0,0.08)]">
+        <img src={`${import.meta.env.BASE_URL}icon-192.png?v=3`} alt="" className="h-9 w-9 shrink-0 rounded-[9px]" />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="truncate text-[13px] font-semibold text-foreground">{title}</span>
+            <span className="shrink-0 text-[11px] text-muted-foreground">maintenant</span>
+          </div>
+          <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-foreground/75">{body}</p>
+        </div>
+      </div>
+      <p className="mt-2.5 text-center text-[11.5px] text-muted-foreground">Aperçu sur le téléphone</p>
+    </div>
+  );
+}
+
+/**
+ * Une liste de textes de notifications : l'aperçu en haut montre la ligne qu'on modifie,
+ * puis une ligne par notification (nom à gauche, texte à droite).
+ */
+function NotifTextsList({ fields, texts, onChange, onSave }: { fields: NotifTextField[]; texts: Record<string, string>; onChange: (key: string, v: string) => void; onSave: (key: string) => void }) {
+  const [focus, setFocus] = useState(fields[0]?.key ?? "");
+  const f = fields.find((x) => x.key === focus) ?? fields[0];
+  const titre = ((texts[f.key] ?? "").trim() || f.def).replace(/\{createur\}/g, "Léa");
+  return (
+    <div className="flex flex-col gap-4">
+      <NotifPreview title={titre} body={notifExemple(f.key)} />
+      <div className="flex flex-col divide-y divide-border">
+        {fields.map((x) => (
+          <label
+            key={x.key}
+            className="grid items-center gap-x-4 gap-y-1.5 py-2.5 @xl/reglages:grid-cols-[minmax(0,220px)_1fr]"
+          >
+            <span className="text-[13px] text-foreground/80">{x.label}</span>
+            <input
+              value={texts[x.key] ?? ""}
+              onChange={(e) => onChange(x.key, e.target.value)}
+              onFocus={() => setFocus(x.key)}
+              onBlur={() => onSave(x.key)}
+              placeholder={x.def}
+              aria-label={x.label}
+              className="h-9 w-full rounded-full bg-field px-4 text-[13px] text-foreground outline-none transition-shadow placeholder:text-muted-foreground focus:ring-2 focus:ring-foreground/15"
+            />
+          </label>
+        ))}
+      </div>
+      {fields.some((x) => x.hint) && <p className="text-[12px] leading-snug text-muted-foreground">{fields.find((x) => x.hint)?.hint}</p>}
     </div>
   );
 }
@@ -1660,18 +1718,10 @@ export function Parametres() {
         return (
           <>
             <Card anchor="Textes des notifications" title="Ce que reçoit un créateur" hint="Quand tu agis.">
-              <div className="flex flex-col gap-3">
-                {NOTIF_TEXTS_CREATOR.map((f) => (
-                  <NotifTextRow key={f.key} field={f} value={texts[f.key] ?? ""} onChange={(v) => editText(f.key, v)} onSave={() => saveText(f.key, texts[f.key] ?? "")} />
-                ))}
-              </div>
+              <NotifTextsList fields={NOTIF_TEXTS_CREATOR} texts={texts} onChange={editText} onSave={(k) => saveText(k, texts[k] ?? "")} />
             </Card>
             <Card title="Ce que tu reçois" hint="Quand un créateur agit.">
-              <div className="flex flex-col gap-3">
-                {NOTIF_TEXTS_AGENCY.map((f) => (
-                  <NotifTextRow key={f.key} field={f} value={texts[f.key] ?? ""} onChange={(v) => editText(f.key, v)} onSave={() => saveText(f.key, texts[f.key] ?? "")} />
-                ))}
-              </div>
+              <NotifTextsList fields={NOTIF_TEXTS_AGENCY} texts={texts} onChange={editText} onSave={(k) => saveText(k, texts[k] ?? "")} />
             </Card>
           </>
         );

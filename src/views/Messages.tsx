@@ -322,13 +322,13 @@ export function Messages() {
           </button>
         </div>
       ) : state?.data.ok ? (
-        <div role="status" className="mb-4 flex items-center gap-3 rounded-2xl border border-ok/30 bg-ok/[0.08] px-4 py-3">
-          <span aria-hidden className="relative flex h-2.5 w-2.5 shrink-0">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ok opacity-40 motion-reduce:hidden" />
-            <span className="relative h-2.5 w-2.5 rounded-full bg-ok" />
+        <div role="status" className="mb-4 flex items-center gap-3 rounded-[20px] bg-surface px-4 py-3">
+          <span aria-hidden className="relative flex h-2 w-2 shrink-0">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-foreground opacity-25 motion-reduce:hidden" />
+            <span className="relative h-2 w-2 rounded-full bg-foreground" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-semibold text-ok">Instagram connecté{state.data.me ? ` · @${state.data.me}` : ""}</p>
+            <p className="text-[13px] font-semibold text-foreground">Instagram connecté{state.data.me ? <span className="font-normal text-muted-foreground"> · @{state.data.me}</span> : null}</p>
             <p className="text-[12.5px] text-muted-foreground">
               DM reçus en direct, relecture complète toutes les 5 h · dernière {since(direct && Date.parse(direct.at) > Date.parse(state.at) ? direct.at : state.at)}
               {(state.data.left ?? 0) > 0 && <> · {state.data.left} conversation{(state.data.left ?? 0) > 1 ? "s" : ""} encore à lire (en cours, tout seul)</>}
@@ -356,19 +356,19 @@ export function Messages() {
         />
       )}
 
-      <div className="grid min-h-[60vh] grid-cols-1 overflow-hidden rounded-2xl border border-border bg-surface md:grid-cols-[340px_minmax(0,1fr)]">
+      <div className="grid min-h-[60vh] grid-cols-1 overflow-hidden rounded-[24px] bg-surface md:grid-cols-[340px_minmax(0,1fr)]">
         {/* Liste */}
-        <div className={cn("flex min-h-0 min-w-0 flex-col border-border md:border-r", current && "hidden md:flex")}>
-          <div className="space-y-2 border-b border-border p-3">
+        <div className={cn("flex min-h-0 min-w-0 flex-col border-foreground/[0.06] md:border-r", current && "hidden md:flex")}>
+          <div className="space-y-2.5 p-3 pb-2">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un nom, un @, un mot, un email…" className="w-full rounded-md border border-border bg-surface py-2 pl-8 pr-8 text-[13px] outline-none focus:border-primary" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un nom, un @, un mot, un email…" className="h-9 w-full rounded-full bg-field pl-8 pr-8 text-[13px] outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-foreground/15" />
               {q && <button type="button" onClick={() => setQ("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-faint hover:text-foreground" aria-label="Effacer"><X className="h-3.5 w-3.5" /></button>}
             </div>
             {/* Téléphone : une seule rangée qui défile (pas deux lignes de pastilles). */}
             <div className="flex flex-wrap gap-1 max-md:-mx-1 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-1 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden">
               {FILTERS.map((f) => (
-                <button key={f.v} type="button" onClick={() => setFilter(f.v)} className={cn("shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors", filter === f.v ? "bg-foreground text-background" : "bg-panel text-muted-foreground hover:text-foreground")}>
+                <button key={f.v} type="button" onClick={() => setFilter(f.v)} className={cn("shrink-0 rounded-full px-3 py-1 text-[11.5px] font-medium transition-colors", filter === f.v ? "bg-foreground text-background" : "bg-field text-foreground/70 hover:text-foreground")}>
                   {f.label}
                 </button>
               ))}
@@ -379,7 +379,7 @@ export function Messages() {
               {labels.map((l) => {
                 const on = filter === `label:${l}`;
                 return (
-                  <button key={l} type="button" onClick={() => setFilter(on ? "toutes" : `label:${l}`)} className={cn("shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors", on ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground hover:text-foreground")}>
+                  <button key={l} type="button" onClick={() => setFilter(on ? "toutes" : `label:${l}`)} className={cn("shrink-0 rounded-full px-3 py-1 text-[11.5px] font-medium transition-colors", on ? "bg-foreground text-background" : "bg-field text-foreground/70 hover:text-foreground")}>
                     {l}{labelCounts.get(l) ? <span className={cn("ml-1 tabular-nums", on ? "opacity-70" : "text-faint")}>{labelCounts.get(l)}</span> : null}
                   </button>
                 );
@@ -387,11 +387,11 @@ export function Messages() {
               <NewLabel onAdd={addLabel} />
             </div>
           </div>
-          <div className="max-h-[70vh] min-h-0 flex-1 overflow-y-auto">
+          <div className="max-h-[70vh] min-h-0 flex-1 overflow-y-auto px-2 pb-2">
             {view.length ? view.map((t) => {
               const hit = hits?.get(t.id);
               return (
-                <button key={t.id} type="button" onClick={() => setSel(t.id)} className={cn("flex w-full items-start gap-3 border-b border-border/60 px-3 py-2.5 text-left transition-colors hover:bg-rowhover", sel === t.id && "bg-primary/[0.05]")}>
+                <button key={t.id} type="button" onClick={() => setSel(t.id)} className={cn("flex w-full items-start gap-3 rounded-[16px] px-3 py-2.5 text-left transition-colors hover:bg-foreground/[0.04]", sel === t.id && "bg-field hover:bg-field")}>
                   <Avatar t={t} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
@@ -402,9 +402,9 @@ export function Messages() {
                       {hit ? <Rich text={hit} q={q} /> : <>{t.last_from_me ? "Toi : " : ""}{t.last_text}</>}
                     </p>
                     <div className="mt-1 flex flex-wrap gap-1">
-                      {labelsOf(t.id).map((l) => <span key={l} className="rounded-full bg-panel px-1.5 py-px text-[10px] font-medium text-muted-foreground">{l}</span>)}
-                      {t.contact_id && <span className="inline-flex items-center gap-0.5 rounded-full bg-signal/10 px-1.5 py-px text-[10px] font-medium text-signaltext"><Check className="h-2.5 w-2.5" /> Fiche</span>}
-                      {!!t.emails?.length && <span className="inline-flex items-center gap-0.5 rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-medium text-primary"><Mail className="h-2.5 w-2.5" /> Email</span>}
+                      {labelsOf(t.id).map((l) => <span key={l} className="rounded-full bg-field px-2 py-px text-[10.5px] font-medium text-foreground/60">{l}</span>)}
+                      {t.contact_id && <span className="inline-flex items-center gap-0.5 rounded-full bg-field px-2 py-px text-[10.5px] font-medium text-foreground/60"><Check className="h-2.5 w-2.5" /> Fiche</span>}
+                      {!!t.emails?.length && <span className="inline-flex items-center gap-0.5 rounded-full bg-field px-2 py-px text-[10.5px] font-medium text-foreground/60"><Mail className="h-2.5 w-2.5" /> Email</span>}
                     </div>
                   </div>
                 </button>
@@ -449,13 +449,13 @@ export function Messages() {
 
 function Kpi({ icon: Icon, n, label, onClick, hint }: { icon: typeof Mail; n: number; label: string; onClick?: () => void; hint?: string }) {
   return (
-    <button type="button" onClick={onClick} title={hint} className="group/k flex items-center gap-2.5 rounded-2xl border border-border bg-surface px-3 py-2.5 text-left transition-colors hover:border-primary/40 hover:bg-rowhover">
-      <span className="hidden h-8 w-8 shrink-0 place-items-center rounded-full bg-panel text-muted-foreground sm:grid"><Icon className="h-4 w-4" /></span>
+    <button type="button" onClick={onClick} title={hint} className="group/k flex items-center gap-3 rounded-[20px] bg-surface px-4 py-3 text-left transition-colors hover:bg-surface/70">
+      <span className="hidden h-9 w-9 shrink-0 place-items-center rounded-full bg-field text-foreground/60 sm:grid"><Icon className="h-4 w-4" strokeWidth={1.75} /></span>
       <div className="min-w-0 flex-1">
-        <div className="text-[18px] font-bold leading-none tabular-nums text-foreground">{n}</div>
-        <div className="mt-0.5 text-[11px] leading-tight text-muted-foreground">{label}</div>
+        <div className="text-[20px] font-semibold leading-none tracking-[-0.01em] tabular-nums text-foreground">{n}</div>
+        <div className="mt-1 text-[11.5px] leading-tight text-muted-foreground">{label}</div>
       </div>
-      {hint && <span className="hidden shrink-0 text-[11px] font-medium text-primary sm:inline">{hint}</span>}
+      {hint && <span className="hidden shrink-0 rounded-full bg-field px-2.5 py-1 text-[11px] font-medium text-foreground/70 transition-colors group-hover/k:text-foreground sm:inline">{hint}</span>}
     </button>
   );
 }
@@ -810,7 +810,7 @@ function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels,
             <a href={`https://ig.me/m/${encodeURIComponent(t.username)}`} target="_blank" rel="noreferrer" className={BTN}><Send className="h-3 w-3" /> Répondre sur Instagram</a>
           )}
           {contact ? (
-            <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "contacts" }))} className={cn(BTN, "border-signal/40 text-signaltext")}><Check className="h-3 w-3" /> Fiche : {contact.brand}</button>
+            <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "contacts" }))} className={BTN}><Check className="h-3 w-3" /> Fiche : {contact.brand}</button>
           ) : (
             <button type="button" onClick={() => void createContact()} disabled={!!busy} className={BTN}>{busy === "contact" ? <Spin size={12} /> : <Contact className="h-3 w-3" />} Créer la fiche contact</button>
           )}
