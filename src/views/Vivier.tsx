@@ -702,7 +702,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
             </label>
             <div className="mt-3 flex max-w-full items-center gap-1.5">
               <span className="truncate text-[22px] font-bold tracking-tight text-foreground">{r.name}</span>
-              {r.last_contacted && <span className="h-2 w-2 shrink-0 rounded-full bg-signal" title="Déjà contacté" />}
+              {r.last_contacted && <span className="h-2 w-2 shrink-0 rounded-full bg-foreground/45" title="Déjà contacté" />}
             </div>
             {(handleTxt || cat) && (
               <div className="mt-0.5 flex max-w-full items-center justify-center gap-1 text-[13px] font-medium text-primary">
@@ -723,7 +723,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
           <div className="mt-4 grid grid-cols-3 divide-x divide-border rounded-[16px] bg-panel py-3 text-center">
             {([
               ["abonnés", fol != null ? fmtCompact(fol) : "—", ""],
-              ["évolution", g != null && g !== 0 ? growthText(g) : "—", g != null && g > 0 ? "text-ok" : ""],
+              ["évolution", g != null && g !== 0 ? growthText(g) : "—", g != null && g > 0 ? "text-foreground" : ""],
               ["engagement", fmtEr(t?.igEr), ""],
             ] as const).map(([label, value, cls]) => (
               <div key={label} className="min-w-0 px-2">
@@ -821,7 +821,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="text-[15px] font-bold text-foreground">Évolution des abonnés</span>
               {g != null && g !== 0 && (
-                <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", g > 0 ? "bg-ok-soft text-ok" : "bg-field text-muted-foreground")} title="Depuis le relevé précédent">
+                <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", g > 0 ? "bg-foreground/[0.08] text-foreground" : "bg-field text-muted-foreground")} title="Depuis le relevé précédent">
                   {growthText(g)}
                 </span>
               )}
@@ -1103,7 +1103,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                     <div className="min-w-0 flex-1">
                       <div className="flex min-w-0 items-center gap-1.5">
                         <span className="truncate text-[14px] font-semibold text-foreground">{r.name}</span>
-                        {r.last_contacted && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-signal" title="Déjà contacté" />}
+                        {r.last_contacted && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-foreground/45" title="Déjà contacté" />}
                         {/* Lot 8 : potentiel (0-100) et signaux d'alerte (src/lib/talentScore.ts). */}
                         {(() => {
                           const sig = signalTalent({ followers: fol, er: er ?? null, perWeek: tracking[r.id]?.igPw ?? null, growth: snapsOf(r.id).length >= 2 ? g : null });
@@ -1111,7 +1111,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                           return (
                             <span
                               title={sig.alertes.length ? sig.alertes.join(" · ") : "Potentiel : engagement face à sa taille, régularité et taille du compte"}
-                              className={cn("shrink-0 rounded-full px-1.5 py-px text-[10px] font-semibold tabular-nums", sig.alertes.length ? "bg-dangersoft text-dangertext" : sig.score >= 70 ? "bg-signal/15 text-signal" : "bg-field text-muted-foreground")}
+                              className={cn("shrink-0 rounded-full px-1.5 py-px text-[10px] font-semibold tabular-nums", sig.alertes.length ? "bg-dangersoft text-dangertext" : sig.score >= 70 ? "bg-foreground text-background" : "bg-field text-muted-foreground")}
                             >
                               {sig.alertes.length ? "⚠ " : ""}
                               {sig.score}
@@ -1142,7 +1142,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                     {/* Abonnés + évolution depuis le relevé précédent */}
                     <div className="w-[58px] shrink-0 text-right @md:w-[72px]">
                       <div className="text-[14px] font-bold tabular-nums text-foreground">{fol != null ? fmtCompact(fol) : "—"}</div>
-                      {g !== 0 && <div className={cn("text-[11px] font-semibold tabular-nums", g > 0 ? "text-ok" : "text-muted-foreground")}>{growthText(g)}</div>}
+                      {g !== 0 && <div className={cn("text-[11px] font-semibold tabular-nums", g > 0 ? "text-foreground/70" : "text-muted-foreground")}>{growthText(g)}</div>}
                     </div>
                     {/* Engagement public + barre (vert ≥ 3 %, orange 1 à 3 %, gris < 1 %) */}
                     <div className="hidden w-[96px] shrink-0 @2xl:block" title="Engagement public (12 derniers posts)">
