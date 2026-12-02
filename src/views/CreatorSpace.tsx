@@ -48,7 +48,7 @@ import { CreatorNetworks } from "@/components/creator-networks";
 import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
 import { StatusSelect, type StatusOption } from "@/components/ui/status-select";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
-import { SidebarBrand, SidebarLogo, SidebarNav, SidebarUser, sbRailCls } from "@/components/ui/dashboard-sidebar";
+import { SidebarBrand, SidebarLogo, SidebarNav, SidebarUser, sbRailCls, sbRailShellCls } from "@/components/ui/dashboard-sidebar";
 import { EventCalendar, type Ev as CalEv } from "@/components/ui/event-calendar";
 import { parseAmount, formatEuro } from "@/lib/appState";
 import { useLiveKey } from "@/lib/useLive";
@@ -2999,8 +2999,8 @@ export function CreatorSpace({
       <div className={cn("flex min-h-0 flex-1 overflow-hidden", !iosPhone && "rounded-[22px]")}>
         {/* Sidebar desktop repliable */}
         {sbCollapsed ? (
-          <aside className="hidden w-[68px] shrink-0 flex-col items-center glass rounded-[22px] bg-surface p-2 md:flex">
-            <SidebarLogo className="mt-1 h-9 w-9" />
+          <aside className={cn(sbRailShellCls, "hidden md:flex")}>
+            <SidebarLogo className="h-9 w-9 rounded-full" />
             <button
               type="button"
               onClick={() => setSbCollapsed(false)}
@@ -3020,7 +3020,7 @@ export function CreatorSpace({
                   className={cn(sbRailCls(tab === it.id), "relative")}
                 >
                   <it.icon className="h-[18px] w-[18px]" strokeWidth={1.75} />
-                  {it.id === "mails" && mailBadge > 0 && <span aria-hidden className="absolute right-1.5 top-1.5 size-2 rounded-full bg-primary" />}
+                  {it.id === "mails" && mailBadge > 0 && <span aria-hidden className="absolute right-1.5 top-1.5 size-2 rounded-full bg-foreground ring-2 ring-nav" />}
                 </button>
               ))}
             </nav>

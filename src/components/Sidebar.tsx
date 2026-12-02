@@ -14,6 +14,7 @@ import {
   sbIconCls,
   sbItemCls,
   sbRailCls,
+  sbRailShellCls,
   sbBadgeTotal,
   type SbGroup,
   type SbItem,
@@ -122,8 +123,8 @@ export function Sidebar({
   // ── Rail replié : logo + icônes seules (tooltip au survol) + pied ──
   if (collapsed) {
     return (
-      <aside className="flex h-full w-[68px] shrink-0 flex-col items-center glass rounded-[22px] bg-surface p-2">
-        <SidebarLogo className="mt-1 h-9 w-9" />
+      <aside className={sbRailShellCls}>
+        <SidebarLogo className="h-9 w-9 rounded-full" />
         <button
           type="button"
           onClick={() => setCollapsed(false)}
@@ -155,7 +156,7 @@ export function Sidebar({
                   >
                     <it.icon className="h-[18px] w-[18px]" strokeWidth={1.75} />
                     {n > 0 && (
-                      <span aria-hidden className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-foreground px-1 text-[9.5px] font-semibold tabular-nums text-background">
+                      <span aria-hidden className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-foreground px-1 text-[9.5px] font-semibold tabular-nums text-background ring-2 ring-nav">
                         {n > 99 ? "99+" : n}
                       </span>
                     )}
