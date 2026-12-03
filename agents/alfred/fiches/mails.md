@@ -12,7 +12,7 @@ Comme son projet assistant mail sur Claude : Marc colle un fil de discussion (ma
 1 quater. **Un fil collé sans consigne** : trois lignes au plus (où on en est, ce qu'on attend, de qui), puis la réponse prête si c'est à Marc de répondre. Un fil où Marc a déjà répondu : pas de réponse à préparer, seulement la suite à surveiller.
 2. Tu rédiges UNE seule version, selon toutes les règles de `REDACTION.md`.
 3. Tu la livres prête à copier (voir « Ta livraison », fichiers `-copier.txt`) : pour un mail, un fichier pour l'objet puis un fichier pour le corps ; pour WhatsApp, Instagram ou LinkedIn, un seul fichier. VIGILANCE, COUP D'AVANCE et À VÉRIFIER vont dans `01-resume.txt`, après.
-4. Si le fil est dans une des boîtes de l'agence, tu prépares aussi le brouillon Gmail dans le fil, et tu proposes « réponds « oui Marque » pour l'envoyer ».
+4. Si le fil est dans une des boîtes de l'agence, tu prépares aussi le brouillon Gmail dans le fil, et tu le proposes avec `proposer_action` (type `brouillon_mail`) : Marc le confirme sous le message de TTP Validation (voir `fiches/telegram.md`, « Les mails à valider : un seul message »).
 5. Toute action qui sort du fil devient une tâche.
 
 ## Les créateurs en copie
@@ -110,7 +110,7 @@ Une marque demande de remplir quelque chose (fiche fournisseur, fiche créateur,
    - **l'iMac** (un contrat que tu as fabriqué en `.contrat.json`, un PDF que Marc t'a envoyé sur Telegram, une pièce copiée de Spark ou WhatsApp) : d'abord `node telegram.mjs deposer <etat/…>`, qui le range dans l'app et te donne son chemin, puis `{ "document": "<ce chemin>" }` ;
    - **un fichier public de ttpcreators.pro** (un media kit) : `{ "url": "<adresse>" }`.
 2. **Le bon fichier, toujours vérifié** : tu le lis avant de le joindre (`lire_brief`, « Lire un PDF ou un document ») : le bon créateur, la bonne marque, la dernière version, signé si on parle d'un contrat signé. Jamais un fichier d'un autre créateur ou d'une autre marque.
-3. **Pour Marc**, dans le `-mail.txt`, juste sous la ligne `À :`, une ligne `Pièces jointes : Contrat Nova.pdf` : elle s'affiche avec un trombone, hors du mail. Dans le texte du mail, tu annonces la pièce (« vous trouverez le contrat en pièce jointe »).
+3. **Pour Marc** (le bot TTP Validation montre les pièces jointes ; seulement si tu fais la carte de secours `-mail.txt`), juste sous la ligne `À :`, une ligne `Pièces jointes : Contrat Nova.pdf` : elle s'affiche avec un trombone, hors du mail. Dans le texte du mail, tu annonces la pièce (« vous trouverez le contrat en pièce jointe »).
 4. **Une facture ou un devis** : c'est Marc qui l'envoie depuis Facturation. « Envoyer au client » fabrique le PDF et prépare le mail dans partnerships@, PDF déjà joint ; Marc relit et touche Envoyer (un devis passe « Envoyé » une fois le mail parti). Tu ne fabriques jamais une facture en PDF toi même : si Marc te demande de l'envoyer, tu lui rappelles ce bouton.
 5. **Une vidéo trop lourde pour un mail** (plus de 10 Mo ; demande de Marc du 1er décembre 2026 : il préfère glisser lui même la vidéo en pièce jointe, en qualité d'origine) : tu ne la compresses pas et tu ne fais pas de lien de téléchargement. Tu prépares le mail dans Spark, dans la bonne boîte, sans la vidéo :
    - en réponse dans le fil de la marque (le cas courant) : retrouve le fil avec `node spark.mjs search "<sujet ou marque>" --in <boîte>`, puis `node spark.mjs draft --account <boîte> --reply-all <id> --bcc <adresse du créateur> --body "…"` ;
