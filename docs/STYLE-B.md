@@ -57,7 +57,7 @@ Chaque page passe par une capture téléphone et ordinateur montrée à Marc, pu
 | Contacts | `src/views/Contacts.tsx` | ✅ en ligne (carte de chiffres sans filets, filtres et barre en noir) |
 | Facturation | `src/views/Facturation.tsx` | ✅ en ligne (cartes de chiffres et de marge, commission en noir, tableau sans cadre) |
 | Roster | `src/views/Roster.tsx` | ✅ en ligne (carte de chiffres sans filets) |
-| Espace créateurs | `src/views/CreatorSpace.tsx` et onglets | ⏳ |
+| Espace créateurs | `src/views/CreatorSpace.tsx` et onglets | ✅ en ligne (cartes blanches sans bordure ni ombre, chiffres fins, « Ta prochaine étape » en noir, avancement et icônes en noir) |
 | Les autres pages | `src/views/*` | ⏳ |
 
 Changement d'usage à connaître : sur Aujourd'hui, la fiche de détail ne s'ouvre plus d'office
