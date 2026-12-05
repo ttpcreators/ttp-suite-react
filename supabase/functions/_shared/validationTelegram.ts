@@ -17,7 +17,7 @@
 // ============================================================================
 
 export type Clic =
-  | { ok: true; valider: boolean; action: string; callbackId: string; chatId: number; messageId: number; tout?: boolean }
+  | { ok: true; valider: boolean; action: string; callbackId: string; chatId: number; messageId: number; tout?: boolean; modifier?: boolean }
   | { ok: false; raison: "pas_un_clic" | "inconnu" | "autre_groupe" | "donnee"; callbackId?: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -35,6 +35,32 @@ export function memeSecret(recu: string | null | undefined, attendu: string | nu
 /** Les données d'un bouton : « v:<id> » (Confirmer) ou « r:<id> » (Refuser), 38 octets. */
 export const donneeBouton = (valider: boolean, id: string) => `${valider ? "v" : "r"}:${id}`;
 
+/** « Modifier » (demande de Marc, 5 décembre 2026) : « m:<id> ». Marc répond avec ses consignes. */
+export const donneeModifier = (id: string) => `m:${id}`;
+
+/** La question posée après Modifier ; la référence (8 premiers caractères) relie sa réponse au mail. */
+export const questionModifier = (id: string, cible?: string | null) =>
+  `Tes consignes pour le mail${cible ? ` ${String(cible).slice(0, 80)}` : ""} ? Réponds à ce message (« plus court », « enlève le prix », « tutoie-la »…). Réf. ${id.slice(0, 8)}`;
+
+/**
+ * La réponse de Marc à cette question, dans le groupe : { ref, consignes } ou null. Seulement Marc,
+ * seulement en réponse à un message du bot qui porte « Réf. xxxxxxxx ».
+ */
+export function lireConsignes(
+  u: { message?: { text?: string; from?: { id?: number | string }; chat?: { id?: number | string }; message_id?: number; reply_to_message?: { text?: string; from?: { is_bot?: boolean } } } },
+  { marcId, groupeId }: { marcId: string; groupeId: string },
+): { ref: string; consignes: string; chatId: number; messageId: number } | null {
+  const m = u?.message;
+  if (!m || !marcId || String(m.from?.id ?? "") !== String(marcId)) return null;
+  if (!groupeId || String(m.chat?.id ?? "") !== String(groupeId)) return null;
+  const q = m.reply_to_message;
+  if (!q?.from?.is_bot) return null;
+  const ref = /Réf\. ([0-9a-f]{8})\s*$/i.exec(String(q.text ?? ""))?.[1]?.toLowerCase();
+  const consignes = String(m.text ?? "").trim();
+  if (!ref || !consignes) return null;
+  return { ref, consignes: consignes.slice(0, 2000), chatId: Number(m.chat?.id), messageId: Number(m.message_id) };
+}
+
 /** « Tout envoyer » (demande de Marc, 5 décembre 2026) : valide d'un toucher tous les mails à confirmer. */
 export const DONNEE_TOUT = "va:mails";
 
@@ -48,9 +74,9 @@ export function lireClic(u: Update, { marcId, groupeId }: { marcId: string; grou
   const chat = c.message?.chat?.id;
   if (!groupeId || String(chat ?? "") !== String(groupeId)) return { ok: false, raison: "autre_groupe", callbackId };
   if (String(c.data ?? "") === DONNEE_TOUT) return { ok: true, valider: true, action: "", tout: true, callbackId, chatId: Number(chat), messageId: Number(c.message?.message_id) };
-  const m = /^([vr]):(.+)$/.exec(String(c.data ?? ""));
+  const m = /^([vrm]):(.+)$/.exec(String(c.data ?? ""));
   if (!m || !UUID.test(m[2])) return { ok: false, raison: "donnee", callbackId };
-  return { ok: true, valider: m[1] === "v", action: m[2].toLowerCase(), callbackId, chatId: Number(chat), messageId: Number(c.message?.message_id) };
+  return { ok: true, valider: m[1] === "v", ...(m[1] === "m" ? { modifier: true } : {}), action: m[2].toLowerCase(), callbackId, chatId: Number(chat), messageId: Number(c.message?.message_id) };
 }
 
 /** « /id » écrit par Marc (dans le groupe ou en privé) : le bot répond l'identifiant de la discussion. */
@@ -96,7 +122,11 @@ export function messageProposition(a: { id: string; type: string; cible?: string
     a.contexte ? `<i>${esc(String(a.contexte).slice(0, 400))}</i>` : "",
     corps ? `<blockquote expandable>${esc(corps)}</blockquote>` : "",
   ].filter(Boolean).join("\n\n");
-  const boutons = [[{ text: "Confirmer", callback_data: donneeBouton(true, a.id) }, { text: "Refuser", callback_data: donneeBouton(false, a.id) }]];
+  const boutons = [[
+    { text: "Confirmer", callback_data: donneeBouton(true, a.id) },
+    ...(a.type === "brouillon_mail" ? [{ text: "Modifier", callback_data: donneeModifier(a.id) }] : []),
+    { text: "Refuser", callback_data: donneeBouton(false, a.id) },
+  ]];
   // Plusieurs mails à confirmer (celui ci compris) : un bouton pour tous les envoyer d'un toucher.
   if (a.type === "brouillon_mail" && enAttente >= 2) boutons.push([{ text: `Tout envoyer (${enAttente} mails)`, callback_data: DONNEE_TOUT }]);
   return { text, boutons };
