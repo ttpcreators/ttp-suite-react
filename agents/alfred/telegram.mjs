@@ -255,8 +255,10 @@ export function messageMail(text) {
   const envoyer = oui
     ? [{ text: "Envoyer", callback_data: court(oui) }, { text: "Modifier", callback_data: court(`${MODIFIER}${qui}`) }, { text: "Plus tard", callback_data: court(`${PLUS_TARD}${qui}`) }]
     : [];
+  // Ne pas répondre, seul sur sa ligne (spam, arnaque, mail sans intérêt : demande de Marc, 5 décembre 2026).
+  const nePas = oui ? [{ text: "Ne pas répondre", callback_data: court(`${NE_PAS_REPONDRE}${qui}`) }] : [];
   const ouvrir = boutonsLiens(liens);
-  if (envoyer.length && ouvrir.length) return { text: html, html: true, plain: text, boutons: [envoyer, ouvrir, ...(clavier([], actions).boutons ?? [])] };
+  if (envoyer.length) return { text: html, html: true, plain: text, boutons: [envoyer, nePas, ...(ouvrir.length ? [ouvrir] : []), ...(clavier([], actions).boutons ?? [])] };
   return { text: html, html: true, plain: text, ...clavier([...envoyer, ...ouvrir], actions) };
 }
 
@@ -404,6 +406,12 @@ export function messagesFor(name, content, { waEnvoi = null, lot = null } = {}) 
 
 /** Boutons d'un brouillon gérés ici même, sans réveiller Alfred : Modifier et Plus tard. */
 export const MODIFIER = "modifier:";
+/** « Ne pas répondre » : un toucher, le bouton devient 🚫, et Alfred compte le mail comme traité. */
+export const NE_PAS_REPONDRE = "ne-pas-repondre:";
+export const messageNePasRepondre = (data) =>
+  String(data ?? "").startsWith(NE_PAS_REPONDRE)
+    ? `Ne pas répondre au mail ${String(data).slice(NE_PAS_REPONDRE.length) || "ce contact"} (bouton « Ne pas répondre ») : compte-le comme traité, ne le repropose plus.`
+    : null;
 export const PLUS_TARD = "plus-tard:";
 export const PLUS_TARD_QUAND = "plus-tard-quand:";
 
@@ -1983,6 +1991,14 @@ async function main() {
         // Pas de bulle « Noté » non plus (demande de Marc, 5 décembre 2026) : le ✅ suffit.
         await repondre(t);
         kept.push({ ...m, text: messageEnvoye(t.data) });
+        continue;
+      }
+      // « Ne pas répondre » : rien ne part, pas de confirmation ni de bulle ; le clavier devient « 🚫 Pas de réponse ».
+      const nePas = messageNePasRepondre(t.data);
+      if (nePas) {
+        await clavierDe(t, [[{ text: "🚫 Pas de réponse", callback_data: "deja-envoye" }]]);
+        await repondre(t);
+        kept.push({ ...m, text: nePas });
         continue;
       }
       if (t.data === "deja-envoye") {

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, PHRASE_LECON, lireCorrectionMail, consignesModifierMail } from "../telegram.mjs";
+import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail } from "../telegram.mjs";
 
 describe("Alfred : messages Telegram", () => {
   it("échappe le MarkdownV2 hors et dans un bloc de code", () => {
@@ -44,6 +44,7 @@ describe("Alfred : messages Telegram", () => {
     );
     expect(m.boutons).toEqual([
       [{ text: "Envoyer", callback_data: "oui Erwann" }, { text: "Modifier", callback_data: "modifier:Erwann" }, { text: "Plus tard", callback_data: "plus-tard:Erwann" }],
+      [{ text: "Ne pas répondre", callback_data: "ne-pas-repondre:Erwann" }],
       [{ text: "Ouvrir dans Spark", url: "https://sparkmailapp.com/dpl/bl?token=abc" }],
     ]);
     // Brouillon dans la boîte d'un créateur : Alfred ne peut pas l'envoyer, pas de bouton Envoyer.
@@ -680,6 +681,19 @@ describe("Tout envoyer et Modifier pour WhatsApp (histoire 1, 5 décembre 2026)"
     } finally {
       rmSync(here, { recursive: true, force: true });
     }
+  });
+});
+
+describe("Ne pas répondre sous un mail (histoire 5, 5 décembre 2026)", () => {
+  it("le bouton, seul sur sa ligne, seulement sous un mail qu'Alfred peut envoyer", () => {
+    const [m] = messagesFor("02-mail.txt", "Mail à Ilona (Nova) · réponds « oui Nova » pour l'envoyer\nÀ : ilona@exemple.fr · Objet : Collab\n\nBonjour Ilona,\nMerci.");
+    expect(m.boutons[1]).toEqual([{ text: "Ne pas répondre", callback_data: "ne-pas-repondre:Nova" }]);
+    const [spark] = messagesFor("03-mail.txt", "Mail à Lola (Marque) · à envoyer depuis Spark\n\nHello");
+    expect((spark.boutons ?? []).flat().some((b: { text: string }) => b.text === "Ne pas répondre")).toBe(false);
+  });
+  it("le toucher : un seul message pour Alfred, et rien d'autre", () => {
+    expect(messageNePasRepondre("ne-pas-repondre:Nova")).toBe("Ne pas répondre au mail Nova (bouton « Ne pas répondre ») : compte-le comme traité, ne le repropose plus.");
+    expect(messageNePasRepondre("oui Nova")).toBeNull();
   });
 });
 
