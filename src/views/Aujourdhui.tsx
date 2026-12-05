@@ -52,7 +52,7 @@ import {
   isHandled,
   handledToday,
   sectionsOf,
-  summaryLine,
+  totalMinutes,
   type AujBrief,
   type AujCollab,
   type AujCollabStep,
@@ -71,7 +71,6 @@ import { ControleSection } from "@/components/controle-section";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { IconTile } from "@/components/ui/icon-tile";
-import { ProgressRing } from "@/components/ui/progress-ring";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Kbd } from "@/components/ui/kbd";
 import { AddButton } from "@/components/ui/form";
@@ -513,6 +512,53 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
 
 // ─── Page ────────────────────────────────────────────────────────────────────
 
+/** « 5 h 10 », « 12 min » (espaces insécables). */
+function durLabel(min: number): string {
+  if (min >= 60) return `${Math.floor(min / 60)} h${min % 60 ? ` ${String(min % 60).padStart(2, "0")}` : ""}`;
+  return `${min} min`;
+}
+
+/** Grand chiffre fin de l'en-tête de la journée. */
+function BigStat({ label, value, late = false }: { label: string; value: string; late?: boolean }) {
+  return (
+    <div className="min-w-0">
+      <div className="truncate text-[12.5px] text-muted-foreground">{label}</div>
+      <div className={cn("mt-1 truncate text-[30px] font-extralight leading-none tracking-[-0.03em] tabular-nums sm:text-[40px]", late ? "text-wait" : "text-foreground")}>{value}</div>
+    </div>
+  );
+}
+
+/** Carte de la colonne de droite, avec le bouton rond ↗ qui ouvre la page. */
+function SideCard({ title, icon, onOpen, children }: { title: string; icon?: ReactNode; onOpen: () => void; children: ReactNode }) {
+  return (
+    <section className="relative rounded-[22px] bg-surface p-5">
+      <h3 className="flex items-center gap-2 pr-10 text-[15px] font-semibold text-foreground">
+        {icon}
+        {title}
+      </h3>
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`Ouvrir ${title}`}
+        title={`Ouvrir ${title}`}
+        className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full border border-border text-foreground transition-colors hover:bg-rowhover"
+      >
+        <ArrowUpRight className="h-4 w-4" />
+      </button>
+      {children}
+    </section>
+  );
+}
+
+function MiniTile({ label, value, late = false }: { label: string; value: string; late?: boolean }) {
+  return (
+    <div className="min-w-0 rounded-[16px] bg-field p-3">
+      <div className="truncate text-[12px] text-muted-foreground">{label}</div>
+      <div className={cn("mt-2 truncate text-[22px] font-extralight leading-none tracking-[-0.02em] tabular-nums", late ? "text-wait" : "text-foreground")}>{value}</div>
+    </div>
+  );
+}
+
 export function Aujourdhui() {
   const restricted = useRestrictedViews();
   const money = !restricted.includes("relances");
@@ -746,9 +792,8 @@ export function Aujourdhui() {
   const selected = flat.find((i) => i.id === selectedId) ?? null;
   // Vrai dès que l'utilisateur a choisi une ligne lui-même (clic, J/K).
   const pickedByUser = useRef(false);
-  // Ouverture d'office faite (ou panneau fermé à la main) : on ne rouvre plus tout seul.
-  const autoOpened = useRef(false);
-  const dataReady = todos !== null && events !== null && briefs !== null && (!money || invoices !== null);
+  // La fiche ne s'ouvre plus d'office (5 déc. 2026) : sans ligne choisie, la colonne de droite
+  // montre les cartes Collabs, Argent et Alfred ; un clic sur une ligne ouvre sa fiche.
   useEffect(() => {
     const i = flat.findIndex((x) => x.id === selectedId);
     if (i >= 0) {
@@ -758,17 +803,7 @@ export function Aujourdhui() {
     // La ligne traitée disparaît : on passe à la suivante qui demande un geste (comme une boîte
     // mail), sinon le panneau se ferme (jamais sur une facture pas encore échue).
     if (selectedId) setSelectedId(firstActionable(flat.slice(lastIndex.current))?.id ?? null);
-    // Ordinateur : la fiche s'ouvre d'office, une seule fois, sur la première ligne qui demande
-    // un geste (jamais sur une facture pas encore échue) ; s'il n'y en a pas, elle reste fermée.
-    else if (isLg && dataReady && !autoOpened.current) {
-      const first = firstActionable(flat);
-      autoOpened.current = true;
-      if (first) {
-        pickedByUser.current = false; // sélection d'office : les raccourcis E et R ne s'y appliquent pas
-        setSelectedId(first.id);
-      }
-    }
-  }, [flat, selectedId, isLg, dataReady]);
+  }, [flat, selectedId]);
   useEffect(() => {
     if (!selected) setSheetOpen(false);
   }, [selected]);
@@ -1021,7 +1056,7 @@ export function Aujourdhui() {
         <Tabs
           size="sm"
           label="Filtrer les actions"
-          items={filters.map((f) => ({ value: f, label: FILTER_LABEL[f] }))}
+          items={filters.map((f) => ({ value: f, label: FILTER_LABEL[f], count: filterItems(all, f).length }))}
           value={filter}
           onValueChange={(v) => setFilter(v as TodayFilter)}
         />
@@ -1102,29 +1137,95 @@ export function Aujourdhui() {
     />
   ) : null;
 
+  const lateCount = dayItems.filter((i) => (i.lateDays ?? 0) > 0).length;
+  // Cartes de la colonne de droite (version B) : mêmes lectures que la journée, rien de plus.
+  const collabList = collabs ?? [];
+  const collabsActive = collabList.filter((c) => !c.status || c.status === "active").length;
+  const collabsWon = collabList.filter((c) => c.status === "gagnee").length;
+  const collabsStuck = stuckCollabs.size;
+  const argentItems = all.filter((i) => i.section === "argent");
+  const argentLate = argentItems.reduce((s, i) => s + (i.amount ?? 0), 0);
+  const unpaid = (invoices ?? []).filter((iv) => !["payee", "annulee", "brouillon"].includes(iv.status)).length;
+  const paid = (invoices ?? []).filter((iv) => iv.status === "payee").length;
+  const stuckPct = collabsActive ? Math.min(100, (collabsStuck / collabsActive) * 100) : 0;
+  const sideCards = (
+    <div className="space-y-4">
+      <SideCard title="Collabs" onOpen={() => go("collabs")}>
+        <div className="mt-3 flex items-center gap-5">
+          <div
+            className="relative grid h-24 w-24 shrink-0 place-items-center rounded-full"
+            style={{ background: `conic-gradient(var(--color-wait) 0 ${stuckPct}%, var(--color-foreground) ${stuckPct}% ${stuckPct + 3}%, transparent ${stuckPct + 3}%), repeating-linear-gradient(135deg, var(--color-border) 0 1.5px, transparent 1.5px 5px)` }}
+          >
+            <span className="absolute inset-[14px] rounded-full bg-surface" />
+            <span className="relative text-[26px] font-extralight tabular-nums tracking-[-0.03em] text-foreground">{collabsActive}</span>
+          </div>
+          <ul className="space-y-2 text-[13px] text-muted-foreground">
+            <li className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-wait" />{collabsStuck} à faire avancer</li>
+            <li className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-foreground" />{collabsActive} en cours</li>
+            <li className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-border" />{collabsWon} bouclée{collabsWon > 1 ? "s" : ""}</li>
+          </ul>
+        </div>
+      </SideCard>
+      {money && (
+        <SideCard title="Argent" onOpen={() => go("facturation")}>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <MiniTile label="En retard" value={formatEuro(argentLate)} late={argentLate > 0} />
+            <MiniTile label="Relances" value={String(argentItems.length)} />
+            <MiniTile label="À encaisser" value={String(unpaid)} />
+            <MiniTile label="Payées" value={String(paid)} />
+          </div>
+        </SideCard>
+      )}
+      {canAgent && (
+        <SideCard title="Alfred" icon={<TtpSpark className="h-4 w-4" />} onOpen={() => go("agent")}>
+          <p className="mt-2 text-[13px] leading-snug text-muted-foreground">Ses propositions t'attendent dans la page Agents. Rien ne part sans ton « oui ».</p>
+          <button type="button" onClick={() => go("agent")} className="mt-3 h-9 rounded-full bg-field px-4 text-[13.5px] font-semibold text-foreground transition-colors hover:bg-rowhover">
+            Voir ce qu'Alfred propose
+          </button>
+        </SideCard>
+      )}
+    </div>
+  );
+
   return (
     <div ref={rootRef}>
       {header}
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0">
-          {/* Progression de la journée */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[20px] bg-surface p-5">
-            <ProgressRing value={total ? done.length / total : 1} />
-            <div className="min-w-0 flex-1">
-              <div className="text-[16px] font-semibold leading-snug text-foreground">
-                {dayItems.length ? summaryLine(dayItems) : "Tout est traité"}
-              </div>
-              {done.length > 0 && (
-                <div className="text-[14px] leading-snug text-muted-foreground">
-                  {done.length} déjà faite{done.length > 1 ? "s" : ""} {morning ? "ce matin" : "aujourd'hui"}.
-                </div>
-              )}
-              {aheadLine && <div className="text-[14px] leading-snug text-muted-foreground">{aheadLine}</div>}
+          {/* La journée en 3 grands chiffres fins + la barre « fait aujourd'hui » (version B, 5 déc. 2026) */}
+          <div className="rounded-[22px] bg-surface p-5 sm:p-6">
+            <div className="grid grid-cols-3 gap-3">
+              <BigStat label="À traiter" value={String(dayItems.length)} />
+              <BigStat label="En retard" value={String(lateCount)} late={lateCount > 0} />
+              <BigStat label="Temps estimé" value={durLabel(totalMinutes(dayItems))} />
             </div>
-            {flat.length > 0 && (
-              <button type="button" onClick={browseAll} className="h-10 shrink-0 rounded-full bg-field px-4 text-[14px] font-semibold text-foreground transition-colors hover:bg-rowhover max-sm:basis-full">
-                Tout parcourir
-              </button>
+            <div className="mt-5 flex items-center gap-3 text-[13px] text-muted-foreground">
+              <span className="shrink-0">Fait {morning ? "ce matin" : "aujourd'hui"}</span>
+              <div
+                className="relative h-2.5 min-w-0 flex-1 rounded-full text-faint"
+                style={{ backgroundImage: "repeating-linear-gradient(135deg, currentColor 0 1.5px, transparent 1.5px 5px)" }}
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={total}
+                aria-valuenow={done.length}
+                aria-label="Actions faites aujourd'hui"
+              >
+                <span className="absolute inset-y-0 left-0 rounded-full bg-foreground" style={{ width: `${total ? (done.length / total) * 100 : 100}%` }} />
+                <span className="absolute -top-1 h-[18px] w-1 -translate-x-1/2 rounded-full bg-wait" style={{ left: `${total ? (done.length / total) * 100 : 100}%` }} />
+              </div>
+              <span className="shrink-0 tabular-nums">
+                {done.length} / {total}
+              </span>
+            </div>
+            {(aheadLine || flat.length > 0) && (
+              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+                {aheadLine && <span className="min-w-0 flex-1 text-[13px] text-muted-foreground">{aheadLine}</span>}
+                {flat.length > 0 && (
+                  <button type="button" onClick={browseAll} className="h-9 shrink-0 rounded-full bg-foreground px-4 text-[13.5px] font-semibold text-background transition-opacity hover:opacity-90 max-sm:basis-full">
+                    Tout parcourir
+                  </button>
+                )}
+              </div>
             )}
           </div>
 
@@ -1217,16 +1318,17 @@ export function Aujourdhui() {
         {/* Inspecteur : à droite sur grand écran */}
         {isLg && (
           <aside className="min-w-0">
-            <div className="sticky top-4 flex h-[calc(100dvh-9rem)] min-h-[480px] flex-col rounded-[22px] bg-surface p-5">
-              {inspector ?? (
-                <div className="grid flex-1 place-items-center text-center text-[14px] text-muted-foreground">
-                  Choisis une ligne pour voir le détail.
-                </div>
-              )}
-            </div>
+            {inspector ? (
+              <div className="sticky top-4 flex h-[calc(100dvh-9rem)] min-h-[480px] flex-col rounded-[22px] bg-surface p-5">{inspector}</div>
+            ) : (
+              <div className="sticky top-4">{sideCards}</div>
+            )}
           </aside>
         )}
       </div>
+
+      {/* Mobile et tablette : les cartes passent sous la liste */}
+      {!isLg && <div className="mt-6">{sideCards}</div>}
 
       {/* Mobile et tablette : l'inspecteur s'ouvre en feuille du bas */}
       {!isLg && sheetOpen && inspector &&
