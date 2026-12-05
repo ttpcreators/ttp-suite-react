@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DONNEE_TOUT, donneeModifier, lireConsignes, questionModifier, alerteHtml, demandeId, donneeBouton, lireClic, memeSecret, messageApres, messageProposition, texteResultat, texteTout, donneeNePasRepondre, demandeNePasRepondre, PHRASE_LECON, texteDemandeModifier } from "./validationTelegram.ts";
+import { DONNEE_TOUT, donneeModifier, lireConsignes, questionModifier, alerteHtml, demandeId, donneeBouton, lireClic, memeSecret, messageApres, messageProposition, texteResultat, texteTout, donneeNePasRepondre, demandeNePasRepondre, PHRASE_LECON, texteDemandeModifier, messageMaj } from "./validationTelegram.ts";
 
 const ID = "0a263cc9-6bb4-4c8c-9a10-bc2b4bd16af4";
 const cfg = { marcId: "42", groupeId: "-1001" };
@@ -158,5 +158,28 @@ describe("les consignes de Modifier deviennent des leçons (histoire 2)", () => 
     expect(d.texte.endsWith(PHRASE_LECON)).toBe(true);
     expect(d.contexte.endsWith("x".repeat(4000))).toBe(true);
     expect(d.contexte).not.toContain("x".repeat(4001));
+  });
+});
+
+describe("Histoire 3 : le message du groupe suit l'état, par n'importe quel chemin", () => {
+  const a = { id: ID, type: "brouillon_mail", cible: "Nova", contexte: "Relance", contenu: "Bonjour <équipe>" };
+  it("trois états, en tête, sur le texte d'origine reconstruit", () => {
+    const base = messageProposition(a).text;
+    expect(messageMaj({ ...a, statut: "valide" })).toBe(`✅ <b>Validé</b>\n\n${base}`);
+    expect(messageMaj({ ...a, statut: "ecarte" })).toBe(`❌ <b>Refusé</b>\n\n${base}`);
+    expect(messageMaj({ ...a, statut: "ecarte" }, { modifie: true })).toBe(`✏️ <b>Modifié</b>\n\n${base}`);
+    expect(messageApres("X", { ok: true, statut: "ecarte" }, { modifie: true })).toBe("✏️ <b>Modifié</b>\n\nX");
+  });
+  it("un état d'après la validation (envoyé, fait) compte comme validé", () => {
+    expect(messageMaj({ ...a, statut: "fait" })).toMatch(/^✅ <b>Validé<\/b>/);
+  });
+  it("rien tant que la proposition attend, ni pour un état inconnu ou vide", () => {
+    expect(messageMaj({ ...a, statut: "a_valider" })).toBeNull();
+    expect(messageMaj({ ...a, statut: "" })).toBeNull();
+  });
+  it("le texte reste échappé et sous la limite de Telegram", () => {
+    const m = messageMaj({ ...a, contenu: "x".repeat(9000), statut: "valide" }) ?? "";
+    expect(m).not.toContain("<équipe>");
+    expect(m.length).toBeLessThanOrEqual(4000);
   });
 });

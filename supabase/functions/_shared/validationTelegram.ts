@@ -169,11 +169,27 @@ export function texteTout(valides: number, refus: number): string {
 }
 
 /** Le même message après le clic : sans boutons, avec la décision en tête. */
-export function messageApres(texteAvant: string, r: { ok?: boolean; statut?: string } | null, { nePasRepondre = false } = {}): string | null {
+export function messageApres(texteAvant: string, r: { ok?: boolean; statut?: string } | null, { nePasRepondre = false, modifie = false } = {}): string | null {
   if (!r?.ok) return null;
   // Une icône, pas une phrase (demande de Marc, 1er décembre 2026) : on voit d'un coup d'œil que c'est fait.
-  const tete = r.statut === "ecarte" ? (nePasRepondre ? "🚫 <b>Pas de réponse</b>" : "❌ <b>Refusé</b>") : "✅ <b>Validé</b>";
+  const tete = r.statut === "ecarte"
+    ? (modifie ? "✏️ <b>Modifié</b>" : nePasRepondre ? "🚫 <b>Pas de réponse</b>" : "❌ <b>Refusé</b>")
+    : "✅ <b>Validé</b>";
   return `${tete}\n\n${texteAvant}`.slice(0, 4000);
+}
+
+/**
+ * Histoire 3 : le message du groupe quand l'état change ailleurs (Tout envoyer, page Agents, Alfred).
+ * Le texte d'origine est reconstruit depuis la base (messageProposition), l'état en tête, sans
+ * boutons. Null tant que la proposition attend (ou pour un état vide) : rien à changer.
+ */
+export function messageMaj(
+  a: { id: string; type: string; cible?: string | null; contexte?: string | null; contenu?: string | null; statut?: string | null },
+  { modifie = false } = {},
+): string | null {
+  const statut = String(a.statut ?? "");
+  if (!statut || statut === "a_valider") return null;
+  return messageApres(messageProposition(a).text, { ok: true, statut: statut === "ecarte" ? "ecarte" : "valide" }, { modifie });
 }
 
 /**

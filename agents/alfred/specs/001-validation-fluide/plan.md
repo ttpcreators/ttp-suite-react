@@ -38,7 +38,7 @@ Quatre changements qui réutilisent l'existant : les boutons de `telegram.mjs` (
 
 ## Histoire 3 : les messages du groupe se mettent à jour partout
 
-- **SQL** `supabase/sql/2026-12-xx-validation-message-id.sql` (relançable, avec une requête de contrôle, foldé dans `SETUP.sql`, ligne ⏳ dans le tableau d'état) :
+- **SQL** `supabase/sql/2026-12-05-validation-message-id.sql` (relançable, avec une requête de contrôle, foldé dans `SETUP.sql`, ligne ⏳ dans le tableau d'état) :
   - une colonne `agent.actions.telegram_message_id bigint` ;
   - un déclencheur qui, quand `statut` passe de `a_valider` à autre chose et que la colonne est remplie, appelle `validation-telegram/maj` par `pg_net`, comme la route `/alertes`.
 - `posterProposition` renvoie le `message_id` ; `proposer_action` l'enregistre. Si la colonne est absente, avec un repli 42703 / PGRST204, rien ne casse.

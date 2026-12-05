@@ -4399,3 +4399,33 @@ create policy profils_contacts_agence on agent.profils_contacts for all to authe
 
 grant select, insert, update, delete on agent.negociations, agent.profils_contacts to authenticated, service_role;
 revoke all on agent.negociations, agent.profils_contacts from anon;
+
+-- ============================================================================
+-- TTP Validation : les messages du groupe suivent l'état (sql/2026-12-05-validation-message-id.sql,
+-- histoire 3 de agents/alfred/specs/001-validation-fluide). L'identifiant du message posté, et
+-- un réveil de validation-telegram/maj quand le statut quitte « a_valider ».
+-- ============================================================================
+alter table agent.actions add column if not exists telegram_message_id bigint;
+
+create or replace function agent.maj_message_validation() returns trigger
+language plpgsql security definer set search_path = public, agent, pg_temp as $$
+begin
+  if old.statut = 'a_valider' and new.statut is distinct from 'a_valider' and new.telegram_message_id is not null then
+    begin
+      perform net.http_post(
+        url := 'https://zizvggziggswhrbuyhuo.supabase.co/functions/v1/validation-telegram/maj',
+        body := jsonb_build_object('id', new.id),
+        headers := '{"Content-Type": "application/json"}'::jsonb
+      );
+    exception when others then null;
+    end;
+  end if;
+  return new;
+exception when others then
+  return new;
+end $$;
+revoke execute on function agent.maj_message_validation() from public, anon, authenticated;
+
+drop trigger if exists maj_message_validation on agent.actions;
+create trigger maj_message_validation after update of statut on agent.actions
+  for each row execute function agent.maj_message_validation();

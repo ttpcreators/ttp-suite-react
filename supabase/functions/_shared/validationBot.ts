@@ -3,7 +3,7 @@
 // Le jeton (VALIDATION_BOT_TOKEN) et le groupe (VALIDATION_CHAT_ID) sont des secrets Supabase :
 // sans eux, rien n'est posté (la proposition reste dans la page Agents, comme avant).
 // ============================================================================
-import { alerteHtml, messageProposition } from "./validationTelegram.ts";
+import { alerteHtml, messageMaj, messageProposition } from "./validationTelegram.ts";
 
 const jeton = () => Deno.env.get("VALIDATION_BOT_TOKEN") ?? "";
 export const groupeValidation = () => Deno.env.get("VALIDATION_CHAT_ID") ?? "";
@@ -26,13 +26,79 @@ export async function apiValidation(methode: string, corps: Record<string, unkno
   }
 }
 
-/** Poste une proposition dans le groupe, avec Confirmer et Refuser. Vrai si elle est partie. */
-export async function posterProposition(a: { id: string; type: string; cible?: string | null; contexte?: string | null; contenu?: string | null }, enAttente = 0): Promise<boolean> {
+/**
+ * Poste une proposition dans le groupe, avec ses boutons. Renvoie l'identifiant du message
+ * Telegram (gardé dans agent.actions.telegram_message_id, histoire 3), ou null s'il n'est pas parti.
+ */
+export async function posterProposition(a: { id: string; type: string; cible?: string | null; contexte?: string | null; contenu?: string | null }, enAttente = 0): Promise<number | null> {
   const groupe = groupeValidation();
-  if (!jeton() || !groupe) return false;
+  if (!jeton() || !groupe) return null;
   const m = messageProposition(a, enAttente);
   const r = await apiValidation("sendMessage", { chat_id: groupe, text: m.text, parse_mode: "HTML", disable_web_page_preview: true, reply_markup: { inline_keyboard: m.boutons } });
-  return r.ok;
+  if (!r.ok) return null;
+  const id = Number((r.result as { message_id?: unknown } | undefined)?.message_id);
+  return Number.isFinite(id) && id > 0 ? id : null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Histoire 3 : le message du groupe suit l'état de la proposition, par n'importe quel chemin.
+// La base garde l'identifiant du message (SQL 2026-12-05-validation-message-id) et réveille la
+// route /maj quand le statut quitte « a_valider ». Chaque message n'est mis à jour qu'une fois :
+// l'identifiant est effacé au moment où on le prend. Sans la colonne (SQL pas encore lancé),
+// toutes ces fonctions ne font rien et ne cassent rien.
+// ---------------------------------------------------------------------------------------------
+
+/** Garde l'identifiant du message posté pour une proposition. */
+export async function noterMessage(sb: Sb, action: string, messageId: number | null): Promise<void> {
+  if (!messageId) return;
+  try {
+    await sb.schema("agent").from("actions").update({ telegram_message_id: messageId }).eq("id", action);
+  } catch { /* colonne absente : rien */ }
+}
+
+/**
+ * Prend en charge le message d'une proposition (un clic qui met son message à jour lui même) :
+ * renvoie son identifiant et l'efface, pour que /maj ne repasse pas derrière. Null sinon.
+ */
+export async function prendreMessage(sb: Sb, action: string): Promise<number | null> {
+  try {
+    const db = sb.schema("agent").from("actions");
+    const { data, error } = await db.select("telegram_message_id").eq("id", action).maybeSingle();
+    const id = error ? null : Number((data as { telegram_message_id?: unknown } | null)?.telegram_message_id) || null;
+    if (!id) return null;
+    await sb.schema("agent").from("actions").update({ telegram_message_id: null }).eq("id", action).eq("telegram_message_id", id);
+    return id;
+  } catch {
+    return null;
+  }
+}
+
+/** Rend l'identifiant pris par prendreMessage quand le clic n'a rien changé (la proposition attend encore). */
+export async function rendreMessage(sb: Sb, action: string, messageId: number | null): Promise<void> {
+  if (!messageId) return;
+  try {
+    await sb.schema("agent").from("actions").update({ telegram_message_id: messageId }).eq("id", action).eq("statut", "a_valider").is("telegram_message_id", null);
+  } catch { /* rien */ }
+}
+
+/**
+ * Route /maj : relit la proposition, et si elle n'attend plus, met son message du groupe à jour
+ * (l'état en tête, sans boutons). Si Telegram refuse (message de plus de 48 h, déjà supprimé),
+ * on ignore : l'état reste juste dans l'app. Renvoie ce qui s'est passé, pour le journal.
+ */
+export async function majMessage(sb: Sb, action: string): Promise<"modifie" | "refuse" | "rien"> {
+  const groupe = groupeValidation();
+  if (!jeton() || !groupe) return "rien";
+  const db = sb.schema("agent");
+  const { data, error } = await db.from("actions").select("id, type, cible, contexte, contenu, statut, telegram_message_id").eq("id", action).maybeSingle();
+  const a = error ? null : (data as { id: string; type: string; cible: string | null; contexte: string | null; contenu: string | null; statut: string; telegram_message_id: number | null } | null);
+  if (!a?.telegram_message_id) return "rien";
+  const html = messageMaj(a);
+  if (!html) return "rien";
+  const { data: pris } = await db.from("actions").update({ telegram_message_id: null }).eq("id", a.id).eq("telegram_message_id", a.telegram_message_id).select("id");
+  if (!Array.isArray(pris) || !pris.length) return "rien"; // pris par un autre appel
+  const r = await apiValidation("editMessageText", { chat_id: groupe, message_id: a.telegram_message_id, text: html, parse_mode: "HTML", disable_web_page_preview: true });
+  return r.ok ? "modifie" : "refuse";
 }
 
 /**
