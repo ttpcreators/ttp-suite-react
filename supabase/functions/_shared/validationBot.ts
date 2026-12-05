@@ -27,10 +27,10 @@ export async function apiValidation(methode: string, corps: Record<string, unkno
 }
 
 /** Poste une proposition dans le groupe, avec Confirmer et Refuser. Vrai si elle est partie. */
-export async function posterProposition(a: { id: string; type: string; cible?: string | null; contexte?: string | null; contenu?: string | null }): Promise<boolean> {
+export async function posterProposition(a: { id: string; type: string; cible?: string | null; contexte?: string | null; contenu?: string | null }, enAttente = 0): Promise<boolean> {
   const groupe = groupeValidation();
   if (!jeton() || !groupe) return false;
-  const m = messageProposition(a);
+  const m = messageProposition(a, enAttente);
   const r = await apiValidation("sendMessage", { chat_id: groupe, text: m.text, parse_mode: "HTML", disable_web_page_preview: true, reply_markup: { inline_keyboard: m.boutons } });
   return r.ok;
 }
