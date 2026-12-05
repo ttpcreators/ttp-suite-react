@@ -821,25 +821,9 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
               title="Tarifs"
               hint={
                 <>
-                  Prix HT par prestation. Ils s'affichent sur la page « Marques et tarifs » du media kit (web + PDF) et le
-                  deck agence indique « à partir de ». Le media kit est une page publique : masque les prix si tu préfères les donner
-                  au cas par cas.
+                  Prix HT par prestation, pour l'agence seulement : ils ne sont jamais publiés sur le media kit (web, PDF,
+                  deck agence).
                 </>
-              }
-              right={
-              <button
-                type="button"
-                onClick={() => patch({ hideRates: !mk.hideRates })}
-                className={cn(
-                  "flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-[12px] font-medium transition-colors",
-                  !mk.hideRates ? "border border-border bg-muted text-foreground" : "border border-border text-muted-foreground hover:bg-rowhover",
-                )}
-              >
-                <span className={cn("grid h-4 w-4 shrink-0 place-items-center rounded", !mk.hideRates ? "bg-foreground text-background" : "border border-border")}>
-                  {!mk.hideRates && <Check className="h-3 w-3" />}
-                </span>
-                {mk.hideRates ? "Prix masqués" : "Prix affichés"}
-              </button>
               }
             />
             <div className="mb-3 flex flex-wrap items-center gap-2">

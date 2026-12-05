@@ -8,12 +8,13 @@ const price = (p: string) => (/^\d+$/.test(p.trim()) ? formatEuro(Number(p)) : p
 
 /**
  * Aperçu avant d'écrire des tarifs calculés dans un media kit : lignes ajoutées, prix
- * remplacés (ancien → nouveau), rappel si les prix sont masqués sur le kit public.
+ * remplacés (ancien → nouveau), rappel que les prix ne sont jamais publiés.
  */
-export function KitRatesDialog({ title, merge, hideRates, missing, confirmLabel, busy, onConfirm, onClose }: {
+export function KitRatesDialog({ title, merge, missing, confirmLabel, busy, onConfirm, onClose }: {
   title: string;
   merge: RatesMerge;
-  hideRates: boolean;
+  /** Plus utilisé : les prix ne sont jamais publiés (décembre 2026). */
+  hideRates?: boolean;
   missing?: string[];
   confirmLabel: string;
   busy?: boolean;
@@ -50,7 +51,7 @@ export function KitRatesDialog({ title, merge, hideRates, missing, confirmLabel,
           ))}
         </div>
         {missing && missing.length > 0 && <p className="text-[13px] text-wait">Il manque les abonnés {missing.join(", ")} : pas de prix pour {missing.length > 1 ? "ces plateformes" : "cette plateforme"}.</p>}
-        {hideRates && <p className="text-[13px] text-muted-foreground">Les prix sont masqués sur le media kit public : ils restent visibles seulement ici.</p>}
+        <p className="text-[13px] text-muted-foreground">Les prix ne sont jamais publiés sur le media kit : ils restent visibles seulement dans l'app.</p>
         <button type="button" onClick={onConfirm} disabled={busy} className="flex h-11 items-center justify-center rounded-full bg-primary px-4 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40">
           {confirmLabel}
         </button>

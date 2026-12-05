@@ -2291,14 +2291,12 @@ create policy briefs_creator_update on public.briefs for update to authenticated
 -- bas, dans la section « Espace créateur : brief lu, concept… »
 -- (sql/2026-11-23-espace-createur-collab.sql), après les colonnes qu'elle lit.
 
--- 6) MEDIA KIT PUBLIC : quand « Prix masqués » est coché, les tarifs ne doivent pas
---    être lisibles non plus via l'API publique.
+-- 6) MEDIA KIT PUBLIC : les tarifs ne sont JAMAIS lisibles par l'API publique, case
+--    « Prix masqués » cochée ou non (décision de Marc, sql/2026-12-05-mediakit-sans-tarifs).
 create or replace view public.public_mediakit
 with (security_invoker = false) as
   select name, handle, niche, platform, photo_url, sort_order,
-         case when coalesce((mediakit->>'hideRates')::boolean, false)
-              then mediakit - 'rates' - 'ratesNote' - 'ratesNoteEn'
-              else mediakit end as mediakit
+         mediakit - 'rates' - 'ratesNote' - 'ratesNoteEn' - 'hideRates' as mediakit
   from public.creators
   where coalesce(status, 'actif') <> 'inactif';
 grant select on public.public_mediakit to anon, authenticated;
