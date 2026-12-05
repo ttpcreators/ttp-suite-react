@@ -501,7 +501,7 @@ function ThreadRow({ t, folder, on, cursor, showBox, draft, creator, creatorPhot
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               {/* Ligne 1 : qui, puis l'heure (remplacée par les actions au survol). */}
               <span className="flex min-w-0 items-center gap-1.5">
-                {t.unread && <span className="size-2 shrink-0 rounded-full bg-primary"><span className="sr-only">Non lu</span></span>}
+                {t.unread && <span className="size-2 shrink-0 rounded-full bg-foreground"><span className="sr-only">Non lu</span></span>}
                 <span className={cn("min-w-0 truncate text-[13.5px] leading-5 text-foreground", t.unread ? "font-semibold" : "font-medium")}>
                   {folder === "sent" && <span className="font-normal text-muted-foreground">À : </span>}
                   {name}
@@ -2228,7 +2228,7 @@ export function Mails() {
                 <span className={cn("grid size-6 place-items-center rounded-md text-[10.5px] font-bold text-black/75", creatorTone(l.creator))}>
                   {titleCase(l.creator).charAt(0)}
                 </span>
-                {n > 0 && <span aria-hidden className="absolute right-1 top-1 size-2 rounded-full bg-primary ring-2 ring-surface" />}
+                {n > 0 && <span aria-hidden className="absolute right-1 top-1 size-2 rounded-full bg-foreground ring-2 ring-surface" />}
               </button>
             );
           })}
@@ -3091,7 +3091,7 @@ export function Mails() {
         ref={rootRef}
         style={fillH ? { height: fillH } : undefined}
         className={cn(
-          "flex min-w-0 flex-col overflow-clip rounded-2xl border border-border bg-surface lg:grid lg:min-h-[560px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden",
+          "flex min-w-0 flex-col overflow-clip rounded-[22px] bg-surface lg:grid lg:min-h-[560px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden",
           // Téléphone : une discussion ouverte occupe tout l'écran, sans cadre (façon app Mail).
           thread && "max-lg:rounded-none max-lg:border-0 max-lg:bg-transparent",
           mode === "creators" || boxesOn

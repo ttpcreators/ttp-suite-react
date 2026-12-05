@@ -414,13 +414,13 @@ function MediakitFiles() {
 
       {/* Liste */}
       {archivesError ? (
-        <div className="rounded-2xl border border-border bg-surface px-5 py-6 text-[13px] text-destructive">
+        <div className="rounded-[22px] bg-surface px-5 py-6 text-[13px] text-destructive">
           Impossible de charger les media kits. Vérifie ta connexion puis recharge la page.
         </div>
       ) : archives === null ? (
-        <div className="rounded-2xl border border-border bg-surface px-5 py-6 text-[13px] text-muted-foreground">Chargement…</div>
+        <div className="rounded-[22px] bg-surface px-5 py-6 text-[13px] text-muted-foreground">Chargement…</div>
       ) : shown.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-surface p-10 text-center">
+        <div className="rounded-[22px] bg-surface p-10 text-center">
           <ImageIcon className="mx-auto h-8 w-8 text-faint" />
           <div className="mt-3 text-sm font-medium text-foreground">Aucun media kit{selected ? ` pour ${titleCase(selected)}` : ""}</div>
           <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
@@ -430,7 +430,7 @@ function MediakitFiles() {
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {shown.map((row) => (
-            <div key={row.id} className="flex flex-col rounded-2xl border border-border bg-surface p-5">
+            <div key={row.id} className="flex flex-col rounded-[22px] bg-surface p-5">
               <div className="flex items-start gap-3">
                 <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-indigo/15 text-indigo">
                   {isLink(row.path) ? <Link2 className="h-5 w-5" /> : <FileText className="h-5 w-5" />}
@@ -476,7 +476,7 @@ function MediakitFiles() {
       {/* Modale : ajout par lien */}
       {linkOpen && (
         <Overlay className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClose={() => setLinkOpen(false)}>
-          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-2xl border border-border bg-surface p-5 shadow-sm">
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-[22px] bg-surface p-5">
             <div className="mb-4 flex items-center justify-between">
               <div className="text-sm font-semibold">Ajouter un media kit par lien</div>
               <button type="button" onClick={() => setLinkOpen(false)} className="grid h-9 w-9 place-items-center rounded-full text-faint hover:bg-rowhover hover:text-foreground">
@@ -513,7 +513,7 @@ function MediakitFiles() {
       {/* Modale : envoi par mail (multi-destinataires + template) */}
       {sendRow && (
         <Overlay className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClose={() => setSendRow(null)}>
-          <div onClick={(e) => e.stopPropagation()} className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-surface p-5 shadow-sm">
+          <div onClick={(e) => e.stopPropagation()} className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-[22px] bg-surface p-5">
             <div className="mb-4 flex items-center justify-between">
               <div className="text-sm font-semibold">Envoyer le media kit de {titleCase(sendRow.creator ?? "")}</div>
               <button type="button" onClick={() => setSendRow(null)} className="grid h-9 w-9 place-items-center rounded-full text-faint hover:bg-rowhover hover:text-foreground">
@@ -613,7 +613,7 @@ function MediakitFiles() {
       {/* Modale : gérer les templates de mail */}
       {tplMgr && (
         <Overlay className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" onClose={() => setTplMgr(false)}>
-          <div onClick={(e) => e.stopPropagation()} className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-surface p-5 shadow-sm">
+          <div onClick={(e) => e.stopPropagation()} className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-[22px] bg-surface p-5">
             <div className="mb-4 flex items-center justify-between">
               <div className="text-sm font-semibold">Modèles d'e-mail</div>
               <button type="button" onClick={() => setTplMgr(false)} className="grid h-9 w-9 place-items-center rounded-full text-faint hover:bg-rowhover hover:text-foreground">

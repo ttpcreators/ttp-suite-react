@@ -16,7 +16,7 @@ type MetricKey = "vues" | "abonnes" | "engagement" | "interactions";
 
 const METRICS: { key: MetricKey; label: string; color: string; pct?: boolean }[] = [
   { key: "vues", label: "Vues (30 j)", color: "var(--chart-5)" },
-  { key: "abonnes", label: "Abonnés", color: "var(--primary)" },
+  { key: "abonnes", label: "Abonnés", color: "var(--foreground)" },
   { key: "engagement", label: "Engagement", color: "var(--chart-3)", pct: true },
   { key: "interactions", label: "Interactions", color: "var(--chart-4)" },
 ];
@@ -91,28 +91,28 @@ export default function CreatorStatsCard({ entries }: { entries: Entry[] }) {
   const meta = METRICS.find((m) => m.key === active) ?? METRICS[0];
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+    <div className="overflow-hidden rounded-[22px] bg-surface">
       {/* En-tête : titre + onglets de métriques (dernier total) */}
-      <div className="flex flex-col items-stretch border-b border-border sm:flex-row">
+      <div className="flex flex-col items-stretch sm:flex-row">
         <div className="flex flex-1 flex-col justify-center gap-0.5 px-5 py-4">
           <div className="text-sm font-semibold text-foreground">{t("Mes statistiques")}</div>
           <div className="text-[11px] text-faint">{t("D'après les mesures de ton agence")}</div>
         </div>
-        <div className="grid grid-cols-2 gap-px border-t border-border bg-border sm:flex sm:gap-0 sm:overflow-x-auto sm:border-t-0 sm:border-l sm:bg-transparent">
+        <div className="grid grid-cols-2 gap-1 px-3 pb-3 sm:flex sm:overflow-x-auto sm:p-3">
           {METRICS.map((m) => (
             <button
               key={m.key}
               type="button"
               onClick={() => setActive(m.key)}
               className={cn(
-                "flex min-w-0 flex-col justify-center gap-0.5 px-4 py-3 text-left transition-colors sm:min-w-[6.5rem] sm:flex-1 sm:border-l sm:border-border sm:first:border-l-0",
-                active === m.key ? "bg-muted" : "bg-surface hover:bg-rowhover",
+                "flex min-w-0 flex-col justify-center gap-0.5 rounded-[14px] px-3 py-2.5 text-left transition-colors sm:min-w-[6.5rem] sm:flex-1",
+                active === m.key ? "bg-field" : "hover:bg-rowhover",
               )}
             >
               <span className="flex items-center gap-1.5 whitespace-nowrap text-[12px] font-medium text-muted-foreground">
                 <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: m.color }} /> {t(m.label)}
               </span>
-              <span className="text-lg font-bold tabular-nums tracking-tight text-foreground">{fmtVal(totals[m.key], m.pct, lang)}</span>
+              <span className="text-[22px] font-extralight leading-tight tracking-[-0.03em] tabular-nums text-foreground">{fmtVal(totals[m.key], m.pct, lang)}</span>
             </button>
           ))}
         </div>

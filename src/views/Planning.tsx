@@ -250,7 +250,7 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
 
   if (error && !rows)
     return (
-      <div className="rounded-2xl border border-border bg-surface p-6 text-sm text-muted-foreground">
+      <div className="rounded-[22px] bg-surface p-6 text-sm text-muted-foreground">
         Impossible de charger le planning.
       </div>
     );

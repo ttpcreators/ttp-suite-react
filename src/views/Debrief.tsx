@@ -847,7 +847,7 @@ export function Debrief() {
         if (!ready.length) return null;
         return (
           <div className="mb-4 rounded-2xl border border-border bg-foreground/[0.06] p-4">
-            <div className="mb-1 flex items-center gap-2 text-[13px] font-semibold text-primary">
+            <div className="mb-1 flex items-center gap-2 text-[13px] font-semibold text-foreground">
               <Sparkles className="h-4 w-4 shrink-0" /> {ready.length} bilan{ready.length > 1 ? "s" : ""} prêt{ready.length > 1 ? "s" : ""} à préparer
             </div>
             <p className="mb-2.5 text-[12px] text-muted-foreground">Collabs publiées depuis 7 jours : le bilan se remplit tout seul avec les chiffres des posts et une proposition de renouvellement. Une fois créé, la fenêtre d'envoi à la marque s'ouvre, son adresse déjà remplie.</p>
@@ -904,19 +904,19 @@ export function Debrief() {
 
       {/* Contenu */}
       {loading ? (
-        <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+        <div className="rounded-[22px] bg-surface p-5">
           <AnimatedBadge status="loading" size="sm">
             Chargement…
           </AnimatedBadge>
         </div>
       ) : error ? (
-        <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+        <div className="rounded-[22px] bg-surface p-5">
           <AnimatedBadge status="danger" size="sm">
             Erreur de chargement
           </AnimatedBadge>
         </div>
       ) : list.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-surface px-6 py-12 text-center shadow-sm">
+        <div className="rounded-[22px] bg-surface px-6 py-12 text-center">
           <div className="mx-auto mb-3 w-fit"><FileCard formatFile="doc" /></div>
           <div className="text-sm font-medium text-foreground">Aucun debrief pour le moment</div>
           <div className="mt-1.5 text-xs text-faint">
@@ -928,7 +928,7 @@ export function Debrief() {
           {list.map((d, index) => (
             <article
               key={`${d.brand}-${index}`}
-              className="flex flex-col rounded-2xl border border-border bg-surface p-5 shadow-sm"
+              className="flex flex-col rounded-[22px] bg-surface p-5"
             >
               {/* Titre + CA généré / budget + actions */}
               <div className="flex items-start gap-2">
@@ -998,7 +998,7 @@ export function Debrief() {
           ))}
         </div>
       ) : view === "list" ? (
-        <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+        <div className="overflow-hidden rounded-[22px] bg-surface">
           {list.map((d, index) => (
             <div
               key={`${d.brand}-${index}`}
@@ -1027,7 +1027,7 @@ export function Debrief() {
           ))}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-sm">
+        <div className="overflow-x-auto rounded-[22px] bg-surface">
           <table className="w-full min-w-[640px] border-collapse text-left">
             <thead>
               <tr className="border-b border-border bg-panel text-[12px] font-medium text-muted-foreground">

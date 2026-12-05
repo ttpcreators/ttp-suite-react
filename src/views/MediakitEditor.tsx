@@ -149,7 +149,7 @@ const platLabel = (k: string) => PLATFORM_OPTIONS.find((p) => p.key === k)?.labe
 
 const IN = "w-full rounded-lg border border-border bg-surface px-3 py-2 text-[13px] outline-none placeholder:text-faint focus:border-primary focus:ring-2 focus:ring-primary/15";
 const LBL = "mb-1 block text-[12px] font-medium text-muted-foreground";
-const CARD = "rounded-2xl border border-border bg-surface p-5";
+const CARD = "rounded-[22px] bg-surface p-5";
 // Listes éditables : UN cadre, lignes séparées par des filets, champs sans bordure.
 const LIST = "overflow-hidden rounded-xl border border-border divide-y divide-border";
 const BARE = "min-w-0 flex-1 bg-transparent px-3 py-2 text-[13px] text-foreground outline-none transition-colors placeholder:text-faint hover:bg-rowhover/50 focus:bg-rowhover/70";
@@ -557,7 +557,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
       {!selId && mode === "standard" ? (
         <MediakitRoster creators={creators} siteRows={siteRows} mesures={mesures} onOpen={changeCreator} />
       ) : !selId ? (
-        <div className="rounded-2xl border border-border bg-surface p-10 text-center">
+        <div className="rounded-[22px] bg-surface p-10 text-center">
           <ImageIcon className="mx-auto h-8 w-8 text-faint" />
           <div className="mt-3 text-sm font-medium text-foreground">Choisis un créateur</div>
           <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">

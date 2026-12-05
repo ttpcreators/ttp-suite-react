@@ -187,7 +187,7 @@ export function Reversements() {
   // Erreur affichée seulement s'il n'y a rien à montrer (sinon on garde les données en place)
   if (error && !invoices)
     return (
-      <div className="rounded-2xl border border-border bg-surface p-6 text-sm text-muted-foreground">
+      <div className="rounded-[22px] bg-surface p-6 text-sm text-muted-foreground">
         Impossible de charger les reversements.
       </div>
     );
@@ -224,13 +224,13 @@ export function Reversements() {
       })()}
 
       {rows.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-surface p-8 text-center text-sm text-muted-foreground shadow-sm">
+        <div className="rounded-[22px] bg-surface p-8 text-center text-sm text-muted-foreground">
           Aucun reversement à suivre. Marque des factures comme « payées » dans Facturation pour voir ce que tu dois à chaque créateur.
         </div>
       ) : (
         <div className="space-y-3">
           {rows.map((r) => (
-            <div key={r.creator} className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+            <div key={r.creator} className="rounded-[22px] bg-surface p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <CreatorAvatar

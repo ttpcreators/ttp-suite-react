@@ -225,7 +225,7 @@ export function Exclusivites() {
     const st = excluState(e, today);
     const left = daysLeft(e, today);
     return (
-      <div key={e.id} className={cn("flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4 sm:p-5", st === "terminee" && "opacity-70")}>
+      <div key={e.id} className={cn("flex flex-col gap-3 rounded-[22px] bg-surface p-4 sm:p-5", st === "terminee" && "opacity-70")}>
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -395,7 +395,7 @@ export function Exclusivites() {
       {loading && !list.length ? (
         <div className="flex justify-center py-10"><Spin size={18} /></div>
       ) : list.length === toConfirm.length && !toConfirm.length ? (
-        <div className="rounded-2xl border border-border bg-surface p-8 text-center text-sm text-muted-foreground">Aucune exclusivité suivie.</div>
+        <div className="rounded-[22px] bg-surface p-8 text-center text-sm text-muted-foreground">Aucune exclusivité suivie.</div>
       ) : (
         <>
           {section("En cours", groups.en_cours)}

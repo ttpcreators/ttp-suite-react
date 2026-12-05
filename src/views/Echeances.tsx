@@ -270,7 +270,7 @@ export function Echeances() {
       </InlineForm>
 
       {rows.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-surface p-8 text-center text-sm text-muted-foreground shadow-sm">
+        <div className="rounded-[22px] bg-surface p-8 text-center text-sm text-muted-foreground">
           Aucun contrat suivi. Ajoute un contrat (représentation, marque ou UGC) pour être alerté avant sa fin.
         </div>
       ) : (
@@ -278,7 +278,7 @@ export function Echeances() {
           {rows.map(({ d, end, left }) => {
             const badge = badgeFor(left);
             return (
-              <div key={d.id} className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+              <div key={d.id} className="flex flex-col gap-3 rounded-[22px] bg-surface p-5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="truncate text-sm font-semibold text-foreground">{titleCase(d.creator)}</span>

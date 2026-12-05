@@ -106,7 +106,7 @@ export function Diagnostique() {
       <BugsPanel />
 
       {/* Détail par composant */}
-      <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+      <div className="rounded-[22px] bg-surface p-5">
         <div className="mb-3 flex items-center gap-2">
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><HeartPulse className="h-4 w-4" /></span>
           <div className="min-w-0 flex-1">
@@ -135,7 +135,7 @@ export function Diagnostique() {
       </div>
 
       {/* Historique des incidents */}
-      <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+      <div className="rounded-[22px] bg-surface p-5">
         <button type="button" onClick={() => setShowIncidents((v) => !v)} className="flex w-full items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="text-sm font-semibold text-foreground">Historique des incidents</span>

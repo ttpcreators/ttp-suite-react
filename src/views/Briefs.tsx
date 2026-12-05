@@ -411,7 +411,7 @@ export function Briefs() {
   const renderCard = (row: Row): ReactElement => {
     if (editId === row.id) {
       return (
-        <div key={row.id} className="flex flex-col rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <div key={row.id} className="flex flex-col rounded-[22px] bg-card p-4">
           <div className="mb-3 flex items-center justify-between">
             <div className="text-sm font-semibold">Modifier</div>
             <button type="button" onClick={() => setEditId(null)} className="text-faint hover:text-foreground" title="Annuler">
@@ -468,7 +468,7 @@ export function Briefs() {
         key={row.id}
         // Un clic sur le brief efface son repère « nouveau ».
         onClickCapture={() => activity.keys.has(`brief:${row.id}`) && void markActivityRead("brief", row.id)}
-        className={cn("flex flex-col rounded-2xl border border-border bg-card shadow-sm transition-colors hover:bg-rowhover", done ? "p-3.5" : "p-4")}
+        className={cn("flex flex-col rounded-[22px] bg-card transition-colors hover:bg-rowhover", done ? "p-3.5" : "p-4")}
       >
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">

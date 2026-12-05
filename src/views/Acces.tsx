@@ -129,7 +129,7 @@ function AgencyAccountsPanel({ onReset }: { onReset: (email: string) => void }) 
   const when = (iso: string | null) =>
     (fmtDay(iso) ? `connecté le ${fmtDay(iso)}` : EMPTY);
   return (
-    <div className="mb-4 rounded-2xl border border-border bg-surface shadow-sm">
+    <div className="mb-4 rounded-[22px] bg-surface">
       <div className="flex items-center gap-2 border-b border-border px-4 py-3">
         <Crown className="h-4 w-4 text-muted-foreground" />
         <span className="text-[14px] font-semibold text-foreground">Comptes de l'agence</span>
@@ -510,7 +510,7 @@ export function Acces() {
 
       {/* Identifiants affichés une seule fois (non stockés dans l'app). */}
       {created && (
-        <div ref={createdRef} className="mb-4 scroll-mt-4 rounded-2xl border border-border bg-surface p-4 shadow-sm">
+        <div ref={createdRef} className="mb-4 scroll-mt-4 rounded-[22px] bg-surface p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="text-[13px] font-semibold text-foreground">{created.reset ? "Nouveau mot de passe à transmettre" : "Identifiants à transmettre"}</div>
@@ -559,7 +559,7 @@ export function Acces() {
         </div>
       )}
       {!created && pendingEntry && (
-        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface p-4 text-[12px] text-dangertext shadow-sm">
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-[22px] bg-surface p-4 text-[12px] text-dangertext">
           Compte {pendingEntry.email} créé mais pas encore ajouté à la liste.
           <button
             type="button"
@@ -573,7 +573,7 @@ export function Acces() {
       )}
 
       {error ? (
-        <div className="rounded-2xl border border-border bg-surface p-6 text-sm text-muted-foreground">
+        <div className="rounded-[22px] bg-surface p-6 text-sm text-muted-foreground">
           Impossible de charger les accès. Réessaie plus tard.
         </div>
       ) : loading ? (
@@ -583,7 +583,7 @@ export function Acces() {
           </AnimatedBadge>
         </div>
       ) : rows.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground shadow-sm">
+        <div className="rounded-[22px] bg-card p-8 text-center text-sm text-muted-foreground">
           Aucun accès pour le moment. Clique sur « + Accès » pour créer le premier compte créateur.
         </div>
       ) : query.trim() && filtered.length === 0 ? (
@@ -591,7 +591,7 @@ export function Acces() {
           <div className="px-4 py-8 text-center text-sm text-muted-foreground">Aucun résultat pour « {query} »</div>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-border bg-surface divide-y divide-border">
+        <div className="overflow-hidden rounded-[22px] bg-surface divide-y divide-border">
           {filtered.map((a, i) => (
             <AccountRow
               key={`${a.email}-${i}`}

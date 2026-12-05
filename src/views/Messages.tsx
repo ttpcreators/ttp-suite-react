@@ -833,7 +833,7 @@ function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels,
       )}
       {!!t.emails?.length && (
         <div className="flex flex-wrap items-center gap-2 border-b border-border bg-primary/[0.04] px-4 py-2 text-[12px]">
-          <Mail className="h-3.5 w-3.5 text-primary" />
+          <Mail className="h-3.5 w-3.5 text-muted-foreground" />
           <span className="text-muted-foreground">Email{t.emails.length > 1 ? "s" : ""} donné{t.emails.length > 1 ? "s" : ""} :</span>
           {t.emails.map((e) => (
             <button key={e} type="button" onClick={() => void copy(e)} className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">{e}<Copy className="h-3 w-3" /></button>

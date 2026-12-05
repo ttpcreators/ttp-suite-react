@@ -533,11 +533,11 @@ export function CreatorDetail({
     );
   };
 
-  // Cellule de bandeau (langage Aperçu) : posée dans une grille « gap-px bg-border ».
+  // Cellule de la carte de chiffres (style B) : grand chiffre fin, sans filet.
   const stat = (label: string, val: string | null, sub?: string) => (
-    <div className="flex min-w-0 flex-col bg-surface px-4 py-4 sm:px-5 sm:py-5">
+    <div className="flex min-w-0 flex-col px-1 py-1">
       <div className="text-[12px] text-muted-foreground sm:text-[13px]">{label}</div>
-      <div className="mt-2 truncate text-[22px] font-semibold leading-none tracking-tight tabular-nums sm:text-[26px]">{val || "—"}</div>
+      <div className="mt-1.5 truncate text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[36px]">{val || "—"}</div>
       {sub && <div className="mt-3 line-clamp-2 text-[12px] leading-snug text-muted-foreground">{sub}</div>}
     </div>
   );
@@ -691,7 +691,7 @@ export function CreatorDetail({
             {/* Plateformes — logo cliquable (ouvre le profil) + abonnés/taux de la
                 dernière mesure d'engagement, datée automatiquement au jour du calcul */}
             {platCards.length > 0 && (
-              <div className="rounded-2xl border border-border bg-surface p-5">
+              <div className="rounded-[22px] bg-surface p-5">
                 <div className="mb-4 flex items-center justify-between gap-3">
                   {sectionTitle(Share2, "Plateformes")}
                   <button
@@ -792,7 +792,7 @@ export function CreatorDetail({
               </div>
             ) : null;
           })()}
-          <div className="rounded-2xl border border-border bg-surface p-5">
+          <div className="rounded-[22px] bg-surface p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               {sectionTitle(IdCard, "Coordonnées")}
               <div className="flex items-center gap-2">
@@ -922,7 +922,7 @@ export function CreatorDetail({
           </div>
 
           {/* Contrat — date de fin, connecté à la page Échéances */}
-          <div className="rounded-2xl border border-border bg-surface p-5">
+          <div className="rounded-[22px] bg-surface p-5">
             <div className="mb-4 flex items-center justify-between gap-3">
               {sectionTitle(ScrollText, "Contrat")}
               {!ctEditing && (
@@ -1032,7 +1032,7 @@ export function CreatorDetail({
 
       {/* Activité : factures, tâches, briefs, idées */}
       <div className={cn("grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-4", segHide("activite"))}>
-        {founder && <div className="rounded-2xl border border-border bg-surface p-5">
+        {founder && <div className="rounded-[22px] bg-surface p-5">
           <div className="mb-3">{sectionTitle(Receipt, "Facturation")}</div>
           {inv.length === 0 ? (
             <div className="text-xs text-muted-foreground">Aucune facture.</div>
@@ -1048,7 +1048,7 @@ export function CreatorDetail({
             ))
           )}
         </div>}
-        <div className="rounded-2xl border border-border bg-surface p-5">
+        <div className="rounded-[22px] bg-surface p-5">
           <div className="mb-3">{sectionTitle(ListChecks, "À faire")}</div>
           {td.length === 0 ? (
             <div className="text-xs text-muted-foreground">Rien à faire.</div>
@@ -1061,7 +1061,7 @@ export function CreatorDetail({
             ))
           )}
         </div>
-        <div className="rounded-2xl border border-border bg-surface p-5">
+        <div className="rounded-[22px] bg-surface p-5">
           <div className="mb-3">{sectionTitle(FileText, "Briefs")}</div>
           {br.length === 0 ? (
             <div className="text-xs text-muted-foreground">Aucun brief.</div>
@@ -1077,7 +1077,7 @@ export function CreatorDetail({
             ))
           )}
         </div>
-        <div className="rounded-2xl border border-border bg-surface p-5">
+        <div className="rounded-[22px] bg-surface p-5">
           <div className="mb-3">{sectionTitle(Lightbulb, "Idées de contenu")}</div>
           {ideas.length === 0 ? (
             <div className="text-xs text-muted-foreground">Aucune idée.</div>
@@ -1244,7 +1244,7 @@ export function CreatorDetail({
         </>
       )}
       {kitControle && <KitCheckAlert controle={kitControle} onUpdate={updateKit} busy={kitBusy} className="mb-4" />}
-      <div className={cn("mb-4 grid gap-px overflow-hidden rounded-2xl border border-border bg-border", founder ? "grid-cols-2 md:grid-cols-4" : "grid-cols-3", iosPhone && "hidden")}>
+      <div className={cn("mb-4 grid gap-x-4 gap-y-5 rounded-[22px] bg-surface p-5 sm:p-6", founder ? "grid-cols-2 md:grid-cols-4" : "grid-cols-3", iosPhone && "hidden")}>
         {stat(
           "Abonnés",
           totalFollowers > 0 ? fmtCompact(totalFollowers) : (c?.followers ?? null),
