@@ -4,7 +4,7 @@
 
 ## Avant tout
 
-- [ ] T000 Fusionner la PR 388 (Modifier dans TTP Validation), puis déployer `ttp-mcp` et `validation-telegram` (Tout envoyer et Modifier), sur le « oui » de Marc. Les histoires 2 et 3 s'appuient dessus.
+- [x] T000 Fusionner la PR 388 (Modifier dans TTP Validation), puis déployer `ttp-mcp` et `validation-telegram` (Tout envoyer et Modifier), sur le « oui » de Marc. Les histoires 2 et 3 s'appuient dessus. Fait le 5 décembre 2026.
 
 ## Histoire 1 : Modifier et Tout envoyer pour WhatsApp (P1), PR « Alfred : Tout envoyer et Modifier pour WhatsApp »
 
