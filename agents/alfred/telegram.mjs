@@ -135,7 +135,7 @@ const court = (s, max = 64) => {
   return out;
 };
 
-/** Un bouton d'action seul sur sa ligne : « Bouton : Fait (Reverser Léna) = fait tâche d57b… ». */
+/** Un bouton d'action seul sur sa ligne : « Bouton : J'ai reversé Léna = fait tâche d57b… ». */
 const LIGNE_BOUTON = /^\s*Bouton\s*:\s*(.{1,40}?)\s*=\s*(.+?)\s*$/;
 
 /**
