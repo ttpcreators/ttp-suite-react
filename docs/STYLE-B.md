@@ -31,6 +31,18 @@ calme, l'usage réel de chaque page reste au centre (ce n'est pas un simple tabl
 | `HatchBar` | Barre de progression : fait en noir, reste en hachures, repère orange. |
 | `HATCH` | Le motif de hachures, pour un anneau ou une autre forme. |
 
+Deux briques plus anciennes ont été passées en style B (décembre 2026), ce qui habille d'un coup
+les pages qui s'en servent :
+
+- `StatsBento` (`src/components/ui/stats-bento.tsx`) : une carte blanche, grands chiffres fins,
+  sans filets ; sur iPhone, la même carte en 2 × 2. Pages : Facturation, Briefs, Bilans, Gifting,
+  Idées, Prospection, Reversements, WhatsApp, espace créateur.
+- `PhoneStrip` (`src/components/ui/phone-bar.tsx`) : la carte 2 × 2 du téléphone ; la case
+  choisie prend un fond gris, plus de bleu.
+
+À savoir : le thème « studio » fixe le poids des grands chiffres à 450 (`src/index.css`, règle
+« chiffres légers »). `font-extralight` ne s'y voit donc pas : c'est le rendu validé par Marc.
+
 ## Avancement
 
 Ordre : les pages les plus ouvertes sur téléphone, puis l'espace créateurs, puis le reste.
@@ -42,10 +54,10 @@ Chaque page passe par une capture téléphone et ordinateur montrée à Marc, pu
 | To-do | `src/views/Todo.tsx` | ✅ en ligne (grands chiffres filtrants, « En cours » en gris) |
 | Collabs | `src/views/Collabs.tsx` | ✅ en ligne (carte unique : chiffres, barre production, retards par personne ; frise et phases en noir et gris) |
 | Centre de notifications | `src/components/ui/notification-panel.tsx`, `notifications.tsx` | ✅ en ligne (grand chiffre des non lues, onglets en pilules, une seule carte, points noirs) |
-| Contacts | `src/views/Contacts.tsx` | ⏳ |
-| Facturation | `src/views/Facturation.tsx` | ⏳ |
-| Roster | `src/views/Roster.tsx` | ⏳ |
-| Espace créateurs | `src/views/CreatorSpace.tsx` et onglets | ⏳ |
+| Contacts | `src/views/Contacts.tsx` | ✅ en ligne (carte de chiffres sans filets, filtres et barre en noir) |
+| Facturation | `src/views/Facturation.tsx` | ✅ en ligne (cartes de chiffres et de marge, commission en noir, tableau sans cadre) |
+| Roster | `src/views/Roster.tsx` | ✅ en ligne (carte de chiffres sans filets) |
+| Espace créateurs | `src/views/CreatorSpace.tsx` et onglets | ✅ en ligne (cartes blanches sans bordure ni ombre, chiffres fins, « Ta prochaine étape » en noir, avancement et icônes en noir) |
 | Les autres pages | `src/views/*` | ⏳ |
 
 Changement d'usage à connaître : sur Aujourd'hui, la fiche de détail ne s'ouvre plus d'office

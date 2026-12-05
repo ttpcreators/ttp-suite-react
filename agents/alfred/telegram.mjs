@@ -665,7 +665,20 @@ export function consignesModifierWa(here, { id = null, qui = "" } = {}, consigne
     rmSync(join(here, "etat/whatsapp-a-envoyer", `${id}.txt`), { force: true });
     rmSync(join(here, "etat/whatsapp-oui", id), { force: true });
   }
-  return `Modifier le WhatsApp pour ${qui || "ce contact"} (bouton « Modifier ») : ${String(consignes).trim()}\nL'ancien texte ne peut plus partir : refais-le avec ces consignes, dans un nouveau -whatsapp.txt.`;
+  return `Modifier le WhatsApp pour ${qui || "ce contact"} (bouton « Modifier ») : ${String(consignes).trim()}\nL'ancien texte ne peut plus partir : refais-le avec ces consignes, dans un nouveau -whatsapp.txt.\n${PHRASE_LECON}`;
+}
+
+/** Histoire 2 : la consigne d'un Modifier (mail ou WhatsApp) peut devenir une leçon, confirmée par Marc. */
+export const PHRASE_LECON = "Si la consigne vaut au-delà de ce texte, propose la leçon (voir « Apprendre de ses corrections »).";
+
+/** La réponse de Marc à « Ta correction pour le mail … ? » (Modifier sous un mail) : le destinataire, ou null. */
+export function lireCorrectionMail(cite) {
+  return /^Ta correction pour le mail (.+?) \? Réponds à ce message/.exec(String(cite ?? "").replace(/\s+/g, " ").trim())?.[1] ?? null;
+}
+
+/** Le message pour Alfred après une correction de mail par Modifier : refaire le mail, puis la leçon. */
+export function consignesModifierMail(qui, consignes = "") {
+  return `Modifier le mail ${qui || "ce contact"} (bouton « Modifier ») : ${String(consignes).trim()}\n${PHRASE_LECON}`;
 }
 
 /** Les Modifier de WhatsApp en attente de consignes, par message de question (2 jours au plus). */
@@ -724,7 +737,9 @@ export function marcMessages(updates, marcId, offset = 0, groupeId = null) {
       ? `(en réponse à ${cited.from?.is_bot ? (/valid/i.test(String(cited.from?.username ?? "")) ? "un brouillon de TTP Validation" : "ton message") : "son propre message"}${quoted ? ` : « ${quoted.length > 600 ? `${quoted.slice(0, 600)}…` : quoted} »` : ""})`
       : null;
     const replyToId = Number(cited?.message_id) || null;
-    kept.push({ id: Number(m.message_id) || null, at: new Date(Number(m.date) * 1000), text, ...(voice ? { voice } : {}), ...(media ? { media } : {}), ...(reply ? { reply } : {}), ...(replyToId ? { replyToId } : {}) });
+    // Sa correction après Modifier sous un mail : traitée après la transcription (un vocal vaut des consignes).
+    const correctionMail = cited?.from?.is_bot ? lireCorrectionMail(cited?.text) : null;
+    kept.push({ id: Number(m.message_id) || null, at: new Date(Number(m.date) * 1000), text, ...(voice ? { voice } : {}), ...(media ? { media } : {}), ...(reply ? { reply } : {}), ...(replyToId ? { replyToId } : {}), ...(correctionMail ? { correctionMail } : {}) });
   }
   return { kept, next };
 }
@@ -2114,6 +2129,13 @@ async function main() {
       await clavierDe({ chat: e.chat, message: e.message }, [[{ text: "✏️ Modifié", callback_data: "deja-envoye" }]]);
     }
     if (modifsChange) ecrireModifsWa(here, modifs);
+    // Sa correction d'un mail après Modifier : Alfred refait le mail, et propose la leçon si elle vaut
+    // au-delà de ce texte (histoire 2).
+    for (const m of kept) {
+      if (m.toucher || !m.correctionMail) continue;
+      m.text = consignesModifierMail(m.correctionMail, m.text);
+      m.reply = null;
+    }
     for (const [i, m] of kept.entries()) {
       const lien = m.media ? null : trouverLien(m.text);
       if (!lien) continue;
