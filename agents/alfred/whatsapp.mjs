@@ -169,12 +169,69 @@ export function reperePiece(m) {
   return m.fichier ? ` · pièce ${m.id}` : " · pas téléchargée sur ce Mac";
 }
 
-/** Une ligne lisible : « 2026-11-10 15:48 · Léna : texte ». */
+/**
+ * La citation d'une réponse (demande de Marc, 5 décembre 2026 : « lire les messages correctement ») :
+ * WhatsApp range dans ZWAMEDIAITEM.ZMETADATA (protobuf) l'identifiant du message cité (champ 5) et
+ * son texte (champ 19, sous champ 1). Sans elle, un « oui » ou un « ok » se lit sans savoir à quoi
+ * il répond. `hex` : le blob en hexadécimal (sqlite « hex() »). null si ce n'est pas une réponse.
+ */
+export function citation(hex) {
+  const h = String(hex ?? "");
+  if (!h || h.length % 2 || !/^[0-9a-f]+$/i.test(h)) return null;
+  const b = Uint8Array.from(h.match(/../g), (x) => parseInt(x, 16));
+  const champs = (buf) => {
+    const d = {};
+    let i = 0;
+    const varint = () => {
+      let r = 0, f = 1;
+      for (;;) {
+        if (i >= buf.length) throw new Error("fin");
+        const x = buf[i++];
+        r += (x & 0x7f) * f;
+        f *= 128;
+        if (x < 0x80) return r;
+      }
+    };
+    try {
+      while (i < buf.length) {
+        const k = varint();
+        const f = Math.floor(k / 8), w = k % 8;
+        if (w === 0) varint();
+        else if (w === 2) {
+          const l = varint();
+          if (i + l > buf.length) break;
+          if (!(f in d)) d[f] = buf.subarray(i, i + l);
+          i += l;
+        } else if (w === 5) i += 4;
+        else if (w === 1) i += 8;
+        else break;
+      }
+    } catch {
+      // protobuf tronqué : on garde ce qui a été lu
+    }
+    return d;
+  };
+  const dec = (x) => (x ? new TextDecoder("utf-8", { fatal: false }).decode(x) : "");
+  const d = champs(b);
+  const stanza = dec(d[5]).trim();
+  if (!stanza || !d[19]) return null;
+  return { stanza, texte: dec(champs(d[19])[1]).trim() };
+}
+
+/** « (en réponse à Marc : « tu es dispo jeudi ? ») », 100 caractères de citation au plus. */
+export function enReponse(cite) {
+  if (!cite) return "";
+  const t = String(cite.texte ?? "").replace(/\s*\n\s*/g, " / ").trim();
+  const court = t.length > 100 ? `${t.slice(0, 99)}…` : t;
+  return ` (en réponse à ${cite.qui ?? "un message"}${court ? ` : « ${court} »` : ""})`;
+}
+
+/** Une ligne lisible : « 2026-11-10 15:48 · Léna : texte », avec la citation quand c'est une réponse. */
 export function ligne(m, auteur) {
   const c = contenu(m.type, m.texte, m.titre, m.vocal ?? null);
   if (c === null) return null;
   const avecPiece = c.replace(/^\[([^\]]*)\]/, (_t, dedans) => `[${dedans}${reperePiece(m)}]`);
-  return `${heure(appleVersDate(m.date))} · ${auteur} : ${avecPiece.replace(/\s*\n\s*/g, " / ")}`;
+  return `${heure(appleVersDate(m.date))} · ${auteur}${enReponse(m.cite)} : ${avecPiece.replace(/\s*\n\s*/g, " / ")}`;
 }
 
 /** Nom du fichier copié pour Alfred : « wa-123-brief.pdf » (rien qui sorte du dossier). */
@@ -393,18 +450,42 @@ function messages(q, jid, depuis, max) {
   const apres = depuis ? `and m.ZMESSAGEDATE >= ${dateVersApple(depuis)}` : "";
   const rows = q(`select m.Z_PK as id, m.ZMESSAGEDATE as date, m.ZISFROMME as moi, m.ZMESSAGETYPE as type, m.ZTEXT as texte, i.ZTITLE as titre,
       i.ZMEDIALOCALPATH as fichier, i.ZMOVIEDURATION as duree, m.ZSTANZAID as stanza,
-      coalesce(g.ZCONTACTNAME, g.ZFIRSTNAME) as membre
+      coalesce(g.ZCONTACTNAME, g.ZFIRSTNAME) as membre, hex(i.ZMETADATA) as meta
     from ZWAMESSAGE m join ZWACHATSESSION s on s.Z_PK = m.ZCHATSESSION
     left join ZWAMEDIAITEM i on i.Z_PK = m.ZMEDIAITEM
     left join ZWAGROUPMEMBER g on g.Z_PK = m.ZGROUPMEMBER
     where s.ZCONTACTJID = '${jid}' ${apres}
     order by m.ZMESSAGEDATE desc limit ${max}`);
-  for (const r of rows) r.chat = jid;
+  for (const r of rows) {
+    r.chat = jid;
+    r.cite = citation(r.meta);
+    delete r.meta;
+  }
+  // Qui a écrit le message cité, et son contenu quand la citation n'a pas de texte (photo, vocal).
+  const ids = [...new Set(rows.map((r) => r.cite?.stanza).filter((x) => x && /^[0-9A-Za-z._:-]{6,80}$/.test(x)))];
+  if (ids.length) {
+    const cites = q(`select m.ZSTANZAID as stanza, m.ZISFROMME as moi, m.ZMESSAGETYPE as type, m.ZTEXT as texte, i.ZTITLE as titre,
+        coalesce(g.ZCONTACTNAME, g.ZFIRSTNAME) as membre
+      from ZWAMESSAGE m left join ZWAMEDIAITEM i on i.Z_PK = m.ZMEDIAITEM
+      left join ZWAGROUPMEMBER g on g.Z_PK = m.ZGROUPMEMBER
+      where m.ZSTANZAID in (${ids.map((x) => `'${x}'`).join(",")})`);
+    const par = Object.fromEntries(cites.map((c) => [c.stanza, c]));
+    for (const r of rows) {
+      const c = r.cite && par[r.cite.stanza];
+      if (!c) continue;
+      r.cite.moi = !!c.moi;
+      r.cite.membre = c.membre ?? null;
+      if (!r.cite.texte) r.cite.texte = contenu(c.type, c.texte, c.titre) ?? "";
+    }
+  }
   return rows.reverse();
 }
 
 function afficher(entree, rows) {
-  return rows.map((m) => ligne(m, m.moi ? "Marc" : m.membre || entree.nom)).filter(Boolean);
+  const nom = (moi, membre) => (moi ? "Marc" : membre || entree.nom);
+  return rows
+    .map((m) => ligne(m.cite ? { ...m, cite: { ...m.cite, qui: m.cite.moi === undefined ? "un message" : nom(m.cite.moi, m.cite.membre) } } : m, nom(m.moi, m.membre)))
+    .filter(Boolean);
 }
 
 function option(args, nom, defaut) {
@@ -451,7 +532,7 @@ function main() {
         .map((x) => ({ x, b: balleChezMarc(vocaux(messages(q, x.jid, null, 15), compteur), maintenant, heures) }))
         .filter((r) => r.b && r.b.heures <= jours * 24)
         .sort((a, b) => b.b.heures - a.b.heures)
-        .map((r) => `${r.x.nom} · attend depuis ${attente(r.b.heures)} · ${ligne(r.b.dernier, r.b.dernier.membre || r.x.nom)}`),
+        .map((r) => `${r.x.nom} · attend depuis ${attente(r.b.heures)} · ${afficher(r.x, [r.b.dernier])[0]}`),
     );
     console.log(lignes.length ? lignes.join("\n") : `Personne n'attend de réponse de Marc sur WhatsApp depuis plus de ${heures} h.`);
     return;
