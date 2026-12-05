@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { contientMots, appleVersDate, attente, balleChezMarc, cleVocal, contenu, duree, correspond, dateVersApple, heure, ligne, lireDate, lireListe, numeroDe, trouver, lirePreparation, refusEnvoi, destinataire, ligneAutorisee, ID_ENVOI } from "../whatsapp.mjs";
+import { citation, enReponse, contientMots, appleVersDate, attente, balleChezMarc, cleVocal, contenu, duree, correspond, dateVersApple, heure, ligne, lireDate, lireListe, numeroDe, trouver, lirePreparation, refusEnvoi, destinataire, ligneAutorisee, ID_ENVOI } from "../whatsapp.mjs";
 
 describe("Alfred : discussions WhatsApp", () => {
   it("convertit les dates WhatsApp (secondes depuis 2001) à l'heure de Paris", () => {
@@ -135,5 +135,32 @@ describe("WhatsApp : les pièces jointes", () => {
     expect(ligneAutorisee("33600000000@s.whatsapp.net", "a | b\nc")).toBe("33600000000@s.whatsapp.net | a   b c");
     expect(ligneAutorisee("rm -rf", "X")).toBeNull();
     expect(ligneAutorisee("120363000000@g.us", "")).toBeNull();
+  });
+});
+
+describe("WhatsApp : les réponses citées", () => {
+  // Protobuf de WhatsApp : champ 5 = id du message cité, champ 19 { 1 = son texte }.
+  const pb = (stanza: string, texte: string) => {
+    const enc = (s: string) => [...new TextEncoder().encode(s)];
+    const t = enc(texte);
+    const sub = [0x0a, t.length, ...t];
+    const id = enc(stanza);
+    const champ19 = [0x9a, 0x01, sub.length, ...sub];
+    return Buffer.from([0x2a, id.length, ...id, ...champ19, 0x08, 0x01]).toString("hex");
+  };
+  it("retrouve l'id et le texte du message cité", () => {
+    expect(citation(pb("3EB0ABCDEF123456", "Tu es dispo jeudi ?"))).toEqual({ stanza: "3EB0ABCDEF123456", texte: "Tu es dispo jeudi ?" });
+  });
+  it("pas une réponse, ou blob illisible : null", () => {
+    expect(citation(null)).toBeNull();
+    expect(citation("zz")).toBeNull();
+    expect(citation(Buffer.from([0x08, 0x01]).toString("hex"))).toBeNull();
+    expect(citation(pb("3EB0", "x").slice(0, 10))).toBeNull();
+  });
+  it("la ligne dit à quoi répond le message", () => {
+    expect(enReponse({ qui: "Marc", texte: "Tu es dispo\njeudi ?" })).toBe(" (en réponse à Marc : « Tu es dispo / jeudi ? »)");
+    expect(enReponse(null)).toBe("");
+    const l = ligne({ date: 784000000, type: 0, texte: "Oui !", cite: { qui: "Marc", texte: "On cale le tournage le 12 ?" } }, "Léna");
+    expect(l).toMatch(/· Léna \(en réponse à Marc : « On cale le tournage le 12 \? »\) : Oui !$/);
   });
 });
