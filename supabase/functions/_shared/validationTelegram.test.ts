@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DONNEE_TOUT, alerteHtml, demandeId, donneeBouton, lireClic, memeSecret, messageApres, messageProposition, texteResultat, texteTout } from "./validationTelegram.ts";
+import { DONNEE_TOUT, donneeModifier, lireConsignes, questionModifier, alerteHtml, demandeId, donneeBouton, lireClic, memeSecret, messageApres, messageProposition, texteResultat, texteTout } from "./validationTelegram.ts";
 
 const ID = "0a263cc9-6bb4-4c8c-9a10-bc2b4bd16af4";
 const cfg = { marcId: "42", groupeId: "-1001" };
@@ -55,15 +55,15 @@ describe("textes", () => {
     expect(texteResultat({ ok: false, raison: "deja", statut: "valide" })).toBe("Déjà validée.");
     expect(texteResultat(null)).toContain("Erreur");
   });
-  it("le message du groupe : échappé, avec les deux boutons", () => {
+  it("le message du groupe : échappé, avec ses boutons", () => {
     const m = messageProposition({ id: ID, type: "brouillon_mail", cible: "Nova <Ilona>", contexte: "De : partnerships@", contenu: "À : ilona@exemple.fr\nObjet : Contrat\n\nBonjour & merci" });
     expect(m.text).toContain("Nova &lt;Ilona&gt;");
     expect(m.text).toContain("Bonjour &amp; merci");
-    expect(m.boutons[0].map((b) => b.callback_data)).toEqual([`v:${ID}`, `r:${ID}`]);
+    expect(m.boutons[0].map((b) => b.callback_data)).toEqual([`v:${ID}`, `m:${ID}`, `r:${ID}`]);
     expect(Buffer.byteLength(m.boutons[0][0].callback_data)).toBeLessThanOrEqual(64);
     expect(messageApres("X", { ok: true, statut: "valide" })).toMatch(/^✅ <b>Validé<\/b>/);
     expect(messageApres("X", { ok: true, statut: "ecarte" })).toMatch(/^❌ <b>Refusé<\/b>/);
-    expect(m.boutons[0].map((b) => b.text)).toEqual(["Confirmer", "Refuser"]);
+    expect(m.boutons[0].map((b) => b.text)).toEqual(["Confirmer", "Modifier", "Refuser"]);
     expect(m.text).not.toMatch(/[✉️⚙️✅❌]/u);
     expect(messageApres("X", { ok: false })).toBeNull();
   });
@@ -85,6 +85,24 @@ describe("Tout envoyer", () => {
     expect(texteTout(3, 0)).toBe("3 mails validés, Alfred les envoie dans la minute.");
     expect(texteTout(1, 1)).toBe("1 mail validé, Alfred l'envoie dans la minute. 1 à revoir dans la page Agents.");
     expect(texteTout(0, 0)).toBe("Plus aucun mail à confirmer.");
+  });
+});
+
+describe("Modifier", () => {
+  const rep = (texte: string, cite: string, from = "42", bot = true) => ({ message: { text: texte, message_id: 9, from: { id: from }, chat: { id: "-1001" }, reply_to_message: { text: cite, from: { is_bot: bot } } } });
+  it("bouton Modifier sous un mail seulement", () => {
+    const a = { id: ID, type: "brouillon_mail", cible: "Nova", contenu: "Bonjour" };
+    expect(messageProposition(a).boutons[0].map((b) => b.text)).toEqual(["Confirmer", "Modifier", "Refuser"]);
+    expect(lireClic({ callback_query: { id: "c", data: donneeModifier(ID), from: { id: "42" }, message: { message_id: 7, chat: { id: "-1001" } } } }, cfg)).toMatchObject({ ok: true, modifier: true, valider: false, action: ID });
+    expect(messageProposition({ ...a, type: "alerte" }).boutons[0].map((b) => b.text)).toEqual(["Confirmer", "Refuser"]);
+  });
+  it("la réponse de Marc à la question du bot", () => {
+    const q = questionModifier(ID, "Nova");
+    expect(q.endsWith(`Réf. ${ID.slice(0, 8)}`)).toBe(true);
+    expect(lireConsignes(rep("plus court", q), cfg)).toEqual({ ref: ID.slice(0, 8), consignes: "plus court", chatId: -1001, messageId: 9 });
+    expect(lireConsignes(rep("plus court", q, "99"), cfg)).toBeNull();
+    expect(lireConsignes(rep("plus court", q, "42", false), cfg)).toBeNull();
+    expect(lireConsignes(rep("plus court", "un autre message"), cfg)).toBeNull();
   });
 });
 

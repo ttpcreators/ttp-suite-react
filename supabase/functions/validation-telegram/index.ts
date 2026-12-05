@@ -11,7 +11,7 @@
 // Règles : _shared/validationTelegram.ts. Rien d'autre n'est possible par ce bot.
 // ============================================================================
 import { getServiceClient } from "../_shared/google.ts";
-import { REFUS_CLIC, demandeId, lireClic, memeSecret, messageApres, texteResultat, texteTout } from "../_shared/validationTelegram.ts";
+import { REFUS_CLIC, demandeId, lireClic, lireConsignes, memeSecret, messageApres, questionModifier, texteResultat, texteTout } from "../_shared/validationTelegram.ts";
 import { apiValidation, groupeValidation, viderAlertes } from "../_shared/validationBot.ts";
 
 const SECRET = Deno.env.get("VALIDATION_WEBHOOK_SECRET") ?? "";
@@ -40,6 +40,36 @@ Deno.serve(async (req: Request) => {
     return fini();
   }
 
+  // Les consignes de Marc après « Modifier » (sa réponse à la question du bot) : le mail est écarté
+  // et Alfred reçoit une demande pour le refaire ; il le repropose ensuite dans le groupe.
+  const consignes = lireConsignes(u, { marcId: MARC, groupeId: groupeValidation() });
+  if (consignes) {
+    const sb = getServiceClient();
+    const { data: liste } = await sb.schema("agent").from("actions").select("id, cible, contenu")
+      .eq("statut", "a_valider").eq("type", "brouillon_mail")
+      .gte("cree_le", new Date(Date.now() - 7 * 86400000).toISOString()).limit(100);
+    const a = ((liste ?? []) as { id: string; cible: string | null; contenu: string | null }[]).find((x) => x.id.startsWith(consignes.ref));
+    if (!a || !/^[0-9a-f-]{36}$/i.test(COMPTE)) {
+      await apiValidation("sendMessage", { chat_id: consignes.chatId, text: "Ce mail n'est plus à confirmer (déjà envoyé, refusé ou trop ancien) : écris ta demande à Alfred.", reply_parameters: { message_id: consignes.messageId } });
+      return fini();
+    }
+    const { data: r } = await sb.schema("agent").rpc("valider_par_telegram", { p_action: a.id, p_valider: false, p_compte: COMPTE });
+    if (!(r as { ok?: boolean } | null)?.ok) {
+      await apiValidation("sendMessage", { chat_id: consignes.chatId, text: "Je n'ai pas pu reprendre ce mail : écris ta demande à Alfred.", reply_parameters: { message_id: consignes.messageId } });
+      return fini();
+    }
+    await sb.schema("agent").from("demandes").insert({
+      texte: `Modifie le mail ${a.cible ?? ""} selon les consignes de Marc, puis repropose-le dans le groupe (proposer_action, brouillon_mail) : « ${consignes.consignes} »`,
+      contexte: `Bouton « Modifier » de TTP Validation, proposition ${a.id} (écartée). Brouillon d'origine :\n${String(a.contenu ?? "").slice(0, 4000)}`,
+      auteur: "Marc (TTP Validation)",
+      auteur_id: COMPTE,
+    });
+    // Un 👌 sur sa réponse, pas de message en plus (demande de Marc, 1er décembre 2026 : une icône).
+    await apiValidation("setMessageReaction", { chat_id: consignes.chatId, message_id: consignes.messageId, reaction: [{ type: "emoji", emoji: "👌" }] });
+    console.log("validation-telegram : consignes de modification transmises à Alfred");
+    return fini();
+  }
+
   const c = lireClic(u, { marcId: MARC, groupeId: groupeValidation() });
   if (!c.ok) {
     if (c.callbackId) await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: REFUS_CLIC[c.raison] ?? "Refusé.", show_alert: c.raison === "inconnu" });
@@ -51,6 +81,23 @@ Deno.serve(async (req: Request) => {
   }
 
   const debut = Date.now();
+  // « Modifier » : le bot demande les consignes en réponse ; rien n'est validé ni écarté tant que
+  // Marc n'a pas répondu (le mail reste à confirmer, ses boutons restent).
+  if (c.modifier) {
+    const { data: a } = await getServiceClient().schema("agent").from("actions").select("cible, statut").eq("id", c.action).maybeSingle();
+    if (!a || (a as { statut: string }).statut !== "a_valider") {
+      await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: "Ce mail n'est plus à confirmer." });
+      return fini();
+    }
+    await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId });
+    await apiValidation("sendMessage", {
+      chat_id: c.chatId,
+      text: questionModifier(c.action, (a as { cible: string | null }).cible),
+      reply_parameters: { message_id: c.messageId, allow_sending_without_reply: true },
+      reply_markup: { force_reply: true, input_field_placeholder: "Tes consignes pour ce mail" },
+    });
+    return fini();
+  }
   // « Tout envoyer » : chaque mail encore à confirmer (moins de 7 jours) passe par la même fonction
   // de la base que Confirmer, un par un : elle refait tous ses contrôles pour chacun.
   if (c.tout) {
