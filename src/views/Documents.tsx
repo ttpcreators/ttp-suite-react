@@ -369,7 +369,7 @@ export function Documents() {
     const meta = metaFor(row.type);
     const details = [row.size, formatDate(row.created_at)].filter(Boolean).join(" · ");
     return (
-      <li key={row.id} className="flex items-center gap-4 rounded-2xl border border-border bg-surface px-4 py-3 shadow-sm transition-colors hover:bg-rowhover">
+      <li key={row.id} className="flex items-center gap-4 rounded-[22px] bg-surface px-4 py-3 transition-colors hover:bg-rowhover">
         <div className="shrink-0 self-center pr-1"><FileCard formatFile={fileFormatOf(row.name, row.type)} /></div>
         <button type="button" onClick={() => openDoc(row)} className="min-w-0 flex-1 text-left" title="Ouvrir / télécharger">
           <div className="truncate text-[13px] font-semibold text-foreground hover:underline">
@@ -450,20 +450,20 @@ export function Documents() {
 
       <div>
         {rows === null ? (
-          <div className="rounded-2xl border border-border bg-surface px-4 py-3 shadow-sm">
+          <div className="rounded-[22px] bg-surface px-4 py-3">
             <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
           </div>
         ) : error ? (
-          <div className="rounded-2xl border border-border bg-surface px-4 py-3 shadow-sm">
+          <div className="rounded-[22px] bg-surface px-4 py-3">
             <AnimatedBadge status="danger" size="sm">Erreur de chargement</AnimatedBadge>
           </div>
         ) : rows.length === 0 ? (
-          <div className="rounded-2xl border border-border bg-surface px-4 py-6 text-sm text-muted-foreground shadow-sm">Aucun document. Ajoute le premier.</div>
+          <div className="rounded-[22px] bg-surface px-4 py-6 text-sm text-muted-foreground">Aucun document. Ajoute le premier.</div>
         ) : query.trim() && filtered.length === 0 ? (
-          <div className="rounded-2xl border border-border bg-surface px-4 py-8 text-center text-sm text-muted-foreground shadow-sm">Aucun résultat pour « {query} »</div>
+          <div className="rounded-[22px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">Aucun résultat pour « {query} »</div>
         ) : !query.trim() && filtered.length === 0 ? (
           /* Période / Créateur ne laissent aucun document */
-          <div className="rounded-2xl border border-border bg-surface px-4 py-8 text-center text-sm text-muted-foreground shadow-sm">Aucun document pour ces filtres.</div>
+          <div className="rounded-[22px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">Aucun document pour ces filtres.</div>
         ) : query.trim() ? (
           /* Recherche : liste plate transversale */
           <ul className="flex flex-col gap-2.5">{filtered.map(docCard)}</ul>
@@ -493,7 +493,7 @@ export function Documents() {
                   key={t}
                   type="button"
                   onClick={() => setOpenType(t)}
-                  className="flex items-center gap-4 rounded-2xl border border-border bg-surface p-4 text-left shadow-sm transition-colors hover:bg-rowhover"
+                  className="flex items-center gap-4 rounded-[22px] bg-surface p-4 text-left transition-colors hover:bg-rowhover"
                 >
                   <div className="shrink-0 pr-1"><FileCard formatFile={TYPE_FMT[t] ?? "doc"} /></div>
                   <div className="min-w-0">

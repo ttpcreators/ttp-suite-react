@@ -127,7 +127,7 @@ export function Compta() {
 
   if (!computed) {
     return error ? (
-      <div className="rounded-2xl border border-border bg-surface p-6 text-sm text-muted-foreground">Impossible de charger les factures.</div>
+      <div className="rounded-[22px] bg-surface p-6 text-sm text-muted-foreground">Impossible de charger les factures.</div>
     ) : (
       <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
     );
@@ -192,8 +192,8 @@ export function Compta() {
       ))}
 
       {/* Compte pro */}
-      <section className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-border bg-border md:grid-cols-3">
-        <div className="bg-surface px-5 py-4">
+      <section className="grid grid-cols-1 gap-x-4 gap-y-5 rounded-[22px] bg-surface p-5 sm:p-6 md:grid-cols-3">
+        <div className="px-1 py-1">
           <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
             Sur le compte pro
             <HelpTip title="Sur le compte pro">
@@ -201,9 +201,9 @@ export function Compta() {
               <p>C'est le solde théorique : les autres dépenses et rentrées de l'agence n'y sont pas. Une facture compte au jour où elle passe « Payée » (date de paiement), sinon à sa date d'émission.</p>
             </HelpTip>
           </div>
-          <div className="mt-1.5 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-foreground">{formatEuro(box.solde)}</div>
+          <div className="mt-1.5 text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[36px]">{formatEuro(box.solde)}</div>
         </div>
-        <div className="bg-surface px-5 py-4">
+        <div className="px-1 py-1">
           <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
             À mettre de côté
             <HelpTip title="À mettre de côté">
@@ -212,7 +212,7 @@ export function Compta() {
               <p>TVA : celle encaissée sur les périodes où elle n'est pas encore déclarée, due à l'État.</p>
             </HelpTip>
           </div>
-          <div className="mt-1.5 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-foreground">{formatEuro(aside)}</div>
+          <div className="mt-1.5 text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[36px]">{formatEuro(aside)}</div>
           <div className="mt-2 flex flex-col gap-0.5 text-[12px] tabular-nums text-muted-foreground">
             <span>Créateurs {formatEuro(box.aside.createurs)}</span>
             <span>URSSAF {formatEuro(box.aside.urssaf)} · {pct(socialRate(settings))} de {formatEuro(box.openCA)} de CA</span>
@@ -220,9 +220,9 @@ export function Compta() {
             {box.tvaDeclared > 0 && <span className="text-faint">TVA déjà déclarée cette année : {formatEuro(box.tvaDeclared)}</span>}
           </div>
         </div>
-        <div className="bg-surface px-5 py-4">
+        <div className="px-1 py-1">
           <div className="text-[13px] text-muted-foreground">Vraiment disponible</div>
-          <div className={cn("mt-1.5 text-[28px] font-bold leading-none tracking-tight tabular-nums", box.dispo < 0 ? "text-dangertext" : "text-foreground")}>{formatEuro(box.dispo)}</div>
+          <div className={cn("mt-1.5 text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums sm:text-[36px]", box.dispo < 0 ? "text-dangertext" : "text-foreground")}>{formatEuro(box.dispo)}</div>
         </div>
       </section>
 
@@ -230,7 +230,7 @@ export function Compta() {
       {lents.length > 0 && (
         <section className="flex flex-col gap-2">
           <h3 className="px-1 text-[15px] font-semibold text-foreground">Marques qui paient en retard</h3>
-          <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+          <div className="overflow-hidden rounded-[22px] bg-surface">
             {lents.map((d, i) => (
               <div key={d.brand} className={cn("flex items-center gap-3 px-4 py-3 text-[13px]", i > 0 && "border-t border-border")}>
                 <span className="min-w-0 flex-1 truncate font-medium text-foreground">{d.brand}</span>
@@ -261,7 +261,7 @@ export function Compta() {
         {takes.length === 0 ? (
           <div className="rounded-2xl bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">Aucune</div>
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+          <div className="overflow-hidden rounded-[22px] bg-surface">
             {takes.map(({ c, t, billing }) => {
               const open = openId === c.id;
               const saving = savingId === c.id;
@@ -336,7 +336,7 @@ function Declarations({ pending, recent, settings, busy, onDeclare }: {
       {pending.length === 0 && recent.length === 0 ? (
         <div className="rounded-2xl bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">Aucune</div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+        <div className="overflow-hidden rounded-[22px] bg-surface">
           {pending.map((d) => {
             // Bouton plein quand c'est urgent (date limite sous 7 jours ou passée), gris sinon.
             const urgent = d.late || (d.daysLeft != null && d.daysLeft <= 7);
@@ -503,11 +503,11 @@ function TresorerieSection({ tranches }: { tranches: Tranche[] }) {
           <p>Sorties : la part des créateurs (quand la marque paie), les créateurs déjà dus, l'URSSAF à sa date limite et la TVA encaissée à déclarer. Les autres dépenses de l'agence n'y sont pas.</p>
         </HelpTip>
       </h3>
-      <div className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-border bg-border md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-x-4 gap-y-5 rounded-[22px] bg-surface p-5 sm:p-6 md:grid-cols-3">
         {tranches.map((t, i) => (
-          <button key={t.label} type="button" onClick={() => setOpen(open === i ? null : i)} className="flex flex-col bg-surface px-5 py-4 text-left transition-colors hover:bg-rowhover">
+          <button key={t.label} type="button" onClick={() => setOpen(open === i ? null : i)} className="-m-2 flex flex-col rounded-[16px] p-3 text-left transition-colors hover:bg-rowhover">
             <span className="text-[13px] text-muted-foreground">{t.label}</span>
-            <span className={cn("mt-1.5 text-[24px] font-semibold leading-none tracking-tight tabular-nums", t.net < 0 ? "text-dangertext" : "text-foreground")}>
+            <span className={cn("mt-1.5 text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums sm:text-[36px]", t.net < 0 ? "text-dangertext" : "text-foreground")}>
               {t.net >= 0 ? "+" : ""}
               {formatEuro(t.net)}
             </span>
@@ -518,7 +518,7 @@ function TresorerieSection({ tranches }: { tranches: Tranche[] }) {
         ))}
       </div>
       {open !== null && (
-        <div className="grid grid-cols-1 gap-3 rounded-2xl border border-border bg-surface p-4 text-[13px] md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 rounded-[22px] bg-surface p-4 text-[13px] md:grid-cols-2">
           {(["entrees", "sorties"] as const).map((k) => (
             <div key={k}>
               <div className="mb-1.5 font-medium text-foreground">{k === "entrees" ? "Entrées" : "Sorties"} · {tranches[open].label.toLowerCase()}</div>

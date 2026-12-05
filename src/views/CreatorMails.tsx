@@ -348,7 +348,7 @@ function Feed({ items, mode, creatorName }: { items: FeedItem[]; mode: Mode; cre
               </span>
             </span>
             {e.comment && (
-              <p className={cn("whitespace-pre-wrap rounded-2xl border border-border bg-surface px-3.5 py-2.5 text-[13px] text-foreground [overflow-wrap:anywhere]", mine ? "rounded-br-md" : "rounded-bl-md")}>
+              <p className={cn("whitespace-pre-wrap rounded-[22px] bg-surface px-3.5 py-2.5 text-[13px] text-foreground [overflow-wrap:anywhere]", mine ? "rounded-br-md" : "rounded-bl-md")}>
                 {e.comment}
               </p>
             )}
@@ -1329,7 +1329,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
                       <Initial name={prettyName(th.brand)} email={th.brandEmail} size="md" />
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="flex min-w-0 items-center gap-1.5">
-                          {fresh && <span className="size-2 shrink-0 rounded-full bg-primary"><span className="sr-only">{t("Nouveau")}</span></span>}
+                          {fresh && <span className="size-2 shrink-0 rounded-full bg-foreground"><span className="sr-only">{t("Nouveau")}</span></span>}
                           <span className={cn("min-w-0 truncate text-[13.5px] leading-5 text-foreground", fresh ? "font-semibold" : "font-medium")}>{prettyName(th.brand) || t("Marque")}</span>
                           {th.count > 1 && <span className="shrink-0 text-[12px] tabular-nums leading-5 text-faint">{th.count}</span>}
                           <span className="flex-1" />
@@ -1577,7 +1577,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
 
   // Messagerie en un seul panneau : barre d'icônes, liste, lecture (hauteur fixe sur ordinateur).
   return (
-    <div ref={rootRef} className={cn("flex min-w-0 scroll-mt-[calc(env(safe-area-inset-top)+3.5rem)] flex-col overflow-hidden rounded-2xl border border-border bg-surface", simple && "max-lg:-mx-4 max-lg:overflow-visible max-lg:rounded-none max-lg:border-x-0 max-lg:border-t-0 max-lg:border-b-0 max-lg:bg-transparent", "lg:grid lg:h-[min(900px,calc(100dvh-150px))] lg:min-h-[560px] lg:grid-cols-[72px_minmax(300px,340px)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[72px_minmax(330px,400px)_minmax(0,1fr)]")}>
+    <div ref={rootRef} className={cn("flex min-w-0 scroll-mt-[calc(env(safe-area-inset-top)+3.5rem)] flex-col overflow-hidden rounded-[22px] bg-surface", simple && "max-lg:-mx-4 max-lg:overflow-visible max-lg:rounded-none max-lg:border-x-0 max-lg:border-t-0 max-lg:border-b-0 max-lg:bg-transparent", "lg:grid lg:h-[min(900px,calc(100dvh-150px))] lg:min-h-[560px] lg:grid-cols-[72px_minmax(300px,340px)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[72px_minmax(330px,400px)_minmax(0,1fr)]")}>
       {rail}
       {pills}
       {list}

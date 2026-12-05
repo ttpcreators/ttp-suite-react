@@ -157,7 +157,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
 
   if (entries.length === 0)
     return (
-      <div className="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm">
+      <div className="rounded-[22px] bg-surface p-8 text-center">
         <Activity className="mx-auto h-8 w-8 text-faint" />
         <div className="mt-3 text-sm font-medium text-foreground">{t("Pas encore de mesures")}</div>
         <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
@@ -208,7 +208,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
 
       {/* Cartes de synthèse */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-2xl border border-border bg-surface p-[18px] shadow-sm">
+        <div className="rounded-[22px] bg-surface p-[18px]">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
             <Activity className="h-3 w-3" /> {t("Dernier taux")}
           </div>
@@ -220,7 +220,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
             </div>
           )}
         </div>
-        <div className="rounded-2xl border border-border bg-surface p-[18px] shadow-sm">
+        <div className="rounded-[22px] bg-surface p-[18px]">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
             <Users className="h-3 w-3" /> {t("Abonnés")}
           </div>
@@ -232,14 +232,14 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
             </div>
           )}
         </div>
-        <div className="rounded-2xl border border-border bg-surface p-[18px] shadow-sm">
+        <div className="rounded-[22px] bg-surface p-[18px]">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
             <Hash className="h-3 w-3" /> {t("Mesures")}
           </div>
           <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">{points.length}</div>
           <div className="mt-1 text-[11px] text-faint">{PLATFORM_LABELS[platform] ?? platform}</div>
         </div>
-        <div className="rounded-2xl border border-border bg-surface p-[18px] shadow-sm">
+        <div className="rounded-[22px] bg-surface p-[18px]">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
             <TrendingUp className="h-3 w-3" /> {t("Meilleur taux")}
           </div>
@@ -250,7 +250,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
       </div>
 
       {/* Évolution du taux d'engagement */}
-      <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+      <div className="rounded-[22px] bg-surface p-5">
         <div className="mb-4 text-sm font-semibold">{t("Évolution du taux d'engagement")}</div>
         {points.length < 2 ? (
           <p className="py-6 text-center text-xs text-muted-foreground">
@@ -262,8 +262,8 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
               <AreaChart data={points} margin={{ top: 6, right: 8, left: -12, bottom: 0 }}>
                 <defs>
                   <linearGradient id="suiviEr" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.25} />
-                    <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
+                    <stop offset="0%" stopColor="var(--foreground)" stopOpacity={0.25} />
+                    <stop offset="100%" stopColor="var(--foreground)" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
@@ -274,7 +274,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
                   labelFormatter={(_, pl) => (pl?.[0]?.payload?.full ? t("Le {date}", { date: pl[0].payload.full }) : "")}
                   formatter={(value) => [pctFmt(value), t("Taux")]}
                 />
-                <Area type="monotone" dataKey="er" stroke="var(--primary)" strokeWidth={2.5} fill="url(#suiviEr)" dot={{ r: 3, fill: "var(--primary)" }} />
+                <Area type="monotone" dataKey="er" stroke="var(--foreground)" strokeWidth={2.5} fill="url(#suiviEr)" dot={{ r: 3, fill: "var(--foreground)" }} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -283,7 +283,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Évolution des abonnés */}
-        <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+        <div className="rounded-[22px] bg-surface p-5">
           <div className="mb-4 text-sm font-semibold">{t("Évolution des abonnés")}</div>
           {points.filter((x) => x.followers > 0).length < 2 ? (
             <p className="py-6 text-center text-xs text-muted-foreground">
@@ -315,7 +315,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
         </div>
 
         {/* Volume d'interactions par mesure */}
-        <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+        <div className="rounded-[22px] bg-surface p-5">
           <div className="mb-4 text-sm font-semibold">{t("Interactions par mesure (30 j)")}</div>
           {points.length === 0 ? (
             <p className="py-6 text-center text-xs text-muted-foreground">{t("Aucune mesure.")}</p>
@@ -348,7 +348,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
       </div>
 
       {/* Détail des mesures */}
-      <div className="rounded-2xl border border-border bg-surface p-5">
+      <div className="rounded-[22px] bg-surface p-5">
         <div className="mb-3 text-[14px] font-semibold">{t("Mesures enregistrées")}</div>
         {/* Liste à filets ; sur téléphone, le détail passe sous la date (plus de colonne écrasée). */}
         <div className="divide-y divide-border border-t border-border">
@@ -493,15 +493,15 @@ function AllCreatorsPanel({ entries, onOpen, period, setPeriod }: { entries: Sui
         </Select>
       </div>
 
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-5 rounded-[22px] bg-surface p-5 sm:p-6 sm:grid-cols-3">
         {[
           { l: "Créateurs suivis", v: String(rows.length), icon: Users },
           { l: "Moyenne des dernières mesures", v: `${String(avgEr).replace(".", ",")} %`, icon: Activity },
           { l: "Meilleur taux", v: rows.length ? `${String(bestGlobal).replace(".", ",")} %` : "—", icon: TrendingUp },
         ].map((c) => (
-          <div key={c.l} className="flex min-w-0 flex-col bg-surface px-3 py-4 last:col-span-2 sm:px-5 sm:py-5 sm:last:col-span-1">
+          <div key={c.l} className="flex min-w-0 flex-col px-1 py-1 last:col-span-2 sm:last:col-span-1">
             <div className="flex items-start gap-1.5 text-[12px] text-muted-foreground sm:text-[13px]"><c.icon className="mt-px h-3.5 w-3.5 shrink-0" /> <span className="min-w-0 break-words leading-snug sm:line-clamp-2">{c.l}</span></div>
-            <div className="mt-auto whitespace-nowrap pt-2 text-[18px] font-semibold leading-none tracking-tight tabular-nums sm:text-[26px]">{c.v}</div>
+            <div className="mt-auto whitespace-nowrap pt-2 text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[36px]">{c.v}</div>
           </div>
         ))}
       </div>
@@ -514,7 +514,7 @@ function AllCreatorsPanel({ entries, onOpen, period, setPeriod }: { entries: Sui
             subtitle={period ? `Moyenne de toutes les mesures du mois, jusqu'à ${ymLabel(period).toLowerCase()}` : "Moyenne de toutes les mesures du mois"}
             points={erTrend}
             format={(n) => `${n.toFixed(2).replace(".", ",")} %`}
-            color="var(--primary)"
+            color="var(--foreground)"
             height={190}
             compareLabel="vs mois préc."
           />
@@ -534,7 +534,7 @@ function AllCreatorsPanel({ entries, onOpen, period, setPeriod }: { entries: Sui
             key={r.creator}
             type="button"
             onClick={() => onOpen(r.creator)}
-            className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-3.5 text-left shadow-sm transition-colors hover:bg-rowhover"
+            className="flex items-center gap-3 rounded-[22px] bg-surface p-3.5 text-left transition-colors hover:bg-rowhover"
           >
             <div className="min-w-0 flex-1">
               <div className="truncate text-[13px] font-semibold text-foreground">{titleCase(r.creator)}</div>

@@ -173,7 +173,7 @@ function Section({ icon: Icon, title, count, children, collapsible = false, defa
     </div>
   );
   return (
-    <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+    <section className="rounded-[22px] bg-card p-4">
       {collapsible ? (
         <button type="button" onClick={() => setOpen(!open)} className="w-full text-left">{head}</button>
       ) : head}

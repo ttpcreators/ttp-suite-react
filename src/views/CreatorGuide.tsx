@@ -111,14 +111,14 @@ export function CreatorGuide({
             </button>
           </DashPanel>
 
-          {/* Que trouves-tu dans chaque page : grille à filets */}
+          {/* Que trouves-tu dans chaque page : tuiles grises */}
           <DashPanel>
             <div className="px-5 pt-5">
               <DashSectionTitle icon={Files}>{t("Ce que tu trouves dans chaque page")}</DashSectionTitle>
             </div>
-            <div className="grid grid-cols-1 gap-px border-t border-border bg-border sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 p-4 pt-3 sm:grid-cols-2">
               {PAGES.map((p) => (
-                <div key={p.label} className="flex items-start gap-3 bg-surface px-5 py-3.5">
+                <div key={p.label} className="flex items-start gap-3 rounded-[16px] bg-field px-4 py-3.5">
                   <p.icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                   <div className="min-w-0">
                     <div className="text-[13px] font-semibold text-foreground">{t(p.label)}</div>

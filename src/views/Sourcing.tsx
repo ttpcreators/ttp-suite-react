@@ -118,7 +118,7 @@ function Pic({ src, name, size = 40, square }: { src?: string; name: string; siz
   const [ok, setOk] = useState(true);
   return (
     <div
-      className={cn("relative grid shrink-0 place-items-center overflow-hidden font-bold", square ? "rounded-xl bg-panel text-foreground" : "rounded-full bg-primary/10 text-primary")}
+      className={cn("relative grid shrink-0 place-items-center overflow-hidden font-bold", square ? "rounded-xl bg-panel text-foreground" : "rounded-full bg-field text-foreground")}
       style={{ width: size, height: size, fontSize: Math.max(11, Math.round(size * 0.3)) }}
     >
       {initials(name || "?")}
@@ -227,7 +227,7 @@ function MenuPill({ label, icon, value, options, onChange, ariaLabel, disabled }
  */
 function FilterChip({ label, title, active, onClear, onToggle, children }: { label: string; title?: string; active: boolean; onClear?: () => void; onToggle?: () => void; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const pill = cn("flex h-8 max-w-full items-center rounded-full border text-[12px] font-medium transition-colors", active ? "border-primary/40 bg-primary/[0.08] text-primary" : "border-border text-foreground hover:bg-rowhover");
+  const pill = cn("flex h-8 max-w-full items-center rounded-full border text-[12px] font-medium transition-colors", active ? "border-foreground bg-foreground text-background" : "border-border text-foreground hover:bg-rowhover");
   const body = (
     <button type="button" onClick={onToggle} aria-pressed={onToggle ? active : undefined} className={cn("flex h-full min-w-0 items-center gap-1 pl-3", active && onClear ? "pr-1" : "pr-3")}>
       <span className="truncate">{label}</span>
@@ -1180,7 +1180,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
                 type="button"
                 aria-expanded={filtersOpen}
                 onClick={() => setFiltersOpen((o) => !o)}
-                className={cn("flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors", activeFilters ? "bg-primary/[0.08] text-primary" : "bg-field text-foreground hover:bg-rowhover")}
+                className={cn("flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors", activeFilters ? "bg-foreground text-background" : "bg-field text-foreground hover:bg-rowhover")}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" /> Filtrer{activeFilters ? ` · ${activeFilters}` : ""}
               </button>
@@ -1929,7 +1929,7 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
             <p>Des créateurs que tu ne connais pas encore : ceux trouvés par le Sourcing, et ceux que citent les marques du radar. Le radar lit leurs posts petit à petit et ajoute leurs marques.</p>
             <p>Double intérêt : de nouvelles marques à démarcher, et de nouveaux créateurs à recruter (bouton « + Scouting » sur leurs posts).</p>
           </HelpTip>
-          <button type="button" onClick={() => setFiltersOpen((o) => !o)} className={cn("flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-colors", filtersOpen || activeFilters ? "border-primary/40 bg-primary/[0.08] text-primary" : "border-border text-foreground hover:bg-rowhover")}>
+          <button type="button" onClick={() => setFiltersOpen((o) => !o)} className={cn("flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-colors", filtersOpen || activeFilters ? "border-foreground bg-foreground text-background" : "border-border text-foreground hover:bg-rowhover")}>
             <SlidersHorizontal className="h-3.5 w-3.5" /> Filtres{activeFilters ? ` · ${activeFilters}` : ""}
           </button>
         </>
@@ -1973,7 +1973,7 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
               <span className="tabular-nums text-muted-foreground"><span className="font-semibold text-foreground">{prog.verified}</span> sur {prog.total}</span>
             </div>
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-field">
-              <div className="h-full rounded-full bg-primary transition-all motion-reduce:transition-none" style={{ width: `${Math.max(2, Math.round((prog.verified / Math.max(1, prog.total)) * 100))}%` }} />
+              <div className="h-full rounded-full bg-foreground transition-all motion-reduce:transition-none" style={{ width: `${Math.max(2, Math.round((prog.verified / Math.max(1, prog.total)) * 100))}%` }} />
             </div>
           </div>
           <button type="button" onClick={() => void runVerify()} disabled={verifying} className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary px-3.5 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50">
@@ -1997,7 +1997,7 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
           {view.map(({ row, posts, types, warm, creators, lastAt, known, prof }) => {
             const open = openRows.has(row.brand);
             const list = dedupe(posts);
-            const verdict = types.paye || types.offert ? { t: "Client potentiel", c: "bg-primary/10 text-primary" } : warm ? { t: "Contact chaud", c: TONE_SOFT.ok } : { t: "Citée", c: TONE_SOFT.closed };
+            const verdict = types.paye || types.offert ? { t: "Client potentiel", c: "bg-field text-foreground" } : warm ? { t: "Contact chaud", c: TONE_SOFT.ok } : { t: "Citée", c: TONE_SOFT.closed };
             const unsure = !prof?.isBrand;
             const summary = [
               types.paye ? `${types.paye} payé${types.paye > 1 ? "s" : ""}` : "",

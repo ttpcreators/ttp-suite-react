@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import type { TrendBar } from "@/lib/objectivesTrend";
 
 /**
- * « Réussite mois par mois » : une barre arrondie par mois (accent = var(--primary)),
+ * « Réussite mois par mois » : une barre arrondie par mois (noir = var(--foreground)),
  * la valeur au-dessus, le mois dessous, une ligne pointillée à 100 % (« Objectif
  * atteint ») et un axe 0 / 50 / 100 %. Le mois courant sans objectif est une barre
  * vide en pointillés « À définir ». Pur HTML/CSS (plus de recharts ici) : léger,
@@ -100,7 +100,7 @@ export default function ObjectivesTrend({
                   <span
                     className={cn(
                       "absolute left-1/2 w-[72%] max-w-[44px] -translate-x-1/2 rounded-[10px] transition-[height] duration-500 ease-out",
-                      b.empty ? "border-2 border-dashed border-faint/50 bg-transparent" : "bg-primary",
+                      b.empty ? "border-2 border-dashed border-faint/50 bg-transparent" : "bg-foreground",
                     )}
                     style={{ bottom: BOTTOM, height: h }}
                   />

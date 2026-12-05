@@ -353,15 +353,15 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
 
       {/* Contenu */}
       {error ? (
-        <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+        <div className="rounded-[22px] bg-surface p-5">
           <AnimatedBadge status="danger" size="sm">Erreur de chargement</AnimatedBadge>
         </div>
       ) : loading ? (
-        <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+        <div className="rounded-[22px] bg-surface p-5">
           <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
         </div>
       ) : shown.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-surface px-6 py-12 text-center shadow-sm">
+        <div className="rounded-[22px] bg-surface px-6 py-12 text-center">
           <div className="mx-auto mb-4 grid size-12 place-items-center rounded-2xl bg-signalsoft text-signaltext">
             <Gift className="size-5" />
           </div>
@@ -414,7 +414,7 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
             <article
               key={g.id}
               onClick={() => setViewG(g)}
-              className="flex cursor-pointer flex-col rounded-2xl border border-border bg-surface p-5 shadow-sm transition-colors hover:bg-rowhover/40"
+              className="flex cursor-pointer flex-col rounded-[22px] bg-surface p-5 transition-colors hover:bg-rowhover/40"
             >
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
@@ -472,7 +472,7 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
           ))}
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-border bg-surface divide-y divide-border">
+        <div className="overflow-hidden rounded-[22px] bg-surface divide-y divide-border">
           {shown.map((g) => (
             <div
               key={g.id}

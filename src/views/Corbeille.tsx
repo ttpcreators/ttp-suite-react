@@ -107,7 +107,7 @@ export function Corbeille() {
       )}
 
       {bin.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-surface px-6 py-14 text-center shadow-sm">
+        <div className="rounded-[22px] bg-surface px-6 py-14 text-center">
           <div className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-rowhover text-faint">
             <Trash2 className="size-5" />
           </div>
@@ -115,7 +115,7 @@ export function Corbeille() {
           <div className="mt-1 text-xs text-faint">Ce que tu supprimes arrive ici. (Les documents et les modèles sont supprimés tout de suite.)</div>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+        <div className="overflow-hidden rounded-[22px] bg-surface">
           {bin.map((e, i) => {
             const left = daysLeft(e);
             return (

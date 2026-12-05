@@ -163,12 +163,12 @@ export function Ugc() {
       </InlineForm>
 
       {filtered.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-surface p-6 text-[13px] text-muted-foreground">
+        <div className="rounded-[22px] bg-surface p-6 text-[13px] text-muted-foreground">
           {list.length === 0 ? "Aucun créateur UGC pour l'instant. Ajoute le premier avec le bouton « Créateur UGC »." : "Aucun résultat pour ces filtres."}
         </div>
       ) : (
         /* Liste dans UN panneau, lignes séparées par des filets (langage Aperçu) */
-        <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+        <div className="divide-y divide-border overflow-hidden rounded-[22px] bg-surface">
           {filtered.map((u) => {
             const b = statusMeta(u.status);
             const contact = [u.email, u.phone].filter(Boolean).join(" · ");

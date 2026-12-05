@@ -402,7 +402,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
         {header}
         {form}
         {convertForm}
-        <div className="rounded-2xl border border-border bg-surface shadow-sm px-4 py-10 text-center">
+        <div className="rounded-[22px] bg-surface px-4 py-10 text-center">
           <p className="text-sm font-medium text-foreground">{showError ? "Chargement impossible" : "Pipeline vide"}</p>
           <p className="text-xs text-muted-foreground mt-1.5">
             {showError
@@ -487,7 +487,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
         {form}
         {convertForm}
         {toolbar}
-        <div className="rounded-2xl border border-border bg-surface shadow-sm">
+        <div className="rounded-[22px] bg-surface">
           <div className="px-4 py-8 text-center text-sm text-muted-foreground">
             Aucun résultat pour « {query} »
           </div>
@@ -581,7 +581,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
           </HelpTip>
         </div>
         {liste.length === 0 ? (
-          <div className="rounded-2xl border border-border bg-surface px-4 py-8 text-center text-sm text-muted-foreground">
+          <div className="rounded-[22px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">
             {query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune"}
           </div>
         ) : (
@@ -783,7 +783,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                       </span>
                       {card.value && <span className="shrink-0 text-[13px] font-medium tabular-nums text-foreground">{card.value}</span>}
                       {relais?.[card.id] && (
-                        <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary" title={relais[card.id].note || "Passé à Marc pour le closing"}>
+                        <span className="shrink-0 rounded-full bg-field px-2 py-0.5 text-[10px] font-semibold text-foreground" title={relais[card.id].note || "Passé à Marc pour le closing"}>
                           À closer
                         </span>
                       )}

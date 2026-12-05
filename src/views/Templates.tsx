@@ -283,7 +283,7 @@ export function Templates() {
       )}
 
       {loading && (
-        <div className="rounded-2xl border border-border bg-surface px-4 py-3 shadow-sm">
+        <div className="rounded-[22px] bg-surface px-4 py-3">
           <AnimatedBadge status="loading" size="sm">
             Chargement…
           </AnimatedBadge>
@@ -291,7 +291,7 @@ export function Templates() {
       )}
 
       {!loading && filtered.length === 0 && (
-        <div className="rounded-2xl border border-border bg-surface px-4 py-8 text-center text-sm text-muted-foreground shadow-sm">
+        <div className="rounded-[22px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">
           {query.trim() || localQuery.trim() || activeCategory !== "Tous"
             ? "Aucun modèle ne correspond à ta recherche."
             : "Aucun modèle pour le moment."}
@@ -314,7 +314,7 @@ export function Templates() {
                   {items.map((t, i) => (
                     <article
                       key={cat + t.title + i}
-                      className="flex flex-col rounded-2xl border border-border bg-surface p-4 shadow-sm"
+                      className="flex flex-col rounded-[22px] bg-surface p-4"
                     >
                       <div className="flex items-start justify-between gap-2.5">
                         <h3 className="text-sm font-semibold text-foreground">{t.title}</h3>
@@ -354,7 +354,7 @@ export function Templates() {
                   ))}
                 </div>
               ) : (
-                <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+                <div className="overflow-hidden rounded-[22px] bg-surface">
                   {items.map((t, i) => (
                     <div
                       key={cat + t.title + i}

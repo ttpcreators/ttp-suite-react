@@ -1614,7 +1614,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       return (
         <div>
           {bar}
-          <div className="grid place-items-center rounded-2xl border border-border bg-surface py-20">
+          <div className="grid place-items-center rounded-[22px] bg-surface py-20">
             <Loader variant="dots" size={18} className="text-faint" label={`Ouverture du ${isQuote ? "devis" : "document"}`} />
           </div>
         </div>
@@ -2012,7 +2012,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
 
         {/* Devis à relancer aujourd'hui (J+2, J+5, J+10 après l'envoi), une seule ligne par devis. */}
         {aRelancer.length > 0 && (
-          <section className="mb-5 rounded-2xl border border-border bg-surface p-4">
+          <section className="mb-5 rounded-[22px] bg-surface p-4">
             <div className="mb-2 text-[14px] font-semibold text-foreground">À relancer aujourd'hui · {aRelancer.length}</div>
             <div className="flex flex-col">
               {aRelancer.map((r, i) => {
@@ -2040,7 +2040,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
           <FilterBar value={quoteFilter} onChange={(v) => setQuoteFilter(v as QuoteShownStatus | "Tous")} options={chips} className="min-w-0 flex-1 md:min-w-auto md:flex-initial" />
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+        <div className="overflow-hidden rounded-[22px] bg-surface">
           <div className="hidden grid-cols-[1.1fr_2fr_1fr_1fr_1.1fr_1.4fr] gap-3 border-b border-border px-4 py-3 text-[12px] text-muted-foreground md:grid">
             <span>Réf.</span>
             <span>Marque × Créateur</span>

@@ -72,7 +72,7 @@ export function Relances() {
   // Erreur affichée seulement s'il n'y a rien à montrer (sinon on garde les données en place)
   if (error && !invoices)
     return (
-      <div className="rounded-2xl border border-border bg-surface p-6 text-sm text-muted-foreground">
+      <div className="rounded-[22px] bg-surface p-6 text-sm text-muted-foreground">
         Impossible de charger les factures.
       </div>
     );
@@ -87,19 +87,19 @@ export function Relances() {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border">
-        <div className="min-w-0 bg-surface px-5 py-5">
+      <div className="grid grid-cols-2 gap-x-4 rounded-[22px] bg-surface p-5 sm:p-6">
+        <div className="min-w-0 px-1 py-1">
           <div className="text-[13px] text-muted-foreground">Total en retard</div>
-          <div className="mt-2 truncate text-[26px] font-semibold leading-none tracking-tight tabular-nums text-dangertext">{formatEuro(totalDue)}</div>
+          <div className="mt-1.5 truncate text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-dangertext sm:text-[36px]">{formatEuro(totalDue)}</div>
         </div>
-        <div className="min-w-0 bg-surface px-5 py-5">
+        <div className="min-w-0 px-1 py-1">
           <div className="text-[13px] text-muted-foreground">Factures à relancer</div>
-          <div className="mt-2 text-[26px] font-semibold leading-none tracking-tight tabular-nums text-foreground">{overdue.length}</div>
+          <div className="mt-1.5 text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[36px]">{overdue.length}</div>
         </div>
       </div>
 
       {overdue.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-surface p-8 text-center text-sm text-muted-foreground shadow-sm">
+        <div className="rounded-[22px] bg-surface p-8 text-center text-sm text-muted-foreground">
           Aucune facture en retard. Tout est encaissé ou dans les délais.
         </div>
       ) : (
@@ -107,7 +107,7 @@ export function Relances() {
           {overdue.map(({ iv, late }) => {
             const rem = reminders[iv.id];
             return (
-              <div key={iv.id} className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+              <div key={iv.id} className="rounded-[22px] bg-surface p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     {/* Réf. toujours sur sa propre ligne sous le titre : mise en page identique quelle que soit la longueur du nom */}

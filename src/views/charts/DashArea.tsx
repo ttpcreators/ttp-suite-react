@@ -86,7 +86,7 @@ export default function DashArea({
       <div className="rounded-xl border border-border bg-popover px-3 py-2 shadow-xl">
         <div className="text-[11px] font-medium text-muted-foreground">{pt.full}</div>
         <div className="mt-1 flex items-center gap-2 text-[12px]">
-          <span className="size-2 rounded-full bg-primary opacity-70" />
+          <span className="size-2 rounded-full bg-foreground opacity-70" />
           <span className="text-muted-foreground">{name}</span>
           <span className="ml-4 font-semibold tabular-nums text-foreground">{format(pt.value)}</span>
         </div>
@@ -109,8 +109,8 @@ export default function DashArea({
         >
           <defs>
             <linearGradient id="dashAreaFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.16} />
-              <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
+              <stop offset="0%" stopColor="var(--foreground)" stopOpacity={0.16} />
+              <stop offset="100%" stopColor="var(--foreground)" stopOpacity={0} />
             </linearGradient>
           </defs>
           <CartesianGrid strokeDasharray="4 6" stroke="var(--border)" vertical={false} />
@@ -127,7 +127,7 @@ export default function DashArea({
             type="monotone"
             dataKey="value"
             name={name}
-            stroke="var(--primary)"
+            stroke="var(--foreground)"
             strokeOpacity={0.6}
             strokeWidth={2}
             fill="url(#dashAreaFill)"

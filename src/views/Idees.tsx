@@ -343,11 +343,11 @@ export function Idees() {
       </InlineForm>
 
       {rows === null ? (
-        <div className="rounded-2xl border border-border bg-card px-4 py-3 shadow-sm">
+        <div className="rounded-[22px] bg-card px-4 py-3">
           <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
         </div>
       ) : filtered !== null && filtered.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-card px-4 py-6 text-sm text-muted-foreground shadow-sm">
+        <div className="rounded-[22px] bg-card px-4 py-6 text-sm text-muted-foreground">
           {error
             ? "Impossible de charger les idées."
             : rows.length > 0
@@ -361,7 +361,7 @@ export function Idees() {
               key={row.id}
               // Un clic sur l'idée efface son repère « nouveau ».
               onClickCapture={() => activity.keys.has(`idea:${row.id}`) && void markActivityRead("idea", row.id)}
-              className="relative overflow-hidden rounded-2xl border border-border bg-card p-4 pl-5 shadow-sm transition-colors hover:bg-rowhover"
+              className="relative overflow-hidden rounded-[22px] bg-card p-4 pl-5 transition-colors hover:bg-rowhover"
             >
               {editId === row.id ? (
                 <div className="flex flex-col gap-2">

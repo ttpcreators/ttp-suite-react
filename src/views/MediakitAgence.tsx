@@ -127,7 +127,7 @@ const EN_DEF = {
 
 const IN = "w-full rounded-lg border border-border bg-surface px-3 py-2 text-[13px] outline-none placeholder:text-faint focus:border-primary focus:ring-2 focus:ring-primary/15";
 const LBL = "mb-1 block text-[12px] font-medium text-muted-foreground";
-const CARD = "rounded-2xl border border-border bg-surface p-5";
+const CARD = "rounded-[22px] bg-surface p-5";
 // Titres de section façon Aperçu (icône grise + 14 px) et bouton d'ajout discret.
 const H3 = "flex items-center gap-2 text-[14px] font-semibold text-foreground";
 const HINT = "mt-1 max-w-xl text-[12px] leading-relaxed text-muted-foreground";

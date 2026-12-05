@@ -45,7 +45,7 @@ let _rid = 0;
 const rid = () => `p${Date.now().toString(36)}${(_rid += 1)}`;
 
 const LBL = "text-[12px] font-medium text-muted-foreground";
-const BLOCK = "rounded-2xl border border-border bg-surface p-5";
+const BLOCK = "rounded-[22px] bg-surface p-5";
 const BLOCK_TITLE = "mb-3 text-[14px] font-semibold text-foreground";
 const SMALL = "text-[11px] text-muted-foreground";
 
@@ -765,7 +765,7 @@ export function Pricing() {
         </div>
 
         {/* ============ RÉSULTAT (collé en haut au défilement) ============ */}
-        <section className="hidden min-w-0 flex-col rounded-2xl border border-border bg-surface p-5 lg:sticky lg:top-4 lg:col-span-5 lg:flex lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
+        <section className="hidden min-w-0 flex-col rounded-[22px] bg-surface p-5 lg:sticky lg:top-4 lg:col-span-5 lg:flex lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
           {priceCard}
           {warnings}
           {detail}
@@ -773,7 +773,7 @@ export function Pricing() {
         </section>
 
         {/* Téléphone : détail et actions sous le formulaire. */}
-        <section className="min-w-0 rounded-2xl border border-border bg-surface p-5 lg:hidden">
+        <section className="min-w-0 rounded-[22px] bg-surface p-5 lg:hidden">
           {warnings}
           {detail}
           {actions}
