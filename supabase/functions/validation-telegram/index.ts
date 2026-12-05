@@ -12,7 +12,7 @@
 // Règles : _shared/validationTelegram.ts. Rien d'autre n'est possible par ce bot.
 // ============================================================================
 import { getServiceClient } from "../_shared/google.ts";
-import { REFUS_CLIC, demandeId, demandeNePasRepondre, lireClic, lireConsignes, memeSecret, messageApres, questionModifier, texteResultat, texteTout } from "../_shared/validationTelegram.ts";
+import { REFUS_CLIC, demandeId, demandeNePasRepondre, lireClic, lireConsignes, memeSecret, messageApres, questionModifier, texteResultat, texteTout, texteDemandeModifier } from "../_shared/validationTelegram.ts";
 import { apiValidation, groupeValidation, viderAlertes } from "../_shared/validationBot.ts";
 
 const SECRET = Deno.env.get("VALIDATION_WEBHOOK_SECRET") ?? "";
@@ -59,9 +59,10 @@ Deno.serve(async (req: Request) => {
       await apiValidation("sendMessage", { chat_id: consignes.chatId, text: "Je n'ai pas pu reprendre ce mail : écris ta demande à Alfred.", reply_parameters: { message_id: consignes.messageId } });
       return fini();
     }
+    // La demande se termine par la phrase sur la leçon (histoire 2) : une consigne durable devient une
+    // leçon qu'Alfred propose, et que Marc confirme d'un toucher.
     await sb.schema("agent").from("demandes").insert({
-      texte: `Modifie le mail ${a.cible ?? ""} selon les consignes de Marc, puis repropose-le dans le groupe (proposer_action, brouillon_mail) : « ${consignes.consignes} »`,
-      contexte: `Bouton « Modifier » de TTP Validation, proposition ${a.id} (écartée). Brouillon d'origine :\n${String(a.contenu ?? "").slice(0, 4000)}`,
+      ...texteDemandeModifier(a, consignes.consignes),
       auteur: "Marc (TTP Validation)",
       auteur_id: COMPTE,
     });

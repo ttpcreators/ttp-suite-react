@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DONNEE_TOUT, donneeModifier, lireConsignes, questionModifier, alerteHtml, demandeId, donneeBouton, lireClic, memeSecret, messageApres, messageProposition, texteResultat, texteTout, donneeNePasRepondre, demandeNePasRepondre } from "./validationTelegram.ts";
+import { DONNEE_TOUT, donneeModifier, lireConsignes, questionModifier, alerteHtml, demandeId, donneeBouton, lireClic, memeSecret, messageApres, messageProposition, texteResultat, texteTout, donneeNePasRepondre, demandeNePasRepondre, PHRASE_LECON, texteDemandeModifier } from "./validationTelegram.ts";
 
 const ID = "0a263cc9-6bb4-4c8c-9a10-bc2b4bd16af4";
 const cfg = { marcId: "42", groupeId: "-1001" };
@@ -140,5 +140,23 @@ describe("Ne pas répondre (histoire 5, 5 décembre 2026)", () => {
     expect(d.texte).toContain("ne le repropose plus");
     expect(d.contexte).toContain(ID);
     expect(d.contexte).toContain("Brouillon r-123 · boîte partnerships");
+  });
+});
+
+describe("les consignes de Modifier deviennent des leçons (histoire 2)", () => {
+  it("T201 : la demande refait le mail et se termine par la phrase sur la leçon", () => {
+    expect(PHRASE_LECON).toBe("Si la consigne vaut au-delà de ce mail, propose la leçon (voir « Apprendre de ses corrections »).");
+    const d = texteDemandeModifier({ id: ID, cible: "Nova", contenu: "Bonjour,\nJe me permets de revenir vers vous." }, "jamais de « je me permets »");
+    expect(d.texte).toContain("Modifie le mail Nova selon les consignes de Marc, puis repropose-le dans le groupe (proposer_action, brouillon_mail) : « jamais de « je me permets » »");
+    expect(d.texte.endsWith(PHRASE_LECON)).toBe(true);
+    expect(d.contexte).toBe(`Bouton « Modifier » de TTP Validation, proposition ${ID} (écartée). Brouillon d'origine :\nBonjour,\nJe me permets de revenir vers vous.`);
+  });
+
+  it("T201 : sans cible ni brouillon, rien ne casse, et le brouillon est coupé à 4 000 caractères", () => {
+    const d = texteDemandeModifier({ id: ID, cible: null, contenu: "x".repeat(5000) }, "mets jeudi au lieu de mardi");
+    expect(d.texte).toContain("Modifie le mail  selon");
+    expect(d.texte.endsWith(PHRASE_LECON)).toBe(true);
+    expect(d.contexte.endsWith("x".repeat(4000))).toBe(true);
+    expect(d.contexte).not.toContain("x".repeat(4001));
   });
 });
