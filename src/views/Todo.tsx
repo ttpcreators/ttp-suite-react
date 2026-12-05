@@ -19,7 +19,6 @@ import {
 import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
 import { FilterPanel, type FilterGroup } from "@/components/ui/filter-panel";
 import { Tabs } from "@/components/ui/animated-tabs";
-import { IconTile } from "@/components/ui/icon-tile";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Kbd } from "@/components/ui/kbd";
 import { CreatorMultiPicker, CreatorStack } from "@/components/ui/creator-multi-picker";
@@ -63,7 +62,7 @@ import { X, Pencil, Trash2, MessageSquarePlus, Check, List, Columns3, UserRound,
 import { WeeklyRoutines } from "@/components/WeeklyRoutines";
 import { FileCard, fileFormatOf } from "@/components/ui/file-card-collections";
 import { PageHeaderRow } from "@/components/ui/page-header";
-import { PhoneStrip } from "@/components/ui/phone-bar";
+import { BigStat, CardB } from "@/components/ui/big-stat";
 import { DoneCircle, InfoRow } from "@/components/todo-parts";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { haptic } from "@/lib/haptics";
@@ -1110,7 +1109,8 @@ export function Todo() {
               ) : row.done ? (
                 <StatusPill tone="ok" className="max-sm:hidden">Faite</StatusPill>
               ) : status === "En cours" ? (
-                <StatusPill tone="progress">En cours</StatusPill>
+                // Style B : « En cours » est l'état normal, en gris (et caché sur téléphone) ; l'orange reste aux retards.
+                <StatusPill tone="closed" className="max-sm:hidden">En cours</StatusPill>
               ) : null}
             </div>
           </div>
@@ -1711,7 +1711,7 @@ export function Todo() {
               <h3 className="text-[13px] font-semibold text-foreground">{g.label}</h3>
               <span className="ml-auto text-[12px] font-semibold tabular-nums text-muted-foreground">{g.rows.length}</span>
             </div>
-            <ul className="flex flex-col gap-0.5 rounded-[20px] bg-surface p-1.5">{g.rows.map(renderRow)}</ul>
+            <ul className="flex flex-col gap-0.5 rounded-[22px] bg-surface p-1.5">{g.rows.map(renderRow)}</ul>
           </section>
         ))}
       </div>
@@ -1843,37 +1843,22 @@ export function Todo() {
       <div className={cn(showInspector && "grid grid-cols-[minmax(0,1fr)_340px] items-start gap-5")}>
         {/* Colonne principale */}
         <div className="min-w-0">
-          {/* Tuiles : chacune filtre la liste (téléphone : bande compacte qui défile). */}
-          {rows !== null && rows.length > 0 && isPhone && (
-            <PhoneStrip
-              className="mb-3"
-              items={KPIS.map((k) => ({ label: k.label, value: String(kpiCounts[k.id]), active: activeKpi === k.id, onClick: () => pickKpi(k.id) }))}
-            />
-          )}
-          {rows !== null && rows.length > 0 && !isPhone && (
-            <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
-              {KPIS.map((k) => {
-                const on = activeKpi === k.id;
-                return (
-                  <button
+          {/* Grands chiffres fins (style B, 5 déc. 2026) : chacun filtre la liste. */}
+          {rows !== null && rows.length > 0 && (
+            <CardB className="mb-4 p-2 sm:p-3">
+              <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
+                {KPIS.map((k) => (
+                  <BigStat
                     key={k.id}
-                    type="button"
+                    label={k.label}
+                    value={String(kpiCounts[k.id])}
+                    late={k.id === "retard" && kpiCounts[k.id] > 0}
+                    active={activeKpi === k.id}
                     onClick={() => pickKpi(k.id)}
-                    aria-pressed={on}
-                    className={cn(
-                      "flex min-w-0 flex-col gap-3 rounded-[16px] p-4 text-left transition-colors",
-                      on ? "bg-primary/[0.06] ring-[1.5px] ring-inset ring-primary" : "bg-surface hover:bg-rowhover",
-                    )}
-                  >
-                    <span className="flex items-start justify-between gap-2">
-                      <IconTile size="sm" tone={k.tone} className="rounded-full">{k.icon}</IconTile>
-                      <span className="text-[26px] font-bold leading-none tracking-[-0.02em] text-foreground tabular-nums">{kpiCounts[k.id]}</span>
-                    </span>
-                    <span className="truncate text-[13px] font-medium text-muted-foreground">{k.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+                  />
+                ))}
+              </div>
+            </CardB>
           )}
 
           <InlineForm

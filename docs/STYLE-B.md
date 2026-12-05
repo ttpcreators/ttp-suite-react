@@ -1,0 +1,52 @@
+# Style « B » : suivi de la refonte page par page
+
+Choisi par Marc le 5 décembre 2026. Inspiration : un tableau de bord sobre. Version « B » :
+calme, l'usage réel de chaque page reste au centre (ce n'est pas un simple tableau de bord).
+
+## Les règles
+
+- Grands chiffres en police très fine (`font-extralight`, `tracking` serré, `tabular-nums`).
+- Cartes blanches aux coins très arrondis (`rounded-[22px] bg-surface`) sur le fond gris.
+- Bouton rond ↗ en haut à droite d'une carte pour ouvrir la page liée.
+- Filtres et onglets en pilules, avec leur compteur (`Tabs`, option `count`).
+- Noir et blanc plus une seule couleur : l'orange des retards (jeton `wait` : `text-wait`,
+  `bg-wait`, `--color-wait`). Le rouge reste réservé à l'argent en retard et à la priorité
+  haute (règles de `CLAUDE.md`).
+- Hachures pour « le reste » (barre ou anneau).
+- La barre de gauche (rail d'icônes + menu, pilule noire) ne change pas.
+- Priorité : le téléphone (375 × 812) doit être très lisible ; vérifier ensuite l'ordinateur
+  (1440 × 900).
+
+## Les briques partagées
+
+`src/components/ui/big-stat.tsx` :
+
+| Brique | Pour |
+|---|---|
+| `BigStat` | Grand chiffre fin avec son libellé ; avec `onClick`, c'est un filtre (`active`). `late` le passe en orange. |
+| `CardB` | Carte blanche très arrondie. |
+| `OpenButton` | Bouton rond ↗ qui ouvre une page. |
+| `SideCard` | Carte de colonne avec titre et bouton ↗ (droite sur ordinateur, sous la liste sur téléphone). |
+| `MiniTile` | Petite tuile grise avec un chiffre moyen. |
+| `HatchBar` | Barre de progression : fait en noir, reste en hachures, repère orange. |
+| `HATCH` | Le motif de hachures, pour un anneau ou une autre forme. |
+
+## Avancement
+
+Ordre : les pages les plus ouvertes sur téléphone, puis l'espace créateurs, puis le reste.
+Chaque page passe par une capture téléphone et ordinateur montrée à Marc, puis son « oui ».
+
+| Page | Fichier | État |
+|---|---|---|
+| Aujourd'hui | `src/views/Aujourdhui.tsx` | ✅ en ligne (PR 381) |
+| To-do | `src/views/Todo.tsx` | ✅ en ligne (grands chiffres filtrants, « En cours » en gris) |
+| Collabs | `src/views/Collabs.tsx` | ⏳ |
+| Contacts | `src/views/Contacts.tsx` | ⏳ |
+| Facturation | `src/views/Facturation.tsx` | ⏳ |
+| Roster | `src/views/Roster.tsx` | ⏳ |
+| Espace créateurs | `src/views/CreatorSpace.tsx` et onglets | ⏳ |
+| Les autres pages | `src/views/*` | ⏳ |
+
+Changement d'usage à connaître : sur Aujourd'hui, la fiche de détail ne s'ouvre plus d'office
+(décembre 2026) ; on clique une ligne pour l'ouvrir, et la colonne de droite montre les cartes
+Collabs, Argent et Alfred.

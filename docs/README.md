@@ -7,6 +7,7 @@
 | [`CARTE-DU-CODE.md`](CARTE-DU-CODE.md) | Carte du code : pages, composants, modules, Edge Functions, tâches planifiées, tests |
 | [`RECETTES.md`](RECETTES.md) | Changements courants pas à pas : page, onglet créateur, colonne, fonction, outil Claude (et Alfred), PDF, mise en ligne par PR, retour arrière |
 | [`RACCOURCIS-SIRI.md`](RACCOURCIS-SIRI.md) | Les raccourcis iPhone de Marc : liens directs vers les pages, « Dis Siri, Alfred » (fonction `alfred-raccourci`), phrases toutes faites |
+| [`STYLE-B.md`](STYLE-B.md) | Refonte visuelle « style B » (décembre 2026) : règles, briques partagées (`src/components/ui/big-stat.tsx`), pages faites et restantes |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Architecture, flux de données, sécurité |
 | [`PASSATION.md`](PASSATION.md) | Reprendre le projet de zéro : produits, base, pièges (socle de juillet 2026 ; pour les accès, le déploiement et le travail à deux, suivre `CLAUDE.md`) |
 | [`mails-contrat-v2.md`](mails-contrat-v2.md) | Contrat entre l'app et les fonctions Gmail |
