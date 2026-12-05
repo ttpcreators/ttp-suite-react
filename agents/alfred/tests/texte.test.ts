@@ -27,11 +27,15 @@ describe("Alfred : le texte à envoyer ne contient que le message", () => {
   });
 
   it("sur Telegram, seul le message est dans le bloc à copier ; les notes passent dessous", () => {
-    const [m] = messagesFor("02-whatsapp.txt", "Pour Léa sur WhatsApp\n" + SALE);
+    const [m] = messagesFor("02-copier.txt", "Pour Léa sur WhatsApp\n" + SALE);
     const copie = m.boutons?.[0]?.find((b: { copy_text?: { text: string } }) => b.copy_text)?.copy_text.text;
     expect(copie).toBe("Hello [prénom] !\nNova aimerait un Reel.");
-    expect(m.plain).toContain("À compléter avant d'envoyer : [prénom]");
-    expect(m.plain).toContain("Note pour Marc : elle a refusé l'UGC en octobre");
+    const [wa] = messagesFor("02-whatsapp.txt", "Pour Léa sur WhatsApp\n" + SALE);
+    const bloc = wa.text.split("```")[1];
+    expect(bloc).toContain("Nova aimerait un Reel");
+    expect(bloc).not.toContain("Note pour Marc");
+    expect(wa.plain).toContain("À compléter avant d'envoyer : [prénom]");
+    expect(wa.plain).toContain("Note pour Marc : elle a refusé l'UGC en octobre");
   });
 });
 

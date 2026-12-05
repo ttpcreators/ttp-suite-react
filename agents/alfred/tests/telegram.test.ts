@@ -76,22 +76,22 @@ describe("Alfred : messages Telegram", () => {
     expect(marcMessages([u], 42, 0).kept[0].text).toBe("fait tâche d57bddd4-7c30-4e72-a1ac-5139047bbc46 (bouton « Fait (Reverser Léna) »)");
   });
 
-  it("ajoute un bouton Copier sous un texte WhatsApp court", () => {
+  it("texte WhatsApp sans numéro : seulement « J'ai envoyé » (le bloc se copie d'un toucher)", () => {
     const [m] = messagesFor("02-whatsapp.txt", "Pour Léa sur WhatsApp\nCoucou Léa !");
-    expect(m.boutons).toEqual([[{ text: "Copier", copy_text: { text: "Coucou Léa !" } }], [{ text: "J'ai envoyé", callback_data: "envoye:Léa" }]]);
-    const [long] = messagesFor("03-whatsapp.txt", `Pour Léa sur WhatsApp\n${"a".repeat(300)}`);
-    expect(long.boutons).toEqual([[{ text: "J'ai envoyé", callback_data: "envoye:Léa" }]]);
+    expect(m.boutons).toEqual([[{ text: "J'ai envoyé", callback_data: "envoye:Léa" }]]);
+    const [copie] = messagesFor("02-copier.txt", "Message LinkedIn pour Paul\nBonjour Paul");
+    expect(copie.boutons).toEqual([[{ text: "Copier", copy_text: { text: "Bonjour Paul" } }], [{ text: "J'ai envoyé", callback_data: "envoye:Paul" }]]);
   });
 
   it("ouvre la discussion WhatsApp avec le texte déjà écrit quand le numéro est donné", () => {
     const [m] = messagesFor("02-whatsapp.txt", "Pour Léa sur WhatsApp · 33 6 00 00 00 00\nCoucou Léa & co !");
     expect(m.text.startsWith("Pour Léa sur WhatsApp\n")).toBe(true);
     expect(m.plain).not.toContain("33");
-    expect(m.boutons).toEqual([[{ text: "Ouvrir dans WhatsApp", url: "https://wa.me/33600000000?text=Coucou%20L%C3%A9a%20%26%20co%20!" }, { text: "Copier", copy_text: { text: "Coucou Léa & co !" } }], [{ text: "J'ai envoyé", callback_data: "envoye:Léa" }]]);
+    expect(m.boutons).toEqual([[{ text: "Envoyer depuis WhatsApp", url: "https://wa.me/33600000000?text=Coucou%20L%C3%A9a%20%26%20co%20!" }, { text: "J'ai envoyé", callback_data: "envoye:Léa" }]]);
     const [long] = messagesFor("03-whatsapp.txt", `Pour Léa sur WhatsApp · 33600000000\n${"é".repeat(800)}`);
-    expect(long.boutons[0][0]).toEqual({ text: "Ouvrir dans WhatsApp", url: "https://wa.me/33600000000" });
+    expect(long.boutons[0][0]).toEqual({ text: "Envoyer depuis WhatsApp", url: "https://wa.me/33600000000" });
     const [groupe] = messagesFor("04-whatsapp.txt", "Pour le groupe Léna × TTP sur WhatsApp\nHello");
-    expect(groupe.boutons).toEqual([[{ text: "Copier", copy_text: { text: "Hello" } }], [{ text: "J'ai envoyé", callback_data: "envoye:le groupe Léna × TTP" }]]);
+    expect(groupe.boutons).toEqual([[{ text: "J'ai envoyé", callback_data: "envoye:le groupe Léna × TTP" }]]);
   });
 
   it("coupe un message trop long sur les fins de ligne", () => {
@@ -336,9 +336,9 @@ describe("raccourcis des créateurs", () => {
     expect(aEnvoyerWhatsApp("02-whatsapp.txt", "Pour Léa sur WhatsApp\nCoucou [prénom]")).toBeNull();
     expect(aEnvoyerWhatsApp("02-whatsapp.txt", "Pour Léa sur WhatsApp\nCoucou — Léa")).toBeNull();
     const [m] = messagesFor("02-whatsapp.txt", brut, { waEnvoi: "ab12cd34" });
-    expect(m.boutons[0][0]).toEqual({ text: "Envoyer", callback_data: "oui whatsapp ab12cd34" });
+    expect(m.boutons).toEqual([[{ text: "Envoyer sur WhatsApp", callback_data: "oui whatsapp ab12cd34" }, { text: "J'ai envoyé", callback_data: "envoye:Léa" }]]);
     const [sans] = messagesFor("02-whatsapp.txt", brut);
-    expect(sans.boutons[0][0].text).toBe("Ouvrir dans WhatsApp");
+    expect(sans.boutons[0][0].text).toBe("Envoyer depuis WhatsApp");
   });
 
   describe("présentation (demande de Marc, 17 novembre 2026)", () => {
