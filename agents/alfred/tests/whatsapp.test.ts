@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { citation, enReponse, contientMots, appleVersDate, attente, balleChezMarc, cleVocal, contenu, duree, correspond, dateVersApple, heure, ligne, lireDate, lireListe, numeroDe, trouver, lirePreparation, refusEnvoi, destinataire, ligneAutorisee, ID_ENVOI } from "../whatsapp.mjs";
+import { citation, enReponse, contientMots, appleVersDate, attente, balleChezMarc, cleVocal, contenu, duree, correspond, dateVersApple, heure, ligne, lireDate, lireListe, numeroDe, trouver, lirePreparation, refusEnvoi, destinataire, ligneAutorisee, ID_ENVOI, envoyerLot, lireLot } from "../whatsapp.mjs";
 
 describe("Alfred : discussions WhatsApp", () => {
   it("convertit les dates WhatsApp (secondes depuis 2001) à l'heure de Paris", () => {
@@ -162,5 +162,27 @@ describe("WhatsApp : les réponses citées", () => {
     expect(enReponse(null)).toBe("");
     const l = ligne({ date: 784000000, type: 0, texte: "Oui !", cite: { qui: "Marc", texte: "On cale le tournage le 12 ?" } }, "Léna");
     expect(l).toMatch(/· Léna \(en réponse à Marc : « On cale le tournage le 12 \? »\) : Oui !$/);
+  });
+});
+
+describe("Alfred : Tout envoyer sur WhatsApp (envoyer-lot)", () => {
+  it("T105 : chaque texte passe par envoyer, un refus n'arrête pas les autres, une ligne par refus", async () => {
+    const vus: string[] = [];
+    const envoyerUn = async (id: string) => {
+      vus.push(id);
+      if (id === "bb22bb22") throw new Error("Texte préparé il y a plus de 7 jours.");
+    };
+    const nomDe = (id: string) => ({ aa11aa11: "Léa", bb22bb22: "Zoé", cc33cc33: "Inès" })[id] ?? id;
+    const r = await envoyerLot(["aa11aa11", "bb22bb22", "cc33cc33"], envoyerUn, nomDe);
+    expect(vus).toEqual(["aa11aa11", "bb22bb22", "cc33cc33"]);
+    expect(r.envoyes).toEqual(["aa11aa11", "cc33cc33"]);
+    expect(r.refus).toEqual(["Pas parti : WhatsApp pour Zoé. Texte préparé il y a plus de 7 jours."]);
+  });
+
+  it("lit le fichier du lot et refuse un identifiant douteux", () => {
+    expect(lireLot(JSON.stringify({ textes: [{ id: "aa11aa11", message_id: 1 }, { id: "bb22bb22", message_id: 2 }] }))).toEqual({ ids: ["aa11aa11", "bb22bb22"] });
+    expect(lireLot(JSON.stringify({ textes: [{ id: "../etat", message_id: 1 }] })).erreur).toBeTruthy();
+    expect(lireLot("pas du json").erreur).toBeTruthy();
+    expect(lireLot(JSON.stringify({ textes: [] })).erreur).toBeTruthy();
   });
 });

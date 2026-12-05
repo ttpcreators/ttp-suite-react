@@ -361,14 +361,15 @@ allowed=("Read($ici/**)" "Edit($ici/etat/**)" "WebFetch" "WebSearch" "Skill" "Ba
 # ffmpeg-skill (demande de Marc le 2026-11-27) : seulement les outils qui MESURENT une vidéo (check, probe ; loudness.py écrit une copie, exclu).
 denied=("mcp__claude_ai_Gmail" "mcp__plugin_telegram_telegram" "Bash(spark:*)"
   "Edit($ici/etat/whatsapp-autorises.txt)" "Edit($ici/etat/whatsapp-a-envoyer/**)" "Edit($ici/etat/whatsapp-envoyes/**)"
-  "Edit($ici/etat/whatsapp-oui/**)")
+  "Edit($ici/etat/whatsapp-oui/**)" "Edit($ici/etat/whatsapp-lots/**)" "Edit($ici/etat/whatsapp-modifier.json)")
 # Connecteur propre à Alfred : celui de Marc (sans verrou) lui est fermé, dans tous les passages.
 [[ -n "$connecteur" ]] && denied+=("mcp__claude_ai_TTP_Suite")
 # Envoi WhatsApp (choix de Marc le 2026-11-15) : `whatsapp.mjs envoyer` ne fait partir que le texte
 # gardé par telegram.mjs quand Marc l'a reçu (Alfred ne peut pas écrire dans etat/whatsapp-a-envoyer/),
 # et seulement pendant un passage où Marc a écrit : ses consignes exigent son « oui » pour CE texte.
 # Même règle pour ajouter une discussion à la liste autorisée (`autoriser`).
-(( recus > 0 )) || denied+=("Bash(node whatsapp.mjs envoyer:*)" "Bash(node whatsapp.mjs autoriser:*)")
+# Tout envoyer (`envoyer-lot`, 5 décembre 2026) : même règle, et chaque texte du lot garde son marqueur « oui ».
+(( recus > 0 )) || denied+=("Bash(node whatsapp.mjs envoyer:*)" "Bash(node whatsapp.mjs envoyer-lot:*)" "Bash(node whatsapp.mjs autoriser:*)")
 # Les fichiers qui décident de ce qu'Alfred a le droit de faire ne s'écrivent jamais par Alfred
 # lui même dans un passage : la file des messages de Marc (elle ouvre tous les outils), les
 # nouvelles de l'app (elles ouvrent l'envoi des brouillons validés) et les réglages reçus de

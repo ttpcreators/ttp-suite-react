@@ -337,8 +337,9 @@ export function commandesDepuis(texte) {
 }
 
 export const ENVOYE = "envoye:";
+const quiDe = (label) => String(label).replace(/^(Pour|Mail à|Message (LinkedIn |Instagram )?pour)\s+/i, "").replace(/\s+sur\s+(WhatsApp|Instagram).*$/i, "").trim();
 export function boutonEnvoye(label) {
-  const qui = String(label).replace(/^(Pour|Mail à|Message (LinkedIn |Instagram )?pour)\s+/i, "").replace(/\s+sur\s+(WhatsApp|Instagram).*$/i, "").trim();
+  const qui = quiDe(label);
   return [{ text: "J'ai envoyé", callback_data: court(`${ENVOYE}${qui || "texte"}`) }];
 }
 
@@ -361,7 +362,7 @@ export function aEnvoyerWhatsApp(name, content) {
 
 /** Messages à envoyer pour un fichier déposé par Alfred. `waEnvoi` : id du texte que le bouton
  * « Envoyer » fait partir sur WhatsApp (« oui whatsapp <id> »). */
-export function messagesFor(name, content, { waEnvoi = null } = {}) {
+export function messagesFor(name, content, { waEnvoi = null, lot = null } = {}) {
   const text = content.replace(/\r\n/g, "\n").trim();
   if (!text) return [];
   if (name.endsWith("-whatsapp.txt") || name.endsWith("-copier.txt")) {
@@ -379,8 +380,14 @@ export function messagesFor(name, content, { waEnvoi = null } = {}) {
       const envoyerWa = waEnvoi
         ? [{ text: "Envoyer sur WhatsApp", callback_data: court(`oui whatsapp ${waEnvoi}`) }]
         : bouton.map((b) => ({ ...b, text: "Envoyer depuis WhatsApp" }));
+      // Modifier, seul sur une deuxième ligne (histoire 1 de la validation fluide, 5 décembre 2026),
+      // et « Tout envoyer (N) » sous le dernier texte d'un lot que le pont peut envoyer.
       const boutons = name.endsWith("-whatsapp.txt")
-        ? [[...envoyerWa, ...boutonEnvoye(label)]]
+        ? [
+            [...envoyerWa, ...boutonEnvoye(label)],
+            [{ text: "Modifier", callback_data: court(`${MODIFIER_WA}${waEnvoi ?? "-"}:${quiDe(label) || "texte"}`) }],
+            ...(waEnvoi && lot ? [[{ text: `Tout envoyer (${lot.n})`, callback_data: court(`${LOT_WA}${lot.id}`) }]] : []),
+          ]
         : [...(bouton.length || boutonCopier(body).length ? [[...bouton, ...boutonCopier(body)]] : []), boutonEnvoye(label)];
       return [{ text: `${escapeMd(label)}\n\`\`\`\n${escapeCode(body)}\n\`\`\`${pourMarc}`, md: true, plain: `${label}\n\n${body}${apart.length ? `\n\n${apart.join("\n")}` : ""}`, boutons }];
     }
@@ -551,6 +558,8 @@ export function etapeToucher(data, attente = {}, libelle = "") {
   const m = /^(ok|non):([0-9a-z]{4,12})$/.exec(String(data ?? ""));
   // Le bouton Envoyer d'un mail part en un seul toucher (demande de Marc, 16 novembre 2026).
   if (!m && /^Envoyer\b/.test(libelle) && /^oui\s/i.test(String(data ?? ""))) return { action: "direct" };
+  // Tout envoyer (WhatsApp) aussi : un seul toucher, sans confirmation (histoire 1, 5 décembre 2026).
+  if (!m && idLotWhatsApp(data)) return { action: "direct" };
   if (!m) return { action: "demander" };
   const entree = attente[m[2]];
   if (!entree) return { action: "perime" };
@@ -570,6 +579,113 @@ function marquerOuiWhatsApp(here, data) {
   if (!id) return;
   mkdirSync(join(here, "etat/whatsapp-oui"), { recursive: true });
   writeFileSync(join(here, "etat/whatsapp-oui", id), new Date().toISOString());
+}
+
+/**
+ * Tout envoyer et Modifier pour les textes WhatsApp (histoire 1 de la validation fluide, spec
+ * agents/alfred/specs/001-validation-fluide). Telegram limite la donnée d'un bouton à 64 octets :
+ * le lot est rangé dans etat/whatsapp-lots/<lot>.json (les textes réellement affichés à Marc, avec
+ * leur message), et le bouton ne porte que « oui whatsapp lot <lot> ».
+ */
+export const LOT_WA = "oui whatsapp lot ";
+export const idLotWhatsApp = (data) => /^oui whatsapp lot ([a-z0-9]{6,12})$/.exec(String(data ?? "").trim())?.[1] ?? null;
+const nouvelId = () => Math.random().toString(36).slice(2, 10).padEnd(8, "0");
+
+/** Le texte gardé pour le pont (voir aEnvoyerWhatsApp), sauf ton trop familier : null s'il ne peut pas partir. */
+export function envoyableWhatsApp(name, brut) {
+  const garde = aEnvoyerWhatsApp(name, brut);
+  return garde && !tonFamilier(garde) ? garde : null;
+}
+
+/** Deux textes ou plus que le pont peut envoyer dans ce dépôt : le dernier portera « Tout envoyer (N) ». */
+export function planLotWhatsApp(entrees, waActif) {
+  if (!waActif) return null;
+  const ok = (entrees ?? []).filter((e) => envoyableWhatsApp(e.name, e.brut));
+  return ok.length >= 2 ? { dernier: ok[ok.length - 1].name, n: ok.length } : null;
+}
+
+/** Le contenu de etat/whatsapp-lots/<lot>.json. */
+export const contenuLot = (textes, cree = new Date()) => ({
+  cree: cree.toISOString(),
+  textes: (textes ?? []).map(({ id, message_id = null, clavier = null }) => ({ id, message_id, ...(clavier ? { clavier } : {}) })),
+});
+
+/** Après Tout envoyer : chaque bouton qui envoie sur WhatsApp devient « ✅ Envoyé », le reste ne bouge pas. */
+export const clavierApresLot = (clavier) =>
+  (clavier ?? []).map((l) => l.map((b) => (String(b?.callback_data ?? "").startsWith("oui whatsapp ") ? { text: "✅ Envoyé", callback_data: "deja-envoye" } : b)));
+
+const marquerOui = (here, id) => {
+  mkdirSync(join(here, "etat/whatsapp-oui"), { recursive: true });
+  writeFileSync(join(here, "etat/whatsapp-oui", id), new Date().toISOString());
+};
+
+/**
+ * Le toucher de « Tout envoyer » : le marqueur etat/whatsapp-oui/<id> de chaque texte du lot encore
+ * en attente (le même qu'un toucher seul), les claviers à passer en ✅, et le seul message pour
+ * Alfred. Un texte déjà parti ou modifié (plus dans etat/whatsapp-a-envoyer/) sort du lot.
+ */
+export function toucherToutEnvoyer(here, data, { message = null, clavier = [] } = {}) {
+  const lotId = idLotWhatsApp(data);
+  const fichier = lotId ? join(here, "etat/whatsapp-lots", `${lotId}.json`) : null;
+  let lot = null;
+  try {
+    lot = fichier ? JSON.parse(readFileSync(fichier, "utf8")) : null;
+  } catch {
+    lot = null;
+  }
+  if (!lot || !Array.isArray(lot.textes)) return { erreur: "Ce lot a expiré : touche Envoyer sous chaque texte." };
+  const textes = [...lot.textes];
+  // Le texte touché lui même, même si son message n'était pas encore noté dans le lot.
+  for (const b of (clavier ?? []).flat()) {
+    const id = idOuiWhatsApp(b?.callback_data);
+    if (id && !textes.some((t) => t.id === id)) textes.push({ id, message_id: message });
+  }
+  const enAttente = (id) => /^[a-z0-9]{6,12}$/.test(String(id)) && existsSync(join(here, "etat/whatsapp-a-envoyer", `${id}.txt`));
+  const garde = textes.filter((t) => enAttente(t.id));
+  if (!garde.length) return { erreur: "Ces textes sont déjà partis ou modifiés : rien à envoyer." };
+  for (const t of garde) marquerOui(here, t.id);
+  writeFileSync(fichier, JSON.stringify({ ...lot, textes: garde }));
+  const editions = garde
+    .filter((t) => t.message_id && t.message_id !== message)
+    .map((t) => ({ message_id: t.message_id, inline_keyboard: t.clavier ? clavierApresLot(t.clavier) : [[{ text: "✅ Envoyé", callback_data: "deja-envoye" }]] }));
+  if (message) editions.push({ message_id: message, inline_keyboard: clavierApresLot(clavier) });
+  return { ids: garde.map((t) => t.id), editions, texte: `${LOT_WA}${lotId} (bouton « Tout envoyer », confirmé)` };
+}
+
+/** Modifier sous un texte WhatsApp : « modifier:wa:<id>:<qui> » (« - » quand le pont ne le garde pas). */
+export const MODIFIER_WA = "modifier:wa:";
+export function lireModifierWa(data) {
+  const m = /^modifier:wa:([a-z0-9]{6,12}|-):(.+)$/.exec(String(data ?? ""));
+  return m ? { id: m[1] === "-" ? null : m[1], qui: m[2] } : null;
+}
+
+/**
+ * Les consignes de Marc après Modifier : l'ancien texte ne peut plus partir (son fichier et son
+ * marqueur « oui » sont retirés, exigence E4), puis le message pour Alfred, qui refait le texte.
+ */
+export function consignesModifierWa(here, { id = null, qui = "" } = {}, consignes = "") {
+  if (id && /^[a-z0-9]{6,12}$/.test(id)) {
+    rmSync(join(here, "etat/whatsapp-a-envoyer", `${id}.txt`), { force: true });
+    rmSync(join(here, "etat/whatsapp-oui", id), { force: true });
+  }
+  return `Modifier le WhatsApp pour ${qui || "ce contact"} (bouton « Modifier ») : ${String(consignes).trim()}\nL'ancien texte ne peut plus partir : refais-le avec ces consignes, dans un nouveau -whatsapp.txt.`;
+}
+
+/** Les Modifier de WhatsApp en attente de consignes, par message de question (2 jours au plus). */
+function lireModifsWa(here) {
+  try {
+    const tout = JSON.parse(readFileSync(join(here, "etat/whatsapp-modifier.json"), "utf8"));
+    return Object.fromEntries(Object.entries(tout).filter(([, v]) => Date.now() - Number(v?.at ?? 0) < 2 * 86_400_000));
+  } catch {
+    return {};
+  }
+}
+function ecrireModifsWa(here, modifs) {
+  try {
+    writeFileSync(join(here, "etat/whatsapp-modifier.json"), JSON.stringify(modifs));
+  } catch {
+    // jamais une raison de bloquer la lecture des messages de Marc
+  }
 }
 
 export const clavierConfirmation = (id, libelle) => [[{ text: `Confirmer : ${libelle}`.slice(0, 60), callback_data: `ok:${id}` }, { text: "Annuler", callback_data: `non:${id}` }]];
@@ -610,7 +726,8 @@ export function marcMessages(updates, marcId, offset = 0, groupeId = null) {
     const reply = cited
       ? `(en réponse à ${cited.from?.is_bot ? (/valid/i.test(String(cited.from?.username ?? "")) ? "un brouillon de TTP Validation" : "ton message") : "son propre message"}${quoted ? ` : « ${quoted.length > 600 ? `${quoted.slice(0, 600)}…` : quoted} »` : ""})`
       : null;
-    kept.push({ id: Number(m.message_id) || null, at: new Date(Number(m.date) * 1000), text, ...(voice ? { voice } : {}), ...(media ? { media } : {}), ...(reply ? { reply } : {}) });
+    const replyToId = Number(cited?.message_id) || null;
+    kept.push({ id: Number(m.message_id) || null, at: new Date(Number(m.date) * 1000), text, ...(voice ? { voice } : {}), ...(media ? { media } : {}), ...(reply ? { reply } : {}), ...(replyToId ? { replyToId } : {}) });
   }
   return { kept, next };
 }
@@ -1232,6 +1349,22 @@ async function envoyerFichiers({ token, chatId, here, dir, names, fil, supprimer
   } catch {
     sonner = {};
   }
+  // Tout envoyer (histoire 1) : deux textes WhatsApp ou plus que le pont peut envoyer dans ce dépôt.
+  const lireBrut = (name) => {
+    try {
+      return extraireSujet(readFileSync(join(dir, name), "utf8")).texte;
+    } catch {
+      return "";
+    }
+  };
+  const plan = planLotWhatsApp(names.filter((x) => x.endsWith("-whatsapp.txt")).map((x) => ({ name: x, brut: lireBrut(x) })), waActif);
+  const lot = plan ? { id: nouvelId(), n: plan.n } : null;
+  const textesLot = [];
+  const ecrireLot = () => {
+    const dossierLots = join(here, "etat/whatsapp-lots");
+    mkdirSync(dossierLots, { recursive: true });
+    writeFileSync(join(dossierLots, `${lot.id}.json`), JSON.stringify(contenuLot(textesLot)));
+  };
   let n = 0;
   for (const name of names) {
     const chemin = join(dir, name);
@@ -1284,7 +1417,7 @@ async function envoyerFichiers({ token, chatId, here, dir, names, fil, supprimer
       writeFileSync(join(here, "etat/whatsapp-a-envoyer", `${waEnvoi}.txt`), garde);
     }
     const messages = name.endsWith(".txt")
-      ? messagesFor(name, tonFaux ? `${brut.trimEnd()}\n\n*Pas de bouton Envoyer : ton trop familier (${tonFaux}). Demande à Alfred de le réécrire.*` : brut, { waEnvoi })
+      ? messagesFor(name, tonFaux ? `${brut.trimEnd()}\n\n*Pas de bouton Envoyer : ton trop familier (${tonFaux}). Demande à Alfred de le réécrire.*` : brut, { waEnvoi, lot: lot && name === plan.dernier ? lot : null })
       : name.endsWith(".contrat.json")
         ? await contratDepuisJson(chemin, name)
         : name.endsWith(".rapport.json")
@@ -1307,6 +1440,11 @@ async function envoyerFichiers({ token, chatId, here, dir, names, fil, supprimer
         const cite = replyTo ?? (cle && sujets[cle]?.id) ?? null;
         const id = await send(token, chatId, m, cite, { silence });
         if (cle && id) sujets[cle] = { id, at: Date.now() };
+        // Le lot ne liste que les textes réellement affichés à Marc (exigence E1).
+        if (lot && waEnvoi && id) {
+          textesLot.push({ id: waEnvoi, message_id: id, clavier: m.boutons ?? null });
+          ecrireLot();
+        }
         appendFileSync(fil, `\n### ${stamp()} · Alfred\n${m.plain ?? m.text}\n`);
       }
       // Le marqueur dit aussi à alfred.sh que Marc a déjà reçu quelque chose (même sans message à citer).
@@ -1852,6 +1990,25 @@ async function main() {
         await repondre(t, "Déjà noté.");
         continue;
       }
+      // Modifier sous un texte WhatsApp : Alfred demande les consignes en réponse ; le texte d'origine
+      // ne pourra plus partir dès qu'elles arrivent (plus bas). Pas de bulle (exigence E2).
+      const modifWa = lireModifierWa(t.data);
+      if (modifWa) {
+        await repondre(t);
+        const r = await api(token, "sendMessage", {
+          chat_id: chatId,
+          text: `Tes consignes pour le WhatsApp à ${modifWa.qui} ? Réponds à ce message (« plus court », « dis jeudi », ou le texte à mettre).`,
+          reply_parameters: { message_id: t.message, allow_sending_without_reply: true },
+          reply_markup: { force_reply: true, input_field_placeholder: `Consignes pour ${modifWa.qui}`.slice(0, 64) },
+        }).catch(() => null);
+        const question = Number(r?.result?.message_id) || null;
+        if (question) {
+          const modifs = lireModifsWa(here);
+          modifs[question] = { ...modifWa, chat: t.chat, message: t.message, at: Date.now() };
+          ecrireModifsWa(here, modifs);
+        }
+        continue;
+      }
       // Modifier : Marc répond avec sa correction, sans réveiller Alfred pour rien (demande de Marc, 17/11/2026).
       if (String(t.data).startsWith(MODIFIER)) {
         const qui = String(t.data).slice(MODIFIER.length);
@@ -1883,7 +2040,17 @@ async function main() {
       }
       const libelle = /« (.+) »\)$/.exec(m.text)?.[1] ?? "Envoyer";
       const etape = etapeToucher(t.data, attente, libelle);
-      if (etape.action === "direct") {
+      if (etape.action === "direct" && idLotWhatsApp(t.data)) {
+        // Tout envoyer : un marqueur par texte, chaque Envoyer du lot passe à ✅, un seul message à Alfred.
+        const r = toucherToutEnvoyer(here, t.data, { message: t.message, clavier: t.clavier });
+        if (r.erreur) {
+          await repondre(t, r.erreur);
+          continue;
+        }
+        for (const e of r.editions) await clavierDe({ chat: t.chat, message: e.message_id }, e.inline_keyboard);
+        await repondre(t);
+        kept.push({ ...m, text: r.texte });
+      } else if (etape.action === "direct") {
         await clavierDe(t, t.clavier.map((l) => l.map((b) => (b.callback_data === t.data ? { text: "✅ Envoyé", callback_data: "deja-envoye" } : b))));
         await repondre(t);
         marquerOuiWhatsApp(here, t.data);
@@ -1916,6 +2083,21 @@ async function main() {
       const dit = await transcrire(token, m.voice, model);
       m.text = dit ? `(vocal) ${dit}${m.text ? `\n${m.text}` : ""}` : `(vocal que je n'ai pas réussi à transcrire)${m.text ? `\n${m.text}` : ""}`;
     }
+    // Les consignes de Marc en réponse à « Tes consignes pour le WhatsApp à … ? » (après la
+    // transcription : un vocal vaut des consignes) : l'ancien texte ne peut plus partir, son bouton
+    // devient « ✏️ Modifié », et Alfred reçoit les consignes comme une correction.
+    const modifs = lireModifsWa(here);
+    let modifsChange = false;
+    for (const m of kept) {
+      const e = !m.toucher && m.replyToId ? modifs[m.replyToId] : null;
+      if (!e) continue;
+      m.text = consignesModifierWa(here, e, m.text);
+      m.reply = null;
+      delete modifs[m.replyToId];
+      modifsChange = true;
+      await clavierDe({ chat: e.chat, message: e.message }, [[{ text: "✏️ Modifié", callback_data: "deja-envoye" }]]);
+    }
+    if (modifsChange) ecrireModifsWa(here, modifs);
     for (const [i, m] of kept.entries()) {
       const lien = m.media ? null : trouverLien(m.text);
       if (!lien) continue;

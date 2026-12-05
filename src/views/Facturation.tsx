@@ -1913,7 +1913,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
               <div className="mt-5 flex flex-col gap-4 border-t border-border pt-4 sm:flex-row sm:items-start sm:justify-between">
                 <dl className="order-2 min-w-0 sm:order-1 sm:max-w-[240px]">
                   <div className="text-[12px] font-medium text-muted-foreground">Interne, non imprimé</div>
-                  {sumRow(`Commission TTP · ${fmtRate(draft.commissionRate)} %`, eurOf(draftTotals.commission), "[&_dd]:font-medium [&_dd]:text-signaltext")}
+                  {sumRow(`Commission TTP · ${fmtRate(draft.commissionRate)} %`, eurOf(draftTotals.commission), "[&_dd]:font-medium")}
                   {draft.creator && sumRow(`Reversé à ${firstName(draft.creator)}`, eurOf(draftTotals.reversal))}
                   {foreign && <div className="pt-1 text-[11.5px] text-muted-foreground">{draftFx ? `En euros, au taux de la facture (1 ${draft.currency} = ${fmtRate(draftFx)} €).` : "Taux de conversion à renseigner : sans lui, rien n'est compté en euros."}</div>}
                 </dl>
@@ -1980,7 +1980,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
     const aRelancer = relancesAFaire(quotes, today);
     const tiles = [
       { label: "En attente de réponse", value: euroUi(sumHT(pending)), foot: `${pending.length} devis envoyé${pending.length > 1 ? "s" : ""}, HT` },
-      { label: "Acceptés", value: euroUi(sumHT(accepted)), foot: `${accepted.length} devis, HT`, strong: true },
+      { label: "Acceptés", value: euroUi(sumHT(accepted)), foot: `${accepted.length} devis, HT` },
       { label: "Taux d'acceptation", value: answered.length ? `${Math.round((accepted.length / answered.length) * 100)} %` : "—", foot: "sur les devis acceptés, refusés ou expirés" },
     ];
     return (
@@ -1999,11 +1999,11 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
         </PageHeaderRow>
 
         {quotes.length > 0 && (
-          <div className="mb-5 grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-3">
+          <div className="mb-5 grid grid-cols-1 gap-x-4 gap-y-5 rounded-[22px] bg-surface p-5 sm:grid-cols-3 sm:p-6">
             {tiles.map((k) => (
-              <div key={k.label} className="flex min-w-0 flex-col bg-surface px-4 py-4 sm:px-5">
+              <div key={k.label} className="flex min-w-0 flex-col px-1 py-1">
                 <span className="text-[12px] leading-snug text-muted-foreground sm:text-[13px]">{k.label}</span>
-                <span className={cn("mt-2 truncate text-[20px] font-semibold leading-none tracking-tight tabular-nums sm:text-[24px]", k.strong && "text-signaltext")}>{k.value}</span>
+                <span className="mt-1.5 truncate text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[36px]">{k.value}</span>
                 <span className="mt-2.5 text-[12px] leading-snug text-muted-foreground">{k.foot}</span>
               </div>
             ))}
@@ -2225,20 +2225,20 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
 
       {/* Marge agence (sur le HT), séparée du TTC */}
       {billed.length > 0 && (
-        <div className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border lg:grid-cols-4">
+        <div className="mb-5 grid grid-cols-2 gap-x-4 gap-y-5 rounded-[22px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
           {[
             { label: "Facturé HT", value: euroUi(finBilled.ht), foot: `${euroUi(finBilled.ttc)} TTC · TVA ${euroUi(finBilled.tva)}` },
-            { label: "Commission TTP (HT)", value: euroUi(finBilled.commission), foot: `${fmtRate(Math.round(margePct * 10) / 10)} % du HT en moyenne`, strong: true },
+            { label: "Commission TTP (HT)", value: euroUi(finBilled.commission), foot: `${fmtRate(Math.round(margePct * 10) / 10)} % du HT en moyenne` },
             { label: "Commission encaissée", value: euroUi(finPaid.commission), foot: `sur ${euroUi(finPaid.ht)} HT payés` },
             { label: "Part créateurs", value: euroUi(finBilled.reversal), foot: "HT moins la commission" },
           ].map((k) => (
-            <div key={k.label} className="flex min-w-0 flex-col bg-surface px-4 py-4 sm:px-5">
+            <div key={k.label} className="flex min-w-0 flex-col px-1 py-1">
               <span className="line-clamp-2 min-h-[2lh] text-[12px] leading-snug text-muted-foreground sm:text-[13px] lg:min-h-0">{k.label}</span>
-              <span className={cn("mt-2 truncate text-[20px] font-semibold leading-none tracking-tight tabular-nums sm:text-[24px]", k.strong && "text-signaltext")}>{k.value}</span>
+              <span className="mt-1.5 truncate text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[36px]">{k.value}</span>
               <span className="mt-2.5 line-clamp-2 text-[12px] leading-snug text-muted-foreground">{k.foot}</span>
             </div>
           ))}
-          <div className="col-span-2 bg-surface px-4 py-2.5 text-[12px] text-muted-foreground sm:px-5 lg:col-span-4">
+          <div className="col-span-2 border-t border-border px-1 pt-3 text-[12px] text-muted-foreground lg:col-span-4">
             Hors brouillons · commission calculée sur le HT, aucune sous 100 € HT.
           </div>
         </div>
@@ -2255,8 +2255,8 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       </div>
 
       {/* Liste */}
-      {/* Tableau dans UN panneau à filets (langage Aperçu) */}
-      <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+      {/* Tableau dans UN panneau blanc (style B) */}
+      <div className="overflow-hidden rounded-[22px] bg-surface">
         <div className="hidden grid-cols-[0.8fr_2fr_1fr_1.1fr_1fr_1fr_1.4fr] gap-3 border-b border-border px-4 py-3 text-[12px] text-muted-foreground md:grid">
           <span>Réf.</span>
           <span>Marque × Créateur</span>
@@ -2340,7 +2340,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                   <span className="truncate text-sm font-medium text-foreground">{r.party}</span>
                   <span className="text-right text-[13px] font-medium tabular-nums text-foreground">{euroUi(fin.ht)}</span>
                   <span className="text-right tabular-nums">
-                    <span className="block text-[13px] font-medium text-signaltext">{euroUi(fin.commission)}</span>
+                    <span className="block text-[13px] font-medium text-foreground">{euroUi(fin.commission)}</span>
                     <span className="block text-[11px] text-muted-foreground">{fin.commission === 0 && fin.ht > 0 && fin.ht < 100 ? "sous 100 € HT" : `${fmtRate(rate)} %`}</span>
                   </span>
                   <span className="text-right text-[12px] tabular-nums text-muted-foreground">{euroUi(fin.ttc)}</span>
@@ -2395,7 +2395,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
         const line = (label: string, value: string, opts?: { strong?: boolean; accent?: boolean; muted?: boolean }) => (
           <div className="flex items-center justify-between gap-3 py-2.5">
             <span className={cn("text-[13px]", opts?.muted ? "text-muted-foreground" : "text-foreground")}>{label}</span>
-            <span className={cn("tabular-nums", opts?.strong ? "text-[16px] font-semibold" : "text-[13px] font-medium", opts?.accent ? "text-signaltext" : "text-foreground")}>{value}</span>
+            <span className={cn("tabular-nums", opts?.strong ? "text-[16px] font-semibold" : "text-[13px] font-medium", "text-foreground")}>{value}</span>
           </div>
         );
         return (
