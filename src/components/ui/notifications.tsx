@@ -60,7 +60,7 @@ function PushRow() {
     }
   };
   return (
-    <div className="border-b border-border px-4 py-2.5">
+    <div className="mx-4 mb-3 rounded-[16px] bg-surface px-4 py-2.5">
       {state === "enabled" ? (
         // Une seule ligne discrète : état à gauche, « Tester » et « Désactiver » à droite.
         <div className="flex items-center gap-3 text-[13px]">
@@ -86,13 +86,13 @@ function PushRow() {
           </button>
         </div>
       ) : state === "needs-install" ? (
-        <p className="text-[11px] leading-snug text-muted-foreground">
-          📲 Pour recevoir les alertes sur iPhone :{" "}
+        <p className="text-[12px] leading-snug text-muted-foreground">
+          Pour recevoir les alertes sur iPhone :{" "}
           <span className="font-medium text-foreground">Partager → Ajouter à l'écran d'accueil</span>, puis ouvre l'app depuis son icône.
         </p>
       ) : state === "denied" ? (
-        <p className="text-[11px] leading-snug text-muted-foreground">
-          🔕 Notifications bloquées. Autorise-les dans les réglages du téléphone (Réglages → Notifications → TTP Suite).
+        <p className="text-[12px] leading-snug text-muted-foreground">
+          <span className="font-medium text-foreground">Notifications bloquées.</span> Autorise-les dans Réglages › Notifications › TTP Suite.
         </p>
       ) : (
         <button

@@ -74,7 +74,7 @@ function Avatar({ item }: { item: PanelItem }) {
       </span>
       {/* Genre d'évènement, lisible sans lire la phrase */}
       {item.initials && (
-        <span aria-hidden className={cn("absolute -bottom-0.5 -right-0.5 grid h-[15px] w-[15px] place-items-center rounded-full ring-2 ring-surface", TONE_SOLID[item.tone])}>
+        <span aria-hidden className={cn("absolute -bottom-0.5 -right-0.5 grid h-[15px] w-[15px] place-items-center rounded-full ring-2 ring-surface", item.tone === "late" || item.tone === "wait" ? TONE_SOLID[item.tone] : "bg-foreground text-background")}>
           <Icon className="h-[9px] w-[9px]" />
         </span>
       )}
@@ -241,9 +241,8 @@ function Row({
         }
       }}
       className={cn(
-        // Carte à part (plus de lignes collées) : relief léger, non lue = liseré de l'accent.
-        "group/row relative flex w-full cursor-default gap-3 rounded-xl bg-surface px-3.5 py-3 text-left shadow-[0_1px_2px_rgba(15,23,42,0.05)] ring-1 transition-[box-shadow,background-color] focus-visible:outline-offset-[-2px] hover:shadow-[0_6px_16px_-10px_rgba(15,23,42,0.25)] dark:bg-white/[0.05]",
-        item.unread ? "ring-primary/30" : "ring-border/70",
+        // Style B (déc. 2026) : lignes à plat dans une seule carte blanche, la non lue garde son point noir.
+        "group/row relative flex w-full cursor-default gap-3 rounded-[16px] px-3 py-3 text-left transition-colors focus-visible:outline-offset-[-2px] hover:bg-rowhover",
       )}
     >
       <Avatar item={item} />
@@ -265,7 +264,7 @@ function Row({
           </div>
           <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
             <RowMenu unread={!!item.unread} archived={!!item.archived} onRead={onRead} onArchive={onArchive} onDelete={onDelete} />
-            {item.unread ? <span aria-label="Non lue" className="mt-[7px] h-[7px] w-[7px] shrink-0 rounded-full bg-primary" /> : <span className="h-[7px] w-[7px] shrink-0" />}
+            {item.unread ? <span aria-label="Non lue" className="mt-[7px] h-[7px] w-[7px] shrink-0 rounded-full bg-foreground" /> : <span className="h-[7px] w-[7px] shrink-0" />}
           </div>
         </div>
         {/* Une action faite garde sa place dans l'historique */}
@@ -334,22 +333,43 @@ export function NotificationPanel({
   };
 
   return (
-    <div data-notification-panel="" className={cn("w-full overflow-hidden bg-popover text-foreground", className)}>
-      <div className="flex items-center justify-between gap-3 px-4 pb-0.5 pt-3.5">
-        <h2 className="m-0 text-[18px] font-semibold tracking-[-0.015em]">Notifications</h2>
-        <button
-          type="button"
-          onClick={() => onMarkAllRead?.()}
-          disabled={unread === 0}
-          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
-        >
-          <CheckCheck className="h-3.5 w-3.5" />
-          Tout marquer comme lu
-        </button>
+    <div data-notification-panel="" className={cn("w-full overflow-hidden bg-background text-foreground", className)}>
+      {/* En-tête style B : le nombre de non lues en grand chiffre fin, les gestes à droite. */}
+      <div className="flex items-end justify-between gap-3 px-5 pb-1 pt-5">
+        <div className="min-w-0">
+          <h2 className="m-0 text-[13px] font-medium text-muted-foreground">Notifications</h2>
+          <p className="m-0 mt-1 flex items-baseline gap-2">
+            <span className="text-[40px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-foreground">{unread}</span>
+            <span className="text-[13px] text-muted-foreground">{unread > 1 ? "non lues" : "non lue"}</span>
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2 pb-1">
+          <button
+            type="button"
+            onClick={() => onMarkAllRead?.()}
+            disabled={unread === 0}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:pointer-events-none disabled:opacity-40"
+          >
+            <CheckCheck className="h-3.5 w-3.5" />
+            Tout lire
+          </button>
+          {onSettings && (
+            <button
+              type="button"
+              aria-label="Réglages des notifications"
+              title="Réglages des notifications"
+              onClick={onSettings}
+              className="grid h-9 w-9 place-items-center rounded-full border border-border text-foreground transition-colors hover:bg-rowhover"
+            >
+              <Settings2 className="h-4 w-4" />
+            </button>
+          )}
+        </div>
       </div>
 
-      <div className="flex items-center gap-1 border-b border-border px-3">
-        <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]">
+      {/* Onglets en pilules, compteurs en gris */}
+      <div className="px-4 pb-3 pt-3">
+        <div className="flex items-center gap-1 overflow-x-auto rounded-full bg-field p-1 [scrollbar-width:none]">
           {TABS.map((t) => {
             const active = t.id === tab;
             return (
@@ -358,35 +378,25 @@ export function NotificationPanel({
                 type="button"
                 onClick={() => setTab(t.id)}
                 aria-current={active ? "page" : undefined}
-                className={cn("relative shrink-0 px-2 py-2.5 text-[13.5px] font-medium transition-colors sm:px-2.5 sm:text-[14px]", active ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
+                className={cn("relative h-8 flex-1 shrink-0 rounded-full px-3 text-[13.5px] font-medium transition-colors", active ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
               >
-                <span className="inline-flex items-center gap-1.5">
-                  {t.label}
-                  {counts[t.id] > 0 ? <span className="rounded-full bg-primary px-1.5 py-px text-[10.5px] font-semibold tabular-nums text-primary-foreground">{counts[t.id]}</span> : null}
-                </span>
                 {active ? (
-                  <motion.span layoutId="notif-tab" transition={reduced ? { duration: 0 } : SPRING} className="absolute inset-x-1.5 -bottom-px h-[3px] rounded-full bg-foreground" />
+                  <motion.span layoutId="notif-tab" transition={reduced ? { duration: 0 } : SPRING} className="absolute inset-0 rounded-full bg-surface shadow-[0_1px_2px_rgba(15,23,42,0.08)]" />
                 ) : null}
+                <span className="relative inline-flex items-center gap-1.5">
+                  {t.label}
+                  {counts[t.id] > 0 ? <span className="tabular-nums text-muted-foreground">{counts[t.id]}</span> : null}
+                </span>
               </button>
             );
           })}
         </div>
-        {onSettings && (
-          <button
-            type="button"
-            aria-label="Réglages des notifications"
-            title="Réglages des notifications"
-            onClick={onSettings}
-            className="grid h-7 w-7 shrink-0 place-items-center rounded-[8px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
-          >
-            <Settings2 className="h-4 w-4" />
-          </button>
-        )}
       </div>
 
       {top}
 
-      <div data-notif-list="" style={{ maxHeight }} className="flex flex-col gap-2 overflow-y-auto overscroll-contain bg-panel/60 p-2.5 [scrollbar-width:thin] dark:bg-transparent">
+      <div data-notif-list="" style={{ maxHeight }} className="overflow-y-auto overscroll-contain px-3 pb-3 [scrollbar-width:thin]">
+        <div className="flex flex-col gap-0.5 rounded-[22px] bg-surface p-1.5">
         <AnimatePresence initial={false}>
           {shown.map((item) => (
             <motion.div
@@ -426,6 +436,7 @@ export function NotificationPanel({
             <p className="m-0 text-[13px] text-muted-foreground">{tab === "archived" ? "Les notifications archivées arrivent ici." : "Les nouveautés s'afficheront ici."}</p>
           </div>
         ) : null}
+        </div>
       </div>
     </div>
   );
