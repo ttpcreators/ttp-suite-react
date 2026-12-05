@@ -25,6 +25,9 @@
 // Envoi (choix de Marc le 2026-11-15 : Alfred envoie sur WhatsApp, seulement sur son « oui ») :
 //   node whatsapp.mjs envoyer <id>                envoie le texte préparé etat/whatsapp-a-envoyer/<id>.txt,
 //                                                 celui que Marc a vu sur Telegram (bouton « Envoyer »)
+//   node whatsapp.mjs envoyer-lot <lot>           envoie chaque texte du lot etat/whatsapp-lots/<lot>.json
+//                                                 (bouton « Tout envoyer »), un par un, avec les mêmes contrôles ;
+//                                                 un refus n'arrête pas les autres, une ligne « Pas parti » par refus
 //   node whatsapp.mjs autoriser "<id WhatsApp>" "<Nom (créateur, marque, équipe)>"
 //                                                 ajoute une discussion pro à la liste (après le « oui » de Marc)
 // L'envoi passe par le pont WhatsApp de l'iMac (installer-whatsapp.sh, appareil lié, écoute
@@ -50,6 +53,7 @@ const A_ENVOYER = "etat/whatsapp-a-envoyer";
 const ENVOYES = "etat/whatsapp-envoyes";
 /** Les « oui » de Marc, un fichier par texte, posés par telegram.mjs quand il touche « Envoyer ». */
 const OUI = "etat/whatsapp-oui";
+const LOTS = "etat/whatsapp-lots";
 const PONT = process.env.WA_PONT || "http://127.0.0.1:8080";
 /** Un texte préparé part dans les 7 jours, ensuite il est trop vieux (Marc l'a peut être oublié). */
 const VALIDITE_MS = 7 * 24 * 3600 * 1000;
@@ -306,6 +310,42 @@ export function destinataire(liste, prep, numeroConnu = () => null) {
     if (n && n !== prep.numero) return { erreur: `Le numéro du texte (${prep.numero}) n'est pas celui de ${entree.nom} : rien n'est envoyé.` };
   }
   return { entree };
+}
+
+/**
+ * Le lot de « Tout envoyer » (etat/whatsapp-lots/<lot>.json, écrit par telegram.mjs) : les ids des
+ * textes affichés à Marc. { ids } ou { erreur }.
+ */
+export function lireLot(brut) {
+  let lot;
+  try {
+    lot = JSON.parse(String(brut ?? ""));
+  } catch {
+    return { erreur: "Fichier du lot illisible : rien n'est parti." };
+  }
+  const ids = (Array.isArray(lot?.textes) ? lot.textes : []).map((t) => String(t?.id ?? ""));
+  if (!ids.length) return { erreur: "Lot vide : rien n'est parti." };
+  if (ids.some((id) => !ID_ENVOI.test(id))) return { erreur: "Lot avec un identifiant invalide : rien n'est parti." };
+  return { ids: [...new Set(ids)] };
+}
+
+/**
+ * Tout envoyer (histoire 1 de la validation fluide, 5 décembre 2026) : chaque texte passe par
+ * `envoyerUn` (les contrôles d'un envoi seul), un par un ; un refus n'arrête pas les autres.
+ * Renvoie les ids partis et une ligne par refus, qu'Alfred transmet à Marc telle quelle.
+ */
+export async function envoyerLot(ids, envoyerUn, nomDe = (id) => id) {
+  const envoyes = [];
+  const refus = [];
+  for (const id of ids) {
+    try {
+      await envoyerUn(id);
+      envoyes.push(id);
+    } catch (e) {
+      refus.push(`Pas parti : WhatsApp pour ${nomDe(id)}. ${String(e?.message ?? e).trim()}`);
+    }
+  }
+  return { envoyes, refus };
 }
 
 /** Une ligne de la liste autorisée, ou null si l'identifiant ou le nom est invalide. */
@@ -611,7 +651,7 @@ function main() {
     console.log(`Pièce copiée : ${dest}${nature}`);
     return;
   }
-  throw new Error("Commandes : chercher <mot>, liste, lire <créateur> [--depuis AAAA-MM-JJ] [--max N] [--vocaux N], nouveaux --depuis \"AAAA-MM-JJ HH:MM\", en-attente [--heures N], fouiller <mots> [--jours N], numero <créateur>, piece <n°>, envoyer <id>, autoriser \"<id>\" \"<Nom>\".");
+  throw new Error("Commandes : chercher <mot>, liste, lire <créateur> [--depuis AAAA-MM-JJ] [--max N] [--vocaux N], nouveaux --depuis \"AAAA-MM-JJ HH:MM\", en-attente [--heures N], fouiller <mots> [--jours N], numero <créateur>, piece <n°>, envoyer <id>, envoyer-lot <lot>, autoriser \"<id>\" \"<Nom>\".");
 }
 
 /** Le numéro (chiffres) d'une entrée de la liste, depuis son identifiant ou le carnet de WhatsApp Desktop. */
@@ -661,6 +701,26 @@ async function envoyer(id) {
   console.log(`Envoyé sur WhatsApp à ${entree.nom} (${heure(new Date())}).`);
 }
 
+async function envoyerLotCmd(lot) {
+  if (!ID_ENVOI.test(String(lot ?? ""))) throw new Error("Usage : node whatsapp.mjs envoyer-lot <lot> (l'id du bouton « Tout envoyer », « oui whatsapp lot <lot> »).");
+  const fichier = join(LOTS, `${lot}.json`);
+  if (!existsSync(fichier)) throw new Error(`Lot ${lot} introuvable ou déjà envoyé : rien n'est parti.`);
+  const { ids, erreur } = lireLot(readFileSync(fichier, "utf8"));
+  if (erreur) throw new Error(erreur);
+  const nomDe = (id) => {
+    try {
+      return lirePreparation(readFileSync(join(A_ENVOYER, `${id}.txt`), "utf8")).nom ?? id;
+    } catch {
+      return id;
+    }
+  };
+  const { envoyes, refus } = await envoyerLot(ids, envoyer, nomDe);
+  // Le lot ne sert qu'une fois : un second toucher ne refait rien partir.
+  rmSync(fichier, { force: true });
+  console.log(`${envoyes.length} sur ${ids.length} parti${envoyes.length > 1 ? "s" : ""} sur WhatsApp.`);
+  for (const l of refus) console.log(l);
+}
+
 function autoriser(jid, nom) {
   const l = ligneAutorisee(jid, nom);
   if (!l) throw new Error("Usage : node whatsapp.mjs autoriser \"<id WhatsApp>\" \"<Nom (créateur, marque ou équipe)>\" (l'id donné par « chercher »).");
@@ -673,6 +733,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const [mode, ...args] = process.argv.slice(2);
   try {
     if (mode === "envoyer") await envoyer(args[0]);
+    else if (mode === "envoyer-lot") await envoyerLotCmd(args[0]);
     else if (mode === "autoriser") autoriser(args[0], args.slice(1).join(" "));
     else main();
   } catch (e) {
