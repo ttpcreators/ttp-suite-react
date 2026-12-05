@@ -184,7 +184,7 @@ function PillMenu({ label, icon, value, options, onChange, ariaLabel, active }: 
           aria-label={ariaLabel}
           className={cn(
             "flex h-9 min-w-0 max-w-full shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors",
-            active ? "bg-primary/[0.08] text-primary" : "bg-surface text-foreground hover:bg-rowhover",
+            active ? "bg-foreground text-background" : "bg-surface text-foreground hover:bg-rowhover",
           )}
         >
           {icon}
@@ -1499,7 +1499,7 @@ export function Contacts() {
               aria-valuenow={Math.min(relanceDays, info.days ?? 0)}
             >
               <div
-                className={cn("h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none", info.due ? TONE_DOT.wait : "bg-primary")}
+                className={cn("h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none", info.due ? TONE_DOT.wait : "bg-foreground")}
                 style={{ width: `${Math.round(info.progress * 100)}%` }}
               />
             </div>
@@ -1713,7 +1713,7 @@ export function Contacts() {
             aria-expanded={logOpen}
             className={cn(
               "flex h-11 w-full items-center justify-center gap-2 rounded-full px-4 text-[14px] font-semibold transition-colors",
-              logOpen ? "bg-primary/[0.08] text-primary" : "bg-field text-foreground hover:bg-rowhover",
+              logOpen ? "bg-foreground text-background" : "bg-field text-foreground hover:bg-rowhover",
             )}
           >
             <NotebookPen className="h-4 w-4 shrink-0" /> Noter l'échange
@@ -1723,9 +1723,9 @@ export function Contacts() {
     );
   };
 
-  const kpiCell = "flex min-w-0 flex-col gap-1 p-4 sm:p-5";
-  const kpiLabel = "text-[12px] font-medium text-muted-foreground";
-  const kpiValue = "text-[26px] font-bold leading-tight tracking-[-0.02em] tabular-nums text-foreground";
+  const kpiCell = "flex min-w-0 flex-col gap-1.5 p-2";
+  const kpiLabel = "text-[12.5px] text-muted-foreground";
+  const kpiValue = "text-[30px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[38px]";
   const contactedPct = total ? Math.round((contactedCount / total) * 100) : 0;
 
   return (
@@ -1827,13 +1827,13 @@ export function Contacts() {
             />
           )}
           {total > 0 && !iosPhone && (
-            <div className="mb-5 grid grid-cols-2 overflow-hidden rounded-[20px] bg-surface @2xl:grid-cols-4">
-              <div className={cn(kpiCell, "border-b border-r border-border @2xl:border-b-0")}>
+            <div className="mb-5 grid grid-cols-2 gap-x-4 gap-y-4 rounded-[22px] bg-surface p-4 sm:p-5 @2xl:grid-cols-4">
+              <div className={kpiCell}>
                 <span className={kpiLabel}>Répertoire</span>
                 <span className={kpiValue}>{total}</span>
                 <span className="text-[12px] text-muted-foreground">{withEmail} avec email</span>
               </div>
-              <div className={cn(kpiCell, "border-b border-border @2xl:border-b-0 @2xl:border-r")}>
+              <div className={kpiCell}>
                 <span className={kpiLabel}>Déjà contactés</span>
                 <span className={kpiValue}>{contactedCount}</span>
                 <div
@@ -1844,13 +1844,13 @@ export function Contacts() {
                   aria-valuemax={100}
                   aria-valuenow={contactedPct}
                 >
-                  <div className="h-full rounded-full bg-primary transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${contactedPct}%` }} />
+                  <div className="h-full rounded-full bg-foreground transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${contactedPct}%` }} />
                 </div>
                 <span className="text-[12px] text-muted-foreground">{contactedPct} % du répertoire</span>
               </div>
               {/* Même case que les autres (pas d'aplat) : le chiffre en couleur et le lien
                   « Afficher » suffisent à la faire ressortir. */}
-              <div className={cn(kpiCell, "border-r border-border")}>
+              <div className={kpiCell}>
                 <span className={kpiLabel}>À relancer, {relanceDays} j et plus</span>
                 <span className={cn(kpiValue, relancerCount > 0 && TONE_TEXT.wait)}>{relancerCount}</span>
                 <button

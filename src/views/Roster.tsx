@@ -347,13 +347,13 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
         />
       </PageHeaderRow>
 
-      {/* Chiffres clés (bandeau à filets, comme l'Aperçu) */}
+      {/* Chiffres clés : une carte blanche, grands chiffres fins (style B) */}
       {rows.length > 0 && (
-        <div className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border lg:grid-cols-4">
+        <div className="mb-4 grid grid-cols-2 gap-x-4 gap-y-5 rounded-[22px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
           {kpis.map((k) => (
-            <div key={k.label} className="flex min-w-0 flex-col bg-surface px-4 py-4 sm:px-5 sm:py-5">
+            <div key={k.label} className="flex min-w-0 flex-col px-1 py-1">
               <span className="text-[12px] text-muted-foreground sm:text-[13px]">{k.label}</span>
-              <span className="mt-2 truncate text-[22px] font-semibold leading-none tracking-tight tabular-nums sm:text-[26px]">{k.value}</span>
+              <span className="mt-1.5 truncate text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[36px]">{k.value}</span>
               <span className="mt-3 line-clamp-2 text-[12px] leading-snug text-muted-foreground">{k.foot}</span>
             </div>
           ))}
@@ -361,7 +361,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
       )}
 
       {staleCount > 0 && (
-        <div className="mb-4 flex items-center gap-2.5 rounded-2xl border border-border bg-surface px-5 py-3.5 text-[13px] text-muted-foreground">
+        <div className="mb-4 flex items-center gap-2.5 rounded-[18px] bg-surface px-5 py-3.5 text-[13px] text-muted-foreground">
           <RefreshCw className="h-4 w-4 shrink-0" />
           <span>
             <span className="font-semibold text-foreground">{staleCount} créateur{staleCount > 1 ? "s" : ""}</span>{" "}

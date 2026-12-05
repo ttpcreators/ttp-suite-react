@@ -65,29 +65,27 @@ export function PhonePills({ value, onChange, options, after, className, label }
 export type StripItem = { label: string; value: string; tone?: string; active?: boolean; onClick?: () => void };
 
 /**
- * Chiffres clés du téléphone : UNE carte, les chiffres côte à côte séparés d'un filet (façon
- * Keel). Tout tient dans l'écran, rien n'est coupé : 2 ou 3 colonnes, 4 chiffres en 2 × 2.
- * Une case cliquable reste un bouton.
+ * Chiffres clés du téléphone, style B (déc. 2026) : UNE carte blanche très arrondie, grands
+ * chiffres fins sans filets. Tout tient dans l'écran : 2 ou 3 colonnes, 4 chiffres en 2 × 2.
+ * Une case cliquable reste un bouton ; la case choisie prend un fond gris.
  */
 export function PhoneStrip({ items, className }: { items: StripItem[]; className?: string }) {
   const cols = items.length === 4 ? 2 : Math.min(items.length, 3);
   return (
     <div
-      className={cn("grid overflow-hidden rounded-[18px] bg-surface", className)}
+      className={cn("grid gap-1 rounded-[22px] bg-surface p-1.5", className)}
       style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
     >
-      {items.map((it, i) => {
+      {items.map((it) => {
         const body = (
           <>
             <span className="line-clamp-2 text-[12px] leading-tight text-muted-foreground">{it.label}</span>
-            <span className={cn("mt-1 block truncate text-[20px] font-medium leading-none tabular-nums tracking-[-0.03em] text-foreground", it.tone, it.active && "text-primary")}>{it.value}</span>
+            <span className={cn("mt-1 block truncate text-[26px] font-extralight leading-none tabular-nums tracking-[-0.03em] text-foreground", it.tone)}>{it.value}</span>
           </>
         );
         const cls = cn(
-          "flex min-w-0 flex-col justify-between gap-1 px-3.5 py-3 text-left transition-colors",
-          i % cols !== 0 && "border-l border-border",
-          i >= cols && "border-t border-border",
-          it.active && "bg-primary/[0.06]",
+          "flex min-w-0 flex-col justify-between gap-1 rounded-[16px] px-3 py-2.5 text-left transition-colors",
+          it.active ? "bg-field" : it.onClick && "hover:bg-rowhover",
         );
         return it.onClick ? (
           <button key={it.label} type="button" onClick={it.onClick} aria-pressed={it.active} className={cls}>{body}</button>
