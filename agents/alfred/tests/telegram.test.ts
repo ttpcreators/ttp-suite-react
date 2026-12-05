@@ -335,10 +335,10 @@ describe("raccourcis des créateurs", () => {
     expect(aEnvoyerWhatsApp("02-whatsapp.txt", "Pour @lea sur Instagram\nHello")).toBeNull();
     expect(aEnvoyerWhatsApp("02-whatsapp.txt", "Pour Léa sur WhatsApp\nCoucou [prénom]")).toBeNull();
     expect(aEnvoyerWhatsApp("02-whatsapp.txt", "Pour Léa sur WhatsApp\nCoucou — Léa")).toBeNull();
-    const [m] = messagesFor("02-whatsapp.txt", brut, { waEnvoi: "ab12cd34" });
+    const [m] = messagesFor("02-whatsapp.txt", "Pour Léa (groupe LÉA X TTP) sur WhatsApp\nCoucou Léa !", { waEnvoi: "ab12cd34" });
     expect(m.boutons).toEqual([
-      [{ text: "Envoyer sur WhatsApp", callback_data: "oui whatsapp ab12cd34" }, { text: "J'ai envoyé", callback_data: "envoye:Léa" }],
-      [{ text: "Modifier", callback_data: "modifier:wa:ab12cd34:Léa" }],
+      [{ text: "Envoyer sur WhatsApp", callback_data: "oui whatsapp ab12cd34" }, { text: "J'ai envoyé", callback_data: "envoye:Léa (groupe LÉA X TTP)" }],
+      [{ text: "Modifier", callback_data: "modifier:wa:ab12cd34:Léa (groupe LÉA X TTP)" }],
     ]);
     const [sans] = messagesFor("02-whatsapp.txt", brut);
     expect(sans.boutons[0][0].text).toBe("Envoyer depuis WhatsApp");
@@ -585,7 +585,10 @@ describe("Tout envoyer et Modifier pour WhatsApp (histoire 1, 5 décembre 2026)"
     expect(planLotWhatsApp(depot, true)).toEqual({ dernier: "05-whatsapp.txt", n: 3 });
     const [m] = messagesFor("05-whatsapp.txt", texte("Inès"), { waEnvoi: "cc33cc33", lot: { id: "lot12345", n: 3 } });
     expect(m.boutons).toEqual([
-      [{ text: "Envoyer sur WhatsApp", callback_data: "oui whatsapp cc33cc33" }, { text: "J'ai envoyé", callback_data: "envoye:Inès" }],
+      [
+        { text: "Envoyer depuis WhatsApp", url: "https://wa.me/33600000000?text=Bonjour%20In%C3%A8s%2C%20ton%20tournage%20est%20confirm%C3%A9%20pour%20jeudi." },
+        { text: "J'ai envoyé", callback_data: "envoye:Inès" },
+      ],
       [{ text: "Modifier", callback_data: "modifier:wa:cc33cc33:Inès" }],
       [{ text: "Tout envoyer (3)", callback_data: "oui whatsapp lot lot12345" }],
     ]);
@@ -680,5 +683,32 @@ describe("Tout envoyer et Modifier pour WhatsApp (histoire 1, 5 décembre 2026)"
     } finally {
       rmSync(here, { recursive: true, force: true });
     }
+  });
+});
+
+describe("WhatsApp : la discussion s'ouvre avec le texte écrit (demande de Marc, 5 décembre 2026)", () => {
+  it("une personne avec son numéro : le bouton ouvre sa discussion, même quand le pont pourrait envoyer", () => {
+    const [m] = messagesFor("02-whatsapp.txt", "Pour Léa sur WhatsApp · 33600000000\nBonjour Léa, à jeudi.", { waEnvoi: "ab12cd34" });
+    expect(m.boutons[0]).toEqual([
+      { text: "Envoyer depuis WhatsApp", url: "https://wa.me/33600000000?text=Bonjour%20L%C3%A9a%2C%20%C3%A0%20jeudi." },
+      { text: "J'ai envoyé", callback_data: "envoye:Léa" },
+    ]);
+    // Modifier et Tout envoyer gardent le texte du pont.
+    expect(m.boutons[1]).toEqual([{ text: "Modifier", callback_data: "modifier:wa:ab12cd34:Léa" }]);
+    const [dernier] = messagesFor("03-whatsapp.txt", "Pour Léa sur WhatsApp · 33600000000\nBonjour Léa", { waEnvoi: "ab12cd34", lot: { id: "lot12345", n: 2 } });
+    expect(dernier.boutons[2]).toEqual([{ text: "Tout envoyer (2)", callback_data: "oui whatsapp lot lot12345" }]);
+  });
+  it("après Tout envoyer, le bouton qui ouvre la discussion passe aussi à ✅", () => {
+    const avant = [[{ text: "Envoyer depuis WhatsApp", url: "https://wa.me/33600000000?text=x" }, { text: "J'ai envoyé", callback_data: "envoye:Léa" }]];
+    expect(clavierApresLot(avant)).toEqual([[{ text: "✅ Envoyé", callback_data: "deja-envoye" }, { text: "J'ai envoyé", callback_data: "envoye:Léa" }]]);
+  });
+  it("un groupe (pas de numéro) : envoi direct par l'iMac", () => {
+    const [g] = messagesFor("02-whatsapp.txt", "Pour Léa (groupe LÉA X TTP) sur WhatsApp\nBonjour à tous", { waEnvoi: "ab12cd34" });
+    expect(g.boutons[0][0]).toEqual({ text: "Envoyer sur WhatsApp", callback_data: "oui whatsapp ab12cd34" });
+  });
+  it("un texte trop long pour le lien : le pont s'il est là, sinon la discussion sans texte", () => {
+    const long = `Pour Léa sur WhatsApp · 33600000000\n${"é".repeat(800)}`;
+    expect(messagesFor("02-whatsapp.txt", long, { waEnvoi: "ab12cd34" })[0].boutons[0][0]).toEqual({ text: "Envoyer sur WhatsApp", callback_data: "oui whatsapp ab12cd34" });
+    expect(messagesFor("02-whatsapp.txt", long)[0].boutons[0][0]).toEqual({ text: "Envoyer depuis WhatsApp", url: "https://wa.me/33600000000" });
   });
 });

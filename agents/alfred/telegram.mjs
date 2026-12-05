@@ -375,9 +375,13 @@ export function messagesFor(name, content, { waEnvoi = null, lot = null } = {}) 
       // Texte WhatsApp : deux choix seulement, sur une ligne (demande de Marc, 5 décembre 2026) :
       // l'envoyer depuis WhatsApp (le pont de l'iMac, sinon la discussion ouverte avec le texte écrit),
       // ou dire « J'ai envoyé ». Le bloc de texte se copie d'un toucher, sans bouton Copier.
-      const envoyerWa = waEnvoi
-        ? [{ text: "Envoyer sur WhatsApp", callback_data: court(`oui whatsapp ${waEnvoi}`) }]
-        : bouton.map((b) => ({ ...b, text: "Envoyer depuis WhatsApp" }));
+      // Une personne avec son numéro : le bouton ouvre SA discussion avec le texte déjà écrit, Marc
+      // n'a qu'à toucher Envoyer (demande de Marc, 5 décembre 2026). Un groupe n'a pas de lien
+      // possible : le pont l'envoie d'un toucher. Texte trop long pour le lien : le pont aussi.
+      const ouvreAvecTexte = bouton.some((b) => /[?&]text=/.test(String(b.url ?? "")));
+      const envoyerWa = ouvreAvecTexte || !waEnvoi
+        ? bouton.map((b) => ({ ...b, text: "Envoyer depuis WhatsApp" }))
+        : [{ text: "Envoyer sur WhatsApp", callback_data: court(`oui whatsapp ${waEnvoi}`) }];
       // Modifier, seul sur une deuxième ligne (histoire 1 de la validation fluide, 5 décembre 2026),
       // et « Tout envoyer (N) » sous le dernier texte d'un lot que le pont peut envoyer.
       const boutons = name.endsWith("-whatsapp.txt")
@@ -602,9 +606,10 @@ export const contenuLot = (textes, cree = new Date()) => ({
   textes: (textes ?? []).map(({ id, message_id = null, clavier = null }) => ({ id, message_id, ...(clavier ? { clavier } : {}) })),
 });
 
-/** Après Tout envoyer : chaque bouton qui envoie sur WhatsApp devient « ✅ Envoyé », le reste ne bouge pas. */
+/** Après Tout envoyer : chaque bouton qui envoie sur WhatsApp (pont ou discussion ouverte) devient « ✅ Envoyé », le reste ne bouge pas. */
+const envoieSurWhatsApp = (b) => String(b?.callback_data ?? "").startsWith("oui whatsapp ") || (b?.text === "Envoyer depuis WhatsApp" && /^https:\/\/wa\.me\//.test(String(b?.url ?? "")));
 export const clavierApresLot = (clavier) =>
-  (clavier ?? []).map((l) => l.map((b) => (String(b?.callback_data ?? "").startsWith("oui whatsapp ") ? { text: "✅ Envoyé", callback_data: "deja-envoye" } : b)));
+  (clavier ?? []).map((l) => l.map((b) => (envoieSurWhatsApp(b) ? { text: "✅ Envoyé", callback_data: "deja-envoye" } : b)));
 
 const marquerOui = (here, id) => {
   mkdirSync(join(here, "etat/whatsapp-oui"), { recursive: true });
