@@ -40,6 +40,14 @@
 - [ ] T403 [P] `fiches/telegram.md` : nouvelle section « Une carte par personne » (quand regrouper, le format, en cas de doute on ne regroupe pas, les mails restent dans TTP Validation). Un renvoi dans `fiches/points.md`, et la section ajoutée à la liste des fiches du tronc si la place le permet (moins de 40 000 caractères), sinon seulement dans la fiche.
 - [ ] T404 Vérifier : tests, commit, PR.
 
+## Histoire 5 : réponses d'attente et « Ne pas répondre » (P1, ajoutée le 5 décembre 2026), PR « Mails : Ne pas répondre et réponses d'attente d'Alfred »
+
+- [x] T501 Test : le bouton « Ne pas répondre » (`n:<id>`) seul sur la deuxième ligne sous un mail, le clic de Marc lu par `lireClic`, le message « 🚫 Pas de réponse », la demande pour Alfred (`validationTelegram.test.ts`).
+- [x] T502 `validationTelegram.ts` et `validation-telegram/index.ts` : écarter la proposition, créer la demande, éditer le message sans bulle.
+- [x] T503 [P] Test, puis code `telegram.mjs` : le même bouton sous la carte `-mail.txt`, et un seul message à Alfred au toucher.
+- [x] T504 [P] `fiches/mails.md` (« La boîte zéro » : réponse d'attente dès le premier tour, règle 7 « Ne pas répondre ») et `fiches/telegram.md`.
+- [x] T505 Vérifier : tests, `deno check`, `npm run build`, commit, PR. À déployer après la fusion : `validation-telegram`.
+
 ## Après chaque PR fusionnée
 
 - [ ] Cocher les tâches ici, et noter dans `supabase/sql/README.md` ce qui est en ligne (SQL ✅, fonctions déployées).

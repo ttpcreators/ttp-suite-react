@@ -1,7 +1,8 @@
 // ============================================================================
 // validation-telegram : le webhook du bot « TTP Validation » (demande de Marc, 29/11/2026).
 // ----------------------------------------------------------------------------
-// Telegram appelle cette fonction à chaque clic sur « ✅ Confirmer » ou « ❌ Refuser » posté dans
+// Telegram appelle cette fonction à chaque clic sur « ✅ Confirmer », « ❌ Refuser », « Modifier »
+// ou « Ne pas répondre » posté dans
 // le groupe de validation (et à chaque « /id »). verify_jwt = false (Telegram n'a pas de jeton
 // Supabase) : l'appel est authentifié par l'en-tête X-Telegram-Bot-Api-Secret-Token, posé avec
 // setWebhook et rangé dans le secret VALIDATION_WEBHOOK_SECRET. Le clic ne compte que s'il vient
@@ -11,7 +12,7 @@
 // Règles : _shared/validationTelegram.ts. Rien d'autre n'est possible par ce bot.
 // ============================================================================
 import { getServiceClient } from "../_shared/google.ts";
-import { REFUS_CLIC, demandeId, lireClic, lireConsignes, memeSecret, messageApres, questionModifier, texteResultat, texteTout } from "../_shared/validationTelegram.ts";
+import { REFUS_CLIC, demandeId, demandeNePasRepondre, lireClic, lireConsignes, memeSecret, messageApres, questionModifier, texteResultat, texteTout } from "../_shared/validationTelegram.ts";
 import { apiValidation, groupeValidation, viderAlertes } from "../_shared/validationBot.ts";
 
 const SECRET = Deno.env.get("VALIDATION_WEBHOOK_SECRET") ?? "";
@@ -115,6 +116,26 @@ Deno.serve(async (req: Request) => {
     const avantTout = String(u.callback_query?.message?.text ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     await apiValidation("editMessageText", { chat_id: c.chatId, message_id: c.messageId, text: `✅ <b>${valides} mail${valides > 1 ? "s" : ""} validé${valides > 1 ? "s" : ""}</b>\n\n${avantTout}`.slice(0, 4000), parse_mode: "HTML", disable_web_page_preview: true });
     console.log(`validation-telegram : tout envoyer, ${valides} validés, ${refus} refusés, en ${Date.now() - debut} ms`);
+    return fini();
+  }
+  // « Ne pas répondre » : la proposition est écartée (même fonction que Refuser), puis Alfred reçoit
+  // une demande : supprimer le brouillon et compter le mail comme traité. Pas de bulle (une icône).
+  if (c.nePasRepondre) {
+    const sb = getServiceClient();
+    const { data: a } = await sb.schema("agent").from("actions").select("id, cible, contexte, contenu").eq("id", c.action).maybeSingle();
+    const { data: rn, error: en } = await sb.schema("agent").rpc("valider_par_telegram", { p_action: c.action, p_valider: false, p_compte: COMPTE });
+    const r = en ? null : (rn as { ok?: boolean; statut?: string; raison?: string } | null);
+    if (!r?.ok || !a) {
+      await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: texteResultat(r), show_alert: true });
+      return fini();
+    }
+    const d = demandeNePasRepondre(a as { id: string; cible: string | null; contexte: string | null; contenu: string | null });
+    await sb.schema("agent").from("demandes").insert({ texte: d.texte, contexte: d.contexte, auteur: "Marc (TTP Validation)", auteur_id: COMPTE });
+    await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId });
+    const avantN = String(u.callback_query?.message?.text ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const htmlN = messageApres(avantN, r, { nePasRepondre: true });
+    if (htmlN) await apiValidation("editMessageText", { chat_id: c.chatId, message_id: c.messageId, text: htmlN, parse_mode: "HTML", disable_web_page_preview: true });
+    console.log(`validation-telegram : ne pas répondre en ${Date.now() - debut} ms`);
     return fini();
   }
   const { data, error } = await getServiceClient().schema("agent").rpc("valider_par_telegram", { p_action: c.action, p_valider: c.valider, p_compte: COMPTE });

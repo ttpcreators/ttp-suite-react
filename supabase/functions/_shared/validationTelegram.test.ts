@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DONNEE_TOUT, donneeModifier, lireConsignes, questionModifier, alerteHtml, demandeId, donneeBouton, lireClic, memeSecret, messageApres, messageProposition, texteResultat, texteTout } from "./validationTelegram.ts";
+import { DONNEE_TOUT, donneeModifier, lireConsignes, questionModifier, alerteHtml, demandeId, donneeBouton, lireClic, memeSecret, messageApres, messageProposition, texteResultat, texteTout, donneeNePasRepondre, demandeNePasRepondre } from "./validationTelegram.ts";
 
 const ID = "0a263cc9-6bb4-4c8c-9a10-bc2b4bd16af4";
 const cfg = { marcId: "42", groupeId: "-1001" };
@@ -77,8 +77,8 @@ describe("Tout envoyer", () => {
   });
   it("le bouton n'apparaît qu'à partir de deux mails à confirmer", () => {
     const a = { id: ID, type: "brouillon_mail", cible: "Nova", contenu: "Bonjour" };
-    expect(messageProposition(a, 1).boutons).toHaveLength(1);
-    expect(messageProposition(a, 3).boutons[1]).toEqual([{ text: "Tout envoyer (3 mails)", callback_data: DONNEE_TOUT }]);
+    expect(messageProposition(a, 1).boutons).toHaveLength(2);
+    expect(messageProposition(a, 3).boutons[2]).toEqual([{ text: "Tout envoyer (3 mails)", callback_data: DONNEE_TOUT }]);
     expect(messageProposition({ ...a, type: "alerte" }, 3).boutons).toHaveLength(1);
   });
   it("la bulle", () => {
@@ -112,5 +112,33 @@ describe("alerteHtml", () => {
     expect(alerteHtml("🔴 Alfred ne répond plus depuis 21 h 30 : l'iMac est peut-être éteint.")).toBe("<b>Alfred ne répond plus depuis 21 h 30</b>\nL'iMac est peut-être éteint.");
     expect(alerteHtml("⚠️ Mail revenu en erreur : julie@nova.fr")).toBe("<b>Mail revenu en erreur</b>\njulie@nova.fr");
     expect(alerteHtml("Rien à mettre en titre")).toBe("Rien à mettre en titre");
+  });
+});
+
+describe("Ne pas répondre (histoire 5, 5 décembre 2026)", () => {
+  const a = { id: ID, type: "brouillon_mail", cible: "Nova", contenu: "Bonjour" };
+  it("seul sur la deuxième ligne, sous un mail seulement", () => {
+    expect(messageProposition(a).boutons[1]).toEqual([{ text: "Ne pas répondre", callback_data: `n:${ID}` }]);
+    expect(donneeNePasRepondre(ID)).toBe(`n:${ID}`);
+    expect(Buffer.byteLength(donneeNePasRepondre(ID))).toBeLessThanOrEqual(64);
+    expect(messageProposition({ ...a, type: "alerte" }).boutons.flat().some((b) => b.text === "Ne pas répondre")).toBe(false);
+  });
+  it("le clic : seulement Marc, dans le groupe, et rien n'est validé", () => {
+    const clicN = (from = "42") => ({ callback_query: { id: "c", data: donneeNePasRepondre(ID), from: { id: from }, message: { message_id: 7, chat: { id: "-1001" } } } });
+    expect(lireClic(clicN(), cfg)).toMatchObject({ ok: true, nePasRepondre: true, valider: false, action: ID });
+    expect(lireClic(clicN("99"), cfg)).toMatchObject({ ok: false, raison: "inconnu" });
+    expect(lireClic({ callback_query: { id: "c", data: "n:pas-un-id", from: { id: "42" }, message: { message_id: 7, chat: { id: "-1001" } } } }, cfg)).toMatchObject({ ok: false, raison: "donnee" });
+  });
+  it("le message devient « Pas de réponse », sans boutons", () => {
+    expect(messageApres("X", { ok: true, statut: "ecarte" }, { nePasRepondre: true })).toMatch(/^🚫 <b>Pas de réponse<\/b>\n\nX$/);
+    expect(messageApres("X", { ok: true, statut: "ecarte" })).toMatch(/^❌ <b>Refusé<\/b>/);
+  });
+  it("la demande pour Alfred : le mail compte comme traité, ne plus le remonter", () => {
+    const d = demandeNePasRepondre({ id: ID, cible: "Nova", contexte: "Brouillon r-123 · boîte partnerships", contenu: "Bonjour" });
+    expect(d.texte).toContain("Ne réponds pas au mail Nova");
+    expect(d.texte).toContain("boîte zéro");
+    expect(d.texte).toContain("ne le repropose plus");
+    expect(d.contexte).toContain(ID);
+    expect(d.contexte).toContain("Brouillon r-123 · boîte partnerships");
   });
 });

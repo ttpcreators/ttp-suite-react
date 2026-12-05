@@ -67,6 +67,21 @@ Une même personne écrit parfois par mail, WhatsApp et DM le même jour. Marc r
 
 ---
 
+### Histoire 5 : réponses d'attente et « Ne pas répondre » (P1, ajoutée le 5 décembre 2026)
+
+« Fais en sorte que sur le tour des mails, Alfred sache aussi de lui même faire les réponses d'attente, et un bouton pour ne pas répondre aux spams, aux arnaques ou aux mails auxquels je n'ai pas envie de répondre. »
+
+**Pourquoi** : personne ne doit attendre deux jours une réponse qui dit seulement « bien reçu », et Marc ne doit pas revoir chaque jour un mail auquel il ne veut pas répondre.
+
+**Test indépendant** : un mail de test arrive, Alfred le propose dans TTP Validation. Marc touche « Ne pas répondre » : le message affiche 🚫 Pas de réponse, et ce mail ne revient ni au point du soir ni dans la boîte zéro.
+
+**Scénarios** :
+1. **Étant donné** un mail d'une personne dont le fond n'est pas prêt (prix à calculer, créateur à consulter), **quand** Alfred fait le tour des mails, **alors** il propose dès ce passage une réponse d'attente courte et vraie, avec une date réaliste, et la promesse devient une tâche.
+2. **Étant donné** un mail proposé dans TTP Validation, **quand** Marc touche « Ne pas répondre », **alors** la proposition est écartée, rien ne part, Alfred supprime le brouillon et compte le mail comme traité.
+3. **Étant donné** ce mail, **quand** viennent les passages suivants, **alors** il ne revient ni dans la liste de 17 h, ni dans la boîte zéro, ni en relance. Un nouveau message dans le même fil est un nouveau mail.
+
+---
+
 ### Cas limites
 
 - Marc touche Tout envoyer pendant qu'Alfred dépose encore un texte : seuls les textes déjà montrés à Marc partent.

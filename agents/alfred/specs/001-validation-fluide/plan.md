@@ -56,6 +56,14 @@ Quatre changements qui réutilisent l'existant : les boutons de `telegram.mjs` (
 
 **Fichiers** : `telegram.mjs`, `fiches/telegram.md`, `fiches/points.md`, test sur l'ordre et les réponses.
 
+## Histoire 5 : réponses d'attente et « Ne pas répondre »
+
+- **Serveur** (`_shared/validationTelegram.ts`, `validation-telegram/index.ts`) : un bouton « Ne pas répondre » (`n:<id>`), seul sur la deuxième ligne sous un mail. Au clic de Marc : `valider_par_telegram` avec `p_valider = false` (comme Refuser, donc les mêmes contrôles en base), puis une demande à Alfred (`demandeNePasRepondre`), et le message passe à « 🚫 Pas de réponse », sans boutons ni bulle. Pas de SQL.
+- **Alfred** (`telegram.mjs`) : le même bouton sous la carte `-mail.txt` de secours ; au toucher, le clavier devient « 🚫 Pas de réponse » et Alfred reçoit un seul message.
+- **Consignes** (`fiches/mails.md`, « La boîte zéro » ; `fiches/telegram.md`) : la réponse d'attente dès le premier tour quand le fond n'est pas prêt, et ce qu'Alfred fait après « Ne pas répondre ». Le tronc ne change pas.
+
+**Fichiers** : `validationTelegram.ts` et son test, `validation-telegram/index.ts`, `telegram.mjs` et son test, `fiches/mails.md`, `fiches/telegram.md`, `supabase/sql/README.md`.
+
 ## Vérification de la constitution
 
 | Principe | Comment il est respecté |

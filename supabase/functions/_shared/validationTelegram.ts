@@ -17,7 +17,7 @@
 // ============================================================================
 
 export type Clic =
-  | { ok: true; valider: boolean; action: string; callbackId: string; chatId: number; messageId: number; tout?: boolean; modifier?: boolean }
+  | { ok: true; valider: boolean; action: string; callbackId: string; chatId: number; messageId: number; tout?: boolean; modifier?: boolean; nePasRepondre?: boolean }
   | { ok: false; raison: "pas_un_clic" | "inconnu" | "autre_groupe" | "donnee"; callbackId?: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -37,6 +37,21 @@ export const donneeBouton = (valider: boolean, id: string) => `${valider ? "v" :
 
 /** « Modifier » (demande de Marc, 5 décembre 2026) : « m:<id> ». Marc répond avec ses consignes. */
 export const donneeModifier = (id: string) => `m:${id}`;
+
+/**
+ * « Ne pas répondre » (demande de Marc, 5 décembre 2026 : spam, arnaque, mail sans intérêt) :
+ * « n:<id> ». La proposition est écartée et Alfred compte le mail comme traité.
+ */
+export const donneeNePasRepondre = (id: string) => `n:${id}`;
+
+/** La demande qu'Alfred reçoit après « Ne pas répondre » : ne plus jamais remonter ce mail. */
+export function demandeNePasRepondre(a: { id: string; cible?: string | null; contexte?: string | null; contenu?: string | null }): { texte: string; contexte: string } {
+  const cible = String(a.cible ?? "").slice(0, 120);
+  return {
+    texte: `Ne réponds pas au mail ${cible} : Marc a touché « Ne pas répondre ». Supprime le brouillon, compte ce mail comme traité pour la boîte zéro et ne le repropose plus (ni relance, ni réponse d'attente). Rien à écrire à Marc.`,
+    contexte: `Bouton « Ne pas répondre » de TTP Validation, proposition ${a.id} (écartée).${a.contexte ? `\n${String(a.contexte).slice(0, 400)}` : ""}\nBrouillon d'origine :\n${String(a.contenu ?? "").slice(0, 4000)}`,
+  };
+}
 
 /** La question posée après Modifier ; la référence (8 premiers caractères) relie sa réponse au mail. */
 export const questionModifier = (id: string, cible?: string | null) =>
@@ -74,9 +89,9 @@ export function lireClic(u: Update, { marcId, groupeId }: { marcId: string; grou
   const chat = c.message?.chat?.id;
   if (!groupeId || String(chat ?? "") !== String(groupeId)) return { ok: false, raison: "autre_groupe", callbackId };
   if (String(c.data ?? "") === DONNEE_TOUT) return { ok: true, valider: true, action: "", tout: true, callbackId, chatId: Number(chat), messageId: Number(c.message?.message_id) };
-  const m = /^([vrm]):(.+)$/.exec(String(c.data ?? ""));
+  const m = /^([vrmn]):(.+)$/.exec(String(c.data ?? ""));
   if (!m || !UUID.test(m[2])) return { ok: false, raison: "donnee", callbackId };
-  return { ok: true, valider: m[1] === "v", ...(m[1] === "m" ? { modifier: true } : {}), action: m[2].toLowerCase(), callbackId, chatId: Number(chat), messageId: Number(c.message?.message_id) };
+  return { ok: true, valider: m[1] === "v", ...(m[1] === "m" ? { modifier: true } : {}), ...(m[1] === "n" ? { nePasRepondre: true } : {}), action: m[2].toLowerCase(), callbackId, chatId: Number(chat), messageId: Number(c.message?.message_id) };
 }
 
 /** « /id » écrit par Marc (dans le groupe ou en privé) : le bot répond l'identifiant de la discussion. */
@@ -127,6 +142,8 @@ export function messageProposition(a: { id: string; type: string; cible?: string
     ...(a.type === "brouillon_mail" ? [{ text: "Modifier", callback_data: donneeModifier(a.id) }] : []),
     { text: "Refuser", callback_data: donneeBouton(false, a.id) },
   ]];
+  // Ne pas répondre, seul sur la deuxième ligne (spam, arnaque, mail sans intérêt : histoire 5).
+  if (a.type === "brouillon_mail") boutons.push([{ text: "Ne pas répondre", callback_data: donneeNePasRepondre(a.id) }]);
   // Plusieurs mails à confirmer (celui ci compris) : un bouton pour tous les envoyer d'un toucher.
   if (a.type === "brouillon_mail" && enAttente >= 2) boutons.push([{ text: `Tout envoyer (${enAttente} mails)`, callback_data: DONNEE_TOUT }]);
   return { text, boutons };
@@ -141,10 +158,10 @@ export function texteTout(valides: number, refus: number): string {
 }
 
 /** Le même message après le clic : sans boutons, avec la décision en tête. */
-export function messageApres(texteAvant: string, r: { ok?: boolean; statut?: string } | null): string | null {
+export function messageApres(texteAvant: string, r: { ok?: boolean; statut?: string } | null, { nePasRepondre = false } = {}): string | null {
   if (!r?.ok) return null;
   // Une icône, pas une phrase (demande de Marc, 1er décembre 2026) : on voit d'un coup d'œil que c'est fait.
-  const tete = r.statut === "ecarte" ? "❌ <b>Refusé</b>" : "✅ <b>Validé</b>";
+  const tete = r.statut === "ecarte" ? (nePasRepondre ? "🚫 <b>Pas de réponse</b>" : "❌ <b>Refusé</b>") : "✅ <b>Validé</b>";
   return `${tete}\n\n${texteAvant}`.slice(0, 4000);
 }
 
