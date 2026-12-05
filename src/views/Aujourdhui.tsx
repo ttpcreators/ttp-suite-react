@@ -71,6 +71,7 @@ import { ControleSection } from "@/components/controle-section";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { IconTile } from "@/components/ui/icon-tile";
+import { BigStat, HatchBar, MiniTile, SideCard } from "@/components/ui/big-stat";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Kbd } from "@/components/ui/kbd";
 import { AddButton } from "@/components/ui/form";
@@ -516,47 +517,6 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
 function durLabel(min: number): string {
   if (min >= 60) return `${Math.floor(min / 60)} h${min % 60 ? ` ${String(min % 60).padStart(2, "0")}` : ""}`;
   return `${min} min`;
-}
-
-/** Grand chiffre fin de l'en-tête de la journée. */
-function BigStat({ label, value, late = false }: { label: string; value: string; late?: boolean }) {
-  return (
-    <div className="min-w-0">
-      <div className="truncate text-[12.5px] text-muted-foreground">{label}</div>
-      <div className={cn("mt-1 truncate text-[30px] font-extralight leading-none tracking-[-0.03em] tabular-nums sm:text-[40px]", late ? "text-wait" : "text-foreground")}>{value}</div>
-    </div>
-  );
-}
-
-/** Carte de la colonne de droite, avec le bouton rond ↗ qui ouvre la page. */
-function SideCard({ title, icon, onOpen, children }: { title: string; icon?: ReactNode; onOpen: () => void; children: ReactNode }) {
-  return (
-    <section className="relative rounded-[22px] bg-surface p-5">
-      <h3 className="flex items-center gap-2 pr-10 text-[15px] font-semibold text-foreground">
-        {icon}
-        {title}
-      </h3>
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-label={`Ouvrir ${title}`}
-        title={`Ouvrir ${title}`}
-        className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full border border-border text-foreground transition-colors hover:bg-rowhover"
-      >
-        <ArrowUpRight className="h-4 w-4" />
-      </button>
-      {children}
-    </section>
-  );
-}
-
-function MiniTile({ label, value, late = false }: { label: string; value: string; late?: boolean }) {
-  return (
-    <div className="min-w-0 rounded-[16px] bg-field p-3">
-      <div className="truncate text-[12px] text-muted-foreground">{label}</div>
-      <div className={cn("mt-2 truncate text-[22px] font-extralight leading-none tracking-[-0.02em] tabular-nums", late ? "text-wait" : "text-foreground")}>{value}</div>
-    </div>
-  );
 }
 
 export function Aujourdhui() {
@@ -1201,18 +1161,7 @@ export function Aujourdhui() {
             </div>
             <div className="mt-5 flex items-center gap-3 text-[13px] text-muted-foreground">
               <span className="shrink-0">Fait {morning ? "ce matin" : "aujourd'hui"}</span>
-              <div
-                className="relative h-2.5 min-w-0 flex-1 rounded-full text-faint"
-                style={{ backgroundImage: "repeating-linear-gradient(135deg, currentColor 0 1.5px, transparent 1.5px 5px)" }}
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={total}
-                aria-valuenow={done.length}
-                aria-label="Actions faites aujourd'hui"
-              >
-                <span className="absolute inset-y-0 left-0 rounded-full bg-foreground" style={{ width: `${total ? (done.length / total) * 100 : 100}%` }} />
-                <span className="absolute -top-1 h-[18px] w-1 -translate-x-1/2 rounded-full bg-wait" style={{ left: `${total ? (done.length / total) * 100 : 100}%` }} />
-              </div>
+              <HatchBar value={done.length} max={total} label="Actions faites aujourd'hui" />
               <span className="shrink-0 tabular-nums">
                 {done.length} / {total}
               </span>
