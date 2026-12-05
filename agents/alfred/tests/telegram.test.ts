@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle } from "../telegram.mjs";
+import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa } from "../telegram.mjs";
 
 describe("Alfred : messages Telegram", () => {
   it("échappe le MarkdownV2 hors et dans un bloc de code", () => {
@@ -78,7 +78,7 @@ describe("Alfred : messages Telegram", () => {
 
   it("texte WhatsApp sans numéro : seulement « J'ai envoyé » (le bloc se copie d'un toucher)", () => {
     const [m] = messagesFor("02-whatsapp.txt", "Pour Léa sur WhatsApp\nCoucou Léa !");
-    expect(m.boutons).toEqual([[{ text: "J'ai envoyé", callback_data: "envoye:Léa" }]]);
+    expect(m.boutons).toEqual([[{ text: "J'ai envoyé", callback_data: "envoye:Léa" }], [{ text: "Modifier", callback_data: "modifier:wa:-:Léa" }]]);
     const [copie] = messagesFor("02-copier.txt", "Message LinkedIn pour Paul\nBonjour Paul");
     expect(copie.boutons).toEqual([[{ text: "Copier", copy_text: { text: "Bonjour Paul" } }], [{ text: "J'ai envoyé", callback_data: "envoye:Paul" }]]);
   });
@@ -87,11 +87,11 @@ describe("Alfred : messages Telegram", () => {
     const [m] = messagesFor("02-whatsapp.txt", "Pour Léa sur WhatsApp · 33 6 00 00 00 00\nCoucou Léa & co !");
     expect(m.text.startsWith("Pour Léa sur WhatsApp\n")).toBe(true);
     expect(m.plain).not.toContain("33");
-    expect(m.boutons).toEqual([[{ text: "Envoyer depuis WhatsApp", url: "https://wa.me/33600000000?text=Coucou%20L%C3%A9a%20%26%20co%20!" }, { text: "J'ai envoyé", callback_data: "envoye:Léa" }]]);
+    expect(m.boutons[0]).toEqual([{ text: "Envoyer depuis WhatsApp", url: "https://wa.me/33600000000?text=Coucou%20L%C3%A9a%20%26%20co%20!" }, { text: "J'ai envoyé", callback_data: "envoye:Léa" }]);
     const [long] = messagesFor("03-whatsapp.txt", `Pour Léa sur WhatsApp · 33600000000\n${"é".repeat(800)}`);
     expect(long.boutons[0][0]).toEqual({ text: "Envoyer depuis WhatsApp", url: "https://wa.me/33600000000" });
     const [groupe] = messagesFor("04-whatsapp.txt", "Pour le groupe Léna × TTP sur WhatsApp\nHello");
-    expect(groupe.boutons).toEqual([[{ text: "J'ai envoyé", callback_data: "envoye:le groupe Léna × TTP" }]]);
+    expect(groupe.boutons[0]).toEqual([{ text: "J'ai envoyé", callback_data: "envoye:le groupe Léna × TTP" }]);
   });
 
   it("coupe un message trop long sur les fins de ligne", () => {
@@ -336,7 +336,10 @@ describe("raccourcis des créateurs", () => {
     expect(aEnvoyerWhatsApp("02-whatsapp.txt", "Pour Léa sur WhatsApp\nCoucou [prénom]")).toBeNull();
     expect(aEnvoyerWhatsApp("02-whatsapp.txt", "Pour Léa sur WhatsApp\nCoucou — Léa")).toBeNull();
     const [m] = messagesFor("02-whatsapp.txt", brut, { waEnvoi: "ab12cd34" });
-    expect(m.boutons).toEqual([[{ text: "Envoyer sur WhatsApp", callback_data: "oui whatsapp ab12cd34" }, { text: "J'ai envoyé", callback_data: "envoye:Léa" }]]);
+    expect(m.boutons).toEqual([
+      [{ text: "Envoyer sur WhatsApp", callback_data: "oui whatsapp ab12cd34" }, { text: "J'ai envoyé", callback_data: "envoye:Léa" }],
+      [{ text: "Modifier", callback_data: "modifier:wa:ab12cd34:Léa" }],
+    ]);
     const [sans] = messagesFor("02-whatsapp.txt", brut);
     expect(sans.boutons[0][0].text).toBe("Envoyer depuis WhatsApp");
   });
@@ -565,5 +568,117 @@ describe("Alfred : le point à écouter", () => {
   it("retire la mise en forme, les liens et les boutons", () => {
     const t = texteParle("**ARGENT**\nFacture Nova · 1 200 € HT\nOuvrir dans l'app : https://app.ttpcreators.pro/x\nBouton : Fait = fait tâche 3\n> Demain : visio à 10 h");
     expect(t).toBe("ARGENT.\nFacture Nova, 1 200  euros HT.\nDemain : visio à 10 h.");
+  });
+});
+
+describe("Tout envoyer et Modifier pour WhatsApp (histoire 1, 5 décembre 2026)", () => {
+  const texte = (prenom: string) => `Pour ${prenom} sur WhatsApp · 33600000000\nBonjour ${prenom}, ton tournage est confirmé pour jeudi.`;
+  const depot = [
+    { name: "01-resume.txt", brut: "Trois WhatsApp juste en dessous." },
+    { name: "02-whatsapp.txt", brut: texte("Léa") },
+    { name: "03-whatsapp.txt", brut: texte("Zoé") },
+    { name: "04-copier.txt", brut: "Message LinkedIn pour Paul\nBonjour Paul" },
+    { name: "05-whatsapp.txt", brut: texte("Inès") },
+  ];
+
+  it("T101 : trois textes envoyables, le dernier porte « Tout envoyer (3) » et le lot liste les 3 textes affichés", () => {
+    expect(planLotWhatsApp(depot, true)).toEqual({ dernier: "05-whatsapp.txt", n: 3 });
+    const [m] = messagesFor("05-whatsapp.txt", texte("Inès"), { waEnvoi: "cc33cc33", lot: { id: "lot12345", n: 3 } });
+    expect(m.boutons).toEqual([
+      [{ text: "Envoyer sur WhatsApp", callback_data: "oui whatsapp cc33cc33" }, { text: "J'ai envoyé", callback_data: "envoye:Inès" }],
+      [{ text: "Modifier", callback_data: "modifier:wa:cc33cc33:Inès" }],
+      [{ text: "Tout envoyer (3)", callback_data: "oui whatsapp lot lot12345" }],
+    ]);
+    expect(idLotWhatsApp("oui whatsapp lot lot12345")).toBe("lot12345");
+    expect(idLotWhatsApp("oui whatsapp lot ../x")).toBeNull();
+    expect(idOuiWhatsApp("oui whatsapp lot lot12345")).toBeNull();
+    const lot = contenuLot([
+      { id: "aa11aa11", message_id: 101 },
+      { id: "bb22bb22", message_id: 102 },
+      { id: "cc33cc33", message_id: 103 },
+    ]);
+    expect(lot.textes.map((t: { id: string; message_id: number }) => [t.id, t.message_id])).toEqual([["aa11aa11", 101], ["bb22bb22", 102], ["cc33cc33", 103]]);
+  });
+
+  it("T102 : un seul texte envoyable, ou le pont arrêté : pas de Tout envoyer", () => {
+    expect(planLotWhatsApp(depot.slice(0, 2), true)).toBeNull();
+    expect(planLotWhatsApp(depot, false)).toBeNull();
+    // Un texte qui ne peut pas partir par le pont (note, ton familier, groupe sans numéro) ne compte pas.
+    const autres = [
+      { name: "02-whatsapp.txt", brut: texte("Léa") },
+      { name: "03-whatsapp.txt", brut: "Pour Zoé sur WhatsApp\nBonjour [prénom]" },
+      { name: "04-whatsapp.txt", brut: "Pour @zoe sur Instagram\nHello" },
+    ];
+    expect(planLotWhatsApp(autres, true)).toBeNull();
+    const [seul] = messagesFor("02-whatsapp.txt", texte("Léa"), { waEnvoi: "aa11aa11" });
+    expect(seul.boutons.flat().some((b: { text: string }) => b.text.startsWith("Tout envoyer"))).toBe(false);
+  });
+
+  it("T104 : le toucher pose un marqueur par texte, passe chaque Envoyer à ✅ et fait un seul message pour Alfred", () => {
+    const here = mkdtempSync(join(tmpdir(), "alfred-lot-"));
+    try {
+      const clavier = (id: string, qui: string) => [
+        [{ text: "Envoyer sur WhatsApp", callback_data: `oui whatsapp ${id}` }, { text: "J'ai envoyé", callback_data: `envoye:${qui}` }],
+        [{ text: "Modifier", callback_data: `modifier:wa:${id}:${qui}` }],
+      ];
+      const dernier = [...clavier("cc33cc33", "Inès"), [{ text: "Tout envoyer (3)", callback_data: "oui whatsapp lot lot12345" }]];
+      mkdirSync(join(here, "etat/whatsapp-lots"), { recursive: true });
+      mkdirSync(join(here, "etat/whatsapp-a-envoyer"), { recursive: true });
+      for (const id of ["aa11aa11", "bb22bb22", "cc33cc33"]) writeFileSync(join(here, "etat/whatsapp-a-envoyer", `${id}.txt`), "Pour X sur WhatsApp\nBonjour X\n");
+      writeFileSync(join(here, "etat/whatsapp-lots/lot12345.json"), JSON.stringify(contenuLot([
+        { id: "aa11aa11", message_id: 101, clavier: clavier("aa11aa11", "Léa") },
+        { id: "bb22bb22", message_id: 102, clavier: clavier("bb22bb22", "Zoé") },
+        { id: "cc33cc33", message_id: 103, clavier: dernier },
+      ])));
+      const r = toucherToutEnvoyer(here, "oui whatsapp lot lot12345", { message: 103, clavier: dernier });
+      expect(r.ids).toEqual(["aa11aa11", "bb22bb22", "cc33cc33"]);
+      for (const id of r.ids) expect(readFileSync(join(here, "etat/whatsapp-oui", id), "utf8")).toMatch(/^\d{4}-/);
+      expect(r.texte).toBe("oui whatsapp lot lot12345 (bouton « Tout envoyer », confirmé)");
+      expect(r.editions.map((e: { message_id: number }) => e.message_id)).toEqual([101, 102, 103]);
+      const touche = r.editions[2].inline_keyboard;
+      expect(touche[0][0]).toEqual({ text: "✅ Envoyé", callback_data: "deja-envoye" });
+      expect(touche[2][0]).toEqual({ text: "✅ Envoyé", callback_data: "deja-envoye" });
+      expect(touche[1][0].text).toBe("Modifier");
+      expect(r.editions[0].inline_keyboard[0]).toEqual([{ text: "✅ Envoyé", callback_data: "deja-envoye" }, { text: "J'ai envoyé", callback_data: "envoye:Léa" }]);
+      // Un texte déjà parti ou modifié entre-temps sort du lot : il n'est ni marqué ni renvoyé.
+      rmSync(join(here, "etat/whatsapp-a-envoyer/bb22bb22.txt"));
+      rmSync(join(here, "etat/whatsapp-oui"), { recursive: true });
+      const r2 = toucherToutEnvoyer(here, "oui whatsapp lot lot12345", { message: 103, clavier: dernier });
+      expect(r2.ids).toEqual(["aa11aa11", "cc33cc33"]);
+      expect(JSON.parse(readFileSync(join(here, "etat/whatsapp-lots/lot12345.json"), "utf8")).textes.map((t: { id: string }) => t.id)).toEqual(["aa11aa11", "cc33cc33"]);
+      expect(() => readFileSync(join(here, "etat/whatsapp-oui/bb22bb22"))).toThrow();
+      // Un lot inconnu : rien n'est marqué.
+      expect(toucherToutEnvoyer(here, "oui whatsapp lot zz99zz99", { message: 1, clavier: [] }).erreur).toBeTruthy();
+    } finally {
+      rmSync(here, { recursive: true, force: true });
+    }
+    // Un seul toucher, sans confirmation ni bulle, comme Envoyer sur WhatsApp.
+    expect(etapeToucher("oui whatsapp lot lot12345", {}, "Tout envoyer (3)")).toEqual({ action: "direct" });
+    expect(clavierApresLot([[{ text: "Copier", copy_text: { text: "x" } }]])).toEqual([[{ text: "Copier", copy_text: { text: "x" } }]]);
+  });
+
+  it("T106 : Modifier, seul sur sa ligne, et les consignes retirent l'ancien texte avant d'aller à Alfred", () => {
+    const [sansPont] = messagesFor("02-whatsapp.txt", "Pour Léa sur WhatsApp · 33600000000\nBonjour Léa");
+    expect(sansPont.boutons[1]).toEqual([{ text: "Modifier", callback_data: "modifier:wa:-:Léa" }]);
+    expect(lireModifierWa("modifier:wa:ab12cd34:Léa")).toEqual({ id: "ab12cd34", qui: "Léa" });
+    expect(lireModifierWa("modifier:wa:-:Léa")).toEqual({ id: null, qui: "Léa" });
+    expect(lireModifierWa("modifier:Nova")).toBeNull();
+    expect(lireModifierWa("modifier:wa:../x:Léa")).toBeNull();
+    const here = mkdtempSync(join(tmpdir(), "alfred-modif-"));
+    try {
+      mkdirSync(join(here, "etat/whatsapp-a-envoyer"), { recursive: true });
+      mkdirSync(join(here, "etat/whatsapp-oui"), { recursive: true });
+      writeFileSync(join(here, "etat/whatsapp-a-envoyer/ab12cd34.txt"), "Pour Léa sur WhatsApp\nBonjour Léa\n");
+      writeFileSync(join(here, "etat/whatsapp-oui/ab12cd34"), "2026-12-05");
+      const texte = consignesModifierWa(here, { id: "ab12cd34", qui: "Léa" }, "plus court, et dis jeudi");
+      expect(() => readFileSync(join(here, "etat/whatsapp-a-envoyer/ab12cd34.txt"))).toThrow();
+      expect(() => readFileSync(join(here, "etat/whatsapp-oui/ab12cd34"))).toThrow();
+      expect(texte).toContain("Modifier le WhatsApp pour Léa (bouton « Modifier ») : plus court, et dis jeudi");
+      expect(texte).toContain("-whatsapp.txt");
+      // Sans texte gardé (pas de pont) : rien à retirer, les consignes partent quand même.
+      expect(consignesModifierWa(here, { id: null, qui: "Zoé" }, "tutoie la")).toContain("pour Zoé");
+    } finally {
+      rmSync(here, { recursive: true, force: true });
+    }
   });
 });

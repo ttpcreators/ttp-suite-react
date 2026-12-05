@@ -8,14 +8,14 @@
 
 ## Histoire 1 : Modifier et Tout envoyer pour WhatsApp (P1), PR « Alfred : Tout envoyer et Modifier pour WhatsApp »
 
-- [ ] T101 Test : un dépôt de 3 textes WhatsApp envoyables. Le dernier porte « Tout envoyer (3) » avec `oui whatsapp lot <lot>`, et le lot liste les 3 ids avec leur `message_id` (`telegram.test.ts`).
-- [ ] T102 Test : un seul texte envoyable, ou le pont arrêté : pas de bouton Tout envoyer.
-- [ ] T103 `telegram.mjs` : écrire `etat/whatsapp-lots/<lot>.json` dans `envoyerFichiers` et ajouter le bouton au dernier texte (T101, T102 au vert).
-- [ ] T104 Test, puis code : au toucher de Tout envoyer, un marqueur `whatsapp-oui/<id>` par texte, chaque bouton Envoyer passe à ✅, un seul message à Alfred, et aucune bulle.
-- [ ] T105 [P] Test, puis code `whatsapp.mjs envoyer-lot <lot>` : chaque texte passe par `envoyer(id)`, un refus n'arrête pas les autres, une ligne par refus (`whatsapp.test.ts`).
-- [ ] T106 Test, puis code : le bouton Modifier, seul sur une deuxième ligne, sous un texte WhatsApp. Les consignes de Marc suppriment `whatsapp-a-envoyer/<id>.txt` avant d'être transmises à Alfred.
-- [ ] T107 [P] `fiches/whatsapp.md`, « Envoyer sur WhatsApp » : le lot (`envoyer-lot`, une ligne par refus, rien d'autre) et Modifier (refaire le texte, nouveau `-whatsapp.txt`).
-- [ ] T108 Vérifier : `npx vitest run agents/alfred` au vert, commit, PR.
+- [x] T101 Test : un dépôt de 3 textes WhatsApp envoyables. Le dernier porte « Tout envoyer (3) » avec `oui whatsapp lot <lot>`, et le lot liste les 3 ids avec leur `message_id` (`telegram.test.ts`).
+- [x] T102 Test : un seul texte envoyable, ou le pont arrêté : pas de bouton Tout envoyer.
+- [x] T103 `telegram.mjs` : écrire `etat/whatsapp-lots/<lot>.json` dans `envoyerFichiers` et ajouter le bouton au dernier texte (T101, T102 au vert).
+- [x] T104 Test, puis code : au toucher de Tout envoyer, un marqueur `whatsapp-oui/<id>` par texte, chaque bouton Envoyer passe à ✅, un seul message à Alfred, et aucune bulle.
+- [x] T105 [P] Test, puis code `whatsapp.mjs envoyer-lot <lot>` : chaque texte passe par `envoyer(id)`, un refus n'arrête pas les autres, une ligne par refus (`whatsapp.test.ts`).
+- [x] T106 Test, puis code : le bouton Modifier, seul sur une deuxième ligne, sous un texte WhatsApp. Les consignes de Marc suppriment `whatsapp-a-envoyer/<id>.txt` avant d'être transmises à Alfred.
+- [x] T107 [P] `fiches/whatsapp.md`, « Envoyer sur WhatsApp » : le lot (`envoyer-lot`, une ligne par refus, rien d'autre) et Modifier (refaire le texte, nouveau `-whatsapp.txt`).
+- [x] T108 Vérifier : `npx vitest run agents/alfred` au vert, commit, PR.
 
 ## Histoire 2 : les consignes de Modifier deviennent des leçons (P2), PR « Alfred : les consignes de Modifier deviennent des leçons »
 
