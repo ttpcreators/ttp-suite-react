@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa } from "../telegram.mjs";
+import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa , passageMuet, retenuEnSilence } from "../telegram.mjs";
 
 describe("Alfred : messages Telegram", () => {
   it("échappe le MarkdownV2 hors et dans un bloc de code", () => {
@@ -710,5 +710,24 @@ describe("WhatsApp : la discussion s'ouvre avec le texte écrit (demande de Marc
     const long = `Pour Léa sur WhatsApp · 33600000000\n${"é".repeat(800)}`;
     expect(messagesFor("02-whatsapp.txt", long, { waEnvoi: "ab12cd34" })[0].boutons[0][0]).toEqual({ text: "Envoyer sur WhatsApp", callback_data: "oui whatsapp ab12cd34" });
     expect(messagesFor("02-whatsapp.txt", long)[0].boutons[0][0]).toEqual({ text: "Envoyer depuis WhatsApp", url: "https://wa.me/33600000000" });
+  });
+});
+
+describe("Pas de message après « J'ai envoyé » (demande de Marc, 5 décembre 2026)", () => {
+  const touche = (n: number) => `[sam. 5 déc., 21:41] (message n° ${n}) (en réponse à ton message : « Pour Chloé sur WhatsApp Bonjour Chloé »)\nJ'ai envoyé le message à Chloé (bouton « J'ai envoyé »)\n\n`;
+  it("un passage lancé seulement par des touchers « J'ai envoyé » ou « Ne pas répondre » est muet", () => {
+    expect(passageMuet(touche(1))).toBe(true);
+    expect(passageMuet(touche(1) + touche(2))).toBe(true);
+    expect(passageMuet("[sam. 5 déc., 21:42] (message n° 1) Ne pas répondre au mail Nova (bouton « Ne pas répondre ») : compte-le comme traité, ne le repropose plus.\n\n")).toBe(true);
+    // Un vrai message de Marc dans le même passage : Alfred répond normalement.
+    expect(passageMuet(touche(1) + "[sam. 5 déc., 21:43] (message n° 2) Où en est Teveo ?\n\n")).toBe(false);
+    expect(passageMuet("")).toBe(false);
+  });
+  it("dans un passage muet, la réponse d'Alfred est retenue, sauf une vraie alerte ou un texte à envoyer", () => {
+    expect(retenuEnSilence("01-resume.txt", "Ton message à Chloé est noté comme envoyé.")).toBe(true);
+    expect(retenuEnSilence("09-resume.txt", "**VIGILANCE**\nLe numéro de Chloé a changé.")).toBe(false);
+    expect(retenuEnSilence("01-resume.txt", "URGENT : la marque attend une réponse ce soir.")).toBe(false);
+    expect(retenuEnSilence("02-whatsapp.txt", "Pour Chloé sur WhatsApp\nBonjour")).toBe(false);
+    expect(retenuEnSilence("03-copier.txt", "Mail à Lorna\nBonjour")).toBe(false);
   });
 });
