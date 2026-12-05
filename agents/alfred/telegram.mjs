@@ -369,10 +369,17 @@ export function messagesFor(name, content, { waEnvoi = null } = {}) {
     const { texte: body, notes, trous } = separerNotes(rest.join("\n"));
     const { label, bouton } = boutonWhatsApp(premiere.trim(), body);
     if (body && body.length < LIMIT - 200) {
-      const ligne = [...(waEnvoi ? [{ text: "Envoyer", callback_data: court(`oui whatsapp ${waEnvoi}`) }] : []), ...bouton, ...boutonCopier(body)];
       const apart = [...notes, ...(trous.length ? [`À compléter avant d'envoyer : ${trous.join(", ")}`] : [])];
       const pourMarc = apart.length ? `\n${apart.map((n) => `_${escapeMd(n)}_`).join("\n")}` : "";
-      const boutons = [...(ligne.length ? [ligne] : []), boutonEnvoye(label)];
+      // Texte WhatsApp : deux choix seulement, sur une ligne (demande de Marc, 5 décembre 2026) :
+      // l'envoyer depuis WhatsApp (le pont de l'iMac, sinon la discussion ouverte avec le texte écrit),
+      // ou dire « J'ai envoyé ». Le bloc de texte se copie d'un toucher, sans bouton Copier.
+      const envoyerWa = waEnvoi
+        ? [{ text: "Envoyer sur WhatsApp", callback_data: court(`oui whatsapp ${waEnvoi}`) }]
+        : bouton.map((b) => ({ ...b, text: "Envoyer depuis WhatsApp" }));
+      const boutons = name.endsWith("-whatsapp.txt")
+        ? [[...envoyerWa, ...boutonEnvoye(label)]]
+        : [...(bouton.length || boutonCopier(body).length ? [[...bouton, ...boutonCopier(body)]] : []), boutonEnvoye(label)];
       return [{ text: `${escapeMd(label)}\n\`\`\`\n${escapeCode(body)}\n\`\`\`${pourMarc}`, md: true, plain: `${label}\n\n${body}${apart.length ? `\n\n${apart.join("\n")}` : ""}`, boutons }];
     }
   }
@@ -535,7 +542,7 @@ export function toucherDeMarc(u, marcId) {
 export function etapeToucher(data, attente = {}, libelle = "") {
   const m = /^(ok|non):([0-9a-z]{4,12})$/.exec(String(data ?? ""));
   // Le bouton Envoyer d'un mail part en un seul toucher (demande de Marc, 16 novembre 2026).
-  if (!m && libelle === "Envoyer" && /^oui\s/i.test(String(data ?? ""))) return { action: "direct" };
+  if (!m && /^Envoyer\b/.test(libelle) && /^oui\s/i.test(String(data ?? ""))) return { action: "direct" };
   if (!m) return { action: "demander" };
   const entree = attente[m[2]];
   if (!entree) return { action: "perime" };
@@ -1817,10 +1824,11 @@ async function main() {
       }
       const t = m.toucher;
       change = true;
-      // « J'ai envoyé » : rien ne part, pas de confirmation ; le bouton devient « ✅ Envoyé ».
+      // « J'ai envoyé » : rien ne part, aucune confirmation ; le bouton devient « ✅ Envoyé ».
       if (String(t.data).startsWith(ENVOYE)) {
         await clavierDe(t, t.clavier.map((l) => l.map((b) => (b.callback_data === t.data ? { text: "✅ Envoyé", callback_data: "deja-envoye" } : b))));
-        await repondre(t, "Noté, Alfred met la to-do à jour.");
+        // Pas de bulle « Noté » non plus (demande de Marc, 5 décembre 2026) : le ✅ suffit.
+        await repondre(t);
         kept.push({ ...m, text: messageEnvoye(t.data) });
         continue;
       }
@@ -1861,7 +1869,7 @@ async function main() {
       const etape = etapeToucher(t.data, attente, libelle);
       if (etape.action === "direct") {
         await clavierDe(t, t.clavier.map((l) => l.map((b) => (b.callback_data === t.data ? { text: "✅ Envoyé", callback_data: "deja-envoye" } : b))));
-        await repondre(t, "Envoyé. Alfred met la to-do à jour.");
+        await repondre(t);
         marquerOuiWhatsApp(here, t.data);
         kept.push({ ...m, text: `${t.data} (bouton « Envoyer », confirmé)` });
       } else if (etape.action === "demander") {
