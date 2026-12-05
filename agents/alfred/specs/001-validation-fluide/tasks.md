@@ -19,11 +19,11 @@
 
 ## Histoire 2 : les consignes de Modifier deviennent des leçons (P2), PR « Alfred : les consignes de Modifier deviennent des leçons »
 
-- [ ] T201 Test : le texte de la demande créée après Modifier dans TTP Validation se termine par la phrase sur la leçon (`validationTelegram.test.ts`, en sortant le texte dans une fonction pure `texteDemandeModifier`).
-- [ ] T202 `validation-telegram/index.ts` : utiliser `texteDemandeModifier`.
-- [ ] T203 [P] `telegram.mjs` : la même phrase quand des consignes de Modifier (mail ou WhatsApp) partent vers Alfred, avec son test.
-- [ ] T204 [P] `fiches/organisation.md`, « Apprendre de ses corrections » : consigne durable ou ponctuelle, deux exemples, leçon par `proposer_action`.
-- [ ] T205 Vérifier : tests, `deno check`, commit, PR. À déployer : `validation-telegram`.
+- [x] T201 Test : le texte de la demande créée après Modifier dans TTP Validation se termine par la phrase sur la leçon (`validationTelegram.test.ts`, en sortant le texte dans une fonction pure `texteDemandeModifier`).
+- [x] T202 `validation-telegram/index.ts` : utiliser `texteDemandeModifier`.
+- [x] T203 [P] `telegram.mjs` : la même phrase quand des consignes de Modifier (mail ou WhatsApp) partent vers Alfred, avec son test.
+- [x] T204 [P] `fiches/organisation.md`, « Apprendre de ses corrections » : consigne durable ou ponctuelle, deux exemples, leçon par `proposer_action`.
+- [x] T205 Vérifier : tests, `deno check`, commit, PR. À déployer : `validation-telegram`.
 
 ## Histoire 3 : les messages du groupe se mettent à jour partout (P3), PR « TTP Validation : le message suit l'état de la proposition »
 

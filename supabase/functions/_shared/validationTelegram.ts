@@ -61,6 +61,17 @@ export function lireConsignes(
   return { ref, consignes: consignes.slice(0, 2000), chatId: Number(m.chat?.id), messageId: Number(m.message_id) };
 }
 
+/** Histoire 2 : la consigne d'un Modifier peut devenir une leçon, que Marc confirme d'un toucher. */
+export const PHRASE_LECON = "Si la consigne vaut au-delà de ce mail, propose la leçon (voir « Apprendre de ses corrections »).";
+
+/** La demande qu'Alfred reçoit après les consignes de Marc sur Modifier : refaire le mail, puis la leçon. */
+export function texteDemandeModifier(a: { id: string; cible?: string | null; contenu?: string | null }, consignes: string): { texte: string; contexte: string } {
+  return {
+    texte: `Modifie le mail ${a.cible ?? ""} selon les consignes de Marc, puis repropose-le dans le groupe (proposer_action, brouillon_mail) : « ${consignes} »\n${PHRASE_LECON}`,
+    contexte: `Bouton « Modifier » de TTP Validation, proposition ${a.id} (écartée). Brouillon d'origine :\n${String(a.contenu ?? "").slice(0, 4000)}`,
+  };
+}
+
 /** « Tout envoyer » (demande de Marc, 5 décembre 2026) : valide d'un toucher tous les mails à confirmer. */
 export const DONNEE_TOUT = "va:mails";
 

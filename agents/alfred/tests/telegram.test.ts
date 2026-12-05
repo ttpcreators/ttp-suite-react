@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa } from "../telegram.mjs";
+import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, PHRASE_LECON, lireCorrectionMail, consignesModifierMail } from "../telegram.mjs";
 
 describe("Alfred : messages Telegram", () => {
   it("échappe le MarkdownV2 hors et dans un bloc de code", () => {
@@ -680,5 +680,28 @@ describe("Tout envoyer et Modifier pour WhatsApp (histoire 1, 5 décembre 2026)"
     } finally {
       rmSync(here, { recursive: true, force: true });
     }
+  });
+});
+
+describe("les consignes de Modifier deviennent des leçons (histoire 2)", () => {
+  it("T203 : les consignes d'un Modifier WhatsApp se terminent par la phrase sur la leçon", () => {
+    expect(PHRASE_LECON).toBe("Si la consigne vaut au-delà de ce texte, propose la leçon (voir « Apprendre de ses corrections »).");
+    const here = mkdtempSync(join(tmpdir(), "alfred-lecon-"));
+    try {
+      expect(consignesModifierWa(here, { id: null, qui: "Zoé" }, "toujours la tutoyer").endsWith(PHRASE_LECON)).toBe(true);
+    } finally {
+      rmSync(here, { recursive: true, force: true });
+    }
+  });
+
+  it("T203 : la réponse à « Ta correction pour le mail … ? » part vers Alfred avec la phrase sur la leçon", () => {
+    expect(lireCorrectionMail("Ta correction pour le mail Nova ? Réponds à ce message (« plus court », « enlève le prix », ou le texte à mettre).")).toBe("Nova");
+    expect(lireCorrectionMail("Ta correction pour le mail Agence Lumen · Paris ? Réponds à ce message (« plus court »).")).toBe("Agence Lumen · Paris");
+    expect(lireCorrectionMail("Tes consignes pour le WhatsApp à Léa ? Réponds à ce message.")).toBeNull();
+    expect(lireCorrectionMail("")).toBeNull();
+    expect(lireCorrectionMail(undefined)).toBeNull();
+    const texte = consignesModifierMail("Nova", "  jamais de « je me permets »  ");
+    expect(texte).toBe(`Modifier le mail Nova (bouton « Modifier ») : jamais de « je me permets »\n${PHRASE_LECON}`);
+    expect(consignesModifierMail("", "plus court")).toContain("le mail ce contact");
   });
 });
