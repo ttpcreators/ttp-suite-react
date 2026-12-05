@@ -7,7 +7,7 @@ import { cn, titleCase } from "@/lib/utils";
 import { ArrowRight, Pencil, Trash2, X, UserRound, XCircle, Archive, CircleDot, Check, ListChecks, ChevronDown, ChevronLeft, RotateCcw, LayoutGrid, List as ListIcon, PanelsTopLeft, RefreshCw, Heart, MessageCircle, ExternalLink } from "@/components/icons";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { FilterPanel, type FilterGroup } from "@/components/ui/filter-panel";
-import { StatsBento } from "@/components/ui/stats-bento";
+import { BigStat, CardB, HatchBar } from "@/components/ui/big-stat";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { MailAvatar } from "@/components/mail-avatar";
 import { brandDomainFrom, brandInitials, siteDomain } from "@/lib/mailAvatar";
@@ -88,11 +88,12 @@ const STALE_DAYS = 7;
 
 /** Couleur de pastille de la phase (mêmes tokens que le reste de l'app). */
 const PHASE_DOT: Record<PhaseKey, string> = {
-  negociation: "bg-primary",
-  production: "bg-cyan",
-  mesure: "bg-indigo",
-  facturation: "bg-amber",
-  cloture: "bg-signal",
+  // Style B : du gris clair au noir à mesure que la collab avance (une seule couleur dans l'app : l'orange des retards).
+  negociation: "bg-border",
+  production: "bg-faint",
+  mesure: "bg-muted-foreground",
+  facturation: "bg-foreground/70",
+  cloture: "bg-foreground",
 };
 
 /** « 4 oct. » (format commun de dates.ts). */
@@ -1024,17 +1025,17 @@ export function Collabs() {
           const current = st.n === row.step && !isDone(row.step);
           return (
             <li key={st.n} className="relative flex flex-1 flex-col items-center">
-              {i > 0 && <span aria-hidden className={cn("absolute right-1/2 top-[13px] h-[2px] w-full", st.n <= row.step ? "bg-primary" : "bg-border")} />}
+              {i > 0 && <span aria-hidden className={cn("absolute right-1/2 top-[13px] h-[2px] w-full", st.n <= row.step ? "bg-foreground" : "bg-border")} />}
               <button
                 type="button"
                 onClick={() => setStep(row, st.n)}
                 title={`${st.n}. ${st.label}`}
                 className={cn(
                   "relative z-10 grid h-7 w-7 place-items-center rounded-full transition-transform duration-[var(--dur-press)] active:scale-90",
-                  done ? "bg-primary text-primary-foreground" : current ? "bg-surface ring-[3px] ring-inset ring-primary" : "bg-field",
+                  done ? "bg-foreground text-background" : current ? "bg-surface ring-[3px] ring-inset ring-foreground" : "bg-field",
                 )}
               >
-                {done ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : current ? <span className="h-2 w-2 rounded-full bg-primary" /> : null}
+                {done ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : current ? <span className="h-2 w-2 rounded-full bg-foreground" /> : null}
               </button>
               <span className={cn("mt-2 px-0.5 text-center text-[11px] leading-tight", current ? "font-semibold text-foreground" : done ? "text-foreground/80" : "text-muted-foreground")}>{st.short}</span>
             </li>
@@ -1106,7 +1107,7 @@ export function Collabs() {
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-[17px] font-semibold text-foreground">{def.label}</h3>
               {isInProgress(row.status, row.step) && (
-                <StatusPill tone={stale !== null ? "wait" : "progress"}>
+                <StatusPill tone={stale !== null ? "wait" : "closed"}>
                   {stale !== null ? <TtpClock className="h-3 w-3" /> : null}
                   En cours{d !== null ? ` · ${d} j` : ""}
                 </StatusPill>
@@ -1247,41 +1248,42 @@ export function Collabs() {
       ) : (
       <>
 
-      {/* Synthèse (bento) */}
+      {/* Synthèse en style B (déc. 2026) : grands chiffres fins, la production en barre (le reste
+          en hachures), puis qui doit agir sur les collabs en retard (délais de src/lib/collabQui.ts). */}
       {rows !== null && rows.length > 0 && (() => {
-        const staleCount = activeRows.filter((r) => staleDays(r) !== null).length;
         const won = (rows ?? []).filter((r) => r.status === "gagnee" || (r.status === "active" && isDone(r.step))).length;
         const prod = activeRows.filter((r) => phaseOf(r.step) === "production").length;
-        return (
-          <StatsBento phoneStrip
-            className="mb-5"
-            primary={{ eyebrow: "Collabs en cours", value: String(activeRows.length), caption: `sur ${rows.length} collab${rows.length > 1 ? "s" : ""} au total.` }}
-            bars={{ label: "En production", value: String(prod), caption: "Tournage, validation ou publication" }}
-            small={{ value: String(staleCount), label: `Bloquées depuis ${STALE_DAYS} j ou +` }}
-            accent={{ value: String(won), label: "Bouclées / gagnées", icon: TtpTrophy }}
-          />
-        );
-      })()}
-
-      {/* Lot 7 : collabs en retard, par qui doit agir (délais normaux de src/lib/collabQui.ts). */}
-      {rows !== null && (() => {
         const late = activeRows
           .map((r) => ({ r, n: prochaineAction(r.step, daysSince(reachedAt(r))) }))
           .filter((x) => x.n?.enRetard);
-        if (!late.length) return null;
-        const by = (q: "marque" | "createur" | "agence") => late.filter((x) => x.n?.qui === q);
         const parts = (["agence", "createur", "marque"] as const)
-          .map((q) => ({ q, l: by(q) }))
+          .map((q) => ({ q, l: late.filter((x) => x.n?.qui === q) }))
           .filter((x) => x.l.length);
         return (
-          <div className="mb-4 rounded-2xl bg-wait-soft px-4 py-3 text-[13px] text-wait">
-            <span className="font-semibold">{late.length} collab{late.length > 1 ? "s" : ""} en retard</span>
-            {parts.map(({ q, l }) => (
-              <span key={q}>
-                {" "}· {q === "agence" ? "à toi" : q === "createur" ? "chez le créateur" : "chez la marque"} : {l.map((x) => x.r.brand).join(", ")}
-              </span>
-            ))}
-          </div>
+          <CardB className="mb-5">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-4">
+              <BigStat label="En cours" value={String(activeRows.length)} />
+              <BigStat label="En production" value={String(prod)} />
+              <BigStat label="En retard" value={String(late.length)} late={late.length > 0} />
+              <BigStat label="Bouclées" value={String(won)} />
+            </div>
+            <div className="mt-5 flex items-center gap-3 text-[13px] text-muted-foreground">
+              <span className="shrink-0">En production</span>
+              <HatchBar value={prod} max={activeRows.length} label="Collabs en production sur les collabs en cours" />
+              <span className="shrink-0 tabular-nums">{prod} / {activeRows.length}</span>
+            </div>
+            {parts.length > 0 && (
+              <ul className="mt-4 divide-y divide-border border-t border-border">
+                {parts.map(({ q, l }) => (
+                  <li key={q} className="flex items-baseline gap-3 py-2.5 text-[13px]">
+                    <span className="w-[112px] shrink-0 text-muted-foreground">{q === "agence" ? "À toi" : q === "createur" ? "Chez le créateur" : "Chez la marque"}</span>
+                    <span className="min-w-0 flex-1 truncate text-foreground" title={l.map((x) => x.r.brand).join(", ")}>{l.map((x) => x.r.brand).join(", ")}</span>
+                    <span className="shrink-0 font-semibold tabular-nums text-wait">{l.length}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardB>
         );
       })()}
 

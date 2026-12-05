@@ -40,7 +40,7 @@ Chaque page passe par une capture téléphone et ordinateur montrée à Marc, pu
 |---|---|---|
 | Aujourd'hui | `src/views/Aujourdhui.tsx` | ✅ en ligne (PR 381) |
 | To-do | `src/views/Todo.tsx` | ✅ en ligne (grands chiffres filtrants, « En cours » en gris) |
-| Collabs | `src/views/Collabs.tsx` | ⏳ |
+| Collabs | `src/views/Collabs.tsx` | ✅ en ligne (carte unique : chiffres, barre production, retards par personne ; frise et phases en noir et gris) |
 | Contacts | `src/views/Contacts.tsx` | ⏳ |
 | Facturation | `src/views/Facturation.tsx` | ⏳ |
 | Roster | `src/views/Roster.tsx` | ⏳ |
