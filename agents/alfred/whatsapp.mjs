@@ -348,6 +348,17 @@ export async function envoyerLot(ids, envoyerUn, nomDe = (id) => id) {
   return { envoyes, refus };
 }
 
+/**
+ * Marc a-t-il déjà envoyé ce texte lui même (bouton qui ouvre la discussion, 5 décembre 2026) ?
+ * `rows` : les derniers messages de la discussion ({ moi, texte }). Le même texte, aux espaces
+ * près, envoyé par Marc : on ne le renvoie pas (Tout envoyer après un envoi à la main).
+ */
+export function dejaEnvoye(rows, texte) {
+  const norme = (t) => String(t ?? "").normalize("NFC").replace(/\s+/g, " ").trim();
+  const cible = norme(texte);
+  return !!cible && (rows ?? []).some((r) => Number(r?.moi) === 1 && norme(r.texte) === cible);
+}
+
 /** Une ligne de la liste autorisée, ou null si l'identifiant ou le nom est invalide. */
 export function ligneAutorisee(jid, nom) {
   const j = String(jid ?? "").trim();
@@ -680,6 +691,23 @@ async function envoyer(id) {
   if (refus) throw new Error(refus);
   const { entree, erreur } = destinataire(listeAutorisee(), prep, numeroEntree);
   if (erreur) throw new Error(erreur);
+  // Déjà envoyé par Marc depuis la discussion ouverte (depuis que le texte a été préparé) : rien ne
+  // repart, et le texte est rangé comme parti. Lecture impossible : on continue comme avant.
+  let deja = false;
+  try {
+    const depuis = new Date(statSync(fichier).mtimeMs - 60_000);
+    deja = dejaEnvoye(avecBase((q) => messages(q, entree.jid, depuis, 30)), prep.texte);
+  } catch {
+    deja = false;
+  }
+  if (deja) {
+    mkdirSync(ENVOYES, { recursive: true });
+    renameSync(fichier, join(ENVOYES, `${id}.txt`));
+    rmSync(join(OUI, id), { force: true });
+    appendFileSync(join(ENVOYES, "journal.log"), `${heure(new Date())} · ${id} · ${entree.nom} · déjà envoyé par Marc\n`);
+    console.log(`Déjà envoyé par Marc à ${entree.nom} depuis WhatsApp : rien de plus n'est parti.`);
+    return;
+  }
   const recipient = numeroEntree(entree) ?? entree.jid;
   let res;
   try {

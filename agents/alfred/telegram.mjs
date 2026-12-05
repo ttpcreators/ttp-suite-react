@@ -377,9 +377,13 @@ export function messagesFor(name, content, { waEnvoi = null, lot = null } = {}) 
       // Texte WhatsApp : deux choix seulement, sur une ligne (demande de Marc, 5 décembre 2026) :
       // l'envoyer depuis WhatsApp (le pont de l'iMac, sinon la discussion ouverte avec le texte écrit),
       // ou dire « J'ai envoyé ». Le bloc de texte se copie d'un toucher, sans bouton Copier.
-      const envoyerWa = waEnvoi
-        ? [{ text: "Envoyer sur WhatsApp", callback_data: court(`oui whatsapp ${waEnvoi}`) }]
-        : bouton.map((b) => ({ ...b, text: "Envoyer depuis WhatsApp" }));
+      // Une personne avec son numéro : le bouton ouvre SA discussion avec le texte déjà écrit, Marc
+      // n'a qu'à toucher Envoyer (demande de Marc, 5 décembre 2026). Un groupe n'a pas de lien
+      // possible : le pont l'envoie d'un toucher. Texte trop long pour le lien : le pont aussi.
+      const ouvreAvecTexte = bouton.some((b) => /[?&]text=/.test(String(b.url ?? "")));
+      const envoyerWa = ouvreAvecTexte || !waEnvoi
+        ? bouton.map((b) => ({ ...b, text: "Envoyer depuis WhatsApp" }))
+        : [{ text: "Envoyer sur WhatsApp", callback_data: court(`oui whatsapp ${waEnvoi}`) }];
       // Modifier, seul sur une deuxième ligne (histoire 1 de la validation fluide, 5 décembre 2026),
       // et « Tout envoyer (N) » sous le dernier texte d'un lot que le pont peut envoyer.
       const boutons = name.endsWith("-whatsapp.txt")
@@ -610,9 +614,10 @@ export const contenuLot = (textes, cree = new Date()) => ({
   textes: (textes ?? []).map(({ id, message_id = null, clavier = null }) => ({ id, message_id, ...(clavier ? { clavier } : {}) })),
 });
 
-/** Après Tout envoyer : chaque bouton qui envoie sur WhatsApp devient « ✅ Envoyé », le reste ne bouge pas. */
+/** Après Tout envoyer : chaque bouton qui envoie sur WhatsApp (pont ou discussion ouverte) devient « ✅ Envoyé », le reste ne bouge pas. */
+const envoieSurWhatsApp = (b) => String(b?.callback_data ?? "").startsWith("oui whatsapp ") || (b?.text === "Envoyer depuis WhatsApp" && /^https:\/\/wa\.me\//.test(String(b?.url ?? "")));
 export const clavierApresLot = (clavier) =>
-  (clavier ?? []).map((l) => l.map((b) => (String(b?.callback_data ?? "").startsWith("oui whatsapp ") ? { text: "✅ Envoyé", callback_data: "deja-envoye" } : b)));
+  (clavier ?? []).map((l) => l.map((b) => (envoieSurWhatsApp(b) ? { text: "✅ Envoyé", callback_data: "deja-envoye" } : b)));
 
 const marquerOui = (here, id) => {
   mkdirSync(join(here, "etat/whatsapp-oui"), { recursive: true });
@@ -1310,6 +1315,25 @@ export function refusPiece(info) {
   return null;
 }
 
+/**
+ * Un toucher qui ne demande aucune réponse (demande de Marc, 5 décembre 2026 : « ce genre de notif
+ * je veux pas, ça sert à rien ») : « J'ai envoyé » et « Ne pas répondre ». Le passage qu'ils lancent
+ * est muet quand tous les messages de Marc sont de ces touchers : Alfred range (tâche, suivi,
+ * journal), mais le programme n'envoie pas sa réponse.
+ */
+const TOUCHER_MUET = /\(bouton « (J'ai envoyé|Ne pas répondre) »\)/;
+export function passageMuet(texte) {
+  const entrees = String(texte ?? "").split(/^(?=\[[^\]\n]+\] )/m).map((e) => e.trim()).filter(Boolean);
+  return entrees.length > 0 && entrees.every((e) => TOUCHER_MUET.test(e));
+}
+
+/** Dans un passage muet : la réponse d'Alfred est retenue, sauf une vraie alerte (VIGILANCE, URGENT) et les textes à envoyer ou à copier. */
+export function retenuEnSilence(name, contenu) {
+  if (!name.endsWith(".txt") || /-(whatsapp|copier|mail|carte|epingle)\.txt$/.test(name)) return false;
+  const premiere = String(contenu ?? "").replace(/\*/g, "").trim().split("\n")[0] ?? "";
+  return !/^\s*(VIGILANCE|URGENT)\b/i.test(premiere);
+}
+
 /** Le dossier d'envoi du passage : etat/envoi ou etat/envoi-reponse (rien d'autre, pour ne rien écrire ailleurs). */
 export function dossierEnvoi(valeur) {
   return /^etat\/envoi(-reponse)?$/.test(String(valeur ?? "")) ? valeur : "etat/envoi";
@@ -1380,9 +1404,17 @@ async function envoyerFichiers({ token, chatId, here, dir, names, fil, supprimer
     mkdirSync(dossierLots, { recursive: true });
     writeFileSync(join(dossierLots, `${lot.id}.json`), JSON.stringify(contenuLot(textesLot)));
   };
+  // Passage lancé seulement par « J'ai envoyé » ou « Ne pas répondre » : pas de message à Marc.
+  const recuPassage = /^etat\/recu(-reponse)?\.txt$/.test(process.env.ALFRED_RECU ?? "") ? join(here, process.env.ALFRED_RECU) : null;
+  const muet = !!recuPassage && existsSync(recuPassage) && passageMuet(readFileSync(recuPassage, "utf8"));
   let n = 0;
   for (const name of names) {
     const chemin = join(dir, name);
+    if (muet && retenuEnSilence(name, name.endsWith(".txt") ? readFileSync(chemin, "utf8") : "")) {
+      appendFileSync(fil, `\n### ${stamp()} · Alfred\n(réponse retenue : Marc a seulement touché « J'ai envoyé » ou « Ne pas répondre »)\n`);
+      rmSync(chemin, { force: true });
+      continue;
+    }
     // Le message épinglé « Aujourd'hui », la carte d'un créateur et le graphique ont leur propre envoi.
     if (name.endsWith("-epingle.txt") || name.endsWith("-carte.txt") || name.endsWith("-graphique.json")) {
       try {

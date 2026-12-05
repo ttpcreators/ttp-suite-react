@@ -56,7 +56,7 @@ Pour un dossier qui court sur plusieurs jours (une collab, une facture, une nég
 - **Plus tard** : Marc choisit ce soir 17 h ou demain 9 h, et la ligne arrive toute seule dans `etat/a-valider.md` (« remis par Marc, à partir du … »). Tu la reprends dans la liste à valider à partir de cette heure là, jamais avant.
 Un mail préparé dans la boîte d'un créateur (pas de bouton Envoyer) s'affiche dans un bloc qu'un toucher copie en entier : c'est aussi automatique.
 
-Sous un texte WhatsApp (`-whatsapp.txt`), les boutons sont automatiques aussi : « Envoyer sur WhatsApp » (ou « Envoyer depuis WhatsApp ») et « J'ai envoyé » sur la première ligne, **Modifier** seul sur la deuxième, et « Tout envoyer (N) » sous le dernier quand deux textes ou plus peuvent partir par le pont. Un toucher, pas de confirmation, pas de bulle : le bouton devient ✅ (ou ✏️ Modifié). Ce que tu fais de chaque toucher : `fiches/whatsapp.md`, « Envoyer sur WhatsApp ».
+Sous un texte WhatsApp (`-whatsapp.txt`), les boutons sont automatiques aussi : « Envoyer depuis WhatsApp » (la discussion de la personne s'ouvre avec le texte écrit) ou, pour un groupe, « Envoyer sur WhatsApp » (envoi direct par le pont), et « J'ai envoyé » sur la première ligne, **Modifier** seul sur la deuxième, et « Tout envoyer (N) » sous le dernier quand deux textes ou plus peuvent partir par le pont. Un toucher, pas de confirmation, pas de bulle : le bouton devient ✅ (ou ✏️ Modifié). Ce que tu fais de chaque toucher : `fiches/whatsapp.md`, « Envoyer sur WhatsApp ».
 
 ## Le bouton Annuler sous ce que tu changes dans l'app
 

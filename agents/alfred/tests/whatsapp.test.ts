@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { citation, enReponse, contientMots, appleVersDate, attente, balleChezMarc, cleVocal, contenu, duree, correspond, dateVersApple, heure, ligne, lireDate, lireListe, numeroDe, trouver, lirePreparation, refusEnvoi, destinataire, ligneAutorisee, ID_ENVOI, envoyerLot, lireLot } from "../whatsapp.mjs";
+import { citation, enReponse, contientMots, appleVersDate, attente, balleChezMarc, cleVocal, contenu, duree, correspond, dateVersApple, heure, ligne, lireDate, lireListe, numeroDe, trouver, lirePreparation, refusEnvoi, destinataire, ligneAutorisee, ID_ENVOI, envoyerLot, lireLot, dejaEnvoye } from "../whatsapp.mjs";
 
 describe("Alfred : discussions WhatsApp", () => {
   it("convertit les dates WhatsApp (secondes depuis 2001) à l'heure de Paris", () => {
@@ -184,5 +184,18 @@ describe("Alfred : Tout envoyer sur WhatsApp (envoyer-lot)", () => {
     expect(lireLot(JSON.stringify({ textes: [{ id: "../etat", message_id: 1 }] })).erreur).toBeTruthy();
     expect(lireLot("pas du json").erreur).toBeTruthy();
     expect(lireLot(JSON.stringify({ textes: [] })).erreur).toBeTruthy();
+  });
+});
+
+describe("Alfred : pas de double envoi sur WhatsApp", () => {
+  it("un texte que Marc a déjà envoyé lui même (discussion ouverte depuis Telegram) ne repart pas", () => {
+    const rows = [
+      { moi: 0, texte: "Bonjour Léa, à jeudi." },
+      { moi: 1, texte: "Bonjour Léa,  à jeudi.\n" },
+    ];
+    expect(dejaEnvoye(rows, "Bonjour Léa, à jeudi.")).toBe(true);
+    expect(dejaEnvoye([{ moi: 0, texte: "Bonjour Léa, à jeudi." }], "Bonjour Léa, à jeudi.")).toBe(false);
+    expect(dejaEnvoye([{ moi: 1, texte: "Bonjour Léa, à vendredi." }], "Bonjour Léa, à jeudi.")).toBe(false);
+    expect(dejaEnvoye([], "x")).toBe(false);
   });
 });
