@@ -9,11 +9,12 @@
 // de l'identifiant Telegram de Marc (TELEGRAM_CHAT_ID) dans le groupe (VALIDATION_CHAT_ID) ; la
 // base fait le reste (agent.valider_par_telegram, au nom du compte VALIDATION_COMPTE_ID).
 // Route /alertes : envoie les alertes du serveur rangées dans agent.alertes_telegram.
+// Route /maj (histoire 3) : met à jour le message du groupe d'une proposition qui n'attend plus.
 // Règles : _shared/validationTelegram.ts. Rien d'autre n'est possible par ce bot.
 // ============================================================================
 import { getServiceClient } from "../_shared/google.ts";
-import { REFUS_CLIC, demandeId, demandeNePasRepondre, lireClic, lireConsignes, memeSecret, messageApres, questionModifier, texteResultat, texteTout, texteDemandeModifier } from "../_shared/validationTelegram.ts";
-import { apiValidation, groupeValidation, viderAlertes } from "../_shared/validationBot.ts";
+import { REFUS_CLIC, demandeId, demandeNePasRepondre, lireClic, lireConsignes, memeSecret, messageApres, messageMaj, questionModifier, texteResultat, texteTout, texteDemandeModifier } from "../_shared/validationTelegram.ts";
+import { apiValidation, groupeValidation, majMessage, prendreMessage, rendreMessage, viderAlertes } from "../_shared/validationBot.ts";
 
 const SECRET = Deno.env.get("VALIDATION_WEBHOOK_SECRET") ?? "";
 const MARC = Deno.env.get("TELEGRAM_CHAT_ID") ?? "";
@@ -31,6 +32,16 @@ Deno.serve(async (req: Request) => {
     const n = await viderAlertes(getServiceClient()).catch(() => 0);
     return new Response(JSON.stringify({ ok: true, envoyees: n }), { status: 200, headers: { "content-type": "application/json" } });
   }
+  // Route /maj (SQL 2026-12-05-validation-message-id) : le réveil envoyé par la base quand une
+  // proposition quitte « a_valider » (Tout envoyer, page Agents, Alfred). Sans secret, comme
+  // /alertes : elle ne fait que relire la base et mettre à jour un message du groupe, une seule fois.
+  if (new URL(req.url).pathname.endsWith("/maj")) {
+    const corps = await req.json().catch(() => ({})) as { id?: unknown };
+    const id = String(corps?.id ?? "");
+    const fait = /^[0-9a-f-]{36}$/i.test(id) ? await majMessage(getServiceClient(), id).catch(() => "rien" as const) : "rien";
+    if (fait !== "rien") console.log(`validation-telegram : maj ${fait}`);
+    return new Response(JSON.stringify({ ok: true, fait }), { status: 200, headers: { "content-type": "application/json" } });
+  }
   if (!SECRET || !memeSecret(req.headers.get("x-telegram-bot-api-secret-token"), SECRET)) return new Response("unauthorized", { status: 401 });
   const u = await req.json().catch(() => ({})) as Record<string, any>;
 
@@ -46,16 +57,19 @@ Deno.serve(async (req: Request) => {
   const consignes = lireConsignes(u, { marcId: MARC, groupeId: groupeValidation() });
   if (consignes) {
     const sb = getServiceClient();
-    const { data: liste } = await sb.schema("agent").from("actions").select("id, cible, contenu")
+    const { data: liste } = await sb.schema("agent").from("actions").select("id, type, cible, contexte, contenu")
       .eq("statut", "a_valider").eq("type", "brouillon_mail")
       .gte("cree_le", new Date(Date.now() - 7 * 86400000).toISOString()).limit(100);
-    const a = ((liste ?? []) as { id: string; cible: string | null; contenu: string | null }[]).find((x) => x.id.startsWith(consignes.ref));
+    const a = ((liste ?? []) as { id: string; type: string; cible: string | null; contexte: string | null; contenu: string | null }[]).find((x) => x.id.startsWith(consignes.ref));
     if (!a || !/^[0-9a-f-]{36}$/i.test(COMPTE)) {
       await apiValidation("sendMessage", { chat_id: consignes.chatId, text: "Ce mail n'est plus à confirmer (déjà envoyé, refusé ou trop ancien) : écris ta demande à Alfred.", reply_parameters: { message_id: consignes.messageId } });
       return fini();
     }
+    // Le message du mail passe à ✏️ Modifié (pas ❌ Refusé) : ce chemin le met à jour lui même.
+    const suivi = await prendreMessage(sb, a.id);
     const { data: r } = await sb.schema("agent").rpc("valider_par_telegram", { p_action: a.id, p_valider: false, p_compte: COMPTE });
     if (!(r as { ok?: boolean } | null)?.ok) {
+      await rendreMessage(sb, a.id, suivi);
       await apiValidation("sendMessage", { chat_id: consignes.chatId, text: "Je n'ai pas pu reprendre ce mail : écris ta demande à Alfred.", reply_parameters: { message_id: consignes.messageId } });
       return fini();
     }
@@ -66,6 +80,8 @@ Deno.serve(async (req: Request) => {
       auteur: "Marc (TTP Validation)",
       auteur_id: COMPTE,
     });
+    const htmlM = suivi ? messageMaj({ ...a, statut: "ecarte" }, { modifie: true }) : null;
+    if (htmlM) await apiValidation("editMessageText", { chat_id: consignes.chatId, message_id: suivi, text: htmlM, parse_mode: "HTML", disable_web_page_preview: true });
     // Un 👌 sur sa réponse, pas de message en plus (demande de Marc, 1er décembre 2026 : une icône).
     await apiValidation("setMessageReaction", { chat_id: consignes.chatId, message_id: consignes.messageId, reaction: [{ type: "emoji", emoji: "👌" }] });
     console.log("validation-telegram : consignes de modification transmises à Alfred");
@@ -114,8 +130,9 @@ Deno.serve(async (req: Request) => {
       else refus++;
     }
     await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: texteTout(valides, refus) });
-    const avantTout = String(u.callback_query?.message?.text ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    await apiValidation("editMessageText", { chat_id: c.chatId, message_id: c.messageId, text: `✅ <b>${valides} mail${valides > 1 ? "s" : ""} validé${valides > 1 ? "s" : ""}</b>\n\n${avantTout}`.slice(0, 4000), parse_mode: "HTML", disable_web_page_preview: true });
+    // Chaque message du groupe passe à ✅ par la route /maj, réveillée par la base (histoire 3).
+    // Ici, on retire seulement le bouton Tout envoyer, pour qu'il ne serve pas deux fois.
+    await apiValidation("editMessageReplyMarkup", { chat_id: c.chatId, message_id: c.messageId, reply_markup: { inline_keyboard: [] } });
     console.log(`validation-telegram : tout envoyer, ${valides} validés, ${refus} refusés, en ${Date.now() - debut} ms`);
     return fini();
   }
@@ -124,9 +141,11 @@ Deno.serve(async (req: Request) => {
   if (c.nePasRepondre) {
     const sb = getServiceClient();
     const { data: a } = await sb.schema("agent").from("actions").select("id, cible, contexte, contenu").eq("id", c.action).maybeSingle();
+    const suiviN = await prendreMessage(sb, c.action);
     const { data: rn, error: en } = await sb.schema("agent").rpc("valider_par_telegram", { p_action: c.action, p_valider: false, p_compte: COMPTE });
     const r = en ? null : (rn as { ok?: boolean; statut?: string; raison?: string } | null);
     if (!r?.ok || !a) {
+      if (!r?.ok) await rendreMessage(sb, c.action, suiviN);
       await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: texteResultat(r), show_alert: true });
       return fini();
     }
@@ -139,8 +158,12 @@ Deno.serve(async (req: Request) => {
     console.log(`validation-telegram : ne pas répondre en ${Date.now() - debut} ms`);
     return fini();
   }
-  const { data, error } = await getServiceClient().schema("agent").rpc("valider_par_telegram", { p_action: c.action, p_valider: c.valider, p_compte: COMPTE });
+  // Ce clic met son message à jour lui même : /maj ne repasse pas derrière (sauf si rien n'a changé).
+  const sbC = getServiceClient();
+  const suiviC = await prendreMessage(sbC, c.action);
+  const { data, error } = await sbC.schema("agent").rpc("valider_par_telegram", { p_action: c.action, p_valider: c.valider, p_compte: COMPTE });
   const r = error ? null : (data as { ok?: boolean; statut?: string; raison?: string } | null);
+  if (!r?.ok) await rendreMessage(sbC, c.action, suiviC);
   if (error) console.error(`validation-telegram : ${error.message.slice(0, 160)}`);
   await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: texteResultat(r), show_alert: !r?.ok });
 

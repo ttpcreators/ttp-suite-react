@@ -27,10 +27,10 @@
 
 ## Histoire 3 : les messages du groupe se mettent à jour partout (P3), PR « TTP Validation : le message suit l'état de la proposition »
 
-- [ ] T301 SQL `supabase/sql/2026-12-xx-validation-message-id.sql` : la colonne `agent.actions.telegram_message_id`, et le déclencheur `pg_net` vers `validation-telegram/maj` quand `statut` quitte `a_valider` (seulement si la colonne est remplie). Relançable, avec une requête de contrôle. Foldé dans `SETUP.sql`, ligne ⏳ dans `supabase/sql/README.md`.
-- [ ] T302 Test : `messageApres` pour les trois états (✅ Validé, ❌ Refusé, ✏️ Modifié), sans boutons.
-- [ ] T303 `validationBot.ts` : `posterProposition` renvoie le `message_id`. `tools.ts` : `proposer_action` l'enregistre, avec un repli si la colonne est absente.
-- [ ] T304 `validation-telegram/index.ts` : la route `/maj` (relire les actions changées, éditer chaque message, ignorer le refus de Telegram) ; Tout envoyer n'édite plus les messages lui-même.
+- [x] T301 SQL `supabase/sql/2026-12-05-validation-message-id.sql` : la colonne `agent.actions.telegram_message_id`, et le déclencheur `pg_net` vers `validation-telegram/maj` quand `statut` quitte `a_valider` (seulement si la colonne est remplie). Relançable, avec une requête de contrôle. Foldé dans `SETUP.sql`, ligne ⏳ dans `supabase/sql/README.md`.
+- [x] T302 Test : `messageApres` pour les trois états (✅ Validé, ❌ Refusé, ✏️ Modifié), sans boutons.
+- [x] T303 `validationBot.ts` : `posterProposition` renvoie le `message_id`. `tools.ts` : `proposer_action` l'enregistre, avec un repli si la colonne est absente.
+- [x] T304 `validation-telegram/index.ts` : la route `/maj` (relire les actions changées, éditer chaque message, ignorer le refus de Telegram) ; Tout envoyer n'édite plus les messages lui-même.
 - [ ] T305 Vérifier : tests, `deno check`, commit, PR. Ensuite, sur les « oui » de Marc, dans l'ordre : fusion, SQL, déploiement de `ttp-mcp` et `validation-telegram`, puis un essai avec une proposition de test, et la ligne passe en ✅.
 
 ## Histoire 4 : une seule carte par personne (P4), PR « Alfred : une carte par personne »
