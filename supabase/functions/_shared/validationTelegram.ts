@@ -17,7 +17,7 @@
 // ============================================================================
 
 export type Clic =
-  | { ok: true; valider: boolean; action: string; callbackId: string; chatId: number; messageId: number }
+  | { ok: true; valider: boolean; action: string; callbackId: string; chatId: number; messageId: number; tout?: boolean }
   | { ok: false; raison: "pas_un_clic" | "inconnu" | "autre_groupe" | "donnee"; callbackId?: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -35,6 +35,9 @@ export function memeSecret(recu: string | null | undefined, attendu: string | nu
 /** Les données d'un bouton : « v:<id> » (Confirmer) ou « r:<id> » (Refuser), 38 octets. */
 export const donneeBouton = (valider: boolean, id: string) => `${valider ? "v" : "r"}:${id}`;
 
+/** « Tout envoyer » (demande de Marc, 5 décembre 2026) : valide d'un toucher tous les mails à confirmer. */
+export const DONNEE_TOUT = "va:mails";
+
 type Update = { callback_query?: { id?: string; data?: string; from?: { id?: number | string }; message?: { message_id?: number; chat?: { id?: number | string } } } };
 
 export function lireClic(u: Update, { marcId, groupeId }: { marcId: string; groupeId: string }): Clic {
@@ -44,6 +47,7 @@ export function lireClic(u: Update, { marcId, groupeId }: { marcId: string; grou
   if (!marcId || String(c.from?.id ?? "") !== String(marcId)) return { ok: false, raison: "inconnu", callbackId };
   const chat = c.message?.chat?.id;
   if (!groupeId || String(chat ?? "") !== String(groupeId)) return { ok: false, raison: "autre_groupe", callbackId };
+  if (String(c.data ?? "") === DONNEE_TOUT) return { ok: true, valider: true, action: "", tout: true, callbackId, chatId: Number(chat), messageId: Number(c.message?.message_id) };
   const m = /^([vr]):(.+)$/.exec(String(c.data ?? ""));
   if (!m || !UUID.test(m[2])) return { ok: false, raison: "donnee", callbackId };
   return { ok: true, valider: m[1] === "v", action: m[2].toLowerCase(), callbackId, chatId: Number(chat), messageId: Number(c.message?.message_id) };
@@ -82,7 +86,7 @@ export const REFUS_CLIC: Record<string, string> = {
 const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** Le message posté dans le groupe : la proposition telle que le serveur l'a écrite (HTML de Telegram). */
-export function messageProposition(a: { id: string; type: string; cible?: string | null; contexte?: string | null; contenu?: string | null }): { text: string; boutons: { text: string; callback_data: string }[][] } {
+export function messageProposition(a: { id: string; type: string; cible?: string | null; contexte?: string | null; contenu?: string | null }, enAttente = 0): { text: string; boutons: { text: string; callback_data: string }[][] } {
   const titre = a.type === "brouillon_mail" ? "Mail à confirmer" : "Action à confirmer";
   const max = 3300; // Telegram : 4 096 caractères par message, balises comprises
   const contenu = String(a.contenu ?? "").trim();
@@ -92,7 +96,18 @@ export function messageProposition(a: { id: string; type: string; cible?: string
     a.contexte ? `<i>${esc(String(a.contexte).slice(0, 400))}</i>` : "",
     corps ? `<blockquote expandable>${esc(corps)}</blockquote>` : "",
   ].filter(Boolean).join("\n\n");
-  return { text, boutons: [[{ text: "Confirmer", callback_data: donneeBouton(true, a.id) }, { text: "Refuser", callback_data: donneeBouton(false, a.id) }]] };
+  const boutons = [[{ text: "Confirmer", callback_data: donneeBouton(true, a.id) }, { text: "Refuser", callback_data: donneeBouton(false, a.id) }]];
+  // Plusieurs mails à confirmer (celui ci compris) : un bouton pour tous les envoyer d'un toucher.
+  if (a.type === "brouillon_mail" && enAttente >= 2) boutons.push([{ text: `Tout envoyer (${enAttente} mails)`, callback_data: DONNEE_TOUT }]);
+  return { text, boutons };
+}
+
+/** La bulle après « Tout envoyer ». */
+export function texteTout(valides: number, refus: number): string {
+  if (!valides && !refus) return "Plus aucun mail à confirmer.";
+  const v = valides ? `${valides} mail${valides > 1 ? "s" : ""} validé${valides > 1 ? "s" : ""}, Alfred ${valides > 1 ? "les " : "l'"}envoie dans la minute.` : "";
+  const r = refus ? ` ${refus} à revoir dans la page Agents.` : "";
+  return `${v}${r}`.trim();
 }
 
 /** Le même message après le clic : sans boutons, avec la décision en tête. */

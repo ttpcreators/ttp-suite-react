@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alerteHtml, demandeId, donneeBouton, lireClic, memeSecret, messageApres, messageProposition, texteResultat } from "./validationTelegram.ts";
+import { DONNEE_TOUT, alerteHtml, demandeId, donneeBouton, lireClic, memeSecret, messageApres, messageProposition, texteResultat, texteTout } from "./validationTelegram.ts";
 
 const ID = "0a263cc9-6bb4-4c8c-9a10-bc2b4bd16af4";
 const cfg = { marcId: "42", groupeId: "-1001" };
@@ -66,6 +66,25 @@ describe("textes", () => {
     expect(m.boutons[0].map((b) => b.text)).toEqual(["Confirmer", "Refuser"]);
     expect(m.text).not.toMatch(/[✉️⚙️✅❌]/u);
     expect(messageApres("X", { ok: false })).toBeNull();
+  });
+});
+
+describe("Tout envoyer", () => {
+  const clic = (data: string, from = "42") => ({ callback_query: { id: "c1", data, from: { id: from }, message: { message_id: 7, chat: { id: "-1001" } } } });
+  it("seulement par Marc dans le groupe", () => {
+    expect(lireClic(clic(DONNEE_TOUT), cfg)).toMatchObject({ ok: true, tout: true, valider: true });
+    expect(lireClic(clic(DONNEE_TOUT, "99"), cfg)).toMatchObject({ ok: false, raison: "inconnu" });
+  });
+  it("le bouton n'apparaît qu'à partir de deux mails à confirmer", () => {
+    const a = { id: ID, type: "brouillon_mail", cible: "Nova", contenu: "Bonjour" };
+    expect(messageProposition(a, 1).boutons).toHaveLength(1);
+    expect(messageProposition(a, 3).boutons[1]).toEqual([{ text: "Tout envoyer (3 mails)", callback_data: DONNEE_TOUT }]);
+    expect(messageProposition({ ...a, type: "alerte" }, 3).boutons).toHaveLength(1);
+  });
+  it("la bulle", () => {
+    expect(texteTout(3, 0)).toBe("3 mails validés, Alfred les envoie dans la minute.");
+    expect(texteTout(1, 1)).toBe("1 mail validé, Alfred l'envoie dans la minute. 1 à revoir dans la page Agents.");
+    expect(texteTout(0, 0)).toBe("Plus aucun mail à confirmer.");
   });
 });
 

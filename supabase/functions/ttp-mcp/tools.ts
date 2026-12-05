@@ -3543,8 +3543,16 @@ const proposerAction: Tool = {
     // groupe Telegram de validation, telle que le serveur l'a écrite, avec ✅ Confirmer et ❌ Refuser
     // (bot « TTP Validation », _shared/validationBot.ts). Sans les secrets : la page Agents seule.
     const compteValidation = Deno.env.get("VALIDATION_COMPTE_ID") ?? "";
-    const telegram = ctx.agent && !!compteValidation && ctx.userId === compteValidation && !!outil && !!(data as Json)?.id
-      ? await posterProposition({ id: String((data as Json).id), type, cible, contexte, contenu }).catch(() => false)
+    const versTelegram = ctx.agent && !!compteValidation && ctx.userId === compteValidation && !!outil && !!(data as Json)?.id;
+    // Les mails encore à confirmer de cette connexion (celui ci compris) : à partir de deux, le
+    // message porte « Tout envoyer » (demande de Marc, 5 décembre 2026).
+    const enAttente = versTelegram && type === "brouillon_mail" && ctx.grantId
+      ? ((await sb.schema("agent").from("actions").select("id", { count: "exact", head: true })
+        .eq("statut", "a_valider").eq("type", "brouillon_mail").eq("grant_id", ctx.grantId)
+        .gte("cree_le", new Date(Date.now() - 7 * 86400000).toISOString())).count ?? 0)
+      : 0;
+    const telegram = versTelegram
+      ? await posterProposition({ id: String((data as Json).id), type, cible, contexte, contenu }, enAttente).catch(() => false)
       : false;
     if (telegram) return ok(`Déposé [proposition ${(data as Json)?.id}] et posté dans le groupe Telegram : Marc le confirme d'un toucher sous le message de TTP Validation. Ne lui renvoie ni le mail ni un bouton Envoyer : une ligne suffit (« Mail ${cible ? String(cible).slice(0, 60) : ""} prêt : à confirmer juste au-dessus »). Sa validation t'arrive comme une nouvelle de l'app : ${outilBrouillon ? "envoie alors le brouillon sans le modifier (envoyer_brouillon)" : "rappelle alors l'outil avec exactement les mêmes arguments, une seule fois"}.`);
     return ok(`Déposé dans « À valider » (${outilBrouillon ? `brouillon ${outilBrouillon.arguments.brouillon}` : outil ? `appel ${outil.nom}` : type === "alerte" && lien?.includes("avancer=1") ? "avancer_collab" : type}${cible ? ` pour ${cible.slice(0, 120)}` : ""}) [proposition ${(data as Json)?.id}]. Marc le verra dans l'app, section Agents, et dans la liste de 17 h.${outilBrouillon ? " La page Agents montre le brouillon tel que le serveur l'a lu. Après la validation, envoie-le sans le modifier (une modification demande une nouvelle proposition)." : outil ? " Après sa validation, rappelle l'outil avec exactement les mêmes arguments, une seule fois." : ""}${ag ? "" : ` Agent « ${str(a.agent, 80)} » inconnu (voir mes_agents) : proposition rangée sans agent.`}`);

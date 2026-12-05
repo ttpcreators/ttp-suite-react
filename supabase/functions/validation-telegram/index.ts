@@ -11,7 +11,7 @@
 // Règles : _shared/validationTelegram.ts. Rien d'autre n'est possible par ce bot.
 // ============================================================================
 import { getServiceClient } from "../_shared/google.ts";
-import { REFUS_CLIC, demandeId, lireClic, memeSecret, messageApres, texteResultat } from "../_shared/validationTelegram.ts";
+import { REFUS_CLIC, demandeId, lireClic, memeSecret, messageApres, texteResultat, texteTout } from "../_shared/validationTelegram.ts";
 import { apiValidation, groupeValidation, viderAlertes } from "../_shared/validationBot.ts";
 
 const SECRET = Deno.env.get("VALIDATION_WEBHOOK_SECRET") ?? "";
@@ -51,6 +51,25 @@ Deno.serve(async (req: Request) => {
   }
 
   const debut = Date.now();
+  // « Tout envoyer » : chaque mail encore à confirmer (moins de 7 jours) passe par la même fonction
+  // de la base que Confirmer, un par un : elle refait tous ses contrôles pour chacun.
+  if (c.tout) {
+    const sb = getServiceClient();
+    const { data: liste } = await sb.schema("agent").from("actions").select("id")
+      .eq("statut", "a_valider").eq("type", "brouillon_mail").not("grant_id", "is", null)
+      .gte("cree_le", new Date(Date.now() - 7 * 86400000).toISOString()).order("cree_le").limit(30);
+    let valides = 0, refus = 0;
+    for (const a of (liste ?? []) as { id: string }[]) {
+      const { data: r } = await sb.schema("agent").rpc("valider_par_telegram", { p_action: a.id, p_valider: true, p_compte: COMPTE });
+      if ((r as { ok?: boolean } | null)?.ok) valides++;
+      else refus++;
+    }
+    await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: texteTout(valides, refus) });
+    const avantTout = String(u.callback_query?.message?.text ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    await apiValidation("editMessageText", { chat_id: c.chatId, message_id: c.messageId, text: `✅ <b>${valides} mail${valides > 1 ? "s" : ""} validé${valides > 1 ? "s" : ""}</b>\n\n${avantTout}`.slice(0, 4000), parse_mode: "HTML", disable_web_page_preview: true });
+    console.log(`validation-telegram : tout envoyer, ${valides} validés, ${refus} refusés, en ${Date.now() - debut} ms`);
+    return fini();
+  }
   const { data, error } = await getServiceClient().schema("agent").rpc("valider_par_telegram", { p_action: c.action, p_valider: c.valider, p_compte: COMPTE });
   const r = error ? null : (data as { ok?: boolean; statut?: string; raison?: string } | null);
   if (error) console.error(`validation-telegram : ${error.message.slice(0, 160)}`);
