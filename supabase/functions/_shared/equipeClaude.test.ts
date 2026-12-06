@@ -69,3 +69,32 @@ describe("pas deux mails différents à la même personne dans la journée", () 
     expect(doublonSoiMeme([l({ a: "autre@exemple.fr", objet: "x" })], ["collab@exemple.fr"], "", "y")).toBeNull();
   });
 });
+
+import { OUTILS_MAILS } from "./equipeClaude.ts";
+import { envoiHorsConnecteur } from "./alfredPont.ts";
+
+describe("envois hors connecteur notés par alfred-pont (lot 4)", () => {
+  // La ligne telle qu'alfred-pont l'écrit : mêmes clés que le connecteur, JSON des arguments.
+  const ligne = (v: object, qui = "Alfred") => {
+    const e = envoiHorsConnecteur(v)!;
+    return { tool: e.tool, summary: JSON.stringify(e.args), at: "2026-12-06T09:00:00Z", qui };
+  };
+  it("comptent pour l'équipe et se lisent en une ligne", () => {
+    expect(OUTILS_EQUIPE).toContain("envoi_whatsapp");
+    expect(OUTILS_EQUIPE).toContain("brouillon_spark");
+    const wa = ligne({ canal: "whatsapp", nom: "Léa Exemple" });
+    expect(ligneActionEquipe(wa.tool, wa.summary)).toBe("WhatsApp envoyé à Léa Exemple");
+    const sp = ligne({ canal: "spark", boite: "nova.pro@exemple.fr", a: "paul@marque.fr", objet: "Tournage du 12" });
+    expect(ligneActionEquipe(sp.tool, sp.summary)).toBe("brouillon Spark (nova.pro@exemple.fr) à paul@marque.fr · « Tournage du 12 »");
+    const rep = ligne({ canal: "spark", boite: "nova.pro@exemple.fr", reponse_a: "998" });
+    expect(ligneActionEquipe(rep.tool, rep.summary)).toBe("brouillon Spark (nova.pro@exemple.fr) en réponse à un mail");
+  });
+  it("un brouillon Spark bloque un mail de l'équipe au même destinataire", () => {
+    expect(OUTILS_MAILS).toContain("brouillon_spark");
+    const sp = ligne({ canal: "spark", boite: "nova.pro@exemple.fr", a: "Paul@Marque.fr", objet: "Tournage" });
+    expect(doublonEquipe([sp], ["paul@marque.fr"], "")?.qui).toBe("Alfred");
+    expect(doublonEquipe([sp], ["autre@marque.fr"], "")).toBeNull();
+    // Une réponse Spark n'a pas de fil Gmail : elle ne bloque pas une réponse dans un fil.
+    expect(doublonEquipe([sp], ["paul@marque.fr"], "fil123")).toBeNull();
+  });
+});

@@ -11,7 +11,17 @@ export const OUTILS_EQUIPE = [
   "noter_echange_contact", "ne_plus_contacter", "creer_tache", "cocher_tache", "creer_element", "modifier_element",
   "sequence_contact", "proposer_action", "ajouter_au_scouting", "changer_statut_scouting", "noter_contact_createur",
   "creer_evenement",
+  // Envois faits hors du connecteur, notés par alfred-pont (lot 4, 6 décembre 2026) : un WhatsApp
+  // parti par le pont de l'iMac, un brouillon fait par spark.mjs dans une boîte.
+  "envoi_whatsapp", "brouillon_spark",
 ] as const;
+
+/**
+ * Les lignes de mcp_log qui comptent comme un mail préparé ou envoyé à quelqu'un (anti-doublon
+ * d'équipe) : celles du connecteur, et les brouillons faits dans Spark (même format : « a »,
+ * « boite », « objet » ; une réponse Spark porte « reponse_spark », jamais « fil »).
+ */
+export const OUTILS_MAILS = ["creer_brouillon_mail", "envoyer_mail", "brouillon_spark"] as const;
 
 const court = (v: unknown, n = 70) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
@@ -42,7 +52,7 @@ export function ligneActionEquipe(tool: string, summary: string | null | undefin
   } catch {
     // résumé coupé à la longueur maximale : on garde ce qu'on peut lire
     const m = (k: string) => new RegExp(`"${k}"\\s*:\\s*"([^"]*)`).exec(brut)?.[1];
-    const cles = ["a", "boite", "objet", "nom", "marque", "texte", "message", "lot", "action", "email", "domaine", "raison", "profil", "canal"];
+    const cles = ["a", "boite", "objet", "nom", "marque", "texte", "message", "lot", "action", "email", "domaine", "raison", "profil", "canal", "par", "reponse_spark"];
     a = Object.fromEntries(cles.map((k) => [k, m(k)]));
   }
   const qui = court(a.a ?? a.email ?? a.contact ?? a.nom ?? a.marque, 60);
@@ -84,6 +94,10 @@ export function ligneActionEquipe(tool: string, summary: string | null | undefin
       return `tâche créée : ${court(a.texte ?? a.titre ?? a.text, 80)}`;
     case "cocher_tache":
       return "tâche cochée";
+    case "envoi_whatsapp":
+      return `WhatsApp envoyé${a.nom ? ` à ${court(a.nom, 60)}` : ""}${a.par === "Marc depuis WhatsApp" ? " (par Marc)" : ""}`;
+    case "brouillon_spark":
+      return `brouillon Spark${a.boite ? ` (${court(a.boite, 40)})` : ""}${qui ? ` à ${qui}` : a.reponse_spark ? " en réponse à un mail" : ""}${a.objet ? ` · « ${court(a.objet, 60)} »` : ""}`;
     default:
       return `${tool.replace(/_/g, " ")}${qui ? ` · ${qui}` : ""}`;
   }

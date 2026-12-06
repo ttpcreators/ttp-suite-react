@@ -16,6 +16,8 @@
 //   node telegram.mjs ecoute               écoute en continu et lance alfred.sh --reponse dès que Marc écrit
 //   node telegram.mjs telecharger <lien>   télécharge et découpe une vidéo (WeTransfer, SwissTransfer, Drive, Dropbox)
 //   node telegram.mjs rappels              envoie les rappels arrivés à échéance (etat/rappels.md)
+//   node telegram.mjs noter-envoi '<json>' note dans l'app un envoi fait hors du connecteur (WhatsApp du
+//                                          pont, brouillon Spark), pour l'anti-doublon d'équipe ; jamais bloquant
 //   node telegram.mjs raccourcis           met les raccourcis des créateurs (etat/raccourcis.txt) dans le menu « / »
 //   node telegram.mjs clavier [--forcer]   envoie les boutons fixes du bas de l'écran (une fois par version)
 //   node telegram.mjs deposer <etat/…>     dépose un fichier de l'iMac dans l'app, pour le joindre à un mail
@@ -913,6 +915,75 @@ export function dueReminders(text, now = new Date()) {
     return line.replace("[ ]", "[x]");
   });
   return { due, text: lines.join("\n") };
+}
+
+/** « 2026-12-08 », 15 h 00 à Paris → date ISO (UTC), heure d'été comprise. */
+export function parisVersIso(jour, h = 9, m = 0) {
+  const [y, mo, d] = String(jour).split("-").map(Number);
+  const decalage = (t) => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+    return Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute)) - Math.floor(t / 60_000) * 60_000;
+  };
+  const naif = Date.UTC(y, mo - 1, d, h, m);
+  if (!Number.isFinite(naif)) return null;
+  return new Date(naif - decalage(naif - decalage(naif))).toISOString();
+}
+
+/**
+ * Les rappels et délégations en cours, pour la page Agents de l'app (lot 4 de
+ * docs/DONNEES-ET-ALFRED.md, 6 décembre 2026) : Gianni voit ce qui est délégué.
+ *   rappels : les lignes « - [ ] AAAA-MM-JJ HH:MM · … » pas encore parties (« - [x] » : déjà envoyées) ;
+ *   délégations : « - jusqu'au AAAA-MM-JJ · mission · envoi autorisé » (finies : retirées) ou
+ *   « - permanent · … ». 100 lignes au plus.
+ */
+export function etatRappels(rappelsTxt, delegationsTxt, now = new Date()) {
+  const aujourdhui = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" }).format(now);
+  const out = [];
+  for (const line of String(rappelsTxt ?? "").split("\n")) {
+    const m = /^\s*-\s*\[ \]\s*(\d{4}-\d{2}-\d{2})(?:\s+(\d{1,2}):(\d{2}))?\s*[·:-]?\s*(.+)$/.exec(line);
+    if (!m || !m[4].trim()) continue;
+    const h = Number(m[2] ?? 9), mi = Number(m[3] ?? 0);
+    out.push({ genre: "rappel", quand: `${m[1]}${m[2] ? ` ${String(h).padStart(2, "0")}:${m[3]}` : ""}`, echeance: parisVersIso(m[1], h, mi), texte: m[4].trim(), envoi_autorise: false });
+  }
+  for (const line of String(delegationsTxt ?? "").split("\n")) {
+    const l = /^\s*-\s+(.+)$/.exec(line)?.[1]?.trim();
+    if (!l) continue;
+    const parts = l.split(/\s+·\s+/).map((x) => x.trim()).filter(Boolean);
+    let quand = null;
+    const fin = /^jusqu'au\s+(\d{4}-\d{2}-\d{2})$/i.exec(parts[0] ?? "");
+    if (fin) {
+      if (fin[1] < aujourdhui) continue;
+      quand = `jusqu'au ${fin[1]}`;
+      parts.shift();
+    } else if (/^permanent$/i.test(parts[0] ?? "")) {
+      quand = "permanent";
+      parts.shift();
+    }
+    const envoi = /^envoi autorisé$/i.test(parts.at(-1) ?? "");
+    if (envoi || /^sans envoi$/i.test(parts.at(-1) ?? "")) parts.pop();
+    const texte = parts.join(" · ");
+    if (texte) out.push({ genre: "delegation", quand, echeance: null, texte, envoi_autorise: envoi });
+  }
+  return out.slice(0, 100);
+}
+
+/**
+ * Envoie les rappels et délégations à l'app (alfred-pont, action « rappels ») quand ils ont changé
+ * depuis le dernier envoi réussi (etat/rappels-app.json). Table pas encore créée côté app : rien
+ * n'est gardé, il réessaie au passage suivant ; jamais d'erreur pour le passage.
+ */
+async function envoyerEtatRappels(env, here) {
+  try {
+    const lire = (f) => (existsSync(join(here, f)) ? readFileSync(join(here, f), "utf8") : "");
+    const rappels = etatRappels(lire("etat/rappels.md"), lire("etat/delegations.md"));
+    const texte = JSON.stringify(rappels);
+    const fichier = join(here, "etat/rappels-app.json");
+    if (existsSync(fichier) && readFileSync(fichier, "utf8") === texte) return;
+    const r = await pont(env, { action: "rappels", rappels });
+    if (r?.ok) writeFileSync(fichier, texte);
+  } catch {
+    // l'app attendra le passage suivant
+  }
 }
 
 const stamp = (d = new Date()) =>
@@ -1836,6 +1907,21 @@ async function main() {
   }
 
   const env = readEnv(join(here, "config.env"));
+
+  // Un envoi fait hors du connecteur (whatsapp.mjs, spark.mjs) noté dans l'app (mcp_log, par le
+  // pont) pour que l'anti-doublon d'équipe le voie (lot 4). Jamais bloquant : un raté se tait.
+  if (mode === "noter-envoi") {
+    let info = null;
+    try {
+      info = JSON.parse(String(arg ?? ""));
+    } catch {
+      info = null;
+    }
+    if (!info || typeof info !== "object") return console.log("noter-envoi : JSON illisible.");
+    const r = await pont(env, { ...info, action: "noter_envoi" }, { attente: 15_000 });
+    return console.log(r?.ok ? "Envoi noté dans l'app." : "Envoi pas noté dans l'app (pont injoignable ou pas encore à jour).");
+  }
+
   const token = env.ALFRED_BOT_TOKEN;
   // Marc (son identifiant personnel) et la discussion où Alfred parle : le groupe à trois s'il est
   // réglé (ALFRED_GROUPE_ID), sinon la discussion privée avec Marc.
@@ -1972,6 +2058,8 @@ async function main() {
   // Fin d'un passage (alfred.sh) : l'app affiche « dernier passage : point du soir à 17 h 02 ».
   if (mode === "passage") {
     await pont(env, { action: "passage", passage: String(arg ?? "") });
+    // Rappels et délégations visibles dans la page Agents (lot 4), envoyés quand ils changent.
+    await envoyerEtatRappels(env, here);
     return;
   }
 
@@ -1999,7 +2087,10 @@ async function main() {
       await send(token, chatId, { text: `Rappel : ${r}`, md: false });
       appendFileSync(fil, `\n### ${stamp()} · Alfred\nRappel : ${r}\n`);
     }
-    if (due.length) writeFileSync(file, text);
+    if (due.length) {
+      writeFileSync(file, text);
+      await envoyerEtatRappels(env, here);
+    }
     console.log(due.length);
     return;
   }
