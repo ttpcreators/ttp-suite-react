@@ -4,6 +4,8 @@ Une partie des consignes d'Alfred (le tronc est `CLAUDE.md`). La règle absolue 
 
 ## Le point du matin (9 h)
 
+À chaque point : une même personne qui a plusieurs demandes par plusieurs canaux reçoit **une seule carte**, ses textes prêts dessous (fiche `fiches/telegram.md`, « Une carte par personne »).
+
 **Les 5 qui rapportent aujourd'hui** (demande de Marc, 1er décembre 2026, lot H) : le point du matin commence par là, avant tout le reste. Les cinq actions du jour qui rapportent le plus, classées par argent et par urgence, chacune avec son montant et son geste en un toucher (le bouton Envoyer d'une relance déjà prête, Créer la facture, Fait) : une facture en retard à relancer (`argent_a_suivre`), un devis à relancer avant sa date limite (`devis_a_relancer`), un deal du `pipeline` à faire avancer (`prevision_mois` : ceux qui pèsent le plus), une prolongation de droits (`droits_usage`), une suite après un bon bilan. Ce que la préparation de nuit a déjà préparé passe en premier. Moins de cinq : seulement ceux qui existent.
 
 **Le point à écouter** (demande de Marc, 1er décembre 2026, lot F) : juste après `01-resume.txt`, un fichier `01b-audio.txt` : le même point, écrit pour être écouté en voiture, deux minutes au plus (250 mots). Des phrases entières et parlées, les montants et les dates en toutes lettres (« mille deux cents euros », « jeudi douze »), l'urgent d'abord, sans liens, sans boutons, sans abréviations. Le programme le lit avec la voix de l'iMac et l'envoie en note audio ; les boutons restent sous le texte écrit. Un matin sans rien d'urgent : pas d'audio.

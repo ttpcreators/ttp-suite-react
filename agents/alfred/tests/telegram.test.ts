@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence } from "../telegram.mjs";
+import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, teteCarte, citeCarte } from "../telegram.mjs";
 
 describe("Alfred : messages Telegram", () => {
   it("échappe le MarkdownV2 hors et dans un bloc de code", () => {
@@ -766,5 +766,33 @@ describe("les consignes de Modifier deviennent des leçons (histoire 2)", () => 
     const texte = consignesModifierMail("Nova", "  jamais de « je me permets »  ");
     expect(texte).toBe(`Modifier le mail Nova (bouton « Modifier ») : jamais de « je me permets »\n${PHRASE_LECON}`);
     expect(consignesModifierMail("", "plus court")).toContain("le mail ce contact");
+  });
+});
+
+describe("Histoire 4 : une seule carte par personne", () => {
+  it("reconnaît la carte d'une personne par son numéro de tête", () => {
+    expect(teteCarte("07-carte.txt")).toBe("07");
+    expect(teteCarte("12-carte.txt")).toBe("12");
+    expect(teteCarte("07a-whatsapp.txt")).toBeNull();
+    expect(teteCarte("07-mail.txt")).toBeNull();
+    expect(teteCarte("carte.txt")).toBeNull();
+  });
+  it("07a et 07b partent en réponse à la carte 07, rien d'autre", () => {
+    const carte = { tete: "07", id: 555 };
+    expect(citeCarte("07a-whatsapp.txt", carte)).toBe(555);
+    expect(citeCarte("07b-copier.txt", carte)).toBe(555);
+    expect(citeCarte("07c-devis.pdf", carte)).toBe(555);
+    expect(citeCarte("08-whatsapp.txt", carte)).toBeNull();
+    expect(citeCarte("07-whatsapp.txt", carte)).toBeNull();
+    expect(citeCarte("070a-whatsapp.txt", carte)).toBeNull();
+    expect(citeCarte("07a-whatsapp.txt", null)).toBeNull();
+    expect(citeCarte("07a-whatsapp.txt", { tete: "07", id: null })).toBeNull();
+  });
+  it("l'ordre des noms met la carte avant ses textes", () => {
+    expect(["07b-copier.txt", "07a-whatsapp.txt", "07-carte.txt", "06-texte.txt"].sort()).toEqual(["06-texte.txt", "07-carte.txt", "07a-whatsapp.txt", "07b-copier.txt"]);
+  });
+  it("les textes sous la carte gardent leurs propres boutons", () => {
+    const wa = messagesFor("07a-whatsapp.txt", "Pour : Léa\nSalut, c'est calé pour jeudi.", { waEnvoi: "abcd1234" });
+    expect(wa.at(-1).boutons?.flat().length).toBeGreaterThan(0);
   });
 });
