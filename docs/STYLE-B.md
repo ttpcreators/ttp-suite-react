@@ -58,7 +58,7 @@ Chaque page passe par une capture téléphone et ordinateur montrée à Marc, pu
 | Facturation | `src/views/Facturation.tsx` | ✅ en ligne (cartes de chiffres et de marge, commission en noir, tableau sans cadre) |
 | Roster | `src/views/Roster.tsx` | ✅ en ligne (carte de chiffres sans filets) |
 | Espace créateurs | `src/views/CreatorSpace.tsx` et onglets | ✅ en ligne (cartes blanches sans bordure ni ombre, chiffres fins, « Ta prochaine étape » en noir, avancement et icônes en noir) |
-| Les autres pages | `src/views/*` | ⏳ |
+| Les autres pages | `src/views/*` | ✅ en ligne (PR 401 : bandeaux à filets remplacés par une carte blanche, cartes sans bordure ni ombre, décor bleu en noir ; tuiles de Comparaison des Stats en gris) |
 
 Changement d'usage à connaître : sur Aujourd'hui, la fiche de détail ne s'ouvre plus d'office
 (décembre 2026) ; on clique une ligne pour l'ouvrir, et la colonne de droite montre les cartes
