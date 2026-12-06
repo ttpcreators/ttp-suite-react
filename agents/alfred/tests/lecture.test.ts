@@ -75,16 +75,20 @@ function outilsTable(t: string): string[] {
 }
 // Une clé lue par une fonction d'aide du connecteur (`engHistory(st)` lit `engagementHistory`) : le nom
 // de la fonction compte aussi, sur un niveau. Fonction d'aide = déclaration en début de ligne hors des outils.
-const aides: { nom: string; texte: string }[] = sourcesMcp.flatMap((texte) => {
+// Les fonctions d'aide de supabase/functions/_shared comptent aussi (ex. lectureAlfred.ts, appelé par `collabs`).
+const aides: { nom: string; texte: string }[] = [...sourcesMcp, ...tsDe(join(fonctions, "_shared"))].flatMap((texte) => {
   const debuts = [...texte.matchAll(/^(?:export )?(?:async )?(?:const|function) ([A-Za-z_][A-Za-z0-9_]*)\b/gm)];
   return debuts.map((m, i) => ({ nom: m[1], texte: texte.slice(m.index, i + 1 < debuts.length ? debuts[i + 1].index : texte.length) }))
     .filter((a) => !/^ {2}name: "/m.test(a.texte));
 });
 const mot = (n: string) => new RegExp(`\\b${n}\\b`);
+// Le nom d'une clé compte seulement comme accès (`st.notes`, `st["notes"]`, `"notes"`), pas comme mot
+// d'une phrase (« ses notes » dans une description) ; constantes et fonctions d'aide : le mot seul.
+const cle = (n: string) => new RegExp(`(?:\\.|["'\`])${n}\\b`);
 function outilsCle(k: string): string[] {
-  const directs = [k, ...(constantes.get(k) ?? [])];
-  const viaAides = aides.filter((a) => directs.some((n) => mot(n).test(a.texte))).map((a) => a.nom);
-  const noms = [...directs, ...viaAides].map(mot);
+  const directs = [cle(k), ...(constantes.get(k) ?? []).map(mot)];
+  const viaAides = aides.filter((a) => directs.some((re) => re.test(a.texte))).map((a) => a.nom);
+  const noms = [...directs, ...viaAides.map(mot)];
   return lecture.filter((b) => noms.some((re) => re.test(b.texte))).map((b) => b.nom);
 }
 

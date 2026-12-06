@@ -22,8 +22,6 @@ Format (lu par le test, une ligne par nom) : `` | `nom` | table ou clé | catég
 
 | Nom | Genre | Catégorie | Raison |
 |---|---|---|---|
-| `messages` | table | lot 5 | Messagerie agence et créateur : ajoutée à dossier_createur par le lot 5, en cours. |
-| `creator_mail_notes` | table | lot 5 | Notes « Écrire à mon manager » des créateurs : ajoutées à dossier_createur par le lot 5, en cours. |
 | `creator_mail_threads` | table | à décider | Statut des fils de mails des créateurs (à traiter, fait) : pas encore d'outil. |
 | `creator_mail_status_log` | table | technique | Journal des changements de statut des fils de mails des créateurs, pour l'historique de l'app. |
 | `ig_profile_history` | table | à décider | Historique des chiffres Instagram des profils suivis par les radars : pas encore d'outil. |
@@ -43,15 +41,6 @@ Format (lu par le test, une ligne par nom) : `` | `nom` | table ou clé | catég
 
 | Nom | Genre | Catégorie | Raison |
 |---|---|---|---|
-| `collabApporteur` | clé | lot 5 | Apporteur d'une collab : ajouté à l'outil collabs par le lot 5, en cours. |
-| `collabDealOrigin` | clé | lot 5 | Origine du deal d'une collab : ajoutée à l'outil collabs par le lot 5, en cours. |
-| `collabConformite` | clé | lot 5 | Conformité d'une collab : ajoutée à l'outil collabs par le lot 5, en cours. |
-| `creatorProfiles` | clé | lot 5 | Profil éditorial des créateurs : ajouté à dossier_createur par le lot 5, en cours. |
-| `creatorMonthly` | clé | lot 5 | Suivi mensuel des créateurs : ajouté à dossier_createur par le lot 5, en cours. |
-| `creatorJournal` | clé | lot 5 | Journal des créateurs : ajouté à dossier_createur par le lot 5, en cours. |
-| `prospectPerte` | clé | lot 5 | Raison de la perte d'un prospect : ajoutée à l'outil pipeline par le lot 5, en cours. |
-| `prospectRelais` | clé | lot 5 | Relais d'un prospect : ajouté à l'outil pipeline par le lot 5, en cours. |
-| `invoiceReminders` | clé | lot 5 | Relances de factures déjà faites : ajoutées à l'outil factures par le lot 5, en cours. |
 | `credVault` | clé | secret | Coffre des mots de passe, jamais lu par Claude (blockedSetting, _shared/mcpAdmin.ts). |
 | `accessAccounts` | clé | secret | Comptes d'accès de l'équipe et des créateurs (page Accès, fondateurs). |
 | `invoiceBankAccounts` | clé | secret | Coordonnées bancaires des factures, jamais lues par Claude (blockedSetting). |
