@@ -202,6 +202,8 @@ Marc (puis la ligne ⏳ du tableau `supabase/sql/README.md`).
 
 ### Lot 2 : remettre Alfred d'accord avec le verrou (petit)
 
+Fait le 6 déc. 2026 (branche `lot2-alfred-verrou`) : SQL `2026-12-06-lecon-validee-dans-l-app.sql` et `ttp-mcp` à appliquer.
+
 5. Aligner `valides_app` sur `OUTILS_A_VALIDER`, et remplacer le test par un test d'**égalité**.
 6. Une leçon validée dans l'app est enregistrée directement, sans deuxième confirmation (**fonction**).
 7. Corriger les consignes d'Alfred (`CLAUDE.md:54,158,182`, `fiches/whatsapp.md`) : un fait
