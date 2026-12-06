@@ -35,9 +35,9 @@
 
 ## Histoire 4 : une seule carte par personne (P4), PR « Alfred : une carte par personne »
 
-- [ ] T401 Test : `07-carte.txt` puis `07a-whatsapp.txt` et `07b-copier.txt`. Les fichiers `07a` et `07b` partent en réponse au message de la carte, avec leurs propres boutons (`telegram.test.ts`).
-- [ ] T402 `telegram.mjs` : envoyer les fichiers qui suivent une carte en réponse à elle (garder le `message_id` de la carte pendant le dépôt).
-- [ ] T403 [P] `fiches/telegram.md` : nouvelle section « Une carte par personne » (quand regrouper, le format, en cas de doute on ne regroupe pas, les mails restent dans TTP Validation). Un renvoi dans `fiches/points.md`, et la section ajoutée à la liste des fiches du tronc si la place le permet (moins de 40 000 caractères), sinon seulement dans la fiche.
+- [x] T401 Test : `07-carte.txt` puis `07a-whatsapp.txt` et `07b-copier.txt`. Les fichiers `07a` et `07b` partent en réponse au message de la carte, avec leurs propres boutons (`telegram.test.ts`).
+- [x] T402 `telegram.mjs` : envoyer les fichiers qui suivent une carte en réponse à elle (garder le `message_id` de la carte pendant le dépôt).
+- [x] T403 [P] `fiches/telegram.md` : nouvelle section « Une carte par personne » (quand regrouper, le format, en cas de doute on ne regroupe pas, les mails restent dans TTP Validation). Un renvoi dans `fiches/points.md`, et la section ajoutée à la liste des fiches du tronc si la place le permet (moins de 40 000 caractères), sinon seulement dans la fiche.
 - [ ] T404 Vérifier : tests, commit, PR.
 
 ## Histoire 5 : réponses d'attente et « Ne pas répondre » (P1, ajoutée le 5 décembre 2026), PR « Mails : Ne pas répondre et réponses d'attente d'Alfred »

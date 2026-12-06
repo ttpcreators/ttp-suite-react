@@ -497,6 +497,22 @@ export function ajouterCommandes(texte, deja) {
   return { texte: out, nouvelles };
 }
 
+/**
+ * Une carte par personne (histoire 4) : `07-carte.txt` ouvre un groupe, et les fichiers qui
+ * suivent avec le même numéro et une lettre (`07a-whatsapp.txt`, `07b-copier.txt`…) partent en
+ * réponse à la carte, chacun avec ses propres boutons. teteCarte : le numéro d'une carte, sinon null.
+ */
+export function teteCarte(name) {
+  const m = /^(\d+)-carte\.txt$/.exec(String(name ?? ""));
+  return m ? m[1] : null;
+}
+
+/** Le message à citer pour ce fichier : celui de la carte s'il fait partie de son groupe, sinon null. */
+export function citeCarte(name, carte) {
+  if (!carte?.tete || !carte.id) return null;
+  return new RegExp(`^${carte.tete}[a-z]-`).test(String(name ?? "")) ? carte.id : null;
+}
+
 /** « Photo : https://… » en 1re ligne d'une carte (…-carte.txt) : la photo et le texte dessous. */
 export function carteDepuis(texte) {
   const [premiere = "", ...reste] = String(texte ?? "").replace(/\r\n/g, "\n").trim().split("\n");
@@ -1408,8 +1424,11 @@ async function envoyerFichiers({ token, chatId, here, dir, names, fil, supprimer
   const recuPassage = /^etat\/recu(-reponse)?\.txt$/.test(process.env.ALFRED_RECU ?? "") ? join(here, process.env.ALFRED_RECU) : null;
   const muet = !!recuPassage && existsSync(recuPassage) && passageMuet(readFileSync(recuPassage, "utf8"));
   let n = 0;
+  // La dernière carte envoyée (histoire 4) : ses fichiers 07a, 07b… partent en réponse à elle.
+  let carte = null;
   for (const name of names) {
     const chemin = join(dir, name);
+    const sousCarte = citeCarte(name, carte);
     if (muet && retenuEnSilence(name, name.endsWith(".txt") ? readFileSync(chemin, "utf8") : "")) {
       appendFileSync(fil, `\n### ${stamp()} · Alfred\n(réponse retenue : Marc a seulement touché « J'ai envoyé » ou « Ne pas répondre »)\n`);
       rmSync(chemin, { force: true });
@@ -1418,7 +1437,8 @@ async function envoyerFichiers({ token, chatId, here, dir, names, fil, supprimer
     // Le message épinglé « Aujourd'hui », la carte d'un créateur et le graphique ont leur propre envoi.
     if (name.endsWith("-epingle.txt") || name.endsWith("-carte.txt") || name.endsWith("-graphique.json")) {
       try {
-        await envoyerSpecial({ token, chatId, here, chemin, name, fil });
+        const id = await envoyerSpecial({ token, chatId, here, chemin, name, fil });
+        if (teteCarte(name)) carte = { tete: teteCarte(name), id };
         n++;
       } catch (e) {
         console.error(`${new Date().toISOString()} ${name} : ${e.message}`);
@@ -1478,13 +1498,13 @@ async function envoyerFichiers({ token, chatId, here, dir, names, fil, supprimer
           m.file = pdf;
           m.name = m.name.replace(/\.html?$/i, ".pdf");
         }
-        await sendDocument(token, chatId, m.file, nomAffiche(m.name), replyTo);
+        await sendDocument(token, chatId, m.file, nomAffiche(m.name), sousCarte ?? replyTo);
         appendFileSync(fil, `\n### ${stamp()} · Alfred\n(document envoyé : ${nomAffiche(m.name)})\n`);
         // Contrat fabriqué ici : son HTML et son PDF ne restent pas dans le dossier d'envoi.
         if (m.temporaire) for (const f of [m.temporaire, m.file]) rmSync(f, { force: true });
       } else {
         const silence = !doitSonner({ texte: String(m.plain ?? m.text), nom: name, mode, premier: n === 0, sonner });
-        const cite = replyTo ?? (cle && sujets[cle]?.id) ?? null;
+        const cite = sousCarte ?? replyTo ?? (cle && sujets[cle]?.id) ?? null;
         const id = await send(token, chatId, m, cite, { silence });
         if (cle && id) sujets[cle] = { id, at: Date.now() };
         // Le lot ne liste que les textes réellement affichés à Marc (exigence E1).
@@ -1524,14 +1544,15 @@ async function envoyerSpecial({ token, chatId, here, chemin, name, fil }) {
     const { liens, actions, texte } = extraireLiens(corps);
     const boutons = clavier(boutonsLiens(liens), actions).boutons ?? null;
     const html = enHtml(texte);
+    let id = null;
     try {
       if (!photo || html.length > 1000) throw new Error("sans photo");
-      await sendPhoto(token, chatId, photo, { caption: html, boutons, silence: true });
+      id = await sendPhoto(token, chatId, photo, { caption: html, boutons, silence: true });
     } catch {
-      await send(token, chatId, { text: html, html: true, plain: texte, ...(boutons ? { boutons } : {}) }, null, { silence: true });
+      id = await send(token, chatId, { text: html, html: true, plain: texte, ...(boutons ? { boutons } : {}) }, null, { silence: true });
     }
     appendFileSync(fil, `\n### ${stamp()} · Alfred (carte)\n${texte}\n`);
-    return;
+    return id;
   }
   const d = JSON.parse(brut);
   const nb = Math.min(8, Array.isArray(d?.barres) ? d.barres.length : 0);
