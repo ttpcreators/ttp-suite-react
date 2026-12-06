@@ -221,6 +221,16 @@ Marc (puis la ligne ⏳ du tableau `supabase/sql/README.md`).
 
 ### Lot 4 : ce qu'Alfred sait revient dans l'app (moyen)
 
+> **Fait le 6 déc. 2026** (PR « Alfred : lot 4 »). Tous les faits WhatsApp passent par une
+> validation (décision de Marc) : la fiche locale reste un brouillon. Les rappels et délégations
+> arrivent dans la page Agents en fin de passage (table `agent.rappels`) ; « Remis à plus tard »
+> est le statut `reporte` (Alfred le pose avec `ecarter_proposition`, `etat/a-valider.md` reste un
+> repli tant que le SQL n'est pas passé). Les WhatsApp du pont et les brouillons Spark sont notés
+> dans `mcp_log` (`envoi_whatsapp`, `brouillon_spark`) : un brouillon Spark bloque un mail en
+> double ; un WhatsApp se voit dans `journal_agents` mais ne bloque pas un mail (pas d'adresse à
+> comparer). Reste à appliquer : SQL `2026-12-06-alfred-retour-app.sql`, puis `alfred-pont` et
+> `ttp-mcp`.
+
 11. **Fiches WhatsApp** : les faits utiles (dates, accords, préférences) deviennent des
     propositions `memoire_createur`, validées en un geste dans la page Agents. Le fichier local
     reste un brouillon de travail.
