@@ -5,6 +5,7 @@
 // POST, Authorization: Bearer ALFRED_PONT_SECRET, corps JSON :
 //   { action: "pouls", commandes?: { texte, maj_le } }
 //       → { evenements, demandes, reglages, commandes, etait_hors_ligne, skills?, skills_version }
+//       (evenements : chaque ligne de agent.evenements, silencieux compris : true = ne réveille pas Alfred)
 //       (skills : les skills faites pour Marc, hors du dépôt public, table agent.skills_privees,
 //        envoyées seulement quand leur version change : body.skills_version)
 //       l'iMac est vu maintenant ; les nouvelles de l'app et les demandes en attente lui
@@ -203,7 +204,10 @@ Deno.serve(async (req: Request) => {
   // Une lecture refusée n'est plus jamais silencieuse (droits manquants découverts le 22/11) :
   // l'erreur part dans la réponse, l'iMac la note et la signale.
   const erreurs: string[] = [];
-  const { data: ev, error: eEv } = await db.from("evenements").select("id, type, cible, detail, lien, auteur, cree_le").is("livre_le", null).order("cree_le").limit(50);
+  // « * » : la colonne silencieux (nouvelle discrète, SQL 2026-12-06-alfred-evenements.sql) part
+  // dès qu'elle existe, sans casser la lecture avant le SQL. L'iMac garde une nouvelle discrète
+  // pour son passage suivant au lieu de se réveiller.
+  const { data: ev, error: eEv } = await db.from("evenements").select("*").is("livre_le", null).order("cree_le").limit(50);
   if (eEv) erreurs.push(`evenements : ${eEv.message}`);
   const evenements = (ev as Record<string, any>[] | null) ?? [];
   if (evenements.length) await db.from("evenements").update({ livre_le: maintenant }).in("id", evenements.map((e) => e.id));

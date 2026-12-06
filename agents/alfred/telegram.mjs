@@ -1683,12 +1683,33 @@ export function ligneEvenement(e) {
     facture_payee: "facture passée en payée",
     valide_dans_app: "validé dans la page Agents",
     action_equipe: "action dans l'app",
+    // Lot 3 (6 déc. 2026, SQL 2026-12-06-alfred-evenements.sql).
+    mail_recu: "nouveau mail",
+    dm_recu: "nouveau DM",
+    proposition_ecartee: "proposition écartée",
+    texte_modifie: "texte modifié avant validation",
+    lecon_confirmee: "leçon confirmée",
+    lecon_supprimee: "leçon supprimée",
+    memoire_supprimee: "info de la mémoire supprimée",
+    geste_marc: "geste de Marc dans l'app",
   }[e.type] ?? e.type;
   // Tout ce qui vient de l'app tient sur UNE ligne : un retour à la ligne dans un nom ou une tâche
   // ne peut pas fabriquer une fausse nouvelle (alfred.sh lit le type en tête de ligne).
   const ligne = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
   const lien = e.lien ? ` · Ouvrir dans l'app : https://app.ttpcreators.pro${String(e.lien).startsWith("/") ? "" : "/"}${ligne(e.lien, 300)}` : "";
   return `[${quand}] ${ligne(quoi, 80)}${e.auteur ? ` par ${ligne(e.auteur, 80)}` : ""}${e.cible ? ` · ${ligne(e.cible, 200)}` : ""}${e.detail ? ` · ${ligne(e.detail, 300)}` : ""}${lien}`;
+}
+
+/**
+ * Une nouvelle discrète (agent.evenements.silencieux : un geste de Marc dans l'app, une leçon, un
+ * mail déjà lu…) ne réveille pas Alfred : elle attend son passage suivant, dans
+ * etat/evenements-discrets.txt (alfred.sh la lui donne). Les autres réveillent l'écoute.
+ */
+export function trierEvenements(evenements) {
+  const reveil = [];
+  const discrets = [];
+  for (const e of Array.isArray(evenements) ? evenements : []) (e?.silencieux === true ? discrets : reveil).push(e);
+  return { reveil, discrets };
 }
 
 /** Une demande écrite dans l'app (« Demander à Alfred »), rangée comme un message de Marc. */
@@ -2305,7 +2326,10 @@ async function main() {
         dernierPouls = Date.now();
         const p = await prendrePouls(env, token, chatId, here, fil).catch(() => ({ demandes: [], evenements: [] }));
         demandes = p.demandes;
-        if (p.evenements.length) appendFileSync(fichierEv, `${p.evenements.map(ligneEvenement).join("\n")}\n`);
+        // Une nouvelle discrète ne lance pas de passage : elle attend le suivant (trierEvenements).
+        const { reveil, discrets } = trierEvenements(p.evenements);
+        if (reveil.length) appendFileSync(fichierEv, `${reveil.map(ligneEvenement).join("\n")}\n`);
+        if (discrets.length) appendFileSync(join(here, "etat/evenements-discrets.txt"), `${discrets.map(ligneEvenement).join("\n")}\n`);
       }
       // Une demande écrite dans l'app : rangée comme un message de Marc (avec qui l'a écrite).
       for (const d of demandes) {

@@ -209,6 +209,16 @@ Marc (puis la ligne ⏳ du tableau `supabase/sql/README.md`).
 
 ### Lot 3 : Alfred apprend tout de suite ce qui change (moyen)
 
+> **Fait le 6 déc. 2026** (PR « Alfred : lot 3 »). Tout passe par des déclencheurs en base
+> (`sql/2026-12-06-alfred-evenements.sql`), sans toucher à `gmail-poll`, `google-webhook` ni
+> `ig-webhook` : le mail se lit dans `email_activity` (seul `gmail-poll` y écrit les mails reçus,
+> déjà dédoublonnés), le DM dans `ig_messages`, l'écart et le texte modifié dans le journal des
+> agents. Une colonne `silencieux` sépare ce qui réveille Alfred de ce qu'il lit au passage
+> suivant (gestes de Marc, leçons, mémoire, mail déjà lu). Pour le point 10, le connecteur envoie
+> l'en-tête `x-ttp-acteur` prévu le 27/11 et jamais branché : `log_agency_activity` le lit. Il
+> n'existait pas de contrainte sur les types d'événements. Reste à appliquer : le SQL, puis
+> `alfred-pont` et `ttp-mcp`.
+
 8. Nouveaux types d'événements dans `agent.evenements` (**SQL**, **fonctions**) :
    - nouveau mail (`gmail-poll` ou `google-webhook`) et nouveau DM (`ig-webhook`) ;
    - proposition écartée ;

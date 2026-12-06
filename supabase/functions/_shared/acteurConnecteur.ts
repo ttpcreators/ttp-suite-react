@@ -10,8 +10,10 @@
 //   x-ttp-acteur: claude:<id du compte>   toute autre connexion
 // Le nom vient d'un libellé explicite de la connexion, jamais de la case « agent autonome » :
 // une connexion d'agent qui n'est pas Alfred (tâches planifiées d'un fondateur) serait sinon
-// signée « Alfred » dans le journal d'activité. Pas encore branché dans ttp-mcp : le libellé
-// de connexion (colonne à créer, réglée dans Paramètres › Connexions Claude) viendra avec.
+// signée « Alfred » dans le journal d'activité. Branché dans ttp-mcp le 6 déc. 2026 (lot 3 de
+// docs/DONNEES-ET-ALFRED.md, callTool : outils qui écrivent) : en attendant un libellé de
+// connexion (colonne à créer, réglée dans Paramètres › Connexions Claude), la connexion
+// « agent autonome » passe le libellé « Alfred », seul agent de l'agence aujourd'hui.
 // La base le lit dans activity_actor() et activity_actor_name() (SQL de la vague 1,
 // 2026-11-27), SEULEMENT pour une requête service_role sans compte connecté : un compte
 // connecté normalement ne peut pas s'en servir pour se faire passer pour l'agence.
