@@ -38,6 +38,7 @@ import { nomAuteur } from "../_shared/auteurEnvoi.ts";
 import { tacheEnDouble, type TacheOuverte } from "../_shared/todoDoublon.ts";
 import { CHAMPS_INTERNE, alerteTache, nomsEcrits, phraseAVoir, phraseInterne, tacheAgenceLue, verdictModification } from "../_shared/tacheDiscrete.ts";
 import { nomsDuRoster } from "../_shared/tacheDiscreteDb.ts";
+import { nomDuRoster } from "../_shared/nomRoster.ts";
 import { couper, str } from "../_shared/texteSur.ts";
 import { triggerSync } from "../_shared/google.ts";
 import { lireLignes, problemeTaux, problemeTotalHt } from "../_shared/lignesFacture.ts";
@@ -52,6 +53,28 @@ export type AdminTool = {
 };
 
 const ok = (text: string): Result => ({ text });
+
+/** Tables où `creator` doit être un nom du roster (le créateur y lit l'élément, ses chiffres s'y rattachent). */
+const TABLES_CREATEUR = new Set(["collabs", "briefs", "gifting", "ideas"]);
+/**
+ * Lot 1 de docs/DONNEES-ET-ALFRED.md : `creator` d'une collab, d'un brief, d'un gifting ou
+ * d'une idée ramené au nom du roster ; un nom provisoire, inconnu ou ambigu est refusé (la
+ * collab « … × À » venait d'un « À choisir » écrit ici). Vide : null, permis. Renvoie le refus.
+ */
+async function createurDuRoster(sb: SupabaseClient, table: string, fields: Json): Promise<string | null> {
+  if (!TABLES_CREATEUR.has(table) || !("creator" in fields)) return null;
+  const brut = typeof fields.creator === "string" ? fields.creator.trim() : "";
+  if (!brut) {
+    fields.creator = null;
+    return null;
+  }
+  const roster = await nomsDuRoster(sb);
+  if (!roster.length) return null; // roster illisible : on ne bloque pas
+  const r = nomDuRoster(brut, roster);
+  if (r && "erreur" in r) return `Créateur refusé : ${r.erreur}`;
+  if (r) fields.creator = r.nom;
+  return null;
+}
 const fail = (text: string): Result => ({ text, isError: true });
 const obj = (v: unknown): Json | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Json) : null);
 const json = (v: unknown) => JSON.stringify(v, null, 1);
@@ -198,6 +221,8 @@ const creerElement: AdminTool = {
     const { ok: fields, refused } = writableFields(t.table, obj(a.champs) ?? {});
     if (!Object.keys(fields).length) return fail("Aucun champ à enregistrer.");
     if (t.table === "events") fields.sync_source = "agence"; // poussé vers Google Agenda
+    const refusCreateur = await createurDuRoster(sb, t.table, fields);
+    if (refusCreateur) return fail(refusCreateur);
     let discrete: ((id?: string) => string) | null = null;
     if (t.table === "todos") {
       const refus = await reglesTache(sb, ctx, fields);
@@ -258,6 +283,8 @@ const modifierElement: AdminTool = {
     }
     const { ok: fields, refused } = writableFields(t.table, obj(a.champs) ?? {});
     if (!Object.keys(fields).length) return fail(`Aucun champ modifiable${refused.length ? ` (refusés : ${refused.join(", ")})` : ""}.`);
+    const refusCreateur = await createurDuRoster(sb, t.table, fields);
+    if (refusCreateur) return fail(refusCreateur);
     if (t.table === "collabs" && "cachet" in fields) {
       const c = verifierCachet(fields.cachet);
       if ("erreur" in c) return fail(c.erreur);

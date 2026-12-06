@@ -43,9 +43,10 @@ describe("sansDoublonAujourdhui", () => {
   const list = controler(
     input({
       collabs: [
-        { id: "c1", brand: "Alpha", creator: null, step: 6, status: "active", cachet: "500 €" },
-        { id: "c2", brand: "Beta", creator: null, step: 7, status: "active", cachet: "500 €" },
+        { id: "c1", brand: "Alpha", creator: "Lea Test", step: 6, status: "active", cachet: "500 €" },
+        { id: "c2", brand: "Beta", creator: "Lea Test", step: 7, status: "active", cachet: "500 €" },
       ],
+      creators: null,
       collabSteps: [
         { collab_id: "c1", step: 6, reached_at: "2026-10-01T10:00:00Z" },
         { collab_id: "c2", step: 6, reached_at: "2026-10-01T10:00:00Z" },

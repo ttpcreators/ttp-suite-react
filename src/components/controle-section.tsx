@@ -31,6 +31,7 @@ const ICON: Record<RegleId, LucideIcon> = {
   etape_reversement: Receipt,
   paiement_avant_publication: Receipt,
   createur_hors_roster: Users,
+  createur_a_choisir: Users,
   prospect_ouvert: Handshake,
   cachet_illisible: Wallet,
   brief_casse: FileText,
