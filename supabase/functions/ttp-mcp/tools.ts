@@ -3602,10 +3602,15 @@ const noterLecon: Tool = {
     const ag = key && key.toLowerCase() !== "tous" ? await findAgent(sb, key) : null;
     // Qui l'écrit (SQL 2026-11-28-verrou-agents) ; une leçon écrite par le connecteur attend sa
     // confirmation dans la page Agents avant d'être présentée « à respecter » (lire_agent).
-    const { error } = await insererAgent(sb, "lecons", { module: str(a.sujet, 60) || null, lecon: str(a.lecon, 1000), agent_id: ag?.id ?? null }, { cree_par: ctx.userId, grant_id: ctx.grantId, confirmee: false });
+    // Lot 2 (6 déc.) : un appel d'agent déjà validé dans la page Agents (proposer_action, validation
+    // consommée par verrou.ts) est enregistré confirmé, sans deuxième confirmation. La base le
+    // revérifie (agent.lecon_origine, SQL 2026-12-06-lecon-validee-dans-l-app) : sans ce SQL, la
+    // leçon reste à confirmer comme avant.
+    const validee = ctx.agent && ctx.appelValide === true;
+    const { error } = await insererAgent(sb, "lecons", { module: str(a.sujet, 60) || null, lecon: str(a.lecon, 1000), agent_id: ag?.id ?? null }, { cree_par: ctx.userId, grant_id: ctx.grantId, confirmee: validee });
     if (error) return fail(`Leçon non enregistrée : ${error.message}`);
     await agentJournal(sb, ag?.id ?? null, "lecon", str(a.lecon, 120));
-    return ok(`Leçon notée${ag ? ` pour ${ag.nom}` : " pour tous les agents"} : « ${str(a.lecon, 200)} ». Elle sera « à respecter » une fois confirmée par un fondateur dans la page Agents (Leçons).${!ag && key && key.toLowerCase() !== "tous" ? ` (Agent « ${key} » inconnu, voir mes_agents.)` : ""}`);
+    return ok(`Leçon notée${ag ? ` pour ${ag.nom}` : " pour tous les agents"} : « ${str(a.lecon, 200)} ». ${validee ? "Validée dans la page Agents : elle est enregistrée confirmée, « à respecter »." : "Elle sera « à respecter » une fois confirmée par un fondateur dans la page Agents (Leçons)."}${!ag && key && key.toLowerCase() !== "tous" ? ` (Agent « ${key} » inconnu, voir mes_agents.)` : ""}`);
   },
 };
 
@@ -4721,7 +4726,8 @@ export async function callTool(sb: SupabaseClient, ctx: Ctx, name: string, args:
       // nom attendu, après le verrou (qui compare les arguments tels que proposés).
       const props = Object.keys((t.inputSchema as { properties?: Record<string, unknown> }).properties ?? {});
       const norm = normaliserArgs(props, args ?? {});
-      res = await t.run(sb, v.validations ? { ...ctx, validations: v.validations, propositions: v.propositions, messages: v.messages } : ctx, norm.args);
+      const ctxRun = v.validations ? { ...ctx, validations: v.validations, propositions: v.propositions, messages: v.messages } : ctx;
+      res = await t.run(sb, v.appelValide ? { ...ctxRun, appelValide: true } : ctxRun, norm.args);
     }
   } catch (e) {
     if ((e as Error).message !== "__boucle__") res = fail(`Erreur : ${(e as Error).message}`);
