@@ -87,3 +87,15 @@ describe("les visios transcrites par Spark (24 novembre 2026)", () => {
     expect(lireArgs("meeting", ["42", "--transcript"]).opts["--transcript"]).toBe(true);
   });
 });
+
+// @ts-expect-error : module JavaScript d'Alfred, sans types.
+import { infoBrouillon } from "../spark.mjs";
+
+describe("spark.mjs : le brouillon noté dans l'app (lot 4)", () => {
+  it("donne les destinataires, l'objet et le mail auquel il répond, jamais le texte", () => {
+    expect(infoBrouillon("nova.pro@exemple.fr", { "--to": ["paul@marque.fr"], "--cc": ["lea@marque.fr"], "--subject": ["Tournage"], "--body": ["secret"] })).toEqual({
+      canal: "spark", boite: "nova.pro@exemple.fr", a: "paul@marque.fr, lea@marque.fr", objet: "Tournage",
+    });
+    expect(infoBrouillon("nova.pro@exemple.fr", { "--reply-all": ["12345"], "--body": ["secret"] })).toEqual({ canal: "spark", boite: "nova.pro@exemple.fr", reponse_a: "12345" });
+  });
+});

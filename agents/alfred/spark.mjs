@@ -201,6 +201,22 @@ export async function pieceAutorisee(id, liste = boitesDuMac()) {
   return { info, boite };
 }
 
+/** Ce qu'alfred-pont note d'un brouillon Spark (action « noter_envoi ») : jamais le texte du mail. */
+export function infoBrouillon(boite, opts) {
+  const a = [...(opts["--to"] ?? []), ...(opts["--cc"] ?? []), ...(opts["--bcc"] ?? [])].join(", ");
+  const reponse = [...(opts["--reply-to"] ?? []), ...(opts["--reply-all"] ?? []), ...(opts["--edit"] ?? [])][0] ?? "";
+  return { canal: "spark", boite, ...(a ? { a } : {}), ...(opts["--subject"]?.[0] ? { objet: opts["--subject"][0] } : {}), ...(/^\d+$/.test(reponse) ? { reponse_a: reponse } : {}) };
+}
+
+async function noterBrouillon(info) {
+  if (process.env.VITEST || !existsSync(join(here, "telegram.mjs"))) return;
+  try {
+    await promisify(execFile)("node", [join(here, "telegram.mjs"), "noter-envoi", JSON.stringify(info)], { cwd: here, timeout: 20_000 });
+  } catch {
+    // le brouillon est fait : la note dans l'app peut manquer
+  }
+}
+
 const nomSur = (n) => String(n).normalize("NFC").replace(/[\/\\:\0]/g, "-").replace(/^[.\s]+/, "").slice(0, 120) || "fichier";
 
 async function main() {
@@ -283,6 +299,9 @@ async function main() {
       if (r.startsWith("..") || isAbsolute(r)) throw new Error(`fichier refusé : ${f} (seulement un fichier du dossier etat/ d'Alfred)`);
     }
     process.stdout.write(await spark(["draft", ...args]));
+    // Le brouillon noté dans l'app (lot 4) : l'anti-doublon d'équipe le voit comme un brouillon du
+    // connecteur (destinataires, boîte, objet ; jamais le texte). Jamais bloquant.
+    await noterBrouillon(infoBrouillon(boite, opts));
     return;
   }
 

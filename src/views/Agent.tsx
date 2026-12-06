@@ -27,6 +27,8 @@ import { avanceCollabOf, gesteValider, statutApresValidation, texteModifie, type
 import { avancerCollabDepuisFile, noterModification } from "@/lib/aValiderDb";
 import { lireConnexionsClaude } from "@/lib/connexionsClaudeDb";
 import { teamNames } from "@/lib/team";
+import { grouperRappels, rangerReportees, type Rappel } from "@/lib/agentRappels";
+import { lireRappels } from "@/lib/agentRappelsDb";
 import { couper } from "../../supabase/functions/_shared/texteSur.ts";
 import { origineProposition, prenom, type ConnexionClaude } from "../../supabase/functions/_shared/connexionsClaude.ts";
 
@@ -53,6 +55,8 @@ type Action = {
   /** Compte et connexion qui ont déposé la proposition (SQL 2026-11-27-verrou-connexions). */
   cree_par?: string | null;
   grant_id?: string | null;
+  /** Statut « reporte » : quand la remontrer à Marc (SQL 2026-12-06-alfred-retour-app). */
+  reporte_jusqu?: string | null;
 };
 type Prospect = {
   id: string; marque: string; signal: string | null; signal_date: string | null;
@@ -127,6 +131,7 @@ const JOURNAL_LABELS: Record<string, string> = {
   marc_valide: "Validé dans l'app",
   marc_modifie: "Texte modifié",
   marc_etape: "Étape de collab avancée",
+  marc_reporte: "Remis à plus tard",
   connexion_reglee: "Connexion réglée",
 };
 /** Code inconnu : « mon_code » → « Mon code ». */
@@ -234,6 +239,9 @@ export function AgentView() {
   const [memoire, setMemoire] = useState<Memoire[]>([]);
   const [lecons, setLecons] = useState<Lecon[]>([]);
   const [journal, setJournal] = useState<Journal[]>([]);
+  // Rappels et délégations d'Alfred (agent.rappels) : null tant que la table n'existe pas (SQL
+  // 2026-12-06 pas lancé) ou si la lecture échoue, la section ne s'affiche pas.
+  const [rappelsAlfred, setRappelsAlfred] = useState<Rappel[] | null>(null);
 
   const [memCreatrice, setMemCreatrice] = useState<string>("");
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
@@ -327,6 +335,13 @@ export function AgentView() {
   }, [live]);
   const origineDe = (a: Pick<Action, "cree_par" | "grant_id">) => origineProposition(a, connexions, noms);
 
+  // Rappels et délégations d'Alfred, à part : une table absente laisse la page telle qu'avant.
+  useEffect(() => {
+    let active = true;
+    void lireRappels().then((r) => { if (active) setRappelsAlfred(r.etat === "ok" ? r.liste : null); }, () => {});
+    return () => { active = false; };
+  }, [live]);
+
   // ── mutations (schéma agent) + trace dans le journal pour l'agent ──
   const upd = async (table: string, id: string, patch: Record<string, unknown>): Promise<boolean> => {
     // .select("id") : 0 ligne touchée (RLS / ligne absente) = échec, pas un faux succès.
@@ -354,8 +369,10 @@ export function AgentView() {
   const queue = actions.filter((a) => a.statut === "a_valider" && !isStale(a));
   const staleQueue = actions.filter((a) => a.statut === "a_valider" && isStale(a));
   const traiteesSemaine = actions.filter(
-    (a) => a.statut !== "a_valider" && a.traite_le && Date.now() - new Date(a.traite_le).getTime() < 7 * 86400e3,
+    (a) => a.statut !== "a_valider" && a.statut !== "reporte" && a.traite_le && Date.now() - new Date(a.traite_le).getTime() < 7 * 86400e3,
   ).length;
+  // Remises à plus tard par Marc (statut « reporte », posé par Alfred) : à part, pas « à valider ».
+  const reportees = rangerReportees(actions);
 
   const proposes = prospects.filter((p) => p.statut === "propose");
   const suivis = prospects.filter((p) => PROSPECT_ACTIFS.includes(p.statut));
@@ -687,6 +704,39 @@ export function AgentView() {
               La configuration des agents n'est pas encore activée : une mise à jour est en attente.
             </div>
           ) : overview}
+      {/* Rappels et délégations d'Alfred (agent.rappels) : Gianni voit ce qui est délégué */}
+      {rappelsAlfred && (() => {
+        const g = grouperRappels(rappelsAlfred);
+        return (
+          <Section icon={AlarmClock} title="Rappels et délégations" count={rappelsAlfred.length} collapsible defaultOpen={g.delegations.length > 0}>
+            {rappelsAlfred.length === 0 ? (
+              <Empty text="Aucun" />
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                {g.delegations.map((r) => (
+                  <div key={r.id} className="flex items-start gap-2.5 rounded-lg bg-panel px-3 py-2">
+                    <span className="mt-0.5 shrink-0 rounded-full bg-rowhover px-2 py-0.5 text-[9px] font-semibold text-muted-foreground">Délégation</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[12px] leading-relaxed text-foreground">{r.texte}</div>
+                      <div className="mt-0.5 text-[10px] text-faint">{[r.quand, r.envoi_autorise ? "Envoi autorisé" : "Sans envoi"].filter(Boolean).join(" · ")}</div>
+                    </div>
+                  </div>
+                ))}
+                {g.rappels.map((r) => (
+                  <div key={r.id} className="flex items-start gap-2.5 rounded-lg bg-panel px-3 py-2">
+                    <span className="mt-0.5 shrink-0 rounded-full bg-rowhover px-2 py-0.5 text-[9px] font-semibold text-muted-foreground">Rappel</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[12px] leading-relaxed text-foreground">{r.texte}</div>
+                      <div className="mt-0.5 text-[10px] text-faint">{r.echeance ? fmtDayTime(r.echeance) : (r.quand || EMPTY)}</div>
+                    </div>
+                  </div>
+                ))}
+                {g.majLe && <div className="px-1 pt-1 text-[10px] text-faint">Envoyé par Alfred le {fmtDayTime(g.majLe)}</div>}
+              </div>
+            )}
+          </Section>
+        );
+      })()}
       {/* La fiabilité d'Alfred : refus du serveur, erreurs qui reviennent, permis à points */}
       <Section icon={TriangleAlert} title="Fiabilité d'Alfred" collapsible defaultOpen={false}>
         <FiabiliteAlfred />
@@ -765,6 +815,35 @@ export function AgentView() {
           />
         )}
       </Section>
+      {/* 2 bis) Remis à plus tard par Marc : se valide ou s'écarte encore, hors de la file */}
+      {reportees.length > 0 && (
+        <Section icon={AlarmClock} title="Remis à plus tard" count={reportees.length} collapsible defaultOpen={false}>
+          <div className="flex flex-col gap-1.5">
+            {reportees.map((a) => {
+              const m = ACTION_META[typeAffiche(a)] ?? { label: a.type, icon: Send };
+              return (
+                <div key={a.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2.5">
+                  <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{m.label}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[13px] font-medium text-foreground">{a.cible || EMPTY}</div>
+                    <div className="truncate text-[11px] text-faint">
+                      {[a.reporte_jusqu ? `Jusqu'au ${fmtDayTime(a.reporte_jusqu)}` : null, agentOf(a.agent_id)?.nom, a.contexte].filter(Boolean).join(" · ")}
+                    </div>
+                  </div>
+                  <button type="button" onClick={() => void valider(a)}
+                    className="flex h-[30px] items-center gap-1.5 rounded-full bg-primary px-3.5 text-[11px] font-semibold text-primary-foreground transition-opacity hover:opacity-90">
+                    <Check className="h-3.5 w-3.5" /> Valider
+                  </button>
+                  <button type="button" onClick={() => void traiter(a, "ecarte")}
+                    className="flex h-[30px] items-center gap-1.5 rounded-lg border border-border px-2.5 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+                    <X className="h-3.5 w-3.5" /> Écarter
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </Section>
+      )}
 
         </>
       )}

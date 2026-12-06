@@ -3,6 +3,8 @@
 // (testée par alfredPont.test.ts). Demande de Marc, 17 novembre 2026.
 // ============================================================================
 
+import { couper, texteSur } from "./texteSur.ts";
+
 export type Reglages = {
   heures: { matin: number; soir: number; veille: number[]; vigie: number; contenu: number; bilan_soir: number };
   sonner: { points: boolean; valider: boolean };
@@ -113,5 +115,69 @@ export function depotLien(taille: number): { bucket: "documents" | "transferts";
 export function bucketDuChemin(path: string): "documents" | "transferts" | null {
   if (/^alfred\/liens\/\d{4}-\d{2}-\d{2}\/[A-Za-z0-9._-]+$/.test(path)) return "documents";
   if (/^alfred\/gros\/\d{4}-\d{2}-\d{2}\/[A-Za-z0-9._-]+$/.test(path)) return "transferts";
+  return null;
+}
+
+// ── Lot 4 de docs/DONNEES-ET-ALFRED.md (6 décembre 2026) : ce qu'Alfred sait revient dans l'app ──
+
+export type LigneRappel = { genre: "rappel" | "delegation"; quand: string | null; echeance: string | null; texte: string; envoi_autorise: boolean; ordre: number };
+
+/** Au plus 100 lignes de rappels et délégations par envoi (le fichier de l'iMac est raccourci). */
+export const RAPPELS_MAX = 100;
+
+/**
+ * Les rappels et délégations envoyés par l'iMac (action « rappels »), lus et bornés pour la
+ * table agent.rappels : genre connu, texte non vide (400 caractères), échéance lisible ou null.
+ * null si ce n'est pas une liste (rien n'est remplacé).
+ */
+export function rappelsPropres(v: unknown): LigneRappel[] | null {
+  if (!Array.isArray(v)) return null;
+  const out: LigneRappel[] = [];
+  for (const brut of v.slice(0, RAPPELS_MAX)) {
+    const o = (brut && typeof brut === "object" ? brut : {}) as Record<string, unknown>;
+    const genre = o.genre === "rappel" || o.genre === "delegation" ? o.genre : null;
+    const texte = couper(texteSur(String(o.texte ?? "")).replace(/\s+/g, " ").trim(), 400);
+    if (!genre || !texte) continue;
+    const t = Date.parse(String(o.echeance ?? ""));
+    const quand = couper(texteSur(String(o.quand ?? "")).trim(), 40) || null;
+    out.push({ genre, quand, echeance: Number.isFinite(t) ? new Date(t).toISOString() : null, texte, envoi_autorise: o.envoi_autorise === true, ordre: out.length });
+  }
+  return out;
+}
+
+/** Les envois faits hors du connecteur, notés dans mcp_log sous ces noms (lus par _shared/equipeClaude.ts). */
+export const OUTIL_WHATSAPP = "envoi_whatsapp";
+export const OUTIL_SPARK = "brouillon_spark";
+
+const adresses = (v: unknown) =>
+  (Array.isArray(v) ? v : [v]).map((x) => String(x ?? "")).join(",").split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter((x) => /^[^@\s<>"]+@[^@\s<>"]+\.[a-z]{2,}$/.test(x)).slice(0, 10);
+
+/**
+ * Un envoi hors connecteur (action « noter_envoi » de l'iMac), traduit en outil et arguments de
+ * mcp_log, du même format que les lignes du connecteur (« a » = destinataires, « boite »,
+ * « objet ») pour que l'anti-doublon d'équipe les lise :
+ *   • whatsapp : un WhatsApp parti par le pont de l'iMac (nom de la discussion seulement, ni
+ *     numéro ni texte : ces discussions sont privées) ;
+ *   • spark : un brouillon fait dans une boîte par spark.mjs (destinataires, objet, mail auquel il
+ *     répond ; pas le texte).
+ * null si la demande est illisible.
+ */
+export function envoiHorsConnecteur(v: unknown): { tool: string; args: Record<string, string> } | null {
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const champ = (x: unknown, n: number) => couper(texteSur(String(x ?? "")).replace(/\s+/g, " ").trim(), n);
+  if (o.canal === "whatsapp") {
+    const nom = champ(o.nom, 80);
+    if (!nom) return null;
+    return { tool: OUTIL_WHATSAPP, args: { nom, canal: "whatsapp", ...(o.par_marc === true ? { par: "Marc depuis WhatsApp" } : { par: "pont de l'iMac" }) } };
+  }
+  if (o.canal === "spark") {
+    const boite = adresses(o.boite)[0] ?? "";
+    if (!boite) return null;
+    const a = adresses(o.a).join(", ");
+    const objet = champ(o.objet, 120);
+    const reponse = champ(o.reponse_a, 40).replace(/[^0-9A-Za-z_-]/g, "");
+    if (!a && !reponse) return null;
+    return { tool: OUTIL_SPARK, args: { boite, ...(a ? { a } : {}), ...(objet ? { objet } : {}), ...(reponse ? { reponse_spark: reponse } : {}) } };
+  }
   return null;
 }

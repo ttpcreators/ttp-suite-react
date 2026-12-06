@@ -37,6 +37,17 @@ function liste(nom: string): string[] {
 const listes = { lire: liste("lire"), agir: liste("agir"), sur_oui: liste("sur_oui"), interdits: liste("interdits") };
 const validesApp = liste("valides_app");
 
+// Le verrou du serveur (supabase/functions/_shared/verrouAgent.ts), lu comme texte : Alfred ne reçoit
+// que agents/alfred, ce test compare les deux côtés dans le contrôle « build ».
+const verrou = readFileSync(join(ici, "..", "..", "supabase", "functions", "_shared", "verrouAgent.ts"), "utf8");
+function ensembleVerrou(debut: RegExp, nom: string): string[] {
+  const m = verrou.match(debut);
+  if (!m) throw new Error(`${nom} introuvable dans supabase/functions/_shared/verrouAgent.ts.`);
+  return [...m[1].matchAll(/"([a-z][a-z0-9_]*)"/g)].map((x) => x[1]);
+}
+const outilsAValider = ensembleVerrou(/export const OUTILS_A_VALIDER = \[([\s\S]*?)\] as const;/, "OUTILS_A_VALIDER");
+const toujours = ensembleVerrou(/const TOUJOURS = new Set\(\[([\s\S]*?)\]\);/, "TOUJOURS");
+
 const QUOI_FAIRE =
   "Classe chaque outil dans UNE liste de agents/alfred/alfred.sh : " +
   "lire (lecture seule et gratuite, permise à Alfred sans message de Marc), " +
@@ -72,6 +83,23 @@ describe("Alfred : les droits suivent les outils du connecteur", () => {
       const deux = listes[k].filter((n, i) => listes[k].indexOf(n) !== i);
       expect(deux, `Nom répété dans la liste ${k} de agents/alfred/alfred.sh.`).toEqual([]);
     }
+  });
+
+  it("valides_app est égale à OUTILS_A_VALIDER du verrou", () => {
+    expect(outilsAValider.length, "OUTILS_A_VALIDER lu vide : sa forme a changé dans verrouAgent.ts ?").toBeGreaterThan(5);
+    const manquent = outilsAValider.filter((n) => !validesApp.includes(n));
+    const enTrop = validesApp.filter((n) => !outilsAValider.includes(n));
+    expect(manquent, "Outil validé par le serveur (OUTILS_A_VALIDER, _shared/verrouAgent.ts) absent de valides_app (agents/alfred/alfred.sh) : Alfred ne pourrait pas le lancer après la validation de Marc.").toEqual([]);
+    expect(enTrop, "Outil de valides_app (agents/alfred/alfred.sh) absent de OUTILS_A_VALIDER (_shared/verrouAgent.ts) : il serait ouvert à Alfred sans que le serveur exige de validation.").toEqual([]);
+    expect(validesApp.filter((n, i) => validesApp.indexOf(n) !== i), "Nom répété dans valides_app.").toEqual([]);
+  });
+
+  it("valides_app n'ouvre jamais sans validation un outil de sur_oui ou interdits", () => {
+    // Dans le passage lancé par une validation de la page Agents, valides_app est ouverte : un outil
+    // fermé d'habitude (sur_oui, interdits) n'y va que si le serveur le valide à chaque appel.
+    const fermes = validesApp.filter((n) => listes.sur_oui.includes(n) || listes.interdits.includes(n));
+    const sansVerrou = fermes.filter((n) => !toujours.includes(n) && !["supprimer_element", "reglages_app", "preparer_facture", "inviter_rdv"].includes(n));
+    expect(sansVerrou, "Outil de sur_oui ou interdits ouvert par valides_app alors que le serveur ne le valide pas à chaque appel (TOUJOURS, _shared/verrouAgent.ts) : décision de Marc.").toEqual([]);
   });
 
   it("un outil qui écrit n'est jamais dans lire", () => {

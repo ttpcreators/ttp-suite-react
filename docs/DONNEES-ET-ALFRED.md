@@ -202,12 +202,24 @@ Marc (puis la ligne ⏳ du tableau `supabase/sql/README.md`).
 
 ### Lot 2 : remettre Alfred d'accord avec le verrou (petit)
 
+Fait le 6 déc. 2026 (branche `lot2-alfred-verrou`) : SQL `2026-12-06-lecon-validee-dans-l-app.sql` et `ttp-mcp` à appliquer.
+
 5. Aligner `valides_app` sur `OUTILS_A_VALIDER`, et remplacer le test par un test d'**égalité**.
 6. Une leçon validée dans l'app est enregistrée directement, sans deuxième confirmation (**fonction**).
 7. Corriger les consignes d'Alfred (`CLAUDE.md:54,158,182`, `fiches/whatsapp.md`) : un fait
    sur un créateur passe par `proposer_action`, pas par une écriture directe qui sera refusée.
 
 ### Lot 3 : Alfred apprend tout de suite ce qui change (moyen)
+
+> **Fait le 6 déc. 2026** (PR « Alfred : lot 3 »). Tout passe par des déclencheurs en base
+> (`sql/2026-12-06-alfred-evenements.sql`), sans toucher à `gmail-poll`, `google-webhook` ni
+> `ig-webhook` : le mail se lit dans `email_activity` (seul `gmail-poll` y écrit les mails reçus,
+> déjà dédoublonnés), le DM dans `ig_messages`, l'écart et le texte modifié dans le journal des
+> agents. Une colonne `silencieux` sépare ce qui réveille Alfred de ce qu'il lit au passage
+> suivant (gestes de Marc, leçons, mémoire, mail déjà lu). Pour le point 10, le connecteur envoie
+> l'en-tête `x-ttp-acteur` prévu le 27/11 et jamais branché : `log_agency_activity` le lit. Il
+> n'existait pas de contrainte sur les types d'événements. Reste à appliquer : le SQL, puis
+> `alfred-pont` et `ttp-mcp`.
 
 8. Nouveaux types d'événements dans `agent.evenements` (**SQL**, **fonctions**) :
    - nouveau mail (`gmail-poll` ou `google-webhook`) et nouveau DM (`ig-webhook`) ;
@@ -221,6 +233,16 @@ Marc (puis la ligne ⏳ du tableau `supabase/sql/README.md`).
 
 ### Lot 4 : ce qu'Alfred sait revient dans l'app (moyen)
 
+> **Fait le 6 déc. 2026** (PR « Alfred : lot 4 »). Tous les faits WhatsApp passent par une
+> validation (décision de Marc) : la fiche locale reste un brouillon. Les rappels et délégations
+> arrivent dans la page Agents en fin de passage (table `agent.rappels`) ; « Remis à plus tard »
+> est le statut `reporte` (Alfred le pose avec `ecarter_proposition`, `etat/a-valider.md` reste un
+> repli tant que le SQL n'est pas passé). Les WhatsApp du pont et les brouillons Spark sont notés
+> dans `mcp_log` (`envoi_whatsapp`, `brouillon_spark`) : un brouillon Spark bloque un mail en
+> double ; un WhatsApp se voit dans `journal_agents` mais ne bloque pas un mail (pas d'adresse à
+> comparer). Reste à appliquer : SQL `2026-12-06-alfred-retour-app.sql`, puis `alfred-pont` et
+> `ttp-mcp`.
+
 11. **Fiches WhatsApp** : les faits utiles (dates, accords, préférences) deviennent des
     propositions `memoire_createur`, validées en un geste dans la page Agents. Le fichier local
     reste un brouillon de travail.
@@ -232,6 +254,8 @@ Marc (puis la ligne ⏳ du tableau `supabase/sql/README.md`).
     l'anti-doublon d'équipe les voie.
 
 ### Lot 5 : Alfred lit tout ce que l'app sait (moyen)
+
+Fait le 6 déc. 2026.
 
 15. Ajouter à des outils existants (pas de nouvel accès général au blob) :
     - `collabs` : `contact`, `note`, `brief_id`, apporteur, origine du deal, conformité ;

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, teteCarte, citeCarte } from "../telegram.mjs";
+import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, teteCarte, citeCarte } from "../telegram.mjs";
 
 describe("Alfred : messages Telegram", () => {
   it("échappe le MarkdownV2 hors et dans un bloc de code", () => {
@@ -467,6 +467,25 @@ describe("raccourcis des créateurs", () => {
       expect(/^\[[^\]]*\] validé dans la page Agents( |$)/m.test(v)).toBe(true);
     });
 
+    it("écrit les nouvelles du lot 3 en clair, sans le contenu d'un mail", () => {
+      const m = ligneEvenement({ type: "mail_recu", cible: "Nova <contact@nova.test>", detail: "Devis · boîte partnerships@", lien: "/?open=mails&thread=abc&box=partnerships", cree_le: "2026-12-06T10:00:00Z" });
+      expect(m).toMatch(/^\[[^\]]*\] nouveau mail · Nova <contact@nova\.test> · Devis · boîte partnerships@ · Ouvrir dans l'app : https:\/\/app\.ttpcreators\.pro\/\?open=mails&thread=abc&box=partnerships$/);
+      expect(ligneEvenement({ type: "geste_marc", auteur: "Marc", cible: "collabs", detail: "étape · Nova · 5", cree_le: "2026-12-06T10:00:00Z" })).toContain("geste de Marc dans l'app par Marc · collabs · étape · Nova · 5");
+      expect(ligneEvenement({ type: "texte_modifie", auteur: "Marc", detail: "whatsapp · Léna [proposition 1]", cree_le: "2026-12-06T10:00:00Z" })).toContain("texte modifié avant validation par Marc");
+    });
+
+    it("garde les nouvelles discrètes pour le passage suivant, sans réveiller Alfred", () => {
+      const { reveil, discrets } = trierEvenements([
+        { type: "mail_recu" },
+        { type: "geste_marc", silencieux: true },
+        { type: "action_equipe", silencieux: false },
+        { type: "lecon_supprimee", silencieux: "true" },
+      ]);
+      expect(reveil.map((e: { type: string }) => e.type)).toEqual(["mail_recu", "action_equipe", "lecon_supprimee"]);
+      expect(discrets.map((e: { type: string }) => e.type)).toEqual(["geste_marc"]);
+      expect(trierEvenements(undefined)).toEqual({ reveil: [], discrets: [] });
+    });
+
     it("range une demande de l'app comme un message, en disant qui l'a écrite", () => {
       expect(messageDemande({ texte: "Relance Nova", auteur: "Marc", contexte: "Collab Nova × Léna" })).toBe("(demande écrite dans l'app) [Collab Nova × Léna]\nRelance Nova");
       expect(messageDemande({ texte: "Relance Nova", auteur: "Gianni" })).toContain("par Gianni");
@@ -794,5 +813,39 @@ describe("Histoire 4 : une seule carte par personne", () => {
   it("les textes sous la carte gardent leurs propres boutons", () => {
     const wa = messagesFor("07a-whatsapp.txt", "Pour : Léa\nSalut, c'est calé pour jeudi.", { waEnvoi: "abcd1234" });
     expect(wa.at(-1).boutons?.flat().length).toBeGreaterThan(0);
+  });
+});
+
+// @ts-expect-error : module JavaScript d'Alfred, sans types.
+import { etatRappels, parisVersIso } from "../telegram.mjs";
+
+describe("Alfred : rappels et délégations envoyés à l'app (lot 4)", () => {
+  it("convertit une heure de Paris, été comme hiver", () => {
+    expect(parisVersIso("2026-12-08", 15, 0)).toBe("2026-12-08T14:00:00.000Z");
+    expect(parisVersIso("2027-07-01", 9, 30)).toBe("2027-07-01T07:30:00.000Z");
+  });
+
+  it("garde les rappels pas encore partis et les délégations en cours", () => {
+    const rappels = [
+      "# Rappels",
+      "- [ ] 2026-12-08 15:00 · Appeler Lorna (Nova) pour le contrat",
+      "- [x] 2026-12-05 09:00 · Déjà envoyé",
+      "- [ ] 2026-12-09 · Relancer la facture F-12",
+    ].join("\n");
+    const delegations = [
+      "- jusqu'au 2026-12-12 · gère les relances des marques · envoi autorisé",
+      "- jusqu'au 2026-12-01 · ancienne mission · sans envoi",
+      "- permanent · relances automatiques : factures J+1 et J+8 · envoi autorisé",
+      "- répondre aux demandes du site · sans envoi",
+      "pas une ligne",
+    ].join("\n");
+    expect(etatRappels(rappels, delegations, new Date("2026-12-06T10:00:00Z"))).toEqual([
+      { genre: "rappel", quand: "2026-12-08 15:00", echeance: "2026-12-08T14:00:00.000Z", texte: "Appeler Lorna (Nova) pour le contrat", envoi_autorise: false },
+      { genre: "rappel", quand: "2026-12-09", echeance: "2026-12-09T08:00:00.000Z", texte: "Relancer la facture F-12", envoi_autorise: false },
+      { genre: "delegation", quand: "jusqu'au 2026-12-12", echeance: null, texte: "gère les relances des marques", envoi_autorise: true },
+      { genre: "delegation", quand: "permanent", echeance: null, texte: "relances automatiques : factures J+1 et J+8", envoi_autorise: true },
+      { genre: "delegation", quand: null, echeance: null, texte: "répondre aux demandes du site", envoi_autorise: false },
+    ]);
+    expect(etatRappels("", "")).toEqual([]);
   });
 });

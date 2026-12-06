@@ -188,7 +188,8 @@ export function messageMaj(
   { modifie = false } = {},
 ): string | null {
   const statut = String(a.statut ?? "");
-  if (!statut || statut === "a_valider") return null;
+  // « reporte » (lot 4) : Marc l'a remise à plus tard, elle attend encore sa décision.
+  if (!statut || statut === "a_valider" || statut === "reporte") return null;
   return messageApres(messageProposition(a).text, { ok: true, statut: statut === "ecarte" ? "ecarte" : "valide" }, { modifie });
 }
 
