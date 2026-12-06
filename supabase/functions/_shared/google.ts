@@ -88,6 +88,18 @@ export function getServiceClient(): SupabaseClient {
   return _sb;
 }
 
+/**
+ * Client service-role à en-têtes (un par appel, jamais le singleton) : le connecteur Claude y
+ * pose x-ttp-acteur (_shared/acteurConnecteur.ts), que lisent les déclencheurs de la base
+ * (request.headers de PostgREST : journal de l'équipe, repères « nouveau »).
+ */
+export function getServiceClientAvecEntetes(headers: Record<string, string>): SupabaseClient {
+  return createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers },
+  });
+}
+
 // ----------------------------------------------------------------------------
 // CORS (whitelist stricte : jamais de wildcard, jamais de fallback laxiste)
 // ----------------------------------------------------------------------------
