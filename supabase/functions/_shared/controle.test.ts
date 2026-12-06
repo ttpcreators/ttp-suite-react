@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  TITRE_MAX, collabEnCours, collabOuverte, controler, court, createursSousContrat, dateIso, lectureCachet, ligneProbleme, lireIgnores, sansIgnores, urlDe, versementDepuis,
+  TITRE_MAX, appelCorrection, collabEnCours, collabOuverte, controler, court, createursSousContrat, dateIso, lectureCachet, ligneProbleme, lireIgnores, sansIgnores, urlDe, versementDepuis,
   type ControleInput, type CtrlCollab, type CtrlCreator,
 } from "./controle.ts";
 
@@ -200,6 +200,13 @@ describe("tâche cochée", () => {
     expect(out.map((p) => p.id)).toEqual(["tache_cochee:t1"]);
     expect(out[0].correction).toMatchObject({ type: "tache_fait", todoId: "t1" });
     expect(out[0].lien).toEqual({ vue: "todo", item: "t1" });
+    // La même correction que le bouton « Corriger », en appel d'outil à proposer (lot 6).
+    expect(ligneProbleme(out[0])).toContain('outil {"nom":"modifier_element","arguments":{"table":"todos","id":"t1","champs":{"status":"Fait","done":true}}}');
+  });
+
+  it("chaque correction sûre a son appel d'outil", () => {
+    expect(appelCorrection({ type: "prospect_signe", prospectId: "p1", collabId: "c1", texte: "" })).toEqual({ nom: "modifier_element", arguments: { table: "prospects", id: "p1", champs: { stage: "Signé", collab_id: "c1" } } });
+    expect(appelCorrection({ type: "brief_delier", collabId: "c1", briefId: "b1", texte: "" })).toEqual({ nom: "modifier_element", arguments: { table: "collabs", id: "c1", champs: { brief_id: null } } });
   });
 });
 

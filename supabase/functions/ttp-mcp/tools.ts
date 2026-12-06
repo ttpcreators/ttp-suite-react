@@ -33,6 +33,7 @@ import { ADMIN_TOOLS } from "./admin.ts";
 import { MEMOIRE_TOOLS } from "./memoire.ts";
 import { AUTONOMIE_TOOLS } from "./autonomie.ts";
 import { ENVOI_TOOLS, bloquant } from "./envois.ts";
+import { DOUBLONS_TOOLS } from "./doublons.ts";
 import { verrouAgent } from "./verrou.ts";
 import { OUTIL_BROUILLON, brouillonCite, brouillonDe, canonique, empreinteBrouillon, lireOutil, memeAppel, problemeOutilPropose, propositionBrouillon, texteOutil, type OutilPropose } from "../_shared/verrouAgent.ts";
 import { lireBrouillonComplet } from "./brouillonVerrou.ts";
@@ -4712,6 +4713,7 @@ export const TOOLS: Tool[] = [
   ...MEMOIRE_TOOLS,
   ...AUTONOMIE_TOOLS,
   ...ENVOI_TOOLS,
+  ...DOUBLONS_TOOLS,
 ];
 
 /**

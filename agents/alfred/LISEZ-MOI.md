@@ -15,6 +15,7 @@ Alfred est l'assistant de Marc, avec **son propre bot Telegram**. Il tourne sur 
 | Veille des pubs | Mardi 11 h : la bibliothèque publicitaire de Meta (avec l'araignée), les marques qui paient déjà des créateurs proches des nôtres ; prospect et tâche pour Gianni (mode soutien), sinon aussi le premier mail prêt |
 | Visios sans vocal | Les visios enregistrées par Spark (boîtes de l'agence seulement) : compte rendu, tâches, dates et mail récap faits tout seuls à la veille ou au point suivant |
 | Prospection du lundi | Lundi 11 h : deux ou trois marques par créateur actif (radar à marques de l'app, agences concurrentes, bilans, pipeline, web) ; pistes confiées à Gianni en tâches « Gianni : contacter … » tant qu'il prospecte (mode soutien) ; sinon premier mail prêt et « oui tout », qui part par la file d'envoi (`programmer_envoi`) |
+| Données propres | Lundi 8 h : le contrôle des données de la semaine (`controle_donnees`, `doublons_contacts`), droits limités à lire et proposer ; chaque correction sûre et chaque doublon sûr part dans « À valider » avec l'appel exact, le reste va au point de 9 h |
 | Tarifs du mois | Le 1er du mois, 14 h : qui mérite une hausse, quels précédents sont trop bas, et les chiffres des media kits mis à jour |
 | Facture prête | Collab publiée sans facture : facture préparée et montrée, créée dans Facturation sur « oui facture Marque » |
 | Reversements | Marque payée, créateur pas encore payé : rappel, tâche et message au créateur |
