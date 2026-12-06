@@ -191,10 +191,10 @@ function monthsEndingAt(endKey: string, n: number): string[] {
   return out;
 }
 
-/** Carte de comparaison : valeur courante + variation vs période de référence. */
+/** Carte de comparaison : valeur courante + variation vs période de référence (tuile grise : posée dans la carte blanche de la Comparaison). */
 function CompareCard({ label, current, previous, delta, curLbl, prevLbl }: { label: string; current: string; previous: string; delta: number | null; curLbl: string; prevLbl: string }) {
   return (
-    <div className="rounded-[22px] bg-surface p-5">
+    <div className="rounded-[16px] bg-field p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="text-[12px] font-medium text-muted-foreground">{label}</div>
         {delta != null && (
