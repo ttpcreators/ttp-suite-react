@@ -18,7 +18,8 @@ import { ligneFicheCreateur, lignePage } from "../_shared/lienApp.ts";
 import { refusCachetOutil } from "../_shared/cachet.ts";
 import { OUTILS_EQUIPE, doublonEquipe, doublonSoiMeme, ligneActionEquipe, type LigneMail } from "../_shared/equipeClaude.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { APP_TIMEZONE, CALENDAR_ID, gcalFetch, triggerSync } from "../_shared/google.ts";
+import { APP_TIMEZONE, CALENDAR_ID, gcalFetch, getServiceClientAvecEntetes, triggerSync } from "../_shared/google.ts";
+import { entetesActeur } from "../_shared/acteurConnecteur.ts";
 import { fusionInvites, meetEventBody, meetLinkOf, parseMeetRequest } from "../_shared/meetEvent.ts";
 import { doublonPlanning, type Candidat, type PlanEvent } from "../_shared/planningDoublon.ts";
 import { readAppState } from "../_shared/appState.ts";
@@ -4759,8 +4760,14 @@ export async function callTool(sb: SupabaseClient, ctx: Ctx, name: string, args:
       // nom attendu, après le verrou (qui compare les arguments tels que proposés).
       const props = Object.keys((t.inputSchema as { properties?: Record<string, unknown> }).properties ?? {});
       const norm = normaliserArgs(props, args ?? {});
+      // Un outil qui écrit signe ses requêtes (en-tête x-ttp-acteur) : la base note l'écriture dans
+      // le journal de l'équipe (agency_activity) au nom d'Alfred ou du Claude du compte, et Alfred
+      // l'apprend (SQL 2026-12-06-alfred-evenements.sql). Sans ce SQL, l'en-tête ne change rien.
+      // Alfred = la connexion « agent autonome » (seul agent de l'agence aujourd'hui ; pas encore
+      // de libellé de connexion, voir _shared/acteurConnecteur.ts).
+      const sbOutil = t.write ? getServiceClientAvecEntetes(entetesActeur({ libelle: ctx.agent ? "Alfred" : null, userId: ctx.userId })) : sb;
       const ctxRun = v.validations ? { ...ctx, validations: v.validations, propositions: v.propositions, messages: v.messages } : ctx;
-      res = await t.run(sb, v.appelValide ? { ...ctxRun, appelValide: true } : ctxRun, norm.args);
+      res = await t.run(sbOutil, v.appelValide ? { ...ctxRun, appelValide: true } : ctxRun, norm.args);
     }
   } catch (e) {
     if ((e as Error).message !== "__boucle__") res = fail(`Erreur : ${(e as Error).message}`);
