@@ -51,6 +51,8 @@ export const OUTILS_A_VALIDER = [
   // Depuis le 1/12 (audit avant l'autonomie d'Alfred) : une notification au créateur qui donne une
   // date, une validation, une publication ou de l'argent (voir notificationSure).
   "prevenir_createur",
+  // Depuis le 6/12 (lot 6 de docs/DONNEES-ET-ALFRED.md) : fusionner deux fiches contact ne se défait pas.
+  "fusionner_contacts",
 ] as const;
 
 /** Outils qui envoient des brouillons (validation : une proposition brouillon_mail par id). */
@@ -91,6 +93,7 @@ const rempli = (v: unknown) => v !== undefined && v !== null && String(v).trim()
 const TOUJOURS = new Set([
   "noter_reversement", "supprimer_element", "noter_lecon", "ajouter_modele", "lien_boite_createur", "lien_connexion_instagram",
   "maj_chiffres_mediakit", "trouver_emails_marque", "trouver_email_personne", "scanner_base_createurs", "importer_historique_instagram",
+  "fusionner_contacts",
 ]);
 
 // Les textes reçus sont lus par str (_shared/texteSur.ts), la même lecture que les outils

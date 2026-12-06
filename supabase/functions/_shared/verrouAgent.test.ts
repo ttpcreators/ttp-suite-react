@@ -206,6 +206,10 @@ describe("ce qu'un appel d'agent demande", () => {
     expect(besoinValidation("memoire_createur", { createur: "Zoé Test", info: "voyage" }, AGENCE)).toEqual({ genre: "outil" });
     // Chaque outil qui peut demander une validation se propose avec `outil`.
     for (const nom of ["avancer_collab", "creer_element", "noter_droits", "memoire_createur", "noter_lecon"]) expect(OUTILS_A_VALIDER).toContain(nom);
+    // Fusionner deux fiches contact (lot 6) : toujours validé, quels que soient les paramètres.
+    expect(besoinValidation("fusionner_contacts", { garder: "a", supprimer: "b" }, AGENCE)).toEqual({ genre: "outil" });
+    expect(OUTILS_A_VALIDER).toContain("fusionner_contacts");
+    expect(besoinValidation("doublons_contacts", {}, AGENCE)).toBeNull();
   });
 
   it("le reste ne change pas", () => {

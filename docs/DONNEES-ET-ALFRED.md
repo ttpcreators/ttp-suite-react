@@ -245,6 +245,16 @@ Marc (puis la ligne ⏳ du tableau `supabase/sql/README.md`).
 
 ### Lot 6 : garder les données propres dans la durée
 
+> **Fait le 6 déc. 2026** (PR « Données : lot 6 »). Le contrôle de la semaine tourne le lundi à 8 h, avant le
+> point de 9 h, avec seulement les droits de lire et de proposer ; chaque correction sûre arrive dans
+> « À valider » avec l'appel exact (`controle_donnees` le donne), le reste va au point du lundi
+> (`fiches/points.md`). Les doublons : `doublons_contacts` propose, `fusionner_contacts` fusionne après
+> validation (fiche gardée complétée, prospects et DM rattachés, l'autre à la Corbeille) ; Alfred ne
+> propose que les doublons sûrs, 10 par semaine au plus. Les tables et clés sans outil de lecture sont
+> listées avec leur raison dans [`LECTURE-ALFRED.md`](LECTURE-ALFRED.md) ; celles du lot 5 sont à retirer à
+> sa fusion, et une quinzaine restent « à décider » (contrats, radars TikTok et YouTube, notes, modèles de
+> mails de prospection). Pas de SQL. Reste à déployer : `ttp-mcp`.
+
 17. Une fois par semaine, Alfred lance `controle_donnees`, corrige ce qui a une « correction sûre »
     par une proposition, et met le reste dans le point du lundi de Marc.
 18. Doublons de contacts et de marques : un outil de fusion proposé à Marc (deux fiches, une

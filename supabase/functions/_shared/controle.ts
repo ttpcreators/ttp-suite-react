@@ -1002,9 +1002,20 @@ export function sansIgnores(list: Probleme[], ignores: Ignores): Probleme[] {
   return list.filter((p) => !ignores[p.id]);
 }
 
+/**
+ * L'appel d'outil du connecteur qui fait la même chose que le bouton « Corriger » de l'app
+ * (src/lib/controleDb.ts) : Alfred le dépose tel quel en proposition (proposer_action, `outil`),
+ * et ne le lance qu'après la validation dans la page Agents (lot 6 de docs/DONNEES-ET-ALFRED.md).
+ */
+export function appelCorrection(c: Correction): { nom: "modifier_element"; arguments: { table: string; id: string; champs: Record<string, unknown> } } {
+  if (c.type === "tache_fait") return { nom: "modifier_element", arguments: { table: "todos", id: c.todoId, champs: { status: "Fait", done: true } } };
+  if (c.type === "prospect_signe") return { nom: "modifier_element", arguments: { table: "prospects", id: c.prospectId, champs: { stage: "Signé", collab_id: c.collabId } } };
+  return { nom: "modifier_element", arguments: { table: "collabs", id: c.collabId, champs: { brief_id: null } } };
+}
+
 /** Une ligne de texte par problème (connecteur Claude, Alfred). */
 export function ligneProbleme(p: Probleme): string {
-  const corr = p.correction ? ` · correction sûre : ${p.correction.texte} (bouton « Corriger » dans Aujourd'hui)` : "";
+  const corr = p.correction ? ` · correction sûre : ${p.correction.texte} (bouton « Corriger » dans Aujourd'hui ; outil ${JSON.stringify(appelCorrection(p.correction))})` : "";
   const ext = p.externe ? ` · ${p.externe.texte} : ${p.externe.url}` : "";
   return `- [${p.gravite}] ${p.titre} · ${p.detail}${corr}${ext} · décision de Marc : ${p.decision ? "oui" : "non"} · ${p.url} [controle ${p.id}]`;
 }
