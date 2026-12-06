@@ -42,6 +42,7 @@ import { igRefresh, igWhyText, postKind, useIgColumn, type IgCollab } from "@/li
 import type { TtCollab } from "@/lib/tiktok";
 import type { YtCollab } from "@/lib/youtube";
 import { CreatorPickerField } from "@/components/ui/creator-picker";
+import { nomDuRoster } from "../../supabase/functions/_shared/nomRoster.ts";
 import { useBlockedCreators } from "@/lib/useExclusivites";
 import { CollabLinkedPanel, useCollabAutoTasks } from "@/components/collab-links";
 import { CollabExcluPanel } from "@/components/exclu-alert";
@@ -220,7 +221,11 @@ export function Collabs() {
     const p = lireCollabPrefill(data);
     if (!p) return;
     setBrand(p.brand);
-    setCreator(p.creator);
+    // Le créateur du devis est du texte libre : on ne garde que le nom du roster (lot 1 de
+    // docs/DONNEES-ET-ALFRED.md, la collab « … × À » venait de là).
+    const r = creators.length ? nomDuRoster(p.creator, creators.map((c) => c.name)) : null;
+    setCreator(r ? ("nom" in r ? r.nom : "") : p.creator);
+    if (r && "erreur" in r) toast(`Créateur à choisir : ${r.erreur}`);
     setDeliverables(p.deliverables);
     setCachet(p.cachet);
     setCachetBad(null);
@@ -430,9 +435,19 @@ export function Collabs() {
     setBrand(""); setCreator(""); setContact(""); setTitle(""); setDeliverables(""); setCachet(""); setCachetBad(null); setNote("");
   };
 
+  // Créateur hors roster (texte provisoire, nom mal écrit) : refusé, il serait invisible pour le
+  // créateur et ses chiffres ne se rattacheraient à personne. Vide : permis (pas encore choisi).
+  const creatorRefuse = (nom: string): string | null => {
+    if (!creators.length) return null; // roster pas encore lu : on ne bloque pas
+    const r = nomDuRoster(nom, creators.map((c) => c.name));
+    return r && "erreur" in r ? r.erreur : null;
+  };
+
   const submit = async () => {
     if (!brand.trim()) return toast("Renseigne la marque");
     if (cachetBad) return toast(cachetBad);
+    const refus = creatorRefuse(creator);
+    if (refus) return toast(refus);
     const row = {
       brand: brand.trim(), creator: creator || null, contact: contact.trim() || null,
       title: title.trim() || null, deliverables: deliverables.trim() || null,
@@ -468,6 +483,9 @@ export function Collabs() {
   const saveEdit = async (id: string) => {
     if (!eBrand.trim()) return toast("Renseigne la marque");
     if (eCachetBad) return toast(eCachetBad);
+    const avant = (rows ?? []).find((r) => r.id === id)?.creator ?? "";
+    const refus = eCreator !== avant ? creatorRefuse(eCreator) : null;
+    if (refus) return toast(refus);
     const patch = {
       brand: eBrand.trim(), contact: eContact.trim() || null, title: eTitle.trim() || null,
       deliverables: eDeliverables.trim() || null, cachet: eCachet.trim() || null,

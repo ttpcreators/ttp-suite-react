@@ -100,6 +100,7 @@ import { nomsDuRoster } from "../_shared/tacheDiscreteDb.ts";
 import { IGNORES_KEY, controler, ligneProbleme, lireIgnores, sansIgnores, type ControleInput } from "../_shared/controle.ts";
 import { briefDeCollab, planBrief, STATUTS_BRIEF, type ChampsBrief } from "../_shared/remplirBrief.ts";
 import { creatorFloor, creatorTarifText, gridDiff, methodText, pastRates, pastRatesText, readTarifGrid, type CreatorForTarif, type InvoiceItemForPast } from "../_shared/tarif.ts";
+import { designeCreateur } from "../_shared/nomRoster.ts";
 
 type Json = Record<string, unknown>;
 type Args = Record<string, unknown>;
@@ -3082,7 +3083,9 @@ const avancerCollab: Tool = {
     // il avance la collab ; si ce n'est pas le créateur de la fiche, il s'est trompé de collab.
     const pense = str(a.createur, 80);
     if (ctx.agent && !pense) return fail(`Donne \`createur\` : le créateur de cette collab tel que tu le penses (ici, collab ${avant.brand} × ${titleCase(avant.creator ?? "")}).`);
-    if (pense && plieNom(pense) !== plieNom(avant.creator ?? "") && !plieNom(avant.creator ?? "").split(" ").includes(plieNom(pense))) {
+    // Nom complet ou tous les mots du nom (« Léna » pour « Léna Exemple ») ; jamais un « à » isolé
+    // ni une fiche au créateur provisoire (lot 1 de docs/DONNEES-ET-ALFRED.md).
+    if (pense && !designeCreateur(pense, avant.creator)) {
       return fail(`Mauvaise collab : ${id} est ${avant.brand} × ${titleCase(avant.creator ?? "")}, pas ${pense}. Rien n'a changé. Retrouve la bonne avec collabs (marque et créateur).`);
     }
     const ancienne = Number(avant.step) || 1;

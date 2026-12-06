@@ -175,6 +175,18 @@ Marc (puis la ligne ⏳ du tableau `supabase/sql/README.md`).
 
 ### Lot 1 : arrêter les fuites et les noms faux (urgent, petit)
 
+> **Fait le 6 déc. 2026** (PR « Données : lot 1 »). Deux corrections à ce constat :
+> - le connecteur passait déjà en interne une tâche **modifiée** avec un passage de trop
+>   (`modifier_element`, `_shared/tacheDiscrete.ts`). Le vrai trou était l'app, qui ne faisait
+>   qu'avertir (choix du 29/11) : elle crée ou repasse désormais la tâche en interne et dit quoi
+>   retirer. Pas de déclencheur en base, donc pas de SQL. Les tâches déjà visibles restent à relire
+>   par Marc depuis le contrôle ;
+> - le cachet a déjà un choix guidé depuis le 29/11 (`cachet-field.tsx`, `verifierCachet`) : les
+>   deux cachets illisibles sont antérieurs et se corrigent à la main.
+>
+> Un créateur **vide** reste permis (deal pas encore attribué) : il est signalé par le contrôle
+> (« Créateur à choisir ») au lieu d'être bloqué. Reste à déployer : `ttp-mcp`.
+
 1. **Tâches visibles** : appliquer la règle « interne d'office » (adresse, montant, taux, autre
    créateur) aussi à la modification et aux tâches écrites dans l'app, par un déclencheur en base
    (**SQL**) et un garde dans `modifier_element` (**fonction**).

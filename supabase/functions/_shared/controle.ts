@@ -15,6 +15,7 @@
 // ============================================================================
 
 import { foldName } from "./exclusivites.ts";
+import { nomProvisoire } from "./nomRoster.ts";
 import { estPublicite, etatDroit, lienPubsMeta, lireDroits } from "./alfredSuivi.ts";
 import { reversementRows, type Detail, type Payout } from "./reversements.ts";
 import { depotsEnAttente, joursDepuis, type Depot } from "./depots.ts";
@@ -35,6 +36,7 @@ export type RegleId =
   | "paiement_avant_publication"
   | "depot_sans_suite"
   | "createur_hors_roster"
+  | "createur_a_choisir"
   | "prospect_ouvert"
   | "cachet_illisible"
   | "brief_casse"
@@ -207,6 +209,7 @@ const ORDRE_REGLE: RegleId[] = [
   "etape_paiement",
   "depot_sans_suite",
   "createur_hors_roster",
+  "createur_a_choisir",
   "prospect_ouvert",
   "cachet_illisible",
   "brief_casse",
@@ -522,7 +525,8 @@ export function controler(input: ControleInput): Probleme[] {
     const absents = new Map<string, CtrlCollab[]>();
     for (const c of collabs) {
       const k = foldName(c.creator);
-      if (!k || c.status === "archivee" || roster.has(k)) continue;
+      // Vide ou provisoire (« À choisir… ») : règle 4 bis, une ligne par collab.
+      if (!k || nomProvisoire(c.creator) || c.status === "archivee" || roster.has(k)) continue;
       absents.set(k, [...(absents.get(k) ?? []), c]);
     }
     for (const [k, list] of absents) {
@@ -538,6 +542,24 @@ export function controler(input: ControleInput): Probleme[] {
         decision: true,
       });
     }
+  }
+
+  // 4 bis. Collab en cours sans créateur, ou au créateur provisoire (« À choisir… », « ? ») :
+  // invisible pour tout créateur, chiffres rattachés à personne (lot 1 de docs/DONNEES-ET-ALFRED.md,
+  // la collab « … × À »). Une ligne par collab ; le roster n'a pas besoin d'être lu.
+  for (const c of collabs) {
+    if (!collabOuverte(c) || (txt(c.creator) && !nomProvisoire(c.creator))) continue;
+    const provisoire = txt(c.creator);
+    add({
+      id: `createur_a_choisir:${c.id}`,
+      regle: "createur_a_choisir",
+      gravite: "moyenne",
+      titre: court(`Créateur à choisir : ${txt(c.brand) || "collab"}`),
+      detail: `${provisoire ? `La collab ${txt(c.brand)} a pour créateur « ${provisoire} », pas un nom du roster` : `La collab ${txt(c.brand)} n'a pas de créateur`} : aucun créateur ne la voit, et sa commission et ses reversements ne se rattachent à personne. Choisir le créateur dans la collab dès qu'il est décidé.`,
+      lien: collabLien(c),
+      correction: null,
+      decision: true,
+    });
   }
 
   // 5. Prospect encore ouvert alors qu'une collab en cours existe pour la marque et le créateur.

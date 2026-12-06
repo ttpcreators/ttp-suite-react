@@ -43,7 +43,7 @@ import { noteCreatorsColumn, todosHaveCreators } from "@/lib/todoCreatorsDb";
 import { aPrevenirApresConfier, creatorsANotifier, memesCreateurs, mentionCachee, patchConfier, pushFinTache, visibiliteCreation } from "@/lib/todoDemande";
 import { notePourCreateurColumn, todosHavePourCreateur } from "@/lib/todoDemandeDb";
 import { AlerteTacheVisible } from "@/components/tache-discrete";
-import { alerteTache } from "../../supabase/functions/_shared/tacheDiscrete.ts";
+import { alerteTache, CHAMPS_INTERNE, verdictModification } from "../../supabase/functions/_shared/tacheDiscrete.ts";
 import { Checkbox } from "@/components/ui/checkbox";
 import { appendPoint, latestPoint, parsePoints, progressColumnMissing } from "@/lib/todoProgress";
 import { TONE_DOT, TONE_TEXT, type StatusTone } from "@/lib/statusTone";
@@ -393,10 +393,25 @@ export function Todo() {
     rowsRef.current = rows;
   }, [rows]);
   const todoQueue = useRef<Record<string, Promise<boolean>>>({});
+  // Tâches passées en interne d'office par la dernière écriture (voir patchTodo) : l'appelant
+  // ne prévient pas le créateur et ne dit pas « visible ».
+  const gardeesInternes = useRef(new Set<string>());
   const patchTodo = (id: string, build: (r: Row) => Partial<Row>): Promise<boolean> => {
     const cur = (rowsRef.current ?? []).find((r) => r.id === id);
     if (!cur) return Promise.resolve(false);
-    const patch = build(cur);
+    // Même règle que le connecteur (modifier_element) : une tâche de l'agence qui serait lue par
+    // ses créateurs avec un autre créateur, une adresse mail, un montant ou un taux de commission
+    // reste interne, et le toast dit quoi retirer (décision de Marc du 6 déc. 2026).
+    const demande = build(cur);
+    const verdict = verdictModification(cur as unknown as Record<string, unknown>, demande as Record<string, unknown>, roster, titleCase);
+    const forcee = verdict.interne && verdict.alerte;
+    const patch: Partial<Row> = forcee
+      ? { ...demande, visible_createur: CHAMPS_INTERNE.visible_createur, ...("pour_createur" in cur || "pour_createur" in demande ? { pour_createur: CHAMPS_INTERNE.pour_createur } : {}) }
+      : demande;
+    if (forcee) {
+      gardeesInternes.current.add(id);
+      toast(`Tâche gardée interne : elle contient ${verdict.alerte!.dit}. Retire ce passage pour la rendre visible.`);
+    } else gardeesInternes.current.delete(id);
     const next = { ...cur, ...patch };
     const keys = Object.keys(patch) as (keyof Row)[];
     const back = Object.fromEntries(keys.map((k) => [k, cur[k]])) as Partial<Row>;
@@ -502,7 +517,7 @@ export function Todo() {
     // est vrai, la rendrait de nouveau visible.
     const avecColonne = !on && (await todosHavePourCreateur());
     const ok = await patchTodo(row.id, () => (on ? { visible_createur: true } : { visible_createur: false, ...(avecColonne ? { pour_createur: false } : {}) }));
-    if (!ok) return;
+    if (!ok || (on && gardeesInternes.current.has(row.id))) return;
     if (on) for (const name of shownTo({ ...row, visible_createur: true })) notifyCreator("task", name, row.text, row.id);
     toast(on ? `Visible par ${creatorsLabel(todoCreators(row))} ✓` : "Tâche redevenue interne ✓");
   };
@@ -510,7 +525,7 @@ export function Todo() {
   // rend aussi visible et le prévient. Décochée : il la lit dans « Ton agence s'en occupe ».
   const setPourCreateur = async (row: Row, on: boolean) => {
     const ok = await patchTodo(row.id, () => (on ? { pour_createur: true, visible_createur: true } : { pour_createur: false }));
-    if (!ok) return;
+    if (!ok || (on && gardeesInternes.current.has(row.id))) return;
     if (on) for (const name of todoCreators(row)) notifyCreator("task", name, row.text, row.id);
     const who = creatorsLabel(todoCreators(row));
     toast(on ? `À faire par ${who} ✓ · visible par ${who}` : "Suivie par l'agence ✓ · toujours visible");
@@ -688,7 +703,7 @@ export function Todo() {
     const confier = patchConfier(row, list, await todosHavePourCreateur());
     const patch = { ...creatorsPatch(list, await todosHaveCreators(), row.tag), ...confier };
     const ok = await patchTodo(row.id, () => patch);
-    if (!ok) return;
+    if (!ok || gardeesInternes.current.has(row.id)) return;
     for (const name of aPrevenirApresConfier(row, list, confier)) notifyCreator("task", name, row.text, row.id);
     const label = creatorsLabel(list);
     // Tâche qui reste interne (rappel de collab, case « Côté créateur » décochée) : le créateur
@@ -734,6 +749,10 @@ export function Todo() {
 
   /** Création d'une tâche (formulaire complet ET barre d'ajout rapide). Renvoie la ligne créée. */
   const createTodo = async (f: { text: string; descr: string; note: string; due: string; priority: Priority; creators: string[]; interne?: boolean }): Promise<Row | null> => {
+    // Visible par un créateur avec un passage de trop : créée interne d'office (comme creer_tache
+    // du connecteur, décision de Marc du 6 déc. 2026), et le toast dit quoi retirer.
+    const alerte = !f.interne && f.creators.length ? alerteTache({ text: f.text, descr: f.descr, creators: f.creators }, roster, titleCase) : null;
+    if (alerte) f = { ...f, interne: true };
     const row = {
       text: f.text.trim(),
       descr: f.descr.trim() || null,
@@ -764,7 +783,15 @@ export function Todo() {
     if (f.note.trim() && !(await saveNote(createdRow.id, f.note))) toast("Avancement non enregistré, réessaie");
     // Push à chaque créateur concerné (s'il a activé les notifs sur son téléphone).
     for (const name of shownTo(createdRow)) notifyCreator("task", name, f.text.trim(), createdRow.id);
-    toast(f.creators.length && !f.interne ? `Tâche ajoutée ✓ · visible par ${creatorsLabel(f.creators)}` : f.creators.length ? "Tâche ajoutée ✓ · interne" : "Tâche ajoutée ✓");
+    toast(
+      alerte
+        ? `Tâche ajoutée, gardée interne : elle contient ${alerte.dit}. Retire ce passage pour la rendre visible.`
+        : f.creators.length && !f.interne
+          ? `Tâche ajoutée ✓ · visible par ${creatorsLabel(f.creators)}`
+          : f.creators.length
+            ? "Tâche ajoutée ✓ · interne"
+            : "Tâche ajoutée ✓",
+    );
     return createdRow;
   };
 
@@ -830,10 +857,6 @@ export function Todo() {
         creators: parsed.creators,
       });
       if (created) setQuick("");
-      // Ajout rapide visible par un créateur avec un passage de trop : pas de place pour
-      // l'avertissement sous la barre, il est dans la fiche (« Passer en interne »).
-      if (created && created.visible_createur && alerteTache({ text: created.text, creators: parsed.creators }, roster))
-        toast("Visible par le créateur, à relire : ouvre la fiche pour la passer en interne");
     } catch {
       toast("Erreur, réessaie");
     } finally {

@@ -43,8 +43,23 @@ describe("créateur hors roster", () => {
   it("roster illisible : règle sautée (jamais « tout est cassé »)", () => {
     expect(regles({ creators: null, collabs: [collab({ creator: "Zoe Fictive" })] })).toEqual([]);
   });
-  it("collab archivée ou sans créateur : rien", () => {
-    expect(regles({ collabs: [collab({ creator: "Zoe Fictive", status: "archivee" }), collab({ id: "x", creator: null })] })).toEqual([]);
+  it("collab archivée : rien", () => {
+    expect(regles({ collabs: [collab({ creator: "Zoe Fictive", status: "archivee" })] })).toEqual([]);
+  });
+});
+
+describe("créateur à choisir", () => {
+  it("collab en cours sans créateur ou au nom provisoire : une ligne par collab, pas « hors roster »", () => {
+    const out = controler(base({ collabs: [collab({ id: "x", creator: null }), collab({ id: "y", creator: "À choisir (sélection de Marc)" })] }));
+    expect(out.map((p) => [p.regle, p.id])).toEqual([
+      ["createur_a_choisir", "createur_a_choisir:x"],
+      ["createur_a_choisir", "createur_a_choisir:y"],
+    ]);
+    expect(out[1].detail).toContain("À choisir");
+    expect(out[0].titre.length).toBeLessThanOrEqual(45);
+  });
+  it("collab bouclée ou archivée : rien", () => {
+    expect(regles({ collabs: [collab({ id: "x", creator: null, step: 11 }), collab({ id: "y", creator: "?", status: "archivee" })] })).toEqual([]);
   });
 });
 
