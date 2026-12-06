@@ -56,6 +56,8 @@ export type Ctx = {
   propositions?: Record<string, string>;
   /** Pour un agent : brouillon → id du message Gmail relu par le verrou (l'envoi s'arrête s'il a changé depuis). */
   messages?: Record<string, string>;
+  /** Pour un agent : cet appel exact a été validé dans la page Agents (validation consommée par verrou.ts). */
+  appelValide?: boolean;
 };
 
 const enc = new TextEncoder();
