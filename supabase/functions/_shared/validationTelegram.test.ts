@@ -176,6 +176,8 @@ describe("Histoire 3 : le message du groupe suit l'état, par n'importe quel che
   it("rien tant que la proposition attend, ni pour un état inconnu ou vide", () => {
     expect(messageMaj({ ...a, statut: "a_valider" })).toBeNull();
     expect(messageMaj({ ...a, statut: "" })).toBeNull();
+    // Remise à plus tard par Marc (lot 4) : elle attend encore, son message garde ses boutons.
+    expect(messageMaj({ ...a, statut: "reporte" })).toBeNull();
   });
   it("le texte reste échappé et sous la limite de Telegram", () => {
     const m = messageMaj({ ...a, contenu: "x".repeat(9000), statut: "valide" }) ?? "";

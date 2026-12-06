@@ -815,3 +815,37 @@ describe("Histoire 4 : une seule carte par personne", () => {
     expect(wa.at(-1).boutons?.flat().length).toBeGreaterThan(0);
   });
 });
+
+// @ts-expect-error : module JavaScript d'Alfred, sans types.
+import { etatRappels, parisVersIso } from "../telegram.mjs";
+
+describe("Alfred : rappels et délégations envoyés à l'app (lot 4)", () => {
+  it("convertit une heure de Paris, été comme hiver", () => {
+    expect(parisVersIso("2026-12-08", 15, 0)).toBe("2026-12-08T14:00:00.000Z");
+    expect(parisVersIso("2027-07-01", 9, 30)).toBe("2027-07-01T07:30:00.000Z");
+  });
+
+  it("garde les rappels pas encore partis et les délégations en cours", () => {
+    const rappels = [
+      "# Rappels",
+      "- [ ] 2026-12-08 15:00 · Appeler Lorna (Nova) pour le contrat",
+      "- [x] 2026-12-05 09:00 · Déjà envoyé",
+      "- [ ] 2026-12-09 · Relancer la facture F-12",
+    ].join("\n");
+    const delegations = [
+      "- jusqu'au 2026-12-12 · gère les relances des marques · envoi autorisé",
+      "- jusqu'au 2026-12-01 · ancienne mission · sans envoi",
+      "- permanent · relances automatiques : factures J+1 et J+8 · envoi autorisé",
+      "- répondre aux demandes du site · sans envoi",
+      "pas une ligne",
+    ].join("\n");
+    expect(etatRappels(rappels, delegations, new Date("2026-12-06T10:00:00Z"))).toEqual([
+      { genre: "rappel", quand: "2026-12-08 15:00", echeance: "2026-12-08T14:00:00.000Z", texte: "Appeler Lorna (Nova) pour le contrat", envoi_autorise: false },
+      { genre: "rappel", quand: "2026-12-09", echeance: "2026-12-09T08:00:00.000Z", texte: "Relancer la facture F-12", envoi_autorise: false },
+      { genre: "delegation", quand: "jusqu'au 2026-12-12", echeance: null, texte: "gère les relances des marques", envoi_autorise: true },
+      { genre: "delegation", quand: "permanent", echeance: null, texte: "relances automatiques : factures J+1 et J+8", envoi_autorise: true },
+      { genre: "delegation", quand: null, echeance: null, texte: "répondre aux demandes du site", envoi_autorise: false },
+    ]);
+    expect(etatRappels("", "")).toEqual([]);
+  });
+});

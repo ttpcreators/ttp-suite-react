@@ -27,13 +27,21 @@
 //       rangée selon la cible (cibleDePhoto) : photo de profil d'un créateur ou photo de son media kit ;
 //       renvoie { url, avant } (avant : l'ancienne adresse, pour le bouton Annuler) ; 10 Mo au plus ;
 //       avec remettre (au lieu de contenu) : l'ancienne adresse remise, rien de téléversé
+//   { action: "rappels", rappels }        → les rappels et délégations en cours (etat/rappels.md,
+//       etat/delegations.md), remplacés en bloc dans agent.rappels (page Agents, lecture) ; envoyés
+//       par l'iMac quand ils changent (lot 4 de docs/DONNEES-ET-ALFRED.md). Table absente (SQL
+//       2026-12-06 pas lancé) : { ok: false, absente: true }, rien ne casse
+//   { action: "noter_envoi", canal, … }   → un envoi fait hors du connecteur (WhatsApp parti par le
+//       pont de l'iMac, brouillon fait par spark.mjs dans une boîte) noté dans mcp_log au nom de la
+//       connexion d'Alfred, même format que le connecteur : l'anti-doublon d'équipe le voit
 // AUTH : verify_jwt = false (config.toml) + secret ALFRED_PONT_SECRET (aussi dans config.env de l'iMac),
 // ou, sans ce secret, « tg:<empreinte SHA-256 du jeton du bot d'Alfred> » : l'iMac a déjà ce jeton
 // (ALFRED_BOT_TOKEN), le même est posé côté Supabase ; le jeton lui-même ne circule jamais.
 // ============================================================================
 
 import { getServiceClient, timingSafeEqualStr } from "../_shared/google.ts";
-import { LIEN_JOURS, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
+import { LIEN_JOURS, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, rappelsPropres, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
+import { ligneJournal } from "../_shared/mcpJournal.ts";
 import { attachmentFromThread } from "../ttp-mcp/gmail.ts";
 import { nomPropre, tailleBase64, typeAccepte, typeDuNom } from "../_shared/piecesJointes.ts";
 import { couper, texteSur } from "../_shared/texteSur.ts";
@@ -178,6 +186,38 @@ Deno.serve(async (req: Request) => {
     const { data, error } = await getServiceClient().storage.from(bucket).createSignedUrl(path, LIEN_JOURS * 86400, { download: nom });
     if (error || !data?.signedUrl) return json({ error: error?.message ?? "lien refusé (fichier pas encore arrivé ?)" }, 400);
     return json({ ok: true, url: data.signedUrl, jours: LIEN_JOURS });
+  }
+
+  // Rappels et délégations d'Alfred, visibles dans la page Agents (lot 4, 6 décembre 2026).
+  if (body.action === "rappels") {
+    const lignes = rappelsPropres(body.rappels);
+    if (!lignes) return json({ error: "rappels : une liste attendue" }, 400);
+    // Remplacés en bloc : l'iMac envoie toujours la liste complète.
+    const { error: eDel } = await db.from("rappels").delete().not("id", "is", null);
+    if (eDel) {
+      const absente = eDel.code === "42P01" || eDel.code === "PGRST205" || /rappels/.test(eDel.message ?? "");
+      if (!absente) console.warn("alfred-pont rappels refusés", eDel.message);
+      return json({ ok: false, absente, error: eDel.message }, absente ? 200 : 500);
+    }
+    if (lignes.length) {
+      const { error } = await db.from("rappels").insert(lignes.map((l) => ({ ...l, maj_le: maintenant })));
+      if (error) return json({ error: error.message }, 500);
+    }
+    return json({ ok: true, n: lignes.length });
+  }
+
+  // Un envoi hors connecteur, noté dans mcp_log comme une ligne du connecteur d'Alfred (lot 4).
+  if (body.action === "noter_envoi") {
+    const e = envoiHorsConnecteur(body);
+    if (!e) return json({ error: "envoi illisible" }, 400);
+    const sb = getServiceClient();
+    // La connexion « agent autonome » d'Alfred : son compte et son identifiant, comme ses appels du connecteur.
+    const { data: gr, error: eGr } = await sb.from("mcp_grants").select("id, user_id").eq("agent", true).is("revoked_at", null).order("last_used_at", { ascending: false, nullsFirst: false }).limit(1);
+    const g = ((gr as { id: string; user_id: string }[] | null) ?? [])[0];
+    if (eGr || !g) return json({ ok: false, error: eGr?.message ?? "connexion d'Alfred introuvable" }, 200);
+    const ligne = ligneJournal({ userId: g.user_id, grantId: g.id, tool: e.tool, args: e.args, res: { text: "", isError: false } });
+    const { error } = await sb.from("mcp_log").insert(ligne);
+    return error ? json({ error: error.message }, 500) : json({ ok: true, tool: e.tool });
   }
 
   if (body.action !== "pouls") return json({ error: "action" }, 400);

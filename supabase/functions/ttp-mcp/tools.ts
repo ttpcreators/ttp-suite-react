@@ -16,7 +16,8 @@
 import { deepLinkUrl, makePayload, sendTo } from "../_shared/push.ts";
 import { ligneFicheCreateur, lignePage } from "../_shared/lienApp.ts";
 import { refusCachetOutil } from "../_shared/cachet.ts";
-import { OUTILS_EQUIPE, doublonEquipe, doublonSoiMeme, ligneActionEquipe, type LigneMail } from "../_shared/equipeClaude.ts";
+import { heureDeReport, reportEchu, reportPasEnPlace } from "../_shared/remisPlusTard.ts";
+import { OUTILS_EQUIPE, OUTILS_MAILS, doublonEquipe, doublonSoiMeme, ligneActionEquipe, type LigneMail } from "../_shared/equipeClaude.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { APP_TIMEZONE, CALENDAR_ID, gcalFetch, getServiceClientAvecEntetes, triggerSync } from "../_shared/google.ts";
 import { entetesActeur } from "../_shared/acteurConnecteur.ts";
@@ -896,14 +897,15 @@ async function originesDe(sb: SupabaseClient, rows: Json[]): Promise<Map<string,
 const aValider: Tool = {
   name: "a_valider",
   title: "File « À valider » des agents",
-  description: "Propositions des agents qui attendent la validation de l'équipe (page Agents → À valider) : messages WhatsApp ou mails à envoyer, alertes, étapes de collab à avancer. Les propositions marquées périmées par l'agent sont listées à part. Donne l'id pour ecarter_proposition. Avec « modifications » : aussi les textes que Marc a corrigés avant de valider (avant / après), pour en tirer des leçons.",
+  description: "Propositions des agents qui attendent la validation de l'équipe (page Agents → À valider) : messages WhatsApp ou mails à envoyer, alertes, étapes de collab à avancer. Les propositions marquées périmées par l'agent sont listées à part, comme celles que Marc a remises à plus tard (statut « reporte », avec l'heure où les lui remontrer). Donne l'id pour ecarter_proposition. Avec « modifications » : aussi les textes que Marc a corrigés avant de valider (avant / après), pour en tirer des leçons.",
   inputSchema: { type: "object", properties: { agent: { type: "string", description: "Nom de l'agent (facultatif)" }, modifications: { type: "boolean", description: "true : ajoute les dernières corrections de Marc (texte avant / après) sur les propositions de cet agent" }, jours: { type: "number", description: "Pour modifications : nombre de jours (défaut 14, 60 au plus)" } }, additionalProperties: false },
   founder: true,
   run: async (sb, _c, a) => {
     const db = sb.schema("agent");
     const [{ data, error }, { data: ags }] = await Promise.all([
       // « * » : la colonne `outil` n'existe qu'après le SQL 2026-11-27-securite-alfred.
-      db.from("actions").select("*").in("statut", ["a_valider", "valide"]).order("cree_le", { ascending: false }).limit(200),
+      // « reporte » (lot 4, SQL 2026-12-06) : remis à plus tard par Marc ; avant le SQL, aucune ligne.
+      db.from("actions").select("*").in("statut", ["a_valider", "valide", "reporte"]).order("cree_le", { ascending: false }).limit(200),
       db.from("agents").select("id, nom, slug"),
     ]);
     if (error) return fail(`Lecture de la file impossible : ${error.message}`);
@@ -913,8 +915,11 @@ const aValider: Tool = {
     const rows = ((data as Json[] | null) ?? []).filter((r) => !want || nameOf(r).toLowerCase().includes(want));
     // Validé dans la page Agents (bouton « Valider ») : Marc a dit oui depuis l'app, l'agent l'envoie.
     const valides = rows.filter((r) => r.statut === "valide");
-    const live = rows.filter((r) => r.statut !== "valide" && !isStale(r));
-    const stale = rows.filter((r) => r.statut !== "valide" && isStale(r));
+    const reportees = rows.filter((r) => r.statut === "reporte");
+    const live = rows.filter((r) => r.statut === "a_valider" && !isStale(r));
+    const stale = rows.filter((r) => r.statut === "a_valider" && isStale(r));
+    const quandReport = (r: Json) => (r.reporte_jusqu ? new Date(String(r.reporte_jusqu)).toLocaleString("fr-FR", { timeZone: "Europe/Paris", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+    const ligneReport = (r: Json) => `${line(r)}\n  ${reportEchu(r.reporte_jusqu as string | null) ? "L'heure est venue : remets-la dans ta liste à valider." : `À remontrer à Marc à partir du ${quandReport(r)}.`}`;
     // Un appel d'outil validé (verrou des agents) : l'appeler avec exactement ces arguments ; le serveur marque la proposition envoyée.
     const outilDe = (r: Json) => {
       const p = lireOutil(r.outil);
@@ -943,6 +948,7 @@ const aValider: Tool = {
       ...(valides.length ? [`\n## Validées dans l'app, à envoyer maintenant (puis ecarter_proposition avec statut « envoye »)\n${valides.map(line).join("\n")}\n`] : []),
       lines(live.map(line), "Rien à valider."),
       stale.length ? `\n## Périmées (l'agent les a remplacées : à écarter)\n${stale.map(line).join("\n")}` : "",
+      reportees.length ? `\n## Remises à plus tard par Marc · ${reportees.length}\n${reportees.map(ligneReport).join("\n")}` : "",
       modifs,
     ].filter(Boolean).join("\n"));
   },
@@ -953,7 +959,7 @@ async function idProposition(sb: SupabaseClient, brut: string): Promise<{ id: st
   const x = brut.trim().toLowerCase().replace(/^proposition\s+/, "");
   if (/^[0-9a-f-]{36}$/.test(x)) return { id: x };
   if (!/^[0-9a-f]{8,35}$/.test(x.replace(/-/g, ""))) return { erreur: `Id de proposition invalide : « ${brut} ». Prends l'id exact (36 caractères) dans a_valider, ligne « [proposition …] ».` };
-  const { data, error } = await sb.schema("agent").from("actions").select("id").in("statut", ["a_valider", "valide"]).limit(300);
+  const { data, error } = await sb.schema("agent").from("actions").select("id").in("statut", ["a_valider", "valide", "reporte"]).limit(300);
   if (error) return { erreur: `Propositions illisibles : ${error.message}` };
   const ids = ((data as { id: string }[] | null) ?? []).map((r) => String(r.id)).filter((i) => i.startsWith(x));
   if (ids.length === 1) return { id: ids[0] };
@@ -963,8 +969,8 @@ async function idProposition(sb: SupabaseClient, brut: string): Promise<{ id: st
 const ecarterProposition: Tool = {
   name: "ecarter_proposition",
   title: "Écarter une proposition d'agent",
-  description: "Retire une proposition de la file « À valider » : statut « ecarte » (périmée, remplacée, refusée) ou « envoye » (c'est parti : sur le oui de Marc, ou déjà fait ailleurs). Un mail validé puis mis dans la file d'envoi (programmer_envoi) se marque « envoye ». Pour annuler un mail mis en file par une connexion d'agent, utiliser annuler_envoi : la proposition est déjà « envoye » et écarter ne s'applique plus. La liste de l'app et celle de Telegram restent ainsi la même. Donner l'id (a_valider).",
-  inputSchema: { type: "object", properties: { proposition: { type: "string", description: "Id de la proposition" }, statut: { type: "string", enum: ["ecarte", "envoye"], description: "ecarte (défaut) ou envoye" } }, required: ["proposition"], additionalProperties: false },
+  description: "Retire une proposition de la file « À valider » : statut « ecarte » (périmée, remplacée, refusée) ou « envoye » (c'est parti : sur le oui de Marc, ou déjà fait ailleurs). Statut « reporte » : Marc l'a remise à plus tard (bouton « Plus tard ») ; elle quitte « À valider » pour « Remis à plus tard » dans l'app, avec jusqu_au (AAAA-MM-JJ HH:MM, heure de Paris ; demain 9 h par défaut), et se valide ou s'écarte encore ensuite. Un mail validé puis mis dans la file d'envoi (programmer_envoi) se marque « envoye ». Pour annuler un mail mis en file par une connexion d'agent, utiliser annuler_envoi : la proposition est déjà « envoye » et écarter ne s'applique plus. La liste de l'app et celle de Telegram restent ainsi la même. Donner l'id (a_valider).",
+  inputSchema: { type: "object", properties: { proposition: { type: "string", description: "Id de la proposition" }, statut: { type: "string", enum: ["ecarte", "envoye", "reporte"], description: "ecarte (défaut), envoye, ou reporte (remis à plus tard par Marc)" }, jusqu_au: { type: "string", description: "reporte : quand la remontrer à Marc, AAAA-MM-JJ HH:MM heure de Paris (défaut : demain 9 h)" } }, required: ["proposition"], additionalProperties: false },
   write: true,
   founder: true,
   run: async (sb, _c, a) => {
@@ -974,8 +980,23 @@ const ecarterProposition: Tool = {
     const lu = await idProposition(sb, str(a.proposition, 40));
     if ("erreur" in lu) return fail(lu.erreur);
     const id = lu.id;
+    // Remis à plus tard (lot 4, SQL 2026-12-06) : seulement une proposition qui attend encore Marc.
+    if (str(a.statut) === "reporte") {
+      const h = heureDeReport(str(a.jusqu_au, 40));
+      if ("erreur" in h) return fail(`Proposition non reportée : ${h.erreur}.`);
+      const { data: rp, error: eRp } = await db.from("actions").update({ statut: "reporte", reporte_jusqu: h.iso }).eq("id", id).in("statut", ["a_valider", "reporte"]).select("type, cible");
+      if (eRp) {
+        if (reportPasEnPlace(eRp)) return fail("Le statut « reporte » n'est pas encore en place dans l'app (SQL 2026-12-06 à lancer) : garde la ligne dans etat/a-valider.md, comme avant.");
+        return fail(`Proposition non reportée : ${eRp.message}`);
+      }
+      const r = (rp as Json[] | null)?.[0];
+      if (!r) return fail("Proposition introuvable, déjà validée ou déjà traitée : rien à reporter.");
+      const quand = new Date(h.iso).toLocaleString("fr-FR", { timeZone: "Europe/Paris", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+      await db.from("journal").insert({ action: "marc_reporte", detail: `${r.type} · ${r.cible ?? ""} · jusqu'au ${quand} (via Claude)` }).then(() => {}, () => {});
+      return ok(`Proposition remise à plus tard : ${r.type} · ${r.cible ?? ""}, à remontrer à Marc à partir du ${quand}. Elle passe dans « Remis à plus tard » de l'app.`);
+    }
     const statut = str(a.statut) === "envoye" ? "envoye" : "ecarte";
-    const { data, error } = await db.from("actions").update({ statut, traite_le: new Date().toISOString() }).eq("id", id).in("statut", ["a_valider", "valide"]).select("type, cible");
+    const { data, error } = await db.from("actions").update({ statut, traite_le: new Date().toISOString() }).eq("id", id).in("statut", ["a_valider", "valide", "reporte"]).select("type, cible");
     if (error) return fail(`Proposition non mise à jour : ${error.message}`);
     const row = (data as Json[] | null)?.[0];
     if (!row) {
@@ -3348,7 +3369,7 @@ const noterJournal: Tool = {
 async function doublonDeMoi(sb: SupabaseClient, userId: string, adresses: string[], fil: string, objet: string): Promise<LigneMail | null> {
   if (!userId || !adresses.length) return null;
   const depuis = new Date(Date.now() - 86400000).toISOString();
-  const { data, error } = await sb.from("mcp_log").select("tool, summary, at").eq("ok", true).eq("user_id", userId).in("tool", ["creer_brouillon_mail", "envoyer_mail"]).gte("at", depuis)
+  const { data, error } = await sb.from("mcp_log").select("tool, summary, at").eq("ok", true).eq("user_id", userId).in("tool", [...OUTILS_MAILS]).gte("at", depuis)
     .or(adresses.slice(0, 5).map((x) => `summary.ilike.%${x.replace(/[%,()]/g, "")}%`).join(",")).order("at", { ascending: false }).limit(30);
   if (error || !data?.length) return null;
   return doublonSoiMeme((data as { tool: string; summary: string | null; at: string }[]).map((r) => ({ ...r, qui: "toi" })), adresses, fil, objet);
@@ -3358,7 +3379,7 @@ async function doublonDeMoi(sb: SupabaseClient, userId: string, adresses: string
 async function doublonDansEquipe(sb: SupabaseClient, userId: string, adresses: string[], fil: string): Promise<LigneMail | null> {
   if (!userId || (!adresses.length && !fil)) return null;
   const depuis = new Date(Date.now() - (fil ? 2 : 15) * 86400000).toISOString();
-  let q = sb.from("mcp_log").select("user_id, tool, summary, at").eq("ok", true).neq("user_id", userId).in("tool", ["creer_brouillon_mail", "envoyer_mail"]).gte("at", depuis).order("at", { ascending: false }).limit(50);
+  let q = sb.from("mcp_log").select("user_id, tool, summary, at").eq("ok", true).neq("user_id", userId).in("tool", [...OUTILS_MAILS]).gte("at", depuis).order("at", { ascending: false }).limit(50);
   q = fil ? q.ilike("summary", `%${fil}%`) : q.or(adresses.slice(0, 5).map((x) => `summary.ilike.%${x.replace(/[%,()]/g, "")}%`).join(","));
   const { data, error } = await q;
   if (error || !data?.length) return null;
@@ -3509,7 +3530,7 @@ const proposerAction: Tool = {
       if (!col) return fail("Collab introuvable.");
       if (Number(col.step) >= etape) return fail(`${col.brand} × ${titleCase(col.creator)} est déjà à l'étape ${col.step} « ${COLLAB_STEPS[Number(col.step) - 1] ?? ""} » : rien à proposer.`);
       lien = lienAvance(id, etape);
-      const { data: deja } = await sb.schema("agent").from("actions").select("id").eq("statut", "a_valider").eq("lien_spark", lien).limit(1);
+      const { data: deja } = await sb.schema("agent").from("actions").select("id").in("statut", ["a_valider", "reporte"]).eq("lien_spark", lien).limit(1);
       const dejaId = ((deja as Json[] | null) ?? [])[0]?.id;
       if (dejaId) return fail(`Déjà proposé (proposition ${dejaId}) : Marc ne l'a pas encore validé.`);
       cible = couper(`${col.brand} × ${titleCase(col.creator)}`, 200);
@@ -3538,7 +3559,7 @@ const proposerAction: Tool = {
         }
         if (!lu.claude) return fail(`Proposition non déposée : le brouillon ${cite.brouillon} n'a pas été préparé par Claude (creer_brouillon_mail).`);
         const empreinte = await empreinteBrouillon(lu);
-        const { data: ouverts } = await sb.schema("agent").from("actions").select("id, type, outil").eq("type", "brouillon_mail").in("statut", ["a_valider", "valide"]).not("outil", "is", null).limit(200);
+        const { data: ouverts } = await sb.schema("agent").from("actions").select("id, type, outil").eq("type", "brouillon_mail").in("statut", ["a_valider", "valide", "reporte"]).not("outil", "is", null).limit(200);
         const meme = ((ouverts as Json[] | null) ?? []).find((r) => {
           const b = brouillonDe({ type: String(r.type), outil: r.outil });
           return !!b && b.brouillon === cite.brouillon && b.empreinte === empreinte;
@@ -3565,7 +3586,7 @@ const proposerAction: Tool = {
       const props = vise ? Object.keys((vise.inputSchema.properties as Json | undefined) ?? {}) : null;
       const pb = problemeOutilPropose(p, props);
       if (pb || !p || !vise) return fail(`Proposition non déposée : ${pb ?? "outil introuvable"}.`);
-      const { data: ouvertes } = await sb.schema("agent").from("actions").select("id, outil").in("statut", ["a_valider", "valide"]).not("outil", "is", null).limit(200);
+      const { data: ouvertes } = await sb.schema("agent").from("actions").select("id, outil").in("statut", ["a_valider", "valide", "reporte"]).not("outil", "is", null).limit(200);
       const deja = ((ouvertes as Json[] | null) ?? []).find((r) => {
         const q = lireOutil(r.outil);
         return !!q && memeAppel(q, p.nom, p.arguments);

@@ -83,6 +83,8 @@ export const TABLES_EXCLUES: Readonly<Record<string, RaisonExclusion>> = {
   ig_profiles: "base",
   yt_channels: "caches", tt_commercial: "caches",
   public_mediakit: "vues", public_agency_mediakit: "vues", public_roster: "vues", public_creator_lists: "vues",
+  // Copie des fichiers de l'iMac d'Alfred (lot 4), renvoyée toute seule à son passage suivant.
+  "agent.rappels": "technique",
 };
 
 /** Nom affiché : « contacts », « agent.lecons ». */

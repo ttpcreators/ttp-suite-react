@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alfredHorsLigne, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, reglagesPropres, REGLAGES_DE_BASE, typeLien, typePhoto } from "./alfredPont.ts";
+import { alfredHorsLigne, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, OUTIL_SPARK, OUTIL_WHATSAPP, rappelsPropres, RAPPELS_MAX, reglagesPropres, REGLAGES_DE_BASE, typeLien, typePhoto } from "./alfredPont.ts";
 
 describe("pont Alfred ↔ app", () => {
   it("complète et borne les réglages", () => {
@@ -61,5 +61,43 @@ describe("les fichiers lourds à partager", () => {
     expect(bucketDuChemin("alfred/gros/2026-12-01/ab12cd34-video.mp4")).toBe("transferts");
     expect(bucketDuChemin("alfred/liens/2026-12-01/ab12cd34-brief.pdf")).toBe("documents");
     expect(bucketDuChemin("createurs/zoe/contrat.pdf")).toBeNull();
+  });
+});
+
+describe("pont Alfred ↔ app : rappels et envois hors connecteur (lot 4)", () => {
+  it("garde les rappels et délégations lisibles, bornés et dans l'ordre", () => {
+    const l = rappelsPropres([
+      { genre: "rappel", quand: "2026-12-08 15:00", echeance: "2026-12-08T14:00:00.000Z", texte: "  Appeler   Lorna (Nova)  " },
+      { genre: "delegation", quand: "jusqu'au 2026-12-12", texte: "Relances des factures", envoi_autorise: true },
+      { genre: "autre", texte: "ignoré" },
+      { genre: "rappel", texte: "   " },
+      { genre: "rappel", texte: "Sans date", echeance: "pas une date" },
+    ]);
+    expect(l).toEqual([
+      { genre: "rappel", quand: "2026-12-08 15:00", echeance: "2026-12-08T14:00:00.000Z", texte: "Appeler Lorna (Nova)", envoi_autorise: false, ordre: 0 },
+      { genre: "delegation", quand: "jusqu'au 2026-12-12", echeance: null, texte: "Relances des factures", envoi_autorise: true, ordre: 1 },
+      { genre: "rappel", quand: null, echeance: null, texte: "Sans date", envoi_autorise: false, ordre: 2 },
+    ]);
+    expect(rappelsPropres("pas une liste")).toBeNull();
+    expect(rappelsPropres([])).toEqual([]);
+    expect(rappelsPropres(Array.from({ length: 150 }, (_, i) => ({ genre: "rappel", texte: `R${i}` })))?.length).toBe(RAPPELS_MAX);
+    expect(rappelsPropres([{ genre: "rappel", texte: "x".repeat(900) }])?.[0].texte.length).toBe(400);
+  });
+
+  it("note un WhatsApp du pont sans numéro ni texte", () => {
+    expect(envoiHorsConnecteur({ canal: "whatsapp", nom: "Léa Exemple", numero: "33600000000", message: "privé" })).toEqual({ tool: OUTIL_WHATSAPP, args: { nom: "Léa Exemple", canal: "whatsapp", par: "pont de l'iMac" } });
+    expect(envoiHorsConnecteur({ canal: "whatsapp", nom: "Léa", par_marc: true })?.args.par).toBe("Marc depuis WhatsApp");
+    expect(envoiHorsConnecteur({ canal: "whatsapp", nom: " " })).toBeNull();
+  });
+
+  it("note un brouillon Spark comme un brouillon du connecteur (a, boite, objet)", () => {
+    expect(envoiHorsConnecteur({ canal: "spark", boite: "Nova.Pro@Exemple.fr", a: ["Paul@marque.fr", "pas une adresse"], objet: "Tournage", corps: "secret" })).toEqual({
+      tool: OUTIL_SPARK,
+      args: { boite: "nova.pro@exemple.fr", a: "paul@marque.fr", objet: "Tournage" },
+    });
+    expect(envoiHorsConnecteur({ canal: "spark", boite: "nova.pro@exemple.fr", reponse_a: "12345" })?.args).toEqual({ boite: "nova.pro@exemple.fr", reponse_spark: "12345" });
+    expect(envoiHorsConnecteur({ canal: "spark", boite: "nova.pro@exemple.fr" })).toBeNull();
+    expect(envoiHorsConnecteur({ canal: "spark", a: "paul@marque.fr" })).toBeNull();
+    expect(envoiHorsConnecteur({ canal: "mail" })).toBeNull();
   });
 });

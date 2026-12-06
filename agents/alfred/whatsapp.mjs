@@ -678,6 +678,20 @@ function numeroEntree(entree) {
   }
 }
 
+/**
+ * Un WhatsApp parti, noté dans l'app par le pont (telegram.mjs noter-envoi, lot 4 de
+ * docs/DONNEES-ET-ALFRED.md) : l'équipe le voit, et Gianni n'écrit pas en double à la même
+ * personne. Seulement le nom de la discussion (ni numéro ni texte). Jamais bloquant.
+ */
+function noterEnvoi(nom, parMarc = false) {
+  if (process.env.VITEST || !existsSync("telegram.mjs")) return;
+  try {
+    execFileSync("node", ["telegram.mjs", "noter-envoi", JSON.stringify({ canal: "whatsapp", nom, ...(parMarc ? { par_marc: true } : {}) })], { stdio: "ignore", timeout: 20_000 });
+  } catch {
+    // l'envoi est parti : la note dans l'app peut manquer
+  }
+}
+
 async function envoyer(id) {
   if (!ID_ENVOI.test(String(id ?? ""))) throw new Error("Usage : node whatsapp.mjs envoyer <id> (l'id du bouton « Envoyer », « oui whatsapp <id> »).");
   const fichier = join(A_ENVOYER, `${id}.txt`);
@@ -705,6 +719,7 @@ async function envoyer(id) {
     renameSync(fichier, join(ENVOYES, `${id}.txt`));
     rmSync(join(OUI, id), { force: true });
     appendFileSync(join(ENVOYES, "journal.log"), `${heure(new Date())} · ${id} · ${entree.nom} · déjà envoyé par Marc\n`);
+    noterEnvoi(entree.nom, true);
     console.log(`Déjà envoyé par Marc à ${entree.nom} depuis WhatsApp : rien de plus n'est parti.`);
     return;
   }
@@ -726,6 +741,7 @@ async function envoyer(id) {
   renameSync(fichier, join(ENVOYES, `${id}.txt`));
   rmSync(join(OUI, id), { force: true });
   appendFileSync(join(ENVOYES, "journal.log"), `${heure(new Date())} · ${id} · ${entree.nom}\n`);
+  noterEnvoi(entree.nom);
   console.log(`Envoyé sur WhatsApp à ${entree.nom} (${heure(new Date())}).`);
 }
 
