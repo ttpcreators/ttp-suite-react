@@ -7,6 +7,8 @@
 // Mise en forme PURE, testée par dossierCreateur.test.ts.
 // ============================================================================
 
+import { externeLigne } from "./contenuExterne.ts";
+
 type J = Record<string, unknown>;
 
 export type DossierCreateur = {
@@ -20,6 +22,14 @@ export type DossierCreateur = {
   echanges: J[];
   /** Faux pour un membre : ni cachet ni commission. */
   fondateur?: boolean;
+  /** Lot 5 (6 déc. 2026) : lignes du suivi éditorial (texteSuiviEditorial de lectureAlfred.ts). */
+  suivi?: string[];
+  /** Messages agence ↔ créateur (table `messages`), du plus récent au plus ancien. */
+  messages?: J[];
+  /** Notes « Écrire à mon manager » (table `creator_mail_notes`), du plus récent au plus ancien. */
+  notesManager?: J[];
+  /** Collabs dont le nom de créateur est écrit autrement (nomsApproches de lectureAlfred.ts). */
+  approches?: { noms: string[]; collabs: J[] };
 };
 
 const s = (v: unknown, n = 120) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -57,6 +67,16 @@ export function texteDossierCreateur(d: DossierCreateur): string {
     out.push(`- ${s(c.brand, 40)} · étape ${e}/11 « ${ETAPES[e - 1]} »${c.deliverables ? ` · ${s(c.deliverables, 60)}` : ""}${d.fondateur !== false && c.cachet ? ` · ${s(c.cachet, 30)}` : ""} · maj ${jour(c.updated_at)} [collab ${s(c.id, 36)}]`);
   }
 
+  if (d.approches?.noms.length) {
+    out.push(`\n## Collabs au nom écrit autrement : ${d.approches.noms.map((n) => `« ${s(n, 60)} »`).join(", ")}`);
+    if (!d.approches.collabs.length) out.push("Aucune en cours.");
+    for (const c of d.approches.collabs.slice(0, 8)) {
+      const e = Math.max(1, Math.min(11, Number(c.step) || 1));
+      out.push(`- ${s(c.brand, 40)} · nom écrit autrement : « ${s(c.creator, 60)} » · étape ${e}/11 « ${ETAPES[e - 1]} » · ${s(c.status, 20) || "?"}${d.fondateur !== false && c.cachet ? ` · ${s(c.cachet, 30)}` : ""} [collab ${s(c.id, 36)}]`);
+    }
+    out.push("À corriger dans la collab (même nom que le roster), sinon le créateur ne la voit pas.");
+  }
+
   if (d.briefs.length) {
     out.push("\n## Briefs ouverts");
     for (const b of d.briefs.slice(0, 5)) out.push(`- ${s(b.brand, 40)} · ${s(b.status, 20) || "?"}${b.due ? ` · pour le ${jour(b.due) || s(b.due, 12)}` : ""}${b.concept_status ? ` · concept ${s(b.concept_status, 20)}` : ""}`);
@@ -75,6 +95,30 @@ export function texteDossierCreateur(d: DossierCreateur): string {
   for (const e of d.echanges.slice(0, 5)) {
     out.push(`- ${jour(e.created_at)} ${e.direction === "in" ? "reçu" : "envoyé"} · « ${s(e.subject, 70)} »${e.snippet ? ` : ${s(e.snippet, 100)}` : ""}${e.thread_id ? ` [fil ${s(e.thread_id, 30)} · boîte ${s(e.box, 80) || "partnerships"}]` : ""}`);
   }
+  if (d.suivi) {
+    out.push("\n## Suivi éditorial (page Suivi créateurs)");
+    out.push(...(d.suivi.length ? d.suivi : ["Rien de noté."]));
+  }
+
+  if (d.messages) {
+    out.push("\n## Messages agence ↔ créateur (les plus récents)");
+    if (!d.messages.length) out.push("Aucun.");
+    for (const m of d.messages.slice(0, 6)) {
+      const agence = s(m.sender, 20).toLowerCase() === "me" || s(m.sender, 20).toLowerCase() === "agence";
+      out.push(`- ${jour(m.created_at) || "?"} ${agence ? `agence : ${s(m.body, 200)}` : `créateur : ${externeLigne("message du créateur", s(m.body, 200))}`}`);
+    }
+  }
+
+  if (d.notesManager) {
+    out.push("\n## Notes « Écrire à mon manager » (sur ses mails)");
+    if (!d.notesManager.length) out.push("Aucune.");
+    for (const n of d.notesManager.slice(0, 5)) {
+      const agence = n.by_role === "agency";
+      const nonLue = !agence && !n.agency_read_at && "agency_read_at" in n ? " · pas encore lue par l'agence" : "";
+      out.push(`- ${jour(n.created_at) || "?"} ${agence ? `agence : ${s(n.body, 200)}` : `créateur : ${externeLigne("note du créateur", s(n.body, 200))}`}${nonLue}${n.thread_id ? ` [fil ${s(n.thread_id, 30)}]` : ""}`);
+    }
+  }
+
   out.push("\nAvant de lui écrire : ses WhatsApp récents sur l'iMac, et rien d'une autre collab ni d'un autre créateur.");
   return out.join("\n");
 }

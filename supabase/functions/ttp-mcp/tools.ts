@@ -64,6 +64,7 @@ import { boiteAttendue, cciAvecCreateurs, sujetRoster } from "../_shared/cciCrea
 import { autresCites, createursDestinataires, refusMailCreateur } from "../_shared/mailCreateur.ts";
 import { OUTILS_LUS, texteFaitSeul, type LigneLog } from "../_shared/faitSeul.ts";
 import { texteDossierCreateur } from "../_shared/dossierCreateur.ts";
+import { nomsApproches, pageDe, texteCollabBlob, textePerteRelais, texteRelances, texteSuiviEditorial } from "../_shared/lectureAlfred.ts";
 import { refusDate, refusMarque, refusPrenom } from "../_shared/controleMail.ts";
 import { brouillonsOublies, collabsSansFacture, texteArgent } from "../_shared/argentSuivi.ts";
 import { refusTon } from "../_shared/tonPro.ts";
@@ -367,10 +368,25 @@ const roster: Tool = {
   },
 };
 
+/**
+ * Lot 5 (6 déc. 2026) : les collabs dont le créateur est écrit autrement que `nom` (accent,
+ * faute de frappe, prénom seul), hors archivées. Règle dans _shared/lectureAlfred.ts.
+ */
+async function collabsNomApproche(sb: SupabaseClient, nom: string, cols: string): Promise<{ noms: string[]; collabs: Json[] }> {
+  const [{ data: ecr }, { data: ros }] = await Promise.all([
+    sb.from("collabs").select("creator").not("creator", "is", null).neq("status", "archivee").limit(3000),
+    sb.from("creators").select("name"),
+  ]);
+  const noms = nomsApproches(nom, ((ecr as Json[] | null) ?? []).map((r) => String(r.creator ?? "")), ((ros as Json[] | null) ?? []).map((r) => String(r.name ?? ""))).slice(0, 5);
+  if (!noms.length) return { noms, collabs: [] };
+  const { data } = await sb.from("collabs").select(cols).in("creator", noms).neq("status", "archivee").order("updated_at", { ascending: false }).limit(15);
+  return { noms, collabs: (data as unknown as Json[] | null) ?? [] };
+}
+
 const ficheCreateur: Tool = {
   name: "fiche_createur",
   title: "Fiche créateur",
-  description: "Tout sur un créateur du roster : profil, statistiques Instagram / TikTok / YouTube, collabs en cours, prochains rendez-vous, tâches ouvertes, factures (fondateurs).",
+  description: "Tout sur un créateur du roster : profil, statistiques Instagram / TikTok / YouTube, collabs en cours (y compris celles où son nom est écrit autrement, signalées « nom écrit autrement »), prochains rendez-vous, tâches ouvertes, factures (fondateurs).",
   inputSchema: { type: "object", properties: { nom: { type: "string", description: "Nom du créateur (même partiel)" } }, required: ["nom"], additionalProperties: false },
   run: async (sb, ctx, a) => {
     const n = str(a.nom, 80);
@@ -391,6 +407,7 @@ const ficheCreateur: Tool = {
     ]);
     const badF = [col, ev, td, inv].find((r) => (r as { error?: unknown }).error);
     if (badF) return fail("Lecture impossible : réessaie dans un instant.");
+    const approche = await collabsNomApproche(sb, name, "id, brand, creator, step, status, cachet").catch(() => ({ noms: [] as string[], collabs: [] as Json[] }));
     // Alias mail (section « Mails » de la fiche) : l'adresse pour écrire en son nom.
     const { data: mailSet } = await sb.from("creator_mail_settings").select("alias").ilike("creator", pat).limit(1);
     const aliasMail = String(((mailSet as Json[] | null) ?? [])[0]?.alias ?? "").trim().toLowerCase();
@@ -434,6 +451,14 @@ const ficheCreateur: Tool = {
       })(),
       `\n## Collabs`,
       lines(((col.data as Json[] | null) ?? []).map((r) => `- ${r.brand} · étape ${r.step}/11 « ${COLLAB_STEPS[Number(r.step) - 1] ?? ""} » · ${COLLAB_LABEL[collabState(r)] ?? collabState(r)}${r.cachet ? ` · cachet ${r.cachet}` : ""} [collab ${r.id}]`), "Aucune."),
+      // Lot 5 : collabs au nom de créateur écrit autrement (accent, faute, prénom seul).
+      ...(approche.noms.length
+        ? [
+          `\n## Collabs au nom écrit autrement : ${approche.noms.map((x) => `« ${x.trim()} »`).join(", ")}`,
+          lines(approche.collabs.map((r) => `- ${r.brand} · nom écrit autrement : « ${String(r.creator ?? "").trim()} » · étape ${r.step}/11 « ${COLLAB_STEPS[Number(r.step) - 1] ?? ""} » · ${COLLAB_LABEL[collabState(r)] ?? collabState(r)}${r.cachet ? ` · cachet ${r.cachet}` : ""} [collab ${r.id}]`), "Aucune."),
+          `À corriger dans la collab (même nom que le roster, « ${titleCase(name)} »), sinon ${titleCase(name)} ne la voit pas.`,
+        ]
+        : []),
       `\n## Prochains rendez-vous`,
       lines(((ev.data as Json[] | null) ?? []).map((e) => `- ${frDay(String(e.date))} ${timeOf(e.time) || "(journée)"} · ${e.title} [${e.type}]`), "Aucun."),
       `\n## Tâches ouvertes`,
@@ -1266,7 +1291,7 @@ const contacts: Tool = {
 const pipeline: Tool = {
   name: "pipeline",
   title: "Pipeline marques",
-  description: "Marques en prospection et leur étape (Repérée, Contact, Discussion, Proposition, Signée…), avec le contact affiché par l'app (fiche contact reliée, sinon le contact de la marque qui a un email) et la note de contact saisie dans la négociation si elle diffère.",
+  description: "Marques en prospection et leur étape (Repérée, Contact, Discussion, Proposition, Signée…), avec le contact affiché par l'app (fiche contact reliée, sinon le contact de la marque qui a un email), la note de contact saisie dans la négociation si elle diffère, la raison de la perte d'un deal perdu et le relais passé à Marc pour le closing.",
   inputSchema: { type: "object", properties: { etape: { type: "string" } }, additionalProperties: false },
   run: async (sb, _c, a) => {
     let q = sb.from("prospects").select("*").order("sort_order");
@@ -1275,6 +1300,8 @@ const pipeline: Tool = {
     if (error) return fail(`Lecture du pipeline impossible : ${error.message}`);
     const rows = (data as Json[] | null) ?? [];
     const contacts = (cts as Json[] | null) ?? [];
+    // Lot 5 : raison de la perte et relais (blob agence `prospectPerte`, `prospectRelais`, clé = id).
+    const blob = await appState(sb).catch(() => null);
     // Même règle que la page Négociations (Prospection.tsx, contactOf).
     const contactOf = (r: Json) =>
       (r.contact_id ? contacts.find((c) => c.id === r.contact_id) : undefined) ??
@@ -1284,18 +1311,18 @@ const pipeline: Tool = {
       const shown = c ? `${c.person ? `${c.person} · ` : ""}${c.email ?? "sans email"}${r.contact_id ? "" : " (deviné par la marque, pas relié)"}` : "";
       const note = clean(r.contact);
       const extra = note && (!c || !`${c.person ?? ""} ${c.email ?? ""}`.toLowerCase().includes(note.toLowerCase())) ? ` · noté dans la négo : ${note}` : "";
-      return `- ${r.brand} · ${r.stage}${r.creator ? ` · ${titleCase(String(r.creator))}` : ""}${shown ? ` · contact : ${shown}` : ""}${extra}${r.value && r.value !== "—" ? ` · ${r.value}` : ""} · ajoutée le ${String(r.created_at).slice(0, 10)}`;
-    })].join("\n"));
+      return `- ${r.brand} · ${r.stage}${r.creator ? ` · ${titleCase(String(r.creator))}` : ""}${shown ? ` · contact : ${shown}` : ""}${extra}${r.value && r.value !== "—" ? ` · ${r.value}` : ""}${blob ? textePerteRelais(String(r.id), blob) : ""} · ajoutée le ${String(r.created_at).slice(0, 10)}`;
+    }), ...(blob ? [] : ["(Réglages de l'agence illisibles : raison de la perte et relais non lus.)"])].join("\n"));
   },
 };
 
 const collabs: Tool = {
   name: "collabs",
   title: "Collabs",
-  description: "Collaborations marque × créateur et leur avancement sur 11 étapes (Signature → Bilan). Filtre par créateur, marque ou statut (active, gagnee, perdue, terminee, archivee).",
+  description: "Collaborations marque × créateur et leur avancement sur 11 étapes (Signature → Bilan), avec le contact de la marque, la note de la collab, le brief relié, l'apporteur, l'origine du deal (agence, talent, talent seul) et la check-list de conformité loi influence quand elles sont notées. Filtre par créateur, marque ou statut (active, gagnee, perdue, terminee, archivee).",
   inputSchema: { type: "object", properties: { createur: { type: "string" }, marque: { type: "string" }, statut: { type: "string", enum: ["active", "gagnee", "perdue", "terminee", "archivee", "toutes"] } }, additionalProperties: false },
   run: async (sb, _c, a) => {
-    let q = sb.from("collabs").select("id, brand, creator, title, step, status, cachet, deliverables, updated_at").order("updated_at", { ascending: false }).limit(500);
+    let q = sb.from("collabs").select("id, brand, creator, title, step, status, cachet, deliverables, updated_at, contact, note, brief_id").order("updated_at", { ascending: false }).limit(500);
     const st = str(a.statut) || "active";
     if (str(a.createur)) q = q.ilike("creator", like(str(a.createur)));
     if (str(a.marque)) q = q.ilike("brand", like(str(a.marque)));
@@ -1305,7 +1332,9 @@ const collabs: Tool = {
     const rows = ((data as Json[] | null) ?? []).filter((r) => st === "toutes" || stateOf(r) === st).slice(0, 60);
     const since = await stepSince(sb, rows);
     const LABEL = COLLAB_LABEL;
-    return ok([`# Collabs (${st}) · ${rows.length}`, ...rows.map((r) => `- ${r.brand} × ${titleCase(String(r.creator ?? ""))}${r.title ? ` · ${r.title}` : ""} · étape ${r.step}/11 « ${COLLAB_STEPS[Number(r.step) - 1] ?? ""} » · ${LABEL[stateOf(r)] ?? stateOf(r)}${r.cachet ? ` · ${r.cachet}` : ""}${r.deliverables ? ` · ${r.deliverables}` : ""} · sur cette étape depuis le ${String(since.get(String(r.id)) ?? "").slice(0, 10) || "?"} [collab ${r.id}]`)].join("\n"));
+    // Lot 5 : apporteur, origine du deal et conformité (blob agence, clé = id de la collab).
+    const blob = await appState(sb).catch(() => null);
+    return ok([`# Collabs (${st}) · ${rows.length}`, ...(blob ? [] : ["(Réglages de l'agence illisibles : apporteur, origine et conformité non lus.)"]), ...rows.map((r) => `- ${r.brand} × ${titleCase(String(r.creator ?? ""))}${r.title ? ` · ${r.title}` : ""} · étape ${r.step}/11 « ${COLLAB_STEPS[Number(r.step) - 1] ?? ""} » · ${LABEL[stateOf(r)] ?? stateOf(r)}${r.cachet ? ` · ${r.cachet}` : ""}${r.deliverables ? ` · ${r.deliverables}` : ""} · sur cette étape depuis le ${String(since.get(String(r.id)) ?? "").slice(0, 10) || "?"}${clean(r.contact) ? ` · contact : ${str(r.contact, 80)}` : ""}${blob ? texteCollabBlob(String(r.id), blob) : ""}${r.brief_id ? ` · brief ${r.brief_id}` : ""} [collab ${r.id}]${clean(r.note) ? `\n  Note : ${str(String(r.note).replace(/\s+/g, " "), 200)}` : ""}`)].join("\n"));
   },
 };
 
@@ -1675,7 +1704,7 @@ const profilContact: Tool = {
 const dossierCreateurTool: Tool = {
   name: "dossier_createur",
   title: "Dossier d'un créateur (tout en un appel)",
-  description: "TOUT sur un créateur en UN appel, à utiliser AVANT de lui écrire, de parler de lui à une marque ou de faire avancer sa collab : sa langue, ce qu'il aime ou refuse (REFUS, PRÉFÉRENCE) et sa mémoire, ses collabs en cours avec leur étape et leur id, ses briefs ouverts, ses tâches ouvertes, ses rendez-vous et publications à venir, ses 5 derniers mails notés par l'app (fil et boîte). Pour un fondateur : cachets et commission (internes). Lecture en base seulement. Ses WhatsApp ne sont pas ici (iMac).",
+  description: "TOUT sur un créateur en UN appel, à utiliser AVANT de lui écrire, de parler de lui à une marque ou de faire avancer sa collab : sa langue, ce qu'il aime ou refuse (REFUS, PRÉFÉRENCE) et sa mémoire, ses collabs en cours avec leur étape et leur id, ses briefs ouverts, ses tâches ouvertes, ses rendez-vous et publications à venir, ses 5 derniers mails notés par l'app (fil et boîte), son suivi éditorial (piliers, cadence, derniers mois, journal d'accompagnement), ses derniers messages avec l'agence, ses notes « Écrire à mon manager », et les collabs où son nom est écrit autrement (à corriger). Pour un fondateur : cachets et commission (internes). Lecture en base seulement. Ses WhatsApp ne sont pas ici (iMac).",
   inputSchema: { type: "object", properties: { createur: { type: "string", description: "Nom du créateur (roster)" } }, required: ["createur"], additionalProperties: false },
   run: async (sb, ctx, a) => {
     const found = await rosterName(sb, str(a.createur, 80));
@@ -1703,9 +1732,29 @@ const dossierCreateurTool: Tool = {
     ]);
     const lignes = (r: unknown) => (((r as { data: unknown }).data as Json[] | null) ?? []);
     const taches = [...lignes(t1), ...lignes(t2)].filter((t, i, l) => l.findIndex((x) => x.text === t.text) === i);
+    // Lot 5 (6 déc. 2026) : suivi éditorial (blob agence, clé = nom en minuscules, comme
+    // src/lib/creatorTracking.ts), messages agence ↔ créateur, notes « Écrire à mon manager »,
+    // collabs au nom écrit autrement. Chaque lecture ratée est dite, sans faire échouer le dossier.
+    const cle = nom.trim().toLowerCase();
+    const notesDe = (cols: string) => sb.from("creator_mail_notes").select(cols).ilike("creator", exact(nom)).order("created_at", { ascending: false }).limit(5);
+    const [blob, msg, notes0, approche] = await Promise.all([
+      appState(sb).catch(() => null),
+      sb.from("messages").select("sender, body, created_at").ilike("creator", exact(nom)).order("created_at", { ascending: false }).limit(6),
+      notesDe("body, created_at, thread_id, by_role, agency_read_at"),
+      collabsNomApproche(sb, nom, "id, brand, creator, step, status, cachet").catch(() => null),
+    ]);
+    // Colonne `by_role` absente (ancien SQL) : relecture sans elle.
+    const notes = notes0.error && /by_role|42703|PGRST204/i.test(`${notes0.error.code} ${notes0.error.message}`) ? await notesDe("body, created_at, thread_id, agency_read_at") : notes0;
+    const suivi = blob
+      ? texteSuiviEditorial((blob.creatorProfiles as Json | undefined)?.[cle], (blob.creatorMonthly as Json | undefined)?.[cle], (blob.creatorJournal as Json | undefined)?.[cle])
+      : ["Réglages de l'agence illisibles : suivi éditorial non lu."];
     return ok(texteDossierCreateur({
       nom: titleCase(nom), fiche: fiche ?? {}, memoire: lignes(mem), collabs: lignes(col), briefs: lignes(br),
       taches, rdv: lignes(ev), echanges: lignes(ech), fondateur: ctx.founder,
+      suivi,
+      messages: msg.error ? undefined : lignes(msg),
+      notesManager: notes.error ? undefined : lignes(notes),
+      approches: approche ?? undefined,
     }));
   },
 };
@@ -1878,13 +1927,16 @@ const marquesDormantesTool: Tool = {
 const planning: Tool = {
   name: "planning",
   title: "Planning",
-  description: "Rendez-vous, tournages, calls et deadlines de l'agenda entre deux dates (défaut : les 7 prochains jours).",
-  inputSchema: { type: "object", properties: { du: { type: "string", description: "AAAA-MM-JJ" }, au: { type: "string", description: "AAAA-MM-JJ" } }, additionalProperties: false },
+  description: "Rendez-vous, tournages, calls et deadlines de l'agenda entre deux dates (défaut : les 7 prochains jours). 80 lignes par page : « depuis » pour la page suivante (indiqué en tête quand il en reste).",
+  inputSchema: { type: "object", properties: { du: { type: "string", description: "AAAA-MM-JJ" }, au: { type: "string", description: "AAAA-MM-JJ" }, depuis: { type: "number", description: "Position de départ (pagination, défaut 0)" } }, additionalProperties: false },
   run: async (sb, _c, a) => {
     const from = /^\d{4}-\d{2}-\d{2}$/.test(str(a.du)) ? str(a.du) : isoDay();
     const to = /^\d{4}-\d{2}-\d{2}$/.test(str(a.au)) ? str(a.au) : addDays(from, 7);
-    const { data } = await sb.from("events").select("date, time, title, type, who, description").gte("date", from).lte("date", to).eq("deleted", false).order("date").order("time").limit(80);
-    return ok([`# Planning du ${frDay(from)} au ${frDay(to)}`, lines(((data as Json[] | null) ?? []).map((e) => `- ${frDay(String(e.date))} ${timeOf(e.time) || "(journée)"} · ${e.title}${e.who ? ` · ${titleCase(String(e.who))}` : ""} [${e.type}]${e.description ? `\n  ${String(e.description).slice(0, 200)}` : ""}`), "Rien de prévu.")].join("\n"));
+    const depuis = int(a.depuis, 0, 0, 100000);
+    // Une ligne de plus que la page pour savoir s'il reste une suite (lot 5).
+    const { data } = await sb.from("events").select("date, time, title, type, who, description").gte("date", from).lte("date", to).eq("deleted", false).order("date").order("time").range(depuis, depuis + 80);
+    const page = pageDe((data as Json[] | null) ?? [], depuis, 80);
+    return ok([`# Planning du ${frDay(from)} au ${frDay(to)}`, ...(page.entete ? [page.entete] : []), lines(page.lignes.map((e) => `- ${frDay(String(e.date))} ${timeOf(e.time) || "(journée)"} · ${e.title}${e.who ? ` · ${titleCase(String(e.who))}` : ""} [${e.type}]${e.description ? `\n  ${String(e.description).slice(0, 200)}` : ""}`), "Rien de prévu.")].join("\n"));
   },
 };
 
@@ -1931,7 +1983,7 @@ const taches: Tool = {
 const factures: Tool = {
   name: "factures",
   title: "Factures",
-  description: "Factures de l'agence (réservé aux fondateurs) : référence, marque, créateur, client facturé (nom et email), montants HT, TVA et TTC, commission de l'agence (taux) et part du créateur, échéance, statut, et totaux par statut. Mêmes calculs que la page Facturation (commission sur le HT, rien sous 100 € HT). « En retard » = même règle que l'app (statut « En retard », ou « En attente » dont l'échéance est passée). Filtre par statut ou mois (AAAA-MM, échéance).",
+  description: "Factures de l'agence (réservé aux fondateurs) : référence, marque, créateur, client facturé (nom et email), montants HT, TVA et TTC, commission de l'agence (taux) et part du créateur, échéance, statut, et totaux par statut. Mêmes calculs que la page Facturation (commission sur le HT, rien sous 100 € HT). « En retard » = même règle que l'app (statut « En retard », ou « En attente » dont l'échéance est passée). Relances déjà faites (nombre et date de la dernière, page Relances). Filtre par statut ou mois (AAAA-MM, échéance).",
   inputSchema: { type: "object", properties: { statut: { type: "string", enum: ["brouillon", "attente", "retard", "payee", "annulee"] }, mois: { type: "string", description: "AAAA-MM (échéance)" } }, additionalProperties: false },
   founder: true,
   run: async (sb, _c, a) => {
@@ -1941,6 +1993,8 @@ const factures: Tool = {
     ]);
     if (error) return fail(`Lecture des factures impossible : ${error.message}`);
     const st = await appState(sb);
+    // Relances déjà faites (blob `invoiceReminders`, clé = id de la facture) : outil réservé aux fondateurs.
+    const app = st;
     const details = (st.invoiceDetails ?? {}) as Record<string, Detail>;
     const saved = (st.creatorCommission ?? {}) as Record<string, number>;
     const rosterRate = new Map<string, number>();
@@ -1986,7 +2040,7 @@ const factures: Tool = {
       ...(Object.entries(totals).map(([k, v]) => `- ${INVOICE_STATUS[k] ?? k} (${v.n}) : HT ${eur(v.ht)} · TVA ${eur(v.tva)} · TTC ${eur(v.ttc)} · commission ${eur(v.commission)} · créateurs ${eur(v.reversal)}`)),
       Object.keys(totals).length ? "" : "Aucune facture.",
       "## Factures",
-      ...shown.map(({ r, d, st, fin }) => `- ${r.ref} · ${r.party}${r.creator ? ` · ${titleCase(String(r.creator))}` : ""}${clientOf(d)} · HT ${eur(fin.ht)} · TVA ${eur(fin.tva)} · TTC ${eur(fin.ttc)} · commission ${eur(fin.commission)} (${fin.rate} %) · créateur ${eur(fin.reversal)} · échéance ${dueText(r.date)} · ${INVOICE_STATUS[st] ?? st}`),
+      ...shown.map(({ r, d, st, fin }) => `- ${r.ref} · ${r.party}${r.creator ? ` · ${titleCase(String(r.creator))}` : ""}${clientOf(d)} · HT ${eur(fin.ht)} · TVA ${eur(fin.tva)} · TTC ${eur(fin.ttc)} · commission ${eur(fin.commission)} (${fin.rate} %) · créateur ${eur(fin.reversal)} · échéance ${dueText(r.date)} · ${INVOICE_STATUS[st] ?? st}${texteRelances(String(r.id), app)}`),
     ].filter((x) => x !== "").join("\n"));
   },
 };
@@ -3582,10 +3636,15 @@ const noterLecon: Tool = {
     const ag = key && key.toLowerCase() !== "tous" ? await findAgent(sb, key) : null;
     // Qui l'écrit (SQL 2026-11-28-verrou-agents) ; une leçon écrite par le connecteur attend sa
     // confirmation dans la page Agents avant d'être présentée « à respecter » (lire_agent).
-    const { error } = await insererAgent(sb, "lecons", { module: str(a.sujet, 60) || null, lecon: str(a.lecon, 1000), agent_id: ag?.id ?? null }, { cree_par: ctx.userId, grant_id: ctx.grantId, confirmee: false });
+    // Lot 2 (6 déc.) : un appel d'agent déjà validé dans la page Agents (proposer_action, validation
+    // consommée par verrou.ts) est enregistré confirmé, sans deuxième confirmation. La base le
+    // revérifie (agent.lecon_origine, SQL 2026-12-06-lecon-validee-dans-l-app) : sans ce SQL, la
+    // leçon reste à confirmer comme avant.
+    const validee = ctx.agent && ctx.appelValide === true;
+    const { error } = await insererAgent(sb, "lecons", { module: str(a.sujet, 60) || null, lecon: str(a.lecon, 1000), agent_id: ag?.id ?? null }, { cree_par: ctx.userId, grant_id: ctx.grantId, confirmee: validee });
     if (error) return fail(`Leçon non enregistrée : ${error.message}`);
     await agentJournal(sb, ag?.id ?? null, "lecon", str(a.lecon, 120));
-    return ok(`Leçon notée${ag ? ` pour ${ag.nom}` : " pour tous les agents"} : « ${str(a.lecon, 200)} ». Elle sera « à respecter » une fois confirmée par un fondateur dans la page Agents (Leçons).${!ag && key && key.toLowerCase() !== "tous" ? ` (Agent « ${key} » inconnu, voir mes_agents.)` : ""}`);
+    return ok(`Leçon notée${ag ? ` pour ${ag.nom}` : " pour tous les agents"} : « ${str(a.lecon, 200)} ». ${validee ? "Validée dans la page Agents : elle est enregistrée confirmée, « à respecter »." : "Elle sera « à respecter » une fois confirmée par un fondateur dans la page Agents (Leçons)."}${!ag && key && key.toLowerCase() !== "tous" ? ` (Agent « ${key} » inconnu, voir mes_agents.)` : ""}`);
   },
 };
 
@@ -4707,7 +4766,8 @@ export async function callTool(sb: SupabaseClient, ctx: Ctx, name: string, args:
       // Alfred = la connexion « agent autonome » (seul agent de l'agence aujourd'hui ; pas encore
       // de libellé de connexion, voir _shared/acteurConnecteur.ts).
       const sbOutil = t.write ? getServiceClientAvecEntetes(entetesActeur({ libelle: ctx.agent ? "Alfred" : null, userId: ctx.userId })) : sb;
-      res = await t.run(sbOutil, v.validations ? { ...ctx, validations: v.validations, propositions: v.propositions, messages: v.messages } : ctx, norm.args);
+      const ctxRun = v.validations ? { ...ctx, validations: v.validations, propositions: v.propositions, messages: v.messages } : ctx;
+      res = await t.run(sbOutil, v.appelValide ? { ...ctxRun, appelValide: true } : ctxRun, norm.args);
     }
   } catch (e) {
     if ((e as Error).message !== "__boucle__") res = fail(`Erreur : ${(e as Error).message}`);
