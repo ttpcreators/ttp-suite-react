@@ -235,6 +235,8 @@ Fait le 6 déc. 2026 (branche `lot2-alfred-verrou`) : SQL `2026-12-06-lecon-vali
 
 ### Lot 5 : Alfred lit tout ce que l'app sait (moyen)
 
+Fait le 6 déc. 2026.
+
 15. Ajouter à des outils existants (pas de nouvel accès général au blob) :
     - `collabs` : `contact`, `note`, `brief_id`, apporteur, origine du deal, conformité ;
     - `dossier_createur` : suivi éditorial (`creatorProfiles`, `creatorMonthly`, `creatorJournal`),

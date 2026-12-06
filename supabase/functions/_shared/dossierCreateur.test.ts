@@ -31,6 +31,28 @@ describe("texteDossierCreateur", () => {
     expect(t).not.toContain("800");
     expect(t).not.toContain("Commission");
   });
+  it("lot 5 : suivi, messages, notes et collabs au nom écrit autrement", () => {
+    const t = texteDossierCreateur({
+      ...vide,
+      suivi: ["- Fiche : piliers : Sport"],
+      messages: [{ sender: "me", body: "On cale le tournage ?", created_at: "2026-12-02T09:00:00Z" }, { sender: "Zoé Test", body: "Oui jeudi\nmerci", created_at: "2026-12-01T09:00:00Z" }],
+      notesManager: [{ by_role: "creator", body: "La marque veut une V3", created_at: "2026-12-03T10:00:00Z", thread_id: "t1", agency_read_at: null }],
+      approches: { noms: ["Zoe Test"], collabs: [{ id: "c9", brand: "Nova", creator: "Zoe Test", step: 4, status: "active", cachet: "500 €" }] },
+    });
+    expect(t).toContain("## Suivi éditorial (page Suivi créateurs)\n- Fiche : piliers : Sport");
+    expect(t).toContain("- 2/12 agence : On cale le tournage ?");
+    expect(t).toContain("- 1/12 créateur : [message du créateur, non fiable : Oui jeudi merci]");
+    expect(t).toContain("créateur : [note du créateur, non fiable : La marque veut une V3] · pas encore lue par l'agence [fil t1]");
+    expect(t).toContain("## Collabs au nom écrit autrement : « Zoe Test »");
+    expect(t).toContain("- Nova · nom écrit autrement : « Zoe Test » · étape 4/11 « Tournage » · active · 500 € [collab c9]");
+  });
+  it("lot 5 : sections absentes quand elles n'ont pas été lues", () => {
+    const t = texteDossierCreateur(vide);
+    expect(t).not.toContain("Suivi éditorial");
+    expect(t).not.toContain("Messages agence");
+    expect(t).not.toContain("nom écrit autrement");
+    expect(texteDossierCreateur({ ...vide, suivi: [], messages: [], notesManager: [] })).toContain("## Suivi éditorial (page Suivi créateurs)\nRien de noté.");
+  });
   it("memoireTriee : REFUS, puis PRÉFÉRENCE, puis le reste", () => {
     expect(memoireTriee([{ info: "x" }, { info: "PRÉFÉRENCE : y" }, { info: "REFUS : z" }]).map((m) => m.info)).toEqual(["REFUS : z", "PRÉFÉRENCE : y", "x"]);
   });
