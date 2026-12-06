@@ -5,7 +5,7 @@
 --   1. agent.rappels : les rappels et délégations en cours d'Alfred (etat/rappels.md et
 --      etat/delegations.md sur l'iMac), envoyés par alfred-pont (action « rappels ») quand ils
 --      changent. Montrés en lecture dans la page Agents : Gianni voit ce qui est délégué.
---      Lecture : comptes agence (RLS). Écriture : le serveur seulement (service_role) ; aucun
+--      Lecture : fondateurs (RLS, comme la page Agents). Écriture : le serveur seulement (service_role) ; aucun
 --      droit d'écriture pour les comptes connectés.
 --   2. agent.actions : le statut « reporte » (Marc a remis à plus tard), posé par Alfred avec
 --      ecarter_proposition, et la colonne reporte_jusqu (l'heure où la remontrer). Remplace
@@ -29,11 +29,11 @@ create table if not exists agent.rappels (
   ordre          int not null default 0,
   maj_le         timestamptz not null default now()
 );
-comment on table agent.rappels is 'Rappels et délégations en cours d''Alfred (etat/rappels.md, etat/delegations.md), remplacés en bloc par alfred-pont ; lecture agence, écriture serveur';
+comment on table agent.rappels is 'Rappels et délégations en cours d''Alfred (etat/rappels.md, etat/delegations.md), remplacés en bloc par alfred-pont ; lecture fondateurs, écriture serveur';
 create index if not exists agent_rappels_ordre_idx on agent.rappels (genre, ordre);
 alter table agent.rappels enable row level security;
 drop policy if exists rappels_lire on agent.rappels;
-create policy rappels_lire on agent.rappels for select to authenticated using (public.is_agency());
+create policy rappels_lire on agent.rappels for select to authenticated using (public.is_founder());
 -- Le « grant … on all tables in schema agent to authenticated » (et les droits par défaut du
 -- schéma) donneraient l'écriture aux comptes connectés : retirée ici, lecture seule.
 revoke all on agent.rappels from public, anon, authenticated;
