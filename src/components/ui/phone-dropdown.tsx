@@ -1,0 +1,90 @@
+import { useState, type ReactNode } from "react";
+import { Check, ChevronDown } from "@/components/icons";
+import { cn } from "@/lib/utils";
+import { Popover, PopoverContent, PopoverTrigger } from "./popover";
+
+/*
+ * Téléphone : un menu déroulant à la place d'une rangée qui défile (Marc, déc. 2026 : « je dois
+ * glisser, je préfère un dropdown », partout sur mobile, côté créateur aussi). Le bouton montre
+ * le choix en cours ; un appui ouvre la liste complète. Utilisé par Tabs (4 onglets ou plus),
+ * PhonePills et la barre des dossiers de Mails.
+ */
+
+export type DropItem = {
+  value: string;
+  label: string;
+  count?: number;
+  /** Petit carré ou point de couleur (classe Tailwind). */
+  dot?: string;
+  dotColor?: string;
+  icon?: ReactNode;
+  disabled?: boolean;
+  /** Trait de séparation avant cette ligne. */
+  section?: boolean;
+};
+
+export function PhoneDropdown({ items, value, onChange, label, className, dark = false }: {
+  items: DropItem[];
+  value: string;
+  onChange: (v: string) => void;
+  /** Nom de la liste, lu par VoiceOver (déjà traduit côté créateur). */
+  label: string;
+  className?: string;
+  /** Bouton noir (choix principal d'une page) au lieu du blanc. */
+  dark?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const cur = items.find((it) => it.value === value);
+  const dot = (it: DropItem, cls: string) =>
+    it.dot || it.dotColor ? <span aria-hidden className={cn(cls, it.dot)} style={it.dotColor ? { background: it.dotColor } : undefined} /> : null;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={cur ? `${label} : ${cur.label}` : label}
+          className={cn(
+            "flex h-9 min-w-0 max-w-full items-center gap-1.5 rounded-full px-3.5 text-[14px] font-medium transition-colors",
+            dark ? "bg-foreground text-background" : "bg-surface text-foreground",
+            className,
+          )}
+        >
+          {cur && dot(cur, "size-2 shrink-0 rounded-full")}
+          {cur?.icon}
+          <span className="truncate">{cur?.label ?? label}</span>
+          {cur?.count != null && <span className="tabular-nums opacity-60">{cur.count}</span>}
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-60" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="max-h-[60vh] w-64 overflow-y-auto rounded-[18px] p-1.5">
+        <div role="listbox" aria-label={label}>
+          {items.map((it) => {
+            const on = it.value === value;
+            return (
+              <div key={it.value}>
+                {it.section && <div aria-hidden className="mx-2 my-1 h-px bg-border" />}
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={on}
+                  disabled={it.disabled}
+                  onClick={() => { onChange(it.value); setOpen(false); }}
+                  className={cn(
+                    "flex h-11 w-full items-center gap-2.5 rounded-[12px] px-3 text-left text-[15px] transition-colors hover:bg-rowhover disabled:text-faint",
+                    on ? "font-semibold text-foreground" : "text-foreground",
+                  )}
+                >
+                  {dot(it, "size-2.5 shrink-0 rounded-[3px]")}
+                  {it.icon}
+                  <span className="min-w-0 flex-1 truncate">{it.label}</span>
+                  {it.count != null && <span className="tabular-nums text-muted-foreground">{it.count}</span>}
+                  {on && <Check className="h-4 w-4 shrink-0" />}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
