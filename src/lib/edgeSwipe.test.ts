@@ -60,3 +60,39 @@ describe("innermost", () => {
     expect(innermost([], contains)).toBe(null);
   });
 });
+
+import { commitBack, dragDirection, dragOffset } from "./edgeSwipe";
+
+describe("dragDirection", () => {
+  it("attend tant que le doigt a peu bougé", () => {
+    expect(dragDirection({ x: 5, y: 300 }, { x: 10, y: 304 })).toBe("pending");
+  });
+  it("vers la droite : on suit le doigt", () => {
+    expect(dragDirection({ x: 5, y: 300 }, { x: 30, y: 308 })).toBe("horizontal");
+  });
+  it("vers le bas : on laisse défiler", () => {
+    expect(dragDirection({ x: 5, y: 300 }, { x: 10, y: 340 })).toBe("vertical");
+  });
+});
+
+describe("dragOffset", () => {
+  it("borne le décalage entre 0 et la largeur", () => {
+    expect(dragOffset(-40, 375)).toBe(0);
+    expect(dragOffset(120, 375)).toBe(120);
+    expect(dragOffset(500, 375)).toBe(375);
+    expect(dragOffset(Number.NaN, 375)).toBe(0);
+  });
+});
+
+describe("commitBack", () => {
+  it("plus du tiers de l'écran : retour", () => {
+    expect(commitBack(130, 375, 0.1)).toBe(true);
+  });
+  it("court mais lancé vite : retour", () => {
+    expect(commitBack(60, 375, 0.9)).toBe(true);
+  });
+  it("court et lent : la page revient en place", () => {
+    expect(commitBack(80, 375, 0.2)).toBe(false);
+    expect(commitBack(0, 375, 2)).toBe(false);
+  });
+});
