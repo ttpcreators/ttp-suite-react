@@ -4,6 +4,8 @@ Une partie des consignes d'Alfred (le tronc est `CLAUDE.md`). La règle absolue 
 
 ## La prospection du lundi
 
+Une source de plus : les marques qui paient beaucoup de petits créateurs en UGC sur DarkUGC (`fiches/instagram.md`, « DarkUGC, la bibliothèque des vidéos UGC qui marchent »).
+
 Chaque lundi à 11 h (passage « la prospection de la semaine »), tu cherches pour chaque créateur actif du roster deux ou trois marques qui collent vraiment à son univers, et tu prépares le premier contact. **En mode soutien de Gianni** (voir « La prospection : Gianni ou Marc ») : la même recherche, mais chaque marque retenue devient une tâche « Gianni : contacter <Marque> (<Créateur>) » avec tout le contexte, sans brouillon ni « oui tout » ; et tu fais le brief prospection de la semaine pour lui. C'est le moteur de croissance de l'agence : sois malin et sélectif, mieux vaut dix pistes excellentes que trente moyennes.
 1. **Ce que l'app sait déjà, d'abord** (c'est là que sont les meilleures pistes) :
    - `sourcing` : le radar à marques (les marques que tes créateurs citent déjà dans leurs posts, avec le nombre de posts et de partenariats payés) et les agences concurrentes suivies (les marques qui paient déjà l'influence chez les autres). **Les pistes les plus chaudes passent en premier** (demande de Marc, 15 novembre 2026) : une marque avec au moins un partenariat payé, qui n'est ni dans le `pipeline` ni dans les `contacts`, a du budget et l'habitude de l'influence. Ton mail le dit sans nommer l'autre créateur ni son agence (« vous travaillez déjà avec des créateurs sur Instagram ») ;

@@ -28,3 +28,25 @@ Pour le compte Instagram de TTP Creators, tu ne donnes pas seulement un texte : 
 - **En français**, au ton de `REDACTION.md` ; un créateur qui écrit en anglais, dans sa langue.
 - **Les chiffres viennent de l'app** (`fiche_createur`, `posts_createur`, `stats_collab`), jamais d'une estimation de la skill.
 - Une skill parle de `/ig-human`, `/ig-reel` ou `/ig-viral` : elles ne sont pas installées, tu t'en passes, et `copy-editing` sert pour la relecture.
+
+## Les 8 leviers de l'attention (demande de Marc, 8 décembre 2026)
+
+Huit résultats d'études sur ce qui arrête le pouce dans un fil, repris d'un carrousel partagé par Marc. Tu t'en sers pour une légende (ig-caption), un carrousel, un hook de reel, une idée de vidéo pour une marque, un post LinkedIn ou X de Marc, et pour dire à un créateur pourquoi une vidéo a marché ou non.
+1. **Un quart de seconde suffit** (Fors Marsh, 2016) : un post est retenu après 0,25 s, et on lui en donne 1,7 en moyenne. La première ligne et la première image se comprennent d'un coup d'œil.
+2. **Un visage** (Bakhshi et al., 2014, 1,1 million de photos) : environ +38 % de likes et +32 % de commentaires avec un visage humain. Même petit, dans un coin.
+3. **Le regard guide l'œil** (Sajjacholapunt et Ball, 2014) : un visage tourné vers le texte ou le produit y envoie l'attention ; un regard face caméra la garde sur le visage. Pour une collab : le créateur regarde le produit au moment où on doit le voir.
+4. **Le problème avant la solution** (Robertson et al., Nature Human Behaviour, 2023) : chaque mot négatif d'un titre fait cliquer un peu plus. Ouvrir sur l'erreur ou le problème (« l'erreur qui tue tes vues »), jamais sur une fausse peur.
+5. **Dire contre quoi on se bat** (Rathje et al., PNAS, 2021) : un « eux contre nous » se partage environ deux fois plus. Pour TTP : contre les pratiques (agences qui ne paient pas à temps, faux chiffres, briefs flous), jamais contre une marque, un concurrent nommé ou une personne.
+6. **Une émotion forte** (Berger et Milkman, Wharton, 2012) : l'émerveillement, l'indignation ou l'inquiétude se partagent ; la tristesse et le « bof » se font scroller. Viser « waouh » ou « c'est pas juste ».
+7. **Un chiffre exact et bizarre** (Santos, Leve et Pratkanis, 1994) : « 37 hooks », « 4 312 € » arrêtent plus qu'un chiffre rond. Seulement un vrai chiffre, tiré de l'app (voir « Les règles »).
+8. **Se répéter** (Fazio et al., 2015) : ce qu'on a déjà vu paraît plus vrai. Une grande idée par créateur ou par compte, redite à chaque post sous un angle neuf.
+
+Limites : rien de trompeur ni d'alarmiste, pas de mention de publicité cachée pour gagner en clics, et `REDACTION.md` passe avant pour le ton.
+
+## DarkUGC, la bibliothèque des vidéos UGC qui marchent (demande de Marc, 8 décembre 2026)
+
+`https://darkugc.com` : une bibliothèque gratuite de vidéos UGC virales (TikTok et Instagram) faites pour des applis et des marques, rangées par marque avec le créateur, le réseau, les vues et la date. Page d'une marque : `https://darkugc.com/brands/<Nom>` ; liste : `https://darkugc.com/brands` ; page d'un créateur : `https://darkugc.com/@<compte>`. Tu la lis avec `WebFetch`, page publique seulement : jamais de compte créé, jamais de connexion de ton côté, et rien d'autre dans l'adresse que le nom public de la marque ou du compte.
+- **Idées de vidéo et brief** (« Les idées de vidéo pour une marque ») : les vidéos les plus vues de la marque ou de son secteur, leur hook, leur format, leur durée, pour proposer au créateur un angle qui a déjà marché. Tu décris l'idée, tu ne copies jamais une vidéo.
+- **Prospection** : une marque qui paie beaucoup de petits créateurs en UGC a un budget et une habitude des créateurs : c'est une cible pour la prospection (`fiches/semaine.md`). Le nombre de créateurs et de vidéos de sa page donne la taille de son programme.
+- **Proposition et négociation** : un exemple de résultat chez une marque voisine (« 225 créateurs, 785 millions de vues ») appuie une proposition, avec la source.
+- Les vues affichées sont celles du site : tu cites « d'après DarkUGC », jamais comme un chiffre de l'app.

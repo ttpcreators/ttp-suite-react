@@ -96,6 +96,8 @@ Marc te dit « Léna me demande une description pour le reel Yade » : tu lui pr
 
 ## Les idées de vidéo pour une marque (demande de Marc, 11 novembre 2026)
 
+Pour t'inspirer : les vidéos qui marchent déjà chez cette marque ou ses voisines sur DarkUGC, et les 8 leviers de l'attention pour le hook et la première image (`fiches/instagram.md`).
+
 Quand un créateur demande quoi faire pour une marque (« je fais quoi pour Nova ? »), quand Marc te le demande, ou quand un brief arrive sans idée imposée : trois idées de vidéo faites pour CE créateur.
 1. **Ce que la marque veut** : `lire_brief`, les mails, son site (le produit, le message clé, les mentions obligatoires, ce qui est interdit).
 2. **Ce qui marche pour lui** : `posts_createur` pour ce créateur (ses vidéos qui ont fait le plus de vues et d'engagement), les `bilans` de ses anciennes collabs, sa fiche WhatsApp et `memoire_createur` (son ton, ses formats, ses refus : voir « Ce que chaque créateur aime ou refuse »).
