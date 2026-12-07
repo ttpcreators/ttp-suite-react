@@ -11,6 +11,8 @@ import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { useEdgeFade } from "@/lib/useEdgeFade";
 import { useT } from "@/lib/i18n";
+import { useIsPhone } from "@/lib/iosUi";
+import { PhoneDropdown } from "./phone-dropdown";
 
 /**
  * Onglets animés réutilisables (agence + créateur). Porté depuis un composant
@@ -159,6 +161,10 @@ export function Tabs({ items, value, defaultValue, onValueChange, activation = "
   const placedFor = useRef(-1);
   const [ind, setInd] = useState({ x: 0, y: 0, width: 0, height: 0, ready: false });
   const selectedIndex = items.findIndex((i) => i.value === tabs.value);
+  // Téléphone, 4 onglets ou plus (sauf barre pleine largeur, faite pour tenir) : menu déroulant
+  // au lieu d'une rangée qui défile ou passe à la ligne (Marc, déc. 2026).
+  const phone = useIsPhone();
+  const asDropdown = phone && !fullWidth && items.length >= 4;
 
   useIso(() => {
     const node = tabRefs.current[selectedIndex];
@@ -208,6 +214,33 @@ export function Tabs({ items, value, defaultValue, onValueChange, activation = "
     observer.observe(row);
     return () => { alive = false; observer.disconnect(); };
   }, [selectedIndex, items, wrap, reduced]);
+
+  const panel = renderPanel ? (
+    <motion.div
+      key={tabs.value}
+      {...tabs.getPanelProps(tabs.value)}
+      initial={reduced ? false : { opacity: 0, x: tabs.direction * 12 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={reduced ? { duration: 0 } : PANEL}
+      className={cn("outline-none", panelClassName)}
+    >
+      {renderPanel(tabs.value)}
+    </motion.div>
+  ) : null;
+
+  if (asDropdown) {
+    return (
+      <div className={cn("min-w-0 max-w-full", className)}>
+        <PhoneDropdown
+          label={label}
+          value={tabs.value}
+          onChange={(v) => tabs.select(v)}
+          items={items.map((it) => ({ value: it.value, label: it.label, count: it.count, dot: it.dot, dotColor: it.dotColor, icon: it.icon, disabled: it.disabled }))}
+        />
+        {panel}
+      </div>
+    );
+  }
 
   return (
     <div className={cn("min-w-0 max-w-full", className)}>
@@ -265,18 +298,7 @@ export function Tabs({ items, value, defaultValue, onValueChange, activation = "
         })}
       </div>
 
-      {renderPanel ? (
-        <motion.div
-          key={tabs.value}
-          {...tabs.getPanelProps(tabs.value)}
-          initial={reduced ? false : { opacity: 0, x: tabs.direction * 12 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={reduced ? { duration: 0 } : PANEL}
-          className={cn("outline-none", panelClassName)}
-        >
-          {renderPanel(tabs.value)}
-        </motion.div>
-      ) : null}
+      {panel}
     </div>
   );
 }

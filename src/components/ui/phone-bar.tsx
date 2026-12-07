@@ -5,13 +5,14 @@ import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { useNavActionSlot } from "@/lib/navAction";
 import { cn } from "@/lib/utils";
 import { useEdgeFade } from "@/lib/useEdgeFade";
+import { PhoneDropdown } from "./phone-dropdown";
 
 /*
  * Affichage téléphone de l'espace agence : en-têtes et filtres compacts, pour que la liste
  * commence dans le premier écran (demande de Marc, 2026-10-24). Rien ici ne s'affiche sur
  * ordinateur.
  *   • PhoneMenu   : les actions secondaires d'une page montent dans la barre de titre, en « ⋯ ».
- *   • PhonePills  : UNE rangée de pastilles qui défile (les segments principaux d'une liste).
+ *   • PhonePills  : les segments principaux d'une liste ; plus de 3, un menu déroulant.
  *   • PhoneStrip  : les chiffres clés en bande qui défile, au lieu d'une grille de cases.
  */
 
@@ -34,6 +35,17 @@ export function PhonePills({ value, onChange, options, after, className, label }
   label: string;
 }) {
   const { ref: fadeRef, style: fadeStyle } = useEdgeFade();
+  // Plus de 3 choix : menu déroulant plutôt qu'une rangée qui défile (Marc, déc. 2026).
+  if (options.length > 3) {
+    return (
+      <div className={cn("flex items-center gap-2", className)}>
+        <div className="min-w-0 flex-1">
+          <PhoneDropdown dark label={label} value={value} onChange={onChange} items={options.map((o) => ({ value: o.value, label: o.label, count: o.count }))} />
+        </div>
+        {after && <div className="shrink-0">{after}</div>}
+      </div>
+    );
+  }
   return (
     <div className={cn("flex items-center gap-2", className)}>
       <div ref={fadeRef} style={fadeStyle} role="tablist" aria-label={label} className="-ml-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto pl-1 pr-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

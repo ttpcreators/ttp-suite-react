@@ -17,12 +17,13 @@ import { markActivity } from "@/lib/mailReadSync";
 import { adjustUnread, applyOverride, pruneOverrides, revertAdj, settleAdjs, trashConfirmText, unreadDelta, type Override, type UnreadAdj } from "@/lib/mailOptimistic";
 import { allAddresses } from "@/lib/mailAddresses";
 import { cn, titleCase } from "@/lib/utils";
+import { PhoneDropdown } from "@/components/ui/phone-dropdown";
 import { getCache, setCache } from "@/lib/viewCache";
 import { invalidateMailUnread } from "@/lib/useMailUnread";
 import { brandFromEmail } from "@/lib/mailModels";
 import { Initial, MailItem, fmtWhen } from "@/components/mail-reader";
 import { dayGroup } from "@/lib/mailDayGroup";
-import { Kbd, RailButton, SearchField, Tip, ToolButton, mailCardBtnCls, mailCardCls, mailCardListCls, mailRowCls, pillCls, type TipSide } from "@/components/mail-shell";
+import { Kbd, RailButton, SearchField, Tip, ToolButton, mailCardBtnCls, mailCardCls, mailCardListCls, mailRowCls, type TipSide } from "@/components/mail-shell";
 import { SwipeRow, type SwipeAction } from "@/components/mobile/swipe-row";
 import { STORED_STATUSES, saveBase64, statusMeta, type MailAttachment, type MailMessage } from "@/lib/creatorMail";
 import { toast } from "@/components/ui/toast";
@@ -2244,37 +2245,37 @@ export function Mails() {
   // ── Même barre, en ligne (téléphone, tablette) ──────────────────────────
   const mobileNav = (
     <div className={cn("flex items-center gap-1 pb-1 pr-2 pt-2 lg:hidden", readerOpen && "max-lg:hidden")}>
-    <nav aria-label="Dossiers" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-2 pr-7 [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]">
-      {modes.map((m) => {
-        const on = mode === m.id;
-        const n = m.id === "inbox" ? unreadShown : m.id === "creators" ? mailTotal : m.id === "drafts" ? draftsCount : 0;
-        return (
-          <button key={m.id} type="button" onClick={() => goMode(m.id)} aria-pressed={on}
-            className={cn(pillCls, on ? "bg-foreground text-background" : "text-muted-foreground hover:bg-rowhover hover:text-foreground")}>
-            {m.short}
-            {n ? <span className={cn("tabular-nums", on ? "opacity-70" : "text-faint")}>{n}</span> : null}
-          </button>
-        );
-      })}
-      {linked.length > 0 && <span aria-hidden className="my-1.5 w-px shrink-0 bg-border" />}
-      {linked.map((l) => {
-        const on = creatorOn(l.creator);
-        const n = creatorUnread.get(l.creator.trim().toLowerCase()) ?? 0;
-        return (
-          <button key={l.creator} type="button" onClick={() => pickCreator(l.creator)} aria-pressed={on} aria-label={`Mails de ${titleCase(l.creator)}`}
-            className={cn(pillCls, on ? "bg-foreground text-background" : "text-muted-foreground hover:bg-rowhover hover:text-foreground")}>
-            <span aria-hidden className={cn("size-2.5 shrink-0 rounded-[3px]", creatorTone(l.creator))} /> {firstName(l.creator)}
-            {n ? <span className={cn("tabular-nums", on ? "opacity-70" : "text-faint")}>{n}</span> : null}
-          </button>
-        );
-      })}
+    <div className="flex min-w-0 flex-1 items-center gap-1 px-2">
+      <PhoneDropdown
+        dark
+        label="Dossier"
+        value={linked.find((l) => creatorOn(l.creator)) ? `c:${linked.find((l) => creatorOn(l.creator))!.creator}` : mode}
+        onChange={(v) => {
+          if (v.startsWith("c:")) pickCreator(v.slice(2));
+          else goMode(v as typeof mode);
+        }}
+        items={[
+          ...modes.map((m) => ({
+            value: m.id as string,
+            label: m.label,
+            count: (m.id === "inbox" ? unreadShown : m.id === "creators" ? mailTotal : m.id === "drafts" ? draftsCount : 0) || undefined,
+          })),
+          ...linked.map((l, i) => ({
+            value: `c:${l.creator}`,
+            label: `Mails de ${firstName(l.creator)}`,
+            count: creatorUnread.get(l.creator.trim().toLowerCase()) || undefined,
+            dot: creatorTone(l.creator),
+            section: i === 0,
+          })),
+        ]}
+      />
       <span className="flex-1" />
       <button type="button" onClick={() => setSettingsOpen(true)} aria-label="Signature et délai d'annulation"
-        className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+        className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
         <Settings2 className="h-4 w-4" />
       </button>
-    </nav>
-    {/* « Écrire » reste visible, hors de la rangée qui défile. */}
+    </div>
+    {/* « Écrire » : rond bleu, toujours visible. */}
     <button type="button" onClick={openNewMail} aria-label="Écrire"
       className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90">
       <PenLine className="h-4 w-4" />
