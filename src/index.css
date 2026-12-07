@@ -812,11 +812,13 @@ body {
   --r-row: 14px;
   --r-field: 12px;
 
-  /* Statuts. Vert, orange et rouge en FLUO (demande de Marc, 2026-10-30) : la pastille prend la
-     couleur fluo pleine avec un texte foncé (blanc sur le rouge) ; le texte seul (montants, jours
-     de retard) garde une version vive mais lisible sur le blanc. Bleu, cyan et gris restent doux. */
-  --st-ok-bg: #2bee79;
-  --st-ok: #00a650;
+  /* Statuts. Orange et rouge en FLUO (demande de Marc, 2026-10-30) : la pastille prend la
+     couleur pleine avec un texte foncé (blanc sur le rouge) ; le texte seul (montants, jours de
+     retard) garde une version vive mais lisible sur le blanc. Le vert est redevenu doux
+     (Marc, 2026-12-08 : « trop fluo ») : fond vert pâle, texte vert foncé. Bleu, cyan et gris
+     restent doux. */
+  --st-ok-bg: #e1f4e6;
+  --st-ok: #1e7b34;
   --st-progress-bg: #e5ecfd;
   --st-progress: #2649b8;
   --st-info-bg: #dff1f2;
@@ -825,8 +827,8 @@ body {
   --st-wait: #f27200;
   --st-late-bg: #ff2d55;
   --st-late: #f2133c;
-  /* Aplats pleins (boutons « payé », pastilles) : vert fluo, texte foncé dessus. */
-  --signal: #2bee79;
+  /* Aplats pleins (boutons « payé », points « actif ») : vert franc mais pas fluo, texte foncé dessus. */
+  --signal: #4cc76a;
   --onsignal: #03381a;
   --st-closed-bg: #ececee;
   --st-closed: #56565c;

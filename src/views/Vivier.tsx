@@ -31,7 +31,7 @@ import { FEATURES } from "@/lib/features";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { StatusPill } from "@/components/ui/status-pill";
 import { IconTile } from "@/components/ui/icon-tile";
-import { TONE_DOT } from "@/lib/statusTone";
+import { TONE_DOT, TONE_TEXT } from "@/lib/statusTone";
 import { signalTalent } from "@/lib/talentScore";
 import { SCOUT_SORTS, SCOUT_STEPS, SCOUT_TONE, engagementBarPct, engagementTone, nextScoutStep, sortScouting, stepState, type ScoutSort, type ScoutStatus } from "@/lib/scouting";
 import { PageHeaderRow } from "@/components/ui/page-header";
@@ -644,13 +644,13 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
     { key: "delete", label: "Supprimer", icon: Trash2, danger: true, onClick: () => remove(r), confirm: { title: "Retirer du scouting", message: `Retirer « ${r.name} » du scouting ? Tu pourras le restaurer depuis la corbeille.` } },
   ];
 
-  /** Pastille de catégorie : saisie (fond gris) ou devinée via Instagram (pointillés). */
+  /** Catégorie en texte gris (déc. 2026 : plus de pastille) ; devinée via Instagram, elle le dit au survol. */
   const tagPill = (r: Row) =>
     r.tag?.trim() ? (
-      <span className="inline-flex h-5 max-w-[45%] shrink-0 items-center truncate rounded-full bg-field px-2 text-[11px] font-medium text-muted-foreground">{r.tag.trim()}</span>
+      <span className="min-w-0 max-w-[45%] truncate text-[12px] text-muted-foreground">{r.tag.trim()}</span>
     ) : autoTag(r) ? (
-      <span title="Devinée via Instagram (bio et derniers posts). Modifie la fiche pour la fixer." className="inline-flex h-5 max-w-[45%] shrink-0 items-center gap-1 truncate rounded-full border border-dashed border-border px-2 text-[11px] font-medium text-muted-foreground">
-        <Sparkles className="h-2.5 w-2.5 shrink-0" />{autoTag(r)}
+      <span title="Devinée via Instagram (bio et derniers posts). Modifie la fiche pour la fixer." className="min-w-0 max-w-[45%] truncate text-[12px] text-muted-foreground">
+        {autoTag(r)}
       </span>
     ) : null;
 
@@ -1111,7 +1111,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                           return (
                             <span
                               title={sig.alertes.length ? sig.alertes.join(" · ") : "Potentiel : engagement face à sa taille, régularité et taille du compte"}
-                              className={cn("shrink-0 rounded-full px-1.5 py-px text-[10px] font-semibold tabular-nums", sig.alertes.length ? "bg-dangersoft text-dangertext" : sig.score >= 70 ? "bg-foreground text-background" : "bg-field text-muted-foreground")}
+                              className={cn("shrink-0 text-[12px] tabular-nums", sig.alertes.length ? "font-medium text-dangertext" : sig.score >= 70 ? "font-semibold text-foreground" : "text-muted-foreground")}
                             >
                               {sig.alertes.length ? "⚠ " : ""}
                               {sig.score}
@@ -1136,7 +1136,10 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                           <span className="min-w-0 truncate">{(r.handle || r.email ? "· " : "") + [r.club?.trim(), r.level?.trim()].filter(Boolean).join(" · ")}</span>
                         )}
                         {/* Petit écran : le statut passe sous le nom */}
-                        <StatusPill tone={tone} size="xs" dot className="@xl:hidden">{statusMeta(st).label}</StatusPill>
+                        <span className={cn("inline-flex shrink-0 items-center gap-1 @xl:hidden", tone === "wait" ? cn("font-medium", TONE_TEXT.wait) : "text-muted-foreground")}>
+                          <span className={cn("ml-0.5 h-1.5 w-1.5 rounded-full", TONE_DOT[tone])} />
+                          {statusMeta(st).label}
+                        </span>
                       </div>
                     </div>
                     {/* Abonnés + évolution depuis le relevé précédent */}

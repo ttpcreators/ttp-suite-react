@@ -2243,17 +2243,15 @@ export function Mails() {
 
   // ── Même barre, en ligne (téléphone, tablette) ──────────────────────────
   const mobileNav = (
-    <nav aria-label="Dossiers" className={cn("flex gap-1.5 overflow-x-auto border-b border-border p-2 pr-7 [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)] lg:hidden", readerOpen && "max-lg:hidden")}>
-      <button type="button" onClick={openNewMail} className={cn(pillCls, "bg-primary px-3 text-primary-foreground hover:opacity-90")}>
-        <PenLine className="h-3.5 w-3.5" /> Nouveau
-      </button>
+    <div className={cn("flex items-center gap-1 pb-1 pr-2 pt-2 lg:hidden", readerOpen && "max-lg:hidden")}>
+    <nav aria-label="Dossiers" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-2 pr-7 [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]">
       {modes.map((m) => {
         const on = mode === m.id;
         const n = m.id === "inbox" ? unreadShown : m.id === "creators" ? mailTotal : m.id === "drafts" ? draftsCount : 0;
         return (
           <button key={m.id} type="button" onClick={() => goMode(m.id)} aria-pressed={on}
             className={cn(pillCls, on ? "bg-foreground text-background" : "text-muted-foreground hover:bg-rowhover hover:text-foreground")}>
-            <m.icon className="h-3.5 w-3.5" /> {m.short}
+            {m.short}
             {n ? <span className={cn("tabular-nums", on ? "opacity-70" : "text-faint")}>{n}</span> : null}
           </button>
         );
@@ -2276,6 +2274,12 @@ export function Mails() {
         <Settings2 className="h-4 w-4" />
       </button>
     </nav>
+    {/* « Écrire » reste visible, hors de la rangée qui défile. */}
+    <button type="button" onClick={openNewMail} aria-label="Écrire"
+      className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90">
+      <PenLine className="h-4 w-4" />
+    </button>
+    </div>
   );
 
   // ── Liste : boîte de réception / envoyés ────────────────────────────────
@@ -2297,7 +2301,7 @@ export function Mails() {
       <select
         value={box}
         onChange={(e) => setBox(e.target.value as "all" | MailBox)}
-        className="h-8 appearance-none rounded-lg border border-border bg-surface pl-7 pr-7 text-[12px] font-medium text-foreground outline-none transition-colors hover:bg-rowhover focus:border-primary"
+        className="h-8 appearance-none rounded-full bg-field pl-7 pr-7 text-[12px] font-medium text-foreground outline-none transition-colors hover:bg-rowhover focus-visible:ring-2 focus-visible:ring-ring/40"
       >
         {BOX_FILTERS.map((b) => (
           <option key={b.id} value={b.id}>
@@ -2347,10 +2351,11 @@ export function Mails() {
 
   const inboxCol = (
     <section className={cn(listCls, readerOpen && "max-lg:hidden")} aria-label={folder === "sent" ? "Envoyés" : "Boîte de réception"}>
-      <div className="shrink-0 border-b border-border px-3 pb-2.5 pt-3 sm:px-4">
+      <div className="shrink-0 px-3 pb-2.5 pt-2 sm:px-4 lg:border-b lg:border-border lg:pt-3">
         <div className="flex items-center gap-1">
-          <h2 className="min-w-0 flex-1 truncate pl-1 text-[17px] font-semibold text-foreground">{folder === "sent" ? "Envoyés" : "Réception"}</h2>
+          <h2 className="min-w-0 flex-1 truncate pl-1 text-[17px] font-semibold text-foreground max-lg:hidden">{folder === "sent" ? "Envoyés" : "Réception"}</h2>
           {boxSelect}
+          <span className="flex-1 lg:hidden" />
           <ToolButton icon={RefreshCw} label="Actualiser" spin={busyNow} disabled={busyNow} onClick={() => void refreshList(folder)} className="h-8 w-8" />
           <ToolButton icon={Keyboard} label="Raccourcis clavier" shortcut="?" tipSide="bottom-end" onClick={() => setHelpOpen((v) => !v)} className="h-8 w-8 max-lg:hidden" />
         </div>

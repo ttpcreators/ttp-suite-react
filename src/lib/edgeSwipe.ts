@@ -53,3 +53,31 @@ export function innermost<T>(items: readonly T[], contains: (outer: T, inner: T)
   for (const it of items) if (best === null || (it !== best && contains(best, it))) best = it;
   return best;
 }
+
+// ── Geste suivi au doigt (déc. 2026) : la page glisse avec le doigt, comme sur iOS ──
+
+/** Le doigt doit d'abord partir franchement vers la droite (sinon c'est un défilement). */
+export const LOCK_PX = 10;
+
+/** Après LOCK_PX, le geste est-il horizontal (on suit le doigt) ou vertical (on laisse défiler) ? */
+export function dragDirection(start: Pt, now: Pt): "pending" | "horizontal" | "vertical" {
+  const dx = now.x - start.x;
+  const dy = Math.abs(now.y - start.y);
+  if (Math.max(Math.abs(dx), dy) < LOCK_PX) return "pending";
+  return dx > dy ? "horizontal" : "vertical";
+}
+
+/** Le décalage affiché : jamais vers la gauche, jamais plus que l'écran. */
+export function dragOffset(dx: number, width: number): number {
+  if (!Number.isFinite(dx)) return 0;
+  return Math.max(0, Math.min(dx, width));
+}
+
+/**
+ * Au lâcher : on revient en arrière si la page a fait plus du tiers de l'écran, ou si le doigt
+ * a été lancé vite vers la droite (plus de 0,5 px par ms), comme sur iOS.
+ */
+export function commitBack(dx: number, width: number, velocity: number): boolean {
+  if (!(dx > 0) || !(width > 0)) return false;
+  return dx > width / 3 || (velocity > 0.5 && dx > 30);
+}
