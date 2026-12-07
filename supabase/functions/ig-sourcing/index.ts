@@ -34,6 +34,8 @@ import { MAX_OCTETS, adressesDans, genreEmail } from "../_shared/siteMarque.ts";
 import { brandSummary, postEr, postKind, type CollabPost } from "../_shared/creatorCollabs.ts";
 import { couper, texteSur } from "../_shared/texteSur.ts";
 import { ecrireParLots } from "../_shared/ecritureLot.ts";
+import { readAppState } from "../_shared/appState.ts";
+import { choisirPool, type ComptePool } from "../_shared/radarPool.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 type Json = Record<string, unknown>;
@@ -44,7 +46,7 @@ const DAY = 86400000;
 const FRESH_DAYS = 7;
 // Le radar lit autant qu'il peut tant que le quota Meta reste sous QUOTA_MAX % (voir inBudget),
 // dans la limite de ces plafonds par passage.
-const POOL_PER_SCAN = 40; // créatrices du Scouting lues par passage (les plus anciennes d'abord)
+const POOL_PER_SCAN = 40; // créatrices du Scouting lues par passage au plus (choix : _shared/radarPool.ts)
 const BRANDS_PER_SCAN = 80; // comptes cités vérifiés par passage (les plus probables d'abord)
 const QUOTA_MAX = 80; // au-delà, pause : on ne risque pas le blocage par Meta (le cron des 2 h envoie 60)
 const DISCOVER_PER_SCAN = 40; // créatrices hors agence lues par passage (découvertes)
@@ -586,22 +588,37 @@ async function comptesDmJamaisLus(ctx: Ctx, ours: Set<string>, max: number): Pro
 async function scan(ctx: Ctx) {
   const [cr, pool] = await Promise.all([
     ctx.sb.from("creators").select("name, handle, platform, instagram, status"),
-    ctx.sb.from("creator_pool").select("handle"),
+    ctx.sb.from("creator_pool").select("id, handle, created_at"),
   ]);
   type C = { name: string; handle: string | null; platform: string | null; instagram: string | null; status: string | null };
   const roster = ((cr.data as C[] | null) ?? [])
     .filter((c) => (c.status ?? "actif").toLowerCase() !== "inactif")
     .map((c) => igUser(c.instagram) || ((c.platform ?? "").toLowerCase().includes("insta") ? igUser(c.handle) : ""))
     .filter(Boolean).map((u) => u.toLowerCase());
-  const poolUsers = ((pool.data as { handle: string | null }[] | null) ?? []).map((p) => igUser(p.handle).toLowerCase()).filter(Boolean);
+  type P = { id: string | number; handle: string | null; created_at: string | null };
+  const poolRows = (pool.data as P[] | null) ?? [];
+  const poolUsers = poolRows.map((p) => igUser(p.handle).toLowerCase()).filter(Boolean);
+  // Statuts du Scouting (blob agence). Lecture ratée : tout le monde est traité comme
+  // « en observation » (relu au plus tous les 7 jours), jamais comme écarté.
+  let suivi: Record<string, { status?: unknown } | undefined> = {};
+  try {
+    suivi = ((await readAppState(ctx.sb)).poolTracking ?? {}) as typeof suivi;
+  } catch (e) {
+    console.warn("ig-sourcing : suivi du Scouting illisible", e instanceof Error ? e.message : e);
+  }
+  const comptesPool: ComptePool[] = poolRows.map((p) => ({
+    username: igUser(p.handle).toLowerCase(),
+    ajoute: p.created_at,
+    statut: typeof suivi[String(p.id)]?.status === "string" ? String(suivi[String(p.id)]?.status) : null,
+  }));
   const ours = new Set([...roster, ...poolUsers, "ttp.creators"]);
   await loadKnown(ctx);
   // Agences concurrentes : une fois par jour, avant le reste (quelques demandes).
   const rivalsRead = await rivals(ctx).then((r) => r.read).catch(() => 0);
   await loadCache(ctx, [...ours]);
-  // Scouting : les moins récemment lues d'abord, 30 par nuit.
-  const poolTodo = [...new Set(poolUsers)].filter((u) => !roster.includes(u))
-    .sort((a, b) => age(ctx.cache.get(b)?.scanned_at) - age(ctx.cache.get(a)?.scanned_at)).slice(0, POOL_PER_SCAN);
+  // Scouting : jamais les écartées ; les nouvelles d'abord, les autres au plus tous les
+  // 7 jours (_shared/radarPool.ts). Le quota Meta ainsi gardé sert à trouver de nouvelles créatrices.
+  const poolTodo = choisirPool(comptesPool, (u) => ctx.cache.get(u), new Set(roster), POOL_PER_SCAN);
   const rosterSet = new Set(roster);
   // Hors agence : créatrices découvertes (Sourcing, ou citées par les marques du radar),
   // les moins récemment lues d'abord. Les comptes qui s'avèrent être des marques sont sautés.
