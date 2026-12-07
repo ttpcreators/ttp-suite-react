@@ -81,6 +81,9 @@ const importerHistorique: AdminTool = {
 };
 
 // ── 2. Profils Instagram ────────────────────────────────────────────────────
+/** Un oui reçu en booléen ou en texte (certains clients envoient « true » entre guillemets). */
+const oui = (v: unknown) => v === true || (typeof v === "string" && v.trim().toLowerCase() === "true");
+
 /** Option avec_posts : décrite une fois, pour les deux outils. */
 const AVEC_POSTS = {
   type: "boolean",
@@ -121,7 +124,7 @@ const lireProfil: AdminTool = {
   run: async (sb, _c, a) => {
     const u = compteDe(str(a.compte, 200));
     if (!u) return fail(`@ illisible : « ${str(a.compte, 60)} ».`);
-    const l = await lireProfils(sb, [u], { enregistrer: a.enregistrer !== false, budgetMs: BUDGET_MS, avecPosts: a.avec_posts === true });
+    const l = await lireProfils(sb, [u], { enregistrer: a.enregistrer !== false, budgetMs: BUDGET_MS, avecPosts: oui(a.avec_posts) });
     const p = l.profils[0];
     if (!p) return fail(`@${u} pas lu : ${raisonEchec(l.arret ?? "reseau")}.`);
     if (!p.ok) return p.why === "retire" ? ok(`@${u} : ${raisonEchec("retire")}.`) : fail(`@${u} : ${raisonEchec(p.why)}.`);
@@ -156,7 +159,7 @@ const lireProfilsLot: AdminTool = {
     const { comptes, illisibles, enTrop } = preparerComptes(list);
     if (!comptes.length) return fail("Aucun @ lisible dans la liste.");
     const enregistrer = a.enregistrer !== false;
-    const l = await lireProfils(sb, comptes, { enregistrer, budgetMs: BUDGET_MS, avecPosts: a.avec_posts === true });
+    const l = await lireProfils(sb, comptes, { enregistrer, budgetMs: BUDGET_MS, avecPosts: oui(a.avec_posts) });
     return ok(texteLecture(l, enregistrer, [
       `# Profils Instagram · ${fr(comptes.length)} demandé(s)`,
       illisibles.length ? `@ illisibles ignorés : ${illisibles.join(", ")}` : "",
