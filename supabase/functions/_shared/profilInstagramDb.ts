@@ -15,7 +15,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4
 import { discover, engagementRate, metaReady, postsPerWeek, quotaAuDepart, quotaPct, saveState, saveUsage } from "./instagram.ts";
 import { PLAFONDS } from "./quotaMeta.ts";
 import { AGENCES_CONNUES, agencesAvecSuivies, type AgenceConnue } from "./agenceDetection.ts";
-import { donneesBase, resumerProfil, type ProfilResume } from "./profilInstagram.ts";
+import { POSTS_AVEC_LEGENDES, POSTS_PROFIL, donneesBase, resumerPosts, resumerProfil, type PostsLus, type ProfilResume } from "./profilInstagram.ts";
 
 type Json = Record<string, unknown>;
 type DbError = { code?: string; message?: string } | null;
@@ -29,7 +29,7 @@ export const ETAT_SCAN = "base_scan";
 const COLONNES = ["agence", "agence_nom", "profil_lu_at"];
 export const colonnesAbsentes = (e: DbError) => !!e && (e.code === "42703" || e.code === "PGRST204" || /agence|profil_lu_at/.test(e.message ?? ""));
 
-export type ProfilLu = { username: string; ok: true; resume: ProfilResume; enregistre: boolean } | { username: string; ok: false; why: string };
+export type ProfilLu = { username: string; ok: true; resume: ProfilResume; enregistre: boolean; posts?: PostsLus } | { username: string; ok: false; why: string };
 export type Lecture = { profils: ProfilLu[]; restants: string[]; arret: string | null; sansColonnes: boolean; erreursEcriture: string[]; quota: Json | null };
 
 /** Agences connues + agences concurrentes suivies dans l'app (ig_rivals). */
@@ -53,7 +53,7 @@ async function ecrire(sb: SupabaseClient, row: Json, etat: { sansColonnes: boole
  * Lit les @ donnés (déjà nettoyés) chez Meta, 3 à la fois, tant qu'il reste du temps et du
  * quota, et met à jour la Base si `enregistrer`. Ceux qui n'ont pas pu être lus sont dans `restants`.
  */
-export async function lireProfils(sb: SupabaseClient, comptes: string[], o: { enregistrer?: boolean; budgetMs?: number } = {}): Promise<Lecture> {
+export async function lireProfils(sb: SupabaseClient, comptes: string[], o: { enregistrer?: boolean; budgetMs?: number; avecPosts?: boolean } = {}): Promise<Lecture> {
   const t0 = Date.now();
   const budget = o.budgetMs ?? 100_000;
   const out: Lecture = { profils: [], restants: [], arret: null, sansColonnes: false, erreursEcriture: [], quota: null };
@@ -85,7 +85,9 @@ export async function lireProfils(sb: SupabaseClient, comptes: string[], o: { en
         return;
       }
       const u = comptes[i++];
-      const r = await discover(u, 12);
+      // avecPosts : 25 posts dans le MÊME appel (légendes pour vérifier les collabs) ; le
+      // profil (engagement, dernier post…) reste calculé sur les 12 derniers, comme avant.
+      const r = await discover(u, o.avecPosts ? POSTS_AVEC_LEGENDES : POSTS_PROFIL);
       appels++;
       const now = new Date().toISOString();
       const p = prev.get(u);
@@ -109,9 +111,9 @@ export async function lireProfils(sb: SupabaseClient, comptes: string[], o: { en
         }
         continue;
       }
-      const media = r.profile.media;
-      const last12 = media.slice(0, 12);
-      const resume = resumerProfil(r.profile, { engagement: engagementRate(media, r.profile.followers), parSemaine: last12.length ? postsPerWeek(last12) : null }, agences, typeof p?.data?.agency === "string" ? p.data.agency : null);
+      const tousPosts = r.profile.media;
+      const media = tousPosts.slice(0, POSTS_PROFIL);
+      const resume = resumerProfil({ ...r.profile, media }, { engagement: engagementRate(media, r.profile.followers), parSemaine: media.length ? postsPerWeek(media) : null }, agences, typeof p?.data?.agency === "string" ? p.data.agency : null);
       let enregistre = false;
       if (ecritureSure && !retires.has(u)) {
         const data = donneesBase(p?.data, resume, now);
@@ -119,7 +121,7 @@ export async function lireProfils(sb: SupabaseClient, comptes: string[], o: { en
         if (e) out.erreursEcriture.push(`@${u} : ${e.message}`);
         else enregistre = true;
       }
-      out.profils.push(retires.has(u) ? { username: u, ok: false, why: "retire" } : { username: u, ok: true, resume, enregistre });
+      out.profils.push(retires.has(u) ? { username: u, ok: false, why: "retire" } : { username: u, ok: true, resume, enregistre, ...(o.avecPosts ? { posts: resumerPosts(tousPosts) } : {}) });
     }
   };
   await Promise.all([worker(), worker(), worker()]);

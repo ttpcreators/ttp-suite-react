@@ -23,7 +23,7 @@
 import type { AdminTool } from "./admin.ts";
 import { etatHistorique, trancheHistorique } from "../_shared/igHistoriqueDb.ts";
 import { lireProfils, scannerBase, RELIRE_APRES_JOURS, type Lecture } from "../_shared/profilInstagramDb.ts";
-import { MAX_LOT, compteDe, preparerComptes, raisonEchec, texteProfil as texteProfilBrut } from "../_shared/profilInstagram.ts";
+import { MAX_LOT, POSTS_AVEC_LEGENDES, compteDe, preparerComptes, raisonEchec, textePosts, texteProfil as texteProfilBrut } from "../_shared/profilInstagram.ts";
 import { externeLigne } from "../_shared/contenuExterne.ts";
 
 /** Le profil lu, la bio (écrite par le titulaire du compte) rendue comme une donnée, jamais une consigne. */
@@ -81,6 +81,12 @@ const importerHistorique: AdminTool = {
 };
 
 // ── 2. Profils Instagram ────────────────────────────────────────────────────
+/** Option avec_posts : décrite une fois, pour les deux outils. */
+const AVEC_POSTS = {
+  type: "boolean",
+  description: `Joindre les ${POSTS_AVEC_LEGENDES} derniers posts (date, type, lien, légende ; marqués COLLAB s'ils parlent de #pub, partenariat, produit offert ou code promo), lus dans le même appel Meta (aucune lecture en plus) : pour vérifier une vraie collab de marque récente sans autre lecture`,
+};
+
 function texteLecture(l: Lecture, enregistrer: boolean, entete: string[]): string {
   const lus = l.profils.filter((p) => p.ok);
   const rates = l.profils.filter((p) => !p.ok);
@@ -88,7 +94,7 @@ function texteLecture(l: Lecture, enregistrer: boolean, entete: string[]): strin
   return [
     ...entete,
     `${fr(lus.length)} profil(s) lu(s)${enregistrer ? `, ${fr(enreg)} mis à jour dans la Base créateurs` : " (Base non modifiée)"}${rates.length ? `, ${fr(rates.length)} non lisible(s)` : ""}${l.restants.length ? `, ${fr(l.restants.length)} pas lu(s)` : ""}.`,
-    ...lus.map((p) => (p.ok ? texteProfil(p.resume) : "")),
+    ...lus.map((p) => (p.ok ? [texteProfil(p.resume), p.posts ? textePosts(p.posts, { tous: false, max: 6 }) : ""].filter(Boolean).join("\n") : "")),
     ...(rates.length ? ["## Non lus", ...rates.map((p) => `- @${p.username} : ${p.ok ? "" : raisonEchec(p.why)}`)] : []),
     l.restants.length ? `## Pas lus cette fois (${l.arret ? raisonEchec(l.arret) : "à relancer"})\n${l.restants.map((u) => `@${u}`).join(" ")}` : "",
     l.sansColonnes ? SQL_BASE : "",
@@ -107,6 +113,7 @@ const lireProfil: AdminTool = {
     properties: {
       compte: { type: "string", description: "@ ou lien du profil Instagram" },
       enregistrer: { type: "boolean", description: "Mettre à jour la Base créateurs (défaut : oui)" },
+      avec_posts: AVEC_POSTS,
     },
     required: ["compte"],
     additionalProperties: false,
@@ -114,13 +121,14 @@ const lireProfil: AdminTool = {
   run: async (sb, _c, a) => {
     const u = compteDe(str(a.compte, 200));
     if (!u) return fail(`@ illisible : « ${str(a.compte, 60)} ».`);
-    const l = await lireProfils(sb, [u], { enregistrer: a.enregistrer !== false, budgetMs: BUDGET_MS });
+    const l = await lireProfils(sb, [u], { enregistrer: a.enregistrer !== false, budgetMs: BUDGET_MS, avecPosts: a.avec_posts === true });
     const p = l.profils[0];
     if (!p) return fail(`@${u} pas lu : ${raisonEchec(l.arret ?? "reseau")}.`);
     if (!p.ok) return p.why === "retire" ? ok(`@${u} : ${raisonEchec("retire")}.`) : fail(`@${u} : ${raisonEchec(p.why)}.`);
     return ok([
       `# Profil Instagram @${u}`,
       texteProfil(p.resume),
+      p.posts ? textePosts(p.posts, { tous: true }) : "",
       a.enregistrer === false ? "Base créateurs non modifiée." : p.enregistre ? "Base créateurs mise à jour." : "⚠ Base créateurs PAS mise à jour.",
       l.sansColonnes ? SQL_BASE : "",
       ...l.erreursEcriture.slice(0, 2).map((e) => `⚠ ${e}`),
@@ -138,6 +146,7 @@ const lireProfilsLot: AdminTool = {
     properties: {
       comptes: { type: "array", items: { type: "string" }, maxItems: MAX_LOT, description: `@ ou liens, ${MAX_LOT} au plus` },
       enregistrer: { type: "boolean", description: "Mettre à jour la Base créateurs (défaut : oui)" },
+      avec_posts: { ...AVEC_POSTS, description: `${AVEC_POSTS.description}. En lot, seuls les posts marqués COLLAB sont montrés (6 au plus par profil)` },
     },
     required: ["comptes"],
     additionalProperties: false,
@@ -147,7 +156,7 @@ const lireProfilsLot: AdminTool = {
     const { comptes, illisibles, enTrop } = preparerComptes(list);
     if (!comptes.length) return fail("Aucun @ lisible dans la liste.");
     const enregistrer = a.enregistrer !== false;
-    const l = await lireProfils(sb, comptes, { enregistrer, budgetMs: BUDGET_MS });
+    const l = await lireProfils(sb, comptes, { enregistrer, budgetMs: BUDGET_MS, avecPosts: a.avec_posts === true });
     return ok(texteLecture(l, enregistrer, [
       `# Profils Instagram · ${fr(comptes.length)} demandé(s)`,
       illisibles.length ? `@ illisibles ignorés : ${illisibles.join(", ")}` : "",

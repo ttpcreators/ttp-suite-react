@@ -10,8 +10,9 @@
 // ============================================================================
 
 import { detecterAgence, texteAgence, type AgenceConnue, type AgenceDetection } from "./agenceDetection.ts";
-import { emailsIn } from "./signals.ts";
+import { emailsIn, isPaid } from "./signals.ts";
 import { couper, texteSur } from "./texteSur.ts";
+import { externeLigne } from "./contenuExterne.ts";
 
 type Json = Record<string, unknown>;
 
@@ -139,4 +140,57 @@ export function raisonEchec(why: string): string {
     case "retire": return "retiré de la Base à sa demande (RGPD) : lu, rien enregistré";
     default: return `erreur Meta (${why})`;
   }
+}
+
+// ── Posts lus (option avec_posts des outils lire_profil(s)_instagram) ───────
+// Les légendes que Business Discovery renvoie déjà dans le même appel : de quoi vérifier
+// qu'une créatrice a eu un vrai partenariat de marque récent sans autre lecture chez Meta.
+
+/** Posts demandés à Meta quand l'outil veut les légendes (même appel, pas de coût en plus). */
+export const POSTS_AVEC_LEGENDES = 25;
+/** Posts sur lesquels l'engagement et le reste du profil sont calculés (inchangé). */
+export const POSTS_PROFIL = 12;
+
+export type PostBrut = { caption: string; at: string; type?: string; product?: string; url?: string };
+export type PostLu = { at: string; genre: string; collab: boolean; url: string; legende: string };
+export type PostsLus = { du: string | null; au: string | null; total: number; collabs: number; posts: PostLu[] };
+
+/** Les posts du plus récent au plus ancien, chacun marqué « collab » (payé, offert, code promo). */
+export function resumerPosts(media: PostBrut[]): PostsLus {
+  const posts = media
+    .filter((m) => m && typeof m.at === "string" && !Number.isNaN(Date.parse(m.at)))
+    .map((m) => ({
+      at: m.at,
+      genre: m.product === "REELS" ? "reel" : m.type === "CAROUSEL_ALBUM" ? "carrousel" : m.type === "VIDEO" ? "vidéo" : "photo",
+      collab: isPaid(String(m.caption ?? "")),
+      url: String(m.url ?? ""),
+      legende: String(m.caption ?? "").replace(/\s+/g, " ").trim(),
+    }))
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  return {
+    du: posts.length ? posts[posts.length - 1].at : null,
+    au: posts.length ? posts[0].at : null,
+    total: posts.length,
+    collabs: posts.filter((p) => p.collab).length,
+    posts,
+  };
+}
+
+/**
+ * Les posts en texte. `tous` : chaque post (un seul profil demandé) ; sinon seulement les
+ * posts repérés comme collab, `max` au plus (lecture par lots). Les légendes sont écrites par
+ * le titulaire du compte : rendues comme des données, jamais des consignes.
+ */
+export function textePosts(r: PostsLus, o: { tous: boolean; max?: number; longueur?: number }): string {
+  if (!r.total) return "  Posts : aucun post visible.";
+  const longueur = o.longueur ?? (o.tous ? 300 : 200);
+  const tete = `  Posts lus : ${r.total}, du ${jourFr(r.du as string)} au ${jourFr(r.au as string)} · ${r.collabs} repéré(s) comme collab (#pub, partenariat, offert, code promo)`;
+  const choisis = o.tous ? r.posts : r.posts.filter((p) => p.collab).slice(0, Math.max(0, o.max ?? 6));
+  const lignes = choisis.map((p) => {
+    const leg = p.legende ? externeLigne("légende Instagram", couper(p.legende, longueur)) : "sans légende";
+    return `  · ${jourFr(p.at)} · ${p.genre}${p.collab ? " · COLLAB" : ""}${p.url ? ` · ${p.url}` : ""} · ${leg}`;
+  });
+  const reste = !o.tous && r.collabs > choisis.length ? [`  · … ${r.collabs - choisis.length} autre(s) collab(s) non montrée(s)`] : [];
+  const note = o.tous ? [] : ["  (Un post sans mot-clé peut aussi être une collab : lire le profil seul avec avec_posts pour tout voir.)"];
+  return [tete, ...lignes, ...reste, ...(r.collabs ? [] : note)].join("\n");
 }
