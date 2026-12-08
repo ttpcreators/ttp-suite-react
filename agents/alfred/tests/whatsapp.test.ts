@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { citation, enReponse, contientMots, appleVersDate, attente, balleChezMarc, cleVocal, contenu, duree, correspond, dateVersApple, heure, ligne, lireDate, lireListe, numeroDe, trouver, lirePreparation, refusEnvoi, destinataire, ligneAutorisee, ID_ENVOI, envoyerLot, lireLot, dejaEnvoye } from "../whatsapp.mjs";
+import { citation, enReponse, contientMots, appleVersDate, attente, balleChezMarc, cleVocal, contenu, duree, correspond, dateVersApple, heure, ligne, lireDate, lireListe, numeroDe, trouver, lirePreparation, refusEnvoi, destinataire, ligneAutorisee, ID_ENVOI, envoyerLot, lireLot, dejaEnvoye, lirePontLog } from "../whatsapp.mjs";
 
 describe("Alfred : discussions WhatsApp", () => {
   it("convertit les dates WhatsApp (secondes depuis 2001) à l'heure de Paris", () => {
@@ -197,5 +197,15 @@ describe("Alfred : pas de double envoi sur WhatsApp", () => {
     expect(dejaEnvoye([{ moi: 0, texte: "Bonjour Léa, à jeudi." }], "Bonjour Léa, à jeudi.")).toBe(false);
     expect(dejaEnvoye([{ moi: 1, texte: "Bonjour Léa, à vendredi." }], "Bonjour Léa, à jeudi.")).toBe(false);
     expect(dejaEnvoye([], "x")).toBe(false);
+  });
+});
+
+describe("lirePontLog : l'état du pont d'après son journal", () => {
+  it("connecté, déconnecté, ou inconnu : la dernière nouvelle l'emporte", () => {
+    expect(lirePontLog("Starting\n✓ Connected to WhatsApp! Type 'help'")).toBe("connecte");
+    expect(lirePontLog("Connected to WhatsApp\nDevice logged out, please scan QR code")).toBe("deconnecte");
+    expect(lirePontLog("Scan this QR code with your phone\nConnected to WhatsApp")).toBe("connecte");
+    expect(lirePontLog("")).toBe("inconnu");
+    expect(lirePontLog(undefined)).toBe("inconnu");
   });
 });
