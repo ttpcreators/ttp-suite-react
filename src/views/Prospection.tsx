@@ -5,6 +5,7 @@ import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
+import { toastTrashed } from "@/lib/trashUndo";
 import { mergeAppStateKey, useAppState, type AppState } from "@/lib/appState";
 import {
   AddButton,
@@ -508,7 +509,8 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
     const r = rows.find((x) => x.id === id);
     if (await dbTrash("prospects", id, r?.brand ?? "Prospect", r?.contact ?? undefined)) {
       setRows(rows.filter((x) => x.id !== id));
-      toast("Déplacé dans la corbeille");
+      if (r) toastTrashed("prospects", id, () => setRows((prev) => [r, ...(prev ?? []).filter((x) => x.id !== r.id)]));
+      else toast("Déplacé dans la corbeille");
     } else toast("Erreur, réessaie");
   };
 
@@ -818,7 +820,6 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                             icon: Trash2,
                             danger: true,
                             onClick: () => removeCard(card.id),
-                            confirm: { title: "Supprimer le prospect", message: `Supprimer « ${card.brand} » ? Il ira dans la Corbeille, d'où tu pourras le restaurer.` },
                           },
                         ]}
                       />

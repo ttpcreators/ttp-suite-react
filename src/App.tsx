@@ -14,6 +14,7 @@ import { CommandPalette } from "@/components/CommandPalette";
 import { openCommandPalette } from "@/lib/commandPalette";
 import { RestrictedViewsContext } from "@/lib/restrictedViews";
 import { Toaster, toast } from "@/components/ui/toast";
+import { ConfirmHost } from "@/components/ui/action-menu";
 import { consumeIgReturn, RAISON_AGENCE } from "@/lib/instagram";
 import { UndoSendBar } from "@/components/ui/undo-send";
 import { FactureRelanceHost } from "@/components/facture-relance";
@@ -1219,6 +1220,9 @@ export default function App() {
           onLogout={logout}
         />
       </Suspense>
+      {/* Notifications et questions de l'espace créateur (la coque agence n'est pas montée ici). */}
+      <Toaster />
+      <ConfirmHost />
       </ThemeContext.Provider>
     );
   }
@@ -1294,6 +1298,8 @@ export default function App() {
           preview={{ onExit: () => setSpace("agency"), onPick: setPortalCreator, creators }}
         />
       </Suspense>
+      <Toaster />
+      <ConfirmHost />
       </ThemeContext.Provider>
     );
   }
@@ -1683,6 +1689,7 @@ export default function App() {
         )}
       </div>
       <Toaster />
+      <ConfirmHost />
       <AgencySignatureSync />
       <UndoSendBar />
       {/* Relance d'une facture envoyée depuis l'app (Aujourd'hui, Relances, palette ⌘K). */}

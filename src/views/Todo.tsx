@@ -8,6 +8,7 @@ import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
+import { toastTrashed } from "@/lib/trashUndo";
 import {
   AddMenuButton,
   InlineForm,
@@ -379,7 +380,6 @@ export function Todo() {
   const [pane, setPane] = useState<{ id: string; kind: "reporter" | "deleguer" } | null>(null);
   const [subsOpenId, setSubsOpenId] = useState<string | null>(null);
   const [confirmAtt, setConfirmAtt] = useState<{ todo: Row; att: Attachment } | null>(null); // confirmation retrait pièce jointe
-  const [toTrash, setToTrash] = useState<Row | null>(null); // glisser « Supprimer » (iPhone)
   const [subInput, setSubInput] = useState(""); // saisie nouvelle sous-tâche
   const attFileRef = useRef<HTMLInputElement>(null);
   const [attUploading, setAttUploading] = useState(false);
@@ -1034,16 +1034,11 @@ export function Todo() {
   const trashTodo = async (row: Row) => {
     if (await dbTrash("todos", row.id, row.text, row.creator ?? undefined)) {
       removeRow(row.id);
-      toast("Déplacé dans la corbeille");
+      toastTrashed("todos", row.id, () => setRows((prev) => [row, ...(prev ?? []).filter((x) => x.id !== row.id)]));
     } else {
       toast("Erreur, réessaie");
     }
   };
-  const trashConfirm = (row: Row) => ({
-    title: "Mettre à la corbeille",
-    message: `Déplacer « ${row.text} » vers la corbeille ? Tu pourras la restaurer.`,
-    confirmLabel: "Mettre à la corbeille",
-  });
 
   // ── Ligne de la liste ──
   const renderRow = (row: Row) => {
@@ -1062,7 +1057,7 @@ export function Todo() {
             row.done
               ? { key: "reopen", label: "Rouvrir", icon: RotateCcw, tone: "gray", onClick: () => void setStatusTo(row.id, "À faire") }
               : { key: "done", label: "Fait", icon: Check, tone: "green", onClick: () => void setStatusTo(row.id, "Fait") },
-            { key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => setToTrash(row) },
+            { key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void trashTodo(row) },
           ]}
         >
           <div
@@ -1247,7 +1242,7 @@ export function Todo() {
                 items={[
                   { key: "edit", label: "Modifier", icon: Pencil, onClick: () => openEdit(row) },
                   { key: "file", label: "Ajouter un fichier", icon: Upload, onClick: () => attFileRef.current?.click() },
-                  { key: "delete", label: "Mettre à la corbeille", icon: Trash2, danger: true, onClick: () => void trashTodo(row), confirm: trashConfirm(row) },
+                  { key: "delete", label: "Mettre à la corbeille", icon: Trash2, danger: true, onClick: () => void trashTodo(row) },
                 ]}
               />
               {closeBtn}
@@ -1698,7 +1693,7 @@ export function Todo() {
         whoOf={whoOf}
         photoOf={photoOf}
         noteOf={noteOf}
-        clavier={!sheetRow && !toTrash && !confirmAtt}
+        clavier={!sheetRow && !confirmAtt}
         fiche={!showInspector}
         onFait={triFait}
         onReporter={triReporter}
@@ -2064,20 +2059,6 @@ export function Todo() {
             {renderInspector(sheetRow, true)}
           </div>
         </Overlay>
-      )}
-
-      {/* Confirmation avant de mettre une tâche à la corbeille (glisser « Supprimer ») */}
-      {toTrash && (
-        <ConfirmDialog
-          {...trashConfirm(toTrash)}
-          danger
-          onCancel={() => setToTrash(null)}
-          onConfirm={() => {
-            const row = toTrash;
-            setToTrash(null);
-            void trashTodo(row);
-          }}
-        />
       )}
 
       {/* Confirmation avant de retirer une pièce jointe (fichier supprimé du stockage) */}

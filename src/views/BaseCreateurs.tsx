@@ -1,3 +1,4 @@
+import { askConfirm } from "@/components/ui/action-menu";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
@@ -145,7 +146,7 @@ export function BaseCreateurs() {
   };
 
   const retirer = async (c: Creator) => {
-    if (!window.confirm(`Retirer @${c.username} de la base (RGPD) ?\n\nIl n'apparaîtra plus dans la base ni dans aucune liste. Tu pourras le remettre depuis « Voir les retirés ».`)) return;
+    if (!(await askConfirm({ title: `Retirer @${c.username} de la base ?`, message: "Il n'apparaîtra plus dans la base ni dans aucune liste (RGPD). Tu pourras le remettre depuis « Voir les retirés ».", confirmLabel: "Retirer de la base", danger: true }))) return;
     if (!(await saveMeta(c.username, { excluded: true }))) return;
     for (const l of lists.filter((x) => x.usernames.includes(c.username))) await saveList(l, { usernames: l.usernames.filter((u) => u !== c.username) }, true);
     setOpen(null);
@@ -489,7 +490,7 @@ function Lists(props: {
   };
 
   const remove = async (l: List) => {
-    if (!window.confirm(`Supprimer la liste « ${l.title} » ?${l.public ? "\n\nSon lien public ne marchera plus." : ""}`)) return;
+    if (!(await askConfirm({ title: `Supprimer la liste « ${l.title} » ?`, message: l.public ? "Son lien public ne marchera plus. Cette action est définitive." : "Cette action est définitive.", confirmLabel: "Supprimer la liste", danger: true }))) return;
     const { error } = await supabase.from("creator_lists").delete().eq("id", l.id);
     if (error) return toast("Erreur, réessaie");
     props.onDeleted(l.id);

@@ -5,6 +5,7 @@ import { TtpClock } from "@/components/icons/ttp-icons";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
+import { toastTrashed } from "@/lib/trashUndo";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { HelpTip } from "@/components/ui/help-tip";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
@@ -125,7 +126,7 @@ export function WeeklyRoutines({ addSignal = 0 }: { addSignal?: number }) {
   const remove = async (r: Routine) => {
     if (await dbTrash("todo_routines", r.id, r.text)) {
       setRows((l) => (l ?? []).filter((x) => x.id !== r.id));
-      toast("Déplacée dans la corbeille");
+      toastTrashed("todo_routines", r.id, () => setRows((l) => [...(l ?? []).filter((x) => x.id !== r.id), r]), "Déplacée dans la corbeille");
     } else toast("Erreur, réessaie");
   };
 
@@ -308,7 +309,7 @@ export function WeeklyRoutines({ addSignal = 0 }: { addSignal?: number }) {
                               buttonClassName="h-8 w-8"
                               items={[
                                 { key: "edit", label: "Modifier", icon: Pencil, onClick: () => { setEditId(r.id); setEditText(r.text); setEditDay(r.weekday ?? null); } },
-                                { key: "delete", label: "Mettre à la corbeille", icon: Trash2, danger: true, onClick: () => void remove(r), confirm: { title: "Mettre à la corbeille", message: `Déplacer « ${r.text} » vers la corbeille ? Tu pourras la restaurer.`, confirmLabel: "Mettre à la corbeille" } },
+                                { key: "delete", label: "Mettre à la corbeille", icon: Trash2, danger: true, onClick: () => void remove(r) },
                               ]}
                             />
                           </div>

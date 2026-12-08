@@ -1,3 +1,4 @@
+import { askConfirm } from "@/components/ui/action-menu";
 import { useStickyState } from "@/lib/useStickyState";
 import { lazyImport } from "@/lib/appUpdate";
 import { useEffect, useRef, useState, lazy, Suspense } from "react";
@@ -301,7 +302,7 @@ export function Engagement() {
     const twin = num(followers) >= 1000 && entry.creator !== "Calcul libre"
       ? freshHist.find((h) => h.id !== editingId && h.creator === entry.creator && h.platform !== p.key && num(h.followers) === num(followers))
       : undefined;
-    if (twin && !window.confirm(`${fmtInt(num(followers))} abonnés : c'est exactement le chiffre de la mesure ${twin.platformLabel ?? twin.platform} du ${twin.date}. Enregistrer quand même pour ${p.label} ?`)) {
+    if (twin && !(await askConfirm({ title: "Même chiffre qu'une autre plateforme", message: `${fmtInt(num(followers))} abonnés : c'est exactement le chiffre de la mesure ${twin.platformLabel ?? twin.platform} du ${twin.date}. Enregistrer quand même pour ${p.label} ?`, confirmLabel: "Enregistrer quand même" }))) {
       setSaving(false);
       return;
     }

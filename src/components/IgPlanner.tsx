@@ -1,3 +1,4 @@
+import { askConfirm } from "@/components/ui/action-menu";
 import { EMPTY, fmtDayTime } from "@/lib/dates";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Spin } from "@/components/ui/loader";
@@ -526,9 +527,9 @@ function PlanEditor({ initial, account, onClose, onSaved }: { initial: Planned |
   const problems = planProblems(d);
   const isStory = d.kind === "story";
 
-  const applyCaption = (caption: string, extra: Partial<Draft>) => {
+  const applyCaption = async (caption: string, extra: Partial<Draft>) => {
     const typed = d.caption.trim() && d.caption !== lastTemplate.current;
-    if (typed && !window.confirm("Remplacer ta légende par le modèle ?")) return;
+    if (typed && !(await askConfirm({ title: "Remplacer ta légende ?", message: "Ta légende sera remplacée par le modèle.", confirmLabel: "Remplacer", danger: true }))) return;
     lastTemplate.current = caption;
     set({ caption, ...extra });
     toast("Légende remplie : modifie-la librement");

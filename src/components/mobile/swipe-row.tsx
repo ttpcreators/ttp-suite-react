@@ -13,10 +13,11 @@ import { useIosPhone } from "@/components/mobile/ios-sheet";
 export type SwipeAction = { key: string; label: string; icon: LucideIcon; tone: "green" | "red" | "gray" | "blue"; onClick: () => void };
 
 const TONE: Record<SwipeAction["tone"], string> = {
-  green: "bg-[#34c759]",
-  red: "bg-[#ff3b30]",
+  // Teintes de l'app (jetons) plutôt que le vert et le rouge vifs d'iOS : Marc trouve le vert « trop fluo ».
+  green: "bg-[var(--st-ok)]",
+  red: "bg-danger",
   gray: "bg-zinc-400 dark:bg-zinc-600",
-  blue: "bg-[#007aff]",
+  blue: "bg-primary",
 };
 const BTN_W = 78;
 const SPRING = { type: "spring" as const, damping: 36, stiffness: 420 };

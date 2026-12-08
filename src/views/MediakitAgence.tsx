@@ -1,3 +1,4 @@
+import { askConfirm } from "@/components/ui/action-menu";
 import { useEffect, useState } from "react";
 import { Plus, Trash2, Save, ExternalLink, Building2, CalendarHeart, FileText, BarChart3, Columns3, Languages } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
@@ -210,9 +211,12 @@ export function AgencyTab() {
         a === b || (!!a && !!b && new Date(a).getTime() === new Date(b).getTime());
       if (
         !sameTime(curAt, loadedAt) &&
-        !window.confirm(
-          "Le media kit agence a été modifié ailleurs depuis son ouverture. Enregistrer quand même et écraser ces changements ? (Annuler puis recharger pour voir la version en ligne.)",
-        )
+        !(await askConfirm({
+          title: "Modifié ailleurs entre-temps",
+          message: "Le media kit agence a été modifié ailleurs depuis son ouverture. Enregistrer écrasera ces changements (Annuler puis recharger pour voir la version en ligne).",
+          confirmLabel: "Écraser",
+          danger: true,
+        }))
       )
         return;
       const { data, error } = await supabase

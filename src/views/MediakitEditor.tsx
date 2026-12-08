@@ -1,3 +1,4 @@
+import { askConfirm } from "@/components/ui/action-menu";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { siteSlugify, siteSlugFor, type MkRow } from "@/lib/mediakitSlug";
 import { keyboardProps } from "@/lib/inputKeyboard";
@@ -259,9 +260,9 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
     };
   }, [dirty]);
 
-  const changeCreator = (id: string) => {
+  const changeCreator = async (id: string) => {
     if (id === selId) return;
-    if (dirty && !window.confirm("Des modifications ne sont pas enregistrées. Changer de créateur et les perdre ?")) return;
+    if (dirty && !(await askConfirm({ title: "Modifications non enregistrées", message: "Changer de créateur fera perdre ce qui n'est pas enregistré.", confirmLabel: "Perdre les modifications", danger: true }))) return;
     setSelId(id);
   };
 

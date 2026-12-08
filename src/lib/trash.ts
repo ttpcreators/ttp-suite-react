@@ -159,7 +159,20 @@ export async function dbTrash(table: string, id: string, label: string, sub?: st
     if (unlinkErr) console.warn(`[trash] brief ${id} : lien des collabs non retiré`, unlinkErr.message);
   }
   pokeTeam(table); // prévient l'équipe agence (« Marc a supprimé… »)
+  recent.set(`${table}:${id}`, entry);
   return true;
+}
+
+/** Dernières mises à la corbeille de cette page, pour le bouton « Annuler » du toast. */
+const recent = new Map<string, TrashEntry>();
+
+/** Remet la ligne qu'on vient de mettre à la corbeille (bouton « Annuler »). "absent" : rien à annuler. */
+export async function undoTrash(table: string, id: string): Promise<RestoreResult | "absent"> {
+  const key = `${table}:${id}`;
+  const entry = recent.get(key);
+  if (!entry) return "absent";
+  recent.delete(key);
+  return restoreEntry(entry);
 }
 
 /** Résultat d'une restauration : "partial" = ligne ré-insérée mais entrée

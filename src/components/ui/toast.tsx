@@ -11,14 +11,16 @@ import { haptic } from "@/lib/haptics";
  * (✓ → réussi, « erreur / impossible / échec… » → erreur, « attention / aucun… » →
  * avertissement), ou forcé via toast(message, { variant }).
  */
-type ToastOpts = { variant?: AlertVariant; duration?: number };
+/** `action` : un bouton dans la pilule (ex. « Annuler » après une mise à la corbeille). */
+export type ToastAction = { label: string; onClick: () => void };
+type ToastOpts = { variant?: AlertVariant; duration?: number; action?: ToastAction };
 
 /** Affiche une notification. Utilisable depuis n'importe où (pas de contexte requis). */
 export function toast(message: string, opts?: ToastOpts) {
   window.dispatchEvent(new CustomEvent("ttp-toast", { detail: { message, ...opts } }));
 }
 
-type Item = { id: number; message: string; variant: AlertVariant };
+type Item = { id: number; message: string; variant: AlertVariant; action?: ToastAction };
 let seq = 0;
 
 const ERROR_RE = /erreur|impossible|échou|échec|indisponible|refus|invalide|introuvable|bloqu|non enregistr|n'a pas (pu|été)/i;
@@ -81,8 +83,9 @@ export function Toaster() {
       // La coche est portée par l'icône : on la retire du texte.
       const message = raw.replace(/\s*[✓✅]\s*$/, "").trim();
       const id = ++seq;
+      const action = typeof d === "object" ? d.action : undefined;
       // 3 notifications max à l'écran : la plus ancienne laisse sa place.
-      setItems((l) => [...l, { id, message, variant }].slice(-3));
+      setItems((l) => [...l, { id, message, variant, action }].slice(-3));
       // Double tic sec sur une erreur (sans effet hors téléphone ; voir haptics.ts).
       if (variant === "error") haptic("erreur");
       const duration = (typeof d === "object" && d.duration) || (variant === "error" ? 5000 : 3200);
@@ -107,6 +110,18 @@ export function Toaster() {
         >
           {ICONS[i.variant]}
           <p className="min-w-0 flex-1 text-[13.5px] font-medium leading-snug">{i.message}</p>
+          {i.action && (
+            <button
+              type="button"
+              onClick={() => {
+                close(i.id);
+                i.action?.onClick();
+              }}
+              className="relative shrink-0 rounded-full px-2.5 py-1 text-[13.5px] font-semibold text-background transition-colors after:absolute after:-inset-1.5 after:content-[''] hover:bg-background/15"
+            >
+              {i.action.label}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => close(i.id)}
