@@ -33,8 +33,13 @@ import { instantParis, paris } from "./rdv.ts";
 import { adresseEnRebond } from "./sequence.ts";
 
 export type Regles = {
-  /** Mails au plus par jour et par boîte. */
+  /** Mails au plus par jour et par boîte (avant le premier palier daté). */
   parJour: number;
+  /**
+   * Paliers datés du plafond par boîte (jour de Paris AAAA-MM-JJ inclus), du plus ancien au plus
+   * récent : à partir de `depuis`, le plafond devient `parJour`. Voir `parJourLe`.
+   */
+  paliersParJour: readonly { depuis: string; parJour: number }[];
   /** Écart entre deux mails d'une même boîte, en minutes (tiré au hasard entre les deux). */
   ecartMin: number;
   ecartMax: number;
@@ -69,7 +74,10 @@ export type Regles = {
 };
 
 export const REGLES: Regles = {
-  parJour: 40,
+  // Décision de Gianni du 08/12/2026 : 50 mails par boîte et par jour, puis 60 à partir du
+  // lundi 14/12 (1 rebond sur 301 mails depuis le 25/11). Le coupe-circuit des rebonds reste.
+  parJour: 50,
+  paliersParJour: [{ depuis: "2026-12-14", parJour: 60 }],
   ecartMin: 3,
   ecartMax: 7,
   debut: "08:30",
@@ -84,6 +92,13 @@ export const REGLES: Regles = {
   rebondBloqueReponse: true,
   reponseMalgreListe: [],
 };
+
+/** Plafond de mails par boîte pour un jour de Paris (AAAA-MM-JJ), paliers datés compris. */
+export function parJourLe(jour: string, r: Regles = REGLES): number {
+  let n = r.parJour;
+  for (const p of r.paliersParJour ?? []) if (jour >= p.depuis) n = p.parJour;
+  return n;
+}
 
 /** Brouillons au plus dans un appel de programmer_envoi. */
 export const MAX_PROGRAMMES = 50;
@@ -129,7 +144,7 @@ export function planifier(n: number, maintenant: Date, deja: readonly Date[], r:
     for (let garde = 0; garde < 40; garde++) {
       t = prochainCreneau(t, r);
       const j = jourParis(t);
-      if ((parJour.get(j) ?? 0) < r.parJour) break;
+      if ((parJour.get(j) ?? 0) < parJourLe(j, r)) break;
       // Plafond atteint ce jour-là : le lendemain à minuit, prochainCreneau trouve le début.
       t = new Date(Date.parse(`${j}T12:00:00Z`) + 86_400_000);
       t = new Date(instantParis(t.toISOString().slice(0, 10), "00:00"));
