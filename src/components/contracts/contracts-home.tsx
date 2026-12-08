@@ -16,6 +16,7 @@ import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { MotionTabs, MotionTabsList, MotionTabsTrigger } from "@/components/ui/motion-tabs";
+import { PhoneDropdown } from "@/components/ui/phone-dropdown";
 import { IosActionSheet, Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
 import { ContractRelanceDialog } from "@/components/contracts/contract-relance";
 import {
@@ -233,19 +234,23 @@ export function ContractsHome({
 
       {/* Brouillons préparés par Claude : à ouvrir, vérifier, puis générer */}
       {drafts.length > 0 && (
-        <section className="mb-5 rounded-2xl border border-border bg-surface px-4 py-2 sm:px-5" aria-label="Brouillons à relire">
+        <section className="mb-5 rounded-[22px] bg-surface px-4 py-2 md:rounded-2xl md:border md:border-border sm:px-5" aria-label="Brouillons à relire">
           <h2 className="pt-1.5 text-[14px] font-semibold text-foreground">Brouillons à relire</h2>
           <ul className="divide-y divide-border">
             {drafts.map((d) => (
               <li key={d.id} className="flex items-center gap-3 py-2.5">
                 <CreatorAvatar name={d.ctName} photoUrl={photoOf(d.ctName)} className="h-8 w-8 shrink-0 rounded-full text-[10px]" />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[14px] font-medium text-foreground">{draftTitle(d)}</div>
+                <div
+                  className="min-w-0 flex-1 max-md:cursor-pointer"
+                  // Téléphone : toute la ligne ouvre le brouillon (pas de gros bouton qui écrase le titre).
+                  onClick={onOpenDraft ? () => window.matchMedia("(max-width: 767px)").matches && onOpenDraft(d) : undefined}
+                >
+                  <div className="text-[14px] font-medium text-foreground max-md:line-clamp-2 md:truncate">{draftTitle(d)}</div>
                   <div className="truncate text-[12px] text-muted-foreground">{[`Préparé par ${d.by}`, fmtDay(d.ts), d.form?.value].filter(Boolean).join(" · ")}</div>
                   {d.note && <p className="mt-0.5 line-clamp-2 text-[12.5px] text-muted-foreground">{d.note}</p>}
                 </div>
                 {onOpenDraft && (
-                  <button type="button" onClick={() => onOpenDraft(d)} className={primaryBtn}>
+                  <button type="button" onClick={() => onOpenDraft(d)} className={cn(primaryBtn, "max-md:hidden")}>
                     Ouvrir
                   </button>
                 )}
@@ -260,7 +265,7 @@ export function ContractsHome({
 
       {/* Bandeau d'accueil : ce qui attend une signature */}
       {pending > 0 && (
-        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 sm:px-5">
+        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 max-md:hidden sm:px-5">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-wait-soft text-[13px] font-semibold text-wait">{pending}</span>
           <p className="min-w-0 flex-1 text-[14px] text-foreground">
             {myName && <span className="font-semibold">Re, {myName} ! </span>}
@@ -274,8 +279,22 @@ export function ContractsHome({
         </div>
       )}
 
+      {/* Téléphone : le statut dans un menu déroulant, pas d'onglets qui défilent */}
+      <PhoneDropdown
+        className="md:hidden"
+        label="Statut"
+        value={tab}
+        onChange={(v) => setTab(v as StatusTab)}
+        items={(["all", "signed", "pending", "changes"] as StatusTab[]).map((t) => ({
+          value: t,
+          label: t === "all" ? "Tous les statuts" : TAB_LABEL[t],
+          count: t === "all" ? undefined : counts[t] || undefined,
+          dot: t === "pending" && pending > 0 ? "bg-wait" : undefined,
+        }))}
+      />
+
       {/* Onglets de statut (soulignés) */}
-      <div className="relative">
+      <div className="relative max-md:hidden">
         <span aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-border" />
         <MotionTabs variant="underline" value={tab} onValueChange={(v) => setTab(v as StatusTab)}>
           <MotionTabsList aria-label="Statut des contrats">
