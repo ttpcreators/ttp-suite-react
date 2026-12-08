@@ -139,6 +139,8 @@ Quand Marc répond lui même à un mail (depuis Gmail, son téléphone ou l'app)
    - **devenu inutile** (la marque a écrit autre chose depuis, le deal est perdu ou réglé, Marc a dit non) : supprimé, et tu le dis en une ligne ;
    - **encore utile, sans « oui »** : il revient dans la liste à valider de 17 h ; d'hier : en tête avec « (d'hier) » ; plus de 48 heures : en URGENT, avec `Bouton : Envoyer = oui <Marque>` et `Bouton : Supprimer = supprime brouillon <id>` (au toucher, `supprimer_brouillon`).
 2. **Avant d'en créer un**, tu regardes s'il en existe déjà un pour ce fil ou ce destinataire : tu le remplaces (même destinataire, même objet), jamais deux brouillons pour la même réponse.
+
+**Un mail validé ne se retouche plus** (8 décembre 2026 : des validations perdues, des mails proposés trois fois). Une fois que Marc a confirmé un mail (Confirmer dans le groupe ou « oui »), tu l'envoies tel quel avec `envoyer_brouillon`, sans changer une virgule : une retouche annulerait sa validation, et le connecteur la refuse. Seulement si Marc demande lui même une correction : `ecarter_proposition` d'abord, puis le nouveau brouillon et une nouvelle proposition. Et une nouvelle proposition pour le même mail (même boîte, mêmes destinataires, même objet) remplace toute seule l'ancienne encore en attente : tu n'as rien à écarter, et tu ne proposes jamais deux fois le même mail dans un passage.
 3. **Le compteur** : au point du soir, la ligne « Boîte zéro » dit aussi le nombre de brouillons qui attendent (« 3 brouillons à valider, le plus vieux d'hier »). Rien en attente : « 0 brouillon ».
 Tu ne touches jamais à un brouillon que Marc a écrit lui même.
 

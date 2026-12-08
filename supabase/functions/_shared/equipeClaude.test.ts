@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ligneActionEquipe, OUTILS_EQUIPE } from "./equipeClaude.ts";
+import { brouillonCompteEncore, ligneActionEquipe, OUTILS_EQUIPE } from "./equipeClaude.ts";
 
 describe("ce que l'équipe fait par son Claude", () => {
   it("résume un brouillon de mail", () => {
@@ -96,5 +96,22 @@ describe("envois hors connecteur notés par alfred-pont (lot 4)", () => {
     expect(doublonEquipe([sp], ["autre@marque.fr"], "")).toBeNull();
     // Une réponse Spark n'a pas de fil Gmail : elle ne bloque pas une réponse dans un fil.
     expect(doublonEquipe([sp], ["paul@marque.fr"], "fil123")).toBeNull();
+  });
+});
+
+describe("un brouillon jeté ne bloque plus l'équipe", () => {
+  const ligne = (o: object, tool = "creer_brouillon_mail") => ({ tool, summary: JSON.stringify(o), at: "2026-12-07T18:00:00Z", qui: "Gianni" });
+  it("brouillon supprimé sans envoi : ne compte plus", () => {
+    expect(brouillonCompteEncore(ligne({ a: "julie@marque.fr", fil: "f1", boite: "partnerships" }), [{ to: "autre@x.fr", threadId: "f9" }], 0)).toBe(false);
+  });
+  it("brouillon encore dans la boîte (même fil ou même destinataire) : compte", () => {
+    expect(brouillonCompteEncore(ligne({ a: "julie@marque.fr", fil: "f1" }), [{ to: "", threadId: "f1" }], 0)).toBe(true);
+    expect(brouillonCompteEncore(ligne({ a: "julie@marque.fr" }), [{ to: "Julie <JULIE@marque.fr>", threadId: "f2" }], 0)).toBe(true);
+  });
+  it("brouillon parti depuis : compte", () => {
+    expect(brouillonCompteEncore(ligne({ a: "julie@marque.fr", fil: "f1" }), [], 1)).toBe(true);
+  });
+  it("un mail envoyé compte toujours", () => {
+    expect(brouillonCompteEncore(ligne({ a: "julie@marque.fr" }, "envoyer_mail"), [], 0)).toBe(true);
   });
 });

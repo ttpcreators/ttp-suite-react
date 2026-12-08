@@ -17,7 +17,7 @@ import { deepLinkUrl, makePayload, sendTo } from "../_shared/push.ts";
 import { ligneFicheCreateur, lignePage } from "../_shared/lienApp.ts";
 import { refusCachetOutil } from "../_shared/cachet.ts";
 import { heureDeReport, reportEchu, reportPasEnPlace } from "../_shared/remisPlusTard.ts";
-import { OUTILS_EQUIPE, OUTILS_MAILS, doublonEquipe, doublonSoiMeme, ligneActionEquipe, type LigneMail } from "../_shared/equipeClaude.ts";
+import { OUTILS_EQUIPE, OUTILS_MAILS, argsDe, brouillonCompteEncore, doublonEquipe, doublonSoiMeme, ligneActionEquipe, type LigneMail } from "../_shared/equipeClaude.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { APP_TIMEZONE, CALENDAR_ID, gcalFetch, getServiceClientAvecEntetes, triggerSync } from "../_shared/google.ts";
 import { entetesActeur } from "../_shared/acteurConnecteur.ts";
@@ -27,7 +27,7 @@ import { readAppState } from "../_shared/appState.ts";
 import { aVerifierLine, alertesExclu, excluLine, excluState, foldName, memeCreateur, readExclusivites, texteAlerte, trouverCreateur, type Exclusivite } from "../_shared/exclusivites.ts";
 import { CONTACT_TAGS } from "../_shared/contactTags.ts";
 import type { Ctx } from "./oauth.ts";
-import { boxAddress, boxesFor, createDraft, parseMailBox, deleteClaudeDraft, draftRefs, listClaudeDrafts, listSendAs, PARTOUT, attachmentFromThread, markThreadRead, readThread, resolveSender, searchThreads, unreadCounts, type MailBox } from "./gmail.ts";
+import { boxAddress, boxesFor, createDraft, parseMailBox, deleteClaudeDraft, draftRefs, listClaudeDrafts, listSendAs, PARTOUT, attachmentFromThread, markThreadRead, readThread, readThreadMessages, resolveSender, searchThreads, unreadCounts, type MailBox } from "./gmail.ts";
 import { findSendAs, type SendAs } from "../_shared/sendAs.ts";
 import { ADMIN_TOOLS } from "./admin.ts";
 import { MEMOIRE_TOOLS } from "./memoire.ts";
@@ -101,6 +101,7 @@ import { normaliserArgs } from "../_shared/argsAlias.ts";
 import { lireMarqueChaude, texteMarquesChaudes, type MarqueChaude } from "../_shared/marquesChaudes.ts";
 import { alerteTache, phraseInterne } from "../_shared/tacheDiscrete.ts";
 import { nomsDuRoster } from "../_shared/tacheDiscreteDb.ts";
+import { cleDeContexte, cleMail, propositionsDuMemeMail, refusMailValide } from "../_shared/memeMail.ts";
 import { IGNORES_KEY, controler, ligneProbleme, lireIgnores, sansIgnores, type ControleInput } from "../_shared/controle.ts";
 import { briefDeCollab, planBrief, STATUTS_BRIEF, type ChampsBrief } from "../_shared/remplirBrief.ts";
 import { creatorFloor, creatorTarifText, gridDiff, methodText, pastRates, pastRatesText, readTarifGrid, type CreatorForTarif, type InvoiceItemForPast } from "../_shared/tarif.ts";
@@ -971,14 +972,15 @@ const ecarterProposition: Tool = {
   name: "ecarter_proposition",
   title: "Écarter une proposition d'agent",
   description: "Retire une proposition de la file « À valider » : statut « ecarte » (périmée, remplacée, refusée) ou « envoye » (c'est parti : sur le oui de Marc, ou déjà fait ailleurs). Statut « reporte » : Marc l'a remise à plus tard (bouton « Plus tard ») ; elle quitte « À valider » pour « Remis à plus tard » dans l'app, avec jusqu_au (AAAA-MM-JJ HH:MM, heure de Paris ; demain 9 h par défaut), et se valide ou s'écarte encore ensuite. Un mail validé puis mis dans la file d'envoi (programmer_envoi) se marque « envoye ». Pour annuler un mail mis en file par une connexion d'agent, utiliser annuler_envoi : la proposition est déjà « envoye » et écarter ne s'applique plus. La liste de l'app et celle de Telegram restent ainsi la même. Donner l'id (a_valider).",
-  inputSchema: { type: "object", properties: { proposition: { type: "string", description: "Id de la proposition" }, statut: { type: "string", enum: ["ecarte", "envoye", "reporte"], description: "ecarte (défaut), envoye, ou reporte (remis à plus tard par Marc)" }, jusqu_au: { type: "string", description: "reporte : quand la remontrer à Marc, AAAA-MM-JJ HH:MM heure de Paris (défaut : demain 9 h)" } }, required: ["proposition"], additionalProperties: false },
+  inputSchema: { type: "object", properties: { proposition: { type: "string", description: "Id de la proposition (champ « proposition », pas « id »)" }, statut: { type: "string", enum: ["ecarte", "envoye", "reporte"], description: "ecarte (défaut), envoye, ou reporte (remis à plus tard par Marc)" }, jusqu_au: { type: "string", description: "reporte : quand la remontrer à Marc, AAAA-MM-JJ HH:MM heure de Paris (défaut : demain 9 h)" } }, required: ["proposition"], additionalProperties: false },
   write: true,
   founder: true,
   run: async (sb, _c, a) => {
     const db = sb.schema("agent");
     // L'agent donnait souvent les 8 premiers caractères de l'id (30/11 et 01/12) : un début d'id
     // qui ne désigne qu'une proposition encore ouverte suffit.
-    const lu = await idProposition(sb, str(a.proposition, 40));
+    // Et souvent l'id sous le nom « id » (22 refus du 3 au 8 décembre 2026) : accepté aussi.
+    const lu = await idProposition(sb, str(a.proposition ?? a.id, 40));
     if ("erreur" in lu) return fail(lu.erreur);
     const id = lu.id;
     // Remis à plus tard (lot 4, SQL 2026-12-06) : seulement une proposition qui attend encore Marc.
@@ -2814,6 +2816,20 @@ const brouillonMail: Tool = {
       if (ctx.agent) return fail(`Brouillon non créé : ${pourquoi}. Refais-le avec boite: "${attendue}".`);
       noteBoite = `\nBoîte : d'habitude, ${pourquoi} (règle de Marc).`;
     }
+    // Un mail déjà validé par Marc ne se retouche pas (journal des 7 et 8 décembre 2026 : la
+    // validation tombait et Marc devait revalider) : l'agent l'envoie tel quel (_shared/memeMail.ts).
+    if (ctx.agent && ctx.grantId) {
+      const cle = cleMail(box, str(a.objet, 300), to);
+      const { data: valides } = await sb.schema("agent").from("actions").select("id, statut, contexte, outil")
+        .eq("type", "brouillon_mail").eq("statut", "valide").eq("grant_id", ctx.grantId).limit(100);
+      const lignes = ((valides as Json[] | null) ?? []).map((r) => ({ id: String(r.id), statut: String(r.statut), contexte: r.contexte ? String(r.contexte) : null }));
+      const { validee } = propositionsDuMemeMail(cle, lignes);
+      if (validee) {
+        const ligne = ((valides as Json[] | null) ?? []).find((r) => String(r.id) === validee);
+        const b = ligne ? brouillonDe({ type: "brouillon_mail", outil: ligne.outil }) : null;
+        return fail(refusMailValide(validee, b?.brouillon ?? null, b?.boite ?? String(box)));
+      }
+    }
     const cciMail = copie.cci;
     try {
       // Alias : vérifié dans les « Envoyer en tant que » de la boîte avant de préparer quoi que ce soit.
@@ -3387,7 +3403,38 @@ async function doublonDansEquipe(sb: SupabaseClient, userId: string, adresses: s
   const rows = data as { user_id: string; tool: string; summary: string | null; at: string }[];
   const { data: profs } = await sb.from("profiles").select("user_id, display_name, role").in("user_id", [...new Set(rows.map((r) => r.user_id))]);
   const nom = new Map(((profs as Json[] | null) ?? []).map((p) => [String(p.user_id), String(p.display_name || p.role || "Quelqu'un de l'équipe").replace(/\.\w*$/, "")]));
-  return doublonEquipe(rows.map((r) => ({ tool: r.tool, summary: r.summary, at: r.at, qui: nom.get(r.user_id) ?? "Quelqu'un de l'équipe" })), adresses, fil);
+  // Un brouillon jeté sans être envoyé ne bloque plus (cas du 8 décembre 2026) : on passe à la
+  // ligne suivante. Dans le doute (boîte illisible), il compte encore.
+  let reste: LigneMail[] = rows.map((r) => ({ tool: r.tool, summary: r.summary, at: r.at, qui: nom.get(r.user_id) ?? "Quelqu'un de l'équipe" }));
+  for (let i = 0; i < 5; i++) {
+    const d = doublonEquipe(reste, adresses, fil);
+    if (!d) return null;
+    if (await compteEncore(sb, d, adresses, fil)) return d;
+    reste = reste.filter((x) => x !== d);
+  }
+  return null;
+}
+
+/** Le brouillon de cette ligne est-il encore dans sa boîte, ou parti depuis ? (brouillonCompteEncore) */
+async function compteEncore(sb: SupabaseClient, d: LigneMail, adresses: string[], fil: string): Promise<boolean> {
+  if (d.tool !== "creer_brouillon_mail") return true;
+  try {
+    const boite = String(argsDe(d.summary).boite ?? "").trim();
+    if (!boite) return true;
+    const { drafts, errors } = await listClaudeDrafts(sb, boite);
+    if (errors.length) return true;
+    const apres = Date.parse(d.at);
+    let envoyes = 0;
+    if (fil) {
+      envoyes = (await readThreadMessages(sb, boite as MailBox, fil)).messages.filter((m) => m.sent && m.ts > apres).length;
+    } else if (adresses.length) {
+      const q = `in:sent {${adresses.slice(0, 5).map((x) => `to:${x}`).join(" ")}} after:${Math.floor(apres / 1000)}`;
+      envoyes = (await searchThreads(sb, boite, q, 3)).threads.length;
+    }
+    return brouillonCompteEncore(d, drafts, envoyes);
+  } catch {
+    return true;
+  }
 }
 
 const journalAgents: Tool = {
@@ -3618,6 +3665,26 @@ const proposerAction: Tool = {
       ({ data, error } = await sb.schema("agent").from("actions").insert({ ...row, type }).select("id").single());
     }
     if (error) return fail(`Proposition non déposée : ${error.message}`);
+    // Le même mail déjà proposé par cette connexion (deux passages en même temps, ou un brouillon
+    // refait) : les propositions plus anciennes encore en attente sont écartées, Marc n'en voit
+    // qu'une, la dernière ; leur message du groupe Telegram se met à jour tout seul (_shared/memeMail.ts).
+    let remplace = "";
+    if (outilBrouillon && ctx.grantId && (data as Json)?.id) {
+      const nouvelle = String((data as Json).id);
+      const { data: moi } = await sb.schema("agent").from("actions").select("cree_le").eq("id", nouvelle).maybeSingle();
+      const quand = String((moi as Json | null)?.cree_le ?? "");
+      const { data: ouvertes } = await sb.schema("agent").from("actions").select("id, statut, contexte, cree_le")
+        .eq("type", "brouillon_mail").eq("grant_id", ctx.grantId).in("statut", ["a_valider", "reporte"]).limit(200);
+      const avant = ((ouvertes as Json[] | null) ?? []).filter((r) => quand && String(r.cree_le ?? "") < quand)
+        .map((r) => ({ id: String(r.id), statut: String(r.statut), contexte: r.contexte ? String(r.contexte) : null }));
+      const { remplacees } = propositionsDuMemeMail(cleDeContexte(contexte), avant, nouvelle);
+      if (remplacees.length) {
+        const { data: ecartees } = await sb.schema("agent").from("actions").update({ statut: "ecarte", traite_le: new Date().toISOString() })
+          .in("id", remplacees).in("statut", ["a_valider", "reporte"]).select("id");
+        const n = ((ecartees as Json[] | null) ?? []).length;
+        if (n) remplace = ` Elle remplace ${n > 1 ? `${n} propositions plus anciennes du même mail` : "une proposition plus ancienne du même mail"} (${remplacees.join(", ")}), écartée${n > 1 ? "s" : ""} : Marc n'en voit qu'une.`;
+      }
+    }
     await agentJournal(sb, ag?.id ?? null, "proposition", couper(`${type} · ${cible ?? ""}`, 160));
     // L'agent de Marc (connexion « agent » de son compte) : la proposition part aussi dans le
     // groupe Telegram de validation, telle que le serveur l'a écrite, avec ✅ Confirmer et ❌ Refuser
@@ -3636,8 +3703,8 @@ const proposerAction: Tool = {
       : null;
     // L'identifiant du message, pour qu'il suive l'état partout (histoire 3) ; sans la colonne, rien.
     if (telegram) await noterMessage(sb, String((data as Json).id), telegram);
-    if (telegram) return ok(`Déposé [proposition ${(data as Json)?.id}] et posté dans le groupe Telegram : Marc le confirme d'un toucher sous le message de TTP Validation. Ne lui renvoie ni le mail ni un bouton Envoyer : une ligne suffit (« Mail ${cible ? String(cible).slice(0, 60) : ""} prêt : à confirmer juste au-dessus »). Sa validation t'arrive comme une nouvelle de l'app : ${outilBrouillon ? "envoie alors le brouillon sans le modifier (envoyer_brouillon)" : "rappelle alors l'outil avec exactement les mêmes arguments, une seule fois"}.`);
-    return ok(`Déposé dans « À valider » (${outilBrouillon ? `brouillon ${outilBrouillon.arguments.brouillon}` : outil ? `appel ${outil.nom}` : type === "alerte" && lien?.includes("avancer=1") ? "avancer_collab" : type}${cible ? ` pour ${cible.slice(0, 120)}` : ""}) [proposition ${(data as Json)?.id}]. Marc le verra dans l'app, section Agents, et dans la liste de 17 h.${outilBrouillon ? " La page Agents montre le brouillon tel que le serveur l'a lu. Après la validation, envoie-le sans le modifier (une modification demande une nouvelle proposition)." : outil ? " Après sa validation, rappelle l'outil avec exactement les mêmes arguments, une seule fois." : ""}${ag ? "" : ` Agent « ${str(a.agent, 80)} » inconnu (voir mes_agents) : proposition rangée sans agent.`}`);
+    if (telegram) return ok(`Déposé [proposition ${(data as Json)?.id}] et posté dans le groupe Telegram : Marc le confirme d'un toucher sous le message de TTP Validation. Ne lui renvoie ni le mail ni un bouton Envoyer : une ligne suffit (« Mail ${cible ? String(cible).slice(0, 60) : ""} prêt : à confirmer juste au-dessus »). Sa validation t'arrive comme une nouvelle de l'app : ${outilBrouillon ? "envoie alors le brouillon sans le modifier (envoyer_brouillon)" : "rappelle alors l'outil avec exactement les mêmes arguments, une seule fois"}.${remplace}`);
+    return ok(`Déposé dans « À valider » (${outilBrouillon ? `brouillon ${outilBrouillon.arguments.brouillon}` : outil ? `appel ${outil.nom}` : type === "alerte" && lien?.includes("avancer=1") ? "avancer_collab" : type}${cible ? ` pour ${cible.slice(0, 120)}` : ""}) [proposition ${(data as Json)?.id}]. Marc le verra dans l'app, section Agents, et dans la liste de 17 h.${outilBrouillon ? " La page Agents montre le brouillon tel que le serveur l'a lu. Après la validation, envoie-le sans le modifier (une modification demande une nouvelle proposition)." : outil ? " Après sa validation, rappelle l'outil avec exactement les mêmes arguments, une seule fois." : ""}${ag ? "" : ` Agent « ${str(a.agent, 80)} » inconnu (voir mes_agents) : proposition rangée sans agent.`}${remplace}`);
   },
 };
 

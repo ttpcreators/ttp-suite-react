@@ -104,7 +104,7 @@ export function ligneActionEquipe(tool: string, summary: string | null | undefin
 }
 
 /** Les arguments d'une ligne de mcp_log, même quand le résumé a été coupé. */
-function argsDe(summary: string | null | undefined): Record<string, string> {
+export function argsDe(summary: string | null | undefined): Record<string, string> {
   try {
     const o = JSON.parse(String(summary ?? "{}"));
     return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "string" ? v : ""]));
@@ -155,4 +155,24 @@ export function doublonSoiMeme(lignes: LigneMail[], adresses: string[], fil: str
     return l;
   }
   return null;
+}
+
+/**
+ * Un brouillon préparé par un autre membre compte-t-il encore pour l'anti-doublon ? Cas du
+ * 8 décembre 2026 : une réponse refusée à cause d'un brouillon de Gianni de la veille, supprimé
+ * sans être envoyé. Un envoi compte toujours. Un brouillon compte s'il est encore dans la boîte
+ * (même fil, ou un de ses destinataires), ou s'il est parti (un message envoyé après lui dans le
+ * fil, ou à ces adresses). Sinon il a été jeté : il ne bloque plus personne.
+ */
+export function brouillonCompteEncore(
+  l: LigneMail,
+  brouillons: { to: string; threadId: string }[],
+  envoyesApres: number,
+): boolean {
+  if (l.tool !== "creer_brouillon_mail") return true;
+  if (envoyesApres > 0) return true;
+  const a = argsDe(l.summary);
+  const fil = String(a.fil ?? "");
+  const leurs = String(a.a ?? "").toLowerCase().split(/[,;\s]+/).filter((x) => x.includes("@"));
+  return brouillons.some((b) => (fil && b.threadId === fil) || leurs.some((x) => b.to.toLowerCase().includes(x)));
 }
