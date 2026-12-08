@@ -67,7 +67,7 @@ import { autresCites, createursDestinataires, refusMailCreateur } from "../_shar
 import { OUTILS_LUS, texteFaitSeul, type LigneLog } from "../_shared/faitSeul.ts";
 import { texteDossierCreateur } from "../_shared/dossierCreateur.ts";
 import { nomsApproches, pageDe, texteCollabBlob, textePerteRelais, texteRelances, texteSuiviEditorial } from "../_shared/lectureAlfred.ts";
-import { refusDate, refusMarque, refusPrenom } from "../_shared/controleMail.ts";
+import { estAgence, refusDate, refusMarque, refusPrenom } from "../_shared/controleMail.ts";
 import { brouillonsOublies, collabsSansFacture, texteArgent } from "../_shared/argentSuivi.ts";
 import { refusTon } from "../_shared/tonPro.ts";
 import { BOUCLE, montantsDuTexte, refusDatePlanning, refusMontant, refusNouveauFil, refusPieceJointe, texteBoucle } from "../_shared/gardesMail.ts";
@@ -2733,7 +2733,7 @@ const brouillonMail: Tool = {
     {
       const dests = adressesDe(to).map((x) => x.toLowerCase());
       const [{ data: fichesDest }, { data: cs }, { data: ps }] = await Promise.all([
-        sb.from("contacts").select("email, person, brand").in("email", dests).limit(20),
+        sb.from("contacts").select("email, person, brand, tag, role").in("email", dests).limit(20),
         sb.from("collabs").select("brand").order("updated_at", { ascending: false }).limit(500),
         sb.from("prospects").select("brand").limit(1000),
       ]);
@@ -2747,7 +2747,8 @@ const brouillonMail: Tool = {
       }));
       const objet = str(a.objet, 300);
       const texte = str(a.message, 20000);
-      const marqueDest = String(fd.find((c) => String(c.brand ?? "").trim())?.brand ?? "");
+      // Un destinataire agence parle au nom des marques de ses clients : pas de contrôle de marque.
+      const marqueDest = fd.some((c) => estAgence(c)) ? "" : String(fd.find((c) => String(c.brand ?? "").trim())?.brand ?? "");
       const marques = [...new Set([...((cs as Json[] | null) ?? []), ...((ps as Json[] | null) ?? [])].map((x) => String(x.brand ?? "").trim()).filter(Boolean))];
       const erreur = refusTon(`${objet}\n${texte}`) ?? refusPrenom(texte, destinataires) ?? refusMarque(objet, texte, marqueDest, marques) ?? refusDate(objet, texte, new Date(`${new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" })}T00:00:00Z`));
       if (erreur) return fail(erreur);

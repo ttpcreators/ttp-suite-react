@@ -61,6 +61,16 @@ export function refusMarque(objet: string, texte: string, marqueDestinataire: st
   return `Brouillon non créé : le mail va chez ${marqueDestinataire} mais parle de ${autres.slice(0, 3).join(", ")}, sans citer ${marqueDestinataire}. Mauvaise marque ou mauvais destinataire ?`;
 }
 
+/**
+ * Le destinataire est une agence (étiquette « Agence », fonction « Agence RP », nom « … Agency ») :
+ * elle écrit au nom des marques de ses clients, donc un mail qui ne parle que de la marque cliente
+ * est normal (8 décembre 2026 : une vingtaine de refus à tort, agence → marque qu'elle représente).
+ */
+export function estAgence(fiche: { tag?: unknown; role?: unknown; brand?: unknown }): boolean {
+  const t = ` ${mots(`${fiche.tag ?? ""} ${fiche.role ?? ""} ${fiche.brand ?? ""}`).join(" ")} `;
+  return /\s(agence|agency|agences|agencies)\s/.test(t);
+}
+
 // ── 3. Le jour et la date ──────────────────────────────────────────────────
 const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 const MOIS = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];

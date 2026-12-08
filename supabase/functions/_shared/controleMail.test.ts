@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { prenomSalue, refusDate, refusMarque, refusPrenom } from "./controleMail.ts";
+import { estAgence, prenomSalue, refusDate, refusMarque, refusPrenom } from "./controleMail.ts";
 
 describe("prénom de la salutation", () => {
   it("lu en tête, sans les formules", () => {
@@ -28,6 +28,16 @@ describe("marque", () => {
     expect(refusMarque("Bonjour", "Voici la vidéo.", "Nova", connues)).toBeNull();
     expect(refusMarque("Bonjour", "Voici la vidéo Fitaya.", "", connues)).toBeNull();
     expect(refusMarque("Bonjour", "Voici la vidéo Nova.", "Nova Paris", connues)).toBeNull();
+  });
+});
+
+describe("agence", () => {
+  it("reconnaît une agence par l'étiquette, la fonction ou le nom", () => {
+    expect(estAgence({ tag: "Agence", role: "", brand: "Studio Lune" })).toBe(true);
+    expect(estAgence({ tag: "", role: "Consultante Influence Senior Agence RP", brand: "Atelier Nord" })).toBe(true);
+    expect(estAgence({ tag: "", role: "", brand: "Tamaris Agency" })).toBe(true);
+    expect(estAgence({ tag: "Marque", role: "Responsable communication", brand: "Nova Paris" })).toBe(false);
+    expect(estAgence({ tag: "", role: "Directrice", brand: "Agencement Pro" })).toBe(false);
   });
 });
 
