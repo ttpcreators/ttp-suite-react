@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
+import { parJourLe,
   ANCRE_REBOND_JOURS, REGLES, adresses, cleSociete, dansLaFenetre, etatPalier, journalDesAdresses, ligneFile, lignesVers, planifier, prochainCreneau, quandCourt, raisonDeBloquer, rebondAncre, rebondsAncres, rebondsDuJournal, rebondsQuiComptent,
   texteListe,
 } from "./fileEnvoi.ts";
@@ -42,6 +42,17 @@ describe("file d'envoi : planification", () => {
     expect(t).toEqual(["2026-11-27T09:01:00.000Z", "2026-11-27T09:06:00.000Z", "2026-11-30T07:30:00.000Z"]);
     const plein = planifier(1, at("2026-11-25T09:00:00Z"), [at("2026-11-25T08:00:00Z"), at("2026-11-25T08:10:00Z")], r, fixe);
     expect(plein[0].toISOString()).toBe("2026-11-26T07:30:00.000Z");
+  });
+  it("plafond par paliers datés : 50 par boîte, puis 60 à partir du 14/12/2026", () => {
+    expect(parJourLe("2026-12-09")).toBe(50);
+    expect(parJourLe("2026-12-13")).toBe(50);
+    expect(parJourLe("2026-12-14")).toBe(60);
+    expect(parJourLe("2027-01-05")).toBe(60);
+    const r = { ...REGLES, parJour: 2, paliersParJour: [{ depuis: "2026-11-30", parJour: 3 }] };
+    const deja = [at("2026-11-27T08:00:00Z"), at("2026-11-27T08:10:00Z"), at("2026-11-30T08:00:00Z"), at("2026-11-30T08:10:00Z")];
+    const t = planifier(2, at("2026-11-27T09:00:00Z"), deja, r, fixe).map((d) => d.toISOString());
+    expect(t[0].startsWith("2026-11-30")).toBe(true);
+    expect(t[1].startsWith("2026-12-01")).toBe(true);
   });
   it("tous les envois restent dans la fenêtre", () => {
     const t = planifier(120, at("2026-11-25T16:50:00Z"), [], REGLES);

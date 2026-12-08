@@ -39,7 +39,7 @@ import { ilikeContient, ilikeExact, lignesExactes } from "../_shared/ilikeExact.
 import { envoisVers } from "../_shared/ancreRebond.ts";
 import { fichesAManquer, texteFiches, type Connu, type FicheFile } from "../_shared/ficheFile.ts";
 import {
-  ANCRE_REBOND_JOURS, MAX_PROGRAMMES, REGLES, adresses, cleSociete, dansLaFenetre, etatPalier, journalDesAdresses, jourParis, ligneFile, lignesVers, planifier, quandCourt, raisonDeBloquer,
+  ANCRE_REBOND_JOURS, MAX_PROGRAMMES, REGLES, parJourLe, adresses, cleSociete, dansLaFenetre, etatPalier, journalDesAdresses, jourParis, ligneFile, lignesVers, planifier, quandCourt, raisonDeBloquer,
   rebondsAncres, rebondsDuJournal, rebondsQuiComptent, texteListe, type EnvoiRecent, type EtatPalier, type FicheVerifiee, type LigneFile, type MailRecu, type NePlusContacter,
 } from "../_shared/fileEnvoi.ts";
 
@@ -256,7 +256,7 @@ const programmerEnvoi: AdminTool = {
   name: "programmer_envoi",
   title: "Programmer l'envoi de brouillons validés",
   description:
-    `Met dans la file d'envoi une liste de brouillons Gmail préparés par Claude (ids de creer_brouillon_mail), ${MAX_PROGRAMMES} au plus. À n'appeler qu'après le « oui » explicite de l'utilisateur pour CETTE liste d'ids. Rien ne part tout de suite : chaque mail reçoit une heure d'envoi, en semaine de 8 h 30 à 18 h 30 (heure de Paris), avec 3 à 7 minutes d'écart et ${REGLES.parJour} mails au plus par jour et par boîte. Juste avant chaque envoi, le mail est revérifié (liste « ne plus contacter », adresse en erreur, déjà un premier mail chez la même société depuis ${REGLES.doublonJours} jours, media kit) et annulé si besoin. Chaque destinataire sans fiche contact en reçoit une (étiquette « File d'envoi »), pour le suivi, les séquences, les réponses et les rebonds. Pour les mails de prospection ; une réponse urgente part avec envoyer_brouillon. Suivre avec file_envoi, retirer avec annuler_envoi.`,
+    `Met dans la file d'envoi une liste de brouillons Gmail préparés par Claude (ids de creer_brouillon_mail), ${MAX_PROGRAMMES} au plus. À n'appeler qu'après le « oui » explicite de l'utilisateur pour CETTE liste d'ids. Rien ne part tout de suite : chaque mail reçoit une heure d'envoi, en semaine de 8 h 30 à 18 h 30 (heure de Paris), avec 3 à 7 minutes d'écart et ${parJourLe(jourParis(new Date()))} mails au plus par jour et par boîte (plafond qui peut monter par paliers datés). Juste avant chaque envoi, le mail est revérifié (liste « ne plus contacter », adresse en erreur, déjà un premier mail chez la même société depuis ${REGLES.doublonJours} jours, media kit) et annulé si besoin. Chaque destinataire sans fiche contact en reçoit une (étiquette « File d'envoi »), pour le suivi, les séquences, les réponses et les rebonds. Pour les mails de prospection ; une réponse urgente part avec envoyer_brouillon. Suivre avec file_envoi, retirer avec annuler_envoi.`,
   inputSchema: {
     type: "object",
     properties: {
@@ -400,7 +400,7 @@ const fileEnvoi: AdminTool = {
       `# File d'envoi · ${prevus.length} prévu(s)`,
       palier.etat === "pause" ? `⛔ ${palier.message}` : palier.etat === "observation" ? `⏸️ ${palier.message}` : "",
       `Coupe-circuit : ${palier.envoyes} mail(s) parti(s) aujourd'hui, ${palier.rebonds} rebond(s). Contrôle au ${palier.prochain}e mail du jour (pause au-delà de 5 % de rebonds).`,
-      [...partisAuj].length ? `Partis aujourd'hui : ${[...partisAuj].map(([b, n]) => `${b.includes("@") ? b : `${b}@`} ${n}/${REGLES.parJour}`).join(" · ")}.` : "Aucun mail parti aujourd'hui.",
+      [...partisAuj].length ? `Partis aujourd'hui : ${[...partisAuj].map(([b, n]) => `${b.includes("@") ? b : `${b}@`} ${n}/${parJourLe(jourParis(new Date()))}`).join(" · ")}.` : "Aucun mail parti aujourd'hui.",
       dansLaFenetre(new Date()) ? "" : "Hors des heures d'envoi (semaine, 8 h 30 à 18 h 30) : la file reprendra au prochain créneau.",
       ...prevus.slice(0, 60).map(ligneFile),
       autres.length ? `\nDerniers jours (${autres.length}) :` : "",
@@ -659,9 +659,9 @@ export async function traiterFile(sb: SupabaseClient): Promise<Json> {
   for (const boite of [...new Set(dus.map((r) => r.boite))]) {
     // Jamais au-delà du prochain palier contrôlé, même avec deux boîtes dans le même passage.
     if (restant <= 0) break;
-    const { data: auj } = await sb.from("envoi_file").select("envoye_at").eq("boite", boite).eq("statut", "envoye").gte("envoye_at", debutJour).order("envoye_at", { ascending: false }).limit(REGLES.parJour + 1);
+    const { data: auj } = await sb.from("envoi_file").select("envoye_at").eq("boite", boite).eq("statut", "envoye").gte("envoye_at", debutJour).order("envoye_at", { ascending: false }).limit(parJourLe(jourParis(now)) + 1);
     const partis = (auj as Json[] | null) ?? [];
-    if (partis.length >= REGLES.parJour) continue;
+    if (partis.length >= parJourLe(jourParis(now))) continue;
     const dernier = partis[0] ? Date.parse(String(partis[0].envoye_at)) : 0;
     if (dernier && now.getTime() - dernier < REGLES.ecartMin * 60_000) continue;
     const row = dus.find((r) => r.boite === boite)!;
