@@ -33,6 +33,8 @@ cp "$SRC/CLAUDE.md" "$SRC/alfred.sh" "$SRC/ecoute.sh" "$SRC/installer-whatsapp.s
 chmod +x "$DEST/alfred.sh" "$DEST/ecoute.sh" "$DEST/mise-a-jour.sh"
 # Ses fiches (consignes détaillées par sujet, lues à la demande) : toujours la version du dépôt.
 [ -d "$SRC/fiches" ] && rsync -a --delete "$SRC/fiches/" "$DEST/fiches/"
+# La charte graphique de TTP (logos, 8 décembre 2026) : toujours la version du dépôt.
+[ -d "$SRC/charte" ] && rsync -a --delete "$SRC/charte/" "$DEST/charte/"
 # L'examen du dimanche (questions et réponses attendues, noms fictifs) : toujours la version du dépôt.
 [ -d "$SRC/examen" ] && rsync -a --delete "$SRC/examen/" "$DEST/examen/"
 # Ses skills (skills/<nom>/SKILL.md) : chargées par Claude depuis .claude/skills du dossier d'Alfred.
@@ -99,7 +101,7 @@ PY
 # les fichiers temporaires oubliés dans etat/ depuis plus d'un jour sont retirés.
 garde=(CLAUDE.md alfred.sh relais.sh ecoute.sh installer-whatsapp.sh telegram.mjs whatsapp.mjs spark.mjs passage.mjs
   contrats.mjs texte.mjs araignee.mjs formulaires.mjs mise-a-jour.sh config.env REDACTION.md .mcp.json .claude
-  etat fiches examen legifrance archives)
+  etat fiches charte examen legifrance archives)
 rangement="$DEST/archives/rangement-$(date +%Y-%m-%d)"
 for f in "$DEST"/*(DN); do
   (( ${garde[(Ie)${f:t}]} )) && continue
