@@ -1,3 +1,4 @@
+import { askConfirm } from "@/components/ui/action-menu";
 import { fmtDay, fmtDayTime } from "@/lib/dates";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SIGNATURE_KEY, scribble, validSig, type SignatureData } from "@/lib/agencySignature";
@@ -368,7 +369,7 @@ function WidgetCard() {
   const [busy, setBusy] = useState(false);
   const [voir, setVoir] = useState(false);
   const creer = async () => {
-    if (etat && !window.confirm("Créer une nouvelle clé ?\n\nLe widget déjà posé sur ton iPhone s'arrêtera : il faudra recoller le nouveau script dans Scriptable.")) return;
+    if (etat && !(await askConfirm({ title: "Créer une nouvelle clé ?", message: "Le widget déjà posé sur ton iPhone s'arrêtera : il faudra recoller le nouveau script dans Scriptable.", confirmLabel: "Créer la clé", danger: true }))) return;
     setBusy(true);
     try {
       const cle = nouvelleCle();

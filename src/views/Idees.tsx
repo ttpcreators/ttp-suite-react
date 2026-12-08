@@ -1,3 +1,4 @@
+import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { supabase } from "@/lib/supabase";
 import { titleCase } from "@/lib/utils";
@@ -6,6 +7,7 @@ import { SubtaskChecklist, type Subtask } from "@/components/ui/subtask-checklis
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
+import { toastTrashed } from "@/lib/trashUndo";
 import {
   AddButton,
   InlineForm,
@@ -240,7 +242,8 @@ export function Idees() {
       const next = (rows ?? []).filter((x) => x.id !== id);
       setRows(next);
       setCache("ideas", next);
-      toast("Déplacée dans la corbeille");
+      if (r) toastTrashed("ideas", id, () => setRows((prev) => [r, ...(prev ?? []).filter((x) => x.id !== r.id)]), "Déplacée dans la corbeille");
+      else toast("Déplacée dans la corbeille");
     } else toast("Erreur, réessaie");
   };
 
@@ -357,150 +360,150 @@ export function Idees() {
       ) : (
         <div className="flex flex-col gap-3">
           {(filtered ?? []).map((row) => (
-            <div
-              key={row.id}
-              // Un clic sur l'idée efface son repère « nouveau ».
-              onClickCapture={() => activity.keys.has(`idea:${row.id}`) && void markActivityRead("idea", row.id)}
-              className="relative overflow-hidden rounded-[22px] bg-card p-4 pl-5 transition-colors hover:bg-rowhover"
-            >
-              {editId === row.id ? (
-                <div className="flex flex-col gap-2">
-                  <span className="text-[11px] font-medium text-muted-foreground">Modifier l'idée</span>
-                  <textarea
-                    value={editText}
-                    onChange={(e) => setEditText(e.target.value)}
-                    rows={3}
-                    autoFocus
-                    placeholder="Ton idée de contenu…"
-                    className="w-full resize-y rounded-md border border-border bg-surface px-3 py-2 text-sm leading-relaxed outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-                  />
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => saveEdit(row.id)}
-                      className="flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
-                    >
-                      <Check className="h-3.5 w-3.5" /> Enregistrer
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditId(null)}
-                      className="grid h-8 w-8 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground"
-                      title="Annuler"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="min-w-0">
-                    <div className="whitespace-pre-wrap text-sm font-medium leading-relaxed text-foreground">
-                      {activity.keys.has(`idea:${row.id}`) && <NewDot label="Du nouveau d'un créateur" className="mr-1.5 align-middle" />}
-                      {row.text}
-                    </div>
-                    <div className="mt-0.5 text-xs text-muted-foreground">
-                      {row.creator ? titleCase(row.creator) : "Idée générale"} ·{" "}
-                      {row.source === "creator" ? "Proposée par le créateur" : "Ajoutée par l'agence"}
+            <SwipeRow key={row.id} className="rounded-[22px]" actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void removeRow(row.id) }]}>
+              <div
+                // Un clic sur l'idée efface son repère « nouveau ».
+                onClickCapture={() => activity.keys.has(`idea:${row.id}`) && void markActivityRead("idea", row.id)}
+                className="relative overflow-hidden rounded-[22px] bg-card p-4 pl-5 transition-colors hover:bg-rowhover"
+              >
+                {editId === row.id ? (
+                  <div className="flex flex-col gap-2">
+                    <span className="text-[11px] font-medium text-muted-foreground">Modifier l'idée</span>
+                    <textarea
+                      value={editText}
+                      onChange={(e) => setEditText(e.target.value)}
+                      rows={3}
+                      autoFocus
+                      placeholder="Ton idée de contenu…"
+                      className="w-full resize-y rounded-md border border-border bg-surface px-3 py-2 text-sm leading-relaxed outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                    />
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => saveEdit(row.id)}
+                        className="flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                      >
+                        <Check className="h-3.5 w-3.5" /> Enregistrer
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditId(null)}
+                        className="grid h-8 w-8 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground"
+                        title="Annuler"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 sm:shrink-0">
-                    <div className="flex-1 sm:w-[160px] sm:flex-none">
-                      <StatusSelect
-                        value={row.status ?? "À faire"}
-                        options={STATUS_OPTS}
-                        onChange={(v) => updateStatus(row.id, v)}
+                ) : (
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0">
+                      <div className="whitespace-pre-wrap text-sm font-medium leading-relaxed text-foreground">
+                        {activity.keys.has(`idea:${row.id}`) && <NewDot label="Du nouveau d'un créateur" className="mr-1.5 align-middle" />}
+                        {row.text}
+                      </div>
+                      <div className="mt-0.5 text-xs text-muted-foreground">
+                        {row.creator ? titleCase(row.creator) : "Idée générale"} ·{" "}
+                        {row.source === "creator" ? "Proposée par le créateur" : "Ajoutée par l'agence"}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 sm:shrink-0">
+                      <div className="flex-1 sm:w-[160px] sm:flex-none">
+                        <StatusSelect
+                          value={row.status ?? "À faire"}
+                          options={STATUS_OPTS}
+                          onChange={(v) => updateStatus(row.id, v)}
+                        />
+                      </div>
+                      <ActionMenu
+                        items={[
+                          {
+                            key: "edit",
+                            label: "Modifier l'idée",
+                            icon: Pencil,
+                            onClick: () => startEdit(row),
+                          },
+                          {
+                            key: "delete",
+                            label: "Mettre à la corbeille",
+                            icon: Trash2,
+                            danger: true,
+                            onClick: () => removeRow(row.id),
+                          },
+                        ]}
                       />
                     </div>
-                    <ActionMenu
-                      items={[
-                        {
-                          key: "edit",
-                          label: "Modifier l'idée",
-                          icon: Pencil,
-                          onClick: () => startEdit(row),
-                        },
-                        {
-                          key: "delete",
-                          label: "Mettre à la corbeille",
-                          icon: Trash2,
-                          danger: true,
-                          onClick: () => removeRow(row.id),
-                          confirm: { title: "Mettre à la corbeille", message: `Déplacer « ${row.text} » vers la corbeille ? Tu pourras la restaurer.`, confirmLabel: "Mettre à la corbeille" },
-                        },
-                      ]}
+                  </div>
+                )}
+
+                {/* Commentaire (agence) */}
+                {editNoteId === row.id ? (
+                  <div className="mt-3 flex flex-col gap-2 rounded-xl border border-border bg-panel p-3">
+                    <span className="text-[11px] font-medium text-muted-foreground">Commentaire</span>
+                    <textarea
+                      value={editNoteText}
+                      onChange={(e) => setEditNoteText(e.target.value)}
+                      rows={2}
+                      autoFocus
+                      placeholder="Infos, rappel, lien…"
+                      className="w-full resize-y rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
                     />
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!(await saveNote(row.id, editNoteText))) return;
+                          setEditNoteId(null);
+                          toast("Commentaire enregistré ✓");
+                        }}
+                        className="flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                      >
+                        <Check className="h-3.5 w-3.5" /> Enregistrer
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditNoteId(null)}
+                        className="grid h-8 w-8 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground"
+                        title="Annuler"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              )}
+                ) : notes[row.id] ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditNoteId(row.id);
+                      setEditNoteText(notes[row.id]);
+                    }}
+                    className="mt-2 flex w-full items-start gap-2 rounded-xl bg-panel px-3 py-2 text-left transition-colors hover:bg-rowhover"
+                    title="Modifier le commentaire"
+                  >
+                    <MessageSquarePlus className="mt-0.5 h-3.5 w-3.5 shrink-0 text-faint" />
+                    <span className="whitespace-pre-wrap text-[13px] leading-relaxed text-muted-foreground">{notes[row.id]}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditNoteId(row.id);
+                      setEditNoteText("");
+                    }}
+                    className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-faint transition-colors hover:text-foreground"
+                  >
+                    <MessageSquarePlus className="h-3.5 w-3.5" /> Ajouter un commentaire
+                  </button>
+                )}
 
-              {/* Commentaire (agence) */}
-              {editNoteId === row.id ? (
-                <div className="mt-3 flex flex-col gap-2 rounded-xl border border-border bg-panel p-3">
-                  <span className="text-[11px] font-medium text-muted-foreground">Commentaire</span>
-                  <textarea
-                    value={editNoteText}
-                    onChange={(e) => setEditNoteText(e.target.value)}
-                    rows={2}
-                    autoFocus
-                    placeholder="Infos, rappel, lien…"
-                    className="w-full resize-y rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-                  />
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        if (!(await saveNote(row.id, editNoteText))) return;
-                        setEditNoteId(null);
-                        toast("Commentaire enregistré ✓");
-                      }}
-                      className="flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
-                    >
-                      <Check className="h-3.5 w-3.5" /> Enregistrer
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditNoteId(null)}
-                      className="grid h-8 w-8 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground"
-                      title="Annuler"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              ) : notes[row.id] ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditNoteId(row.id);
-                    setEditNoteText(notes[row.id]);
-                  }}
-                  className="mt-2 flex w-full items-start gap-2 rounded-xl bg-panel px-3 py-2 text-left transition-colors hover:bg-rowhover"
-                  title="Modifier le commentaire"
-                >
-                  <MessageSquarePlus className="mt-0.5 h-3.5 w-3.5 shrink-0 text-faint" />
-                  <span className="whitespace-pre-wrap text-[13px] leading-relaxed text-muted-foreground">{notes[row.id]}</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditNoteId(row.id);
-                    setEditNoteText("");
-                  }}
-                  className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-faint transition-colors hover:text-foreground"
-                >
-                  <MessageSquarePlus className="h-3.5 w-3.5" /> Ajouter un commentaire
-                </button>
-              )}
-
-              {/* Sous-tâches (checklist repliable) */}
-              <SubtaskChecklist
-                className="mt-3"
-                value={row.subtasks ?? []}
-                onChange={(next) => saveSubtasks(row.id, next)}
-              />
-            </div>
+                {/* Sous-tâches (checklist repliable) */}
+                <SubtaskChecklist
+                  className="mt-3"
+                  value={row.subtasks ?? []}
+                  onChange={(next) => saveSubtasks(row.id, next)}
+                />
+              </div>
+            </SwipeRow>
           ))}
         </div>
       )}

@@ -1,3 +1,4 @@
+import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { isAvatarImage } from "@/lib/safeUrl";
 import { HelpTip } from "@/components/ui/help-tip";
@@ -14,6 +15,7 @@ import { PillSearch } from "@/components/ui/pill-search";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
+import { toastTrashed } from "@/lib/trashUndo";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { AddButton, InlineForm, TextField, AutoGrowTextField } from "@/components/ui/form";
 import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
@@ -548,7 +550,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
     if (await dbTrash(K.table, r.id, r.name, undefined)) {
       const next = (rows ?? []).filter((x) => x.id !== r.id);
       setRows(next); setCache(K.cache, next);
-      toast("Déplacé dans la corbeille");
+      toastTrashed(K.table, r.id, () => setRows((prev) => [r, ...(prev ?? []).filter((x) => x.id !== r.id)]));
     } else toast("Erreur, réessaie");
   };
 
@@ -641,7 +643,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
     { key: "edit", label: "Modifier", icon: Pencil, onClick: () => fromSheet(() => openEdit(r)) },
     ...(r.email ? [{ key: "mail", label: "Écrire", icon: Send, onClick: () => fromSheet(() => openMail(r)) }] : []),
     ...(igUrl(r.handle) ? [{ key: "open", label: isYtHandle(r.handle) ? "Ouvrir la chaîne YouTube" : isTtHandle(r.handle) ? "Ouvrir le profil TikTok" : "Ouvrir le profil Instagram", icon: ArrowUpRight, onClick: () => window.open(igUrl(r.handle), "_blank", "noopener,noreferrer") }] : []),
-    { key: "delete", label: "Supprimer", icon: Trash2, danger: true, onClick: () => remove(r), confirm: { title: "Retirer du scouting", message: `Retirer « ${r.name} » du scouting ? Tu pourras le restaurer depuis la corbeille.` } },
+    { key: "delete", label: "Supprimer", icon: Trash2, danger: true, onClick: () => remove(r) },
   ];
 
   /** Catégorie en texte gris (déc. 2026 : plus de pastille) ; devinée via Instagram, elle le dit au survol. */
@@ -1082,99 +1084,103 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                 const erTone = engagementTone(er);
                 const on = selectedId === r.id && (wide || sheet);
                 return (
-                  <div
-                    key={r.id}
-                    role="button"
-                    tabIndex={0}
-                    aria-pressed={on}
-                    onClick={() => pick(r.id)}
-                    onKeyDown={(e) => {
-                      if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) {
-                        e.preventDefault();
-                        pick(r.id);
-                      }
-                    }}
-                    className={cn(
-                      "flex cursor-pointer items-center gap-3 rounded-[16px] px-2.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none @md:px-3",
-                      on ? "bg-primary/[0.06] ring-[1.5px] ring-primary" : "hover:bg-rowhover",
-                    )}
-                  >
-                    <ScoutAvatar name={r.name} photos={photosOf(r.id)} size={40} tint="bg-field text-muted-foreground" className="rounded-full text-[13px]" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <span className="truncate text-[14px] font-semibold text-foreground">{r.name}</span>
-                        {r.last_contacted && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-foreground/45" title="Déjà contacté" />}
-                        {/* Lot 8 : potentiel (0-100) et signaux d'alerte (src/lib/talentScore.ts). */}
-                        {(() => {
-                          const sig = signalTalent({ followers: fol, er: er ?? null, perWeek: tracking[r.id]?.igPw ?? null, growth: snapsOf(r.id).length >= 2 ? g : null });
-                          if (sig.score === null) return null;
-                          return (
-                            <span
-                              title={sig.alertes.length ? sig.alertes.join(" · ") : "Potentiel : engagement face à sa taille, régularité et taille du compte"}
-                              className={cn("shrink-0 text-[12px] tabular-nums", sig.alertes.length ? "font-medium text-dangertext" : sig.score >= 70 ? "font-semibold text-foreground" : "text-muted-foreground")}
-                            >
-                              {sig.alertes.length ? "⚠ " : ""}
-                              {sig.score}
-                            </span>
-                          );
-                        })()}
-                        {/* Petit écran : la catégorie reste dans la fiche */}
-                        <span className="hidden min-w-0 @md:contents">{tagPill(r)}</span>
+                  <SwipeRow key={r.id} actions={[
+                      ...(r.email ? [{ key: "mail", label: "Écrire", icon: Send, tone: "blue" as const, onClick: () => openMail(r) }] : []),
+                      { key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void remove(r) },
+                    ]}>
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={on}
+                      onClick={() => pick(r.id)}
+                      onKeyDown={(e) => {
+                        if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) {
+                          e.preventDefault();
+                          pick(r.id);
+                        }
+                      }}
+                      className={cn(
+                        "flex cursor-pointer items-center gap-3 rounded-[16px] px-2.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none @md:px-3",
+                        on ? "bg-primary/[0.06] ring-[1.5px] ring-primary" : "hover:bg-rowhover",
+                      )}
+                    >
+                      <ScoutAvatar name={r.name} photos={photosOf(r.id)} size={40} tint="bg-field text-muted-foreground" className="rounded-full text-[13px]" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span className="truncate text-[14px] font-semibold text-foreground">{r.name}</span>
+                          {r.last_contacted && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-foreground/45" title="Déjà contacté" />}
+                          {/* Lot 8 : potentiel (0-100) et signaux d'alerte (src/lib/talentScore.ts). */}
+                          {(() => {
+                            const sig = signalTalent({ followers: fol, er: er ?? null, perWeek: tracking[r.id]?.igPw ?? null, growth: snapsOf(r.id).length >= 2 ? g : null });
+                            if (sig.score === null) return null;
+                            return (
+                              <span
+                                title={sig.alertes.length ? sig.alertes.join(" · ") : "Potentiel : engagement face à sa taille, régularité et taille du compte"}
+                                className={cn("shrink-0 text-[12px] tabular-nums", sig.alertes.length ? "font-medium text-dangertext" : sig.score >= 70 ? "font-semibold text-foreground" : "text-muted-foreground")}
+                              >
+                                {sig.alertes.length ? "⚠ " : ""}
+                                {sig.score}
+                              </span>
+                            );
+                          })()}
+                          {/* Petit écran : la catégorie reste dans la fiche */}
+                          <span className="hidden min-w-0 @md:contents">{tagPill(r)}</span>
+                        </div>
+                        {/* Passe à la ligne au lieu d'écraser le @ (petit écran) */}
+                        <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-muted-foreground">
+                          {r.handle ? (
+                            igUrl(r.handle) ? (
+                              <a href={igUrl(r.handle)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title="Ouvrir le profil" className="min-w-0 truncate hover:text-foreground hover:underline">@{igName(r.handle)}</a>
+                            ) : (
+                              <span className="min-w-0 truncate">@{r.handle.replace(/^@/, "")}</span>
+                            )
+                          ) : r.email ? (
+                            <span className="min-w-0 truncate">{r.email}</span>
+                          ) : null}
+                          {athletes && (r.club?.trim() || r.level?.trim()) && (
+                            <span className="min-w-0 truncate">{(r.handle || r.email ? "· " : "") + [r.club?.trim(), r.level?.trim()].filter(Boolean).join(" · ")}</span>
+                          )}
+                          {/* Petit écran : le statut passe sous le nom */}
+                          <span className={cn("inline-flex shrink-0 items-center gap-1 @xl:hidden", tone === "wait" ? cn("font-medium", TONE_TEXT.wait) : "text-muted-foreground")}>
+                            <span className={cn("ml-0.5 h-1.5 w-1.5 rounded-full", TONE_DOT[tone])} />
+                            {statusMeta(st).label}
+                          </span>
+                        </div>
                       </div>
-                      {/* Passe à la ligne au lieu d'écraser le @ (petit écran) */}
-                      <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-muted-foreground">
-                        {r.handle ? (
-                          igUrl(r.handle) ? (
-                            <a href={igUrl(r.handle)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title="Ouvrir le profil" className="min-w-0 truncate hover:text-foreground hover:underline">@{igName(r.handle)}</a>
-                          ) : (
-                            <span className="min-w-0 truncate">@{r.handle.replace(/^@/, "")}</span>
-                          )
-                        ) : r.email ? (
-                          <span className="min-w-0 truncate">{r.email}</span>
-                        ) : null}
-                        {athletes && (r.club?.trim() || r.level?.trim()) && (
-                          <span className="min-w-0 truncate">{(r.handle || r.email ? "· " : "") + [r.club?.trim(), r.level?.trim()].filter(Boolean).join(" · ")}</span>
-                        )}
-                        {/* Petit écran : le statut passe sous le nom */}
-                        <span className={cn("inline-flex shrink-0 items-center gap-1 @xl:hidden", tone === "wait" ? cn("font-medium", TONE_TEXT.wait) : "text-muted-foreground")}>
-                          <span className={cn("ml-0.5 h-1.5 w-1.5 rounded-full", TONE_DOT[tone])} />
-                          {statusMeta(st).label}
-                        </span>
+                      {/* Abonnés + évolution depuis le relevé précédent */}
+                      <div className="w-[58px] shrink-0 text-right @md:w-[72px]">
+                        <div className="text-[14px] font-bold tabular-nums text-foreground">{fol != null ? fmtCompact(fol) : "—"}</div>
+                        {g !== 0 && <div className={cn("text-[11px] font-semibold tabular-nums", g > 0 ? "text-foreground/70" : "text-muted-foreground")}>{growthText(g)}</div>}
+                      </div>
+                      {/* Engagement public + barre (vert ≥ 3 %, orange 1 à 3 %, gris < 1 %) */}
+                      <div className="hidden w-[96px] shrink-0 @2xl:block" title="Engagement public (12 derniers posts)">
+                        <div className="text-[12px] text-muted-foreground">Eng. <span className="font-semibold tabular-nums text-foreground">{fmtEr(er)}</span></div>
+                        <div className="mt-1 h-1 overflow-hidden rounded-full bg-field">
+                          {erTone && <div className={cn("h-full rounded-full", TONE_DOT[erTone])} style={{ width: `${engagementBarPct(er)}%` }} />}
+                        </div>
+                      </div>
+                      <div className="hidden w-[116px] shrink-0 @xl:flex">
+                        <StatusPill tone={tone} dot>{statusMeta(st).label}</StatusPill>
+                      </div>
+                      {/* Rond « mail » (petit écran : « Écrire » reste dans le menu ⋯ et dans la fiche) */}
+                      {r.email ? (
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); fromSheet(() => openMail(r)); }}
+                          title={`Écrire à ${r.name}`}
+                          aria-label={`Écrire à ${r.name}`}
+                          className={cn("hidden h-9 w-9 shrink-0 place-items-center rounded-full transition-colors @md:grid", on ? "bg-primary text-primary-foreground hover:opacity-90" : "bg-field text-foreground hover:bg-rowhover")}
+                        >
+                          <Mail className="h-4 w-4" />
+                        </button>
+                      ) : (
+                        <span aria-hidden className="hidden w-9 shrink-0 @md:block" />
+                      )}
+                      <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+                        <ActionMenu items={menuFor(r)} buttonClassName="h-8 w-8" />
                       </div>
                     </div>
-                    {/* Abonnés + évolution depuis le relevé précédent */}
-                    <div className="w-[58px] shrink-0 text-right @md:w-[72px]">
-                      <div className="text-[14px] font-bold tabular-nums text-foreground">{fol != null ? fmtCompact(fol) : "—"}</div>
-                      {g !== 0 && <div className={cn("text-[11px] font-semibold tabular-nums", g > 0 ? "text-foreground/70" : "text-muted-foreground")}>{growthText(g)}</div>}
-                    </div>
-                    {/* Engagement public + barre (vert ≥ 3 %, orange 1 à 3 %, gris < 1 %) */}
-                    <div className="hidden w-[96px] shrink-0 @2xl:block" title="Engagement public (12 derniers posts)">
-                      <div className="text-[12px] text-muted-foreground">Eng. <span className="font-semibold tabular-nums text-foreground">{fmtEr(er)}</span></div>
-                      <div className="mt-1 h-1 overflow-hidden rounded-full bg-field">
-                        {erTone && <div className={cn("h-full rounded-full", TONE_DOT[erTone])} style={{ width: `${engagementBarPct(er)}%` }} />}
-                      </div>
-                    </div>
-                    <div className="hidden w-[116px] shrink-0 @xl:flex">
-                      <StatusPill tone={tone} dot>{statusMeta(st).label}</StatusPill>
-                    </div>
-                    {/* Rond « mail » (petit écran : « Écrire » reste dans le menu ⋯ et dans la fiche) */}
-                    {r.email ? (
-                      <button
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); fromSheet(() => openMail(r)); }}
-                        title={`Écrire à ${r.name}`}
-                        aria-label={`Écrire à ${r.name}`}
-                        className={cn("hidden h-9 w-9 shrink-0 place-items-center rounded-full transition-colors @md:grid", on ? "bg-primary text-primary-foreground hover:opacity-90" : "bg-field text-foreground hover:bg-rowhover")}
-                      >
-                        <Mail className="h-4 w-4" />
-                      </button>
-                    ) : (
-                      <span aria-hidden className="hidden w-9 shrink-0 @md:block" />
-                    )}
-                    <div onClick={(e) => e.stopPropagation()} className="shrink-0">
-                      <ActionMenu items={menuFor(r)} buttonClassName="h-8 w-8" />
-                    </div>
-                  </div>
+                  </SwipeRow>
                 );
               })}
             </div>

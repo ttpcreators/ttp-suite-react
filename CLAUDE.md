@@ -226,6 +226,14 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
     (`src/components/ui/help-tip.tsx`) ;
   - pas de doublon : une info ou un filtre n'apparaît qu'une fois par page ; les filtres
     d'une page = un bouton « Filtres » (`FilterPanel`), pas une carte.
+- **Gestes « à la Apple » sur téléphone** (Marc, 8 déc. 2026), agence et créateur :
+  - une ligne de liste qu'on peut supprimer se glisse vers la gauche (`SwipeRow`,
+    `src/components/mobile/swipe-row.tsx`) ;
+  - une mise à la corbeille ne demande rien avant : le toast propose « Annuler »
+    (`toastTrashed`, `src/lib/trashUndo.ts` ; côté créateur `undoable`, `creator-undo.tsx`).
+    On ne confirme avant que ce qui est définitif ;
+  - jamais `window.confirm` : `askConfirm` (`src/components/ui/action-menu.tsx`), feuille du bas
+    sur téléphone, avec un bouton qui dit l'action exacte (« Supprimer la liste », pas « OK »).
 
 ## Conventions de code
 

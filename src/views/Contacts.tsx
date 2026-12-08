@@ -1,3 +1,4 @@
+import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { supabase } from "@/lib/supabase";
 import { Copy, X, Download, Upload, Trash2, Pencil, Mail, Send, ArrowDownLeft, ArrowUpRight, Paperclip, MapPin, MessageCircle, AtSign, Phone, BriefcaseBusiness, Check, Plus, ChevronDown, NotebookPen, Search, UserPlus, type LucideIcon } from "@/components/icons";
@@ -21,6 +22,7 @@ import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
+import { toastTrashed } from "@/lib/trashUndo";
 import {
   AddButton,
   InlineForm,
@@ -1110,7 +1112,7 @@ export function Contacts() {
     if (await dbTrash("contacts", row.id, row.brand, row.person)) {
       setRows(currentRows.filter((r) => r.id !== row.id));
       if (selId === row.id) closeSheet();
-      toast("Déplacé dans la corbeille");
+      toastTrashed("contacts", row.id, () => setRows((prev) => [row, ...(prev ?? []).filter((x) => x.id !== row.id)]));
     } else toast("Erreur, réessaie");
   };
   const copyCard = (r: Row) => {
@@ -1153,7 +1155,6 @@ export function Contacts() {
       icon: Trash2,
       danger: true,
       onClick: () => void trashRow(row),
-      confirm: { title: "Supprimer le contact", message: `Supprimer « ${contactTitle(row).title} » ? Tu pourras le restaurer depuis la corbeille.` },
     },
   ];
 
@@ -1186,89 +1187,91 @@ export function Contacts() {
       );
     return (
       <li key={row.id}>
-        <div
-          role="button"
-          tabIndex={0}
-          aria-current={on ? "true" : undefined}
-          onClick={() => pick(row.id)}
-          onKeyDown={(e) => {
-            if (e.target !== e.currentTarget) return;
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              pick(row.id);
-            }
-          }}
-          className={cn(
-            "flex cursor-pointer items-center gap-3 rounded-[16px] px-2.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 sm:px-3",
-            on ? "bg-primary/[0.06] ring-[1.5px] ring-inset ring-primary" : "hover:bg-rowhover",
-          )}
-        >
-          {/* Tuile : logo de la marque (trouvé automatiquement), sinon initiales */}
-          <MailAvatar
-            name={row.person}
-            email={row.email}
-            brand={row.brand}
-            brandDomain={brandDomainFrom(currentRows, row.brand)}
-            className="h-10 w-10 rounded-[10px]"
-            fallback={tileInitials(row)}
-            fallbackClassName="bg-field text-[12px] font-bold text-foreground"
-          />
+        <SwipeRow actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void trashRow(row) }]}>
+          <div
+            role="button"
+            tabIndex={0}
+            aria-current={on ? "true" : undefined}
+            onClick={() => pick(row.id)}
+            onKeyDown={(e) => {
+              if (e.target !== e.currentTarget) return;
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                pick(row.id);
+              }
+            }}
+            className={cn(
+              "flex cursor-pointer items-center gap-3 rounded-[16px] px-2.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 sm:px-3",
+              on ? "bg-primary/[0.06] ring-[1.5px] ring-inset ring-primary" : "hover:bg-rowhover",
+            )}
+          >
+            {/* Tuile : logo de la marque (trouvé automatiquement), sinon initiales */}
+            <MailAvatar
+              name={row.person}
+              email={row.email}
+              brand={row.brand}
+              brandDomain={brandDomainFrom(currentRows, row.brand)}
+              className="h-10 w-10 rounded-[10px]"
+              fallback={tileInitials(row)}
+              fallbackClassName="bg-field text-[12px] font-bold text-foreground"
+            />
 
-          {/* Marque + personne · rôle */}
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[14px] font-semibold text-foreground" title={title}>{title}</div>
-            {sub && <div className="mt-0.5 truncate text-[12px] text-muted-foreground">{sub}</div>}
-            <BrandIgInline ig={row.ig} className="mt-0.5 block truncate text-[11px] text-faint" />
-            {/* Colonne étroite : dernier échange et catégorie passent sous le nom */}
-            <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[12px] @2xl:hidden">
-              <span className="min-w-0 truncate @lg:hidden">{last}</span>
-              {row.tag && <span className="max-w-[45%] shrink-0 truncate rounded-full bg-field px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{row.tag}</span>}
+            {/* Marque + personne · rôle */}
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[14px] font-semibold text-foreground" title={title}>{title}</div>
+              {sub && <div className="mt-0.5 truncate text-[12px] text-muted-foreground">{sub}</div>}
+              <BrandIgInline ig={row.ig} className="mt-0.5 block truncate text-[11px] text-faint" />
+              {/* Colonne étroite : dernier échange et catégorie passent sous le nom */}
+              <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[12px] @2xl:hidden">
+                <span className="min-w-0 truncate @lg:hidden">{last}</span>
+                {row.tag && <span className="max-w-[45%] shrink-0 truncate rounded-full bg-field px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{row.tag}</span>}
+              </div>
             </div>
+
+            {/* Attribution : contact ajouté par un créateur */}
+            {row.creator && (
+              <span
+                className="hidden shrink-0 whitespace-nowrap rounded-full bg-signalsoft px-2.5 py-1 text-[11px] font-medium text-signaltext @3xl:inline"
+                title={`Ajouté par ${titleCase(row.creator)}`}
+              >
+                ↳ {titleCase(row.creator)}
+              </span>
+            )}
+
+            {/* Dernier échange */}
+            <div className="hidden w-14 shrink-0 whitespace-nowrap text-right text-[12px] @lg:block">{last}</div>
+
+            {/* Catégorie */}
+            {row.tag && (
+              <span className="hidden max-w-[120px] shrink-0 truncate whitespace-nowrap rounded-full bg-field px-2.5 py-1 text-[11px] font-medium text-muted-foreground @2xl:inline">
+                {row.tag}
+              </span>
+            )}
+
+            {/* Écrire (plein = à relancer) */}
+            {act && (
+              <button
+                type="button"
+                title={act.title}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  act.run();
+                }}
+                className={cn(
+                  "hidden h-8 shrink-0 items-center rounded-full px-3.5 text-[12px] font-semibold transition-colors @lg:inline-flex",
+                  act.urgent ? "bg-primary text-primary-foreground hover:opacity-90" : "bg-field text-foreground hover:bg-rowhover",
+                )}
+              >
+                {act.label}
+              </button>
+            )}
+
+            {/* Toutes les actions (le clic ne sélectionne pas la ligne) */}
+            <span className="-mr-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+              <ActionMenu items={rowActions(row)} />
+            </span>
           </div>
-
-          {/* Attribution : contact ajouté par un créateur */}
-          {row.creator && (
-            <span
-              className="hidden shrink-0 whitespace-nowrap rounded-full bg-signalsoft px-2.5 py-1 text-[11px] font-medium text-signaltext @3xl:inline"
-              title={`Ajouté par ${titleCase(row.creator)}`}
-            >
-              ↳ {titleCase(row.creator)}
-            </span>
-          )}
-
-          {/* Dernier échange */}
-          <div className="hidden w-14 shrink-0 whitespace-nowrap text-right text-[12px] @lg:block">{last}</div>
-
-          {/* Catégorie */}
-          {row.tag && (
-            <span className="hidden max-w-[120px] shrink-0 truncate whitespace-nowrap rounded-full bg-field px-2.5 py-1 text-[11px] font-medium text-muted-foreground @2xl:inline">
-              {row.tag}
-            </span>
-          )}
-
-          {/* Écrire (plein = à relancer) */}
-          {act && (
-            <button
-              type="button"
-              title={act.title}
-              onClick={(e) => {
-                e.stopPropagation();
-                act.run();
-              }}
-              className={cn(
-                "hidden h-8 shrink-0 items-center rounded-full px-3.5 text-[12px] font-semibold transition-colors @lg:inline-flex",
-                act.urgent ? "bg-primary text-primary-foreground hover:opacity-90" : "bg-field text-foreground hover:bg-rowhover",
-              )}
-            >
-              {act.label}
-            </button>
-          )}
-
-          {/* Toutes les actions (le clic ne sélectionne pas la ligne) */}
-          <span className="-mr-1 shrink-0" onClick={(e) => e.stopPropagation()}>
-            <ActionMenu items={rowActions(row)} />
-          </span>
-        </div>
+        </SwipeRow>
       </li>
     );
   };

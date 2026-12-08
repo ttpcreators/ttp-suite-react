@@ -1,3 +1,4 @@
+import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Gift, Mail, Package, CalendarClock, Pencil, Trash2, LayoutGrid, List as ListIcon, ShieldCheck, Eye, X, PanelsTopLeft, ChevronLeft, Handshake } from "@/components/icons";
@@ -6,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
+import { toastTrashed } from "@/lib/trashUndo";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { AddButton, InlineForm, TextField, AutoGrowTextField, SelectField } from "@/components/ui/form";
 import { StatusSelect } from "@/components/ui/status-select";
@@ -218,7 +220,7 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
   async function remove(g: GiftRow) {
     if (await dbTrash("gifting", g.id, g.brand || g.product || "Gifting", g.creator || undefined)) {
       setRows((prev) => (prev ?? []).filter((r) => r.id !== g.id));
-      toast("Déplacé dans la corbeille");
+      toastTrashed("gifting", g.id, () => setRows((prev) => [g, ...(prev ?? []).filter((x) => x.id !== g.id)]));
     } else toast("Erreur, réessaie");
   }
 
@@ -240,7 +242,6 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
           icon: Trash2,
           danger: true,
           onClick: () => remove(g),
-          confirm: { title: "Mettre à la corbeille", message: `Déplacer « ${g.brand || g.product || "ce gifting"} » vers la corbeille ? Tu pourras le restaurer.`, confirmLabel: "Mettre à la corbeille" },
         },
       ]}
     />
@@ -411,94 +412,96 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
       ) : view === "cards" ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {shown.map((g) => (
-            <article
-              key={g.id}
-              onClick={() => setViewG(g)}
-              className="flex cursor-pointer flex-col rounded-[22px] bg-surface p-5 transition-colors hover:bg-rowhover/40"
-            >
-              <div className="flex items-start gap-2">
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-semibold text-foreground">
-                    {g.brand || "—"} {g.creator && <span className="text-faint">→ {titleCase(g.creator)}</span>}
-                  </div>
-                  {g.product && (
-                    <div className="mt-0.5 flex items-center gap-1.5 text-[13px] text-muted-foreground">
-                      <Package className="h-3.5 w-3.5 shrink-0 text-faint" /> <span className="truncate">{g.product}</span>
-                      {g.value && <span className="shrink-0 text-faint">· {g.value}</span>}
+            <SwipeRow key={g.id} className="rounded-[22px]" actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void remove(g) }]}>
+              <article
+                onClick={() => setViewG(g)}
+                className="flex cursor-pointer flex-col rounded-[22px] bg-surface p-5 transition-colors hover:bg-rowhover/40"
+              >
+                <div className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-semibold text-foreground">
+                      {g.brand || "—"} {g.creator && <span className="text-faint">→ {titleCase(g.creator)}</span>}
                     </div>
+                    {g.product && (
+                      <div className="mt-0.5 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                        <Package className="h-3.5 w-3.5 shrink-0 text-faint" /> <span className="truncate">{g.product}</span>
+                        {g.value && <span className="shrink-0 text-faint">· {g.value}</span>}
+                      </div>
+                    )}
+                  </div>
+                  <div className="w-[168px] shrink-0" onClick={(e) => e.stopPropagation()}>
+                    <StatusSelect value={g.status ?? "recu"} options={GIFT_STATUS} onChange={(v) => changeStatus(g, v)} />
+                  </div>
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <ContentChip expected={g.content_expected} />
+                  {g.received_on && (
+                    <span className="inline-flex items-center gap-1 text-[11px] text-faint">
+                      <CalendarClock className="h-3.5 w-3.5" /> {fmtDayAny(g.received_on)}
+                    </span>
                   )}
                 </div>
-                <div className="w-[168px] shrink-0" onClick={(e) => e.stopPropagation()}>
-                  <StatusSelect value={g.status ?? "recu"} options={GIFT_STATUS} onChange={(v) => changeStatus(g, v)} />
-                </div>
-              </div>
 
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <ContentChip expected={g.content_expected} />
-                {g.received_on && (
-                  <span className="inline-flex items-center gap-1 text-[11px] text-faint">
-                    <CalendarClock className="h-3.5 w-3.5" /> {fmtDayAny(g.received_on)}
-                  </span>
+                {g.content_expected && g.deliverables && (
+                  <div className="mt-2.5 rounded-lg bg-panel px-3 py-2 text-[12px] text-muted-foreground">Attendu : {g.deliverables}</div>
                 )}
-              </div>
 
-              {g.content_expected && g.deliverables && (
-                <div className="mt-2.5 rounded-lg bg-panel px-3 py-2 text-[12px] text-muted-foreground">Attendu : {g.deliverables}</div>
-              )}
+                {(g.contact_name || g.contact_email) && (
+                  <div className="mt-2.5 flex items-center gap-1.5 text-[12px] text-muted-foreground">
+                    <Mail className="h-3.5 w-3.5 shrink-0 text-faint" />
+                    {g.contact_email ? (
+                      <a href={`mailto:${g.contact_email}`} onClick={(e) => e.stopPropagation()} className="truncate text-primary hover:underline">
+                        {g.contact_name ? `${g.contact_name} · ` : ""}{g.contact_email}
+                      </a>
+                    ) : (
+                      <span className="truncate">{g.contact_name}</span>
+                    )}
+                  </div>
+                )}
 
-              {(g.contact_name || g.contact_email) && (
-                <div className="mt-2.5 flex items-center gap-1.5 text-[12px] text-muted-foreground">
-                  <Mail className="h-3.5 w-3.5 shrink-0 text-faint" />
-                  {g.contact_email ? (
-                    <a href={`mailto:${g.contact_email}`} onClick={(e) => e.stopPropagation()} className="truncate text-primary hover:underline">
-                      {g.contact_name ? `${g.contact_name} · ` : ""}{g.contact_email}
-                    </a>
-                  ) : (
-                    <span className="truncate">{g.contact_name}</span>
-                  )}
-                </div>
-              )}
+                {g.mentions && (
+                  <div className="mt-2.5 flex items-start gap-1.5 rounded-lg border border-border bg-foreground/[0.06] px-3 py-2 text-[11px] leading-snug text-amber">
+                    <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" /> <span>{g.mentions}</span>
+                  </div>
+                )}
 
-              {g.mentions && (
-                <div className="mt-2.5 flex items-start gap-1.5 rounded-lg border border-border bg-foreground/[0.06] px-3 py-2 text-[11px] leading-snug text-amber">
-                  <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" /> <span>{g.mentions}</span>
-                </div>
-              )}
+                {g.note && <p className="mt-2.5 text-[12px] leading-relaxed text-faint">{g.note}</p>}
 
-              {g.note && <p className="mt-2.5 text-[12px] leading-relaxed text-faint">{g.note}</p>}
-
-              <div className="mt-3 flex items-center justify-end gap-1 border-t border-border pt-2.5" onClick={(e) => e.stopPropagation()}>{actions(g)}</div>
-            </article>
+                <div className="mt-3 flex items-center justify-end gap-1 border-t border-border pt-2.5" onClick={(e) => e.stopPropagation()}>{actions(g)}</div>
+              </article>
+            </SwipeRow>
           ))}
         </div>
       ) : (
         <div className="overflow-hidden rounded-[22px] bg-surface divide-y divide-border">
           {shown.map((g) => (
-            <div
-              key={g.id}
-              onClick={() => setViewG(g)}
-              className="flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-rowhover"
-            >
-              <span className={cn("size-2 shrink-0 rounded-full", giftStatusMeta(g.status).dot)} title={giftStatusMeta(g.status).label} />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-[13px] font-semibold text-foreground">
-                  {g.brand || g.product || "—"} {g.creator && <span className="text-faint">→ {titleCase(g.creator)}</span>}
+            <SwipeRow key={g.id} actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void remove(g) }]}>
+              <div
+                onClick={() => setViewG(g)}
+                className="flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-rowhover"
+              >
+                <span className={cn("size-2 shrink-0 rounded-full", giftStatusMeta(g.status).dot)} title={giftStatusMeta(g.status).label} />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[13px] font-semibold text-foreground">
+                    {g.brand || g.product || "—"} {g.creator && <span className="text-faint">→ {titleCase(g.creator)}</span>}
+                  </div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-faint">
+                    {g.product && g.brand && <span className="truncate">{g.product}</span>}
+                    {g.value && <span>{g.value}</span>}
+                    {g.received_on && <span>{fmtDayAny(g.received_on)}</span>}
+                    {g.content_expected && <span className="text-amber">contenu attendu</span>}
+                    {g.contact_email && (
+                      <a href={`mailto:${g.contact_email}`} onClick={(e) => e.stopPropagation()} className="text-primary hover:underline">{g.contact_email}</a>
+                    )}
+                  </div>
                 </div>
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-faint">
-                  {g.product && g.brand && <span className="truncate">{g.product}</span>}
-                  {g.value && <span>{g.value}</span>}
-                  {g.received_on && <span>{fmtDayAny(g.received_on)}</span>}
-                  {g.content_expected && <span className="text-amber">contenu attendu</span>}
-                  {g.contact_email && (
-                    <a href={`mailto:${g.contact_email}`} onClick={(e) => e.stopPropagation()} className="text-primary hover:underline">{g.contact_email}</a>
-                  )}
+                <div className="hidden w-[168px] shrink-0 sm:block" onClick={(e) => e.stopPropagation()}>
+                  <StatusSelect value={g.status ?? "recu"} options={GIFT_STATUS} onChange={(v) => changeStatus(g, v)} />
                 </div>
+                <div onClick={(e) => e.stopPropagation()}>{actions(g)}</div>
               </div>
-              <div className="hidden w-[168px] shrink-0 sm:block" onClick={(e) => e.stopPropagation()}>
-                <StatusSelect value={g.status ?? "recu"} options={GIFT_STATUS} onChange={(v) => changeStatus(g, v)} />
-              </div>
-              <div onClick={(e) => e.stopPropagation()}>{actions(g)}</div>
-            </div>
+            </SwipeRow>
           ))}
         </div>
       )}
@@ -662,7 +665,6 @@ function GiftPanel({ g, photoUrl, onStatus, onEdit, onRemove, onLinked }: {
               icon: Trash2,
               danger: true,
               onClick: onRemove,
-              confirm: { title: "Mettre à la corbeille", message: `Déplacer « ${g.brand || g.product || "ce gifting"} » vers la corbeille ? Tu pourras le restaurer.`, confirmLabel: "Mettre à la corbeille" },
             },
           ]}
         />

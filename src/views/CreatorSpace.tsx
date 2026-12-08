@@ -1,3 +1,4 @@
+import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { lazyImport } from "@/lib/appUpdate";
 import { TtpMail, TtpMore, TtpStar, TtpContacts, TtpEvolution, TtpFiles, TtpGains, TtpGuide, TtpHome, TtpIdea, TtpMediakit, TtpMission, TtpPlanning, TtpRoad, TtpTodo, TtpLinked, TtpSettings } from "@/components/icons/ttp-icons";
@@ -2057,49 +2058,50 @@ export function CreatorSpace({
         </div>
       </div>
     ) : (
-      <div
-        key={x.id}
-        // Un toucher sur l'idée efface son repère « nouveau ».
-        onClickCapture={() => activity.keys.has(`idea:${x.id}`) && void markActivityRead("idea", x.id)}
-        className="relative overflow-hidden rounded-[22px] bg-surface p-4 pl-5"
-      >
-        <div className="min-w-0 flex-1 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground">
-          {activity.keys.has(`idea:${x.id}`) && <NewDot label={t("Du nouveau de ton agence")} className="mr-1.5 align-middle" />}
-          {x.text}
-        </div>
-        <div className="mt-2.5 flex items-center justify-between gap-2">
-          <div className="w-[150px] max-w-[60%]">
-            <StatusSelect value={x.status ?? "À faire"} options={opts.idea} onChange={(s) => setIdeaStatus(x, s)} />
+      <SwipeRow key={x.id} className="rounded-[22px]" actions={[{ key: "delete", label: t("Supprimer"), icon: Trash2, tone: "red", onClick: () => removeUndoable(setIdeas, ideas, x, "ideas", t("Idée supprimée")) }]}>
+        <div
+          // Un toucher sur l'idée efface son repère « nouveau ».
+          onClickCapture={() => activity.keys.has(`idea:${x.id}`) && void markActivityRead("idea", x.id)}
+          className="relative overflow-hidden rounded-[22px] bg-surface p-4 pl-5"
+        >
+          <div className="min-w-0 flex-1 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground">
+            {activity.keys.has(`idea:${x.id}`) && <NewDot label={t("Du nouveau de ton agence")} className="mr-1.5 align-middle" />}
+            {x.text}
           </div>
-          <ActionMenu
-            items={[
-              ...(!(x.subtasks ?? []).length && !ideaSubsOpen.has(x.id)
-                ? [{ key: "subs", label: t("Découper"), icon: ListChecks, onClick: () => setIdeaSubsOpen((s) => new Set(s).add(x.id)) }]
-                : []),
-              {
-                key: "edit",
-                label: t("Modifier"),
-                icon: Pencil,
-                onClick: () => {
-                  setIdeaEditId(x.id);
-                  setIdeaEditText(x.text);
+          <div className="mt-2.5 flex items-center justify-between gap-2">
+            <div className="w-[150px] max-w-[60%]">
+              <StatusSelect value={x.status ?? "À faire"} options={opts.idea} onChange={(s) => setIdeaStatus(x, s)} />
+            </div>
+            <ActionMenu
+              items={[
+                ...(!(x.subtasks ?? []).length && !ideaSubsOpen.has(x.id)
+                  ? [{ key: "subs", label: t("Découper"), icon: ListChecks, onClick: () => setIdeaSubsOpen((s) => new Set(s).add(x.id)) }]
+                  : []),
+                {
+                  key: "edit",
+                  label: t("Modifier"),
+                  icon: Pencil,
+                  onClick: () => {
+                    setIdeaEditId(x.id);
+                    setIdeaEditText(x.text);
+                  },
                 },
-              },
-              {
-                key: "delete",
-                label: t("Supprimer"),
-                icon: Trash2,
-                danger: true,
-                onClick: () => removeUndoable(setIdeas, ideas, x, "ideas", t("Idée supprimée")),
-              },
-            ]}
-          />
+                {
+                  key: "delete",
+                  label: t("Supprimer"),
+                  icon: Trash2,
+                  danger: true,
+                  onClick: () => removeUndoable(setIdeas, ideas, x, "ideas", t("Idée supprimée")),
+                },
+              ]}
+            />
+          </div>
+          {/* Sous-tâches : seulement si l'idée en a, ou si on vient de choisir « Découper » */}
+          {((x.subtasks ?? []).length > 0 || ideaSubsOpen.has(x.id)) && (
+            <SubtaskChecklist className="mt-3" value={x.subtasks ?? []} onChange={(next) => saveIdeaSubtasks(x.id, next)} />
+          )}
         </div>
-        {/* Sous-tâches : seulement si l'idée en a, ou si on vient de choisir « Découper » */}
-        {((x.subtasks ?? []).length > 0 || ideaSubsOpen.has(x.id)) && (
-          <SubtaskChecklist className="mt-3" value={x.subtasks ?? []} onChange={(next) => saveIdeaSubtasks(x.id, next)} />
-        )}
-      </div>
+      </SwipeRow>
     );
 
   const addContact = async () => {
@@ -4101,50 +4103,51 @@ export function CreatorSpace({
                         <TextField label={t("Téléphone")} value={cePhone} onChange={setCePhone} placeholder={t("ex 06 12 34 56 78")} />
                       </InlineForm>
                     ) : (
-                      <div
-                        key={c.id}
-                        onClick={() => setContactView(c)}
-                        className="flex cursor-pointer items-center gap-3 rounded-[22px] bg-surface p-4 transition-colors hover:bg-rowhover"
-                      >
-                        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-panel text-muted-foreground">
-                          <Contact className="h-4 w-4" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-semibold text-foreground">{c.brand}</div>
-                          <div className="truncate text-xs text-faint">
-                            {[c.person && c.person !== "—" ? c.person : "", c.role].filter(Boolean).join(" · ") || "—"}
+                      <SwipeRow key={c.id} className="rounded-[22px]" actions={[{ key: "delete", label: t("Supprimer"), icon: Trash2, tone: "red", onClick: () => removeUndoable(setContacts, contacts, c, "contacts", t("Contact supprimé")) }]}>
+                        <div
+                          onClick={() => setContactView(c)}
+                          className="flex cursor-pointer items-center gap-3 rounded-[22px] bg-surface p-4 transition-colors hover:bg-rowhover"
+                        >
+                          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-panel text-muted-foreground">
+                            <Contact className="h-4 w-4" />
                           </div>
-                          {(c.email || c.phone) && (
-                            <>
-                              {/* Mobile : email et téléphone sur deux lignes (le téléphone n'est plus coupé) */}
-                              {c.email && <div className="truncate text-[11px] text-muted-foreground sm:hidden">{c.email}</div>}
-                              {c.phone && <div className="text-[11px] text-muted-foreground sm:hidden">{c.phone}</div>}
-                              <div className="hidden truncate text-[11px] text-muted-foreground sm:block">
-                                {[c.email, c.phone].filter(Boolean).join(" · ")}
-                              </div>
-                            </>
-                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-sm font-semibold text-foreground">{c.brand}</div>
+                            <div className="truncate text-xs text-faint">
+                              {[c.person && c.person !== "—" ? c.person : "", c.role].filter(Boolean).join(" · ") || "—"}
+                            </div>
+                            {(c.email || c.phone) && (
+                              <>
+                                {/* Mobile : email et téléphone sur deux lignes (le téléphone n'est plus coupé) */}
+                                {c.email && <div className="truncate text-[11px] text-muted-foreground sm:hidden">{c.email}</div>}
+                                {c.phone && <div className="text-[11px] text-muted-foreground sm:hidden">{c.phone}</div>}
+                                <div className="hidden truncate text-[11px] text-muted-foreground sm:block">
+                                  {[c.email, c.phone].filter(Boolean).join(" · ")}
+                                </div>
+                              </>
+                            )}
+                          </div>
+                          <div onClick={(e) => e.stopPropagation()}>
+                          <ActionMenu
+                            items={[
+                              {
+                                key: "edit",
+                                label: t("Modifier"),
+                                icon: Pencil,
+                                onClick: () => startEditContact(c),
+                              },
+                              {
+                                key: "delete",
+                                label: t("Supprimer"),
+                                icon: Trash2,
+                                danger: true,
+                                onClick: () => removeUndoable(setContacts, contacts, c, "contacts", t("Contact supprimé")),
+                              },
+                            ]}
+                          />
+                          </div>
                         </div>
-                        <div onClick={(e) => e.stopPropagation()}>
-                        <ActionMenu
-                          items={[
-                            {
-                              key: "edit",
-                              label: t("Modifier"),
-                              icon: Pencil,
-                              onClick: () => startEditContact(c),
-                            },
-                            {
-                              key: "delete",
-                              label: t("Supprimer"),
-                              icon: Trash2,
-                              danger: true,
-                              onClick: () => removeUndoable(setContacts, contacts, c, "contacts", t("Contact supprimé")),
-                            },
-                          ]}
-                        />
-                        </div>
-                      </div>
+                      </SwipeRow>
                     ),
                   )
                 )}

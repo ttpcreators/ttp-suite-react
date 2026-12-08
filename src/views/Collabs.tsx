@@ -1,3 +1,4 @@
+import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { TtpClock, TtpContacts, TtpGains, TtpNote, TtpPackage, TtpTrophy } from "@/components/icons/ttp-icons";
 import { supabase } from "@/lib/supabase";
@@ -21,6 +22,7 @@ import { useEffect, useRef, useState, type ReactElement } from "react";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
+import { toastTrashed } from "@/lib/trashUndo";
 import { AddButton, InlineForm, TextField, AutoGrowTextField, Picker } from "@/components/ui/form";
 import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
@@ -620,7 +622,7 @@ export function Collabs() {
   const del = async (row: Row) => {
     if (await dbTrash("collabs", row.id, row.brand, row.creator || undefined)) {
       setRows((rows ?? []).filter((r) => r.id !== row.id));
-      toast("Déplacée dans la corbeille");
+      toastTrashed("collabs", row.id, () => setRows((prev) => [row, ...(prev ?? []).filter((x) => x.id !== row.id)]), "Déplacée dans la corbeille");
     } else toast("Erreur, réessaie");
   };
 
@@ -662,7 +664,7 @@ export function Collabs() {
           ...(!isDone(row.step) && row.status !== "gagnee" ? { confirm: { title: "Marquer gagnée", message: `La collab « ${row.brand} » est à l'étape ${row.step} sur ${STEP_COUNT}. La marquer gagnée maintenant ?`, confirmLabel: "Marquer gagnée" } } : {}) },
         { key: "lost", label: "Marquer perdue", icon: XCircle, onClick: () => setStatus(row, "perdue") },
         { key: "archive", label: "Archiver", icon: Archive, onClick: () => setStatus(row, "archivee") },
-        { key: "delete", label: "Mettre à la corbeille", icon: Trash2, danger: true, onClick: () => del(row), confirm: { title: "Mettre à la corbeille", message: `Déplacer la collab « ${row.brand} » vers la corbeille ? Tu pourras la restaurer.`, confirmLabel: "Mettre à la corbeille" } },
+        { key: "delete", label: "Mettre à la corbeille", icon: Trash2, danger: true, onClick: () => del(row) },
       ]}
     />
   );
@@ -797,108 +799,110 @@ export function Collabs() {
     const statusMeta = statusMetaFor(row);
 
     return (
-      <div key={row.id} className="flex flex-col rounded-2xl border border-border bg-card p-4 shadow-sm transition-colors hover:bg-rowhover">
-        {/* En-tête : logo + marque + menu */}
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2.5">
-            {brandMark(row, "sm")}
-            <div className="min-w-0">
-            <h2 className="truncate text-[14px] font-semibold tracking-tight text-foreground">{row.brand}</h2>
-            {(row.title || dealKind(row.cachet)) && (
-              <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
-                {row.title && <span className="truncate">{row.title}</span>}
-                <DealBadge kind={dealKind(row.cachet)} />
-              </p>
-            )}
-          </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <AnimatedBadge status={statusMeta.variant} size="sm">{statusMeta.label}</AnimatedBadge>
-            {menuFor(row)}
-          </div>
-        </div>
-
-        {/* Créatrice + contact */}
-        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
-          {row.creator ? (
-            <span className="flex items-center gap-1.5">
-              <CreatorAvatar name={row.creator} photoUrl={photoOf(row.creator)} className="h-5 w-5 rounded-full text-[9px]" />
-              {titleCase(row.creator)}
-            </span>
-          ) : (
-            <span className="flex items-center gap-1.5"><UserRound className="h-3.5 w-3.5 text-faint" /> Aucun créateur</span>
-          )}
-          {row.contact && <span className="truncate">Contact · {row.contact}</span>}
-        </div>
-
-        {/* Étape courante */}
-        <div className="mt-3 rounded-xl bg-panel px-3 py-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-[11px] font-medium text-muted-foreground">
-              <span className={cn("size-2 rounded-full", PHASE_DOT[def.phase])} />
-              Étape {row.step} / {STEP_COUNT}
+      <SwipeRow key={row.id} className="rounded-2xl" actions={[{ key: "archive", label: "Archiver", icon: Archive, tone: "gray", onClick: () => void setStatus(row, "archivee") }, { key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void del(row) }]}>
+        <div className="flex flex-col rounded-2xl border border-border bg-card p-4 shadow-sm transition-colors hover:bg-rowhover">
+          {/* En-tête : logo + marque + menu */}
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              {brandMark(row, "sm")}
+              <div className="min-w-0">
+              <h2 className="truncate text-[14px] font-semibold tracking-tight text-foreground">{row.brand}</h2>
+              {(row.title || dealKind(row.cachet)) && (
+                <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+                  {row.title && <span className="truncate">{row.title}</span>}
+                  <DealBadge kind={dealKind(row.cachet)} />
+                </p>
+              )}
             </div>
-            {stale !== null && (
-              <span className="flex items-center gap-1 rounded-full bg-amber/15 px-2 py-0.5 text-[9px] font-semibold text-amber">
-                <TtpClock className="h-3 w-3" /> {stale} j à cette étape
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <AnimatedBadge status={statusMeta.variant} size="sm">{statusMeta.label}</AnimatedBadge>
+              {menuFor(row)}
+            </div>
+          </div>
+
+          {/* Créatrice + contact */}
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+            {row.creator ? (
+              <span className="flex items-center gap-1.5">
+                <CreatorAvatar name={row.creator} photoUrl={photoOf(row.creator)} className="h-5 w-5 rounded-full text-[9px]" />
+                {titleCase(row.creator)}
               </span>
+            ) : (
+              <span className="flex items-center gap-1.5"><UserRound className="h-3.5 w-3.5 text-faint" /> Aucun créateur</span>
             )}
+            {row.contact && <span className="truncate">Contact · {row.contact}</span>}
           </div>
-          <div className="mt-1 text-[13px] font-semibold text-foreground">{def.label}</div>
-          {/* progression segmentée (11 segments, remplis jusqu'à l'étape courante) */}
-          <div className="mt-2">{progressFor(row)}</div>
-          {reached && (
-            <div className="mt-1.5 text-[10px] text-faint">Depuis le {fmtDayAny(reached)}</div>
+
+          {/* Étape courante */}
+          <div className="mt-3 rounded-xl bg-panel px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-[11px] font-medium text-muted-foreground">
+                <span className={cn("size-2 rounded-full", PHASE_DOT[def.phase])} />
+                Étape {row.step} / {STEP_COUNT}
+              </div>
+              {stale !== null && (
+                <span className="flex items-center gap-1 rounded-full bg-amber/15 px-2 py-0.5 text-[9px] font-semibold text-amber">
+                  <TtpClock className="h-3 w-3" /> {stale} j à cette étape
+                </span>
+              )}
+            </div>
+            <div className="mt-1 text-[13px] font-semibold text-foreground">{def.label}</div>
+            {/* progression segmentée (11 segments, remplis jusqu'à l'étape courante) */}
+            <div className="mt-2">{progressFor(row)}</div>
+            {reached && (
+              <div className="mt-1.5 text-[10px] text-faint">Depuis le {fmtDayAny(reached)}</div>
+            )}
+            {/* Lot 7 : la prochaine étape, qui doit agir, et si l'attente est normale. */}
+            {isInProgress(row.status, row.step) && (() => {
+              const next = prochaineAction(row.step, daysSince(reached));
+              if (!next) return null;
+              return (
+                <div className={cn("mt-1.5 text-[11px]", next.enRetard ? "font-semibold text-dangertext" : "text-muted-foreground")}>
+                  Prochaine : {stepDef(next.step).short} · à faire par {QUI_LABEL[next.qui]}
+                  {next.enRetard ? ` (normalement sous ${next.delai} j)` : ""}
+                </div>
+              );
+            })()}
+          </div>
+
+          {/* Note de création */}
+          {row.note && (
+            <div className="mt-2 flex items-start gap-1.5 text-[11px] text-muted-foreground">
+              <TtpNote className="mt-0.5 h-3 w-3 shrink-0 text-faint" />
+              <span className="line-clamp-2 whitespace-pre-line">{row.note}</span>
+            </div>
           )}
-          {/* Lot 7 : la prochaine étape, qui doit agir, et si l'attente est normale. */}
-          {isInProgress(row.status, row.step) && (() => {
-            const next = prochaineAction(row.step, daysSince(reached));
-            if (!next) return null;
-            return (
-              <div className={cn("mt-1.5 text-[11px]", next.enRetard ? "font-semibold text-dangertext" : "text-muted-foreground")}>
-                Prochaine : {stepDef(next.step).short} · à faire par {QUI_LABEL[next.qui]}
-                {next.enRetard ? ` (normalement sous ${next.delai} j)` : ""}
+
+          {/* Livrables + cachet */}
+          {(row.deliverables || row.cachet) && (
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <div className="rounded-xl bg-panel px-3 py-2">
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                  <TtpPackage className="h-3 w-3" /> Livrables
+                </div>
+                <div className="mt-1 truncate text-[12px] font-medium text-foreground">{row.deliverables || "—"}</div>
               </div>
-            );
-          })()}
+              <div className="rounded-xl bg-panel px-3 py-2">
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                  <TtpGains className="h-3 w-3" /> Cachet
+                </div>
+                <div className="mt-1 truncate text-[12px] font-medium text-foreground">{row.cachet || "—"}</div>
+              </div>
+            </div>
+          )}
+
+          {igBlockFor(row)}
+
+          {/* Action : faire avancer d'une étape */}
+          <div className="mt-3 flex items-center gap-2">{actionsFor(row)}</div>
+
+          {/* Historique détaillé des 11 étapes (dates) */}
+          {isOpen && stepsListFor(row)}
+          {isOpen && <CollabApporteur collabId={row.id} />}
+          {isOpen && <CollabConformite collabId={row.id} montantHt={cachetAmount(row.cachet)} />}
         </div>
-
-        {/* Note de création */}
-        {row.note && (
-          <div className="mt-2 flex items-start gap-1.5 text-[11px] text-muted-foreground">
-            <TtpNote className="mt-0.5 h-3 w-3 shrink-0 text-faint" />
-            <span className="line-clamp-2 whitespace-pre-line">{row.note}</span>
-          </div>
-        )}
-
-        {/* Livrables + cachet */}
-        {(row.deliverables || row.cachet) && (
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            <div className="rounded-xl bg-panel px-3 py-2">
-              <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                <TtpPackage className="h-3 w-3" /> Livrables
-              </div>
-              <div className="mt-1 truncate text-[12px] font-medium text-foreground">{row.deliverables || "—"}</div>
-            </div>
-            <div className="rounded-xl bg-panel px-3 py-2">
-              <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                <TtpGains className="h-3 w-3" /> Cachet
-              </div>
-              <div className="mt-1 truncate text-[12px] font-medium text-foreground">{row.cachet || "—"}</div>
-            </div>
-          </div>
-        )}
-
-        {igBlockFor(row)}
-
-        {/* Action : faire avancer d'une étape */}
-        <div className="mt-3 flex items-center gap-2">{actionsFor(row)}</div>
-
-        {/* Historique détaillé des 11 étapes (dates) */}
-        {isOpen && stepsListFor(row)}
-        {isOpen && <CollabApporteur collabId={row.id} />}
-        {isOpen && <CollabConformite collabId={row.id} montantHt={cachetAmount(row.cachet)} />}
-      </div>
+      </SwipeRow>
     );
   };
 
@@ -911,81 +915,83 @@ export function Collabs() {
     const reached = reachedAt(row);
     const statusMeta = statusMetaFor(row);
     return (
-      <div key={row.id} className="px-4 py-3.5 transition-colors hover:bg-rowhover/60">
-        <div className="grid grid-cols-1 items-center gap-x-5 gap-y-3 md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)_minmax(0,1.5fr)_21rem]">
-          {/* Marque + libellé, avec statut et menu sur mobile */}
-          <div className="flex min-w-0 items-start justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2.5">
-              {brandMark(row, "sm")}
-              <div className="min-w-0">
-              <h2 className="truncate text-[14px] font-semibold tracking-tight text-foreground">{row.brand}</h2>
-              <p className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
-                <span className="truncate">{[row.title, row.cachet].filter(Boolean).join(" · ") || "Collab"}</span>
-                <DealBadge kind={dealKind(row.cachet)} />
-              </p>
+      <SwipeRow key={row.id} actions={[{ key: "archive", label: "Archiver", icon: Archive, tone: "gray", onClick: () => void setStatus(row, "archivee") }, { key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void del(row) }]}>
+        <div className="px-4 py-3.5 transition-colors hover:bg-rowhover/60">
+          <div className="grid grid-cols-1 items-center gap-x-5 gap-y-3 md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)_minmax(0,1.5fr)_21rem]">
+            {/* Marque + libellé, avec statut et menu sur mobile */}
+            <div className="flex min-w-0 items-start justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2.5">
+                {brandMark(row, "sm")}
+                <div className="min-w-0">
+                <h2 className="truncate text-[14px] font-semibold tracking-tight text-foreground">{row.brand}</h2>
+                <p className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <span className="truncate">{[row.title, row.cachet].filter(Boolean).join(" · ") || "Collab"}</span>
+                  <DealBadge kind={dealKind(row.cachet)} />
+                </p>
+              </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-1 md:hidden">
+                <AnimatedBadge status={statusMeta.variant} size="sm">{statusMeta.label}</AnimatedBadge>
+                {menuFor(row)}
+              </div>
             </div>
-            </div>
-            <div className="flex shrink-0 items-center gap-1 md:hidden">
-              <AnimatedBadge status={statusMeta.variant} size="sm">{statusMeta.label}</AnimatedBadge>
-              {menuFor(row)}
-            </div>
-          </div>
 
-          {/* Créatrice + contact */}
-          <div className="min-w-0 text-[12px] text-muted-foreground">
-            {row.creator ? (
-              <span className="flex min-w-0 items-center gap-1.5 text-foreground">
-                <CreatorAvatar name={row.creator} photoUrl={photoOf(row.creator)} className="h-5 w-5 shrink-0 rounded-full text-[9px]" />
-                <span className="truncate">{titleCase(row.creator)}</span>
-              </span>
-            ) : (
-              <span className="flex items-center gap-1.5"><UserRound className="h-3.5 w-3.5 text-faint" /> Aucun créateur</span>
-            )}
-            {row.contact && <span className="mt-0.5 block truncate text-[11px]">Contact · {row.contact}</span>}
-          </div>
-
-          {/* Étape courante + progression */}
-          <div className="min-w-0">
-            <div className="flex min-w-0 items-center gap-2 text-[12px]">
-              <span className={cn("size-2 shrink-0 rounded-full", PHASE_DOT[def.phase])} />
-              <span className="shrink-0 font-medium text-muted-foreground">{row.step} / {STEP_COUNT}</span>
-              <span className="min-w-0 truncate font-semibold text-foreground">{def.label}</span>
-              {stale !== null && (
-                <span className="flex shrink-0 items-center gap-1 rounded-full bg-amber/15 px-2 py-0.5 text-[9px] font-semibold text-amber">
-                  <TtpClock className="h-3 w-3" /> {stale} j
+            {/* Créatrice + contact */}
+            <div className="min-w-0 text-[12px] text-muted-foreground">
+              {row.creator ? (
+                <span className="flex min-w-0 items-center gap-1.5 text-foreground">
+                  <CreatorAvatar name={row.creator} photoUrl={photoOf(row.creator)} className="h-5 w-5 shrink-0 rounded-full text-[9px]" />
+                  <span className="truncate">{titleCase(row.creator)}</span>
                 </span>
+              ) : (
+                <span className="flex items-center gap-1.5"><UserRound className="h-3.5 w-3.5 text-faint" /> Aucun créateur</span>
+              )}
+              {row.contact && <span className="mt-0.5 block truncate text-[11px]">Contact · {row.contact}</span>}
+            </div>
+
+            {/* Étape courante + progression */}
+            <div className="min-w-0">
+              <div className="flex min-w-0 items-center gap-2 text-[12px]">
+                <span className={cn("size-2 shrink-0 rounded-full", PHASE_DOT[def.phase])} />
+                <span className="shrink-0 font-medium text-muted-foreground">{row.step} / {STEP_COUNT}</span>
+                <span className="min-w-0 truncate font-semibold text-foreground">{def.label}</span>
+                {stale !== null && (
+                  <span className="flex shrink-0 items-center gap-1 rounded-full bg-amber/15 px-2 py-0.5 text-[9px] font-semibold text-amber">
+                    <TtpClock className="h-3 w-3" /> {stale} j
+                  </span>
+                )}
+              </div>
+              <div className="mt-1.5">{progressFor(row)}</div>
+              {reached && <div className="mt-1 text-[10px] text-faint">Depuis le {fmtDayAny(reached)}</div>}
+              {(igCollabs[row.id]?.posts?.length ?? 0) > 0 && (
+                <div className="mt-1 flex items-center gap-1 text-[10px] font-medium text-signaltext">
+                  <PlatformIcon platform="instagram" className="h-3 w-3" /> {igCollabs[row.id]?.posts?.length} publication{(igCollabs[row.id]?.posts?.length ?? 0) > 1 ? "s" : ""} repérée{(igCollabs[row.id]?.posts?.length ?? 0) > 1 ? "s" : ""}
+                </div>
+              )}
+              {(ttCollabs[row.id]?.posts?.length ?? 0) > 0 && (
+                <div className="mt-1 flex items-center gap-1 text-[10px] font-medium text-signaltext">
+                  <PlatformIcon platform="tiktok" className="h-3 w-3" /> {ttCollabs[row.id]?.posts?.length} vidéo{(ttCollabs[row.id]?.posts?.length ?? 0) > 1 ? "s" : ""} TikTok repérée{(ttCollabs[row.id]?.posts?.length ?? 0) > 1 ? "s" : ""}
+                </div>
+              )}
+              {(ytCollabs[row.id]?.posts?.length ?? 0) > 0 && (
+                <div className="mt-1 flex items-center gap-1 text-[10px] font-medium text-signaltext">
+                  <PlatformIcon platform="youtube" className="h-3 w-3" /> {ytCollabs[row.id]?.posts?.length} vidéo{(ytCollabs[row.id]?.posts?.length ?? 0) > 1 ? "s" : ""} YouTube repérée{(ytCollabs[row.id]?.posts?.length ?? 0) > 1 ? "s" : ""}
+                </div>
               )}
             </div>
-            <div className="mt-1.5">{progressFor(row)}</div>
-            {reached && <div className="mt-1 text-[10px] text-faint">Depuis le {fmtDayAny(reached)}</div>}
-            {(igCollabs[row.id]?.posts?.length ?? 0) > 0 && (
-              <div className="mt-1 flex items-center gap-1 text-[10px] font-medium text-signaltext">
-                <PlatformIcon platform="instagram" className="h-3 w-3" /> {igCollabs[row.id]?.posts?.length} publication{(igCollabs[row.id]?.posts?.length ?? 0) > 1 ? "s" : ""} repérée{(igCollabs[row.id]?.posts?.length ?? 0) > 1 ? "s" : ""}
-              </div>
-            )}
-            {(ttCollabs[row.id]?.posts?.length ?? 0) > 0 && (
-              <div className="mt-1 flex items-center gap-1 text-[10px] font-medium text-signaltext">
-                <PlatformIcon platform="tiktok" className="h-3 w-3" /> {ttCollabs[row.id]?.posts?.length} vidéo{(ttCollabs[row.id]?.posts?.length ?? 0) > 1 ? "s" : ""} TikTok repérée{(ttCollabs[row.id]?.posts?.length ?? 0) > 1 ? "s" : ""}
-              </div>
-            )}
-            {(ytCollabs[row.id]?.posts?.length ?? 0) > 0 && (
-              <div className="mt-1 flex items-center gap-1 text-[10px] font-medium text-signaltext">
-                <PlatformIcon platform="youtube" className="h-3 w-3" /> {ytCollabs[row.id]?.posts?.length} vidéo{(ytCollabs[row.id]?.posts?.length ?? 0) > 1 ? "s" : ""} YouTube repérée{(ytCollabs[row.id]?.posts?.length ?? 0) > 1 ? "s" : ""}
-              </div>
-            )}
-          </div>
 
-          {/* Statut + actions */}
-          <div className="flex min-w-0 items-center gap-2 md:justify-end">
-            <span className="max-md:hidden"><AnimatedBadge status={statusMeta.variant} size="sm">{statusMeta.label}</AnimatedBadge></span>
-            <div className="flex flex-1 items-center gap-2 md:flex-none">{actionsFor(row, true)}</div>
-            <span className="max-md:hidden">{menuFor(row)}</span>
+            {/* Statut + actions */}
+            <div className="flex min-w-0 items-center gap-2 md:justify-end">
+              <span className="max-md:hidden"><AnimatedBadge status={statusMeta.variant} size="sm">{statusMeta.label}</AnimatedBadge></span>
+              <div className="flex flex-1 items-center gap-2 md:flex-none">{actionsFor(row, true)}</div>
+              <span className="max-md:hidden">{menuFor(row)}</span>
+            </div>
           </div>
+          {expanded.has(row.id) && stepsListFor(row)}
+          {expanded.has(row.id) && <CollabApporteur collabId={row.id} />}
+          {expanded.has(row.id) && <CollabConformite collabId={row.id} montantHt={cachetAmount(row.cachet)} />}
         </div>
-        {expanded.has(row.id) && stepsListFor(row)}
-        {expanded.has(row.id) && <CollabApporteur collabId={row.id} />}
-        {expanded.has(row.id) && <CollabConformite collabId={row.id} montantHt={cachetAmount(row.cachet)} />}
-      </div>
+      </SwipeRow>
     );
   };
 
@@ -1005,26 +1011,27 @@ export function Collabs() {
                 const on = wide && selected?.id === r.id;
                 const d = daysSince(reachedAt(r));
                 return (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => pick(r.id)}
-                    aria-current={on ? "true" : undefined}
-                    className={cn(
-                      "flex w-full items-center gap-3 rounded-[14px] px-2.5 py-2 text-left transition-[background-color,transform] duration-[var(--dur-press)] active:scale-[0.99]",
-                      on ? "bg-primary text-primary-foreground" : "hover:bg-rowhover",
-                    )}
-                  >
-                    {brandMark(r, "sm", on)}
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14px] font-semibold">
-                        {r.brand}
-                        {r.creator ? ` × ${firstName(r.creator)}` : ""}
+                  <SwipeRow key={r.id} className="rounded-[14px]" actions={[{ key: "archive", label: "Archiver", icon: Archive, tone: "gray", onClick: () => void setStatus(r, "archivee") }, { key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void del(r) }]}>
+                    <button
+                      type="button"
+                      onClick={() => pick(r.id)}
+                      aria-current={on ? "true" : undefined}
+                      className={cn(
+                        "flex w-full items-center gap-3 rounded-[14px] px-2.5 py-2 text-left transition-[background-color,transform] duration-[var(--dur-press)] active:scale-[0.99]",
+                        on ? "bg-primary text-primary-foreground" : "hover:bg-rowhover",
+                      )}
+                    >
+                      {brandMark(r, "sm", on)}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[14px] font-semibold">
+                          {r.brand}
+                          {r.creator ? ` × ${firstName(r.creator)}` : ""}
+                        </span>
+                        <span className={cn("block truncate text-[12px]", on ? "text-primary-foreground/80" : "text-muted-foreground")}>{dealKind(r.cachet) === "gifting" ? "Gifting · " : ""}{stepDef(r.step).short}</span>
                       </span>
-                      <span className={cn("block truncate text-[12px]", on ? "text-primary-foreground/80" : "text-muted-foreground")}>{dealKind(r.cachet) === "gifting" ? "Gifting · " : ""}{stepDef(r.step).short}</span>
-                    </span>
-                    {d !== null && <span className={cn("shrink-0 text-[12px] font-semibold tabular-nums", on ? "text-primary-foreground/90" : "text-muted-foreground")}>{d} j</span>}
-                  </button>
+                      {d !== null && <span className={cn("shrink-0 text-[12px] font-semibold tabular-nums", on ? "text-primary-foreground/90" : "text-muted-foreground")}>{d} j</span>}
+                    </button>
+                  </SwipeRow>
                 );
               })}
             </div>

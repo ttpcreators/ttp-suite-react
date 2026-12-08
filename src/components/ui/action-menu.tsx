@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { MoreHorizontal, AlertTriangle, type LucideIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
@@ -194,7 +194,8 @@ export function ActionMenu({
         <ConfirmDialog
           title={confirmItem.confirm?.title ?? t("Confirmer la suppression")}
           message={confirmItem.confirm?.message ?? t("Cette action est irréversible.")}
-          confirmLabel={confirmItem.confirm?.confirmLabel ?? t("Supprimer")}
+          // Le bouton dit exactement l'action (« Marquer gagnée », « Supprimer le devis »), jamais un « Supprimer » par défaut.
+          confirmLabel={confirmItem.confirm?.confirmLabel ?? confirmItem.label}
           danger={confirmItem.danger}
           onCancel={() => setConfirmItem(null)}
           onConfirm={() => {
@@ -206,4 +207,44 @@ export function ActionMenu({
       )}
     </>
   );
+}
+
+/*
+ * Question posée depuis du code (à la place de window.confirm) : feuille du bas sur
+ * téléphone, fenêtre sur ordinateur, avec un bouton qui dit exactement l'action
+ * (principe Apple « Simplicity », Marc, 8 déc. 2026). `<ConfirmHost />` est posé une fois
+ * dans chaque espace (agence et créateur), à côté du `<Toaster />`.
+ */
+type AskOpts = { title?: string; message: string; confirmLabel: string; danger?: boolean };
+type Ask = AskOpts & { resolve: (ok: boolean) => void };
+let hosts = 0;
+
+/** Pose la question et attend la réponse (true = l'action est confirmée). */
+export function askConfirm(opts: AskOpts): Promise<boolean> {
+  // Sans hôte posé (cas imprévu), repli sur la question du navigateur plutôt que de bloquer.
+  if (hosts === 0) return Promise.resolve(window.confirm(`${opts.title ? `${opts.title}\n\n` : ""}${opts.message}`));
+  return new Promise((resolve) => window.dispatchEvent(new CustomEvent<Ask>("ttp-confirm", { detail: { ...opts, resolve } })));
+}
+
+export function ConfirmHost() {
+  const [ask, setAsk] = useState<Ask | null>(null);
+  useEffect(() => {
+    hosts += 1;
+    const on = (e: Event) =>
+      setAsk((cur) => {
+        cur?.resolve(false); // une nouvelle question remplace l'ancienne, restée sans réponse
+        return (e as CustomEvent<Ask>).detail;
+      });
+    window.addEventListener("ttp-confirm", on);
+    return () => {
+      hosts -= 1;
+      window.removeEventListener("ttp-confirm", on);
+    };
+  }, []);
+  if (!ask) return null;
+  const done = (ok: boolean) => {
+    ask.resolve(ok);
+    setAsk(null);
+  };
+  return <ConfirmDialog title={ask.title} message={ask.message} confirmLabel={ask.confirmLabel} danger={ask.danger} onConfirm={() => done(true)} onCancel={() => done(false)} />;
 }

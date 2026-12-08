@@ -1,3 +1,4 @@
+import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { supabase } from "@/lib/supabase";
 import { useSearch, matchQuery } from "@/lib/search";
@@ -15,6 +16,7 @@ import { dbTrash } from "@/lib/trash";
 import { printHtml } from "@/lib/printPdf";
 import { pdfFileTitle, pdfShell, pdfHeading, pdfMeta, pdfSection } from "@/lib/pdfDoc";
 import { toast } from "@/components/ui/toast";
+import { toastTrashed } from "@/lib/trashUndo";
 import { AddButton, InlineForm, TextField, AutoGrowTextField, SelectField, Picker } from "@/components/ui/form";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { StatusSelect, type StatusOption } from "@/components/ui/status-select";
@@ -310,7 +312,7 @@ export function Briefs() {
   const del = async (row: Row) => {
     if (await dbTrash("briefs", row.id, row.brand, row.creator || undefined)) {
       setRows((rows ?? []).filter((r) => r.id !== row.id));
-      toast("Déplacé dans la corbeille");
+      toastTrashed("briefs", row.id, () => setRows((prev) => [row, ...(prev ?? []).filter((x) => x.id !== row.id)]));
     } else toast("Erreur, réessaie");
   };
 
@@ -464,127 +466,128 @@ export function Briefs() {
     // Carte terminée : l'essentiel sur une ligne (livrables, budget, échéance).
     const doneLine = [deliverables, budget, due && `Échéance ${due}`].filter(Boolean).join(" · ");
     return (
-      <div
-        key={row.id}
-        // Un clic sur le brief efface son repère « nouveau ».
-        onClickCapture={() => activity.keys.has(`brief:${row.id}`) && void markActivityRead("brief", row.id)}
-        className={cn("flex flex-col rounded-[22px] bg-card transition-colors hover:bg-rowhover", done ? "p-3.5" : "p-4")}
-      >
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h2 className="flex min-w-0 items-center gap-1.5 text-[14px] font-semibold tracking-tight text-foreground">
-              {activity.keys.has(`brief:${row.id}`) && <NewDot label="Du nouveau d'un créateur" />}
-              <span className="truncate">{row.brand}</span>
-            </h2>
-            {(creatorName || briefKind(row)) && (
-              <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
-                {creatorName && <span className="truncate">{titleCase(creatorName)}</span>}
-                <DealBadge kind={briefKind(row)} />
-              </p>
-            )}
+      <SwipeRow key={row.id} className="rounded-[22px]" actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void del(row) }]}>
+        <div
+          // Un clic sur le brief efface son repère « nouveau ».
+          onClickCapture={() => activity.keys.has(`brief:${row.id}`) && void markActivityRead("brief", row.id)}
+          className={cn("flex flex-col rounded-[22px] bg-card transition-colors hover:bg-rowhover", done ? "p-3.5" : "p-4")}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h2 className="flex min-w-0 items-center gap-1.5 text-[14px] font-semibold tracking-tight text-foreground">
+                {activity.keys.has(`brief:${row.id}`) && <NewDot label="Du nouveau d'un créateur" />}
+                <span className="truncate">{row.brand}</span>
+              </h2>
+              {(creatorName || briefKind(row)) && (
+                <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+                  {creatorName && <span className="truncate">{titleCase(creatorName)}</span>}
+                  <DealBadge kind={briefKind(row)} />
+                </p>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <ActionMenu
+                items={[
+                  { key: "edit", label: "Modifier", icon: Pencil, onClick: () => startEdit(row) },
+                  { key: "pdf", label: "Télécharger le brief (PDF)", icon: FileDown, onClick: () => printHtml(briefHTML(row)) },
+                  ...(row.pdf
+                    ? [
+                        { key: "pdfopen", label: "Ouvrir le PDF joint", icon: FileText, onClick: () => openPdf(row) },
+                        { key: "pdfreplace", label: "Remplacer le PDF", icon: Paperclip, onClick: () => triggerAttach(row) },
+                        { key: "pdfremove", label: "Retirer le PDF joint", icon: X, danger: true, onClick: () => removePdf(row) },
+                      ]
+                    : [{ key: "attach", label: pdfBusy === row.id ? "Envoi du PDF…" : "Joindre un PDF", icon: Paperclip, onClick: () => triggerAttach(row) }]),
+                  { key: "delete", label: "Mettre à la corbeille", icon: Trash2, danger: true, onClick: () => del(row) },
+                ]}
+              />
+            </div>
           </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <ActionMenu
-              items={[
-                { key: "edit", label: "Modifier", icon: Pencil, onClick: () => startEdit(row) },
-                { key: "pdf", label: "Télécharger le brief (PDF)", icon: FileDown, onClick: () => printHtml(briefHTML(row)) },
-                ...(row.pdf
-                  ? [
-                      { key: "pdfopen", label: "Ouvrir le PDF joint", icon: FileText, onClick: () => openPdf(row) },
-                      { key: "pdfreplace", label: "Remplacer le PDF", icon: Paperclip, onClick: () => triggerAttach(row) },
-                      { key: "pdfremove", label: "Retirer le PDF joint", icon: X, danger: true, onClick: () => removePdf(row) },
-                    ]
-                  : [{ key: "attach", label: pdfBusy === row.id ? "Envoi du PDF…" : "Joindre un PDF", icon: Paperclip, onClick: () => triggerAttach(row) }]),
-                { key: "delete", label: "Mettre à la corbeille", icon: Trash2, danger: true, onClick: () => del(row), confirm: { title: "Mettre à la corbeille", message: `Déplacer le brief « ${row.brand} » vers la corbeille ? Tu pourras le restaurer.`, confirmLabel: "Mettre à la corbeille" } },
-              ]}
-            />
-          </div>
-        </div>
 
-        {done ? (
-          doneLine && <p className="mt-2 truncate text-[12px] text-muted-foreground" title={doneLine}>{doneLine}</p>
-        ) : (
-          <>
-            {deliverables && (
-              <div className="mt-3 rounded-xl bg-panel px-3 py-2">
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                  <Package className="h-3 w-3" /> Livrables
-                </div>
-                <div className="mt-1 text-[12px] font-medium leading-snug text-foreground">{deliverables}</div>
-              </div>
-            )}
-
-            {(budget || objectif) && (
-              <div className={cn("mt-2 grid gap-2", budget && objectif ? "grid-cols-2" : "grid-cols-1")}>
-                {budget && (
-                  <div className="min-w-0 rounded-xl bg-panel px-3 py-2">
-                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                      <Wallet className="h-3 w-3" /> Budget
-                    </div>
-                    <div className="mt-1 truncate text-[12px] font-medium text-foreground">{budget}</div>
+          {done ? (
+            doneLine && <p className="mt-2 truncate text-[12px] text-muted-foreground" title={doneLine}>{doneLine}</p>
+          ) : (
+            <>
+              {deliverables && (
+                <div className="mt-3 rounded-xl bg-panel px-3 py-2">
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                    <Package className="h-3 w-3" /> Livrables
                   </div>
-                )}
-                {objectif && (
-                  <div className="min-w-0 rounded-xl bg-panel px-3 py-2">
-                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                      <Target className="h-3 w-3" /> Objectif
-                    </div>
-                    <div className="mt-1 truncate text-[12px] font-medium text-foreground">{objectif}</div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Résumé pour le créateur : le bloc s'affiche quand il existe ; sinon une ligne
-                discrète garde le bouton qui le demande à Claude. */}
-            {hasResume(row.resume) ? (
-              <div className="mt-2 rounded-xl bg-panel px-3 py-2.5">
-                <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                    <span className="truncate">Pour le créateur</span>
-                    <HelpTip title="Résumé pour le créateur">
-                      <p>À faire, à ne pas faire, livrables et mentions : Claude lit le brief et le PDF de la marque, puis le résumé arrive ici tout seul.</p>
-                    </HelpTip>
-                  </span>
-                  <ResumeClaudeButton has waiting={claude.waitingId === row.id} onClick={() => claude.ask(row)} onCancel={claude.cancel} />
+                  <div className="mt-1 text-[12px] font-medium leading-snug text-foreground">{deliverables}</div>
                 </div>
-                <BriefResumeView resume={row.resume} dense />
-              </div>
-            ) : (
-              <div className="mt-2.5 flex items-center gap-1.5 px-1">
-                <ResumeClaudeButton has={false} waiting={claude.waitingId === row.id} onClick={() => claude.ask(row)} onCancel={claude.cancel} />
-                <HelpTip title="Résumé pour le créateur">
-                  <p>À faire, à ne pas faire, livrables et mentions : Claude lit le brief et le PDF de la marque, puis le résumé arrive ici tout seul.</p>
-                </HelpTip>
-              </div>
-            )}
-          </>
-        )}
+              )}
 
-        {/* Le statut s'affiche une seule fois : dans son menu. */}
-        <div className={done ? "mt-2.5" : "mt-3"}>
-          <StatusSelect value={colKey(row.status)} options={STATUS_OPTS} onChange={(v) => changeStatus(row.id, v)} />
-        </div>
+              {(budget || objectif) && (
+                <div className={cn("mt-2 grid gap-2", budget && objectif ? "grid-cols-2" : "grid-cols-1")}>
+                  {budget && (
+                    <div className="min-w-0 rounded-xl bg-panel px-3 py-2">
+                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                        <Wallet className="h-3 w-3" /> Budget
+                      </div>
+                      <div className="mt-1 truncate text-[12px] font-medium text-foreground">{budget}</div>
+                    </div>
+                  )}
+                  {objectif && (
+                    <div className="min-w-0 rounded-xl bg-panel px-3 py-2">
+                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                        <Target className="h-3 w-3" /> Objectif
+                      </div>
+                      <div className="mt-1 truncate text-[12px] font-medium text-foreground">{objectif}</div>
+                    </div>
+                  )}
+                </div>
+              )}
 
-        {row.pdf && !done && (
-          <button
-            type="button"
-            onClick={() => openPdf(row)}
-            title="Ouvrir le PDF joint"
-            className="mt-3 flex items-center gap-1.5 rounded-lg border border-primary/20 bg-primary/[0.06] px-3 py-2 text-left text-[11px] font-medium text-primary transition-colors hover:bg-primary/10"
-          >
-            <FileText className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">{row.pdf.name}</span>
-          </button>
-        )}
+              {/* Résumé pour le créateur : le bloc s'affiche quand il existe ; sinon une ligne
+                  discrète garde le bouton qui le demande à Claude. */}
+              {hasResume(row.resume) ? (
+                <div className="mt-2 rounded-xl bg-panel px-3 py-2.5">
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                      <span className="truncate">Pour le créateur</span>
+                      <HelpTip title="Résumé pour le créateur">
+                        <p>À faire, à ne pas faire, livrables et mentions : Claude lit le brief et le PDF de la marque, puis le résumé arrive ici tout seul.</p>
+                      </HelpTip>
+                    </span>
+                    <ResumeClaudeButton has waiting={claude.waitingId === row.id} onClick={() => claude.ask(row)} onCancel={claude.cancel} />
+                  </div>
+                  <BriefResumeView resume={row.resume} dense />
+                </div>
+              ) : (
+                <div className="mt-2.5 flex items-center gap-1.5 px-1">
+                  <ResumeClaudeButton has={false} waiting={claude.waitingId === row.id} onClick={() => claude.ask(row)} onCancel={claude.cancel} />
+                  <HelpTip title="Résumé pour le créateur">
+                    <p>À faire, à ne pas faire, livrables et mentions : Claude lit le brief et le PDF de la marque, puis le résumé arrive ici tout seul.</p>
+                  </HelpTip>
+                </div>
+              )}
+            </>
+          )}
 
-        {due && !done && (
-          <div className="mt-3 flex items-center gap-1.5 border-t border-border pt-2.5 text-[11px] text-muted-foreground">
-            <CalendarClock className="h-3.5 w-3.5 shrink-0 text-faint" />
-            <span className="truncate">Échéance {due}</span>
+          {/* Le statut s'affiche une seule fois : dans son menu. */}
+          <div className={done ? "mt-2.5" : "mt-3"}>
+            <StatusSelect value={colKey(row.status)} options={STATUS_OPTS} onChange={(v) => changeStatus(row.id, v)} />
           </div>
-        )}
-      </div>
+
+          {row.pdf && !done && (
+            <button
+              type="button"
+              onClick={() => openPdf(row)}
+              title="Ouvrir le PDF joint"
+              className="mt-3 flex items-center gap-1.5 rounded-lg border border-primary/20 bg-primary/[0.06] px-3 py-2 text-left text-[11px] font-medium text-primary transition-colors hover:bg-primary/10"
+            >
+              <FileText className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{row.pdf.name}</span>
+            </button>
+          )}
+
+          {due && !done && (
+            <div className="mt-3 flex items-center gap-1.5 border-t border-border pt-2.5 text-[11px] text-muted-foreground">
+              <CalendarClock className="h-3.5 w-3.5 shrink-0 text-faint" />
+              <span className="truncate">Échéance {due}</span>
+            </div>
+          )}
+        </div>
+      </SwipeRow>
     );
   };
 
