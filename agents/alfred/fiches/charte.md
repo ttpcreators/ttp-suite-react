@@ -33,13 +33,26 @@ Ce que Marc aime (ses vidéos de marque) : **fond noir, orbes bordeaux flous qui
 - Les chiffres vrais seulement (un résultat de campagne, un nombre de créateurs), avec l'accord de Marc et sans les chiffres privés d'un créateur.
 - Un ton direct et posé, en français, sans emoji dans le visuel.
 
+## La comm de l'agence : les références de Marc
+
+Demande de Marc, 8 décembre 2026 : pour la comm de TTP (stories, posts, carrousels), il part sur le style de ses références Pinterest, des agences et marques qui font des visuels « magazine ». Ce qu'elles ont en commun, à refaire aux couleurs de TTP :
+- **Une vraie photo, en plein écran**, qui porte l'émotion : un créateur en mouvement (flou de bougé), un visage en gros plan, une scène de tournage, un lieu. Cadrage de cinéma, beaucoup d'air, couleurs passées vers le bordeaux et l'encre. Seulement des photos de TTP ou de ses créateurs (avec leur accord), jamais une banque d'images.
+- **Peu de texte, posé sur la photo** : une phrase de 3 à 8 mots, en blanc, qui mélange deux graisses, fine et grasse, dans la même phrase (« Le talent, *géré* comme **une marque**. ») ou un mot en italique avec empattements (Playfair Display). Majuscules permises pour un titre très court (« PASSE À L'ÉTAPE SUIVANTE. »), en blocs décalés gauche et droite.
+- **Des micro-textes dans les coins**, comme une page de magazine : « TTP » en haut à droite, une petite étiquette en haut à gauche (« Cas client », « 01/05 »), une flèche ↘, et en bas une ligne minuscule (le site ou « Talent management »). Très petits, en gris clair.
+- **Les panneaux de verre** : un cadre aux coins arrondis, semi transparent et flou (verre dépoli), posé sur la photo, avec le titre, une ligne de texte et un petit bouton en forme de pilule (« Voir le cas ↗ »). Un seul par visuel.
+- **L'orbe** : sur fond uni, un grand rond bordeaux aux bords fondus, un mot espacé en lettres fines au centre (« T A L E N T »). C'est la version fixe des orbes des vidéos.
+- **Les petits schémas** : des points reliés par des lignes fines sur une photo, avec des étiquettes en pilule (« Brief », « Tournage », « Facture »), ou un cercle découpé en parts (« Les 5 piliers d'une collab »). Pour expliquer une méthode en une image.
+- **Une série qui se tient** : sur la grille du compte, les visuels d'une même série gardent la même teinte, les mêmes coins et la même place pour le texte. On alterne photo pleine, orbe sur fond uni, et panneau de verre.
+
+Les couleurs restent celles de la charte : là où les références mettent de l'orange, du bleu ou du violet, TTP met le bordeaux, l'encre et le blanc (un fond clair crème #F4EFEA est permis pour varier, avec le logo bordeaux).
+
 ## Ce qui fait IA, à éviter
 
 Marc trouve que ça fait « fait par une IA », donc jamais :
 - les lens flares, le bokeh, les reflets de lumière, les étincelles ;
-- un grand titre avec un halo ou une lueur autour ;
+- un grand titre avec un halo ou une lueur autour (le flou doux est pour l'orbe, jamais pour le texte) ;
 - les dégradés violets ou bleu néon, le texte en dégradé ;
-- les icônes 3D brillantes, les mains, les robots, les cerveaux lumineux ;
+- les icônes 3D brillantes, les mains et robots en images de synthèse, les cerveaux lumineux ;
 - les badges « Nouveau ✨ », les emoji en guise d'icônes ;
 - les photos de banque d'images (poignée de main, bureau vide).
 
