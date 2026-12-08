@@ -1,9 +1,9 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, teteCarte, citeCarte } from "../telegram.mjs";
+import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, teteCarte, citeCarte, estGroupe, clavierPourChat, send, envoyerFichiers } from "../telegram.mjs";
 
 describe("Alfred : messages Telegram", () => {
   it("échappe le MarkdownV2 hors et dans un bloc de code", () => {
@@ -847,5 +847,77 @@ describe("Alfred : rappels et délégations envoyés à l'app (lot 4)", () => {
       { genre: "delegation", quand: null, echeance: null, texte: "répondre aux demandes du site", envoi_autorise: false },
     ]);
     expect(etatRappels("", "")).toEqual([]);
+  });
+});
+
+describe("Boutons dans le groupe (BUTTON_TYPE_INVALID)", () => {
+  const lien = "https://app.ttpcreators.pro/?open=collabs";
+  const boutons = [[{ text: "Ouvrir dans l'app", web_app: { url: lien } }, { text: "Envoyer", callback_data: "oui Nova" }]];
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("reconnaît un groupe à son identifiant négatif", () => {
+    expect(estGroupe("-1001234567890")).toBe(true);
+    expect(estGroupe(-42)).toBe(true);
+    expect(estGroupe("123456")).toBe(false);
+    expect(estGroupe(undefined)).toBe(false);
+  });
+
+  it("dans un groupe, le bouton web_app devient un bouton url ; en privé il reste une Mini App", () => {
+    expect(clavierPourChat(boutons, "-1001234567890")).toEqual([[{ text: "Ouvrir dans l'app", url: lien }, { text: "Envoyer", callback_data: "oui Nova" }]]);
+    expect(clavierPourChat(boutons, "123456")).toEqual(boutons);
+    expect(clavierPourChat(null, "-1")).toBeNull();
+  });
+
+  it("si Telegram refuse le clavier, le message repart sans boutons au lieu d'être perdu", async () => {
+    const corps: Record<string, unknown>[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: { body: string }) => {
+      const b = JSON.parse(init.body);
+      corps.push(b);
+      const ok = !b.reply_markup;
+      return { json: async () => (ok ? { ok: true, result: { message_id: 7 } } : { ok: false, description: "Bad Request: BUTTON_TYPE_INVALID" }) };
+    }));
+    const id = await send("jeton", "123456", { text: "<b>Point</b>", html: true, plain: "Point", boutons });
+    expect(id).toBe(7);
+    expect(corps[0].reply_markup).toBeTruthy();
+    expect(corps.at(-1)?.reply_markup).toBeUndefined();
+    expect(corps.at(-1)?.text).toBe("<b>Point</b>");
+  });
+
+  it("dans le groupe, le premier envoi porte déjà un bouton url", async () => {
+    const corps: { reply_markup?: { inline_keyboard: { web_app?: unknown; url?: string }[][] } }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: { body: string }) => {
+      corps.push(JSON.parse(init.body));
+      return { json: async () => ({ ok: true, result: { message_id: 9 } }) };
+    }));
+    await send("jeton", "-1001234567890", { text: "Point", plain: "Point", boutons });
+    expect(corps).toHaveLength(1);
+    expect(corps[0].reply_markup?.inline_keyboard[0][0]).toEqual({ text: "Ouvrir dans l'app", url: lien });
+  });
+});
+
+describe("Un fichier en échec ne bloque pas les suivants", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("le 02 part même si Telegram refuse le 01 ; le 01 est mis de côté au fil de l'eau", async () => {
+    const here = mkdtempSync(join(tmpdir(), "alfred-echec-"));
+    mkdirSync(join(here, "etat"), { recursive: true });
+    const dir = join(here, "etat/envoi");
+    mkdirSync(dir);
+    writeFileSync(join(dir, "01-resume.txt"), "REFUSE");
+    writeFileSync(join(dir, "02-resume.txt"), "Rien d'urgent.");
+    const fil = join(here, "etat/conversation.md");
+    writeFileSync(fil, "");
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: { body: string }) => {
+      const b = JSON.parse(init.body);
+      const refuse = String(b.text).includes("REFUSE");
+      return { json: async () => (refuse ? { ok: false, description: "Bad Request: chat not found" } : { ok: true, result: { message_id: 3 } }) };
+    }));
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const n = await envoyerFichiers({ token: "jeton", chatId: "123", here, dir, names: ["01-resume.txt", "02-resume.txt"], fil, supprimer: true });
+    err.mockRestore();
+    expect(n).toBe(1);
+    expect(readFileSync(fil, "utf8")).toContain("Rien d'urgent.");
+    expect(readFileSync(fil, "utf8")).toContain("échec de l'envoi de 01-resume.txt");
+    expect(readFileSync(join(dir, ".echec-01-resume.txt"), "utf8")).toBe("REFUSE");
+    rmSync(here, { recursive: true, force: true });
   });
 });

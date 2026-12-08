@@ -34,7 +34,7 @@
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { homedir, tmpdir } from "node:os";
-import { appendFileSync, closeSync, copyFileSync, createReadStream, createWriteStream, openSync, readSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, copyFileSync, createReadStream, createWriteStream, openSync, readSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { dirname, join, resolve, sep } from "node:path";
@@ -220,6 +220,18 @@ export function enHtml(text) {
 /** Les liens vers TTP Suite s'ouvrent dans Telegram (Mini App, choix de Marc le 2026-11-11) ; les autres dans le navigateur. */
 export const estApp = (url) => /^https:\/\/app\.ttpcreators\.pro(\/|$|\?)/.test(String(url));
 export const boutonsLiens = (liens) => liens.map((l) => (estApp(l.url) ? { text: l.text, web_app: { url: l.url } } : { text: l.text, url: l.url }));
+
+/** Un groupe Telegram a un identifiant négatif (ALFRED_GROUPE_ID) ; Marc en privé, positif. */
+export const estGroupe = (chatId) => String(chatId ?? "").trim().startsWith("-");
+
+/**
+ * Telegram n'accepte les boutons web_app (Mini App) qu'en discussion privée : dans un groupe, il
+ * refuse tout le message (BUTTON_TYPE_INVALID). Là, le lien devient un bouton url classique.
+ */
+export const clavierPourChat = (boutons, chatId) =>
+  !Array.isArray(boutons) || !estGroupe(chatId)
+    ? boutons
+    : boutons.map((ligne) => ligne.map(({ web_app, ...b }) => (web_app ? { ...b, url: web_app.url } : b)));
 
 /**
  * Un mail à valider (…-mail.txt) : titre en gras, le texte du mail en citation repliable,
@@ -1461,7 +1473,7 @@ function vivant(pid) {
 /** Envoie ces fichiers du dossier à Marc, dans l'ordre. Le tout premier message du passage cite le
  * dernier message de Marc ; le fichier caché `.deja-cite` du dossier retient que c'est fait.
  * `supprimer` : chaque fichier envoyé est retiré du dossier (envoi au fil de l'eau). */
-async function envoyerFichiers({ token, chatId, here, dir, names, fil, supprimer = false }) {
+export async function envoyerFichiers({ token, chatId, here, dir, names, fil, supprimer = false }) {
   const marque = join(dir, ".deja-cite");
   const fichierIds = join(here, fichierRecuIds(process.env.ALFRED_RECU_IDS));
   const ids = existsSync(fichierIds) ? readFileSync(fichierIds, "utf8").split("\n").map(Number).filter(Boolean) : [];
@@ -1525,70 +1537,85 @@ async function envoyerFichiers({ token, chatId, here, dir, names, fil, supprimer
     // « Sujet : … » (ligne retirée du message) : le message répond au précédent du même dossier.
     // Un « -audio.txt » : le point à écouter, lu par la voix de l'iMac (lot F, 1er décembre 2026).
     // Sans voix ou sans conversion, le texte part comme un message normal.
-    if (name.endsWith("-audio.txt")) {
-      const parle = readFileSync(chemin, "utf8");
-      const audio = await enAudio(parle, name);
-      try {
-        if (audio) {
-          await sendAudio(token, chatId, audio, `Point du ${new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}`);
-          appendFileSync(fil, `\n### ${stamp()} · Alfred\n(audio envoyé : ${name})\n`);
-          n++;
-          if (supprimer) rmSync(chemin, { force: true });
-          continue;
+    // Un fichier refusé (Telegram, PDF, contrat) ne bloque jamais les suivants : il est noté au fil
+    // et mis de côté (.echec-…) pour ne pas être renvoyé en boucle au fil de l'eau.
+    try {
+      if (name.endsWith("-audio.txt")) {
+        const parle = readFileSync(chemin, "utf8");
+        const audio = await enAudio(parle, name);
+        try {
+          if (audio) {
+            await sendAudio(token, chatId, audio, `Point du ${new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}`);
+            appendFileSync(fil, `\n### ${stamp()} · Alfred\n(audio envoyé : ${name})\n`);
+            n++;
+            if (supprimer) rmSync(chemin, { force: true });
+            continue;
+          }
+        } catch (e) {
+          console.error(`${new Date().toISOString()} ${name} : ${e.message}`);
+        } finally {
+          if (audio) rmSync(audio, { force: true });
         }
-      } catch (e) {
-        console.error(`${new Date().toISOString()} ${name} : ${e.message}`);
-      } finally {
-        if (audio) rmSync(audio, { force: true });
       }
-    }
-    const { sujet, texte: brut } = name.endsWith(".txt") ? extraireSujet(readFileSync(chemin, "utf8")) : { sujet: null, texte: "" };
-    const cle = sujet ? cleSujet(sujet) : "";
-    let garde = waActif ? aEnvoyerWhatsApp(name, brut) : null;
-    // Ton trop familier (règle de Marc, 1er décembre 2026) : pas de bouton Envoyer, et Marc voit pourquoi.
-    const tonFaux = garde ? tonFamilier(garde) : null;
-    if (tonFaux) garde = null;
-    let waEnvoi = null;
-    if (garde) {
-      waEnvoi = Math.random().toString(36).slice(2, 10).padEnd(8, "0");
-      mkdirSync(join(here, "etat/whatsapp-a-envoyer"), { recursive: true });
-      writeFileSync(join(here, "etat/whatsapp-a-envoyer", `${waEnvoi}.txt`), garde);
-    }
-    const messages = name.endsWith(".txt")
-      ? messagesFor(name, tonFaux ? `${brut.trimEnd()}\n\n*Pas de bouton Envoyer : ton trop familier (${tonFaux}). Demande à Alfred de le réécrire.*` : brut, { waEnvoi, lot: lot && name === plan.dernier ? lot : null })
-      : name.endsWith(".contrat.json")
-        ? await contratDepuisJson(chemin, name)
-        : name.endsWith(".rapport.json")
-          ? await rapportDepuisJson(chemin, name)
-          : [{ file: chemin, name }];
-    for (const m of messages) {
-      if (m.file) {
-        // Un document HTML part en PDF quand Chrome est là (plus simple à ouvrir et à transférer).
-        const pdf = /\.html?$/i.test(m.name) ? await enPdf(m.file) : null;
-        if (pdf) {
-          m.file = pdf;
-          m.name = m.name.replace(/\.html?$/i, ".pdf");
-        }
-        await sendDocument(token, chatId, m.file, nomAffiche(m.name), sousCarte ?? replyTo);
-        appendFileSync(fil, `\n### ${stamp()} · Alfred\n(document envoyé : ${nomAffiche(m.name)})\n`);
-        // Contrat fabriqué ici : son HTML et son PDF ne restent pas dans le dossier d'envoi.
-        if (m.temporaire) for (const f of [m.temporaire, m.file]) rmSync(f, { force: true });
-      } else {
-        const silence = !doitSonner({ texte: String(m.plain ?? m.text), nom: name, mode, premier: n === 0, sonner });
-        const cite = sousCarte ?? replyTo ?? (cle && sujets[cle]?.id) ?? null;
-        const id = await send(token, chatId, m, cite, { silence });
-        if (cle && id) sujets[cle] = { id, at: Date.now() };
-        // Le lot ne liste que les textes réellement affichés à Marc (exigence E1).
-        if (lot && waEnvoi && id) {
-          textesLot.push({ id: waEnvoi, message_id: id, clavier: m.boutons ?? null });
-          ecrireLot();
-        }
-        appendFileSync(fil, `\n### ${stamp()} · Alfred\n${m.plain ?? m.text}\n`);
+      const { sujet, texte: brut } = name.endsWith(".txt") ? extraireSujet(readFileSync(chemin, "utf8")) : { sujet: null, texte: "" };
+      const cle = sujet ? cleSujet(sujet) : "";
+      let garde = waActif ? aEnvoyerWhatsApp(name, brut) : null;
+      // Ton trop familier (règle de Marc, 1er décembre 2026) : pas de bouton Envoyer, et Marc voit pourquoi.
+      const tonFaux = garde ? tonFamilier(garde) : null;
+      if (tonFaux) garde = null;
+      let waEnvoi = null;
+      if (garde) {
+        waEnvoi = Math.random().toString(36).slice(2, 10).padEnd(8, "0");
+        mkdirSync(join(here, "etat/whatsapp-a-envoyer"), { recursive: true });
+        writeFileSync(join(here, "etat/whatsapp-a-envoyer", `${waEnvoi}.txt`), garde);
       }
-      // Le marqueur dit aussi à alfred.sh que Marc a déjà reçu quelque chose (même sans message à citer).
-      if (!existsSync(marque)) writeFileSync(marque, "");
-      replyTo = null;
-      n++;
+      const messages = name.endsWith(".txt")
+        ? messagesFor(name, tonFaux ? `${brut.trimEnd()}\n\n*Pas de bouton Envoyer : ton trop familier (${tonFaux}). Demande à Alfred de le réécrire.*` : brut, { waEnvoi, lot: lot && name === plan.dernier ? lot : null })
+        : name.endsWith(".contrat.json")
+          ? await contratDepuisJson(chemin, name)
+          : name.endsWith(".rapport.json")
+            ? await rapportDepuisJson(chemin, name)
+            : [{ file: chemin, name }];
+      for (const m of messages) {
+        if (m.file) {
+          // Un document HTML part en PDF quand Chrome est là (plus simple à ouvrir et à transférer).
+          const pdf = /\.html?$/i.test(m.name) ? await enPdf(m.file) : null;
+          if (pdf) {
+            m.file = pdf;
+            m.name = m.name.replace(/\.html?$/i, ".pdf");
+          }
+          await sendDocument(token, chatId, m.file, nomAffiche(m.name), sousCarte ?? replyTo);
+          appendFileSync(fil, `\n### ${stamp()} · Alfred\n(document envoyé : ${nomAffiche(m.name)})\n`);
+          // Contrat fabriqué ici : son HTML et son PDF ne restent pas dans le dossier d'envoi.
+          if (m.temporaire) for (const f of [m.temporaire, m.file]) rmSync(f, { force: true });
+        } else {
+          const silence = !doitSonner({ texte: String(m.plain ?? m.text), nom: name, mode, premier: n === 0, sonner });
+          const cite = sousCarte ?? replyTo ?? (cle && sujets[cle]?.id) ?? null;
+          const id = await send(token, chatId, m, cite, { silence });
+          if (cle && id) sujets[cle] = { id, at: Date.now() };
+          // Le lot ne liste que les textes réellement affichés à Marc (exigence E1).
+          if (lot && waEnvoi && id) {
+            textesLot.push({ id: waEnvoi, message_id: id, clavier: m.boutons ?? null });
+            ecrireLot();
+          }
+          appendFileSync(fil, `\n### ${stamp()} · Alfred\n${m.plain ?? m.text}\n`);
+        }
+        // Le marqueur dit aussi à alfred.sh que Marc a déjà reçu quelque chose (même sans message à citer).
+        if (!existsSync(marque)) writeFileSync(marque, "");
+        replyTo = null;
+        n++;
+      }
+    } catch (e) {
+      console.error(`${new Date().toISOString()} ${name} : ${e.message}`);
+      appendFileSync(fil, `\n### ${stamp()} · Alfred\n(échec de l'envoi de ${name} : ${e.message})\n`);
+      if (supprimer) {
+        try {
+          renameSync(chemin, join(dir, `.echec-${name}`));
+        } catch {
+          rmSync(chemin, { force: true });
+        }
+      }
+      continue;
     }
     if (supprimer) rmSync(chemin, { force: true });
   }
@@ -1644,33 +1671,47 @@ async function sendDocument(token, chatId, path, name, replyTo = null) {
   if (!res.ok) throw new Error(`Telegram a refusé le document ${name} : ${res.description ?? "erreur inconnue"}`);
 }
 
-async function send(token, chatId, msg, replyTo = null, { silence = false } = {}) {
+export async function send(token, chatId, msg, replyTo = null, { silence = false } = {}) {
   const cite = replyTo ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {};
-  const clavier = msg.boutons ? { reply_markup: { inline_keyboard: msg.boutons } } : {};
+  const boutons = clavierPourChat(msg.boutons, chatId);
+  const clavier = boutons ? { reply_markup: { inline_keyboard: boutons } } : {};
   const muet = silence ? { disable_notification: true } : {};
-  const call = (body) => api(token, "sendMessage", { chat_id: chatId, disable_web_page_preview: true, ...cite, ...clavier, ...muet, ...body });
+  const call = (body, avecClavier = true) => api(token, "sendMessage", { chat_id: chatId, disable_web_page_preview: true, ...cite, ...(avecClavier ? clavier : {}), ...muet, ...body });
   const mode = msg.md ? "MarkdownV2" : msg.html ? "HTML" : null;
-  let res = await call(mode ? { text: msg.text, parse_mode: mode } : { text: msg.text });
+  const mis = mode ? { text: msg.text, parse_mode: mode } : { text: msg.text };
+  let res = await call(mis);
   // Mise en forme refusée : on renvoie le même texte, sans mise en forme.
   if (!res.ok && mode) res = await call({ text: msg.plain });
+  // Clavier refusé (bouton invalide) : le message part sans ses boutons plutôt que d'être perdu.
+  if (!res.ok && boutons) {
+    console.error(`${new Date().toISOString()} boutons refusés (${res.description ?? "erreur inconnue"}) : message renvoyé sans boutons`);
+    res = await call(mis, false);
+    if (!res.ok && mode) res = await call({ text: msg.plain }, false);
+  }
   if (!res.ok) throw new Error(`Telegram a refusé le message : ${res.description ?? "erreur inconnue"}`);
   return res.result?.message_id ?? null;
 }
 
 /** Une photo avec sa légende (carte d'un créateur, graphique) : par adresse, ou fichier du Mac. */
 async function sendPhoto(token, chatId, photo, { caption = "", boutons = null, silence = false, replyTo = null } = {}) {
-  const form = new FormData();
-  form.append("chat_id", String(chatId));
-  if (caption) {
-    form.append("caption", caption.slice(0, 1024));
-    form.append("parse_mode", "HTML");
-  }
-  if (boutons) form.append("reply_markup", JSON.stringify({ inline_keyboard: boutons }));
-  if (silence) form.append("disable_notification", "true");
-  if (replyTo) form.append("reply_parameters", JSON.stringify({ message_id: replyTo, allow_sending_without_reply: true }));
-  if (/^https:\/\//.test(photo)) form.append("photo", photo);
-  else form.append("photo", new Blob([readFileSync(photo)]), "image.png");
-  const res = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, { method: "POST", body: form }).then((r) => r.json());
+  const clavier = clavierPourChat(boutons, chatId);
+  const poster = (avecClavier) => {
+    const form = new FormData();
+    form.append("chat_id", String(chatId));
+    if (caption) {
+      form.append("caption", caption.slice(0, 1024));
+      form.append("parse_mode", "HTML");
+    }
+    if (clavier && avecClavier) form.append("reply_markup", JSON.stringify({ inline_keyboard: clavier }));
+    if (silence) form.append("disable_notification", "true");
+    if (replyTo) form.append("reply_parameters", JSON.stringify({ message_id: replyTo, allow_sending_without_reply: true }));
+    if (/^https:\/\//.test(photo)) form.append("photo", photo);
+    else form.append("photo", new Blob([readFileSync(photo)]), "image.png");
+    return fetch(`https://api.telegram.org/bot${token}/sendPhoto`, { method: "POST", body: form }).then((r) => r.json());
+  };
+  let res = await poster(true);
+  // Clavier refusé : la photo part sans ses boutons.
+  if (!res.ok && clavier) res = await poster(false);
   if (!res.ok) throw new Error(`Telegram a refusé la photo : ${res.description ?? "erreur inconnue"}`);
   return res.result?.message_id ?? null;
 }
@@ -1703,7 +1744,7 @@ async function epingler(token, chatId, here, msg) {
     avant = {};
   }
   if (avant.id && avant.jour === jour) {
-    const res = await api(token, "editMessageText", { chat_id: chatId, message_id: avant.id, text: msg.text, parse_mode: "HTML", disable_web_page_preview: true, ...(msg.boutons ? { reply_markup: { inline_keyboard: msg.boutons } } : {}) });
+    const res = await api(token, "editMessageText", { chat_id: chatId, message_id: avant.id, text: msg.text, parse_mode: "HTML", disable_web_page_preview: true, ...(msg.boutons ? { reply_markup: { inline_keyboard: clavierPourChat(msg.boutons, chatId) } } : {}) });
     if (res.ok || /not modified/i.test(res.description ?? "")) return avant.id;
   }
   const id = await send(token, chatId, msg, null, { silence: true });
@@ -2140,7 +2181,7 @@ async function main() {
       }
     }
     const clavierDe = (t, inline_keyboard) =>
-      t.chat && t.message ? api(token, "editMessageReplyMarkup", { chat_id: t.chat, message_id: t.message, reply_markup: { inline_keyboard } }).catch(() => {}) : null;
+      t.chat && t.message ? api(token, "editMessageReplyMarkup", { chat_id: t.chat, message_id: t.message, reply_markup: { inline_keyboard: clavierPourChat(inline_keyboard, t.chat) } }).catch(() => {}) : null;
     const repondre = (t, text) => api(token, "answerCallbackQuery", { callback_query_id: t.id, text }).catch(() => {});
     const kept = [];
     for (const m of recus) {
