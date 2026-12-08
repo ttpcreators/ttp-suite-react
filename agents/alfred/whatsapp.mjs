@@ -28,6 +28,8 @@
 //   node whatsapp.mjs envoyer-lot <lot>           envoie chaque texte du lot etat/whatsapp-lots/<lot>.json
 //                                                 (bouton « Tout envoyer »), un par un, avec les mêmes contrôles ;
 //                                                 un refus n'arrête pas les autres, une ligne « Pas parti » par refus
+//   node whatsapp.mjs pont                        état du pont WhatsApp de l'iMac ; s'il ne répond pas,
+//                                                 le relance (launchd) et dit s'il faut refaire le QR code
 //   node whatsapp.mjs autoriser "<id WhatsApp>" "<Nom (créateur, marque, équipe)>"
 //                                                 ajoute une discussion pro à la liste (après le « oui » de Marc)
 // L'envoi passe par le pont WhatsApp de l'iMac (installer-whatsapp.sh, appareil lié, écoute
@@ -773,10 +775,89 @@ function autoriser(jid, nom) {
   console.log(`Ajouté à la liste : ${l}`);
 }
 
+/**
+ * Ce que dit la fin du journal du pont (pont.log) : la dernière nouvelle l'emporte. « deconnecte » :
+ * WhatsApp a délié l'iMac ou le pont réclame un QR code (seul Marc, devant l'iMac, peut le scanner).
+ */
+export function lirePontLog(texte) {
+  let etat = "inconnu";
+  for (const l of String(texte ?? "").split("\n")) {
+    if (/logged out|log out|scan (this|the) qr|qr code|device removed|unpaired|401/i.test(l)) etat = "deconnecte";
+    else if (/connected to whatsapp|successfully (authenticated|connected)/i.test(l)) etat = "connecte";
+  }
+  return etat;
+}
+
+const NOM_PONT = "com.ttp.alfred.whatsapp";
+const LOG_PONT = join(homedir(), "Code/TTPAlfred-whatsapp/pont.log");
+
+/** Le pont répond-il ? Toute réponse HTTP (même un refus) veut dire qu'il tourne. */
+async function pontRepond() {
+  try {
+    await fetch(`${PONT}/api/send`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", signal: AbortSignal.timeout(5000) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * node whatsapp.mjs pont : l'état du pont, à distance (demande de Marc, 8 décembre 2026 : « je ne
+ * suis pas à côté de l'iMac »). Ne répond pas : relancé par launchd, puis revérifié. Écrit un
+ * résumé court pour Marc, sans numéro ni texte de message.
+ */
+async function pont() {
+  const finLog = () => {
+    try {
+      return readFileSync(LOG_PONT, "utf8").split("\n").slice(-200).join("\n");
+    } catch {
+      return "";
+    }
+  };
+  const lignes = [];
+  let repond = await pontRepond();
+  if (!repond) {
+    try {
+      execFileSync("launchctl", ["kickstart", "-k", `gui/${process.getuid()}/${NOM_PONT}`], { stdio: "ignore", timeout: 15_000 });
+      lignes.push("Le pont ne répondait pas : relancé.");
+    } catch {
+      lignes.push("Le pont ne répondait pas et n'est pas chargé dans launchd : il faut relancer installer-whatsapp.sh sur l'iMac.");
+    }
+    for (let i = 0; i < 6 && !repond; i++) {
+      await new Promise((r) => setTimeout(r, 5000));
+      repond = await pontRepond();
+    }
+  }
+  const etat = lirePontLog(finLog());
+  lignes.push(repond ? "Pont : il répond." : "Pont : il ne répond toujours pas.");
+  if (etat === "deconnecte") lignes.push("WhatsApp a délié l'iMac : Marc doit refaire le QR code devant l'iMac (zsh installer-whatsapp.sh --qr).");
+  else if (etat === "connecte") lignes.push("WhatsApp : connecté.");
+  else lignes.push("WhatsApp : état inconnu (rien de clair dans pont.log).");
+  const reglage = (() => {
+    try {
+      return /^ALFRED_WA_ENVOI=1\s*$/m.test(readFileSync("config.env", "utf8"));
+    } catch {
+      return false;
+    }
+  })();
+  lignes.push(reglage ? "Bouton « Envoyer sur WhatsApp » : activé." : "Bouton « Envoyer sur WhatsApp » : désactivé (ALFRED_WA_ENVOI absent de config.env), seul « Envoyer depuis WhatsApp » apparaît.");
+  const compte = (d) => {
+    try {
+      return execFileSync("ls", [d], { encoding: "utf8" }).split("\n").filter(Boolean).length;
+    } catch {
+      return 0;
+    }
+  };
+  lignes.push(`Textes en attente : ${compte(A_ENVOYER)} · touchés « Envoyer » pas encore partis : ${compte(OUI)}.`);
+  console.log(lignes.join("\n"));
+  if (!repond || etat === "deconnecte") process.exitCode = 2;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [mode, ...args] = process.argv.slice(2);
   try {
-    if (mode === "envoyer") await envoyer(args[0]);
+    if (mode === "pont") await pont();
+    else if (mode === "envoyer") await envoyer(args[0]);
     else if (mode === "envoyer-lot") await envoyerLotCmd(args[0]);
     else if (mode === "autoriser") autoriser(args[0], args.slice(1).join(" "));
     else main();
