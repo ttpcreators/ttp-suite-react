@@ -361,7 +361,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
       )}
 
       {staleCount > 0 && (
-        <div className="mb-4 flex items-center gap-2.5 rounded-[18px] bg-surface px-5 py-3.5 text-[13px] text-muted-foreground">
+        <div className="mb-4 flex items-center gap-2.5 rounded-[18px] bg-surface px-5 py-3.5 text-[13px] text-muted-foreground max-md:hidden">
           <RefreshCw className="h-4 w-4 shrink-0" />
           <span>
             <span className="font-semibold text-foreground">{staleCount} créateur{staleCount > 1 ? "s" : ""}</span>{" "}
@@ -442,8 +442,9 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
             <span />
           </div>
 
-          {/* Un créateur = une carte, avec un léger espace entre chaque. */}
-          <div className="flex flex-col gap-2">
+          {/* Ordinateur : un créateur = une carte. Téléphone (déc. 2026) : une seule carte blanche,
+              lignes séparées par un filet, sans pastilles ni boutons qui écrasent le nom. */}
+          <div className="flex flex-col max-md:divide-y max-md:divide-border max-md:overflow-hidden max-md:rounded-[22px] max-md:bg-surface md:gap-2">
           {filtered.map((c) => {
             const label = STATUS_LABEL[c.status] ?? "ACTIF";
             const dot = statusDot(c.status);
@@ -452,7 +453,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
                 key={c.id}
                 onClick={() => onOpen?.(c.name)}
                 className={cn(
-                  "cursor-pointer rounded-2xl bg-surface px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.05)] ring-1 ring-border/70 transition-[background-color,box-shadow] hover:bg-rowhover hover:shadow-[0_6px_18px_-10px_rgba(15,23,42,0.22)] sm:px-5 dark:bg-white/[0.04]",
+                  "cursor-pointer px-4 py-3 transition-[background-color,box-shadow] hover:bg-rowhover md:rounded-2xl md:bg-surface md:px-5 md:shadow-[0_1px_2px_rgba(15,23,42,0.05)] md:ring-1 md:ring-border/70 md:hover:shadow-[0_6px_18px_-10px_rgba(15,23,42,0.22)] md:dark:bg-white/[0.04]",
                   "flex items-center gap-3 md:grid",
                   cols,
                 )}
@@ -465,11 +466,13 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
                     className="h-10 w-10 shrink-0 rounded-xl"
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[13px] font-semibold text-foreground">
-                      {infosEvents(activity.events, c.name, c.id).length > 0 && <NewDot label="Infos modifiées par le créateur" className="mr-1.5 align-middle" />}
-                      {titleCase(c.name)}
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      {infosEvents(activity.events, c.name, c.id).length > 0 && <NewDot label="Infos modifiées par le créateur" className="shrink-0" />}
+                      <span className="truncate text-[15px] font-semibold text-foreground md:text-[13px]">{titleCase(c.name)}</span>
+                      {/* Téléphone : le statut en petit point à côté du nom */}
+                      <span className={cn("h-2 w-2 shrink-0 rounded-full md:hidden", dot)} title={titleCase(label.toLowerCase())} />
                     </div>
-                    <div className="truncate text-xs text-faint">
+                    <div className="truncate text-[13px] text-muted-foreground md:text-xs md:text-faint">
                       {c.handle}
                       {c.niche && <span className="md:hidden"> · {c.niche}</span>}
                       {(() => {
@@ -484,6 +487,13 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
                         );
                       })()}
                     </div>
+                    {/* Téléphone : ce qui reste à faire, en texte orange (les boutons restent dans la fiche et le menu ⋯). */}
+                    {c.status !== "inactif" && (igARelancer(c) || c.statsMonth !== NOW_MONTH) && (
+                      <div className={cn("truncate text-[12px] font-medium md:hidden", TONE_TEXT.wait)}>
+                        {/* Une seule chose, la plus importante : la ligne reste lisible en entier. */}
+                        {igARelancer(c) ? (c.igEtat === "a_reconnecter" ? "Instagram à reconnecter" : "Instagram à connecter") : `Chiffres de ${MONTH_LABEL} à saisir`}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -503,8 +513,13 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
                   {founder ? (caOf(c.name) ? formatEuro(caOf(c.name)) : "—") : ""}
                 </span>
 
-                {/* Bloc droit mobile : à jour + statut (point de couleur) */}
-                <div className="flex shrink-0 items-center gap-2 md:contents">
+                {/* Téléphone : les abonnés à droite, en chiffre fin */}
+                <span className="shrink-0 text-[17px] font-light tabular-nums text-foreground md:hidden">
+                  {followersOf(c) > 0 ? fmtCompact(followersOf(c)) : c.followers}
+                </span>
+
+                {/* Ordinateur : relance Instagram, « à jour » et statut */}
+                <div className="hidden shrink-0 items-center gap-2 md:contents">
                   <div className="flex items-center justify-end gap-2 md:col-start-6">
                     {/* Instagram pas connecté : pastille, et « Copier la relance » pour un fondateur,
                         seulement quand le bouton est ouvert côté créateur (FEATURES.connect.instagram,
@@ -572,6 +587,14 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
                   })()}
                   <ActionMenu
                     items={[
+                      ...(c.status !== "inactif"
+                        ? [{
+                            key: "stats",
+                            label: c.statsMonth === NOW_MONTH ? "Annuler « à jour »" : "Marquer à jour",
+                            icon: c.statsMonth === NOW_MONTH ? Check : RefreshCw,
+                            onClick: () => markUpToDate(c, c.statsMonth !== NOW_MONTH),
+                          }]
+                        : []),
                       {
                         key: "delete",
                         label: "Supprimer",
