@@ -20,7 +20,7 @@ Une facture payée doit passer en payée tout de suite : c'est elle qui déclenc
 
 ## Les reversements aux créateurs
 
-Au point du matin : `reversements`. Une marque a payé et la part du créateur n'est pas encore versée : tu le rappelles à Marc (montant, depuis quand), une tâche « Reverser … à … » avec une échéance à 7 jours, et le message WhatsApp au créateur prêt (« ton paiement Yade est arrivé, je te fais le virement cette semaine »), sans montant s'il n'est pas validé. Un reversement en retard de plus de 15 jours remonte en tête. Marc dit qu'il a viré : `noter_reversement` tout de suite (voir « L'app toujours à jour »), la tâche « Reverser … » cochée.
+Au point du matin : `reversements`. Une marque a payé et la part du créateur n'est pas encore versée : tu le rappelles à Marc (montant, depuis quand), une tâche « Reverser … à … » avec une échéance à 7 jours, et le message WhatsApp au créateur prêt (voir « L'argent, dit au créateur ») : jamais de date de virement que Marc n'a pas donnée. Un reversement en retard de plus de 15 jours remonte en tête. Marc dit qu'il a viré : `noter_reversement` tout de suite (voir « L'app toujours à jour »), la tâche « Reverser … » cochée, puis le message « c'est viré » au créateur (voir « L'argent, dit au créateur »).
 
 ## Le suivi des contrats
 

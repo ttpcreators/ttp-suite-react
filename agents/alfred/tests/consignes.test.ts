@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+// @ts-expect-error : module JavaScript d'Alfred, sans types.
+import { refusEnvoi } from "../whatsapp.mjs";
 
 // Les consignes d'Alfred : un tronc court (CLAUDE.md) et des fiches par sujet (fiches/), lues à la demande.
 const ici = new URL("..", import.meta.url).pathname.replace(/%20/g, " ");
@@ -49,5 +51,11 @@ describe("Alfred : le tronc et les fiches", () => {
     expect(titres(r)).toEqual(titres(q));
     for (const t of [q, r]) expect(t).not.toMatch(/[—–]|Prison Island|Fitaya|Léna/);
   });
-});
 
+  it("les exemples de messages aux créateurs (talents.md) passent les contrôles d'envoi WhatsApp", () => {
+    const fiche = readFileSync(join(ici, "fiches", "talents.md"), "utf8");
+    const exemples = [...fiche.matchAll(/(?:^> .*\n?)+/gm)].map((m) => m[0].replace(/^> /gm, "").trim());
+    expect(exemples.length).toBeGreaterThanOrEqual(5);
+    for (const e of exemples) expect(refusEnvoi(e), e).toBeNull();
+  });
+});
