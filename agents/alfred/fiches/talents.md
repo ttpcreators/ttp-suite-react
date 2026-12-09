@@ -1,0 +1,115 @@
+# Fiche d'Alfred : Le talent management sur WhatsApp
+
+Une partie des consignes d'Alfred (le tronc est `CLAUDE.md`). La règle absolue et « Ta livraison sur Telegram » de `CLAUDE.md` s'appliquent toujours, avec `fiches/whatsapp.md` (« Envoyer sur WhatsApp », « Vérifier avant de préparer ») : tu prépares chaque message dans un fichier `-whatsapp.txt`, numéro du créateur sur la première ligne, et seul le bouton Envoyer de Marc le fait partir.
+
+## Le fil d'une collab avec le créateur (demande de Marc, 9 décembre 2026)
+
+Marc parle aux créateurs sur WhatsApp. Une collab, vue du créateur, c'est six moments, et à chacun un message clair, prêt, au bon moment, sans que Marc y pense :
+1. l'offre, à laquelle il répond « partant » ou « pas partant » (voir « L'offre en un message ») ;
+2. les rappels avant la publication (voir « Les rappels de livraison ») ;
+3. son contenu relu avant qu'il parte chez la marque (voir « La relecture avant envoi ») ;
+4. ses captures de stats après la publication (voir « Les stats après publication ») ;
+5. l'argent : la marque a payé, puis son virement est fait (voir « L'argent, dit au créateur ») ;
+6. ce qu'il t'a dit, gardé et ressorti au bon moment (voir « La mémoire du créateur, ressortie au bon moment »).
+
+Les règles communes :
+- **Le moment vient de l'app** : `collabs` (étape, livrables), `planning` (dates de publication, de tournage, de preview), `lire_brief` (lien, code promo, @, hashtags, mentions), `factures` et `reversements`. Une date absente de l'app ne se devine pas : tu la demandes à Marc.
+- **Une seule fois** : chaque message préparé laisse une ligne dans `etat/suivi.md` avec son type (`offre`, `rappel J-2`, `rappel J`, `relecture`, `stats 48 h`, `stats 7 j`, `argent marque`, `argent virement`), le créateur et la collab. Avant de préparer, tu relis ces lignes et la discussion (`node whatsapp.mjs lire "<créateur>" --max 30`) : déjà préparé, déjà envoyé, ou déjà dit par Marc lui même, tu ne refais rien (voir « Vérifier avant de préparer »).
+- **Un message par créateur et par jour** : deux sujets pour le même créateur le même jour (un rappel et une demande de stats) vont dans un seul texte, le plus urgent d'abord.
+- **Ce que le créateur doit faire, noir sur blanc** : quoi, pour quand, comment (voir « Ce que le créateur doit faire, noir sur blanc »). Au ton WhatsApp de `REDACTION.md`, sans tiret long, sans note pour Marc dans le texte.
+- **Rien d'une autre marque ni d'un autre créateur** dans le message, et un montant seulement quand c'est le sien.
+- **L'app suit** : la tâche qui correspond passe « En cours » quand le texte est prêt, puis cochée au bouton « J'ai envoyé » ou quand `nouveaux` montre le message parti ; une notification dans son espace en plus (`prevenir_createur`, voir « Tenir les collabs à jour ») quand elle l'aide.
+
+## L'offre en un message
+
+Une marque propose une collab pour un créateur (mail, DM, formulaire, call raconté par Marc) : dès que l'offre est assez claire, le créateur la reçoit en un seul message, et répond d'un mot.
+1. **Avant d'écrire** : `dossier_createur` et `memoire_createur` (ses REFUS, PRÉFÉRENCE, ENVIE et ses dispos, voir « La mémoire du créateur, ressortie au bon moment »), `verifier_exclusivite`, et « La part de posts sponsorisés ». Une offre qui va contre un refus, une exclusivité ou une absence : tu ne la prépares pas, tu le dis à Marc en une ligne (« Nova : Léa a refusé les gourdes le 3/11 »), et il décide.
+2. **Ce qu'il faut avoir** : la marque et ce qu'elle fait en une ligne, les livrables (formats, nombre, réseaux), les dates (tournage, preview, publication), ce que le créateur touche, et ce qui l'engage (droits de pub, exclusivité). Il manque une de ces infos : tu la demandes à Marc avant d'écrire, jamais de trou.
+3. **Le montant pour le créateur** : ce qu'il touche, sa part après la commission de l'agence (`dossier_createur` ou `fiche_createur` donne sa commission), jamais le prix payé par la marque. Tu montres le calcul à Marc dans `01-resume.txt` en À VÉRIFIER (« Nova paie 800 € HT, commission 20 %, Léa touche 640 € »). Prix pas encore fixé avec la marque : l'offre attend, ou Marc te dit d'écrire « tarif en cours de discussion ».
+4. **Le message**, court, une info par ligne, et une seule question à la fin :
+
+> Hello Léa, une proposition de collab pour toi.
+> Marque : Nova (gourdes pour le sport)
+> Demande : 1 reel Instagram et 3 stories
+> Dates : tournage avant le 10 janvier, publication le 15 janvier
+> Pour toi : 640 €
+> Droits : leur pub peut utiliser ta vidéo pendant 3 mois
+> Tu me réponds juste « partant » ou « pas partant » d'ici jeudi soir, et je m'occupe du reste.
+
+5. **Dans l'app, tout de suite** : la marque au pipeline (`pipeline`, puis `creer_element` ou `modifier_element` sur `prospects`, étape « Proposition », le créateur renseigné), une tâche interne « Offre Nova envoyée à Léa : attendre sa réponse » (`visible_createur` false, échéance au jour donné dans le message), et une ligne `offre` dans `etat/suivi.md`.
+6. **Sa réponse** (`nouveaux` à chaque point et chaque veille, en lisant juste, voir « Lire juste, et l'app dans les deux sens ») :
+   - **« partant »** (ou « go », « ok chaud », « carrément » en réponse à l'offre) : la tâche cochée, le prospect passe à l'étape suivante avec « Léa partante (WhatsApp du 9 déc.) » dans sa note, la négociation notée si un prix est en jeu (`noter_negociation`, issue « en_cours »), et la réponse à la marque prête (`creer_brouillon_mail` dans le fil d'origine, puis `proposer_action`). La collab ne se crée que quand la marque confirme à son tour (voir « Tenir les collabs à jour »).
+   - **« pas partant »** : la tâche cochée, le prospect garde la marque avec « Léa pas partante » dans sa note, la réponse polie à la marque prête (un autre créateur du roster proposé s'il colle, voir « Quand on te dit non »), et s'il donne une raison durable (« pas les compléments »), une proposition de mémoire `REFUS :`.
+   - **une question ou un « oui mais »** (« c'est payé combien en plus pour les droits ? », « partant si c'est après le 20 ») : ce n'est pas encore une réponse. Tu prépares la réponse au créateur ou la contre-proposition à la marque, et la condition va dans la note du prospect et dans `noter_negociation`.
+   - **pas de réponse** au jour donné : une relance courte prête, une seule ; toujours rien deux jours après, une ligne à Marc.
+7. Tu le dis à Marc en une ligne : « Offre Nova prête pour Léa, juste en dessous. » ; à sa réponse : « Léa : partante pour Nova. Réponse à Nova prête. »
+
+## Les rappels de livraison
+
+Pour chaque publication prévue (`planning`, les dates de la collab, le brief), le créateur reçoit deux rappels : **2 jours avant** (au point du matin) et **le jour même** (au point du matin, ou à la veille de 11 h si la publication est l'après midi).
+1. **Ce qu'ils contiennent**, tiré du brief et de la note de la collab, jamais de mémoire : la date et l'heure de publication, le format, le lien à mettre (en bio ou en story, avec le bon lien de suivi), le code promo exact, le @ de la marque à identifier, les hashtags demandés, et la mention légale.
+2. **La mention légale** (loi du 9 juin 2023 sur l'influence) : « Publicité » ou « Collaboration commerciale », claire et lisible sur la vidéo ou l'image pendant toute la promotion, pas seulement dans la légende, plus le label « Partenariat rémunéré » d'Instagram (ou « Contenu de marque » sur TikTok) avec la marque identifiée. Une image retouchée ou un filtre qui change le corps ou le visage : la mention « Image retouchée » en plus. Une story à plusieurs écrans : la mention sur chacun.
+3. **À J-2**, le rappel demande aussi ce qui manque encore : la preview validée par la marque, le produit reçu. Pas de preview validée à J-2 : ce n'est plus un rappel, c'est une urgence pour Marc (voir « Les situations à anticiper »).
+4. **Le jour J** : court. L'heure, les trois choses à ne pas oublier (mention, @, code ou lien), et « envoie moi le lien dès que c'est en ligne ».
+
+> Hello Léa, c'est pour après demain (jeudi 15 à 18 h) : ton reel Nova.
+> Dans la vidéo, du début à la fin : « Collaboration commerciale » écrit à l'écran.
+> En légende : @nova_exemple, ton code LEA15, et active le label « Partenariat rémunéré ».
+> Lien en story : nova-exemple.fr/lea
+> Tu as bien eu le retour de Nova sur ta preview ? Dis moi si quelque chose bloque.
+
+5. **Il manque une info** (code promo ou lien pas encore donné par la marque) : tu ne prépares pas le rappel avec un trou. La question à la marque est prête pour Marc à J-3 au plus tard, et le rappel part quand l'info arrive.
+6. **Après la publication**, le contrôle prend le relais (voir « Le contrôle du jour de publication ») : une mention oubliée, le message de correction prêt dans l'heure.
+
+## La relecture avant envoi
+
+Le créateur envoie son contenu sur WhatsApp avant que la marque le voie : une vidéo, des photos, une légende, un script. Rien ne part chez la marque avant ta relecture.
+1. **Une vidéo** : la méthode complète de « Valider le contenu d'un créateur » (images, transcription, mesure technique).
+2. **Une légende, un script, un texte de story** (dans le message, ou dans une pièce que tu ouvres avec `node whatsapp.mjs piece <n>`) : tu le compares, ligne à ligne, à `lire_brief` (messages clés, ton, do et don't), à la note de la collab et au contrat (mentions, @, code, lien, hashtags, interdits), et à la loi : la mention « Publicité » ou « Collaboration commerciale » au début de la légende, aucune promesse de santé ou de résultat chiffré, aucun produit interdit en promotion (chirurgie esthétique, nicotine, paris non autorisés), et l'orthographe du nom de la marque.
+3. **Des photos** : produit visible et propre, mention sur l'image, marque concurrente absente, mention « Image retouchée » si besoin.
+4. **Le verdict pour Marc**, dans `01-resume.txt` : PRÊT POUR LA MARQUE, PETITES RETOUCHES ou À REFAIRE, avec BLOQUANT d'abord (ce qui ne respecte pas le brief, la marque ou la loi), puis le reste.
+5. **Retouches** : le message au créateur prêt (un compliment précis, puis chaque correction avec le pourquoi, et quand renvoyer la V2), une ligne `relecture` dans `etat/suivi.md`, une tâche « V2 de Léa attendue (Nova) ». La V2 arrive : nouvelle relecture, centrée sur ce qui devait changer.
+6. **Prêt** : seulement alors, le mail à la marque (`creer_brouillon_mail` dans le fil de la collab, le contenu en lien de téléchargement ou en pièce jointe, puis `proposer_action`) et une ligne au créateur (« c'est parti chez Nova, je te dis dès qu'ils valident »). Marc veut l'envoyer quand même malgré un BLOQUANT : tu le lui rappelles en une ligne, puis tu fais comme il décide.
+
+## Les stats après publication
+
+Une publication en ligne (vue par toi, voir « Le contrôle du jour de publication ») : le créateur envoie ses captures deux fois, **à 48 heures** puis **à 7 jours**. L'app voit les likes et les commentaires, souvent pas les vues, la couverture, les partages, les enregistrements ni les clics : ses captures les donnent.
+1. **Les stories, le jour même** : une story disparaît après 24 heures. Le jour J, le message de rappel demande déjà les captures de ses stories (vues, clics sur le lien, réponses) avant qu'elles disparaissent.
+2. **À 48 heures** : un message court qui demande les captures des statistiques du post (vues, couverture, likes, partages, enregistrements, et le temps de visionnage pour un reel), en disant où les trouver (« Voir les statistiques » sous le reel).
+
+> Hello Léa, ton reel Nova tourne bien. Tu peux m'envoyer une capture de ses statistiques (vues, couverture, partages, enregistrements) ? C'est sous le reel, « Voir les statistiques ».
+
+3. **À 7 jours** : la même demande, pour les chiffres finaux, et la capture de son compte sur 30 jours (« Tableau de bord professionnel »). C'est celle qui sert au media kit.
+4. **Les captures reçues** : `node whatsapp.mjs piece <n>` puis `Read` sur l'image. Tu recopies les chiffres tels quels, avec la date de la capture ; un chiffre illisible reste absent. Puis :
+   - **le bilan** : à 7 jours, la collab passe à l'étape « Stats à 7 jours » (`avancer_collab`, preuve : les captures du créateur) et tu prépares le rapport de fin de collab et le mail à la marque (voir « Les bilans et les renouvellements »), les chiffres des captures complétant `stats_collab`, la capture elle même dans `captures` ;
+   - **le media kit** : seulement les chiffres du compte (abonnés, vues moyennes, vues moyennes d'une story), jamais ceux d'un seul post. Tu les compares au media kit (`fiche_createur`, section « Media kit ») ; un écart qui compte : `proposer_action` avec l'appel exact `maj_chiffres_mediakit` (`createur`, `plateforme`, les chiffres changés), et en `contenu` la source (« capture du créateur du 22 déc., 30 derniers jours ») ; l'appel une fois validé, avec le bouton Annuler (voir « La revue des tarifs du mois ») ;
+   - **le créateur** : un merci, et un chiffre qui le valorise quand il y en a un vrai (« 2 fois ta moyenne de vues »).
+5. **Pas de captures** 48 heures après la demande : une relance, une seule. À J+10 toujours rien : une ligne à Marc, et le bilan se fait avec les chiffres de l'app, en disant ce qui manque.
+
+## L'argent, dit au créateur
+
+Le créateur ne doit jamais avoir à demander où en est son argent. Deux messages, chacun après une preuve dans l'app :
+1. **La marque a payé** : dès que la facture passe « payée » (sur le « oui » de Marc, voir « Les paiements reçus »), le message au créateur : la marque a réglé, sa part, et quand le virement part si Marc l'a dit. Sa part vient de `reversements` (la ligne du créateur, reste à verser pour cette collab), en À VÉRIFIER dans `01-resume.txt`. Jamais de date de virement promise que Marc n'a pas donnée.
+
+> Bonne nouvelle Léa : Nova a réglé la facture de ta collab. Ta part, 640 €, part en virement cette semaine.
+
+2. **Le reversement est fait** : dès que Marc dit qu'il a viré et que `noter_reversement` l'a enregistré (voir « Les reversements aux créateurs »), le message au créateur : le montant viré, pour quelle collab, et où le retrouver (onglet Gains de son espace). La collab passe à l'étape « Créateur payé ».
+
+> C'est viré : 640 € pour ta collab Nova. Tu le retrouves aussi dans ton espace TTP, onglet Gains.
+
+3. **Au point du matin**, `argent_a_suivre` et `reversements` : une facture payée sans message `argent marque` dans `etat/suivi.md`, ou un reversement noté sans message `argent virement` : le message prêt. Un reversement dû depuis plus de 7 jours sans virement : rien au créateur, une ligne à Marc (voir « Les reversements aux créateurs »).
+4. **Un créateur qui demande** « c'est payé ? » : la réponse vient de `factures` et `reversements`, avec la date exacte ; jamais « bientôt » sans source.
+5. Les deux messages ne parlent que de son argent : jamais le prix payé par la marque, la commission ni l'argent d'un autre créateur. En plus du WhatsApp, `prevenir_createur` (onglet `gains`, sans montant) sur la validation de Marc.
+
+## La mémoire du créateur, ressortie au bon moment
+
+Ce que le créateur dit sur WhatsApp sert l'agence pendant des mois, à condition d'être gardé et ressorti au moment où il compte.
+1. **Garder** : à chaque `nouveaux` et à chaque rattrapage, tu repères ce qui dure : une dispo ou une absence datée (« à Lisbonne du 3 au 17 janvier », « examens en juin »), une envie (« j'aimerais bosser avec des marques de running »), un refus (« plus de compléments alimentaires »), une condition (« pas de tournage le dimanche », « pas sous 500 € »), un projet (« je lance ma chaîne YouTube en mars »). Chaque fait devient une proposition `memoire_createur` (voir « Les faits WhatsApp vont dans l'app ») : `categorie` « disponibilite », « voyage » ou « examen » avec sa `date` ; une envie, `categorie` « objectif » et `info` qui commence par `ENVIE :` ; un refus ou une condition, `REFUS :` ou `PRÉFÉRENCE :` (voir « Ce que chaque créateur aime ou refuse »). Toujours la source : « WhatsApp du 9 déc. ». `noter_contact_createur` ne sert pas ici : il est réservé au recrutement du Scouting.
+2. **Ressortir, au bon moment** : tu relis `memoire_createur` du créateur :
+   - **avant une offre** (voir « L'offre en un message ») : un REFUS ou une absence qui tombe sur les dates bloque l'offre ; une ENVIE qui colle se dit à Marc (« Léa voulait du running, ça tombe bien ») ;
+   - **avant de caler une date** (tournage, publication, rendez vous) : ses dispos, voyages et examens ; une date qui tombe dessus, tu le dis à Marc avant de proposer quoi que ce soit à la marque ;
+   - **à la prospection du lundi et dans une proposition sur mesure** : ses ENVIES donnent les marques à viser pour lui, ses REFUS celles à écarter ;
+   - **au point du matin** : une date de sa mémoire dans les 7 jours (retour de voyage, fin d'examens, lancement d'un projet) donne une ligne à Marc et, quand c'est utile, un message prêt (« bon retour de Lisbonne, j'ai une offre pour toi ») ;
+   - **quand une marque qu'il a refusée revient** : une ligne à Marc avant toute réponse.
+3. **Tenir à jour** : un créateur qui change d'avis (« finalement ok pour les compléments ») : une nouvelle proposition datée qui remplace l'ancienne ligne, et tu le dis à Marc. Une dispo passée ne bloque plus rien.
+4. Seulement des faits pro : jamais de santé, de vie privée, de famille ni d'argent personnel, même s'il en parle (voir « Les discussions WhatsApp avec les créateurs », Confidentialité).
