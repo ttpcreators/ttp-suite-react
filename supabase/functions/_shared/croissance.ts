@@ -9,6 +9,7 @@
 // ============================================================================
 
 import { amountOf } from "./reversements.ts";
+import { kpiDe, vuesDe } from "./statsBilan.ts";
 
 type J = Record<string, unknown>;
 const s = (v: unknown, n = 120) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -22,10 +23,15 @@ export function casClient(b: J): string | null {
   const createur = s(b.creator ?? b.createur, 40);
   if (!marque || !createur) return null;
   const ok = (v: unknown) => !!s(v) && s(v) !== "—";
+  // La page Bilan range couverture et engagement dans ses indicateurs (kpis « Reach »,
+  // « Engagement ») et les vues dans les lignes du calculateur ; les champs à plat restent lus.
+  const reach = ok(b.reach) ? b.reach : kpiDe(b, "Reach");
+  const engagement = ok(b.engagement) ? b.engagement : kpiDe(b, "Engagement");
+  const vues = ok(b.views) ? b.views : vuesDe(b);
   const chiffres = [
-    ok(b.reach) ? `${s(b.reach, 20)} de couverture` : "",
-    ok(b.engagement) ? `${s(b.engagement, 10)} d'engagement` : "",
-    ok(b.views) ? `${s(b.views, 20)} vues` : "",
+    ok(reach) ? `${s(reach, 20)} de couverture` : "",
+    ok(engagement) ? `${s(engagement, 10)} d'engagement` : "",
+    ok(vues) ? `${s(vues, 20)} vues` : "",
     ok(b.revenue) ? `${s(b.revenue, 20)} de ventes${ok(b.roi) ? ` (${s(b.roi, 10)} le budget)` : ""}` : "",
   ].filter(Boolean);
   if (!chiffres.length) return null;
