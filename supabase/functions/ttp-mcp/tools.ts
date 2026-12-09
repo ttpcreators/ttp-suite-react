@@ -69,6 +69,7 @@ import { texteDossierCreateur } from "../_shared/dossierCreateur.ts";
 import { nomsApproches, pageDe, texteCollabBlob, textePerteRelais, texteRelances, texteSuiviEditorial } from "../_shared/lectureAlfred.ts";
 import { estAgence, refusDate, refusMarque, refusPrenom } from "../_shared/controleMail.ts";
 import { brouillonsOublies, collabsSansFacture, texteArgent } from "../_shared/argentSuivi.ts";
+import { messagesDuJour, plusJours, texteMessages, type MPaiement, type MVersement } from "../_shared/messagesCreateursJour.ts";
 import { refusTon } from "../_shared/tonPro.ts";
 import { BOUCLE, montantsDuTexte, refusDatePlanning, refusMontant, refusNouveauFil, refusPieceJointe, texteBoucle } from "../_shared/gardesMail.ts";
 import { fusionProfil, texteNegociations, texteProfil } from "../_shared/negociation.ts";
@@ -1805,6 +1806,63 @@ const argentASuivre: Tool = {
       retard: retard.isError ? `Lecture impossible : ${retard.text}` : retard.text,
       reversements: dus.isError ? `Lecture impossible : ${dus.text}` : dus.text,
     }));
+  },
+};
+
+// Les messages WhatsApp aux créateurs à préparer aujourd'hui (demande de Marc, 9 décembre 2026) :
+// les dates (J-2, J, 48 h, 7 j, depuis le dernier passage) calculées une fois, à l'heure de Paris,
+// par _shared/messagesCreateursJour.ts, au lieu d'être recalculées par Alfred outil par outil.
+const messagesCreateursDuJour: Tool = {
+  name: "messages_createurs_du_jour",
+  title: "Messages aux créateurs du jour",
+  description: "Réservé aux fondateurs. En UN appel, pour chaque créateur, les messages WhatsApp à préparer aujourd'hui (heure de Paris), le plus urgent d'abord : rappels des publications du jour (« rappel J ») et d'après demain (« rappel J-2 ») tirés du Planning ; demandes de captures de stats pour les publications d'il y a 2 jours (« stats 48 h ») et 7 jours (« stats 7 j »), tirées du Planning et de l'étape Publication des collabs ; factures passées « payée » depuis le dernier passage, avec la part du créateur (« argent marque », même calcul que reversements) ; versements notés depuis (« argent virement ») ; collabs à l'étape Publication ou plus sans bilan (« sans bilan »). `depuis` (AAAA-MM-JJ) = jour du dernier passage, hier par défaut, 31 jours au plus. Le type entre crochets est celui de etat/suivi.md : l'outil dit quoi préparer, pas ce qui est déjà parti. Lecture seule.",
+  inputSchema: { type: "object", properties: { depuis: { type: "string", description: "Jour du dernier passage, AAAA-MM-JJ (défaut : hier). Les paiements et versements à partir de ce jour, inclus." } }, additionalProperties: false },
+  founder: true,
+  run: async (sb, _c, a) => {
+    const aujourdhui = isoDay();
+    const brut = str(a.depuis, 10);
+    const plancher = plusJours(aujourdhui, -31);
+    if (brut && !/^\d{4}-\d{2}-\d{2}$/.test(brut)) return fail("`depuis` : AAAA-MM-JJ.");
+    const depuis = !brut ? plusJours(aujourdhui, -1) : brut < plancher ? plancher : brut > aujourdhui ? aujourdhui : brut;
+    const [ev, cs, et, inv, cr, st] = await Promise.all([
+      sb.from("events").select("id, date, time, title, type, who, deleted").gte("date", plusJours(aujourdhui, -8)).lte("date", plusJours(aujourdhui, 3)).limit(1000),
+      sb.from("collabs").select("id, brand, creator, step, status").limit(2000),
+      sb.from("collab_steps").select("collab_id, step, reached_at").eq("step", 6).gte("reached_at", `${plusJours(aujourdhui, -9)}T00:00:00Z`).limit(2000),
+      sb.from("invoices").select("id, ref, party, amount, status, creator, collab_id, paid_at, date").eq("status", "payee").limit(5000),
+      sb.from("creators").select("name, commission, status"),
+      appState(sb),
+    ]);
+    const err = ev.error ?? cs.error ?? et.error ?? inv.error;
+    if (err) return fail(`Lecture impossible : ${err.message}`);
+    const creators = (cr.data as Json[] | null) ?? [];
+    const roster: Record<string, number> = {};
+    for (const c of creators) {
+      const v = pctOf(c.commission);
+      if (v != null) roster[String(c.name)] = v;
+    }
+    const factures = (inv.data as Json[] | null) ?? [];
+    const rows = reversementRows({
+      invoices: factures as unknown as RevInvoice[],
+      details: (st.invoiceDetails ?? {}) as Record<string, Detail>,
+      payouts: (st.creatorPayouts ?? {}) as Record<string, Payout[]>,
+      rosterRates: roster,
+      savedRates: (st.creatorCommission ?? {}) as Record<string, number>,
+      collabModes: (st.collabCashMode ?? {}) as Record<string, string>,
+      contractHistory: st.contractHistory,
+    });
+    const payeLe = new Map(factures.map((f) => [String(f.id), f.paid_at ?? f.date]));
+    const paiements: MPaiement[] = rows.flatMap((r) => r.lines.map((l) => ({ creator: r.creator, id: l.id, brand: l.brand, ref: l.ref, paidAt: payeLe.get(l.id), part: l.du, collabId: l.collabId })));
+    const versements: MVersement[] = rows.flatMap((r) => r.payouts.map((p) => ({ creator: r.creator, id: p.id, date: p.date, amount: amountOf(p.amount), note: p.note })));
+    const liste = messagesDuJour({
+      aujourdhui, depuis,
+      roster: creators.map((c) => String(c.name ?? "")).filter(Boolean),
+      events: (ev.data as Json[] | null) ?? [],
+      collabs: (cs.data as Json[] | null) ?? [],
+      etapes: (et.data as Json[] | null) ?? [],
+      paiements, versements,
+      bilans: Array.isArray(st.debriefData) ? (st.debriefData as Json[]) : [],
+    });
+    return ok(texteMessages(liste, { aujourdhui, depuis }));
   },
 };
 
@@ -4771,7 +4829,7 @@ const lireContrat: Tool = {
 };
 
 export const TOOLS: Tool[] = [
-  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, permisAlfred, prixConseilleTool, bilanAlfredTool, tauxReponseTool, casClientsTool, marquesAutourTool, previsionTool, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
+  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, messagesCreateursDuJour, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, permisAlfred, prixConseilleTool, bilanAlfredTool, tauxReponseTool, casClientsTool, marquesAutourTool, previsionTool, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
   creerTache, cocherTache, creerEvenement, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
   mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents, faitSeul,
   lireBrief, resumerBrief, remplirBrief, lireContrat,
