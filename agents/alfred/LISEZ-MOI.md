@@ -157,6 +157,17 @@ Les gestes de Marc, une fois :
 
 Ensuite : Alfred prépare un mail, le bot le poste dans le groupe, Marc touche ✅ Confirmer, et Alfred l'envoie dans la minute (il relit les nouvelles de l'app toutes les 15 secondes). Pour revenir en arrière : retirer `ALFRED_GROUPE_ID` de `config.env` et le secret `VALIDATION_BOT_TOKEN` ; la validation se fait alors dans la page Agents, comme avant.
 
+## LinkedIn : répondre aux messages (9 décembre 2026)
+
+Alfred répond aux messages LinkedIn de Marc en pilotant Chrome sur l'iMac (`fiches/linkedin.md`, « La messagerie LinkedIn »). Rien ne part sans le bouton Envoyer de Marc. À faire une fois, devant l'iMac :
+1. Ouvrir Chrome, installer l'extension Claude (Chrome Web Store, « Claude ») et s'y connecter avec le même compte Claude que celui d'Alfred.
+2. Dans Chrome, se connecter à LinkedIn avec le compte de Marc.
+3. Dans `~/Code/TTPAlfred/config.env`, ajouter la ligne `ALFRED_CHROME=1`.
+4. Laisser Chrome ouvert, comme Spark Desktop.
+5. Essai : écrire à Alfred « réponds à mes messages LinkedIn ». Il doit montrer les brouillons, sans rien envoyer.
+
+Chrome ne s'ouvre à Alfred que dans un passage où Marc vient de lui écrire, jamais dans un point automatique. Pour couper : retirer `ALFRED_CHROME=1`.
+
 ## Le relais par le MacBook (1er décembre 2026)
 
 Deux Alfred branchés sur le même bot Telegram se volent les messages : un seul tourne à la fois.

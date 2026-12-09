@@ -502,6 +502,19 @@ if [[ "$mode" == "le point du matin" && -f "$HOME/Library/LaunchAgents/com.ttp.a
   fi
 fi
 
+# La messagerie LinkedIn (demande de Marc, 9 décembre 2026, fiches/linkedin.md) : Chrome sur l'iMac,
+# où Marc est connecté à LinkedIn. Seulement si ALFRED_CHROME=1 dans config.env (extension installée,
+# Chrome ouvert) ET dans un passage où Marc vient d'écrire : jamais dans un point automatique, pour
+# qu'un message LinkedIn ou une page lue ne puisse rien faire partir sans lui. claude -p ne charge pas
+# Chrome tout seul : il faut --chrome à chaque passage.
+chrome=()
+if [[ "$(reglage ALFRED_CHROME)" == 1 ]] && (( recus > 0 )); then
+  chrome=(--chrome)
+  allowed+=("mcp__claude-in-chrome")
+else
+  denied+=("mcp__claude-in-chrome")
+fi
+
 # Après chaque commande Bash, Alfred revient dans son dossier : un « cd » ne change rien pour la suite.
 export CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=1
 # Si le modèle choisi est surchargé ou indisponible, Claude passe tout seul à l'autre.
@@ -516,6 +529,7 @@ lancer() {
     --model "$modele" \
     --fallback-model "$secours" \
     --setting-sources project,local \
+    "${chrome[@]}" \
     --allowedTools "${allowed[@]}" \
     --disallowedTools "${denied[@]}" \
     --max-turns 150 \
