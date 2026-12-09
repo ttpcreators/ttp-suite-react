@@ -433,6 +433,7 @@ commandes en base contiennent le secret des crons : ne jamais les recopier dans 
 | `controleMail.ts` | Les erreurs bêtes d'un mail : prénom salué, marque du destinataire, jour d'une date (logique pure, testée) | `ttp-mcp` (`creer_brouillon_mail`) |
 | `tonPro.ts` | Le ton de l'agence : refuse surnoms, familiarités et lettres étirées (copie dans `agents/alfred/texte.mjs`, testée à l'identique) | `ttp-mcp` (`creer_brouillon_mail`, `prevenir_createur`) |
 | `argentSuivi.ts` | Collabs publiées sans facture et factures restées en brouillon (logique pure, testée) | `ttp-mcp` (`argent_a_suivre`) |
+| `messagesCreateursJour.ts` | Les messages WhatsApp aux créateurs du jour : rappels J-2 et J, captures à 48 h et 7 j, argent payé ou viré depuis le dernier passage, collabs publiées sans bilan, dates à l'heure de Paris (logique pure, testée) | `ttp-mcp` (`messages_createurs_du_jour`) |
 | `negociation.ts` | Carnet de négociation (chiffres par secteur, prix obtenu sur prix demandé) et profils pro des interlocuteurs (logique pure, testée) | `ttp-mcp` (`noter_negociation`, `negociations`, `profil_contact`, `dossier`) |
 | `margeDeal.ts` | La marge réelle d'un deal : commission (règle de la Facturation), frais, temps, marge nette, date d'encaissement, avance au créateur (logique pure, testée) | `ttp-mcp` (`marge_deal`) |
 | `prixConseil.ts` | Le prix conseillé : fourchette, médiane et trois derniers deals signés pour un créateur et un format (cachets des collabs, prix obtenus des négociations) (logique pure, testée) | `ttp-mcp` (`prix_conseille`) |
