@@ -16,6 +16,7 @@
 import { deepLinkUrl, makePayload, sendTo } from "../_shared/push.ts";
 import { ligneFicheCreateur, lignePage } from "../_shared/lienApp.ts";
 import { refusCachetOutil } from "../_shared/cachet.ts";
+import { MEM_CATS, categorieMemoire, categorieRefusee, infoAffichee, repliAncien } from "../_shared/memoireCategories.ts";
 import { heureDeReport, reportEchu, reportPasEnPlace } from "../_shared/remisPlusTard.ts";
 import { OUTILS_EQUIPE, OUTILS_MAILS, argsDe, brouillonCompteEncore, doublonEquipe, doublonSoiMeme, ligneActionEquipe, type LigneMail } from "../_shared/equipeClaude.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
@@ -1742,7 +1743,7 @@ const dossierCreateurTool: Tool = {
     const motif = (x: string) => JSON.stringify(like(x));
     const vide = Promise.resolve({ data: [] as Json[] });
     const [mem, col, br, t1, t2, ev, ech] = await Promise.all([
-      sb.schema("agent").from("memoire_createurs").select("info, date, cree_le").ilike("creatrice", like(nom)).order("cree_le", { ascending: false }).limit(30),
+      sb.schema("agent").from("memoire_createurs").select("categorie, info, date, cree_le").ilike("creatrice", like(nom)).order("cree_le", { ascending: false }).limit(30),
       sb.from("collabs").select("id, brand, step, status, cachet, deliverables, updated_at").ilike("creator", exact(nom)).order("updated_at", { ascending: false }).limit(20),
       sb.from("briefs").select("brand, status, due, concept_status").ilike("creator", exact(nom)).not("status", "ilike", "%termin%").order("created_at", { ascending: false }).limit(5),
       sb.from("todos").select("text, due, status, created_at").eq("done", false).ilike("creator", exact(nom)).order("due", { ascending: true, nullsFirst: false }).limit(8),
@@ -3796,11 +3797,10 @@ const noterLecon: Tool = {
   },
 };
 
-const MEM_CATS = ["anniversaire", "projet", "voyage", "examen", "objectif", "preference_tournage", "disponibilite"];
 const memoireCreateur: Tool = {
   name: "memoire_createur",
   title: "Mémoire d'un créateur",
-  description: "Ce que l'agence sait d'un créateur au-delà des chiffres : anniversaire, projets, voyages, objectifs, préférences de tournage, disponibilités. Avec « info », ajoute une nouvelle note (jamais de santé ni de vie privée).",
+  description: "Ce que l'agence sait d'un créateur au-delà des chiffres : anniversaire, projets, voyages, objectifs, préférences de tournage, disponibilités, refus (une marque, un secteur, un format, une condition qu'il refuse : catégorie « refus ») et envies (ce qu'il aimerait faire : catégorie « envie »). Avec « info », ajoute une nouvelle note (jamais de santé ni de vie privée).",
   founder: true,
   write: true, // ajoute une note quand « info » est fourni : Claude demande l'accord
   inputSchema: {
@@ -3808,7 +3808,7 @@ const memoireCreateur: Tool = {
     properties: {
       createur: { type: "string" },
       info: { type: "string", description: "Pour AJOUTER une note (facultatif)" },
-      categorie: { type: "string", enum: MEM_CATS },
+      categorie: { type: "string", enum: [...MEM_CATS] },
       date: { type: "string", description: "AAAA-MM-JJ si la note a une date" },
     },
     required: ["createur"],
@@ -3819,13 +3819,18 @@ const memoireCreateur: Tool = {
     if (!who) return fail("Créateur manquant.");
     const db = sb.schema("agent");
     if (str(a.info)) {
-      const cat = MEM_CATS.includes(str(a.categorie)) ? str(a.categorie) : "projet";
+      const cat = categorieMemoire(str(a.categorie));
       const date = /^\d{4}-\d{2}-\d{2}$/.test(str(a.date)) ? str(a.date) : null;
-      const { error } = await insererAgent(sb, "memoire_createurs", { creatrice: who, categorie: cat, info: str(a.info, 1000), date, source: "Claude" }, { grant_id: ctx.grantId });
-      return error ? fail(`Note non ajoutée : ${error.message}`) : ok(`Noté pour ${titleCase(who)} (${cat}).`);
+      const info = str(a.info, 1000);
+      let { error } = await insererAgent(sb, "memoire_createurs", { creatrice: who, categorie: cat, info, date, source: "Claude" }, { grant_id: ctx.grantId });
+      // Repli tant que le SQL 2026-12-09-memoire-refus-envie n'est pas lancé : la base refuse
+      // « refus » ou « envie », on garde la note dans l'ancienne catégorie avec le préfixe.
+      const repli = categorieRefusee(error) ? repliAncien(cat, info) : null;
+      if (repli) ({ error } = await insererAgent(sb, "memoire_createurs", { creatrice: who, categorie: repli.categorie, info: repli.info, date, source: "Claude" }, { grant_id: ctx.grantId }));
+      return error ? fail(`Note non ajoutée : ${error.message}`) : ok(`Noté pour ${titleCase(who)} (${repli ? `${cat}, rangé en ${repli.categorie} avec le préfixe en attendant la mise à jour de la base` : cat}).`);
     }
     const { data } = await db.from("memoire_createurs").select("categorie, info, date, cree_le").ilike("creatrice", like(who)).order("cree_le", { ascending: false }).limit(40);
-    return ok([`# Mémoire · ${titleCase(who)}`, lines(((data as Json[] | null) ?? []).map((m) => `- [${m.categorie}] ${m.info}${m.date ? ` (${m.date})` : ""}`), "Rien en mémoire.")].join("\n"));
+    return ok([`# Mémoire · ${titleCase(who)}`, lines(((data as Json[] | null) ?? []).map((m) => `- [${m.categorie}] ${infoAffichee(m.categorie, m.info)}${m.date ? ` (${m.date})` : ""}`), "Rien en mémoire.")].join("\n"));
   },
 };
 

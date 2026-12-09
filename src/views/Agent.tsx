@@ -111,6 +111,8 @@ const CAT_LABELS: Record<string, string> = {
   objectif: "Objectif",
   preference_tournage: "Préférence de tournage",
   disponibilite: "Disponibilité",
+  refus: "Refus",
+  envie: "Envie",
 };
 
 /** Libellés lisibles des codes du journal (affichage seulement : les valeurs stockées ne changent pas). */

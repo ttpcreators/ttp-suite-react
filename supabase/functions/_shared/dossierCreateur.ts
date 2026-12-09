@@ -8,6 +8,7 @@
 // ============================================================================
 
 import { externeLigne } from "./contenuExterne.ts";
+import { infoAffichee } from "./memoireCategories.ts";
 
 type J = Record<string, unknown>;
 
@@ -41,9 +42,16 @@ const jour = (v: unknown) => {
 };
 const ETAPES = ["Signature", "Brief transmis", "Concept validé", "Tournage", "Validation marque", "Publication", "Stats à 7 jours", "Facture envoyée", "Paiement marque reçu", "Créateur payé", "Bilan"];
 
-/** REFUS et PRÉFÉRENCE d'abord (à relire avant toute proposition), puis le reste, du plus récent au plus ancien. */
+/** REFUS et PRÉFÉRENCE d'abord (à relire avant toute proposition), puis ENVIE, puis le reste, du plus récent au plus ancien.
+ *  Un refus ou une envie se reconnaît à sa catégorie (« refus », « envie », depuis le 9 déc. 2026) ou à l'ancien préfixe. */
 export function memoireTriee(m: J[]): J[] {
-  const rang = (x: J) => (/^\s*REFUS\b/i.test(s(x.info, 20)) ? 0 : /^\s*PR[ÉE]F[ÉE]RENCE\b/i.test(s(x.info, 20)) ? 1 : 2);
+  const rang = (x: J) => {
+    const t = s(x.info, 20);
+    if (x.categorie === "refus" || /^\s*REFUS\b/i.test(t)) return 0;
+    if (/^\s*PR[ÉE]F[ÉE]RENCE\b/i.test(t)) return 1;
+    if (x.categorie === "envie" || /^\s*ENVIE\b/i.test(t)) return 2;
+    return 3;
+  };
   return [...m].sort((a, b) => rang(a) - rang(b));
 }
 
@@ -57,7 +65,7 @@ export function texteDossierCreateur(d: DossierCreateur): string {
 
   out.push("\n## Ce qu'il aime ou refuse, et sa mémoire");
   if (!d.memoire.length) out.push("Rien de noté.");
-  for (const m of memoireTriee(d.memoire).slice(0, 10)) out.push(`- ${s(m.info, 160)}${m.date || m.cree_le ? ` (${jour(m.date) || jour(m.cree_le)})` : ""}`);
+  for (const m of memoireTriee(d.memoire).slice(0, 10)) out.push(`- ${s(infoAffichee(m.categorie, m.info), 160)}${m.date || m.cree_le ? ` (${jour(m.date) || jour(m.cree_le)})` : ""}`);
 
   out.push("\n## Collabs en cours");
   const actives = d.collabs.filter((c) => (Number(c.step) || 1) < 11 && !/perdu|termin|annul/i.test(s(c.status, 20)));
