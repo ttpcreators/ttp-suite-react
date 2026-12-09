@@ -3,7 +3,8 @@
 // Lecture : point du jour, recherche, roster, fiche créateur, mails, DM Instagram,
 // scouting (créateurs / sportifs), Base créateurs, contacts, pipeline, collabs, planning, tâches,
 // factures et méthode TARIF (fondateurs), briefs. Actions : tâche, rendez-vous, brouillon de mail, contact,
-// échange noté, scouting, étape de collab, résumé de brief, dispos du mois. Claude demande l'accord avant chaque action.
+// échange noté, scouting, étape de collab, résumé de brief, dispos du mois, stats d'un post dans le bilan.
+// Claude demande l'accord avant chaque action.
 // Accès complet des fondateurs (admin.ts) : lire / créer / modifier / supprimer (Corbeille) partout,
 // réglages, factures, envoi de mails et de DM Instagram.
 // Prospection autonome (autonomie.ts) : historique des DM, profils Instagram et agence,
@@ -27,6 +28,7 @@ import { doublonPlanning, type Candidat, type PlanEvent } from "../_shared/plann
 import { readAppState } from "../_shared/appState.ts";
 import { aVerifierLine, alertesExclu, excluLine, excluState, foldName, memeCreateur, readExclusivites, texteAlerte, trouverCreateur, type Exclusivite } from "../_shared/exclusivites.ts";
 import { CONTACT_TAGS } from "../_shared/contactTags.ts";
+import { appliquerReleve, compactBilan } from "../_shared/statsBilan.ts";
 import type { Ctx } from "./oauth.ts";
 import { boxAddress, boxesFor, createDraft, parseMailBox, deleteClaudeDraft, draftRefs, listClaudeDrafts, listSendAs, PARTOUT, attachmentFromThread, markThreadRead, readThread, readThreadMessages, resolveSender, searchThreads, unreadCounts, type MailBox } from "./gmail.ts";
 import { findSendAs, type SendAs } from "../_shared/sendAs.ts";
@@ -4273,7 +4275,7 @@ const stats: Tool = {
 const bilans: Tool = {
   name: "bilans",
   title: "Bilans de campagne",
-  description: "Page Bilan (Debrief) : bilans de campagne enregistrés, marque × créateur, période, budget HT, CA généré / budget, couverture, engagement et points forts.",
+  description: "Page Bilan (Debrief) : bilans de campagne enregistrés, marque × créateur, période, budget HT, CA généré / budget, couverture, engagement et points forts. Pour y ranger les chiffres d'un post lus sur les captures d'un créateur : noter_stats_bilan.",
   inputSchema: { type: "object", properties: { marque: { type: "string" } }, additionalProperties: false },
   run: async (sb, _c, a) => {
     const st = await appState(sb);
@@ -4284,6 +4286,83 @@ const bilans: Tool = {
       `# Bilans · ${list.length}`,
       ...list.map((d) => `- ${v(d.brand)}${d.creator ? ` × ${titleCase(String(d.creator))}` : ""} · ${v(d.period)} · budget ${v(d.budget)} · CA généré ${v(d.revenue)}${d.roi && d.roi !== "—" ? ` (${d.roi} le budget)` : ""} · couverture ${v(d.reach)} · engagement ${v(d.engagement)}${Array.isArray(d.highlights) && d.highlights.length ? ` · ${(d.highlights as unknown[]).slice(0, 3).join(" ; ")}` : ""}`),
       list.length ? "" : "Aucun bilan enregistré.",
+    ].filter(Boolean).join("\n"));
+  },
+};
+
+// Chiffres d'un post relevés sur les captures d'un créateur (48 h ou 7 jours), rangés dans
+// la page Bilan comme le calculateur de la page (_shared/statsBilan.ts) : ils servent ensuite
+// au bilan envoyé à la marque, aux cas clients et aux renouvellements.
+const nombreCapture = (v: unknown): number | null => {
+  if (v == null || v === "") return null;
+  if (typeof v === "number") return Number.isFinite(v) && v >= 0 ? v : null;
+  const s = String(v).trim().replace(/\s|\u202f|\u00a0/g, "").replace(",", ".");
+  const m = /^(\d+(?:\.\d+)?)([kKmM]?)$/.exec(s);
+  if (!m) return null;
+  return Number(m[1]) * (/k/i.test(m[2]) ? 1e3 : /m/i.test(m[2]) ? 1e6 : 1);
+};
+const noterStatsBilan: Tool = {
+  name: "noter_stats_bilan",
+  title: "Noter les stats d'un post dans le bilan",
+  description: "Page Bilan (Debrief) : enregistre les chiffres d'UN post d'une collab, lus sur les captures envoyées par le créateur (relevé à 48 h ou à 7 jours) : vues, couverture (comptes touchés), likes, commentaires, partages, enregistrements, clics. Range le post dans le bilan de la collab (ou du même duo marque × créateur), en crée un s'il n'y en a pas, et recalcule couverture, engagement, clics et coûts comme la page. Le relevé à 7 jours remplace celui à 48 h du même post (jamais l'inverse). Un chiffre absent de la capture : ne pas le donner, jamais l'inventer ni l'estimer. Rien n'est envoyé à la marque : Marc complète (budget, CA) et envoie depuis la page.",
+  write: true,
+  inputSchema: {
+    type: "object",
+    properties: {
+      marque: { type: "string" },
+      createur: { type: "string" },
+      collab: { type: "string", description: "Id de la collab (facultatif, conseillé)" },
+      post: { type: "string", description: "Lien du post, ou à défaut un nom court (« Reel du 3 déc. »)" },
+      date: { type: "string", description: "Jour du relevé AAAA-MM-JJ (défaut : aujourd'hui)" },
+      releve: { type: "string", enum: ["48h", "7j"] },
+      type: { type: "string", description: "Reel, Post, Carrousel, Story, TikTok, Short, YouTube (défaut : tiré du lien, sinon Reel)" },
+      vues: { type: "number" }, couverture: { type: "number" }, likes: { type: "number" }, commentaires: { type: "number" },
+      partages: { type: "number" }, enregistrements: { type: "number" }, clics: { type: "number" },
+    },
+    required: ["marque", "createur", "post", "releve"],
+    additionalProperties: false,
+  },
+  run: async (sb, _c, a) => {
+    const marque = str(a.marque, 80);
+    let createur = str(a.createur, 80);
+    const post = str(a.post, 500);
+    const releve = a.releve === "7j" ? "7j" : a.releve === "48h" ? "48h" : null;
+    if (!marque || !createur || !post || !releve) return fail("Indique la marque, le créateur, le post et le relevé (48h ou 7j).");
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(str(a.date, 10)) ? str(a.date, 10) : (parisDay(new Date().toISOString()) ?? new Date().toISOString().slice(0, 10));
+    const chiffres = { vues: nombreCapture(a.vues), couverture: nombreCapture(a.couverture), likes: nombreCapture(a.likes), commentaires: nombreCapture(a.commentaires), partages: nombreCapture(a.partages), enregistrements: nombreCapture(a.enregistrements), clics: nombreCapture(a.clics) };
+    if (Object.values(chiffres).every((n) => n == null)) return fail("Aucun chiffre lisible : donne au moins un chiffre lu sur les captures.");
+
+    // Nom du créateur tel qu'il est dans le roster ; collab du duo si l'id n'est pas donné.
+    const { data: cr } = await sb.from("creators").select("name");
+    const trouve = trouverCreateur(((cr as Json[] | null) ?? []).map((x) => String(x.name ?? "")), createur);
+    if ("plusieurs" in trouve) return fail(`Plusieurs créateurs possibles : ${trouve.plusieurs.join(", ")}. Précise lequel.`);
+    if ("nom" in trouve) createur = trouve.nom;
+    let collabId = str(a.collab, 60);
+    if (!collabId) {
+      const { data: cs } = await sb.from("collabs").select("id, brand, creator").ilike("brand", marque.replace(/[%_\\]/g, "\\$&")).order("created_at", { ascending: false }).limit(20);
+      collabId = String(((cs as Json[] | null) ?? []).find((x) => memeCreateur(String(x.creator ?? ""), createur))?.id ?? "");
+    }
+
+    let st: Json;
+    try {
+      st = await appState(sb); // relu frais juste avant d'écrire, comme la page
+    } catch (e) {
+      return fail(`Bilans illisibles, rien n'est écrit : ${(e as Error).message}`);
+    }
+    const liste = Array.isArray(st.debriefData) ? (st.debriefData as Json[]) : [];
+    const r = appliquerReleve(liste, { marque, createur, collabId: collabId || undefined }, { post, date, releve, type: str(a.type, 20), ...chiffres });
+    if (!r.ok) return fail(r.raison);
+    const nom = `${r.bilan.brand} × ${titleCase(String(r.bilan.creator ?? ""))}`;
+    if (r.garde48h) return ok(`Rien changé : le bilan ${nom} a déjà le relevé à 7 jours de ce post, plus complet que celui à 48 h.`);
+    const { error } = await sb.rpc("app_state_set", { p_key: "debriefData", p_value: r.liste });
+    if (error) return fail(`Bilan non enregistré : ${error.message}`);
+    const k = (Array.isArray(r.bilan.kpis) ? r.bilan.kpis : []) as { l: string; v: string }[];
+    const lus = [["vues", chiffres.vues], ["couverture", chiffres.couverture], ["likes", chiffres.likes], ["commentaires", chiffres.commentaires], ["partages", chiffres.partages], ["enregistrements", chiffres.enregistrements], ["clics", chiffres.clics]]
+      .filter(([, n]) => n != null).map(([l, n]) => `${compactBilan(n as number)} ${l}`).join(", ");
+    return ok([
+      `✓ Bilan ${nom} ${r.cree ? "créé" : "mis à jour"} : post ${r.remplace ? "remplacé par le relevé" : "ajouté, relevé"} à ${releve === "7j" ? "7 jours" : "48 h"} du ${frDay(date)} (${lus}).`,
+      k.length ? `Indicateurs : ${k.map((x) => `${x.l === "Reach" ? "Couverture" : x.l} ${x.v}`).join(" · ")}` : "",
+      r.cree ? "Bilan neuf : budget et CA généré à compléter par Marc dans la page Bilan avant l'envoi à la marque." : "",
     ].filter(Boolean).join("\n"));
   },
 };
@@ -4838,7 +4917,7 @@ export const TOOLS: Tool[] = [
   creerTache, cocherTache, creerEvenement, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
   mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents, faitSeul,
   lireBrief, resumerBrief, remplirBrief, lireContrat,
-  compta, journalActivite, corbeille, stats, bilans, checklist, postsInstagram, sourcing, baseCreateurs, disposDuMoisTool, notifications,
+  compta, journalActivite, corbeille, stats, bilans, noterStatsBilan, checklist, postsInstagram, sourcing, baseCreateurs, disposDuMoisTool, notifications,
   droitsUsage, noterDroits, postsCreateur, preparerContrat,
   ...ADMIN_TOOLS,
   ...MEMOIRE_TOOLS,
