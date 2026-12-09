@@ -2008,10 +2008,27 @@ create table if not exists agent.memoire_createurs (
   id uuid primary key default gen_random_uuid(),
   creatrice text not null,
   categorie text not null check (categorie in
-    ('anniversaire','projet','voyage','examen','objectif','preference_tournage','disponibilite')),
+    ('anniversaire','projet','voyage','examen','objectif','preference_tournage','disponibilite','refus','envie')),
   info text not null, date date, source text, cree_le timestamptz default now()
 );
 create index if not exists agent_memoire_creatrice_idx on agent.memoire_createurs (creatrice);
+-- Catégories « refus » et « envie » (2026-12-09, sql/2026-12-09-memoire-refus-envie.sql) :
+-- remet la contrainte à jour sur une base créée avant.
+do $do$
+declare c text;
+begin
+  for c in
+    select con.conname from pg_constraint con
+      join pg_class t on t.oid = con.conrelid
+      join pg_namespace n on n.oid = t.relnamespace
+     where n.nspname = 'agent' and t.relname = 'memoire_createurs' and con.contype = 'c'
+       and pg_get_constraintdef(con.oid) ilike '%categorie%'
+  loop
+    execute format('alter table agent.memoire_createurs drop constraint %I', c);
+  end loop;
+  alter table agent.memoire_createurs add constraint memoire_createurs_categorie_check check (categorie in
+    ('anniversaire','projet','voyage','examen','objectif','preference_tournage','disponibilite','refus','envie'));
+end $do$;
 create table if not exists agent.lecons (
   id uuid primary key default gen_random_uuid(),
   module text, lecon text not null, cree_le timestamptz default now()
