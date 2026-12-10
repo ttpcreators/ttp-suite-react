@@ -43,7 +43,7 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readF
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { separerNotes, tonFamilier } from "./texte.mjs";
+import { separerNotes, ticsIA, tonFamilier } from "./texte.mjs";
 
 const BASE = join(homedir(), "Library/Group Containers/group.net.whatsapp.WhatsApp.shared/ChatStorage.sqlite");
 const CONTACTS = join(BASE, "..", "ContactsV2.sqlite");
@@ -297,6 +297,8 @@ export function refusEnvoi(texte) {
   if (propre !== t.replace(/\n{3,}/g, "\n\n")) return "Le message contient autre chose que le texte à envoyer.";
   const ton = tonFamilier(t);
   if (ton) return `Ton trop familier, ${ton} : il ne part pas. Règle de Marc : « Hello Léa, » ou « Bonjour Léa, », jamais de surnom ni de lettres étirées.`;
+  const tic = ticsIA(t);
+  if (tic) return `Ça fait IA, ${tic} : il ne part pas. Demande à Alfred de le réécrire dans ta voix (fiches/voix.md).`;
   return null;
 }
 

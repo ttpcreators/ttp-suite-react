@@ -71,3 +71,49 @@ export function sansRemplissage(texte) {
   return lignes.join("\n").replace(/\n+$/, "");
 }
 
+
+// ── Les tics d'écriture IA (demande de Marc, 10 décembre 2026 : deux créateurs trouvent que les
+// messages « font IA ») ───────────────────────────────────────────────────────────────────────
+// Adapté de blader/humanizer (licence MIT, Siqi Chen) pour le français et pour WhatsApp et les DM.
+// Seulement les tics que Marc n'écrit jamais à un créateur : le reste (rythme, contrastes, phrases
+// en trois temps) se juge à la relecture, voir fiches/voix.md, « La relecture anti-IA ».
+const FORMULES_IA = [
+  "j'esp[eè]re que (ce|mon) (message|mail) (te|vous) trouve",
+  "n'h[ée]site[sz]? pas [àa] (revenir vers moi|me recontacter|me solliciter)",
+  "si (tu as|vous avez) la moindre question",
+  "je reste [àa] (ta|votre) (enti[eè]re )?disposition",
+  "dans l'attente de (ton|votre) retour",
+  "(je te|je vous) remercie par avance",
+  "il est (important|essentiel|crucial) de (noter|souligner|rappeler)",
+  "il convient de",
+  "en (somme|d[ée]finitive)",
+  "force est de constater",
+  "(une|un) (v[ée]ritable|vrai) (atout|game[- ]changer|p[ée]pite|levier)",
+  "au c(oe|œ)ur de (ton|ta|tes|votre|vos|notre|nos)",
+  "(sublimer|sublime) (ton|ta|tes|votre|vos)",
+  "plonge[rz]? (au c(oe|œ)ur|dans l'univers)",
+  "(parfaite|parfaitement) (align[ée]e?s?|en phase) avec",
+  "(une|cette) (belle|superbe|magnifique) (opportunit[ée]|aventure)",
+];
+const FORMULE_IA = new RegExp(`(^|[^\\p{L}])(${FORMULES_IA.join("|")})(?=$|[^\\p{L}])`, "iu");
+const EMOJI = /\p{Extended_Pictographic}/gu;
+
+/** Le tic d'écriture IA trouvé dans un texte à envoyer, en clair, ou null. */
+export function ticsIA(texte) {
+  const t = String(texte ?? "").replace(/[’ʼ]/g, "'");
+  if (/\*\*|__|^\s*#{1,6}\s/m.test(t)) return "mise en forme de chatbot (gras en **, titre en #)";
+  if (/^\s*[-•*]\s.*\n\s*[-•*]\s/m.test(t)) return "liste à puces";
+  const f = FORMULE_IA.exec(t);
+  if (f) return `« ${f[2]} »`;
+  const emojis = t.match(EMOJI) ?? [];
+  if (emojis.length > 2) return `${emojis.length} emojis (Marc en met un, deux au plus)`;
+  return null;
+}
+
+/** Ce qui empêche un texte de partir au nom de Marc (ton familier ou tic IA), en clair, ou null. */
+export function tonAReprendre(texte) {
+  const familier = tonFamilier(texte);
+  if (familier) return `ton trop familier, ${familier}`;
+  const tic = ticsIA(texte);
+  return tic ? `ça fait IA, ${tic}` : null;
+}

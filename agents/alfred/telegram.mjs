@@ -42,7 +42,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { pieceAutorisee } from "./spark.mjs";
 import { oublierRepriseSi, repriseDue } from "./passage.mjs";
-import { sansRemplissage, separerNotes, tonFamilier } from "./texte.mjs";
+import { sansRemplissage, separerNotes, tonAReprendre } from "./texte.mjs";
 
 const LIMIT = 4000; // Telegram plafonne à 4096 caractères par message.
 
@@ -625,10 +625,10 @@ export const LOT_WA = "oui whatsapp lot ";
 export const idLotWhatsApp = (data) => /^oui whatsapp lot ([a-z0-9]{6,12})$/.exec(String(data ?? "").trim())?.[1] ?? null;
 const nouvelId = () => Math.random().toString(36).slice(2, 10).padEnd(8, "0");
 
-/** Le texte gardé pour le pont (voir aEnvoyerWhatsApp), sauf ton trop familier : null s'il ne peut pas partir. */
+/** Le texte gardé pour le pont (voir aEnvoyerWhatsApp), sauf ton trop familier ou tic IA : null s'il ne peut pas partir. */
 export function envoyableWhatsApp(name, brut) {
   const garde = aEnvoyerWhatsApp(name, brut);
-  return garde && !tonFamilier(garde) ? garde : null;
+  return garde && !tonAReprendre(garde) ? garde : null;
 }
 
 /** Deux textes ou plus que le pont peut envoyer dans ce dépôt : le dernier portera « Tout envoyer (N) ». */
@@ -1560,8 +1560,9 @@ export async function envoyerFichiers({ token, chatId, here, dir, names, fil, su
       const { sujet, texte: brut } = name.endsWith(".txt") ? extraireSujet(readFileSync(chemin, "utf8")) : { sujet: null, texte: "" };
       const cle = sujet ? cleSujet(sujet) : "";
       let garde = waActif ? aEnvoyerWhatsApp(name, brut) : null;
-      // Ton trop familier (règle de Marc, 1er décembre 2026) : pas de bouton Envoyer, et Marc voit pourquoi.
-      const tonFaux = garde ? tonFamilier(garde) : null;
+      // Ton trop familier (règle de Marc, 1er décembre 2026) ou tic d'écriture IA (10 décembre 2026) :
+      // pas de bouton Envoyer, et Marc voit pourquoi.
+      const tonFaux = garde ? tonAReprendre(garde) : null;
       if (tonFaux) garde = null;
       let waEnvoi = null;
       if (garde) {
@@ -1570,7 +1571,7 @@ export async function envoyerFichiers({ token, chatId, here, dir, names, fil, su
         writeFileSync(join(here, "etat/whatsapp-a-envoyer", `${waEnvoi}.txt`), garde);
       }
       const messages = name.endsWith(".txt")
-        ? messagesFor(name, tonFaux ? `${brut.trimEnd()}\n\n*Pas de bouton Envoyer : ton trop familier (${tonFaux}). Demande à Alfred de le réécrire.*` : brut, { waEnvoi, lot: lot && name === plan.dernier ? lot : null })
+        ? messagesFor(name, tonFaux ? `${brut.trimEnd()}\n\n*Pas de bouton Envoyer : ${tonFaux}. Demande à Alfred de le réécrire.*` : brut, { waEnvoi, lot: lot && name === plan.dernier ? lot : null })
         : name.endsWith(".contrat.json")
           ? await contratDepuisJson(chemin, name)
           : name.endsWith(".rapport.json")
