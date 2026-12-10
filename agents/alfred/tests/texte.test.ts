@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { sansRemplissage, separerNotes } from "../texte.mjs";
+import { sansRemplissage, separerNotes, ticsIA, tonAReprendre } from "../texte.mjs";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
 import { messagesFor } from "../telegram.mjs";
 import { problemeTexteDestinataire } from "../../../supabase/functions/_shared/texteDestinataire.ts";
@@ -64,3 +64,41 @@ describe("sansRemplissage : les messages à Marc vont à l'essentiel", () => {
   });
 });
 
+
+describe("ticsIA : un texte au nom de Marc ne doit pas faire IA (humanizer, adapté au français)", () => {
+  it("laisse passer un message comme Marc l'écrit", () => {
+    for (const t of [
+      "Hello Léa, ton reel Nova c'est jeudi 18 h. Tu as eu leur retour sur la preview ?",
+      "Nova a payé ! Je te vire tes 640 € cette semaine :)",
+      "Bonjour Claire,\nOn en parle 15 min cette semaine ? 🙂",
+      "Aucun souci ^^ On cale un call ?",
+    ]) expect(ticsIA(t), t).toBeNull();
+  });
+
+  it("repère les formules de chatbot, même avec une apostrophe courbe", () => {
+    expect(ticsIA("Hello Léa, n'hésite pas à revenir vers moi !")).toMatch(/revenir vers moi/);
+    expect(ticsIA("Hello Léa, n’hésite pas à revenir vers moi !")).toMatch(/revenir vers moi/);
+    expect(ticsIA("Je reste à ta disposition.")).toMatch(/disposition/);
+    expect(ticsIA("Dans l'attente de votre retour, belle journée")).toMatch(/attente/);
+    expect(ticsIA("Une marque parfaitement alignée avec tes valeurs")).toMatch(/align/);
+    expect(ticsIA("Ce serait une belle opportunité")).toMatch(/opportunit/);
+    expect(ticsIA("J'espère que ce message te trouve bien")).toMatch(/trouve/);
+  });
+
+  it("repère la mise en forme de chatbot et les séries d'emojis", () => {
+    expect(ticsIA("Hello **Léa**")).toMatch(/gras/);
+    expect(ticsIA("Le programme :\n- jeudi le reel\n- vendredi la story")).toMatch(/puces/);
+    expect(ticsIA("Top ✨🚀🙌")).toMatch(/3 emojis/);
+    expect(ticsIA("Top merci 🙏😊")).toBeNull();
+  });
+
+  it("ne prend pas un mot pour une formule (« en sommeil » n'est pas « en somme »)", () => {
+    expect(ticsIA("Le compte est en sommeil depuis juin")).toBeNull();
+  });
+
+  it("tonAReprendre donne la raison en clair, le ton familier d'abord", () => {
+    expect(tonAReprendre("Hello ma belle")).toMatch(/^ton trop familier/);
+    expect(tonAReprendre("Je reste à ta disposition")).toMatch(/^ça fait IA/);
+    expect(tonAReprendre("Hello Léa, c'est calé pour jeudi.")).toBeNull();
+  });
+});

@@ -116,6 +116,7 @@ describe("WhatsApp : les pièces jointes", () => {
     expect(refusEnvoi("Coucou Léa, ton tournage est demain !")).toBeNull();
     expect(refusEnvoi("")).toMatch(/vide/);
     expect(refusEnvoi("Coucou — à demain")).toMatch(/tiret/);
+    expect(refusEnvoi("Hello Léa, je reste à ta disposition !")).toMatch(/fait IA/);
     expect(refusEnvoi("Coucou [prénom]")).toMatch(/trou/);
     expect(refusEnvoi("Coucou\nÀ VÉRIFIER : le prix")).toMatch(/note/);
     expect(refusEnvoi("x".repeat(4001))).toMatch(/trop long/);

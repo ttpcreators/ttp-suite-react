@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
 import { refusEnvoi } from "../whatsapp.mjs";
+// @ts-expect-error : module JavaScript d'Alfred, sans types.
+import { ticsIA } from "../texte.mjs";
 
 // Les consignes d'Alfred : un tronc court (CLAUDE.md) et des fiches par sujet (fiches/), lues à la demande.
 const ici = new URL("..", import.meta.url).pathname.replace(/%20/g, " ");
@@ -57,5 +59,20 @@ describe("Alfred : le tronc et les fiches", () => {
     const exemples = [...fiche.matchAll(/(?:^> .*\n?)+/gm)].map((m) => m[0].replace(/^> /gm, "").trim());
     expect(exemples.length).toBeGreaterThanOrEqual(5);
     for (const e of exemples) expect(refusEnvoi(e), e).toBeNull();
+  });
+
+  it("la voix de Marc (voix.md) : chaque « Avant » est repéré, chaque « Après » peut partir", () => {
+    const fiche = readFileSync(join(ici, "fiches", "voix.md"), "utf8");
+    const bloc = (sorte: string) =>
+      [...fiche.matchAll(new RegExp(`^${sorte} :\\n((?:> .*\\n?)+)`, "gm"))].map((m) => m[1].replace(/^> /gm, "").trim());
+    const avant = bloc("Avant");
+    const apres = bloc("Après");
+    expect(avant.length).toBeGreaterThanOrEqual(5);
+    expect(apres.length).toBe(avant.length);
+    for (const t of avant) expect(ticsIA(t), t).not.toBeNull();
+    for (const t of apres) {
+      expect(refusEnvoi(t), t).toBeNull();
+      expect(t.length, t).toBeLessThan(avant[apres.indexOf(t)].length);
+    }
   });
 });
