@@ -90,6 +90,7 @@ describe("ticsIA : un texte au nom de Marc ne doit pas faire IA (humanizer, adap
     expect(ticsIA("Le programme :\n- jeudi le reel\n- vendredi la story")).toMatch(/puces/);
     expect(ticsIA("Top ✨🚀🙌")).toMatch(/3 emojis/);
     expect(ticsIA("Top merci 🙏😊")).toBeNull();
+    expect(ticsIA("Merci ! :) C'est calé ;) <3 ^^ :D")).toBeNull();
   });
 
   it("ne prend pas un mot pour une formule (« en sommeil » n'est pas « en somme »)", () => {
