@@ -394,10 +394,18 @@ export function messagesFor(name, content, { waEnvoi = null, lot = null } = {}) 
       // Une personne avec son numéro : le bouton ouvre SA discussion avec le texte déjà écrit, Marc
       // n'a qu'à toucher Envoyer (demande de Marc, 5 décembre 2026). Un groupe n'a pas de lien
       // possible : le pont l'envoie d'un toucher. Texte trop long pour le lien : le pont aussi.
-      const ouvreAvecTexte = bouton.some((b) => /[?&]text=/.test(String(b.url ?? "")));
-      const envoyerWa = ouvreAvecTexte || !waEnvoi
+      // Le bouton ouvre toujours WhatsApp (demande de Marc, 10 décembre 2026 : « Envoyer sur WhatsApp »
+      // qui partait par le pont sans rien ouvrir le perdait). Sans numéro (un groupe), WhatsApp s'ouvre
+      // avec le texte déjà écrit et Marc choisit la discussion. Le pont ne sert plus qu'au texte trop
+      // long pour un lien et sans numéro, et à « Tout envoyer ».
+      const partage = `https://wa.me/?text=${encodeURIComponent(body)}`;
+      const envoyerWa = bouton.length
         ? bouton.map((b) => ({ ...b, text: "Envoyer depuis WhatsApp" }))
-        : [{ text: "Envoyer sur WhatsApp", callback_data: court(`oui whatsapp ${waEnvoi}`) }];
+        : partage.length <= 2000
+          ? [{ text: "Envoyer depuis WhatsApp", url: partage }]
+          : waEnvoi
+            ? [{ text: "Envoyer sur WhatsApp", callback_data: court(`oui whatsapp ${waEnvoi}`) }]
+            : [];
       // Modifier, seul sur une deuxième ligne (histoire 1 de la validation fluide, 5 décembre 2026),
       // et « Tout envoyer (N) » sous le dernier texte d'un lot que le pont peut envoyer.
       const boutons = name.endsWith("-whatsapp.txt")
