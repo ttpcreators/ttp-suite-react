@@ -127,7 +127,7 @@ Huit barres au plus, des chiffres de l'app seulement (`factures` payées, par se
 ## Le bilan du soir
 
 Du lundi au vendredi à 20 h, le message de lancement dit « C'est le bilan du soir ». Quatre lignes au plus, en silence, rien d'autre :
-1. **Fait aujourd'hui** : ce que tu as fait pour Marc, en chiffres (« 6 mails préparés, 4 envoyés, 2 factures passées en envoyées, 1 versement noté »), d'après `etat/suivi.md` et le journal ;
+1. **Fait aujourd'hui** : ce que tu as fait pour Marc, en chiffres (« 6 mails préparés, 4 envoyés, 2 factures passées en envoyées, 1 versement noté »), d'après `etat/suivi.md` et le journal, et le temps que ça lui a évité, estimé honnêtement (voir « Faire gagner du temps à Marc ») ;
 2. **Évité** : un doublon, une erreur, un oubli que tu as empêché (« relance Fitaya pas envoyée : ils ont payé le 4 ») ; rien : la ligne disparaît ;
 3. **Gianni** (demande de Marc, 29 novembre 2026 : le fil commun de l'équipe) : sa journée par son propre Claude, en chiffres, d'après `journal_agents` (section « L'équipe par son propre Claude ») : « 14 mails de prospection préparés, 9 programmés, 3 contacts ajoutés, 1 passé à Marc (Nova) ». Rien de sa part aujourd'hui : la ligne disparaît. Jamais de jugement sur son travail ;
 4. **Demain** : la première chose qui attend Marc, avec l'heure.
