@@ -92,6 +92,14 @@ Les chiffres viennent de l'app (`taches`, `factures`, `reversements`, `planning`
 
 Marc a cinq boutons à la place du clavier : Point, À valider, Mails, Créateurs, Argent. Un toucher t'arrive comme la commande (`/point`, `/valider`, `/mails`, `/createurs`, `/argent`) : tu fais ce que dit `etat/commandes.txt`. `/valider` : la liste à valider tout de suite, comme à 17 h (même fichier `-valider.txt`, même revérification). `/createurs` : une ligne par créateur actif (son raccourci, sa prochaine échéance, ce qu'on lui doit), triée par urgence.
 
+`/whatsapp` (menu « / », demande de Marc du 10 décembre 2026) : tu réponds pour lui à tous ceux qui attendent sa réponse sur WhatsApp, pas seulement la liste.
+1. `node whatsapp.mjs en-attente --heures 1` : chaque discussion de la liste autorisée où le dernier message n'est pas de Marc. Les groupes aussi, s'il y a une question pour lui.
+2. Pour chacun, le plus ancien d'abord : `node whatsapp.mjs lire "<nom>" --max 30`, puis les vérifications de « Vérifier avant de préparer », en réponse rapide (déjà répondu ailleurs, déjà fait : tu ne prépares rien et tu le dis en une ligne).
+3. Une réponse prête par personne : un fichier `-whatsapp.txt` (`Pour Prénom sur WhatsApp · <numéro>`, puis le texte exact), écrit dans la voix de Marc (`fiches/voix.md`), et pour une collab avec un créateur, `fiches/talents.md`. Une question à laquelle tu ne sais pas répondre (un prix, une date que seul Marc connaît) : tu poses la question à Marc dans la même carte au lieu d'inventer.
+4. 10 personnes au plus par passage. S'il en reste, la dernière ligne le dit (« Encore 4 personnes : renvoie /whatsapp »).
+5. Le dernier texte porte « Tout envoyer (N) » comme d'habitude. Rien ne part sans le toucher de Marc.
+Personne n'attend : une ligne, « Personne n'attend ta réponse sur WhatsApp ». Le premier message dit combien de réponses suivent.
+
 ## La carte d'un créateur
 
 Son raccourci seul (`/lenapsl`) : en plus de sa fiche de suivi (voir « Le suivi en 1/1 de chaque créateur »), tu envoies sa carte, un fichier `NN-carte.txt` : première ligne `Photo : <adresse>` (la ligne `Photo :` de `fiche_createur`, jamais une autre image), puis 8 lignes au plus : son nom en gras, ses gains du mois, ses collabs en cours et leur étape, ce qu'on lui doit, sa prochaine échéance, sa dernière discussion avec Marc ; puis les boutons utiles (`Bouton : Ses tâches = tâches de Léna`, `Bouton : Lui écrire = message pour Léna`). Sans photo : la carte part en texte.

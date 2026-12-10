@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, teteCarte, citeCarte, estGroupe, clavierPourChat, send, envoyerFichiers } from "../telegram.mjs";
+import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, changerCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, teteCarte, citeCarte, estGroupe, clavierPourChat, send, envoyerFichiers } from "../telegram.mjs";
 
 describe("Alfred : messages Telegram", () => {
   it("échappe le MarkdownV2 hors et dans un bloc de code", () => {
@@ -387,6 +387,18 @@ describe("raccourcis des créateurs", () => {
       const b = ajouterCommandes("/point = Où j'en suis\n", "/valider\n/createurs\n/maj\n");
       expect(b.nouvelles).toEqual([]);
       expect(b.texte).toBe("/point = Où j'en suis\n");
+    });
+
+    it("change /whatsapp seulement s'il a encore l'ancien texte de base", () => {
+      const a = changerCommandes("/point = Où j'en suis\n/whatsapp = Qui attend ma réponse sur WhatsApp\n/argent = Factures\n");
+      expect(a.changees).toEqual(["/whatsapp"]);
+      expect(a.texte).toBe("/point = Où j'en suis\n/whatsapp = Réponds à tous ceux qui attendent ma réponse sur WhatsApp : une réponse prête par personne\n/argent = Factures\n");
+      // Déjà changé : rien ne bouge la deuxième fois.
+      expect(changerCommandes(a.texte)).toEqual({ texte: a.texte, changees: [] });
+      // Personnalisé par Marc : on n'y touche pas.
+      const perso = "/whatsapp = Seulement les créateurs\n";
+      expect(changerCommandes(perso)).toEqual({ texte: perso, changees: [] });
+      expect(COMMANDES_DE_BASE).toContain("/whatsapp = Réponds à tous ceux qui attendent ma réponse sur WhatsApp");
     });
 
     it("range un mail remis à plus tard dans la liste à valider", () => {

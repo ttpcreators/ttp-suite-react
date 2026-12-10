@@ -307,7 +307,7 @@ export const COMMANDES_DE_BASE = [
   "/point = Où j'en suis : tâches, mails, WhatsApp, argent",
   "/taches = Mes tâches du jour et en retard",
   "/mails = Les mails qui attendent ma réponse, toutes les boîtes",
-  "/whatsapp = Qui attend ma réponse sur WhatsApp",
+  "/whatsapp = Réponds à tous ceux qui attendent ma réponse sur WhatsApp : une réponse prête par personne",
   "/relances = Ce qu'il faut relancer : marques, créateurs, factures",
   "/publications = Les publications de la semaine et celles en retard",
   "/argent = Factures en retard, paiements reçus, reversements à faire",
@@ -496,6 +496,25 @@ export const COMMANDES_AJOUTEES = [
   "/createurs = Mes créateurs, une ligne chacun avec son raccourci",
   "/maj = Mets-toi à jour maintenant (sans attendre 4 h)",
 ];
+/**
+ * Commandes dont le texte de base a changé (« /whatsapp » prépare les réponses, demande de Marc du
+ * 10 décembre 2026) : la ligne de etat/commandes.txt est remplacée seulement si elle a encore
+ * l'ancien texte de base. Une commande que Marc a personnalisée ne bouge pas.
+ */
+export const COMMANDES_CHANGEES = [
+  { ancien: "/whatsapp = Qui attend ma réponse sur WhatsApp", nouveau: "/whatsapp = Réponds à tous ceux qui attendent ma réponse sur WhatsApp : une réponse prête par personne" },
+];
+export function changerCommandes(texte) {
+  let out = String(texte ?? "");
+  const changees = [];
+  for (const { ancien, nouveau } of COMMANDES_CHANGEES) {
+    const ligne = new RegExp(`^${ancien.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "m");
+    if (!ligne.test(out)) continue;
+    out = out.replace(ligne, nouveau);
+    changees.push(nouveau.split(" ")[0]);
+  }
+  return { texte: out, changees };
+}
 /** « /maj » (ou « mets-toi à jour ») : la mise à jour tout de suite, sans réveiller Claude (demande de Marc, 1er décembre 2026). */
 export const demandeMaj = (texte) => /^\s*(\/maj(@\w+)?|\/miseajour|mets[- ]toi [àa] jour)\s*[.!]?\s*$/i.test(String(texte ?? ""));
 export function ajouterCommandes(texte, deja) {
@@ -1857,6 +1876,9 @@ async function mettreMenu(token, chatId, here) {
     writeFileSync(fichierCommandes, avecAjouts);
     appendFileSync(fichierAjouts, `${nouvelles.join("\n")}\n`);
   }
+  // Les commandes dont le texte de base a changé (/whatsapp), si Marc ne les a pas personnalisées.
+  const { texte: change, changees } = changerCommandes(readFileSync(fichierCommandes, "utf8"));
+  if (changees.length) writeFileSync(fichierCommandes, change);
   const { commandes, refus } = menuDepuis(readFileSync(fichierCommandes, "utf8"), existsSync(file) ? readFileSync(file, "utf8") : "");
   const res = await api(token, "setMyCommands", { commands: commandes, scope: { type: "chat", chat_id: Number(chatId) } });
   if (!res.ok) throw new Error(`Telegram a refusé le menu : ${res.description ?? "erreur inconnue"}`);
