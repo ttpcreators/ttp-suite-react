@@ -557,7 +557,12 @@ export function Pricing() {
                           <input inputMode="decimal" value={a.followers} onChange={(e) => setAudOf(k, { followers: e.target.value })} placeholder="12 000" className={T_INPUT} />
                         </label>
                         <label className="flex flex-col gap-1">
-                          <span className={SMALL}>Engagement vues %</span>
+                          <span className={cn(SMALL, "flex items-center gap-1 whitespace-nowrap")}>
+                            Engagement %
+                            <HelpTip title="Engagement">
+                              <p>Calculé sur les vues, pas sur les abonnés : (likes + commentaires + partages) ÷ vues.</p>
+                            </HelpTip>
+                          </span>
                           <input
                             inputMode="decimal"
                             value={a.er}

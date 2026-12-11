@@ -90,6 +90,9 @@ const DEFAULT_CHECKLISTS: Checklist[] = [
   { id: "default", name: "Collaboration type", done: {} },
 ];
 
+/** Barre d'avancement : grise pendant le travail, verte seulement une fois finie (vert = validé). */
+const barTone = (pct: number) => (pct >= 100 ? "bg-[var(--st-ok)]" : "bg-foreground/60");
+
 type ChecklistView = "cards" | "list" | "table";
 
 export function Checklist() {
@@ -345,14 +348,14 @@ export function Checklist() {
                       </div>
                     </button>
                     <div className="flex items-center gap-2">
-                      <span className="text-lg font-bold tabular-nums text-foreground">
+                      <span className="text-lg font-light tabular-nums text-foreground">
                         {pct}%
                       </span>
                       {!ck.collab && <DeleteButton onClick={() => askRemove(ck)} />}
                     </div>
                   </div>
                   <button type="button" onClick={() => setSelectedId(ck.id)} aria-label={`Ouvrir ${ck.name}`} className="-my-2 py-2">
-                    <Progress value={pct} className="h-2" />
+                    <Progress value={pct} className="h-2 bg-field" indicatorClassName={barTone(pct)} />
                   </button>
                 </div>
               );
@@ -373,9 +376,9 @@ export function Checklist() {
                     <div className="mt-0.5 text-[11px] text-faint tabular-nums">{subLine(ck, dc)}</div>
                   </button>
                   <div className="hidden w-40 shrink-0 sm:block">
-                    <Progress value={pct} className="h-1.5" />
+                    <Progress value={pct} className="h-1.5 bg-field" indicatorClassName={barTone(pct)} />
                   </div>
-                  <span className="w-12 shrink-0 text-right text-sm font-bold tabular-nums text-foreground">{pct}%</span>
+                  <span className="w-12 shrink-0 text-right text-sm font-medium tabular-nums text-foreground">{pct}%</span>
                   {!ck.collab && <DeleteButton onClick={() => askRemove(ck)} />}
                 </div>
               );
@@ -406,8 +409,8 @@ export function Checklist() {
                       <td className="px-4 py-3 text-right text-[12px] tabular-nums text-muted-foreground">{ck.collab ? `${stepDef(ck.collab.step).short} · ` : ""}{dc} / {TOTAL_STEPS}</td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-2">
-                          <div className="hidden w-24 sm:block"><Progress value={pct} className="h-1.5" /></div>
-                          <span className="w-10 text-right text-[13px] font-bold tabular-nums text-foreground">{pct}%</span>
+                          <div className="hidden w-24 sm:block"><Progress value={pct} className="h-1.5 bg-field" indicatorClassName={barTone(pct)} /></div>
+                          <span className="w-10 text-right text-[13px] font-medium tabular-nums text-foreground">{pct}%</span>
                         </div>
                       </td>
                       <td className="px-4 py-3">
@@ -515,7 +518,7 @@ export function Checklist() {
             )}
           </div>
         </div>
-        <Progress value={pct} className="h-2.5" />
+        <Progress value={pct} className="h-2.5 bg-field" indicatorClassName={barTone(pct)} />
       </div>
 
       {/* Phases */}
