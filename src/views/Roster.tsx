@@ -367,7 +367,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
             <span className="font-semibold text-foreground">{staleCount} créateur{staleCount > 1 ? "s" : ""}</span>{" "}
             {staleCount > 1 ? "n'ont pas encore leurs chiffres" : "n'a pas encore ses chiffres"}{" "}
             {MONTH_PREP}<span className="font-semibold">{MONTH_LABEL}</span>.
-            {" "}Clique « Marquer à jour » sur {staleCount > 1 ? "leur" : "sa"} ligne une fois saisis.
+            {" "}Clique ↻ sur {staleCount > 1 ? "leur" : "sa"} ligne une fois saisis.
           </span>
         </div>
       )}
@@ -542,9 +542,10 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
                           type="button"
                           title={`Marquer les données à jour · ${MONTH_LABEL}`}
                           onClick={(e) => { e.stopPropagation(); markUpToDate(c, true); }}
-                          className="flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+                          aria-label="Marquer à jour"
+                          className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
                         >
-                          <RefreshCw className="h-3.5 w-3.5" /><span className="hidden xl:inline">Marquer à jour</span>
+                          <RefreshCw className="h-3.5 w-3.5" />
                         </button>
                       ))}
                     <span className="flex items-center gap-1.5" title={titleCase(label.toLowerCase())}>

@@ -48,7 +48,8 @@ export function IgRelancePastille({ nom, lang, etat, founder }: {
   const [texte, setTexte] = useState<string | null>(null);
   const info = etat === "a_reconnecter" ? "Instagram à reconnecter (lien expiré)" : "Instagram non connecté";
   // Gris comme les autres boutons de la ligne : seul le petit point orange dit « à relancer ».
-  const pill = "relative flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-foreground/[0.05] px-2.5 text-[12px] font-medium text-foreground";
+  // Rond gris, icône seule (la colonne est étroite) : seul le petit point orange dit « à relancer ».
+  const pill = "relative grid size-8 shrink-0 place-items-center rounded-full bg-foreground/[0.05] text-foreground";
   const dot = <span aria-hidden className="absolute right-0.5 top-0.5 size-2 rounded-full bg-wait ring-2 ring-card" />;
 
   if (!founder) {
@@ -95,7 +96,6 @@ export function IgRelancePastille({ nom, lang, etat, founder }: {
           className={cn(pill, "transition-colors hover:bg-foreground/[0.09] disabled:opacity-50")}
         >
           {busy ? <Spin size={12} /> : <PlatformIcon platform="instagram" className="h-3.5 w-3.5 text-muted-foreground" />}
-          <span className="hidden xl:inline">Relancer</span>
           {dot}
         </button>
       </PopoverAnchor>
