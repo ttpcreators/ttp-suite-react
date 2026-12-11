@@ -16,6 +16,8 @@ import { MediakitThemePicker } from "@/components/ui/mediakit-theme-picker";
 import { knownBioEn } from "@/lib/mediakitBiosEn";
 import { creatorAudience, type AudienceRow } from "@/lib/creatorAudience";
 import { mergeRates, ratesFromPricing, type RatesMerge } from "@/lib/mediakitRates";
+import { grilleDuCreateur } from "@/lib/prixGrilleDb";
+import { lignesKit } from "@/lib/prixGrille";
 import type { RateOverrides } from "@/lib/pricing";
 import { KitRatesDialog } from "@/components/kit-rates-dialog";
 import { PublishSiteButton } from "@/components/publish-site-button";
@@ -446,7 +448,12 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
       if (error || !data) return toast("Fiche illisible, réessaie");
       invalidateAppState();
       const st = (await getAppState()) as AppState;
-      const { rows, missing } = ratesFromPricing(creatorAudience(data as AudienceRow), (st["pricingRates"] as RateOverrides | undefined) ?? {});
+      const calc = ratesFromPricing(creatorAudience(data as AudienceRow), (st["pricingRates"] as RateOverrides | undefined) ?? {});
+      // Instagram : la grille de prix de Tarifs (même calcul que l'onglet Grille) ; les autres
+      // plateformes gardent le calcul du barème tant qu'elles n'ont pas de grille à elles.
+      const ig = await grilleDuCreateur(selId, Date.now());
+      const rows = [...(ig ? lignesKit(ig) : []), ...calc.rows.filter((r) => !/instagram/i.test(r.label))];
+      const missing = ig ? calc.missing.filter((m) => m !== "Instagram") : calc.missing;
       if (!rows.length) return toast(missing.length ? `Il manque les abonnés ${missing.join(", ")}` : "Aucune audience sur sa fiche");
       const merge = mergeRates(mk.rates ?? [], rows);
       if (!merge.added.length && !merge.replaced.length) return toast("La grille est déjà à jour");

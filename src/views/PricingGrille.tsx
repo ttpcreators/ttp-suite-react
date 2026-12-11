@@ -1,19 +1,25 @@
 import { useEffect, useMemo, useState } from "react";
-import { Copy, Search } from "@/components/icons";
+import { Copy, FileText, Search, Image as ImageIcon } from "@/components/icons";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { HelpTip } from "@/components/ui/help-tip";
 import { ConfirmDialog } from "@/components/ui/action-menu";
 import { toast } from "@/components/ui/toast";
-import { formatEuro } from "@/lib/appState";
+import { formatEuro, useAppState } from "@/lib/appState";
 import { fmtCompact } from "@/lib/timeSeries";
 import { EMPTY } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { useStickyState } from "@/lib/useStickyState";
 import { parseFollowers } from "@/lib/pricing";
-import { detailTranches, grillePrix, prixPacks, texteGrille, type Grille } from "@/lib/prixGrille";
+import { COMPO_VIDE, LIBELLES, SANS_OPTIONS, composer, detailTranches, grillePrix, lignesFacture, lignesKit, prixPacks, texteDevis, texteGrille, type Composition, type FormatCompo, type Grille, type Options, type Taux } from "@/lib/prixGrille";
 import { chargerRoster, chargerScouting, type ProfilPrix } from "@/lib/prixGrilleDb";
-import { T_INPUT } from "./PricingTarif";
+import { CheckRow, Stepper, T_INPUT } from "./PricingTarif";
+import { Picker } from "@/components/ui/form";
+import { readTarifGrid } from "@/lib/pricingTTP";
+import { putInvoicePrefill } from "@/lib/invoicePrefill";
+import { mergeRates, type RatesMerge } from "@/lib/mediakitRates";
+import { readKit, writeKitRates } from "@/lib/mediakitRatesDb";
+import { KitRatesDialog } from "@/components/kit-rates-dialog";
 
 /*
  * Onglet « Grille » de la page Tarifs : le prix Instagram de chaque créateur du roster et du
@@ -41,6 +47,12 @@ export function PricingGrille() {
   // Vues d'un reel lues sur une capture (non enregistrées) : profil → saisie.
   const [vuesSaisies, setVuesSaisies] = useState<Record<string, string>>({});
   const [aCopier, setACopier] = useState<{ nom: string; texte: string } | null>(null);
+  // « Mettre au kit » : lignes calculées → grille du media kit (créateur du roster).
+  const [kitPlan, setKitPlan] = useState<{ id: string; nom: string; computed: ReturnType<typeof lignesKit>; merge: RatesMerge } | null>(null);
+  const [kitBusy, setKitBusy] = useState(false);
+  // Options des devis : pourcentages du barème de l'agence (les mêmes que l'onglet Influence).
+  const { data: rates } = useAppState((st) => (st.pricingRates as Record<string, unknown> | undefined) ?? {});
+  const taux: Taux = useMemo(() => readTarifGrid(rates?.ttp), [rates]);
   const [maintenant] = useState(() => Date.now());
 
   useEffect(() => {
@@ -74,12 +86,44 @@ export function PricingGrille() {
   const sel = lignes.find((l) => l.p.cle === choisi) ?? null;
   const visibles = lignes.slice(0, MAX_LIGNES);
 
+  const prepareKit = async (l: Ligne) => {
+    if (!l.g || l.p.origine !== "roster" || kitBusy) return;
+    const computed = lignesKit(l.g);
+    setKitBusy(true);
+    const kit = await readKit(l.p.id);
+    setKitBusy(false);
+    if (!kit) return toast("Media kit illisible, réessaie");
+    const merge = mergeRates(Array.isArray(kit.rates) ? kit.rates : [], computed);
+    if (!merge.added.length && !merge.replaced.length) return toast(`Le media kit de ${l.p.nom} a déjà ces prix`);
+    setKitPlan({ id: l.p.id, nom: l.p.nom, computed, merge });
+  };
+  const applyKit = async () => {
+    if (!kitPlan || kitBusy) return;
+    setKitBusy(true);
+    const done = await writeKitRates(kitPlan.id, kitPlan.computed);
+    setKitBusy(false);
+    if (!done) return toast("Erreur, réessaie");
+    toast(`Prix du media kit de ${kitPlan.nom} à jour ✓`);
+    setKitPlan(null);
+  };
+  const createQuote = (l: Ligne, lines: { label: string; unit: number }[]) => {
+    // Le créateur n'est repris que s'il est du roster (Facturation relie la facture à sa fiche).
+    const ok = putInvoicePrefill({ creator: l.p.origine === "roster" ? l.p.nom : "", brand: "", lines, doc: "devis" });
+    if (!ok) return toast("Impossible de préparer le devis");
+    window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "facturation" }));
+  };
+
   const detail = (l: Ligne) => (
     <Detail
+      key={l.p.cle}
       l={l}
+      taux={taux}
       vues={vuesSaisies[l.p.cle] ?? ""}
       onVues={(v) => setVuesSaisies((m) => ({ ...m, [l.p.cle]: v }))}
       onCopier={(texte) => setACopier({ nom: l.p.nom, texte })}
+      onDevis={(lines) => createQuote(l, lines)}
+      onKit={l.p.origine === "roster" ? () => void prepareKit(l) : undefined}
+      kitBusy={kitBusy}
     />
   );
 
@@ -165,10 +209,20 @@ export function PricingGrille() {
         {sel ? detail(sel) : <div className="py-8 text-center text-[13px] text-muted-foreground">Choisis un profil pour voir ses prix et ses packs.</div>}
       </section>
 
+      {kitPlan && (
+        <KitRatesDialog
+          title={`Media kit de ${kitPlan.nom}`}
+          merge={kitPlan.merge}
+          confirmLabel="Mettre au kit"
+          busy={kitBusy}
+          onConfirm={() => void applyKit()}
+          onClose={() => setKitPlan(null)}
+        />
+      )}
       {aCopier && (
         <ConfirmDialog
           title="Prix validé par Marc ?"
-          message={`Aucun prix n'est transmis à une marque sans la validation de Marc. Copier la grille de ${aCopier.nom} ?`}
+          message={`Aucun prix n'est transmis à une marque sans la validation de Marc. Copier pour ${aCopier.nom} ?`}
           confirmLabel="Copier"
           onCancel={() => setACopier(null)}
           onConfirm={() => {
@@ -182,9 +236,32 @@ export function PricingGrille() {
   );
 }
 
-function Detail({ l, vues, onVues, onCopier }: { l: Ligne; vues: string; onVues: (v: string) => void; onCopier: (texte: string) => void }) {
+const FORMATS_COMPO: { f: FormatCompo; label: string }[] = [
+  { f: "reel", label: "Reels" },
+  { f: "post", label: "Posts" },
+  { f: "carrousel", label: "Carrousels" },
+  { f: "stories", label: "Stories" },
+  { f: "ugc", label: "Contenus UGC" },
+];
+
+function Detail({ l, taux, vues, onVues, onCopier, onDevis, onKit, kitBusy }: {
+  l: Ligne;
+  taux: Taux;
+  vues: string;
+  onVues: (v: string) => void;
+  onCopier: (texte: string) => void;
+  onDevis: (lines: { label: string; unit: number }[]) => void;
+  onKit?: () => void;
+  kitBusy: boolean;
+}) {
   const { p, g } = l;
   const packs = g ? prixPacks(g) : [];
+  // Devis sur mesure : contenus (+1 / −1) et options du barème.
+  const [compo, setCompo] = useState<Composition>(COMPO_VIDE);
+  const [opts, setOpts] = useState<Options>(SANS_OPTIONS);
+  const setO = (patch: Partial<Options>) => setOpts((o) => ({ ...o, ...patch }));
+  const devis = g ? composer(g, compo, opts, taux) : null;
+  const vide = !devis || devis.lignes.length === 0;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-3">
@@ -223,7 +300,13 @@ function Detail({ l, vues, onVues, onCopier }: { l: Ligne; vues: string; onVues:
             <div className="mb-2 text-[13px] font-semibold text-foreground">Packs</div>
             <ul className="flex flex-col gap-1.5">
               {packs.map((k) => (
-                <li key={k.id} className="flex items-center justify-between gap-3 rounded-xl bg-panel px-3 py-2">
+                <li key={k.id}>
+                  <button
+                    type="button"
+                    onClick={() => setCompo({ ...COMPO_VIDE, ...k.contenu })}
+                    title="Partir de ce pack dans le devis sur mesure"
+                    className="flex w-full items-center justify-between gap-3 rounded-xl bg-panel px-3 py-2 text-left transition-colors hover:bg-rowhover"
+                  >
                   <span className="min-w-0">
                     <span className="block truncate text-[13px] font-medium text-foreground">{k.nom}</span>
                     <span className="block truncate text-[11px] text-muted-foreground">{k.resume}</span>
@@ -232,9 +315,87 @@ function Detail({ l, vues, onVues, onCopier }: { l: Ligne; vues: string; onVues:
                     <span className="block text-[13px] font-semibold tabular-nums text-foreground">{formatEuro(k.prix)}</span>
                     <span className="block text-[11px] tabular-nums text-muted-foreground"><s>{formatEuro(k.unitaire)}</s> · −{k.remise} %</span>
                   </span>
+                  </button>
                 </li>
               ))}
             </ul>
+          </div>
+
+          <div>
+            <div className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-foreground">
+              Devis sur mesure
+              <HelpTip title="Devis sur mesure">
+                <p>Ajoute les contenus demandés par la marque avec + et −, ou pars d'un pack en le touchant.</p>
+                <p>Remise de volume : 2 contenus −15 %, 3 à 5 −20 %, 6 et plus −25 % (3 stories comptent pour un contenu, l'UGC n'est pas remisé). Les options suivent le barème de l'agence.</p>
+              </HelpTip>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              {FORMATS_COMPO.map(({ f, label }) => (
+                <div key={f} className="flex items-center justify-between gap-3">
+                  <span className="min-w-0 text-[13px] text-foreground">
+                    {label}
+                    <span className="ml-1.5 text-[11px] text-muted-foreground">{f === "stories" ? `${formatEuro(g.prix.stories)} les 3` : formatEuro(g.prix[f])}</span>
+                  </span>
+                  <Stepper label={LIBELLES[f]} value={compo[f]} max={f === "stories" ? 60 : 20} onChange={(n) => setCompo((c) => ({ ...c, [f]: n }))} />
+                </div>
+              ))}
+            </div>
+            <div className="mt-3 flex flex-col gap-1.5 rounded-xl bg-panel p-3">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[13px] text-foreground">Droits organiques</span>
+                <Stepper label="Droits organiques" value={opts.droitsTranches} max={8} unit={(n) => (n ? `${n * 3} mois` : "Aucun")} onChange={(n) => setO({ droitsTranches: n })} />
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[13px] text-foreground">Paid media</span>
+                <Stepper label="Paid media" value={opts.paidMois} max={12} unit={(n) => (n ? `${n} mois` : "Aucun")} onChange={(n) => setO({ paidMois: n })} />
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="w-32 shrink-0">
+                  <Picker
+                    ariaLabel="Exclusivité"
+                    value={opts.exclusivite}
+                    onChange={(v) => setO({ exclusivite: v as Options["exclusivite"], exclusiviteMois: v === "aucune" ? 0 : Math.max(1, opts.exclusiviteMois) })}
+                    options={[{ value: "aucune", label: "Sans exclusivité" }, { value: "restreinte", label: "Exclu. restreinte" }, { value: "large", label: "Exclu. large" }]}
+                  />
+                </span>
+                {opts.exclusivite !== "aucune" && <Stepper label="Exclusivité" value={opts.exclusiviteMois} min={1} max={12} unit={(n) => `${n} mois`} onChange={(n) => setO({ exclusiviteMois: n })} />}
+              </div>
+              <CheckRow checked={opts.urgence} onChange={(v) => setO({ urgence: v })}>Urgence, publication sous {taux.rushDays} jours</CheckRow>
+              <CheckRow checked={opts.lienCode} onChange={(v) => setO({ lienCode: v })}>Lien en bio ou code promo</CheckRow>
+            </div>
+            {devis && !vide && (
+              <div className="mt-3 rounded-xl bg-panel p-3">
+                <ul className="flex flex-col gap-1 text-[12px]">
+                  {lignesFacture(devis).map((x) => (
+                    <li key={x.label} className="flex justify-between gap-3">
+                      <span className="min-w-0 text-muted-foreground">{x.label}</span>
+                      <span className="shrink-0 tabular-nums text-foreground">{formatEuro(x.unit)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-border pt-2">
+                  <span className="text-[13px] font-semibold text-foreground">Total HT</span>
+                  <span className="text-[17px] font-semibold tabular-nums text-foreground">{formatEuro(devis.total)}</span>
+                </div>
+                <div className="flex justify-between gap-3 text-[11px] text-muted-foreground">
+                  <span>Plancher de négociation</span>
+                  <span className="tabular-nums">{formatEuro(devis.plancher)}</span>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => onCopier(texteDevis(p.nom, devis, formatEuro))} className="flex h-10 items-center justify-center gap-1.5 rounded-full bg-surface text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover max-md:h-11">
+                    <Copy className="h-4 w-4" /> Copier
+                  </button>
+                  <button type="button" onClick={() => onDevis(lignesFacture(devis))} className="flex h-10 items-center justify-center gap-1.5 rounded-full bg-primary text-[13px] font-semibold text-primary-foreground max-md:h-11">
+                    <FileText className="h-4 w-4" /> Créer le devis
+                  </button>
+                </div>
+              </div>
+            )}
+            {!vide && (
+              <button type="button" onClick={() => { setCompo(COMPO_VIDE); setOpts(SANS_OPTIONS); }} className="mt-2 text-[12px] text-muted-foreground underline-offset-2 hover:underline">
+                Tout effacer
+              </button>
+            )}
           </div>
 
           <div>
@@ -283,13 +444,25 @@ function Detail({ l, vues, onVues, onCopier }: { l: Ligne; vues: string; onVues:
             </ul>
           )}
 
-          <button
-            type="button"
-            onClick={() => onCopier(texteGrille(p.nom, g, packs, formatEuro))}
-            className="flex h-10 items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground max-md:h-11"
-          >
-            <Copy className="h-4 w-4" /> Copier
-          </button>
+          <div className={cn("grid gap-2", onKit ? "grid-cols-2" : "grid-cols-1")}>
+            <button
+              type="button"
+              onClick={() => onCopier(texteGrille(p.nom, g, packs, formatEuro))}
+              className="flex h-10 items-center justify-center gap-1.5 rounded-full bg-surface px-4 text-[13px] font-medium text-foreground ring-1 ring-border transition-colors hover:bg-rowhover max-md:h-11"
+            >
+              <Copy className="h-4 w-4" /> Copier
+            </button>
+            {onKit && (
+              <button
+                type="button"
+                disabled={kitBusy}
+                onClick={onKit}
+                className="flex h-10 items-center justify-center gap-1.5 rounded-full bg-surface px-4 text-[13px] font-medium text-foreground ring-1 ring-border transition-colors hover:bg-rowhover disabled:opacity-50 max-md:h-11"
+              >
+                <ImageIcon className="h-4 w-4" /> Mettre au kit
+              </button>
+            )}
+          </div>
           <div className="text-center text-[11px] text-faint">Prix HT indicatifs. Aucun prix transmis à une marque sans validation de Marc.</div>
         </>
       )}

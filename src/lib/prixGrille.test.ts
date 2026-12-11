@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   arrondi, prixBaseReel, detailTranches, engagementLisse, coefEngagement, coefVues, mediane, estUnReelSeul,
-  grillePrix, prixPacks, reelsSignes, nomCle, texteGrille, PACKS, PRIX_MIN, UGC_MIN, UGC_MAX, type PostIg,
+  grillePrix, prixPacks, reelsSignes, nomCle, texteGrille, composer, lignesFacture, texteDevis, lignesKit, remiseVolume, unites, SANS_OPTIONS, PACKS, PRIX_MIN, UGC_MIN, UGC_MAX, type PostIg,
 } from "./prixGrille";
 import { lireCachet } from "../../supabase/functions/_shared/cachet.ts";
 
@@ -204,7 +204,7 @@ describe("prixPacks", () => {
         expect(p.economie).toBe(p.unitaire - p.prix);
         expect(p.prix).toBeGreaterThan(0);
         // Jamais sous le plancher de ses contenus.
-        const plancher = (p.contenu.reel ?? 0) * g.prix.reel * 0.75 + (p.contenu.stories ?? 0) * g.prix.stories * 0.75 + (p.contenu.carrousel ?? 0) * g.prix.carrousel * 0.75;
+        const plancher = (p.contenu.reel ?? 0) * g.prix.reel * 0.75 + ((p.contenu.stories ?? 0) / 3) * g.prix.stories * 0.75 + (p.contenu.carrousel ?? 0) * g.prix.carrousel * 0.75;
         expect(p.prix).toBeGreaterThanOrEqual(Math.floor(plancher * 0.97));
       }
     }
@@ -226,5 +226,77 @@ describe("prixPacks", () => {
   it("les packs attendus existent", () => {
     expect(PACKS.map((p) => p.resume)).toContain("1 reel + 3 stories");
     expect(PACKS.map((p) => p.resume)).toContain("2 reels + 6 stories");
+  });
+});
+
+describe("composer (devis sur mesure)", () => {
+  const TAUX = { rightsPct: 25, paidPct: 30, exclRestrictedPct: 10, exclWidePct: 20, rushPct: 20, rushDays: 7, linkPct: 10 };
+  const g = grillePrix({ abonnes: 25_000, posts: [], maintenant: NOW })!; // reel 730, post 440, carrousel 550, stories 260, ugc 400
+
+  it("remise de volume selon les contenus publiés", () => {
+    expect(remiseVolume(1)).toBe(0);
+    expect(remiseVolume(2)).toBe(15);
+    expect(remiseVolume(3)).toBe(20);
+    expect(remiseVolume(5.9)).toBe(20);
+    expect(remiseVolume(6)).toBe(25);
+    expect(unites({ reel: 2, post: 1, stories: 6 })).toBe(5);
+    expect(unites({ stories: 4 })).toBeCloseTo(1.333, 3);
+  });
+  it("2 reels + 1 post + 6 stories", () => {
+    const d = composer(g, { reel: 2, post: 1, stories: 6 });
+    expect(d.sousTotal).toBe(730 * 2 + 440 + 520);
+    expect(d.remisePct).toBe(20);
+    expect(d.total).toBe(1950);
+    expect(d.total).toBeLessThan(d.sousTotal);
+    expect(lignesFacture(d).reduce((s, l) => s + l.unit, 0)).toBe(d.total);
+  });
+  it("stories hors lot de 3 : au tiers du lot, arrondi", () => {
+    expect(composer(g, { stories: 4 }).sousTotal).toBe(350);
+    expect(composer(g, { stories: 1 }).sousTotal).toBe(90);
+  });
+  it("un seul contenu : pas de remise", () => {
+    const d = composer(g, { reel: 1 });
+    expect(d).toMatchObject({ sousTotal: 730, remise: 0, total: 730, plancher: 550 });
+  });
+  it("l'UGC n'est ni compté ni remisé", () => {
+    const d = composer(g, { reel: 1, ugc: 2 });
+    expect(d).toMatchObject({ remisePct: 0, ugc: 800, total: 1530 });
+    expect(composer(g, { ugc: 3 }).total).toBe(1200);
+  });
+  it("options du barème sur le prix remisé", () => {
+    const d = composer(g, { reel: 1, stories: 3 }, { ...SANS_OPTIONS, paidMois: 1, exclusivite: "restreinte", exclusiviteMois: 2, urgence: true, lienCode: true, droitsTranches: 1 }, TAUX);
+    const base = d.sousTotal - d.remise;
+    expect(d.majorations.map((m) => m.pct)).toEqual([25, 20, 20, 10, 30]);
+    expect(d.total).toBe(base + d.majorations.reduce((s, m) => s + m.montant, 0));
+    expect(lignesFacture(d).reduce((s, l) => s + l.unit, 0)).toBe(d.total);
+    expect(d.plancher).toBeLessThanOrEqual(d.total);
+    expect(composer(g, { reel: 1 }, { ...SANS_OPTIONS, paidMois: 2 }).majorations).toEqual([]);
+  });
+  it("rien de choisi : devis vide", () => {
+    expect(composer(g, {})).toMatchObject({ lignes: [], total: 0, plancher: 0 });
+    expect(composer(g, { reel: -2, post: Number.NaN, stories: 2.7 })).toMatchObject({ lignes: [{ format: "stories", qty: 2 }] });
+  });
+  it("le devis ne passe jamais sous le plancher et reste moins cher que l'unité", () => {
+    for (let f = 1000; f <= 2_000_000; f = Math.round(f * 1.21)) {
+      const gg = grillePrix({ abonnes: f, erMoyen: 2, maintenant: NOW })!;
+      for (const c of [{ reel: 1, stories: 3 }, { reel: 2, post: 1, stories: 6 }, { carrousel: 3, stories: 9, reel: 3 }, { post: 2 }, { stories: 5 }]) {
+        const d = composer(gg, c);
+        expect(d.total).toBeLessThanOrEqual(d.sousTotal);
+        expect(d.total).toBeGreaterThanOrEqual(d.plancher);
+        if (d.remisePct) expect(d.total).toBeLessThan(d.sousTotal);
+      }
+    }
+  });
+  it("texte du devis et lignes du kit", () => {
+    const t = texteDevis("ZZZ-Camille Test", composer(g, { reel: 2, post: 1, stories: 6 }), (n) => `${n} €`);
+    expect(t.includes("Total : 1950 €")).toBe(true);
+    expect(t.includes("à valider par Marc")).toBe(true);
+    expect(lignesKit(g)).toEqual([
+      { label: "Réel Instagram", price: "730" },
+      { label: "Post Instagram", price: "440" },
+      { label: "Carrousel Instagram", price: "550" },
+      { label: "Story Instagram", price: "260", detail: "Lot de 3 stories", detailEn: "Set of 3 stories" },
+      { label: "Contenu UGC", price: "400" },
+    ]);
   });
 });
