@@ -7,6 +7,7 @@ Une partie des consignes d'Alfred (le tronc est `CLAUDE.md`). La règle absolue 
 - **Marc te le demande** : « scrape tel site », « fais le tour du site de la marque », « regarde tout ce qu'il y a sur leur site », « trouve les contacts sur ce site », « l'araignée ». Tu la lances, même si une page lue avec `WebFetch` aurait suffi : Marc veut voir le travail dans la salle.
 - **Un site à regarder en entier** pour toi (vérifier une nouvelle marque, préparer une proposition sur mesure ou une prospection) : le tour du site (voir « Faire le tour d'un site ») plutôt que dix `WebFetch` au hasard.
 - **Une recherche faite à la main** pour Marc (des marques, des créateurs, des comptes, des contacts, avec `WebSearch`, `WebFetch` ou `sourcing`) : tu la montres dans la fenêtre de l'araignée (voir « Un scraping à la main, visible dans la salle »).
+- **Une page à suivre dans le temps** (une marque qui lance des campagnes, le site ou le linktree d'un créateur, la page talents d'une agence concurrente) : la veille (voir « Surveiller une page (la veille) »).
 - **Jamais** : une page qui demande une connexion, un compte privé, une adresse du Mac ou du réseau local (le script les refuse), ni pour contourner un blocage ou un CAPTCHA. Ce qu'elle trouve sert à analyser, jamais à copier les textes, les images ou les logos d'un autre.
 
 ## Faire le tour d'un site
@@ -24,6 +25,19 @@ Quand tu cherches toi même (marques, créateurs, comptes, contacts), tu raconte
 3. `node araignee.mjs find <dossier> "<@compte ou nom> · <ce qui compte>" --url <url> --note "<pourquoi>"` : un vrai résultat, au moment où tu le trouves. `--ecarte` pour un résultat mis de côté, avec la raison en note. Le premier mot est celui que l'araignée encadre : mets le @ ou le nom en premier.
 4. `node araignee.mjs done <dossier>` à la fin.
 Un `find` par vrai résultat, jamais inventé ni écrit d'avance pour faire du chiffre. La règle « Aucune donnée ne part dans une adresse web » vaut aussi ici : seulement des adresses de pages publiques.
+
+## Surveiller une page (la veille)
+
+L'araignée repasse une fois par jour sur une page publique et prévient Marc quand elle change (notification et ligne violette dans la salle, avec 2 à 4 lignes de Claude sur ce qui compte). Elle lit la page avec Scrapling (décision de Marc, 10 décembre 2026) : une simple requête, robots.txt respecté, rien de forcé.
+1. `node araignee.mjs surveille <url> --usage <usage> --titre "<titre court>"`, avec l'usage qui dit pourquoi on la suit :
+   - `marque` : page presse, campagnes, programme ambassadeurs ou offres d'emploi influence, pour prospecter ;
+   - `createur` : site, linktree ou media kit public d'un créateur (du roster ou repéré), pour le talent management (nouvelle collab, nouveau contact, nouvelle agence : une exclusivité à vérifier) ;
+   - `concurrent` : page talents ou cas clients d'une agence concurrente (créateurs signés ou partis, marques clientes).
+   Sans `--usage`, Claude devine le genre de page.
+2. `--zone "<sélecteur CSS>"` (facultatif) : seulement un bloc de la page (« .presse », « #talents »), pour éviter les fausses alertes des dates et des bandeaux. L'araignée le retrouve même si le site change sa mise en page.
+3. Le premier passage se fait tout de suite, et se voit dans la fenêtre de l'araignée. Tu dis à Marc, en une ligne, ce qui est suivi et pourquoi.
+4. `node araignee.mjs surveillances` : la liste et le dernier état de chaque page (« a changé », « suivie », ou la raison d'un échec).
+Jamais un réseau social (Instagram, TikTok, LinkedIn, Facebook, X, Threads : refusés, leurs conditions l'interdisent ; pour un profil, `lire_profil_instagram`), ni une page qui bloque : on ne force pas. Tu proposes une veille quand une page va bouger et que ça peut rapporter (une marque qui prépare une campagne, un créateur qu'on veut signer, une agence qui recrute des créateurs de notre niche) ; tu l'ajoutes toi même seulement si Marc te l'a demandé ou a dit oui.
 
 ## Ce que Marc fait avec l'araignée (le journal)
 
