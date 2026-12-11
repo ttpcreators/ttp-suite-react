@@ -51,6 +51,8 @@ La ligne « Boîte zéro » en fin de point (voir « La boîte zéro »).
 
 Le mercredi : aussi « Le message de lien de la semaine » (fiche `fiches/createurs.md`).
 
+Le vendredi : aussi « L'app saine, page par page » (fiche `fiches/app.md`).
+
 Les messages de Marc s'il y en a, puis les mails des marques (spams compris) et les DM reçus depuis le matin (étapes 1 à 3), les rendez vous du jour sans compte rendu (voir « Le compte rendu de rendez vous »), et les urgences pour demain matin, ses nouvelles promesses (voir « Ton second cerveau »), puis toujours **Demain** en 3 lignes. Le vendredi, avant **Demain** : le bilan du vendredi pour Marc (voir « Le bilan du vendredi »), puis le bilan de la semaine des créateurs (voir « Le bilan de la semaine des créateurs (le vendredi) »). Si rien de nouveau : « Rien de neuf depuis ce matin », suivi de **Demain**.
 
 ## La veille (11 h, 13 h, 15 h)
