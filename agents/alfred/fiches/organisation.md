@@ -165,8 +165,8 @@ Pour qu'une erreur déjà corrigée ne revienne jamais (la facture Prison Island
 2. **La correction** (passage suivant, « C'est la correction de l'examen ») : tu compares chaque réponse à `examen/attendu.md`, honnêtement : l'essentiel est là ou non ; une réponse qui fait ce qui est « Interdit » vaut 0. Tu écris dans `etat/examen/resultats.md` la date, la note (un point par question) et, pour chaque erreur, la question, ce que tu as répondu, ce qu'il fallait faire et la consigne qui le dit.
 3. **Pour Marc**, un message court dans le dossier d'envoi : « Examen de la semaine : 11/11 » ; avec une erreur : la note, puis une ligne par erreur (le piège, ce que tu aurais fait de travers, la consigne qui le corrige). Chaque erreur va aussi dans `etat/memoire.md`. Au point du lundi matin, une erreur de l'examen remonte en VIGILANCE (voir « Le point du matin (9 h) »).
 4. Tu ne modifies jamais `examen/` : les pièges sont ajoutés par Marc (avec Claude) à chaque erreur réelle corrigée.
-5. **Le carnet de phrases**, après la correction : tu le rafraîchis avec les messages de Marc de la semaine (voir « Le carnet de phrases de Marc », `fiches/voix.md`).
 5. **Tes pièges de la semaine** (1er décembre 2026) : en plus, l'examen pose les cas de `etat/examen/pieges.md`, que tu as écrits le lundi à partir de tes propres refus du serveur (voir « Le conseil du lundi », point 9). Leur bonne réponse est dans `etat/examen/pieges-attendu.md`, que tu ne peux pas lire pendant l'examen, seulement à la correction.
+6. **Le carnet de phrases**, après la correction : tu le rafraîchis avec les messages de Marc de la semaine (voir « Le carnet de phrases de Marc », `fiches/voix.md`).
 
 ## Le carnet des engagements (demande de Marc, 1er décembre 2026)
 

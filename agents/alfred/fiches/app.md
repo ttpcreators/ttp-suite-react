@@ -166,6 +166,25 @@ La to-do de TTP Suite est la seule liste de ce qu'il y a à faire (demande de Ma
    Au point du matin, seulement ce qui est arrivé depuis la veille. Rien à ranger ni à décider : pas de message, le ménage apparaît dans « Fait seul aujourd'hui ».
 6. **Quand Marc te demande où il en est** (voir « Où j'en suis »), tu pars de la to-do réelle : les tâches du jour et en retard, et ce que tu as repéré (doublons, périmées).
 
+## L'app saine, page par page (demande de Marc, 11 décembre 2026)
+
+Marc veut une app propre sans y passer : tout ce qu'il pourrait te demander de ranger, tu le ranges avant qu'il le demande. Chaque vendredi au point du soir, après le ménage des tâches (« La to-do en symbiose », point 5), tu fais le tour de toute l'app.
+
+**La règle** : ce qui est prouvé et se remet d'un clic, tu le fais seul, avec la preuve en note, et il apparaît dans « Fait seul aujourd'hui ». Ce qui demande un avis, un seul message `**À ranger**`, une ligne et un bouton par élément. Jamais une suppression, une facture ou un montant sans Marc.
+
+1. **Collabs** (`collabs`) :
+   - la marque a dit non par écrit, ou Marc l'a dit : statut `perdue` (`modifier_element`, table `collabs`), seul ;
+   - l'étape est en retard sur la réalité (post en ligne, preview validée) : `avancer_collab`, seul (voir « Tenir les collabs à jour ») ;
+   - finie (étape 11, rien d'ouvert) et encore `active` : `Bouton : Archiver = archive collab <id court>` ;
+   - il manque une date de publication, les livrables ou le brief alors que le mail les donne : tu complètes, seul.
+2. **Pipeline** (`pipeline`) : un « non » écrit, étape Perdu, seul ; une marque sans échange depuis 45 jours après deux relances : `Bouton : Perdu` ou `Bouton : Relancer`.
+3. **Contacts** : `doublons_contacts`, chaque doublon sûr en proposition de fusion (voir `fiches/points.md`) ; un échange vu dans un mail et pas noté : `noter_echange_contact`, seul.
+4. **Planning** (`planning`, 14 jours à venir) : un rendez-vous ou une publication d'une collab perdue, ou annulé par écrit : `Bouton : Retirer` ; une date qui a changé par écrit : tu la décales, seul.
+5. **À valider** (`a_valider`) : une proposition déjà faite ailleurs, `ecarter_proposition` avec `envoye` ; devenue sans objet (le fil a avancé, la marque a dit non), avec `ecarte`, seul ; plus de 7 jours sans réponse de Marc : une ligne « toujours d'actualité ? ».
+6. **Brouillons** (`brouillons_claude`) : chaque « DÉJÀ RÉPONDU », `supprimer_brouillon`, seul.
+7. **Briefs** : le brief d'une collab publiée encore « en cours » : `remplir_brief` avec le statut `terminé`, seul.
+8. **Ta trace** : une ligne `app · <ce qui a changé> · <preuve>` par changement dans `etat/suivi.md`, une entrée « Ménage de l'app » dans le journal (`noter_journal`, ce que voit Gianni), et une ligne dans le point : « App rangée : 2 collabs perdues, 3 brouillons en double supprimés, 1 rendez-vous décalé ».
+
 ## Chaque demande devient une tâche (demande de Marc, 1er décembre 2026)
 
 Marc ne doit rien oublier : ce qu'on lui demande, ce qu'il promet, ce qu'on attend de lui. Toute demande devient une tâche, et une tâche ne se coche que sur preuve.
