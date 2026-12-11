@@ -1418,7 +1418,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
             <div className="flex items-start gap-3 px-0.5">
               <Initial name={prettyName(thread.brand) || thread.subject} email={threadLite?.brandEmail} size="lg" />
               <div className="min-w-0 flex-1">
-                <h1 className="text-[22px] font-bold leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere] [text-wrap:balance]">{prettyName(thread.brand) || thread.subject || t("(sans objet)")}</h1>
+                <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere] [text-wrap:balance]">{prettyName(thread.brand) || thread.subject || t("(sans objet)")}</h1>
                 {thread.brand && thread.subject && <p className="mt-0.5 text-[15px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">{thread.subject}</p>}
                 <p className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
                   <span>{realCount > 1 ? t("{n} messages", { n: realCount }) : t("{n} message", { n: realCount })}</span>

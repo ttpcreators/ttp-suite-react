@@ -290,7 +290,7 @@ export function Echeances() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2 sm:shrink-0">
-                  <span className={"rounded-full px-3 py-1 text-[12px] font-bold " + badge.cls}>{badge.label}</span>
+                  <span className={"rounded-full px-3 py-1 text-[12px] font-semibold " + badge.cls}>{badge.label}</span>
                   <button
                     type="button"
                     onClick={() => openEdit(d)}

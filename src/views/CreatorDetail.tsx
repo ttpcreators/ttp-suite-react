@@ -732,7 +732,7 @@ export function CreatorDetail({
                           )}
                         </div>
                         <div className="mt-0.5 flex items-baseline gap-3">
-                          <span className="whitespace-nowrap text-lg font-bold tracking-tight">
+                          <span className="whitespace-nowrap text-lg font-semibold tracking-tight">
                             {p.key === "instagram" && liveIg > 0
                               ? fmtCompact(liveIg)
                               : p.entry && numOf(p.entry.followers) > 0 ? fmtCompact(numOf(p.entry.followers)) : "—"}
@@ -1141,7 +1141,7 @@ export function CreatorDetail({
               size={88}
               onUploaded={(url) => setC((prev) => (prev ? { ...prev, photo_url: url } : prev))}
             />
-            <h1 className="mt-3 text-[26px] font-bold leading-tight tracking-tight text-foreground">{titleCase(name)}</h1>
+            <h1 className="mt-3 text-[26px] font-semibold leading-tight tracking-tight text-foreground">{titleCase(name)}</h1>
             <div className="mt-1 text-[15px] text-muted-foreground">{[c?.handle, c?.niche, c?.platform].filter(Boolean).join(" · ") || "—"}</div>
             <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
               <AnimatedBadge status={statusBadge(c?.status ?? null)} size="sm">

@@ -610,7 +610,7 @@ export function Stats() {
                 </ChartContainer>
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                   <div className="text-[11px] font-medium text-muted-foreground">Total</div>
-                  <div className="text-lg font-bold tracking-tight text-foreground">{formatEuro(totalCA)}</div>
+                  <div className="text-lg font-semibold tracking-tight text-foreground">{formatEuro(totalCA)}</div>
                 </div>
               </div>
               <div className="mt-1 flex flex-wrap justify-center gap-x-4 gap-y-1.5">

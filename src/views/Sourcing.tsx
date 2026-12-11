@@ -118,7 +118,7 @@ function Pic({ src, name, size = 40, square }: { src?: string; name: string; siz
   const [ok, setOk] = useState(true);
   return (
     <div
-      className={cn("relative grid shrink-0 place-items-center overflow-hidden font-bold", square ? "rounded-xl bg-panel text-foreground" : "rounded-full bg-field text-foreground")}
+      className={cn("relative grid shrink-0 place-items-center overflow-hidden font-semibold", square ? "rounded-xl bg-panel text-foreground" : "rounded-full bg-field text-foreground")}
       style={{ width: size, height: size, fontSize: Math.max(11, Math.round(size * 0.3)) }}
     >
       {initials(name || "?")}
@@ -137,7 +137,7 @@ function ScoreRing({ score, size = 36 }: { score: number; size?: number }) {
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeOpacity={0.18} strokeWidth={3} />
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeDasharray={len} strokeDashoffset={len * (1 - Math.max(0, Math.min(100, score)) / 100)} />
       </svg>
-      <span className="relative text-[12px] font-bold tabular-nums text-foreground">{score}</span>
+      <span className="relative text-[12px] font-semibold tabular-nums text-foreground">{score}</span>
     </span>
   );
 }
@@ -921,7 +921,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <div className="flex flex-col items-center text-center">
             <Pic src={d?.picture} name={d?.name || c.username} size={72} />
-            <a href={href} target="_blank" rel="noreferrer" className="mt-3 max-w-full truncate text-[22px] font-bold tracking-tight text-foreground hover:underline">
+            <a href={href} target="_blank" rel="noreferrer" className="mt-3 max-w-full truncate text-[22px] font-semibold tracking-tight text-foreground hover:underline">
               {yt ? d?.name || handle : handle}
             </a>
             {d?.name && <div className="max-w-full truncate text-[13px] text-muted-foreground">{yt ? handle : d.name}</div>}
@@ -961,7 +961,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
           {b && (
             <div className="mt-5">
               <div className="mb-2.5 flex items-center gap-1.5">
-                <span className="text-[15px] font-bold text-foreground">Potentiel {b.score}/100</span>
+                <span className="text-[15px] font-semibold text-foreground">Potentiel {b.score}/100</span>
                 <span className="flex items-center text-muted-foreground">
                   <HelpTip title="Le score « Potentiel »" align="end">
                     {yt ? (
@@ -1155,7 +1155,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
             {/* 2. Les résultats, en clair : d'où ils viennent, combien, et de quoi les filtrer */}
             <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="text-[20px] font-bold leading-tight tracking-tight text-foreground">{last.label.replace(/^Créatrices citées/, "Créateurs cités")}</h2>
+                <h2 className="text-[20px] font-semibold leading-tight tracking-tight text-foreground">{last.label.replace(/^Créatrices citées/, "Créateurs cités")}</h2>
                 <p className="mt-1 flex flex-wrap items-center gap-x-1 text-[13px] text-muted-foreground">
                   <span title={last.mode === "similaire" && last.brands?.length ? `Via ${last.brands.slice(0, 4).map((m) => `@${m}`).join(", ")}` : undefined}>
                     {plural(shown.length, "profil")} · recherche du {fmtDay(last.at)}
@@ -1324,7 +1324,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
                       <div className="order-1 @2xl:order-none"><Pic src={d?.picture} name={d?.name || c.username} /></div>
                       <div className="order-1 min-w-0 flex-1 @2xl:order-none">
                         <div className="flex min-w-0 items-baseline gap-2">
-                          <span className="flex min-w-0 items-center gap-1 truncate text-[14px] font-bold text-foreground">
+                          <span className="flex min-w-0 items-center gap-1 truncate text-[14px] font-semibold text-foreground">
                             {yt && <PlatformIcon platform="youtube" className="h-3.5 w-3.5 shrink-0" />}
                             <span className="max-w-[45ch] truncate" title={yt ? d?.name || `@${c.username}` : `@${c.username}`}>{yt ? d?.name || `@${c.username}` : `@${c.username}`}</span>
                           </span>
@@ -1491,7 +1491,7 @@ function KindChoice({ who, suggested, sport, onPick, onClose }: { who: string; s
     <Overlay className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4" onClose={onClose} label={`Ajouter ${who} au scouting`}>
       <div role="dialog" aria-label={`Ajouter ${who} au scouting`} className="w-full max-w-sm rounded-[22px] bg-surface p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-1 flex items-start justify-between gap-3">
-          <div className="min-w-0 text-sm font-bold text-foreground">
+          <div className="min-w-0 text-sm font-semibold text-foreground">
             Ajouter <span className="break-all">{who}</span> au scouting
           </div>
           <button type="button" onClick={onClose} aria-label="Fermer" className="shrink-0 text-faint transition-colors hover:text-foreground">

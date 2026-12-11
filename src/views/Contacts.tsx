@@ -717,7 +717,7 @@ export function Contacts() {
 
   if (error && rows === null) {
     return (
-      <div className="rounded-xl border border-border bg-card shadow-sm px-4 py-3">
+      <div className="rounded-xl bg-card px-4 py-3">
         <AnimatedBadge status="danger" size="sm">
           Erreur de chargement
         </AnimatedBadge>
@@ -727,7 +727,7 @@ export function Contacts() {
 
   if (rows === null) {
     return (
-      <div className="rounded-xl border border-border bg-card shadow-sm px-4 py-3">
+      <div className="rounded-xl bg-card px-4 py-3">
         <AnimatedBadge status="loading" size="sm">
           Chargement…
         </AnimatedBadge>
@@ -1213,7 +1213,7 @@ export function Contacts() {
               brandDomain={brandDomainFrom(currentRows, row.brand)}
               className="h-10 w-10 rounded-[10px]"
               fallback={tileInitials(row)}
-              fallbackClassName="bg-field text-[12px] font-bold text-foreground"
+              fallbackClassName="bg-field text-[12px] font-semibold text-foreground"
             />
 
             {/* Marque + personne · rôle */}
@@ -1329,10 +1329,10 @@ export function Contacts() {
               brandDomain={brandDomainFrom(currentRows, row.brand)}
               className="h-14 w-14 rounded-[16px]"
               fallback={tileInitials(row)}
-              fallbackClassName="bg-field text-[18px] font-bold text-foreground"
+              fallbackClassName="bg-field text-[18px] font-semibold text-foreground"
             />
             <div className="min-w-0 flex-1 pt-0.5">
-              <h2 className="text-[22px] font-bold leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]">{title}</h2>
+              <h2 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]">{title}</h2>
               {sub && <p className="mt-0.5 truncate text-[13px] text-muted-foreground">{sub}</p>}
               <BrandIgInline ig={row.ig} className="mt-0.5 block truncate text-[12px] text-faint" />
             </div>
@@ -1377,17 +1377,17 @@ export function Contacts() {
                   <div className={cn("grid border-t border-border", rec.revenue != null ? "grid-cols-3" : "grid-cols-2")}>
                     <div className={stat}>
                       <span className="text-[11px] text-muted-foreground">Collabs</span>
-                      <span className="text-[17px] font-bold tabular-nums text-foreground">{rec.collabs.length}</span>
+                      <span className="text-[17px] font-semibold tabular-nums text-foreground">{rec.collabs.length}</span>
                     </div>
                     {rec.revenue != null && (
                       <div className={cn(stat, "border-l border-border")}>
                         <span className="text-[11px] text-muted-foreground">Encaissé HT</span>
-                        <span className="truncate text-[17px] font-bold tabular-nums text-foreground">{formatEuro(rec.revenue)}</span>
+                        <span className="truncate text-[17px] font-semibold tabular-nums text-foreground">{formatEuro(rec.revenue)}</span>
                       </div>
                     )}
                     <div className={cn(stat, "border-l border-border")}>
                       <span className="text-[11px] text-muted-foreground">Gifts</span>
-                      <span className="text-[17px] font-bold tabular-nums text-foreground">{rec.gifts.length}</span>
+                      <span className="text-[17px] font-semibold tabular-nums text-foreground">{rec.gifts.length}</span>
                     </div>
                   </div>
                 )}

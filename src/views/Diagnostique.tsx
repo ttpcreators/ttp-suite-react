@@ -85,7 +85,7 @@ export function Diagnostique() {
               <OverallIcon className="h-5 w-5" />
             </span>
             <div>
-              <div className="text-sm font-bold text-foreground">{overallLine}</div>
+              <div className="text-sm font-semibold text-foreground">{overallLine}</div>
               <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <Clock className="h-3 w-3" /> {snap ? `Dernier audit : ${fmtWhen(snap.ts)}` : "—"}
               </div>

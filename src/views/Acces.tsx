@@ -587,7 +587,7 @@ export function Acces() {
           Aucun accès pour le moment. Clique sur « + Accès » pour créer le premier compte créateur.
         </div>
       ) : query.trim() && filtered.length === 0 ? (
-        <div className="rounded-xl border border-border bg-card shadow-sm">
+        <div className="rounded-xl bg-card">
           <div className="px-4 py-8 text-center text-sm text-muted-foreground">Aucun résultat pour « {query} »</div>
         </div>
       ) : (

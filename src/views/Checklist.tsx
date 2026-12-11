@@ -504,7 +504,7 @@ export function Checklist() {
             </div>
           </div>
           <div className="flex items-center gap-4">
-            <div className="text-3xl font-bold tracking-tight tabular-nums text-foreground">
+            <div className="text-3xl font-semibold tracking-tight tabular-nums text-foreground">
               {pct}%
             </div>
             {Object.keys(selected.done).length > 0 && (

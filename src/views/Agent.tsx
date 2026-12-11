@@ -584,7 +584,7 @@ export function AgentView() {
   // ── rendus ──
   if (!loaded) {
     return (
-      <div className="rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
+      <div className="rounded-xl bg-card px-4 py-3">
         <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
       </div>
     );
@@ -598,7 +598,7 @@ export function AgentView() {
     );
   }
   if (error) {
-    return <div className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground shadow-sm">Erreur de chargement.</div>;
+    return <div className="rounded-xl bg-card px-4 py-3 text-sm text-muted-foreground">Erreur de chargement.</div>;
   }
 
   const relanceDepassee = (d: string | null) => !!d && d < todayISO();

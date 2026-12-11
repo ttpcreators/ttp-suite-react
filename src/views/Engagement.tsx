@@ -755,7 +755,7 @@ function DetailModal({
         </div>
 
         <div className="flex flex-wrap items-end gap-3">
-          <div className="text-4xl font-bold tracking-tight text-foreground">{entry.er}</div>
+          <div className="text-4xl font-semibold tracking-tight text-foreground">{entry.er}</div>
           <span className={cn("mb-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-semibold", isMoyen ? "bg-amber/15 text-amber" : "bg-signalsoft text-signaltext")}>
             {entry.verdict}
           </span>

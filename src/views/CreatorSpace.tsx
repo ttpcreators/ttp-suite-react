@@ -3139,7 +3139,7 @@ export function CreatorSpace({
                 <div className="text-[13px] font-semibold text-muted-foreground first-letter:uppercase">
                   {new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(new Date())}
                 </div>
-                <h1 className="page-title mt-0.5 text-[30px] font-bold leading-tight tracking-[-0.025em] [overflow-wrap:anywhere] md:text-[34px]">{t(greetingWord())} {firstName}</h1>
+                <h1 className="page-title mt-0.5 text-[30px] font-semibold leading-tight tracking-[-0.025em] [overflow-wrap:anywhere] md:text-[34px]">{t(greetingWord())} {firstName}</h1>
               </div>
               {/* Téléphone : l'avatar est dans la barre du haut (il ouvre le Menu). */}
               {!iosPhone && (
@@ -3321,7 +3321,7 @@ export function CreatorSpace({
                         <span className="shrink-0 rounded-full bg-background/15 px-2.5 py-1 text-[12px] font-semibold tabular-nums">{when ?? shortDay(s.due as string)}</span>
                       )}
                     </div>
-                    <h2 className="mt-3 text-[24px] font-bold leading-tight tracking-[-0.02em] [overflow-wrap:anywhere] md:text-[28px]">{t(s.title, s.vars)}</h2>
+                    <h2 className="mt-3 text-[24px] font-semibold leading-tight tracking-[-0.02em] [overflow-wrap:anywhere] md:text-[28px]">{t(s.title, s.vars)}</h2>
                     <p className="mt-1.5 line-clamp-3 text-[14px] leading-snug opacity-85 [overflow-wrap:anywhere]">
                       {s.due ? <span>{longDay(s.due)} · </span> : null}
                       {t(s.detail, s.detailVars)}
@@ -3358,7 +3358,7 @@ export function CreatorSpace({
                 >
                   <span className="text-[13px] font-medium text-muted-foreground">{t("Tu vas toucher")}</span>
                   <span className="mt-0.5 flex items-baseline justify-between gap-2">
-                    <span className="truncate text-[28px] font-bold leading-tight tracking-[-0.02em] tabular-nums text-foreground">{formatEuro(net.coming)}</span>
+                    <span className="truncate text-[28px] font-semibold leading-tight tracking-[-0.02em] tabular-nums text-foreground">{formatEuro(net.coming)}</span>
                     <ChevronRight className="h-4 w-4 shrink-0 text-faint" />
                   </span>
                   <span className="mt-0.5 truncate text-[13px] text-muted-foreground">
@@ -3499,7 +3499,7 @@ export function CreatorSpace({
               {steps.length > 1 && (
                 <section>
                   <div className="mb-2.5 flex items-baseline justify-between gap-2 px-1">
-                    <h2 className="flex items-baseline gap-2 text-[20px] font-bold tracking-[-0.02em]">
+                    <h2 className="flex items-baseline gap-2 text-[20px] font-semibold tracking-[-0.02em]">
                       {t("To-do")} <span className="text-[16px] font-semibold tabular-nums text-muted-foreground">{steps.length - 1}</span>
                     </h2>
                     <button type="button" onClick={() => setTab("aujourdhui")} className="-my-3 px-1 py-3 text-[14px] font-medium text-primary">
@@ -3533,7 +3533,7 @@ export function CreatorSpace({
               {missions.some((m) => !m.done) && (
                 <section>
                   <div className="mb-2.5 flex items-center justify-between gap-3 px-1">
-                    <h2 className="text-[20px] font-bold tracking-[-0.02em]">{t("Mes missions")}</h2>
+                    <h2 className="text-[20px] font-semibold tracking-[-0.02em]">{t("Mes missions")}</h2>
                     <button type="button" onClick={() => setTab("missions")} className="text-[14px] font-semibold text-primary transition-opacity hover:opacity-80">
                       {t("Tout voir")}
                     </button>
@@ -3547,7 +3547,7 @@ export function CreatorSpace({
                         className="flex w-[78%] max-w-[300px] shrink-0 snap-start flex-col rounded-[20px] bg-surface p-4 text-left transition-colors hover:bg-rowhover md:w-auto md:max-w-none"
                       >
                         <div className="flex items-center gap-3">
-                          <IconTile size="sm" tone="info"><span className="text-[14px] font-bold">{brandInitial(m.brand)}</span></IconTile>
+                          <IconTile size="sm" tone="info"><span className="text-[14px] font-semibold">{brandInitial(m.brand)}</span></IconTile>
                           <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-foreground">{m.brand}</span>
                         </div>
                         <div className="mt-2 line-clamp-2 min-h-[2.5em] text-[13px] leading-snug text-muted-foreground">{m.title ?? t("Livrables à préciser")}</div>
@@ -3944,7 +3944,7 @@ export function CreatorSpace({
                       <ul className="mt-3 space-y-1.5">
                         {d.highlights.map((h, j) => (
                           <li key={j} className="flex items-start gap-2 text-[13px] text-foreground">
-                            <span className="mt-0.5 shrink-0 font-bold text-signaltext">✓</span>
+                            <span className="mt-0.5 shrink-0 font-semibold text-signaltext">✓</span>
                             <span className="flex-1">{h}</span>
                           </li>
                         ))}
@@ -3955,7 +3955,7 @@ export function CreatorSpace({
                         {d.kpis.map((k, j) => (
                           <div key={j} className="rounded-xl bg-panel px-3 py-2.5">
                             <div className="text-[10px] font-medium text-muted-foreground">{k.l}</div>
-                            <div className="mt-1 text-lg font-bold leading-none tracking-tight text-foreground">{k.v}</div>
+                            <div className="mt-1 text-lg font-semibold leading-none tracking-tight text-foreground">{k.v}</div>
                           </div>
                         ))}
                       </div>
@@ -4194,7 +4194,7 @@ export function CreatorSpace({
               <div className="mt-2 flex flex-col">
                 {engagements.map((e, i) => (
                   <div key={e.kind + e.id} className={cn("flex items-start gap-3 py-3", i > 0 && "border-t border-border")}>
-                    <span className={cn("mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-[13px] font-bold", e.kind === "exclu" ? "bg-danger/10 text-dangertext" : "bg-field text-foreground")}>
+                    <span className={cn("mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-[13px] font-semibold", e.kind === "exclu" ? "bg-danger/10 text-dangertext" : "bg-field text-foreground")}>
                       {e.kind === "exclu" ? "!" : brandInitial(e.brand)}
                     </span>
                     <div className="min-w-0 flex-1 text-[14px] leading-relaxed">
@@ -4251,7 +4251,7 @@ export function CreatorSpace({
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   {discussions.map((d) => (
                     <div key={d.id} className="flex items-start gap-3 rounded-[20px] bg-surface p-4">
-                      <IconTile tone="info"><span className="text-[17px] font-bold">{(d.brand.trim()[0] ?? "?").toUpperCase()}</span></IconTile>
+                      <IconTile tone="info"><span className="text-[17px] font-semibold">{(d.brand.trim()[0] ?? "?").toUpperCase()}</span></IconTile>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[16px] font-semibold text-foreground" title={d.brand}>{d.brand}</div>
                         <div className="mt-0.5 truncate text-[14px] text-muted-foreground">
@@ -4332,7 +4332,7 @@ export function CreatorSpace({
                 <div className="flex items-center gap-3.5">
                   <IconTile tone="info" size="lg">{brandInitial(m.brand)}</IconTile>
                   <div className="min-w-0 flex-1">
-                    <h1 className="page-title text-[28px] font-bold leading-tight tracking-[-0.025em] [overflow-wrap:anywhere]">{m.brand}</h1>
+                    <h1 className="page-title text-[28px] font-semibold leading-tight tracking-[-0.025em] [overflow-wrap:anywhere]">{m.brand}</h1>
                     {m.title && <div className="mt-0.5 line-clamp-2 text-[15px] text-muted-foreground">{m.title}</div>}
                   </div>
                   <StatusPill tone={st.tone} size="xs" className="self-start">{t(st.label)}</StatusPill>
@@ -4348,12 +4348,12 @@ export function CreatorSpace({
                   <div className="rounded-[20px] bg-surface p-5">
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-1.5">
-                        <h2 className="text-[18px] font-bold tracking-[-0.01em]">{t("Ton paiement")}</h2>
+                        <h2 className="text-[18px] font-semibold tracking-[-0.01em]">{t("Ton paiement")}</h2>
                         <HelpTip title={t("Ton paiement")}>
                           {t("Montant net : ce que tu touches, commission déduite. Le détail de tous tes paiements est dans Gains.")}
                         </HelpTip>
                       </div>
-                      <span className="whitespace-nowrap text-[22px] font-bold tracking-tight tabular-nums">{formatEuro(pay.total)}</span>
+                      <span className="whitespace-nowrap text-[22px] font-semibold tracking-tight tabular-nums">{formatEuro(pay.total)}</span>
                     </div>
                     <div className="mt-2 flex flex-col gap-2">
                       {pay.lines.map((l) => {
@@ -4377,7 +4377,7 @@ export function CreatorSpace({
                 {m.due && !m.done && (
                   <div className="rounded-[20px] border-2 border-primary/50 bg-surface p-5">
                     <div className="text-[13px] font-semibold text-muted-foreground">{t("Prochaine échéance")}</div>
-                    <div className="mt-1.5 text-[24px] font-bold leading-tight tracking-[-0.02em] first-letter:uppercase">{whenText(days) ?? shortDay(m.due)}</div>
+                    <div className="mt-1.5 text-[24px] font-semibold leading-tight tracking-[-0.02em] first-letter:uppercase">{whenText(days) ?? shortDay(m.due)}</div>
                     <div className="mt-1 text-[14px] text-muted-foreground first-letter:uppercase">
                       {longDay(m.due)}{m.deliverables ? ` · ${m.deliverables}` : ""}
                     </div>
@@ -4388,7 +4388,7 @@ export function CreatorSpace({
                 {/* Le brief : livrables, échéance, statut (modifiable) et script du créateur */}
                 {b ? (
                   <div className="rounded-[20px] bg-surface p-5">
-                    <h2 className="text-[18px] font-bold tracking-[-0.01em]">{t("Le brief")}</h2>
+                    <h2 className="text-[18px] font-semibold tracking-[-0.01em]">{t("Le brief")}</h2>
                     {hasResume(b.resume) && (
                       <div className="mt-3">
                         <BriefBlocks resume={b.resume} dateText={b.due ? shortDay(toISODate(b.due) || b.due) : ""} />
@@ -4607,7 +4607,7 @@ export function CreatorSpace({
                   return (
                     <div className="rounded-[20px] bg-surface p-5">
                       <div className="flex items-center gap-1.5">
-                        <h2 className="text-[18px] font-bold tracking-[-0.01em]">{t("Ta publication")}</h2>
+                        <h2 className="text-[18px] font-semibold tracking-[-0.01em]">{t("Ta publication")}</h2>
                         <HelpTip title={t("Ta publication")}>
                           {t("Colle le lien de ton post dès qu'il est en ligne, puis tes chiffres 7 jours après. Ton agence s'en sert pour le bilan de la marque.")}
                         </HelpTip>
@@ -4731,7 +4731,7 @@ export function CreatorSpace({
                 {/* Contact de la marque (tes contacts) */}
                 {contact && (
                   <div className="rounded-[20px] bg-surface p-5">
-                    <h2 className="text-[18px] font-bold tracking-[-0.01em]">{t("Ton contact chez {brand}", { brand: m.brand })}</h2>
+                    <h2 className="text-[18px] font-semibold tracking-[-0.01em]">{t("Ton contact chez {brand}", { brand: m.brand })}</h2>
                     <div className="mt-1 text-[14px] text-muted-foreground">
                       {[contact.person && contact.person !== "—" ? contact.person : null, contact.role].filter(Boolean).join(" · ") || m.brand}
                     </div>
@@ -5045,7 +5045,7 @@ export function CreatorSpace({
                 {/* Un tap sur le nom ouvre « Mes informations » (coordonnées et chiffres). */}
                 <button type="button" onClick={() => setTab("infos")} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left">
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[22px] font-bold tracking-[-0.02em]">{titleCase(name)}</span>
+                    <span className="block truncate text-[22px] font-semibold tracking-[-0.02em]">{titleCase(name)}</span>
                     <span className="block truncate text-[14px] text-muted-foreground">{t("Mes informations")}</span>
                   </span>
                   <ChevronRight className="h-5 w-5 shrink-0 text-faint" />
@@ -5297,7 +5297,7 @@ export function CreatorSpace({
                                       <span className="truncate">{e.platformLabel}</span>
                                       {toNum(e.followers) ? <span className="shrink-0 text-faint">· {fmtCompact(toNum(e.followers) as number)}</span> : null}
                                     </span>
-                                    <span className="shrink-0 text-sm font-bold text-foreground">{e.er}</span>
+                                    <span className="shrink-0 text-sm font-semibold text-foreground">{e.er}</span>
                                   </div>
                                 ))}
                               </div>
@@ -5402,7 +5402,7 @@ export function CreatorSpace({
                   <div className="text-[14px] font-semibold text-muted-foreground">
                     {t("D'ici fin {month}", { month: new Intl.DateTimeFormat(locale, { month: "long" }).format(new Date(`${moisGains.mois}-15T12:00:00`)) })}
                   </div>
-                  <div className="mt-1 truncate text-[36px] font-bold leading-tight tracking-[-0.03em] tabular-nums">{formatEuro(moisGains.total)}</div>
+                  <div className="mt-1 truncate text-[36px] font-semibold leading-tight tracking-[-0.03em] tabular-nums">{formatEuro(moisGains.total)}</div>
                   <div className="mt-1 text-[14px] text-muted-foreground">
                     {moisGains.verse > 0
                       ? t("Plus {amount} déjà versé ce mois-ci.", { amount: formatEuro(moisGains.verse) })
@@ -5422,7 +5422,7 @@ export function CreatorSpace({
                                   : t("La marque doit payer avant le {date}", { date: l.date ? fmtDay(l.date, locale) : "" })}
                             </div>
                           </div>
-                          <span className="whitespace-nowrap text-[15px] font-bold tabular-nums">{formatEuro(l.amount)}</span>
+                          <span className="whitespace-nowrap text-[15px] font-semibold tabular-nums">{formatEuro(l.amount)}</span>
                         </div>
                       ))}
                     </div>
@@ -5433,7 +5433,7 @@ export function CreatorSpace({
               {/* Ce qui arrive : montants NETS, ce qu'elle touche vraiment (src/lib/creatorGains.ts). */}
               <div className="rounded-[22px] bg-surface p-5 md:p-6">
                 <div className="text-[14px] font-semibold text-muted-foreground">{t("Ce qui arrive")}</div>
-                <div className="mt-1 truncate text-[44px] font-bold leading-tight tracking-[-0.03em] tabular-nums md:text-[48px]">{formatEuro(net.coming)}</div>
+                <div className="mt-1 truncate text-[44px] font-semibold leading-tight tracking-[-0.03em] tabular-nums md:text-[48px]">{formatEuro(net.coming)}</div>
                 <div className="mt-1 text-[14px] text-muted-foreground">
                   {net.last ? lastPayoutText(net.last) : t("Pas encore de versement.")}
                 </div>
@@ -5447,12 +5447,12 @@ export function CreatorSpace({
 
               <div className="flex items-center justify-between gap-3 rounded-[20px] bg-surface px-5 py-4">
                 <span className="text-[15px] text-muted-foreground">{t("Déjà versé")}</span>
-                <span className={cn("text-[20px] font-bold tabular-nums", TONE_TEXT.ok)}>{formatEuro(net.paid)}</span>
+                <span className={cn("text-[20px] font-semibold tabular-nums", TONE_TEXT.ok)}>{formatEuro(net.paid)}</span>
               </div>
 
               {/* Ce qu'on te doit, collab par collab : la marque n'a pas payé, le versement arrive, ou versé (src/lib/creatorOwed.ts) */}
               <section>
-                <h2 className="mb-2 px-1 text-[20px] font-bold tracking-[-0.02em]">{owed ? t("Ce qu'on te doit") : t("Tes versements")}</h2>
+                <h2 className="mb-2 px-1 text-[20px] font-semibold tracking-[-0.02em]">{owed ? t("Ce qu'on te doit") : t("Tes versements")}</h2>
                 <div className="overflow-hidden rounded-[20px] bg-surface">
                   {owed ? (
                     owed.length === 0 ? (
@@ -5465,13 +5465,13 @@ export function CreatorSpace({
                         const phrase = owedPhrase(l, (iso) => fmtDay(iso, locale));
                         return (
                           <div key={l.key} className={cn("flex min-h-[60px] items-center gap-3 px-4 py-2.5", i > 0 && "border-t border-border")}>
-                            <IconTile tone="info"><span className="text-[17px] font-bold">{brandInitial(title)}</span></IconTile>
+                            <IconTile tone="info"><span className="text-[17px] font-semibold">{brandInitial(title)}</span></IconTile>
                             <div className="min-w-0 flex-1">
                               <div className="truncate text-[16px] font-semibold text-foreground">{title}</div>
                               <div className="text-[13px] text-muted-foreground">{t(phrase.key, phrase.vars)}</div>
                             </div>
                             <div className="flex shrink-0 flex-col items-end gap-1">
-                              <span className="whitespace-nowrap text-[16px] font-bold tracking-tight tabular-nums">{formatEuro(l.amount)}</span>
+                              <span className="whitespace-nowrap text-[16px] font-semibold tracking-tight tabular-nums">{formatEuro(l.amount)}</span>
                               <StatusPill tone={st.tone} size="xs">{t(st.pill)}</StatusPill>
                             </div>
                           </div>
@@ -5486,10 +5486,10 @@ export function CreatorSpace({
                       const brand = brandOnly(inv.party);
                       return (
                         <div key={(inv.ref ?? "") + i} className={cn("flex min-h-[60px] items-center gap-3 px-4 py-2.5", i > 0 && "border-t border-border")}>
-                          <IconTile tone="info"><span className="text-[17px] font-bold">{brandInitial(brand)}</span></IconTile>
+                          <IconTile tone="info"><span className="text-[17px] font-semibold">{brandInitial(brand)}</span></IconTile>
                           <div className="min-w-0 flex-1 truncate text-[16px] font-semibold text-foreground">{brand}</div>
                           <div className="flex shrink-0 flex-col items-end gap-1">
-                            <span className="whitespace-nowrap text-[16px] font-bold tracking-tight tabular-nums">{formatEuro(netShare(parseAmount(inv.amount), rate))}</span>
+                            <span className="whitespace-nowrap text-[16px] font-semibold tracking-tight tabular-nums">{formatEuro(netShare(parseAmount(inv.amount), rate))}</span>
                             <StatusPill tone={st.tone} size="xs">{t(st.label)}</StatusPill>
                           </div>
                         </div>
@@ -5688,10 +5688,10 @@ export function CreatorSpace({
             {[
               rich(t("Ouvre l'app {a} d'Instagram sur ton téléphone."), { a: <span className="font-semibold text-foreground">Edits</span> }),
               rich(t("Va sur l'onglet {a} (en bas à droite)."), { a: <span className="font-semibold text-foreground">{t("Statistiques")}</span> }),
-              rich(t("Appuie sur {a} et envoie-nous la capture ici. 👇"), { a: <span className="font-semibold text-foreground">{t("Partager")}</span> }),
+              rich(t("Appuie sur {a} et envoie-nous la capture ici."), { a: <span className="font-semibold text-foreground">{t("Partager")}</span> }),
             ].map((step, i) => (
               <li key={i} className="flex items-start gap-2.5 text-[12px] leading-relaxed text-foreground">
-                <span className="mt-px grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">{i + 1}</span>
+                <span className="mt-px grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">{i + 1}</span>
                 <span>{step}</span>
               </li>
             ))}
@@ -5715,7 +5715,7 @@ export function CreatorSpace({
           <ul className="flex flex-col gap-1 pl-0.5">
             <li>• {t("Vues, abonnés, taux d'engagement")}</li>
           </ul>
-          <div className="mt-3 text-faint">{rich(t("+ une capture de ton {a} par réseau. Astuce\u00A0: captures nettes, chiffres bien visibles 📸"), { a: <span className="font-medium text-foreground">{t("nombre d'abonnés")}</span> })}</div>
+          <div className="mt-3 text-faint">{rich(t("+ une capture de ton {a} par réseau. Astuce\u00A0: captures nettes, chiffres bien visibles."), { a: <span className="font-medium text-foreground">{t("nombre d'abonnés")}</span> })}</div>
         </div>
         <div className="mt-2 text-center text-[10px] text-faint">{t("Jusqu'à 6 images · elles arrivent directement chez ton agence, qui est notifiée.")}</div>
       </WelcomeModal>

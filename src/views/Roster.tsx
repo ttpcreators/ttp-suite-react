@@ -419,7 +419,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
       )}
 
       {(query.trim() || pageQ.trim() || igFiltre !== "tous") && filtered.length === 0 ? (
-        <div className="rounded-xl border border-border bg-card shadow-sm">
+        <div className="rounded-xl bg-card">
           <div className="px-4 py-8 text-center text-sm text-muted-foreground">
             {pageQ.trim() || query.trim() ? `Aucun résultat pour « ${pageQ.trim() || query} »` : "Aucun"}
           </div>

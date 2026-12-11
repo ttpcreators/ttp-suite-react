@@ -619,14 +619,14 @@ export function Briefs() {
   let content: ReactElement;
   if (rows === null) {
     content = (
-      <div className="rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
+      <div className="rounded-xl bg-card px-4 py-3">
         <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
       </div>
     );
   } else if (error && rows.length === 0) {
-    content = <div className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground shadow-sm">Erreur de chargement.</div>;
+    content = <div className="rounded-xl bg-card px-4 py-3 text-sm text-muted-foreground">Erreur de chargement.</div>;
   } else if (rows.length === 0) {
-    content = <div className="rounded-xl border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground shadow-sm">Aucun brief pour le moment. Ajoute le premier 📋</div>;
+    content = <div className="rounded-xl bg-card px-4 py-8 text-center text-sm text-muted-foreground">Aucun brief</div>;
   } else if (view === "board") {
     content = (
       <div className="flex items-start gap-4 overflow-x-auto pb-4 [-ms-overflow-style:none] [scrollbar-width:thin]">
@@ -652,7 +652,7 @@ export function Briefs() {
       </div>
     );
   } else if (filtered.length === 0) {
-    content = <div className="rounded-xl border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground shadow-sm">{query.trim() ? `Aucun résultat pour « ${query} »` : "Aucun brief pour ces filtres."}</div>;
+    content = <div className="rounded-xl bg-card px-4 py-8 text-center text-sm text-muted-foreground">{query.trim() ? `Aucun résultat pour « ${query} »` : "Aucun brief pour ces filtres."}</div>;
   } else {
     // Liste : ce qui demande une action d'abord (À valider, en cours, en attente) ; les
     // terminés à la fin, repliés dans leur propre section.

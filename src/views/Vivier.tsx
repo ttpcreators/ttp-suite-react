@@ -136,7 +136,7 @@ function ScoutAvatar({ name, photos, size, className, tint = "bg-panel text-fore
   useEffect(() => setFailed(0), [sig]);
   const src = list[failed];
   return (
-    <div className={cn("relative grid shrink-0 place-items-center overflow-hidden font-bold", tint, className)} style={{ width: size, height: size }}>
+    <div className={cn("relative grid shrink-0 place-items-center overflow-hidden font-semibold", tint, className)} style={{ width: size, height: size }}>
       {initials(name)}
       {src && (
         <img src={src} alt="" loading="lazy" onError={() => setFailed((n) => n + 1)} className="absolute inset-0 h-full w-full bg-panel object-cover" />
@@ -703,7 +703,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                 onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void uploadPhoto(r, f); }} />
             </label>
             <div className="mt-3 flex max-w-full items-center gap-1.5">
-              <span className="truncate text-[22px] font-bold tracking-tight text-foreground">{r.name}</span>
+              <span className="truncate text-[22px] font-semibold tracking-tight text-foreground">{r.name}</span>
               {r.last_contacted && <span className="h-2 w-2 shrink-0 rounded-full bg-foreground/45" title="Déjà contacté" />}
             </div>
             {(handleTxt || cat) && (
@@ -747,7 +747,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
 
           {/* Où on en est : les 4 étapes, un clic pose le statut */}
           <div className="mt-5">
-            <div className="mb-1.5 text-[15px] font-bold text-foreground">Où on en est</div>
+            <div className="mb-1.5 text-[15px] font-semibold text-foreground">Où on en est</div>
             <ol className="flex flex-col">
               {SCOUT_STEPS.map((s, i) => {
                 const state = stepState(s, st);
@@ -770,7 +770,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                       >
                         {state === "done" ? <Check className="h-3 w-3" strokeWidth={3} /> : state === "current" ? <span className="h-2 w-2 rounded-full bg-foreground" /> : null}
                       </span>
-                      <span className={cn("text-[14px]", state === "current" ? "font-bold text-foreground" : state === "done" ? "text-foreground" : "text-muted-foreground")}>{statusMeta(s).step}</span>
+                      <span className={cn("text-[14px]", state === "current" ? "font-semibold text-foreground" : state === "done" ? "text-foreground" : "text-muted-foreground")}>{statusMeta(s).step}</span>
                     </button>
                   </li>
                 );
@@ -821,7 +821,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
           {/* Suivi des abonnés : courbe, ajout et liste des relevés */}
           <div className="mt-5">
             <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-[15px] font-bold text-foreground">Évolution des abonnés</span>
+              <span className="text-[15px] font-semibold text-foreground">Évolution des abonnés</span>
               {g != null && g !== 0 && (
                 <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", g > 0 ? "bg-foreground/[0.08] text-foreground" : "bg-field text-muted-foreground")} title="Depuis le relevé précédent">
                   {growthText(g)}
@@ -1149,7 +1149,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                       </div>
                       {/* Abonnés + évolution depuis le relevé précédent */}
                       <div className="w-[58px] shrink-0 text-right @md:w-[72px]">
-                        <div className="text-[14px] font-bold tabular-nums text-foreground">{fol != null ? fmtCompact(fol) : "—"}</div>
+                        <div className="text-[14px] font-semibold tabular-nums text-foreground">{fol != null ? fmtCompact(fol) : "—"}</div>
                         {g !== 0 && <div className={cn("text-[11px] font-semibold tabular-nums", g > 0 ? "text-foreground/70" : "text-muted-foreground")}>{growthText(g)}</div>}
                       </div>
                       {/* Engagement public + barre (vert ≥ 3 %, orange 1 à 3 %, gris < 1 %) */}
@@ -1216,7 +1216,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
         <Overlay className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4" onClose={() => setMailRow(null)} label={`Écrire à ${mailRow.name}`}>
           <div className="w-full max-w-lg rounded-[22px] bg-surface p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2 text-[15px] font-bold text-foreground"><Sparkles className="h-4 w-4 text-foreground" /> Écrire à {mailRow.name}</div>
+              <div className="flex items-center gap-2 text-[15px] font-semibold text-foreground"><Sparkles className="h-4 w-4 text-foreground" /> Écrire à {mailRow.name}</div>
               <button type="button" onClick={() => setMailRow(null)} aria-label="Fermer" className="shrink-0 text-faint transition-colors hover:text-foreground"><X className="h-5 w-5" /></button>
             </div>
             <div className="mb-2 text-[12px] text-muted-foreground">À : {mailRow.email}</div>

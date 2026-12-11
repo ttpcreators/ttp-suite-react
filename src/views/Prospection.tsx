@@ -683,7 +683,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                     <div className="flex items-start gap-3">
                       <BrandTile brand={sel.brand} email={ct?.email} creator={sel.creator} photoUrl={photoOf(sel.creator)} size="lg" />
                       <div className="min-w-0 flex-1">
-                        <h2 className="text-[22px] font-bold leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]">
+                        <h2 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]">
                           {sel.brand}{sel.creator ? ` × ${titleCase(sel.creator)}` : ""}
                         </h2>
                         <div className="mt-2 w-[200px] max-w-full">

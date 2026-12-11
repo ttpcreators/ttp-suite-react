@@ -651,7 +651,7 @@ function GiftPanel({ g, photoUrl, onStatus, onEdit, onRemove, onLinked }: {
       <div className="flex items-start gap-3">
         <BrandTile brand={g.brand || g.product || "?"} email={g.contact_email} creator={g.creator} photoUrl={photoUrl} size="lg" />
         <div className="min-w-0 flex-1">
-          <h2 className="text-[22px] font-bold leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]">{title}</h2>
+          <h2 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]">{title}</h2>
           <div className="mt-2 w-[200px] max-w-full">
             <StatusSelect value={g.status ?? "recu"} options={GIFT_STATUS} onChange={onStatus} />
           </div>
