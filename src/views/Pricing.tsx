@@ -46,7 +46,12 @@ const rid = () => `p${Date.now().toString(36)}${(_rid += 1)}`;
 
 const LBL = "text-[12px] font-medium text-muted-foreground";
 const BLOCK = "rounded-[22px] bg-surface p-5";
-const BLOCK_TITLE = "mb-3 text-[14px] font-semibold text-foreground";
+const BLOCK_TITLE = "mb-4 flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-foreground";
+
+/** Numéro d'étape devant le titre d'un bloc : la page se lit de haut en bas, 1, 2, 3… */
+function StepNum({ n }: { n: number }) {
+  return <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-foreground text-[11px] font-semibold tabular-nums text-background">{n}</span>;
+}
 const SMALL = "text-[11px] text-muted-foreground";
 
 type Mode = "influence" | "ugc";
@@ -385,7 +390,7 @@ export function Pricing() {
 
   const priceCard = (
     <>
-      <div className="text-[12px] font-medium text-muted-foreground">
+      <div className="text-[12px] font-medium tracking-wide text-muted-foreground">
         {[mode === "influence" ? "Influence" : "UGC", who].filter(Boolean).join(" · ")}
       </div>
       {hasResult ? (
@@ -393,14 +398,17 @@ export function Pricing() {
           <TarifPrice r={tarif} />
         ) : (
           <>
-            <div className="mt-1 text-[30px] font-semibold leading-tight tracking-tight tabular-nums text-foreground xl:text-[36px]">{priceRange(ugc.min, ugc.max)}</div>
+            <div className="mt-1 text-[34px] font-extralight leading-none tracking-tight tabular-nums text-foreground lg:mt-2 lg:text-[44px]">{priceRange(ugc.min, ugc.max)}</div>
             <div className="mt-1 text-[13px] text-muted-foreground">
               Cible <span className="font-semibold tabular-nums text-foreground">{formatEuro(ugc.mid)} HT</span>
             </div>
           </>
         )
       ) : (
-        <div className="mt-1 text-[20px] font-semibold leading-snug tracking-tight text-muted-foreground">{missingFirst ?? "Ajoute un livrable"}</div>
+        <>
+          <div className="mt-1 text-[24px] font-extralight leading-tight tracking-tight text-foreground lg:mt-2 lg:text-[32px]">{missingFirst ?? "Ajoute un livrable"}</div>
+          <div className="mt-1.5 text-[12px] text-muted-foreground max-lg:hidden">Complète les étapes à gauche : le prix s'affiche ici.</div>
+        </>
       )}
     </>
   );
@@ -431,7 +439,7 @@ export function Pricing() {
           setPendingCollab(c);
         }}
       />
-      <div className="mt-3 text-[11px] text-faint">Aucun prix transmis à une marque sans validation de Marc.</div>
+      <div className="mt-3 text-center text-[11px] text-faint">Aucun prix transmis à une marque sans validation de Marc.</div>
     </>
   );
 
@@ -472,7 +480,7 @@ export function Pricing() {
         {/* ============ ENTRÉES ============ */}
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-7">
           <section className={BLOCK}>
-            <div className={BLOCK_TITLE}>Qui</div>
+            <div className={BLOCK_TITLE}><StepNum n={1} />Qui</div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <span className={LBL}>Créateur</span>
@@ -526,7 +534,8 @@ export function Pricing() {
 
           {mode === "influence" && (
             <section className={BLOCK}>
-              <div className={cn(BLOCK_TITLE, "flex items-center gap-1.5")}>
+              <div className={BLOCK_TITLE}>
+                <StepNum n={2} />
                 Données du créateur
                 <HelpTip title="Données du créateur">
                   <p>Vues médianes des 10 derniers contenus, hors viraux et boostés. Les chiffres repris du media kit ou des relevés automatiques sont des moyennes : à vérifier.</p>
@@ -594,7 +603,7 @@ export function Pricing() {
           )}
 
           <section className={BLOCK}>
-            <div className={BLOCK_TITLE}>Livrables</div>
+            <div className={BLOCK_TITLE}><StepNum n={mode === "influence" ? 3 : 2} />Livrables</div>
             {mode === "influence" ? (
               <>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -658,7 +667,7 @@ export function Pricing() {
           </section>
 
           <section className={BLOCK}>
-            <div className={BLOCK_TITLE}>Conditions</div>
+            <div className={BLOCK_TITLE}><StepNum n={mode === "influence" ? 4 : 3} />Conditions</div>
             {mode === "influence" ? (
               <>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -747,6 +756,7 @@ export function Pricing() {
 
           {mode === "influence" && (
             <section className={BLOCK}>
+              <div className={BLOCK_TITLE}><StepNum n={5} />Qualité</div>
               <QualityBlock
                 coef={coef}
                 suggested={suggested}
@@ -765,7 +775,7 @@ export function Pricing() {
         </div>
 
         {/* ============ RÉSULTAT (collé en haut au défilement) ============ */}
-        <section className="hidden min-w-0 flex-col rounded-[22px] bg-surface p-5 lg:sticky lg:top-4 lg:col-span-5 lg:flex lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
+        <section className="hidden min-w-0 flex-col rounded-[22px] bg-surface p-6 lg:sticky lg:top-4 lg:col-span-5 lg:flex lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
           {priceCard}
           {warnings}
           {detail}
@@ -989,31 +999,34 @@ function Actions({ disabled, onCopy, onQuote, onQuote3, onPropose, onKit, collab
   collabs: CollabPick[] | null;
   onPickCollab: (c: CollabPick) => void;
 }) {
-  const btn = "flex h-10 items-center justify-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-40";
+  const btn = "flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors disabled:pointer-events-none disabled:opacity-40 max-md:h-11 [&>svg]:shrink-0";
+  const ghost = cn(btn, "bg-field text-foreground hover:bg-rowhover");
   return (
-    <div className="mt-4 flex flex-wrap gap-2">
-      <button type="button" disabled={disabled} onClick={onCopy} className={cn(btn, "bg-field text-foreground hover:bg-rowhover")}>
-        <Copy className="h-4 w-4" /> Copier
-      </button>
-      <button type="button" disabled={disabled} onClick={onQuote} className={cn(btn, "bg-primary text-primary-foreground hover:opacity-90")} title="Nouvelle facture en brouillon dans Facturation, lignes remplies">
+    <div className="mt-5 flex flex-col gap-2">
+      {/* L'action principale seule, en entier ; les autres en grille de deux, grises. */}
+      <button type="button" disabled={disabled} onClick={onQuote} className={cn(btn, "h-11 w-full bg-primary font-semibold text-primary-foreground hover:opacity-90")} title="Nouvelle facture en brouillon dans Facturation, lignes remplies">
         <FileText className="h-4 w-4" /> Créer le devis
       </button>
+      <div className="grid grid-cols-2 gap-2">
+      <button type="button" disabled={disabled} onClick={onCopy} className={ghost}>
+        <Copy className="h-4 w-4" /> Copier
+      </button>
       {onQuote3 && (
-        <button type="button" disabled={disabled} onClick={onQuote3} className={cn(btn, "bg-field text-foreground hover:bg-rowhover")} title="Trois devis en brouillon : Essentiel, Pack (+ stories et TikTok), Ambassadrice 3 mois">
+        <button type="button" disabled={disabled} onClick={onQuote3} className={ghost} title="Trois devis en brouillon : Essentiel, Pack (+ stories et TikTok), Ambassadrice 3 mois">
           <FileText className="h-4 w-4" /> 3 options
         </button>
       )}
-      <button type="button" disabled={disabled} onClick={onPropose} className={cn(btn, "bg-field text-foreground hover:bg-rowhover")} title="Enregistre ce prix comme proposition sur le prospect de la marque (Prospection)">
+      <button type="button" disabled={disabled} onClick={onPropose} className={ghost} title="Enregistre ce prix comme proposition sur le prospect de la marque (Prospection)">
         <Send className="h-4 w-4" /> Proposer
       </button>
       {onKit && (
-        <button type="button" disabled={disabled} onClick={onKit} className={cn(btn, "bg-field text-foreground hover:bg-rowhover")} title="Écrit le prix d'un contenu de chaque livrable dans la grille de tarifs de son media kit">
+        <button type="button" disabled={disabled} onClick={onKit} className={ghost} title="Écrit le prix d'un contenu de chaque livrable dans la grille de tarifs de son media kit">
           <ImageIcon className="h-4 w-4" /> Mettre au kit
         </button>
       )}
       <Popover open={collabOpen} onOpenChange={onCollabOpen}>
         <PopoverTrigger asChild>
-          <button type="button" disabled={disabled} className={cn(btn, "bg-field text-foreground hover:bg-rowhover")} title="Écrit le cachet et les livrables dans une collab en cours">
+          <button type="button" disabled={disabled} className={cn(ghost, "col-span-2")} title="Écrit le cachet et les livrables dans une collab en cours">
             <Handshake className="h-4 w-4" /> Ajouter à la collab
           </button>
         </PopoverTrigger>
@@ -1034,6 +1047,7 @@ function Actions({ disabled, onCopy, onQuote, onQuote3, onPropose, onKit, collab
           )}
         </PopoverContent>
       </Popover>
+      </div>
     </div>
   );
 }

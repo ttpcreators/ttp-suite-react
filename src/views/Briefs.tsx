@@ -113,6 +113,8 @@ export function Briefs() {
   // Section « Terminés » de la liste : repliée par défaut, choix gardé sur l'appareil.
   const [doneOpen, setDoneOpen] = useStickyState<"0" | "1">("briefs:termines", ["0", "1"], "0");
   const [creatorFilter, setCreatorFilter] = useState<string>("");
+  // Liste : le brief ouvert sous sa ligne.
+  const [openId, setOpenId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [brand, setBrand] = useState("");
   const [creator, setCreator] = useState("");
@@ -410,7 +412,21 @@ export function Briefs() {
   const filtered = filteredBase.filter((row) => statusFilter === ALL || colKey(row.status) === statusFilter);
 
   // ---- rendu d'une carte (compacte pour le board, riche pour la liste) ----
-  const renderCard = (row: Row): ReactElement => {
+  const menuItems = (row: Row) => [
+                  { key: "edit", label: "Modifier", icon: Pencil, onClick: () => startEdit(row) },
+                  { key: "pdf", label: "Télécharger le brief (PDF)", icon: FileDown, onClick: () => printHtml(briefHTML(row)) },
+                  ...(row.pdf
+                    ? [
+                        { key: "pdfopen", label: "Ouvrir le PDF joint", icon: FileText, onClick: () => openPdf(row) },
+                        { key: "pdfreplace", label: "Remplacer le PDF", icon: Paperclip, onClick: () => triggerAttach(row) },
+                        { key: "pdfremove", label: "Retirer le PDF joint", icon: X, danger: true, onClick: () => removePdf(row) },
+                      ]
+                    : [{ key: "attach", label: pdfBusy === row.id ? "Envoi du PDF…" : "Joindre un PDF", icon: Paperclip, onClick: () => triggerAttach(row) }]),
+                  { key: "delete", label: "Mettre à la corbeille", icon: Trash2, danger: true, onClick: () => del(row) },
+                ];
+
+  // `bare` : la carte sans son en-tête (marque, menu), affichée sous sa ligne dans la liste.
+  const renderCard = (row: Row, bare = false): ReactElement => {
     if (editId === row.id) {
       return (
         <div key={row.id} className="flex flex-col rounded-[22px] bg-card p-4">
@@ -465,14 +481,13 @@ export function Briefs() {
     const creatorName = filled(row.creator);
     // Carte terminée : l'essentiel sur une ligne (livrables, budget, échéance).
     const doneLine = [deliverables, budget, due && `Échéance ${due}`].filter(Boolean).join(" · ");
-    return (
-      <SwipeRow key={row.id} className="rounded-[22px]" actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void del(row) }]}>
+    const body = (
         <div
           // Un clic sur le brief efface son repère « nouveau ».
           onClickCapture={() => activity.keys.has(`brief:${row.id}`) && void markActivityRead("brief", row.id)}
-          className={cn("flex flex-col rounded-[22px] bg-card transition-colors hover:bg-rowhover", done ? "p-3.5" : "p-4")}
+          className={cn("flex flex-col", bare ? "px-4 pb-4 [&>*:first-child]:mt-0" : cn("rounded-[22px] bg-card transition-colors hover:bg-rowhover", done ? "p-3.5" : "p-4"))}
         >
-          <div className="flex items-start justify-between gap-2">
+          {!bare && <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <h2 className="flex min-w-0 items-center gap-1.5 text-[14px] font-semibold tracking-tight text-foreground">
                 {activity.keys.has(`brief:${row.id}`) && <NewDot label="Du nouveau d'un créateur" />}
@@ -486,22 +501,9 @@ export function Briefs() {
               )}
             </div>
             <div className="flex shrink-0 items-center gap-1">
-              <ActionMenu
-                items={[
-                  { key: "edit", label: "Modifier", icon: Pencil, onClick: () => startEdit(row) },
-                  { key: "pdf", label: "Télécharger le brief (PDF)", icon: FileDown, onClick: () => printHtml(briefHTML(row)) },
-                  ...(row.pdf
-                    ? [
-                        { key: "pdfopen", label: "Ouvrir le PDF joint", icon: FileText, onClick: () => openPdf(row) },
-                        { key: "pdfreplace", label: "Remplacer le PDF", icon: Paperclip, onClick: () => triggerAttach(row) },
-                        { key: "pdfremove", label: "Retirer le PDF joint", icon: X, danger: true, onClick: () => removePdf(row) },
-                      ]
-                    : [{ key: "attach", label: pdfBusy === row.id ? "Envoi du PDF…" : "Joindre un PDF", icon: Paperclip, onClick: () => triggerAttach(row) }]),
-                  { key: "delete", label: "Mettre à la corbeille", icon: Trash2, danger: true, onClick: () => del(row) },
-                ]}
-              />
+              <ActionMenu items={menuItems(row)} />
             </div>
-          </div>
+          </div>}
 
           {done ? (
             doneLine && <p className="mt-2 truncate text-[12px] text-muted-foreground" title={doneLine}>{doneLine}</p>
@@ -587,7 +589,50 @@ export function Briefs() {
             </div>
           )}
         </div>
+    );
+    if (bare) return body;
+    return (
+      <SwipeRow key={row.id} className="rounded-[22px]" actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void del(row) }]}>
+        {body}
       </SwipeRow>
+    );
+  };
+
+  // Liste : une ligne par brief (statut, marque, créateur, livrables, échéance). Un clic
+  // ouvre le détail juste dessous ; la modification s'ouvre à la place de la ligne.
+  const renderRow = (row: Row): ReactElement => {
+    if (editId === row.id) return <div key={row.id} className="border-t border-border first:border-t-0">{renderCard(row)}</div>;
+    const isOpen = openId === row.id;
+    const st = STATUS_OPTS.find((o) => o.value === colKey(row.status));
+    const creatorName = filled(row.creator);
+    const deliverables = filled(row.deliverables);
+    const due = fmtDayAny(row.due);
+    return (
+      <div key={row.id} className="border-t border-border first:border-t-0">
+        <SwipeRow actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void del(row) }]}>
+          <div className="flex items-center gap-1 bg-card pr-2 transition-colors hover:bg-rowhover">
+            <button
+              type="button"
+              onClick={() => { setOpenId(isOpen ? null : row.id); if (activity.keys.has(`brief:${row.id}`)) void markActivityRead("brief", row.id); }}
+              aria-expanded={isOpen}
+              className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left"
+            >
+              <span className={cn("size-2 shrink-0 rounded-full", st?.dot ?? "bg-closed")} title={st?.label} />
+              <span className="flex min-w-0 shrink items-center gap-1.5 md:w-[34%] md:shrink-0">
+                {activity.keys.has(`brief:${row.id}`) && <NewDot label="Du nouveau d'un créateur" />}
+                <span className="truncate text-[14px] font-semibold tracking-tight text-foreground">{row.brand}</span>
+                {creatorName && <span className="truncate text-[12px] text-muted-foreground">{titleCase(creatorName)}</span>}
+              </span>
+              <span className="hidden min-w-0 flex-1 truncate text-[12px] text-muted-foreground md:block" title={deliverables || undefined}>{deliverables}</span>
+              <span className="hidden shrink-0 lg:block"><DealBadge kind={briefKind(row)} /></span>
+              <span className="ml-auto shrink-0 text-[12px] tabular-nums text-muted-foreground">{due}</span>
+            </button>
+            <ActionMenu items={menuItems(row)} />
+            <ChevronRight className={cn("h-4 w-4 shrink-0 text-faint transition-transform duration-200", isOpen && "rotate-90")} />
+          </div>
+        </SwipeRow>
+        {isOpen && renderCard(row, true)}
+      </div>
     );
   };
 
@@ -634,13 +679,13 @@ export function Briefs() {
     const sorted = sortByAction(filtered);
     const open = sorted.filter((r) => colKey(r.status) !== "terminé");
     const done = sorted.filter((r) => colKey(r.status) === "terminé");
-    const grid = "grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3";
+    const list = "overflow-hidden rounded-[22px] bg-card";
     content =
       open.length === 0 || done.length === 0 ? (
-        <div className={grid}>{sorted.map((r) => renderCard(r))}</div>
+        <div className={list}>{sorted.map((r) => renderRow(r))}</div>
       ) : (
         <div className="flex flex-col gap-4">
-          <div className={grid}>{open.map((r) => renderCard(r))}</div>
+          <div className={list}>{open.map((r) => renderRow(r))}</div>
           <section>
             <button
               type="button"
@@ -651,7 +696,7 @@ export function Briefs() {
               <ChevronRight className={cn("h-4 w-4 transition-transform duration-200", doneOpen === "1" && "rotate-90")} />
               Terminés ({done.length})
             </button>
-            {doneOpen === "1" && <div className={cn(grid, "mt-3")}>{done.map((r) => renderCard(r))}</div>}
+            {doneOpen === "1" && <div className={cn(list, "mt-3")}>{done.map((r) => renderRow(r))}</div>}
           </section>
         </div>
       );
