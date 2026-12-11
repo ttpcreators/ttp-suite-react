@@ -2138,7 +2138,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                     </div>
                     <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5">
                       <span className="flex flex-col">
-                        <span className="text-lg font-bold tracking-tight text-foreground">{euroUi(t.ht)} <span className="text-[11px] font-medium text-muted-foreground">HT</span></span>
+                        <span className="text-lg font-semibold tracking-tight text-foreground">{euroUi(t.ht)} <span className="text-[11px] font-medium text-muted-foreground">HT</span></span>
                         <span className="text-[11px] font-medium text-muted-foreground">Valable jusqu'au {uiDate(q.dueDate)}</span>
                       </span>
                       <span className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
@@ -2366,7 +2366,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex flex-col">
-                      <span className="text-lg font-bold tracking-tight text-foreground">{euroUi(fin.ht)} <span className="text-[11px] font-medium text-muted-foreground">HT</span></span>
+                      <span className="text-lg font-semibold tracking-tight text-foreground">{euroUi(fin.ht)} <span className="text-[11px] font-medium text-muted-foreground">HT</span></span>
                       {fin.tva > 0 && <span className="text-[11px] text-muted-foreground">{euroUi(fin.ttc)} TTC</span>}
                     </span>
                     {margeChip}

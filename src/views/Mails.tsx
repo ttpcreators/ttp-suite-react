@@ -2280,7 +2280,7 @@ export function Mails() {
                 title={`Mails de ${titleCase(l.creator)}${n ? ` (${n} non lu${n > 1 ? "s" : ""})` : ""}`}
                 className={cn("relative grid h-9 w-9 shrink-0 place-items-center rounded-xl transition-colors", on ? "bg-muted ring-1 ring-border" : "hover:bg-rowhover")}
               >
-                <span className={cn("grid size-6 place-items-center rounded-md text-[10.5px] font-bold text-black/75", creatorTone(l.creator))}>
+                <span className={cn("grid size-6 place-items-center rounded-md text-[10.5px] font-semibold text-black/75", creatorTone(l.creator))}>
                   {titleCase(l.creator).charAt(0)}
                 </span>
                 {n > 0 && <span aria-hidden className="absolute right-1 top-1 size-2 rounded-full bg-foreground ring-2 ring-surface" />}

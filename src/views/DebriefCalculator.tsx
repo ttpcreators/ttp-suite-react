@@ -536,7 +536,7 @@ export function DebriefCalculator({
           ].map(([l, v]) => (
             <div key={l} className="rounded-lg bg-panel px-2.5 py-2">
               <div className="text-[10px] font-medium text-muted-foreground">{l}</div>
-              <div className="mt-0.5 text-[15px] font-bold leading-none tabular-nums text-foreground">{v}</div>
+              <div className="mt-0.5 text-[15px] font-semibold leading-none tabular-nums text-foreground">{v}</div>
             </div>
           ))}
         </div>

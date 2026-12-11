@@ -1215,7 +1215,7 @@ export function Todo() {
       return (
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain [&>*]:shrink-0">
           <div className="flex items-start justify-between gap-3">
-            <h2 className="text-[20px] font-bold leading-tight tracking-[-0.02em] text-foreground">Modifier la tâche</h2>
+            <h2 className="text-[20px] font-semibold leading-tight tracking-[-0.02em] text-foreground">Modifier la tâche</h2>
             {closeBtn}
           </div>
           {renderEditForm(row)}
@@ -1231,7 +1231,7 @@ export function Todo() {
             <DoneCircle done={row.done} high={row.priority === "haute"} onToggle={() => toggleDone(row)} size="lg" />
             <h2
               className={cn(
-                "min-w-0 flex-1 pt-px text-[22px] font-bold leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]",
+                "min-w-0 flex-1 pt-px text-[22px] font-semibold leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]",
                 row.done && "text-muted-foreground line-through decoration-faint",
               )}
             >

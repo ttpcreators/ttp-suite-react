@@ -1752,7 +1752,7 @@ export function Parametres() {
   return (
     <div className="@container/reglages">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <h1 className="page-title text-[28px] font-bold leading-tight tracking-[-0.025em] text-foreground">Paramètres</h1>
+        <h1 className="page-title text-[28px] font-semibold leading-tight tracking-[-0.025em] text-foreground">Paramètres</h1>
         <div className="relative w-full @2xl/reglages:w-72">
           <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <input
@@ -1815,7 +1815,7 @@ export function Parametres() {
               <div className="flex items-start gap-3">
                 <EntryIcon entry={entry} />
                 <div className="min-w-0">
-                  <h2 className="text-[20px] font-bold leading-tight tracking-[-0.02em] text-foreground">{entry.label}</h2>
+                  <h2 className="text-[20px] font-semibold leading-tight tracking-[-0.02em] text-foreground">{entry.label}</h2>
                   <p className="mt-1 text-[14px] leading-snug text-muted-foreground">{entry.hint}</p>
                 </div>
               </div>

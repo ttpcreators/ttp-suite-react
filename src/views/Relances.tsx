@@ -117,9 +117,9 @@ export function Relances() {
                     </div>
                   </div>
                   <div className="flex shrink-0 flex-col items-end text-right">
-                    <div className="whitespace-nowrap text-lg font-bold tracking-tight text-foreground">{formatEuro(parseAmount(iv.amount))}</div>
+                    <div className="whitespace-nowrap text-lg font-semibold tracking-tight text-foreground">{formatEuro(parseAmount(iv.amount))}</div>
                     {late != null && late > 0 && (
-                      <div className="mt-0.5 whitespace-nowrap rounded-full bg-danger/10 px-2 py-0.5 text-[10px] font-bold text-dangertext">En retard de {late} j</div>
+                      <div className="mt-0.5 whitespace-nowrap rounded-full bg-danger/10 px-2 py-0.5 text-[10px] font-semibold text-dangertext">En retard de {late} j</div>
                     )}
                   </div>
                 </div>

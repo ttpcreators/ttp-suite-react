@@ -158,13 +158,13 @@ export function WhatsappView() {
 
   if (rows === null) {
     return (
-      <div className="rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
+      <div className="rounded-xl bg-card px-4 py-3">
         <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
       </div>
     );
   }
   if (error) {
-    return <div className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground shadow-sm">Erreur de chargement.</div>;
+    return <div className="rounded-xl bg-card px-4 py-3 text-sm text-muted-foreground">Erreur de chargement.</div>;
   }
 
   // Périmètre : le carnet AGENCE (les contacts perso des créatrices restent à elles).
@@ -272,7 +272,7 @@ export function WhatsappView() {
           brandDomain={brandDomainFrom(rows ?? [], x.r.brand)}
           className="h-9 w-9 rounded-[9px]"
           fallback={initials(x.r.person !== "—" ? x.r.person : x.r.brand)}
-          fallbackClassName="bg-panel text-[11px] font-bold text-foreground"
+          fallbackClassName="bg-panel text-[11px] font-semibold text-foreground"
         />
         <div className="min-w-0 flex-1 basis-[calc(100%-48px)] sm:basis-auto">
           <div className="truncate text-[13px] font-semibold text-foreground">{x.r.brand}</div>
@@ -342,7 +342,7 @@ export function WhatsappView() {
         brandDomain={brandDomainFrom(rows ?? [], x.r.brand)}
         className="h-9 w-9 rounded-[9px]"
         fallback={initials(x.r.person !== "—" ? x.r.person : x.r.brand)}
-        fallbackClassName="bg-panel text-[11px] font-bold text-foreground"
+        fallbackClassName="bg-panel text-[11px] font-semibold text-foreground"
       />
       <div className="min-w-0 flex-1 basis-[calc(100%-48px)] sm:basis-auto">
         <div className="truncate text-[13px] font-semibold text-foreground">{x.r.brand}</div>

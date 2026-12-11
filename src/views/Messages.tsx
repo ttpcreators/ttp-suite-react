@@ -89,7 +89,7 @@ function inboxWhy(s: SyncState | null): string {
 function Avatar({ t, size = 40 }: { t: Pick<Thread, "picture" | "name" | "username">; size?: number }) {
   const [ok, setOk] = useState(true);
   return (
-    <div className="relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-panel text-[11px] font-bold text-foreground" style={{ width: size, height: size }}>
+    <div className="relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-panel text-[11px] font-semibold text-foreground" style={{ width: size, height: size }}>
       {initials(t.name || t.username || "?")}
       {t.picture && ok && <img src={t.picture} alt="" loading="lazy" onError={() => setOk(false)} className="absolute inset-0 h-full w-full object-cover" />}
     </div>

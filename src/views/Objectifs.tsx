@@ -212,7 +212,7 @@ function ProgressRing({ pct, reached }: { pct: number; reached: boolean }) {
           className={cn("transition-[stroke-dashoffset] duration-500 ease-out", reached ? "text-ok" : "text-primary")}
         />
       </svg>
-      <span className="text-[11px] font-bold tabular-nums text-foreground">{pct}&nbsp;%</span>
+      <span className="text-[11px] font-semibold tabular-nums text-foreground">{pct}&nbsp;%</span>
     </span>
   );
 }
@@ -463,7 +463,7 @@ export function Objectifs() {
               <Target />
             </IconTile>
             <div className="min-w-0">
-              <h2 className="text-[20px] font-bold leading-tight tracking-[-0.01em] text-foreground">
+              <h2 className="text-[20px] font-semibold leading-tight tracking-[-0.01em] text-foreground">
                 Pas encore d'objectif pour {monthName(selectedMonth)}
               </h2>
               <p className="mt-1 text-[14px] text-muted-foreground">Choisis un modèle : tu n'as plus qu'à mettre le chiffre.</p>
@@ -477,7 +477,7 @@ export function Objectifs() {
                   <IconTile tone={t.tone} size="sm">
                     <Icon />
                   </IconTile>
-                  <div className="mt-3 text-[17px] font-bold leading-snug text-foreground">{t.title}</div>
+                  <div className="mt-3 text-[17px] font-semibold leading-snug text-foreground">{t.title}</div>
                   <p className="mt-1 flex-1 text-[13px] leading-snug text-muted-foreground">{t.descr}</p>
                   <button
                     type="button"
@@ -494,7 +494,7 @@ export function Objectifs() {
       ) : (
         <section className={card}>
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h2 className="text-[17px] font-bold text-foreground">Objectifs {ofMonth(selectedMonth)}</h2>
+            <h2 className="text-[17px] font-semibold text-foreground">Objectifs {ofMonth(selectedMonth)}</h2>
             <div className="text-[13px] text-muted-foreground">
               <span className="font-semibold text-foreground">{list.length}</span> {list.length > 1 ? "objectifs" : "objectif"}
               <span className="px-1.5 text-faint">·</span>
@@ -544,7 +544,7 @@ export function Objectifs() {
         <section className={card}>
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
             <div className="min-w-0">
-              <h2 className="text-[17px] font-bold text-foreground">Réussite mois par mois</h2>
+              <h2 className="text-[17px] font-semibold text-foreground">Réussite mois par mois</h2>
               <p className="mt-0.5 text-[13px] text-muted-foreground">Part moyenne de tes objectifs atteinte chaque mois.</p>
             </div>
             {best && (

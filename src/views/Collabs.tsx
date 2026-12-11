@@ -1089,7 +1089,7 @@ export function Collabs() {
         <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
           {brandMark(row, "lg")}
           <div className="min-w-[12rem] flex-1">
-            <h2 className="text-[26px] font-bold leading-tight tracking-[-0.02em] text-foreground">
+            <h2 className="text-[26px] font-semibold leading-tight tracking-[-0.02em] text-foreground">
               {row.brand}
               {row.creator ? ` × ${titleCase(row.creator)}` : ""}
             </h2>
@@ -1221,7 +1221,7 @@ export function Collabs() {
   } else if (error && rows.length === 0) {
     content = <div className="rounded-[22px] bg-card px-4 py-3 text-sm text-muted-foreground">Erreur de chargement.</div>;
   } else if (rows.length === 0) {
-    content = <div className="rounded-[22px] bg-card px-4 py-8 text-center text-sm text-muted-foreground">Aucune collab pour le moment. Crée la première ✍️</div>;
+    content = <div className="rounded-[22px] bg-card px-4 py-8 text-center text-sm text-muted-foreground">Aucune collab</div>;
   } else if (filtered.length === 0) {
     content = <div className="rounded-[22px] bg-card px-4 py-8 text-center text-sm text-muted-foreground">{query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune collab pour ces filtres."}</div>;
   } else {
