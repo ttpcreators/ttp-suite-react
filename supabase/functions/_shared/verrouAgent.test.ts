@@ -149,8 +149,20 @@ describe("ce qu'un appel d'agent demande", () => {
     expect(besoinValidation("modifier_element", { table: "collabs", id: "x", champs: { cachet: "900" } }, AGENCE)).toEqual({ genre: "outil" });
     expect(besoinValidation("modifier_element", { table: "collabs", id: "x", champs: { notes: "relancée" } }, AGENCE)).toBeNull();
     expect(besoinValidation("modifier_element", { table: "prospects", id: "x", champs: { value: "2000" } }, AGENCE)).toEqual({ genre: "outil" });
-    // L'étape du pipeline (Signé, Perdu) se valide aussi.
-    expect(besoinValidation("modifier_element", { table: "prospects", id: "x", champs: { stage: "Signé" } }, AGENCE)).toEqual({ genre: "outil" });
+    // L'étape du pipeline (Signé, Perdu) et le statut d'une collab sont libres (11 décembre 2026).
+    expect(besoinValidation("modifier_element", { table: "prospects", id: "x", champs: { stage: "Signé" } }, AGENCE)).toBeNull();
+    expect(besoinValidation("modifier_element", { table: "collabs", id: "x", champs: { status: "perdue" } }, AGENCE)).toBeNull();
+    expect(besoinValidation("modifier_element", { table: "collabs", id: "x", champs: { status: "gagnee", note: "signée" } }, AGENCE)).toBeNull();
+    // Sans argent : gifting, affiliation ou 0 restent libres ; un montant ou un cachet effacé se valide.
+    expect(besoinValidation("modifier_element", { table: "collabs", id: "x", champs: { cachet: "gifting" } }, AGENCE)).toBeNull();
+    expect(besoinValidation("modifier_element", { table: "collabs", id: "x", champs: { cachet: "affiliation" } }, AGENCE)).toBeNull();
+    expect(besoinValidation("modifier_element", { table: "collabs", id: "x", champs: { cachet: "" } }, AGENCE)).toEqual({ genre: "outil" });
+    expect(besoinValidation("modifier_element", { table: "collabs", id: "x", champs: { cachet: "1 500 € HT + affiliation" } }, AGENCE)).toEqual({ genre: "outil" });
+    expect(besoinValidation("modifier_element", { table: "collabs", id: "x", champs: { step: 3 } }, AGENCE)).toEqual({ genre: "outil" });
+    expect(besoinValidation("modifier_element", { table: "prospects", id: "x", champs: { value: "0" } }, AGENCE)).toBeNull();
+    // Le Planning est libre (le supprimer se valide toujours).
+    expect(besoinValidation("modifier_element", { table: "events", id: "x", champs: { date: "2026-12-12", title: "Décalé · Call" } }, AGENCE)).toBeNull();
+    expect(besoinValidation("supprimer_element", { table: "events", id: "x" }, AGENCE)).toEqual({ genre: "outil" });
     expect(besoinValidation("modifier_element", { table: "prospects", id: "x", champs: { notes: "relancé" } }, AGENCE)).toBeNull();
     expect(besoinValidation("reglages_app", { action: "lire", cle: "mailSettings" }, AGENCE)).toBeNull();
     expect(besoinValidation("reglages_app", { action: "modifier", cle: "mailSettings", valeur: {} }, AGENCE)).toEqual({ genre: "outil" });
@@ -198,7 +210,13 @@ describe("ce qu'un appel d'agent demande", () => {
     expect(besoinValidation("creer_element", { table: "collabs", champs: { brand: "Nova", step: 7.5 } }, AGENCE)).toEqual({ genre: "outil" });
     expect(besoinValidation("creer_element", { table: "collabs", champs: { brand: "Nova", status: "gagnee" } }, AGENCE)).toEqual({ genre: "outil" });
     expect(besoinValidation("creer_element", { table: "collabs", champs: { brand: "Nova", step: 2, status: "active" } }, AGENCE)).toBeNull();
-    expect(besoinValidation("creer_element", { table: "events", champs: { title: "x" } }, AGENCE)).toEqual({ genre: "outil" });
+    expect(besoinValidation("creer_element", { table: "events", champs: { title: "x" } }, AGENCE)).toBeNull();
+    // Une collab en gifting ou en affiliation se crée librement ; un prospect à 0 aussi.
+    expect(besoinValidation("creer_element", { table: "collabs", champs: { brand: "Nova", cachet: "gifting" } }, AGENCE)).toBeNull();
+    expect(besoinValidation("creer_element", { table: "collabs", champs: { brand: "Nova", cachet: "affiliation" } }, AGENCE)).toBeNull();
+    expect(besoinValidation("creer_element", { table: "collabs", champs: { brand: "Nova", cachet: "1 000 € HT" } }, AGENCE)).toEqual({ genre: "outil" });
+    expect(besoinValidation("creer_element", { table: "prospects", champs: { brand: "Nova", value: "0", stage: "Repérée" } }, AGENCE)).toBeNull();
+    expect(besoinValidation("creer_element", { table: "prospects", champs: { brand: "Nova", value: "1200" } }, AGENCE)).toEqual({ genre: "outil" });
     expect(besoinValidation("noter_droits", { marque: "Nova", note: "x" }, AGENCE)).toBeNull();
     expect(besoinValidation("noter_droits", { id: "x", prix: "300" }, AGENCE)).toEqual({ genre: "outil" });
     expect(besoinValidation("noter_droits", { id: "x", clos: true }, AGENCE)).toEqual({ genre: "outil" });

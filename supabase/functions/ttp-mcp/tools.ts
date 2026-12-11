@@ -38,6 +38,7 @@ import { AUTONOMIE_TOOLS } from "./autonomie.ts";
 import { ENVOI_TOOLS, bloquant } from "./envois.ts";
 import { DOUBLONS_TOOLS } from "./doublons.ts";
 import { verrouAgent } from "./verrou.ts";
+import { CONTEXTE_HEURES, OUTILS_DOSSIER, cibleContexte, dossierCouvre, motsCible, refusContexte } from "../_shared/contexteAgent.ts";
 import { OUTIL_BROUILLON, brouillonCite, brouillonDe, canonique, empreinteBrouillon, lireOutil, memeAppel, problemeOutilPropose, propositionBrouillon, texteOutil, type OutilPropose } from "../_shared/verrouAgent.ts";
 import { lireBrouillonComplet } from "./brouillonVerrou.ts";
 import { lireConnexion, origineProposition, type ConnexionClaude } from "../_shared/connexionsClaude.ts";
@@ -962,6 +963,26 @@ const aValider: Tool = {
 };
 
 /** L'id complet d'une proposition encore ouverte, à partir de l'id ou de ses 8 premiers caractères au moins. */
+/** Le refus « contexte d'abord », ou null (dossier ouvert à temps, ou rien à vérifier). */
+async function controleContexte(sb: SupabaseClient, grantId: string, nom: string, a: Json): Promise<string | null> {
+  const cible = cibleContexte(nom, a);
+  if (!cible) return null;
+  let { createur, marque } = cible;
+  if (cible.collab && /^[0-9a-f-]{36}$/i.test(cible.collab)) {
+    const { data } = await sb.from("collabs").select("brand, creator").eq("id", cible.collab).maybeSingle<{ brand: string | null; creator: string | null }>();
+    if (data) {
+      createur = createur || data.creator || undefined;
+      marque = marque || data.brand || undefined;
+    }
+  }
+  const mots = motsCible({ createur, marque });
+  if (!mots.length) return null; // l'outil dira lui même ce qui manque
+  const depuis = new Date(Date.now() - CONTEXTE_HEURES * 3600000).toISOString();
+  const { data, error } = await sb.from("mcp_log").select("summary").eq("grant_id", grantId).eq("ok", true).in("tool", [...OUTILS_DOSSIER]).gte("at", depuis).limit(300);
+  if (error) return null; // journal illisible : on ne bloque pas le travail pour ça
+  return ((data as { summary: string | null }[] | null) ?? []).some((r) => dossierCouvre(r.summary, mots)) ? null : refusContexte(nom, { createur, marque });
+}
+
 async function idProposition(sb: SupabaseClient, brut: string): Promise<{ id: string } | { erreur: string }> {
   const x = brut.trim().toLowerCase().replace(/^proposition\s+/, "");
   if (/^[0-9a-f-]{36}$/.test(x)) return { id: x };
@@ -971,6 +992,17 @@ async function idProposition(sb: SupabaseClient, brut: string): Promise<{ id: st
   const ids = ((data as { id: string }[] | null) ?? []).map((r) => String(r.id)).filter((i) => i.startsWith(x));
   if (ids.length === 1) return { id: ids[0] };
   return { erreur: ids.length ? `« ${brut} » désigne ${ids.length} propositions : donne l'id complet (a_valider).` : `Aucune proposition ouverte ne commence par « ${brut} » : déjà traitée, ou id faux. Vérifie avec a_valider.` };
+}
+
+/** Une proposition déjà traitée (envoyée, écartée), retrouvée par son id ou son début. */
+async function propositionDejaTraitee(sb: SupabaseClient, brut: string): Promise<Json | null> {
+  const x = brut.trim().toLowerCase().replace(/^proposition\s+/, "");
+  if (!/^[0-9a-f-]{8,36}$/.test(x)) return null;
+  const p = x.length === 36 ? { de: x, a: x } : plageUuid(x);
+  if (!p) return null;
+  const { data } = await sb.schema("agent").from("actions").select("statut, type, cible").gte("id", p.de).lte("id", p.a).in("statut", ["envoye", "ecarte"]).limit(2);
+  const l = (data as Json[] | null) ?? [];
+  return l.length === 1 ? l[0] : null;
 }
 
 const ecarterProposition: Tool = {
@@ -986,7 +1018,13 @@ const ecarterProposition: Tool = {
     // qui ne désigne qu'une proposition encore ouverte suffit.
     // Et souvent l'id sous le nom « id » (22 refus du 3 au 8 décembre 2026) : accepté aussi.
     const lu = await idProposition(sb, str(a.proposition ?? a.id, 40));
-    if ("erreur" in lu) return fail(lu.erreur);
+    if ("erreur" in lu) {
+      // Relevé du 11 décembre 2026 : 22 « envoye » refusés en 14 jours sur des propositions déjà
+      // marquées envoyées par le serveur (appel validé puis fait). C'est le bon état : on le dit.
+      const deja = await propositionDejaTraitee(sb, str(a.proposition ?? a.id, 40));
+      if (deja) return ok(`Proposition déjà ${deja.statut === "envoye" ? "marquée envoyée" : deja.statut === "ecarte" ? "écartée" : `au statut ${deja.statut}`} : ${deja.type} · ${deja.cible ?? ""}. Rien à faire.`);
+      return fail(lu.erreur);
+    }
     const id = lu.id;
     // Remis à plus tard (lot 4, SQL 2026-12-06) : seulement une proposition qui attend encore Marc.
     if (str(a.statut) === "reporte") {
@@ -1953,9 +1991,32 @@ const dossierTool: Tool = {
       echanges: ((ech as { data: unknown }).data as Json[] | null) ?? [], equipe,
       journal: (((jo as { data: unknown }).data) as Json[] | null) ?? [], bloque: ((bl as { data: unknown }).data as Json[] | null) ?? [],
       fondateur: ctx.founder, profils: (profils as Json[] | null) ?? [], negos: (negos as Json[] | null) ?? [],
-    }) + (paiement ? `\n${paiement}` : ""));
+    }) + (paiement ? `\n${paiement}` : "") + (await suiteMarque(sb, marque, ((collabsRows as Json[]) ?? []).map((c) => String(c.id)))));
   },
 };
+
+/**
+ * Ce que l'agence a encore à faire pour une marque (demande de Marc du 11 décembre 2026 : « une
+ * mise en contexte irréprochable ») : les tâches ouvertes et les rendez-vous ou publications à
+ * venir qui la citent, et les fils de mail reliés à ses collabs. Sans ça, Alfred recréait des
+ * tâches déjà là (11 doublons refusés en 14 jours) et ignorait un call déjà calé.
+ */
+async function suiteMarque(sb: SupabaseClient, marque: string, collabIds: string[]): Promise<string> {
+  if (marque.trim().length < 3) return "";
+  const motif = like(marque.trim());
+  const aujourdhui = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const [t, ev, fils] = await Promise.all([
+    sb.from("todos").select("id, text, due, status").eq("done", false).ilike("text", motif).order("due", { ascending: true, nullsFirst: false }).limit(10),
+    sb.from("events").select("date, time, title, who").gte("date", aujourdhui).not("deleted", "is", true).ilike("title", motif).order("date", { ascending: true }).limit(8),
+    collabIds.length ? sb.from("collab_mails").select("collab_id, boite, fil, objet").in("collab_id", collabIds.slice(0, 5)).order("cree_le", { ascending: false }).limit(8) : Promise.resolve({ data: [] as Json[], error: null }),
+  ]);
+  const l = (r: { data: unknown }) => ((r.data as Json[] | null) ?? []);
+  const out: string[] = [];
+  out.push(`\n## Tâches ouvertes qui citent ${marque} (${l(t).length})`, ...(l(t).length ? l(t).map((x) => `- ${x.text}${x.due ? ` · échéance ${x.due}` : ""}${x.status ? ` · ${x.status}` : ""} [tâche ${String(x.id).slice(0, 8)}]`) : ["- Aucune : avant d'en créer une, rien à réunir."]));
+  out.push(`\n## À venir au Planning (${l(ev).length})`, ...(l(ev).length ? l(ev).map((x) => `- ${x.date}${x.time ? ` ${x.time}` : ""} · ${x.title}${x.who ? ` · ${x.who}` : ""}`) : ["- Rien de prévu."]));
+  if (l(fils).length) out.push(`\n## Fils de mail reliés à ses collabs`, ...l(fils).map((x) => `- ${x.boite} · fil ${x.fil}${x.objet ? ` · « ${x.objet} »` : ""} (collab ${String(x.collab_id).slice(0, 8)})`));
+  return out.join("\n");
+}
 
 const ficheEntreprise: Tool = {
   name: "fiche_entreprise",
@@ -3123,12 +3184,9 @@ const noterEchange: Tool = {
   },
   run: async (sb, _c, a) => {
     const key = str(a.contact, 120);
-    const isId = /^[0-9a-f-]{36}$/i.test(key);
-    const { data: rows } = isId ? await sb.from("contacts").select("id, brand, touches, last_contacted").eq("id", key).limit(1) : await sb.from("contacts").select("id, brand, touches, last_contacted").ilike("brand", like(key)).limit(2);
-    const list = (rows as Json[] | null) ?? [];
-    if (!list.length) return fail(`Aucun contact « ${key} ».`);
-    if (list.length > 1) return fail(`Plusieurs contacts correspondent à « ${key} » : précise l'id (outil contacts).`);
-    const c = list[0];
+    const lu = await contactPourEchange(sb, key, str(a.note, 500));
+    if ("erreur" in lu) return fail(lu.erreur);
+    const c = lu.c;
     const existing = Array.isArray(c.touches) ? (c.touches as Json[]) : [];
     const date = /^\d{4}-\d{2}-\d{2}$/.test(str(a.date)) ? str(a.date) : isoDay();
     const kind = ["contact", "relance", "reponse"].includes(str(a.type)) ? str(a.type) : existing.length ? "relance" : "contact";
@@ -3137,9 +3195,50 @@ const noterEchange: Tool = {
     const patch: Json = { touches: [touch, ...existing] };
     if (!c.last_contacted || when > String(c.last_contacted)) patch.last_contacted = when;
     const { error } = await sb.from("contacts").update(patch).eq("id", c.id);
-    return error ? fail(`Échange non noté : ${error.message}`) : ok(`Noté chez ${c.brand} : ${kind} par ${str(a.canal)} le ${frDay(date)}.`);
+    return error ? fail(`Échange non noté : ${error.message}`) : ok(`Noté chez ${c.brand}${c.person ? ` (${c.person})` : ""} [contact ${c.id}] : ${kind} par ${str(a.canal)} le ${frDay(date)}.${lu.remarque ? `\n${lu.remarque}` : ""}`);
   },
 };
+
+/**
+ * La fiche contact d'un échange (relevé du 11 décembre 2026 : 14 échanges perdus en 14 jours,
+ * « Aucun contact jean-loup.b@cuure.com », « Plusieurs contacts correspondent à Cuure »). On
+ * accepte l'id, son début (8 caractères), une adresse, le nom de la personne ou la marque. Une
+ * marque à plusieurs fiches : celle dont la personne ou l'adresse est citée dans la note, sinon
+ * la plus récemment contactée, et la réponse le dit.
+ */
+async function contactPourEchange(sb: SupabaseClient, cle: string, note: string): Promise<{ c: Json; remarque: string } | { erreur: string }> {
+  const COLS = "id, brand, person, email, touches, last_contacted";
+  const k = cle.trim();
+  if (!k) return { erreur: "Donne `contact` : l'id de la fiche, l'adresse, la personne ou la marque." };
+  const sansTiret = k.toLowerCase().replace(/-/g, "");
+  const lire = async (q: PromiseLike<{ data: unknown }>) => (((await q).data as Json[] | null) ?? []);
+  let liste: Json[] = [];
+  if (/^[0-9a-f-]{36}$/i.test(k)) liste = await lire(sb.from("contacts").select(COLS).eq("id", k).limit(1));
+  else if (/^[0-9a-f]{8,35}$/.test(sansTiret) && /\d/.test(sansTiret)) {
+    const p = plageUuid(k);
+    if (p) liste = await lire(sb.from("contacts").select(COLS).gte("id", p.de).lte("id", p.a).limit(2));
+    if (liste.length > 1) return { erreur: `Plusieurs fiches commencent par ${k} : donne l'id complet.` };
+  } else if (/@/.test(k)) liste = await lire(sb.from("contacts").select(COLS).ilike("email", exact(k)).limit(5));
+  if (!liste.length && !/@/.test(k)) {
+    liste = await lire(sb.from("contacts").select(COLS).ilike("brand", exact(k)).limit(20));
+    if (!liste.length) liste = await lire(sb.from("contacts").select(COLS).ilike("person", like(k)).limit(5));
+    if (!liste.length) liste = await lire(sb.from("contacts").select(COLS).ilike("brand", like(k)).limit(20));
+  }
+  if (!liste.length) {
+    // Une adresse inconnue : une fiche de la même marque (même domaine, hors messageries grand public).
+    const dom = /@/.test(k) ? domaineDe(k) : "";
+    if (dom) liste = await lire(sb.from("contacts").select(COLS).ilike("email", `%@${exact(dom)}`).limit(20));
+  }
+  if (!liste.length) return { erreur: `Aucune fiche contact pour « ${k} » (ni id, ni adresse, ni personne, ni marque). Si c'est un nouveau contact : ajouter_contact (marque, personne, adresse), puis noter_echange_contact avec l'id qu'il renvoie.` };
+  const marques = [...new Set(liste.map((c) => String(c.brand ?? "").trim().toLowerCase()))];
+  if (marques.length > 1) return { erreur: `« ${k} » désigne plusieurs marques (${[...new Set(liste.map((c) => String(c.brand ?? "")))].slice(0, 6).join(", ")}) : donne le nom exact, l'adresse ou l'id.` };
+  if (liste.length === 1) return { c: liste[0], remarque: "" };
+  const n = note.toLowerCase();
+  const cites = liste.filter((c) => [c.email, c.person].some((v) => { const t = String(v ?? "").trim().toLowerCase(); return t.length >= 3 && (n.includes(t) || n.includes(t.split(/\s+/)[0] + " ")); }));
+  const choisi = cites.length === 1 ? cites[0] : [...liste].sort((x, y) => String(y.last_contacted ?? "").localeCompare(String(x.last_contacted ?? "")))[0];
+  const autres = liste.filter((c) => c.id !== choisi.id).slice(0, 4).map((c) => `${c.person || c.email || "?"} [${String(c.id).slice(0, 8)}]`).join(", ");
+  return { c: choisi, remarque: `${choisi.brand} a ${liste.length} fiches : noté sur ${choisi.person || choisi.email || "la plus récente"}${cites.length === 1 ? " (citée dans la note)" : " (la plus récemment contactée)"}. Autres : ${autres}. Si ce n'est pas la bonne, rappelle avec l'id.` };
+}
 
 const ajouterScouting: Tool = {
   name: "ajouter_au_scouting",
@@ -3509,11 +3608,18 @@ const journalAgents: Tool = {
   run: async (sb, ctx, a) => {
     const jours = Math.min(30, Math.max(1, Math.round(Number(a.jours ?? 2)) || 2));
     // Un nom d'agent inconnu ne doit pas répondre « Rien de noté ».
-    if (str(a.agent, 80) && !(await findAgent(sb, str(a.agent, 80)))) return fail(`Agent inconnu « ${str(a.agent, 80)} » (voir mes_agents). Sans agent, journal_agents montre aussi ce que l'équipe a fait par son propre Claude.`);
-    const rows = await agentJournalSince(sb, jours, str(a.agent, 80) || null);
-    const out = [`# Journal des agents · ${jours} jour(s) · ${rows.length} entrée(s)`, lines(rows.map((e) => `- ${e.quand} · ${e.agent} · ${e.action}${e.detail ? `\n  ${e.detail.replace(/\n/g, "\n  ")}` : ""}`), "Rien de noté.")];
+    // « Gianni » n'est pas un agent mais un membre de l'équipe (relevé du 11/12/2026) : on montre
+    // tout le journal, dont ce que l'équipe a fait par son propre Claude, au lieu d'un refus.
+    let agent = str(a.agent, 80);
+    let note = "";
+    if (agent && !(await findAgent(sb, agent))) {
+      note = `« ${agent} » n'est pas un agent (voir mes_agents) : voici tout le journal, avec ce que l'équipe a fait par son propre Claude.`;
+      agent = "";
+    }
+    const rows = await agentJournalSince(sb, jours, agent || null);
+    const out = [...(note ? [note] : []), `# Journal des agents · ${jours} jour(s) · ${rows.length} entrée(s)`, lines(rows.map((e) => `- ${e.quand} · ${e.agent} · ${e.action}${e.detail ? `\n  ${e.detail.replace(/\n/g, "\n  ")}` : ""}`), "Rien de noté.")];
     // L'équipe par son propre Claude (mcp_log), sauf celui qui demande : Alfred (compte de Marc) voit Gianni.
-    if (!str(a.agent, 80)) {
+    if (!agent) {
       const depuis = new Date(Date.now() - jours * 86400000).toISOString();
       const { data: logs } = await sb.from("mcp_log").select("user_id, tool, summary, at").eq("ok", true).neq("user_id", ctx.userId).in("tool", [...OUTILS_EQUIPE]).gte("at", depuis).order("at", { ascending: false }).limit(120);
       const l = (logs as { user_id: string; tool: string; summary: string | null; at: string }[] | null) ?? [];
@@ -3548,8 +3654,10 @@ const lireAgent: Tool = {
   inputSchema: { type: "object", properties: { agent: { type: "string", description: "Nom de l'agent (ex. Alfred)" } }, required: ["agent"], additionalProperties: false },
   founder: true,
   run: async (sb, _c, a) => {
-    const ag = await findAgent(sb, str(a.agent, 80));
-    if (!ag) return fail(`Agent « ${str(a.agent, 80)} » introuvable (outil mes_agents pour la liste).`);
+    // Sans nom (3 appels vides en 14 jours), c'est Alfred, le seul agent joué par Claude.
+    const nomAgent = str(a.agent, 80) || "Alfred";
+    const ag = await findAgent(sb, nomAgent);
+    if (!ag) return fail(`Agent « ${nomAgent} » introuvable (outil mes_agents pour la liste).`);
     if (!ag.actif) return ok(`${ag.emoji} ${ag.nom} est en pause dans l'app : préviens Marc avant d'agir en son nom.`);
     // « * » : la colonne `confirmee` n'existe qu'après le SQL 2026-11-28-verrou-agents (avant :
     // toutes les leçons comptent, comme avant).
@@ -4986,7 +5094,10 @@ export async function callTool(sb: SupabaseClient, ctx: Ctx, name: string, args:
         throw new Error("__boucle__");
       }
     }
-    const v = cachetRefuse ? { ok: false as const, texte: cachetRefuse } : await verrouAgent(sb, ctx, name, args ?? {});
+    // Le contexte d'abord (11 décembre 2026) : un agent n'écrit sur une collab, un brief ou un
+    // créateur qu'après avoir ouvert son dossier. Avant le verrou : aucune validation consommée.
+    const contexteManque = ctx.agent && !cachetRefuse ? await controleContexte(sb, ctx.grantId, name, args ?? {}) : null;
+    const v = cachetRefuse ? { ok: false as const, texte: cachetRefuse } : contexteManque ? { ok: false as const, texte: contexteManque } : await verrouAgent(sb, ctx, name, args ?? {});
     if (!v.ok) res = fail(v.texte);
     else {
       consommees = v.consommees ?? 0;
