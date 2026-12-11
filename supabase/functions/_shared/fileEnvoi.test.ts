@@ -43,11 +43,11 @@ describe("file d'envoi : planification", () => {
     const plein = planifier(1, at("2026-11-25T09:00:00Z"), [at("2026-11-25T08:00:00Z"), at("2026-11-25T08:10:00Z")], r, fixe);
     expect(plein[0].toISOString()).toBe("2026-11-26T07:30:00.000Z");
   });
-  it("plafond par paliers datés : 50 par boîte, puis 60 à partir du 14/12/2026, 75 à partir du 21/12", () => {
+  it("plafond par paliers datés : 50 par boîte, puis 75 à partir du 14/12/2026", () => {
     expect(parJourLe("2026-12-09")).toBe(50);
     expect(parJourLe("2026-12-13")).toBe(50);
-    expect(parJourLe("2026-12-14")).toBe(60);
-    expect(parJourLe("2026-12-20")).toBe(60);
+    expect(parJourLe("2026-12-14")).toBe(75);
+    expect(parJourLe("2026-12-20")).toBe(75);
     expect(parJourLe("2026-12-21")).toBe(75);
     expect(parJourLe("2027-01-05")).toBe(75);
     const r = { ...REGLES, parJour: 2, paliersParJour: [{ depuis: "2026-11-30", parJour: 3 }] };
