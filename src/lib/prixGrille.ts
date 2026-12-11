@@ -262,19 +262,120 @@ export function grillePrix(e: EntreeGrille): Grille | null {
   };
 }
 
-export type FormatPack = "reel" | "post" | "carrousel" | "stories";
-export type Pack = { id: string; nom: string; contenu: Partial<Record<FormatPack, number>>; remise: number; resume: string };
+/** Contenus d'un devis ou d'un pack. `stories` = nombre de stories (vendues par lot de 3). */
+export type Composition = { reel: number; post: number; carrousel: number; stories: number; ugc: number };
+export type FormatCompo = keyof Composition;
+export const COMPO_VIDE: Composition = { reel: 0, post: 0, carrousel: 0, stories: 0, ugc: 0 };
+/** Intitulés des lignes de devis (mêmes mots que le media kit). */
+export const LIBELLES: Record<FormatCompo, string> = { reel: "Reel Instagram", post: "Post Instagram", carrousel: "Carrousel Instagram", stories: "Stories Instagram", ugc: "Contenu UGC" };
+
+/**
+ * Remise de volume, selon le nombre de contenus publiés (un lot de 3 stories compte pour un) :
+ * 2 contenus −15 %, 3 à 5 −20 %, 6 et plus −25 %. L'UGC (sans publication) n'entre pas dans
+ * le calcul et n'est jamais remisé. À −25 %, le prix retombe exactement sur le plancher (75 %).
+ */
+export const REMISES: readonly { des: number; pct: number }[] = [
+  { des: 6, pct: 25 },
+  { des: 3, pct: 20 },
+  { des: 2, pct: 15 },
+];
+const entier = (n: unknown) => (fini(n) && n > 0 ? Math.floor(n) : 0);
+/** Contenus publiés d'une composition (un lot de 3 stories = 1). */
+export function unites(c: Partial<Composition>): number {
+  return entier(c.reel) + entier(c.post) + entier(c.carrousel) + entier(c.stories) / 3;
+}
+export function remiseVolume(u: number): number {
+  return REMISES.find((r) => u >= r.des)?.pct ?? 0;
+}
+
+/** Options du devis : pourcentages du barème de l'agence (page Tarifs, « Barème de l'agence »). */
+export type Options = {
+  /** Droits organiques : tranches de 3 mois. */
+  droitsTranches: number;
+  /** Paid media, whitelisting, Spark Ads : mois. */
+  paidMois: number;
+  exclusivite: "aucune" | "restreinte" | "large";
+  exclusiviteMois: number;
+  /** Délai brief → publication trop court. */
+  urgence: boolean;
+  lienCode: boolean;
+};
+export const SANS_OPTIONS: Options = { droitsTranches: 0, paidMois: 0, exclusivite: "aucune", exclusiviteMois: 0, urgence: false, lienCode: false };
+export type Taux = { rightsPct: number; paidPct: number; exclRestrictedPct: number; exclWidePct: number; rushPct: number; rushDays: number; linkPct: number };
+
+export type LigneDevis = { format: FormatCompo; libelle: string; qty: number; montant: number };
+export type Devis = {
+  lignes: LigneDevis[];
+  /** Contenus publiés à l'unité (hors UGC). */
+  sousTotal: number;
+  unites: number;
+  remisePct: number;
+  remise: number;
+  majorations: { libelle: string; pct: number; montant: number }[];
+  ugc: number;
+  total: number;
+  /** Prix sous lequel ne pas descendre en négociation. */
+  plancher: number;
+};
+
+/** Montant d'une ligne : prix à l'unité × quantité ; les stories au tiers du lot. */
+function montantLigne(g: Grille, f: FormatCompo, q: number): number {
+  if (f === "stories") return q % 3 === 0 ? g.prix.stories * (q / 3) : arrondi((g.prix.stories * q) / 3);
+  return g.prix[f] * q;
+}
+
+/** Devis sur mesure : contenus × prix à l'unité, remise de volume, puis options du barème. */
+export function composer(g: Grille, c: Partial<Composition>, opts: Options = SANS_OPTIONS, taux?: Taux): Devis {
+  const lignes: LigneDevis[] = [];
+  for (const f of Object.keys(LIBELLES) as FormatCompo[]) {
+    const q = entier(c[f]);
+    if (q) lignes.push({ format: f, libelle: LIBELLES[f], qty: q, montant: montantLigne(g, f, q) });
+  }
+  const sousTotal = lignes.filter((l) => l.format !== "ugc").reduce((s, l) => s + l.montant, 0);
+  const ugc = lignes.filter((l) => l.format === "ugc").reduce((s, l) => s + l.montant, 0);
+  const u = unites(c);
+  const remisePct = sousTotal > 0 ? remiseVolume(u) : 0;
+  const remise = remisePct ? sousTotal - Math.min(arrondi(sousTotal * (1 - remisePct / 100)), sousTotal - 10) : 0;
+  const remise0 = sousTotal - remise;
+  const maj: { libelle: string; pct: number }[] = [];
+  if (taux && sousTotal > 0) {
+    const n = (x: unknown) => (fini(x) && x > 0 ? x : 0);
+    const dt = entier(opts.droitsTranches);
+    if (dt) maj.push({ libelle: `Droits organiques ${dt * 3} mois`, pct: n(taux.rightsPct) * dt });
+    const em = entier(opts.exclusiviteMois);
+    if (opts.exclusivite !== "aucune" && em) maj.push({ libelle: `Exclusivité ${opts.exclusivite} ${em} mois`, pct: (opts.exclusivite === "large" ? n(taux.exclWidePct) : n(taux.exclRestrictedPct)) * em });
+    if (opts.urgence) maj.push({ libelle: "Urgence", pct: n(taux.rushPct) });
+    if (opts.lienCode) maj.push({ libelle: "Lien en bio ou code promo", pct: n(taux.linkPct) });
+    const pm = entier(opts.paidMois);
+    if (pm) maj.push({ libelle: `Paid media ${pm} mois`, pct: n(taux.paidPct) * pm });
+  }
+  const majorations = maj.filter((m) => m.pct > 0).map((m) => ({ ...m, montant: Math.round((remise0 * m.pct) / 100) }));
+  const totalMaj = majorations.reduce((s, m) => s + m.montant, 0);
+  const total = remise0 + totalMaj + ugc;
+  const plancher = Math.min(remise0, arrondi(sousTotal * PARTS.plancher)) + totalMaj + ugc;
+  return { lignes, sousTotal, unites: u, remisePct, remise, majorations, ugc, total, plancher };
+}
+
+/** Lignes du devis pour Facturation : leur somme = le total du devis. */
+export function lignesFacture(d: Devis): { label: string; unit: number }[] {
+  const out = d.lignes.map((l) => ({ label: `${l.libelle} × ${l.qty}`, unit: l.montant }));
+  if (d.remise > 0) out.push({ label: `Remise de volume −${d.remisePct} %`, unit: -d.remise });
+  for (const m of d.majorations) out.push({ label: `${m.libelle} +${m.pct} %`, unit: m.montant });
+  return out;
+}
+
+export type Pack = { id: string; nom: string; contenu: Partial<Composition>; resume: string };
 
 /** Packs proposés aux marques : toujours moins chers que les mêmes contenus à l'unité. */
 export const PACKS: readonly Pack[] = [
-  { id: "visibilite", nom: "Visibilité", contenu: { reel: 1, stories: 1 }, remise: 15, resume: "1 reel + 3 stories" },
-  { id: "carrousel", nom: "Carrousel", contenu: { carrousel: 1, stories: 1 }, remise: 15, resume: "1 carrousel + 3 stories" },
-  { id: "double", nom: "Double visibilité", contenu: { reel: 2, stories: 2 }, remise: 20, resume: "2 reels + 6 stories" },
-  { id: "lancement", nom: "Lancement", contenu: { reel: 1, carrousel: 1, stories: 1 }, remise: 20, resume: "1 reel + 1 carrousel + 3 stories" },
-  { id: "ambassadeur", nom: "Ambassadeur 3 mois", contenu: { reel: 3, stories: 3 }, remise: 25, resume: "1 reel + 3 stories par mois, pendant 3 mois" },
+  { id: "visibilite", nom: "Visibilité", contenu: { reel: 1, stories: 3 }, resume: "1 reel + 3 stories" },
+  { id: "carrousel", nom: "Carrousel", contenu: { carrousel: 1, stories: 3 }, resume: "1 carrousel + 3 stories" },
+  { id: "double", nom: "Double visibilité", contenu: { reel: 2, stories: 6 }, resume: "2 reels + 6 stories" },
+  { id: "lancement", nom: "Lancement", contenu: { reel: 1, carrousel: 1, stories: 3 }, resume: "1 reel + 1 carrousel + 3 stories" },
+  { id: "ambassadeur", nom: "Ambassadeur 3 mois", contenu: { reel: 3, stories: 9 }, resume: "1 reel + 3 stories par mois, pendant 3 mois" },
 ];
 
-export type PrixPack = Pack & { unitaire: number; prix: number; economie: number };
+export type PrixPack = Pack & { unitaire: number; prix: number; remise: number; economie: number };
 
 /** Texte copié (à valider par Marc avant tout envoi) : formats, packs et points à vérifier. */
 export function texteGrille(nom: string, g: Grille, packs: readonly PrixPack[], eur: (n: number) => string): string {
@@ -296,11 +397,27 @@ export function texteGrille(nom: string, g: Grille, packs: readonly PrixPack[], 
   return l.join("\n");
 }
 
-/** Prix de chaque pack : somme des contenus à l'unité, moins la remise du pack. */
+/** Texte d'un devis sur mesure (à valider par Marc avant tout envoi). */
+export function texteDevis(nom: string, d: Devis, eur: (n: number) => string): string {
+  const l = [`Devis Instagram : ${nom}, montants HT, à valider par Marc`, "", ...lignesFacture(d).map((x) => `• ${x.label} : ${eur(x.unit)}`), "", `Total : ${eur(d.total)}`, `Plancher de négociation : ${eur(d.plancher)}`];
+  return l.join("\n");
+}
+
+/** Prix de chaque pack : le même calcul qu'un devis sur mesure, sans option. */
 export function prixPacks(g: Grille): PrixPack[] {
   return PACKS.map((p) => {
-    const unitaire = (Object.entries(p.contenu) as [FormatPack, number][]).reduce((s, [f, n]) => s + g.prix[f] * n, 0);
-    const prix = Math.min(arrondi(unitaire * (1 - p.remise / 100)), unitaire - 10);
-    return { ...p, unitaire, prix, economie: unitaire - prix };
+    const d = composer(g, p.contenu);
+    return { ...p, unitaire: d.sousTotal, prix: d.total, remise: d.remisePct, economie: d.sousTotal - d.total };
   });
+}
+
+/** Lignes du media kit (mêmes intitulés que l'éditeur de kit) tirées de la grille. */
+export function lignesKit(g: Grille): { label: string; price: string; detail?: string; detailEn?: string }[] {
+  return [
+    { label: "Réel Instagram", price: String(g.prix.reel) },
+    { label: "Post Instagram", price: String(g.prix.post) },
+    { label: "Carrousel Instagram", price: String(g.prix.carrousel) },
+    { label: "Story Instagram", price: String(g.prix.stories), detail: "Lot de 3 stories", detailEn: "Set of 3 stories" },
+    { label: "Contenu UGC", price: String(g.prix.ugc) },
+  ];
 }

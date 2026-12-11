@@ -32,9 +32,6 @@ import { putInvoicePrefill } from "@/lib/invoicePrefill";
 import { saveProposal } from "@/lib/prospectsDb";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { audienceForAll, creatorAudience, NO_AUD, type Aud, type AudienceRow } from "@/lib/creatorAudience";
-import { kitRatesFromPrices, mergeRates, type KitRate, type RatesMerge } from "@/lib/mediakitRates";
-import { readKit, writeKitRates } from "@/lib/mediakitRatesDb";
-import { KitRatesDialog } from "@/components/kit-rates-dialog";
 import { CheckRow, QualityBlock, Stepper, T_INPUT, TarifDetail, TarifGridEditor, TarifPrice, TarifWarnings, type Justifs } from "./PricingTarif";
 import { PricingGrille } from "./PricingGrille";
 import { useStickyState } from "@/lib/useStickyState";
@@ -146,9 +143,6 @@ export function Pricing() {
   const [proposeOpen, setProposeOpen] = useState(false);
   // Copier / Proposer : aucun prix ne part vers une marque sans validation de Marc.
   const [pendingSend, setPendingSend] = useState<"copy" | "propose" | null>(null);
-  // « Mettre au kit » : prix d'un contenu de chaque livrable → grille du media kit du créateur.
-  const [kitPlan, setKitPlan] = useState<{ computed: KitRate[]; merge: RatesMerge; hideRates: boolean } | null>(null);
-  const [kitBusy, setKitBusy] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -350,33 +344,6 @@ export function Pricing() {
     toast(r.created ? `Prospect ${brand.trim()} créé ✓` : `Proposition ajoutée à ${brand.trim()} ✓`);
     return true;
   };
-  // Seulement pour un créateur du roster, en influence : prix de base d'UN contenu par format.
-  const kitCreatorId = mode === "influence" && selName ? creatorId : null;
-  const prepareKit = async () => {
-    if (!kitCreatorId || kitBusy) return;
-    const computed = kitRatesFromPrices(tarif.lines.filter((l) => l.priced).map((l) => {
-      const [platform, format] = l.key.split(".") as [PlatKey, string];
-      return { platform, format, price: l.unitBase };
-    }));
-    if (!computed.length) return toast("Rien à mettre au kit : il manque les vues");
-    setKitBusy(true);
-    const kit = await readKit(kitCreatorId);
-    setKitBusy(false);
-    if (!kit) return toast("Media kit illisible, réessaie");
-    const merge = mergeRates(Array.isArray(kit.rates) ? kit.rates : [], computed);
-    if (!merge.added.length && !merge.replaced.length) return toast(`Le media kit de ${who} a déjà ces tarifs`);
-    setKitPlan({ computed, merge, hideRates: !!kit.hideRates });
-  };
-  const applyKit = async () => {
-    if (!kitPlan || !kitCreatorId || kitBusy) return;
-    setKitBusy(true);
-    const done = await writeKitRates(kitCreatorId, kitPlan.computed);
-    setKitBusy(false);
-    if (!done) return toast("Erreur, réessaie");
-    setKitPlan(null);
-    toast(`Tarifs ajoutés au media kit de ${who}. En ligne au prochain passage du site.`);
-  };
-
   const writeCollab = async (c: CollabPick) => {
     const ok = await dbUpdate("collabs", c.id, { cachet: collabCachet, deliverables: collabDeliverables || null });
     toast(ok ? "Collab mise à jour ✓" : "Erreur, réessaie");
@@ -432,7 +399,6 @@ export function Pricing() {
         onQuote={createQuote}
         onQuote3={mode === "influence" ? createQuote3 : undefined}
         onPropose={() => setPendingSend("propose")}
-        onKit={kitCreatorId ? () => void prepareKit() : undefined}
         collabOpen={collabOpen}
         onCollabOpen={(v) => {
           setCollabOpen(v);
@@ -829,17 +795,6 @@ export function Pricing() {
         />
       )}
 
-      {kitPlan && (
-        <KitRatesDialog
-          title={`Media kit de ${who}`}
-          merge={kitPlan.merge}
-          hideRates={kitPlan.hideRates}
-          confirmLabel="Mettre au kit"
-          busy={kitBusy}
-          onConfirm={() => void applyKit()}
-          onClose={() => setKitPlan(null)}
-        />
-      )}
       {pendingCollab && (
         <ConfirmDialog
           title="Ajouter à la collab"

@@ -11,7 +11,7 @@
 import { supabase } from "./supabase";
 import { getAppState } from "./appState";
 import { lireCachet } from "../../supabase/functions/_shared/cachet.ts";
-import { nomCle, reelsSignes, type CollabPrix, type PostIg } from "./prixGrille";
+import { grillePrix, nomCle, reelsSignes, type CollabPrix, type Grille, type PostIg } from "./prixGrille";
 
 export type Origine = "roster" | "scouting" | "sportifs";
 
@@ -19,6 +19,8 @@ export type Origine = "roster" | "scouting" | "sportifs";
 export type ProfilPrix = {
   /** Clé unique dans la page (« roster:<id> », « scouting:<id> »). */
   cle: string;
+  /** Identifiant dans sa table (`creators`, `creator_pool`, `athlete_pool`). */
+  id: string;
   origine: Origine;
   nom: string;
   handle: string | null;
@@ -34,17 +36,21 @@ export type ProfilPrix = {
   statut: string | null;
 };
 
-type IgRow = { followers?: unknown; feed?: unknown; link?: unknown; insights?: { reelViews?: unknown } | null } | null;
+type IgRow = { followers?: unknown; feed?: unknown; recents?: unknown; link?: unknown; insights?: { reelViews?: unknown } | null } | null;
 type CreatorRow = { id: string; name: string | null; handle: string | null; photo_url: string | null; status: string | null; ig: IgRow };
 type PoolRow = { id: string; name: string | null; handle: string | null };
 type Track = { status?: string; snaps?: { date?: string; value?: unknown }[]; igEr?: unknown; igPhoto?: unknown; photo?: unknown };
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-/** Derniers posts relus (forme de `creators.ig.feed`) ; null si le compte n'a jamais été relu. */
+/**
+ * Derniers posts relus : les 25 de `creators.ig.recents` (relève quotidienne ig-sync), sinon
+ * les 12 du feed (relève plus ancienne). null si le compte n'a jamais été relu.
+ */
 function postsOf(ig: IgRow): PostIg[] | null {
-  if (!ig || !Array.isArray(ig.feed)) return ig ? [] : null;
-  return (ig.feed as Record<string, unknown>[]).map((p) => ({
+  if (!ig) return null;
+  const liste = Array.isArray(ig.recents) && ig.recents.length ? ig.recents : Array.isArray(ig.feed) ? ig.feed : [];
+  return (liste as Record<string, unknown>[]).map((p) => ({
     at: typeof p?.at === "string" ? p.at : null,
     likes: num(p?.likes),
     comments: num(p?.comments),
@@ -76,7 +82,7 @@ export async function chargerRoster(maintenant: number): Promise<ProfilPrix[] | 
       const abonnes = num(ig?.followers);
       const vues = ig?.link ? num(ig.insights?.reelViews) : null;
       return {
-        cle: `roster:${c.id}`, origine: "roster" as const, nom: (c.name ?? "").trim() || "Sans nom", handle: c.handle, photo: c.photo_url,
+        cle: `roster:${c.id}`, id: c.id, origine: "roster" as const, nom: (c.name ?? "").trim() || "Sans nom", handle: c.handle, photo: c.photo_url,
         abonnes: abonnes && abonnes > 0 ? abonnes : null, posts: postsOf(ig), erMoyen: null, vues: vues && vues > 0 ? vues : null,
         deals: deals.get(nomCle(c.name)) ?? [], statut: c.status,
       };
@@ -99,7 +105,7 @@ export async function chargerScouting(): Promise<ProfilPrix[] | null> {
         const photo = typeof t?.photo === "string" ? t.photo : typeof t?.igPhoto === "string" ? t.igPhoto : null;
         const er = num(t?.igEr);
         return {
-          cle: `${origine}:${r.id}`, origine, nom: (r.name ?? "").trim() || (r.handle ?? "Sans nom"), handle: r.handle, photo,
+          cle: `${origine}:${r.id}`, id: r.id, origine, nom: (r.name ?? "").trim() || (r.handle ?? "Sans nom"), handle: r.handle, photo,
           abonnes: dernierReleve(t), posts: null, erMoyen: er !== null && er >= 0 ? er : null, vues: null, deals: [], statut: t?.status ?? "observation",
         };
       });
@@ -109,4 +115,21 @@ export async function chargerScouting(): Promise<ProfilPrix[] | null> {
     // Sportifs : table facultative (lecture ratée = seulement les créateurs).
     ...(ap.error ? [] : lot((ap.data as PoolRow[]) ?? [], "sportifs", track("athleteTracking"))),
   ];
+}
+
+/**
+ * Grille Instagram d'UN créateur du roster (éditeur de media kit, « Calculer ») : même calcul
+ * que l'onglet Grille de Tarifs. null si ses abonnés Instagram sont inconnus ou la lecture échoue.
+ */
+export async function grilleDuCreateur(creatorId: string, maintenant: number): Promise<Grille | null> {
+  const [cr, co] = await Promise.all([
+    supabase.from("creators").select("id,name,ig").eq("id", creatorId).maybeSingle(),
+    supabase.from("collabs").select("creator,deliverables,cachet,created_at,status").gte("created_at", new Date(maintenant - 366 * 86_400_000).toISOString()),
+  ]);
+  if (cr.error || !cr.data) return null;
+  const c = cr.data as { id: string; name: string | null; ig: IgRow };
+  const ig = c.ig && typeof c.ig === "object" ? c.ig : null;
+  const deals = co.error ? [] : (reelsSignes((co.data as CollabPrix[]) ?? [], maintenant, lireCachet).get(nomCle(c.name)) ?? []);
+  const vues = ig?.link ? num(ig.insights?.reelViews) : null;
+  return grillePrix({ abonnes: num(ig?.followers), posts: postsOf(ig), vues, deals, maintenant });
 }
