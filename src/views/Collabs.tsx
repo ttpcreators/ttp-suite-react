@@ -764,7 +764,7 @@ export function Collabs() {
   const renderCard = (row: Row): ReactElement => {
     if (editId === row.id) {
       return (
-        <div key={row.id} className="flex flex-col rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <div key={row.id} className="flex flex-col rounded-[22px] bg-card p-4">
           <div className="mb-3 flex items-center justify-between">
             <div className="text-sm font-semibold">Modifier</div>
             <button type="button" onClick={() => setEditId(null)} className="text-faint hover:text-foreground" title="Annuler">
@@ -800,7 +800,7 @@ export function Collabs() {
 
     return (
       <SwipeRow key={row.id} className="rounded-2xl" actions={[{ key: "archive", label: "Archiver", icon: Archive, tone: "gray", onClick: () => void setStatus(row, "archivee") }, { key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void del(row) }]}>
-        <div className="flex flex-col rounded-2xl border border-border bg-card p-4 shadow-sm transition-colors hover:bg-rowhover">
+        <div className="flex flex-col rounded-[22px] bg-card p-4 transition-colors hover:bg-rowhover">
           {/* En-tête : logo + marque + menu */}
           <div className="flex items-start justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -1208,22 +1208,22 @@ export function Collabs() {
   let content: ReactElement;
   if (rows === null) {
     content = (
-      <div className="rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
+      <div className="rounded-[22px] bg-card px-4 py-3">
         <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
       </div>
     );
   } else if (missing) {
     content = (
-      <div className="rounded-xl border border-dashed border-primary/30 bg-primary/[0.04] px-4 py-8 text-center text-sm text-muted-foreground shadow-sm">
+      <div className="rounded-xl border border-dashed border-primary/30 bg-primary/[0.04] px-4 py-8 text-center text-sm text-muted-foreground">
         Les collabs ne sont pas encore activées. Détails dans Réglages › Diagnostic.
       </div>
     );
   } else if (error && rows.length === 0) {
-    content = <div className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground shadow-sm">Erreur de chargement.</div>;
+    content = <div className="rounded-[22px] bg-card px-4 py-3 text-sm text-muted-foreground">Erreur de chargement.</div>;
   } else if (rows.length === 0) {
-    content = <div className="rounded-xl border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground shadow-sm">Aucune collab pour le moment. Crée la première ✍️</div>;
+    content = <div className="rounded-[22px] bg-card px-4 py-8 text-center text-sm text-muted-foreground">Aucune collab pour le moment. Crée la première ✍️</div>;
   } else if (filtered.length === 0) {
-    content = <div className="rounded-xl border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground shadow-sm">{query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune collab pour ces filtres."}</div>;
+    content = <div className="rounded-[22px] bg-card px-4 py-8 text-center text-sm text-muted-foreground">{query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune collab pour ces filtres."}</div>;
   } else {
     const selected = filtered.find((r) => r.id === selId) ?? filtered[0];
     content = layout === "detail" ? (
@@ -1239,7 +1239,7 @@ export function Collabs() {
         )}
       </div>
     ) : layout === "list" ? (
-      <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-sm">{filtered.map((r) => renderRow(r))}</div>
+      <div className="divide-y divide-border overflow-hidden rounded-[22px] bg-card">{filtered.map((r) => renderRow(r))}</div>
     ) : (
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{filtered.map((r) => renderCard(r))}</div>
     );

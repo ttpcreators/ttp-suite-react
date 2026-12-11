@@ -14,6 +14,7 @@ import {
 } from "@/lib/mailDrafts";
 import { supabase } from "@/lib/supabase";
 import { markActivity } from "@/lib/mailReadSync";
+import { mailRuns } from "@/lib/mailRuns";
 import { adjustUnread, applyOverride, pruneOverrides, revertAdj, settleAdjs, trashConfirmText, unreadDelta, type Override, type UnreadAdj } from "@/lib/mailOptimistic";
 import { allAddresses } from "@/lib/mailAddresses";
 import { cn, titleCase } from "@/lib/utils";
@@ -533,7 +534,7 @@ function ThreadRow({ t, folder, on, cursor, showBox, draft, creator, creatorPhot
                 )}
                 {t.archived && <span className="shrink-0 rounded bg-muted px-1.5 text-[11px] font-medium leading-[18px] text-muted-foreground">Archivé</span>}
                 {folder === "inbox" && t.direction !== "out" && t.kind && (
-                  <span title="N'attend pas de réponse : hors « À traiter »" className="shrink-0 rounded bg-muted px-1.5 text-[11px] font-medium leading-[18px] text-muted-foreground">{KIND_LABEL[t.kind]}</span>
+                  <span title="N'attend pas de réponse : hors « À traiter »" className="shrink-0 text-[11.5px] leading-[18px] text-faint">{KIND_LABEL[t.kind]} ·</span>
                 )}
                 <span className="min-w-0 truncate text-[12.5px] leading-[18px] text-muted-foreground">
                   {sentBy ? <span className="text-faint">{sentBy} : </span> : t.direction === "out" && folder === "inbox" && <span className="text-faint">Toi : </span>}
@@ -1428,6 +1429,12 @@ export function Mails() {
     }
   };
   const inboxQ = inboxQuery.trim().toLowerCase();
+  // Mails en série (notifications d'affilée du même expéditeur, même jour) : une ligne, le reste replié.
+  const [openRuns, setOpenRuns] = useState<Set<string>>(() => new Set());
+  const runs = useMemo(
+    () => mailRuns(boxThreads, (t) => (folder === "inbox" && t.direction !== "out" && t.kind ? `${(t.email || t.name).toLowerCase()}|${dayGroup(t.ts)}` : null)),
+    [boxThreads, folder],
+  );
   const localMatches = useMemo(
     () => (inboxQ ? boxThreads.filter((t) => `${t.name} ${t.email} ${t.subject} ${decodeEntities(t.snippet)}`.toLowerCase().includes(inboxQ)) : boxThreads),
     [boxThreads, inboxQ],
@@ -2507,10 +2514,30 @@ export function Mails() {
             <ul className={mailCardListCls}>
               {inboxQ
                 ? localMatches.map(rowFor)
-                : localMatches.map((t, i) => {
+                : runs.map((run, i) => {
+                    const t = run.head;
                     const g = dayGroup(t.ts);
-                    const head = i === 0 || dayGroup(localMatches[i - 1].ts) !== g;
-                    return head ? [<li key={`g:${g}:${i}`} className="sticky top-0 z-[3] border-b border-border/70 bg-panel/95 px-4 pb-1.5 pt-3 text-[12px] font-medium text-muted-foreground backdrop-blur-sm">{g}</li>, rowFor(t)] : rowFor(t);
+                    const head = i === 0 || dayGroup(runs[i - 1].head.ts) !== g;
+                    const k = keyOf(t);
+                    const open = openRuns.has(k);
+                    const nodes = [rowFor(t)];
+                    if (run.rest.length) {
+                      if (open) nodes.push(...run.rest.map(rowFor));
+                      nodes.push(
+                        <li key={`run:${k}`}>
+                          <button
+                            type="button"
+                            onClick={() => setOpenRuns((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; })}
+                            aria-expanded={open}
+                            className="flex w-full items-center gap-1.5 py-2 pl-[3.75rem] pr-4 text-left text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+                          >
+                            <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} />
+                            {open ? "Replier" : `${run.rest.length} autre${run.rest.length > 1 ? "s" : ""} de ${t.name || t.email}`}
+                          </button>
+                        </li>,
+                      );
+                    }
+                    return head ? [<li key={`g:${g}:${i}`} className="sticky top-0 z-[3] border-b border-border/70 bg-panel/95 px-4 pb-1.5 pt-3 text-[12px] font-medium text-muted-foreground backdrop-blur-sm">{g}</li>, ...nodes] : nodes;
                   })}
             </ul>
             {inboxQ && searchLive && search && !search.off && (
