@@ -65,21 +65,21 @@ export function relanceEmail(inv: Pick<RelanceInvoice, "ref" | "party" | "amount
   const subject = `Relance : facture ${inv.ref} · ${montant}`;
   const opener =
     count <= 0
-      ? "Je me permets de revenir vers vous concernant le règlement de"
+      ? "Je ne vois pas encore le paiement de"
       : count === 1
-        ? "Sauf erreur de notre part, nous n'avons pas encore reçu le règlement de"
-        : "Malgré nos précédentes relances, la facture suivante demeure impayée :";
+        ? "Sauf erreur de notre part, nous n'avons toujours pas reçu le paiement de"
+        : "Malgré nos relances, toujours pas de paiement pour";
   const closing =
     count <= 1
-      ? "Pourriez-vous nous indiquer la date de règlement prévue ? Si le paiement a déjà été effectué, merci de ne pas tenir compte de ce message."
-      : "Nous vous remercions de bien vouloir procéder au règlement dans les meilleurs délais, ou de nous communiquer une date précise.";
+      ? "Vous pouvez me dire quand il part ? S'il est déjà fait, oubliez ce mail."
+      : "Merci de la régler cette semaine, ou de me donner une date précise.";
   const body = `Bonjour,
 
 ${opener} la facture ${inv.ref}${inv.party ? ` (${inv.party})` : ""} d'un montant de ${montant}.
 
 ${closing}
 
-Bien cordialement,
+Merci,
 TTP Creators
 partnerships@ttpcreators.pro`;
   return { subject, body };
@@ -94,11 +94,11 @@ export function rappelEcheanceEmail(inv: Pick<RelanceInvoice, "ref" | "party" | 
   const subject = `Facture ${inv.ref} · échéance le ${dueLabel}`;
   const body = `Bonjour,
 
-Petit rappel : la facture ${inv.ref}${inv.party ? ` (${inv.party})` : ""} d'un montant de ${montant} arrive à échéance le ${dueLabel}.
+Je vous remets en tête la facture ${inv.ref}${inv.party ? ` (${inv.party})` : ""} de ${montant}, à régler le ${dueLabel}.
 
-Si le règlement est déjà prévu, merci de ne pas tenir compte de ce message.
+Si c'est déjà prévu, oubliez ce mail.
 
-Bien cordialement,
+Merci,
 TTP Creators
 partnerships@ttpcreators.pro`;
   return { subject, body };
