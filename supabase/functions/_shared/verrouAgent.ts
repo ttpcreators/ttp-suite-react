@@ -59,16 +59,38 @@ export const OUTILS_A_VALIDER = [
 export const OUTILS_BROUILLONS = ["envoyer_brouillon", "envoyer_brouillons_valides", "programmer_envoi"] as const;
 
 /** Tables où toute création ou modification par un agent se valide (argent, accès, pages publiques, agenda). */
-export const TABLES_A_VALIDER = ["invoices", "creators", "documents", "creator_mail_settings", "creator_roadmap", "agency_mediakit", "events", "email_sequences"] as const;
+// Le Planning (events) n'en est plus depuis le 11 décembre 2026 (demande de Marc : « qu'Alfred
+// puisse utiliser l'app complètement ») : creer_evenement était déjà libre, et 7 reports ou
+// renommages de rendez-vous sur 14 jours restaient bloqués. Le supprimer se valide toujours.
+export const TABLES_A_VALIDER = ["invoices", "creators", "documents", "creator_mail_settings", "creator_roadmap", "agency_mediakit", "email_sequences"] as const;
 
-/** Collabs et prospects : les champs d'argent ou d'avancement qui se valident. */
+/**
+ * Collabs et prospects : les champs d'argent ou d'étape qui se valident quand ils changent.
+ * Le statut d'une collab (active, gagnée, perdue, archivée) et l'étape du pipeline (Signé,
+ * Perdu…) sont libres depuis le 11 décembre 2026 (même demande) : ils se remettent d'un clic.
+ * L'étape d'une collab passe par avancer_collab (libre jusqu'à 7) ; par modifier_element, elle se valide.
+ */
 const CHAMPS_A_VALIDER: Record<string, string[]> = {
-  collabs: ["cachet", "step", "status"],
-  // stage : l'étape du pipeline (Signé, Perdu…). status n'existe pas sur prospects, gardé sans effet.
-  prospects: ["value", "proposal", "stage", "status"],
+  collabs: ["cachet", "step"],
+  prospects: ["value", "proposal"],
 };
-/** À la création d'une collab ou d'un prospect : quand un montant est posé. */
+/** À la création d'une collab ou d'un prospect : quand un vrai montant est posé. */
 const MONTANTS_A_LA_CREATION: Record<string, string[]> = { collabs: ["cachet"], prospects: ["value", "proposal"] };
+
+/**
+ * Un vrai montant (un chiffre autre que 0) : « 1 500 € HT », « 800 ». « gifting »,
+ * « affiliation », « 0 » ou « 0 € » n'en sont pas : une collab en gifting se crée librement
+ * (5 collabs sur 6 bloquées le 2 décembre 2026 pour un cachet « gifting » ou « affiliation »).
+ */
+export function montantPose(v: unknown): boolean {
+  return rempli(v) && /[1-9]/.test(String(v));
+}
+
+/** Un champ d'argent modifié : libre seulement s'il devient « gifting », « affiliation » ou 0 (jamais effacé). */
+function changementArgent(champ: string, v: unknown): boolean {
+  if (champ === "step") return true;
+  return !rempli(v) || montantPose(v);
+}
 
 /** Étape de collab lue comme les outils la lisent (tools.ts, int : arrondi, bornée 1 à 11) ; null si illisible. */
 export function etapeCollab(v: unknown): number | null {
@@ -155,15 +177,15 @@ export function besoinValidation(nom: string, a: Args, agence: string): Besoin {
     case "modifier_element": {
       const table = str(a.table, 40);
       if ((TABLES_A_VALIDER as readonly string[]).includes(table)) return { genre: "outil" };
-      const champs = Object.keys(objet(a.champs));
-      return (CHAMPS_A_VALIDER[table] ?? []).some((c) => champs.includes(c)) ? { genre: "outil" } : null;
+      const champs = objet(a.champs);
+      return (CHAMPS_A_VALIDER[table] ?? []).some((c) => c in champs && changementArgent(c, champs[c])) ? { genre: "outil" } : null;
     }
     case "creer_element": {
       const table = str(a.table, 40);
       if ((TABLES_A_VALIDER as readonly string[]).includes(table)) return { genre: "outil" };
       const champs = objet(a.champs);
       if (table === "collabs" && collabDejaAvancee(champs)) return { genre: "outil" };
-      return (MONTANTS_A_LA_CREATION[table] ?? []).some((c) => rempli(champs[c])) ? { genre: "outil" } : null;
+      return (MONTANTS_A_LA_CREATION[table] ?? []).some((c) => montantPose(champs[c])) ? { genre: "outil" } : null;
     }
     case "avancer_collab": {
       // Facture envoyée, paiement reçu, créateur payé, bilan ; et tout retour en arrière. L'étape
