@@ -117,9 +117,13 @@ export function TarifWarnings({ missing, verify, alerts, notes }: { missing: str
         </div>
       ))}
       {missing.length > 0 && (
-        <div className="rounded-[10px] bg-field px-2.5 py-2">
-          <div className="font-semibold text-foreground">Données manquantes</div>
-          <div className="mt-0.5 text-muted-foreground">{missing.join(" · ")}</div>
+        <div className="mt-1">
+          <div className="mb-2 text-[11px] font-medium text-muted-foreground">À remplir</div>
+          <div className="flex flex-wrap gap-1.5">
+            {missing.map((m) => (
+              <span key={m} className="rounded-full bg-field px-2.5 py-1 text-[11.5px] text-foreground">{m}</span>
+            ))}
+          </div>
         </div>
       )}
       {verify.length > 0 && (
@@ -139,15 +143,44 @@ export function TarifWarnings({ missing, verify, alerts, notes }: { missing: str
 export function TarifPrice({ r }: { r: TarifResult }) {
   return (
     <>
-      <div className="mt-1 flex items-baseline gap-2">
-        <span className="text-[30px] font-semibold leading-tight tracking-tight tabular-nums text-foreground xl:text-[36px]">{formatEuro(r.target)} HT</span>
+      <div className="mt-1 flex items-baseline gap-2 lg:mt-2">
+        <span className="text-[34px] font-extralight leading-none tracking-tight tabular-nums text-foreground lg:text-[48px]">{formatEuro(r.target)}</span>
+        <span className="text-[13px] font-medium text-muted-foreground">HT</span>
         <Verify />
       </div>
-      <div className="mt-1 text-[13px] text-muted-foreground">
-        Cible{r.complete ? "" : ", livrables chiffrés seulement"} · Ancrage <span className="font-semibold tabular-nums text-foreground">{formatEuro(r.anchor)}</span> · Plancher{" "}
-        <span className="font-semibold tabular-nums text-foreground">{formatEuro(r.floor)}</span>
+      <div className="mt-1.5 text-[12px] text-muted-foreground lg:hidden">
+        Cible{r.complete ? "" : ", livrables chiffrés seulement"} · Plancher <span className="tabular-nums text-foreground">{formatEuro(r.floor)}</span> · Ancrage <span className="tabular-nums text-foreground">{formatEuro(r.anchor)}</span>
       </div>
+      <PriceGauge floor={r.floor} target={r.target} anchor={r.anchor} partial={!r.complete} />
     </>
+  );
+}
+
+/** Où tombe la cible entre le plancher et l'ancrage (ordinateur) : une barre, un repère. */
+function PriceGauge({ floor, target, anchor, partial }: { floor: number; target: number; anchor: number; partial: boolean }) {
+  const span = anchor - floor;
+  const pos = span > 0 ? Math.min(100, Math.max(0, ((target - floor) / span) * 100)) : 50;
+  return (
+    <div className="mt-5 max-lg:hidden">
+      <div className="relative h-1.5 rounded-full bg-field">
+        <div className="absolute inset-y-0 left-0 rounded-full bg-foreground/25" style={{ width: `${pos}%` }} />
+        <span className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-primary shadow-sm" style={{ left: `${pos}%` }} />
+      </div>
+      <div className="mt-2.5 grid grid-cols-3 text-[11px]">
+        <span className="flex flex-col">
+          <span className="text-muted-foreground">Plancher</span>
+          <span className="tabular-nums font-medium text-foreground">{formatEuro(floor)}</span>
+        </span>
+        <span className="flex flex-col items-center">
+          <span className="text-muted-foreground">Cible{partial ? " partielle" : ""}</span>
+          <span className="tabular-nums font-medium text-primary">{formatEuro(target)}</span>
+        </span>
+        <span className="flex flex-col items-end">
+          <span className="text-muted-foreground">Ancrage</span>
+          <span className="tabular-nums font-medium text-foreground">{formatEuro(anchor)}</span>
+        </span>
+      </div>
+    </div>
   );
 }
 

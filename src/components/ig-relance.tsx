@@ -5,7 +5,6 @@ import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { toast } from "@/components/ui/toast";
 import { igLien } from "@/lib/instagram";
 import { messageRelanceIg, type EtatIgRoster } from "@/lib/igIncitation";
-import { TONE_SOFT } from "@/lib/statusTone";
 import { cn } from "@/lib/utils";
 
 /**
@@ -34,7 +33,7 @@ async function copierApres(texte: Promise<string>): Promise<boolean> {
 
 /**
  * Roster : pastille « Instagram non connecté » d'un créateur. Pour un fondateur, c'est aussi
- * le bouton « Copier la relance » : un court message WhatsApp avec son lien de connexion
+ * le bouton « Relancer » : un court message WhatsApp avec son lien de connexion
  * (ig-connect, action « lien », réservée aux fondateurs, valable 7 jours). Texte du message :
  * messageRelanceIg (src/lib/igIncitation.ts). Si le navigateur refuse la copie, le message
  * s'affiche dans une bulle, prêt à sélectionner.
@@ -48,12 +47,15 @@ export function IgRelancePastille({ nom, lang, etat, founder }: {
   const [busy, setBusy] = useState(false);
   const [texte, setTexte] = useState<string | null>(null);
   const info = etat === "a_reconnecter" ? "Instagram à reconnecter (lien expiré)" : "Instagram non connecté";
-  const pill = cn("flex h-7 shrink-0 items-center gap-1 rounded-full px-2 text-[10px] font-semibold", TONE_SOFT.wait);
+  // Gris comme les autres boutons de la ligne : seul le petit point orange dit « à relancer ».
+  const pill = "relative flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-foreground/[0.05] px-2.5 text-[12px] font-medium text-foreground";
+  const dot = <span aria-hidden className="absolute right-0.5 top-0.5 size-2 rounded-full bg-wait ring-2 ring-card" />;
 
   if (!founder) {
     return (
       <span title={info} aria-label={info} className={pill}>
-        <PlatformIcon platform="instagram" className="h-3.5 w-3.5" />
+        <PlatformIcon platform="instagram" className="h-3.5 w-3.5 text-muted-foreground" />
+        {dot}
       </span>
     );
   }
@@ -90,10 +92,11 @@ export function IgRelancePastille({ nom, lang, etat, founder }: {
           disabled={busy}
           title={`${info} · Copier la relance : message WhatsApp avec son lien de connexion (7 jours)`}
           aria-label={`${info} : copier la relance`}
-          className={cn(pill, "transition-opacity hover:opacity-80 disabled:opacity-50")}
+          className={cn(pill, "transition-colors hover:bg-foreground/[0.09] disabled:opacity-50")}
         >
-          {busy ? <Spin size={12} /> : <PlatformIcon platform="instagram" className="h-3.5 w-3.5" />}
-          <span className="hidden xl:inline">Copier la relance</span>
+          {busy ? <Spin size={12} /> : <PlatformIcon platform="instagram" className="h-3.5 w-3.5 text-muted-foreground" />}
+          <span className="hidden xl:inline">Relancer</span>
+          {dot}
         </button>
       </PopoverAnchor>
       <PopoverContent align="end" className="w-[min(22rem,calc(100vw-2rem))] p-3" onClick={(e) => e.stopPropagation()}>

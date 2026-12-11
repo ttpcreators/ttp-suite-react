@@ -1,6 +1,6 @@
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, Pencil, LayoutGrid, List, Table2 } from "@/components/icons";
+import { Check, ChevronLeft, ChevronRight, Pencil, LayoutGrid, List, Table2 } from "@/components/icons";
 import { Progress } from "@/components/ui/progress";
 import { useAppState, saveAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
@@ -98,6 +98,8 @@ export function Checklist() {
   );
   const [lists, setLists] = useState<Checklist[]>(DEFAULT_CHECKLISTS);
   const [view, setView] = useStickyState<ChecklistView>("checklist:vue", ["cards", "list", "table"], "cards");
+  // Les checklists finies (100 %) : repliées en bas, pour ne voir que celles en cours.
+  const [doneOpen, setDoneOpen] = useStickyState<"0" | "1">("checklist:terminees", ["0", "1"], "0");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [name, setName] = useState("");
@@ -121,7 +123,10 @@ export function Checklist() {
     };
   }, [live]);
 
-  const shown = mergeChecklists(lists, collabs);
+  const all = mergeChecklists(lists, collabs);
+  const isDone = (ck: (typeof all)[number]) => TOTAL_STEPS > 0 && doneCountOf(ck) >= TOTAL_STEPS;
+  const shown = all.filter((ck) => !isDone(ck));
+  const finished = all.filter(isDone);
 
   // Synchronise l'état local dès que le blob est chargé.
   useEffect(() => {
@@ -214,7 +219,7 @@ export function Checklist() {
 
   const toggleStep = async (id: string) => {
     const ckId = selectedId;
-    const cur = shown.find((c) => c.id === ckId);
+    const cur = all.find((c) => c.id === ckId);
     if (!cur) return;
     // Reliée à une collab : c'est l'étape de la collab qui coche (une seule source d'avancement).
     if (cur.collab) return toast("Cette checklist suit l'étape de la collab : fais avancer la collab");
@@ -250,7 +255,7 @@ export function Checklist() {
     );
   }
 
-  const selected = shown.find((c) => c.id === selectedId) ?? null;
+  const selected = all.find((c) => c.id === selectedId) ?? null;
 
   /* La boîte de confirmation est rendue dans les DEUX vues : la vue liste sortait en
      `return` avant de l'atteindre, donc le bouton supprimer armait `pendingDel` sans
@@ -275,10 +280,10 @@ export function Checklist() {
       <div>
         <PageHeaderRow>
           <div className="text-sm text-muted-foreground">
-            {shown.length} checklist{shown.length > 1 ? "s" : ""}
+            {shown.length} en cours
           </div>
           <div className="flex items-center gap-2">
-            {shown.length > 0 && (
+            {all.length > 0 && (
               <Tabs
                 label="Affichage des checklists"
                 items={[
@@ -314,7 +319,7 @@ export function Checklist() {
 
         {shown.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border bg-panel/50 px-5 py-10 text-center text-[13px] text-muted-foreground">
-            Aucune checklist.
+            {finished.length ? "Aucune en cours." : "Aucune checklist."}
           </div>
         ) : view === "cards" ? (
           <div className="grid gap-3 sm:grid-cols-2">
@@ -414,6 +419,31 @@ export function Checklist() {
               </tbody>
             </table>
           </div>
+        )}
+        {finished.length > 0 && (
+          <section className="mt-5">
+            <button
+              type="button"
+              onClick={() => setDoneOpen(doneOpen === "1" ? "0" : "1")}
+              aria-expanded={doneOpen === "1"}
+              className="flex items-center gap-1.5 rounded-lg px-1 py-1 text-[13px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ChevronRight className={cn("h-4 w-4 transition-transform duration-200", doneOpen === "1" && "rotate-90")} />
+              Terminées ({finished.length})
+            </button>
+            {doneOpen === "1" && (
+              <div className="mt-2 overflow-hidden rounded-[22px] bg-surface">
+                {finished.map((ck) => (
+                  <div key={ck.id} className="flex items-center gap-3 border-b border-border px-4 py-2.5 last:border-b-0 hover:bg-rowhover">
+                    <Check className="h-4 w-4 shrink-0 text-[var(--st-ok)]" />
+                    <button type="button" onClick={() => setSelectedId(ck.id)} className="min-w-0 flex-1 truncate text-left text-[13px] text-foreground">{ck.name}</button>
+                    {ck.collab && <span className="shrink-0 text-[11px] text-faint">{stepDef(ck.collab.step).short}</span>}
+                    {!ck.collab && <DeleteButton onClick={() => askRemove(ck)} />}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         )}
         {confirmDialog}
       </div>

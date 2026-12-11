@@ -1263,6 +1263,53 @@ export function Mails() {
     toast(r === "old" ? OLD_SERVER_TEXT : `${unread ? "Pas remis non lu" : "Pas marqué lu"} dans Gmail. ${actionErrText(r)}`);
   };
 
+  /** « Tout lire » : marque lus tous les fils non lus affichés (boîte et créateur choisis), 4 à
+   *  la fois. Rien n'est demandé avant : le toast propose « Annuler », qui les remet non lus. */
+  const [allReadBusy, setAllReadBusy] = useState(false);
+  const runRead = async (targets: Target[], unread: boolean): Promise<Target[]> => {
+    const queue = [...targets];
+    const ok: Target[] = [];
+    const work = async () => {
+      for (let t = queue.shift(); t; t = queue.shift()) {
+        const c = begin(t, { unread });
+        const r = await callAction(t, unread ? "unread" : "read");
+        if (r === "ok") {
+          const key = keyOf(t);
+          patchThreads((x) => (keyOf(x) === key ? { ...x, unread } : x));
+          settle(c);
+          ok.push(t);
+        } else rollback(c);
+      }
+    };
+    await Promise.all([work(), work(), work(), work()]);
+    if (ok.length) {
+      invalidateMailUnread();
+      void markActivity(ok.map((t) => t.threadId), !unread);
+    }
+    return ok;
+  };
+  const markAllRead = async () => {
+    const seen = new Set<string>();
+    const targets: Target[] = [];
+    for (const t of [...boxAll, ...extraEff.filter((x) => (box === "all" || x.box === box) && (!creatorKey || rowCreators(x).includes(creatorKey)))]) {
+      const k = keyOf(t);
+      if (!t.unread || seen.has(k)) continue;
+      seen.add(k);
+      targets.push({ threadId: t.threadId, box: t.box, subject: t.subject });
+    }
+    if (!targets.length) return;
+    setAllReadBusy(true);
+    const ok = await runRead(targets, false);
+    setAllReadBusy(false);
+    if (!ok.length) return void toast("Pas marqué lu dans Gmail, réessaie", { variant: "error" });
+    const n = ok.length;
+    toast(n < targets.length ? `${n} sur ${targets.length} marqués lus` : `${n} mail${n > 1 ? "s" : ""} marqué${n > 1 ? "s" : ""} lu${n > 1 ? "s" : ""}`, {
+      variant: "success",
+      duration: 6000,
+      action: { label: "Annuler", onClick: () => void runRead(ok, true) },
+    });
+  };
+
   const openThread = (m: OpenRef) => {
     const contact = (m.contact ?? selected?.email ?? "").toLowerCase();
     const t: OpenThread = { contact, name: m.name ?? selected?.person ?? "", subject: m.subject, threadId: m.threadId, box: m.box };
@@ -2350,6 +2397,7 @@ export function Mails() {
     );
   };
 
+  const hasUnreadShown = boxAll.some((t) => t.unread);
   const inboxCol = (
     <section className={cn(listCls, readerOpen && "max-lg:hidden")} aria-label={folder === "sent" ? "Envoyés" : "Boîte de réception"}>
       <div className="shrink-0 px-3 pb-2.5 pt-2 sm:px-4 lg:border-b lg:border-border lg:pt-3">
@@ -2357,6 +2405,7 @@ export function Mails() {
           <h2 className="min-w-0 flex-1 truncate pl-1 text-[17px] font-semibold text-foreground max-lg:hidden">{folder === "sent" ? "Envoyés" : "Réception"}</h2>
           {boxSelect}
           <span className="flex-1 lg:hidden" />
+          {folder === "inbox" && <ToolButton icon={MailOpen} label="Tout lire" spin={allReadBusy} disabled={allReadBusy || !hasUnreadShown} onClick={() => void markAllRead()} className="h-8 w-8" />}
           <ToolButton icon={RefreshCw} label="Actualiser" spin={busyNow} disabled={busyNow} onClick={() => void refreshList(folder)} className="h-8 w-8" />
           <ToolButton icon={Keyboard} label="Raccourcis clavier" shortcut="?" tipSide="bottom-end" onClick={() => setHelpOpen((v) => !v)} className="h-8 w-8 max-lg:hidden" />
         </div>
