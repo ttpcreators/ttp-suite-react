@@ -38,6 +38,11 @@ import { AUTONOMIE_TOOLS } from "./autonomie.ts";
 import { ENVOI_TOOLS, bloquant } from "./envois.ts";
 import { DOUBLONS_TOOLS } from "./doublons.ts";
 import { verrouAgent } from "./verrou.ts";
+import { toutLire } from "../_shared/toutLire.ts";
+
+/** Une table entière, page par page (Supabase plafonne à 1 000 lignes : _shared/toutLire.ts). Requête triée. */
+// deno-lint-ignore no-explicit-any
+const parPages = (fabrique: (de: number, a: number) => any) => toutLire<Json>(fabrique);
 import { CONTEXTE_HEURES, OUTILS_DOSSIER, cibleContexte, dossierCouvre, motsCible, refusContexte } from "../_shared/contexteAgent.ts";
 import { OUTIL_BROUILLON, brouillonCite, brouillonDe, canonique, empreinteBrouillon, lireOutil, memeAppel, problemeOutilPropose, propositionBrouillon, texteOutil, type OutilPropose } from "../_shared/verrouAgent.ts";
 import { lireBrouillonComplet } from "./brouillonVerrou.ts";
@@ -74,8 +79,8 @@ import { nomsApproches, pageDe, texteCollabBlob, textePerteRelais, texteRelances
 import { estAgence, refusDate, refusMarque, refusPrenom } from "../_shared/controleMail.ts";
 import { brouillonsOublies, collabsSansFacture, texteArgent } from "../_shared/argentSuivi.ts";
 import { messagesDuJour, plusJours, texteMessages, type MPaiement, type MVersement } from "../_shared/messagesCreateursJour.ts";
-import { refusTon } from "../_shared/tonPro.ts";
-import { refusIA } from "../_shared/ticsIA.ts";
+import { refusTon, tonFamilier } from "../_shared/tonPro.ts";
+import { refusIA, refusMessage } from "../_shared/ticsIA.ts";
 import { BOUCLE, montantsDuTexte, refusDatePlanning, refusMontant, refusNouveauFil, refusPieceJointe, texteBoucle } from "../_shared/gardesMail.ts";
 import { fusionProfil, texteNegociations, texteProfil } from "../_shared/negociation.ts";
 import { margeDeal, texteMarge } from "../_shared/margeDeal.ts";
@@ -668,6 +673,9 @@ const controleDonnees: Tool = {
     const today = isoDay();
     // Une table illisible passe à null : ses règles sont sautées (jamais de fausse alerte).
     const read = async (table: string, cols: string): Promise<Json[] | null> => {
+      // Par pages (1 000 lignes au plus par requête) : le carnet et les tâches dépassent 1 000.
+      const tout = await parPages((de, a) => sb.from(table).select(cols).order("id").range(de, a));
+      if (!tout.error) return tout.data;
       let r = await sb.from(table).select(cols).limit(20000);
       if (r.error) r = await sb.from(table).select("*").limit(20000);
       return r.error ? null : ((r.data as unknown as Json[] | null) ?? []);
@@ -1363,7 +1371,7 @@ const pipeline: Tool = {
   run: async (sb, _c, a) => {
     let q = sb.from("prospects").select("*").order("sort_order");
     if (str(a.etape)) q = q.ilike("stage", like(str(a.etape)));
-    const [{ data, error }, { data: cts }] = await Promise.all([q, sb.from("contacts").select("id, brand, person, email").limit(5000)]);
+    const [{ data, error }, { data: cts }] = await Promise.all([q, parPages((de, a) => sb.from("contacts").select("id, brand, person, email").order("id").range(de, a))]);
     if (error) return fail(`Lecture du pipeline impossible : ${error.message}`);
     const rows = (data as Json[] | null) ?? [];
     const contacts = (cts as Json[] | null) ?? [];
@@ -1513,7 +1521,7 @@ const marquesAutourTool: Tool = {
       sb.from("creators").select("name, handle, instagram, tiktok, status, ig"),
       sb.from("collabs").select("brand").limit(2000),
       sb.from("prospects").select("brand").limit(2000),
-      sb.from("contacts").select("brand, instagram").limit(5000),
+      parPages((de, a) => sb.from("contacts").select("brand, instagram").order("id").range(de, a)),
     ]);
     const createurs = (cr as Json[] | null) ?? [];
     const posts: PostCite[] = [];
@@ -1572,7 +1580,7 @@ const tauxReponseTool: Tool = {
   run: async (sb, _c, a) => {
     const jours = int(a.jours, 90, 7, 365);
     const depuis = new Date(Date.now() - jours * 86400000).toISOString();
-    const { data: logs, error } = await sb.from("mcp_log").select("summary, at").eq("tool", "creer_brouillon_mail").eq("ok", true).gte("at", depuis).ilike("summary", '%"angle":%').limit(5000);
+    const { data: logs, error } = await parPages((de, a) => sb.from("mcp_log").select("summary, at").eq("tool", "creer_brouillon_mail").eq("ok", true).gte("at", depuis).ilike("summary", '%"angle":%').order("id").range(de, a));
     if (error) return fail(`Journal illisible : ${error.message}`);
     const brouillons: Brouillon[] = [];
     for (const l of (logs as { summary: string | null; at: string }[] | null) ?? []) {
@@ -1606,7 +1614,7 @@ const qualiteAgent: Tool = {
     const ids = ((grants as Json[] | null) ?? []).map((g) => String(g.id));
     if (!ids.length) return ok("Aucune connexion « agent autonome » active.");
     const [{ data: logs, error }, { data: act }] = await Promise.all([
-      sb.from("mcp_log").select("tool, ok, error, summary, at").in("grant_id", ids).gte("at", d14).limit(20000),
+      parPages((de, a) => sb.from("mcp_log").select("tool, ok, error, summary, at").in("grant_id", ids).gte("at", d14).order("id").range(de, a)),
       sb.schema("agent").from("actions").select("statut, cree_le, grant_id").in("grant_id", ids).eq("statut", "ecarte").gte("cree_le", d14).limit(5000),
     ]);
     if (error) return fail(`Journal illisible : ${error.message}`);
@@ -1657,7 +1665,7 @@ const bilanAlfredTool: Tool = {
     const d7 = new Date(Date.now() - 7 * 86400000).toISOString();
     const d37 = new Date(Date.now() - 37 * 86400000).toISOString();
     const [{ data: logs, error }, { data: factures }] = await Promise.all([
-      sb.from("mcp_log").select("tool, summary, at").in("grant_id", ids).eq("ok", true).gte("at", d37).limit(20000),
+      parPages((de, a) => sb.from("mcp_log").select("tool, summary, at").in("grant_id", ids).eq("ok", true).gte("at", d37).order("id").range(de, a)),
       sb.from("invoices").select("party, amount, paid_at, ref").gte("paid_at", d7.slice(0, 10)).limit(500),
     ]);
     if (error) return fail(`Journal illisible : ${error.message}`);
@@ -1681,8 +1689,8 @@ const permisAlfred: Tool = {
     const { data: grants } = ctx.agent ? { data: [{ id: ctx.grantId }] } : await sb.from("mcp_grants").select("id").eq("agent", true).is("revoked_at", null);
     const ids = ((grants as Json[] | null) ?? []).map((g) => String(g.id));
     if (!ids.length) return ok("Aucune connexion « agent autonome » active.");
-    const { data, error } = await sb.schema("agent").from("actions").select("type, contexte, cible, statut").in("grant_id", ids)
-      .gte("cree_le", new Date(Date.now() - jours * 86400000).toISOString()).limit(5000);
+    const { data, error } = await parPages((de, a) => sb.schema("agent").from("actions").select("type, contexte, cible, statut").in("grant_id", ids)
+      .gte("cree_le", new Date(Date.now() - jours * 86400000).toISOString()).order("id").range(de, a));
     if (error) return fail(`Propositions illisibles : ${error.message}`);
     return ok(textePermis(permisParFamille((data as Proposition[] | null) ?? []), jours));
   },
@@ -2058,7 +2066,7 @@ const marquesDormantesTool: Tool = {
     const [col, pro, con] = await Promise.all([
       sb.from("collabs").select("brand, creator, step, status, updated_at, created_at").limit(5000),
       sb.from("prospects").select("brand, stage").limit(2000),
-      sb.from("contacts").select("brand, touches").limit(5000),
+      parPages((de, a) => sb.from("contacts").select("brand, touches").order("id").range(de, a)),
     ]);
     if (col.error) return fail(`Lecture des collabs impossible : ${col.error.message}`);
     const rows = marquesDormantes((col.data as Json[] | null) ?? [], { prospects: (pro.data as Json[] | null) ?? [], contacts: (con.data as Json[] | null) ?? [], aujourdhui: isoDay(), mois });
@@ -3799,6 +3807,11 @@ const proposerAction: Tool = {
     // l'appel exact, jamais par l'agent ; l'outil et ses paramètres ne changent plus ensuite (SQL).
     let outil: OutilPropose | null = outilBrouillon;
     let contenu = contenuServeur ?? str(a.contenu, 6000);
+    // Un message qui partira au nom de Marc (WhatsApp, DM, LinkedIn) : même ton et mêmes tics que les mails.
+    if (ctx.agent && ["whatsapp", "instagram", "linkedin"].includes(type)) {
+      const refus = refusMessage(contenu, tonFamilier);
+      if (refus) return fail(refus);
+    }
     if (a.outil !== undefined) {
       const p = lireOutil(a.outil);
       const vise = p ? TOOLS.find((t) => t.name === p.nom) : undefined;

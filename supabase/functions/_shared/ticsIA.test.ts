@@ -55,3 +55,19 @@ describe("ticsIAMail", () => {
     for (const t of textes) expect(ticsIAMail(t), t).toBeNull();
   });
 });
+
+import { refusMessage } from "./ticsIA.ts";
+import { tonFamilier } from "./tonPro.ts";
+
+describe("les WhatsApp, DM et messages LinkedIn d'Alfred", () => {
+  it("arrête le ton familier et les tics d'IA", () => {
+    expect(refusMessage("Hellooo Ambre, comment tu vas ?", tonFamilier)).toContain("ton trop familier");
+    expect(refusMessage("Hello Ambre — je te glisse deux profils", tonFamilier)).toContain("tiret long");
+    expect(refusMessage("Hello Ambre, n'hésitez pas à revenir vers moi", tonFamilier)).toContain("ça fait IA");
+  });
+
+  it("laisse passer un message de Marc, et une liste de DM avec des emojis", () => {
+    expect(refusMessage("Hello Ambre, comment tu vas ? Je te glisse deux profils dispos pour janvier. Tu as des briefs food qui arrivent ?", tonFamilier)).toBeNull();
+    expect(refusMessage("1. Hello ! 🎄 Léa ferait un joli cocon d'hiver 🔥 Je t'envoie l'idée par mail ? 😊\n2. Hello ! ✨ Adelina…", tonFamilier)).toBeNull();
+  });
+});
