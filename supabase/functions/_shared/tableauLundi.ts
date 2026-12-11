@@ -18,6 +18,7 @@
 import { CIBLES_MENSUELLES, VOLUMES_SEMAINE } from "./strategie.ts";
 import { amountOf } from "./reversements.ts";
 import { incidentCompte, readJournal } from "./conformite.ts";
+import { toutLire } from "./toutLire.ts";
 
 export type Canal = "email" | "linkedin" | "instagram" | "whatsapp" | "tel" | "autre";
 export const CANAUX: { key: Canal; label: string; cible: number | null }[] = [
@@ -283,7 +284,8 @@ export async function chargerTableau(sb: Sb, now: Date, quotes: TableauIn["quote
   const depuis = [addDays(lundiDe(auj), -7), `${auj.slice(0, 7)}-01`].sort()[0];
   const depuisIso = new Date(depuis + "T00:00:00Z").toISOString();
   const [contacts, pool, todos, events, steps] = await Promise.all([
-    sb.from("contacts").select("*").limit(3000),
+    // Le carnet dépasse 1 000 fiches (plafond d'une requête) : page par page.
+    toutLire<Record<string, unknown>>((de, fin) => sb.from("contacts").select("*").order("id").range(de, fin)),
     sb.from("creator_pool").select("last_contacted").gte("last_contacted", depuis).limit(2000),
     sb.from("todos").select("text, created_at").gte("created_at", depuisIso).limit(1000),
     sb.from("events").select("date, type, deleted").gte("date", depuis).lte("date", auj).limit(1000),

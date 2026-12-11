@@ -57,3 +57,17 @@ export const refusIA = (texte: string): string | null => {
     ? `Brouillon non créé : ça fait IA, ${tic}. Règle de Marc (11 décembre 2026) : on doit croire que c'est lui qui écrit. Réécris le mail en entier comme il le taperait : le salut, l'info dès la première phrase, court, des mots de tous les jours, une question ou une action à la fin. Pas de « Je me permets de revenir vers vous », « Je reste à votre disposition », « Dans l'attente de votre retour ». Ne change pas juste le mot pour passer.`
     : null;
 };
+
+/**
+ * Les messages courts qui partent au nom de Marc : WhatsApp, DM Instagram, message LinkedIn
+ * (11 décembre 2026 : un WhatsApp d'Alfred commençait par « Hellooo Ambre », rien ne le
+ * contrôlait). Même ton que les mails (tonPro.ts) et mêmes tics d'IA, sans le plafond
+ * d'emojis : une liste de 15 DM en porte plus de 2. Le texte vient de proposer_action.
+ */
+export function refusMessage(texte: string, ton: (t: string) => string | null): string | null {
+  const familier = ton(texte);
+  if (familier) return `Proposition non déposée : ton trop familier, ${familier}. Règle de Marc : « Hello Léa, » ou « Bonjour Léa, », jamais de surnom, de lettres étirées ou de formule pour rire. Réécris le message sobrement, comme Marc le taperait.`;
+  const t = String(texte ?? "").replace(/[’ʼ]/g, "'").replace(/\S+@\S+|\b(?:https?:\/\/|www\.)\S+/gi, " ");
+  const tic = /\*\*|^\s*#{1,6}\s/m.test(t) ? "mise en forme de chatbot (gras en **, titre en #)" : /[—–]/.test(t) ? "un tiret long" : (FORMULE.exec(t)?.[2] ? `« ${FORMULE.exec(t)![2]} »` : null);
+  return tic ? `Proposition non déposée : ça fait IA, ${tic}. On doit croire que c'est Marc qui écrit : réécris le message en entier, court, avec ses mots, une question ou une action à la fin.` : null;
+}
