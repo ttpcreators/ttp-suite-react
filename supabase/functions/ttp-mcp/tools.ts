@@ -74,6 +74,7 @@ import { estAgence, refusDate, refusMarque, refusPrenom } from "../_shared/contr
 import { brouillonsOublies, collabsSansFacture, texteArgent } from "../_shared/argentSuivi.ts";
 import { messagesDuJour, plusJours, texteMessages, type MPaiement, type MVersement } from "../_shared/messagesCreateursJour.ts";
 import { refusTon } from "../_shared/tonPro.ts";
+import { refusIA } from "../_shared/ticsIA.ts";
 import { BOUCLE, montantsDuTexte, refusDatePlanning, refusMontant, refusNouveauFil, refusPieceJointe, texteBoucle } from "../_shared/gardesMail.ts";
 import { fusionProfil, texteNegociations, texteProfil } from "../_shared/negociation.ts";
 import { margeDeal, texteMarge } from "../_shared/margeDeal.ts";
@@ -2811,7 +2812,7 @@ const brouillonMail: Tool = {
       // Un destinataire agence parle au nom des marques de ses clients : pas de contrôle de marque.
       const marqueDest = fd.some((c) => estAgence(c)) ? "" : String(fd.find((c) => String(c.brand ?? "").trim())?.brand ?? "");
       const marques = [...new Set([...((cs as Json[] | null) ?? []), ...((ps as Json[] | null) ?? [])].map((x) => String(x.brand ?? "").trim()).filter(Boolean))];
-      const erreur = refusTon(`${objet}\n${texte}`) ?? refusPrenom(texte, destinataires) ?? refusMarque(objet, texte, marqueDest, marques) ?? refusDate(objet, texte, new Date(`${new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" })}T00:00:00Z`));
+      const erreur = refusTon(`${objet}\n${texte}`) ?? refusIA(`${objet}\n${texte}`) ?? refusPrenom(texte, destinataires) ?? refusMarque(objet, texte, marqueDest, marques) ?? refusDate(objet, texte, new Date(`${new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" })}T00:00:00Z`));
       if (erreur) return fail(erreur);
       // Quatre garde-fous de plus pour un agent (demande de Marc, 1er décembre 2026,
       // _shared/gardesMail.ts) : pièce jointe annoncée, montant inconnu, date contraire au

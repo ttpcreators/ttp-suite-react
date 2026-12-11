@@ -77,7 +77,7 @@ export function sansRemplissage(texte) {
 // Adapté de blader/humanizer (licence MIT, Siqi Chen) pour le français et pour WhatsApp et les DM.
 // Seulement les tics que Marc n'écrit jamais à un créateur : le reste (rythme, contrastes, phrases
 // en trois temps) se juge à la relecture, voir fiches/voix.md, « La relecture anti-IA ».
-const FORMULES_IA = [
+export const FORMULES_IA = [
   "j'esp[eè]re que (ce|mon) (message|mail) (te|vous) trouve",
   "n'h[ée]site[sz]? pas [àa] (revenir vers moi|me recontacter|me solliciter)",
   "si (tu as|vous avez) la moindre question",

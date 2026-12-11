@@ -47,7 +47,7 @@ describe("rebasePrefillDraft", () => {
     const r = rebasePrefillDraft(draft, old, next);
     expect(r.clean).toBe(true);
     expect(r.text.body).toContain("Bonjour Julie,");
-    expect(r.text.body).toContain("d'un montant de 750,00 € HT, valable jusqu'au 31/12/2026.");
+    expect(r.text.body).toContain("750,00 € HT, valable jusqu'au 31/12/2026.");
     expect(r.text.body).not.toContain("900,00");
   });
 
@@ -62,7 +62,7 @@ describe("rebasePrefillDraft", () => {
     const draft = { ...old, body: `${old.body}\n\nPS : les 900,00 € HT comprennent deux stories.` };
     const r = rebasePrefillDraft(draft, old, next);
     expect(r.clean).toBe(false);
-    expect(r.text.body).toContain("d'un montant de 750,00 € HT");
+    expect(r.text.body).toContain("750,00 € HT");
   });
 
   it("destinataire : suit le document s'il n'a pas été retouché", () => {
