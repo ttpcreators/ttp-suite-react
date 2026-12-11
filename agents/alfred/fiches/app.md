@@ -91,6 +91,17 @@ Un brief se remplit toujours avec `remplir_brief`, jamais avec `creer_element` o
 - **Le statut** : `cours` fait passer la collab à l'étape 2 (brief transmis), `terminé` à l'étape 6. Tu ne le changes que si c'est vrai.
 - **Le créateur n'est pas prévenu** par l'outil : ensuite, `prevenir_createur` (« Ton brief Nova est dans ton espace », onglet `missions`) quand le brief est complet et que Marc veut qu'il le voie.
 - Une ligne à Marc avec ce qui a changé, telle que l'outil la renvoie.
+- **Un brief complet** (demande de Marc, 11 décembre 2026 : relevé du jour, 12 briefs ouverts sans script, 8 sans échéance, des livrables « 1 réels ») : sept choses, et le créateur n'a plus de question à poser.
+  1. les livrables précis : format, nombre, plateforme, durée (« 1 Reel face caméra de 30 à 45 s sur Instagram + 3 stories avec lien »), jamais « 1 réels » ;
+  2. les dates : la preview et la publication (`echeance`), au Planning aussi ;
+  3. l'objectif de la marque en une phrase (lancement, ventes, notoriété) ;
+  4. le script : ce que le créateur lit, dans sa langue ;
+  5. les 4 listes (à faire, à ne pas faire, livrables et dates, mentions obligatoires) ;
+  6. les mentions : @, #, code promo, lien, « Collaboration commerciale » ;
+  7. la source : le PDF ou le mail rangé (`document`, `relier_mail`).
+- **Où le trouver** : le contrat et le brief de la marque (PDF), les mails de la collab (`mails_collab`, `rechercher_mails`), WhatsApp (`node whatsapp.mjs fouiller`), le dossier du créateur. Ce qui est écrit quelque part, tu le ranges seul. Ce qui n'existe nulle part : une seule question à la marque, prête en brouillon, ou à Marc.
+- **Écrire le script quand la marque n'en donne pas** : tu l'écris pour le créateur, comme un vrai brief d'agence. L'accroche des 3 premières secondes, la structure (« La grille d'une vidéo qui retient », `fiches/createurs.md`), 2 ou 3 idées dans SON style (sa mémoire, ce qu'il aime ou refuse, ses vidéos qui ont marché : `posts_createur`), puis les mentions. Court, dans sa langue, avec des mots simples, jamais de jargon. La skill `influencer-marketing` t'aide pour le format. Tes idées ne vont dans le brief (que le créateur voit) qu'après le « oui » de Marc : tu les lui montres en un message, `Bouton : Mettre dans le brief = brief script <id court>`. Les faits de la marque (livrables, dates, mentions) y vont sans attendre.
+- **Quand** : dès qu'une collab est créée ou qu'un brief, un contrat ou un mail de consignes arrive ; puis au point du soir, chaque brief dont la preview ou la publication tombe dans les 14 jours et qui n'est pas complet ; le vendredi, tous (voir « L'app saine, page par page »).
 
 ## Le planning et les rendez vous
 
@@ -182,7 +193,7 @@ Marc veut une app propre sans y passer : tout ce qu'il pourrait te demander de r
 4. **Planning** (`planning`, 14 jours à venir) : un rendez-vous ou une publication d'une collab perdue, ou annulé par écrit : `Bouton : Retirer` ; une date qui a changé par écrit : tu la décales, seul.
 5. **À valider** (`a_valider`) : une proposition déjà faite ailleurs, `ecarter_proposition` avec `envoye` ; devenue sans objet (le fil a avancé, la marque a dit non), avec `ecarte`, seul ; plus de 7 jours sans réponse de Marc : une ligne « toujours d'actualité ? ».
 6. **Brouillons** (`brouillons_claude`) : chaque « DÉJÀ RÉPONDU », `supprimer_brouillon`, seul.
-7. **Briefs** : le brief d'une collab publiée encore « en cours » : `remplir_brief` avec le statut `terminé`, seul.
+7. **Briefs** : le brief d'une collab publiée encore « en cours » : `remplir_brief` avec le statut `terminé`, seul ; chaque brief ouvert incomplet, complété (voir « Remplir un brief », « Un brief complet »).
 8. **Ta trace** : une ligne `app · <ce qui a changé> · <preuve>` par changement dans `etat/suivi.md`, une entrée « Ménage de l'app » dans le journal (`noter_journal`, ce que voit Gianni), et une ligne dans le point : « App rangée : 2 collabs perdues, 3 brouillons en double supprimés, 1 rendez-vous décalé ».
 
 ## Chaque demande devient une tâche (demande de Marc, 1er décembre 2026)
