@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Trash2, Copy, Users, Sparkles, SlidersHorizontal, RotateCcw, Minus, Search, Check, FileText, Handshake, ChevronDown, PenLine, Send, X, Image as ImageIcon } from "@/components/icons";
+import { Plus, Trash2, Copy, Users, Sparkles, SlidersHorizontal, RotateCcw, Minus, Search, Check, FileText, Handshake, ChevronDown, PenLine, Send, X, Image as ImageIcon, LayoutGrid } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { useCreators, type CreatorLite } from "@/lib/useCreators";
 import { formatEuro, getAppState, invalidateAppState, parseAmount, saveAppStateKey, useAppState } from "@/lib/appState";
@@ -36,6 +36,8 @@ import { kitRatesFromPrices, mergeRates, type KitRate, type RatesMerge } from "@
 import { readKit, writeKitRates } from "@/lib/mediakitRatesDb";
 import { KitRatesDialog } from "@/components/kit-rates-dialog";
 import { CheckRow, QualityBlock, Stepper, T_INPUT, TarifDetail, TarifGridEditor, TarifPrice, TarifWarnings, type Justifs } from "./PricingTarif";
+import { PricingGrille } from "./PricingGrille";
+import { useStickyState } from "@/lib/useStickyState";
 import { normaliserCachet } from "../../supabase/functions/_shared/cachet.ts";
 
 /** Créateur choisi : aucun (recherche), saisie libre, ou l'id d'un créateur du roster. */
@@ -55,6 +57,7 @@ function StepNum({ n }: { n: number }) {
 const SMALL = "text-[11px] text-muted-foreground";
 
 type Mode = "influence" | "ugc";
+const VUES = ["grille", "influence", "ugc"] as const;
 /** Un livrable d'influence : plateforme, format, quantité. L'audience vit par plateforme. */
 type InfRow = { id: string; platform: PlatKey; format: string; qty: number };
 const SRC_LABEL: Record<string, string> = {
@@ -105,7 +108,9 @@ const monthsLabel = (n: number) => (n ? `${n} mois` : "Aucun");
 
 export function Pricing() {
   const creators = useCreators();
-  const [mode, setMode] = useState<Mode>("influence");
+  // Onglet de la page : grille de prix (roster et scouting), calcul d'un deal influence, UGC.
+  const [vue, setVue] = useStickyState("tarifs:vue", VUES, "grille");
+  const mode: Mode = vue === "ugc" ? "ugc" : "influence";
   const [creatorId, setCreatorId] = useState<string>(NONE);
   const [level, setLevel] = useState<string>("confirme");
 
@@ -445,7 +450,7 @@ export function Pricing() {
 
   return (
     <div>
-      {mode === "influence" && (
+      {vue === "influence" && (
         <PageHeaderRow>
           <Popover open={ratesOpen} onOpenChange={setRatesOpen}>
             <PopoverTrigger asChild>
@@ -465,13 +470,15 @@ export function Pricing() {
         className="mb-4"
         label="Type de package"
         items={[
+          { value: "grille", label: "Grille", icon: <LayoutGrid className="h-3.5 w-3.5" /> },
           { value: "influence", label: "Influence", icon: <Users className="h-3.5 w-3.5" /> },
           { value: "ugc", label: "UGC", icon: <Sparkles className="h-3.5 w-3.5" /> },
         ]}
-        value={mode}
-        onValueChange={(v) => setMode(v as Mode)}
+        value={vue}
+        onValueChange={(v) => setVue(v as (typeof VUES)[number])}
       />
 
+      {vue === "grille" ? <PricingGrille /> : <>
       {/* Téléphone : le prix reste visible en haut pendant la saisie. */}
       {/* Téléphone : collée SOUS la barre de titre iOS (collante elle aussi : 44 px + encoche). */}
       <div className="sticky top-0 z-20 -mx-4 mb-4 border-b border-border bg-background/95 px-4 py-3 backdrop-blur max-md:top-[calc(env(safe-area-inset-top)+2.75rem)] lg:hidden">{priceCard}</div>
@@ -794,6 +801,7 @@ export function Pricing() {
           {actions}
         </section>
       </div>
+      </>}
 
       {pendingSend && (
         <ConfirmDialog
