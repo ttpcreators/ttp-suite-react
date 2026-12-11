@@ -6,10 +6,9 @@ import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { NewDot } from "@/components/ui/new-dot";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { cn, titleCase } from "@/lib/utils";
-import { CalendarClock, Wallet, Target, Package, Pencil, X, Columns3, List as ListIcon, Trash2, FileDown, Paperclip, FileText, UserRound, CheckCircle2, ChevronRight } from "@/components/icons";
+import { CalendarClock, Pencil, X, Columns3, List as ListIcon, Trash2, FileDown, Paperclip, FileText, UserRound, ChevronRight } from "@/components/icons";
 import { FilterPanel, type FilterGroup } from "@/components/ui/filter-panel";
 import { Tabs } from "@/components/ui/animated-tabs";
-import { StatsBento } from "@/components/ui/stats-bento";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
@@ -509,34 +508,15 @@ export function Briefs() {
             doneLine && <p className="mt-2 truncate text-[12px] text-muted-foreground" title={doneLine}>{doneLine}</p>
           ) : (
             <>
-              {deliverables && (
-                <div className="mt-3 rounded-xl bg-panel px-3 py-2">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                    <Package className="h-3 w-3" /> Livrables
-                  </div>
-                  <div className="mt-1 text-[12px] font-medium leading-snug text-foreground">{deliverables}</div>
-                </div>
-              )}
-
-              {(budget || objectif) && (
-                <div className={cn("mt-2 grid gap-2", budget && objectif ? "grid-cols-2" : "grid-cols-1")}>
-                  {budget && (
-                    <div className="min-w-0 rounded-xl bg-panel px-3 py-2">
-                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                        <Wallet className="h-3 w-3" /> Budget
-                      </div>
-                      <div className="mt-1 truncate text-[12px] font-medium text-foreground">{budget}</div>
+              {(deliverables || budget || objectif) && (
+                <dl className="mt-3 divide-y divide-border text-[13px]">
+                  {([["Livrables", deliverables], ["Budget", budget], ["Objectif", objectif]] as const).filter(([, v]) => v).map(([l, v]) => (
+                    <div key={l} className="flex gap-3 py-1.5">
+                      <dt className="w-20 shrink-0 text-muted-foreground">{l}</dt>
+                      <dd className="min-w-0 flex-1 leading-snug text-foreground">{v}</dd>
                     </div>
-                  )}
-                  {objectif && (
-                    <div className="min-w-0 rounded-xl bg-panel px-3 py-2">
-                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                        <Target className="h-3 w-3" /> Objectif
-                      </div>
-                      <div className="mt-1 truncate text-[12px] font-medium text-foreground">{objectif}</div>
-                    </div>
-                  )}
-                </div>
+                  ))}
+                </dl>
               )}
 
               {/* Résumé pour le créateur : le bloc s'affiche quand il existe ; sinon une ligne
@@ -716,13 +696,14 @@ export function Briefs() {
         const cnt = (k: string) => rows.filter((r) => colKey(r.status) === k).length;
         const attente = cnt("attente"), valider = cnt("valider"), cours = cnt("cours"), termine = cnt("terminé");
         return (
-          <StatsBento phoneStrip
-            className="mb-5"
-            primary={{ eyebrow: "À valider", value: String(valider), caption: `sur ${rows.length} brief${rows.length > 1 ? "s" : ""} au total.` }}
-            bars={{ label: "En cours", value: String(cours) }}
-            small={{ value: String(attente), label: "En attente" }}
-            accent={{ value: String(termine), label: "Terminés", icon: CheckCircle2 }}
-          />
+          <div className="mb-5 flex flex-wrap items-baseline gap-x-8 gap-y-2 rounded-[22px] bg-surface px-5 py-3.5">
+            {([["À valider", valider], ["En cours", cours], ["En attente", attente], ["Terminés", termine]] as const).map(([l, n]) => (
+              <span key={l} className="flex items-baseline gap-2">
+                <span className="text-[24px] font-extralight leading-none tabular-nums text-foreground">{n}</span>
+                <span className="text-[12px] text-muted-foreground">{l}</span>
+              </span>
+            ))}
+          </div>
         );
       })()}
 
