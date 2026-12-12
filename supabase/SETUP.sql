@@ -481,6 +481,10 @@ alter table public.ig_profiles add column if not exists agence text
 alter table public.ig_profiles add column if not exists agence_nom text;
 alter table public.ig_profiles add column if not exists profil_lu_at timestamptz;
 create index if not exists ig_profiles_profil_lu_idx on public.ig_profiles (profil_lu_at asc nulls first);
+-- Lectures rapides sous le plafond de 8 s du connecteur (sql/2026-12-12-index-base-radar).
+create index if not exists ig_profiles_followers_idx on public.ig_profiles ((data -> 'followers'));
+create index if not exists ig_profiles_marques_idx on public.ig_profiles (username) where (data ->> 'isBrand') = 'true';
+create index if not exists ig_radar_statut_vu_idx on public.ig_radar (status, last_seen desc) include (brand);
 alter table public.ig_profiles enable row level security;
 alter table public.ig_radar    enable row level security;
 revoke all on public.ig_profiles from anon;

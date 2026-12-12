@@ -41,7 +41,7 @@
 // Règle PURE (ni Supabase ni Deno), testée par conformite.test.ts. Appelée par ig-sync.
 // ============================================================================
 
-import { brandMatcher } from "./collabPosts.ts";
+import { brandMatcherNorm, normLegende } from "./collabPosts.ts";
 import { tagConnu } from "./contactTags.ts";
 import { excluState, foldName, hitsBrand, memeCreateur, secteurDansNom, type Exclusivite } from "./exclusivites.ts";
 
@@ -89,7 +89,7 @@ export const TYPE_LABEL: Record<IncidentType, string> = { mention: "mention manq
 /** Un vrai incident (compté par le tableau du lundi) : pas une exclusivité encore à confirmer. */
 export const incidentCompte = (type: unknown) => type === "mention" || type === "exclusivite";
 
-const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const norm = normLegende; // même repli que les marques (collabPosts.ts)
 
 /** Mentions qui disent clairement le partenariat (texte replié : minuscules, sans accents). */
 const DISCLOSURE = /(collaboration commerciale|collab commerciale|partenariat remunere|paid partnership|publicite|produits? offerts?|#ad\b|#pub\b|#sponsorisee?s?\b|#sponsored\b|#partenariat\b|#collaborationcommerciale|#produitoffert|\bsponsorisee?s?\b)/;
@@ -140,13 +140,14 @@ export function disclosureAt(caption: string): number {
   return m ? m.index : -1;
 }
 
-type Matcher = { brand: string; tags: readonly string[]; test: (caption: string) => boolean };
-const cache = new Map<string, (c: string) => boolean>();
-function matcherOf(brand: string, handles: readonly string[] = []): (caption: string) => boolean {
+/** Les tests de marque reçoivent la légende déjà repliée (`norm`), une seule fois par post. */
+type Matcher = { brand: string; tags: readonly string[]; test: (folded: string) => boolean };
+const cache = new Map<string, (folded: string) => boolean>();
+function matcherOf(brand: string, handles: readonly string[] = []): (folded: string) => boolean {
   const k = `${brand}|${handles.join(",")}`;
   let fn = cache.get(k);
   if (!fn) {
-    fn = brandMatcher(brand, handles);
+    fn = brandMatcherNorm(brand, handles);
     if (cache.size > 5000) cache.clear();
     cache.set(k, fn);
   }
@@ -154,7 +155,16 @@ function matcherOf(brand: string, handles: readonly string[] = []): (caption: st
 }
 
 /** Marques du carnet utilisables pour reconnaître une marque (pas les agences, pas les mots courants). */
+const carnets = new WeakMap<readonly MarqueConnue[], Matcher[]>();
 function carnet(marques: readonly MarqueConnue[]): Matcher[] {
+  let out = carnets.get(marques);
+  if (!out) {
+    out = construireCarnet(marques);
+    carnets.set(marques, out);
+  }
+  return out;
+}
+function construireCarnet(marques: readonly MarqueConnue[]): Matcher[] {
   const seen = new Set<string>();
   const out: Matcher[] = [];
   for (const m of marques) {
@@ -168,6 +178,21 @@ function carnet(marques: readonly MarqueConnue[]): Matcher[] {
     out.push({ brand: b, tags, test: matcherOf(b, m.handles ?? []) });
   }
   return out;
+}
+
+/** Comptes Instagram connus par marque (nom replié), calculés une fois par carnet. */
+const indexComptes = new WeakMap<readonly MarqueConnue[], Map<string, string[]>>();
+function comptesParMarque(marques: readonly MarqueConnue[]): Map<string, string[]> {
+  let idx = indexComptes.get(marques);
+  if (!idx) {
+    idx = new Map();
+    for (const m of marques) {
+      const k = foldName(m.brand ?? "");
+      idx.set(k, [...(idx.get(k) ?? []), ...(m.handles ?? [])]);
+    }
+    indexComptes.set(marques, idx);
+  }
+  return idx;
 }
 
 /** Même marque (même règle que exclusivites.ts : « Nutripure » = « Nutripure France »). */
@@ -202,7 +227,8 @@ export function incidentsConformite(input: ConformiteIn): Incident[] {
   const nowMs = input.now.getTime();
   const today = input.now.toISOString().slice(0, 10);
   const book = carnet(input.marques ?? []);
-  const handlesOf = (brand: string) => (input.marques ?? []).filter((m) => foldName(m.brand) === foldName(brand)).flatMap((m) => m.handles ?? []);
+  const index = comptesParMarque(input.marques ?? []);
+  const handlesOf = (brand: string) => index.get(foldName(brand)) ?? [];
   const collabs = input.collabs.filter((c) => c.brand?.trim());
   const ownBrands = new Set(collabs.map((c) => foldName(c.brand).replace(/ /g, "")));
   const siennes = input.exclusivites.filter((e) => memeCreateur(e.creator, creator) && e.brand.trim());
@@ -219,8 +245,8 @@ export function incidentsConformite(input: ConformiteIn): Incident[] {
     const day = new Date(t).toISOString().slice(0, 10);
 
     // ── 1. Mention manquante ──
-    const collabBrand = collabs.find((c) => t >= (Date.parse(c.since ?? "") || 0) - 3 * DAY && matcherOf(c.brand, handlesOf(c.brand))(caption))?.brand;
-    const known = book.filter((m) => m.test(caption));
+    const collabBrand = collabs.find((c) => t >= (Date.parse(c.since ?? "") || 0) - 3 * DAY && matcherOf(c.brand, handlesOf(c.brand))(folded))?.brand;
+    const known = book.filter((m) => m.test(folded));
     const tokens = accountTokens(caption);
     const at = disclosureAt(caption);
     const strong = hasPromoCode(caption) || PARTNER_TEXT.test(folded) || at >= 0;
@@ -247,7 +273,7 @@ export function incidentsConformite(input: ConformiteIn): Incident[] {
         if (excluState(e, today) !== "en_cours" || (e.start && day < e.start) || (e.end && day > e.end)) continue;
         for (const c of e.competitors) {
           if (!hitsBrand(e, c) || ownBrands.has(foldName(c).replace(/ /g, "")) || deja.has(foldName(c))) continue;
-          if (matcherOf(c, handlesOf(c))(caption)) hits.set(foldName(c), e);
+          if (matcherOf(c, handlesOf(c))(folded)) hits.set(foldName(c), e);
         }
         for (const m of known) {
           const f = foldName(m.brand).replace(/ /g, "");
