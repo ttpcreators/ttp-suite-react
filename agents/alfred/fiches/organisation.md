@@ -212,4 +212,4 @@ Chargées avec l'outil `Skill` quand elles servent. Ce sont des conseils : `REDA
 - **ig-dm, ig-caption et les autres ig-** : voir `fiches/instagram.md`.
 - **social** : les posts, carrousels et commentaires LinkedIn et X de Marc (`fiches/linkedin.md`, `fiches/x.md`).
 - **copy-editing** : une relecture de chaque mail important, sans changer la façon d'écrire de Marc.
-- **Tes métiers** : talent-manager (la carrière de chaque créateur), ceo-agence (chiffres, priorités), prix-influence-france (avec `methode_tarif`), loi-influence (vigie, contrats), marketing-agence (études de cas), chef-de-cabinet (trier, protéger le temps de Marc).
+- **Tes métiers** : talent-manager (la carrière de chaque créateur), ceo-agence (chiffres, priorités), prix-influence-france (avec `grille_prix` et `fiches/prix.md`), loi-influence (vigie, contrats), marketing-agence (études de cas), chef-de-cabinet (trier, protéger le temps de Marc).

@@ -16,7 +16,8 @@
 
 import { deepLinkUrl, makePayload, sendTo } from "../_shared/push.ts";
 import { ligneFicheCreateur, lignePage } from "../_shared/lienApp.ts";
-import { refusCachetOutil } from "../_shared/cachet.ts";
+import { lireCachet, refusCachetOutil } from "../_shared/cachet.ts";
+import { composer, detailTranches, grillePrix, lignesKit, nomCle, prixPacks, reelsSignes, texteDevis, texteGrille, type CollabPrix, type Composition, type EntreeGrille, type Options, type PostIg } from "../_shared/prixGrille.ts";
 import { MEM_CATS, categorieMemoire, categorieRefusee, infoAffichee, repliAncien } from "../_shared/memoireCategories.ts";
 import { heureDeReport, reportEchu, reportPasEnPlace } from "../_shared/remisPlusTard.ts";
 import { OUTILS_EQUIPE, OUTILS_MAILS, argsDe, brouillonCompteEncore, doublonEquipe, doublonSoiMeme, ligneActionEquipe, type LigneMail } from "../_shared/equipeClaude.ts";
@@ -1632,7 +1633,7 @@ const qualiteAgent: Tool = {
 const prixConseilleTool: Tool = {
   name: "prix_conseille",
   title: "Prix conseillé d'après les vrais deals",
-  description: "Fondateurs. Pour un créateur et un format (reel, story, tiktok, post, youtube, ugc), la fourchette des prix RÉELLEMENT signés (cachets des collabs, prix obtenus du carnet de négociation), la médiane et les trois derniers deals. À croiser avec methode_tarif (barème, plancher) avant toute proposition de prix.",
+  description: "Fondateurs. Pour un créateur et un format (reel, story, tiktok, post, youtube, ugc), la fourchette des prix RÉELLEMENT signés (cachets des collabs, prix obtenus du carnet de négociation), la médiane et les trois derniers deals. À croiser avec grille_prix (Instagram) ou methode_tarif (autres réseaux) avant toute proposition de prix.",
   inputSchema: { type: "object", properties: { createur: { type: "string" }, format: { type: "string", enum: Object.keys(FORMATS) } }, required: ["createur", "format"], additionalProperties: false },
   founder: true,
   run: async (sb, _c, a) => {
@@ -2206,7 +2207,7 @@ const methodeTarif: Tool = {
   name: "methode_tarif",
   title: "Méthode TARIF",
   description:
-    "À appeler dès que l'utilisateur tape « TARIF » ou demande combien facturer une collab d'influence. Renvoie la méthode de tarification de l'agence avec le barème en vigueur, et, si on les donne, les chiffres connus du créateur, ses tarifs déjà facturés et le dernier tarif facturé à la marque. Calcule ensuite exactement selon la méthode. N'écris aucun message pour la marque. Signale en tête chaque donnée manquante (marquée MANQUANT), sans jamais l'estimer ni la tirer de ta mémoire. Chaque montant porte « À VÉRIFIER » : aucun prix n'est transmis à une marque sans la validation de Marc.",
+    "Pour un prix INSTAGRAM (reel, post, carrousel, stories, UGC, packs), la référence est grille_prix (méthode validée par Gianni le 11/12/2026, la même que la page Tarifs et les media kits) : ne calcule jamais un prix Instagram avec la méthode ci-dessous. methode_tarif sert aux autres réseaux (TikTok, YouTube…) et à lire le barème des options (droits, paid media, exclusivité, urgence). À appeler dès que l'utilisateur tape « TARIF » ou demande combien facturer une collab d'influence hors Instagram. Renvoie la méthode de tarification de l'agence avec le barème en vigueur, et, si on les donne, les chiffres connus du créateur, ses tarifs déjà facturés et le dernier tarif facturé à la marque. Calcule ensuite exactement selon la méthode. N'écris aucun message pour la marque. Signale en tête chaque donnée manquante (marquée MANQUANT), sans jamais l'estimer ni la tirer de ta mémoire. Chaque montant porte « À VÉRIFIER » : aucun prix n'est transmis à une marque sans la validation de Marc.",
   inputSchema: {
     type: "object",
     properties: {
@@ -2258,6 +2259,133 @@ const methodeTarif: Tool = {
       out.push("\n# Tarifs déjà facturés (hors brouillons et annulées)", pastRatesText(pastRates((data as never[]) ?? [], items, name, marque, num), marque));
     }
     return ok(out.join("\n"));
+  },
+};
+
+// Grille de prix Instagram (méthode validée par Gianni le 11/12/2026, la même que la page
+// Tarifs › Grille et les media kits) : demande de Gianni du 12/12/2026, pour qu'Alfred propose
+// et négocie avec exactement les mêmes chiffres que l'app. Lecture seule. Méthode expliquée pour
+// Alfred dans agents/alfred/fiches/prix.md ; calcul dans _shared/prixGrille.ts.
+const ENTIER = { type: "integer", minimum: 0, maximum: 50 };
+const grillePrixTool: Tool = {
+  name: "grille_prix",
+  title: "Grille de prix d'un créateur",
+  description:
+    "Fondateurs. LE prix d'un créateur sur Instagram, calculé exactement comme la page Tarifs › Grille et les media kits : reel, post, carrousel, lot de 3 stories, UGC, les packs, le plancher de négociation, et tout le détail du calcul (abonnés et barème par tranches, engagement lissé, vues, deals déjà signés). Pour un créateur du roster (createur) ou n'importe quel compte relu dans la Base (compte, @). Avec des contenus (reel, post, carrousel, stories en nombre de stories, ugc) et des options (droits, paid media, exclusivité, urgence, lien ou code), renvoie aussi le devis sur mesure : remise de volume, majorations du barème de l'agence, total et plancher. À appeler AVANT tout prix donné, proposé ou négocié (voir la fiche prix d'Alfred). Chaque montant reste à valider par Marc.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      createur: { type: "string", description: "Créateur du roster (même partiel)" },
+      compte: { type: "string", description: "@ Instagram d'un compte hors roster (scouting, prospect), relu dans la Base" },
+      reel: ENTIER, post: ENTIER, carrousel: ENTIER,
+      stories: { ...ENTIER, description: "Nombre de stories (vendues par lot de 3)" },
+      ugc: ENTIER,
+      droits_mois: { type: "integer", minimum: 0, maximum: 36, description: "Droits organiques, en mois (par tranches de 3)" },
+      paid_mois: { type: "integer", minimum: 0, maximum: 24, description: "Paid media, whitelisting, Spark Ads : mois" },
+      exclusivite: { type: "string", enum: ["aucune", "restreinte", "large"] },
+      exclusivite_mois: { type: "integer", minimum: 0, maximum: 24 },
+      urgence: { type: "boolean", description: "Délai brief → publication trop court" },
+      lien_code: { type: "boolean", description: "Lien en bio ou code promo" },
+    },
+    additionalProperties: false,
+  },
+  founder: true,
+  run: async (sb, _c, a) => {
+    const maintenant = Date.now();
+    const euro = (n: number) => `${Math.round(n).toLocaleString("fr-FR")} €`;
+    const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null);
+    const nomDemande = str(a.createur, 80);
+    const compte = str(a.compte, 80).replace(/^@+/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/[/?#].*$/, "").toLowerCase();
+    if (!nomDemande && !compte) return fail("Donne un créateur du roster (createur) ou un @ (compte).");
+
+    let nom = "";
+    let entree: EntreeGrille | null = null;
+    let source = "";
+    let kit: { label?: unknown; price?: unknown }[] = [];
+    if (nomDemande) {
+      const found = await rosterName(sb, nomDemande);
+      if ("error" in found) return fail(found.error);
+      const [{ data, error }, co] = await Promise.all([
+        sb.from("creators").select("name, handle, ig, mediakit").eq("name", found.name).limit(1),
+        sb.from("collabs").select("creator,deliverables,cachet,created_at,status").gte("created_at", new Date(maintenant - 366 * 86_400_000).toISOString()),
+      ]);
+      if (error) return fail(`Lecture impossible : ${error.message}`);
+      const c = (data as Json[] | null)?.[0];
+      if (!c) return fail(`Aucun créateur du roster ne correspond à « ${nomDemande} ».`);
+      nom = titleCase(String(c.name));
+      const ig = (c.ig && typeof c.ig === "object" ? c.ig : {}) as Json;
+      const brut = Array.isArray(ig.recents) && ig.recents.length ? ig.recents : Array.isArray(ig.feed) ? ig.feed : null;
+      const posts: PostIg[] | null = brut ? (brut as Json[]).map((p) => ({ at: typeof p?.at === "string" ? p.at : null, likes: typeof p?.likes === "number" ? p.likes : null, comments: typeof p?.comments === "number" ? p.comments : null })) : null;
+      const insights = (ig.insights && typeof ig.insights === "object" ? ig.insights : {}) as Json;
+      const deals = co.error ? [] : (reelsSignes((co.data as CollabPrix[]) ?? [], maintenant, lireCachet).get(nomCle(String(c.name))) ?? []);
+      entree = { abonnes: num(ig.followers), posts, vues: ig.link ? num(insights.reelViews) : null, deals, maintenant };
+      source = `roster, chiffres Instagram relevés le ${typeof ig.ok === "string" ? ig.ok.slice(0, 10) : "?"}${co.error ? " (collabs illisibles : garde-fou des deals non appliqué)" : ""}`;
+      const mk = (c.mediakit && typeof c.mediakit === "object" ? c.mediakit : {}) as Json;
+      kit = Array.isArray(mk.rates) ? (mk.rates as Json[]) : [];
+    } else {
+      const { data, error } = await sb.from("ig_profiles").select("username, data, at").eq("username", compte).limit(1);
+      if (error) return fail(`Base illisible : ${error.message}`);
+      const p = (data as Json[] | null)?.[0];
+      if (!p) return fail(`@${compte} n'est pas dans la Base : le relire d'abord avec lire_profil_instagram, puis rappeler grille_prix.`);
+      const d = (p.data && typeof p.data === "object" ? p.data : {}) as Json;
+      nom = `@${compte}`;
+      const er = typeof d.er === "number" && Number.isFinite(d.er) && d.er >= 0 ? d.er : null;
+      entree = { abonnes: num(d.followers), erMoyen: er, maintenant };
+      source = `Base créateurs, relevé du ${typeof p.at === "string" ? p.at.slice(0, 10) : "?"} (engagement moyen, pas lissé : prix indicatif)`;
+    }
+
+    const g = grillePrix(entree);
+    if (!g) return fail(`${nom} : abonnés Instagram inconnus, pas de grille possible. Relire le compte (lire_profil_instagram) ou demander une capture à Marc.`);
+    const pct = (x: number) => `${Math.round((x - 1) * 100) >= 0 ? "+" : ""}${Math.round((x - 1) * 100)} %`;
+    const tranches = detailTranches(g.abonnes).map((t) => `${(t.de / 1000).toLocaleString("fr-FR")} à ${(t.a / 1000).toLocaleString("fr-FR")} K × ${t.eur} € = ${euro(t.montant)}`).join(" ; ");
+    const l: string[] = [
+      `# Grille de prix : ${nom}`,
+      `Source : ${source}.`,
+      "",
+      "## Le calcul",
+      `1. Abonnés : ${g.abonnes.toLocaleString("fr-FR")} → prix de base d'un reel ${euro(g.base)} (${tranches}).`,
+      g.engagement.er === null
+        ? `2. Engagement : non mesuré (${g.engagement.raison ?? "inconnu"}) → pas d'ajustement.`
+        : `2. Engagement ${g.engagement.source === "lisse" ? `lissé sur ${g.engagement.posts} posts` : "moyen (Base)"} : ${g.engagement.er.toLocaleString("fr-FR")} % → ${g.engagement.position === "fort" ? "dans le quart le plus fort" : g.engagement.position === "faible" ? "dans le quart le plus faible" : "dans la moyenne"} des comptes de sa taille → ${pct(g.engagement.coef)}.`,
+      g.vues.ratio === null ? "3. Vues des reels : pas de source sûre (compte non connecté, pas de capture) → pas d'ajustement." : `3. Vues : ${g.vues.ratio.toLocaleString("fr-FR")} fois l'attendu → ${pct(g.vues.coef)}.`,
+      g.dealMediane === null ? "4. Reels seuls déjà signés (12 mois) : aucun → pas de garde-fou." : `4. Médiane des reels seuls déjà signés (12 mois) : ${euro(g.dealMediane)} → ${g.releveParDeals ? "le prix est remonté à ce niveau (jamais sous ce qu'on a déjà obtenu)" : "le calcul est déjà au-dessus"}.`,
+      `5. Reel avant arrondi : ${euro(g.reelExact)}. Les autres formats en découlent (post 60 %, carrousel 75 %, 3 stories 35 %, UGC 60 % borné entre 150 et 400 €, plancher 75 %).`,
+      "",
+      texteGrille(nom, g, prixPacks(g), euro),
+    ];
+
+    if (kit.length) {
+      const k = (label: string) => {
+        const r = kit.find((x) => String(x.label ?? "").trim().toLowerCase() === label.toLowerCase());
+        const n = r ? Number(String(r.price ?? "").replace(/[^\d.,]/g, "").replace(",", ".")) : NaN;
+        return Number.isFinite(n) && n > 0 ? n : null;
+      };
+      const lignes = lignesKit(g).map((x) => ({ label: x.label, grille: Number(x.price), kit: k(x.label) }));
+      const ecarts = lignes.filter((x) => x.kit !== null && x.kit !== x.grille);
+      l.push("", "## Media kit en ligne");
+      l.push(lignes.map((x) => `• ${x.label} : ${x.kit === null ? "absent du kit" : euro(x.kit)}`).join("\n"));
+      l.push(ecarts.length ? `⚠ Le kit diffère de la grille : ${ecarts.map((x) => `${x.label} ${euro(x.kit as number)} au kit, ${euro(x.grille)} à la grille`).join(" ; ")}. Une marque a pu voir les prix du kit : le dire à Marc.` : "Le kit affiche les prix de la grille.");
+    }
+
+    const compo: Partial<Composition> = { reel: Number(a.reel ?? 0), post: Number(a.post ?? 0), carrousel: Number(a.carrousel ?? 0), stories: Number(a.stories ?? 0), ugc: Number(a.ugc ?? 0) };
+    if (Object.values(compo).some((v) => v > 0)) {
+      const st = await appState(sb);
+      const taux = readTarifGrid(((st.pricingRates ?? {}) as Json).ttp);
+      const opts: Options = {
+        droitsTranches: Math.ceil(Number(a.droits_mois ?? 0) / 3),
+        paidMois: Number(a.paid_mois ?? 0),
+        exclusivite: (["restreinte", "large"].includes(String(a.exclusivite)) ? a.exclusivite : "aucune") as Options["exclusivite"],
+        exclusiviteMois: Number(a.exclusivite_mois ?? 0),
+        urgence: a.urgence === true,
+        lienCode: a.lien_code === true,
+      };
+      const dv = composer(g, compo, opts, taux);
+      l.push("", "## Devis demandé", texteDevis(nom, dv, euro));
+      if (dv.remisePct) l.push(`Remise de volume : ${dv.unites.toLocaleString("fr-FR")} contenus publiés → −${dv.remisePct} % (2 contenus −15 %, 3 à 5 −20 %, 6 et plus −25 % ; un lot de 3 stories compte pour un ; l'UGC n'est jamais remisé).`);
+      if (opts.exclusivite !== "aucune" && !opts.exclusiviteMois) l.push("⚠ Exclusivité sans durée : préciser exclusivite_mois, sinon elle n'est pas comptée.");
+    }
+    l.push("", "Montants HT, À VÉRIFIER : aucun prix ne part vers une marque sans le « oui » de Marc.");
+    return ok(l.join("\n"));
   },
 };
 
@@ -5035,7 +5163,7 @@ const lireContrat: Tool = {
 };
 
 export const TOOLS: Tool[] = [
-  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, messagesCreateursDuJour, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, permisAlfred, prixConseilleTool, bilanAlfredTool, tauxReponseTool, casClientsTool, marquesAutourTool, previsionTool, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
+  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, messagesCreateursDuJour, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, permisAlfred, prixConseilleTool, bilanAlfredTool, tauxReponseTool, casClientsTool, marquesAutourTool, previsionTool, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, grillePrixTool, aValider, ecarterProposition,
   creerTache, cocherTache, creerEvenement, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
   mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents, faitSeul,
   lireBrief, resumerBrief, remplirBrief, lireContrat,
