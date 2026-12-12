@@ -42,7 +42,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { pieceAutorisee } from "./spark.mjs";
 import { oublierRepriseSi, repriseDue } from "./passage.mjs";
-import { sansRemplissage, separerNotes, tonAReprendre } from "./texte.mjs";
+import { sansCuisine, sansRemplissage, separerNotes, tonAReprendre } from "./texte.mjs";
 
 const LIMIT = 4000; // Telegram plafonne à 4096 caractères par message.
 
@@ -422,7 +422,7 @@ export function messagesFor(name, content, { waEnvoi = null, lot = null } = {}) 
   // Le reste (résumé, alerte) : mise en forme légère quand il tient en un message, sinon texte simple.
   // Sans les lignes de remplissage (« Bien reçu ! », « N'hésite pas… »).
   if (text.length < LIMIT - 300) {
-    const { liens, actions, texte } = extraireLiens(sansRemplissage(text));
+    const { liens, actions, texte } = extraireLiens(sansCuisine(sansRemplissage(text)));
     return [{ text: enHtml(texte), html: true, plain: text, ...clavier(boutonsLiens(liens), actions) }];
   }
   return chunks(text).map((t) => ({ text: t, md: false }));
