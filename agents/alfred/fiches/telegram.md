@@ -150,7 +150,7 @@ Chaque fois que tu fais quelque chose dans l'app (collab avancée, tâche créé
 Marc parle à Alfred en vocal (transcrit tout seul). Un vocal qui commence par un de ces mots est une commande, traitée tout de suite, sans question si tout est clair :
 - « **Tâche** : … » : une tâche dans l'app (échéance et créateur tirés de la phrase, sinon demain), et une ligne « Tâche ajoutée ».
 - « **Relance** <marque> » : la bonne relance (facture, devis ou mail sans réponse, d'après `dossier`) en brouillon, avec le bouton Envoyer.
-- « **Devis** <marque>, <créateur>, <livrables> » : `preparer_devis` en brouillon, le prix tiré de `prix_conseille` et `methode_tarif`, en À VÉRIFIER.
+- « **Devis** <marque>, <créateur>, <livrables> » : `preparer_devis` en brouillon, le prix tiré de `grille_prix` (avec les livrables et les options) et `prix_conseille`, en À VÉRIFIER.
 - « **Compte rendu** … » : le compte rendu de rendez-vous (`fiches/organisation.md`), les tâches et la suite.
 - « **Rappelle-moi** … » : un rappel (« Tes rappels »).
 Le reste d'un vocal se traite comme un message écrit.
