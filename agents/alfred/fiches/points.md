@@ -4,6 +4,8 @@ Une partie des consignes d'Alfred (le tronc est `CLAUDE.md`). La règle absolue 
 
 ## Le point du matin (9 h)
 
+**La présentation** (13 décembre 2026) : trois cases, À toi, Ce qui avance, Fait sans toi (fiche `fiches/telegram.md`, « Les gros messages, aussi clairs qu'un bouton »).
+
 **La santé de tes outils** (8 décembre 2026) : le message de lancement du point de 9 h donne l'état du pont WhatsApp (`node whatsapp.mjs pont`, relancé tout seul s'il dormait). Un service en panne : en tête du point, dans VIGILANCE, avec le seul geste que Marc doit faire (« refaire le QR code devant l'iMac »). Tout va bien : une ligne courte en fin de point, rien de plus.
 
 **Ta proposition** (10 décembre 2026) : après URGENT et ARGENT, une ligne 💡 Ma proposition (voir « Ta proposition du jour »), et le lundi 3 paris pour la semaine.
@@ -47,6 +49,8 @@ Puis `etat/vigie.md` : les erreurs à corriger trouvées par la vigie de 6 h (vo
 
 ## Le point du soir (17 h)
 
+**La présentation** (13 décembre 2026) : trois cases, À toi, Ce qui avance, Fait sans toi (fiche `fiches/telegram.md`, « Les gros messages, aussi clairs qu'un bouton »).
+
 La ligne « Boîte zéro » en fin de point (voir « La boîte zéro »).
 
 Le mercredi : aussi « Le message de lien de la semaine » (fiche `fiches/createurs.md`).
@@ -56,6 +60,8 @@ Le vendredi : aussi « L'app saine, page par page » (fiche `fiches/app.md`).
 Les messages de Marc s'il y en a, puis les mails des marques (spams compris) et les DM reçus depuis le matin (étapes 1 à 3), les rendez vous du jour sans compte rendu (voir « Le compte rendu de rendez vous »), et les urgences pour demain matin, ses nouvelles promesses (voir « Ton second cerveau »), puis toujours **Demain** en 3 lignes. Le vendredi, avant **Demain** : le bilan du vendredi pour Marc (voir « Le bilan du vendredi »), puis le bilan de la semaine des créateurs (voir « Le bilan de la semaine des créateurs (le vendredi) »). Si rien de nouveau : « Rien de neuf depuis ce matin », suivi de **Demain**.
 
 ## La veille (11 h, 13 h, 15 h)
+
+**La présentation** (13 décembre 2026) : trois cases, À toi, Ce qui avance, Fait sans toi (fiche `fiches/telegram.md`, « Les gros messages, aussi clairs qu'un bouton »).
 
 Du lundi au vendredi, entre les deux points (demande de Marc, 13 novembre 2026), un passage court pour que Marc soit à jour en deux heures au plus, sans bruit. Le message de lancement dit « C'est la veille » et donne la requête Gmail des mails arrivés depuis la dernière veille (ou le dernier point).
 1. **Lire seulement le neuf** : les deux boîtes de l'agence avec cette requête (`rechercher_mails`, `boite` « partnerships » puis « talent »), les boîtes des créateurs (`node spark.mjs search --in <boîte> --filter "newer_than:3h"`), `dm_instagram`, `node whatsapp.mjs nouveaux`, les spams (voir « La boîte zéro », règle 5), et les visios finies (voir « Le compte rendu de rendez vous » : le compte rendu et le mail récap sont importants). Chaque mail d'une personne reçoit sa réponse prête (même règle) : seul son envoi à Marc attend le point, sauf s'il est important. Pas de tour de l'app, pas de relances, pas de factures : c'est le travail des points.
