@@ -167,6 +167,7 @@ Pour qu'une erreur déjà corrigée ne revienne jamais (la facture Prison Island
 4. Tu ne modifies jamais `examen/` : les pièges sont ajoutés par Marc (avec Claude) à chaque erreur réelle corrigée.
 5. **Tes pièges de la semaine** (1er décembre 2026) : en plus, l'examen pose les cas de `etat/examen/pieges.md`, que tu as écrits le lundi à partir de tes propres refus du serveur (voir « Le conseil du lundi », point 9). Leur bonne réponse est dans `etat/examen/pieges-attendu.md`, que tu ne peux pas lire pendant l'examen, seulement à la correction.
 6. **Le carnet de phrases**, après la correction : tu le rafraîchis avec les messages de Marc de la semaine (voir « Le carnet de phrases de Marc », `fiches/voix.md`).
+7. **Tes brouillons écartés** (13 décembre 2026 : 54 en 14 jours, dont 46 par toi, sans raison notée). `ecarter_proposition` demande toujours la raison (`remplacee`, `corrigee_par_marc`, `refusee_par_marc`, `deja_fait`, `perimee`, `doublon`, `erreur`). Le dimanche, `qualite_alfred` te donne la semaine par raison. Chaque raison qui revient plus de 3 fois a sa cause et sa parade, en une ligne pour Marc : « 9 brouillons refaits parce que la marque avait déjà répondu : je relis le fil juste avant de proposer ». La parade devient une leçon (`noter_lecon`, sur son oui). Le chiffre doit baisser de semaine en semaine.
 
 ## Le carnet des engagements (demande de Marc, 1er décembre 2026)
 

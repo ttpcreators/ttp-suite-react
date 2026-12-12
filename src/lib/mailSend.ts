@@ -175,7 +175,8 @@ export async function sendGmail(p: SendParams, track?: { label: string; draftKey
   } catch {
     res = { error: "reseau" };
   }
-  if (res.ok) forgetFailedLike(p);
+  // « deja_envoye » : le même mail vient de partir (gmail-send), rien à réessayer.
+  if (res.ok || res.error === "deja_envoye") forgetFailedLike(p);
   else if (track) recordFailedSend(track.label, p, res.error, track.draftKey);
   return res;
 }
@@ -190,6 +191,7 @@ export function sendErrorText(code?: string, detail?: string): string {
   if (code === "pieces_trop_lourdes") return `Pièces jointes trop lourdes (${ATTACH_MAX_LABEL} au total).`;
   if (code === "original_introuvable") return "Mail d'origine introuvable pour le transfert.";
   if (code === "limite_gmail") return "Gmail limite les demandes, réessaie dans une minute.";
+  if (code === "deja_envoye") return "Ce mail vient déjà de partir à cette adresse : rien n'est reparti.";
   if (code === "reseau") return "Envoi non confirmé (connexion) : vérifie dans Envoyés avant de renvoyer.";
   if (code === "pieces_perdues") return "Pièces jointes perdues au rechargement : renvoie ce mail depuis « Nouveau mail ».";
   return "Envoi échoué, réessaie";

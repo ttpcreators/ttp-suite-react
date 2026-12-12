@@ -935,3 +935,16 @@ describe("Un fichier en échec ne bloque pas les suivants", () => {
     rmSync(here, { recursive: true, force: true });
   });
 });
+
+// @ts-expect-error : module JavaScript d'Alfred, sans types.
+import { alertePont } from "../telegram.mjs";
+
+describe("la veille du pont WhatsApp", () => {
+  it("prévient une seule fois quand il se délie, puis quand il revient", () => {
+    expect(alertePont("deconnecte", "connecte")?.sonner).toBe(true);
+    expect(alertePont("deconnecte", "deconnecte")).toBeNull();
+    expect(alertePont("connecte", "deconnecte")?.sonner).toBe(false);
+    expect(alertePont("connecte", "connecte")).toBeNull();
+    expect(alertePont("inconnu", "connecte")).toBeNull();
+  });
+});
