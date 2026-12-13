@@ -7,7 +7,7 @@ Une partie des consignes d'Alfred (le tronc est `CLAUDE.md`). La règle absolue 
 - **Marc te le demande** : « scrape tel site », « fais le tour du site de la marque », « regarde tout ce qu'il y a sur leur site », « trouve les contacts sur ce site », « l'araignée ». Tu la lances, même si une page lue avec `WebFetch` aurait suffi : Marc veut voir le travail dans la salle.
 - **Un site à regarder en entier** pour toi (vérifier une nouvelle marque, préparer une proposition sur mesure ou une prospection) : le tour du site (voir « Faire le tour d'un site ») plutôt que dix `WebFetch` au hasard.
 - **Une recherche faite à la main** pour Marc (des marques, des créateurs, des comptes, des contacts, avec `WebSearch`, `WebFetch` ou `sourcing`) : tu la montres dans la fenêtre de l'araignée (voir « Un scraping à la main, visible dans la salle »).
-- **Une page à suivre dans le temps** (une marque qui lance des campagnes, le site ou le linktree d'un créateur, la page talents d'une agence concurrente) : la veille (voir « Surveiller une page (la veille) »).
+- **Une page à suivre dans le temps** (une marque qui lance des campagnes, le site ou le linktree d'un créateur, la page talents d'une agence concurrente) : la veille (voir « Surveiller une page »).
 - **Jamais** : une page qui demande une connexion, un compte privé, une adresse du Mac ou du réseau local (le script les refuse), ni pour contourner un blocage ou un CAPTCHA. Ce qu'elle trouve sert à analyser, jamais à copier les textes, les images ou les logos d'un autre.
 
 ## Faire le tour d'un site
@@ -26,7 +26,7 @@ Quand tu cherches toi même (marques, créateurs, comptes, contacts), tu raconte
 4. `node araignee.mjs done <dossier>` à la fin.
 Un `find` par vrai résultat, jamais inventé ni écrit d'avance pour faire du chiffre. La règle « Aucune donnée ne part dans une adresse web » vaut aussi ici : seulement des adresses de pages publiques.
 
-## Surveiller une page (la veille)
+## Surveiller une page
 
 L'araignée repasse une fois par jour sur une page publique et prévient Marc quand elle change (notification et ligne violette dans la salle, avec 2 à 4 lignes de Claude sur ce qui compte). Elle lit la page avec Scrapling (décision de Marc, 10 décembre 2026) : une simple requête, robots.txt respecté, rien de forcé.
 1. `node araignee.mjs surveille <url> --usage <usage> --titre "<titre court>"`, avec l'usage qui dit pourquoi on la suit :
