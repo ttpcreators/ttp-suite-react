@@ -8,17 +8,24 @@ const h = vi.hoisted(() => {
     updates: 0,
     // Ligne finance (fondateurs) : répond tout de suite, vide par défaut.
     finance: { data: [] as unknown[], error: null as unknown },
+    // Lignes à part ('__app_state__:<clé>') : répondent tout de suite, absentes par défaut.
+    lignes: {} as Record<string, { data: unknown; error: unknown }>,
   };
   const loadBuilder = () => {
     const b: Record<string, unknown> = {};
-    let finance = false;
+    let module = "";
     b.select = () => b;
     b.eq = (_c: string, v: string) => {
-      finance = v === "__finance_state__";
+      module = v;
       return b;
     };
     b.order = () => b;
-    b.limit = () => (finance ? Promise.resolve(state.finance) : new Promise((res) => state.loads.push(res)));
+    b.limit = () =>
+      module === "__finance_state__"
+        ? Promise.resolve(state.finance)
+        : module.startsWith("__app_state__:")
+          ? Promise.resolve(state.lignes[module] ?? { data: [], error: null })
+          : new Promise((res) => state.loads.push(res));
     b.update = () => {
       state.updates++;
       return { eq: () => Promise.resolve({ error: null }) };
@@ -36,7 +43,18 @@ const h = vi.hoisted(() => {
 vi.mock("./supabase", () => ({ supabase: h.supabase }));
 vi.mock("./useLive", () => ({ useLive: () => {} }));
 
-import { getAppState, invalidateAppState, refreshAppState, saveAppStateKey, mergeAppStateKey, listAppStateKey, isMissingFunction } from "./appState";
+import {
+  cachedAppStateValue,
+  getAppState,
+  getAppStateKey,
+  invalidateAppState,
+  isMissingFunction,
+  listAppStateKey,
+  mergeAppStateKey,
+  refreshAppState,
+  saveAppStateKey,
+  updateAppStateKey,
+} from "./appState";
 
 const row = (o: unknown) => ({ data: [{ id: "1", a: JSON.stringify(o) }], error: null });
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -47,6 +65,7 @@ beforeEach(() => {
   h.state.rpcResult = { error: null };
   h.state.updates = 0;
   h.state.finance = { data: [], error: null };
+  h.state.lignes = {};
   h.supabase.from.mockClear();
   h.supabase.rpc.mockClear();
 });
@@ -179,5 +198,56 @@ describe("appState : ligne finance (fondateurs)", () => {
     await flush();
     h.state.loads.shift()!(row({ objectifs: [] }));
     await expect(p).rejects.toBeTruthy();
+  });
+});
+
+describe("appState : clés rangées à part (idée 2 du 13/12)", () => {
+  // Chaque test prend une clé différente : la copie en mémoire d'une clé à part reste d'un test à l'autre.
+  it("hors de l'état commun ; sans ligne à part (avant le SQL), lue dans le bloc", async () => {
+    await primeCache({ notes: 1, feHistory: { p: 1 } });
+    expect(await getAppState()).toEqual({ notes: 1 });
+    expect(await getAppStateKey("feHistory")).toEqual({ p: 1 });
+    expect(await getAppStateKey("notes")).toBe(1);
+  });
+
+  it("la ligne à part fait foi, même sans la clé ; une lecture ratée est une erreur", async () => {
+    await primeCache({ dmThreadLabels: { vieux: ["a"] } });
+    h.state.lignes["__app_state__:dmThreadLabels"] = { data: [{ id: "2", a: "{}" }], error: null };
+    expect(await getAppStateKey("dmThreadLabels")).toBeUndefined();
+    h.state.lignes["__app_state__:dmThreadLabels"] = { data: null, error: { message: "panne" } };
+    await expect(getAppStateKey("dmThreadLabels", true)).rejects.toEqual({ message: "panne" });
+  });
+
+  it("mergeAppStateKey met à jour la copie de la clé, pas l'état commun", async () => {
+    await primeCache({ notes: 1 });
+    h.state.lignes["__app_state__:poolTracking"] = row({ poolTracking: { p1: { status: "observation" } } });
+    expect(await getAppStateKey("poolTracking")).toEqual({ p1: { status: "observation" } });
+    expect(await mergeAppStateKey("poolTracking", { p2: { status: "contacter" } })).toBe(true);
+    expect(h.supabase.rpc).toHaveBeenCalledWith("app_state_merge", { p_key: "poolTracking", p_set: { p2: { status: "contacter" } }, p_remove: [] });
+    expect(await getAppStateKey("poolTracking")).toEqual({ p1: { status: "observation" }, p2: { status: "contacter" } });
+    expect(cachedAppStateValue("poolTracking")).toEqual({ p1: { status: "observation" }, p2: { status: "contacter" } });
+    expect(await getAppState()).toEqual({ notes: 1 });
+  });
+
+  it("updateAppStateKey relit la ligne de la clé et écrit sous condition", async () => {
+    await primeCache({ notes: 1 });
+    h.state.lignes["__app_state__:diagnosticHistory"] = row({ diagnosticHistory: [{ ts: 1 }] });
+    h.state.rpcResult = { data: { ok: true }, error: null } as typeof h.state.rpcResult;
+    const r = await updateAppStateKey<{ ts: number }[]>("diagnosticHistory", (cur) => [{ ts: 2 }, ...((cur as { ts: number }[]) ?? [])]);
+    expect(r).toEqual({ etat: "ok", valeur: [{ ts: 2 }, { ts: 1 }] });
+    expect(h.supabase.rpc).toHaveBeenCalledWith("app_state_set_si", { p_key: "diagnosticHistory", p_value: [{ ts: 2 }, { ts: 1 }], p_avant: [{ ts: 1 }] });
+    expect(h.state.loads.length).toBe(0); // le bloc commun n'est pas relu
+    expect(await getAppStateKey("diagnosticHistory")).toEqual([{ ts: 2 }, { ts: 1 }]);
+  });
+
+  it("avant le SQL, updateAppStateKey relit le bloc et part de sa copie", async () => {
+    await primeCache({ credVault: [{ id: "a" }] });
+    h.state.rpcResult = { data: { ok: true }, error: null } as typeof h.state.rpcResult;
+    const p = updateAppStateKey<{ id: string }[]>("credVault", (cur) => [...((cur as { id: string }[]) ?? []), { id: "b" }]);
+    await flush();
+    h.state.loads.shift()!(row({ credVault: [{ id: "a" }, { id: "x" }] })); // relecture fraîche du bloc
+    expect(await p).toEqual({ etat: "ok", valeur: [{ id: "a" }, { id: "x" }, { id: "b" }] });
+    expect(h.supabase.rpc).toHaveBeenCalledWith("app_state_set_si", { p_key: "credVault", p_value: [{ id: "a" }, { id: "x" }, { id: "b" }], p_avant: [{ id: "a" }, { id: "x" }] });
+    expect(await getAppState()).toEqual({});
   });
 });

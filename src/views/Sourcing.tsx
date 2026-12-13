@@ -24,7 +24,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { ActionMenu, type ActionItem } from "@/components/ui/action-menu";
 import { Kbd } from "@/components/ui/kbd";
 import { dbInsert, dbUpdate } from "@/lib/db";
-import { useAppState, mergeAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
+import { useAppState, useAppStateKey, getAppStateKey, mergeAppStateKey, type AppState } from "@/lib/appState";
 import { guessSport } from "@/lib/niche";
 import { TONE_DOT, TONE_SOFT, TONE_TEXT } from "@/lib/statusTone";
 import { PEPITE, scoreBreakdown, scoreOf, scoreTone, type ScoreBreakdown } from "@/lib/sourcingScore";
@@ -618,8 +618,8 @@ function CreatorFinder({ paused }: { paused: boolean }) {
   const [contact, setContact] = useState<Candidate | null>(null);
 
   // Tri : statuts des deux scoutings + comptes écartés (partagés par l'équipe, état de l'app).
-  const { data: trackC } = useAppState<PoolTracking>((st: AppState) => (st[TRACK_KEY.createur] as PoolTracking) ?? {});
-  const { data: trackS } = useAppState<PoolTracking>((st: AppState) => (st[TRACK_KEY.sportif] as PoolTracking) ?? {});
+  const { data: trackC } = useAppStateKey<PoolTracking>(TRACK_KEY.createur, (v) => (v as PoolTracking | undefined) ?? {});
+  const { data: trackS } = useAppStateKey<PoolTracking>(TRACK_KEY.sportif, (v) => (v as PoolTracking | undefined) ?? {});
   // Copies locales (optimistes) : elles cèdent dès que la donnée partagée change (tick suivant, qui inclut l'écriture).
   const [trackLocal, setTrackLocal] = useState<Partial<Record<PoolKind, PoolTracking>>>({});
   useEffect(() => setTrackLocal((l) => (l.createur ? { ...l, createur: undefined } : l)), [trackC]);
@@ -632,8 +632,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
   /** Statut d'une fiche, dans la clé de SA liste : n'envoie que cette fiche (écriture partielle). */
   const saveStatus = async (kind: PoolKind, id: string, status: ScoutStatus): Promise<boolean> => {
     try {
-      invalidateAppState();
-      const fresh = ((await getAppState())[TRACK_KEY[kind]] as PoolTracking | undefined) ?? {};
+      const fresh = ((await getAppStateKey(TRACK_KEY[kind], true)) as PoolTracking | undefined) ?? {};
       const entry = { ...(fresh[id] ?? {}), status };
       setTrackLocal((l) => ({ ...l, [kind]: { ...fresh, [id]: entry } }));
       if (await mergeAppStateKey(TRACK_KEY[kind], { [id]: entry })) return true;

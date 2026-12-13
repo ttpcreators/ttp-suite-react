@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { KeyRound, Copy, Plus, Trash2, Save } from "@/components/icons";
-import { useAppState, updateAppStateKey, type AppState } from "@/lib/appState";
+import { useAppStateKey, updateAppStateKey } from "@/lib/appState";
 import { toast } from "@/components/ui/toast";
 
 /**
  * Boîtes e-mail que l'agence gère pour certains créateurs : libellé, adresse, note.
- * Blob agence-only `credVault` (RLS : invisible aux créateurs). Les MOTS DE PASSE ne sont
+ * Clé `credVault`, dans sa propre ligne réservée aux fondateurs (RLS, SQL du 13/12) et jamais
+ * gardée sur l'appareil (lue par cette page seule). Les MOTS DE PASSE ne sont
  * plus dans l'app (choix de Marc, 2 nov. 2026, audit n° 29) : ils vivent dans un
  * gestionnaire de mots de passe. Un ancien mot de passe encore en base n'est jamais
  * affiché ni copié ; il est conservé tel quel à l'enregistrement, en attendant sa purge.
@@ -18,7 +19,7 @@ const cid = () => `c${Date.now().toString(36)}${(_cid += 1)}`;
 const CIN = "w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 export function CredentialVault() {
-  const { data, loading, error } = useAppState<CredEntry[]>((s: AppState) => (Array.isArray(s[CRED_KEY]) ? (s[CRED_KEY] as CredEntry[]) : []));
+  const { data, loading, error } = useAppStateKey<CredEntry[]>(CRED_KEY, (v) => (Array.isArray(v) ? (v as CredEntry[]) : []));
   const [list, setList] = useState<CredEntry[] | null>(null);
   // Copie telle que chargée + suppressions : à l'enregistrement, seules MES modifications
   // sont fusionnées dans la liste relue (celles d'un collègue entre-temps sont gardées).

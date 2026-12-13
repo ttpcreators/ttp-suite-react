@@ -1,7 +1,7 @@
 import { fmtDayTime } from "@/lib/dates";
 import { useEffect, useRef, useState } from "react";
 import { HeartPulse, CheckCircle2, AlertTriangle, XCircle, RefreshCw, ChevronDown, ChevronUp, Clock } from "@/components/icons";
-import { useAppState, type AppState } from "@/lib/appState";
+import { useAppStateKey } from "@/lib/appState";
 import { runDiagnostics, type DiagSnapshot, type DiagStatus, type DiagCheck } from "@/lib/diagnostics";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
@@ -38,7 +38,7 @@ function UptimeBar({ history, checkKey }: { history: DiagSnapshot[]; checkKey: s
 }
 
 export function Diagnostique() {
-  const { data: history } = useAppState<DiagSnapshot[]>((s: AppState) => (s["diagnosticHistory"] as DiagSnapshot[]) ?? []);
+  const { data: history } = useAppStateKey<DiagSnapshot[]>("diagnosticHistory", (v) => (v as DiagSnapshot[] | undefined) ?? []);
   const [running, setRunning] = useState(false);
   const [showIncidents, setShowIncidents] = useState(false);
   const ranOnce = useRef(false);

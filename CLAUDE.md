@@ -247,7 +247,10 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   rangé en localStorage sous `ttp:ui:briefs:vue`), valeurs permises listées.
 - **Réglages partagés de l'agence** : le blob `module_rows` ligne `__app_state__`, via
   `src/lib/appState.ts`.
-  - Lecture : `useAppState(select)`.
+  - Lecture : `useAppState(select)`. Les clés à part (`feHistory`, `poolTracking`,
+    `dmThreadLabels`, `diagnosticHistory`, `credVault`, idée 2 du 13/12) vivent chacune dans
+    leur ligne et se lisent seulement avec `useAppStateKey(clé, select)` ou
+    `getAppStateKey(clé, frais)` ; les écritures ne changent pas (voir `docs/ARCHITECTURE.md`).
   - Jamais d'écrasement entre deux postes (idée 4 du 13/12) : une page n'appelle plus
     `saveAppStateKey`, qui remplace la clé sans regarder.
   - Modifier à partir de la valeur actuelle (ajouter, cocher, retirer) :

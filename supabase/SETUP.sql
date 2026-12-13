@@ -267,6 +267,31 @@ language sql immutable set search_path = public as $$
   select p_key = any (array['invoiceDetails', 'invoiceBankAccounts', 'invoiceIssuer', 'creatorPayouts', 'creatorCommission', 'comptaSettings', 'collabCashMode', 'quotes']);
 $$;
 
+-- Clés du blob rangées chacune dans SA ligne ('__app_state__:<clé>', colonne a =
+-- {"<clé>": valeur}), lues seulement par leur page (idée 2 du 13/12,
+-- sql/2026-12-13-blob-decoupe.sql). Même liste que supabase/functions/_shared/clesAPart.ts
+-- (un test vérifie que les deux concordent).
+create or replace function public.app_cles_a_part() returns text[]
+language sql immutable set search_path = public as $$
+  select array['feHistory', 'poolTracking', 'dmThreadLabels', 'diagnosticHistory', 'credVault'];
+$$;
+
+-- Ligne où vit une clé : l'argent, une ligne à part, ou le bloc commun.
+create or replace function public.app_state_module(p_key text) returns text
+language sql immutable set search_path = public as $$
+  select case
+    when public.app_finance_key(p_key) then '__finance_state__'
+    when p_key = any (public.app_cles_a_part()) then '__app_state__:' || p_key
+    else '__app_state__'
+  end;
+$$;
+
+-- Lignes réservées aux fondateurs : l'argent et le coffre des mots de passe.
+create or replace function public.app_module_fondateurs(p_module text) returns boolean
+language sql immutable set search_path = public as $$
+  select p_module in ('__finance_state__', '__app_state__:credVault');
+$$;
+
 create or replace function public.my_creator() returns text
   language sql stable security definer as $$
   select creator_name from public.profiles where user_id = auth.uid();
@@ -876,11 +901,12 @@ create policy invoices_agency       on public.invoices for all    to authenticat
 create policy invoices_creator_read on public.invoices for select to authenticated
   using (public.is_founder() or creator = public.my_creator());
 create policy prospects_agency   on public.prospects   for all to authenticated using (public.is_agency()) with check (public.is_agency());
--- module_rows : blob agence ; la ligne '__finance_state__' (argent) aux seuls fondateurs
--- (sql/2026-10-25-finance-fondateurs.sql).
+-- module_rows : blob agence ; la ligne '__finance_state__' (argent) et la ligne du coffre
+-- '__app_state__:credVault' aux seuls fondateurs (sql/2026-10-25-finance-fondateurs.sql,
+-- sql/2026-12-13-blob-decoupe.sql).
 create policy module_rows_agency on public.module_rows for all to authenticated
-  using (public.is_agency() and (module <> '__finance_state__' or public.is_founder()))
-  with check (public.is_agency() and (module <> '__finance_state__' or public.is_founder()));
+  using (public.is_agency() and (not public.app_module_fondateurs(module) or public.is_founder()))
+  with check (public.is_agency() and (not public.app_module_fondateurs(module) or public.is_founder()));
 
 -- DONNÉES PAR CRÉATEUR : agence = tout ; créateur = uniquement les siennes
 create policy todos_scoped  on public.todos  for all to authenticated
@@ -1399,9 +1425,9 @@ set search_path = public
 as $$
 declare
   v_id     uuid;
-  v_module text := case when public.app_finance_key(p_key) then '__finance_state__' else '__app_state__' end;
+  v_module text := public.app_state_module(p_key);
 begin
-  if v_module = '__finance_state__' and auth.uid() is not null and not public.is_founder() then
+  if public.app_module_fondateurs(v_module) and auth.uid() is not null and not public.is_founder() then
     raise exception 'réservé aux fondateurs' using errcode = '42501';
   end if;
   select id into v_id
@@ -1434,9 +1460,9 @@ as $$
 declare
   v_id     uuid;
   v_all    jsonb;
-  v_module text := case when public.app_finance_key(p_key) then '__finance_state__' else '__app_state__' end;
+  v_module text := public.app_state_module(p_key);
 begin
-  if v_module = '__finance_state__' and auth.uid() is not null and not public.is_founder() then
+  if public.app_module_fondateurs(v_module) and auth.uid() is not null and not public.is_founder() then
     raise exception 'réservé aux fondateurs' using errcode = '42501';
   end if;
   -- Ligne verrouillée jusqu'à la fin : deux écritures conditionnelles passent l'une après
@@ -1494,9 +1520,9 @@ declare
   v_id     uuid;
   v_all    jsonb;
   v_cur    jsonb;
-  v_module text := case when public.app_finance_key(p_key) then '__finance_state__' else '__app_state__' end;
+  v_module text := public.app_state_module(p_key);
 begin
-  if v_module = '__finance_state__' and auth.uid() is not null and not public.is_founder() then
+  if public.app_module_fondateurs(v_module) and auth.uid() is not null and not public.is_founder() then
     raise exception 'réservé aux fondateurs' using errcode = '42501';
   end if;
   select id, coalesce(nullif(a, ''), '{}')::jsonb into v_id, v_all
@@ -1535,9 +1561,9 @@ declare
   v_el     jsonb;
   v_up     jsonb;
   v_ids    text[];
-  v_module text := case when public.app_finance_key(p_key) then '__finance_state__' else '__app_state__' end;
+  v_module text := public.app_state_module(p_key);
 begin
-  if v_module = '__finance_state__' and auth.uid() is not null and not public.is_founder() then
+  if public.app_module_fondateurs(v_module) and auth.uid() is not null and not public.is_founder() then
     raise exception 'réservé aux fondateurs' using errcode = '42501';
   end if;
   select id, coalesce(nullif(a, ''), '{}')::jsonb into v_id, v_all
@@ -1593,12 +1619,25 @@ security definer
 set search_path = public
 as $$
 begin
+  -- Bloc commun + argent + lignes à part (idée 2 du 13/12). Une ligne à part fait foi pour
+  -- sa clé : la clé est retirée du bloc, puis remise depuis sa ligne si elle y est. Le
+  -- coffre compris : cette table est réservée aux fondateurs.
   insert into public.app_state_backups (snapshot)
-    select (coalesce(nullif(a.a, ''), '{}')::jsonb || coalesce(nullif(f.a, ''), '{}')::jsonb)::text
+    select ((coalesce(nullif(a.a, ''), '{}')::jsonb - coalesce(p.cles, '{}'::text[]))
+            || coalesce(nullif(f.a, ''), '{}')::jsonb
+            || coalesce(p.valeurs, '{}'::jsonb))::text
       from (select a from public.module_rows where module = '__app_state__' and a is not null
              order by created_at desc limit 1) a
       left join lateral (select a from public.module_rows where module = '__finance_state__'
-             order by created_at desc limit 1) f on true;
+             order by created_at desc limit 1) f on true
+      left join lateral (
+        select array_agg(l.cle) as cles,
+               jsonb_object_agg(l.cle, l.j -> l.cle) filter (where l.j ? l.cle) as valeurs
+          from (select distinct on (module) substr(module, 15) as cle, coalesce(nullif(a, ''), '{}')::jsonb as j
+                  from public.module_rows
+                 where module = any (select '__app_state__:' || k from unnest(public.app_cles_a_part()) k)
+                 order by module, created_at desc) l
+      ) p on true;
   delete from public.app_state_backups where created_at < now() - interval '30 days';
 end;
 $$;

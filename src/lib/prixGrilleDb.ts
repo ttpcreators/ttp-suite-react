@@ -9,7 +9,7 @@
  *     engagement moyen Instagram).
  */
 import { supabase } from "./supabase";
-import { getAppState } from "./appState";
+import { getAppStateKey } from "./appState";
 import { lireCachet } from "../../supabase/functions/_shared/cachet.ts";
 import { grillePrix, nomCle, reelsSignes, type CollabPrix, type Grille, type PostIg } from "./prixGrille";
 
@@ -91,12 +91,15 @@ export async function chargerRoster(maintenant: number): Promise<ProfilPrix[] | 
 
 /** Scouting (créateurs et sportifs) : derniers relevés d'abonnés et engagement moyen. null = lecture en échec. */
 export async function chargerScouting(): Promise<ProfilPrix[] | null> {
-  const [cp, ap, blob] = await Promise.all([
+  // Suivi du Scouting : clé à part (sa ligne seule), celui des sportifs dans le bloc commun.
+  const suivi = (k: string) => getAppStateKey(k).then((v) => ({ v }), () => null);
+  const [cp, ap, poolT, athT] = await Promise.all([
     supabase.from("creator_pool").select("id,name,handle").order("sort_order"),
     supabase.from("athlete_pool").select("id,name,handle").order("sort_order"),
-    getAppState().catch(() => null),
+    suivi("poolTracking"),
+    suivi("athleteTracking"),
   ]);
-  if (cp.error || !blob) return null;
+  if (cp.error || !poolT || !athT) return null;
   const lot = (rows: PoolRow[], origine: Origine, tracking: Record<string, Track>): ProfilPrix[] =>
     rows
       .filter((r) => tracking[r.id]?.status !== "ecarte")
@@ -109,11 +112,11 @@ export async function chargerScouting(): Promise<ProfilPrix[] | null> {
           abonnes: dernierReleve(t), posts: null, erMoyen: er !== null && er >= 0 ? er : null, vues: null, deals: [], statut: t?.status ?? "observation",
         };
       });
-  const track = (k: string) => ((blob as Record<string, unknown>)[k] as Record<string, Track> | undefined) ?? {};
+  const track = (t: { v: unknown }) => (t.v as Record<string, Track> | undefined) ?? {};
   return [
-    ...lot((cp.data as PoolRow[]) ?? [], "scouting", track("poolTracking")),
+    ...lot((cp.data as PoolRow[]) ?? [], "scouting", track(poolT)),
     // Sportifs : table facultative (lecture ratée = seulement les créateurs).
-    ...(ap.error ? [] : lot((ap.data as PoolRow[]) ?? [], "sportifs", track("athleteTracking"))),
+    ...(ap.error ? [] : lot((ap.data as PoolRow[]) ?? [], "sportifs", track(athT))),
   ];
 }
 

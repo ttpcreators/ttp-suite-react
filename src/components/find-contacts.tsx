@@ -6,7 +6,7 @@ import { MailAvatar } from "@/components/mail-avatar";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { toast } from "@/components/ui/toast";
 import { dbInsert } from "@/lib/db";
-import { mergeAppStateKey, useAppState, type AppState } from "@/lib/appState";
+import { mergeAppStateKey, useAppStateKey } from "@/lib/appState";
 import { feCredits, feEnrich, feSearch, type FePerson } from "@/lib/fullenrich";
 import { cn, initials } from "@/lib/utils";
 
@@ -64,7 +64,7 @@ export function FindContactsDialog({ initialCompany = "", knownEmails, knownPeop
   const [recent, setRecent] = useState<string[]>(readRecent);
   const [tab, setTab] = useState<"results" | "history">("results");
   const [histQ, setHistQ] = useState("");
-  const { data: histData } = useAppState<Record<string, Seen>>((st: AppState) => (st["feHistory"] as Record<string, Seen> | undefined) ?? {});
+  const { data: histData } = useAppStateKey<Record<string, Seen>>("feHistory", (v) => (v as Record<string, Seen> | undefined) ?? {});
   const [histLocal, setHistLocal] = useState<Record<string, Seen>>({});
   const history = useMemo(() => {
     const all = { ...(histData ?? {}), ...histLocal };
