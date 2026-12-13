@@ -22,6 +22,7 @@ import type { AdminTool } from "./admin.ts";
 import { chercherDoublons, citerFiche, planFusion, texteDoublons, type FicheContact } from "../_shared/doublonsContacts.ts";
 import { estUuid } from "../_shared/idCourt.ts";
 import { str } from "../_shared/texteSur.ts";
+import { toutLire } from "../_shared/toutLire.ts";
 
 type Json = Record<string, unknown>;
 const ok = (text: string) => ({ text });
@@ -46,7 +47,8 @@ const doublonsContacts: AdminTool = {
   },
   founder: true,
   run: async (sb, _c, a) => {
-    const { data, error } = await sb.from("contacts").select(COLONNES).limit(20000);
+    // Tout le carnet, page par page : il dépasse 1 000 fiches (plafond d'une requête).
+    const { data, error } = await toutLire((de, fin) => sb.from("contacts").select(COLONNES).order("id").range(de, fin));
     if (error) return fail(`Carnet illisible : ${error.message}`);
     let fiches = (data ?? []) as unknown as FicheContact[];
     const filtre = str(a.marque, 80).toLowerCase();
@@ -54,7 +56,7 @@ const doublonsContacts: AdminTool = {
     // Une fiche reliée à des prospects ou des DM pèse plus lourd pour être gardée (moins de liens à déplacer).
     const liens: Record<string, number> = {};
     for (const t of PAR_ID) {
-      const r = await sb.from(t).select("contact_id").not("contact_id", "is", null).limit(20000);
+      const r = await toutLire<{ contact_id: string | null }>((de, fin) => sb.from(t).select("contact_id").not("contact_id", "is", null).order("contact_id").range(de, fin));
       for (const l of ((r.error ? [] : r.data) ?? []) as { contact_id: string | null }[]) if (l.contact_id) liens[l.contact_id] = (liens[l.contact_id] ?? 0) + 1;
     }
     const limite = typeof a.limite === "number" ? Math.max(1, Math.min(100, Math.round(a.limite))) : 30;

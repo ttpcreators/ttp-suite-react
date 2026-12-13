@@ -188,6 +188,9 @@ async function syncCreator(ctx: Ctx, c: CreatorRow): Promise<Json> {
         username: p.username, followers: p.followers, following: p.following, posts: p.posts,
         er: engagementRate(p.media, p.followers), perWeek: postsPerWeek(last12), lastPost: p.media[0]?.at ?? null,
         history: pushDay(prev.history, p.followers),
+        // Les 25 derniers posts lus (chiffres seulement, sans légende ni image) : engagement
+        // lissé de la grille de prix (page Tarifs, src/lib/prixGrille.ts). Le feed ne garde que 12 posts.
+        recents: p.media.map((m) => ({ at: m.at, likes: m.likes, comments: m.comments })),
       };
       if (mainIsInstagram(c) && p.followers > 0) patch.followers = fmtInt(p.followers);
     }

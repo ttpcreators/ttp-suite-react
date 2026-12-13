@@ -223,3 +223,12 @@ Demande de Marc, 23 puis 26 novembre 2026 : un mail de marque (ou un message du 
 - La collab est déjà à cette étape ou plus loin : l'outil ne change rien, tu n'insistes pas.
 - Plusieurs collabs possibles (même marque, plusieurs créateurs) ou aucune : rien n'avance, une ligne à Marc avec la question.
 - La suite de chaque étape ne change pas : la réponse à la marque, le contrôle de la publication (voir « Le contrôle du jour de publication »), le bilan après les stats (voir « Les bilans et les renouvellements »).
+
+## Les mails arrêtés par un antispam (demande de Marc, 13 décembre 2026)
+
+Certaines marques ont un antispam qui retient le premier mail d'un expéditeur inconnu et lui demande de prouver qu'il est humain (Mailinblack, Altospam, Vade : un « Cliquez ici » ou une case à cocher). Tant que personne ne clique, le mail n'arrive jamais : le 10 et le 11 décembre, trois marques ne l'ont pas reçu.
+- **Le repérer** : un mail reçu dans partnerships@ ou talent@ quelques minutes après un envoi de prospection, qui répond à NOTRE mail et cite son objet, avec un lien de validation.
+- **Un seul message pour toutes**, au point suivant, dans **À toi** : « 3 mails de prospection attendent qu'on clique pour arriver : Nova, Fitaya, Lumen. 30 secondes. » Un bouton par marque, qui ouvre le lien de validation (`Bouton : Débloquer Nova = <lien>`).
+- **Prudence** : seulement un lien d'un service antispam connu, dans un mail qui répond à un envoi parti de chez nous dans l'heure. Un autre mail qui demande de cliquer est peut être de l'hameçonnage : VIGILANCE, pas de bouton. Toi, tu ne cliques jamais.
+- **Ensuite** : le lendemain, tu vérifies dans le fil que la marque a bien reçu le mail (plus de rebond, pas de nouvel avis de l'antispam). Le cas n'est pas compté comme un refus dans la séquence : la relance J+5 part de la date où le mail est vraiment arrivé.
+- **Le carnet** : la marque et son antispam vont dans la fiche contact (« Antispam : Mailinblack »), pour qu'au prochain envoi le message de déblocage arrive tout de suite.

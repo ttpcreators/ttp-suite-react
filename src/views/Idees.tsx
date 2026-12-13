@@ -355,7 +355,7 @@ export function Idees() {
             ? "Impossible de charger les idées."
             : rows.length > 0
               ? "Aucune idée pour ce filtre."
-              : "Aucune idée pour le moment. Ajoute la première 💡"}
+              : "Aucune idée"}
         </div>
       ) : (
         <div className="flex flex-col gap-3">

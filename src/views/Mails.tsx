@@ -14,6 +14,7 @@ import {
 } from "@/lib/mailDrafts";
 import { supabase } from "@/lib/supabase";
 import { markActivity } from "@/lib/mailReadSync";
+import { mailRuns } from "@/lib/mailRuns";
 import { adjustUnread, applyOverride, pruneOverrides, revertAdj, settleAdjs, trashConfirmText, unreadDelta, type Override, type UnreadAdj } from "@/lib/mailOptimistic";
 import { allAddresses } from "@/lib/mailAddresses";
 import { cn, titleCase } from "@/lib/utils";
@@ -533,7 +534,7 @@ function ThreadRow({ t, folder, on, cursor, showBox, draft, creator, creatorPhot
                 )}
                 {t.archived && <span className="shrink-0 rounded bg-muted px-1.5 text-[11px] font-medium leading-[18px] text-muted-foreground">Archivé</span>}
                 {folder === "inbox" && t.direction !== "out" && t.kind && (
-                  <span title="N'attend pas de réponse : hors « À traiter »" className="shrink-0 rounded bg-muted px-1.5 text-[11px] font-medium leading-[18px] text-muted-foreground">{KIND_LABEL[t.kind]}</span>
+                  <span title="N'attend pas de réponse : hors « À traiter »" className="shrink-0 text-[11.5px] leading-[18px] text-faint">{KIND_LABEL[t.kind]} ·</span>
                 )}
                 <span className="min-w-0 truncate text-[12.5px] leading-[18px] text-muted-foreground">
                   {sentBy ? <span className="text-faint">{sentBy} : </span> : t.direction === "out" && folder === "inbox" && <span className="text-faint">Toi : </span>}
@@ -1263,6 +1264,53 @@ export function Mails() {
     toast(r === "old" ? OLD_SERVER_TEXT : `${unread ? "Pas remis non lu" : "Pas marqué lu"} dans Gmail. ${actionErrText(r)}`);
   };
 
+  /** « Tout lire » : marque lus tous les fils non lus affichés (boîte et créateur choisis), 4 à
+   *  la fois. Rien n'est demandé avant : le toast propose « Annuler », qui les remet non lus. */
+  const [allReadBusy, setAllReadBusy] = useState(false);
+  const runRead = async (targets: Target[], unread: boolean): Promise<Target[]> => {
+    const queue = [...targets];
+    const ok: Target[] = [];
+    const work = async () => {
+      for (let t = queue.shift(); t; t = queue.shift()) {
+        const c = begin(t, { unread });
+        const r = await callAction(t, unread ? "unread" : "read");
+        if (r === "ok") {
+          const key = keyOf(t);
+          patchThreads((x) => (keyOf(x) === key ? { ...x, unread } : x));
+          settle(c);
+          ok.push(t);
+        } else rollback(c);
+      }
+    };
+    await Promise.all([work(), work(), work(), work()]);
+    if (ok.length) {
+      invalidateMailUnread();
+      void markActivity(ok.map((t) => t.threadId), !unread);
+    }
+    return ok;
+  };
+  const markAllRead = async () => {
+    const seen = new Set<string>();
+    const targets: Target[] = [];
+    for (const t of [...boxAll, ...extraEff.filter((x) => (box === "all" || x.box === box) && (!creatorKey || rowCreators(x).includes(creatorKey)))]) {
+      const k = keyOf(t);
+      if (!t.unread || seen.has(k)) continue;
+      seen.add(k);
+      targets.push({ threadId: t.threadId, box: t.box, subject: t.subject });
+    }
+    if (!targets.length) return;
+    setAllReadBusy(true);
+    const ok = await runRead(targets, false);
+    setAllReadBusy(false);
+    if (!ok.length) return void toast("Pas marqué lu dans Gmail, réessaie", { variant: "error" });
+    const n = ok.length;
+    toast(n < targets.length ? `${n} sur ${targets.length} marqués lus` : `${n} mail${n > 1 ? "s" : ""} marqué${n > 1 ? "s" : ""} lu${n > 1 ? "s" : ""}`, {
+      variant: "success",
+      duration: 6000,
+      action: { label: "Annuler", onClick: () => void runRead(ok, true) },
+    });
+  };
+
   const openThread = (m: OpenRef) => {
     const contact = (m.contact ?? selected?.email ?? "").toLowerCase();
     const t: OpenThread = { contact, name: m.name ?? selected?.person ?? "", subject: m.subject, threadId: m.threadId, box: m.box };
@@ -1381,6 +1429,12 @@ export function Mails() {
     }
   };
   const inboxQ = inboxQuery.trim().toLowerCase();
+  // Mails en série (notifications d'affilée du même expéditeur, même jour) : une ligne, le reste replié.
+  const [openRuns, setOpenRuns] = useState<Set<string>>(() => new Set());
+  const runs = useMemo(
+    () => mailRuns(boxThreads, (t) => (folder === "inbox" && t.direction !== "out" && t.kind ? `${(t.email || t.name).toLowerCase()}|${dayGroup(t.ts)}` : null)),
+    [boxThreads, folder],
+  );
   const localMatches = useMemo(
     () => (inboxQ ? boxThreads.filter((t) => `${t.name} ${t.email} ${t.subject} ${decodeEntities(t.snippet)}`.toLowerCase().includes(inboxQ)) : boxThreads),
     [boxThreads, inboxQ],
@@ -2226,7 +2280,7 @@ export function Mails() {
                 title={`Mails de ${titleCase(l.creator)}${n ? ` (${n} non lu${n > 1 ? "s" : ""})` : ""}`}
                 className={cn("relative grid h-9 w-9 shrink-0 place-items-center rounded-xl transition-colors", on ? "bg-muted ring-1 ring-border" : "hover:bg-rowhover")}
               >
-                <span className={cn("grid size-6 place-items-center rounded-md text-[10.5px] font-bold text-black/75", creatorTone(l.creator))}>
+                <span className={cn("grid size-6 place-items-center rounded-md text-[10.5px] font-semibold text-black/75", creatorTone(l.creator))}>
                   {titleCase(l.creator).charAt(0)}
                 </span>
                 {n > 0 && <span aria-hidden className="absolute right-1 top-1 size-2 rounded-full bg-foreground ring-2 ring-surface" />}
@@ -2350,6 +2404,7 @@ export function Mails() {
     );
   };
 
+  const hasUnreadShown = boxAll.some((t) => t.unread);
   const inboxCol = (
     <section className={cn(listCls, readerOpen && "max-lg:hidden")} aria-label={folder === "sent" ? "Envoyés" : "Boîte de réception"}>
       <div className="shrink-0 px-3 pb-2.5 pt-2 sm:px-4 lg:border-b lg:border-border lg:pt-3">
@@ -2357,6 +2412,7 @@ export function Mails() {
           <h2 className="min-w-0 flex-1 truncate pl-1 text-[17px] font-semibold text-foreground max-lg:hidden">{folder === "sent" ? "Envoyés" : "Réception"}</h2>
           {boxSelect}
           <span className="flex-1 lg:hidden" />
+          {folder === "inbox" && <ToolButton icon={MailOpen} label="Tout lire" spin={allReadBusy} disabled={allReadBusy || !hasUnreadShown} onClick={() => void markAllRead()} className="h-8 w-8" />}
           <ToolButton icon={RefreshCw} label="Actualiser" spin={busyNow} disabled={busyNow} onClick={() => void refreshList(folder)} className="h-8 w-8" />
           <ToolButton icon={Keyboard} label="Raccourcis clavier" shortcut="?" tipSide="bottom-end" onClick={() => setHelpOpen((v) => !v)} className="h-8 w-8 max-lg:hidden" />
         </div>
@@ -2458,10 +2514,30 @@ export function Mails() {
             <ul className={mailCardListCls}>
               {inboxQ
                 ? localMatches.map(rowFor)
-                : localMatches.map((t, i) => {
+                : runs.map((run, i) => {
+                    const t = run.head;
                     const g = dayGroup(t.ts);
-                    const head = i === 0 || dayGroup(localMatches[i - 1].ts) !== g;
-                    return head ? [<li key={`g:${g}:${i}`} className="sticky top-0 z-[3] border-b border-border/70 bg-panel/95 px-4 pb-1.5 pt-3 text-[12px] font-medium text-muted-foreground backdrop-blur-sm">{g}</li>, rowFor(t)] : rowFor(t);
+                    const head = i === 0 || dayGroup(runs[i - 1].head.ts) !== g;
+                    const k = keyOf(t);
+                    const open = openRuns.has(k);
+                    const nodes = [rowFor(t)];
+                    if (run.rest.length) {
+                      if (open) nodes.push(...run.rest.map(rowFor));
+                      nodes.push(
+                        <li key={`run:${k}`}>
+                          <button
+                            type="button"
+                            onClick={() => setOpenRuns((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; })}
+                            aria-expanded={open}
+                            className="flex w-full items-center gap-1.5 py-2 pl-[3.75rem] pr-4 text-left text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+                          >
+                            <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} />
+                            {open ? "Replier" : `${run.rest.length} autre${run.rest.length > 1 ? "s" : ""} de ${t.name || t.email}`}
+                          </button>
+                        </li>,
+                      );
+                    }
+                    return head ? [<li key={`g:${g}:${i}`} className="sticky top-0 z-[3] border-b border-border/70 bg-panel/95 px-4 pb-1.5 pt-3 text-[12px] font-medium text-muted-foreground backdrop-blur-sm">{g}</li>, ...nodes] : nodes;
                   })}
             </ul>
             {inboxQ && searchLive && search && !search.off && (

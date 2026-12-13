@@ -565,7 +565,7 @@ body {
   /* Grand titre iOS (34 pt) en tête de chaque page. */
   .ios-ui .page-title {
     font-size: 26px;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: -0.025em;
     line-height: 1.1;
   }

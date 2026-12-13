@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import { saveAppStateKey, type AppState } from "@/lib/appState";
+import { cachedAppStateValue, saveAppStateKeyIf, type AppState } from "@/lib/appState";
 
 /*
  * Envoi de mails depuis l'app (page Mails, composeur, transfert) :
@@ -50,13 +50,18 @@ export function subscribeMailSettings(fn: (v: MailSettings) => void) {
     settingsListeners.delete(fn);
   };
 }
-export async function saveMailSettings(v: MailSettings): Promise<boolean> {
-  const ok = await saveAppStateKey("mailSettings", v);
-  if (ok) {
+/**
+ * Enregistre les réglages des mails, seulement si la base a encore ceux que ce poste
+ * connaît : changés ailleurs entre-temps, rien n'est écrit (« conflit », rechargés, une
+ * ligne prévient).
+ */
+export async function saveMailSettings(v: MailSettings): Promise<"ok" | "conflit" | "erreur"> {
+  const r = await saveAppStateKeyIf("mailSettings", v, cachedAppStateValue("mailSettings"));
+  if (r === "ok") {
     savedLocal = v;
     for (const l of settingsListeners) l(v);
-  }
-  return ok;
+  } else if (r === "conflit") savedLocal = null;
+  return r;
 }
 
 const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c] ?? c);
@@ -175,7 +180,8 @@ export async function sendGmail(p: SendParams, track?: { label: string; draftKey
   } catch {
     res = { error: "reseau" };
   }
-  if (res.ok) forgetFailedLike(p);
+  // « deja_envoye » : le même mail vient de partir (gmail-send), rien à réessayer.
+  if (res.ok || res.error === "deja_envoye") forgetFailedLike(p);
   else if (track) recordFailedSend(track.label, p, res.error, track.draftKey);
   return res;
 }
@@ -190,6 +196,7 @@ export function sendErrorText(code?: string, detail?: string): string {
   if (code === "pieces_trop_lourdes") return `Pièces jointes trop lourdes (${ATTACH_MAX_LABEL} au total).`;
   if (code === "original_introuvable") return "Mail d'origine introuvable pour le transfert.";
   if (code === "limite_gmail") return "Gmail limite les demandes, réessaie dans une minute.";
+  if (code === "deja_envoye") return "Ce mail vient déjà de partir à cette adresse : rien n'est reparti.";
   if (code === "reseau") return "Envoi non confirmé (connexion) : vérifie dans Envoyés avant de renvoyer.";
   if (code === "pieces_perdues") return "Pièces jointes perdues au rechargement : renvoie ce mail depuis « Nouveau mail ».";
   return "Envoi échoué, réessaie";

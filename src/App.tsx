@@ -15,7 +15,6 @@ import { openCommandPalette } from "@/lib/commandPalette";
 import { RestrictedViewsContext } from "@/lib/restrictedViews";
 import { Toaster, toast } from "@/components/ui/toast";
 import { ConfirmHost } from "@/components/ui/action-menu";
-import { consumeIgReturn, RAISON_AGENCE } from "@/lib/instagram";
 import { UndoSendBar } from "@/components/ui/undo-send";
 import { FactureRelanceHost } from "@/components/facture-relance";
 import { Notifications } from "@/components/ui/notifications";
@@ -24,7 +23,7 @@ import { useNavBadges } from "@/lib/useNavBadges";
 import { useActivityEvents } from "@/lib/useActivityEvents";
 import { markNavSeen } from "@/lib/navSeen";
 import { creatorNameById, useCreators } from "@/lib/useCreators";
-import { useAppState, saveAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
+import { useAppState, saveAppStateKeyIf, updateAppStateKey, type AppState } from "@/lib/appState";
 import { DEFAULT_HIDDEN_PAGES, HIDDEN_PAGES_EVENT, hiddenPagesOf } from "@/lib/hiddenPages";
 import { maybeAutoRun } from "@/lib/diagnostics";
 import { applyTheme, getThemeChoice, resolveTheme, setThemeChoice, type ResolvedTheme, type ThemeChoice } from "@/lib/accent";
@@ -32,7 +31,6 @@ import { Sidebar } from "@/components/Sidebar";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { PageFrame } from "@/components/ui/page-header";
 import { VIEW_HINTS } from "@/lib/viewHints";
-import { Login } from "@/components/Login";
 import { PasswordRecoveryScreen } from "@/components/password-form";
 import { retourDuLien } from "@/lib/passwordRecovery";
 import { couperMesConnexionsClaude } from "@/lib/mesConnexionsClaudeDb";
@@ -73,6 +71,8 @@ const RETOUR_LIEN = typeof window !== "undefined" ? retourDuLien(window.location
 
 // Vues chargées à la demande (code-splitting → démarrage plus léger, mobile compris).
 const RosterTabs = lazy(lazyImport(() => import("@/views/RosterTabs").then((m) => ({ default: m.RosterTabs }))));
+// Écran de connexion : chargé seulement sans session (un compte déjà connecté ne le télécharge plus).
+const Login = lazy(lazyImport(() => import("@/components/Login").then((m) => ({ default: m.Login }))));
 const Aujourdhui = lazy(lazyImport(() => import("@/views/Aujourdhui").then((m) => ({ default: m.Aujourdhui }))));
 const Stats = lazy(lazyImport(() => import("@/views/Stats").then((m) => ({ default: m.Stats }))));
 const Facturation = lazy(lazyImport(() => import("@/views/Facturation").then((m) => ({ default: m.Facturation }))));
@@ -407,27 +407,34 @@ export default function App() {
   const [localPins, setLocalPins] = useState<ViewId[] | null>(null);
   const pinned = localPins ?? pinnedData ?? [];
   // Ordre de la section Favoris (glisser-déposer), partagé comme les favoris.
-  const { data: favOrderData } = useAppState<string[]>((s: AppState) => (s["favoritesOrder"] as string[]) ?? []);
+  // Valeur brute (null : jamais rangé) : l'ordre n'est écrit que si la base a encore celui affiché.
+  const { data: favOrderData } = useAppState<string[] | null>((s: AppState) => (s["favoritesOrder"] as string[] | undefined) ?? null);
   const [localFavOrder, setLocalFavOrder] = useState<string[] | null>(null);
   const favOrder = localFavOrder ?? favOrderData ?? [];
   const saveFavOrder = async (ids: string[]) => {
-    const before = favOrder;
+    const shown = favOrder;
+    const before = localFavOrder ?? favOrderData;
     setLocalFavOrder(ids);
-    if (!(await saveAppStateKey("favoritesOrder", ids))) {
-      setLocalFavOrder(before);
+    const r = await saveAppStateKeyIf("favoritesOrder", ids, before);
+    if (r === "conflit") setLocalFavOrder(null); // l'ordre à jour s'affiche
+    else if (r === "erreur") {
+      setLocalFavOrder(shown);
       toast("Ordre non enregistré, réessaie");
     }
   };
   const togglePin = async (id: ViewId) => {
-    invalidateAppState();
-    const fresh = ((await getAppState())["pinnedPages"] as ViewId[]) ?? [];
-    if (!fresh.includes(id) && fresh.length >= MAX_PINS) {
-      toast(`${MAX_PINS} favoris au plus : retire d'abord une étoile`);
-      return;
-    }
-    const next = fresh.includes(id) ? fresh.filter((x) => x !== id) : [...fresh, id];
-    setLocalPins(next);
-    if (!(await saveAppStateKey("pinnedPages", next))) setLocalPins(fresh);
+    // Valeur CIBLE (ce que montre l'étoile), appliquée sur la liste À JOUR et réappliquée
+    // si un autre poste a écrit entre-temps : son favori reste.
+    const target = !pinned.includes(id);
+    const r = await updateAppStateKey<ViewId[]>("pinnedPages", (cur) => {
+      const fresh = (cur as ViewId[] | undefined) ?? [];
+      if (!target) return fresh.filter((x) => x !== id);
+      if (fresh.includes(id)) return fresh;
+      return fresh.length >= MAX_PINS ? undefined : [...fresh, id];
+    });
+    if (r.etat === "ok") setLocalPins(r.valeur);
+    else if (r.etat === "annule") toast(`${MAX_PINS} favoris au plus : retire d'abord une étoile`);
+    else if (r.etat === "erreur") toast("Favori non enregistré, réessaie");
   };
   // Pages rangées (Paramètres → « Pages affichées ») : hors du menu, de la recherche et des
   // raccourcis, mais toujours ouvrables. Paramètres prévient tout de suite par un événement.
@@ -485,9 +492,17 @@ export default function App() {
   // (bandeau « Réessayer » avec la raison), il ne faut pas le lui prendre ici.
   const igRetourAgence = profile?.role === "agency";
   useEffect(() => {
-    if (!igRetourAgence) return;
-    const back = consumeIgReturn();
-    if (back) toast(back.statut === "connected" ? "Instagram connecté ✓ Ses stats arrivent toutes seules" : `Instagram non connecté : ${RAISON_AGENCE[back.raison]} (détail sur sa fiche)`);
+    // Le code Instagram ne se télécharge que pour un vrai retour (« ?instagram=… » dans l'adresse).
+    if (!igRetourAgence || !new URLSearchParams(window.location.search).has("instagram")) return;
+    let alive = true;
+    void import("@/lib/instagram").then(({ consumeIgReturn, RAISON_AGENCE }) => {
+      if (!alive) return;
+      const back = consumeIgReturn();
+      if (back) toast(back.statut === "connected" ? "Instagram connecté ✓ Ses stats arrivent toutes seules" : `Instagram non connecté : ${RAISON_AGENCE[back.raison]} (détail sur sa fiche)`);
+    });
+    return () => {
+      alive = false;
+    };
   }, [igRetourAgence]);
 
   // Mémorise la page courante pour la rouvrir au prochain refresh.
@@ -1157,7 +1172,18 @@ export default function App() {
       </div>
     );
   }
-  if (!session && !offlineUid) return <Login lienPerime={RETOUR_LIEN === "expired"} />;
+  if (!session && !offlineUid)
+    return (
+      <Suspense
+        fallback={
+          <div className="grid min-h-screen place-items-center bg-background">
+            <Loader variant="dot-matrix" size={26} className="text-muted-foreground" />
+          </div>
+        }
+      >
+        <Login lienPerime={RETOUR_LIEN === "expired"} />
+      </Suspense>
+    );
   // Session revenue sur une app ouverte en lecture : la coque reste affichée pendant la
   // vérification (un code demandé remplace bien la coque, plus bas).
   if (session && codeDemande === undefined && !profileFromCopy) {

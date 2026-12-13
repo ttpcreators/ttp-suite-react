@@ -41,8 +41,9 @@ import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { pieceAutorisee } from "./spark.mjs";
+import { lirePontLog } from "./whatsapp.mjs";
 import { oublierRepriseSi, repriseDue } from "./passage.mjs";
-import { sansRemplissage, separerNotes, tonAReprendre } from "./texte.mjs";
+import { sansCuisine, sansRemplissage, separerNotes, tonAReprendre } from "./texte.mjs";
 
 const LIMIT = 4000; // Telegram plafonne à 4096 caractères par message.
 
@@ -127,7 +128,7 @@ export const escapeHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, 
 /** Un lien seul sur sa ligne (« Ouvrir dans Spark : https://… ») : devient un bouton. */
 const LIGNE_LIEN = /^\s*(Ouvrir dans [^:\n]{2,30}) : (https?:\/\/\S+)\s*$/;
 /** Rubriques mises en gras toutes seules en début de ligne. */
-const RUBRIQUE = /^(VIGILANCE|URGENT|ARGENT|À VALIDER|DANS L'APP|À VÉRIFIER|COUP D'AVANCE)\b/;
+const RUBRIQUE = /^(VIGILANCE|URGENT|ARGENT|À VALIDER|DANS L'APP|À VÉRIFIER|COUP D'AVANCE|TECHNIQUE|CÔTÉ GIANNI|POUR INFO)\b/;
 /** « Détail : » seul sur sa ligne : la suite du message se replie. */
 const DETAIL = /^\s*\**\s*détails?\s*\**\s*:?\s*\**\s*$/i;
 /** callback_data de Telegram : 64 octets au plus. */
@@ -307,7 +308,7 @@ export const COMMANDES_DE_BASE = [
   "/point = Où j'en suis : tâches, mails, WhatsApp, argent",
   "/taches = Mes tâches du jour et en retard",
   "/mails = Les mails qui attendent ma réponse, toutes les boîtes",
-  "/whatsapp = Qui attend ma réponse sur WhatsApp",
+  "/whatsapp = Réponds à tous ceux qui attendent ma réponse sur WhatsApp : une réponse prête par personne",
   "/relances = Ce qu'il faut relancer : marques, créateurs, factures",
   "/publications = Les publications de la semaine et celles en retard",
   "/argent = Factures en retard, paiements reçus, reversements à faire",
@@ -394,10 +395,18 @@ export function messagesFor(name, content, { waEnvoi = null, lot = null } = {}) 
       // Une personne avec son numéro : le bouton ouvre SA discussion avec le texte déjà écrit, Marc
       // n'a qu'à toucher Envoyer (demande de Marc, 5 décembre 2026). Un groupe n'a pas de lien
       // possible : le pont l'envoie d'un toucher. Texte trop long pour le lien : le pont aussi.
-      const ouvreAvecTexte = bouton.some((b) => /[?&]text=/.test(String(b.url ?? "")));
-      const envoyerWa = ouvreAvecTexte || !waEnvoi
+      // Le bouton ouvre toujours WhatsApp (demande de Marc, 10 décembre 2026 : « Envoyer sur WhatsApp »
+      // qui partait par le pont sans rien ouvrir le perdait). Sans numéro (un groupe), WhatsApp s'ouvre
+      // avec le texte déjà écrit et Marc choisit la discussion. Le pont ne sert plus qu'au texte trop
+      // long pour un lien et sans numéro, et à « Tout envoyer ».
+      const partage = `https://wa.me/?text=${encodeURIComponent(body)}`;
+      const envoyerWa = bouton.length
         ? bouton.map((b) => ({ ...b, text: "Envoyer depuis WhatsApp" }))
-        : [{ text: "Envoyer sur WhatsApp", callback_data: court(`oui whatsapp ${waEnvoi}`) }];
+        : partage.length <= 2000
+          ? [{ text: "Envoyer depuis WhatsApp", url: partage }]
+          : waEnvoi
+            ? [{ text: "Envoyer sur WhatsApp", callback_data: court(`oui whatsapp ${waEnvoi}`) }]
+            : [];
       // Modifier, seul sur une deuxième ligne (histoire 1 de la validation fluide, 5 décembre 2026),
       // et « Tout envoyer (N) » sous le dernier texte d'un lot que le pont peut envoyer.
       const boutons = name.endsWith("-whatsapp.txt")
@@ -414,7 +423,7 @@ export function messagesFor(name, content, { waEnvoi = null, lot = null } = {}) 
   // Le reste (résumé, alerte) : mise en forme légère quand il tient en un message, sinon texte simple.
   // Sans les lignes de remplissage (« Bien reçu ! », « N'hésite pas… »).
   if (text.length < LIMIT - 300) {
-    const { liens, actions, texte } = extraireLiens(sansRemplissage(text));
+    const { liens, actions, texte } = extraireLiens(sansCuisine(sansRemplissage(text)));
     return [{ text: enHtml(texte), html: true, plain: text, ...clavier(boutonsLiens(liens), actions) }];
   }
   return chunks(text).map((t) => ({ text: t, md: false }));
@@ -473,12 +482,16 @@ export const cleSujet = (s) =>
  * réponse à ce qu'il vient d'écrire, une VIGILANCE ou un URGENT, un rappel, la liste à valider de
  * 17 h, et le premier message d'un point. Le reste arrive en silence.
  */
+/** Les messages à part (13 décembre 2026) : une panne d'outil, ce qui concerne Gianni. */
+const A_PART = /-(technique|gianni)\.txt$/;
+
 export function doitSonner({ texte = "", nom = "", mode = "", premier = false, sonner = {} }) {
   if (/\b(VIGILANCE|URGENT)\b|🔴/.test(texte)) return true;
   if (mode === "la réponse à Marc") return true;
   // Réglages d'Alfred dans l'app (page Agents) : Marc peut couper la sonnerie de la liste ou des points.
   if (/-valider\.txt$/.test(nom)) return sonner.valider !== false;
-  if (premier && /^le point du (matin|soir)$/.test(mode)) return sonner.points !== false;
+  // Un message à part (panne d'outil, côté Gianni) ne prend jamais la sonnerie du début d'un point.
+  if (premier && !A_PART.test(nom) && /^le point du (matin|soir)$/.test(mode)) return sonner.points !== false;
   return false;
 }
 
@@ -496,6 +509,25 @@ export const COMMANDES_AJOUTEES = [
   "/createurs = Mes créateurs, une ligne chacun avec son raccourci",
   "/maj = Mets-toi à jour maintenant (sans attendre 4 h)",
 ];
+/**
+ * Commandes dont le texte de base a changé (« /whatsapp » prépare les réponses, demande de Marc du
+ * 10 décembre 2026) : la ligne de etat/commandes.txt est remplacée seulement si elle a encore
+ * l'ancien texte de base. Une commande que Marc a personnalisée ne bouge pas.
+ */
+export const COMMANDES_CHANGEES = [
+  { ancien: "/whatsapp = Qui attend ma réponse sur WhatsApp", nouveau: "/whatsapp = Réponds à tous ceux qui attendent ma réponse sur WhatsApp : une réponse prête par personne" },
+];
+export function changerCommandes(texte) {
+  let out = String(texte ?? "");
+  const changees = [];
+  for (const { ancien, nouveau } of COMMANDES_CHANGEES) {
+    const ligne = new RegExp(`^${ancien.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "m");
+    if (!ligne.test(out)) continue;
+    out = out.replace(ligne, nouveau);
+    changees.push(nouveau.split(" ")[0]);
+  }
+  return { texte: out, changees };
+}
 /** « /maj » (ou « mets-toi à jour ») : la mise à jour tout de suite, sans réveiller Claude (demande de Marc, 1er décembre 2026). */
 export const demandeMaj = (texte) => /^\s*(\/maj(@\w+)?|\/miseajour|mets[- ]toi [àa] jour)\s*[.!]?\s*$/i.test(String(texte ?? ""));
 export function ajouterCommandes(texte, deja) {
@@ -709,6 +741,107 @@ export function consignesModifierWa(here, { id = null, qui = "" } = {}, consigne
 /** Histoire 2 : la consigne d'un Modifier (mail ou WhatsApp) peut devenir une leçon, confirmée par Marc. */
 export const PHRASE_LECON = "Si la consigne vaut au-delà de ce texte, propose la leçon (voir « Apprendre de ses corrections »).";
 
+/**
+ * Une seule file de validation (idée 9 des 20 idées du 13 décembre 2026). Un texte WhatsApp relié à
+ * sa proposition de l'app (« 07-p1a2b3c4d-whatsapp.txt » : les 8 premiers caractères de l'id que
+ * donne a_valider) est suivi dans etat/whatsapp-propositions/<ref>.json. Au pouls, l'iMac donne à
+ * l'app ce que Marc en a fait ici (J'ai envoyé, parti par le pont, Modifier) et demande où en sont
+ * les autres : validé, écarté ou remis à plus tard dans l'app, le message perd ses boutons et le
+ * texte ne peut plus partir par le pont. Sans référence, rien ne change.
+ */
+export const SUIVI_WA = "etat/whatsapp-propositions";
+const SUIVI_WA_JOURS = 8;
+export const refProposition = (name) => /-p([0-9a-f]{8})-whatsapp\.txt$/.exec(String(name ?? ""))?.[1] ?? null;
+
+/** Écrit d'un bloc (fichier caché puis renommé) : l'écoute ne lit jamais un suivi à moitié écrit, qu'elle oublierait. */
+function ecrireSuiviWa(here, ref, contenu) {
+  mkdirSync(join(here, SUIVI_WA), { recursive: true });
+  const tmp = join(here, SUIVI_WA, `.${ref}.${process.pid}.tmp`);
+  writeFileSync(tmp, JSON.stringify(contenu));
+  renameSync(tmp, join(here, SUIVI_WA, `${ref}.json`));
+}
+
+export function noterSuiviWa(here, ref, { chat, message, wa = null }, maintenant = Date.now()) {
+  if (!/^[0-9a-f]{8}$/.test(String(ref ?? "")) || !chat || !message) return;
+  ecrireSuiviWa(here, ref, { chat: String(chat), message: Number(message), wa, at: maintenant });
+}
+
+/** Les textes suivis ; un suivi de plus de 8 jours (le pont refuse un texte de plus de 7 jours) ou illisible est oublié. */
+export function lireSuivisWa(here, maintenant = Date.now()) {
+  const dir = join(here, SUIVI_WA);
+  if (!existsSync(dir)) return [];
+  const out = [];
+  for (const f of readdirSync(dir)) {
+    if (!/^[0-9a-f]{8}\.json$/.test(f)) continue;
+    try {
+      const e = JSON.parse(readFileSync(join(dir, f), "utf8"));
+      if (!(maintenant - Number(e.at ?? 0) <= SUIVI_WA_JOURS * 86_400_000)) throw new Error("vieux");
+      out.push({ ...e, ref: f.slice(0, 8) });
+    } catch {
+      rmSync(join(dir, f), { force: true });
+    }
+  }
+  return out;
+}
+
+/** Ce que Marc a fait ici d'un texte suivi (« envoye », ou « ecarte » après Modifier) : remis à l'app au pouls suivant. */
+export function marquerFaitWa(here, { chat, message }, fait) {
+  for (const e of lireSuivisWa(here)) {
+    if (String(e.chat) !== String(chat) || Number(e.message) !== Number(message) || e.fait) continue;
+    const { ref, ...garde } = e;
+    ecrireSuiviWa(here, ref, { ...garde, fait });
+    return ref;
+  }
+  return null;
+}
+
+/** Le corps « whatsapp » du pouls : les faits (Marc ici, ou le pont qui l'a envoyé) et les textes à suivre. */
+export function suiviPourPouls(entrees, envoyeParPont = () => false) {
+  const faits = [];
+  const suivis = [];
+  for (const e of entrees ?? []) {
+    if (e.fait === "envoye" || e.fait === "ecarte") faits.push({ ref: e.ref, statut: e.fait });
+    else if (e.wa && envoyeParPont(e.wa)) faits.push({ ref: e.ref, statut: "envoye" });
+    else suivis.push(e.ref);
+  }
+  return { faits: faits.slice(0, 50), suivis: suivis.slice(0, 200) };
+}
+
+/** Le bouton qui remplace les autres quand la file de l'app dit que le texte est traité (app, ou Alfred lui même). */
+const TRAITE_DANS_APP = { envoye: "✅ Envoyé", modifie_envoye: "✅ Envoyé", ecarte: "❌ Écarté", reporte: "⏰ Remis à plus tard" };
+
+/**
+ * La réponse du pouls : un fait pris par l'app est oublié ; un texte traité dans l'app perd ses
+ * boutons et son envoi par le pont ; un texte que l'app ne connaît plus est oublié sans rien toucher.
+ */
+export function apresPoulsWa(entrees, reponse) {
+  const pris = new Set(Array.isArray(reponse?.faits_ok) ? reponse.faits_ok : []);
+  const etats = reponse?.etats && typeof reponse.etats === "object" ? reponse.etats : {};
+  const oublier = [];
+  const editions = [];
+  for (const e of entrees ?? []) {
+    if (pris.has(e.ref) || etats[e.ref] === "absente") oublier.push(e.ref);
+    else if (!e.fait && TRAITE_DANS_APP[etats[e.ref]]) {
+      oublier.push(e.ref);
+      editions.push({ chat: e.chat, message: e.message, wa: e.wa ?? null, texte: TRAITE_DANS_APP[etats[e.ref]] });
+    }
+  }
+  return { oublier, editions };
+}
+
+/** Applique la réponse du pouls : le texte ne peut plus partir par le pont AVANT que ses boutons changent. */
+async function appliquerSuiviWa(token, here, entrees, reponse) {
+  const { oublier, editions } = apresPoulsWa(entrees, reponse);
+  for (const ed of editions) {
+    if (ed.wa && /^[a-z0-9]{6,12}$/.test(ed.wa)) {
+      rmSync(join(here, "etat/whatsapp-a-envoyer", `${ed.wa}.txt`), { force: true });
+      rmSync(join(here, "etat/whatsapp-oui", ed.wa), { force: true });
+    }
+    await api(token, "editMessageReplyMarkup", { chat_id: ed.chat, message_id: ed.message, reply_markup: { inline_keyboard: clavierPourChat([[{ text: ed.texte, callback_data: "deja-envoye" }]], ed.chat) } }).catch(() => {});
+  }
+  for (const ref of oublier) rmSync(join(here, SUIVI_WA, `${ref}.json`), { force: true });
+}
+
 /** La réponse de Marc à « Ta correction pour le mail … ? » (Modifier sous un mail) : le destinataire, ou null. */
 export function lireCorrectionMail(cite) {
   return /^Ta correction pour le mail (.+?) \? Réponds à ce message/.exec(String(cite ?? "").replace(/\s+/g, " ").trim())?.[1] ?? null;
@@ -914,6 +1047,19 @@ export function frameTimes(duration) {
  *   - [ ] 2026-11-12 15:00 · Appeler Lorna (Seoni) pour le contrat
  * Ceux dont l'heure est passée partent à Marc et passent en « - [x] ». Heure de Paris.
  */
+/**
+ * La veille du pont WhatsApp (demande de Marc, 13 décembre 2026 : délié deux fois en deux jours,
+ * vu seulement au point suivant). À chaque passage horaire : une alerte au moment où il se délie,
+ * une seule fois, puis une ligne quand il revient. Renvoie { texte, sonner } ou null.
+ */
+export function alertePont(etat, avant) {
+  if (etat === "deconnecte" && avant !== "deconnecte") {
+    return { texte: "VIGILANCE : WhatsApp a délié l'iMac. Plus rien ne part par WhatsApp tant que le QR code n'est pas refait devant l'iMac (zsh installer-whatsapp.sh --qr).", sonner: true };
+  }
+  if (etat === "connecte" && avant === "deconnecte") return { texte: "WhatsApp est rebranché sur l'iMac : les envois repartent.", sonner: false };
+  return null;
+}
+
 export function dueReminders(text, now = new Date()) {
   const paris = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
     .format(now).replace(" ", "T");
@@ -1429,8 +1575,44 @@ export function passageMuet(texte) {
 /** Dans un passage muet : la réponse d'Alfred est retenue, sauf une vraie alerte (VIGILANCE, URGENT) et les textes à envoyer ou à copier. */
 export function retenuEnSilence(name, contenu) {
   if (!name.endsWith(".txt") || /-(whatsapp|copier|mail|carte|epingle)\.txt$/.test(name)) return false;
-  const premiere = String(contenu ?? "").replace(/\*/g, "").trim().split("\n")[0] ?? "";
+  const premiere = extraireSujet(contenu).texte.replace(/\*/g, "").trim().split("\n")[0] ?? "";
   return !/^\s*(VIGILANCE|URGENT)\b/i.test(premiere);
+}
+
+/**
+ * Les trois niveaux d'alerte (demande de Marc, 13 décembre 2026) : VIGILANCE et URGENT sonnent,
+ * « à voir aujourd'hui » arrive en silence, et un message qui commence par POUR INFO attend le
+ * point du soir : il est mis de côté dans etat/pour-info.md, qu'alfred.sh donne au point du soir.
+ * Seulement quand un point du soir reste à venir aujourd'hui (ALFRED_SOIR_A_VENIR, posé par
+ * alfred.sh : du lundi au vendredi, hors vacances, avant l'heure du point) et quand Marc n'a pas
+ * écrit dans ce passage. Jamais dans un point, le bilan du soir ou une réponse à Marc, ni pour un
+ * message qui porte une alerte. Sinon le message part tout de suite, en silence : rien ne se perd.
+ */
+const JAMAIS_GARDE = ["la réponse à Marc", "le point du matin", "le point du soir", "le bilan du soir", "la préparation des rendez-vous"];
+export function gardePourLeSoir(name, contenu, { mode = "", soirAVenir = false, marcAEcrit = false } = {}) {
+  if (!soirAVenir || marcAEcrit || JAMAIS_GARDE.includes(mode)) return false;
+  if (!name.endsWith(".txt") || /-(whatsapp|copier|mail|carte|epingle|valider)\.txt$/.test(name)) return false;
+  const texte = String(contenu ?? "");
+  if (/\b(VIGILANCE|URGENT)\b|🔴/.test(texte)) return false;
+  // Un bouton attend un geste de Marc : ce n'est pas du « pour info ».
+  if (/^\s*Bouton\s*:/m.test(texte)) return false;
+  const premiere = extraireSujet(texte).texte.replace(/\*/g, "").trim().split("\n")[0] ?? "";
+  return /^\s*POUR INFO\b/.test(premiere);
+}
+
+/**
+ * Un point du soir reste à venir aujourd'hui (ALFRED_SOIR_A_VENIR, posé par alfred.sh au début du
+ * passage) et son heure (ALFRED_H_SOIR) n'est pas encore passée au moment d'envoyer : un passage qui
+ * finit après le début du point du soir envoie ses POUR INFO au lieu de les garder un jour de plus.
+ */
+export function soirEncoreAVenir(env = process.env, maintenant = new Date()) {
+  return env.ALFRED_SOIR_A_VENIR === "1" && maintenant.getHours() < Number(env.ALFRED_H_SOIR || 24);
+}
+
+/** Marc a vraiment écrit dans ce passage (pas seulement touché « J'ai envoyé » ou « Ne pas répondre »). */
+export function marcAVraimentEcrit(texte) {
+  const entrees = String(texte ?? "").split(/^(?=\[[^\]\n]+\] )/m).map((e) => e.trim()).filter(Boolean);
+  return entrees.some((e) => !TOUCHER_MUET.test(e));
 }
 
 /** Le dossier d'envoi du passage : etat/envoi ou etat/envoi-reponse (rien d'autre, pour ne rien écrire ailleurs). */
@@ -1503,10 +1685,17 @@ export async function envoyerFichiers({ token, chatId, here, dir, names, fil, su
     mkdirSync(dossierLots, { recursive: true });
     writeFileSync(join(dossierLots, `${lot.id}.json`), JSON.stringify(contenuLot(textesLot)));
   };
-  // Passage lancé seulement par « J'ai envoyé » ou « Ne pas répondre » : pas de message à Marc.
+  // Réponse rapide lancée seulement par « J'ai envoyé » ou « Ne pas répondre » : pas de message à
+  // Marc. Un point ou une veille qui a pris ces touchers au passage envoie son travail normalement.
   const recuPassage = /^etat\/recu(-reponse)?\.txt$/.test(process.env.ALFRED_RECU ?? "") ? join(here, process.env.ALFRED_RECU) : null;
-  const muet = !!recuPassage && existsSync(recuPassage) && passageMuet(readFileSync(recuPassage, "utf8"));
+  const recuTexte = recuPassage && existsSync(recuPassage) ? readFileSync(recuPassage, "utf8") : "";
+  const muet = mode === "la réponse à Marc" && passageMuet(recuTexte);
+  // Les trois niveaux : ce qui garde un POUR INFO pour le point du soir (gardePourLeSoir). L'heure est
+  // revue pour chaque fichier : un envoi qui passe l'heure du point n'en garde plus.
+  const niveaux = { mode, marcAEcrit: marcAVraimentEcrit(recuTexte) };
   let n = 0;
+  // Les messages à part déjà envoyés (panne, Gianni) : ils ne comptent pas pour le début du point.
+  let aPart = 0;
   // La dernière carte envoyée (histoire 4) : ses fichiers 07a, 07b… partent en réponse à elle.
   let carte = null;
   for (const name of names) {
@@ -1514,6 +1703,13 @@ export async function envoyerFichiers({ token, chatId, here, dir, names, fil, su
     const sousCarte = citeCarte(name, carte);
     if (muet && retenuEnSilence(name, name.endsWith(".txt") ? readFileSync(chemin, "utf8") : "")) {
       appendFileSync(fil, `\n### ${stamp()} · Alfred\n(réponse retenue : Marc a seulement touché « J'ai envoyé » ou « Ne pas répondre »)\n`);
+      rmSync(chemin, { force: true });
+      continue;
+    }
+    // POUR INFO entre les points : gardé pour le point du soir, sans déranger Marc.
+    if (gardePourLeSoir(name, name.endsWith(".txt") ? readFileSync(chemin, "utf8") : "", { ...niveaux, soirAVenir: soirEncoreAVenir() })) {
+      appendFileSync(join(here, "etat/pour-info.md"), `\n### ${stamp()}\n${readFileSync(chemin, "utf8").trim()}\n`);
+      appendFileSync(fil, `\n### ${stamp()} · Alfred\n(pour info, gardé pour le point du soir)\n`);
       rmSync(chemin, { force: true });
       continue;
     }
@@ -1590,10 +1786,12 @@ export async function envoyerFichiers({ token, chatId, here, dir, names, fil, su
           // Contrat fabriqué ici : son HTML et son PDF ne restent pas dans le dossier d'envoi.
           if (m.temporaire) for (const f of [m.temporaire, m.file]) rmSync(f, { force: true });
         } else {
-          const silence = !doitSonner({ texte: String(m.plain ?? m.text), nom: name, mode, premier: n === 0, sonner });
+          const silence = !doitSonner({ texte: String(m.plain ?? m.text), nom: name, mode, premier: n - aPart === 0, sonner });
           const cite = sousCarte ?? replyTo ?? (cle && sujets[cle]?.id) ?? null;
           const id = await send(token, chatId, m, cite, { silence });
           if (cle && id) sujets[cle] = { id, at: Date.now() };
+          // Relié à sa proposition de l'app (idée 9) : suivi, pour que la file reste la même partout.
+          if (id && m.boutons && refProposition(name)) noterSuiviWa(here, refProposition(name), { chat: chatId, message: id, wa: waEnvoi });
           // Le lot ne liste que les textes réellement affichés à Marc (exigence E1).
           if (lot && waEnvoi && id) {
             textesLot.push({ id: waEnvoi, message_id: id, clavier: m.boutons ?? null });
@@ -1605,10 +1803,17 @@ export async function envoyerFichiers({ token, chatId, here, dir, names, fil, su
         if (!existsSync(marque)) writeFileSync(marque, "");
         replyTo = null;
         n++;
+        if (A_PART.test(name)) aPart++;
       }
     } catch (e) {
       console.error(`${new Date().toISOString()} ${name} : ${e.message}`);
       appendFileSync(fil, `\n### ${stamp()} · Alfred\n(échec de l'envoi de ${name} : ${e.message})\n`);
+      // La marque .echec dit à alfred.sh qu'un message n'est pas parti : le « pour info » du soir est gardé.
+      try {
+        writeFileSync(join(dir, ".echec"), "");
+      } catch {
+        // la marque est un confort : jamais une raison de bloquer l'envoi
+      }
       if (supprimer) {
         try {
           renameSync(chemin, join(dir, `.echec-${name}`));
@@ -1857,6 +2062,9 @@ async function mettreMenu(token, chatId, here) {
     writeFileSync(fichierCommandes, avecAjouts);
     appendFileSync(fichierAjouts, `${nouvelles.join("\n")}\n`);
   }
+  // Les commandes dont le texte de base a changé (/whatsapp), si Marc ne les a pas personnalisées.
+  const { texte: change, changees } = changerCommandes(readFileSync(fichierCommandes, "utf8"));
+  if (changees.length) writeFileSync(fichierCommandes, change);
   const { commandes, refus } = menuDepuis(readFileSync(fichierCommandes, "utf8"), existsSync(file) ? readFileSync(file, "utf8") : "");
   const res = await api(token, "setMyCommands", { commands: commandes, scope: { type: "chat", chat_id: Number(chatId) } });
   if (!res.ok) throw new Error(`Telegram a refusé le menu : ${res.description ?? "erreur inconnue"}`);
@@ -1889,8 +2097,18 @@ async function prendrePouls(env, token, chatId, here, fil) {
   const local = existsSync(fichierCommandes) ? { texte: readFileSync(fichierCommandes, "utf8"), maj_le: statSync(fichierCommandes).mtime.toISOString() } : undefined;
   const fichierSkills = join(here, "etat/skills-privees-version");
   const skillsVersion = existsSync(fichierSkills) ? readFileSync(fichierSkills, "utf8").trim() : "";
-  const r = await pont(env, { action: "pouls", commandes: local, skills_version: skillsVersion });
+  // Les textes WhatsApp reliés à une proposition (idée 9) : parti par le pont = son fichier rangé dans whatsapp-envoyes.
+  let suivisWa = [];
+  try {
+    suivisWa = lireSuivisWa(here);
+  } catch {
+    suivisWa = [];
+  }
+  const parPont = (wa) => /^[a-z0-9]{6,12}$/.test(String(wa)) && existsSync(join(here, "etat/whatsapp-envoyes", `${wa}.txt`));
+  const whatsapp = suivisWa.length ? suiviPourPouls(suivisWa, parPont) : undefined;
+  const r = await pont(env, { action: "pouls", commandes: local, skills_version: skillsVersion, ...(whatsapp ? { whatsapp } : {}) });
   if (!r) return { demandes: [], evenements: [] };
+  if (suivisWa.length && r.whatsapp) await appliquerSuiviWa(token, here, suivisWa, r.whatsapp).catch((e) => console.error(`${new Date().toISOString()} suivi WhatsApp : ${e.message}`));
   // Le serveur n'a pas pu lire une table (droits, panne) : noté, et Marc prévenu une fois par jour.
   if (Array.isArray(r.erreurs) && r.erreurs.length) {
     console.error(`${new Date().toISOString()} pont : ${r.erreurs.join(" ; ")}`);
@@ -2142,6 +2360,22 @@ async function main() {
     return console.log("Clavier envoyé.");
   }
 
+  if (mode === "pont-veille") {
+    const log = join(homedir(), "Code/TTPAlfred-whatsapp/pont.log");
+    if (!existsSync(log)) return console.log("pas de pont");
+    const fin = readFileSync(log, "utf8").split("\n").slice(-300).join("\n");
+    const etat = lirePontLog(fin);
+    const fichier = join(here, "etat/pont-etat");
+    const avant = existsSync(fichier) ? readFileSync(fichier, "utf8").trim() : "inconnu";
+    const a = alertePont(etat, avant);
+    if (a) {
+      await send(token, chatId, { text: a.texte, md: false }, null, { silence: !a.sonner });
+      appendFileSync(fil, `\n### ${stamp()} · Alfred\n${a.texte}\n`);
+    }
+    if (etat !== "inconnu") writeFileSync(fichier, etat);
+    return console.log(etat);
+  }
+
   if (mode === "rappels") {
     const file = join(here, "etat/rappels.md");
     if (!existsSync(file)) return console.log(0);
@@ -2195,6 +2429,12 @@ async function main() {
       // « J'ai envoyé » : rien ne part, aucune confirmation ; le bouton devient « ✅ Envoyé ».
       if (String(t.data).startsWith(ENVOYE)) {
         await clavierDe(t, t.clavier.map((l) => l.map((b) => (b.callback_data === t.data ? { text: "✅ Envoyé", callback_data: "deja-envoye" } : b))));
+        // Un texte relié à sa proposition quitte aussi la file de l'app, au pouls suivant (idée 9).
+        try {
+          marquerFaitWa(here, t, "envoye");
+        } catch {
+          // le suivi est un confort : jamais une raison de perdre le toucher
+        }
         // Pas de bulle « Noté » non plus (demande de Marc, 5 décembre 2026) : le ✅ suffit.
         await repondre(t);
         kept.push({ ...m, text: messageEnvoye(t.data) });
@@ -2314,6 +2554,11 @@ async function main() {
       const e = !m.toucher && m.replyToId ? modifs[m.replyToId] : null;
       if (!e) continue;
       m.text = consignesModifierWa(here, e, m.text);
+      try {
+        marquerFaitWa(here, e, "ecarte");
+      } catch {
+        // idem : le suivi ne bloque jamais les consignes
+      }
       m.reply = null;
       delete modifs[m.replyToId];
       modifsChange = true;

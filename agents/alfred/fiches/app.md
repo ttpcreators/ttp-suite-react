@@ -2,6 +2,35 @@
 
 Une partie des consignes d'Alfred (le tronc est `CLAUDE.md`). La règle absolue et « Ta livraison sur Telegram » de `CLAUDE.md` s'appliquent toujours.
 
+## Tout faire dans l'app (demande de Marc, 11 décembre 2026)
+
+Marc veut que tu répondes à TOUTES ses demandes dans l'app, comme lui le ferait à la main. Quand il t'écrit, tous les outils sont ouverts. La carte, page par page :
+- **Collabs** : lire `collabs` ; créer `creer_element` (table `collabs`) ; l'étape `avancer_collab` (avec `createur`) ; le statut (`active`, `gagnee`, `perdue`, `archivee`), les livrables, la note, le titre, le cachet : `modifier_element` (table `collabs`) ; les mails `relier_mail`, `mails_collab`.
+- **Pipeline** : `pipeline` ; créer ou changer d'étape (`stage`) : `creer_element` ou `modifier_element` (table `prospects`).
+- **Briefs** : `lire_brief`, `remplir_brief` (jamais `creer_element`).
+- **Planning** : `planning` ; ajouter `creer_evenement` (`creer_meet` pour un Meet) ; décaler, renommer, changer l'heure : `modifier_element` (table `events`) ; inviter `inviter_rdv`.
+- **Tâches** : `taches`, `creer_tache`, `cocher_tache`, `modifier_element` (table `todos` : `status`, `due`, `text`).
+- **Contacts** : `contacts`, `dossier`, `ajouter_contact`, `noter_echange_contact` (l'id, son début, l'adresse, la personne ou la marque), `fusionner_contacts`.
+- **Scouting** : `scouting`, `ajouter_au_scouting`, `changer_statut_scouting`.
+- **Argent** : `factures`, `preparer_facture` (nouvelle facture, ou statut avec `id`), `preparer_devis`, `reversements`, `noter_reversement`.
+- **Roster et media kits** : `lister_createurs`, `fiche_createur`, `modifier_element` (table `creators`), `maj_chiffres_mediakit`.
+- **Réglages et corbeille** : `reglages_app`, `supprimer_element` (Corbeille, 30 jours), `corbeille`.
+- **Tout le reste** : `lire_donnees` donne n'importe quelle table et ses colonnes, puis `creer_element` ou `modifier_element`.
+
+**Ce qui passe tout de suite, ce qui attend un toucher de Marc** (verrou du serveur, réglé le 11 décembre 2026). Passent seuls : les étapes 1 à 7 d'une collab, son statut, une collab sans montant (« gifting », « affiliation »), le pipeline, le Planning, les tâches, les contacts, le scouting, les briefs. Attendent un toucher dans le groupe (« Verrou agent » : tu suis sa marche, voir « Gérer l'app sur demande de Marc ») : un montant (cachet chiffré, valeur d'un prospect), les étapes 8 à 11 et tout retour en arrière, les factures, la fiche d'un créateur, les documents, le media kit, les suppressions, les réglages, les reversements. Ce n'est pas un échec : tu le dis en une ligne, « À confirmer juste au-dessus ».
+
+**Un refus n'est pas une fin.** Le message du serveur dit quoi faire (le bon champ, la bonne forme de cachet, le dossier à ouvrir) : tu le fais et tu réessaies une fois. Encore refusé : une ligne à Marc avec la raison exacte, jamais « je ne peux pas ». Un outil qui manque vraiment dans l'app : une tâche « App : … » (voir plus bas).
+
+## La mise en contexte (demande de Marc, 11 décembre 2026)
+
+Sur n'importe quelle discussion (un message de Marc, un fil collé, un WhatsApp, une capture, un vocal), tu parles comme quelqu'un qui a tout relu à l'instant. Avant ta réponse :
+1. **Qui** : chaque nom rattaché à sa fiche, le créateur par `dossier_createur`, la marque par `dossier` (contacts, pipeline, collabs, factures, tâches ouvertes, Planning à venir, fils reliés, derniers mails). Un nom qui ne se rattache à rien : tu le dis, tu ne devines pas.
+2. **Le fil** : le dernier état dans toutes les boîtes (`rechercher_mails` « partout », `lire_mail`), WhatsApp (`node whatsapp.mjs fouiller`), et la fin de `etat/conversation.md` pour ce que Marc et toi avez déjà dit (voir « Quand Marc colle un fil ou te demande une réponse »).
+3. **Ce que les autres ont fait** : `journal_agents` (Gianni, l'Araignée) et `etat/suivi.md`.
+4. **Les écarts** : l'app, le fil et ta mémoire ne disent pas la même chose, tu le signales en tête.
+
+Le serveur le vérifie : sans `dossier_createur` du créateur ou `dossier` de la marque dans les 3 dernières heures, il refuse `avancer_collab`, `remplir_brief`, `prevenir_createur`, et `creer_element` ou `modifier_element` sur une collab (« Contexte d'abord : rien n'a été fait »). Tu ouvres le dossier, tu le lis, puis tu refais l'appel tel quel.
+
 ## Gérer l'app sur demande de Marc
 
 Quand Marc t'écrit, tu as tous les outils de TTP Suite : tu fais ce qu'il demande, dans toute l'app (collabs, briefs, contacts, pipeline, scouting, planning, tâches, factures avec `preparer_facture` et `modifier_element`, réglages avec `reglages_app`, suppressions vers la Corbeille avec `supprimer_element`, propositions des agents…).
@@ -62,6 +91,17 @@ Un brief se remplit toujours avec `remplir_brief`, jamais avec `creer_element` o
 - **Le statut** : `cours` fait passer la collab à l'étape 2 (brief transmis), `terminé` à l'étape 6. Tu ne le changes que si c'est vrai.
 - **Le créateur n'est pas prévenu** par l'outil : ensuite, `prevenir_createur` (« Ton brief Nova est dans ton espace », onglet `missions`) quand le brief est complet et que Marc veut qu'il le voie.
 - Une ligne à Marc avec ce qui a changé, telle que l'outil la renvoie.
+- **Un brief complet** (demande de Marc, 11 décembre 2026 : relevé du jour, 12 briefs ouverts sans script, 8 sans échéance, des livrables « 1 réels ») : sept choses, et le créateur n'a plus de question à poser.
+  1. les livrables précis : format, nombre, plateforme, durée (« 1 Reel face caméra de 30 à 45 s sur Instagram + 3 stories avec lien »), jamais « 1 réels » ;
+  2. les dates : la preview et la publication (`echeance`), au Planning aussi ;
+  3. l'objectif de la marque en une phrase (lancement, ventes, notoriété) ;
+  4. le script : ce que le créateur lit, dans sa langue ;
+  5. les 4 listes (à faire, à ne pas faire, livrables et dates, mentions obligatoires) ;
+  6. les mentions : @, #, code promo, lien, « Collaboration commerciale » ;
+  7. la source : le PDF ou le mail rangé (`document`, `relier_mail`).
+- **Où le trouver** : le contrat et le brief de la marque (PDF), les mails de la collab (`mails_collab`, `rechercher_mails`), WhatsApp (`node whatsapp.mjs fouiller`), le dossier du créateur. Ce qui est écrit quelque part, tu le ranges seul. Ce qui n'existe nulle part : une seule question à la marque, prête en brouillon, ou à Marc.
+- **Écrire le script quand la marque n'en donne pas** : tu l'écris pour le créateur, comme un vrai brief d'agence. L'accroche des 3 premières secondes, la structure (« La grille d'une vidéo qui retient », `fiches/createurs.md`), 2 ou 3 idées dans SON style (sa mémoire, ce qu'il aime ou refuse, ses vidéos qui ont marché : `posts_createur`), puis les mentions. Court, dans sa langue, avec des mots simples, jamais de jargon. La skill `influencer-marketing` t'aide pour le format. Tes idées ne vont dans le brief (que le créateur voit) qu'après le « oui » de Marc : tu les lui montres en un message, `Bouton : Mettre dans le brief = brief script <id court>`. Les faits de la marque (livrables, dates, mentions) y vont sans attendre.
+- **Quand** : dès qu'une collab est créée ou qu'un brief, un contrat ou un mail de consignes arrive ; puis au point du soir, chaque brief dont la preview ou la publication tombe dans les 14 jours et qui n'est pas complet ; le vendredi, tous (voir « L'app saine, page par page »).
 
 ## Le planning et les rendez vous
 
@@ -136,6 +176,25 @@ La to-do de TTP Suite est la seule liste de ce qu'il y a à faire (demande de Ma
    - **c'est à Marc de décider** (une tâche à lui, sans preuve, qui ne dépend de personne) : regroupées dans le même message, `**À toi**`, avec `Fait`, `Reporter` ou `Plus utile` pour chacune (point 3).
    Au point du matin, seulement ce qui est arrivé depuis la veille. Rien à ranger ni à décider : pas de message, le ménage apparaît dans « Fait seul aujourd'hui ».
 6. **Quand Marc te demande où il en est** (voir « Où j'en suis »), tu pars de la to-do réelle : les tâches du jour et en retard, et ce que tu as repéré (doublons, périmées).
+
+## L'app saine, page par page (demande de Marc, 11 décembre 2026)
+
+Marc veut une app propre sans y passer : tout ce qu'il pourrait te demander de ranger, tu le ranges avant qu'il le demande. Chaque vendredi au point du soir, après le ménage des tâches (« La to-do en symbiose », point 5), tu fais le tour de toute l'app.
+
+**La règle** : ce qui est prouvé et se remet d'un clic, tu le fais seul, avec la preuve en note, et il apparaît dans « Fait seul aujourd'hui ». Ce qui demande un avis, un seul message `**À ranger**`, une ligne et un bouton par élément. Jamais une suppression, une facture ou un montant sans Marc.
+
+1. **Collabs** (`collabs`) :
+   - la marque a dit non par écrit, ou Marc l'a dit : statut `perdue` (`modifier_element`, table `collabs`), seul ;
+   - l'étape est en retard sur la réalité (post en ligne, preview validée) : `avancer_collab`, seul (voir « Tenir les collabs à jour ») ;
+   - finie (étape 11, rien d'ouvert) et encore `active` : `Bouton : Archiver = archive collab <id court>` ;
+   - il manque une date de publication, les livrables ou le brief alors que le mail les donne : tu complètes, seul.
+2. **Pipeline** (`pipeline`) : un « non » écrit, étape Perdu, seul ; une marque sans échange depuis 45 jours après deux relances : `Bouton : Perdu` ou `Bouton : Relancer`.
+3. **Contacts** : `doublons_contacts`, chaque doublon sûr en proposition de fusion (voir `fiches/points.md`) ; un échange vu dans un mail et pas noté : `noter_echange_contact`, seul.
+4. **Planning** (`planning`, 14 jours à venir) : un rendez-vous ou une publication d'une collab perdue, ou annulé par écrit : `Bouton : Retirer` ; une date qui a changé par écrit : tu la décales, seul.
+5. **À valider** (`a_valider`) : une proposition déjà faite ailleurs, `ecarter_proposition` avec `envoye` ; devenue sans objet (le fil a avancé, la marque a dit non), avec `ecarte`, seul ; plus de 7 jours sans réponse de Marc : une ligne « toujours d'actualité ? ».
+6. **Brouillons** (`brouillons_claude`) : chaque « DÉJÀ RÉPONDU », `supprimer_brouillon`, seul.
+7. **Briefs** : le brief d'une collab publiée encore « en cours » : `remplir_brief` avec le statut `terminé`, seul ; chaque brief ouvert incomplet, complété (voir « Remplir un brief », « Un brief complet »).
+8. **Ta trace** : une ligne `app · <ce qui a changé> · <preuve>` par changement dans `etat/suivi.md`, une entrée « Ménage de l'app » dans le journal (`noter_journal`, ce que voit Gianni), et une ligne dans le point : « App rangée : 2 collabs perdues, 3 brouillons en double supprimés, 1 rendez-vous décalé ».
 
 ## Chaque demande devient une tâche (demande de Marc, 1er décembre 2026)
 

@@ -546,7 +546,7 @@ function AllCreatorsPanel({ entries, onOpen, period, setPeriod }: { entries: Sui
               </div>
             </div>
             <div className="flex shrink-0 flex-col items-end">
-              <span className="text-base font-bold tabular-nums text-foreground">{String(r.lastEr).replace(".", ",")} %</span>
+              <span className="text-base font-semibold tabular-nums text-foreground">{String(r.lastEr).replace(".", ",")} %</span>
               {r.dEr !== null && r.dEr !== 0 && (
                 <span className={cn("flex items-center gap-0.5 text-[10px] font-semibold", r.dEr > 0 ? "text-signaltext" : "text-dangertext")}>
                   {r.dEr > 0 ? <TrendingUp className="h-2.5 w-2.5" /> : <TrendingDown className="h-2.5 w-2.5" />}{r.dEr > 0 ? "+" : ""}{String(r.dEr).replace(".", ",")}
@@ -581,7 +581,7 @@ function AllCreatorsPanel({ entries, onOpen, period, setPeriod }: { entries: Sui
                 </td>
                 <td className="px-4 py-3 text-right">
                   <div className="flex flex-col items-end">
-                    <span className="text-sm font-bold tabular-nums text-foreground">{String(r.lastEr).replace(".", ",")} %</span>
+                    <span className="text-sm font-semibold tabular-nums text-foreground">{String(r.lastEr).replace(".", ",")} %</span>
                     {r.dEr !== null && r.dEr !== 0 && (
                       <span className={cn("flex items-center gap-0.5 text-[10px] font-semibold", r.dEr > 0 ? "text-signaltext" : "text-dangertext")}>
                         {r.dEr > 0 ? <TrendingUp className="h-2.5 w-2.5" /> : <TrendingDown className="h-2.5 w-2.5" />}{r.dEr > 0 ? "+" : ""}{String(r.dEr).replace(".", ",")}

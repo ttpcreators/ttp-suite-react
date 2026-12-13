@@ -53,6 +53,8 @@ import { CachetField } from "@/components/cachet-field";
 import { CollabConformite } from "@/components/collab-conformite";
 import { prochaineAction, QUI_LABEL } from "@/lib/collabQui";
 import { CollabApporteur } from "@/components/collab-apporteur";
+import { FilCommentaires } from "@/components/comment-thread";
+import { cibleCollab } from "../../supabase/functions/_shared/commentaires.ts";
 import { createStepTask } from "@/lib/collabLinksDb";
 import { autoCollabSignee } from "@/lib/collabAutoDb";
 import { lireCollabPrefill } from "@/lib/quotes";
@@ -98,6 +100,11 @@ const PHASE_DOT: Record<PhaseKey, string> = {
   facturation: "bg-foreground/70",
   cloture: "bg-foreground",
 };
+
+/** Ce que la tâche et la cloche d'une mention disent de la collab : « Marque × Créateur ». */
+function titreCollab(row: Pick<Row, "brand" | "creator">): string {
+  return `${row.brand ?? ""}${row.creator ? ` × ${titleCase(row.creator)}` : ""}`.trim() || "Une collab";
+}
 
 /** « 4 oct. » (format commun de dates.ts). */
 function whenLabel(iso: string): string {
@@ -764,7 +771,7 @@ export function Collabs() {
   const renderCard = (row: Row): ReactElement => {
     if (editId === row.id) {
       return (
-        <div key={row.id} className="flex flex-col rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <div key={row.id} className="flex flex-col rounded-[22px] bg-card p-4">
           <div className="mb-3 flex items-center justify-between">
             <div className="text-sm font-semibold">Modifier</div>
             <button type="button" onClick={() => setEditId(null)} className="text-faint hover:text-foreground" title="Annuler">
@@ -800,7 +807,7 @@ export function Collabs() {
 
     return (
       <SwipeRow key={row.id} className="rounded-2xl" actions={[{ key: "archive", label: "Archiver", icon: Archive, tone: "gray", onClick: () => void setStatus(row, "archivee") }, { key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void del(row) }]}>
-        <div className="flex flex-col rounded-2xl border border-border bg-card p-4 shadow-sm transition-colors hover:bg-rowhover">
+        <div className="flex flex-col rounded-[22px] bg-card p-4 transition-colors hover:bg-rowhover">
           {/* En-tête : logo + marque + menu */}
           <div className="flex items-start justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -901,6 +908,7 @@ export function Collabs() {
           {isOpen && stepsListFor(row)}
           {isOpen && <CollabApporteur collabId={row.id} />}
           {isOpen && <CollabConformite collabId={row.id} montantHt={cachetAmount(row.cachet)} />}
+          {isOpen && <FilCommentaires cible={cibleCollab(row.id)} titre={titreCollab(row)} className="mt-3" />}
         </div>
       </SwipeRow>
     );
@@ -990,6 +998,7 @@ export function Collabs() {
           {expanded.has(row.id) && stepsListFor(row)}
           {expanded.has(row.id) && <CollabApporteur collabId={row.id} />}
           {expanded.has(row.id) && <CollabConformite collabId={row.id} montantHt={cachetAmount(row.cachet)} />}
+          {expanded.has(row.id) && <FilCommentaires cible={cibleCollab(row.id)} titre={titreCollab(row)} className="mt-3" />}
         </div>
       </SwipeRow>
     );
@@ -1089,7 +1098,7 @@ export function Collabs() {
         <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
           {brandMark(row, "lg")}
           <div className="min-w-[12rem] flex-1">
-            <h2 className="text-[26px] font-bold leading-tight tracking-[-0.02em] text-foreground">
+            <h2 className="text-[26px] font-semibold leading-tight tracking-[-0.02em] text-foreground">
               {row.brand}
               {row.creator ? ` × ${titleCase(row.creator)}` : ""}
             </h2>
@@ -1208,22 +1217,22 @@ export function Collabs() {
   let content: ReactElement;
   if (rows === null) {
     content = (
-      <div className="rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
+      <div className="rounded-[22px] bg-card px-4 py-3">
         <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
       </div>
     );
   } else if (missing) {
     content = (
-      <div className="rounded-xl border border-dashed border-primary/30 bg-primary/[0.04] px-4 py-8 text-center text-sm text-muted-foreground shadow-sm">
+      <div className="rounded-xl border border-dashed border-primary/30 bg-primary/[0.04] px-4 py-8 text-center text-sm text-muted-foreground">
         Les collabs ne sont pas encore activées. Détails dans Réglages › Diagnostic.
       </div>
     );
   } else if (error && rows.length === 0) {
-    content = <div className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground shadow-sm">Erreur de chargement.</div>;
+    content = <div className="rounded-[22px] bg-card px-4 py-3 text-sm text-muted-foreground">Erreur de chargement.</div>;
   } else if (rows.length === 0) {
-    content = <div className="rounded-xl border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground shadow-sm">Aucune collab pour le moment. Crée la première ✍️</div>;
+    content = <div className="rounded-[22px] bg-card px-4 py-8 text-center text-sm text-muted-foreground">Aucune collab</div>;
   } else if (filtered.length === 0) {
-    content = <div className="rounded-xl border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground shadow-sm">{query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune collab pour ces filtres."}</div>;
+    content = <div className="rounded-[22px] bg-card px-4 py-8 text-center text-sm text-muted-foreground">{query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune collab pour ces filtres."}</div>;
   } else {
     const selected = filtered.find((r) => r.id === selId) ?? filtered[0];
     content = layout === "detail" ? (
@@ -1239,7 +1248,7 @@ export function Collabs() {
         )}
       </div>
     ) : layout === "list" ? (
-      <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-sm">{filtered.map((r) => renderRow(r))}</div>
+      <div className="divide-y divide-border overflow-hidden rounded-[22px] bg-card">{filtered.map((r) => renderRow(r))}</div>
     ) : (
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{filtered.map((r) => renderCard(r))}</div>
     );

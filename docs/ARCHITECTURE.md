@@ -45,9 +45,10 @@ Le cache des pages (`src/lib/viewCache.ts`) vit en mémoire. Pour un compte agen
 est aussi gardée sur l'appareil, pour rouvrir l'app tout de suite (et la relire sans réseau).
 
 - **Liste blanche** `COPY_KEYS` (`src/lib/viewCopy.ts`) : Accueil, To-do, Planning, Collabs et
-  liste des Mails (sans l'extrait du texte, première page). Jamais l'argent réservé aux
+  liste des Mails (sans l'extrait du texte, première page) ; depuis le 13/12, Créateurs (sans le
+  chiffre d'affaires de chacun), Pipeline et Briefs. Jamais l'argent réservé aux
   fondateurs (factures, compta, reversements, relances, chiffre d'affaires), ni le texte ou les
-  brouillons des mails. Une nouvelle clé de `getCache`/`setCache` reste en mémoire tant qu'elle
+  brouillons des mails, ni le Répertoire (trop lourd). Une nouvelle clé de `getCache`/`setCache` reste en mémoire tant qu'elle
   n'est pas ajoutée à cette liste. Si une page change la forme de ce qu'elle range sous une clé
   gardée, augmenter le `shape` de la clé (les anciennes copies deviennent illisibles).
 - **Rangement** (`src/lib/viewCopyStore.ts`) : IndexedDB (`ttp-copies`), sinon localStorage
@@ -106,12 +107,40 @@ Les fonctions `app_state_set/merge/list` y rangent d'office ces clés (liste dan
 (`supabase/functions/_shared/appState.ts`) lisent les deux lignes, la ligne finance
 l'emportant. Nouvelle clé d'argent : l'ajouter à `app_finance_key()` (SQL) et la déplacer.
 
+**Les clés à part** (idée 2 du 13/12, SQL 2026-12-13-blob-decoupe.sql) : `feHistory`,
+`poolTracking`, `dmThreadLabels`, `diagnosticHistory` et `credVault` vivent chacune dans SA
+ligne, `module='__app_state__:<clé>'`, colonne `a` = `{"<clé>": valeur}`. Le bloc commun,
+relu par chaque poste à chaque passage, s'en trouve allégé.
+- Seule la page qui s'en sert les charge : `useAppStateKey(clé, select)` et
+  `getAppStateKey(clé, frais)`. Elles sont retirées de `useAppState` / `getAppState`.
+- La ligne d'une clé fait foi dès qu'elle existe ; sinon (avant le SQL) la clé se lit dans
+  le bloc commun.
+- Les fonctions `app_state_*` rangent d'office chaque clé dans sa ligne (`app_state_module()`),
+  donc écrire ne change pas.
+- `credVault` (le coffre des mots de passe) : ligne réservée aux fondateurs
+  (`app_module_fondateurs()`, RLS), jamais lue par le serveur (`readAppState` l'enlève) ni
+  gardée sur l'appareil.
+- Liste commune : `supabase/functions/_shared/clesAPart.ts` et `app_cles_a_part()` (SQL), un
+  test vérifie qu'elles concordent. Nouvelle clé lourde : l'ajouter aux deux, puis copier sa
+  valeur dans sa ligne comme le fait le SQL du 13/12.
+
 Accès via [`src/lib/appState.ts`](../src/lib/appState.ts) :
 - `useAppState(select)` : lit une tranche (mémoïsé, re-sync au tick `useLive`).
-- `saveAppStateKey(key, value)` : **read-modify-write** ; renvoie un booléen.
-- **Règle d'or** : avant d'écrire, relire **frais** (`invalidateAppState()` +
-  `getAppState()`), fusionner, puis `saveAppStateKey`, et **vérifier le booléen**.
-  Sinon deux onglets/postes agence s'écrasent mutuellement.
+- `useAppStateKey(key, select)` / `getAppStateKey(key)` : une seule clé ; obligatoires pour
+  les clés à part.
+- **Règle d'or** (idée 4 du 13/12) : une écriture ne remplace jamais à l'aveugle ce
+  qu'un autre poste vient d'écrire.
+  - `updateAppStateKey(key, mutate)` : relecture fraîche, `mutate`, écriture
+    conditionnelle (`app_state_set_si`) ; si la clé a changé entre-temps, `mutate` est
+    réappliquée sur la nouvelle version (3 fois au plus). Pour les listes et les réglages
+    changés par petites touches.
+  - `mergeAppStateKey` / `mergeAppStateDiff` (objet) et `listAppStateKey` (liste d'objets à
+    `id`) : seules les entrées touchées sont écrites, en base et sous verrou.
+  - `saveAppStateKeyIf(key, value, avant)` : réglage remplacé d'un bloc ; refusé si la base
+    n'a plus `avant`, l'app recharge et prévient en une ligne.
+  - `saveAppStateKey(key, value)` remplace la clé sans regarder : réservé à `appState.ts`
+    (repli quand une fonction SQL manque).
+  - Toujours vérifier le résultat renvoyé.
 
 ## Frontière créateur ↔ agence
 

@@ -4,7 +4,7 @@ import { Loader, Spin } from "@/components/ui/loader";
 import { ArrowLeft, AtSign, Check, Contact, Copy, EyeOff, Inbox, Mail, MessagesSquare, Plus, RefreshCw, Search, Send, Tag, X } from "@/components/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Overlay } from "@/components/mobile/ios-sheet";
-import { mergeAppStateKey, useAppState, type AppState } from "@/lib/appState";
+import { mergeAppStateKey, useAppState, useAppStateKey, type AppState } from "@/lib/appState";
 import { supabase } from "@/lib/supabase";
 import { cn, initials } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
@@ -89,7 +89,7 @@ function inboxWhy(s: SyncState | null): string {
 function Avatar({ t, size = 40 }: { t: Pick<Thread, "picture" | "name" | "username">; size?: number }) {
   const [ok, setOk] = useState(true);
   return (
-    <div className="relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-panel text-[11px] font-bold text-foreground" style={{ width: size, height: size }}>
+    <div className="relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-panel text-[11px] font-semibold text-foreground" style={{ width: size, height: size }}>
       {initials(t.name || t.username || "?")}
       {t.picture && ok && <img src={t.picture} alt="" loading="lazy" onError={() => setOk(false)} className="absolute inset-0 h-full w-full object-cover" />}
     </div>
@@ -140,7 +140,7 @@ export function Messages() {
 
   // Dossiers (titres) : partagés par toute l'agence, avec un affichage immédiat.
   const { data: labelOrder } = useAppState<Record<string, number> | null>((s: AppState) => (s["dmLabels"] as Record<string, number> | undefined) ?? null);
-  const { data: threadLabelsData } = useAppState<Record<string, string[]>>((s: AppState) => (s["dmThreadLabels"] as Record<string, string[]> | undefined) ?? {});
+  const { data: threadLabelsData } = useAppStateKey<Record<string, string[]>>("dmThreadLabels", (v) => (v as Record<string, string[]> | undefined) ?? {});
   const [labelsLocal, setLabelsLocal] = useState<string[] | null>(null);
   const [tlLocal, setTlLocal] = useState<Record<string, string[]> | null>(null);
   const labels = labelsLocal ?? (labelOrder ? Object.entries(labelOrder).sort((a, b) => a[1] - b[1]).map(([n]) => n) : DEFAULT_LABELS);

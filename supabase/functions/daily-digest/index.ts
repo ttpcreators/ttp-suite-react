@@ -19,6 +19,7 @@ import { creatorFicheUrl, creatorPushUrl, type PushKind } from "../_shared/pushP
 import { factureEnRetard } from "../_shared/factureRetard.ts";
 import { relancerFigees } from "../_shared/relanceFigeesDb.ts";
 import { apercuRappels, envoyerRappels, essaiRappel, nomEssaiValide } from "../_shared/rappelsCreateursDb.ts";
+import { envoisParValideur, texteEnvois, type ConnexionAgent, type EnvoiEnAttente } from "../_shared/envoisAValider.ts";
 
 const CRON_SECRET = Deno.env.get("CRON_SECRET") ?? "";
 
@@ -176,6 +177,41 @@ async function pushToCreator(sb: ReturnType<typeof getServiceClient>, creatorNam
 }
 
 /** Langue de l'espace d'un créateur (creators.lang), français si la colonne manque. */
+/**
+ * Envois des agents en attente (idée 18 du 13/12, _shared/envoisAValider.ts) : une notification
+ * par jour à chaque valideur (le Claude de Gianni → Gianni), avec le nombre d'envois qui
+ * l'attendent dans la page Agents. Jamais pour le compte du groupe Telegram de validation quand
+ * le bot est réglé : ses propositions y sont déjà postées une à une. Ne lève jamais.
+ */
+async function prevenirValideurs(sb: ReturnType<typeof getServiceClient>, today: string): Promise<Record<string, unknown>> {
+  try {
+    const depuis = new Date(Date.now() - 14 * 86_400_000).toISOString();
+    const [g, a] = await Promise.all([
+      sb.from("mcp_grants").select("id,user_id,agent,valideur,revoked_at").eq("agent", true).limit(200),
+      sb.schema("agent").from("actions").select("id,statut,grant_id,contexte,cree_le").eq("statut", "a_valider").not("grant_id", "is", null).gte("cree_le", depuis).limit(500),
+    ]);
+    if (g.error || a.error) return { erreur: String(g.error?.message ?? a.error?.message ?? "lecture").slice(0, 120) };
+    const connexions = new Map<string, ConnexionAgent>(
+      ((g.data ?? []) as { id: string; user_id: string; agent: boolean | null; valideur: string | null; revoked_at: string | null }[]).map((r) => [
+        r.id,
+        { id: r.id, compte: r.user_id, agent: r.agent === true, valideur: r.valideur ?? null, coupeeLe: r.revoked_at ?? null },
+      ]),
+    );
+    const telegram = Deno.env.get("VALIDATION_COMPTE_ID") ?? "";
+    const botRegle = !!Deno.env.get("VALIDATION_BOT_TOKEN") && !!Deno.env.get("VALIDATION_CHAT_ID");
+    const par = envoisParValideur((a.data ?? []) as EnvoiEnAttente[], connexions, new Set(telegram && botRegle ? [telegram] : []));
+    let envoyees = 0;
+    for (const v of par) {
+      const t = texteEnvois(v.n);
+      const r = await sendTo(sb, { userIds: [v.compte] }, makePayload({ kind: "digest", title: t.title, body: t.body, url: deepLinkUrl({ open: "view", view: "agent" }), tag: `ttp-envois-${today}` }));
+      envoyees += r.sent;
+    }
+    return { valideurs: par.length, envoyees };
+  } catch (e) {
+    return { erreur: String((e as Error)?.message ?? e).slice(0, 120) };
+  }
+}
+
 async function creatorLang(sb: ReturnType<typeof getServiceClient>, name: string): Promise<"fr" | "en"> {
   const { data, error } = await sb.from("creators").select("lang").eq("name", name).maybeSingle<{ lang: string | null }>();
   return !error && data?.lang === "en" ? "en" : "fr";
@@ -539,6 +575,15 @@ Deno.serve(async (req: Request) => {
       ? { saute: "pref_off" }
       : await envoyerRappels(sb, today, (nom, lang, msg) => pushToCreator(sb, nom, msg, lang));
 
+  // 0 ter) Envois des agents en attente (idée 18 du 13/12) : une notification par jour à chaque
+  //    valideur (prevenirValideurs). Seulement au vrai passage du cron, comme les rappels ;
+  //    réglage `notifPrefs.digestEnvois`. Ne lève jamais, le résumé de l'agence part quand même.
+  const envois = caller.role !== "cron" || force
+    ? { saute: "hors_passage_du_cron" }
+    : !prefOn(prefs, "digestEnvois")
+      ? { saute: "pref_off" }
+      : await prevenirValideurs(sb, today);
+
   // 1) Factures en retard : statut « retard », ou « attente » dont l'échéance est passée (même
   //    règle que Facturation et la cloche, _shared/factureRetard.ts ; constat W23).
   const { data: inv } = await sb.from("invoices").select("status,date").in("status", ["retard", "attente"]);
@@ -662,10 +707,10 @@ Deno.serve(async (req: Request) => {
   if (monthlyLine && prefOn(prefs, "digestMonthly")) money.push(monthlyLine);
 
   const full = [...lines, ...money];
-  if (full.length === 0) return jsonRes({ ok: true, sent: 0, reason: "rien à signaler", today, relance, rappels });
+  if (full.length === 0) return jsonRes({ ok: true, sent: 0, reason: "rien à signaler", today, relance, rappels, envois });
 
   const make = (body: string[]): Msg => ({ title: "Ta journée", body: body.join(" · "), url: "/", tag: `ttp-daily-${today}` });
   const rF = await sendToAll(sb, make(full), "founders");
   const rM = lines.length ? await sendToAll(sb, make(lines), "members") : { sent: 0 };
-  return jsonRes({ ok: true, founders: rF, members: rM, digest: full.join(" · "), today, relance, rappels });
+  return jsonRes({ ok: true, founders: rF, members: rM, digest: full.join(" · "), today, relance, rappels, envois });
 });

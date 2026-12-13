@@ -35,7 +35,7 @@ import { supabase } from "@/lib/supabase";
 import { useSearch, matchQuery } from "@/lib/search";
 import { cn, titleCase } from "@/lib/utils";
 import { parseDecimal, parseFxRate } from "@/lib/money";
-import { parseAmount, formatEuro, useAppState, saveAppStateKey, mergeAppStateKey, listAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
+import { parseAmount, formatEuro, useAppState, saveAppStateKeyIf, updateAppStateKey, cachedAppStateValue, mergeAppStateKey, listAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import type { AnimatedBadgeStatus } from "@/components/ui/be-ui-animated-badge";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
@@ -721,6 +721,8 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
   const [period, setPeriod] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [issuerDraft, setIssuerDraft] = useState<Issuer | null>(null);
+  // Émetteur en base à l'ouverture de la fenêtre : l'écriture est refusée s'il a changé depuis.
+  const issuerBase = useRef<unknown>(undefined);
   const [banksOpen, setBanksOpen] = useState(false);
   // Brouillon local des comptes : enregistré à la fermeture, pas à chaque frappe
   const [banksDraft, setBanksDraft] = useState<BankAccount[]>([]);
@@ -1486,11 +1488,21 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
     void openDocMail({ kind: "facture", id: r.id, ref: r.ref, html: buildHTML(r), docEmail: d.clientEmail, names: brandNames(partyBrand(r.party), d.clientName), amount: money(t.ttc, d.currency), date: frDate(d.dueDate) });
   }
 
+  function openIssuer() {
+    issuerBase.current = cachedAppStateValue("invoiceIssuer");
+    setIssuerDraft(issuer);
+  }
+
   async function saveIssuer() {
     if (!issuerDraft) return;
-    const ok = await saveAppStateKey("invoiceIssuer", issuerDraft).catch(() => false);
+    const r = await saveAppStateKeyIf("invoiceIssuer", issuerDraft, issuerBase.current).catch(() => "erreur" as const);
+    // Changé ailleurs entre-temps : rien n'est écrit, la fenêtre se ferme sur l'émetteur à jour.
+    if (r === "conflit") {
+      setIssuerDraft(null);
+      return;
+    }
     // Échec : la fenêtre reste ouverte avec la saisie, rien n'est appliqué
-    if (!ok) {
+    if (r !== "ok") {
       toast("Erreur, réessaie");
       return;
     }
@@ -1522,12 +1534,16 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       return;
     }
     try {
-      invalidateAppState();
-      const fresh = ((await getAppState())["invoiceBankAccounts"] as BankAccount[]) ?? [];
       const byId = new Map(changed.map((b) => [b.id, b]));
-      const merged = fresh.filter((b) => !removed.has(b.id)).map((b) => byId.get(b.id) ?? b);
-      for (const b of changed) if (!fresh.some((x) => x.id === b.id)) merged.push(b);
-      if (!(await saveAppStateKey("invoiceBankAccounts", merged))) throw new Error("save");
+      // Mes changements sur la liste À JOUR, réappliqués si un autre poste a écrit entre-temps.
+      const r = await updateAppStateKey<BankAccount[]>("invoiceBankAccounts", (cur) => {
+        const fresh = (cur as BankAccount[] | undefined) ?? [];
+        const next = fresh.filter((b) => !removed.has(b.id)).map((b) => byId.get(b.id) ?? b);
+        for (const b of changed) if (!fresh.some((x) => x.id === b.id)) next.push(b);
+        return next;
+      });
+      if (r.etat !== "ok") throw new Error("save");
+      const merged = r.valeur;
       setBanks(merged);
       banksFailed.current = false;
       setBanksOpen(false);
@@ -1750,7 +1766,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
                 {!isQuote && <button type="button" onClick={openBanks} className={linkBtn}>Gérer les comptes bancaires</button>}
-                <button type="button" onClick={() => setIssuerDraft(issuer)} className={linkBtn}>Informations émetteur</button>
+                <button type="button" onClick={() => openIssuer()} className={linkBtn}>Informations émetteur</button>
               </div>
             </EditorSection>
 
@@ -1990,7 +2006,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
             {quotes.length} devis
           </div>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => setIssuerDraft(issuer)} className={cn(ghostBtn, "ios-phone-hide flex items-center gap-1.5")} title="Informations émetteur">
+            <button type="button" onClick={() => openIssuer()} className={cn(ghostBtn, "ios-phone-hide flex items-center gap-1.5")} title="Informations émetteur">
               <Settings2 className="h-3.5 w-3.5" />
               <span>Émetteur</span>
             </button>
@@ -2138,7 +2154,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                     </div>
                     <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5">
                       <span className="flex flex-col">
-                        <span className="text-lg font-bold tracking-tight text-foreground">{euroUi(t.ht)} <span className="text-[11px] font-medium text-muted-foreground">HT</span></span>
+                        <span className="text-lg font-semibold tracking-tight text-foreground">{euroUi(t.ht)} <span className="text-[11px] font-medium text-muted-foreground">HT</span></span>
                         <span className="text-[11px] font-medium text-muted-foreground">Valable jusqu'au {uiDate(q.dueDate)}</span>
                       </span>
                       <span className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
@@ -2174,13 +2190,13 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
         <div className="flex items-center gap-2">
           <PhoneMenu items={[
             { key: "comptes", label: "Comptes bancaires", icon: Landmark, onClick: openBanks },
-            { key: "emetteur", label: "Émetteur", icon: Settings2, onClick: () => setIssuerDraft(issuer) },
+            { key: "emetteur", label: "Émetteur", icon: Settings2, onClick: () => openIssuer() },
           ]} />
           <button type="button" onClick={openBanks} className={cn(ghostBtn, "ios-phone-hide flex items-center gap-1.5")} title="Comptes bancaires">
             <Landmark className="h-3.5 w-3.5" />
             <span>Comptes</span>
           </button>
-          <button type="button" onClick={() => setIssuerDraft(issuer)} className={cn(ghostBtn, "ios-phone-hide flex items-center gap-1.5")} title="Informations émetteur">
+          <button type="button" onClick={() => openIssuer()} className={cn(ghostBtn, "ios-phone-hide flex items-center gap-1.5")} title="Informations émetteur">
             <Settings2 className="h-3.5 w-3.5" />
             <span>Émetteur</span>
           </button>
@@ -2366,7 +2382,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex flex-col">
-                      <span className="text-lg font-bold tracking-tight text-foreground">{euroUi(fin.ht)} <span className="text-[11px] font-medium text-muted-foreground">HT</span></span>
+                      <span className="text-lg font-semibold tracking-tight text-foreground">{euroUi(fin.ht)} <span className="text-[11px] font-medium text-muted-foreground">HT</span></span>
                       {fin.tva > 0 && <span className="text-[11px] text-muted-foreground">{euroUi(fin.ttc)} TTC</span>}
                     </span>
                     {margeChip}

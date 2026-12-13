@@ -213,6 +213,23 @@ const RAISON_FE: Record<string, string> = {
 };
 const raisonFE = (code: string) => RAISON_FE[code] ?? `FullEnrich a répondu une erreur (${code})`;
 
+/**
+ * Raison d'un refus de FullEnrich, avec le vrai solde quand le refus parle de crédits :
+ * `why` classe « crédits » toute réponse dont le texte contient « credit » (audit du 12/12 :
+ * « crédits épuisés » annoncé alors que le solde avait peut-être été rechargé). La lecture du
+ * solde (/account/credits) est gratuite.
+ */
+async function raisonFEVerifiee(status: number, body: Record<string, unknown>): Promise<string> {
+  const code = why(status, body);
+  if (code !== "credits_insuffisants") return raisonFE(code);
+  const solde = await fe("/account/credits");
+  const reste = solde.status === 200 ? Number(solde.body.balance) : NaN;
+  if (!Number.isFinite(reste)) return raisonFE(code);
+  const brut = str(JSON.stringify(body), 200);
+  if (reste >= 1) return `FullEnrich a refusé la demande alors qu'il reste ${fr(reste)} crédit(s) (HTTP ${status}${brut && brut !== "{}" ? ` : ${brut}` : ""}). Réessayer, et si le refus revient, le dire à Marc`;
+  return `crédits FullEnrich épuisés (solde : ${fr(reste)})`;
+}
+
 /** Les bonnes personnes chez une marque, par la recherche de personnes FullEnrich. */
 async function marqueParFullEnrich(a: Record<string, unknown>) {
   const domaine = domaineDe(str(a.domaine, 200)) || domaineDe(str(a.marque, 200));
@@ -225,7 +242,7 @@ async function marqueParFullEnrich(a: Record<string, unknown>) {
   const chercher = (allTitles: boolean, limit: number) => fe("/people/search", { method: "POST", body: JSON.stringify(searchBody({ company, titles, country, limit, allTitles })) });
 
   const r = await chercher(a.tous_les_postes === true, max);
-  if (r.status !== 200) return fail(`Rien n'a été cherché : ${raisonFE(why(r.status, r.body))}.`);
+  if (r.status !== 200) return fail(`Rien n'a été cherché : ${await raisonFEVerifiee(r.status, r.body)}.`);
   let res = parsePeople(r.body);
   let cout = coutRecherche(res.people.length, res.credits);
   let elargi = false;
@@ -414,6 +431,17 @@ const trouverEmailPersonne: AdminTool = {
 // ── 4. Site d'une marque ────────────────────────────────────────────────────
 type PageLue = { url: string; html: string };
 
+/**
+ * En-têtes d'un navigateur ordinaire : beaucoup de boutiques (Shopify, Cloudflare) coupaient la
+ * connexion ou répondaient 403 à « TTPSuite/1.0 » (audit du 12/12 : un appel sur quatre échouait).
+ * Une seule lecture de quelques pages publiques (accueil, contact, mentions légales) par marque.
+ */
+const ENTETES_SITE: Record<string, string> = {
+  "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+  Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8",
+};
+
 /** Le début d'une réponse, borné à MAX_OCTETS : une page énorme ne remplit pas la mémoire. */
 async function debutDuTexte(res: Response): Promise<string> {
   const reader = res.body?.getReader();
@@ -442,11 +470,17 @@ async function lirePageSite(url: string): Promise<PageLue | { erreur: string }> 
     try {
       res = await fetch(courant, {
         redirect: "manual",
-        headers: { "User-Agent": "TTPSuite/1.0 (+https://ttpcreators.pro)", Accept: "text/html,application/xhtml+xml" },
-        signal: AbortSignal.timeout(8000),
+        headers: ENTETES_SITE,
+        signal: AbortSignal.timeout(12_000),
       });
-    } catch {
-      return { erreur: "pas de réponse" };
+    } catch (e) {
+      // Raison exacte (audit du 12/12 : 118 « pas de réponse » en 7 jours, sans savoir pourquoi).
+      const nom = (e as Error)?.name ?? "";
+      const msg = String((e as Error)?.message ?? "");
+      if (nom === "TimeoutError" || nom === "AbortError") return { erreur: "pas de réponse en 12 s" };
+      if (/dns|lookup|resolve|not known|ENOTFOUND/i.test(msg)) return { erreur: "nom de domaine introuvable" };
+      if (/certificate|tls|ssl|handshake/i.test(msg)) return { erreur: "certificat du site refusé" };
+      return { erreur: "connexion refusée par le site" };
     }
     if (res.status >= 300 && res.status < 400) {
       const vers = res.headers.get("location") ?? "";
@@ -499,7 +533,10 @@ const lireSiteMarque: AdminTool = {
       const avecWww = adresseSite(`www.${domaineDuSite(site)}`);
       if (avecWww) accueil = await lirePageSite(`${avecWww}/`);
     }
-    if ("erreur" in accueil) return fail(`Le site ${domaineDuSite(site)} n'a pas pu être lu (${premiereErreur || accueil.erreur}). Vérifier l'adresse du site.`);
+    if ("erreur" in accueil) {
+      const raisons = [...new Set([premiereErreur, accueil.erreur].filter(Boolean))].join(", puis avec www. : ");
+      return fail(`Le site ${domaineDuSite(site)} n'a pas pu être lu (${raisons}). Vérifier l'adresse du site, ou passer par trouver_emails_marque si la marque est prioritaire.`);
+    }
     // Le site a pu renvoyer vers une autre adresse (www., autre domaine) : c'est elle qui compte.
     const base = adresseSite(new URL(accueil.url).origin) || site;
     const autres = await Promise.all(pagesALire(base, accueil.html).map((u) => lirePageSite(u)));

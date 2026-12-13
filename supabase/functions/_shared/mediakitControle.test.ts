@@ -15,6 +15,16 @@ describe("contrôle des chiffres du media kit", () => {
     expect(corrections(c)).toEqual([{ plateforme: "instagram", abonnes: 5910 }]);
   });
 
+  it("TikTok : l'engagement relevé chaque jour par tt-sync l'emporte sur la mesure du 1er du mois", () => {
+    const mois: Mesure[] = [{ creator: "Zoé Test", platform: "tiktok", er: "3,5 %", followers: "15000", date: "01/11/2026" }];
+    const fiche = { name: "Zoé Test", mediakit: kit({ key: "tiktok", er: "7,5%" }), tt: { er: 7.5, ok: "2026-11-21T14:45:00Z" } };
+    const c = controlerKit(fiche, mois, NOW);
+    expect(c.etat).toBe("ok");
+    expect(c.lignes[0].source).toBe("relevé automatique");
+    // Sans relevé du jour, la mesure du mois reste la référence (et attrape un vrai écart).
+    expect(controlerKit({ ...fiche, tt: undefined }, mois, NOW).etat).toBe("a_corriger");
+  });
+
   it("laisse passer un petit écart (arrondi, croissance)", () => {
     const c = controlerKit({ name: "Zoé Test", mediakit: kit({ key: "instagram", followers: "12,3k" }), ig: { followers: 11000, ok: "2026-11-21T05:20:00Z" } }, [], NOW);
     expect(c.etat).toBe("ok");

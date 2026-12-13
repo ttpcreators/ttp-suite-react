@@ -82,7 +82,7 @@ describe("rappel avant l'échéance (Aujourd'hui, action discrète)", () => {
   it("ton doux, montant et date, jamais le mot relance", () => {
     const { subject, body } = rappelEcheanceEmail({ ref: "2026-201", party: "Marque", amount: "400,00 €" }, "21 déc.");
     expect(subject).toBe("Facture 2026-201 · échéance le 21 déc.");
-    expect(body).toContain("arrive à échéance le 21 déc.");
+    expect(body).toContain("à régler le 21 déc.");
     expect(body.toLowerCase()).not.toContain("relance");
     expect(body).not.toContain("impayée");
   });

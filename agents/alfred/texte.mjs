@@ -72,12 +72,51 @@ export function sansRemplissage(texte) {
 }
 
 
+// ── La cuisine interne hors des messages à Marc (demande de Marc, 13 décembre 2026) ──────────
+// Ses points étaient pleins d'ids (« fil 1a26545d8f100d45 », « tâche 88aa776b »,
+// « brouillon r-8404… ») et d'adresses entre parenthèses : ça ne lui sert à rien sur son
+// téléphone, ça reste dans le journal. Les lignes `Bouton :`, les liens et les blocs de code ne
+// sont pas touchés (leurs ids servent aux boutons). Une adresse seule dans une phrase reste
+// (« adresse à remplacer : presse@… »), seule celle rangée entre parenthèses part.
+const HEX = "(?=[0-9a-f]*\\d)[0-9a-f]";
+const UUID = new RegExp(`\\b${HEX}{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\b`, "gi");
+const FIL = new RegExp(`,?\\s*\\b(?:fil|thread)\\s+(?:(?:talent|partnerships)@\\S*\\s+)?${HEX}{12,20}\\b`, "gi");
+const ID_APRES_MOT = new RegExp(`\\b(t[âa]che|proposition|brouillon|collab|contact|facture|relance)\\s+${HEX}{8}\\b(?!-)`, "gi");
+const BROUILLON_R = /(\b[Bb]rouillon)?\s*\br-\d{6,}/g;
+const MAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
+
+function nettoyerParentheses(ligne) {
+  return ligne.replace(/\(([^()]*)\)/g, (tout, dedans) => {
+    if (!MAIL.test(dedans)) return tout;
+    const reste = dedans.split(/\s*,\s*/).filter((m) => m.trim() && !MAIL.test(m)).join(", ");
+    return reste ? `(${reste})` : "";
+  });
+}
+
+export function sansCuisine(texte) {
+  let code = false;
+  return String(texte ?? "").split("\n").map((ligne) => {
+    if (/^\s*```/.test(ligne)) { code = !code; return ligne; }
+    if (code || /^\s*Bouton\s*:/i.test(ligne)) return ligne;
+    // Les liens d'abord mis de côté, pour ne pas abîmer leurs ids.
+    const liens = [];
+    let l = ligne.replace(/https?:\/\/\S+/g, (u) => `\u0000${liens.push(u) - 1}\u0000`);
+    l = l.replace(UUID, "").replace(FIL, "").replace(BROUILLON_R, (_, mot) => mot ?? "").replace(ID_APRES_MOT, "$1");
+    // Ce qui ne restait que pour porter l'id : « (tâche) », « (proposition) ».
+    l = l.replace(/\s*\(\s*(?:t[âa]che|proposition|brouillon|collab|contact)\s*\)/gi, "");
+    l = nettoyerParentheses(l);
+    l = l.replace(/\(\s*[,;:]?\s*\)/g, "").replace(/\(\s*,\s*/g, "(").replace(/\s*,\s*\)/g, ")")
+      .replace(/\s+([,.)])/g, "$1").replace(/,\s*,/g, ",").replace(/ {2,}/g, " ").replace(/\s+$/, "");
+    return l.replace(/\u0000(\d+)\u0000/g, (_, i) => liens[Number(i)]);
+  }).join("\n");
+}
+
 // ── Les tics d'écriture IA (demande de Marc, 10 décembre 2026 : deux créateurs trouvent que les
 // messages « font IA ») ───────────────────────────────────────────────────────────────────────
 // Adapté de blader/humanizer (licence MIT, Siqi Chen) pour le français et pour WhatsApp et les DM.
 // Seulement les tics que Marc n'écrit jamais à un créateur : le reste (rythme, contrastes, phrases
 // en trois temps) se juge à la relecture, voir fiches/voix.md, « La relecture anti-IA ».
-const FORMULES_IA = [
+export const FORMULES_IA = [
   "j'esp[eè]re que (ce|mon) (message|mail) (te|vous) trouve",
   "n'h[ée]site[sz]? pas [àa] (revenir vers moi|me recontacter|me solliciter)",
   "si (tu as|vous avez) la moindre question",

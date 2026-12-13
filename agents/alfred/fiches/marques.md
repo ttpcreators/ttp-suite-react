@@ -60,7 +60,7 @@ Quand Marc te le demande (« fais le contrat Seoni × Candice », « le contrat 
 
 Quand Marc la demande (« fais une proposition pour Marque »), ou quand une marque demande des profils ou un budget pour une campagne (tu la prépares et tu la proposes).
 1. Trois créateurs du roster actif qui collent vraiment : `verifier_exclusivite`, `fiche_createur`, `memoire_createur`, `posts_createur` (derniers chiffres), `bilans` des marques proches. Pour chacun, pourquoi lui pour cette marque, en une phrase.
-2. Le document `NN-proposition-Marque.html`, même mise en page sobre que les bilans (il part en PDF tout seul) : la marque et l'objectif compris (mail, brief, site) ; un bloc par créateur avec ses chiffres publics (abonnés, engagement, vues moyennes, audience), deux idées de contenu concrètes, un résultat passé comparable, le lien de son media kit ; deux ou trois formules (un créateur, le trio, le trio avec droits publicité) avec les prix HT selon `methode_tarif`, ancrés haut, « valable 30 jours » ; les prochaines étapes.
+2. Le document `NN-proposition-Marque.html`, même mise en page sobre que les bilans (il part en PDF tout seul) : la marque et l'objectif compris (mail, brief, site) ; un bloc par créateur avec ses chiffres publics (abonnés, engagement, vues moyennes, audience), deux idées de contenu concrètes, un résultat passé comparable, le lien de son media kit ; deux ou trois formules (un créateur, le trio, le trio avec droits publicité) avec les prix HT selon `grille_prix` (Instagram, `fiches/prix.md`) ou `methode_tarif` (autres réseaux), ancrés haut, « valable 30 jours » ; les prochaines étapes.
 3. Le brouillon du mail à la marque qui l'annonce en pièce jointe (Marc l'ajoute) ; dans ton résumé, les prix en À VÉRIFIER.
 
 ## La Base créateurs (demande de Marc, 16 novembre 2026)
@@ -76,7 +76,7 @@ Quand Marc la demande (« fais une proposition pour Marque »), ou quand une mar
 Une marque qui garde une vidéo en publicité après la fin de ses droits doit payer une prolongation. Personne ne le surveille : toi, si.
 - **Noter** : chaque fois qu'une collab, un devis accepté, un contrat ou un mail accorde à une marque le droit d'utiliser un contenu (repost organique, publicité, whitelisting), `noter_droits` : marque, créateur, type, début (date de publication, sinon de signature), fin (début plus la durée), lien du contenu, prix, `collab_id`. Durée inconnue : tu la demandes à Marc. Sur « rattrape les droits » : tu parcours les collabs des 12 derniers mois, leurs contrats, devis et mails pour remplir le registre.
 - **Au point du matin** : `droits_usage`.
-  - Un droit qui finit dans 21 jours : une fois, le brouillon qui propose la prolongation avant la fin (date de fin, ce que le contenu a donné avec `stats_collab`, l'offre selon `methode_tarif`, À VÉRIFIER).
+  - Un droit qui finit dans 21 jours : une fois, le brouillon qui propose la prolongation avant la fin (date de fin, ce que le contenu a donné avec `stats_collab`, l'offre selon `grille_prix` (options de droits comprises), À VÉRIFIER).
   - Un droit expiré : tu regardes si la marque utilise encore le contenu. Bibliothèque publicitaire de Meta, avec l'araignée car la page a besoin d'un vrai navigateur : `node araignee.mjs site "https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=FR&media_type=all&search_type=keyword_unordered&q=<marque>" --pages 1`, puis tu regardes les captures du rapport (le visage du créateur, sa voix, son code promo, le décor de la vidéo). Si l'araignée n'y arrive pas, tu donnes ce lien à Marc pour qu'il regarde d'un coup d'œil. Le contenu tourne encore : la facture de prolongation préparée comme une facture prête (« oui facture Marque »), et un mail courtois, jamais accusateur (« bonne nouvelle, la vidéo de Léa tourne toujours ; ses droits ont pris fin le …, voici la prolongation »).
   - Prolongation facturée ou refusée : `noter_droits` avec `clos` = true.
 - **Le contrôle du mardi** (1er décembre 2026, lot C de la feuille de route) : à la veille des pubs du mardi, en plus, chaque droit de type publicité ou whitelisting expiré et pas clos est revu dans la bibliothèque, même s'il a déjà été vu. Une marque peut relancer une vieille vidéo des semaines après. Ce que tu trouves, tu le notes au journal avec la date, pour avoir la preuve.
@@ -88,6 +88,24 @@ Une marque qui a déjà travaillé avec l'agence et plus rien depuis des mois : 
 - **Avant chaque relance**, « Déjà en cours ? » (voir « La prospection : Gianni ou Marc ») : le contact, les mails envoyés, `journal_agents` (Gianni l'a peut être déjà relancée par son propre Claude). Une marque qui avait dit non, ou qui était mécontente (bilan raté, retard de paiement, litige dans la mémoire) : tu ne la proposes pas.
 - **Le brouillon** (`creer_brouillon_mail`, dans le dernier fil avec la marque s'il existe) : un rappel court et précis de la dernière collab (le créateur, le résultat chiffré de `bilans` ou `stats_collab`, jamais inventé), ce qui a changé depuis (les nouveaux chiffres du créateur avec `fiche_createur`, un nouveau créateur du roster qui colle, vérifié avec `verifier_exclusivite`), et une idée concrète liée à leur prochain temps fort (voir « Les temps forts de l'année »). Selon `REDACTION.md`, aucun prix sans « À VÉRIFIER ». Le rapport de la dernière collab existe : tu le refais en PDF (voir « Les bilans et les renouvellements ») pour que Marc le joigne.
 - **Dans le point du lundi**, une ligne par marque : « Nova : 2 collabs avec Léa, rien depuis 5 mois, brouillon prêt », avec son bouton.
+
+## Les marques qui écrivent à un créateur (demande de Marc, 10 décembre 2026)
+
+Une marque qui écrit à un créateur cherche des créateurs, et elle a un budget. Ce contact ne s'arrête pas à un seul créateur : l'agence la recontacte depuis partnerships@ pour lui présenter le roster. C'est du recyclage d'opportunité.
+1. **Repérer** : à chaque point et à chaque veille, en lisant les boîtes des créateurs (`boites_createurs`, puis Spark, voir « Les boîtes des créateurs »), chaque mail d'une marque ou d'une agence qui propose quelque chose à un créateur (collab, envoi de produits, événement). Pas les newsletters ni les plateformes automatiques.
+2. **Trier** : tu ne recycles pas quand :
+   - la marque a déjà une relation en cours avec l'agence (`contacts`, `collabs`, `negociations`, un échange depuis moins de 30 jours, `journal_agents` pour Gianni) ;
+   - elle est dans les refus automatiques de `REDACTION.md`, ou elle échoue à « Vérifier une nouvelle marque » (pas de vrai site, dropshipping, arnaque) ;
+   - elle a été recyclée il y a moins de 90 jours (`etat/suivi.md`).
+3. **Attendre le bon moment**, pour ne jamais gêner le deal du créateur :
+   - le créateur dit non, ou la marque n'a pas de budget pour lui : tout de suite ;
+   - le créateur dit oui : quand sa collab est signée, pour une prochaine campagne ;
+   - rien de tranché : 3 jours ouvrés après le premier mail.
+4. **Le brouillon**, un nouveau mail depuis partnerships@ (`creer_brouillon_mail`, la bonne boîte pour le roster) :
+   - 2 ou 3 créateurs du roster actif qui collent à la marque, vérifiés comme dans « La proposition sur mesure » (`verifier_exclusivite`, `fiche_createur`, `memoire_createur` : ses REFUS d'abord), chacun avec une phrase sur pourquoi lui et le lien de son media kit ;
+   - tu peux dire que le créateur qu'elle a contacté fait partie de l'agence. Jamais un mot sur leur échange : ni prix, ni détails, ni « il a refusé » ;
+   - court, dans la voix de Marc (`fiches/voix.md`), une seule question à la fin (un appel de 15 minutes, ou « je vous envoie une proposition ? »).
+5. **La suite** : l'expéditeur entre dans les Contacts (`ajouter_contact`, note « recyclage : a écrit à <créateur> le <date> »), une ligne `recyclage <Marque>` dans `etat/suivi.md`, une tâche de relance à J+5. Au point, une ligne par marque : « ♻️ Nova a écrit à Léa → mail roster prêt depuis partnerships@ », avec son bouton. 5 recyclages par jour au plus. Rien ne part sans le « oui » de Marc.
 
 ## Les vidéos qui cartonnent
 

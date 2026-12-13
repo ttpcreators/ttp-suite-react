@@ -81,9 +81,10 @@ export function MailSettingsDialog({ open, onClose }: { open: boolean; onClose: 
     // Logo collé comme image intégrée : trop lourd pour être ajouté à chaque mail.
     if (html.length > 400_000) return toast("Signature trop lourde : copie-la depuis un mail envoyé (logo en lien), pas depuis une capture.");
     setSaving(true);
-    const ok = await saveMailSettings({ signatureHtml: html, signatureOn: on, delaySec: delay });
+    const r = await saveMailSettings({ signatureHtml: html, signatureOn: on, delaySec: delay });
     setSaving(false);
-    if (!ok) return toast("Réglages non enregistrés");
+    if (r === "conflit") return onClose(); // changés ailleurs : rechargés, une ligne prévient
+    if (r !== "ok") return toast("Réglages non enregistrés");
     toast("Réglages des mails enregistrés ✓");
     onClose();
   };

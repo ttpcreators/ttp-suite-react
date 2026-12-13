@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alfredHorsLigne, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, OUTIL_SPARK, OUTIL_WHATSAPP, rappelsPropres, RAPPELS_MAX, reglagesPropres, REGLAGES_DE_BASE, typeLien, typePhoto } from "./alfredPont.ts";
+import { alfredHorsLigne, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lireSuiviWhatsApp, OUTIL_SPARK, OUTIL_WHATSAPP, propositionDeRef, rappelsPropres, RAPPELS_MAX, reglagesPropres, REGLAGES_DE_BASE, typeLien, typePhoto } from "./alfredPont.ts";
 
 describe("pont Alfred ↔ app", () => {
   it("complète et borne les réglages", () => {
@@ -8,6 +8,8 @@ describe("pont Alfred ↔ app", () => {
     expect(r.heures.matin).toBe(8);
     expect(r.heures.soir).toBe(17);
     expect(r.heures.veille).toEqual([11, 15]);
+    // Les passages coupés dans l'app (idée 11 du 13/12) arrivent à l'iMac, rien d'autre.
+    expect(reglagesPropres({ regles: { matin: false, soir: true, rien: false } }).regles).toEqual({ matin: false });
     expect(r.sonner).toEqual({ points: false, valider: true });
   });
 
@@ -99,5 +101,30 @@ describe("pont Alfred ↔ app : rappels et envois hors connecteur (lot 4)", () =
     expect(envoiHorsConnecteur({ canal: "spark", boite: "nova.pro@exemple.fr" })).toBeNull();
     expect(envoiHorsConnecteur({ canal: "spark", a: "paul@marque.fr" })).toBeNull();
     expect(envoiHorsConnecteur({ canal: "mail" })).toBeNull();
+  });
+});
+
+describe("pont Alfred ↔ app : la file WhatsApp synchronisée (idée 9)", () => {
+  it("garde seulement des faits et des suivis valides, sans doublon", () => {
+    const r = lireSuiviWhatsApp({
+      faits: [{ ref: "1a2b3c4d", statut: "envoye" }, { ref: "1a2b3c4d", statut: "ecarte" }, { ref: "5e6f7a8b", statut: "valide" }, { ref: "XYZ", statut: "envoye" }, null],
+      suivis: ["9c0d1e2f", "9c0d1e2f", "1a2b3c4d", "pas-un-id", 12],
+    });
+    expect(r.faits).toEqual([{ ref: "1a2b3c4d", statut: "envoye" }]);
+    expect(r.suivis).toEqual(["9c0d1e2f"]);
+    expect(lireSuiviWhatsApp(undefined)).toEqual({ faits: [], suivis: [] });
+    expect(lireSuiviWhatsApp({ faits: "non", suivis: {} })).toEqual({ faits: [], suivis: [] });
+  });
+  it("plafonne ce que l'iMac peut demander", () => {
+    const refs = Array.from({ length: 300 }, (_, i) => i.toString(16).padStart(8, "0"));
+    const r = lireSuiviWhatsApp({ faits: refs.map((ref) => ({ ref, statut: "envoye" })), suivis: refs });
+    expect(r.faits).toHaveLength(50);
+    expect(r.suivis).toHaveLength(150);
+  });
+  it("retrouve une proposition par ses 8 premiers caractères, seulement sans ambiguïté", () => {
+    const rows = [{ id: "1a2b3c4d-0000-4000-8000-000000000001" }, { id: "5e6f7a8b-0000-4000-8000-000000000002" }, { id: "5e6f7a8b-0000-4000-8000-000000000003" }];
+    expect(propositionDeRef(rows, "1a2b3c4d")?.id).toBe(rows[0].id);
+    expect(propositionDeRef(rows, "5e6f7a8b")).toBeNull();
+    expect(propositionDeRef(rows, "00000000")).toBeNull();
   });
 });

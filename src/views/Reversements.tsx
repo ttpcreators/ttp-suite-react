@@ -244,12 +244,12 @@ export function Reversements() {
                   </div>
                 </div>
                 {owesMoney(r) ? (
-                  <div className="rounded-full bg-amber/15 px-3 py-1 text-[12px] font-bold text-amber">Reste {formatEuro(r.reste)}</div>
+                  <div className="rounded-full bg-amber/15 px-3 py-1 text-[12px] font-semibold text-amber">Reste {formatEuro(r.reste)}</div>
                 ) : overpaid(r) ? (
                   // Versé plus que dû (facture supprimée ou repassée « en attente » après un virement).
-                  <div className="rounded-full bg-amber/15 px-3 py-1 text-[12px] font-bold text-amber">Trop versé {formatEuro(-r.reste)}</div>
+                  <div className="rounded-full bg-amber/15 px-3 py-1 text-[12px] font-semibold text-amber">Trop versé {formatEuro(-r.reste)}</div>
                 ) : (
-                  <div className="rounded-full bg-signal/15 px-3 py-1 text-[12px] font-bold text-signaltext">À jour ✓</div>
+                  <div className="rounded-full bg-signal/15 px-3 py-1 text-[12px] font-semibold text-signaltext">À jour ✓</div>
                 )}
               </div>
 
@@ -378,7 +378,7 @@ function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-panel p-3">
       <div className="text-[11px] font-medium text-muted-foreground">{label}</div>
-      <div className="mt-1 truncate text-sm font-bold tracking-tight text-foreground">{value}</div>
+      <div className="mt-1 truncate text-sm font-semibold tracking-tight text-foreground">{value}</div>
     </div>
   );
 }

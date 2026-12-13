@@ -8,7 +8,7 @@
  * Réservé à l'agence FONDATEUR (les checks lisent des données finance/RLS).
  */
 import { supabase } from "@/lib/supabase";
-import { saveAppStateKey, getAppState, invalidateAppState } from "@/lib/appState";
+import { getAppState, getAppStateKey, updateAppStateKey } from "@/lib/appState";
 
 const SUPABASE_URL = "https://zizvggziggswhrbuyhuo.supabase.co";
 
@@ -133,15 +133,18 @@ async function checkCoherence(): Promise<DiagCheck> {
   }
 }
 
+/** Heure (ms) du dernier audit enregistré : petite clé du bloc commun. */
+const DIAG_DERNIER = "diagnosticDernier";
+
 /** Lance tous les checks, enregistre l'instantané (plafonné à 60), et le renvoie. */
 export async function runDiagnostics(): Promise<DiagSnapshot> {
   const checks = await Promise.all([checkDb(), checkAuth(), checkStorage(), checkEdge(), checkIntegrity(), checkCoherence()]);
   const overall = checks.reduce((acc, c) => worst(acc, c.status), "ok" as DiagStatus);
   const snap: DiagSnapshot = { ts: Date.now(), overall, checks };
   try {
-    invalidateAppState();
-    const hist = ((await getAppState())["diagnosticHistory"] as DiagSnapshot[]) ?? [];
-    await saveAppStateKey("diagnosticHistory", [snap, ...hist].slice(0, 60));
+    await updateAppStateKey<DiagSnapshot[]>("diagnosticHistory", (cur) => [snap, ...((cur as DiagSnapshot[] | undefined) ?? [])].slice(0, 60));
+    // Heure du dernier audit, dans le bloc commun : l'ouverture de l'app ne charge pas l'historique.
+    await updateAppStateKey<number>(DIAG_DERNIER, (cur) => (typeof cur === "number" && cur >= snap.ts ? undefined : snap.ts));
   } catch {
     /* l'enregistrement de l'historique est best-effort */
   }
@@ -152,9 +155,10 @@ const EIGHT_H = 8 * 3600 * 1000;
 /** Relance un audit si le dernier date de +8 h (→ matin + soir à l'ouverture de l'app). */
 export async function maybeAutoRun(): Promise<void> {
   try {
-    const hist = ((await getAppState())["diagnosticHistory"] as DiagSnapshot[]) ?? [];
-    const last = hist[0];
-    if (last && Date.now() - last.ts < EIGHT_H) return;
+    const dernier = (await getAppState())[DIAG_DERNIER];
+    // Pas encore d'heure notée (premier passage) : on la prend dans l'historique.
+    const last = typeof dernier === "number" ? dernier : (((await getAppStateKey("diagnosticHistory")) as DiagSnapshot[] | undefined)?.[0]?.ts ?? null);
+    if (last !== null && Date.now() - last < EIGHT_H) return;
     await runDiagnostics();
   } catch {
     /* silencieux */

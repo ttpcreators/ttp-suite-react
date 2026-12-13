@@ -1,8 +1,8 @@
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, Pencil, LayoutGrid, List, Table2 } from "@/components/icons";
+import { Check, ChevronLeft, ChevronRight, Pencil, LayoutGrid, List, Table2 } from "@/components/icons";
 import { Progress } from "@/components/ui/progress";
-import { useAppState, saveAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
+import { useAppState, updateAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { AddButton, InlineForm, TextField, DeleteButton } from "@/components/ui/form";
 import { ConfirmDialog } from "@/components/ui/action-menu";
@@ -90,6 +90,9 @@ const DEFAULT_CHECKLISTS: Checklist[] = [
   { id: "default", name: "Collaboration type", done: {} },
 ];
 
+/** Barre d'avancement : grise pendant le travail, verte seulement une fois finie (vert = validé). */
+const barTone = (pct: number) => (pct >= 100 ? "bg-[var(--st-ok)]" : "bg-foreground/60");
+
 type ChecklistView = "cards" | "list" | "table";
 
 export function Checklist() {
@@ -98,6 +101,8 @@ export function Checklist() {
   );
   const [lists, setLists] = useState<Checklist[]>(DEFAULT_CHECKLISTS);
   const [view, setView] = useStickyState<ChecklistView>("checklist:vue", ["cards", "list", "table"], "cards");
+  // Les checklists finies (100 %) : repliées en bas, pour ne voir que celles en cours.
+  const [doneOpen, setDoneOpen] = useStickyState<"0" | "1">("checklist:terminees", ["0", "1"], "0");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [name, setName] = useState("");
@@ -121,35 +126,36 @@ export function Checklist() {
     };
   }, [live]);
 
-  const shown = mergeChecklists(lists, collabs);
+  const all = mergeChecklists(lists, collabs);
+  const isDone = (ck: (typeof all)[number]) => TOTAL_STEPS > 0 && doneCountOf(ck) >= TOTAL_STEPS;
+  const shown = all.filter((ck) => !isDone(ck));
+  const finished = all.filter(isDone);
 
   // Synchronise l'état local dès que le blob est chargé.
   useEffect(() => {
     if (data) setLists(data);
   }, [data]);
 
-  // Écritures relues sur l'état FRAIS du blob juste avant de fusionner, pour ne pas
-  // écraser une checklist (ou une coche) faite en parallèle par l'autre compte agence.
+  // Écritures appliquées sur l'état FRAIS du blob, et réappliquées si l'autre compte agence
+  // a écrit entre-temps (updateAppStateKey) : sa checklist ou sa coche n'est pas effacée.
   // Sérialisées : deux clics rapides ne lisent pas le même état.
   const chainRef = useRef<Promise<unknown>>(Promise.resolve());
   const persistFresh = (mutate: (fresh: Checklist[]) => Checklist[]): Promise<boolean> => {
     const run = chainRef.current.then(async () => {
-      let fresh: Checklist[];
+      const r = await updateAppStateKey<Checklist[]>("checklists", (cur) => mutate((cur as Checklist[] | undefined) ?? DEFAULT_CHECKLISTS));
+      if (r.etat === "ok") {
+        setLists(r.valeur);
+        return true;
+      }
+      if (r.etat === "erreur") toast("Erreur, réessaie");
+      // Retour à l'état de la base (une coche optimiste est annulée).
       try {
         invalidateAppState();
-        fresh = ((await getAppState())["checklists"] as Checklist[]) ?? DEFAULT_CHECKLISTS;
+        setLists(((await getAppState())["checklists"] as Checklist[]) ?? DEFAULT_CHECKLISTS);
       } catch {
-        toast("Erreur de lecture, réessaie");
-        return false;
+        /* hors ligne : l'écran se recale au prochain rafraîchissement */
       }
-      const next = mutate(fresh);
-      setLists(next);
-      const ok = await saveAppStateKey("checklists", next);
-      if (!ok) {
-        setLists(fresh); // rollback sur l'état serveur
-        toast("Erreur, réessaie");
-      }
-      return ok;
+      return false;
     });
     chainRef.current = run.catch(() => {});
     return run;
@@ -214,7 +220,7 @@ export function Checklist() {
 
   const toggleStep = async (id: string) => {
     const ckId = selectedId;
-    const cur = shown.find((c) => c.id === ckId);
+    const cur = all.find((c) => c.id === ckId);
     if (!cur) return;
     // Reliée à une collab : c'est l'étape de la collab qui coche (une seule source d'avancement).
     if (cur.collab) return toast("Cette checklist suit l'étape de la collab : fais avancer la collab");
@@ -250,7 +256,7 @@ export function Checklist() {
     );
   }
 
-  const selected = shown.find((c) => c.id === selectedId) ?? null;
+  const selected = all.find((c) => c.id === selectedId) ?? null;
 
   /* La boîte de confirmation est rendue dans les DEUX vues : la vue liste sortait en
      `return` avant de l'atteindre, donc le bouton supprimer armait `pendingDel` sans
@@ -275,10 +281,10 @@ export function Checklist() {
       <div>
         <PageHeaderRow>
           <div className="text-sm text-muted-foreground">
-            {shown.length} checklist{shown.length > 1 ? "s" : ""}
+            {shown.length} en cours
           </div>
           <div className="flex items-center gap-2">
-            {shown.length > 0 && (
+            {all.length > 0 && (
               <Tabs
                 label="Affichage des checklists"
                 items={[
@@ -314,7 +320,7 @@ export function Checklist() {
 
         {shown.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border bg-panel/50 px-5 py-10 text-center text-[13px] text-muted-foreground">
-            Aucune checklist.
+            {finished.length ? "Aucune en cours." : "Aucune checklist."}
           </div>
         ) : view === "cards" ? (
           <div className="grid gap-3 sm:grid-cols-2">
@@ -340,14 +346,14 @@ export function Checklist() {
                       </div>
                     </button>
                     <div className="flex items-center gap-2">
-                      <span className="text-lg font-bold tabular-nums text-foreground">
+                      <span className="text-lg font-light tabular-nums text-foreground">
                         {pct}%
                       </span>
                       {!ck.collab && <DeleteButton onClick={() => askRemove(ck)} />}
                     </div>
                   </div>
                   <button type="button" onClick={() => setSelectedId(ck.id)} aria-label={`Ouvrir ${ck.name}`} className="-my-2 py-2">
-                    <Progress value={pct} className="h-2" />
+                    <Progress value={pct} className="h-2 bg-field" indicatorClassName={barTone(pct)} />
                   </button>
                 </div>
               );
@@ -368,9 +374,9 @@ export function Checklist() {
                     <div className="mt-0.5 text-[11px] text-faint tabular-nums">{subLine(ck, dc)}</div>
                   </button>
                   <div className="hidden w-40 shrink-0 sm:block">
-                    <Progress value={pct} className="h-1.5" />
+                    <Progress value={pct} className="h-1.5 bg-field" indicatorClassName={barTone(pct)} />
                   </div>
-                  <span className="w-12 shrink-0 text-right text-sm font-bold tabular-nums text-foreground">{pct}%</span>
+                  <span className="w-12 shrink-0 text-right text-sm font-medium tabular-nums text-foreground">{pct}%</span>
                   {!ck.collab && <DeleteButton onClick={() => askRemove(ck)} />}
                 </div>
               );
@@ -401,8 +407,8 @@ export function Checklist() {
                       <td className="px-4 py-3 text-right text-[12px] tabular-nums text-muted-foreground">{ck.collab ? `${stepDef(ck.collab.step).short} · ` : ""}{dc} / {TOTAL_STEPS}</td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-2">
-                          <div className="hidden w-24 sm:block"><Progress value={pct} className="h-1.5" /></div>
-                          <span className="w-10 text-right text-[13px] font-bold tabular-nums text-foreground">{pct}%</span>
+                          <div className="hidden w-24 sm:block"><Progress value={pct} className="h-1.5 bg-field" indicatorClassName={barTone(pct)} /></div>
+                          <span className="w-10 text-right text-[13px] font-medium tabular-nums text-foreground">{pct}%</span>
                         </div>
                       </td>
                       <td className="px-4 py-3">
@@ -414,6 +420,31 @@ export function Checklist() {
               </tbody>
             </table>
           </div>
+        )}
+        {finished.length > 0 && (
+          <section className="mt-5">
+            <button
+              type="button"
+              onClick={() => setDoneOpen(doneOpen === "1" ? "0" : "1")}
+              aria-expanded={doneOpen === "1"}
+              className="flex items-center gap-1.5 rounded-lg px-1 py-1 text-[13px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ChevronRight className={cn("h-4 w-4 transition-transform duration-200", doneOpen === "1" && "rotate-90")} />
+              Terminées ({finished.length})
+            </button>
+            {doneOpen === "1" && (
+              <div className="mt-2 overflow-hidden rounded-[22px] bg-surface">
+                {finished.map((ck) => (
+                  <div key={ck.id} className="flex items-center gap-3 border-b border-border px-4 py-2.5 last:border-b-0 hover:bg-rowhover">
+                    <Check className="h-4 w-4 shrink-0 text-[var(--st-ok)]" />
+                    <button type="button" onClick={() => setSelectedId(ck.id)} className="min-w-0 flex-1 truncate text-left text-[13px] text-foreground">{ck.name}</button>
+                    {ck.collab && <span className="shrink-0 text-[11px] text-faint">{stepDef(ck.collab.step).short}</span>}
+                    {!ck.collab && <DeleteButton onClick={() => askRemove(ck)} />}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         )}
         {confirmDialog}
       </div>
@@ -471,7 +502,7 @@ export function Checklist() {
             </div>
           </div>
           <div className="flex items-center gap-4">
-            <div className="text-3xl font-bold tracking-tight tabular-nums text-foreground">
+            <div className="text-3xl font-semibold tracking-tight tabular-nums text-foreground">
               {pct}%
             </div>
             {Object.keys(selected.done).length > 0 && (
@@ -485,7 +516,7 @@ export function Checklist() {
             )}
           </div>
         </div>
-        <Progress value={pct} className="h-2.5" />
+        <Progress value={pct} className="h-2.5 bg-field" indicatorClassName={barTone(pct)} />
       </div>
 
       {/* Phases */}

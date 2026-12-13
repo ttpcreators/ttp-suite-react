@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Trash2, Copy, Users, Sparkles, SlidersHorizontal, RotateCcw, Minus, Search, Check, FileText, Handshake, ChevronDown, PenLine, Send, X, Image as ImageIcon } from "@/components/icons";
+import { Plus, Trash2, Copy, Users, Sparkles, SlidersHorizontal, RotateCcw, Minus, Search, Check, FileText, Handshake, ChevronDown, PenLine, Send, X, Image as ImageIcon, LayoutGrid } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { useCreators, type CreatorLite } from "@/lib/useCreators";
-import { formatEuro, getAppState, invalidateAppState, parseAmount, saveAppStateKey, useAppState } from "@/lib/appState";
+import { formatEuro, getAppState, invalidateAppState, mergeAppStateDiff, parseAmount, useAppState } from "@/lib/appState";
 import { cn, titleCase } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
 import { Tabs } from "@/components/ui/animated-tabs";
@@ -32,10 +32,9 @@ import { putInvoicePrefill } from "@/lib/invoicePrefill";
 import { saveProposal } from "@/lib/prospectsDb";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { audienceForAll, creatorAudience, NO_AUD, type Aud, type AudienceRow } from "@/lib/creatorAudience";
-import { kitRatesFromPrices, mergeRates, type KitRate, type RatesMerge } from "@/lib/mediakitRates";
-import { readKit, writeKitRates } from "@/lib/mediakitRatesDb";
-import { KitRatesDialog } from "@/components/kit-rates-dialog";
 import { CheckRow, QualityBlock, Stepper, T_INPUT, TarifDetail, TarifGridEditor, TarifPrice, TarifWarnings, type Justifs } from "./PricingTarif";
+import { PricingGrille } from "./PricingGrille";
+import { useStickyState } from "@/lib/useStickyState";
 import { normaliserCachet } from "../../supabase/functions/_shared/cachet.ts";
 
 /** Créateur choisi : aucun (recherche), saisie libre, ou l'id d'un créateur du roster. */
@@ -46,10 +45,16 @@ const rid = () => `p${Date.now().toString(36)}${(_rid += 1)}`;
 
 const LBL = "text-[12px] font-medium text-muted-foreground";
 const BLOCK = "rounded-[22px] bg-surface p-5";
-const BLOCK_TITLE = "mb-3 text-[14px] font-semibold text-foreground";
+const BLOCK_TITLE = "mb-4 flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-foreground";
+
+/** Numéro d'étape devant le titre d'un bloc : la page se lit de haut en bas, 1, 2, 3… */
+function StepNum({ n }: { n: number }) {
+  return <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-foreground text-[11px] font-semibold tabular-nums text-background">{n}</span>;
+}
 const SMALL = "text-[11px] text-muted-foreground";
 
 type Mode = "influence" | "ugc";
+const VUES = ["grille", "influence", "ugc"] as const;
 /** Un livrable d'influence : plateforme, format, quantité. L'audience vit par plateforme. */
 type InfRow = { id: string; platform: PlatKey; format: string; qty: number };
 const SRC_LABEL: Record<string, string> = {
@@ -100,7 +105,9 @@ const monthsLabel = (n: number) => (n ? `${n} mois` : "Aucun");
 
 export function Pricing() {
   const creators = useCreators();
-  const [mode, setMode] = useState<Mode>("influence");
+  // Onglet de la page : grille de prix (roster et scouting), calcul d'un deal influence, UGC.
+  const [vue, setVue] = useStickyState("tarifs:vue", VUES, "grille");
+  const mode: Mode = vue === "ugc" ? "ugc" : "influence";
   const [creatorId, setCreatorId] = useState<string>(NONE);
   const [level, setLevel] = useState<string>("confirme");
 
@@ -136,9 +143,6 @@ export function Pricing() {
   const [proposeOpen, setProposeOpen] = useState(false);
   // Copier / Proposer : aucun prix ne part vers une marque sans validation de Marc.
   const [pendingSend, setPendingSend] = useState<"copy" | "propose" | null>(null);
-  // « Mettre au kit » : prix d'un contenu de chaque livrable → grille du media kit du créateur.
-  const [kitPlan, setKitPlan] = useState<{ computed: KitRate[]; merge: RatesMerge; hideRates: boolean } | null>(null);
-  const [kitBusy, setKitBusy] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -340,33 +344,6 @@ export function Pricing() {
     toast(r.created ? `Prospect ${brand.trim()} créé ✓` : `Proposition ajoutée à ${brand.trim()} ✓`);
     return true;
   };
-  // Seulement pour un créateur du roster, en influence : prix de base d'UN contenu par format.
-  const kitCreatorId = mode === "influence" && selName ? creatorId : null;
-  const prepareKit = async () => {
-    if (!kitCreatorId || kitBusy) return;
-    const computed = kitRatesFromPrices(tarif.lines.filter((l) => l.priced).map((l) => {
-      const [platform, format] = l.key.split(".") as [PlatKey, string];
-      return { platform, format, price: l.unitBase };
-    }));
-    if (!computed.length) return toast("Rien à mettre au kit : il manque les vues");
-    setKitBusy(true);
-    const kit = await readKit(kitCreatorId);
-    setKitBusy(false);
-    if (!kit) return toast("Media kit illisible, réessaie");
-    const merge = mergeRates(Array.isArray(kit.rates) ? kit.rates : [], computed);
-    if (!merge.added.length && !merge.replaced.length) return toast(`Le media kit de ${who} a déjà ces tarifs`);
-    setKitPlan({ computed, merge, hideRates: !!kit.hideRates });
-  };
-  const applyKit = async () => {
-    if (!kitPlan || !kitCreatorId || kitBusy) return;
-    setKitBusy(true);
-    const done = await writeKitRates(kitCreatorId, kitPlan.computed);
-    setKitBusy(false);
-    if (!done) return toast("Erreur, réessaie");
-    setKitPlan(null);
-    toast(`Tarifs ajoutés au media kit de ${who}. En ligne au prochain passage du site.`);
-  };
-
   const writeCollab = async (c: CollabPick) => {
     const ok = await dbUpdate("collabs", c.id, { cachet: collabCachet, deliverables: collabDeliverables || null });
     toast(ok ? "Collab mise à jour ✓" : "Erreur, réessaie");
@@ -385,7 +362,7 @@ export function Pricing() {
 
   const priceCard = (
     <>
-      <div className="text-[12px] font-medium text-muted-foreground">
+      <div className="text-[12px] font-medium tracking-wide text-muted-foreground">
         {[mode === "influence" ? "Influence" : "UGC", who].filter(Boolean).join(" · ")}
       </div>
       {hasResult ? (
@@ -393,14 +370,17 @@ export function Pricing() {
           <TarifPrice r={tarif} />
         ) : (
           <>
-            <div className="mt-1 text-[30px] font-semibold leading-tight tracking-tight tabular-nums text-foreground xl:text-[36px]">{priceRange(ugc.min, ugc.max)}</div>
+            <div className="mt-1 text-[34px] font-extralight leading-none tracking-tight tabular-nums text-foreground lg:mt-2 lg:text-[44px]">{priceRange(ugc.min, ugc.max)}</div>
             <div className="mt-1 text-[13px] text-muted-foreground">
               Cible <span className="font-semibold tabular-nums text-foreground">{formatEuro(ugc.mid)} HT</span>
             </div>
           </>
         )
       ) : (
-        <div className="mt-1 text-[20px] font-semibold leading-snug tracking-tight text-muted-foreground">{missingFirst ?? "Ajoute un livrable"}</div>
+        <>
+          <div className="mt-1 text-[24px] font-extralight leading-tight tracking-tight text-foreground lg:mt-2 lg:text-[32px]">{missingFirst ?? "Ajoute un livrable"}</div>
+          <div className="mt-1.5 text-[12px] text-muted-foreground max-lg:hidden">Complète les étapes à gauche : le prix s'affiche ici.</div>
+        </>
       )}
     </>
   );
@@ -419,7 +399,6 @@ export function Pricing() {
         onQuote={createQuote}
         onQuote3={mode === "influence" ? createQuote3 : undefined}
         onPropose={() => setPendingSend("propose")}
-        onKit={kitCreatorId ? () => void prepareKit() : undefined}
         collabOpen={collabOpen}
         onCollabOpen={(v) => {
           setCollabOpen(v);
@@ -431,13 +410,13 @@ export function Pricing() {
           setPendingCollab(c);
         }}
       />
-      <div className="mt-3 text-[11px] text-faint">Aucun prix transmis à une marque sans validation de Marc.</div>
+      <div className="mt-3 text-center text-[11px] text-faint">Aucun prix transmis à une marque sans validation de Marc.</div>
     </>
   );
 
   return (
     <div>
-      {mode === "influence" && (
+      {vue === "influence" && (
         <PageHeaderRow>
           <Popover open={ratesOpen} onOpenChange={setRatesOpen}>
             <PopoverTrigger asChild>
@@ -457,13 +436,15 @@ export function Pricing() {
         className="mb-4"
         label="Type de package"
         items={[
+          { value: "grille", label: "Grille", icon: <LayoutGrid className="h-3.5 w-3.5" /> },
           { value: "influence", label: "Influence", icon: <Users className="h-3.5 w-3.5" /> },
           { value: "ugc", label: "UGC", icon: <Sparkles className="h-3.5 w-3.5" /> },
         ]}
-        value={mode}
-        onValueChange={(v) => setMode(v as Mode)}
+        value={vue}
+        onValueChange={(v) => setVue(v as (typeof VUES)[number])}
       />
 
+      {vue === "grille" ? <PricingGrille /> : <>
       {/* Téléphone : le prix reste visible en haut pendant la saisie. */}
       {/* Téléphone : collée SOUS la barre de titre iOS (collante elle aussi : 44 px + encoche). */}
       <div className="sticky top-0 z-20 -mx-4 mb-4 border-b border-border bg-background/95 px-4 py-3 backdrop-blur max-md:top-[calc(env(safe-area-inset-top)+2.75rem)] lg:hidden">{priceCard}</div>
@@ -472,7 +453,7 @@ export function Pricing() {
         {/* ============ ENTRÉES ============ */}
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-7">
           <section className={BLOCK}>
-            <div className={BLOCK_TITLE}>Qui</div>
+            <div className={BLOCK_TITLE}><StepNum n={1} />Qui</div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <span className={LBL}>Créateur</span>
@@ -526,7 +507,8 @@ export function Pricing() {
 
           {mode === "influence" && (
             <section className={BLOCK}>
-              <div className={cn(BLOCK_TITLE, "flex items-center gap-1.5")}>
+              <div className={BLOCK_TITLE}>
+                <StepNum n={2} />
                 Données du créateur
                 <HelpTip title="Données du créateur">
                   <p>Vues médianes des 10 derniers contenus, hors viraux et boostés. Les chiffres repris du media kit ou des relevés automatiques sont des moyennes : à vérifier.</p>
@@ -548,7 +530,12 @@ export function Pricing() {
                           <input inputMode="decimal" value={a.followers} onChange={(e) => setAudOf(k, { followers: e.target.value })} placeholder="12 000" className={T_INPUT} />
                         </label>
                         <label className="flex flex-col gap-1">
-                          <span className={SMALL}>Engagement vues %</span>
+                          <span className={cn(SMALL, "flex items-center gap-1 whitespace-nowrap")}>
+                            Engagement %
+                            <HelpTip title="Engagement">
+                              <p>Calculé sur les vues, pas sur les abonnés : (likes + commentaires + partages) ÷ vues.</p>
+                            </HelpTip>
+                          </span>
                           <input
                             inputMode="decimal"
                             value={a.er}
@@ -594,7 +581,7 @@ export function Pricing() {
           )}
 
           <section className={BLOCK}>
-            <div className={BLOCK_TITLE}>Livrables</div>
+            <div className={BLOCK_TITLE}><StepNum n={mode === "influence" ? 3 : 2} />Livrables</div>
             {mode === "influence" ? (
               <>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -658,7 +645,7 @@ export function Pricing() {
           </section>
 
           <section className={BLOCK}>
-            <div className={BLOCK_TITLE}>Conditions</div>
+            <div className={BLOCK_TITLE}><StepNum n={mode === "influence" ? 4 : 3} />Conditions</div>
             {mode === "influence" ? (
               <>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -747,6 +734,7 @@ export function Pricing() {
 
           {mode === "influence" && (
             <section className={BLOCK}>
+              <div className={BLOCK_TITLE}><StepNum n={5} />Qualité</div>
               <QualityBlock
                 coef={coef}
                 suggested={suggested}
@@ -765,7 +753,7 @@ export function Pricing() {
         </div>
 
         {/* ============ RÉSULTAT (collé en haut au défilement) ============ */}
-        <section className="hidden min-w-0 flex-col rounded-[22px] bg-surface p-5 lg:sticky lg:top-4 lg:col-span-5 lg:flex lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
+        <section className="hidden min-w-0 flex-col rounded-[22px] bg-surface p-6 lg:sticky lg:top-4 lg:col-span-5 lg:flex lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
           {priceCard}
           {warnings}
           {detail}
@@ -779,6 +767,7 @@ export function Pricing() {
           {actions}
         </section>
       </div>
+      </>}
 
       {pendingSend && (
         <ConfirmDialog
@@ -806,17 +795,6 @@ export function Pricing() {
         />
       )}
 
-      {kitPlan && (
-        <KitRatesDialog
-          title={`Media kit de ${who}`}
-          merge={kitPlan.merge}
-          hideRates={kitPlan.hideRates}
-          confirmLabel="Mettre au kit"
-          busy={kitBusy}
-          onConfirm={() => void applyKit()}
-          onClose={() => setKitPlan(null)}
-        />
-      )}
       {pendingCollab && (
         <ConfirmDialog
           title="Ajouter à la collab"
@@ -989,31 +967,34 @@ function Actions({ disabled, onCopy, onQuote, onQuote3, onPropose, onKit, collab
   collabs: CollabPick[] | null;
   onPickCollab: (c: CollabPick) => void;
 }) {
-  const btn = "flex h-10 items-center justify-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-40";
+  const btn = "flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors disabled:pointer-events-none disabled:opacity-40 max-md:h-11 [&>svg]:shrink-0";
+  const ghost = cn(btn, "bg-field text-foreground hover:bg-rowhover");
   return (
-    <div className="mt-4 flex flex-wrap gap-2">
-      <button type="button" disabled={disabled} onClick={onCopy} className={cn(btn, "bg-field text-foreground hover:bg-rowhover")}>
-        <Copy className="h-4 w-4" /> Copier
-      </button>
-      <button type="button" disabled={disabled} onClick={onQuote} className={cn(btn, "bg-primary text-primary-foreground hover:opacity-90")} title="Nouvelle facture en brouillon dans Facturation, lignes remplies">
+    <div className="mt-5 flex flex-col gap-2">
+      {/* L'action principale seule, en entier ; les autres en grille de deux, grises. */}
+      <button type="button" disabled={disabled} onClick={onQuote} className={cn(btn, "h-11 w-full bg-primary font-semibold text-primary-foreground hover:opacity-90")} title="Nouvelle facture en brouillon dans Facturation, lignes remplies">
         <FileText className="h-4 w-4" /> Créer le devis
       </button>
+      <div className="grid grid-cols-2 gap-2">
+      <button type="button" disabled={disabled} onClick={onCopy} className={ghost}>
+        <Copy className="h-4 w-4" /> Copier
+      </button>
       {onQuote3 && (
-        <button type="button" disabled={disabled} onClick={onQuote3} className={cn(btn, "bg-field text-foreground hover:bg-rowhover")} title="Trois devis en brouillon : Essentiel, Pack (+ stories et TikTok), Ambassadrice 3 mois">
+        <button type="button" disabled={disabled} onClick={onQuote3} className={ghost} title="Trois devis en brouillon : Essentiel, Pack (+ stories et TikTok), Ambassadrice 3 mois">
           <FileText className="h-4 w-4" /> 3 options
         </button>
       )}
-      <button type="button" disabled={disabled} onClick={onPropose} className={cn(btn, "bg-field text-foreground hover:bg-rowhover")} title="Enregistre ce prix comme proposition sur le prospect de la marque (Prospection)">
+      <button type="button" disabled={disabled} onClick={onPropose} className={ghost} title="Enregistre ce prix comme proposition sur le prospect de la marque (Prospection)">
         <Send className="h-4 w-4" /> Proposer
       </button>
       {onKit && (
-        <button type="button" disabled={disabled} onClick={onKit} className={cn(btn, "bg-field text-foreground hover:bg-rowhover")} title="Écrit le prix d'un contenu de chaque livrable dans la grille de tarifs de son media kit">
+        <button type="button" disabled={disabled} onClick={onKit} className={ghost} title="Écrit le prix d'un contenu de chaque livrable dans la grille de tarifs de son media kit">
           <ImageIcon className="h-4 w-4" /> Mettre au kit
         </button>
       )}
       <Popover open={collabOpen} onOpenChange={onCollabOpen}>
         <PopoverTrigger asChild>
-          <button type="button" disabled={disabled} className={cn(btn, "bg-field text-foreground hover:bg-rowhover")} title="Écrit le cachet et les livrables dans une collab en cours">
+          <button type="button" disabled={disabled} className={cn(ghost, "col-span-2")} title="Écrit le cachet et les livrables dans une collab en cours">
             <Handshake className="h-4 w-4" /> Ajouter à la collab
           </button>
         </PopoverTrigger>
@@ -1034,6 +1015,7 @@ function Actions({ disabled, onCopy, onQuote, onQuote3, onPropose, onKit, collab
           )}
         </PopoverContent>
       </Popover>
+      </div>
     </div>
   );
 }
@@ -1110,7 +1092,8 @@ function RatesEditor({ rates, onClose }: { rates: RateOverrides; onClose: () => 
         next = { ...fresh };
         for (const k of touched) if (draft[k]) next[k] = draft[k];
       }
-      const ok = await saveAppStateKey("pricingRates", next);
+      // Seules les entrées changées sont écrites : un autre réglage du barème, changé ailleurs, reste.
+      const ok = await mergeAppStateDiff("pricingRates", fresh, next);
       toast(ok ? (reset ? "Barème par défaut rétabli ✓" : "Barème enregistré pour toute l'équipe ✓") : "Erreur, réessaie");
       if (ok) onClose();
     } catch {

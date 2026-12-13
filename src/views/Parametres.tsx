@@ -17,8 +17,9 @@ import { supabase, SUPABASE_URL, SUPABASE_KEY } from "@/lib/supabase";
 import { useTheme } from "@/lib/theme";
 import { ACCENT_PRESETS, ACCENT_GRADIENTS, getAccent, setAccent, isHex, parseGradient, THEME_CHOICES, type ThemeChoice } from "@/lib/accent";
 import { NOTIF_TEXTS_CREATOR, NOTIF_TEXTS_AGENCY, type NotifTextField } from "@/lib/notifTexts";
-import { useAppState, saveAppStateKey, getAppState, invalidateAppState, refreshAppState, type AppState } from "@/lib/appState";
+import { useAppState, saveAppStateKeyIf, updateAppStateKey, mergeAppStateKey, cachedAppStateValue, refreshAppState, type AppState } from "@/lib/appState";
 import { BACKUP_STATUS_KEY, backupStatusLine, latestStatus } from "../../supabase/functions/_shared/backupStatus.ts";
+import { SAUVEGARDE_SEMAINE_KEY, ligneEtatSemaine, nomFichierSemaine } from "../../supabase/functions/_shared/sauvegardeLisible.ts";
 import { WIDGET_KEY, sha256Hex, widgetKeyOf } from "../../supabase/functions/_shared/widget.ts";
 import { SCRIPTABLE_APP_STORE, nouvelleCle, widgetScript } from "@/lib/widgetScript";
 import { haptic, hapticsEnabled, setHapticsEnabled } from "@/lib/haptics";
@@ -54,6 +55,7 @@ export type NotifPrefs = {
   bellCreatorActivity?: boolean; // activité créateurs dans la cloche
   digestEvents?: boolean; // résumé matin : évènements du jour
   digestTasks?: boolean; // résumé matin : tâches & briefs à échéance
+  digestEnvois?: boolean; // notification du matin : envois de son agent qui attendent sa validation (idée 18 du 13/12)
   digestContracts?: boolean; // résumé matin : contrats ≤ 60 j
   digestInvoices?: boolean; // résumé matin : factures en retard
   digestRdvTomorrow?: boolean; // résumé matin : RDV prévus demain (rappel la veille)
@@ -138,6 +140,7 @@ const ENTRIES: Entry[] = [
       { title: "Rappels du matin aux créateurs", keywords: ["rappel", "créateurs", "rendu", "brief", "stats", "notification"] },
       { title: "Données créateurs à jour", keywords: ["stats", "roster", "mensuel", "abonnés"] },
       { title: "Sauvegarde mensuelle", keywords: ["sauvegarde", "backup", "csv", "export", "media kit", "crash"] },
+      { title: "Sauvegarde de la semaine", keywords: ["sauvegarde", "excel", "xlsx", "lundi", "drive", "créateurs", "collabs", "factures", "export"] },
       { title: "Rendez-vous (page publique)", keywords: ["rendez-vous", "rdv", "visio", "calendly", "réserver", "demi-journée", "agenda"] },
       { title: "Widget iPhone", keywords: ["widget", "iphone", "écran d'accueil", "scriptable", "écran verrouillé", "mails"] },
     ],
@@ -220,15 +223,21 @@ function RdvCard() {
   const { data: saved } = useAppState((s) => s[RDV_KEY]);
   const [c, setC] = useState<RdvConfig | null>(null);
   const [busy, setBusy] = useState(false);
+  // Valeur en base au début de la modification : l'écriture est refusée si elle a changé depuis.
+  const base = useRef<unknown>(undefined);
+  useEffect(() => {
+    if (c === null) base.current = cachedAppStateValue(RDV_KEY);
+  }, [c, saved]);
   const cur = c ?? lireRdv(saved);
   const edit = (patch: Partial<RdvConfig>) => setC({ ...cur, ...patch });
   const setPlage = (i: number, patch: Partial<Plage>) => edit({ plages: cur.plages.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
   const save = async (next: RdvConfig) => {
     setBusy(true);
-    const ok = await saveAppStateKey(RDV_KEY, next);
+    const r = await saveAppStateKeyIf(RDV_KEY, next, base.current);
     setBusy(false);
-    if (ok) setC(null);
-    toast(ok ? (next.actif ? "Page de rendez-vous ouverte ✓" : "Réglages enregistrés ✓") : "Erreur, réessaie");
+    if (r !== "erreur") setC(null); // enregistré, ou changé ailleurs : la version à jour s'affiche
+    if (r === "conflit") return;
+    toast(r === "ok" ? (next.actif ? "Page de rendez-vous ouverte ✓" : "Réglages enregistrés ✓") : "Erreur, réessaie");
   };
   const field = "h-9 rounded-xl bg-field px-2.5 text-[13px] text-foreground";
   return (
@@ -358,6 +367,59 @@ function BackupCard() {
 }
 
 /**
+ * Sauvegarde lisible de la semaine (fonction sauvegarde-semaine, cron le lundi) : un fichier
+ * Excel avec les créateurs, les collabs et les factures, rangé dans Google Drive. Sous le
+ * titre : l'état du dernier lundi (clé `sauvegardeSemaine` du blob). « Télécharger » le
+ * prépare tout de suite et l'enregistre sur l'appareil (fondateurs), sans rien ranger.
+ */
+function SauvegardeSemaineCard() {
+  const [busy, setBusy] = useState(false);
+  const { data: saved } = useAppState((s) => s[SAUVEGARDE_SEMAINE_KEY]);
+  const ligne = ligneEtatSemaine(saved, (iso) => fmtDay(iso));
+  const telecharger = async () => {
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("sauvegarde-semaine", { body: { telecharger: true }, timeout: 120_000 });
+      if (error || !(data instanceof Blob)) {
+        const ctx = (error as { context?: { status?: number } } | null)?.context;
+        toast(ctx?.status === 404 ? "Pas encore installée : la fonction sauvegarde-semaine n'est pas déployée." : ctx?.status === 401 ? "Réservé aux fondateurs." : "Fichier pas prêt, réessaie dans un instant.");
+        return;
+      }
+      // Type forcé en binaire : le fichier est enregistré, jamais ouvert par la page.
+      const url = URL.createObjectURL(new Blob([data], { type: "application/octet-stream" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = nomFichierSemaine(new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Paris" }));
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      toast("Fichier Excel téléchargé ✓");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card
+      title="Sauvegarde de la semaine"
+      hint="Chaque lundi matin, un fichier Excel avec tes créateurs, tes collabs et tes factures, en clair, rangé dans ton Google Drive (dossier « TTP Suite · Sauvegardes », puis « Chaque semaine »). Si quelque chose bloque, tu reçois un message. « Télécharger » le prépare tout de suite sur cet appareil."
+      right={
+        <button
+          type="button"
+          onClick={() => void telecharger()}
+          disabled={busy}
+          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-muted px-4 text-[13px] font-semibold text-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+        >
+          {busy ? "Préparation…" : "Télécharger"}
+        </button>
+      }
+    >
+      <p className={cn("text-[12px] leading-snug", ligne.echec ? "text-danger" : "text-muted-foreground")}>{ligne.texte}</p>
+    </Card>
+  );
+}
+
+/**
  * Widget iPhone (Scriptable) : crée une clé, en garde l'empreinte (blob `widgetKey`) et
  * donne le script à coller dans Scriptable. La clé n'est montrée qu'une fois : sans elle,
  * « Nouvelle clé » refait un script (l'ancien widget s'arrête).
@@ -369,13 +431,15 @@ function WidgetCard() {
   const [busy, setBusy] = useState(false);
   const [voir, setVoir] = useState(false);
   const creer = async () => {
+    const avant = cachedAppStateValue(WIDGET_KEY); // la clé que montre la carte
     if (etat && !(await askConfirm({ title: "Créer une nouvelle clé ?", message: "Le widget déjà posé sur ton iPhone s'arrêtera : il faudra recoller le nouveau script dans Scriptable.", confirmLabel: "Créer la clé", danger: true }))) return;
     setBusy(true);
     try {
       const cle = nouvelleCle();
-      const ok = await saveAppStateKey(WIDGET_KEY, { hash: await sha256Hex(cle), ts: Date.now() });
-      if (!ok) {
-        toast("Clé non enregistrée, réessaie dans un instant.");
+      // Refusée si une autre clé a été créée entre-temps (rechargée, et une ligne prévient).
+      const r = await saveAppStateKeyIf(WIDGET_KEY, { hash: await sha256Hex(cle), ts: Date.now() }, avant);
+      if (r !== "ok") {
+        if (r === "erreur") toast("Clé non enregistrée, réessaie dans un instant.");
         return;
       }
       setScript(widgetScript({ supabaseUrl: SUPABASE_URL, anonKey: SUPABASE_KEY, cle }));
@@ -730,17 +794,19 @@ function PagesCard() {
   const [all, setAll] = useState(false);
   const parked = local ?? data ?? [];
   const toggle = async (id: ViewId) => {
-    // Relecture fraîche : ne pas écraser ce qu'un collègue vient de changer.
-    invalidateAppState();
-    const fresh = hiddenPagesOf(await getAppState());
-    const next = fresh.includes(id) ? fresh.filter((x) => x !== id) : [...fresh, id];
-    setLocal(next);
-    window.dispatchEvent(new CustomEvent(HIDDEN_PAGES_EVENT, { detail: next }));
-    if (!(await saveAppStateKey(HIDDEN_PAGES_KEY, next))) {
-      setLocal(fresh);
-      window.dispatchEvent(new CustomEvent(HIDDEN_PAGES_EVENT, { detail: fresh }));
-      toast("Erreur d'enregistrement, réessaie");
-    }
+    // Valeur CIBLE (ce que montre l'écran), tout de suite à l'écran, puis appliquée sur la
+    // liste À JOUR et réappliquée si un collègue a écrit entre-temps : son changement reste.
+    const shown = parked;
+    const hide = !shown.includes(id);
+    const apply = (list: ViewId[]) => (hide ? (list.includes(id) ? list : [...list, id]) : list.filter((x) => x !== id));
+    const show = (list: ViewId[]) => {
+      setLocal(list);
+      window.dispatchEvent(new CustomEvent(HIDDEN_PAGES_EVENT, { detail: list }));
+    };
+    show(apply(shown));
+    const r = await updateAppStateKey<ViewId[]>(HIDDEN_PAGES_KEY, (cur) => apply(hiddenPagesOf({ [HIDDEN_PAGES_KEY]: cur })));
+    show(r.etat === "ok" ? r.valeur : shown);
+    if (r.etat === "erreur") toast("Erreur d'enregistrement, réessaie");
   };
   const { visible, total } = pagesVisibility(PAGE_IDS, parked);
   const families = all ? PAGE_FAMILIES : PAGE_FAMILIES.slice(0, FIRST_FAMILIES);
@@ -1323,12 +1389,18 @@ function SignatureCard() {
   const [draft, setDraft] = useState<SignatureData | null | undefined>(undefined); // undefined = rien de modifié
   const shown = draft === undefined ? data ?? null : draft;
   const [busy, setBusy] = useState(false);
+  // Valeur en base au début de la modification : l'écriture est refusée si elle a changé depuis.
+  const base = useRef<unknown>(undefined);
+  useEffect(() => {
+    if (draft === undefined) base.current = cachedAppStateValue(SIGNATURE_KEY);
+  }, [draft, data]);
   const save = async (next: SignatureData | null) => {
     setBusy(true);
-    const ok = await saveAppStateKey(SIGNATURE_KEY, next ? { ...next, at: new Date().toISOString() } : null);
+    const r = await saveAppStateKeyIf(SIGNATURE_KEY, next ? { ...next, at: new Date().toISOString() } : null, base.current);
     setBusy(false);
-    if (!ok) return toast("Erreur, signature non enregistrée");
+    if (r === "erreur") return toast("Erreur, signature non enregistrée");
     setDraft(undefined);
+    if (r === "conflit") return; // changée ailleurs : la signature à jour s'affiche
     toast(next ? (next.on === false ? "Signature gardée, mais plus posée sur les contrats" : "Signature enregistrée : elle sera posée sur les contrats ✓") : "Signature retirée");
   };
   const on = shown?.on !== false;
@@ -1376,13 +1448,10 @@ export function Parametres() {
   }, [stored]);
 
   const setPref = async (key: keyof NotifPrefs, value: boolean) => {
-    // Relecture FRAÎCHE avant fusion : ne pas réécrire la map depuis un état local
-    // périmé (sinon une préférence modifiée sur un autre appareil serait perdue).
-    invalidateAppState();
-    const fresh = ((await getAppState())["notifPrefs"] as NotifPrefs) ?? {};
-    const next = { ...fresh, [key]: value };
-    setPrefs(next);
-    const ok = await saveAppStateKey("notifPrefs", next);
+    // Cette préférence seulement (écriture par entrée) : une autre, changée sur un autre
+    // appareil au même moment, n'est pas effacée.
+    setPrefs((p) => ({ ...p, [key]: value }));
+    const ok = await mergeAppStateKey("notifPrefs", { [key]: value });
     if (!ok) toast("Erreur d'enregistrement, réessaie");
   };
 
@@ -1404,17 +1473,18 @@ export function Parametres() {
     setTexts((t) => ({ ...t, [key]: v }));
   };
   const saveText = async (key: string, value: string) => {
-    invalidateAppState();
-    const fresh = ((await getAppState())["notifTexts"] as Record<string, string>) ?? {};
-    const next = { ...fresh };
-    if (value.trim()) next[key] = value.trim();
-    else delete next[key]; // vide = revient au texte par défaut
-    const ok = await saveAppStateKey("notifTexts", next);
+    // Ce texte seulement (écriture par entrée) : un autre, changé ailleurs au même moment,
+    // n'est pas effacé. Vide = revient au texte par défaut.
+    const v = value.trim();
+    const ok = await mergeAppStateKey("notifTexts", v ? { [key]: v } : {}, v ? [] : [key]);
     if (!ok) {
       toast("Erreur d'enregistrement, réessaie"); // saisie conservée (toujours « dirty »)
       return;
     }
     dirtyTexts.current.delete(key);
+    const next = { ...(storedTexts ?? {}) };
+    if (v) next[key] = v;
+    else delete next[key];
     setTexts((prev) => mergeTexts(next, prev));
   };
 
@@ -1430,12 +1500,11 @@ export function Parametres() {
     }
   }, [storedProspect]);
   const saveProspect = async (patch: Partial<ProspectSettings>) => {
-    invalidateAppState();
-    const fresh = ((await getAppState())["prospectSettings"] as ProspectSettings) ?? {};
-    const next = { ...fresh, ...patch };
-    setProspect(next);
-    const ok = await saveAppStateKey("prospectSettings", next);
-    if (!ok) toast("Erreur d'enregistrement, réessaie");
+    // Appliqué sur la version À JOUR, réappliqué si un autre poste a écrit entre-temps ;
+    // un champ mis à undefined est retiré.
+    const r = await updateAppStateKey<ProspectSettings>("prospectSettings", (cur) => ({ ...((cur as ProspectSettings | undefined) ?? {}), ...patch }));
+    if (r.etat === "ok") setProspect(r.valeur);
+    else if (r.etat === "erreur") toast("Erreur d'enregistrement, réessaie");
   };
   const saveRelanceDays = () => {
     relanceDirty.current = false;
@@ -1640,6 +1709,12 @@ export function Parametres() {
             <Card title="Résumé du matin" hint="Chaque matin à 8h, une notification groupée, envoyée seulement s'il y a quelque chose à signaler.">
               <PrefRow label="Évènements du jour" hint="Tes rendez-vous du Planning prévus aujourd'hui." checked={on(prefs.digestEvents)} onChange={(v) => setPref("digestEvents", v)} />
               <PrefRow label="Tâches & briefs à échéance" hint="Ceux qui tombent aujourd'hui ou déjà en retard." checked={on(prefs.digestTasks)} onChange={(v) => setPref("digestTasks", v)} />
+              <PrefRow
+                label="Envois de ton agent à valider"
+                hint="Une notification à part, une fois par jour, à celui qui valide les envois d'un agent (Paramètres › Connexions Claude), avec leur nombre."
+                checked={on(prefs.digestEnvois)}
+                onChange={(v) => setPref("digestEnvois", v)}
+              />
               <PrefRow label="Contrats à surveiller" hint="Contrats qui se terminent dans moins de 60 jours (ou expirés)." checked={on(prefs.digestContracts)} onChange={(v) => setPref("digestContracts", v)} />
               <PrefRow label="Factures en retard" hint="Les factures passées en statut « retard »." checked={on(prefs.digestInvoices)} onChange={(v) => setPref("digestInvoices", v)} />
               <PrefRow label="RDV de demain" hint="Un rappel la veille des rendez-vous prévus le lendemain." checked={on(prefs.digestRdvTomorrow)} onChange={(v) => setPref("digestRdvTomorrow", v)} />
@@ -1678,6 +1753,7 @@ export function Parametres() {
               />
             </Card>
             <BackupCard />
+            <SauvegardeSemaineCard />
             <WidgetCard />
             <RdvCard />
           </>
@@ -1752,7 +1828,7 @@ export function Parametres() {
   return (
     <div className="@container/reglages">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <h1 className="page-title text-[28px] font-bold leading-tight tracking-[-0.025em] text-foreground">Paramètres</h1>
+        <h1 className="page-title text-[28px] font-semibold leading-tight tracking-[-0.025em] text-foreground">Paramètres</h1>
         <div className="relative w-full @2xl/reglages:w-72">
           <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <input
@@ -1815,7 +1891,7 @@ export function Parametres() {
               <div className="flex items-start gap-3">
                 <EntryIcon entry={entry} />
                 <div className="min-w-0">
-                  <h2 className="text-[20px] font-bold leading-tight tracking-[-0.02em] text-foreground">{entry.label}</h2>
+                  <h2 className="text-[20px] font-semibold leading-tight tracking-[-0.02em] text-foreground">{entry.label}</h2>
                   <p className="mt-1 text-[14px] leading-snug text-muted-foreground">{entry.hint}</p>
                 </div>
               </div>

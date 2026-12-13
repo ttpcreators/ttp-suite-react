@@ -4,16 +4,20 @@
 // ============================================================================
 
 import { couper, texteSur } from "./texteSur.ts";
+import { reglesPropres } from "./alfredRegles.ts";
 
 export type Reglages = {
   heures: { matin: number; soir: number; veille: number[]; vigie: number; contenu: number; bilan_soir: number };
   sonner: { points: boolean; valider: boolean };
+  /** Passages automatiques coupés dans l'app (idée 11 du 13/12, _shared/alfredRegles.ts) : { cle: false }. */
+  regles: Record<string, false>;
 };
 
 /** Les réglages d'origine : ceux d'alfred.sh avant la page Réglages. */
 export const REGLAGES_DE_BASE: Reglages = {
   heures: { matin: 9, soir: 17, veille: [11, 13, 15], vigie: 6, contenu: 16, bilan_soir: 20 },
   sonner: { points: true, valider: true },
+  regles: {},
 };
 
 const heure = (v: unknown, base: number) => {
@@ -31,6 +35,7 @@ export function reglagesPropres(v: unknown): Reglages {
   return {
     heures: { matin: heure(h.matin, b.matin), soir: heure(h.soir, b.soir), veille, vigie: heure(h.vigie, b.vigie), contenu: heure(h.contenu, b.contenu), bilan_soir: heure(h.bilan_soir, b.bilan_soir) },
     sonner: { points: s.points !== false, valider: s.valider !== false },
+    regles: reglesPropres(o.regles),
   };
 }
 
@@ -180,4 +185,42 @@ export function envoiHorsConnecteur(v: unknown): { tool: string; args: Record<st
     return { tool: OUTIL_SPARK, args: { boite, ...(a ? { a } : {}), ...(objet ? { objet } : {}), ...(reponse ? { reponse_spark: reponse } : {}) } };
   }
   return null;
+}
+
+/**
+ * Idée 9 (lot 6 des 20 idées du 13 décembre 2026) : une seule file de validation. Un texte
+ * WhatsApp qu'Alfred relie à sa proposition (« 07-p1a2b3c4d-whatsapp.txt », les 8 premiers
+ * caractères de l'id) est suivi par l'iMac. À chaque pouls, il donne ce que Marc en a fait sur
+ * Telegram (« faits » : J'ai envoyé, parti par le pont, Modifier) et demande où en sont les autres
+ * (« suivis ») : validés, écartés ou remis à plus tard dans l'app, ils perdent leurs boutons.
+ */
+export type FaitWhatsApp = { ref: string; statut: "envoye" | "ecarte" };
+
+/** Les propositions encore dans la file : un fait de Telegram ne s'applique qu'à elles. */
+export const STATUTS_OUVERTS = ["a_valider", "valide", "reporte"];
+
+/** Les messages que Marc envoie lui même (un DM Instagram ou LinkedIn arrive aussi en « -whatsapp.txt »). */
+export const TYPES_A_COPIER = ["whatsapp", "instagram", "linkedin"];
+
+const refValide = (r: unknown): r is string => typeof r === "string" && /^[0-9a-f]{8}$/.test(r);
+
+/** Le corps « whatsapp » du pouls, nettoyé : 50 faits et 200 suivis au plus, sans doublon. */
+export function lireSuiviWhatsApp(v: unknown): { faits: FaitWhatsApp[]; suivis: string[] } {
+  const o = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  const faits: FaitWhatsApp[] = [];
+  const vus = new Set<string>();
+  for (const f of Array.isArray(o.faits) ? o.faits.slice(0, 50) : []) {
+    const x = f && typeof f === "object" ? (f as Record<string, unknown>) : {};
+    if (!refValide(x.ref) || (x.statut !== "envoye" && x.statut !== "ecarte") || vus.has(x.ref)) continue;
+    vus.add(x.ref);
+    faits.push({ ref: x.ref, statut: x.statut });
+  }
+  const suivis = [...new Set((Array.isArray(o.suivis) ? o.suivis.slice(0, 200) : []).filter(refValide))].filter((r) => !vus.has(r));
+  return { faits, suivis };
+}
+
+/** La proposition d'une référence : la seule dont l'id commence par elle, sinon aucune. */
+export function propositionDeRef<T extends { id: string }>(rows: T[], ref: string): T | null {
+  const trouvees = rows.filter((r) => String(r.id).startsWith(ref));
+  return trouvees.length === 1 ? trouvees[0] : null;
 }

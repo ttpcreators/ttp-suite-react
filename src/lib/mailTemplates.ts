@@ -126,16 +126,15 @@ export const DEFAULT_TEMPLATES: MailTemplate[] = [
     id: "tpl-prospection-marque",
     name: "Premier contact : marque",
     kind: "prospection",
-    subject: "{{marque}} × TTP Creators : une idée de collaboration",
+    subject: "{{marque}} × TTP Creators",
     body: `Bonjour {{destinataire}},
 
-Je suis Marc, co-fondateur de TTP Creators, agence de talent management Sport & Lifestyle entre Lyon et Genève.
+Marc, cofondateur de TTP Creators, une agence de créateurs sport et lifestyle à Lyon et Genève.
 
-On accompagne des créateurs dont l'audience correspond bien à l'univers de {{marque}}, et je pense qu'il y a une vraie collaboration à construire ensemble : contenus incarnés, campagnes mesurées, zéro friction pour vos équipes.
+[Ce que vous avez vu chez {{marque}} : un lancement, une campagne, un temps fort], et j'ai un créateur en tête pour ça : [prénom, en une phrase pourquoi lui].
 
-Est-ce que vous auriez 15 minutes cette semaine ou la suivante pour en parler ? Je peux aussi vous envoyer directement le media kit du créateur qui matcherait le mieux.
+On en parle 15 min cette semaine ? Sinon je vous envoie son media kit.
 
-Bien à vous,
 Marc
 TTP Creators
 ttpcreators.pro`,
@@ -144,16 +143,15 @@ ttpcreators.pro`,
     id: "tpl-prospection-mediakit",
     name: "Premier contact : avec media kit",
     kind: "prospection",
-    subject: "Un créateur pour {{marque}}, media kit inclus",
+    subject: "Un créateur pour {{marque}}",
     body: `Bonjour {{destinataire}},
 
-Marc, de TTP Creators (talent management Sport & Lifestyle, Lyon · Genève).
+Marc, de TTP Creators (créateurs sport et lifestyle, Lyon et Genève).
 
-En regardant ce que fait {{marque}} en ce moment, un de nos créateurs s'impose comme une évidence : audience alignée, formats qui performent, historique de campagnes propre. Son media kit complet (chiffres à jour) est ici : ttpcreators.pro/mediakit/
+Je vois bien [prénom du créateur] avec {{marque}} : [la raison, en une phrase]. Son media kit, avec ses chiffres du mois : ttpcreators.pro/mediakit/
 
-Si le profil vous parle, je vous propose un échange rapide pour cadrer une première collaboration simple.
+Si le profil vous plaît, on cale un premier format simple ?
 
-Bien à vous,
 Marc
 TTP Creators`,
   },
@@ -164,11 +162,10 @@ TTP Creators`,
     subject: "Re : {{marque}} × TTP Creators",
     body: `Bonjour {{destinataire}},
 
-Je me permets de revenir vers vous, mon précédent message a pu passer entre deux priorités.
+Je relance au cas où mon mail serait passé à la trappe.
 
-L'idée reste simple : connecter {{marque}} avec le bon créateur de notre roster, sur un format court et mesurable pour commencer. Si le timing n'est pas bon, dites-le-moi franchement et je reviendrai au bon moment.
+L'idée : un créateur de notre roster sur un format court pour commencer, avec les chiffres à la fin. Si ce n'est pas le moment, dites-le-moi, je reviendrai plus tard.
 
-Bien à vous,
 Marc
 TTP Creators
 ttpcreators.pro`,
@@ -180,11 +177,10 @@ ttpcreators.pro`,
     subject: "On cale {{marque}} sur ce trimestre ?",
     body: `Bonjour {{destinataire}},
 
-Dernier message de ma part, promis : on finalise en ce moment les collaborations de nos créateurs pour le trimestre, et j'aimerais savoir si {{marque}} souhaite en faire partie avant qu'on referme le planning.
+Dernier message de ma part : on boucle le planning du trimestre de nos créateurs. {{marque}} en fait partie ?
 
-Un simple « oui, parlons-en » ou « pas cette fois » me suffit.
+Un « oui, parlons-en » ou un « pas cette fois » me va très bien.
 
-Merci pour votre temps,
 Marc
 TTP Creators
 ttpcreators.pro`,

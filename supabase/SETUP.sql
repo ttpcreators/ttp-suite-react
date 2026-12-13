@@ -267,6 +267,31 @@ language sql immutable set search_path = public as $$
   select p_key = any (array['invoiceDetails', 'invoiceBankAccounts', 'invoiceIssuer', 'creatorPayouts', 'creatorCommission', 'comptaSettings', 'collabCashMode', 'quotes']);
 $$;
 
+-- Clés du blob rangées chacune dans SA ligne ('__app_state__:<clé>', colonne a =
+-- {"<clé>": valeur}), lues seulement par leur page (idée 2 du 13/12,
+-- sql/2026-12-13-blob-decoupe.sql). Même liste que supabase/functions/_shared/clesAPart.ts
+-- (un test vérifie que les deux concordent).
+create or replace function public.app_cles_a_part() returns text[]
+language sql immutable set search_path = public as $$
+  select array['feHistory', 'poolTracking', 'dmThreadLabels', 'diagnosticHistory', 'credVault'];
+$$;
+
+-- Ligne où vit une clé : l'argent, une ligne à part, ou le bloc commun.
+create or replace function public.app_state_module(p_key text) returns text
+language sql immutable set search_path = public as $$
+  select case
+    when public.app_finance_key(p_key) then '__finance_state__'
+    when p_key = any (public.app_cles_a_part()) then '__app_state__:' || p_key
+    else '__app_state__'
+  end;
+$$;
+
+-- Lignes réservées aux fondateurs : l'argent et le coffre des mots de passe.
+create or replace function public.app_module_fondateurs(p_module text) returns boolean
+language sql immutable set search_path = public as $$
+  select p_module in ('__finance_state__', '__app_state__:credVault');
+$$;
+
 create or replace function public.my_creator() returns text
   language sql stable security definer as $$
   select creator_name from public.profiles where user_id = auth.uid();
@@ -481,6 +506,10 @@ alter table public.ig_profiles add column if not exists agence text
 alter table public.ig_profiles add column if not exists agence_nom text;
 alter table public.ig_profiles add column if not exists profil_lu_at timestamptz;
 create index if not exists ig_profiles_profil_lu_idx on public.ig_profiles (profil_lu_at asc nulls first);
+-- Lectures rapides sous le plafond de 8 s du connecteur (sql/2026-12-12-index-base-radar).
+create index if not exists ig_profiles_followers_idx on public.ig_profiles ((data -> 'followers'));
+create index if not exists ig_profiles_marques_idx on public.ig_profiles (username) where (data ->> 'isBrand') = 'true';
+create index if not exists ig_radar_statut_vu_idx on public.ig_radar (status, last_seen desc) include (brand);
 alter table public.ig_profiles enable row level security;
 alter table public.ig_radar    enable row level security;
 revoke all on public.ig_profiles from anon;
@@ -872,11 +901,12 @@ create policy invoices_agency       on public.invoices for all    to authenticat
 create policy invoices_creator_read on public.invoices for select to authenticated
   using (public.is_founder() or creator = public.my_creator());
 create policy prospects_agency   on public.prospects   for all to authenticated using (public.is_agency()) with check (public.is_agency());
--- module_rows : blob agence ; la ligne '__finance_state__' (argent) aux seuls fondateurs
--- (sql/2026-10-25-finance-fondateurs.sql).
+-- module_rows : blob agence ; la ligne '__finance_state__' (argent) et la ligne du coffre
+-- '__app_state__:credVault' aux seuls fondateurs (sql/2026-10-25-finance-fondateurs.sql,
+-- sql/2026-12-13-blob-decoupe.sql).
 create policy module_rows_agency on public.module_rows for all to authenticated
-  using (public.is_agency() and (module <> '__finance_state__' or public.is_founder()))
-  with check (public.is_agency() and (module <> '__finance_state__' or public.is_founder()));
+  using (public.is_agency() and (not public.app_module_fondateurs(module) or public.is_founder()))
+  with check (public.is_agency() and (not public.app_module_fondateurs(module) or public.is_founder()));
 
 -- DONNÉES PAR CRÉATEUR : agence = tout ; créateur = uniquement les siennes
 create policy todos_scoped  on public.todos  for all to authenticated
@@ -1395,9 +1425,9 @@ set search_path = public
 as $$
 declare
   v_id     uuid;
-  v_module text := case when public.app_finance_key(p_key) then '__finance_state__' else '__app_state__' end;
+  v_module text := public.app_state_module(p_key);
 begin
-  if v_module = '__finance_state__' and auth.uid() is not null and not public.is_founder() then
+  if public.app_module_fondateurs(v_module) and auth.uid() is not null and not public.is_founder() then
     raise exception 'réservé aux fondateurs' using errcode = '42501';
   end if;
   select id into v_id
@@ -1416,6 +1446,50 @@ begin
 end;
 $$;
 grant execute on function public.app_state_set(text, jsonb) to authenticated;
+
+-- app_state_set_si : écrit UNE clé seulement si elle vaut encore, en base, ce que le poste
+-- avait lu (p_avant) ; sinon n'écrit rien et renvoie {"ok": false, "actuel": …}. L'app
+-- réapplique sa modification sur cette version, ou recharge et prévient : plus d'écrasement
+-- entre deux postes (sql/2026-12-13-ecriture-conditionnelle.sql, idée 4 du 13/12).
+create or replace function public.app_state_set_si(p_key text, p_value jsonb, p_avant jsonb)
+returns jsonb
+language plpgsql
+security invoker              -- respecte la RLS module_rows (agence seule écrit)
+set search_path = public
+as $$
+declare
+  v_id     uuid;
+  v_all    jsonb;
+  v_module text := public.app_state_module(p_key);
+begin
+  if public.app_module_fondateurs(v_module) and auth.uid() is not null and not public.is_founder() then
+    raise exception 'réservé aux fondateurs' using errcode = '42501';
+  end if;
+  -- Ligne verrouillée jusqu'à la fin : deux écritures conditionnelles passent l'une après
+  -- l'autre, et la seconde voit la valeur écrite par la première.
+  select id, coalesce(nullif(a, ''), '{}')::jsonb into v_id, v_all
+    from public.module_rows
+   where module = v_module
+   order by created_at desc
+   limit 1
+   for update;
+  if coalesce(v_all -> p_key, 'null'::jsonb) is distinct from coalesce(p_avant, 'null'::jsonb) then
+    return jsonb_build_object('ok', false, 'actuel', coalesce(v_all -> p_key, 'null'::jsonb));
+  end if;
+  if v_id is null then
+    insert into public.module_rows (module, a)
+      values (v_module, jsonb_build_object(p_key, coalesce(p_value, 'null'::jsonb))::text);
+  else
+    -- coalesce : jsonb_set(…, NULL) renverrait NULL et effacerait TOUT le blob (2026-10-15).
+    update public.module_rows
+       set a = jsonb_set(v_all, array[p_key], coalesce(p_value, 'null'::jsonb), true)::text
+     where id = v_id;
+  end if;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+revoke execute on function public.app_state_set_si(text, jsonb, jsonb) from public, anon;
+grant execute on function public.app_state_set_si(text, jsonb, jsonb) to authenticated;
 
 -- Réponses de mails préparées par Claude (sql/2026-10-21-reponses-claude.sql).
 create table if not exists public.mail_reply_drafts (
@@ -1446,9 +1520,9 @@ declare
   v_id     uuid;
   v_all    jsonb;
   v_cur    jsonb;
-  v_module text := case when public.app_finance_key(p_key) then '__finance_state__' else '__app_state__' end;
+  v_module text := public.app_state_module(p_key);
 begin
-  if v_module = '__finance_state__' and auth.uid() is not null and not public.is_founder() then
+  if public.app_module_fondateurs(v_module) and auth.uid() is not null and not public.is_founder() then
     raise exception 'réservé aux fondateurs' using errcode = '42501';
   end if;
   select id, coalesce(nullif(a, ''), '{}')::jsonb into v_id, v_all
@@ -1487,9 +1561,9 @@ declare
   v_el     jsonb;
   v_up     jsonb;
   v_ids    text[];
-  v_module text := case when public.app_finance_key(p_key) then '__finance_state__' else '__app_state__' end;
+  v_module text := public.app_state_module(p_key);
 begin
-  if v_module = '__finance_state__' and auth.uid() is not null and not public.is_founder() then
+  if public.app_module_fondateurs(v_module) and auth.uid() is not null and not public.is_founder() then
     raise exception 'réservé aux fondateurs' using errcode = '42501';
   end if;
   select id, coalesce(nullif(a, ''), '{}')::jsonb into v_id, v_all
@@ -1545,12 +1619,25 @@ security definer
 set search_path = public
 as $$
 begin
+  -- Bloc commun + argent + lignes à part (idée 2 du 13/12). Une ligne à part fait foi pour
+  -- sa clé : la clé est retirée du bloc, puis remise depuis sa ligne si elle y est. Le
+  -- coffre compris : cette table est réservée aux fondateurs.
   insert into public.app_state_backups (snapshot)
-    select (coalesce(nullif(a.a, ''), '{}')::jsonb || coalesce(nullif(f.a, ''), '{}')::jsonb)::text
+    select ((coalesce(nullif(a.a, ''), '{}')::jsonb - coalesce(p.cles, '{}'::text[]))
+            || coalesce(nullif(f.a, ''), '{}')::jsonb
+            || coalesce(p.valeurs, '{}'::jsonb))::text
       from (select a from public.module_rows where module = '__app_state__' and a is not null
              order by created_at desc limit 1) a
       left join lateral (select a from public.module_rows where module = '__finance_state__'
-             order by created_at desc limit 1) f on true;
+             order by created_at desc limit 1) f on true
+      left join lateral (
+        select array_agg(l.cle) as cles,
+               jsonb_object_agg(l.cle, l.j -> l.cle) filter (where l.j ? l.cle) as valeurs
+          from (select distinct on (module) substr(module, 15) as cle, coalesce(nullif(a, ''), '{}')::jsonb as j
+                  from public.module_rows
+                 where module = any (select '__app_state__:' || k from unnest(public.app_cles_a_part()) k)
+                 order by module, created_at desc) l
+      ) p on true;
   delete from public.app_state_backups where created_at < now() - interval '30 days';
 end;
 $$;
@@ -4275,15 +4362,26 @@ create trigger alerte_rebond after insert on public.email_activity
 
 revoke execute on function agent.alerte_facture(), agent.alerte_deal(), agent.alerte_rebond() from public, anon, authenticated;
 
--- Alerte Telegram à chaque nouveau bug du journal (sql/2026-12-01-alerte-bugs-telegram.sql) : texte
--- fixe (le message vient d'un appelant non connecté), une par message sur 30 min, une toutes
--- les 10 min ; les erreurs « [test] » ont leur propre compteur.
+-- Alerte Telegram à chaque nouveau bug du journal (sql/2026-12-01-alerte-bugs-telegram.sql, page
+-- ajoutée par sql/2026-12-13-controle-matin-sauvegarde-semaine.sql) : texte fixe (le message vient
+-- d'un appelant non connecté), page et espace lus dans des listes fermées, une par message sur
+-- 30 min, une toutes les 10 min ; les erreurs « [test] » ont leur propre compteur.
 create or replace function agent.alerte_bug() returns trigger
 language plpgsql security definer set search_path = public, agent, pg_temp as $$
 declare
   est_test boolean := left(coalesce(new.message, ''), 6) = '[test]';
   v_type   text    := case when left(coalesce(new.message, ''), 6) = '[test]' then 'bug_test' else 'bug' end;
   espace   text    := case new.role when 'agency' then 'espace agence' when 'creator' then 'espace créateur' else null end;
+  -- La page n'entre que par cette liste fermée (titres des pages de l'agence) : un texte écrit
+  -- par l'appelant n'arrive jamais dans Telegram.
+  v_page   text    := case when new.page = any (array[
+    'Aujourd''hui', 'To-do', 'Mails', 'DM Instagram', 'Collabs', 'Agenda', 'Posts Instagram', 'Liste',
+    'Accompagnement', 'Évolution', 'Engagement', 'Créateurs', 'Sportifs', 'Agence', 'Fichiers', 'Tarifs',
+    'Répertoire', 'À contacter', 'Pipeline', 'Sourcing', 'Base créateurs', 'Araignée', 'Briefs',
+    'Marque × Créateur', 'Représentation', 'Contrat UGC', 'Fins de contrat', 'Exclusivités', 'Debrief', 'Idées',
+    'Factures', 'Devis', 'Relances', 'Reversements', 'Compta', 'Chiffres', 'Objectifs', 'Agents', 'Documents',
+    'Modèles', 'Checklist', 'Comptes app', 'E-mails créateurs', 'Paramètres', 'Activité', 'Diagnostic', 'Corbeille'
+  ]) then new.page else null end;
 begin
   -- Deux bugs au même instant : l'un après l'autre, pour que le compteur de 10 minutes tienne.
   perform pg_advisory_xact_lock(hashtext('agent.alerte_bug'));
@@ -4304,7 +4402,7 @@ begin
   if est_test then
     perform agent.alerte('bug_test', '🧪 Test de l''alerte bugs : l''erreur de test est bien arrivée dans le journal. Détail dans Diagnostic.');
   else
-    perform agent.alerte('bug', '🐞 Bug dans l''app' || coalesce(' (' || espace || ')', '') || ', détail dans Diagnostic.');
+    perform agent.alerte('bug', '🐞 Bug dans l''app' || coalesce(' (' || nullif(concat_ws(', ', 'page ' || v_page, espace), '') || ')', '') || ', détail dans Diagnostic.');
   end if;
   return new;
 exception when others then

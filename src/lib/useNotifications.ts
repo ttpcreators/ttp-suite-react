@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./supabase";
-import { getAppState, invalidateAppState, refreshAppState, saveAppStateKey } from "./appState";
+import { refreshAppState, updateAppStateKey } from "./appState";
 import { useLiveKey } from "./useLive";
 import { BELL_SIGNAL_DELAY_MS, bellReadDue, onBellSignal } from "./bellRefresh";
 import { creatorDeepLink } from "./deepLink";
@@ -9,7 +9,9 @@ import { titleCase } from "./utils";
 import { conceptColumnsMissing, conceptState } from "./briefConcept";
 import { toast } from "@/components/ui/toast";
 import type { NotificationItem } from "@/components/ui/notifications";
-import { teamNames } from "./team";
+import { myDisplayName, teamNames } from "./team";
+import { dealsAPrevenir, porteurDeNom, relaisAPrevenir, texteDeal, texteRelais } from "../../supabase/functions/_shared/dealsEquipe.ts";
+import { mentionsAPrevenir, pageDeCible, texteMention } from "../../supabase/functions/_shared/commentaires.ts";
 import { closeMailThreadNotifications } from "./appBadge";
 import { activityText } from "../../supabase/functions/_shared/activityText";
 import { isOverdueInvoice } from "./relance";
@@ -105,6 +107,9 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
       setItems([]);
       return;
     }
+    // Mon prénom (Gianni ou Marc) : la cloche dit à chacun la fin des deals qu'il suit.
+    const monNom = await myDisplayName().catch(() => "");
+    if (!alive()) return;
     const todayStr = todayISO();
     const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
     const emailSince = new Date(Date.now() - 3 * 86400000).toISOString(); // emails reçus : 72 h
@@ -193,6 +198,30 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
           const t = activityText(a);
           const who = (a.actor_id && names.get(a.actor_id)) || a.actor_name || "L'équipe";
           out.push({ id: `team:${a.id}`, title: `${who} ${t.action}`, description: t.what, time: agoLabel(a.created_at), kind: "team", page: "activite" });
+        }
+      }
+      // Deals de l'équipe (idées 12 et 13 du 13/12, _shared/dealsEquipe.ts), même réglage que l'équipe :
+      // mes marques signées ou perdues par quelqu'un d'autre ces 7 jours, avec la raison de la perte ;
+      // et pour Marc, les marques que Gianni vient de lui passer pour closer.
+      if (prefs.bellTeamActivity !== false) {
+        const moi = { uid: s.session.user.id, porteur: porteurDeNom(monNom) };
+        const now = Date.now();
+        for (const d of dealsAPrevenir(app, moi, now)) {
+          const txt = texteDeal(d);
+          out.push({ id: `deal:${d.id}:${d.resultat}:${d.at.slice(0, 16)}`, title: txt.title, description: txt.description, time: agoLabel(d.at), kind: "team", page: "prospection" });
+        }
+        for (const r of relaisAPrevenir(app, moi, now)) {
+          const txt = texteRelais(r);
+          out.push({ id: `relais:${r.id}:${r.at.slice(0, 16)}`, title: txt.title, description: txt.description, time: agoLabel(r.at), kind: "team", page: "prospection" });
+        }
+      }
+      // Mentions (idée 16 du 13/12, _shared/commentaires.ts) : un commentaire qui me cite (@Marc, @Gianni)
+      // sur une fiche marque, une collab ou le point du lundi, 7 jours. Toujours montrées : on m'appelle.
+      {
+        const moi = { uid: s.session.user.id, porteur: porteurDeNom(monNom) };
+        for (const c of mentionsAPrevenir((app as Record<string, unknown> | null)?.commentaires, moi, Date.now())) {
+          const txt = texteMention(c);
+          out.push({ id: `mention:${c.id}`, title: txt.title, description: txt.description, time: agoLabel(c.at), kind: "team", page: pageDeCible(c.cible) });
         }
       }
       const bellCreator = prefs.bellCreatorActivity !== false;
@@ -364,10 +393,11 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
     dismissQueue = dismissQueue.then(async () => {
       let ok = false;
       try {
-        invalidateAppState();
-        const cur = (((await getAppState())["notifDismissed"] as string[]) ?? []);
-        const merged = [...new Set([...cur, ...ids])].slice(-300); // borne la liste
-        ok = await saveAppStateKey("notifDismissed", merged);
+        // Ajoutés à la liste À JOUR, réappliqué si un autre appareil a écrit entre-temps.
+        const r = await updateAppStateKey<string[]>("notifDismissed", (cur) =>
+          [...new Set([...((cur as string[] | undefined) ?? []), ...ids])].slice(-300), // borne la liste
+        );
+        ok = r.etat === "ok";
       } catch {
         /* relecture impossible (réseau) : signalé ci-dessous */
       }

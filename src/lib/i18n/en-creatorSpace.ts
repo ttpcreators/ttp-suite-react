@@ -189,7 +189,7 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "La méthode la plus simple": "The easiest way",
   "Ouvre l'app {a} d'Instagram sur ton téléphone.": "Open Instagram's {a} app on your phone.",
   "Va sur l'onglet {a} (en bas à droite).": "Go to the {a} tab (bottom right).",
-  "Appuie sur {a} et envoie-nous la capture ici. 👇": "Tap {a} and send us the screenshot here. 👇",
+  "Appuie sur {a} et envoie-nous la capture ici.": "Tap {a} and send us the screenshot here.",
   "Partager": "Share",
   "Ou capture toi-même : ce qu'on regarde": "Or take the screenshots yourself: here's what we look at",
   "Instagram · Statistiques (Insights) · 30 j": "Instagram · Insights · 30 days",
@@ -201,8 +201,8 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Démographie": "Demographics",
   "TikTok · Analytics · 30 j": "TikTok · Analytics · 30 days",
   "Vues, abonnés, taux d'engagement": "Views, followers, engagement rate",
-  "+ une capture de ton {a} par réseau. Astuce\u00A0: captures nettes, chiffres bien visibles 📸":
-    "+ a screenshot of your {a} on each network. Tip: sharp screenshots, numbers clearly visible 📸",
+  "+ une capture de ton {a} par réseau. Astuce\u00A0: captures nettes, chiffres bien visibles.":
+    "+ a screenshot of your {a} on each network. Tip: sharp screenshots, numbers clearly visible.",
   "nombre d'abonnés": "follower count",
   "Jusqu'à 6 images · elles arrivent directement chez ton agence, qui est notifiée.":
     "Up to 6 images · they go straight to your agency, which gets notified.",

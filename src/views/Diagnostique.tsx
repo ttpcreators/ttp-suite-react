@@ -1,11 +1,12 @@
 import { fmtDayTime } from "@/lib/dates";
 import { useEffect, useRef, useState } from "react";
 import { HeartPulse, CheckCircle2, AlertTriangle, XCircle, RefreshCw, ChevronDown, ChevronUp, Clock } from "@/components/icons";
-import { useAppState, type AppState } from "@/lib/appState";
+import { useAppStateKey } from "@/lib/appState";
 import { runDiagnostics, type DiagSnapshot, type DiagStatus, type DiagCheck } from "@/lib/diagnostics";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
 import { BugsPanel } from "@/components/BugsPanel";
+import { ControleMatinPanel } from "@/components/ControleMatinPanel";
 
 /**
  * Page « Diagnostique » (Réglages) : santé de l'app. Un audit tourne 2×/jour
@@ -37,7 +38,7 @@ function UptimeBar({ history, checkKey }: { history: DiagSnapshot[]; checkKey: s
 }
 
 export function Diagnostique() {
-  const { data: history } = useAppState<DiagSnapshot[]>((s: AppState) => (s["diagnosticHistory"] as DiagSnapshot[]) ?? []);
+  const { data: history } = useAppStateKey<DiagSnapshot[]>("diagnosticHistory", (v) => (v as DiagSnapshot[] | undefined) ?? []);
   const [running, setRunning] = useState(false);
   const [showIncidents, setShowIncidents] = useState(false);
   const ranOnce = useRef(false);
@@ -85,7 +86,7 @@ export function Diagnostique() {
               <OverallIcon className="h-5 w-5" />
             </span>
             <div>
-              <div className="text-sm font-bold text-foreground">{overallLine}</div>
+              <div className="text-sm font-semibold text-foreground">{overallLine}</div>
               <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <Clock className="h-3 w-3" /> {snap ? `Dernier audit : ${fmtWhen(snap.ts)}` : "—"}
               </div>
@@ -104,6 +105,9 @@ export function Diagnostique() {
 
       {/* Bugs remontés automatiquement par l'app */}
       <BugsPanel />
+
+      {/* Contrôle du serveur, chaque matin à 8 h (fonction controle-matin) */}
+      <ControleMatinPanel />
 
       {/* Détail par composant */}
       <div className="rounded-[22px] bg-surface p-5">

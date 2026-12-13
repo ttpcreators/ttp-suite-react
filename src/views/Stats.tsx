@@ -6,7 +6,7 @@ import { Users, TrendingUp, TrendingDown, Receipt, Wallet, Clock, FileText, Cont
 
 const GlassStatChart = lazy(lazyImport(() => import("@/components/ui/glass-stat-chart")));
 import { supabase } from "@/lib/supabase";
-import { parseAmount, formatEuro, useAppState, saveAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
+import { parseAmount, formatEuro, useAppState, mergeAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { titleCase, cn } from "@/lib/utils";
 import { invMonthKey, monthsBetween, momDelta, monthLabel, fmtCompact } from "@/lib/timeSeries";
 import { useLiveKey } from "@/lib/useLive";
@@ -294,7 +294,8 @@ export function Stats() {
       invalidateAppState();
       const fresh = ((await getAppState())["statsSnapshots"] as Record<string, Snap>) ?? {};
       if (JSON.stringify(fresh[ym]) === JSON.stringify(cur)) return; // déjà à jour ce mois
-      await saveAppStateKey("statsSnapshots", { ...fresh, [ym]: cur });
+      // Ce mois seulement : les autres mois, écrits par un autre poste, restent.
+      await mergeAppStateKey("statsSnapshots", { [ym]: cur });
     })();
   }, [data, cumFollowers]);
 
@@ -610,7 +611,7 @@ export function Stats() {
                 </ChartContainer>
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                   <div className="text-[11px] font-medium text-muted-foreground">Total</div>
-                  <div className="text-lg font-bold tracking-tight text-foreground">{formatEuro(totalCA)}</div>
+                  <div className="text-lg font-semibold tracking-tight text-foreground">{formatEuro(totalCA)}</div>
                 </div>
               </div>
               <div className="mt-1 flex flex-wrap justify-center gap-x-4 gap-y-1.5">

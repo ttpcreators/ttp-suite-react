@@ -29,14 +29,14 @@ const TABLES_APP = [
 /** Clés du blob agence (ligne `__app_state__` de module_rows) lues ou écrites par l'app (relevé du 6 déc. 2026). */
 const CLES_BLOB = [
   "accessAccounts", "agencyPhoto", "agencySignature", "agentAvatars", "athleteTracking", "backupStatus", "brandContractHistory", "brandSites",
-  "checklists", "collabApporteur", "collabAutoTasks", "collabCashMode", "collabConformite", "collabDealOrigin", "comptaSettings",
+  "checklists", "collabApporteur", "collabAutoTasks", "collabCashMode", "collabConformite", "collabDealOrigin", "commentaires", "comptaSettings",
   "conformiteIncidents", "contractConfigs", "contractDeadlines", "contractDrafts", "contractHistory", "controleIgnores", "creatorCommission",
   "creatorExclusive", "creatorJournal", "creatorMonthly", "creatorPayouts", "creatorProfiles", "credVault", "customTemplates", "debriefData",
   "diagnosticHistory", "dmLabels", "dmThreadLabels", "engagementHistory", "exclusivites", "favoritesOrder", "feHistory", "folderFrameColors",
   "folderTabTones", "gianniCommission", "hiddenPages", "invoiceBankAccounts", "invoiceDetails", "invoiceIssuer", "invoiceReminders", "itemNotes",
   "mailIgnoredSenders", "mailModelFavorites", "mailSettings", "mailSignatures", "mailTemplates", "mediakitMailTemplates", "notes",
-  "notifDismissed", "notifPrefs", "notifTexts", "objByMonth", "pinnedPages", "poolTracking", "pricingRates", "prospectMailTemplates",
-  "prospectPerte", "prospectRelais", "prospectSettings", "quotes", "rdvMarc", "representationConfigs", "sourcingRejects", "statsSnapshots",
+  "notifDismissed", "notifPrefs", "notifTexts", "objByMonth", "pinnedPages", "poolTracking", "pricingRates", "prospectIssue", "prospectMailTemplates",
+  "prospectPerte", "prospectRelais", "prospectSettings", "prospectSuivi", "quotes", "rdvMarc", "representationConfigs", "sourcingRejects", "statsSnapshots",
   "trashBin", "ugcRoster", "usageRights", "widgetKey",
 ];
 

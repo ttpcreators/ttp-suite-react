@@ -62,7 +62,7 @@ function CadenceTiles({ cadence, reco }: { cadence: Cadence; reco?: Cadence }) {
         const below = r > 0 && cadence[f.key] < r;
         return (
           <div key={f.key} className={cn("rounded-xl border bg-panel/50 px-2.5 py-2.5 text-center", below ? "border-border" : "border-border")}>
-            <div className={cn("text-lg font-bold tabular-nums", below ? "text-amber" : "text-foreground")}>
+            <div className={cn("text-lg font-semibold tabular-nums", below ? "text-amber" : "text-foreground")}>
               {cadence[f.key]}{r > 0 && <span className="text-[11px] font-medium text-faint"> / {r}</span>}
             </div>
             <div className="mt-0.5 whitespace-nowrap break-normal text-[11px] font-medium text-muted-foreground">{f.short}</div>
@@ -487,7 +487,7 @@ export function MonthlyTracking({ name }: { name: string }) {
                     <div className="mt-3 grid grid-cols-3 gap-2">
                       {[{ l: "Engagement Instagram", v: m.erInsta }, { l: "Engagement TikTok", v: m.erTiktok }, { l: "Vues moyennes", v: m.vuesMoy }].map((x) => (
                         <div key={x.l} className="rounded-xl bg-panel/60 px-3 py-2.5">
-                          <div className="text-[15px] font-bold text-foreground">{x.v || "—"}</div>
+                          <div className="text-[15px] font-semibold text-foreground">{x.v || "—"}</div>
                           <div className="mt-0.5 text-[11px] font-medium text-muted-foreground">{x.l}</div>
                         </div>
                       ))}

@@ -65,13 +65,13 @@ export function docMailText(o: DocMailInput): { subject: string; body: string } 
     const envoi = o.sentOn ? ` envoyé le ${o.sentOn}` : "";
     const corps =
       o.relance === "J+2"
-        ? [`Je me permets de revenir vers vous au sujet de notre devis ${o.ref}${envoi}, d'un montant de ${o.amount}.`, "Avez-vous pu en prendre connaissance ? Je reste disponible pour en parler ou l'ajuster à votre besoin."]
+        ? [`Vous avez pu regarder notre devis ${o.ref}${envoi} (${o.amount}) ?`, "Si quelque chose coince, dites-le-moi et je l'ajuste."]
         : o.relance === "J+5"
-          ? [`Je reviens vers vous pour notre devis ${o.ref} (${o.amount}).`, `Pour tenir vos dates et bloquer le planning du créateur, pouvez-vous nous confirmer votre accord avant le ${o.date} ?`]
-          : [`Dernier rappel pour notre devis ${o.ref} (${o.amount}), valable jusqu'au ${o.date}.`, "Sans retour de votre part, nous libérerons le créneau du créateur pour d'autres demandes. Si le projet est décalé, dites-le-moi simplement : on en reparlera au bon moment."];
+          ? [`Pour notre devis ${o.ref} (${o.amount}) : pour tenir vos dates, j'ai besoin de votre accord avant le ${o.date}.`, "Après, je ne peux plus bloquer le planning du créateur. On valide ?"]
+          : [`Dernier rappel pour notre devis ${o.ref} (${o.amount}), valable jusqu'au ${o.date}.`, "Sans réponse d'ici là, je libère le créneau du créateur. Si le projet est décalé, dites-le-moi, on en reparlera au bon moment."];
     return {
       subject: `Relance · Devis ${o.ref} · ${issuer}`,
-      body: ["Bonjour,", "", ...corps, "", "Bien cordialement,", issuer].join("\n"),
+      body: ["Bonjour,", "", ...corps, "", "Merci,", issuer].join("\n"),
     };
   }
   if (o.kind === "devis") {
@@ -80,17 +80,17 @@ export function docMailText(o: DocMailInput): { subject: string; body: string } 
       body: [
         "Bonjour,",
         "",
-        `Veuillez trouver ci-joint notre devis ${o.ref} d'un montant de ${o.amount}, valable jusqu'au ${o.date}.`,
-        "Pour l'accepter, il vous suffit de nous le retourner daté et signé, avec la mention « Bon pour accord ».",
+        `Voici notre devis ${o.ref} : ${o.amount}, valable jusqu'au ${o.date}.`,
+        "Pour l'accepter, renvoyez-le daté et signé avec « Bon pour accord ».",
         "",
-        "Bien cordialement,",
+        "Merci,",
         issuer,
       ].join("\n"),
     };
   }
   return {
     subject: `Facture ${o.ref} · ${issuer}`,
-    body: ["Bonjour,", "", `Veuillez trouver ci-joint la facture ${o.ref} d'un montant de ${o.amount}.`, `Échéance : ${o.date}.`, "", "Bien cordialement,", issuer].join("\n"),
+    body: ["Bonjour,", "", `Voici la facture ${o.ref} : ${o.amount}, à régler avant le ${o.date}.`, "", "Merci,", issuer].join("\n"),
   };
 }
 

@@ -7,7 +7,8 @@
 // réel le plus récent de l'app :
 //   - abonnés : relevé automatique (creators.ig / tt / yt, par ig-sync, tt-sync, yt-sync)
 //     ou dernière mesure du calculateur (blob engagementHistory), la plus récente des deux ;
-//   - engagement : dernière mesure du calculateur (même base que le kit : sur les vues) ;
+//   - engagement : dernière mesure du calculateur (même base que le kit : sur les vues), ou
+//     pour TikTok le relevé quotidien de tt-sync s'il est plus récent ;
 //   - vues moyennes : relevé automatique (Instagram connecté, TikTok, YouTube).
 // Verdict : « ok », « à corriger » (écart au delà du seuil, avec le détail) ou « à vérifier »
 // (chiffre réel absent ou trop vieux : jamais « faux » sans preuve).
@@ -151,6 +152,16 @@ export function chiffresReels(c: CreateurKit, mesures: Mesure[]): Record<string,
   auto("instagram", ig, "followers", ins?.reelViews, ins?.at);
   const tt = obj(c.tt);
   auto("tiktok", tt, "followers", tt?.avgViews, tt?.ok);
+  // Engagement TikTok : tt-sync le relève chaque jour (tt.er) et l'écrit lui-même dans le kit,
+  // mais n'en garde qu'une mesure par mois dans le calculateur. Sans ce relevé, le kit à jour
+  // était comparé à la mesure du 1er du mois et bloquait la prospection (audit du 12/12 : un
+  // engagement doublé en dix jours passait pour un kit faux). Même formule des deux côtés.
+  const ttEr = taux(tt?.er);
+  const ttJour = jourIso(tt?.ok);
+  if (ttEr && ttJour) {
+    const o = (out.tiktok ??= {});
+    o.engagement = plusRecent({ valeur: ttEr, date: ttJour, source: "relevé automatique" }, o.engagement ?? null) ?? undefined;
+  }
   const yt = obj(c.yt);
   auto("youtube", yt, "subscribers", yt?.avgViews, yt?.ok);
   return out;

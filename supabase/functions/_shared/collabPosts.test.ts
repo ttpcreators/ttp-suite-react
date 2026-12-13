@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brandMatcher } from "./collabPosts.ts";
+import { brandMatcher, brandMatcherNorm, normLegende } from "./collabPosts.ts";
 
 describe("brandMatcher", () => {
   it("compte noté dans le carnet, nom collé, mot entier", () => {
@@ -19,5 +19,15 @@ describe("brandMatcher", () => {
   it("marque trop courte : pas de règle de préfixe", () => {
     expect(brandMatcher("ESN", [])("esnfrance")).toBe(false);
     expect(brandMatcher("ESN", [])("ma whey esn préférée")).toBe(true);
+  });
+  it("légende déjà repliée : même réponse que brandMatcher", () => {
+    const cas: [string, string[], string][] = [
+      ["Sézane", [], "Ma robe SÉZANE préférée"],
+      ["Prison Island", [], "soirée à prisonisland"],
+      ["Zzz Marque", ["zzz.marque"], "Collaboration commerciale zzz.marque"],
+      ["Zzz Marque", [], "rien à voir ici"],
+      ["Yade", [], "yadelirium total"],
+    ];
+    for (const [b, h, txt] of cas) expect(brandMatcherNorm(b, h)(normLegende(txt))).toBe(brandMatcher(b, h)(txt));
   });
 });

@@ -103,3 +103,23 @@ describe("ticsIA : un texte au nom de Marc ne doit pas faire IA (humanizer, adap
     expect(tonAReprendre("Hello Léa, c'est calé pour jeudi.")).toBeNull();
   });
 });
+
+// @ts-expect-error : module JavaScript d'Alfred, sans types.
+import { sansCuisine } from "../texte.mjs";
+
+describe("sansCuisine : pas d'id ni d'adresse rangée dans les messages à Marc", () => {
+  it("retire les ids de fil, de tâche, de proposition et de brouillon", () => {
+    expect(sansCuisine("Brouillon r-8404055848570400987, à confirmer. Tâche 74bb3613 cochée ; relance prévue (tâche 2e19e69b).")).toBe("Brouillon, à confirmer. Tâche cochée ; relance prévue.");
+    expect(sansCuisine("Le report attend sa validation (proposition 7ad6eaca-b398-4271-a498-7bf84993ac72).")).toBe("Le report attend sa validation.");
+    expect(sansCuisine("Mail à Nova (fil 1a1c0123eb25e602) prêt.")).toBe("Mail à Nova prêt.");
+  });
+
+  it("retire l'adresse rangée entre parenthèses, garde le reste", () => {
+    expect(sansCuisine("Julie (cheffe de projet chez Nova, julie@nova.example) a répondu.")).toBe("Julie (cheffe de projet chez Nova) a répondu.");
+  });
+
+  it("ne touche ni aux boutons, ni aux liens, ni aux mots en hexadécimal", () => {
+    const intacts = ["Bouton : Oui = oui 7ad6eaca", "Ouvrir : https://app.example/?id=544e7b12-06cb-4657-9de9-c4834235f7f1", "La tâche deadbeef reste."];
+    for (const t of intacts) expect(sansCuisine(t)).toBe(t);
+  });
+});

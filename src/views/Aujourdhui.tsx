@@ -384,8 +384,8 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto pb-2">
-        <h2 className="mt-3 text-[22px] font-bold leading-tight tracking-[-0.01em] text-foreground [overflow-wrap:anywhere]">{it.title}</h2>
-        {it.amount != null && <div className="mt-1 text-[38px] font-bold leading-none tracking-[-0.02em] tabular-nums text-foreground">{formatEuro(it.amount)}</div>}
+        <h2 className="mt-3 text-[22px] font-semibold leading-tight tracking-[-0.01em] text-foreground [overflow-wrap:anywhere]">{it.title}</h2>
+        {it.amount != null && <div className="mt-1 text-[38px] font-semibold leading-none tracking-[-0.02em] tabular-nums text-foreground">{formatEuro(it.amount)}</div>}
         {pill && <div className="mt-3">{pill}</div>}
         {explain && (
           <div className="mt-4 space-y-3 rounded-[16px] bg-field p-4 text-[14px] leading-relaxed">

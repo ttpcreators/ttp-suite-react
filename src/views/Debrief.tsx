@@ -4,9 +4,8 @@ import { Pencil, Share2, Download, LayoutGrid, List, Table2, Trash2, Send, Eye, 
 import { FileCard } from "@/components/ui/file-card-collections";
 import {
   useAppState,
-  saveAppStateKey,
+  updateAppStateKey,
   getAppState,
-  invalidateAppState,
   formatEuro,
   type AppState,
 } from "@/lib/appState";
@@ -521,26 +520,25 @@ export function Debrief() {
     // Relecture FRAÎCHE + fusion par signature (le tableau est partagé entre postes).
     // Le formulaire ne se ferme qu'une fois l'écriture réussie (sinon la saisie reste).
     try {
-      invalidateAppState();
-      // Normalisé comme `list` : sinon la signature d'une entrée legacy ne correspond jamais.
-      const fresh = (((await getAppState())["debriefData"] as Debrief[]) ?? []).map(normDebrief);
-      let next: Debrief[];
-      if (original) {
+      // Appliqué sur l'état FRAIS, et réappliqué si un autre poste a écrit entre-temps.
+      const r = await updateAppStateKey<Debrief[]>("debriefData", (cur) => {
+        // Normalisé comme `list` : sinon la signature d'une entrée legacy ne correspond jamais.
+        const fresh = ((cur as Debrief[] | undefined) ?? []).map(normDebrief);
+        if (!original) return [built, ...fresh];
         const os = debriefSig(original);
         const idx = fresh.findIndex((d) => debriefSig(d) === os);
-        // Disparu (supprimé ou modifié sur un autre poste) : on n'écrase rien, la saisie reste.
-        if (idx < 0) {
-          toast("Ce bilan a été modifié ou supprimé ailleurs : ferme et rouvre-le pour reprendre");
-          return;
-        }
-        next = fresh.map((d, i) => (i === idx ? built : d));
-      } else {
-        next = [built, ...fresh];
-      }
-      if (!(await saveAppStateKey("debriefData", next))) {
-        toast("Erreur, réessaie");
+        // Disparu (supprimé ou modifié sur un autre poste) : on n'écrase rien (undefined).
+        return idx < 0 ? undefined : fresh.map((d, i) => (i === idx ? built : d));
+      });
+      if (r.etat === "annule") {
+        toast("Ce bilan a été modifié ou supprimé ailleurs : ferme et rouvre-le pour reprendre");
         return;
       }
+      if (r.etat !== "ok") {
+        if (r.etat === "erreur") toast("Erreur, réessaie");
+        return;
+      }
+      const next = r.valeur;
       setLocal(next);
       // Bilan d'une collab : elle passe à l'étape « Statistiques à sept jours » si elle n'y est pas encore.
       if (fromCollab) {
@@ -564,12 +562,12 @@ export function Debrief() {
 
   async function remove(d: Debrief) {
     try {
-      invalidateAppState();
-      const fresh = (((await getAppState())["debriefData"] as Debrief[]) ?? []).map(normDebrief);
       const s = debriefSig(d);
-      const next = fresh.filter((x) => debriefSig(x) !== s);
-      if (!(await saveAppStateKey("debriefData", next))) return toast("Erreur, réessaie");
-      setLocal(next);
+      const r = await updateAppStateKey<Debrief[]>("debriefData", (cur) =>
+        ((cur as Debrief[] | undefined) ?? []).map(normDebrief).filter((x) => debriefSig(x) !== s),
+      );
+      if (r.etat !== "ok") return r.etat === "erreur" ? toast("Erreur, réessaie") : undefined;
+      setLocal(r.valeur);
       toast("Supprimé");
     } catch {
       toast("Erreur, réessaie");
@@ -964,7 +962,7 @@ export function Debrief() {
                 <ul className="mt-3 space-y-1.5">
                   {d.highlights.map((h, i) => (
                     <li key={i} className="flex items-start gap-2 text-[13px] text-foreground">
-                      <span className="mt-0.5 shrink-0 font-bold text-signaltext">✓</span>
+                      <span className="mt-0.5 shrink-0 font-semibold text-signaltext">✓</span>
                       <span className="flex-1">{h}</span>
                     </li>
                   ))}
@@ -979,7 +977,7 @@ export function Debrief() {
                       <div className="text-[10px] font-medium text-muted-foreground">
                         {kpiLabel(k.l, d)}
                       </div>
-                      <div className="mt-1 text-lg font-bold leading-none tracking-tight text-foreground">
+                      <div className="mt-1 text-lg font-semibold leading-none tracking-tight text-foreground">
                         {k.v}
                       </div>
                     </div>
@@ -1216,7 +1214,7 @@ function DebriefDetail({
                 ].map(([l, v]) => (
                   <div key={l} className="rounded-lg bg-surface px-2.5 py-2">
                     <div className="text-[10px] font-medium text-muted-foreground">{l}</div>
-                    <div className="mt-0.5 text-[15px] font-bold leading-none tabular-nums text-foreground">{v}</div>
+                    <div className="mt-0.5 text-[15px] font-semibold leading-none tabular-nums text-foreground">{v}</div>
                   </div>
                 ))}
               </div>
@@ -1231,7 +1229,7 @@ function DebriefDetail({
                 {kpis.map((k, i) => (
                   <div key={i} className="rounded-xl bg-panel px-3 py-2.5">
                     <div className="text-[10px] font-medium text-muted-foreground">{kpiLabel(k.l, d)}</div>
-                    <div className="mt-1 text-lg font-bold leading-none tracking-tight text-foreground">{k.v}</div>
+                    <div className="mt-1 text-lg font-semibold leading-none tracking-tight text-foreground">{k.v}</div>
                   </div>
                 ))}
               </div>
@@ -1245,7 +1243,7 @@ function DebriefDetail({
               <ul className="space-y-1.5">
                 {d.highlights.map((h, i) => (
                   <li key={i} className="flex items-start gap-2 text-[13px] text-foreground">
-                    <span className="mt-0.5 shrink-0 font-bold text-signaltext">✓</span>
+                    <span className="mt-0.5 shrink-0 font-semibold text-signaltext">✓</span>
                     <span className="flex-1">{h}</span>
                   </li>
                 ))}

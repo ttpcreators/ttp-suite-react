@@ -16,7 +16,8 @@
 
 import { deepLinkUrl, makePayload, sendTo } from "../_shared/push.ts";
 import { ligneFicheCreateur, lignePage } from "../_shared/lienApp.ts";
-import { refusCachetOutil } from "../_shared/cachet.ts";
+import { lireCachet, refusCachetOutil } from "../_shared/cachet.ts";
+import { composer, detailTranches, grillePrix, lignesKit, nomCle, prixPacks, reelsSignes, texteDevis, texteGrille, type CollabPrix, type Composition, type EntreeGrille, type Options, type PostIg } from "../_shared/prixGrille.ts";
 import { MEM_CATS, categorieMemoire, categorieRefusee, infoAffichee, repliAncien } from "../_shared/memoireCategories.ts";
 import { heureDeReport, reportEchu, reportPasEnPlace } from "../_shared/remisPlusTard.ts";
 import { OUTILS_EQUIPE, OUTILS_MAILS, argsDe, brouillonCompteEncore, doublonEquipe, doublonSoiMeme, ligneActionEquipe, type LigneMail } from "../_shared/equipeClaude.ts";
@@ -38,6 +39,12 @@ import { AUTONOMIE_TOOLS } from "./autonomie.ts";
 import { ENVOI_TOOLS, bloquant } from "./envois.ts";
 import { DOUBLONS_TOOLS } from "./doublons.ts";
 import { verrouAgent } from "./verrou.ts";
+import { toutLire } from "../_shared/toutLire.ts";
+
+/** Une table entière, page par page (Supabase plafonne à 1 000 lignes : _shared/toutLire.ts). Requête triée. */
+// deno-lint-ignore no-explicit-any
+const parPages = (fabrique: (de: number, a: number) => any) => toutLire<Json>(fabrique);
+import { CONTEXTE_HEURES, OUTILS_DOSSIER, cibleContexte, dossierCouvre, motsCible, refusContexte } from "../_shared/contexteAgent.ts";
 import { OUTIL_BROUILLON, brouillonCite, brouillonDe, canonique, empreinteBrouillon, lireOutil, memeAppel, problemeOutilPropose, propositionBrouillon, texteOutil, type OutilPropose } from "../_shared/verrouAgent.ts";
 import { lireBrouillonComplet } from "./brouillonVerrou.ts";
 import { lireConnexion, origineProposition, type ConnexionClaude } from "../_shared/connexionsClaude.ts";
@@ -73,7 +80,8 @@ import { nomsApproches, pageDe, texteCollabBlob, textePerteRelais, texteRelances
 import { estAgence, refusDate, refusMarque, refusPrenom } from "../_shared/controleMail.ts";
 import { brouillonsOublies, collabsSansFacture, texteArgent } from "../_shared/argentSuivi.ts";
 import { messagesDuJour, plusJours, texteMessages, type MPaiement, type MVersement } from "../_shared/messagesCreateursJour.ts";
-import { refusTon } from "../_shared/tonPro.ts";
+import { refusTon, tonFamilier } from "../_shared/tonPro.ts";
+import { refusIA, refusMessage } from "../_shared/ticsIA.ts";
 import { BOUCLE, montantsDuTexte, refusDatePlanning, refusMontant, refusNouveauFil, refusPieceJointe, texteBoucle } from "../_shared/gardesMail.ts";
 import { fusionProfil, texteNegociations, texteProfil } from "../_shared/negociation.ts";
 import { margeDeal, texteMarge } from "../_shared/margeDeal.ts";
@@ -96,6 +104,7 @@ import { disposTexte, isMois, moisCourant, moisDecale } from "../_shared/disposD
 import { genererDisposDuMois } from "../_shared/disposDuMoisDb.ts";
 import { REGLES_OFFRE, STRATEGIE_VERSION, strategieTexte } from "../_shared/strategie.ts";
 import { chargerTableau, tableauLundi, tableauTexte } from "../_shared/tableauLundi.ts";
+import { pointLundi, pointLundiTexte } from "../_shared/pointLundi.ts";
 import { devisARelancer } from "../_shared/devisRelances.ts";
 import { marquesDormantes } from "../_shared/marquesDormantes.ts";
 import { adressesDe as adressesDossier, domaineDe, texteDossier, vientDeNous } from "../_shared/dossier.ts";
@@ -666,6 +675,9 @@ const controleDonnees: Tool = {
     const today = isoDay();
     // Une table illisible passe à null : ses règles sont sautées (jamais de fausse alerte).
     const read = async (table: string, cols: string): Promise<Json[] | null> => {
+      // Par pages (1 000 lignes au plus par requête) : le carnet et les tâches dépassent 1 000.
+      const tout = await parPages((de, a) => sb.from(table).select(cols).order("id").range(de, a));
+      if (!tout.error) return tout.data;
       let r = await sb.from(table).select(cols).limit(20000);
       if (r.error) r = await sb.from(table).select("*").limit(20000);
       return r.error ? null : ((r.data as unknown as Json[] | null) ?? []);
@@ -754,7 +766,7 @@ const tableauLundiTool: Tool = {
   name: "tableau_lundi",
   title: "Tableau de bord du lundi",
   description:
-    "Le tableau de bord du lundi de la stratégie, en deux parties : Gianni (contacts touchés par canal d'après le journal de contact des fiches, taux de réponse, contacts passés à Marc = tâches « Visio : … », créatrices approchées) et Marc (visios faites, devis envoyés, deals signés, montant moyen), pour la semaine dernière et la semaine en cours, puis le mois face aux cibles (montant HT signé, deal moyen, part du créateur principal, carnet traité, agences actives, incidents de conformité relevés par ig-sync : mention « Collaboration commerciale » manquante ou marque concurrente pendant une exclusivité). À lire pour le point du lundi ; un chiffre « non mesuré » ne s'estime pas.",
+    "Le tableau de bord du lundi de la stratégie, en deux parties : Gianni (contacts touchés par canal d'après le journal de contact des fiches, taux de réponse, contacts passés à Marc = tâches « Visio : … », créatrices approchées) et Marc (visios faites, devis envoyés, deals signés, montant moyen), pour la semaine dernière et la semaine en cours, puis le mois face aux cibles (montant HT signé, deal moyen, part du créateur principal, carnet traité, agences actives, incidents de conformité relevés par ig-sync : mention « Collaboration commerciale » manquante ou marque concurrente pendant une exclusivité). Finit par « À se dire » au point du lundi commun de Marc et Gianni : les marques passées à Marc pas encore signées ni perdues, les deals signés et perdus de la semaine avec la raison, et les sujets ajoutés par Marc et Gianni dans le fil du point. À lire pour le point du lundi ; un chiffre « non mesuré » ne s'estime pas.",
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
   founder: true,
   run: async (sb) => {
@@ -762,7 +774,13 @@ const tableauLundiTool: Tool = {
     const quotes = Array.isArray(st.quotes) ? (st.quotes as Json[]) : null;
     try {
       const now = new Date();
-      return ok(tableauTexte(tableauLundi(await chargerTableau(sb, now, quotes, st.conformiteIncidents), now)));
+      const tableau = tableauTexte(tableauLundi(await chargerTableau(sb, now, quotes, st.conformiteIncidents), now));
+      // Le point du lundi commun (idée 17 du 13/12, _shared/pointLundi.ts) : ce que l'app montre sous Objectifs.
+      const point = pointLundi(
+        { prospectRelais: st.prospectRelais, prospectIssue: st.prospectIssue, prospectPerte: st.prospectPerte, commentaires: st.commentaires },
+        now.getTime(),
+      );
+      return ok(`${tableau}\n\n${pointLundiTexte(point)}`);
     } catch (e) {
       return fail(`Tableau illisible : ${(e as Error).message}`);
     }
@@ -961,6 +979,26 @@ const aValider: Tool = {
 };
 
 /** L'id complet d'une proposition encore ouverte, à partir de l'id ou de ses 8 premiers caractères au moins. */
+/** Le refus « contexte d'abord », ou null (dossier ouvert à temps, ou rien à vérifier). */
+async function controleContexte(sb: SupabaseClient, grantId: string, nom: string, a: Json): Promise<string | null> {
+  const cible = cibleContexte(nom, a);
+  if (!cible) return null;
+  let { createur, marque } = cible;
+  if (cible.collab && /^[0-9a-f-]{36}$/i.test(cible.collab)) {
+    const { data } = await sb.from("collabs").select("brand, creator").eq("id", cible.collab).maybeSingle<{ brand: string | null; creator: string | null }>();
+    if (data) {
+      createur = createur || data.creator || undefined;
+      marque = marque || data.brand || undefined;
+    }
+  }
+  const mots = motsCible({ createur, marque });
+  if (!mots.length) return null; // l'outil dira lui même ce qui manque
+  const depuis = new Date(Date.now() - CONTEXTE_HEURES * 3600000).toISOString();
+  const { data, error } = await sb.from("mcp_log").select("summary").eq("grant_id", grantId).eq("ok", true).in("tool", [...OUTILS_DOSSIER]).gte("at", depuis).limit(300);
+  if (error) return null; // journal illisible : on ne bloque pas le travail pour ça
+  return ((data as { summary: string | null }[] | null) ?? []).some((r) => dossierCouvre(r.summary, mots)) ? null : refusContexte(nom, { createur, marque });
+}
+
 async function idProposition(sb: SupabaseClient, brut: string): Promise<{ id: string } | { erreur: string }> {
   const x = brut.trim().toLowerCase().replace(/^proposition\s+/, "");
   if (/^[0-9a-f-]{36}$/.test(x)) return { id: x };
@@ -972,20 +1010,44 @@ async function idProposition(sb: SupabaseClient, brut: string): Promise<{ id: st
   return { erreur: ids.length ? `« ${brut} » désigne ${ids.length} propositions : donne l'id complet (a_valider).` : `Aucune proposition ouverte ne commence par « ${brut} » : déjà traitée, ou id faux. Vérifie avec a_valider.` };
 }
 
+/** Une proposition déjà traitée (envoyée, écartée), retrouvée par son id ou son début. */
+async function propositionDejaTraitee(sb: SupabaseClient, brut: string): Promise<Json | null> {
+  const x = brut.trim().toLowerCase().replace(/^proposition\s+/, "");
+  if (!/^[0-9a-f-]{8,36}$/.test(x)) return null;
+  const p = x.length === 36 ? { de: x, a: x } : plageUuid(x);
+  if (!p) return null;
+  const { data } = await sb.schema("agent").from("actions").select("statut, type, cible").gte("id", p.de).lte("id", p.a).in("statut", ["envoye", "ecarte"]).limit(2);
+  const l = (data as Json[] | null) ?? [];
+  return l.length === 1 ? l[0] : null;
+}
+
+const RAISONS_ECART = ["remplacee", "corrigee_par_marc", "refusee_par_marc", "deja_fait", "perimee", "doublon", "erreur"];
 const ecarterProposition: Tool = {
   name: "ecarter_proposition",
   title: "Écarter une proposition d'agent",
   description: "Retire une proposition de la file « À valider » : statut « ecarte » (périmée, remplacée, refusée) ou « envoye » (c'est parti : sur le oui de Marc, ou déjà fait ailleurs). Statut « reporte » : Marc l'a remise à plus tard (bouton « Plus tard ») ; elle quitte « À valider » pour « Remis à plus tard » dans l'app, avec jusqu_au (AAAA-MM-JJ HH:MM, heure de Paris ; demain 9 h par défaut), et se valide ou s'écarte encore ensuite. Un mail validé puis mis dans la file d'envoi (programmer_envoi) se marque « envoye ». Pour annuler un mail mis en file par une connexion d'agent, utiliser annuler_envoi : la proposition est déjà « envoye » et écarter ne s'applique plus. La liste de l'app et celle de Telegram restent ainsi la même. Donner l'id (a_valider).",
-  inputSchema: { type: "object", properties: { proposition: { type: "string", description: "Id de la proposition (champ « proposition », pas « id »)" }, statut: { type: "string", enum: ["ecarte", "envoye", "reporte"], description: "ecarte (défaut), envoye, ou reporte (remis à plus tard par Marc)" }, jusqu_au: { type: "string", description: "reporte : quand la remontrer à Marc, AAAA-MM-JJ HH:MM heure de Paris (défaut : demain 9 h)" } }, required: ["proposition"], additionalProperties: false },
+  inputSchema: { type: "object", properties: { proposition: { type: "string", description: "Id de la proposition (champ « proposition », pas « id »)" }, statut: { type: "string", enum: ["ecarte", "envoye", "reporte"], description: "ecarte (défaut), envoye, ou reporte (remis à plus tard par Marc)" }, jusqu_au: { type: "string", description: "reporte : quand la remontrer à Marc, AAAA-MM-JJ HH:MM heure de Paris (défaut : demain 9 h)" }, raison: { type: "string", enum: RAISONS_ECART, description: "ecarte : pourquoi (obligatoire pour un agent). remplacee : une nouvelle version est proposée ; corrigee_par_marc : Marc a demandé un autre texte ; refusee_par_marc : Marc n'en veut pas ; deja_fait : fait ailleurs ou réponse déjà partie ; perimee : plus d'actualité ; doublon : déjà proposé ; erreur : mauvaise marque, adresse ou info." } }, required: ["proposition"], additionalProperties: false },
   write: true,
   founder: true,
   run: async (sb, _c, a) => {
     const db = sb.schema("agent");
+    // Pourquoi un agent écarte (demande de Marc, 13 décembre 2026 : 46 brouillons écartés par Alfred
+    // lui même en 14 jours, sans trace de la raison). La raison est gardée dans mcp_log (arguments)
+    // et lue par l'examen du dimanche.
+    if (_c.agent && (str(a.statut) || "ecarte") === "ecarte" && !RAISONS_ECART.includes(str(a.raison))) {
+      return fail(`Proposition non écartée : donne la raison (raison : ${RAISONS_ECART.join(", ")}).`);
+    }
     // L'agent donnait souvent les 8 premiers caractères de l'id (30/11 et 01/12) : un début d'id
     // qui ne désigne qu'une proposition encore ouverte suffit.
     // Et souvent l'id sous le nom « id » (22 refus du 3 au 8 décembre 2026) : accepté aussi.
     const lu = await idProposition(sb, str(a.proposition ?? a.id, 40));
-    if ("erreur" in lu) return fail(lu.erreur);
+    if ("erreur" in lu) {
+      // Relevé du 11 décembre 2026 : 22 « envoye » refusés en 14 jours sur des propositions déjà
+      // marquées envoyées par le serveur (appel validé puis fait). C'est le bon état : on le dit.
+      const deja = await propositionDejaTraitee(sb, str(a.proposition ?? a.id, 40));
+      if (deja) return ok(`Proposition déjà ${deja.statut === "envoye" ? "marquée envoyée" : deja.statut === "ecarte" ? "écartée" : `au statut ${deja.statut}`} : ${deja.type} · ${deja.cible ?? ""}. Rien à faire.`);
+      return fail(lu.erreur);
+    }
     const id = lu.id;
     // Remis à plus tard (lot 4, SQL 2026-12-06) : seulement une proposition qui attend encore Marc.
     if (str(a.statut) === "reporte") {
@@ -1324,7 +1386,7 @@ const pipeline: Tool = {
   run: async (sb, _c, a) => {
     let q = sb.from("prospects").select("*").order("sort_order");
     if (str(a.etape)) q = q.ilike("stage", like(str(a.etape)));
-    const [{ data, error }, { data: cts }] = await Promise.all([q, sb.from("contacts").select("id, brand, person, email").limit(5000)]);
+    const [{ data, error }, { data: cts }] = await Promise.all([q, parPages((de, a) => sb.from("contacts").select("id, brand, person, email").order("id").range(de, a))]);
     if (error) return fail(`Lecture du pipeline impossible : ${error.message}`);
     const rows = (data as Json[] | null) ?? [];
     const contacts = (cts as Json[] | null) ?? [];
@@ -1474,7 +1536,7 @@ const marquesAutourTool: Tool = {
       sb.from("creators").select("name, handle, instagram, tiktok, status, ig"),
       sb.from("collabs").select("brand").limit(2000),
       sb.from("prospects").select("brand").limit(2000),
-      sb.from("contacts").select("brand, instagram").limit(5000),
+      parPages((de, a) => sb.from("contacts").select("brand, instagram").order("id").range(de, a)),
     ]);
     const createurs = (cr as Json[] | null) ?? [];
     const posts: PostCite[] = [];
@@ -1533,7 +1595,7 @@ const tauxReponseTool: Tool = {
   run: async (sb, _c, a) => {
     const jours = int(a.jours, 90, 7, 365);
     const depuis = new Date(Date.now() - jours * 86400000).toISOString();
-    const { data: logs, error } = await sb.from("mcp_log").select("summary, at").eq("tool", "creer_brouillon_mail").eq("ok", true).gte("at", depuis).ilike("summary", '%"angle":%').limit(5000);
+    const { data: logs, error } = await parPages((de, a) => sb.from("mcp_log").select("summary, at").eq("tool", "creer_brouillon_mail").eq("ok", true).gte("at", depuis).ilike("summary", '%"angle":%').order("id").range(de, a));
     if (error) return fail(`Journal illisible : ${error.message}`);
     const brouillons: Brouillon[] = [];
     for (const l of (logs as { summary: string | null; at: string }[] | null) ?? []) {
@@ -1567,17 +1629,28 @@ const qualiteAgent: Tool = {
     const ids = ((grants as Json[] | null) ?? []).map((g) => String(g.id));
     if (!ids.length) return ok("Aucune connexion « agent autonome » active.");
     const [{ data: logs, error }, { data: act }] = await Promise.all([
-      sb.from("mcp_log").select("tool, ok, error, summary, at").in("grant_id", ids).gte("at", d14).limit(20000),
+      parPages((de, a) => sb.from("mcp_log").select("tool, ok, error, summary, at").in("grant_id", ids).gte("at", d14).order("id").range(de, a)),
       sb.schema("agent").from("actions").select("statut, cree_le, grant_id").in("grant_id", ids).eq("statut", "ecarte").gte("cree_le", d14).limit(5000),
     ]);
     if (error) return fail(`Journal illisible : ${error.message}`);
     const l = (logs as Appel[] | null) ?? [];
     const e = (act as Json[] | null) ?? [];
     const recent = (x: string) => x >= d7;
+    // Pourquoi Alfred a écarté ses propres propositions cette semaine (raison obligatoire depuis le 13/12).
+    const raisons: Record<string, number> = {};
+    for (const x of l) {
+      if (x.tool !== "ecarter_proposition" || !x.ok || !recent(x.at)) continue;
+      let r = "";
+      try { r = String((JSON.parse(String(x.summary ?? "{}")) as Json).raison ?? ""); } catch { /* résumé illisible */ }
+      const st = (() => { try { return String((JSON.parse(String(x.summary ?? "{}")) as Json).statut ?? "ecarte"); } catch { return "ecarte"; } })();
+      if (st !== "ecarte") continue;
+      raisons[r || "sans raison"] = (raisons[r || "sans raison"] ?? 0) + 1;
+    }
+    const lignesRaisons = Object.entries(raisons).sort((x, y) => y[1] - x[1]).map(([r, n]) => `- ${r} : ${n}`);
     return ok(texteQualite(
       semaine(l.filter((a) => recent(a.at)), e.filter((a) => recent(String(a.cree_le))).length),
       semaine(l.filter((a) => !recent(a.at)), e.filter((a) => !recent(String(a.cree_le))).length),
-    ));
+    ) + (lignesRaisons.length ? `\n\n## Écartées par Alfred cette semaine, par raison\n${lignesRaisons.join("\n")}` : ""));
   },
 };
 
@@ -1585,7 +1658,7 @@ const qualiteAgent: Tool = {
 const prixConseilleTool: Tool = {
   name: "prix_conseille",
   title: "Prix conseillé d'après les vrais deals",
-  description: "Fondateurs. Pour un créateur et un format (reel, story, tiktok, post, youtube, ugc), la fourchette des prix RÉELLEMENT signés (cachets des collabs, prix obtenus du carnet de négociation), la médiane et les trois derniers deals. À croiser avec methode_tarif (barème, plancher) avant toute proposition de prix.",
+  description: "Fondateurs. Pour un créateur et un format (reel, story, tiktok, post, youtube, ugc), la fourchette des prix RÉELLEMENT signés (cachets des collabs, prix obtenus du carnet de négociation), la médiane et les trois derniers deals. À croiser avec grille_prix (Instagram) ou methode_tarif (autres réseaux) avant toute proposition de prix.",
   inputSchema: { type: "object", properties: { createur: { type: "string" }, format: { type: "string", enum: Object.keys(FORMATS) } }, required: ["createur", "format"], additionalProperties: false },
   founder: true,
   run: async (sb, _c, a) => {
@@ -1618,7 +1691,7 @@ const bilanAlfredTool: Tool = {
     const d7 = new Date(Date.now() - 7 * 86400000).toISOString();
     const d37 = new Date(Date.now() - 37 * 86400000).toISOString();
     const [{ data: logs, error }, { data: factures }] = await Promise.all([
-      sb.from("mcp_log").select("tool, summary, at").in("grant_id", ids).eq("ok", true).gte("at", d37).limit(20000),
+      parPages((de, a) => sb.from("mcp_log").select("tool, summary, at").in("grant_id", ids).eq("ok", true).gte("at", d37).order("id").range(de, a)),
       sb.from("invoices").select("party, amount, paid_at, ref").gte("paid_at", d7.slice(0, 10)).limit(500),
     ]);
     if (error) return fail(`Journal illisible : ${error.message}`);
@@ -1642,8 +1715,8 @@ const permisAlfred: Tool = {
     const { data: grants } = ctx.agent ? { data: [{ id: ctx.grantId }] } : await sb.from("mcp_grants").select("id").eq("agent", true).is("revoked_at", null);
     const ids = ((grants as Json[] | null) ?? []).map((g) => String(g.id));
     if (!ids.length) return ok("Aucune connexion « agent autonome » active.");
-    const { data, error } = await sb.schema("agent").from("actions").select("type, contexte, cible, statut").in("grant_id", ids)
-      .gte("cree_le", new Date(Date.now() - jours * 86400000).toISOString()).limit(5000);
+    const { data, error } = await parPages((de, a) => sb.schema("agent").from("actions").select("type, contexte, cible, statut").in("grant_id", ids)
+      .gte("cree_le", new Date(Date.now() - jours * 86400000).toISOString()).order("id").range(de, a));
     if (error) return fail(`Propositions illisibles : ${error.message}`);
     return ok(textePermis(permisParFamille((data as Proposition[] | null) ?? []), jours));
   },
@@ -1952,9 +2025,32 @@ const dossierTool: Tool = {
       echanges: ((ech as { data: unknown }).data as Json[] | null) ?? [], equipe,
       journal: (((jo as { data: unknown }).data) as Json[] | null) ?? [], bloque: ((bl as { data: unknown }).data as Json[] | null) ?? [],
       fondateur: ctx.founder, profils: (profils as Json[] | null) ?? [], negos: (negos as Json[] | null) ?? [],
-    }) + (paiement ? `\n${paiement}` : ""));
+    }) + (paiement ? `\n${paiement}` : "") + (await suiteMarque(sb, marque, ((collabsRows as Json[]) ?? []).map((c) => String(c.id)))));
   },
 };
+
+/**
+ * Ce que l'agence a encore à faire pour une marque (demande de Marc du 11 décembre 2026 : « une
+ * mise en contexte irréprochable ») : les tâches ouvertes et les rendez-vous ou publications à
+ * venir qui la citent, et les fils de mail reliés à ses collabs. Sans ça, Alfred recréait des
+ * tâches déjà là (11 doublons refusés en 14 jours) et ignorait un call déjà calé.
+ */
+async function suiteMarque(sb: SupabaseClient, marque: string, collabIds: string[]): Promise<string> {
+  if (marque.trim().length < 3) return "";
+  const motif = like(marque.trim());
+  const aujourdhui = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const [t, ev, fils] = await Promise.all([
+    sb.from("todos").select("id, text, due, status").eq("done", false).ilike("text", motif).order("due", { ascending: true, nullsFirst: false }).limit(10),
+    sb.from("events").select("date, time, title, who").gte("date", aujourdhui).not("deleted", "is", true).ilike("title", motif).order("date", { ascending: true }).limit(8),
+    collabIds.length ? sb.from("collab_mails").select("collab_id, boite, fil, objet").in("collab_id", collabIds.slice(0, 5)).order("cree_le", { ascending: false }).limit(8) : Promise.resolve({ data: [] as Json[], error: null }),
+  ]);
+  const l = (r: { data: unknown }) => ((r.data as Json[] | null) ?? []);
+  const out: string[] = [];
+  out.push(`\n## Tâches ouvertes qui citent ${marque} (${l(t).length})`, ...(l(t).length ? l(t).map((x) => `- ${x.text}${x.due ? ` · échéance ${x.due}` : ""}${x.status ? ` · ${x.status}` : ""} [tâche ${String(x.id).slice(0, 8)}]`) : ["- Aucune : avant d'en créer une, rien à réunir."]));
+  out.push(`\n## À venir au Planning (${l(ev).length})`, ...(l(ev).length ? l(ev).map((x) => `- ${x.date}${x.time ? ` ${x.time}` : ""} · ${x.title}${x.who ? ` · ${x.who}` : ""}`) : ["- Rien de prévu."]));
+  if (l(fils).length) out.push(`\n## Fils de mail reliés à ses collabs`, ...l(fils).map((x) => `- ${x.boite} · fil ${x.fil}${x.objet ? ` · « ${x.objet} »` : ""} (collab ${String(x.collab_id).slice(0, 8)})`));
+  return out.join("\n");
+}
 
 const ficheEntreprise: Tool = {
   name: "fiche_entreprise",
@@ -1996,7 +2092,7 @@ const marquesDormantesTool: Tool = {
     const [col, pro, con] = await Promise.all([
       sb.from("collabs").select("brand, creator, step, status, updated_at, created_at").limit(5000),
       sb.from("prospects").select("brand, stage").limit(2000),
-      sb.from("contacts").select("brand, touches").limit(5000),
+      parPages((de, a) => sb.from("contacts").select("brand, touches").order("id").range(de, a)),
     ]);
     if (col.error) return fail(`Lecture des collabs impossible : ${col.error.message}`);
     const rows = marquesDormantes((col.data as Json[] | null) ?? [], { prospects: (pro.data as Json[] | null) ?? [], contacts: (con.data as Json[] | null) ?? [], aujourdhui: isoDay(), mois });
@@ -2136,7 +2232,7 @@ const methodeTarif: Tool = {
   name: "methode_tarif",
   title: "Méthode TARIF",
   description:
-    "À appeler dès que l'utilisateur tape « TARIF » ou demande combien facturer une collab d'influence. Renvoie la méthode de tarification de l'agence avec le barème en vigueur, et, si on les donne, les chiffres connus du créateur, ses tarifs déjà facturés et le dernier tarif facturé à la marque. Calcule ensuite exactement selon la méthode. N'écris aucun message pour la marque. Signale en tête chaque donnée manquante (marquée MANQUANT), sans jamais l'estimer ni la tirer de ta mémoire. Chaque montant porte « À VÉRIFIER » : aucun prix n'est transmis à une marque sans la validation de Marc.",
+    "Pour un prix INSTAGRAM (reel, post, carrousel, stories, UGC, packs), la référence est grille_prix (méthode validée par Gianni le 11/12/2026, la même que la page Tarifs et les media kits) : ne calcule jamais un prix Instagram avec la méthode ci-dessous. methode_tarif sert aux autres réseaux (TikTok, YouTube…) et à lire le barème des options (droits, paid media, exclusivité, urgence). À appeler dès que l'utilisateur tape « TARIF » ou demande combien facturer une collab d'influence hors Instagram. Renvoie la méthode de tarification de l'agence avec le barème en vigueur, et, si on les donne, les chiffres connus du créateur, ses tarifs déjà facturés et le dernier tarif facturé à la marque. Calcule ensuite exactement selon la méthode. N'écris aucun message pour la marque. Signale en tête chaque donnée manquante (marquée MANQUANT), sans jamais l'estimer ni la tirer de ta mémoire. Chaque montant porte « À VÉRIFIER » : aucun prix n'est transmis à une marque sans la validation de Marc.",
   inputSchema: {
     type: "object",
     properties: {
@@ -2188,6 +2284,133 @@ const methodeTarif: Tool = {
       out.push("\n# Tarifs déjà facturés (hors brouillons et annulées)", pastRatesText(pastRates((data as never[]) ?? [], items, name, marque, num), marque));
     }
     return ok(out.join("\n"));
+  },
+};
+
+// Grille de prix Instagram (méthode validée par Gianni le 11/12/2026, la même que la page
+// Tarifs › Grille et les media kits) : demande de Gianni du 12/12/2026, pour qu'Alfred propose
+// et négocie avec exactement les mêmes chiffres que l'app. Lecture seule. Méthode expliquée pour
+// Alfred dans agents/alfred/fiches/prix.md ; calcul dans _shared/prixGrille.ts.
+const ENTIER = { type: "integer", minimum: 0, maximum: 50 };
+const grillePrixTool: Tool = {
+  name: "grille_prix",
+  title: "Grille de prix d'un créateur",
+  description:
+    "Fondateurs. LE prix d'un créateur sur Instagram, calculé exactement comme la page Tarifs › Grille et les media kits : reel, post, carrousel, lot de 3 stories, UGC, les packs, le plancher de négociation, et tout le détail du calcul (abonnés et barème par tranches, engagement lissé, vues, deals déjà signés). Pour un créateur du roster (createur) ou n'importe quel compte relu dans la Base (compte, @). Avec des contenus (reel, post, carrousel, stories en nombre de stories, ugc) et des options (droits, paid media, exclusivité, urgence, lien ou code), renvoie aussi le devis sur mesure : remise de volume, majorations du barème de l'agence, total et plancher. À appeler AVANT tout prix donné, proposé ou négocié (voir la fiche prix d'Alfred). Chaque montant reste à valider par Marc.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      createur: { type: "string", description: "Créateur du roster (même partiel)" },
+      compte: { type: "string", description: "@ Instagram d'un compte hors roster (scouting, prospect), relu dans la Base" },
+      reel: ENTIER, post: ENTIER, carrousel: ENTIER,
+      stories: { ...ENTIER, description: "Nombre de stories (vendues par lot de 3)" },
+      ugc: ENTIER,
+      droits_mois: { type: "integer", minimum: 0, maximum: 36, description: "Droits organiques, en mois (par tranches de 3)" },
+      paid_mois: { type: "integer", minimum: 0, maximum: 24, description: "Paid media, whitelisting, Spark Ads : mois" },
+      exclusivite: { type: "string", enum: ["aucune", "restreinte", "large"] },
+      exclusivite_mois: { type: "integer", minimum: 0, maximum: 24 },
+      urgence: { type: "boolean", description: "Délai brief → publication trop court" },
+      lien_code: { type: "boolean", description: "Lien en bio ou code promo" },
+    },
+    additionalProperties: false,
+  },
+  founder: true,
+  run: async (sb, _c, a) => {
+    const maintenant = Date.now();
+    const euro = (n: number) => `${Math.round(n).toLocaleString("fr-FR")} €`;
+    const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null);
+    const nomDemande = str(a.createur, 80);
+    const compte = str(a.compte, 80).replace(/^@+/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/[/?#].*$/, "").toLowerCase();
+    if (!nomDemande && !compte) return fail("Donne un créateur du roster (createur) ou un @ (compte).");
+
+    let nom = "";
+    let entree: EntreeGrille | null = null;
+    let source = "";
+    let kit: { label?: unknown; price?: unknown }[] = [];
+    if (nomDemande) {
+      const found = await rosterName(sb, nomDemande);
+      if ("error" in found) return fail(found.error);
+      const [{ data, error }, co] = await Promise.all([
+        sb.from("creators").select("name, handle, ig, mediakit").eq("name", found.name).limit(1),
+        sb.from("collabs").select("creator,deliverables,cachet,created_at,status").gte("created_at", new Date(maintenant - 366 * 86_400_000).toISOString()),
+      ]);
+      if (error) return fail(`Lecture impossible : ${error.message}`);
+      const c = (data as Json[] | null)?.[0];
+      if (!c) return fail(`Aucun créateur du roster ne correspond à « ${nomDemande} ».`);
+      nom = titleCase(String(c.name));
+      const ig = (c.ig && typeof c.ig === "object" ? c.ig : {}) as Json;
+      const brut = Array.isArray(ig.recents) && ig.recents.length ? ig.recents : Array.isArray(ig.feed) ? ig.feed : null;
+      const posts: PostIg[] | null = brut ? (brut as Json[]).map((p) => ({ at: typeof p?.at === "string" ? p.at : null, likes: typeof p?.likes === "number" ? p.likes : null, comments: typeof p?.comments === "number" ? p.comments : null })) : null;
+      const insights = (ig.insights && typeof ig.insights === "object" ? ig.insights : {}) as Json;
+      const deals = co.error ? [] : (reelsSignes((co.data as CollabPrix[]) ?? [], maintenant, lireCachet).get(nomCle(String(c.name))) ?? []);
+      entree = { abonnes: num(ig.followers), posts, vues: ig.link ? num(insights.reelViews) : null, deals, maintenant };
+      source = `roster, chiffres Instagram relevés le ${typeof ig.ok === "string" ? ig.ok.slice(0, 10) : "?"}${co.error ? " (collabs illisibles : garde-fou des deals non appliqué)" : ""}`;
+      const mk = (c.mediakit && typeof c.mediakit === "object" ? c.mediakit : {}) as Json;
+      kit = Array.isArray(mk.rates) ? (mk.rates as Json[]) : [];
+    } else {
+      const { data, error } = await sb.from("ig_profiles").select("username, data, at").eq("username", compte).limit(1);
+      if (error) return fail(`Base illisible : ${error.message}`);
+      const p = (data as Json[] | null)?.[0];
+      if (!p) return fail(`@${compte} n'est pas dans la Base : le relire d'abord avec lire_profil_instagram, puis rappeler grille_prix.`);
+      const d = (p.data && typeof p.data === "object" ? p.data : {}) as Json;
+      nom = `@${compte}`;
+      const er = typeof d.er === "number" && Number.isFinite(d.er) && d.er >= 0 ? d.er : null;
+      entree = { abonnes: num(d.followers), erMoyen: er, maintenant };
+      source = `Base créateurs, relevé du ${typeof p.at === "string" ? p.at.slice(0, 10) : "?"} (engagement moyen, pas lissé : prix indicatif)`;
+    }
+
+    const g = grillePrix(entree);
+    if (!g) return fail(`${nom} : abonnés Instagram inconnus, pas de grille possible. Relire le compte (lire_profil_instagram) ou demander une capture à Marc.`);
+    const pct = (x: number) => `${Math.round((x - 1) * 100) >= 0 ? "+" : ""}${Math.round((x - 1) * 100)} %`;
+    const tranches = detailTranches(g.abonnes).map((t) => `${(t.de / 1000).toLocaleString("fr-FR")} à ${(t.a / 1000).toLocaleString("fr-FR")} K × ${t.eur} € = ${euro(t.montant)}`).join(" ; ");
+    const l: string[] = [
+      `# Grille de prix : ${nom}`,
+      `Source : ${source}.`,
+      "",
+      "## Le calcul",
+      `1. Abonnés : ${g.abonnes.toLocaleString("fr-FR")} → prix de base d'un reel ${euro(g.base)} (${tranches}).`,
+      g.engagement.er === null
+        ? `2. Engagement : non mesuré (${g.engagement.raison ?? "inconnu"}) → pas d'ajustement.`
+        : `2. Engagement ${g.engagement.source === "lisse" ? `lissé sur ${g.engagement.posts} posts` : "moyen (Base)"} : ${g.engagement.er.toLocaleString("fr-FR")} % → ${g.engagement.position === "fort" ? "dans le quart le plus fort" : g.engagement.position === "faible" ? "dans le quart le plus faible" : "dans la moyenne"} des comptes de sa taille → ${pct(g.engagement.coef)}.`,
+      g.vues.ratio === null ? "3. Vues des reels : pas de source sûre (compte non connecté, pas de capture) → pas d'ajustement." : `3. Vues : ${g.vues.ratio.toLocaleString("fr-FR")} fois l'attendu → ${pct(g.vues.coef)}.`,
+      g.dealMediane === null ? "4. Reels seuls déjà signés (12 mois) : aucun → pas de garde-fou." : `4. Médiane des reels seuls déjà signés (12 mois) : ${euro(g.dealMediane)} → ${g.releveParDeals ? "le prix est remonté à ce niveau (jamais sous ce qu'on a déjà obtenu)" : "le calcul est déjà au-dessus"}.`,
+      `5. Reel avant arrondi : ${euro(g.reelExact)}. Les autres formats en découlent (post 60 %, carrousel 75 %, 3 stories 35 %, UGC 60 % borné entre 150 et 400 €, plancher 75 %).`,
+      "",
+      texteGrille(nom, g, prixPacks(g), euro),
+    ];
+
+    if (kit.length) {
+      const k = (label: string) => {
+        const r = kit.find((x) => String(x.label ?? "").trim().toLowerCase() === label.toLowerCase());
+        const n = r ? Number(String(r.price ?? "").replace(/[^\d.,]/g, "").replace(",", ".")) : NaN;
+        return Number.isFinite(n) && n > 0 ? n : null;
+      };
+      const lignes = lignesKit(g).map((x) => ({ label: x.label, grille: Number(x.price), kit: k(x.label) }));
+      const ecarts = lignes.filter((x) => x.kit !== null && x.kit !== x.grille);
+      l.push("", "## Media kit en ligne");
+      l.push(lignes.map((x) => `• ${x.label} : ${x.kit === null ? "absent du kit" : euro(x.kit)}`).join("\n"));
+      l.push(ecarts.length ? `⚠ Le kit diffère de la grille : ${ecarts.map((x) => `${x.label} ${euro(x.kit as number)} au kit, ${euro(x.grille)} à la grille`).join(" ; ")}. Une marque a pu voir les prix du kit : le dire à Marc.` : "Le kit affiche les prix de la grille.");
+    }
+
+    const compo: Partial<Composition> = { reel: Number(a.reel ?? 0), post: Number(a.post ?? 0), carrousel: Number(a.carrousel ?? 0), stories: Number(a.stories ?? 0), ugc: Number(a.ugc ?? 0) };
+    if (Object.values(compo).some((v) => v > 0)) {
+      const st = await appState(sb);
+      const taux = readTarifGrid(((st.pricingRates ?? {}) as Json).ttp);
+      const opts: Options = {
+        droitsTranches: Math.ceil(Number(a.droits_mois ?? 0) / 3),
+        paidMois: Number(a.paid_mois ?? 0),
+        exclusivite: (["restreinte", "large"].includes(String(a.exclusivite)) ? a.exclusivite : "aucune") as Options["exclusivite"],
+        exclusiviteMois: Number(a.exclusivite_mois ?? 0),
+        urgence: a.urgence === true,
+        lienCode: a.lien_code === true,
+      };
+      const dv = composer(g, compo, opts, taux);
+      l.push("", "## Devis demandé", texteDevis(nom, dv, euro));
+      if (dv.remisePct) l.push(`Remise de volume : ${dv.unites.toLocaleString("fr-FR")} contenus publiés → −${dv.remisePct} % (2 contenus −15 %, 3 à 5 −20 %, 6 et plus −25 % ; un lot de 3 stories compte pour un ; l'UGC n'est jamais remisé).`);
+      if (opts.exclusivite !== "aucune" && !opts.exclusiviteMois) l.push("⚠ Exclusivité sans durée : préciser exclusivite_mois, sinon elle n'est pas comptée.");
+    }
+    l.push("", "Montants HT, À VÉRIFIER : aucun prix ne part vers une marque sans le « oui » de Marc.");
+    return ok(l.join("\n"));
   },
 };
 
@@ -2811,7 +3034,7 @@ const brouillonMail: Tool = {
       // Un destinataire agence parle au nom des marques de ses clients : pas de contrôle de marque.
       const marqueDest = fd.some((c) => estAgence(c)) ? "" : String(fd.find((c) => String(c.brand ?? "").trim())?.brand ?? "");
       const marques = [...new Set([...((cs as Json[] | null) ?? []), ...((ps as Json[] | null) ?? [])].map((x) => String(x.brand ?? "").trim()).filter(Boolean))];
-      const erreur = refusTon(`${objet}\n${texte}`) ?? refusPrenom(texte, destinataires) ?? refusMarque(objet, texte, marqueDest, marques) ?? refusDate(objet, texte, new Date(`${new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" })}T00:00:00Z`));
+      const erreur = refusTon(`${objet}\n${texte}`) ?? refusIA(`${objet}\n${texte}`) ?? refusPrenom(texte, destinataires) ?? refusMarque(objet, texte, marqueDest, marques) ?? refusDate(objet, texte, new Date(`${new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" })}T00:00:00Z`));
       if (erreur) return fail(erreur);
       // Quatre garde-fous de plus pour un agent (demande de Marc, 1er décembre 2026,
       // _shared/gardesMail.ts) : pièce jointe annoncée, montant inconnu, date contraire au
@@ -3122,12 +3345,9 @@ const noterEchange: Tool = {
   },
   run: async (sb, _c, a) => {
     const key = str(a.contact, 120);
-    const isId = /^[0-9a-f-]{36}$/i.test(key);
-    const { data: rows } = isId ? await sb.from("contacts").select("id, brand, touches, last_contacted").eq("id", key).limit(1) : await sb.from("contacts").select("id, brand, touches, last_contacted").ilike("brand", like(key)).limit(2);
-    const list = (rows as Json[] | null) ?? [];
-    if (!list.length) return fail(`Aucun contact « ${key} ».`);
-    if (list.length > 1) return fail(`Plusieurs contacts correspondent à « ${key} » : précise l'id (outil contacts).`);
-    const c = list[0];
+    const lu = await contactPourEchange(sb, key, str(a.note, 500));
+    if ("erreur" in lu) return fail(lu.erreur);
+    const c = lu.c;
     const existing = Array.isArray(c.touches) ? (c.touches as Json[]) : [];
     const date = /^\d{4}-\d{2}-\d{2}$/.test(str(a.date)) ? str(a.date) : isoDay();
     const kind = ["contact", "relance", "reponse"].includes(str(a.type)) ? str(a.type) : existing.length ? "relance" : "contact";
@@ -3136,9 +3356,50 @@ const noterEchange: Tool = {
     const patch: Json = { touches: [touch, ...existing] };
     if (!c.last_contacted || when > String(c.last_contacted)) patch.last_contacted = when;
     const { error } = await sb.from("contacts").update(patch).eq("id", c.id);
-    return error ? fail(`Échange non noté : ${error.message}`) : ok(`Noté chez ${c.brand} : ${kind} par ${str(a.canal)} le ${frDay(date)}.`);
+    return error ? fail(`Échange non noté : ${error.message}`) : ok(`Noté chez ${c.brand}${c.person ? ` (${c.person})` : ""} [contact ${c.id}] : ${kind} par ${str(a.canal)} le ${frDay(date)}.${lu.remarque ? `\n${lu.remarque}` : ""}`);
   },
 };
+
+/**
+ * La fiche contact d'un échange (relevé du 11 décembre 2026 : 14 échanges perdus en 14 jours,
+ * « Aucun contact jean-loup.b@cuure.com », « Plusieurs contacts correspondent à Cuure »). On
+ * accepte l'id, son début (8 caractères), une adresse, le nom de la personne ou la marque. Une
+ * marque à plusieurs fiches : celle dont la personne ou l'adresse est citée dans la note, sinon
+ * la plus récemment contactée, et la réponse le dit.
+ */
+async function contactPourEchange(sb: SupabaseClient, cle: string, note: string): Promise<{ c: Json; remarque: string } | { erreur: string }> {
+  const COLS = "id, brand, person, email, touches, last_contacted";
+  const k = cle.trim();
+  if (!k) return { erreur: "Donne `contact` : l'id de la fiche, l'adresse, la personne ou la marque." };
+  const sansTiret = k.toLowerCase().replace(/-/g, "");
+  const lire = async (q: PromiseLike<{ data: unknown }>) => (((await q).data as Json[] | null) ?? []);
+  let liste: Json[] = [];
+  if (/^[0-9a-f-]{36}$/i.test(k)) liste = await lire(sb.from("contacts").select(COLS).eq("id", k).limit(1));
+  else if (/^[0-9a-f]{8,35}$/.test(sansTiret) && /\d/.test(sansTiret)) {
+    const p = plageUuid(k);
+    if (p) liste = await lire(sb.from("contacts").select(COLS).gte("id", p.de).lte("id", p.a).limit(2));
+    if (liste.length > 1) return { erreur: `Plusieurs fiches commencent par ${k} : donne l'id complet.` };
+  } else if (/@/.test(k)) liste = await lire(sb.from("contacts").select(COLS).ilike("email", exact(k)).limit(5));
+  if (!liste.length && !/@/.test(k)) {
+    liste = await lire(sb.from("contacts").select(COLS).ilike("brand", exact(k)).limit(20));
+    if (!liste.length) liste = await lire(sb.from("contacts").select(COLS).ilike("person", like(k)).limit(5));
+    if (!liste.length) liste = await lire(sb.from("contacts").select(COLS).ilike("brand", like(k)).limit(20));
+  }
+  if (!liste.length) {
+    // Une adresse inconnue : une fiche de la même marque (même domaine, hors messageries grand public).
+    const dom = /@/.test(k) ? domaineDe(k) : "";
+    if (dom) liste = await lire(sb.from("contacts").select(COLS).ilike("email", `%@${exact(dom)}`).limit(20));
+  }
+  if (!liste.length) return { erreur: `Aucune fiche contact pour « ${k} » (ni id, ni adresse, ni personne, ni marque). Si c'est un nouveau contact : ajouter_contact (marque, personne, adresse), puis noter_echange_contact avec l'id qu'il renvoie.` };
+  const marques = [...new Set(liste.map((c) => String(c.brand ?? "").trim().toLowerCase()))];
+  if (marques.length > 1) return { erreur: `« ${k} » désigne plusieurs marques (${[...new Set(liste.map((c) => String(c.brand ?? "")))].slice(0, 6).join(", ")}) : donne le nom exact, l'adresse ou l'id.` };
+  if (liste.length === 1) return { c: liste[0], remarque: "" };
+  const n = note.toLowerCase();
+  const cites = liste.filter((c) => [c.email, c.person].some((v) => { const t = String(v ?? "").trim().toLowerCase(); return t.length >= 3 && (n.includes(t) || n.includes(t.split(/\s+/)[0] + " ")); }));
+  const choisi = cites.length === 1 ? cites[0] : [...liste].sort((x, y) => String(y.last_contacted ?? "").localeCompare(String(x.last_contacted ?? "")))[0];
+  const autres = liste.filter((c) => c.id !== choisi.id).slice(0, 4).map((c) => `${c.person || c.email || "?"} [${String(c.id).slice(0, 8)}]`).join(", ");
+  return { c: choisi, remarque: `${choisi.brand} a ${liste.length} fiches : noté sur ${choisi.person || choisi.email || "la plus récente"}${cites.length === 1 ? " (citée dans la note)" : " (la plus récemment contactée)"}. Autres : ${autres}. Si ce n'est pas la bonne, rappelle avec l'id.` };
+}
 
 const ajouterScouting: Tool = {
   name: "ajouter_au_scouting",
@@ -3508,11 +3769,18 @@ const journalAgents: Tool = {
   run: async (sb, ctx, a) => {
     const jours = Math.min(30, Math.max(1, Math.round(Number(a.jours ?? 2)) || 2));
     // Un nom d'agent inconnu ne doit pas répondre « Rien de noté ».
-    if (str(a.agent, 80) && !(await findAgent(sb, str(a.agent, 80)))) return fail(`Agent inconnu « ${str(a.agent, 80)} » (voir mes_agents). Sans agent, journal_agents montre aussi ce que l'équipe a fait par son propre Claude.`);
-    const rows = await agentJournalSince(sb, jours, str(a.agent, 80) || null);
-    const out = [`# Journal des agents · ${jours} jour(s) · ${rows.length} entrée(s)`, lines(rows.map((e) => `- ${e.quand} · ${e.agent} · ${e.action}${e.detail ? `\n  ${e.detail.replace(/\n/g, "\n  ")}` : ""}`), "Rien de noté.")];
+    // « Gianni » n'est pas un agent mais un membre de l'équipe (relevé du 11/12/2026) : on montre
+    // tout le journal, dont ce que l'équipe a fait par son propre Claude, au lieu d'un refus.
+    let agent = str(a.agent, 80);
+    let note = "";
+    if (agent && !(await findAgent(sb, agent))) {
+      note = `« ${agent} » n'est pas un agent (voir mes_agents) : voici tout le journal, avec ce que l'équipe a fait par son propre Claude.`;
+      agent = "";
+    }
+    const rows = await agentJournalSince(sb, jours, agent || null);
+    const out = [...(note ? [note] : []), `# Journal des agents · ${jours} jour(s) · ${rows.length} entrée(s)`, lines(rows.map((e) => `- ${e.quand} · ${e.agent} · ${e.action}${e.detail ? `\n  ${e.detail.replace(/\n/g, "\n  ")}` : ""}`), "Rien de noté.")];
     // L'équipe par son propre Claude (mcp_log), sauf celui qui demande : Alfred (compte de Marc) voit Gianni.
-    if (!str(a.agent, 80)) {
+    if (!agent) {
       const depuis = new Date(Date.now() - jours * 86400000).toISOString();
       const { data: logs } = await sb.from("mcp_log").select("user_id, tool, summary, at").eq("ok", true).neq("user_id", ctx.userId).in("tool", [...OUTILS_EQUIPE]).gte("at", depuis).order("at", { ascending: false }).limit(120);
       const l = (logs as { user_id: string; tool: string; summary: string | null; at: string }[] | null) ?? [];
@@ -3547,8 +3815,10 @@ const lireAgent: Tool = {
   inputSchema: { type: "object", properties: { agent: { type: "string", description: "Nom de l'agent (ex. Alfred)" } }, required: ["agent"], additionalProperties: false },
   founder: true,
   run: async (sb, _c, a) => {
-    const ag = await findAgent(sb, str(a.agent, 80));
-    if (!ag) return fail(`Agent « ${str(a.agent, 80)} » introuvable (outil mes_agents pour la liste).`);
+    // Sans nom (3 appels vides en 14 jours), c'est Alfred, le seul agent joué par Claude.
+    const nomAgent = str(a.agent, 80) || "Alfred";
+    const ag = await findAgent(sb, nomAgent);
+    if (!ag) return fail(`Agent « ${nomAgent} » introuvable (outil mes_agents pour la liste).`);
     if (!ag.actif) return ok(`${ag.emoji} ${ag.nom} est en pause dans l'app : préviens Marc avant d'agir en son nom.`);
     // « * » : la colonne `confirmee` n'existe qu'après le SQL 2026-11-28-verrou-agents (avant :
     // toutes les leçons comptent, comme avant).
@@ -3690,6 +3960,11 @@ const proposerAction: Tool = {
     // l'appel exact, jamais par l'agent ; l'outil et ses paramètres ne changent plus ensuite (SQL).
     let outil: OutilPropose | null = outilBrouillon;
     let contenu = contenuServeur ?? str(a.contenu, 6000);
+    // Un message qui partira au nom de Marc (WhatsApp, DM, LinkedIn) : même ton et mêmes tics que les mails.
+    if (ctx.agent && ["whatsapp", "instagram", "linkedin"].includes(type)) {
+      const refus = refusMessage(contenu, tonFamilier);
+      if (refus) return fail(refus);
+    }
     if (a.outil !== undefined) {
       const p = lireOutil(a.outil);
       const vise = p ? TOOLS.find((t) => t.name === p.nom) : undefined;
@@ -4913,7 +5188,7 @@ const lireContrat: Tool = {
 };
 
 export const TOOLS: Tool[] = [
-  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, messagesCreateursDuJour, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, permisAlfred, prixConseilleTool, bilanAlfredTool, tauxReponseTool, casClientsTool, marquesAutourTool, previsionTool, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, aValider, ecarterProposition,
+  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, messagesCreateursDuJour, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, permisAlfred, prixConseilleTool, bilanAlfredTool, tauxReponseTool, casClientsTool, marquesAutourTool, previsionTool, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, grillePrixTool, aValider, ecarterProposition,
   creerTache, cocherTache, creerEvenement, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
   mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents, faitSeul,
   lireBrief, resumerBrief, remplirBrief, lireContrat,
@@ -4985,7 +5260,10 @@ export async function callTool(sb: SupabaseClient, ctx: Ctx, name: string, args:
         throw new Error("__boucle__");
       }
     }
-    const v = cachetRefuse ? { ok: false as const, texte: cachetRefuse } : await verrouAgent(sb, ctx, name, args ?? {});
+    // Le contexte d'abord (11 décembre 2026) : un agent n'écrit sur une collab, un brief ou un
+    // créateur qu'après avoir ouvert son dossier. Avant le verrou : aucune validation consommée.
+    const contexteManque = ctx.agent && !cachetRefuse ? await controleContexte(sb, ctx.grantId, name, args ?? {}) : null;
+    const v = cachetRefuse ? { ok: false as const, texte: cachetRefuse } : contexteManque ? { ok: false as const, texte: contexteManque } : await verrouAgent(sb, ctx, name, args ?? {});
     if (!v.ok) res = fail(v.texte);
     else {
       consommees = v.consommees ?? 0;

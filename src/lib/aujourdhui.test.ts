@@ -217,8 +217,8 @@ describe("heures, commission, email", () => {
   it("email de relance : ton qui monte, sans tiret long", () => {
     const first = relanceEmail({ ref: "2026-101", party: "Nova", amount: "450" }, 0);
     expect(first.subject).not.toMatch(/[—–]/);
-    expect(first.body).toContain("Je me permets de revenir vers vous");
-    expect(relanceEmail({ ref: "2026-101", party: "Nova", amount: "450" }, 2).body).toContain("Malgré nos précédentes relances");
+    expect(first.body).toContain("Je ne vois pas encore le paiement");
+    expect(relanceEmail({ ref: "2026-101", party: "Nova", amount: "450" }, 2).body).toContain("Malgré nos relances");
   });
 });
 

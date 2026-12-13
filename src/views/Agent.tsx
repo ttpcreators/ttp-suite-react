@@ -18,12 +18,13 @@ import { EMPTY, fmtDayAny, fmtDayTime } from "@/lib/dates";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { AgentEditor, type AgentDraft, type AgentRow } from "@/components/AgentEditor";
 import { AgentAvatar } from "@/components/agent-avatar";
-import { AlfredStatut, DemanderAlfred, ReglagesAlfredCarte, useAlfred } from "@/components/alfred-app";
+import { useAlfred } from "@/components/alfred-app";
+import { OngletAlfred } from "@/components/alfred-page";
 import { assignFigurines, figurineSrc, type AgentFigurine } from "@/lib/agentAvatars";
 import { mergeAppStateKey, useAppState as useAgentAppState } from "@/lib/appState";
 import { AValiderFile } from "@/components/a-valider-file";
 import { FiabiliteAlfred } from "@/components/fiabilite-alfred";
-import { avanceCollabOf, gesteValider, statutApresValidation, texteModifie, typeAffiche } from "@/lib/aValider";
+import { avanceCollabOf, gesteValider, statutApresValidation, texteModifie, typeAffiche, validablesEnLot } from "@/lib/aValider";
 import { avancerCollabDepuisFile, noterModification } from "@/lib/aValiderDb";
 import { lireConnexionsClaude } from "@/lib/connexionsClaudeDb";
 import { teamNames } from "@/lib/team";
@@ -31,6 +32,9 @@ import { grouperRappels, rangerReportees, type Rappel } from "@/lib/agentRappels
 import { lireRappels } from "@/lib/agentRappelsDb";
 import { couper } from "../../supabase/functions/_shared/texteSur.ts";
 import { origineProposition, prenom, type ConnexionClaude } from "../../supabase/functions/_shared/connexionsClaude.ts";
+import { envoisDe, resumeJours } from "../../supabase/functions/_shared/envoisAValider.ts";
+import { askConfirm } from "@/components/ui/action-menu";
+import { HelpTip } from "@/components/ui/help-tip";
 
 /**
  * Section « Agents » (Espace Agence, fondateurs) : les agents de TTP, créés et réglés
@@ -46,6 +50,9 @@ import { origineProposition, prenom, type ConnexionClaude } from "../../supabase
  */
 
 type Cockpit = { id: string; jour: string; contenu: string; cree_le: string };
+/** L'heure, lue hors du rendu (règle de pureté de React). */
+const maintenantMs = () => Date.now();
+
 type Action = {
   id: string; type: string; cible: string | null; contexte: string | null;
   contenu: string | null; lien_spark: string | null; statut: string;
@@ -79,7 +86,7 @@ type Memoire = {
 // avant ce SQL : comme une leçon confirmée.
 type Lecon = { id: string; module: string | null; lecon: string; cree_le: string; agent_id?: string | null; confirmee?: boolean | null };
 type Journal = { id: string; action: string; detail: string | null; cree_le: string; agent_id?: string | null };
-type Tab = "apercu" | "valider" | "agents" | "prospection" | "memoire" | "journal";
+type Tab = "alfred" | "apercu" | "valider" | "agents" | "prospection" | "memoire" | "journal";
 const NEW_AGENT: AgentDraft = { nom: "", emoji: "🤖", role: "", moteur: "claude", consignes: "", routines: [], actif: true };
 
 const ACTION_META: Record<string, { label: string; icon: LucideIcon }> = {
@@ -257,7 +264,8 @@ export function AgentView() {
   // Agents configurables (agent.agents) : absents tant que le SQL n'est pas lancé.
   const [agents, setAgents] = useState<AgentRow[]>([]);
   const [agentsMissing, setAgentsMissing] = useState(false);
-  const [tabPicked, setTab] = useStickyState<Tab>("agents:onglet", ["apercu", "valider", "agents", "prospection", "memoire", "journal"], "apercu");
+  // « Alfred » (idée 8 du 13/12) : sa journée, ses règles et ses réglages, en premier.
+  const [tabPicked, setTab] = useStickyState<Tab>("agents:onglet", ["alfred", "apercu", "valider", "agents", "prospection", "memoire", "journal"], "alfred");
   // Ordinateur (≥ 768 px) : onglets « morphing » ; ordre choisi au glisser, gardé sur l'appareil.
   const [wide, setWide] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches);
   useEffect(() => {
@@ -283,6 +291,9 @@ export function AgentView() {
     }
   };
   const [agentFilter, setAgentFilter] = useState<string>("tous");
+  // Carte « Tes envois à valider » (idée 18 du 13/12) : la file réduite à mes envois, et le lot en cours.
+  const [mesSeuls, setMesSeuls] = useState(false);
+  const [lotMes, setLotMes] = useState(false);
   const [editing, setEditing] = useState<AgentDraft | null>(null);
 
   useEffect(() => {
@@ -370,6 +381,9 @@ export function AgentView() {
   const isStale = (a: Action) => /^\s*p[ée]rim[ée]/i.test(a.contexte ?? "");
   const queue = actions.filter((a) => a.statut === "a_valider" && !isStale(a));
   const staleQueue = actions.filter((a) => a.statut === "a_valider" && isStale(a));
+  // Ceux qui attendent MA validation (connexion « agent autonome » dont je suis le valideur,
+  // _shared/envoisAValider.ts) : pour Gianni, ce que son Claude a préparé.
+  const mesEnvois = envoisDe(queue, connexions, monId);
   const traiteesSemaine = actions.filter(
     (a) => a.statut !== "a_valider" && a.statut !== "reporte" && a.traite_le && Date.now() - new Date(a.traite_le).getTime() < 7 * 86400e3,
   ).length;
@@ -470,6 +484,26 @@ export function AgentView() {
       return traiter(cur, "valide", opts.silencieux ? quiet : { message });
     }
     return traiter(cur, "envoye", opts.silencieux ? quiet : { message: geste === "copier_envoye" ? "Validé ✓ Message copié" : "Validé ✓" });
+  };
+  // « Tout valider » de la carte « Tes envois à valider » (idée 18 du 13/12) : mes envois, un par un
+  // dans l'ordre de la file, chacun par son circuit habituel (le serveur garde son verrou). Les
+  // messages à copier (WhatsApp, DM, LinkedIn) restent à faire un par un.
+  const mesEnLot = validablesEnLot(mesEnvois.map((a) => ({ ...a, connexion_agent: origineDe(a)?.agent === true })), alfred?.id ?? null);
+  const toutValider = async () => {
+    const lot = mesEnLot;
+    const n = lot.length;
+    if (lotMes || !n) return;
+    const ok0 = await askConfirm({
+      title: n > 1 ? `Valider les ${n} envois ?` : "Valider cet envoi ?",
+      message: "Ton agent les envoie à son prochain passage, tels qu'ils sont dans la liste.",
+      confirmLabel: "Tout valider",
+    });
+    if (!ok0) return;
+    setLotMes(true);
+    let ok = 0;
+    for (const a of lot) if (await valider(a as Action, { silencieux: true })) ok++;
+    setLotMes(false);
+    toast(ok === n ? `${ok} envoi${ok > 1 ? "s" : ""} validé${ok > 1 ? "s" : ""} ✓` : `${ok} validé${ok > 1 ? "s" : ""} sur ${n}, réessaie pour les autres`);
   };
   const deciderProspect = async (p: Prospect, statut: "valide" | "ecarte") => {
     setProspects((xs) => xs.map((x) => (x.id === p.id ? { ...x, statut } : x)));
@@ -584,7 +618,7 @@ export function AgentView() {
   // ── rendus ──
   if (!loaded) {
     return (
-      <div className="rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
+      <div className="rounded-xl bg-card px-4 py-3">
         <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
       </div>
     );
@@ -598,12 +632,12 @@ export function AgentView() {
     );
   }
   if (error) {
-    return <div className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground shadow-sm">Erreur de chargement.</div>;
+    return <div className="rounded-xl bg-card px-4 py-3 text-sm text-muted-foreground">Erreur de chargement.</div>;
   }
 
   const relanceDepassee = (d: string | null) => !!d && d < todayISO();
 
-  const shownQueue = agentFilter === "tous" ? queue : queue.filter((a) => (a.agent_id ?? "") === agentFilter);
+  const shownQueue = mesSeuls && mesEnvois.length ? mesEnvois : agentFilter === "tous" ? queue : queue.filter((a) => (a.agent_id ?? "") === agentFilter);
 
   const overview = (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -676,9 +710,12 @@ export function AgentView() {
   // Onglets de la page : « morphing » sur ordinateur (réordonnables au glisser, ordre
   // gardé sur l'appareil), onglets simples sur téléphone. Le contenu n'est monté qu'une fois.
   const hasProspection = proposes.length + suivis.length + cercleProposes.length + cercleValides.length > 0;
-  // Onglet gardé sur l'appareil mais plus affiché (prospection vide) : retour à la vue d'ensemble.
-  const tab: Tab = tabPicked === "prospection" && !hasProspection ? "apercu" : tabPicked;
+  // Onglet gardé sur l'appareil mais plus affiché (prospection vide, Alfred pas relié) : retour à
+  // la vue d'ensemble.
+  const tab: Tab = (tabPicked === "prospection" && !hasProspection) || (tabPicked === "alfred" && !alfred) ? "apercu" : tabPicked;
+  const enAttenteAlfred = alfred ? queue.filter((a) => a.agent_id === alfred.id).length : 0;
   const tabItems: { value: Tab; label: string; count?: number }[] = [
+    ...(alfred ? [{ value: "alfred" as const, label: "Alfred", count: enAttenteAlfred || undefined }] : []),
     { value: "apercu", label: "Vue d'ensemble" },
     { value: "valider", label: "À valider", count: queue.length || undefined },
     { value: "agents", label: "Agents", count: agents.length || undefined },
@@ -690,17 +727,23 @@ export function AgentView() {
   const panel = (
     <>
 
+      {tab === "alfred" && alfred && (
+        <OngletAlfred
+          alfred={alfred}
+          propositions={actions}
+          connexions={[...connexions.values()]}
+          onSaved={rechargerAlfred}
+          onVoirFile={() => {
+            setMesSeuls(false);
+            // Le filtre par agent ne s'affiche qu'avec deux agents ou plus : sinon, la file entière.
+            if (agents.length > 1) setAgentFilter(alfred.id);
+            setTab("valider");
+          }}
+        />
+      )}
+
       {tab === "apercu" && (
         <>
-          {alfred && (
-            <div className="mb-3 flex flex-col gap-3">
-              <AlfredStatut alfred={alfred} />
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                <DemanderAlfred />
-                <ReglagesAlfredCarte alfred={alfred} onSaved={rechargerAlfred} />
-              </div>
-            </div>
-          )}
           {agentsMissing ? (
             <div className="rounded-2xl border border-dashed border-border px-5 py-6 text-center text-[13px] text-muted-foreground">
               La configuration des agents n'est pas encore activée : une mise à jour est en attente.
@@ -781,6 +824,39 @@ export function AgentView() {
             className="flex h-[30px] items-center gap-1.5 rounded-lg border border-border px-3 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
             Tout écarter
           </button>
+        </div>
+      )}
+      {/* 1 ter) Tes envois à valider (idée 18 du 13/12) : ce qui attend MA validation, groupé */}
+      {mesEnvois.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border bg-surface px-3 py-2.5">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 text-[13px] font-semibold text-foreground">
+              Tes envois à valider
+              <HelpTip title="Tes envois à valider">
+                Ce que ton agent a préparé et qui attend ta validation : rien ne part sans elle. Ton téléphone te prévient une fois par jour, vers 8 h. « Tout valider » les valide d'un coup ; pour en changer un, « Voir » puis « Modifier ». Les messages à copier (WhatsApp, DM, LinkedIn) se font un par un.
+              </HelpTip>
+            </div>
+            <p className="text-[12px] text-muted-foreground">
+              {mesEnvois.length} envoi{mesEnvois.length > 1 ? "s" : ""} : {resumeJours(mesEnvois, maintenantMs())}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => { setMesSeuls((v) => !v); setAgentFilter("tous"); }}
+            className="flex h-11 items-center rounded-lg border border-border px-3.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground md:h-[30px] md:px-3 md:text-[11px]"
+          >
+            {mesSeuls ? "Tout voir" : "Voir"}
+          </button>
+          {mesEnLot.length > 0 && (
+            <button
+              type="button"
+              onClick={() => void toutValider()}
+              disabled={lotMes}
+              className="flex h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50 md:h-[30px] md:px-3.5 md:text-[11px]"
+            >
+              <Check className="h-3.5 w-3.5" /> Tout valider
+            </button>
+          )}
         </div>
       )}
       {/* 2) La file d'attente */}

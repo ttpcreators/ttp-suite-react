@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { useLive } from "./useLive";
+import { refreshNow, useLive } from "./useLive";
 import { supabase } from "./supabase";
 import { signalBellKey } from "./bellRefresh";
+import { toast } from "@/components/ui/toast";
+import { diffObjet, ecrireSurDernier, type Issue, type ReponseSi } from "./ecritureConditionnelle";
+import { CLES_A_PART, estCleAPart, moduleDeCle, valeurDeLigne } from "../../supabase/functions/_shared/clesAPart.ts";
 
 /**
  * Toute la donnée "modules" de l'app (factures, to-do, briefs, prospects,
@@ -14,6 +17,13 @@ import { signalBellKey } from "./bellRefresh";
  * (SQL 2026-10-25-finance-fondateurs.sql). Elle est lue en même temps et ses clés
  * recouvrent celles de la ligne commune ; les fonctions app_state_* y rangent d'office
  * ces clés à l'écriture. Avant le SQL (ou pour un membre), elle n'existe pas : rien change.
+ *
+ * CLÉS À PART (idée 2 du 13/12, supabase/functions/_shared/clesAPart.ts) : feHistory,
+ * poolTracking, dmThreadLabels, diagnosticHistory et credVault vivent chacune dans SA ligne
+ * (`__app_state__:<clé>`), lue seulement par la page qui s'en sert : `useAppStateKey` et
+ * `getAppStateKey`. Elles sont retirées de l'état commun (useAppState, getAppState). Tant
+ * que leur ligne n'existe pas (avant le SQL), leur copie du bloc commun sert de repli. Les
+ * fonctions SQL rangent d'office chaque clé dans sa ligne : écrire ne change pas.
  */
 export type AppState = Record<string, unknown>;
 
@@ -49,10 +59,23 @@ async function loadAppState(): Promise<AppState> {
   const raw = `${rawOf(app.data)}\u0000${rawOf(fin.data)}`;
   if (raw === _lastRaw && _lastParsed) return _lastParsed;
   const parsed = { ...parseRow(app.data), ...parseRow(fin.data) };
+  // Clés à part : hors de l'état commun ; leur copie du bloc sert de repli (avant le SQL).
+  const ancien: AppState = {};
+  for (const k of CLES_A_PART) {
+    if (Object.prototype.hasOwnProperty.call(parsed, k)) {
+      ancien[k] = parsed[k];
+      delete parsed[k];
+    }
+  }
+  _ancien = ancien;
   _lastRaw = raw;
   _lastParsed = parsed;
   return parsed;
 }
+
+// Copies des clés à part trouvées dans le bloc commun à la dernière lecture (repli tant que
+// leur ligne n'existe pas).
+let _ancien: AppState = {};
 
 // Compteur d'écritures : une écriture optimiste en cours "gagne" contre un
 // refetch concurrent (évite qu'un tick live annule visuellement une modif).
@@ -105,6 +128,86 @@ export function refreshAppState(): Promise<AppState> {
   return p;
 }
 
+// ── Clés à part : une ligne chacune, lue seulement par la page qui s'en sert ──────────────
+type Morceau = { valeur: unknown; brut: string | null };
+const _morceaux = new Map<string, Morceau>();
+const _lectures = new Map<string, Promise<unknown>>();
+
+/**
+ * Lit la ligne d'une clé à part. Sans ligne (avant le SQL du 13/12), la clé se lit dans le
+ * bloc commun : relu (`frais`), relu une fois pour tout le passage (`passage`) ou tel quel.
+ */
+async function lireMorceau(key: string, mode: "cache" | "passage" | "frais"): Promise<unknown> {
+  const gen = _writeGen;
+  const r = await readRow(moduleDeCle(key));
+  if (r.error) throw r.error; // lecture ratée ≠ ligne absente
+  const ligne = r.data?.[0] as { a?: string } | undefined;
+  const lu = valeurDeLigne(key, ligne);
+  let m: Morceau;
+  if (lu.existe) {
+    const brut = String(ligne?.a ?? "");
+    const avant = _morceaux.get(key);
+    // Même texte qu'à la dernière lecture : même objet, la vue ne se redessine pas.
+    m = avant && avant.brut === brut ? avant : { valeur: lu.valeur, brut };
+  } else {
+    if (mode === "frais") invalidateAppState();
+    if (mode === "passage") await refreshAppState();
+    else await getAppState();
+    m = { valeur: _ancien[key], brut: null };
+  }
+  // Une écriture a eu lieu pendant la lecture : la valeur est rendue, pas gardée.
+  if (_writeGen === gen) _morceaux.set(key, m);
+  return m.valeur;
+}
+
+function lirePartage(key: string, mode: "cache" | "passage" | "frais"): Promise<unknown> {
+  const p: Promise<unknown> = lireMorceau(key, mode).finally(() => {
+    if (_lectures.get(key) === p) _lectures.delete(key);
+  });
+  _lectures.set(key, p);
+  return p;
+}
+
+/**
+ * Valeur d'UNE clé du blob (undefined si absente). Clé à part : seule sa ligne est lue,
+ * une fois puis gardée ; `frais` relit la base. Autre clé : l'état commun (getAppState).
+ */
+export async function getAppStateKey(key: string, frais = false): Promise<unknown> {
+  if (!estCleAPart(key)) {
+    if (frais) invalidateAppState();
+    return (await getAppState())[key];
+  }
+  if (!frais) {
+    const m = _morceaux.get(key);
+    if (m) return m.valeur;
+    const p = _lectures.get(key);
+    if (p) return p;
+  }
+  return lirePartage(key, frais ? "frais" : "cache");
+}
+
+/** Relecture d'un passage « live » : une seule requête par clé pour toutes les vues montées. */
+function rafraichirCle(key: string): Promise<unknown> {
+  if (!estCleAPart(key)) return refreshAppState().then((s) => s[key]);
+  return _lectures.get(key) ?? lirePartage(key, "passage");
+}
+
+/** Ce poste vient d'écrire `key` (ou d'apprendre sa valeur à jour) : sa copie en mémoire suit. */
+function retenir(key: string, f: (cur: unknown) => unknown) {
+  if (estCleAPart(key)) {
+    const m = _morceaux.get(key);
+    if (m) _morceaux.set(key, { valeur: f(m.valeur), brut: null });
+    return;
+  }
+  // Jamais de cache partiel {[key]: value} : sans cache, le prochain get relira tout le blob.
+  if (!_cache) return;
+  const c: AppState = { ..._cache };
+  const v = f(c[key]);
+  if (v === undefined) delete c[key];
+  else c[key] = v;
+  _cache = c;
+}
+
 /**
  * Écrit une clé dans le blob __app_state__. Réservé à l'AGENCE (RLS).
  *
@@ -122,9 +225,7 @@ export async function saveAppStateKey(key: string, value: unknown): Promise<bool
   // Re-marque à la fin : un refetch lancé PENDANT l'appel RPC est aussi ignoré.
   _writeGen++;
   if (!error) {
-    // Cache local à jour sans refetch. Jamais de cache partiel {[key]: value} :
-    // si le cache est vide, le prochain get relira le blob complet.
-    if (_cache) _cache = { ..._cache, [key]: value } as AppState;
+    retenir(key, () => value); // copie en mémoire à jour sans relecture
     signalBellKey(key); // réglages de la cloche, fins de contrat : la cloche relit
     return true;
   }
@@ -152,11 +253,11 @@ export async function mergeAppStateKey(key: string, set: Record<string, unknown>
   const { error } = await supabase.rpc("app_state_merge", { p_key: key, p_set: set, p_remove: remove });
   _writeGen++;
   if (!error) {
-    if (_cache) {
-      const cur = { ...((_cache[key] as Record<string, unknown> | undefined) ?? {}) };
+    retenir(key, (v) => {
+      const cur = { ...((v as Record<string, unknown> | undefined) ?? {}) };
       for (const k of remove) delete cur[k];
-      _cache = { ..._cache, [key]: { ...cur, ...set } } as AppState;
-    }
+      return { ...cur, ...set };
+    });
     signalBellKey(key);
     return true;
   }
@@ -164,10 +265,20 @@ export async function mergeAppStateKey(key: string, set: Record<string, unknown>
     console.warn("[blob] app_state_merge", key, error.message);
     return false;
   }
-  invalidateAppState();
-  const fresh = { ...(((await getAppState())[key] as Record<string, unknown> | undefined) ?? {}) };
+  const fresh = { ...(((await getAppStateKey(key, true)) as Record<string, unknown> | undefined) ?? {}) };
   for (const k of remove) delete fresh[k];
   return saveAppStateKey(key, { ...fresh, ...set });
+}
+
+/**
+ * Écrit seulement les entrées d'un objet { id: valeur } qui changent entre `before` (la
+ * valeur relue) et `next` (mergeAppStateKey) : l'entrée d'un autre créateur ou d'un autre
+ * réglage, changée ailleurs au même moment, n'est pas effacée. Rien à écrire : true.
+ */
+export async function mergeAppStateDiff(key: string, before: unknown, next: Record<string, unknown>): Promise<boolean> {
+  const { set, remove } = diffObjet(before, next);
+  if (!Object.keys(set).length && !remove.length) return true;
+  return mergeAppStateKey(key, set, remove);
 }
 
 /**
@@ -186,10 +297,7 @@ export async function listAppStateKey(key: string, upsert: { id: string }[], rem
     return prepend ? [...added, ...kept] : [...kept, ...added];
   };
   if (!error) {
-    if (_cache) {
-      const cur = Array.isArray(_cache[key]) ? (_cache[key] as { id: string }[]) : [];
-      _cache = { ..._cache, [key]: apply(cur) } as AppState;
-    }
+    retenir(key, (v) => apply(Array.isArray(v) ? (v as { id: string }[]) : []));
     signalBellKey(key);
     return true;
   }
@@ -197,9 +305,104 @@ export async function listAppStateKey(key: string, upsert: { id: string }[], rem
     console.warn("[blob] app_state_list", key, error.message);
     return false;
   }
-  invalidateAppState();
-  const fresh = (await getAppState())[key];
+  const fresh = await getAppStateKey(key, true);
   return saveAppStateKey(key, apply(Array.isArray(fresh) ? (fresh as { id: string }[]) : []));
+}
+
+// Fonction SQL app_state_set_si absente (SQL du 13/12 pas encore appliqué) : on ne la
+// redemande plus de la session et on écrit comme avant, la clé entière.
+let _siAbsente = false;
+
+/** Écriture conditionnelle : seulement si la clé vaut encore `before` en base. */
+async function setSi(key: string, value: unknown, before: unknown): Promise<ReponseSi> {
+  if (!_siAbsente) {
+    _writeGen++;
+    const { data, error } = await supabase.rpc("app_state_set_si", { p_key: key, p_value: value, p_avant: before ?? null });
+    _writeGen++;
+    if (!error) {
+      const r = data as { ok?: boolean; actuel?: unknown } | null;
+      if (r?.ok) {
+        retenir(key, () => value);
+        signalBellKey(key);
+        return { ok: true };
+      }
+      // Refus : la base a une autre version. Le cache prend la valeur à jour.
+      const actuel = r?.actuel ?? null;
+      retenir(key, () => (actuel === null ? undefined : actuel));
+      return { ok: false, actuel };
+    }
+    if (!isMissingFunction(error)) {
+      console.warn("[blob] app_state_set_si", key, error.message);
+      return { erreur: true };
+    }
+    console.warn("[blob] app_state_set_si absente : écriture de la clé entière", key);
+    _siAbsente = true;
+  }
+  return (await saveAppStateKey(key, value)) ? { ok: true } : { erreur: true };
+}
+
+/** Un autre poste a écrit entre-temps : on recharge les pages et on prévient en une ligne. */
+function prevenirConflit() {
+  toast("Quelqu'un l'a changé entre-temps : c'est rechargé, refais ta modification.");
+  refreshNow();
+}
+
+/**
+ * Remplace un réglage d'un bloc (formulaire, interrupteur, ordre) SEULEMENT si la base a
+ * encore la valeur que la page montrait (`before`, la valeur brute, undefined si absente).
+ * Sinon rien n'est écrit : la valeur à jour est rechargée et une ligne prévient.
+ * Avant le SQL du 13/12 (fonction absente) : écriture de la clé entière, comme avant.
+ */
+export async function saveAppStateKeyIf(key: string, value: unknown, before: unknown): Promise<"ok" | "conflit" | "erreur"> {
+  let r: ReponseSi;
+  try {
+    r = await setSi(key, value, before);
+  } catch {
+    return "erreur";
+  }
+  if ("erreur" in r) return "erreur";
+  if (r.ok) return "ok";
+  prevenirConflit();
+  return "conflit";
+}
+
+/**
+ * Modifie une clé à partir de sa valeur À JOUR sans effacer un autre poste (listes,
+ * réglages changés par petites touches) : relecture fraîche, `mutate`, écriture
+ * conditionnelle ; si un autre poste a écrit entre-temps, `mutate` est réappliquée sur sa
+ * version (3 fois au plus, voir `ecritureConditionnelle.ts`). `mutate` reçoit la valeur
+ * (undefined si absente) et rend la nouvelle, ou undefined pour ne rien écrire ; elle peut
+ * être appelée plusieurs fois et ne doit rien faire d'autre que calculer.
+ */
+export async function updateAppStateKey<T>(key: string, mutate: (cur: unknown, state: AppState) => T | undefined): Promise<Issue<T>> {
+  // Blob relu en entier au premier essai : `mutate` y trouve aussi une ancienne clé de repli.
+  // Clé à part : seule sa ligne est relue.
+  let state: AppState = {};
+  const issue = await ecrireSurDernier<T>(
+    async () => {
+      if (estCleAPart(key)) {
+        state = _cache ?? _lastParsed ?? {};
+        return getAppStateKey(key, true);
+      }
+      invalidateAppState();
+      state = await getAppState();
+      return state[key];
+    },
+    (valeur, avant) => setSi(key, valeur, avant),
+    (cur) => mutate(cur, state),
+  );
+  if (issue.etat === "conflit") prevenirConflit();
+  return issue;
+}
+
+/**
+ * Valeur brute d'une clé telle que ce poste la connaît (dernière lecture, ou sa propre
+ * dernière écriture), sans relire : le `before` de `saveAppStateKeyIf` pour un réglage
+ * qu'on remplace sans partir de l'ancienne valeur (taux, clé, photo).
+ */
+export function cachedAppStateValue(key: string): unknown {
+  if (estCleAPart(key)) return _morceaux.has(key) ? _morceaux.get(key)?.valeur : _ancien[key];
+  return (_cache ?? _lastParsed)?.[key];
 }
 
 /** Fonction Postgres absente : 42883 (Postgres) ou PGRST202 (cache PostgREST). */
@@ -297,6 +500,64 @@ export function useAppState<T = AppState>(select?: (s: AppState) => T) {
         if (s === seen.current) return;
         seen.current = s;
         setData(select ? select(s) : (s as unknown as T));
+      })
+      .catch(() => {});
+  });
+
+  return { data, loading, error };
+}
+
+/**
+ * Hook : UNE clé du blob, `select` appliqué à sa valeur (undefined si absente). Clé à part :
+ * seule sa ligne est lue, puis relue à chaque passage « live » (une requête par clé pour
+ * toutes les vues) ; autre clé : comme useAppState.
+ */
+export function useAppStateKey<T>(key: string, select: (v: unknown) => T) {
+  const connue = (): { v: unknown } | null => {
+    if (estCleAPart(key)) {
+      const m = _morceaux.get(key);
+      return m ? { v: m.valeur } : null;
+    }
+    return _cache ? { v: _cache[key] } : null;
+  };
+  // Init synchrone depuis la copie en mémoire : pas de flash « Chargement… » au retour.
+  const [depart] = useState(connue);
+  const [data, setData] = useState<T | null>(() => (depart ? select(depart.v) : null));
+  const [loading, setLoading] = useState(depart === null);
+  const [error, setError] = useState(false);
+  // Dernière valeur reçue par cette vue pour sa clé (même objet = rien de neuf).
+  const seen = useRef<{ key: string; v: unknown } | null>(depart ? { key, v: depart.v } : null);
+
+  useEffect(() => {
+    let alive = true;
+    getAppStateKey(key)
+      .then((v) => {
+        if (!alive) return;
+        seen.current = { key, v };
+        setData(select(v));
+        setError(false);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setError(true);
+        setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  useLive(() => {
+    const gen = _writeGen;
+    rafraichirCle(key)
+      .then((v) => {
+        // Une écriture a démarré entre-temps : ne pas annuler visuellement la modif en cours.
+        if (_writeGen !== gen) return;
+        if (seen.current?.key === key && seen.current.v === v) return;
+        seen.current = { key, v };
+        setData(select(v));
       })
       .catch(() => {});
   });
