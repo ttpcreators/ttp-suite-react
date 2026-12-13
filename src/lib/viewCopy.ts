@@ -4,9 +4,11 @@
  * branchement sur le cache des pages dans `viewCache.ts`.
  *
  * - Liste blanche : seules les clés de `COPY_KEYS` vont sur l'appareil (Accueil, To-do,
- *   Planning, Collabs, liste des Mails). Jamais l'argent réservé aux fondateurs (Facturation,
+ *   Planning, Collabs, liste des Mails ; depuis le 13/12, Créateurs sans leur chiffre
+ *   d'affaires, Pipeline et Briefs). Jamais l'argent réservé aux fondateurs (Facturation,
  *   Compta, Reversements, Relances, chiffre d'affaires), jamais le texte des mails ni les
- *   brouillons : une clé absente de la liste n'est jamais écrite.
+ *   brouillons, ni le Répertoire (trop lourd) : une clé absente de la liste
+ *   n'est jamais écrite.
  * - Chaque copie est rangée par compte (`uid`), porte sa version de format et sa date ;
  *   au-delà de 7 jours, elle est ignorée puis effacée.
  * - Le rôle agence du compte est retenu aussi (`PROFILE_KEY`) : sans lui, l'app hors ligne
@@ -54,6 +56,15 @@ function cleanMailList(v: unknown): unknown {
   return { ...s, threads, next: null, pages: 1 };
 }
 
+/**
+ * Créateurs : la liste telle que la page la range (src/views/Roster.tsx), sans le chiffre
+ * d'affaires de chacun, qui ne va jamais sur l'appareil (remplacé par le vide de la page).
+ */
+function cleanRoster(v: unknown): unknown {
+  if (!Array.isArray(v)) return null;
+  return v.filter((c): c is Record<string, unknown> => !!c && typeof c === "object").map((c) => ({ ...c, ca: "—" }));
+}
+
 /** Clés du cache des pages (src/lib/viewCache.ts) gardées sur l'appareil. */
 export const COPY_KEYS: Readonly<Record<string, Rule>> = {
   // Accueil (src/views/Aujourdhui.tsx) ; « todos » est partagée avec To-do.
@@ -72,6 +83,11 @@ export const COPY_KEYS: Readonly<Record<string, Rule>> = {
   // Liste des Mails (src/views/Mails.tsx), sans le texte.
   "mails:list:inbox": { shape: 1, clean: cleanMailList },
   "mails:list:sent": { shape: 1, clean: cleanMailList },
+  // Créateurs (src/views/Roster.tsx), sans leur chiffre d'affaires.
+  roster: { shape: 1, clean: cleanRoster },
+  // Pipeline (src/views/Prospection.tsx) et Briefs (src/views/Briefs.tsx).
+  prospects: { shape: 1 },
+  briefs: { shape: 1 },
 };
 
 /** Clés lues par chaque page : la mention « À jour à … » s'affiche tant que l'une d'elles vient de la copie. */
@@ -81,6 +97,9 @@ export const PAGE_COPY_KEYS: Readonly<Record<string, readonly string[]>> = {
   planning: ["events"],
   collabs: ["collabs"],
   mails: ["mails:list:inbox", "mails:list:sent"],
+  roster: ["roster"],
+  prospection: ["prospects"],
+  briefs: ["briefs"],
 };
 
 export type CopyRecord = { id: string; uid: string; key: string; v: string; at: number; json: string };

@@ -15,7 +15,6 @@ import { openCommandPalette } from "@/lib/commandPalette";
 import { RestrictedViewsContext } from "@/lib/restrictedViews";
 import { Toaster, toast } from "@/components/ui/toast";
 import { ConfirmHost } from "@/components/ui/action-menu";
-import { consumeIgReturn, RAISON_AGENCE } from "@/lib/instagram";
 import { UndoSendBar } from "@/components/ui/undo-send";
 import { FactureRelanceHost } from "@/components/facture-relance";
 import { Notifications } from "@/components/ui/notifications";
@@ -32,7 +31,6 @@ import { Sidebar } from "@/components/Sidebar";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { PageFrame } from "@/components/ui/page-header";
 import { VIEW_HINTS } from "@/lib/viewHints";
-import { Login } from "@/components/Login";
 import { PasswordRecoveryScreen } from "@/components/password-form";
 import { retourDuLien } from "@/lib/passwordRecovery";
 import { couperMesConnexionsClaude } from "@/lib/mesConnexionsClaudeDb";
@@ -73,6 +71,8 @@ const RETOUR_LIEN = typeof window !== "undefined" ? retourDuLien(window.location
 
 // Vues chargées à la demande (code-splitting → démarrage plus léger, mobile compris).
 const RosterTabs = lazy(lazyImport(() => import("@/views/RosterTabs").then((m) => ({ default: m.RosterTabs }))));
+// Écran de connexion : chargé seulement sans session (un compte déjà connecté ne le télécharge plus).
+const Login = lazy(lazyImport(() => import("@/components/Login").then((m) => ({ default: m.Login }))));
 const Aujourdhui = lazy(lazyImport(() => import("@/views/Aujourdhui").then((m) => ({ default: m.Aujourdhui }))));
 const Stats = lazy(lazyImport(() => import("@/views/Stats").then((m) => ({ default: m.Stats }))));
 const Facturation = lazy(lazyImport(() => import("@/views/Facturation").then((m) => ({ default: m.Facturation }))));
@@ -485,9 +485,17 @@ export default function App() {
   // (bandeau « Réessayer » avec la raison), il ne faut pas le lui prendre ici.
   const igRetourAgence = profile?.role === "agency";
   useEffect(() => {
-    if (!igRetourAgence) return;
-    const back = consumeIgReturn();
-    if (back) toast(back.statut === "connected" ? "Instagram connecté ✓ Ses stats arrivent toutes seules" : `Instagram non connecté : ${RAISON_AGENCE[back.raison]} (détail sur sa fiche)`);
+    // Le code Instagram ne se télécharge que pour un vrai retour (« ?instagram=… » dans l'adresse).
+    if (!igRetourAgence || !new URLSearchParams(window.location.search).has("instagram")) return;
+    let alive = true;
+    void import("@/lib/instagram").then(({ consumeIgReturn, RAISON_AGENCE }) => {
+      if (!alive) return;
+      const back = consumeIgReturn();
+      if (back) toast(back.statut === "connected" ? "Instagram connecté ✓ Ses stats arrivent toutes seules" : `Instagram non connecté : ${RAISON_AGENCE[back.raison]} (détail sur sa fiche)`);
+    });
+    return () => {
+      alive = false;
+    };
   }, [igRetourAgence]);
 
   // Mémorise la page courante pour la rouvrir au prochain refresh.
@@ -1157,7 +1165,18 @@ export default function App() {
       </div>
     );
   }
-  if (!session && !offlineUid) return <Login lienPerime={RETOUR_LIEN === "expired"} />;
+  if (!session && !offlineUid)
+    return (
+      <Suspense
+        fallback={
+          <div className="grid min-h-screen place-items-center bg-background">
+            <Loader variant="dot-matrix" size={26} className="text-muted-foreground" />
+          </div>
+        }
+      >
+        <Login lienPerime={RETOUR_LIEN === "expired"} />
+      </Suspense>
+    );
   // Session revenue sur une app ouverte en lecture : la coque reste affichée pendant la
   // vérification (un code demandé remplace bien la coque, plus bas).
   if (session && codeDemande === undefined && !profileFromCopy) {

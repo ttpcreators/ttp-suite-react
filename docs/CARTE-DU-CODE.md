@@ -134,7 +134,7 @@ pour toute l'équipe dans Paramètres → Apparence → « Couleurs des classeur
 | Pastille rouge « argent » dans le menu | `LATE_BADGE` dans `src/components/Sidebar.tsx` |
 | Onglets créateur (liste, alias, favoris) | `src/lib/creatorTabs.ts` (`CsTab`, `CS_ALL_TABS`, `CS_MAIN_TABS`) |
 | Menu créateur, aides, rendu des onglets | `src/views/CreatorSpace.tsx` (`CREATOR_GROUPS`, `TAB_HINTS`, blocs `tab === "…"`) |
-| Traduction de l'espace créateur | `src/lib/i18n.tsx` + `src/lib/i18n/en-shared.ts`, `en-creatorSpace.ts`, `en-creatorPages.ts` |
+| Traduction de l'espace créateur | `src/lib/i18n.tsx` (textes anglais téléchargés seulement pour un espace en anglais : `loadLang`, `useLangReady`) + `src/lib/i18n/en-shared.ts`, `en-creatorSpace.ts`, `en-creatorPages.ts` |
 
 ## 4. Composants (`src/components/`)
 

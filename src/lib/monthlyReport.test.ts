@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadLang } from "./i18n";
 import { buildMonthlyReport, followersOver, monthLabel, shiftMonth, type ReportData } from "./monthlyReport";
+
+// Les textes anglais se chargent à la demande (src/lib/i18n.tsx).
+beforeAll(() => loadLang("en"));
 
 const data: ReportData = {
   creator: {

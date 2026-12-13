@@ -59,7 +59,7 @@ import { CreatorRoadmap } from "@/views/CreatorTracking";
 import { CreatorGuide } from "@/views/CreatorGuide";
 import { MonthlyReport } from "@/components/MonthlyReport";
 import { siteSlugs, type MkRow } from "@/lib/mediakitSlug";
-import { LangProvider, langOf, localeOf, translate, useLocale, type Lang, type Vars } from "@/lib/i18n";
+import { LangProvider, langOf, loadLang, localeOf, rememberLang, translate, useLangReady, useLocale, type Lang, type Vars } from "@/lib/i18n";
 import { ScaledPreview } from "@/components/ui/scaled-preview";
 import { WelcomeModal } from "@/components/ui/welcome-modal";
 import { FileCard, fileFormatOf } from "@/components/ui/file-card-collections";
@@ -490,12 +490,19 @@ export function CreatorSpace({
   const [creator, setCreator] = useState<Creator | null>(null);
   const [creatorReady, setCreatorReady] = useState(false); // première lecture de la fiche terminée
   // Langue de l'espace (fiche créateur) : tout l'espace passe par t(), les composants
-  // enfants par useT() grâce au LangProvider posé autour du rendu.
-  const lang = langOf(creator?.lang);
+  // enfants par useT() grâce au LangProvider posé autour du rendu. Les textes anglais se
+  // téléchargent à la demande : français affiché tant qu'ils ne sont pas arrivés.
+  const savedLang = langOf(creator?.lang);
+  const lang: Lang = useLangReady(savedLang) ? savedLang : "fr";
   const t = useCallback((fr: string, vars?: Vars) => translate(lang, fr, vars), [lang]);
+  // Retenue sur l'appareil pour charger les bons textes dès la prochaine ouverture.
+  useEffect(() => {
+    if (creatorReady && !preview) rememberLang(savedLang);
+  }, [creatorReady, preview, savedLang]);
   const setSpaceLang = async (next: Lang) => {
-    if (!creator || next === lang) return;
-    if (!(await dbUpdate("creators", creator.id, { lang: next }))) {
+    if (!creator || next === savedLang) return;
+    const [ok] = await Promise.all([dbUpdate("creators", creator.id, { lang: next }), loadLang(next)]);
+    if (!ok) {
       toast(next === "en" ? "Erreur, réessaie" : "Error, try again");
       return;
     }

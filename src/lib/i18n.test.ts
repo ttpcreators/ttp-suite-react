@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { translate } from "./i18n";
+import { enDict, loadLang, translate } from "./i18n";
 import { EN } from "./i18n/en";
 
 describe("traduction de l'espace créateur", () => {
@@ -17,5 +17,17 @@ describe("traduction de l'espace créateur", () => {
     const vars = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
     const bad = Object.entries(EN).filter(([fr, en]) => vars(fr) !== vars(en) || !en.trim());
     expect(bad).toEqual([]);
+  });
+
+  it("les textes anglais ne sont chargés qu'à la demande, puis servis", async () => {
+    const [fr, en] = Object.entries(EN).find(([f, e]) => f !== e && !/\{/.test(f))!;
+    expect(enDict()).toBeNull();
+    expect(translate("en", fr)).toBe(fr);
+    await loadLang("fr");
+    expect(enDict()).toBeNull();
+    await loadLang("en");
+    expect(enDict()).not.toBeNull();
+    expect(translate("en", fr)).toBe(en);
+    expect(translate("fr", fr)).toBe(fr);
   });
 });
