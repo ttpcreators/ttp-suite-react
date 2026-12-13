@@ -28,9 +28,9 @@ Légende : ✅ en ligne · 🟡 fait, en attente du « oui » de Marc (fusion, d
 
 | # | Idée | Lot | État |
 |---|---|---|---|
-| 1 | Chargement par page : les pages l'étaient déjà ; en plus, textes anglais, écran de connexion et retour Instagram chargés seulement quand il le faut (démarrage 1 336 → 1 224 Ko, 389 → 352 Ko compressés) | 2 | 🟡 |
+| 1 | Chargement par page : les pages l'étaient déjà ; en plus, textes anglais, écran de connexion et retour Instagram chargés seulement quand il le faut (démarrage 1 336 → 1 224 Ko, 389 → 352 Ko compressés) | 2 | ✅ |
 | 2 | Découper le gros bloc de données de l'agence (`__app_state__`) en clés ou tables par sujet | 7 | ⏳ plan à valider par Marc |
-| 3 | Affichage immédiat : la copie sur l'appareil (Accueil, To-do, Planning, Collabs, Mails) s'étend aux Créateurs (sans leur chiffre d'affaires), au Pipeline et aux Briefs | 2 | 🟡 |
+| 3 | Affichage immédiat : la copie sur l'appareil (Accueil, To-do, Planning, Collabs, Mails) s'étend aux Créateurs (sans leur chiffre d'affaires), au Pipeline et aux Briefs | 2 | ✅ |
 | 4 | Plus d'écrasement entre Marc et Gianni (écritures par élément ou contrôle de version) | 7 | ⏳ plan à valider par Marc |
 | 5 | Alerte quand une page plante : journal `error_log` et alerte Telegram avec le rôle existaient (1er déc.) ; ajouté : le nom de la page (liste fermée) | 1 | 🟡 |
 | 6 | Contrôle chaque matin (app, Alfred, Telegram, Instagram, Gmail), message seulement en cas de panne : fonction `controle-matin`, carte de Diagnostic | 1 | 🟡 |
@@ -39,9 +39,9 @@ Légende : ✅ en ligne · 🟡 fait, en attente du « oui » de Marc (fusion, d
 | 9 | Une seule file de validation, à jour dans Telegram, WhatsApp et l'app | 6 | ⏳ |
 | 10 | « Demander à Alfred » sur chaque fiche créateur ou marque | 6 | ⏳ |
 | 11 | Règles d'Alfred visibles et réglables (interrupteurs) | 6 | ⏳ |
-| 12 | Fiche de passage Gianni → Marc (4 champs obligatoires) | 3 | ⏳ |
-| 13 | Retour automatique à Gianni quand son deal est signé ou perdu | 3 | ⏳ |
-| 14 | Qui a la main sur chaque marque (badge et date du dernier échange) | 3 | ⏳ |
+| 12 | Fiche de passage Gianni → Marc : « Passer à Marc pour closer » demande le budget annoncé, le contact décideur, le besoin de la marque et la prochaine étape, tous obligatoires ; la cloche de Marc dit « À closer » | 3 | ✅ |
+| 13 | Retour à Gianni quand son deal est signé ou perdu : la raison est demandée pour une marque qu'il suit, et sa cloche dit « Deal signé » ou « Deal perdu » avec la raison | 3 | ✅ |
+| 14 | Qui a la main sur chaque marque : « Gianni » ou « Marc » et la date du dernier échange noté, sur chaque carte et dans la liste | 3 | ✅ |
 | 15 | Fil de commentaires sur chaque fiche marque et chaque collab | 4 | ⏳ |
 | 16 | Mentions @Marc et @Gianni : notification et tâche | 4 | ⏳ |
 | 17 | Point du lundi en commun préparé par Alfred | 4 | ⏳ |
@@ -51,11 +51,11 @@ Légende : ✅ en ligne · 🟡 fait, en attente du « oui » de Marc (fusion, d
 
 Suivi des lots :
 
-- **Lot 1** (idées 5, 6, 7) : PR 477, contrôles verts. Après la fusion : déployer `controle-matin` et
+- **Lot 1** (idées 5, 6, 7) : PR 477, fusionnée. Reste, après le « oui » de Marc : déployer `controle-matin` et
   `sauvegarde-semaine`, puis le SQL `supabase/sql/2026-12-13-controle-matin-sauvegarde-semaine.sql`
   (voir le tableau d'état `supabase/sql/README.md`). Le circuit des bugs n'a jamais été essayé
   de bout en bout (journal vide depuis le 1er octobre) : « Tester l'alerte » dans Diagnostic.
-- **Lot 2** (idées 1, 3) : PR 478. Rien à déployer, pas de SQL. Le temps d'ouverture sur
+- **Lot 2** (idées 1, 3) : PR 478, en ligne. Rien à déployer, pas de SQL. Le temps d'ouverture sur
   téléphone se mesure dans l'app en ligne, compte connecté, avant et après la fusion. Le plus
   gros reste le bloc de données de l'agence, téléchargé en entier à chaque ouverture (deux clés
   en font l'essentiel) : c'est le lot 7 qui l'allégera.

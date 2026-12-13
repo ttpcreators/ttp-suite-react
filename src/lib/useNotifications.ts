@@ -9,7 +9,8 @@ import { titleCase } from "./utils";
 import { conceptColumnsMissing, conceptState } from "./briefConcept";
 import { toast } from "@/components/ui/toast";
 import type { NotificationItem } from "@/components/ui/notifications";
-import { teamNames } from "./team";
+import { myDisplayName, teamNames } from "./team";
+import { dealsAPrevenir, porteurDeNom, relaisAPrevenir, texteDeal, texteRelais } from "../../supabase/functions/_shared/dealsEquipe.ts";
 import { closeMailThreadNotifications } from "./appBadge";
 import { activityText } from "../../supabase/functions/_shared/activityText";
 import { isOverdueInvoice } from "./relance";
@@ -105,6 +106,9 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
       setItems([]);
       return;
     }
+    // Mon prénom (Gianni ou Marc) : la cloche dit à chacun la fin des deals qu'il suit.
+    const monNom = await myDisplayName().catch(() => "");
+    if (!alive()) return;
     const todayStr = todayISO();
     const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
     const emailSince = new Date(Date.now() - 3 * 86400000).toISOString(); // emails reçus : 72 h
@@ -193,6 +197,21 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
           const t = activityText(a);
           const who = (a.actor_id && names.get(a.actor_id)) || a.actor_name || "L'équipe";
           out.push({ id: `team:${a.id}`, title: `${who} ${t.action}`, description: t.what, time: agoLabel(a.created_at), kind: "team", page: "activite" });
+        }
+      }
+      // Deals de l'équipe (idées 12 et 13 du 13/12, _shared/dealsEquipe.ts), même réglage que l'équipe :
+      // mes marques signées ou perdues par quelqu'un d'autre ces 7 jours, avec la raison de la perte ;
+      // et pour Marc, les marques que Gianni vient de lui passer pour closer.
+      if (prefs.bellTeamActivity !== false) {
+        const moi = { uid: s.session.user.id, porteur: porteurDeNom(monNom) };
+        const now = Date.now();
+        for (const d of dealsAPrevenir(app, moi, now)) {
+          const txt = texteDeal(d);
+          out.push({ id: `deal:${d.id}:${d.resultat}:${d.at.slice(0, 16)}`, title: txt.title, description: txt.description, time: agoLabel(d.at), kind: "team", page: "prospection" });
+        }
+        for (const r of relaisAPrevenir(app, moi, now)) {
+          const txt = texteRelais(r);
+          out.push({ id: `relais:${r.id}:${r.at.slice(0, 16)}`, title: txt.title, description: txt.description, time: agoLabel(r.at), kind: "team", page: "prospection" });
         }
       }
       const bellCreator = prefs.bellCreatorActivity !== false;

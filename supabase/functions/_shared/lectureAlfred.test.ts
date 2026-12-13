@@ -23,8 +23,20 @@ describe("texteCollabBlob", () => {
 describe("textePerteRelais", () => {
   it("raison de la perte et relais", () => {
     const st = { prospectPerte: { p1: "Prix" }, prospectRelais: { p1: { at: "2026-12-03T10:00:00Z", note: "Rappeler la directrice marketing" } } };
-    expect(textePerteRelais("p1", st)).toBe(" · raison de la perte : Prix · relais à Marc le 3/12 : Rappeler la directrice marketing");
-    expect(textePerteRelais("p2", st)).toBe("");
+    expect(textePerteRelais("p1", st)).toBe(" · suivie par Gianni · raison de la perte : Prix · relais à Marc le 3/12 : Rappeler la directrice marketing");
+    expect(textePerteRelais("p2", st)).toBe(" · suivie par Marc");
+  });
+
+  it("relais avec ses 4 champs, qui suit, et fin du deal (13/12)", () => {
+    const st = {
+      prospectSuivi: { p1: "gianni" },
+      prospectRelais: { p1: { at: "2026-12-10T09:00:00Z", note: "ancienne note", budget: "3 000 € HT", decideur: "Camille", besoin: "lancement", prochaine: "appel jeudi", par: "Gianni" } },
+      prospectIssue: { p1: { resultat: "perdu", at: "2026-12-12T09:00:00Z", brand: "Marque A", par: "Marc", detail: "budget passé sur TikTok" } },
+    };
+    expect(textePerteRelais("p1", st)).toBe(
+      " · suivie par Gianni · relais à Marc le 10/12 par Gianni : Budget : 3 000 € HT · Décideur : Camille · Besoin : lancement · Ensuite : appel jeudi" +
+        " · perdue le 12/12 par Marc (budget passé sur TikTok)",
+    );
   });
 });
 
