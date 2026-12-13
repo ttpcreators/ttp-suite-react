@@ -87,7 +87,7 @@ Suivi des lots :
   `daily-digest` redéployé le 13/12 (oui de Marc) : première notification le 14/12 vers 8 h,
   s'il y a des envois en attente.
 - **Lot 6** (idées 8, 9, 10, 11) : PR 486 (page, règles, « Demander à Alfred ») en ligne, et
-  PR LOT6B (file WhatsApp). Pas de SQL. Page Agents, onglet « Alfred » en premier : ce qu'il a fait
+  PR 487 (file WhatsApp). Pas de SQL. Page Agents, onglet « Alfred » en premier : ce qu'il a fait
   aujourd'hui, ce qui attend, ce qui a été écarté depuis 7 jours avec la raison qu'il donne
   (`ecarter_proposition`), et « Ses règles » : un interrupteur par passage automatique
   (`agent.agents.reglages.regles`, lu par `alfred.sh` ; un passage demandé, une réponse à Marc et
