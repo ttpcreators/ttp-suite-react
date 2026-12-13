@@ -75,6 +75,8 @@ export type Mois = {
   agencesActives: number;
   /** Incidents de conformité du mois (posts publiés ce mois-ci) ; null = non mesuré. */
   incidentsConformite: number | null;
+  /** Gianni (acquisition) du 1er du mois à aujourd'hui : le tableau de Gianni (idée 20 du 13/12). */
+  gianni: Semaine["gianni"];
 };
 
 export type Tableau = { maintenant: Semaine; precedente: Semaine; mois: Mois };
@@ -216,6 +218,7 @@ export function tableauLundi(d: TableauIn, now: Date): Tableau {
       carnetTotal: d.contacts.length,
       agencesActives: agences.length,
       incidentsConformite: incidentsEntre(d, debutMois, auj),
+      gianni: semaine(d, debutMois, auj, auj).gianni,
     },
   };
 }

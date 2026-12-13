@@ -55,6 +55,7 @@ export type NotifPrefs = {
   bellCreatorActivity?: boolean; // activité créateurs dans la cloche
   digestEvents?: boolean; // résumé matin : évènements du jour
   digestTasks?: boolean; // résumé matin : tâches & briefs à échéance
+  digestEnvois?: boolean; // notification du matin : envois de son agent qui attendent sa validation (idée 18 du 13/12)
   digestContracts?: boolean; // résumé matin : contrats ≤ 60 j
   digestInvoices?: boolean; // résumé matin : factures en retard
   digestRdvTomorrow?: boolean; // résumé matin : RDV prévus demain (rappel la veille)
@@ -1695,6 +1696,12 @@ export function Parametres() {
             <Card title="Résumé du matin" hint="Chaque matin à 8h, une notification groupée, envoyée seulement s'il y a quelque chose à signaler.">
               <PrefRow label="Évènements du jour" hint="Tes rendez-vous du Planning prévus aujourd'hui." checked={on(prefs.digestEvents)} onChange={(v) => setPref("digestEvents", v)} />
               <PrefRow label="Tâches & briefs à échéance" hint="Ceux qui tombent aujourd'hui ou déjà en retard." checked={on(prefs.digestTasks)} onChange={(v) => setPref("digestTasks", v)} />
+              <PrefRow
+                label="Envois de ton agent à valider"
+                hint="Une notification à part, une fois par jour, à celui qui valide les envois d'un agent (Paramètres › Connexions Claude), avec leur nombre."
+                checked={on(prefs.digestEnvois)}
+                onChange={(v) => setPref("digestEnvois", v)}
+              />
               <PrefRow label="Contrats à surveiller" hint="Contrats qui se terminent dans moins de 60 jours (ou expirés)." checked={on(prefs.digestContracts)} onChange={(v) => setPref("digestContracts", v)} />
               <PrefRow label="Factures en retard" hint="Les factures passées en statut « retard »." checked={on(prefs.digestInvoices)} onChange={(v) => setPref("digestInvoices", v)} />
               <PrefRow label="RDV de demain" hint="Un rappel la veille des rendez-vous prévus le lendemain." checked={on(prefs.digestRdvTomorrow)} onChange={(v) => setPref("digestRdvTomorrow", v)} />

@@ -4,7 +4,8 @@
 // semaine dernière ou la semaine en cours, puis le mois face à la cible.
 // Calcul et lecture : supabase/functions/_shared/tableauLundi.ts (les mêmes qu'Alfred,
 // outil `tableau_lundi`). Incidents de conformité : clé `conformiteIncidents` du blob,
-// remplie par ig-sync.
+// remplie par ig-sync. Rend aussi le tableau de Gianni (idée 20 du 13/12, tableau-gianni.tsx)
+// juste avant, avec les mêmes données : le carnet de contacts n'est lu qu'une fois.
 // ============================================================================
 
 import { useEffect, useState } from "react";
@@ -13,6 +14,7 @@ import { useAppState } from "@/lib/appState";
 import { cn } from "@/lib/utils";
 import { CANAUX, chargerTableau, tableauLundi, type Semaine, type Tableau } from "../../supabase/functions/_shared/tableauLundi.ts";
 import { VOLUMES_SEMAINE } from "../../supabase/functions/_shared/strategie.ts";
+import { TableauGianni } from "@/components/tableau-gianni";
 
 const eur = (n: number) => `${Math.round(n).toLocaleString("fr-FR").replace(/ /g, " ")} €`;
 const frJour = (iso: string) => new Date(iso + "T12:00:00Z").toLocaleDateString("fr-FR", { timeZone: "UTC", day: "numeric", month: "short" });
@@ -111,6 +113,8 @@ export function MondayBoard() {
   const pct = m.cible ? Math.min(100, Math.round((m.montantHT / m.cible) * 100)) : null;
   const seg = (on: boolean) => cn("h-8 rounded-full px-3 text-[12px] font-medium transition-colors", on ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground");
   return (
+    <>
+    <TableauGianni acquisition={m.gianni} />
     <section className="rounded-[22px] bg-surface p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
@@ -154,5 +158,6 @@ export function MondayBoard() {
         </div>
       </div>
     </section>
+    </>
   );
 }

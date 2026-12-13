@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { HelpTip } from "@/components/ui/help-tip";
-import { toast } from "@/components/ui/toast";
-import { formatEuro, saveAppStateKey, useAppState, type AppState } from "@/lib/appState";
+import { formatEuro, useAppState, type AppState } from "@/lib/appState";
 import { resultatsMois, type Apporteur, type CollabSigne } from "@/lib/apporteurs";
 import { cachetAmount } from "@/lib/collabLinks";
 import { supabase } from "@/lib/supabase";
@@ -10,14 +9,14 @@ import { cn } from "@/lib/utils";
 
 /**
  * Résultats commerciaux du mois (lot 4, 2026-12-01), en tête de la page Objectifs : signé
- * face à la cible de la stratégie, réparti par apporteur (Gianni, Marc, Alfred…), et la
- * commission de Gianni si son taux est noté (réglage `gianniCommission`, en %).
+ * face à la cible de la stratégie, réparti par apporteur (Gianni, Marc, Alfred…). La commission
+ * de Gianni (réglage `gianniCommission`) est dans le tableau de Gianni (tableau-gianni.tsx,
+ * idée 20 du 13/12).
  */
 export function ResultatsCommerciaux() {
   const live = useLiveKey();
   const [collabs, setCollabs] = useState<CollabSigne[] | null>(null);
   const { data: app } = useAppState<AppState>();
-  const [tauxDraft, setTauxDraft] = useState<string | null>(null);
   const mois = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()).slice(0, 7);
 
   useEffect(() => {
@@ -45,8 +44,6 @@ export function ResultatsCommerciaux() {
 
   if (!collabs) return null;
   const r = resultatsMois(collabs, (app?.collabApporteur as Record<string, Apporteur> | undefined) ?? {}, mois);
-  const taux = typeof app?.gianniCommission === "number" ? (app.gianniCommission as number) : null;
-  const gianni = r.parApporteur.find((p) => p.apporteur === "gianni");
   const moisLabel = new Intl.DateTimeFormat("fr-FR", { month: "long" }).format(new Date(`${mois}-15T12:00:00`));
 
   return (
@@ -84,46 +81,6 @@ export function ResultatsCommerciaux() {
           ))}
         </div>
       )}
-
-      <div className="mt-3 text-[12px] text-muted-foreground">
-        {taux !== null && tauxDraft === null ? (
-          <>
-            Commission de Gianni ({String(taux).replace(".", ",")} % de ses deals) : <b className="font-semibold text-foreground tabular-nums">{formatEuro(Math.round(((gianni?.ht ?? 0) * taux) / 100))}</b> ce mois-ci.{" "}
-            <button type="button" onClick={() => setTauxDraft(String(taux))} className="font-medium text-primary">
-              Modifier
-            </button>
-          </>
-        ) : tauxDraft !== null ? (
-          <span className="inline-flex items-center gap-2">
-            Taux de commission de Gianni
-            <input
-              autoFocus
-              value={tauxDraft}
-              onChange={(e) => setTauxDraft(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && void saveTauxReal(tauxDraft, setTauxDraft)}
-              inputMode="decimal"
-              className="h-7 w-16 rounded-md border border-border bg-field px-2 text-right tabular-nums text-foreground"
-            />
-            %
-            <button type="button" onClick={() => void saveTauxReal(tauxDraft, setTauxDraft)} className="font-medium text-primary">
-              Enregistrer
-            </button>
-          </span>
-        ) : (
-          <button type="button" onClick={() => setTauxDraft("")} className="font-medium text-primary">
-            Noter le taux de commission de Gianni
-          </button>
-        )}
-      </div>
     </section>
   );
-}
-
-async function saveTauxReal(draft: string, setDraft: (v: string | null) => void) {
-  const n = Number(String(draft).replace(",", "."));
-  if (!Number.isFinite(n) || n < 0 || n > 100) return toast("Taux invalide (entre 0 et 100)");
-  if (await saveAppStateKey("gianniCommission", n)) {
-    setDraft(null);
-    toast("Taux enregistré ✓");
-  } else toast("Non enregistré, réessaie");
 }
