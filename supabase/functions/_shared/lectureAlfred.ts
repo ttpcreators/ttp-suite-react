@@ -6,8 +6,8 @@
 // au blob agence, chaque outil lit seulement les clés de son sujet.
 //   - `texteCollabBlob` : apporteur, origine du deal et conformité d'une collab (clés
 //     `collabApporteur`, `collabDealOrigin`, `collabConformite`, clé = id de la collab) ;
-//   - `textePerteRelais` : raison de la perte et relais d'un prospect (`prospectPerte`,
-//     `prospectRelais`, clé = id du prospect) ;
+//   - `textePerteRelais` : qui suit la marque, raison de la perte, relais à Marc et fin du deal
+//     (`prospectSuivi`, `prospectPerte`, `prospectRelais`, `prospectIssue`, clé = id du prospect) ;
 //   - `texteRelances` : relances déjà faites d'une facture (`invoiceReminders`, clé = id) ;
 //   - `pageDe` : une page de lignes lues avec une ligne de plus (pagination de `planning`) ;
 //   - `nomsApproches` : les noms de créateur écrits autrement (accent, faute de frappe,
@@ -18,6 +18,7 @@
 // pilotage.ts, relance.ts, creatorTracking.ts, src/views/Prospection.tsx).
 // ============================================================================
 
+import { noteRelais, porteurDe, porteurLabel } from "./dealsEquipe.ts";
 import { foldName } from "./exclusivites.ts";
 import { designeCreateur, nomProvisoire } from "./nomRoster.ts";
 
@@ -53,16 +54,24 @@ export function texteCollabBlob(id: string, st: J): string {
 }
 
 // ── Pipeline ────────────────────────────────────────────────────────────────
-/** « · perdu : Prix · relais à Marc le 3/12 : note », ou "". */
+/**
+ * « · suivie par Gianni · raison de la perte : Prix · relais à Marc le 3/12 par Gianni : Budget : …
+ * · perdue le 12/12 par Marc (mot) ». Qui suit, relais et fin du deal : _shared/dealsEquipe.ts.
+ */
 export function textePerteRelais(id: string, st: J): string {
-  const out: string[] = [];
+  const out: string[] = [`suivie par ${porteurLabel(porteurDe(id, st.prospectSuivi, st.prospectRelais))}`];
   const perte = s(obj(st.prospectPerte)[id], 40);
   if (perte) out.push(`raison de la perte : ${perte}`);
   const rel = obj(st.prospectRelais)[id];
   if (rel && typeof rel === "object") {
     const r = obj(rel);
-    const note = s(r.note, 160);
-    out.push(`relais à Marc${jour(r.at) ? ` le ${jour(r.at)}` : ""}${note ? ` : ${note}` : ""}`);
+    const note = noteRelais(r) || s(r.note, 160);
+    out.push(`relais à Marc${jour(r.at) ? ` le ${jour(r.at)}` : ""}${s(r.par, 40) ? ` par ${s(r.par, 40)}` : ""}${note ? ` : ${note}` : ""}`);
+  }
+  const fin = obj(obj(st.prospectIssue)[id]);
+  if (fin.resultat === "signe" || fin.resultat === "perdu") {
+    const mot = s(fin.detail, 160);
+    out.push(`${fin.resultat === "signe" ? "signée" : "perdue"}${jour(fin.at) ? ` le ${jour(fin.at)}` : ""}${s(fin.par, 40) ? ` par ${s(fin.par, 40)}` : ""}${mot ? ` (${mot})` : ""}`);
   }
   return out.map((x) => ` · ${x}`).join("");
 }
