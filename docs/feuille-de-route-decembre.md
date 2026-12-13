@@ -59,3 +59,11 @@ Suivi des lots :
   téléphone se mesure dans l'app en ligne, compte connecté, avant et après la fusion. Le plus
   gros reste le bloc de données de l'agence, téléchargé en entier à chaque ouverture (deux clés
   en font l'essentiel) : c'est le lot 7 qui l'allégera.
+- **Lot 3** (idées 12, 13, 14) : PR 481. Pas de SQL, rien à déployer pour l'app. Gianni amène,
+  Marc close : fiche de passage en 4 champs obligatoires, raison demandée quand une marque de
+  Gianni est perdue, fin du deal dans la cloche de celui qui suit la marque (7 jours) et
+  « À closer » dans celle de Marc, « Gianni » ou « Marc » et la date du dernier échange sur
+  chaque marque (Marc par défaut). Alfred lira qui suit, le relais et la fin du deal (outil
+  `pipeline`) au prochain déploiement de `ttp-mcp`. Pas encore : une notification sur le
+  téléphone pour un deal perdu (un SQL à valider : la base noterait ce changement d'étape), ni la
+  fin d'un deal changée par Alfred.
