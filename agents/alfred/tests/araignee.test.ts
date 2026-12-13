@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { dossierAutorise, lireArgs, nbPages, nomDossier, urlPublique } from "../araignee.mjs";
+import { dossierAutorise, lireArgs, nbPages, nomDossier, pageSurveillable, urlPublique, usageVeille, zoneCss } from "../araignee.mjs";
 
 describe("Alfred : l'araignée, seulement sur des pages publiques", () => {
   it("accepte une page web publique", () => {
@@ -40,5 +40,27 @@ describe("Alfred : l'araignée, seulement sur des pages publiques", () => {
     expect(lireArgs(["d", "t", "--ecarte"], ["--url"], ["--ecarte"]).opts["--ecarte"]).toBe(true);
     expect(() => lireArgs(["--rm", "x"], [], [])).toThrow(/inconnue/);
     expect(() => lireArgs(["--pages"], ["--pages"], [])).toThrow(/valeur/);
+  });
+
+  it("ne surveille que des pages publiques, jamais un réseau social", () => {
+    expect(pageSurveillable("https://agence-x.com/talents")).toBe("https://agence-x.com/talents");
+    expect(pageSurveillable("https://linktr.ee/lea")).toBe("https://linktr.ee/lea");
+    for (const u of ["https://www.instagram.com/lea", "https://vm.tiktok.com/x", "https://fr.linkedin.com/company/m", "https://x.com/m", "http://localhost/"]) {
+      expect(() => pageSurveillable(u), u).toThrow();
+    }
+  });
+
+  it("comprend l'usage d'une page surveillée (vide : Claude devine)", () => {
+    expect(usageVeille(undefined)).toBe("");
+    expect(usageVeille("Marque")).toBe("marque");
+    expect(usageVeille("créateur")).toBe("createur");
+    expect(usageVeille("concurrent")).toBe("concurrent");
+    expect(() => usageVeille("autre")).toThrow(/marque, createur ou concurrent/);
+  });
+
+  it("n'accepte qu'une zone CSS courte, sur une ligne", () => {
+    expect(zoneCss(" .presse ")).toBe(".presse");
+    expect(zoneCss(undefined)).toBe("");
+    for (const z of [".a\n.b", "<script>", "a { color: red }", "x".repeat(201)]) expect(() => zoneCss(z), z).toThrow();
   });
 });

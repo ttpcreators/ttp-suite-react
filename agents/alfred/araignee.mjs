@@ -15,6 +15,10 @@
 //   node araignee.mjs find <dossier> "<texte>" [--ecarte] [--url <url>] [--note "<pourquoi>"]
 //                                                   un vrai résultat, au moment où il est trouvé (gardé, ou écarté)
 //   node araignee.mjs done <dossier>                fin du scraping
+//   node araignee.mjs surveille <url> [--usage marque|createur|concurrent] [--zone "<css>"] [--titre "<titre>"]
+//                                                   une page publique à surveiller (un passage par jour, le premier tout de suite) :
+//                                                   marque = prospecter, createur = talent management, concurrent = agence concurrente
+//   node araignee.mjs surveillances                 les pages surveillées et leur dernier état
 // Jamais de page privée, de connexion, ni d'adresse du Mac ou du réseau local.
 // ============================================================================
 
@@ -56,6 +60,32 @@ export function nbPages(valeur) {
   const n = Number.parseInt(String(valeur), 10);
   if (!Number.isFinite(n)) throw new Error(`--pages attend un nombre : ${valeur}`);
   return Math.min(30, Math.max(1, n));
+}
+
+const RESEAUX = ["instagram.com", "tiktok.com", "facebook.com", "fb.com", "linkedin.com", "threads.net", "x.com", "twitter.com"];
+const USAGES = ["marque", "createur", "concurrent"];
+
+/** Une page publique qu'on a le droit de surveiller : jamais un réseau social (leurs conditions interdisent le scraping). */
+export function pageSurveillable(texte) {
+  const url = urlPublique(texte);
+  const h = new URL(url).hostname.toLowerCase();
+  if (RESEAUX.some((r) => h === r || h.endsWith(`.${r}`))) throw new Error(`réseau social refusé (ses conditions interdisent le scraping) : passer par TTP Suite, lire_profil_instagram`);
+  return url;
+}
+
+/** L'usage d'une page surveillée (vide = Claude devine), ou une erreur. */
+export function usageVeille(valeur) {
+  const u = String(valeur ?? "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (!u) return "";
+  if (!USAGES.includes(u)) throw new Error(`--usage attend marque, createur ou concurrent : ${valeur}`);
+  return u;
+}
+
+/** Une zone CSS courte, sur une ligne (« .presse », « #talents »), ou une erreur. */
+export function zoneCss(valeur) {
+  const z = String(valeur ?? "").trim();
+  if (z.length > 200 || /[\r\n<>{}]/.test(z)) throw new Error(`--zone attend un sélecteur CSS court (ex. .presse ou #talents) : ${z.slice(0, 60)}`);
+  return z;
 }
 
 /** Le dossier d'un tour de site dans etat/araignee/ : « 2026-11-16-1530-marque-fr ». */
@@ -179,7 +209,33 @@ async function main() {
     return;
   }
 
-  throw new Error(`commande de l'araignée inconnue : ${cmd ?? "(aucune)"} (etat, site, start, now, find, done)`);
+  if (cmd === "surveille" || cmd === "surveillances") {
+    const W = join(SKILL, "araignee_surveille.py");
+    if (!existsSync(join(SKILL, "veille_zone.py"))) throw new Error("la veille de pages manque dans l'araignée de ce Mac : Marc doit relancer « Installer l'araignée sur ce Mac » dans iCloud Drive › Araignée (mise à jour).");
+    if (cmd === "surveillances") {
+      if (args.length) throw new Error("usage : node araignee.mjs surveillances");
+      const liste = await lancer(py, [W, "liste"], 1);
+      process.stdout.write(liste.trim() ? liste : "Aucune page surveillée.\n");
+      return;
+    }
+    const { opts, libres } = lireArgs(args, ["--usage", "--zone", "--titre"], []);
+    if (libres.length !== 1) throw new Error("usage : node araignee.mjs surveille <url> [--usage marque|createur|concurrent] [--zone \"<css>\"] [--titre \"<titre>\"]");
+    const extra = [];
+    const usage = usageVeille(opts["--usage"]), zone = zoneCss(opts["--zone"]);
+    if (usage) extra.push("--usage", usage);
+    if (zone) extra.push("--zone", zone);
+    if (opts["--titre"]) extra.push("--titre", String(opts["--titre"]).trim().slice(0, 120));
+    const ajout = await lancer(py, [W, "ajouter", pageSurveillable(libres[0]), ...extra], 1);
+    const id = /\(([0-9a-f]{8})\)/.exec(ajout)?.[1];
+    if (!id) throw new Error(ajout.trim() || "la page n'a pas été ajoutée");
+    // Premier passage tout de suite (il se voit dans la fenêtre de l'araignée), puis un par jour.
+    await lancer(py, [W, "maintenant", id], 6);
+    const ligne = (await lancer(py, [W, "liste"], 1)).split("\n").find((l) => l.startsWith(id)) ?? "";
+    process.stdout.write(`${ajout.slice(0, ajout.indexOf(`(${id})`) + id.length + 2)}.\nPremier passage : ${ligne.replace(id, "").trim() || "fait"}\nEnsuite un passage par jour ; un changement arrive en notification dans la salle de l'araignée.\n`);
+    return;
+  }
+
+  throw new Error(`commande de l'araignée inconnue : ${cmd ?? "(aucune)"} (etat, site, start, now, find, done, surveille, surveillances)`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

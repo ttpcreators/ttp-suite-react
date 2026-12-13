@@ -72,7 +72,7 @@ Alfred est l'assistant de Marc, avec **son propre bot Telegram**. Il tourne sur 
 | Délégation | « Gère les relances jusqu'à vendredi, tu peux envoyer » : il agit dans ce périmètre et rend compte |
 | Mémoire commune avec Gianni | Tout ce qui compte va dans l'app (collabs, contacts, planning, tâches, mémoire des créateurs) et dans le journal des agents (`noter_journal`), repris par `point_du_jour` et `journal_agents` : l'assistant de Gianni voit la même chose que Marc |
 | Questions | Contrats, briefs, collabs, factures : il cherche dans TTP Suite et répond avec la source |
-| L'araignée | « Scrape tel site », « fais le tour du site de la marque » : il lance l'araignée de Marc (`araignee.mjs`, pages publiques), lit le rapport et résume ; ses recherches à la main se voient aussi dans la fenêtre de l'araignée. Chaque passage d'Alfred apparaît dans la salle de l'araignée |
+| L'araignée | « Scrape tel site », « fais le tour du site de la marque » : il lance l'araignée de Marc (`araignee.mjs`, pages publiques), lit le rapport et résume ; ses recherches à la main se voient aussi dans la fenêtre de l'araignée. Chaque passage d'Alfred apparaît dans la salle de l'araignée. « Surveille cette page » : la veille d'une page publique de marque, de créateur ou d'agence concurrente, un passage par jour (`node araignee.mjs surveille`) |
 
 **Alfred reste dans TTP Creators** (choix de Marc, 11 novembre 2026). Sur l'iMac, il ne lit que son dossier `~/Code/TTPAlfred`, ne charge pas les réglages, skills et consignes globaux de Claude sur ce Mac (`--setting-sources project,local`), et ne touche Spark que par `spark.mjs`, qui refuse toute boîte hors de TTP Creators : les adresses en @ttpcreators.pro, plus celles listées dans `config.env` :
 
