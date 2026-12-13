@@ -35,10 +35,10 @@ Légende : ✅ en ligne · 🟡 fait, en attente du « oui » de Marc (fusion, d
 | 5 | Alerte quand une page plante : journal `error_log` et alerte Telegram avec le rôle existaient (1er déc.) ; ajouté : le nom de la page (liste fermée) | 1 | ✅ |
 | 6 | Contrôle chaque matin (app, Alfred, Telegram, Instagram, Gmail), message seulement en cas de panne : fonction `controle-matin`, carte de Diagnostic | 1 | ✅ |
 | 7 | Sauvegarde lisible chaque semaine : fichier Excel (créateurs, collabs, factures) dans Google Drive, fonction `sauvegarde-semaine`, « Télécharger » dans Paramètres | 1 | ✅ |
-| 8 | Page « Alfred » : fait aujourd'hui, en attente de validation, écarté et pourquoi | 6 | ⏳ |
-| 9 | Une seule file de validation, à jour dans Telegram, WhatsApp et l'app | 6 | ⏳ |
-| 10 | « Demander à Alfred » sur chaque fiche créateur ou marque | 6 | ⏳ |
-| 11 | Règles d'Alfred visibles et réglables (interrupteurs) | 6 | ⏳ |
+| 8 | Page « Alfred » (onglet de la page Agents) : fait aujourd'hui, en attente de validation, écarté depuis 7 jours et pourquoi | 6 | ✅ |
+| 9 | Une seule file de validation : un texte WhatsApp relié à sa proposition suit la file de l'app (« J'ai envoyé », pont et Modifier la mettent à jour ; traité dans l'app, il perd ses boutons sur Telegram) | 6 | 🟡 redéployer `alfred-pont` |
+| 10 | « Demander à Alfred » sur chaque fiche créateur (Accompagnement) et chaque fiche marque (Pipeline) | 6 | ✅ |
+| 11 | Règles d'Alfred visibles et réglables : « Ses règles », un interrupteur par passage automatique, lu par `alfred.sh` | 6 | 🟡 redéployer `alfred-pont` |
 | 12 | Fiche de passage Gianni → Marc : « Passer à Marc pour closer » demande le budget annoncé, le contact décideur, le besoin de la marque et la prochaine étape, tous obligatoires ; la cloche de Marc dit « À closer » | 3 | ✅ |
 | 13 | Retour à Gianni quand son deal est signé ou perdu : la raison est demandée pour une marque qu'il suit, et sa cloche dit « Deal signé » ou « Deal perdu » avec la raison | 3 | ✅ |
 | 14 | Qui a la main sur chaque marque : « Gianni » ou « Marc » et la date du dernier échange noté, sur chaque carte et dans la liste | 3 | ✅ |
@@ -86,3 +86,14 @@ Suivi des lots :
   (quels messages, quels canaux) attend l'accord de Marc ; rien ne part sans clic d'ici là.
   `daily-digest` redéployé le 13/12 (oui de Marc) : première notification le 14/12 vers 8 h,
   s'il y a des envois en attente.
+- **Lot 6** (idées 8, 9, 10, 11) : PR 486 (page, règles, « Demander à Alfred ») en ligne, et
+  PR 487 (file WhatsApp). Pas de SQL. Page Agents, onglet « Alfred » en premier : ce qu'il a fait
+  aujourd'hui, ce qui attend, ce qui a été écarté depuis 7 jours avec la raison qu'il donne
+  (`ecarter_proposition`), et « Ses règles » : un interrupteur par passage automatique
+  (`agent.agents.reglages.regles`, lu par `alfred.sh` ; un passage demandé, une réponse à Marc et
+  l'urgent partent toujours). « Demander à Alfred » sur la fiche créateur et la fiche marque, pour
+  les fondateurs. Un texte WhatsApp qu'Alfred nomme `NN-p<ref>-whatsapp.txt` suit la file de
+  l'app dans les deux sens. Reste : redéployer `alfred-pont` (oui de Marc), sans quoi
+  interrupteurs et file WhatsApp n'arrivent pas à l'iMac ; ses fichiers arrivent par `/maj` ou à
+  4 h. Pas encore : la raison d'un écart fait sur Telegram (Modifier) dans « Écarté et pourquoi »
+  (l'app dit « Écartée par Marc ou Gianni »).
