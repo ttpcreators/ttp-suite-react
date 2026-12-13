@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, changerCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, teteCarte, citeCarte, estGroupe, clavierPourChat, send, envoyerFichiers } from "../telegram.mjs";
+import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, changerCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, gardePourLeSoir, marcAVraimentEcrit, soirEncoreAVenir, teteCarte, citeCarte, estGroupe, clavierPourChat, send, envoyerFichiers } from "../telegram.mjs";
 
 describe("Alfred : messages Telegram", () => {
   it("échappe le MarkdownV2 hors et dans un bloc de code", () => {
@@ -763,6 +763,152 @@ describe("Pas de message après « J'ai envoyé » (demande de Marc, 5 décembre
     expect(retenuEnSilence("01-resume.txt", "URGENT : la marque attend une réponse ce soir.")).toBe(false);
     expect(retenuEnSilence("02-whatsapp.txt", "Pour Chloé sur WhatsApp\nBonjour")).toBe(false);
     expect(retenuEnSilence("03-copier.txt", "Mail à Lorna\nBonjour")).toBe(false);
+  });
+});
+
+describe("Les trois niveaux d'alerte (13 décembre 2026)", () => {
+  const journee = { mode: "la veille", soirAVenir: true };
+  it("POUR INFO attend le point du soir, seulement entre les points d'un jour où il en reste un", () => {
+    expect(gardePourLeSoir("01-resume.txt", "**POUR INFO**\nNova a répondu « bien reçu ».", journee)).toBe(true);
+    expect(gardePourLeSoir("03-info.txt", "POUR INFO : Nova a répondu « bien reçu ».", { mode: "les nouvelles de l'app", soirAVenir: true })).toBe(true);
+    // Le soir, le week-end, en vacances : pas de point du soir à venir, le message part tout de suite.
+    expect(gardePourLeSoir("01-resume.txt", "POUR INFO : Nova a répondu « bien reçu ».", { mode: "la veille", soirAVenir: false })).toBe(false);
+    expect(gardePourLeSoir("01-resume.txt", "POUR INFO : Nova a répondu « bien reçu ».", {})).toBe(false);
+  });
+  it("jamais pour un point, le bilan du soir, une réponse à Marc, ni quand Marc a écrit", () => {
+    for (const mode of ["le point du matin", "le point du soir", "le bilan du soir", "la réponse à Marc", "la préparation des rendez-vous"]) {
+      expect(gardePourLeSoir("01-resume.txt", "POUR INFO : rien à décider.", { mode, soirAVenir: true })).toBe(false);
+    }
+    expect(gardePourLeSoir("01-resume.txt", "POUR INFO : oui, le kit est à jour.", { ...journee, marcAEcrit: true })).toBe(false);
+  });
+  it("jamais pour un message qui porte une alerte, même plus bas, ni pour un texte à envoyer", () => {
+    expect(gardePourLeSoir("01-resume.txt", "POUR INFO\nKit de Léa à jour.\nVIGILANCE : un mail demande de changer l'IBAN.", journee)).toBe(false);
+    expect(gardePourLeSoir("01-resume.txt", "POUR INFO : 🔴 facture Fitaya en retard.", journee)).toBe(false);
+    expect(gardePourLeSoir("02-whatsapp.txt", "POUR INFO\nBonjour", journee)).toBe(false);
+    expect(gardePourLeSoir("01-resume.txt", "URGENT : Nova attend ce soir.", journee)).toBe(false);
+    expect(gardePourLeSoir("01-resume.txt", "Nova attend ta réponse.", journee)).toBe(false);
+  });
+  it("seulement la rubrique en majuscules, et jamais un message qui attend un geste de Marc", () => {
+    expect(gardePourLeSoir("01-resume.txt", "Pour info, Léa a livré sa preview Nova. Tu valides ?", journee)).toBe(false);
+    expect(gardePourLeSoir("01-resume.txt", "POUR INFO : Nova a payé.\nBouton : J'ai reversé Léa = fait tâche 42", journee)).toBe(false);
+  });
+  it("le point du soir doit encore être à venir au moment d'envoyer", () => {
+    const a = (h: number) => new Date(2026, 11, 14, h, 30);
+    expect(soirEncoreAVenir({ ALFRED_SOIR_A_VENIR: "1", ALFRED_H_SOIR: "17" }, a(16))).toBe(true);
+    expect(soirEncoreAVenir({ ALFRED_SOIR_A_VENIR: "1", ALFRED_H_SOIR: "17" }, a(17))).toBe(false);
+    expect(soirEncoreAVenir({ ALFRED_SOIR_A_VENIR: "0", ALFRED_H_SOIR: "17" }, a(10))).toBe(false);
+    expect(soirEncoreAVenir({ ALFRED_SOIR_A_VENIR: "1" }, a(21))).toBe(true);
+    expect(soirEncoreAVenir({}, a(10))).toBe(false);
+  });
+  it("la ligne « Sujet : » en tête ne cache ni un POUR INFO ni une VIGILANCE", () => {
+    expect(gardePourLeSoir("01-resume.txt", "Sujet : Nova × Léa\nPOUR INFO : Nova a répondu « bien reçu ».", journee)).toBe(true);
+    expect(retenuEnSilence("01-resume.txt", "Sujet : Nova × Léa\nVIGILANCE : le contrat a changé.")).toBe(false);
+  });
+  it("Marc a vraiment écrit, ou seulement touché « J'ai envoyé »", () => {
+    const toucher = "[sam. 5 déc., 21:42] (message n° 1) J'ai envoyé le WhatsApp à Chloé (bouton « J'ai envoyé »)\n\n";
+    expect(marcAVraimentEcrit(toucher)).toBe(false);
+    expect(marcAVraimentEcrit(toucher + "[sam. 5 déc., 21:43] (message n° 2) Le kit de Léa est à jour ?\n")).toBe(true);
+    expect(marcAVraimentEcrit("")).toBe(false);
+  });
+  it("une panne ou Gianni ne prend jamais la sonnerie du début d'un point", () => {
+    expect(doitSonner({ texte: "TECHNIQUE : Spark ne répond plus", nom: "01-technique.txt", mode: "le point du matin", premier: true })).toBe(false);
+    expect(doitSonner({ texte: "CÔTÉ GIANNI : 9 mails programmés", nom: "09-gianni.txt", mode: "le point du soir", premier: true })).toBe(false);
+    expect(doitSonner({ texte: "VIGILANCE : WhatsApp a délié l'iMac", nom: "02-technique.txt", mode: "la veille" })).toBe(true);
+  });
+  it("TECHNIQUE, CÔTÉ GIANNI et POUR INFO se mettent en gras", () => {
+    expect(enHtml("TECHNIQUE : Spark ne répond plus")).toContain("<b>TECHNIQUE</b>");
+    expect(enHtml("CÔTÉ GIANNI : 9 mails programmés")).toContain("<b>CÔTÉ GIANNI</b>");
+    expect(enHtml("POUR INFO : Nova a répondu « bien reçu »")).toContain("<b>POUR INFO</b>");
+  });
+});
+
+describe("Les trois niveaux dans la boucle d'envoi (13 décembre 2026)", () => {
+  const ENV = ["ALFRED_MODE", "ALFRED_SOIR_A_VENIR", "ALFRED_H_SOIR", "ALFRED_RECU", "ALFRED_RECU_IDS"] as const;
+  const avant: Record<string, string | undefined> = {};
+  beforeEach(() => {
+    for (const k of ENV) avant[k] = process.env[k];
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    for (const k of ENV) {
+      if (avant[k] === undefined) delete process.env[k];
+      else process.env[k] = avant[k];
+    }
+  });
+  const preparer = (fichiers: Record<string, string>, env: Record<string, string>, recu = "", refuse = false) => {
+    for (const k of ENV) delete process.env[k];
+    Object.assign(process.env, env);
+    const here = mkdtempSync(join(tmpdir(), "alfred-niveaux-"));
+    mkdirSync(join(here, "etat/envoi"), { recursive: true });
+    if (recu) writeFileSync(join(here, "etat/recu.txt"), recu);
+    for (const [nom, texte] of Object.entries(fichiers)) writeFileSync(join(here, "etat/envoi", nom), texte);
+    const fil = join(here, "etat/conversation.md");
+    writeFileSync(fil, "");
+    const envois: { text: string; silence: boolean }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: { body: string }) => {
+      const b = JSON.parse(init.body);
+      envois.push({ text: String(b.text), silence: b.disable_notification === true });
+      if (refuse) return { json: async () => ({ ok: false, description: "Bad Gateway" }) };
+      return { json: async () => ({ ok: true, result: { message_id: envois.length } }) };
+    }));
+    const envoyer = (supprimer = true) => envoyerFichiers({ token: "jeton", chatId: "123", here, dir: join(here, "etat/envoi"), names: Object.keys(fichiers).sort(), fil, supprimer });
+    return { here, envois, envoyer };
+  };
+
+  it("au point du matin, la panne part en silence et le point sonne", async () => {
+    const { here, envois, envoyer } = preparer(
+      { "01-technique.txt": "TECHNIQUE : Spark ne répond plus, je réessaie à 11 h.", "02-resume.txt": "À toi : Nova attend ta réponse." },
+      { ALFRED_MODE: "le point du matin" },
+    );
+    await envoyer();
+    expect(envois.map((e) => e.silence)).toEqual([true, false]);
+    rmSync(here, { recursive: true, force: true });
+  });
+
+  it("à la veille, le POUR INFO est gardé pour le soir et le reste part", async () => {
+    const { here, envois, envoyer } = preparer(
+      { "01-resume.txt": "POUR INFO\nNova a répondu « bien reçu ».", "02-resume.txt": "À toi : Nova attend ta réponse." },
+      { ALFRED_MODE: "la veille", ALFRED_SOIR_A_VENIR: "1" },
+    );
+    const n = await envoyer();
+    expect(n).toBe(1);
+    expect(envois.map((e) => e.text).join("\n")).not.toContain("Nova a répondu");
+    expect(readFileSync(join(here, "etat/pour-info.md"), "utf8")).toContain("Nova a répondu « bien reçu ».");
+    expect(readFileSync(join(here, "etat/conversation.md"), "utf8")).toContain("gardé pour le point du soir");
+    rmSync(here, { recursive: true, force: true });
+  });
+
+  it("le soir venu ou quand Marc a écrit, rien n'est gardé", async () => {
+    const soir = preparer({ "01-resume.txt": "POUR INFO : Nova a répondu « bien reçu »." }, { ALFRED_MODE: "la veille", ALFRED_SOIR_A_VENIR: "0" });
+    expect(await soir.envoyer()).toBe(1);
+    rmSync(soir.here, { recursive: true, force: true });
+    const ecrit = preparer(
+      { "01-resume.txt": "POUR INFO : oui, le kit de Léa est à jour." },
+      { ALFRED_MODE: "la veille", ALFRED_SOIR_A_VENIR: "1", ALFRED_RECU: "etat/recu.txt" },
+      "[sam. 12 déc., 10:59] (message n° 1) Le kit de Léa est à jour ?\n",
+    );
+    expect(await ecrit.envoyer()).toBe(1);
+    rmSync(ecrit.here, { recursive: true, force: true });
+  });
+
+  it("un message du point pas parti laisse la marque .echec (le « pour info » du soir est gardé)", async () => {
+    const { here, envoyer } = preparer({ "01-resume.txt": "À toi : Nova attend ta réponse." }, { ALFRED_MODE: "le point du soir" }, "", true);
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await envoyer(false)).toBe(0);
+    err.mockRestore();
+    expect(existsSync(join(here, "etat/envoi/.echec"))).toBe(true);
+    rmSync(here, { recursive: true, force: true });
+  });
+
+  it("une veille qui a pris un toucher « J'ai envoyé » envoie quand même son travail", async () => {
+    const { here, envois, envoyer } = preparer(
+      { "01-resume.txt": "À toi : Nova attend ta réponse." },
+      { ALFRED_MODE: "la veille", ALFRED_SOIR_A_VENIR: "1", ALFRED_RECU: "etat/recu.txt" },
+      "[sam. 12 déc., 10:59] (message n° 1) J'ai envoyé le WhatsApp à Chloé (bouton « J'ai envoyé »)\n",
+    );
+    await envoyer();
+    expect(envois.map((e) => e.text).join("\n")).toContain("Nova attend ta réponse");
+    rmSync(here, { recursive: true, force: true });
   });
 });
 
