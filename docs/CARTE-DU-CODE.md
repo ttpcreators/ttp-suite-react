@@ -323,6 +323,8 @@ fonction avec `Authorization: Bearer <CRON_SECRET>`.
 | `carte-vendredi` | « Ce que l'agence a fait pour toi » : la carte de la semaine d'un créateur (filtrée ici, règles `_shared/carteVendredi.ts`) et le push du vendredi 17 h | `carte-vendredi.tsx`, pg_cron | non | CRON_SECRET ou JWT (créateur = la sienne ; agence = le créateur demandé) | `0 15,16 * * 5` |
 | `report-error` | Journal des crashs + push agence (anti-spam) ; l'alerte Telegram part du déclencheur `alerte_bug` sur `error_log` | `errorReport.ts` | non | aucun (crash possible hors connexion) | |
 | `monthly-backup` | Sauvegarde mensuelle envoyée par mail aux fondateurs : CSV, réglages (sans le coffre), PDF des media kits, archive dans le bucket privé `backups` (logique `_shared/backup.ts`, `backupStatus.ts`, `drive.ts`) | pg_cron, `Parametres.tsx` | non | CRON_SECRET ou fondateur | `0 6 1 * *` |
+| `sauvegarde-semaine` | Sauvegarde lisible du lundi : un fichier Excel (créateurs, collabs, factures) rangé dans Google Drive, « TTP Suite · Sauvegardes › Chaque semaine » ; « Télécharger » le renvoie directement (logique `_shared/sauvegardeLisible.ts`, `xlsx.ts`, `drive.ts`) | pg_cron, `Parametres.tsx` | non | CRON_SECRET ou fondateur | `30 5 * * 1` |
+| `controle-matin` | Contrôle du matin : l'app, Alfred, Telegram, Instagram et les deux boîtes Gmail répondent-ils ? Message dans le groupe Telegram seulement en cas de panne (logique `_shared/controleMatin.ts`) | pg_cron, `ControleMatinPanel.tsx` (Diagnostic) | non | CRON_SECRET ou fondateur | `0 6,7 * * *` |
 | `mediakit-publish` | « Publier maintenant » des media kits : relance le déploiement du site (`GITHUB_SITE_TOKEN`) | `publish-site-button.tsx` | non | rôle agence | |
 | `fullenrich` | FullEnrich pour la page Contacts : personnes d'une marque, e-mail pro (et téléphone sur demande) ; la clé reste sur le serveur (appels `_shared/fullenrichApi.ts`) | `src/lib/fullenrich.ts` | oui (absente de `config.toml`, défaut) | rôle agence | |
 | `rdv` | Page publique « Réserver une visio » (`app.ttpcreators.pro/rdv/`) : créneaux libres de Marc, rendez-vous Meet, contact et tâche, push, Telegram et mail (logique `_shared/rdv.ts`) | `public/rdv/rdv.js` | non | public : piège à robots, plafonds (`rdv_journal`) | |
@@ -367,6 +369,8 @@ commandes en base contiennent le secret des crons : ne jamais les recopier dans 
 | `envoi-file-minute` | `* * * * *` | `ttp-mcp/file-envoi` (file d'envoi de la prospection) |
 | `agent-watchdog` | `*/5 * * * *` | `agent-watchdog` |
 | `monthly-backup` | `0 6 1 * *` | `monthly-backup` |
+| `sauvegarde-semaine` | `30 5 * * 1` | `sauvegarde-semaine` |
+| `controle-matin` | `0 6,7 * * *` | `controle-matin` (travaille au passage de 8 h à Paris) |
 | `dispos-du-mois` | `45 6 1 * *` | `dispos-du-mois` |
 | `ttp-app-state-backup` | `0 2 * * *` | SQL : `backup_app_state()` |
 | `events-purge-tombstones` | `0 2 * * *` | SQL : ménage des évènements supprimés |
@@ -452,6 +456,9 @@ commandes en base contiennent le secret des crons : ne jamais les recopier dans 
 | `alfredPont.ts` | Logique du pont entre l'iMac d'Alfred et l'app | `alfred-pont`, `agent-watchdog` |
 | `alfredSuivi.ts` | Droits d'utilisation vendus aux marques (registre `usageRights`) et posts des créateurs qui cartonnent | `ttp-mcp` (`droits_usage`, `posts_createur`), `controle.ts` |
 | `watchdog.ts` | Alfred a-t-il travaillé ce matin ? | `agent-watchdog` |
+| `controleMatin.ts` | Contrôle du matin : pannes, message d'une ligne, pouls d'Alfred, lecture de la clé `controleMatin` | `controle-matin`, `ControleMatinPanel.tsx` |
+| `sauvegardeLisible.ts` | Les trois onglets du fichier Excel de la semaine et la ligne d'état de Paramètres | `sauvegarde-semaine`, `Parametres.tsx` |
+| `xlsx.ts` | Classeur Excel écrit sans bibliothèque (textes en ligne, euros, dates, ligne de titres figée) | `sauvegarde-semaine` |
 | `idCourt.ts` | Retrouver un élément par le début de son id (boutons Telegram d'Alfred) | `ttp-mcp` |
 | `texteDestinataire.ts` | Ce qui part chez un destinataire ne contient que le message (pas de note pour Marc, pas de « [prénom] »), mêmes règles que `agents/alfred/texte.mjs` | `ttp-mcp` |
 | `todoDoublon.ts`, `planningDoublon.ts` | Pas de tâche en double (`creer_tache`) ; doublon ou chevauchement avant d'ajouter un rendez-vous (`creer_evenement`, `creer_meet`) | `ttp-mcp` |

@@ -18,3 +18,44 @@ revenus », 94 à 100, sont écartées). Partage du travail :
 | 7. Livraison des collabs | Sur chaque collab : prochaine étape, qui doit agir (agence, créateur, marque) et alerte rouge au-delà du délai normal ; bandeau des collabs en retard par qui doit agir (#33, #39). Déjà là : 11 étapes datées, « bloquée depuis X j ». Plus tard (page publique pour la marque à construire) : validation du script par lien (#34), dépôt de la vidéo avec filigrane (#35). Côté Alfred : stats du post publié et bilan automatique (#37, #38). | ✅ lot 7 (en partie) |
 | 8. Scouting et prospection | Scouting : potentiel 0-100 de chaque talent et alertes (abonnés achetés possibles, groupes d'engagement, croissance brutale) (#63, #66). Négociations : « Passer à Marc pour closer », badge « À closer » (#20). Objectifs (fondateurs) : niches qui rapportent le plus par créateur, où recruter (#65). Côté Alfred : radar des marques (#13 à #15). Reste : mini media kit par marque (#18), score de chaleur des leads (#21). | ✅ lot 8 (en partie) |
 | Plus tard (service extérieur à choisir avec Marc) | Paiement en ligne (#44), signature électronique (#28), rapprochement bancaire (#49), Factur-X (#45, PR 314), messagerie intégrée (#59) | 🔒 à décider |
+
+## 20 idées du 13 décembre
+
+Validées par Marc le 13 décembre 2026 (« go fais tout »). Une session les fait lot par lot, une
+PR par lot ; ce tableau dit où en est chaque idée pour qu'une autre session reprenne de là.
+Légende : ✅ en ligne · 🟡 fait, en attente du « oui » de Marc (fusion, déploiement ou SQL) ·
+⏳ à faire · ⏸️ mis de côté avec l'accord de Marc.
+
+| # | Idée | Lot | État |
+|---|---|---|---|
+| 1 | Chargement par page : les pages l'étaient déjà ; en plus, textes anglais, écran de connexion et retour Instagram chargés seulement quand il le faut (démarrage 1 336 → 1 224 Ko, 389 → 352 Ko compressés) | 2 | 🟡 |
+| 2 | Découper le gros bloc de données de l'agence (`__app_state__`) en clés ou tables par sujet | 7 | ⏳ plan à valider par Marc |
+| 3 | Affichage immédiat : la copie sur l'appareil (Accueil, To-do, Planning, Collabs, Mails) s'étend aux Créateurs (sans leur chiffre d'affaires), au Pipeline et aux Briefs | 2 | 🟡 |
+| 4 | Plus d'écrasement entre Marc et Gianni (écritures par élément ou contrôle de version) | 7 | ⏳ plan à valider par Marc |
+| 5 | Alerte quand une page plante : journal `error_log` et alerte Telegram avec le rôle existaient (1er déc.) ; ajouté : le nom de la page (liste fermée) | 1 | 🟡 |
+| 6 | Contrôle chaque matin (app, Alfred, Telegram, Instagram, Gmail), message seulement en cas de panne : fonction `controle-matin`, carte de Diagnostic | 1 | 🟡 |
+| 7 | Sauvegarde lisible chaque semaine : fichier Excel (créateurs, collabs, factures) dans Google Drive, fonction `sauvegarde-semaine`, « Télécharger » dans Paramètres | 1 | 🟡 |
+| 8 | Page « Alfred » : fait aujourd'hui, en attente de validation, écarté et pourquoi | 6 | ⏳ |
+| 9 | Une seule file de validation, à jour dans Telegram, WhatsApp et l'app | 6 | ⏳ |
+| 10 | « Demander à Alfred » sur chaque fiche créateur ou marque | 6 | ⏳ |
+| 11 | Règles d'Alfred visibles et réglables (interrupteurs) | 6 | ⏳ |
+| 12 | Fiche de passage Gianni → Marc (4 champs obligatoires) | 3 | ⏳ |
+| 13 | Retour automatique à Gianni quand son deal est signé ou perdu | 3 | ⏳ |
+| 14 | Qui a la main sur chaque marque (badge et date du dernier échange) | 3 | ⏳ |
+| 15 | Fil de commentaires sur chaque fiche marque et chaque collab | 4 | ⏳ |
+| 16 | Mentions @Marc et @Gianni : notification et tâche | 4 | ⏳ |
+| 17 | Point du lundi en commun préparé par Alfred | 4 | ⏳ |
+| 18 | Envois de Gianni en attente, groupés une fois par jour | 5 | ⏳ |
+| 19 | Modèles validés une fois pour toutes (règle à confirmer par Marc, désactivé par défaut) | 5 | ⏳ |
+| 20 | Tableau de Gianni (contactées, réponses, deals passés, commission au taux `gianniCommission`) | 5 | ⏳ |
+
+Suivi des lots :
+
+- **Lot 1** (idées 5, 6, 7) : PR 477, contrôles verts. Après la fusion : déployer `controle-matin` et
+  `sauvegarde-semaine`, puis le SQL `supabase/sql/2026-12-13-controle-matin-sauvegarde-semaine.sql`
+  (voir le tableau d'état `supabase/sql/README.md`). Le circuit des bugs n'a jamais été essayé
+  de bout en bout (journal vide depuis le 1er octobre) : « Tester l'alerte » dans Diagnostic.
+- **Lot 2** (idées 1, 3) : PR 478. Rien à déployer, pas de SQL. Le temps d'ouverture sur
+  téléphone se mesure dans l'app en ligne, compte connecté, avant et après la fusion. Le plus
+  gros reste le bloc de données de l'agence, téléchargé en entier à chaque ouverture (deux clés
+  en font l'essentiel) : c'est le lot 7 qui l'allégera.

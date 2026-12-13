@@ -4279,15 +4279,26 @@ create trigger alerte_rebond after insert on public.email_activity
 
 revoke execute on function agent.alerte_facture(), agent.alerte_deal(), agent.alerte_rebond() from public, anon, authenticated;
 
--- Alerte Telegram à chaque nouveau bug du journal (sql/2026-12-01-alerte-bugs-telegram.sql) : texte
--- fixe (le message vient d'un appelant non connecté), une par message sur 30 min, une toutes
--- les 10 min ; les erreurs « [test] » ont leur propre compteur.
+-- Alerte Telegram à chaque nouveau bug du journal (sql/2026-12-01-alerte-bugs-telegram.sql, page
+-- ajoutée par sql/2026-12-13-controle-matin-sauvegarde-semaine.sql) : texte fixe (le message vient
+-- d'un appelant non connecté), page et espace lus dans des listes fermées, une par message sur
+-- 30 min, une toutes les 10 min ; les erreurs « [test] » ont leur propre compteur.
 create or replace function agent.alerte_bug() returns trigger
 language plpgsql security definer set search_path = public, agent, pg_temp as $$
 declare
   est_test boolean := left(coalesce(new.message, ''), 6) = '[test]';
   v_type   text    := case when left(coalesce(new.message, ''), 6) = '[test]' then 'bug_test' else 'bug' end;
   espace   text    := case new.role when 'agency' then 'espace agence' when 'creator' then 'espace créateur' else null end;
+  -- La page n'entre que par cette liste fermée (titres des pages de l'agence) : un texte écrit
+  -- par l'appelant n'arrive jamais dans Telegram.
+  v_page   text    := case when new.page = any (array[
+    'Aujourd''hui', 'To-do', 'Mails', 'DM Instagram', 'Collabs', 'Agenda', 'Posts Instagram', 'Liste',
+    'Accompagnement', 'Évolution', 'Engagement', 'Créateurs', 'Sportifs', 'Agence', 'Fichiers', 'Tarifs',
+    'Répertoire', 'À contacter', 'Pipeline', 'Sourcing', 'Base créateurs', 'Araignée', 'Briefs',
+    'Marque × Créateur', 'Représentation', 'Contrat UGC', 'Fins de contrat', 'Exclusivités', 'Debrief', 'Idées',
+    'Factures', 'Devis', 'Relances', 'Reversements', 'Compta', 'Chiffres', 'Objectifs', 'Agents', 'Documents',
+    'Modèles', 'Checklist', 'Comptes app', 'E-mails créateurs', 'Paramètres', 'Activité', 'Diagnostic', 'Corbeille'
+  ]) then new.page else null end;
 begin
   -- Deux bugs au même instant : l'un après l'autre, pour que le compteur de 10 minutes tienne.
   perform pg_advisory_xact_lock(hashtext('agent.alerte_bug'));
@@ -4308,7 +4319,7 @@ begin
   if est_test then
     perform agent.alerte('bug_test', '🧪 Test de l''alerte bugs : l''erreur de test est bien arrivée dans le journal. Détail dans Diagnostic.');
   else
-    perform agent.alerte('bug', '🐞 Bug dans l''app' || coalesce(' (' || espace || ')', '') || ', détail dans Diagnostic.');
+    perform agent.alerte('bug', '🐞 Bug dans l''app' || coalesce(' (' || nullif(concat_ws(', ', 'page ' || v_page, espace), '') || ')', '') || ', détail dans Diagnostic.');
   end if;
   return new;
 exception when others then

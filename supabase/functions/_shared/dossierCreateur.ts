@@ -40,7 +40,7 @@ const jour = (v: unknown) => {
   const [, m, j] = d.split("-");
   return `${Number(j)}/${m}`;
 };
-const ETAPES = ["Signature", "Brief transmis", "Concept validé", "Tournage", "Validation marque", "Publication", "Stats à 7 jours", "Facture envoyée", "Paiement marque reçu", "Créateur payé", "Bilan"];
+export const ETAPES = ["Signature", "Brief transmis", "Concept validé", "Tournage", "Validation marque", "Publication", "Stats à 7 jours", "Facture envoyée", "Paiement marque reçu", "Créateur payé", "Bilan"];
 
 /** REFUS et PRÉFÉRENCE d'abord (à relire avant toute proposition), puis ENVIE, puis le reste, du plus récent au plus ancien.
  *  Un refus ou une envie se reconnaît à sa catégorie (« refus », « envie », depuis le 9 déc. 2026) ou à l'ancien préfixe. */

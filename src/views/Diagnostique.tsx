@@ -6,6 +6,7 @@ import { runDiagnostics, type DiagSnapshot, type DiagStatus, type DiagCheck } fr
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
 import { BugsPanel } from "@/components/BugsPanel";
+import { ControleMatinPanel } from "@/components/ControleMatinPanel";
 
 /**
  * Page « Diagnostique » (Réglages) : santé de l'app. Un audit tourne 2×/jour
@@ -104,6 +105,9 @@ export function Diagnostique() {
 
       {/* Bugs remontés automatiquement par l'app */}
       <BugsPanel />
+
+      {/* Contrôle du serveur, chaque matin à 8 h (fonction controle-matin) */}
+      <ControleMatinPanel />
 
       {/* Détail par composant */}
       <div className="rounded-[22px] bg-surface p-5">
