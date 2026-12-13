@@ -22,18 +22,25 @@ const DAY = 24 * 3600_000;
 
 describe("liste blanche des écrans", () => {
   it("garde les écrans du matin", () => {
-    for (const k of ["todos", "aujourdhui:events", "aujourdhui:briefs", "events", "collabs", "mails:list:inbox", "mails:list:sent"]) {
+    for (const k of ["todos", "aujourdhui:events", "aujourdhui:briefs", "events", "collabs", "mails:list:inbox", "mails:list:sent", "roster", "prospects", "briefs"]) {
       expect(isCopyKey(k)).toBe(true);
     }
   });
 
   it("ne garde jamais l'argent réservé aux fondateurs, ni les brouillons de mails", () => {
-    for (const k of ["invoices", "relanceInvoices", "revInvoices", "comptaInvoices", "comptaCollabs", "rosterCA3", "statsData", "mails:drafts", "roster", "contacts", "constructor", "toString"]) {
+    for (const k of ["invoices", "relanceInvoices", "revInvoices", "comptaInvoices", "comptaCollabs", "rosterCA3", "statsData", "mails:drafts", "contacts", "constructor", "toString"]) {
       expect(isCopyKey(k)).toBe(false);
       expect(makeCopyRecord("u1", k, [{ id: 1 }], NOW)).toBeNull();
     }
     // Le rôle retenu a sa clé interne : une page ne peut pas l'écrire par le cache.
     expect(isCopyKey(PROFILE_KEY)).toBe(false);
+  });
+
+  it("Créateurs : jamais leur chiffre d'affaires sur l'appareil", () => {
+    const rec = makeCopyRecord("u1", "roster", [{ id: "c1", name: "Zoé Test", ca: "1 234 €", niche: "Sport" }, null], NOW);
+    expect(JSON.parse(rec!.json)).toEqual([{ id: "c1", name: "Zoé Test", ca: "—", niche: "Sport" }]);
+    expect(rec!.json).not.toContain("1 234");
+    expect(makeCopyRecord("u1", "roster", { ca: "1 234 €" }, NOW)).toBeNull();
   });
 
   it("chaque page qui affiche « À jour à … » ne lit que des clés gardées", () => {

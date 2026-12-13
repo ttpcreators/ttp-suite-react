@@ -45,9 +45,10 @@ Le cache des pages (`src/lib/viewCache.ts`) vit en mémoire. Pour un compte agen
 est aussi gardée sur l'appareil, pour rouvrir l'app tout de suite (et la relire sans réseau).
 
 - **Liste blanche** `COPY_KEYS` (`src/lib/viewCopy.ts`) : Accueil, To-do, Planning, Collabs et
-  liste des Mails (sans l'extrait du texte, première page). Jamais l'argent réservé aux
+  liste des Mails (sans l'extrait du texte, première page) ; depuis le 13/12, Créateurs (sans le
+  chiffre d'affaires de chacun), Pipeline et Briefs. Jamais l'argent réservé aux
   fondateurs (factures, compta, reversements, relances, chiffre d'affaires), ni le texte ou les
-  brouillons des mails. Une nouvelle clé de `getCache`/`setCache` reste en mémoire tant qu'elle
+  brouillons des mails, ni le Répertoire (trop lourd). Une nouvelle clé de `getCache`/`setCache` reste en mémoire tant qu'elle
   n'est pas ajoutée à cette liste. Si une page change la forme de ce qu'elle range sous une clé
   gardée, augmenter le `shape` de la clé (les anciennes copies deviennent illisibles).
 - **Rangement** (`src/lib/viewCopyStore.ts`) : IndexedDB (`ttp-copies`), sinon localStorage

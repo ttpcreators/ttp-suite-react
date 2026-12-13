@@ -6,7 +6,8 @@
  * (voir `useLive` pour la resynchro multi-appareils).
  *
  * Copie sur l'appareil (30/11) : pour un compte agence, les écrans du matin (liste blanche
- * `COPY_KEYS` de `viewCopy.ts` : Accueil, To-do, Planning, Collabs, liste des Mails) sont
+ * `COPY_KEYS` de `viewCopy.ts` : Accueil, To-do, Planning, Collabs, liste des Mails ; depuis
+ * le 13/12, Créateurs sans leur chiffre d'affaires, Pipeline et Briefs) sont
  * aussi gardés sur l'appareil (`viewCopyStore.ts`). À l'ouverture suivante, ils remplissent
  * ce cache avant l'affichage des pages ; chaque page les montre tout de suite avec la mention
  * « À jour à … » (`useCopyAge`), puis les remplace par les données fraîches du réseau.

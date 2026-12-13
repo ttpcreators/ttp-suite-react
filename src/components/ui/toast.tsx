@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X } from "@/components/icons";
 import type { AlertVariant } from "@/components/ui/alert";
-import { EN } from "@/lib/i18n/en";
+import { enDict } from "@/lib/i18n";
 import { haptic } from "@/lib/haptics";
 
 /*
@@ -35,6 +35,8 @@ const WARN_RE = /attention|d'abord|aucun|déjà|trop lourd|max\b|requis|manquant
  */
 let enToFr: { exact: Map<string, string>; templates: [RegExp, string][] } | null = null;
 function frenchOf(message: string): string {
+  const EN = enDict();
+  if (!EN) return message; // textes anglais pas encore chargés : le message est en français
   if (!enToFr) {
     const exact = new Map<string, string>();
     const templates: [RegExp, string][] = [];
