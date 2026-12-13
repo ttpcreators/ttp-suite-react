@@ -44,10 +44,10 @@ Légende : ✅ en ligne · 🟡 fait, en attente du « oui » de Marc (fusion, d
 | 14 | Qui a la main sur chaque marque : « Gianni » ou « Marc » et la date du dernier échange noté, sur chaque carte et dans la liste | 3 | ✅ |
 | 15 | Fil de commentaires sur chaque fiche marque (Pipeline) et chaque collab, et dans le point du lundi ; chacun peut retirer le sien | 4 | ✅ |
 | 16 | Mentions @Marc et @Gianni : une tâche « Gianni : répondre à Marc (Marque) » dans la To-do, l'alerte sur son téléphone, et sa cloche 7 jours | 4 | ✅ |
-| 17 | Point du lundi commun en tête d'Objectifs : la note d'Alfred, « À se dire » (marques à closer, deals signés et perdus de la semaine) et les sujets de chacun | 4 | 🟡 app en ligne, Alfred après le redéploiement de `ttp-mcp` |
-| 18 | Envois de Gianni en attente : carte « Tes envois à valider » (groupés par jour, « Tout valider », « Voir » puis « Modifier ») dans la page Agents, et une seule notification par jour à 8 h à celui qui valide | 5 | 🟡 |
+| 17 | Point du lundi commun en tête d'Objectifs : la note d'Alfred, « À se dire » (marques à closer, deals signés et perdus de la semaine) et les sujets de chacun | 4 | ✅ |
+| 18 | Envois de Gianni en attente : carte « Tes envois à valider » (groupés par jour, « Tout valider », « Voir » puis « Modifier ») dans la page Agents, et une seule notification par jour à 8 h à celui qui valide | 5 | ✅ |
 | 19 | Modèles validés une fois pour toutes (règle à confirmer par Marc, désactivé par défaut) | 5 | ⏳ règle proposée à Marc le 13/12, rien ne part sans clic avant son accord |
-| 20 | Tableau de Gianni sur Objectifs : marques contactées, taux de réponse, passées à Marc, signé grâce à lui, commission au taux `gianniCommission` (« taux à renseigner » sinon) | 5 | 🟡 |
+| 20 | Tableau de Gianni sur Objectifs : marques contactées, taux de réponse, passées à Marc, signé grâce à lui, commission au taux `gianniCommission` (« taux à renseigner » sinon) | 5 | ✅ |
 
 Suivi des lots :
 
@@ -76,12 +76,13 @@ Suivi des lots :
   Gianni ne s'écrasent pas). « @Gianni » ou « @Marc » crée une tâche à son nom, qui sonne sur son
   téléphone, et une ligne dans sa cloche. Le point du lundi, en tête d'Objectifs : la note
   d'Alfred (journal, « Point du lundi »), « À se dire » calculé par l'app, et le fil des sujets.
-  Reste : redéployer `ttp-mcp` (sur le oui de Marc) pour qu'Alfred lise « À se dire ».
-- **Lot 5** (idées 18, 19, 20) : en cours de mise en ligne, sans l'idée 19. Pas de SQL. Page
+  `ttp-mcp` redéployé le 13/12 (oui de Marc) : Alfred lit « À se dire » dans `tableau_lundi`.
+- **Lot 5** (idées 18, 19, 20) : PR 484, en ligne, sans l'idée 19. Pas de SQL. Page
   Agents : la carte « Tes envois à valider » montre à celui qui valide les envois de son agent
   (le Claude de Gianni pour Gianni), groupés par jour, avec « Tout valider » et « Voir » pour en
   modifier un ; le résumé du matin lui envoie une seule notification par jour (réglage « Envois
   de ton agent à valider »). Page Objectifs : le tableau de Gianni, avec sa commission au taux
   noté, visible des fondateurs, « taux à renseigner » sans taux. Idée 19 : la règle exacte
   (quels messages, quels canaux) attend l'accord de Marc ; rien ne part sans clic d'ici là.
-  Reste : redéployer `daily-digest` (sur le oui de Marc) pour la notification du matin.
+  `daily-digest` redéployé le 13/12 (oui de Marc) : première notification le 14/12 vers 8 h,
+  s'il y a des envois en attente.
