@@ -1014,15 +1014,22 @@ async function propositionDejaTraitee(sb: SupabaseClient, brut: string): Promise
   return l.length === 1 ? l[0] : null;
 }
 
+const RAISONS_ECART = ["remplacee", "corrigee_par_marc", "refusee_par_marc", "deja_fait", "perimee", "doublon", "erreur"];
 const ecarterProposition: Tool = {
   name: "ecarter_proposition",
   title: "Écarter une proposition d'agent",
   description: "Retire une proposition de la file « À valider » : statut « ecarte » (périmée, remplacée, refusée) ou « envoye » (c'est parti : sur le oui de Marc, ou déjà fait ailleurs). Statut « reporte » : Marc l'a remise à plus tard (bouton « Plus tard ») ; elle quitte « À valider » pour « Remis à plus tard » dans l'app, avec jusqu_au (AAAA-MM-JJ HH:MM, heure de Paris ; demain 9 h par défaut), et se valide ou s'écarte encore ensuite. Un mail validé puis mis dans la file d'envoi (programmer_envoi) se marque « envoye ». Pour annuler un mail mis en file par une connexion d'agent, utiliser annuler_envoi : la proposition est déjà « envoye » et écarter ne s'applique plus. La liste de l'app et celle de Telegram restent ainsi la même. Donner l'id (a_valider).",
-  inputSchema: { type: "object", properties: { proposition: { type: "string", description: "Id de la proposition (champ « proposition », pas « id »)" }, statut: { type: "string", enum: ["ecarte", "envoye", "reporte"], description: "ecarte (défaut), envoye, ou reporte (remis à plus tard par Marc)" }, jusqu_au: { type: "string", description: "reporte : quand la remontrer à Marc, AAAA-MM-JJ HH:MM heure de Paris (défaut : demain 9 h)" } }, required: ["proposition"], additionalProperties: false },
+  inputSchema: { type: "object", properties: { proposition: { type: "string", description: "Id de la proposition (champ « proposition », pas « id »)" }, statut: { type: "string", enum: ["ecarte", "envoye", "reporte"], description: "ecarte (défaut), envoye, ou reporte (remis à plus tard par Marc)" }, jusqu_au: { type: "string", description: "reporte : quand la remontrer à Marc, AAAA-MM-JJ HH:MM heure de Paris (défaut : demain 9 h)" }, raison: { type: "string", enum: RAISONS_ECART, description: "ecarte : pourquoi (obligatoire pour un agent). remplacee : une nouvelle version est proposée ; corrigee_par_marc : Marc a demandé un autre texte ; refusee_par_marc : Marc n'en veut pas ; deja_fait : fait ailleurs ou réponse déjà partie ; perimee : plus d'actualité ; doublon : déjà proposé ; erreur : mauvaise marque, adresse ou info." } }, required: ["proposition"], additionalProperties: false },
   write: true,
   founder: true,
   run: async (sb, _c, a) => {
     const db = sb.schema("agent");
+    // Pourquoi un agent écarte (demande de Marc, 13 décembre 2026 : 46 brouillons écartés par Alfred
+    // lui même en 14 jours, sans trace de la raison). La raison est gardée dans mcp_log (arguments)
+    // et lue par l'examen du dimanche.
+    if (_c.agent && (str(a.statut) || "ecarte") === "ecarte" && !RAISONS_ECART.includes(str(a.raison))) {
+      return fail(`Proposition non écartée : donne la raison (raison : ${RAISONS_ECART.join(", ")}).`);
+    }
     // L'agent donnait souvent les 8 premiers caractères de l'id (30/11 et 01/12) : un début d'id
     // qui ne désigne qu'une proposition encore ouverte suffit.
     // Et souvent l'id sous le nom « id » (22 refus du 3 au 8 décembre 2026) : accepté aussi.
@@ -1622,10 +1629,21 @@ const qualiteAgent: Tool = {
     const l = (logs as Appel[] | null) ?? [];
     const e = (act as Json[] | null) ?? [];
     const recent = (x: string) => x >= d7;
+    // Pourquoi Alfred a écarté ses propres propositions cette semaine (raison obligatoire depuis le 13/12).
+    const raisons: Record<string, number> = {};
+    for (const x of l) {
+      if (x.tool !== "ecarter_proposition" || !x.ok || !recent(x.at)) continue;
+      let r = "";
+      try { r = String((JSON.parse(String(x.summary ?? "{}")) as Json).raison ?? ""); } catch { /* résumé illisible */ }
+      const st = (() => { try { return String((JSON.parse(String(x.summary ?? "{}")) as Json).statut ?? "ecarte"); } catch { return "ecarte"; } })();
+      if (st !== "ecarte") continue;
+      raisons[r || "sans raison"] = (raisons[r || "sans raison"] ?? 0) + 1;
+    }
+    const lignesRaisons = Object.entries(raisons).sort((x, y) => y[1] - x[1]).map(([r, n]) => `- ${r} : ${n}`);
     return ok(texteQualite(
       semaine(l.filter((a) => recent(a.at)), e.filter((a) => recent(String(a.cree_le))).length),
       semaine(l.filter((a) => !recent(a.at)), e.filter((a) => !recent(String(a.cree_le))).length),
-    ));
+    ) + (lignesRaisons.length ? `\n\n## Écartées par Alfred cette semaine, par raison\n${lignesRaisons.join("\n")}` : ""));
   },
 };
 

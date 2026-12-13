@@ -114,6 +114,8 @@ fi
 
 # Rappels arrivés à l'heure : envoyés tels quels, sans réveiller Claude.
 [[ "$1" != "--reponse" ]] && node telegram.mjs rappels >> "$LOG" 2>&1
+# Le pont WhatsApp : une alerte dès qu'il se délie, une seule fois (telegram.mjs pont-veille).
+[[ "$1" != "--reponse" ]] && node telegram.mjs pont-veille >> "$LOG" 2>&1
 
 # Messages de Marc en attente : la file passe dans $RECU pour ce passage (et leurs numéros dans
 # $RECU_IDS, pour que la réponse cite son dernier message). Une réponse rapide et un point ont

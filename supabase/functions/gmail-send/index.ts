@@ -37,6 +37,7 @@
 import { getServiceClient, corsHeaders } from "../_shared/google.ts";
 import { boxToken, boxError, parseBox } from "../_shared/gmailBox.ts";
 import { gfetch, classifyGmail, gmailMessage, GfetchError } from "../_shared/gfetch.ts";
+import { envoiEnDouble, FENETRE_DOUBLE_MS } from "../_shared/envoiDouble.ts";
 import { isSingleEmoji, reactionBody, reactionFallback, reactionSubject } from "../_shared/emailReaction.ts";
 import { fromHeader, pickSender, usableSendAs, type RawSendAs, type SendAs } from "../_shared/sendAs.ts";
 import { colonneAuteurAbsente, nomAuteur } from "../_shared/auteurEnvoi.ts";
@@ -273,6 +274,19 @@ Deno.serve(async (req: Request) => {
   // Taille réelle ≈ 3/4 de la longueur base64.
   const attBytes = attachments.reduce((n, a) => n + Math.floor(String(a.contentBase64 ?? "").length * 0.75), 0);
   if (attBytes > ATTACH_TOTAL_MAX) return jsonRes({ error: "pieces_trop_lourdes" }, 413);
+
+  // Un nouveau mail identique à un envoi des 3 dernières minutes ne repart pas (double toucher,
+  // même brouillon envoyé deux fois : _shared/envoiDouble.ts). Pas pour une réponse dans un fil
+  // ni pour une réaction. Lecture impossible : on n'empêche pas l'envoi.
+  if (reaction == null && !body.threadId) {
+    try {
+      const { data: recents } = await sb.from("email_activity").select("contact_email, subject, created_at")
+        .eq("direction", "out").eq("contact_email", to).gte("created_at", new Date(Date.now() - FENETRE_DOUBLE_MS).toISOString()).limit(20);
+      if (envoiEnDouble(recents ?? [], to, texteSur(subject))) {
+        return jsonRes({ error: "deja_envoye", detail: "Ce mail vient de partir à cette adresse, il n'est pas reparti." }, 409);
+      }
+    } catch { /* journal illisible : l'envoi continue */ }
+  }
 
   // Construit le message MIME. Entêtes de base + threading éventuel.
   const base = [...(from ? [fromHeader(from)] : []), `To: ${to}`, `Subject: ${encSubject(subject)}`, "MIME-Version: 1.0"];

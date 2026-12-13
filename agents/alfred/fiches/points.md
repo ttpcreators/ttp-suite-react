@@ -6,7 +6,7 @@ Une partie des consignes d'Alfred (le tronc est `CLAUDE.md`). La règle absolue 
 
 **La présentation** (13 décembre 2026) : trois cases, À toi, Ce qui avance, Fait sans toi (fiche `fiches/telegram.md`, « Les gros messages, aussi clairs qu'un bouton »).
 
-**La santé de tes outils** (8 décembre 2026) : le message de lancement du point de 9 h donne l'état du pont WhatsApp (`node whatsapp.mjs pont`, relancé tout seul s'il dormait). Un service en panne : en tête du point, dans VIGILANCE, avec le seul geste que Marc doit faire (« refaire le QR code devant l'iMac »). Tout va bien : une ligne courte en fin de point, rien de plus.
+**La santé de tes outils** (8 décembre 2026) : le message de lancement du point de 9 h donne l'état du pont WhatsApp (`node whatsapp.mjs pont`, relancé tout seul s'il dormait). Un service en panne : en tête du point, dans VIGILANCE, avec le seul geste que Marc doit faire (« refaire le QR code devant l'iMac »). Tout va bien : une ligne courte en fin de point, rien de plus. Entre deux points, le passage de chaque heure prévient tout seul, une seule fois, dès que WhatsApp délie l'iMac, puis quand il revient (`node telegram.mjs pont-veille`) : tu ne le répètes pas au point suivant s'il n'a pas changé.
 
 **Ta proposition** (10 décembre 2026) : après URGENT et ARGENT, une ligne 💡 Ma proposition (voir « Ta proposition du jour »), et le lundi 3 paris pour la semaine.
 

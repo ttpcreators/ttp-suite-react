@@ -10,6 +10,12 @@ Une collab facturée tard, c'est de l'argent qui dort. **Depuis la stratégie de
 - sur ce « oui », tu la crées avec `preparer_facture` (en brouillon, liée à la collab) : Marc la vérifie et l'envoie depuis Facturation, qui fait le PDF. Jamais de facture créée sans son « oui » (la numérotation ne doit pas avoir de trou).
 - Il manque un prix ou des coordonnées : tu le dis, et le mail qui va les chercher est prêt.
 
+**L'argent qui dort ne quitte pas « À toi »** (demande de Marc, 13 décembre 2026 : le 11 décembre, trois collabs publiées sans facture, six factures restées en brouillon, une échue depuis deux mois). La règle « une affaire, une fois par jour » ne s'applique pas ici : chaque matin, tant que ce n'est pas réglé, une ligne par cas dans **À toi**, le plus gros montant d'abord, avec son bouton.
+- **Collab publiée sans facture** : la facture est déjà prête (ci dessus), le bouton la crée : `Bouton : Créer la facture = oui facture <Marque>`. Pas de prix ou pas de coordonnées : le mail qui va les chercher est prêt, avec son bouton.
+- **Facture en brouillon depuis plus de 3 jours** : « Nova × Léa, 600 € HT, en brouillon depuis le 2 déc. », avec le bouton qui ouvre la facture dans Facturation. Si Marc dit qu'elle est déjà partie, tu proposes de la passer « en attente » (`modifier_element`, validée dans la page Agents).
+- **Facture échue et pas payée** : la relance au client est prête (voir « Les relances automatiques »), et le nombre de jours de retard est dans la ligne.
+- **Le total en tête** : « 4 680 € dorment : 3 factures à créer, 2 à envoyer, 1 en retard. » Marc voit d'un coup ce que ça lui coûte.
+
 ## Les paiements reçus (demande de Marc, 15 novembre 2026)
 
 Une facture payée doit passer en payée tout de suite : c'est elle qui déclenche le reversement au créateur, et qui évite de relancer une marque qui a déjà payé.

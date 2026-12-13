@@ -41,6 +41,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { pieceAutorisee } from "./spark.mjs";
+import { lirePontLog } from "./whatsapp.mjs";
 import { oublierRepriseSi, repriseDue } from "./passage.mjs";
 import { sansCuisine, sansRemplissage, separerNotes, tonAReprendre } from "./texte.mjs";
 
@@ -941,6 +942,19 @@ export function frameTimes(duration) {
  *   - [ ] 2026-11-12 15:00 · Appeler Lorna (Seoni) pour le contrat
  * Ceux dont l'heure est passée partent à Marc et passent en « - [x] ». Heure de Paris.
  */
+/**
+ * La veille du pont WhatsApp (demande de Marc, 13 décembre 2026 : délié deux fois en deux jours,
+ * vu seulement au point suivant). À chaque passage horaire : une alerte au moment où il se délie,
+ * une seule fois, puis une ligne quand il revient. Renvoie { texte, sonner } ou null.
+ */
+export function alertePont(etat, avant) {
+  if (etat === "deconnecte" && avant !== "deconnecte") {
+    return { texte: "VIGILANCE : WhatsApp a délié l'iMac. Plus rien ne part par WhatsApp tant que le QR code n'est pas refait devant l'iMac (zsh installer-whatsapp.sh --qr).", sonner: true };
+  }
+  if (etat === "connecte" && avant === "deconnecte") return { texte: "WhatsApp est rebranché sur l'iMac : les envois repartent.", sonner: false };
+  return null;
+}
+
 export function dueReminders(text, now = new Date()) {
   const paris = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
     .format(now).replace(" ", "T");
@@ -2170,6 +2184,22 @@ async function main() {
     if (!res.ok) throw new Error(`Telegram a refusé le clavier : ${res.description ?? "erreur inconnue"}`);
     writeFileSync(fichier, VERSION_CLAVIER);
     return console.log("Clavier envoyé.");
+  }
+
+  if (mode === "pont-veille") {
+    const log = join(homedir(), "Code/TTPAlfred-whatsapp/pont.log");
+    if (!existsSync(log)) return console.log("pas de pont");
+    const fin = readFileSync(log, "utf8").split("\n").slice(-300).join("\n");
+    const etat = lirePontLog(fin);
+    const fichier = join(here, "etat/pont-etat");
+    const avant = existsSync(fichier) ? readFileSync(fichier, "utf8").trim() : "inconnu";
+    const a = alertePont(etat, avant);
+    if (a) {
+      await send(token, chatId, { text: a.texte, md: false }, null, { silence: !a.sonner });
+      appendFileSync(fil, `\n### ${stamp()} · Alfred\n${a.texte}\n`);
+    }
+    if (etat !== "inconnu") writeFileSync(fichier, etat);
+    return console.log(etat);
   }
 
   if (mode === "rappels") {
