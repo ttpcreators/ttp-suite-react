@@ -32,9 +32,9 @@ Légende : ✅ en ligne · 🟡 fait, en attente du « oui » de Marc (fusion, d
 | 2 | Découper le gros bloc de données de l'agence (`__app_state__`) en clés ou tables par sujet | 7 | ⏳ plan à valider par Marc |
 | 3 | Affichage immédiat : la copie sur l'appareil (Accueil, To-do, Planning, Collabs, Mails) s'étend aux Créateurs (sans leur chiffre d'affaires), au Pipeline et aux Briefs | 2 | ✅ |
 | 4 | Plus d'écrasement entre Marc et Gianni (écritures par élément ou contrôle de version) | 7 | ⏳ plan à valider par Marc |
-| 5 | Alerte quand une page plante : journal `error_log` et alerte Telegram avec le rôle existaient (1er déc.) ; ajouté : le nom de la page (liste fermée) | 1 | 🟡 |
-| 6 | Contrôle chaque matin (app, Alfred, Telegram, Instagram, Gmail), message seulement en cas de panne : fonction `controle-matin`, carte de Diagnostic | 1 | 🟡 |
-| 7 | Sauvegarde lisible chaque semaine : fichier Excel (créateurs, collabs, factures) dans Google Drive, fonction `sauvegarde-semaine`, « Télécharger » dans Paramètres | 1 | 🟡 |
+| 5 | Alerte quand une page plante : journal `error_log` et alerte Telegram avec le rôle existaient (1er déc.) ; ajouté : le nom de la page (liste fermée) | 1 | ✅ |
+| 6 | Contrôle chaque matin (app, Alfred, Telegram, Instagram, Gmail), message seulement en cas de panne : fonction `controle-matin`, carte de Diagnostic | 1 | ✅ |
+| 7 | Sauvegarde lisible chaque semaine : fichier Excel (créateurs, collabs, factures) dans Google Drive, fonction `sauvegarde-semaine`, « Télécharger » dans Paramètres | 1 | ✅ |
 | 8 | Page « Alfred » : fait aujourd'hui, en attente de validation, écarté et pourquoi | 6 | ⏳ |
 | 9 | Une seule file de validation, à jour dans Telegram, WhatsApp et l'app | 6 | ⏳ |
 | 10 | « Demander à Alfred » sur chaque fiche créateur ou marque | 6 | ⏳ |
@@ -51,19 +51,23 @@ Légende : ✅ en ligne · 🟡 fait, en attente du « oui » de Marc (fusion, d
 
 Suivi des lots :
 
-- **Lot 1** (idées 5, 6, 7) : PR 477, fusionnée. Reste, après le « oui » de Marc : déployer `controle-matin` et
-  `sauvegarde-semaine`, puis le SQL `supabase/sql/2026-12-13-controle-matin-sauvegarde-semaine.sql`
-  (voir le tableau d'état `supabase/sql/README.md`). Le circuit des bugs n'a jamais été essayé
-  de bout en bout (journal vide depuis le 1er octobre) : « Tester l'alerte » dans Diagnostic.
+- **Lot 1** (idées 5, 6, 7) : PR 477, en ligne depuis le 13 décembre. `controle-matin` et
+  `sauvegarde-semaine` déployés sur le « oui » de Marc, puis le SQL
+  `supabase/sql/2026-12-13-controle-matin-sauvegarde-semaine.sql` appliqué (contrôle
+  `true · 1 · false · 2`). Le contrôle passe chaque jour à 8 h à Paris (essai hors 8 h : il répond
+  « pas 8 h » et n'envoie rien) ; la première sauvegarde arrive dans Google Drive le lundi
+  14 décembre. À essayer par Marc, connecté : Diagnostic › « Vérifier », Paramètres ›
+  « Télécharger » et Diagnostic › Bugs › « Tester l'alerte » (le circuit des bugs n'a jamais été
+  essayé de bout en bout).
 - **Lot 2** (idées 1, 3) : PR 478, en ligne. Rien à déployer, pas de SQL. Le temps d'ouverture sur
   téléphone se mesure dans l'app en ligne, compte connecté, avant et après la fusion. Le plus
   gros reste le bloc de données de l'agence, téléchargé en entier à chaque ouverture (deux clés
   en font l'essentiel) : c'est le lot 7 qui l'allégera.
-- **Lot 3** (idées 12, 13, 14) : PR 481. Pas de SQL, rien à déployer pour l'app. Gianni amène,
+- **Lot 3** (idées 12, 13, 14) : PR 481, en ligne. Pas de SQL, rien à déployer pour l'app. Gianni amène,
   Marc close : fiche de passage en 4 champs obligatoires, raison demandée quand une marque de
   Gianni est perdue, fin du deal dans la cloche de celui qui suit la marque (7 jours) et
   « À closer » dans celle de Marc, « Gianni » ou « Marc » et la date du dernier échange sur
-  chaque marque (Marc par défaut). Alfred lira qui suit, le relais et la fin du deal (outil
-  `pipeline`) au prochain déploiement de `ttp-mcp`. Pas encore : une notification sur le
+  chaque marque (Marc par défaut). Alfred lit qui suit, le relais et la fin du deal (outil
+  `pipeline`) depuis le déploiement de `ttp-mcp` du 13 décembre. Pas encore : une notification sur le
   téléphone pour un deal perdu (un SQL à valider : la base noterait ce changement d'étape), ni la
   fin d'un deal changée par Alfred.
