@@ -98,6 +98,8 @@ describe("tableauLundi", () => {
     expect(avec.maintenant.incidentsConformite).toBe(2);
     expect(avec.precedente.incidentsConformite).toBe(1);
     expect(avec.mois.incidentsConformite).toBe(3);
+    // Le tableau de Gianni (idée 20 du 13/12) : son acquisition du 1er du mois à aujourd'hui.
+    expect(t.mois.gianni).toMatchObject({ contactsTouches: 2, envois: 3, reponses: 2, tauxReponse: 67, passesAMarc: 1, creatricesApprochees: 2 });
     expect(tableauTexte(avec)).toMatch(/incidents de conformité 3 \(cible : 0\)/);
     expect(tableauTexte(avec)).not.toMatch(/Non mesurés ici :[^\n]*conformité/);
     expect(t.mois.incidentsConformite).toBeNull();

@@ -42,12 +42,12 @@ Légende : ✅ en ligne · 🟡 fait, en attente du « oui » de Marc (fusion, d
 | 12 | Fiche de passage Gianni → Marc : « Passer à Marc pour closer » demande le budget annoncé, le contact décideur, le besoin de la marque et la prochaine étape, tous obligatoires ; la cloche de Marc dit « À closer » | 3 | ✅ |
 | 13 | Retour à Gianni quand son deal est signé ou perdu : la raison est demandée pour une marque qu'il suit, et sa cloche dit « Deal signé » ou « Deal perdu » avec la raison | 3 | ✅ |
 | 14 | Qui a la main sur chaque marque : « Gianni » ou « Marc » et la date du dernier échange noté, sur chaque carte et dans la liste | 3 | ✅ |
-| 15 | Fil de commentaires sur chaque fiche marque (Pipeline) et chaque collab, et dans le point du lundi ; chacun peut retirer le sien | 4 | 🟡 |
-| 16 | Mentions @Marc et @Gianni : une tâche « Gianni : répondre à Marc (Marque) » dans la To-do, l'alerte sur son téléphone, et sa cloche 7 jours | 4 | 🟡 |
-| 17 | Point du lundi commun en tête d'Objectifs : la note d'Alfred, « À se dire » (marques à closer, deals signés et perdus de la semaine) et les sujets de chacun | 4 | 🟡 |
-| 18 | Envois de Gianni en attente, groupés une fois par jour | 5 | ⏳ |
-| 19 | Modèles validés une fois pour toutes (règle à confirmer par Marc, désactivé par défaut) | 5 | ⏳ |
-| 20 | Tableau de Gianni (contactées, réponses, deals passés, commission au taux `gianniCommission`) | 5 | ⏳ |
+| 15 | Fil de commentaires sur chaque fiche marque (Pipeline) et chaque collab, et dans le point du lundi ; chacun peut retirer le sien | 4 | ✅ |
+| 16 | Mentions @Marc et @Gianni : une tâche « Gianni : répondre à Marc (Marque) » dans la To-do, l'alerte sur son téléphone, et sa cloche 7 jours | 4 | ✅ |
+| 17 | Point du lundi commun en tête d'Objectifs : la note d'Alfred, « À se dire » (marques à closer, deals signés et perdus de la semaine) et les sujets de chacun | 4 | 🟡 app en ligne, Alfred après le redéploiement de `ttp-mcp` |
+| 18 | Envois de Gianni en attente : carte « Tes envois à valider » (groupés par jour, « Tout valider », « Voir » puis « Modifier ») dans la page Agents, et une seule notification par jour à 8 h à celui qui valide | 5 | 🟡 |
+| 19 | Modèles validés une fois pour toutes (règle à confirmer par Marc, désactivé par défaut) | 5 | ⏳ règle proposée à Marc le 13/12, rien ne part sans clic avant son accord |
+| 20 | Tableau de Gianni sur Objectifs : marques contactées, taux de réponse, passées à Marc, signé grâce à lui, commission au taux `gianniCommission` (« taux à renseigner » sinon) | 5 | 🟡 |
 
 Suivi des lots :
 
@@ -71,9 +71,17 @@ Suivi des lots :
   `pipeline`) depuis le déploiement de `ttp-mcp` du 13 décembre. Pas encore : une notification sur le
   téléphone pour un deal perdu (un SQL à valider : la base noterait ce changement d'étape), ni la
   fin d'un deal changée par Alfred.
-- **Lot 4** (idées 15, 16, 17) : en cours de mise en ligne. Pas de SQL. Un fil de commentaires
+- **Lot 4** (idées 15, 16, 17) : PR 483, en ligne. Pas de SQL. Un fil de commentaires
   sur chaque marque du Pipeline, chaque collab et le point du lundi, écrit par fusion (Marc et
   Gianni ne s'écrasent pas). « @Gianni » ou « @Marc » crée une tâche à son nom, qui sonne sur son
   téléphone, et une ligne dans sa cloche. Le point du lundi, en tête d'Objectifs : la note
   d'Alfred (journal, « Point du lundi »), « À se dire » calculé par l'app, et le fil des sujets.
   Reste : redéployer `ttp-mcp` (sur le oui de Marc) pour qu'Alfred lise « À se dire ».
+- **Lot 5** (idées 18, 19, 20) : en cours de mise en ligne, sans l'idée 19. Pas de SQL. Page
+  Agents : la carte « Tes envois à valider » montre à celui qui valide les envois de son agent
+  (le Claude de Gianni pour Gianni), groupés par jour, avec « Tout valider » et « Voir » pour en
+  modifier un ; le résumé du matin lui envoie une seule notification par jour (réglage « Envois
+  de ton agent à valider »). Page Objectifs : le tableau de Gianni, avec sa commission au taux
+  noté, visible des fondateurs, « taux à renseigner » sans taux. Idée 19 : la règle exacte
+  (quels messages, quels canaux) attend l'accord de Marc ; rien ne part sans clic d'ici là.
+  Reste : redéployer `daily-digest` (sur le oui de Marc) pour la notification du matin.
