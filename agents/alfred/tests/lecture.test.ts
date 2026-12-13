@@ -29,7 +29,7 @@ const TABLES_APP = [
 /** Clés du blob agence (ligne `__app_state__` de module_rows) lues ou écrites par l'app (relevé du 6 déc. 2026). */
 const CLES_BLOB = [
   "accessAccounts", "agencyPhoto", "agencySignature", "agentAvatars", "athleteTracking", "backupStatus", "brandContractHistory", "brandSites",
-  "checklists", "collabApporteur", "collabAutoTasks", "collabCashMode", "collabConformite", "collabDealOrigin", "comptaSettings",
+  "checklists", "collabApporteur", "collabAutoTasks", "collabCashMode", "collabConformite", "collabDealOrigin", "commentaires", "comptaSettings",
   "conformiteIncidents", "contractConfigs", "contractDeadlines", "contractDrafts", "contractHistory", "controleIgnores", "creatorCommission",
   "creatorExclusive", "creatorJournal", "creatorMonthly", "creatorPayouts", "creatorProfiles", "credVault", "customTemplates", "debriefData",
   "diagnosticHistory", "dmLabels", "dmThreadLabels", "engagementHistory", "exclusivites", "favoritesOrder", "feHistory", "folderFrameColors",

@@ -29,6 +29,7 @@ import {
 import { cn } from "@/lib/utils";
 import ObjectivesTrend from "./charts/ObjectivesTrend";
 import { MondayBoard } from "@/components/monday-board";
+import { PointLundi } from "@/components/point-lundi";
 import { ResultatsCommerciaux } from "@/components/resultats-commerciaux";
 import { PilotageArgent } from "@/components/pilotage-argent";
 import { useIsFounder } from "@/lib/useFounder";
@@ -406,6 +407,7 @@ export function Objectifs() {
 
       {selectedMonth === CURRENT_KEY && <ResultatsCommerciaux />}
       {selectedMonth === CURRENT_KEY && isFounder && <PilotageArgent />}
+      {selectedMonth === CURRENT_KEY && <PointLundi />}
       {selectedMonth === CURRENT_KEY && <MondayBoard />}
 
       <InlineForm

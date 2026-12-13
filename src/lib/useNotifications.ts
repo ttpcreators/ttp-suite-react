@@ -11,6 +11,7 @@ import { toast } from "@/components/ui/toast";
 import type { NotificationItem } from "@/components/ui/notifications";
 import { myDisplayName, teamNames } from "./team";
 import { dealsAPrevenir, porteurDeNom, relaisAPrevenir, texteDeal, texteRelais } from "../../supabase/functions/_shared/dealsEquipe.ts";
+import { mentionsAPrevenir, pageDeCible, texteMention } from "../../supabase/functions/_shared/commentaires.ts";
 import { closeMailThreadNotifications } from "./appBadge";
 import { activityText } from "../../supabase/functions/_shared/activityText";
 import { isOverdueInvoice } from "./relance";
@@ -212,6 +213,15 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
         for (const r of relaisAPrevenir(app, moi, now)) {
           const txt = texteRelais(r);
           out.push({ id: `relais:${r.id}:${r.at.slice(0, 16)}`, title: txt.title, description: txt.description, time: agoLabel(r.at), kind: "team", page: "prospection" });
+        }
+      }
+      // Mentions (idée 16 du 13/12, _shared/commentaires.ts) : un commentaire qui me cite (@Marc, @Gianni)
+      // sur une fiche marque, une collab ou le point du lundi, 7 jours. Toujours montrées : on m'appelle.
+      {
+        const moi = { uid: s.session.user.id, porteur: porteurDeNom(monNom) };
+        for (const c of mentionsAPrevenir((app as Record<string, unknown> | null)?.commentaires, moi, Date.now())) {
+          const txt = texteMention(c);
+          out.push({ id: `mention:${c.id}`, title: txt.title, description: txt.description, time: agoLabel(c.at), kind: "team", page: pageDeCible(c.cible) });
         }
       }
       const bellCreator = prefs.bellCreatorActivity !== false;

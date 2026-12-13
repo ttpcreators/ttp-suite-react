@@ -53,6 +53,8 @@ import { CachetField } from "@/components/cachet-field";
 import { CollabConformite } from "@/components/collab-conformite";
 import { prochaineAction, QUI_LABEL } from "@/lib/collabQui";
 import { CollabApporteur } from "@/components/collab-apporteur";
+import { FilCommentaires } from "@/components/comment-thread";
+import { cibleCollab } from "../../supabase/functions/_shared/commentaires.ts";
 import { createStepTask } from "@/lib/collabLinksDb";
 import { autoCollabSignee } from "@/lib/collabAutoDb";
 import { lireCollabPrefill } from "@/lib/quotes";
@@ -98,6 +100,11 @@ const PHASE_DOT: Record<PhaseKey, string> = {
   facturation: "bg-foreground/70",
   cloture: "bg-foreground",
 };
+
+/** Ce que la tâche et la cloche d'une mention disent de la collab : « Marque × Créateur ». */
+function titreCollab(row: Pick<Row, "brand" | "creator">): string {
+  return `${row.brand ?? ""}${row.creator ? ` × ${titleCase(row.creator)}` : ""}`.trim() || "Une collab";
+}
 
 /** « 4 oct. » (format commun de dates.ts). */
 function whenLabel(iso: string): string {
@@ -901,6 +908,7 @@ export function Collabs() {
           {isOpen && stepsListFor(row)}
           {isOpen && <CollabApporteur collabId={row.id} />}
           {isOpen && <CollabConformite collabId={row.id} montantHt={cachetAmount(row.cachet)} />}
+          {isOpen && <FilCommentaires cible={cibleCollab(row.id)} titre={titreCollab(row)} className="mt-3" />}
         </div>
       </SwipeRow>
     );
@@ -990,6 +998,7 @@ export function Collabs() {
           {expanded.has(row.id) && stepsListFor(row)}
           {expanded.has(row.id) && <CollabApporteur collabId={row.id} />}
           {expanded.has(row.id) && <CollabConformite collabId={row.id} montantHt={cachetAmount(row.cachet)} />}
+          {expanded.has(row.id) && <FilCommentaires cible={cibleCollab(row.id)} titre={titreCollab(row)} className="mt-3" />}
         </div>
       </SwipeRow>
     );
