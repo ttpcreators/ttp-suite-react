@@ -18,7 +18,8 @@ import { EMPTY, fmtDayAny, fmtDayTime } from "@/lib/dates";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { AgentEditor, type AgentDraft, type AgentRow } from "@/components/AgentEditor";
 import { AgentAvatar } from "@/components/agent-avatar";
-import { AlfredStatut, DemanderAlfred, ReglagesAlfredCarte, useAlfred } from "@/components/alfred-app";
+import { useAlfred } from "@/components/alfred-app";
+import { OngletAlfred } from "@/components/alfred-page";
 import { assignFigurines, figurineSrc, type AgentFigurine } from "@/lib/agentAvatars";
 import { mergeAppStateKey, useAppState as useAgentAppState } from "@/lib/appState";
 import { AValiderFile } from "@/components/a-valider-file";
@@ -85,7 +86,7 @@ type Memoire = {
 // avant ce SQL : comme une leçon confirmée.
 type Lecon = { id: string; module: string | null; lecon: string; cree_le: string; agent_id?: string | null; confirmee?: boolean | null };
 type Journal = { id: string; action: string; detail: string | null; cree_le: string; agent_id?: string | null };
-type Tab = "apercu" | "valider" | "agents" | "prospection" | "memoire" | "journal";
+type Tab = "alfred" | "apercu" | "valider" | "agents" | "prospection" | "memoire" | "journal";
 const NEW_AGENT: AgentDraft = { nom: "", emoji: "🤖", role: "", moteur: "claude", consignes: "", routines: [], actif: true };
 
 const ACTION_META: Record<string, { label: string; icon: LucideIcon }> = {
@@ -263,7 +264,8 @@ export function AgentView() {
   // Agents configurables (agent.agents) : absents tant que le SQL n'est pas lancé.
   const [agents, setAgents] = useState<AgentRow[]>([]);
   const [agentsMissing, setAgentsMissing] = useState(false);
-  const [tabPicked, setTab] = useStickyState<Tab>("agents:onglet", ["apercu", "valider", "agents", "prospection", "memoire", "journal"], "apercu");
+  // « Alfred » (idée 8 du 13/12) : sa journée, ses règles et ses réglages, en premier.
+  const [tabPicked, setTab] = useStickyState<Tab>("agents:onglet", ["alfred", "apercu", "valider", "agents", "prospection", "memoire", "journal"], "alfred");
   // Ordinateur (≥ 768 px) : onglets « morphing » ; ordre choisi au glisser, gardé sur l'appareil.
   const [wide, setWide] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches);
   useEffect(() => {
@@ -708,9 +710,12 @@ export function AgentView() {
   // Onglets de la page : « morphing » sur ordinateur (réordonnables au glisser, ordre
   // gardé sur l'appareil), onglets simples sur téléphone. Le contenu n'est monté qu'une fois.
   const hasProspection = proposes.length + suivis.length + cercleProposes.length + cercleValides.length > 0;
-  // Onglet gardé sur l'appareil mais plus affiché (prospection vide) : retour à la vue d'ensemble.
-  const tab: Tab = tabPicked === "prospection" && !hasProspection ? "apercu" : tabPicked;
+  // Onglet gardé sur l'appareil mais plus affiché (prospection vide, Alfred pas relié) : retour à
+  // la vue d'ensemble.
+  const tab: Tab = (tabPicked === "prospection" && !hasProspection) || (tabPicked === "alfred" && !alfred) ? "apercu" : tabPicked;
+  const enAttenteAlfred = alfred ? queue.filter((a) => a.agent_id === alfred.id).length : 0;
   const tabItems: { value: Tab; label: string; count?: number }[] = [
+    ...(alfred ? [{ value: "alfred" as const, label: "Alfred", count: enAttenteAlfred || undefined }] : []),
     { value: "apercu", label: "Vue d'ensemble" },
     { value: "valider", label: "À valider", count: queue.length || undefined },
     { value: "agents", label: "Agents", count: agents.length || undefined },
@@ -722,17 +727,23 @@ export function AgentView() {
   const panel = (
     <>
 
+      {tab === "alfred" && alfred && (
+        <OngletAlfred
+          alfred={alfred}
+          propositions={actions}
+          connexions={[...connexions.values()]}
+          onSaved={rechargerAlfred}
+          onVoirFile={() => {
+            setMesSeuls(false);
+            // Le filtre par agent ne s'affiche qu'avec deux agents ou plus : sinon, la file entière.
+            if (agents.length > 1) setAgentFilter(alfred.id);
+            setTab("valider");
+          }}
+        />
+      )}
+
       {tab === "apercu" && (
         <>
-          {alfred && (
-            <div className="mb-3 flex flex-col gap-3">
-              <AlfredStatut alfred={alfred} />
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                <DemanderAlfred />
-                <ReglagesAlfredCarte alfred={alfred} onSaved={rechargerAlfred} />
-              </div>
-            </div>
-          )}
           {agentsMissing ? (
             <div className="rounded-2xl border border-dashed border-border px-5 py-6 text-center text-[13px] text-muted-foreground">
               La configuration des agents n'est pas encore activée : une mise à jour est en attente.

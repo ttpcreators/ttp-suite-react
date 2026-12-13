@@ -77,7 +77,7 @@ export function AlfredStatut({ alfred }: { alfred: AlfredRow | null }) {
 }
 
 /** « Demander à Alfred » : la demande part à l'iMac dans la minute ; la réponse arrive sur Telegram et ici. */
-export function DemanderAlfred({ contexte, lien, titre = "Demander à Alfred" }: { contexte?: string; lien?: string; titre?: string }) {
+export function DemanderAlfred({ contexte, lien, titre = "Demander à Alfred", exemples }: { contexte?: string; lien?: string; titre?: string; exemples?: string }) {
   const [texte, setTexte] = useState("");
   const [envoi, setEnvoi] = useState(false);
   const [liste, setListe] = useState<Demande[] | null>(null);
@@ -121,7 +121,7 @@ export function DemanderAlfred({ contexte, lien, titre = "Demander à Alfred" }:
         }}
         rows={2}
         maxLength={2000}
-        placeholder={contexte ? `« Relance la marque », « prépare la facture »… (${contexte})` : "« Relance Fitaya », « prépare la facture Nova »…"}
+        placeholder={exemples ?? (contexte ? `« Relance la marque », « prépare la facture »… (${contexte})` : "« Relance Fitaya », « prépare la facture Nova »…")}
         className="w-full resize-none rounded-[10px] border border-input bg-surface px-3 py-2 text-[13px] text-foreground outline-none focus:border-foreground"
       />
       <div className="flex items-center gap-2">
@@ -186,8 +186,15 @@ export function ReglagesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow | n
   const enregistrer = async () => {
     setEnreg(true);
     const heures = { ...r.heures, veille: veille.split(/[,;\s]+/).map(Number).filter((x) => Number.isInteger(x) && x >= 0 && x <= 23) };
+    // Relire avant d'écrire : les règles (« Ses règles », idée 11 du 13/12) vivent dans le même champ,
+    // une règle changée depuis l'ouverture de la page ne doit pas être effacée.
+    const { data: frais, error: eLu } = await supabase.schema("agent").from("agents").select("reglages").eq("id", alfred.id).maybeSingle<{ reglages: Record<string, unknown> | null }>();
+    if (eLu || !frais) {
+      setEnreg(false);
+      return toast("Réglages non enregistrés, réessaie");
+    }
     const neuf = {
-      ...(alfred.reglages ?? {}),
+      ...(frais.reglages ?? {}),
       heures,
       sonner: r.sonner,
       ...(commandes.trim() !== depart.commandes.texte.trim() ? { commandes: { texte: commandes.trim(), maj_le: new Date().toISOString() } } : {}),
@@ -267,6 +274,17 @@ export function AlfredSurCollab({ collab }: { collab: { id: string; brand: strin
       <DossierCollab collab={collab} />
     </>
   );
+}
+
+/**
+ * « Demander à Alfred » sur une fiche créateur ou une fiche marque (idée 10 du 13 décembre 2026),
+ * fondateurs seulement (agent.demandes leur est réservée) : la demande part avec la fiche en
+ * contexte et son lien, qui regroupe ici les demandes faites sur cette fiche.
+ */
+export function AlfredSurFiche({ contexte, lien, exemples }: { contexte: string; lien: string; exemples: string }) {
+  const fondateur = useEstFondateur();
+  if (!fondateur) return null;
+  return <DemanderAlfred contexte={contexte} lien={lien} exemples={exemples} />;
 }
 
 export function DossierCollab({ collab }: { collab: { id: string; brand: string; creator: string | null; created_at?: string | null } }) {

@@ -61,8 +61,18 @@ export ALFRED_ENVOI=$ENVOI ALFRED_RECU=$RECU ALFRED_RECU_IDS=$RECU_IDS
 # Le contrôle des données de la semaine (lot 6 de docs/DONNEES-ET-ALFRED.md, 6 décembre 2026) : le
 # lundi à 8 h, avant le point de 9 h. Droits limités (lire et proposer) : il ne prend pas les messages
 # de Marc, qui restent en file pour la réponse rapide ou le point suivant.
+# Les règles d'Alfred (idée 11 du 13 décembre 2026) : un passage automatique coupé dans l'app (page
+# Agents › Alfred › Ses règles, reçu par le pouls dans etat/reglages.json, clé « regles ») ne se lance
+# plus tout seul. Un passage demandé (« --point »…), une réponse à Marc et l'urgent partent toujours.
+# Les clés : supabase/functions/_shared/alfredRegles.ts. Sans fichier ni clé : tout est allumé.
+coupes=" $(node -e '
+let r = {}; try { r = JSON.parse(require("fs").readFileSync("etat/reglages.json", "utf8")).regles || {}; } catch {}
+console.log(Object.keys(r).filter((k) => r[k] === false && /^[a-z_]{2,30}$/.test(k)).join(" "));
+' 2>/dev/null) "
+coupe() { [[ "$coupes" == *" $1 "* ]] }
 controle_semaine=0
-[[ "$1" == "--controle" || ( -z "$1" && "$(date +%u)" == 1 && "$((10#$(date +%H)))" == 8 ) ]] && controle_semaine=1
+if [[ "$1" == "--controle" ]]; then controle_semaine=1
+elif [[ -z "$1" && "$(date +%u)" == 1 && "$((10#$(date +%H)))" == 8 ]] && ! coupe controle; then controle_semaine=1; fi
 # D'où vient ce passage : Marc vient d'écrire (marc), launchd toutes les heures (auto), ou l'écoute
 # qui relance une réponse remise à plus tard (reprise). Sert à ne pas redire à Marc ce qu'il sait.
 origine=auto
@@ -201,7 +211,7 @@ elif [[ "$1" == "--examen" ]]; then
   mode="l'examen de la semaine"
 elif [[ "$1" == "--correction" ]]; then
   mode="la correction de l'examen"
-elif [[ "$1" == "--point" ]] || (( auto && jour <= 5 && heure == h_matin )) || (( auto && jour <= 5 && heure == h_soir && ! ${#vacances} )); then
+elif [[ "$1" == "--point" ]] || { (( auto && jour <= 5 && heure == h_matin )) && ! coupe matin; } || { (( auto && jour <= 5 && heure == h_soir && ! ${#vacances} )) && ! coupe soir; }; then
   if (( heure == h_soir && heure != h_matin )); then mode="le point du soir"
   elif (( heure == h_matin )); then mode="le point du matin"
   else (( heure < 13 )) && mode="le point du matin" || mode="le point du soir"; fi
@@ -213,44 +223,44 @@ elif (( controle_semaine )) && { [[ "$1" == "--controle" ]] || (( ! ${#vacances}
 # des doublons, les listes LinkedIn et Instagram pour lui, et le lundi les WhatsApp aux relations proches
 # (point 6). Si Marc reprend la prospection : les points 1 à 6 des « Automatisations »
 # (fiches/strategie.md), tout en propositions dans « À valider ».
-elif [[ "$1" == "--prospection-jour" ]] || (( auto && ! ${#vacances} && jour <= 5 && heure == 10 && heure != h_matin )); then
+elif [[ "$1" == "--prospection-jour" ]] || { (( auto && ! ${#vacances} && jour <= 5 && heure == 10 && heure != h_matin )) && ! coupe prospection_jour; }; then
   mode="la prospection du jour"
 # Le lundi à 11 h : la prospection de la semaine, créateur par créateur.
-elif [[ "$1" == "--prospection" ]] || (( auto && ! ${#vacances} && jour == 1 && heure == 11 )); then
+elif [[ "$1" == "--prospection" ]] || { (( auto && ! ${#vacances} && jour == 1 && heure == 11 )) && ! coupe prospection_semaine; }; then
   mode="la prospection de la semaine"
 # Le 1er du mois à 14 h (demande de Marc, 16 novembre 2026) : la revue des tarifs et des media kits.
-elif [[ "$1" == "--tarifs" ]] || (( auto && ! ${#vacances} && quantieme == 1 && heure == 14 )); then
+elif [[ "$1" == "--tarifs" ]] || { (( auto && ! ${#vacances} && quantieme == 1 && heure == 14 )) && ! coupe tarifs; }; then
   mode="la revue des tarifs du mois"
 # Le mardi à 11 h (demande de Marc, 24 novembre 2026) : la veille des pubs (bibliothèque publicitaire
 # de Meta : les marques qui paient déjà des créateurs proches des nôtres, confiées à Gianni).
-elif [[ "$1" == "--pubs" ]] || (( auto && ! ${#vacances} && jour == 2 && heure == 11 )); then
+elif [[ "$1" == "--pubs" ]] || { (( auto && ! ${#vacances} && jour == 2 && heure == 11 )) && ! coupe pubs; }; then
   mode="la veille des pubs de la semaine"
 # Le mercredi à 11 h : le recrutement de la semaine (scouting).
-elif [[ "$1" == "--recrutement" ]] || (( auto && ! ${#vacances} && jour == 3 && heure == 11 )); then
+elif [[ "$1" == "--recrutement" ]] || { (( auto && ! ${#vacances} && jour == 3 && heure == 11 )) && ! coupe recrutement; }; then
   mode="le recrutement de la semaine"
 # Le jeudi à 11 h (demande de Marc, 16 novembre 2026) : la veille créative (tendances, idées par créateur).
-elif [[ "$1" == "--creative" ]] || (( auto && ! ${#vacances} && jour == 4 && heure == 11 )); then
+elif [[ "$1" == "--creative" ]] || { (( auto && ! ${#vacances} && jour == 4 && heure == 11 )) && ! coupe creative; }; then
   mode="la veille créative de la semaine"
 # Tous les jours à 6 h, vacances et week-end compris (demande de Marc, 17 novembre 2026) : la vigie
 # des réseaux (les erreurs des créateurs sur leurs posts). Silencieuse quand tout va bien.
-elif [[ "$1" == "--vigie" ]] || (( auto && heure == h_vigie )); then
+elif [[ "$1" == "--vigie" ]] || { (( auto && heure == h_vigie )) && ! coupe vigie; }; then
   mode="la vigie des réseaux"
 # Le mardi et le vendredi à 16 h (demande de Marc, 17 novembre 2026) : le point contenu des créateurs,
 # pour que Marc fasse ses retours sur leurs posts.
-elif [[ "$1" == "--contenu" ]] || (( auto && ! ${#vacances} && (jour == 2 || jour == 5) && heure == h_contenu )); then
+elif [[ "$1" == "--contenu" ]] || { (( auto && ! ${#vacances} && (jour == 2 || jour == 5) && heure == h_contenu )) && ! coupe contenu; }; then
   mode="le point contenu des créateurs"
 # Du lundi au vendredi à 20 h (demande de Marc, 17 novembre 2026) : le bilan du soir en 3 lignes,
 # en silence (ce qu'Alfred a fait, ce qu'il a évité, ce qui attend demain).
-elif [[ "$1" == "--bilan-soir" ]] || (( auto && ! ${#vacances} && jour <= 5 && heure == h_bilan )); then
+elif [[ "$1" == "--bilan-soir" ]] || { (( auto && ! ${#vacances} && jour <= 5 && heure == h_bilan )) && ! coupe bilan_soir; }; then
   mode="le bilan du soir"
 # Du dimanche au jeudi à 22 h (demande de Marc, 1er décembre 2026, lot H) : le commercial de nuit.
 # En silence : il prépare la journée du lendemain (relances, devis, réponses en attente) pour que
 # tout soit prêt au point du matin. Rien n'est envoyé.
-elif [[ "$1" == "--nuit" ]] || (( auto && ! ${#vacances} && (jour <= 4 || jour == 7) && heure == 22 )); then
+elif [[ "$1" == "--nuit" ]] || { (( auto && ! ${#vacances} && (jour <= 4 || jour == 7) && heure == 22 )) && ! coupe nuit; }; then
   mode="la préparation de nuit"
 # Du lundi au vendredi à 11 h, 13 h et 15 h, entre les deux points : la veille (demande de Marc
 # le 2026-11-13). Seulement les mails arrivés depuis, et un message à Marc seulement pour l'important.
-elif [[ "$1" == "--veille" ]] || (( auto && ! ${#vacances} && jour <= 5 && ${${(s:,:)h_veille}[(Ie)$heure]} > 0 )); then
+elif [[ "$1" == "--veille" ]] || { (( auto && ! ${#vacances} && jour <= 5 && ${${(s:,:)h_veille}[(Ie)$heure]} > 0 )) && ! coupe veille; }; then
   mode="la veille"
 elif (( recus > 0 )); then
   mode="la réponse à Marc"

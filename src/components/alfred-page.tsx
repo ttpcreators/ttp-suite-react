@@ -1,0 +1,291 @@
+/**
+ * L'onglet « Alfred » de la page Agents (idées 8 et 11 du 13 décembre 2026) : ce qu'il a fait
+ * aujourd'hui, ce qui attend une validation, ce qu'il a écarté et pourquoi, puis ses règles
+ * (un interrupteur par passage automatique), « Demander à Alfred » et ses réglages.
+ * Logique pure : src/lib/pageAlfred.ts et supabase/functions/_shared/alfredRegles.ts.
+ */
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Ban, CheckCheck, Hourglass, Lock, Power, type LucideIcon } from "@/components/icons";
+import { supabase } from "@/lib/supabase";
+import { toast } from "@/components/ui/toast";
+import { HelpTip } from "@/components/ui/help-tip";
+import { cn } from "@/lib/utils";
+import { EMPTY, fmtDay, fmtTime } from "@/lib/dates";
+import { usePageActive } from "@/lib/useLive";
+import { lireReglages } from "@/lib/alfredApp";
+import { collabsCitees, connexionsAlfred, ecarteesAvecRaison, faitsDuJour, minuitParis, type Ecartee, type Fait, type LigneLog } from "@/lib/pageAlfred";
+import { AlfredStatut, DemanderAlfred, ReglagesAlfredCarte } from "@/components/alfred-app";
+import { OUTILS_LUS } from "../../supabase/functions/_shared/faitSeul.ts";
+import { REGLES_ALFRED, regleAllumee } from "../../supabase/functions/_shared/alfredRegles.ts";
+
+type AlfredRow = { id: string; nom: string; vu_le: string | null; passage: string | null; passage_le: string | null; reglages: Record<string, unknown> | null };
+type Proposition = { id: string; type: string; cible: string | null; contexte: string | null; statut: string; cree_le: string; agent_id?: string | null; grant_id?: string | null };
+type Connexion = { id: string; agent: boolean; coupeeLe: string | null };
+
+/** Le type d'une proposition, en un mot. */
+const TYPE: Record<string, string> = {
+  brouillon_mail: "Mail",
+  whatsapp: "WhatsApp",
+  linkedin: "LinkedIn",
+  instagram: "Instagram",
+  alerte: "Alerte",
+  avancer_collab: "Étape de collab",
+};
+const typeDe = (t: string) => TYPE[t] ?? "Proposition";
+/** Une proposition que l'agent a lui même déclarée périmée : hors de la file (comme la page Agents). */
+const perimee = (p: Proposition) => /^\s*p[ée]rim[ée]/i.test(p.contexte ?? "");
+const MAX = 8;
+
+type Journee = { etat: "chargement" } | { etat: "ok"; faits: Fait[]; brouillons: number; propositions: number; ecartees: Ecartee[] } | { etat: "erreur" };
+
+function Carte({ icon: Icon, titre, n, aide, children }: { icon: LucideIcon; titre: string; n?: number; aide?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="flex min-w-0 flex-col gap-2 rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <div className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
+        <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <span className="truncate">{titre}</span>
+        {aide && <HelpTip title={titre}>{aide}</HelpTip>}
+        {n !== undefined && <span className="ml-auto text-[12px] font-medium tabular-nums text-muted-foreground">{n}</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Lignes({ lignes, vide = "Aucun" }: { lignes: { cle: string; gauche?: string; titre: string; meta: string }[]; vide?: string }) {
+  const [tout, setTout] = useState(false);
+  if (!lignes.length) return <p className="text-[12px] text-muted-foreground">{vide}</p>;
+  const vues = tout ? lignes : lignes.slice(0, MAX);
+  return (
+    <>
+      <ul className="flex flex-col divide-y divide-border">
+        {vues.map((l) => (
+          <li key={l.cle} className="flex gap-3 py-1.5 text-[12px]">
+            {l.gauche !== undefined && <span className="w-11 shrink-0 tabular-nums text-faint">{l.gauche}</span>}
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-medium text-foreground" title={l.titre}>{l.titre}</div>
+              <div className="truncate text-muted-foreground" title={l.meta}>{l.meta}</div>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {lignes.length > MAX && (
+        <button type="button" onClick={() => setTout((x) => !x)} className="self-start text-[12px] font-medium text-muted-foreground hover:text-foreground">
+          {tout ? "Réduire" : `Tout voir (${lignes.length})`}
+        </button>
+      )}
+    </>
+  );
+}
+
+/** Fait aujourd'hui, en attente, écarté : lus à l'ouverture, puis chaque minute quand la page est visible. */
+function useJournee(alfredId: string, grants: string[]): Journee {
+  const [j, setJ] = useState<Journee>({ etat: "chargement" });
+  const cle = grants.join(",");
+  const pageActive = usePageActive();
+  useEffect(() => {
+    if (!pageActive) return;
+    let vivant = true;
+    const charger = async () => {
+      const ids = cle ? cle.split(",") : [];
+      const minuit = minuitParis(new Date());
+      const d7 = new Date(Date.now() - 7 * 86_400_000).toISOString();
+      const vides = { data: [] as LigneLog[], error: null };
+      const [faits, ecarts, actions] = await Promise.all([
+        ids.length
+          ? supabase.from("mcp_log").select("tool, summary, at").in("grant_id", ids).eq("ok", true).in("tool", OUTILS_LUS).gte("at", minuit).order("at", { ascending: false }).limit(400)
+          : vides,
+        ids.length
+          ? supabase.from("mcp_log").select("tool, summary, at").in("grant_id", ids).eq("ok", true).eq("tool", "ecarter_proposition").gte("at", d7).limit(500)
+          : vides,
+        supabase.schema("agent").from("actions").select("id, type, cible, statut, cree_le, traite_le").eq("agent_id", alfredId).eq("statut", "ecarte").gte("traite_le", d7).order("traite_le", { ascending: false }).limit(100),
+      ]);
+      if (!vivant) return;
+      if (faits.error || ecarts.error || actions.error) return setJ({ etat: "erreur" });
+      const lignes = (faits.data as LigneLog[] | null) ?? [];
+      // Le nom des collabs citées (« Marque × Créateur »), à la place de leur id.
+      const citees = collabsCitees(lignes);
+      const noms = new Map<string, string>();
+      if (citees.length) {
+        const { data } = await supabase.from("collabs").select("id, brand, creator").in("id", citees);
+        for (const c of (data as { id: string; brand: string | null; creator: string | null }[] | null) ?? [])
+          noms.set(String(c.id).toLowerCase(), [c.brand, c.creator].filter(Boolean).join(" × ") || "une collab");
+      }
+      if (!vivant) return;
+      const f = faitsDuJour(lignes, noms);
+      const ecartees = ecarteesAvecRaison(
+        (actions.data as { id: string; type: string; cible: string | null; statut: string; cree_le: string; traite_le: string | null }[] | null) ?? [],
+        (ecarts.data as LigneLog[] | null) ?? [],
+        d7,
+      );
+      setJ({ etat: "ok", ...f, ecartees });
+    };
+    void charger().catch(() => vivant && setJ({ etat: "erreur" }));
+    const t = setInterval(() => void charger().catch(() => {}), 60_000);
+    return () => {
+      vivant = false;
+      clearInterval(t);
+    };
+  }, [alfredId, cle, pageActive]);
+  return j;
+}
+
+/** Les passages automatiques d'Alfred, un interrupteur chacun (idée 11). Enregistré tout de suite. */
+function ReglesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow; onSaved: () => void }) {
+  const heures = useMemo(() => lireReglages(alfred.reglages).heures, [alfred.reglages]);
+  // Ce qu'on vient d'enregistrer reste affiché jusqu'au rechargement d'Alfred (onSaved), puis la base fait foi.
+  const [local, setLocal] = useState<{ base: unknown; regles: Record<string, unknown> } | null>(null);
+  const regles = local && local.base === alfred.reglages ? local.regles : ((alfred.reglages?.regles as Record<string, unknown> | undefined) ?? {});
+  const [enCours, setEnCours] = useState<string | null>(null);
+
+  const basculer = async (cle: string) => {
+    if (enCours) return;
+    const allumer = !regleAllumee(regles, cle);
+    setEnCours(cle);
+    // Relire avant d'écrire : Marc et Gianni ne s'écrasent pas, et les heures (même champ) restent.
+    const { data, error: eLu } = await supabase.schema("agent").from("agents").select("reglages").eq("id", alfred.id).maybeSingle<{ reglages: Record<string, unknown> | null }>();
+    if (eLu || !data) {
+      setEnCours(null);
+      return toast("Règle non enregistrée, réessaie");
+    }
+    const frais = data.reglages ?? {};
+    const r = { ...((frais.regles as Record<string, unknown> | undefined) ?? {}) };
+    if (allumer) delete r[cle];
+    else r[cle] = false;
+    const { error } = await supabase.schema("agent").from("agents").update({ reglages: { ...frais, regles: r } }).eq("id", alfred.id);
+    setEnCours(null);
+    if (error) return toast("Règle non enregistrée, réessaie");
+    setLocal({ base: alfred.reglages, regles: r });
+    const titre = REGLES_ALFRED.find((x) => x.cle === cle)?.titre ?? "Règle";
+    toast(allumer ? `${titre} : rallumé ✓` : `${titre} : coupé ✓`);
+    onSaved();
+  };
+
+  return (
+    <Carte
+      icon={Power}
+      titre="Ses règles"
+      aide="Un passage coupé ne se lance plus tout seul : Alfred le reçoit à son prochain pouls, dans la minute. Tu peux toujours le lui demander sur Telegram. Les heures se règlent dans « Réglages d'Alfred »."
+    >
+      <ul className="flex flex-col divide-y divide-border">
+        {REGLES_ALFRED.map((r) => {
+          const allume = regleAllumee(regles, r.cle);
+          return (
+            <li key={r.cle} className="flex items-center gap-3 py-1">
+              <div className="min-w-0 flex-1">
+                <div className={cn("truncate text-[12px] font-medium", allume ? "text-foreground" : "text-muted-foreground line-through")}>{r.titre}</div>
+                <div className="truncate text-[11px] text-muted-foreground">{allume ? r.quand(heures) : "Coupé"}</div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={allume}
+                aria-label={r.titre}
+                onClick={() => void basculer(r.cle)}
+                disabled={enCours !== null}
+                className="grid h-10 w-14 shrink-0 place-items-center disabled:opacity-50"
+              >
+                <span aria-hidden className={cn("relative h-[26px] w-[44px] rounded-full transition-colors", allume ? "bg-primary" : "bg-foreground/15")}>
+                  <span className={cn("absolute top-[2px] h-[22px] w-[22px] rounded-full bg-white shadow-sm transition-[left]", allume ? "left-[20px]" : "left-[2px]")} />
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="flex items-start gap-1.5 text-[11px] text-faint">
+        <Lock className="mt-[1px] h-3 w-3 shrink-0" /> Toujours actifs : rien ne part sans ton « oui », les réponses à tes messages et l'urgent.
+      </p>
+    </Carte>
+  );
+}
+
+export function OngletAlfred({
+  alfred,
+  propositions,
+  connexions,
+  onSaved,
+  onVoirFile,
+}: {
+  alfred: AlfredRow;
+  propositions: readonly Proposition[];
+  connexions: readonly Connexion[];
+  onSaved: () => void;
+  /** Ouvre « À valider », réduite aux propositions d'Alfred. */
+  onVoirFile: () => void;
+}) {
+  const grants = useMemo(() => connexionsAlfred(propositions, connexions, alfred.id), [propositions, connexions, alfred.id]);
+  const journee = useJournee(alfred.id, grants);
+  const siennes = propositions.filter((p) => p.agent_id === alfred.id);
+  const attente = siennes.filter((p) => p.statut === "a_valider" && !perimee(p));
+  const reportees = siennes.filter((p) => p.statut === "reporte").length;
+
+  const faits = journee.etat === "ok" ? journee.faits : [];
+  const ecartees = journee.etat === "ok" ? journee.ecartees : [];
+  const comptes = journee.etat === "ok"
+    ? [journee.brouillons ? `${journee.brouillons} brouillon${journee.brouillons > 1 ? "s" : ""} préparé${journee.brouillons > 1 ? "s" : ""}` : "", journee.propositions ? `${journee.propositions} proposition${journee.propositions > 1 ? "s" : ""} faite${journee.propositions > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ")
+    : "";
+  const statutJournee = journee.etat === "chargement" ? "Chargement…" : journee.etat === "erreur" ? "Journal illisible pour l'instant, réessaie plus tard." : null;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <AlfredStatut alfred={alfred} />
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+        <Carte
+          icon={CheckCheck}
+          titre="Fait aujourd'hui"
+          n={journee.etat === "ok" ? faits.length : undefined}
+          aide="Ce qu'Alfred a changé seul dans l'app depuis minuit : tâches, collabs, rendez-vous, contacts, envois que tu avais validés. Lu dans le journal du connecteur, pas dans ce qu'il raconte."
+        >
+          {statutJournee ? (
+            <p className="text-[12px] text-muted-foreground">{statutJournee}</p>
+          ) : (
+            <Lignes lignes={faits.map((f, i) => ({ cle: `${f.at}-${i}`, gauche: fmtTime(f.at), titre: f.libelle, meta: f.detail || EMPTY }))} />
+          )}
+          {comptes && <p className="text-[11px] text-faint">{comptes}</p>}
+        </Carte>
+        <Carte
+          icon={Hourglass}
+          titre="En attente de validation"
+          n={attente.length}
+          aide="Ses propositions qui attendent un « oui » : la même file que l'onglet À valider et que le groupe Telegram. Ce que tu valides d'un côté disparaît de l'autre."
+        >
+          <Lignes
+            lignes={attente.map((p) => ({ cle: p.id, titre: (p.cible ?? "").trim() || typeDe(p.type), meta: [typeDe(p.type), fmtDay(p.cree_le)].filter(Boolean).join(" · ") }))}
+          />
+          {(attente.length > 0 || reportees > 0) && (
+            <div className="mt-auto flex items-center gap-2 pt-1">
+              {reportees > 0 && <span className="text-[11px] text-faint">{reportees} remise{reportees > 1 ? "s" : ""} à plus tard</span>}
+              <button
+                type="button"
+                onClick={onVoirFile}
+                className="ml-auto flex h-[30px] items-center rounded-full border border-border px-3.5 text-[12px] font-semibold text-foreground transition-colors hover:bg-rowhover"
+              >
+                Voir
+              </button>
+            </div>
+          )}
+        </Carte>
+        <Carte
+          icon={Ban}
+          titre="Écarté (7 jours)"
+          n={journee.etat === "ok" ? ecartees.length : undefined}
+          aide="Ses propositions retirées depuis 7 jours, avec la raison qu'il a donnée. « Écartée par Marc ou Gianni » : retirée dans l'app ou sur Telegram."
+        >
+          {statutJournee ? (
+            <p className="text-[12px] text-muted-foreground">{statutJournee}</p>
+          ) : (
+            <Lignes lignes={ecartees.map((e) => ({ cle: e.id, titre: e.cible || typeDe(e.type), meta: [typeDe(e.type), e.raison, fmtDay(e.at)].join(" · ") }))} />
+          )}
+        </Carte>
+      </div>
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <ReglesAlfredCarte alfred={alfred} onSaved={onSaved} />
+        <div className="flex flex-col gap-3">
+          <DemanderAlfred />
+          <ReglagesAlfredCarte alfred={alfred} onSaved={onSaved} />
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -8,6 +8,8 @@ describe("pont Alfred ↔ app", () => {
     expect(r.heures.matin).toBe(8);
     expect(r.heures.soir).toBe(17);
     expect(r.heures.veille).toEqual([11, 15]);
+    // Les passages coupés dans l'app (idée 11 du 13/12) arrivent à l'iMac, rien d'autre.
+    expect(reglagesPropres({ regles: { matin: false, soir: true, rien: false } }).regles).toEqual({ matin: false });
     expect(r.sonner).toEqual({ points: false, valider: true });
   });
 
