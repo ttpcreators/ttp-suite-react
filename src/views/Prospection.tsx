@@ -52,6 +52,8 @@ import { BrandIgInline } from "@/components/BrandInstagram";
 import { useIgColumn, type IgBrand } from "@/lib/instagram";
 import { myDisplayName } from "@/lib/team";
 import { FilCommentaires } from "@/components/comment-thread";
+import { AlfredSurFiche } from "@/components/alfred-app";
+import { buildDeepLink } from "@/lib/deepLink";
 import { cibleProspect } from "../../supabase/functions/_shared/commentaires.ts";
 import { RAISONS_PERTE, type RaisonPerte } from "@/lib/pilotage";
 import {
@@ -942,6 +944,12 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                       )}
                     </div>
                     <FilCommentaires key={sel.id} cible={cibleProspect(sel.id)} titre={`${sel.brand}${sel.creator ? ` × ${titleCase(sel.creator)}` : ""}`} />
+                    <AlfredSurFiche
+                      key={`alfred-${sel.id}`}
+                      contexte={`Marque ${sel.brand}${sel.creator ? ` × ${titleCase(sel.creator)}` : ""}`}
+                      lien={buildDeepLink({ open: "view", view: "prospection", item: sel.id })}
+                      exemples={`« Relance la marque », « prépare un devis »… (${sel.brand})`}
+                    />
                   </div>
                 );
               })()}

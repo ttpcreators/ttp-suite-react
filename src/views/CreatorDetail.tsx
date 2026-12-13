@@ -26,6 +26,7 @@ import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { champsModifies, infosEvents, type ActivityEvent } from "@/lib/activityEvents";
 import { NewDot } from "@/components/ui/new-dot";
 import { absoluteDeepLink, creatorDeepLink } from "@/lib/deepLink";
+import { AlfredSurFiche } from "@/components/alfred-app";
 import { shareLink } from "@/lib/shareLink";
 
 const CreatorMailsAgency = lazy(lazyImport(() => import("./CreatorMails").then((m) => ({ default: m.CreatorMailsAgency }))));
@@ -682,6 +683,13 @@ export function CreatorDetail({
         <MonthlyTracking name={name} />
         <MonthlyReport name={name} agencyView />
         <JournalCard name={name} />
+        {c?.id && (
+          <AlfredSurFiche
+            contexte={`Créateur ${titleCase(name)}`}
+            lien={creatorDeepLink(c.id)}
+            exemples={`« Où en sont ses collabs ? », « prépare son bilan du mois »… (${titleCase(name)})`}
+          />
+        )}
       </div>
 
       {/* Infos : réseaux à gauche, coordonnées et contrat à droite (une colonne sous xl) */}

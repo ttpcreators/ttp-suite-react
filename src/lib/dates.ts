@@ -74,6 +74,12 @@ export function fmtDayTime(v: unknown, locale = "fr-FR", now: Date = new Date())
   return locale.startsWith("fr") ? `${fmtDay(d, locale, now)} à ${time}` : `${fmtDay(d, locale, now)}, ${time}`;
 }
 
+/** L'heure seule, pour une liste de la journée (page Alfred, « Fait aujourd'hui ») : « 18:44 ». */
+export function fmtTime(v: unknown, locale = "fr-FR"): string {
+  const d = asDate(v);
+  return d ? d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) : "";
+}
+
 /** Une durée en jours pleins : « 0 j », « 23 j », « 4 mois », « 1 an », « 2 ans ». */
 export function fmtAgoDays(days: number): string {
   const n = Math.max(0, Math.floor(days));

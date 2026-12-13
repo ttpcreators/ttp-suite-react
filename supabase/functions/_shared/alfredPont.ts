@@ -4,16 +4,20 @@
 // ============================================================================
 
 import { couper, texteSur } from "./texteSur.ts";
+import { reglesPropres } from "./alfredRegles.ts";
 
 export type Reglages = {
   heures: { matin: number; soir: number; veille: number[]; vigie: number; contenu: number; bilan_soir: number };
   sonner: { points: boolean; valider: boolean };
+  /** Passages automatiques coupés dans l'app (idée 11 du 13/12, _shared/alfredRegles.ts) : { cle: false }. */
+  regles: Record<string, false>;
 };
 
 /** Les réglages d'origine : ceux d'alfred.sh avant la page Réglages. */
 export const REGLAGES_DE_BASE: Reglages = {
   heures: { matin: 9, soir: 17, veille: [11, 13, 15], vigie: 6, contenu: 16, bilan_soir: 20 },
   sonner: { points: true, valider: true },
+  regles: {},
 };
 
 const heure = (v: unknown, base: number) => {
@@ -31,6 +35,7 @@ export function reglagesPropres(v: unknown): Reglages {
   return {
     heures: { matin: heure(h.matin, b.matin), soir: heure(h.soir, b.soir), veille, vigie: heure(h.vigie, b.vigie), contenu: heure(h.contenu, b.contenu), bilan_soir: heure(h.bilan_soir, b.bilan_soir) },
     sonner: { points: s.points !== false, valider: s.valider !== false },
+    regles: reglesPropres(o.regles),
   };
 }
 
