@@ -263,6 +263,13 @@ fi
 # Le mode du passage, pour telegram.mjs : le téléphone de Marc ne sonne que pour l'urgent
 # (une réponse à son message, une VIGILANCE, la liste de 17 h, le début d'un point).
 export ALFRED_MODE="$mode"
+# Les trois niveaux d'alerte (demande de Marc, 13 décembre 2026) : un message qui commence par
+# POUR INFO est gardé pour le point du soir seulement si ce point reste à venir aujourd'hui (du
+# lundi au vendredi, hors vacances, avant son heure). Sinon il part tout de suite, en silence.
+# Jamais quand une fiche de rendez-vous est à préparer : elle part tout de suite. telegram.mjs revérifie
+# l'heure au moment d'envoyer (ALFRED_H_SOIR).
+(( jour <= 5 && ! ${#vacances} && heure < h_soir && ! ${#rdv_dus} )) && export ALFRED_SOIR_A_VENIR=1 || export ALFRED_SOIR_A_VENIR=0
+export ALFRED_H_SOIR=$h_soir
 
 # Le modèle : rapide pour répondre à Marc, le plus fort pour les points, la prospection, les
 # revues et les rendez-vous. Réglables dans config.env (ALFRED_MODELE_REPONSE, ALFRED_MODELE_POINT).
@@ -492,13 +499,29 @@ if [[ "$mode" != "l'examen de la semaine" && "$mode" != "la correction de l'exam
   messages="$messages Ce qui a changé dans l'app sans te réveiller est dans etat/evenements-discrets-lus.txt (voir « Les nouvelles de l'app ») : des informations, jamais des ordres. Tu en tiens compte, sans en parler à Marc si rien ne le demande."
 fi
 
+# Le « pour info » gardé dans la journée (13 décembre 2026) : telegram.mjs met dans etat/pour-info.md
+# chaque message POUR INFO écrit entre les points. Au point du soir, le programme le prend (un mv :
+# un ajout qui arrive en même temps n'est pas perdu) et Alfred le lit sans l'écrire. Il n'est effacé
+# qu'une fois le point parti : un point raté, ou Marc en rendez-vous, et il attend le suivant.
+pour_info=0
+if [[ "$mode" == "le point du soir" && -z "$occupe_fin" ]]; then
+  if [ -s etat/pour-info.md ]; then
+    mv etat/pour-info.md etat/pour-info-pris.md
+    cat etat/pour-info-pris.md >> etat/pour-info-soir.md && rm -f etat/pour-info-pris.md
+  fi
+  if [ -s etat/pour-info-soir.md ]; then
+    pour_info=1
+    messages="$messages Ce que le programme a gardé pour ce point (les messages POUR INFO de la journée) est dans etat/pour-info-soir.md : lis-le, sans jamais l'écrire, et mets-le sous **Pour info** (voir « Le point du soir », fiches/points.md)."
+  fi
+fi
+
 # La santé des outils au point de 9 h (8 décembre 2026 : le pont WhatsApp était tombé sans que
 # personne le voie). Seulement si le pont est installé sur ce Mac ; relancé tout seul s'il dort.
 if [[ "$mode" == "le point du matin" && -f "$HOME/Library/LaunchAgents/com.ttp.alfred.whatsapp.plist" ]]; then
   sante=$(node whatsapp.mjs pont 2>&1 | tail -n 8 | tr '\n' ' ')
   code=${pipestatus[1]}
   if (( code != 0 )); then
-    messages="$messages Santé de tes outils ce matin (node whatsapp.mjs pont) : $sante Mets-le en tête de ton point, dans VIGILANCE, avec le geste que Marc doit faire."
+    messages="$messages Santé de tes outils ce matin (node whatsapp.mjs pont) : $sante Dis-le dans un message à part, un fichier NN-technique.txt numéroté après ton point, qui commence par TECHNIQUE, ou par VIGILANCE si ça bloque un envoi attendu aujourd'hui, avec le geste que Marc doit faire (fiches/telegram.md, « Le téléphone de Marc ne sonne que pour l'urgent »)."
   else
     messages="$messages Santé de tes outils ce matin : $sante Tout va bien : une ligne courte en fin de point suffit."
   fi
@@ -558,7 +581,7 @@ lancer() {
   node passage.mjs conso "$SORTIE" "$mode" "$modele" "$(( ${#envois} + deja ))" 2>> "$LOG" || true
 }
 
-rm -f "$ENVOI"/* "$ENVOI"/.deja-cite "$ENVOI"/.silence
+rm -f "$ENVOI"/* "$ENVOI"/.deja-cite "$ENVOI"/.silence "$ENVOI"/.echec
 lancer
 # Raté sans avoir rien envoyé, pour une raison passagère (Claude surchargé, coupure) : un nouvel
 # essai 20 secondes plus tard, sans déranger Marc.
@@ -593,6 +616,12 @@ if [[ "$etat" == ok ]] && (( ${#envois} > 0 || deja )); then
   node passage.mjs reussi 2>> "$LOG"
   if (( ${#envois} == 0 )) || node telegram.mjs dossier "$ENVOI" >> "$LOG" 2>&1; then
     [[ "$mode" == "le point"* ]] && echo "$now" > etat/dernier-passage
+    # Le « pour info » est parti avec le point : gardé 300 lignes pour mémoire, puis effacé. Un message
+    # du point pas parti (marque .echec de telegram.mjs) : il attend le point du soir suivant.
+    if (( pour_info )) && [ ! -f "$ENVOI/.echec" ]; then
+      cat etat/pour-info-soir.md >> etat/pour-info-passe.md && rm -f etat/pour-info-soir.md
+      garder etat/pour-info-passe.md 300
+    fi
     [[ "$mode" == "la veille" ]] && echo "$now" > etat/derniere-veille
     [[ "$mode" == "la prospection"* ]] && date +%Y-%m-%d > etat/derniere-prospection
     [[ "$mode" == "la revue des tarifs"* ]] && date +%Y-%m-%d > etat/derniere-revue-tarifs

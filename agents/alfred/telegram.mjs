@@ -128,7 +128,7 @@ export const escapeHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, 
 /** Un lien seul sur sa ligne (« Ouvrir dans Spark : https://… ») : devient un bouton. */
 const LIGNE_LIEN = /^\s*(Ouvrir dans [^:\n]{2,30}) : (https?:\/\/\S+)\s*$/;
 /** Rubriques mises en gras toutes seules en début de ligne. */
-const RUBRIQUE = /^(VIGILANCE|URGENT|ARGENT|À VALIDER|DANS L'APP|À VÉRIFIER|COUP D'AVANCE)\b/;
+const RUBRIQUE = /^(VIGILANCE|URGENT|ARGENT|À VALIDER|DANS L'APP|À VÉRIFIER|COUP D'AVANCE|TECHNIQUE|CÔTÉ GIANNI|POUR INFO)\b/;
 /** « Détail : » seul sur sa ligne : la suite du message se replie. */
 const DETAIL = /^\s*\**\s*détails?\s*\**\s*:?\s*\**\s*$/i;
 /** callback_data de Telegram : 64 octets au plus. */
@@ -482,12 +482,16 @@ export const cleSujet = (s) =>
  * réponse à ce qu'il vient d'écrire, une VIGILANCE ou un URGENT, un rappel, la liste à valider de
  * 17 h, et le premier message d'un point. Le reste arrive en silence.
  */
+/** Les messages à part (13 décembre 2026) : une panne d'outil, ce qui concerne Gianni. */
+const A_PART = /-(technique|gianni)\.txt$/;
+
 export function doitSonner({ texte = "", nom = "", mode = "", premier = false, sonner = {} }) {
   if (/\b(VIGILANCE|URGENT)\b|🔴/.test(texte)) return true;
   if (mode === "la réponse à Marc") return true;
   // Réglages d'Alfred dans l'app (page Agents) : Marc peut couper la sonnerie de la liste ou des points.
   if (/-valider\.txt$/.test(nom)) return sonner.valider !== false;
-  if (premier && /^le point du (matin|soir)$/.test(mode)) return sonner.points !== false;
+  // Un message à part (panne d'outil, côté Gianni) ne prend jamais la sonnerie du début d'un point.
+  if (premier && !A_PART.test(nom) && /^le point du (matin|soir)$/.test(mode)) return sonner.points !== false;
   return false;
 }
 
@@ -1470,8 +1474,44 @@ export function passageMuet(texte) {
 /** Dans un passage muet : la réponse d'Alfred est retenue, sauf une vraie alerte (VIGILANCE, URGENT) et les textes à envoyer ou à copier. */
 export function retenuEnSilence(name, contenu) {
   if (!name.endsWith(".txt") || /-(whatsapp|copier|mail|carte|epingle)\.txt$/.test(name)) return false;
-  const premiere = String(contenu ?? "").replace(/\*/g, "").trim().split("\n")[0] ?? "";
+  const premiere = extraireSujet(contenu).texte.replace(/\*/g, "").trim().split("\n")[0] ?? "";
   return !/^\s*(VIGILANCE|URGENT)\b/i.test(premiere);
+}
+
+/**
+ * Les trois niveaux d'alerte (demande de Marc, 13 décembre 2026) : VIGILANCE et URGENT sonnent,
+ * « à voir aujourd'hui » arrive en silence, et un message qui commence par POUR INFO attend le
+ * point du soir : il est mis de côté dans etat/pour-info.md, qu'alfred.sh donne au point du soir.
+ * Seulement quand un point du soir reste à venir aujourd'hui (ALFRED_SOIR_A_VENIR, posé par
+ * alfred.sh : du lundi au vendredi, hors vacances, avant l'heure du point) et quand Marc n'a pas
+ * écrit dans ce passage. Jamais dans un point, le bilan du soir ou une réponse à Marc, ni pour un
+ * message qui porte une alerte. Sinon le message part tout de suite, en silence : rien ne se perd.
+ */
+const JAMAIS_GARDE = ["la réponse à Marc", "le point du matin", "le point du soir", "le bilan du soir", "la préparation des rendez-vous"];
+export function gardePourLeSoir(name, contenu, { mode = "", soirAVenir = false, marcAEcrit = false } = {}) {
+  if (!soirAVenir || marcAEcrit || JAMAIS_GARDE.includes(mode)) return false;
+  if (!name.endsWith(".txt") || /-(whatsapp|copier|mail|carte|epingle|valider)\.txt$/.test(name)) return false;
+  const texte = String(contenu ?? "");
+  if (/\b(VIGILANCE|URGENT)\b|🔴/.test(texte)) return false;
+  // Un bouton attend un geste de Marc : ce n'est pas du « pour info ».
+  if (/^\s*Bouton\s*:/m.test(texte)) return false;
+  const premiere = extraireSujet(texte).texte.replace(/\*/g, "").trim().split("\n")[0] ?? "";
+  return /^\s*POUR INFO\b/.test(premiere);
+}
+
+/**
+ * Un point du soir reste à venir aujourd'hui (ALFRED_SOIR_A_VENIR, posé par alfred.sh au début du
+ * passage) et son heure (ALFRED_H_SOIR) n'est pas encore passée au moment d'envoyer : un passage qui
+ * finit après le début du point du soir envoie ses POUR INFO au lieu de les garder un jour de plus.
+ */
+export function soirEncoreAVenir(env = process.env, maintenant = new Date()) {
+  return env.ALFRED_SOIR_A_VENIR === "1" && maintenant.getHours() < Number(env.ALFRED_H_SOIR || 24);
+}
+
+/** Marc a vraiment écrit dans ce passage (pas seulement touché « J'ai envoyé » ou « Ne pas répondre »). */
+export function marcAVraimentEcrit(texte) {
+  const entrees = String(texte ?? "").split(/^(?=\[[^\]\n]+\] )/m).map((e) => e.trim()).filter(Boolean);
+  return entrees.some((e) => !TOUCHER_MUET.test(e));
 }
 
 /** Le dossier d'envoi du passage : etat/envoi ou etat/envoi-reponse (rien d'autre, pour ne rien écrire ailleurs). */
@@ -1544,10 +1584,17 @@ export async function envoyerFichiers({ token, chatId, here, dir, names, fil, su
     mkdirSync(dossierLots, { recursive: true });
     writeFileSync(join(dossierLots, `${lot.id}.json`), JSON.stringify(contenuLot(textesLot)));
   };
-  // Passage lancé seulement par « J'ai envoyé » ou « Ne pas répondre » : pas de message à Marc.
+  // Réponse rapide lancée seulement par « J'ai envoyé » ou « Ne pas répondre » : pas de message à
+  // Marc. Un point ou une veille qui a pris ces touchers au passage envoie son travail normalement.
   const recuPassage = /^etat\/recu(-reponse)?\.txt$/.test(process.env.ALFRED_RECU ?? "") ? join(here, process.env.ALFRED_RECU) : null;
-  const muet = !!recuPassage && existsSync(recuPassage) && passageMuet(readFileSync(recuPassage, "utf8"));
+  const recuTexte = recuPassage && existsSync(recuPassage) ? readFileSync(recuPassage, "utf8") : "";
+  const muet = mode === "la réponse à Marc" && passageMuet(recuTexte);
+  // Les trois niveaux : ce qui garde un POUR INFO pour le point du soir (gardePourLeSoir). L'heure est
+  // revue pour chaque fichier : un envoi qui passe l'heure du point n'en garde plus.
+  const niveaux = { mode, marcAEcrit: marcAVraimentEcrit(recuTexte) };
   let n = 0;
+  // Les messages à part déjà envoyés (panne, Gianni) : ils ne comptent pas pour le début du point.
+  let aPart = 0;
   // La dernière carte envoyée (histoire 4) : ses fichiers 07a, 07b… partent en réponse à elle.
   let carte = null;
   for (const name of names) {
@@ -1555,6 +1602,13 @@ export async function envoyerFichiers({ token, chatId, here, dir, names, fil, su
     const sousCarte = citeCarte(name, carte);
     if (muet && retenuEnSilence(name, name.endsWith(".txt") ? readFileSync(chemin, "utf8") : "")) {
       appendFileSync(fil, `\n### ${stamp()} · Alfred\n(réponse retenue : Marc a seulement touché « J'ai envoyé » ou « Ne pas répondre »)\n`);
+      rmSync(chemin, { force: true });
+      continue;
+    }
+    // POUR INFO entre les points : gardé pour le point du soir, sans déranger Marc.
+    if (gardePourLeSoir(name, name.endsWith(".txt") ? readFileSync(chemin, "utf8") : "", { ...niveaux, soirAVenir: soirEncoreAVenir() })) {
+      appendFileSync(join(here, "etat/pour-info.md"), `\n### ${stamp()}\n${readFileSync(chemin, "utf8").trim()}\n`);
+      appendFileSync(fil, `\n### ${stamp()} · Alfred\n(pour info, gardé pour le point du soir)\n`);
       rmSync(chemin, { force: true });
       continue;
     }
@@ -1631,7 +1685,7 @@ export async function envoyerFichiers({ token, chatId, here, dir, names, fil, su
           // Contrat fabriqué ici : son HTML et son PDF ne restent pas dans le dossier d'envoi.
           if (m.temporaire) for (const f of [m.temporaire, m.file]) rmSync(f, { force: true });
         } else {
-          const silence = !doitSonner({ texte: String(m.plain ?? m.text), nom: name, mode, premier: n === 0, sonner });
+          const silence = !doitSonner({ texte: String(m.plain ?? m.text), nom: name, mode, premier: n - aPart === 0, sonner });
           const cite = sousCarte ?? replyTo ?? (cle && sujets[cle]?.id) ?? null;
           const id = await send(token, chatId, m, cite, { silence });
           if (cle && id) sujets[cle] = { id, at: Date.now() };
@@ -1646,10 +1700,17 @@ export async function envoyerFichiers({ token, chatId, here, dir, names, fil, su
         if (!existsSync(marque)) writeFileSync(marque, "");
         replyTo = null;
         n++;
+        if (A_PART.test(name)) aPart++;
       }
     } catch (e) {
       console.error(`${new Date().toISOString()} ${name} : ${e.message}`);
       appendFileSync(fil, `\n### ${stamp()} · Alfred\n(échec de l'envoi de ${name} : ${e.message})\n`);
+      // La marque .echec dit à alfred.sh qu'un message n'est pas parti : le « pour info » du soir est gardé.
+      try {
+        writeFileSync(join(dir, ".echec"), "");
+      } catch {
+        // la marque est un confort : jamais une raison de bloquer l'envoi
+      }
       if (supprimer) {
         try {
           renameSync(chemin, join(dir, `.echec-${name}`));
