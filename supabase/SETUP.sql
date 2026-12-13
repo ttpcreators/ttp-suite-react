@@ -1421,6 +1421,50 @@ end;
 $$;
 grant execute on function public.app_state_set(text, jsonb) to authenticated;
 
+-- app_state_set_si : écrit UNE clé seulement si elle vaut encore, en base, ce que le poste
+-- avait lu (p_avant) ; sinon n'écrit rien et renvoie {"ok": false, "actuel": …}. L'app
+-- réapplique sa modification sur cette version, ou recharge et prévient : plus d'écrasement
+-- entre deux postes (sql/2026-12-13-ecriture-conditionnelle.sql, idée 4 du 13/12).
+create or replace function public.app_state_set_si(p_key text, p_value jsonb, p_avant jsonb)
+returns jsonb
+language plpgsql
+security invoker              -- respecte la RLS module_rows (agence seule écrit)
+set search_path = public
+as $$
+declare
+  v_id     uuid;
+  v_all    jsonb;
+  v_module text := case when public.app_finance_key(p_key) then '__finance_state__' else '__app_state__' end;
+begin
+  if v_module = '__finance_state__' and auth.uid() is not null and not public.is_founder() then
+    raise exception 'réservé aux fondateurs' using errcode = '42501';
+  end if;
+  -- Ligne verrouillée jusqu'à la fin : deux écritures conditionnelles passent l'une après
+  -- l'autre, et la seconde voit la valeur écrite par la première.
+  select id, coalesce(nullif(a, ''), '{}')::jsonb into v_id, v_all
+    from public.module_rows
+   where module = v_module
+   order by created_at desc
+   limit 1
+   for update;
+  if coalesce(v_all -> p_key, 'null'::jsonb) is distinct from coalesce(p_avant, 'null'::jsonb) then
+    return jsonb_build_object('ok', false, 'actuel', coalesce(v_all -> p_key, 'null'::jsonb));
+  end if;
+  if v_id is null then
+    insert into public.module_rows (module, a)
+      values (v_module, jsonb_build_object(p_key, coalesce(p_value, 'null'::jsonb))::text);
+  else
+    -- coalesce : jsonb_set(…, NULL) renverrait NULL et effacerait TOUT le blob (2026-10-15).
+    update public.module_rows
+       set a = jsonb_set(v_all, array[p_key], coalesce(p_value, 'null'::jsonb), true)::text
+     where id = v_id;
+  end if;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+revoke execute on function public.app_state_set_si(text, jsonb, jsonb) from public, anon;
+grant execute on function public.app_state_set_si(text, jsonb, jsonb) to authenticated;
+
 -- Réponses de mails préparées par Claude (sql/2026-10-21-reponses-claude.sql).
 create table if not exists public.mail_reply_drafts (
   id         uuid primary key default gen_random_uuid(),

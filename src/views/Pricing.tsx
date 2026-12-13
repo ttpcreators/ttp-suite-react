@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2, Copy, Users, Sparkles, SlidersHorizontal, RotateCcw, Minus, Search, Check, FileText, Handshake, ChevronDown, PenLine, Send, X, Image as ImageIcon, LayoutGrid } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { useCreators, type CreatorLite } from "@/lib/useCreators";
-import { formatEuro, getAppState, invalidateAppState, parseAmount, saveAppStateKey, useAppState } from "@/lib/appState";
+import { formatEuro, getAppState, invalidateAppState, mergeAppStateDiff, parseAmount, useAppState } from "@/lib/appState";
 import { cn, titleCase } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
 import { Tabs } from "@/components/ui/animated-tabs";
@@ -1092,7 +1092,8 @@ function RatesEditor({ rates, onClose }: { rates: RateOverrides; onClose: () => 
         next = { ...fresh };
         for (const k of touched) if (draft[k]) next[k] = draft[k];
       }
-      const ok = await saveAppStateKey("pricingRates", next);
+      // Seules les entrées changées sont écrites : un autre réglage du barème, changé ailleurs, reste.
+      const ok = await mergeAppStateDiff("pricingRates", fresh, next);
       toast(ok ? (reset ? "Barème par défaut rétabli ✓" : "Barème enregistré pour toute l'équipe ✓") : "Erreur, réessaie");
       if (ok) onClose();
     } catch {

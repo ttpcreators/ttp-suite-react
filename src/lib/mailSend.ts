@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import { saveAppStateKey, type AppState } from "@/lib/appState";
+import { cachedAppStateValue, saveAppStateKeyIf, type AppState } from "@/lib/appState";
 
 /*
  * Envoi de mails depuis l'app (page Mails, composeur, transfert) :
@@ -50,13 +50,18 @@ export function subscribeMailSettings(fn: (v: MailSettings) => void) {
     settingsListeners.delete(fn);
   };
 }
-export async function saveMailSettings(v: MailSettings): Promise<boolean> {
-  const ok = await saveAppStateKey("mailSettings", v);
-  if (ok) {
+/**
+ * Enregistre les réglages des mails, seulement si la base a encore ceux que ce poste
+ * connaît : changés ailleurs entre-temps, rien n'est écrit (« conflit », rechargés, une
+ * ligne prévient).
+ */
+export async function saveMailSettings(v: MailSettings): Promise<"ok" | "conflit" | "erreur"> {
+  const r = await saveAppStateKeyIf("mailSettings", v, cachedAppStateValue("mailSettings"));
+  if (r === "ok") {
     savedLocal = v;
     for (const l of settingsListeners) l(v);
-  }
-  return ok;
+  } else if (r === "conflit") savedLocal = null;
+  return r;
 }
 
 const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c] ?? c);

@@ -4,7 +4,7 @@ import { Copy, Check, Plus, Trash2, FileText, FileDown, Eye, X, Maximize2 } from
 import { cn, titleCase } from "@/lib/utils";
 import { useCreators } from "@/lib/useCreators";
 import { printHtml } from "@/lib/printPdf";
-import { useAppState, saveAppStateKey, listAppStateKey, getAppState, invalidateAppState, parseAmount, type AppState } from "@/lib/appState";
+import { useAppState, mergeAppStateDiff, listAppStateKey, getAppState, invalidateAppState, parseAmount, type AppState } from "@/lib/appState";
 import { TextField } from "@/components/ui/form";
 import { Select, SelectTrigger, SelectContent, SelectItem } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
@@ -402,7 +402,8 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
       invalidateAppState();
       const fresh = ((await getAppState())["contractConfigs"] as ContractConfigs) ?? {};
       const next = fn(fresh);
-      const ok = await saveAppStateKey("contractConfigs", next);
+      // Seuls les créateurs changés sont écrits (un autre poste peut modifier un autre créateur).
+      const ok = await mergeAppStateDiff("contractConfigs", fresh, next);
       if (ok) setLocalCfg(next);
       else toast("Erreur, réessaie");
       return ok;

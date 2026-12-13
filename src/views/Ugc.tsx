@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Pencil, Copy, Trash2 } from "@/components/icons";
-import { useAppState, saveAppStateKey, getAppState, invalidateAppState } from "@/lib/appState";
+import { useAppState, updateAppStateKey } from "@/lib/appState";
 import { useSearch, matchQuery } from "@/lib/search";
 import { AddButton, InlineForm, TextField, SelectField } from "@/components/ui/form";
 import { ActionMenu } from "@/components/ui/action-menu";
@@ -68,16 +68,13 @@ export function Ugc() {
     if (data && !formOpen) setList(data);
   }, [data, formOpen]);
 
-  // Écrit en RELISANT l'état frais juste avant (jamais depuis un `list` local périmé) :
-  // évite l'écrasement d'une écriture concurrente ET le clobber au tout premier chargement.
+  // Écrit sur l'état FRAIS (jamais depuis un `list` local périmé), réappliqué si un autre
+  // poste a écrit entre-temps : ni écrasement concurrent ni clobber au premier chargement.
   const persist = async (mutate: (fresh: Ugc[]) => Ugc[]): Promise<boolean> => {
-    invalidateAppState();
-    const fresh = (((await getAppState()) as Record<string, unknown>).ugcRoster as Ugc[]) ?? [];
-    const next = mutate(fresh);
-    setList(next);
-    const ok = await saveAppStateKey("ugcRoster", next);
-    if (!ok) toast("Erreur, réessaie");
-    return ok;
+    const r = await updateAppStateKey<Ugc[]>("ugcRoster", (cur) => mutate((cur as Ugc[] | undefined) ?? []));
+    if (r.etat === "ok") setList(r.valeur);
+    else if (r.etat === "erreur") toast("Erreur, réessaie");
+    return r.etat === "ok";
   };
 
   const openAdd = () => {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { KeyRound, Copy, Plus, Trash2, Save } from "@/components/icons";
-import { useAppState, saveAppStateKey, invalidateAppState, getAppState, type AppState } from "@/lib/appState";
+import { useAppState, updateAppStateKey, type AppState } from "@/lib/appState";
 import { toast } from "@/components/ui/toast";
 
 /**
@@ -46,19 +46,20 @@ export function CredentialVault() {
     if (saving || list === null) return; // jamais d'écriture tant que la liste n'est pas chargée
     setSaving(true);
     try {
-      // Relit la liste À JOUR, puis n'y applique que mes changements (ajouts, modifs, suppressions).
-      invalidateAppState();
-      const raw = (await getAppState())[CRED_KEY];
-      const fresh: CredEntry[] = Array.isArray(raw) ? (raw as CredEntry[]) : [];
+      // N'applique que mes changements (ajouts, modifs, suppressions) sur la liste À JOUR,
+      // et les réapplique si un autre poste a écrit entre-temps.
       const before = new Map(base.map((r) => [r.id, JSON.stringify(r)]));
       const mine = rows.filter((r) => before.get(r.id) !== JSON.stringify(r)); // nouveaux ou modifiés
       const mineIds = new Set(mine.map((r) => r.id));
-      const merged = [
-        ...mine.filter((r) => !fresh.some((f) => f.id === r.id)), // mes ajouts, en tête
-        ...fresh.filter((f) => !deleted.includes(f.id)).map((f) => (mineIds.has(f.id) ? mine.find((r) => r.id === f.id)! : f)),
-      ];
-      const ok = await saveAppStateKey(CRED_KEY, merged);
-      if (!ok) return toast("Erreur, réessaie");
+      const res = await updateAppStateKey<CredEntry[]>(CRED_KEY, (raw) => {
+        const fresh: CredEntry[] = Array.isArray(raw) ? (raw as CredEntry[]) : [];
+        return [
+          ...mine.filter((r) => !fresh.some((f) => f.id === r.id)), // mes ajouts, en tête
+          ...fresh.filter((f) => !deleted.includes(f.id)).map((f) => (mineIds.has(f.id) ? mine.find((r) => r.id === f.id)! : f)),
+        ];
+      });
+      if (res.etat !== "ok") return res.etat === "erreur" ? toast("Erreur, réessaie") : undefined;
+      const merged = res.valeur;
       setList(merged);
       setBase(merged);
       setDeleted([]);

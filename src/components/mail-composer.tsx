@@ -6,7 +6,7 @@ import { cn, initials, titleCase } from "@/lib/utils";
 import { MailAvatar } from "@/components/mail-avatar";
 import { toast } from "@/components/ui/toast";
 import { Tabs } from "@/components/ui/animated-tabs";
-import { useAppState, saveAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
+import { useAppState, updateAppStateKey, type AppState } from "@/lib/appState";
 import {
   buildHtml, parseEmails, scheduleSend, sendErrorText, sendGmail, type MailBox,
 } from "@/lib/mailSend";
@@ -221,15 +221,16 @@ export function MailComposer({ open, contact, onClose, onSent, defaultBox = "par
     let ok = false;
     let merged: MailTemplate[] = cleaned;
     try {
-      // Relit l'état frais puis fusionne (par id, suppressions explicites) au
-      // lieu d'écraser à l'aveugle avec l'instantané local.
-      invalidateAppState();
-      const freshState = await getAppState();
-      const fresh = readProspectTemplates(freshState);
-      const freshList = Array.isArray(fresh) && fresh.length > 0 ? fresh : DEFAULT_TEMPLATES;
-      merged = mergeTemplateEdits(freshList, baseListRef.current, cleaned);
-      if (merged.length === 0) merged = cleaned;
-      ok = await saveAppStateKey(PROSPECT_TEMPLATES_KEY, merged);
+      // Fusionne (par id, suppressions explicites) sur l'état FRAIS, et refusionne si un autre
+      // poste a écrit entre-temps, au lieu d'écraser à l'aveugle avec l'instantané local.
+      const r = await updateAppStateKey<MailTemplate[]>(PROSPECT_TEMPLATES_KEY, (cur, state) => {
+        const fresh = Array.isArray(cur) ? (cur as MailTemplate[]) : readProspectTemplates(state);
+        const freshList = Array.isArray(fresh) && fresh.length > 0 ? fresh : DEFAULT_TEMPLATES;
+        const m = mergeTemplateEdits(freshList, baseListRef.current, cleaned);
+        return m.length === 0 ? cleaned : m;
+      });
+      ok = r.etat === "ok";
+      if (r.etat === "ok") merged = r.valeur;
     } catch (e) {
       console.warn("[mailTemplates] relecture avant sauvegarde", e);
       ok = false;

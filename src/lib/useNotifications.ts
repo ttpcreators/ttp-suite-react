@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./supabase";
-import { getAppState, invalidateAppState, refreshAppState, saveAppStateKey } from "./appState";
+import { refreshAppState, updateAppStateKey } from "./appState";
 import { useLiveKey } from "./useLive";
 import { BELL_SIGNAL_DELAY_MS, bellReadDue, onBellSignal } from "./bellRefresh";
 import { creatorDeepLink } from "./deepLink";
@@ -393,10 +393,11 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
     dismissQueue = dismissQueue.then(async () => {
       let ok = false;
       try {
-        invalidateAppState();
-        const cur = (((await getAppState())["notifDismissed"] as string[]) ?? []);
-        const merged = [...new Set([...cur, ...ids])].slice(-300); // borne la liste
-        ok = await saveAppStateKey("notifDismissed", merged);
+        // Ajoutés à la liste À JOUR, réappliqué si un autre appareil a écrit entre-temps.
+        const r = await updateAppStateKey<string[]>("notifDismissed", (cur) =>
+          [...new Set([...((cur as string[] | undefined) ?? []), ...ids])].slice(-300), // borne la liste
+        );
+        ok = r.etat === "ok";
       } catch {
         /* relecture impossible (réseau) : signalé ci-dessous */
       }

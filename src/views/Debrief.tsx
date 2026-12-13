@@ -4,9 +4,8 @@ import { Pencil, Share2, Download, LayoutGrid, List, Table2, Trash2, Send, Eye, 
 import { FileCard } from "@/components/ui/file-card-collections";
 import {
   useAppState,
-  saveAppStateKey,
+  updateAppStateKey,
   getAppState,
-  invalidateAppState,
   formatEuro,
   type AppState,
 } from "@/lib/appState";
@@ -521,26 +520,25 @@ export function Debrief() {
     // Relecture FRAÎCHE + fusion par signature (le tableau est partagé entre postes).
     // Le formulaire ne se ferme qu'une fois l'écriture réussie (sinon la saisie reste).
     try {
-      invalidateAppState();
-      // Normalisé comme `list` : sinon la signature d'une entrée legacy ne correspond jamais.
-      const fresh = (((await getAppState())["debriefData"] as Debrief[]) ?? []).map(normDebrief);
-      let next: Debrief[];
-      if (original) {
+      // Appliqué sur l'état FRAIS, et réappliqué si un autre poste a écrit entre-temps.
+      const r = await updateAppStateKey<Debrief[]>("debriefData", (cur) => {
+        // Normalisé comme `list` : sinon la signature d'une entrée legacy ne correspond jamais.
+        const fresh = ((cur as Debrief[] | undefined) ?? []).map(normDebrief);
+        if (!original) return [built, ...fresh];
         const os = debriefSig(original);
         const idx = fresh.findIndex((d) => debriefSig(d) === os);
-        // Disparu (supprimé ou modifié sur un autre poste) : on n'écrase rien, la saisie reste.
-        if (idx < 0) {
-          toast("Ce bilan a été modifié ou supprimé ailleurs : ferme et rouvre-le pour reprendre");
-          return;
-        }
-        next = fresh.map((d, i) => (i === idx ? built : d));
-      } else {
-        next = [built, ...fresh];
-      }
-      if (!(await saveAppStateKey("debriefData", next))) {
-        toast("Erreur, réessaie");
+        // Disparu (supprimé ou modifié sur un autre poste) : on n'écrase rien (undefined).
+        return idx < 0 ? undefined : fresh.map((d, i) => (i === idx ? built : d));
+      });
+      if (r.etat === "annule") {
+        toast("Ce bilan a été modifié ou supprimé ailleurs : ferme et rouvre-le pour reprendre");
         return;
       }
+      if (r.etat !== "ok") {
+        if (r.etat === "erreur") toast("Erreur, réessaie");
+        return;
+      }
+      const next = r.valeur;
       setLocal(next);
       // Bilan d'une collab : elle passe à l'étape « Statistiques à sept jours » si elle n'y est pas encore.
       if (fromCollab) {
@@ -564,12 +562,12 @@ export function Debrief() {
 
   async function remove(d: Debrief) {
     try {
-      invalidateAppState();
-      const fresh = (((await getAppState())["debriefData"] as Debrief[]) ?? []).map(normDebrief);
       const s = debriefSig(d);
-      const next = fresh.filter((x) => debriefSig(x) !== s);
-      if (!(await saveAppStateKey("debriefData", next))) return toast("Erreur, réessaie");
-      setLocal(next);
+      const r = await updateAppStateKey<Debrief[]>("debriefData", (cur) =>
+        ((cur as Debrief[] | undefined) ?? []).map(normDebrief).filter((x) => debriefSig(x) !== s),
+      );
+      if (r.etat !== "ok") return r.etat === "erreur" ? toast("Erreur, réessaie") : undefined;
+      setLocal(r.valeur);
       toast("Supprimé");
     } catch {
       toast("Erreur, réessaie");

@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Copy, Search, Eye, X, LayoutGrid, List as ListIcon, Pencil, Trash2 } from "@/components/icons";
 import { useSearch, matchQuery } from "@/lib/search";
-import { useAppState, saveAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
+import { useAppState, updateAppStateKey, type AppState } from "@/lib/appState";
 import { toast } from "@/components/ui/toast";
 import { AddButton, InlineForm, TextField, SelectField, AutoGrowTextField } from "@/components/ui/form";
 import { ActionMenu } from "@/components/ui/action-menu";
@@ -139,17 +139,13 @@ export function Templates() {
     setShowForm(true);
   };
 
-  // Relecture fraîche du blob avant merge : ne jamais repartir d'un `customList` périmé
-  // (écrasement d'un ajout concurrent) ni d'un état non encore chargé (clobber à froid).
+  // Appliqué sur l'état FRAIS du blob, et réappliqué si un autre poste a écrit entre-temps
+  // (updateAppStateKey) : jamais d'écrasement d'un ajout concurrent ni de clobber à froid.
   async function writeFresh(mutate: (fresh: Template[]) => Template[]): Promise<boolean> {
     try {
-      invalidateAppState();
-      const fresh = withIds(((await getAppState())["customTemplates"] as Template[]) ?? []);
-      const next = mutate(fresh);
-      setLocal(next);
-      const ok = await saveAppStateKey("customTemplates", next);
-      if (!ok) setLocal(null); // retour aux données live
-      return ok;
+      const r = await updateAppStateKey<Template[]>("customTemplates", (cur) => mutate(withIds((cur as Template[] | undefined) ?? [])));
+      setLocal(r.etat === "ok" ? r.valeur : null); // sinon retour aux données live
+      return r.etat === "ok";
     } catch {
       setLocal(null);
       return false;

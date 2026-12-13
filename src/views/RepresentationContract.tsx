@@ -4,7 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { cn, titleCase } from "@/lib/utils";
 import { useCreators } from "@/lib/useCreators";
 import { printHtml } from "@/lib/printPdf";
-import { useAppState, saveAppStateKey, listAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
+import { useAppState, mergeAppStateDiff, listAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { TextField, SelectField, TextAreaField } from "@/components/ui/form";
 import { ConfirmDialog } from "@/components/ui/action-menu";
 import { toast } from "@/components/ui/toast";
@@ -252,7 +252,8 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
       invalidateAppState();
       const fresh = ((await getAppState())["representationConfigs"] as Configs) ?? {};
       const next = fn(fresh);
-      const ok = await saveAppStateKey("representationConfigs", next);
+      // Seuls les créateurs changés sont écrits (un autre poste peut modifier un autre créateur).
+      const ok = await mergeAppStateDiff("representationConfigs", fresh, next);
       if (ok) setLocalCfg(next);
       else toast("Erreur, réessaie");
       return ok;

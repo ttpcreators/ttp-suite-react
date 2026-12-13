@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { fmtDayAny } from "@/lib/dates";
 import { useLiveKey } from "@/lib/useLive";
 import { useRestrictedViews } from "@/lib/restrictedViews";
-import { formatEuro, parseAmount, saveAppStateKey, useAppState } from "@/lib/appState";
+import { formatEuro, parseAmount, saveAppStateKeyIf, useAppState } from "@/lib/appState";
 import { collabChoices, collabLabel, linkGroups, type CollabLite, type LinkData, type LinkTable } from "@/lib/collabLinks";
 import { collabIdReady, getCollabLink, loadCollabsLite, loadLinkData, openCollab, setCollabLink } from "@/lib/collabLinksDb";
 import { requestIntent } from "@/lib/openIntent";
@@ -159,14 +159,18 @@ const SECTIONS: { table: LinkTable; label: string }[] = [
 
 /** Réglage d'équipe : une tâche est créée à chaque étape franchie (blob `collabAutoTasks`, activé par défaut). */
 export function useCollabAutoTasks(): [boolean, (v: boolean) => Promise<void>] {
-  const { data } = useAppState<boolean>((s) => s["collabAutoTasks"] !== false);
+  // Valeur brute (null : jamais réglé, donc activé) : écrite seulement si la base a encore
+  // celle affichée, sinon rechargée (une ligne prévient).
+  const { data } = useAppState<unknown>((s) => s["collabAutoTasks"] ?? null);
   const [local, setLocal] = useState<boolean | null>(null);
-  const on = local ?? data ?? true;
+  const on = local ?? (data !== false);
   const set = async (v: boolean) => {
+    const before = local ?? data;
     setLocal(v);
-    if (!(await saveAppStateKey("collabAutoTasks", v))) {
+    const r = await saveAppStateKeyIf("collabAutoTasks", v, before);
+    if (r !== "ok") {
       setLocal(null);
-      toast("Réglage non enregistré, réessaie");
+      if (r === "erreur") toast("Réglage non enregistré, réessaie");
     }
   };
   return [on, set];

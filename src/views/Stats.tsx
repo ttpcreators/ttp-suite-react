@@ -6,7 +6,7 @@ import { Users, TrendingUp, TrendingDown, Receipt, Wallet, Clock, FileText, Cont
 
 const GlassStatChart = lazy(lazyImport(() => import("@/components/ui/glass-stat-chart")));
 import { supabase } from "@/lib/supabase";
-import { parseAmount, formatEuro, useAppState, saveAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
+import { parseAmount, formatEuro, useAppState, mergeAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { titleCase, cn } from "@/lib/utils";
 import { invMonthKey, monthsBetween, momDelta, monthLabel, fmtCompact } from "@/lib/timeSeries";
 import { useLiveKey } from "@/lib/useLive";
@@ -294,7 +294,8 @@ export function Stats() {
       invalidateAppState();
       const fresh = ((await getAppState())["statsSnapshots"] as Record<string, Snap>) ?? {};
       if (JSON.stringify(fresh[ym]) === JSON.stringify(cur)) return; // déjà à jour ce mois
-      await saveAppStateKey("statsSnapshots", { ...fresh, [ym]: cur });
+      // Ce mois seulement : les autres mois, écrits par un autre poste, restent.
+      await mergeAppStateKey("statsSnapshots", { [ym]: cur });
     })();
   }, [data, cumFollowers]);
 
