@@ -23,14 +23,14 @@ revenus », 94 à 100, sont écartées). Partage du travail :
 
 Validées par Marc le 13 décembre 2026 (« go fais tout »). Une session les fait lot par lot, une
 PR par lot ; ce tableau dit où en est chaque idée pour qu'une autre session reprenne de là.
-Légende : ✅ en ligne · 🟡 code fusionné, déploiement ou SQL en attente du « oui » de Marc ·
+Légende : ✅ en ligne · 🟡 fait, en attente du « oui » de Marc (fusion, déploiement ou SQL) ·
 ⏳ à faire · ⏸️ mis de côté avec l'accord de Marc.
 
 | # | Idée | Lot | État |
 |---|---|---|---|
-| 1 | Chargement par page (seulement la page ouverte), mesures avant et après | 2 | ⏳ |
+| 1 | Chargement par page : les pages l'étaient déjà ; en plus, textes anglais, écran de connexion et retour Instagram chargés seulement quand il le faut (démarrage 1 336 → 1 224 Ko, 389 → 352 Ko compressés) | 2 | 🟡 |
 | 2 | Découper le gros bloc de données de l'agence (`__app_state__`) en clés ou tables par sujet | 7 | ⏳ plan à valider par Marc |
-| 3 | Affichage immédiat des dernières données connues, mise à jour en fond | 2 | ⏳ |
+| 3 | Affichage immédiat : la copie sur l'appareil (Accueil, To-do, Planning, Collabs, Mails) s'étend aux Créateurs (sans leur chiffre d'affaires), au Pipeline et aux Briefs | 2 | 🟡 |
 | 4 | Plus d'écrasement entre Marc et Gianni (écritures par élément ou contrôle de version) | 7 | ⏳ plan à valider par Marc |
 | 5 | Alerte quand une page plante : journal `error_log` et alerte Telegram avec le rôle existaient (1er déc.) ; ajouté : le nom de la page (liste fermée) | 1 | 🟡 |
 | 6 | Contrôle chaque matin (app, Alfred, Telegram, Instagram, Gmail), message seulement en cas de panne : fonction `controle-matin`, carte de Diagnostic | 1 | 🟡 |
@@ -51,7 +51,11 @@ Légende : ✅ en ligne · 🟡 code fusionné, déploiement ou SQL en attente d
 
 Suivi des lots :
 
-- **Lot 1** (idées 5, 6, 7) : PR à venir. Après la fusion : déployer `controle-matin` et
+- **Lot 1** (idées 5, 6, 7) : PR 477, contrôles verts. Après la fusion : déployer `controle-matin` et
   `sauvegarde-semaine`, puis le SQL `supabase/sql/2026-12-13-controle-matin-sauvegarde-semaine.sql`
   (voir le tableau d'état `supabase/sql/README.md`). Le circuit des bugs n'a jamais été essayé
   de bout en bout (journal vide depuis le 1er octobre) : « Tester l'alerte » dans Diagnostic.
+- **Lot 2** (idées 1, 3) : PR 478. Rien à déployer, pas de SQL. Le temps d'ouverture sur
+  téléphone se mesure dans l'app en ligne, compte connecté, avant et après la fusion. Le plus
+  gros reste le bloc de données de l'agence, téléchargé en entier à chaque ouverture (deux clés
+  en font l'essentiel) : c'est le lot 7 qui l'allégera.
