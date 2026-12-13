@@ -29,9 +29,9 @@ Légende : ✅ en ligne · 🟡 fait, en attente du « oui » de Marc (fusion, d
 | # | Idée | Lot | État |
 |---|---|---|---|
 | 1 | Chargement par page : les pages l'étaient déjà ; en plus, textes anglais, écran de connexion et retour Instagram chargés seulement quand il le faut (démarrage 1 336 → 1 224 Ko, 389 → 352 Ko compressés) | 2 | ✅ |
-| 2 | Découper le gros bloc de données de l'agence (`__app_state__`) en clés ou tables par sujet | 7 | ⏳ plan à valider par Marc |
+| 2 | Le gros bloc de l'agence découpé : historique de « Trouver des contacts », suivi du Scouting, dossiers des Messages, historique du Diagnostic et coffre des e-mails créateurs (réservé aux fondateurs) vont chacun dans leur propre ligne, lue seulement par leur page | 7 | 🟡 PR 490 ; déploiement de 3 fonctions puis SQL sur le « oui » de Marc ; nettoyage du bloc une semaine après |
 | 3 | Affichage immédiat : la copie sur l'appareil (Accueil, To-do, Planning, Collabs, Mails) s'étend aux Créateurs (sans leur chiffre d'affaires), au Pipeline et aux Briefs | 2 | ✅ |
-| 4 | Plus d'écrasement entre Marc et Gianni (écritures par élément ou contrôle de version) | 7 | ⏳ plan à valider par Marc |
+| 4 | Plus d'écrasement entre Marc et Gianni : listes et réglages écrits par élément ou sous condition ; si l'autre a écrit entre-temps, l'app réapplique la modification, ou recharge et prévient | 7 | 🟡 PR 489 en ligne ; SQL `app_state_set_si` sur le « oui » de Marc (d'ici là, l'app écrit comme avant) |
 | 5 | Alerte quand une page plante : journal `error_log` et alerte Telegram avec le rôle existaient (1er déc.) ; ajouté : le nom de la page (liste fermée) | 1 | ✅ |
 | 6 | Contrôle chaque matin (app, Alfred, Telegram, Instagram, Gmail), message seulement en cas de panne : fonction `controle-matin`, carte de Diagnostic | 1 | ✅ |
 | 7 | Sauvegarde lisible chaque semaine : fichier Excel (créateurs, collabs, factures) dans Google Drive, fonction `sauvegarde-semaine`, « Télécharger » dans Paramètres | 1 | ✅ |
@@ -98,3 +98,17 @@ Suivi des lots :
   essayer : couper un passage dans « Ses règles », puis `etat/reglages.json` de l'iMac a
   `"regles"`. Pas encore : la raison d'un écart fait sur Telegram (Modifier) dans « Écarté et pourquoi »
   (l'app dit « Écartée par Marc ou Gianni »).
+- **Lot 7** (idées 2 et 4) : PR 489 (idée 4) en ligne et PR 490 (idée 2).
+  - Idée 4 : les 32 écritures « clé entière » de l'app ne remplacent plus une liste ou un
+    réglage à l'aveugle (`updateAppStateKey`, `saveAppStateKeyIf`, écritures par entrée).
+    La fonction SQL `app_state_set_si` arrive avec `2026-12-13-ecriture-conditionnelle.sql`.
+  - Idée 2 : cinq clés sortent du bloc commun, chacune dans sa ligne
+    (`__app_state__:<clé>`). La ligne fait foi dès qu'elle existe ; avant, l'app et le
+    serveur lisent le bloc.
+  - Ordre de mise en prod, chaque étape sur le « oui » de Marc :
+    1. le SQL de l'idée 4 ;
+    2. le déploiement de `ttp-mcp`, `ig-sourcing` et `monthly-backup` ;
+    3. les sauvegardes, puis `2026-12-13-blob-decoupe.sql` (copie, rien n'est effacé, retour
+       arrière écrit) ;
+    4. une semaine après, `2026-12-20-blob-decoupe-nettoyage.sql`.
+  - `engagementHistory` et `trashBin` restent dans le bloc pour l'instant.
