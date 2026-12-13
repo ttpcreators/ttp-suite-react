@@ -2,7 +2,7 @@ import { useRef, useState, type ChangeEvent } from "react";
 import { Spin } from "@/components/ui/loader";
 import { Camera } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
-import { useAppState, saveAppStateKey, type AppState } from "@/lib/appState";
+import { useAppState, saveAppStateKeyIf, cachedAppStateValue, type AppState } from "@/lib/appState";
 import { useMyName } from "@/lib/useMyName";
 import { toast } from "@/components/ui/toast";
 import { downscaleImage } from "@/components/ui/image-field";
@@ -86,9 +86,11 @@ export function AgencyAvatar({
     const { data } = supabase.storage.from("avatars").getPublicUrl(path);
     setBroken(false);
     setLocalUrl(data.publicUrl);
-    const ok = await saveAppStateKey(key, data.publicUrl);
+    // Refusée si la photo a changé ailleurs entre-temps (rechargée, et une ligne prévient).
+    const r = await saveAppStateKeyIf(key, data.publicUrl, cachedAppStateValue(key));
     setBusy(false);
-    toast(ok ? "Photo de profil mise à jour ✓" : "Photo envoyée mais non enregistrée");
+    if (r === "conflit") setLocalUrl(null); // la photo à jour s'affiche
+    else toast(r === "ok" ? "Photo de profil mise à jour ✓" : "Photo envoyée mais non enregistrée");
   };
 
   return (

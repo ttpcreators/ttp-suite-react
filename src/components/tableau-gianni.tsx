@@ -9,7 +9,7 @@
 // Rendu par MondayBoard, qui lit le carnet de contacts une seule fois pour les deux tableaux.
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { formatEuro, saveAppStateKey, useAppState, type AppState } from "@/lib/appState";
+import { cachedAppStateValue, formatEuro, saveAppStateKeyIf, useAppState, type AppState } from "@/lib/appState";
 import { resultatsMois, type Apporteur, type CollabSigne } from "@/lib/apporteurs";
 import { cachetAmount } from "@/lib/collabLinks";
 import { useLiveKey } from "@/lib/useLive";
@@ -77,10 +77,12 @@ export function TableauGianni({ acquisition }: { acquisition: Semaine["gianni"] 
       toast("Taux invalide : un nombre entre 0 et 100.");
       return;
     }
-    if (await saveAppStateKey("gianniCommission", n)) {
+    // Refusé si le taux a changé ailleurs entre-temps (rechargé, et une ligne prévient).
+    const r = await saveAppStateKeyIf("gianniCommission", n, cachedAppStateValue("gianniCommission"));
+    if (r === "ok") {
       setSaisie(null);
       toast("Taux enregistré ✓");
-    } else toast("Taux non enregistré, réessaie.");
+    } else if (r === "erreur") toast("Taux non enregistré, réessaie.");
   }
 
   return (

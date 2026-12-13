@@ -2,7 +2,7 @@ import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Pencil, LayoutGrid, List, Table2 } from "@/components/icons";
 import { Progress } from "@/components/ui/progress";
-import { useAppState, saveAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
+import { useAppState, updateAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { AddButton, InlineForm, TextField, DeleteButton } from "@/components/ui/form";
 import { ConfirmDialog } from "@/components/ui/action-menu";
@@ -136,28 +136,26 @@ export function Checklist() {
     if (data) setLists(data);
   }, [data]);
 
-  // Écritures relues sur l'état FRAIS du blob juste avant de fusionner, pour ne pas
-  // écraser une checklist (ou une coche) faite en parallèle par l'autre compte agence.
+  // Écritures appliquées sur l'état FRAIS du blob, et réappliquées si l'autre compte agence
+  // a écrit entre-temps (updateAppStateKey) : sa checklist ou sa coche n'est pas effacée.
   // Sérialisées : deux clics rapides ne lisent pas le même état.
   const chainRef = useRef<Promise<unknown>>(Promise.resolve());
   const persistFresh = (mutate: (fresh: Checklist[]) => Checklist[]): Promise<boolean> => {
     const run = chainRef.current.then(async () => {
-      let fresh: Checklist[];
+      const r = await updateAppStateKey<Checklist[]>("checklists", (cur) => mutate((cur as Checklist[] | undefined) ?? DEFAULT_CHECKLISTS));
+      if (r.etat === "ok") {
+        setLists(r.valeur);
+        return true;
+      }
+      if (r.etat === "erreur") toast("Erreur, réessaie");
+      // Retour à l'état de la base (une coche optimiste est annulée).
       try {
         invalidateAppState();
-        fresh = ((await getAppState())["checklists"] as Checklist[]) ?? DEFAULT_CHECKLISTS;
+        setLists(((await getAppState())["checklists"] as Checklist[]) ?? DEFAULT_CHECKLISTS);
       } catch {
-        toast("Erreur de lecture, réessaie");
-        return false;
+        /* hors ligne : l'écran se recale au prochain rafraîchissement */
       }
-      const next = mutate(fresh);
-      setLists(next);
-      const ok = await saveAppStateKey("checklists", next);
-      if (!ok) {
-        setLists(fresh); // rollback sur l'état serveur
-        toast("Erreur, réessaie");
-      }
-      return ok;
+      return false;
     });
     chainRef.current = run.catch(() => {});
     return run;

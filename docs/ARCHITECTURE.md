@@ -109,10 +109,19 @@ l'emportant. Nouvelle clé d'argent : l'ajouter à `app_finance_key()` (SQL) et 
 
 Accès via [`src/lib/appState.ts`](../src/lib/appState.ts) :
 - `useAppState(select)` : lit une tranche (mémoïsé, re-sync au tick `useLive`).
-- `saveAppStateKey(key, value)` : **read-modify-write** ; renvoie un booléen.
-- **Règle d'or** : avant d'écrire, relire **frais** (`invalidateAppState()` +
-  `getAppState()`), fusionner, puis `saveAppStateKey`, et **vérifier le booléen**.
-  Sinon deux onglets/postes agence s'écrasent mutuellement.
+- **Règle d'or** (idée 4 du 13/12) : une écriture ne remplace jamais à l'aveugle ce
+  qu'un autre poste vient d'écrire.
+  - `updateAppStateKey(key, mutate)` : relecture fraîche, `mutate`, écriture
+    conditionnelle (`app_state_set_si`) ; si la clé a changé entre-temps, `mutate` est
+    réappliquée sur la nouvelle version (3 fois au plus). Pour les listes et les réglages
+    changés par petites touches.
+  - `mergeAppStateKey` / `mergeAppStateDiff` (objet) et `listAppStateKey` (liste d'objets à
+    `id`) : seules les entrées touchées sont écrites, en base et sous verrou.
+  - `saveAppStateKeyIf(key, value, avant)` : réglage remplacé d'un bloc ; refusé si la base
+    n'a plus `avant`, l'app recharge et prévient en une ligne.
+  - `saveAppStateKey(key, value)` remplace la clé sans regarder : réservé à `appState.ts`
+    (repli quand une fonction SQL manque).
+  - Toujours vérifier le résultat renvoyé.
 
 ## Frontière créateur ↔ agence
 

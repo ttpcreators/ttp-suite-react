@@ -8,7 +8,7 @@
  * Réservé à l'agence FONDATEUR (les checks lisent des données finance/RLS).
  */
 import { supabase } from "@/lib/supabase";
-import { saveAppStateKey, getAppState, invalidateAppState } from "@/lib/appState";
+import { getAppState, updateAppStateKey } from "@/lib/appState";
 
 const SUPABASE_URL = "https://zizvggziggswhrbuyhuo.supabase.co";
 
@@ -139,9 +139,7 @@ export async function runDiagnostics(): Promise<DiagSnapshot> {
   const overall = checks.reduce((acc, c) => worst(acc, c.status), "ok" as DiagStatus);
   const snap: DiagSnapshot = { ts: Date.now(), overall, checks };
   try {
-    invalidateAppState();
-    const hist = ((await getAppState())["diagnosticHistory"] as DiagSnapshot[]) ?? [];
-    await saveAppStateKey("diagnosticHistory", [snap, ...hist].slice(0, 60));
+    await updateAppStateKey<DiagSnapshot[]>("diagnosticHistory", (cur) => [snap, ...((cur as DiagSnapshot[] | undefined) ?? [])].slice(0, 60));
   } catch {
     /* l'enregistrement de l'historique est best-effort */
   }

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { useLive } from "./useLive";
+import { refreshNow, useLive } from "./useLive";
 import { supabase } from "./supabase";
 import { signalBellKey } from "./bellRefresh";
+import { toast } from "@/components/ui/toast";
+import { diffObjet, ecrireSurDernier, type Issue, type ReponseSi } from "./ecritureConditionnelle";
 
 /**
  * Toute la donnée "modules" de l'app (factures, to-do, briefs, prospects,
@@ -171,6 +173,17 @@ export async function mergeAppStateKey(key: string, set: Record<string, unknown>
 }
 
 /**
+ * Écrit seulement les entrées d'un objet { id: valeur } qui changent entre `before` (la
+ * valeur relue) et `next` (mergeAppStateKey) : l'entrée d'un autre créateur ou d'un autre
+ * réglage, changée ailleurs au même moment, n'est pas effacée. Rien à écrire : true.
+ */
+export async function mergeAppStateDiff(key: string, before: unknown, next: Record<string, unknown>): Promise<boolean> {
+  const { set, remove } = diffObjet(before, next);
+  if (!Object.keys(set).length && !remove.length) return true;
+  return mergeAppStateKey(key, set, remove);
+}
+
+/**
  * Écriture PARTIELLE d'une clé-liste d'objets ayant un `id` (historiques) : `upsert`
  * remplace sur place ou ajoute (en tête si `prepend`), `remove` retire par id.
  * Même garantie que mergeAppStateKey (fonction app_state_list).
@@ -200,6 +213,101 @@ export async function listAppStateKey(key: string, upsert: { id: string }[], rem
   invalidateAppState();
   const fresh = (await getAppState())[key];
   return saveAppStateKey(key, apply(Array.isArray(fresh) ? (fresh as { id: string }[]) : []));
+}
+
+// Fonction SQL app_state_set_si absente (SQL du 13/12 pas encore appliqué) : on ne la
+// redemande plus de la session et on écrit comme avant, la clé entière.
+let _siAbsente = false;
+
+/** Écriture conditionnelle : seulement si la clé vaut encore `before` en base. */
+async function setSi(key: string, value: unknown, before: unknown): Promise<ReponseSi> {
+  if (!_siAbsente) {
+    _writeGen++;
+    const { data, error } = await supabase.rpc("app_state_set_si", { p_key: key, p_value: value, p_avant: before ?? null });
+    _writeGen++;
+    if (!error) {
+      const r = data as { ok?: boolean; actuel?: unknown } | null;
+      if (r?.ok) {
+        if (_cache) _cache = { ..._cache, [key]: value } as AppState;
+        signalBellKey(key);
+        return { ok: true };
+      }
+      // Refus : la base a une autre version. Le cache prend la valeur à jour.
+      const actuel = r?.actuel ?? null;
+      if (_cache) {
+        const c: AppState = { ..._cache };
+        if (actuel === null) delete c[key];
+        else c[key] = actuel;
+        _cache = c;
+      }
+      return { ok: false, actuel };
+    }
+    if (!isMissingFunction(error)) {
+      console.warn("[blob] app_state_set_si", key, error.message);
+      return { erreur: true };
+    }
+    console.warn("[blob] app_state_set_si absente : écriture de la clé entière", key);
+    _siAbsente = true;
+  }
+  return (await saveAppStateKey(key, value)) ? { ok: true } : { erreur: true };
+}
+
+/** Un autre poste a écrit entre-temps : on recharge les pages et on prévient en une ligne. */
+function prevenirConflit() {
+  toast("Quelqu'un l'a changé entre-temps : c'est rechargé, refais ta modification.");
+  refreshNow();
+}
+
+/**
+ * Remplace un réglage d'un bloc (formulaire, interrupteur, ordre) SEULEMENT si la base a
+ * encore la valeur que la page montrait (`before`, la valeur brute, undefined si absente).
+ * Sinon rien n'est écrit : la valeur à jour est rechargée et une ligne prévient.
+ * Avant le SQL du 13/12 (fonction absente) : écriture de la clé entière, comme avant.
+ */
+export async function saveAppStateKeyIf(key: string, value: unknown, before: unknown): Promise<"ok" | "conflit" | "erreur"> {
+  let r: ReponseSi;
+  try {
+    r = await setSi(key, value, before);
+  } catch {
+    return "erreur";
+  }
+  if ("erreur" in r) return "erreur";
+  if (r.ok) return "ok";
+  prevenirConflit();
+  return "conflit";
+}
+
+/**
+ * Modifie une clé à partir de sa valeur À JOUR sans effacer un autre poste (listes,
+ * réglages changés par petites touches) : relecture fraîche, `mutate`, écriture
+ * conditionnelle ; si un autre poste a écrit entre-temps, `mutate` est réappliquée sur sa
+ * version (3 fois au plus, voir `ecritureConditionnelle.ts`). `mutate` reçoit la valeur
+ * (undefined si absente) et rend la nouvelle, ou undefined pour ne rien écrire ; elle peut
+ * être appelée plusieurs fois et ne doit rien faire d'autre que calculer.
+ */
+export async function updateAppStateKey<T>(key: string, mutate: (cur: unknown, state: AppState) => T | undefined): Promise<Issue<T>> {
+  // Blob relu en entier au premier essai : `mutate` y trouve aussi une ancienne clé de repli.
+  let state: AppState = {};
+  const issue = await ecrireSurDernier<T>(
+    async () => {
+      invalidateAppState();
+      state = await getAppState();
+      return state[key];
+    },
+    (valeur, avant) => setSi(key, valeur, avant),
+    (cur) => mutate(cur, state),
+  );
+  if (issue.etat === "conflit") prevenirConflit();
+  return issue;
+}
+
+/**
+ * Valeur brute d'une clé telle que ce poste la connaît (dernière lecture, ou sa propre
+ * dernière écriture), sans relire : le `before` de `saveAppStateKeyIf` pour un réglage
+ * qu'on remplace sans partir de l'ancienne valeur (taux, clé, photo).
+ */
+export function cachedAppStateValue(key: string): unknown {
+  return (_cache ?? _lastParsed)?.[key];
 }
 
 /** Fonction Postgres absente : 42883 (Postgres) ou PGRST202 (cache PostgREST). */

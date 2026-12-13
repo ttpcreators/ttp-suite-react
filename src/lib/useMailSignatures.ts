@@ -2,7 +2,7 @@ import { useState } from "react";
 import { safeImgSrc } from "./safeUrl";
 import { supabase } from "./supabase";
 import { myDisplayName } from "./team";
-import { useAppState, saveAppStateKey, getAppState, invalidateAppState, type AppState } from "./appState";
+import { useAppState, updateAppStateKey, type AppState } from "./appState";
 import { toast } from "@/components/ui/toast";
 
 /**
@@ -115,11 +115,6 @@ function normalize(v: unknown): SigState {
   const list = s.list.map((x) => ({ ...x, kind: x.kind ?? "image" })) as MailSignature[]; // rétro-compat
   return { list, defaultId: s.defaultId ?? "" };
 }
-async function readFresh(): Promise<SigState> {
-  invalidateAppState();
-  return normalize((await getAppState())[KEY]);
-}
-
 /** Upload une image dans le bucket documents → { url signée, path }. */
 async function uploadImage(file: File): Promise<{ url: string; path: string } | null> {
   if (!/^image\/(png|jpe?g|webp|gif)$/i.test(file.type)) {
@@ -154,10 +149,11 @@ export function useMailSignatures() {
   const [busy, setBusy] = useState(false);
   const state = override ?? data ?? EMPTY;
 
-  const commit = async (next: SigState): Promise<boolean> => {
-    const ok = await saveAppStateKey(KEY, next);
-    if (ok) setOverride(next);
-    return ok;
+  // Appliqué sur la version À JOUR, et réappliqué si un autre poste a écrit entre-temps.
+  const change = async (f: (cur: SigState) => SigState): Promise<boolean> => {
+    const r = await updateAppStateKey<SigState>(KEY, (raw) => f(normalize(raw)));
+    if (r.etat === "ok") setOverride(r.valeur);
+    return r.etat === "ok";
   };
 
   const addImage = async (file: File): Promise<MailSignature | null> => {
@@ -167,9 +163,7 @@ export function useMailSignatures() {
       const up = await uploadImage(file);
       if (!up) return null;
       const sig: MailSignature = { id: uid(), name: file.name.replace(/\.[^.]+$/, "") || "Signature", kind: "image", path: up.path, url: up.url };
-      const cur = await readFresh();
-      const next: SigState = { list: [sig, ...cur.list], defaultId: cur.defaultId || sig.id };
-      if (!(await commit(next))) {
+      if (!(await change((cur) => ({ list: [sig, ...cur.list], defaultId: cur.defaultId || sig.id })))) {
         await supabase.storage.from("documents").remove([up.path]).catch(() => {});
         toast("Signature non enregistrée, réessaie");
         return null;
@@ -193,13 +187,13 @@ export function useMailSignatures() {
   };
 
   const saveHtml = async (fields: SigFields, id?: string): Promise<MailSignature | null> => {
-    const cur = await readFresh();
     const sigId = id ?? uid();
     const sig: MailSignature = { id: sigId, name: fields.name || "Signature", kind: "html", fields };
-    const exists = cur.list.some((s) => s.id === sigId);
-    const list = exists ? cur.list.map((s) => (s.id === sigId ? sig : s)) : [sig, ...cur.list];
-    const next: SigState = { list, defaultId: cur.defaultId || sigId };
-    if (!(await commit(next))) {
+    const ok = await change((cur) => {
+      const exists = cur.list.some((s) => s.id === sigId);
+      return { list: exists ? cur.list.map((s) => (s.id === sigId ? sig : s)) : [sig, ...cur.list], defaultId: cur.defaultId || sigId };
+    });
+    if (!ok) {
       toast("Signature non enregistrée, réessaie");
       return null;
     }
@@ -208,11 +202,11 @@ export function useMailSignatures() {
   };
 
   const remove = async (id: string): Promise<void> => {
-    const cur = await readFresh();
-    const sig = cur.list.find((s) => s.id === id);
-    const list = cur.list.filter((s) => s.id !== id);
-    const defaultId = cur.defaultId === id ? (list[0]?.id ?? "") : cur.defaultId;
-    const ok = await commit({ list, defaultId });
+    const sig = state.list.find((s) => s.id === id); // celle affichée : son fichier sera retiré
+    const ok = await change((cur) => {
+      const list = cur.list.filter((s) => s.id !== id);
+      return { list, defaultId: cur.defaultId === id ? (list[0]?.id ?? "") : cur.defaultId };
+    });
     if (ok && sig) {
       const p = sig.kind === "html" ? sig.fields?.photoPath : sig.path;
       if (p) await supabase.storage.from("documents").remove([p]).catch(() => {});
@@ -221,8 +215,7 @@ export function useMailSignatures() {
   };
 
   const setDefault = async (id: string): Promise<void> => {
-    const cur = await readFresh();
-    const ok = await commit({ ...cur, defaultId: id });
+    const ok = await change((cur) => ({ ...cur, defaultId: id }));
     toast(ok ? "Signature par défaut ✓" : "Erreur, réessaie");
   };
 

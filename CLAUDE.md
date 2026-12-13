@@ -248,12 +248,18 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
 - **Réglages partagés de l'agence** : le blob `module_rows` ligne `__app_state__`, via
   `src/lib/appState.ts`.
   - Lecture : `useAppState(select)`.
-  - Avant d'écrire à partir de ce qu'on a lu : relire frais (`invalidateAppState()` puis
-    `getAppState()`).
-  - Écrire une clé entière : `saveAppStateKey` (fonction SQL `app_state_set`).
-  - Ne toucher que ses entrées : `mergeAppStateKey` pour un objet (`app_state_merge`),
-    `listAppStateKey` pour une liste d'objets à `id` (`app_state_list`).
-  - Toujours vérifier le booléen renvoyé.
+  - Jamais d'écrasement entre deux postes (idée 4 du 13/12) : une page n'appelle plus
+    `saveAppStateKey`, qui remplace la clé sans regarder.
+  - Modifier à partir de la valeur actuelle (ajouter, cocher, retirer) :
+    `updateAppStateKey(clé, mutate)` relit frais, écrit sous condition (fonction SQL
+    `app_state_set_si`) et réapplique `mutate` si un autre poste a écrit entre-temps.
+  - Ne toucher que ses entrées : `mergeAppStateKey` pour un objet (`app_state_merge` ;
+    `mergeAppStateDiff` pour un objet recalculé), `listAppStateKey` pour une liste d'objets à
+    `id` (`app_state_list`).
+  - Remplacer un réglage d'un bloc (formulaire, interrupteur) : `saveAppStateKeyIf(clé,
+    valeur, avant)`, `avant` étant la valeur brute affichée (ou `cachedAppStateValue`) ; si
+    elle a changé, rien n'est écrit, l'app recharge et prévient en une ligne.
+  - Toujours vérifier le résultat renvoyé.
   - Le blob est réservé à l'agence (RLS). L'argent (lignes des factures, banques,
     versements, commissions) vit dans la ligne `__finance_state__`, réservée aux
     fondateurs : lue et écrite automatiquement par les mêmes fonctions (voir

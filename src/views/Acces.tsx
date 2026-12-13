@@ -8,7 +8,7 @@ import { useNavSub, useSetNavSub } from "@/lib/navSub";
 import { CredentialVault } from "@/views/CredentialVault";
 import { useSearch, matchQuery } from "@/lib/search";
 import { useCreators } from "@/lib/useCreators";
-import { useAppState, saveAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
+import { useAppState, updateAppStateKey, type AppState } from "@/lib/appState";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { AddButton, InlineForm, TextField, SelectField } from "@/components/ui/form";
 import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
@@ -383,15 +383,16 @@ export function Acces() {
     }
   };
 
-  // Ajoute la fiche à la liste (blob agence, relu FRAIS avant fusion).
+  // Ajoute la fiche à la liste (blob agence, relu FRAIS ; réappliqué si un autre poste
+  // a écrit entre-temps).
   const saveEntry = async (entry: AccessAccount): Promise<boolean> => {
     let ok = false;
     try {
-      invalidateAppState();
-      const fresh = ((await getAppState())["accessAccounts"] as AccessAccount[]) ?? [];
-      const next = stripPwd([entry, ...fresh.filter((a) => a.email.toLowerCase() !== entry.email)]);
-      ok = await saveAppStateKey("accessAccounts", next);
-      if (ok) setLocal(next);
+      const r = await updateAppStateKey<AccessAccount[]>("accessAccounts", (cur) =>
+        stripPwd([entry, ...((cur as AccessAccount[] | undefined) ?? []).filter((a) => a.email.toLowerCase() !== entry.email)]),
+      );
+      ok = r.etat === "ok";
+      if (r.etat === "ok") setLocal(r.valeur);
     } catch {
       ok = false;
     }
@@ -418,11 +419,11 @@ export function Acces() {
   const removeAccount = async (a: AccessAccount) => {
     let ok = false;
     try {
-      invalidateAppState();
-      const fresh = ((await getAppState())["accessAccounts"] as AccessAccount[]) ?? [];
-      const next = stripPwd(fresh.filter((x) => x.email.toLowerCase() !== a.email.toLowerCase()));
-      ok = await saveAppStateKey("accessAccounts", next);
-      if (ok) setLocal(next);
+      const r = await updateAppStateKey<AccessAccount[]>("accessAccounts", (cur) =>
+        stripPwd(((cur as AccessAccount[] | undefined) ?? []).filter((x) => x.email.toLowerCase() !== a.email.toLowerCase())),
+      );
+      ok = r.etat === "ok";
+      if (r.etat === "ok") setLocal(r.valeur);
     } catch {
       ok = false;
     }

@@ -7,7 +7,7 @@ import { dbTrash } from "@/lib/trash";
 import { notifyCreator } from "@/lib/push";
 import { ConfirmDialog } from "@/components/ui/action-menu";
 import { useCreators } from "@/lib/useCreators";
-import { useAppState, saveAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
+import { useAppState, updateAppStateKey, type AppState } from "@/lib/appState";
 import { titleCase } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
 import { openLater, viewableUrl } from "@/lib/openLater";
@@ -148,24 +148,20 @@ function MediakitFiles() {
       });
   }, []);
 
-  // Upsert/suppression d'un template sur l'état FRAIS (préserve les templates
-  // créés/modifiés depuis un autre poste — pas de merge jeté).
-  const readFreshTemplates = async (): Promise<MailTemplate[]> => {
-    invalidateAppState();
-    const fresh = readMediakitTemplates<MailTemplate>(await getAppState()) ?? [];
-    return fresh.length ? fresh : DEFAULT_TEMPLATES;
-  };
-  const saveTemplates = async (next: MailTemplate[]): Promise<boolean> => {
-    const ok = await saveAppStateKey(MEDIAKIT_TEMPLATES_KEY, next);
-    if (!ok) toast("Modèle non enregistré, réessaie");
-    else setTplOverride({ from: tplData, list: next });
-    return ok;
+  // Upsert/suppression d'un template sur l'état FRAIS, réappliqué si un autre poste a
+  // écrit entre-temps (préserve ses templates créés ou modifiés).
+  const writeTemplates = async (change: (base: MailTemplate[]) => MailTemplate[]): Promise<boolean> => {
+    const r = await updateAppStateKey<MailTemplate[]>(MEDIAKIT_TEMPLATES_KEY, (cur, state) => {
+      const fresh = (Array.isArray(cur) ? (cur as MailTemplate[]) : readMediakitTemplates<MailTemplate>(state)) ?? [];
+      return change(fresh.length ? fresh : DEFAULT_TEMPLATES);
+    });
+    if (r.etat === "ok") setTplOverride({ from: tplData, list: r.valeur });
+    else if (r.etat === "erreur") toast("Modèle non enregistré, réessaie");
+    return r.etat === "ok";
   };
   const upsertTemplate = async (tpl: MailTemplate): Promise<boolean> => {
     try {
-      const base = await readFreshTemplates();
-      const next = base.some((t) => t.id === tpl.id) ? base.map((t) => (t.id === tpl.id ? tpl : t)) : [...base, tpl];
-      return await saveTemplates(next);
+      return await writeTemplates((base) => (base.some((t) => t.id === tpl.id) ? base.map((t) => (t.id === tpl.id ? tpl : t)) : [...base, tpl]));
     } catch (e) {
       console.warn("[mediakit] templates", e);
       toast("Modèle non enregistré, réessaie");
@@ -174,9 +170,10 @@ function MediakitFiles() {
   };
   const removeTemplate = async (id: string): Promise<boolean> => {
     try {
-      const base = await readFreshTemplates();
-      const next = base.filter((t) => t.id !== id);
-      const ok = await saveTemplates(next.length ? next : DEFAULT_TEMPLATES);
+      const ok = await writeTemplates((base) => {
+        const next = base.filter((t) => t.id !== id);
+        return next.length ? next : DEFAULT_TEMPLATES;
+      });
       if (ok && tplId === id) setTplId("");
       return ok;
     } catch (e) {

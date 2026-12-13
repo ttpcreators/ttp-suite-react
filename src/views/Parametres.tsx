@@ -17,7 +17,7 @@ import { supabase, SUPABASE_URL, SUPABASE_KEY } from "@/lib/supabase";
 import { useTheme } from "@/lib/theme";
 import { ACCENT_PRESETS, ACCENT_GRADIENTS, getAccent, setAccent, isHex, parseGradient, THEME_CHOICES, type ThemeChoice } from "@/lib/accent";
 import { NOTIF_TEXTS_CREATOR, NOTIF_TEXTS_AGENCY, type NotifTextField } from "@/lib/notifTexts";
-import { useAppState, saveAppStateKey, getAppState, invalidateAppState, refreshAppState, type AppState } from "@/lib/appState";
+import { useAppState, saveAppStateKeyIf, updateAppStateKey, mergeAppStateKey, cachedAppStateValue, refreshAppState, type AppState } from "@/lib/appState";
 import { BACKUP_STATUS_KEY, backupStatusLine, latestStatus } from "../../supabase/functions/_shared/backupStatus.ts";
 import { SAUVEGARDE_SEMAINE_KEY, ligneEtatSemaine, nomFichierSemaine } from "../../supabase/functions/_shared/sauvegardeLisible.ts";
 import { WIDGET_KEY, sha256Hex, widgetKeyOf } from "../../supabase/functions/_shared/widget.ts";
@@ -223,15 +223,21 @@ function RdvCard() {
   const { data: saved } = useAppState((s) => s[RDV_KEY]);
   const [c, setC] = useState<RdvConfig | null>(null);
   const [busy, setBusy] = useState(false);
+  // Valeur en base au début de la modification : l'écriture est refusée si elle a changé depuis.
+  const base = useRef<unknown>(undefined);
+  useEffect(() => {
+    if (c === null) base.current = cachedAppStateValue(RDV_KEY);
+  }, [c, saved]);
   const cur = c ?? lireRdv(saved);
   const edit = (patch: Partial<RdvConfig>) => setC({ ...cur, ...patch });
   const setPlage = (i: number, patch: Partial<Plage>) => edit({ plages: cur.plages.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
   const save = async (next: RdvConfig) => {
     setBusy(true);
-    const ok = await saveAppStateKey(RDV_KEY, next);
+    const r = await saveAppStateKeyIf(RDV_KEY, next, base.current);
     setBusy(false);
-    if (ok) setC(null);
-    toast(ok ? (next.actif ? "Page de rendez-vous ouverte ✓" : "Réglages enregistrés ✓") : "Erreur, réessaie");
+    if (r !== "erreur") setC(null); // enregistré, ou changé ailleurs : la version à jour s'affiche
+    if (r === "conflit") return;
+    toast(r === "ok" ? (next.actif ? "Page de rendez-vous ouverte ✓" : "Réglages enregistrés ✓") : "Erreur, réessaie");
   };
   const field = "h-9 rounded-xl bg-field px-2.5 text-[13px] text-foreground";
   return (
@@ -425,13 +431,15 @@ function WidgetCard() {
   const [busy, setBusy] = useState(false);
   const [voir, setVoir] = useState(false);
   const creer = async () => {
+    const avant = cachedAppStateValue(WIDGET_KEY); // la clé que montre la carte
     if (etat && !(await askConfirm({ title: "Créer une nouvelle clé ?", message: "Le widget déjà posé sur ton iPhone s'arrêtera : il faudra recoller le nouveau script dans Scriptable.", confirmLabel: "Créer la clé", danger: true }))) return;
     setBusy(true);
     try {
       const cle = nouvelleCle();
-      const ok = await saveAppStateKey(WIDGET_KEY, { hash: await sha256Hex(cle), ts: Date.now() });
-      if (!ok) {
-        toast("Clé non enregistrée, réessaie dans un instant.");
+      // Refusée si une autre clé a été créée entre-temps (rechargée, et une ligne prévient).
+      const r = await saveAppStateKeyIf(WIDGET_KEY, { hash: await sha256Hex(cle), ts: Date.now() }, avant);
+      if (r !== "ok") {
+        if (r === "erreur") toast("Clé non enregistrée, réessaie dans un instant.");
         return;
       }
       setScript(widgetScript({ supabaseUrl: SUPABASE_URL, anonKey: SUPABASE_KEY, cle }));
@@ -786,17 +794,19 @@ function PagesCard() {
   const [all, setAll] = useState(false);
   const parked = local ?? data ?? [];
   const toggle = async (id: ViewId) => {
-    // Relecture fraîche : ne pas écraser ce qu'un collègue vient de changer.
-    invalidateAppState();
-    const fresh = hiddenPagesOf(await getAppState());
-    const next = fresh.includes(id) ? fresh.filter((x) => x !== id) : [...fresh, id];
-    setLocal(next);
-    window.dispatchEvent(new CustomEvent(HIDDEN_PAGES_EVENT, { detail: next }));
-    if (!(await saveAppStateKey(HIDDEN_PAGES_KEY, next))) {
-      setLocal(fresh);
-      window.dispatchEvent(new CustomEvent(HIDDEN_PAGES_EVENT, { detail: fresh }));
-      toast("Erreur d'enregistrement, réessaie");
-    }
+    // Valeur CIBLE (ce que montre l'écran), tout de suite à l'écran, puis appliquée sur la
+    // liste À JOUR et réappliquée si un collègue a écrit entre-temps : son changement reste.
+    const shown = parked;
+    const hide = !shown.includes(id);
+    const apply = (list: ViewId[]) => (hide ? (list.includes(id) ? list : [...list, id]) : list.filter((x) => x !== id));
+    const show = (list: ViewId[]) => {
+      setLocal(list);
+      window.dispatchEvent(new CustomEvent(HIDDEN_PAGES_EVENT, { detail: list }));
+    };
+    show(apply(shown));
+    const r = await updateAppStateKey<ViewId[]>(HIDDEN_PAGES_KEY, (cur) => apply(hiddenPagesOf({ [HIDDEN_PAGES_KEY]: cur })));
+    show(r.etat === "ok" ? r.valeur : shown);
+    if (r.etat === "erreur") toast("Erreur d'enregistrement, réessaie");
   };
   const { visible, total } = pagesVisibility(PAGE_IDS, parked);
   const families = all ? PAGE_FAMILIES : PAGE_FAMILIES.slice(0, FIRST_FAMILIES);
@@ -1379,12 +1389,18 @@ function SignatureCard() {
   const [draft, setDraft] = useState<SignatureData | null | undefined>(undefined); // undefined = rien de modifié
   const shown = draft === undefined ? data ?? null : draft;
   const [busy, setBusy] = useState(false);
+  // Valeur en base au début de la modification : l'écriture est refusée si elle a changé depuis.
+  const base = useRef<unknown>(undefined);
+  useEffect(() => {
+    if (draft === undefined) base.current = cachedAppStateValue(SIGNATURE_KEY);
+  }, [draft, data]);
   const save = async (next: SignatureData | null) => {
     setBusy(true);
-    const ok = await saveAppStateKey(SIGNATURE_KEY, next ? { ...next, at: new Date().toISOString() } : null);
+    const r = await saveAppStateKeyIf(SIGNATURE_KEY, next ? { ...next, at: new Date().toISOString() } : null, base.current);
     setBusy(false);
-    if (!ok) return toast("Erreur, signature non enregistrée");
+    if (r === "erreur") return toast("Erreur, signature non enregistrée");
     setDraft(undefined);
+    if (r === "conflit") return; // changée ailleurs : la signature à jour s'affiche
     toast(next ? (next.on === false ? "Signature gardée, mais plus posée sur les contrats" : "Signature enregistrée : elle sera posée sur les contrats ✓") : "Signature retirée");
   };
   const on = shown?.on !== false;
@@ -1432,13 +1448,10 @@ export function Parametres() {
   }, [stored]);
 
   const setPref = async (key: keyof NotifPrefs, value: boolean) => {
-    // Relecture FRAÎCHE avant fusion : ne pas réécrire la map depuis un état local
-    // périmé (sinon une préférence modifiée sur un autre appareil serait perdue).
-    invalidateAppState();
-    const fresh = ((await getAppState())["notifPrefs"] as NotifPrefs) ?? {};
-    const next = { ...fresh, [key]: value };
-    setPrefs(next);
-    const ok = await saveAppStateKey("notifPrefs", next);
+    // Cette préférence seulement (écriture par entrée) : une autre, changée sur un autre
+    // appareil au même moment, n'est pas effacée.
+    setPrefs((p) => ({ ...p, [key]: value }));
+    const ok = await mergeAppStateKey("notifPrefs", { [key]: value });
     if (!ok) toast("Erreur d'enregistrement, réessaie");
   };
 
@@ -1460,17 +1473,18 @@ export function Parametres() {
     setTexts((t) => ({ ...t, [key]: v }));
   };
   const saveText = async (key: string, value: string) => {
-    invalidateAppState();
-    const fresh = ((await getAppState())["notifTexts"] as Record<string, string>) ?? {};
-    const next = { ...fresh };
-    if (value.trim()) next[key] = value.trim();
-    else delete next[key]; // vide = revient au texte par défaut
-    const ok = await saveAppStateKey("notifTexts", next);
+    // Ce texte seulement (écriture par entrée) : un autre, changé ailleurs au même moment,
+    // n'est pas effacé. Vide = revient au texte par défaut.
+    const v = value.trim();
+    const ok = await mergeAppStateKey("notifTexts", v ? { [key]: v } : {}, v ? [] : [key]);
     if (!ok) {
       toast("Erreur d'enregistrement, réessaie"); // saisie conservée (toujours « dirty »)
       return;
     }
     dirtyTexts.current.delete(key);
+    const next = { ...(storedTexts ?? {}) };
+    if (v) next[key] = v;
+    else delete next[key];
     setTexts((prev) => mergeTexts(next, prev));
   };
 
@@ -1486,12 +1500,11 @@ export function Parametres() {
     }
   }, [storedProspect]);
   const saveProspect = async (patch: Partial<ProspectSettings>) => {
-    invalidateAppState();
-    const fresh = ((await getAppState())["prospectSettings"] as ProspectSettings) ?? {};
-    const next = { ...fresh, ...patch };
-    setProspect(next);
-    const ok = await saveAppStateKey("prospectSettings", next);
-    if (!ok) toast("Erreur d'enregistrement, réessaie");
+    // Appliqué sur la version À JOUR, réappliqué si un autre poste a écrit entre-temps ;
+    // un champ mis à undefined est retiré.
+    const r = await updateAppStateKey<ProspectSettings>("prospectSettings", (cur) => ({ ...((cur as ProspectSettings | undefined) ?? {}), ...patch }));
+    if (r.etat === "ok") setProspect(r.valeur);
+    else if (r.etat === "erreur") toast("Erreur d'enregistrement, réessaie");
   };
   const saveRelanceDays = () => {
     relanceDirty.current = false;
