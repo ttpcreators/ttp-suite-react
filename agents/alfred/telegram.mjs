@@ -741,6 +741,100 @@ export function consignesModifierWa(here, { id = null, qui = "" } = {}, consigne
 /** Histoire 2 : la consigne d'un Modifier (mail ou WhatsApp) peut devenir une leçon, confirmée par Marc. */
 export const PHRASE_LECON = "Si la consigne vaut au-delà de ce texte, propose la leçon (voir « Apprendre de ses corrections »).";
 
+/**
+ * Une seule file de validation (idée 9 des 20 idées du 13 décembre 2026). Un texte WhatsApp relié à
+ * sa proposition de l'app (« 07-p1a2b3c4d-whatsapp.txt » : les 8 premiers caractères de l'id que
+ * donne a_valider) est suivi dans etat/whatsapp-propositions/<ref>.json. Au pouls, l'iMac donne à
+ * l'app ce que Marc en a fait ici (J'ai envoyé, parti par le pont, Modifier) et demande où en sont
+ * les autres : validé, écarté ou remis à plus tard dans l'app, le message perd ses boutons et le
+ * texte ne peut plus partir par le pont. Sans référence, rien ne change.
+ */
+export const SUIVI_WA = "etat/whatsapp-propositions";
+const SUIVI_WA_JOURS = 8;
+export const refProposition = (name) => /-p([0-9a-f]{8})-whatsapp\.txt$/.exec(String(name ?? ""))?.[1] ?? null;
+
+export function noterSuiviWa(here, ref, { chat, message, wa = null }, maintenant = Date.now()) {
+  if (!/^[0-9a-f]{8}$/.test(String(ref ?? "")) || !chat || !message) return;
+  mkdirSync(join(here, SUIVI_WA), { recursive: true });
+  writeFileSync(join(here, SUIVI_WA, `${ref}.json`), JSON.stringify({ chat: String(chat), message: Number(message), wa, at: maintenant }));
+}
+
+/** Les textes suivis ; un suivi de plus de 8 jours (le pont refuse un texte de plus de 7 jours) ou illisible est oublié. */
+export function lireSuivisWa(here, maintenant = Date.now()) {
+  const dir = join(here, SUIVI_WA);
+  if (!existsSync(dir)) return [];
+  const out = [];
+  for (const f of readdirSync(dir)) {
+    if (!/^[0-9a-f]{8}\.json$/.test(f)) continue;
+    try {
+      const e = JSON.parse(readFileSync(join(dir, f), "utf8"));
+      if (!(maintenant - Number(e.at ?? 0) <= SUIVI_WA_JOURS * 86_400_000)) throw new Error("vieux");
+      out.push({ ...e, ref: f.slice(0, 8) });
+    } catch {
+      rmSync(join(dir, f), { force: true });
+    }
+  }
+  return out;
+}
+
+/** Ce que Marc a fait ici d'un texte suivi (« envoye », ou « ecarte » après Modifier) : remis à l'app au pouls suivant. */
+export function marquerFaitWa(here, { chat, message }, fait) {
+  for (const e of lireSuivisWa(here)) {
+    if (String(e.chat) !== String(chat) || Number(e.message) !== Number(message) || e.fait) continue;
+    const { ref, ...garde } = e;
+    writeFileSync(join(here, SUIVI_WA, `${ref}.json`), JSON.stringify({ ...garde, fait }));
+    return ref;
+  }
+  return null;
+}
+
+/** Le corps « whatsapp » du pouls : les faits (Marc ici, ou le pont qui l'a envoyé) et les textes à suivre. */
+export function suiviPourPouls(entrees, envoyeParPont = () => false) {
+  const faits = [];
+  const suivis = [];
+  for (const e of entrees ?? []) {
+    if (e.fait === "envoye" || e.fait === "ecarte") faits.push({ ref: e.ref, statut: e.fait });
+    else if (e.wa && envoyeParPont(e.wa)) faits.push({ ref: e.ref, statut: "envoye" });
+    else suivis.push(e.ref);
+  }
+  return { faits: faits.slice(0, 50), suivis: suivis.slice(0, 200) };
+}
+
+/** Le bouton qui remplace les autres quand la file de l'app dit que le texte est traité (app, ou Alfred lui même). */
+const TRAITE_DANS_APP = { envoye: "✅ Envoyé", modifie_envoye: "✅ Envoyé", ecarte: "❌ Écarté", reporte: "⏰ Remis à plus tard" };
+
+/**
+ * La réponse du pouls : un fait pris par l'app est oublié ; un texte traité dans l'app perd ses
+ * boutons et son envoi par le pont ; un texte que l'app ne connaît plus est oublié sans rien toucher.
+ */
+export function apresPoulsWa(entrees, reponse) {
+  const pris = new Set(Array.isArray(reponse?.faits_ok) ? reponse.faits_ok : []);
+  const etats = reponse?.etats && typeof reponse.etats === "object" ? reponse.etats : {};
+  const oublier = [];
+  const editions = [];
+  for (const e of entrees ?? []) {
+    if (pris.has(e.ref) || etats[e.ref] === "absente") oublier.push(e.ref);
+    else if (!e.fait && TRAITE_DANS_APP[etats[e.ref]]) {
+      oublier.push(e.ref);
+      editions.push({ chat: e.chat, message: e.message, wa: e.wa ?? null, texte: TRAITE_DANS_APP[etats[e.ref]] });
+    }
+  }
+  return { oublier, editions };
+}
+
+/** Applique la réponse du pouls : le texte ne peut plus partir par le pont AVANT que ses boutons changent. */
+async function appliquerSuiviWa(token, here, entrees, reponse) {
+  const { oublier, editions } = apresPoulsWa(entrees, reponse);
+  for (const ed of editions) {
+    if (ed.wa && /^[a-z0-9]{6,12}$/.test(ed.wa)) {
+      rmSync(join(here, "etat/whatsapp-a-envoyer", `${ed.wa}.txt`), { force: true });
+      rmSync(join(here, "etat/whatsapp-oui", ed.wa), { force: true });
+    }
+    await api(token, "editMessageReplyMarkup", { chat_id: ed.chat, message_id: ed.message, reply_markup: { inline_keyboard: clavierPourChat([[{ text: ed.texte, callback_data: "deja-envoye" }]], ed.chat) } }).catch(() => {});
+  }
+  for (const ref of oublier) rmSync(join(here, SUIVI_WA, `${ref}.json`), { force: true });
+}
+
 /** La réponse de Marc à « Ta correction pour le mail … ? » (Modifier sous un mail) : le destinataire, ou null. */
 export function lireCorrectionMail(cite) {
   return /^Ta correction pour le mail (.+?) \? Réponds à ce message/.exec(String(cite ?? "").replace(/\s+/g, " ").trim())?.[1] ?? null;
@@ -1689,6 +1783,8 @@ export async function envoyerFichiers({ token, chatId, here, dir, names, fil, su
           const cite = sousCarte ?? replyTo ?? (cle && sujets[cle]?.id) ?? null;
           const id = await send(token, chatId, m, cite, { silence });
           if (cle && id) sujets[cle] = { id, at: Date.now() };
+          // Relié à sa proposition de l'app (idée 9) : suivi, pour que la file reste la même partout.
+          if (id && m.boutons && refProposition(name)) noterSuiviWa(here, refProposition(name), { chat: chatId, message: id, wa: waEnvoi });
           // Le lot ne liste que les textes réellement affichés à Marc (exigence E1).
           if (lot && waEnvoi && id) {
             textesLot.push({ id: waEnvoi, message_id: id, clavier: m.boutons ?? null });
@@ -1994,8 +2090,18 @@ async function prendrePouls(env, token, chatId, here, fil) {
   const local = existsSync(fichierCommandes) ? { texte: readFileSync(fichierCommandes, "utf8"), maj_le: statSync(fichierCommandes).mtime.toISOString() } : undefined;
   const fichierSkills = join(here, "etat/skills-privees-version");
   const skillsVersion = existsSync(fichierSkills) ? readFileSync(fichierSkills, "utf8").trim() : "";
-  const r = await pont(env, { action: "pouls", commandes: local, skills_version: skillsVersion });
+  // Les textes WhatsApp reliés à une proposition (idée 9) : parti par le pont = son fichier rangé dans whatsapp-envoyes.
+  let suivisWa = [];
+  try {
+    suivisWa = lireSuivisWa(here);
+  } catch {
+    suivisWa = [];
+  }
+  const parPont = (wa) => /^[a-z0-9]{6,12}$/.test(String(wa)) && existsSync(join(here, "etat/whatsapp-envoyes", `${wa}.txt`));
+  const whatsapp = suivisWa.length ? suiviPourPouls(suivisWa, parPont) : undefined;
+  const r = await pont(env, { action: "pouls", commandes: local, skills_version: skillsVersion, ...(whatsapp ? { whatsapp } : {}) });
   if (!r) return { demandes: [], evenements: [] };
+  if (suivisWa.length && r.whatsapp) await appliquerSuiviWa(token, here, suivisWa, r.whatsapp).catch((e) => console.error(`${new Date().toISOString()} suivi WhatsApp : ${e.message}`));
   // Le serveur n'a pas pu lire une table (droits, panne) : noté, et Marc prévenu une fois par jour.
   if (Array.isArray(r.erreurs) && r.erreurs.length) {
     console.error(`${new Date().toISOString()} pont : ${r.erreurs.join(" ; ")}`);
@@ -2316,6 +2422,12 @@ async function main() {
       // « J'ai envoyé » : rien ne part, aucune confirmation ; le bouton devient « ✅ Envoyé ».
       if (String(t.data).startsWith(ENVOYE)) {
         await clavierDe(t, t.clavier.map((l) => l.map((b) => (b.callback_data === t.data ? { text: "✅ Envoyé", callback_data: "deja-envoye" } : b))));
+        // Un texte relié à sa proposition quitte aussi la file de l'app, au pouls suivant (idée 9).
+        try {
+          marquerFaitWa(here, t, "envoye");
+        } catch {
+          // le suivi est un confort : jamais une raison de perdre le toucher
+        }
         // Pas de bulle « Noté » non plus (demande de Marc, 5 décembre 2026) : le ✅ suffit.
         await repondre(t);
         kept.push({ ...m, text: messageEnvoye(t.data) });
@@ -2435,6 +2547,11 @@ async function main() {
       const e = !m.toucher && m.replyToId ? modifs[m.replyToId] : null;
       if (!e) continue;
       m.text = consignesModifierWa(here, e, m.text);
+      try {
+        marquerFaitWa(here, e, "ecarte");
+      } catch {
+        // idem : le suivi ne bloque jamais les consignes
+      }
       m.reply = null;
       delete modifs[m.replyToId];
       modifsChange = true;

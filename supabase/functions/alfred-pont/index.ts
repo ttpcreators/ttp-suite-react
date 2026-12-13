@@ -3,8 +3,11 @@
 // 17 novembre 2026). L'iMac n'a pas les clés de la base : il passe par ici, avec son secret.
 // ----------------------------------------------------------------------------
 // POST, Authorization: Bearer ALFRED_PONT_SECRET, corps JSON :
-//   { action: "pouls", commandes?: { texte, maj_le } }
-//       → { evenements, demandes, reglages, commandes, etait_hors_ligne, skills?, skills_version }
+//   { action: "pouls", commandes?: { texte, maj_le }, whatsapp?: { faits, suivis } }
+//       → { evenements, demandes, reglages, commandes, etait_hors_ligne, skills?, skills_version, whatsapp? }
+//       (whatsapp, idée 9 du 13 décembre 2026 : les textes WhatsApp reliés à une proposition d'Alfred.
+//        faits : [{ ref, statut }] ce que Marc en a fait sur Telegram, appliqué à la file de l'app ;
+//        suivis : [ref] les autres. Réponse { faits_ok, etats : { ref: statut | "absente" } })
 //       (evenements : chaque ligne de agent.evenements, silencieux compris : true = ne réveille pas Alfred)
 //       (skills : les skills faites pour Marc, hors du dépôt public, table agent.skills_privees,
 //        envoyées seulement quand leur version change : body.skills_version)
@@ -40,7 +43,7 @@
 // ============================================================================
 
 import { getServiceClient, timingSafeEqualStr } from "../_shared/google.ts";
-import { LIEN_JOURS, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, rappelsPropres, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
+import { LIEN_JOURS, STATUTS_OUVERTS, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lireSuiviWhatsApp, propositionDeRef, rappelsPropres, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
 import { ligneJournal } from "../_shared/mcpJournal.ts";
 import { attachmentFromThread } from "../ttp-mcp/gmail.ts";
 import { nomPropre, tailleBase64, typeAccepte, typeDuNom } from "../_shared/piecesJointes.ts";
@@ -256,6 +259,35 @@ Deno.serve(async (req: Request) => {
   const demandes = (dm as Record<string, any>[] | null) ?? [];
   if (demandes.length) await db.from("demandes").update({ statut: "recue", recue_le: maintenant }).in("id", demandes.map((d) => d.id));
 
+  // Une seule file de validation (idée 9) : un texte WhatsApp envoyé (ou repris par Modifier) sur
+  // Telegram quitte la file de l'app ; l'iMac apprend ce que l'app a fait des autres.
+  const wa = lireSuiviWhatsApp(body.whatsapp);
+  let whatsapp: { faits_ok: string[]; etats: Record<string, string> } | null = null;
+  if (wa.faits.length || wa.suivis.length) {
+    const { data: pr, error: ePr } = await db.from("actions").select("id, statut, cible").eq("agent_id", alfred.id).eq("type", "whatsapp")
+      .gte("cree_le", new Date(Date.now() - 30 * 86_400_000).toISOString()).order("cree_le", { ascending: false }).limit(500);
+    if (ePr) erreurs.push(`actions : ${ePr.message}`);
+    else {
+      const rows = (pr as { id: string; statut: string; cible: string | null }[] | null) ?? [];
+      const faitsOk: string[] = [];
+      for (const f of wa.faits) {
+        const p = propositionDeRef(rows, f.ref);
+        // Déjà traitée dans l'app, ou inconnue : rien à changer, l'iMac l'oublie.
+        if (p && STATUTS_OUVERTS.includes(p.statut)) {
+          const { error } = await db.from("actions").update({ statut: f.statut, traite_le: maintenant }).eq("id", p.id).in("statut", STATUTS_OUVERTS);
+          if (error) {
+            console.warn("alfred-pont whatsapp", error.message);
+            continue;
+          }
+          p.statut = f.statut;
+          await db.from("journal").insert({ action: f.statut === "envoye" ? "marc_envoye" : "marc_ecarte", detail: `whatsapp · ${p.cible ?? ""} (${f.statut === "envoye" ? "depuis Telegram" : "Modifier sur Telegram"})` }).then(() => {}, () => {});
+        }
+        faitsOk.push(f.ref);
+      }
+      whatsapp = { faits_ok: faitsOk, etats: Object.fromEntries(wa.suivis.map((ref) => [ref, propositionDeRef(rows, ref)?.statut ?? "absente"])) };
+    }
+  }
+
   // Les skills privées (hooks-viraux, structure-script, conseil) : seulement si elles ont changé.
   const { data: sk, error: eSk } = await db.from("skills_privees").select("nom, fichiers, maj_le").order("nom");
   if (eSk) erreurs.push(`skills_privees : ${eSk.message}`);
@@ -271,6 +303,7 @@ Deno.serve(async (req: Request) => {
     reglages: reglagesPropres(reglages),
     commandes: cmd.source === "app" ? cmd : null,
     etait_hors_ligne: etaitHorsLigne,
+    ...(whatsapp ? { whatsapp } : {}),
     ...(erreurs.length ? { erreurs } : {}),
   });
 });
