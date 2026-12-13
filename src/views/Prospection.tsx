@@ -51,6 +51,8 @@ import { Tabs } from "@/components/ui/animated-tabs";
 import { BrandIgInline } from "@/components/BrandInstagram";
 import { useIgColumn, type IgBrand } from "@/lib/instagram";
 import { myDisplayName } from "@/lib/team";
+import { FilCommentaires } from "@/components/comment-thread";
+import { cibleProspect } from "../../supabase/functions/_shared/commentaires.ts";
 import { RAISONS_PERTE, type RaisonPerte } from "@/lib/pilotage";
 import {
   CHAMPS_RELAIS, CHAMPS_VIDES, PORTEURS, champsManquants, issueDe, lignesRelais, noteRelais, porteurDe, porteurDeNom, porteurLabel,
@@ -939,6 +941,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                         </button>
                       )}
                     </div>
+                    <FilCommentaires key={sel.id} cible={cibleProspect(sel.id)} titre={`${sel.brand}${sel.creator ? ` × ${titleCase(sel.creator)}` : ""}`} />
                   </div>
                 );
               })()}

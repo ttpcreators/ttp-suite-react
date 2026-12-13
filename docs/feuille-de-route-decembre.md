@@ -42,9 +42,9 @@ Légende : ✅ en ligne · 🟡 fait, en attente du « oui » de Marc (fusion, d
 | 12 | Fiche de passage Gianni → Marc : « Passer à Marc pour closer » demande le budget annoncé, le contact décideur, le besoin de la marque et la prochaine étape, tous obligatoires ; la cloche de Marc dit « À closer » | 3 | ✅ |
 | 13 | Retour à Gianni quand son deal est signé ou perdu : la raison est demandée pour une marque qu'il suit, et sa cloche dit « Deal signé » ou « Deal perdu » avec la raison | 3 | ✅ |
 | 14 | Qui a la main sur chaque marque : « Gianni » ou « Marc » et la date du dernier échange noté, sur chaque carte et dans la liste | 3 | ✅ |
-| 15 | Fil de commentaires sur chaque fiche marque et chaque collab | 4 | ⏳ |
-| 16 | Mentions @Marc et @Gianni : notification et tâche | 4 | ⏳ |
-| 17 | Point du lundi en commun préparé par Alfred | 4 | ⏳ |
+| 15 | Fil de commentaires sur chaque fiche marque (Pipeline) et chaque collab, et dans le point du lundi ; chacun peut retirer le sien | 4 | 🟡 |
+| 16 | Mentions @Marc et @Gianni : une tâche « Gianni : répondre à Marc (Marque) » dans la To-do, l'alerte sur son téléphone, et sa cloche 7 jours | 4 | 🟡 |
+| 17 | Point du lundi commun en tête d'Objectifs : la note d'Alfred, « À se dire » (marques à closer, deals signés et perdus de la semaine) et les sujets de chacun | 4 | 🟡 |
 | 18 | Envois de Gianni en attente, groupés une fois par jour | 5 | ⏳ |
 | 19 | Modèles validés une fois pour toutes (règle à confirmer par Marc, désactivé par défaut) | 5 | ⏳ |
 | 20 | Tableau de Gianni (contactées, réponses, deals passés, commission au taux `gianniCommission`) | 5 | ⏳ |
@@ -71,3 +71,9 @@ Suivi des lots :
   `pipeline`) depuis le déploiement de `ttp-mcp` du 13 décembre. Pas encore : une notification sur le
   téléphone pour un deal perdu (un SQL à valider : la base noterait ce changement d'étape), ni la
   fin d'un deal changée par Alfred.
+- **Lot 4** (idées 15, 16, 17) : en cours de mise en ligne. Pas de SQL. Un fil de commentaires
+  sur chaque marque du Pipeline, chaque collab et le point du lundi, écrit par fusion (Marc et
+  Gianni ne s'écrasent pas). « @Gianni » ou « @Marc » crée une tâche à son nom, qui sonne sur son
+  téléphone, et une ligne dans sa cloche. Le point du lundi, en tête d'Objectifs : la note
+  d'Alfred (journal, « Point du lundi »), « À se dire » calculé par l'app, et le fil des sujets.
+  Reste : redéployer `ttp-mcp` (sur le oui de Marc) pour qu'Alfred lise « À se dire ».

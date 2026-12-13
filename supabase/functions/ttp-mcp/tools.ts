@@ -104,6 +104,7 @@ import { disposTexte, isMois, moisCourant, moisDecale } from "../_shared/disposD
 import { genererDisposDuMois } from "../_shared/disposDuMoisDb.ts";
 import { REGLES_OFFRE, STRATEGIE_VERSION, strategieTexte } from "../_shared/strategie.ts";
 import { chargerTableau, tableauLundi, tableauTexte } from "../_shared/tableauLundi.ts";
+import { pointLundi, pointLundiTexte } from "../_shared/pointLundi.ts";
 import { devisARelancer } from "../_shared/devisRelances.ts";
 import { marquesDormantes } from "../_shared/marquesDormantes.ts";
 import { adressesDe as adressesDossier, domaineDe, texteDossier, vientDeNous } from "../_shared/dossier.ts";
@@ -765,7 +766,7 @@ const tableauLundiTool: Tool = {
   name: "tableau_lundi",
   title: "Tableau de bord du lundi",
   description:
-    "Le tableau de bord du lundi de la stratégie, en deux parties : Gianni (contacts touchés par canal d'après le journal de contact des fiches, taux de réponse, contacts passés à Marc = tâches « Visio : … », créatrices approchées) et Marc (visios faites, devis envoyés, deals signés, montant moyen), pour la semaine dernière et la semaine en cours, puis le mois face aux cibles (montant HT signé, deal moyen, part du créateur principal, carnet traité, agences actives, incidents de conformité relevés par ig-sync : mention « Collaboration commerciale » manquante ou marque concurrente pendant une exclusivité). À lire pour le point du lundi ; un chiffre « non mesuré » ne s'estime pas.",
+    "Le tableau de bord du lundi de la stratégie, en deux parties : Gianni (contacts touchés par canal d'après le journal de contact des fiches, taux de réponse, contacts passés à Marc = tâches « Visio : … », créatrices approchées) et Marc (visios faites, devis envoyés, deals signés, montant moyen), pour la semaine dernière et la semaine en cours, puis le mois face aux cibles (montant HT signé, deal moyen, part du créateur principal, carnet traité, agences actives, incidents de conformité relevés par ig-sync : mention « Collaboration commerciale » manquante ou marque concurrente pendant une exclusivité). Finit par « À se dire » au point du lundi commun de Marc et Gianni : les marques passées à Marc pas encore signées ni perdues, les deals signés et perdus de la semaine avec la raison, et les sujets ajoutés par Marc et Gianni dans le fil du point. À lire pour le point du lundi ; un chiffre « non mesuré » ne s'estime pas.",
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
   founder: true,
   run: async (sb) => {
@@ -773,7 +774,13 @@ const tableauLundiTool: Tool = {
     const quotes = Array.isArray(st.quotes) ? (st.quotes as Json[]) : null;
     try {
       const now = new Date();
-      return ok(tableauTexte(tableauLundi(await chargerTableau(sb, now, quotes, st.conformiteIncidents), now)));
+      const tableau = tableauTexte(tableauLundi(await chargerTableau(sb, now, quotes, st.conformiteIncidents), now));
+      // Le point du lundi commun (idée 17 du 13/12, _shared/pointLundi.ts) : ce que l'app montre sous Objectifs.
+      const point = pointLundi(
+        { prospectRelais: st.prospectRelais, prospectIssue: st.prospectIssue, prospectPerte: st.prospectPerte, commentaires: st.commentaires },
+        now.getTime(),
+      );
+      return ok(`${tableau}\n\n${pointLundiTexte(point)}`);
     } catch (e) {
       return fail(`Tableau illisible : ${(e as Error).message}`);
     }

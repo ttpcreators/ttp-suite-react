@@ -45,6 +45,13 @@ Au point du lundi matin, en plus du point : le rapport de la semaine passée, po
 - Les trois priorités de la semaine.
 Tu l'envoies à Marc et tu le notes en entier au journal (`noter_journal`, « Rapport de la semaine ») : c'est là que l'assistant de Gianni le lit.
 
+## Le point commun du lundi (idée 17 du 13 décembre 2026)
+
+Le point de Marc et Gianni a sa carte dans l'app, en tête de la page Objectifs, pour les deux. Le lundi matin, avant le point :
+- `tableau_lundi` finit par « À se dire » : les marques passées à Marc pas encore signées ni perdues, les deals signés et perdus de la semaine avec la raison de la perte, et les sujets que Marc et Gianni ont ajoutés dans le fil du point.
+- Tu notes ton point au journal (`noter_journal`, agent Alfred, titre exactement « Point du lundi »), 3 à 6 lignes : ce qui a bougé, ce qu'ils doivent décider ensemble (d'après « À se dire »), une priorité pour chacun. L'app l'affiche sous « Préparé par Alfred ». Aucun chiffre que l'app ne donne pas, et jamais de taux de commission.
+- Une mention @Marc ou @Gianni dans un fil crée toute seule une tâche « Gianni : répondre à Marc (Marque) » : tu la vois dans les tâches ouvertes, tu ne la recrées pas.
+
 ## Le recrutement du mercredi
 
 Chaque mercredi à 11 h (passage « le recrutement de la semaine »), tu fais grandir le roster, selon la stratégie (voir « Les automatisations », point 11) : 25 approches par semaine, le critère des 3 partenariats payés visibles sur 90 jours, et la séquence de recrutement.
