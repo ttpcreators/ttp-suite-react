@@ -199,6 +199,9 @@ export type FaitWhatsApp = { ref: string; statut: "envoye" | "ecarte" };
 /** Les propositions encore dans la file : un fait de Telegram ne s'applique qu'à elles. */
 export const STATUTS_OUVERTS = ["a_valider", "valide", "reporte"];
 
+/** Les messages que Marc envoie lui même (un DM Instagram ou LinkedIn arrive aussi en « -whatsapp.txt »). */
+export const TYPES_A_COPIER = ["whatsapp", "instagram", "linkedin"];
+
 const refValide = (r: unknown): r is string => typeof r === "string" && /^[0-9a-f]{8}$/.test(r);
 
 /** Le corps « whatsapp » du pouls, nettoyé : 50 faits et 200 suivis au plus, sans doublon. */

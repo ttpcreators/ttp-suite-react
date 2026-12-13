@@ -753,10 +753,17 @@ export const SUIVI_WA = "etat/whatsapp-propositions";
 const SUIVI_WA_JOURS = 8;
 export const refProposition = (name) => /-p([0-9a-f]{8})-whatsapp\.txt$/.exec(String(name ?? ""))?.[1] ?? null;
 
+/** Écrit d'un bloc (fichier caché puis renommé) : l'écoute ne lit jamais un suivi à moitié écrit, qu'elle oublierait. */
+function ecrireSuiviWa(here, ref, contenu) {
+  mkdirSync(join(here, SUIVI_WA), { recursive: true });
+  const tmp = join(here, SUIVI_WA, `.${ref}.${process.pid}.tmp`);
+  writeFileSync(tmp, JSON.stringify(contenu));
+  renameSync(tmp, join(here, SUIVI_WA, `${ref}.json`));
+}
+
 export function noterSuiviWa(here, ref, { chat, message, wa = null }, maintenant = Date.now()) {
   if (!/^[0-9a-f]{8}$/.test(String(ref ?? "")) || !chat || !message) return;
-  mkdirSync(join(here, SUIVI_WA), { recursive: true });
-  writeFileSync(join(here, SUIVI_WA, `${ref}.json`), JSON.stringify({ chat: String(chat), message: Number(message), wa, at: maintenant }));
+  ecrireSuiviWa(here, ref, { chat: String(chat), message: Number(message), wa, at: maintenant });
 }
 
 /** Les textes suivis ; un suivi de plus de 8 jours (le pont refuse un texte de plus de 7 jours) ou illisible est oublié. */
@@ -782,7 +789,7 @@ export function marquerFaitWa(here, { chat, message }, fait) {
   for (const e of lireSuivisWa(here)) {
     if (String(e.chat) !== String(chat) || Number(e.message) !== Number(message) || e.fait) continue;
     const { ref, ...garde } = e;
-    writeFileSync(join(here, SUIVI_WA, `${ref}.json`), JSON.stringify({ ...garde, fait }));
+    ecrireSuiviWa(here, ref, { ...garde, fait });
     return ref;
   }
   return null;

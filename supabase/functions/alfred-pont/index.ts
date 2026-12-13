@@ -43,7 +43,7 @@
 // ============================================================================
 
 import { getServiceClient, timingSafeEqualStr } from "../_shared/google.ts";
-import { LIEN_JOURS, STATUTS_OUVERTS, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lireSuiviWhatsApp, propositionDeRef, rappelsPropres, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
+import { LIEN_JOURS, STATUTS_OUVERTS, TYPES_A_COPIER, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lireSuiviWhatsApp, propositionDeRef, rappelsPropres, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
 import { ligneJournal } from "../_shared/mcpJournal.ts";
 import { attachmentFromThread } from "../ttp-mcp/gmail.ts";
 import { nomPropre, tailleBase64, typeAccepte, typeDuNom } from "../_shared/piecesJointes.ts";
@@ -264,11 +264,11 @@ Deno.serve(async (req: Request) => {
   const wa = lireSuiviWhatsApp(body.whatsapp);
   let whatsapp: { faits_ok: string[]; etats: Record<string, string> } | null = null;
   if (wa.faits.length || wa.suivis.length) {
-    const { data: pr, error: ePr } = await db.from("actions").select("id, statut, cible").eq("agent_id", alfred.id).eq("type", "whatsapp")
+    const { data: pr, error: ePr } = await db.from("actions").select("id, statut, cible, type").eq("agent_id", alfred.id).in("type", TYPES_A_COPIER)
       .gte("cree_le", new Date(Date.now() - 30 * 86_400_000).toISOString()).order("cree_le", { ascending: false }).limit(500);
     if (ePr) erreurs.push(`actions : ${ePr.message}`);
     else {
-      const rows = (pr as { id: string; statut: string; cible: string | null }[] | null) ?? [];
+      const rows = (pr as { id: string; statut: string; cible: string | null; type: string }[] | null) ?? [];
       const faitsOk: string[] = [];
       for (const f of wa.faits) {
         const p = propositionDeRef(rows, f.ref);
@@ -280,7 +280,7 @@ Deno.serve(async (req: Request) => {
             continue;
           }
           p.statut = f.statut;
-          await db.from("journal").insert({ action: f.statut === "envoye" ? "marc_envoye" : "marc_ecarte", detail: `whatsapp · ${p.cible ?? ""} (${f.statut === "envoye" ? "depuis Telegram" : "Modifier sur Telegram"})` }).then(() => {}, () => {});
+          await db.from("journal").insert({ action: f.statut === "envoye" ? "marc_envoye" : "marc_ecarte", detail: `${p.type} · ${p.cible ?? ""} (${f.statut === "envoye" ? "depuis Telegram" : "Modifier sur Telegram"})` }).then(() => {}, () => {});
         }
         faitsOk.push(f.ref);
       }
