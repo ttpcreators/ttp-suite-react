@@ -1,0 +1,91 @@
+// ============================================================================
+// _shared/controleMatin.ts : le contrôle du matin (fonction controle-matin), logique pure,
+// testée par controleMatin.test.ts.
+// ----------------------------------------------------------------------------
+// Demande de Marc du 13 décembre 2026 (idée 6) : chaque matin vers 8 h (heure de Paris), le
+// serveur vérifie que l'app, Alfred, Telegram, Instagram et les deux boîtes Gmail répondent.
+// Marc n'a un message que si l'un d'eux est en panne. Le résultat du dernier passage est rangé
+// dans le blob agence (clé `controleMatin`) et lu par la page Diagnostic.
+// « non_regle » : le service n'est pas installé (secret absent) ; ce n'est pas une panne et ça
+// ne déclenche aucun message.
+// ============================================================================
+
+import { parisNow } from "./watchdog.ts";
+
+export const CONTROLE_MATIN_KEY = "controleMatin";
+
+export type Service = "app" | "alfred" | "telegram" | "instagram" | "gmail_partnerships" | "gmail_talent";
+export type EtatService = "ok" | "panne" | "non_regle";
+export type Verif = { service: Service; etat: EtatService; detail: string };
+export type ControleMatin = { at: string; source: "cron" | "manuel"; verifs: Verif[] };
+
+export const SERVICES: readonly Service[] = ["app", "alfred", "telegram", "instagram", "gmail_partnerships", "gmail_talent"];
+
+export const NOMS_SERVICES: Record<Service, string> = {
+  app: "L'app",
+  alfred: "Alfred",
+  telegram: "Telegram",
+  instagram: "Instagram",
+  gmail_partnerships: "Gmail partnerships@",
+  gmail_talent: "Gmail talent@",
+};
+
+/** Le passage du cron tombe à 8 h à Paris (le cron est doublé, 6 h et 7 h UTC, pour l'heure d'été). */
+export function heureDuControle(now: Date): boolean {
+  const m = parisNow(now).minutes;
+  return m >= 8 * 60 && m < 9 * 60;
+}
+
+/** « depuis 6 h 10 » (même jour), « depuis hier 22 h 00 », ou « depuis le 10/12 » (avant). */
+export function depuisQuand(iso: string, now: Date): string {
+  const t = new Date(iso);
+  if (Number.isNaN(t.getTime())) return "depuis longtemps";
+  const a = parisNow(t);
+  const heure = `${Math.floor(a.minutes / 60)} h ${String(a.minutes % 60).padStart(2, "0")}`;
+  if (a.date === parisNow(now).date) return `depuis ${heure}`;
+  if (a.date === parisNow(new Date(now.getTime() - 86_400_000)).date) return `depuis hier ${heure}`;
+  const [, mois, jour] = a.date.split("-");
+  return `depuis le ${jour}/${mois}`;
+}
+
+/** Le pouls d'Alfred : l'iMac écrit chaque minute ; muet depuis 20 minutes, c'est une panne. */
+export function poulsAlfred(vuLe: string | null | undefined, now: Date): { ok: boolean; detail: string } {
+  if (!vuLe) return { ok: false, detail: "l'iMac n'a jamais donné signe de vie" };
+  const t = new Date(vuLe).getTime();
+  if (Number.isNaN(t)) return { ok: false, detail: "l'iMac n'a jamais donné signe de vie" };
+  if (now.getTime() - t <= 20 * 60_000) return { ok: true, detail: "l'iMac répond" };
+  return { ok: false, detail: `l'iMac ne répond plus ${depuisQuand(vuLe, now)}` };
+}
+
+/** Une vérification sûre : un texte court, sans retour à la ligne ni « : » qui casserait l'alerte. */
+export function verif(service: Service, etat: EtatService, detail: string): Verif {
+  return { service, etat, detail: String(detail ?? "").replace(/\s+/g, " ").replace(/ : /g, ", ").trim().slice(0, 160) };
+}
+
+/** Les vérifications en panne, dans l'ordre des services. */
+export function pannes(verifs: readonly Verif[]): Verif[] {
+  return SERVICES.flatMap((s) => verifs.filter((v) => v.service === s && v.etat === "panne"));
+}
+
+/**
+ * Le message de Marc, une ligne au format « Titre : texte » de l'alerte Telegram (alerteHtml),
+ * ou null si rien n'est en panne.
+ */
+export function messageControle(verifs: readonly Verif[]): string | null {
+  const p = pannes(verifs);
+  if (!p.length) return null;
+  const liste = p.map((v) => `${NOMS_SERVICES[v.service]} (${v.detail || "ne répond pas"})`).join(" ; ");
+  const reste = verifs.some((v) => v.etat === "ok") ? " Le reste répond." : "";
+  return `Contrôle du matin : ${p.length === 1 ? "un service en panne" : `${p.length} services en panne`}, ${liste}.${reste} Détail dans Diagnostic.`;
+}
+
+/** Lecture défensive de la clé du blob, pour la page Diagnostic. */
+export function lireControle(v: unknown): ControleMatin | null {
+  if (!v || typeof v !== "object") return null;
+  const c = v as Partial<ControleMatin>;
+  if (typeof c.at !== "string" || !Array.isArray(c.verifs)) return null;
+  const verifs = c.verifs.filter(
+    (x): x is Verif => !!x && typeof x === "object" && SERVICES.includes((x as Verif).service) && ["ok", "panne", "non_regle"].includes((x as Verif).etat),
+  );
+  return { at: c.at, source: c.source === "manuel" ? "manuel" : "cron", verifs };
+}

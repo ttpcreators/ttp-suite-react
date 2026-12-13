@@ -267,3 +267,15 @@ verify_jwt = false
 
 [functions.validation-telegram]
 verify_jwt = false
+
+# controle-matin : contrôle du matin (app, Alfred, Telegram, Instagram, Gmail), appelé par
+# pg_cron avec le CRON_SECRET ou par un fondateur depuis Diagnostic ; l'auth est vérifiée dans
+# le code.
+[functions.controle-matin]
+verify_jwt = false
+
+# sauvegarde-semaine : fichier Excel lisible du lundi (créateurs, collabs, factures), appelé
+# par pg_cron avec le CRON_SECRET ou par un fondateur depuis Paramètres ; l'auth est vérifiée
+# dans le code.
+[functions.sauvegarde-semaine]
+verify_jwt = false

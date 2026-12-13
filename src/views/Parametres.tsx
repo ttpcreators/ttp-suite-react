@@ -19,6 +19,7 @@ import { ACCENT_PRESETS, ACCENT_GRADIENTS, getAccent, setAccent, isHex, parseGra
 import { NOTIF_TEXTS_CREATOR, NOTIF_TEXTS_AGENCY, type NotifTextField } from "@/lib/notifTexts";
 import { useAppState, saveAppStateKey, getAppState, invalidateAppState, refreshAppState, type AppState } from "@/lib/appState";
 import { BACKUP_STATUS_KEY, backupStatusLine, latestStatus } from "../../supabase/functions/_shared/backupStatus.ts";
+import { SAUVEGARDE_SEMAINE_KEY, ligneEtatSemaine, nomFichierSemaine } from "../../supabase/functions/_shared/sauvegardeLisible.ts";
 import { WIDGET_KEY, sha256Hex, widgetKeyOf } from "../../supabase/functions/_shared/widget.ts";
 import { SCRIPTABLE_APP_STORE, nouvelleCle, widgetScript } from "@/lib/widgetScript";
 import { haptic, hapticsEnabled, setHapticsEnabled } from "@/lib/haptics";
@@ -138,6 +139,7 @@ const ENTRIES: Entry[] = [
       { title: "Rappels du matin aux créateurs", keywords: ["rappel", "créateurs", "rendu", "brief", "stats", "notification"] },
       { title: "Données créateurs à jour", keywords: ["stats", "roster", "mensuel", "abonnés"] },
       { title: "Sauvegarde mensuelle", keywords: ["sauvegarde", "backup", "csv", "export", "media kit", "crash"] },
+      { title: "Sauvegarde de la semaine", keywords: ["sauvegarde", "excel", "xlsx", "lundi", "drive", "créateurs", "collabs", "factures", "export"] },
       { title: "Rendez-vous (page publique)", keywords: ["rendez-vous", "rdv", "visio", "calendly", "réserver", "demi-journée", "agenda"] },
       { title: "Widget iPhone", keywords: ["widget", "iphone", "écran d'accueil", "scriptable", "écran verrouillé", "mails"] },
     ],
@@ -353,6 +355,59 @@ function BackupCard() {
       }
     >
       <p className={cn("text-[12px] leading-snug", line.tone === "fail" ? "text-danger" : "text-muted-foreground")}>{line.text}</p>
+    </Card>
+  );
+}
+
+/**
+ * Sauvegarde lisible de la semaine (fonction sauvegarde-semaine, cron le lundi) : un fichier
+ * Excel avec les créateurs, les collabs et les factures, rangé dans Google Drive. Sous le
+ * titre : l'état du dernier lundi (clé `sauvegardeSemaine` du blob). « Télécharger » le
+ * prépare tout de suite et l'enregistre sur l'appareil (fondateurs), sans rien ranger.
+ */
+function SauvegardeSemaineCard() {
+  const [busy, setBusy] = useState(false);
+  const { data: saved } = useAppState((s) => s[SAUVEGARDE_SEMAINE_KEY]);
+  const ligne = ligneEtatSemaine(saved, (iso) => fmtDay(iso));
+  const telecharger = async () => {
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("sauvegarde-semaine", { body: { telecharger: true }, timeout: 120_000 });
+      if (error || !(data instanceof Blob)) {
+        const ctx = (error as { context?: { status?: number } } | null)?.context;
+        toast(ctx?.status === 404 ? "Pas encore installée : la fonction sauvegarde-semaine n'est pas déployée." : ctx?.status === 401 ? "Réservé aux fondateurs." : "Fichier pas prêt, réessaie dans un instant.");
+        return;
+      }
+      // Type forcé en binaire : le fichier est enregistré, jamais ouvert par la page.
+      const url = URL.createObjectURL(new Blob([data], { type: "application/octet-stream" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = nomFichierSemaine(new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Paris" }));
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      toast("Fichier Excel téléchargé ✓");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card
+      title="Sauvegarde de la semaine"
+      hint="Chaque lundi matin, un fichier Excel avec tes créateurs, tes collabs et tes factures, en clair, rangé dans ton Google Drive (dossier « TTP Suite · Sauvegardes », puis « Chaque semaine »). Si quelque chose bloque, tu reçois un message. « Télécharger » le prépare tout de suite sur cet appareil."
+      right={
+        <button
+          type="button"
+          onClick={() => void telecharger()}
+          disabled={busy}
+          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-muted px-4 text-[13px] font-semibold text-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+        >
+          {busy ? "Préparation…" : "Télécharger"}
+        </button>
+      }
+    >
+      <p className={cn("text-[12px] leading-snug", ligne.echec ? "text-danger" : "text-muted-foreground")}>{ligne.texte}</p>
     </Card>
   );
 }
@@ -1678,6 +1733,7 @@ export function Parametres() {
               />
             </Card>
             <BackupCard />
+            <SauvegardeSemaineCard />
             <WidgetCard />
             <RdvCard />
           </>

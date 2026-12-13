@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TEST_PREFIX, dbBugMessage, reportRole, testMessage } from "./bugSignal";
-import sql from "../../supabase/sql/2026-12-01-alerte-bugs-telegram.sql?raw";
+import sql from "../../supabase/sql/2026-12-13-controle-matin-sauvegarde-semaine.sql?raw";
+import nav from "./nav.tsx?raw";
 import setup from "../../supabase/SETUP.sql?raw";
 
 const REST = "https://exemple.supabase.co/rest/v1";
@@ -76,7 +77,7 @@ describe("testMessage", () => {
   });
 });
 
-describe("SQL 2026-12-01 : l'alerte Telegram ne recopie rien de l'appelant", () => {
+describe("SQL 2026-12-13 (alerte du 2026-12-01) : l'alerte Telegram ne recopie rien de l'appelant", () => {
   const appels = [...sql.matchAll(/perform agent\.alerte\(([^;]*)\);/g)].map((m) => m[1]);
 
   it("deux alertes (bug et test), au texte fixe", () => {
@@ -98,8 +99,20 @@ describe("SQL 2026-12-01 : l'alerte Telegram ne recopie rien de l'appelant", () 
     expect(sql).toContain("interval '10 minutes'");
   });
 
+  it("la page n'entre que par la liste fermée des titres de pages de l'agence", () => {
+    expect(sql).toMatch(/v_page\s+text\s+:= case when new\.page = any \(array\[/);
+    expect(appels.join(" ")).toContain("v_page");
+    const liste = sql.slice(sql.indexOf("new.page = any (array["), sql.indexOf("]) then new.page else null end"));
+    const titres = [...liste.matchAll(/'((?:[^']|'')+)'/g)].map((m) => m[1].replace(/''/g, "'"));
+    const pages = new Set([...nav.matchAll(/label: "([^"]+)"/g)].map((m) => m[1]).concat("Corbeille"));
+    expect(titres.length).toBeGreaterThan(40);
+    for (const t of titres) expect(pages.has(t), t).toBe(true);
+  });
+
   it("replié dans SETUP.sql à l'identique", () => {
-    const corps = sql.slice(sql.indexOf("create or replace function agent.alerte_bug()"), sql.indexOf("-- Contrôle")).trim();
+    const debut = sql.indexOf("create or replace function agent.alerte_bug()");
+    const corps = sql.slice(debut, sql.indexOf("-- Les deux crons")).trim();
+    expect(corps.length).toBeGreaterThan(500);
     expect(setup).toContain(corps);
   });
 });
