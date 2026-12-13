@@ -23,7 +23,7 @@ import { useCreators, invalidateCreators } from "@/lib/useCreators";
 import { inRoster, rosterRow } from "@/lib/scoutToRoster";
 import { useLiveKey } from "@/lib/useLive";
 import { getCache, setCache } from "@/lib/viewCache";
-import { useAppState, mergeAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
+import { useAppStateKey, getAppStateKey, mergeAppStateKey } from "@/lib/appState";
 import GlassStatChart from "@/components/ui/glass-stat-chart";
 import { Mail, Pencil, Trash2, X, Send, Sparkles, ArrowUpRight, Plus, Camera, Hash, Globe, Search, Check, ChevronDown, Copy } from "@/components/icons";
 import { igWhyText, fmtEr, fmtPerWeek, noteQuota } from "@/lib/instagram";
@@ -359,7 +359,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
   const [sending, setSending] = useState(false);
 
   // Scouting : statut + historique d'abonnés (blob app_state — pas de SQL).
-  const { data: trackData } = useAppState<Tracking>((s: AppState) => (s[K.track] as Tracking) ?? {});
+  const { data: trackData } = useAppStateKey<Tracking>(K.track, (v) => (v as Tracking | undefined) ?? {});
   const [localTrack, setLocalTrack] = useState<Tracking | null>(null);
   // La copie locale (optimiste) cède dès que la donnée live change (tick suivant, qui
   // inclut l'écriture) : sinon les changements faits ailleurs resteraient masqués.
@@ -389,8 +389,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
       const photos = res?.photos;
       if (fnErr || !photos) return;
       try {
-        invalidateAppState();
-        const fresh = ((await getAppState())[K.track] as Tracking) ?? {};
+        const fresh = ((await getAppStateKey(K.track, true)) as Tracking | undefined) ?? {};
         const next = { ...fresh };
         const set: Tracking = {}; // seules les fiches relues ici sont envoyées
         const at = todayISO();
@@ -454,8 +453,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
   const mutateTracking = async (id: string, fn: (t: Track) => Track, okMsg?: string) => {
     const prev = localTrack;
     try {
-      invalidateAppState();
-      const fresh = ((await getAppState())[K.track] as Tracking) ?? {};
+      const fresh = ((await getAppStateKey(K.track, true)) as Tracking | undefined) ?? {};
       const entry = fn(fresh[id] ?? {});
       const next = { ...fresh, [id]: entry };
       setLocalTrack(next);

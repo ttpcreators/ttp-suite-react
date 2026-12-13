@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CLES_A_PART } from "../../supabase/functions/_shared/clesAPart.ts";
 import {
   COPY_KEYS,
   COPY_MAX_AGE_MS,
@@ -181,5 +182,14 @@ describe("isNetworkFailure", () => {
     expect(isNetworkFailure("permission denied for table profiles", false)).toBe(true);
     expect(isNetworkFailure("permission denied for table profiles", true)).toBe(false);
     expect(isNetworkFailure(undefined)).toBe(false);
+  });
+});
+
+describe("clés rangées à part (idée 2 du 13/12)", () => {
+  it("aucune n'est gardée sur l'appareil, le coffre des mots de passe compris", () => {
+    for (const k of CLES_A_PART) {
+      expect(isCopyKey(k)).toBe(false);
+      expect(Object.keys(COPY_KEYS)).not.toContain(k);
+    }
   });
 });
