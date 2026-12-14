@@ -55,8 +55,7 @@ begin
   return new;
 end $$;
 
-drop trigger if exists contacts_origine_auto on public.contacts;
-create trigger contacts_origine_auto before insert on public.contacts
+create or replace trigger contacts_origine_auto before insert on public.contacts
   for each row execute function public.contacts_origine_auto();
 
 -- 3. Rattrapage des fiches existantes (dans l'ordre : la règle la plus sûre d'abord).

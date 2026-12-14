@@ -135,8 +135,7 @@ begin
   return new;
 end $$;
 
-drop trigger if exists contacts_origine_auto on public.contacts;
-create trigger contacts_origine_auto before insert on public.contacts
+create or replace trigger contacts_origine_auto before insert on public.contacts
   for each row execute function public.contacts_origine_auto();
 -- Contacts à relancer : séquence en cours, triés par date de la prochaine étape.
 create index if not exists contacts_sequence_prochaine_idx
