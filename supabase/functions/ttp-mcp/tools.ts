@@ -119,7 +119,7 @@ import { IGNORES_KEY, controler, ligneProbleme, lireIgnores, sansIgnores, type C
 import { briefDeCollab, planBrief, STATUTS_BRIEF, type ChampsBrief } from "../_shared/remplirBrief.ts";
 import { creatorFloor, creatorTarifText, gridDiff, methodText, pastRates, pastRatesText, readTarifGrid, type CreatorForTarif, type InvoiceItemForPast } from "../_shared/tarif.ts";
 import { designeCreateur } from "../_shared/nomRoster.ts";
-import { ORIGINE_AIDE, ORIGINE_CLES, origineAbsente } from "../_shared/contactOrigine.ts";
+import { ORIGINE_AIDE, ORIGINE_CLES, origineAbsente as colonnesOrigineAbsentes } from "../_shared/contactOrigine.ts";
 
 type Json = Record<string, unknown>;
 type Args = Record<string, unknown>;
@@ -3247,7 +3247,7 @@ const CHAMPS_CONTACT = {
 /** Créer des fiches ; si la base n'a pas encore les colonnes d'origine (SQL pas appliqué), on recommence sans elles. */
 async function insererContacts(sb: SupabaseClient, fiches: Record<string, unknown>[]): Promise<{ data: { id: string }[]; error: { message: string } | null }> {
   const r = await sb.from("contacts").insert(fiches).select("id");
-  if (r.error && origineAbsente(r.error) && fiches.some((f) => "origine" in f || "origine_detail" in f)) {
+  if (r.error && colonnesOrigineAbsentes(r.error) && fiches.some((f) => "origine" in f || "origine_detail" in f)) {
     const sans = fiches.map((f) => Object.fromEntries(Object.entries(f).filter(([k]) => k !== "origine" && k !== "origine_detail")));
     const r2 = await sb.from("contacts").insert(sans).select("id");
     return { data: (r2.data as { id: string }[] | null) ?? [], error: r2.error };
