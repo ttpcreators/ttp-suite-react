@@ -2,6 +2,7 @@ import { EMPTY, fmtDay } from "@/lib/dates";
 import { useEffect, useRef, useState } from "react";
 import { Upload, FileText, ExternalLink, Trash2, Image as ImageIcon, Link2, Mail, X, Send, Pencil, Plus, Check } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import { dbInsert } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { notifyCreator } from "@/lib/push";
@@ -125,9 +126,7 @@ function MediakitFiles() {
   const [contacts, setContacts] = useState<{ email: string; label: string; tag?: string }[]>([]);
   const [contactsError, setContactsError] = useState(false);
   useEffect(() => {
-    supabase
-      .from("contacts")
-      .select("*")
+    void fetchAllRows<Record<string, unknown>>((from, to) => supabase.from("contacts").select("*").order("id").range(from, to))
       .then(({ data, error }) => {
         if (error) {
           console.warn("[mediakit] contacts", error.message);

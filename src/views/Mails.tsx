@@ -13,6 +13,7 @@ import {
   type GmailDraftRow, type ReplyDraft,
 } from "@/lib/mailDrafts";
 import { supabase } from "@/lib/supabase";
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import { markActivity } from "@/lib/mailReadSync";
 import { mailRuns } from "@/lib/mailRuns";
 import { adjustUnread, applyOverride, pruneOverrides, revertAdj, settleAdjs, trashConfirmText, unreadDelta, type Override, type UnreadAdj } from "@/lib/mailOptimistic";
@@ -979,11 +980,14 @@ export function Mails() {
   useEffect(() => {
     if (mode !== "contacts" || contactsAsked.current) return;
     contactsAsked.current = true;
-    void supabase
-      .from("contacts")
-      .select("id, brand, person, first_name, last_name, email, tag, last_contacted, touches")
-      .order("sort_order")
-      .then(({ data, error }) => {
+    void fetchAllRows<Record<string, unknown>>((from, to) =>
+      supabase
+        .from("contacts")
+        .select("id, brand, person, first_name, last_name, email, tag, last_contacted, touches")
+        .order("sort_order")
+        .order("id")
+        .range(from, to),
+    ).then(({ data, error }) => {
         if (error) {
           contactsAsked.current = false;
           setContacts([]);

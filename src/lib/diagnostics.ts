@@ -8,6 +8,7 @@
  * Réservé à l'agence FONDATEUR (les checks lisent des données finance/RLS).
  */
 import { supabase } from "@/lib/supabase";
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import { getAppState, getAppStateKey, updateAppStateKey } from "@/lib/appState";
 
 const SUPABASE_URL = "https://zizvggziggswhrbuyhuo.supabase.co";
@@ -97,7 +98,7 @@ async function checkCoherence(): Promise<DiagCheck> {
     const issues: string[] = [];
     const [inv, ct, cr, tt] = await Promise.all([
       supabase.from("invoices").select("ref,status,collab_id").limit(2000),
-      supabase.from("contacts").select("email").limit(5000),
+      fetchAllRows<{ email: string | null }>((from, to) => supabase.from("contacts").select("email").order("id").range(from, to)),
       supabase.from("creators").select("name,commission,status").limit(2000),
       supabase.from("tt_commercial").select("id").limit(1),
     ]);

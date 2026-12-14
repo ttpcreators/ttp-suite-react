@@ -28,6 +28,7 @@ import type { TaskMail } from "./tasks.ts";
 import { adresseDe } from "../_shared/mailRecu.ts";
 import { ilikeExact } from "../_shared/ilikeExact.ts";
 import { couper, texteSur } from "../_shared/texteSur.ts";
+import { toutLire } from "../_shared/toutLire.ts";
 
 type Sb = ReturnType<typeof getServiceClient>;
 type Box = TaskMail["box"];
@@ -119,7 +120,7 @@ export async function excluFromMails(
         const [cr, co, ct] = await Promise.all([
           sb.from("creators").select("name"),
           sb.from("collabs").select("brand"),
-          sb.from("contacts").select("brand"),
+          toutLire<{ brand: string | null }>((de, a) => sb.from("contacts").select("brand").order("id").range(de, a)),
         ]);
         known = {
           creators: ((cr.data ?? []) as { name: string }[]).map((c) => c.name).filter(Boolean),

@@ -41,6 +41,7 @@ import { readExclusivites } from "../_shared/exclusivites.ts";
 import { couper, texteSur } from "../_shared/texteSur.ts";
 import { incidentsConformite, journalEntry, journalStale, readJournal, tacheBloc, tacheTitre, JOURNAL_KEY, type Incident, type JournalEntry, type MarqueConnue } from "../_shared/conformite.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+import { toutLire } from "../_shared/toutLire.ts";
 
 // Motif ilike EXACT : « _ » et « % » d'un nom ne servent pas de jokers.
 const exactName = (s: string) => s.replace(/[\\%_]/g, (m) => `\\${m}`);
@@ -427,7 +428,7 @@ async function syncConformite(ctx: Ctx, creators: CreatorRow[]): Promise<{ incid
   const exclusivites = readExclusivites(st.exclusivites);
   const [cols, cts] = await Promise.all([
     ctx.sb.from("collabs").select("brand, creator, created_at").in("status", ["active", "gagnee"]).gte("created_at", new Date(Date.now() - 365 * DAY).toISOString()),
-    ctx.sb.from("contacts").select("brand, instagram, tag").not("brand", "is", null).limit(5000),
+    toutLire<{ brand: string; instagram: string | null; tag: string | null }>((de, a) => ctx.sb.from("contacts").select("brand, instagram, tag").not("brand", "is", null).order("id").range(de, a)),
   ]);
   if (cols.error || cts.error) return { incidents: 0, error: (cols.error ?? cts.error)?.message };
   const marques: MarqueConnue[] = ((cts.data as { brand: string; instagram: string | null; tag: string | null }[] | null) ?? [])

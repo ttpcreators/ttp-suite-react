@@ -1,6 +1,7 @@
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { supabase } from "@/lib/supabase";
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import { Copy, X, Download, Upload, Trash2, Pencil, Mail, Send, ArrowDownLeft, ArrowUpRight, Paperclip, MapPin, MessageCircle, AtSign, Phone, BriefcaseBusiness, Check, Plus, ChevronDown, NotebookPen, Search, UserPlus, type LucideIcon } from "@/components/icons";
 import {
   parseTouches, sortTouches, lastTouch, needsRelance, nextKind, waLink, waHref, touchId, buildTouchesPatch, typeHandle,
@@ -659,10 +660,10 @@ export function Contacts() {
     let active = true;
     (async () => {
       try {
-        const { data, error } = await supabase
-          .from("contacts")
-          .select("*")
-          .order("sort_order");
+        // Page par page : la base ne renvoie que 1 000 lignes par requête.
+        const { data, error } = await fetchAllRows<Row>((from, to) =>
+          supabase.from("contacts").select("*").order("sort_order").order("id").range(from, to),
+        );
         if (!active) return;
         // Rafraîchissement raté : on garde les contacts déjà affichés (l'erreur
         // ne s'affiche que si rien n'est encore chargé).

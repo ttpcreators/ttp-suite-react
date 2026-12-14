@@ -7,6 +7,7 @@
  * en bas du fichier.
  */
 import { supabase } from "./supabase";
+import { fetchAllRows } from "./fetchAllRows";
 import { allAddresses, normAddress } from "./mailAddresses";
 import { SHARED_BOXES } from "./mailAvatar";
 
@@ -110,7 +111,7 @@ export function getRecipients(): Promise<Recipient[]> {
       supabase.from("creators").select("name,email_pro,photo_url,status").order("sort_order"),
       // « * » : avec `aliases` quand la colonne existe, sans sinon.
       supabase.from("creator_mail_settings").select("*"),
-      supabase.from("contacts").select("brand,person,email").neq("email", "").limit(5000),
+      fetchAllRows<{ brand: string | null; person: string | null; email: string | null }>((from, to) => supabase.from("contacts").select("brand,person,email").neq("email", "").order("id").range(from, to)),
     ]);
     const settings = new Map(((st ?? []) as { creator: string; alias: string | null; aliases?: string[] | null }[]).map((s) => [fold(s.creator), s]));
     const out: Recipient[] = [];

@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import { cn } from "@/lib/utils";
 import { useSearch, matchQuery } from "@/lib/search";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
@@ -200,7 +201,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
   const contactsLus = brandContacts ?? [];
   useEffect(() => {
     let alive = true;
-    void supabase.from("contacts").select("id, brand, person, email, touches, last_contacted").then(({ data, error }) => {
+    void fetchAllRows((from, to) => supabase.from("contacts").select("id, brand, person, email, touches, last_contacted").order("id").range(from, to)).then(({ data, error }) => {
       if (alive && !error && data) setBrandContacts(data as ContactRow[]);
     });
     return () => {
