@@ -30,7 +30,7 @@ export async function apiValidation(methode: string, corps: Record<string, unkno
  * Poste une proposition dans le groupe, avec ses boutons. Renvoie l'identifiant du message
  * Telegram (gardé dans agent.actions.telegram_message_id, histoire 3), ou null s'il n'est pas parti.
  */
-export async function posterProposition(a: { id: string; type: string; cible?: string | null; contexte?: string | null; contenu?: string | null }, enAttente = 0): Promise<number | null> {
+export async function posterProposition(a: { id: string; type: string; cible?: string | null; contexte?: string | null; contenu?: string | null; lien_spark?: string | null }, enAttente = 0): Promise<number | null> {
   const groupe = groupeValidation();
   if (!jeton() || !groupe) return null;
   const m = messageProposition(a, enAttente);

@@ -13,7 +13,7 @@
 // Règles : _shared/validationTelegram.ts. Rien d'autre n'est possible par ce bot.
 // ============================================================================
 import { getServiceClient } from "../_shared/google.ts";
-import { REFUS_CLIC, demandeId, demandeNePasRepondre, demandePasClair, lireClic, lireConsignes, memeSecret, messageApres, messageMaj, questionModifier, texteResultat, texteTout, texteDemandeModifier } from "../_shared/validationTelegram.ts";
+import { CONSIGNES_RAPIDES, REFUS_CLIC, clavierApres, clavierPlus, createurDuTitre, demandeDemain, demandePrevenir, demandeId, demandeNePasRepondre, demandePasClair, messageProposition, titreCarte, lireClic, lireConsignes, memeSecret, messageApres, messageMaj, questionModifier, texteResultat, texteTout, texteDemandeModifier } from "../_shared/validationTelegram.ts";
 import { sansRisque } from "../_shared/carteMail.ts";
 import { apiValidation, groupeValidation, majMessage, prendreMessage, rendreMessage, viderAlertes } from "../_shared/validationBot.ts";
 
@@ -117,6 +117,113 @@ Deno.serve(async (req: Request) => {
     });
     return fini();
   }
+  // ── Deuxième série (14 décembre 2026) ─────────────────────────────────────────────────
+  type Prop = { id: string; type: string; cible: string | null; contexte: string | null; contenu: string | null; lien_spark: string | null; statut: string };
+  const lire = async (id: string): Promise<Prop | null> => {
+    const { data } = await getServiceClient().schema("agent").from("actions").select("id, type, cible, contexte, contenu, lien_spark, statut").eq("id", id).maybeSingle();
+    return (data as Prop | null) ?? null;
+  };
+  const sansRisqueEnAttente = async (): Promise<number> => {
+    const { data } = await getServiceClient().schema("agent").from("actions").select("contenu")
+      .eq("statut", "a_valider").eq("type", "brouillon_mail").not("grant_id", "is", null)
+      .gte("cree_le", new Date(Date.now() - 7 * 86400000).toISOString()).limit(30);
+    return ((data ?? []) as { contenu: string | null }[]).filter((x) => sansRisque(x.contenu)).length;
+  };
+  // « Plus… » et « ‹ Retour » : seul le clavier change, rien n'est décidé.
+  if (c.plus || c.retour) {
+    const a = await lire(c.action);
+    if (!a || a.statut !== "a_valider") {
+      await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: "Ce mail n'est plus à confirmer." });
+      return fini();
+    }
+    const clavier = c.plus ? clavierPlus(a.id) : messageProposition(a, await sansRisqueEnAttente()).boutons;
+    await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId });
+    await apiValidation("editMessageReplyMarkup", { chat_id: c.chatId, message_id: c.messageId, reply_markup: { inline_keyboard: clavier } });
+    return fini();
+  }
+  // Une correction ou une réponse d'un toucher : comme Modifier, avec la consigne déjà écrite.
+  if (c.rapide) {
+    const sb = getServiceClient();
+    const a = await lire(c.action);
+    const r0 = CONSIGNES_RAPIDES[c.rapide];
+    if (!a || a.statut !== "a_valider" || a.type !== "brouillon_mail" || !r0) {
+      await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: "Ce mail n'est plus à confirmer." });
+      return fini();
+    }
+    const suivi = await prendreMessage(sb, a.id);
+    const { data: rr } = await sb.schema("agent").rpc("valider_par_telegram", { p_action: a.id, p_valider: false, p_compte: COMPTE });
+    if (!(rr as { ok?: boolean } | null)?.ok) {
+      await rendreMessage(sb, a.id, suivi);
+      await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: "Je n'ai pas pu reprendre ce mail : écris ta demande à Alfred.", show_alert: true });
+      return fini();
+    }
+    await sb.schema("agent").from("demandes").insert({ ...texteDemandeModifier(a, r0.consigne), auteur: "Marc (TTP Validation)", auteur_id: COMPTE });
+    await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: `Alfred refait le mail : ${r0.bouton.toLowerCase()}.` });
+    const htmlR = messageMaj({ ...a, statut: "ecarte" }, { modifie: true });
+    if (htmlR) await apiValidation("editMessageText", { chat_id: c.chatId, message_id: c.messageId, text: htmlR, parse_mode: "HTML", disable_web_page_preview: true });
+    console.log(`validation-telegram : correction rapide ${c.rapide}`);
+    return fini();
+  }
+  // « Envoyer demain 9 h » : la demande d'abord (Alfred ne doit pas l'envoyer tout de suite), puis la validation.
+  if (c.demain) {
+    const sb = getServiceClient();
+    const a = await lire(c.action);
+    if (!a || a.statut !== "a_valider" || a.type !== "brouillon_mail") {
+      await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: "Ce mail n'est plus à confirmer." });
+      return fini();
+    }
+    const { data: dem } = await sb.schema("agent").from("demandes").insert({ ...demandeDemain(a), auteur: "Marc (TTP Validation)", auteur_id: COMPTE }).select("id").maybeSingle();
+    const suivi = await prendreMessage(sb, a.id);
+    const { data: rd, error: ed } = await sb.schema("agent").rpc("valider_par_telegram", { p_action: a.id, p_valider: true, p_compte: COMPTE });
+    const r = ed ? null : (rd as { ok?: boolean; statut?: string; raison?: string } | null);
+    if (!r?.ok) {
+      await rendreMessage(sb, a.id, suivi);
+      if ((dem as { id?: string } | null)?.id) await sb.schema("agent").from("demandes").delete().eq("id", (dem as { id: string }).id);
+      await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: texteResultat(r), show_alert: true });
+      return fini();
+    }
+    await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: "Validé : Alfred l'envoie demain à 9 h." });
+    const htmlD = messageApres(messageProposition(a, 0, { apres: true }).text, r, { demain: true });
+    if (htmlD) await apiValidation("editMessageText", { chat_id: c.chatId, message_id: c.messageId, text: htmlD, parse_mode: "HTML", disable_web_page_preview: true, reply_markup: { inline_keyboard: clavierApres(a.id, createurDuTitre(titreCarte(a.contexte))) } });
+    console.log("validation-telegram : validé pour demain 9 h");
+    return fini();
+  }
+  // « Annuler l'envoi » : seulement tant que le mail validé n'est pas parti (et dans les 10 minutes).
+  if (c.annuler) {
+    const sb = getServiceClient();
+    const { data: pris } = await sb.schema("agent").from("actions").update({ statut: "ecarte", traite_le: new Date().toISOString() })
+      .eq("id", c.action).eq("statut", "valide").gte("valide_le", new Date(Date.now() - 10 * 60000).toISOString()).select("id, type, cible, contexte, contenu, lien_spark, statut");
+    const a = ((pris ?? []) as Prop[])[0];
+    if (!a) {
+      const b = await lire(c.action);
+      await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: b?.statut === "envoye" ? "Trop tard : le mail est déjà parti." : "Trop tard pour annuler (plus de 10 minutes) : écris à Alfred.", show_alert: true });
+      return fini();
+    }
+    await sb.schema("agent").from("demandes").insert({
+      texte: `Marc a annulé l'envoi du mail ${String(a.cible ?? "").slice(0, 120)} (bouton « Annuler l'envoi ») : ne l'envoie pas, retire un éventuel rappel d'envoi, garde le brouillon. Rien à écrire à Marc.`,
+      contexte: `Bouton « Annuler l'envoi » de TTP Validation, proposition ${a.id} (écartée).`,
+      auteur: "Marc (TTP Validation)", auteur_id: COMPTE,
+    });
+    await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: "Envoi annulé. Rien ne part." });
+    const htmlX = messageApres(messageProposition(a).text, { ok: true, statut: "ecarte" }, { annule: true });
+    if (htmlX) await apiValidation("editMessageText", { chat_id: c.chatId, message_id: c.messageId, text: htmlX, parse_mode: "HTML", disable_web_page_preview: true });
+    console.log("validation-telegram : envoi annulé");
+    return fini();
+  }
+  // « Prévenir Léa » : Alfred envoie une notification au créateur du titre, une fois le mail parti.
+  if (c.prevenir) {
+    const sb = getServiceClient();
+    const a = await lire(c.action);
+    const createur = a ? createurDuTitre(titreCarte(a.contexte)) : null;
+    if (!a || !createur || a.statut === "ecarte") {
+      await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: "Rien à prévenir pour ce mail." });
+      return fini();
+    }
+    await sb.schema("agent").from("demandes").insert({ ...demandePrevenir(a, createur), auteur: "Marc (TTP Validation)", auteur_id: COMPTE });
+    await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: `Alfred prévient ${createur}.` });
+    await apiValidation("editMessageReplyMarkup", { chat_id: c.chatId, message_id: c.messageId, reply_markup: { inline_keyboard: [] } });
+    return fini();
+  }
   // « Pas clair » (14 décembre 2026) : Alfred reçoit une demande d'explication ; le mail reste à
   // confirmer, ses boutons restent. Une seule demande par mail toutes les 10 minutes.
   if (c.pasClair) {
@@ -192,6 +299,15 @@ Deno.serve(async (req: Request) => {
   await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: texteResultat(r), show_alert: !r?.ok });
 
   // Le message du groupe : la décision en tête, sans boutons (un deuxième clic ne fait rien de plus).
+  // Un mail validé (14 décembre 2026) : la carte refaite depuis la base, avec « Ensuite : », et les
+  // boutons Annuler l'envoi et Prévenir <créateur>.
+  const pv = r?.ok && c.valider ? await lire(c.action) : null;
+  if (pv && pv.type === "brouillon_mail") {
+    const htmlV = messageApres(messageProposition(pv, 0, { apres: true }).text, r);
+    if (htmlV) await apiValidation("editMessageText", { chat_id: c.chatId, message_id: c.messageId, text: htmlV, parse_mode: "HTML", disable_web_page_preview: true, reply_markup: { inline_keyboard: clavierApres(pv.id, createurDuTitre(titreCarte(pv.contexte))) } });
+    console.log(`validation-telegram : confirmer ${r?.statut} en ${Date.now() - debut} ms`);
+    return fini();
+  }
   const avant = String(u.callback_query?.message?.text ?? "");
   const html = messageApres(avant ? avant.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") : "", r);
   if (html) await apiValidation("editMessageText", { chat_id: c.chatId, message_id: c.messageId, text: html, parse_mode: "HTML", disable_web_page_preview: true });

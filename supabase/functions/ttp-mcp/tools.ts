@@ -4054,7 +4054,7 @@ const proposerAction: Tool = {
         .filter((r) => sansRisque(r.contenu)).length
       : 0;
     const telegram = versTelegram
-      ? await posterProposition({ id: String((data as Json).id), type, cible, contexte, contenu }, enAttente).catch(() => null)
+      ? await posterProposition({ id: String((data as Json).id), type, cible, contexte, contenu, lien_spark: lien }, enAttente).catch(() => null)
       : null;
     // L'identifiant du message, pour qu'il suive l'état partout (histoire 3) ; sans la colonne, rien.
     if (telegram) await noterMessage(sb, String((data as Json).id), telegram);

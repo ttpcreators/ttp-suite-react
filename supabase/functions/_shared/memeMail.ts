@@ -12,6 +12,8 @@
 // (propositionBrouillon, verrouAgent.ts) : « brouillon <id> · boîte <b> · De : … · Objet : … · À : … ».
 // ============================================================================
 
+import { lireEntete, versionDe } from "./carteMail.ts";
+
 export type CleMail = { boite: string; objet: string; a: string };
 
 const ADRESSE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
@@ -44,7 +46,10 @@ export function cleMail(boite: unknown, objet: unknown, a: unknown): CleMail | n
 export function cleDeContexte(contexte: unknown): CleMail | null {
   const m = String(contexte ?? "").match(/brouillon \S+ · boîte ([^·]+?) · De : [^·]*? · Objet : ([^·]*?) · À : ([^·]*)/);
   if (!m) return null;
-  return cleMail(m[1], m[2] === "(sans objet)" ? "" : m[2], m[3]);
+  // Deux versions du même mail (« Version A », « Version B » dans la note d'Alfred, 14 décembre
+  // 2026) restent côte à côte : la version entre dans la clé.
+  const v = versionDe(lireEntete(contexte)?.note);
+  return cleMail(m[1], `${m[2] === "(sans objet)" ? "" : m[2]}${v ? ` #version ${v}` : ""}`, m[3]);
 }
 
 export const memeCle = (x: CleMail | null, y: CleMail | null): boolean =>

@@ -16,9 +16,10 @@
 // Règles PURES, testées par validationTelegram.test.ts.
 // ============================================================================
 import { carteMail, sansRisque } from "./carteMail.ts";
+export { createurDuTitre, titreCarte } from "./carteMail.ts";
 
 export type Clic =
-  | { ok: true; valider: boolean; action: string; callbackId: string; chatId: number; messageId: number; tout?: boolean; modifier?: boolean; nePasRepondre?: boolean; pasClair?: boolean }
+  | { ok: true; valider: boolean; action: string; callbackId: string; chatId: number; messageId: number; tout?: boolean; modifier?: boolean; nePasRepondre?: boolean; pasClair?: boolean; plus?: boolean; retour?: boolean; demain?: boolean; annuler?: boolean; prevenir?: boolean; rapide?: string }
   | { ok: false; raison: "pas_un_clic" | "inconnu" | "autre_groupe" | "donnee"; callbackId?: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -50,6 +51,60 @@ export const donneeNePasRepondre = (id: string) => `n:${id}`;
  * Alfred lui explique en deux lignes, et retient la leçon. Le mail reste à confirmer.
  */
 export const donneePasClair = (id: string) => `p:${id}`;
+
+// ── Deuxième série (demande de Marc, 14 décembre 2026) ───────────────────────────────────
+/**
+ * Les corrections et réponses d'un seul toucher, sous « Plus… » : « q:<code>:<id> ». Chacune fait
+ * comme Modifier avec une consigne déjà écrite : le mail est écarté, Alfred le refait.
+ */
+export const CONSIGNES_RAPIDES: Record<string, { bouton: string; consigne: string }> = {
+  c: { bouton: "Plus court", consigne: "plus court : trois phrases au plus, l'essentiel seulement" },
+  h: { bouton: "Plus chaleureux", consigne: "plus chaleureux et plus humain, sans en faire trop" },
+  v: { bouton: "Vouvoyer", consigne: "vouvoie la personne dans tout le mail" },
+  t: { bouton: "Tutoyer", consigne: "tutoie la personne dans tout le mail" },
+  d: { bouton: "Je reviens demain", consigne: "remplace tout par une réponse courte : je reviens vers vous demain avec une réponse complète" },
+  b: { bouton: "Envoyez le brief", consigne: "remplace tout par une réponse courte : avec plaisir, pouvez-vous m'envoyer le brief (format, dates, budget, droits) ?" },
+  p: { bouton: "Pas dispo, merci", consigne: "remplace tout par un refus poli et chaleureux : pas disponible cette fois, au plaisir pour une prochaine collaboration" },
+};
+export const donneeRapide = (code: string, id: string) => `q:${code}:${id}`;
+export const donneePlus = (id: string) => `o:${id}`;
+export const donneeRetour = (id: string) => `k:${id}`;
+export const donneeDemain = (id: string) => `d:${id}`;
+export const donneeAnnuler = (id: string) => `x:${id}`;
+export const donneePrevenir = (id: string) => `l:${id}`;
+
+/** Le clavier « Plus… » : corrections, réponses toutes faites, envoi demain 9 h, retour. */
+export function clavierPlus(id: string): { text: string; callback_data: string }[][] {
+  const b = (code: string) => ({ text: CONSIGNES_RAPIDES[code].bouton, callback_data: donneeRapide(code, id) });
+  return [
+    [b("c"), b("h")],
+    [b("v"), b("t")],
+    [b("d"), b("b"), b("p")],
+    [{ text: "Envoyer demain 9 h", callback_data: donneeDemain(id) }],
+    [{ text: "‹ Retour", callback_data: donneeRetour(id) }],
+  ];
+}
+
+/** Le clavier après Confirmer : annuler tant que rien n'est parti, et prévenir le créateur du titre. */
+export function clavierApres(id: string, createur: string | null): { text: string; callback_data: string }[][] {
+  return [[{ text: "Annuler l'envoi", callback_data: donneeAnnuler(id) }, ...(createur ? [{ text: `Prévenir ${createur}`.slice(0, 30), callback_data: donneePrevenir(id) }] : [])]];
+}
+
+/** La demande qu'Alfred reçoit après « Envoyer demain 9 h » : le mail est validé, il attend 9 h. */
+export function demandeDemain(a: { id: string; cible?: string | null; contexte?: string | null }): { texte: string; contexte: string } {
+  return {
+    texte: `Marc a validé le mail ${String(a.cible ?? "").slice(0, 120)} pour DEMAIN 9 h (bouton « Envoyer demain 9 h »). Ne l'envoie pas maintenant : ajoute le rappel « envoie le mail validé ${a.id} » demain à 9 h dans etat/rappels.md, et envoie-le alors avec envoyer_brouillon, sans le modifier. Rien à écrire à Marc.`,
+    contexte: `Bouton « Envoyer demain 9 h » de TTP Validation, proposition ${a.id} (validée pour demain 9 h).${a.contexte ? `\n${String(a.contexte).slice(0, 1000)}` : ""}`,
+  };
+}
+
+/** La demande qu'Alfred reçoit après « Prévenir Léa » : une notification au créateur, sans date ni montant. */
+export function demandePrevenir(a: { id: string; cible?: string | null }, createur: string): { texte: string; contexte: string } {
+  return {
+    texte: `Préviens ${createur} avec prevenir_createur (bouton « Prévenir ${createur} ») que le mail ${String(a.cible ?? "").slice(0, 120)} est parti : une phrase de 140 caractères au plus, sans date, sans montant ni validation. S'il n'est pas encore parti, attends qu'il le soit. Rien à écrire à Marc.`,
+    contexte: `Bouton « Prévenir » de TTP Validation, proposition ${a.id}.`,
+  };
+}
 
 /** La demande qu'Alfred reçoit après « Pas clair ». */
 export function demandePasClair(a: { id: string; cible?: string | null; contexte?: string | null; contenu?: string | null }): { texte: string; contexte: string } {
@@ -116,9 +171,15 @@ export function lireClic(u: Update, { marcId, groupeId }: { marcId: string; grou
   const chat = c.message?.chat?.id;
   if (!groupeId || String(chat ?? "") !== String(groupeId)) return { ok: false, raison: "autre_groupe", callbackId };
   if (String(c.data ?? "") === DONNEE_TOUT) return { ok: true, valider: true, action: "", tout: true, callbackId, chatId: Number(chat), messageId: Number(c.message?.message_id) };
-  const m = /^([vrmnp]):(.+)$/.exec(String(c.data ?? ""));
+  const q = /^q:([a-z]):(.+)$/.exec(String(c.data ?? ""));
+  if (q) {
+    if (!UUID.test(q[2]) || !CONSIGNES_RAPIDES[q[1]]) return { ok: false, raison: "donnee", callbackId };
+    return { ok: true, valider: false, rapide: q[1], action: q[2].toLowerCase(), callbackId, chatId: Number(chat), messageId: Number(c.message?.message_id) };
+  }
+  const m = /^([vrmnpokdxl]):(.+)$/.exec(String(c.data ?? ""));
   if (!m || !UUID.test(m[2])) return { ok: false, raison: "donnee", callbackId };
-  return { ok: true, valider: m[1] === "v", ...(m[1] === "m" ? { modifier: true } : {}), ...(m[1] === "n" ? { nePasRepondre: true } : {}), ...(m[1] === "p" ? { pasClair: true } : {}), action: m[2].toLowerCase(), callbackId, chatId: Number(chat), messageId: Number(c.message?.message_id) };
+  const drapeau = ({ m: "modifier", n: "nePasRepondre", p: "pasClair", o: "plus", k: "retour", d: "demain", x: "annuler", l: "prevenir" } as Record<string, string>)[m[1]];
+  return { ok: true, valider: m[1] === "v", ...(drapeau ? { [drapeau]: true } : {}), action: m[2].toLowerCase(), callbackId, chatId: Number(chat), messageId: Number(c.message?.message_id) };
 }
 
 /** « /id » écrit par Marc (dans le groupe ou en privé) : le bot répond l'identifiant de la discussion. */
@@ -159,13 +220,13 @@ const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g,
  * (titre, deux lignes, citation, « À lire » ou « Sans risque », le mail replié). `enAttente` : les
  * mails SANS RISQUE encore à confirmer ; « Tout envoyer » n'est que sous une carte sans risque.
  */
-export function messageProposition(a: { id: string; type: string; cible?: string | null; contexte?: string | null; contenu?: string | null }, enAttente = 0): { text: string; boutons: { text: string; callback_data: string }[][] } {
+export function messageProposition(a: { id: string; type: string; cible?: string | null; contexte?: string | null; contenu?: string | null; lien_spark?: string | null }, enAttente = 0, { apres = false } = {}): { text: string; boutons: { text: string; callback_data: string }[][] } {
   const mail = a.type === "brouillon_mail";
   const titre = mail ? "Mail à confirmer" : "Action à confirmer";
   const max = 3300; // Telegram : 4 096 caractères par message, balises comprises
   const contenu = String(a.contenu ?? "").trim();
   const corps = contenu.length > max ? `${contenu.slice(0, max)}…\n(suite dans la page Agents)` : contenu;
-  const carte = mail ? carteMail(a) : null;
+  const carte = mail ? carteMail(a, 3000, { apres }) : null;
   const text = carte ?? [
     `<b>${esc(titre)}</b>${a.cible ? ` · ${esc(a.cible)}` : ""}`,
     a.contexte ? `<i>${esc(String(a.contexte).slice(0, 400))}</i>` : "",
@@ -176,8 +237,10 @@ export function messageProposition(a: { id: string; type: string; cible?: string
     ...(mail ? [{ text: "Modifier", callback_data: donneeModifier(a.id) }] : []),
     { text: "Refuser", callback_data: donneeBouton(false, a.id) },
   ]];
-  // Ne pas répondre (spam, arnaque, mail sans intérêt : histoire 5) et Pas clair, sur la deuxième ligne.
-  if (mail) boutons.push([{ text: "Ne pas répondre", callback_data: donneeNePasRepondre(a.id) }, { text: "Pas clair", callback_data: donneePasClair(a.id) }]);
+  // Ne pas répondre (spam, arnaque, mail sans intérêt : histoire 5), Pas clair et Plus…, sur la deuxième ligne.
+  if (mail) boutons.push([{ text: "Ne pas répondre", callback_data: donneeNePasRepondre(a.id) }, { text: "Pas clair", callback_data: donneePasClair(a.id) }, { text: "Plus…", callback_data: donneePlus(a.id) }]);
+  // Voir le fil : ouvre la conversation d'origine dans Spark (lien écrit par le serveur).
+  if (mail && /^https:\/\/sparkmailapp\.com\//.test(String(a.lien_spark ?? ""))) boutons.push([{ text: "Voir le fil", url: String(a.lien_spark) } as unknown as { text: string; callback_data: string }]);
   // Plusieurs mails sans risque à confirmer (celui ci compris) : un bouton pour les envoyer d'un toucher.
   if (mail && enAttente >= 2 && sansRisque(a.contenu)) boutons.push([{ text: `Tout envoyer (${enAttente} sans risque)`, callback_data: DONNEE_TOUT }]);
   return { text, boutons };
@@ -193,12 +256,14 @@ export function texteTout(valides: number, refus: number, aLire = 0): string {
 }
 
 /** Le même message après le clic : sans boutons, avec la décision en tête. */
-export function messageApres(texteAvant: string, r: { ok?: boolean; statut?: string } | null, { nePasRepondre = false, modifie = false } = {}): string | null {
+export function messageApres(texteAvant: string, r: { ok?: boolean; statut?: string } | null, { nePasRepondre = false, modifie = false, demain = false, annule = false } = {}): string | null {
   if (!r?.ok) return null;
   // Une icône, pas une phrase (demande de Marc, 1er décembre 2026) : on voit d'un coup d'œil que c'est fait.
-  const tete = r.statut === "ecarte"
-    ? (modifie ? "✏️ <b>Modifié</b>" : nePasRepondre ? "🚫 <b>Pas de réponse</b>" : "❌ <b>Refusé</b>")
-    : "✅ <b>Validé</b>";
+  const tete = annule
+    ? "↩️ <b>Envoi annulé</b>"
+    : r.statut === "ecarte"
+      ? (modifie ? "✏️ <b>Modifié</b>" : nePasRepondre ? "🚫 <b>Pas de réponse</b>" : "❌ <b>Refusé</b>")
+      : demain ? "🕘 <b>Validé pour demain 9 h</b>" : "✅ <b>Validé</b>";
   return `${tete}\n\n${texteAvant}`.slice(0, 4000);
 }
 
@@ -214,7 +279,7 @@ export function messageMaj(
   const statut = String(a.statut ?? "");
   // « reporte » (lot 4) : Marc l'a remise à plus tard, elle attend encore sa décision.
   if (!statut || statut === "a_valider" || statut === "reporte") return null;
-  return messageApres(messageProposition(a).text, { ok: true, statut: statut === "ecarte" ? "ecarte" : "valide" }, { modifie });
+  return messageApres(messageProposition(a, 0, { apres: statut !== "ecarte" }).text, { ok: true, statut: statut === "ecarte" ? "ecarte" : "valide" }, { modifie });
 }
 
 /**
