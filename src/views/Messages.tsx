@@ -19,6 +19,7 @@ import { fmtAgo, igWhyText, noteQuota } from "@/lib/instagram";
 import { useIntent } from "@/lib/openIntent";
 import { couper } from "../../supabase/functions/_shared/texteSur.ts";
 import { sansFormule } from "@/lib/fichierSur";
+import { insererContactAvecOrigine } from "@/lib/contactOrigineDb";
 
 /**
  * DM INSTAGRAM (agence) : les messages privés du compte Instagram de TTP, lus toutes
@@ -730,9 +731,9 @@ function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels,
         id = ((same as { id: string }[] | null) ?? [])[0]?.id ?? null;
       }
       if (!id) {
-        const created = await dbInsert("contacts", {
+        const created = await insererContactAvecOrigine({
           brand: t.name?.trim() || handle || "Instagram", instagram: handle, email: t.emails?.[0] ?? null, tone: "cyan",
-        });
+        }, "instagram", "conversation en DM");
         if (!created) return toast("Erreur, réessaie");
         id = created.id;
       }

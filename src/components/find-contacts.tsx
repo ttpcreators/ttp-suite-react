@@ -5,10 +5,10 @@ import { Overlay } from "@/components/mobile/ios-sheet";
 import { MailAvatar } from "@/components/mail-avatar";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { toast } from "@/components/ui/toast";
-import { dbInsert } from "@/lib/db";
 import { mergeAppStateKey, useAppStateKey } from "@/lib/appState";
 import { feCredits, feEnrich, feSearch, type FePerson } from "@/lib/fullenrich";
 import { cn, initials } from "@/lib/utils";
+import { insererContactAvecOrigine } from "@/lib/contactOrigineDb";
 
 /** Postes proposés : chaque pastille ajoute ses mots-clés à la recherche. */
 const ROLES: { label: string; words: string[] }[] = [
@@ -140,7 +140,9 @@ export function FindContactsDialog({ initialCompany = "", knownEmails, knownPeop
         role: p.title || null, email: email || null, city: p.location.split(",")[0]?.trim() || null, tag: "Marque", tone: "cyan",
       };
       // Profil LinkedIn gardé sur la fiche (colonne contacts.linkedin, SQL 2026-10-28) ; sans la colonne, fiche sans lui.
-      const created = (p.linkedin ? await dbInsert("contacts", { ...fields, linkedin: p.linkedin }) : null) ?? await dbInsert("contacts", fields);
+      // Origine notée (FullEnrich) ; sans la colonne en base, fiche sans elle (contactOrigineDb.ts).
+      const created = (p.linkedin ? await insererContactAvecOrigine({ ...fields, linkedin: p.linkedin }, "fullenrich", "Trouver des contacts (app)") : null)
+        ?? await insererContactAvecOrigine(fields, "fullenrich", "Trouver des contacts (app)");
       if (!created) return toast("Contact non créé, réessaie");
       setAdded((a) => ({ ...a, [p.id]: email }));
       remember({ [p.id]: { ...(seenOf(p.id) ?? p), ...p, at: Date.now(), email, added: true } });

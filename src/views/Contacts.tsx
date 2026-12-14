@@ -66,6 +66,7 @@ import type { IgBrand } from "@/lib/instagram";
 import { lireEmailCheck, lireSequence } from "../../supabase/functions/_shared/sequence.ts";
 import { CONTACT_TAGS, SYSTEM_TAGS, normaliserTag, tagHorsListe } from "../../supabase/functions/_shared/contactTags.ts";
 import { texteSur } from "../../supabase/functions/_shared/texteSur.ts";
+import { ORIGINES, origineLabel, origineTitre } from "../../supabase/functions/_shared/contactOrigine.ts";
 import { ecrireParLots } from "../../supabase/functions/_shared/ecritureLot.ts";
 import { retirerApostrophe, sansFormule } from "@/lib/fichierSur";
 
@@ -90,6 +91,8 @@ type Row = {
   sequence?: unknown; // séquence de prospection (SQL 2026-11-20-sequences-contacts, _shared/sequence.ts)
   email_check?: unknown; // adresse en erreur (rebond, domaine sans serveur mail)
   ig?: IgBrand | null; // chiffres Instagram de la marque (ig-sync, migration 2026-10-13)
+  origine?: string | null; // d'où vient la fiche (SQL 2026-12-14-contacts-origine, _shared/contactOrigine.ts)
+  origine_detail?: string | null;
 };
 
 /** Séquence de prospection de la fiche : étapes faites, prochaine étape, réponse ; adresse en erreur. */
@@ -448,10 +451,13 @@ export function Contacts() {
   const [phone, setPhone] = useState("");
   const [insta, setInsta] = useState("");
   const [city, setCity] = useState("");
+  const [origine, setOrigine] = useState("");
+  const [origineDetail, setOrigineDetail] = useState("");
 
   const [tagFilter, setTagFilter] = useState<string>(ALL_TAGS);
   const [contactFilter, setContactFilter] = useStickyState("contacts:suivi", ["all", "contacted", "never", "relancer"] as const, "all"); // déjà échangé ?
   const [cityFilter, setCityFilter] = useState<string>(""); // "" = toutes les villes
+  const [origineFilter, setOrigineFilter] = useState<string>(""); // "" = toutes les origines
   const iosPhone = useIosPhone(); // mode iPhone : filtres rangés dans une feuille « Filtres »
   const [touchDel, setTouchDel] = useState<string | null>(null); // suppression d'une touche en 2 temps
   const [importing, setImporting] = useState(false);
@@ -594,6 +600,7 @@ export function Contacts() {
     }
     // Filtre par ville.
     if (cityFilter && (row.city ?? "").trim().toLowerCase() !== cityFilter.toLowerCase()) return false;
+    if (origineFilter && (row.origine ?? "").trim().toLowerCase() !== origineFilter) return false;
     return matchQuery(query, row.brand, row.person, row.role, row.email, row.tag)
       && matchWords(pageQ, row.brand, row.person, row.first_name, row.last_name, row.role, row.email, row.tag, row.city, row.instagram, row.phone, row.creator);
   });
@@ -738,6 +745,19 @@ export function Contacts() {
 
   const currentRows = rows;
 
+  // Origines présentes (colonne contacts.origine) : pour le filtre. Calcul simple, sans hook.
+  // Tant que le SQL n'est pas appliqué, aucune fiche n'a la colonne : ni filtre ni champ.
+  const origineDispo = (rows ?? []).some((r) => "origine" in r);
+  const origineCount = new Map<string, number>();
+  for (const r of rows ?? []) {
+    const k = (r.origine ?? "").trim().toLowerCase();
+    if (k) origineCount.set(k, (origineCount.get(k) ?? 0) + 1);
+  }
+  const origineOptions = [
+    { value: "", label: "Toutes les origines" },
+    ...ORIGINES.filter((o) => origineCount.has(o.key)).map((o) => ({ value: o.key, label: `${o.label} (${origineCount.get(o.key)})` })),
+  ];
+
   const resetForm = () => {
     setEditId(null);
     setBrand("");
@@ -750,6 +770,8 @@ export function Contacts() {
     setPhone("");
     setInsta("");
     setCity("");
+    setOrigine("");
+    setOrigineDetail("");
   };
   const openAdd = () => {
     resetForm();
@@ -770,6 +792,8 @@ export function Contacts() {
     setPhone(r.phone ?? "");
     setInsta(r.instagram ?? "");
     setCity(r.city ?? "");
+    setOrigine((r.origine ?? "").trim().toLowerCase());
+    setOrigineDetail(r.origine_detail ?? "");
     setFormOpen(true);
   };
 
@@ -966,6 +990,9 @@ export function Contacts() {
       phone: phone.trim(),
       instagram: insta.trim() || null,
       city: city.trim() || null,
+      // Origine : seulement si la base a la colonne. Nouvelle fiche sans origine choisie :
+      // le déclencheur SQL met « Ajouté dans l'app ».
+      ...(origineDispo && (origine || editId) ? { origine: origine || null, origine_detail: (origine && origineDetail.trim()) || null } : {}),
     };
     if (editId) {
       const ok = await dbUpdate("contacts", editId, payload);
@@ -1226,6 +1253,11 @@ export function Contacts() {
               <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[12px] @2xl:hidden">
                 <span className="min-w-0 truncate @lg:hidden">{last}</span>
                 {row.tag && <span className="max-w-[45%] shrink-0 truncate rounded-full bg-field px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{row.tag}</span>}
+                {origineLabel(row.origine) && (
+                  <span className="max-w-[40%] shrink-0 truncate rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground @3xl:hidden" title={origineTitre(row.origine, row.origine_detail) ?? undefined}>
+                    {origineLabel(row.origine)}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -1246,6 +1278,16 @@ export function Contacts() {
             {row.tag && (
               <span className="hidden max-w-[120px] shrink-0 truncate whitespace-nowrap rounded-full bg-field px-2.5 py-1 text-[11px] font-medium text-muted-foreground @2xl:inline">
                 {row.tag}
+              </span>
+            )}
+
+            {/* Origine de la fiche (FullEnrich, LinkedIn, recherche web…) */}
+            {origineLabel(row.origine) && (
+              <span
+                className="hidden max-w-[130px] shrink-0 truncate whitespace-nowrap rounded-full border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground @3xl:inline"
+                title={origineTitre(row.origine, row.origine_detail) ?? undefined}
+              >
+                {origineLabel(row.origine)}
               </span>
             )}
 
@@ -1463,6 +1505,14 @@ export function Contacts() {
               <span className="text-muted-foreground">Catégorie</span>
               <span className="truncate font-medium text-foreground">{row.tag || EMPTY}</span>
             </div>
+            {origineLabel(row.origine) && (
+              <div className={infoRow}>
+                <span className="text-muted-foreground">Origine</span>
+                <span className="truncate font-medium text-foreground" title={origineTitre(row.origine, row.origine_detail) ?? undefined}>
+                  {origineTitre(row.origine, row.origine_detail)}
+                </span>
+              </div>
+            )}
             <div className={infoRow}>
               <span className="text-muted-foreground">Dernier échange</span>
               <span className={cn("truncate font-medium tabular-nums", info.days == null ? "text-faint" : info.due ? TONE_TEXT.wait : "text-foreground")}>
@@ -1737,7 +1787,7 @@ export function Contacts() {
       <PageHeaderRow>
         {/* Le total est dans « Répertoire » : ici, seulement le nombre affiché quand un filtre est actif. */}
         <div className="text-sm text-muted-foreground">
-          {(tagFilter !== ALL_TAGS || contactFilter !== "all" || cityFilter || query.trim() || pageQ.trim()) && (
+          {(tagFilter !== ALL_TAGS || contactFilter !== "all" || cityFilter || origineFilter || query.trim() || pageQ.trim()) && (
             <>
               {filtered.length} affiché{filtered.length > 1 ? "s" : ""}
               <span className="text-faint"> / {currentRows.length}</span>
@@ -1892,10 +1942,11 @@ export function Contacts() {
               ]}
               after={
             <FilterPanel
-              activeCount={(tagFilter !== ALL_TAGS ? 1 : 0) + (cityFilter ? 1 : 0)}
+              activeCount={(tagFilter !== ALL_TAGS ? 1 : 0) + (cityFilter ? 1 : 0) + (origineFilter ? 1 : 0)}
               onClear={() => {
                 setTagFilter(ALL_TAGS);
                 setCityFilter("");
+                setOrigineFilter("");
               }}
               groups={[
                 {
@@ -1910,11 +1961,21 @@ export function Contacts() {
                   ],
                 },
               ]}
-              extra={cityList.length > 0 ? (
-                <div className="flex flex-col gap-2">
-                  <span className="px-1 text-[13px] font-medium uppercase tracking-[0.02em] text-muted-foreground">Ville</span>
-                  <Picker ariaLabel="Filtrer par ville" className="w-full" value={cityFilter} onChange={setCityFilter}
-                    options={[{ value: "", label: "Toutes les villes" }, ...cityList.map((c) => ({ value: c, label: c }))]} />
+              extra={cityList.length > 0 || origineOptions.length > 1 ? (
+                <div className="flex flex-col gap-4">
+                  {cityList.length > 0 && (
+                    <div className="flex flex-col gap-2">
+                      <span className="px-1 text-[13px] font-medium uppercase tracking-[0.02em] text-muted-foreground">Ville</span>
+                      <Picker ariaLabel="Filtrer par ville" className="w-full" value={cityFilter} onChange={setCityFilter}
+                        options={[{ value: "", label: "Toutes les villes" }, ...cityList.map((c) => ({ value: c, label: c }))]} />
+                    </div>
+                  )}
+                  {origineOptions.length > 1 && (
+                    <div className="flex flex-col gap-2">
+                      <span className="px-1 text-[13px] font-medium uppercase tracking-[0.02em] text-muted-foreground">Origine</span>
+                      <Picker ariaLabel="Filtrer par origine" className="w-full" value={origineFilter} onChange={setOrigineFilter} options={origineOptions} />
+                    </div>
+                  )}
                 </div>
               ) : undefined}
             />
@@ -1959,6 +2020,16 @@ export function Contacts() {
                   options={[{ value: "", label: "Toutes les villes" }, ...cityList.map((c) => ({ value: c, label: c }))]}
                 />
               )}
+              {origineOptions.length > 1 && (
+                <PillMenu
+                  ariaLabel="Filtrer par origine"
+                  label={origineFilter ? `Origine : ${origineLabel(origineFilter)}` : "Toutes les origines"}
+                  value={origineFilter}
+                  active={!!origineFilter}
+                  onChange={setOrigineFilter}
+                  options={origineOptions}
+                />
+              )}
             </div>
           )}
 
@@ -1990,6 +2061,17 @@ export function Contacts() {
             <TextField label="Téléphone" value={phone} onChange={setPhone} type="tel" />
             <TextField label="Instagram" value={insta} onChange={(v) => setInsta(typeHandle(v))} placeholder="@lamarque" className="sm:min-w-[150px]" keyboard="handle" />
             <TextField label="Ville" value={city} onChange={setCity} placeholder="Paris" className="sm:min-w-[130px]" />
+            {origineDispo && (
+              <SelectField
+                label="Origine"
+                value={origine || "aucune"}
+                onChange={(v) => setOrigine(v === "aucune" ? "" : v)}
+                options={[{ value: "aucune", label: EMPTY }, ...ORIGINES.map((o) => ({ value: o.key, label: o.label }))]}
+              />
+            )}
+            {origineDispo && origine && (
+              <TextField label="Précision" value={origineDetail} onChange={setOrigineDetail} placeholder="Recommandé par…, liste…" className="sm:min-w-[180px]" />
+            )}
             {tagOld && (
               <span className="basis-full text-[11px] text-muted-foreground">
                 Ancienne catégorie « {tagOld} » : enregistrée en « {tag} ».
