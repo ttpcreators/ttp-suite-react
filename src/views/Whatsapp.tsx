@@ -1,6 +1,7 @@
 import { fmtAgoDays, fmtAgoSince, fmtDay } from "@/lib/dates";
 import { useStickyState } from "@/lib/useStickyState";
 import { supabase } from "@/lib/supabase";
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import { cn, initials, titleCase } from "@/lib/utils";
 import { MailAvatar } from "@/components/mail-avatar";
 import { brandDomainFrom } from "@/lib/mailAvatar";
@@ -97,7 +98,7 @@ export function WhatsappView() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const { data, error } = await supabase.from("contacts").select("*").order("sort_order");
+      const { data, error } = await fetchAllRows((from, to) => supabase.from("contacts").select("*").order("sort_order").order("id").range(from, to));
       if (!active) return;
       if (error) {
         setError(true);

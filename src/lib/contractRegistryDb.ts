@@ -1,5 +1,6 @@
 import { dbTrash } from "./trash";
 import { supabase } from "@/lib/supabase";
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import { getAppState, invalidateAppState, listAppStateKey } from "@/lib/appState";
 import type { BrandContact, ContractRow, ContractStatus, HistKey } from "@/lib/contractRegistry";
 
@@ -49,7 +50,7 @@ export async function deleteContractRow(row: Pick<ContractRow, "key" | "id">): P
 
 /** Contacts de marque ayant un e-mail (pour « Relancer »). */
 export async function loadBrandContacts(): Promise<BrandContact[]> {
-  const { data, error } = await supabase.from("contacts").select("brand,email,person,first_name,creator").neq("email", "");
+  const { data, error } = await fetchAllRows<BrandContact>((from, to) => supabase.from("contacts").select("brand,email,person,first_name,creator").neq("email", "").order("id").range(from, to));
   if (error) return [];
   return (data as BrandContact[]) ?? [];
 }

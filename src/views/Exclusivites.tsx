@@ -9,6 +9,7 @@ import { PageHeaderRow } from "@/components/ui/page-header";
 import { PhoneMenu } from "@/components/ui/phone-bar";
 import { toast } from "@/components/ui/toast";
 import { supabase } from "@/lib/supabase";
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import { useAppState, type AppState } from "@/lib/appState";
 import { useCreators } from "@/lib/useCreators";
 import { fmtDay } from "@/lib/dates";
@@ -66,7 +67,7 @@ export function Exclusivites() {
   // Marques connues (collabs + contacts) : pour reconnaître la marque dans un contrat PDF.
   useEffect(() => {
     let alive = true;
-    void Promise.all([supabase.from("collabs").select("brand"), supabase.from("contacts").select("brand")]).then(([a, b]) => {
+    void Promise.all([supabase.from("collabs").select("brand"), fetchAllRows<{ brand: string | null }>((from, to) => supabase.from("contacts").select("brand").order("id").range(from, to))]).then(([a, b]) => {
       if (!alive) return;
       const all = [...((a.data as { brand: string | null }[] | null) ?? []), ...((b.data as { brand: string | null }[] | null) ?? [])].map((r) => (r.brand ?? "").trim()).filter(Boolean);
       setBrands([...new Set(all)]);

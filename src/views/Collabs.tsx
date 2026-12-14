@@ -2,6 +2,7 @@ import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { TtpClock, TtpContacts, TtpGains, TtpNote, TtpPackage, TtpTrophy } from "@/components/icons/ttp-icons";
 import { supabase } from "@/lib/supabase";
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import { Spin } from "@/components/ui/loader";
 import { useSearch, matchQuery } from "@/lib/search";
 import { cn, titleCase } from "@/lib/utils";
@@ -138,7 +139,7 @@ export function Collabs() {
   const [brandContacts, setBrandContacts] = useState<{ brand: string | null; email: string | null }[]>([]);
   useEffect(() => {
     let alive = true;
-    void supabase.from("contacts").select("brand, email").then(({ data, error }) => {
+    void fetchAllRows<{ brand: string | null; email: string | null }>((from, to) => supabase.from("contacts").select("brand, email").order("id").range(from, to)).then(({ data, error }) => {
       if (alive && !error) setBrandContacts((data as { brand: string | null; email: string | null }[] | null) ?? []);
     });
     return () => {

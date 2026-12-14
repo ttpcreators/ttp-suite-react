@@ -250,7 +250,7 @@ export function Stats() {
         supabase.from("creators").select("name,followers,er,reach,ca,status"),
         supabase.from("invoices").select("id,amount,status,creator,date,paid_at"),
         supabase.from("briefs").select("id"),
-        supabase.from("contacts").select("id"),
+        supabase.from("contacts").select("id", { count: "exact", head: true }),
         supabase.from("todos").select("id"),
         supabase.from("ideas").select("id"),
       ]);
@@ -265,7 +265,7 @@ export function Stats() {
         creators: (cr.data as CreatorRow[]) ?? [],
         invoices: (inv.data as InvRow[]) ?? [],
         briefs: ((br.data as CountRow[]) ?? []).length,
-        contacts: ((co.data as CountRow[]) ?? []).length,
+        contacts: co.count ?? 0,
         todos: ((td.data as CountRow[]) ?? []).length,
         ideas: ((id.data as CountRow[]) ?? []).length,
       };

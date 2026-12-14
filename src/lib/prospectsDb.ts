@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { fetchAllRows } from "./fetchAllRows";
 import { dbInsert, dbUpdate } from "./db";
 import { contactForBrand, openProspectFor, proposalPatch, type Proposal, type ProspectLite } from "./prospectProposal";
 
@@ -37,7 +38,7 @@ export async function saveProposal(p: Proposal, brand: string, contact: string |
   const full = await proposalColumnsReady();
   const [prospects, contacts] = await Promise.all([
     loadProspects(),
-    supabase.from("contacts").select("id,brand").then(({ data, error }) => (error ? [] : ((data as { id: string; brand: string | null }[]) ?? []))),
+    fetchAllRows<{ id: string; brand: string | null }>((from, to) => supabase.from("contacts").select("id,brand").order("id").range(from, to)).then(({ data, error }) => (error ? [] : ((data as { id: string; brand: string | null }[]) ?? []))),
   ]);
   const contactId = contactForBrand(contacts, brand)?.id ?? null;
   const patch = proposalPatch(p, { brand, contact, contactId }, full);

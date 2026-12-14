@@ -7,6 +7,7 @@ import { Spin } from "@/components/ui/loader";
 import { Picker } from "@/components/ui/form";
 import { ArrowUpRight, Binoculars, Bookmark, BookOpen, Check, ChevronDown, ChevronUp, ExternalLink, Flame, Globe, Info, Keyboard, Mail, PhoneOutgoing, Plus, Radar, Search, Send, SlidersHorizontal, Trophy, Users, Wallet, EyeOff, RotateCcw, X } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import { cn, initials, titleCase } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
 import { Tabs } from "@/components/ui/animated-tabs";
@@ -1685,7 +1686,7 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
         for (const p of (data as { username: string; data: Prof | null; why: string | null }[] | null) ?? []) prof[p.username] = { ...(p.data ?? {}), why: p.why };
       }
       const [ct, cr, pl, dm] = await Promise.all([
-        supabase.from("contacts").select("brand, instagram"),
+        fetchAllRows<{ brand: string | null; instagram: string | null }>((from, to) => supabase.from("contacts").select("brand, instagram").order("id").range(from, to)),
         supabase.from("creators").select("name, handle, instagram"),
         supabase.from("creator_pool").select("handle"),
         supabase.from("ig_threads").select("username").not("username", "is", null),
