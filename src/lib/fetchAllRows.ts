@@ -15,12 +15,13 @@
 
 export const PAGE_ROWS = 1000;
 
-type PageResult<T> = { data: T[] | null; error: unknown };
+type PageError = { message: string } | null;
+type PageResult<T> = { data: T[] | null; error: PageError };
 
 export async function fetchAllRows<T>(
   page: (from: number, to: number) => PromiseLike<PageResult<T>>,
   opts: { pageSize?: number; maxPages?: number } = {},
-): Promise<{ data: T[]; error: unknown }> {
+): Promise<{ data: T[]; error: PageError }> {
   const size = opts.pageSize ?? PAGE_ROWS;
   const maxPages = opts.maxPages ?? 100;
   const out: T[] = [];
