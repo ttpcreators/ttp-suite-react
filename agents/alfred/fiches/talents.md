@@ -114,3 +114,11 @@ Ce que le créateur dit sur WhatsApp sert l'agence pendant des mois, à conditio
    - **quand une marque qu'il a refusée revient** : une ligne à Marc avant toute réponse.
 3. **Tenir à jour** : un créateur qui change d'avis (« finalement ok pour les compléments ») : une nouvelle proposition datée qui remplace l'ancienne ligne, et tu le dis à Marc. Une dispo passée ne bloque plus rien.
 4. Seulement des faits pro : jamais de santé, de vie privée, de famille ni d'argent personnel, même s'il en parle (voir « Les discussions WhatsApp avec les créateurs », Confidentialité).
+
+## Le bon créateur pour chaque brief (demande de Marc, 15 décembre 2026)
+
+À chaque nouveau brief ou demande de marque sans créateur nommé, avant ta réponse : le classement des trois créateurs du roster qui collent le mieux, chacun avec sa raison en une ligne (« Léa : audience 25-34 ans femmes, 2 collabs beauté réussies, libre en janvier, pas d'exclusivité concurrente »). Les critères dans l'ordre : pas d'exclusivité ni de refus qui bloque (`verifier_exclusivite`, ce qu'il refuse), disponible aux dates, audience qui correspond, résultats sur des collabs proches (`stats_collab`), puis celui qui a le plus besoin d'un deal (le creux de revenus). Le premier va dans ta réponse ; les deux autres en option si la marque veut choisir.
+
+## Le prix qui monte après un carton
+
+Quand un contenu d'un créateur fait au moins deux fois sa moyenne (vues, partages, ventes d'un code promo), le jour où tu le vois : une ligne pour Marc avec le nouveau prix proposé (+15 à +25 %, d'après la grille et ses derniers deals), le chiffre qui le justifie, et les mails en cours où l'appliquer. Le carton entre dans son media kit (`maj_chiffres_mediakit` sur l'accord de Marc). Le plan de carrière, les marques de rêve et le rapport du mois du créateur existent déjà : voir « Un coup d'avance sur les créateurs » (`fiches/createurs.md`).

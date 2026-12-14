@@ -118,3 +118,11 @@ describe("la carte, deuxième série (14 décembre 2026)", () => {
     expect(titreCarte(b.contexte)).toBe("Réponse à Julie (Nova)");
   });
 });
+
+describe("le piège sur la carte (15 décembre 2026)", () => {
+  it("passe en tête des segments en plus, avec ⚠️", () => {
+    const p = propositionBrouillon(brouillon("Bonjour Julie, merci pour votre retour.") as never, "talent", "r-7", "Réponse à Julie (Nova) | Nova envoie son contrat. | Je réponds : on recadre les droits. | En jeu : 1 200 € HT | Piège : droits illimités demandés");
+    if ("erreur" in p) throw new Error(p.erreur);
+    expect(carteMail(p)).toContain("<i>⚠️ Piège : droits illimités demandés</i>\n<i>En jeu : 1 200 € HT</i>");
+  });
+});

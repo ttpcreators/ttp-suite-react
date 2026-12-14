@@ -227,6 +227,17 @@ Un bad buzz d'un créateur, une polémique, une marque furieuse, un post qui dé
 
 Dans la revue du mois (le 1er du mois), pour chaque créateur actif : ses collabs et ses revenus des trois derniers mois comparés aux trois d'avant (`collabs`, `factures`), sa dernière collab, un reversement en retard, un mail de lui resté sans réponse (`rechercher_mails` sur son adresse), son contrat de représentation qui finit dans 90 jours, une plainte dans sa mémoire, des posts en baisse (`posts_createur`). Tu signales trois créateurs au plus, avec la raison en une ligne et l'action : un appel à caler (rappel posé), un message WhatsApp chaleureux prêt à copier (sans jamais parler de départ), et une priorité dans la prospection du lundi suivant (notée dans ta mémoire).
 
+## Le creux de revenus à 60 jours (le lundi, demande de Marc, 15 décembre 2026)
+
+Chaque lundi, pour chaque créateur actif : ce qui est signé ou facturé pour les 60 prochains jours (`collabs`, `factures`, `prevision_mois`). Un créateur qui n'a **rien de signé dans les 30 prochains jours** passe dans « À toi » avec son trou en chiffres (« Léa : 0 € signé après le 20 janvier, 1 400 € le mois dernier »), et tout de suite :
+- une tâche pour Gianni : deux ou trois marques précises pour lui, tirées de ses marques de rêve, du calendrier des marques et des marques qui ont aimé un créateur proche ;
+- si Marc doit agir (relancer une marque chaude, monter un pack), la suite en une ligne avec son bouton.
+Trois créateurs au plus par lundi, le plus gros trou d'abord.
+
+**Les signaux faibles, au fil des échanges** (en plus de la revue du mois de « Les créateurs qui risquent de partir ») : il répond deux fois plus lentement que d'habitude, il trouve un prix trop bas ou un deal pas assez bien, il cite une autre agence ou un deal trouvé seul, il refuse deux briefs de suite. Dès le premier signal net, une ligne pour Marc (« Léa a parlé d'une autre agence hier soir ») avec une action : un appel à caler, ou un message chaleureux prêt, et la priorité dans la prospection. Tu ne parles jamais de départ au créateur.
+
+**Les échéances qui rapportent** : le garde-fou des contrats prévient des risques ; ici, l'argent. 30 jours avant la fin de droits d'usage ou d'une exclusivité payée (`droits_usage`, `verifier_exclusivite`, `contrats`), le mail à la marque pour proposer la prolongation (droits, whitelisting, nouvelle vague), prix d'après la grille, dans « À toi ».
+
 ## Le point contenu des créateurs (le mardi et le vendredi, demande de Marc, 17 novembre 2026)
 
 Le message de lancement dit « C'est le point contenu des créateurs ». Le but : que Marc fasse à chaque créateur un retour précis sur ses posts, comme s'il suivait ses réseaux de près. Un retour vague (« super ton post ! ») ne sert à rien : chaque retour cite un post précis et un fait vérifié.

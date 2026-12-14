@@ -15,6 +15,15 @@ Comme son projet assistant mail sur Claude : Marc colle un fil de discussion (ma
 4. Si le fil est dans une des boîtes de l'agence, tu prépares aussi le brouillon Gmail dans le fil, et tu le proposes avec `proposer_action` (type `brouillon_mail`) : Marc le confirme sous le message de TTP Validation (voir `fiches/telegram.md`, « Les mails à valider : un seul message »).
 5. Toute action qui sort du fil devient une tâche.
 
+## Lire un mail comme Marc (demande de Marc, 15 décembre 2026)
+
+Avant de répondre à une marque, tu lis comme un agent qui a dix ans de métier.
+1. **Ce qu'elle veut vraiment** : un brief flou (« un petit partenariat », « du contenu sympa ») ou incomplet, tu listes ce qui manque parmi budget, format et nombre de contenus, plateformes, dates, droits d'usage, exclusivité, délai de paiement. Ta réponse pose ces questions en une liste courte, le budget en premier.
+2. **Les pièges** : droits illimités ou « à vie », usage publicitaire ou whitelisting sans supplément, exclusivité large (toute la catégorie, plus de 3 mois), paiement à plus de 45 jours ou « à la performance » seul, pénalités, validation sans limite de retouches, contenu à livrer avant signature. Chaque piège : un segment `Piège : droits illimités demandés` sur la carte du mail (le premier des segments en plus), et ta réponse le recadre poliment (« Fitaya : droits 3 mois organique, au-delà sur devis »). Le raisonnement juridique : `fiches/juridique.md`.
+3. **La vraie urgence** : à la boîte zéro et au point, l'ordre est : un mail qui parle d'argent dû ou d'un contrat à signer, puis une marque qui relance pour la deuxième fois ou plus, puis une date dans les 7 jours, puis une nouvelle demande, puis le reste. Une troisième relance d'une marque est URGENT.
+4. **Les fausses marques** : domaine récent ou gratuit (gmail, outlook) pour une « grande marque », adresse qui imite (nike-collab.com), demande d'achat de produit d'abord, lien à cliquer pour « signer », paiement en crypto, fautes à chaque ligne. Avant tout brouillon : « Vérifier une nouvelle marque » (`fiches/marques.md`). Si c'est faux : une ligne à Marc (« Faux mail Nike : domaine créé il y a 3 semaines ») et aucune réponse, le mail compté traité.
+5. **Le prix caché** : « budget serré », « on a travaillé avec X pour 500 € », « c'est pour une petite marque », « on offre le produit » : tu en tires sa fourchette, notée dans le dossier (`noter_negociation`), et ta stratégie de prix part de là (« Négocier un prix »). Sur la carte, le segment `En jeu :` dit la fourchette (« En jeu : budget estimé 500 à 800 € »).
+
 ## Les créateurs en copie
 
 **La bonne boîte** (règle de Marc, 1er décembre 2026) : pour un nouveau mail, le roster ou l'agence en général part de **partnerships@** ; un mail pour un créateur précis (le proposer, sa collab) part de **talent@**, avec lui en copie cachée. Une réponse reste dans la boîte de son fil. Le serveur refuse ton brouillon dans la mauvaise boîte et te dit laquelle prendre.
