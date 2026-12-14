@@ -78,13 +78,14 @@ export const REGLES: Regles = {
   // lundi 14/12 (1 rebond sur 301 mails depuis le 25/11). Décision de Gianni du 10/12/2026 :
   // monter doucement, 75 à partir du lundi 21/12. Décision de Gianni du 11/12/2026 : les deux
   // boîtes sont déjà au plafond, 75 par boîte dès le lundi 14/12 (palier de 60 supprimé). Le
-  // coupe-circuit des rebonds reste.
+  // coupe-circuit des rebonds reste. Décision de Gianni du 14/12/2026 : 160 mails par jour,
+  // tous les jours, quitte à finir tard : 80 par boîte dès le 14/12 et envois jusqu'à 20 h 30.
   parJour: 50,
-  paliersParJour: [{ depuis: "2026-12-14", parJour: 75 }],
+  paliersParJour: [{ depuis: "2026-12-14", parJour: 80 }],
   ecartMin: 3,
   ecartMax: 7,
   debut: "08:30",
-  fin: "18:30",
+  fin: "20:30",
   jours: [1, 2, 3, 4, 5],
   doublonJours: 30,
   premierPalier: 30,

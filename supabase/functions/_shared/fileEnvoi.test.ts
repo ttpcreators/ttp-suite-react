@@ -8,18 +8,18 @@ import { parJourLe,
 const at = (iso: string) => new Date(iso);
 
 describe("file d'envoi : heures d'envoi", () => {
-  it("jours ouvrés, de 8 h 30 à 18 h 30 à Paris", () => {
+  it("jours ouvrés, de 8 h 30 à 20 h 30 à Paris", () => {
     expect(dansLaFenetre(at("2026-11-25T07:29:00Z"))).toBe(false); // 8 h 29
     expect(dansLaFenetre(at("2026-11-25T07:30:00Z"))).toBe(true); // 8 h 30
-    expect(dansLaFenetre(at("2026-11-25T17:29:00Z"))).toBe(true); // 18 h 29
-    expect(dansLaFenetre(at("2026-11-25T17:30:00Z"))).toBe(false); // 18 h 30
+    expect(dansLaFenetre(at("2026-11-25T19:29:00Z"))).toBe(true); // 20 h 29
+    expect(dansLaFenetre(at("2026-11-25T19:30:00Z"))).toBe(false); // 20 h 30
     expect(dansLaFenetre(at("2026-11-28T10:00:00Z"))).toBe(false); // samedi
   });
   it("le prochain créneau : tout de suite, plus tard le jour même, ou lundi", () => {
     expect(prochainCreneau(at("2026-11-25T10:00:00Z")).toISOString()).toBe("2026-11-25T10:00:00.000Z");
     expect(prochainCreneau(at("2026-11-25T05:00:00Z")).toISOString()).toBe("2026-11-25T07:30:00.000Z");
-    expect(prochainCreneau(at("2026-11-25T19:00:00Z")).toISOString()).toBe("2026-11-26T07:30:00.000Z");
-    expect(prochainCreneau(at("2026-11-27T18:00:00Z")).toISOString()).toBe("2026-11-30T07:30:00.000Z"); // vendredi soir → lundi
+    expect(prochainCreneau(at("2026-11-25T20:00:00Z")).toISOString()).toBe("2026-11-26T07:30:00.000Z");
+    expect(prochainCreneau(at("2026-11-27T20:00:00Z")).toISOString()).toBe("2026-11-30T07:30:00.000Z"); // vendredi soir → lundi
   });
 });
 
@@ -43,13 +43,13 @@ describe("file d'envoi : planification", () => {
     const plein = planifier(1, at("2026-11-25T09:00:00Z"), [at("2026-11-25T08:00:00Z"), at("2026-11-25T08:10:00Z")], r, fixe);
     expect(plein[0].toISOString()).toBe("2026-11-26T07:30:00.000Z");
   });
-  it("plafond par paliers datés : 50 par boîte, puis 75 à partir du 14/12/2026", () => {
+  it("plafond par paliers datés : 50 par boîte, puis 80 à partir du 14/12/2026", () => {
     expect(parJourLe("2026-12-09")).toBe(50);
     expect(parJourLe("2026-12-13")).toBe(50);
-    expect(parJourLe("2026-12-14")).toBe(75);
-    expect(parJourLe("2026-12-20")).toBe(75);
-    expect(parJourLe("2026-12-21")).toBe(75);
-    expect(parJourLe("2027-01-05")).toBe(75);
+    expect(parJourLe("2026-12-14")).toBe(80);
+    expect(parJourLe("2026-12-20")).toBe(80);
+    expect(parJourLe("2026-12-21")).toBe(80);
+    expect(parJourLe("2027-01-05")).toBe(80);
     const r = { ...REGLES, parJour: 2, paliersParJour: [{ depuis: "2026-11-30", parJour: 3 }] };
     const deja = [at("2026-11-27T08:00:00Z"), at("2026-11-27T08:10:00Z"), at("2026-11-30T08:00:00Z"), at("2026-11-30T08:10:00Z")];
     const t = planifier(2, at("2026-11-27T09:00:00Z"), deja, r, fixe).map((d) => d.toISOString());
