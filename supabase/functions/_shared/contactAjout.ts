@@ -14,6 +14,7 @@
 
 import { normaliserTag } from "./contactTags.ts";
 import { couper } from "./texteSur.ts";
+import { lireOrigine } from "./contactOrigine.ts";
 
 /** Fiches par appel de l'outil ajouter_contacts. */
 export const MAX_LOT_CONTACTS = 50;
@@ -44,6 +45,9 @@ export type NouveauContact = {
   city: string | null;
   tag: string;
   tone: string;
+  /** D'où vient la fiche (_shared/contactOrigine.ts) ; absente = le déclencheur SQL en met une. */
+  origine?: string;
+  origine_detail?: string;
 };
 export type ContactExistant = { id: string; brand?: string | null; person?: string | null; email?: string | null; instagram?: string | null; linkedin?: string | null };
 
@@ -74,6 +78,14 @@ export function cleMarque(brand: string | null | undefined): string {
 }
 
 /** Une fiche demandée par Claude, nettoyée ; ou la raison du refus. `remarques` = ce qui a été laissé vide. */
+/** Origine et précision données par l'outil, seulement si l'origine est une clé connue. */
+function origineDe(o: Record<string, unknown>): { origine?: string; origine_detail?: string } {
+  const origine = lireOrigine(o.origine);
+  if (!origine) return {};
+  const detail = txt(o.origine_detail, 160);
+  return detail ? { origine, origine_detail: detail } : { origine };
+}
+
 export function lireContact(a: unknown): { c: NouveauContact; remarques: string[] } | { erreur: string } {
   const o = (a && typeof a === "object" && !Array.isArray(a) ? a : {}) as Record<string, unknown>;
   const brand = txt(o.marque, 120);
@@ -104,6 +116,7 @@ export function lireContact(a: unknown): { c: NouveauContact; remarques: string[
       city: txt(o.ville, 80) || null,
       tag: normaliserTag(txt(o.categorie, 60), "Marque"),
       tone: "cyan",
+      ...origineDe(o),
     },
     remarques,
   };

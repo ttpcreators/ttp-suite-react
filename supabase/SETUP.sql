@@ -94,6 +94,50 @@ alter table public.contacts add column if not exists linkedin text;      -- prof
 -- état de l'adresse (rebond, domaine sans serveur mail) (sql/2026-11-20-sequences-contacts).
 alter table public.contacts add column if not exists sequence jsonb;
 alter table public.contacts add column if not exists email_check jsonb;
+-- D'où vient chaque fiche (sql/2026-12-14-contacts-origine : le rattrapage des fiches
+-- existantes est dans le fichier daté).
+alter table public.contacts add column if not exists origine text;
+alter table public.contacts add column if not exists origine_detail text;
+create index if not exists contacts_origine_idx on public.contacts (origine);
+
+-- Premier échange d'une fiche (le plus ancien de son journal), ou null.
+create or replace function public.contact_premier_echange(t jsonb)
+returns jsonb language sql immutable as $$
+  select x from jsonb_array_elements(case when jsonb_typeof(t) = 'array' then t else '[]'::jsonb end) x
+   order by x->>'date' nulls last limit 1
+$$;
+
+-- 2. Origine par défaut d'une nouvelle fiche.
+create or replace function public.contacts_origine_auto()
+returns trigger language plpgsql as $$
+declare
+  t0 jsonb := public.contact_premier_echange(new.touches);
+  canal text := lower(coalesce(t0->>'canal', ''));
+begin
+  if nullif(trim(coalesce(new.origine, '')), '') is not null then
+    new.origine := lower(trim(new.origine));
+    return new;
+  end if;
+  if new.tag = 'Lead site' then
+    new.origine := 'formulaire';
+  elsif new.tag = 'File d''envoi' then
+    new.origine := 'claude';
+    new.origine_detail := coalesce(new.origine_detail, 'fiche créée à l''envoi d''un mail de prospection');
+  elsif new.creator is not null then
+    new.origine := 'createur';
+  elsif canal in ('instagram', 'linkedin', 'whatsapp') then
+    new.origine := canal;
+  elsif coalesce(auth.role(), '') = 'service_role' then
+    new.origine := 'claude';
+  else
+    new.origine := 'app';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists contacts_origine_auto on public.contacts;
+create trigger contacts_origine_auto before insert on public.contacts
+  for each row execute function public.contacts_origine_auto();
 -- Contacts à relancer : séquence en cours, triés par date de la prochaine étape.
 create index if not exists contacts_sequence_prochaine_idx
   on public.contacts ((sequence ->> 'prochaine'))

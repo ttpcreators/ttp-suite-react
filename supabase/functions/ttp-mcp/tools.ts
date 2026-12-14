@@ -119,6 +119,7 @@ import { IGNORES_KEY, controler, ligneProbleme, lireIgnores, sansIgnores, type C
 import { briefDeCollab, planBrief, STATUTS_BRIEF, type ChampsBrief } from "../_shared/remplirBrief.ts";
 import { creatorFloor, creatorTarifText, gridDiff, methodText, pastRates, pastRatesText, readTarifGrid, type CreatorForTarif, type InvoiceItemForPast } from "../_shared/tarif.ts";
 import { designeCreateur } from "../_shared/nomRoster.ts";
+import { ORIGINE_AIDE, ORIGINE_CLES, origineAbsente } from "../_shared/contactOrigine.ts";
 
 type Json = Record<string, unknown>;
 type Args = Record<string, unknown>;
@@ -3239,7 +3240,20 @@ const CHAMPS_CONTACT = {
   telephone: { type: "string" },
   ville: { type: "string" },
   categorie: { type: "string", description: `Une de : ${CONTACT_TAGS.join(", ")} (Marque par défaut ; une autre valeur est rapprochée, sinon Autre)` },
+  origine: { type: "string", enum: [...ORIGINE_CLES], description: ORIGINE_AIDE },
+  origine_detail: { type: "string", description: "Précision sur l'origine, courte : la page ou la liste où l'adresse a été lue, qui a recommandé le contact, etc." },
 } as const;
+
+/** Créer des fiches ; si la base n'a pas encore les colonnes d'origine (SQL pas appliqué), on recommence sans elles. */
+async function insererContacts(sb: SupabaseClient, fiches: Record<string, unknown>[]): Promise<{ data: { id: string }[]; error: { message: string } | null }> {
+  const r = await sb.from("contacts").insert(fiches).select("id");
+  if (r.error && origineAbsente(r.error) && fiches.some((f) => "origine" in f || "origine_detail" in f)) {
+    const sans = fiches.map((f) => Object.fromEntries(Object.entries(f).filter(([k]) => k !== "origine" && k !== "origine_detail")));
+    const r2 = await sb.from("contacts").insert(sans).select("id");
+    return { data: (r2.data as { id: string }[] | null) ?? [], error: r2.error };
+  }
+  return { data: (r.data as { id: string }[] | null) ?? [], error: r.error };
+}
 
 /** Tout le carnet, pour chercher les doublons (par pages : l'API en rend 1 000 au plus par appel). */
 async function carnetPourDoublons(sb: SupabaseClient): Promise<ContactExistant[] | null> {
@@ -3280,8 +3294,9 @@ const ajouterContact: Tool = {
       const suivie = dejaSuivie((suivies as Json[] | null)?.map((x) => ({ ...x, id: String(x.id) })) ?? [], Date.now());
       if (suivie) return fail(texteDejaSuivie(suivie, String(lu.c.brand ?? "")));
     }
-    const { data, error } = await sb.from("contacts").insert(lu.c).select("id").single<{ id: string }>();
-    if (error) return fail(`Contact non créé : ${error.message}`);
+    const { data: lignes, error } = await insererContacts(sb, [lu.c]);
+    const data = lignes[0];
+    if (error || !data) return fail(`Contact non créé : ${error?.message ?? "aucune fiche renvoyée"}`);
     return ok([`Contact ajouté : ${lu.c.brand} [contact ${data.id}].`, ...lu.remarques.map((r) => `Remarque : ${r}.`), alerteMemeMarque(d.memeMarque)].filter(Boolean).join("\n"));
   },
 };
@@ -3309,9 +3324,9 @@ const ajouterContacts: Tool = {
     let crees: { id: string }[] = [];
     if (tri.aCreer.length) {
       // Un seul envoi : tout le lot est créé, ou rien.
-      const { data, error } = await sb.from("contacts").insert(tri.aCreer.map((x) => x.c)).select("id");
+      const { data, error } = await insererContacts(sb, tri.aCreer.map((x) => x.c));
       if (error) return fail(`Rien n'a été ajouté : ${error.message}`);
-      crees = (data as { id: string }[] | null) ?? [];
+      crees = data;
     }
     return ok([
       `# Lot de contacts : ${tri.aCreer.length} ajoutée(s), ${tri.dejaLa.length} déjà au carnet, ${tri.refuses.length} refusée(s)`,
