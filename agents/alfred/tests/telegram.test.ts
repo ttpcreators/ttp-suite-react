@@ -1094,3 +1094,20 @@ describe("la veille du pont WhatsApp", () => {
     expect(alertePont("inconnu", "connecte")).toBeNull();
   });
 });
+
+describe("Contexte sous un texte WhatsApp (14 décembre 2026)", () => {
+  const brut = "Pour Léa sur WhatsApp · 33612345678\nContexte : Nova veut Léa pour un Reel avant Noël.\nContexte : Je lui demande ses dispos.\nHello Léa, tu es dispo la semaine prochaine pour un Reel Nova ?";
+  it("s'affiche en italique sous l'intitulé, hors du bloc à copier", () => {
+    const [m] = messagesFor("02-whatsapp.txt", brut);
+    expect(m.text.startsWith("Pour Léa sur WhatsApp\n_Nova veut Léa pour un Reel avant Noël\\._\n_Je lui demande ses dispos\\._\n```\nHello Léa")).toBe(true);
+    expect(m.text).not.toMatch(/```[\s\S]*Contexte/);
+  });
+  it("ne part jamais chez le destinataire", () => {
+    expect(aEnvoyerWhatsApp("02-whatsapp.txt", brut)).toBe("Pour Léa sur WhatsApp · 33612345678\nHello Léa, tu es dispo la semaine prochaine pour un Reel Nova ?\n");
+    expect(lireContexte(["Contexte : a", "Contexte : b", "Contexte : c", "Texte"])).toEqual({ contexte: ["a", "b"], reste: ["Contexte : c", "Texte"] });
+  });
+  it("une ligne « Contexte : » perdue dans le texte reste une note : le texte ne part pas tel quel", () => {
+    expect(aEnvoyerWhatsApp("02-whatsapp.txt", "Pour Léa sur WhatsApp\nHello Léa\nContexte : à relancer")).toBeNull();
+  });
+});
+import { lireContexte } from "../telegram.mjs";

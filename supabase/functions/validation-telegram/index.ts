@@ -13,7 +13,8 @@
 // Règles : _shared/validationTelegram.ts. Rien d'autre n'est possible par ce bot.
 // ============================================================================
 import { getServiceClient } from "../_shared/google.ts";
-import { REFUS_CLIC, demandeId, demandeNePasRepondre, lireClic, lireConsignes, memeSecret, messageApres, messageMaj, questionModifier, texteResultat, texteTout, texteDemandeModifier } from "../_shared/validationTelegram.ts";
+import { REFUS_CLIC, demandeId, demandeNePasRepondre, demandePasClair, lireClic, lireConsignes, memeSecret, messageApres, messageMaj, questionModifier, texteResultat, texteTout, texteDemandeModifier } from "../_shared/validationTelegram.ts";
+import { sansRisque } from "../_shared/carteMail.ts";
 import { apiValidation, groupeValidation, majMessage, prendreMessage, rendreMessage, viderAlertes } from "../_shared/validationBot.ts";
 
 const SECRET = Deno.env.get("VALIDATION_WEBHOOK_SECRET") ?? "";
@@ -116,20 +117,43 @@ Deno.serve(async (req: Request) => {
     });
     return fini();
   }
-  // « Tout envoyer » : chaque mail encore à confirmer (moins de 7 jours) passe par la même fonction
-  // de la base que Confirmer, un par un : elle refait tous ses contrôles pour chacun.
+  // « Pas clair » (14 décembre 2026) : Alfred reçoit une demande d'explication ; le mail reste à
+  // confirmer, ses boutons restent. Une seule demande par mail toutes les 10 minutes.
+  if (c.pasClair) {
+    const sb = getServiceClient();
+    const { data: a } = await sb.schema("agent").from("actions").select("id, cible, contexte, contenu, statut").eq("id", c.action).maybeSingle();
+    if (!a || (a as { statut: string }).statut !== "a_valider") {
+      await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: "Ce mail n'est plus à confirmer." });
+      return fini();
+    }
+    const { data: deja } = await sb.schema("agent").from("demandes").select("id")
+      .like("contexte", `Bouton « Pas clair » de TTP Validation, proposition ${c.action}%`)
+      .gte("cree_le", new Date(Date.now() - 10 * 60000).toISOString()).limit(1);
+    if (!(deja as unknown[] | null)?.length) {
+      const d = demandePasClair(a as { id: string; cible: string | null; contexte: string | null; contenu: string | null });
+      await sb.schema("agent").from("demandes").insert({ texte: d.texte, contexte: d.contexte, auteur: "Marc (TTP Validation)", auteur_id: COMPTE });
+    }
+    await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: "Alfred t'explique ce mail dans un instant." });
+    console.log("validation-telegram : pas clair, explication demandée à Alfred");
+    return fini();
+  }
+  // « Tout envoyer » : chaque mail SANS RISQUE encore à confirmer (moins de 7 jours : ni prix, ni
+  // date, ni droits, carteMail.ts) passe par la même fonction de la base que Confirmer, un par un :
+  // elle refait tous ses contrôles pour chacun. Les mails « À lire » attendent leur propre Confirmer.
   if (c.tout) {
     const sb = getServiceClient();
-    const { data: liste } = await sb.schema("agent").from("actions").select("id")
+    const { data: tous } = await sb.schema("agent").from("actions").select("id, contenu")
       .eq("statut", "a_valider").eq("type", "brouillon_mail").not("grant_id", "is", null)
       .gte("cree_le", new Date(Date.now() - 7 * 86400000).toISOString()).order("cree_le").limit(30);
+    const liste = ((tous ?? []) as { id: string; contenu: string | null }[]).filter((x) => sansRisque(x.contenu));
+    const aLire = ((tous ?? []) as unknown[]).length - liste.length;
     let valides = 0, refus = 0;
-    for (const a of (liste ?? []) as { id: string }[]) {
+    for (const a of liste) {
       const { data: r } = await sb.schema("agent").rpc("valider_par_telegram", { p_action: a.id, p_valider: true, p_compte: COMPTE });
       if ((r as { ok?: boolean } | null)?.ok) valides++;
       else refus++;
     }
-    await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: texteTout(valides, refus) });
+    await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: texteTout(valides, refus, aLire) });
     // Chaque message du groupe passe à ✅ par la route /maj, réveillée par la base (histoire 3).
     // Ici, on retire seulement le bouton Tout envoyer, pour qu'il ne serve pas deux fois.
     await apiValidation("editMessageReplyMarkup", { chat_id: c.chatId, message_id: c.messageId, reply_markup: { inline_keyboard: [] } });

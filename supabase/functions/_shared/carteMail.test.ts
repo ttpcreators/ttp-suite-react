@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { carteMail, engagements, lireEntete, lireNote, nomsDestinataires, repere, sansRisque } from "./carteMail.ts";
+import { propositionBrouillon } from "./verrouAgent.ts";
+
+const brouillon = (texte: string, extra: Record<string, unknown> = {}) => ({
+  from: "Talent <talent@agence.fr>", to: "Julie Martin <julie@marque-exemple.fr>", cc: "", bcc: "", subject: "Re: Reel de Noël",
+  texte, pieces: [], claude: true, ...extra,
+});
+const NOTE = "Réponse à Julie (Nova) pour Léa | Julie veut Léa pour un Reel avant Noël. | Je réponds : on demande budget, droits et exclusivité. | « On peut monter à 600 € ? »";
+
+describe("la carte d'un mail (14 décembre 2026)", () => {
+  it("lit l'en-tête écrit par le serveur, avec la note d'Alfred", () => {
+    const p = propositionBrouillon(brouillon("Bonjour Julie") as never, "talent", "r-84", NOTE);
+    if ("erreur" in p) throw new Error(p.erreur);
+    const e = lireEntete(p.contexte);
+    expect(e).toMatchObject({ de: "Talent <talent@agence.fr>", objet: "Re: Reel de Noël", a: "Julie Martin <julie@marque-exemple.fr>", prospection: false });
+    expect(e?.note).toBe(NOTE);
+    expect(lireEntete("Pourquoi : relance")).toBeNull();
+  });
+
+  it("découpe la note : titre, deux lignes, citation", () => {
+    expect(lireNote(NOTE)).toEqual({
+      titre: "Réponse à Julie (Nova) pour Léa",
+      lignes: ["Julie veut Léa pour un Reel avant Noël.", "Je réponds : on demande budget, droits et exclusivité."],
+      citation: "On peut monter à 600 € ?",
+    });
+    // Une note libre s'affiche telle quelle, sans titre.
+    expect(lireNote("Relance la facture de novembre")).toEqual({ titre: null, lignes: ["Relance la facture de novembre"], citation: null });
+  });
+
+  it("les noms des destinataires", () => {
+    expect(nomsDestinataires("Julie Martin <julie@x.fr>, b@y.fr")).toBe("Julie Martin, b@y.fr");
+    expect(nomsDestinataires("a@x.fr, b@x.fr, c@x.fr, d@x.fr")).toBe("a@x.fr, b@x.fr et 2 autres");
+  });
+
+  it("repère ce qui engage l'agence", () => {
+    expect(engagements("Bonjour, pour ce Reel ce serait 800 € HT.")).toEqual(["un prix (800 € HT)"]);
+    expect(engagements("On tourne jeudi 18 décembre, en exclusivité 3 mois, avec droits d'usage 6 mois.")).toEqual(["une date (jeudi 18 décembre)", "une exclusivité", "des droits"]);
+    expect(engagements("Je vous envoie le contrat à signer.")).toEqual(["un contrat"]);
+    expect(engagements("Bonjour,\n\nVoici le devis.\n\nPièces jointes : devis-nova.pdf")).toEqual(["une pièce jointe (devis-nova.pdf)"]);
+  });
+
+  it("une relance de facture reste sans risque : le montant et l'échéance sont déjà dus", () => {
+    expect(sansRisque("Bonjour Julie,\n\nPetit rappel : la facture 2026-301 de 1 200 € HT arrivait à échéance le 10 décembre. Pourriez-vous me confirmer le virement ?\n\nBelle journée")).toBe(true);
+    expect(sansRisque("Bonjour,\n\nMerci pour votre retour, je reviens vers vous très vite.")).toBe(true);
+  });
+
+  it("le fil cité sous le mail ne compte pas", () => {
+    expect(sansRisque("Merci Julie, c'est noté.\n\nLe jeu. 12 déc. 2026, Julie a écrit :\n> Budget 800 € jeudi 18 décembre")).toBe(true);
+  });
+
+  it("repère « À lire » ou « Sans risque »", () => {
+    expect(repere("Ce serait 800 € HT.")).toEqual({ aLire: true, texte: "À lire : un prix (800 € HT)" });
+    expect(repere("Merci !").aLire).toBe(false);
+  });
+
+  it("la carte : titre, deux lignes, citation, repère, destinataire réel, mail replié, sans id ni boîte", () => {
+    const p = propositionBrouillon(brouillon("Bonjour Julie,\n\nAvec plaisir. Pouvez-vous me donner le budget prévu ?") as never, "talent", "r-84a9", NOTE);
+    if ("erreur" in p) throw new Error(p.erreur);
+    const html = carteMail(p) as string;
+    expect(html.startsWith("<b>Réponse à Julie (Nova) pour Léa</b>\n\nJulie veut Léa pour un Reel avant Noël.\nJe réponds : on demande budget, droits et exclusivité.\n\n<blockquote>« On peut monter à 600 € ? »</blockquote>")).toBe(true);
+    expect(html).toContain("À : Julie Martin · Objet : Re: Reel de Noël");
+    expect(html).toContain("<blockquote expandable>De : Talent &lt;talent@agence.fr&gt;\nÀ : Julie Martin &lt;julie@marque-exemple.fr&gt;\nObjet : Re: Reel de Noël\n\nBonjour Julie,");
+    expect(html).toContain("<i>Sans risque : ni prix, ni date, ni droits</i>");
+    expect(html).not.toContain("r-84a9");
+    expect(html).not.toContain("boîte");
+  });
+
+  it("sans note structurée : « Réponse à » ou « Mail à » le destinataire, et le repère À lire", () => {
+    const p = propositionBrouillon(brouillon("Ce serait 900 € HT.", { subject: "Collab" }) as never, "partnerships", "r-1", "Proposition de prix");
+    if ("erreur" in p) throw new Error(p.erreur);
+    const html = carteMail(p) as string;
+    expect(html.startsWith("<b>Mail à Julie Martin</b>\n\nProposition de prix")).toBe(true);
+    expect(html).toContain("⚠️ <b>À lire : un prix (900 € HT)</b>");
+  });
+
+  it("prospection : le préfixe en tête du titre ; tout est échappé", () => {
+    const p = propositionBrouillon(brouillon("Bonjour") as never, "partnerships", "r-2", "Prospection · Nouveau contact à <b>Nova</b> | Premier mail.");
+    if ("erreur" in p) throw new Error(p.erreur);
+    expect((carteMail(p) as string).startsWith("<b>Prospection · Nouveau contact à &lt;b&gt;Nova&lt;/b&gt;</b>")).toBe(true);
+  });
+});

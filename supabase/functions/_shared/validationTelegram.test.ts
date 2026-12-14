@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DONNEE_TOUT, donneeModifier, lireConsignes, questionModifier, alerteHtml, demandeId, donneeBouton, lireClic, memeSecret, messageApres, messageProposition, texteResultat, texteTout, donneeNePasRepondre, demandeNePasRepondre, PHRASE_LECON, texteDemandeModifier, messageMaj } from "./validationTelegram.ts";
+import { DONNEE_TOUT, donneeModifier, lireConsignes, questionModifier, alerteHtml, demandeId, donneeBouton, lireClic, memeSecret, messageApres, messageProposition, texteResultat, texteTout, donneeNePasRepondre, demandeNePasRepondre, PHRASE_LECON, texteDemandeModifier, messageMaj, donneePasClair, demandePasClair } from "./validationTelegram.ts";
 
 const ID = "0a263cc9-6bb4-4c8c-9a10-bc2b4bd16af4";
 const cfg = { marcId: "42", groupeId: "-1001" };
@@ -78,7 +78,9 @@ describe("Tout envoyer", () => {
   it("le bouton n'apparaît qu'à partir de deux mails à confirmer", () => {
     const a = { id: ID, type: "brouillon_mail", cible: "Nova", contenu: "Bonjour" };
     expect(messageProposition(a, 1).boutons).toHaveLength(2);
-    expect(messageProposition(a, 3).boutons[2]).toEqual([{ text: "Tout envoyer (3 mails)", callback_data: DONNEE_TOUT }]);
+    expect(messageProposition(a, 3).boutons[2]).toEqual([{ text: "Tout envoyer (3 sans risque)", callback_data: DONNEE_TOUT }]);
+    // Un mail « À lire » (un prix) n'a jamais Tout envoyer sous lui (14 décembre 2026).
+    expect(messageProposition({ ...a, contenu: "Bonjour, ce serait 800 € HT." }, 3).boutons).toHaveLength(2);
     expect(messageProposition({ ...a, type: "alerte" }, 3).boutons).toHaveLength(1);
   });
   it("la bulle", () => {
@@ -118,7 +120,7 @@ describe("alerteHtml", () => {
 describe("Ne pas répondre (histoire 5, 5 décembre 2026)", () => {
   const a = { id: ID, type: "brouillon_mail", cible: "Nova", contenu: "Bonjour" };
   it("seul sur la deuxième ligne, sous un mail seulement", () => {
-    expect(messageProposition(a).boutons[1]).toEqual([{ text: "Ne pas répondre", callback_data: `n:${ID}` }]);
+    expect(messageProposition(a).boutons[1]).toEqual([{ text: "Ne pas répondre", callback_data: `n:${ID}` }, { text: "Pas clair", callback_data: `p:${ID}` }]);
     expect(donneeNePasRepondre(ID)).toBe(`n:${ID}`);
     expect(Buffer.byteLength(donneeNePasRepondre(ID))).toBeLessThanOrEqual(64);
     expect(messageProposition({ ...a, type: "alerte" }).boutons.flat().some((b) => b.text === "Ne pas répondre")).toBe(false);
@@ -183,5 +185,25 @@ describe("Histoire 3 : le message du groupe suit l'état, par n'importe quel che
     const m = messageMaj({ ...a, contenu: "x".repeat(9000), statut: "valide" }) ?? "";
     expect(m).not.toContain("<équipe>");
     expect(m.length).toBeLessThanOrEqual(4000);
+  });
+});
+
+describe("Pas clair (14 décembre 2026)", () => {
+  const clic = (data: string, from = "42") => ({ callback_query: { id: "c1", data, from: { id: from }, message: { message_id: 7, chat: { id: "-1001" } } } });
+  it("le clic : seulement Marc, rien n'est validé", () => {
+    expect(donneePasClair(ID)).toBe(`p:${ID}`);
+    expect(lireClic(clic(`p:${ID}`), cfg)).toMatchObject({ ok: true, pasClair: true, valider: false, action: ID });
+    expect(lireClic(clic(`p:${ID}`, "99"), cfg)).toMatchObject({ ok: false, raison: "inconnu" });
+  });
+  it("la demande à Alfred : deux lignes, le mail reste à confirmer, la leçon", () => {
+    const d = demandePasClair({ id: ID, cible: "À : julie@nova.fr", contexte: "ctx", contenu: "Bonjour" });
+    expect(d.texte).toContain("deux lignes");
+    expect(d.texte).toContain("ne le repropose pas");
+    expect(d.texte.length).toBeLessThanOrEqual(2000);
+    expect(d.contexte.startsWith(`Bouton « Pas clair » de TTP Validation, proposition ${ID}`)).toBe(true);
+  });
+  it("la bulle de Tout envoyer dit ce qui reste à lire", () => {
+    expect(texteTout(3, 0, 2)).toBe("3 mails validés, Alfred les envoie dans la minute. 2 à lire restent à confirmer un par un.");
+    expect(texteTout(0, 0, 2)).toBe("Aucun mail sans risque. 2 à lire restent à confirmer un par un.");
   });
 });
