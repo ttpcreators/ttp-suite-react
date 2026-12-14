@@ -60,7 +60,7 @@ export type NoteCarte = { titre: string | null; lignes: string[]; citation: stri
  * l'historique, l'humeur de l'autre, s'affichent en petit sous les deux lignes ; « Ensuite : »
  * seulement une fois le mail validé ; « Version A/B » range deux versions du même mail.
  */
-const EXTRA = /^(en jeu|prix conseillé|prix conseille|historique|humeur)\s*:\s*/i;
+const EXTRA = /^(piège|piege|en jeu|prix conseillé|prix conseille|historique|humeur)\s*:\s*/i;
 const SUITE = /^ensuite\s*:\s*/i;
 const VERSION = /^version\s+([ab])\b\s*:?\s*/i;
 
@@ -80,6 +80,7 @@ export function lireNote(note: unknown): NoteCarte {
     const q = /^(?:cité\s*:\s*)?[«"“](.+?)[»"”]?$/i.exec(s);
     if (!citation && q && /^(cité|[«"“])/i.test(s)) citation = coupe(q[1].replace(/[»"”]\s*$/, "").trim(), 200);
     else if (SUITE.test(s)) suite = coupe(s.replace(SUITE, ""), 160);
+    else if (/^pi[èe]ge\s*:/i.test(s)) extras.unshift(`⚠️ ${coupe(s, 120)}`);
     else if (EXTRA.test(s)) { if (extras.length < 3) extras.push(coupe(s, 120)); }
     else if (VERSION.test(s)) { /* lu par versionDe */ }
     else if (lignes.length < 2) lignes.push(coupe(s, 160));
