@@ -53,24 +53,75 @@ export function nomsDestinataires(a: string): string {
   return noms.length > 2 ? `${noms.slice(0, 2).join(", ")} et ${noms.length - 2} autre${noms.length > 3 ? "s" : ""}` : noms.join(", ");
 }
 
-export type NoteCarte = { titre: string | null; lignes: string[]; citation: string | null };
+export type NoteCarte = { titre: string | null; lignes: string[]; citation: string | null; extras?: string[]; suite?: string | null };
+
+/**
+ * Les segments marqués (14 décembre 2026, deuxième série) : ce qui est en jeu, le prix conseillé,
+ * l'historique, l'humeur de l'autre, s'affichent en petit sous les deux lignes ; « Ensuite : »
+ * seulement une fois le mail validé ; « Version A/B » range deux versions du même mail.
+ */
+const EXTRA = /^(en jeu|prix conseillé|prix conseille|historique|humeur)\s*:\s*/i;
+const SUITE = /^ensuite\s*:\s*/i;
+const VERSION = /^version\s+([ab])\b\s*:?\s*/i;
 
 /** Le contexte d'Alfred découpé : titre (s'il commence par un genre connu), deux lignes, une citation. */
 export function lireNote(note: unknown): NoteCarte {
   const n = String(note ?? "").replace(/\s+/g, " ").trim();
-  if (!n) return { titre: null, lignes: [], citation: null };
+  if (!n) return { titre: null, lignes: [], citation: null, extras: [], suite: null };
   const segs = n.split(/\s*\|\s*/).map((s) => s.trim()).filter(Boolean);
-  if (segs.length < 2) return { titre: null, lignes: [coupe(n, 300)], citation: null };
+  if (segs.length < 2) return { titre: null, lignes: [coupe(n, 300)], citation: null, extras: [], suite: null };
   let titre: string | null = null;
   if (GENRES.test(segs[0]) && segs[0].length <= 90) titre = segs.shift() as string;
   let citation: string | null = null;
+  let suite: string | null = null;
   const lignes: string[] = [];
+  const extras: string[] = [];
   for (const s of segs) {
     const q = /^(?:cité\s*:\s*)?[«"“](.+?)[»"”]?$/i.exec(s);
     if (!citation && q && /^(cité|[«"“])/i.test(s)) citation = coupe(q[1].replace(/[»"”]\s*$/, "").trim(), 200);
+    else if (SUITE.test(s)) suite = coupe(s.replace(SUITE, ""), 160);
+    else if (EXTRA.test(s)) { if (extras.length < 3) extras.push(coupe(s, 120)); }
+    else if (VERSION.test(s)) { /* lu par versionDe */ }
     else if (lignes.length < 2) lignes.push(coupe(s, 160));
   }
-  return { titre, lignes, citation };
+  return { titre, lignes, citation, extras, suite };
+}
+
+/** « Version A » ou « Version B » dans la note : deux versions du même mail, proposées côte à côte. */
+export function versionDe(note: unknown): "A" | "B" | null {
+  const segs = String(note ?? "").split(/\s*\|\s*/);
+  for (const s of segs) {
+    const m = VERSION.exec(s.trim());
+    if (m) return m[1].toUpperCase() as "A" | "B";
+  }
+  return null;
+}
+
+/** Le créateur nommé dans le titre (« … pour Léa ») : le bouton « Prévenir Léa ». */
+export function createurDuTitre(titre: unknown): string | null {
+  return /\bpour\s+([A-ZÀ-Ý][\p{L}'’-]{1,30})/u.exec(String(titre ?? ""))?.[1] ?? null;
+}
+
+/** Un mail écrit en anglais (mots courants des deux langues comptés) : la carte le dit. */
+export function enAnglais(contenu: unknown): boolean {
+  const mots = String(contenu ?? "").toLowerCase().split(/[^a-zà-ÿ']+/);
+  const en = new Set(["the", "and", "you", "your", "we", "for", "with", "please", "thanks", "thank", "regards", "would", "could", "our", "this", "that", "best", "looking", "forward", "is", "are"]);
+  const fr = new Set(["le", "la", "les", "et", "vous", "nous", "pour", "avec", "merci", "bonjour", "est", "sont", "une", "des", "du", "votre", "notre", "cordialement", "je", "pas"]);
+  let a = 0, f = 0;
+  for (const m of mots) { if (en.has(m)) a++; else if (fr.has(m)) f++; }
+  return a >= 4 && a > f * 2;
+}
+
+/** Les noms des pièces jointes du mail (dernière ligne « Pièces jointes : … » écrite par le serveur). */
+export function piecesJointes(contenu: unknown): string | null {
+  return /\n\s*Pièces jointes : (.+)\s*$/.exec(String(contenu ?? ""))?.[1]?.trim() ?? null;
+}
+
+/** Le titre de la carte (celui d'Alfred, sinon « Réponse à » ou « Mail à » le destinataire). */
+export function titreCarte(contexte: unknown): string | null {
+  const e = lireEntete(contexte);
+  if (!e) return null;
+  return lireNote(e.note).titre ?? `${/^(re|ré|ref)\s*:/i.test(e.objet) ? "Réponse" : "Mail"} à ${nomsDestinataires(e.a) || "(personne)"}`;
 }
 
 const coupe = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
@@ -121,14 +172,16 @@ const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g,
  * Le texte HTML (Telegram) de la carte d'un mail à confirmer, ou null si le contexte n'est pas un
  * en-tête de mail du serveur (la carte d'avant s'applique alors).
  */
-export function carteMail(a: { contexte?: string | null; contenu?: string | null }, max = 3000): string | null {
+export function carteMail(a: { contexte?: string | null; contenu?: string | null }, max = 3000, { apres = false } = {}): string | null {
   const e = lireEntete(a.contexte);
   if (!e) return null;
   const noms = nomsDestinataires(e.a) || "(personne)";
   const note = lireNote(e.note);
-  const titre = note.titre ?? `${/^(re|ré|ref)\s*:/i.test(e.objet) ? "Réponse" : "Mail"} à ${noms}`;
+  const v = versionDe(e.note);
+  const titre = `${v ? `Version ${v} · ` : ""}${note.titre ?? `${/^(re|ré|ref)\s*:/i.test(e.objet) ? "Réponse" : "Mail"} à ${noms}`}`;
   const r = repere(a.contenu);
   const contenu = String(a.contenu ?? "").trim();
+  const pj = piecesJointes(contenu);
   const entete = [`De : ${e.de}`, `À : ${e.a}`, ...(e.cc ? [`Cc : ${e.cc}`] : []), ...(e.cci ? [`Cci : ${e.cci}`] : []), `Objet : ${e.objet || "(sans objet)"}`].join("\n");
   const plein = `${entete}\n\n${contenu}`;
   const corps = plein.length > max ? `${plein.slice(0, max)}…\n(suite dans la page Agents)` : plein;
@@ -136,8 +189,10 @@ export function carteMail(a: { contexte?: string | null; contenu?: string | null
     `<b>${esc(e.prospection ? `Prospection · ${titre}` : titre)}</b>`,
     note.lignes.length ? note.lignes.map(esc).join("\n") : "",
     note.citation ? `<blockquote>« ${esc(note.citation)} »</blockquote>` : "",
+    note.extras?.length ? note.extras.map((x) => `<i>${esc(x)}</i>`).join("\n") : "",
     r.aLire ? `⚠️ <b>${esc(r.texte)}</b>` : `<i>${esc(r.texte)}</i>`,
-    `À : ${esc(noms)} · Objet : ${esc(coupe(e.objet || "(sans objet)", 80))}`,
+    [`À : ${esc(noms)} · Objet : ${esc(coupe(e.objet || "(sans objet)", 80))}`, ...(enAnglais(contenu) ? ["Réponse en anglais"] : []), ...(pj ? [`📎 ${esc(coupe(pj, 120))}`] : [])].join("\n"),
+    apres && note.suite ? `<b>Ensuite :</b> ${esc(note.suite)}` : "",
     `<blockquote expandable>${esc(corps)}</blockquote>`,
   ].filter(Boolean).join("\n\n");
 }

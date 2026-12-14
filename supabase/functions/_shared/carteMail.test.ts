@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { carteMail, engagements, lireEntete, lireNote, nomsDestinataires, repere, sansRisque } from "./carteMail.ts";
+import { carteMail, createurDuTitre, enAnglais, piecesJointes, titreCarte, versionDe, engagements, lireEntete, lireNote, nomsDestinataires, repere, sansRisque } from "./carteMail.ts";
 import { propositionBrouillon } from "./verrouAgent.ts";
+import { cleDeContexte, memeCle } from "./memeMail.ts";
 
 const brouillon = (texte: string, extra: Record<string, unknown> = {}) => ({
   from: "Talent <talent@agence.fr>", to: "Julie Martin <julie@marque-exemple.fr>", cc: "", bcc: "", subject: "Re: Reel de Noël",
@@ -23,9 +24,11 @@ describe("la carte d'un mail (14 décembre 2026)", () => {
       titre: "Réponse à Julie (Nova) pour Léa",
       lignes: ["Julie veut Léa pour un Reel avant Noël.", "Je réponds : on demande budget, droits et exclusivité."],
       citation: "On peut monter à 600 € ?",
+      extras: [],
+      suite: null,
     });
     // Une note libre s'affiche telle quelle, sans titre.
-    expect(lireNote("Relance la facture de novembre")).toEqual({ titre: null, lignes: ["Relance la facture de novembre"], citation: null });
+    expect(lireNote("Relance la facture de novembre")).toEqual({ titre: null, lignes: ["Relance la facture de novembre"], citation: null, extras: [], suite: null });
   });
 
   it("les noms des destinataires", () => {
@@ -78,5 +81,40 @@ describe("la carte d'un mail (14 décembre 2026)", () => {
     const p = propositionBrouillon(brouillon("Bonjour") as never, "partnerships", "r-2", "Prospection · Nouveau contact à <b>Nova</b> | Premier mail.");
     if ("erreur" in p) throw new Error(p.erreur);
     expect((carteMail(p) as string).startsWith("<b>Prospection · Nouveau contact à &lt;b&gt;Nova&lt;/b&gt;</b>")).toBe(true);
+  });
+});
+
+describe("la carte, deuxième série (14 décembre 2026)", () => {
+  const NOTE2 = "Réponse à Julie (Nova) pour Léa | Julie veut Léa pour un Reel. | Je propose : 900 € HT. | En jeu : 900 € HT, Julie attend depuis 2 jours | Prix conseillé : 700 à 900 € | Historique : 3e échange, dernier deal 800 € en octobre | Humeur : pressée | Ensuite : j'attends sa réponse jusqu'à jeudi";
+  const carte = (note: string, texte = "Bonjour Julie, ce serait 900 € HT.", extra: Record<string, unknown> = {}) => {
+    const p = propositionBrouillon(brouillon(texte, extra) as never, "talent", "r-9", note);
+    if ("erreur" in p) throw new Error(p.erreur);
+    return p;
+  };
+  it("ce qui est en jeu, le prix conseillé, l'historique et l'humeur, en petit ; la suite après validation seulement", () => {
+    const p = carte(NOTE2);
+    const avant = carteMail(p) as string;
+    expect(avant).toContain("<i>En jeu : 900 € HT, Julie attend depuis 2 jours</i>\n<i>Prix conseillé : 700 à 900 €</i>\n<i>Historique : 3e échange, dernier deal 800 € en octobre</i>");
+    expect(avant).not.toContain("Humeur");
+    expect(avant).not.toContain("Ensuite");
+    expect(carteMail(p, 3000, { apres: true })).toContain("<b>Ensuite :</b> j'attends sa réponse jusqu'à jeudi");
+  });
+  it("le créateur du titre, la langue, les pièces jointes", () => {
+    expect(createurDuTitre("Réponse à Julie (Nova) pour Léa")).toBe("Léa");
+    expect(createurDuTitre("Relance à Julie (Nova)")).toBeNull();
+    expect(enAnglais("Hi Julie, thank you for your message. We would love to work with you, please send the brief. Best regards")).toBe(true);
+    expect(enAnglais("Bonjour Julie, merci pour votre message, nous serions ravis.")).toBe(false);
+    expect(piecesJointes("Bonjour\n\nPièces jointes : kit.pdf, tarifs.pdf")).toBe("kit.pdf, tarifs.pdf");
+    const html = carteMail(carte("Réponse à Julie | Je réponds. | Merci.", "Hi Julie, thank you for your message. We would love to work with you, please send the brief. Best regards", { pieces: [{ nom: "kit.pdf" }] })) as string;
+    expect(html).toContain("Réponse en anglais\n📎 kit.pdf");
+  });
+  it("deux versions du même mail restent côte à côte, avec leur lettre dans le titre", () => {
+    const a = carte("Réponse à Julie (Nova) | Version A : courte | Je réponds oui.");
+    const b = carte("Réponse à Julie (Nova) | Version B : détaillée | Je réponds oui avec les conditions.");
+    expect(versionDe("x | Version B : détaillée")).toBe("B");
+    expect(memeCle(cleDeContexte(a.contexte), cleDeContexte(b.contexte))).toBe(false);
+    expect(memeCle(cleDeContexte(a.contexte), cleDeContexte(carte("Réponse à Julie (Nova) | Version A | Autre texte.").contexte))).toBe(true);
+    expect((carteMail(b) as string).startsWith("<b>Version B · Réponse à Julie (Nova)</b>")).toBe(true);
+    expect(titreCarte(b.contexte)).toBe("Réponse à Julie (Nova)");
   });
 });

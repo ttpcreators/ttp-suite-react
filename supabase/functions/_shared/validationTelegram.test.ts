@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DONNEE_TOUT, donneeModifier, lireConsignes, questionModifier, alerteHtml, demandeId, donneeBouton, lireClic, memeSecret, messageApres, messageProposition, texteResultat, texteTout, donneeNePasRepondre, demandeNePasRepondre, PHRASE_LECON, texteDemandeModifier, messageMaj, donneePasClair, demandePasClair } from "./validationTelegram.ts";
+import { DONNEE_TOUT, donneeModifier, lireConsignes, questionModifier, alerteHtml, demandeId, donneeBouton, lireClic, memeSecret, messageApres, messageProposition, texteResultat, texteTout, donneeNePasRepondre, demandeNePasRepondre, PHRASE_LECON, texteDemandeModifier, messageMaj, donneePasClair, demandePasClair, clavierPlus, clavierApres, demandeDemain, demandePrevenir } from "./validationTelegram.ts";
 
 const ID = "0a263cc9-6bb4-4c8c-9a10-bc2b4bd16af4";
 const cfg = { marcId: "42", groupeId: "-1001" };
@@ -31,7 +31,7 @@ describe("lireClic", () => {
   });
   it("données illisibles ou réglages absents : refusé", () => {
     expect(lireClic(clic({ data: "v:pas-un-id" }), cfg)).toMatchObject({ ok: false, raison: "donnee" });
-    expect(lireClic(clic({ data: `x:${ID}` }), cfg)).toMatchObject({ ok: false, raison: "donnee" });
+    expect(lireClic(clic({ data: `z:${ID}` }), cfg)).toMatchObject({ ok: false, raison: "donnee" });
     expect(lireClic(clic(), { marcId: "", groupeId: "-1001" })).toMatchObject({ ok: false, raison: "inconnu" });
     expect(lireClic(clic(), { marcId: "42", groupeId: "" })).toMatchObject({ ok: false, raison: "autre_groupe" });
     expect(lireClic({}, cfg)).toEqual({ ok: false, raison: "pas_un_clic" });
@@ -120,7 +120,7 @@ describe("alerteHtml", () => {
 describe("Ne pas répondre (histoire 5, 5 décembre 2026)", () => {
   const a = { id: ID, type: "brouillon_mail", cible: "Nova", contenu: "Bonjour" };
   it("seul sur la deuxième ligne, sous un mail seulement", () => {
-    expect(messageProposition(a).boutons[1]).toEqual([{ text: "Ne pas répondre", callback_data: `n:${ID}` }, { text: "Pas clair", callback_data: `p:${ID}` }]);
+    expect(messageProposition(a).boutons[1]).toEqual([{ text: "Ne pas répondre", callback_data: `n:${ID}` }, { text: "Pas clair", callback_data: `p:${ID}` }, { text: "Plus…", callback_data: `o:${ID}` }]);
     expect(donneeNePasRepondre(ID)).toBe(`n:${ID}`);
     expect(Buffer.byteLength(donneeNePasRepondre(ID))).toBeLessThanOrEqual(64);
     expect(messageProposition({ ...a, type: "alerte" }).boutons.flat().some((b) => b.text === "Ne pas répondre")).toBe(false);
@@ -205,5 +205,40 @@ describe("Pas clair (14 décembre 2026)", () => {
   it("la bulle de Tout envoyer dit ce qui reste à lire", () => {
     expect(texteTout(3, 0, 2)).toBe("3 mails validés, Alfred les envoie dans la minute. 2 à lire restent à confirmer un par un.");
     expect(texteTout(0, 0, 2)).toBe("Aucun mail sans risque. 2 à lire restent à confirmer un par un.");
+  });
+});
+
+describe("deuxième série des boutons (14 décembre 2026)", () => {
+  const clic = (data: string) => ({ callback_query: { id: "c1", data, from: { id: "42" }, message: { message_id: 7, chat: { id: "-1001" } } } });
+  it("chaque bouton se lit, et rien ne se valide par erreur", () => {
+    expect(lireClic(clic(`o:${ID}`), cfg)).toMatchObject({ ok: true, plus: true, valider: false });
+    expect(lireClic(clic(`k:${ID}`), cfg)).toMatchObject({ ok: true, retour: true, valider: false });
+    expect(lireClic(clic(`d:${ID}`), cfg)).toMatchObject({ ok: true, demain: true, valider: false });
+    expect(lireClic(clic(`x:${ID}`), cfg)).toMatchObject({ ok: true, annuler: true, valider: false });
+    expect(lireClic(clic(`l:${ID}`), cfg)).toMatchObject({ ok: true, prevenir: true, valider: false });
+    expect(lireClic(clic(`q:c:${ID}`), cfg)).toMatchObject({ ok: true, rapide: "c", valider: false, action: ID });
+    expect(lireClic(clic(`q:z:${ID}`), cfg)).toMatchObject({ ok: false, raison: "donnee" });
+  });
+  it("toutes les données tiennent dans les 64 octets de Telegram", () => {
+    for (const row of clavierPlus(ID)) for (const b of row) expect(Buffer.byteLength(b.callback_data)).toBeLessThanOrEqual(64);
+    for (const row of clavierApres(ID, "Léa")) for (const b of row) expect(Buffer.byteLength(b.callback_data)).toBeLessThanOrEqual(64);
+  });
+  it("le clavier Plus… et le clavier après Confirmer", () => {
+    expect(clavierPlus(ID).flat().map((b) => b.text)).toEqual(["Plus court", "Plus chaleureux", "Vouvoyer", "Tutoyer", "Je reviens demain", "Envoyez le brief", "Pas dispo, merci", "Envoyer demain 9 h", "‹ Retour"]);
+    expect(clavierApres(ID, "Léa").flat().map((b) => b.text)).toEqual(["Annuler l'envoi", "Prévenir Léa"]);
+    expect(clavierApres(ID, null).flat()).toHaveLength(1);
+  });
+  it("la carte : Plus… et Voir le fil (lien Spark seulement)", () => {
+    const a = { id: ID, type: "brouillon_mail", cible: "Nova", contenu: "Bonjour", lien_spark: "https://sparkmailapp.com/dpl/bl?token=abc" };
+    const m = messageProposition(a);
+    expect(m.boutons[1].map((b) => b.text)).toEqual(["Ne pas répondre", "Pas clair", "Plus…"]);
+    expect(m.boutons[2]).toEqual([{ text: "Voir le fil", url: a.lien_spark }]);
+    expect(messageProposition({ ...a, lien_spark: "javascript:alert(1)" }).boutons).toHaveLength(2);
+  });
+  it("les demandes à Alfred : demain 9 h et prévenir", () => {
+    expect(demandeDemain({ id: ID, cible: "Nova" }).texte).toContain("Ne l'envoie pas maintenant");
+    expect(demandePrevenir({ id: ID, cible: "Nova" }, "Léa").texte).toContain("prevenir_createur");
+    expect(messageApres("x", { ok: true, statut: "valide" }, { demain: true })).toBe("🕘 <b>Validé pour demain 9 h</b>\n\nx");
+    expect(messageApres("x", { ok: true, statut: "ecarte" }, { annule: true })).toBe("↩️ <b>Envoi annulé</b>\n\nx");
   });
 });

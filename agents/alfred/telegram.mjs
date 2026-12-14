@@ -528,6 +528,10 @@ export const COMMANDES_AJOUTEES = [
   "/valider = Ce qui attend mon oui, tout de suite (comme la liste de 17 h)",
   "/createurs = Mes créateurs, une ligne chacun avec son raccourci",
   "/maj = Mets-toi à jour maintenant (sans attendre 4 h)",
+  // Demande de Marc du 14 décembre 2026 (messages plus rapides) :
+  "/ou = Où en est un deal, en une ligne (ex. /ou Nova)",
+  "/calme = Seulement l'urgent pendant 2 h, le reste groupé après (ex. /calme 3h)",
+  "/ecoute = Lis-moi en vocal les mails qui attendent mon toucher",
 ];
 /**
  * Commandes dont le texte de base a changé (« /whatsapp » prépare les réponses, demande de Marc du
