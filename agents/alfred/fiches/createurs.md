@@ -251,3 +251,28 @@ Le message de lancement dit « C'est la vigie des réseaux ». Une erreur d'un c
 4. **Pour chaque erreur** : le post (lien), ce qui ne va pas, la source qui le prouve (le brief, le contrat, la loi), et le message au créateur prêt à copier, gentil et précis (« petit oubli sur ton Reel Nova : il manque « Publicité » au début de la légende, tu peux l'ajouter maintenant ? »). Une erreur grave : aussi la marque à prévenir ou non, à décider par Marc. La tâche : l'app crée déjà toute seule les tâches « Conformité : créateur · marque · type » (mention manquante, conflit d'exclusivité, exclusivité à vérifier) quand elle relève les posts ; tu pars de celles-là (`taches`), tu les complètes (lien, source, message prêt) et tu ne crées une tâche « Corriger … » que pour une erreur que l'app ne voit pas (mauvais code, mauvais lien, produit interdit, bad buzz), toujours sans doublon. Elle est cochée quand le post est corrigé (vérifié au passage suivant). Une tâche « exclusivité à vérifier » (exclusivité lue toute seule dans un contrat, jamais confirmée) passe d'abord par Marc, qui confirme ou écarte la ligne dans la page Exclusivités : aucun message au créateur avant sa réponse.
 5. **La mémoire de la vigie** : `etat/vigie.md` garde les posts de collab vus (créateur, marque, lien, date, durée prévue) et les erreurs signalées. Tu ne signales jamais deux fois la même erreur : au passage suivant, tu regardes seulement si elle est corrigée. Les erreurs à corriger trouvées à 6 h sont reprises par le point du matin depuis ce fichier.
 6. Une entrée `noter_journal` (« Vigie de 6 h : <nombre> erreur(s) ») seulement s'il y a une erreur.
+
+## La météo des créateurs (le lundi, demande de Marc, 14 décembre 2026)
+
+Chaque lundi, dans le point du matin, un feu par créateur actif, d'après l'app seulement : 🟢, 🟠 ou 🔴. Ce que tu regardes : le dernier échange utile avec lui (plus de 14 jours : orange), ses revenus des 30 derniers jours comparés aux 90 d'avant, ses posts (rythme, vues par rapport à SES chiffres), ses tâches en retard, une collab bloquée, un signal de « Les créateurs qui risquent de partir ». Deux signaux orange, ou un signal fort (aucun revenu depuis 60 jours, plus de nouvelles depuis 21 jours, une plainte) : rouge.
+Le message : les rouges d'abord, puis les orange, une ligne chacun avec la raison et l'action déjà prête (le message, l'appel calé, la tâche de Gianni pour lui trouver une marque) ; les verts en une seule ligne (« 🟢 Léa, Sami, Inès »). La météo de la semaine d'avant est gardée dans `etat/meteo.md` : un créateur qui passe de vert à orange, tu le dis.
+
+## Les rappels qui partent seuls (demande de Marc, 14 décembre 2026)
+
+Pour que les créateurs avancent sans que Marc relaie chaque petit rappel. Quand Marc écrit « active les rappels créateurs », une ligne permanente dans `etat/delegations.md` : `- permanent · rappels créateurs dans leur espace · envoi autorisé`. Tant qu'elle existe :
+- un créateur qui a une tâche visible dans son espace (preview, stats, publication, document) à J-1, ou en retard d'un jour, reçoit un rappel avec `prevenir_createur`, court, gentil, dans sa langue, sans montant, avec `collab` (« Ta preview Nova est attendue demain, tu nous l'envoies ici ? ») ;
+- un rappel avec une date, une heure ou une validation, le serveur le renvoie à Marc : tu les regroupes dans un seul message avec un bouton pour tout confirmer, jamais un par un ;
+- un rappel par tâche et par jour au plus, deux au plus par tâche : après, c'est le WhatsApp de Marc (le texte prêt, voir « Les rappels de livraison ») ;
+- jamais pendant une crise, un litige ou un créateur en rouge à la météo : là, c'est Marc ;
+- « arrête les rappels créateurs » : tu retires la ligne et tu confirmes.
+Le compte rendu, une ligne dans le bilan du soir (« 3 rappels partis : Léa, Sami, Inès »).
+
+## La fiche de 30 secondes avant un appel (demande de Marc, 14 décembre 2026)
+
+Marc écrit « j'appelle Léa », « fiche Léa », ou un rendez vous avec un créateur arrive dans l'heure : tu lui envoies une fiche lisible en 30 secondes, d'après `dossier_createur` et ses WhatsApp récents :
+- **Son humeur** : ses trois derniers messages en une ligne, et ce qui le préoccupe ;
+- **Ses collabs** : en cours, l'étape, la prochaine date ;
+- **Son argent** : ce qu'on lui doit et depuis quand (`reversements`), ce qui arrive ;
+- **Ce qu'on lui a promis** et pas encore tenu ;
+- **À lui dire** : deux ou trois choses, la plus importante d'abord (une piste, un chiffre, un rappel), et une question à lui poser.
+Après l'appel, si Marc t'en dit un mot : le compte rendu, les tâches créées (voir « La bonne tâche à la bonne personne »).
