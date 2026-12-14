@@ -256,7 +256,7 @@ const programmerEnvoi: AdminTool = {
   name: "programmer_envoi",
   title: "Programmer l'envoi de brouillons validés",
   description:
-    `Met dans la file d'envoi une liste de brouillons Gmail préparés par Claude (ids de creer_brouillon_mail), ${MAX_PROGRAMMES} au plus. À n'appeler qu'après le « oui » explicite de l'utilisateur pour CETTE liste d'ids. Rien ne part tout de suite : chaque mail reçoit une heure d'envoi, en semaine de 8 h 30 à 18 h 30 (heure de Paris), avec 3 à 7 minutes d'écart et ${parJourLe(jourParis(new Date()))} mails au plus par jour et par boîte (plafond qui peut monter par paliers datés). Juste avant chaque envoi, le mail est revérifié (liste « ne plus contacter », adresse en erreur, déjà un premier mail chez la même société depuis ${REGLES.doublonJours} jours, media kit) et annulé si besoin. Chaque destinataire sans fiche contact en reçoit une (étiquette « File d'envoi »), pour le suivi, les séquences, les réponses et les rebonds. Pour les mails de prospection ; une réponse urgente part avec envoyer_brouillon. Suivre avec file_envoi, retirer avec annuler_envoi.`,
+    `Met dans la file d'envoi une liste de brouillons Gmail préparés par Claude (ids de creer_brouillon_mail), ${MAX_PROGRAMMES} au plus. À n'appeler qu'après le « oui » explicite de l'utilisateur pour CETTE liste d'ids. Rien ne part tout de suite : chaque mail reçoit une heure d'envoi, en semaine de 8 h 30 à 20 h 30 (heure de Paris), avec 3 à 7 minutes d'écart et ${parJourLe(jourParis(new Date()))} mails au plus par jour et par boîte (plafond qui peut monter par paliers datés). Juste avant chaque envoi, le mail est revérifié (liste « ne plus contacter », adresse en erreur, déjà un premier mail chez la même société depuis ${REGLES.doublonJours} jours, media kit) et annulé si besoin. Chaque destinataire sans fiche contact en reçoit une (étiquette « File d'envoi »), pour le suivi, les séquences, les réponses et les rebonds. Pour les mails de prospection ; une réponse urgente part avec envoyer_brouillon. Suivre avec file_envoi, retirer avec annuler_envoi.`,
   inputSchema: {
     type: "object",
     properties: {
@@ -401,7 +401,7 @@ const fileEnvoi: AdminTool = {
       palier.etat === "pause" ? `⛔ ${palier.message}` : palier.etat === "observation" ? `⏸️ ${palier.message}` : "",
       `Coupe-circuit : ${palier.envoyes} mail(s) parti(s) aujourd'hui, ${palier.rebonds} rebond(s). Contrôle au ${palier.prochain}e mail du jour (pause au-delà de 5 % de rebonds).`,
       [...partisAuj].length ? `Partis aujourd'hui : ${[...partisAuj].map(([b, n]) => `${b.includes("@") ? b : `${b}@`} ${n}/${parJourLe(jourParis(new Date()))}`).join(" · ")}.` : "Aucun mail parti aujourd'hui.",
-      dansLaFenetre(new Date()) ? "" : "Hors des heures d'envoi (semaine, 8 h 30 à 18 h 30) : la file reprendra au prochain créneau.",
+      dansLaFenetre(new Date()) ? "" : "Hors des heures d'envoi (semaine, 8 h 30 à 20 h 30) : la file reprendra au prochain créneau.",
       ...prevus.slice(0, 60).map(ligneFile),
       autres.length ? `\nDerniers jours (${autres.length}) :` : "",
       ...autres.slice(0, 60).map(ligneFile),
