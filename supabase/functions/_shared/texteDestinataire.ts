@@ -5,7 +5,7 @@
  * Même règles que agents/alfred/texte.mjs (le test le vérifie). Logique pure, testée.
  */
 
-const NOTE = /^\s*[(\[*_]*\s*(à vérifier|a verifier|à compléter|a completer|vigilance\s*:|(note|nb|n\.b\.|remarque|astuce)\s*(pour|à|a)\s+marc|pour marc\b|marc\s*:|stratégie\s*:|strategie\s*:|à adapter|a adapter|alfred\s*:)/i;
+const NOTE = /^\s*[(\[*_]*\s*(à vérifier|a verifier|à compléter|a completer|vigilance\s*:|(note|nb|n\.b\.|remarque|astuce)\s*(pour|à|a)\s+marc|pour marc\b|marc\s*:|contexte\s*:|stratégie\s*:|strategie\s*:|à adapter|a adapter|alfred\s*:)/i;
 const INTRO = /^\s*(voici|ci-dessous|ci dessous|proposition|suggestion|brouillon|texte|message)\b[^\n]{0,60}:\s*$/i;
 const TROU = /\[[^\]\n]{1,40}\]/g;
 

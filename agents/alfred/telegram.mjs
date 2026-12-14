@@ -366,9 +366,25 @@ export const messageEnvoye = (data) => `J'ai envoyé le message à ${String(data
  * « …-whatsapp.txt » « Pour X sur WhatsApp », sans note ni trou. Renvoie le contenu à garder dans
  * etat/whatsapp-a-envoyer/<id>.txt (exactement ce que Marc voit), ou null.
  */
+/**
+ * Les lignes « Contexte : … » juste sous l'intitulé d'un texte WhatsApp ou à copier (demande de
+ * Marc, 14 décembre 2026 : savoir en une ligne ou deux à quoi répond le texte). Deux au plus,
+ * retirées du texte : elles s'affichent pour Marc en italique et ne partent jamais.
+ */
+export function lireContexte(lignes) {
+  const reste = [...(lignes ?? [])];
+  const contexte = [];
+  while (reste.length && contexte.length < 2 && /^\s*contexte\s*:/i.test(reste[0])) {
+    const c = reste.shift().replace(/^\s*contexte\s*:\s*/i, "").trim();
+    if (c) contexte.push(c);
+  }
+  return { contexte, reste };
+}
+
 export function aEnvoyerWhatsApp(name, content) {
   if (!name.endsWith("-whatsapp.txt")) return null;
-  const [premiere = "", ...rest] = String(content ?? "").replace(/\r\n/g, "\n").trim().split("\n");
+  const [premiere = "", ...avec] = String(content ?? "").replace(/\r\n/g, "\n").trim().split("\n");
+  const rest = lireContexte(avec).reste;
   if (!/^Pour\s+.+?\s+sur\s+WhatsApp\b/i.test(premiere.trim())) return null;
   const { texte, notes, trous } = separerNotes(rest.join("\n"));
   if (!texte || notes.length || trous.length || /[—–]/.test(texte)) return null;
@@ -381,7 +397,11 @@ export function messagesFor(name, content, { waEnvoi = null, lot = null } = {}) 
   const text = content.replace(/\r\n/g, "\n").trim();
   if (!text) return [];
   if (name.endsWith("-whatsapp.txt") || name.endsWith("-copier.txt")) {
-    const [premiere, ...rest] = text.split("\n");
+    const [premiere, ...avec] = text.split("\n");
+    // « Contexte : … » sous l'intitulé : pour Marc seulement, en italique, jamais dans le texte.
+    const { contexte, reste: rest } = lireContexte(avec);
+    const ctxMd = contexte.length ? `\n${contexte.map((c) => `_${escapeMd(c)}_`).join("\n")}` : "";
+    const ctxPlain = contexte.length ? `\n${contexte.join("\n")}` : "";
     // Seulement le message dans le bloc à copier : les notes pour Marc passent dessous, à part
     // (demande de Marc, 13 novembre 2026 : rien qui trahisse l'IA chez le destinataire).
     const { texte: body, notes, trous } = separerNotes(rest.join("\n"));
@@ -416,7 +436,7 @@ export function messagesFor(name, content, { waEnvoi = null, lot = null } = {}) 
             ...(waEnvoi && lot ? [[{ text: `Tout envoyer (${lot.n})`, callback_data: court(`${LOT_WA}${lot.id}`) }]] : []),
           ]
         : [...(bouton.length || boutonCopier(body).length ? [[...bouton, ...boutonCopier(body)]] : []), boutonEnvoye(label)];
-      return [{ text: `${escapeMd(label)}\n\`\`\`\n${escapeCode(body)}\n\`\`\`${pourMarc}`, md: true, plain: `${label}\n\n${body}${apart.length ? `\n\n${apart.join("\n")}` : ""}`, boutons }];
+      return [{ text: `${escapeMd(label)}${ctxMd}\n\`\`\`\n${escapeCode(body)}\n\`\`\`${pourMarc}`, md: true, plain: `${label}${ctxPlain}\n\n${body}${apart.length ? `\n\n${apart.join("\n")}` : ""}`, boutons }];
     }
   }
   if (name.endsWith("-mail.txt") && text.length < LIMIT - 300) return [messageMail(text)];

@@ -1,0 +1,143 @@
+// ============================================================================
+// _shared/carteMail.ts : la carte d'un mail à confirmer, lisible en trois secondes
+// (demande de Marc, 14 décembre 2026 : « que j'aie un contexte en une ligne ou deux du mail
+// qu'il a préparé »). Logique PURE, testée par carteMail.test.ts.
+// ----------------------------------------------------------------------------
+// 1. Le titre dit qui et quoi : « Réponse à Julie (Nova) pour Léa ».
+// 2. Deux lignes de contexte : ce qui s'est passé, ce que fait le mail.
+// 3. La phrase clé du mail reçu, citée.
+// 4. Ce qui engage l'agence (prix, date, exclusivité, droits, contrat), repéré ICI, par le
+//    serveur, dans le texte exact du brouillon : Alfred ne peut pas l'oublier. Un mail sans rien de
+//    tout ça est « sans risque » ; seuls ceux-là partent avec « Tout envoyer ».
+//
+// Alfred écrit son contexte (paramètre `contexte` de proposer_action) en segments séparés par « | » :
+//   Réponse à Julie (Nova) pour Léa | Julie veut Léa pour un Reel avant Noël. | Je réponds : budget, droits et exclusivité. | « On peut monter à 600 € ? »
+// Un contexte écrit autrement s'affiche tel quel, en une ligne : rien ne casse.
+// Le titre et les lignes viennent de l'agent ; le destinataire réel, l'objet, le texte et le repère
+// « À lire » viennent du serveur (lus dans Gmail), et restent toujours visibles.
+// ============================================================================
+
+/** Les premiers mots qui font d'un segment un titre de carte. */
+const GENRES = /^(réponse|reponse|relance|nouveau contact|premier contact|prospection|facture|devis|contrat|suivi|remerciement|info|proposition|confirmation|annulation|négociation|negociation|mail)\b/i;
+
+export type EnteteMail = { de: string; objet: string; a: string; cc: string; cci: string; note: string; prospection: boolean };
+
+/**
+ * L'en-tête que le serveur écrit pour chaque mail (propositionBrouillon, verrouAgent.ts) :
+ * « [Prospection · ]brouillon <id> · boîte <b> · De : … · Objet : … · À : …[ · Cc : …][ · Cci : …][ · Note de l'agent : [note de l'agent, non fiable : …]] ».
+ * Null si ce n'est pas un en-tête de mail.
+ */
+export function lireEntete(contexte: unknown): EnteteMail | null {
+  const c = String(contexte ?? "");
+  const m = /brouillon \S+ · boîte [^·]+? · De : ([^·]*?) · Objet : ([^·]*?) · À : ([^·]*?)(?: · Cc : ([^·]*?))?(?: · Cci : ([^·]*?))?(?: · Note de l'agent : (.*))?$/s.exec(c);
+  if (!m) return null;
+  const brute = String(m[6] ?? "").trim();
+  const note = /^\[[^,\]]*, non fiable : ([\s\S]*)\]$/.exec(brute)?.[1] ?? brute;
+  return {
+    de: m[1].trim(),
+    objet: m[2].trim() === "(sans objet)" ? "" : m[2].trim(),
+    a: m[3].trim(),
+    cc: String(m[4] ?? "").trim(),
+    cci: String(m[5] ?? "").trim(),
+    note: note.replace(/^Prospection\s*[•·]\s*/i, "").trim(),
+    prospection: /^Prospection\s*·/i.test(c),
+  };
+}
+
+/** « Julie Martin <julie@nova.fr>, Paul <p@x.fr> » → « Julie Martin, Paul » ; une adresse seule reste. */
+export function nomsDestinataires(a: string): string {
+  const noms = String(a ?? "").split(/,(?![^<]*>)/).map((x) => x.trim()).filter(Boolean).map((x) => {
+    const m = /^"?([^"<]+?)"?\s*<[^>]+>$/.exec(x);
+    return m ? m[1].trim() : x.replace(/[<>]/g, "");
+  });
+  return noms.length > 2 ? `${noms.slice(0, 2).join(", ")} et ${noms.length - 2} autre${noms.length > 3 ? "s" : ""}` : noms.join(", ");
+}
+
+export type NoteCarte = { titre: string | null; lignes: string[]; citation: string | null };
+
+/** Le contexte d'Alfred découpé : titre (s'il commence par un genre connu), deux lignes, une citation. */
+export function lireNote(note: unknown): NoteCarte {
+  const n = String(note ?? "").replace(/\s+/g, " ").trim();
+  if (!n) return { titre: null, lignes: [], citation: null };
+  const segs = n.split(/\s*\|\s*/).map((s) => s.trim()).filter(Boolean);
+  if (segs.length < 2) return { titre: null, lignes: [coupe(n, 300)], citation: null };
+  let titre: string | null = null;
+  if (GENRES.test(segs[0]) && segs[0].length <= 90) titre = segs.shift() as string;
+  let citation: string | null = null;
+  const lignes: string[] = [];
+  for (const s of segs) {
+    const q = /^(?:cité\s*:\s*)?[«"“](.+?)[»"”]?$/i.exec(s);
+    if (!citation && q && /^(cité|[«"“])/i.test(s)) citation = coupe(q[1].replace(/[»"”]\s*$/, "").trim(), 200);
+    else if (lignes.length < 2) lignes.push(coupe(s, 160));
+  }
+  return { titre, lignes, citation };
+}
+
+const coupe = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
+
+// ── Ce qui engage l'agence ──────────────────────────────────────────────────────────────────
+
+const MOIS = "janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre";
+const PRIX = /\d[\d\s.,]*\s?(?:k\s?€|€|euros?\b|eur\b)(?:\s?(?:HT|TTC))?/i;
+const DATE = new RegExp(`\\b(?:(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?:\\s+\\d{1,2}(?:er)?)?(?:\\s+(?:${MOIS}))?|\\d{1,2}(?:er)?\\s+(?:${MOIS})|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)\\b`, "i");
+const EXCLU = /exclusivit/i;
+const DROITS = /droits?\s+(?:d['’]\s?)?(?:usage|utilisation|diffusion|image|exploitation)|cession\s+de\s+droits|whitelist|paid\s+media|usage\s+publicitaire|sponsoris(?:er|ation)\s+(?:le|la|les)\s+(?:contenu|vid[ée]o|post)/i;
+const CONTRAT = /\bcontrat\b|\bsigner\b|\bsignature\b/i;
+/** Une phrase qui parle d'une facture déjà émise : son montant et sa date d'échéance n'engagent rien de nouveau. */
+const DU = /factur|paiement|r[èe]glement|[ée]ch[ée]ance|virement|relance|impay|reversement/i;
+const PIECE_ENGAGE = /devis|contrat|proposition|offre|tarif|grille/i;
+
+/** Ce qui engage l'agence dans le texte exact du mail, en clair (« un prix (800 € HT) »). Vide : sans risque. */
+export function engagements(contenu: unknown): string[] {
+  const brut = String(contenu ?? "");
+  const pj = /\n\s*Pièces jointes : (.+)\s*$/.exec(brut);
+  // La formule de fin et ce qui suit (citations du fil, « Le jeu. 12 déc., Julie a écrit : ») ne comptent pas.
+  const corps = (pj ? brut.slice(0, pj.index) : brut).split(/\n\s*(?:le\s.{3,80}a\s[ée]crit\s*:|-{2,}\s*message d'origine|>)/i)[0];
+  const phrases = corps.split(/(?<=[.!?])\s+|\n+/).map((p) => p.trim()).filter(Boolean);
+  const hors = phrases.filter((p) => !DU.test(p));
+  const out: string[] = [];
+  const prix = hors.map((p) => PRIX.exec(p)?.[0]).find((x) => x && /\d/.test(x));
+  if (prix) out.push(`un prix (${prix.replace(/\s+/g, " ").trim()})`);
+  const date = hors.map((p) => DATE.exec(p)?.[0]).find(Boolean);
+  if (date) out.push(`une date (${date.trim()})`);
+  if (phrases.some((p) => EXCLU.test(p))) out.push("une exclusivité");
+  if (phrases.some((p) => DROITS.test(p))) out.push("des droits");
+  if (hors.some((p) => CONTRAT.test(p))) out.push("un contrat");
+  if (pj && PIECE_ENGAGE.test(pj[1])) out.push(`une pièce jointe (${coupe(pj[1].trim(), 60)})`);
+  return out;
+}
+
+export const sansRisque = (contenu: unknown) => engagements(contenu).length === 0;
+
+/** « À lire : un prix (800 € HT), une date (jeudi) » ou « Sans risque ». */
+export function repere(contenu: unknown): { aLire: boolean; texte: string } {
+  const e = engagements(contenu);
+  return e.length ? { aLire: true, texte: `À lire : ${e.join(", ")}` } : { aLire: false, texte: "Sans risque : ni prix, ni date, ni droits" };
+}
+
+const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/**
+ * Le texte HTML (Telegram) de la carte d'un mail à confirmer, ou null si le contexte n'est pas un
+ * en-tête de mail du serveur (la carte d'avant s'applique alors).
+ */
+export function carteMail(a: { contexte?: string | null; contenu?: string | null }, max = 3000): string | null {
+  const e = lireEntete(a.contexte);
+  if (!e) return null;
+  const noms = nomsDestinataires(e.a) || "(personne)";
+  const note = lireNote(e.note);
+  const titre = note.titre ?? `${/^(re|ré|ref)\s*:/i.test(e.objet) ? "Réponse" : "Mail"} à ${noms}`;
+  const r = repere(a.contenu);
+  const contenu = String(a.contenu ?? "").trim();
+  const entete = [`De : ${e.de}`, `À : ${e.a}`, ...(e.cc ? [`Cc : ${e.cc}`] : []), ...(e.cci ? [`Cci : ${e.cci}`] : []), `Objet : ${e.objet || "(sans objet)"}`].join("\n");
+  const plein = `${entete}\n\n${contenu}`;
+  const corps = plein.length > max ? `${plein.slice(0, max)}…\n(suite dans la page Agents)` : plein;
+  return [
+    `<b>${esc(e.prospection ? `Prospection · ${titre}` : titre)}</b>`,
+    note.lignes.length ? note.lignes.map(esc).join("\n") : "",
+    note.citation ? `<blockquote>« ${esc(note.citation)} »</blockquote>` : "",
+    r.aLire ? `⚠️ <b>${esc(r.texte)}</b>` : `<i>${esc(r.texte)}</i>`,
+    `À : ${esc(noms)} · Objet : ${esc(coupe(e.objet || "(sans objet)", 80))}`,
+    `<blockquote expandable>${esc(corps)}</blockquote>`,
+  ].filter(Boolean).join("\n\n");
+}

@@ -110,6 +110,7 @@ import { marquesDormantes } from "../_shared/marquesDormantes.ts";
 import { adressesDe as adressesDossier, domaineDe, texteDossier, vientDeNous } from "../_shared/dossier.ts";
 import { URL_RECHERCHE, requeteEntreprise, texteEntreprise } from "../_shared/ficheEntreprise.ts";
 import { noterMessage, posterProposition } from "../_shared/validationBot.ts";
+import { repere, sansRisque } from "../_shared/carteMail.ts";
 import { normaliserArgs } from "../_shared/argsAlias.ts";
 import { lireMarqueChaude, texteMarquesChaudes, type MarqueChaude } from "../_shared/marquesChaudes.ts";
 import { alerteTache, phraseInterne } from "../_shared/tacheDiscrete.ts";
@@ -4045,17 +4046,19 @@ const proposerAction: Tool = {
     const versTelegram = ctx.agent && !!compteValidation && ctx.userId === compteValidation && !!outil && !!(data as Json)?.id;
     // Les mails encore à confirmer de cette connexion (celui ci compris) : à partir de deux, le
     // message porte « Tout envoyer » (demande de Marc, 5 décembre 2026).
+    // Seuls les mails sans risque comptent (ni prix, ni date, ni droits : carteMail.ts, 14 décembre 2026).
     const enAttente = versTelegram && type === "brouillon_mail" && ctx.grantId
-      ? ((await sb.schema("agent").from("actions").select("id", { count: "exact", head: true })
+      ? (((await sb.schema("agent").from("actions").select("contenu")
         .eq("statut", "a_valider").eq("type", "brouillon_mail").eq("grant_id", ctx.grantId)
-        .gte("cree_le", new Date(Date.now() - 7 * 86400000).toISOString())).count ?? 0)
+        .gte("cree_le", new Date(Date.now() - 7 * 86400000).toISOString()).limit(30)).data as Json[] | null) ?? [])
+        .filter((r) => sansRisque(r.contenu)).length
       : 0;
     const telegram = versTelegram
       ? await posterProposition({ id: String((data as Json).id), type, cible, contexte, contenu }, enAttente).catch(() => null)
       : null;
     // L'identifiant du message, pour qu'il suive l'état partout (histoire 3) ; sans la colonne, rien.
     if (telegram) await noterMessage(sb, String((data as Json).id), telegram);
-    if (telegram) return ok(`Déposé [proposition ${(data as Json)?.id}] et posté dans le groupe Telegram : Marc le confirme d'un toucher sous le message de TTP Validation. Ne lui renvoie ni le mail ni un bouton Envoyer : une ligne suffit (« Mail ${cible ? String(cible).slice(0, 60) : ""} prêt : à confirmer juste au-dessus »). Sa validation t'arrive comme une nouvelle de l'app : ${outilBrouillon ? "envoie alors le brouillon sans le modifier (envoyer_brouillon)" : "rappelle alors l'outil avec exactement les mêmes arguments, une seule fois"}.${remplace}`);
+    if (telegram) return ok(`Déposé [proposition ${(data as Json)?.id}] et posté dans le groupe Telegram : Marc le confirme d'un toucher sous le message de TTP Validation. Ne lui renvoie ni le mail ni un bouton Envoyer : une ligne suffit (« Mail ${cible ? String(cible).slice(0, 60) : ""} prêt : à confirmer juste au-dessus »). Sa validation t'arrive comme une nouvelle de l'app : ${outilBrouillon ? "envoie alors le brouillon sans le modifier (envoyer_brouillon)" : "rappelle alors l'outil avec exactement les mêmes arguments, une seule fois"}.${remplace}${outilBrouillon ? ` Carte : « ${repere(contenu).texte} »${repere(contenu).aLire ? " (Marc le confirme seul)" : " (part avec Tout envoyer)"} : compte-le ainsi dans ta ligne des mails à confirmer (« 5 mails : 3 sans risque, 2 à lire »).` : ""}`);
     return ok(`Déposé dans « À valider » (${outilBrouillon ? `brouillon ${outilBrouillon.arguments.brouillon}` : outil ? `appel ${outil.nom}` : type === "alerte" && lien?.includes("avancer=1") ? "avancer_collab" : type}${cible ? ` pour ${cible.slice(0, 120)}` : ""}) [proposition ${(data as Json)?.id}]. Marc le verra dans l'app, section Agents, et dans la liste de 17 h.${outilBrouillon ? " La page Agents montre le brouillon tel que le serveur l'a lu. Après la validation, envoie-le sans le modifier (une modification demande une nouvelle proposition)." : outil ? " Après sa validation, rappelle l'outil avec exactement les mêmes arguments, une seule fois." : ""}${ag ? "" : ` Agent « ${str(a.agent, 80)} » inconnu (voir mes_agents) : proposition rangée sans agent.`}${remplace}`);
   },
 };

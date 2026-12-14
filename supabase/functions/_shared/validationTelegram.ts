@@ -15,9 +15,10 @@
 // contrôles (proposition encore à valider, moins de 7 jours, agent du compte de Marc).
 // Règles PURES, testées par validationTelegram.test.ts.
 // ============================================================================
+import { carteMail, sansRisque } from "./carteMail.ts";
 
 export type Clic =
-  | { ok: true; valider: boolean; action: string; callbackId: string; chatId: number; messageId: number; tout?: boolean; modifier?: boolean; nePasRepondre?: boolean }
+  | { ok: true; valider: boolean; action: string; callbackId: string; chatId: number; messageId: number; tout?: boolean; modifier?: boolean; nePasRepondre?: boolean; pasClair?: boolean }
   | { ok: false; raison: "pas_un_clic" | "inconnu" | "autre_groupe" | "donnee"; callbackId?: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -43,6 +44,21 @@ export const donneeModifier = (id: string) => `m:${id}`;
  * « n:<id> ». La proposition est écartée et Alfred compte le mail comme traité.
  */
 export const donneeNePasRepondre = (id: string) => `n:${id}`;
+
+/**
+ * « Pas clair » (demande de Marc, 14 décembre 2026) : « p:<id> ». Marc n'a pas compris la carte :
+ * Alfred lui explique en deux lignes, et retient la leçon. Le mail reste à confirmer.
+ */
+export const donneePasClair = (id: string) => `p:${id}`;
+
+/** La demande qu'Alfred reçoit après « Pas clair ». */
+export function demandePasClair(a: { id: string; cible?: string | null; contexte?: string | null; contenu?: string | null }): { texte: string; contexte: string } {
+  const cible = String(a.cible ?? "").slice(0, 120);
+  return {
+    texte: `Marc n'a pas compris la carte du mail ${cible} (bouton « Pas clair »). Explique-le lui dans un seul message de deux lignes : ce qui s'est passé, puis ce que fait ton mail et ce qui l'engage (prix, date, droits). Le mail reste à confirmer dans le groupe : ne le repropose pas. Puis propose la leçon pour que tes cartes soient claires du premier coup (voir « Apprendre de ses corrections »).`,
+    contexte: `Bouton « Pas clair » de TTP Validation, proposition ${a.id} (toujours à confirmer).${a.contexte ? `\n${String(a.contexte).slice(0, 1000)}` : ""}\nBrouillon :\n${String(a.contenu ?? "").slice(0, 4000)}`,
+  };
+}
 
 /** La demande qu'Alfred reçoit après « Ne pas répondre » : ne plus jamais remonter ce mail. */
 export function demandeNePasRepondre(a: { id: string; cible?: string | null; contexte?: string | null; contenu?: string | null }): { texte: string; contexte: string } {
@@ -100,9 +116,9 @@ export function lireClic(u: Update, { marcId, groupeId }: { marcId: string; grou
   const chat = c.message?.chat?.id;
   if (!groupeId || String(chat ?? "") !== String(groupeId)) return { ok: false, raison: "autre_groupe", callbackId };
   if (String(c.data ?? "") === DONNEE_TOUT) return { ok: true, valider: true, action: "", tout: true, callbackId, chatId: Number(chat), messageId: Number(c.message?.message_id) };
-  const m = /^([vrmn]):(.+)$/.exec(String(c.data ?? ""));
+  const m = /^([vrmnp]):(.+)$/.exec(String(c.data ?? ""));
   if (!m || !UUID.test(m[2])) return { ok: false, raison: "donnee", callbackId };
-  return { ok: true, valider: m[1] === "v", ...(m[1] === "m" ? { modifier: true } : {}), ...(m[1] === "n" ? { nePasRepondre: true } : {}), action: m[2].toLowerCase(), callbackId, chatId: Number(chat), messageId: Number(c.message?.message_id) };
+  return { ok: true, valider: m[1] === "v", ...(m[1] === "m" ? { modifier: true } : {}), ...(m[1] === "n" ? { nePasRepondre: true } : {}), ...(m[1] === "p" ? { pasClair: true } : {}), action: m[2].toLowerCase(), callbackId, chatId: Number(chat), messageId: Number(c.message?.message_id) };
 }
 
 /** « /id » écrit par Marc (dans le groupe ou en privé) : le bot répond l'identifiant de la discussion. */
@@ -137,35 +153,43 @@ export const REFUS_CLIC: Record<string, string> = {
 
 const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-/** Le message posté dans le groupe : la proposition telle que le serveur l'a écrite (HTML de Telegram). */
+/**
+ * Le message posté dans le groupe : la proposition telle que le serveur l'a écrite (HTML de Telegram).
+ * Un mail (demande de Marc, 14 décembre 2026) : la carte lisible en trois secondes de carteMail.ts
+ * (titre, deux lignes, citation, « À lire » ou « Sans risque », le mail replié). `enAttente` : les
+ * mails SANS RISQUE encore à confirmer ; « Tout envoyer » n'est que sous une carte sans risque.
+ */
 export function messageProposition(a: { id: string; type: string; cible?: string | null; contexte?: string | null; contenu?: string | null }, enAttente = 0): { text: string; boutons: { text: string; callback_data: string }[][] } {
-  const titre = a.type === "brouillon_mail" ? "Mail à confirmer" : "Action à confirmer";
+  const mail = a.type === "brouillon_mail";
+  const titre = mail ? "Mail à confirmer" : "Action à confirmer";
   const max = 3300; // Telegram : 4 096 caractères par message, balises comprises
   const contenu = String(a.contenu ?? "").trim();
   const corps = contenu.length > max ? `${contenu.slice(0, max)}…\n(suite dans la page Agents)` : contenu;
-  const text = [
+  const carte = mail ? carteMail(a) : null;
+  const text = carte ?? [
     `<b>${esc(titre)}</b>${a.cible ? ` · ${esc(a.cible)}` : ""}`,
     a.contexte ? `<i>${esc(String(a.contexte).slice(0, 400))}</i>` : "",
     corps ? `<blockquote expandable>${esc(corps)}</blockquote>` : "",
   ].filter(Boolean).join("\n\n");
   const boutons = [[
     { text: "Confirmer", callback_data: donneeBouton(true, a.id) },
-    ...(a.type === "brouillon_mail" ? [{ text: "Modifier", callback_data: donneeModifier(a.id) }] : []),
+    ...(mail ? [{ text: "Modifier", callback_data: donneeModifier(a.id) }] : []),
     { text: "Refuser", callback_data: donneeBouton(false, a.id) },
   ]];
-  // Ne pas répondre, seul sur la deuxième ligne (spam, arnaque, mail sans intérêt : histoire 5).
-  if (a.type === "brouillon_mail") boutons.push([{ text: "Ne pas répondre", callback_data: donneeNePasRepondre(a.id) }]);
-  // Plusieurs mails à confirmer (celui ci compris) : un bouton pour tous les envoyer d'un toucher.
-  if (a.type === "brouillon_mail" && enAttente >= 2) boutons.push([{ text: `Tout envoyer (${enAttente} mails)`, callback_data: DONNEE_TOUT }]);
+  // Ne pas répondre (spam, arnaque, mail sans intérêt : histoire 5) et Pas clair, sur la deuxième ligne.
+  if (mail) boutons.push([{ text: "Ne pas répondre", callback_data: donneeNePasRepondre(a.id) }, { text: "Pas clair", callback_data: donneePasClair(a.id) }]);
+  // Plusieurs mails sans risque à confirmer (celui ci compris) : un bouton pour les envoyer d'un toucher.
+  if (mail && enAttente >= 2 && sansRisque(a.contenu)) boutons.push([{ text: `Tout envoyer (${enAttente} sans risque)`, callback_data: DONNEE_TOUT }]);
   return { text, boutons };
 }
 
 /** La bulle après « Tout envoyer ». */
-export function texteTout(valides: number, refus: number): string {
-  if (!valides && !refus) return "Plus aucun mail à confirmer.";
+export function texteTout(valides: number, refus: number, aLire = 0): string {
+  const l = aLire ? ` ${aLire} à lire restent à confirmer un par un.` : "";
+  if (!valides && !refus) return aLire ? `Aucun mail sans risque.${l}` : "Plus aucun mail à confirmer.";
   const v = valides ? `${valides} mail${valides > 1 ? "s" : ""} validé${valides > 1 ? "s" : ""}, Alfred ${valides > 1 ? "les " : "l'"}envoie dans la minute.` : "";
   const r = refus ? ` ${refus} à revoir dans la page Agents.` : "";
-  return `${v}${r}`.trim();
+  return `${v}${r}${l}`.trim();
 }
 
 /** Le même message après le clic : sans boutons, avec la décision en tête. */
