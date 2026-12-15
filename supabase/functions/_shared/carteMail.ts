@@ -183,7 +183,7 @@ export function carteMail(a: { contexte?: string | null; contenu?: string | null
   const r = repere(a.contenu);
   const contenu = String(a.contenu ?? "").trim();
   const pj = piecesJointes(contenu);
-  const entete = [`De : ${e.de}`, `À : ${e.a}`, ...(e.cc ? [`Cc : ${e.cc}`] : []), ...(e.cci ? [`Cci : ${e.cci}`] : []), `Objet : ${e.objet || "(sans objet)"}`].join("\n");
+  const entete = [`De : ${e.de}`, `À : ${e.a}`, ...(e.cc ? [`Cc : ${e.cc}`] : []), `Cci : ${e.cci || "aucun"}`, `Objet : ${e.objet || "(sans objet)"}`].join("\n");
   const plein = `${entete}\n\n${contenu}`;
   const corps = plein.length > max ? `${plein.slice(0, max)}…\n(suite dans la page Agents)` : plein;
   return [
@@ -192,7 +192,7 @@ export function carteMail(a: { contexte?: string | null; contenu?: string | null
     note.citation ? `<blockquote>« ${esc(note.citation)} »</blockquote>` : "",
     note.extras?.length ? note.extras.map((x) => `<i>${esc(x)}</i>`).join("\n") : "",
     r.aLire ? `⚠️ <b>${esc(r.texte)}</b>` : `<i>${esc(r.texte)}</i>`,
-    [`À : ${esc(noms)} · Objet : ${esc(coupe(e.objet || "(sans objet)", 80))}`, ...(enAnglais(contenu) ? ["Réponse en anglais"] : []), ...(pj ? [`📎 ${esc(coupe(pj, 120))}`] : [])].join("\n"),
+    [`À : ${esc(noms)} · Objet : ${esc(coupe(e.objet || "(sans objet)", 80))}`, `Cci : ${esc(e.cci || "aucun")}`, ...(enAnglais(contenu) ? ["Réponse en anglais"] : []), ...(pj ? [`📎 ${esc(coupe(pj, 120))}`] : [])].join("\n"),
     apres && note.suite ? `<b>Ensuite :</b> ${esc(note.suite)}` : "",
     `<blockquote expandable>${esc(corps)}</blockquote>`,
   ].filter(Boolean).join("\n\n");

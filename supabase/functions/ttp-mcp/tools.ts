@@ -47,6 +47,9 @@ const parPages = (fabrique: (de: number, a: number) => any) => toutLire<Json>(fa
 import { CONTEXTE_HEURES, OUTILS_DOSSIER, cibleContexte, dossierCouvre, motsCible, refusContexte } from "../_shared/contexteAgent.ts";
 import { OUTIL_BROUILLON, brouillonCite, brouillonDe, canonique, empreinteBrouillon, lireOutil, memeAppel, problemeOutilPropose, propositionBrouillon, texteOutil, type OutilPropose } from "../_shared/verrouAgent.ts";
 import { lireBrouillonComplet } from "./brouillonVerrou.ts";
+import { perimerCartesDuBrouillon, relireCartes, type CarteMail } from "./cartesMail.ts";
+import { adressesEntete, cciApresMaj, cciCarte, cciDetaille, cciManquants, createurDeAdresse, indicesDuJournal, motifPerime, raisonSansCci, type CciMaj } from "../_shared/cciLecture.ts";
+import { lireEntete } from "../_shared/carteMail.ts";
 import { lireConnexion, origineProposition, type ConnexionClaude } from "../_shared/connexionsClaude.ts";
 import { adressesDe, adressesInvalides } from "./prospection.ts";
 import { addressList, mailHtml, sparkLink } from "../_shared/mcpAdmin.ts";
@@ -923,7 +926,7 @@ async function originesDe(sb: SupabaseClient, rows: Json[]): Promise<Map<string,
 const aValider: Tool = {
   name: "a_valider",
   title: "File « À valider » des agents",
-  description: "Propositions des agents qui attendent la validation de l'équipe (page Agents → À valider) : messages WhatsApp ou mails à envoyer, alertes, étapes de collab à avancer. Les propositions marquées périmées par l'agent sont listées à part, comme celles que Marc a remises à plus tard (statut « reporte », avec l'heure où les lui remontrer). Donne l'id pour ecarter_proposition. Avec « modifications » : aussi les textes que Marc a corrigés avant de valider (avant / après), pour en tirer des leçons.",
+  description: "Propositions des agents qui attendent la validation de l'équipe (page Agents → À valider) : messages WhatsApp ou mails à envoyer, alertes, étapes de collab à avancer. Les propositions marquées périmées par l'agent sont listées à part, comme celles que Marc a remises à plus tard (statut « reporte », avec l'heure où les lui remontrer). Donne l'id pour ecarter_proposition. Avec « modifications » : aussi les textes que Marc a corrigés avant de valider (avant / après), pour en tirer des leçons. Chaque mail montre sa copie cachée (Cci), et son brouillon est relu dans Gmail : s'il a changé ou disparu, la carte est marquée périmée ici et dans le groupe Telegram, à reproposer avec proposer_action.",
   inputSchema: { type: "object", properties: { agent: { type: "string", description: "Nom de l'agent (facultatif)" }, modifications: { type: "boolean", description: "true : ajoute les dernières corrections de Marc (texte avant / après) sur les propositions de cet agent" }, jours: { type: "number", description: "Pour modifications : nombre de jours (défaut 14, 60 au plus)" } }, additionalProperties: false },
   founder: true,
   run: async (sb, _c, a) => {
@@ -941,8 +944,15 @@ const aValider: Tool = {
     const rows = ((data as Json[] | null) ?? []).filter((r) => !want || nameOf(r).toLowerCase().includes(want));
     // Validé dans la page Agents (bouton « Valider ») : Marc a dit oui depuis l'app, l'agent l'envoie.
     const valides = rows.filter((r) => r.statut === "valide");
-    const reportees = rows.filter((r) => r.statut === "reporte");
-    const live = rows.filter((r) => r.statut === "a_valider" && !isStale(r));
+    // Les brouillons des mails en attente, relus dans Gmail (20 au plus) : une carte qui montre un
+    // ancien texte est périmée tout de suite, son message du groupe aussi (cartesMail.ts).
+    const aRelire = rows.filter((r) => r.type === "brouillon_mail" && r.statut !== "valide" && !isStale(r) && r.outil).slice(0, 20)
+      .map((r): CarteMail => ({ id: String(r.id), type: String(r.type), statut: String(r.statut), contexte: r.contexte ? String(r.contexte) : null, outil: r.outil }));
+    const etats = await relireCartes(sb, aRelire).catch(() => new Map<string, string>());
+    const depassee = (r: Json) => ["change", "absent"].includes(String(etats.get(String(r.id)) ?? ""));
+    const depassees = rows.filter(depassee);
+    const reportees = rows.filter((r) => r.statut === "reporte" && !depassee(r));
+    const live = rows.filter((r) => r.statut === "a_valider" && !isStale(r) && !depassee(r));
     const stale = rows.filter((r) => r.statut === "a_valider" && isStale(r));
     const quandReport = (r: Json) => (r.reporte_jusqu ? new Date(String(r.reporte_jusqu)).toLocaleString("fr-FR", { timeZone: "Europe/Paris", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
     const ligneReport = (r: Json) => `${line(r)}\n  ${reportEchu(r.reporte_jusqu as string | null) ? "L'heure est venue : remets-la dans ta liste à valider." : `À remontrer à Marc à partir du ${quandReport(r)}.`}`;
@@ -954,7 +964,12 @@ const aValider: Tool = {
     // Qui l'a déposée (connexion) : Alfred, le Claude de Gianni et celui de Marc ne se confondent plus.
     const origines = await originesDe(sb, rows).catch(() => new Map<string, string>());
     const origineDe = (r: Json) => (origines.get(String(r.id)) ? ` (${origines.get(String(r.id))})` : "");
-    const line = (r: Json) => `- [${r.type}] ${r.cible ?? ""} · ${nameOf(r)}${origineDe(r)} · ${frDay(String(r.cree_le))} [proposition ${r.id}]${r.contexte ? `\n  Contexte : ${String(r.contexte).slice(0, 300)}` : ""}${r.contenu ? `\n  Message : ${String(r.contenu).slice(0, 500)}` : ""}${outilDe(r)}`;
+    // Le Cci sur sa propre ligne : le contexte, coupé à 300 caractères, pouvait le cacher.
+    const cciDe = (r: Json) => {
+      const e = r.type === "brouillon_mail" ? lireEntete(r.contexte) : null;
+      return e ? `\n  Cci : ${e.cci || "aucun"}` : "";
+    };
+    const line = (r: Json) => `- [${r.type}] ${r.cible ?? ""} · ${nameOf(r)}${origineDe(r)} · ${frDay(String(r.cree_le))} [proposition ${r.id}]${cciDe(r)}${r.contexte ? `\n  Contexte : ${String(r.contexte).slice(0, 300)}` : ""}${r.contenu ? `\n  Message : ${String(r.contenu).slice(0, 500)}` : ""}${outilDe(r)}`;
     // Les corrections de Marc (journal `marc_modifie`, écrit par la page Agents quand il modifie
     // un texte avant de le valider) : l'agent les relit pour apprendre.
     let modifs = "";
@@ -974,6 +989,7 @@ const aValider: Tool = {
       ...(valides.length ? [`\n## Validées dans l'app, à envoyer maintenant (puis ecarter_proposition avec statut « envoye »)\n${valides.map(line).join("\n")}\n`] : []),
       lines(live.map(line), "Rien à valider."),
       stale.length ? `\n## Périmées (l'agent les a remplacées : à écarter)\n${stale.map(line).join("\n")}` : "",
+      depassees.length ? `\n## Périmées à l'instant : le brouillon a changé ou n'existe plus (déjà écartées ; relis avec lire_brouillon, puis proposer_action s'il faut l'envoyer)\n${depassees.map((r) => `${line(r)}\n  ${etats.get(String(r.id)) === "absent" ? "Le brouillon n'existe plus (envoyé ou supprimé)." : "Le brouillon a changé depuis la carte."}`).join("\n")}` : "",
       reportees.length ? `\n## Remises à plus tard par Marc · ${reportees.length}\n${reportees.map(ligneReport).join("\n")}` : "",
       modifs,
     ].filter(Boolean).join("\n"));
@@ -1632,11 +1648,12 @@ const qualiteAgent: Tool = {
     if (!ids.length) return ok("Aucune connexion « agent autonome » active.");
     const [{ data: logs, error }, { data: act }] = await Promise.all([
       parPages((de, a) => sb.from("mcp_log").select("tool, ok, error, summary, at").in("grant_id", ids).gte("at", d14).order("id").range(de, a)),
-      sb.schema("agent").from("actions").select("statut, cree_le, grant_id").in("grant_id", ids).eq("statut", "ecarte").gte("cree_le", d14).limit(5000),
+      sb.schema("agent").from("actions").select("statut, cree_le, grant_id, contexte").in("grant_id", ids).eq("statut", "ecarte").gte("cree_le", d14).limit(5000),
     ]);
     if (error) return fail(`Journal illisible : ${error.message}`);
     const l = (logs as Appel[] | null) ?? [];
-    const e = (act as Json[] | null) ?? [];
+    // Une carte périmée par le serveur (brouillon changé, cartesMail.ts) n'est pas un refus de Marc.
+    const e = ((act as Json[] | null) ?? []).filter((x) => !motifPerime(String(x.contexte ?? "")));
     const recent = (x: string) => x >= d7;
     // Pourquoi Alfred a écarté ses propres propositions cette semaine (raison obligatoire depuis le 13/12).
     const raisons: Record<string, number> = {};
@@ -2823,7 +2840,7 @@ const aliasCreateurs: Tool = {
 const brouillonsClaude: Tool = {
   name: "brouillons_claude",
   title: "Brouillons préparés par Claude",
-  description: "Liste les brouillons Gmail préparés par Claude (partnerships@ et talent@) : id, destinataire, objet, fil, date, et « DÉJÀ RÉPONDU » quand l'agence a envoyé un message dans le fil après ce brouillon (il fait doublon : à supprimer avec supprimer_brouillon).",
+  description: "Liste les brouillons Gmail préparés par Claude (partnerships@ et talent@) : id, destinataire, copie (Cc) et copie cachée (Cci, comparée aux adresses du roster), objet, fil, date, et « DÉJÀ RÉPONDU » quand l'agence a envoyé un message dans le fil après ce brouillon (il fait doublon : à supprimer avec supprimer_brouillon).",
   inputSchema: { type: "object", properties: { boite: { type: "string", description: "toutes (défaut : partnerships@ et talent@), partnerships, talent, ou l'adresse d'une boîte de créateur connectée" } }, additionalProperties: false },
   run: async (sb, ctx, a) => {
     const demande = str(a.boite).toLowerCase();
@@ -2831,12 +2848,84 @@ const brouillonsClaude: Tool = {
       const p = await parseMailBox(sb, demande, ctx.founder);
       if ("error" in p) return fail(p.error);
     }
-    const { drafts, errors } = await listClaudeDrafts(sb, demande === "toutes" ? undefined : demande || undefined, ctx.founder);
+    const [{ drafts, errors }, roster] = await Promise.all([listClaudeDrafts(sb, demande === "toutes" ? undefined : demande || undefined, ctx.founder), rosterCci(sb)]);
     const lines = drafts.map((d) => {
       const spark = sparkLink(boxAddress(d.box), d.rfcId, d.messageId);
-      return `- ${d.answered ? "⚠ DÉJÀ RÉPONDU · " : ""}${d.box.includes("@") ? d.box : `${d.box}@`} · à ${d.to} · « ${d.subject} » · ${d.ts ? frDay(new Date(d.ts).toISOString().slice(0, 10)) : ""} · brouillon ${d.id}${d.threadId ? ` · fil ${d.threadId}` : ""}${spark ? ` · Spark : ${spark}` : ""}`;
+      return `- ${d.answered ? "⚠ DÉJÀ RÉPONDU · " : ""}${d.box.includes("@") ? d.box : `${d.box}@`} · à ${d.to} · Cc : ${d.cc || "aucun"} · ${cciDetaille(d.bcc, roster)} · « ${d.subject} » · ${d.ts ? frDay(new Date(d.ts).toISOString().slice(0, 10)) : ""} · brouillon ${d.id}${d.threadId ? ` · fil ${d.threadId}` : ""}${spark ? ` · Spark : ${spark}` : ""}`;
     });
     return ok([`# Brouillons préparés par Claude · ${drafts.length}${drafts.some((d) => d.answered) ? ` (dont ${drafts.filter((d) => d.answered).length} déjà répondus)` : ""}`, ...(lines.length ? lines : ["Aucun."]), ...errors.map((e) => `⚠ ${e}`)].join("\n"));
+  },
+};
+
+/** Les fiches du roster, pour reconnaître une adresse en Cci. null : illisible (dit, jamais deviné). */
+async function rosterCci(sb: SupabaseClient): Promise<FicheRoster[] | null> {
+  const { data, error } = await sb.from("creators").select("*");
+  return error ? null : (data as FicheRoster[] | null) ?? [];
+}
+
+/**
+ * Pourquoi aucun créateur n'est en Cci d'un brouillon déjà fait, d'après son texte et ce que
+ * l'agent avait indiqué en le préparant (mcp_log). undefined si un créateur y est ou roster illisible.
+ */
+async function raisonDuBrouillon(sb: SupabaseClient, ctx: Ctx, box: MailBox, lu: { from: string; to: string; cc: string; bcc: string; subject: string; texte: string }, roster: FicheRoster[] | null): Promise<string | undefined> {
+  if (!roster || adressesEntete(lu.bcc).some((x) => createurDeAdresse(roster, x))) return undefined;
+  const { data } = await sb.from("mcp_log").select("summary").eq("grant_id", ctx.grantId).eq("tool", "creer_brouillon_mail").eq("ok", true)
+    .gte("at", new Date(Date.now() - 14 * 86400000).toISOString()).order("at", { ascending: false }).limit(200);
+  const ind = indicesDuJournal(((data as Json[] | null) ?? []).map((r) => String(r.summary ?? "")), lu.to, lu.subject);
+  const dest = adressesEntete(lu.to);
+  const base = { a: dest, copies: adressesEntete(lu.bcc) };
+  const nommes = ind.noms.flatMap((n) => createursDuMail(roster, { ...base, createur: n }));
+  const deduits = nommes.length ? [] : createursDuMail(roster, { ...base, texte: `${lu.subject}\n${lu.texte}` });
+  const de = adressesEntete(lu.from)[0] ?? "";
+  const boite = String(boxAddress(box)).toLowerCase();
+  return raisonSansCci({
+    createurs: nommes.length ? nommes : deduits.length === 1 ? deduits : [],
+    objet: lu.subject, texte: lu.texte, boite: String(box), alias: de && de !== boite ? de : "",
+    sansCreateur: ind.sansCreateur, auCreateur: createursDestinataires(roster, dest).length > 0, introuvable: ind.noms[0],
+    a: dest, cc: adressesEntete(lu.cc), cites: autresCites(`${lu.subject}\n${lu.texte}`, roster.map((c) => c.name), []),
+  });
+}
+
+const lireBrouillon: Tool = {
+  name: "lire_brouillon",
+  title: "Relire un brouillon",
+  description: "Relit un brouillon dans Gmail, tel qu'il partirait : De, À, Cc, Cci (toujours écrit, « aucun » s'il n'y en a pas), objet, texte complet et noms des pièces jointes. Chaque adresse en Cci est comparée aux fiches du roster. À appeler AVANT de dire à Marc qu'un créateur est en copie cachée. Lecture seule : rien n'est modifié ni envoyé.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      boite: { type: "string", description: "partnerships, talent, ou l'adresse d'une boîte de créateur connectée (voir boites_createurs)" },
+      brouillon: { type: "string", description: "Id du brouillon (creer_brouillon_mail ou brouillons_claude)" },
+    },
+    required: ["boite", "brouillon"],
+    additionalProperties: false,
+  },
+  run: async (sb, ctx, a) => {
+    const p = await parseMailBox(sb, a.boite, ctx.founder);
+    if ("error" in p) return fail(p.error);
+    const id = str(a.brouillon, 64);
+    if (!/^[A-Za-z0-9_-]+$/.test(id)) return fail("Id de brouillon invalide.");
+    let lu;
+    try {
+      lu = await lireBrouillonComplet(sb, p.box, id);
+    } catch (e) {
+      const m = String((e as Error)?.message ?? e);
+      return fail(/gmail_404/.test(m) ? "Brouillon introuvable dans cette boîte (déjà envoyé ou supprimé ?)." : `Brouillon illisible : ${m.slice(0, 120)}`);
+    }
+    const roster = await rosterCci(sb);
+    const raison = await raisonDuBrouillon(sb, ctx, p.box, lu, roster).catch(() => undefined);
+    const une = (s: string) => s.replace(/[\r\n]+/g, " ").trim();
+    return ok([
+      `# BROUILLON, PAS ENVOYÉ · ${id}`,
+      `Boîte : ${p.box.includes("@") ? p.box : `${p.box}@`}`,
+      `De : ${une(lu.from) || boxAddress(p.box)}`,
+      `À : ${une(lu.to) || "(personne)"}`,
+      `Cc : ${une(lu.cc) || "aucun"}`,
+      cciDetaille(lu.bcc, roster, raison),
+      `Objet : ${une(lu.subject) || "(sans objet)"}`,
+      `Pièces jointes : ${lu.pieces.length ? lu.pieces.map((x) => une(x.nom)).join(", ") : "aucune"}`,
+      "",
+      externe("brouillon", lu.texte) || "(message vide)",
+    ].join("\n"));
   },
 };
 
@@ -2935,14 +3024,14 @@ const statsCollab: Tool = {
 const brouillonMail: Tool = {
   name: "creer_brouillon_mail",
   title: "Préparer un brouillon de mail",
-  description: "Prépare un BROUILLON dans Gmail (partnerships@, talent@, ou la boîte connectée d'un créateur, voir boites_createurs : le brouillon part alors de SA boîte, avec SA signature Gmail), en nouveau mail ou en réponse dans un fil existant, avec la signature de l'agence (Réglages Mails). Avec `envoyer_en_tant_que` (alias d'un créateur, via alias_createurs), le brouillon part DE cet alias, avec son nom affiché et la signature Gmail de l'alias. Rien n'est envoyé : l'utilisateur relit, puis envoyer_brouillon (programmer_envoi pour la prospection), Gmail ou l'app. Un seul brouillon par destinataire et par objet : rappeler l'outil avec le même destinataire et le même objet MET À JOUR le brouillon existant (jamais de doublon).",
+  description: "Prépare un BROUILLON dans Gmail (partnerships@, talent@, ou la boîte connectée d'un créateur, voir boites_createurs : le brouillon part alors de SA boîte, avec SA signature Gmail), en nouveau mail ou en réponse dans un fil existant, avec la signature de l'agence (Réglages Mails). Avec `envoyer_en_tant_que` (alias d'un créateur, via alias_createurs), le brouillon part DE cet alias, avec son nom affiché et la signature Gmail de l'alias. Rien n'est envoyé : l'utilisateur relit, puis envoyer_brouillon (programmer_envoi pour la prospection), Gmail ou l'app. Un seul brouillon par destinataire et par objet : rappeler l'outil avec le même destinataire et le même objet MET À JOUR le brouillon existant (jamais de doublon) et garde sa copie cachée. La réponse donne le Cci relu dans Gmail, ou pourquoi le créateur n'y est pas.",
   write: true,
   inputSchema: {
     type: "object",
     properties: {
       boite: { type: "string", description: "partnerships, talent, ou l'adresse d'une boîte de créateur connectée (voir boites_createurs)" },
       a: { type: "string", description: "Destinataire(s), séparés par des virgules" },
-      cci: { type: "string", description: "Copie cachée (facultatif), adresses séparées par des virgules. Un créateur mis « en copie » d'un mail à une marque va TOUJOURS ici, jamais en copie visible : la marque ne voit pas son adresse et ses réponses ne lui arrivent pas." },
+      cci: { type: "string", description: "Copie cachée (facultatif), adresses séparées par des virgules. Un créateur mis « en copie » d'un mail à une marque va TOUJOURS ici, jamais en copie visible : la marque ne voit pas son adresse et ses réponses ne lui arrivent pas. Mise à jour d'un brouillon : sans cci, l'ancienne copie cachée est gardée ; avec cci, cette liste la remplace ; « aucun » retire les anciennes (le créateur du mail reste ajouté tout seul, sauf sans_createur)." },
       objet: { type: "string" },
       message: { type: "string", description: "Texte du mail, sans signature : la signature des Réglages Mails (avec son GIF) est ajoutée" },
       fil: { type: "string", description: "Id du fil pour répondre (facultatif)" },
@@ -2981,7 +3070,8 @@ const brouillonMail: Tool = {
     // Domaine vérifié (MX) avant de préparer : une adresse impossible est signalée sur la fiche.
     const invalide = await adressesInvalides(sb, adressesDe(to));
     if (invalide) return fail(invalide.replace("Rien n'est parti", "Brouillon non créé"));
-    const cci = addressList(str(a.cci, 500));
+    const sansCci = /^aucune?$/i.test(str(a.cci, 500));
+    const cci = sansCci ? [] : addressList(str(a.cci, 500));
     if (!cci) return fail("Adresse en copie cachée (cci) invalide.");
     const fil = str(a.fil, 40);
     // Liste « ne plus contacter » (refus, demande d'arrêt, rebond), adresse en erreur ou rebond :
@@ -3117,7 +3207,26 @@ const brouillonMail: Tool = {
         return fail(refusMailValide(validee, b?.brouillon ?? null, b?.boite ?? String(box)));
       }
     }
-    const cciMail = copie.cci;
+    const reponse = /^[A-Za-z0-9]+$/.test(fil);
+    let maj: CciMaj = { cci: copie.cci, gardes: [], retires: [] };
+    let ccPerdu = "";
+    // Gmail remplace TOUT le mail à chaque mise à jour : le Cci du brouillon d'avant est relu et
+    // gardé (cciApresMaj). S'il ne se lit pas, rien n'est réécrit, pour ne pas le perdre en silence.
+    const cciFinal = async (ancien: string | null): Promise<string[]> => {
+      if (!ancien) return copie.cci;
+      let avant;
+      try {
+        avant = await lireBrouillonComplet(sb, box, ancien);
+      } catch (e) {
+        throw new Error(`l'ancien brouillon ${ancien} ne se relit pas (${String((e as Error)?.message ?? e).slice(0, 80)}), sa copie cachée serait perdue. Réessaie`);
+      }
+      ccPerdu = avant.cc;
+      maj = cciApresMaj({
+        ancien: avant, cci: copie.cci, explicite: sansCci || cci.length > 0, a: adressesDe(to),
+        objet: str(a.objet, 300), texte: str(a.message, 20000), roster, createurs: concernes, sansCreateur: a.sans_createur === true,
+      });
+      return maj.cci;
+    };
     try {
       // Alias : vérifié dans les « Envoyer en tant que » de la boîte avant de préparer quoi que ce soit.
       let from: SendAs | undefined;
@@ -3153,7 +3262,7 @@ const brouillonMail: Tool = {
       // une pièce introuvable ou refusée : rien n'est créé, Alfred le dit à Marc.
       const pieces = await piecesDuBrouillon(sb, box, a.pieces_jointes, ctx.founder);
       if ("erreur" in pieces) return fail(pieces.erreur);
-      const r = await createDraft(sb, box, to, str(a.objet, 300), str(a.message, 20000), /^[A-Za-z0-9]+$/.test(fil) ? fil : undefined, html, cciMail, from, pieces.liste, kit.kitJoint ? [`${ENTETE_KIT}: verifie`] : []);
+      const r = await createDraft(sb, box, to, str(a.objet, 300), str(a.message, 20000), reponse ? fil : undefined, html, cciFinal, from, pieces.liste, kit.kitJoint ? [`${ENTETE_KIT}: verifie`] : []);
       const de = from ? ` (de ${from.email}${from.name ? `, « ${from.name} »` : ""})` : "";
       const how = r.replaced
         ? `Brouillon MIS À JOUR dans ${box.includes("@") ? box : `${box}@`}${de} (il remplace celui déjà préparé pour ${to}, aucun doublon${r.removed ? `, ${r.removed} ancien${r.removed > 1 ? "s" : ""} doublon${r.removed > 1 ? "s" : ""} supprimé${r.removed > 1 ? "s" : ""}` : ""})`
@@ -3167,7 +3276,34 @@ const brouillonMail: Tool = {
         // Boîte d'un créateur : pas encore dans la page Mails de l'app, seulement Spark.
         liens = `${spark ? `\nOuvrir dans Spark : ${spark}` : ""}${thread && !box.includes("@") ? `\nOuvrir dans l'app : https://app.ttpcreators.pro/?open=mails&thread=${thread}&box=${box}` : ""}`;
       }
-      return ok(`${how}${cciMail.length ? ` (en copie cachée : ${cciMail.join(", ")})` : ""}${pieces.liste.length ? ` avec ${pieces.liste.length} pièce(s) jointe(s) : ${pieces.liste.map((x) => x.nom).join(", ")}` : ""} : « ${str(a.objet, 300)} ». À relire et envoyer depuis Gmail, Spark ou l'app (Mails, dossier Brouillons).${r.id ? ` Id du brouillon : ${r.id}.` : ""}${liens}${copie.note}${noteBoite}${dejaVu}${kit.note}`);
+      // Le Cci VRAIMENT enregistré, relu dans Gmail (demande de Marc, 15 décembre 2026), jamais celui demandé.
+      const nommesDits = [str(a.createur, 80), str(a.concerne, 80)].filter(Boolean);
+      const raison = raisonSansCci({
+        createurs: concernes, objet: str(a.objet, 300), texte: str(a.message, 20000), boite: String(box), alias,
+        sansCreateur: a.sans_createur === true, auCreateur: createursDestinataires(roster, adressesDe(to)).length > 0,
+        introuvable: nommesDits[0], a: adressesDe(to), cites: citesMail,
+      });
+      let noteCci = "";
+      let cartes: string[] = [];
+      try {
+        if (!r.id) throw new Error("id absent");
+        const lu = await lireBrouillonComplet(sb, box, r.id);
+        const rosterLu = fichesCci ? roster : null;
+        const creaEnCopie = adressesEntete(lu.bcc).some((x) => createurDeAdresse(roster, x));
+        const manquants = cciManquants(maj.cci, lu.bcc);
+        noteCci = `\n${cciDetaille(lu.bcc, rosterLu, raison)} · relu dans Gmail.`
+          + (adressesEntete(lu.bcc).length && !creaEnCopie && rosterLu ? `\nAucun créateur en copie cachée : ${raison}.` : "")
+          + (manquants.length ? `\n⚠ Demandé mais ABSENT du brouillon : ${manquants.join(", ")}. Ne dis pas à Marc qu'il est en copie.` : "");
+        if (r.replaced) cartes = await perimerCartesDuBrouillon(sb, r.id, await empreinteBrouillon(lu)).catch(() => []);
+      } catch (e) {
+        noteCci = `\n⚠ Cci non vérifié : le brouillon ne se relit pas (${String((e as Error)?.message ?? e).slice(0, 80)}). Appelle lire_brouillon avant de dire qui est en copie.`;
+      }
+      if (copie.ajoutes.length) noteCci += `\nAjouté automatiquement : ${copie.ajoutes.join(", ")}.`;
+      if (maj.gardes.length) noteCci += `\nGardé de la version précédente : ${maj.gardes.join(", ")}.`;
+      if (maj.retires.length) noteCci += `\nRetiré de la copie cachée : ${maj.retires.map((x) => `${x.adresse} (${x.pourquoi})`).join(", ")}.`;
+      if (ccPerdu) noteCci += `\n⚠ Le brouillon d'avant avait une copie visible (Cc : ${ccPerdu}), absente de cette version : à remettre à la main dans Gmail si elle compte.`;
+      if (cartes.length) noteCci += `\nLa carte à valider montrait l'ancien texte : marquée périmée (${cartes.join(", ")}). Repropose ce brouillon avec proposer_action.`;
+      return ok(`${how}${pieces.liste.length ? ` avec ${pieces.liste.length} pièce(s) jointe(s) : ${pieces.liste.map((x) => x.nom).join(", ")}` : ""} : « ${str(a.objet, 300)} ». À relire et envoyer depuis Gmail, Spark ou l'app (Mails, dossier Brouillons).${r.id ? ` Id du brouillon : ${r.id}.` : ""}${liens}${noteCci}${noteBoite}${dejaVu}${kit.note}`);
     } catch (e) {
       return fail(`Brouillon non créé : ${(e as Error).message}`);
     }
@@ -3962,7 +4098,10 @@ const proposerAction: Tool = {
         });
         if (meme) return fail(`Déjà proposé tel quel (proposition ${meme.id}) : attends la validation dans la page Agents.`);
         // Le contexte de l'agent (« Prospection · », raisons, tâche) suit l'en-tête du serveur.
-        const vu = propositionBrouillon(lu, String(pb.box), cite.brouillon, str(a.contexte, 1000));
+        // La ligne Cci est toujours là : « Léa (adresse) », ou « aucun » avec la raison.
+        const roster = await rosterCci(sb);
+        const raison = await raisonDuBrouillon(sb, ctx, pb.box, lu, roster).catch(() => undefined);
+        const vu = propositionBrouillon(lu, String(pb.box), cite.brouillon, str(a.contexte, 1000), cciCarte(lu.bcc, roster, raison));
         if ("erreur" in vu) return fail(`Proposition non déposée : ${vu.erreur}.`);
         cible = vu.cible;
         contexte = vu.contexte;
@@ -4058,8 +4197,9 @@ const proposerAction: Tool = {
       : null;
     // L'identifiant du message, pour qu'il suive l'état partout (histoire 3) ; sans la colonne, rien.
     if (telegram) await noterMessage(sb, String((data as Json).id), telegram);
-    if (telegram) return ok(`Déposé [proposition ${(data as Json)?.id}] et posté dans le groupe Telegram : Marc le confirme d'un toucher sous le message de TTP Validation. Ne lui renvoie ni le mail ni un bouton Envoyer : une ligne suffit (« Mail ${cible ? String(cible).slice(0, 60) : ""} prêt : à confirmer juste au-dessus »). Sa validation t'arrive comme une nouvelle de l'app : ${outilBrouillon ? "envoie alors le brouillon sans le modifier (envoyer_brouillon)" : "rappelle alors l'outil avec exactement les mêmes arguments, une seule fois"}.${remplace}${outilBrouillon ? ` Carte : « ${repere(contenu).texte} »${repere(contenu).aLire ? " (Marc le confirme seul)" : " (part avec Tout envoyer)"} : compte-le ainsi dans ta ligne des mails à confirmer (« 5 mails : 3 sans risque, 2 à lire »).` : ""}`);
-    return ok(`Déposé dans « À valider » (${outilBrouillon ? `brouillon ${outilBrouillon.arguments.brouillon}` : outil ? `appel ${outil.nom}` : type === "alerte" && lien?.includes("avancer=1") ? "avancer_collab" : type}${cible ? ` pour ${cible.slice(0, 120)}` : ""}) [proposition ${(data as Json)?.id}]. Marc le verra dans l'app, section Agents, et dans la liste de 17 h.${outilBrouillon ? " La page Agents montre le brouillon tel que le serveur l'a lu. Après la validation, envoie-le sans le modifier (une modification demande une nouvelle proposition)." : outil ? " Après sa validation, rappelle l'outil avec exactement les mêmes arguments, une seule fois." : ""}${ag ? "" : ` Agent « ${str(a.agent, 80)} » inconnu (voir mes_agents) : proposition rangée sans agent.`}${remplace}`);
+    const cciLu = outilBrouillon ? ` Cci lu dans Gmail : ${lireEntete(contexte)?.cci || "aucun"}.` : "";
+    if (telegram) return ok(`Déposé [proposition ${(data as Json)?.id}] et posté dans le groupe Telegram : Marc le confirme d'un toucher sous le message de TTP Validation. Ne lui renvoie ni le mail ni un bouton Envoyer : une ligne suffit (« Mail ${cible ? String(cible).slice(0, 60) : ""} prêt : à confirmer juste au-dessus »). Sa validation t'arrive comme une nouvelle de l'app : ${outilBrouillon ? "envoie alors le brouillon sans le modifier (envoyer_brouillon)" : "rappelle alors l'outil avec exactement les mêmes arguments, une seule fois"}.${remplace}${outilBrouillon ? ` Carte : « ${repere(contenu).texte} »${repere(contenu).aLire ? " (Marc le confirme seul)" : " (part avec Tout envoyer)"} : compte-le ainsi dans ta ligne des mails à confirmer (« 5 mails : 3 sans risque, 2 à lire »).` : ""}${cciLu}`);
+    return ok(`Déposé dans « À valider » (${outilBrouillon ? `brouillon ${outilBrouillon.arguments.brouillon}` : outil ? `appel ${outil.nom}` : type === "alerte" && lien?.includes("avancer=1") ? "avancer_collab" : type}${cible ? ` pour ${cible.slice(0, 120)}` : ""}) [proposition ${(data as Json)?.id}]. Marc le verra dans l'app, section Agents, et dans la liste de 17 h.${outilBrouillon ? " La page Agents montre le brouillon tel que le serveur l'a lu. Après la validation, envoie-le sans le modifier (une modification demande une nouvelle proposition)." : outil ? " Après sa validation, rappelle l'outil avec exactement les mêmes arguments, une seule fois." : ""}${ag ? "" : ` Agent « ${str(a.agent, 80)} » inconnu (voir mes_agents) : proposition rangée sans agent.`}${remplace}${cciLu}`);
   },
 };
 
@@ -5207,7 +5347,7 @@ const lireContrat: Tool = {
 
 export const TOOLS: Tool[] = [
   pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, messagesCreateursDuJour, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, permisAlfred, prixConseilleTool, bilanAlfredTool, tauxReponseTool, casClientsTool, marquesAutourTool, previsionTool, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, grillePrixTool, aValider, ecarterProposition,
-  creerTache, cocherTache, creerEvenement, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
+  creerTache, cocherTache, creerEvenement, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, lireBrouillon, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
   mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents, faitSeul,
   lireBrief, resumerBrief, remplirBrief, lireContrat,
   compta, journalActivite, corbeille, stats, bilans, noterStatsBilan, checklist, postsInstagram, sourcing, baseCreateurs, disposDuMoisTool, notifications,

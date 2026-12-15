@@ -63,7 +63,9 @@ describe("la carte d'un mail (14 décembre 2026)", () => {
     const html = carteMail(p) as string;
     expect(html.startsWith("<b>Réponse à Julie (Nova) pour Léa</b>\n\nJulie veut Léa pour un Reel avant Noël.\nJe réponds : on demande budget, droits et exclusivité.\n\n<blockquote>« On peut monter à 600 € ? »</blockquote>")).toBe(true);
     expect(html).toContain("À : Julie Martin · Objet : Re: Reel de Noël");
-    expect(html).toContain("<blockquote expandable>De : Talent &lt;talent@agence.fr&gt;\nÀ : Julie Martin &lt;julie@marque-exemple.fr&gt;\nObjet : Re: Reel de Noël\n\nBonjour Julie,");
+    expect(html).toContain("<blockquote expandable>De : Talent &lt;talent@agence.fr&gt;\nÀ : Julie Martin &lt;julie@marque-exemple.fr&gt;\nCci : aucun\nObjet : Re: Reel de Noël\n\nBonjour Julie,");
+    // Le Cci se lit sans déplier la carte, même quand il n'y en a pas (15 décembre 2026).
+    expect(html).toContain("Objet : Re: Reel de Noël\nCci : aucun\n");
     expect(html).toContain("<i>Sans risque : ni prix, ni date, ni droits</i>");
     expect(html).not.toContain("r-84a9");
     expect(html).not.toContain("boîte");

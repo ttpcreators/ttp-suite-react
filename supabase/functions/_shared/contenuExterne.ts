@@ -12,7 +12,7 @@
 // ============================================================================
 
 /** Lignes qui imitent la mise en page du connecteur (séparateurs, en-têtes de mail, cadre). */
-const IMITATION = /^\s*(-{3,}|_{3,}|={3,}|#{1,6}\s|DERNIER MESSAGE|(De|From|À|A|To|Cc|Cci|Bcc|Date|Objet|Subject|Boîte|Pièces jointes)\s*:|\[\s*(fin du )?contenu externe)/i;
+const IMITATION = /^\s*(-{3,}|_{3,}|={3,}|#{1,6}\s|DERNIER MESSAGE|BROUILLON, PAS ENVOYÉ|(De|From|À|A|To|Cc|Cci|Bcc|Date|Objet|Subject|Boîte|Pièces jointes)\s*:|\[\s*(fin du )?contenu externe)/i;
 
 /** Préfixe « │ » devant chaque ligne qui imite la mise en page ; le reste ne change pas. */
 export function neutraliser(texte: string): string {

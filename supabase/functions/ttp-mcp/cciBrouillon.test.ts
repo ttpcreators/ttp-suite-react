@@ -1,0 +1,251 @@
+// Les vrais outils du connecteur, de bout en bout, avec un faux Gmail et une fausse base en
+// mémoire. Aucun réseau : toute adresse inconnue fait échouer le test, un envoi aussi.
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const ENV: Record<string, string> = { VALIDATION_COMPTE_ID: "11111111-1111-4111-8111-111111111111", VALIDATION_BOT_TOKEN: "jeton-test", VALIDATION_CHAT_ID: "-1", VALIDATION_WEBHOOK_SECRET: "secret-test", TELEGRAM_CHAT_ID: "7" };
+let webhook: (r: Request) => Promise<Response>;
+vi.stubGlobal("Deno", { serve: (h: typeof webhook) => { webhook = h; }, env: { get: (k: string) => ENV[k] ?? (/^(SUPABASE_|GOOGLE_|CRON_)/.test(k) ? "https://base.test" : undefined) } });
+vi.mock("https://esm.sh/@supabase/supabase-js@2.45.4", () => ({ createClient: () => ({}) }));
+vi.mock("npm:web-push@3.6.7", () => ({ default: { setVapidDetails: () => {} } }));
+vi.mock("../_shared/google.ts", async (orig) => ({ ...(await orig<object>()), getAccessToken: async () => "t", getServiceClient: () => sb }));
+vi.mock("../_shared/gmailBox.ts", async (orig) => ({ ...(await orig<object>()), boxToken: async () => "t", talentAddress: () => "talent@agence.test" }));
+
+type L = Record<string, any>;
+let tables: Record<string, L[]>;
+let drafts: Map<string, { id: string; message: L }>;
+let groupe: { methode: string; corps: L }[];
+let n = 0;
+
+// ── Fausse base : juste les filtres dont ces outils se servent ──
+function requete(table: string) {
+  const f: ((r: L) => boolean)[] = [];
+  let op: "select" | "insert" | "update" = "select", val: any = null, un = false;
+  const fin = () => {
+    const t = (tables[table] ??= []);
+    let data: L[];
+    if (op === "insert") {
+      data = (Array.isArray(val) ? val : [val]).map((v: L) => ({ id: crypto.randomUUID(), cree_le: new Date(Date.now() + ++n).toISOString(), ...v }));
+      t.push(...data);
+    } else {
+      data = t.filter((r) => f.every((g) => g(r)));
+      if (op === "update") data.forEach((r) => Object.assign(r, val));
+    }
+    return { data: un ? data[0] ?? null : data, error: null };
+  };
+  const q: any = new Proxy({}, {
+    get: (_o, k: string) => {
+      if (k === "then") return (ok: any, ko: any) => Promise.resolve(fin()).then(ok, ko);
+      return (a: any, b: any, c: any) => {
+        if (k === "insert" || k === "update") { op = k; val = a; }
+        else if (k === "eq") f.push((r) => r[a] === b);
+        else if (k === "neq") f.push((r) => r[a] !== b);
+        else if (k === "in") f.push((r) => b.includes(r[a]));
+        else if (k === "is") f.push((r) => (r[a] ?? null) === b);
+        else if (k === "not" && b === "is") f.push((r) => (r[a] ?? null) !== c);
+        else if (k === "gte") f.push((r) => String(r[a] ?? "") >= String(b));
+        else if (k === "single" || k === "maybeSingle") un = true;
+        return q;
+      };
+    },
+  });
+  return q;
+}
+/** agent.valider_par_telegram, en petit : compte les validations demandées à la base. */
+let validations: L[] = [];
+const valider = async (_nom: string, p: L) => {
+  validations.push(p);
+  const a = tables.actions.find((x) => x.id === p.p_action)!;
+  if (a.statut !== "a_valider") return { data: { ok: false, raison: "deja" }, error: null };
+  a.statut = p.p_valider ? "valide" : "ecarte";
+  return { data: { ok: true, statut: a.statut }, error: null };
+};
+const sb: any = { from: requete, schema: () => ({ from: requete, rpc: valider }), rpc: async () => ({ data: null, error: null }) };
+
+// ── Faux Gmail ──
+const dec = (s: string) => Buffer.from(s.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
+const b64 = (s: string) => Buffer.from(s).toString("base64url");
+function message(raw: string): L {
+  const [tete, ...reste] = dec(raw).split("\r\n\r\n");
+  const headers = tete.split("\r\n").filter((l) => /^[\w-]+: /.test(l)).map((l) => ({ name: l.slice(0, l.indexOf(":")), value: l.slice(l.indexOf(":") + 2).replace(/=\?UTF-8\?B\?(.*?)\?=/gi, (_m, x) => dec(x)) }));
+  const corps = reste.join("\r\n\r\n").trim();
+  const texte = /base64/i.test(tete) ? dec(corps.replace(/\s/g, "")) : corps;
+  return { id: `m${++n}`, threadId: `f${n}`, internalDate: String(Date.now() + n), labelIds: ["DRAFT"], payload: { headers: [{ name: "From", value: "Talent <talent@agence.test>" }, ...headers], mimeType: "text/plain", body: { data: b64(texte) } } };
+}
+const rep = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status });
+async function faux(url: string, init: RequestInit = {}): Promise<Response> {
+  const u = new URL(url);
+  const methode = init.method ?? "GET";
+  if (u.hostname === "api.telegram.org") {
+    groupe.push({ methode: u.pathname.split("/").pop()!, corps: JSON.parse(String(init.body)) });
+    return rep({ ok: true, result: { message_id: 900 + groupe.length } });
+  }
+  if (/dns/.test(u.hostname)) return rep({ Status: 0, Answer: [{ type: 15, data: "10 mx.test." }] });
+  if (u.hostname !== "gmail.googleapis.com") throw new Error(`réseau interdit en test : ${url}`);
+  if (/\/send$/.test(u.pathname)) throw new Error("ENVOI INTERDIT EN TEST");
+  const m = /\/drafts(?:\/([^/]+))?$/.exec(u.pathname);
+  if (!m) return rep({});
+  if (!m[1] && methode === "GET") return rep({ drafts: [...drafts.values()].map((d) => ({ id: d.id })) });
+  const id = m[1] ? decodeURIComponent(m[1]) : `r-${++n}`;
+  if (methode === "POST" || methode === "PUT") {
+    drafts.set(id, { id, message: message(JSON.parse(String(init.body)).message.raw) });
+    return rep({ id });
+  }
+  return drafts.has(id) ? rep(drafts.get(id)) : rep({ error: { message: "absent" } }, 404);
+}
+
+const ctx: any = { userId: ENV.VALIDATION_COMPTE_ID, grantId: "22222222-2222-4222-8222-222222222222", founder: true, agent: true, name: "Alfred" };
+let TOOLS: any[];
+const outil = async (nom: string, a: L) => {
+  const r = await TOOLS.find((t) => t.name === nom).run(sb, ctx, a);
+  return { texte: String(r.text), erreur: !!r.isError };
+};
+const MAIL = { boite: "talent", a: "julie@nova.test", objet: "Vidéo Nova", message: "Bonjour,\n\nVoici la vidéo finale à valider.\n\nBelle journée", signature: false };
+const creer = async (plus: L = {}) => {
+  const r = await outil("creer_brouillon_mail", { ...MAIL, ...plus });
+  expect(r.erreur, r.texte).toBe(false);
+  return { ...r, id: /Id du brouillon : ([\w-]+)/.exec(r.texte)![1] };
+};
+const bcc = (id: string) => drafts.get(id)!.message.payload.headers.find((h: L) => h.name === "Bcc")?.value ?? null;
+const BUDGET = "Bonjour,\n\nQuel est votre budget pour cette vidéo ?\n\nBelle journée";
+const ZOE = "zoe.createur@exemple.test";
+
+beforeAll(async () => {
+  vi.stubGlobal("fetch", (u: unknown, i?: RequestInit) => faux(String(u instanceof Request ? u.url : u), i));
+  TOOLS = (await import("./tools.ts")).TOOLS;
+  await import("../validation-telegram/index.ts");
+});
+afterAll(() => vi.unstubAllGlobals());
+beforeEach(() => {
+  drafts = new Map();
+  groupe = [];
+  validations = [];
+  tables = { creators: [{ id: "c1", name: "ZOÉ TEST", email: ZOE, status: "active" }], agents: [{ id: "a1", nom: "Alfred", slug: "alfred" }] };
+});
+
+describe("le Cci d'un brouillon, du brouillon à la carte", () => {
+  it("un brouillon avec Cci : relu dans Gmail, comparé à la fiche", async () => {
+    const r = await creer({ concerne: "Zoé Test" });
+    expect(bcc(r.id)).toBe(ZOE);
+    expect(r.texte).toContain(`Cci : ${ZOE} (Zoé Test, adresse de sa fiche) · relu dans Gmail.`);
+    const lu = await outil("lire_brouillon", { boite: "talent", brouillon: r.id });
+    expect(lu.texte).toContain("BROUILLON, PAS ENVOYÉ");
+    expect(lu.texte).toContain("De : Talent <talent@agence.test>\nÀ : julie@nova.test\nCc : aucun\n" + `Cci : ${ZOE} (Zoé Test, adresse de sa fiche)\nObjet : Vidéo Nova\nPièces jointes : aucune`);
+    expect(lu.texte).toContain("Voici la vidéo finale à valider.");
+    expect((await outil("brouillons_claude", { boite: "talent" })).texte).toContain(`Cc : aucun · Cci : ${ZOE} (Zoé Test`);
+  });
+
+  it("un brouillon sans Cci : « aucun » avec la raison, partout", async () => {
+    const r = await creer();
+    expect(bcc(r.id)).toBeNull();
+    expect(r.texte).toContain("Cci : aucun (créateur non indiqué)");
+    expect((await outil("lire_brouillon", { boite: "talent", brouillon: r.id })).texte).toContain("Cci : aucun (créateur non indiqué)");
+    await outil("proposer_action", { agent: "Alfred", type: "brouillon_mail", contenu: "x", boite: "talent", brouillon: r.id });
+    expect(groupe.at(-1)!.corps.text).toContain("\nCci : aucun (créateur non indiqué)\n");
+  });
+
+  it("un mail qui parle de budget : pas de Cci automatique", async () => {
+    const r = await creer({ concerne: "Zoé Test", message: BUDGET });
+    expect(bcc(r.id)).toBeNull();
+    expect(r.texte).toContain("Cci : aucun (le mail parle d'argent ou de négociation)");
+  });
+
+  it("le même avec l'adresse donnée dans cci : il y est", async () => {
+    const r = await creer({ concerne: "Zoé Test", message: BUDGET, cci: ZOE });
+    expect(bcc(r.id)).toBe(ZOE);
+    // Et il y reste à la mise à jour suivante, même si l'appel ne redonne pas l'adresse.
+    const s = await creer({ concerne: "Zoé Test", message: BUDGET.replace("cette", "la") });
+    expect(s.id).toBe(r.id);
+    expect(bcc(s.id)).toBe(ZOE);
+  });
+
+  it("une mise à jour garde le Cci", async () => {
+    const r = await creer({ cci: "associe@exemple.test", concerne: "Zoé Test" });
+    const s = await creer({ message: `${MAIL.message} !` });
+    expect(s.id).toBe(r.id);
+    expect(s.texte).toContain("MIS À JOUR");
+    expect(bcc(s.id)).toBe(`associe@exemple.test, ${ZOE}`);
+    expect(s.texte).toContain("Gardé de la version précédente");
+  });
+
+  it("un créateur ajouté automatiquement sort quand le mail se met à parler d'argent", async () => {
+    await creer({ concerne: "Zoé Test" });
+    const s = await creer({ concerne: "Zoé Test", message: BUDGET });
+    expect(bcc(s.id)).toBeNull();
+    expect(s.texte).toContain("Retiré de la copie cachée");
+  });
+
+  it("la carte devient périmée quand le brouillon est mis à jour", async () => {
+    const r = await creer({ concerne: "Zoé Test" });
+    const p = await outil("proposer_action", { agent: "Alfred", type: "brouillon_mail", contenu: "x", boite: "talent", brouillon: r.id });
+    expect(p.erreur, p.texte).toBe(false);
+    expect(groupe.at(-1)!.corps.text).toContain(`\nCci : Zoé (${ZOE})\n`);
+    const s = await creer({ concerne: "Zoé Test", message: `${MAIL.message} !` });
+    expect(s.texte).toContain("marquée périmée");
+    expect(tables.actions[0]).toMatchObject({ statut: "ecarte" });
+    expect(tables.actions[0].contexte).toMatch(/^Périmée : le brouillon a changé · /);
+  });
+
+  it("une retouche à la main dans Gmail périme la carte à la lecture de a_valider ; rien ne bouge si Gmail répond pareil", async () => {
+    const r = await creer({ concerne: "Zoé Test" });
+    await outil("proposer_action", { agent: "Alfred", type: "brouillon_mail", contenu: "x", boite: "talent", brouillon: r.id });
+    const avant = await outil("a_valider", {});
+    expect(avant.texte).toContain("# À valider · 1 proposition(s)");
+    expect(avant.texte).toContain(`Cci : Zoé (${ZOE})`);
+    expect(tables.actions[0].statut).toBe("a_valider");
+    drafts.get(r.id)!.message.payload.body.data = b64("Un autre texte");
+    const apres = await outil("a_valider", {});
+    expect(apres.texte).toContain("Le brouillon a changé depuis la carte.");
+    expect(tables.actions[0].statut).toBe("ecarte");
+  });
+
+  const toucher = (data: string) => webhook(new Request("https://base.test/validation-telegram", {
+    method: "POST", headers: { "x-telegram-bot-api-secret-token": "secret-test" },
+    body: JSON.stringify({ callback_query: { id: "q", from: { id: 7 }, data, message: { message_id: 901, chat: { id: -1 }, text: "carte" } } }),
+  }));
+  const proposer = async () => {
+    const r = await creer({ concerne: "Zoé Test" });
+    await outil("proposer_action", { agent: "Alfred", type: "brouillon_mail", contenu: "x", boite: "talent", brouillon: r.id });
+    return { brouillon: r.id, action: tables.actions.at(-1)! };
+  };
+
+  it("Confirmer : valide si le brouillon est celui de la carte", async () => {
+    const { action } = await proposer();
+    await toucher(`v:${action.id}`);
+    expect(validations).toHaveLength(1);
+    expect(action.statut).toBe("valide");
+  });
+
+  it("Confirmer : rien n'est validé si le brouillon a changé, Alfred refait la carte", async () => {
+    const { action, brouillon } = await proposer();
+    drafts.get(brouillon)!.message.payload.body.data = b64("Un autre texte");
+    await toucher(`v:${action.id}`);
+    expect(validations).toHaveLength(0);
+    expect(action.statut).toBe("ecarte");
+    expect(groupe.find((x) => x.methode === "answerCallbackQuery")!.corps.text).toContain("rien n'est validé");
+    expect(tables.demandes[0].texte).toContain(brouillon);
+  });
+
+  it("Refuser marche toujours, sans relire Gmail", async () => {
+    const { action, brouillon } = await proposer();
+    drafts.get(brouillon)!.message.payload.body.data = b64("Un autre texte");
+    await toucher(`r:${action.id}`);
+    expect(validations).toMatchObject([{ p_valider: false }]);
+    expect(tables.demandes ?? []).toHaveLength(0);
+  });
+
+  it("Tout envoyer : seuls les brouillons inchangés sont validés", async () => {
+    const un = await proposer();
+    const r = await creer({ a: "paul@nova.test", objet: "Vidéo Paul", concerne: "Zoé Test" });
+    await outil("proposer_action", { agent: "Alfred", type: "brouillon_mail", contenu: "x", boite: "talent", brouillon: r.id });
+    const deux = tables.actions.at(-1)!;
+    drafts.get(r.id)!.message.payload.body.data = b64("Un autre texte");
+    const tout = groupe.flatMap((x) => (x.corps.reply_markup?.inline_keyboard ?? []).flat()).find((b: L) => /Tout envoyer/.test(b.text))!;
+    await toucher(tout.callback_data);
+    expect(validations.map((x) => x.p_action)).toEqual([un.action.id]);
+    expect(deux.statut).toBe("ecarte");
+  });
+
+  it("lire_brouillon refuse une boîte non autorisée", async () => {
+    expect((await outil("lire_brouillon", { boite: "inconnu@ailleurs.test", brouillon: "r-1" })).erreur).toBe(true);
+  });
+});

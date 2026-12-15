@@ -319,13 +319,16 @@ export const NOTE_AGENT = "Note de l'agent : ";
  * d'après Gmail, en entier (rien n'est coupé : trop long, la proposition est refusée). Le
  * contexte écrit par l'agent (`note`) suit l'en-tête, après « Note de l'agent : », sur une ligne
  * et encadré comme une donnée ; s'il commence par « Prospection · », ce préfixe est repris en tête.
+ * `cci` : la copie cachée en clair (« Léa (lea@x.fr) » ou « aucun (raison) », _shared/cciLecture.ts),
+ * toujours écrite dans l'en-tête quand elle est donnée.
  */
-export function propositionBrouillon(b: BrouillonComplet, boite: string, brouillon: string, note = ""): { cible: string; contexte: string; contenu: string } | { erreur: string } {
+export function propositionBrouillon(b: BrouillonComplet, boite: string, brouillon: string, note = "", cci?: string): { cible: string; contexte: string; contenu: string } | { erreur: string } {
   // Sur une ligne, sans « · » : un objet ou une note ne peut pas imiter un autre champ de l'en-tête.
   const une = (s: string) => s.replace(/[\r\n]+/g, " ").replace(/·/g, "•").trim();
-  const dest = [`À : ${une(b.to) || "(personne)"}`, ...(b.cc ? [`Cc : ${une(b.cc)}`] : []), ...(b.bcc ? [`Cci : ${une(b.bcc)}`] : [])].join(" · ");
+  const lignes = (cachee: string) => [`À : ${une(b.to) || "(personne)"}`, ...(b.cc ? [`Cc : ${une(b.cc)}`] : []), ...(cachee ? [`Cci : ${une(cachee)}`] : [])].join(" · ");
+  const dest = lignes(b.bcc);
   const pieces = b.pieces.length ? `\n\nPièces jointes : ${b.pieces.map((p) => une(p.nom)).join(", ")}` : "";
-  const entete = `brouillon ${brouillon} · boîte ${boite} · De : ${une(b.from) || boite} · Objet : ${une(b.subject) || "(sans objet)"} · ${dest}`;
+  const entete = `brouillon ${brouillon} · boîte ${boite} · De : ${une(b.from) || boite} · Objet : ${une(b.subject) || "(sans objet)"} · ${lignes(cci || b.bcc)}`;
   const texte = b.texte || "(message vide)";
   if (entete.length > ENTETE_MAX || texte.length + pieces.length > TEXTE_MAX) {
     return { erreur: "brouillon trop long pour être montré en entier dans la page Agents (destinataires, objet ou texte), raccourcis-le" };
