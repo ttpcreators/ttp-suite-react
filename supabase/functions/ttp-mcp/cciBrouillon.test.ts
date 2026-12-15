@@ -113,7 +113,7 @@ beforeAll(async () => {
   vi.stubGlobal("fetch", (u: unknown, i?: RequestInit) => faux(String(u instanceof Request ? u.url : u), i));
   TOOLS = (await import("./tools.ts")).TOOLS;
   await import("../validation-telegram/index.ts");
-});
+}, 60_000); // tools.ts est gros : plus de 10 s à charger quand la machine est occupée
 afterAll(() => vi.unstubAllGlobals());
 beforeEach(() => {
   drafts = new Map();

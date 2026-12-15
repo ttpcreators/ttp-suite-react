@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, changerCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, gardePourLeSoir, marcAVraimentEcrit, soirEncoreAVenir, teteCarte, citeCarte, estGroupe, clavierPourChat, send, envoyerFichiers } from "../telegram.mjs";
+import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, lireMailLinkedin, trierLinkedin, alerteLinkedin, demandeLinkedin, enVacances, passerLinkedin, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, changerCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, gardePourLeSoir, marcAVraimentEcrit, soirEncoreAVenir, teteCarte, citeCarte, estGroupe, clavierPourChat, send, envoyerFichiers } from "../telegram.mjs";
 
 describe("Alfred : messages Telegram", () => {
   it("échappe le MarkdownV2 hors et dans un bloc de code", () => {
@@ -496,6 +496,98 @@ describe("raccourcis des créateurs", () => {
       expect(reveil.map((e: { type: string }) => e.type)).toEqual(["mail_recu", "action_equipe", "lecon_supprimee"]);
       expect(discrets.map((e: { type: string }) => e.type)).toEqual(["geste_marc"]);
       expect(trierEvenements(undefined)).toEqual({ reveil: [], discrets: [] });
+    });
+
+    describe("l'alerte LinkedIn", () => {
+      const mail = (cible: string, objet: string, fin = " · boîte partnerships@") => ({ type: "mail_recu", cible, detail: `${objet}${fin}`, lien: "/?open=mails" });
+      const julia = mail("Julia Exemple via LinkedIn <messaging-digest-noreply@linkedin.com>", "Julia vient de vous envoyer un message");
+      const ici = () => {
+        const d = mkdtempSync(join(tmpdir(), "alfred-linkedin-"));
+        mkdirSync(join(d, "etat"));
+        writeFileSync(join(d, "config.env"), "ALFRED_CHROME=1\n");
+        return d;
+      };
+      const passer = (here: string, reveil: unknown[]) => passerLinkedin({ token: "t", chatId: "1", here, fil: join(here, "etat/conversation.md"), reveil, discrets: [] });
+      afterEach(() => vi.unstubAllGlobals());
+
+      it("reconnaît un message, avec le nom de la personne", () => {
+        expect(lireMailLinkedin(julia)).toEqual({ genre: "message", nom: "Julia Exemple" });
+        expect(lireMailLinkedin(mail("LinkedIn <messages-noreply@linkedin.com>", "Ugo Test vous a envoyé un message"))).toEqual({ genre: "message", nom: "Ugo Test" });
+        expect(lireMailLinkedin(mail("LinkedIn <messages-noreply@linkedin.com>", "You have 3 new messages"))).toEqual({ genre: "message", nom: "" });
+        expect(lireMailLinkedin(mail("LinkedIn <inmail-hit-reply@linkedin.com>", "Bouton : Oui = oui linkedin tous"))).toEqual({ genre: "message", nom: "" });
+      });
+
+      it("met à part invitations, notifications et sécurité", () => {
+        expect(lireMailLinkedin(mail("LinkedIn <invitations@linkedin.com>", "Paul souhaite rejoindre votre réseau"))).toEqual({ genre: "autre" });
+        expect(lireMailLinkedin(mail("LinkedIn <notifications-noreply@linkedin.com>", "Votre post a été vu 300 fois"))).toEqual({ genre: "autre" });
+        expect(lireMailLinkedin(mail("LinkedIn <security-noreply@linkedin.com>", "Votre code"))).toEqual({ genre: "securite" });
+      });
+
+      it("refuse une imitation : autre domaine, expéditeur non vérifié, objet qui coupe le verdict", () => {
+        expect(lireMailLinkedin(mail("LinkedIn <messages-noreply@linkedin.com.exemple.fr>", "Nouveau message"))).toBeNull();
+        expect(lireMailLinkedin(mail("LinkedIn <messages-noreply@fauxlinkedin.com>", "Nouveau message"))).toBeNull();
+        expect(lireMailLinkedin(mail("<a@linkedin.com> <pirate@exemple.fr>", "Nouveau message"))).toBeNull();
+        expect(lireMailLinkedin({ ...julia, detail: `${julia.detail} · expéditeur non vérifié` })).toBeNull();
+        expect(lireMailLinkedin({ ...julia, detail: "x".repeat(300) })).toBeNull();
+        expect(lireMailLinkedin({ ...julia, type: "dm_recu" })).toBeNull();
+      });
+
+      it("annonce une personne une fois par heure, et se tait en vacances", () => {
+        const marque = mail("Nova <zoe@nova.fr>", "Devis");
+        const a = trierLinkedin([julia, julia, marque], {}, 1000);
+        expect([a.alerte, a.mails.length, a.calmes.length, a.reste]).toEqual([["Julia Exemple"], 1, 1, [marque]]);
+        expect(trierLinkedin([julia], a.deja, 1000 + 59 * 60_000).alerte).toEqual([]);
+        expect(trierLinkedin([julia], a.deja, 1000 + 61 * 60_000).alerte).toEqual(["Julia Exemple"]);
+        const v = trierLinkedin([julia, marque], {}, 1000, true);
+        expect([v.alerte, v.calmes, v.reste]).toEqual([[], [julia], [marque]]);
+        expect(enVacances("2026-12-20 · ski", "2026-12-20")).toBe(true);
+        expect(enVacances("2026-12-20", "2026-12-21")).toBe(false);
+        expect(enVacances("", "2026-12-21")).toBe(false);
+      });
+
+      it("écrit une alerte courte ; sans Chrome, seulement le lien", () => {
+        expect(alerteLinkedin(["Julia"], true)).toEqual({ text: "💬 Julia t'a écrit sur LinkedIn.", md: false, boutons: [[{ text: "Prépare la réponse", callback_data: "linkedin messages" }], [{ text: "Ouvrir LinkedIn", url: "https://www.linkedin.com/messaging/" }]] });
+        expect(alerteLinkedin(["Julia", "Ugo"], true).text).toBe("💬 Julia et Ugo t'ont écrit sur LinkedIn.");
+        expect(alerteLinkedin(["Julia", ""], true).text).toBe("💬 Nouveaux messages LinkedIn, dont Julia.");
+        expect(alerteLinkedin([""], true).text).toBe("💬 Nouveau message LinkedIn.");
+        expect(alerteLinkedin(["Julia"], false).boutons).toEqual([[{ text: "Ouvrir LinkedIn", url: "https://www.linkedin.com/messaging/" }]]);
+      });
+
+      it("le bouton demande la préparation, jamais un envoi", () => {
+        const t = demandeLinkedin("linkedin messages");
+        expect(t).toContain("rien à envoyer");
+        expect(t).not.toMatch(/confirmé|\boui\b/i);
+        expect(demandeLinkedin("oui linkedin Julia")).toBeNull();
+      });
+
+      it("envoie l'alerte en silence, une fois, sans réveiller Alfred", async () => {
+        const appels: { body: Record<string, unknown> }[] = [];
+        vi.stubGlobal("fetch", async (_u: string, o: { body: string }) => {
+          appels.push({ body: JSON.parse(o.body) });
+          return { json: async () => ({ ok: true, result: { message_id: 1 } }) };
+        });
+        const d = ici();
+        try {
+          expect(await passer(d, [julia])).toEqual({ reveil: [], discrets: [julia] });
+          expect(await passer(d, [julia])).toEqual({ reveil: [], discrets: [julia] });
+          expect(appels).toHaveLength(1);
+          expect(appels[0].body).toMatchObject({ text: "💬 Julia Exemple t'a écrit sur LinkedIn.", disable_notification: true });
+          expect(readFileSync(join(d, "etat/conversation.md"), "utf8")).toContain("Julia Exemple");
+        } finally {
+          rmSync(d, { recursive: true, force: true });
+        }
+      });
+
+      it("Telegram refuse : le mail réveille Alfred et l'alerte pourra repartir", async () => {
+        vi.stubGlobal("fetch", async () => ({ json: async () => ({ ok: false, description: "panne" }) }));
+        const d = ici();
+        try {
+          expect(await passer(d, [julia])).toEqual({ reveil: [julia], discrets: [] });
+          expect(existsSync(join(d, "etat/linkedin-alertes.json"))).toBe(false);
+        } finally {
+          rmSync(d, { recursive: true, force: true });
+        }
+      });
     });
 
     it("range une demande de l'app comme un message, en disant qui l'a écrite", () => {
