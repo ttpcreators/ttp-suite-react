@@ -525,6 +525,20 @@ if [[ "$mode" == "le point du soir" && -z "$occupe_fin" ]]; then
   fi
 fi
 
+# « Ta journée en clair » (demande de Marc, 15 décembre 2026) : le résumé de la journée avec le contexte,
+# avant le point du soir. Marc en rendez-vous à 17 h : il attend le bilan du soir du même jour.
+if [[ "$mode" == "le point du soir" ]]; then
+  if [[ -n "$occupe_fin" ]]; then
+    echo "$aujourdhui" > etat/journee-attente.txt
+  else
+    rm -f etat/journee-attente.txt
+    messages="$messages Commence par 00-journee.txt, le résumé de la journée pour Marc (voir « Ta journée en clair », fiches/points.md), puis fais le point."
+  fi
+elif [[ "$mode" == "le bilan du soir" && -z "$occupe_fin" && -f etat/journee-attente.txt ]]; then
+  [[ "$(<etat/journee-attente.txt)" == "$aujourdhui" ]] && messages="$messages Marc était en rendez-vous à 17 h : avant le bilan, écris aussi 00-journee.txt, le résumé de sa journée (voir « Ta journée en clair », fiches/points.md)."
+  rm -f etat/journee-attente.txt
+fi
+
 # La santé des outils au point de 9 h (8 décembre 2026 : le pont WhatsApp était tombé sans que
 # personne le voie). Seulement si le pont est installé sur ce Mac ; relancé tout seul s'il dort.
 if [[ "$mode" == "le point du matin" && -f "$HOME/Library/LaunchAgents/com.ttp.alfred.whatsapp.plist" ]]; then
