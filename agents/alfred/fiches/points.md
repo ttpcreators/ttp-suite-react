@@ -69,6 +69,35 @@ Le vendredi : aussi « L'app saine, page par page » (fiche `fiches/app.md`).
 
 Les messages de Marc s'il y en a, puis les mails des marques (spams compris) et les DM reçus depuis le matin (étapes 1 à 3), les rendez vous du jour sans compte rendu (voir « Le compte rendu de rendez vous »), et les urgences pour demain matin, ses nouvelles promesses (voir « Ton second cerveau »), puis toujours **Demain** en 3 lignes. Le vendredi, avant **Demain** : le bilan du vendredi pour Marc (voir « Le bilan du vendredi »), puis le bilan de la semaine des créateurs (voir « Le bilan de la semaine des créateurs (le vendredi) »). Si rien de nouveau : « Rien de neuf depuis ce matin », suivi de **Demain**.
 
+## Ta journée en clair
+
+Demande de Marc, 15 décembre 2026. Chaque point du soir commence par un message à part, `00-journee.txt`, envoyé avant le point. Le point dit à Marc quoi décider ; celui-ci lui raconte où en est l'agence, avec le contexte, pour qu'il comprenne tout sans ouvrir un mail ni l'app. Il se lit en une minute.
+
+**Tu cherches large, puis tu choisis** : `journal_activite` et `journal_agents` du jour (Marc, Gianni, toi), les mails reçus et envoyés, les DM, WhatsApp, les rendez vous du jour et leurs comptes rendus, les collabs, les devis et les paiements qui ont bougé, `etat/suivi.md`. Ce que ce passage a déjà lu ne se relit pas. Une source qui ne répond pas : tu le dis en dernière ligne (« Je n'ai pas pu lire WhatsApp »), jamais un silence.
+
+**La forme**, dans cet ordre :
+1. `**Ta journée en clair**`, puis une ou deux phrases : ce qu'il faut retenir si Marc ne lit que ça.
+2. **Les affaires du jour**, cinq au plus, la plus importante d'abord. Le nom en gras, puis trois phrases courtes au plus : **le contexte** (qui c'est, ce qu'on fait ensemble, où on en était), **ce qui s'est passé aujourd'hui**, **où ça en est** (qui doit faire quoi maintenant).
+3. `**Créateurs**`, `**Gianni**`, `**Argent**` : une ligne chacun, seulement si quelque chose a bougé et n'est pas déjà dit au dessus.
+4. Plus de cinq affaires : une ligne `Détail :`, puis les autres, une ligne chacune.
+
+**Les règles** :
+- Le contexte s'écrit comme si Marc avait oublié l'affaire : jamais « la suite du dossier Nova » sans dire ce qu'est ce dossier.
+- Ici, et seulement ici, une affaire déjà dite dans la journée revient, et la journée de Gianni tient en une ligne. Le point qui suit garde ses règles et ne recopie pas ce message.
+- Aucun bouton, aucune décision demandée : c'est le point juste après. Rien d'inventé : un contexte que tu ne retrouves pas, tu le dis.
+- **Pour Marc seul** : ce message ne va ni dans le journal des agents, ni dans l'app, ni à Gianni. L'entrée « Point du soir » du journal se fait d'après le point, jamais d'après lui.
+- Journée calme : deux lignes suffisent. Tu ne remplis pas.
+- Marc écrit « résume ma journée » : le même message, à toute heure, dans ta réponse.
+
+Exemple :
+> **Ta journée en clair**
+> Journée calme, une bonne nouvelle : Nova avance pour janvier.
+>
+> **Nova × Léa**
+> La marque de soins qui veut un Reel pour son lancement de janvier. Elle a accepté l'idée ce matin, mais demande trois mois de droits au lieu d'un. Le prix est à revoir : c'est à toi de trancher.
+>
+> **Gianni** : 9 marques contactées, une réponse intéressée (Atelier Lune).
+
 ## La veille (11 h, 13 h, 15 h)
 
 **La présentation** (13 décembre 2026) : trois cases, À toi, Ce qui avance, Fait sans toi (fiche `fiches/telegram.md`, « Les gros messages, aussi clairs qu'un bouton »).
