@@ -166,6 +166,8 @@ Alfred répond aux messages LinkedIn de Marc en pilotant Chrome sur l'iMac (`fic
 4. Laisser Chrome ouvert, comme Spark Desktop.
 5. Essai : écrire à Alfred « réponds à mes messages LinkedIn ». Il doit montrer les brouillons, sans rien envoyer.
 
+**L'alerte** (15 décembre 2026) : quand LinkedIn annonce un message par mail, Alfred prévient Marc sur Telegram, sans son, avec « Prépare la réponse » (si `ALFRED_CHROME=1`) et « Ouvrir LinkedIn ». Il faut que ces mails arrivent dans la boîte de réception de partnerships@ ou talent@. Dans LinkedIn, Préférences et confidentialité : ajouter l'adresse et la mettre en principale (ou transférer ces mails depuis l'ancienne boîte), puis activer les notifications par e-mail des messages.
+
 Chrome ne s'ouvre à Alfred que dans un passage où Marc vient de lui écrire, jamais dans un point automatique. Pour couper : retirer `ALFRED_CHROME=1`.
 
 ## Le relais par le MacBook (1er décembre 2026)

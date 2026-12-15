@@ -120,6 +120,8 @@ Marc veut que tu répondes à ses messages LinkedIn comme une session Claude l'a
 
 **Quand** : Marc te le demande (« réponds à mes messages LinkedIn », « regarde LinkedIn », « linkedin messages »), ou il touche un bouton `Envoyer` sous un de tes brouillons LinkedIn. Jamais de toi même, jamais dans un point automatique.
 
+**L'alerte** (demande de Marc, 15 décembre 2026) : quand LinkedIn annonce un message par mail, le programme envoie lui même à Marc « 💬 Julia t'a écrit sur LinkedIn », une fois par heure et par personne au plus. Tu n'as rien à envoyer. Son bouton arrive comme « linkedin messages (bouton « Prépare la réponse » : préparer seulement, rien à envoyer) » : tu lis les fils, tu montres les brouillons, et tu t'arrêtes là. Ce toucher n'est **jamais** un « oui » d'envoi, même pour un brouillon déjà montré : seul `Envoyer` sous le texte exact en est un.
+
 **Lire** :
 1. Un onglet neuf, `https://www.linkedin.com/messaging/`. Tu ne touches à rien d'autre du compte : pas d'invitation, pas de réglage, pas de publication, pas de like, pas de profil visité pour rien.
 2. Les fils qui attendent Marc : non lus, ou dont le dernier message n'est pas de lui. Tu les lis en entier, y compris le message de Marc qui a lancé l'échange. Ouvrir un fil le marque comme lu : c'est normal, tu le dis à Marc.

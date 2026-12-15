@@ -2054,6 +2054,122 @@ export function trierEvenements(evenements) {
   return { reveil, discrets };
 }
 
+// ── L'alerte LinkedIn (demande de Marc, 15 décembre 2026) ───────────────────
+// Quand LinkedIn prévient par mail d'un nouveau message, Marc reçoit une alerte avec un bouton. Le
+// programme l'envoie seul : Claude n'est pas réveillé et LinkedIn n'est jamais ouvert avant le toucher.
+/** Le bouton « Prépare la réponse ». Il ne vaut jamais un « oui » d'envoi (fiches/linkedin.md). */
+export const PREPARER_LINKEDIN = "linkedin messages";
+export const demandeLinkedin = (data) => (String(data ?? "").trim() === PREPARER_LINKEDIN ? `${PREPARER_LINKEDIN} (bouton « Prépare la réponse » : préparer seulement, rien à envoyer)` : null);
+const LINKEDIN_PAR_HEURE = 60 * 60_000;
+
+/**
+ * Un mail de LinkedIn, d'après la nouvelle « mail_recu » : null (pas LinkedIn, ou expéditeur non
+ * vérifié), { genre: "message", nom }, { genre: "securite" } ou { genre: "autre" }. Le détail doit finir
+ * par la boîte : après elle vient « expéditeur non vérifié », et un objet trop long la coupe. Le nom
+ * vient d'un mail : seulement des lettres, jamais l'objet recopié.
+ */
+export function lireMailLinkedin(e) {
+  if (e?.type !== "mail_recu") return null;
+  const cible = String(e.cible ?? "").replace(/\s+/g, " ").trim();
+  const adresse = /^(.*?)\s*<([^<>\s]+)@(?:[a-z0-9-]+\.)*linkedin\.com>$/i.exec(cible);
+  const detail = /^(.*) · boîte (?:partnerships|talent)@$/.exec(String(e.detail ?? "").replace(/\s+/g, " ").trim());
+  if (!adresse || !detail) return null;
+  const [, affiche, compte] = adresse;
+  const objet = detail[1];
+  if (/security/i.test(compte)) return { genre: "securite" };
+  // Les adresses réservées à la messagerie suffisent ; pour les autres, c'est l'objet qui le dit.
+  const messagerie = /^(messaging-digest-noreply|messaging-noreply|hit-reply|inmail-hit-reply)$/i.test(compte);
+  const invitation = /invitation|rejoindre votre réseau|join your network/i.test(`${compte} ${objet}`);
+  const parle = /(nouveaux? messages?|new messages?|envoyé (un|des|\d+) (nouveaux? )?messages?|envoyer un message|sent you a (new )?message|messaged you|InMail)(?![\p{L}])/iu.test(objet);
+  const message = messagerie || (parle && !invitation);
+  if (!message) return { genre: "autre" };
+  const brut = /^(.+?) (?:via|sur|on) LinkedIn$/i.exec(affiche)?.[1] ??
+    /^(.+?) (?:vous a envoyé|vient de vous envoyer|sent you|just messaged you|messaged you)/i.exec(objet)?.[1] ?? "";
+  const nom = brut.trim();
+  return { genre: "message", nom: /^[\p{L}\p{M}][\p{L}\p{M}'’. -]{1,50}$/u.test(nom) ? nom : "" };
+}
+
+/**
+ * Sort les mails de LinkedIn des nouvelles qui réveillent Alfred. `alerte` : les noms à annoncer
+ * ("" : nom inconnu), une fois par heure et par personne ; `mails` : les messages à ranger quand
+ * l'alerte est partie ; `calmes` : le reste de LinkedIn, sans réveil. Un mail de sécurité (code,
+ * connexion) suit le chemin habituel. En vacances : aucune alerte, tout attend.
+ */
+export function trierLinkedin(evenements, deja = {}, maintenant = Date.now(), vacances = false) {
+  const out = { reste: [], calmes: [], mails: [], alerte: [], deja: {} };
+  for (const [k, t] of Object.entries(deja ?? {})) if (maintenant - Number(t) < LINKEDIN_PAR_HEURE) out.deja[k] = Number(t);
+  for (const e of evenements) {
+    const l = lireMailLinkedin(e);
+    if (!l || l.genre === "securite") out.reste.push(e);
+    else if (l.genre === "autre" || vacances) out.calmes.push(e);
+    else {
+      const cle = `n:${l.nom.toLowerCase()}`;
+      if (out.deja[cle]) {
+        out.calmes.push(e);
+        continue;
+      }
+      out.deja[cle] = maintenant;
+      out.mails.push(e);
+      out.alerte.push(l.nom);
+    }
+  }
+  return out;
+}
+
+/** L'alerte pour Marc. Sans Chrome branché (ALFRED_CHROME=1), seulement le lien vers LinkedIn. */
+export function alerteLinkedin(noms, chrome) {
+  const connus = noms.filter(Boolean);
+  const n = noms.length;
+  const qui = connus.length === n ? (n === 1 ? connus[0] : `${connus.slice(0, -1).join(", ")} et ${connus[n - 1]}`) : connus.join(", ");
+  const text = !qui ? "💬 Nouveau message LinkedIn." : connus.length === n ? `💬 ${qui} ${n === 1 ? "t'a" : "t'ont"} écrit sur LinkedIn.` : `💬 Nouveaux messages LinkedIn, dont ${qui}.`;
+  const lien = { text: "Ouvrir LinkedIn", url: "https://www.linkedin.com/messaging/" };
+  return { text, md: false, boutons: chrome ? [[{ text: "Prépare la réponse", callback_data: PREPARER_LINKEDIN }], [lien]] : [[lien]] };
+}
+
+/** Marc est en vacances : etat/vacances.txt commence par le dernier jour d'absence (comme alfred.sh). */
+export function enVacances(texte, aujourdhui) {
+  const fin = /\d{4}-\d{2}-\d{2}/.exec(String(texte ?? "").split("\n")[0])?.[0];
+  return !!fin && fin >= aujourdhui;
+}
+
+/** Envoie l'alerte LinkedIn. Renvoie { reveil, discrets } ; alerte non partie : les mails réveillent Alfred, rien ne se perd. */
+export async function passerLinkedin({ token, chatId, here, fil, reveil, discrets }) {
+  const fichier = join(here, "etat/linkedin-alertes.json");
+  const lire = (f) => {
+    try {
+      return readFileSync(f, "utf8");
+    } catch {
+      return "";
+    }
+  };
+  let deja = {};
+  try {
+    deja = JSON.parse(lire(fichier) || "{}");
+  } catch {
+    // fichier abîmé : au pire une alerte de trop
+  }
+  const jour = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const t = trierLinkedin(reveil, deja, Date.now(), enVacances(lire(join(here, "etat/vacances.txt")), jour));
+  const calmes = [...discrets, ...t.calmes];
+  if (!t.alerte.length) return { reveil: t.reste, discrets: calmes };
+  // Relu à chaque alerte : Marc peut brancher Chrome sans relancer l'écoute.
+  const msg = alerteLinkedin(t.alerte, readEnv(join(here, "config.env")).ALFRED_CHROME === "1");
+  try {
+    await send(token, chatId, msg, null, { silence: true });
+  } catch (e) {
+    console.error(`${new Date().toISOString()} alerte LinkedIn : ${e.message}`);
+    return { reveil: [...t.reste, ...t.mails], discrets: calmes };
+  }
+  // L'alerte est partie : un souci d'écriture ne doit pas arrêter l'écoute.
+  try {
+    writeFileSync(fichier, JSON.stringify(t.deja));
+    appendFileSync(fil, `\n### ${new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} · Alfred\n${msg.text}\n`);
+  } catch (e) {
+    console.error(`${new Date().toISOString()} alerte LinkedIn, suivi : ${e.message}`);
+  }
+  return { reveil: t.reste, discrets: [...calmes, ...t.mails] };
+}
+
 /** Une demande écrite dans l'app (« Demander à Alfred »), rangée comme un message de Marc. */
 export function messageDemande(d) {
   const deMarc = /^marc/i.test(String(d.auteur ?? ""));
@@ -2472,6 +2588,14 @@ async function main() {
         kept.push({ ...m, text: nePas });
         continue;
       }
+      // « Prépare la réponse » (alerte LinkedIn) : un seul toucher, rien ne part ; Alfred montre ses brouillons.
+      const linkedin = demandeLinkedin(t.data);
+      if (linkedin) {
+        await clavierDe(t, t.clavier.map((l) => l.map((b) => (b.callback_data === t.data ? { text: "✅ Demandé", callback_data: "deja-envoye" } : b))));
+        await repondre(t, "Alfred prépare tes réponses.");
+        kept.push({ ...m, text: linkedin });
+        continue;
+      }
       if (t.data === "deja-envoye") {
         await repondre(t, "Déjà noté.");
         continue;
@@ -2729,7 +2853,8 @@ async function main() {
         const p = await prendrePouls(env, token, chatId, here, fil).catch(() => ({ demandes: [], evenements: [] }));
         demandes = p.demandes;
         // Une nouvelle discrète ne lance pas de passage : elle attend le suivant (trierEvenements).
-        const { reveil, discrets } = trierEvenements(p.evenements);
+        // Un message LinkedIn annoncé par mail : une alerte à bouton, sans réveiller Alfred non plus.
+        const { reveil, discrets } = await passerLinkedin({ token, chatId, here, fil, ...trierEvenements(p.evenements) });
         if (reveil.length) appendFileSync(fichierEv, `${reveil.map(ligneEvenement).join("\n")}\n`);
         if (discrets.length) appendFileSync(join(here, "etat/evenements-discrets.txt"), `${discrets.map(ligneEvenement).join("\n")}\n`);
       }
