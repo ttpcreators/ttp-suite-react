@@ -15,6 +15,7 @@ import { connectedCreatorBox, creatorBoxToken, isCreatorBox, listCreatorBoxes, n
 import { gfetch, decodeGmailBody, charsetOf, mapPool } from "../_shared/gfetch.ts";
 import { partsDuBudget, sansCitation } from "../_shared/mailFil.ts";
 import { neutraliser } from "../_shared/contenuExterne.ts";
+import { reperesDuFil } from "../_shared/cciLecture.ts";
 import { construireRaw, nomPropre, type Piece } from "../_shared/piecesJointes.ts";
 import { addressOf, findSendAs, fromHeader, refusSendAs, usableSendAs, type RawSendAs, type SendAs } from "../_shared/sendAs.ts";
 
@@ -205,12 +206,15 @@ export async function readThread(sb: SupabaseClient, box: MailBox, threadId: str
   });
   const budgets = partsDuBudget(lus.map((x) => x.text.length));
   const parts: string[] = [`# ${subject}`, `Boîte : ${box.includes("@") ? box : `${box}@`} · ${msgs.length} message(s), du plus ancien au plus récent · fil ${threadId}`];
+  // Un brouillon du fil est marqué comme tel, avec son Cci (jamais celui d'un mail parti ou reçu).
+  const reperes = reperesDuFil(msgs.map((m) => !!m.labelIds?.includes("DRAFT")));
   lus.forEach(({ m, files, text }, i) => {
     const h = m.payload?.headers;
+    const cci = m.labelIds?.includes("DRAFT") ? `\nCci : ${header(h, "bcc") || "aucun"}` : "";
     // Corps neutralisé : une ligne qui imite « --- », « De : » ou « DERNIER MESSAGE » est préfixée (contenuExterne.ts).
     const body = neutraliser(text.slice(0, budgets[i]));
     parts.push(
-      `\n---\n${i === lus.length - 1 ? "DERNIER MESSAGE\n" : ""}De : ${header(h, "from")}\nÀ : ${header(h, "to")}${header(h, "cc") ? `\nCc : ${header(h, "cc")}` : ""}\nDate : ${frDate(Number(m.internalDate ?? 0))}` +
+      `\n---\n${reperes[i] ? `${reperes[i]}\n` : ""}De : ${header(h, "from")}\nÀ : ${header(h, "to")}${header(h, "cc") ? `\nCc : ${header(h, "cc")}` : ""}${cci}\nDate : ${frDate(Number(m.internalDate ?? 0))}` +
         (files.length ? `\nPièces jointes : ${files.join(", ")}` : "") +
         `\n\n${body || "(message vide)"}${text.length > budgets[i] ? "\n[…raccourci : message ancien]" : ""}`,
     );
@@ -275,13 +279,23 @@ async function claudeTwins(token: string, to: string, subject: string, threadId?
  * (signature de l'agence). Si Claude a déjà préparé un brouillon pour
  * la même personne et le même objet, il est MIS À JOUR au lieu d'en créer un nouveau, et
  * ses éventuels doublons plus anciens (copies du même brouillon) sont supprimés.
+ * `bcc` peut être une fonction : elle reçoit l'id du brouillon qui va être remplacé (ou null) et
+ * rend le Cci à écrire, pour qu'une mise à jour ne perde pas une copie cachée (cciApresMaj).
  */
-export async function createDraft(sb: SupabaseClient, box: MailBox, to: string, subject: string, message: string, threadId?: string, html?: string, bcc: string[] = [], from?: SendAs, pieces: Piece[] = [], extraHeaders: string[] = []): Promise<{ id: string; replaced: boolean; removed: number }> {
+export async function createDraft(sb: SupabaseClient, box: MailBox, to: string, subject: string, message: string, threadId?: string, html?: string, bcc: string[] | ((ancien: string | null) => Promise<string[]>) = [], from?: SendAs, pieces: Piece[] = [], extraHeaders: string[] = []): Promise<{ id: string; replaced: boolean; removed: number }> {
   const token = await tokenFor(sb, box, "modify");
   // X-TTP-Source : la page Mails de l'app affiche « par Claude » sur ce brouillon.
   // Bcc : copie cachée (un créateur qui suit la prospection faite pour lui) ; Gmail la retire à l'envoi.
   // From : alias d'une créatrice (« Envoyer en tant que » vérifié avant), sinon la boîte.
-  const headers: string[] = [...(from ? [fromHeader(from)] : []), `To: ${clean(to)}`, ...(bcc.length ? [`Bcc: ${clean(bcc.join(", "))}`] : []), `Subject: ${encWord(clean(subject))}`, "X-TTP-Source: claude", ...extraHeaders.map(clean), "MIME-Version: 1.0"];
+  // Recherche des jumeaux : si elle échoue, on crée simplement le brouillon (comme avant).
+  let twins: DraftRes[] = [];
+  try {
+    twins = await claudeTwins(token, to, subject, threadId);
+  } catch {
+    twins = [];
+  }
+  const cachees = typeof bcc === "function" ? await bcc(twins[0]?.id ?? null) : bcc;
+  const headers: string[] = [...(from ? [fromHeader(from)] : []), `To: ${clean(to)}`, ...(cachees.length ? [`Bcc: ${clean(cachees.join(", "))}`] : []), `Subject: ${encWord(clean(subject))}`, "X-TTP-Source: claude", ...extraHeaders.map(clean), "MIME-Version: 1.0"];
   if (threadId) {
     // Réponse : rattachée au dernier message du fil (le fil reste groupé chez la marque).
     const t = await gjson(token, `${GMAIL}/threads/${encodeURIComponent(threadId)}?format=metadata&metadataHeaders=Message-ID&metadataHeaders=References`);
@@ -297,13 +311,6 @@ export async function createDraft(sb: SupabaseClient, box: MailBox, to: string, 
   const raw = construireRaw(headers, { texte: message, html }, pieces, b64, () => crypto.randomUUID().replace(/-/g, ""));
   const msg = { raw: b64urlUtf8(raw), ...(threadId ? { threadId } : {}) };
 
-  // Recherche des jumeaux : si elle échoue, on crée simplement le brouillon (comme avant).
-  let twins: DraftRes[] = [];
-  try {
-    twins = await claudeTwins(token, to, subject, threadId);
-  } catch {
-    twins = [];
-  }
   if (twins.length) {
     const keep = twins[0];
     const res = await gjson(token, `${GMAIL}/drafts/${encodeURIComponent(keep.id)}`, {
@@ -402,7 +409,7 @@ export async function lireEntetesBrouillon(sb: SupabaseClient, box: MailBox, dra
   };
 }
 
-export type ClaudeDraft = { box: MailBox; id: string; to: string; subject: string; threadId: string; ts: number; answered: boolean; messageId: string; rfcId: string };
+export type ClaudeDraft = { box: MailBox; id: string; to: string; cc: string; bcc: string; subject: string; threadId: string; ts: number; answered: boolean; messageId: string; rfcId: string };
 
 /**
  * Brouillons préparés par Claude (X-TTP-Source: claude), avec `answered` = quelqu'un de l'agence
@@ -431,7 +438,7 @@ export async function listClaudeDrafts(sb: SupabaseClient, box: string | undefin
             answered = ((t.messages as Msg[] | undefined) ?? []).some((m) =>
               m.labelIds?.includes("SENT") && !m.labelIds?.includes("DRAFT") && Number(m.internalDate ?? 0) > ts);
           }
-          return { box: b, id, to: header(h, "to"), subject: header(h, "subject") || "(sans objet)", threadId, ts, answered, messageId: String(d.message?.id ?? ""), rfcId: header(h, "message-id") } as ClaudeDraft;
+          return { box: b, id, to: header(h, "to"), cc: header(h, "cc"), bcc: header(h, "bcc"), subject: header(h, "subject") || "(sans objet)", threadId, ts, answered, messageId: String(d.message?.id ?? ""), rfcId: header(h, "message-id") } as ClaudeDraft;
         } catch {
           return null;
         }

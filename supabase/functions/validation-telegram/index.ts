@@ -15,6 +15,9 @@
 import { getServiceClient } from "../_shared/google.ts";
 import { CONSIGNES_RAPIDES, REFUS_CLIC, clavierApres, clavierPlus, createurDuTitre, demandeDemain, demandePrevenir, demandeId, demandeNePasRepondre, demandePasClair, messageProposition, titreCarte, lireClic, lireConsignes, memeSecret, messageApres, messageMaj, questionModifier, texteResultat, texteTout, texteDemandeModifier } from "../_shared/validationTelegram.ts";
 import { sansRisque } from "../_shared/carteMail.ts";
+import { demandeReproposer } from "../_shared/cciLecture.ts";
+import { brouillonDe } from "../_shared/verrouAgent.ts";
+import { perimerCarte, relireCartes, verifierCarte, type CarteMail } from "../ttp-mcp/cartesMail.ts";
 import { apiValidation, groupeValidation, majMessage, prendreMessage, rendreMessage, viderAlertes } from "../_shared/validationBot.ts";
 
 const SECRET = Deno.env.get("VALIDATION_WEBHOOK_SECRET") ?? "";
@@ -164,6 +167,30 @@ Deno.serve(async (req: Request) => {
     console.log(`validation-telegram : correction rapide ${c.rapide}`);
     return fini();
   }
+  // Confirmer ou Envoyer demain : le brouillon est relu dans Gmail AVANT de valider (15 décembre
+  // 2026). S'il a changé depuis la carte, Marc n'a pas lu ce qui partirait : rien n'est validé, la
+  // carte est périmée et Alfred la refait. Gmail muet : comme avant, l'envoi relit l'empreinte.
+  const reproposer = async (x: CarteMail & { cible?: string | null }) => {
+    const b = brouillonDe({ type: x.type, outil: x.outil });
+    if (b) await getServiceClient().schema("agent").from("demandes").insert({ ...demandeReproposer(x, b.brouillon, String(b.boite)), auteur: "Marc (TTP Validation)", auteur_id: COMPTE });
+  };
+  if (c.demain || (c.valider && !c.tout)) {
+    const sb = getServiceClient();
+    const { data } = await sb.schema("agent").from("actions").select("id, type, cible, statut, contexte, outil").eq("id", c.action).maybeSingle();
+    const x = data as (CarteMail & { cible: string | null }) | null;
+    const etat = x?.type === "brouillon_mail" ? await verifierCarte(sb, x).catch(() => "inconnu" as const) : "inconnu";
+    if (x && (etat === "change" || etat === "absent")) {
+      const fait = await perimerCarte(sb, x, etat).catch(() => false);
+      if (fait && etat === "change") await reproposer(x);
+      await apiValidation("answerCallbackQuery", {
+        callback_query_id: c.callbackId, show_alert: true,
+        text: etat === "change" ? "Le brouillon a changé depuis cette carte : rien n'est validé. Alfred te renvoie la carte à jour." : "Ce brouillon n'existe plus dans Gmail (déjà envoyé ou supprimé) : rien n'est validé.",
+      });
+      await apiValidation("editMessageReplyMarkup", { chat_id: c.chatId, message_id: c.messageId, reply_markup: { inline_keyboard: [] } });
+      console.log(`validation-telegram : carte périmée (${etat})`);
+      return fini();
+    }
+  }
   // « Envoyer demain 9 h » : la demande d'abord (Alfred ne doit pas l'envoyer tout de suite), puis la validation.
   if (c.demain) {
     const sb = getServiceClient();
@@ -249,18 +276,22 @@ Deno.serve(async (req: Request) => {
   // elle refait tous ses contrôles pour chacun. Les mails « À lire » attendent leur propre Confirmer.
   if (c.tout) {
     const sb = getServiceClient();
-    const { data: tous } = await sb.schema("agent").from("actions").select("id, contenu")
+    const { data: tous } = await sb.schema("agent").from("actions").select("id, type, cible, statut, contexte, outil, contenu")
       .eq("statut", "a_valider").eq("type", "brouillon_mail").not("grant_id", "is", null)
       .gte("cree_le", new Date(Date.now() - 7 * 86400000).toISOString()).order("cree_le").limit(30);
-    const liste = ((tous ?? []) as { id: string; contenu: string | null }[]).filter((x) => sansRisque(x.contenu));
-    const aLire = ((tous ?? []) as unknown[]).length - liste.length;
+    const candidats = ((tous ?? []) as (CarteMail & { cible: string | null; contenu: string | null })[]).filter((x) => sansRisque(x.contenu));
+    const aLire = ((tous ?? []) as unknown[]).length - candidats.length;
+    // Comme Confirmer : un brouillon changé depuis sa carte n'est pas validé (périmée, refaite par Alfred).
+    const etats = await relireCartes(sb, candidats, 4000);
+    const liste = candidats.filter((x) => !["change", "absent"].includes(etats.get(x.id) ?? ""));
+    for (const x of candidats) if (etats.get(x.id) === "change") await reproposer(x);
     let valides = 0, refus = 0;
     for (const a of liste) {
       const { data: r } = await sb.schema("agent").rpc("valider_par_telegram", { p_action: a.id, p_valider: true, p_compte: COMPTE });
       if ((r as { ok?: boolean } | null)?.ok) valides++;
       else refus++;
     }
-    await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: texteTout(valides, refus, aLire) });
+    await apiValidation("answerCallbackQuery", { callback_query_id: c.callbackId, text: texteTout(valides, refus, aLire, candidats.length - liste.length) });
     // Chaque message du groupe passe à ✅ par la route /maj, réveillée par la base (histoire 3).
     // Ici, on retire seulement le bouton Tout envoyer, pour qu'il ne serve pas deux fois.
     await apiValidation("editMessageReplyMarkup", { chat_id: c.chatId, message_id: c.messageId, reply_markup: { inline_keyboard: [] } });

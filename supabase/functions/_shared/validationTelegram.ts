@@ -16,6 +16,7 @@
 // Règles PURES, testées par validationTelegram.test.ts.
 // ============================================================================
 import { carteMail, sansRisque } from "./carteMail.ts";
+import { motifPerime } from "./cciLecture.ts";
 export { createurDuTitre, titreCarte } from "./carteMail.ts";
 
 export type Clic =
@@ -247,19 +248,22 @@ export function messageProposition(a: { id: string; type: string; cible?: string
 }
 
 /** La bulle après « Tout envoyer ». */
-export function texteTout(valides: number, refus: number, aLire = 0): string {
-  const l = aLire ? ` ${aLire} à lire restent à confirmer un par un.` : "";
-  if (!valides && !refus) return aLire ? `Aucun mail sans risque.${l}` : "Plus aucun mail à confirmer.";
+export function texteTout(valides: number, refus: number, aLire = 0, changes = 0): string {
+  const ch = changes ? ` ${changes} pas validé${changes > 1 ? "s" : ""} : brouillon changé, Alfred refait la carte.` : "";
+  const l = ch + (aLire ? ` ${aLire} à lire restent à confirmer un par un.` : "");
+  if (!valides && !refus) return !aLire && changes ? ch.trim() : aLire ? `Aucun mail sans risque.${l}` : "Plus aucun mail à confirmer.";
   const v = valides ? `${valides} mail${valides > 1 ? "s" : ""} validé${valides > 1 ? "s" : ""}, Alfred ${valides > 1 ? "les " : "l'"}envoie dans la minute.` : "";
   const r = refus ? ` ${refus} à revoir dans la page Agents.` : "";
   return `${v}${r}${l}`.trim();
 }
 
 /** Le même message après le clic : sans boutons, avec la décision en tête. */
-export function messageApres(texteAvant: string, r: { ok?: boolean; statut?: string } | null, { nePasRepondre = false, modifie = false, demain = false, annule = false } = {}): string | null {
+export function messageApres(texteAvant: string, r: { ok?: boolean; statut?: string } | null, { nePasRepondre = false, modifie = false, demain = false, annule = false, perimee = null as string | null } = {}): string | null {
   if (!r?.ok) return null;
   // Une icône, pas une phrase (demande de Marc, 1er décembre 2026) : on voit d'un coup d'œil que c'est fait.
-  const tete = annule
+  const tete = perimee
+    ? `⌛ <b>${perimee}</b>`
+    : annule
     ? "↩️ <b>Envoi annulé</b>"
     : r.statut === "ecarte"
       ? (modifie ? "✏️ <b>Modifié</b>" : nePasRepondre ? "🚫 <b>Pas de réponse</b>" : "❌ <b>Refusé</b>")
@@ -279,7 +283,7 @@ export function messageMaj(
   const statut = String(a.statut ?? "");
   // « reporte » (lot 4) : Marc l'a remise à plus tard, elle attend encore sa décision.
   if (!statut || statut === "a_valider" || statut === "reporte") return null;
-  return messageApres(messageProposition(a, 0, { apres: statut !== "ecarte" }).text, { ok: true, statut: statut === "ecarte" ? "ecarte" : "valide" }, { modifie });
+  return messageApres(messageProposition(a, 0, { apres: statut !== "ecarte" }).text, { ok: true, statut: statut === "ecarte" ? "ecarte" : "valide" }, { modifie, perimee: statut === "ecarte" ? motifPerime(a.contexte) : null });
 }
 
 /**
