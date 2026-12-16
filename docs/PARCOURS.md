@@ -20,7 +20,7 @@ Chaque lot : une PR, des captures téléphone et ordinateur, puis le « oui » d
 | 2. Accueil créateur | La prochaine étape en bordeaux, ses collabs, ses gains ; To-do une seule fois | Fait, PR du 16 décembre 2026 |
 | 3. Arrivée d'un créateur | Une liste de départ : informations, Instagram, notifications, media kit, puis « Ta première collab » | Fait, PR du 16 décembre 2026 |
 | 4. Collabs | Le gros bouton fait l'action (créer la facture, envoyer le brief) au lieu de cocher l'étape ; la liste remonte sur téléphone | Fait, PR du 16 décembre 2026 |
-| 5. Fiche marque | Toute l'histoire d'une marque sur une page (contact, mails, devis, contrats, collabs, factures) | Codé, à mettre en ligne |
+| 5. Fiche marque | Toute l'histoire d'une marque sur une page (contact, mails, devis, contrats, collabs, factures) | Fait, PR du 16 décembre 2026 |
 
 Décidé par Marc le 16 décembre 2026 : le créateur voit **sa part** (commission déduite) d'une collab
 signée, avant la facture. Jamais le cachet brut, jamais pendant une négociation.
