@@ -7,6 +7,8 @@
 // changent ici, et nulle part ailleurs. Règles PURES, testées par strategie.test.ts.
 // ============================================================================
 
+import { prochainTempsFort, tempsFortsDe, tempsFortsOuverts, texteTempsFort } from "./tempsForts.ts";
+
 export const STRATEGIE_VERSION = "2026-11-20";
 
 /** Deal minimum, sauf test stratégique décidé par Marc. */
@@ -31,21 +33,6 @@ export const VOLUMES_SEMAINE = {
   objectif: "10 à 12 réponses positives et 6 à 8 visios",
 };
 
-/** Temps forts de l'année et fenêtre où on les pitche (6 à 8 semaines avant). Dates « MM-JJ ». */
-export const TEMPS_FORTS: { nom: string; du: string; au: string }[] = [
-  { nom: "Résolutions de janvier (sport, nutrition, bien-être)", du: "11-01", au: "01-15" },
-  { nom: "Saint-Valentin (couple, beauté, bijoux) : pitcher avant le 15/12", du: "11-15", au: "12-15" },
-  { nom: "Printemps beauté et triathlon", du: "02-01", au: "03-31" },
-  { nom: "Été", du: "04-01", au: "05-31" },
-  { nom: "Rentrée", du: "07-01", au: "08-31" },
-];
-
-/** Temps forts à pitcher le jour donné (« AAAA-MM-JJ »). Une fenêtre peut passer le 31 décembre. */
-export function tempsFortsDuMoment(jour: string): string[] {
-  const md = jour.slice(5, 10);
-  return TEMPS_FORTS.filter((t) => (t.du <= t.au ? md >= t.du && md <= t.au : md >= t.du || md <= t.au)).map((t) => t.nom);
-}
-
 /** Alerte quand un devis ou un deal est sous le minimum ; null sinon. */
 export function alerteDealMinimum(montantHT: number): string | null {
   if (!Number.isFinite(montantHT) || montantHT <= 0 || montantHT >= DEAL_MINIMUM_HT) return null;
@@ -66,7 +53,9 @@ const fmt = (n: number) => n.toLocaleString("fr-FR").replace(/ /g, " ");
 
 /** La stratégie complète, en texte, avec ce qui s'applique le jour donné. */
 export function strategieTexte(jour: string): string {
-  const moments = tempsFortsDuMoment(jour);
+  const moments = tempsFortsOuverts(jour);
+  // En fin d'année, les fenêtres utiles sont celles des temps forts de l'année suivante.
+  const annee = Number(jour.slice(0, 4)) + (jour.slice(5) >= "11-01" ? 1 : 0);
   return `# Stratégie de TTP Creators : signer 10 à 20 k€ de collabs par mois
 Source : document de Gianni du 20 novembre 2026, adopté par Marc. Rien ne part sans validation : la prospection (premier contact ou relance d'une marque ou d'une agence qui n'a pas montré d'intérêt) sur le oui de Gianni (ou de Marc s'il la reprend), tout le reste (réponse à une marque intéressée, devis, prix, message à un créateur) sur le oui de Marc.
 
@@ -77,7 +66,7 @@ Source : document de Gianni du 20 novembre 2026, adopté par Marc. Rien ne part 
 - Ce que ça demande chaque mois : 28 devis, 42 visios ou briefs, 84 discussions ouvertes (35 agences, 25 demandes entrantes, 24 prospection). Roster : 12 à 14 créatrices actives, dont 6 de plus de 150 000 abonnés. Taux à recaler après 4 semaines.
 
 ## Ce qui s'applique maintenant (${jour})
-- Temps forts à pitcher : ${moments.length ? moments.join(" ; ") : "aucun en ce moment, préparer le suivant"}.
+- Temps forts à proposer : ${moments.length ? moments.map(texteTempsFort).join(" ; ") : "aucune fenêtre ouverte"}. Prochain : ${texteTempsFort(prochainTempsFort(jour))}.
 
 ## Qui fait quoi (organisation Gianni / Marc)
 - Gianni, acquisition automatisée : prospection des marques et des agences (premiers contacts et toutes les relances, par mail et Instagram, plus LinkedIn), nouveaux contacts (marques qui paient déjà des créateurs, agences), relance de toute la base (513 contacts, dont 231 jamais contactés), recrutement de créatrices sur Instagram et par mail, niche par niche.
@@ -118,7 +107,7 @@ ${REGLES_OFFRE}
 - Nouveaux contacts : LinkedIn 20 invitations par jour ouvré (influence, brand, social media managers, responsables partenariats ; talent managers en agence), invitation sans pitch puis message à J+2 ; Instagram 15 DM par jour aux marques qui travaillent avec des créateurs (réagir à une story, puis DM avec une idée et le média kit ; mail sous 24 h si la marque renvoie vers le mail) ; mail 12 par jour aux marques qui paient déjà des créateurs (adresse nominative vérifiée, une créatrice et un temps fort) ; veille hebdomadaire des agences concurrentes et des plateformes de campagnes payées (Filify…).
 - WhatsApp, pour les relations proches (Lorna Wood, The Node, Agently, Golden Influence, Teveo, Prepmymeal, Vaillant, Kosbiotic…) : le message du lundi (un mot personnel, « nos dispos de la semaine », 2 ou 3 profils, une actu chiffrée) ; un vocal plutôt qu'un long texte ; les bons moments (lancement, résultat, contenu réussi) ; listes de diffusion par cercle, jamais de groupe ; les 15 à 20 meilleures relations, chacune au plus une fois tous les 15 jours et toujours avec quelque chose d'utile.
 - Séquence d'une marque ou d'une agence, 100 % mail (décision de Gianni du 25/11/2026) : J0 premier mail (une créatrice, une idée, une question) ; J+5 relance dans le même fil avec un nouvel angle ; J+12 dernière relance, courte, puis reprise au prochain temps fort. Chaque relance est personnalisée et naturelle, jamais insistante si la personne a fermé la porte.
-- Calendrier : on pitche 6 à 8 semaines avant chaque temps fort : résolutions de janvier (dès novembre), Saint-Valentin (avant le 15/12), printemps beauté et triathlon (dès le 1er février), été (dès le 1er avril), rentrée (dès le 1er juillet).
+- Calendrier : on propose 6 à 8 semaines avant chaque temps fort. Les dates de ${annee} : ${tempsFortsDe(annee).map(texteTempsFort).join(" ; ")}.
 - Volumes d'une semaine : ${VOLUMES_SEMAINE.mailsOneToOne} mails one-to-one (40 jamais contactés, 25 touchés une fois, 20 à relancer, 60 nouveaux), ${VOLUMES_SEMAINE.invitationsLinkedIn} invitations LinkedIn, ${VOLUMES_SEMAINE.dmInstagramMarques} DM Instagram aux marques, ${VOLUMES_SEMAINE.whatsappRelations} WhatsApp aux relations proches, ${VOLUMES_SEMAINE.approchesCreatrices} approches de créatrices. Objectif : ${VOLUMES_SEMAINE.objectif}.
 
 ## Les agences : notre premier canal

@@ -4,6 +4,7 @@ import { formatEuro, parseAmount } from "./money";
 import { isDone, stepDef } from "./collabs";
 import { titleCase } from "./utils";
 import { periodName, type PendingDeclaration } from "./compta";
+import { tempsFortsOuverts } from "../../supabase/functions/_shared/tempsForts.ts";
 import {
   LATER_TO,
   MINUTES,
@@ -41,6 +42,8 @@ import {
  *   - à partir du 25, créateurs sans stats du mois (Roster, « Marquer à jour ») ;
  *   - déclaration URSSAF de 7 jours avant sa date limite jusqu'à « C'est déclaré » (Compta),
  *     rangée dans « Aujourd'hui » le dernier jour et une fois en retard.
+ *   - temps forts de l'année (Saint-Valentin, rentrée…) : de 7 jours avant l'ouverture de leur
+ *     fenêtre de proposition jusqu'à sa fermeture (_shared/tempsForts.ts), dans « À anticiper ».
  * « Cette semaine » = J+2 à J+7 (plus les relances sans date : contrats échus, collabs
  * bloquées, stats) ; « À anticiper » = J+8 à J+30. Ce que « Demain » ne couvrait pas
  * encore (tâches de demain, factures qui arrivent à échéance aujourd'hui ou demain) y
@@ -57,6 +60,9 @@ export const CONTRACT_WINDOW = 30;
 export const COLLAPSED_COUNT = 5;
 /** Une déclaration URSSAF se rappelle 7 jours avant sa date limite (puis jusqu'à « C'est déclaré »). */
 export const DECLARATION_WINDOW = 7;
+
+/** Un temps fort s'annonce 7 jours avant l'ouverture de sa fenêtre. */
+export const TEMPS_FORT_AVANCE = 7;
 
 /** Relance des stats : environ une minute par créateur, entre 2 et 15 min. */
 export const statsMinutes = (n: number) => Math.min(15, Math.max(2, n));
@@ -164,6 +170,8 @@ export type AnticipationInput = {
   statsCreators: AujStatsCreator[] | null;
   /** Déclarations pas encore faites (page Compta) ; null ou absent si Compta n'est pas accessible. */
   declarations?: PendingDeclaration[] | null;
+  /** Montrer les temps forts à proposer (page Pipeline accessible). */
+  tempsForts?: boolean;
   snoozed: SnoozeMap;
   now: Date;
 };
@@ -376,6 +384,27 @@ export function buildAnticipation(input: AnticipationInput): TodayItem[] {
   }
 
   out.push(...declarationItems(input.declarations ?? [], today, hidden));
+
+  // Temps forts : une ligne par fenêtre ouverte ou sur le point de s'ouvrir.
+  for (const t of input.tempsForts ? tempsFortsOuverts(today, TEMPS_FORT_AVANCE) : []) {
+    const id = `tf:${t.id}`;
+    if (hidden(id)) continue;
+    out.push({
+      id,
+      kind: "tempsfort",
+      section: "later",
+      title: `Temps fort : ${t.nom}`,
+      sub: `À proposer du ${dayMonth(t.du)} au ${dayMonth(t.au)} · ${t.marques}`,
+      meta: t.date ? dayMonth(t.date) : "Date à vérifier",
+      metaSub: t.du > today ? `ouvre ${inDays(daysBetween(today, t.du))}` : "à proposer",
+      tone: "info",
+      verb: "Voir",
+      minutes: MINUTES.tempsfort,
+      tempsFort: t,
+      dateISO: t.au,
+      daysLeft: daysBetween(today, t.au),
+    });
+  }
 
   return out.sort(compareAnticipation);
 }
