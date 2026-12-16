@@ -18,7 +18,7 @@ Chaque lot : une PR, des captures téléphone et ordinateur, puis le « oui » d
 |---|---|---|
 | 1. Aujourd'hui | Marques à relancer en premier, « Du contact au paiement », signé du mois face à la cible | Fait, PR du 16 décembre 2026 |
 | 2. Accueil créateur | La prochaine étape en bordeaux, ses collabs, ses gains ; To-do une seule fois | Fait, PR du 16 décembre 2026 |
-| 3. Arrivée d'un créateur | Une liste de départ : informations, Instagram, notifications, media kit, puis « Ta première collab » | À faire |
+| 3. Arrivée d'un créateur | Une liste de départ : informations, Instagram, notifications, media kit, puis « Ta première collab » | Fait, PR du 16 décembre 2026 |
 | 4. Collabs | Le gros bouton fait l'action (créer la facture, envoyer le brief) au lieu de cocher l'étape ; la liste remonte sur téléphone | À faire |
 | 5. Fiche marque | Toute l'histoire d'une marque sur une page (contact, mails, devis, contrats, collabs, factures) | À faire |
 
@@ -61,3 +61,24 @@ Captures avant et après (noms et montants inventés) : [téléphone](captures/p
 
 Captures avant et après (noms et montants inventés) : [téléphone](captures/parcours-lot2-telephone.png),
 [ordinateur](captures/parcours-lot2-ordinateur.png).
+
+## Lot 3 : comment ça marche
+
+- Règles : `src/lib/creatorDemarrage.ts` (pur, testé). Écran : `src/components/creator-demarrage.tsx`,
+  branché dans `src/views/CreatorSpace.tsx`. Français et anglais.
+- Qui la voit : un créateur sans aucune collab (une négociation perdue ne compte pas), aucun brief et
+  aucune facture. Si une de ces lectures échoue, il garde l'accueil normal.
+- Les cases se cochent d'après ses données, jamais à la main :
+  - informations : téléphone et adresse ; le SIREN est demandé mais peut attendre (décidé par Marc) ;
+  - Instagram : compte connecté. Échec côté Meta ou agence : « Ton agence s'en occupe », l'étape n'est
+    plus à faire. Autre échec : l'étape passe après les autres, avec « Réessayer » ;
+  - notifications : actives sur cet appareil. L'étape n'apparaît pas si elles sont impossibles, coupées
+    exprès, ou dans l'aperçu de l'agence. iPhone dans Safari : « Installer » montre les deux gestes ;
+  - media kit : page en ligne. Rien à faire pour lui.
+- « Compléter » n'écrit que les champs vides qu'il vient de remplir, dans sa propre fiche. Aucun droit changé.
+- La carte bordeaux : ce qui presse (en retard ou d'ici 2 jours), puis la liste, puis le reste, puis
+  « Partage ton media kit ». Les stats du mois attendent qu'il ait essayé de connecter son Instagram.
+- Les cartes Notifications et Instagram du lot 2 restent pour les créateurs qui ont déjà eu une collab.
+
+Captures (données inventées) : [téléphone](captures/parcours-lot3-telephone.png),
+[ordinateur](captures/parcours-lot3-ordinateur.png).
