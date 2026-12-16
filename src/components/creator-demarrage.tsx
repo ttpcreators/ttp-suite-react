@@ -50,7 +50,7 @@ export function ListeDepart({ lignes, busy }: { lignes: LigneDepart[]; busy?: Et
 }
 
 /** Feuille du bas sur téléphone, fenêtre centrée sur ordinateur. */
-function Fenetre({ titre, detail, onClose, children }: { titre: string; detail: string; onClose: () => void; children: ReactNode }) {
+export function Fenetre({ titre, detail, onClose, children }: { titre: string; detail: string; onClose: () => void; children: ReactNode }) {
   const phone = useIsPhone();
   if (!phone) return <WelcomeModal open onClose={onClose} title={titre} description={detail} className="max-w-md">{children}</WelcomeModal>;
   return (

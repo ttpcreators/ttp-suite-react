@@ -19,7 +19,7 @@ Chaque lot : une PR, des captures téléphone et ordinateur, puis le « oui » d
 | 1. Aujourd'hui | Marques à relancer en premier, « Du contact au paiement », signé du mois face à la cible | Fait, PR du 16 décembre 2026 |
 | 2. Accueil créateur | La prochaine étape en bordeaux, ses collabs, ses gains ; To-do une seule fois | Fait, PR du 16 décembre 2026 |
 | 3. Arrivée d'un créateur | Une liste de départ : informations, Instagram, notifications, media kit, puis « Ta première collab » | Fait, PR du 16 décembre 2026 |
-| 4. Collabs | Le gros bouton fait l'action (créer la facture, envoyer le brief) au lieu de cocher l'étape ; la liste remonte sur téléphone | À faire |
+| 4. Collabs | Le gros bouton fait l'action (créer la facture, envoyer le brief) au lieu de cocher l'étape ; la liste remonte sur téléphone | Codé, à mettre en ligne |
 | 5. Fiche marque | Toute l'histoire d'une marque sur une page (contact, mails, devis, contrats, collabs, factures) | À faire |
 
 Décidé par Marc le 16 décembre 2026 : le créateur voit **sa part** (commission déduite) d'une collab
@@ -82,3 +82,27 @@ Captures avant et après (noms et montants inventés) : [téléphone](captures/p
 
 Captures (données inventées) : [téléphone](captures/parcours-lot3-telephone.png),
 [ordinateur](captures/parcours-lot3-ordinateur.png).
+
+## Lot 4 : comment ça marche
+
+- Règles : `src/lib/collabAction.ts` (pur, testé). Lectures : `src/lib/collabActionDb.ts`. Écran :
+  `src/components/collab-action.tsx`, branché dans `src/views/Collabs.tsx`.
+- La liste vient en premier, rangée par « chez qui » : À toi, Chez un fondateur, Chez le créateur, Chez la
+  marque. Le retard d'abord. Un seul bouton bleu : la première ligne sur téléphone, la fiche sur ordinateur.
+- Le gros bouton prépare l'action, rien ne part seul :
+  - signature : envoyer le brief (le relire, puis « Envoyer à … »), le compléter s'il est vide ;
+  - brief transmis : voir le concept proposé et le valider, sinon relancer le créateur ;
+  - concept validé, tournage : mail à la marque avec le contenu déposé, sinon relancer le créateur ;
+  - validation marque, publication : relancer le créateur (post, puis stats) ;
+  - stats : brouillon de facture prérempli, ou la facture déjà reliée (jamais une deuxième) ;
+  - facture envoyée : relance si l'échéance est passée, sinon on attend ;
+  - paiement reçu : Reversements ; créateur payé : le bilan.
+- Relancer un créateur : message prêt dans la langue de son espace, ouvert dans WhatsApp ; sans numéro, à copier.
+- L'étape avance quand c'est fait : brief envoyé, concept validé, mail parti. Pour le reste, « C'est déjà
+  fait » garde l'ancien geste. Les onze étapes s'ouvrent d'un clic, pour revoir les dates ou corriger.
+- Produits offerts, ou marque qui paie le créateur : rien à facturer ou à verser, « Continuer ».
+- Un membre qui n'est pas fondateur ne lit aucune facture et n'a ni bouton facture ni versement.
+- Le code de facturation n'est pas modifié. Aucun SQL, aucun droit changé.
+
+Captures (données inventées) : [téléphone](captures/parcours-lot4-telephone.png),
+[ordinateur](captures/parcours-lot4-ordinateur.png).
