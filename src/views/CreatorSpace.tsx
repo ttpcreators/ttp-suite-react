@@ -2,13 +2,13 @@ import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { lazyImport } from "@/lib/appUpdate";
 import { TtpMail, TtpMore, TtpStar, TtpContacts, TtpEvolution, TtpFiles, TtpGains, TtpGuide, TtpHome, TtpIdea, TtpMediakit, TtpMission, TtpPlanning, TtpRoad, TtpTodo, TtpLinked, TtpSettings } from "@/components/icons/ttp-icons";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, lazy, Suspense, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, lazy, Suspense, type ComponentProps, type ReactNode } from "react";
 
 import { motion, AnimatePresence } from "motion/react";
 import NumberFlow from "@number-flow/react";
 import { fmtCompact } from "@/lib/timeSeries";
 import { cumulativeFollowers, type LiveOther } from "@/lib/rosterAudience";
-import { LayoutDashboard, ListChecks, SquareCheckBig, ChevronRight, Camera, PenLine, CircleCheck, FileText, MessageSquare, Sparkles, Globe2, CalendarDays, Files, Image as ImageIcon, Receipt, Upload, Mail, ShieldCheck, Package, LogOut, Moon, Sun, Pencil, Check, Trash2, TrendingUp, ExternalLink, BarChart3, Contact, X, Copy, List, Columns3, PanelLeftOpen, Share, Share2, Plus, Eye, ArrowLeft, WifiOff } from "@/components/icons";
+import { LayoutDashboard, ListChecks, SquareCheckBig, ChevronRight, FileText, Sparkles, CalendarDays, Files, Image as ImageIcon, Upload, Mail, ShieldCheck, Package, LogOut, Moon, Sun, Pencil, Check, Trash2, TrendingUp, ExternalLink, BarChart3, Contact, X, Copy, List, Columns3, PanelLeftOpen, Share, Share2, Plus, Eye, ArrowLeft, WifiOff } from "@/components/icons";
 import { supabase, SUPABASE_URL } from "@/lib/supabase";
 import { endpointResumable, envoyerParMorceaux, estDoublon, estDoublonErreur, metadonneesTus, peutRelancerSeul, RELANCE_PAUSE_MS, typeFichier, utiliserResumable } from "@/lib/envoiResumable";
 import { envoyerSigneXhr, transportXhr } from "@/lib/envoiResumableXhr";
@@ -72,7 +72,7 @@ import { NavActionSlotContext } from "@/lib/navAction";
 import { IosBackButton, IosGroup, IosNavBar, IosRow, IosTabBar } from "@/components/mobile/ios-shell";
 import { StatusPill } from "@/components/ui/status-pill";
 import { IconTile } from "@/components/ui/icon-tile";
-import { TONE_TEXT, type StatusTone } from "@/lib/statusTone";
+import { TONE_TEXT } from "@/lib/statusTone";
 import { useTheme } from "@/lib/theme";
 import type { ThemeChoice } from "@/lib/accent";
 import { CS_BAR_TABS, CS_FAVORABLE, csFavoritesShown, isMainTab, normalizeCsTab, ownerTab, parseCsFavorites, toggleCsFavorite, type CsTab } from "@/lib/creatorTabs";
@@ -88,6 +88,9 @@ import { insertCreatorDoc } from "@/lib/creatorDocsDb";
 import { mailBadgeCount } from "@/lib/creatorMailBadge";
 import { collabIdMissing } from "@/lib/collabLinks";
 import { CreatorToday } from "@/components/CreatorToday";
+import { LigneAccueil, ListeAccueil, PhraseAccueil, ProchaineEtape } from "@/components/creator-accueil";
+import { etapeEnvoieContenu, listeAFaire, montantDevise, partDeCollab, phraseAccueil, type AFaire, type Attente } from "@/lib/creatorAccueil";
+import { contenuDejaEnvoye } from "@/lib/contenuEnvoye";
 import { deposerContenuEnvoye } from "@/lib/contenuEnvoyeDb";
 import { sharedWithText } from "@/lib/todoCreators";
 import { selectTodosFor } from "@/lib/todoCreatorsDb";
@@ -97,7 +100,7 @@ import { infosPatch } from "@/lib/creatorInfos";
 import { countsByPage, keepOpen, sameOpenObjects, throttlePush, unreadKeys, type OpenObjects } from "@/lib/activityEvents";
 import { agencyAwaits, progressColumnMissing } from "@/lib/todoProgress";
 import { CreatorTodos } from "@/components/CreatorTodos";
-import { derniereFacture, encaissePourToi, invoiceTone, netGains, netShare, partyBrand, payoutStatus, realGains, type RealPayout, type ReportDetail } from "@/lib/creatorGains";
+import { encaissePourToi, netGains, netShare, partyBrand, payoutStatus, realGains, type RealPayout, type ReportDetail } from "@/lib/creatorGains";
 import { OWED_LABEL, owedByCollab, owedForCollab, owedPhrase, type OwedInvoice } from "@/lib/creatorOwed";
 import { cleanConcept, CONCEPT_MAX, conceptState, type BriefConcept } from "@/lib/briefConcept";
 import { loadBriefConcepts, markBriefRead, proposeConcept } from "@/lib/briefConceptDb";
@@ -108,7 +111,6 @@ import { daysBetween as daysBetweenIso, type AujDeadline } from "@/lib/aujourdhu
 import { birthdayEcheances, contractEcheances, excluEcheances } from "@/lib/planningEcheances";
 import { PullToRefresh } from "@/components/mobile/pull-to-refresh";
 import { OfflineBanner } from "@/components/mobile/offline-banner";
-import { Delta, DashPanel, DashSectionTitle, DashWideLink } from "@/components/ui/dash";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { PasswordSettings } from "@/components/password-form";
 import { NetworkConnectCard } from "@/components/network-connect-card";
@@ -375,9 +377,7 @@ const FOLLOWER_PLAT: Record<string, { label: string; color: string }> = {
   snapchat: { label: "Snapchat", color: "var(--brand-snapchat)" },
 };
 const CreatorStatsCard = lazy(lazyImport(() => import("./charts/CreatorStatsCard")));
-const GlobeStickers = lazy(lazyImport(() => import("@/components/ui/cobe-globe-stickers")));
 const CreatorMailbox = lazy(lazyImport(() => import("./CreatorMails").then((m) => ({ default: m.CreatorMailbox }))));
-const DashArea = lazy(lazyImport(() => import("./charts/DashArea")));
 
 /** Salutation selon l'heure (comme l'Aperçu agence). */
 function greetingWord(): string {
@@ -547,7 +547,7 @@ export function CreatorSpace({
     setMissionTabState(v);
     lsSet("ttp:cs-missions-tab", v);
   };
-  // Favoris : les rubriques préférées du créateur, en tête du menu et sur l'Accueil (propres à cet appareil).
+  // Favoris : les rubriques préférées du créateur, en tête du menu de l'ordinateur (propres à cet appareil).
   const [favs, setFavs] = useState<CsTab[]>(() => parseCsFavorites(lsGet("ttp:cs-favoris")));
   const toggleFav = (id: CsTab) =>
     setFavs((cur) => {
@@ -586,7 +586,7 @@ export function CreatorSpace({
   // un compteur par onglet. Pas dans la vue agence de l'espace (preview).
   // Seuls comptent les objets encore ouverts (tâche pas faite, brief pas terminé, idée qui
   // existe) : sinon une pastille annonce ce que la liste ne montre pas. Les listes sont lues
-  // plus bas, `openObjects` les suit (voir « Pastilles » près de openTodos).
+  // plus bas, `openObjects` les suit (voir « Pastilles » plus bas).
   const activityAll = useActivityEvents("creator", !preview);
   const [openObjects, setOpenObjects] = useState<OpenObjects | null>(null);
   const activity = useMemo(() => {
@@ -1008,8 +1008,9 @@ export function CreatorSpace({
       .catch(() => undefined);
     // Contacts propres au créateur (RLS : il ne voit QUE ses lignes, jamais celles de l'agence).
     supabase.from("contacts").select("id,brand,person,role,email,phone,sort_order").eq("creator", name).order("sort_order").then(({ data, error }) => apply(error) && setContacts((data as Contact[]) ?? []));
-    // Missions : étape de chaque collab (sans le cachet ni la note interne de l'agence).
-    supabase.from("collabs").select("id,brand,title,deliverables,step,status,brief_id,created_at").eq("creator", name).order("created_at", { ascending: false }).then(({ data, error }) => {
+    // Missions : étape de chaque collab (sans la note interne de l'agence). Le cachet sert
+    // seulement à « ta part » sur l'Accueil (partDeCollab) ; le brut n'est jamais affiché.
+    supabase.from("collabs").select("id,brand,title,deliverables,step,status,brief_id,created_at,cachet").eq("creator", name).order("created_at", { ascending: false }).then(({ data, error }) => {
       if (alive) markReady("collabs");
       if (apply(error)) setCollabs((data as MissionCollab[]) ?? []);
     });
@@ -2213,9 +2214,6 @@ export function CreatorSpace({
 
   const setField = (k: keyof Creator, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
-  // « Il te reste N à faire », carte To-do et « Mes tâches » de l'accueil : seulement les
-  // tâches « Pour toi » (pas celles dont l'agence s'occupe).
-  const openTodos = todos.filter((t) => !t.done && pourToi(t));
   // Pastilles : objets encore ouverts, suivis ici parce que les repères sont calculés plus
   // haut, avant ces listes. Rien ne change (pas de nouveau rendu) tant qu'aucun ne s'ouvre ni
   // ne se ferme.
@@ -2841,16 +2839,6 @@ export function CreatorSpace({
     : s.kind === "event" ? t("Voir le planning")
     : s.kind === "todo" ? t("Voir la tâche")
     : t("Voir le brief");
-  const STEP_ICON: Record<NextStep["kind"], typeof LayoutDashboard> = {
-    deliverable: Camera, validate: FileText, script: PenLine, event: CalendarDays, todo: ListChecks, stats: BarChart3, invoice: Receipt,
-  };
-  // Teinte de la tuile : jamais de rouge (réservé à l'argent en retard).
-  const stepTone = (s: NextStep): StatusTone | undefined =>
-    s.kind === "deliverable" ? (s.days != null && s.days < 0 ? "wait" : "progress")
-    : s.kind === "validate" || s.kind === "script" || s.kind === "stats" ? "info"
-    : s.kind === "event" ? "progress"
-    : s.kind === "invoice" ? "wait"
-    : undefined;
   const stepSub = (s: NextStep) => {
     const when = whenText(s.days) ?? (s.due ? shortDay(s.due) : null);
     return [t(s.detail, s.detailVars), when].filter(Boolean).join(" · ");
@@ -2859,6 +2847,68 @@ export function CreatorSpace({
   const missionLine = (m: Mission) => {
     const st = creatorStage(m);
     return st < 0 ? t("Brief bientôt") : t(CREATOR_STAGES[st]);
+  };
+  // ── Accueil (docs/PARCOURS.md, lot 2 ; règles dans src/lib/creatorAccueil.ts) ──
+  // Ses dépôts aussi : sinon « Envoyer tes stats du mois » s'affiche un instant puis disparaît.
+  const accueilPret = ready.collabs && ready.briefs && ready.invoices && ready.docs;
+  const collabsEnCours = missions.filter((m) => !m.done);
+  // Aperçu par l'agence : « ta part » suit la même règle que ses gains (creator-report ne les
+  // donne qu'aux fondateurs).
+  const partVisible = !preview || !!money;
+  const aFaire = listeAFaire(steps, [
+    ...(mailBadge > 0 ? [{ kind: "mail" as const, n: mailBadge }] : []),
+    ...todos.filter((td) => !td.done && agencyAwaits(td.progress)).map((td) => ({ kind: "agence" as const, todoId: td.id, text: td.text })),
+    // « Lire le brief » : seulement s'il y a quelque chose à lire et tant que « J'ai lu » n'est pas touché.
+    ...collabsEnCours.flatMap((m) =>
+      m.brief && missionAction(m, briefRead(m), !!m.collab && invoiceDue.has(m.collab.id))?.key === "brief" ? [{ kind: "brief" as const, briefId: m.brief.id, brand: m.brand }] : []),
+  ]);
+  /** Ce qu'affiche une attente, et où elle mène. */
+  const attenteVue = (a: Attente) => {
+    if (a.kind === "mail") return { titre: plural(a.n, "{n} message de marque", "{n} messages de marque"), detail: t("Dans ta boîte mail"), verbe: t("Lire"), run: () => setTab("mails") };
+    if (a.kind === "brief") {
+      const m = missions.find((x) => x.brief?.id === a.briefId);
+      return { titre: t("Brief {brand} à lire", { brand: a.brand }), detail: t("Puis touche « J'ai lu » : ton agence le voit."), verbe: t("Lire"), run: () => (m ? goMission(m) : setTab("missions")) };
+    }
+    const td = todos.find((x) => x.id === a.todoId);
+    return { titre: a.text, detail: t("Ton agence t'a écrit"), verbe: t("Lire"), run: () => { setTab("todo"); if (td) setTaskView(td); } };
+  };
+  /** Mission d'un contenu à rendre qu'on peut envoyer tout de suite (brief lu), sinon null. */
+  const missionAEnvoyer = (s: NextStep): Mission | null => {
+    const id = s.target.tab === "missions" ? s.target.briefId : undefined;
+    const m = id ? missions.find((x) => x.brief?.id === id) : undefined;
+    return m && etapeEnvoieContenu(s, briefRead(m)) ? m : null;
+  };
+  const faireEtape = (s: NextStep) => {
+    const m = missionAEnvoyer(s);
+    if (m) pickContent(m);
+    else openStep(s);
+  };
+  const carteAFaire = (x: AFaire): ComponentProps<typeof ProchaineEtape> => {
+    if (x.type === "attente") {
+      const v = attenteVue(x.attente);
+      return { quand: null, titre: v.titre, detail: v.detail, bouton: v.verbe, onAction: v.run, onOpen: v.run };
+    }
+    const s = x.etape;
+    const envoi = s.kind === "invoice" && invUploading;
+    return {
+      quand: whenText(s.days),
+      titre: t(s.title, s.vars),
+      detail: <>{s.due ? `${longDay(s.due)} · ` : ""}{t(s.detail, s.detailVars)}</>,
+      bouton: envoi ? t("Envoi…") : missionAEnvoyer(s) ? t("Envoyer mon contenu") : stepVerb(s),
+      busy: envoi,
+      onAction: () => faireEtape(s),
+      // Le titre ouvre toujours le détail (jamais un sélecteur de fichier).
+      onOpen: () => (s.kind === "invoice" ? setTab("gains") : openStep(s)),
+    };
+  };
+  const ligneAFaire = (x: AFaire): ComponentProps<typeof LigneAccueil> => {
+    if (x.type === "attente") {
+      const v = attenteVue(x.attente);
+      return { titre: v.titre, detail: v.detail, verbe: v.verbe, onClick: v.run };
+    }
+    const s = x.etape;
+    const verbe = s.id.startsWith("brief-read:") ? t("Lire") : s.kind === "script" ? t("Écrire") : s.kind === "stats" || missionAEnvoyer(s) ? t("Envoyer") : s.kind === "invoice" ? t("Déposer") : t("Voir");
+    return { titre: t(s.title, s.vars), detail: stepSub(s), late: s.kind !== "event" && s.days != null && s.days < 0, verbe, onClick: () => faireEtape(s) };
   };
   // Contact de la marque : uniquement les contacts du créateur lui-même (RLS).
   const brandContact = (brand: string) => contacts.find((c) => c.brand.trim().toLowerCase() === brand.trim().toLowerCase()) ?? null;
@@ -3138,16 +3188,20 @@ export function CreatorSpace({
             />
           )}
           <NavActionSlotContext.Provider value={iosPhone ? navSlot : null}>
-          {/* En-tête de l'accueil (maquette « Bonjour {prénom} ») : date du jour, salutation
-              selon l'heure + photo. Les autres onglets affichent leur propre titre (TabFrame). */}
+          {/* En-tête de l'accueil : une phrase (docs/PARCOURS.md, lot 2) + photo sur ordinateur.
+              Les autres onglets affichent leur propre titre (TabFrame). */}
           {tab === "accueil" && (
-            <div className="mb-5 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="text-[13px] font-semibold text-muted-foreground first-letter:uppercase">
-                  {new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(new Date())}
-                </div>
-                <h1 className="page-title mt-0.5 text-[30px] font-semibold leading-tight tracking-[-0.025em] [overflow-wrap:anywhere] md:text-[34px]">{t(greetingWord())} {firstName}</h1>
-              </div>
+            <div className="mb-6 flex items-start justify-between gap-4 px-1 md:mb-8 md:px-0">
+              <PhraseAccueil>
+                {accueilPret
+                  ? rich(t(phraseAccueil(aFaire.length, collabsEnCours.length)), {
+                      salut: t(greetingWord()),
+                      name: firstName,
+                      a: <b>{aFaire.length ? plural(aFaire.length, "{n}\u00A0chose", "{n}\u00A0choses") : t("Tout est à jour")}</b>,
+                      b: <b>{plural(collabsEnCours.length, "{n}\u00A0collab", "{n}\u00A0collabs")}</b>,
+                    })
+                  : `${t(greetingWord())} ${firstName}.`}
+              </PhraseAccueil>
               {/* Téléphone : l'avatar est dans la barre du haut (il ouvre le Menu). */}
               {!iosPhone && (
                 <AvatarUpload
@@ -3175,16 +3229,6 @@ export function CreatorSpace({
               }}
             />
           )}
-          {/* Notifications pas encore actives sur cet appareil : « Installe l'app » (iPhone dans
-              Safari) puis « Active les notifications ». Carte compacte, avant celle d'Instagram. */}
-          {tab === "accueil" && notifEtape && (
-            <NotifIncitationCarte etape={notifEtape} mails={mailsOn} busy={push.busy} onEnable={() => void activerNotifs()} onLater={notifPlusTardClic} />
-          )}
-          {/* Instagram jamais connecté : carte d'incitation en haut de l'Accueil (après le bandeau). */}
-          {tab === "accueil" && igIncitation && !notifEtape && (
-            <IgIncitationCarte busy={igBusy} onConnect={() => void connectIg()} onLater={igPlusTardClic} />
-          )}
-
           {/* (Nav mobile : barre d'onglets flottante fixe en bas, voir plus bas.) */}
 
           {/* Contenu des onglets — barrière d'erreur : un onglet qui plante
@@ -3233,589 +3277,101 @@ export function CreatorSpace({
           )}
 
           {/* Accueil */}
-          {tab === "accueil" && (() => {
-            // Abonnés CUMULÉS dans le temps : les réseaux ne sont pas relevés le même
-            // jour → à chaque date on reprend la DERNIÈRE valeur connue de chaque réseau
-            // avant d'additionner (sinon la courbe fait des zigzags, un réseau sur deux).
-            const lastSeen = new Map<string, number>();
-            const totalPts: { label: string; full: string; value: number }[] = [];
-            // La courbe ne démarre qu’une fois CHAQUE réseau relevé au moins une fois
-            // (sinon faux « saut » au début quand le 2e réseau apparaît).
-            const allPlats = new Set((mySuivi ?? []).filter((e) => (toNum(e.followers) ?? 0) > 0).map((e) => (e.platform || "").toLowerCase()));
-            for (const e of [...(mySuivi ?? [])].sort((x, y) => frTime(x.date) - frTime(y.date))) {
-              const ts = frTime(e.date);
-              const fo = toNum(e.followers) ?? 0;
-              if (!ts || fo <= 0 || !e.platform) continue;
-              lastSeen.set((e.platform || "").toLowerCase(), fo);
-              if (lastSeen.size < allPlats.size) continue;
-              const value = [...lastSeen.values()].reduce((a, n) => a + n, 0);
-              const d = new Date(ts);
-              const label = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(d);
-              const full = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric" }).format(d);
-              if (totalPts.length && totalPts[totalPts.length - 1].full === full) totalPts[totalPts.length - 1].value = value;
-              else totalPts.push({ label, full, value });
-            }
-            const prevTotal = totalPts.length >= 2 ? totalPts[totalPts.length - 2].value : 0;
-            const lastTotal = totalPts.length ? totalPts[totalPts.length - 1].value : 0;
-            const followersDelta = totalPts.length >= 2 && prevTotal > 0 ? ((lastTotal - prevTotal) / prevTotal) * 100 : null;
-            // statsStale et todayIso : calculés plus haut (partagés avec « Ta prochaine étape »).
-            const evIso = (e: Ev) => e.date || (e.day ? `${todayIso.slice(0, 8)}${String(e.day).padStart(2, "0")}` : "9999-12-31");
-            const upcoming = events.filter((e) => evIso(e) >= todayIso).sort((a, b) => evIso(a).localeCompare(evIso(b))).slice(0, 3);
-            const nextBrief = briefs
-              .filter((b) => (toISODate(b.due) || "") >= todayIso)
-              .sort((a, b) => (toISODate(a.due) || "").localeCompare(toISODate(b.due) || ""))[0];
-            // « Dernière facture » : facture de l'agence à la marque ; on montre la marque seule et la
-            // part nette du créateur, comme « Tu vas toucher » (src/lib/creatorGains.ts).
-            const lastFact = derniereFacture({ invoices, creatorName: name, ratePct: rate, money });
-            const lastInv = lastFact?.inv;
-            const topEr = platformLatest[0]?.er ?? creator?.er ?? null;
-            // Même total que le Roster (chiffres du jour compris), sinon le dernier point de la
-            // courbe, sinon la fiche.
-            const followersNow = totalFollowers || lastTotal || toNum(creator?.followers) || 0;
-            const hi = (s: string) => <span className="text-foreground">{s}</span>;
-            const insight: ReactNode = statsStale ? (
-              rich(t("Pense à {a} : ton agence s'en sert pour te proposer aux marques."), { a: hi(t("envoyer tes stats du mois")) })
-            ) : openTodos.length > 0 ? (
-              rich(t("Il te reste {a} à faire. Commence par la plus ancienne."), { a: hi(plural(openTodos.length, "{n} tâche", "{n} tâches")) })
-            ) : nextBrief ? (
-              rich(t("Prochain brief\u00A0: {brand} pour le {date}."), { brand: hi(nextBrief.brand?.trim() || "—"), date: hi(frDate(nextBrief.due)) })
-            ) : (
-              rich(t("Tout est à jour. {a}"), { a: hi(t("Belle journée\u00A0!")) })
-            );
-            const kpis: { label: string; value: string; foot: ReactNode }[] = [
-              { label: t("Abonnés"), value: followersNow ? fmtCompact(followersNow) : "—", foot: <Delta value={followersDelta} suffix={t("vs relevé préc.")} /> },
-              { label: t("Engagement"), value: topEr ? String(topEr) : "—", foot: platformLatest[0]?.platformLabel ?? t("Dernière mesure de ton agence") },
-              // Même net que « Tu vas toucher » et la page Gains (pas le brut facturé à la marque).
-              { label: t("Déjà versé"), value: formatEuro(net.paid), foot: t("Net, commission déduite") },
-              { label: t("To-do"), value: String(openTodos.length), foot: `${plural(briefs.length, "{n} brief", "{n} briefs")} · ${plural(ideas.length, "{n} idée", "{n} idées")}` },
-            ];
-            // Ses dépôts aussi : sinon « Envoyer tes stats du mois » s'affiche un instant puis disparaît.
-            if (!(ready.collabs && ready.briefs && ready.invoices && ready.docs)) {
-              return (
-                <div role="status" aria-label={t("Chargement de ton accueil")} className="flex flex-col gap-4">
-                  <SkeletonCard action className="min-h-[200px]" />
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <SkeletonCard />
-                    <SkeletonCard />
-                  </div>
-                </div>
-              );
-            }
-            return (
-            <div className="flex flex-col gap-4">
-              {/* Règle des 3 questions (Marc, 2026-10-22), visibles sans défiler :
-                  1. quoi faire maintenant, 2. combien je vais toucher, 3. quelqu'un m'attend ? */}
-              {/* Ta prochaine étape : LA chose à faire maintenant (src/lib/creatorNextStep.ts) */}
-              {(() => {
-                const s = steps[0];
-                if (!s) {
-                  return (
-                    <section className="flex items-center gap-3.5 rounded-[22px] bg-surface p-5">
-                      <IconTile tone="ok" size="lg"><CircleCheck /></IconTile>
-                      <div className="min-w-0">
-                        <div className="text-[17px] font-semibold leading-snug text-foreground">{t("Tout est à jour")}</div>
-                        <div className="mt-0.5 text-[14px] text-muted-foreground">{t("Belle journée !")}</div>
-                      </div>
-                    </section>
-                  );
-                }
-                const when = whenText(s.days);
-                return (
-                  <section aria-label={t("Ta prochaine étape")} className="rounded-[22px] bg-foreground p-5 text-background md:p-6">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-[13px] font-semibold opacity-85">{t("Ta prochaine étape")}</span>
-                      {(when || s.due) && (
-                        <span className="shrink-0 rounded-full bg-background/15 px-2.5 py-1 text-[12px] font-semibold tabular-nums">{when ?? shortDay(s.due as string)}</span>
-                      )}
-                    </div>
-                    <h2 className="mt-3 text-[24px] font-semibold leading-tight tracking-[-0.02em] [overflow-wrap:anywhere] md:text-[28px]">{t(s.title, s.vars)}</h2>
-                    <p className="mt-1.5 line-clamp-3 text-[14px] leading-snug opacity-85 [overflow-wrap:anywhere]">
-                      {s.due ? <span>{longDay(s.due)} · </span> : null}
-                      {t(s.detail, s.detailVars)}
-                    </p>
-                    <div className="mt-4 flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => openStep(s)}
-                        disabled={s.kind === "invoice" && invUploading}
-                        className="h-11 min-w-0 flex-1 truncate rounded-full bg-background px-4 text-[14px] font-semibold text-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
-                      >
-                        {s.kind === "invoice" && invUploading ? t("Envoi…") : stepVerb(s)}
-                      </button>
-                      {s.kind !== "event" && (
-                        <button
-                          type="button"
-                          onClick={() => setTab("planning")}
-                          className="h-11 min-w-0 flex-1 truncate rounded-full bg-background/15 px-4 text-[14px] font-semibold transition-colors hover:bg-background/25"
-                        >
-                          {t("Planning")}
-                        </button>
-                      )}
-                    </div>
-                  </section>
-                );
-              })()}
-
-              {/* 2. Combien je vais toucher (net) · 3. Qui m'attend */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => setTab("gains")}
-                  className="flex min-h-[88px] flex-col justify-center rounded-[20px] bg-surface p-4 text-left transition-transform duration-200 ease-out active:scale-[0.98]"
-                >
-                  <span className="text-[13px] font-medium text-muted-foreground">{t("Tu vas toucher")}</span>
-                  <span className="mt-0.5 flex items-baseline justify-between gap-2">
-                    <span className="truncate text-[28px] font-semibold leading-tight tracking-[-0.02em] tabular-nums text-foreground">{formatEuro(net.coming)}</span>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-faint" />
-                  </span>
-                  <span className="mt-0.5 truncate text-[13px] text-muted-foreground">
-                    {net.last ? lastPayoutText(net.last) : t("Pas encore de versement.")}
-                  </span>
-                </button>
-                {(() => {
-                  type Wait = { id: string; icon: typeof Mail; text: string; run: () => void };
-                  const waits: Wait[] = [];
-                  for (const m of missions) {
-                    if (m.done) continue;
-                    const a = missionAction(m, briefRead(m), !!m.collab && invoiceDue.has(m.collab.id));
-                    // « Lire le brief » : seulement quand le brief a quelque chose à lire et tant
-                    // que « J'ai lu » n'est pas touché (missionAction).
-                    if (a?.key === "brief") waits.push({ id: `b-${m.id}`, icon: FileText, text: t("Brief {brand} à lire", { brand: m.brand }), run: () => goMission(m) });
-                  }
-                  for (const td of todos) {
-                    if (!td.done && agencyAwaits(td.progress)) waits.push({
-                      id: `t-${td.id}`, icon: MessageSquare, text: t("Ton agence t'a écrit : {task}", { task: td.text }),
-                      // Ouvre la tâche elle-même (même chemin que « Ta prochaine étape »).
-                      run: () => {
-                        setTab("todo");
-                        setTaskView(td);
-                      },
-                    });
-                  }
-                  if (mailBadge > 0) {
-                    waits.push({ id: "mail", icon: Mail, text: plural(mailBadge, "{n} message de marque", "{n} messages de marque"), run: () => setTab("mails") });
-                  }
-                  return (
-                    <section aria-label={t("On t'attend")} className="flex flex-col rounded-[20px] bg-surface p-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <h2 className="text-[13px] font-medium text-muted-foreground">{t("On t'attend")}</h2>
-                        {waits.length > 3 && (
-                          <button type="button" onClick={() => setTab("aujourdhui")} className="-my-3 px-1 py-3 text-[13px] font-medium text-primary">
-                            {t("Tout voir")}
-                          </button>
-                        )}
-                      </div>
-                      {waits.length === 0 ? (
-                        <p className="mt-1.5 text-[15px] font-medium text-foreground">{t("Personne ne t'attend. Profite !")}</p>
-                      ) : (
-                        <ul className="mt-1 flex flex-col">
-                          {waits.slice(0, 3).map((w) => (
-                            <li key={w.id}>
-                              <button
-                                type="button"
-                                onClick={w.run}
-                                className="flex min-h-11 w-full items-center gap-2.5 rounded-[12px] text-left transition-colors duration-200 ease-out active:bg-rowhover"
-                              >
-                                <w.icon className="h-4 w-4 shrink-0 text-foreground" />
-                                <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-foreground">{w.text}</span>
-                                <ChevronRight className="h-4 w-4 shrink-0 text-faint" />
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </section>
-                  );
-                })()}
-              </div>
-
-              {/* Carte du vendredi : ce que l'agence a fait pour lui cette semaine (du vendredi au
-                  dimanche, liste filtrée par la fonction carte-vendredi). */}
-              {/* Avis du trimestre (lot 6) : une note de 1 à 5 sur l'agence, une fois par trimestre. */}
-              {objectifsOn && !preview && avisAFaire(objectifs, moisToday) && (
-                <div className="rounded-[22px] bg-surface p-5">
-                  <div className="text-[16px] font-semibold text-foreground">{t("Comment ça se passe avec ton agence ?")}</div>
-                  <p className="mt-1 text-[14px] text-muted-foreground">{t("Une note de 1 à 5, une fois par trimestre. Marc la lit lui-même.")}</p>
-                  <div className="mt-3 flex gap-2" role="group" aria-label={t("Ta note")}>
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <button key={n} type="button" aria-pressed={avisNote === n} onClick={() => setAvisNote(n)} className={cn("h-11 w-11 rounded-full text-[16px] font-semibold transition-colors", avisNote >= n ? "bg-primary text-primary-foreground" : "bg-field text-muted-foreground")}>
-                        {n}
-                      </button>
-                    ))}
-                  </div>
-                  {avisNote > 0 && (
-                    <div className="mt-3 flex flex-col gap-2">
-                      <textarea value={avisTexte} onChange={(e) => setAvisTexte(e.target.value)} rows={2} placeholder={t("Ce qui va, ce qui pourrait aller mieux (facultatif)")} className="rounded-xl border border-border bg-field px-3 py-2 text-[15px] text-foreground" />
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const at = new Date().toISOString();
-                          if (await saveObjectifs({ ...objectifs, avis: { ...(objectifs.avis ?? {}), [trimestre(moisToday)]: { note: avisNote, ...(avisTexte.trim() ? { commentaire: avisTexte.trim() } : {}), at } } })) {
-                            toast(t("Merci pour ton avis ✓"));
-                            setAvisNote(0);
-                            setAvisTexte("");
-                          }
-                        }}
-                        className="h-11 self-start rounded-full bg-foreground px-5 text-[15px] font-semibold text-background"
-                      >
-                        {t("Envoyer")}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <CarteVendredi creator={name} />
-
-              {/* Notifications : plus de carte ici. Tant qu'elles ne sont pas actives, la carte
-                  « Installe l'app » / « Active les notifications » est en haut de l'Accueil ;
-                  ensuite, elles se gèrent dans Paramètres (PushCard). */}
-
-              {/* Favoris : accès direct aux rubriques préférées (ajoutées depuis Profil ou le menu). */}
-              <section aria-label={t("Tes favoris")} className="flex flex-col gap-2">
-                <div className="flex items-center justify-between px-1">
-                  <h2 className="text-[17px] font-semibold text-foreground">{t("Tes favoris")}</h2>
-                  <button type="button" onClick={() => setTab("profil")} className="-my-3 px-1 py-3 text-[14px] font-medium text-primary">
-                    {t("Modifier")}
-                  </button>
-                </div>
-                {shownFavs.length ? (
-                  <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                    {shownFavs.filter((id) => id !== "accueil" && id !== "mails").map((id) => {
-                      const it = navTabs.find((x) => x.id === id);
-                      if (!it) return null;
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          onClick={() => setTab(id)}
-                          className="flex min-h-[64px] w-[104px] shrink-0 snap-start flex-col items-start justify-between gap-2 rounded-[16px] bg-surface p-3 text-left transition-transform active:scale-[0.97]"
-                        >
-                          <it.icon className="h-5 w-5 text-foreground" />
-                          <span className="w-full truncate text-[13.5px] font-medium text-foreground">{it.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <p className="px-1 text-[13.5px] leading-snug text-muted-foreground">{t("Mets tes rubriques préférées en favoris (l'étoile dans Profil) pour les ouvrir d'ici en un geste.")}</p>
-                )}
-              </section>
-
-              {/* À faire : les étapes suivantes, une action par ligne */}
-              {steps.length > 1 && (
-                <section>
-                  <div className="mb-2.5 flex items-baseline justify-between gap-2 px-1">
-                    <h2 className="flex items-baseline gap-2 text-[20px] font-semibold tracking-[-0.02em]">
-                      {t("To-do")} <span className="text-[16px] font-semibold tabular-nums text-muted-foreground">{steps.length - 1}</span>
-                    </h2>
-                    <button type="button" onClick={() => setTab("aujourdhui")} className="-my-3 px-1 py-3 text-[14px] font-medium text-primary">
-                      {t("Tout voir")}
-                    </button>
-                  </div>
-                  <div className="overflow-hidden rounded-[20px] bg-surface">
-                    {steps.slice(1, 5).map((s, i) => {
-                      const Icon = STEP_ICON[s.kind];
-                      return (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => (s.kind === "invoice" ? setTab("gains") : openStep(s))}
-                          className={cn("flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-rowhover", i > 0 && "border-t border-border")}
-                        >
-                          <IconTile tone={stepTone(s)}><Icon /></IconTile>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-[15px] font-semibold text-foreground">{t(s.title, s.vars)}</span>
-                            <span className="block truncate text-[13px] text-muted-foreground">{stepSub(s)}</span>
-                          </span>
-                          <ChevronRight className="h-4 w-4 shrink-0 text-faint" />
-                        </button>
-                      );
-                    })}
-                  </div>
-                </section>
-              )}
-
-              {/* Mes missions : collabs et briefs en cours (carrousel au téléphone) */}
-              {missions.some((m) => !m.done) && (
-                <section>
-                  <div className="mb-2.5 flex items-center justify-between gap-3 px-1">
-                    <h2 className="text-[20px] font-semibold tracking-[-0.02em]">{t("Mes missions")}</h2>
-                    <button type="button" onClick={() => setTab("missions")} className="text-[14px] font-semibold text-primary transition-opacity hover:opacity-80">
-                      {t("Tout voir")}
-                    </button>
-                  </div>
-                  <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 xl:grid-cols-3 [&::-webkit-scrollbar]:hidden">
-                    {missions.filter((m) => !m.done).slice(0, 6).map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => goMission(m)}
-                        className="flex w-[78%] max-w-[300px] shrink-0 snap-start flex-col rounded-[20px] bg-surface p-4 text-left transition-colors hover:bg-rowhover md:w-auto md:max-w-none"
-                      >
-                        <div className="flex items-center gap-3">
-                          <IconTile size="sm" tone="info"><span className="text-[14px] font-semibold">{brandInitial(m.brand)}</span></IconTile>
-                          <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-foreground">{m.brand}</span>
-                        </div>
-                        <div className="mt-2 line-clamp-2 min-h-[2.5em] text-[13px] leading-snug text-muted-foreground">{m.title ?? t("Livrables à préciser")}</div>
-                        <div className="mt-2 truncate text-[12px] font-medium text-foreground">{missionLine(m)}</div>
-                        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-field">
-                          <div className="h-full rounded-full bg-foreground" style={{ width: `${((creatorStage(m) + 1) / CREATOR_STAGES.length) * 100}%` }} />
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </section>
-              )}
-
-              {/* Chiffres clés : une carte blanche, grands chiffres fins (style B) */}
-              <div className="grid grid-cols-2 gap-x-4 gap-y-5 rounded-[22px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
-                {kpis.map((c) => (
-                  <div key={c.label} className="flex min-w-0 flex-col px-1 py-1">
-                    <span className="text-[12.5px] text-muted-foreground">{c.label}</span>
-                    <span className="mt-1.5 truncate text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[36px]">{c.value}</span>
-                    <div className="mt-3 line-clamp-2 text-[12px] leading-snug text-muted-foreground">{c.foot}</div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-                {/* Colonne principale : courbe + à retenir + stats du mois. Sans courbe (moins de
-                    2 relevés), pas de grand cadre vide : le chiffre est déjà dans « Abonnés ». */}
-                <DashPanel className="flex flex-col xl:col-span-8">
-                  {totalPts.length >= 2 ? (
-                  <div className="px-5 pb-3 pt-5">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <div className="text-[30px] font-semibold leading-none tracking-tight tabular-nums">{followersNow ? fmtCompact(followersNow) : "—"}</div>
-                        <div className="mt-2 text-[13px] text-muted-foreground">
-                          {t("Abonnés cumulés")}{followerSeries.platforms.length > 1 ? ` · ${t("{n} réseaux", { n: followerSeries.platforms.length })}` : ""}
-                        </div>
-                      </div>
-                      <Delta value={followersDelta} suffix={t("vs relevé préc.")} />
-                    </div>
-                    <div className="mt-4">
-                      <Suspense fallback={<div className="h-[240px] animate-pulse rounded-xl bg-panel/60" />}>
-                        <DashArea points={totalPts} name={t("Abonnés")} format={(n) => fmtCompact(n)} height={240} />
-                      </Suspense>
-                    </div>
-                  </div>
-                  ) : mySuivi === null && suiviErr ? (
-                    // creator-history en échec : une ligne discrète + Réessayer (sinon « Chargement… » à vie).
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-[12px] text-muted-foreground">
-                      <span>{t("Ton évolution n'a pas pu être récupérée.")}</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSuiviErr(false);
-                          setSuiviRetry((n) => n + 1);
-                        }}
-                        className="font-medium text-primary transition-opacity hover:opacity-80"
-                      >
-                        {t("Réessayer")}
-                      </button>
-                    </div>
-                  ) : null}
-                  <div className={cn("grid flex-1 grid-cols-1 divide-y divide-border md:grid-cols-2 md:divide-x md:divide-y-0", (totalPts.length >= 2 || (mySuivi === null && suiviErr)) && "border-t border-border")}>
-                    <div className="px-5 py-5">
-                      <DashSectionTitle icon={Sparkles}>{t("À retenir")}</DashSectionTitle>
-                      <p className="line-clamp-4 text-[19px] leading-snug text-muted-foreground md:text-[21px]">{insight}</p>
-                    </div>
-                    <div className="flex flex-col px-5 py-5">
-                      <DashSectionTitle icon={BarChart3}>{t("Mes stats du mois")}</DashSectionTitle>
-                      <p className="text-[13px] leading-relaxed text-muted-foreground">
-                        {t("Envoie les captures de tes 30 derniers jours en début de mois\u00A0: c'est ce qui prouve ton audience aux marques.")}
-                      </p>
-                      <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
-                        <button type="button" onClick={() => setStatsModalOpen(true)} className="rounded-full bg-primary px-3.5 py-2 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
-                          {t("Envoyer mes stats")}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </DashPanel>
-
-                {/* Colonne de synthèse : rendez-vous, dernière facture, media kit */}
-                <DashPanel className="flex flex-col xl:col-span-4">
-                  <div className="px-5 py-5">
-                    <DashSectionTitle icon={CalendarDays}>{t("Prochains rendez-vous")}</DashSectionTitle>
-                    {upcoming.length === 0 ? (
-                      <div className="text-[12px] text-faint">{t("Aucun rendez-vous à venir.")}</div>
-                    ) : (
-                      <div className="flex flex-col gap-2">
-                        {/* Un rendez-vous ouvre sa fiche dans le Planning, placé sur son mois ou sa semaine. */}
-                        {upcoming.map((e) => (
-                          <button
-                            key={e.id}
-                            type="button"
-                            onClick={() => openRdv(e.id)}
-                            className="flex w-full items-center gap-3 rounded-xl bg-panel px-3 py-2.5 text-left transition-colors hover:bg-rowhover max-md:min-h-11"
-                          >
-                            <span className="shrink-0 text-[11px] font-medium tabular-nums text-muted-foreground">
-                              {evIso(e).slice(8, 10)}/{evIso(e).slice(5, 7)}
-                              {e.time && e.time !== "—" ? ` · ${e.time}` : ""}
-                            </span>
-                            <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{e.title}</span>
-                            <ChevronRight className="h-4 w-4 shrink-0 text-faint md:hidden" />
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <div className="border-t border-border px-5 py-5">
-                    <div className="mb-3 text-[13px] text-muted-foreground">{t("Dernière facture")}</div>
-                    {lastInv ? (
-                      <dl className="flex flex-col gap-2.5 text-[13px]">
-                        <div className="flex items-center justify-between gap-3">
-                          <dt className="text-muted-foreground">{t("Marque")}</dt>
-                          <dd className="truncate font-medium text-foreground">{lastFact?.brand || "—"}</dd>
-                        </div>
-                        {lastFact?.part != null && (
-                          <div className="flex items-center justify-between gap-3">
-                            <dt className="text-muted-foreground">{t("Ta part")}</dt>
-                            <dd className="font-medium tabular-nums text-foreground">{formatEuro(lastFact.part)}</dd>
-                          </div>
-                        )}
-                        <div className="flex items-center justify-between gap-3">
-                          <dt className="text-muted-foreground">{t("Statut")}</dt>
-                          <dd>
-                            <StatusPill tone={invoiceTone(lastInv).tone} size="xs">{t(invoiceTone(lastInv).label)}</StatusPill>
-                          </dd>
-                        </div>
-                      </dl>
-                    ) : (
-                      <div className="text-[12px] text-faint">{t("Aucune facture pour le moment.")}</div>
-                    )}
-                    <div className="mt-4">
-                      <DashWideLink label={t("Voir mes gains")} onClick={() => setTab("gains")} />
-                    </div>
-                  </div>
-                  <div className="border-t border-border px-5 py-5">
-                    <div className="text-[13px] text-muted-foreground">{t("Mon media kit")}</div>
-                    <div className="mt-1 text-[12px] text-faint">
-                      {mkUnpublished ? t("Ton media kit n'est pas encore publié.") : mkLive === true ? t("Ta page publique, à partager aux marques.") : mkLive === null ? t("Vérification de ta page…") : t("En préparation avec ton agence.")}
-                    </div>
-                    {mkLive === true && mkUrl && (
-                      <div className="mt-3 flex items-center gap-2">
-                        <a
-                          href={lienInterne(mkUrl)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-muted px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover md:h-9"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{t("Voir mon media kit")}</span>
-                        </a>
-                        {canShare && (
-                          <button
-                            type="button"
-                            onClick={() => shareMediakit(mkUrl)}
-                            className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-muted px-3.5 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover md:h-9"
-                          >
-                            <Share className="h-3.5 w-3.5" /> {t("Partager")}
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            navigator.clipboard?.writeText(mkUrl);
-                            toast(t("Lien copié ✓"));
-                          }}
-                          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground md:h-9 md:w-9"
-                          title={t("Copier le lien")}
-                          aria-label={t("Copier le lien")}
-                        >
-                          <Copy className="h-4 w-4" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </DashPanel>
-              </div>
-
-
-              {/* Tâches, briefs et le globe (touche déco). Téléphone : « Mes tâches » et « Mes
-                  briefs » sont cachés, ils répétaient la To-do et « Mes missions » plus haut (plus
-                  complètes) ; le globe reste. L'ordinateur ne change pas. */}
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                <DashPanel className="max-md:hidden">
-                  <div className="px-5 py-5">
-                    <DashSectionTitle
-                      icon={ListChecks}
-                      right={openTodos.length > 0 ? <button type="button" onClick={() => setTab("todo")} className="-my-3 px-1 py-3 text-[13px] text-muted-foreground transition-colors hover:text-foreground">{t("Voir tout")}</button> : undefined}
-                    >
-                      {t("Mes tâches")}
-                    </DashSectionTitle>
-                    {openTodos.length === 0 ? (
-                      <div className="text-[12px] text-faint">{t("Rien à faire pour le moment.")}</div>
-                    ) : (
-                      // Une ligne ouvre sa tâche (même chemin que « Ta prochaine étape »).
-                      openTodos.slice(0, 5).map((td) => (
-                        <button
-                          key={td.id}
-                          type="button"
-                          onClick={() => {
-                            setTab("todo");
-                            setTaskView(td);
-                          }}
-                          className="flex w-full items-center gap-2.5 border-b border-border py-2 text-left transition-colors last:border-0 hover:text-primary"
-                        >
-                          <span className="h-4 w-4 shrink-0 rounded-[5px] border border-faint" />
-                          <span className="min-w-0 flex-1 truncate text-[13px]">{td.text}</span>
-                        </button>
-                      ))
-                    )}
-                  </div>
-                </DashPanel>
-                <DashPanel className="max-md:hidden">
-                  <div className="px-5 py-5">
-                    <DashSectionTitle
-                      icon={FileText}
-                      right={briefs.length > 0 ? <button type="button" onClick={() => setTab("missions")} className="-my-3 px-1 py-3 text-[13px] text-muted-foreground transition-colors hover:text-foreground">{t("Voir tout")}</button> : undefined}
-                    >
-                      {t("Mes briefs")}
-                    </DashSectionTitle>
-                    {briefs.length === 0 ? (
-                      <div className="text-[12px] text-faint">{t("Aucun brief pour le moment.")}</div>
-                    ) : (
-                      // Une ligne ouvre la fiche de sa collab (sinon la liste des Collabs).
-                      briefs.slice(0, 5).map((b) => (
-                        <button
-                          key={b.id}
-                          type="button"
-                          onClick={() => {
-                            const m = missions.find((x) => x.brief?.id === b.id);
-                            if (m) goMission(m);
-                            else setTab("missions");
-                          }}
-                          className="flex w-full items-center gap-3 border-b border-border py-2.5 text-left transition-colors last:border-0 hover:text-primary"
-                        >
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-[13px] font-medium">{b.brand}</span>
-                            <span className="block truncate text-[11px] text-muted-foreground">{b.deliverables || t("Livrables à préciser")}</span>
-                          </span>
-                          <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{frDate(b.due)}</span>
-                        </button>
-                      ))
-                    )}
-                  </div>
-                </DashPanel>
-                <DashPanel className="md:col-span-2 xl:col-span-1">
-                  <div className="px-5 py-5">
-                    <DashSectionTitle icon={Globe2}>{t("Le monde de TTP")}</DashSectionTitle>
-                    <div className="mx-auto w-full max-w-[240px]">
-                      <Suspense fallback={<div className="mx-auto aspect-square w-full max-w-[240px] animate-pulse rounded-full bg-panel/50" />}>
-                        <GlobeStickers dark={dark} />
-                      </Suspense>
-                    </div>
-                    <div className="mt-1 text-center text-[11px] text-faint">{t("Glisse pour le faire tourner")}</div>
-                  </div>
-                </DashPanel>
-              </div>
-
-
+          {tab === "accueil" && !accueilPret && (
+            <div role="status" aria-label={t("Chargement de ton accueil")} className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <SkeletonCard action className="min-h-[200px]" />
+              <SkeletonCard />
             </div>
-            );
-          })()}
+          )}
+          {/* Accueil (docs/PARCOURS.md, lot 2) : la prochaine étape, la suite, ses collabs, ses gains. */}
+          {tab === "accueil" && accueilPret && (
+            <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[1.25fr_1fr]">
+              <div className="flex min-w-0 flex-col gap-7">
+                {aFaire[0] && <ProchaineEtape {...carteAFaire(aFaire[0])} />}
+                {aFaire.length > 1 && (
+                  <ListeAccueil titre={t("Ensuite")} onToutVoir={aFaire.length > 5 ? () => setTab("aujourdhui") : undefined}>
+                    {aFaire.slice(1, 5).map((x) => <LigneAccueil key={x.id} {...ligneAFaire(x)} />)}
+                  </ListeAccueil>
+                )}
+                {/* Après la liste (avant : en haut, elles repoussaient la prochaine étape hors de l'écran).
+                    Notifications pas actives sur cet appareil ; sinon Instagram jamais connecté. */}
+                {notifEtape ? (
+                  <NotifIncitationCarte etape={notifEtape} mails={mailsOn} busy={push.busy} onEnable={() => void activerNotifs()} onLater={notifPlusTardClic} />
+                ) : igIncitation ? (
+                  <IgIncitationCarte busy={igBusy} onConnect={() => void connectIg()} onLater={igPlusTardClic} />
+                ) : null}
+                {/* Avis du trimestre (lot 6) : une note de 1 à 5 sur l'agence, une fois par trimestre. */}
+                {objectifsOn && !preview && avisAFaire(objectifs, moisToday) && (
+                  <div className="rounded-[22px] bg-surface p-5">
+                    <div className="text-[16px] font-semibold text-foreground">{t("Comment ça se passe avec ton agence ?")}</div>
+                    <p className="mt-1 text-[14px] text-muted-foreground">{t("Une note de 1 à 5, une fois par trimestre. Marc la lit lui-même.")}</p>
+                    <div className="mt-3 flex gap-2" role="group" aria-label={t("Ta note")}>
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <button key={n} type="button" aria-pressed={avisNote === n} onClick={() => setAvisNote(n)} className={cn("h-11 w-11 rounded-full text-[16px] font-semibold transition-colors", avisNote >= n ? "bg-primary text-primary-foreground" : "bg-field text-muted-foreground")}>
+                          {n}
+                        </button>
+                      ))}
+                    </div>
+                    {avisNote > 0 && (
+                      <div className="mt-3 flex flex-col gap-2">
+                        <textarea value={avisTexte} onChange={(e) => setAvisTexte(e.target.value)} rows={2} placeholder={t("Ce qui va, ce qui pourrait aller mieux (facultatif)")} className="rounded-xl border border-border bg-field px-3 py-2 text-[15px] text-foreground" />
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const at = new Date().toISOString();
+                            if (await saveObjectifs({ ...objectifs, avis: { ...(objectifs.avis ?? {}), [trimestre(moisToday)]: { note: avisNote, ...(avisTexte.trim() ? { commentaire: avisTexte.trim() } : {}), at } } })) {
+                              toast(t("Merci pour ton avis ✓"));
+                              setAvisNote(0);
+                              setAvisTexte("");
+                            }
+                          }}
+                          className="h-11 self-start rounded-full bg-foreground px-5 text-[15px] font-semibold text-background"
+                        >
+                          {t("Envoyer")}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {/* Du vendredi au dimanche : ce que l'agence a fait pour lui (fonction carte-vendredi). */}
+                <CarteVendredi creator={name} />
+              </div>
+              <div className="flex min-w-0 flex-col gap-7">
+                {collabsEnCours.length > 0 && (
+                  <ListeAccueil titre={t("Tes collabs")} onToutVoir={() => setTab("missions")}>
+                    {collabsEnCours.slice(0, 5).map((m) => {
+                      const part = partVisible && m.collab ? partDeCollab(m.collab, [...invoices, ...(money?.invoices ?? [])], rate) : null;
+                      const rendre = m.due && !contenuDejaEnvoye(docs, { brand: m.brand, collabId: m.collab?.id ?? null }, new Date()) ? m.due : "";
+                      // Contenu pas encore rendu : sa date, sans « Contenu envoyé » à côté.
+                      const etat = !rendre || creatorStage(m) < 1 ? missionLine(m) : "";
+                      return (
+                        <LigneAccueil
+                          key={m.id}
+                          titre={m.brand}
+                          detail={[etat, rendre ? t("à rendre le {date}", { date: shortDay(rendre) }) : ""].filter(Boolean).join(" · ").replace(/^./, (c) => c.toUpperCase())}
+                          late={!!rendre && rendre < todayIso}
+                          montant={part ? montantDevise(part.montant, part.devise) : undefined}
+                          note={t("ta part")}
+                          onClick={() => goMission(m)}
+                        />
+                      );
+                    })}
+                  </ListeAccueil>
+                )}
+                <ListeAccueil titre={t("Tes gains")} onToutVoir={() => setTab("gains")}>
+                  <div className="px-4 pb-4 pt-4 md:px-5">
+                    <div className="text-[13px] text-muted-foreground">{t("Tu vas toucher")}</div>
+                    <div className="mt-1 truncate text-[42px] font-extralight leading-[1.1] tracking-[-0.04em] tabular-nums text-foreground">{formatEuro(net.coming)}</div>
+                  </div>
+                  {(owed ?? []).filter((l) => l.status !== "verse").slice(0, 3).map((l) => {
+                    const phrase = owedPhrase(l, (iso) => fmtDay(iso, locale));
+                    return <LigneAccueil key={l.key} titre={brandOnly(l.brand) || t("Versement")} detail={t(phrase.key, phrase.vars)} montant={formatEuro(l.amount)} onClick={() => setTab("gains")} />;
+                  })}
+                  <LigneAccueil titre={t("Déjà versé")} detail={net.last ? lastPayoutText(net.last) : t("Pas encore de versement.")} montant={formatEuro(net.paid)} onClick={() => setTab("gains")} />
+                </ListeAccueil>
+              </div>
+            </div>
+          )}
 
           {isStatsTab(tab) && (
             <Tabs
@@ -5091,12 +4647,12 @@ export function CreatorSpace({
                   {g.id === "chiffres" && <IosRow icon={BarChart3} label={t("Envoyer mes stats")} onClick={() => setStatsModalOpen(true)} />}
                 </IosGroup>
               ))}
-              {/* Favoris (menu de l'ordinateur et Accueil) : les étoiles n'apparaissent qu'en modification */}
+              {/* Favoris (menu de l'ordinateur) : les étoiles n'apparaissent qu'en modification */}
               <div className="-mt-3 flex flex-col px-4">
                 <button type="button" onClick={() => setFavEdit((v) => !v)} className="flex min-h-11 items-center self-start text-[15px] font-medium text-primary">
                   {favEdit ? t("Terminé") : t("Modifier les favoris")}
                 </button>
-                {favEdit && <p className="text-[13px] leading-snug text-muted-foreground">{t("Tes favoris s'affichent sur l'Accueil.")}</p>}
+                {favEdit && <p className="text-[13px] leading-snug text-muted-foreground">{t("Tes favoris s'affichent en haut du menu, sur ordinateur.")}</p>}
               </div>
 
               {/* Recommander un créateur (lot 6) : une tâche pour l'agence, prévenue tout de suite. */}

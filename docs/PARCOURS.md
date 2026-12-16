@@ -17,12 +17,13 @@ Chaque lot : une PR, des captures téléphone et ordinateur, puis le « oui » d
 | Lot | Ce qui change | État |
 |---|---|---|
 | 1. Aujourd'hui | Marques à relancer en premier, « Du contact au paiement », signé du mois face à la cible | Fait, PR du 16 décembre 2026 |
-| 2. Accueil créateur | La prochaine étape en bordeaux, ses collabs, ses gains ; To-do une seule fois | À faire |
+| 2. Accueil créateur | La prochaine étape en bordeaux, ses collabs, ses gains ; To-do une seule fois | Fait, PR du 16 décembre 2026 |
 | 3. Arrivée d'un créateur | Une liste de départ : informations, Instagram, notifications, media kit, puis « Ta première collab » | À faire |
 | 4. Collabs | Le gros bouton fait l'action (créer la facture, envoyer le brief) au lieu de cocher l'étape ; la liste remonte sur téléphone | À faire |
 | 5. Fiche marque | Toute l'histoire d'une marque sur une page (contact, mails, devis, contrats, collabs, factures) | À faire |
 
-À décider avec Marc au lot 2 : montrer ou non le montant d'une collab au créateur avant la facture.
+Décidé par Marc le 16 décembre 2026 : le créateur voit **sa part** (commission déduite) d'une collab
+signée, avant la facture. Jamais le cachet brut, jamais pendant une négociation.
 
 ## Lot 1 : comment ça marche
 
@@ -40,3 +41,23 @@ Chaque lot : une PR, des captures téléphone et ordinateur, puis le « oui » d
 
 Captures avant et après (noms et montants inventés) : [téléphone](captures/parcours-lot1-telephone.png),
 [ordinateur](captures/parcours-lot1-ordinateur.png).
+
+## Lot 2 : comment ça marche
+
+- Règles : `src/lib/creatorAccueil.ts` (pur, testé). Écran : `src/components/creator-accueil.tsx`,
+  branché dans `src/views/CreatorSpace.tsx`. Français et anglais.
+- Une seule liste : la prochaine étape (`creatorNextStep.ts`, ordre inchangé), puis ce qui attend
+  (messages de marques, mot de l'agence, brief à lire), puis la suite. Rien n'est répété.
+- « Envoyer mon contenu » ouvre le choix du fichier si le brief est lu ; sinon le bouton ouvre le
+  brief. Le titre de la carte ouvre toujours le détail.
+- « Ta part » : cachet moins la commission de sa fiche, de l'étape 2 jusqu'à la facture ; ensuite le
+  montant est dans « Tes gains ». Rien pour un gifting, une affiliation (même avec un fixe) ou un
+  cachet illisible. Dans l'aperçu de l'agence, seuls les fondateurs la voient.
+- Aucun droit changé : la règle de lecture des collabs donnait déjà au créateur ses propres lignes,
+  cachet compris.
+- Retirés de l'accueil : favoris (restent en haut du menu, sur ordinateur), chiffres clés, courbe
+  d'abonnés, « À retenir », rendez-vous au-delà de 7 jours, dernière facture, media kit, « Mes
+  tâches », « Mes briefs » et le globe. Les cartes Notifications et Instagram passent sous la liste.
+
+Captures avant et après (noms et montants inventés) : [téléphone](captures/parcours-lot2-telephone.png),
+[ordinateur](captures/parcours-lot2-ordinateur.png).

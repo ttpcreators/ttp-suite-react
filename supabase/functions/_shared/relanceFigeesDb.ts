@@ -23,7 +23,8 @@ const COLS_COLLAB = "id, brand, creator, step, status, created_at";
 /** Colonne pas encore créée en prod (ici `pour_createur`) : on recommence sans elle. */
 const colonneAbsente = (e: DbError) => !!e && (e.code === "42703" || e.code === "PGRST204" || /pour_createur/.test(e.message ?? ""));
 
-export async function relancerFigees(sb: Sb, aujourdhui: string, now = new Date()): Promise<BilanRelance> {
+/** `dejaSuivies` : collabs qui ont déjà une tâche « Contenu attendu » ouverte (_shared/livraisonsDb.ts). */
+export async function relancerFigees(sb: Sb, aujourdhui: string, now = new Date(), dejaSuivies: ReadonlySet<string> = new Set()): Promise<BilanRelance> {
   const bilan: BilanRelance = { creees: 0, fermees: 0, erreurs: 0 };
   try {
     // 1) Collabs suivies (active ou gagnée, avant la publication) et tâches de relance.
@@ -63,7 +64,7 @@ export async function relancerFigees(sb: Sb, aujourdhui: string, now = new Date(
     }
 
     // 5) Missions figées sans tâche ouverte (ni cochée depuis moins de 7 jours) : une tâche chacune.
-    const aCreer = relancesACreer(missionsFigees(collabs, steps, aujourdhui), relances, now);
+    const aCreer = relancesACreer(missionsFigees(collabs, steps, aujourdhui).filter((m) => !dejaSuivies.has(m.collab.id)), relances, now);
     if (aCreer.length) {
       const lignes = aCreer.map((m) => ligneRelance(m, now));
       let { error } = await sb.from("todos").insert(lignes);

@@ -8,6 +8,7 @@
  */
 import { titleCase } from "./utils";
 import { TAG_RELANCE } from "../../supabase/functions/_shared/controleCreateurs.ts";
+import { TAG_LIVRAISON } from "../../supabase/functions/_shared/livraisons.ts";
 
 export type TodoCreatorsRow = { creator?: string | null; creators?: readonly (string | null)[] | null };
 
@@ -121,9 +122,10 @@ export const isClaudeTag = (tag: string | null | undefined): boolean => /^\s*cla
 /**
  * Étiquette qui sert de marqueur et ne doit pas changer avec « Pour qui » : « Claude · … »
  * (Alfred, règles du 24/11) et RELANCE (tâche de relance d'une mission figée, repérée par
- * cette étiquette et sa collab : _shared/relanceFigees.ts).
+ * cette étiquette et sa collab : _shared/relanceFigees.ts) et LIVRAISON (contenu attendu,
+ * _shared/livraisons.ts).
  */
-export const tagGarde = (tag: string | null | undefined): boolean => isClaudeTag(tag) || tag === TAG_RELANCE;
+export const tagGarde = (tag: string | null | undefined): boolean => isClaudeTag(tag) || tag === TAG_RELANCE || tag === TAG_LIVRAISON;
 
 /**
  * Champs à écrire pour une liste de créateurs : `creator` = le premier (ou null, tâche

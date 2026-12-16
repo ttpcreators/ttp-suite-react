@@ -5,11 +5,14 @@ import { conceptState } from "./briefConcept";
 import { hasStats, statsDueDay } from "./collabPosts";
 import { toISODate } from "./dates";
 import { daysBetween } from "./aujourdhui";
+import { CONTENU_JOURS, contenuDejaEnvoye } from "./contenuEnvoye";
 import {
   aDesStats,
   apparierBriefs,
   briefsOuverts,
   cleBrief,
+  contenuDepose,
+  CONTENU_JOURS as CONTENU_JOURS_SERVEUR,
   dateIso,
   ecartJours,
   ETAPE_BRIEF_MAX,
@@ -74,6 +77,16 @@ describe("rappels du matin : mêmes règles que l'espace créateur", () => {
     for (const at of ["2026-11-11T12:00:00Z", "2026-03-25T12:00:00Z", ""]) expect(jourStatsPost(at)).toBe(statsDueDay(at));
     const vide = { views: null, likes: null, comments: null, shares: null, saves: null };
     for (const p of [vide, { ...vide, likes: 0 }, { ...vide, saves: 12 }]) expect(aDesStats({ id: "p", collab_id: "c", created_at: null, ...p })).toBe(hasStats(p));
+  });
+
+  it("contenu déjà déposé", () => {
+    expect(CONTENU_JOURS_SERVEUR).toBe(CONTENU_JOURS);
+    const now = new Date("2026-12-10T10:00:00Z");
+    const d = { type: "contenu", name: "Contenu L'Épi d'Or · 1 déc.", path: "creator-uploads/u1/a.mp4", created_at: "2026-12-01T09:00:00Z", collab_id: null as string | null };
+    const cas = [d, { ...d, collab_id: "c1" }, { ...d, collab_id: "c2" }, { ...d, name: "Content Beta · Dec 1" }, { ...d, name: "video.mp4" }, { ...d, path: "agence/a.mp4" }, { ...d, created_at: "2026-11-01T09:00:00Z" }, { ...d, created_at: "" }, { ...d, type: "stats" }];
+    for (const doc of cas) for (const brand of ["L'Épi d'Or", "l'epi d'or", "Beta", "Or", "Bet", "", "A"]) for (const collabId of ["c1", null]) {
+      expect(contenuDepose([doc], { brand, collabId }, now.getTime())).toBe(contenuDejaEnvoye([doc], { brand, collabId }, now));
+    }
   });
 
   it("captures des stats du mois", () => {
