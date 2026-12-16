@@ -9,6 +9,7 @@
 | [`RACCOURCIS-SIRI.md`](RACCOURCIS-SIRI.md) | Les raccourcis iPhone de Marc : liens directs vers les pages, « Dis Siri, Alfred » (fonction `alfred-raccourci`), phrases toutes faites |
 | [`STYLE-B.md`](STYLE-B.md) | Refonte visuelle « style B » (décembre 2026) : règles, briques partagées (`src/components/ui/big-stat.tsx`), pages faites et restantes |
 | [`PARCOURS.md`](PARCOURS.md) | Parcours agence et créateur (décembre 2026) : la direction validée par Marc, les 5 lots, ce qui est fait et ce qui reste |
+| [`automatisations.md`](automatisations.md) | Automatiser l'agence (décembre 2026) : la règle des messages, ce qui existe, ce qui manque, les lots |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Architecture, flux de données, sécurité |
 | [`PASSATION.md`](PASSATION.md) | Reprendre le projet de zéro : produits, base, pièges (socle de juillet 2026 ; pour les accès, le déploiement et le travail à deux, suivre `CLAUDE.md`) |
 | [`mails-contrat-v2.md`](mails-contrat-v2.md) | Contrat entre l'app et les fonctions Gmail |
