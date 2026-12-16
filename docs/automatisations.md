@@ -1,0 +1,48 @@
+# Automatiser l'agence : où on en est
+
+Demandes de Marc du 16 décembre 2026. Un lot = une PR, avec ses tests et son « oui ».
+Légende : ✅ en ligne · 🟡 prêt, en attente d'un « oui » · ⏳ à faire · ⏸️ mis de côté par Marc.
+
+## La règle des messages (proposée le 16 décembre 2026, pas encore validée)
+
+| Message | À qui | Canal | Sans clic ? |
+|---|---|---|---|
+| Contenu à rendre : J-3 (nouveau), J-1 et J (en ligne depuis le 30 novembre) | Créateur | Notification de l'app | Oui |
+| « Rien reçu », le matin du jour J (nouveau) | Agence | Résumé de 8 h et tâche interne | Oui |
+| Rappel à un créateur sans notifications | Créateur | WhatsApp, texte préparé par Alfred | Non |
+| Prix, devis, contrat, facture, message à une marque | Marque | Mail | Jamais |
+
+- Au plus un rappel par créateur et par jour. Il peut les couper dans ses réglages.
+- Dès que le contenu est déposé dans l'app, les rappels s'arrêtent.
+- Les modèles validés une fois pour toutes (idée 19 de la feuille de route) restent à part : rien n'est
+  activé sans l'accord de Marc.
+
+## Les demandes
+
+| Demande | Ce qui existe | Ce qui manque | Lot | État |
+|---|---|---|---|---|
+| Rappels de livraison | Notification à J-1 et J (`_shared/rappelsCreateurs.ts`) ; tâche « Relancer » après 14 jours sans mouvement (`relanceFigees.ts`) ; textes WhatsApp à J-2 et J préparés par Alfred, d'après la date de publication | Rappel à J-3 ; arrêt quand le contenu est déposé (aujourd'hui le rappel part quand même) ; alerte à l'agence si rien n'est arrivé ; pas de WhatsApp en double avec la notification | 1 | ⏳ |
+| Calendrier des temps forts | `TEMPS_FORTS` (`_shared/strategie.ts`), lu par Alfred ; fiche `marques.md` ; prospection du lundi ; « À anticiper » dans l'app | Une seule liste : les deux se contredisent, et celle du code n'a ni Noël, ni Black Friday, ni marathon ; fenêtres calculées à 6 à 8 semaines ; propositions prêtes par créateur | 2 | ⏳ |
+| Contrôle avant l'envoi à la marque | Relecture par Alfred d'un contenu reçu sur WhatsApp (`talents.md`) ; mention vérifiée après publication (`_shared/conformite.ts`) ; check-list loi influence cochée à la main (`src/lib/conformite.ts`) ; mentions obligatoires dans le résumé du brief | Contrôle de la légende avant l'envoi, dans l'app, face au brief : mention, @, code promo, consignes. La mention dans la vidéo se vérifie à l'œil ou par Alfred | 3 | ⏳ |
+| Du « oui » au lancement | « Créer la collab » préremplie depuis un devis accepté (`quotes.ts`) ; facture d'acompte ; brouillons de contrat et de brief par Alfred ; une tâche à chaque étape franchie | Un seul geste qui prépare collab, contrat, brief, dates et tâches, montré avant d'être créé ; aucun doublon si un morceau existe déjà ; rien de visible par le créateur avant l'accord | 4 | ⏳ |
+| De la publication au paiement | Posts repérés par `ig-sync`, `tt-sync`, `yt-sync` ; étape avancée quand le créateur donne son lien ; stats à 7 jours ; bilan prérempli (`campaignRecap.ts`) ; facture préparée par Alfred sur un « oui » | Un post repéré devient la preuve sans ressaisie ; bilan en brouillon à J+7 | 5a | ⏳ |
+| | | Facture en brouillon : après la fusion de la PR 513 (numéro à l'émission) | 5b | ⏳ |
+| Du mail au devis | Mail reçu : tâche créée (`gmail-poll/tasks.ts`) et Alfred réveillé ; score de la demande, exclusivité (`verifier_exclusivite`), prix conseillé, brouillon de réponse, `preparer_devis` | Un dossier unique à valider : créateur proposé, exclusivité, dates, devis et réponse ensemble ; vérification des dates du créateur faite à chaque fois | 6 | ⏳ |
+| Les bons moments | Veille web du lundi (lancements), veille des pubs du mardi, calendrier de chaque marque, anniversaire de signature | Ouvertures de boutique et courses à venir ; une source et une date vérifiées pour chaque piste ; le message du créateur qui correspond | 7 | ⏳ |
+
+La banque viendra avec la compta (`compta-lots.md`).
+
+## Pourquoi cet ordre
+
+- Lot 1 d'abord : presque tout existe, et il corrige un rappel inutile.
+- Le calendrier passe en deuxième : petit lot, et la fenêtre de la Saint-Valentin (6 à 8 semaines
+  avant) va du 20 décembre au 3 janvier, alors que la liste du code l'arrête le 15 décembre.
+- La facture attend la PR 513. Les lots 6 et 7 touchent les consignes d'Alfred : voir avec sa session.
+
+## À savoir avant de coder
+
+- Lots 1, 4, 5 et 6 : un déploiement de fonction, peut-être du SQL. Chacun a son propre « oui ».
+- Lot 3 : relire la loi du 9 juin 2023, ses modifications et le décret sur le contrat écrit dans les
+  sources officielles avant d'écrire une règle.
+- Les écrans du créateur, Collabs et la fiche marque appartiennent au chantier
+  [`PARCOURS.md`](PARCOURS.md) : ici, on fait la logique et on s'accorde avant de toucher à un écran.
