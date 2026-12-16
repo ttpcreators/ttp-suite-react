@@ -24,10 +24,12 @@ export function ProchaineEtape({ quand, titre, detail, bouton, busy, onAction, o
   quand: string | null;
   titre: string;
   detail: ReactNode;
-  bouton: string;
+  /** Sans bouton : aperçu de l'agence, l'action n'appartient qu'au créateur. */
+  bouton?: string;
   busy?: boolean;
-  onAction: () => void;
-  onOpen: () => void;
+  onAction?: () => void;
+  /** Absent : le titre n'ouvre rien de plus que le bouton. */
+  onOpen?: () => void;
 }) {
   const t = useT();
   return (
@@ -36,29 +38,30 @@ export function ProchaineEtape({ quand, titre, detail, bouton, busy, onAction, o
         <span>{t("Ta prochaine étape")}</span>
         {quand && <span className="shrink-0 tabular-nums">{quand}</span>}
       </div>
-      <button type="button" onClick={onOpen} className="mt-3 block w-full text-left">
+      <button type="button" onClick={onOpen ?? onAction} disabled={!onOpen && !onAction} className="mt-3 block w-full text-left">
         <h2 className="text-[24px] font-semibold leading-tight tracking-[-0.02em] [overflow-wrap:anywhere] md:text-[28px]">{titre}</h2>
         <span className="mt-1.5 line-clamp-3 text-[14px] leading-snug text-white/80 [overflow-wrap:anywhere]">{detail}</span>
       </button>
-      <button
+      {bouton && <button
         type="button"
         onClick={onAction}
         disabled={busy}
         className="mt-5 h-11 w-full truncate rounded-full bg-white px-6 text-[14px] font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-60 md:w-auto"
       >
         {bouton}
-      </button>
+      </button>}
     </section>
   );
 }
 
-/** Un titre gris, « Tout voir » à droite, et une carte blanche de lignes. */
-export function ListeAccueil({ titre, onToutVoir, children }: { titre: string; onToutVoir?: () => void; children: ReactNode }) {
+/** Un titre gris, « Tout voir » (ou une note) à droite, et une carte blanche de lignes. */
+export function ListeAccueil({ titre, note, onToutVoir, children }: { titre: string; note?: string; onToutVoir?: () => void; children: ReactNode }) {
   const t = useT();
   return (
     <section aria-label={titre} className="min-w-0">
       <div className="flex items-baseline justify-between gap-3 px-1 pb-2">
         <h2 className="text-[14px] font-semibold text-muted-foreground">{titre}</h2>
+        {note && <span className="text-[14px] tabular-nums text-muted-foreground">{note}</span>}
         {onToutVoir && (
           <button type="button" onClick={onToutVoir} aria-label={`${t("Tout voir")} : ${titre}`} className="-my-3 py-3 text-[14px] text-muted-foreground transition-colors hover:text-foreground">
             {t("Tout voir")}
