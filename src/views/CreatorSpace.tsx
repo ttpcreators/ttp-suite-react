@@ -58,7 +58,7 @@ import { SuiviPanel, type SuiviEntry } from "@/views/EngagementSuivi";
 import { CreatorRoadmap } from "@/views/CreatorTracking";
 import { CreatorGuide } from "@/views/CreatorGuide";
 import { MonthlyReport } from "@/components/MonthlyReport";
-import { siteSlugs, type MkRow } from "@/lib/mediakitSlug";
+import { lienInterne, siteSlugs, type MkRow } from "@/lib/mediakitSlug";
 import { LangProvider, langOf, loadLang, localeOf, rememberLang, translate, useLangReady, useLocale, type Lang, type Vars } from "@/lib/i18n";
 import { ScaledPreview } from "@/components/ui/scaled-preview";
 import { WelcomeModal } from "@/components/ui/welcome-modal";
@@ -3698,7 +3698,7 @@ export function CreatorSpace({
                     {mkLive === true && mkUrl && (
                       <div className="mt-3 flex items-center gap-2">
                         <a
-                          href={mkUrl}
+                          href={lienInterne(mkUrl)}
                           target="_blank"
                           rel="noreferrer"
                           className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-muted px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover md:h-9"
@@ -4932,7 +4932,7 @@ export function CreatorSpace({
                     )}
                     {creator?.mediakit?.ugc?.enabled && (
                       <a
-                        href={`${mkUrl}ugc/`}
+                        href={lienInterne(`${mkUrl}ugc/`)}
                         target="_blank"
                         rel="noreferrer"
                         className="flex h-11 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground md:h-9"
@@ -4941,7 +4941,7 @@ export function CreatorSpace({
                       </a>
                     )}
                     <a
-                      href={mkUrl}
+                      href={lienInterne(mkUrl)}
                       target="_blank"
                       rel="noreferrer"
                       className="flex h-11 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90 md:h-9"

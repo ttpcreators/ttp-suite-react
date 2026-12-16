@@ -44,3 +44,10 @@ export function siteSlugFor(rows: MkRow[], name: string, editedSlug: string | nu
   if (!rows.some((r) => r.name === name)) return undefined;
   return siteSlugs(rows.map((r) => (r.name === name ? { ...r, mediakit: { ...(r.mediakit ?? {}), slug: (editedSlug ?? "").trim() || null } } : r))).get(name);
 }
+
+/**
+ * Lien vers une page de media kit ouvert DEPUIS l'app : `?interne=1` dit au site de ne pas
+ * compter cette visite (compteur anonyme). Le site retire ce repère de la barre d'adresse, pour
+ * que l'adresse copiée ensuite vers une marque reste la bonne. Jamais pour un lien à partager.
+ */
+export const lienInterne = (url: string) => `${url}?interne=1`;
