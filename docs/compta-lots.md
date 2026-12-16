@@ -7,7 +7,7 @@ franchise de TVA**. Comptable et logiciel : pas encore précisés. Règles et so
 
 | Lot | Contenu | État |
 |---|---|---|
-| 1. L'année en clair | Compta, onglet « L'année » : 12 mois, seuils, TVA à vérifier, à compléter, livre des recettes, dossier Excel pour le comptable | 🟡 PR ouverte, attend le « oui » de Marc (fusion, puis déploiement de `ttp-mcp`) |
+| 1. L'année en clair | Compta, onglet « L'année » : 12 mois, seuils, TVA à vérifier, à compléter, livre des recettes, dossier Excel pour le comptable | ✅ En ligne le 16 décembre 2026 (PR 509, `ttp-mcp` déployé) |
 | 2. Factures propres | Numéro donné à l'émission (reprendre la PR 314 sur le `main` du jour), avoirs, mentions complètes (« EI », SIREN du client, nature de l'opération), mode de règlement | ⏳ |
 | 3. Dépenses | Justificatif en photo, catégorie, registre des achats (demandé en franchise de TVA) ; le « reste » devient un vrai résultat | ⏳ |
 | 4. Clôture du mois | Liste à cocher, mois figé, calendrier des échéances (URSSAF, CFE, DAS2 si elle s'applique), déclaration à zéro | ⏳ |
