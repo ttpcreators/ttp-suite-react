@@ -21,7 +21,7 @@ describe("Alfred : messages Telegram", () => {
   it("met le résumé en forme légère et ignore un fichier vide", () => {
     expect(messagesFor("01-resume.txt", "Rien de neuf.\nAlfred")).toEqual([{ text: "Rien de neuf.\nAlfred", html: true, plain: "Rien de neuf.\nAlfred" }]);
     const [m] = messagesFor("01-resume.txt", "**Point du matin**\nURGENT : facture <Fitaya> & relance\n> citation\nOuvrir dans l'app : https://app.ttpcreators.pro/?open=mails");
-    expect(m.text).toBe("<b>Point du matin</b>\n\n<b>URGENT</b> : facture &lt;Fitaya&gt; &amp; relance\n<blockquote>citation</blockquote>");
+    expect(m.text).toBe("<b>Point du matin</b>\n\n🔴 <b>URGENT</b> : facture &lt;Fitaya&gt; &amp; relance\n<blockquote>citation</blockquote>");
     expect(m.boutons).toEqual([[{ text: "Ouvrir dans l'app", web_app: { url: "https://app.ttpcreators.pro/?open=mails" } }]]);
     expect(messagesFor("03-whatsapp.txt", "  \n")).toEqual([]);
   });
@@ -1203,3 +1203,31 @@ describe("Contexte sous un texte WhatsApp (14 décembre 2026)", () => {
   });
 });
 import { lireContexte } from "../telegram.mjs";
+
+describe("des messages aérés (demande de Marc, 17 décembre 2026)", () => {
+  it("saute une ligne entre deux affaires, met leur nom en gras et la suite à la ligne", () => {
+    expect(enHtml("**Ce qui avance**\nNova × Léa : le script 3 est validé. Ensuite : elle tourne jeudi.\nSeoni : budget reporté.")).toBe(
+      "<b>CE QUI AVANCE</b>\n<b>Nova × Léa</b> : le script 3 est validé.\n→ Ensuite : elle tourne jeudi.\n\n<b>Seoni</b> : budget reporté.",
+    );
+  });
+  it("laisse ensemble deux phrases courtes du même sujet et une liste courte", () => {
+    expect(enHtml("Glash a renvoyé le contrat signé.\nIl reste à le contresigner.")).toBe("Glash a renvoyé le contrat signé.\nIl reste à le contresigner.");
+    expect(enHtml("- 2 reels\n- 3 stories")).toBe("• 2 reels\n• 3 stories");
+  });
+  it("ne prend ni une heure, ni un lien, ni une citation pour une affaire", () => {
+    expect(enHtml("Rendez vous à 14:30 avec Julie.")).not.toContain("<b>");
+    expect(enHtml("https://exemple.fr : le lien")).not.toContain("<b>");
+    expect(enHtml("> Nova : on valide")).toBe("<blockquote>Nova : on valide</blockquote>");
+  });
+  it("ne touche pas au détail replié ni au message épinglé", () => {
+    expect(enHtml("Payée.\nDétail :\nNova : 800 €\nGlash : 600 €")).toContain("<blockquote expandable>Nova : 800 €\nGlash : 600 €</blockquote>");
+    expect(enHtml("**Aujourd'hui**\nNova : 14 h", { serre: true })).toBe("<b>Aujourd'hui</b>\nNova : 14 h");
+  });
+  it("garde la mise en forme et les boutons d'un message très long", () => {
+    const ms = messagesFor("01-resume.txt", `${Array.from({ length: 90 }, (_, i) => `Marque ${i} : une affaire qui avance bien cette semaine, sans rien à décider.`).join("\n")}\nBouton : Vu = vu`);
+    expect(ms.length).toBeGreaterThan(1);
+    expect(ms.every((m: { html?: boolean; text: string }) => m.html && m.text.replace(/<[^>]+>/g, "").length <= 4096)).toBe(true);
+    expect(ms.at(-1).boutons).toEqual([[{ text: "Vu", callback_data: "vu" }]]);
+    expect(ms[0].boutons).toBeUndefined();
+  });
+});

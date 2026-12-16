@@ -171,12 +171,86 @@ export function clavier(premiere, actions = []) {
 }
 
 /**
+ * L'air entre les sujets (demande de Marc, 17 décembre 2026 : « que ça saute une ligne si ça parle
+ * d'autre chose, sympa et agréable à l'œil »). Fait ici, pour chaque message, sans compter sur Alfred :
+ * une ligne vide entre deux affaires, le nom de l'affaire en gras, la suite sur sa propre ligne.
+ */
+const PUCE = /^\s*[-•]\s+/;
+/** Ce qui prolonge la ligne du dessus : la suite, une citation, une précision en italique, une phrase qui continue. */
+const PROLONGE = /^(→|«|\(|\*[^*]|Ensuite\b|Contre :|[a-zà-ÿ])/;
+const TITRE_SEUL = /^\*\*[^*]+\*\*\s*:?\s*$/;
+/** « Nova : … », « Nova × Léa : … » : l'affaire en tête de ligne, 34 caractères au plus, jamais une heure ni un lien. */
+const AFFAIRE = /^((?:[-•]\s+)?)([A-ZÀ-Ý0-9@][^:*«»\n.!?]{1,33}) : (?=\S)/;
+
+export function aerer(texte) {
+  const entree = [];
+  for (const l of String(texte ?? "").split("\n")) {
+    if (DETAIL.test(l) || /^>/.test(l)) {
+      entree.push(l);
+      continue;
+    }
+    // « … Ensuite : … » au milieu d'une ligne : la prochaine étape se voit d'un coup d'œil.
+    const [avant, suite] = l.split(/(?<=[.!?»])\s+(?=Ensuite : )/);
+    entree.push(avant);
+    if (suite) entree.push(`→ ${suite}`);
+  }
+  const out = [];
+  let replie = false;
+  for (const brut of entree) {
+    if (DETAIL.test(brut)) replie = true;
+    if (replie || /^>/.test(brut)) {
+      out.push(brut);
+      continue;
+    }
+    const l = brut.replace(/^Ensuite : /, "→ Ensuite : ").replace(AFFAIRE, (_, p, nom) => (RUBRIQUE.test(nom) ? `${p}${nom} : ` : `${p}**${nom}** : `)).replace(PUCE, "• ");
+    const prec = out.at(-1) ?? "";
+    if (prec.trim() && l.trim() && !PROLONGE.test(l) && !TITRE_SEUL.test(prec) && !/^>/.test(prec)) {
+      // Une autre affaire, la fin d'une liste ou un pavé : une ligne vide. Une liste courte, ou deux
+      // phrases courtes qui se suivent sur le même sujet, restent ensemble.
+      const puces = PUCE.test(prec) && PUCE.test(l);
+      const separer = puces
+        ? Math.max(prec.length, l.length) >= 60
+        : /^(•\s+)?\*\*/.test(l) || RUBRIQUE.test(l) || /^→/.test(prec) || PUCE.test(prec) !== PUCE.test(l) || Math.max(prec.length, l.length) >= 90;
+      if (separer) out.push("");
+    }
+    out.push(l);
+  }
+  return out.join("\n");
+}
+
+/**
+ * Un repère par rubrique, toujours le même. « sobre » : le point rouge d'une VIGILANCE ou d'un URGENT
+ * seulement (règle du 29 novembre 2026, pas d'emoji dans les titres) ; « tous » : une icône par rubrique.
+ */
+export const STYLE_REPERES = "sobre";
+export const REPERES = [
+  [/^(VIGILANCE|URGENT)\b/i, "🔴"],
+  [/^À toi\b/i, "👉"],
+  [/^(ARGENT|Les 5 qui rapportent)/i, "💰"],
+  [/^Ce qui avance\b/i, "📈"],
+  [/^(Fait sans toi|Fait seul)/i, "✅"],
+  [/^À VALIDER\b/i, "✍️"],
+  [/^Demain\b/i, "📅"],
+  [/^Pour info\b/i, "ℹ️"],
+  [/^(TECHNIQUE)\b/i, "🔧"],
+];
+const avecRepere = (l, reperes) => {
+  const t = /^(\*\*)?(.*)$/s.exec(l);
+  // Un titre : en gras, ou une rubrique en capitales. Une phrase qui commence par « Demain » n'en est pas un.
+  if (!t[1] && !RUBRIQUE.test(l)) return l;
+  // Le nom d'une rubrique seul sur sa ligne passe en capitales : il ne se confond pas avec une marque en gras.
+  const titre = TITRE_SEUL.test(l) && REPERES.some(([re]) => re.test(t[2])) ? l.toUpperCase() : l;
+  const r = (reperes === "tous" ? REPERES : REPERES.slice(0, 1)).find(([re]) => re.test(t[2]));
+  return r ? `${r[1]} ${titre}` : titre;
+};
+
+/**
  * Mise en forme légère d'Alfred → HTML de Telegram : **gras**, rubriques en gras, lignes « > » en
  * citation (repliable au delà de 6 lignes), [texte](lien), les longues adresses raccourcies, et une
  * ligne vide avant chaque rubrique ou titre pour que le message respire.
  */
-export function enHtml(text) {
-  const lignes = text.split("\n");
+export function enHtml(text, { serre = false, reperes = STYLE_REPERES } = {}) {
+  const lignes = (serre ? text : aerer(text)).split("\n");
   const out = [];
   let cite = [];
   const fermer = () => {
@@ -191,10 +265,11 @@ export function enHtml(text) {
       .replace(/(^|[\s(«])\*([^*\s][^*\n]*?)\*(?=$|[\s).,;:!?»])/g, "$1<i>$2</i>")
       .replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, t, u) => `<a href="${u.replace(/"/g, "%22")}">${t}</a>`)
       .replace(/(^|[\s(])(https?:\/\/[^\s<]{50,})/g, (_, a, u) => `${a}<a href="${u.replace(/"/g, "%22")}">lien</a>`)
-      .replace(RUBRIQUE, "<b>$1</b>");
+      .replace(/^((?:\S{1,3} )?)(.*)$/s, (tout, icone, reste) => (RUBRIQUE.test(reste) ? `${icone}${reste.replace(RUBRIQUE, "<b>$1</b>")}` : tout.replace(RUBRIQUE, "<b>$1</b>")));
   // « Détail : » seul sur sa ligne (demande de Marc, 17 novembre 2026) : tout ce qui suit part
   // dans un bloc replié, ouvert d'un toucher. La réponse reste au dessus, en une ou deux lignes.
   let detail = null;
+  let titreAvant = false;
   for (const l of lignes) {
     if (detail) {
       detail.push(enLigne(l.replace(/^>\s?/, "")));
@@ -211,9 +286,10 @@ export function enHtml(text) {
     }
     fermer();
     // Aéré (demande de Marc) : une ligne vide avant chaque rubrique ou titre en gras.
-    const debut = RUBRIQUE.test(l) || /^\*\*[^*]+\*\*/.test(l);
-    if (debut && out.length && out[out.length - 1].trim()) out.push("");
-    out.push(enLigne(l));
+    const debut = RUBRIQUE.test(l) || (serre ? /^\*\*[^*]+\*\*/ : TITRE_SEUL).test(l);
+    if (debut && out.length && out[out.length - 1].trim() && (serre || !titreAvant)) out.push("");
+    titreAvant = TITRE_SEUL.test(l) && REPERES.some(([re]) => re.test(l.replace(/^\*\*/, "")));
+    out.push(enLigne(serre ? l : avecRepere(l, reperes)));
   }
   fermer();
   const corps = detail?.join("\n").trim();
@@ -449,7 +525,19 @@ export function messagesFor(name, content, { waEnvoi = null, lot = null } = {}) 
     const { liens, actions, texte } = extraireLiens(sansCuisine(sansRemplissage(text)));
     return [{ text: enHtml(texte), html: true, plain: text, ...clavier(boutonsLiens(liens), actions) }];
   }
-  return chunks(text).map((t) => ({ text: t, md: false }));
+  return longMessage(text);
+}
+
+/** Un message trop long pour Telegram : coupé entre deux paragraphes, chaque morceau garde sa mise en forme, les boutons sous le dernier. */
+function longMessage(text) {
+  const { liens, actions, texte } = extraireLiens(sansCuisine(sansRemplissage(text)));
+  const morceaux = [];
+  let replie = false;
+  for (const bloc of chunks(texte, LIMIT - 700)) {
+    morceaux.push(replie ? `Détail :\n${bloc}` : bloc);
+    replie ||= bloc.split("\n").some((l) => DETAIL.test(l));
+  }
+  return morceaux.map((t, i) => ({ text: enHtml(t), html: true, plain: t, ...(i === morceaux.length - 1 ? clavier(boutonsLiens(liens), actions) : {}) }));
 }
 
 // ── Présentation des messages (demande de Marc, 17 novembre 2026) ─────────────
@@ -1928,7 +2016,7 @@ async function envoyerSpecial({ token, chatId, here, chemin, name, fil }) {
   const brut = readFileSync(chemin, "utf8");
   if (name.endsWith("-epingle.txt")) {
     const { liens, actions, texte } = extraireLiens(brut.trim());
-    const msg = { text: enHtml(texte), html: true, plain: texte, ...clavier(boutonsLiens(liens), actions) };
+    const msg = { text: enHtml(texte, { serre: true }), html: true, plain: texte, ...clavier(boutonsLiens(liens), actions) };
     await epingler(token, chatId, here, msg);
     appendFileSync(fil, `\n### ${stamp()} · Alfred (épinglé)\n${texte}\n`);
     return;
@@ -1937,7 +2025,7 @@ async function envoyerSpecial({ token, chatId, here, chemin, name, fil }) {
     const { photo, texte: corps } = carteDepuis(brut);
     const { liens, actions, texte } = extraireLiens(corps);
     const boutons = clavier(boutonsLiens(liens), actions).boutons ?? null;
-    const html = enHtml(texte);
+    const html = enHtml(texte, { serre: true });
     let id = null;
     try {
       if (!photo || html.length > 1000) throw new Error("sans photo");
