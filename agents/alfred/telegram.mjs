@@ -38,7 +38,7 @@ import { homedir, tmpdir } from "node:os";
 import { appendFileSync, closeSync, copyFileSync, createReadStream, createWriteStream, openSync, readSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { pieceAutorisee } from "./spark.mjs";
@@ -2438,7 +2438,7 @@ async function main() {
     const dest = join(here, "etat/rapports", src.split(sep).pop().replace(/\.rapport\.json$/, ".pdf"));
     copyFileSync(pdf, dest);
     rmSync(pdf, { force: true });
-    console.log(`PDF prêt : ${dest.slice(here.length + 1)}. Pour le joindre : node telegram.mjs deposer ${dest.slice(here.length + 1)}`);
+    console.log(`PDF prêt : ${relative(here, dest)}. Pour le joindre : node telegram.mjs deposer ${relative(here, dest)}`);
     return;
   }
 
@@ -2455,13 +2455,13 @@ async function main() {
     const pdf = await enPdf(m.file);
     rmSync(m.file, { force: true });
     if (!pdf) return console.log("PDF impossible à fabriquer (Chrome introuvable sur l'iMac).");
-    const chemin = pdf.slice(here.length + 1);
+    const chemin = relative(here, pdf);
     if (process.argv[4] !== "--envoyer") return console.log(`PDF prêt : ${chemin}. Ouvre le avec Read, regarde chaque page, corrige, puis la même commande avec --envoyer 02.`);
     const dossier = join(here, dossierEnvoi(process.env.ALFRED_ENVOI));
     mkdirSync(dossier, { recursive: true });
     const depot = join(dossier, nomPieceJointe(pdf.split(sep).pop(), process.argv[5] ?? "02"));
     copyFileSync(pdf, depot);
-    return console.log(`Dans ton envoi : ${depot.slice(here.length + 1)}. Il part à Marc avec ton message.`);
+    return console.log(`Dans ton envoi : ${relative(here, depot)}. Il part à Marc avec ton message.`);
   }
 
   // Une pièce jointe d'un mail des boîtes reliées à l'app (partnerships, talent, boîte d'un créateur),
