@@ -55,6 +55,7 @@ export type NotifPrefs = {
   bellCreatorActivity?: boolean; // activité créateurs dans la cloche
   digestEvents?: boolean; // résumé matin : évènements du jour
   digestTasks?: boolean; // résumé matin : tâches & briefs à échéance
+  digestLivraisons?: boolean; // résumé matin : contenus attendus aujourd'hui, rien de déposé
   digestEnvois?: boolean; // notification du matin : envois de son agent qui attendent sa validation (idée 18 du 13/12)
   digestContracts?: boolean; // résumé matin : contrats ≤ 60 j
   digestInvoices?: boolean; // résumé matin : factures en retard
@@ -1709,6 +1710,7 @@ export function Parametres() {
             <Card title="Résumé du matin" hint="Chaque matin à 8h, une notification groupée, envoyée seulement s'il y a quelque chose à signaler.">
               <PrefRow label="Évènements du jour" hint="Tes rendez-vous du Planning prévus aujourd'hui." checked={on(prefs.digestEvents)} onChange={(v) => setPref("digestEvents", v)} />
               <PrefRow label="Tâches & briefs à échéance" hint="Ceux qui tombent aujourd'hui ou déjà en retard." checked={on(prefs.digestTasks)} onChange={(v) => setPref("digestTasks", v)} />
+              <PrefRow label="Contenus attendus" hint="Un créateur doit rendre un contenu aujourd'hui et n'a rien déposé dans l'app. Une tâche est aussi créée." checked={on(prefs.digestLivraisons)} onChange={(v) => setPref("digestLivraisons", v)} />
               <PrefRow
                 label="Envois de ton agent à valider"
                 hint="Une notification à part, une fois par jour, à celui qui valide les envois d'un agent (Paramètres › Connexions Claude), avec leur nombre."
@@ -1741,7 +1743,7 @@ export function Parametres() {
             <Card title="Carte du vendredi" hint="Chaque vendredi à 17h, chaque créateur reçoit « Ce que l'agence a fait pour toi » : tâches faites qui lui sont visibles, étapes de collab, briefs et documents envoyés. Jamais de montant ni rien d'interne.">
               <PrefRow label="Notification aux créateurs" hint="La carte reste visible dans leur Accueil du vendredi au dimanche, même si la notification est coupée." checked={on(prefs.pushCarteVendredi)} onChange={(v) => setPref("pushCarteVendredi", v)} />
             </Card>
-            <Card title="Rappels du matin aux créateurs" hint="Chaque matin à 8h, chaque créateur qui a activé les notifications reçoit au plus un rappel, le plus urgent : contenu à rendre aujourd'hui ou demain, stats à 7 jours, brief pas lu depuis 2 jours, stats du mois (du 1er au 3). Jamais de montant ni rien d'interne.">
+            <Card title="Rappels du matin aux créateurs" hint="Chaque matin à 8h, chaque créateur qui a activé les notifications reçoit au plus un rappel, le plus urgent : contenu à rendre (3 jours avant, la veille et le jour même, tant que rien n'est déposé), stats à 7 jours, brief pas lu depuis 2 jours, stats du mois (du 1er au 3). Jamais de montant ni rien d'interne.">
               <PrefRow label="Rappels aux créateurs" hint="Chaque créateur peut aussi les couper dans ses réglages." checked={on(prefs.pushRappelsCreateurs)} onChange={(v) => setPref("pushRappelsCreateurs", v)} />
             </Card>
             <Card title="Données créateurs à jour" hint="Chaque jour à 9h, tant que des créateurs ne sont pas cochés « à jour » pour le mois en cours (roster).">

@@ -6,6 +6,8 @@
 // à l'heure de Paris, et l'outil `messages_createurs_du_jour` de ttp-mcp le sert en un appel.
 //   - rappels : publications prévues dans 2 jours (« rappel J-2 ») et aujourd'hui (« rappel J »),
 //     lues dans le Planning (events) ;
+//   - contenus à rendre (échéance du brief : J-3, J-1, J), rien de déposé, seulement pour un
+//     créateur sans notifications : les autres ont déjà le rappel de l'app ;
 //   - captures de stats : publications d'il y a 2 jours (« stats 48 h ») et 7 jours
 //     (« stats 7 j »), lues dans le Planning et dans l'étape « Publication » des collabs ;
 //   - argent : factures passées « payée » depuis le dernier passage (« argent marque », avec la
@@ -17,9 +19,9 @@
 // messagesCreateursJour.test.ts. Aucune vraie donnée dans les tests (dépôt public).
 // ============================================================================
 
-export type MType = "rappel J" | "rappel J-2" | "stats 48 h" | "stats 7 j" | "argent marque" | "argent virement" | "sans bilan";
+export type MType = "contenu à rendre" | "rappel J" | "rappel J-2" | "stats 48 h" | "stats 7 j" | "argent marque" | "argent virement" | "sans bilan";
 /** Ordre d'urgence dans le message d'un créateur (le plus urgent d'abord). */
-export const ORDRE: MType[] = ["rappel J", "rappel J-2", "stats 48 h", "argent virement", "argent marque", "stats 7 j", "sans bilan"];
+export const ORDRE: MType[] = ["contenu à rendre", "rappel J", "rappel J-2", "stats 48 h", "argent virement", "argent marque", "stats 7 j", "sans bilan"];
 
 export type MEvent = { id?: unknown; date?: unknown; time?: unknown; title?: unknown; type?: unknown; who?: unknown; deleted?: unknown };
 export type MCollab = { id?: unknown; brand?: unknown; creator?: unknown; step?: unknown; status?: unknown };
@@ -114,6 +116,8 @@ export type Entrees = {
   paiements: MPaiement[];
   versements: MVersement[];
   bilans: MBilan[];
+  /** Contenus à rendre des créateurs sans notifications (_shared/livraisonsDb.ts). */
+  livraisons?: { creator: string; brand: string; due: string; jours: number; briefId: string; collabId: string | null }[];
 };
 
 /** Étape « Publication » des collabs. */
@@ -140,6 +144,11 @@ export function messagesDuJour(e: Entrees): MCreateur[] {
     c.items.push(item);
   };
   const collabParId = new Map(e.collabs.map((c) => [str(c.id), c]));
+
+  // 0. Contenus à rendre, pour qui ne reçoit pas les rappels de l'app.
+  for (const l of e.livraisons ?? []) {
+    ajoute(l.creator, { type: "contenu à rendre", texte: `${l.brand || "marque à préciser"} · à rendre ${l.jours === 0 ? "aujourd'hui" : l.jours === 1 ? "demain" : jourLong(l.due)} · rien de déposé dans l'app`, collabId: l.collabId, ref: `brief ${l.briefId}` }, `b:${l.briefId}`);
+  }
 
   // 1. Le Planning : rappels (J-2, J) et captures (48 h, 7 j).
   for (const ev of e.events) {
