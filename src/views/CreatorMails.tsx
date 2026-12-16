@@ -783,7 +783,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         toast(t("{label} ✓ Ton manager est prévenu", { label: shownLabel }));
       } else {
         const now = new Date().toISOString();
-        const row: Record<string, string | null> = choice === "encours"
+        const row: { creator: string; thread_id: string; status: string; decided_by: string | null; decided_at: string | null; updated_at: string } = choice === "encours"
           ? { creator, thread_id: threadId, status: "nouvelle", decided_by: null, decided_at: null, updated_at: now }
           : { creator, thread_id: threadId, status: choice, decided_by: "agency", decided_at: now, updated_at: now };
         let { error } = await supabase.from("creator_mail_threads").upsert(row, { onConflict: "creator,thread_id" });
