@@ -98,13 +98,9 @@ update public.invoices
  where coalesce(status, 'brouillon') = 'brouillon'
    and coalesce(trim(ref), '') <> '';
 
--- Contrôle. Attendu le 1er décembre 2026 :
---   déclencheur = 1 ; brouillons numérotés = 0 ; factures émises sans numéro = 0 ;
---   prochain numéro = 2026-197 ;
---   trous = 2026-183, 2026-184, 2026-188 (factures supprimées le 30/10, avant la garde du
---   01/11) et 2026-190, 2026-192, 2026-194, 2026-195 (brouillons jamais émis). Ces trous sont
---   anciens : ils ne se comblent pas (une facture de décembre numérotée 190 casserait l'ordre
---   chronologique). Les noter avec leur explication pour le comptable.
+-- Contrôle. Attendu : déclencheur = 1 ; brouillons numérotés = 0 ; factures émises sans
+--   numéro = 0 ; prochain numéro = dernier numéro émis + 1. Les trous anciens ne se comblent
+--   pas (l'ordre chronologique serait cassé) : les noter avec leur explication pour le comptable.
 with annee as (select to_char(now() at time zone 'Europe/Paris', 'YYYY') as y),
 nums as (
   select substring(i.ref from '^\d{4}-(\d+)$')::int as n

@@ -86,8 +86,8 @@ aux marques » de la page Compta.
 - Seuils : d'après les encaissements et les seuils 2026, sans prorata la première année.
 - « À compléter » constate (numéros manquants, dates, adresse et SIRET des clients, mentions de
   l'émetteur) et ne corrige rien.
-- « Télécharger » : classeur Excel (`comptaDossier.ts`, `comptaDossierFichier.ts`), 7 onglets. Le mode
-  de règlement, exigé au livre des recettes d'un commerçant, reste à compléter à la main.
+- « Télécharger » : classeur Excel (`comptaDossier.ts`, `comptaDossierFichier.ts`), 8 onglets. Le mode
+  de règlement vient de la facture ; vide sur les anciennes, il reste à compléter à la main.
 
 ## Déclarations (« À déclarer », depuis le 30 novembre 2026)
 
