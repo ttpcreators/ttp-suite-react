@@ -300,6 +300,23 @@ export function Briefs() {
     const seen = !same || (old && scriptTouched && (old.consignes ?? "") !== patch.consignes) || old?.deliverables !== patch.deliverables || old?.due !== patch.due;
     if (seen && patch.creator) notifyCreatorsChange("brief", [patch.creator], "update", patch.brand, id);
   };
+  // « Compléter le brief » depuis une collab : ce brief s'ouvre en modification, filtres levés.
+  const [aOuvrir, setAOuvrir] = useState<string | null>(null);
+  useIntent("brief:open", (id) => {
+    if (!id) return;
+    setStatusFilter("__all__");
+    setCreatorFilter("");
+    setView("list");
+    setAOuvrir(id);
+  });
+  useEffect(() => {
+    const row = aOuvrir ? (rows ?? []).find((r) => r.id === aOuvrir) : undefined;
+    if (!row) return;
+    setAOuvrir(null);
+    startEdit(row);
+    setTimeout(() => document.getElementById(`brief-${row.id}`)?.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aOuvrir, rows]);
   const changeStatus = async (id: string, next: string) => {
     // MAJ optimiste → la carte se déplace immédiatement dans la bonne colonne.
     const prevStatus = (rows ?? []).find((r) => r.id === id)?.status;
@@ -581,7 +598,7 @@ export function Briefs() {
   // Liste : une ligne par brief (statut, marque, créateur, livrables, échéance). Un clic
   // ouvre le détail juste dessous ; la modification s'ouvre à la place de la ligne.
   const renderRow = (row: Row): ReactElement => {
-    if (editId === row.id) return <div key={row.id} className="border-t border-border first:border-t-0">{renderCard(row)}</div>;
+    if (editId === row.id) return <div key={row.id} id={`brief-${row.id}`} className="scroll-mt-20 border-t border-border first:border-t-0">{renderCard(row)}</div>;
     const isOpen = openId === row.id;
     const st = STATUS_OPTS.find((o) => o.value === colKey(row.status));
     const creatorName = filled(row.creator);
