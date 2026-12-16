@@ -22,9 +22,10 @@ import type { RateOverrides } from "@/lib/pricing";
 import { KitRatesDialog } from "@/components/kit-rates-dialog";
 import { PublishSiteButton } from "@/components/publish-site-button";
 import { holdUpdate } from "@/lib/appUpdate";
-import { KitCheckAlert, useMesures } from "@/components/kit-check";
+import { BioCheckAlert, controlerBiosKit, KitCheckAlert, useMesures } from "@/components/kit-check";
 import { MediakitRoster } from "@/components/mediakit-roster";
 import { appliquerCorrections, controlerKit } from "../../supabase/functions/_shared/mediakitControle.ts";
+import { corrigerBio, type BioPerimee } from "../../supabase/functions/_shared/mediakitBio.ts";
 
 /**
  * Éditeur du MEDIA KIT EN LIGNE (par créatrice). Tout est écrit dans la colonne
@@ -424,6 +425,17 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
     toast("Chiffres réels mis dans le kit : clique sur Enregistrer");
   };
 
+  // Nombre d'abonnés écrit dans la bio (saisie en cours comprise) comparé aux chiffres du kit.
+  const controleBio = useMemo(() => (selId && loadedId === selId ? controlerBiosKit(mk) : null), [selId, loadedId, mk]);
+  // « Corriger » : le nouveau nombre dans le champ, à relire puis à enregistrer.
+  const fixBio = (b: BioPerimee) => {
+    const champ = b.langue === "fr" ? "bio" : "bioEn";
+    const bio = corrigerBio(mk[champ] ?? "", b);
+    if (bio == null) return toast("La bio a changé, relis la");
+    patch({ [champ]: bio });
+    toast("Nombre corrigé dans la bio : clique sur Enregistrer");
+  };
+
   // ---- petites listes éditables ----
   const setTags = (tags: string[]) => patch({ tags });
   const setBrands = (brands: BrandRow[]) => patch({ brands });
@@ -561,6 +573,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
       )}
 
       {controle && mode === "standard" && <KitCheckAlert controle={controle} onUpdate={putRealNumbers} verifier />}
+      {controleBio && mode === "standard" && <BioCheckAlert controle={controleBio} onFix={fixBio} />}
 
       {!selId && mode === "standard" ? (
         <MediakitRoster creators={creators} siteRows={siteRows} mesures={mesures} onOpen={changeCreator} />
