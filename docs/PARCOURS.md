@@ -19,7 +19,7 @@ Chaque lot : une PR, des captures téléphone et ordinateur, puis le « oui » d
 | 1. Aujourd'hui | Marques à relancer en premier, « Du contact au paiement », signé du mois face à la cible | Fait, PR du 16 décembre 2026 |
 | 2. Accueil créateur | La prochaine étape en bordeaux, ses collabs, ses gains ; To-do une seule fois | Fait, PR du 16 décembre 2026 |
 | 3. Arrivée d'un créateur | Une liste de départ : informations, Instagram, notifications, media kit, puis « Ta première collab » | Fait, PR du 16 décembre 2026 |
-| 4. Collabs | Le gros bouton fait l'action (créer la facture, envoyer le brief) au lieu de cocher l'étape ; la liste remonte sur téléphone | Codé, à mettre en ligne |
+| 4. Collabs | Le gros bouton fait l'action (créer la facture, envoyer le brief) au lieu de cocher l'étape ; la liste remonte sur téléphone | Fait, PR du 16 décembre 2026 |
 | 5. Fiche marque | Toute l'histoire d'une marque sur une page (contact, mails, devis, contrats, collabs, factures) | À faire |
 
 Décidé par Marc le 16 décembre 2026 : le créateur voit **sa part** (commission déduite) d'une collab
@@ -100,7 +100,9 @@ Captures (données inventées) : [téléphone](captures/parcours-lot3-telephone.
 - Relancer un créateur : message prêt dans la langue de son espace, ouvert dans WhatsApp ; sans numéro, à copier.
 - L'étape avance quand c'est fait : brief envoyé, concept validé, mail parti. Pour le reste, « C'est déjà
   fait » garde l'ancien geste. Les onze étapes s'ouvrent d'un clic, pour revoir les dates ou corriger.
-- Produits offerts, ou marque qui paie le créateur : rien à facturer ou à verser, « Continuer ».
+- Produits offerts : rien à facturer ni à verser, « Continuer ».
+- Créateur encaisse (la marque le paie directement) : rien à lui verser. La facture est la commission de
+  l'agence ; elle reste en brouillon, et la page ne propose de l'envoyer qu'une fois le créateur payé.
 - Un membre qui n'est pas fondateur ne lit aucune facture et n'a ni bouton facture ni versement.
 - Le code de facturation n'est pas modifié. Aucun SQL, aucun droit changé.
 
