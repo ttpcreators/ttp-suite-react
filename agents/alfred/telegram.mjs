@@ -219,10 +219,10 @@ export function aerer(texte) {
 }
 
 /**
- * Un repère par rubrique, toujours le même. « sobre » : le point rouge d'une VIGILANCE ou d'un URGENT
- * seulement (règle du 29 novembre 2026, pas d'emoji dans les titres) ; « tous » : une icône par rubrique.
+ * Un repère par rubrique, toujours le même. « tous » : une icône par rubrique (choix de Marc sur image,
+ * 17 décembre 2026) ; « sobre » : le point rouge d'une VIGILANCE ou d'un URGENT seulement.
  */
-export const STYLE_REPERES = "sobre";
+export const STYLE_REPERES = "tous";
 export const REPERES = [
   [/^(VIGILANCE|URGENT)\b/i, "🔴"],
   [/^À toi\b/i, "👉"],

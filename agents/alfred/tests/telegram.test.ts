@@ -1207,7 +1207,7 @@ import { lireContexte } from "../telegram.mjs";
 describe("des messages aérés (demande de Marc, 17 décembre 2026)", () => {
   it("saute une ligne entre deux affaires, met leur nom en gras et la suite à la ligne", () => {
     expect(enHtml("**Ce qui avance**\nNova × Léa : le script 3 est validé. Ensuite : elle tourne jeudi.\nSeoni : budget reporté.")).toBe(
-      "<b>CE QUI AVANCE</b>\n<b>Nova × Léa</b> : le script 3 est validé.\n→ Ensuite : elle tourne jeudi.\n\n<b>Seoni</b> : budget reporté.",
+      "📈 <b>CE QUI AVANCE</b>\n<b>Nova × Léa</b> : le script 3 est validé.\n→ Ensuite : elle tourne jeudi.\n\n<b>Seoni</b> : budget reporté.",
     );
   });
   it("laisse ensemble deux phrases courtes du même sujet et une liste courte", () => {
