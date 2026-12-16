@@ -17,6 +17,8 @@ import { reversementRows, reversementTotals, type Detail, type Payout } from "..
 import { deepLinkUrl, loadAppBlob, makePayload, pushReady, sendTo, type Audience } from "../_shared/push.ts";
 import { creatorFicheUrl, creatorPushUrl, type PushKind } from "../_shared/pushPayload.ts";
 import { factureEnRetard } from "../_shared/factureRetard.ts";
+import { ligneResume } from "../_shared/livraisons.ts";
+import { alerterLivraisons } from "../_shared/livraisonsDb.ts";
 import { relancerFigees } from "../_shared/relanceFigeesDb.ts";
 import { apercuRappels, envoyerRappels, essaiRappel, nomEssaiValide } from "../_shared/rappelsCreateursDb.ts";
 import { envoisParValideur, texteEnvois, type ConnexionAgent, type EnvoiEnAttente } from "../_shared/envoisAValider.ts";
@@ -561,7 +563,10 @@ Deno.serve(async (req: Request) => {
   //    « Relancer … » pour l'agence, une seule ouverte par collab, cochée toute seule quand la
   //    collab avance (_shared/relanceFigees.ts). Indépendant des préférences de notification ;
   //    ne lève jamais, le résumé part même si elle échoue.
-  const relance = await relancerFigees(sb, today);
+  //    Avant elle, les contenus attendus aujourd'hui et pas déposés (_shared/livraisons.ts) :
+  //    tâche interne « Contenu attendu », et une ligne dans le résumé ci-dessous.
+  const { bilan: livraisons, collabsSuivies } = await alerterLivraisons(sb, today);
+  const relance = await relancerFigees(sb, today, new Date(), collabsSuivies);
 
   // 0 bis) Rappels du matin aux créateurs (_shared/rappelsCreateurs.ts) : au plus un par créateur
   //    abonné aux notifications, le plus urgent (contenu à rendre, stats à 7 jours, brief pas lu,
@@ -698,6 +703,7 @@ Deno.serve(async (req: Request) => {
   if (eventsToday && prefOn(prefs, "digestEvents")) lines.push(`${eventsToday} évènement${eventsToday > 1 ? "s" : ""}`);
   if (rdvTomorrow && prefOn(prefs, "digestRdvTomorrow")) lines.push(`${rdvTomorrow} RDV demain`);
   if (tasksDue && prefOn(prefs, "digestTasks")) lines.push(`${tasksDue} tâche${tasksDue > 1 ? "s" : ""} à échéance`);
+  if (livraisons.attendus && prefOn(prefs, "digestLivraisons")) lines.push(ligneResume(livraisons.attendus));
   if (contractsSoon && prefOn(prefs, "digestContracts")) lines.push(`${contractsSoon} contrat${contractsSoon > 1 ? "s" : ""} à renouveler`);
   if (birthdays.length && prefOn(prefs, "digestBirthdays")) lines.push(`anniversaire de ${birthdays.join(", ")}`);
   // Argent : seulement dans la version des fondateurs (la Finance leur est réservée).
@@ -707,10 +713,10 @@ Deno.serve(async (req: Request) => {
   if (monthlyLine && prefOn(prefs, "digestMonthly")) money.push(monthlyLine);
 
   const full = [...lines, ...money];
-  if (full.length === 0) return jsonRes({ ok: true, sent: 0, reason: "rien à signaler", today, relance, rappels, envois });
+  if (full.length === 0) return jsonRes({ ok: true, sent: 0, reason: "rien à signaler", today, relance, livraisons, rappels, envois });
 
   const make = (body: string[]): Msg => ({ title: "Ta journée", body: body.join(" · "), url: "/", tag: `ttp-daily-${today}` });
   const rF = await sendToAll(sb, make(full), "founders");
   const rM = lines.length ? await sendToAll(sb, make(lines), "members") : { sent: 0 };
-  return jsonRes({ ok: true, founders: rF, members: rM, digest: full.join(" · "), today, relance, rappels, envois });
+  return jsonRes({ ok: true, founders: rF, members: rM, digest: full.join(" · "), today, relance, livraisons, rappels, envois });
 });

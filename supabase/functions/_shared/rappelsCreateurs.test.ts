@@ -34,7 +34,7 @@ describe("rendu de contenu", () => {
   });
 
   it("rien pour après-demain, une échéance passée ou sans date", () => {
-    for (const due of ["2026-11-20", "2026-11-17", null, "à voir"]) {
+    for (const due of ["2026-11-20", "2026-11-22", "2026-11-17", null, "à voir"]) {
       expect(choisirRappel(vide({ briefs: [brief({ id: "b1", due })] }))).toBeNull();
     }
   });
@@ -49,6 +49,27 @@ describe("rendu de contenu", () => {
     expect(choisirRappel(vide({ briefs: [b], collabs: [collab({ id: "c1", brief_id: "b1", step: 5 })] }))).toBeNull();
     expect(choisirRappel(vide({ briefs: [b], collabs: [collab({ id: "c1", brief_id: "b1", step: 1 })] }))).toBeNull();
     expect(choisirRappel(vide({ briefs: [b], collabs: [collab({ id: "c1", brief_id: "b1", step: 4 })] }))).toMatchObject({ type: "rendu" });
+  });
+
+  it("dans trois jours : rappel, mais après le brief pas lu, qui n'a que ce jour", () => {
+    const b1 = brief({ id: "b1", due: "2026-11-21" });
+    const r = choisirRappel(vide({ briefs: [b1] }));
+    expect(r).toMatchObject({ type: "rendu", jours: 3 });
+    expect(texteRappel(r!, "fr").title).toBe("Dans 3 jours : ton contenu Alpha");
+    expect(texteRappel(r!, "en").title).toBe("In 3 days: your Alpha content");
+    const e = vide({ briefs: [b1], collabs: [collab({ id: "c1", brief_id: "b1", step: 2 })], etapes: [{ collab_id: "c1", step: 2, reached_at: "2026-11-16T09:00:00Z" }] });
+    expect(rappelsPossibles(e).map((x) => x.type)).toEqual(["brief", "rendu"]);
+  });
+
+  it("contenu déjà déposé, ou collab perdue : rien ; dépôts illisibles : le rappel part", () => {
+    const now = Date.parse("2026-11-18T07:00:00Z");
+    const briefs = [brief({ id: "b1", due: AUJ })];
+    const collabs = [collab({ id: "c1", brief_id: "b1" })];
+    const depot = { type: "contenu", name: "Contenu Alpha · 17 nov.", path: "creator-uploads/u1/a.mp4", created_at: "2026-11-17T10:00:00Z", collab_id: "c1" };
+    expect(choisirRappel(vide({ briefs, collabs, contenus: [depot] }), now)).toBeNull();
+    expect(choisirRappel(vide({ briefs, collabs, contenus: [{ ...depot, collab_id: "autre" }] }), now)).toMatchObject({ type: "rendu" });
+    expect(choisirRappel(vide({ briefs, collabs, contenus: null }), now)).toMatchObject({ type: "rendu" });
+    expect(choisirRappel(vide({ briefs, collabs: [{ ...collabs[0], status: "perdue" }] }), now)).toBeNull();
   });
 
   it("aujourd'hui passe avant demain", () => {
