@@ -107,7 +107,7 @@ import { cleanUser, construireBase, filtrerBase, ligneBase, type BaseCreateur, t
 import { langueAVerifier, MAX_ABONNES_RECRUTEMENT, raisonPasRecrutable } from "../_shared/recrutement.ts";
 import { disposTexte, isMois, moisCourant, moisDecale } from "../_shared/disposDuMois.ts";
 import { genererDisposDuMois } from "../_shared/disposDuMoisDb.ts";
-import { REGLES_OFFRE, STRATEGIE_VERSION, strategieTexte } from "../_shared/strategie.ts";
+import { REGLES_SECOURS, reglesOffre, type StrategiePrivee, strategieTexte } from "../_shared/strategie.ts";
 import { chargerTableau, tableauLundi, tableauTexte } from "../_shared/tableauLundi.ts";
 import { pointLundi, pointLundiTexte } from "../_shared/pointLundi.ts";
 import { devisARelancer } from "../_shared/devisRelances.ts";
@@ -740,14 +740,34 @@ const controleDonnees: Tool = {
   },
 };
 
+/** La stratégie rangée dans agent.strategie (réservée aux fondateurs, jamais dans le dépôt). */
+async function lireStrategie(sb: Sb): Promise<StrategiePrivee | { erreur: string }> {
+  const { data, error } = await sb.schema("agent").from("strategie").select("id, texte, version");
+  if (tableAbsente(error)) return { erreur: "Stratégie pas encore rangée en base : lancer supabase/sql/2026-12-16-strategie-privee.sql." };
+  if (error) return { erreur: `Stratégie illisible : ${error.message}.` };
+  const rows = (data ?? []) as { id: string; texte: string; version: string }[];
+  const s = rows.find((r) => r.id === "strategie");
+  const r = rows.find((x) => x.id === "regles");
+  if (!s || !r) return { erreur: "Stratégie vide en base : le texte n'a pas été copié dans agent.strategie." };
+  return { texte: s.texte, regles: r.texte, version: s.version };
+}
+
 const strategie: Tool = {
   name: "strategie",
   title: "Stratégie de l'agence",
   description:
-    `La stratégie commerciale de TTP Creators (version du ${STRATEGIE_VERSION}, adoptée par Marc) : qui fait quoi entre Gianni (acquisition) et Marc (closing), passage de relais vers une visio, décisions (commission 25 % des nouveaux contrats, deal minimum 500 € HT, pas de gifting seul), offre et prix (packs, budget avant le prix, droits en plus), recrutement de créatrices, séquences et volumes par canal, temps forts à pitcher maintenant, agences, closing, renouvellement, demandes entrantes, tableau de bord du lundi et limites (RGPD, LinkedIn, Instagram, WhatsApp). À lire au début de chaque passage d'agent et avant de préparer une prospection, une relance, un devis ou un point du lundi.`,
+    `La stratégie commerciale de TTP Creators (adoptée par Marc) : qui fait quoi entre Gianni (acquisition) et Marc (closing), passage de relais vers une visio, décisions (commission 25 % des nouveaux contrats, deal minimum 500 € HT, pas de gifting seul), offre et prix (packs, budget avant le prix, droits en plus), recrutement de créatrices, séquences et volumes par canal, temps forts à pitcher maintenant, agences, closing, renouvellement, demandes entrantes, tableau de bord du lundi et limites (RGPD, LinkedIn, Instagram, WhatsApp). À lire au début de chaque passage d'agent et avant de préparer une prospection, une relance, un devis ou un point du lundi.`,
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
   founder: true,
-  run: async () => ok(strategieTexte(isoDay())),
+  run: async (sb) => {
+    const s = await lireStrategie(sb);
+    if ("erreur" in s) return fail(`${s.erreur} Le dire à Marc, et ne rien inventer (prix, taux, objectifs).`);
+    try {
+      return ok(strategieTexte(s, isoDay()));
+    } catch (e) {
+      return fail(`Stratégie mal remplie : ${e instanceof Error ? e.message : String(e)}. Le dire à Marc.`);
+    }
+  },
 };
 
 const devisRelancer: Tool = {
@@ -2275,10 +2295,17 @@ const methodeTarif: Tool = {
     const rates = (st.pricingRates ?? {}) as Json;
     const grid = readTarifGrid(rates.ttp);
     const changed = Object.keys(gridDiff(grid)).length > 0;
+    const strat = await lireStrategie(sb);
+    let regles = REGLES_SECOURS;
+    try {
+      if (!("erreur" in strat)) regles = reglesOffre(strat);
+    } catch {
+      // Repère inconnu dans le texte : on garde le minimum, qui prévient Marc.
+    }
     const out = [
       methodText(grid),
       changed ? "Barème : valeurs réglées par l'agence (page Tarifs)." : "Barème : valeurs de départ, pas encore ajustées par l'agence. Le dire à Marc.",
-      "\n" + REGLES_OFFRE,
+      "\n" + regles,
     ];
     const marque = str(a.marque, 80);
     const n = str(a.createur, 80);
