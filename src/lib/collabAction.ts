@@ -96,6 +96,8 @@ export function contenusDeLaCollab<D extends Depot>(docs: readonly D[], c: Pick<
   return docs.filter((d) => String(d.creator ?? "").trim().toLowerCase() === qui && contenuDejaEnvoye([d], { brand: c.brand, collabId: c.id }, now));
 }
 
+/** Fin de phrase après une date : « 10 déc. » porte déjà son point. */
+const point = (s: string) => (s.endsWith(".") ? s : `${s}.`);
 const FONDATEUR = (titre: string): ActionCollab => ({ chez: "fondateur", titre, detail: "À faire par un fondateur." });
 
 /** null : collab bouclée, perdue ou archivée. */
@@ -147,18 +149,18 @@ export function actionCollab(c: CollabPourAction, f: FaitsCollab, now: Date = ne
         const fc = f.factureCreateur;
         const le = fmtDay(fc.echeance);
         if (fc.payee_le) return { chez: "toi", titre: "La facture est payée", detail: `${marque} a payé ${qui}.`, geste: "passer", bouton: "Continuer", court: "Continuer", ligne: "Facture payée" };
-        if (isOverdueInvoice({ date: fc.echeance, status: "attente" }, now)) return { chez: "toi", titre: "Relance le paiement", detail: `${fc.ref} devait être réglée à ${qui} le ${le}.`, geste: "ouvrir-facture-createur", bouton: "Ouvrir la facture", court: "Relancer", ligne: `À payer depuis le ${le}` };
-        return { chez: "marque", titre: "Paiement attendu", detail: `${marque} paie ${qui} directement, avant le ${le}. Ta commission attend d'ici là.`, ligne: `À payer avant le ${le}` };
+        if (isOverdueInvoice({ date: fc.echeance, status: "attente" }, now)) return { chez: "toi", titre: "Relance le paiement", detail: `${fc.ref} devait être réglée à ${qui} le ${point(le)}`, geste: "ouvrir-facture-createur", bouton: "Ouvrir la facture", court: "Relancer", ligne: `À payer depuis le ${le}` };
+        return { chez: "marque", titre: "Paiement attendu", detail: `${marque} paie ${qui} directement, avant le ${point(le)} Ta commission attend d'ici là.`, ligne: `À payer avant le ${le}` };
       }
       if (f.payeeAuCreateur && (!iv || iv.status === "brouillon")) return { chez: "marque", titre: "Paiement attendu", detail: `${marque} paie ${qui} directement.${iv ? " Ta commission reste en brouillon d'ici là." : ""}` };
       if (iv?.status === "brouillon") return ouvrirFacture(iv);
       if (iv?.status === "payee") return { chez: "toi", titre: "La facture est payée", detail: `${iv.ref} est réglée.`, geste: "passer", bouton: "Continuer", court: "Continuer", ligne: "Facture payée" };
       if (iv && isOverdueInvoice(iv, now)) {
         const le = iv.date ? fmtDay(iv.date) : "";
-        return { chez: "toi", titre: "Relance le paiement", detail: `${iv.ref} devait être réglée${le ? ` le ${le}` : ""}. Le mail est prêt.`, geste: "relancer-paiement", bouton: "Relancer le paiement", court: "Relancer", ligne: le ? `À payer depuis le ${le}` : "Paiement en retard" };
+        return { chez: "toi", titre: "Relance le paiement", detail: `${iv.ref} devait être réglée${point(le ? ` le ${le}` : "")} Le mail est prêt.`, geste: "relancer-paiement", bouton: "Relancer le paiement", court: "Relancer", ligne: le ? `À payer depuis le ${le}` : "Paiement en retard" };
       }
       const le = iv?.date ? fmtDay(iv.date) : "";
-      return { chez: f.payeeAuCreateur ? "createur" : "marque", titre: "Paiement attendu", detail: le ? `${iv?.ref} est à régler avant le ${le}.` : "La facture est partie, le paiement n'est pas encore noté.", ...(le ? { ligne: `À payer avant le ${le}` } : {}) };
+      return { chez: f.payeeAuCreateur ? "createur" : "marque", titre: "Paiement attendu", detail: le ? `${iv?.ref} est à régler avant le ${point(le)}` : "La facture est partie, le paiement n'est pas encore noté.", ...(le ? { ligne: `À payer avant le ${le}` } : {}) };
     }
     case 9:
       if (f.gifting) return { chez: "toi", titre: "Rien à verser", detail: "Cette collab est en produits offerts.", geste: "passer", bouton: "Continuer", court: "Continuer" };
@@ -177,8 +179,8 @@ function commission(iv: FactureFaits | null | undefined, qui: string, now: Date)
   if (iv?.status === "brouillon") return { chez: "toi", titre: "Envoie ta commission", detail: `${paye} ${iv.ref} peut partir.`, geste: "ouvrir-facture", bouton: "Ouvrir la facture", court: "Ouvrir", ligne: "Commission à envoyer" };
   if (!iv || iv.status === "payee") return { chez: "toi", titre: "Rien à verser", detail: iv ? `${paye} Ta commission est réglée.` : paye, geste: "passer", bouton: "Continuer", court: "Continuer" };
   const le = iv.date ? fmtDay(iv.date) : "";
-  if (isOverdueInvoice(iv, now)) return { chez: "toi", titre: "Relance ta commission", detail: `${iv.ref} devait être réglée${le ? ` le ${le}` : ""}. Le mail est prêt.`, geste: "relancer-paiement", bouton: "Relancer le paiement", court: "Relancer", ligne: "Commission en retard" };
-  return { chez: "createur", titre: "Commission attendue", detail: `${iv.ref} est à régler${le ? ` avant le ${le}` : ""}.`, ligne: le ? `À payer avant le ${le}` : "Commission envoyée" };
+  if (isOverdueInvoice(iv, now)) return { chez: "toi", titre: "Relance ta commission", detail: `${iv.ref} devait être réglée${point(le ? ` le ${le}` : "")} Le mail est prêt.`, geste: "relancer-paiement", bouton: "Relancer le paiement", court: "Relancer", ligne: "Commission en retard" };
+  return { chez: "createur", titre: "Commission attendue", detail: `${iv.ref} est à régler${point(le ? ` avant le ${le}` : "")}`, ligne: le ? `À payer avant le ${le}` : "Commission envoyée" };
 }
 
 function ouvrirFacture(iv: FactureFaits): ActionCollab {

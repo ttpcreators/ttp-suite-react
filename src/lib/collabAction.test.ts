@@ -84,6 +84,20 @@ describe("actionCollab", () => {
     // Pas lue : l'ancien comportement.
     expect(x(7, undefined, null)?.titre).toBe("Prépare ta commission");
   });
+  it("un seul point après un mois abrégé", () => {
+    const fc = { ref: "TTP-LIN-2026-001", envoyee_at: "x", payee_le: null };
+    const an = new Date().getFullYear();
+    const phrases = [`${an}-12-31`, `${an}-01-01`, "2099-05-10"].flatMap((d) => [
+      a(8, { facture: iv({ status: "attente", date: d }) })?.detail,
+      a(8, { payeeAuCreateur: true, facture: iv({ status: "attente", date: d }) })?.detail,
+      a(8, { payeeAuCreateur: true, facture: iv({ status: "brouillon" }), factureCreateur: { ...fc, echeance: d } })?.detail,
+    ]);
+    for (const p of phrases) {
+      expect(p).toBeTruthy();
+      expect(p).not.toContain("..");
+    }
+    expect(phrases.some((p) => /mai 2099\./.test(p ?? ""))).toBe(true);
+  });
   it("bilan, puis plus rien", () => {
     expect(a(10)?.geste).toBe("bilan");
     expect(a(11)).toBeNull();
