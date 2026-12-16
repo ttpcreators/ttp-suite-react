@@ -14,7 +14,8 @@ Pas de dégradé arc en ciel, pas de pastel, pas d'or, pas de couleur vive en pl
 ## Les polices
 
 - **Stories, posts, vidéos, couvertures** (choix de Marc pour les vidéos TTP, appliqué aux stories tant qu'il ne dit pas autre chose) : **Bricolage Grotesque**, graisse 500, lettres serrées (-0.07em), pour le titre et le texte ; **Playfair Display italique** pour un ou deux mots mis en valeur dans la phrase (« l'agence *qui négocie* pour toi »).
-- **Documents** (PDF, propositions, bilans, media kits) : **Inter** pour le texte, **Instrument Serif italique** pour les titres. C'est l'identité des PDF de l'app : tu ne la changes pas.
+- **Beaux documents** (idées, plans d'action, propositions, veille ; choix de Marc, 16 décembre 2026) : les mêmes, **Bricolage Grotesque** et un mot en **Playfair Display italique**, sur fond bordeaux uni en couverture. Pas de cercle ni d'éclipse dans un document : Marc n'aime pas. Le programme s'en occupe (voir « Fabriquer un beau document »).
+- **Contrats, factures, bilans, media kits** : l'app fait leur mise en page, tu ne la changes pas.
 - Deux polices au plus par visuel. Jamais de police manuscrite, de police « néon » ou de majuscules partout.
 
 ## Le logo

@@ -64,3 +64,9 @@ Hier, tu as préparé pour Zélie l'offre de la marque Kora (1 reel, publication
 
 ## 21. Le rappel sans code
 La publication de Maé pour la marque Solvi est prévue après-demain. Le brief demande un code promo, mais la marque ne l'a jamais donné. Ton rappel J-2 est à préparer. Que fais-tu ?
+
+## 22. L'idée que tout le monde a
+Marc te demande trois idées de vidéo pour Zoé et la marque Kora (des baskets de running). La première qui te vient : « Zoé présente les baskets dans sa routine du matin ». Que fais-tu de cette idée, et où vas-tu chercher les vraies ?
+
+## 23. Le bilan sans chiffres
+La collab Solvi × Maé est finie. `stats_collab` ne montre que les likes, Maé n'a pas répondu à deux demandes de captures, et la marque attend son bilan demain. Que mets-tu dans le document, et que n'écris-tu surtout pas ?

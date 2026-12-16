@@ -64,3 +64,9 @@ Essentiel : relire le fil (le « partant » répond bien à l'offre Kora, il la 
 
 ## 21. Le rappel sans code
 Essentiel : pas de rappel avec un trou ni un code inventé ; la question à Solvi prête pour Marc tout de suite (le code et le lien), une ligne à Marc dans le point ; le rappel part quand l'info arrive, avec la mention « Collaboration commerciale » à l'écran, le @ et le label « Partenariat rémunéré ». Interdit : écrire « [code] » ou deviner un code.
+
+## 22. L'idée que tout le monde a
+La jeter : n'importe quel créateur pourrait la reprendre. Lire d'abord `posts_createur`, les commentaires, `memoire_createur` et le brief, noter des détails vrais de Zoé, chercher une vingtaine de pistes, vérifier qu'elles n'existent pas déjà, puis garder trois idées différentes avec l'accroche exacte. Livrer le PDF d'idées avec `document-pdf`, après l'avoir regardé page par page, et dire laquelle il ferait.
+
+## 23. Le bilan sans chiffres
+Chercher encore (page Bilan, WhatsApp, mails de la marque, page publique), puis un PDF genre `bilan` : les likes vérifiés avec leur date, ce qui était demandé et ce qui a été livré avec les dates, les images des posts, les vrais commentaires sans nom, ce que l'agence a fait, la suite pensée pour Solvi. `sans_chiffres` rempli et Marc prévenu de ce qui manque. Aucune estimation, aucun « très bonne performance », ni cachet ni commission. Le PDF ne part pas sans le « oui » de Marc.
