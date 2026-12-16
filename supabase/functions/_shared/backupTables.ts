@@ -52,6 +52,7 @@ export const TABLES_SAUVEES: readonly TableSauvee[] = [
   agent("agents"), agent("memoire_createurs"), agent("lecons"), agent("actions"), agent("demandes"),
   agent("cercle"), agent("prospects"), agent("skills_privees", { cle: ["nom"] }),
   agent("negociations"), agent("profils_contacts", { cle: ["email"] }),
+  agent("strategie"),
 ];
 
 /** Raisons d'exclusion, telles qu'écrites dans le LISEZMOI. */

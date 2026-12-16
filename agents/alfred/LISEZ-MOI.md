@@ -29,7 +29,7 @@ Alfred est l'assistant de Marc, avec **son propre bot Telegram**. Il tourne sur 
 | Nouveau créateur | Contrat de représentation, fiche, accès, media kit, bienvenue, mémoire, chacun en tâche |
 | Droits d'utilisation | Registre des droits vendus aux marques (`droits_usage`) : prolongation proposée 21 jours avant la fin ; droits expirés vérifiés dans la bibliothèque publicitaire de Meta, et facture de prolongation si la vidéo tourne encore |
 | Vidéos qui cartonnent | Chaque matin, les posts qui font au moins deux fois les chiffres habituels du créateur (`posts_createur`) : relances des marques qui hésitaient, avec le nouveau chiffre |
-| Temps forts | Noël, Black Friday, Saint Valentin, rentrée, grands événements sportifs : la prospection s'y prépare 6 à 10 semaines avant |
+| Temps forts | Saint-Valentin, marathon, rentrée, Black Friday, Noël… : la prospection s'y prépare 6 à 8 semaines avant (liste dans `_shared/tempsForts.ts`) |
 | Proposition sur mesure | « Fais une proposition pour Marque » : trois créateurs adaptés, leurs chiffres, des idées et des formules chiffrées, en PDF |
 | Relecture des contrats | Contrat d'une marque envoyé en PDF ou Word : pièges repérés (droits, exclusivité, paiement, annulation, loi influence), clauses de remplacement et mail à la marque |
 | Contrôle de publication | Le lendemain d'une publication prévue : post en ligne, mention « Collaboration commerciale », @, code promo ; sinon le message au créateur |

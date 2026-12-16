@@ -100,6 +100,11 @@ export function explainItem(it: ItemLike): Explain | null {
       if (m.raison === "sequence") return { meaning: `${m.brand || "Cette marque"} n'a pas répondu à ton premier mail : la relance prévue est à envoyer.`, action: "Ouvre À contacter, en haut « Séquences du jour », et prépare la relance." };
       return { meaning: `Rien n'a bougé avec ${m.brand || "cette marque"} depuis ${m.jours} jours : ni échange noté, ni changement dans le pipeline.`, action: m.email ? "Écris-lui un mot court. Si c'est perdu, range-la dans « Perdue » dans le pipeline." : "Ajoute un mail à sa fiche contact pour lui écrire. Si c'est perdu, range-la dans « Perdue »." };
     }
+    case "tempsfort":
+      return {
+        meaning: "Les marques choisissent leurs créateurs six à huit semaines avant ce moment de l'année.",
+        action: "Alfred prépare des pistes le lundi. Regarde celles qui attendent, et ajoute au pipeline les marques auxquelles tu penses.",
+      };
     case "mails":
       return {
         meaning: "Des mails non lus attendent dans les boîtes de l'agence.",

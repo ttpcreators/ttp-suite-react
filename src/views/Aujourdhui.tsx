@@ -143,6 +143,8 @@ function primaryLabel(it: TodayItem): string {
       return (it.depot?.ids.length ?? 0) > 1 ? "Voir dans Documents" : "Ouvrir le fichier";
     case "declaration":
       return "Ouvrir la compta";
+    case "tempsfort":
+      return "Ouvrir le pipeline";
     case "marque":
       return it.marque?.raison === "immobile" ? (it.marque.email ? "Écrire à la marque" : "Ouvrir le pipeline") : it.marque?.raison === "devis" ? "Ouvrir les devis" : "Ouvrir les relances";
   }
@@ -313,6 +315,14 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
       ...(m.createur ? [["Créateur proposé", m.createur] as [string, ReactNode]] : []),
     ];
     pill = <StatusPill tone="wait" size="md">{it.sub}</StatusPill>;
+  } else if (it.tempsFort) {
+    const t = it.tempsFort;
+    eyebrow = "Temps fort de l'année";
+    rows = [
+      ["Date", t.date ? longDate(isoToDate(t.date)) : "À vérifier"],
+      ["À proposer", `${shortDate(isoToDate(t.du))} au ${shortDate(isoToDate(t.au))}`],
+      ["Marques", t.marques],
+    ];
   } else if (it.declaration) {
     const d = declarationDetail(it.declaration, it.daysLeft ?? 0);
     eyebrow = d.eyebrow;
@@ -695,10 +705,11 @@ export function Aujourdhui() {
         collabSteps: stepsByCollab,
         statsCreators,
         declarations,
+        tempsForts: canPipeline,
         snoozed,
         now,
       }),
-    [todos, events, briefs, money, invoices, contracts, collabs, stepsByCollab, statsCreators, declarations, snoozed, now],
+    [todos, events, briefs, money, invoices, contracts, collabs, stepsByCollab, statsCreators, declarations, canPipeline, snoozed, now],
   );
   // « C'est fait » retire aussi une ligne d'anticipation (contrat, collab, stats, rendez-vous…)
   // pour la journée, comme les lignes du jour : sinon le bouton ne fait rien de visible.
@@ -967,7 +978,7 @@ export function Aujourdhui() {
     if (it.kind === "mails") return go("mails");
     if (it.kind === "brief") return go("briefs");
     if (it.kind === "declaration") return go("compta");
-    if (it.kind === "echeance" || it.kind === "contrat" || it.kind === "collab" || it.kind === "stats") return openSource(it);
+    if (it.kind === "echeance" || it.kind === "contrat" || it.kind === "collab" || it.kind === "stats" || it.kind === "tempsfort") return openSource(it);
     return go("planning");
   };
   const openSource = (it: TodayItem) => {
@@ -982,6 +993,7 @@ export function Aujourdhui() {
     if (it.marque) return it.marque.raison === "devis" ? openDevis() : go(it.marque.raison === "sequence" ? "whatsapp" : "prospection");
     if (it.kind === "contrat") return go("echeances");
     if (it.kind === "stats") return go("roster");
+    if (it.kind === "tempsfort") return go("prospection");
     if (it.kind === "declaration") return go("compta");
     if (it.kind === "collab" && it.collab) {
       requestIntent("collab:open", it.collab.id); // la page Collabs ouvre sa fiche
