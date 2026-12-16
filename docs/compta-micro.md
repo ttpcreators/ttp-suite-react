@@ -64,11 +64,30 @@ aux marques » de la page Compta.
 - **À mettre de côté** : part des créateurs pas encore versée ; cotisations des périodes pas
   encore déclarées, même échues (un oubli reste à payer) ; TVA encaissée des périodes où elle
   n'est pas encore déclarée.
+- **TVA à vérifier** (depuis le 16 décembre 2026) : la TVA écrite sur une facture au nom de l'agence
+  alors qu'elle est en franchise. Elle n'entre dans aucune déclaration, mais celle qui est encaissée
+  compte dans « À mettre de côté » : une TVA facturée est en principe due du seul fait de sa mention
+  ([BOI-TVA-DECLA-30-20-20-30](https://bofip.impots.gouv.fr/bofip/1531-PGP.html/identifiant=BOI-TVA-DECLA-30-20-20-30-20250108),
+  3 de l'article 283 du CGI). « Réglée » range `tva-reglee:<id>` dans `comptaSettings` : la facture
+  n'est pas modifiée.
 - **Vraiment disponible** = solde − à mettre de côté.
 - **Ce que je prends** (par collab) : commission HT, cotisations, net.
 - **Deux façons d'encaisser** par collab (fiche collab) : l'agence encaisse puis reverse, ou le
   créateur encaisse et l'agence lui facture sa commission (« Créer la facture » prépare la bonne).
   Défaut : le « mandat d'encaissement » du contrat de représentation du créateur, sinon l'agence.
+
+## L'année (onglet « L'année », depuis le 16 décembre 2026)
+
+- Calculs dans `src/lib/comptaAnnee.ts`, à partir des mêmes lignes que le compte pro. Chaque mois, au
+  centime : encaissé = TVA + part des créateurs + part de l'agence. Reste = part de l'agence − URSSAF
+  (avant les dépenses, pas suivies). Une facture compte au jour du paiement, à l'heure de Paris.
+- Le reste peut être négatif : une facture au nom de l'agence fait cotiser sur tout son HT, part du
+  créateur comprise.
+- Seuils : d'après les encaissements et les seuils 2026, sans prorata la première année.
+- « À compléter » constate (numéros manquants, dates, adresse et SIRET des clients, mentions de
+  l'émetteur) et ne corrige rien.
+- « Télécharger » : classeur Excel (`comptaDossier.ts`, `comptaDossierFichier.ts`), 7 onglets. Le mode
+  de règlement, exigé au livre des recettes d'un commerçant, reste à compléter à la main.
 
 ## Déclarations (« À déclarer », depuis le 30 novembre 2026)
 
@@ -97,5 +116,6 @@ aux marques » de la page Compta.
   ne s'affiche alors). Changer « Chaque mois / Chaque trimestre » change les périodes : une
   déclaration notée sur l'ancien découpage ne compte plus.
 
-**Limite** : l'app ne connaît pas la date réelle des virements (pas de colonne « payée le ») ; une
-facture compte à sa date d'émission, sinon à son échéance.
+**Limite** : la date de paiement (`paid_at`) est le jour où la facture est passée « Payée » dans l'app,
+pas forcément celui du virement. Sans elle (anciennes factures), une facture compte à sa date
+d'émission, sinon à son échéance.

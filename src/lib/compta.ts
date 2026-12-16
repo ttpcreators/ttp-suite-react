@@ -119,6 +119,11 @@ export type InvoiceLine = {
   social: number;
   /** Ce que l'agence doit au créateur pour cette facture. */
   owedCreator: number;
+  /**
+   * TVA écrite sur une facture de l'agence alors qu'elle est en franchise (0 sinon) : en
+   * principe due à l'État du seul fait d'être facturée (docs/compta-micro.md). À vérifier.
+   */
+  tvaHorsRegime: number;
 };
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})/;
@@ -173,7 +178,9 @@ export function invoiceLine(inv: ComptaInvoice, detail: ComptaDetail | null | un
   }
   // Franchise de TVA (choix de Marc, 2 nov. 2026) : aucune TVA n'est comptée, y compris celle
   // portée par d'anciennes factures.
+  // Elle n'entre dans aucune déclaration, mais elle est signalée à part (`tvaHorsRegime`).
   if (s.vatRegime === "franchise") vatDue = 0;
+  const tvaHorsRegime = s.vatRegime === "franchise" && (kind === "commission" || billed === "agence") ? t.tva : 0;
   return {
     id: inv.id,
     collabId: inv.collab_id ?? null,
@@ -191,7 +198,21 @@ export function invoiceLine(inv: ComptaInvoice, detail: ComptaDetail | null | un
     vatDue: cents(vatDue),
     social: cents((agencyCA * socialRate(s)) / 100),
     owedCreator: cents(owedCreator),
+    tvaHorsRegime: cents(tvaHorsRegime),
   };
+}
+
+/**
+ * « Réglée » (page Compta, « TVA à vérifier ») : une entrée par facture dans `comptaSettings`
+ * (`"tva-reglee:<id>": { at, by }`), comme les « C'est déclaré ». La facture n'est pas modifiée.
+ */
+export const TVA_REGLEE_PREFIX = "tva-reglee:";
+export const tvaRegleeKey = (invoiceId: string) => `${TVA_REGLEE_PREFIX}${invoiceId}`;
+export function readTvaReglees(raw: unknown): Set<string> {
+  const out = new Set<string>();
+  if (!raw || typeof raw !== "object") return out;
+  for (const [key, v] of Object.entries(raw as Record<string, unknown>)) if (v && key.startsWith(TVA_REGLEE_PREFIX)) out.add(key.slice(TVA_REGLEE_PREFIX.length));
+  return out;
 }
 
 // ── Périodes de déclaration URSSAF ──────────────────────────────────────────────
@@ -339,6 +360,8 @@ export type ComptePro = {
     urssaf: number;
     /** TVA encaissée des périodes pas encore déclarées. */
     tva: number;
+    /** TVA encaissée sur des factures faites avec TVA alors que l'agence est en franchise, pas encore réglée. */
+    tvaHorsRegime: number;
   };
   /** Solde moins tout ce qui est à mettre de côté. */
   dispo: number;
@@ -361,7 +384,7 @@ const k = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
  * de côté » quand elle est déclarée, jamais parce que sa date limite est passée (sauf les
  * anciennes périodes, voir DECLARATIONS_FROM).
  */
-export function comptePro(lines: InvoiceLine[], payouts: Record<string, Payout[]>, s: ComptaSettings, today: string, declared: Declared = {}): ComptePro {
+export function comptePro(lines: InvoiceLine[], payouts: Record<string, Payout[]>, s: ComptaSettings, today: string, declared: Declared = {}, tvaReglees: ReadonlySet<string> = new Set()): ComptePro {
   const encaisse = cents(lines.reduce((a, l) => a + l.cashIn, 0));
   let verse = 0;
   const paidBy = new Map<string, number>();
@@ -418,8 +441,9 @@ export function comptePro(lines: InvoiceLine[], payouts: Record<string, Payout[]
   pending.sort((a, b) => a.period.localeCompare(b.period) || (a.kind === b.kind ? 0 : a.kind === "urssaf" ? -1 : 1));
   const caYear = cents(lines.reduce((a, l) => a + (l.day?.startsWith(year) ? l.agencyCA : 0), 0));
   const solde = cents(encaisse - verse);
-  const aside = { createurs: cents(createurs), urssaf: cents(urssaf), tva: cents(tva) };
-  return { encaisse, verse, solde, aside, dispo: cents(solde - aside.createurs - aside.urssaf - aside.tva), caYear, openPeriods: [...open].sort(), openCA: cents(openCA), tvaDeclared: cents(tvaDeclared), pending };
+  const tvaHorsRegime = cents(lines.reduce((a, l) => a + (l.cashIn > 0 && !tvaReglees.has(l.id) ? l.tvaHorsRegime : 0), 0));
+  const aside = { createurs: cents(createurs), urssaf: cents(urssaf), tva: cents(tva), tvaHorsRegime };
+  return { encaisse, verse, solde, aside, dispo: cents(solde - aside.createurs - aside.urssaf - aside.tva - aside.tvaHorsRegime), caYear, openPeriods: [...open].sort(), openCA: cents(openCA), tvaDeclared: cents(tvaDeclared), pending };
 }
 
 // ── Seuils ──────────────────────────────────────────────────────────────────────
