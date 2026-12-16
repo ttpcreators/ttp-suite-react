@@ -59,7 +59,10 @@ export type FaitsCollab = {
   fondateur: boolean;
   /** Produits offerts : ni facture ni versement. */
   gifting: boolean;
-  /** La marque paie le créateur directement : rien à lui verser. */
+  /**
+   * « Créateur encaisse » : la marque paie le créateur directement. Rien à lui verser ; la facture
+   * de l'agence est sa commission, en brouillon jusqu'à ce que le créateur soit payé.
+   */
   payeeAuCreateur: boolean;
 };
 
@@ -98,6 +101,7 @@ export function actionCollab(c: CollabPourAction, f: FaitsCollab, now: Date = ne
   if (!isInProgress(c.status, c.step)) return null;
   const prenom = firstNameOf(c.creator);
   const marque = c.brand.trim() || "La marque";
+  const qui = prenom || "le créateur";
   if (c.step <= 6 && !prenom) {
     return { chez: "toi", titre: "Choisis le créateur", detail: "Cette collab n'a pas encore de créateur.", geste: "choisir-createur", bouton: "Choisir le créateur", court: "Choisir" };
   }
@@ -127,12 +131,15 @@ export function actionCollab(c: CollabPourAction, f: FaitsCollab, now: Date = ne
     case 7:
       if (f.gifting) return { chez: "toi", titre: "Rien à facturer", detail: "Cette collab est en produits offerts.", geste: "passer", bouton: "Continuer", court: "Continuer" };
       if (!f.fondateur) return FONDATEUR("Facture à créer");
+      if (f.payeeAuCreateur && !f.facture) return { chez: "toi", titre: "Prépare ta commission", detail: `Elle reste en brouillon jusqu'à ce que ${marque} ait payé ${qui}.`, geste: "creer-facture", bouton: "Préparer la commission", court: "Préparer" };
+      if (f.payeeAuCreateur && f.facture?.status === "brouillon") return { chez: "toi", titre: "Ta commission est prête", detail: `${f.facture.ref} reste en brouillon jusqu'à ce que ${marque} ait payé ${qui}.`, geste: "passer", bouton: "Continuer", court: "Continuer", ligne: "Commission en brouillon" };
       if (f.facture) return ouvrirFacture(f.facture);
       return { chez: "toi", titre: "Crée la facture", detail: "Le brouillon est prérempli. Tu le relis avant de l'envoyer.", geste: "creer-facture", bouton: "Créer la facture", court: "Facturer" };
     case 8: {
       if (f.gifting) return { chez: "toi", titre: "Rien à encaisser", detail: "Cette collab est en produits offerts.", geste: "passer", bouton: "Continuer", court: "Continuer" };
       if (!f.fondateur) return { ...FONDATEUR("Paiement attendu"), chez: "marque", detail: "Un fondateur suit le paiement." };
       const iv = f.facture;
+      if (f.payeeAuCreateur && (!iv || iv.status === "brouillon")) return { chez: "marque", titre: "Paiement attendu", detail: `${marque} paie ${qui} directement.${iv ? " Ta commission reste en brouillon d'ici là." : ""}` };
       if (iv?.status === "brouillon") return ouvrirFacture(iv);
       if (iv?.status === "payee") return { chez: "toi", titre: "La facture est payée", detail: `${iv.ref} est réglée.`, geste: "passer", bouton: "Continuer", court: "Continuer", ligne: "Facture payée" };
       if (iv && isOverdueInvoice(iv, now)) {
@@ -140,15 +147,27 @@ export function actionCollab(c: CollabPourAction, f: FaitsCollab, now: Date = ne
         return { chez: "toi", titre: "Relance le paiement", detail: `${iv.ref} devait être réglée${le ? ` le ${le}` : ""}. Le mail est prêt.`, geste: "relancer-paiement", bouton: "Relancer le paiement", court: "Relancer", ligne: le ? `À payer depuis le ${le}` : "Paiement en retard" };
       }
       const le = iv?.date ? fmtDay(iv.date) : "";
-      return { chez: "marque", titre: "Paiement attendu", detail: le ? `${iv?.ref} est à régler avant le ${le}.` : "La facture est partie, le paiement n'est pas encore noté.", ...(le ? { ligne: `À payer avant le ${le}` } : {}) };
+      return { chez: f.payeeAuCreateur ? "createur" : "marque", titre: "Paiement attendu", detail: le ? `${iv?.ref} est à régler avant le ${le}.` : "La facture est partie, le paiement n'est pas encore noté.", ...(le ? { ligne: `À payer avant le ${le}` } : {}) };
     }
     case 9:
-      if (f.gifting || f.payeeAuCreateur) return { chez: "toi", titre: "Rien à verser", detail: f.gifting ? "Cette collab est en produits offerts." : `${marque} paie ${prenom || "le créateur"} directement.`, geste: "passer", bouton: "Continuer", court: "Continuer" };
+      if (f.gifting) return { chez: "toi", titre: "Rien à verser", detail: "Cette collab est en produits offerts.", geste: "passer", bouton: "Continuer", court: "Continuer" };
+      if (f.payeeAuCreateur && f.fondateur) return commission(f.facture, qui, now);
       if (!f.fondateur) return FONDATEUR("Créateur à payer");
       return { chez: "toi", titre: prenom ? `Verse sa part à ${prenom}` : "Verse sa part au créateur", detail: "La marque a payé. Fais le virement, puis note-le dans Reversements.", geste: "verser", bouton: "Ouvrir Reversements", court: "Verser" };
     default:
       return { chez: "toi", titre: "Prépare le bilan", detail: `Les chiffres de la collab sont déjà remplis pour ${marque}.`, geste: "bilan", bouton: "Préparer le bilan", court: "Bilan" };
   }
+}
+
+/** « Créateur encaisse », une fois le créateur payé : c'est le moment d'envoyer la commission. */
+function commission(iv: FactureFaits | null | undefined, qui: string, now: Date): ActionCollab {
+  const paye = `La marque a payé ${qui}.`;
+  if (iv === null) return { chez: "toi", titre: "Crée ta commission", detail: `${paye} Le brouillon est prérempli.`, geste: "creer-facture", bouton: "Créer la commission", court: "Facturer" };
+  if (iv?.status === "brouillon") return { chez: "toi", titre: "Envoie ta commission", detail: `${paye} ${iv.ref} peut partir.`, geste: "ouvrir-facture", bouton: "Ouvrir la facture", court: "Ouvrir", ligne: "Commission à envoyer" };
+  if (!iv || iv.status === "payee") return { chez: "toi", titre: "Rien à verser", detail: iv ? `${paye} Ta commission est réglée.` : paye, geste: "passer", bouton: "Continuer", court: "Continuer" };
+  const le = iv.date ? fmtDay(iv.date) : "";
+  if (isOverdueInvoice(iv, now)) return { chez: "toi", titre: "Relance ta commission", detail: `${iv.ref} devait être réglée${le ? ` le ${le}` : ""}. Le mail est prêt.`, geste: "relancer-paiement", bouton: "Relancer le paiement", court: "Relancer", ligne: "Commission en retard" };
+  return { chez: "createur", titre: "Commission attendue", detail: `${iv.ref} est à régler${le ? ` avant le ${le}` : ""}.`, ligne: le ? `À payer avant le ${le}` : "Commission envoyée" };
 }
 
 function ouvrirFacture(iv: FactureFaits): ActionCollab {
