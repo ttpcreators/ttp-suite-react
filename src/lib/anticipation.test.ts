@@ -299,3 +299,19 @@ describe("anticipation : déclaration URSSAF (page Compta)", () => {
     expect(declarationDetail(t4(), 3).pill).toEqual({ tone: "wait", text: "À faire dans 3 j" });
   });
 });
+
+describe("temps forts à proposer aux marques", () => {
+  const le = (now: Date, over: Partial<AnticipationInput> = {}) => buildAnticipation({ ...base, tempsForts: true, now, ...over });
+  it("une ligne dans « À anticiper », de 7 jours avant l'ouverture à la fermeture", () => {
+    expect(le(new Date(2026, 11, 12, 9))).toEqual([]);
+    const [avant] = le(new Date(2026, 11, 16, 9));
+    expect(avant).toMatchObject({ id: "tf:saint-valentin:2027", kind: "tempsfort", section: "later", title: "Temps fort : Saint-Valentin", metaSub: "ouvre dans 4 j" });
+    expect(le(new Date(2026, 11, 28, 9))[0].metaSub).toBe("à proposer");
+    expect(le(new Date(2027, 0, 4, 9))).toEqual([]);
+  });
+  it("rien sans accès au pipeline, ni une fois reportée", () => {
+    const now = new Date(2026, 11, 22, 9);
+    expect(le(now, { tempsForts: false })).toEqual([]);
+    expect(le(now, { snoozed: { "tf:saint-valentin:2027": "2026-12-23" } })).toEqual([]);
+  });
+});

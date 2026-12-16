@@ -133,7 +133,7 @@ Un bon talent manager voit le problème trois jours avant qu'il arrive (demande 
 8. **Une publication faite** : la facture prête (voir « La facture prête dès la publication ») ; **un paiement reçu** : le reversement au créateur prêt.
 9. **Des droits d'utilisation** qui finissent dans 30 jours, ou une marque qui republie sans droits : la proposition de prolongation prête.
 10. **Un contrat de créateur** avec l'agence qui finit dans 60 jours, ou un créateur qui ne poste plus ou baisse fort : une ligne pour Marc, avec le message prêt.
-11. **Un temps fort** dans 6 semaines (Saint Valentin, fête des mères, rentrée, Black Friday, Noël) : les marques à démarcher et les créateurs à proposer.
+11. **Un temps fort** dont la fenêtre s'ouvre cette semaine ou se ferme dans 7 jours sans piste préparée (outil `strategie`) : les marques à démarcher et les créateurs à proposer.
 Trois au plus par point, les plus proches d'abord, dans URGENT ou ARGENT. Une situation déjà signalée ne revient que si elle s'aggrave.
 
 ## Ta présence (l'alerte si tu tombes)

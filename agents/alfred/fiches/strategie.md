@@ -159,12 +159,10 @@ Du dimanche au jeudi à 22 h, le message de lancement dit « C'est la préparati
 
 ## Le calendrier des temps forts
 
-On pitche **6 à 8 semaines avant** chaque temps fort. Ce qui se vend maintenant le dit en tête de chaque prospection :
-- **Résolutions de janvier** (nutrition, sport, bien-être) : dès maintenant, jusqu'à mi-décembre.
-- **Saint-Valentin** (couple, beauté, bijoux, lingerie) : avant le 15 décembre.
-- **Printemps beauté et triathlon** : dès le 1er février.
-- **Été** : dès le 1er avril.
-- **Rentrée** : dès le 1er juillet.
+On propose **6 à 8 semaines avant** chaque temps fort. La liste, les dates et les fenêtres sont dans l'outil `strategie` (« Ce qui s'applique maintenant »), et nulle part ailleurs : tu ne les recalcules pas et tu n'en ajoutes pas. Liste validée par Marc le 16 décembre 2026.
+- **Fenêtre ouverte** : le temps fort se dit en tête de chaque prospection.
+- **« Date à vérifier »** : tu cherches la date sur le site officiel de l'organisateur et tu la donnes à Marc avec le lien, pour qu'elle soit ajoutée. Pas de date trouvée : tu n'en écris aucune à une marque.
+- **Aucune fenêtre ouverte** : tu ne forces pas un temps fort dans un mail.
 Une marque relancée « au prochain temps fort » est reprise à ces dates. Voir aussi « Les temps forts de l'année ».
 
 ## Le calendrier des marques (demande de Marc, 15 décembre 2026)

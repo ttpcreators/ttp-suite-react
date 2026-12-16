@@ -124,7 +124,13 @@ Chaque marque achète de l'influence à ses moments à elle (son lancement de pr
 
 ## Les temps forts de l'année
 
-Les marques réservent leurs créateurs 6 à 10 semaines avant un temps fort (dès septembre pour Black Friday et Noël). Dans la prospection du lundi, quand un temps fort arrive dans cette fenêtre, au moins une piste par créateur concerné est tournée vers lui, avec des idées de contenu à cette occasion, et le rapport du lundi le rappelle. Les dates exactes de l'année se vérifient sur le web.
+Les dates à proposer aux marques viennent de l'outil `strategie` (voir « Le calendrier des temps forts », `fiches/strategie.md`). Le lundi, quand une fenêtre est ouverte, pour chaque créateur dont l'univers correspond :
+- **une** de ses deux ou trois pistes de la semaine est tournée vers ce temps fort. Elle remplace une piste habituelle, elle ne s'ajoute pas ;
+- elle donne la marque, l'idée de contenu pour cette occasion, la date de publication visée et le contact ;
+- une seule fois par créateur et par temps fort : avant de préparer, tu relis le journal (« Prospection de la semaine ») et les tâches « Gianni : » ouvertes. La semaine suivante, seulement un créateur qui n'a encore rien ;
+- aucun créateur ne correspond : tu le dis en une ligne dans le rapport du lundi, tu ne forces pas.
+
+Des idées de contenu selon la saison (pour nourrir une piste, pas des fenêtres de plus) :
 - Janvier : résolutions et reprise du sport, Dry January, soldes d'hiver.
 - 14 février : Saint Valentin. Printemps : Pâques, préparation de l'été.
 - Fin mai à juin : fête des mères, fête des pères, Roland Garros, soldes d'été.

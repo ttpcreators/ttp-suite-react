@@ -1,25 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEAL_MINIMUM_HT, REGLES_OFFRE, alerteDealMinimum, strategieTexte, tempsFortsDuMoment } from "./strategie.ts";
+import { DEAL_MINIMUM_HT, REGLES_OFFRE, alerteDealMinimum, strategieTexte } from "./strategie.ts";
 import { rcDefaultConfig } from "./representation.ts";
-
-describe("tempsFortsDuMoment", () => {
-  it("fin novembre : résolutions de janvier et Saint-Valentin", () => {
-    const t = tempsFortsDuMoment("2026-11-20");
-    expect(t).toHaveLength(2);
-    expect(t[0]).toMatch(/Résolutions/);
-    expect(t[1]).toMatch(/Saint-Valentin/);
-  });
-  it("une fenêtre qui passe le 31 décembre", () => {
-    expect(tempsFortsDuMoment("2027-01-10")).toEqual([expect.stringMatching(/Résolutions/)]);
-    expect(tempsFortsDuMoment("2026-12-20")).toEqual([expect.stringMatching(/Résolutions/)]);
-  });
-  it("printemps, été, rentrée ; rien en juin", () => {
-    expect(tempsFortsDuMoment("2027-02-01")[0]).toMatch(/Printemps/);
-    expect(tempsFortsDuMoment("2027-04-01")[0]).toMatch(/Été/);
-    expect(tempsFortsDuMoment("2027-07-14")[0]).toMatch(/Rentrée/);
-    expect(tempsFortsDuMoment("2027-06-15")).toEqual([]);
-  });
-});
 
 describe("alerteDealMinimum", () => {
   it("signale un deal sous 500 € HT, pas au-dessus", () => {
@@ -39,6 +20,12 @@ describe("strategieTexte", () => {
     expect(t).toMatch(/Ce qui s'applique maintenant \(2026-11-20\)/);
     expect(t).toMatch(/Saint-Valentin/);
     expect(t).toContain(REGLES_OFFRE);
+  });
+  it("temps forts : fenêtre ouverte, prochain, et dates de l'année", () => {
+    expect(t).toMatch(/Temps forts à proposer : Résolutions de janvier, 1er janvier/);
+    expect(t).toMatch(/Prochain : Saint-Valentin, 14 février/);
+    expect(t).toMatch(/Les dates de 2027 : .*Noël/);
+    expect(strategieTexte("2026-12-16")).toMatch(/aucune fenêtre ouverte\. Prochain : Saint-Valentin/);
   });
   it("qui valide : Gianni pour la prospection, Marc pour le reste ; Alfred en soutien de Gianni", () => {
     expect(t).toMatch(/la prospection \([^)]*\) sur le oui de Gianni/);
