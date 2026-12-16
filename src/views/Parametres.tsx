@@ -75,6 +75,7 @@ export type NotifPrefs = {
   pushErrors?: boolean; // push : un bug (crash de rendu) est survenu dans l'app
   pushTeamActivity?: boolean; // push : un autre compte agence a ajouté / terminé / supprimé qqch
   bellTeamActivity?: boolean; // cloche : actions des autres comptes agence
+  bellMediakits?: boolean; // cloche : media kits ouverts hier (compteur anonyme)
 };
 
 const on = (v: boolean | undefined) => v !== false; // défaut = activé
@@ -1776,6 +1777,7 @@ export function Parametres() {
               </div>
             </Card>
             <Card title="Activité des créateurs" hint="Quand un créateur ajoute une tâche, une idée ou un évènement depuis son espace.">
+              <PrefRow label="Media kits ouverts la veille, dans la cloche" hint="Une ligne par jour au plus, avec le nombre d'ouvertures par créateur. Compteur anonyme : on ne sait pas qui a ouvert." checked={on(prefs.bellMediakits)} onChange={(v) => setPref("bellMediakits", v)} />
               <PrefRow label="Notification immédiate sur le téléphone" hint="Un push dès qu'un créateur ajoute quelque chose." checked={on(prefs.pushCreatorActivity)} onChange={(v) => setPref("pushCreatorActivity", v)} />
               <PrefRow label="Aussi quand il écrit sur une tâche ou une idée" hint="Sous-tâche, description, message d'avancement, tâche demandée terminée ou tâche supprimée : un push par tâche toutes les 10 minutes au plus." checked={on(prefs.pushCreatorUpdates)} onChange={(v) => setPref("pushCreatorUpdates", v)} />
               <PrefRow label="Afficher dans la cloche" hint="L'activité des 7 derniers jours en haut des notifications de l'app." checked={on(prefs.bellCreatorActivity)} onChange={(v) => setPref("bellCreatorActivity", v)} />

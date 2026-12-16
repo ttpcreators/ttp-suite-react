@@ -3,6 +3,10 @@ import { ChevronRight, ExternalLink } from "@/components/icons";
 import { controlerBiosKit } from "@/components/kit-check";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { supabase } from "@/lib/supabase";
+import { HelpTip } from "@/components/ui/help-tip";
+import { todayISO } from "@/lib/dates";
+import { ilYAJours, ouverturesParCreateur, texteOuvertures, type Ouverture } from "@/lib/mediakitOuvertures";
+import { lienInterne } from "@/lib/mediakitSlug";
 import { cn, titleCase } from "@/lib/utils";
 import { siteSlugFor, type MkRow } from "@/lib/mediakitSlug";
 import { chiffresAnciens, derniersChiffres, kitEtat, type KitEtat } from "@/lib/mediakitRoster";
@@ -45,6 +49,7 @@ export function MediakitRoster({
   onOpen: (id: string) => void;
 }) {
   const [blobs, setBlobs] = useState<Record<string, Blob> | null>(null);
+  const [ouvertures, setOuvertures] = useState<Map<string, number> | null>(null);
   useEffect(() => {
     let alive = true;
     supabase
@@ -55,6 +60,14 @@ export function MediakitRoster({
         const m: Record<string, Blob> = {};
         for (const r of (data as Blob[] | null) ?? []) m[r.id] = r;
         setBlobs(m);
+      });
+    // Compteur anonyme du site, 7 derniers jours (null : table pas encore en place, rien d'affiché).
+    supabase
+      .from("mediakit_ouvertures")
+      .select("creator_id,jour,n")
+      .gte("jour", ilYAJours(todayISO(), 6))
+      .then(({ data, error }) => {
+        if (alive && !error) setOuvertures(ouverturesParCreateur((data as Ouverture[] | null) ?? []));
       });
     return () => {
       alive = false;
@@ -81,7 +94,14 @@ export function MediakitRoster({
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="px-1 text-[12px] text-muted-foreground">Choisis un créateur pour ouvrir son media kit : il se met à jour en ligne sur ttpcreators.pro.</p>
+      <p className="px-1 text-[12px] text-muted-foreground">Choisis un créateur pour ouvrir son media kit : il se met à jour en ligne sur ttpcreators.pro.
+        {ouvertures && (
+          <HelpTip title="Ouvertures des media kits" className="ml-1.5 align-[-2px]">
+            <span>Nombre de fois où la page d'un kit a été regardée au moins 5 secondes, sur 7 jours.</span>
+            <span>Compteur anonyme : on ne sait pas qui a ouvert. Les aperçus de lien et tes visites depuis l'app ne comptent pas, un PDF en pièce jointe non plus.</span>
+          </HelpTip>
+        )}
+      </p>
       <div className="overflow-hidden rounded-2xl border border-border bg-surface">
         {rows.map(({ c, affiche, date, inactif, url }, i) => {
           const vieux = chiffresAnciens(date);
@@ -121,7 +141,7 @@ export function MediakitRoster({
                   )}
                   {url && (
                     <a
-                      href={`https://${url}/`}
+                      href={lienInterne(`https://${url}/`)}
                       target="_blank"
                       rel="noreferrer"
                       onClick={(e) => e.stopPropagation()}
@@ -133,6 +153,13 @@ export function MediakitRoster({
                   )}
                 </div>
               </div>
+              {ouvertures?.get(c.id) ? (
+                <span className="shrink-0 text-right text-[12px] leading-tight tabular-nums text-foreground">
+                  <span className="sm:hidden">{ouvertures.get(c.id)} ouv.</span>
+                  <span className="hidden sm:inline">{texteOuvertures(ouvertures.get(c.id)!)}</span>
+                  <span className="block text-[11px] text-faint">sur 7 j</span>
+                </span>
+              ) : null}
               <ChevronRight className="h-4 w-4 shrink-0 text-faint" />
             </div>
           );

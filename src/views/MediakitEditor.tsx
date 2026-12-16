@@ -1,6 +1,6 @@
 import { askConfirm } from "@/components/ui/action-menu";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { siteSlugify, siteSlugFor, type MkRow } from "@/lib/mediakitSlug";
+import { lienInterne, siteSlugify, siteSlugFor, type MkRow } from "@/lib/mediakitSlug";
 import { keyboardProps } from "@/lib/inputKeyboard";
 import { Plus, Trash2, Save, ExternalLink, ChevronLeft, Wand2, Image as ImageIcon, Check, Sparkles, Euro, UserRound, Users, BarChart3, Share2, ListChecks, Store, Languages, type LucideIcon } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
@@ -524,7 +524,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
           <div className="flex flex-wrap items-center gap-2">
             {publicUrl && (
               <a
-                href={publicUrl}
+                href={lienInterne(publicUrl)}
                 target="_blank"
                 rel="noreferrer"
                 className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover"
@@ -534,7 +534,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
             )}
             {publicUrl && (
               <a
-                href={`${publicUrl}en/`}
+                href={lienInterne(`${publicUrl}en/`)}
                 target="_blank"
                 rel="noreferrer"
                 title="Version anglaise, pour les marques étrangères"
@@ -545,7 +545,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
             )}
             {publicUrl && mk.ugc?.enabled && (
               <a
-                href={`${publicUrl}ugc/`}
+                href={lienInterne(`${publicUrl}ugc/`)}
                 target="_blank"
                 rel="noreferrer"
                 className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover"
