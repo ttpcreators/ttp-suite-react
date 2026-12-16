@@ -63,7 +63,10 @@ import { notifyCreator } from "@/lib/push";
 import { factureDonneReversement } from "@/lib/argentPush";
 import { partyBrand } from "@/lib/brandRecord";
 import { texteMarqueAPaye } from "@/lib/factureStatut";
-import { changerStatutFacture } from "@/lib/factureStatutDb";
+import { changerStatutFacture, numeroApresEmission } from "@/lib/factureStatutDb";
+import { dejaEmise, numeroAffiche, numeroDe, passeEmise, retourBrouillonInterdit } from "../../supabase/functions/_shared/factureNumero.ts";
+import { avoirPossible, creerAvoir, loadAvoirs, type Avoir } from "@/lib/avoir";
+import { ligneSiret, mentionsManquantes, nomAvecEI, parReglement, REGLEMENTS } from "@/lib/factureMentions";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { PhoneMenu } from "@/components/ui/phone-bar";
 import { IosSheet, Overlay } from "@/components/mobile/ios-sheet";
@@ -132,9 +135,15 @@ type Details = {
   /** Devise de la facture (absente = EUR) et valeur d'une unité en euros, pour le CA et la commission. */
   currency?: string;
   fxRate?: number;
+  /** Jour de la prestation (vide : pas écrit sur la facture) et mode de règlement (lot 2 de la compta). */
+  serviceDate?: string;
+  reglement?: string;
   /** Devis : acompte demandé à la signature (% du total), affiché sur le devis (lot 1, 2026-12-01). */
   acompte?: number;
 };
+
+/** Copie de la facture et de l'émetteur gardée dans un avoir : son PDF ne change plus. */
+type AvoirContenu = { issuer: Issuer; details: Details; brand: string; creator: string | null; creatorLegal?: { address?: string | null; siren?: string | null } | null };
 
 type Draft = Details & {
   id: string | null;
@@ -211,6 +220,11 @@ const STATUS_OPTIONS: { value: InvoiceStatus; label: string }[] = [
   { value: "annulee", label: "Annulée" },
 ];
 
+/** Statuts proposés : une facture émise ne redevient jamais un brouillon (numéro définitif). */
+function statusOptionsFor(row: { status: string; ref: string } | null | undefined) {
+  return row && dejaEmise(row) ? STATUS_OPTIONS.filter((o) => o.value !== "brouillon") : STATUS_OPTIONS;
+}
+
 const DEFAULT_ISSUER: Issuer = {
   name: "TTP Creators",
   legalForm: "",
@@ -249,11 +263,12 @@ function num(s: unknown): number {
 function qtyNum(s: unknown): number {
   return /^\s*\d+,\d+\s*$/.test(String(s ?? "")) ? (parseDecimal(s) ?? 0) : num(s);
 }
-/** Prochain numéro de facture à partir des réfs existantes (« AAAA-NNN »). */
-function nextRefFrom(refs: string[]): string {
-  const max = refs.reduce((m, ref) => Math.max(m, Number(String(ref).split("-").pop()) || 0), 180);
-  return `${new Date().getFullYear()}-${String(max + 1).padStart(3, "0")}`;
-}
+/*
+ * Numéro de facture : un brouillon n'en a pas. Le numéro suivant de l'année est donné à
+ * l'émission (en attente, payée, en retard) par la base, sous verrou, et ne change plus
+ * (supabase/sql/2026-12-01-factures-numero-a-lemission.sql ; règles :
+ * supabase/functions/_shared/factureNumero.ts). Ici, il est seulement relu.
+ */
 /** Montant fr-FR à 2 décimales avec séparateur de milliers (« 1 273,00 € »).
  *  Les espaces fines insécables (U+202F) sont normalisées en U+00A0 : certaines
  *  polices/moteurs mobiles ne les affichent pas et collaient les milliers. */
@@ -333,25 +348,31 @@ function invoiceHTML(o: {
   creatorLegal?: { address?: string | null; siren?: string | null } | null;
   /** « devis » : même document, titré Devis, avec la date de validité et le « Bon pour accord ». */
   doc?: "devis";
+  /** Avoir : même document, titré Avoir, qui cite la facture annulée. */
+  avoir?: { date: string; motif: string; factureRef: string; factureDate: string };
 }): string {
-  const { issuer, details: d, ref, brand, creator, totals } = o;
+  const { issuer, details: d, brand, creator, totals } = o;
+  // Brouillon : pas encore de numéro (il est donné à l'émission).
+  const ref = numeroAffiche(o.ref);
   const quote = o.doc === "devis";
-  // Un devis ne se règle pas : pas de coordonnées bancaires.
-  const bank = quote ? null : o.bank;
+  const avoir = o.avoir;
+  const titre = avoir ? "Avoir" : quote ? "Devis" : "Facture";
+  // Un devis et un avoir ne se règlent pas : pas de coordonnées bancaires.
+  const bank = quote || avoir ? null : o.bank;
   // Mandat : le créateur est le vendeur, l'agence émet la facture pour son compte.
   const mandat = !!d.onBehalf && !!creator && d.kind !== "commission";
-  const sellerName = mandat ? titleCase(creator as string) : issuer.name;
+  const sellerName = mandat ? titleCase(creator as string) : nomAvecEI(issuer.name, issuer.legalForm);
   const sellerLegal = mandat
     ? [o.creatorLegal?.address ?? "", o.creatorLegal?.siren ? `SIREN ${o.creatorLegal.siren}` : ""].filter(Boolean).map((l) => `<div>${esc(l)}</div>`).join("")
     : "";
   const mandatLine = mandat
-    ? `${quote ? "Devis émis" : "Facture émise"} par ${issuer.name}${issuer.siret ? ` (SIRET ${issuer.siret})` : ""} au nom et pour le compte de ${titleCase(creator as string)}, en vertu d'un mandat de facturation.`
+    ? `${avoir ? "Avoir émis" : quote ? "Devis émis" : "Facture émise"} par ${issuer.name}${issuer.siret ? ` (SIRET ${issuer.siret})` : ""} au nom et pour le compte de ${titleCase(creator as string)}, en vertu d'un mandat de facturation.`
     : "";
 
   const issuerLegal = [
     issuer.legalForm,
     issuer.address,
-    issuer.siret ? `SIRET ${issuer.siret}` : "",
+    ligneSiret(issuer.siret),
     issuer.rcs ? `RCS ${issuer.rcs}` : "",
     issuer.ape ? `APE ${issuer.ape}` : "",
     issuer.vat ? `TVA ${issuer.vat}` : "",
@@ -364,7 +385,7 @@ function invoiceHTML(o: {
 
   const clientLegal = [
     d.clientAddress,
-    d.clientSiret ? `SIRET ${d.clientSiret}` : "",
+    ligneSiret(d.clientSiret),
     d.clientVat ? `TVA ${d.clientVat}` : "",
     d.clientEmail,
   ]
@@ -395,7 +416,7 @@ function invoiceHTML(o: {
     : "";
 
   const notesBlock =
-    d.notes && d.notes.trim()
+    !avoir && d.notes && d.notes.trim()
       ? `<section class="sec"><h2>Notes</h2><div class="pre">${esc(d.notes)}</div></section>`
       : "";
 
@@ -409,10 +430,12 @@ function invoiceHTML(o: {
     quote && d.acompte
       ? ` Un acompte de ${d.acompte} % (${money(Math.round(totals.ttc * d.acompte) / 100, d.currency)}${d.franchise ? "" : " TTC"}) est demandé à la signature ; le solde est facturé à la livraison.`
       : "";
-  const legalText = quote
+  const legalText = avoir
+    ? `Cet avoir annule en totalité la facture n° ${esc(avoir.factureRef)} du ${frDate(avoir.factureDate)}.${avoir.motif ? ` Motif : ${esc(avoir.motif)}.` : ""}${d.franchise ? " TVA non applicable, art. 293 B du CGI." : ""}`
+    : quote
     ? `Devis valable jusqu'au ${frDate(d.dueDate)}. Pour l'accepter, retournez-le daté et signé, précédé de la mention
   « Bon pour accord ». Les prestations acceptées seront facturées aux montants indiqués ci-dessus.${acompteText}${d.franchise ? " TVA non applicable, art. 293 B du CGI." : ""}`
-    : `Conditions de règlement : paiement par virement au plus tard le ${frDate(d.dueDate)}.
+    : `Conditions de règlement : paiement par ${esc(parReglement(d.reglement))} au plus tard le ${frDate(d.dueDate)}.
   En cas de retard de paiement, application de pénalités égales à trois fois le taux d'intérêt légal, ainsi qu'une
   indemnité forfaitaire pour frais de recouvrement de 40 € (art. L441-10 et D441-5 du Code de commerce).
   Pas d'escompte pour paiement anticipé.${d.franchise ? " TVA non applicable, art. 293 B du CGI." : ""}`;
@@ -451,15 +474,16 @@ table.lines tr{break-inside:avoid}
   const who = brand || d.clientName || "";
   const first = creator ? titleCase(creator).split(" ")[0].toLowerCase() : "";
   const withCreator = creator && !who.toLowerCase().includes(first) ? `${who} x ${titleCase(creator)}` : who;
-  const fileTitle = pdfFileTitle(`${quote ? "Devis" : "Facture"} ${ref}`, withCreator);
+  const fileTitle = pdfFileTitle(`${titre} ${ref}`, withCreator);
   return `${docHead(fileTitle, css)}<body><div class="wrap">
 <header class="mast"><span class="id">${ttpLogoImg(30)}<span><span class="wm">${esc(issuer.name)}</span></span></span>
 <span class="r"><b>N° ${esc(ref)}</b></span></header>
-<p class="kicker">${quote ? "Devis" : "Facture"}</p>
+<p class="kicker">${titre}</p>
 <h1>N° <i>${esc(ref)}</i></h1>
 <dl class="meta">
-  <div class="row"><dt>${quote ? "Émis le" : "Émise le"}</dt><span class="lead"></span><dd>${frDate(d.issueDate)}</dd></div>
-  <div class="row"><dt>${quote ? "Valable jusqu'au" : "Échéance"}</dt><span class="lead"></span><dd>${frDate(d.dueDate)}</dd></div>
+  <div class="row"><dt>${quote || avoir ? "Émis le" : "Émise le"}</dt><span class="lead"></span><dd>${frDate(avoir ? avoir.date : d.issueDate)}</dd></div>
+  ${!quote && !avoir && d.serviceDate ? `<div class="row"><dt>Prestation réalisée le</dt><span class="lead"></span><dd>${frDate(d.serviceDate)}</dd></div>` : ""}
+  <div class="row"><dt>${avoir ? "Facture annulée" : quote ? "Valable jusqu'au" : "Échéance"}</dt><span class="lead"></span><dd>${avoir ? `N° ${esc(avoir.factureRef)} du ${frDate(avoir.factureDate)}` : frDate(d.dueDate)}</dd></div>
 </dl>
 
 <div class="parties">
@@ -468,6 +492,7 @@ table.lines tr{break-inside:avoid}
   <div><h3>${quote ? "Client" : "Facturé à"}</h3><div class="name">${esc(d.clientName || brand)}</div><div class="addr">${clientLegal}</div>
     ${d.tpoRef && d.tpoRef.trim() ? `<div class="tpo"><span>Réf. TPO</span> ${esc(d.tpoRef)}</div>` : ""}</div>
   <div><h3>Prestation</h3><div class="name">${d.kind === "commission" ? "Commission d'agence" : esc(brand)}</div>
+    <div class="addr">Prestation de services</div>
     ${creator ? `<div class="addr">Créateur : ${esc(titleCase(creator))}</div>` : ""}</div>
 </div>
 
@@ -479,7 +504,7 @@ table.lines tr{break-inside:avoid}
 <div class="totals">
   ${line("Total HT", money(totals.ht, d.currency))}
   ${vatBlock}
-  ${line("Total TTC", money(totals.ttc, d.currency), " total")}
+  ${line(avoir ? "Montant de l'avoir" : "Total TTC", money(totals.ttc, d.currency), " total")}
 </div>
 
 ${bankBlock}
@@ -544,7 +569,7 @@ const ghostBtn =
  * montre le statut AFFICHÉ (« En retard » si l'échéance est passée) ; la coche, le statut
  * enregistré.
  */
-function StatusPicker({ row, onPick }: { row: { status: string; date: string | null }; onPick: (s: InvoiceStatus) => void }) {
+function StatusPicker({ row, onPick }: { row: { status: string; date: string | null; ref: string }; onPick: (s: InvoiceStatus) => void }) {
   const [open, setOpen] = useState(false);
   const meta = shownMetaOf(row);
   return (
@@ -555,7 +580,7 @@ function StatusPicker({ row, onPick }: { row: { status: string; date: string | n
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-44 p-1" onClick={(e) => e.stopPropagation()}>
-        {STATUS_OPTIONS.map((o) => (
+        {statusOptionsFor(row).map((o) => (
           <button
             key={o.value}
             type="button"
@@ -632,6 +657,8 @@ function detailPartOf(draft: Draft): Details {
     ...(draft.kind === "commission" ? { kind: "commission" as const } : {}),
     ...(draft.kind !== "commission" && draft.onBehalf !== undefined ? { onBehalf: draft.onBehalf } : {}),
     ...(draft.currency && draft.currency !== "EUR" ? { currency: draft.currency, fxRate: draft.fxRate } : {}),
+    ...(draft.doc !== "devis" && draft.serviceDate ? { serviceDate: draft.serviceDate } : {}),
+    ...(draft.doc !== "devis" && draft.reglement ? { reglement: draft.reglement } : {}),
     ...(draft.doc === "devis" && draft.acompte ? { acompte: draft.acompte } : {}),
   };
 }
@@ -641,10 +668,10 @@ function detailPartOf(draft: Draft): Details {
  * modifiable par facture). Échéance : 30 jours après l'émission (DELAI_PAIEMENT_JOURS), jamais le jour même (une
  * facture préparée d'avance passait « en retard » avant même la livraison).
  */
-function blankDraft(refs: string[], bankId: string, franchise = true): Draft {
+function blankDraft(bankId: string, franchise = true): Draft {
   return {
     id: null,
-    ref: nextRefFrom(refs),
+    ref: "", // numéro donné par la base à l'émission
     brand: "",
     creator: "",
     status: "brouillon",
@@ -662,6 +689,7 @@ function blankDraft(refs: string[], bankId: string, franchise = true): Draft {
     commissionRate: DEFAULT_COMMISSION,
     bankId,
     notes: "",
+    reglement: "Virement",
   };
 }
 
@@ -741,9 +769,15 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
   const preparingRef = useRef(false);
   // Fiche « marge » ouverte au clic sur une facture (détail HT / TVA / commission).
   const [finView, setFinView] = useState<Row | null>(null);
+  /** Avoirs par facture (null : pas encore lus, ou base pas à jour). */
+  const [avoirs, setAvoirs] = useState<Record<string, Avoir<AvoirContenu>> | null>(null);
+  const [avoirPour, setAvoirPour] = useState<{ row: Row; motif: string } | null>(null);
+  const [avoirEnCours, setAvoirEnCours] = useState(false);
   // « Émettre » un brouillon échu : nouvelle échéance proposée (modifiable), puis confirmation.
   const [reemission, setReemission] = useState<{ row: Row; due: string; confirmer: boolean } | null>(null);
   const [emitting, setEmitting] = useState(false);
+  // « Envoyer au client » sur un brouillon : il est d'abord émis (confirmation).
+  const [envoiBrouillon, setEnvoiBrouillon] = useState<Row | null>(null);
   // Lien du contrôle (brouillon échu) : la fiche de cette facture, ouverte dès la liste chargée.
   const [factureAOuvrir, setFactureAOuvrir] = useState<string | null>(null);
   useIntent("facture:open", (id) => {
@@ -790,11 +824,13 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
         if (error) setError(true);
         else {
           setError(false);
-          const list = (data as Row[]) ?? [];
+          // Brouillon : ref vide en base (null) → "" dans l'app.
+          const list = ((data as Row[]) ?? []).map((r) => ({ ...r, ref: numeroDe(r.ref) }));
           setCache("invoices", list);
           setRows(list);
         }
       });
+    void loadAvoirs<AvoirContenu>().then((l) => l && setAvoirs(Object.fromEntries(l.map((a) => [a.invoice_id, a]))));
   }, [live]);
 
   // Réglages et détails suivis À CHAQUE rafraîchissement : une facture créée sur un autre
@@ -826,7 +862,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
     }
     const p = takeInvoicePrefill();
     if (!p) return;
-    const blank = blankDraft(rows.map((r) => r.ref), ((appData.invoiceBankAccounts as BankAccount[]) ?? [])[0]?.id ?? "", readSettings(appData.comptaSettings).vatRegime !== "assujetti");
+    const blank = blankDraft(((appData.invoiceBankAccounts as BankAccount[]) ?? [])[0]?.id ?? "", readSettings(appData.comptaSettings).vatRegime !== "assujetti");
     const lines = p.lines.map((l) => ({ id: uid(), label: l.label, qty: 1, unit: l.unit }));
     const commissionRate = p.kind === "commission"
       ? 0 // la commission ne prend pas de commission
@@ -979,7 +1015,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
   // ── Éditeur ──
   function openCreate() {
     const compta = readSettings(appData?.comptaSettings);
-    const base: Draft = { ...blankDraft(invoices.map((r) => r.ref), banks[0]?.id ?? "", compta.vatRegime !== "assujetti"), onBehalf: compta.facturation === "mandat" };
+    const base: Draft = { ...blankDraft(banks[0]?.id ?? "", compta.vatRegime !== "assujetti"), onBehalf: compta.facturation === "mandat" };
     const d: Draft = quoteMode
       ? { ...base, ref: nextQuoteRef(quotes.map((q) => q.ref)), dueDate: addDaysISO(todayISO(), QUOTE_VALIDITY_DAYS), doc: "devis", quoteStatus: "brouillon" }
       : base;
@@ -1148,11 +1184,11 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
    * PDF impossible à fabriquer : le rédacteur s'ouvre sans pièce jointe et le dit ;
    * « Enregistrer en PDF » reste le repli.
    */
-  async function openDocMail(o: { kind: "facture" | "devis"; id: string; ref: string; html: string; docEmail: string; names: string[]; amount: string; date: string; quoteId?: string; relance?: string; sentOn?: string }) {
+  async function openDocMail(o: { kind: "facture" | "devis" | "avoir"; factureRef?: string; id: string; ref: string; html: string; docEmail: string; names: string[]; amount: string; date: string; quoteId?: string; relance?: string; sentOn?: string }) {
     if (preparingRef.current) return;
     preparingRef.current = true;
     setPreparing(o.id);
-    toast(`Préparation du PDF ${o.kind === "devis" ? "du devis" : "de la facture"} ${o.ref}…`, { variant: "info" });
+    toast(`Préparation du PDF ${o.kind === "devis" ? "du devis" : o.kind === "avoir" ? "de l'avoir" : "de la facture"} ${o.ref}…`, { variant: "info" });
     try {
       const docTo = firstEmail(o.docEmail);
       const [pdf, found] = await Promise.all([
@@ -1160,7 +1196,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
         docTo ? Promise.resolve("") : brandContactEmail(o.names).catch(() => ""),
       ]);
       const to = docTo || found;
-      const { subject, body } = docMailText({ kind: o.kind, ref: o.ref, issuerName: issuer.name, amount: o.amount, date: o.date, relance: o.relance, sentOn: o.sentOn });
+      const { subject, body } = docMailText({ kind: o.kind, factureRef: o.factureRef, ref: o.ref, issuerName: issuer.name, amount: o.amount, date: o.date, relance: o.relance, sentOn: o.sentOn });
       const now = Date.now();
       const m = {
         key: docMailKey(o.kind, o.id), to, subject, body, attachments: pdf ? [pdf] : [], box: "partnerships" as const, rev: now, n: now, ref: o.ref,
@@ -1304,12 +1340,23 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
    * circuit d'émission). « details » : la ligne est enregistrée mais pas ses détails (à
    * réenregistrer) ; « echec » : rien n'est enregistré.
    */
-  async function doSaveDraft(draft: Draft, okMessage?: string): Promise<"ok" | "echec" | "details"> {
+  async function doSaveDraft(draft: Draft, okMessage?: string | ((ref: string) => string)): Promise<"ok" | "echec" | "details"> {
     const isNew = !draft.id;
+    const saved = draft.id ? invoices.find((x) => x.id === draft.id) : undefined;
+    const avant = saved ?? { status: "brouillon", ref: "" };
+    // Une facture émise ne redevient jamais un brouillon (son numéro est définitif).
+    if (retourBrouillonInterdit(avant, draft.status)) {
+      toast(`La facture ${numeroDe(avant.ref)} est émise : elle ne redevient pas un brouillon (annule-la si besoin)`);
+      return "echec";
+    }
+    // Brouillon qui devient une facture émise : datée du jour d'émission (numéros et dates
+    // suivent le même ordre).
+    const emission = passeEmise(avant, draft.status);
+    if (emission) draft = { ...draft, issueDate: todayISO() };
     const t = totalsOf(draft.items, draft.franchise, draft.vatRate, draft.commissionRate);
     const party = draft.creator ? `${draft.brand.trim()} × ${firstName(draft.creator)}` : draft.brand.trim();
+    // Pas de numéro envoyé : la base le donne à l'émission et le fige ensuite.
     const summary = {
-      ref: draft.ref,
       party,
       // Montant enregistré EN EUROS (facture en devise : convertie au taux de la facture).
       amount: euro2(t.ttc * (eurRateOf(draft) ?? 1)),
@@ -1319,36 +1366,33 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
     };
 
     let id = draft.id;
-    if (!id) {
-      // Numéro recalculé depuis la base juste avant l'insertion (évite les doublons)
-      const { data: refRows, error: refErr } = await supabase.from("invoices").select("ref");
-      if (refErr) {
-        toast("Erreur, réessaie");
-        return "echec";
-      }
-      summary.ref = nextRefFrom(((refRows as { ref: string }[]) ?? []).map((x) => x.ref));
-      draft = { ...draft, ref: summary.ref };
-    }
-    const wasPaid = id ? invoices.find((x) => x.id === id)?.status === "payee" : false;
+    let createdRow: Row | null = null;
+    const wasPaid = saved?.status === "payee";
     if (id) {
       if (!(await dbUpdate("invoices", id, summary))) {
         toast("Erreur, réessaie");
         return "echec";
       }
-      setRows(invoices.map((x) => (x.id === id ? { ...x, ...summary } : x)));
     } else {
       const created = await dbInsert("invoices", { ...summary, sort_order: nextOrder(invoices) });
       if (!created) {
         toast("Erreur, réessaie");
         return "echec";
       }
-      id = (created as unknown as Row).id;
-      setRows([created as unknown as Row, ...invoices]);
-      // La facture existe : un nouveau clic sur « Enregistrer » la MODIFIE (jamais de doublon).
-      draft = { ...draft, id };
-      const createdId = id;
-      setDraft((d) => (d ? { ...d, id: createdId, ref: summary.ref } : d));
+      createdRow = created as unknown as Row;
+      id = createdRow.id;
+      draft = { ...draft, ref: numeroDe(createdRow.ref) };
     }
+    // Émise à l'instant : le numéro vient d'être donné (relu en base).
+    if (emission) draft = { ...draft, ref: (await numeroApresEmission(id)) ?? "" };
+    const ref = draft.ref;
+    const savedId = id;
+    if (createdRow) setRows([{ ...createdRow, ref }, ...invoices]);
+    else setRows(invoices.map((x) => (x.id === savedId ? { ...x, ...summary, ref } : x)));
+    // La facture existe : un nouveau clic sur « Enregistrer » la MODIFIE (jamais de doublon).
+    draft = { ...draft, id: savedId };
+    setDraft((d) => (d && (d.id === savedId || (isNew && !d.id)) ? { ...d, id: savedId, ref, issueDate: draft.issueDate } : d));
+    if (emission && !ref) toast("Facture émise, mais son numéro n'a pas pu être relu : recharge la page", { variant: "warning" });
     // Facture créée depuis une collab (ou champ « Collab ») : lien enregistré à part, jamais bloquant.
     if (draft.collabId && id) void setCollabLink("invoices", id, draft.collabId);
     // La marque a payé : le créateur est prévenu que son versement arrive (constat W15), seulement
@@ -1379,7 +1423,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
     if (isNew && draft.fromQuote) {
       const q = ((freshState["quotes"] as Quote[]) ?? []).find((x) => x.id === draft.fromQuote);
       if (q) {
-        const done: Quote = { ...q, status: "accepte", invoiceId: id, invoiceRef: summary.ref };
+        const done: Quote = { ...q, status: "accepte", invoiceId: id, invoiceRef: draft.ref || undefined };
         if (await listAppStateKey("quotes", [done])) setQuotes((list) => list.map((x) => (x.id === done.id ? done : x)));
       }
     }
@@ -1403,7 +1447,8 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       toast("Facture enregistrée, mais pas ses détails : clique de nouveau sur « Enregistrer »");
       return "details";
     }
-    toast(okMessage ?? (isNew ? "Facture créée ✓" : "Facture modifiée ✓"));
+    const msg = typeof okMessage === "function" ? okMessage(draft.ref) : okMessage;
+    toast(msg ?? (emission && draft.ref ? `Facture ${draft.ref} émise ✓` : isNew ? "Facture créée ✓" : "Facture modifiée ✓"));
     setConfirmLeave(false);
     setMobilePreview(false);
     setDraft(null);
@@ -1435,7 +1480,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
     }
     if (enBase.status !== "brouillon") {
       setRows((list) => list?.map((x) => (x.id === r.id ? { ...x, status: enBase.status } : x)) ?? list);
-      toast(`La facture ${r.ref} n'est plus un brouillon : rien n'a changé`);
+      toast("Cette facture n'est plus un brouillon : rien n'a changé");
       return false;
     }
     // Détails relus frais (comme « Modifier ») : la facture émise garde ses vraies lignes.
@@ -1457,7 +1502,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       toast("Renseigne la marque / campagne : ouvre « Modifier »");
       return false;
     }
-    const res = await doSaveDraft(next, `Facture ${r.ref} émise ✓ · échéance ${fmtDay(due)}`);
+    const res = await doSaveDraft(next, (ref) => `Facture ${ref} émise ✓ · échéance ${fmtDay(due)}`);
     if (res === "details") {
       // Émise, détails pas encore écrits : l'éditeur s'ouvre sur la facture pour réenregistrer.
       setDraft(next);
@@ -1467,12 +1512,63 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
   }
 
   function buildHTML(r: Row): string {
-    const d = detailsFor(r);
+    return buildHTMLWith(r, detailsFor(r));
+  }
+  function buildHTMLWith(r: Row, d: Details): string {
     const t = totalsOf(d.items, d.franchise, d.vatRate, d.commissionRate);
     const bank = banks.find((b) => b.id === d.bankId) ?? null;
     const party = r.party ?? "";
     const brand = party.includes("×") ? party.split("×")[0].trim() : party;
     return invoiceHTML({ issuer, bank, details: d, ref: r.ref, brand, creator: r.creator, totals: t, creatorLegal: legalOf(r.creator) });
+  }
+
+  /** Mentions absentes d'une facture, d'après le vendeur imprimé (l'agence, ou le créateur en mandat). */
+  function manque(d: Details, creator: string | null): string[] {
+    const mandat = !!d.onBehalf && !!creator && d.kind !== "commission";
+    const legal = legalOf(creator);
+    return mentionsManquantes({ ...d, vendeur: mandat ? { address: legal?.address, siret: legal?.siren } : issuer });
+  }
+  const manqueTexte = (r: Row, d: Details) => {
+    const m = manque(d, r.creator);
+    return m.length ? ` Il manque : ${m.join(", ")}.` : "";
+  };
+  function avoirHTML(a: Avoir<AvoirContenu>): string {
+    const c = a.contenu;
+    return invoiceHTML({
+      issuer: c.issuer, bank: null, details: c.details, ref: a.ref, brand: c.brand, creator: c.creator, creatorLegal: c.creatorLegal,
+      totals: totalsOf(c.details.items, c.details.franchise, c.details.vatRate, c.details.commissionRate),
+      avoir: { date: a.date_emission, motif: a.motif, factureRef: a.invoice_ref, factureDate: c.details.issueDate },
+    });
+  }
+  const voirAvoir = (a: Avoir<AvoirContenu>) => setPreview({ html: avoirHTML(a), ref: a.ref, email: a.contenu.details.clientEmail, brand: a.contenu.brand });
+  function sendAvoir(a: Avoir<AvoirContenu>, r: Row) {
+    const d = a.contenu.details;
+    void openDocMail({ kind: "avoir", id: a.id, ref: a.ref, html: avoirHTML(a), docEmail: d.clientEmail, names: brandNames(partyBrand(r.party), d.clientName), amount: money(a.ttc, d.currency), date: frDate(a.date_emission), factureRef: a.invoice_ref });
+  }
+
+  /** Avoir total : la base numérote l'avoir et annule la facture d'un seul coup. */
+  async function faireAvoir(r: Row, motif: string) {
+    if (avoirEnCours) return;
+    setAvoirEnCours(true);
+    try {
+      // Détails relus frais : l'avoir reprend les vraies lignes de la facture.
+      invalidateAppState();
+      const fresh = ((await getAppState())["invoiceDetails"] as Record<string, Details> | undefined)?.[r.id];
+      if (!fresh?.issueDate || !fresh.items?.length) return void toast("Ouvre « Modifier » et complète la facture (date, lignes) avant l'avoir", { variant: "warning" });
+      const t = totalsOf(fresh.items, fresh.franchise, fresh.vatRate, fresh.commissionRate);
+      const contenu: AvoirContenu = { issuer, details: fresh, brand: partyBrand(r.party) || r.party, creator: r.creator, creatorLegal: legalOf(r.creator) };
+      const a = await creerAvoir<AvoirContenu>({ invoiceId: r.id, motif: motif.trim(), ht: t.ht, tva: t.tva, ttc: t.ttc, contenu });
+      if ("erreur" in a) return void toast(a.erreur, { variant: "warning" });
+      setAvoirs((m) => ({ ...m, [r.id]: a }));
+      setRows((list) => list?.map((x) => (x.id === r.id ? { ...x, status: "annulee" as const } : x)) ?? list);
+      setAvoirPour(null);
+      toast(`Avoir ${a.ref} créé, facture ${r.ref} annulée`);
+      voirAvoir(a);
+    } catch {
+      toast("Lecture impossible : réessaie dans un instant");
+    } finally {
+      setAvoirEnCours(false);
+    }
   }
 
   // Export = impression navigateur → « Enregistrer au format PDF » : vrai PDF
@@ -1481,11 +1577,37 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
     printHtml(buildHTML(r));
   }
 
-  /** Facture au client, PDF joint (son statut ne change pas : il n'existe pas d'état « envoyée »). */
+  /**
+   * Facture au client, PDF joint (son statut ne change pas : il n'existe pas d'état « envoyée »).
+   * Un brouillon n'a pas de numéro : l'envoyer, c'est d'abord l'émettre (confirmation, puis
+   * emettreEtEnvoyer).
+   */
   function sendInvoice(r: Row) {
-    const d = detailsFor(r);
+    if (r.status === "brouillon") {
+      setEnvoiBrouillon(r);
+      return;
+    }
+    openInvoiceMail(r, detailsFor(r));
+  }
+
+  /** Brouillon → « En attente » (numéro donné par la base, daté du jour), puis le mail. */
+  async function emettreEtEnvoyer(r: Row) {
+    const collabModes = (appData?.collabCashMode as Record<string, string> | undefined) ?? {};
+    const res = await changerStatutFacture({ id: r.id, ref: r.ref, before: r.status, creator: r.creator, party: r.party, kind: detailsFor(r).kind, collabId: r.collab_id }, "attente", collabModes, (m) => toast(m));
+    if (!res) return toast("Facture non émise, réessaie");
+    if (!res.ref) return toast("Facture émise, mais son numéro n'a pas pu être relu : recharge la page avant de l'envoyer", { variant: "warning" });
+    const d = { ...detailsFor(r), issueDate: todayISO() };
+    setDetails((m) => ({ ...m, [r.id]: d }));
+    void mergeAppStateKey("invoiceDetails", { [r.id]: d });
+    const next: Row = { ...r, status: "attente", ref: res.ref };
+    setRows((list) => list?.map((x) => (x.id === r.id ? next : x)) ?? list);
+    toast(`Facture ${res.ref} émise ✓`);
+    openInvoiceMail(next, d);
+  }
+
+  function openInvoiceMail(r: Row, d: Details) {
     const t = totalsOf(d.items, d.franchise, d.vatRate, d.commissionRate);
-    void openDocMail({ kind: "facture", id: r.id, ref: r.ref, html: buildHTML(r), docEmail: d.clientEmail, names: brandNames(partyBrand(r.party), d.clientName), amount: money(t.ttc, d.currency), date: frDate(d.dueDate) });
+    void openDocMail({ kind: "facture", id: r.id, ref: r.ref, html: buildHTMLWith(r, d), docEmail: d.clientEmail, names: brandNames(partyBrand(r.party), d.clientName), amount: money(t.ttc, d.currency), date: frDate(d.dueDate) });
   }
 
   function openIssuer() {
@@ -1597,7 +1719,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
   const canSend = (!!savedRow || !!savedQuote) && !dirty;
 
   function renderEditor() {
-    const crumb = draft ? (draft.id ? `N° ${draft.ref}` : isQuote ? "Nouveau devis" : "Nouvelle facture") : "Ouverture…";
+    const crumb = draft ? (draft.id ? (draft.ref ? `N° ${draft.ref}` : "Brouillon") : isQuote ? "Nouveau devis" : "Nouvelle facture") : "Ouverture…";
     const bar = (
       <div className="mb-5 flex min-h-[46px] flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-border bg-panel px-4 py-2 text-[13px]">
         <nav aria-label="Fil d'Ariane" className="flex min-w-0 items-center gap-1.5">
@@ -1639,7 +1761,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
 
     const who = draft.brand.trim() ? (draft.creator ? `${draft.brand.trim()} × ${firstName(draft.creator)}` : draft.brand.trim()) : "";
     const statusLabel = isQuote ? QUOTE_STATUS_LABEL[quoteShownStatus({ status: draft.quoteStatus ?? "brouillon", validUntil: draft.dueDate }, todayISO())] : metaOf(draft.status).label;
-    const subtitle = [who, draft.id ? statusLabel : "Numéro confirmé à l'enregistrement", savedQuote?.invoiceRef ? `Facture ${savedQuote.invoiceRef}` : ""].filter(Boolean).join(" · ");
+    const subtitle = [who, draft.id ? statusLabel : isQuote ? "Numéro confirmé à l'enregistrement" : "Numéro donné à l'émission", savedQuote?.invoiceRef ? `Facture ${savedQuote.invoiceRef}` : ""].filter(Boolean).join(" · ");
     const setItem = (id: string, patch: Partial<LineItem>, raw?: Record<string, string>) =>
       setDraft({ ...draft, raw: raw ? { ...draft.raw, ...raw } : draft.raw, items: draft.items.map((x) => (x.id === id ? { ...x, ...patch } : x)) });
     const cellCls =
@@ -1665,7 +1787,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
         <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div className="min-w-0">
             <h2 className="text-[24px] font-semibold leading-tight tracking-[-0.02em] text-foreground md:text-[28px]">
-              {draft.id ? `${isQuote ? "Devis" : "Facture"} ${draft.ref}` : isQuote ? "Nouveau devis" : "Nouvelle facture"}
+              {draft.id ? `${isQuote ? "Devis" : "Facture"} ${numeroAffiche(draft.ref, "brouillon")}` : isQuote ? "Nouveau devis" : "Nouvelle facture"}
             </h2>
             <p className="mt-1 text-[14px] text-muted-foreground">{subtitle}</p>
           </div>
@@ -1743,10 +1865,9 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                 <Field label={`N° de ${docWord}`}>
                   <div
                     className="flex h-[42px] items-center gap-2 rounded-lg border border-border bg-muted px-3 text-sm tabular-nums text-foreground"
-                    title={draft.id ? undefined : "Le numéro est recalculé juste avant l'enregistrement, pour éviter tout doublon."}
+                    title={isQuote || draft.ref ? undefined : "Une facture reçoit son numéro quand elle est émise (en attente, payée ou en retard), à la suite de la dernière, sans trou. Il ne change plus ensuite."}
                   >
-                    <span className="truncate">{draft.ref}</span>
-                    {!draft.id && <span className="ml-auto shrink-0 text-[11.5px] text-faint">provisoire</span>}
+                    <span className="truncate">{isQuote ? draft.ref : draft.ref || "Donné à l'émission"}</span>
                   </div>
                 </Field>
                 <TextField label={isQuote ? "Émis le" : "Émise le"} type="date" value={draft.issueDate} onChange={(v) => setDraft({ ...draft, issueDate: v })} />
@@ -1755,9 +1876,17 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                   {isQuote ? (
                     <Picker ariaLabel="Statut" value={draft.quoteStatus ?? "brouillon"} onChange={(v) => setDraft({ ...draft, quoteStatus: v as QuoteStatus })} options={QUOTE_STATUS_OPTIONS} />
                   ) : (
-                    <Picker ariaLabel="Statut" value={draft.status} onChange={(v) => setDraft({ ...draft, status: v as InvoiceStatus })} options={STATUS_OPTIONS} />
+                    <Picker ariaLabel="Statut" value={draft.status} onChange={(v) => setDraft({ ...draft, status: v as InvoiceStatus })} options={statusOptionsFor(draft.id ? invoices.find((x) => x.id === draft.id) : null).filter((x) => x.value !== "annulee" || draft.status === "annulee")} />
                   )}
                 </Field>
+                {!isQuote && (
+                  <TextField label="Prestation réalisée le" type="date" value={draft.serviceDate ?? ""} onChange={(v) => setDraft({ ...draft, serviceDate: v || undefined })} />
+                )}
+                {!isQuote && (
+                  <Field label="Règlement">
+                    <Picker ariaLabel="Règlement" value={draft.reglement ?? "Virement"} onChange={(v) => setDraft({ ...draft, reglement: v })} options={REGLEMENTS.map((v) => ({ value: v, label: v }))} />
+                  </Field>
+                )}
                 {!isQuote && (
                   <Field label="Compte bancaire">
                     <Picker ariaLabel="Compte bancaire" value={draft.bankId} onChange={(v) => setDraft({ ...draft, bankId: v })} options={bankOptions} />
@@ -1941,6 +2070,10 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
               </div>
             </EditorSection>
 
+            {!isQuote && manque(draft, draft.creator || null).length > 0 && (
+              <p className="px-1 text-[12px] leading-relaxed text-wait">Il manque : {manque(draft, draft.creator || null).join(", ")}.</p>
+            )}
+
             <EditorSection title="Notes" hint={`Facultatif, imprimées sur ${isQuote ? "le devis" : "la facture"}.`}>
               <textarea
                 value={draft.notes}
@@ -1955,7 +2088,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
           {/* ── Aperçu vivant (ordinateur) ── */}
           {showPreview && (
             <div className="sticky top-4 hidden min-w-0 xl:block">
-              <InvoiceSheet html={liveHtml} title={`${isQuote ? "Devis" : "Facture"} ${draft.ref}`} className="h-[calc(100dvh-150px)] min-h-[560px]" />
+              <InvoiceSheet html={liveHtml} title={`${isQuote ? "Devis" : "Facture"} ${numeroAffiche(draft.ref, "brouillon")}`} className="h-[calc(100dvh-150px)] min-h-[560px]" />
             </div>
           )}
         </div>
@@ -1963,7 +2096,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
         {/* ── Aperçu (téléphone, tablette) ── */}
         {mobilePreview && (
           <Modal
-            title={`Aperçu · ${draft.ref}`}
+            title={`Aperçu · ${numeroAffiche(draft.ref)}`}
             onClose={() => setMobilePreview(false)}
             wide
             footer={
@@ -1975,7 +2108,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
               </>
             }
           >
-            <InvoiceSheet html={liveHtml} title={`${isQuote ? "Devis" : "Facture"} ${draft.ref}`} className="h-[62vh] p-2 sm:p-3" />
+            <InvoiceSheet html={liveHtml} title={`${isQuote ? "Devis" : "Facture"} ${numeroAffiche(draft.ref, "brouillon")}`} className="h-[62vh] p-2 sm:p-3" />
           </Modal>
         )}
       </div>
@@ -2177,7 +2310,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       <div ref={editorTop} className="-mb-4 scroll-mt-4" />
       {/* Téléphone : la facture s'ouvre en feuille (comme les autres « + »), pas dans la page. */}
       {editing && phone ? (
-        <IosSheet onClose={() => closeEditor()} label={draft?.id ? `${isQuote ? "Devis" : "Facture"} ${draft.ref}` : isQuote ? "Nouveau devis" : "Nouvelle facture"}>
+        <IosSheet onClose={() => closeEditor()} label={draft?.id ? `${isQuote ? "Devis" : "Facture"} ${numeroAffiche(draft.ref, "brouillon")}` : isQuote ? "Nouveau devis" : "Nouvelle facture"}>
           <div className="max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-[22px] bg-background px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-7">{renderEditor()}</div>
         </IosSheet>
       ) : null}
@@ -2313,19 +2446,39 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
             // Écriture et suites (la marque a payé, constat W15 : « ton versement arrive » au créateur,
             // sans montant ni numéro ; collab à « Paiement marque reçu », jamais bloquant) :
             // changerStatutFacture (lib/factureStatutDb.ts), partagé avec « Payée » d'Aujourd'hui.
+            const avoir = avoirs?.[r.id];
             const pickStatus = async (status: InvoiceStatus) => {
               const before = r.status;
+              if (status === before) return;
+              if (avoir) return toast(`Facture annulée par l'avoir ${avoir.ref} : elle ne change plus`);
+              // Une facture émise s'annule par un avoir (document numéroté), jamais d'un simple statut.
+              if (status === "annulee" && dejaEmise(r)) {
+                if (before === "payee") return toast("Facture payée : repasse-la « En attente » si c'est une erreur. Pour un remboursement, vois d'abord avec ton comptable.", { variant: "warning" });
+                return setAvoirPour({ row: r, motif: "" });
+              }
               setRows((list) => list?.map((x) => (x.id === r.id ? { ...x, status } : x)) ?? list);
               const collabModes = (appData?.collabCashMode as Record<string, string> | undefined) ?? {};
-              const facture = { id: r.id, before, creator: r.creator, party: r.party, kind: detailsFor(r).kind, collabId: r.collab_id };
-              if (!(await changerStatutFacture(facture, status, collabModes, (m) => toast(m)))) {
+              if (retourBrouillonInterdit(r, status)) {
+                setRows((list) => list?.map((x) => (x.id === r.id ? { ...x, status: before } : x)) ?? list);
+                return toast(`La facture ${r.ref} est émise : elle ne redevient pas un brouillon`);
+              }
+              const facture = { id: r.id, ref: r.ref, before, creator: r.creator, party: r.party, kind: detailsFor(r).kind, collabId: r.collab_id };
+              const res = await changerStatutFacture(facture, status, collabModes, (m) => toast(m));
+              if (!res) {
                 setRows((list) => list?.map((x) => (x.id === r.id ? { ...x, status: before } : x)) ?? list);
                 return toast("Statut non enregistré, réessaie");
               }
-              toast(`Facture ${r.ref} : ${metaOf(status).label}`);
+              // Brouillon émis depuis la liste : la base vient de donner le numéro ; daté du jour.
+              if (passeEmise(r, status)) {
+                const d = { ...detailsFor(r), issueDate: todayISO() };
+                setDetails((m) => ({ ...m, [r.id]: d }));
+                void mergeAppStateKey("invoiceDetails", { [r.id]: d });
+                setRows((list) => list?.map((x) => (x.id === r.id ? { ...x, ref: res.ref } : x)) ?? list);
+              }
+              toast(`Facture ${numeroAffiche(res.ref)} : ${metaOf(status).label}`);
             };
             const echu = estBrouillonEchu(r, todayISO());
-            const menuItems: ActionItem[] = [
+            const menuItems = ([
               // Brouillon échu (signalé par le contrôle) : émis avec une nouvelle échéance.
               ...(echu ? [{ key: "emit", label: "Émettre", icon: CalendarClock, onClick: () => setReemission({ row: r, due: nouvelleEcheance(todayISO()), confirmer: false }) }] : []),
               { key: "edit", label: "Modifier", icon: Pencil, onClick: () => void openEdit(r) },
@@ -2335,11 +2488,15 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
               // Une facture émise ne se supprime pas (numérotation continue, obligation légale) :
               // elle s'annule et garde son numéro. Seul un brouillon part à la corbeille.
               r.status === "brouillon"
-                ? { key: "delete", label: "Mettre à la corbeille", icon: Trash2, danger: true, onClick: del, confirm: { title: "Mettre à la corbeille", message: `Déplacer le brouillon ${r.ref} (${r.party}) vers la corbeille ? Tu pourras le restaurer.`, confirmLabel: "Mettre à la corbeille" } }
-                : r.status === "annulee"
-                  ? { key: "restore", label: "Réactiver", icon: Undo2, onClick: () => void pickStatus("attente") }
-                  : { key: "cancel", label: "Annuler", icon: Ban, danger: true, onClick: () => void pickStatus("annulee"), confirm: { title: "Annuler la facture", message: `Annuler la facture ${r.ref} (${r.party}) ? Elle garde son numéro et reste dans la liste, marquée « Annulée ». Elle ne compte plus dans le chiffre d'affaires.`, confirmLabel: "Annuler la facture" } },
-            ];
+                ? { key: "delete", label: "Mettre à la corbeille", icon: Trash2, danger: true, onClick: del, confirm: { title: "Mettre à la corbeille", message: `Déplacer ce brouillon (${r.party}) vers la corbeille ? Tu pourras le restaurer.`, confirmLabel: "Mettre à la corbeille" } }
+                : avoir
+                  ? { key: "avoir", label: "Voir l'avoir", icon: FileText, onClick: () => voirAvoir(avoir) }
+                  : avoirPossible(r, false)
+                    ? { key: "make-avoir", label: "Créer l'avoir", icon: Ban, danger: true, onClick: () => setAvoirPour({ row: r, motif: "" }) }
+                    : null,
+              r.status === "annulee" && !avoir ? { key: "restore", label: "Réactiver", icon: Undo2, onClick: () => void pickStatus("attente") } : null,
+              ...(avoir ? [{ key: "send-avoir", label: "Envoyer l'avoir", icon: Send, onClick: () => sendAvoir(avoir, r) }] : []),
+            ] as (ActionItem | null)[]).filter((x): x is ActionItem => x !== null);
             const margeChip = (
               <span className="inline-block whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
                 Commission {euroUi(fin.commission)} · {fmtRate(rate)} %
@@ -2352,7 +2509,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                   onClick={() => setFinView(r)}
                   className="hidden cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-rowhover md:grid md:grid-cols-[0.8fr_2fr_1fr_1.1fr_1fr_1fr_1.4fr]"
                 >
-                  <span className="text-[11px] font-medium text-faint">#{r.ref}</span>
+                  <span className="text-[11px] font-medium text-faint">{r.ref ? `#${r.ref}` : "Brouillon"}{avoir && <span className="block">{avoir.ref}</span>}</span>
                   <span className="truncate text-sm font-medium text-foreground">{r.party}</span>
                   <span className="text-right text-[13px] font-medium tabular-nums text-foreground">{euroUi(fin.ht)}</span>
                   <span className="text-right tabular-nums">
@@ -2374,7 +2531,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 text-[10px] font-medium text-faint">
-                        <FileText className="h-3 w-3" /> #{r.ref}
+                        <FileText className="h-3 w-3" /> {r.ref ? `#${r.ref}` : "Brouillon"}{avoir && ` · ${avoir.ref}`}
                       </div>
                       <div className="mt-0.5 truncate text-[15px] font-semibold text-foreground">{r.party}</div>
                     </div>
@@ -2416,7 +2573,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
         );
         return (
           <Modal
-            title={`Facture #${r.ref} · ${r.party}`}
+            title={`Facture ${r.ref ? `#${r.ref}` : "brouillon"} · ${r.party}`}
             onClose={() => setFinView(null)}
             footer={
               <>
@@ -2482,19 +2639,19 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
               }
             >
               <div className="mb-3 flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
-                <span className="font-medium text-foreground">#{r.ref} · {r.party}</span>
+                <span className="font-medium text-foreground">{r.ref ? `#${r.ref}` : "Brouillon"} · {r.party}</span>
                 <span>· échue le {uiDate(r.date)}</span>
               </div>
               <TextField label="Nouvelle échéance" type="date" value={due} onChange={(v) => setReemission({ ...reemission, due: v })} />
               {bad && <p className="mt-1.5 text-[11px] text-muted-foreground">{bad}</p>}
               <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">
-                Proposée à {DELAI_PAIEMENT_JOURS} jours. La facture passe « En attente », datée d'aujourd'hui, avec son numéro.
+                Proposée à {DELAI_PAIEMENT_JOURS} jours. La facture passe « En attente », datée d'aujourd'hui, et reçoit le numéro suivant de la suite.
               </p>
             </Modal>
             {reemission.confirmer && (
               <ConfirmDialog
                 title="Émettre la facture"
-                message={`Émettre la facture ${r.ref} (${r.party}), échéance le ${frDate(due)} ? C'est définitif : une facture émise ne se supprime plus, elle peut seulement être annulée.`}
+                message={`Émettre la facture (${r.party}), échéance le ${frDate(due)} ? Elle reçoit le numéro suivant de la suite. C'est définitif : une facture émise ne se supprime plus, elle peut seulement être annulée.${manqueTexte(r, detailsFor(r))}`}
                 confirmLabel="Émettre"
                 onConfirm={() => void go()}
                 onCancel={() => setReemission({ ...reemission, confirmer: false })}
@@ -2503,6 +2660,43 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
           </>
         );
       })()}
+
+      {/* ── Annuler une facture émise : un avoir ── */}
+      {avoirPour && (
+        <Modal
+          title={`Avoir · Facture ${avoirPour.row.ref}`}
+          onClose={() => { if (!avoirEnCours) setAvoirPour(null); }}
+          footer={
+            <>
+              <button type="button" className={ghostBtn} disabled={avoirEnCours} onClick={() => setAvoirPour(null)}>Fermer</button>
+              <button type="button" className={cn(primaryBtn, "disabled:opacity-60")} disabled={avoirEnCours} onClick={() => void faireAvoir(avoirPour.row, avoirPour.motif)}>
+                {avoirEnCours ? <Spin size={14} /> : "Créer l'avoir"}
+              </button>
+            </>
+          }
+        >
+          <div className="mb-3 text-[13px] font-medium text-foreground">{avoirPour.row.party} · {money(totalsOf(detailsFor(avoirPour.row).items, detailsFor(avoirPour.row).franchise, detailsFor(avoirPour.row).vatRate, 0).ttc, detailsFor(avoirPour.row).currency)}</div>
+          <TextField label="Motif" value={avoirPour.motif} onChange={(v) => setAvoirPour({ ...avoirPour, motif: v })} placeholder="Campagne annulée" />
+          <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">
+            L'avoir annule toute la facture, qui garde son numéro et ne compte plus dans le chiffre d'affaires. C'est définitif. Rien n'est envoyé au client.
+          </p>
+        </Modal>
+      )}
+
+      {/* ── « Envoyer au client » un brouillon : il est d'abord émis ── */}
+      {envoiBrouillon && (
+        <ConfirmDialog
+          title="Émettre puis envoyer"
+          message={`Ce brouillon (${envoiBrouillon.party}) n'a pas encore de numéro. L'envoyer l'émet : il passe « En attente », daté d'aujourd'hui, avec le numéro suivant de la suite. C'est définitif : une facture émise ne se supprime plus, elle peut seulement être annulée.${manqueTexte(envoiBrouillon, detailsFor(envoiBrouillon))}`}
+          confirmLabel="Émettre et envoyer"
+          onConfirm={() => {
+            const r = envoiBrouillon;
+            setEnvoiBrouillon(null);
+            void emettreEtEnvoyer(r);
+          }}
+          onCancel={() => setEnvoiBrouillon(null)}
+        />
+      )}
 
       {/* ── Émetteur ── */}
       {issuerDraft && (
@@ -2586,7 +2780,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       {/* ── Aperçu facture ── */}
       {preview && (
         <Modal
-          title={`Aperçu · ${preview.ref}`}
+          title={`Aperçu · ${numeroAffiche(preview.ref)}`}
           onClose={() => setPreview(null)}
           wide
           footer={

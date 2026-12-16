@@ -136,11 +136,7 @@ export function invoiceTotals(items: InvoiceLine[], franchise: boolean, vatRate:
   return { ht, tva, ttc, commission, reversal: cents(ht - commission) };
 }
 
-/** Prochain numéro « AAAA-NNN » (comme Facturation : le plus grand numéro + 1, à partir de 181). */
-export function nextInvoiceRef(refs: string[], year = new Date().getFullYear()): string {
-  const max = refs.reduce((m, ref) => Math.max(m, Number(String(ref).split("-").pop()) || 0), 180);
-  return `${year}-${String(max + 1).padStart(3, "0")}`;
-}
+// Numéro de facture : donné à l'émission par la base (_shared/factureNumero.ts).
 
 /** Prochain numéro de devis « D-AAAA-NNN » (comme l'onglet Devis : la suite de l'année, à partir de 001). */
 export function nextQuoteRef(refs: string[], year = new Date().getFullYear()): string {

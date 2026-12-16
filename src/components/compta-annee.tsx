@@ -1,3 +1,4 @@
+import type { Avoir } from "@/lib/avoir";
 import { useMemo, useState } from "react";
 import { ChevronDown, Download } from "@/components/icons";
 import { HelpTip } from "@/components/ui/help-tip";
@@ -39,9 +40,10 @@ const COLONNES: { cle: keyof Montants; titre: string; fort?: boolean }[] = [
   { cle: "verse", titre: "Versé" },
 ];
 
-export function ComptaAnnee({ lines, invoices, details, payouts, settings, reglees, emetteur, today, busyTva, onTva }: {
+export function ComptaAnnee({ lines, invoices, details, payouts, settings, reglees, emetteur, avoirs, today, busyTva, onTva }: {
   lines: InvoiceLine[];
   invoices: ComptaInvoice[];
+  avoirs: Avoir[] | null;
   details: Record<string, ComptaDetail | undefined>;
   payouts: Versements;
   settings: ComptaSettings;
@@ -59,14 +61,14 @@ export function ComptaAnnee({ lines, invoices, details, payouts, settings, regle
   const seuils = useMemo(() => seuilsDeLAnnee(lines, annee), [lines, annee]);
   const recettes = useMemo(() => livreDesRecettes(lines, invoices, details, annee), [lines, invoices, details, annee]);
   const tva = useMemo(() => tvaAVerifier(lines, invoices, details, reglees), [lines, invoices, details, reglees]);
-  const points = useMemo(() => pointsAVerifier({ annee, invoices, details, lines, payouts, emetteur }), [annee, invoices, details, lines, payouts, emetteur]);
+  const points = useMemo(() => pointsAVerifier({ annee, invoices, details, lines, payouts, emetteur, avoirs }), [annee, invoices, details, lines, payouts, emetteur, avoirs]);
 
   const telecharger = async () => {
     if (prepare) return;
     setPrepare(true);
     try {
       const { fichierDossier } = await lazyImport(() => import("@/lib/comptaDossierFichier"))();
-      const file = fichierDossier({ annee, jour: today, settings, lines, invoices, details, payouts, tvaReglees: reglees, emetteur });
+      const file = fichierDossier({ annee, jour: today, settings, lines, invoices, details, payouts, tvaReglees: reglees, emetteur, avoirs });
       // iPhone : la feuille de partage (Fichiers, Mail…), un lien de téléchargement y ouvre une page vide.
       if (window.matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file] });

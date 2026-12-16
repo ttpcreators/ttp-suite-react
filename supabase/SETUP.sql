@@ -3828,6 +3828,151 @@ drop trigger if exists invoices_paid_at on public.invoices;
 create trigger invoices_paid_at before insert or update of status, paid_at on public.invoices
   for each row execute function public.invoices_paid_at();
 
+-- Factures : numéro donné à l'ÉMISSION, suite sans trou (sql/2026-12-01-factures-numero-a-lemission.sql).
+-- Un brouillon n'a pas de numéro ; au passage en attente / payée / en retard, la base donne le
+-- numéro suivant de l'année (heure de Paris, « AAAA-NNN », AAAA-001 au 1er janvier), sous
+-- verrou ; une facture émise garde son numéro et ne redevient jamais un brouillon ; une
+-- facture insérée déjà numérotée et pas en brouillon (restauration) garde le sien. Règles
+-- partagées avec l'app et Alfred : supabase/functions/_shared/factureNumero.ts. Le rattrapage
+-- du script daté (numéros libérés par les anciens brouillons) n'est pas repris ici.
+create or replace function public.invoices_numero_emission()
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  emise_avant boolean := tg_op = 'UPDATE'
+    and coalesce(old.status, 'brouillon') <> 'brouillon'
+    and coalesce(trim(old.ref), '') <> '';
+  y text;
+  n int;
+begin
+  -- 3) Facture déjà émise : numéro figé, jamais de retour au brouillon.
+  if emise_avant then
+    if coalesce(new.status, 'brouillon') = 'brouillon' then
+      raise exception 'Facture % émise : elle ne redevient pas un brouillon (annule-la).', old.ref
+        using errcode = '42501';
+    end if;
+    if coalesce(trim(new.ref), '') = '' then
+      new.ref := old.ref;
+    elsif new.ref is distinct from old.ref then
+      raise exception 'Facture % émise : son numéro ne change plus.', old.ref
+        using errcode = '42501';
+    end if;
+    return new;
+  end if;
+
+  -- 1) Brouillon : jamais de numéro.
+  if coalesce(new.status, 'brouillon') = 'brouillon' then
+    new.ref := null;
+    return new;
+  end if;
+
+  -- 4) Réintégration d'une facture déjà numérotée (insertion seulement).
+  if tg_op = 'INSERT' and coalesce(trim(new.ref), '') <> '' then
+    return new;
+  end if;
+
+  -- 1) Annulée sans avoir été émise : pas de numéro.
+  if new.status not in ('attente', 'payee', 'retard') then
+    new.ref := null;
+    return new;
+  end if;
+
+  -- 2) Émission : numéro suivant de l'année (heure de Paris), sous verrou.
+  perform pg_advisory_xact_lock(hashtext('public.invoices.ref'));
+  y := to_char(now() at time zone 'Europe/Paris', 'YYYY');
+  select coalesce(max(substring(i.ref from '^\d{4}-(\d+)$')::int), 0) + 1 into n
+    from public.invoices i
+   where i.ref ~ ('^' || y || '-\d+$')
+     and i.id <> new.id;
+  new.ref := y || '-' || lpad(n::text, 3, '0');
+  return new;
+end $$;
+revoke execute on function public.invoices_numero_emission() from public, anon, authenticated;
+
+drop trigger if exists invoices_numero_emission on public.invoices;
+create trigger invoices_numero_emission before insert or update on public.invoices
+  for each row execute function public.invoices_numero_emission();
+
+-- Avoirs (sql/2026-12-16-factures-avoirs.sql) : une facture émise et pas payée s'annule par un
+-- avoir numéroté « AV-AAAA-NNN », suite à part sans trou. Fondateurs seulement.
+create table if not exists public.avoirs (
+  id uuid primary key default gen_random_uuid(),
+  ref text not null unique,
+  invoice_id uuid not null unique references public.invoices(id) on delete restrict,
+  invoice_ref text not null,
+  date_emission date not null,
+  motif text not null default '',
+  ht numeric(12,2) not null, tva numeric(12,2) not null, ttc numeric(12,2) not null,
+  contenu jsonb not null default '{}'::jsonb,   -- copie de la facture et de l'émetteur, pour un PDF qui ne change plus
+  created_at timestamptz not null default now()
+);
+alter table public.avoirs enable row level security;
+revoke all on public.avoirs from anon, authenticated;
+grant select on public.avoirs to authenticated;
+drop policy if exists avoirs_fondateurs on public.avoirs;
+create policy avoirs_fondateurs on public.avoirs for select to authenticated using (public.is_founder());
+
+-- Un avoir émis ne se modifie pas et ne se supprime pas.
+create or replace function public.avoirs_fige()
+returns trigger language plpgsql set search_path = public, pg_temp as $$
+begin
+  raise exception 'Avoir % émis : il ne se modifie pas et ne se supprime pas.', old.ref using errcode = '42501';
+end $$;
+drop trigger if exists avoirs_fige on public.avoirs;
+create trigger avoirs_fige before update or delete on public.avoirs
+  for each row execute function public.avoirs_fige();
+
+-- Une facture annulée par un avoir reste annulée.
+create or replace function public.invoices_avoir_fige()
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if old.status = 'annulee' and new.status is distinct from 'annulee'
+     and exists (select 1 from public.avoirs a where a.invoice_id = old.id) then
+    raise exception 'Facture % annulée par un avoir : elle ne se réactive pas.', old.ref using errcode = '42501';
+  end if;
+  return new;
+end $$;
+revoke execute on function public.invoices_avoir_fige() from public, anon, authenticated;
+drop trigger if exists invoices_avoir_fige on public.invoices;
+create trigger invoices_avoir_fige before update of status on public.invoices
+  for each row execute function public.invoices_avoir_fige();
+
+-- Avoir total d'une facture émise et pas payée : numéro suivant « AV-AAAA-NNN » (heure de
+-- Paris, sous verrou) et facture annulée, en une seule opération. Fondateurs seulement.
+create or replace function public.facture_avoir(
+  p_invoice uuid, p_motif text, p_ht numeric, p_tva numeric, p_ttc numeric, p_contenu jsonb)
+returns public.avoirs language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  f public.invoices;
+  a public.avoirs;
+  jour date := (now() at time zone 'Europe/Paris')::date;
+  n int;
+begin
+  if not public.is_founder() then
+    raise exception 'Réservé aux fondateurs.' using errcode = '42501';
+  end if;
+  select * into f from public.invoices where id = p_invoice for update;
+  if not found then raise exception 'Facture introuvable.' using errcode = 'P0002'; end if;
+  select * into a from public.avoirs where invoice_id = p_invoice;
+  if found then return a; end if;  -- déjà fait (double clic) : le même avoir
+  if coalesce(trim(f.ref), '') = '' or coalesce(f.status, 'brouillon') not in ('attente', 'retard', 'annulee') then
+    raise exception 'Avoir possible seulement sur une facture émise et pas payée.' using errcode = '22023';
+  end if;
+  if p_ht is null or p_tva is null or p_ttc is null or p_ttc < 0 or round(p_ht + p_tva, 2) <> round(p_ttc, 2) then
+    raise exception 'Montants de l''avoir incohérents.' using errcode = '22023';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('public.avoirs.ref'));
+  select coalesce(max(substring(x.ref from '(\d+)$')::int), 0) + 1 into n
+    from public.avoirs x where x.ref like 'AV-' || to_char(jour, 'YYYY') || '-%';
+  insert into public.avoirs (ref, invoice_id, invoice_ref, date_emission, motif, ht, tva, ttc, contenu)
+  values ('AV-' || to_char(jour, 'YYYY') || '-' || lpad(n::text, 3, '0'), f.id, f.ref, jour,
+          left(coalesce(trim(p_motif), ''), 300), p_ht, p_tva, p_ttc, coalesce(p_contenu, '{}'::jsonb))
+  returning * into a;
+  update public.invoices set status = 'annulee' where id = f.id and status is distinct from 'annulee';
+  return a;
+end $$;
+revoke execute on function public.facture_avoir(uuid, text, numeric, numeric, numeric, jsonb) from public, anon;
+grant execute on function public.facture_avoir(uuid, text, numeric, numeric, numeric, jsonb) to authenticated;
+
 -- Tâches internes privées (24/11) : un rendez-vous recopié d'une tâche (« Tâche : … ») est
 -- TOUJOURS interne, d'où qu'il vienne : Planning de l'app, Google Agenda ou connecteur
 -- (sql/2026-11-24-rdv-taches-internes-auto.sql). La colonne events.interne est créée en
