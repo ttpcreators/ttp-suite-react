@@ -741,7 +741,7 @@ const controleDonnees: Tool = {
 };
 
 /** La stratégie rangée dans agent.strategie (réservée aux fondateurs, jamais dans le dépôt). */
-async function lireStrategie(sb: Sb): Promise<StrategiePrivee | { erreur: string }> {
+async function lireStrategie(sb: SupabaseClient): Promise<StrategiePrivee | { erreur: string }> {
   const { data, error } = await sb.schema("agent").from("strategie").select("id, texte, version");
   if (tableAbsente(error)) return { erreur: "Stratégie pas encore rangée en base : lancer supabase/sql/2026-12-16-strategie-privee.sql." };
   if (error) return { erreur: `Stratégie illisible : ${error.message}.` };
