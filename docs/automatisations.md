@@ -21,7 +21,7 @@ Légende : ✅ en ligne · 🟡 prêt, en attente d'un « oui » · ⏳ à faire
 
 | Demande | Ce qui existe | Ce qui manque | Lot | État |
 |---|---|---|---|---|
-| Rappels de livraison | Notification à J-1 et J (`_shared/rappelsCreateurs.ts`) ; tâche « Relancer » après 14 jours sans mouvement (`relanceFigees.ts`) ; textes WhatsApp à J-2 et J préparés par Alfred, d'après la date de publication | Rappel à J-3 ; arrêt quand le contenu est déposé ; alerte à l'agence si rien n'est arrivé ; WhatsApp seulement sans notification : tout est dans le lot 1 ci-dessous | 1 | 🟡 |
+| Rappels de livraison | Notification à J-1 et J (`_shared/rappelsCreateurs.ts`) ; tâche « Relancer » après 14 jours sans mouvement (`relanceFigees.ts`) ; textes WhatsApp à J-2 et J préparés par Alfred, d'après la date de publication | Rappel à J-3 ; arrêt quand le contenu est déposé ; alerte à l'agence si rien n'est arrivé ; WhatsApp seulement sans notification : tout est dans le lot 1 ci-dessous | 1 | ✅ |
 | Calendrier des temps forts | `TEMPS_FORTS` (`_shared/strategie.ts`), lu par Alfred ; fiche `marques.md` ; prospection du lundi ; « À anticiper » dans l'app | Une seule liste : les deux se contredisent, et celle du code n'a ni Noël, ni Black Friday, ni marathon ; fenêtres calculées à 6 à 8 semaines ; propositions prêtes par créateur | 2 | ⏳ |
 | Contrôle avant l'envoi à la marque | Relecture par Alfred d'un contenu reçu sur WhatsApp (`talents.md`) ; mention vérifiée après publication (`_shared/conformite.ts`) ; check-list loi influence cochée à la main (`src/lib/conformite.ts`) ; mentions obligatoires dans le résumé du brief | Contrôle de la légende avant l'envoi, dans l'app, face au brief : mention, @, code promo, consignes. La mention dans la vidéo se vérifie à l'œil ou par Alfred | 3 | ⏳ |
 | Du « oui » au lancement | « Créer la collab » préremplie depuis un devis accepté (`quotes.ts`) ; facture d'acompte ; brouillons de contrat et de brief par Alfred ; une tâche à chaque étape franchie | Un seul geste qui prépare collab, contrat, brief, dates et tâches, montré avant d'être créé ; aucun doublon si un morceau existe déjà ; rien de visible par le créateur avant l'accord | 4 | ⏳ |
@@ -43,7 +43,8 @@ La banque viendra avec la compta (`compta-lots.md`).
   coche toute seule quand le contenu arrive. Réglage « Contenus attendus » pour la ligne du résumé.
 - Alfred : `messages_createurs_du_jour` ajoute « contenu à rendre » pour un créateur sans notifications.
   Ses rappels de publication (J-2 et J : mention, code, lien) ne changent pas.
-- Mise en ligne : fusion, puis déployer `daily-digest` et `ttp-mcp`. Pas de SQL.
+- En ligne le 16 décembre 2026 (PR 514) : `daily-digest` et `ttp-mcp` déployés, pas de SQL. Reste à
+  vérifier au premier passage de 8 h : `livraisons` sans `arret` dans la réponse.
 
 ## Pourquoi cet ordre
 
