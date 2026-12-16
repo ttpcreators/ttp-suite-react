@@ -103,6 +103,8 @@ Captures (données inventées) : [téléphone](captures/parcours-lot3-telephone.
 - Produits offerts : rien à facturer ni à verser, « Continuer ».
 - Créateur encaisse (la marque le paie directement) : rien à lui verser. La facture est la commission de
   l'agence ; elle reste en brouillon, et la page ne propose de l'envoyer qu'une fois le créateur payé.
+  Une fois `2026-12-17-factures-createur.sql` passé : « Prépare les deux factures » (la sienne à la marque et
+  la commission), puis envoi à la marque et attente du paiement, suivis sur sa facture à lui.
 - Un membre qui n'est pas fondateur ne lit aucune facture et n'a ni bouton facture ni versement.
 - Le code de facturation n'est pas modifié. Aucun SQL, aucun droit changé.
 

@@ -34,7 +34,7 @@ const agent = (table: string, o: Options = {}): TableSauvee => ({ schema: "agent
 export const TABLES_SAUVEES: readonly TableSauvee[] = [
   // Le travail de l'agence
   pub("contacts"), pub("creators"), pub("collabs"), pub("collab_steps"), pub("collab_posts"), pub("collab_mails"), pub("briefs"),
-  pub("invoices"), pub("avoirs"), pub("todos"), pub("todo_routines"), pub("events"), pub("gifting"), pub("documents"),
+  pub("invoices"), pub("avoirs"), pub("factures_createur"), pub("todos"), pub("todo_routines"), pub("events"), pub("gifting"), pub("documents"),
   pub("ideas"), pub("prospects"), pub("creator_pool"), pub("athlete_pool"), pub("creator_roadmap", { cle: ["creator"] }),
   pub("creator_lists"), pub("creator_base_meta", { cle: ["username"] }), pub("agency_mediakit"), pub("messages"),
   pub("notes", { cle: ["path"] }), pub("profiles", { cle: ["user_id"] }),
@@ -48,6 +48,8 @@ export const TABLES_SAUVEES: readonly TableSauvee[] = [
   pub("ig_rivals", { cle: ["username"] }),
   pub("ig_radar", { cle: ["brand"], colonnes: "brand, status, first_seen, last_seen", note: "le tri seulement (marque, statut, dates), sans les posts, que le radar relit" }),
   pub("yt_radar", { cle: ["brand"] }), pub("tt_brand_status", { cle: ["brand"] }),
+  // Sans le RIB : chaque créateur le ressaisit dans son espace après une restauration.
+  pub("creator_facturation", { cle: ["creator_id"], colonnes: "creator_id, nom, societe, mentions, regime_tva, numero_tva, accord_at, accord_texte, prefixe, updated_at", note: "sans l'IBAN, le BIC ni le titulaire du compte, à ressaisir par le créateur" }),
   // Alfred (schéma agent)
   agent("agents"), agent("memoire_createurs"), agent("lecons"), agent("actions"), agent("demandes"),
   agent("cercle"), agent("prospects"), agent("skills_privees", { cle: ["nom"] }),

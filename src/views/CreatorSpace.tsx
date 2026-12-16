@@ -102,6 +102,7 @@ import { infosPatch } from "@/lib/creatorInfos";
 import { countsByPage, keepOpen, sameOpenObjects, throttlePush, unreadKeys, type OpenObjects } from "@/lib/activityEvents";
 import { agencyAwaits, progressColumnMissing } from "@/lib/todoProgress";
 import { CreatorTodos } from "@/components/CreatorTodos";
+import { CarteFacturation, MesFactures } from "@/components/creator-facturation";
 import { encaissePourToi, netGains, netShare, partyBrand, payoutStatus, realGains, type RealPayout, type ReportDetail } from "@/lib/creatorGains";
 import { OWED_LABEL, owedByCollab, owedForCollab, owedPhrase, type OwedInvoice } from "@/lib/creatorOwed";
 import { cleanConcept, CONCEPT_MAX, conceptState, type BriefConcept } from "@/lib/briefConcept";
@@ -4992,6 +4993,7 @@ export function CreatorSpace({
                   </>
                 )}
               </Card>
+              {creator && <div className="mt-4"><CarteFacturation creatorId={creator.id} nom={titleCase(name)} siren={creator.siren} adresse={creator.address} apercu={!!preview} locale={locale} /></div>}
             </div>
           )}
 
@@ -5163,6 +5165,8 @@ export function CreatorSpace({
                 </div>
                 <p className="mt-2 px-1 text-[13px] text-muted-foreground">{t("Montants nets : ce que tu touches, commission déduite.")}</p>
               </section>
+
+              {creator && <MesFactures creatorId={creator.id} locale={locale} />}
 
               {/* Dépôt de facture — filet de sécurité si l'agence oublie de la saisir */}
               <div className="rounded-[20px] bg-surface p-4 md:p-5">

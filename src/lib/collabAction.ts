@@ -22,13 +22,13 @@ export const CHEZ_LABEL: Record<Chez, string> = {
 };
 export const CHEZ_ORDRE: Chez[] = ["toi", "fondateur", "createur", "marque"];
 
-export type RelanceMotif = "concept" | "contenu" | "publication" | "stats";
+export type RelanceMotif = "concept" | "contenu" | "publication" | "stats" | "facturation";
 export type Geste =
   | "choisir-createur"
   | "creer-brief" | "completer-brief" | "envoyer-brief" | "ouvrir-briefs"
   | "valider-concept"
   | "envoyer-contenu"
-  | "creer-facture" | "ouvrir-facture" | "relancer-paiement"
+  | "creer-facture" | "ouvrir-facture" | "ouvrir-facture-createur" | "relancer-paiement"
   | "verser" | "bilan"
   | "passer";
 
@@ -64,6 +64,8 @@ export type FaitsCollab = {
    * de l'agence est sa commission, en brouillon jusqu'à ce que le créateur soit payé.
    */
   payeeAuCreateur: boolean;
+  /** Sa facture à la marque (src/lib/factureCreateur.ts). undefined : pas lue, ou pas encore activée. */
+  factureCreateur?: { ref: string; echeance: string; envoyee_at: string | null; payee_le: string | null } | null;
 };
 
 const plein = (s: unknown) => {
@@ -131,6 +133,8 @@ export function actionCollab(c: CollabPourAction, f: FaitsCollab, now: Date = ne
     case 7:
       if (f.gifting) return { chez: "toi", titre: "Rien à facturer", detail: "Cette collab est en produits offerts.", geste: "passer", bouton: "Continuer", court: "Continuer" };
       if (!f.fondateur) return FONDATEUR("Facture à créer");
+      if (f.payeeAuCreateur && f.factureCreateur === null && !f.facture) return { chez: "toi", titre: "Prépare les deux factures", detail: `Celle de ${qui} à ${marque}, et ta commission en brouillon.`, geste: "creer-facture", bouton: "Préparer les factures", court: "Facturer" };
+      if (f.payeeAuCreateur && f.factureCreateur && !f.factureCreateur.envoyee_at && !f.factureCreateur.payee_le) return { chez: "toi", titre: "Envoie la facture à la marque", detail: `${f.factureCreateur.ref} est prête.`, geste: "ouvrir-facture-createur", bouton: "Ouvrir la facture", court: "Envoyer", ligne: "Facture à envoyer" };
       if (f.payeeAuCreateur && !f.facture) return { chez: "toi", titre: "Prépare ta commission", detail: `Elle reste en brouillon jusqu'à ce que ${marque} ait payé ${qui}.`, geste: "creer-facture", bouton: "Préparer la commission", court: "Préparer" };
       if (f.payeeAuCreateur && f.facture?.status === "brouillon") return { chez: "toi", titre: "Ta commission est prête", detail: `${f.facture.ref} reste en brouillon jusqu'à ce que ${marque} ait payé ${qui}.`, geste: "passer", bouton: "Continuer", court: "Continuer", ligne: "Commission en brouillon" };
       if (f.facture) return ouvrirFacture(f.facture);
@@ -139,6 +143,13 @@ export function actionCollab(c: CollabPourAction, f: FaitsCollab, now: Date = ne
       if (f.gifting) return { chez: "toi", titre: "Rien à encaisser", detail: "Cette collab est en produits offerts.", geste: "passer", bouton: "Continuer", court: "Continuer" };
       if (!f.fondateur) return { ...FONDATEUR("Paiement attendu"), chez: "marque", detail: "Un fondateur suit le paiement." };
       const iv = f.facture;
+      if (f.payeeAuCreateur && f.factureCreateur && (!iv || iv.status === "brouillon")) {
+        const fc = f.factureCreateur;
+        const le = fmtDay(fc.echeance);
+        if (fc.payee_le) return { chez: "toi", titre: "La facture est payée", detail: `${marque} a payé ${qui}.`, geste: "passer", bouton: "Continuer", court: "Continuer", ligne: "Facture payée" };
+        if (isOverdueInvoice({ date: fc.echeance, status: "attente" }, now)) return { chez: "toi", titre: "Relance le paiement", detail: `${fc.ref} devait être réglée à ${qui} le ${le}.`, geste: "ouvrir-facture-createur", bouton: "Ouvrir la facture", court: "Relancer", ligne: `À payer depuis le ${le}` };
+        return { chez: "marque", titre: "Paiement attendu", detail: `${marque} paie ${qui} directement, avant le ${le}. Ta commission attend d'ici là.`, ligne: `À payer avant le ${le}` };
+      }
       if (f.payeeAuCreateur && (!iv || iv.status === "brouillon")) return { chez: "marque", titre: "Paiement attendu", detail: `${marque} paie ${qui} directement.${iv ? " Ta commission reste en brouillon d'ici là." : ""}` };
       if (iv?.status === "brouillon") return ouvrirFacture(iv);
       if (iv?.status === "payee") return { chez: "toi", titre: "La facture est payée", detail: `${iv.ref} est réglée.`, geste: "passer", bouton: "Continuer", court: "Continuer", ligne: "Facture payée" };
@@ -220,6 +231,7 @@ export function messageRelance(motif: RelanceMotif, c: Pick<CollabPourAction, "b
       contenu: `how is the content for ${m} coming along? As soon as it's ready, send it from your space.`,
       publication: `when are you planning to post for ${m}? Once it's live, add the link in your space.`,
       stats: `could you add the stats for your ${m} post in your space? We need them for the brand.`,
+      facturation: `to send your invoice to ${m}, I need your billing details. Open your space, then "My details", "Invoicing": it takes two minutes.`,
     }[motif];
   }
   const hello = `Hello${p ? ` ${p}` : ""}, `;
@@ -228,6 +240,7 @@ export function messageRelance(motif: RelanceMotif, c: Pick<CollabPourAction, "b
     contenu: `tu en es où du contenu pour ${m} ? Dès qu'il est prêt, envoie-le depuis ton espace.`,
     publication: `tu penses publier quand pour ${m} ? Une fois en ligne, ajoute le lien dans ton espace.`,
     stats: `tu peux ajouter les stats de ton post ${m} dans ton espace ? On en a besoin pour la marque.`,
+    facturation: `pour envoyer ta facture à ${m}, il me manque tes infos de facturation. Ouvre ton espace, puis « Mes informations », « Facturation » : ça prend deux minutes.`,
   }[motif];
 }
 

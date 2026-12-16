@@ -14,20 +14,32 @@ franchise de TVA**. Comptable et logiciel : pas encore précisés. Règles et so
 | 5. Banque | Import du relevé, chaque virement relié à sa facture ou à sa dépense | ⏳ |
 | 6. Facture électronique | Branchement à la plateforme agréée choisie, Factur-X | ⏳ émission obligatoire le 1er septembre 2027 |
 
-## Facture rapide quand le créateur encaisse (à part, après le lot 2)
+## Facture rapide quand le créateur encaisse (codée, pas encore en ligne)
 
 Décision de Marc (16 décembre 2026) : depuis une collab « Créateur encaisse », un bouton prépare **les
-deux** factures. Pas encore codé.
+deux** factures ; le créateur saisit lui-même son RIB et sa TVA. Onglet **Facturation › Créateurs**.
 
-1. **Créateur → marque**, au nom du créateur : ses mentions, son régime de TVA, son RIB, et une suite de
-   numéros propre à chaque créateur, jamais celle de l'agence (BOI-TVA-DECLA-30-20-20-10, § 120 et 130).
-   Accord du créateur avant la première facture, acceptation de chaque facture
-   (BOI-TVA-DECLA-30-20-10-30, § 110 à 160). Sans SIREN : envoi bloqué.
-2. **Agence → créateur**, la commission : existe déjà (`kind: "commission"`), reste en brouillon jusqu'au
-   paiement du créateur.
+1. **Le créateur**, une fois : Mes informations › Facturation (nom, TVA, RIB, accord). Lui seul peut
+   l'écrire ; les deux fondateurs peuvent le lire, personne d'autre. Claude et Alfred n'y ont pas accès.
+2. **« Préparer les factures »** sur la collab : tout est prérempli, on relit, on émet. La facture du
+   créateur à la marque prend son numéro (`TTP-LEA-2026-001`, une suite par créateur, jamais celle de
+   l'agence : BOI-TVA-DECLA-30-20-20-10, § 120 et 130) et ne change plus. Ta commission est créée en
+   brouillon. « Juste ma commission » si le créateur fait sa facture lui-même.
+3. **« Envoyer »** ouvre le mail avec le PDF joint. **« Payée »** avance la collab ; la commission peut partir.
+4. Une erreur : « Créer l'avoir », puis refaire la facture.
 
-Les collabs déjà facturées par l'agence ne sont ni converties ni renumérotées. À décider : qui saisit
-le RIB et le régime de TVA. À voir avec un comptable : créateurs hors de France.
+Sans accord, RIB, SIREN ou adresse, rien ne s'émet : la base refuse elle-même. Ces factures ne comptent
+pas dans le chiffre d'affaires de l'agence, seule la commission compte.
+
+**Mise en ligne**, après celle du lot 2 : passer `supabase/sql/2026-12-17-factures-createur.sql`, puis
+déployer `monthly-backup`. Avant le SQL, l'app garde l'ancien parcours.
+
+**À valider** : le délai de 7 jours pour contester une facture est une proposition (l'accord doit en
+fixer un, BOI-TVA-DECLA-30-20-10-30, § 110 à 160). Avec un comptable : créateurs hors de France, marques
+étrangères et autoliquidation (l'app ne met que 0 ou 20 %), avoir sur une facture payée.
+
+**Reste** : en « Agence encaisse », l'option « au nom du créateur » utilise encore les numéros de
+l'agence. Les collabs déjà facturées par l'agence ne sont ni converties ni renumérotées.
 
 ## À faire par Marc, hors de l'app
 

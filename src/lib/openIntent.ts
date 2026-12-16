@@ -6,11 +6,12 @@ import { useEffect, useRef } from "react";
  * d'une collab bloquée, fil de mail d'une notification (« mail:open », données
  * `{"thread","box"}` en JSON), conversation Instagram (« dm:open », id du fil), « Créer le brief »
  * d'une collab (« brief:new », `{"collabId","brand","creator"}` en JSON), modifier un brief (« brief:open », son id), fiche d'une facture
- * (« facture:open », id de la facture : lien du contrôle sur un brouillon échu). On pose l'intention (avec, au besoin, l'id visé), puis on
+ * (« facture:open », id de la facture : lien du contrôle sur un brouillon échu), facture du créateur à la marque
+ * (« facture-createur:new » et « facture-createur:open », id de la collab). On pose l'intention (avec, au besoin, l'id visé), puis on
  * navigue : la page la consomme à son montage, ou tout de suite si elle est déjà montée
  * (onglets gardés en vie). Une intention ne sert qu'une fois.
  */
-export type OpenIntent = "todo:new" | "todo:open" | "cs-todo:open" | "collab:new" | "collab:open" | "collab:recap" | "mail:open" | "collabs:tab" | "cs-missions:tab" | "dm:open" | "brief:new" | "brief:open" | "facture:open" | "contacts:chercher";
+export type OpenIntent = "todo:new" | "todo:open" | "cs-todo:open" | "collab:new" | "collab:open" | "collab:recap" | "mail:open" | "collabs:tab" | "cs-missions:tab" | "dm:open" | "brief:new" | "brief:open" | "facture:open" | "facture-createur:new" | "facture-createur:open" | "contacts:chercher";
 
 const EVENT = "ttp-intent";
 let pending: OpenIntent | null = null;

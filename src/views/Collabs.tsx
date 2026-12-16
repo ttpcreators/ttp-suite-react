@@ -16,6 +16,7 @@ import { getAppState, mergeAppStateKey, useAppState, type AppState } from "@/lib
 import { ListeAccueil, PhraseAccueil } from "@/components/creator-accueil";
 import { CarteAction, EtapesCollab, FenetreBrief, FenetreConcept, FenetreRelance, LigneCollabAction } from "@/components/collab-action";
 import { actionCollab, CHEZ_LABEL, contenusDeLaCollab, factureDeLaCollab, mailContenu, phraseCollabs, rangerCollabs, type ActionCollab, type RelanceMotif } from "@/lib/collabAction";
+import { factureActive } from "@/lib/factureCreateur";
 import { cocherTacheEtape, liensDuContenu, useFaitsCollabs, type BriefCollab, type FactureCollab } from "@/lib/collabActionDb";
 import { briefForCollab } from "@/lib/briefConcept";
 import { reachConceptStep, validateConcept } from "@/lib/briefConceptDb";
@@ -535,6 +536,12 @@ export function Collabs() {
     let ok: boolean;
     // Taux du contrat selon l'origine du deal (fiche collab), sinon celui de la fiche du créateur.
     const rate = collabRateFor(row.creator, dealOriginOf(row.id, st.collabDealOrigin), contractRatesFrom(st.contractHistory), commissionMap(creators), (st.creatorCommission as Record<string, number>) ?? {});
+    // La marque paie le créateur : les deux factures se préparent dans l'onglet Créateurs.
+    // Une fois la sienne émise (ou avant l'activation), seule la commission reste à créer.
+    if (mode === "createur" && row.step < 9 && faits?.facturesCreateur && !factureActive(faits.facturesCreateur, row.id)) {
+      requestIntent("facture-createur:new", row.id);
+      return aller("facturation");
+    }
     if (mode === "createur") {
       const commission = totalsOf([{ id: "c", label: "", qty: 1, unit: amount }], true, 0, rate).commission;
       ok = putInvoicePrefill({
@@ -631,6 +638,8 @@ export function Collabs() {
   const { data: cashModes } = useAppState<Record<string, string>>((st) => (st["collabCashMode"] as Record<string, string>) ?? {});
   const briefDe = (row: Row): BriefCollab | null | undefined => (faits?.briefs ? briefForCollab(row, faits.briefs) : undefined);
   const factureDe = (row: Row): FactureCollab | null | undefined => (faits?.factures ? factureDeLaCollab(faits.factures.filter((x) => x.collab_id === row.id)) : undefined);
+  // Facture du créateur à la marque : undefined tant que ce n'est pas lu ou pas activé.
+  const factureCreateurDe = (row: Row) => (faits?.facturesCreateur ? factureActive(faits.facturesCreateur, row.id) : undefined);
   const contenusDe = (row: Row) => contenusDeLaCollab(faits?.depots ?? [], row);
   const actionDe = (row: Row): ActionCollab | null =>
     actionCollab(row, {
@@ -640,6 +649,7 @@ export function Collabs() {
       fondateur,
       gifting: dealKind(row.cachet) === "gifting",
       payeeAuCreateur: cashModeFor(row.id, row.creator, cashModes ?? {}, {}) === "createur",
+      factureCreateur: factureCreateurDe(row),
     });
   const [fenetre, setFenetre] = useState<{ genre: "brief" | "concept"; id: string; brief: BriefCollab } | { genre: "relance"; id: string; motif: RelanceMotif | "reponse" } | null>(null);
   const [mail, setMail] = useState<{ id: string; prefill: MailPrefill } | null>(null);
@@ -715,6 +725,9 @@ export function Collabs() {
       case "ouvrir-facture":
         if (!iv) return;
         requestIntent("facture:open", iv.id);
+        return aller("facturation");
+      case "ouvrir-facture-createur":
+        requestIntent("facture-createur:open", row.id);
         return aller("facturation");
       case "relancer-paiement":
         return iv ? void relancerPaiement(iv) : undefined;
