@@ -89,6 +89,8 @@ import { mailBadgeCount } from "@/lib/creatorMailBadge";
 import { collabIdMissing } from "@/lib/collabLinks";
 import { CreatorToday } from "@/components/CreatorToday";
 import { LigneAccueil, ListeAccueil, PhraseAccueil, ProchaineEtape } from "@/components/creator-accueil";
+import { FenetreInfos, FenetreInstaller, ListeDepart, type LigneDepart } from "@/components/creator-demarrage";
+import { aFairePourDepart, carteDepart, etapesDepart, infosManquantes, jamaisDeCollab, phraseDepart, type ChampDepart, type EtapeDepart } from "@/lib/creatorDemarrage";
 import { etapeEnvoieContenu, listeAFaire, montantDevise, partDeCollab, phraseAccueil, type AFaire, type Attente } from "@/lib/creatorAccueil";
 import { contenuDejaEnvoye } from "@/lib/contenuEnvoye";
 import { deposerContenuEnvoye } from "@/lib/contenuEnvoyeDb";
@@ -834,6 +836,8 @@ export function CreatorSpace({
   // Premier chargement terminé (squelettes en attendant, jamais d'écran vide trompeur).
   // `docs` : ses dépôts décident des cartes « stats du mois » et « facture » de l'Accueil.
   const [ready, setReady] = useState({ collabs: false, briefs: false, invoices: false, docs: false });
+  // Une de ces lectures a échoué : on ne sait pas s'il a déjà eu une collab (liste de départ, lot 3).
+  const [lectureKo, setLectureKo] = useState(false);
   const markReady = (k: keyof typeof ready) => setReady((r) => (r[k] ? r : { ...r, [k]: true }));
 
 
@@ -906,6 +910,10 @@ export function CreatorSpace({
   useEffect(() => {
     let alive = true;
     const refresh = shownFor.current === name;
+    if (!refresh) setLectureKo(false);
+    const noterEchec = (error: unknown) => {
+      if (alive && error) setLectureKo(true);
+    };
     shownFor.current = name;
     const apply = (error: unknown) => alive && !(error && refresh);
     // Vrais versements : jamais ceux du créateur affiché avant (aperçu agence), même si la lecture échoue.
@@ -955,6 +963,7 @@ export function CreatorSpace({
     void briefsQ("id,brand,deliverables,due,status,consignes,resume,pdf")
       .then((r) => (r.error && /resume/i.test(r.error.message) ? briefsQ("id,brand,deliverables,due,status,consignes,pdf") : r))
       .then(({ data, error }) => {
+        noterEchec(error);
         if (alive) markReady("briefs");
         if (apply(error)) setBriefs(((data as unknown as Brief[]) ?? []).map((x) => ({ ...x, resume: parseResume(x.resume) })));
       });
@@ -994,6 +1003,7 @@ export function CreatorSpace({
     void invoicesQ(`${INV_COLS},collab_id`)
       .then((r) => (r.error && collabIdMissing(r.error) ? invoicesQ(INV_COLS) : r))
       .then(({ data, error }) => {
+        noterEchec(error);
         if (alive) markReady("invoices");
         if (apply(error)) setInvoices(((data as unknown as (Invoice & { creator: string | null })[]) ?? []).filter((i) => sameName(i.creator, name)));
       });
@@ -1011,6 +1021,7 @@ export function CreatorSpace({
     // Missions : étape de chaque collab (sans la note interne de l'agence). Le cachet sert
     // seulement à « ta part » sur l'Accueil (partDeCollab) ; le brut n'est jamais affiché.
     supabase.from("collabs").select("id,brand,title,deliverables,step,status,brief_id,created_at,cachet").eq("creator", name).order("created_at", { ascending: false }).then(({ data, error }) => {
+      noterEchec(error);
       if (alive) markReady("collabs");
       if (apply(error)) setCollabs((data as MissionCollab[]) ?? []);
     });
@@ -1836,6 +1847,8 @@ export function CreatorSpace({
   // « Plus tard » = 3 jours sur cet appareil. Une seule carte à la fois en haut de l'Accueil :
   // elle passe avant la carte Instagram (règle des 3 questions visibles sans défiler).
   const push = usePush();
+  /** Petite fenêtre ouverte depuis la liste de départ (lot 3). */
+  const [fenetreDepart, setFenetreDepart] = useState<"infos" | "installer" | null>(null);
   // Relu à chaque retour sur l'Accueil : activées (ou coupées) entre-temps dans Paramètres.
   const refreshPush = push.refresh;
   useEffect(() => {
@@ -2910,6 +2923,74 @@ export function CreatorSpace({
     const verbe = s.id.startsWith("brief-read:") ? t("Lire") : s.kind === "script" ? t("Écrire") : s.kind === "stats" || missionAEnvoyer(s) ? t("Envoyer") : s.kind === "invoice" ? t("Déposer") : t("Voir");
     return { titre: t(s.title, s.vars), detail: stepSub(s), late: s.kind !== "event" && s.days != null && s.days < 0, verbe, onClick: () => faireEtape(s) };
   };
+  // ── Arrivée d'un créateur (docs/PARCOURS.md, lot 3 ; règles dans src/lib/creatorDemarrage.ts) ──
+  // Seulement s'il n'a jamais eu de collab, et si on en est sûr (toutes les lectures ont réussi).
+  const nouveau = accueilPret && !lectureKo && !!creator && jamaisDeCollab({ collabs, briefs, invoices });
+  // Les notifications ne sont pas attendues : au tout premier lancement, leur lecture peut
+  // prendre 10 s (service worker) ; d'ici là elles sont « à activer », ce qui est presque toujours vrai.
+  const departPret = preview || igEssais !== null;
+  const kitEnLigne = mkLive === true && !!mkUrl;
+  const etapes: EtapeDepart[] | null = nouveau && departPret
+    ? etapesDepart({
+        fiche: creator,
+        ig: { ouvert: FEATURES.connect.instagram, lie: !!creator.ig?.link, essais: igEssais ?? [] },
+        push: preview ? null : push.state,
+        pushCoupees: lsGet(CLE_NOTIF_COUPEES) === "1",
+        mediakitEnLigne: kitEnLigne,
+      })
+    : null;
+  const aFaireDepart = etapes ? aFairePourDepart(etapes, aFaire) : [];
+  const carteHaut = etapes ? carteDepart(etapes, aFaireDepart, kitEnLigne) : null;
+  const nomChamp: Record<ChampDepart, string> = { phone: t("Téléphone"), address: t("Adresse"), siren: "SIREN" };
+  const saveDepart = async (patch: Partial<Record<ChampDepart, string>>) => {
+    if (!creator || !(await dbUpdate("creators", creator.id, patch))) {
+      toast(t("Ça n'a pas marché. Réessaie dans un instant."));
+      return false;
+    }
+    setCreator((c) => (c ? { ...c, ...patch } : c));
+    toast(t("Infos enregistrées ✓"));
+    return true;
+  };
+  /** Le bouton d'une étape à faire (aperçu de l'agence : la connexion Instagram n'appartient qu'à lui). */
+  const actionDepart = (e: EtapeDepart): { verbe: string; run: () => void } | null => {
+    if (e.etat !== "a_faire") return null;
+    if (e.id === "infos") return { verbe: t("Compléter"), run: () => setFenetreDepart("infos") };
+    if (e.id === "instagram") return preview ? null : { verbe: e.echec ? t("Réessayer") : t("Connecter"), run: () => void connectIg() };
+    if (e.push === "installer") return { verbe: t("Installer"), run: () => setFenetreDepart("installer") };
+    return { verbe: t("Activer"), run: () => void activerNotifs() };
+  };
+  const ligneDepart = (e: EtapeDepart): LigneDepart => {
+    const enAvant = carteHaut?.type === "depart" && carteHaut.etape.id === e.id;
+    const a = enAvant ? null : actionDepart(e); // son bouton est déjà sur la carte bordeaux
+    const base = { etape: e, verbe: a?.verbe, onClick: a?.run };
+    if (e.id === "infos") return { ...base, titre: t("Tes informations"), detail: e.etat === "fait" ? undefined : plural(e.manque?.length ?? 0, "Il manque {n} élément", "Il manque {n} éléments") };
+    if (e.id === "instagram") return { ...base, titre: t("Ton Instagram"), detail: e.etat === "fait" ? undefined : e.etat === "attente" ? t("Ton agence s'en occupe") : t("Tes stats arrivent toutes seules") };
+    if (e.id === "notifications") return { ...base, titre: t("Les notifications"), detail: e.etat === "fait" ? undefined : e.push === "bloquees" ? t("Bloquées : autorise-les dans les réglages de ton téléphone") : t("Messages et paiements") };
+    if (e.id === "mediakit") return { etape: e, titre: t("Ton media kit"), detail: e.etat === "fait" ? t("En ligne") : mkLive === null ? undefined : t("Ton agence le prépare"), ...(e.etat === "fait" ? { verbe: t("Voir"), onClick: () => setTab("mediakit") } : {}) };
+    return { etape: e, titre: t("Ta première collab"), detail: t("Elle s'affichera ici") };
+  };
+  const carteDuHaut = (): ComponentProps<typeof ProchaineEtape> | null => {
+    if (!carteHaut) return null;
+    if (carteHaut.type === "tache") return carteAFaire(carteHaut.tache);
+    if (carteHaut.type === "partage") {
+      return { quand: null, titre: t("Partage ton media kit"), detail: t("Ta page est en ligne : c'est elle que les marques regardent."), bouton: canShare ? t("Partager") : t("Copier le lien"), onAction: () => mkUrl && shareMediakit(mkUrl), onOpen: () => setTab("mediakit") };
+    }
+    const e = carteHaut.etape;
+    const a = actionDepart(e);
+    const commun = { quand: null, bouton: a?.verbe, onAction: a?.run };
+    if (e.id === "infos") {
+      const noms = (e.manque ?? []).map((k, i) => (i && k !== "siren" ? nomChamp[k].toLowerCase() : nomChamp[k]));
+      const liste = noms.length > 1 ? t("{a} et {b}", { a: noms.slice(0, -1).join(", "), b: noms[noms.length - 1] }) : noms[0];
+      return { ...commun, titre: t("Complète tes informations"), detail: t("{liste} : 1 minute. Il les faut pour tes contrats et tes paiements.", { liste }) };
+    }
+    if (e.id === "instagram") return { ...commun, titre: t("Connecte ton Instagram"), detail: t("Tes stats arrivent toutes seules. Il faut un compte professionnel, relié à une page Facebook."), busy: igBusy };
+    return e.push === "installer"
+      ? { ...commun, titre: t("Installe l'app"), detail: t("Deux gestes, et tu reçois les messages de ton agence sur ton téléphone.") }
+      : { ...commun, titre: t("Active les notifications"), detail: t("Un message de ton agence, un paiement : tu le sais tout de suite."), busy: push.busy };
+  };
+  const carteProps = carteDuHaut();
+  const suiteDepart = carteHaut?.type === "tache" ? aFaireDepart.filter((x) => x.id !== carteHaut.tache.id) : aFaireDepart;
+  const resteDepart = (etapes ?? []).filter((e) => e.etat === "a_faire").length;
   // Contact de la marque : uniquement les contacts du créateur lui-même (RLS).
   const brandContact = (brand: string) => contacts.find((c) => c.brand.trim().toLowerCase() === brand.trim().toLowerCase()) ?? null;
 
@@ -3193,7 +3274,12 @@ export function CreatorSpace({
           {tab === "accueil" && (
             <div className="mb-6 flex items-start justify-between gap-4 px-1 md:mb-8 md:px-0">
               <PhraseAccueil>
-                {accueilPret
+                {etapes
+                  ? rich(t(phraseDepart(etapes)), {
+                      name: firstName,
+                      a: <b>{resteDepart ? plural(resteDepart, "{n}\u00A0étape", "{n}\u00A0étapes") : kitEnLigne ? t("ta première collab") : t("Ton agence prépare")}</b>,
+                    })
+                  : accueilPret && !nouveau
                   ? rich(t(phraseAccueil(aFaire.length, collabsEnCours.length)), {
                       salut: t(greetingWord()),
                       name: firstName,
@@ -3277,14 +3363,29 @@ export function CreatorSpace({
           )}
 
           {/* Accueil */}
-          {tab === "accueil" && !accueilPret && (
+          {tab === "accueil" && (!accueilPret || (nouveau && !etapes)) && (
             <div role="status" aria-label={t("Chargement de ton accueil")} className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <SkeletonCard action className="min-h-[200px]" />
               <SkeletonCard />
             </div>
           )}
           {/* Accueil (docs/PARCOURS.md, lot 2) : la prochaine étape, la suite, ses collabs, ses gains. */}
-          {tab === "accueil" && accueilPret && (
+          {/* Nouveau créateur (lot 3) : sa prochaine étape et la liste de départ, rien d'autre. */}
+          {tab === "accueil" && etapes && (
+            <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[1.25fr_1fr]">
+              {carteProps && <ProchaineEtape {...carteProps} />}
+              <div className="flex min-w-0 flex-col gap-7">
+                <ListeDepart lignes={etapes.map(ligneDepart)} busy={igBusy ? "instagram" : push.busy ? "notifications" : null} />
+                {suiteDepart.length > 0 && (
+                  <ListeAccueil titre={t("Ensuite")} onToutVoir={suiteDepart.length > 4 ? () => setTab("aujourdhui") : undefined}>
+                    {suiteDepart.slice(0, 4).map((x) => <LigneAccueil key={x.id} {...ligneAFaire(x)} />)}
+                  </ListeAccueil>
+                )}
+                <CarteVendredi creator={name} />
+              </div>
+            </div>
+          )}
+          {tab === "accueil" && accueilPret && !nouveau && (
             <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[1.25fr_1fr]">
               <div className="flex min-w-0 flex-col gap-7">
                 {aFaire[0] && <ProchaineEtape {...carteAFaire(aFaire[0])} />}
@@ -5225,6 +5326,10 @@ export function CreatorSpace({
           if (f) sendInvoiceFile(f);
         }}
       />
+      {fenetreDepart === "infos" && etapes && (
+        <FenetreInfos manque={infosManquantes(creator ?? {})} apercu={!!preview} onSave={saveDepart} onClose={() => setFenetreDepart(null)} />
+      )}
+      {fenetreDepart === "installer" && <FenetreInstaller onClose={() => setFenetreDepart(null)} />}
       <WelcomeModal
         open={statsModalOpen}
         onClose={() => setStatsModalOpen(false)}

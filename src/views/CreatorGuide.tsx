@@ -57,7 +57,7 @@ function Rich({ text }: { text: string }) {
 }
 
 const PAGES: { icon: LucideIcon; label: string; desc: string }[] = [
-  { icon: BarChart3, label: "Accueil", desc: "Vue d'ensemble, envoi de tes stats et raccourcis rapides." },
+  { icon: BarChart3, label: "Accueil", desc: "Ta prochaine étape, tes collabs et tes gains." },
   { icon: ListChecks, label: "To-do", desc: "Tes tâches, et tout ce que tu as besoin de demander à l'agence." },
   { icon: Lightbulb, label: "Idées", desc: "Note tes idées de contenu\u00A0: l'agence les voit et rebondit." },
   { icon: Handshake, label: "Collabs", desc: "Tes collabs\u00A0: le brief («\u00A0J'ai lu\u00A0», ton concept), ton script, ton contenu, le lien de ton post et tes stats à 7 jours. Tes cadeaux sont dans Gifting." },
