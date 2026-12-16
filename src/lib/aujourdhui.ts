@@ -7,11 +7,13 @@ import { DEFAULT_COMMISSION, rateFor } from "./commission";
 import { titleCase } from "./utils";
 import { joursDepuis, type GroupeDepots } from "../../supabase/functions/_shared/depots.ts";
 import type { PendingDeclaration } from "./compta";
+import type { MarqueLigne } from "./marquesDuJour";
 
 /*
  * « Aujourd'hui » : la liste d'actions de la journée, construite à partir des données
  * DÉJÀ lues par l'app (factures, to-do, agenda, briefs, mails non lus). Logique PURE
  * (ni React ni Supabase) : testable sous Node, et la page ne fait qu'afficher.
+ *   - « Marques à relancer » : construites à part par lib/marquesDuJour.ts, en tête de page ;
  *   - « Argent en retard » : factures à relancer (même règle que la page Relances) ;
  *   - « Aujourd'hui » : agenda du jour, tâches dues aujourd'hui ou en retard, mails non lus ;
  *   - « Les créateurs attendent » : contenus, factures et stats déposés par les créateurs sans
@@ -33,7 +35,7 @@ export type AujTodo = {
   creator: string | null;
   done_at?: string | null;
   subtasks?: { done: boolean }[] | null;
-  /** Étiquette (« Mail », « AGENCE »…) : aide à choisir l'icône de la ligne. */
+  /** Étiquette (« Mail », « AGENCE »…). */
   tag?: string | null;
   /** Qui la voit et qui est prévenu à la fin (même règles que la To-do, lib/todoDemande.ts). */
   source?: string | null;
@@ -46,18 +48,16 @@ export type AujBrief = { id: string; brand: string | null; creator: string | nul
 /** Mails non lus par boîte (coup d'œil Gmail) ; null = inconnu (Google non relié, erreur). */
 export type MailUnread = { box: string; label: string; count: number }[] | null;
 
-export type ItemKind = "relance" | "event" | "todo" | "brief" | "mails" | "echeance" | "contrat" | "collab" | "stats" | "depot" | "declaration";
-export type SectionId = "argent" | "today" | "createurs" | "tomorrow" | "collabs" | "week" | "later";
+export type ItemKind = "relance" | "event" | "todo" | "brief" | "mails" | "echeance" | "contrat" | "collab" | "stats" | "depot" | "declaration" | "marque";
+export type SectionId = "marques" | "argent" | "today" | "createurs" | "tomorrow" | "collabs" | "week" | "later";
 
 /** Échéance de contrat suivie (blob agence `contractDeadlines`, page Échéances). */
 export type AujDeadline = { id?: string; creator: string; type: string; start: string; months: number; note?: string };
 /** Collab (colonnes de la page Collabs) et historique daté de ses étapes (`collab_steps`). */
-export type AujCollab = { id: string; brand: string | null; creator: string | null; step: number; status: string | null; updated_at: string | null };
+export type AujCollab = { id: string; brand: string | null; creator: string | null; step: number; status: string | null; updated_at: string | null; cachet?: string | null; created_at?: string | null };
 export type AujCollabStep = { collab_id: string; step: number; reached_at: string };
 /** Créateur du roster, pour la règle « stats du mois » (`creators.stats_month`). */
 export type AujStatsCreator = { name: string; status: string | null; stats_month: string | null };
-export const TODAY_FILTERS = ["tout", "argent", "talents", "boite"] as const;
-export type TodayFilter = (typeof TODAY_FILTERS)[number];
 
 export type TodayItem = {
   /** Identifiant stable : « inv:<id> », « todo:<id> », « ev:<id> », « brief:<id> », « mails ». */
@@ -99,6 +99,8 @@ export type TodayItem = {
   depot?: GroupeDepots;
   /** Déclaration URSSAF à faire (page Compta, fondateurs). */
   declaration?: PendingDeclaration;
+  /** Marque à relancer (lib/marquesDuJour.ts). */
+  marque?: MarqueLigne;
 };
 
 export type DoneEntry = { id: string; label: string; kind: "relance" | "todo" | "fait" };
@@ -106,7 +108,7 @@ export type DoneEntry = { id: string; label: string; kind: "relance" | "todo" | 
 export type TodaySection = { id: SectionId; title: string; right: string; items: TodayItem[] };
 
 /** Minutes par type d'action : des ordres de grandeur, volontairement simples. */
-export const MINUTES: Record<Exclude<ItemKind, "mails" | "stats">, number> = { relance: 2, todo: 3, event: 2, brief: 3, echeance: 2, contrat: 5, collab: 3, depot: 3, declaration: 10 };
+export const MINUTES: Record<Exclude<ItemKind, "mails" | "stats">, number> = { relance: 2, todo: 3, event: 2, brief: 3, echeance: 2, contrat: 5, collab: 3, depot: 3, declaration: 10, marque: 4 };
 /** Tri des mails : environ 30 s par mail non lu, entre 2 et 20 min. */
 export const mailMinutes = (n: number) => Math.min(20, Math.max(2, Math.ceil(n / 2)));
 
@@ -500,20 +502,11 @@ export const WEEK_FROM = 2;
 export const WEEK_TO = 7;
 export const LATER_TO = 30;
 
-const TALENT_KINDS: ItemKind[] = ["event", "todo", "brief", "contrat", "collab", "stats", "depot"];
-
-/** Filtre « Tout / Argent / Talents / Boîte ». */
-export function filterItems(items: TodayItem[], f: TodayFilter): TodayItem[] {
-  if (f === "tout") return items;
-  if (f === "argent") return items.filter((i) => i.kind === "relance" || i.kind === "echeance" || i.kind === "declaration");
-  if (f === "boite") return items.filter((i) => i.kind === "mails");
-  return items.filter((i) => TALENT_KINDS.includes(i.kind));
-}
-
 /** Sections affichées (seulement les non vides), dans l'ordre de la page. */
 export function sectionsOf(items: TodayItem[], now: Date): TodaySection[] {
   const tomorrow = addDaysISO(localISO(now), 1);
   const pick = (id: SectionId) => items.filter((i) => i.section === id);
+  const marques = pick("marques");
   const argent = pick("argent");
   const today = pick("today");
   const waiting = pick("createurs");
@@ -525,11 +518,12 @@ export function sectionsOf(items: TodayItem[], now: Date): TodaySection[] {
   const later = pick("later");
   const d0 = localISO(now);
   const out: TodaySection[] = [];
+  if (marques.length) out.push({ id: "marques", title: "Marques à relancer", right: String(marques.length), items: marques });
   if (argent.length) out.push({ id: "argent", title: "Argent en retard", right: formatEuro(argent.reduce((s, i) => s + (i.amount ?? 0), 0)), items: argent });
   if (today.length) out.push({ id: "today", title: "Aujourd'hui", right: String(today.length), items: today });
+  if (stuck.length) out.push({ id: "collabs", title: "Collabs à faire avancer", right: `${stuck.length} bloquée${stuck.length > 1 ? "s" : ""}`, items: stuck });
   if (waiting.length) out.push({ id: "createurs", title: "Les créateurs attendent", right: String(waiting.length), items: waiting });
   if (next.length) out.push({ id: "tomorrow", title: "Demain", right: shortDayLabel(tomorrow), items: next });
-  if (stuck.length) out.push({ id: "collabs", title: "Collabs à faire avancer", right: `${stuck.length} bloquée${stuck.length > 1 ? "s" : ""}`, items: stuck });
   if (week.length) out.push({ id: "week", title: "Cette semaine", right: rangeLabel(addDaysISO(d0, WEEK_FROM), addDaysISO(d0, WEEK_TO)), items: week });
   if (later.length) out.push({ id: "later", title: "À anticiper", right: rangeLabel(addDaysISO(d0, WEEK_TO + 1), addDaysISO(d0, LATER_TO)), items: later });
   return out;
@@ -551,64 +545,8 @@ export function summaryLine(items: TodayItem[]): string {
   return `${n} action${n > 1 ? "s" : ""} à traiter${parts.length > 1 ? ` (${parts.join(", ")})` : ""} · environ\u00a0${dur}`;
 }
 
-const KIND_SINGULAR: Record<ItemKind, string> = { relance: "relance", event: "rendez-vous", todo: "tâche", brief: "brief", mails: "boîte mail", echeance: "échéance", contrat: "contrat", collab: "collab", stats: "stats", depot: "dépôt", declaration: "déclaration" };
-const KIND_PLURAL: Record<ItemKind, string> = { relance: "relances", event: "rendez-vous", todo: "tâches", brief: "briefs", mails: "boîtes mail", echeance: "échéances", contrat: "contrats", collab: "collabs", stats: "stats", depot: "dépôts", declaration: "déclarations" };
-
-// ── Genre d'une ligne : l'icône dit de quoi on parle (24 nov. 2026) ─────────
-/** Genre affiché par l'icône de la ligne. Une tâche reprend le genre de ce qu'elle concerne. */
-export type ItemGenre = "tache" | "facture" | "mail" | "collab" | "conformite" | "contrat" | "brief" | "stats" | "prospection" | "rdv";
-
-const fold = (s: string | null | undefined) => (s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-
-/**
- * Genre d'une tâche, lu dans son texte et son étiquette (les tâches d'Alfred et de l'agence
- * n'ont pas de type) : « Conformité : … » → conformité, « Vérifier le paiement… » → facture,
- * étiquette « Mail » ou « Répondre à… » → mail, « Marque × Créateur : … » → collab.
- */
-export function todoGenre(text: string | null | undefined, tag?: string | null): ItemGenre {
-  const s = fold(text);
-  const has = (re: RegExp) => re.test(s);
-  if (has(/^conformite\b/) || has(/mention (manquante|a verifier)/)) return "conformite";
-  if (has(/\b(factur\w*|paiement|payee?s?|payer|virement|reversement\w*|encaiss\w*|devis)\b/)) return "facture";
-  if (has(/\bcontrat\b/)) return "contrat";
-  if (has(/\bbrief\b/)) return "brief";
-  if (has(/\b(stats?|statistiques?)\b/)) return "stats";
-  if (has(/\bprospect\w*/)) return "prospection";
-  if (fold(tag) === "mail" || has(/\b(mails?|e-?mail|repondre|relancer|relance)\b/)) return "mail";
-  if (has(/\s[x\u00d7]\s/)) return "collab";
-  return "tache";
-}
-
-/** Genre de n'importe quelle ligne d'Aujourd'hui. */
-export function genreOf(it: Pick<TodayItem, "kind" | "title" | "todo" | "depot">): ItemGenre {
-  switch (it.kind) {
-    case "depot":
-      return it.depot?.type === "facture" ? "facture" : it.depot?.type === "stats" ? "stats" : "collab";
-    case "relance":
-    case "echeance":
-    case "declaration":
-      return "facture";
-    case "mails":
-      return "mail";
-    case "brief":
-      return "brief";
-    case "contrat":
-      return "contrat";
-    case "collab":
-      return "collab";
-    case "stats":
-      return "stats";
-    case "event":
-      return "rdv";
-    case "todo":
-      return todoGenre(it.todo?.text ?? it.title, it.todo?.tag);
-  }
-}
-
-/** Tuile d'icône : grise, sauf l'argent en retard (rouge). Le retard d'une tâche se lit à droite. */
-export function tileTone(it: Pick<TodayItem, "kind">): StatusTone | undefined {
-  return it.kind === "relance" ? "late" : undefined;
-}
+const KIND_SINGULAR: Record<ItemKind, string> = { relance: "relance", event: "rendez-vous", todo: "tâche", brief: "brief", mails: "boîte mail", echeance: "échéance", contrat: "contrat", collab: "collab", stats: "stats", depot: "dépôt", declaration: "déclaration", marque: "marque" };
+const KIND_PLURAL: Record<ItemKind, string> = { relance: "relances", event: "rendez-vous", todo: "tâches", brief: "briefs", mails: "boîtes mail", echeance: "échéances", contrat: "contrats", collab: "collabs", stats: "stats", depot: "dépôts", declaration: "déclarations", marque: "marques" };
 
 /**
  * La ligne demande-t-elle un geste maintenant ? Non pour une facture pas encore échue (rien à
@@ -617,7 +555,7 @@ export function tileTone(it: Pick<TodayItem, "kind">): StatusTone | undefined {
  */
 export function needsAction(it: Pick<TodayItem, "kind" | "section" | "lateDays" | "daysLeft">): boolean {
   if (it.kind === "echeance") return false;
-  if (it.section === "argent" || it.section === "today" || it.section === "createurs" || it.section === "collabs") return true;
+  if (it.section === "marques" || it.section === "argent" || it.section === "today" || it.section === "createurs" || it.section === "collabs") return true;
   if (it.kind === "collab") return true;
   return (it.lateDays ?? 0) > 0 || (it.daysLeft ?? 0) < 0;
 }

@@ -1,8 +1,8 @@
 import { fmtDay } from "@/lib/dates";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { TtpBrief, TtpChecklist, TtpCollabs, TtpContract, TtpInvoice, TtpMail, TtpPhone, TtpPipeline, TtpPlanning, TtpSpark, TtpStats, TtpTodo } from "@/components/icons/ttp-icons";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { TtpMail, TtpSpark } from "@/components/icons/ttp-icons";
 import { createPortal } from "react-dom";
-import { ArrowUpRight, Banknote, Check, ChevronRight, Pencil, Plus, X, type LucideIcon } from "@/components/icons";
+import { ArrowUpRight, Banknote, Check, ChevronRight, Pencil, Plus, X } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { cn, titleCase } from "@/lib/utils";
 import { useAppState, type AppState } from "@/lib/appState";
@@ -15,7 +15,7 @@ import { commissionMap } from "@/lib/commission";
 import { notifyCreator } from "@/lib/push";
 import { pushFinTache } from "@/lib/todoDemande";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
-import { collabIdMissing } from "@/lib/collabLinks";
+import { cachetAmount, collabIdMissing } from "@/lib/collabLinks";
 import { openLater } from "@/lib/openLater";
 import { depotsEnAttente, type Depot } from "../../supabase/functions/_shared/depots.ts";
 import { useNavActionSlot } from "@/lib/navAction";
@@ -34,7 +34,6 @@ import { writeTodoStatus } from "@/lib/todoStatus";
 import { useMailUnread } from "@/lib/useMailUnread";
 import { TONE_TEXT } from "@/lib/statusTone";
 import {
-  TODAY_FILTERS,
   addDaysISO,
   buildToday,
   commissionRateFor,
@@ -43,16 +42,12 @@ import {
   explainDepot,
   eventISO,
   eventTypeLabel,
-  filterItems,
   firstActionable,
-  genreOf,
-  tileTone,
-  type ItemGenre,
+  needsAction,
   localISO,
   isHandled,
   handledToday,
   sectionsOf,
-  totalMinutes,
   type AujBrief,
   type AujCollab,
   type AujCollabStep,
@@ -62,16 +57,15 @@ import {
   type AujTodo,
   type InvDetailsLite,
   type SectionId,
-  type TodayFilter,
   type TodayItem,
 } from "@/lib/aujourdhui";
-import { anticipationLine, buildAnticipation, collapseItems, contractTypeLabel, declarationDetail, groupSteps, inDays } from "@/lib/anticipation";
+import { buildAnticipation, collapseItems, contractTypeLabel, declarationDetail, groupSteps, inDays } from "@/lib/anticipation";
 import { explainItem } from "@/lib/todayExplain";
 import { ControleSection } from "@/components/controle-section";
-import { Tabs } from "@/components/ui/animated-tabs";
+import { CheminPaiement, PhraseDuJour } from "@/components/chemin-paiement";
+import type { MailPrefill } from "@/components/mail-tools";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { IconTile } from "@/components/ui/icon-tile";
-import { BigStat, HatchBar, MiniTile, SideCard } from "@/components/ui/big-stat";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Kbd } from "@/components/ui/kbd";
 import { AddButton } from "@/components/ui/form";
@@ -79,20 +73,25 @@ import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { toast } from "@/components/ui/toast";
 import { formatEuro } from "@/lib/money";
+import { resultatsMois } from "@/lib/apporteurs";
+import { cheminPaiement, marquesDuJour, phraseDuJour, type MarqueDevis, type Palier } from "@/lib/marquesDuJour";
+import { useMarquesDuJour } from "@/lib/useMarquesDuJour";
+import { useSetNavSub } from "@/lib/navSub";
 import { haptic } from "@/lib/haptics";
 
 /**
- * « Aujourd'hui » : la journée de l'agence en une liste d'actions triées par urgence
- * (argent en retard, agenda, tâches, mails, demain), puis l'anticipation (« Cette semaine »,
- * « À anticiper » : lib/anticipation.ts), avec un inspecteur à droite
- * (feuille du bas sur mobile) et le clavier (J / K / E / R). Toutes les lignes viennent
+ * « Aujourd'hui » : la journée de l'agence en une phrase, puis une liste d'actions triées par
+ * urgence (marques à relancer : lib/marquesDuJour.ts, argent en retard, agenda, tâches, mails, demain), puis l'anticipation (« Cette semaine »,
+ * « À anticiper » : lib/anticipation.ts). À droite (sous la liste sur mobile), « Du contact au
+ * paiement », remplacé par l'inspecteur quand une ligne est choisie (feuille du bas sur mobile) et le clavier (J / K / E / R). Toutes les lignes viennent
  * des tables déjà lues par l'app, avec les mêmes requêtes ; la logique est dans
  * lib/aujourdhui.ts (testée), cette page ne fait qu'afficher et déclencher.
  */
 
-const go = (id: string) => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: id }));
+/** Chargée au premier « Relancer » : l'accueil reste léger. */
+const NewMailDialog = lazy(() => import("@/components/mail-tools").then((m) => ({ default: m.NewMailDialog })));
 
-const FILTER_LABEL: Record<TodayFilter, string> = { tout: "Tout", argent: "Argent", talents: "Talents", boite: "Boîte" };
+const go = (id: string) => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: id }));
 
 /** Écran large (lg) : inspecteur à droite ; sinon feuille du bas. */
 const lgMq = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(min-width: 1024px)") : null;
@@ -114,26 +113,8 @@ const isoToDate = (iso: string) => {
   return new Date(y, m - 1, d);
 };
 
-/** Une icône par genre (icônes de l'app) : une tâche prend celle de ce qu'elle concerne. */
-const GENRE_ICON: Record<ItemGenre, LucideIcon> = {
-  tache: TtpTodo,
-  facture: TtpInvoice,
-  mail: TtpMail,
-  collab: TtpCollabs,
-  conformite: TtpChecklist,
-  contrat: TtpContract,
-  brief: TtpBrief,
-  stats: TtpStats,
-  prospection: TtpPipeline,
-  rdv: TtpPlanning,
-};
-function iconOf(it: TodayItem): LucideIcon {
-  if (it.kind === "event" && it.event?.type === "call") return TtpPhone;
-  return GENRE_ICON[genreOf(it)];
-}
-
-/** Sections d'anticipation repliables (« Voir les N autres »), état gardé sur l'appareil. */
-const FOLDABLE: SectionId[] = ["week", "later"];
+/** Sections repliables (« Voir les N autres »), état gardé sur l'appareil. */
+const FOLDABLE: SectionId[] = ["marques", "week", "later"];
 const FOLD = ["ouvert", "ferme"] as const;
 
 /** Libellé du bouton principal de l'inspecteur. */
@@ -162,42 +143,58 @@ function primaryLabel(it: TodayItem): string {
       return (it.depot?.ids.length ?? 0) > 1 ? "Voir dans Documents" : "Ouvrir le fichier";
     case "declaration":
       return "Ouvrir la compta";
+    case "marque":
+      return it.marque?.raison === "immobile" ? (it.marque.email ? "Écrire à la marque" : "Ouvrir le pipeline") : it.marque?.raison === "devis" ? "Ouvrir les devis" : "Ouvrir les relances";
   }
 }
 
 // ─── Ligne ───────────────────────────────────────────────────────────────────
 
-function Row({ it, selected, onSelect, onVerb }: { it: TodayItem; selected: boolean; onSelect: () => void; onVerb: () => void }) {
-  const Icon = iconOf(it);
+/** Ce qui se lit à droite sur ordinateur (heure, montant, retard), et devant le sous-titre sur téléphone. */
+function Meta({ it, main }: { it: TodayItem; main: string }) {
+  return (
+    <>
+      {main && <span className={cn("font-semibold tabular-nums", it.metaMainTone ? TONE_TEXT[it.metaMainTone] : "text-foreground")}>{main}</span>}
+      {main && it.metaSub ? " · " : null}
+      {it.metaSub && <span className={cn("tabular-nums", it.metaTone ? TONE_TEXT[it.metaTone] : "text-muted-foreground")}>{it.metaSub}</span>}
+    </>
+  );
+}
+
+/** `principal` : la première ligne à faire, seule à porter le bouton bleu. */
+function Row({ it, selected, principal, onSelect, onVerb }: { it: TodayItem; selected: boolean; principal: boolean; onSelect: () => void; onVerb: () => void }) {
+  // « Aujourd'hui » et « Demain » sont déjà le titre de leur section.
+  const main = (it.section === "today" && it.meta === "Aujourd'hui") || (it.section === "tomorrow" && it.meta === "Demain") ? "" : it.meta;
+  const meta = !!(main || it.metaSub);
   return (
     <div
       role="option"
       aria-selected={selected}
       data-id={it.id}
       onClick={onSelect}
-      className={cn(
-        "flex cursor-pointer items-center gap-3 rounded-[14px] px-3 py-2.5 transition-colors",
-        selected ? "bg-primary/[0.06] ring-[1.5px] ring-primary" : "hover:bg-rowhover",
-      )}
+      className={cn("flex cursor-pointer items-center gap-3 px-4 py-3.5 transition-colors sm:gap-4 sm:px-5", selected ? "bg-field" : "hover:bg-rowhover")}
     >
-      <IconTile tone={tileTone(it)}>
-        <Icon />
-      </IconTile>
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-start gap-1.5">
           {it.priority && <span aria-label="Priorité haute" title="Priorité haute" className="mt-[7px] h-2 w-2 shrink-0 rounded-full bg-priority" />}
           {/* Deux lignes avant les « … » : le titre se lit en entier la plupart du temps. */}
-          <span className="line-clamp-2 min-w-0 text-[15px] font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">{it.title}</span>
+          <span className="line-clamp-2 min-w-0 text-[16px] font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">{it.title}</span>
         </div>
-        <div className="truncate text-[13px] leading-snug text-muted-foreground">{it.sub}</div>
+        <div className="mt-0.5 line-clamp-2 text-[14px] leading-snug text-muted-foreground sm:line-clamp-1">
+          {meta && (
+            <span className="sm:hidden">
+              <Meta it={it} main={main} />
+              {it.sub ? " · " : ""}
+            </span>
+          )}
+          {it.sub}
+        </div>
       </div>
-      <div className="max-w-[40%] shrink-0 text-right">
-        <div className={cn("text-[15px] font-semibold leading-snug tabular-nums", it.metaMainTone ? TONE_TEXT[it.metaMainTone] : "text-foreground")}>{it.meta}</div>
-        {it.metaSub && (
-          <div className={cn("text-[12.5px] font-semibold leading-snug tabular-nums", it.metaTone ? TONE_TEXT[it.metaTone] : "text-muted-foreground")}>{it.metaSub}</div>
-        )}
-      </div>
-      {/* Le verbe de la ligne (ordinateur) ; sur mobile, l'action est dans la feuille, sous le pouce. */}
+      {meta && (
+        <div className="hidden max-w-[40%] shrink-0 text-right text-[14px] leading-snug sm:block">
+          <Meta it={it} main={main} />
+        </div>
+      )}
       <button
         type="button"
         onClick={(e) => {
@@ -205,8 +202,8 @@ function Row({ it, selected, onSelect, onVerb }: { it: TodayItem; selected: bool
           onVerb();
         }}
         className={cn(
-          "hidden h-9 shrink-0 items-center rounded-full px-3.5 text-[13px] font-semibold transition-colors sm:inline-flex",
-          selected ? "bg-primary text-primary-foreground hover:opacity-90" : "bg-field text-foreground hover:bg-rowhover",
+          "inline-flex h-9 shrink-0 items-center rounded-full px-4 text-[14px] font-semibold transition-colors",
+          principal ? "bg-primary text-primary-foreground hover:opacity-90" : selected ? "bg-surface text-foreground" : "bg-field text-foreground hover:bg-rowhover",
         )}
       >
         {it.verb}
@@ -307,6 +304,15 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
       ["Sur cette étape depuis", `${c.staleDays} j`],
     ];
     pill = <StatusPill tone="wait" size="md">Sans changement depuis {c.staleDays} j</StatusPill>;
+  } else if (it.marque) {
+    const m = it.marque;
+    eyebrow = "Marque à relancer";
+    rows = [
+      ...(m.personne ? [["Contact", m.personne] as [string, ReactNode]] : []),
+      ...(m.email ? [["Mail", m.email] as [string, ReactNode]] : []),
+      ...(m.createur ? [["Créateur proposé", m.createur] as [string, ReactNode]] : []),
+    ];
+    pill = <StatusPill tone="wait" size="md">{it.sub}</StatusPill>;
   } else if (it.declaration) {
     const d = declarationDetail(it.declaration, it.daysLeft ?? 0);
     eyebrow = d.eyebrow;
@@ -513,18 +519,14 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
 
 // ─── Page ────────────────────────────────────────────────────────────────────
 
-/** « 5 h 10 », « 12 min » (espaces insécables). */
-function durLabel(min: number): string {
-  if (min >= 60) return `${Math.floor(min / 60)} h${min % 60 ? ` ${String(min % 60).padStart(2, "0")}` : ""}`;
-  return `${min} min`;
-}
-
 export function Aujourdhui() {
   const restricted = useRestrictedViews();
   const money = !restricted.includes("relances");
   // « Payée » : seulement pour qui peut changer le statut d'une facture dans Facturation.
   const canPay = !restricted.includes("facturation");
   const canAgent = !restricted.includes("agent");
+  const canPipeline = !restricted.includes("prospection");
+  const setNavSub = useSetNavSub();
   const live = useLiveKey();
   const { setQuery } = useSearch();
   const creators = useCreators();
@@ -594,7 +596,7 @@ export function Aujourdhui() {
   useEffect(() => {
     let alive = true;
     Promise.all([
-      supabase.from("collabs").select("id,brand,creator,step,status,updated_at").order("sort_order"),
+      supabase.from("collabs").select("id,brand,creator,step,status,updated_at,cachet,created_at").order("sort_order"),
       supabase.from("collab_steps").select("collab_id,step,reached_at").order("reached_at"),
       supabase.from("creators").select("name,status,stats_month").order("sort_order"),
     ])
@@ -701,8 +703,6 @@ export function Aujourdhui() {
   // « C'est fait » retire aussi une ligne d'anticipation (contrat, collab, stats, rendez-vous…)
   // pour la journée, comme les lignes du jour : sinon le bouton ne fait rien de visible.
   const ahead = useMemo(() => aheadAll.filter((it) => !isHandled(handled, it.id, todayISO)), [aheadAll, handled, todayISO]);
-  // Ce qui est rangé dans « Aujourd'hui » compte dans la journée (déclaration URSSAF du jour ou en retard).
-  const dayItems = useMemo(() => [...items, ...ahead.filter((it) => it.section === "today")], [items, ahead]);
 
   // « À corriger » ne répète pas une collab déjà dans « Collabs à faire avancer » (même cachée par « C'est fait »).
   const stuckCollabs = useMemo(() => new Set(aheadAll.flatMap((i) => (i.kind === "collab" && i.collab ? [i.collab.id] : []))), [aheadAll]);
@@ -723,23 +723,37 @@ export function Aujourdhui() {
     [depots, docsNonLus, collabs, collabSteps, money, app, snoozed, now],
   );
 
-  const filters = money ? TODAY_FILTERS : TODAY_FILTERS.filter((f) => f !== "argent");
-  const [filter, setFilter] = useStickyState<TodayFilter>("aujourdhui:filtre", filters, "tout");
-  const all = useMemo(() => [...items, ...waiting, ...ahead], [items, waiting, ahead]);
-  const visible = useMemo(() => filterItems(all, filter), [all, filter]);
-  const sections = useMemo(() => sectionsOf(visible, now), [visible, now]);
-  // « Cette semaine » et « À anticiper » : repliées par défaut quand elles sont longues.
+  // Marques à relancer (lib/marquesDuJour.ts) : devis sans réponse, relances de prospection, pipeline immobile.
+  const { prospects, contacts: fichesMarques, sequences } = useMarquesDuJour(canPipeline);
+  const marques = useMemo(
+    () =>
+      marquesDuJour({
+        prospects,
+        contacts: fichesMarques,
+        sequences,
+        devis: canPay && Array.isArray(app?.quotes) ? (app.quotes as MarqueDevis[]) : null,
+        snoozed,
+        today: todayISO,
+        now: now.getTime(),
+      }).filter((it) => !isHandled(handled, it.id, todayISO)),
+    [prospects, fichesMarques, sequences, canPay, app, snoozed, todayISO, now, handled],
+  );
+
+  const all = useMemo(() => [...marques, ...items, ...waiting, ...ahead], [marques, items, waiting, ahead]);
+  const sections = useMemo(() => sectionsOf(all, now), [all, now]);
+  // Marques, « Cette semaine » et « À anticiper » : repliées par défaut quand elles sont longues.
+  const [marquesFold, setMarquesFold] = useStickyState("aujourdhui:marques", FOLD, "ferme");
   const [weekFold, setWeekFold] = useStickyState("aujourdhui:semaine", FOLD, "ferme");
   const [laterFold, setLaterFold] = useStickyState("aujourdhui:anticiper", FOLD, "ferme");
-  const foldOf = (id: SectionId) => (id === "week" ? weekFold : laterFold);
-  const toggleFold = (id: SectionId) => (id === "week" ? setWeekFold(weekFold === "ouvert" ? "ferme" : "ouvert") : setLaterFold(laterFold === "ouvert" ? "ferme" : "ouvert"));
+  const foldOf = useCallback((id: SectionId) => (id === "marques" ? marquesFold : id === "week" ? weekFold : laterFold), [marquesFold, weekFold, laterFold]);
+  const toggleFold = (id: SectionId) => (id === "marques" ? setMarquesFold : id === "week" ? setWeekFold : setLaterFold)(foldOf(id) === "ouvert" ? "ferme" : "ouvert");
   const shownSections = useMemo(
     () =>
       sections.map((s) => {
-        const { shown, hidden } = FOLDABLE.includes(s.id) ? collapseItems(s.items, (s.id === "week" ? weekFold : laterFold) === "ouvert") : { shown: s.items, hidden: 0 };
+        const { shown, hidden } = FOLDABLE.includes(s.id) ? collapseItems(s.items, foldOf(s.id) === "ouvert") : { shown: s.items, hidden: 0 };
         return { ...s, shown, hidden };
       }),
-    [sections, weekFold, laterFold],
+    [sections, foldOf],
   );
   // J / K parcourent les lignes affichées (une section repliée cache les suivantes).
   const flat = useMemo(() => shownSections.flatMap((s) => s.shown), [shownSections]);
@@ -753,7 +767,7 @@ export function Aujourdhui() {
   // Vrai dès que l'utilisateur a choisi une ligne lui-même (clic, J/K).
   const pickedByUser = useRef(false);
   // La fiche ne s'ouvre plus d'office (5 déc. 2026) : sans ligne choisie, la colonne de droite
-  // montre les cartes Collabs, Argent et Alfred ; un clic sur une ligne ouvre sa fiche.
+  // montre « Du contact au paiement » ; un clic sur une ligne ouvre sa fiche.
   useEffect(() => {
     const i = flat.findIndex((x) => x.id === selectedId);
     if (i >= 0) {
@@ -927,12 +941,26 @@ export function Aujourdhui() {
     toast("C'est vu ✓");
   };
 
+  // Mail à une marque du pipeline : la fenêtre « Nouveau mail » de l'app. Parti, la ligne est faite.
+  const [mail, setMail] = useState<{ it: TodayItem; prefill: MailPrefill } | null>(null);
+  const [mailCharge, setMailCharge] = useState(false);
+  const openDevis = () => {
+    go("facturation");
+    setNavSub("devis");
+  };
+
   /** Le verbe de la ligne : fait l'action, ou ouvre la page qui la fait. */
   const act = (it: TodayItem) => {
     if (it.kind === "depot" && it.depot) {
       if (it.depot.ids.length === 1) return openDepotFile(it.depot.ids[0]);
       setQuery(it.depot.creator);
       return go("documents");
+    }
+    if (it.marque) {
+      const m = it.marque;
+      if (m.raison !== "immobile" || !m.email) return openSource(it);
+      setMailCharge(true);
+      return setMail({ it, prefill: { key: `nego:${it.id.slice("mq:nego:".length)}`, to: m.email, subject: `${m.brand}${m.createur ? ` × ${m.createur}` : ""}`, body: "" } });
     }
     if (it.kind === "relance") return void sendRelance(it);
     if (it.kind === "todo") return void finishTodo(it);
@@ -951,6 +979,7 @@ export function Aujourdhui() {
       setQuery(it.depot?.creator ?? "");
       return go("documents");
     }
+    if (it.marque) return it.marque.raison === "devis" ? openDevis() : go(it.marque.raison === "sequence" ? "whatsapp" : "prospection");
     if (it.kind === "contrat") return go("echeances");
     if (it.kind === "stats") return go("roster");
     if (it.kind === "declaration") return go("compta");
@@ -998,13 +1027,7 @@ export function Aujourdhui() {
     return () => window.removeEventListener("keydown", onKey);
   }, [select]);
 
-  const browseAll = () => {
-    if (!flat.length) return;
-    select(flat[0].id, true);
-    listRef.current?.focus({ preventScroll: true });
-  };
-
-  // En-tête : filtre, Alfred, « + » (nouvelle tâche).
+  // En-tête : Alfred, « + » (nouvelle tâche).
   const navSlot = useNavActionSlot();
   const newTask = () => {
     requestIntent("todo:new");
@@ -1012,14 +1035,8 @@ export function Aujourdhui() {
   };
   const header = (
     <PageHeaderRow>
-      <div className="flex min-w-0 items-center gap-2">
-        <Tabs
-          size="sm"
-          label="Filtrer les actions"
-          items={filters.map((f) => ({ value: f, label: FILTER_LABEL[f], count: filterItems(all, f).length }))}
-          value={filter}
-          onValueChange={(v) => setFilter(v as TodayFilter)}
-        />
+      {/* Téléphone : les boutons remontent à droite du titre, pour que la phrase vienne tout de suite. */}
+      <div className="flex min-w-0 items-center gap-2 max-sm:-mt-9 max-sm:ml-auto">
         {canAgent && (
           <button
             type="button"
@@ -1066,8 +1083,6 @@ export function Aujourdhui() {
     );
   }
 
-  const total = dayItems.length + done.length;
-  const aheadLine = anticipationLine(ahead);
   const morning = now.getHours() < 12;
   // Une déclaration n'a pas de « C'est fait » (il ne l'enregistrerait pas) : « C'est déclaré » à la place.
   const inspector = selected ? (
@@ -1097,89 +1112,34 @@ export function Aujourdhui() {
     />
   ) : null;
 
-  const lateCount = dayItems.filter((i) => (i.lateDays ?? 0) > 0).length;
-  // Cartes de la colonne de droite (version B) : mêmes lectures que la journée, rien de plus.
-  const collabList = collabs ?? [];
-  const collabsActive = collabList.filter((c) => !c.status || c.status === "active").length;
-  const collabsWon = collabList.filter((c) => c.status === "gagnee").length;
-  const collabsStuck = stuckCollabs.size;
-  const argentItems = all.filter((i) => i.section === "argent");
-  const argentLate = argentItems.reduce((s, i) => s + (i.amount ?? 0), 0);
-  const unpaid = (invoices ?? []).filter((iv) => !["payee", "annulee", "brouillon"].includes(iv.status)).length;
-  const paid = (invoices ?? []).filter((iv) => iv.status === "payee").length;
-  const stuckPct = collabsActive ? Math.min(100, (collabsStuck / collabsActive) * 100) : 0;
-  const sideCards = (
-    <div className="space-y-4">
-      <SideCard title="Collabs" onOpen={() => go("collabs")}>
-        <div className="mt-3 flex items-center gap-5">
-          <div
-            className="relative grid h-24 w-24 shrink-0 place-items-center rounded-full"
-            style={{ background: `conic-gradient(var(--color-wait) 0 ${stuckPct}%, var(--color-foreground) ${stuckPct}% ${stuckPct + 3}%, transparent ${stuckPct + 3}%), repeating-linear-gradient(135deg, var(--color-border) 0 1.5px, transparent 1.5px 5px)` }}
-          >
-            <span className="absolute inset-[14px] rounded-full bg-surface" />
-            <span className="relative text-[26px] font-extralight tabular-nums tracking-[-0.03em] text-foreground">{collabsActive}</span>
-          </div>
-          <ul className="space-y-2 text-[13px] text-muted-foreground">
-            <li className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-wait" />{collabsStuck} à faire avancer</li>
-            <li className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-foreground" />{collabsActive} en cours</li>
-            <li className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-border" />{collabsWon} bouclée{collabsWon > 1 ? "s" : ""}</li>
-          </ul>
-        </div>
-      </SideCard>
-      {money && (
-        <SideCard title="Argent" onOpen={() => go("facturation")}>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <MiniTile label="En retard" value={formatEuro(argentLate)} late={argentLate > 0} />
-            <MiniTile label="Relances" value={String(argentItems.length)} />
-            <MiniTile label="À encaisser" value={String(unpaid)} />
-            <MiniTile label="Payées" value={String(paid)} />
-          </div>
-        </SideCard>
-      )}
-      {canAgent && (
-        <SideCard title="Alfred" icon={<TtpSpark className="h-4 w-4" />} onOpen={() => go("agent")}>
-          <p className="mt-2 text-[13px] leading-snug text-muted-foreground">Ses propositions t'attendent dans la page Agents. Rien ne part sans ton « oui ».</p>
-          <button type="button" onClick={() => go("agent")} className="mt-3 h-9 rounded-full bg-field px-4 text-[13.5px] font-semibold text-foreground transition-colors hover:bg-rowhover">
-            Voir ce qu'Alfred propose
-          </button>
-        </SideCard>
-      )}
-    </div>
-  );
+  // La phrase du haut : ce qui demande un geste, les marques à relancer, le signé du mois face à
+  // la cible de la stratégie (même calcul que la page Objectifs).
+  const aFaire = all.filter(needsAction);
+  const mois = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(now).slice(0, 7);
+  const resultats = collabs && !restricted.includes("objectifs") ? resultatsMois(collabs.map((c) => ({ id: c.id, brand: c.brand, ht: cachetAmount(c.cachet), created_at: c.created_at ?? null, status: c.status })), null, mois) : null;
+  const phrase = phraseDuJour({
+    choses: aFaire.length,
+    marques: marques.length,
+    retard: aFaire.filter((i) => (i.lateDays ?? 0) > 0).length,
+    mois: resultats?.cible ? { nom: new Intl.DateTimeFormat("fr-FR", { month: "long" }).format(new Date(`${mois}-15T12:00:00`)), signe: resultats.signeHt, cible: resultats.cible } : null,
+  });
+  const paliers = cheminPaiement({ prospects: canPipeline ? prospects : null, collabs, factures: money ? invoices : null });
+  const ouvrirPalier = (id: Palier["id"]) => {
+    if (id === "contactees" || id === "negociation") return go("prospection");
+    if (id === "encaisser") return go("facturation");
+    requestIntent("collabs:tab", "payees");
+    go("collabs");
+  };
+  const premier = firstActionable(flat);
 
   return (
     <div ref={rootRef}>
       {header}
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <PhraseDuJour morceaux={phrase} />
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
-          {/* La journée en 3 grands chiffres fins + la barre « fait aujourd'hui » (version B, 5 déc. 2026) */}
-          <div className="rounded-[22px] bg-surface p-5 sm:p-6">
-            <div className="grid grid-cols-3 gap-3">
-              <BigStat label="À traiter" value={String(dayItems.length)} />
-              <BigStat label="En retard" value={String(lateCount)} late={lateCount > 0} />
-              <BigStat label="Temps estimé" value={durLabel(totalMinutes(dayItems))} />
-            </div>
-            <div className="mt-5 flex items-center gap-3 text-[13px] text-muted-foreground">
-              <span className="shrink-0">Fait {morning ? "ce matin" : "aujourd'hui"}</span>
-              <HatchBar value={done.length} max={total} label="Actions faites aujourd'hui" />
-              <span className="shrink-0 tabular-nums">
-                {done.length} / {total}
-              </span>
-            </div>
-            {(aheadLine || flat.length > 0) && (
-              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-                {aheadLine && <span className="min-w-0 flex-1 text-[13px] text-muted-foreground">{aheadLine}</span>}
-                {flat.length > 0 && (
-                  <button type="button" onClick={browseAll} className="h-9 shrink-0 rounded-full bg-foreground px-4 text-[13.5px] font-semibold text-background transition-opacity hover:opacity-90 max-sm:basis-full">
-                    Tout parcourir
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-
           {/* Sections */}
-          <div ref={listRef} tabIndex={-1} role="listbox" aria-label="Actions à traiter" className="mt-5 outline-none">
+          <div ref={listRef} tabIndex={-1} role="listbox" aria-label="Actions à traiter" className="outline-none">
             {sections.length === 0 ? (
               <div className="flex flex-col items-center gap-3 rounded-[20px] bg-surface px-6 py-12 text-center">
                 <IconTile tone="ok" size="lg">
@@ -1189,14 +1149,14 @@ export function Aujourdhui() {
               </div>
             ) : (
               shownSections.map((s) => (
-                <section key={s.id} className="mb-4">
+                <section key={s.id} className="mb-6">
                   <div className="flex items-baseline justify-between gap-3 px-1 pb-1.5">
                     <h2 className="text-[14px] font-semibold text-muted-foreground">{s.title}</h2>
                     <span className="shrink-0 text-[14px] tabular-nums text-muted-foreground">{s.right}</span>
                   </div>
-                  <div className="space-y-1">
+                  <div className="divide-y divide-border overflow-hidden rounded-[22px] bg-surface">
                     {s.shown.map((it) => (
-                      <Row key={it.id} it={it} selected={it.id === selectedId} onSelect={() => select(it.id, true)} onVerb={() => { select(it.id, false); act(it); }} />
+                      <Row key={it.id} it={it} selected={it.id === selectedId} principal={it.id === premier?.id} onSelect={() => select(it.id, true)} onVerb={() => { select(it.id, false); act(it); }} />
                     ))}
                   </div>
                   {(s.hidden > 0 || (FOLDABLE.includes(s.id) && foldOf(s.id) === "ouvert" && collapseItems(s.items, false).hidden > 0)) && (
@@ -1246,13 +1206,16 @@ export function Aujourdhui() {
             )}
           </div>
 
+          {/* Mobile et tablette : le chemin passe sous la liste */}
+          {!isLg && <div className="mb-6 mt-4"><CheminPaiement paliers={paliers} onOpen={ouvrirPalier} /></div>}
+
           {/* Contrôle qualité des données (fondateurs) : src/components/controle-section.tsx. */}
           {money && <ControleSection exclureCollabs={stuckCollabs} />}
 
           {/* Raccourcis clavier (ordinateur). Collés au bord bas de la zone qui défile : elle a une
               marge basse (md:pb-7) où la liste restait visible sous la barre ; -bottom-7 + pb-10 la couvrent. */}
           {flat.length > 0 && (
-            <div className="sticky -bottom-7 z-10 mt-4 hidden flex-wrap items-center gap-x-5 gap-y-2 border-t border-border bg-background pb-10 pt-3 text-[13px] text-muted-foreground verre:bg-surface/70 verre:backdrop-blur-xl lg:flex">
+            <div className="sticky -bottom-7 z-10 -mx-1 mt-4 hidden flex-wrap items-center gap-x-5 gap-y-2 border-t border-border bg-background px-1 pb-10 pt-3 text-[13px] text-muted-foreground verre:bg-surface/70 verre:backdrop-blur-xl lg:flex">
               <span className="flex items-center gap-1.5"><Kbd>J</Kbd> Suivant</span>
               <span className="flex items-center gap-1.5"><Kbd>K</Kbd> Précédent</span>
               <span className="flex items-center gap-1.5"><Kbd>E</Kbd> Traiter</span>
@@ -1270,14 +1233,17 @@ export function Aujourdhui() {
             {inspector ? (
               <div className="sticky top-4 flex h-[calc(100dvh-9rem)] min-h-[480px] flex-col rounded-[22px] bg-surface p-5">{inspector}</div>
             ) : (
-              <div className="sticky top-4">{sideCards}</div>
+              <div className="sticky top-4"><CheminPaiement paliers={paliers} onOpen={ouvrirPalier} /></div>
             )}
           </aside>
         )}
       </div>
 
-      {/* Mobile et tablette : les cartes passent sous la liste */}
-      {!isLg && <div className="mt-6">{sideCards}</div>}
+      {mailCharge && (
+        <Suspense fallback={null}>
+          <NewMailDialog open={!!mail} floating defaultBox="partnerships" prefill={mail?.prefill ?? null} onClose={() => setMail(null)} onSent={mail ? () => marks.markDone(mail.it.id, mail.it.title) : undefined} />
+        </Suspense>
+      )}
 
       {/* Mobile et tablette : l'inspecteur s'ouvre en feuille du bas */}
       {!isLg && sheetOpen && inspector &&

@@ -54,6 +54,7 @@ type ItemLike = {
   brief?: { brand?: string | null; creator?: string | null } | null;
   staleCreators?: string[];
   unread?: number;
+  marque?: { raison: "devis" | "sequence" | "immobile"; brand: string; jours: number; email: string } | null;
   declaration?: { title: string; deadline: string | null; ca: number; amount: number } | null;
 };
 
@@ -91,6 +92,13 @@ export function explainItem(it: ItemLike): Explain | null {
         meaning: `Le brief de ${brand} pour ${name} arrive à échéance.`,
         action: `Vérifie que ${name} a tout ce qu'il faut et que le contenu sera prêt à temps.`,
       };
+    }
+    case "marque": {
+      const m = it.marque;
+      if (!m) return null;
+      if (m.raison === "devis") return { meaning: `${m.brand || "La marque"} a reçu ton devis il y a ${m.jours} jours et n'a pas encore répondu.`, action: "Ouvre les devis et touche « Préparer la relance » : le mail et le PDF sont prêts à relire." };
+      if (m.raison === "sequence") return { meaning: `${m.brand || "Cette marque"} n'a pas répondu à ton premier mail : la relance prévue est à envoyer.`, action: "Ouvre À contacter, en haut « Séquences du jour », et prépare la relance." };
+      return { meaning: `Rien n'a bougé avec ${m.brand || "cette marque"} depuis ${m.jours} jours : ni échange noté, ni changement dans le pipeline.`, action: m.email ? "Écris-lui un mot court. Si c'est perdu, range-la dans « Perdue » dans le pipeline." : "Ajoute un mail à sa fiche contact pour lui écrire. Si c'est perdu, range-la dans « Perdue »." };
     }
     case "mails":
       return {
