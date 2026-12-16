@@ -37,7 +37,7 @@ déployer `monthly-backup`. Avant le SQL, l'app garde l'ancien parcours.
 **Validé par Marc (16 décembre 2026)** : le créateur a 7 jours pour contester une facture, ensuite elle est
 acceptée (l'accord doit fixer un délai, BOI-TVA-DECLA-30-20-10-30, § 110 à 160).
 
-**À voir avec un comptable : créateurs hors de France, marques
+**À voir avec un comptable** : créateurs hors de France, marques
 étrangères et autoliquidation (l'app ne met que 0 ou 20 %), avoir sur une facture payée.
 
 **Reste** : en « Agence encaisse », l'option « au nom du créateur » utilise encore les numéros de
