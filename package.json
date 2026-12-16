@@ -24,7 +24,7 @@
     "fflate": "^0.8.4",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.81.0",
-    "motion": "^12.42.2",
+    "motion": "^15.0.2",
     "pdfjs-dist": "^4.10.38",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
@@ -33,13 +33,13 @@
     "tailwindcss": "^4.3.2"
   },
   "devDependencies": {
-    "@types/node": "^24.13.2",
+    "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.3.0",
     "oxlint": "^1.95.0",
-    "typescript": "~6.0.2",
+    "typescript": "~7.0.2",
     "vite": "^8.4.0",
-    "vitest": "^4.1.10"
+    "vitest": "^5.1.2"
   }
 }
