@@ -2,7 +2,7 @@ import { supabase } from "./supabase";
 import { mergeAppStateKey } from "./appState";
 import { myDisplayName } from "./team";
 import { collabIdMissing } from "./collabLinks";
-import { declaredKey, type ComptaCollab, type ComptaInvoice, type DeclKind } from "./compta";
+import { declaredKey, tvaRegleeKey, type ComptaCollab, type ComptaInvoice, type DeclKind } from "./compta";
 
 /*
  * Accès base de la compta (page Compta et rappel de déclaration de l'Accueil). Logique dans
@@ -35,4 +35,12 @@ export async function setDeclared(kind: DeclKind, period: string, on: boolean, a
   if (!on) return mergeAppStateKey("comptaSettings", {}, [key]);
   const by = await myDisplayName().catch(() => "");
   return mergeAppStateKey("comptaSettings", { [key]: { at, ...(by ? { by } : {}) } });
+}
+
+/** « Réglée » (ou son annulation) sur une facture de « TVA à vérifier » : une entrée de `comptaSettings`. */
+export async function setTvaReglee(invoiceId: string, on: boolean): Promise<boolean> {
+  const key = tvaRegleeKey(invoiceId);
+  if (!on) return mergeAppStateKey("comptaSettings", {}, [key]);
+  const by = await myDisplayName().catch(() => "");
+  return mergeAppStateKey("comptaSettings", { [key]: { at: new Date().toISOString(), ...(by ? { by } : {}) } });
 }

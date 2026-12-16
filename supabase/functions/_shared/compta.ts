@@ -46,7 +46,7 @@ const isoDay = (v: unknown): string | null => {
 const k = (s: unknown) => String(s ?? "").trim().toLowerCase();
 
 export type ComptaInv = { id: string; amount: unknown; status: unknown; creator: unknown; collab_id?: unknown; date?: unknown; paid_at?: unknown };
-type Line = { creator: string; paid: boolean; day: string | null; agencyCA: number; vatDue: number; social: number; cashIn: number; owedCreator: number };
+type Line = { id: string; tvaHorsRegime: number; creator: string; paid: boolean; day: string | null; agencyCA: number; vatDue: number; social: number; cashIn: number; owedCreator: number };
 
 function lineOf(inv: ComptaInv, d: (Detail & { issueDate?: string; dueDate?: string }) | undefined, rate: number, mode: "agence" | "createur", s: ComptaSettings, billing: "agence" | "mandat"): Line {
   const billed = d?.onBehalf === true ? "mandat" : d?.onBehalf === false ? "agence" : billing;
@@ -63,7 +63,9 @@ function lineOf(inv: ComptaInv, d: (Detail & { issueDate?: string; dueDate?: str
     else { agencyCA = t.commission; vatDue = s.vatRegime === "assujetti" ? cents((t.commission * s.vatRate) / 100) : 0; owedCreator = cents(t.reversal + t.tva); }
   }
   if (s.vatRegime === "franchise") vatDue = 0; // franchise : aucune TVA comptée (comme l'app)
-  return { creator: k(inv.creator), paid, day, agencyCA: cents(agencyCA), vatDue: cents(vatDue), social: cents((agencyCA * socialRate(s)) / 100), cashIn: cents(cashIn), owedCreator: cents(owedCreator) };
+  // TVA écrite sur une facture de l'agence en franchise : à vérifier, pas disponible (comme l'app).
+  const tvaHorsRegime = s.vatRegime === "franchise" && (commissionKind || billed === "agence") ? t.tva : 0;
+  return { id: String(inv.id), tvaHorsRegime: cents(tvaHorsRegime), creator: k(inv.creator), paid, day, agencyCA: cents(agencyCA), vatDue: cents(vatDue), social: cents((agencyCA * socialRate(s)) / 100), cashIn: cents(cashIn), owedCreator: cents(owedCreator) };
 }
 
 const periodOf = (day: string, decl: ComptaSettings["declaration"]) => (decl === "mois" ? day.slice(0, 7) : `${day.slice(0, 4)}-T${Math.ceil(Number(day.slice(5, 7)) / 3)}`);
@@ -158,9 +160,12 @@ export function comptaSummary(input: {
   }
   const caYear = cents(lines.reduce((a, l) => a + (l.day?.startsWith(input.today.slice(0, 4)) ? l.agencyCA : 0), 0));
   const solde = cents(encaisse - cents(verse));
-  const aside = { createurs: cents(createurs), urssaf: cents(urssaf), tva: cents(tva) };
+  // « Réglée » de la page Compta : clés `tva-reglee:<id>` de `comptaSettings`.
+  const reglages = (input.settings && typeof input.settings === "object" ? input.settings : {}) as Record<string, unknown>;
+  const tvaHorsRegime = cents(lines.reduce((a, l) => a + (l.cashIn > 0 && !reglages[`tva-reglee:${l.id}`] ? l.tvaHorsRegime : 0), 0));
+  const aside = { createurs: cents(createurs), urssaf: cents(urssaf), tva: cents(tva), tvaHorsRegime };
   return {
     settings: s, rate: socialRate(s), encaisse, verse: cents(verse), solde, aside, openCA: cents(openCA), openPeriods: [...open].sort(), caYear, declarations,
-    dispo: cents(solde - aside.createurs - aside.urssaf - aside.tva), activity: ACTIVITIES[s.activity].label,
+    dispo: cents(solde - aside.createurs - aside.urssaf - aside.tva - aside.tvaHorsRegime), activity: ACTIVITIES[s.activity].label,
   };
 }

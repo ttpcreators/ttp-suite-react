@@ -6,11 +6,11 @@ import { useLiveKey } from "@/lib/useLive";
 import { getCache, setCache } from "@/lib/viewCache";
 import { collabRateFor, commissionMap, contractRatesFrom, dealOriginOf, DEFAULT_COMMISSION, rateFor } from "@/lib/commission";
 import {
-  billingFor, cashModeFor, collabTake, comptaLines, comptePro, mandatesFrom, periodName, readDeclared, readSettings, recentDeclarations, socialRate, thresholdAlerts,
+  billingFor, cashModeFor, collabTake, comptaLines, comptePro, mandatesFrom, periodName, readDeclared, readSettings, readTvaReglees, recentDeclarations, socialRate, thresholdAlerts,
   type Billing, type CashMode, type ComptaCollab, type ComptaDetail, type ComptaInvoice, type ComptaSettings, type Declared, type DeclKind, type Payout,
   type PendingDeclaration, type RecentDeclaration,
 } from "@/lib/compta";
-import { loadComptaCollabs, loadComptaInvoices, setDeclared } from "@/lib/comptaDb";
+import { loadComptaCollabs, loadComptaInvoices, setDeclared, setTvaReglee } from "@/lib/comptaDb";
 import { ACTIVITIES, RATE_SOURCES, RATES_CHECKED, type Activity } from "@/lib/comptaRates";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { HelpTip } from "@/components/ui/help-tip";
@@ -23,11 +23,16 @@ import { fmtDay } from "@/lib/dates";
 import { cn, titleCase } from "@/lib/utils";
 import { CONCENTRATION_MAX, concentration, delaisParMarque, tresorerie90, type Tranche } from "@/lib/tresorerie";
 import { totalsOf, type LineItem } from "@/lib/invoice";
+import type { Emetteur, Versements } from "@/lib/comptaAnnee";
+import { useStickyState } from "@/lib/useStickyState";
+import { ComptaAnnee } from "@/components/compta-annee";
+import { Tabs } from "@/components/ui/animated-tabs";
 
 /**
  * Compta de l'agence (micro-entreprise), fondateurs seulement : ce qu'il devrait y avoir sur
  * le compte pro, ce qu'il faut mettre de côté (créateurs, URSSAF, TVA), ce qui est vraiment
- * disponible, et ce que l'agence prend sur chaque collab. Calculs : src/lib/compta.ts ;
+ * disponible, et ce que l'agence prend sur chaque collab. Deuxième onglet, « L'année » : les
+ * 12 mois, les seuils, ce qui est à vérifier et le dossier du comptable (compta-annee.tsx). Calculs : src/lib/compta.ts ;
  * taux et seuils officiels : src/lib/comptaRates.ts (sources dans docs/compta-micro.md).
  */
 
@@ -53,6 +58,10 @@ export function Compta() {
   // « C'est déclaré » enregistrés ou annulés ici, pas encore relus (null = annulé).
   const [localDecl, setLocalDecl] = useState<Record<string, Declared[string] | null>>({});
   const [declBusy, setDeclBusy] = useState<string | null>(null);
+  const [onglet, setOnglet] = useStickyState<"maintenant" | "annee">("compta:onglet", ["maintenant", "annee"], "maintenant");
+  // « TVA à vérifier » : factures notées réglées (ou annulées) ici, pas encore relues.
+  const [localTva, setLocalTva] = useState<Record<string, boolean>>({});
+  const [tvaBusy, setTvaBusy] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -76,7 +85,18 @@ export function Compta() {
   const rawSettings = app?.comptaSettings;
   const settings = useMemo(() => readSettings(rawSettings), [rawSettings]);
   // Nouveau blob relu : il porte déjà les déclarations faites ici.
-  useEffect(() => setLocalDecl({}), [rawSettings]);
+  useEffect(() => {
+    setLocalDecl({});
+    setLocalTva({});
+  }, [rawSettings]);
+  const reglees = useMemo(() => {
+    const out = readTvaReglees(rawSettings);
+    for (const [id, on] of Object.entries(localTva)) {
+      if (on) out.add(id);
+      else out.delete(id);
+    }
+    return out;
+  }, [rawSettings, localTva]);
   const declared = useMemo(() => {
     const out: Declared = { ...readDeclared(rawSettings) };
     for (const [key, v] of Object.entries(localDecl)) {
@@ -96,7 +116,7 @@ export function Compta() {
     const contracts = contractRatesFrom(app?.contractHistory);
     const lines = comptaLines({ invoices, collabs, details, modes, mandates, rateOf, settings });
     const today = todayISO();
-    const box = comptePro(lines, (app?.creatorPayouts as Record<string, Payout[]>) ?? {}, settings, today, declared);
+    const box = comptePro(lines, (app?.creatorPayouts as Record<string, Payout[]>) ?? {}, settings, today, declared, reglees);
     const takes = collabs
       .map((c) => {
         // Estimation sans facture : taux du contrat selon l'origine du deal (même règle que la fiche collab).
@@ -122,8 +142,8 @@ export function Compta() {
         : []),
     ];
     const lents = delaisParMarque(invoices).filter((d) => d.retardMoyen > 0).slice(0, 6);
-    return { box, takes, alerts, modes, recent: recentDeclarations(declared, today), treso, lents };
-  }, [invoices, collabs, app, creators, settings, local, declared]);
+    return { lines, details, today, box, takes, alerts, modes, recent: recentDeclarations(declared, today), treso, lents };
+  }, [invoices, collabs, app, creators, settings, local, declared, reglees]);
 
   if (!computed) {
     return error ? (
@@ -132,7 +152,7 @@ export function Compta() {
       <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
     );
   }
-  const { box, takes, alerts, modes, recent, treso, lents } = computed;
+  const { lines, details, today, box, takes, alerts, modes, recent, treso, lents } = computed;
 
   // « C'est déclaré » / « Annuler » : affiché tout de suite, enregistré dans `comptaSettings`.
   const declare = async (kind: DeclKind, period: string, on: boolean) => {
@@ -146,6 +166,21 @@ export function Compta() {
     setDeclBusy(null);
     if (!ok) {
       setLocalDecl(({ [key]: _drop, ...rest }) => rest);
+      haptic("erreur");
+      toast("Erreur, réessaie");
+    }
+  };
+
+  // « Réglée » / « Annuler » sur une facture de « TVA à vérifier » : la facture n'est pas modifiée.
+  const reglerTva = async (id: string, on: boolean) => {
+    if (tvaBusy) return;
+    haptic(on ? "succes" : "retrait");
+    setTvaBusy(id);
+    setLocalTva((m) => ({ ...m, [id]: on }));
+    const ok = await setTvaReglee(id, on);
+    setTvaBusy(null);
+    if (!ok) {
+      setLocalTva(({ [id]: _drop, ...rest }) => rest);
       haptic("erreur");
       toast("Erreur, réessaie");
     }
@@ -167,10 +202,32 @@ export function Compta() {
   const setBilling = (id: string, next: Billing) => void saveMode(id, next === "mandat" ? "mandat" : "agence");
   const seg = (on: boolean) =>
     cn("h-9 flex-1 rounded-full px-3 text-[13px] font-medium transition-colors", on ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground");
-  const aside = box.aside.createurs + box.aside.urssaf + box.aside.tva;
+  const aside = box.aside.createurs + box.aside.urssaf + box.aside.tva + box.aside.tvaHorsRegime;
+  const onglets = <Tabs label="Compta" items={[{ value: "maintenant", label: "En ce moment" }, { value: "annee", label: "L'année" }]} value={onglet} onValueChange={(v) => setOnglet(v === "annee" ? "annee" : "maintenant")} />;
+
+  if (onglet === "annee") {
+    return (
+      <div className="flex flex-col gap-5">
+        {onglets}
+        <ComptaAnnee
+          lines={lines}
+          invoices={invoices ?? []}
+          details={details}
+          payouts={(app?.creatorPayouts as Versements) ?? {}}
+          settings={settings}
+          reglees={reglees}
+          emetteur={app?.invoiceIssuer as Emetteur}
+          today={today}
+          busyTva={tvaBusy}
+          onTva={(id, on) => void reglerTva(id, on)}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-5">
+      {onglets}
       <PageHeaderRow>
         <span className="text-[13px] text-muted-foreground">
           CA encaissé {new Date().getFullYear()} : <b className="font-semibold text-foreground tabular-nums">{formatEuro(box.caYear)}</b>
@@ -210,6 +267,7 @@ export function Compta() {
               <p>Créateurs : leur part des factures payées, pas encore versée.</p>
               <p>URSSAF : {pct(socialRate(settings))} du chiffre d'affaires des périodes pas encore déclarées ({box.openPeriods.map(periodName).join(", ") || "aucune"}), même si la date limite est passée : tant que tu n'as pas touché « C'est déclaré », c'est encore à payer. Le chiffre d'affaires, c'est ta commission quand le créateur encaisse ou que la facture est à son nom (mandat), mais TOUT le HT d'une facture émise au nom de l'agence : c'est pour ça que ce montant peut dépasser les cotisations de « Ce que je prends ».</p>
               <p>TVA : celle encaissée sur les périodes où elle n'est pas encore déclarée, due à l'État.</p>
+              {box.aside.tvaHorsRegime > 0 && <p>TVA à vérifier : écrite sur des factures alors que l'agence est en franchise. Elle est en principe due à l'État. La liste est dans « L'année ».</p>}
             </HelpTip>
           </div>
           <div className="mt-1.5 text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[36px]">{formatEuro(aside)}</div>
@@ -217,6 +275,9 @@ export function Compta() {
             <span>Créateurs {formatEuro(box.aside.createurs)}</span>
             <span>URSSAF {formatEuro(box.aside.urssaf)} · {pct(socialRate(settings))} de {formatEuro(box.openCA)} de CA</span>
             {box.aside.tva > 0 && <span>TVA {formatEuro(box.aside.tva)} à déclarer</span>}
+            {box.aside.tvaHorsRegime > 0 && (
+              <button type="button" onClick={() => setOnglet("annee")} className="text-left text-wait underline-offset-2 hover:underline">TVA à vérifier {formatEuro(box.aside.tvaHorsRegime)}</button>
+            )}
             {box.tvaDeclared > 0 && <span className="text-faint">TVA déjà déclarée cette année : {formatEuro(box.tvaDeclared)}</span>}
           </div>
         </div>

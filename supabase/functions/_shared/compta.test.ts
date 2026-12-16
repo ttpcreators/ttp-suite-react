@@ -35,3 +35,13 @@ describe("_shared/compta : déclarations URSSAF (outil compta du connecteur)", (
     expect(periodName("2026-10")).toBe("octobre 2026");
   });
 });
+
+describe("_shared/compta : TVA facturée alors que l'agence est en franchise", () => {
+  const details = { a: { items: [{ qty: 1, unit: 1000 }], franchise: false, vatRate: 20 } };
+  const run = (settings: unknown) => comptaSummary({ ...base, details, invoices: [inv("a", "2026-11-10")], settings, today: "2026-12-16" });
+  it("sort du disponible tant qu'elle n'est pas « Réglée » (même chiffre que l'app)", () => {
+    expect(run({})).toMatchObject({ encaisse: 1200, dispo: -58, aside: { createurs: 800, urssaf: 258, tva: 0, tvaHorsRegime: 200 } });
+    expect(run({ "tva-reglee:a": { at: "2026-12-16" } })).toMatchObject({ dispo: 142, aside: { tvaHorsRegime: 0 } });
+    expect(run({ vatRegime: "assujetti" }).aside).toMatchObject({ tva: 200, tvaHorsRegime: 0 });
+  });
+});

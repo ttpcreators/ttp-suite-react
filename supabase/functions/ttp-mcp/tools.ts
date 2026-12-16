@@ -4602,7 +4602,7 @@ const compta: Tool = {
     return ok([
       `# Compta · ${c.activity} · TVA ${c.settings.vatRegime === "franchise" ? "franchise (293 B)" : `${c.settings.vatRate} %`}`,
       `- Sur le compte pro : ${eur(c.solde)} (encaissé ${eur(c.encaisse)} − versé aux créateurs ${eur(c.verse)})`,
-      `- À mettre de côté : ${eur(c.aside.createurs + c.aside.urssaf + c.aside.tva)} · créateurs ${eur(c.aside.createurs)} · URSSAF ${eur(c.aside.urssaf)} (${pctTxt} de ${eur(c.openCA)} de CA${c.openPeriods.length ? `, ${c.openPeriods.map(periodName).join(", ")}` : ""}) · TVA ${eur(c.aside.tva)}`,
+      `- À mettre de côté : ${eur(c.aside.createurs + c.aside.urssaf + c.aside.tva + c.aside.tvaHorsRegime)} · créateurs ${eur(c.aside.createurs)} · URSSAF ${eur(c.aside.urssaf)} (${pctTxt} de ${eur(c.openCA)} de CA${c.openPeriods.length ? `, ${c.openPeriods.map(periodName).join(", ")}` : ""}) · TVA ${eur(c.aside.tva)}${c.aside.tvaHorsRegime ? ` · TVA facturée alors que l'agence est en franchise, à vérifier avec un comptable ${eur(c.aside.tvaHorsRegime)}` : ""}`,
       `- Vraiment disponible : ${eur(c.dispo)}`,
       `- CA encaissé ${today.slice(0, 4)} : ${eur(c.caYear)}`,
       // Déclarations pas encore notées faites (« C'est déclaré » dans la page Compta).
