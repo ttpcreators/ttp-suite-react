@@ -84,7 +84,7 @@ import { YouTubeCard } from "@/components/YouTubeCard";
 import type { TtCreator } from "@/lib/tiktok";
 import type { YtCreator } from "@/lib/youtube";
 import { fmtAgo, type IgCreator } from "@/lib/instagram";
-import { KitCheckAlert, useMesures } from "@/components/kit-check";
+import { BioCheckAlert, controlerBiosKit, KitCheckAlert, useMesures } from "@/components/kit-check";
 import { mettreChiffresReels } from "@/lib/mediakitControleDb";
 import { controlerKit } from "../../supabase/functions/_shared/mediakitControle.ts";
 
@@ -266,6 +266,7 @@ export function CreatorDetail({
   // Chiffres du media kit comparés aux chiffres réels (« Chiffres à mettre à jour »).
   const mesures = useMesures();
   const kitControle = c?.mediakit ? controlerKit({ name: c.name, mediakit: c.mediakit, ig: c.ig, tt: c.tt, yt: c.yt }, mesures) : null;
+  const bioControle = c?.mediakit ? controlerBiosKit(c.mediakit) : null;
   const [kitBusy, setKitBusy] = useState(false);
   const updateKit = async () => {
     if (!c?.id || kitBusy) return;
@@ -1252,6 +1253,7 @@ export function CreatorDetail({
         </>
       )}
       {kitControle && <KitCheckAlert controle={kitControle} onUpdate={updateKit} busy={kitBusy} className="mb-4" />}
+      {bioControle && <BioCheckAlert controle={bioControle} onOpen={() => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "mediakit" }))} className="mb-4" />}
       <div className={cn("mb-4 grid gap-x-4 gap-y-5 rounded-[22px] bg-surface p-5 sm:p-6", founder ? "grid-cols-2 md:grid-cols-4" : "grid-cols-3", iosPhone && "hidden")}>
         {stat(
           "Abonnés",

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, ExternalLink } from "@/components/icons";
+import { controlerBiosKit } from "@/components/kit-check";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { supabase } from "@/lib/supabase";
 import { cn, titleCase } from "@/lib/utils";
@@ -16,9 +17,18 @@ const ETAT: Record<KitEtat, { label: string; dot: string }> = {
   vide: { label: "Kit vide", dot: "bg-closed" },
 };
 
+/** État affiché : un kit rempli dont la bio est à revoir le dit à la place de « Kit rempli ». */
+function etatAffiche(etat: KitEtat, mediakit: unknown): { label: string; dot: string; alerte?: boolean } {
+  if (etat !== "rempli") return ETAT[etat];
+  const bio = controlerBiosKit(mediakit);
+  if (bio.perimes.length) return { label: "Abonnés à revoir dans la bio", dot: "bg-wait", alerte: true };
+  if (bio.anglaiseManquante) return { label: "Bio anglaise manquante", dot: "bg-wait" };
+  return ETAT.rempli;
+}
+
 /**
  * Liste du roster dans l'onglet Media kit › Créateurs (avant de choisir un créateur) :
- * état du kit, date des derniers chiffres réels (signalée au delà de 2 mois) et lien vers
+ * état du kit (ou bio à revoir), date des derniers chiffres réels (signalée au delà de 2 mois) et lien vers
  * la page publique. Un clic ouvre le kit, comme le menu « Choisir un créateur ».
  * Réutilise la liste des créateurs, les adresses publiques et les mesures déjà chargées
  * par l'éditeur ; seuls les blobs (kit et relevés) sont lus ici.
@@ -59,7 +69,7 @@ export function MediakitRoster({
       const slugSaisi = (b?.mediakit as { slug?: string } | null)?.slug;
       const slug = siteRows ? siteSlugFor(siteRows, c.name, slugSaisi) : undefined;
       const inactif = (c.status ?? "actif") === "inactif";
-      return { c, etat, date, inactif, url: slug && etat && etat !== "vide" ? `ttpcreators.pro/mediakit/${slug}` : null };
+      return { c, etat, affiche: etat && b ? etatAffiche(etat, b.mediakit) : null, date, inactif, url: slug && etat && etat !== "vide" ? `ttpcreators.pro/mediakit/${slug}` : null };
     });
     // Créateurs actifs d'abord, l'ordre du roster est gardé.
     return [...list.filter((r) => !r.inactif), ...list.filter((r) => r.inactif)];
@@ -73,7 +83,7 @@ export function MediakitRoster({
     <div className="flex flex-col gap-2">
       <p className="px-1 text-[12px] text-muted-foreground">Choisis un créateur pour ouvrir son media kit : il se met à jour en ligne sur ttpcreators.pro.</p>
       <div className="overflow-hidden rounded-2xl border border-border bg-surface">
-        {rows.map(({ c, etat, date, inactif, url }, i) => {
+        {rows.map(({ c, affiche, date, inactif, url }, i) => {
           const vieux = chiffresAnciens(date);
           return (
             <div
@@ -96,10 +106,10 @@ export function MediakitRoster({
                   {inactif && <span className="shrink-0 text-[11px] text-faint">inactif</span>}
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-muted-foreground">
-                  {etat ? (
-                    <span className="flex items-center gap-1.5">
-                      <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", ETAT[etat].dot)} />
-                      {ETAT[etat].label}
+                  {affiche ? (
+                    <span className={cn("flex items-center gap-1.5", affiche.alerte && "font-medium text-wait")}>
+                      <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", affiche.dot)} />
+                      {affiche.label}
                     </span>
                   ) : (
                     <span className="text-faint">…</span>
