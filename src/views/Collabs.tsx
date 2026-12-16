@@ -740,6 +740,11 @@ export function Collabs() {
         return void setStep(row, row.step + 1, { faite: row.step < 9 && dealKind(row.cachet) === "gifting" });
     }
   };
+  /** Toute l'histoire de la marque (components/fiche-marque.tsx). */
+  const voirMarque = (brand: string) => {
+    requestIntent("contacts:marque", brand);
+    aller("contacts");
+  };
   const modifierBrief = (id: string) => {
     setFenetre(null);
     requestIntent("brief:open", id);
@@ -800,6 +805,7 @@ export function Collabs() {
     <ActionMenu
       items={[
         { key: "edit", label: "Modifier", icon: Pencil, onClick: () => startEdit(row) },
+        { key: "marque", label: "Voir la marque", icon: TtpContacts, onClick: () => voirMarque(row.brand) },
         ...(row.status !== "active" ? [{ key: "reopen", label: "Remettre en cours", icon: RotateCcw, onClick: () => setStatus(row, "active") }] : []),
         { key: "won", label: "Marquer gagnée", icon: TtpTrophy, onClick: () => setStatus(row, "gagnee"),
           // Avant la dernière étape, « gagnée » se confirme (la dernière étape le fait d'elle-même).
@@ -1208,7 +1214,14 @@ export function Collabs() {
           {brandMark(row, "lg")}
           <div className="min-w-[12rem] flex-1">
             <h2 className="text-[26px] font-semibold leading-tight tracking-[-0.02em] text-foreground">
-              {row.brand}
+              <button
+                type="button"
+                onClick={() => voirMarque(row.brand)}
+                title={`Voir ${row.brand}`}
+                className="text-left underline-offset-4 hover:underline"
+              >
+                {row.brand}
+              </button>
               {row.creator ? ` × ${titleCase(row.creator)}` : ""}
             </h2>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] text-muted-foreground">

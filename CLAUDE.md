@@ -69,7 +69,8 @@ pour elle, le contrôle « build » de la PR fait foi (voir « Travailler à deu
   - par GitHub : « Déploiement des fonctions » (`.github/workflows/deploy-fonctions.yml`), lancé
     exprès en nommant les fonctions (onglet Actions › Run workflow, ou par une session). Il part
     seulement de `main`, refuse un nom inconnu, prend 12 fonctions au plus, lit `verify_jwt` dans
-    `supabase/config.toml` et a besoin du secret GitHub `SUPABASE_ACCESS_TOKEN` ;
+    `supabase/config.toml` et a besoin du secret GitHub `SUPABASE_ACCESS_TOKEN`. Si le dépôt
+    devient privé, seul le compte propriétaire peut le lancer (`docs/depot-prive.md`) ;
   - à la main, par Marc : `supabase functions deploy <noms> --project-ref zizvggziggswhrbuyhuo`
     (`ttp-mcp` : ajouter `--no-verify-jwt`).
 - **SQL** : dans le SQL Editor de Supabase par Marc, ou par une session (connecteur Supabase)
