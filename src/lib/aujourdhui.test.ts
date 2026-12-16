@@ -5,13 +5,9 @@ import {
   creatorShare,
   depotItems,
   explainDepot,
-  filterItems,
   firstActionable,
-  genreOf,
   invoiceTitle,
   needsAction,
-  tileTone,
-  todoGenre,
   isSnoozed,
   mailMinutes,
   parseSnooze,
@@ -162,13 +158,6 @@ describe("estimation, filtres, sections", () => {
     expect(summaryLine(r.items).replace(/\u00a0/g, " ")).toBe("5 actions à traiter (2 relances, 1 tâche, 1 boîte mail, 1 rendez-vous) · environ 11 min");
   });
 
-  it("filtres Argent / Talents / Boîte", () => {
-    expect(filterItems(r.items, "argent").map((i) => i.kind)).toEqual(["relance", "relance"]);
-    expect(filterItems(r.items, "boite").map((i) => i.kind)).toEqual(["mails"]);
-    expect(filterItems(r.items, "talents").map((i) => i.kind)).toEqual(["todo", "event"]);
-    expect(filterItems(r.items, "tout")).toHaveLength(5);
-  });
-
   it("sections non vides, total € à droite de l'argent, date à droite de demain", () => {
     const s = sectionsOf(r.items, NOW);
     expect(s.map((x) => x.id)).toEqual(["argent", "today", "tomorrow"]);
@@ -237,7 +226,7 @@ describe("« C'est fait » (Aujourd'hui)", () => {
   });
 });
 
-describe("ligne d'Aujourd'hui : retard écrit une fois, icône par genre (24 nov. 2026)", () => {
+describe("ligne d'Aujourd'hui : retard écrit une fois (24 nov. 2026)", () => {
   it("tâche en retard sans sous-tâche : « 13 j de retard » seul, en teinte attente", () => {
     const { items } = buildToday({ ...base, todos: [{ id: "a", text: "Appeler la marque", due: "2026-10-07", done: false, priority: null, creator: null }] });
     expect(items[0]).toMatchObject({ meta: "13 j de retard", metaMainTone: "wait" });
@@ -250,28 +239,6 @@ describe("ligne d'Aujourd'hui : retard écrit une fois, icône par genre (24 nov
     expect(items[0].metaSub).toBeUndefined();
   });
 
-  it("genre d'une tâche lu dans son texte (noms fictifs)", () => {
-    expect(todoGenre("Conformité : Zoé Test · Marque A · mention manquante")).toBe("conformite");
-    expect(todoGenre("Vérifier le paiement de Marque A")).toBe("facture");
-    expect(todoGenre("Renvoyer la question facturation à l'équipe")).toBe("facture");
-    expect(todoGenre("Marque A × Zoé : lire le contrat de gifting")).toBe("contrat");
-    expect(todoGenre("Demander le brief et le budget à Marque A")).toBe("brief");
-    expect(todoGenre("Envoyer les stats à Marque B", "Mail")).toBe("stats");
-    expect(todoGenre("Relances J+4 des 16 mails de prospection")).toBe("prospection");
-    expect(todoGenre("Appliquer les retours de Marque C", "Mail")).toBe("mail");
-    expect(todoGenre("Répondre à Camille sur le jeu")).toBe("mail");
-    expect(todoGenre("Marque D × Zoé : donner une date de V1")).toBe("collab");
-    expect(todoGenre("Trouver des idées de noms de série")).toBe("tache");
-  });
-
-  it("genre des autres lignes, et tuile grise sauf argent en retard", () => {
-    expect(genreOf({ kind: "relance", title: "x" })).toBe("facture");
-    expect(genreOf({ kind: "event", title: "x" })).toBe("rdv");
-    expect(genreOf({ kind: "todo", title: "x", todo: { id: "a", text: "Conformité : A · B", due: null, done: false, priority: null, creator: null } })).toBe("conformite");
-    expect(tileTone({ kind: "relance" })).toBe("late");
-    expect(tileTone({ kind: "todo" })).toBeUndefined();
-    expect(tileTone({ kind: "collab" })).toBeUndefined();
-  });
 
   it("panneau ouvert d'office sur la première ligne qui demande un geste, jamais sur une échéance à venir", () => {
     const echeance = { kind: "echeance" as const, section: "later" as const, daysLeft: 27 };
@@ -302,7 +269,6 @@ describe("« Les créateurs attendent » (constat W5)", () => {
   it("une ligne par groupe : marque, créateur, nombre de fichiers, attente en orange dès 3 jours", () => {
     const [it] = depotItems([groupe], {}, NOW);
     expect(it).toMatchObject({ id: "depot:contenu|c1|creatrice a", kind: "depot", section: "createurs", title: "Contenu · Marque X", sub: "Créatrice A · 2 fichiers", meta: "4 j", metaTone: "wait", verb: "Voir" });
-    expect(genreOf(it)).toBe("collab");
     expect(needsAction(it)).toBe(true);
   });
   it("sans collab : « Facture envoyée » ; déposé aujourd'hui : pas d'alerte", () => {
@@ -311,7 +277,6 @@ describe("« Les créateurs attendent » (constat W5)", () => {
     expect(it.sub).toBe("Créatrice A · 1 fichier");
     expect(it.meta).toBe("Aujourd'hui");
     expect(it.metaTone).toBeUndefined();
-    expect(genreOf(it)).toBe("facture");
   });
   it("reportée à demain : cachée", () => {
     expect(depotItems([groupe], { "depot:contenu|c1|creatrice a": "2026-10-21" }, NOW)).toEqual([]);
@@ -319,8 +284,6 @@ describe("« Les créateurs attendent » (constat W5)", () => {
   it("section à part, après Aujourd'hui, et comptée dans le filtre Talents", () => {
     const items = depotItems([groupe], {}, NOW);
     expect(sectionsOf(items, NOW).map((s) => [s.id, s.title, s.right])).toEqual([["createurs", "Les créateurs attendent", "1"]]);
-    expect(filterItems(items, "talents")).toHaveLength(1);
-    expect(filterItems(items, "argent")).toHaveLength(0);
   });
   it("explication : quoi faire de chaque dépôt", () => {
     expect(explainDepot(groupe).action).toContain("Validation marque");

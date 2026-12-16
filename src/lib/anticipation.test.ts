@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { filterItems, rangeLabel, sectionsOf } from "./aujourdhui";
+import { rangeLabel, sectionsOf } from "./aujourdhui";
 import {
-  anticipationLine,
   buildAnticipation,
   collabStaleDays,
   collapseItems,
@@ -237,12 +236,6 @@ describe("page", () => {
     contracts: [{ id: "c", creator: "sarah", type: "ugc", start: "2026-04-11", months: 6 }],
   });
 
-  it("filtres : échéance de facture dans Argent, contrats dans Talents", () => {
-    expect(filterItems(items, "argent").map((i) => i.kind)).toEqual(["echeance"]);
-    expect(filterItems(items, "talents").map((i) => i.kind)).toEqual(["contrat", "todo", "todo", "todo"]);
-    expect(filterItems(items, "boite")).toEqual([]);
-  });
-
   it("sections « Cette semaine » et « À anticiper » avec leur plage", () => {
     const s = sectionsOf(items, NOW);
     expect(s.map((x) => x.id)).toEqual(["tomorrow", "week", "later"]);
@@ -250,11 +243,6 @@ describe("page", () => {
     expect(s[1].right).toMatch(/^23 au 28 oct\.?$/);
     expect(s[2].title).toBe("À anticiper");
     expect(s[2].right).toMatch(/^29 oct\.? au 20 nov\.?$/);
-  });
-
-  it("ligne d'en-tête : demain et la semaine", () => {
-    expect(anticipationLine(items)).toBe("+ 4 à anticiper cette semaine");
-    expect(anticipationLine([])).toBe("");
   });
 
   it("report « Demain » : la ligne disparaît", () => {
@@ -290,7 +278,6 @@ describe("anticipation : déclaration URSSAF (page Compta)", () => {
     expect(jourJ[0]).toMatchObject({ section: "today", metaSub: "aujourd'hui" });
     // L'Accueil la range bien sous « Aujourd'hui », pas sous « Demain ».
     expect(sectionsOf(jourJ, new Date(2027, 0, 31, 9)).map((s) => s.id)).toEqual(["today"]);
-    expect(anticipationLine(jourJ)).toBe("");
   });
   it("date passée sans « C'est déclaré » : reste, en retard, dans « Aujourd'hui » et en tête", () => {
     const items = buildAnticipation({ ...base, declarations: [t4({ late: true })], todos: [todo("a", "2027-02-04", { priority: "haute" })], now: new Date(2027, 1, 3, 9) });
@@ -303,10 +290,7 @@ describe("anticipation : déclaration URSSAF (page Compta)", () => {
     expect(buildAnticipation({ ...base, declarations: null, now: new Date(2027, 0, 30, 9) })).toEqual([]);
     expect(buildAnticipation({ ...base, declarations: [t4()], snoozed: { "decl:urssaf:2026-T4": "2027-01-31" }, now: new Date(2027, 0, 30, 9) })).toEqual([]);
   });
-  it("filtre « Argent » et panneau de droite", () => {
-    const items = at(2027, 1, 28);
-    expect(filterItems(items, "argent")).toHaveLength(1);
-    expect(filterItems(items, "talents")).toHaveLength(0);
+  it("panneau de droite", () => {
     expect(declarationDetail(t4(), -2)).toEqual({
       eyebrow: "Déclaration URSSAF",
       rows: [["Période", "4e trimestre 2026"], ["Chiffre d'affaires", formatEuro(1000)], ["Date limite", expect.stringContaining("31 janv.")]],

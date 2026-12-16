@@ -50,7 +50,7 @@ Chaque page passe par une capture téléphone et ordinateur montrée à Marc, pu
 
 | Page | Fichier | État |
 |---|---|---|
-| Aujourd'hui | `src/views/Aujourdhui.tsx` | ✅ en ligne (PR 381) |
+| Aujourd'hui | `src/views/Aujourdhui.tsx` | ✅ en ligne (PR 381), refaite au lot 1 de [`PARCOURS.md`](PARCOURS.md) |
 | To-do | `src/views/Todo.tsx` | ✅ en ligne (grands chiffres filtrants, « En cours » en gris) |
 | Collabs | `src/views/Collabs.tsx` | ✅ en ligne (carte unique : chiffres, barre production, retards par personne ; frise et phases en noir et gris) |
 | Centre de notifications | `src/components/ui/notification-panel.tsx`, `notifications.tsx` | ✅ en ligne (grand chiffre des non lues, onglets en pilules, une seule carte, points noirs) |
@@ -61,5 +61,5 @@ Chaque page passe par une capture téléphone et ordinateur montrée à Marc, pu
 | Les autres pages | `src/views/*` | ✅ en ligne (PR 401 : bandeaux à filets remplacés par une carte blanche, cartes sans bordure ni ombre, décor bleu en noir ; tuiles de Comparaison des Stats en gris) |
 
 Changement d'usage à connaître : sur Aujourd'hui, la fiche de détail ne s'ouvre plus d'office
-(décembre 2026) ; on clique une ligne pour l'ouvrir, et la colonne de droite montre les cartes
-Collabs, Argent et Alfred.
+(décembre 2026) ; on clique une ligne pour l'ouvrir. Depuis le lot 1 du parcours
+([`PARCOURS.md`](PARCOURS.md)), la colonne de droite montre « Du contact au paiement ».

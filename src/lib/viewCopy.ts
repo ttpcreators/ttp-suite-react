@@ -71,7 +71,7 @@ export const COPY_KEYS: Readonly<Record<string, Rule>> = {
   todos: { shape: 1 },
   "aujourdhui:events": { shape: 1 },
   "aujourdhui:briefs": { shape: 1 },
-  "aujourdhui:collabs": { shape: 1 },
+  "aujourdhui:collabs": { shape: 2 },
   "aujourdhui:collabSteps": { shape: 1 },
   "aujourdhui:statsCreators": { shape: 1 },
   "aujourdhui:depots": { shape: 1 },
