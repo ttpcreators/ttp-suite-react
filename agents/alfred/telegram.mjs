@@ -41,6 +41,7 @@ import { pipeline } from "node:stream/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
+import { appelEnCours, boutonAppel, demandeAppel, demandeFiche, demandeRanger, finirAppel, messageAccord, viderAppel } from "./appel.mjs";
 import { pieceAutorisee } from "./spark.mjs";
 import { lirePontLog } from "./whatsapp.mjs";
 import { oublierRepriseSi, repriseDue } from "./passage.mjs";
@@ -533,6 +534,9 @@ export const COMMANDES_AJOUTEES = [
   "/ou = Où en est un deal, en une ligne (ex. /ou Nova)",
   "/calme = Seulement l'urgent pendant 2 h, le reste groupé après (ex. /calme 3h)",
   "/ecoute = Lis-moi en vocal les mails qui attendent mon toucher",
+  // Le copilote d'appel (demande de Marc, 16 décembre 2026, appel.mjs) :
+  "/appel = Suis mon appel en direct et souffle-moi des aides (ex. /appel Nova ; /appel test pour vérifier le son)",
+  "/raccroche = L'appel est fini : arrête d'écouter et fais le compte rendu",
 ];
 /**
  * Commandes dont le texte de base a changé (« /whatsapp » prépare les réponses, demande de Marc du
@@ -552,6 +556,14 @@ export function changerCommandes(texte) {
     changees.push(nouveau.split(" ")[0]);
   }
   return { texte: out, changees };
+}
+/** Le copilote d'appel, détaché : il continue même si l'écoute Telegram redémarre. Aucun mot de l'appel dans le journal. */
+function lancerAppel(here, args) {
+  const journal = openSync(join(here, "etat/appel.log"), "a");
+  const p = spawn(process.execPath, [join(here, "appel.mjs"), ...args.filter(Boolean)], { cwd: here, detached: true, stdio: ["ignore", journal, journal] });
+  p.on("error", () => {});
+  p.unref();
+  closeSync(journal);
 }
 /** « /maj » (ou « mets-toi à jour ») : la mise à jour tout de suite, sans réveiller Claude (demande de Marc, 1er décembre 2026). */
 export const demandeMaj = (texte) => /^\s*(\/maj(@\w+)?|\/miseajour|mets[- ]toi [àa] jour)\s*[.!]?\s*$/i.test(String(texte ?? ""));
@@ -2720,6 +2732,26 @@ async function main() {
         await repondre(t, "Quand veux-tu le revoir ?");
         continue;
       }
+      // Le copilote d'appel (appel.mjs) : l'écoute ne démarre que sur ce toucher de Marc.
+      const appel = boutonAppel(t.data);
+      if (appel) {
+        const fait = (text) => clavierDe(t, [[{ text, callback_data: "deja-envoye" }]]);
+        if (appel.action === "ok") {
+          const pris = appelEnCours(here);
+          if (!pris) lancerAppel(here, ["suivre", appel.valeur]);
+          await fait(pris ? "Appel déjà suivi" : "✅ D'accord");
+          await repondre(t, pris ? "J'écoute déjà un appel." : "Je me branche.");
+        } else if (appel.action === "ranger") {
+          await fait("✅ Demandé");
+          await repondre(t);
+          kept.push({ ...m, text: demandeRanger(appel.valeur) });
+        } else {
+          if (appel.action === "fin" && appelEnCours(here)) finirAppel(here);
+          await fait(appel.action === "fin" ? "Appel terminé" : "Sans Alfred");
+          await repondre(t);
+        }
+        continue;
+      }
       const libelle = /« (.+) »\)$/.exec(m.text)?.[1] ?? "Envoyer";
       const etape = etapeToucher(t.data, attente, libelle);
       if (etape.action === "direct" && idLotWhatsApp(t.data)) {
@@ -2818,7 +2850,26 @@ async function main() {
     }
     const sansMaj = kept.filter((x) => x.toucher || !demandeMaj(x.text));
     kept.length = 0;
-    kept.push(...sansMaj);
+    // « /appel » et « /raccroche » : traités ici, dans la seconde. Alfred ne reçoit que la fiche à préparer.
+    for (const m of sansMaj) {
+      const d = m.toucher ? null : demandeAppel(m.text);
+      if (!d) {
+        kept.push(m);
+        continue;
+      }
+      const dire = (msg) => send(token, chatId, { plain: msg.text, ...msg }, m.id).catch((e) => console.error(`${new Date().toISOString()} appel : ${e.message}`));
+      const pris = appelEnCours(here);
+      if (d.action === "finir") {
+        if (pris) finirAppel(here);
+        await dire({ text: pris ? "J'arrête d'écouter. Le compte rendu arrive." : "Je n'écoute aucun appel." });
+      } else if (pris) await dire({ text: "J'écoute déjà un appel. /raccroche pour l'arrêter." });
+      else if (d.action === "verifier") lancerAppel(here, ["verifier"]);
+      else {
+        viderAppel(here);
+        await dire(messageAccord(d.qui));
+        kept.push({ ...m, text: demandeFiche(d.qui) });
+      }
+    }
     for (const m of kept) {
       // Bouton fixe du bas de l'écran (« Point », « À valider »…) : la commande qu'il vaut.
       const fixe = !m.toucher && commandeFixe(m.text);

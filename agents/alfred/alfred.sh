@@ -110,6 +110,9 @@ fi
 # Les previews analysées ne sont gardées que 14 jours.
 [ -d etat/previews ] && find etat/previews -mindepth 1 -maxdepth 1 -mtime +14 -exec rm -rf {} +
 # Les pièces jointes copiées depuis Spark (etat/pieces) aussi : 14 jours.
+# Le copilote d'appel : une transcription dont le compte rendu a raté part après 24 h, un compte rendu après 60 jours.
+[ -d etat/appel ] && find etat/appel -type f -mmin +1440 -delete
+[ -d etat/appels ] && find etat/appels -type f -mtime +60 -delete
 [ -d etat/pieces ] && find etat/pieces -type f -mtime +14 -delete
 
 # L'écoute Telegram est-elle vivante ? Elle note l'heure chaque minute dans etat/ecoute-vu. Muette
@@ -406,6 +409,8 @@ denied=("mcp__claude_ai_Gmail" "mcp__plugin_telegram_telegram" "Bash(spark:*)"
 # nouvelles de l'app (elles ouvrent l'envoi des brouillons validés) et les réglages reçus de
 # l'app. Seul telegram.mjs les écrit. Un mail ou une page piégés ne peuvent donc pas lui donner
 # plus de droits au passage suivant.
+# Le copilote d'appel ne démarre que sur le toucher de Marc (telegram.mjs) : jamais depuis un passage.
+denied+=("Bash(node appel.mjs:*)")
 denied+=("Edit($ici/etat/file-recue*)" "Edit($ici/etat/recu*)" "Edit($ici/etat/evenements*)" "Edit($ici/etat/reglages.json)")
 # Délégations et mode vacances : Alfred les note seulement quand Marc vient de le lui demander.
 (( recus > 0 )) || denied+=("Edit($ici/etat/delegations.md)" "Edit($ici/etat/vacances.txt)")

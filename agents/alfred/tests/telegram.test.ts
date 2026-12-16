@@ -382,9 +382,9 @@ describe("raccourcis des créateurs", () => {
 
     it("ajoute une seule fois les nouvelles commandes", () => {
       const a = ajouterCommandes("/point = Où j'en suis\n", "");
-      expect(a.nouvelles).toEqual(["/valider", "/createurs", "/maj", "/ou", "/calme", "/ecoute"]);
+      expect(a.nouvelles).toEqual(["/valider", "/createurs", "/maj", "/ou", "/calme", "/ecoute", "/appel", "/raccroche"]);
       expect(a.texte).toContain("/valider = ");
-      const b = ajouterCommandes("/point = Où j'en suis\n", "/valider\n/createurs\n/maj\n/ou\n/calme\n/ecoute\n");
+      const b = ajouterCommandes("/point = Où j'en suis\n", "/valider\n/createurs\n/maj\n/ou\n/calme\n/ecoute\n/appel\n/raccroche\n");
       expect(b.nouvelles).toEqual([]);
       expect(b.texte).toBe("/point = Où j'en suis\n");
     });
