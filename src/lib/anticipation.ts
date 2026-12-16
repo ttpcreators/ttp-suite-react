@@ -436,9 +436,3 @@ export function collapseItems<T>(items: T[], open: boolean, limit = COLLAPSED_CO
   if (open || items.length <= limit + 1) return { shown: items, hidden: 0 };
   return { shown: items.slice(0, limit), hidden: items.length - limit };
 }
-
-/** « + 4 à anticiper cette semaine » : demain et la semaine, hors lignes de « Demain » déjà comptées. */
-export function anticipationLine(items: TodayItem[]): string {
-  const n = items.filter((i) => i.section === "tomorrow" || i.section === "week").length;
-  return n ? `+ ${n} à anticiper cette semaine` : "";
-}

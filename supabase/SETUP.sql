@@ -5101,3 +5101,35 @@ end $$;
 revoke all on function agent.valider_par_telegram(uuid, boolean, uuid) from public, anon, authenticated;
 grant execute on function agent.valider_par_telegram(uuid, boolean, uuid) to service_role;
 
+-- ── Compteur anonyme des ouvertures de media kits (2026-12-16-mediakit-ouvertures.sql) ──
+-- Un nombre par créateur et par jour, rien sur le visiteur (règles CNIL dans le fichier daté).
+create table if not exists public.mediakit_ouvertures (
+  creator_id uuid not null references public.creators(id) on delete cascade,
+  jour date not null,
+  n int not null default 0,
+  primary key (creator_id, jour)
+);
+alter table public.mediakit_ouvertures enable row level security;
+revoke all on public.mediakit_ouvertures from anon, authenticated;
+grant select on public.mediakit_ouvertures to authenticated;
+drop policy if exists mediakit_ouvertures_lecture on public.mediakit_ouvertures;
+create policy mediakit_ouvertures_lecture on public.mediakit_ouvertures
+  for select to authenticated using (public.is_agency());
+
+create or replace function public.mediakit_ouverture(p_nom text)
+returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  c uuid;
+  j date := (now() at time zone 'Europe/Paris')::date;
+begin
+  if p_nom is null or length(p_nom) > 120 then return; end if;
+  select id into c from public.creators
+   where name = p_nom and coalesce(status, 'actif') <> 'inactif' order by sort_order limit 1;
+  if c is null then return; end if;
+  insert into public.mediakit_ouvertures as o (creator_id, jour, n) values (c, j, 1)
+    on conflict (creator_id, jour) do update set n = o.n + 1 where o.n < 300;
+  delete from public.mediakit_ouvertures where jour < (j - interval '13 months')::date;
+end $$;
+revoke all on function public.mediakit_ouverture(text) from public, anon, authenticated;
+grant execute on function public.mediakit_ouverture(text) to anon;

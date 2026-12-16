@@ -160,7 +160,7 @@ export const EN_CREATORPAGES: Record<string, string> = {
   "Ouvrir «\u00A0To-do\u00A0»": "Open “To-do”",
   "Ce que tu trouves dans chaque page": "What you'll find on each page",
   "Accueil": "Home",
-  "Vue d'ensemble, envoi de tes stats et raccourcis rapides.": "Overview, sending your stats and quick shortcuts.",
+  "Ta prochaine étape, tes collabs et tes gains.": "Your next step, your collabs and your earnings.",
   "Tes tâches, et tout ce que tu as besoin de demander à l'agence.": "Your tasks, and anything you need to ask the agency.",
   "Idées": "Ideas",
   "Note tes idées de contenu\u00A0: l'agence les voit et rebondit.": "Jot down your content ideas: the agency sees them and builds on them.",

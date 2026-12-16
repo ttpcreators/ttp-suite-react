@@ -82,6 +82,8 @@ import { texteDossierCreateur } from "../_shared/dossierCreateur.ts";
 import { nomsApproches, pageDe, texteCollabBlob, textePerteRelais, texteRelances, texteSuiviEditorial } from "../_shared/lectureAlfred.ts";
 import { estAgence, refusDate, refusMarque, refusPrenom } from "../_shared/controleMail.ts";
 import { brouillonsOublies, collabsSansFacture, texteArgent } from "../_shared/argentSuivi.ts";
+import { createursAbonnes, lireLivraisons } from "../_shared/livraisonsDb.ts";
+import { JOURS_RENDU } from "../_shared/rappelsCreateurs.ts";
 import { messagesDuJour, plusJours, texteMessages, type MPaiement, type MVersement } from "../_shared/messagesCreateursJour.ts";
 import { refusTon, tonFamilier } from "../_shared/tonPro.ts";
 import { refusIA, refusMessage } from "../_shared/ticsIA.ts";
@@ -1910,7 +1912,7 @@ const argentASuivre: Tool = {
 const messagesCreateursDuJour: Tool = {
   name: "messages_createurs_du_jour",
   title: "Messages aux créateurs du jour",
-  description: "Réservé aux fondateurs. En UN appel, pour chaque créateur, les messages WhatsApp à préparer aujourd'hui (heure de Paris), le plus urgent d'abord : rappels des publications du jour (« rappel J ») et d'après demain (« rappel J-2 ») tirés du Planning ; demandes de captures de stats pour les publications d'il y a 2 jours (« stats 48 h ») et 7 jours (« stats 7 j »), tirées du Planning et de l'étape Publication des collabs ; factures passées « payée » depuis le dernier passage, avec la part du créateur (« argent marque », même calcul que reversements) ; versements notés depuis (« argent virement ») ; collabs à l'étape Publication ou plus sans bilan (« sans bilan »). `depuis` (AAAA-MM-JJ) = jour du dernier passage, hier par défaut, 31 jours au plus. Le type entre crochets est celui de etat/suivi.md : l'outil dit quoi préparer, pas ce qui est déjà parti. Lecture seule.",
+  description: "Réservé aux fondateurs. En UN appel, pour chaque créateur, les messages WhatsApp à préparer aujourd'hui (heure de Paris), le plus urgent d'abord : contenus à rendre à J-3, J-1 ou J et pas déposés, seulement pour un créateur sans notifications (« contenu à rendre », les autres ont déjà le rappel de l'app) ; rappels des publications du jour (« rappel J ») et d'après demain (« rappel J-2 ») tirés du Planning ; demandes de captures de stats pour les publications d'il y a 2 jours (« stats 48 h ») et 7 jours (« stats 7 j »), tirées du Planning et de l'étape Publication des collabs ; factures passées « payée » depuis le dernier passage, avec la part du créateur (« argent marque », même calcul que reversements) ; versements notés depuis (« argent virement ») ; collabs à l'étape Publication ou plus sans bilan (« sans bilan »). `depuis` (AAAA-MM-JJ) = jour du dernier passage, hier par défaut, 31 jours au plus. Le type entre crochets est celui de etat/suivi.md : l'outil dit quoi préparer, pas ce qui est déjà parti. Lecture seule.",
   inputSchema: { type: "object", properties: { depuis: { type: "string", description: "Jour du dernier passage, AAAA-MM-JJ (défaut : hier). Les paiements et versements à partir de ce jour, inclus." } }, additionalProperties: false },
   founder: true,
   run: async (sb, _c, a) => {
@@ -1948,7 +1950,14 @@ const messagesCreateursDuJour: Tool = {
     const payeLe = new Map(factures.map((f) => [String(f.id), f.paid_at ?? f.date]));
     const paiements: MPaiement[] = rows.flatMap((r) => r.lines.map((l) => ({ creator: r.creator, id: l.id, brand: l.brand, ref: l.ref, paidAt: payeLe.get(l.id), part: l.du, collabId: l.collabId })));
     const versements: MVersement[] = rows.flatMap((r) => r.payouts.map((p) => ({ creator: r.creator, id: p.id, date: p.date, amount: amountOf(p.amount), note: p.note })));
+    // Contenus à rendre : seulement pour un créateur sans notifications (les autres ont le rappel de l'app).
+    const [livr, abonnes] = await Promise.all([lireLivraisons(sb, aujourdhui), createursAbonnes(sb)]);
+    const illisible = "arret" in livr || !abonnes;
+    const livraisons = illisible ? [] : livr.attendus
+      .filter((l) => (JOURS_RENDU as readonly number[]).includes(l.jours) && !abonnes.has(l.creator))
+      .map((l) => ({ creator: l.creator, brand: String(l.brief.brand ?? l.collab?.brand ?? "").trim(), due: l.due, jours: l.jours, briefId: l.brief.id, collabId: l.collab?.id ?? null }));
     const liste = messagesDuJour({
+      livraisons,
       aujourdhui, depuis,
       roster: creators.map((c) => String(c.name ?? "")).filter(Boolean),
       events: (ev.data as Json[] | null) ?? [],
@@ -1957,7 +1966,7 @@ const messagesCreateursDuJour: Tool = {
       paiements, versements,
       bilans: Array.isArray(st.debriefData) ? (st.debriefData as Json[]) : [],
     });
-    return ok(texteMessages(liste, { aujourdhui, depuis }));
+    return ok(texteMessages(liste, { aujourdhui, depuis }) + (illisible ? "\n\nContenus à rendre : lecture impossible, à vérifier dans les briefs." : ""));
   },
 };
 

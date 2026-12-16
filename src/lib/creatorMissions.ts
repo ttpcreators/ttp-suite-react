@@ -20,6 +20,8 @@ export type MissionCollab = {
   status: string | null;
   brief_id: string | null;
   created_at?: string | null;
+  /** Cachet écrit par l'agence : sert seulement à « ta part » (creatorAccueil.ts), jamais affiché brut. */
+  cachet?: string | null;
 };
 export type MissionBrief = { id: string; brand: string | null; deliverables: string | null; due: string | null; status: string | null; consignes: string | null; resume?: BriefResume | null; pdf?: { name?: string; path?: string; docId?: string } | null };
 

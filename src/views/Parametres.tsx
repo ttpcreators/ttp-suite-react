@@ -55,6 +55,7 @@ export type NotifPrefs = {
   bellCreatorActivity?: boolean; // activité créateurs dans la cloche
   digestEvents?: boolean; // résumé matin : évènements du jour
   digestTasks?: boolean; // résumé matin : tâches & briefs à échéance
+  digestLivraisons?: boolean; // résumé matin : contenus attendus aujourd'hui, rien de déposé
   digestEnvois?: boolean; // notification du matin : envois de son agent qui attendent sa validation (idée 18 du 13/12)
   digestContracts?: boolean; // résumé matin : contrats ≤ 60 j
   digestInvoices?: boolean; // résumé matin : factures en retard
@@ -74,6 +75,7 @@ export type NotifPrefs = {
   pushErrors?: boolean; // push : un bug (crash de rendu) est survenu dans l'app
   pushTeamActivity?: boolean; // push : un autre compte agence a ajouté / terminé / supprimé qqch
   bellTeamActivity?: boolean; // cloche : actions des autres comptes agence
+  bellMediakits?: boolean; // cloche : media kits ouverts hier (compteur anonyme)
 };
 
 const on = (v: boolean | undefined) => v !== false; // défaut = activé
@@ -1709,6 +1711,7 @@ export function Parametres() {
             <Card title="Résumé du matin" hint="Chaque matin à 8h, une notification groupée, envoyée seulement s'il y a quelque chose à signaler.">
               <PrefRow label="Évènements du jour" hint="Tes rendez-vous du Planning prévus aujourd'hui." checked={on(prefs.digestEvents)} onChange={(v) => setPref("digestEvents", v)} />
               <PrefRow label="Tâches & briefs à échéance" hint="Ceux qui tombent aujourd'hui ou déjà en retard." checked={on(prefs.digestTasks)} onChange={(v) => setPref("digestTasks", v)} />
+              <PrefRow label="Contenus attendus" hint="Un créateur doit rendre un contenu aujourd'hui et n'a rien déposé dans l'app. Une tâche est aussi créée." checked={on(prefs.digestLivraisons)} onChange={(v) => setPref("digestLivraisons", v)} />
               <PrefRow
                 label="Envois de ton agent à valider"
                 hint="Une notification à part, une fois par jour, à celui qui valide les envois d'un agent (Paramètres › Connexions Claude), avec leur nombre."
@@ -1741,7 +1744,7 @@ export function Parametres() {
             <Card title="Carte du vendredi" hint="Chaque vendredi à 17h, chaque créateur reçoit « Ce que l'agence a fait pour toi » : tâches faites qui lui sont visibles, étapes de collab, briefs et documents envoyés. Jamais de montant ni rien d'interne.">
               <PrefRow label="Notification aux créateurs" hint="La carte reste visible dans leur Accueil du vendredi au dimanche, même si la notification est coupée." checked={on(prefs.pushCarteVendredi)} onChange={(v) => setPref("pushCarteVendredi", v)} />
             </Card>
-            <Card title="Rappels du matin aux créateurs" hint="Chaque matin à 8h, chaque créateur qui a activé les notifications reçoit au plus un rappel, le plus urgent : contenu à rendre aujourd'hui ou demain, stats à 7 jours, brief pas lu depuis 2 jours, stats du mois (du 1er au 3). Jamais de montant ni rien d'interne.">
+            <Card title="Rappels du matin aux créateurs" hint="Chaque matin à 8h, chaque créateur qui a activé les notifications reçoit au plus un rappel, le plus urgent : contenu à rendre (3 jours avant, la veille et le jour même, tant que rien n'est déposé), stats à 7 jours, brief pas lu depuis 2 jours, stats du mois (du 1er au 3). Jamais de montant ni rien d'interne.">
               <PrefRow label="Rappels aux créateurs" hint="Chaque créateur peut aussi les couper dans ses réglages." checked={on(prefs.pushRappelsCreateurs)} onChange={(v) => setPref("pushRappelsCreateurs", v)} />
             </Card>
             <Card title="Données créateurs à jour" hint="Chaque jour à 9h, tant que des créateurs ne sont pas cochés « à jour » pour le mois en cours (roster).">
@@ -1774,6 +1777,7 @@ export function Parametres() {
               </div>
             </Card>
             <Card title="Activité des créateurs" hint="Quand un créateur ajoute une tâche, une idée ou un évènement depuis son espace.">
+              <PrefRow label="Media kits ouverts la veille, dans la cloche" hint="Une ligne par jour au plus, avec le nombre d'ouvertures par créateur. Compteur anonyme : on ne sait pas qui a ouvert." checked={on(prefs.bellMediakits)} onChange={(v) => setPref("bellMediakits", v)} />
               <PrefRow label="Notification immédiate sur le téléphone" hint="Un push dès qu'un créateur ajoute quelque chose." checked={on(prefs.pushCreatorActivity)} onChange={(v) => setPref("pushCreatorActivity", v)} />
               <PrefRow label="Aussi quand il écrit sur une tâche ou une idée" hint="Sous-tâche, description, message d'avancement, tâche demandée terminée ou tâche supprimée : un push par tâche toutes les 10 minutes au plus." checked={on(prefs.pushCreatorUpdates)} onChange={(v) => setPref("pushCreatorUpdates", v)} />
               <PrefRow label="Afficher dans la cloche" hint="L'activité des 7 derniers jours en haut des notifications de l'app." checked={on(prefs.bellCreatorActivity)} onChange={(v) => setPref("bellCreatorActivity", v)} />

@@ -99,6 +99,16 @@ Un « non » n'est presque jamais définitif : c'est souvent « pas maintenant �
 4. **Ne pas oublier** : le contact passe « à relancer » avec la date (`modifier_element` sur le contact ou le pipeline), et un rappel dans `etat/rappels.md` à la bonne date (leur lancement, le trimestre suivant, sinon dans 3 mois). Le motif du non va sur leur fiche (`noter_echange_contact`) et dans ta mémoire.
 5. Quand c'est **nous** qui disons non (marque refusée par un créateur, prix trop bas) : un refus élégant qui garde la relation, et si possible une contre proposition (« pas Léa sur ce projet, mais Inès serait parfaite »).
 
+## Les « presque oui » (demande de Marc, 17 décembre 2026)
+
+Une marque intéressée, bloquée par UNE chose : le budget, la date, le créateur pas libre, une exclusivité, une validation interne. C'est la piste la plus proche d'une signature, et elle se perd parce que personne ne note ce qui bloquait.
+1. **Le repérer** : elle a montré un intérêt écrit (une question sur le prix, une date, un brief), puis elle s'est arrêtée sur un motif. Un silence seul ou un vrai non n'en est pas un.
+2. **Le noter tout de suite** : sur la négo (`noter_negociation`) et dans `etat/suivi.md`, `presque oui · <marque> × <créateur> · bloqué par <motif, ses mots> · revient si <condition> · le <date> · essai 0`. Plus un rappel à cette date.
+3. **Le réveiller quand la condition change**, pas au hasard : le trimestre de budget suivant, le créateur libéré, l'exclusivité finie, un lancement annoncé, un format plus petit devenu possible. Chaque lundi, avec la prospection, tu relis ces lignes : trois au plus, les plus proches d'un oui.
+4. **Refaire une offre différente**, qui répond au motif : budget → moins de livrables au même tarif, jamais le même pack moins cher ; date → deux créneaux vérifiés dans le planning ; créateur pas libre ou bloqué → un autre du roster, vérifié (`verifier_exclusivite`) ; validation interne → une page à montrer à sa direction (genre `proposition`, `fiches/documents.md`). Le mail rappelle ce qu'elle avait dit, en une phrase, sans reproche.
+5. **Avant** : « Déjà en cours ? » (`fiches/strategie.md`, « La prospection : Gianni ou Marc ») ; celui qui suit la marque garde la main, et le brouillon est pour lui. Prix : `negociations`, `prix_conseille`, en « À VÉRIFIER ». Toujours en proposition, jamais envoyé seul, même si les relances sont déléguées : une nouvelle offre n'est pas une relance.
+6. **Deux essais au plus**, à trois semaines d'écart au moins, puis la piste passe dans « Quand on te dit non ». Un oui : tu notes ce qui a débloqué.
+
 ## Les relances qui vendent
 
 Une marque sans réponse : J+4 puis J+10, chaque fois un angle neuf qui apporte quelque chose (une idée de contenu, un chiffre récent du créateur, un résultat d'une autre collab, une date qui approche), jamais « je me permets de vous relancer » seul. Après J+10 sans réponse : un dernier mail court qui ferme poliment la boucle (« je ne vous relance plus, ma porte reste ouverte »), puis un rappel dans 2 mois. Les règles d'envoi des relances restent celles de « Les relances automatiques (délégation permanente) ».

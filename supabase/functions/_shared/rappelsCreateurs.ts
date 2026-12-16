@@ -3,7 +3,9 @@
 // ----------------------------------------------------------------------------
 // Chaque matin (passage de 8 h de daily-digest), au plus UNE notification par créateur,
 // la plus urgente, dans cet ordre :
-//   1. « rendu »      : contenu à rendre aujourd'hui, puis demain (échéance du brief) ;
+//   1. « rendu »      : contenu à rendre aujourd'hui, puis demain (échéance du brief), tant
+//                       que rien n'est déposé ; trois jours avant aussi, mais après les
+//                       rappels 2 et 3 (eux n'ont qu'un jour pour partir) ;
 //   2. « stats-post » : stats à 7 jours d'un post dues aujourd'hui (table collab_posts) ;
 //   3. « brief »      : brief pas lu (« J'ai lu ») 2 jours après sa transmission, puis une
 //                       seconde fois à 5 jours, jamais plus (seulement si le suivi de lecture
@@ -12,7 +14,7 @@
 // Les règles sont celles de l'espace créateur, recopiées ici parce que le serveur ne lit pas
 // src/ : openBriefs, pairCollabBriefs, briefKey, BRIEF_DUE_LAST_STEP (src/lib/creatorNextStep.ts,
 // creatorMissions.ts), conceptState (briefConcept.ts), monthlyStatsSent (creatorNextStep.ts),
-// statsDueDay et hasStats (collabPosts.ts). src/lib/rappelsCreateursSync.test.ts vérifie que
+// statsDueDay et hasStats (collabPosts.ts), contenuDejaEnvoye (contenuEnvoye.ts). src/lib/rappelsCreateursSync.test.ts vérifie que
 // les deux copies disent la même chose.
 // Jamais de tâche ni de rendez-vous : une tâche ou un rendez-vous interne de l'agence ne
 // doit jamais apparaître chez un créateur, et ce rappel ne lit ni todos ni events.
@@ -56,7 +58,7 @@ export type Rappel = {
   ref: string;
   /** Marque citée ("" si inconnue). */
   marque: string;
-  /** Rendu : 0 aujourd'hui, 1 demain. */
+  /** Rendu : 0 aujourd'hui, 1 demain, 3 dans trois jours. */
   jours?: number;
   /** Onglet de l'espace créateur ouvert au toucher. */
   onglet: "missions" | "accueil";
@@ -74,12 +76,18 @@ export type RappelIn = {
   posts: RcPost[] | null;
   /** null : dossier illisible (aucun rappel des stats du mois, faute de savoir s'il les a envoyées). */
   docs: RcDoc[] | null;
+  /** Ses dépôts « contenu » récents ; null ou absent : illisibles (le rappel part quand même). */
+  contenus?: RcDoc[] | null;
   /** creators.stats_month (« 2026-11 ») : stats du mois cochées par l'agence. */
   statsMois: string | null;
   /** Colonnes de lecture du brief (read_at, concept) lues. */
   suiviLecture: boolean;
 };
 
+/** Jours avant l'échéance où l'on rappelle un contenu à rendre (règle validée par Marc, 16/12/2026). */
+export const JOURS_RENDU = [0, 1, 3] as const;
+/** Un dépôt couvre le contenu à rendre au plus 30 jours (miroir de CONTENU_JOURS). */
+export const CONTENU_JOURS = 30;
 /** Jours (après la transmission du brief) où un brief pas lu fait l'objet d'un rappel. */
 export const JOURS_BRIEF_NON_LU = [2, 5] as const;
 /** Jours du mois où l'on rappelle d'envoyer ses stats du mois. */
@@ -204,22 +212,55 @@ export function arriveeEtape(etapes: readonly RcEtape[], collabId: string, step:
   return best;
 }
 
+const plie = (s: unknown) =>
+  String(s ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/** Le créateur a-t-il déjà déposé ce contenu (miroir de contenuDejaEnvoye, src/lib/contenuEnvoye.ts) ? */
+export function contenuDepose(docs: readonly RcDoc[], cible: { brand: string; collabId: string | null }, now: number): boolean {
+  const b = plie(cible.brand);
+  return docs.some((d) => {
+    if (d.type !== "contenu" || !String(d.path ?? "").startsWith("creator-uploads/")) return false;
+    const at = Date.parse(String(d.created_at ?? ""));
+    if (!Number.isFinite(at) || now - at > CONTENU_JOURS * 86_400_000) return false;
+    if (d.collab_id) return d.collab_id === cible.collabId;
+    const m = /^(?:Contenu|Content)\b(.*?)(?:\s+·\s|$)/.exec(String(d.name ?? "").trim());
+    return b.length >= 2 && ` ${plie(m?.[1])} `.includes(` ${b} `);
+  });
+}
+
+export type ARendre = { brief: RcBrief; collab: RcCollab | null; due: string; jours: number };
+
+/**
+ * Contenus encore à rendre, avec leur échéance : brief ouvert, rien de déposé, et pas relié à
+ * une collab perdue ou archivée. `jours` négatif : échéance passée.
+ */
+export function contenusARendre(e: { aujourdhui: string; briefs: readonly RcBrief[]; collabs: readonly RcCollab[]; contenus: readonly RcDoc[] | null }, now: number): ARendre[] {
+  const out: ARendre[] = [];
+  for (const { brief, collab } of briefsOuverts(e.briefs, e.collabs)) {
+    const due = dateIso(brief.due);
+    if (!due) continue;
+    if (!collab && e.collabs.some((c) => c.brief_id === brief.id && !collabVisible(c))) continue;
+    if (e.contenus && contenuDepose(e.contenus, { brand: brief.brand ?? "", collabId: collab?.id ?? null }, now)) continue;
+    out.push({ brief, collab, due, jours: ecartJours(e.aujourdhui, due) });
+  }
+  return out;
+}
+
 const marque = (...s: (string | null | undefined)[]) => (s.map((x) => String(x ?? "").trim()).find(Boolean) ?? "").slice(0, MARQUE_MAX);
 
-const ORDRE: Record<RappelType, number> = { rendu: 0, "stats-post": 1, brief: 2, "stats-mois": 3 };
+const ORDRE: Record<RappelType, number> = { rendu: 0, "stats-post": 1, brief: 2, "stats-mois": 4 };
+/** Un rendu dans trois jours laisse passer les rappels qui n'ont qu'un seul jour pour partir. */
+const rang = (r: Rappel) => (r.type === "rendu" && (r.jours ?? 0) > 1 ? 3 : ORDRE[r.type]);
 
 /** Tous les rappels possibles ce matin, du plus urgent au moins urgent. */
-export function rappelsPossibles(e: RappelIn): Rappel[] {
+export function rappelsPossibles(e: RappelIn, now = Date.now()): Rappel[] {
   const auj = e.aujourdhui;
   const out: Rappel[] = [];
   const ouverts = briefsOuverts(e.briefs, e.collabs);
 
-  // 1. Contenu à rendre aujourd'hui ou demain.
-  for (const { brief, collab } of ouverts) {
-    const due = dateIso(brief.due);
-    if (!due) continue;
-    const jours = ecartJours(auj, due);
-    if (jours !== 0 && jours !== 1) continue;
+  // 1. Contenu à rendre aujourd'hui, demain ou dans trois jours, rien de déposé.
+  for (const { brief, collab, jours } of contenusARendre({ ...e, contenus: e.contenus ?? null }, now)) {
+    if (!(JOURS_RENDU as readonly number[]).includes(jours)) continue;
     out.push({ type: "rendu", ref: brief.id, marque: marque(brief.brand, collab?.brand), jours, onglet: "missions", item: brief.id });
   }
 
@@ -252,15 +293,15 @@ export function rappelsPossibles(e: RappelIn): Rappel[] {
   }
 
   return out.sort((a, b) => {
-    if (a.type !== b.type) return ORDRE[a.type] - ORDRE[b.type];
+    if (rang(a) !== rang(b)) return rang(a) - rang(b);
     if ((a.jours ?? 0) !== (b.jours ?? 0)) return (a.jours ?? 0) - (b.jours ?? 0);
     return a.marque.localeCompare(b.marque) || a.ref.localeCompare(b.ref);
   });
 }
 
 /** Le rappel du matin (le plus urgent), ou null si rien ne presse. */
-export function choisirRappel(e: RappelIn): Rappel | null {
-  return rappelsPossibles(e)[0] ?? null;
+export function choisirRappel(e: RappelIn, now = Date.now()): Rappel | null {
+  return rappelsPossibles(e, now)[0] ?? null;
 }
 
 type Texte = { title: string; body: string };
@@ -276,6 +317,11 @@ export function texteRappel(r: Rappel, lang: Langue): Texte {
         return en
           ? { title: m ? `Today: your ${m} content` : "Today: your content is due", body: "It's due today. Tap to open your mission." }
           : { title: m ? `Aujourd'hui : ton contenu ${m}` : "Aujourd'hui : ton contenu à rendre", body: "C'est le jour du rendu. Touche pour ouvrir ta mission." };
+      }
+      if ((r.jours ?? 0) > 1) {
+        return en
+          ? { title: m ? `In ${r.jours} days: your ${m} content` : `In ${r.jours} days: your content is due`, body: "Tap to open your mission and send it." }
+          : { title: m ? `Dans ${r.jours} jours : ton contenu ${m}` : `Dans ${r.jours} jours : ton contenu à rendre`, body: "Touche pour ouvrir ta mission et l'envoyer." };
       }
       return en
         ? { title: m ? `Tomorrow: your ${m} content` : "Tomorrow: your content is due", body: "Your content is due tomorrow." }

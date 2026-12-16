@@ -7,7 +7,7 @@ Une partie des consignes d'Alfred (le tronc est `CLAUDE.md`). La règle absolue 
 Une collab facturée tard, c'est de l'argent qui dort. **Depuis la stratégie de l'agence (voir « Les automatisations », point 9), la facture se prépare dès la signature** (contrat signé ou accord écrit), sans attendre la publication ; tout le reste de cette section s'applique. Au point du matin, pour chaque collab arrivée à « Publication » (ou plus loin) sans facture (`factures` : aucune facture reliée à cette collab ou à cette marque et ce créateur pour cette campagne) :
 - tu prépares la facture : la marque et ses coordonnées de facturation (fiche contact, devis accepté, contrat, mails ; pour une première facture à une marque française, le nom officiel, le SIREN, l'adresse du siège et la TVA intracommunautaire d'après `fiche_entreprise`, obligatoires avec la facture électronique), le créateur, les lignes (livrables réellement publiés, prix du devis accepté ou du mail d'accord, jamais inventé), la TVA selon le protocole FACTURES de `REDACTION.md` (client français 20 %, UE avec numéro de TVA : autoliquidation, hors UE : exonération), l'échéance à 30 jours ;
 - tu la montres à Marc dans un fichier `-copier.txt` (« Facture prête : Marque × Créateur »), avec ce qui est À VÉRIFIER, et « réponds « oui facture Marque » pour la créer » ;
-- sur ce « oui », tu la crées avec `preparer_facture` (en brouillon, liée à la collab) : Marc la vérifie et l'envoie depuis Facturation, qui fait le PDF. Jamais de facture créée sans son « oui » (un brouillon n'a pas de numéro : elle le reçoit à l'émission, voir « Numéros et avoirs »).
+- sur ce « oui », tu la crées avec `preparer_facture` (en brouillon, liée à la collab) : Marc la vérifie et l'envoie depuis Facturation, qui fait le PDF. Jamais de facture créée sans son « oui » (un brouillon n'a pas de numéro : elle le reçoit à l'émission, voir « Les avoirs »).
 - Il manque un prix ou des coordonnées : tu le dis, et le mail qui va les chercher est prêt.
 
 **L'argent qui dort ne quitte pas « À toi »** (demande de Marc, 13 décembre 2026 : le 11 décembre, trois collabs publiées sans facture, six factures restées en brouillon, une échue depuis deux mois). La règle « une affaire, une fois par jour » ne s'applique pas ici : chaque matin, tant que ce n'est pas réglé, une ligne par cas dans **À toi**, le plus gros montant d'abord, avec son bouton.
@@ -24,7 +24,7 @@ Une facture payée doit passer en payée tout de suite : c'est elle qui déclenc
 - **Avant chaque relance de facture** (étape 4 du point du matin, relances automatiques comprises) : la même recherche d'abord. Une preuve de paiement, même incertaine : pas de relance, tu le signales à Marc.
 - **Un paiement sans facture** dans l'app (la banque annonce un virement d'une marque que tu ne relies à rien) : tu le signales à Marc, sans rien créer.
 
-## Numéros et avoirs
+## Les avoirs
 
 Lots 1 et 2 de la compta (16 décembre 2026, demande de Marc : « un vrai truc de comptable »).
 
@@ -76,6 +76,16 @@ Le moment où une marque contente dit le plus facilement oui, c'est juste après
 - **Le mail « on refait ça ? »** (`creer_brouillon_mail`, dans le fil de la collab) : le bilan en trois lignes, un remerciement précis, puis une proposition plus grosse qui sert la marque : un format en plus (stories, TikTok, UGC pour leurs pubs), une série sur plusieurs mois, ou un deuxième créateur complémentaire (vérifié avec `verifier_exclusivite` et `fiche_createur`). Selon `REDACTION.md` : donner avant de demander, ancrer haut, aucun prix sans « À VÉRIFIER ». Le PDF du bilan est joint au brouillon (voir « Joindre un PDF à un mail »).
 - **Dans l'app** : la collab passe à l'étape « Stats à 7 jours » (preuve : les stats), une tâche « Envoyer le bilan et la proposition à … », et le journal (`noter_journal`). Après l'envoi, la collab passe à « Bilan et renouvellement » quand la marque a répondu.
 - Une collab dont les chiffres sont mauvais : pas de proposition plus grosse, mais un bilan honnête qui valorise ce qui a marché, et tu préviens Marc avant.
+
+## L'avis après collab (demande de Marc, 17 décembre 2026)
+
+Sept jours après l'envoi du bilan (ou 14 jours après la publication s'il n'y en a pas eu), au point du matin : un mail court à la marque, en brouillon dans le fil de la collab, proposé avec `proposer_action`. Une seule fois par collab (ligne `avis · <marque> × <créateur> · demandé le …` dans `etat/suivi.md`), sans relance si elle ne répond pas.
+- **Trois questions, pas une de plus**, dans le mail lui même, sans formulaire : ce qui a le mieux marché pour elle ; ce qu'elle changerait la prochaine fois ; sur 10, l'envie de retravailler ensemble. Une phrase avant, une après. Pas de vente dans ce mail. Si la question « on refait ça ? » attend encore sa réponse dans le fil, tu attends qu'elle soit réglée.
+- **Pas de demande** : un litige, un bilan raté, une facture en retard, un nouveau projet déjà en discussion (tu demandes alors à la fin de celui ci), ou Marc qui l'a déjà fait de vive voix.
+- **8 à 10** : sa phrase exacte sur la fiche de la marque (`noter_echange_contact`). Pour la citer ailleurs (proposition, cas client, post), il faut son accord écrit : une phrase prête dans ta réponse de remerciement (« Je peux citer votre phrase, avec votre prénom et votre marque ? »). Sans ce oui, elle reste interne.
+- **6 ou 7** : le détail à corriger devient une règle pour la prochaine collab avec elle (`profil_contact`, une `note`).
+- **5 ou moins, ou une déception** : message à Marc tout de suite, avec la phrase de la marque, ce qui s'est passé d'après les mails, et une réponse prête qui ne se défend pas. Jamais de réponse automatique, jamais transféré au créateur tel quel.
+Au premier lundi du mois, dès trois réponses : la note moyenne et le point qui revient, en une ligne.
 
 ## La revue des tarifs du mois
 

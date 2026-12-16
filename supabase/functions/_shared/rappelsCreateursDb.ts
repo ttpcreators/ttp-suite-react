@@ -14,7 +14,7 @@
 // même jour ne renvoie rien.
 // ============================================================================
 
-import { choisirRappel, messageRappel, type Rappel, type RappelType, type RcBrief, type RcCollab, type RcDoc, type RcEtape, type RcPost } from "./rappelsCreateurs.ts";
+import { CONTENU_JOURS, choisirRappel, messageRappel, type Rappel, type RappelType, type RcBrief, type RcCollab, type RcDoc, type RcEtape, type RcPost } from "./rappelsCreateurs.ts";
 
 // deno-lint-ignore no-explicit-any
 type Sb = { from: (table: string) => any };
@@ -56,11 +56,11 @@ export const colonneAbsente = (e: DbError, col: string) =>
 export const tableAbsente = (e: DbError, table: string) =>
   !!e && (e.code === "42P01" || e.code === "PGRST205" || (new RegExp(table).test(e.message ?? "") && /does not exist|schema cache|could not find/i.test(e.message ?? "")));
 
-function isoMoins(aujourdhui: string, jours: number): string {
+export function isoMoins(aujourdhui: string, jours: number): string {
   const [y, m, d] = aujourdhui.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d - jours)).toISOString();
 }
-const groupe = <T extends { creator?: string | null }>(rows: T[]) => {
+export const groupe = <T extends { creator?: string | null }>(rows: T[]) => {
   const m = new Map<string, T[]>();
   for (const r of rows) {
     const k = String(r.creator ?? "");
@@ -68,6 +68,16 @@ const groupe = <T extends { creator?: string | null }>(rows: T[]) => {
   }
   return m;
 };
+
+/** Dépôts « contenu » des 30 derniers jours de ces créateurs ; null : illisibles. */
+export async function lireContenus(sb: Sb, createurs: string[], aujourdhui: string): Promise<(RcDoc & { creator: string })[] | null> {
+  const COLS = "creator,type,name,path,created_at";
+  const lire = (cols: string) =>
+    sb.from("documents").select(cols).in("creator", createurs).eq("type", "contenu").gte("created_at", isoMoins(aujourdhui, CONTENU_JOURS)).limit(5000);
+  let r = (await lire(`${COLS},collab_id`)) as Res<RcDoc & { creator: string }>;
+  if (colonneAbsente(r.error, "collab_id")) r = (await lire(COLS)) as Res<RcDoc & { creator: string }>;
+  return r.error ? null : r.data ?? [];
+}
 
 /**
  * Le rappel de chaque créateur abonné, ce matin. `seul` : un seul créateur (essai).
@@ -137,6 +147,10 @@ export async function prevoirRappels(sb: Sb, aujourdhui: string, seul?: string):
     if (!r.error) docs = r.data ?? [];
   }
 
+  // 7) Contenus déjà déposés (le rappel « à rendre » s'arrête) ; illisibles : il part quand même.
+  const contenus = await lireContenus(sb, cibles, aujourdhui);
+  const contenusDe = contenus ? groupe(contenus) : null;
+
   const briefsDe = groupe(briefs.data ?? []);
   const collabsDe = groupe(collabs.data ?? []);
   const postsDe = posts ? groupe(posts) : null;
@@ -150,6 +164,7 @@ export async function prevoirRappels(sb: Sb, aujourdhui: string, seul?: string):
       etapes,
       posts: postsDe ? postsDe.get(f.name) ?? [] : null,
       docs: docsDe ? docsDe.get(f.name) ?? [] : null,
+      contenus: contenusDe ? contenusDe.get(f.name) ?? [] : null,
       statsMois: f.stats_month,
       suiviLecture,
     });

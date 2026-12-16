@@ -43,6 +43,14 @@ describe("estPublication et createursDe", () => {
   });
 });
 
+describe("contenus à rendre (créateurs sans notifications)", () => {
+  it("en tête du message, avec la collab et l'échéance", () => {
+    const [c] = messagesDuJour(base({ livraisons: [{ creator: "Léa Test", brand: "Nova", due: "2026-12-13", jours: 3, briefId: "b1", collabId: "c1" }] }));
+    expect(c).toMatchObject({ createur: "Léa Test", items: [{ type: "contenu à rendre", collabId: "c1", ref: "brief b1" }] });
+    expect(c.items[0].texte).toBe("Nova · à rendre dimanche 13 déc. · rien de déposé dans l'app");
+  });
+});
+
 describe("messagesDuJour", () => {
   const collabs = [
     { id: "c1", brand: "Nova", creator: "Léa Test", step: 5, status: "active" },

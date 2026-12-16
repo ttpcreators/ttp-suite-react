@@ -14,6 +14,21 @@ franchise de TVA**. Comptable et logiciel : pas encore précisés. Règles et so
 | 5. Banque | Import du relevé, chaque virement relié à sa facture ou à sa dépense | ⏳ |
 | 6. Facture électronique | Branchement à la plateforme agréée choisie, Factur-X | ⏳ émission obligatoire le 1er septembre 2027 |
 
+## Facture rapide quand le créateur encaisse (à part, après le lot 2)
+
+Décision de Marc (16 décembre 2026) : depuis une collab « Créateur encaisse », un bouton prépare **les
+deux** factures. Pas encore codé.
+
+1. **Créateur → marque**, au nom du créateur : ses mentions, son régime de TVA, son RIB, et une suite de
+   numéros propre à chaque créateur, jamais celle de l'agence (BOI-TVA-DECLA-30-20-20-10, § 120 et 130).
+   Accord du créateur avant la première facture, acceptation de chaque facture
+   (BOI-TVA-DECLA-30-20-10-30, § 110 à 160). Sans SIREN : envoi bloqué.
+2. **Agence → créateur**, la commission : existe déjà (`kind: "commission"`), reste en brouillon jusqu'au
+   paiement du créateur.
+
+Les collabs déjà facturées par l'agence ne sont ni converties ni renumérotées. À décider : qui saisit
+le RIB et le régime de TVA. À voir avec un comptable : créateurs hors de France.
+
 ## À faire par Marc, hors de l'app
 
 - **Plateforme agréée** : recevoir des factures électroniques est obligatoire depuis le

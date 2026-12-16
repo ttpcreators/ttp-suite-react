@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, ExternalLink } from "@/components/icons";
+import { controlerBiosKit } from "@/components/kit-check";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { supabase } from "@/lib/supabase";
+import { HelpTip } from "@/components/ui/help-tip";
+import { todayISO } from "@/lib/dates";
+import { ilYAJours, ouverturesParCreateur, texteOuvertures, type Ouverture } from "@/lib/mediakitOuvertures";
+import { lienInterne } from "@/lib/mediakitSlug";
 import { cn, titleCase } from "@/lib/utils";
 import { siteSlugFor, type MkRow } from "@/lib/mediakitSlug";
 import { chiffresAnciens, derniersChiffres, kitEtat, type KitEtat } from "@/lib/mediakitRoster";
@@ -16,9 +21,18 @@ const ETAT: Record<KitEtat, { label: string; dot: string }> = {
   vide: { label: "Kit vide", dot: "bg-closed" },
 };
 
+/** État affiché : un kit rempli dont la bio est à revoir le dit à la place de « Kit rempli ». */
+function etatAffiche(etat: KitEtat, mediakit: unknown): { label: string; dot: string; alerte?: boolean } {
+  if (etat !== "rempli") return ETAT[etat];
+  const bio = controlerBiosKit(mediakit);
+  if (bio.perimes.length) return { label: "Abonnés à revoir dans la bio", dot: "bg-wait", alerte: true };
+  if (bio.anglaiseManquante) return { label: "Bio anglaise manquante", dot: "bg-wait" };
+  return ETAT.rempli;
+}
+
 /**
  * Liste du roster dans l'onglet Media kit › Créateurs (avant de choisir un créateur) :
- * état du kit, date des derniers chiffres réels (signalée au delà de 2 mois) et lien vers
+ * état du kit (ou bio à revoir), date des derniers chiffres réels (signalée au delà de 2 mois) et lien vers
  * la page publique. Un clic ouvre le kit, comme le menu « Choisir un créateur ».
  * Réutilise la liste des créateurs, les adresses publiques et les mesures déjà chargées
  * par l'éditeur ; seuls les blobs (kit et relevés) sont lus ici.
@@ -35,6 +49,7 @@ export function MediakitRoster({
   onOpen: (id: string) => void;
 }) {
   const [blobs, setBlobs] = useState<Record<string, Blob> | null>(null);
+  const [ouvertures, setOuvertures] = useState<Map<string, number> | null>(null);
   useEffect(() => {
     let alive = true;
     supabase
@@ -45,6 +60,14 @@ export function MediakitRoster({
         const m: Record<string, Blob> = {};
         for (const r of (data as Blob[] | null) ?? []) m[r.id] = r;
         setBlobs(m);
+      });
+    // Compteur anonyme du site, 7 derniers jours (null : table pas encore en place, rien d'affiché).
+    supabase
+      .from("mediakit_ouvertures")
+      .select("creator_id,jour,n")
+      .gte("jour", ilYAJours(todayISO(), 6))
+      .then(({ data, error }) => {
+        if (alive && !error) setOuvertures(ouverturesParCreateur((data as Ouverture[] | null) ?? []));
       });
     return () => {
       alive = false;
@@ -59,7 +82,7 @@ export function MediakitRoster({
       const slugSaisi = (b?.mediakit as { slug?: string } | null)?.slug;
       const slug = siteRows ? siteSlugFor(siteRows, c.name, slugSaisi) : undefined;
       const inactif = (c.status ?? "actif") === "inactif";
-      return { c, etat, date, inactif, url: slug && etat && etat !== "vide" ? `ttpcreators.pro/mediakit/${slug}` : null };
+      return { c, etat, affiche: etat && b ? etatAffiche(etat, b.mediakit) : null, date, inactif, url: slug && etat && etat !== "vide" ? `ttpcreators.pro/mediakit/${slug}` : null };
     });
     // Créateurs actifs d'abord, l'ordre du roster est gardé.
     return [...list.filter((r) => !r.inactif), ...list.filter((r) => r.inactif)];
@@ -71,9 +94,16 @@ export function MediakitRoster({
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="px-1 text-[12px] text-muted-foreground">Choisis un créateur pour ouvrir son media kit : il se met à jour en ligne sur ttpcreators.pro.</p>
+      <p className="px-1 text-[12px] text-muted-foreground">Choisis un créateur pour ouvrir son media kit : il se met à jour en ligne sur ttpcreators.pro.
+        {ouvertures && (
+          <HelpTip title="Ouvertures des media kits" className="ml-1.5 align-[-2px]">
+            <span>Nombre de fois où la page d'un kit a été regardée au moins 5 secondes, sur 7 jours.</span>
+            <span>Compteur anonyme : on ne sait pas qui a ouvert. Les aperçus de lien et tes visites depuis l'app ne comptent pas, un PDF en pièce jointe non plus.</span>
+          </HelpTip>
+        )}
+      </p>
       <div className="overflow-hidden rounded-2xl border border-border bg-surface">
-        {rows.map(({ c, etat, date, inactif, url }, i) => {
+        {rows.map(({ c, affiche, date, inactif, url }, i) => {
           const vieux = chiffresAnciens(date);
           return (
             <div
@@ -96,10 +126,10 @@ export function MediakitRoster({
                   {inactif && <span className="shrink-0 text-[11px] text-faint">inactif</span>}
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-muted-foreground">
-                  {etat ? (
-                    <span className="flex items-center gap-1.5">
-                      <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", ETAT[etat].dot)} />
-                      {ETAT[etat].label}
+                  {affiche ? (
+                    <span className={cn("flex items-center gap-1.5", affiche.alerte && "font-medium text-wait")}>
+                      <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", affiche.dot)} />
+                      {affiche.label}
                     </span>
                   ) : (
                     <span className="text-faint">…</span>
@@ -111,7 +141,7 @@ export function MediakitRoster({
                   )}
                   {url && (
                     <a
-                      href={`https://${url}/`}
+                      href={lienInterne(`https://${url}/`)}
                       target="_blank"
                       rel="noreferrer"
                       onClick={(e) => e.stopPropagation()}
@@ -123,6 +153,13 @@ export function MediakitRoster({
                   )}
                 </div>
               </div>
+              {ouvertures?.get(c.id) ? (
+                <span className="shrink-0 text-right text-[12px] leading-tight tabular-nums text-foreground">
+                  <span className="sm:hidden">{ouvertures.get(c.id)} ouv.</span>
+                  <span className="hidden sm:inline">{texteOuvertures(ouvertures.get(c.id)!)}</span>
+                  <span className="block text-[11px] text-faint">sur 7 j</span>
+                </span>
+              ) : null}
               <ChevronRight className="h-4 w-4 shrink-0 text-faint" />
             </div>
           );
