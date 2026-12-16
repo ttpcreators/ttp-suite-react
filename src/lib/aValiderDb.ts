@@ -45,7 +45,7 @@ export async function avancerCollabDepuisFile(collabId: string, etape: number): 
  * agents (action `marc_modifie`, rattachée à l'agent qui avait proposé). Rien de bloquant.
  */
 export async function noterModification(a: PropositionLite, avant: string, apres: string): Promise<void> {
-  const row: Record<string, string> = { action: "marc_modifie", detail: detailModification(a, avant, apres) };
+  const row: { action: string; detail: string; agent_id?: string } = { action: "marc_modifie", detail: detailModification(a, avant, apres) };
   const db = supabase.schema("agent").from("journal");
   const { error } = await db.insert(a.agent_id ? { ...row, agent_id: a.agent_id } : row);
   // Colonne agent_id absente (très ancien schéma) : la trace sans l'agent.
