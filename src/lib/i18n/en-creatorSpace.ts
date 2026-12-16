@@ -2,6 +2,22 @@ import { CARTE_EN } from "../../../supabase/functions/_shared/carteVendredi.ts";
 
 /** Traductions anglaises (clé = texte français exact affiché dans l'app). */
 export const EN_CREATORSPACE: Record<string, string> = {
+  // ── Accueil (src/components/creator-accueil.tsx, src/lib/creatorAccueil.ts) ──
+  "{salut} {name}. {a} à faire, {b} en cours.": "{salut} {name}. {a} to do, {b} in progress.",
+  "{salut} {name}. {a} à faire.": "{salut} {name}. {a} to do.",
+  "{salut} {name}. {a}, {b} en cours.": "{salut} {name}. {a}, {b} in progress.",
+  "{salut} {name}. {a}.": "{salut} {name}. {a}.",
+  "{n}\u00A0chose": "{n}\u00A0thing",
+  "{n}\u00A0choses": "{n}\u00A0things",
+  "{n}\u00A0collab": "{n}\u00A0collab",
+  "{n}\u00A0collabs": "{n}\u00A0collabs",
+  "Ensuite": "Next",
+  "Lire": "Read",
+  "Dans ta boîte mail": "In your inbox",
+  "Ton agence t'a écrit": "Your agency wrote to you",
+  "à rendre le {date}": "due {date}",
+  "ta part": "your share",
+  "Tes gains": "Your earnings",
   // ── Carte du vendredi « Ce que l'agence a fait pour toi » (src/components/carte-vendredi.tsx) :
   //    les lignes viennent du serveur, leurs traductions de _shared/carteVendredi.ts.
   ...CARTE_EN,
@@ -17,7 +33,7 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Aide": "Help",
   "Réglages": "Settings",
   "Modifier les favoris": "Edit favorites",
-  "Tes favoris s'affichent sur l'Accueil.": "Your favorites show on Home.",
+  "Tes favoris s'affichent en haut du menu, sur ordinateur.": "Your favorites show at the top of the menu, on desktop.",
   // Réglages › « Rappels du matin » (src/components/rappels-matin.tsx).
   "Rappels du matin": "Morning reminders",
   "Chaque matin, au plus une notification : un contenu à rendre, tes stats à envoyer ou un brief à lire. Il faut que les notifications soient activées.":
