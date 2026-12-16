@@ -2,7 +2,7 @@ import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/fetchAllRows";
-import { Copy, X, Download, Upload, Trash2, Pencil, Mail, Send, ArrowDownLeft, ArrowUpRight, Paperclip, MapPin, MessageCircle, AtSign, Phone, BriefcaseBusiness, Check, Plus, ChevronDown, NotebookPen, Search, UserPlus, type LucideIcon } from "@/components/icons";
+import { Copy, X, Download, Upload, Trash2, Pencil, Mail, Send, ArrowDownLeft, ArrowUpRight, Paperclip, MapPin, MessageCircle, AtSign, Phone, BriefcaseBusiness, Check, Plus, ChevronDown, ChevronRight, NotebookPen, Search, UserPlus, type LucideIcon } from "@/components/icons";
 import {
   parseTouches, sortTouches, lastTouch, needsRelance, nextKind, waLink, waHref, touchId, buildTouchesPatch, typeHandle,
   CANAL_LABELS, KIND_LABELS, RELANCE_DAYS, type Touch, type TouchCanal, type TouchKind, type WaMode, type ProspectSettings,
@@ -55,8 +55,7 @@ import { brandRecord, mergeMailHistory, sameBrand, type BrandMail } from "@/lib/
 import { loadBrandData, loadEmailActivity, type BrandData } from "@/lib/brandRecordDb";
 import { loadProspects } from "@/lib/prospectsDb";
 import { inDealWith, type ProspectLite } from "@/lib/prospectProposal";
-import { openCollab } from "@/lib/collabLinksDb";
-import { stepDef } from "@/lib/collabs";
+import { FicheMarque } from "@/components/fiche-marque";
 import { formatEuro } from "@/lib/money";
 import { DEFAULT_TEMPLATES, mailtoHref, readProspectTemplates, suggestedMail, type MailTemplate } from "@/lib/mailTemplates";
 import { Overlay } from "@/components/mobile/ios-sheet";
@@ -438,6 +437,16 @@ export function Contacts() {
   const [selId, setSelId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false); // volet « Noter un échange » de la fiche
+  // Fiche marque (components/fiche-marque.tsx) : remplace la liste ; une personne s'y ouvre en feuille.
+  const [marque, setMarque] = useState<string | null>(null);
+  const ouvrirMarque = (nom: string) => {
+    setSheetOpen(false);
+    setLogOpen(false);
+    setMarque(nom);
+  };
+  useIntent("contacts:marque", (nom) => {
+    if (nom?.trim()) ouvrirMarque(nom.trim());
+  });
   const [formOpen, setFormOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [brand, setBrand] = useState("");
@@ -607,22 +616,19 @@ export function Contacts() {
 
   // Fiche affichée : grand écran = le contact choisi (sinon le 1er de la liste) ;
   // téléphone / tablette = le contact touché, dans une feuille.
-  const showInspector = isDesktop && (rows?.length ?? 0) > 0;
+  const showInspector = isDesktop && !marque && (rows?.length ?? 0) > 0;
   const inspected = showInspector ? filtered.find((r) => r.id === selId) ?? filtered[0] ?? null : null;
-  const sheetRow = !isDesktop && sheetOpen ? (rows ?? []).find((r) => r.id === selId) ?? null : null;
+  const sheetRow = (!isDesktop || marque) && sheetOpen ? (rows ?? []).find((r) => r.id === selId) ?? null : null;
   const selected = inspected ?? sheetRow;
 
   const [history, setHistory] = useState<MailMsg[] | null>(null);
-  // Fiche marque : collabs, CA, gifts et propositions de la marque (lus une fois par visite),
-  // plus le journal `email_activity` du contact (fusionné à l'historique Gmail, sans doublon).
+  // Journal `email_activity` du contact (fusionné à l'historique Gmail, sans doublon).
   const [activity, setActivity] = useState<Awaited<ReturnType<typeof loadEmailActivity>>>([]);
-  const [brandOpen, setBrandOpen] = useState(false);
   const [historyBusy, setHistoryBusy] = useState(false);
   useEffect(() => {
     setHistory(null);
     setHistoryBusy(false);
     setActivity([]);
-    setBrandOpen(false);
     const email = selected?.email?.trim().toLowerCase();
     if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return;
     let alive = true;
@@ -778,6 +784,7 @@ export function Contacts() {
     setFormOpen(true);
   };
   const startEdit = (r: Row) => {
+    setMarque(null); // le formulaire est au-dessus de la liste
     setEditId(r.id);
     setBrand(r.brand === "—" ? "" : r.brand);
     const p = r.person && r.person !== "—" ? r.person : "";
@@ -1124,7 +1131,7 @@ export function Contacts() {
       setTouchDel(null);
     }
     setSelId(id);
-    if (!isDesktop) setSheetOpen(true);
+    if (!isDesktop || marque) setSheetOpen(true);
   };
   const closeSheet = () => {
     setSheetOpen(false);
@@ -1186,6 +1193,27 @@ export function Contacts() {
     },
   ];
 
+  /** Nom de la marque d'un contact, vide pour une personne sans entreprise. */
+  const marqueDe = (r: Row) => {
+    const b = clean(r.brand);
+    return b && !NO_COMPANY.test(b) ? b : "";
+  };
+  const resumeMarque = (r: Row) => {
+    const rec = brandRecord(r.brand, brandData ?? { collabs: [], invoices: null, gifting: [] });
+    const n = rec.collabs.length;
+    return [n ? `${n} collab${n > 1 ? "s" : ""}` : "Aucune collab", rec.revenue ? `${formatEuro(rec.revenue)} HT encaissés` : ""].filter(Boolean).join(" · ");
+  };
+  // Les personnes de la marque ouverte, celles à relancer d'abord signalées à la fiche.
+  const gensDe = (nom: string) =>
+    currentRows.filter((r) => sameBrand(r.brand, nom)).map((r) => {
+      const due = !inDeal(r.brand) && relanceInfo(parseTouches(r.touches), r.last_contacted, relanceDays).due;
+      return { id: r.id, nom: clean(r.person) || r.email || clean(r.brand), role: clean(r.role), email: (r.email ?? "").trim(), aRelancer: due, verbe: writeAction(r, false)?.label };
+    });
+  const ecrireA = (id: string, relance: boolean) => {
+    const r = currentRows.find((x) => x.id === id);
+    if (r) writeAction(r, relance)?.run();
+  };
+
   // Synthèse (4 cases) : mêmes comptes que l'ancien bento.
   const total = currentRows.length;
   // Une marque en collab ou en négociation compte comme « déjà contactée » (on lui parle).
@@ -1246,7 +1274,21 @@ export function Contacts() {
 
             {/* Marque + personne · rôle */}
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[14px] font-semibold text-foreground" title={title}>{title}</div>
+              {marqueDe(row) ? (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    ouvrirMarque(marqueDe(row));
+                  }}
+                  title={`Voir ${title}`}
+                  className="block max-w-full truncate text-left text-[14px] font-semibold text-foreground underline-offset-4 hover:underline"
+                >
+                  {title}
+                </button>
+              ) : (
+                <div className="truncate text-[14px] font-semibold text-foreground" title={title}>{title}</div>
+              )}
               {sub && <div className="mt-0.5 truncate text-[12px] text-muted-foreground">{sub}</div>}
               <BrandIgInline ig={row.ig} className="mt-0.5 block truncate text-[11px] text-faint" />
               {/* Colonne étroite : dernier échange et catégorie passent sous le nom */}
@@ -1394,91 +1436,20 @@ export function Contacts() {
             </div>
           </div>
 
-          {/* Avec cette marque : « on a déjà bossé avec eux ? » en un coup d'œil */}
-          {brandData && row.brand?.trim() && row.brand.trim() !== "—" && !NO_COMPANY.test(row.brand.trim()) && (() => {
-            const rec = brandRecord(row.brand, brandData);
-            const props = prospects.filter((p) => p.contact_id === row.id || sameBrand(p.brand, row.brand));
-            const empty = !rec.collabs.length && !rec.gifts.length && !props.length && !rec.revenue;
-            const stat = "flex min-w-0 flex-col gap-0.5 px-3 py-2.5";
-            return (
-              <section className="overflow-hidden rounded-[16px] bg-panel">
-                <button
-                  type="button"
-                  onClick={() => setBrandOpen((v) => !v)}
-                  aria-expanded={brandOpen}
-                  disabled={empty}
-                  className="flex min-h-11 w-full items-center justify-between gap-3 px-3.5 py-2 text-left disabled:cursor-default"
-                >
-                  <span className="truncate text-[13px] font-semibold text-foreground">Avec {row.brand.trim()}</span>
-                  {empty ? (
-                    <span className="text-[12px] text-muted-foreground">Aucune collab</span>
-                  ) : (
-                    <ChevronDown className={cn("h-4 w-4 shrink-0 text-faint transition-transform", brandOpen && "rotate-180")} />
-                  )}
-                </button>
-                {!empty && (
-                  <div className={cn("grid border-t border-border", rec.revenue != null ? "grid-cols-3" : "grid-cols-2")}>
-                    <div className={stat}>
-                      <span className="text-[11px] text-muted-foreground">Collabs</span>
-                      <span className="text-[17px] font-semibold tabular-nums text-foreground">{rec.collabs.length}</span>
-                    </div>
-                    {rec.revenue != null && (
-                      <div className={cn(stat, "border-l border-border")}>
-                        <span className="text-[11px] text-muted-foreground">Encaissé HT</span>
-                        <span className="truncate text-[17px] font-semibold tabular-nums text-foreground">{formatEuro(rec.revenue)}</span>
-                      </div>
-                    )}
-                    <div className={cn(stat, "border-l border-border")}>
-                      <span className="text-[11px] text-muted-foreground">Gifts</span>
-                      <span className="text-[17px] font-semibold tabular-nums text-foreground">{rec.gifts.length}</span>
-                    </div>
-                  </div>
-                )}
-                {brandOpen && !empty && (
-                  <div className="flex flex-col gap-3 border-t border-border px-3.5 py-3 text-[12px]">
-                    {rec.collabs.length > 0 && (
-                      <div className="flex flex-col gap-1">
-                        <span className="font-medium text-muted-foreground">Collabs</span>
-                        {rec.collabs.map((c) => (
-                          <button
-                            key={c.id}
-                            type="button"
-                            onClick={() => void openCollab(c.id)}
-                            className="flex min-h-9 items-center justify-between gap-2 rounded-[10px] px-2 text-left transition-colors hover:bg-rowhover"
-                          >
-                            <span className="min-w-0 truncate font-medium text-foreground">{titleCase(c.creator ?? "") || "Collab"}</span>
-                            <span className="shrink-0 text-muted-foreground">{c.status === "active" ? stepDef(c.step).short : c.status === "gagnee" ? "Gagnée" : c.status === "perdue" ? "Perdue" : "Archivée"}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {props.length > 0 && (
-                      <div className="flex flex-col gap-1">
-                        <span className="font-medium text-muted-foreground">Propositions</span>
-                        {props.map((p) => (
-                          <div key={p.id} className="flex items-center justify-between gap-2 px-2">
-                            <span className="min-w-0 truncate text-foreground">{[p.creator ? titleCase(p.creator) : "", p.deliverables ?? ""].filter(Boolean).join(" · ") || "Proposition"}</span>
-                            <span className="shrink-0 font-medium tabular-nums text-foreground">{p.value && p.value !== "—" ? p.value : EMPTY}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {rec.gifts.length > 0 && (
-                      <div className="flex flex-col gap-1">
-                        <span className="font-medium text-muted-foreground">Gifts</span>
-                        {rec.gifts.map((g) => (
-                          <div key={g.id} className="flex items-center justify-between gap-2 px-2">
-                            <span className="min-w-0 truncate text-foreground">{[g.product, g.creator ? titleCase(g.creator) : ""].filter(Boolean).join(" · ") || "Cadeau"}</span>
-                            <span className="shrink-0 text-muted-foreground">{fmtDay(g.received_on) || EMPTY}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </section>
-            );
-          })()}
+          {/* Toute l'histoire de la marque : collabs, devis, contrats, factures et mails sur une page */}
+          {marqueDe(row) && (
+            <button
+              type="button"
+              onClick={() => ouvrirMarque(marqueDe(row))}
+              className="flex min-h-11 w-full items-center justify-between gap-3 rounded-[16px] bg-panel px-3.5 py-2 text-left transition-colors hover:bg-rowhover"
+            >
+              <span className="min-w-0">
+                <span className="block truncate text-[13px] font-semibold text-foreground">Voir {marqueDe(row)}</span>
+                {brandData && <span className="block truncate text-[12px] text-muted-foreground">{resumeMarque(row)}</span>}
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-faint" />
+            </button>
+          )}
 
           {/* L'essentiel */}
           <div className="divide-y divide-border rounded-[16px] bg-panel text-[13px]">
@@ -1784,6 +1755,22 @@ export function Contacts() {
 
   return (
     <>
+      {marque ? (
+        <FicheMarque
+          key={marque}
+          brand={marque}
+          data={brandData}
+          contacts={gensDe(marque)}
+          prospects={prospects}
+          onRetour={() => {
+            setMarque(null);
+            closeSheet();
+          }}
+          onContact={pick}
+          onEcrire={ecrireA}
+        />
+      ) : (
+      <>
       <PageHeaderRow>
         {/* Le total est dans « Répertoire » : ici, seulement le nombre affiché quand un filtre est actif. */}
         <div className="text-sm text-muted-foreground">
@@ -2104,7 +2091,10 @@ export function Contacts() {
         )}
       </div>
 
-      {/* Fiche en feuille : téléphone et tablette */}
+      </>
+      )}
+
+      {/* Fiche en feuille : téléphone, tablette, et depuis la fiche marque */}
       {sheetRow && (
         <Overlay className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4" label={sheetRow.brand} onClose={closeSheet}>
           <div

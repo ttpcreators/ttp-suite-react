@@ -20,7 +20,7 @@ Chaque lot : une PR, des captures téléphone et ordinateur, puis le « oui » d
 | 2. Accueil créateur | La prochaine étape en bordeaux, ses collabs, ses gains ; To-do une seule fois | Fait, PR du 16 décembre 2026 |
 | 3. Arrivée d'un créateur | Une liste de départ : informations, Instagram, notifications, media kit, puis « Ta première collab » | Fait, PR du 16 décembre 2026 |
 | 4. Collabs | Le gros bouton fait l'action (créer la facture, envoyer le brief) au lieu de cocher l'étape ; la liste remonte sur téléphone | Fait, PR du 16 décembre 2026 |
-| 5. Fiche marque | Toute l'histoire d'une marque sur une page (contact, mails, devis, contrats, collabs, factures) | À faire |
+| 5. Fiche marque | Toute l'histoire d'une marque sur une page (contact, mails, devis, contrats, collabs, factures) | Codé, à mettre en ligne |
 
 Décidé par Marc le 16 décembre 2026 : le créateur voit **sa part** (commission déduite) d'une collab
 signée, avant la facture. Jamais le cachet brut, jamais pendant une négociation.
@@ -108,3 +108,24 @@ Captures (données inventées) : [téléphone](captures/parcours-lot3-telephone.
 
 Captures (données inventées) : [téléphone](captures/parcours-lot4-telephone.png),
 [ordinateur](captures/parcours-lot4-ordinateur.png).
+
+## Lot 5 : comment ça marche
+
+- Règles : `src/lib/ficheMarque.ts` (pur, testé). Mails : `src/lib/ficheMarqueDb.ts`. Écran :
+  `src/components/fiche-marque.tsx`, affiché dans `src/views/Contacts.tsx` à la place de la liste.
+- On y arrive par le nom de la marque dans Contacts, « Voir (marque) » sur la fiche d'une personne,
+  et le nom de la marque ou le menu d'une collab (intention `contacts:marque`).
+- Une seule action, dans cet ordre : facture en retard, mail de la marque sans réponse (30 jours),
+  devis à relancer, action à faire sur une collab, contact à relancer. Rien à faire : pas de bouton.
+  Le bouton ouvre un mail à relire ou le vrai document. La fiche n'écrit rien en base.
+- Une facture de commission est due par le créateur : elle est dans la liste, jamais dans « te doit ».
+- Même marque : même nom, sans tenir compte des accents ni de la casse (`sameBrand`). Une facture
+  ou une collab reliée compte aussi.
+- Mails : fils Gmail avec les adresses des contacts de la marque, par `gmail-history` (inchangée). La
+  recherche tient en 200 caractères : au-delà de trois adresses environ, les suivantes ne sont pas lues.
+- Un membre qui n'est pas fondateur ne voit ni devis, ni facture, ni encaissé. Aucun droit changé.
+- Retiré : le bloc « Avec cette marque » de la fiche d'une personne (propositions et cadeaux sont en
+  bas de la fiche marque).
+
+Captures avant et après (noms et montants inventés) : [téléphone](captures/parcours-lot5-telephone.png),
+[ordinateur](captures/parcours-lot5-ordinateur.png).
