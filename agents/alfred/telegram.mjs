@@ -22,6 +22,7 @@
 //   node telegram.mjs clavier [--forcer]   envoie les boutons fixes du bas de l'écran (une fois par version)
 //   node telegram.mjs deposer <etat/…>     dépose un fichier de l'iMac dans l'app, pour le joindre à un mail
 //   node telegram.mjs rapport-pdf <etat/…rapport.json>  fabrique le PDF d'un rapport de stats, à déposer ensuite
+//   node telegram.mjs document-pdf <etat/…document.json> [--envoyer 02]  fabrique le PDF d'un document de l'agence
 //   node telegram.mjs joindre <id> [ordre] copie une pièce jointe d'un mail (Spark) dans le dossier
 //                                          d'envoi du passage (ALFRED_ENVOI, sinon etat/envoi) :
 //                                          elle part à Marc avec le prochain envoi, sous son nom d'origine
@@ -1555,6 +1556,52 @@ export async function rapportDepuisJson(chemin, name) {
   }
 }
 
+/** « 02-idees-Nova-Lea.document.json » → « 02-idees-Nova-Lea.html ». */
+export function nomDocument(nom) {
+  return String(nom).replace(/\.document\.json$/i, ".html");
+}
+
+/** Les photos d'un document (« photo ») : https, ou un fichier de etat/ ; tout autre chemin est retiré. */
+export function photosDocument(v, racine) {
+  if (Array.isArray(v)) return v.map((x) => photosDocument(x, racine));
+  if (!v || typeof v !== "object") return v;
+  return Object.fromEntries(
+    Object.entries(v).flatMap(([k, x]) => {
+      if (k !== "photo" && k !== "logo_marque") return [[k, photosDocument(x, racine)]];
+      const u = String(x ?? "");
+      if (/^https:\/\//.test(u)) return [[k, u]];
+      const f = resolve(racine, u);
+      return f.startsWith(join(racine, "etat") + sep) && existsSync(f) ? [[k, pathToFileURL(f).href]] : [];
+    }),
+  );
+}
+
+/** Le logo et les polices de la charte (dossier charte/), pour les documents de l'agence. */
+export function charteDocument(dossier = fileURLToPath(new URL("./charte", import.meta.url))) {
+  const police = (nom) => (existsSync(join(dossier, nom)) ? `data:font/ttf;base64,${readFileSync(join(dossier, nom)).toString("base64")}` : undefined);
+  const logo = join(dossier, "ttp-logo-white.png");
+  return { logo: existsSync(logo) ? pathToFileURL(logo).href : undefined, bricolage: police("BricolageGrotesque.ttf"), playfair: police("PlayfairDisplay-MediumItalic.ttf") };
+}
+
+/**
+ * Document de l'agence (demande de Marc, 16 décembre 2026 : idées de contenu, plan d'action,
+ * proposition, veille) : le fond écrit par Alfred dans un fichier .document.json → la mise en page
+ * TTP du moteur (contrats.mjs), prête à partir en PDF. Refusé : un message qui dit tout ce qu'il faut corriger.
+ */
+export async function documentDepuisJson(chemin, name) {
+  try {
+    const { renderDocumentTtp } = await import("./contrats.mjs");
+    const r = renderDocumentTtp(photosDocument(JSON.parse(readFileSync(chemin, "utf8")), dirname(fileURLToPath(import.meta.url))), charteDocument());
+    if (r.erreur) throw new Error(r.erreur);
+    const html = join(dirname(chemin), nomDocument(name));
+    writeFileSync(html, r.html);
+    return [{ file: html, name: nomDocument(name), temporaire: html }];
+  } catch (e) {
+    const texte = `Je n'ai pas pu fabriquer le document (${nomAffiche(name)}) : ${e.message}`;
+    return [{ text: escapeHtml(texte), html: true, plain: texte }];
+  }
+}
+
 const PIECE_MAX = 50 * 1024 * 1024; // limite d'envoi des bots Telegram
 // Ce qu'une marque envoie : script, brief, contrat, présentation, tableau, image, vidéo, archive.
 // Pas de .txt ni de .html : dans etat/envoi, ils deviendraient un message ou seraient convertis.
@@ -1749,7 +1796,8 @@ export async function envoyerFichiers({ token, chatId, here, dir, names, fil, su
       if (supprimer) rmSync(chemin, { force: true });
       continue;
     }
-    // Un .txt = un message ; un .contrat.json (contrat) ou un .rapport.json (rapport de fin de collab) :
+    // Un .txt = un message ; un .contrat.json (contrat), un .rapport.json (rapport de fin de collab) ou un
+    // .document.json (idées, plan d'action, proposition) :
     // un document fabriqué par le moteur de l'app ;
     // tout autre fichier (document .html, PDF) part en pièce jointe.
     // Pont WhatsApp installé (ALFRED_WA_ENVOI=1 dans config.env) : le texte est gardé tel que Marc
@@ -1796,6 +1844,8 @@ export async function envoyerFichiers({ token, chatId, here, dir, names, fil, su
           ? await contratDepuisJson(chemin, name)
           : name.endsWith(".rapport.json")
             ? await rapportDepuisJson(chemin, name)
+            : name.endsWith(".document.json")
+            ? await documentDepuisJson(chemin, name)
             : [{ file: chemin, name }];
       for (const m of messages) {
         if (m.file) {
@@ -2390,6 +2440,28 @@ async function main() {
     rmSync(pdf, { force: true });
     console.log(`PDF prêt : ${dest.slice(here.length + 1)}. Pour le joindre : node telegram.mjs deposer ${dest.slice(here.length + 1)}`);
     return;
+  }
+
+  // Un document de l'agence (idées, plan d'action, proposition, veille), fabriqué et relu AVANT de partir :
+  //   node telegram.mjs document-pdf etat/documents/<nom>.document.json [--envoyer [ordre]]
+  // donne le chemin du PDF (à ouvrir avec Read), ou la liste de ce qu'il faut corriger. Avec
+  // --envoyer, le PDF est aussi mis dans le dossier d'envoi du passage : il part à Marc.
+  if (mode === "document-pdf") {
+    const src = resolve(here, String(arg ?? ""));
+    if (!src.startsWith(join(here, "etat") + sep) || !src.endsWith(".document.json") || !existsSync(src)) return console.log("Donne un fichier etat/documents/<nom>.document.json.");
+    const nom = src.split(sep).pop();
+    const [m] = await documentDepuisJson(src, nom);
+    if (!m?.file) return console.log(m?.plain ?? "Document impossible à fabriquer.");
+    const pdf = await enPdf(m.file);
+    rmSync(m.file, { force: true });
+    if (!pdf) return console.log("PDF impossible à fabriquer (Chrome introuvable sur l'iMac).");
+    const chemin = pdf.slice(here.length + 1);
+    if (process.argv[4] !== "--envoyer") return console.log(`PDF prêt : ${chemin}. Ouvre le avec Read, regarde chaque page, corrige, puis la même commande avec --envoyer 02.`);
+    const dossier = join(here, dossierEnvoi(process.env.ALFRED_ENVOI));
+    mkdirSync(dossier, { recursive: true });
+    const depot = join(dossier, nomPieceJointe(pdf.split(sep).pop(), process.argv[5] ?? "02"));
+    copyFileSync(pdf, depot);
+    return console.log(`Dans ton envoi : ${depot.slice(here.length + 1)}. Il part à Marc avec ton message.`);
   }
 
   // Une pièce jointe d'un mail des boîtes reliées à l'app (partnerships, talent, boîte d'un créateur),
