@@ -16,6 +16,7 @@ import { closeMailThreadNotifications } from "./appBadge";
 import { activityText } from "../../supabase/functions/_shared/activityText";
 import { isOverdueInvoice } from "./relance";
 import { upcomingBirthdays } from "../../supabase/functions/_shared/birthdays";
+import { ilYAJours, kitsOuvertsHier, type Ouverture } from "./mediakitOuvertures";
 import { couper } from "../../supabase/functions/_shared/texteSur.ts";
 
 type Deadline = { creator: string; type: string; start: string; months: number };
@@ -146,7 +147,9 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
       supabase.from("creators").select("id,name,birth,status"),
       // Concepts proposés par les créateurs (colonnes du SQL 2026-11-23 ; absentes : aucune ligne).
       supabase.from("briefs").select("id,brand,creator,concept,concept_status,concept_at").eq("concept_status", "propose"),
-    ]).then(([inv, br, ev, app, tdC, idC, evC, mailIn, bugs, mailAvis, mailNotes, team, names, crea, conc]) => {
+      // Compteur anonyme des media kits (SQL 2026-12-16 ; table absente : aucune ligne).
+      supabase.from("mediakit_ouvertures").select("creator_id,jour,n").eq("jour", ilYAJours(todayStr, 1)),
+    ]).then(([inv, br, ev, app, tdC, idC, evC, mailIn, bugs, mailAvis, mailNotes, team, names, crea, conc, kits]) => {
       if (!alive()) return;
       if (inv.error || br.error || ev.error) {
         console.error("Chargement des notifications échoué:", { inv: inv.error, br: br.error, ev: ev.error });
@@ -191,6 +194,13 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
             ...(id ? { link: creatorDeepLink(id) } : {}),
           });
         }
+      }
+      // Media kits ouverts hier : UNE ligne par jour, sans savoir par qui (compteur anonyme du
+      // site). Mène à « À contacter », pour relancer les envois en attente.
+      if (prefs.bellMediakits !== false && !kits.error && !crea.error) {
+        const hier = ilYAJours(todayStr, 1);
+        const txt = kitsOuvertsHier((kits.data ?? []) as Ouverture[], (crea.data ?? []) as { id: string; name: string }[], hier);
+        if (txt) out.push({ id: `kits:${hier}`, title: "Media kits ouverts hier", description: txt, time: "hier", kind: "creator", page: "whatsapp" });
       }
       // Équipe : « Gianni a terminé la tâche … » (désactivable dans Paramètres).
       if (prefs.bellTeamActivity !== false && !team.error) {
