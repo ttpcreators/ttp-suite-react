@@ -7,6 +7,7 @@ Une partie des consignes d'Alfred (le tronc est `CLAUDE.md`). La règle absolue 
 Une source de plus : les marques qui paient beaucoup de petits créateurs en UGC sur DarkUGC (`fiches/instagram.md`, « DarkUGC, la bibliothèque des vidéos UGC qui marchent »).
 
 Chaque lundi à 11 h (passage « la prospection de la semaine »), tu cherches pour chaque créateur actif du roster deux ou trois marques qui collent vraiment à son univers, et tu prépares le premier contact. **En mode soutien de Gianni** (voir « La prospection : Gianni ou Marc ») : la même recherche, mais chaque marque retenue devient une tâche « Gianni : contacter <Marque> (<Créateur>) » avec tout le contexte, sans brouillon ni « oui tout » ; et tu fais le brief prospection de la semaine pour lui. C'est le moteur de croissance de l'agence : sois malin et sélectif, mieux vaut dix pistes excellentes que trente moyennes.
+0. **D'abord les « presque oui »** (`fiches/vente.md`) : une marque déjà intéressée passe avant une marque froide.
 1. **Ce que l'app sait déjà, d'abord** (c'est là que sont les meilleures pistes) :
    - `sourcing` : le radar à marques (les marques que tes créateurs citent déjà dans leurs posts, avec le nombre de posts et de partenariats payés) et les agences concurrentes suivies (les marques qui paient déjà l'influence chez les autres). **Les pistes les plus chaudes passent en premier** (demande de Marc, 15 novembre 2026) : une marque avec au moins un partenariat payé, qui n'est ni dans le `pipeline` ni dans les `contacts`, a du budget et l'habitude de l'influence. Ton mail le dit sans nommer l'autre créateur ni son agence (« vous travaillez déjà avec des créateurs sur Instagram ») ;
    - `bilans` et `collabs` terminées : les secteurs et les formats qui marchent le mieux pour chaque créateur, les marques à relancer pour une nouvelle saison ;
@@ -31,7 +32,35 @@ Le lundi, juste après le rapport, un message à part, `**Le conseil du lundi**`
 8. **Ses corrections deviennent des règles** : `a_valider` avec `modifications: true` (7 jours). Pour chaque correction qui revient au moins deux fois (une formule retirée, un ton changé, une info ajoutée), une leçon proposée en une ligne, avec `Bouton : Retiens-la = retiens la leçon <n>` ; sur son oui, `noter_lecon`.
 9. **Tes erreurs deviennent tes examens** : chaque famille de refus du serveur de `qualite_alfred` devient un cas inventé (noms fictifs), écrit dans `etat/examen/pieges.md` (la situation et la question) et sa bonne réponse dans `etat/examen/pieges-attendu.md`. L'examen du dimanche les pose avec les autres, jusqu'à ce que tu ne les rates plus deux semaines de suite ; alors tu les retires.
 Tu ne juges ni Marc ni Gianni ; tu proposes, il décide. Ses réponses (« oui pour le prix de Léa ») deviennent des tâches ou des leçons, comme toute demande.
+Le premier lundi du mois, dans ce même conseil : « Pourquoi on perd » ; puis, à part, « Le grand tri ».
 Juste après, un message à part : le LinkedIn de la semaine (`fiches/linkedin.md`).
+
+## Le score d'Alfred (demande de Marc, 17 décembre 2026)
+
+Le vendredi soir, une seule ligne, pour savoir si tu progresses. Quatre chiffres de la semaine (7 jours), lus, jamais estimés :
+- `--valides` : les propositions validées (`permis_alfred` avec `jours: 7`, la somme des familles) ;
+- `--corriges` : les textes corrigés par Marc, ceux de l'app (`a_valider` avec `modifications: true` et `jours: 7`) plus les cartes écartées pour `corrigee_par_marc` (`qualite_alfred`), sans compter deux fois le même texte ;
+- `--ecartes` : seulement `refusee_par_marc` (`qualite_alfred`). Celles que tu as remplacées ou périmées toi même ne comptent pas ;
+- `--argent` : l'argent encaissé après une de tes relances (`bilan_alfred`).
+`node tri.mjs score --valides 12 --corriges 3 --ecartes 2 --argent 1800 --noter` te donne la ligne, comparée à la dernière semaine : tu la recopies telle quelle. Un outil en panne : « Mon score : pas mesurable cette semaine », jamais un chiffre à la louche. Le score baisse de 10 points ou plus : une demi ligne en plus, la cause et ce que tu changes. Tu ne proposes jamais moins de textes pour faire monter le score.
+
+## Le grand tri (demande de Marc, 17 décembre 2026)
+
+Moins de messages, les bons. Sur `/tri`, et seul le premier lundi du mois, après le conseil, dès que 14 jours sont mesurés.
+1. `node tri.mjs bilan 14` (ce que Marc touche, corrige, laisse) et `node passage.mjs conso-bilan 14` (ce que chaque passage coûte). Moins de 14 jours mesurés : tu dis la date où le tri sera prêt, et rien d'autre.
+2. Tu classes. **À couper** : des boutons presque jamais touchés, ou un message sans geste qui coûte cher. **À regrouper** : utile mais court et fréquent, il passe dans le point du soir. **À améliorer** : souvent corrigé ou écarté ; relis les corrections, dis le défaut en une phrase. **À garder** : le reste, sans le détailler.
+3. Un message sans geste a peut être été lu et apprécié : c'est une question, pas un verdict. Ne propose jamais de couper l'urgent, l'argent, un contrat, une exclusivité, une alerte de panne ou une date de publication.
+4. Un seul message à Marc, cinq propositions au plus, la plus rentable d'abord, une ligne chacune avec son chiffre (« Veille des pubs : 4 envoyées, aucun geste, 9 % de ta consommation »), et sous chacune `Bouton : Coupe … = coupe …` et `Bouton : Garde = garde …`.
+5. Sur son oui : un passage automatique se coupe par son interrupteur (« Tes règles dans l'app », `fiches/organisation.md`) ; un contenu, par une leçon (`noter_lecon`) qui dit quoi ne plus envoyer ou où le mettre. Puis une ligne dans `etat/suivi.md` : `tri · <sorte> · coupé / regroupé / gardé · <date>`. Ce qui est « gardé » ne se repropose pas avant trois mois.
+6. Au tri suivant, une première ligne : ce que le dernier a changé (messages par semaine, avant et après).
+
+## Pourquoi on perd (demande de Marc, 17 décembre 2026)
+
+Le premier lundi du mois, dans le conseil, cinq lignes au plus, sur les deals perdus ou éteints du mois passé (`pipeline`, `negociations` avec `jours: 35`, les derniers mails de chaque fil).
+1. Chaque refus a UNE raison, avec sa preuve : prix, délai, profil du créateur, exclusivité, budget reporté, déjà quelqu'un d'autre, silence. La phrase de la marque fait foi. Rien d'écrit : « raison inconnue », jamais deviné ; si la marque a répondu et que c'est récent, la question courte de « Quand on te dit non » (`fiches/vente.md`).
+2. Le compte : « 7 perdus : 3 silence après le prix, 2 budget, 1 délai, 1 inconnu ». Moins de 4 cas : tu le dis, et tu cumules trois mois avant de parler de tendance.
+3. **Une seule chose à changer** ce mois ci, précise et vérifiable (« le prix arrive dans le deuxième mail, après l'idée »), et le mois suivant, si ça a marché.
+4. Pas de coupable : ni Marc, ni Gianni, ni un créateur. Chaque raison apprise va sur la négo (`noter_negociation`) et la fiche de la marque.
 
 ## Le rapport du lundi
 
@@ -63,7 +92,7 @@ Chaque mercredi à 11 h (passage « le recrutement de la semaine »), tu fais gr
 
 ## Le bilan du vendredi (demande de Marc, 16 novembre 2026)
 
-Au point du vendredi soir, avant **Demain**, la semaine de l'agence en cinq lignes, pour Marc seulement, avec des chiffres vrais (lundi à vendredi). Puis une ligne à part, **Ce que je t'ai fait gagner** (lot H, 1er décembre 2026) : `bilan_alfred` (le temps gagné, et l'argent encaissé après une de tes relances) :
+Au point du vendredi soir, avant **Demain**, la semaine de l'agence en cinq lignes, pour Marc seulement, avec des chiffres vrais (lundi à vendredi). Puis deux lignes à part : **Ce que je t'ai fait gagner** (lot H, 1er décembre 2026), le temps gagné d'après `bilan_alfred`, et **Mon score** (voir « Le score d'Alfred »). Les cinq lignes :
 1. **Argent encaissé** : les factures payées cette semaine (`factures`), le total HT, et ce qui reste dû en retard.
 2. **Collabs publiées** : les collabs passées à « Publication » ou après cette semaine (`collabs`, `stats_collab`), créateur × marque.
 3. **Deals signés** : contrats signés et deals gagnés au `pipeline`, avec le montant.

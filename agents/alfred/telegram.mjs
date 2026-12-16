@@ -43,6 +43,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { appelEnCours, boutonAppel, demandeAppel, demandeFiche, demandeRanger, finirAppel, messageAccord, viderAppel } from "./appel.mjs";
 import { pieceAutorisee } from "./spark.mjs";
+import { noterEnvoi, noterGeste } from "./tri.mjs";
 import { lirePontLog } from "./whatsapp.mjs";
 import { oublierRepriseSi, repriseDue } from "./passage.mjs";
 import { sansCuisine, sansRemplissage, separerNotes, tonAReprendre } from "./texte.mjs";
@@ -537,6 +538,7 @@ export const COMMANDES_AJOUTEES = [
   // Le copilote d'appel (demande de Marc, 16 décembre 2026, appel.mjs) :
   "/appel = Suis mon appel en direct et souffle-moi des aides (ex. /appel Nova ; /appel test pour vérifier le son)",
   "/raccroche = L'appel est fini : arrête d'écouter et fais le compte rendu",
+  "/tri = Le grand tri : quels messages me servent, lesquels couper",
 ];
 /**
  * Commandes dont le texte de base a changé (« /whatsapp » prépare les réponses, demande de Marc du
@@ -1876,6 +1878,8 @@ export async function envoyerFichiers({ token, chatId, here, dir, names, fil, su
           const cite = sousCarte ?? replyTo ?? (cle && sujets[cle]?.id) ?? null;
           const id = await send(token, chatId, m, cite, { silence });
           if (cle && id) sujets[cle] = { id, at: Date.now() };
+          // Le grand tri (tri.mjs) : la sorte du message, jamais son texte.
+          if (id) noterEnvoi(here, { mode, nom: name, id, boutons: !!m.boutons, mots: String(m.plain ?? m.text).split(/\s+/).length });
           // Relié à sa proposition de l'app (idée 9) : suivi, pour que la file reste la même partout.
           if (id && m.boutons && refProposition(name)) noterSuiviWa(here, refProposition(name), { chat: chatId, message: id, wa: waEnvoi });
           // Le lot ne liste que les textes réellement affichés à Marc (exigence E1).
@@ -2623,6 +2627,10 @@ async function main() {
     const res = await api(token, "getUpdates", { offset, timeout, allowed_updates: ["message", "edited_message", "callback_query"] });
     if (!res.ok) throw Object.assign(new Error(`Telegram : ${res.description ?? "lecture impossible"}`), { code: res.error_code });
     const { kept: recus, next } = marcMessages(res.result, marcId, offset, env.ALFRED_GROUPE_ID || null);
+    // Le grand tri : le geste de Marc sous un message d'Alfred (les numéros du groupe sont à part, ils ne comptent pas).
+    for (const m of recus) {
+      if (m.toucher ? String(m.toucher.chat) === String(chatId) : !/TTP Validation/.test(m.reply ?? "")) noterGeste(here, m);
+    }
     // Boutons d'action : 1er toucher = demande de confirmation ; seul « Confirmer » passe à Alfred.
     const attenteFile = join(here, "etat/boutons-attente.json");
     let attente = {};

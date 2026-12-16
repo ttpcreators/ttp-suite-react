@@ -105,6 +105,7 @@ Dans le dépôt (`agents/alfred/`, public, aucun secret) :
 | `araignee.mjs` | Sa seule porte vers l'araignée |
 | `passage.mjs` | Le bilan de chaque passage : nouvel essai, limite de l'abonnement, raison d'un échec |
 | `appel.mjs`, `appel/` | Le copilote d'appel : l'écoute (petite app Swift), la transcription sur le Mac, les aides, le compte rendu |
+| `tri.mjs` | Le grand tri (`/tri`) et le score du vendredi : ce que Marc fait des messages d'Alfred (`etat/tri.log`, la sorte et le geste, jamais le texte ; `etat/scores.log`) |
 | `contrats.mjs` | Le moteur des contrats de l'app (fabriqué par `scripts/alfred-contrats.mjs`) |
 | `texte.mjs` | Sépare le texte à copier des notes pour Marc |
 | `installer.sh`, `mise-a-jour.sh` | L'installation et la mise à jour de 4 h |

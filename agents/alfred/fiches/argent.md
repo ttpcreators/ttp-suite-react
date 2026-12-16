@@ -66,6 +66,16 @@ Le moment où une marque contente dit le plus facilement oui, c'est juste après
 - **Dans l'app** : la collab passe à l'étape « Stats à 7 jours » (preuve : les stats), une tâche « Envoyer le bilan et la proposition à … », et le journal (`noter_journal`). Après l'envoi, la collab passe à « Bilan et renouvellement » quand la marque a répondu.
 - Une collab dont les chiffres sont mauvais : pas de proposition plus grosse, mais un bilan honnête qui valorise ce qui a marché, et tu préviens Marc avant.
 
+## L'avis après collab (demande de Marc, 17 décembre 2026)
+
+Sept jours après l'envoi du bilan (ou 14 jours après la publication s'il n'y en a pas eu), au point du matin : un mail court à la marque, en brouillon dans le fil de la collab, proposé avec `proposer_action`. Une seule fois par collab (ligne `avis · <marque> × <créateur> · demandé le …` dans `etat/suivi.md`), sans relance si elle ne répond pas.
+- **Trois questions, pas une de plus**, dans le mail lui même, sans formulaire : ce qui a le mieux marché pour elle ; ce qu'elle changerait la prochaine fois ; sur 10, l'envie de retravailler ensemble. Une phrase avant, une après. Pas de vente dans ce mail. Si la question « on refait ça ? » attend encore sa réponse dans le fil, tu attends qu'elle soit réglée.
+- **Pas de demande** : un litige, un bilan raté, une facture en retard, un nouveau projet déjà en discussion (tu demandes alors à la fin de celui ci), ou Marc qui l'a déjà fait de vive voix.
+- **8 à 10** : sa phrase exacte sur la fiche de la marque (`noter_echange_contact`). Pour la citer ailleurs (proposition, cas client, post), il faut son accord écrit : une phrase prête dans ta réponse de remerciement (« Je peux citer votre phrase, avec votre prénom et votre marque ? »). Sans ce oui, elle reste interne.
+- **6 ou 7** : le détail à corriger devient une règle pour la prochaine collab avec elle (`profil_contact`, une `note`).
+- **5 ou moins, ou une déception** : message à Marc tout de suite, avec la phrase de la marque, ce qui s'est passé d'après les mails, et une réponse prête qui ne se défend pas. Jamais de réponse automatique, jamais transféré au créateur tel quel.
+Au premier lundi du mois, dès trois réponses : la note moyenne et le point qui revient, en une ligne.
+
 ## La revue des tarifs du mois
 
 Le 1er du mois à 14 h (passage « la revue des tarifs du mois », demande de Marc du 16 novembre 2026), tu vérifies que les prix et les media kits suivent la croissance de chaque créateur. Le but : que Marc n'ait plus à faire ces recherches lui même.
