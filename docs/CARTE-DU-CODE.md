@@ -110,7 +110,7 @@ pour toute l'équipe dans Paramètres → Apparence → « Couleurs des classeur
 | `RepresentationContract.tsx` | `Contrats.tsx` | Générateur du contrat de représentation. |
 | `CredentialVault.tsx` | `Acces.tsx` | Coffre d'identifiants des boîtes gérées pour les créateurs (blob agence `credVault`). |
 | `DebriefCalculator.tsx` | `Debrief.tsx` | Calculateur et captures d'un bilan. |
-| `charts/CreatorStatsCard.tsx`, `charts/DashArea.tsx` | `CreatorSpace.tsx` | Graphiques de l'espace créateur (chargés à la demande). |
+| `charts/CreatorStatsCard.tsx` | `CreatorSpace.tsx` | Graphique de l'espace créateur (chargé à la demande). |
 | `charts/ObjectivesTrend.tsx` | `Objectifs.tsx` | Barres « Réussite mois par mois ». |
 | `Ugc.tsx` | rien | Roster UGC. Débranché à la demande de Marc (2026-10-20, voir `RosterTabs.tsx`) mais gardé dans le code : ne pas supprimer. |
 
@@ -169,6 +169,7 @@ pour toute l'équipe dans Paramètres → Apparence → « Couleurs des classeur
 | `CreatorToday.tsx` | Page « Aujourd'hui » de l'espace créateur : actions rangées par moment, panneau détail (logique `src/lib/creatorToday.ts`). « Demain » et « C'est fait » suivent le compte (`useTodayMarks.ts`) ; sur un contenu à rendre, « C'est fait » demande comment il est parti (lien ou mail) et le dépose pour l'agence (`contenuEnvoye.ts`) ; stats et facture ouvrent l'envoi ; le reste se masque pour la journée (`ctDoneMode`). |
 | `todo-tri.tsx` | Mode « À trier » de la To-do agence : la tâche en retard la plus ancienne, trois actions en un clic et leurs raccourcis (F, R, C, flèches, Échap), la proposition « Classer les N » relances sans réponse (logique `src/lib/todoTri.ts`). |
 | `CreatorTodos.tsx`, `todo-parts.tsx` | « À faire » de l'espace créateur, sur le modèle de la To-do agence (logique `src/lib/creatorTodos.ts`) ; briques communes des deux pages « À faire » (rond à cocher, ligne d'info). |
+| `creator-accueil.tsx` | Accueil de l'espace créateur : phrase du haut, « Ta prochaine étape » en bordeaux, listes « Ensuite », « Tes collabs » et « Tes gains » (règles `creatorAccueil.ts`, voir [`PARCOURS.md`](PARCOURS.md), lot 2). |
 | `creator-missions.tsx` | Missions de l'espace créateur : une carte par collab ou brief, frise en 5 étapes et un bouton selon l'étape (`creatorMissions.ts`). |
 | `rappels-matin.tsx` | Espace créateur, Plus › Réglages : interrupteur « Rappels du matin » (colonne `creators.rappels_matin`, caché tant qu'elle manque ; logique `src/lib/rappelsMatin.ts`, accès `rappelsMatinDb.ts`). |
 | `creator-networks.tsx`, `creator-skeleton.tsx`, `creator-undo.tsx` | Espace créateur : chiffres clés d'un réseau (relevés `ig-sync`, `tt-sync`, `yt-sync`) ; squelettes gris du premier chargement ; action immédiate avec un bandeau « Annuler » de 5 secondes au lieu d'une confirmation. |
@@ -208,7 +209,7 @@ pour toute l'équipe dans Paramètres → Apparence → « Couleurs des classeur
 | Onglets et filtres | `animated-tabs` (`Tabs`), `motion-tabs`, `morphing-tabs`, `folder-tabs` (onglets « dossier » de la page Agents, avec code couleur, pour fiche créateur, Roster, Scouting, Media kit, Sourcing, Contrats, Planning, Accès, Paramètres ; onglets simples avec pastille sur téléphone), `filter-bar`, `filter-panel`, `period-filter`, `date-range-picker`, `pill-search` |
 | Formulaires | `form` (`AddButton`, `InlineForm`, champs), `select`, `checkbox`, `popover`, `status-select`, `creator-multi-picker`, `recipient-picker`, `image-field`, `avatar-upload`, `signature-picker`, `mediakit-theme-picker`, `subtask-checklist`, `creator-picker` (choix d'un créateur avec photos, créateurs bloqués par une exclusivité), `creator-mention` (créateur proposé sous « @ ») |
 | Retours et statuts | `toast`, `alert`, `notifications`, `notification-panel`, `undo-send`, `loader`, `status-pill`, `be-ui-animated-badge`, `help-tip`, `tooltips`, `kbd`, `progress`, `deal-badge` (Gifting ou Rémunéré), `new-dot` (repère « nouveau ») |
-| Données et graphiques | `chart` (recharts), `glass-stat-chart`, `stat-card`, `stats-bento`, `event-calendar`, `agent-plan`, `file-card-collections`, `cobe-globe-stickers`, `progress-ring` (anneau de la journée, pages « Aujourd'hui ») |
+| Données et graphiques | `chart` (recharts), `glass-stat-chart`, `stat-card`, `stats-bento`, `event-calendar`, `agent-plan`, `file-card-collections`, `progress-ring` (anneau de la journée, pages « Aujourd'hui ») |
 | Avatars et icônes | `agency-avatar`, `creator-avatar`, `platform-icon`, `icon-tile` |
 | Divers | `action-menu` (`ActionMenu`, `ConfirmDialog`), `expandable-action-bar`, `google-connect` (carte Google Agenda), `push-card` (notifications côté créateur, Menu › Réglages) |
 
