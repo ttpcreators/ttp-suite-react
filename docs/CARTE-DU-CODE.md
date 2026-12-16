@@ -37,7 +37,7 @@ Règles de travail : [`../CLAUDE.md`](../CLAUDE.md). Recettes pas à pas :
 | `public/sw.js` | Service worker : notifications push, pastille de l'icône, cache (`ttp-shell-v2` réseau d'abord, `ttp-assets-v2` cache d'abord). |
 | `.github/workflows/deploy.yml` | À chaque fusion dans `main` : `npm ci`, `npm run build`, publication GitHub Pages (avec `include-hidden-files` pour `.well-known/`). |
 | `.github/workflows/verif-pr.yml` | « Vérification des PR », à chaque PR vers `main` : contrôle « build » (`npm ci`, `npm run build` : lint, tests, types, build ; exigé pour fusionner) et contrôle « fonctions » (`deno check` de toutes les Edge Functions ; pas encore exigé). |
-| `.github/workflows/deploy-fonctions.yml` | « Déploiement des fonctions » : déploie les Edge Functions nommées, à la demande (onglet Actions, ou une session après le « oui »), seulement depuis `main`, 12 au plus, `--no-verify-jwt` d'après `supabase/config.toml` ; secret GitHub `SUPABASE_ACCESS_TOKEN`. |
+| `.github/workflows/deploy-fonctions.yml` | « Déploiement des fonctions » : déploie les Edge Functions nommées, à la demande (onglet Actions, ou une session après le « oui »), seulement depuis `main`, 12 au plus, `--no-verify-jwt` d'après `supabase/config.toml` ; secret GitHub `SUPABASE_ACCESS_TOKEN`. Dépôt privé : seul le compte propriétaire (`docs/depot-prive.md`). |
 | `.github/pull_request_template.md` | Modèle de PR : vérifications, SQL et fonctions à appliquer après le « oui », tableau d'état, captures. |
 
 ## 2. Pages (`src/views/`)
