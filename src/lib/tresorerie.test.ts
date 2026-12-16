@@ -4,7 +4,7 @@ import { concentration, delaisParMarque, tresorerie90 } from "./tresorerie";
 
 const line = (id: string, o: Partial<InvoiceLine>): InvoiceLine => ({
   id, collabId: null, creator: "Léa", kind: "marque", mode: "agence", paid: false, day: null,
-  ht: 1000, tva: 200, ttc: 1200, commission: 200, cashIn: 0, agencyCA: 0, vatDue: 0, social: 0, owedCreator: 800, ...o,
+  ht: 1000, tva: 200, ttc: 1200, commission: 200, cashIn: 0, agencyCA: 0, vatDue: 0, social: 0, owedCreator: 800, tvaHorsRegime: 0, ...o,
 });
 const decl = (o: Partial<PendingDeclaration>): PendingDeclaration => ({ kind: "urssaf", period: "2026-T4", title: "URSSAF du 4e trimestre 2026", deadline: "2027-01-31", daysLeft: 0, ended: false, late: false, ca: 0, amount: 300, ...o });
 
