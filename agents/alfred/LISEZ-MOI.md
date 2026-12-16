@@ -104,6 +104,7 @@ Dans le dépôt (`agents/alfred/`, public, aucun secret) :
 | `spark.mjs` | Sa seule porte vers Spark |
 | `araignee.mjs` | Sa seule porte vers l'araignée |
 | `passage.mjs` | Le bilan de chaque passage : nouvel essai, limite de l'abonnement, raison d'un échec |
+| `appel.mjs`, `appel/` | Le copilote d'appel : l'écoute (petite app Swift), la transcription sur le Mac, les aides, le compte rendu |
 | `contrats.mjs` | Le moteur des contrats de l'app (fabriqué par `scripts/alfred-contrats.mjs`) |
 | `texte.mjs` | Sépare le texte à copier des notes pour Marc |
 | `installer.sh`, `mise-a-jour.sh` | L'installation et la mise à jour de 4 h |
@@ -170,6 +171,18 @@ Alfred répond aux messages LinkedIn de Marc en pilotant Chrome sur l'iMac (`fic
 **L'alerte** (15 décembre 2026) : quand LinkedIn annonce un message par mail, Alfred prévient Marc sur Telegram, sans son, avec « Prépare la réponse » (si `ALFRED_CHROME=1`) et « Ouvrir LinkedIn ». Il faut que ces mails arrivent dans la boîte de réception de partnerships@ ou talent@. Dans LinkedIn, Préférences et confidentialité : ajouter l'adresse et la mettre en principale (ou transférer ces mails depuis l'ancienne boîte), puis activer les notifications par e-mail des messages.
 
 Chrome ne s'ouvre à Alfred que dans un passage où Marc vient de lui écrire, jamais dans un point automatique. Pour couper : retirer `ALFRED_CHROME=1`.
+
+## Le copilote d'appel (16 décembre 2026)
+
+Pour un appel Meet, Zoom ou WhatsApp pris sur le Mac d'Alfred, ou sur iPhone avec le haut-parleur posé à côté.
+
+Une seule fois, devant le Mac : `/appel test` sur Telegram, puis accepter les deux autorisations de « Alfred appel » (Microphone, et Audio du système). Il faut macOS 14.4 ou plus, `swiftc` (`xcode-select --install`) et `whisper-cpp` (Homebrew). Une nouvelle version de `appel/Ecoute.swift` redemande les autorisations.
+
+À chaque appel : `/appel Nova` ; dire la phrase d'annonce ; toucher « Ils sont d'accord, écoute » (rien n'est écouté avant) ; à la fin « Terminer l'appel » ou `/raccroche`. Arrêt automatique après 10 minutes sans parole ou 2 heures.
+
+Les données : chaque phrase est transcrite sur le Mac, et son fichier son effacé aussitôt. Le texte est envoyé à Claude, sans aucun outil et sans session gardée sur le Mac, pour les aides et le compte rendu. La transcription est effacée après le compte rendu (24 h au plus s'il a raté), le compte rendu après 60 jours (`etat/appels/`). Ne jamais suivre un appel dont les participants n'ont pas dit oui.
+
+Essayer sans Telegram ni micro : `node appel.mjs essai appel.wav` (fiche facultative : `appel.wav.fiche.md`). Délais et pannes, sans un mot de l'appel : `etat/appel.log`. Réglage facultatif dans `config.env` : `ALFRED_MODELE_APPEL` (sonnet par défaut).
 
 ## Le relais par le MacBook (1er décembre 2026)
 
