@@ -50,8 +50,25 @@ describe("actionCollab", () => {
   });
   it("versement, sauf si la marque paie le créateur ou en produits offerts", () => {
     expect(a(9)?.geste).toBe("verser");
-    expect(a(9, { payeeAuCreateur: true })?.geste).toBe("passer");
     for (const step of [7, 8, 9]) expect(a(step, { gifting: true })?.geste).toBe("passer");
+  });
+  it("créateur encaisse : la commission attend que le créateur soit payé", () => {
+    const x = (step: number, facture: FaitsCollab["facture"], fondateur = true) => a(step, { payeeAuCreateur: true, facture, fondateur });
+    const brouillon = iv({ status: "brouillon" });
+    expect(x(7, null)?.geste).toBe("creer-facture");
+    // Avant le paiement : jamais de bouton qui pousse à envoyer le brouillon.
+    expect(x(7, brouillon)?.geste).toBe("passer");
+    expect(x(8, brouillon)).toMatchObject({ chez: "marque" });
+    expect(x(8, brouillon)?.geste).toBeUndefined();
+    expect(x(8, null)?.geste).toBeUndefined();
+    // Une fois payé : c'est le moment.
+    expect(x(9, brouillon)?.geste).toBe("ouvrir-facture");
+    expect(x(9, null)?.geste).toBe("creer-facture");
+    expect(x(9, iv())).toMatchObject({ chez: "createur" });
+    expect(x(9, iv({ date: "2026-01-10" }))?.geste).toBe("relancer-paiement");
+    expect(x(9, iv({ status: "payee" }))?.geste).toBe("passer");
+    for (const step of [7, 8, 9]) expect(x(step, brouillon, false)?.geste).toBeUndefined();
+    for (const step of [7, 8, 9]) expect(x(step, brouillon)?.geste).not.toBe("verser");
   });
   it("bilan, puis plus rien", () => {
     expect(a(10)?.geste).toBe("bilan");
