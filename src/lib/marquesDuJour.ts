@@ -16,7 +16,7 @@ import { isInProgress } from "./collabs";
 import { relancesAFaire } from "./devisPlus";
 import { invoiceTotals, type InvoiceDetailLike } from "./invoice";
 import { formatEuro, parseAmount } from "./money";
-import { cleMarque, joursImmobile, type ContactEchanges } from "./prospectMouvement";
+import { cleMarque, joursImmobile, lireTouches, type ContactEchanges } from "./prospectMouvement";
 import { etapeLabel, sequencesDuJour } from "./sequencesDuJour";
 import { titleCase } from "./utils";
 
@@ -35,7 +35,28 @@ export type MarqueLigne = {
   personne: string;
   email: string;
   jours: number;
+  /** Ligne du pipeline (pour « Classer »), et son étape enregistrée (pour « Annuler »). */
+  prospectId?: string;
+  stage?: string | null;
+  /** Mails partis sans réponse depuis la dernière réponse de la marque (un par jour). */
+  sansReponse?: number;
 };
+
+/** À partir de combien de mails sans réponse on propose de classer la marque plutôt que de relancer. */
+export const SANS_REPONSE = 3;
+
+/**
+ * Mails envoyés à la marque depuis sa dernière réponse, comptés un par jour (le journal note
+ * souvent le même mail deux fois : Gmail et la séquence). Fiche liée ou fiches du même nom.
+ */
+export function mailsSansReponse(p: Pick<MarqueProspect, "brand" | "contact_id">, contacts: readonly ContactEchanges[]): number {
+  const k = cleMarque(p.brand);
+  const touches = contacts.filter((c) => (p.contact_id && c.id === p.contact_id) || (k && cleMarque(c.brand) === k)).flatMap((c) => lireTouches(c.touches));
+  const jour = (d: unknown) => String(d ?? "").slice(0, 10);
+  const reponse = touches.filter((t) => t.kind === "reponse").reduce((m, t) => (jour(t.date) > m ? jour(t.date) : m), "");
+  const jours = new Set(touches.filter((t) => t.canal === "email" && (t.kind === "contact" || t.kind === "relance") && /^\d{4}-\d{2}-\d{2}$/.test(jour(t.date)) && jour(t.date) > reponse).map((t) => jour(t.date)));
+  return jours.size;
+}
 
 const ETAPE: Record<string, string> = { Contact: "Contactée", Négociation: "En négociation" };
 const propre = (v: string | null | undefined) => {
@@ -63,13 +84,13 @@ export function marquesDuJour(o: {
 }): TodayItem[] {
   const vues = new Set<string>();
   const out: TodayItem[] = [];
-  const ajoute = (id: string, l: MarqueLigne, sub: string, montant: number) => {
+  const ajoute = (id: string, l: MarqueLigne, sub: string, montant: number, verb = "Relancer") => {
     const cle = cleMarque(l.brand);
     // Reportée à demain : la marque ne revient pas par une autre raison.
     if (cle && vues.has(cle)) return;
     if (cle) vues.add(cle);
     if (isSnoozed(o.snoozed, id, o.today)) return;
-    out.push({ id, kind: "marque", section: "marques", title: l.brand || l.personne || l.email || "Marque", sub, meta: montant > 0 ? formatEuro(montant) : "", tone: "wait", verb: "Relancer", minutes: MINUTES.marque, marque: l, ...(montant > 0 ? { amount: montant } : {}) });
+    out.push({ id, kind: "marque", section: "marques", title: l.brand || l.personne || l.email || "Marque", sub, meta: montant > 0 ? formatEuro(montant) : "", tone: "wait", verb, minutes: MINUTES.marque, marque: l, ...(montant > 0 ? { amount: montant } : {}) });
   };
 
   const devis = o.devis ?? [];
@@ -94,11 +115,14 @@ export function marquesDuJour(o: {
     const fiches = (o.contacts ?? []).filter((c) => c.email && ((p.contact_id && c.id === p.contact_id) || cleMarque(c.brand) === k));
     const fiche = fiches.find((c) => c.id === p.contact_id) ?? fiches.find((c) => propre(c.person)) ?? fiches[0];
     const etape = ETAPE[stageEnregistre(p.stage) ?? ""] ?? "";
+    const sansReponse = mailsSansReponse(p, o.contacts ?? []);
+    const classer = sansReponse >= SANS_REPONSE;
     ajoute(
       `mq:nego:${p.id}`,
-      { raison: "immobile", brand: p.brand, etape, createur: titleCase(p.creator ?? ""), personne: propre(fiche?.person) || propre(p.contact), email: fiche?.email ?? "", jours },
-      `${etape} · rien depuis ${jours} j`,
+      { raison: "immobile", brand: p.brand, etape, createur: titleCase(p.creator ?? ""), personne: propre(fiche?.person) || propre(p.contact), email: fiche?.email ?? "", jours, prospectId: p.id, stage: p.stage, sansReponse },
+      classer ? `${etape} · ${sansReponse} mails sans réponse` : `${etape} · rien depuis ${jours} j`,
       parseAmount(propre(p.value)),
+      classer ? "Classer" : "Relancer",
     );
   };
 
