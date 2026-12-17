@@ -15,7 +15,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4
 import { discover, engagementRate, metaReady, postsPerWeek, quotaAuDepart, quotaPct, saveState, saveUsage } from "./instagram.ts";
 import { PLAFONDS } from "./quotaMeta.ts";
 import { AGENCES_CONNUES, agencesAvecSuivies, type AgenceConnue } from "./agenceDetection.ts";
-import { POSTS_AVEC_LEGENDES, POSTS_PROFIL, donneesBase, resumerPosts, resumerProfil, type PostsLus, type ProfilResume } from "./profilInstagram.ts";
+import { POSTS_AVEC_LEGENDES, POSTS_PROFIL, donneesBase, reelsDu30j, resumerPosts, resumerProfil, type PostsLus, type ProfilResume } from "./profilInstagram.ts";
 
 type Json = Record<string, unknown>;
 type DbError = { code?: string; message?: string } | null;
@@ -113,7 +113,7 @@ export async function lireProfils(sb: SupabaseClient, comptes: string[], o: { en
       }
       const tousPosts = r.profile.media;
       const media = tousPosts.slice(0, POSTS_PROFIL);
-      const resume = resumerProfil({ ...r.profile, media }, { engagement: engagementRate(media, r.profile.followers), parSemaine: media.length ? postsPerWeek(media) : null }, agences, typeof p?.data?.agency === "string" ? p.data.agency : null);
+      const resume = resumerProfil({ ...r.profile, media }, { engagement: engagementRate(media, r.profile.followers), parSemaine: media.length ? postsPerWeek(media) : null, reelsVues: reelsDu30j(tousPosts) }, agences, typeof p?.data?.agency === "string" ? p.data.agency : null);
       let enregistre = false;
       if (ecritureSure && !retires.has(u)) {
         const data = donneesBase(p?.data, resume, now);

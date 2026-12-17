@@ -23,6 +23,38 @@ export type ProfilMeta = {
   media: { at: string; likes: number | null; comments: number }[];
 };
 
+/** Vues des reels des 30 derniers jours (champ view_count de Business Discovery). */
+export type ReelsVues = {
+  /** Reels publiés dans les 30 derniers jours parmi les posts lus (avec ou sans vues). */
+  reels: number;
+  /** Reels dont Meta donne les vues. */
+  avecVues: number;
+  /** Le reel le plus vu : vues, lien, date. */
+  max: number;
+  maxUrl: string;
+  maxAt: string;
+  /** Médiane des vues des reels qui en ont. */
+  mediane: number;
+} | null;
+
+type PostAvecVues = { at: string; type?: string; product?: string; url?: string; views?: number | null };
+
+/** Un reel (ou une vidéo) des 30 derniers jours : vues max et médiane. null si aucun reel n'a de vues. */
+export function reelsDu30j(media: PostAvecVues[], now = Date.now()): ReelsVues {
+  const depuis = now - 30 * 864e5;
+  const reels = media.filter((m) => {
+    const t = Date.parse(m.at);
+    return !Number.isNaN(t) && t >= depuis && t <= now + 864e5 && (m.product === "REELS" || m.type === "VIDEO");
+  });
+  const vus = reels.filter((m) => typeof m.views === "number" && Number.isFinite(m.views) && (m.views as number) >= 0);
+  if (!vus.length) return null;
+  const tri = [...vus].sort((a, b) => (b.views as number) - (a.views as number));
+  const vals = vus.map((m) => m.views as number).sort((a, b) => a - b);
+  const mil = Math.floor(vals.length / 2);
+  const mediane = vals.length % 2 ? vals[mil] : Math.round((vals[mil - 1] + vals[mil]) / 2);
+  return { reels: reels.length, avecVues: vus.length, max: tri[0].views as number, maxUrl: String(tri[0].url ?? ""), maxAt: tri[0].at, mediane };
+}
+
 export type ProfilResume = {
   username: string;
   nom: string;
@@ -39,6 +71,8 @@ export type ProfilResume = {
   parSemaine: number | null;
   photo: string;
   agence: AgenceDetection;
+  /** Vues des reels des 30 derniers jours (null : pas de vues données par Meta). */
+  reelsVues?: ReelsVues;
 };
 
 export const MAX_LOT = 100;
@@ -67,7 +101,7 @@ export function preparerComptes(list: unknown[], max = MAX_LOT): { comptes: stri
 }
 
 /** Profil Meta → résumé (email de la bio par regex, agence détectée). er et rythme : calculés par l'appelant. */
-export function resumerProfil(p: ProfilMeta, mesures: { engagement: number | null; parSemaine: number | null }, agences?: AgenceConnue[], indiceSourcing?: string | null): ProfilResume {
+export function resumerProfil(p: ProfilMeta, mesures: { engagement: number | null; parSemaine: number | null; reelsVues?: ReelsVues }, agences?: AgenceConnue[], indiceSourcing?: string | null): ProfilResume {
   const email = emailsIn(p.bio)[0] ?? "";
   const dates = p.media.map((m) => m.at).filter((d) => d && !Number.isNaN(Date.parse(d))).sort();
   return {
@@ -76,6 +110,7 @@ export function resumerProfil(p: ProfilMeta, mesures: { engagement: number | nul
     engagement: mesures.engagement, postsMesures: p.media.filter((m) => m.likes != null).length,
     dernierPost: dates.length ? dates[dates.length - 1] : null, parSemaine: mesures.parSemaine, photo: p.picture,
     agence: detecterAgence({ username: p.username, name: p.name, bio: p.bio, email, website: p.website, indiceSourcing }, agences),
+    reelsVues: mesures.reelsVues ?? null,
   };
 }
 
@@ -99,6 +134,14 @@ export function donneesBase(prev: Json | null | undefined, r: ProfilResume, luLe
     agency: r.agence.agence === "oui" ? r.agence.agence_nom || "oui" : (p.agency ?? null),
     agence: r.agence.agence, agence_nom: r.agence.agence_nom, profilLu: luLe,
   };
+  // Vues des reels des 30 derniers jours : gardées d'une lecture à l'autre si Meta ne les donne pas.
+  if (r.reelsVues) {
+    out.reelVuesMax30 = r.reelsVues.max;
+    out.reelVuesMax30Url = r.reelsVues.maxUrl;
+    out.reelVuesMed30 = r.reelsVues.mediane;
+    out.reels30 = r.reelsVues.reels;
+    out.reelVuesLu = luLe;
+  }
   delete out.pending;
   return out;
 }
@@ -121,7 +164,14 @@ export function texteProfil(r: ProfilResume, now = Date.now()): string {
     `- ${tete.join(" · ")}`,
     `  Email : ${r.email || "aucun dans la bio"} · Site : ${r.site || "aucun"} · Agence : ${texteAgence(r.agence)}`,
     r.bio ? `  Bio : ${r.bio.replace(/\s+/g, " ").slice(0, 300)}` : "  Bio : vide",
+    ...(r.reelsVues ? [`  ${texteReels(r.reelsVues, r.abonnes)}`] : []),
   ].join("\n");
+}
+
+/** « Reels des 30 derniers jours : 9 (9 avec vues) · le plus vu : 847 K vues, 13,4 fois les abonnés (lien, date) · médiane 52 K vues ». */
+export function texteReels(v: NonNullable<ReelsVues>, abonnes: number): string {
+  const fois = abonnes > 0 ? `, ${(v.max / abonnes).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} fois les abonnés` : "";
+  return `Reels des 30 derniers jours : ${v.reels} (${v.avecVues} avec vues) · le plus vu : ${compactFr(v.max)} vues${fois}${v.maxAt ? ` (${jourFr(v.maxAt)}${v.maxUrl ? `, ${v.maxUrl}` : ""})` : ""} · médiane ${compactFr(v.mediane)} vues`;
 }
 
 /** Pourquoi un @ n'a pas pu être lu, en mots simples. */
@@ -151,8 +201,8 @@ export const POSTS_AVEC_LEGENDES = 25;
 /** Posts sur lesquels l'engagement et le reste du profil sont calculés (inchangé). */
 export const POSTS_PROFIL = 12;
 
-export type PostBrut = { caption: string; at: string; type?: string; product?: string; url?: string };
-export type PostLu = { at: string; genre: string; collab: boolean; url: string; legende: string };
+export type PostBrut = { caption: string; at: string; type?: string; product?: string; url?: string; views?: number | null };
+export type PostLu = { at: string; genre: string; collab: boolean; url: string; legende: string; vues?: number | null };
 export type PostsLus = { du: string | null; au: string | null; total: number; collabs: number; posts: PostLu[] };
 
 /** Les posts du plus récent au plus ancien, chacun marqué « collab » (payé, offert, code promo). */
@@ -165,6 +215,7 @@ export function resumerPosts(media: PostBrut[]): PostsLus {
       collab: isPaid(String(m.caption ?? "")),
       url: String(m.url ?? ""),
       legende: String(m.caption ?? "").replace(/\s+/g, " ").trim(),
+      vues: typeof m.views === "number" ? m.views : null,
     }))
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   return {
@@ -188,7 +239,7 @@ export function textePosts(r: PostsLus, o: { tous: boolean; max?: number; longue
   const choisis = o.tous ? r.posts : r.posts.filter((p) => p.collab).slice(0, Math.max(0, o.max ?? 6));
   const lignes = choisis.map((p) => {
     const leg = p.legende ? externeLigne("légende Instagram", couper(p.legende, longueur)) : "sans légende";
-    return `  · ${jourFr(p.at)} · ${p.genre}${p.collab ? " · COLLAB" : ""}${p.url ? ` · ${p.url}` : ""} · ${leg}`;
+    return `  · ${jourFr(p.at)} · ${p.genre}${typeof p.vues === "number" ? ` · ${compactFr(p.vues)} vues` : ""}${p.collab ? " · COLLAB" : ""}${p.url ? ` · ${p.url}` : ""} · ${leg}`;
   });
   const reste = !o.tous && r.collabs > choisis.length ? [`  · … ${r.collabs - choisis.length} autre(s) collab(s) non montrée(s)`] : [];
   const note = o.tous ? [] : ["  (Un post sans mot-clé peut aussi être une collab : lire le profil seul avec avec_posts pour tout voir.)"];
