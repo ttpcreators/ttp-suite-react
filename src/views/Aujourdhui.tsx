@@ -4,6 +4,7 @@ import { TtpMail, TtpSpark } from "@/components/icons/ttp-icons";
 import { createPortal } from "react-dom";
 import { ArrowUpRight, Banknote, Check, ChevronRight, Pencil, Plus, X } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
+import { dbUpdate } from "@/lib/db";
 import { cn, titleCase } from "@/lib/utils";
 import { useAppState, type AppState } from "@/lib/appState";
 import { useLiveKey } from "@/lib/useLive";
@@ -146,6 +147,7 @@ function primaryLabel(it: TodayItem): string {
     case "tempsfort":
       return "Ouvrir le pipeline";
     case "marque":
+      if (it.verb === "Classer") return "Classer en perdue";
       return it.marque?.raison === "immobile" ? (it.marque.email ? "Écrire à la marque" : "Ouvrir le pipeline") : it.marque?.raison === "devis" ? "Ouvrir les devis" : "Ouvrir les relances";
   }
 }
@@ -241,7 +243,12 @@ type InspectorProps = {
   setDraft: (v: string | undefined) => void;
   busy: boolean;
   onPrimary: () => void;
-  onSnooze: () => void;
+  /** « Plus tard » : la ligne revient ce jour-là (« AAAA-MM-JJ »). */
+  onSnooze: (until: string) => void;
+  /** Marque du pipeline : la passer en Perdue (elle sort de la liste). */
+  onClasser?: () => void;
+  /** Marque à classer : écrire quand même (le bouton principal classe). */
+  onEcrire?: () => void;
   /** « C'est fait » : pour tout ce que le bouton principal ne termine pas lui-même. */
   onHandled?: () => void;
   /** Déclaration URSSAF : « C'est déclaré », enregistré comme dans la page Compta (à la place de « C'est fait »). */
@@ -256,14 +263,24 @@ type InspectorProps = {
   onOpenFile?: (id: string) => void;
 };
 
-function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onPrimary, onSnooze, onHandled, onDeclared, onRappel, onPaid, onClose, onOpenSource, onOpenFile }: InspectorProps) {
+function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onPrimary, onSnooze, onClasser, onEcrire, onHandled, onDeclared, onRappel, onPaid, onClose, onOpenSource, onOpenFile }: InspectorProps) {
   const [editing, setEditing] = useState(false);
   // « Payée » demande une confirmation (c'est de l'argent) : la question remplace les boutons.
   const [askPaid, setAskPaid] = useState(false);
+  // « Plus tard » : le choix du jour de retour remplace les boutons, comme « Payée ».
+  const [askLater, setAskLater] = useState(false);
+  const [laterDay, setLaterDay] = useState("");
   useEffect(() => {
     setEditing(false);
     setAskPaid(false);
+    setAskLater(false);
+    setLaterDay("");
   }, [it.id]);
+  const today = localISO(new Date());
+  const later = (until: string) => {
+    setAskLater(false);
+    onSnooze(until);
+  };
   const iv = it.invoice;
   // Le brouillon de relance ne concerne que l'argent en retard (pas une échéance à venir).
   const mail = iv && it.kind === "relance" ? relanceEmail(iv, reminders[iv.id]?.count ?? 0) : null;
@@ -308,7 +325,7 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
     pill = <StatusPill tone="wait" size="md">Sans changement depuis {c.staleDays} j</StatusPill>;
   } else if (it.marque) {
     const m = it.marque;
-    eyebrow = "Marque à relancer";
+    eyebrow = it.verb === "Classer" ? "Marque sans réponse" : "Marque à relancer";
     rows = [
       ...(m.personne ? [["Contact", m.personne] as [string, ReactNode]] : []),
       ...(m.email ? [["Mail", m.email] as [string, ReactNode]] : []),
@@ -485,6 +502,47 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
             </div>
           </div>
         </div>
+      ) : askLater ? (
+        <div className="shrink-0 pt-3">
+          <div className="rounded-[16px] bg-field p-4">
+            <p className="text-[15px] font-semibold text-foreground">Elle revient quand ?</p>
+            <p className="mt-1 text-[13.5px] leading-relaxed text-muted-foreground">La ligne sort de la liste jusqu'à ce jour-là.</p>
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {(
+                [
+                  ["Demain", 1],
+                  ["1 semaine", 7],
+                  ["1 mois", 30],
+                ] as const
+              ).map(([label, n]) => (
+                <button key={label} type="button" onClick={() => later(addDaysISO(today, n))} className={cn(secondaryBtn, "bg-surface px-1")}>
+                  <span className="whitespace-nowrap">{label}</span>
+                </button>
+              ))}
+            </div>
+            <div className="mt-2 flex gap-2">
+              <input
+                type="date"
+                aria-label="Autre jour"
+                min={addDaysISO(today, 1)}
+                value={laterDay}
+                onChange={(e) => setLaterDay(e.target.value)}
+                className="h-11 min-w-0 flex-1 rounded-full bg-surface px-4 text-[14px] text-foreground"
+              />
+              <button
+                type="button"
+                disabled={!(laterDay > today)}
+                onClick={() => later(laterDay)}
+                className="flex h-11 shrink-0 items-center justify-center rounded-full bg-primary px-4 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+              >
+                OK
+              </button>
+            </div>
+            <button type="button" onClick={() => setAskLater(false)} className="mx-auto mt-2 flex rounded-full px-3 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground">
+              Annuler
+            </button>
+          </div>
+        </div>
       ) : (
       <div className="shrink-0 space-y-2 pt-3">
         <button
@@ -511,10 +569,20 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
               <Check className="h-4 w-4 shrink-0" /> <span className="whitespace-nowrap">C'est déclaré</span>
             </button>
           )}
-          <button type="button" onClick={onSnooze} className={secondaryBtn}>
-            Demain
+          {onClasser && it.verb !== "Classer" && (
+            <button type="button" onClick={onClasser} disabled={busy} className={cn(secondaryBtn, "disabled:opacity-60")}>
+              <span className="whitespace-nowrap">Classer</span>
+            </button>
+          )}
+          <button type="button" onClick={() => setAskLater(true)} className={secondaryBtn}>
+            <span className="whitespace-nowrap">Plus tard</span>
           </button>
         </div>
+        {onEcrire && (
+          <button type="button" onClick={onEcrire} className="mx-auto flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground">
+            <TtpMail className="h-3.5 w-3.5" /> Écrire quand même
+          </button>
+        )}
         {mail && <p className="text-center text-[12.5px] text-muted-foreground">Tu la relis avant l'envoi. Elle est notée une fois partie.</p>}
         {onRappel && (
           <button type="button" onClick={onRappel} className="mx-auto flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground">
@@ -734,6 +802,8 @@ export function Aujourdhui() {
     [depots, docsNonLus, collabs, collabSteps, money, app, snoozed, now],
   );
 
+  // Marques classées perdues ici, pas encore relues : sorties de la liste tout de suite.
+  const [classees, setClassees] = useState<ReadonlySet<string>>(() => new Set());
   // Marques à relancer (lib/marquesDuJour.ts) : devis sans réponse, relances de prospection, pipeline immobile.
   const { prospects, contacts: fichesMarques, sequences } = useMarquesDuJour(canPipeline);
   const marques = useMemo(
@@ -746,8 +816,8 @@ export function Aujourdhui() {
         snoozed,
         today: todayISO,
         now: now.getTime(),
-      }).filter((it) => !isHandled(handled, it.id, todayISO)),
-    [prospects, fichesMarques, sequences, canPay, app, snoozed, todayISO, now, handled],
+      }).filter((it) => !isHandled(handled, it.id, todayISO) && !(it.marque?.prospectId && classees.has(it.marque.prospectId))),
+    [prospects, fichesMarques, sequences, canPay, app, snoozed, todayISO, now, handled, classees],
   );
 
   const all = useMemo(() => [...marques, ...items, ...waiting, ...ahead], [marques, items, waiting, ahead]);
@@ -840,9 +910,44 @@ export function Aujourdhui() {
     toast("Déclaration enregistrée ✓");
   };
 
-  const doSnooze = (it: TodayItem) => {
-    marks.snoozeUntil(it.id, addDaysISO(localISO(new Date()), 1));
-    toast("Reporté à demain");
+  const doSnooze = (it: TodayItem, until: string) => {
+    marks.snoozeUntil(it.id, until);
+    toast(until === addDaysISO(localISO(new Date()), 1) ? "Reporté à demain" : `Reportée au ${shortDate(isoToDate(until))}`);
+  };
+
+  // « Classer » : la marque passe en Perdue dans le pipeline, comme dans Collabs › Négociations.
+  // La ligne part tout de suite ; elle revient si l'écriture échoue. « Annuler » remet l'étape.
+  const remettre = (id: string) =>
+    setClassees((s) => {
+      const n = new Set(s);
+      n.delete(id);
+      return n;
+    });
+  const classer = async (it: TodayItem) => {
+    const m = it.marque;
+    if (!m?.prospectId || busy) return;
+    const id = m.prospectId;
+    const avant = m.stage ?? "Contact";
+    haptic("succes"); // avant le premier await (iPhone)
+    setBusy(true);
+    setClassees((s) => new Set(s).add(id));
+    const ok = await dbUpdate("prospects", id, { stage: "Perdu" });
+    setBusy(false);
+    if (!ok) {
+      remettre(id);
+      haptic("erreur");
+      return toast("Non enregistré, réessaie");
+    }
+    toast(`${m.brand} : classée perdue`, {
+      action: {
+        label: "Annuler",
+        onClick: () =>
+          void dbUpdate("prospects", id, { stage: avant }).then((back) => {
+            if (back) remettre(id);
+            toast(back ? `${m.brand} : remise dans le pipeline` : "Non enregistré, réessaie");
+          }),
+      },
+    });
   };
 
   // Même fenêtre que Relances et la palette : la relance part de la boîte de l'agence (délai
@@ -960,6 +1065,14 @@ export function Aujourdhui() {
     setNavSub("devis");
   };
 
+  /** Écrire à une marque immobile (fenêtre « Nouveau mail ») ; sinon la page qui fait la relance. */
+  const ecrire = (it: TodayItem) => {
+    const m = it.marque;
+    if (!m || m.raison !== "immobile" || !m.email) return openSource(it);
+    setMailCharge(true);
+    setMail({ it, prefill: { key: `nego:${it.id.slice("mq:nego:".length)}`, to: m.email, subject: `${m.brand}${m.createur ? ` × ${m.createur}` : ""}`, body: "" } });
+  };
+
   /** Le verbe de la ligne : fait l'action, ou ouvre la page qui la fait. */
   const act = (it: TodayItem) => {
     if (it.kind === "depot" && it.depot) {
@@ -968,10 +1081,8 @@ export function Aujourdhui() {
       return go("documents");
     }
     if (it.marque) {
-      const m = it.marque;
-      if (m.raison !== "immobile" || !m.email) return openSource(it);
-      setMailCharge(true);
-      return setMail({ it, prefill: { key: `nego:${it.id.slice("mq:nego:".length)}`, to: m.email, subject: `${m.brand}${m.createur ? ` × ${m.createur}` : ""}`, body: "" } });
+      if (it.verb === "Classer") return void classer(it);
+      return ecrire(it);
     }
     if (it.kind === "relance") return void sendRelance(it);
     if (it.kind === "todo") return void finishTodo(it);
@@ -1110,7 +1221,9 @@ export function Aujourdhui() {
       }}
       busy={busy}
       onPrimary={() => act(selected)}
-      onSnooze={() => doSnooze(selected)}
+      onSnooze={(until) => doSnooze(selected, until)}
+      onClasser={canPipeline && selected.marque?.prospectId ? () => void classer(selected) : undefined}
+      onEcrire={selected.verb === "Classer" && selected.marque?.email ? () => ecrire(selected) : undefined}
       onHandled={selected.kind === "todo" || selected.kind === "declaration" ? undefined : selected.kind === "depot" ? () => void depotSeen(selected) : () => doHandled(selected)}
       onDeclared={selected.kind === "declaration" && selected.declaration?.ended ? () => void declare(selected) : undefined}
       onRappel={selected.kind === "echeance" && selected.invoice ? () => sendRappel(selected) : undefined}

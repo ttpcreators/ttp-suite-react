@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { needsAction, sectionsOf } from "./aujourdhui";
-import { cheminPaiement, marquesDuJour, phraseDuJour, type MarqueProspect } from "./marquesDuJour";
+import { cheminPaiement, mailsSansReponse, marquesDuJour, phraseDuJour, type MarqueProspect } from "./marquesDuJour";
 
 const TODAY = "2026-12-16";
 const NOW = Date.parse("2026-12-16T09:00:00Z");
@@ -79,5 +79,26 @@ describe("phrase du haut", () => {
     expect(dit({ choses: 4, marques: 0, retard: 2 })).toBe("Tu as 4 choses à faire, dont 2 en retard.");
     expect(dit({ choses: 1, marques: 0, retard: 0 })).toBe("Tu as 1 chose à faire.");
     expect(dit({ choses: 0, marques: 0, retard: 0 })).toBe("Rien à faire pour l'instant.");
+  });
+});
+
+describe("classer une marque qui ne répond pas", () => {
+  const mail = (date: string, kind = "relance") => ({ date, kind, canal: "email" });
+  it("compte les mails partis depuis la dernière réponse, un par jour", () => {
+    const touches = [mail("2026-11-23", "contact"), mail("2026-11-23T16:42:12.000Z"), mail("2026-11-30"), mail("2026-11-30T07:50:04.000Z"), mail("2026-12-02")];
+    expect(mailsSansReponse({ brand: "Ondine" }, [{ id: "c", brand: "Ondine", touches }])).toBe(3);
+    // Le même journal rangé en texte se lit pareil.
+    expect(mailsSansReponse({ brand: "Ondine" }, [{ id: "c", brand: "Ondine", touches: JSON.stringify(touches) }])).toBe(3);
+    // Une réponse remet le compte à zéro ; un DM ne compte pas.
+    const apres = [...touches, { date: "2026-12-02", kind: "reponse", canal: "email" }, mail("2026-12-04"), { date: "2026-12-05", kind: "relance", canal: "instagram" }];
+    expect(mailsSansReponse({ brand: "Ondine" }, [{ id: "c", brand: "Ondine", touches: apres }])).toBe(1);
+  });
+
+  it("3 mails sans réponse : « Classer » au lieu de « Relancer »", () => {
+    const touches = [mail("2026-11-10", "contact"), mail("2026-11-15"), mail("2026-11-20")];
+    const l = marquesDuJour({ ...base, prospects: [p("1", "Ondine", "Contact", { contact_id: "c" })], contacts: [{ id: "c", brand: "Ondine", email: "o@example.com", touches }] });
+    expect(l[0]).toMatchObject({ verb: "Classer", sub: "Contactée · 3 mails sans réponse", marque: { prospectId: "1", stage: "Contact", sansReponse: 3 } });
+    const deux = marquesDuJour({ ...base, prospects: [p("1", "Ondine", "Contact", { contact_id: "c" })], contacts: [{ id: "c", brand: "Ondine", email: "o@example.com", touches: touches.slice(0, 2) }] });
+    expect(deux[0]).toMatchObject({ verb: "Relancer", sub: "Contactée · rien depuis 25 j" });
   });
 });

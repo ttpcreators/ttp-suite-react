@@ -35,13 +35,28 @@ function instant(v: unknown): number {
   return Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s}T12:00:00Z` : s);
 }
 
+export type Touche = { date?: unknown; kind?: unknown; canal?: unknown };
+
+/** Journal `touches` d'une fiche : un tableau, ou le même tableau rangé en texte par certains outils. */
+export function lireTouches(v: unknown): Touche[] {
+  let l = v;
+  if (typeof l === "string") {
+    try {
+      l = JSON.parse(l);
+    } catch {
+      return [];
+    }
+  }
+  return Array.isArray(l) ? (l.filter((t) => t && typeof t === "object") as Touche[]) : [];
+}
+
 /** Dernier échange noté avec la marque (fiche liée, ou fiches du même nom), ISO ou null. */
 export function dernierEchange(p: Pick<ProspectMouvement, "brand" | "contact_id">, contacts: readonly ContactEchanges[]): string | null {
   const k = cleMarque(p.brand);
   let best = NaN;
   for (const c of contacts) {
     if (!(p.contact_id && c.id === p.contact_id) && !(k && cleMarque(c.brand) === k)) continue;
-    const dates = [c.last_contacted, ...(Array.isArray(c.touches) ? c.touches.map((t) => (t as { date?: unknown } | null)?.date) : [])];
+    const dates = [c.last_contacted, ...lireTouches(c.touches).map((t) => t.date)];
     for (const d of dates) {
       const t = instant(d);
       if (Number.isFinite(t) && (!Number.isFinite(best) || t > best)) best = t;

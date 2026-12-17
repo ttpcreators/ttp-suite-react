@@ -38,6 +38,14 @@ signée, avant la facture. Jamais le cachet brut, jamais pendant une négociatio
 - Un membre qui n'est pas fondateur ne voit ni les devis ni les montants de factures.
 - Retirés de la page : les trois grands chiffres, les filtres, les icônes de ligne, « Tout
   parcourir » et les cartes Collabs, Argent et Alfred.
+- Ajouté le 17 décembre 2026, après une relecture avec les vraies données :
+  - « Plus tard » remplace « Demain » : demain, dans une semaine, dans un mois ou un jour au choix
+    (une marque qui demande de revenir en janvier ne ressort plus avant) ;
+  - 3 mails partis sans réponse depuis la dernière réponse (un par jour) : le bouton devient
+    « Classer », qui passe la marque en Perdue dans le pipeline, avec « Annuler ». Sur les autres
+    marques, « Classer » est dans la fiche. Règle : `mailsSansReponse` (`marquesDuJour.ts`).
+    Captures : [ordinateur](captures/aujourdhui-plus-tard-ordinateur.png),
+    [téléphone](captures/aujourdhui-classer-telephone.png).
 
 Captures avant et après (noms et montants inventés) : [téléphone](captures/parcours-lot1-telephone.png),
 [ordinateur](captures/parcours-lot1-ordinateur.png).
