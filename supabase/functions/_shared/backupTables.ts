@@ -43,6 +43,8 @@ export const TABLES_SAUVEES: readonly TableSauvee[] = [
   pub("creator_mail_threads", { cle: ["creator", "thread_id"] }),
   pub("email_sequences"), pub("sequence_enrollments"), pub("email_activity"), pub("mail_reply_drafts"),
   pub("envoi_file"), pub("ne_plus_contacter"),
+  // Mémoire de travail des sessions Claude (2026-12-17) : règles de l'agence, DM à envoyer
+  pub("regles_agence"), pub("dm_a_envoyer"),
   // Instagram, TikTok, YouTube : conversations, publications prévues, tris de l'agence
   pub("ig_threads"), pub("ig_messages"), pub("ig_planned"), pub("ig_profile_history", { cle: ["username", "d"] }),
   pub("ig_rivals", { cle: ["username"] }),
