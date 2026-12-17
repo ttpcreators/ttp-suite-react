@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compteDe, donneesBase, preparerComptes, raisonEchec, resumerPosts, resumerProfil, textePosts, texteProfil, type ProfilMeta } from "./profilInstagram.ts";
+import { compteDe, donneesBase, preparerComptes, raisonEchec, reelsDu30j, resumerPosts, resumerProfil, textePosts, texteProfil, texteReels, type ProfilMeta } from "./profilInstagram.ts";
 
 // Profil fictif (dépôt public : aucune vraie personne).
 const meta: ProfilMeta = {
@@ -88,5 +88,45 @@ describe("posts lus avec les légendes (avec_posts)", () => {
 
   it("aucun post", () => {
     expect(textePosts(resumerPosts([]), { tous: true })).toContain("aucun post visible");
+  });
+});
+
+describe("vues des reels (view_count)", () => {
+  const now = Date.parse("2026-12-17T12:00:00Z");
+  const reel = (jour: string, views: number | null, url = `https://www.instagram.com/reel/${jour}/`) => ({ at: `2026-${jour}T18:00:00Z`, type: "VIDEO", product: "REELS", url, views, caption: "" });
+
+  it("garde les reels des 30 derniers jours : le plus vu, la médiane, le compte", () => {
+    const v = reelsDu30j([reel("12-10", 847117), reel("12-05", 40000), reel("12-01", 60000), reel("11-01", 9_000_000), { at: "2026-12-12T10:00:00Z", type: "IMAGE", product: "FEED", views: null }], now);
+    expect(v).toEqual({ reels: 3, avecVues: 3, max: 847117, maxUrl: "https://www.instagram.com/reel/12-10/", maxAt: "2026-12-10T18:00:00Z", mediane: 60000 });
+  });
+
+  it("médiane d'un nombre pair, reels sans vues comptés à part", () => {
+    const v = reelsDu30j([reel("12-10", 100), reel("12-09", 300), reel("12-08", null)], now);
+    expect(v).toMatchObject({ reels: 3, avecVues: 2, max: 300, mediane: 200 });
+  });
+
+  it("aucune vue donnée par Meta : null, et la Base garde les vues d'avant", () => {
+    expect(reelsDu30j([reel("12-10", null)], now)).toBeNull();
+    const r = resumerProfil(meta, { engagement: 3, parSemaine: 2, reelsVues: null });
+    const d = donneesBase({ reelVuesMax30: 5000, reelVuesLu: "2026-12-01" }, r, "2026-12-17T12:00:00Z");
+    expect(d.reelVuesMax30).toBe(5000);
+    expect(d.reelVuesLu).toBe("2026-12-01");
+  });
+
+  it("vues enregistrées dans la Base et écrites pour Claude, avec le rapport aux abonnés", () => {
+    const vues = reelsDu30j([reel("12-10", 847117), reel("12-05", 40000)], now);
+    const r = resumerProfil({ ...meta, followers: 63303 }, { engagement: 9.1, parSemaine: 3, reelsVues: vues });
+    const d = donneesBase({}, r, "2026-12-17T12:00:00Z");
+    expect(d).toMatchObject({ reelVuesMax30: 847117, reelVuesMed30: 443559, reels30: 2, reelVuesLu: "2026-12-17T12:00:00Z" });
+    const t = texteProfil(r, now);
+    expect(t).toContain("Reels des 30 derniers jours : 2 (2 avec vues)");
+    expect(t).toContain("13,4 fois les abonnés");
+    expect(texteReels(vues as NonNullable<typeof vues>, 0)).not.toContain("fois les abonnés");
+  });
+
+  it("les vues apparaissent sur chaque post lu", () => {
+    const t = textePosts(resumerPosts([reel("12-10", 847117), { caption: "photo", at: "2026-12-09T10:00:00Z", type: "IMAGE", product: "FEED", views: null }]), { tous: true });
+    expect(t).toContain("reel · 847 K vues");
+    expect(t).not.toMatch(/photo · \d/);
   });
 });

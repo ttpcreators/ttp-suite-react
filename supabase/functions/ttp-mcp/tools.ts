@@ -9,6 +9,8 @@
 // réglages, factures, envoi de mails et de DM Instagram.
 // Prospection autonome (autonomie.ts) : historique des DM, profils Instagram et agence,
 // scan de la Base créateurs, e-mails pro des marques (FullEnrich ; Hunter mis de côté le 24/11/2026).
+// Mémoire de travail des sessions Claude (memoireAgence.ts, fondateurs, rien dans l'app) : règles de
+// l'agence et DM Instagram à envoyer.
 // Jamais exposés : coffre des mots de passe, IBAN, jetons de connexion.
 // Connexion d'un agent autonome (Alfred) : envois et actions irréversibles validés dans l'app
 // avant de partir (verrou.ts, appelé par callTool).
@@ -35,6 +37,7 @@ import { boxAddress, boxesFor, createDraft, parseMailBox, deleteClaudeDraft, dra
 import { findSendAs, type SendAs } from "../_shared/sendAs.ts";
 import { ADMIN_TOOLS } from "./admin.ts";
 import { MEMOIRE_TOOLS } from "./memoire.ts";
+import { MEMOIRE_AGENCE_TOOLS } from "./memoireAgence.ts";
 import { AUTONOMIE_TOOLS } from "./autonomie.ts";
 import { ENVOI_TOOLS, bloquant } from "./envois.ts";
 import { DOUBLONS_TOOLS } from "./doublons.ts";
@@ -5390,6 +5393,7 @@ export const TOOLS: Tool[] = [
   droitsUsage, noterDroits, postsCreateur, preparerContrat,
   ...ADMIN_TOOLS,
   ...MEMOIRE_TOOLS,
+  ...MEMOIRE_AGENCE_TOOLS,
   ...AUTONOMIE_TOOLS,
   ...ENVOI_TOOLS,
   ...DOUBLONS_TOOLS,
