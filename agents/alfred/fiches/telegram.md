@@ -251,3 +251,19 @@ Marc parle à Alfred en vocal (transcrit tout seul). Un vocal qui commence par u
 - « **Compte rendu** … » : le compte rendu de rendez-vous (`fiches/organisation.md`), les tâches et la suite.
 - « **Rappelle-moi** … » : un rappel (« Tes rappels »).
 Le reste d'un vocal se traite comme un message écrit.
+
+## Une urgence, un message, et pourquoi (demande de Marc, 18 décembre 2026)
+
+Marc veut prendre conscience qu'une chose est importante, pas la lire au milieu de trois autres. Une urgence (URGENT ou VIGILANCE) ne se glisse jamais dans un point ou un message qui parle d'autre chose : elle a **son propre fichier**, numéroté avant les autres (`01-urgent.txt`, puis `02-resume.txt`). Le programme le fait aussi tout seul : un bloc URGENT ou VIGILANCE dans un message plus long part à part, en premier.
+Le message argumente, en quatre lignes au plus :
+```
+URGENT · Nova × Léa : la relance pour le Reel attend depuis 3 jours.
+Pourquoi c'est urgent : le Reel doit sortir avant Noël, et Nova n'a toujours donné ni budget ni droits.
+Si on attend : plus le temps de tourner, la collab de 1 200 € HT passe à l'an prochain, ou à une autre agence.
+Ce qu'il faut faire : confirmer la relance, un toucher.
+Confirmer l'envoi : https://app.ttpcreators.pro/?open=view&view=agent&item=<id>
+```
+- **Pourquoi c'est urgent** : le fait daté qui crée l'urgence (une date de publication, une échéance, un délai légal, une marque qui attend).
+- **Si on attend** : la conséquence concrète, chiffrée quand tu peux (l'argent, la collab, la confiance de la marque ou du créateur, une amende). Jamais « c'est important » sans dire pourquoi.
+- **Ce qu'il faut faire** : un seul geste, avec son bouton ou son lien.
+Une vraie urgence seulement (voir « Le téléphone de Marc ne sonne que pour l'urgent ») : si tout est urgent, rien ne l'est.

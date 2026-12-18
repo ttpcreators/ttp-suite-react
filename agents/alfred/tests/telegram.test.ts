@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { sujetAuto, debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, lireMailLinkedin, trierLinkedin, alerteLinkedin, demandeLinkedin, enVacances, passerLinkedin, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, changerCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, gardePourLeSoir, marcAVraimentEcrit, soirEncoreAVenir, teteCarte, citeCarte, estGroupe, clavierPourChat, send, envoyerFichiers } from "../telegram.mjs";
+import { separerUrgences, sujetAuto, debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, lireMailLinkedin, trierLinkedin, alerteLinkedin, demandeLinkedin, enVacances, passerLinkedin, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, changerCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, gardePourLeSoir, marcAVraimentEcrit, soirEncoreAVenir, teteCarte, citeCarte, estGroupe, clavierPourChat, send, envoyerFichiers } from "../telegram.mjs";
 
 describe("Alfred : messages Telegram", () => {
   it("échappe le MarkdownV2 hors et dans un bloc de code", () => {
@@ -1273,5 +1273,26 @@ describe("le tour de minuit (demande de Marc, 18 décembre 2026)", () => {
     expect(doitSonner({ texte: "Texte", nom: "02-whatsapp.txt", mode: "le tour de minuit", premier: false })).toBe(false);
     expect(doitSonner({ texte: "5 mails", nom: "01-minuit.txt", mode: "le tour de minuit", premier: true, sonner: { points: false } })).toBe(false);
     expect(gardePourLeSoir("01-minuit.txt", "POUR INFO : rien", { mode: "le tour de minuit", soirAVenir: true })).toBe(false);
+  });
+});
+
+describe("une urgence, un message (demande de Marc, 18 décembre 2026)", () => {
+  const point = "**À toi**\nURGENT · Nova × Léa : la relance attend depuis 3 jours.\nPourquoi c'est urgent : le Reel sort avant Noël.\nSi on attend : 1 200 € HT perdus.\nBouton : Rappelle-moi demain = rappelle-moi demain : Nova\nFitaya : facture payée.\n**Ce qui avance**\nSeoni : budget reporté.";
+  it("sort le bloc urgent, avec son pourquoi et son bouton, en premier", () => {
+    const [u, reste] = separerUrgences(point);
+    expect(u).toBe("URGENT · Nova × Léa : la relance attend depuis 3 jours.\nPourquoi c'est urgent : le Reel sort avant Noël.\nSi on attend : 1 200 € HT perdus.\nBouton : Rappelle-moi demain = rappelle-moi demain : Nova");
+    expect(reste).toBe("**À toi**\nFitaya : facture payée.\n**Ce qui avance**\nSeoni : budget reporté.");
+  });
+  it("deux messages Telegram, l'urgence d'abord avec son bouton", () => {
+    const ms = messagesFor("01-resume.txt", point);
+    expect(ms).toHaveLength(2);
+    expect(ms[0].text).toContain("<b>URGENT</b>");
+    expect(ms[0].boutons).toEqual([[{ text: "Rappelle-moi demain", callback_data: "rappelle-moi demain : Nova" }]]);
+    expect(ms[1].text).not.toContain("URGENT");
+  });
+  it("ne touche pas un message qui n'est qu'une urgence, ni un texte WhatsApp", () => {
+    expect(separerUrgences("VIGILANCE : Spark ne répond plus.\nPourquoi c'est urgent : aucun mail ne part.")).toHaveLength(1);
+    expect(messagesFor("01-resume.txt", "URGENT : la vidéo de Léa ce soir.")).toHaveLength(1);
+    expect(separerUrgences("Nova : tout va bien.")).toEqual(["Nova : tout va bien."]);
   });
 });

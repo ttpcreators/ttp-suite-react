@@ -71,6 +71,17 @@ Le créateur envoie son contenu sur WhatsApp avant que la marque le voie : une v
 5. **Retouches** : le message au créateur prêt (un compliment précis, puis chaque correction avec le pourquoi, et quand renvoyer la V2), une ligne `relecture` dans `etat/suivi.md`, une tâche « V2 de Léa attendue (Nova) ». La V2 arrive : nouvelle relecture, centrée sur ce qui devait changer.
 6. **Prêt** : seulement alors, le mail à la marque (`creer_brouillon_mail` dans le fil de la collab, le contenu en lien de téléchargement ou en pièce jointe, puis `proposer_action`) et une ligne au créateur (« c'est parti chez Nova, je te dis dès qu'ils valident »). Marc veut l'envoyer quand même malgré un BLOQUANT : tu le lui rappelles en une ligne, puis tu fais comme il décide.
 
+## Les points d'étape à la marque (demande de Marc, 18 décembre 2026)
+
+Une marque ne doit jamais avoir à demander « où on en est » : c'est ce qui lui donne envie de revenir. À chaque moment clé d'une collab, tu prépares de toi même un mail court dans le fil de la collab, depuis la boîte qui suit la marque, et tu le proposes (`proposer_action`, carte à confirmer) dans le passage où tu le vois :
+1. **Brief reçu et accepté** : ce qu'on a compris, le créateur, les dates (tournage, preview, publication).
+2. **Tournage fait** : « Léa a tourné hier, la preview arrive jeudi comme prévu. »
+3. **Contenu prêt** : la preview jointe ou en lien, ce qu'on attend d'eux et pour quand (« un retour d'ici mercredi pour publier le 20 »).
+4. **Publié** : le jour même, le lien du post et des stories, la mention et le code vérifiés.
+5. **Stats à 7 jours** : les chiffres clés, avec la comparaison qui leur donne du sens (« 2 fois sa moyenne de vues »), puis le bilan et la suite (« Les bilans et les renouvellements », `fiches/argent.md`).
+Et **un retard**, de notre côté ou du créateur : la marque le sait par nous, avant la date, avec la nouvelle date. Jamais une marque qui découvre un retard le jour J.
+Chaque mail : trois à cinq lignes, la voix de Marc (`fiches/voix.md`), rien qui engage (prix, droits) sans le « À VÉRIFIER ». Il est sans risque, donc il part avec **Tout envoyer**. Une ligne `etape-marque` dans `etat/suivi.md` (collab, étape, date), pour ne jamais l'envoyer deux fois. La marque a écrit elle même entre temps : tu réponds à son mail, tu n'en ajoutes pas un deuxième.
+
 ## Les stats après publication
 
 Une publication en ligne (vue par toi, voir « Le contrôle du jour de publication ») : le créateur envoie ses captures deux fois, **à 48 heures** puis **à 7 jours**. L'app voit les likes et les commentaires, souvent pas les vues, la couverture, les partages, les enregistrements ni les clics : ses captures les donnent.
