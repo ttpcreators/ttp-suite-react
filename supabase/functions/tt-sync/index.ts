@@ -8,6 +8,8 @@
 //      et j'aime moyens par vidéo) ;
 //   2. 20 dernières vidéos : vues, j'aime, commentaires, partages → vues moyennes,
 //      engagement (sur les vues), rythme, 12 dernières vidéos gardées ;
+//   2 bis. aperçu du media kit : photo et couvertures des 6 dernières vidéos copiées dans
+//      le bucket public `avatars` (les adresses de TikTok expirent), _shared/ttApercu.ts ;
 //   3. collabs (étape 4 et plus) : vidéos publiées depuis le début de la collab qui
 //      citent la marque (@, # ou nom) → collabs.tt (avec leurs vues).
 // Entrée (POST JSON) : {} = toutes (cron quotidien) ; { scope: "creator", id } =
@@ -20,6 +22,7 @@ import { igUser } from "../_shared/instagram.ts";
 import { brandMatcher, norm } from "../_shared/brandmatch.ts";
 import { ttFreshToken, ttReady, ttStats, ttUser, ttVideos, type TtAccount, type TtVideo } from "../_shared/tiktok.ts";
 import { isMain, markStatsMonth, recordAutoMeasure } from "../_shared/autoStats.ts";
+import { staleTtThumbs, thumbsToCopy, ttAvatarPath, ttDir, ttThumbPath, withThumbs } from "../_shared/ttApercu.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 // Motif ilike EXACT : « _ » et « % » d'un nom ne servent pas de jokers.
@@ -31,6 +34,44 @@ type CollabRow = { id: string; brand: string; creator: string | null; step: numb
 
 const today = () => new Date().toISOString().slice(0, 10);
 const fmtInt = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+
+// ── Aperçu du media kit : images TikTok copiées chez nous ─────────────────────
+const APERCU_BUCKET = "avatars"; // public, images seulement (photo et vidéos publiques sur TikTok)
+const IMAGE_MAX = 3 * 1024 * 1024;
+
+/** Copie une image de TikTok (adresse qui expire) dans le bucket ; false si rien n'est copié. */
+async function copyImage(sb: SupabaseClient, src: string, path: string): Promise<boolean> {
+  try {
+    if (!/^https:\/\//.test(src)) return false;
+    const r = await fetch(src, { signal: AbortSignal.timeout(10_000) });
+    const type = r.headers.get("content-type") ?? "";
+    if (!r.ok || !type.startsWith("image/")) return false;
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    if (!bytes.length || bytes.length > IMAGE_MAX) return false;
+    const { error } = await sb.storage.from(APERCU_BUCKET).upload(path, bytes, { contentType: type, upsert: true });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+/** Pose `avatarThumb` et `recent[].thumb` dans `next` ; une erreur ne bloque jamais la synchro. */
+async function apercuImages(sb: SupabaseClient, creatorId: string, next: Json, prev: Json): Promise<void> {
+  const recent = Array.isArray(next.recent) ? (next.recent as Json[]) : [];
+  const { known, todo } = thumbsToCopy(recent, prev.recent);
+  await Promise.all(todo.map(async (v) => {
+    const path = ttThumbPath(creatorId, v.id);
+    if (await copyImage(sb, v.cover, path)) known.set(v.id, path);
+  }));
+  next.recent = withThumbs(recent, known);
+  const avatar = typeof next.avatar === "string" ? next.avatar : "";
+  if (avatar && (await copyImage(sb, avatar, ttAvatarPath(creatorId)))) next.avatarThumb = ttAvatarPath(creatorId);
+  else if (typeof prev.avatarThumb === "string") next.avatarThumb = prev.avatarThumb;
+  // Ménage : les couvertures des vidéos sorties de l'aperçu.
+  const { data: files } = await sb.storage.from(APERCU_BUCKET).list(ttDir(creatorId), { limit: 100 });
+  const drop = staleTtThumbs(creatorId, (files ?? []).map((f) => f.name), next.recent as Json[]);
+  if (drop.length) await sb.storage.from(APERCU_BUCKET).remove(drop);
+}
 
 function pushDay(hist: unknown, n: number): { d: string; f: number }[] {
   const d = today();
@@ -108,6 +149,13 @@ async function syncCreator(sb: SupabaseClient, acc: TtAccount, brandHandles: Map
       };
       if ((c.platform ?? "").toLowerCase().includes("tiktok") && u.followers) patch.followers = fmtInt(u.followers);
       if (u.username && u.username !== acc.username) await sb.from("tt_accounts").update({ username: u.username }).eq("creator_id", acc.creator_id);
+    }
+  }
+  if (next.ok === now) {
+    try {
+      await apercuImages(sb, c.id, next, prev);
+    } catch (e) {
+      console.error("tt-sync apercu", c.name, e); // l'aperçu d'hier reste affiché
     }
   }
   if (c.mediakit && typeof c.mediakit === "object") {
