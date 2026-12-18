@@ -2448,7 +2448,7 @@ create policy briefs_creator_update on public.briefs for update to authenticated
 create or replace view public.public_mediakit
 with (security_invoker = false) as
   select c.name, c.handle, c.niche, c.platform, c.photo_url, c.sort_order,
-         (c.mediakit - 'rates' - 'ratesNote' - 'ratesNoteEn' - 'hideRates' - 'aliasMail' - 'apercus')
+         (c.mediakit - 'rates' - 'ratesNote' - 'ratesNoteEn' - 'hideRates' - 'aliasMail' - 'apercus' - 'reseaux')
            || case when btrim(coalesce(s.alias, '')) ~* '^[^@[:space:]"<>]+@ttpcreators\.pro$'
                    then jsonb_build_object('aliasMail', lower(btrim(s.alias)))
                    else '{}'::jsonb end
@@ -2477,10 +2477,17 @@ with (security_invoker = false) as
                          where coalesce(e.v->>'thumb', '') ~ '^tt/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+\.jpg$'
                            and coalesce(e.v->>'url', '') ~ '^https://(www\.)?tiktok\.com/'
                          order by e.n limit 6) x)) end
+              )))
+           -- Pseudos publics de la fiche (colonnes instagram et tiktok), lus en pseudo ou en lien.
+           || jsonb_build_object('reseaux', jsonb_strip_nulls(jsonb_build_object(
+                'instagram', substring(btrim(coalesce(c.instagram, '')) from '^(?:https?://)?(?:www\.)?(?:instagram\.com/|@)?([A-Za-z0-9._]{2,30})/?(?:\?.*)?$'),
+                'tiktok', substring(btrim(coalesce(c.tiktok, '')) from '^(?:https?://)?(?:www\.)?(?:tiktok\.com/@|@)?([A-Za-z0-9._]{2,30})/?(?:\?.*)?$')
               ))) as mediakit
   from public.creators c
   left join public.creator_mail_settings s on s.creator = c.name
   where coalesce(c.status, 'actif') <> 'inactif';
+
+revoke insert, update, delete, truncate on public.public_mediakit from anon, authenticated, public;
 grant select on public.public_mediakit to anon, authenticated;
 -- Vues publiques du site en LECTURE SEULE (2026-10-15) : elles tournent avec les droits du
 -- propriétaire, donc sans ce retrait la clé publique pourrait modifier ou supprimer des
