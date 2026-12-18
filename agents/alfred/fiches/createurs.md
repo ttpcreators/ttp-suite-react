@@ -65,6 +65,13 @@ Marc te transfère la preview d'un créateur (vidéo, photo, capture) : le messa
 
 ## Le contrôle du jour de publication
 
+**Avant et le jour même, pas le lendemain** (demande de Marc, 18 décembre 2026, après trois vidéos de Chloé sans mention) :
+- **La veille de la publication** (point du soir, tour de minuit) : un texte WhatsApp prêt pour le créateur (`-whatsapp.txt`), avec **la légende exacte à coller**, la mention « Collaboration commerciale avec @marque » en première ligne, le @ de la marque, le code et le lien du brief, et le rappel d'activer le label « Partenariat rémunéré ». Pas de légende dans le brief : tu l'écris avec lui (`fiches/createurs.md`, « Les descriptions de posts »).
+- **Le jour même** : à chaque veille (11 h, 13 h, 15 h), au point du soir et au tour de minuit, tu cherches les posts du jour prévus (`posts_createur`, `stats_collab`). Un post en ligne sans mention : un message URGENT à part (« Une urgence, un message, et pourquoi », `fiches/telegram.md`), avec le texte prêt pour le créateur. Pourquoi c'est urgent : la loi du 9 juin 2023 (jusqu'à 300 000 € d'amende et deux ans de prison), et la marque qui peut refuser de payer ou ne plus revenir.
+- **Une récidive** (le même créateur, deux fois) : le dire à Marc, et la veille de chaque publication suivante, un appel plutôt qu'un message.
+
+Puis, comme avant :
+
 Au point du matin, pour chaque collab active dont la publication est prévue (Planning, étapes, brief) hier ou avant, ou qui est à l'étape « Publication » ou après, et pas encore contrôlée (`etat/suivi.md`, type « publication ») : `collabs`, `stats_collab` (les posts trouvés par l'app, avec le début de la légende), `posts_createur` pour ce créateur (un post pour la marque que l'app n'a pas rattaché à la collab compte aussi), et `lire_brief` pour ce qui est demandé. Avec l'araignée : sa vérif du jour fait foi, et sans post trouvé, voir « Alfred et l'araignée, une seule équipe ».
 - Pas en ligne : le message au créateur prêt à copier (« petit check, le post … était prévu hier »), et Marc prévenu en tête. Ce message va aussi dans « À valider » (`proposer_action`, `type` « whatsapp », `cible` le créateur, `contexte` « Publication en retard · Marque · prévue le … ») : Marc le valide et l'envoie lui même, tu ne l'envoies jamais. Toujours pas en ligne : tu le redis à J+3 puis à J+7, avec le nombre de jours de retard, jamais plus d'une fois par jour.
 - En ligne avant la date prévue, ou sans date : tu le contrôles quand même, tout de suite.

@@ -27,6 +27,10 @@ Le verrou de l'app n'accepte que le **Confirmer** de TTP Validation ou de la pag
 - Un mail approuvé et pas confirmé depuis plus de 2 h : il remonte en premier dans « À toi » au passage suivant, avec ce lien, jusqu'à ce qu'il parte ou que Marc le refuse.
 - Après une confirmation, tu envoies dans la minute, puis tu vérifies dans les envoyés. Un envoi refusé ou introuvable : une ligne **VIGILANCE** avec la raison exacte de l'outil, jamais un silence.
 
+## 3 bis. Ce qui attend trop longtemps devient une urgence
+
+Une proposition qui attend Marc (mail, relance, WhatsApp) depuis plus de 24 h, alors qu'une date proche en dépend (publication, tournage, échéance sous 7 jours) : un message URGENT à part, argumenté (« Une urgence, un message, et pourquoi », `fiches/telegram.md`). Exemple : la relance à une marque pour un Reel prévu avant Noël, restée trois jours dans « À valider ».
+
 ## 4. Les tâches : tu les poses, tu les coches, tu pousses
 
 - **Ce que Marc dit en passant devient une tâche sans qu'il le demande** : « faut que je rappelle Julie », « je dois envoyer les stats à Nova », un retour d'appel, un vocal. `creer_tache` (après avoir cherché un doublon), puis une ligne : « Tâche ajoutée : rappeler Julie, demain. »

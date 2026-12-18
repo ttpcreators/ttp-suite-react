@@ -482,9 +482,51 @@ export function aEnvoyerWhatsApp(name, content) {
 
 /** Messages à envoyer pour un fichier déposé par Alfred. `waEnvoi` : id du texte que le bouton
  * « Envoyer » fait partir sur WhatsApp (« oui whatsapp <id> »). */
+/**
+ * Une urgence, seule dans son message (demande de Marc, 18 décembre 2026 : « pas ce genre d'infos
+ * dans un message avec plusieurs infos »). Chaque bloc qui commence par URGENT ou VIGILANCE (sa
+ * ligne, puis le « Pourquoi », la suite et ses boutons, jusqu'à une ligne vide, un titre ou une autre
+ * affaire) devient un message à part, envoyé en premier ; le reste suit. Un message qui n'est
+ * qu'une urgence ne bouge pas.
+ */
+const TETE_URGENCE = /^(?:\S{1,3} )?\**\s*(VIGILANCE|URGENT)\b/;
+const SUITE_URGENCE = /^(Pourquoi|Si on attend|Si on ne fait rien|Ce qui est en jeu|À faire|Échéance|Ensuite|Bouton|Confirmer l'envoi|Ouvrir dans)\b/i;
+export function separerUrgences(texte) {
+  const lignes = String(texte ?? "").split("\n");
+  const urgences = [];
+  const reste = [];
+  let bloc = null;
+  for (const l of lignes) {
+    const t = l.trim();
+    if (TETE_URGENCE.test(t)) {
+      if (bloc) urgences.push(bloc);
+      bloc = [l];
+      continue;
+    }
+    const fin = !t || DETAIL.test(t) || TITRE_SEUL.test(t) || RUBRIQUE.test(t) || (AFFAIRE.test(t) && !SUITE_URGENCE.test(t));
+    if (bloc && !fin) {
+      bloc.push(l);
+      continue;
+    }
+    if (bloc) urgences.push(bloc);
+    bloc = null;
+    reste.push(l);
+  }
+  if (bloc) urgences.push(bloc);
+  const corps = reste.join("\n").trim();
+  // Des titres de rubrique restés vides (« **À toi** » sans rien dessous) ne font pas un message.
+  const vide = !corps.split("\n").some((l) => l.trim() && !TITRE_SEUL.test(l.trim()));
+  if (!urgences.length || (urgences.length === 1 && vide)) return [String(texte ?? "")];
+  return [...urgences.map((b) => b.join("\n").trim()), ...(vide ? [] : [corps])];
+}
+
 export function messagesFor(name, content, { waEnvoi = null, lot = null } = {}) {
   const text = content.replace(/\r\n/g, "\n").trim();
   if (!text) return [];
+  if (!/-(whatsapp|copier|mail|carte|epingle|valider|audio)\.txt$/.test(name) && name.endsWith(".txt")) {
+    const parts = separerUrgences(text);
+    if (parts.length > 1) return parts.flatMap((p) => messagesFor(`${name}.part`, p, { waEnvoi, lot }));
+  }
   if (name.endsWith("-whatsapp.txt") || name.endsWith("-copier.txt")) {
     const [premiere, ...avec] = text.split("\n");
     // « Contexte : … » sous l'intitulé : pour Marc seulement, en italique, jamais dans le texte.
