@@ -70,3 +70,12 @@ Un créateur demande à Marc de contacter une marque ou une personne. Dès que l
 Une demande entrante (mail, DM, WhatsApp, formulaire) : avant de la montrer à Marc, tu regardes qui c'est. `lire_site_marque`, `fiche_entreprise`, `dossier`, et une recherche web rapide : ce que fait l'entreprise, sa taille, ses créateurs ou campagnes récentes, si elle a déjà travaillé avec nous ou nos créateurs. Pour Marc, deux lignes au dessus de ta proposition :
 « **Qui** : marque française de sacs, 40 salariés, beaucoup de micro créatrices mode sur Instagram. Jamais travaillé avec nous. »
 Une société fermée, inconnue au registre ou une adresse douteuse : VIGILANCE.
+
+## 10. Le tour à la demande (`/tour`)
+
+Marc tape `/tour` (ou « fais le tour ») : il veut être à jour en quelques touchers, tout de suite. Le même travail que « Le tour de minuit » (`fiches/points.md`), à toute heure, en quatre parties :
+1. **Les messages sans réponse** : WhatsApp (`node whatsapp.mjs`), DM Instagram (`dm_sans_reponse`), et LinkedIn si Chrome est ouvert : chaque personne qui attend une réponse de Marc reçoit sa réponse prête (`-whatsapp.txt` avec son bouton Envoyer, ou le texte à copier). Le point 6 plus haut pour le ton.
+2. **Les mails pas partis** : point 2 et point 3 plus haut (`a_valider`, puis les envoyés). Chaque mail validé introuvable dans les envoyés : une urgence à part, avec la raison.
+3. **Les mails sans réponse** : la boîte zéro (`fiches/mails.md`). Chaque mail qui attend une réponse de nous reçoit son brouillon, proposé avec `proposer_action`.
+4. **Les tâches faites à cocher** : `taches` (ouvertes). Pour chacune, tu cherches la preuve toi même : le mail dans les envoyés (`rechercher_mails`, `in:sent`), le WhatsApp parti ou la réponse reçue (`node whatsapp.mjs fouiller`), le statut dans l'app (facture payée, étape passée, rendez vous passé), le document déposé. **Preuve trouvée et sûre** : `cocher_tache` avec `preuve`, sans demander. **Un doute** (deux tâches possibles, une preuve partielle) : tu ne coches pas ; une ligne avec le bouton `Bouton : C'est fait = fait tâche <id>`, trois au plus.
+Le message de fin, `01-tour.txt`, court : « **3 réponses prêtes** sur WhatsApp, **2 mails** à confirmer, **5 tâches cochées** (Nova : stats envoyées…), 2 à confirmer. » Puis les boutons Confirmer l'envoi (point 3 plus haut). Une urgence trouvée en route : son propre message, avant (« Une urgence, un message, et pourquoi », `fiches/telegram.md`). Rien à faire : « Tout est à jour. »

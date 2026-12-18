@@ -695,6 +695,8 @@ export const COMMANDES_AJOUTEES = [
   "/appel = Suis mon appel en direct et souffle-moi des aides (ex. /appel Nova ; /appel test pour vérifier le son)",
   "/raccroche = L'appel est fini : arrête d'écouter et fais le compte rendu",
   "/tri = Le grand tri : quels messages me servent, lesquels couper",
+  // Demande de Marc du 18 décembre 2026 : le tour complet, quand il veut.
+  "/tour = Le tour complet : messages sans réponse, mails pas partis ou sans réponse, tâches faites à cocher",
 ];
 /**
  * Commandes dont le texte de base a changé (« /whatsapp » prépare les réponses, demande de Marc du
