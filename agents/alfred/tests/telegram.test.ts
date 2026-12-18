@@ -1266,3 +1266,12 @@ describe("le bouton « Confirmer l'envoi » (18 décembre 2026)", () => {
     expect(extraireLiens("Confirmer l'envoi Nova : https://app.ttpcreators.pro/?open=view&view=agent").liens[0].text).toBe("Confirmer l'envoi Nova");
   });
 });
+
+describe("le tour de minuit (demande de Marc, 18 décembre 2026)", () => {
+  it("son premier message sonne, les suivants non, et rien n'est gardé pour le soir", () => {
+    expect(doitSonner({ texte: "5 mails à confirmer", nom: "01-minuit.txt", mode: "le tour de minuit", premier: true })).toBe(true);
+    expect(doitSonner({ texte: "Texte", nom: "02-whatsapp.txt", mode: "le tour de minuit", premier: false })).toBe(false);
+    expect(doitSonner({ texte: "5 mails", nom: "01-minuit.txt", mode: "le tour de minuit", premier: true, sonner: { points: false } })).toBe(false);
+    expect(gardePourLeSoir("01-minuit.txt", "POUR INFO : rien", { mode: "le tour de minuit", soirAVenir: true })).toBe(false);
+  });
+});
