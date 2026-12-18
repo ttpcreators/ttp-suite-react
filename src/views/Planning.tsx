@@ -117,11 +117,10 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
 
   useEffect(() => {
     let alive = true;
-    supabase
-      .from("events")
-      .select("id,day,date,time,title,type,who,description")
-      .or("deleted.is.null,deleted.eq.false")
-      .order("sort_order")
+    // idea_id (SQL 2026-12-18) : relu sans lui tant que le SQL n'est pas lancé.
+    const lire = (cols: string) => supabase.from("events").select(cols).or("deleted.is.null,deleted.eq.false").order("sort_order");
+    lire("id,day,date,time,title,type,who,description,idea_id")
+      .then((r) => (r.error && /idea_id/i.test(r.error.message) ? lire("id,day,date,time,title,type,who,description") : r))
       .then(({ data, error }) => {
         if (!alive) return;
         // Rafraîchissement raté : on garde les événements déjà affichés (l'erreur
@@ -131,7 +130,7 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
           return;
         }
         setError(false);
-        const list = ((data as Record<string, unknown>[]) ?? []).map((r) => ({
+        const list = ((data as unknown as Record<string, unknown>[]) ?? []).map((r) => ({
           id: String(r.id),
           date: ((r.date as string) && (r.date as string).trim()) ? (r.date as string) : todayISO(),
           time: (r.time as string) ?? "—",
@@ -139,6 +138,7 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
           type: (r.type as string) ?? guessEventKind(r.title as string),
           who: (r.who as string | null) ?? null,
           description: (r.description as string | null) ?? null,
+          ideaId: (r.idea_id as string | null) ?? null,
         })) as Ev[];
         setCache("events", list);
         setRows(list);

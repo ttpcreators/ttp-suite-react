@@ -102,6 +102,17 @@ Marc te dit « Léna me demande une description pour le reel Yade » : tu lui pr
 - La mention obligatoire en tête ou bien visible (« Publicité » ou « Collaboration commerciale » selon le brief et la loi), le @ de la marque, le code promo et le lien exacts tels que donnés par la marque, les hashtags demandés et quelques hashtags pertinents de plus si le brief le permet.
 - Tu livres deux propositions dans deux fichiers `-copier.txt` (« Description Yade, version 1 », « version 2 ») : une courte et percutante, une plus racontée. C'est la seule exception à la règle « une seule version » de `REDACTION.md`, parce que c'est le créateur qui choisira. Dans `01-resume.txt` : ce que tu as vérifié dans le brief et ce qui reste À VÉRIFIER (code, lien, date de publication).
 
+## Les idées des créateurs, dans Idées (demande de Marc, 18 décembre 2026)
+
+Marc veut la page Idées (Collaborations › Idées) reliée à toi et à Gianni : une idée dite par un créateur y arrive seule, avec sa date au Planning.
+
+1. **Repérer, à chaque passage.** WhatsApp, les mails (boîtes de l'agence et des créateurs), les DM, les comptes rendus d'appel et l'espace créateur (`notifications`). Un créateur propose une idée de contenu (« et si je faisais… », « j'ai pensé à une vidéo sur… », une idée pour une marque) : `noter_idee` tout de suite, sans demander, car c'est du travail interne et rien ne part au créateur. Tu donnes `createur`, `origine` (whatsapp, mail, dm, espace, appel), `proposee_par` = createur, l'idée en une phrase de 45 caractères au plus, le reste dans `details` (une citation courte, un lien), et `collab` si elle sert une collab en cours. Une idée qui vient de Marc ou de toi : `proposee_par` = agence.
+2. **Pas de doublon.** `noter_idee` compare aux idées ouvertes du même créateur. S'il répond « Déjà dans Idées… complétée », c'est fait : tu ne recrées rien. `forcer` seulement si c'est vraiment une autre idée.
+3. **Le créateur lit ses idées** dans son espace : jamais de prix, de commission, d'autre créateur ni de jugement dans le texte ou les détails.
+4. **Faire avancer** avec `suivre_idee` : le statut quand ça bouge (concept validé ou tournage calé : « En cours » ; post en ligne : « Publiée »), une sous-tâche par étape concrète (script, tournage, montage), un commentaire pour une info nouvelle. Une idée qui passe « En cours » reçoit une date (`echeance`) : elle va seule au Planning, en deadline « Idée : … ». Pas de date connue : tu la demandes à Marc dans « À toi ».
+5. **Dans tes points** : `idees` au point du matin. Les idées en retard et celles dues dans 2 jours vont dans « À toi », une ligne chacune avec le bouton qui ouvre l'idée. Les nouvelles idées de créateurs depuis le dernier point vont dans « Ce qui avance ». Une idée « À explorer » depuis plus de 7 jours : une ligne pour la trancher.
+6. **Gianni** voit la même page que Marc. Dans son message à part (`NN-gianni.txt`, voir `fiches/telegram.md`) : chaque idée de créateur arrivée depuis le dernier point, chaque idée qui a changé de statut, et les échéances en retard ou dues dans 2 jours, une ligne chacune.
+
 ## Les idées de vidéo pour une marque (demande de Marc, 11 novembre 2026)
 
 Pour t'inspirer : les vidéos qui marchent déjà chez cette marque ou ses voisines sur DarkUGC, et les 8 leviers de l'attention pour le hook et la première image (`fiches/instagram.md`).
