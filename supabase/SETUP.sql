@@ -2440,12 +2440,18 @@ create policy briefs_creator_update on public.briefs for update to authenticated
 
 -- 6) MEDIA KIT PUBLIC : les tarifs ne sont JAMAIS lisibles par l'API publique, case
 --    « Prix masqués » cochée ou non (décision de Marc, sql/2026-12-05-mediakit-sans-tarifs).
+--    `aliasMail` = l'alias principal du créateur, seulement en @ttpcreators.pro, écrit en
+--    bas de chaque page du kit (sql/2026-12-18-mediakit-adresse-createur). Jamais `aliases`.
 create or replace view public.public_mediakit
 with (security_invoker = false) as
-  select name, handle, niche, platform, photo_url, sort_order,
-         mediakit - 'rates' - 'ratesNote' - 'ratesNoteEn' - 'hideRates' as mediakit
-  from public.creators
-  where coalesce(status, 'actif') <> 'inactif';
+  select c.name, c.handle, c.niche, c.platform, c.photo_url, c.sort_order,
+         (c.mediakit - 'rates' - 'ratesNote' - 'ratesNoteEn' - 'hideRates' - 'aliasMail')
+           || case when btrim(coalesce(s.alias, '')) ~* '^[^@[:space:]"<>]+@ttpcreators\.pro$'
+                   then jsonb_build_object('aliasMail', lower(btrim(s.alias)))
+                   else '{}'::jsonb end as mediakit
+  from public.creators c
+  left join public.creator_mail_settings s on s.creator = c.name
+  where coalesce(c.status, 'actif') <> 'inactif';
 grant select on public.public_mediakit to anon, authenticated;
 -- Vues publiques du site en LECTURE SEULE (2026-10-15) : elles tournent avec les droits du
 -- propriétaire, donc sans ce retrait la clé publique pourrait modifier ou supprimer des
