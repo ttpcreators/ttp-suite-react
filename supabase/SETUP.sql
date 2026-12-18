@@ -2442,13 +2442,42 @@ create policy briefs_creator_update on public.briefs for update to authenticated
 --    « Prix masqués » cochée ou non (décision de Marc, sql/2026-12-05-mediakit-sans-tarifs).
 --    `aliasMail` = l'alias principal du créateur, seulement en @ttpcreators.pro, écrit en
 --    bas de chaque page du kit (sql/2026-12-18-mediakit-adresse-createur). Jamais `aliases`.
+--    `apercus` = aperçu public des comptes Instagram et TikTok (pseudo, abonnés, 6 derniers
+--    posts : image du bucket `avatars`, lien), jamais de chiffre privé
+--    (sql/2026-12-18-mediakit-apercus-comptes).
 create or replace view public.public_mediakit
 with (security_invoker = false) as
   select c.name, c.handle, c.niche, c.platform, c.photo_url, c.sort_order,
-         (c.mediakit - 'rates' - 'ratesNote' - 'ratesNoteEn' - 'hideRates' - 'aliasMail')
+         (c.mediakit - 'rates' - 'ratesNote' - 'ratesNoteEn' - 'hideRates' - 'aliasMail' - 'apercus')
            || case when btrim(coalesce(s.alias, '')) ~* '^[^@[:space:]"<>]+@ttpcreators\.pro$'
                    then jsonb_build_object('aliasMail', lower(btrim(s.alias)))
-                   else '{}'::jsonb end as mediakit
+                   else '{}'::jsonb end
+           || jsonb_build_object('apercus', jsonb_strip_nulls(jsonb_build_object(
+                'instagram', case when coalesce(c.ig->>'username', '') ~ '^[A-Za-z0-9._]{1,30}$' then jsonb_build_object(
+                    'username', c.ig->>'username',
+                    'followers', case when jsonb_typeof(c.ig->'followers') = 'number' then c.ig->'followers' end,
+                    'posts', case when jsonb_typeof(c.ig->'posts') = 'number' then c.ig->'posts' end,
+                    'items', (select coalesce(jsonb_agg(x.j order by x.n), '[]'::jsonb) from (
+                        select e.n, jsonb_build_object('img', e.p->>'thumb', 'url', e.p->>'url', 'type', e.p->>'type') as j
+                          from jsonb_array_elements(case when jsonb_typeof(c.ig->'feed') = 'array' then c.ig->'feed' else '[]'::jsonb end)
+                               with ordinality as e(p, n)
+                         where coalesce(e.p->>'thumb', '') ~ '^feed/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+\.jpg$'
+                           and coalesce(e.p->>'url', '') ~ '^https://(www\.)?instagram\.com/'
+                         order by e.n limit 6) x)) end,
+                'tiktok', case when coalesce(c.tt->>'username', '') ~ '^[A-Za-z0-9._]{1,30}$' then jsonb_build_object(
+                    'username', c.tt->>'username',
+                    'followers', case when jsonb_typeof(c.tt->'followers') = 'number' then c.tt->'followers' end,
+                    'likes', case when jsonb_typeof(c.tt->'likes') = 'number' then c.tt->'likes' end,
+                    'avatar', case when coalesce(c.tt->>'avatarThumb', '') ~ '^tt/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+\.jpg$' then c.tt->>'avatarThumb' end,
+                    'items', (select coalesce(jsonb_agg(x.j order by x.n), '[]'::jsonb) from (
+                        select e.n, jsonb_build_object('img', e.v->>'thumb', 'url', e.v->>'url',
+                                 'views', case when jsonb_typeof(e.v->'views') = 'number' then e.v->'views' end) as j
+                          from jsonb_array_elements(case when jsonb_typeof(c.tt->'recent') = 'array' then c.tt->'recent' else '[]'::jsonb end)
+                               with ordinality as e(v, n)
+                         where coalesce(e.v->>'thumb', '') ~ '^tt/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+\.jpg$'
+                           and coalesce(e.v->>'url', '') ~ '^https://(www\.)?tiktok\.com/'
+                         order by e.n limit 6) x)) end
+              ))) as mediakit
   from public.creators c
   left join public.creator_mail_settings s on s.creator = c.name
   where coalesce(c.status, 'actif') <> 'inactif';
