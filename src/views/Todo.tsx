@@ -25,6 +25,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { CreatorMultiPicker, CreatorStack } from "@/components/ui/creator-multi-picker";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useCreators } from "@/lib/useCreators";
+import { proposerPrevenir } from "@/lib/prevenirCreateurEvent";
 import { notifyCreator, notifyCreatorsChange } from "@/lib/push";
 import type { ActivityWhat } from "@/lib/activityEvents";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
@@ -559,6 +560,8 @@ export function Todo() {
     if (saved) {
       setRows((prev) => (prev ?? []).map((r) => (r.id === id ? { ...r, ...saved } : r)));
       notifyTaskDone(row, status);
+      // « Contacter Nova pour Léa » cochée : le petit message pour Léa, proposé tout de suite.
+      if (status === "Fait" && !row.done) proposerPrevenir(row, (creators ?? []).map((c) => c.name));
       // Tâche de relance d'une facture cochée : la relance est notée sur la facture.
       const ref = status === "Fait" && !row.done ? relanceRefOf(`${row.text} ${row.descr ?? ""}`) : null;
       if (ref) {

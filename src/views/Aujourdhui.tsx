@@ -15,6 +15,7 @@ import { useCreators } from "@/lib/useCreators";
 import { commissionMap } from "@/lib/commission";
 import { notifyCreator } from "@/lib/push";
 import { pushFinTache } from "@/lib/todoDemande";
+import { proposerPrevenir } from "@/lib/prevenirCreateurEvent";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { cachetAmount, collabIdMissing } from "@/lib/collabLinks";
 import { openLater } from "@/lib/openLater";
@@ -1031,6 +1032,8 @@ export function Aujourdhui() {
     }
     setTodos((prev) => (prev ?? []).map((x) => (x.id === t.id ? { ...x, ...saved } : x)));
     toast("Tâche terminée ✓");
+    // « Contacter Nova pour Léa » : le petit message pour Léa, proposé tout de suite.
+    proposerPrevenir(t, (creators ?? []).map((c) => c.name));
   };
 
   // Dépôt d'un créateur : ouvrir le fichier le marque vu (repère « document » lu), comme dans

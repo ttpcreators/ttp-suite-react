@@ -363,6 +363,8 @@ Deno.serve(async (req: Request) => {
       "brand-paid": "La marque a payé",
       "task-closed": "Tâche terminée",
       "gift-update": "Du nouveau sur un cadeau",
+      // « Prévenir le créateur » après une tâche cochée (18/12) : le texte de l'agence, tel quel.
+      message: "Un mot de l'agence",
     };
     const KEY: Record<string, string> = {
       document: "c_document", brief: "c_brief", debrief: "c_debrief", event: "c_event",
@@ -370,6 +372,7 @@ Deno.serve(async (req: Request) => {
       invoice: "c_invoice", roadmap: "c_roadmap", mail: "c_mail",
       "task-update": "c_task_update", "idea-update": "c_idea_update", "brief-update": "c_brief_update",
       payout: "c_payout", "brand-paid": "c_brandpaid", "task-closed": "c_taskclosed", "gift-update": "c_gift_update",
+      message: "c_message",
     };
     // Créateur à l'espace en anglais : titres par défaut en anglais (un titre
     // personnalisé dans Paramètres reste tel quel).
@@ -392,6 +395,7 @@ Deno.serve(async (req: Request) => {
       "brand-paid": "The brand paid",
       "task-closed": "Task done",
       "gift-update": "Something new on a gift",
+      message: "A note from the agency",
     };
     const kind = String(body.kind ?? "");
     const lang = await creatorLang(sb, creator);

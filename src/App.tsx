@@ -17,6 +17,7 @@ import { Toaster, toast } from "@/components/ui/toast";
 import { ConfirmHost } from "@/components/ui/action-menu";
 import { UndoSendBar } from "@/components/ui/undo-send";
 import { FactureRelanceHost } from "@/components/facture-relance";
+import { PrevenirCreateurHost } from "@/components/prevenir-createur";
 import { Notifications } from "@/components/ui/notifications";
 import { useNotifications } from "@/lib/useNotifications";
 import { useNavBadges } from "@/lib/useNavBadges";
@@ -1722,6 +1723,8 @@ export default function App() {
       <UndoSendBar />
       {/* Relance d'une facture envoyée depuis l'app (Aujourd'hui, Relances, palette ⌘K). */}
       <FactureRelanceHost />
+      {/* « Contacter Nova pour Léa » cochée : le message pour Léa (To-do, Aujourd'hui). */}
+      <PrevenirCreateurHost />
       {/* Palette ⌘K : actions, pages, recherche et Alfred, depuis n'importe quelle page. */}
       <CommandPalette hidden={navHidden} restricted={hiddenIds} onSelect={select} onGoto={gotoSearch} onOpenCreator={openDetail} setQuery={setQuery} />
     </NavSubSetContext.Provider>
