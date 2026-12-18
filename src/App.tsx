@@ -1149,6 +1149,8 @@ export default function App() {
         if (l.view === "collabs" && l.item) requestIntent("collab:open", l.item);
         // Lien du contrôle sur une facture (brouillon échu) : la fiche de la facture.
         if (l.view === "facturation" && l.item) requestIntent("facture:open", l.item);
+        // Le bouton « Confirmer l'envoi » d'Alfred (18 décembre 2026) : la page Agents, sur cette proposition.
+        if (l.view === "agent" && l.item) requestIntent("proposition:open", l.item);
         // Une marque proposée par Alfred : « Trouver des contacts » s'ouvre sur elle.
         if (l.view === "contacts" && l.chercher) requestIntent("contacts:chercher", l.chercher);
         navigateCurrentTab(l.view as ViewId);

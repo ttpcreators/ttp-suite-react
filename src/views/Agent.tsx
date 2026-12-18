@@ -1,4 +1,5 @@
 import { useStickyState } from "@/lib/useStickyState";
+import { useIntent } from "@/lib/openIntent";
 import { supabase } from "@/lib/supabase";
 import { MorphingTabs } from "@/components/ui/morphing-tabs";
 import { Picker } from "@/components/ui/form";
@@ -293,6 +294,15 @@ export function AgentView() {
   const [agentFilter, setAgentFilter] = useState<string>("tous");
   // Carte « Tes envois à valider » (idée 18 du 13/12) : la file réduite à mes envois, et le lot en cours.
   const [mesSeuls, setMesSeuls] = useState(false);
+  // Lien « Confirmer l'envoi » d'Alfred : l'onglet À valider, toute la file, sur cette proposition.
+  const [cible, setCible] = useState<string | null>(null);
+  useIntent("proposition:open", (id) => {
+    if (!id) return;
+    setTab("valider");
+    setMesSeuls(false);
+    setAgentFilter("tous");
+    setCible(id);
+  });
   const [lotMes, setLotMes] = useState(false);
   const [editing, setEditing] = useState<AgentDraft | null>(null);
 
@@ -865,6 +875,7 @@ export function AgentView() {
           <Empty text={traiteesSemaine > 0 ? `Rien à valider. ${traiteesSemaine} action${traiteesSemaine > 1 ? "s" : ""} traitée${traiteesSemaine > 1 ? "s" : ""} ces 7 derniers jours.` : "Rien à valider pour le moment."} />
         ) : (
           <AValiderFile
+            cible={cible}
             items={shownQueue.map((a) => ({ ...a, connexion_agent: origineDe(a)?.agent === true }))}
             alfredId={alfred?.id ?? null}
             origine={(a) => {

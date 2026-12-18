@@ -27,6 +27,8 @@ type Props = {
   onEcarter: (a: FileItem) => Promise<boolean>;
   /** Fin d'une validation de sélection : combien sont passées. */
   onSelectionFaite: (ok: number, total: number) => void;
+  /** Proposition à viser d'office (lien « Confirmer l'envoi » d'Alfred). */
+  cible?: string | null;
 };
 
 const champ = (t: EventTarget | null) => {
@@ -42,7 +44,7 @@ const validerBtn = "flex h-11 items-center gap-1.5 rounded-full bg-primary px-4 
 // Case à cocher dans un <label> de 44 px sur téléphone (la case garde son dessin de 16 px).
 const caseLabel = "grid size-11 shrink-0 cursor-pointer place-items-center md:size-auto";
 
-export function AValiderFile({ items, alfredId, meta, agentBadge, origine, copied, onCopier, onValider, onEcarter, onSelectionFaite }: Props) {
+export function AValiderFile({ items, alfredId, meta, agentBadge, origine, copied, onCopier, onValider, onEcarter, onSelectionFaite, cible = null }: Props) {
   // Proposition courante retenue par son id : une nouvelle arrivée en tête ne change pas la cible.
   const [courantId, setCourantId] = useState<string | null>(null);
   const dernierePos = useRef(0);
@@ -62,6 +64,14 @@ export function AValiderFile({ items, alfredId, meta, agentBadge, origine, copie
   const selection = items.filter((a) => coches.has(a.id));
   // « Valider (n) » : jamais les messages à copier (ils restent dans la file, un par un).
   const enLot = validablesEnLot(selection, alfredId);
+
+  // Le lien d'Alfred vise une proposition : elle devient la courante, au milieu de l'écran.
+  const cibleTrouvee = !!cible && items.some((a) => a.id === cible);
+  useEffect(() => {
+    if (!cible || !cibleTrouvee) return;
+    setCourantId(cible);
+    requestAnimationFrame(() => cartes.current.get(cible)?.scrollIntoView?.({ block: "center", behavior: "smooth" }));
+  }, [cible, cibleTrouvee]);
 
   // La courante a quitté la file (validée, écartée) : la cible devient celle qui a pris sa place.
   useEffect(() => {

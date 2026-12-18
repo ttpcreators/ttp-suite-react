@@ -50,3 +50,9 @@ describe("lien vers « Trouver des contacts » (marque proposée par Alfred)", (
   });
 });
 
+
+describe("lien « Confirmer l'envoi » d'Alfred (18 décembre 2026)", () => {
+  it("ouvre la page Agents sur la proposition", () => {
+    expect(parseDeepLink("https://app.ttpcreators.pro/?open=view&view=agent&item=9fd97c19-6975-48bf-be33-c9068ad69e32")).toEqual({ open: "view", view: "agent", item: "9fd97c19-6975-48bf-be33-c9068ad69e32" });
+  });
+});
