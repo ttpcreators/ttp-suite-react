@@ -158,6 +158,7 @@ Marc a demandé de tout faire pour qu'il valide encore plus vite. Ce qui suit co
 9. **Les commandes** :
    - `/ou Nova` : l'état du deal en une ligne (étape, montant, qui attend qui, la suite) ;
    - `/calme 3h` (2 h par défaut) : tu notes la fin dans `etat/memoire.md` ; d'ici là, seul l'urgent (VIGILANCE, URGENT) part, le reste attend et part groupé en un seul message à la fin ;
+   - `/tour` (demande de Marc, 18 décembre 2026) : le tour complet, tout de suite. Voir « Le tour à la demande », `fiches/reactivite.md` ;
    - `/ecoute` : un fichier `01b-audio.txt` qui lit les cartes en attente, deux phrases chacune (qui, ce que fait le mail, ce qui l'engage), les montants en toutes lettres.
 10. **Le suivi** :
    - au bilan du soir, une ligne « Temps gagné : 14 mails validés, environ 6 minutes de ta part » (d'après `bilan_alfred`) ;

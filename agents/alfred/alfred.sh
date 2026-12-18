@@ -295,7 +295,7 @@ reglage() { grep -m1 "^$1=" config.env | cut -d= -f2- | tr -d "\"' " }
 # un « où j'en suis ? » (tour de toutes les boîtes) prend le modèle le plus fort : un bon commercial vaut quelques secondes de plus (ALFRED_MODELE_VENTE).
 # Resserré le 2026-11-17 (Alfred trop lent) : seulement une vraie négociation ou le tour complet.
 # « collab », « relance », « non », « € », « propose » seuls ne suffisent plus (le modèle rapide s'en charge).
-VENTE='nego|négo|prix|tarif|budget|devis|contrat|contre.?offre|refus|remise|réduc|j.en suis|répondre à qui|qu.est.ce qui m.attend'
+VENTE='^/tour|nego|négo|prix|tarif|budget|devis|contrat|contre.?offre|refus|remise|réduc|j.en suis|répondre à qui|qu.est.ce qui m.attend'
 if [[ "$mode" == "la réponse à Marc" ]] && grep -qiE "$VENTE" "$RECU" 2>/dev/null; then
   modele=$(reglage ALFRED_MODELE_VENTE)
   modele=${modele:-opus}
