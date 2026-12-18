@@ -178,6 +178,8 @@ export function clavier(premiere, actions = []) {
 const PUCE = /^\s*[-•]\s+/;
 /** Ce qui prolonge la ligne du dessus : la suite, une citation, une précision en italique, une phrase qui continue. */
 const PROLONGE = /^(→|«|\(|\*[^*]|Ensuite\b|Contre :|[a-zà-ÿ])/;
+/** Une question posée à Marc : seule sur sa ligne, finit par « ? », pas une citation ni un lien, 160 caractères au plus. */
+const QUESTION = /^(?!\s*[«>"(]|.*https?:\/\/)(?=.{4,160}$)(?!.*» *\?$).*\?\s*$/;
 const TITRE_SEUL = /^\*\*[^*]+\*\*\s*:?\s*$/;
 /** « Nova : … », « Nova × Léa : … » : l'affaire en tête de ligne, 34 caractères au plus, jamais une heure ni un lien. */
 const AFFAIRE = /^((?:[-•]\s+)?)([A-ZÀ-Ý0-9@][^:*«»\n.!?]{1,33}) : (?=\S)/;
@@ -200,6 +202,13 @@ export function aerer(texte) {
     if (DETAIL.test(brut)) replie = true;
     if (replie || /^>/.test(brut)) {
       out.push(brut);
+      continue;
+    }
+    // Une question à Marc, seule sur sa ligne (demande de Marc, 18 décembre 2026) : en gras, il la voit d'un coup d'œil.
+    if (QUESTION.test(brut)) {
+      const [, puce, corps] = /^(\s*(?:[-•]\s+)?)(.*)$/.exec(brut);
+      if (out.at(-1)?.trim()) out.push("");
+      out.push(`${puce ? "• " : ""}**${corps.replace(/\*\*/g, "").trim()}**`);
       continue;
     }
     const l = brut.replace(/^Ensuite : /, "→ Ensuite : ").replace(AFFAIRE, (_, p, nom) => (RUBRIQUE.test(nom) ? `${p}${nom} : ` : `${p}**${nom}** : `)).replace(PUCE, "• ");
