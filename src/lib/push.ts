@@ -43,7 +43,7 @@ export function notifyAgency(
  *  « gift-update », le serveur compose alors le texte dans la langue du créateur ; `text`
  *  (en français) ne sert que si `objet` manque. Jamais de montant dans une notification. */
 export function notifyCreator(
-  kind: "task" | "task-done" | "document" | "brief" | "debrief" | "event" | "mediakit" | "gift" | "idea" | "invoice" | "roadmap" | "mail" | "task-update" | "idea-update" | "brief-update" | "payout" | "brand-paid" | "task-closed" | "gift-update",
+  kind: "message" | "task" | "task-done" | "document" | "brief" | "debrief" | "event" | "mediakit" | "gift" | "idea" | "invoice" | "roadmap" | "mail" | "task-update" | "idea-update" | "brief-update" | "payout" | "brand-paid" | "task-closed" | "gift-update",
   creator: string,
   text: string,
   item?: string,
