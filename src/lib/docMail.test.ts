@@ -65,3 +65,11 @@ describe("isPdfAttachment", () => {
     expect(isPdfAttachment({ mimeType: "" })).toBe(false);
   });
 });
+
+describe("mail d'un avoir", () => {
+  it("cite la facture annulée", () => {
+    const m = docMailText({ kind: "avoir", ref: "AV-2026-001", factureRef: "2026-010", issuerName: "Agence Essai", amount: "1 200,00 €", date: "16/12/2026" });
+    expect(m.subject).toBe("Avoir AV-2026-001 · Agence Essai");
+    expect(m.body).toContain("annule la facture 2026-010");
+  });
+});

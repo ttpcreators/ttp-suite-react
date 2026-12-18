@@ -34,7 +34,7 @@ const agent = (table: string, o: Options = {}): TableSauvee => ({ schema: "agent
 export const TABLES_SAUVEES: readonly TableSauvee[] = [
   // Le travail de l'agence
   pub("contacts"), pub("creators"), pub("collabs"), pub("collab_steps"), pub("collab_posts"), pub("collab_mails"), pub("briefs"),
-  pub("invoices"), pub("todos"), pub("todo_routines"), pub("events"), pub("gifting"), pub("documents"),
+  pub("invoices"), pub("avoirs"), pub("todos"), pub("todo_routines"), pub("events"), pub("gifting"), pub("documents"),
   pub("ideas"), pub("prospects"), pub("creator_pool"), pub("athlete_pool"), pub("creator_roadmap", { cle: ["creator"] }),
   pub("creator_lists"), pub("creator_base_meta", { cle: ["username"] }), pub("agency_mediakit"), pub("messages"),
   pub("notes", { cle: ["path"] }), pub("profiles", { cle: ["user_id"] }),

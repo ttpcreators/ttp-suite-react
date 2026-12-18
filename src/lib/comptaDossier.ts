@@ -2,6 +2,7 @@ import type { Feuille } from "../../supabase/functions/_shared/xlsx.ts";
 import { ACTIVITIES } from "./comptaRates";
 import { periodName, socialRate, type ComptaDetail, type ComptaInvoice, type ComptaSettings, type InvoiceLine } from "./compta";
 import { anneeEnClair, createursDeLAnnee, facturesEmises, livreDesRecettes, pointsAVerifier, seuilsDeLAnnee, tvaAVerifier, versementsDeLAnnee, type Emetteur, type Montants, type Versements } from "./comptaAnnee";
+import type { Avoir } from "./avoir";
 import { cents } from "./invoice";
 
 /**
@@ -28,6 +29,7 @@ export function feuillesDossier(x: {
   payouts: Versements;
   tvaReglees: ReadonlySet<string>;
   emetteur: Emetteur;
+  avoirs?: readonly Pick<Avoir, "invoice_id" | "ref" | "invoice_ref" | "date_emission" | "motif" | "ht" | "tva" | "ttc">[] | null;
 }): Feuille[] {
   const { annee, settings: s, lines, invoices, details, payouts } = x;
   const a = anneeEnClair(lines, payouts, annee);
@@ -35,7 +37,8 @@ export function feuillesDossier(x: {
   const recettes = livreDesRecettes(lines, invoices, details, annee);
   const parLigne = new Map(lines.map((l) => [l.id, l]));
   const tva = tvaAVerifier(lines, invoices, details, x.tvaReglees);
-  const points = pointsAVerifier({ annee, invoices, details, lines, payouts, emetteur: x.emetteur });
+  const points = pointsAVerifier({ annee, invoices, details, lines, payouts, emetteur: x.emetteur, avoirs: x.avoirs });
+  const avoirs = (x.avoirs ?? []).filter((v) => v.date_emission.startsWith(`${annee}-`)).sort((p, q) => p.ref.localeCompare(q.ref));
   const euros = (titre: string) => ({ titre, type: "euros" as const, largeur: 16 });
   const total = (k: "ht" | "tva" | "encaisse" | "ca") => cents(recettes.reduce((t, r) => t + r[k], 0));
 
@@ -54,7 +57,7 @@ export function feuillesDossier(x: {
         ["Part des créateurs", "Ce que l'agence doit aux créateurs sur ces encaissements."],
         ["Part de l'agence", "Encaissé, moins la TVA, moins la part des créateurs."],
         ["Chiffre d'affaires", "Tout le HT d'une facture au nom de l'agence ; la seule commission si elle est au nom du créateur."],
-        ["Pas dans ce dossier", "Dépenses et justificatifs, mode de règlement, relevé bancaire, avoirs."],
+        ["Pas dans ce dossier", `Dépenses et justificatifs, relevé bancaire.${x.avoirs ? "" : " Les avoirs n'ont pas pu être lus."}`],
         ["Nature du document", "Export de gestion, préparé pour vérification. Ce n'est pas une déclaration."],
       ],
     },
@@ -71,9 +74,9 @@ export function feuillesDossier(x: {
       nom: "Livre des recettes",
       colonnes: [
         { titre: "Date", type: "date", largeur: 12 }, { titre: "Facture", largeur: 14 }, { titre: "Client", largeur: 28 }, { titre: "Nature", largeur: 24 },
-        { titre: "Créateur", largeur: 22 }, euros("HT"), euros("TVA"), euros("Encaissé"), euros("Chiffre d'affaires"), { titre: "Mode de règlement (à compléter)", largeur: 30 },
+        { titre: "Créateur", largeur: 22 }, euros("HT"), euros("TVA"), euros("Encaissé"), euros("Chiffre d'affaires"), { titre: "Mode de règlement (vide : à compléter)", largeur: 36 },
       ],
-      lignes: [...recettes.map((r) => [r.jour, r.numero, r.client, r.nature, r.createur, r.ht, r.tva, r.encaisse, r.ca, ""]), ["Total", "", "", "", "", total("ht"), total("tva"), total("encaisse"), total("ca"), ""]],
+      lignes: [...recettes.map((r) => [r.jour, r.numero, r.client, r.nature, r.createur, r.ht, r.tva, r.encaisse, r.ca, r.reglement]), ["Total", "", "", "", "", total("ht"), total("tva"), total("encaisse"), total("ca"), ""]],
     },
     {
       nom: "Factures émises",
@@ -86,6 +89,11 @@ export function feuillesDossier(x: {
         const l = parLigne.get(f.iv.id);
         return [f.numero, f.emise, f.client, f.siret, f.adresse, f.iv.creator ?? "", l?.ht, l?.tva, l?.ttc, STATUT[String(f.iv.status)] ?? String(f.iv.status ?? ""), l?.paid && f.iv.paid_at ? l.day : "", l ? (l.kind === "commission" || l.mode === "agence" ? "Agence" : "Créateur") : ""];
       }),
+    },
+    {
+      nom: "Avoirs",
+      colonnes: [{ titre: "Numéro", largeur: 14 }, { titre: "Émis le", type: "date", largeur: 12 }, { titre: "Facture annulée", largeur: 16 }, euros("HT"), euros("TVA"), euros("TTC"), { titre: "Motif", largeur: 40 }],
+      lignes: avoirs.map((v) => [v.ref, v.date_emission, v.invoice_ref, v.ht, v.tva, v.ttc, v.motif]),
     },
     {
       nom: "Versements créateurs",
