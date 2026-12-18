@@ -3,7 +3,9 @@
 // 17 novembre 2026). L'iMac n'a pas les clés de la base : il passe par ici, avec son secret.
 // ----------------------------------------------------------------------------
 // POST, Authorization: Bearer ALFRED_PONT_SECRET, corps JSON :
-//   { action: "pouls", commandes?: { texte, maj_le }, whatsapp?: { faits, suivis } }
+//   { action: "pouls", commandes?: { texte, maj_le }, whatsapp?: { faits, suivis }, whatsapp_attente?: [{ nom, depuis }] }
+//       (whatsapp_attente, 18 décembre 2026 : les discussions où la balle est chez Marc, rangées dans
+//        le blob, clé whatsappAttente, pour « Qui attend une réponse » de l'accueil)
 //       → { evenements, demandes, reglages, commandes, etait_hors_ligne, skills?, skills_version, whatsapp? }
 //       (whatsapp, idée 9 du 13 décembre 2026 : les textes WhatsApp reliés à une proposition d'Alfred.
 //        faits : [{ ref, statut }] ce que Marc en a fait sur Telegram, appliqué à la file de l'app ;
@@ -43,7 +45,7 @@
 // ============================================================================
 
 import { getServiceClient, timingSafeEqualStr } from "../_shared/google.ts";
-import { LIEN_JOURS, STATUTS_OUVERTS, TYPES_A_COPIER, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lireSuiviWhatsApp, propositionDeRef, rappelsPropres, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
+import { CLE_WHATSAPP_ATTENTE, LIEN_JOURS, STATUTS_OUVERTS, attenteWhatsApp, TYPES_A_COPIER, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lireSuiviWhatsApp, propositionDeRef, rappelsPropres, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
 import { ligneJournal } from "../_shared/mcpJournal.ts";
 import { attachmentFromThread } from "../ttp-mcp/gmail.ts";
 import { nomPropre, tailleBase64, typeAccepte, typeDuNom } from "../_shared/piecesJointes.ts";
@@ -286,6 +288,14 @@ Deno.serve(async (req: Request) => {
       }
       whatsapp = { faits_ok: faitsOk, etats: Object.fromEntries(wa.suivis.map((ref) => [ref, propositionDeRef(rows, ref)?.statut ?? "absente"])) };
     }
+  }
+
+  // « Qui attend une réponse » (18/12) : la liste WhatsApp de l'iMac va dans le blob agence (l'iMac
+  // ne l'envoie que quand elle change, ou une fois par heure). Une écriture ratée ne bloque rien.
+  const attente = attenteWhatsApp(body.whatsapp_attente, maintenant);
+  if (attente) {
+    const { error: eAtt } = await getServiceClient().rpc("app_state_set", { p_key: CLE_WHATSAPP_ATTENTE, p_value: attente });
+    if (eAtt) erreurs.push(`whatsappAttente : ${eAtt.message}`);
   }
 
   // Les skills privées (hooks-viraux, structure-script, conseil) : seulement si elles ont changé.
