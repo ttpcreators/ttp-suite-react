@@ -3,6 +3,7 @@ import { ChevronLeft, FileDown, X } from "@/components/icons";
 import { LigneAccueil, ListeAccueil, PhraseAccueil } from "@/components/creator-accueil";
 import { LigneCollabAction } from "@/components/collab-action";
 import { Overlay } from "@/components/mobile/ios-sheet";
+import { FilDossier } from "@/components/fil-dossier";
 import { toast } from "@/components/ui/toast";
 import { useAppState, type AppState } from "@/lib/appState";
 import { briefForCollab } from "@/lib/briefConcept";
@@ -219,6 +220,7 @@ export function FicheMarque({ brand, data, contacts, prospects, onRetour, onCont
               )}
             </div>
           </div>
+          <FilDossier marque={brand} />
         </>
       )}
       {contrat && (

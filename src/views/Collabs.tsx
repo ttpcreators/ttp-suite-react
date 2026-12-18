@@ -63,6 +63,7 @@ import { CollabCreatorPanel } from "@/components/collab-creator";
 import { CollabContenus } from "@/components/collab-contenus";
 import { noterContenusTransmis } from "@/lib/contenusRecusDb";
 import type { DocDepot } from "@/lib/contenusRecus";
+import { FilDossier } from "@/components/fil-dossier";
 import { CachetField } from "@/components/cachet-field";
 import { CollabConformite } from "@/components/collab-conformite";
 import { prochaineAction, QUI_LABEL } from "@/lib/collabQui";
@@ -1285,6 +1286,8 @@ export function Collabs() {
         <CollabExcluPanel creator={row.creator} brand={row.brand} />
         {/* Alfred sur ce dossier : sa demande et l'historique complet (demande de Marc, 17/11/2026). */}
         <AlfredSurCollab collab={{ id: row.id, brand: row.brand, creator: row.creator }} />
+        {/* Le fil du dossier : mails, WhatsApp, appels, tâches, contenus, étapes et Alfred (nouveauté 3). */}
+        {row.brand && <FilDossier marque={row.brand} collabId={row.id} />}
       </div>
     );
   };
