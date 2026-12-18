@@ -70,6 +70,34 @@ describe("actionCollab", () => {
     for (const step of [7, 8, 9]) expect(x(step, brouillon, false)?.geste).toBeUndefined();
     for (const step of [7, 8, 9]) expect(x(step, brouillon)?.geste).not.toBe("verser");
   });
+  it("créateur encaisse, avec sa facture à la marque", () => {
+    const fc = { ref: "TTP-LIN-2026-001", echeance: "2099-01-10", envoyee_at: "2026-01-01", payee_le: null };
+    const x = (step: number, factureCreateur: FaitsCollab["factureCreateur"], facture: FaitsCollab["facture"] = iv({ status: "brouillon" })) => a(step, { payeeAuCreateur: true, facture, factureCreateur });
+    expect(x(7, null, null)).toMatchObject({ titre: "Prépare les deux factures", geste: "creer-facture" });
+    // Il fait sa facture lui-même : la commission suffit.
+    expect(x(7, null)?.geste).toBe("passer");
+    expect(x(7, { ...fc, envoyee_at: null })?.geste).toBe("ouvrir-facture-createur");
+    expect(x(7, fc)?.geste).toBe("passer");
+    expect(x(8, fc)).toMatchObject({ chez: "marque" });
+    expect(x(8, { ...fc, echeance: "2020-01-10" })?.court).toBe("Relancer");
+    expect(x(8, { ...fc, payee_le: "2026-01-05" })?.geste).toBe("passer");
+    // Pas lue : l'ancien comportement.
+    expect(x(7, undefined, null)?.titre).toBe("Prépare ta commission");
+  });
+  it("un seul point après un mois abrégé", () => {
+    const fc = { ref: "TTP-LIN-2026-001", envoyee_at: "x", payee_le: null };
+    const an = new Date().getFullYear();
+    const phrases = [`${an}-12-31`, `${an}-01-01`, "2099-05-10"].flatMap((d) => [
+      a(8, { facture: iv({ status: "attente", date: d }) })?.detail,
+      a(8, { payeeAuCreateur: true, facture: iv({ status: "attente", date: d }) })?.detail,
+      a(8, { payeeAuCreateur: true, facture: iv({ status: "brouillon" }), factureCreateur: { ...fc, echeance: d } })?.detail,
+    ]);
+    for (const p of phrases) {
+      expect(p).toBeTruthy();
+      expect(p).not.toContain("..");
+    }
+    expect(phrases.some((p) => /mai 2099\./.test(p ?? ""))).toBe(true);
+  });
   it("bilan, puis plus rien", () => {
     expect(a(10)?.geste).toBe("bilan");
     expect(a(11)).toBeNull();

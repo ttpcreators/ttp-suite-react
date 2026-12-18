@@ -15,6 +15,7 @@ import { cashModeFor } from "@/lib/compta";
 import { buildRows, rowName } from "@/lib/contractRegistry";
 import { EMPTY, fmtDay, todayISO } from "@/lib/dates";
 import { dealKind } from "@/lib/dealKind";
+import { factureActive } from "@/lib/factureCreateur";
 import { ouvrirRelanceFacture } from "@/lib/factureRelance";
 import { ficheMarque, type Cible, type FicheCollab, type FicheContact, type FicheDevis, type LigneFiche } from "@/lib/ficheMarque";
 import { useMailsMarque } from "@/lib/ficheMarqueDb";
@@ -98,6 +99,7 @@ export function FicheMarque({ brand, data, contacts, prospects, onRetour, onCont
     fondateur,
     gifting: dealKind(c.cachet) === "gifting",
     payeeAuCreateur: cashModeFor(c.id, c.creator, st?.cash ?? {}, {}) === "createur",
+    factureCreateur: faits?.facturesCreateur ? factureActive(faits.facturesCreateur, c.id) : undefined,
   });
   const fiche = data && ficheMarque({
     brand,

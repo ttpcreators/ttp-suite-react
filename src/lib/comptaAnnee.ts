@@ -1,3 +1,4 @@
+import { nomAvecEI } from "./factureMentions";
 import { cents, eurRateOf } from "./invoice";
 import type { ComptaDetail, ComptaInvoice, InvoiceLine } from "./compta";
 import { MICRO_CEILING, VAT_FRANCHISE } from "./comptaRates";
@@ -97,7 +98,7 @@ export function anneeEnClair(lines: readonly InvoiceLine[], payouts: Versements,
 }
 
 // ── Livre des recettes ──────────────────────────────────────────────────────────
-export type Recette = { id: string; jour: string; numero: string; client: string; createur: string; nature: string; ht: number; tva: number; encaisse: number; ca: number };
+export type Recette = { id: string; jour: string; numero: string; client: string; createur: string; nature: string; reglement: string; ht: number; tva: number; encaisse: number; ca: number };
 
 /** Chaque encaissement de l'année, dans l'ordre des dates (livre des recettes). */
 export function livreDesRecettes(lines: readonly InvoiceLine[], invoices: readonly ComptaInvoice[], details: Record<string, ComptaDetail | undefined>, annee: string): Recette[] {
@@ -108,7 +109,7 @@ export function livreDesRecettes(lines: readonly InvoiceLine[], invoices: readon
       const iv = parId.get(l.id);
       return {
         id: l.id, jour: l.day as string, numero: String(iv?.ref ?? ""), client: clientDe(iv, details[l.id]), createur: l.creator ?? "",
-        nature: l.kind === "commission" ? "Commission d'agence" : "Prestation d'influence", ht: l.ht, tva: l.tva, encaisse: l.cashIn, ca: l.agencyCA,
+        nature: l.kind === "commission" ? "Commission d'agence" : "Prestation d'influence", reglement: champ(details[l.id], "reglement"), ht: l.ht, tva: l.tva, encaisse: l.cashIn, ca: l.agencyCA,
       };
     })
     .sort((a, b) => a.jour.localeCompare(b.jour) || a.numero.localeCompare(b.numero, "fr", { numeric: true }));
@@ -174,6 +175,8 @@ export function pointsAVerifier(x: {
   lines: readonly InvoiceLine[];
   payouts: Versements;
   emetteur: Emetteur;
+  /** Factures annulées par un avoir ; absent : avoirs pas lus, rien n'est signalé. */
+  avoirs?: readonly { invoice_id: string }[] | null;
 }): Point[] {
   const out: Point[] = [];
   const ajoute = (cle: string, titre: string, detail: string, items: string[]) => {
@@ -203,6 +206,10 @@ export function pointsAVerifier(x: {
   const sansJour = new Set(x.lines.filter((l) => l.cashIn > 0 && !l.day).map((l) => l.id));
   // Sans aucune date, une facture n'est dans aucune année : signalée dans toutes.
   ajoute("sans-jour", "Payées sans aucune date", "Absentes des totaux par mois.", x.invoices.filter((iv) => sansJour.has(iv.id)).map(nom));
+  if (x.avoirs) {
+    const avec = new Set(x.avoirs.map((a) => a.invoice_id));
+    ajoute("avoir", "Annulées sans avoir", "Si la facture a été envoyée, un avoir doit l'annuler (Facturation, « Créer l'avoir »).", emises.filter((iv) => iv.status === "annulee" && String(iv.ref ?? "").trim() && !avec.has(iv.id)).map(nom));
+  }
   const client = (cle: string) => actives.filter((iv) => x.details[iv.id]?.kind !== "commission" && !champ(x.details[iv.id], cle)).map(nom);
   ajoute("adresse", "Adresse du client absente", "Mention obligatoire sur une facture.", client("clientAddress"));
   ajoute("siret", "SIRET du client absent", "Son SIREN devient obligatoire avec la facture électronique.", client("clientSiret"));
@@ -213,7 +220,7 @@ export function pointsAVerifier(x: {
   const manque = [
     !String(e.siret ?? "").trim() && "SIRET",
     !String(e.address ?? "").trim() && "Adresse",
-    !/\bEI\b|entrepreneur individuel/i.test(`${e.name ?? ""} ${e.legalForm ?? ""}`) && "Mention « EI »",
+    !/\bEI\b|entrepreneur individuel/i.test(`${nomAvecEI(e.name, e.legalForm)} ${e.legalForm ?? ""}`) && "Mention « EI »",
   ].filter((v): v is string => !!v);
   ajoute("emetteur", "Tes mentions d'émetteur", "À compléter dans Facturation, « Émetteur ».", manque);
   return out;

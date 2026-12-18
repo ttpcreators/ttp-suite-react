@@ -107,6 +107,7 @@ const Corbeille = lazy(lazyImport(() => import("@/views/Corbeille").then((m) => 
 const Activite = lazy(lazyImport(() => import("@/views/Activite").then((m) => ({ default: m.Activite }))));
 const Reversements = lazy(lazyImport(() => import("@/views/Reversements").then((m) => ({ default: m.Reversements }))));
 const Compta = lazy(lazyImport(() => import("@/views/Compta").then((m) => ({ default: m.Compta }))));
+const FacturesCreateurs = lazy(lazyImport(() => import("@/views/FacturesCreateurs").then((m) => ({ default: m.FacturesCreateurs }))));
 const Relances = lazy(lazyImport(() => import("@/views/Relances").then((m) => ({ default: m.Relances }))));
 const Echeances = lazy(lazyImport(() => import("@/views/Echeances").then((m) => ({ default: m.Echeances }))));
 const Exclusivites = lazy(lazyImport(() => import("@/views/Exclusivites").then((m) => ({ default: m.Exclusivites }))));
@@ -119,7 +120,7 @@ const Pricing = lazy(lazyImport(() => import("@/views/Pricing").then((m) => ({ d
 
 // Pages regroupées en onglets (refonte du menu) : l'onglet suit la sous-page de la sidebar.
 const FacturationPage = () => (
-  <MergedPage label="Sous-pages Facturation" orderKey="facturation" tabs={[{ value: "factures", label: "Factures", View: Facturation }, { value: "devis", label: "Devis", View: Devis }, { value: "relances", label: "Relances", View: Relances }]} />
+  <MergedPage label="Sous-pages Facturation" orderKey="facturation" tabs={[{ value: "factures", label: "Factures", View: Facturation }, { value: "createurs", label: "Créateurs", View: FacturesCreateurs }, { value: "devis", label: "Devis", View: Devis }, { value: "relances", label: "Relances", View: Relances }]} />
 );
 const StatsPage = () => (
   <MergedPage label="Sous-pages Stats" orderKey="stats" tabs={[{ value: "chiffres", label: "Chiffres", View: Stats }, { value: "objectifs", label: "Objectifs", View: Objectifs }]} />

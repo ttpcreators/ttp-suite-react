@@ -86,8 +86,8 @@ aux marques » de la page Compta.
 - Seuils : d'après les encaissements et les seuils 2026, sans prorata la première année.
 - « À compléter » constate (numéros manquants, dates, adresse et SIRET des clients, mentions de
   l'émetteur) et ne corrige rien.
-- « Télécharger » : classeur Excel (`comptaDossier.ts`, `comptaDossierFichier.ts`), 7 onglets. Le mode
-  de règlement, exigé au livre des recettes d'un commerçant, reste à compléter à la main.
+- « Télécharger » : classeur Excel (`comptaDossier.ts`, `comptaDossierFichier.ts`), 8 onglets. Le mode
+  de règlement vient de la facture ; vide sur les anciennes, il reste à compléter à la main.
 
 ## Déclarations (« À déclarer », depuis le 30 novembre 2026)
 
@@ -119,3 +119,21 @@ aux marques » de la page Compta.
 **Limite** : la date de paiement (`paid_at`) est le jour où la facture est passée « Payée » dans l'app,
 pas forcément celui du virement. Sans elle (anciennes factures), une facture compte à sa date
 d'émission, sinon à son échéance.
+
+## Mentions des factures
+
+Depuis le lot 2 (16 décembre 2026), `src/lib/factureMentions.ts` écrit et contrôle les mentions :
+
+- « EI » suit le nom d'une micro-entreprise qui ne l'écrit nulle part
+  ([service-public.gouv.fr, F31808](https://entreprendre.service-public.gouv.fr/vosdroits/F31808)).
+- SIREN du client (les 9 premiers chiffres du SIRET) et « Prestation de services » : demandés aux
+  micro-entreprises au 1er septembre 2027, écrits dès maintenant.
+- « Il manque : … » prévient avant d'émettre, sans bloquer.
+- Mode de règlement : choisi sur la facture (virement par défaut), repris dans le livre des recettes.
+  Vide sur les anciennes factures : l'app ne devine pas.
+
+**Avoir** : il cite le numéro et la date de la facture annulée
+(BOI-TVA-DECLA-30-20-20-20, V). Table `avoirs`,
+suite à part « AV-AAAA-NNN », créé par la fonction `facture_avoir` qui annule aussi la facture.
+Les avoirs sont dans le dossier Excel. Aucune source officielle trouvée n'impose ni n'interdit une
+suite à part : à confirmer avec un comptable.

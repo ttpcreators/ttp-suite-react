@@ -8,6 +8,8 @@ import { autoTaskFor } from "./collabLinks";
 import type { BriefFaits, FactureFaits } from "./collabAction";
 import type { NsDoc } from "./creatorNextStep";
 import type { RelanceInvoice } from "./relance";
+import type { FactureCreateur } from "./factureCreateur";
+import { lireFacturesCreateur } from "./factureCreateurDb";
 
 /*
  * Ce que la page Collabs lit pour choisir l'action de chaque collab (règles pures :
@@ -17,7 +19,7 @@ import type { RelanceInvoice } from "./relance";
 export type BriefCollab = BriefFaits & { brand: string | null; creator: string | null; collab_id?: string | null; created_at?: string | null; deliverables: string | null; due: string | null; resume?: Record<string, unknown> | null; concept_link?: string | null };
 export type DepotCollab = NsDoc & { id: string; creator: string | null };
 export type FactureCollab = FactureFaits & RelanceInvoice & { collab_id: string | null };
-export type FaitsCollabs = { briefs?: BriefCollab[]; depots?: DepotCollab[]; factures?: FactureCollab[] };
+export type FaitsCollabs = { briefs?: BriefCollab[]; depots?: DepotCollab[]; factures?: FactureCollab[]; facturesCreateur?: FactureCreateur[] };
 
 /** null tant que la première lecture n'est pas finie. Factures : fondateurs seulement. */
 export function useFaitsCollabs(fondateur: boolean): FaitsCollabs | null {
@@ -32,12 +34,15 @@ export function useFaitsCollabs(fondateur: boolean): FaitsCollabs | null {
       fondateur
         ? fetchAllRows<FactureCollab>((a, b) => supabase.from("invoices").select("id, ref, party, amount, date, status, creator, collab_id, created_at").not("collab_id", "is", null).order("id").range(a, b))
         : null,
-    ]).then(([b, d, f]) => {
+      // Absentes avant leur SQL : `undefined`, la page garde l'ancien parcours.
+      fondateur ? lireFacturesCreateur() : null,
+    ]).then(([b, d, f, fc]) => {
       if (!alive) return;
       setFaits((prev) => ({
         briefs: b.error ? prev?.briefs : ((b.data as BriefCollab[] | null) ?? []),
         depots: d.error ? prev?.depots : ((d.data as DepotCollab[] | null) ?? []),
         factures: !f ? undefined : f.error ? prev?.factures : ((f.data as FactureCollab[] | null) ?? []),
+        facturesCreateur: !fc ? undefined : "data" in fc ? fc.data : "absent" in fc ? undefined : prev?.facturesCreateur,
       }));
     }, () => alive && setFaits((prev) => prev ?? {}));
     return () => {

@@ -44,7 +44,9 @@ export function brandNames(...names: (string | null | undefined)[]): string[] {
 export const likeExact = (s: string): string => s.trim().replace(/[\\%_]/g, (m) => `\\${m}`);
 
 export type DocMailInput = {
-  kind: "facture" | "devis";
+  kind: "facture" | "devis" | "avoir";
+  /** Avoir : numéro de la facture annulée. */
+  factureRef?: string;
   ref: string;
   issuerName: string;
   /** Montant déjà mis en forme comme dans le document (« 1 273,00 € », « 900,00 € HT »). */
@@ -74,6 +76,12 @@ export function docMailText(o: DocMailInput): { subject: string; body: string } 
       body: ["Bonjour,", "", ...corps, "", "Merci,", issuer].join("\n"),
     };
   }
+  if (o.kind === "avoir") {
+    return {
+      subject: `Avoir ${o.ref} · ${issuer}`,
+      body: ["Bonjour,", "", `Voici l'avoir ${o.ref} de ${o.amount}, qui annule la facture ${o.factureRef ?? ""}.`, "Vous n'avez rien à régler pour cette facture.", "", "Merci,", issuer].join("\n"),
+    };
+  }
   if (o.kind === "devis") {
     return {
       subject: `Devis ${o.ref} · ${issuer}`,
@@ -95,7 +103,7 @@ export function docMailText(o: DocMailInput): { subject: string; body: string } 
 }
 
 /** Clé du brouillon gardé sur l'appareil : un par facture ou par devis. */
-export const docMailKey = (kind: "facture" | "devis", id: string): string => `${kind}:${id}`;
+export const docMailKey = (kind: "facture" | "devis" | "avoir", id: string): string => `${kind}:${id}`;
 
 /** Clé complète du brouillon dans la fenêtre « Nouveau mail » (préfixe `contact:` des mails pré-remplis). */
 export const docDraftKey = (kind: "facture" | "devis", id: string): string => `contact:${docMailKey(kind, id)}`;

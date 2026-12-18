@@ -71,7 +71,7 @@ describe("l'année en clair", () => {
   it("classeur : mêmes totaux que l'écran, fichier lisible", async () => {
     const x = { annee: "2026", jour: "2026-12-16", settings: S, lines: L, invoices, details, payouts, tvaReglees: new Set<string>(), emetteur: { name: "Agence Test EI" } };
     const f = feuillesDossier(x);
-    expect(f.map((s) => s.nom)).toEqual(["Lisez-moi", "Année", "Livre des recettes", "Factures émises", "Versements créateurs", "Total par créateur", "À vérifier"]);
+    expect(f.map((s) => s.nom)).toEqual(["Lisez-moi", "Année", "Livre des recettes", "Factures émises", "Avoirs", "Versements créateurs", "Total par créateur", "À vérifier"]);
     expect(f[1].lignes.at(-1)?.slice(0, 2)).toEqual(["Total 2026", 1600]);
     expect(f[2].lignes.at(-1)?.[7]).toBe(1600);
     expect(f[3].lignes.find((l) => l[0] === "2026-005")?.slice(6, 10)).toEqual([undefined, undefined, undefined, "Annulée"]);
@@ -123,5 +123,12 @@ describe("à vérifier", () => {
   });
   it("dates lues en ISO ou en français", () => {
     expect([jourIso("2026-12-31T23:30:00Z"), jourIso("5/3/2026"), jourIso("bientôt"), jourIso(null)]).toEqual(["2026-12-31", "2026-03-05", null, null]);
+  });
+
+  it("annulées sans avoir : signalées seulement si les avoirs ont été lus", () => {
+    const invoices = [1, 2].map((n) => ({ id: `a${n}`, ref: `2026-00${n}`, amount: "100", status: "annulee", creator: null, date: "2026-02-01" }));
+    const base = { annee: "2026", invoices: invoices as never, details: {}, lines: [], payouts: {}, emetteur: { name: "Agence Essai", legalForm: "Micro-entreprise", address: "Lyon", siret: "12345678900014" } };
+    expect(pointsAVerifier({ ...base, avoirs: [{ invoice_id: "a1" }] }).find((p) => p.cle === "avoir")?.items).toEqual(["2026-002"]);
+    expect(pointsAVerifier(base).some((p) => p.cle === "avoir" || p.cle === "emetteur")).toBe(false);
   });
 });

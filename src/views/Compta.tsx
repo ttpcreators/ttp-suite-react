@@ -1,3 +1,4 @@
+import { loadAvoirs, type Avoir } from "@/lib/avoir";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, Settings2, X } from "@/components/icons";
 import { useAppState, mergeAppStateKey, formatEuro, type AppState } from "@/lib/appState";
@@ -46,6 +47,7 @@ export function Compta() {
   const live = useLiveKey();
   const creators = useCreators();
   const { data: app } = useAppState<AppState>();
+  const [avoirs, setAvoirs] = useState<Avoir[] | null>(null);
   const [invoices, setInvoices] = useState<ComptaInvoice[] | null>(() => getCache<ComptaInvoice[]>("comptaInvoices"));
   const [collabs, setCollabs] = useState<ComptaCollab[]>(() => getCache<ComptaCollab[]>("comptaCollabs") ?? []);
   const [error, setError] = useState(false);
@@ -65,6 +67,7 @@ export function Compta() {
 
   useEffect(() => {
     let alive = true;
+    void loadAvoirs().then((a) => { if (alive) setAvoirs(a); });
     void Promise.all([loadComptaInvoices(), loadComptaCollabs()]).then(([inv, rows]) => {
       if (!alive) return;
       if (inv) {
@@ -212,6 +215,7 @@ export function Compta() {
         <ComptaAnnee
           lines={lines}
           invoices={invoices ?? []}
+          avoirs={avoirs}
           details={details}
           payouts={(app?.creatorPayouts as Versements) ?? {}}
           settings={settings}
