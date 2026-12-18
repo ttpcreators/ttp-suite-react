@@ -1231,3 +1231,16 @@ describe("des messages aérés (demande de Marc, 17 décembre 2026)", () => {
     expect(ms[0].boutons).toBeUndefined();
   });
 });
+
+describe("les questions à Marc en gras (demande de Marc, 18 décembre 2026)", () => {
+  it("met en gras la question seule sur sa ligne, avec de l'air au dessus", () => {
+    expect(enHtml("Nova propose 600 € pour le Reel de Léa.\nJe leur dis oui ?")).toBe("Nova propose 600 € pour le Reel de Léa.\n\n<b>Je leur dis oui ?</b>");
+    expect(enHtml("- Nova : on relance ?")).toBe("• <b>Nova : on relance ?</b>");
+  });
+  it("laisse une citation, un lien ou une phrase sans question", () => {
+    expect(enHtml("« On peut monter à 600 € ? »")).not.toContain("<b>");
+    expect(enHtml("Julie demande : « vous êtes dispo jeudi ? »")).not.toContain("jeudi ? »</b>");
+    expect(enHtml("Le lien https://exemple.fr/?a=1 marche ?")).not.toContain("<b>");
+    expect(enHtml("Payée le 28/11.")).toBe("Payée le 28/11.");
+  });
+});
