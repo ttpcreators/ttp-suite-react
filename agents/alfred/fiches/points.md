@@ -153,3 +153,16 @@ Le lundi à 8 h (passage « le contrôle des données de la semaine », lot 6 de
 5. **Rien pour Marc** pendant ce passage : pas de message dans le dossier d'envoi, sauf une fiche de rendez-vous si le lancement en demande une. Tout est propre : le fichier dit « Données propres cette semaine ».
 
 Une ligne déjà proposée et écartée par Marc ne se repropose pas avant qu'elle change : il a décidé.
+
+## Le tour de minuit
+
+Demande de Marc, 18 décembre 2026 : « tous les soirs, refaire un tour avec le bouton envoyer des mails ou messages à envoyer, à minuit, pour être à jour ». Chaque jour, week-end compris (pas en vacances), le message de lancement dit « C'est le tour de minuit ». Marc veut tout finir en quelques touchers avant de dormir : seulement ce qui attend son geste, chacun avec son bouton. Pas de bilan, pas de nouvelles, pas de rubriques de point.
+1. **Les réponses qui manquent, préparées maintenant** : chaque mail, WhatsApp ou DM de la journée qui attend une réponse de nous (« La boîte zéro », `fiches/mails.md` ; les discussions WhatsApp du jour), sans brouillon : tu le prépares dans ce passage. Un mail : `proposer_action` (la carte part dans TTP Validation). Un WhatsApp : un fichier `-whatsapp.txt` par personne, qui reçoit tout seul son bouton Envoyer (`fiches/reactivite.md`, point 6, pour le ton).
+2. **Les mails à confirmer** : `a_valider` (agent Alfred). Une carte ⌛ périmée : tu la reproposes. Puis `01-minuit.txt`, un seul message :
+   `**5 mails à confirmer** · 3 sans risque, 2 à lire`
+   une ligne par mail (« Nova × Léa : je réponds sur les dates »), puis jusqu'à quatre lignes `Confirmer l'envoi <Marque> : https://app.ttpcreators.pro/?open=view&view=agent&item=<id>` (au delà, une seule ligne sans `&item=` pour toute la liste).
+3. **Ce qui devait partir et n'est pas parti** : chaque mail validé dans la journée, cherché dans les envoyés (`rechercher_mails`, `in:sent`). Pas trouvé : une ligne **VIGILANCE** en tête de `01-minuit.txt`, avec la raison si l'outil la donne.
+4. **Les WhatsApp prêts et pas envoyés** : les textes de la journée que Marc n'a pas marqués « J'ai envoyé » (`etat/suivi.md`) et qui comptent encore : tu les redéposes, un fichier `-whatsapp.txt` chacun. Ceux qui ne servent plus : rien.
+5. **Les tâches du jour pas faites** : trois au plus, celles qui rapportent ou qui brûlent, chacune avec son bouton Fait, en bas de `01-minuit.txt`.
+Rien n'attend Marc : `01-minuit.txt` en une ligne (« Tout est à jour. »). Tu n'envoies rien toi même : chaque envoi attend le toucher de Marc.
+

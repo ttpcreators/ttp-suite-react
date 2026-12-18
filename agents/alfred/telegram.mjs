@@ -628,7 +628,7 @@ export function doitSonner({ texte = "", nom = "", mode = "", premier = false, s
   // Réglages d'Alfred dans l'app (page Agents) : Marc peut couper la sonnerie de la liste ou des points.
   if (/-valider\.txt$/.test(nom)) return sonner.valider !== false;
   // Un message à part (panne d'outil, côté Gianni) ne prend jamais la sonnerie du début d'un point.
-  if (premier && !A_PART.test(nom) && /^le point du (matin|soir)$/.test(mode)) return sonner.points !== false;
+  if (premier && !A_PART.test(nom) && /^(le point du (matin|soir)|le tour de minuit)$/.test(mode)) return sonner.points !== false;
   return false;
 }
 
@@ -1787,7 +1787,7 @@ export function retenuEnSilence(name, contenu) {
  * écrit dans ce passage. Jamais dans un point, le bilan du soir ou une réponse à Marc, ni pour un
  * message qui porte une alerte. Sinon le message part tout de suite, en silence : rien ne se perd.
  */
-const JAMAIS_GARDE = ["la réponse à Marc", "le point du matin", "le point du soir", "le bilan du soir", "la préparation des rendez-vous"];
+const JAMAIS_GARDE = ["le tour de minuit", "la réponse à Marc", "le point du matin", "le point du soir", "le bilan du soir", "la préparation des rendez-vous"];
 export function gardePourLeSoir(name, contenu, { mode = "", soirAVenir = false, marcAEcrit = false } = {}) {
   if (!soirAVenir || marcAEcrit || JAMAIS_GARDE.includes(mode)) return false;
   if (!name.endsWith(".txt") || /-(whatsapp|copier|mail|carte|epingle|valider)\.txt$/.test(name)) return false;
