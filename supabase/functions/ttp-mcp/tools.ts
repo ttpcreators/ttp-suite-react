@@ -4801,11 +4801,38 @@ const bilans: Tool = {
     const st = await appState(sb);
     const q = str(a.marque, 80).toLowerCase();
     const list = (Array.isArray(st.debriefData) ? (st.debriefData as Json[]) : []).filter((d) => !q || String(d.brand ?? "").toLowerCase().includes(q));
-    const v = (x: unknown) => (x == null || String(x).trim() === "" ? "—" : String(x));
+    const v = (x: unknown) => (x == null || String(x).trim() === "" || String(x).trim() === "—" ? "" : String(x).trim());
+    const n = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x > 0 ? x : 0);
+    // Les chiffres sont dans les indicateurs (kpis) et les lignes du calculateur (calc.stats),
+    // tenus à jour par la page Debrief à partir des synchros et par noter_stats_bilan.
+    const ligne = (d: Json) => {
+      const kpis = (Array.isArray(d.kpis) ? d.kpis : []) as { l?: string; v?: string }[];
+      const stats = ((d.calc as Json | undefined)?.stats as Json[] | undefined) ?? [];
+      const vues = stats.reduce((a, s) => a + n(s.views), 0);
+      const inter = stats.reduce((a, s) => a + n(s.likes) + n(s.comments) + n(s.saves) + n(s.shares), 0);
+      const chiffres = [
+        stats.length ? `${stats.length} contenu${stats.length > 1 ? "s" : ""}` : "",
+        vues ? `${compactBilan(vues)} vues` : "",
+        inter ? `${compactBilan(inter)} interactions` : "",
+        ...kpis.filter((k) => k.l && v(k.v)).map((k) => `${k.l === "Reach" ? "couverture" : String(k.l).toLowerCase()} ${k.v}`),
+      ].filter(Boolean);
+      const manque = [
+        !stats.length ? "lien ou captures du post" : !vues && !stats.some((s) => n(s.reach)) ? "vues (captures à demander)" : "",
+        v(d.budget) ? "" : "budget HT",
+      ].filter(Boolean);
+      return [
+        `- ${v(d.brand) || "?"}${d.creator ? ` × ${titleCase(String(d.creator))}` : ""}${v(d.period) ? ` · ${v(d.period)}` : ""}`,
+        `budget ${v(d.budget) || "?"}${v(d.revenue) ? ` · ventes de la marque ${v(d.revenue)}${v(d.roi) ? ` (${d.roi} le budget)` : ""}` : ""}`,
+        chiffres.length ? chiffres.join(" · ") : "aucun chiffre",
+        d.liveAt ? `relevé le ${frDay(String(d.liveAt).slice(0, 10))}` : "",
+        manque.length ? `il manque : ${manque.join(", ")}` : "",
+        Array.isArray(d.highlights) && d.highlights.length ? (d.highlights as unknown[]).slice(0, 3).join(" ; ") : "",
+      ].filter(Boolean).join(" · ");
+    };
     return ok([
       `# Bilans · ${list.length}`,
-      ...list.map((d) => `- ${v(d.brand)}${d.creator ? ` × ${titleCase(String(d.creator))}` : ""} · ${v(d.period)} · budget ${v(d.budget)} · CA généré ${v(d.revenue)}${d.roi && d.roi !== "—" ? ` (${d.roi} le budget)` : ""} · couverture ${v(d.reach)} · engagement ${v(d.engagement)}${Array.isArray(d.highlights) && d.highlights.length ? ` · ${(d.highlights as unknown[]).slice(0, 3).join(" ; ")}` : ""}`),
-      list.length ? "" : "Aucun bilan enregistré.",
+      ...list.map(ligne),
+      list.length ? "Les chiffres des posts se mettent à jour tout seuls (synchros Instagram et TikTok) à l'ouverture de la page Debrief. Pour ce qui manque, lu sur des captures : noter_stats_bilan." : "Aucun bilan enregistré.",
     ].filter(Boolean).join("\n"));
   },
 };
