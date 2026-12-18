@@ -60,6 +60,9 @@ import { useBlockedCreators } from "@/lib/useExclusivites";
 import { CollabLinkedPanel, useCollabAutoTasks } from "@/components/collab-links";
 import { CollabExcluPanel } from "@/components/exclu-alert";
 import { CollabCreatorPanel } from "@/components/collab-creator";
+import { CollabContenus } from "@/components/collab-contenus";
+import { noterContenusTransmis } from "@/lib/contenusRecusDb";
+import type { DocDepot } from "@/lib/contenusRecus";
 import { CachetField } from "@/components/cachet-field";
 import { CollabConformite } from "@/components/collab-conformite";
 import { prochaineAction, QUI_LABEL } from "@/lib/collabQui";
@@ -642,7 +645,8 @@ export function Collabs() {
       payeeAuCreateur: cashModeFor(row.id, row.creator, cashModes ?? {}, {}) === "createur",
     });
   const [fenetre, setFenetre] = useState<{ genre: "brief" | "concept"; id: string; brief: BriefCollab } | { genre: "relance"; id: string; motif: RelanceMotif | "reponse" } | null>(null);
-  const [mail, setMail] = useState<{ id: string; prefill: MailPrefill } | null>(null);
+  // `contenus` : dépôts du mail « Envoyer à la marque » (Contenus reçus), notés transmis une fois le mail parti.
+  const [mail, setMail] = useState<{ id: string; prefill: MailPrefill; contenus?: string[] } | null>(null);
   const [mailCharge, setMailCharge] = useState(false);
   const [occupee, setOccupee] = useState<string | null>(null);
   const aller = (vue: string) => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: vue }));
@@ -668,16 +672,17 @@ export function Collabs() {
     setSteps((m) => ({ ...m, [row.id]: [...(m[row.id] ?? []), { collab_id: row.id, step: n, reached_at: new Date().toISOString() }] }));
   };
   // Contenu reçu : le mail pour la marque s'ouvre, à relire. La collab avance une fois le mail parti.
-  const preparerMailContenu = async (row: Row) => {
+  const preparerMailContenu = async (row: Row, depots?: DocDepot[]) => {
     setOccupee(row.id);
-    const r = await liensDuContenu(contenusDe(row)).catch(() => null);
+    const choisis = depots ?? contenusDe(row);
+    const r = await liensDuContenu(choisis).catch(() => null);
     setOccupee(null);
     if (!r) return toast("Contenu indisponible, réessaie");
     const contact = findBrandContact(brandContacts, row.brand);
     const to = emailValide(row.contact) ? String(row.contact).trim() : contact?.email?.trim() ?? "";
     if (r.parMail) toast("Contenu reçu par mail : joins-le avant d'envoyer");
     setMailCharge(true);
-    setMail({ id: row.id, prefill: { key: `collab-contenu:${row.id}`, to, ...mailContenu(row, r.liens, contact?.first_name) } });
+    setMail({ id: row.id, contenus: choisis.map((d) => d.id), prefill: { key: `collab-contenu:${row.id}`, to, ...mailContenu(row, r.liens, contact?.first_name) } });
   };
   const relancerPaiement = async (iv: FactureCollab) => {
     const st = await getAppState().catch(() => ({}) as AppState);
@@ -1258,6 +1263,13 @@ export function Collabs() {
         )}
 
         <CollabTakeCard collab={{ id: row.id, brand: row.brand, creator: row.creator, cachet: row.cachet }} />
+        {/* Contenus reçus : vidéos, stats et documents du créateur, transmis ou pas à la marque. */}
+        <CollabContenus
+          collab={{ id: row.id, brand: row.brand, creator: row.creator, step: row.step }}
+          etape5At={(steps[row.id] ?? []).find((s) => s.step === 5)?.reached_at ?? null}
+          occupe={occupee === row.id}
+          onEnvoyer={(docs) => void preparerMailContenu(row, docs)}
+        />
         {/* Côté créateur : brief lu, concept à valider (étape 3), posts et stats à 7 jours. */}
         <CollabCreatorPanel
           collab={{ id: row.id, brand: row.brand, creator: row.creator }}
@@ -1449,6 +1461,7 @@ export function Collabs() {
             onSent={mail ? () => {
               const row = (rows ?? []).find((r) => r.id === mail.id);
               if (row && row.step < 5) void setStep(row, 5, { faite: true });
+              if (mail.contenus?.length) void noterContenusTransmis(mail.contenus).then((ok) => ok || toast("Mail parti, mais « Transmis à la marque » n'est pas noté"));
             } : undefined}
           />
         </Suspense>
