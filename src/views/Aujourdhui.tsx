@@ -64,6 +64,8 @@ import { buildAnticipation, collapseItems, contractTypeLabel, declarationDetail,
 import { explainItem } from "@/lib/todayExplain";
 import { ControleSection } from "@/components/controle-section";
 import { CheminPaiement, PhraseDuJour } from "@/components/chemin-paiement";
+import { QuiAttend } from "@/components/qui-attend";
+import { EnvoisDuJour } from "@/components/envois-du-jour";
 import type { MailPrefill } from "@/components/mail-tools";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { IconTile } from "@/components/ui/icon-tile";
@@ -1264,6 +1266,9 @@ export function Aujourdhui() {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
           {/* Sections */}
+          {/* Nouveautés du 18/12 : qui attend une réponse, puis les envois du jour (fondateurs). */}
+          <QuiAttend voitAgent={canAgent} />
+          {canAgent && <EnvoisDuJour />}
           <div ref={listRef} tabIndex={-1} role="listbox" aria-label="Actions à traiter" className="outline-none">
             {sections.length === 0 ? (
               <div className="flex flex-col items-center gap-3 rounded-[20px] bg-surface px-6 py-12 text-center">
