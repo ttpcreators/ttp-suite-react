@@ -68,6 +68,7 @@ import { texteSur } from "../../supabase/functions/_shared/texteSur.ts";
 import { ORIGINES, origineLabel, origineTitre } from "../../supabase/functions/_shared/contactOrigine.ts";
 import { ecrireParLots } from "../../supabase/functions/_shared/ecritureLot.ts";
 import { retirerApostrophe, sansFormule } from "@/lib/fichierSur";
+import { QuiEstCe } from "@/components/qui-est-ce";
 
 type Row = {
   id: string;
@@ -1435,6 +1436,8 @@ export function Contacts() {
               )}
             </div>
           </div>
+
+          {marqueDe(row) && <QuiEstCe marque={marqueDe(row)} fond="bg-panel" />}
 
           {/* Toute l'histoire de la marque : collabs, devis, contrats, factures et mails sur une page */}
           {marqueDe(row) && (

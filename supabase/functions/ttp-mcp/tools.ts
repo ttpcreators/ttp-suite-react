@@ -117,6 +117,7 @@ import { devisARelancer } from "../_shared/devisRelances.ts";
 import { marquesDormantes } from "../_shared/marquesDormantes.ts";
 import { adressesDe as adressesDossier, domaineDe, texteDossier, vientDeNous } from "../_shared/dossier.ts";
 import { URL_RECHERCHE, requeteEntreprise, texteEntreprise } from "../_shared/ficheEntreprise.ts";
+import { CLE_QUI_EST_CE, cleMarque, partRegistre } from "../_shared/quiEstCe.ts";
 import { noterMessage, posterProposition } from "../_shared/validationBot.ts";
 import { repere, sansRisque } from "../_shared/carteMail.ts";
 import { normaliserArgs } from "../_shared/argsAlias.ts";
@@ -2129,6 +2130,53 @@ const ficheEntreprise: Tool = {
       ...lignes.map((x) => texteEntreprise(x, aujourdhui)),
       "Plusieurs résultats : vérifie le bon avec l'adresse ou le site de la marque avant de remplir un contrat ou une facture.",
     ].join("\n\n"));
+  },
+};
+
+// « Qui est-ce ? » (18 décembre 2026) : en haut de la fiche marque et des demandes entrantes.
+const noterQuiEstCe: Tool = {
+  name: "noter_qui_est_ce",
+  title: "Noter qui est une marque",
+  description:
+    "Remplit « Qui est-ce ? » en haut de la fiche d'une marque et de ses demandes entrantes dans l'app : ce que fait l'entreprise (une phrase simple, d'après son site : `lire_site_marque`), et, avec son SIREN (`fiche_entreprise`), sa taille, sa catégorie, son année de création et sa ville, lues ici dans le registre officiel. « Déjà travaillé avec TTP » se calcule dans l'app. À faire pour chaque nouvelle marque et chaque demande entrante, après tes recherches. Remplace la fiche précédente de la marque. Rien n'est envoyé.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      marque: { type: "string", description: "Le nom de la marque, comme dans l'app (fiche contact, collab)" },
+      activite: { type: "string", description: "Ce que fait l'entreprise en une phrase simple, 160 caractères au plus (« Torréfacteur de café vendu en ligne et en épiceries fines »)" },
+      siren: { type: "string", description: "SIREN (9 chiffres) d'après fiche_entreprise : taille, création et ville viennent du registre. Facultatif (marque étrangère)" },
+      site: { type: "string", description: "Adresse du site de la marque (facultatif)" },
+    },
+    required: ["marque", "activite"],
+    additionalProperties: false,
+  },
+  write: true,
+  run: async (sb, ctx, a) => {
+    const marque = str(a.marque, 80);
+    const cle = cleMarque(marque);
+    if (!cle) return fail("Donne le nom de la marque.");
+    const activite = str(a.activite, 160).replace(/\s+/g, " ").trim();
+    if (activite.length < 8) return fail("Décris l'activité en une phrase simple (8 caractères au moins).");
+    if (/[—–]/.test(activite)) return fail("Pas de tiret long dans le texte de l'app : utilise « : » ou « , ».");
+    const siren = str(a.siren, 20).replace(/\s/g, "");
+    if (siren && !/^\d{9}$/.test(siren)) return fail("Le SIREN fait 9 chiffres (voir fiche_entreprise).");
+    const site = /^https?:\/\/[^\s]+$/i.test(str(a.site, 200)) ? str(a.site, 200) : null;
+    let registre: ReturnType<typeof partRegistre> | null = null;
+    if (siren) {
+      try {
+        const res = await fetch(`${URL_RECHERCHE}?q=${siren}&per_page=1`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000) });
+        const d = res.ok ? ((await res.json().catch(() => null)) as { results?: Json[] } | null) : null;
+        const r = (d?.results ?? []).find((x) => String((x as Json).siren ?? "") === siren);
+        if (r) registre = partRegistre(r as Record<string, unknown>);
+      } catch {
+        /* registre en panne : l'activité est notée seule */
+      }
+    }
+    const fiche = { activite, ...(registre ?? {}), ...(site ? { site } : {}), maj: new Date().toISOString(), par: ctx.agent ? "Alfred" : "Claude" };
+    const { error } = await sb.rpc("app_state_merge", { p_key: CLE_QUI_EST_CE, p_set: { [cle]: fiche }, p_remove: [] });
+    if (error) return fail(`Fiche non enregistrée : ${error.message}`);
+    const details = registre ? [registre.taille, registre.categorie, registre.creee ? `créée en ${registre.creee}` : null, registre.ville, registre.fermee ? "FERMÉE au registre" : null].filter(Boolean).join(" · ") : siren ? "registre injoignable, activité seule" : "sans SIREN, activité seule";
+    return ok(`✓ « Qui est-ce ? » de ${marque} noté : ${activite}${details ? ` (${details})` : ""}.`);
   },
 };
 
@@ -5385,7 +5433,7 @@ const lireContrat: Tool = {
 };
 
 export const TOOLS: Tool[] = [
-  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, messagesCreateursDuJour, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, permisAlfred, prixConseilleTool, bilanAlfredTool, tauxReponseTool, casClientsTool, marquesAutourTool, previsionTool, marquesDormantesTool, ficheEntreprise, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, grillePrixTool, aValider, ecarterProposition,
+  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, messagesCreateursDuJour, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, permisAlfred, prixConseilleTool, bilanAlfredTool, tauxReponseTool, casClientsTool, marquesAutourTool, previsionTool, marquesDormantesTool, ficheEntreprise, noterQuiEstCe, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, grillePrixTool, aValider, ecarterProposition,
   creerTache, cocherTache, creerEvenement, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, lireBrouillon, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
   mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents, faitSeul,
   lireBrief, resumerBrief, remplirBrief, lireContrat,

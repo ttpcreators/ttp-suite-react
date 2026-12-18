@@ -26,6 +26,7 @@ import { relanceEmail, type Reminders } from "@/lib/relance";
 import { useRestrictedViews } from "@/lib/restrictedViews";
 import { useSearch } from "@/lib/search";
 import { titleCase } from "@/lib/utils";
+import { QuiEstCe } from "@/components/qui-est-ce";
 
 /*
  * La fiche marque (docs/PARCOURS.md, lot 5) : toute l'histoire d'une marque sur une page, ouverte
@@ -157,6 +158,7 @@ export function FicheMarque({ brand, data, contacts, prospects, onRetour, onCont
         <h2 className="mt-1 text-[22px] font-semibold tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]">{brand}</h2>
         <p className="mt-0.5 min-h-5 text-[13px] text-muted-foreground">{fiche?.resume}</p>
       </div>
+      <QuiEstCe marque={brand} />
       {!fiche ? (
         <p className="text-[14px] text-muted-foreground">Chargement…</p>
       ) : (
