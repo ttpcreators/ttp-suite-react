@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, lireMailLinkedin, trierLinkedin, alerteLinkedin, demandeLinkedin, enVacances, passerLinkedin, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, changerCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, gardePourLeSoir, marcAVraimentEcrit, soirEncoreAVenir, teteCarte, citeCarte, estGroupe, clavierPourChat, send, envoyerFichiers } from "../telegram.mjs";
+import { sujetAuto, debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, lireMailLinkedin, trierLinkedin, alerteLinkedin, demandeLinkedin, enVacances, passerLinkedin, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, changerCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, gardePourLeSoir, marcAVraimentEcrit, soirEncoreAVenir, teteCarte, citeCarte, estGroupe, clavierPourChat, send, envoyerFichiers } from "../telegram.mjs";
 
 describe("Alfred : messages Telegram", () => {
   it("échappe le MarkdownV2 hors et dans un bloc de code", () => {
@@ -1242,5 +1242,27 @@ describe("les questions à Marc en gras (demande de Marc, 18 décembre 2026)", (
     expect(enHtml("Julie demande : « vous êtes dispo jeudi ? »")).not.toContain("jeudi ? »</b>");
     expect(enHtml("Le lien https://exemple.fr/?a=1 marche ?")).not.toContain("<b>");
     expect(enHtml("Payée le 28/11.")).toBe("Payée le 28/11.");
+  });
+});
+
+describe("le fil du sujet sans ligne Sujet (demande de Marc, 18 décembre 2026)", () => {
+  it("prend l'affaire qui ouvre le message quand c'est la seule", () => {
+    expect(sujetAuto("01-resume.txt", "**Nova × Léa** · Reel de Noël : Julie valide le script.\nJe préviens Léa ?")).toBe("Nova × Léa");
+    expect(sujetAuto("02-resume.txt", "Nova : Julie valide le script.\nEnsuite : Léa tourne jeudi.")).toBe("Nova");
+  });
+  it("rien pour un point à plusieurs affaires, une rubrique ou un texte à envoyer", () => {
+    expect(sujetAuto("01-resume.txt", "Nova : script validé.\nSeoni : budget reporté.")).toBeNull();
+    expect(sujetAuto("01-resume.txt", "URGENT : la vidéo de Léa")).toBeNull();
+    expect(sujetAuto("02-whatsapp.txt", "Nova : script validé.")).toBeNull();
+    expect(sujetAuto("01-resume.txt", "Oui, payée le 28/11.")).toBeNull();
+  });
+});
+
+describe("le bouton « Confirmer l'envoi » (18 décembre 2026)", () => {
+  it("devient un bouton lien vers la page Agents sur la proposition", () => {
+    const { liens, texte } = extraireLiens("**Pas encore parti** : un toucher pour confirmer.\nConfirmer l'envoi : https://app.ttpcreators.pro/?open=view&view=agent&item=9fd97c19-6975-48bf-be33-c9068ad69e32");
+    expect(texte).toBe("**Pas encore parti** : un toucher pour confirmer.");
+    expect(liens).toEqual([{ text: "Confirmer l'envoi", url: "https://app.ttpcreators.pro/?open=view&view=agent&item=9fd97c19-6975-48bf-be33-c9068ad69e32" }]);
+    expect(extraireLiens("Confirmer l'envoi Nova : https://app.ttpcreators.pro/?open=view&view=agent").liens[0].text).toBe("Confirmer l'envoi Nova");
   });
 });

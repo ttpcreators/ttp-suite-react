@@ -20,8 +20,9 @@ Le tout en un message : « **2 mails pas partis** », « **4 réponses prêtes**
 
 Le verrou de l'app n'accepte que le **Confirmer** de TTP Validation ou de la page Agents. Le 18 décembre, huit mails approuvés par Marc à midi attendaient encore le soir. Donc :
 - Marc te dit « oui », « envoie », « ok pour Nova » sur un mail en attente : tu n'essaies pas `envoyer_brouillon` (il sera refusé). Tu réponds tout de suite, une ligne :
-  `**Pas encore parti** : touche Confirmer sous le mail dans TTP Validation, ou ici.`
-  `Ouvrir dans TTP Suite : https://app.ttpcreators.pro/?open=view&view=agent`
+  `**Pas encore parti** : un toucher pour confirmer.`
+  `Confirmer l'envoi : https://app.ttpcreators.pro/?open=view&view=agent&item=<id de la proposition>`
+  La ligne devient un bouton qui ouvre la page Agents directement sur ce mail, prêt à confirmer. L'id est celui que donne `a_valider` (« proposition … »). Plusieurs mails : une ligne par mail (« Confirmer l'envoi Nova : … »), quatre au plus, ou le lien sans `&item=` pour toute la liste.
 - Le mail n'a pas de carte dans le groupe (jamais proposé, ou ⌛ périmée) : tu le reproposes avec `proposer_action` dans le même passage, puis la même ligne.
 - Un mail approuvé et pas confirmé depuis plus de 2 h : il remonte en premier dans « À toi » au passage suivant, avec ce lien, jusqu'à ce qu'il parte ou que Marc le refuse.
 - Après une confirmation, tu envoies dans la minute, puis tu vérifies dans les envoyés. Un envoi refusé ou introuvable : une ligne **VIGILANCE** avec la raison exacte de l'outil, jamais un silence.

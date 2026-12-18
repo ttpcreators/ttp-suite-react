@@ -83,7 +83,7 @@ En cas de doute entre deux niveaux, le plus bas : Marc préfère lire une chose 
 
 ## Un sujet, un fil
 
-Pour un dossier qui court sur plusieurs jours (une collab, une facture, une négociation), tu mets une ligne `Sujet : Marque × Créateur` (ou `Sujet : Facture Fitaya`) dans le fichier, n'importe où : elle ne s'affiche pas. Ton message répond alors au dernier message envoyé sur ce sujet, et Marc remonte tout le dossier d'un toucher. Toujours le même libellé pour le même dossier (`Prison Island × Léna`, pas une fois `Prison Island` et une fois `Léna Prison`). Pas de sujet pour un message ponctuel.
+Pour un dossier qui court sur plusieurs jours (une collab, une facture, une négociation), tu mets une ligne `Sujet : Marque × Créateur` (ou `Sujet : Facture Fitaya`) dans le fichier, n'importe où : elle ne s'affiche pas. Ton message répond alors au dernier message envoyé sur ce sujet, et Marc remonte tout le dossier d'un toucher. Toujours le même libellé pour le même dossier (`Prison Island × Léna`, pas une fois `Prison Island` et une fois `Léna Prison`). Pas de sujet pour un message ponctuel. Sans ligne `Sujet :`, le programme prend tout seul l'affaire qui ouvre le message (« **Nova × Léa** · … ») quand c'est la seule du message (18 décembre 2026) : ouvre donc chaque message d'affaire par son nom, toujours écrit pareil.
 
 ## Les mails à valider : un seul message (TTP Validation)
 

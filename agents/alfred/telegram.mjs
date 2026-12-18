@@ -129,7 +129,8 @@ async function sendAudio(token, chatId, path, titre) {
 export const escapeHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** Un lien seul sur sa ligne (« Ouvrir dans Spark : https://… ») : devient un bouton. */
-const LIGNE_LIEN = /^\s*(Ouvrir dans [^:\n]{2,30}) : (https?:\/\/\S+)\s*$/;
+// « Confirmer l'envoi : <lien de l'app> » (18 décembre 2026) : la page Agents, sur ce mail, en un toucher.
+const LIGNE_LIEN = /^\s*(Ouvrir dans [^:\n]{2,30}|Confirmer l'envoi(?: [^:\n]{1,24})?) : (https?:\/\/\S+)\s*$/;
 /** Rubriques mises en gras toutes seules en début de ligne. */
 const RUBRIQUE = /^(VIGILANCE|URGENT|ARGENT|À VALIDER|DANS L'APP|À VÉRIFIER|COUP D'AVANCE|TECHNIQUE|CÔTÉ GIANNI|POUR INFO)\b/;
 /** « Détail : » seul sur sa ligne : la suite du message se replie. */
@@ -591,6 +592,22 @@ export function extraireSujet(texte) {
     })
     .join("\n");
   return { sujet, texte: reste };
+}
+
+/**
+ * Le sujet d'un message sans ligne « Sujet : » (demande de Marc, 18 décembre 2026 : « simple de
+ * retrouver le fil ») : l'affaire qui ouvre le message (« **Nova × Léa** · … », « Nova : … »), quand
+ * c'est la seule du message. Un point à plusieurs affaires, une rubrique ou un texte à envoyer : null.
+ */
+const AFFAIRE_TETE = /^(?:\S{1,3} )?(?:[-•]\s+)?\**([A-ZÀ-Ý0-9@][^:*«»\n.!?·]{1,40}?)\**\s*(?:·|:)\s/;
+export function sujetAuto(name, texte) {
+  if (!/\.txt$/.test(name) || /-(whatsapp|copier|mail|carte|epingle|valider|audio|technique)\.txt$/.test(name)) return null;
+  const lignes = String(texte ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+  const tete = AFFAIRE_TETE.exec(lignes[0] ?? "");
+  if (!tete || RUBRIQUE.test(tete[1]) || /^(Ensuite|Contexte|Détail|Bouton|Pour info|À toi|Demain)$/i.test(tete[1].trim())) return null;
+  const autres = new Set(lignes.slice(1).map((l) => AFFAIRE_TETE.exec(l)?.[1]?.trim()).filter((n) => n && !/^(Ensuite|Contexte|Bouton|Ouvrir dans|Confirmer)/i.test(n)));
+  autres.delete(tete[1].trim());
+  return autres.size ? null : tete[1].trim();
 }
 
 /** Clé d'un sujet : sans accents, casse ni ponctuation (« Prison Island » = « prison-island »). */
@@ -1937,7 +1954,7 @@ export async function envoyerFichiers({ token, chatId, here, dir, names, fil, su
         }
       }
       const { sujet, texte: brut } = name.endsWith(".txt") ? extraireSujet(readFileSync(chemin, "utf8")) : { sujet: null, texte: "" };
-      const cle = sujet ? cleSujet(sujet) : "";
+      const cle = cleSujet(sujet ?? sujetAuto(name, brut) ?? "");
       let garde = waActif ? aEnvoyerWhatsApp(name, brut) : null;
       // Ton trop familier (règle de Marc, 1er décembre 2026) ou tic d'écriture IA (10 décembre 2026) :
       // pas de bouton Envoyer, et Marc voit pourquoi.
