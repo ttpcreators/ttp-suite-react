@@ -1,0 +1,187 @@
+/**
+ * « Qui attend une réponse » : tableau en tête de l'accueil (nouveauté du 18 décembre 2026).
+ * Mails, DM Instagram et WhatsApp dont le dernier message vient de l'autre, avec un compteur
+ * (vert sous 2 h, orange sous 24 h, rouge au-delà). Un toucher ouvre le fil, où la réponse
+ * préparée par Alfred attend déjà (mail_reply_drafts pour un mail, page Agents sinon).
+ * Logique : src/lib/quiAttend.ts.
+ */
+import { useEffect, useMemo, useState } from "react";
+import { AtSign, ChevronRight, MessageCircle } from "@/components/icons";
+import { TtpMail } from "@/components/icons/ttp-icons";
+import { supabase } from "@/lib/supabase";
+import { useAppState, type AppState } from "@/lib/appState";
+import { useLiveKey } from "@/lib/useLive";
+import { getCache, setCache } from "@/lib/viewCache";
+import { requestIntent } from "@/lib/openIntent";
+import { useIgnoredSenders } from "@/lib/mailIgnored";
+import { TONE_SOFT } from "@/lib/statusTone";
+import { cn } from "@/lib/utils";
+import { isIgnoredSender } from "../../supabase/functions/_shared/mailIgnore.ts";
+import { dureeAttente, lireWhatsAppAttente, quiAttend, tonAttente, type Attente, type DmAttente, type MailAttente } from "@/lib/quiAttend";
+
+const go = (id: string) => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: id }));
+
+/** Lignes montrées avant « Voir les autres ». */
+const MONTRES = 5;
+
+type Lu = {
+  mails: MailAttente[];
+  marques: Record<string, string>;
+  pretes: string[];
+  dms: DmAttente[];
+  props: { type: string; cible: string | null }[];
+};
+
+function useQuiAttend(voitAgent: boolean): Lu | null {
+  const live = useLiveKey();
+  const [lu, setLu] = useState<Lu | null>(() => getCache<Lu>("aujourdhui:quiAttend"));
+  useEffect(() => {
+    let alive = true;
+    const depuis = new Date(Date.now() - 7 * 86400_000).toISOString();
+    const depuis24 = new Date(Date.now() - 86400_000).toISOString();
+    (async () => {
+      const [boite, dms, pretes, props] = await Promise.all([
+        supabase.functions
+          .invoke("gmail-history", { body: { inbox: true, box: "all" } })
+          .then((r) => ((r.data as { threads?: MailAttente[] } | null)?.threads ?? []))
+          .catch(() => [] as MailAttente[]),
+        supabase
+          .from("ig_threads")
+          .select("id, username, name, updated_at, last_from_me, hidden")
+          .eq("last_from_me", false)
+          .gte("updated_at", depuis)
+          .order("updated_at", { ascending: false })
+          .limit(50)
+          .then((r) => (r.data as DmAttente[] | null) ?? []),
+        supabase
+          .from("mail_reply_drafts")
+          .select("thread_id")
+          .is("used_at", null)
+          .gte("created_at", depuis24)
+          .then((r) => ((r.data as { thread_id: string }[] | null) ?? []).map((x) => x.thread_id)),
+        voitAgent
+          ? supabase
+              .schema("agent")
+              .from("actions")
+              .select("type, cible")
+              .eq("statut", "a_valider")
+              .in("type", ["instagram", "whatsapp"])
+              .limit(200)
+              .then((r) => (r.data as { type: string; cible: string | null }[] | null) ?? [])
+          : Promise.resolve([] as { type: string; cible: string | null }[]),
+      ]);
+      const adresses = [...new Set(boite.filter((t) => t.direction !== "out").map((t) => t.email.toLowerCase()).filter(Boolean))].slice(0, 120);
+      const marques: Record<string, string> = {};
+      if (adresses.length) {
+        const { data } = await supabase.from("contacts").select("email, brand").in("email", adresses);
+        for (const c of (data as { email: string | null; brand: string | null }[] | null) ?? []) {
+          if (c.email && c.brand) marques[c.email.toLowerCase()] = c.brand;
+        }
+      }
+      const next: Lu = { mails: boite, marques, pretes, dms, props };
+      if (!alive) return;
+      setLu(next);
+      setCache("aujourdhui:quiAttend", next);
+    })().catch(() => {
+      /* lecture impossible : le tableau garde la dernière copie */
+    });
+    return () => {
+      alive = false;
+    };
+  }, [live, voitAgent]);
+  return lu;
+}
+
+const ICONE = { mail: TtpMail, dm: AtSign, whatsapp: MessageCircle } as const;
+const CANAL = { mail: "Mail", dm: "Instagram", whatsapp: "WhatsApp" } as const;
+
+function ouvrir(a: Attente) {
+  const o = a.ouvrir;
+  if (!o) return;
+  if (o.genre === "mail") {
+    requestIntent("mail:open", JSON.stringify({ thread: o.thread, box: o.box }));
+    go("mails");
+  } else if (o.genre === "dm") {
+    requestIntent("dm:open", o.id);
+    go("messages");
+  } else go("agent");
+}
+
+export function QuiAttend({ voitAgent }: { voitAgent: boolean }) {
+  const lu = useQuiAttend(voitAgent);
+  const ignored = useIgnoredSenders();
+  const { data: wa } = useAppState((s: AppState) => lireWhatsAppAttente(s["whatsappAttente"]));
+  const [now, setNow] = useState(() => Date.now());
+  const [tout, setTout] = useState(false);
+  // Le compteur avance tout seul (une fois par minute).
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const liste = useMemo(() => {
+    if (!lu) return null;
+    return quiAttend({
+      now,
+      mails: lu.mails,
+      ignore: (e) => isIgnoredSender(e, ignored),
+      marqueDe: (e) => lu.marques[e] ?? null,
+      reponsesPretes: new Set(lu.pretes),
+      dms: lu.dms,
+      // Liste de l'iMac vieille de plus de 2 h (iMac éteint) : pas montrée, elle serait fausse.
+      whatsapp: wa?.maj && now - Date.parse(wa.maj) < 2 * 3600_000 ? wa.discussions : [],
+      propositions: lu.props,
+    });
+  }, [lu, ignored, wa, now]);
+
+  if (!liste || liste.length === 0) return null;
+  const montres = tout ? liste : liste.slice(0, MONTRES);
+  const reste = liste.length - montres.length;
+
+  return (
+    <section className="mb-6" aria-label="Qui attend une réponse">
+      <div className="flex items-baseline justify-between gap-3 px-1 pb-1.5">
+        <h2 className="text-[14px] font-semibold text-muted-foreground">Qui attend une réponse</h2>
+        <span className="shrink-0 text-[14px] tabular-nums text-muted-foreground">{liste.length}</span>
+      </div>
+      <div className="divide-y divide-border overflow-hidden rounded-[22px] bg-surface">
+        {montres.map((a) => {
+          const Icone = ICONE[a.canal];
+          const ton = tonAttente(a.depuis, now);
+          return (
+            <button
+              key={a.id}
+              type="button"
+              onClick={() => ouvrir(a)}
+              disabled={!a.ouvrir}
+              className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50 disabled:cursor-default disabled:hover:bg-transparent"
+            >
+              <Icone className="h-[18px] w-[18px] shrink-0 text-muted-foreground" aria-label={CANAL[a.canal]} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] font-medium text-foreground">
+                  {a.qui}
+                </span>
+                <span className="block truncate text-[13px] text-muted-foreground">
+                  {[CANAL[a.canal], a.sujet, a.prete ? "Réponse prête" : ""].filter(Boolean).slice(0, 3).join(" · ")}
+                </span>
+              </span>
+              <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-[13px] font-medium tabular-nums", TONE_SOFT[ton])}>{dureeAttente(a.depuis, now)}</span>
+              {a.ouvrir && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
+            </button>
+          );
+        })}
+      </div>
+      {liste.length > MONTRES && (
+        <button
+          type="button"
+          onClick={() => setTout((v) => !v)}
+          aria-expanded={tout}
+          className="mt-1 flex items-center gap-2 rounded-full px-3 py-1.5 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ChevronRight className={cn("h-4 w-4 transition-transform", tout ? "-rotate-90" : "rotate-90")} />
+          {tout ? "Réduire" : `Voir ${reste > 1 ? `les ${reste} autres` : "l'autre"}`}
+        </button>
+      )}
+    </section>
+  );
+}

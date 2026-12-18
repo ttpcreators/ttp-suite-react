@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alfredHorsLigne, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lireSuiviWhatsApp, OUTIL_SPARK, OUTIL_WHATSAPP, propositionDeRef, rappelsPropres, RAPPELS_MAX, reglagesPropres, REGLAGES_DE_BASE, typeLien, typePhoto } from "./alfredPont.ts";
+import { alfredHorsLigne, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lireSuiviWhatsApp, OUTIL_SPARK, OUTIL_WHATSAPP, propositionDeRef, rappelsPropres, RAPPELS_MAX, reglagesPropres, REGLAGES_DE_BASE, typeLien, typePhoto, attenteWhatsApp } from "./alfredPont.ts";
 
 describe("pont Alfred ↔ app", () => {
   it("complète et borne les réglages", () => {
@@ -126,5 +126,15 @@ describe("pont Alfred ↔ app : la file WhatsApp synchronisée (idée 9)", () =>
     expect(propositionDeRef(rows, "1a2b3c4d")?.id).toBe(rows[0].id);
     expect(propositionDeRef(rows, "5e6f7a8b")).toBeNull();
     expect(propositionDeRef(rows, "00000000")).toBeNull();
+  });
+});
+
+describe("attenteWhatsApp", () => {
+  it("garde le nom et l'heure, rien d'autre", () => {
+    const r = attenteWhatsApp([{ nom: " Léa  Martin ", depuis: "2026-12-18T10:00:00Z", texte: "secret", numero: "33600000000" }, { nom: "", depuis: "2026-12-18T10:00:00Z" }, { nom: "Sam", depuis: "pas une date" }], "2026-12-18T11:00:00.000Z");
+    expect(r).toEqual({ maj: "2026-12-18T11:00:00.000Z", discussions: [{ nom: "Léa Martin", depuis: "2026-12-18T10:00:00.000Z" }] });
+  });
+  it("null sans liste", () => {
+    expect(attenteWhatsApp(undefined, "x")).toBeNull();
   });
 });

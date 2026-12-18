@@ -57,7 +57,7 @@ pour toute l'équipe dans Paramètres → Apparence → « Couleurs des classeur
 
 | Fichier | Id de nav (sous-pages) | Page |
 |---|---|---|
-| `Aujourdhui.tsx` | `aujourdhui` | Accueil : une phrase, les marques à relancer, puis les actions du jour triées par urgence (argent en retard, agenda, tâches, mails, demain), puis « À anticiper ». |
+| `Aujourdhui.tsx` | `aujourdhui` | Accueil : une phrase, « Qui attend une réponse » (`components/qui-attend.tsx`, logique `lib/quiAttend.ts`), « Envois du jour » pour les fondateurs (`components/envois-du-jour.tsx`, `lib/envoisDuJour.ts`), les marques à relancer, puis les actions du jour triées par urgence (argent en retard, agenda, tâches, mails, demain), puis « À anticiper ». |
 | `Todo.tsx` | `todo` | Tâches de l'équipe : priorités, plusieurs créateurs par tâche, ajout rapide, routines hebdo, mode « À trier » (tâches en retard une par une : Fait, Reporter, Classer, et les relances sans réponse à classer d'un coup). |
 | `Mails.tsx` | `mails` | Client mail des deux boîtes (partnerships@ et talent@) : lecture, réponse, transfert, collab liée, « Rédiger avec Claude ». |
 | `Collabs.tsx` | `collabs` | Collaborations en 11 étapes, de la signature au bilan. |

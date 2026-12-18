@@ -224,3 +224,24 @@ export function propositionDeRef<T extends { id: string }>(rows: T[], ref: strin
   const trouvees = rows.filter((r) => String(r.id).startsWith(ref));
   return trouvees.length === 1 ? trouvees[0] : null;
 }
+
+/**
+ * « Qui attend une réponse » (accueil de l'app, 18 décembre 2026) : les discussions WhatsApp où la
+ * balle est chez Marc, envoyées par l'iMac au pouls (`whatsapp_attente`). Rangées dans le blob
+ * agence, clé `whatsappAttente` = { maj, discussions: [{ nom, depuis }] }. Nom de la discussion et
+ * heure seulement : jamais de texte ni de numéro. null si le corps n'en porte pas.
+ */
+export const CLE_WHATSAPP_ATTENTE = "whatsappAttente";
+
+export function attenteWhatsApp(v: unknown, maintenant: string): { maj: string; discussions: { nom: string; depuis: string }[] } | null {
+  if (!Array.isArray(v)) return null;
+  const discussions: { nom: string; depuis: string }[] = [];
+  for (const x of v.slice(0, 100)) {
+    const o = x && typeof x === "object" ? (x as Record<string, unknown>) : {};
+    const nom = couper(texteSur(String(o.nom ?? "")).replace(/\s+/g, " ").trim(), 80);
+    const t = Date.parse(String(o.depuis ?? ""));
+    if (!nom || !Number.isFinite(t)) continue;
+    discussions.push({ nom, depuis: new Date(t).toISOString() });
+  }
+  return { maj: maintenant, discussions };
+}

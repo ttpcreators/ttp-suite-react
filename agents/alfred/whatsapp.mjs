@@ -855,6 +855,24 @@ async function pont() {
   if (!repond || etat === "deconnecte") process.exitCode = 2;
 }
 
+/**
+ * « Qui attend une réponse » de l'accueil de l'app (nouveauté du 18 décembre 2026) : les
+ * discussions autorisées dont le dernier message n'est pas de Marc, depuis moins de `jours`.
+ * Seulement le nom de la discussion et l'heure du message : ni texte ni numéro ne quittent le Mac.
+ * Aucun vocal n'est transcrit ici (cache seulement). [] si la copie WhatsApp est absente.
+ */
+export function discussionsEnAttente({ jours = 7, maintenant = new Date() } = {}) {
+  const liste = listeAutorisee();
+  if (!liste.length || !existsSync(BASE)) return [];
+  return avecBase((q) =>
+    liste
+      .map((x) => ({ x, b: balleChezMarc(vocaux(messages(q, x.jid, null, 15), { reste: 0 }), maintenant, 0) }))
+      .filter((r) => r.b && r.b.heures <= jours * 24)
+      .slice(0, 100)
+      .map((r) => ({ nom: r.x.nom, depuis: appleVersDate(r.b.dernier.date).toISOString() })),
+  );
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [mode, ...args] = process.argv.slice(2);
   try {

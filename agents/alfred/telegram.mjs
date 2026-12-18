@@ -44,7 +44,7 @@ import { promisify } from "node:util";
 import { appelEnCours, boutonAppel, demandeAppel, demandeFiche, demandeRanger, finirAppel, messageAccord, viderAppel } from "./appel.mjs";
 import { pieceAutorisee } from "./spark.mjs";
 import { noterEnvoi, noterGeste } from "./tri.mjs";
-import { lirePontLog } from "./whatsapp.mjs";
+import { discussionsEnAttente, lirePontLog } from "./whatsapp.mjs";
 import { oublierRepriseSi, repriseDue } from "./passage.mjs";
 import { sansCuisine, sansRemplissage, separerNotes, tonAReprendre } from "./texte.mjs";
 
@@ -2411,6 +2411,12 @@ export function ecrireSkill(here, sk) {
   return true;
 }
 
+/** Dernière lecture des discussions WhatsApp en attente (pouls), et l'écart entre deux lectures. */
+let attenteWaLue = 0;
+let attenteWaEnvoyee = "";
+let attenteWaEnvoyeeLe = 0;
+const ATTENTE_WA_MS = 10 * 60_000;
+
 /** Le pouls : signe de vie, nouvelles de l'app, demandes, réglages et commandes. Renvoie { demandes, evenements }. */
 async function prendrePouls(env, token, chatId, here, fil) {
   const fichierCommandes = join(here, "etat/commandes.txt");
@@ -2426,7 +2432,25 @@ async function prendrePouls(env, token, chatId, here, fil) {
   }
   const parPont = (wa) => /^[a-z0-9]{6,12}$/.test(String(wa)) && existsSync(join(here, "etat/whatsapp-envoyes", `${wa}.txt`));
   const whatsapp = suivisWa.length ? suiviPourPouls(suivisWa, parPont) : undefined;
-  const r = await pont(env, { action: "pouls", commandes: local, skills_version: skillsVersion, ...(whatsapp ? { whatsapp } : {}) });
+  // « Qui attend une réponse » (accueil de l'app, 18/12) : les discussions où la balle est chez
+  // Marc, toutes les 10 minutes (copie de la base WhatsApp), nom et heure seulement.
+  // Envoyée seulement quand elle change, ou une fois par heure (l'app sait ainsi que l'iMac la tient à jour).
+  let whatsappAttente;
+  if (Date.now() - attenteWaLue > ATTENTE_WA_MS) {
+    attenteWaLue = Date.now();
+    try {
+      const liste = discussionsEnAttente({ jours: 7 });
+      const cle = JSON.stringify(liste);
+      if (cle !== attenteWaEnvoyee || Date.now() - attenteWaEnvoyeeLe > 3_600_000) {
+        whatsappAttente = liste;
+        attenteWaEnvoyee = cle;
+        attenteWaEnvoyeeLe = Date.now();
+      }
+    } catch (e) {
+      console.error(`${new Date().toISOString()} WhatsApp en attente : ${e.message}`);
+    }
+  }
+  const r = await pont(env, { action: "pouls", commandes: local, skills_version: skillsVersion, ...(whatsapp ? { whatsapp } : {}), ...(whatsappAttente ? { whatsapp_attente: whatsappAttente } : {}) });
   if (!r) return { demandes: [], evenements: [] };
   if (suivisWa.length && r.whatsapp) await appliquerSuiviWa(token, here, suivisWa, r.whatsapp).catch((e) => console.error(`${new Date().toISOString()} suivi WhatsApp : ${e.message}`));
   // Le serveur n'a pas pu lire une table (droits, panne) : noté, et Marc prévenu une fois par jour.
