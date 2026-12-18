@@ -51,7 +51,6 @@ Format (lu par le test, une ligne par nom) : `` | `nom` | table ou clé | catég
 | `contractConfigs` | clé | à décider | Réglages des modèles de contrats : pas encore d'outil (audit 3.1, contrats). |
 | `representationConfigs` | clé | à décider | Réglages des contrats de représentation : pas encore d'outil (audit 3.1, contrats). |
 | `sourcingRejects` | clé | à décider | Profils écartés du sourcing : pas encore d'outil (audit 3.1, prospection). |
-| `itemNotes` | clé | à décider | Anciennes notes des tâches et idées (remplacées par todos.progress) : pas encore d'outil (audit 3.1, notes). |
 | `notes` | clé | à décider | Notes de l'agence : pas encore d'outil (audit 3.1, notes). |
 | `brandSites` | clé | à décider | Sites des marques saisis dans Collabs : pas encore lus par un outil. |
 | `dmLabels` | clé | à décider | Dossiers des DM Instagram : lus seulement par reglages_app, fermé à Alfred. |

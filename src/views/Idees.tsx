@@ -30,6 +30,9 @@ import { getCache, setCache } from "@/lib/viewCache";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { CreatorPickerField } from "@/components/ui/creator-picker";
+import { fmtDay, todayISO } from "@/lib/dates";
+import { dateIdeeAuPlanning } from "@/lib/ideesPlanningDb";
+import { ORIGINE_LABEL, etatEcheance, lireOrigine } from "../../supabase/functions/_shared/idees.ts";
 
 type Row = {
   id: string;
@@ -39,7 +42,14 @@ type Row = {
   source: string | null;
   sort_order: number | null;
   subtasks?: Subtask[] | null;
+  /** SQL 2026-12-18 : d'où vient l'idée, sa date (AAAA-MM-JJ) et sa collab. */
+  origine?: string | null;
+  echeance?: string | null;
+  collab_id?: string | null;
 };
+
+const COLS = "id, text, creator, status, source, sort_order, subtasks, origine, echeance, collab_id";
+const COLS_AVANT = "id, text, creator, status, source, sort_order, subtasks";
 
 const STATUS_OPTS: StatusOption[] = [
   { value: "À explorer", label: "À explorer", dot: "bg-info" },
@@ -106,12 +116,19 @@ export function Idees() {
     return false;
   };
 
+  // Avant le SQL du 18/12 (origine, echeance, collab_id) : lecture sans ces colonnes, pas de date.
+  const [avecDates, setAvecDates] = useState(true);
   useEffect(() => {
     let active = true;
-    supabase
-      .from("ideas")
-      .select("id, text, creator, status, source, sort_order, subtasks")
-      .order("sort_order")
+    const lire = (cols: string) => supabase.from("ideas").select(cols).order("sort_order");
+    lire(COLS)
+      .then(async (r) => {
+        if (r.error && /origine|echeance|collab_id/i.test(r.error.message)) {
+          if (active) setAvecDates(false);
+          return lire(COLS_AVANT);
+        }
+        return r;
+      })
       .then(({ data, error }) => {
         if (!active) return;
         if (error) {
@@ -119,7 +136,7 @@ export function Idees() {
           setRows([]);
           return;
         }
-        const list = (data ?? []) as Row[];
+        const list = (data ?? []) as unknown as Row[];
         setCache("ideas", list);
         setRows(list);
       });
@@ -196,7 +213,30 @@ export function Idees() {
       setRows(prev);
       if (prev) setCache("ideas", prev);
       toast("Erreur, réessaie");
+      return;
     }
+    // En cours sans date : la date choisie ira au Planning (demande de Marc, 18/12/2026).
+    const r = (prev ?? []).find((x) => x.id === id);
+    if (status === "En cours" && avecDates && r && !r.echeance) toast("Choisis une date : elle ira au Planning");
+  };
+
+  // Date d'une idée : enregistrée sur l'idée, puis deadline « Idée : … » dans le Planning.
+  const updateEcheance = async (id: string, jour: string) => {
+    const prev = rows;
+    const cur = (prev ?? []).find((r) => r.id === id);
+    if (!cur) return;
+    const echeance = jour || null;
+    const next = (prev ?? []).map((r) => (r.id === id ? { ...r, echeance } : r));
+    setRows(next);
+    setCache("ideas", next);
+    if (!(await dbUpdate("ideas", id, { echeance }))) {
+      setRows(prev);
+      if (prev) setCache("ideas", prev);
+      toast("Erreur, réessaie");
+      return;
+    }
+    const planning = await dateIdeeAuPlanning(cur, echeance);
+    toast(!planning ? "Date enregistrée, Planning pas mis à jour" : echeance ? `Au Planning le ${fmtDay(echeance)} ✓` : "Date retirée du Planning ✓");
   };
 
   // Sous-tâches (checklist interne à l'idée) — persiste base + cache.
@@ -405,9 +445,31 @@ export function Idees() {
                       <div className="mt-0.5 text-xs text-muted-foreground">
                         {row.creator ? titleCase(row.creator) : "Idée générale"} ·{" "}
                         {row.source === "creator" ? "Proposée par le créateur" : "Ajoutée par l'agence"}
+                        {(() => {
+                          const o = lireOrigine(row.origine);
+                          return o && o !== "agence" ? ` · ${ORIGINE_LABEL[o]}` : "";
+                        })()}
                       </div>
                     </div>
                     <div className="flex items-center gap-2 sm:shrink-0">
+                      {avecDates && (row.echeance || row.status === "En cours") && (() => {
+                        const e = etatEcheance(row, todayISO());
+                        return (
+                          <label
+                            className={`relative flex h-9 shrink-0 cursor-pointer items-center rounded-full border border-border bg-surface px-3 text-[12px] font-medium transition-colors hover:bg-rowhover ${e?.retard ? "text-wait" : row.echeance ? "text-foreground" : "text-faint"}`}
+                            title={e ? `Date de l'idée, ${e.texte}` : "Date de l'idée, ajoutée au Planning"}
+                          >
+                            {row.echeance ? fmtDay(row.echeance) : "Date"}
+                            <input
+                              type="date"
+                              aria-label="Date de l'idée"
+                              value={row.echeance ?? ""}
+                              onChange={(ev) => void updateEcheance(row.id, ev.target.value)}
+                              className="absolute inset-0 cursor-pointer opacity-0"
+                            />
+                          </label>
+                        );
+                      })()}
                       <div className="flex-1 sm:w-[160px] sm:flex-none">
                         <StatusSelect
                           value={row.status ?? "À faire"}

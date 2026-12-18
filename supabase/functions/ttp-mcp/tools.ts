@@ -1,8 +1,8 @@
 // ============================================================================
 // ttp-mcp/tools.ts : les outils de TTP Suite pour Claude.
 // Lecture : point du jour, recherche, roster, fiche créateur, mails, DM Instagram,
-// scouting (créateurs / sportifs), Base créateurs, contacts, pipeline, collabs, planning, tâches,
-// factures et méthode TARIF (fondateurs), briefs. Actions : tâche, rendez-vous, brouillon de mail, contact,
+// scouting (créateurs / sportifs), Base créateurs, contacts, pipeline, collabs, planning, idées, tâches,
+// factures et méthode TARIF (fondateurs), briefs. Actions : tâche, rendez-vous, idée de contenu (noter, suivre), brouillon de mail, contact,
 // échange noté, scouting, étape de collab, résumé de brief, dispos du mois, stats d'un post dans le bilan.
 // Claude demande l'accord avant chaque action.
 // Accès complet des fondateurs (admin.ts) : lire / créer / modifier / supprimer (Corbeille) partout,
@@ -28,6 +28,7 @@ import { APP_TIMEZONE, CALENDAR_ID, gcalFetch, getServiceClientAvecEntetes, trig
 import { entetesActeur } from "../_shared/acteurConnecteur.ts";
 import { fusionInvites, meetEventBody, meetLinkOf, parseMeetRequest } from "../_shared/meetEvent.ts";
 import { doublonPlanning, type Candidat, type PlanEvent } from "../_shared/planningDoublon.ts";
+import { ORIGINES, ORIGINE_LABEL, STATUTS_IDEE, completerCommentaire, ideeEnDouble, ideesASurveiller, jourCourt, ligneIdee, lireJour, lireOrigine, lireStatut, titrePlanning, type Idee } from "../_shared/idees.ts";
 import { readAppState } from "../_shared/appState.ts";
 import { aVerifierLine, alertesExclu, excluLine, excluState, foldName, memeCreateur, readExclusivites, texteAlerte, trouverCreateur, type Exclusivite } from "../_shared/exclusivites.ts";
 import { CONTACT_TAGS } from "../_shared/contactTags.ts";
@@ -2207,7 +2208,7 @@ const marquesDormantesTool: Tool = {
 const planning: Tool = {
   name: "planning",
   title: "Planning",
-  description: "Rendez-vous, tournages, calls et deadlines de l'agenda entre deux dates (défaut : les 7 prochains jours). 80 lignes par page : « depuis » pour la page suivante (indiqué en tête quand il en reste).",
+  description: "Rendez-vous, tournages, calls et deadlines de l'agenda entre deux dates (défaut : les 7 prochains jours). 80 lignes par page : « depuis » pour la page suivante (indiqué en tête quand il en reste). Quand la période commence aujourd'hui, ajoute en tête les échéances à surveiller : idées en retard ou dues d'ici 2 jours (pas encore publiées), à dire à Marc et à Gianni.",
   inputSchema: { type: "object", properties: { du: { type: "string", description: "AAAA-MM-JJ" }, au: { type: "string", description: "AAAA-MM-JJ" }, depuis: { type: "number", description: "Position de départ (pagination, défaut 0)" } }, additionalProperties: false },
   run: async (sb, _c, a) => {
     const from = /^\d{4}-\d{2}-\d{2}$/.test(str(a.du)) ? str(a.du) : isoDay();
@@ -2216,7 +2217,14 @@ const planning: Tool = {
     // Une ligne de plus que la page pour savoir s'il reste une suite (lot 5).
     const { data } = await sb.from("events").select("date, time, title, type, who, description").gte("date", from).lte("date", to).eq("deleted", false).order("date").order("time").range(depuis, depuis + 80);
     const page = pageDe((data as Json[] | null) ?? [], depuis, 80);
-    return ok([`# Planning du ${frDay(from)} au ${frDay(to)}`, ...(page.entete ? [page.entete] : []), lines(page.lignes.map((e) => `- ${frDay(String(e.date))} ${timeOf(e.time) || "(journée)"} · ${e.title}${e.who ? ` · ${titleCase(String(e.who))}` : ""} [${e.type}]${e.description ? `\n  ${String(e.description).slice(0, 200)}` : ""}`), "Rien de prévu.")].join("\n"));
+    // Échéances des idées (SQL 2026-12-18) : en retard ou dans 2 jours, seulement sur la 1re page d'aujourd'hui.
+    let alertes: string[] = [];
+    if (depuis === 0 && from === isoDay()) {
+      const { lignes } = await lireIdees(sb, (q) => q.not("echeance", "is", null).neq("status", "Publiée"));
+      const s = ideesASurveiller(lignes, from);
+      if (s.length) alertes = ["## Échéances à surveiller", ...s.map((x) => ligneIdee(x.idee, from, titleCase)), ""];
+    }
+    return ok([`# Planning du ${frDay(from)} au ${frDay(to)}`, ...alertes, ...(page.entete ? [page.entete] : []), lines(page.lignes.map((e) => `- ${frDay(String(e.date))} ${timeOf(e.time) || "(journée)"} · ${e.title}${e.who ? ` · ${titleCase(String(e.who))}` : ""} [${e.type}]${e.description ? `\n  ${String(e.description).slice(0, 200)}` : ""}`), "Rien de prévu.")].join("\n"));
   },
 };
 
@@ -2698,6 +2706,8 @@ const creerEvenement: Tool = {
       createur: { type: "string", description: "Créateur concerné (facultatif)" },
       details: { type: "string" },
       interne: { type: "boolean", description: "true pour un rappel interne (relance, suivi, « Tâche : … ») que le créateur ne doit pas voir dans son planning. false (défaut) pour un rendez-vous avec lui : tournage, call, date de publication." },
+      collab: { type: "string", description: "id de la collab concernée (facultatif, voir collabs) : la date apparaît sur la collab." },
+      idee: { type: "string", description: "id de l'idée concernée (facultatif, voir idees). Pour la date d'une idée, préférer suivre_idee avec echeance." },
       forcer: FORCER,
     },
     required: ["titre", "date"],
@@ -2715,12 +2725,29 @@ const creerEvenement: Tool = {
     }
     const check = await verifierPlanning(sb, { date, time, title: str(a.titre, 200), who });
     if (check.doublon && a.forcer !== true) return fail(`Déjà au planning : ${check.doublon}. Rien n'est ajouté. Si c'est bien un autre rendez-vous, rappelle avec forcer: true.`);
-    const { error } = await sb.from("events").insert({
+    // Relié à une collab ou à une idée (demande de Marc, 18/12/2026) : vérifiées avant d'écrire.
+    const liens: Json = {};
+    if (str(a.collab)) {
+      const { data: c } = await sb.from("collabs").select("id, creator").eq("id", str(a.collab, 60)).maybeSingle();
+      if (!c) return fail(`Collab introuvable (id ${str(a.collab, 60)}) : lis collabs pour avoir son id.`);
+      liens.collab_id = (c as Json).id;
+      if (!who && (c as Json).creator) who = String((c as Json).creator);
+    }
+    if (str(a.idee)) {
+      const { data: i, error: ei } = await sb.from("ideas").select("id, creator").eq("id", str(a.idee, 60)).maybeSingle();
+      if (ei || !i) return fail(`Idée introuvable (id ${str(a.idee, 60)}) : lis idees pour avoir son id.`);
+      liens.idea_id = (i as Json).id;
+      if (!who && (i as Json).creator) who = String((i as Json).creator);
+    }
+    const ligne = {
       date, time, title: str(a.titre, 200), type: ["call", "reunion", "collab", "shoot", "event", "voyage", "deadline"].includes(str(a.type)) ? str(a.type) : guessEventKind(str(a.titre, 200)),
       who, description: str(a.details, 2000) || null, source: "agency", sync_source: "agence",
       // Interne (SQL 2026-11-24) : demandé, ou recopié d'une tâche (« Tâche : … »).
       ...(a.interne === true || /^\s*t[âa]che\s*:/i.test(str(a.titre, 200)) ? { interne: true } : {}),
-    });
+    };
+    let { error } = await sb.from("events").insert({ ...ligne, ...liens });
+    // Colonne idea_id absente (SQL 2026-12-18 pas encore lancé) : enregistré sans le lien à l'idée.
+    if (error && /idea_id/i.test(error.message)) ({ error } = await sb.from("events").insert({ ...ligne, ...liens, idea_id: undefined }));
     if (error) return fail(`Rendez-vous non créé : ${error.message}`);
     try {
       triggerSync("cron");
@@ -2728,6 +2755,274 @@ const creerEvenement: Tool = {
       /* la synchro horaire le poussera vers Google */
     }
     return ok(`Ajouté au planning : « ${str(a.titre, 200)} » le ${frDay(date)}${time ? ` à ${time}` : ""}.${check.chevauche ? `\n⚠ Même créneau que ${check.chevauche}.` : ""}`);
+  },
+};
+
+// ── Idées de contenu (demande de Marc, 18/12/2026) ───────────────────────────
+// Une idée dite par un créateur (WhatsApp, mail, DM, espace) arrive seule dans Idées, sans
+// doublon ; sa date va au Planning. Pour tous (Gianni compris) : rien n'est envoyé à personne.
+// Logique pure : _shared/idees.ts. Avant le SQL 2026-12-18 (origine, echeance, collab_id) : les
+// outils marchent sans ces colonnes et le disent.
+const IDEE_COLS = "id, text, creator, status, source, origine, echeance, collab_id, subtasks, sort_order, created_at";
+const IDEE_COLS_AVANT = "id, text, creator, status, source, subtasks, sort_order, created_at";
+const colonneIdeeAbsente = (e: { message?: string } | null | undefined) => !!e && /origine|echeance|collab_id/i.test(e.message ?? "");
+const SANS_SQL_IDEES = "(La base n'a pas encore la mise à jour du 18/12 : la source, la date et la collab de l'idée ne sont pas enregistrées.)";
+
+async function lireIdees(sb: SupabaseClient, filtre?: (q: any) => any): Promise<{ lignes: Idee[]; sansSql: boolean; erreur?: string }> {
+  const lire = (cols: string) => {
+    const q = sb.from("ideas").select(cols).order("sort_order").limit(500);
+    return filtre ? filtre(q) : q;
+  };
+  let r = await lire(IDEE_COLS);
+  let sansSql = false;
+  if (r.error && colonneIdeeAbsente(r.error)) {
+    r = await lire(IDEE_COLS_AVANT);
+    sansSql = true;
+  }
+  if (r.error) return { lignes: [], sansSql, erreur: r.error.message };
+  return { lignes: ((r.data as unknown as Idee[] | null) ?? []), sansSql };
+}
+
+/** Le commentaire d'une idée (blob agence, clé itemNotes, comme la page Idées). */
+async function commentaireIdee(sb: SupabaseClient, id: string): Promise<string> {
+  try {
+    const st = await readAppState(sb);
+    const notes = (st.itemNotes ?? {}) as Record<string, unknown>;
+    return typeof notes[id] === "string" ? String(notes[id]) : "";
+  } catch {
+    return "";
+  }
+}
+async function poserCommentaire(sb: SupabaseClient, id: string, texte: string): Promise<boolean> {
+  const { error } = await sb.rpc("app_state_merge", { p_key: "itemNotes", p_set: { [id]: texte }, p_remove: [] });
+  return !error;
+}
+
+/**
+ * La date d'une idée dans le Planning : une deadline « Idée : … » reliée à l'idée (idea_id), mise
+ * à jour si elle existe déjà, créée sinon. Visible par le créateur de l'idée (c'est son contenu).
+ */
+async function dateIdeeAuPlanning(sb: SupabaseClient, idee: Idee, jour: string): Promise<string> {
+  const titre = titrePlanning(idee.text);
+  let existant: Json | null = null;
+  const parLien = await sb.from("events").select("id, date").eq("idea_id", idee.id).eq("deleted", false).limit(1);
+  if (!parLien.error) existant = ((parLien.data as Json[] | null) ?? [])[0] ?? null;
+  else {
+    const parTitre = await sb.from("events").select("id, date").eq("title", titre).eq("deleted", false).limit(1);
+    existant = ((parTitre.data as Json[] | null) ?? [])[0] ?? null;
+  }
+  if (existant) {
+    if (String(existant.date) === jour) return "déjà au Planning à cette date";
+    const { error } = await sb.from("events").update({ date: jour, sync_source: "agence" }).eq("id", String(existant.id));
+    if (error) return `Planning pas mis à jour : ${error.message}`;
+  } else {
+    const ligne: Json = {
+      date: jour, time: "", title: titre, type: "deadline", who: idee.creator ?? null,
+      description: idee.text.slice(0, 2000), source: "agency", sync_source: "agence",
+      ...(idee.collab_id ? { collab_id: idee.collab_id } : {}),
+    };
+    let { error } = await sb.from("events").insert({ ...ligne, idea_id: idee.id });
+    if (error && /idea_id/i.test(error.message)) ({ error } = await sb.from("events").insert(ligne));
+    if (error) return `Planning pas mis à jour : ${error.message}`;
+  }
+  try {
+    triggerSync("cron");
+  } catch {
+    /* la synchro horaire le poussera vers Google */
+  }
+  return existant ? `déplacée au ${frDay(jour)} dans le Planning` : `ajoutée au Planning le ${frDay(jour)}`;
+}
+
+const ideesTool: Tool = {
+  name: "idees",
+  title: "Idées de contenu",
+  description: "Les idées de contenu de la page Idées (Collaborations › Idées) : texte, créateur, statut (À explorer, À faire, En cours, Publiée), qui l'a proposée (créateur ou agence) et d'où elle vient (WhatsApp, mail, DM, espace créateur, appel), sa date, ses sous-tâches, son commentaire, et son id (pour suivre_idee). Les idées en retard ou dues dans 2 jours sont en tête. Filtres : createur, statut ; `publiees` = vrai pour voir aussi les idées publiées. À lire avant noter_idee et pour les points du jour.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      createur: { type: "string" },
+      statut: { type: "string", enum: [...STATUTS_IDEE] },
+      publiees: { type: "boolean" },
+    },
+    additionalProperties: false,
+  },
+  run: async (sb, _c, a) => {
+    let nom: string | null = null;
+    if (str(a.createur)) {
+      const f = await rosterName(sb, str(a.createur, 80));
+      if ("error" in f) return fail(f.error);
+      nom = f.name;
+    }
+    const statut = lireStatut(a.statut);
+    const { lignes, sansSql, erreur } = await lireIdees(sb, (q) => {
+      let x = q;
+      if (nom) x = x.eq("creator", nom);
+      if (statut) x = x.eq("status", statut);
+      return x;
+    });
+    if (erreur) return fail(`Idées illisibles : ${erreur}`);
+    const jour = isoDay();
+    const vues = lignes.filter((i) => statut || a.publiees === true || (i.status ?? "") !== "Publiée");
+    const surveiller = ideesASurveiller(vues, jour);
+    const ids = new Set(surveiller.map((x) => x.idee.id));
+    let notes: Record<string, unknown> = {};
+    try {
+      notes = ((await readAppState(sb)).itemNotes ?? {}) as Record<string, unknown>;
+    } catch {
+      /* commentaires illisibles : la liste reste utile */
+    }
+    const ligne = (i: Idee) => {
+      const n = typeof notes[i.id] === "string" ? String(notes[i.id]).replace(/\s+/g, " ").slice(0, 240) : "";
+      return `${ligneIdee(i, jour, titleCase)}${n ? `\n  Commentaire : ${n}` : ""}`;
+    };
+    const out = [`# Idées${nom ? ` de ${titleCase(nom)}` : ""} (${vues.length})`];
+    if (surveiller.length) out.push("", "## À surveiller", ...surveiller.map((x) => ligne(x.idee)));
+    out.push("", "## Toutes", lines(vues.filter((i) => !ids.has(i.id)).map(ligne), surveiller.length ? "Rien d'autre." : "Aucune."));
+    out.push("", lignePage("ideas"));
+    if (sansSql) out.push(SANS_SQL_IDEES);
+    return ok(out.join("\n"));
+  },
+};
+
+const noterIdee: Tool = {
+  name: "noter_idee",
+  title: "Noter une idée de contenu",
+  description: "Ajoute une idée de contenu dans la page Idées, sous le bon créateur, avec d'où elle vient. À utiliser dès qu'un créateur propose une idée (WhatsApp, mail, DM, espace créateur, appel) : `proposee_par` = « createur » (affichée « Proposée par le créateur »). Pas de doublon : si une idée ouverte du même créateur dit la même chose, elle est COMPLÉTÉE (le détail s'ajoute à son commentaire, daté, avec la source) au lieu d'être recréée ; `forcer` = vrai seulement si c'est vraiment une autre idée. Le créateur voit ses idées dans son espace : rien d'interne dans le texte (prix, commission, autre créateur). N'envoie rien à personne.",
+  write: true,
+  inputSchema: {
+    type: "object",
+    properties: {
+      idee: { type: "string", description: "L'idée en une phrase claire (titre de ligne, 45 caractères conseillés ; le reste dans details)" },
+      createur: { type: "string", description: "Créateur concerné (vide : idée générale de l'agence)" },
+      proposee_par: { type: "string", enum: ["createur", "agence"], description: "Défaut : createur si un créateur est donné et que l'origine n'est pas « agence »" },
+      origine: { type: "string", enum: [...ORIGINES], description: "D'où vient l'idée" },
+      details: { type: "string", description: "Détails, citation courte du message, lien : rangés dans le commentaire de l'idée" },
+      collab: { type: "string", description: "id de la collab qu'elle sert (facultatif)" },
+      statut: { type: "string", enum: [...STATUTS_IDEE], description: "Défaut : À explorer pour une idée de créateur, À faire pour l'agence" },
+      forcer: { type: "boolean" },
+    },
+    required: ["idee"],
+    additionalProperties: false,
+  },
+  run: async (sb, _c, a) => {
+    const texte = str(a.idee, 500).replace(/\s+/g, " ").trim();
+    if (!texte) return fail("Idée vide.");
+    let nom: string | null = null;
+    if (str(a.createur)) {
+      const f = await rosterName(sb, str(a.createur, 80));
+      if ("error" in f) return fail(f.error);
+      nom = f.name;
+    }
+    const origine = lireOrigine(a.origine);
+    const parCreateur = a.proposee_par === "createur" || (a.proposee_par !== "agence" && !!nom && origine !== "agence");
+    const details = str(a.details, 1500).trim();
+    const jour = isoDay();
+    let collabId: string | null = null;
+    if (str(a.collab)) {
+      const { data: c } = await sb.from("collabs").select("id, creator").eq("id", str(a.collab, 60)).maybeSingle();
+      if (!c) return fail(`Collab introuvable (id ${str(a.collab, 60)}) : lis collabs pour avoir son id.`);
+      if (nom && (c as Json).creator && String((c as Json).creator).toLowerCase() !== nom.toLowerCase()) return fail(`Cette collab est celle de ${titleCase(String((c as Json).creator))}, pas de ${titleCase(nom)}.`);
+      collabId = String((c as Json).id);
+    }
+    const { lignes, sansSql, erreur } = await lireIdees(sb);
+    if (erreur) return fail(`Idées illisibles : ${erreur}`);
+    const double = a.forcer === true ? null : ideeEnDouble(texte, nom, lignes);
+    if (double) {
+      // Complétée : le nouveau détail (ou la nouvelle formulation) va au commentaire, daté.
+      const avant = await commentaireIdee(sb, double.id);
+      const ajout = details || (texte.toLowerCase() !== double.text.toLowerCase() ? texte : "");
+      const apres = completerCommentaire(avant, ajout, jour, origine);
+      const notee = apres !== avant ? await poserCommentaire(sb, double.id, apres) : true;
+      const maj: Json = {};
+      if (!sansSql && origine && !double.origine) maj.origine = origine;
+      if (!sansSql && collabId && !double.collab_id) maj.collab_id = collabId;
+      if (Object.keys(maj).length) await sb.from("ideas").update(maj).eq("id", double.id);
+      return ok(`Déjà dans Idées : « ${double.text} » (${double.status ?? "À faire"}, id ${double.id}). ${apres !== avant ? (notee ? "Complétée : le détail est ajouté à son commentaire." : "Le commentaire n'a pas pu être enregistré, réessaie.") : "Rien de nouveau à ajouter."} Si c'est vraiment une autre idée, rappelle avec forcer: true.\n${lignePage("ideas", double.id)}`);
+    }
+    const { data: top } = await sb.from("ideas").select("sort_order").order("sort_order", { ascending: false, nullsFirst: false }).limit(1);
+    const ordre = (Number(((top as Json[] | null) ?? [])[0]?.sort_order) || 0) + 1;
+    const statut = lireStatut(a.statut) ?? (parCreateur ? "À explorer" : "À faire");
+    const ligne: Json = { text: texte, creator: nom, status: statut, source: parCreateur ? "creator" : "agency", sort_order: ordre };
+    const plus: Json = { origine: origine ?? (parCreateur ? null : "agence"), ...(collabId ? { collab_id: collabId } : {}) };
+    let r = await sb.from("ideas").insert({ ...ligne, ...(sansSql ? {} : plus) }).select("id").maybeSingle();
+    let sansColonnes = sansSql;
+    if (r.error && colonneIdeeAbsente(r.error)) {
+      r = await sb.from("ideas").insert(ligne).select("id").maybeSingle();
+      sansColonnes = true;
+    }
+    if (r.error || !r.data) return fail(`Idée non enregistrée : ${r.error?.message ?? "aucune ligne"}`);
+    const id = String((r.data as Json).id);
+    const note = details ? completerCommentaire("", details, jour, origine) : "";
+    const notee = note ? await poserCommentaire(sb, id, note) : true;
+    return ok(`Idée ajoutée${nom ? ` pour ${titleCase(nom)}` : ""} : « ${texte} » (${statut}, ${parCreateur ? "proposée par le créateur" : "ajoutée par l'agence"}${origine ? `, ${ORIGINE_LABEL[origine]}` : ""}), id ${id}.${note ? (notee ? " Détails dans son commentaire." : " Les détails n'ont pas pu être enregistrés.") : ""}\n${lignePage("ideas", id)}${sansColonnes ? `\n${SANS_SQL_IDEES}` : ""}`);
+  },
+};
+
+const suivreIdee: Tool = {
+  name: "suivre_idee",
+  title: "Suivre une idée",
+  description: "Fait avancer une idée de la page Idées (id lu avec idees) : `statut` (À explorer, À faire, En cours, Publiée), `echeance` (AAAA-MM-JJ : la date de l'idée, ajoutée ou déplacée dans le Planning en deadline « Idée : … », visible par le créateur), `sous_tache` (ajoute une sous-tâche), `cocher` (texte ou id d'une sous-tâche faite), `commentaire` (ajouté, daté, au commentaire de l'idée). Une idée qui passe « En cours » devrait recevoir une date. N'envoie rien à personne.",
+  write: true,
+  inputSchema: {
+    type: "object",
+    properties: {
+      id: { type: "string" },
+      statut: { type: "string", enum: [...STATUTS_IDEE] },
+      echeance: { type: "string", description: "AAAA-MM-JJ" },
+      sous_tache: { type: "string" },
+      cocher: { type: "string" },
+      commentaire: { type: "string" },
+      origine: { type: "string", enum: [...ORIGINES], description: "Source du commentaire (facultatif)" },
+    },
+    required: ["id"],
+    additionalProperties: false,
+  },
+  run: async (sb, _c, a) => {
+    const id = str(a.id, 60);
+    const { lignes, sansSql, erreur } = await lireIdees(sb, (q) => q.eq("id", id));
+    if (erreur) return fail(`Idée illisible : ${erreur}`);
+    const idee = lignes[0];
+    if (!idee) return fail(`Idée introuvable (id ${id}) : lis idees pour avoir son id.`);
+    const fait: string[] = [];
+    const maj: Json = {};
+    const statut = a.statut !== undefined ? lireStatut(a.statut) : null;
+    if (a.statut !== undefined && !statut) return fail(`Statut inconnu : ${STATUTS_IDEE.join(", ")}.`);
+    if (statut && statut !== idee.status) {
+      maj.status = statut;
+      fait.push(`statut « ${statut} »`);
+    }
+    const jour = a.echeance !== undefined ? lireJour(a.echeance) : null;
+    if (a.echeance !== undefined && !jour) return fail("Date attendue au format AAAA-MM-JJ.");
+    let st = [...(idee.subtasks ?? [])];
+    if (str(a.sous_tache)) {
+      const t = str(a.sous_tache, 200).trim();
+      if (!st.some((s) => s.text.trim().toLowerCase() === t.toLowerCase())) {
+        st.push({ id: `st${Date.now().toString(36)}${st.length + 1}`, text: t, done: false });
+        fait.push(`sous-tâche « ${t} » ajoutée`);
+      } else fait.push(`sous-tâche « ${t} » déjà là`);
+    }
+    if (str(a.cocher)) {
+      const c = str(a.cocher, 200).trim().toLowerCase();
+      const s = st.find((x) => x.id === str(a.cocher, 60) || x.text.trim().toLowerCase() === c) ?? st.find((x) => x.text.toLowerCase().includes(c));
+      if (!s) return fail(`Sous-tâche introuvable : ${st.map((x) => `« ${x.text} »`).join(", ") || "aucune sous-tâche"}.`);
+      st = st.map((x) => (x.id === s.id ? { ...x, done: true } : x));
+      fait.push(`« ${s.text} » cochée`);
+    }
+    if (st !== idee.subtasks && JSON.stringify(st) !== JSON.stringify(idee.subtasks ?? [])) maj.subtasks = st;
+    if (jour && !sansSql && jour !== idee.echeance) maj.echeance = jour;
+    if (Object.keys(maj).length) {
+      const { error } = await sb.from("ideas").update(maj).eq("id", id);
+      if (error) return fail(`Idée non modifiée : ${error.message}`);
+    }
+    if (jour) fait.push(`date ${jourCourt(jour)}, ${await dateIdeeAuPlanning(sb, { ...idee, ...maj } as Idee, jour)}`);
+    if (str(a.commentaire)) {
+      const avant = await commentaireIdee(sb, id);
+      const apres = completerCommentaire(avant, str(a.commentaire, 1500), isoDay(), lireOrigine(a.origine));
+      if (apres !== avant) fait.push((await poserCommentaire(sb, id, apres)) ? "commentaire ajouté" : "commentaire PAS enregistré");
+    }
+    if (!fait.length) return ok(`Rien à changer sur « ${idee.text} ».`);
+    const rappel = (statut === "En cours" || idee.status === "En cours") && !jour && !idee.echeance ? "\nElle est en cours sans date : demande-la (au créateur ou à Marc) puis pose-la avec echeance." : "";
+    return ok(`« ${idee.text} » : ${fait.join(" ; ")}.${rappel}\n${lignePage("ideas", id)}${jour && sansSql ? `\n${SANS_SQL_IDEES}` : ""}`);
   },
 };
 
@@ -5434,7 +5729,7 @@ const lireContrat: Tool = {
 
 export const TOOLS: Tool[] = [
   pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, messagesCreateursDuJour, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, permisAlfred, prixConseilleTool, bilanAlfredTool, tauxReponseTool, casClientsTool, marquesAutourTool, previsionTool, marquesDormantesTool, ficheEntreprise, noterQuiEstCe, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, grillePrixTool, aValider, ecarterProposition,
-  creerTache, cocherTache, creerEvenement, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, lireBrouillon, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
+  creerTache, cocherTache, creerEvenement, ideesTool, noterIdee, suivreIdee, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, lireBrouillon, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
   mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents, faitSeul,
   lireBrief, resumerBrief, remplirBrief, lireContrat,
   compta, journalActivite, corbeille, stats, bilans, noterStatsBilan, checklist, postsInstagram, sourcing, baseCreateurs, disposDuMoisTool, notifications,

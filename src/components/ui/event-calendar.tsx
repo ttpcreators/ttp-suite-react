@@ -25,6 +25,8 @@ export type Ev = {
   description?: string | null;
   /** Création seulement : collab à relier (agence, après le SQL collab_id). Jamais écrit dans `events` tel quel. */
   collabId?: string;
+  /** Idée de contenu reliée (events.idea_id, SQL 2026-12-18) : lien « Ouvrir l'idée » côté agence. */
+  ideaId?: string | null;
   /** Catégorie de la puce. Par défaut "event" (vrai rendez-vous, modifiable).
    *  "brief" / "todo" / "facture" / "contrat" / "exclu" / "anniv" = échéances superposées en
    *  LECTURE SEULE (clic = navigation). */
@@ -180,6 +182,8 @@ type Draft = {
   description: string;
   /** Nouvel événement : collab à relier (Planning agence). */
   collabId?: string;
+  /** Idée reliée (lien « Ouvrir l'idée »), jamais réécrite par le panneau. */
+  ideaId?: string | null;
   /** Lecture seule (ex. évènement partagé que l'utilisateur ne peut pas modifier). */
   readOnly?: boolean;
 };
@@ -337,7 +341,7 @@ export function EventCalendar({
     }
   }
   function openEdit(e: Ev) {
-    setDraft({ id: e.id, date: e.date, time: e.time, title: e.title, type: e.type, who: e.who ?? "", description: e.description ?? "", readOnly: isReadOnly?.(e) ?? false });
+    setDraft({ id: e.id, date: e.date, time: e.time, title: e.title, type: e.type, who: e.who ?? "", description: e.description ?? "", ideaId: e.ideaId ?? null, readOnly: isReadOnly?.(e) ?? false });
   }
   // Un vrai événement s'édite ; une échéance brief/to-do renvoie vers sa page.
   function handleEventClick(e: Ev) {
@@ -1100,6 +1104,15 @@ function EventModal({
               ) : (
                 <CollabField value={draft.collabId ?? ""} onChange={(v) => setDraft({ ...draft, collabId: v || undefined })} creator={(draft.who ?? "").split(",")[0]?.trim() || null} />
               )
+            )}
+            {collabLinks && draft.ideaId && (
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "ideas" }))}
+                className="self-start rounded-full border border-border px-3 py-1.5 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover"
+              >
+                Ouvrir l'idée
+              </button>
             )}
           </div>
           <TextAreaField
