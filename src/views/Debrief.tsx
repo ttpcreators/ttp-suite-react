@@ -1,6 +1,6 @@
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useState } from "react";
-import { Pencil, Share2, Download, LayoutGrid, List, Table2, Trash2, Send, Eye, X, FileText, Activity, Sparkles } from "@/components/icons";
+import { Pencil, Share2, Download, LayoutGrid, List, Table2, Trash2, Send, Eye, X, FileText, Activity } from "@/components/icons";
 import { FileCard } from "@/components/ui/file-card-collections";
 import {
   useAppState,
@@ -19,7 +19,7 @@ import { AddButton, InlineForm, TextField } from "@/components/ui/form";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { StatsBento } from "@/components/ui/stats-bento";
 import { useCreators } from "@/lib/useCreators";
-import { titleCase } from "@/lib/utils";
+import { cn, titleCase } from "@/lib/utils";
 import { DebriefCalculator, ShotStrip, useShotUrls, resolveShots, type CalcState } from "@/views/DebriefCalculator";
 import { printHtml } from "@/lib/printPdf";
 import { pdfFileTitle, pdfShell, pdfHeading, pdfMeta, pdfSection, pdfKpis, pdfTicks, pdfShots } from "@/lib/pdfDoc";
@@ -29,7 +29,9 @@ import { PageHeaderRow } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { useIntent } from "@/lib/openIntent";
-import { buildRecap, publicationDate, readyForRecap, type CollabForRecap, type StepRow } from "@/lib/campaignRecap";
+import { buildRecap, collabStats, publicationDate, readyForRecap, type CollabForRecap, type StepRow } from "@/lib/campaignRecap";
+import { buildQueue, figuresOf, igWithoutViews, liveUrls, mergeStats, missingOf, refreshKpis, isUgc, type Missing } from "@/lib/debriefLive";
+import type { CollabPost } from "@/lib/collabPosts";
 import { loadCollabPosts } from "@/lib/collabPostsDb";
 import { dbUpdate } from "@/lib/db";
 import { EMPTY, fmtDay, todayISO } from "@/lib/dates";
@@ -87,6 +89,8 @@ type Debrief = {
   renewal?: string;
   /** Collab d'origine (bilan préparé automatiquement à J+7). */
   collabId?: string;
+  /** Dernier relevé des synchros repris dans ce bilan (ISO). */
+  liveAt?: string;
 };
 
 /** Formate un debrief en texte lisible (partage / téléchargement). */
@@ -255,9 +259,9 @@ export function Debrief() {
   const list: Debrief[] = local ?? data ?? [];
 
   // Rappel : briefs (campagnes) TERMINÉS ou échus, pas encore débriefés → à débriefer.
-  const [briefRows, setBriefRows] = useState<{ id: string; brand: string; creator: string | null; status: string; due: string | null }[]>([]);
+  const [briefRows, setBriefRows] = useState<{ id: string; brand: string; creator: string | null; status: string; due: string | null; collab_id: string | null }[]>([]);
   useEffect(() => {
-    supabase.from("briefs").select("id, brand, creator, status, due").then(({ data: b }) => setBriefRows((b as typeof briefRows) ?? []));
+    supabase.from("briefs").select("id, brand, creator, status, due, collab_id").then(({ data: b }) => setBriefRows((b as typeof briefRows) ?? []));
   }, []);
   // Marque seule : « Kosbiotic × Léna » → « kosbiotic ». Le « x » ne coupe que s'il est entouré
   // d'espaces (sinon « Luxe » ou « Fixit » étaient tronqués). Casse et accents ignorés.
@@ -283,6 +287,7 @@ export function Debrief() {
     return debriefedPairs.has(`${k}|${fold(b.creator)}`);
   };
   const needsDebrief = briefRows.filter((b) => b.brand && briefDone(b) && !isDebriefed(b));
+
 
   const [view, setView] = useStickyState<DebriefView>("debrief:vue", ["cards", "list", "table"], "cards");
   const [viewD, setViewD] = useState<Debrief | null>(null); // fiche détail (clic sur une ligne)
@@ -341,6 +346,116 @@ export function Debrief() {
   // partent avec les mêmes URL signées (7 j de validité côté marque).
   const shareShotUrls = useShotUrls(shareD?.calc?.shots);
 
+
+  // ── Chiffres à jour tout seuls ──────────────────────────────────────────────
+  // Chaque bilan relié à une collab (ou dont la marque et le créateur désignent une seule
+  // collab) reprend les derniers chiffres des synchros Instagram / TikTok / YouTube et ceux
+  // envoyés par le créateur, et son budget HT vient des factures payées de la collab.
+  type LiveCollab = CollabForRecap & { syncedAt?: string };
+  const [liveCollabs, setLiveCollabs] = useState<Record<string, LiveCollab>>({});
+  const [paidHT, setPaidHT] = useState<Record<string, number>>({});
+  const [autoLink, setAutoLink] = useState<Record<string, string>>({});
+  const listKey = list.map((d) => `${d.collabId ?? ""}|${brandKey(d.brand)}|${fold(d.creator)}`).join(";");
+  useEffect(() => {
+    if (!list.length) return;
+    let alive = true;
+    void (async () => {
+      // Bilans sans collab : la collab du même duo marque × créateur, si elle est seule.
+      const links: Record<string, string> = {};
+      const unlinked = list.filter((d) => !d.collabId && d.brand && d.creator);
+      if (unlinked.length) {
+        const { data: all } = await supabase.from("collabs").select("id, brand, creator").neq("status", "archivee").limit(1000);
+        const rows = (all as { id: string; brand: string; creator: string | null }[] | null) ?? [];
+        for (const d of unlinked) {
+          const hits = rows.filter((c) => brandKey(c.brand) === brandKey(d.brand) && fold(c.creator) === fold(d.creator));
+          if (hits.length === 1) links[debriefSig(d)] = hits[0].id;
+        }
+      }
+      const ids = [...new Set([...list.map((d) => d.collabId).filter((x): x is string => !!x), ...Object.values(links)])];
+      if (!ids.length) return alive && setAutoLink(links);
+      const [cols, posts, inv, st] = await Promise.all([
+        supabase.from("collabs").select("id, brand, creator, deliverables, cachet, step, created_at, ig, tt, yt").in("id", ids),
+        supabase.from("collab_posts").select("id, collab_id, url, platform, created_at, views, likes, comments, shares, saves").in("collab_id", ids),
+        supabase.from("invoices").select("id, amount, collab_id").in("collab_id", ids).eq("status", "payee"),
+        getAppState().catch(() => ({}) as AppState),
+      ]);
+      if (!alive) return;
+      // Table collab_posts absente (avant son SQL) : erreur ignorée, on fait sans.
+      const manual = ((posts.error ? [] : posts.data) as (CollabPost & { collab_id: string })[] | null) ?? [];
+      const byId: Record<string, LiveCollab> = {};
+      for (const c of (cols.data as LiveCollab[] | null) ?? []) {
+        // Relevé réussi seulement (une synchro en échec garde sa raison dans `why`).
+        const okAt = (b: unknown) => {
+          const x = b as { at?: string; ok?: string; why?: string | null } | null;
+          return x ? x.ok ?? (x.why ? undefined : x.at) : undefined;
+        };
+        const at = [okAt(c.ig), okAt(c.tt), okAt(c.yt)].filter((x): x is string => !!x).sort().pop();
+        byId[c.id] = { ...c, manual: manual.filter((p) => p.collab_id === c.id), syncedAt: at };
+      }
+      const det = (st.invoiceDetails as Record<string, InvoiceDetailLike>) ?? {};
+      const paid: Record<string, number> = {};
+      for (const iv of (inv.data as { id: string; amount: string; collab_id: string }[] | null) ?? []) paid[iv.collab_id] = (paid[iv.collab_id] ?? 0) + invoiceHT(parseAmount(iv.amount), det[iv.id]);
+      setAutoLink(links);
+      setLiveCollabs(byId);
+      setPaidHT(paid);
+    })().catch(() => {});
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listKey]);
+
+  /** Le bilan avec les derniers chiffres de sa collab (le même objet s'il n'a pas de collab). */
+  function refreshed(d: Debrief): Debrief {
+    const cid = d.collabId ?? autoLink[debriefSig(d)];
+    const c = cid ? liveCollabs[cid] : undefined;
+    if (!cid || !c) return d;
+    const calc0 = normCalc(d.calc);
+    // Saisie « globale » (un total pour tous les posts) : on n'y mélange pas les posts un par un.
+    const canMerge = calc0.mode === "detail" || calc0.stats.length === 0;
+    const stats = canMerge ? mergeStats(calc0.stats, collabStats(c).stats, liveUrls(c)) : calc0.stats;
+    const budN = parseAmountStrict(d.budget);
+    const budget = budN && budN > 0 ? d.budget : paidHT[cid] > 0 ? formatEuro(paidHT[cid]) : (parseAmountStrict(c.cachet) ?? 0) > 0 ? formatEuro(parseAmountStrict(c.cachet)!) : d.budget;
+    const b2 = parseAmountStrict(budget);
+    const revN = parseAmountStrict(d.revenue);
+    const roi = b2 && b2 > 0 && revN && revN > 0 ? (revN / b2).toFixed(1).replace(".", ",") + "×" : d.roi;
+    return {
+      ...d,
+      collabId: cid,
+      budget,
+      roi,
+      calc: canMerge ? { ...calc0, mode: stats.length ? "detail" : calc0.mode, stats } : calc0,
+      kpis: canMerge ? refreshKpis(d.kpis, stats, budget) : d.kpis,
+      liveAt: c.syncedAt ?? d.liveAt,
+    };
+  }
+  const liveKey = (d: Debrief) => JSON.stringify([d.collabId, d.budget, d.roi, d.kpis, d.calc?.stats]);
+  const shownPairs = list.map((d) => [refreshed(d), d] as const);
+  const shown = shownPairs.map(([n]) => n);
+  /** Bilan enregistré derrière un bilan affiché (pour modifier ou supprimer le bon). */
+  const origOf = new Map<Debrief, Debrief>(shownPairs.map(([n, o]) => [n, o]));
+  // Les nouveaux chiffres sont enregistrés (une fois) : Alfred, le PDF et l'envoi à la marque
+  // partent des mêmes chiffres que l'écran.
+  const changed = shownPairs.filter(([n, o]) => liveKey(n) !== liveKey(o));
+  const changedKey = changed.map(([n]) => liveKey(n)).join("|");
+  useEffect(() => {
+    // Pas pendant une saisie : le bilan ouvert doit rester retrouvable à l'enregistrement.
+    if (!changed.length || formOpen) return;
+    const bySig = new Map(changed.map(([n, o]) => [debriefSig(o), n]));
+    void updateAppStateKey<Debrief[]>("debriefData", (cur) => {
+      const fresh = ((cur as Debrief[] | undefined) ?? []).map(normDebrief);
+      let hit = false;
+      const next = fresh.map((d) => {
+        const n = bySig.get(debriefSig(d));
+        if (n) hit = true;
+        return n ?? d;
+      });
+      return hit ? next : undefined;
+    })
+      .then((r) => r.etat === "ok" && setLocal(r.valeur))
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [changedKey, formOpen]);
 
   function resetForm() {
     setBrand("");
@@ -408,7 +523,8 @@ export function Debrief() {
   }, [formOpen, editing, fromCollab, brand, creator]);
 
   function startEdit(d: Debrief) {
-    setEditing(d);
+    // Formulaire rempli avec les chiffres à jour ; l'enregistrement retrouve le bilan d'origine.
+    setEditing(origOf.get(d) ?? d);
     setBrand(d.brand === "—" ? "" : d.brand);
     setCreator(d.creator);
     setPeriod(d.period === "—" ? "" : d.period);
@@ -560,7 +676,8 @@ export function Debrief() {
     }
   }
 
-  async function remove(d: Debrief) {
+  async function remove(shownD: Debrief) {
+    const d = origOf.get(shownD) ?? shownD;
     try {
       const s = debriefSig(d);
       const r = await updateAppStateKey<Debrief[]>("debriefData", (cur) =>
@@ -669,6 +786,13 @@ export function Debrief() {
     }
   }
 
+  // File « À débriefer » : collabs publiées depuis 7 jours sans bilan + briefs terminés, sans doublon.
+  const [queueAll, setQueueAll] = useState(false);
+  const pairKey = (b: string | null, c: string | null) => `${brandKey(b)}|${fold(c)}`;
+  const doneKeys = new Set(shown.flatMap((d) => (d.collabId ? [d.collabId, pairKey(d.brand, d.creator)] : [pairKey(d.brand, d.creator)])));
+  const readyCollabs = recapCollabs.filter((c) => !doneKeys.has(c.id) && !doneKeys.has(pairKey(c.brand, c.creator)));
+  const queue = buildQueue(readyCollabs, needsDebrief, pairKey);
+
   const actions = (d: Debrief) => (
     <ActionMenu
       items={[
@@ -716,19 +840,26 @@ export function Debrief() {
         </div>
       </PageHeaderRow>
 
-      {/* Synthèse (bento) */}
-      {list.length > 0 && (() => {
-        const sumRevenue = list.reduce((s, d) => s + amountOf(d.revenue), 0);
-        const sumBudget = list.reduce((s, d) => s + amountOf(d.budget), 0);
-        // Le CA généré est facultatif (souvent inconnu : la marque ne le partage pas) :
-        // sans CA saisi, pas de « 0,0× le budget » mais « à saisir (facultatif) ».
-        const roiStr = sumBudget > 0 && sumRevenue > 0 ? (sumRevenue / sumBudget).toFixed(1).replace(".", ",") + "×" : "—";
+      {/* Synthèse : quatre chiffres qui ont toujours une valeur (jamais « — ») */}
+      {(list.length > 0 || queue.length > 0) && (() => {
+        const sumBudget = shown.reduce((acc, d) => acc + amountOf(d.budget), 0);
+        const sumRevenue = shown.reduce((acc, d) => acc + amountOf(d.revenue), 0);
+        const figs = shown.map((d) => figuresOf(normCalc(d.calc).stats));
+        const inter = figs.reduce((acc, f) => acc + f.interactions, 0);
+        const views = figs.reduce((acc, f) => acc + f.views, 0);
+        const posts = figs.reduce((acc, f) => acc + f.posts, 0);
+        const ready = queue.filter((q) => q.collab).length;
         return (
-          <StatsBento phoneStrip
-            primary={{ eyebrow: "CA généré · bilans", value: sumRevenue > 0 ? formatEuro(sumRevenue) : "—", caption: `${list.length} campagne${list.length > 1 ? "s" : ""} · budget HT ${formatEuro(sumBudget)}${sumRevenue > 0 ? "" : " · CA facultatif"}` }}
-            bars={{ label: "CA par campagne", value: sumRevenue > 0 ? `CA : ${roasText(roiStr)}` : "CA à saisir (facultatif)", series: list.map((d) => amountOf(d.revenue)) }}
-            small={{ value: String(list.length), label: "Campagnes" }}
-            accent={{ value: String(needsDebrief.length), label: "À débriefer", icon: Activity }}
+          <StatsBento
+            phoneStrip
+            primary={{
+              eyebrow: "Budget HT des bilans",
+              value: formatEuro(sumBudget),
+              caption: `${shown.length} bilan${shown.length > 1 ? "s" : ""}${sumRevenue > 0 ? ` · ${formatEuro(sumRevenue)} de ventes pour les marques` : ""}`,
+            }}
+            bars={{ label: "Interactions relevées", value: fmtCompact(inter), caption: views > 0 ? `${fmtCompact(views)} vues` : posts ? "vues pas encore relevées" : "aucun post relié aux bilans" }}
+            small={{ value: String(posts), label: "Contenus suivis", caption: "relevés chaque jour" }}
+            accent={{ value: String(queue.length), label: "À débriefer", caption: ready ? `dont ${ready} prêt${ready > 1 ? "s" : ""} à préparer` : undefined }}
           />
         );
       })()}
@@ -836,68 +967,63 @@ export function Debrief() {
         </label>
       </InlineForm>
 
-      {/* Bilans prêts : collabs publiées depuis 7 jours, chiffres disponibles */}
-      {(() => {
-        // Déjà débriefée : bilan lié à la collab, ou bilan saisi à la main pour la même marque et le même créateur.
-        const pair = (b: string | null, c: string | null) => `${brandKey(b)}|${(c ?? "").toLowerCase().trim()}`;
-        const done = new Set(list.flatMap((d) => (d.collabId ? [d.collabId] : [pair(d.brand, d.creator)])));
-        const ready = recapCollabs.filter((c) => !done.has(c.id) && !done.has(pair(c.brand, c.creator)));
-        if (!ready.length) return null;
-        return (
-          <div className="mb-4 rounded-2xl border border-border bg-foreground/[0.06] p-4">
-            <div className="mb-1 flex items-center gap-2 text-[13px] font-semibold text-foreground">
-              <Sparkles className="h-4 w-4 shrink-0" /> {ready.length} bilan{ready.length > 1 ? "s" : ""} prêt{ready.length > 1 ? "s" : ""} à préparer
-            </div>
-            <p className="mb-2.5 text-[12px] text-muted-foreground">Collabs publiées depuis 7 jours : le bilan se remplit tout seul avec les chiffres des posts et une proposition de renouvellement. Une fois créé, la fenêtre d'envoi à la marque s'ouvre, son adresse déjà remplie.</p>
-            <div className="flex flex-col gap-2">
-              {ready.map((c) => {
-                const posts = (c.ig?.posts?.length ?? 0) + (c.tt?.posts?.length ?? 0) + (c.yt?.posts?.length ?? 0);
-                return (
-                  <div key={c.id} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3.5 py-2.5">
-                    <div className="min-w-0">
-                      <div className="truncate text-[13px] font-semibold text-foreground">{c.brand} × {titleCase(c.creator ?? "")}</div>
-                      <div className="truncate text-[11px] text-faint">
-                        Publiée le {fmtDay(c.pub) || EMPTY} · {posts ? `${posts} contenu${posts > 1 ? "s" : ""} repéré${posts > 1 ? "s" : ""}` : "aucun contenu repéré (chiffres à saisir)"}
-                      </div>
+      {/* À débriefer : UNE file (collabs publiées depuis 7 jours + briefs terminés, sans doublon) */}
+      {queue.length > 0 && (
+        <section className="rounded-[22px] bg-surface p-5 sm:p-6">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="text-[15px] font-medium text-foreground">À débriefer <span className="ml-1 tabular-nums text-muted-foreground">{queue.length}</span></h2>
+            <span className="hidden text-[12px] text-muted-foreground sm:inline">Le bilan se remplit avec les chiffres des posts, il reste à l'envoyer à la marque</span>
+          </div>
+          <ul className="mt-3 divide-y divide-border">
+            {(queueAll ? queue : queue.slice(0, 6)).map((q) => {
+              const c = q.collab;
+              const f = c ? figuresOf(collabStats(c).stats) : null;
+              const ugc = isUgc(c?.deliverables ?? null);
+              const kinds = c ? [...new Set(collabStats(c).stats.map((x) => x.kind))] : [];
+              const meta = c
+                ? `Publiée le ${fmtDay(c.pub) || EMPTY}`
+                : q.brief && (q.brief.status || "").toLowerCase().includes("termin") ? "Brief terminé" : "Échéance du brief passée";
+              const strong = !!f && f.posts > 0;
+              return (
+                <li key={q.key} className="flex items-center gap-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[14px] font-medium text-foreground">
+                      {q.brand} <span className="text-muted-foreground">× {titleCase(q.creator ?? "")}</span>
                     </div>
-                    <button type="button" onClick={() => void prepareFromCollab(c)}
-                      className="shrink-0 rounded-full bg-primary px-3 py-1.5 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
-                      Préparer le bilan
-                    </button>
+                    <div className="mt-0.5 line-clamp-2 text-[12px] text-muted-foreground sm:truncate">
+                      {meta}
+                      {" · "}
+                      {strong
+                        ? `${f!.posts} ${kinds.length === 1 ? kinds[0] + (f!.posts > 1 ? "s" : "") : f!.posts > 1 ? "contenus" : "contenu"} · ${fmtCompact(f!.interactions)} interactions${f!.views ? ` · ${fmtCompact(f!.views)} vues` : ""}`
+                        : ugc
+                          ? "Contenus UGC remis à la marque, sans chiffres publics"
+                          : c
+                            ? "Aucun post retrouvé, ajoute son lien dans le bilan"
+                            : "Pas de collab reliée"}
+                    </div>
                   </div>
-                );
-              })}
-            </div>
-          </div>
-        );
-      })()}
-
-      {/* Rappel : campagnes (briefs) terminées sans débrief → à débriefer */}
-      {needsDebrief.length > 0 && (
-        <div className="mb-4 rounded-2xl border border-border bg-foreground/[0.06] p-4">
-          <div className="mb-2.5 flex items-center gap-2 text-[13px] font-semibold text-amber">
-            <FileText className="h-4 w-4 shrink-0" /> {needsDebrief.length} campagne{needsDebrief.length > 1 ? "s" : ""} à débriefer
-          </div>
-          <div className="flex flex-col gap-2">
-            {needsDebrief.map((b) => (
-              <div key={b.id} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3.5 py-2.5">
-                <div className="min-w-0">
-                  <div className="truncate text-[13px] font-semibold text-foreground">{b.brand}</div>
-                  <div className="truncate text-[11px] text-faint">
-                    {b.creator ? titleCase(b.creator) : "—"} · brief {(b.status || "").toLowerCase().includes("termin") ? "terminé" : "échéance passée"}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void createFromBrief(b)}
-                  className="shrink-0 rounded-full bg-primary px-3 py-1.5 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
-                >
-                  Créer le débrief
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
+                  <button
+                    type="button"
+                    onClick={() => void (c ? prepareFromCollab(c) : createFromBrief(q.brief!))}
+                    className={
+                      strong
+                        ? "shrink-0 rounded-full bg-foreground px-3.5 py-1.5 text-[12.5px] font-medium text-background transition-opacity hover:opacity-85"
+                        : "shrink-0 rounded-full border border-border px-3.5 py-1.5 text-[12.5px] font-medium text-foreground transition-colors hover:bg-rowhover"
+                    }
+                  >
+                    <span className="sm:hidden">Préparer</span>
+                    <span className="hidden sm:inline">Préparer le bilan</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {queue.length > 6 && (
+            <button type="button" onClick={() => setQueueAll((v) => !v)} className="mt-2 text-[12.5px] font-medium text-muted-foreground transition-colors hover:text-foreground">
+              {queueAll ? "Voir moins" : `Voir les ${queue.length - 6} autres`}
+            </button>
+          )}
+        </section>
       )}
 
       {/* Contenu */}
@@ -913,7 +1039,7 @@ export function Debrief() {
             Erreur de chargement
           </AnimatedBadge>
         </div>
-      ) : list.length === 0 ? (
+      ) : shown.length === 0 ? (
         <div className="rounded-[22px] bg-surface px-6 py-12 text-center">
           <div className="mx-auto mb-3 w-fit"><FileCard formatFile="doc" /></div>
           <div className="text-sm font-medium text-foreground">Aucun debrief pour le moment</div>
@@ -922,82 +1048,26 @@ export function Debrief() {
           </div>
         </div>
       ) : view === "cards" ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {list.map((d, index) => (
-            <article
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          {shown.map((d, index) => (
+            <DebriefCard
               key={`${d.brand}-${index}`}
-              className="flex flex-col rounded-[22px] bg-surface p-5"
-            >
-              {/* Titre + CA généré / budget + actions */}
-              <div className="flex items-start gap-2">
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-semibold text-foreground">
-                    {d.brand} <span className="text-faint">×</span> {titleCase(d.creator)}
-                  </div>
-                  {d.period && d.period !== "—" && (
-                    <div className="mt-0.5 text-[11px] text-faint">{d.period}</div>
-                  )}
-                </div>
-                {d.roi && d.roi !== "—" && (
-                  <span className="shrink-0 whitespace-nowrap rounded-full bg-signalsoft px-2.5 py-1 text-[12px] font-medium text-signaltext">
-                    CA : {roasText(d.roi)}
-                  </span>
-                )}
-              </div>
-
-              {/* Budget HT → CA */}
-              <div className="mt-3 flex items-center gap-2 text-xs">
-                <span className="text-muted-foreground">Budget HT {d.budget}</span>
-                <span className="text-faint">→</span>
-                <span className="font-semibold text-signaltext">{d.revenue}</span>
-              </div>
-
-              {/* Synthèse */}
-              {d.summary && d.summary !== "—" && (
-                <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">{d.summary}</p>
-              )}
-
-              {/* Points forts */}
-              {d.highlights.length > 0 && (
-                <ul className="mt-3 space-y-1.5">
-                  {d.highlights.map((h, i) => (
-                    <li key={i} className="flex items-start gap-2 text-[13px] text-foreground">
-                      <span className="mt-0.5 shrink-0 font-semibold text-signaltext">✓</span>
-                      <span className="flex-1">{h}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              {/* Petites stats KPI */}
-              {d.kpis.length > 0 && (
-                <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {d.kpis.map((k, i) => (
-                    <div key={i} className="rounded-xl bg-panel px-3 py-2.5">
-                      <div className="text-[10px] font-medium text-muted-foreground">
-                        {kpiLabel(k.l, d)}
-                      </div>
-                      <div className="mt-1 text-lg font-semibold leading-none tracking-tight text-foreground">
-                        {k.v}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Captures des stats jointes (privées — URL signées) */}
-              <ShotStrip shots={d.calc?.shots} />
-
-              {/* Barre d'actions */}
-              <div className="mt-4 flex items-center justify-end gap-1 border-t border-border pt-3">
-                {actions(d)}
-              </div>
-            </article>
+              d={d}
+              missing={missingOf({
+                stats: normCalc(d.calc).stats,
+                budget: d.budget,
+                deliverables: d.collabId ? liveCollabs[d.collabId]?.deliverables ?? d.deliverables : d.deliverables,
+                creator: titleCase(d.creator).split(" ")[0],
+                igWithoutViews: igWithoutViews(d.collabId ? liveCollabs[d.collabId] : null),
+              })}
+              actions={actions(d)}
+              onComplete={() => startEdit(d)}
+            />
           ))}
         </div>
       ) : view === "list" ? (
         <div className="overflow-hidden rounded-[22px] bg-surface">
-          {list.map((d, index) => (
+          {shown.map((d, index) => (
             <div
               key={`${d.brand}-${index}`}
               onClick={() => setViewD(d)}
@@ -1039,7 +1109,7 @@ export function Debrief() {
               </tr>
             </thead>
             <tbody>
-              {list.map((d, index) => (
+              {shown.map((d, index) => (
                 <tr
                   key={`${d.brand}-${index}`}
                   onClick={() => setViewD(d)}
@@ -1274,5 +1344,116 @@ function DebriefDetail({
         </div>
       </div>
     </Overlay>
+  );
+}
+
+/** Carte d'un bilan : les chiffres d'abord, en grand ; puis l'argent ; puis ce qui manque. */
+function DebriefCard({ d, missing, actions, onComplete }: { d: Debrief; missing: Missing[]; actions: React.ReactNode; onComplete: () => void }) {
+  const f = figuresOf(normCalc(d.calc).stats);
+  const kpi = (l: string) => d.kpis.find((k) => k.l === l)?.v ?? "";
+  // Engagement : calculé sur la couverture, sinon celui saisi (sur les abonnés, par exemple).
+  const er = f.er != null ? fmtPct(f.er) : kpi("Engagement");
+  const cells = [
+    f.views > 0 && { l: "Vues", v: fmtCompact(f.views) },
+    f.reach > 0 && { l: f.posts > 1 ? "Couverture cumulée" : "Couverture", v: fmtCompact(f.reach) },
+    f.interactions > 0 && { l: "Interactions", v: fmtCompact(f.interactions) },
+    er && { l: "Engagement", v: er },
+    { l: f.posts > 1 ? "Contenus" : "Contenu", v: String(f.posts || contentCount(d.calc)) },
+  ].filter(Boolean).slice(0, 4) as { l: string; v: string }[];
+  const max = Math.max(1, ...f.perPost.map((p) => p.value));
+  const best = f.perPost.reduce((bi, p, i, arr) => (p.value > arr[bi].value ? i : bi), 0);
+  const costs = d.kpis.filter((k) => k.l.startsWith("Coût") || k.l === "Clics" || k.l === "Ventes attribuées");
+  const hasRevenue = !!d.revenue && d.revenue !== "—";
+  const period = d.period && d.period !== "—" ? d.period : "";
+  return (
+    <article className="flex flex-col rounded-[22px] bg-surface p-5 sm:p-6">
+      <header className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-[17px] font-medium leading-tight text-foreground">
+            {d.brand} <span className="text-muted-foreground">× {titleCase(d.creator)}</span>
+          </h3>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[12px] text-muted-foreground">
+            {period && <span>{period}</span>}
+            {d.liveAt && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden />
+                Relevé le {fmtDay(d.liveAt)}
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="shrink-0">{actions}</div>
+      </header>
+
+      {/* Les chiffres de la campagne */}
+      {(f.posts > 0 || contentCount(d.calc) > 0) && (
+      <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4">
+        {cells.map((c) => (
+          <div key={c.l} className="min-w-0">
+            <dt className="truncate text-[12px] text-muted-foreground">{c.l}</dt>
+            <dd className="mt-1 truncate text-[30px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-foreground">{c.v}</dd>
+          </div>
+        ))}
+      </dl>
+      )}
+
+      {/* Une barre par contenu : le meilleur en bordeaux */}
+      {f.perPost.length > 1 && (
+        <div className="mt-5">
+          <div className="flex h-10 items-end gap-1" aria-label="Interactions par contenu">
+            {f.perPost.map((p, i) => (
+              <div key={p.id} title={`${p.kind} · ${p.value.toLocaleString("fr-FR")} interactions`} className={cn("w-full max-w-[28px] flex-1 rounded-t-[3px]", i === best ? "bg-brand" : "bg-foreground/12")} style={{ height: `${Math.max(6, (p.value / max) * 100)}%` }} />
+            ))}
+          </div>
+          <div className="mt-1.5 text-[11.5px] text-muted-foreground">Interactions par contenu</div>
+        </div>
+      )}
+
+      {/* L'argent */}
+      <div className={cn("flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[13px]", f.posts > 0 || contentCount(d.calc) > 0 ? "mt-5 border-t border-border pt-4" : "mt-4")}>
+        <span className="text-muted-foreground">
+          Budget HT <span className="font-medium tabular-nums text-foreground">{d.budget && d.budget !== "—" ? d.budget : "à indiquer"}</span>
+        </span>
+        {hasRevenue && (
+          <span className="text-muted-foreground">
+            Ventes de la marque <span className="font-medium tabular-nums text-foreground">{d.revenue}</span>
+            {d.roi && d.roi !== "—" && <span className="ml-1.5 tabular-nums">({roasText(d.roi)})</span>}
+          </span>
+        )}
+        {costs.map((k) => (
+          <span key={k.l} className="text-muted-foreground">
+            {k.l.replace("Coût pour 1000 vues (CPM)", "CPM")} <span className="font-medium tabular-nums text-foreground">{k.v}</span>
+          </span>
+        ))}
+      </div>
+
+      {d.summary && d.summary !== "—" && <p className="mt-4 line-clamp-3 text-[13px] leading-relaxed text-muted-foreground">{d.summary}</p>}
+
+      {d.highlights.length > 0 && (
+        <ul className="mt-3 space-y-1">
+          {d.highlights.slice(0, 3).map((h, i) => (
+            <li key={i} className="flex gap-2 text-[13px] text-foreground">
+              <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-foreground/40" aria-hidden />
+              <span className="flex-1">{h}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <ShotStrip shots={d.calc?.shots} />
+
+      {/* Ce qui manque vraiment, et pourquoi */}
+      {missing.length > 0 && (
+        <div className="mt-5 flex items-start gap-3 rounded-[14px] bg-panel px-4 py-3">
+          <div className="min-w-0 flex-1 text-[12.5px] leading-snug">
+            <div className="font-medium text-foreground">Il manque : {missing.map((m) => m.label.toLowerCase()).join(", ")}</div>
+            <div className="mt-0.5 text-muted-foreground">{missing[0].hint}</div>
+          </div>
+          <button type="button" onClick={onComplete} className="shrink-0 rounded-full border border-border bg-surface px-3 py-1.5 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover">
+            Compléter
+          </button>
+        </div>
+      )}
+    </article>
   );
 }
