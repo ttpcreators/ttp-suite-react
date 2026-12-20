@@ -98,7 +98,7 @@ function capName(s: string): string {
 }
 /** Montant texte ("3 000 €", "1 200,50 €") → nombre (miroir de src/lib/money.ts). */
 function parseAmount(x: unknown): number {
-  const cleaned = String(x ?? "").replace(/\s/g, "").replace(",", ".").replace(/[^0-9.\-]/g, "");
+  const cleaned = String(x ?? "").replace(/\s/g, "").replace(",", ".").replace(/[^0-9.-]/g, "");
   const n = parseFloat(cleaned);
   return Number.isFinite(n) ? n : 0;
 }

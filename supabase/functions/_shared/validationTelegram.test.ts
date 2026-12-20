@@ -64,7 +64,7 @@ describe("textes", () => {
     expect(messageApres("X", { ok: true, statut: "valide" })).toMatch(/^✅ <b>Validé<\/b>/);
     expect(messageApres("X", { ok: true, statut: "ecarte" })).toMatch(/^❌ <b>Refusé<\/b>/);
     expect(m.boutons[0].map((b) => b.text)).toEqual(["Confirmer", "Modifier", "Refuser"]);
-    expect(m.text).not.toMatch(/[✉️⚙️✅❌]/u);
+    expect(m.text).not.toMatch(/[✉⚙✅❌]|\u{FE0F}/u);
     expect(messageApres("X", { ok: false })).toBeNull();
   });
 });

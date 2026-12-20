@@ -14,7 +14,7 @@ export function titleCase(s: string | null | undefined) {
 
 export function initials(name: string | null | undefined) {
   return String(name ?? "")
-    .split(/[\s·•|\-]+/)
+    .split(/[\s·•|-]+/)
     .map((w) => w.replace(/[^\p{L}\p{N}]/gu, ""))
     .filter(Boolean)
     .map((w) => w[0])

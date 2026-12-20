@@ -328,7 +328,7 @@ Deno.serve(async (req: Request) => {
       const clean = String(a.filename ?? "piece-jointe").replace(/["\r\n\\]/g, "") || "piece-jointe";
       // Nom avec accents → encodé (RFC 2047), sinon tel quel.
       const fn = /^[\x20-\x7e]*$/.test(clean) ? clean : encSubject(clean);
-      const ct = String(a.mimeType || "application/octet-stream").replace(/[^\w.+\-\/]/g, "") || "application/octet-stream";
+      const ct = String(a.mimeType || "application/octet-stream").replace(/[^\w.+\-/]/g, "") || "application/octet-stream";
       // Base64 en lignes de 76 caractères (norme MIME).
       const flat = String(a.contentBase64 ?? "").replace(/\s+/g, "");
       const chunks: string[] = [];
