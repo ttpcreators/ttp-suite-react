@@ -34,6 +34,13 @@ deux espaces, choisis à la connexion par `profiles.role` :
   Chaque créateur ne voit que ses données (RLS). En français ou en anglais selon
   `creators.lang`.
 
+- **Espace freelance** (`role = 'freelance'`, `src/views/FreelanceSpace.tsx`, 20/12) : un
+  talent manager externe suit les créateurs qu'un fondateur lui confie (Paramètres ›
+  Freelances). Aucun accès direct aux tables (politique restrictive `sans_freelance` sur
+  chacune) : tout passe par les fonctions SQL `fl_*`, sans montant ; ses messages et mails
+  sont des brouillons validés par un fondateur ; journal `freelance_journal`. Test local des
+  droits : `scripts/rls-freelance/lancer.sh`.
+
 Repo frère : le **site vitrine** `websitettpcreators` (ttpcreators.pro). Il héberge aussi les
 media kits publics (`/mediakit/<slug>/`), lus depuis la vue Supabase `public_mediakit`. Les
 deux repos partagent le **même projet Supabase**.
@@ -146,6 +153,11 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   « Tâche : … » (`events.interne`, déclencheur `events_interne_auto`). Toute nouvelle lecture
   côté créateur applique la même règle : RLS en base, `visiblePourCreateur`
   (`src/lib/todoVisibility.ts`) dans l'app.
+- **Freelances** (20/12) : toute NOUVELLE table doit recevoir la politique restrictive
+  `sans_freelance` (le bloc de `sql/2026-12-20-acces-freelance.sql`, gardé en fin de
+  `SETUP.sql`, la pose partout) ; une donnée à montrer à un freelance passe par une fonction
+  `fl_*` qui vérifie ses créateurs et ne rend aucune colonne d'argent. Le test
+  `scripts/rls-freelance/lancer.sh` (base locale) le vérifie, appels HTTP compris.
 - **Storage** : bucket `avatars` limité aux photos (pas de SVG) et à 25 Mo ; bucket `documents`
   limité à 25 Mo par fichier. Pages publiques plafonnées : `rdv` (table `rdv_journal` : 10
   réservations par heure, 2 par jour et par adresse) et `site-lead` (30 demandes par heure).

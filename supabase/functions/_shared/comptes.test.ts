@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MIN_MOT_DE_PASSE, adresseAgenceAttendue, compteGoogleAgenceOk, rattachementCreateur, resetAutorise } from "./comptes.ts";
+import { MIN_MOT_DE_PASSE, adresseAgenceAttendue, compteGoogleAgenceOk, nomAffiche, rattachementCreateur, resetAutorise, roleDemande } from "./comptes.ts";
 import { MIN_MOT_DE_PASSE as MIN_APP } from "../../../src/lib/passwordRecovery.ts";
 
 describe("mot de passe", () => {
@@ -46,5 +46,21 @@ describe("compte Google de l'agence", () => {
     expect(compteGoogleAgenceOk("quelquun@exemple.test", true, a)).toBe(false);
     expect(compteGoogleAgenceOk(undefined, true, a)).toBe(false);
     expect(compteGoogleAgenceOk(a, true, null)).toBe(false);
+  });
+});
+
+describe("roleDemande et nomAffiche (accès freelance, 20/12)", () => {
+  it("garde agence et freelance, tout le reste devient créateur", () => {
+    expect(roleDemande("agency")).toBe("agency");
+    expect(roleDemande("freelance")).toBe("freelance");
+    expect(roleDemande("founder")).toBe("creator");
+    expect(roleDemande(undefined)).toBe("creator");
+    expect(roleDemande("FREELANCE")).toBe("creator");
+  });
+  it("nettoie le nom affiché et le coupe à 80 caractères", () => {
+    expect(nomAffiche("  Alex   Exemple ")).toBe("Alex Exemple");
+    expect(nomAffiche("")).toBeNull();
+    expect(nomAffiche(null)).toBeNull();
+    expect(nomAffiche("x".repeat(120))).toHaveLength(80);
   });
 });

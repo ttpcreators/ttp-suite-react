@@ -7,9 +7,10 @@ import { PasswordSettings } from "@/components/password-form";
 import { DoubleAuthSettings } from "@/components/double-auth";
 import {
   BellRing, Smartphone, Sunrise, History, LogOut, Palette, MessageCircle, Bot, Copy, Unplug, PenLine, Sparkles,
-  Search, ChevronRight, ChevronDown, X, KeyRound, type LucideIcon,
+  Search, ChevronRight, ChevronDown, X, KeyRound, Users, type LucideIcon,
 } from "@/components/icons";
 import { useIsFounder } from "@/lib/useFounder";
+import { FreelancesReglages } from "@/components/freelances-reglages";
 import { lireConnexionsClaude, lireFondateurs, reglerConnexionClaude, type ReglageConnexion } from "@/lib/connexionsClaudeDb";
 import { titreConnexion, type ConnexionClaude } from "../../supabase/functions/_shared/connexionsClaude.ts";
 import { HelpTip } from "@/components/ui/help-tip";
@@ -163,6 +164,13 @@ const ENTRIES: Entry[] = [
     sections: [{ title: "Textes des notifications", keywords: ["titre", "personnaliser", "message"] }],
   },
   {
+    // Fondateurs seulement (FONDATEURS_SEULEMENT) : accès des talent managers externes (20/12).
+    id: "freelances", label: "Freelances", group: "Compte", icon: Users, tile: INK_TILE,
+    hint: "Inviter un talent manager externe, choisir ses créateurs, retirer son accès, valider ses brouillons.",
+    keywords: ["freelance", "talent manager", "accès", "inviter", "équipe", "externe"],
+    sections: [{ title: "Freelances", keywords: ["freelance", "talent manager", "inviter", "créateurs", "retirer", "brouillon", "journal", "valider"] }],
+  },
+  {
     id: "compte", label: "Compte", group: "Compte", icon: LogOut, tile: TONE_SOLID.closed,
     hint: "Changer ton mot de passe, ou te déconnecter de cet appareil.",
     keywords: ["déconnexion", "mot de passe"],
@@ -171,7 +179,7 @@ const ENTRIES: Entry[] = [
 ];
 const ENTRY_IDS = ENTRIES.map((e) => e.id);
 /** Entrées montrées aux fondateurs seulement (la fonction SQL refuse aussi les autres comptes). */
-const FONDATEURS_SEULEMENT = ["connexions"];
+const FONDATEURS_SEULEMENT = ["connexions", "freelances"];
 /** Onglets « dossier » : un par groupe de la liste ci-dessus. */
 const TABS = settingsTabs(ENTRIES);
 const TAB_IDS = TABS.map((t) => t.value);
@@ -1649,6 +1657,8 @@ export function Parametres() {
         return <ClaudePane fondateur={founderEtat} />;
       case "connexions":
         return <ConnexionsPane />;
+      case "freelances":
+        return <FreelancesReglages />;
       case "appareil":
         return (
           <>

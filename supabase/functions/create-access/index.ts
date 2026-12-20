@@ -6,8 +6,10 @@
 // La clé service_role reste côté serveur (getServiceClient).
 //
 // AUTH (config.toml -> verify_jwt = true) : réservé aux FONDATEURS.
-// Entrée : { email, password, role: 'creator'|'agency', creator? }. Un compte créateur
-// vise une fiche existante qui n'a pas encore de compte.
+// Entrée : { email, password, role: 'creator'|'agency'|'freelance', creator?, nom? }. Un
+// compte créateur vise une fiche existante qui n'a pas encore de compte. Un compte
+// freelance (20/12) n'est jamais relié à une fiche par son profil : ses créateurs se
+// choisissent ensuite (freelance_regler, Réglages › Freelances).
 // « Nouveau mot de passe » : { action: 'reset', email, password } → remplace le mot
 // de passe d'un compte existant (jamais celui d'un autre fondateur ni d'un compte sans
 // profil) et coupe ses
@@ -17,7 +19,7 @@
 // ============================================================================
 
 import { getServiceClient, corsHeaders } from "../_shared/google.ts";
-import { MIN_MOT_DE_PASSE, rattachementCreateur, resetAutorise, type ProfilCible } from "../_shared/comptes.ts";
+import { MIN_MOT_DE_PASSE, nomAffiche, rattachementCreateur, resetAutorise, roleDemande, type ProfilCible } from "../_shared/comptes.ts";
 
 // La gestion des accès est réservée aux FONDATEURS (agence + agency_role='founder').
 // Renvoie l'id du fondateur appelant, sinon null.
@@ -43,7 +45,7 @@ Deno.serve(async (req: Request) => {
   const appelant = await founderId(req, sb);
   if (!appelant) return jsonRes({ error: "unauthorized" }, 401);
 
-  let body: { action?: string; email?: string; password?: string; role?: string; creator?: string; agencyRole?: string } = {};
+  let body: { action?: string; email?: string; password?: string; role?: string; creator?: string; agencyRole?: string; nom?: string } = {};
   try {
     body = await req.json();
   } catch {
@@ -51,8 +53,8 @@ Deno.serve(async (req: Request) => {
   }
   const email = (body.email ?? "").trim().toLowerCase();
   const password = String(body.password ?? "");
-  const role = body.role === "agency" ? "agency" : "creator";
-  const creator = (body.creator ?? "").trim();
+  const role = roleDemande(body.role);
+  const creator = role === "creator" ? (body.creator ?? "").trim() : "";
   // Niveau agence du nouveau compte : 'founder' | 'member' (par défaut 'member').
   const agencyRole = role === "agency" && body.agencyRole === "founder" ? "founder" : "member";
 
@@ -112,7 +114,10 @@ Deno.serve(async (req: Request) => {
   // rattachement créatrice. C'est désormais le SEUL endroit qui lie un compte à une
   // créatrice → on vérifie que l'upsert a réussi (sinon le compte ne verrait rien).
   const { error: profErr2 } = await sb.from("profiles").upsert(
-    { user_id: created.user.id, role, creator_name: creator || null, agency_role: agencyRole },
+    {
+      user_id: created.user.id, role, creator_name: creator || null, agency_role: agencyRole,
+      ...(role === "freelance" && nomAffiche(body.nom) ? { display_name: nomAffiche(body.nom) } : {}),
+    },
     { onConflict: "user_id" },
   );
   if (profErr2) {
