@@ -726,9 +726,9 @@ export function AgentView() {
   const enAttenteAlfred = alfred ? queue.filter((a) => a.agent_id === alfred.id).length : 0;
   const tabItems: { value: Tab; label: string; count?: number }[] = [
     ...(alfred ? [{ value: "alfred" as const, label: "Alfred", count: enAttenteAlfred || undefined }] : []),
-    { value: "apercu", label: "Vue d'ensemble" },
+    { value: "apercu", label: "Aperçu" },
     { value: "valider", label: "À valider", count: queue.length || undefined },
-    { value: "agents", label: "Agents", count: agents.length || undefined },
+    { value: "agents", label: "Agents" },
     // Marques et cercle déjà proposés par un agent : l'onglet n'apparaît que s'il en reste.
     ...(hasProspection ? [{ value: "prospection" as const, label: "Prospection", count: proposes.length + cercleProposes.length || undefined }] : []),
     { value: "memoire", label: "Mémoire" },

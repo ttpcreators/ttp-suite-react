@@ -4,7 +4,7 @@
  * Le pont avec l'iMac est la fonction alfred-pont ; les tables sont agent.agents (vu_le, passage,
  * reglages), agent.demandes et agent.evenements (SQL 2026-11-18-alfred-relie-a-l-app.sql).
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Bot, Clock, History, Send, Settings2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { toast } from "@/components/ui/toast";
@@ -54,13 +54,12 @@ export function useAlfred(): { alfred: AlfredRow | null; recharger: () => void }
 }
 
 /** Le voyant : « Alfred en ligne · dernier passage : point du soir à 17 h 02 », ou hors ligne. */
-export function AlfredStatut({ alfred }: { alfred: AlfredRow | null }) {
+export function AlfredStatut({ alfred, children }: { alfred: AlfredRow | null; children?: ReactNode }) {
   if (!alfred) return null;
   const etat = alfredEnLigne(alfred.vu_le, new Date());
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border border-border bg-card px-4 py-3 shadow-sm">
       <span className="relative flex h-2.5 w-2.5">
-        {etat.enLigne && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-signal opacity-60 motion-reduce:hidden" />}
         <span className={cn("relative inline-flex h-2.5 w-2.5 rounded-full", etat.enLigne ? "bg-signal" : etat.jamais ? "bg-muted-foreground/50" : "bg-destructive")} />
       </span>
       <span className="text-[13px] font-semibold text-foreground">
@@ -72,6 +71,7 @@ export function AlfredStatut({ alfred }: { alfred: AlfredRow | null }) {
         </span>
       )}
       {!etat.enLigne && !etat.jamais && <span className="text-[11px] text-muted-foreground">L'iMac est peut-être éteint, en veille ou sans internet.</span>}
+      {children && <div className="ml-auto">{children}</div>}
     </div>
   );
 }
