@@ -97,6 +97,7 @@ Un « non » n'est presque jamais définitif : c'est souvent « pas maintenant �
 2. **Rebondir si c'est possible** : une option plus petite, un autre créateur du roster qui colle mieux (vérifié), un autre moment. Une seule proposition, sans insister.
 3. **Laisser la porte grande ouverte** : un mail court et chaleureux, qui remercie et dit qu'on revient vers eux pour une occasion précise (leur prochain lancement, un temps fort de l'année).
 4. **Ne pas oublier** : le contact passe « à relancer » avec la date (`modifier_element` sur le contact ou le pipeline), et un rappel dans `etat/rappels.md` à la bonne date (leur lancement, le trimestre suivant, sinon dans 3 mois). Le motif du non va sur leur fiche (`noter_echange_contact`) et dans ta mémoire.
+   Et sur la page Objectifs (demande de Marc, 20 décembre 2026) : dès que la raison est écrite par la marque, `noter_perte` avec l'id du prospect (`pipeline`) et la raison la plus proche (Prix, Budget de la marque, Timing, Créateur pas adapté, Pas de réponse, Concurrent, Autre ; trois relances sans réponse = « Pas de réponse »). `passer_perdu: true` seulement si le non est clair. Rien d'écrit : tu ne notes rien, Marc choisira.
 5. Quand c'est **nous** qui disons non (marque refusée par un créateur, prix trop bas) : un refus élégant qui garde la relation, et si possible une contre proposition (« pas Léa sur ce projet, mais Inès serait parfaite »).
 
 ## Les « presque oui » (demande de Marc, 17 décembre 2026)
