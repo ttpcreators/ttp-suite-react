@@ -60,6 +60,10 @@ npm run dev
 npm run build   # PORTE DE QUALITÉ : oxlint && vitest run && tsc -b && vite build
 ```
 
+Tests : les fichiers « purs » tournent sans isolement (rapide). Un test qui remplace un module
+ou un objet global (`vi.mock`, `vi.spyOn`, `globalThis`…) est isolé tout seul ; un test qui
+compte sur un module neuf sans rien remplacer porte `// @isole` en tête (voir `vite.config.ts`).
+
 **Toujours faire passer `npm run build` avant de commit.** Pas de commit d'un code qui ne
 compile pas ou d'une tâche à moitié faite. La session en ligne de Gianni ne peut pas le lancer :
 pour elle, le contrôle « build » de la PR fait foi (voir « Travailler à deux »).
