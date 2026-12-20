@@ -14,7 +14,7 @@
 
 import { getServiceClient, corsHeaders } from "../_shared/google.ts";
 import { activityText, type ActivityRow } from "../_shared/activityText.ts";
-import { loadNotifPrefs, makePayload, pushReady, sendTo } from "../_shared/push.ts";
+import { deepLinkUrl, loadNotifPrefs, makePayload, pushReady, sendTo } from "../_shared/push.ts";
 
 type Sb = ReturnType<typeof getServiceClient>;
 type Row = ActivityRow & { id: string; actor_name: string | null };
@@ -46,9 +46,11 @@ Deno.serve(async (req: Request) => {
     .select("id, actor_name, verb, entity, label, detail")
     .eq("actor_id", uid).is("pushed_at", null).gte("created_at", since)
     .order("created_at").limit(20);
-  if (error) return res({ ok: true, sent: 0, skipped: "journal_absent" });
+  // « On t'a donné une tâche » (SQL 2026-12-20) : à la personne désignée seulement.
+  const designes = await envoyerDesignations(sb, uid, since);
+  if (error) return res({ ok: true, sent: designes.sent, skipped: "journal_absent" });
   const rows = (rowsRaw ?? []) as Row[];
-  if (!rows.length) return res({ ok: true, sent: 0 });
+  if (!rows.length) return res({ ok: true, sent: designes.sent });
   // Marquées AVANT l'envoi : deux appels rapprochés n'envoient jamais deux fois la même chose.
   await sb.from("agency_activity").update({ pushed_at: new Date().toISOString() }).in("id", rows.map((r) => r.id));
   if (!(await prefOn(sb, "pushTeamActivity"))) return res({ ok: true, sent: 0, skipped: "pref_off" });
@@ -66,5 +68,28 @@ Deno.serve(async (req: Request) => {
 
   // Appareils des AUTRES comptes agence uniquement (jamais l'auteur).
   const { sent } = await sendTo(sb, { agency: true, exclude: uid }, payload);
-  return res({ ok: true, actions: rows.length, sent });
+  return res({ ok: true, actions: rows.length, sent: sent + designes.sent });
 });
+
+/** Notifications des tâches données par l'appelant (file todo_designations, remplie par la base). */
+async function envoyerDesignations(sb: Sb, uid: string, since: string): Promise<{ sent: number }> {
+  const { data, error } = await sb.from("todo_designations")
+    .select("id, todo_id, assignee, actor_name, label")
+    .eq("actor_id", uid).is("pushed_at", null).gte("created_at", since).order("created_at").limit(20);
+  if (error || !data?.length) return { sent: 0 }; // SQL pas encore lancé, ou rien à envoyer
+  const lignes = data as { id: string; todo_id: string; assignee: string; actor_name: string | null; label: string }[];
+  await sb.from("todo_designations").update({ pushed_at: new Date().toISOString() }).in("id", lignes.map((l) => l.id));
+  if (!(await prefOn(sb, "pushTeamActivity")) || !pushReady()) return { sent: 0 };
+  let sent = 0;
+  for (const l of lignes) {
+    const payload = makePayload({
+      kind: "team",
+      title: `${(l.actor_name || "L'équipe").slice(0, 40)} t'a donné une tâche`,
+      body: l.label,
+      url: deepLinkUrl({ open: "view", view: "todo", item: l.todo_id }),
+      tag: `ttp-tache-${l.todo_id}`,
+    });
+    sent += (await sendTo(sb, { userIds: [l.assignee] }, payload)).sent;
+  }
+  return { sent };
+}

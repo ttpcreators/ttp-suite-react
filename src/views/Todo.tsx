@@ -62,6 +62,9 @@ import {
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { X, Pencil, Trash2, MessageSquarePlus, Check, List, Columns3, UserRound, Building2, Plus, Upload, Type, AlignLeft, CalendarClock, ArrowUp, Forward, RotateCcw, Paperclip, ChevronRight } from "@/components/icons";
 import { WeeklyRoutines } from "@/components/WeeklyRoutines";
+import { aLaColonne, filtrerQui, LIBRE, libelleResponsable, nomDe, optionsResponsable, type FiltreQui, type Personne } from "@/lib/todoResponsable";
+import { chargerPersonnes, designer, noteResponsableColumn, prendre, relireResponsable, todosHaveAssignee } from "@/lib/todoResponsableDb";
+import { teamUserId } from "@/lib/team";
 import { FileCard, fileFormatOf } from "@/components/ui/file-card-collections";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { BigStat, CardB } from "@/components/ui/big-stat";
@@ -104,6 +107,10 @@ type Row = {
   /** Tâche de l'agence DEMANDÉE au créateur : il peut la terminer (SQL 2026-11-27, défaut false ;
    *  colonne absente avant ce SQL : undefined). Sinon il la lit dans « Ton agence s'en occupe ». */
   pour_createur?: boolean | null;
+  /** Qui s'en charge (SQL 2026-12-20) : un compte, ou null = Libre. Absente avant le SQL. */
+  assignee?: string | null;
+  /** Qui l'a donnée ou prise (posé par la base). */
+  assigned_by?: string | null;
 };
 
 /** Créateurs prévenus des nouveautés d'une tâche (push) : aucun si elle est interne, ni si
@@ -267,6 +274,8 @@ export function Todo() {
   const [priority, setPriority] = useState<Priority>("moyenne");
   const [creatorList, setCreatorList] = useState<string[]>([]);
   const [collabId, setCollabId] = useState(""); // formulaire : collab à relier (après le SQL collab_id)
+  // Formulaire : qui s'en charge ("" = moi, défaut choisi par Marc ; LIBRE ; sinon un user_id).
+  const [formQui, setFormQui] = useState("");
   // Bouton dédié « Tâche agence » : ouvre le formulaire verrouillé sur l'agence
   // (aucun créateur) et masque le champ « Pour qui » → tâche interne, sans créateur.
   const [forceAgency, setForceAgency] = useState(false);
@@ -368,6 +377,13 @@ export function Todo() {
   };
 
   const [creatorFilter, setCreatorFilter] = useState<CreatorFilter>(null);
+  // « Qui s'en charge » (SQL 2026-12-20) : comptes de l'équipe et freelances, et le compte connecté.
+  const [personnes, setPersonnes] = useState<Personne[]>([]);
+  useEffect(() => {
+    void chargerPersonnes().then(setPersonnes);
+  }, []);
+  const moi = teamUserId();
+  const [quiFilter, setQuiFilter] = useState<FiltreQui>("tous");
   // Filtres priorité et statut : retenus sur l'appareil (les tuiles du haut les pilotent).
   const [prioRaw, setPrioRaw] = useStickyState("todo:priorite", ["__all__", "haute", "moyenne", "basse"] as const, "__all__");
   const priorityFilter: PriorityFilter = prioRaw === "__all__" ? null : prioRaw;
@@ -741,6 +757,7 @@ export function Todo() {
       const list = (data as Row[]) ?? [];
       noteCreatorsColumn(list);
       notePourCreateurColumn(list);
+      noteResponsableColumn(list);
       setError(false);
       setCache("todos", list);
       setRows(list);
@@ -751,7 +768,7 @@ export function Todo() {
   }, [live]);
 
   /** Création d'une tâche (formulaire complet ET barre d'ajout rapide). Renvoie la ligne créée. */
-  const createTodo = async (f: { text: string; descr: string; note: string; due: string; priority: Priority; creators: string[]; interne?: boolean }): Promise<Row | null> => {
+  const createTodo = async (f: { text: string; descr: string; note: string; due: string; priority: Priority; creators: string[]; interne?: boolean; qui?: string }): Promise<Row | null> => {
     // Visible par un créateur avec un passage de trop : créée interne d'office (comme creer_tache
     // du connecteur, décision de Marc du 6 déc. 2026), et le toast dit quoi retirer.
     const alerte = !f.interne && f.creators.length ? alerteTache({ text: f.text, descr: f.descr, creators: f.creators }, roster, titleCase) : null;
@@ -773,6 +790,8 @@ export function Todo() {
       ...visibiliteCreation(f.interne ? 0 : f.creators.length, await todosHavePourCreateur()),
       done: false,
       sort_order: nextOrder(rows ?? []),
+      // Qui s'en charge : sans choix, la base la donne à celui qui la crée (défaut de la colonne).
+      ...(f.qui && (await todosHaveAssignee()) ? { assignee: f.qui === LIBRE ? null : f.qui } : {}),
     };
     const created = await dbInsert("todos", row);
     if (!created) {
@@ -803,8 +822,9 @@ export function Todo() {
       toast("Renseigne la tâche");
       return;
     }
-    const created = await createTodo({ text, descr, note, due, priority, creators: forceAgency ? [] : creatorList, interne: formInterne });
+    const created = await createTodo({ text, descr, note, due, priority, creators: forceAgency ? [] : creatorList, interne: formInterne, qui: formQui });
     if (!created) return;
+    setFormQui("");
     void linkNewToCollab("todos", created.id, collabId);
     setCollabId("");
     setFormOpen(false);
@@ -894,7 +914,11 @@ export function Todo() {
   };
 
   // Base : recherche + filtre créateur (les tuiles du haut comptent sur cette base).
+  const respCol = (rows ?? []).some(aLaColonne);
+  const quiActif: FiltreQui = respCol ? quiFilter : "tous";
+  const quiIds = new Set(filtrerQui(rows ?? [], quiActif, moi).map((r) => r.id));
   const scoped = (rows ?? []).filter((row) => {
+    if (quiActif !== "tous" && !quiIds.has(row.id)) return false;
     if (!matchQuery(query, row.text, row.descr, todoCreators(row).join(" "), row.tag)) return false;
     // Filtre créateur : une tâche partagée compte pour CHACUN de ses créateurs.
     if (creatorFilter === "__agency__") {
@@ -1043,6 +1067,36 @@ export function Todo() {
     }
   };
 
+  // ── Qui s'en charge (SQL 2026-12-20) ──
+  const majResponsable = (id: string, assignee: string | null, assignedBy: string | null) =>
+    setRows((prev) => (prev ?? []).map((r) => (r.id === id ? { ...r, assignee, assigned_by: assignedBy } : r)));
+  const choisirResponsable = async (row: Row, qui: string) => {
+    const avant = row.assignee ?? LIBRE;
+    if (qui === avant) return;
+    const err = await designer(row.id, qui);
+    if (err) {
+      toast(err);
+      return;
+    }
+    const lu = await relireResponsable(row.id);
+    majResponsable(row.id, lu ? lu.assignee : qui === LIBRE ? null : qui, lu ? lu.assigned_by : moi);
+    toast(qui === LIBRE ? "Tâche libre ✓ : celui qui a le temps la prend" : qui === moi ? "Tu t'en charges ✓" : `Donnée à ${nomDe(qui, personnes)} ✓`);
+  };
+  const prendreTache = async (row: Row) => {
+    if (!moi) return;
+    const err = await prendre(row.id, moi);
+    if (err) {
+      toast(err);
+      const lu = await relireResponsable(row.id);
+      if (lu) majResponsable(row.id, lu.assignee, lu.assigned_by);
+      return;
+    }
+    haptic("succes");
+    majResponsable(row.id, moi, moi);
+    toast("Tu t'en charges ✓");
+  };
+  const optionsQui = optionsResponsable(personnes, moi);
+
   // ── Ligne de la liste ──
   const renderRow = (row: Row) => {
     const late = lateDays(row);
@@ -1053,6 +1107,7 @@ export function Todo() {
     const day = shortDay(row.created_at);
     const atts = row.attachments?.length ?? 0;
     const who = whoOf(row);
+    const resp = respCol ? libelleResponsable(row, personnes) : null;
     return (
       <li key={row.id}>
         <SwipeRow
@@ -1095,6 +1150,12 @@ export function Todo() {
               <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-muted-foreground">
                 <CreatorStack names={who.names} photoOf={photoOf} size="xs" />
                 <span className="font-medium text-foreground/80" title={who.full}>{who.short}</span>
+                {resp && (
+                  <span className={resp.libre ? "text-faint" : undefined} title={resp.de ? `Donnée par ${resp.de}` : undefined}>
+                    · {resp.libre ? "Libre" : resp.qui}
+                    {resp.de && <span className="max-sm:hidden"> (de {resp.de})</span>}
+                  </span>
+                )}
                 {/* Trois infos au plus : qui · une date · pièces jointes. La date (déjà dans la fiche)
                     laisse la place au titre sur téléphone. */}
                 {row.done && row.done_at ? (
@@ -1117,6 +1178,18 @@ export function Todo() {
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
+              {resp?.libre && !row.done && moi && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void prendreTache(row);
+                  }}
+                  className="inline-flex h-7 items-center rounded-full bg-field px-3 text-[12px] font-semibold text-foreground transition-colors hover:bg-rowhover"
+                >
+                  Je m'en charge
+                </button>
+              )}
               {subs.length > 0 && (
                 <span className="inline-flex h-6 items-center rounded-full bg-field px-2 text-[12px] font-semibold tabular-nums text-muted-foreground" title="Sous-tâches faites">
                   {subDone} / {subs.length}
@@ -1300,6 +1373,24 @@ export function Todo() {
             </InfoRow>
             {created && !Number.isNaN(created.getTime()) && <InfoRow label="Créée le">{fmtDay(created)}</InfoRow>}
             <InfoRow label="Demandée par">{row.source === "creator" ? "Le créateur" : "L'agence"}</InfoRow>
+            {respCol && row.source !== "creator" && (
+              <InfoRow label="Qui s'en charge">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <Select value={row.assignee ?? LIBRE} onValueChange={(v) => void choisirResponsable(row, v)}>
+                    <SelectTrigger className="h-9 w-auto min-w-[150px] rounded-full bg-surface" aria-label="Qui s'en charge" />
+                    <SelectContent>
+                      {optionsQui.map((o, i) => (
+                        <SelectItem key={o.value} index={i} value={o.value}>{o.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {(() => {
+                    const r = libelleResponsable(row, personnes);
+                    return r?.de ? <span className="text-[12px] text-muted-foreground">de {r.de}</span> : null;
+                  })()}
+                </div>
+              </InfoRow>
+            )}
             {row.source !== "creator" && todoCreators(row).length > 0 && (
               <InfoRow label="Côté créateur">
                 <label className="flex min-h-9 cursor-pointer items-center gap-2 font-medium">
@@ -1744,6 +1835,7 @@ export function Todo() {
     rows !== null && rows.length > 0
       ? (() => {
           const activeCount =
+            (quiActif !== "tous" ? 1 : 0) +
             (creatorFilter != null ? 1 : 0) +
             (priorityFilter != null ? 1 : 0) +
             // Le filtre de statut n'existe (et ne s'applique) qu'en vue liste.
@@ -1762,6 +1854,25 @@ export function Todo() {
                   })),
                 }]
               : []),
+            ...(respCol
+              ? [{
+                  id: "qui",
+                  label: "Qui s'en charge",
+                  value: quiFilter,
+                  onChange: (v: string) => setQuiFilter(v as FiltreQui),
+                  options: [
+                    { value: "tous", label: "Tout le monde" },
+                    { value: "moi", label: "Moi", count: filtrerQui(rows ?? [], "moi", moi).filter((r) => !r.done).length },
+                    { value: "libres", label: "Libres", count: filtrerQui(rows ?? [], "libres", moi).filter((r) => !r.done).length },
+                    { value: "donnees", label: "Données par moi", count: filtrerQui(rows ?? [], "donnees", moi).filter((r) => !r.done).length },
+                    ...personnes.filter((p) => p.user_id !== moi).map((p) => ({
+                      value: `u:${p.user_id}`,
+                      label: p.nom,
+                      count: filtrerQui(rows ?? [], `u:${p.user_id}`, moi).filter((r) => !r.done).length,
+                    })),
+                  ],
+                }]
+              : []),
             {
               id: "priorite",
               label: "Priorité",
@@ -1774,7 +1885,7 @@ export function Todo() {
             <FilterPanel
               activeCount={activeCount}
               groups={groups}
-              onClear={() => { setCreatorFilter(null); setPriorityFilter(null); setTodoFilter("encours"); }}
+              onClear={() => { setQuiFilter("tous"); setCreatorFilter(null); setPriorityFilter(null); setTodoFilter("encours"); }}
               extra={
                 <div className="flex flex-col gap-2">
                   <span className="text-[12px] font-medium text-muted-foreground">Périmètre</span>
@@ -1914,6 +2025,9 @@ export function Todo() {
               </Field>
             )}
             <CollabField value={collabId} onChange={setCollabId} creator={forceAgency ? null : creatorList[0] ?? null} />
+            {respCol && personnes.length > 0 && (
+              <SelectField label="Qui s'en charge" value={formQui || moi || LIBRE} onChange={setFormQui} options={optionsQui} />
+            )}
             {!forceAgency && creatorList.length > 0 && (formInterne ? (
               <p className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted-foreground">
                 Tâche interne : le créateur ne la verra pas.

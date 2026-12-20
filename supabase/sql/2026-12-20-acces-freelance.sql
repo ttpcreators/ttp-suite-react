@@ -195,6 +195,8 @@ returns table (id uuid, text text, creator text, status text, echeance text, cre
    limit 500;
 $$;
 
+-- Relancée après sql/2026-12-20-taches-responsable.sql : relancer celle-ci ensuite (fl_taches y gagne le responsable).
+drop function if exists public.fl_taches(text);
 create or replace function public.fl_taches(p_creator text default null)
 returns table (id uuid, text text, descr text, due text, creator text, priority text,
                done boolean, created_at timestamptz)

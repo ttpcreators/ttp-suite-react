@@ -26,6 +26,9 @@ export type FlIdee = { id: string; text: string; creator: string; status: string
 export type FlTache = {
   id: string; text: string; descr: string | null; due: string | null; creator: string; priority: string | null;
   done: boolean; created_at: string;
+  /** Qui s'en charge (SQL 2026-12-20, absents avant) : son nom, ou null = Libre ; qui l'a donnée. */
+  responsable?: string | null; donnee_par?: string | null;
+  a_moi?: boolean; libre?: boolean; donnee_par_moi?: boolean;
 };
 export type FlRdv = { id: string; date: string | null; time: string | null; title: string; type: string | null; who: string | null };
 export type FlContenu = {
@@ -181,6 +184,8 @@ export function messageErreurFreelance(err: { code?: string; message?: string } 
   if (/texte_invalide/.test(m)) return "Écris un texte (500 caractères au plus).";
   if (/date_invalide/.test(m)) return "Date invalide.";
   if (/deja_traite/.test(m)) return "Déjà traité par quelqu'un d'autre.";
+  if (/deja_prise/.test(m)) return "Quelqu'un vient de la prendre.";
+  if (/sans_createur/.test(m)) return "Cette tâche n'a pas de créateur : garde-la ou demande à l'agence de la reprendre.";
   if (/pas_un_freelance/.test(m)) return "Ce compte n'est pas un compte freelance.";
   if (err?.code === "42501" || /non_autorise/.test(m)) return "Accès refusé.";
   return "Erreur, réessaie";
