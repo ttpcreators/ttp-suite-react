@@ -245,6 +245,9 @@ Chargées avec l'outil `Skill` quand elles servent. Ce sont des conseils : `REDA
 - **influencer-marketing** : contrat de marque, proposition, droits, contrôle de publication, brief.
 - **cold-email, prospecting** : la prospection du lundi, les premiers mails, les relances de marques sans réponse.
 - **sales-enablement, offers** : proposition, objections, formules (trio, série, prolongation de droits).
+- **copywriting** : ce qui doit vendre (proposition, media kit, page créateur, cas client) : une accroche, des preuves, un appel à l'action.
+- **customer-research** : « La lecture du mois des marques » (`fiches/argent.md`).
+- **revue-contrat** : chaque contrat de marque, de toi même (« Relire un contrat de marque », `fiches/marques.md`).
 - **pricing, marketing-psychology** : négocier (ancrage, trois formules), la revue des tarifs.
 - **hooks-viraux, structure-script** : point contenu, veille créative, idées de vidéo.
 - **conseil** : quand Marc écrit « conseil » sur une grosse décision (deal, mise en demeure, exclusivité).

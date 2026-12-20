@@ -74,7 +74,12 @@ Sept jours après l'envoi du bilan (ou 14 jours après la publication s'il n'y e
 - **8 à 10** : sa phrase exacte sur la fiche de la marque (`noter_echange_contact`). Pour la citer ailleurs (proposition, cas client, post), il faut son accord écrit : une phrase prête dans ta réponse de remerciement (« Je peux citer votre phrase, avec votre prénom et votre marque ? »). Sans ce oui, elle reste interne.
 - **6 ou 7** : le détail à corriger devient une règle pour la prochaine collab avec elle (`profil_contact`, une `note`).
 - **5 ou moins, ou une déception** : message à Marc tout de suite, avec la phrase de la marque, ce qui s'est passé d'après les mails, et une réponse prête qui ne se défend pas. Jamais de réponse automatique, jamais transféré au créateur tel quel.
-Au premier lundi du mois, dès trois réponses : la note moyenne et le point qui revient, en une ligne.
+**La lecture du mois des marques** (demande de Marc, 20 décembre 2026), au premier lundi du mois, avec la skill `customer-research` : tu relis tout ce que les marques nous ont écrit le mois passé (avis, réponses aux bilans, retours en cours de collab, « presque oui » et refus). Un message court :
+1. La note moyenne et le nombre de réponses.
+2. **Ce qu'elles aiment chez TTP** : les deux ou trois points qui reviennent, chacun avec une phrase exacte de marque.
+3. **Ce qui les agace** : pareil (un retard de preview, un brief mal compris, une relance de trop).
+4. **La règle qu'on en tire** : une seule, concrète (« preview toujours 48 h avant la date promise »), proposée avec `proposer_action` et `noter_lecon` ; rien n'est enregistré avant le toucher de Marc.
+Moins de trois retours dans le mois : une ligne seulement, sans règle.
 
 ## La revue des tarifs du mois
 
