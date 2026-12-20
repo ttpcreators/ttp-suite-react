@@ -6,6 +6,9 @@ import { toast } from "@/components/ui/toast";
 import { DEFAULT_TEMPLATES, favoriteModels, fillModel, groupModels, modelKey, type ModelVars, type Template } from "@/lib/mailModels";
 import { cn } from "@/lib/utils";
 
+/** Valeur vide stable : un `{}` neuf à chaque rendu relancerait le useMemo. */
+const SANS_FAVORIS: Record<string, boolean> = {};
+
 /**
  * « Modèles » dans la zone de réponse et la fenêtre « Nouveau mail » : les modèles de la
  * page Modèles (fournis + ceux de l'agence), rangés par catégorie, avec recherche et
@@ -20,7 +23,7 @@ export function ModelPicker({ vars, onPick, className }: { vars?: ModelVars; onP
   // Favoris de l'équipe (étoile) : section en tête de liste. Clé du blob : mailModelFavorites.
   const { data: favData } = useAppState<Record<string, unknown>>((s: AppState) => (s["mailModelFavorites"] as Record<string, unknown>) ?? {});
   const [favLocal, setFavLocal] = useState<Record<string, unknown> | null>(null);
-  const favs = favLocal ?? favData ?? {};
+  const favs = favLocal ?? favData ?? SANS_FAVORIS;
   const toggleFav = async (t: Template) => {
     const k = modelKey(t);
     const on = !favs[k];

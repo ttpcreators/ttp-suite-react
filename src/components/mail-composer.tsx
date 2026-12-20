@@ -94,6 +94,19 @@ export function MailComposer({ open, contact, onClose, onSent, defaultBox = "par
   const [saving, setSaving] = useState(false);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
 
+  const applyTemplate = (tpl: MailTemplate | null) => {
+    setTplId(tpl?.id ?? null);
+    if (!tpl || !contact) {
+      if (!tpl) {
+        setSubject("");
+        setBody("");
+      }
+      return;
+    }
+    setSubject(renderTemplate(tpl.subject, contact));
+    setBody(renderTemplate(tpl.body, contact));
+  };
+
   // À l'ouverture : présélectionne le modèle suggéré (relance si déjà touché).
   useEffect(() => {
     if (!open) return;
@@ -112,19 +125,6 @@ export function MailComposer({ open, contact, onClose, onSent, defaultBox = "par
     applyTemplate(tpl);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
-
-  const applyTemplate = (tpl: MailTemplate | null) => {
-    setTplId(tpl?.id ?? null);
-    if (!tpl || !contact) {
-      if (!tpl) {
-        setSubject("");
-        setBody("");
-      }
-      return;
-    }
-    setSubject(renderTemplate(tpl.subject, contact));
-    setBody(renderTemplate(tpl.body, contact));
-  };
 
   const send = () => {
     if (!contact || sending) return;

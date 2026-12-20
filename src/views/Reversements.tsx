@@ -25,6 +25,10 @@ import { fmtDayAny } from "@/lib/dates";
 import { HelpTip } from "@/components/ui/help-tip";
 import { cn } from "@/lib/utils";
 
+/** Valeurs vides stables : un `{}` neuf à chaque rendu relancerait le calcul des reversements. */
+const SANS_TAUX: Record<string, number> = {};
+const SANS_REVERSEMENT: PayoutsMap = {};
+
 /**
  * Suivi des reversements créateurs : combien l'agence doit à chaque créateur
  * (CA encaissé − commission), combien a déjà été payé, et le reste dû.
@@ -48,8 +52,8 @@ export function Reversements() {
   const creators = useCreators();
   const [localPayouts, setLocalPayouts] = useState<PayoutsMap | null>(null);
 
-  const commissions = (app?.creatorCommission as Record<string, number>) ?? {};
-  const payoutsMap: PayoutsMap = localPayouts ?? ((app?.creatorPayouts as PayoutsMap) ?? {});
+  const commissions = (app?.creatorCommission as Record<string, number>) ?? SANS_TAUX;
+  const payoutsMap: PayoutsMap = localPayouts ?? ((app?.creatorPayouts as PayoutsMap) ?? SANS_REVERSEMENT);
   // Le blob live a changé (autre poste, realtime) : il redevient la source de vérité
   const livePayouts = app?.creatorPayouts;
   useEffect(() => {
