@@ -54,7 +54,7 @@ const toOrder = (names: string[]) => Object.fromEntries(names.map((n, i) => [n, 
 
 const FILTERS: { v: Filter; label: string }[] = [
   { v: "toutes", label: "Toutes" },
-  { v: "fiches", label: "Avec fiche contact" },
+  { v: "fiches", label: "Avec fiche" },
   { v: "emails", label: "Email trouvé" },
   { v: "sans", label: "Sans fiche" },
   { v: "masquees", label: "Masquées" },
@@ -63,6 +63,8 @@ const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const esc = (q: string) => q.replace(/[%_\\]/g, "\\$&");
 const dayLabel = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 const hour = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+/** Pastille de filtre : discrète, pleine quand elle est choisie. */
+const pill = (on: boolean) => cn("shrink-0 rounded-full px-3 py-1 text-[12px] font-medium transition-colors", on ? "bg-foreground text-background" : "bg-field text-foreground/70 hover:text-foreground");
 const display = (t: Thread) => t.name?.trim() || (t.username ? `@${t.username}` : "Compte Instagram");
 
 /** « à l'instant », « il y a 12 min », « il y a 3 h », puis en jours. */
@@ -290,23 +292,13 @@ export function Messages() {
   return (
     <>
       <PageHeaderRow>
-        <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          {state?.at ? `Mis à jour ${since(state.at)}` : EMPTY}
-          <HelpTip title="Comment ça marche ?" align="end">
-            <p>Chaque DM reçu arrive en direct, avec une notification. En plus, toutes les 5 heures, l'app relit les conversations du compte Instagram de TTP (les 20 derniers messages de chacune : c'est la limite de Meta).</p>
-            <p><span className="font-medium text-foreground">Répondre</span> : possible depuis l'app dans les 24 h qui suivent le dernier message de la personne (règle de Meta). Au-delà, « Répondre sur Instagram ».</p>
-            <p><span className="font-medium text-foreground">Dossiers</span> : range une conversation avec « Classer » ; crée tes propres titres avec « + ».</p>
-            <p><span className="font-medium text-foreground">Fiches contact</span> : si le @ correspond à une fiche, l'email donné en message y est ajouté s'il manque, et chaque échange est noté dans son suivi de prospection (canal Instagram).</p>
-            <p><span className="font-medium text-foreground">Radar à marques</span> : les marques avec qui tu as déjà une conversation sont mises de côté.</p>
-          </HelpTip>
-        </div>
         <PhoneMenu items={[{ key: "sync", label: syncing ? "Actualisation…" : "Actualiser", icon: RefreshCw, onClick: () => { if (!syncing) void sync(); } }]} />
         <button type="button" onClick={() => void sync()} disabled={syncing} className="ios-phone-hide flex h-9 items-center gap-1.5 rounded-full border border-border px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-50">
           <RefreshCw className={cn("h-3.5 w-3.5", syncing && "animate-spin")} /> Actualiser
         </button>
       </PageHeaderRow>
 
-      {/* État de la liaison avec Instagram : vert = tout marche, rouge = bloqué (avec la raison). */}
+      {/* Liaison avec Instagram bloquée : la raison et « Réessayer ». Quand tout marche, une ligne discrète en tête de liste. */}
       {problem ? (
         <div role="status" className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-2xl border border-danger/30 bg-danger/[0.07] px-4 py-3">
           <span aria-hidden className="h-2.5 w-2.5 shrink-0 self-start rounded-full bg-danger [margin-top:5px]" />
@@ -322,27 +314,8 @@ export function Messages() {
             <RefreshCw className={cn("h-3.5 w-3.5", syncing && "animate-spin")} /> Réessayer
           </button>
         </div>
-      ) : state?.data.ok ? (
-        <div role="status" className="mb-4 flex items-center gap-3 rounded-[20px] bg-surface px-4 py-3">
-          <span aria-hidden className="relative flex h-2 w-2 shrink-0">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-foreground opacity-25 motion-reduce:hidden" />
-            <span className="relative h-2 w-2 rounded-full bg-foreground" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-semibold text-foreground">Instagram connecté{state.data.me ? <span className="font-normal text-muted-foreground"> · @{state.data.me}</span> : null}</p>
-            <p className="text-[12.5px] text-muted-foreground">
-              DM reçus en direct, relecture complète toutes les 5 h · dernière {since(direct && Date.parse(direct.at) > Date.parse(state.at) ? direct.at : state.at)}
-              {(state.data.left ?? 0) > 0 && <> · {state.data.left} conversation{(state.data.left ?? 0) > 1 ? "s" : ""} encore à lire (en cours, tout seul)</>}
-            </p>
-          </div>
-        </div>
       ) : null}
 
-      <div className="mb-3 grid grid-cols-3 gap-2">
-        <Kpi icon={MessagesSquare} n={counts.all} label="conversations" onClick={() => setFilter("toutes")} />
-        <Kpi icon={Contact} n={counts.linked} label="avec fiche" onClick={() => setFilter("fiches")} />
-        <Kpi icon={Mail} n={counts.emails} label="emails trouvés" onClick={() => setEmailsOpen(true)} hint="Voir et copier" />
-      </div>
       {emailsOpen && (
         <EmailsPanel
           threads={threads}
@@ -360,53 +333,69 @@ export function Messages() {
       <div className="grid min-h-[60vh] grid-cols-1 overflow-hidden rounded-[24px] bg-surface md:grid-cols-[340px_minmax(0,1fr)]">
         {/* Liste */}
         <div className={cn("flex min-h-0 min-w-0 flex-col border-foreground/[0.06] md:border-r", current && "hidden md:flex")}>
-          <div className="space-y-2.5 p-3 pb-2">
+          <div className="space-y-2 border-b border-border/60 px-4 pb-3 pt-4">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un nom, un @, un mot, un email…" className="h-9 w-full rounded-full bg-field pl-8 pr-8 text-[13px] outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-foreground/15" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Chercher un nom, un @, un mot, un email" className="h-9 w-full rounded-full bg-field pl-8 pr-8 text-[13px] outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-foreground/15" />
               {q && <button type="button" onClick={() => setQ("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-faint hover:text-foreground" aria-label="Effacer"><X className="h-3.5 w-3.5" /></button>}
             </div>
-            {/* Téléphone : une seule rangée qui défile (pas deux lignes de pastilles). */}
-            <div className="flex flex-wrap gap-1 max-md:-mx-1 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-1 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden">
-              {FILTERS.map((f) => (
-                <button key={f.v} type="button" onClick={() => setFilter(f.v)} className={cn("shrink-0 rounded-full px-3 py-1 text-[11.5px] font-medium transition-colors", filter === f.v ? "bg-foreground text-background" : "bg-field text-foreground/70 hover:text-foreground")}>
-                  {f.label}
-                </button>
-              ))}
-            </div>
-            {/* Dossiers : les titres de l'agence, avec leur nombre de conversations. */}
-            <div className="flex flex-wrap items-center gap-1 max-md:-mx-1 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-1 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden">
-              <Tag className="mr-0.5 h-3 w-3 shrink-0 text-faint" />
+            {/* Filtres et dossiers sur UNE rangée qui défile (plus quatre lignes de pastilles). */}
+            <div className="-mx-4 flex items-center gap-1 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {FILTERS.filter((f) => f.v !== "masquees").map((f) => {
+                const n = f.v === "toutes" ? counts.all : f.v === "fiches" ? counts.linked : f.v === "emails" ? counts.emails : 0;
+                return (
+                  <button key={f.v} type="button" onClick={() => setFilter(f.v)} className={pill(filter === f.v)}>
+                    {f.label}{n ? <span className={cn("ml-1 tabular-nums", filter === f.v ? "opacity-70" : "text-faint")}>{n}</span> : null}
+                  </button>
+                );
+              })}
+              <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-border" />
               {labels.map((l) => {
                 const on = filter === `label:${l}`;
                 return (
-                  <button key={l} type="button" onClick={() => setFilter(on ? "toutes" : `label:${l}`)} className={cn("shrink-0 rounded-full px-3 py-1 text-[11.5px] font-medium transition-colors", on ? "bg-foreground text-background" : "bg-field text-foreground/70 hover:text-foreground")}>
+                  <button key={l} type="button" onClick={() => setFilter(on ? "toutes" : `label:${l}`)} className={pill(on)}>
                     {l}{labelCounts.get(l) ? <span className={cn("ml-1 tabular-nums", on ? "opacity-70" : "text-faint")}>{labelCounts.get(l)}</span> : null}
                   </button>
                 );
               })}
+              <button type="button" onClick={() => setFilter("masquees")} className={pill(filter === "masquees")}>Masquées</button>
               <NewLabel onAdd={addLabel} />
             </div>
+            {/* Où en est la lecture d'Instagram, en une ligne (le détail derrière le « ? »). */}
+            <div className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+              {!problem && state?.data.ok && <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-foreground/60" />}
+              <span className="min-w-0 truncate">
+                {state?.data.me ? `@${state.data.me} · ` : ""}{state?.at ? `à jour ${since(direct && Date.parse(direct.at) > Date.parse(state.at) ? direct.at : state.at)}` : EMPTY}
+                {(state?.data.left ?? 0) > 0 && <> · {state?.data.left} encore à lire</>}
+              </span>
+              <HelpTip title="Comment ça marche ?" align="start">
+                <p>Chaque DM reçu arrive en direct, avec une notification. En plus, toutes les 5 heures, l'app relit les conversations du compte Instagram de TTP (les 20 derniers messages de chacune : c'est la limite de Meta).</p>
+                <p><span className="font-medium text-foreground">Répondre</span> : possible depuis l'app dans les 24 h qui suivent le dernier message de la personne (règle de Meta). Au-delà, « Répondre sur Instagram ».</p>
+                <p><span className="font-medium text-foreground">Dossiers</span> : range une conversation avec « Classer » ; crée tes propres titres avec « + ».</p>
+                <p><span className="font-medium text-foreground">Fiches contact</span> : si le @ correspond à une fiche, l'email donné en message y est ajouté s'il manque, et chaque échange est noté dans son suivi de prospection (canal Instagram).</p>
+                <p><span className="font-medium text-foreground">Radar à marques</span> : les marques avec qui tu as déjà une conversation sont mises de côté.</p>
+              </HelpTip>
+              {counts.emails > 0 && (
+                <button type="button" onClick={() => setEmailsOpen(true)} className="ml-auto shrink-0 font-medium text-foreground/80 transition-colors hover:text-foreground">
+                  {counts.emails} email{counts.emails > 1 ? "s" : ""} à copier
+                </button>
+              )}
+            </div>
           </div>
-          <div className="max-h-[70vh] min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+          <div className="max-h-[70vh] min-h-0 flex-1 overflow-y-auto">
             {view.length ? view.map((t) => {
               const hit = hits?.get(t.id);
               return (
-                <button key={t.id} type="button" onClick={() => setSel(t.id)} className={cn("flex w-full items-start gap-3 rounded-[16px] px-3 py-2.5 text-left transition-colors hover:bg-foreground/[0.04]", sel === t.id && "bg-field hover:bg-field")}>
-                  <Avatar t={t} />
+                <button key={t.id} type="button" onClick={() => setSel(t.id)} aria-current={sel === t.id || undefined} className={cn("flex w-full items-center gap-3 border-b border-border/60 px-4 py-3 text-left transition-colors hover:bg-rowhover", sel === t.id && "bg-muted hover:bg-muted")}>
+                  <Avatar t={t} size={36} />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="truncate text-[13px] font-semibold text-foreground">{display(t)}</span>
-                      <span className="shrink-0 text-[10px] text-faint">{t.updated_at ? fmtAgo(t.updated_at) : ""}</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-[14px] font-medium leading-5 text-foreground">{display(t)}</span>
+                      <span className="shrink-0 text-[12px] leading-5 tabular-nums text-faint">{t.updated_at ? since(t.updated_at) : ""}</span>
                     </div>
-                    <p className="truncate text-[12px] text-muted-foreground">
-                      {hit ? <Rich text={hit} q={q} /> : <>{t.last_from_me ? "Toi : " : ""}{t.last_text}</>}
+                    <p className="truncate text-[13px] leading-5 text-muted-foreground" title={[...labelsOf(t.id), t.contact_id ? "Fiche contact" : "", t.emails?.length ? "Email trouvé" : ""].filter(Boolean).join(" · ") || undefined}>
+                      {hit ? <Rich text={hit} q={q} /> : <>{t.last_from_me ? <span className="text-faint">Toi : </span> : ""}{t.last_text}</>}
                     </p>
-                    <div className="mt-1 flex flex-wrap gap-1">
-                      {labelsOf(t.id).map((l) => <span key={l} className="rounded-full bg-field px-2 py-px text-[10.5px] font-medium text-foreground/60">{l}</span>)}
-                      {t.contact_id && <span className="inline-flex items-center gap-0.5 rounded-full bg-field px-2 py-px text-[10.5px] font-medium text-foreground/60"><Check className="h-2.5 w-2.5" /> Fiche</span>}
-                      {!!t.emails?.length && <span className="inline-flex items-center gap-0.5 rounded-full bg-field px-2 py-px text-[10.5px] font-medium text-foreground/60"><Mail className="h-2.5 w-2.5" /> Email</span>}
-                    </div>
                   </div>
                 </button>
               );
@@ -445,19 +434,6 @@ export function Messages() {
         </div>
       </div>
     </>
-  );
-}
-
-function Kpi({ icon: Icon, n, label, onClick, hint }: { icon: typeof Mail; n: number; label: string; onClick?: () => void; hint?: string }) {
-  return (
-    <button type="button" onClick={onClick} title={hint} className="group/k flex items-center gap-3 rounded-[20px] bg-surface px-4 py-3 text-left transition-colors hover:bg-surface/70">
-      <span className="hidden h-9 w-9 shrink-0 place-items-center rounded-full bg-field text-foreground/60 sm:grid"><Icon className="h-4 w-4" strokeWidth={1.75} /></span>
-      <div className="min-w-0 flex-1">
-        <div className="text-[20px] font-semibold leading-none tracking-[-0.01em] tabular-nums text-foreground">{n}</div>
-        <div className="mt-1 text-[11.5px] leading-tight text-muted-foreground">{label}</div>
-      </div>
-      {hint && <span className="hidden shrink-0 rounded-full bg-field px-2.5 py-1 text-[11px] font-medium text-foreground/70 transition-colors group-hover/k:text-foreground sm:inline">{hint}</span>}
-    </button>
   );
 }
 

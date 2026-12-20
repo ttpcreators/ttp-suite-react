@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import { FolderTabs } from "@/components/ui/folder-tabs";
 import { Tabs } from "@/components/ui/animated-tabs";
+import { PageHeaderRow } from "@/components/ui/page-header";
 import { useNavSub, useSetNavSub } from "@/lib/navSub";
 
 export type MergedTab = { value: string; label: string; View: ComponentType };
@@ -10,7 +11,7 @@ export type MergedTab = { value: string; label: string; View: ComponentType };
  * Stats + Objectifs… L'onglet suit la sous-page de la sidebar (`useNavSub`), comme Contrats.
  * Chaque page garde son propre contenu et ses actions d'en-tête ; seul l'onglet actif est monté.
  *
- * `variant="pills"` : onglets simples au-dessus du contenu, pour une page qui occupe toute la
+ * `variant="pills"` : onglets simples dans l'en-tête de la page (à droite du titre), pour une page qui occupe toute la
  * hauteur (Mails), où le cadre du classeur serait de trop.
  */
 export function MergedPage({ tabs, label, orderKey, variant = "folder" }: {
@@ -27,8 +28,11 @@ export function MergedPage({ tabs, label, orderKey, variant = "folder" }: {
 
   if (variant === "pills") {
     return (
-      <div className="flex h-full min-h-0 flex-col gap-3">
-        <Tabs label={label} items={items} value={current.value} onValueChange={setNavSub} />
+      <div className="flex h-full min-h-0 flex-col">
+        {/* Les onglets vont dans l'en-tête de la page, à droite du titre (comme Debrief). */}
+        <PageHeaderRow>
+          <Tabs label={label} items={items} value={current.value} onValueChange={setNavSub} />
+        </PageHeaderRow>
         <div className="min-h-0 flex-1">
           <View />
         </div>

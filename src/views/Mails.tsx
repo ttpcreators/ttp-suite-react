@@ -32,10 +32,12 @@ import { toast } from "@/components/ui/toast";
 import { parseTouches, nextKind, touchId, type Touch } from "@/lib/touches";
 import { updateTouches } from "@/lib/touchesDb";
 import { MailComposer, type ComposerContact } from "@/components/mail-composer";
-import { BoxChip, BoxDot } from "@/components/mail-box-chip";
+import { BoxChip } from "@/components/mail-box-chip";
 import { BOX_LABEL, BOX_STYLE, readDraft, readDraftRaw, replyDraftKey, scheduleSend, sendFailText, sendGmail, writeDraft, type MailBox, type OutAttachment } from "@/lib/mailSend";
 import { ForwardDialog, MailSettingsDialog, NewMailDialog, ReplyBox, useDeviceDraftKeys, type ForwardReopen } from "@/components/mail-tools";
 import { Tabs } from "@/components/ui/animated-tabs";
+import { PageHeaderRow } from "@/components/ui/page-header";
+import { AddButton } from "@/components/ui/form";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { CreatorBoxMails, useCreatorBoxes } from "@/components/creator-box-mails";
 import { useCreators } from "@/lib/useCreators";
@@ -44,7 +46,7 @@ import { connect as connectGoogle, consumeOAuthReturn } from "@/lib/googleCalend
 import { useSearch } from "@/lib/search";
 import { appInUse, useLiveKey } from "@/lib/useLive";
 import { buildBrandIndex, collabTag, creatorTone, matchCollabs, relanceDays, type BrandIndex, type CollabLite, type MailTag } from "@/lib/mailCollab";
-import { LinkedCollabCard, MailTagChip } from "@/components/mail-collab";
+import { LinkedCollabCard } from "@/components/mail-collab";
 import { MailReactions } from "@/components/mail-reactions";
 import { canReact, reactionErrorText, reactionRecipients, splitReactions, type ReactionPill } from "@/lib/mailReactions";
 import { myDisplayName, teamNames } from "@/lib/team";
@@ -348,7 +350,7 @@ const MODES: { id: Mode; label: string; short: string; wide: string; icon: Lucid
   { id: "boxes", label: "Boîtes des créateurs", short: "Leurs boîtes", wide: "Boîtes créateurs", icon: Mail },
 ];
 const BOX_FILTERS: { id: "all" | MailBox; label: string }[] = [
-  { id: "all", label: "Les deux boîtes" },
+  { id: "all", label: "Toutes" },
   { id: "partnerships", label: BOX_LABEL.partnerships },
   { id: "talent", label: BOX_LABEL.talent },
 ];
@@ -478,8 +480,8 @@ function RowAction({ icon: Icon, label, shortcut, onClick, danger, side = "botto
 }
 
 /** Une conversation de la liste : expéditeur et heure, objet, une ligne d'extrait. */
-function ThreadRow({ t, folder, on, cursor, showBox, draft, creator, creatorPhoto, tags, sentBy, onOpen, onArchive, onTrash, onToggleRead, onNotTodo }: {
-  t: InboxThread; folder: Folder; on: boolean; cursor: boolean; showBox: boolean; draft: boolean;
+function ThreadRow({ t, folder, on, cursor, draft, creator, creatorPhoto, tags, sentBy, onOpen, onArchive, onTrash, onToggleRead, onNotTodo }: {
+  t: InboxThread; folder: Folder; on: boolean; cursor: boolean; showBox?: boolean; draft: boolean;
   creator: string | null; creatorPhoto: string | null;
   /** Prénom de qui de l'équipe a envoyé le dernier mail du fil (« Envoyé par »), sinon "". */
   sentBy?: string;
@@ -499,54 +501,46 @@ function ThreadRow({ t, folder, on, cursor, showBox, draft, creator, creatorPhot
     <li className={mailCardCls(on, cursor)} data-key={keyOf(t)}>
       <SwipeRow actions={swipe}>
         <button type="button" aria-current={on || undefined} onClick={onOpen} className={mailCardBtnCls}>
-          <span className="flex w-full min-w-0 items-start gap-3">
+          <span className="flex w-full min-w-0 items-center gap-3">
             <Initial name={name} email={t.email} size="md" />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              {/* Ligne 1 : qui, puis l'heure (remplacée par les actions au survol). */}
-              <span className="flex min-w-0 items-center gap-1.5">
-                {t.unread && <span className="size-2 shrink-0 rounded-full bg-foreground"><span className="sr-only">Non lu</span></span>}
-                <span className={cn("min-w-0 truncate text-[13.5px] leading-5 text-foreground", t.unread ? "font-semibold" : "font-medium")}>
+              {/* Ligne 1 : qui, puis depuis quand (remplacé par les actions au survol). */}
+              <span className="flex min-w-0 items-center gap-2">
+                {t.unread && <span className="sr-only">Non lu</span>}
+                <span className={cn("min-w-0 truncate text-[14px] leading-5", t.unread ? "font-semibold text-foreground" : "font-medium text-foreground/80")}>
                   {folder === "sent" && <span className="font-normal text-muted-foreground">À : </span>}
                   {name}
                 </span>
-                {t.count > 1 && <span className="shrink-0 text-[12px] tabular-nums leading-5 text-faint">{t.count}</span>}
                 {creator && (
                   <span title={`Créateur : ${titleCase(creator)}`} className="shrink-0">
                     <CreatorAvatar name={creator} photoUrl={creatorPhoto} className="h-4 w-4 rounded-full text-[7px]" />
                   </span>
                 )}
                 <span className="flex-1" />
-                {showBox && <BoxDot box={t.box} className="size-1.5" />}
                 <span className={cn("shrink-0 text-[12px] leading-5 tabular-nums lg:group-focus-within:invisible lg:group-hover:invisible", t.unread ? "font-medium text-foreground" : "text-faint")}>
                   {fmtWhen(t.ts)}
                 </span>
               </span>
-              {/* Ligne 2 : l'objet. */}
-              <span className={cn("min-w-0 truncate text-[13px] leading-5", t.unread ? "font-medium text-foreground" : "text-foreground/85")}>
-                {t.subject || "(sans objet)"}
-              </span>
-              {/* Ligne 3 : l'extrait, et où en est l'échange. */}
-              <span className="flex min-w-0 items-center gap-1.5">
-                {draft && <span className="shrink-0 rounded bg-muted px-1.5 text-[11px] font-medium leading-[18px] text-muted-foreground">Brouillon</span>}
-                {folder === "inbox" && t.direction === "out" && (
-                  <span title="Tu as répondu en dernier : la balle est chez eux" className="inline-flex shrink-0 items-center gap-1 text-[12px] leading-[18px] text-faint">
-                    <Reply className="h-3 w-3" /> Répondu
+              {/* Ligne 2 : quoi. Où en est l'échange en tête, en texte discret ; l'extrait s'affiche au toucher (lecture). */}
+              <span className="flex min-w-0 items-center gap-1.5 text-[13px] leading-5">
+                {draft && <span className="shrink-0 font-medium text-foreground/80">Brouillon ·</span>}
+                {folder === "inbox" && t.direction === "out" && !draft && (
+                  <span title="Tu as répondu en dernier : la balle est chez eux" className="shrink-0 text-faint">{sentBy ? `${sentBy} a répondu` : "Répondu"} ·</span>
+                )}
+                {t.archived && <span className="shrink-0 text-faint">Archivé ·</span>}
+                {folder === "inbox" && t.direction !== "out" && t.kind && (
+                  <span title="N'attend pas de réponse : hors « À traiter »" className="shrink-0 text-faint">{KIND_LABEL[t.kind]} ·</span>
+                )}
+                {folder === "sent" && sentBy && <span className="shrink-0 text-faint">{sentBy} ·</span>}
+                <span title={decodeEntities(t.snippet)} className={cn("min-w-0 truncate", t.unread ? "text-foreground/85" : "text-muted-foreground")}>
+                  {t.subject || "(sans objet)"}
+                </span>
+                {tags?.[0] && (
+                  <span title={tags.map((g) => g.title || g.label).join(" · ")} className="ml-auto shrink-0 pl-2 text-[12px] text-faint">
+                    {tags[0].label}{tags.length > 1 ? ` +${tags.length - 1}` : ""}
                   </span>
                 )}
-                {t.archived && <span className="shrink-0 rounded bg-muted px-1.5 text-[11px] font-medium leading-[18px] text-muted-foreground">Archivé</span>}
-                {folder === "inbox" && t.direction !== "out" && t.kind && (
-                  <span title="N'attend pas de réponse : hors « À traiter »" className="shrink-0 text-[11.5px] leading-[18px] text-faint">{KIND_LABEL[t.kind]} ·</span>
-                )}
-                <span className="min-w-0 truncate text-[12.5px] leading-[18px] text-muted-foreground">
-                  {sentBy ? <span className="text-faint">{sentBy} : </span> : t.direction === "out" && folder === "inbox" && <span className="text-faint">Toi : </span>}
-                  {decodeEntities(t.snippet)}
-                </span>
               </span>
-              {!!tags?.length && (
-                <span className="mt-1 flex flex-wrap gap-1">
-                  {tags.map((g) => <MailTagChip key={g.key} tag={g} />)}
-                </span>
-              )}
             </span>
           </span>
         </button>
@@ -562,31 +556,27 @@ function ThreadRow({ t, folder, on, cursor, showBox, draft, creator, creatorPhot
 }
 
 /** Un brouillon (Gmail ou gardé sur cet appareil), en carte comme les fils de la liste. */
-function DraftRow({ k, subject, to, email, snippet, ts, box, showBox, byClaude, hint, on, onOpen, onDelete }: {
-  k: string; subject: string; to: string; email: string; snippet: string; ts: number; box: MailBox | null; showBox: boolean;
+function DraftRow({ k, subject, to, email, snippet, ts, byClaude, hint, on, onOpen, onDelete }: {
+  k: string; subject: string; to: string; email: string; snippet: string; ts: number; box?: MailBox | null; showBox?: boolean;
   byClaude?: boolean; hint?: string; on: boolean; onOpen: () => void; onDelete: () => void;
 }) {
   return (
     <li className={mailCardCls(on)} data-key={k}>
       <SwipeRow actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: onDelete }]}>
         <button type="button" aria-current={on || undefined} onClick={onOpen} className={mailCardBtnCls}>
-          <span className="flex w-full min-w-0 items-start gap-3">
+          <span className="flex w-full min-w-0 items-center gap-3">
             <Initial name={to || email || "?"} email={email} size="md" />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className="min-w-0 truncate text-[13.5px] font-medium leading-5 text-foreground">
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="min-w-0 truncate text-[14px] font-medium leading-5 text-foreground">
                   <span className="font-normal text-muted-foreground">À : </span>{to || "(aucun destinataire)"}
                 </span>
-                {byClaude && <span title="Préparé par Claude (connecteur)" className="shrink-0 text-[12px] leading-5 text-faint">par Claude</span>}
                 <span className="flex-1" />
-                {showBox && box && <BoxDot box={box} className="size-1.5" />}
                 {ts > 0 && <span className="shrink-0 text-[12px] leading-5 tabular-nums text-faint lg:group-focus-within:invisible lg:group-hover:invisible">{fmtWhen(ts)}</span>}
               </span>
-              <span className="min-w-0 truncate text-[13px] leading-5 text-foreground/85">{subject || "(sans objet)"}</span>
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className="shrink-0 rounded bg-muted px-1.5 text-[11px] font-medium leading-[18px] text-muted-foreground">Brouillon</span>
-                {hint && <span className="shrink-0 text-[12px] leading-[18px] text-faint">{hint}</span>}
-                {snippet && <span className="min-w-0 truncate text-[12.5px] leading-[18px] text-muted-foreground">{snippet}</span>}
+              <span className="flex min-w-0 items-center gap-1.5 text-[13px] leading-5">
+                <span className="shrink-0 text-faint">{byClaude ? "Préparé par Claude" : "Brouillon"}{hint ? ` · ${hint}` : ""} ·</span>
+                <span title={snippet || undefined} className="min-w-0 truncate text-muted-foreground">{subject || "(sans objet)"}</span>
               </span>
             </span>
           </span>
@@ -2242,19 +2232,6 @@ export function Mails() {
   const creatorOn = (n: string) => !!creatorFilter && sameName(creatorFilter, n) && (mode === "inbox" || mode === "sent");
   const rail = (
     <nav aria-label="Dossiers" className="hidden min-h-0 flex-col items-center gap-1 border-r border-border py-3 lg:flex">
-      <button
-        type="button"
-        onClick={openNewMail}
-        aria-label="Nouveau mail"
-        aria-keyshortcuts="c"
-        className="group/tip relative mb-2 flex h-[54px] w-14 shrink-0 flex-col items-center justify-center gap-1 rounded-xl text-foreground transition-colors hover:bg-rowhover"
-      >
-        <span className="grid h-8 w-8 place-items-center rounded-full bg-primary text-primary-foreground">
-          <PenLine className="h-[15px] w-[15px]" />
-        </span>
-        <span className="text-[10.5px] font-medium leading-none">Nouveau</span>
-        <Tip>Nouveau mail <Kbd>c</Kbd></Tip>
-      </button>
       {modes.map((m) => (
         <RailButton
           key={m.id}
@@ -2300,12 +2277,29 @@ export function Mails() {
     </nav>
   );
 
+  const boxSelect = (
+    <label className="relative flex shrink-0 items-center">
+      <span className="sr-only">Boîte affichée</span>
+      <select
+        value={box}
+        onChange={(e) => setBox(e.target.value as "all" | MailBox)}
+        className="h-8 appearance-none rounded-full bg-field pl-3 pr-7 text-[12px] [field-sizing:content] max-lg:bg-transparent max-lg:text-muted-foreground font-medium text-foreground outline-none transition-colors hover:bg-rowhover focus-visible:ring-2 focus-visible:ring-ring/40"
+      >
+        {BOX_FILTERS.map((b) => (
+          <option key={b.id} value={b.id}>
+            {b.label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown aria-hidden className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-faint" />
+    </label>
+  );
+
   // ── Même barre, en ligne (téléphone, tablette) ──────────────────────────
   const mobileNav = (
     <div className={cn("flex items-center gap-1 pb-1 pr-2 pt-2 lg:hidden", readerOpen && "max-lg:hidden")}>
     <div className="flex min-w-0 flex-1 items-center gap-1 px-2">
       <PhoneDropdown
-        dark
         label="Dossier"
         value={linked.find((l) => creatorOn(l.creator)) ? `c:${linked.find((l) => creatorOn(l.creator))!.creator}` : mode}
         onChange={(v) => {
@@ -2328,49 +2322,14 @@ export function Mails() {
         ]}
       />
       <span className="flex-1" />
-      <button type="button" onClick={() => setSettingsOpen(true)} aria-label="Signature et délai d'annulation"
-        className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
-        <Settings2 className="h-4 w-4" />
-      </button>
+      {(mode === "inbox" || mode === "sent") && boxSelect}
     </div>
-    {/* « Écrire » : rond bleu, toujours visible. */}
-    <button type="button" onClick={openNewMail} aria-label="Écrire"
-      className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90">
-      <PenLine className="h-4 w-4" />
-    </button>
     </div>
   );
 
   // ── Liste : boîte de réception / envoyés ────────────────────────────────
   const busyNow = listBusy[folder];
   const errNow = listErr[folder];
-  const boxSelect = (
-    <label className="relative flex shrink-0 items-center">
-      <span className="sr-only">Boîte affichée</span>
-      <span aria-hidden className="pointer-events-none absolute left-2.5 flex gap-0.5">
-        {box === "all" ? (
-          <>
-            <BoxDot box="partnerships" className="size-1.5" />
-            <BoxDot box="talent" className="size-1.5" />
-          </>
-        ) : (
-          <BoxDot box={box} />
-        )}
-      </span>
-      <select
-        value={box}
-        onChange={(e) => setBox(e.target.value as "all" | MailBox)}
-        className="h-8 appearance-none rounded-full bg-field pl-7 pr-7 text-[12px] font-medium text-foreground outline-none transition-colors hover:bg-rowhover focus-visible:ring-2 focus-visible:ring-ring/40"
-      >
-        {BOX_FILTERS.map((b) => (
-          <option key={b.id} value={b.id}>
-            {b.label}
-          </option>
-        ))}
-      </select>
-      <ChevronDown aria-hidden className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-faint" />
-    </label>
-  );
   const metaText = inboxQ
     ? `${localMatches.length} dans la liste${searchLive && search && !search.off && !search.busy ? ` · ${remote.length} de plus dans Gmail` : ""}`
     : `${boxThreads.length} plus récente${boxThreads.length > 1 ? "s" : ""}`;
@@ -2412,23 +2371,29 @@ export function Mails() {
   const inboxCol = (
     <section className={cn(listCls, readerOpen && "max-lg:hidden")} aria-label={folder === "sent" ? "Envoyés" : "Boîte de réception"}>
       <div className="shrink-0 px-3 pb-2.5 pt-2 sm:px-4 lg:border-b lg:border-border lg:pt-3">
-        <div className="flex items-center gap-1">
-          <h2 className="min-w-0 flex-1 truncate pl-1 text-[17px] font-semibold text-foreground max-lg:hidden">{folder === "sent" ? "Envoyés" : "Réception"}</h2>
-          {boxSelect}
-          <span className="flex-1 lg:hidden" />
-          {folder === "inbox" && <ToolButton icon={MailOpen} label="Tout lire" spin={allReadBusy} disabled={allReadBusy || !hasUnreadShown} onClick={() => void markAllRead()} className="h-8 w-8" />}
-          <ToolButton icon={RefreshCw} label="Actualiser" spin={busyNow} disabled={busyNow} onClick={() => void refreshList(folder)} className="h-8 w-8" />
-          <ToolButton icon={Keyboard} label="Raccourcis clavier" shortcut="?" tipSide="bottom-end" onClick={() => setHelpOpen((v) => !v)} className="h-8 w-8 max-lg:hidden" />
-        </div>
-        <div className="mt-2">
-          <SearchField size="sm" inputRef={searchRef} value={inboxQuery} onChange={setInboxQuery} placeholder="Rechercher"
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                e.preventDefault();
-                if (inboxQuery) setInboxQuery("");
-                else e.currentTarget.blur();
-              }
-            }} />
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <SearchField size="sm" inputRef={searchRef} value={inboxQuery} onChange={setInboxQuery} placeholder="Rechercher"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  if (inboxQuery) setInboxQuery("");
+                  else e.currentTarget.blur();
+                }
+              }} />
+          </div>
+          <span className="max-lg:hidden">{boxSelect}</span>
+          {busyNow && <Spin size={14} />}
+          <ActionMenu
+            label="Plus d'actions"
+            buttonClassName="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
+            items={[
+              ...(folder === "inbox" && hasUnreadShown && !allReadBusy ? [{ key: "allread", label: "Tout marquer comme lu", icon: MailOpen, onClick: () => void markAllRead() }] : []),
+              ...(busyNow ? [] : [{ key: "refresh", label: "Actualiser", icon: RefreshCw, onClick: () => void refreshList(folder) }]),
+              { key: "settings", label: "Signature et délai d'annulation", icon: Settings2, onClick: () => setSettingsOpen(true) },
+              ...(phone ? [] : [{ key: "keys", label: "Raccourcis clavier", icon: Keyboard, onClick: () => setHelpOpen((v) => !v) }]),
+            ]}
+          />
         </div>
         {folder === "inbox" && (
           <Tabs
@@ -3074,21 +3039,8 @@ export function Mails() {
           ? "Choisis un contact pour voir tous vos échanges, dans les deux boîtes."
           : mode === "drafts"
             ? "Choisis un brouillon pour le reprendre : une réponse s'ouvre dans son fil, un nouveau mail dans la fenêtre d'écriture. Rien ne part sans ton clic sur Envoyer."
-            : "Choisis un mail dans la liste pour le lire ici."}
+            : "Choisis un mail dans la liste pour le lire et y répondre ici."}
       </p>
-      {mode !== "contacts" && mode !== "drafts" && (
-        <p className="flex flex-wrap items-center justify-center gap-1.5 text-[12px] text-faint">
-          <Kbd className="bg-muted text-muted-foreground">j</Kbd><Kbd className="bg-muted text-muted-foreground">k</Kbd> pour parcourir,
-          <Kbd className="bg-muted text-muted-foreground">?</Kbd> pour tous les raccourcis
-        </p>
-      )}
-      <button
-        type="button"
-        onClick={openNewMail}
-        className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-[13px] font-semibold text-foreground transition-colors hover:bg-rowhover"
-      >
-        <PenLine className="h-3.5 w-3.5" /> Nouveau mail
-      </button>
     </section>
   );
 
@@ -3173,11 +3125,17 @@ export function Mails() {
 
   return (
     <>
+      {!boxesOn && mode !== "creators" && (
+        <PageHeaderRow>
+          <AddButton label="Mail" onClick={openNewMail} />
+        </PageHeaderRow>
+      )}
       <div
         ref={rootRef}
+        data-mail-open={thread ? "" : undefined}
         style={fillH ? { height: fillH } : undefined}
         className={cn(
-          "flex min-w-0 flex-col overflow-clip rounded-[22px] bg-surface lg:grid lg:min-h-[560px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden",
+          "flex min-w-0 flex-col overflow-clip rounded-[22px] lg:grid lg:bg-surface lg:min-h-[560px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden",
           // Téléphone : une discussion ouverte occupe tout l'écran, sans cadre (façon app Mail).
           thread && "max-lg:rounded-none max-lg:border-0 max-lg:bg-transparent",
           mode === "creators" || boxesOn

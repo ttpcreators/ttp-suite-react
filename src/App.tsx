@@ -214,7 +214,7 @@ const FOUNDER_ONLY: ViewId[] = ["facturation", "reversements", "compta", "relanc
 const NO_HIDDEN_IDS: ViewId[] = [];
 
 /** Vues sans en-tête de page posé par App (elles affichent leur propre titre, ou aucun). */
-const NO_PAGE_HEADER: ViewId[] = ["mails", "parametres"];
+const NO_PAGE_HEADER: ViewId[] = ["parametres"];
 
 const PANE_FALLBACK = (
   <div className="grid min-h-[50vh] place-items-center">
@@ -1379,8 +1379,7 @@ export default function App() {
     );
   // (Le mode portail a déjà fait un return anticipé plus haut : ici space === "agency".)
   const primaryTitle = detailCreator ? titleCase(detailCreator) : canSee(active) ? title : "Accès réservé";
-  // Accueil, Mails et Paramètres n'ont pas d'en-tête de page (Mails : client plein écran avec son
-  // propre en-tête ; Paramètres : le titre vit en tête de sa colonne de réglages).
+  // Paramètres n'a pas d'en-tête de page (le titre vit en tête de sa colonne de réglages).
   const showPrimaryH1 = !detailCreator && !NO_PAGE_HEADER.includes(active);
   // Multi-pages actif dès qu'il y a ≥ 2 onglets ou un volet latéral.
   // (Mode iPhone : une seule page affichée à la fois, comme une app ; les onglets du bas déjà
