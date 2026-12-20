@@ -178,15 +178,11 @@ export function SearchField({ value, onChange, placeholder, size = "md", inputRe
 
 /** Liste des fils : lignes simples séparées d'un filet (plus de cartes). */
 export const mailCardListCls = "flex flex-col";
-/** Ligne d'un fil : ouverte = fond léger et trait bleu à gauche ; au clavier = fond léger. */
+/** Ligne d'un fil : ouverte = fond gris léger (sans trait de couleur) ; au clavier = fond de survol. */
 export const mailCardCls = (on: boolean, cursor = false) =>
   cn(
-    "group relative border-b border-border/70 transition-colors before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-r-full before:transition-colors",
-    on
-      ? "bg-primary/[0.06] before:bg-primary dark:bg-white/[0.06]"
-      : cursor
-        ? "bg-rowhover before:bg-transparent"
-        : "before:bg-transparent hover:bg-rowhover",
+    "group relative border-b border-border/60 transition-colors",
+    on ? "bg-muted dark:bg-white/[0.06]" : cursor ? "bg-rowhover" : "hover:bg-rowhover",
   );
 /** Intérieur cliquable d'une ligne. */
 export const mailCardBtnCls = "flex w-full flex-col gap-1 px-4 py-3 text-left";

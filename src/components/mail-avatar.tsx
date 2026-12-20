@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { emailOf, letterColor, resolveAvatar, type Avatar } from "@/lib/mailAvatar";
+import { emailOf, resolveAvatar, type Avatar } from "@/lib/mailAvatar";
 
 const SIZES = { sm: "h-8 w-8 text-[12px]", md: "h-9 w-9 text-[13px]", lg: "h-10 w-10 text-[14px]" } as const;
 
@@ -76,7 +76,7 @@ export function MailAvatar({
     return <span ref={ref} aria-hidden className={cn(base, fallbackClassName)}>{fallback}</span>;
   }
   return (
-    <span ref={ref} aria-hidden className={cn(base, "font-semibold uppercase text-white")} style={{ backgroundColor: letterColor(addr || label || "?") }}>
+    <span ref={ref} aria-hidden className={cn(base, "bg-foreground/[0.07] font-medium uppercase text-muted-foreground")}>
       {label.replace(/^[^\p{L}\p{N}]+/u, "").charAt(0) || "?"}
     </span>
   );

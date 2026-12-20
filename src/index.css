@@ -982,3 +982,11 @@ body {
 [data-theme="studio"] .bg-badge {
   box-shadow: 0 0 0 2px var(--surface);
 }
+
+/* Téléphone et tablette : un mail ouvert occupe tout l'écran (façon app Mail),
+   le titre de la page et ses onglets s'effacent le temps de la lecture. */
+@media (max-width: 1023.98px) {
+  .page-head:has(~ * [data-mail-open], ~ [data-mail-open]) {
+    display: none;
+  }
+}
