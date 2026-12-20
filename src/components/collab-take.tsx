@@ -116,7 +116,7 @@ export function CollabTakeCard({ collab }: { collab: { id: string; brand: string
         <span className="px-1 text-[12px] text-muted-foreground">Origine du deal{hasContract ? " (taux du contrat)" : " (pas de contrat : taux de la fiche)"}</span>
         <div role="group" aria-label="Origine du deal" className="flex flex-col gap-0.5 rounded-[20px] bg-field p-0.5 sm:flex-row">
           {DEAL_ORIGINS.map((o) => (
-            <button key={o.value} type="button" aria-pressed={origin === o.value} disabled={saving} onClick={() => void saveOrigin(o.value)} className={seg(origin === o.value)}>{o.label}</button>
+            <button key={o.value} type="button" aria-pressed={origin === o.value} disabled={saving} onClick={() => void saveOrigin(o.value)} className={cn(seg(origin === o.value), "h-auto min-h-9 py-1.5 leading-tight")}>{o.label}</button>
           ))}
         </div>
       </div>

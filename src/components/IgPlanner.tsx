@@ -3,7 +3,7 @@ import { EMPTY, fmtDayTime } from "@/lib/dates";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Spin } from "@/components/ui/loader";
 import { Picker } from "@/components/ui/form";
-import { AlertTriangle, CalendarClock, Clapperboard, ExternalLink, GalleryHorizontal, Handshake, Image as ImageIcon, ImagePlus, Pencil, Plus, RefreshCw, RotateCcw, Send, Smartphone, Trash2, UserPlus, X, ArrowLeft, ArrowRight, Sparkles } from "@/components/icons";
+import { AlertTriangle, CalendarClock, Clapperboard, ExternalLink, GalleryHorizontal, Handshake, Image as ImageIcon, ImagePlus, Pencil, Plus, RefreshCw, RotateCcw, Send, Smartphone, Trash2, UserPlus, X, ArrowLeft, ArrowRight } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { cn, initials } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
@@ -368,7 +368,7 @@ function Empty({ onNew }: { onNew: () => void }) {
       <p className="mt-2 text-[13px] font-medium text-foreground">Rien de programmé pour l'instant</p>
       <p className="mx-auto mt-1 max-w-sm text-[12px] text-muted-foreground">Un créateur vient de signer, une collab a cartonné ? Prépare le post maintenant et choisis l'heure : l'app le publie toute seule.</p>
       <button type="button" onClick={onNew} className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover">
-        <Sparkles className="h-3.5 w-3.5 text-primary" /> Préparer un post
+        <Plus className="h-3.5 w-3.5 text-primary" /> Préparer un post
       </button>
     </div>
   );
