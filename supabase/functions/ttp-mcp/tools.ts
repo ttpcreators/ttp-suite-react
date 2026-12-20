@@ -1,7 +1,7 @@
 // ============================================================================
 // ttp-mcp/tools.ts : les outils de TTP Suite pour Claude.
 // Lecture : point du jour, recherche, roster, fiche créateur, mails, DM Instagram,
-// scouting (créateurs / sportifs), Base créateurs, contacts, pipeline, collabs, planning, idées, tâches,
+// scouting (créateurs / sportifs), Base créateurs, contacts, pipeline (et noter_perte), collabs, planning, idées, tâches,
 // factures et méthode TARIF (fondateurs), briefs. Actions : tâche, rendez-vous, idée de contenu (noter, suivre), brouillon de mail, contact,
 // échange noté, scouting, étape de collab, résumé de brief, dispos du mois, stats d'un post dans le bilan.
 // Claude demande l'accord avant chaque action.
@@ -1446,8 +1446,53 @@ const pipeline: Tool = {
       const shown = c ? `${c.person ? `${c.person} · ` : ""}${c.email ?? "sans email"}${r.contact_id ? "" : " (deviné par la marque, pas relié)"}` : "";
       const note = clean(r.contact);
       const extra = note && (!c || !`${c.person ?? ""} ${c.email ?? ""}`.toLowerCase().includes(note.toLowerCase())) ? ` · noté dans la négo : ${note}` : "";
-      return `- ${r.brand} · ${r.stage}${r.creator ? ` · ${titleCase(String(r.creator))}` : ""}${shown ? ` · contact : ${shown}` : ""}${extra}${r.value && r.value !== "—" ? ` · ${r.value}` : ""}${blob ? textePerteRelais(String(r.id), blob) : ""} · ajoutée le ${String(r.created_at).slice(0, 10)}`;
+      return `- ${r.brand} · ${r.stage}${r.creator ? ` · ${titleCase(String(r.creator))}` : ""}${shown ? ` · contact : ${shown}` : ""}${extra}${r.value && r.value !== "—" ? ` · ${r.value}` : ""}${blob ? textePerteRelais(String(r.id), blob) : ""} · ajoutée le ${String(r.created_at).slice(0, 10)} [prospect ${r.id}]`;
     }), ...(blob ? [] : ["(Réglages de l'agence illisibles : raison de la perte et relais non lus.)"])].join("\n"));
+  },
+};
+
+// ── Raison d'un deal perdu (demande de Marc, 20 décembre 2026) ─────────────────────────────
+// Même liste que la page Objectifs (RAISONS_PERTE, src/lib/pilotage.ts) et même blob `prospectPerte`
+// (clé = id du prospect) : ce qu'Alfred note s'affiche tel quel dans « Deals perdus ».
+const RAISONS_PERTE = ["Prix", "Budget de la marque", "Timing", "Créateur pas adapté", "Pas de réponse", "Concurrent", "Autre"] as const;
+
+const noterPerte: Tool = {
+  name: "noter_perte",
+  title: "Noter pourquoi un deal est perdu",
+  description: "Note la raison d'un deal perdu sur la page Objectifs (bloc « Deals perdus »), quand une marque dit non ou ne répond plus. Le prospect par son id (donné par `pipeline`) ou le nom exact de la marque. Raison : Prix, Budget de la marque, Timing, Créateur pas adapté, Pas de réponse, Concurrent ou Autre. La raison vient de ce que la marque a écrit, jamais devinée. `passer_perdu: true` passe aussi le prospect à l'étape « Perdu » s'il n'y est pas encore.",
+  write: true,
+  inputSchema: {
+    type: "object",
+    properties: {
+      prospect: { type: "string", description: "Id du prospect (pipeline) ou nom exact de la marque" },
+      raison: { type: "string", enum: [...RAISONS_PERTE] },
+      passer_perdu: { type: "boolean", description: "Passer aussi le prospect à l'étape « Perdu »" },
+    },
+    required: ["prospect", "raison"],
+    additionalProperties: false,
+  },
+  run: async (sb, _c, a) => {
+    const cle = str(a.prospect);
+    const raison = RAISONS_PERTE.find((r) => r.toLowerCase() === str(a.raison).toLowerCase());
+    if (!cle) return fail("Donne le prospect : son id (pipeline) ou le nom de la marque.");
+    if (!raison) return fail(`Raison inconnue. Choisis : ${RAISONS_PERTE.join(", ")}.`);
+    let q = sb.from("prospects").select("id, brand, stage");
+    q = /^[0-9a-f-]{8,}$/i.test(cle) ? q.eq("id", cle) : q.ilike("brand", cle.replace(/[%_]/g, "\\$&"));
+    const { data, error } = await q.limit(3);
+    if (error) return fail(`Lecture du pipeline impossible : ${error.message}`);
+    const rows = (data as Json[] | null) ?? [];
+    if (rows.length === 0) return fail(`Aucun prospect « ${cle} » dans le pipeline. Vérifie avec pipeline.`);
+    if (rows.length > 1) return fail(`Plusieurs prospects « ${cle} » : ${rows.map((r) => `${r.brand} (${r.stage}) [prospect ${r.id}]`).join(", ")}. Redonne l'id.`);
+    const p = rows[0];
+    const perdu = String(p.stage ?? "").trim().toLowerCase().startsWith("perdu");
+    if (!perdu && a.passer_perdu !== true) return fail(`${p.brand} est à l'étape « ${p.stage} », pas « Perdu ». Si le deal est bien perdu, recommence avec passer_perdu: true.`);
+    if (!perdu) {
+      const { error: e2 } = await sb.from("prospects").update({ stage: "Perdu" }).eq("id", p.id);
+      if (e2) return fail(`Étape non changée : ${e2.message}`);
+    }
+    const { error: e3 } = await sb.rpc("app_state_merge", { p_key: "prospectPerte", p_set: { [String(p.id)]: raison }, p_remove: [] });
+    if (e3) return fail(`Raison non enregistrée : ${e3.message}`);
+    return ok(`${p.brand} : deal perdu, raison « ${raison} » notée${perdu ? "" : " (passé à l'étape Perdu)"}. Visible dans Objectifs › Deals perdus. [prospect ${p.id}]`);
   },
 };
 
@@ -5755,7 +5800,7 @@ const lireContrat: Tool = {
 };
 
 export const TOOLS: Tool[] = [
-  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, collabs, dossierTool, dossierCreateurTool, argentASuivre, messagesCreateursDuJour, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, permisAlfred, prixConseilleTool, bilanAlfredTool, tauxReponseTool, casClientsTool, marquesAutourTool, previsionTool, marquesDormantesTool, ficheEntreprise, noterQuiEstCe, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, grillePrixTool, aValider, ecarterProposition,
+  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, noterPerte, collabs, dossierTool, dossierCreateurTool, argentASuivre, messagesCreateursDuJour, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, permisAlfred, prixConseilleTool, bilanAlfredTool, tauxReponseTool, casClientsTool, marquesAutourTool, previsionTool, marquesDormantesTool, ficheEntreprise, noterQuiEstCe, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, grillePrixTool, aValider, ecarterProposition,
   creerTache, cocherTache, creerEvenement, ideesTool, noterIdee, suivreIdee, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, lireBrouillon, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
   mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents, faitSeul,
   lireBrief, resumerBrief, remplirBrief, lireContrat,
