@@ -48,7 +48,8 @@ export function rememberLang(lang: Lang): void {
 }
 
 try {
-  if (typeof localStorage !== "undefined" && localStorage.getItem(PREF_KEY) === "en") void loadLang("en");
+  // `window` d'abord : sous Node 25 (tests), lire `localStorage` affiche un avertissement.
+  if (typeof window !== "undefined" && window.localStorage?.getItem(PREF_KEY) === "en") void loadLang("en");
 } catch {
   /* stockage indisponible : les textes arriveront avec la fiche */
 }

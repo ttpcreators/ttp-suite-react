@@ -131,26 +131,6 @@ export function ToolButton({ icon: Icon, label, onClick, disabled, busy, spin, d
   );
 }
 
-/** Bouton avec texte de la barre du bas (Répondre, Transférer…). */
-export function BarButton({ icon: Icon, label, onClick, disabled, busy, danger }: {
-  icon: LucideIcon; label: string; onClick: () => void; disabled?: boolean; busy?: boolean; danger?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={cn(
-        "inline-flex h-9 shrink-0 items-center gap-2 rounded-full px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-50",
-        danger && "hover:bg-danger/[0.08] hover:text-dangertext dark:hover:text-dangertext",
-      )}
-    >
-      {busy ? <Spin size={16} /> : <Icon className="h-4 w-4" />}
-      {label}
-    </button>
-  );
-}
-
 /** Champ de recherche en tête de liste (`size="sm"` : 32 px). */
 export function SearchField({ value, onChange, placeholder, size = "md", inputRef, onKeyDown, label }: {
   value: string; onChange: (v: string) => void; placeholder: string;

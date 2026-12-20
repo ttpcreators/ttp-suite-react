@@ -1,22 +1,13 @@
 import { ArrowUpRight, Milestone } from "@/components/icons";
 import { cn, titleCase } from "@/lib/utils";
 import { STEP_COUNT, stepDef } from "@/lib/collabs";
-import { phaseTagCls, type CollabLite, type MailTag } from "@/lib/mailCollab";
+import { phaseTagCls, type CollabLite } from "@/lib/mailCollab";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 
 /*
  * Page Mails (agence) : encart « Collab liée » à côté du mail ouvert et étiquettes
  * de statut sous les lignes de la liste. Rien n'est affiché sans donnée réelle.
  */
-
-/** Petite étiquette colorée (étape de collab, statut du suivi créateur, relance). */
-export function MailTagChip({ tag }: { tag: MailTag }) {
-  return (
-    <span title={tag.title} className={cn("inline-flex shrink-0 items-center rounded-full px-1.5 py-px text-[10.5px] font-semibold leading-4", tag.cls)}>
-      {tag.label}
-    </span>
-  );
-}
 
 /** Une collab de l'encart : Marque × Créateur, étape, cachet, livrables. */
 function CollabBlock({ c, photoOf, onOpen, compact }: {
