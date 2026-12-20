@@ -86,6 +86,8 @@ export const TtpTarget = make("TtpTarget", <><path d="M12 3.5 L20.5 12 L12 20.5 
 export const TtpRoad = make("TtpRoad", <><path d="M4 20.5 L9 3.5 M20 20.5 L15 3.5" /><path d="M12 6 V8 M12 11 V13 M12 16 V18" /></>);
 
 // ── Intelligence, ressources, réglages ───────────────────────────────────────
+/** Agents (Alfred et les autres) : une personne qui a fait sa tâche, pas une étincelle. */
+export const TtpAgent = make("TtpAgent", <><path d="M7 4.5 H12.5 V10 H7 Z" /><path d="M3 20.5 V17 L9.75 13.5 L14 15.7 V20.5 Z" /><path d="M15.5 12 L17.5 14 L21.5 10" /></>);
 export const TtpSpark = make("TtpSpark", <path d="M12 3 L13.8 10.2 L21 12 L13.8 13.8 L12 21 L10.2 13.8 L3 12 L10.2 10.2 Z" />);
 export const TtpHistory = make("TtpHistory", <><path d="M8 3.5 H16 L20.5 8 V16 L16 20.5 H8 L3.5 16 V8 Z" /><path d="M12 7.5 V12 H15.5" /></>);
 export const TtpFiles = make("TtpFiles", <><path d="M8 3 H20 V17 H8 Z" /><path d="M4 7 V21 H16" /></>);
