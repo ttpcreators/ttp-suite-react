@@ -45,6 +45,8 @@ export const TABLES_SAUVEES: readonly TableSauvee[] = [
   pub("envoi_file"), pub("ne_plus_contacter"),
   // Mémoire de travail des sessions Claude (2026-12-17) : règles de l'agence, DM à envoyer
   pub("regles_agence"), pub("dm_a_envoyer"),
+  // Accès freelance (2026-12-20) : qui suit quels créateurs, brouillons, journal
+  pub("freelance_createurs", { cle: ["user_id", "creator"] }), pub("freelance_brouillons"), pub("freelance_journal"),
   // Instagram, TikTok, YouTube : conversations, publications prévues, tris de l'agence
   pub("ig_threads"), pub("ig_messages"), pub("ig_planned"), pub("ig_profile_history", { cle: ["username", "d"] }),
   pub("ig_rivals", { cle: ["username"] }),

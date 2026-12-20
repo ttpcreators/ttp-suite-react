@@ -104,6 +104,7 @@ const Mediakit = lazy(lazyImport(() => import("@/views/Mediakit").then((m) => ({
 const Templates = lazy(lazyImport(() => import("@/views/Templates").then((m) => ({ default: m.Templates }))));
 const CreatorDetail = lazy(lazyImport(() => import("@/views/CreatorDetail").then((m) => ({ default: m.CreatorDetail }))));
 const CreatorSpace = lazy(lazyImport(() => import("@/views/CreatorSpace").then((m) => ({ default: m.CreatorSpace }))));
+const FreelanceSpace = lazy(lazyImport(() => import("@/views/FreelanceSpace").then((m) => ({ default: m.FreelanceSpace }))));
 const Corbeille = lazy(lazyImport(() => import("@/views/Corbeille").then((m) => ({ default: m.Corbeille }))));
 const Activite = lazy(lazyImport(() => import("@/views/Activite").then((m) => ({ default: m.Activite }))));
 const Reversements = lazy(lazyImport(() => import("@/views/Reversements").then((m) => ({ default: m.Reversements }))));
@@ -1250,6 +1251,20 @@ export default function App() {
         />
       </Suspense>
       {/* Notifications et questions de l'espace créateur (la coque agence n'est pas montée ici). */}
+      <Toaster />
+      <ConfirmHost />
+      </ThemeContext.Provider>
+    );
+  }
+
+  // Espace FREELANCE (talent manager externe, 20/12) : ses créateurs seulement, par les
+  // fonctions SQL fl_* ; la base lui refuse tout le reste (voir views/FreelanceSpace.tsx).
+  if (profile?.role === "freelance") {
+    return (
+      <ThemeContext.Provider value={{ dark, toggle: toggleTheme, theme, setTheme }}>
+      <Suspense fallback={<div className="grid min-h-screen place-items-center bg-background"><Loader variant="dot-matrix" size={26} className="text-muted-foreground" /></div>}>
+        <FreelanceSpace dark={dark} onToggleTheme={toggleTheme} onLogout={logout} />
+      </Suspense>
       <Toaster />
       <ConfirmHost />
       </ThemeContext.Provider>

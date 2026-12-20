@@ -104,6 +104,7 @@ pour toute l'équipe dans Paramètres → Apparence → « Couleurs des classeur
 |---|---|---|
 | `CreatorDetail.tsx` | `App.tsx` (surcouche `openDetail`) | Fiche d'un créateur côté agence. |
 | `CreatorSpace.tsx` | `App.tsx` | Espace créateur complet (et aperçu « portail » par l'agence). La plupart des onglets sont écrits dans ce fichier. |
+| `FreelanceSpace.tsx` | `App.tsx` | Espace freelance (talent manager externe, 20/12) : ses créateurs, leurs collabs, briefs, planning, idées, tâches, contenus et ses brouillons. Données par les fonctions SQL `fl_*` (`src/lib/freelanceDb.ts`, logique `src/lib/freelance.ts`). Réglages : `src/components/freelances-reglages.tsx`. |
 | `CreatorGuide.tsx` | `CreatorSpace.tsx` | Onglet `guide` : mode d'emploi pour le créateur. |
 | `CreatorMails.tsx` | `CreatorSpace`, `Mails`, `CreatorDetail` | Boîte mail du créateur (lecture, avis, remarques) et sa vue agence. |
 | `CreatorTracking.tsx` | `RosterTabs`, `CreatorDetail`, `CreatorSpace` | Suivi créateur : fiche éditoriale, suivi mensuel, journal, alertes, feuille de route. |

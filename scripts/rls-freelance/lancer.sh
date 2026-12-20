@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Test des droits d'un compte freelance, sur une base Supabase LOCALE (jamais la prod).
+#
+# Prérequis : Docker (ou Colima) et la CLI Supabase.
+#   1. dans un dossier vide : supabase init, puis supabase start
+#   2. depuis la racine du dépôt :
+#      bash scripts/rls-freelance/lancer.sh <dossier du supabase local> <conteneur db>
+#      (conteneur : supabase_db_<project_id>, `docker ps` le donne)
+#
+# Le script recrée le schéma (SETUP.sql, deux passages pour l'ordre), donne aux rôles
+# les droits par défaut d'un projet hébergé, applique la migration freelance, puis lance
+# test.sql (tout dans une transaction annulée à la fin) et api.mjs (vrais appels HTTP).
+set -euo pipefail
+LOCAL="${1:?dossier du supabase local}"
+DB="${2:-supabase_db_fltest}"
+ICI="$(cd "$(dirname "$0")" && pwd)"
+RACINE="$(cd "$ICI/../.." && pwd)"
+
+psql_local() { docker exec -i "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP="${STOP:-1}" -q "$@"; }
+
+echo "→ Schéma (SETUP.sql, deux passages)"
+STOP=0 psql_local < "$RACINE/supabase/SETUP.sql" > /dev/null 2>&1 || true
+# Les projets Supabase récents ne donnent plus de droits par défaut aux rôles de l'API ;
+# le projet de l'agence, plus ancien, les a. On les remet pour tester comme en prod, puis
+# SETUP.sql (2e passage) applique ses propres retraits.
+psql_local -c "grant usage on schema public, agent to anon, authenticated, service_role;
+  grant all on all tables in schema public, agent to anon, authenticated, service_role;
+  grant all on all sequences in schema public, agent to anon, authenticated, service_role;" > /dev/null
+STOP=0 psql_local < "$RACINE/supabase/SETUP.sql" 2>&1 | grep -E "^psql.*ERROR" || true
+
+echo "→ Migration freelance (deux fois : elle doit être relançable)"
+for f in "$RACINE"/supabase/sql/2026-12-20-acces-freelance*.sql; do
+  psql_local < "$f" > /dev/null 2>&1 || psql_local < "$f"
+  psql_local < "$f" > /dev/null
+done
+
+echo "→ Test SQL"
+psql_local -At < "$ICI/test.sql" | grep -Ev '^[0-9a-f-]{36}$|^$' | tee /tmp/rls-freelance-sql.txt | grep -Ev '^OK ' || true
+grep -q ", 0 échec(s)" /tmp/rls-freelance-sql.txt
+
+echo "→ Test API (HTTP)"
+eval "$(cd "$LOCAL" && supabase status -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=' | sed 's/^/export /')"
+node "$ICI/api.mjs"
