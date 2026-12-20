@@ -210,6 +210,9 @@ const STATUS_OPTIONS: { value: InvoiceStatus; label: string }[] = [
   { value: "retard", label: "En retard" },
   { value: "annulee", label: "Annulée" },
 ];
+// Pastille de couleur de chaque statut dans les filtres (demande de Marc, 20 décembre 2026).
+const STATUS_DOT: Record<InvoiceStatus, string> = { brouillon: "bg-primary", attente: "bg-wait", payee: "bg-ok", retard: "bg-late", annulee: "bg-faint" };
+const QUOTE_DOT: Record<"brouillon" | "envoye" | "accepte" | "refuse" | "expire", string> = { brouillon: "bg-primary", envoye: "bg-wait", accepte: "bg-ok", refuse: "bg-danger", expire: "bg-faint" };
 
 const DEFAULT_ISSUER: Issuer = {
   name: "TTP Creators",
@@ -925,7 +928,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
   const filtered = rows.filter(
     (r) => matchQuery(query, r.ref, r.party, r.creator, r.status) && (statusFilter === "Tous" || shownStatusOf(r) === statusFilter) && inPeriod(r.date, period),
   );
-  const statusChips: { value: InvoiceStatus | "Tous"; label: string }[] = [{ value: "Tous", label: "Tous" }, ...STATUS_OPTIONS];
+  const statusChips: { value: InvoiceStatus | "Tous"; label: string; dot?: string }[] = [{ value: "Tous", label: "Tous" }, ...STATUS_OPTIONS.map((o) => ({ ...o, dot: STATUS_DOT[o.value] }))];
 
   // ── Synthèse (bento) : suit le filtre Période (pas le Statut : c'est une ventilation par statut).
   // Sans période : encaissé de l'année + mois courant, impayés sur TOUTES les factures.
@@ -1992,7 +1995,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
     const accepted = quotes.filter((q) => q.status === "accepte");
     const answered = quotes.filter((q) => ["accepte", "refuse", "expire"].includes(shown(q)));
     const sumHT = (l: Quote[]) => l.reduce((a, q) => a + htOfQuote(q).ht, 0);
-    const chips = [{ value: "Tous", label: "Tous" }, ...(["brouillon", "envoye", "accepte", "refuse", "expire"] as const).map((v) => ({ value: v, label: QUOTE_STATUS_LABEL[v] }))];
+    const chips = [{ value: "Tous", label: "Tous" }, ...(["brouillon", "envoye", "accepte", "refuse", "expire"] as const).map((v) => ({ value: v, label: QUOTE_STATUS_LABEL[v], dot: QUOTE_DOT[v] }))];
     const aRelancer = relancesAFaire(quotes, today);
     const tiles = [
       { label: "En attente de réponse", value: euroUi(sumHT(pending)), foot: `${pending.length} devis envoyé${pending.length > 1 ? "s" : ""}, HT` },
