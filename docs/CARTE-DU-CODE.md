@@ -485,6 +485,7 @@ commandes en base contiennent le secret des crons : ne jamais les recopier dans 
 | `strategie.ts` | La stratégie commerciale de l'agence : les chiffres utiles à l'app et le remplissage du texte, rangé dans la table `agent.strategie` (dépôt public : aucun nom ni dossier ici), lue par l'outil `strategie` et rappelée par `methode_tarif` et `preparer_devis` | `ttp-mcp`, `tableauLundi.ts`, app (`monday-board.tsx`) |
 | `igDraft.ts` | Brouillon de post Instagram de l'agence déposé par Claude dans Planning › Posts Instagram (toujours en brouillon) | `ttp-mcp` (`brouillon_post_instagram`) |
 | `mediakitChiffres.ts` | Mise à jour des seuls chiffres d'une plateforme dans un media kit | `ttp-mcp` (`maj_chiffres_mediakit`), `mediakitControle.ts` |
+| `mediakitMarques.ts` | Marques des collabs publiées ajoutées une fois au media kit (`brandsAuto` : une marque retirée ne revient pas) | `ig-sync` |
 | `contractDraft.ts`, `contractLecture.ts`, `representation.ts` | Brouillons de contrat préparés par Claude (blob `contractDrafts`, ouverts dans la page Contrats) ; texte complet d'un contrat de représentation tel que l'app l'imprime ; moteur du contrat de représentation | `ttp-mcp` (`preparer_contrat`, `lire_contrat`), app (Contrats, `src/lib/representationContract.ts`, `contractRender.ts`) |
 | `versement.ts` | Noter un versement fait à un créateur (blob `creatorPayouts`, même format que l'app) | `ttp-mcp` (`noter_reversement`) |
 | `devisRelances.ts` | Relances des devis envoyés (J+2, J+5, J+10) | `ttp-mcp` (`devis_a_relancer`) |
