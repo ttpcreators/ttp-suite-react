@@ -1524,7 +1524,7 @@ export function debitVideo(duree, octetsMax = 22 * 1024 * 1024) {
 /** Nom d'une pièce jointe de mail copiée sur l'iMac : « 20261124-153000-Brief Nova.pdf ». */
 export function nomPieceMail(nom, quand = new Date()) {
   const id = quand.toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-");
-  const propre = String(nom ?? "").replace(/[\/\\:*?"<>|\u0000-\u001f]/g, "_").replace(/^\.+/, "").trim().slice(0, 120) || "piece";
+  const propre = String(nom ?? "").replace(/[/\\:*?"<>|\u0000-\u001f]/g, "_").replace(/^\.+/, "").trim().slice(0, 120) || "piece";
   return `${id}-${propre}`;
 }
 

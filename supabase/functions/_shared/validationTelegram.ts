@@ -294,7 +294,7 @@ export function messageMaj(
  */
 export function alerteHtml(texte: string): string {
   const brut = String(texte ?? "")
-    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu, "")
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]|\u{FE0F}|\u{200D}/gu, "")
     .replace(/\s+/g, " ")
     .trim();
   const m = /^([^:]{3,60}?) : (.+)$/.exec(brut);

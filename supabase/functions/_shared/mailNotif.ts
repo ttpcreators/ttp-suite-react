@@ -49,8 +49,8 @@ export function decodeEntities(s: string): string {
  */
 export function cleanSnippet(raw: string, max = 90): string {
   let s = decodeEntities(String(raw ?? ""))
-    .replace(/͏/g, "")
-    .replace(/[­؜ᅟᅠ឴឵᠎​-‏‪-‮⁠-⁯ㅤ﻿ﾠ]/g, "")
+    .replace(/\u034f/g, "")
+    .replace(/[\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufeff\uffa0]|\u115f|\u1160|\u17b4|\u17b5/g, "")
     .replace(/\s+/g, " ")
     .trim();
   // Début de la citation d'une réponse : on garde seulement le nouveau texte.
