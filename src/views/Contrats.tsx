@@ -168,7 +168,8 @@ export function Contrats() {
   const [total, setTotal] = useState(0);
   const tabs: { value: ContratsTab; label: string; count?: number }[] = [
     { value: "tous", label: "Tous", count: total || undefined },
-    { value: "marque", label: TYPE_META.marque.chip },
+    // « Marque × Créateur » coupé dans l'onglet : le nom court suffit, le titre de la page dit le reste.
+    { value: "marque", label: "Marques" },
     { value: "repr", label: TYPE_META.repr.chip },
     { value: "ugc", label: TYPE_META.ugc.chip },
     ...(isFounder ? [{ value: "echeances" as const, label: "Fins de contrat" }] : []),
@@ -179,6 +180,7 @@ export function Contrats() {
     <FolderTabs
       label="Sous-pages Contrats"
       orderKey="contrats"
+      maxTabWidth={208}
       items={tabs}
       value={contratsTabFromSub(navSub)}
       // Même effet qu'un clic sur la sous-page dans la sidebar.

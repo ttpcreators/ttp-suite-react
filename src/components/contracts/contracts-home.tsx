@@ -8,7 +8,6 @@ import { listAppStateKey, useAppState, type AppState } from "@/lib/appState";
 import { CONTRACT_DRAFTS_KEY, lireBrouillons, type ContractDraft } from "../../../supabase/functions/_shared/contractDraft.ts";
 import { useCreators } from "@/lib/useCreators";
 import { printHtml } from "@/lib/printPdf";
-import { myDisplayName } from "@/lib/team";
 import { estContratTest, representationHTML } from "@/lib/representationContract";
 import { toast } from "@/components/ui/toast";
 import { AddMenuButton, Picker } from "@/components/ui/form";
@@ -24,12 +23,10 @@ import {
   STATUSES,
   STATUS_META,
   TYPE_META,
-  buildCategories,
   buildRows,
   countByStatus,
   filterRows,
   fmtDate,
-  plural,
   rowName,
   sortRows,
   type ContractRow,
@@ -135,18 +132,9 @@ export function ContractsHome({
   const [relance, setRelance] = useState<ContractRow | null>(null);
   // Contrat réglé « Contrat test » qu'on marque signé : jamais sans le dire.
   const [testASigner, setTestASigner] = useState<ContractRow | null>(null);
-  const [myName, setMyName] = useState("");
-  useEffect(() => {
-    let alive = true;
-    void myDisplayName().then((n) => alive && setMyName(n === "Agence" ? "" : n));
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   const counts = countByStatus(rows);
   const visible = sortRows(filterRows(rows, { tab, q, creator: fCreator, type: fType }), sort);
-  const categories = buildCategories(rows);
   const photoOf = (name: string) => creators.find((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase())?.photo_url ?? null;
   const activeFilters = (fCreator ? 1 : 0) + (fType ? 1 : 0);
   const creatorOpts = useMemo(() => {
@@ -263,22 +251,6 @@ export function ContractsHome({
         </section>
       )}
 
-      {/* Bandeau d'accueil : ce qui attend une signature */}
-      {pending > 0 && (
-        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 max-md:hidden sm:px-5">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-wait-soft text-[13px] font-semibold text-wait">{pending}</span>
-          <p className="min-w-0 flex-1 text-[14px] text-foreground">
-            {myName && <span className="font-semibold">Re, {myName} ! </span>}
-            <span className={myName ? "text-muted-foreground" : undefined}>{pending > 1 ? `${pending} contrats attendent une signature.` : "1 contrat attend une signature."}</span>
-          </p>
-          {tab !== "pending" && (
-            <button type="button" onClick={() => setTab("pending")} className="text-[13px] font-medium text-primary underline-offset-4 hover:underline">
-              Voir
-            </button>
-          )}
-        </div>
-      )}
-
       {/* Téléphone : le statut dans un menu déroulant, pas d'onglets qui défilent */}
       <PhoneDropdown
         className="md:hidden"
@@ -308,14 +280,18 @@ export function ContractsHome({
         </MotionTabs>
       </div>
 
-      {/* ── Catégories ── */}
-      <section className="mt-6">
+      {/* ── Tes contrats ── */}
+      <section className="mt-8">
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <h2 className="mr-auto text-[16px] font-semibold text-foreground">Catégories</h2>
-          <button type="button" onClick={() => setFilterOpen((o) => !o)} aria-expanded={filterOpen} className={cn(outlineBtn, "h-8 px-3", activeFilters > 0 && "border-foreground")}>
-            <ListFilter className="h-3.5 w-3.5" /> Filtrer
-            {activeFilters > 0 && <span className="rounded-full bg-foreground px-1.5 text-[11px] font-semibold tabular-nums text-background">{activeFilters}</span>}
-          </button>
+          <h2 className="text-[16px] font-semibold text-foreground">Tes contrats</h2>
+          <span className="text-[12.5px] tabular-nums text-muted-foreground">{visible.length}</span>
+          <div className="ml-auto flex items-center gap-2">
+            <button type="button" onClick={() => setFilterOpen((o) => !o)} aria-expanded={filterOpen} className={cn(outlineBtn, "h-8 px-3", activeFilters > 0 && "border-foreground")}>
+              <ListFilter className="h-3.5 w-3.5" /> Filtres
+              {activeFilters > 0 && <span className="rounded-full bg-foreground px-1.5 text-[11px] font-semibold tabular-nums text-background">{activeFilters}</span>}
+            </button>
+            <Picker size="sm" className="w-36" ariaLabel="Trier par" value={sort} onChange={(v) => setSort(v as SortKey)} options={SORT_OPTS} />
+          </div>
         </div>
         {filterOpen && (
           <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface p-3">
@@ -342,87 +318,7 @@ export function ContractsHome({
             )}
           </div>
         )}
-        <div className="grid grid-cols-1 gap-2 rounded-2xl bg-panel p-2 sm:grid-cols-3 sm:gap-3 sm:p-3">
-          {categories.map((c) => {
-            const on = fType === c.type;
-            const shown = c.creators.slice(0, 3);
-            return (
-              <div
-                key={c.type}
-                role="button"
-                tabIndex={0}
-                aria-pressed={on}
-                onClick={() => setFType(on ? "" : c.type)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setFType(on ? "" : c.type);
-                  }
-                }}
-                className={cn(
-                  "flex min-w-0 cursor-pointer flex-col rounded-2xl border bg-card p-4 text-left transition-colors hover:border-foreground/30 sm:p-5",
-                  on ? "border-foreground" : "border-border",
-                )}
-              >
-                <div className="flex items-start gap-2.5">
-                  <span className={cn("mt-2 h-2.5 w-2.5 shrink-0 rounded-full", TYPE_META[c.type].dot)} />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[18px] font-semibold leading-snug text-foreground">{TYPE_META[c.type].label}</div>
-                    <div className="mt-1 text-[13px] text-muted-foreground">{c.count ? plural(c.count, "document", "documents") : "Aucun document"}</div>
-                  </div>
-                  <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                    <ActionMenu
-                      buttonClassName="h-8 w-8"
-                      items={[
-                        { key: "new", label: `Nouveau contrat ${TYPE_META[c.type].label}`, icon: FileText, onClick: () => onNew(c.type) },
-                        { key: "only", label: on ? "Voir tous les types" : "Voir seulement ce type", icon: ListFilter, onClick: () => setFType(on ? "" : c.type) },
-                      ]}
-                    />
-                  </div>
-                </div>
-                <div className="mt-5 flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1.5 text-[12px] text-muted-foreground">
-                  {c.creators.length > 0 ? (
-                    <>
-                      <span>Partagé avec</span>
-                      <span className="flex -space-x-1.5">
-                        {shown.map((n) => (
-                          <CreatorAvatar key={n} name={n} photoUrl={photoOf(n)} className="h-7 w-7 rounded-full border-2 border-card text-[10px]" />
-                        ))}
-                        {c.creators.length > shown.length && (
-                          <span className="grid h-7 min-w-7 place-items-center rounded-full border-2 border-card bg-muted px-1 text-[10px] font-semibold text-muted-foreground">+{c.creators.length - shown.length}</span>
-                        )}
-                      </span>
-                      {c.brands.length > 0 && <span className="text-foreground">+{plural(c.brands.length, "marque", "marques")}</span>}
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onNew(c.type);
-                      }}
-                      className="font-medium text-primary hover:underline"
-                    >
-                      Créer le premier
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
 
-      {/* ── Tes contrats ── */}
-      <section className="mt-8">
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <h2 className="text-[16px] font-semibold text-foreground">Tes contrats</h2>
-          <span className="text-[12.5px] tabular-nums text-muted-foreground">{visible.length}</span>
-          <div className="ml-auto flex items-center gap-2">
-            <span className="text-[12.5px] text-muted-foreground max-sm:hidden">Trier par</span>
-            <Picker size="sm" className="w-40" ariaLabel="Trier par" value={sort} onChange={(v) => setSort(v as SortKey)} options={SORT_OPTS} />
-          </div>
-        </div>
         <div className="space-y-2 rounded-2xl bg-panel p-2 sm:p-3">
           {loading && !data ? (
             <div className="rounded-xl border border-border bg-card px-5 py-10 text-center text-[13px] text-faint">Chargement des contrats…</div>
