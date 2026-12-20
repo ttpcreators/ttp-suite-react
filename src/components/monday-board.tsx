@@ -69,6 +69,7 @@ function Marc({ s }: { s: Semaine }) {
   const m = s.marc;
   return (
     <Colonne titre="Marc" sous="Relation et closing">
+      <Ligne label="Mails envoyés" valeur={m.mailsEnvoyes} note={m.mailsEnvoyes != null ? "(app et Claude)" : undefined} />
       <Ligne label="Visios faites" valeur={m.visios} cible={6} />
       <Ligne label="Devis envoyés" valeur={m.devisEnvoyes} />
       <Ligne label="Deals signés" valeur={m.dealsSignes} note={m.dealsSignes ? `(${m.dealsPayes} payés)` : undefined} />

@@ -5,8 +5,12 @@
 //   Gianni : contacts touchés par canal (journal de contact des fiches, `contacts.touches`),
 //            taux de réponse, contacts passés à Marc (tâches « Visio : … »), créatrices
 //            approchées (Scouting, `creator_pool.last_contacted`).
-//   Marc   : visios faites (planning : calls et réunions passés), devis envoyés (Facturation
+//   Marc   : mails envoyés (journal des envois `email_activity`, auteur Marc : depuis l'app ou
+//            par Claude sur son compte ; un mail parti directement de Gmail n'a pas d'auteur),
+//            visios faites (planning : calls et réunions passés), devis envoyés (Facturation
 //            → Devis), deals signés (étape « Signature » des collabs) et montant moyen.
+//   Les « Mails envoyés » de Gianni comptent tout ce qui part des boîtes de l'agence (relève
+//   Gmail, sans auteur) : Marc et Gianni écrivent depuis les mêmes boîtes.
 // Incidents de conformité (semaine et mois) : journal `conformiteIncidents` du blob agence,
 // rempli par ig-sync (_shared/conformite.ts), comptés à la date du post.
 // Puis le mois en cours face aux cibles : montant HT signé, deal moyen, part de Léna,
@@ -19,6 +23,7 @@ import { CIBLES_MENSUELLES, VOLUMES_SEMAINE } from "./strategie.ts";
 import { amountOf } from "./reversements.ts";
 import { incidentCompte, readJournal } from "./conformite.ts";
 import { toutLire } from "./toutLire.ts";
+import { porteurDeNom } from "./dealsEquipe.ts";
 
 export type Canal = "email" | "linkedin" | "instagram" | "whatsapp" | "tel" | "autre";
 export const CANAUX: { key: Canal; label: string; cible: number | null }[] = [
@@ -41,6 +46,8 @@ export type TableauIn = {
   signatures: SignatureIn[];
   /** Journal de conformité (date du post de chaque incident) ; null = pas encore tenu → « non mesuré ». */
   incidents?: { at?: unknown }[] | null;
+  /** Mails sortants signés (`email_activity` : date, `envoye_par_nom`) ; null = journal illisible → « non mesuré ». */
+  envoisSignes?: { at?: unknown; par?: unknown }[] | null;
 };
 
 export type Semaine = {
@@ -56,7 +63,8 @@ export type Semaine = {
     passesAMarc: number;
     creatricesApprochees: number;
   };
-  marc: { visios: number; devisEnvoyes: number | null; dealsSignes: number; dealsPayes: number; montantHT: number; montantMoyen: number | null };
+  /** mailsEnvoyes : envois signés Marc (app ou Claude), une ligne par destinataire ; null = non mesuré. */
+  marc: { mailsEnvoyes: number | null; visios: number; devisEnvoyes: number | null; dealsSignes: number; dealsPayes: number; montantHT: number; montantMoyen: number | null };
   /** Incidents de conformité (posts publiés cette semaine-là) ; null = non mesuré. */
   incidentsConformite: number | null;
 };
@@ -178,6 +186,7 @@ function semaine(d: TableauIn, du: string, au: string, aujourdhui: string): Sema
       creatricesApprochees: d.creatorPool.filter((p) => dans(jourDe(p.last_contacted), du, au)).length,
     },
     marc: {
+      mailsEnvoyes: d.envoisSignes == null ? null : d.envoisSignes.filter((e) => porteurDeNom(String(e.par ?? "")) === "marc" && dans(jourDe(e.at), du, au)).length,
       visios: d.events.filter((e) => e.deleted !== true && /^(call|reunion)$/.test(String(e.type ?? "")) && dans(jourDe(e.date), du, finVisios)).length,
       devisEnvoyes: d.quotes == null ? null : d.quotes.filter((q) => /^(envoye|accepte|refuse)$/.test(String(q.status ?? "")) && dans(jourDe(q.issueDate ?? q.createdAt), du, au)).length,
       dealsSignes: signes.length,
@@ -232,7 +241,7 @@ function texteSemaine(s: Semaine, titre: string): string {
   return [
     `## ${titre} (du ${frJour(s.du)} au ${frJour(s.au)})`,
     `Gianni : ${CANAUX.map((c) => `${c.label} ${sur(g.parCanal[c.key].envois, c.cible)}`).join(" · ")} · contacts touchés ${g.contactsTouches} · réponses ${g.reponses}${g.tauxReponse != null ? ` (${g.tauxReponse} %)` : ""} · passés à Marc ${g.passesAMarc} · créatrices approchées ${sur(g.creatricesApprochees, VOLUMES_SEMAINE.approchesCreatrices)}`,
-    `Marc : visios ${m.visios} · devis envoyés ${m.devisEnvoyes ?? "non mesuré"} · deals signés ${m.dealsSignes} (dont ${m.dealsPayes} payés) · ${eur(m.montantHT)} HT${m.montantMoyen != null ? ` · moyen ${eur(m.montantMoyen)}` : ""}`,
+    `Marc : mails envoyés ${m.mailsEnvoyes ?? "non mesuré"} (depuis l'app ou par Claude) · visios ${m.visios} · devis envoyés ${m.devisEnvoyes ?? "non mesuré"} · deals signés ${m.dealsSignes} (dont ${m.dealsPayes} payés) · ${eur(m.montantHT)} HT${m.montantMoyen != null ? ` · moyen ${eur(m.montantMoyen)}` : ""}`,
     `Conformité : incidents ${s.incidentsConformite ?? "non mesuré"}`,
   ].join("\n");
 }
@@ -301,6 +310,12 @@ export async function chargerTableau(sb: Sb, now: Date, quotes: TableauIn["quote
     ? await sb.from("collab_steps").select("collab_id, step, reached_at").lte("step", ETAPES_SIGNATURE).in("collab_id", candidats).limit(3000)
     : { data: [], error: null };
   if (toutes.error) throw new Error(toutes.error.message);
+  // Envois signés (« Envoyé par ») : à part, une lecture ratée (droits, colonne absente) ne
+  // casse pas le tableau, elle laisse « non mesuré ».
+  const envois = await toutLire<{ created_at: string; envoye_par_nom: string | null }>((de, fin) =>
+    sb.from("email_activity").select("created_at, envoye_par_nom").eq("direction", "out").not("envoye_par_nom", "is", null)
+      .gte("created_at", depuisIso).order("created_at").order("id").range(de, fin)
+  ).catch(() => null);
   const dates = datesSignature((toutes.data ?? []) as { collab_id: string; step: number; reached_at: string }[]);
   const ids = [...dates.entries()].filter(([, at]) => at >= depuisIso).map(([id]) => id);
   const collabs = ids.length ? await sb.from("collabs").select("id, cachet, creator, brand").in("id", ids) : { data: [], error: null };
@@ -314,6 +329,7 @@ export async function chargerTableau(sb: Sb, now: Date, quotes: TableauIn["quote
     quotes,
     // Clé absente du blob (ig-sync pas encore déployé) : « non mesuré », jamais 0 inventé.
     // Une exclusivité encore « à confirmer » n'est pas un incident (elle se vérifie d'abord).
+    envoisSignes: !envois || envois.error ? null : envois.data.map((e) => ({ at: e.created_at, par: e.envoye_par_nom })),
     incidents: journalConformite == null ? null : Object.values(readJournal(journalConformite)).filter((e) => incidentCompte(e.type)).map((e) => ({ at: e.at })),
     signatures: ids.map((id) => {
       const c = byId.get(id) ?? {};

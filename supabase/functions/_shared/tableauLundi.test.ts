@@ -72,7 +72,7 @@ describe("tableauLundi", () => {
   });
 
   it("Marc cette semaine : visios passées seulement, devis envoyés, deals et montant", () => {
-    expect(t.maintenant.marc).toEqual({ visios: 1, devisEnvoyes: 1, dealsSignes: 2, dealsPayes: 1, montantHT: 1000, montantMoyen: 1000 });
+    expect(t.maintenant.marc).toEqual({ mailsEnvoyes: null, visios: 1, devisEnvoyes: 1, dealsSignes: 2, dealsPayes: 1, montantHT: 1000, montantMoyen: 1000 });
   });
 
   it("semaine précédente", () => {
@@ -85,6 +85,18 @@ describe("tableauLundi", () => {
       mois: "2026-11", montantHT: 1400, cible: null, deals: 3, dealsPayes: 2, montantMoyen: 700,
       partLena: 71, creatricesQuiSignent: 2, carnetTraite: 3, carnetTotal: 4, agencesActives: 1,
     });
+  });
+
+  it("mails de Marc : envois signés Marc de la semaine, ni Gianni ni sans auteur", () => {
+    const avec = tableauLundi({ ...d, envoisSignes: [
+      { at: "2026-11-17T09:00:00Z", par: "Marc.M" }, { at: "2026-11-18T09:00:00Z", par: "marc" },
+      { at: "2026-11-18T09:00:00Z", par: "Gianni.V" }, { at: "2026-11-18T09:00:00Z", par: "" },
+      { at: "2026-11-12T09:00:00Z", par: "Marc" },
+    ] }, NOW);
+    expect(avec.maintenant.marc.mailsEnvoyes).toBe(2);
+    expect(avec.precedente.marc.mailsEnvoyes).toBe(1);
+    expect(tableauTexte(avec)).toContain("Marc : mails envoyés 2");
+    expect(t.maintenant.marc.mailsEnvoyes).toBeNull();
   });
 
   it("devis illisibles : non mesuré", () => {
