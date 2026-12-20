@@ -79,7 +79,7 @@ export const TABLES_EXCLUES: Readonly<Record<string, RaisonExclusion>> = {
   mcp_grants: "jetons", push_subscriptions: "jetons", sync_state: "jetons",
   ig_quota: "technique", yt_quota: "technique", ig_sync_state: "technique", nav_seen: "technique", today_marks: "technique",
   activity_events: "technique",
-  error_log: "journaux", mcp_log: "journaux", agency_activity: "journaux", ig_connexions: "journaux",
+  error_log: "journaux", mcp_log: "journaux", agency_activity: "journaux", todo_designations: "journaux", ig_connexions: "journaux",
   rdv_journal: "journaux", "agent.journal": "journaux", "agent.evenements": "journaux", "agent.cockpits": "journaux",
   "agent.alertes_telegram": "journaux", rappels_createurs: "journaux",
   mediakit_ouvertures: "technique",

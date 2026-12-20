@@ -68,6 +68,8 @@ export const ajouterIdee = (creator: string, text: string) => ecrire("fl_ajouter
 export const ajouterTache = (creator: string, text: string, due: string | null) =>
   ecrire("fl_ajouter_tache", { p_creator: creator, p_text: text, p_due: due || null });
 export const cocherTache = (id: string, done: boolean) => ecrire("fl_cocher_tache", { p_id: id, p_done: done });
+/** « Je m'en charge » (une tâche libre de ses créateurs) ou la libérer (prendre = false). */
+export const prendreTache = (id: string, prendre = true) => ecrire("fl_prendre_tache", { p_id: id, p_prendre: prendre });
 export const proposerBrouillon = (b: { creator: string; pour: "createur" | "marque"; corps: string; objet?: string; destinataire?: string; collab?: string | null }) =>
   ecrire("fl_proposer", {
     p_creator: b.creator, p_pour: b.pour, p_corps: b.corps,

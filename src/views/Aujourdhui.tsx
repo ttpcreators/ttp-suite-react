@@ -22,6 +22,10 @@ import { openLater } from "@/lib/openLater";
 import { depotsEnAttente, type Depot } from "../../supabase/functions/_shared/depots.ts";
 import { useNavActionSlot } from "@/lib/navAction";
 import { requestIntent } from "@/lib/openIntent";
+import { MesTaches, sousTitre, type TacheCarte } from "@/components/mes-taches";
+import { aLaColonne, libelleResponsable, mesTaches, nomDe, type AvecResponsable, type Personne } from "@/lib/todoResponsable";
+import { chargerPersonnes, prendre } from "@/lib/todoResponsableDb";
+import { teamUserId } from "@/lib/team";
 import { openCommandPalette } from "@/lib/commandPalette";
 import { useRestrictedViews } from "@/lib/restrictedViews";
 import { parseDueDate, rappelEcheanceEmail, relanceEmail, type RelanceInvoice, type Reminders } from "@/lib/relance";
@@ -634,6 +638,10 @@ export function Aujourdhui() {
 
   // Mêmes requêtes que To-do, Planning (agenda) et Aperçu (briefs).
   const [todos, setTodos] = useState<AujTodo[] | null>(() => getCache<AujTodo[]>("todos"));
+  const [personnes, setPersonnes] = useState<Personne[]>([]);
+  useEffect(() => {
+    void chargerPersonnes().then(setPersonnes);
+  }, []);
   const [events, setEvents] = useState<AujEvent[] | null>(() => getCache<AujEvent[]>("aujourdhui:events"));
   const [briefs, setBriefs] = useState<AujBrief[] | null>(() => getCache<AujBrief[]>("aujourdhui:briefs"));
   const [loadError, setLoadError] = useState(false);
@@ -1262,6 +1270,21 @@ export function Aujourdhui() {
   };
   const premier = firstActionable(flat);
 
+  // « Mes tâches » (SQL 2026-12-20) : à faire, données, libres. Rien avant le SQL.
+  const moi = teamUserId();
+  const respRows = (todos ?? []) as (AujTodo & AvecResponsable)[];
+  const mesCartes = respRows.some(aLaColonne) ? cartesMesTaches(respRows, moi, personnes) : null;
+  const ouvrirTache = (id: string) => {
+    requestIntent("todo:open", id);
+    go("todo");
+  };
+  const prendreTache = async (id: string) => {
+    if (!moi) return;
+    const err = await prendre(id, moi);
+    toast(err ?? "Tu t'en charges ✓");
+    if (!err) setTodos((prev) => (prev ?? []).map((t) => (t.id === id ? ({ ...t, assignee: moi, assigned_by: moi } as AujTodo) : t)));
+  };
+
   return (
     <div ref={rootRef}>
       {header}
@@ -1271,6 +1294,7 @@ export function Aujourdhui() {
           {/* Sections */}
           {/* Nouveautés du 18/12 : qui attend une réponse, puis les envois du jour (fondateurs). */}
           <QuiAttend voitAgent={canAgent} />
+          {mesCartes && <MesTaches {...mesCartes} onOpen={ouvrirTache} onPrendre={(id) => void prendreTache(id)} />}
           {canAgent && <EnvoisDuJour />}
           <div ref={listRef} tabIndex={-1} role="listbox" aria-label="Actions à traiter" className="outline-none">
             {sections.length === 0 ? (
@@ -1397,4 +1421,18 @@ export function Aujourdhui() {
         )}
     </div>
   );
+}
+
+/** Les trois listes de « Mes tâches » (ouvertes seulement), avec leur ligne grise. */
+function cartesMesTaches(rows: (AujTodo & AvecResponsable)[], moi: string | null, personnes: Personne[]) {
+  const m = mesTaches(rows, moi);
+  const carte = (t: AujTodo & AvecResponsable, qui: string | null): TacheCarte => {
+    const { sous, late } = sousTitre([qui, t.creator], t.due);
+    return { id: t.id, text: t.text, sous, late };
+  };
+  return {
+    aFaire: m.aFaire.map((t) => carte(t, libelleResponsable(t, personnes)?.de ? `de ${libelleResponsable(t, personnes)?.de}` : null)),
+    donnees: m.donnees.map((t) => carte(t, `pour ${nomDe(t.assignee, personnes)}`)),
+    libres: m.libres.map((t) => carte(t, null)),
+  };
 }

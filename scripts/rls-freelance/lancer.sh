@@ -34,9 +34,19 @@ for f in "$RACINE"/supabase/sql/2026-12-20-acces-freelance*.sql; do
   psql_local < "$f" > /dev/null
 done
 
+echo "→ Migration « qui s'en charge » (deux fois)"
+for f in "$RACINE"/supabase/sql/2026-12-20-taches-responsable.sql; do
+  psql_local < "$f" > /dev/null
+  psql_local < "$f" > /dev/null
+done
+
 echo "→ Test SQL"
 psql_local -At < "$ICI/test.sql" | grep -Ev '^[0-9a-f-]{36}$|^$' | tee /tmp/rls-freelance-sql.txt | grep -Ev '^OK ' || true
 grep -q ", 0 échec(s)" /tmp/rls-freelance-sql.txt
+
+echo "→ Test « qui s'en charge »"
+psql_local -At < "$ICI/test-responsable.sql" | grep -E "^(OK|ÉCHEC)|tests responsable" | grep -Ev '^OK ' | tee /tmp/rls-responsable.txt
+grep -q "tests responsable, 0 échec(s)" /tmp/rls-responsable.txt
 
 echo "→ Test API (HTTP)"
 eval "$(cd "$LOCAL" && supabase status -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=' | sed 's/^/export /')"

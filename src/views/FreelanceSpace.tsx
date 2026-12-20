@@ -9,6 +9,7 @@ import { SidebarBrand, SidebarLogo, SidebarNav, SidebarUser, sbRailCls, sbRailSh
 import { IosBackButton, IosGroup, IosNavBar, IosRow, IosTabBar } from "@/components/mobile/ios-shell";
 import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { PageFrame } from "@/components/ui/page-header";
+import { MesTaches, sousTitre, type TacheCarte } from "@/components/mes-taches";
 import { StatusPill } from "@/components/ui/status-pill";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { toast } from "@/components/ui/toast";
@@ -21,7 +22,7 @@ import {
   tacheEnRetard, tachesOuvertes, toneCollab, collabOuverte, type FlPage, type FlTache,
 } from "@/lib/freelance";
 import {
-  ajouterIdee, ajouterTache, cocherTache, direBonjour, lireEspaceFreelance, monNom, proposerBrouillon, type FlDonnees, type LectureFl,
+  ajouterIdee, ajouterTache, cocherTache, direBonjour, prendreTache, lireEspaceFreelance, monNom, proposerBrouillon, type FlDonnees, type LectureFl,
 } from "@/lib/freelanceDb";
 
 /**
@@ -72,7 +73,10 @@ function Section({ titre, children, droite }: { titre: string; children: ReactNo
   );
 }
 const meta = (...parts: (string | null | undefined | false)[]) => parts.filter(Boolean).slice(0, 3).join(" · ");
-const nomCourt = (n: string) => titleCase(n);
+const nomCourt = (n: string | null | undefined) => (n ? titleCase(n) : "");
+/** Qui s'en charge, vu par la freelance (rien avant le SQL du 20/12). */
+const quiTache = (t: FlTache): string | null =>
+  t.libre ? "Libre" : t.a_moi ? (t.donnee_par && !t.donnee_par_moi ? `Toi, de ${t.donnee_par}` : "Toi") : t.responsable ?? null;
 
 /** Choix du créateur en tête des listes : « Tous » ou un des siens. */
 function FiltreCreateurs({ noms, valeur, onChange }: { noms: string[]; valeur: string | null; onChange: (v: string | null) => void }) {
@@ -198,7 +202,7 @@ function ListeIdees({ d, filtre }: { d: FlDonnees; filtre: string | null }) {
   );
 }
 
-function ListeTaches({ d, filtre, onCocher }: { d: FlDonnees; filtre: string | null; onCocher: (t: FlTache) => void }) {
+function ListeTaches({ d, filtre, onCocher, onPrendre }: { d: FlDonnees; filtre: string | null; onCocher: (t: FlTache) => void; onPrendre?: (t: FlTache) => void }) {
   const ouvertes = tachesOuvertes(d.taches.filter((t) => !filtre || t.creator === filtre));
   if (!ouvertes.length) return <Vide />;
   return (
@@ -209,7 +213,13 @@ function ListeTaches({ d, filtre, onCocher }: { d: FlDonnees; filtre: string | n
             className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-foreground/25 transition-colors hover:border-foreground/60 hover:bg-rowhover">
             <Check className="h-3.5 w-3.5 opacity-0 hover:opacity-60" />
           </button>
-          <Titre sub={meta(!filtre && nomCourt(t.creator), t.due && fmtDay(t.due))}>{t.text}</Titre>
+          <Titre sub={meta(!filtre && nomCourt(t.creator), quiTache(t), t.due && fmtDay(t.due))}>{t.text}</Titre>
+          {t.libre && onPrendre && (
+            <button type="button" onClick={() => onPrendre(t)}
+              className="inline-flex h-7 shrink-0 items-center rounded-full bg-field px-3 text-[12px] font-semibold text-foreground transition-colors hover:bg-rowhover">
+              Je m'en charge
+            </button>
+          )}
           {tacheEnRetard(t) ? <StatusPill tone="wait" size="xs">En retard</StatusPill> : t.priority === "haute" ? <span className="h-2 w-2 shrink-0 rounded-full bg-priority" aria-label="Priorité haute" /> : null}
         </Ligne>
       ))}
@@ -324,8 +334,12 @@ function ListeBrouillons({ d, filtre }: { d: FlDonnees; filtre: string | null })
 
 // ── Pages ────────────────────────────────────────────────────────────────────
 
-function Accueil({ d, ouvrir, onCocher }: { d: FlDonnees; ouvrir: (nom: string) => void; onCocher: (t: FlTache) => void }) {
+function Accueil({ d, ouvrir, onCocher, onPrendre }: { d: FlDonnees; ouvrir: (nom: string) => void; onCocher: (t: FlTache) => void; onPrendre: (t: FlTache) => void }) {
   const ouvertes = tachesOuvertes(d.taches).slice(0, 6);
+  // Après le SQL du 20/12 : ses tâches, celles qu'elle a données, les libres de ses créateurs.
+  const avecQui = d.taches.some((t) => "libre" in t);
+  const carte = (t: FlTache, qui: string | null): TacheCarte => ({ id: t.id, text: t.text, ...sousTitre([qui, nomCourt(t.creator)], t.due) });
+  const ouv = tachesOuvertes(d.taches);
   const rdv = rdvAVenir(d.rdv, 7).slice(0, 5);
   const aValider = d.brouillons.filter((b) => b.statut === "a_valider").length;
   return (
@@ -333,9 +347,18 @@ function Accueil({ d, ouvrir, onCocher }: { d: FlDonnees; ouvrir: (nom: string) 
       <Section titre="Mes créateurs">
         <CartesCreateurs d={d} ouvrir={ouvrir} />
       </Section>
-      <Section titre="À faire">
-        {ouvertes.length ? <ListeTaches d={{ ...d, taches: ouvertes }} filtre={null} onCocher={onCocher} /> : <Vide />}
-      </Section>
+      {avecQui ? (
+        <MesTaches
+          aFaire={ouv.filter((t) => t.a_moi).map((t) => carte(t, t.donnee_par && !t.donnee_par_moi ? `de ${t.donnee_par}` : null))}
+          donnees={ouv.filter((t) => t.donnee_par_moi).map((t) => carte(t, t.responsable ? `pour ${t.responsable}` : null))}
+          libres={ouv.filter((t) => t.libre).map((t) => carte(t, null))}
+          onPrendre={(id) => { const t = d.taches.find((x) => x.id === id); if (t) onPrendre(t); }}
+        />
+      ) : (
+        <Section titre="À faire">
+          {ouvertes.length ? <ListeTaches d={{ ...d, taches: ouvertes }} filtre={null} onCocher={onCocher} /> : <Vide />}
+        </Section>
+      )}
       <Section titre="Cette semaine">
         {rdv.length ? <ListePlanning d={{ ...d, rdv }} filtre={null} /> : <Vide />}
       </Section>
@@ -473,6 +496,11 @@ export function FreelanceSpace({ dark, onToggleTheme, onLogout }: { dark: boolea
     toast("Tâche faite ✓", { action: { label: "Annuler", onClick: () => void cocherTache(t.id, false).then(() => void charger()) } });
     void charger();
   };
+  const onPrendre = async (t: FlTache) => {
+    const err = await prendreTache(t.id, true);
+    toast(err ?? "Tu t'en charges ✓");
+    void charger();
+  };
 
   const d = lecture?.etat === "ok" ? lecture.d : null;
   const noms = useMemo(() => d?.createurs.map((c) => c.name) ?? [], [d]);
@@ -499,7 +527,7 @@ export function FreelanceSpace({ dark, onToggleTheme, onLogout }: { dark: boolea
     if (fiche) return <FicheCreateur d={d} nom={fiche} onCocher={onCocher} recharger={() => void charger()} />;
     const filtreUI = <FiltreCreateurs noms={noms} valeur={filtre} onChange={setFiltre} />;
     switch (page) {
-      case "accueil": return <Accueil d={d} ouvrir={ouvrir} onCocher={onCocher} />;
+      case "accueil": return <Accueil d={d} ouvrir={ouvrir} onCocher={onCocher} onPrendre={(t) => void onPrendre(t)} />;
       case "createurs": return <CartesCreateurs d={d} ouvrir={ouvrir} />;
       case "collabs": return <div className="flex flex-col gap-3">{filtreUI}<ListeCollabs d={d} filtre={filtre} /></div>;
       case "briefs": return <div className="flex flex-col gap-3">{filtreUI}<ListeBriefs d={d} filtre={filtre} /></div>;
@@ -517,7 +545,7 @@ export function FreelanceSpace({ dark, onToggleTheme, onLogout }: { dark: boolea
           <div className="flex flex-col gap-3">
             {filtreUI}
             {noms.length > 0 && <Ajout noms={noms} defaut={filtre} avecDate placeholder="Nouvelle tâche" onAjout={async (n, t, dt) => { const e = await ajouterTache(n, t, dt); if (!e) void charger(); return e; }} />}
-            <ListeTaches d={d} filtre={filtre} onCocher={onCocher} />
+            <ListeTaches d={d} filtre={filtre} onCocher={onCocher} onPrendre={onPrendre} />
           </div>
         );
       case "contenus": return <div className="flex flex-col gap-3">{filtreUI}<ListeContenus d={d} filtre={filtre} /></div>;

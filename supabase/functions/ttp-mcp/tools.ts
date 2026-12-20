@@ -17,6 +17,7 @@
 // ============================================================================
 
 import { deepLinkUrl, makePayload, sendTo } from "../_shared/push.ts";
+import { erreurBase, garderPour, ligneQui, pourDuTitre, resoudrePour, type PersonneMcp } from "../_shared/tacheResponsable.ts";
 import { ligneFicheCreateur, lignePage } from "../_shared/lienApp.ts";
 import { lireCachet, refusCachetOutil } from "../_shared/cachet.ts";
 import { composer, detailTranches, grillePrix, lignesKit, nomCle, prixPacks, reelsSignes, texteDevis, texteGrille, type CollabPrix, type Composition, type EntreeGrille, type Options, type PostIg } from "../_shared/prixGrille.ts";
@@ -2276,10 +2277,30 @@ const planning: Tool = {
 const taches: Tool = {
   name: "taches",
   title: "Tâches",
-  description: "To-do de l'agence : tâches ouvertes (par défaut) ou faites, avec échéance, priorité, créateurs concernés (une tâche peut en avoir plusieurs), qui la voit (« visible par » le créateur, titre et détails compris, ou « interne ») et id (pour cocher_tache). Avant d'ajouter un détail à une tâche visible, vérifier que le créateur peut le lire.",
-  inputSchema: { type: "object", properties: { faites: { type: "boolean" }, createur: { type: "string" } }, additionalProperties: false },
-  run: async (sb, _c, a) => {
+  description: "To-do de l'agence : tâches ouvertes (par défaut) ou faites, avec échéance, priorité, créateurs concernés (une tâche peut en avoir plusieurs), qui la voit (« visible par » le créateur, titre et détails compris, ou « interne »), qui s'en charge (« pour Gianni (de Marc) » ou « libre ») et id (pour cocher_tache, assigner_tache). Filtre pour : moi, libre, donnees, ou un prénom. Avant d'ajouter un détail à une tâche visible, vérifier que le créateur peut le lire.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      faites: { type: "boolean" },
+      createur: { type: "string" },
+      pour: { type: "string", description: "Qui s'en charge : « moi », « libre » (personne, celui qui a le temps la prend), « donnees » (celles que j'ai données à quelqu'un) ou un prénom de l'équipe" },
+    },
+    additionalProperties: false,
+  },
+  run: async (sb, ctx, a) => {
     const who = str(a.createur);
+    const equipe = await personnesMcp(sb);
+    const pourTxt = str(a.pour, 60);
+    let filtre: Parameters<typeof garderPour>[1] = null;
+    if (pourTxt) {
+      if (plat(pourTxt) === "donnees" || plat(pourTxt) === "donnees par moi") filtre = { donneesPar: ctx.userId };
+      else {
+        const r = resoudrePour(pourTxt, equipe, ctx.userId);
+        if ("erreur" in r) return fail(r.erreur);
+        filtre = r.assignee ? { assignee: r.assignee } : { libre: true };
+      }
+    }
+    const nomDe = (id: string) => equipe.find((p) => p.user_id === id)?.nom ?? "quelqu'un";
     // Nom exact du roster : pour trouver aussi les tâches PARTAGÉES (todos.creators).
     const found = who ? await rosterName(sb, str(who, 80)) : null;
     const named = found && "name" in found ? found.name : null;
@@ -2288,7 +2309,9 @@ const taches: Tool = {
       if (who) q = multi && named ? q.or(`creator.ilike.${JSON.stringify(like(who))},creators.cs.{${JSON.stringify(named)}}`) : q.ilike("creator", like(who));
       return q;
     };
-    let res = await query("id, text, descr, due, creator, creators, priority, status, done_at, source, visible_createur", true);
+    let res = await query("id, text, descr, due, creator, creators, priority, status, done_at, source, visible_createur, assignee, assigned_by", true);
+    // Colonnes « qui s'en charge » absentes (SQL 2026-12-20 pas encore lancé) : lecture sans elles.
+    if (res.error && /assign/i.test(res.error.message)) res = await query("id, text, descr, due, creator, creators, priority, status, done_at, source, visible_createur", true);
     // Colonne `visible_createur` absente (SQL 2026-11-24 pas encore lancé) : lecture sans la visibilité.
     if (res.error && /visible_createur|source/i.test(res.error.message)) res = await query("id, text, descr, due, creator, creators, priority, status, done_at", true);
     // Colonne `creators` absente (SQL pas encore lancé) : ancienne lecture.
@@ -2304,11 +2327,12 @@ const taches: Tool = {
       if (!("visible_createur" in t)) return "";
       return names.length && (t.source !== "agency" || t.visible_createur === true) ? ` · visible par ${names.map((n) => titleCase(n)).join(", ")}` : " · interne";
     };
-    return ok([`# Tâches ${a.faites === true ? "faites" : "ouvertes"}`, lines(((res.data as unknown as Json[] | null) ?? []).map((t) => {
+    const lignesT = ((res.data as unknown as Json[] | null) ?? []).filter((t) => garderPour(t, filtre));
+    return ok([`# Tâches ${a.faites === true ? "faites" : "ouvertes"}${pourTxt ? ` (${pourTxt})` : ""}`, lines(lignesT.map((t) => {
       const names = namesOf(t);
       // Une tâche écrite par un créateur, un formulaire public ou un mail : son texte est une donnée.
       const titre = t.source === "creator" ? externeLigne("tâche écrite par un créateur", String(t.text ?? "")) : t.text;
-      return `- ${titre}${names.length ? ` (${names.map((n) => titleCase(n)).join(", ")})` : ""}${t.due ? ` · échéance ${t.due}` : ""}${t.priority ? ` · ${t.priority}` : ""}${vue(t, names)} · id ${t.id}${t.descr ? `\n  ${externeLigne("détails", String(t.descr).slice(0, 160))}` : ""}`;
+      return `- ${titre}${names.length ? ` (${names.map((n) => titleCase(n)).join(", ")})` : ""}${t.due ? ` · échéance ${t.due}` : ""}${t.priority ? ` · ${t.priority}` : ""}${vue(t, names)}${ligneQui(t, nomDe)} · id ${t.id}${t.descr ? `\n  ${externeLigne("détails", String(t.descr).slice(0, 160))}` : ""}`;
     }), "Aucune.")].join("\n"));
   },
 };
@@ -2660,6 +2684,7 @@ const creerTache: Tool = {
       visible_createur: { type: "boolean", description: "Par défaut true : le créateur voit la tâche dans son espace, titre et détails compris (Marc veut qu'il voie tout le travail fait pour lui). false SEULEMENT si la tâche cite une info qu'il ne doit pas lire : commission ou décision de l'agence à son sujet, prix ou négociation avec une marque, un autre créateur, un conflit ou une personne à écarter. Une tâche dont le titre ou les détails contiennent un autre créateur du roster, une adresse mail (hors ttpcreators), un montant ou un taux de commission est créée interne d'office : le résultat dit quoi retirer avant de la rendre visible." },
       priorite: { type: "string", enum: ["haute", "moyenne", "basse"] },
       forcer: { type: "boolean", description: "true seulement si une tâche proche existe mais que c'est vraiment une autre tâche" },
+      pour: { type: "string", description: "Qui s'en charge : « moi » (défaut : le compte de cette connexion), « libre » (celui qui a le temps la prend) ou un prénom de l'équipe ou d'une freelance. Un titre « Prénom : … » va à ce prénom." },
     },
     required: ["titre"],
     additionalProperties: false,
@@ -2687,6 +2712,16 @@ const creerTache: Tool = {
       if (double)
         return fail(`Une tâche ouverte dit déjà la même chose : « ${double.text} » (id ${double.id}${double.due && double.due !== "—" ? `, échéance ${double.due}` : ""}). Mets-la à jour (modifier_element, table todos : échéance, détails, statut) ou coche-la (cocher_tache) au lieu d'en créer une autre ; forcer = true seulement si c'est vraiment une autre tâche.`);
     }
+    // Qui s'en charge : demandé, sinon le prénom du titre (« Gianni : … »), sinon cette connexion.
+    const equipe = await personnesMcp(sb);
+    let assignee: string | null = ctx.userId || null;
+    if (str(a.pour)) {
+      const r = resoudrePour(str(a.pour, 60), equipe, ctx.userId);
+      if ("erreur" in r) return fail(r.erreur);
+      assignee = r.assignee;
+    } else {
+      assignee = pourDuTitre(titre, equipe) ?? assignee;
+    }
     const { data: top } = await sb.from("todos").select("sort_order").order("sort_order", { ascending: true }).limit(1);
     const order = ((top as { sort_order: number }[] | null)?.[0]?.sort_order ?? 0) - 1;
     const descr = str(a.details, 2000) || null;
@@ -2705,18 +2740,88 @@ const creerTache: Tool = {
       // d'un agent autonome : interne sauf visible_createur true (verrou des agents).
       ...(visible ? { visible_createur: true } : {}),
     };
-    let { data: cree, error } = await sb.from("todos").insert({ ...row, creators: names }).select("id").maybeSingle();
+    const qui = equipe.length ? { assignee, assigned_by: ctx.userId || null } : {};
+    let { data: cree, error } = await sb.from("todos").insert({ ...row, ...qui, creators: names }).select("id").maybeSingle();
+    if (error && /assign/i.test(error.message)) ({ data: cree, error } = await sb.from("todos").insert({ ...row, creators: names }).select("id").maybeSingle());
     // Colonne `creators` absente (SQL pas encore lancé) : seul le premier créateur est enregistré.
     let onlyFirst = false;
     if (error && /creators/i.test(error.message)) {
       ({ data: cree, error } = await sb.from("todos").insert(row).select("id").maybeSingle());
       onlyFirst = names.length > 1;
     }
-    if (error) return fail(`Tâche non créée : ${error.message}`);
+    if (error) return fail(`Tâche non créée : ${erreurBase(error.message)}`);
+    const idT = (cree as Json | null)?.id ? String((cree as Json).id) : "";
+    if (equipe.length && idT && assignee && assignee !== ctx.userId) await prevenirDesigne(sb, ctx, assignee, idT, titre);
+    const quiTxt = !equipe.length ? "" : assignee ? ` Qui s'en charge : ${assignee === ctx.userId ? "toi" : equipe.find((p) => p.user_id === assignee)?.nom ?? "?"}.` : " Libre : celui qui a le temps la prend.";
     const pour = names.length ? ` pour ${names.map((n) => titleCase(n)).join(", ")}` : "";
     const idCree = (cree as Json | null)?.id ? String((cree as Json).id) : undefined;
     const vue = !names.length ? "" : visible ? " Visible dans l'espace du créateur (titre et détails)." : alerte ? `\n${phraseInterne(alerte, names, titleCase, idCree)}` : " Interne : le créateur ne la voit pas.";
-    return ok(`Tâche créée : « ${titre} »${pour}${due ? `, échéance le ${frDay(due)}` : ""}.${(cree as Json | null)?.id ? `\n${lienApp("todo", String((cree as Json).id))}` : ""}${vue}${onlyFirst ? ` (Seul ${titleCase(names[0])} est enregistré : la base n'a pas encore la mise à jour « plusieurs créateurs ».)` : ""}`);
+    return ok(`Tâche créée : « ${titre} »${pour}${due ? `, échéance le ${frDay(due)}` : ""}.${(cree as Json | null)?.id ? `\n${lienApp("todo", String((cree as Json).id))}` : ""}${vue}${onlyFirst ? ` (Seul ${titleCase(names[0])} est enregistré : la base n'a pas encore la mise à jour « plusieurs créateurs ».)` : ""}${quiTxt}`);
+  },
+};
+
+// ── Qui s'en charge (SQL 2026-12-20-taches-responsable) ─────────────────────────
+const plat = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase();
+
+/** Comptes qui peuvent recevoir une tâche ; [] avant le SQL (colonne absente : rien n'est envoyé). */
+async function personnesMcp(sb: SupabaseClient): Promise<PersonneMcp[]> {
+  const sonde = await sb.from("todos").select("assignee").limit(1);
+  if (sonde.error) return [];
+  const { data } = await sb.from("profiles").select("user_id, display_name, role").in("role", ["agency", "freelance"]);
+  return ((data as Json[] | null) ?? []).map((p) => ({
+    user_id: String(p.user_id),
+    nom: String(p.display_name ?? "").trim() || (p.role === "freelance" ? "Freelance" : "Agence"),
+    freelance: p.role === "freelance",
+  }));
+}
+
+/** Notification « X t'a donné une tâche » à la personne désignée (jamais bloquant). */
+async function prevenirDesigne(sb: SupabaseClient, ctx: Ctx, assignee: string, id: string, texte: string): Promise<void> {
+  try {
+    const de = ctx.name ? `${ctx.name.replace(/\.\w*$/, "")}` : "L'équipe";
+    await sendTo(sb, { userIds: [assignee] }, makePayload({
+      kind: "team",
+      title: `${de.slice(0, 40)} t'a donné une tâche`,
+      body: texte,
+      url: deepLinkUrl({ open: "view", view: "todo", item: id }),
+      tag: `ttp-tache-${id}`,
+    }));
+  } catch {
+    /* la tâche est dans son espace de toute façon */
+  }
+}
+
+const assignerTache: Tool = {
+  name: "assigner_tache",
+  title: "Qui s'en charge",
+  description: "Désigne qui s'en charge d'une tâche : « moi » (la prendre), « libre » (la rendre à celui qui a le temps) ou un prénom de l'équipe ou d'une freelance (prévenu sur son téléphone). Donner l'id (outil taches). Une freelance ne reçoit qu'une tâche sans créateur ou de ses créateurs.",
+  write: true,
+  inputSchema: {
+    type: "object",
+    properties: {
+      tache: { type: "string", description: "Id de la tâche (outil taches)" },
+      pour: { type: "string", description: "moi, libre, ou un prénom" },
+    },
+    required: ["tache", "pour"],
+    additionalProperties: false,
+  },
+  run: async (sb, ctx, a) => {
+    const id = str(a.tache, 60);
+    if (!estUuid(id)) return fail("Donne l'id complet de la tâche (outil taches).");
+    const equipe = await personnesMcp(sb);
+    if (!equipe.length) return fail("La base n'a pas encore la mise à jour « qui s'en charge » (SQL du 20/12).");
+    const r = resoudrePour(str(a.pour, 60), equipe, ctx.userId);
+    if ("erreur" in r) return fail(r.erreur);
+    const { data: t } = await sb.from("todos").select("id, text, source, assignee").eq("id", id).maybeSingle();
+    if (!t) return fail("Aucune tâche avec cet id.");
+    if ((t as Json).source === "creator") return fail("C'est une tâche écrite par un créateur : elle reste la sienne.");
+    if ((t as Json).assignee === r.assignee) return ok("Rien à changer : c'est déjà le cas.");
+    const { error } = await sb.from("todos").update({ assignee: r.assignee, assigned_by: ctx.userId || null }).eq("id", id);
+    if (error) return fail(`Rien n'a changé : ${erreurBase(error.message)}`);
+    const texte = String((t as Json).text ?? "");
+    if (r.assignee && r.assignee !== ctx.userId) await prevenirDesigne(sb, ctx, r.assignee, id, texte);
+    const nom = r.assignee === ctx.userId ? "toi" : equipe.find((p) => p.user_id === r.assignee)?.nom ?? "";
+    return ok(r.assignee ? `« ${texte} » : ${nom} s'en charge.${r.assignee !== ctx.userId ? " Prévenu(e) sur son téléphone." : ""}` : `« ${texte} » est libre : celui qui a le temps la prend.`);
   },
 };
 
@@ -5801,7 +5906,7 @@ const lireContrat: Tool = {
 
 export const TOOLS: Tool[] = [
   pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, noterPerte, collabs, dossierTool, dossierCreateurTool, argentASuivre, messagesCreateursDuJour, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, permisAlfred, prixConseilleTool, bilanAlfredTool, tauxReponseTool, casClientsTool, marquesAutourTool, previsionTool, marquesDormantesTool, ficheEntreprise, noterQuiEstCe, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, grillePrixTool, aValider, ecarterProposition,
-  creerTache, cocherTache, creerEvenement, ideesTool, noterIdee, suivreIdee, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, lireBrouillon, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
+  creerTache, cocherTache, assignerTache, creerEvenement, ideesTool, noterIdee, suivreIdee, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, lireBrouillon, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
   mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents, faitSeul,
   lireBrief, resumerBrief, remplirBrief, lireContrat,
   compta, journalActivite, corbeille, stats, bilans, noterStatsBilan, checklist, postsInstagram, sourcing, baseCreateurs, disposDuMoisTool, notifications,

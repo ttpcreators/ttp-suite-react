@@ -15,7 +15,7 @@ const TRACKED = new Set([
   "briefs", "invoices", "documents", "gifting", "creator_pool", "prospects",
 ]);
 /** Modifications notées (les autres, comme un simple déplacement, ne le sont pas). */
-const TRACKED_KEYS = ["status", "step", "done", "done_log", "deleted"];
+const TRACKED_KEYS = ["status", "step", "done", "done_log", "deleted", "assignee"];
 
 let teamUid: string | null = null;
 /** Appelé au chargement du profil : seule une session agence prévient l'équipe. */
@@ -26,6 +26,10 @@ export function setTeamSession(uid: string | null) {
 /** Session agence (profil chargé, rôle 'agency') ? Une session créateur ou pas encore chargée : non. */
 export function sessionAgence(): boolean {
   return teamUid !== null;
+}
+/** Compte agence connecté (user_id), ou null (créateur, pas encore chargé). */
+export function teamUserId(): string | null {
+  return teamUid;
 }
 
 let pokeTimer: number | null = null;
