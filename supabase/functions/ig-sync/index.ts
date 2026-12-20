@@ -30,6 +30,7 @@
 // ============================================================================
 
 import { ratioPct } from "../_shared/engagementRate.ts";
+import { ajouterMarques, ETAPE_PUBLIEE } from "../_shared/mediakitMarques.ts";
 import { CRON_SECRET, corsHeaders, getServiceClient, timingSafeEqualStr } from "../_shared/google.ts";
 import { discover, discoverImages, engagementRate, igUser, metaReady, postsPerWeek, saveUsage, type IgPost, type IgResult } from "../_shared/instagram.ts";
 import { accountTotals, audience, freshToken, loginReady, ownMediaImages, postInsights, recentReels, refreshIfDue, type IgAccount, type Split } from "../_shared/instagram-login.ts";
@@ -90,7 +91,28 @@ type Ctx = {
   brandHandles: Map<string, string[]>;
   /** Posts lus à l'instant, par créatrice (id) : pour la conformité. */
   media: Map<string, IgPost[]>;
+  /** Marques des collabs publiées, par créateur (nom en minuscules) : lues une fois par passage. */
+  marques?: Promise<Map<string, string[]>>;
 };
+
+/** Marques des collabs publiées (étape 7 ou plus), par créateur. Vide si la lecture échoue. */
+function marquesPubliees(ctx: Ctx): Promise<Map<string, string[]>> {
+  ctx.marques ??= (async () => {
+    const out = new Map<string, string[]>();
+    const { data, error } = await ctx.sb.from("collabs").select("brand, creator, step").gte("step", ETAPE_PUBLIEE);
+    if (error) {
+      console.error("ig-sync marques", error.message);
+      return out;
+    }
+    for (const r of (data ?? []) as { brand: string | null; creator: string | null }[]) {
+      const k = (r.creator ?? "").trim().toLowerCase();
+      if (!k || !r.brand?.trim()) continue;
+      out.set(k, [...(out.get(k) ?? []), r.brand.trim()]);
+    }
+    return out;
+  })();
+  return ctx.marques;
+}
 const inBudget = (ctx: Ctx) => !ctx.stop && Date.now() - ctx.t0 < 110_000; // marge sous la limite de 150 s
 
 /** business discovery, une fois par @ et par passage (créatrice + ses collabs). */
@@ -149,6 +171,10 @@ function updateKit(mk: Json, ig: Json): Json | null {
   if (ins) {
     if (typeof ins.views === "number" && ins.views > 0) block.views30j = String(ins.views);
     if (typeof ins.reelViews === "number" && ins.reelViews > 0) block.avgViews = String(ins.reelViews);
+    // Engagement : interactions ÷ vues sur 28 jours, la même mesure que le calculateur
+    // (recordAutoMeasure plus bas), écrite chaque jour comme pour TikTok.
+    const er = typeof ins.interactions === "number" && typeof ins.views === "number" ? ratioPct(ins.interactions, ins.views) : null;
+    if (er != null && er > 0) block.er = `${er.toFixed(2).replace(".", ",")}%`;
     const ages = top(ins.age as Split, 5);
     if (ages[0]) block.ageBracket = ages[0].label.replace("-", "–");
     const g = (ins.gender as Split | undefined) ?? [];
@@ -226,7 +252,10 @@ async function syncCreator(ctx: Ctx, c: CreatorRow): Promise<Json> {
     }
   }
   if (c.mediakit && typeof c.mediakit === "object") {
-    const kit = updateKit(c.mediakit, next);
+    // Marques des collabs publiées (une seule fois chacune), puis chiffres Instagram.
+    const avecMarques = ajouterMarques(c.mediakit, (await marquesPubliees(ctx)).get(c.name.trim().toLowerCase()) ?? []);
+    const base = avecMarques ?? (c.mediakit as Json);
+    const kit = updateKit(base, next) ?? avecMarques;
     if (kit) patch.mediakit = kit;
   }
   patch.ig = next;
