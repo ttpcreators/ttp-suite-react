@@ -2770,7 +2770,8 @@ async function personnesMcp(sb: SupabaseClient): Promise<PersonneMcp[]> {
   const { data } = await sb.from("profiles").select("user_id, display_name, role").in("role", ["agency", "freelance"]);
   return ((data as Json[] | null) ?? []).map((p) => ({
     user_id: String(p.user_id),
-    nom: String(p.display_name ?? "").trim() || (p.role === "freelance" ? "Freelance" : "Agence"),
+    // « Gianni.V » → « Gianni » (même règle que la base, prenom_compte).
+    nom: String(p.display_name ?? "").trim().replace(/\.\w*$/, "").trim() || (p.role === "freelance" ? "Freelance" : "Agence"),
     freelance: p.role === "freelance",
   }));
 }

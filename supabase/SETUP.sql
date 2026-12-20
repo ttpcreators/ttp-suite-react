@@ -5786,7 +5786,7 @@ create or replace function public.taches_personnes()
 returns table (user_id uuid, nom text, genre text)
   language sql stable security definer set search_path = public, auth as $$
   select p.user_id,
-         coalesce(nullif(btrim(p.display_name), ''), initcap(split_part(split_part(u.email::text, '@', 1), '.', 1))),
+         coalesce(nullif(regexp_replace(btrim(p.display_name), '\.\w*$', ''), ''), initcap(split_part(split_part(u.email::text, '@', 1), '.', 1))),
          case when p.role = 'agency' then 'agence' else 'freelance' end
     from public.profiles p join auth.users u on u.id = p.user_id
    where p.role in ('agency', 'freelance') and public.is_agency()
@@ -5809,7 +5809,7 @@ revoke all on function public.fl_tache_visible(text, text[], uuid) from public, 
 
 create or replace function public.fl_nom(p_user uuid) returns text
   language sql stable security definer set search_path = public as $$
-  select coalesce(nullif(btrim(p.display_name), ''), case when p.role = 'freelance' then 'Freelance' else 'L''agence' end)
+  select coalesce(nullif(regexp_replace(btrim(p.display_name), '\.\w*$', ''), ''), case when p.role = 'freelance' then 'Freelance' else 'L''agence' end)
     from public.profiles p where p.user_id = p_user;
 $$;
 revoke all on function public.fl_nom(uuid) from public, anon, authenticated;
@@ -5894,13 +5894,19 @@ begin
 end $$;
 
 -- 6) Reprise des tâches ouvertes « Prénom : … » (pistes d'Alfred) -----------------------
+-- Prénom affiché d'un compte : « Gianni.V » → « Gianni » (le suffixe après le point est retiré).
+create or replace function public.prenom_compte(p text) returns text
+  language sql immutable set search_path = public, pg_temp as $$
+  select btrim(regexp_replace(btrim(coalesce(p, '')), '\.\w*$', ''));
+$$;
 -- Une tâche ouverte et Libre dont le titre commence par le prénom d'un compte de l'agence
 -- suivi de « : » va à ce compte. Les autres tâches existantes restent Libres.
 update public.todos t
    set assignee = p.user_id
   from public.profiles p
  where t.assignee is null and t.done is not true and t.source is distinct from 'creator'
-   and p.role = 'agency' and nullif(btrim(p.display_name), '') is not null
-   and lower(t.text) like lower(btrim(p.display_name)) || ' :%'
-   and (select count(*) from public.profiles q where q.role = 'agency' and lower(btrim(q.display_name)) = lower(btrim(p.display_name))) = 1;
+   and p.role = 'agency' and nullif(public.prenom_compte(p.display_name), '') is not null
+   and lower(t.text) like lower(public.prenom_compte(p.display_name)) || ' :%'
+   and (select count(*) from public.profiles q where q.role = 'agency'
+          and lower(public.prenom_compte(q.display_name)) = lower(public.prenom_compte(p.display_name))) = 1;
 
