@@ -5,6 +5,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 import { createHash } from "crypto";
+import { readdirSync, readFileSync } from "fs";
 
 // Numéro de cette mise en ligne : l'app compare le sien à `version.json` (src/lib/appUpdate.ts).
 const APP_VERSION = (process.env.GITHUB_SHA || Date.now().toString(36)).slice(0, 12);
@@ -40,13 +41,40 @@ const scriptSrcCsp = (): Plugin => ({
   },
 });
 
+// Tests : sans isolement (un worker réutilisé pour plusieurs fichiers), 6 fois plus rapide.
+// Sauf les fichiers qui remplacent un module ou un objet global (vi.mock, vi.spyOn,
+// globalThis…) et ceux marqués « @isole » (ils comptent sur un module neuf) gardent chacun leur worker, sinon leurs faux objets déteignent
+// sur les fichiers voisins. La liste se refait à chaque lancement.
+const DOSSIERS_IGNORES = new Set(["node_modules", "dist", ".git", ".claude"]);
+const MODIFIE_LE_MONDE = /vi\.(mock|doMock|stubGlobal|stubEnv|hoisted|useFakeTimers|spyOn|setSystemTime)|globalThis|localStorage|process\.env|Deno\.|@isole/;
+function testsAIsoler(dossier = "."): string[] {
+  const out: string[] = [];
+  for (const e of readdirSync(dossier, { withFileTypes: true })) {
+    if (DOSSIERS_IGNORES.has(e.name)) continue;
+    const chemin = dossier === "." ? e.name : `${dossier}/${e.name}`;
+    if (e.isDirectory()) out.push(...testsAIsoler(chemin));
+    else if (/\.test\.tsx?$/.test(e.name) && MODIFIE_LE_MONDE.test(readFileSync(chemin, "utf8"))) out.push(chemin);
+  }
+  return out;
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ command }) => ({
   base: "./",
   plugins: [react(), tailwindcss(), appVersion(), scriptSrcCsp()],
   define: { __APP_VERSION__: JSON.stringify(command === "build" ? APP_VERSION : "dev") },
   // Les copies de travail des agents (.claude/worktrees) ne sont pas testées avec l'app.
-  test: { exclude: [...configDefaults.exclude, ".claude/**"] },
+  test: (() => {
+    const exclude = [...configDefaults.exclude, ".claude/**"];
+    const isoles = command === "serve" ? testsAIsoler() : [];
+    return {
+      exclude,
+      projects: [
+        { extends: true, test: { name: "purs", isolate: false, exclude: [...exclude, ...isoles] } },
+        ...(isoles.length ? [{ extends: true, test: { name: "isoles", include: isoles } }] : []),
+      ],
+    };
+  })(),
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),

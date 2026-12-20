@@ -1,3 +1,4 @@
+// @isole : ce test vérifie le premier chargement des textes anglais, il lui faut un module neuf (vite.config.ts).
 import { describe, expect, it } from "vitest";
 import { enDict, loadLang, translate } from "./i18n";
 import { EN } from "./i18n/en";
