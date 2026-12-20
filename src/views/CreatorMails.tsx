@@ -436,13 +436,16 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
   }, [note]);
   useEffect(() => {
     const id = openId;
+    // Alias des refs (même objet) : le nettoyage lit le brouillon tapé jusqu'au bout.
+    const live = noteLive;
+    const drafts = noteDrafts.current;
     openLive.current = id;
     setNote(id ? (noteDrafts.current.get(id) ?? "") : "");
     setNoteTarget("agency");
     return () => {
       if (!id) return;
-      if (noteLive.current.trim()) noteDrafts.current.set(id, noteLive.current);
-      else noteDrafts.current.delete(id);
+      if (live.current.trim()) drafts.set(id, live.current);
+      else drafts.delete(id);
     };
   }, [openId]);
   /** Rend un texte non parti à SON échange (jamais à celui qui est ouvert entre-temps). */

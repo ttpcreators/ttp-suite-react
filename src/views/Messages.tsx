@@ -21,6 +21,9 @@ import { couper } from "../../supabase/functions/_shared/texteSur.ts";
 import { sansFormule } from "@/lib/fichierSur";
 import { insererContactAvecOrigine } from "@/lib/contactOrigineDb";
 
+/** Valeur vide stable : un `{}` neuf à chaque rendu relancerait les useMemo. */
+const SANS_LIBELLES: Record<string, string[]> = {};
+
 /**
  * DM INSTAGRAM (agence) : les messages privés du compte Instagram de TTP, lus toutes
  * les 5 heures et à chaque DM reçu par la fonction ig-inbox (API officielle de Meta),
@@ -147,7 +150,7 @@ export function Messages() {
   const [labelsLocal, setLabelsLocal] = useState<string[] | null>(null);
   const [tlLocal, setTlLocal] = useState<Record<string, string[]> | null>(null);
   const labels = labelsLocal ?? (labelOrder ? Object.entries(labelOrder).sort((a, b) => a[1] - b[1]).map(([n]) => n) : DEFAULT_LABELS);
-  const threadLabels = tlLocal ?? threadLabelsData ?? {};
+  const threadLabels = tlLocal ?? threadLabelsData ?? SANS_LIBELLES;
   const labelsOf = (id: string) => (threadLabels[id] ?? []).filter((l) => labels.includes(l));
   const setThreadLabels = async (id: string, list: string[]) => {
     const before = threadLabels;

@@ -49,10 +49,10 @@ export default function GlassStatChart({
   const compareLabel = compareLabelProp ?? t("vs préc.");
 
   // Tooltip formaté (euro / compact…) — le `content` custom de Recharts ignore `formatter`.
-  const TooltipContent = ({ active, payload, label }: { active?: boolean; payload?: Array<{ value?: number | string }>; label?: string }) =>
+  const renderTooltip = ({ active, payload, label }: { active?: boolean; payload?: ReadonlyArray<{ value?: unknown }>; label?: unknown }) =>
     active && payload?.length ? (
       <div className="rounded-lg border border-border bg-card px-3 py-2 text-xs shadow-xl">
-        <div className="mb-0.5 font-medium text-muted-foreground">{label}</div>
+        <div className="mb-0.5 font-medium text-muted-foreground">{String(label ?? "")}</div>
         <div className="font-semibold text-foreground tabular-nums">{format(Number(payload[0]?.value ?? 0))}</div>
       </div>
     ) : null;
@@ -110,7 +110,7 @@ export default function GlassStatChart({
                 <CartesianGrid strokeDasharray="3 6" stroke="var(--color-border)" vertical={false} />
                 <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--faint)" }} tickMargin={8} interval="preserveStartEnd" minTickGap={14} />
                 <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--faint)" }} width={46} tickFormatter={(v) => yFormat(Number(v))} />
-                <Tooltip content={<TooltipContent />} cursor={{ stroke: color, strokeWidth: 1, strokeOpacity: 0.4 }} />
+                <Tooltip content={renderTooltip} cursor={{ stroke: color, strokeWidth: 1, strokeOpacity: 0.4 }} />
                 <Area type="monotone" dataKey="value" name={title} stroke={color} strokeWidth={2} fill={`url(#glass-${title.replace(/\W/g, "")})`} dot={false} activeDot={{ r: 4, fill: color, stroke: "var(--color-surface)", strokeWidth: 2 }} />
               </AreaChart>
             ) : (
@@ -118,7 +118,7 @@ export default function GlassStatChart({
                 <CartesianGrid strokeDasharray="3 6" stroke="var(--color-border)" vertical={false} />
                 <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--faint)" }} tickMargin={8} interval="preserveStartEnd" minTickGap={14} />
                 <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--faint)" }} width={46} tickFormatter={(v) => yFormat(Number(v))} />
-                <Tooltip content={<TooltipContent />} cursor={{ stroke: color, strokeWidth: 1, strokeOpacity: 0.4 }} />
+                <Tooltip content={renderTooltip} cursor={{ stroke: color, strokeWidth: 1, strokeOpacity: 0.4 }} />
                 <Line type="monotone" dataKey="value" name={title} stroke={color} strokeWidth={2} dot={false} activeDot={{ r: 4, fill: color, stroke: "var(--color-surface)", strokeWidth: 2 }} />
               </LineChart>
             )}

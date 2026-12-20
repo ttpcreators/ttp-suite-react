@@ -18,6 +18,8 @@ import { CreatorPickerField } from "@/components/ui/creator-picker";
  */
 
 type Deadline = { id: string; creator: string; type: string; start: string; months: number; note?: string };
+/** Valeur vide stable : un `[]` neuf à chaque rendu relancerait le useMemo. */
+const SANS_ECHEANCE: Deadline[] = [];
 
 const TYPE_OPTIONS = [
   { value: "représentation", label: "Représentation" },
@@ -83,7 +85,7 @@ const blank = (): Blank => ({ creator: "", type: "représentation", start: today
 export function Echeances() {
   const { data: stored } = useAppState<Deadline[]>((s: AppState) => (s["contractDeadlines"] as Deadline[]) ?? []);
   const [local, setLocal] = useState<Deadline[] | null>(null);
-  const list = local ?? stored ?? [];
+  const list = local ?? stored ?? SANS_ECHEANCE;
   // Nouvelles données (un collègue a ajouté ou retiré un contrat) : on abandonne la copie locale.
   useEffect(() => {
     setLocal(null);
