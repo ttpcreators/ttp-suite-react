@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Trash2, Check, Wallet } from "@/components/icons";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Trash2, Check, Wallet, ChevronDown } from "@/components/icons";
 import { StatsBento } from "@/components/ui/stats-bento";
 import { supabase } from "@/lib/supabase";
 import { useAppState, mergeAppStateKey, getAppState, invalidateAppState, parseAmount, formatEuro, type AppState } from "@/lib/appState";
@@ -12,7 +12,7 @@ import { openCollab } from "@/lib/collabLinksDb";
 import { autoVersement } from "@/lib/collabAutoDb";
 import { notifyCreator } from "@/lib/push";
 import { marquesDuVersement, objetMarques } from "@/lib/argentPush";
-import { activeRosterNames, owesMoney, overpaid, reversementRows, reversementTotals, type Payout, type PayoutsMap, type RevInvoice, type RevRow } from "@/lib/reversements";
+import { activeRosterNames, noteCourte, owesMoney, overpaid, reversementRows, reversementTotals, type Payout, type PayoutsMap, type RevInvoice, type RevRow } from "@/lib/reversements";
 import { titleCase } from "@/lib/utils";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { useLiveKey } from "@/lib/useLive";
@@ -22,6 +22,8 @@ import { ConfirmDialog } from "@/components/ui/action-menu";
 import { toast } from "@/components/ui/toast";
 import { DateInput } from "@/components/ui/date-range-picker";
 import { fmtDayAny } from "@/lib/dates";
+import { HelpTip } from "@/components/ui/help-tip";
+import { cn } from "@/lib/utils";
 
 /**
  * Suivi des reversements créateurs : combien l'agence doit à chaque créateur
@@ -132,6 +134,16 @@ export function Reversements() {
   const [pendingDel, setPendingDel] = useState<null | { message: string; run: () => void }>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false); // garde synchrone contre le double clic (pas de paiement en double)
+  // Détail ouvert par créateur, et notes de virement lues en entier (le reste est replié).
+  const [ouverts, setOuverts] = useState<Set<string>>(() => new Set());
+  const [notesOuvertes, setNotesOuvertes] = useState<Set<string>>(() => new Set());
+  const bascule = (set: React.Dispatch<React.SetStateAction<Set<string>>>, id: string) =>
+    set((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   const openAdd = (creator: string, reste: number) => {
     setOpenFor(creator);
@@ -200,8 +212,119 @@ export function Reversements() {
       </div>
     );
 
+  // En tête ce qui demande une action (reste dû, ou trop versé à vérifier) ; les créateurs
+  // à jour sont repliés, une ligne chacun, le détail au clic.
+  const aPayer = rows.filter((r) => owesMoney(r) || overpaid(r));
+  const aJour = rows.filter((r) => !owesMoney(r) && !overpaid(r));
+  const photoOf = (name: string) => creators.find((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase())?.photo_url ?? null;
+
+  const formulaire = (r: RevRow) => (
+    <div className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-border bg-panel p-3">
+      <label className="flex min-w-0 flex-1 flex-col gap-1 sm:min-w-[110px]">
+        <span className="text-[11px] font-medium text-muted-foreground">Montant (€)</span>
+        <input type="number" value={amt} onChange={(e) => setAmt(e.target.value)} className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary" />
+      </label>
+      <label className="flex min-w-0 flex-1 flex-col gap-1 sm:min-w-[130px]">
+        <span className="text-[11px] font-medium text-muted-foreground">Date</span>
+        <DateInput value={date} onChange={setDate} className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary" />
+      </label>
+      <label className="flex min-w-0 flex-[2] flex-col gap-1 sm:min-w-[150px]">
+        <span className="text-[11px] font-medium text-muted-foreground">Note (optionnel)</span>
+        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Virement, espèces…" className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary" />
+      </label>
+      <button type="button" onClick={() => submitPayout(r)} disabled={busy} className="h-[38px] shrink-0 rounded-full bg-primary px-4 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60">
+        {busy ? "Enregistrement…" : "Enregistrer"}
+      </button>
+      <button type="button" onClick={() => setOpenFor(null)} className="h-[38px] shrink-0 rounded-lg border border-border px-3 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-rowhover">
+        Annuler
+      </button>
+    </div>
+  );
+
+  // Le détail d'un créateur : le calcul en une ligne, les factures, puis les virements.
+  const detail = (r: RevRow, factures: RevRow["lines"], titreFactures: string) => (
+    <div className="mt-4 space-y-4 border-t border-border pt-4">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
+        <Chiffre label="Payé par les marques (HT)" value={formatEuro(r.ht)}>
+          {/* Le calcul tombe juste : HT − commission = part créateur ; la TVA va à l'État. */}
+          {r.encaisse - r.ht > 0.004 && (
+            <HelpTip title="Et la TVA ?">
+              Reçu {formatEuro(r.encaisse)} TTC, dont {formatEuro(r.encaisse - r.ht)} de TVA pour l'État, pas pour le créateur.
+            </HelpTip>
+          )}
+        </Chiffre>
+        <Chiffre label={`Commission TTP (${r.rate} %)`} value={formatEuro(r.commission)} />
+        <Chiffre label="Part créateur" value={formatEuro(r.du)} />
+        <Chiffre label="Déjà reversé" value={formatEuro(r.reverse)} />
+      </dl>
+
+      {factures.length > 0 && (
+        <Bloc titre={titreFactures}>
+          {factures.map((l) => (
+            <LigneFacture key={l.id} l={l} />
+          ))}
+        </Bloc>
+      )}
+
+      {r.payouts.length > 0 && (
+        <Bloc titre="Virements au créateur">
+          {r.payouts.map((p) => {
+            const { court, coupee } = noteCourte(p.note);
+            const plein = notesOuvertes.has(p.id);
+            return (
+              <li key={p.id} className="px-3 py-2 text-[12.5px]">
+                <div className="flex items-center gap-2">
+                  <Check className="h-3.5 w-3.5 shrink-0 text-signaltext" />
+                  <span className="shrink-0 font-semibold tabular-nums text-foreground">{formatEuro(p.amount)}</span>
+                  <span className="shrink-0 text-faint">{fmtDayAny(p.date)}</span>
+                  {court &&
+                    (coupee ? (
+                      <button type="button" onClick={() => bascule(setNotesOuvertes, p.id)} className="min-w-0 truncate text-left text-muted-foreground hover:text-foreground" title={plein ? "Masquer la note" : "Lire la note"}>
+                        · {court}
+                      </button>
+                    ) : (
+                      <span className="min-w-0 truncate text-muted-foreground">· {court}</span>
+                    ))}
+                  <button
+                    type="button"
+                    onClick={() => setPendingDel({ message: `Supprimer ce paiement de ${formatEuro(p.amount)} ?`, run: () => removePayout(r, p.id) })}
+                    className="ml-auto grid h-7 w-7 shrink-0 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-dangertext"
+                    title="Supprimer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                {plein && <p className="mt-1 pl-[22px] text-[12px] leading-relaxed text-muted-foreground">{p.note}</p>}
+              </li>
+            );
+          })}
+        </Bloc>
+      )}
+    </div>
+  );
+
+  const boutonVerser = (r: RevRow, plein: boolean) => (
+    <button
+      type="button"
+      onClick={() => openAdd(r.creator, r.reste)}
+      className={
+        plein
+          ? "h-9 rounded-full bg-primary px-4 text-[12.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+          : "h-9 rounded-full border border-border bg-surface px-4 text-[12.5px] font-semibold text-foreground transition-colors hover:bg-rowhover"
+      }
+    >
+      Marquer versé
+    </button>
+  );
+
+  const meta = (r: RevRow, enPlus?: string) =>
+    [`Commission ${r.rate} %`, enPlus, r.lastPayout ? `dernier virement ${fmtDayAny(r.lastPayout)}` : null, r.horsRoster ? "sorti du roster" : null]
+      .filter(Boolean)
+      .slice(0, 3)
+      .join(" · ");
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {rows.length > 0 && (() => {
         const nbAPayer = totals.createurs;
         const top = rows.find(owesMoney);
@@ -228,133 +351,94 @@ export function Reversements() {
           Aucun reversement à suivre. Marque des factures comme « payées » dans Facturation pour voir ce que tu dois à chaque créateur.
         </div>
       ) : (
-        <div className="space-y-3">
-          {rows.map((r) => (
-            <div key={r.creator} className="rounded-[22px] bg-surface p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <CreatorAvatar
-                    name={titleCase(r.creator)}
-                    photoUrl={creators.find((c) => c.name.trim().toLowerCase() === r.creator.trim().toLowerCase())?.photo_url ?? null}
-                    className="h-10 w-10 shrink-0 rounded-xl"
-                  />
-                  <div>
-                    <div className="text-sm font-semibold text-foreground">{titleCase(r.creator)}</div>
-                    <div className="text-[11px] text-faint">Commission TTP {r.rate} %{r.horsRoster ? " · sorti du roster" : ""}</div>
+        <>
+          <section className="space-y-3">
+            <TitreSection titre="À payer" nombre={aPayer.length} />
+            {aPayer.length === 0 ? (
+              <div className="rounded-[22px] bg-surface px-5 py-4 text-sm text-muted-foreground">Aucun</div>
+            ) : (
+              aPayer.map((r) => {
+                const trop = overpaid(r);
+                const restantes = r.lines.filter((l) => l.state !== "reverse");
+                const ouvert = ouverts.has(r.creator);
+                return (
+                  <div key={r.creator} className="rounded-[22px] bg-surface p-5">
+                    <div className="flex items-start gap-3">
+                      <CreatorAvatar name={titleCase(r.creator)} photoUrl={photoOf(r.creator)} className="h-10 w-10 shrink-0 rounded-xl" />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[15px] font-semibold text-foreground">{titleCase(r.creator)}</div>
+                        <div className="truncate text-[12px] text-faint">{meta(r)}</div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className="text-[20px] font-semibold tabular-nums tracking-tight text-amber">{formatEuro(trop ? -r.reste : r.reste)}</div>
+                        <div className="text-[11.5px] text-faint">{trop ? "trop versé" : "à reverser"}</div>
+                      </div>
+                    </div>
+
+                    {/* Pourquoi on doit cet argent : les factures pas encore reversées. */}
+                    {restantes.length > 0 && (
+                      <ul className="mt-4 divide-y divide-border overflow-hidden rounded-xl bg-panel">
+                        {restantes.map((l) => (
+                          <LigneFacture key={l.id} l={l} resteSeul />
+                        ))}
+                      </ul>
+                    )}
+                    {trop && (
+                      <p className="mt-3 text-[12.5px] text-muted-foreground">Versé plus que la part due : une facture a été supprimée ou repassée en attente après un virement.</p>
+                    )}
+
+                    {openFor === r.creator ? (
+                      formulaire(r)
+                    ) : (
+                      <div className="mt-4 flex flex-wrap items-center gap-2">
+                        {!trop && boutonVerser(r, true)}
+                        <BoutonDetail ouvert={ouvert} onClick={() => bascule(setOuverts, r.creator)} />
+                      </div>
+                    )}
+                    {ouvert && detail(r, r.lines.filter((l) => l.state === "reverse"), "Factures déjà reversées")}
                   </div>
-                </div>
-                {owesMoney(r) ? (
-                  <div className="rounded-full bg-amber/15 px-3 py-1 text-[12px] font-semibold text-amber">Reste {formatEuro(r.reste)}</div>
-                ) : overpaid(r) ? (
-                  // Versé plus que dû (facture supprimée ou repassée « en attente » après un virement).
-                  <div className="rounded-full bg-amber/15 px-3 py-1 text-[12px] font-semibold text-amber">Trop versé {formatEuro(-r.reste)}</div>
-                ) : (
-                  <div className="rounded-full bg-signal/15 px-3 py-1 text-[12px] font-semibold text-signaltext">À jour ✓</div>
-                )}
-              </div>
+                );
+              })
+            )}
+          </section>
 
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <Metric label="Payé par la marque (HT)" value={formatEuro(r.ht)} />
-                <Metric label={`Commission TTP (${r.rate} %)`} value={formatEuro(r.commission)} />
-                <Metric label="Part créateur" value={formatEuro(r.du)} />
-                <Metric label="Déjà reversé" value={formatEuro(r.reverse)} />
-              </div>
-              {/* Le calcul tombe juste : HT − commission = part créateur ; la TVA va à l'État. */}
-              {r.encaisse - r.ht > 0.004 && (
-                <p className="mt-2 text-[12px] text-muted-foreground">
-                  Reçu {formatEuro(r.encaisse)} TTC = {formatEuro(r.ht)} HT + {formatEuro(r.encaisse - r.ht)} de TVA (pour l'État, pas pour le créateur).
-                </p>
-              )}
-
-              {/* D'où vient le montant : chaque facture payée par une marque, sa part, et ce qui
-                  est déjà reversé (les virements couvrent les plus anciennes d'abord). */}
-              {r.lines.length > 0 && (
-                <div className="mt-4">
-                  <div className="mb-1.5 text-[12px] font-medium text-muted-foreground">Factures payées par les marques</div>
-                  <ul className="divide-y divide-border overflow-hidden rounded-xl bg-panel">
-                    {r.lines.map((l) => (
-                      <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[12.5px]">
-                        <span className="min-w-0 flex-1 truncate font-medium text-foreground">
-                          {l.brand || "Marque"}
-                          {l.ref && <span className="font-normal text-faint"> · {l.ref}</span>}
-                          {l.paidOn && <span className="font-normal text-faint"> · payée le {fmtDayAny(l.paidOn)}</span>}
-                        </span>
-                        {l.collabId && (
-                          <button type="button" onClick={() => void openCollab(l.collabId as string)} className="shrink-0 text-[12px] font-medium text-primary hover:underline">
-                            Voir la collab
-                          </button>
-                        )}
-                        <span className="shrink-0 tabular-nums text-foreground">{formatEuro(l.du)}</span>
-                        <span
-                          className={
-                            l.state === "reverse"
-                              ? "shrink-0 rounded-full bg-signal/15 px-2 py-0.5 text-[11px] font-semibold text-signaltext"
-                              : "shrink-0 rounded-full bg-amber/15 px-2 py-0.5 text-[11px] font-semibold text-amber"
-                          }
-                        >
-                          {l.state === "reverse" ? "Reversé" : l.state === "partiel" ? `Reste ${formatEuro(cents(l.du - l.covered))}` : "À reverser"}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {r.payouts.length > 0 && (
-                <div className="mt-3 space-y-1.5">
-                  <div className="text-[12px] font-medium text-muted-foreground">Virements au créateur</div>
-                  {r.payouts.map((p) => (
-                    <div key={p.id} className="flex items-center gap-2 rounded-lg bg-panel px-3 py-2 text-xs">
-                      <Check className="h-3.5 w-3.5 shrink-0 text-signaltext" />
-                      <span className="font-semibold text-foreground">{formatEuro(p.amount)}</span>
-                      <span className="text-faint">{fmtDayAny(p.date)}</span>
-                      {p.note && <span className="truncate text-muted-foreground">· {p.note}</span>}
+          {aJour.length > 0 && (
+            <section className="space-y-3">
+              <TitreSection titre="À jour" nombre={aJour.length} />
+              <ul className="divide-y divide-border overflow-hidden rounded-[22px] bg-surface">
+                {aJour.map((r) => {
+                  const ouvert = ouverts.has(r.creator);
+                  return (
+                    <li key={r.creator}>
                       <button
                         type="button"
-                        onClick={() => setPendingDel({ message: `Supprimer ce paiement de ${formatEuro(p.amount)} ?`, run: () => removePayout(r, p.id) })}
-                        className="ml-auto grid h-7 w-7 shrink-0 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-dangertext"
-                        title="Supprimer"
+                        onClick={() => bascule(setOuverts, r.creator)}
+                        aria-expanded={ouvert}
+                        className="flex w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-rowhover"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <CreatorAvatar name={titleCase(r.creator)} photoUrl={photoOf(r.creator)} className="h-8 w-8 shrink-0 rounded-lg" />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-[14px] font-medium text-foreground">{titleCase(r.creator)}</div>
+                          <div className="truncate text-[12px] text-faint">{meta(r, `${formatEuro(r.reverse)} versés`)}</div>
+                        </div>
+                        <span className="flex shrink-0 items-center gap-1 text-[12px] font-medium text-signaltext">
+                          <Check className="h-3.5 w-3.5" /> À jour
+                        </span>
+                        <ChevronDown className={cn("h-4 w-4 shrink-0 text-faint transition-transform", ouvert && "rotate-180")} />
                       </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {openFor === r.creator ? (
-                <div className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-border bg-panel p-3">
-                  <label className="flex min-w-0 flex-1 flex-col gap-1 sm:min-w-[110px]">
-                    <span className="text-[11px] font-medium text-muted-foreground">Montant (€)</span>
-                    <input type="number" value={amt} onChange={(e) => setAmt(e.target.value)} className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary" />
-                  </label>
-                  <label className="flex min-w-0 flex-1 flex-col gap-1 sm:min-w-[130px]">
-                    <span className="text-[11px] font-medium text-muted-foreground">Date</span>
-                    <DateInput value={date} onChange={setDate} className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary" />
-                  </label>
-                  <label className="flex min-w-0 flex-[2] flex-col gap-1 sm:min-w-[150px]">
-                    <span className="text-[11px] font-medium text-muted-foreground">Note (optionnel)</span>
-                    <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Virement, espèces…" className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary" />
-                  </label>
-                  <button type="button" onClick={() => submitPayout(r)} disabled={busy} className="h-[38px] shrink-0 rounded-full bg-primary px-4 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60">
-                    {busy ? "Enregistrement…" : "Enregistrer"}
-                  </button>
-                  <button type="button" onClick={() => setOpenFor(null)} className="h-[38px] shrink-0 rounded-lg border border-border px-3 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-rowhover">
-                    Annuler
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => openAdd(r.creator, r.reste)}
-                  className="mt-3 flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-semibold text-primary transition-colors hover:bg-rowhover"
-                >
-                  <Plus className="h-3.5 w-3.5" /> Enregistrer un paiement
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
+                      {ouvert && (
+                        <div className="px-5 pb-5">
+                          {detail(r, r.lines, "Factures payées par les marques")}
+                          {openFor === r.creator ? formulaire(r) : <div className="mt-3">{boutonVerser(r, false)}</div>}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+        </>
       )}
 
       {pendingDel && (
@@ -374,11 +458,76 @@ export function Reversements() {
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
+function TitreSection({ titre, nombre }: { titre: string; nombre: number }) {
   return (
-    <div className="rounded-xl bg-panel p-3">
-      <div className="text-[11px] font-medium text-muted-foreground">{label}</div>
-      <div className="mt-1 truncate text-sm font-semibold tracking-tight text-foreground">{value}</div>
+    <h2 className="flex items-baseline gap-2 px-1 text-[15px] font-semibold text-foreground">
+      {titre}
+      <span className="text-[13px] font-medium text-faint tabular-nums">{nombre}</span>
+    </h2>
+  );
+}
+
+function BoutonDetail({ ouvert, onClick }: { ouvert: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={ouvert}
+      className="flex h-9 items-center gap-1 rounded-full px-3 text-[12.5px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
+    >
+      {ouvert ? "Masquer" : "Détail"}
+      <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", ouvert && "rotate-180")} />
+    </button>
+  );
+}
+
+function Bloc({ titre, children }: { titre: string; children: ReactNode }) {
+  return (
+    <div>
+      <div className="mb-1.5 text-[12px] font-medium text-muted-foreground">{titre}</div>
+      <ul className="divide-y divide-border overflow-hidden rounded-xl bg-panel">{children}</ul>
     </div>
+  );
+}
+
+function Chiffre({ label, value, children }: { label: string; value: string; children?: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="flex items-center gap-1 text-[11.5px] text-muted-foreground">
+        <span className="truncate">{label}</span>
+        {children}
+      </dt>
+      <dd className="mt-0.5 text-[14px] font-semibold tabular-nums text-foreground">{value}</dd>
+    </div>
+  );
+}
+
+// Une facture payée par une marque : marque · n° · date, sa part créateur et où elle en est.
+// `resteSeul` : dans la liste « à payer », toutes sont à reverser, seul un reste partiel s'affiche.
+function LigneFacture({ l, resteSeul = false }: { l: RevRow["lines"][number]; resteSeul?: boolean }) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[12.5px]">
+      <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+        {l.collabId ? (
+          <button type="button" onClick={() => void openCollab(l.collabId as string)} className="hover:text-primary hover:underline" title="Voir la collab">
+            {l.brand || "Marque"}
+          </button>
+        ) : (
+          l.brand || "Marque"
+        )}
+        {l.ref && <span className="font-normal text-faint"> · {l.ref}</span>}
+        {l.paidOn && <span className="font-normal text-faint"> · payée le {fmtDayAny(l.paidOn)}</span>}
+      </span>
+      <span className="shrink-0 tabular-nums text-foreground">{formatEuro(l.du)}</span>
+      {!(resteSeul && l.state !== "partiel") && <span
+        className={
+          l.state === "reverse"
+            ? "shrink-0 rounded-full bg-signal/15 px-2 py-0.5 text-[11px] font-semibold text-signaltext"
+            : "shrink-0 rounded-full bg-amber/15 px-2 py-0.5 text-[11px] font-semibold text-amber"
+        }
+      >
+        {l.state === "reverse" ? "Reversé" : l.state === "partiel" ? `Reste ${formatEuro(cents(l.du - l.covered))}` : "À reverser"}
+      </span>}
+    </li>
   );
 }
