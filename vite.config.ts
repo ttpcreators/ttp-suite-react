@@ -49,15 +49,15 @@ export default defineConfig(({ command }) => ({
   test: { exclude: [...configDefaults.exclude, ".claude/**"] },
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
+      "@": path.resolve(import.meta.dirname, "./src"),
     },
   },
   build: {
     rollupOptions: {
       // Deux pages : l'app, et l'accord du connecteur Claude (/connecteur/).
       input: {
-        main: path.resolve(__dirname, "index.html"),
-        connecteur: path.resolve(__dirname, "connecteur/index.html"),
+        main: path.resolve(import.meta.dirname, "index.html"),
+        connecteur: path.resolve(import.meta.dirname, "connecteur/index.html"),
       },
       output: {
         // Vendors STABLES isolés du code applicatif : comme on déploie en continu sur
