@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { TtpCollabs, TtpInvoice, TtpMail, TtpRepeat, TtpSpark, TtpToday, TtpTodo } from "@/components/icons/ttp-icons";
+import { TtpAgent, TtpCollabs, TtpInvoice, TtpMail, TtpRepeat, TtpToday, TtpTodo } from "@/components/icons/ttp-icons";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowRight, Search, type LucideIcon } from "@/components/icons";
@@ -219,7 +219,7 @@ export function CommandPalette({
 
     // ── Alfred ──
     if (canAgent && query) {
-      out.push({ key: "agent", group: "agent", label: `« ${query} »`, meta: "⌘ J", icon: TtpSpark, tone: "info", run: () => go("agent") });
+      out.push({ key: "agent", group: "agent", label: `« ${query} »`, meta: "⌘ J", icon: TtpAgent, tone: "info", run: () => go("agent") });
     }
     return out;
   }, [q, invoices, money, canAgent, hidden, rawHits, liveRem, localRem, onSelect, onGoto, onOpenCreator, setQuery]);

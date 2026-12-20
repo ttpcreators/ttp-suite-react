@@ -15,6 +15,7 @@ import { dbInsert, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
 import { useCreators } from "@/lib/useCreators";
+import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { notifyCreator } from "@/lib/push";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { NewDot } from "@/components/ui/new-dot";
@@ -116,6 +117,7 @@ export function Documents() {
   const [pageQ, setPageQ] = useState("");
   const live = useLiveKey();
   const creators = useCreators();
+  const photoOf = (name: string) => creators.find((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase())?.photo_url ?? null;
   // Dépôts d'un créateur pas encore vus par l'agence (repère « document », SQL 2026-11-27) :
   // point « nouveau », effacé à l'ouverture ou à l'aperçu du fichier.
   const activity = useActivityEvents("agency");
@@ -370,7 +372,13 @@ export function Documents() {
     const details = [row.size, formatDate(row.created_at)].filter(Boolean).join(" · ");
     return (
       <li key={row.id} className="flex items-center gap-4 rounded-[22px] bg-surface px-4 py-3 transition-colors hover:bg-rowhover">
-        <div className="shrink-0 self-center pr-1"><FileCard formatFile={fileFormatOf(row.name, row.type)} /></div>
+        <div className="relative shrink-0 self-center pr-1">
+          <FileCard formatFile={fileFormatOf(row.name, row.type)} />
+          {/* Photo du créateur en petit rond sur le coin du fichier : on repère d'un coup d'œil à qui il est. */}
+          {row.creator && (
+            <CreatorAvatar name={row.creator} photoUrl={photoOf(row.creator)} alt="" className="absolute -bottom-1 -left-1.5 z-10 h-7 w-7 rounded-full text-[9px] ring-2 ring-surface" />
+          )}
+        </div>
         <button type="button" onClick={() => openDoc(row)} className="min-w-0 flex-1 text-left" title="Ouvrir / télécharger">
           <div className="truncate text-[13px] font-semibold text-foreground hover:underline">
             {isNew(row) && <NewDot label="Envoyé par le créateur, pas encore vu" className="mr-1.5 align-middle" />}
@@ -379,8 +387,9 @@ export function Documents() {
           <div className="mt-0.5 truncate text-[10px] text-faint">{details}</div>
         </button>
         {row.creator ? (
-          <span className="hidden shrink-0 whitespace-nowrap rounded-full bg-rowhover px-2.5 py-1 text-[10px] font-medium text-muted-foreground sm:inline">
-            {row.creator}
+          <span className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-rowhover py-1 pl-1 pr-2.5 text-[10px] font-medium text-muted-foreground sm:inline-flex">
+            <CreatorAvatar name={row.creator} photoUrl={photoOf(row.creator)} alt="" className="h-4 w-4 rounded-full text-[7px]" />
+            {titleCase(row.creator)}
           </span>
         ) : null}
         <span className={cn("shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-medium", meta.tagClassName)}>{meta.label}</span>
@@ -438,7 +447,7 @@ export function Documents() {
                 <SelectContent>
                   <SelectItem index={0} value="">Tous les créateurs</SelectItem>
                   {docCreators.map((c, i) => (
-                    <SelectItem key={c} index={i + 1} value={c}>{titleCase(c)}</SelectItem>
+                    <SelectItem key={c} index={i + 1} value={c} img={photoOf(c)}>{titleCase(c)}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
