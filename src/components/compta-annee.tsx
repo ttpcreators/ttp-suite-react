@@ -152,8 +152,10 @@ function Chiffre({ titre, valeur, note }: { titre: string; valeur: number; note?
 
 function TableauMois({ mois, total, annee, settings, today }: { mois: Mois[]; total: Montants; annee: string; settings: ComptaSettings; today: string }) {
   const [ouvert, setOuvert] = useState<string | null>(null);
-  // Les mois à venir ne disent rien : masqués, sauf s'ils portent déjà un montant.
-  const visibles = mois.filter((m) => m.mois <= today.slice(0, 7) || m.encaisse || m.verse);
+  // Les mois à venir ne disent rien : masqués, sauf s'ils portent déjà un montant. Les mois vides
+  // d'avant le premier mouvement de l'année aussi (sinon une colonne de tirets en haut du tableau).
+  const premier = mois.findIndex((m) => m.encaisse || m.verse);
+  const visibles = premier < 0 ? [] : mois.slice(premier).filter((m) => m.mois <= today.slice(0, 7) || m.encaisse || m.verse);
   const avecTva = total.tva > 0;
   const colonnes = COLONNES.filter((c) => c.cle !== "tva" || avecTva);
   return (
@@ -167,7 +169,7 @@ function TableauMois({ mois, total, annee, settings, today }: { mois: Mois[]; to
         </HelpTip>
       </h3>
       {visibles.length === 0 ? (
-        <div className="rounded-2xl bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">Aucun</div>
+        <div className="rounded-2xl bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">Rien d'encaissé ni de versé cette année</div>
       ) : (
         <>
           {/* Ordinateur : tableau complet */}
@@ -182,7 +184,7 @@ function TableauMois({ mois, total, annee, settings, today }: { mois: Mois[]; to
               <tbody>
                 {visibles.map((m) => (
                   <tr key={m.mois} className="border-b border-border">
-                    <th scope="row" className="px-5 py-2.5 text-left font-medium text-foreground">{nomMois(m.mois)}</th>
+                    <th scope="row" className={cn("px-5 py-2.5 text-left font-medium", m.encaisse || m.verse ? "text-foreground" : "text-faint")}>{nomMois(m.mois)}</th>
                     {colonnes.map((c) => (
                       <td key={c.cle} className={cn("whitespace-nowrap px-3 py-2.5 text-right last:pr-5", !m[c.cle] ? "text-faint" : m[c.cle] < 0 ? "text-dangertext" : c.fort ? "font-medium text-foreground" : "text-muted-foreground")}>{montant(m[c.cle])}</td>
                     ))}

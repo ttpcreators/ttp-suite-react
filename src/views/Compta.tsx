@@ -237,19 +237,9 @@ export function Compta() {
         </button>
       </PageHeaderRow>
 
-      {!settings.saved && (
-        <div className="rounded-2xl border border-dashed border-border px-4 py-3 text-[13px] text-muted-foreground">
-          Réglages par défaut : {ACTIVITIES[settings.activity].label}, {pct(socialRate(settings))} de cotisations, franchise de TVA. À confirmer avec « Régler ».
-        </div>
-      )}
-      {alerts.map((a) => (
-        <div key={a.text} className={cn("rounded-2xl px-4 py-3 text-[13px]", a.level === "late" ? "bg-dangersoft text-dangertext" : a.level === "wait" ? "bg-wait-soft text-wait" : "bg-panel text-muted-foreground")}>
-          {a.text}
-        </div>
-      ))}
-
       {/* Compte pro */}
-      <section className="grid grid-cols-1 gap-x-4 gap-y-5 rounded-[22px] bg-surface p-5 sm:p-6 md:grid-cols-3">
+      {/* Lu comme un calcul : sur le compte − à mettre de côté = vraiment disponible */}
+      <section className="grid grid-cols-1 gap-x-4 gap-y-5 rounded-[22px] bg-surface p-5 sm:p-6 md:grid-cols-[1fr_auto_1fr_auto_1fr]">
         <div className="px-1 py-1">
           <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
             Sur le compte pro
@@ -260,6 +250,7 @@ export function Compta() {
           </div>
           <div className="mt-1.5 text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[36px]">{formatEuro(box.solde)}</div>
         </div>
+        <Op>−</Op>
         <div className="px-1 py-1">
           <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
             À mettre de côté
@@ -281,11 +272,41 @@ export function Compta() {
             {box.tvaDeclared > 0 && <span className="text-faint">TVA déjà déclarée cette année : {formatEuro(box.tvaDeclared)}</span>}
           </div>
         </div>
-        <div className="px-1 py-1">
-          <div className="text-[13px] text-muted-foreground">Vraiment disponible</div>
-          <div className={cn("mt-1.5 text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums sm:text-[36px]", box.dispo < 0 ? "text-dangertext" : "text-foreground")}>{formatEuro(box.dispo)}</div>
+        <Op>=</Op>
+        <div className="rounded-[16px] bg-panel px-4 py-3 max-md:-mx-1">
+          <div className="text-[13px] font-medium text-foreground">Vraiment disponible</div>
+          <div className={cn("mt-1.5 text-[26px] font-semibold leading-none tracking-[-0.03em] tabular-nums sm:text-[36px]", box.dispo < 0 ? "text-dangertext" : "text-foreground")}>{formatEuro(box.dispo)}</div>
+          <div className="mt-2 text-[12px] text-muted-foreground">{box.dispo < 0 ? "Il manque de quoi tout mettre de côté" : "Ce que l'agence peut dépenser"}</div>
         </div>
       </section>
+
+      {/* À surveiller : les alertes et l'avis sur les réglages, en lignes discrètes sous les chiffres */}
+      {(alerts.length > 0 || !settings.saved) && (
+        <section className="flex flex-col gap-2">
+          <h3 className="px-1 text-[15px] font-semibold text-foreground">À surveiller</h3>
+          <div className="overflow-hidden rounded-[22px] bg-surface">
+            {alerts.map((a) => (
+              <div key={a.text} className="flex items-start gap-3 border-b border-border px-4 py-3 text-[13px] leading-snug text-foreground last:border-0">
+                <span aria-hidden className={cn("mt-[5px] h-2 w-2 shrink-0 rounded-full", a.level === "late" ? "bg-danger" : a.level === "wait" ? "bg-wait" : "bg-faint")} />
+                <span className="min-w-0 flex-1">{a.text}</span>
+              </div>
+            ))}
+            {!settings.saved && (
+              <div className="flex items-center gap-3 border-b border-border px-4 py-3 text-[13px] text-muted-foreground last:border-0">
+                <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-faint" />
+                <span className="min-w-0 flex-1">
+                  Réglages par défaut : {ACTIVITIES[settings.activity].label}, {pct(socialRate(settings))} de cotisations, franchise de TVA.
+                </span>
+                <button type="button" onClick={() => setSettingsOpen(true)} className="shrink-0 font-medium text-primary hover:underline">
+                  Confirmer
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      <Declarations pending={box.pending} recent={recent} settings={settings} busy={declBusy} onDeclare={(kind, period, on) => void declare(kind, period, on)} />
 
       <TresorerieSection tranches={treso} />
       {lents.length > 0 && (
@@ -307,8 +328,6 @@ export function Compta() {
           </div>
         </section>
       )}
-
-      <Declarations pending={box.pending} recent={recent} settings={settings} busy={declBusy} onDeclare={(kind, period, on) => void declare(kind, period, on)} />
 
       {/* Ce que je prends */}
       <section className="flex flex-col gap-2">
@@ -451,6 +470,15 @@ function Declarations({ pending, recent, settings, busy, onDeclare }: {
         </div>
       )}
     </section>
+  );
+}
+
+/** Signe du calcul entre deux chiffres (− ou =), seulement sur grand écran. */
+function Op({ children }: { children: ReactNode }) {
+  return (
+    <div aria-hidden className="hidden items-center self-center text-[28px] font-extralight leading-none text-faint md:flex">
+      {children}
+    </div>
   );
 }
 
