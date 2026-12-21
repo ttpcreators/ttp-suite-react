@@ -1329,3 +1329,23 @@ describe("les vocaux, avec les noms de l'agence (demande de Marc, 21 décembre 2
     expect(promptVocabulaire(noms).length).toBeLessThan(650);
   });
 });
+
+import { avecCalendrier } from "../telegram.mjs";
+describe("📅 en tête de ce qui touche au calendrier (demande de Marc, 21 décembre 2026)", () => {
+  const texteDe = (brut: string) => messagesFor("01-reponse.txt", brut)[0].text;
+  it("marque la ligne qui annonce une date, même au milieu d'un message ou dans une liste", () => {
+    for (const l of ["Ajouté au calendrier : Erwann, vendredi 13 à 18 h", "À l'agenda : visio Nova jeudi", "Déplacé au calendrier : tournage Léa", "Retiré du calendrier : Erwann", "Invitation envoyée à Lorna pour jeudi", "Ajoutée à l'agenda : la soirée Nova"])
+      expect(texteDe(l), l).toMatch(/^📅 (?!📅)/);
+    expect(texteDe("**Dans l'app**\n- Collab Nova avancée\n- Ajouté au calendrier : tournage Léa")).toMatch(/• Collab Nova avancée\n📅 (<b>)?Ajouté/);
+    expect(texteDe("**À l'agenda**\nErwann vendredi")).toMatch(/^📅 <b>À L'AGENDA<\/b>/);
+  });
+  it("marque la première ligne quand tous les boutons sont de calendrier", () => {
+    expect(texteDe("Erwann propose vendredi 18 h.\nBouton : Ajouter au calendrier = agenda : Erwann ven 13/11 18h")).toMatch(/^📅 Erwann propose/);
+    expect(texteDe("Nova relance.\nBouton : Ajouter = agenda : Nova ven 18h\nBouton : Fait = fait tâche d57b")).not.toContain("📅");
+  });
+  it("ne marque ni le reste, ni une phrase qui cite le calendrier, ni deux fois", () => {
+    expect(texteDe("Nova a payé la facture.")).not.toContain("📅");
+    expect(texteDe("Le calendrier de Nova est serré.")).not.toContain("📅");
+    expect(avecCalendrier("🔴 <b>URGENT</b> : conflit", [{ callback_data: "agenda : x" }])).toBe("🔴 <b>URGENT</b> : conflit");
+  });
+});

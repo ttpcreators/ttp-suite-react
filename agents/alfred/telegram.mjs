@@ -132,7 +132,7 @@ export const escapeHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, 
 // « Confirmer l'envoi : <lien de l'app> » (18 décembre 2026) : la page Agents, sur ce mail, en un toucher.
 const LIGNE_LIEN = /^\s*(Ouvrir dans [^:\n]{2,30}|Confirmer l'envoi(?: [^:\n]{1,24})?) : (https?:\/\/\S+)\s*$/;
 /** Rubriques mises en gras toutes seules en début de ligne. */
-const RUBRIQUE = /^(VIGILANCE|URGENT|ARGENT|À VALIDER|DANS L'APP|À VÉRIFIER|COUP D'AVANCE|TECHNIQUE|CÔTÉ GIANNI|POUR INFO)\b/;
+const RUBRIQUE = /^(À L'AGENDA|VIGILANCE|URGENT|ARGENT|À VALIDER|DANS L'APP|À VÉRIFIER|COUP D'AVANCE|TECHNIQUE|CÔTÉ GIANNI|POUR INFO)\b/;
 /** « Détail : » seul sur sa ligne : la suite du message se replie. */
 const DETAIL = /^\s*\**\s*détails?\s*\**\s*:?\s*\**\s*$/i;
 /** callback_data de Telegram : 64 octets au plus. */
@@ -241,6 +241,7 @@ export const REPERES = [
   [/^(Fait sans toi|Fait seul)/i, "✅"],
   [/^À VALIDER\b/i, "✍️"],
   [/^Demain\b/i, "📅"],
+  [/^(À l['’]agenda|Agenda|Calendrier)(?![\p{L}])/iu, "📅"],
   [/^Pour info\b/i, "ℹ️"],
   [/^(TECHNIQUE)\b/i, "🔧"],
 ];
@@ -305,6 +306,29 @@ export function enHtml(text, { serre = false, reperes = STYLE_REPERES } = {}) {
   const corps = detail?.join("\n").trim();
   if (corps) out.push("", `<b>Détail</b>\n<blockquote expandable>${corps}</blockquote>`);
   return out.join("\n").replace(/\n{3,}/g, "\n\n");
+}
+
+/**
+ * 📅 en tête de ce qui touche au calendrier (demande de Marc, 21 décembre 2026) : la ligne qui l'annonce
+ * (« Ajouté au calendrier : … », « À l'agenda : … »), et la première ligne d'un message dont tous les
+ * boutons sont des boutons de calendrier. Posé sur le HTML fini ; jamais deux icônes sur une ligne.
+ */
+const LIGNE_CALENDRIER =
+  /^(?:<b>)?(?:(?:Ajoutée?s?|Déplacée?s?|Modifiée?s?|Retirée?s?|Notée?s?|Mis|À ajouter|Déjà) (?:au|du|dans le|dans l['’]|à l['’]|de l['’]) ?(?:calendrier|agenda|planning)|(?:À l['’]|Au )?(?:agenda|calendrier) ?(?:<\/b>)? ?:|Invitation envoyée)/iu;
+const BOUTON_CALENDRIER = /^(?:agenda|meet|invite) :|^retire évènement /i;
+export function avecCalendrier(html, actions = []) {
+  const lignes = String(html).split("\n");
+  const messages = actions.flat().map((a) => String(a?.callback_data ?? ""));
+  const tout = messages.length > 0 && messages.every((m) => BOUTON_CALENDRIER.test(m));
+  const premiere = tout ? lignes.findIndex((l) => l.trim()) : -1;
+  return lignes
+    .map((l, i) => {
+      // Dans une liste, l'icône remplace la puce.
+      const nu = l.replace(/^• /, "");
+      if (LIGNE_CALENDRIER.test(nu)) return `📅 ${nu}`;
+      return i === premiere && !/^(?:<[^>]+>)*\p{Extended_Pictographic}/u.test(l) ? `📅 ${nu}` : l;
+    })
+    .join("\n");
 }
 
 /** Les liens vers TTP Suite s'ouvrent dans Telegram (Mini App, choix de Marc le 2026-11-11) ; les autres dans le navigateur. */
@@ -607,7 +631,7 @@ export function messagesFor(name, content, { waEnvoi = null, lot = null } = {}) 
   // Sans les lignes de remplissage (« Bien reçu ! », « N'hésite pas… »).
   if (text.length < LIMIT - 300) {
     const { liens, actions, texte } = extraireLiens(sansCuisine(sansRemplissage(text)));
-    return [{ text: enHtml(texte), html: true, plain: text, ...clavier(boutonsLiens(liens), actions) }];
+    return [{ text: avecCalendrier(enHtml(texte), actions), html: true, plain: text, ...clavier(boutonsLiens(liens), actions) }];
   }
   return longMessage(text);
 }
@@ -621,7 +645,7 @@ function longMessage(text) {
     morceaux.push(replie ? `Détail :\n${bloc}` : bloc);
     replie ||= bloc.split("\n").some((l) => DETAIL.test(l));
   }
-  return morceaux.map((t, i) => ({ text: enHtml(t), html: true, plain: t, ...(i === morceaux.length - 1 ? clavier(boutonsLiens(liens), actions) : {}) }));
+  return morceaux.map((t, i) => ({ text: avecCalendrier(enHtml(t)), html: true, plain: t, ...(i === morceaux.length - 1 ? clavier(boutonsLiens(liens), actions) : {}) }));
 }
 
 // ── Présentation des messages (demande de Marc, 17 novembre 2026) ─────────────
