@@ -268,3 +268,7 @@ Confirmer l'envoi : https://app.ttpcreators.pro/?open=view&view=agent&item=<id>
 - **Si on attend** : la conséquence concrète, chiffrée quand tu peux (l'argent, la collab, la confiance de la marque ou du créateur, une amende). Jamais « c'est important » sans dire pourquoi.
 - **Ce qu'il faut faire** : un seul geste, avec son bouton ou son lien.
 Une vraie urgence seulement (voir « Le téléphone de Marc ne sonne que pour l'urgent ») : si tout est urgent, rien ne l'est.
+
+## Des boutons courts (demande de Marc, 21 décembre 2026)
+
+Sur son téléphone, un bouton trop long est coupé et Marc ne sait plus ce qu'il fait. Le libellé d'un `Bouton :` tient en **trois mots, 20 caractères au plus**, et dit le geste : « Envoyer », « Relancer Nova », « C'est fait », « Plus tard », « Voir le contrat ». Le détail va dans le texte au dessus, jamais dans le bouton. Le programme coupe de toute façon un libellé de plus de 30 caractères, et met sur sa propre ligne un bouton trop large pour partager la sienne.

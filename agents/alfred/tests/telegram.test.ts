@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { separerUrgences, sujetAuto, debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, lireMailLinkedin, trierLinkedin, alerteLinkedin, demandeLinkedin, enVacances, passerLinkedin, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, changerCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, gardePourLeSoir, marcAVraimentEcrit, soirEncoreAVenir, teteCarte, citeCarte, estGroupe, clavierPourChat, send, envoyerFichiers } from "../telegram.mjs";
+import { libelleCourt, rangerBoutons, separerUrgences, sujetAuto, debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, lireMailLinkedin, trierLinkedin, alerteLinkedin, demandeLinkedin, enVacances, passerLinkedin, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, changerCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, gardePourLeSoir, marcAVraimentEcrit, soirEncoreAVenir, teteCarte, citeCarte, estGroupe, clavierPourChat, send, envoyerFichiers } from "../telegram.mjs";
 
 describe("Alfred : messages Telegram", () => {
   it("échappe le MarkdownV2 hors et dans un bloc de code", () => {
@@ -1294,5 +1294,27 @@ describe("une urgence, un message (demande de Marc, 18 décembre 2026)", () => {
     expect(separerUrgences("VIGILANCE : Spark ne répond plus.\nPourquoi c'est urgent : aucun mail ne part.")).toHaveLength(1);
     expect(messagesFor("01-resume.txt", "URGENT : la vidéo de Léa ce soir.")).toHaveLength(1);
     expect(separerUrgences("Nova : tout va bien.")).toEqual(["Nova : tout va bien."]);
+  });
+});
+
+describe("des boutons courts (demande de Marc, 21 décembre 2026)", () => {
+  it("raccourcit un libellé trop long au dernier mot entier", () => {
+    expect(libelleCourt("Envoyer")).toBe("Envoyer");
+    const l = libelleCourt("Confirmer la relance à Nova pour le Reel de Léa avant Noël");
+    expect([...l].length).toBeLessThanOrEqual(30);
+    expect(l).toBe("Confirmer la relance à Nova…");
+  });
+  it("met sur sa propre ligne un bouton trop large pour partager", () => {
+    const r = rangerBoutons([
+      [{ text: "Oui", callback_data: "a" }, { text: "Plus tard", callback_data: "b" }],
+      [{ text: "Rappelle-moi demain matin", callback_data: "c" }, { text: "C'est fait", callback_data: "d" }],
+    ]);
+    expect(r.map((l) => l.map((b) => b.text))).toEqual([["Oui", "Plus tard"], ["Rappelle-moi demain matin"], ["C'est fait"]]);
+    expect(r[1][0].callback_data).toBe("c");
+  });
+  it("garde le lien et ce que le toucher envoie", () => {
+    const r = clavierPourChat([[{ text: "Ouvrir dans l'app TTP Suite pour confirmer l'envoi du mail", web_app: { url: "https://app.ttpcreators.pro/" } }]], "123");
+    expect(r[0][0].web_app.url).toBe("https://app.ttpcreators.pro/");
+    expect([...r[0][0].text].length).toBeLessThanOrEqual(30);
   });
 });

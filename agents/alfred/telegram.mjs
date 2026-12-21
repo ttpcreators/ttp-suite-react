@@ -318,10 +318,42 @@ export const estGroupe = (chatId) => String(chatId ?? "").trim().startsWith("-")
  * Telegram n'accepte les boutons web_app (Mini App) qu'en discussion privée : dans un groupe, il
  * refuse tout le message (BUTTON_TYPE_INVALID). Là, le lien devient un bouton url classique.
  */
-export const clavierPourChat = (boutons, chatId) =>
-  !Array.isArray(boutons) || !estGroupe(chatId)
-    ? boutons
-    : boutons.map((ligne) => ligne.map(({ web_app, ...b }) => (web_app ? { ...b, url: web_app.url } : b)));
+/**
+ * Des boutons lisibles sur un téléphone (demande de Marc, 21 décembre 2026 : « des fois les boutons
+ * sont beaucoup trop longs et je peux pas lire ce qu'il me dit »). Telegram coupe un libellé trop long
+ * pour sa case, sans prévenir. Ici, juste avant l'envoi :
+ * - un libellé de plus de 30 caractères est raccourci au dernier mot entier, avec « … » ;
+ * - deux boutons côte à côte seulement s'ils tiennent tous deux en 18 caractères (trois : 11) ;
+ *   sinon chacun a sa propre ligne, sur toute la largeur.
+ * Ce que le toucher envoie à Alfred (callback_data, lien) ne change pas.
+ */
+const LIBELLE_MAX = 30;
+const COTE_A_COTE = { 2: 18, 3: 11 };
+export function libelleCourt(texte) {
+  const t = String(texte ?? "").replace(/\s+/g, " ").trim();
+  if ([...t].length <= LIBELLE_MAX) return t;
+  const coupe = [...t].slice(0, LIBELLE_MAX - 1).join("");
+  const mot = coupe.replace(/\s+\S*$/, "");
+  return `${(mot.length >= 12 ? mot : coupe).replace(/[\s,;:·–-]+$/, "")}…`;
+}
+export function rangerBoutons(boutons) {
+  if (!Array.isArray(boutons)) return boutons;
+  const out = [];
+  for (const ligne of boutons) {
+    if (!Array.isArray(ligne)) continue;
+    const courts = ligne.map((b) => ({ ...b, text: libelleCourt(b.text) }));
+    const max = COTE_A_COTE[courts.length] ?? 0;
+    if (courts.length <= 1 || courts.every((b) => [...b.text].length <= max)) out.push(courts);
+    else for (const b of courts) out.push([b]);
+  }
+  return out;
+}
+export const clavierPourChat = (boutons, chatId) => {
+  const ranges = rangerBoutons(boutons);
+  return !Array.isArray(ranges) || !estGroupe(chatId)
+    ? ranges
+    : ranges.map((ligne) => ligne.map(({ web_app, ...b }) => (web_app ? { ...b, url: web_app.url } : b)));
+};
 
 /**
  * Un mail à valider (…-mail.txt) : titre en gras, le texte du mail en citation repliable,
