@@ -1,6 +1,6 @@
 import { fmtDay } from "@/lib/dates";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { TtpMail, TtpPerson, TtpSpark } from "@/components/icons/ttp-icons";
+import { TtpMail, TtpSpark } from "@/components/icons/ttp-icons";
 import { createPortal } from "react-dom";
 import { ArrowUpRight, Banknote, Check, ChevronRight, Pencil, Plus, X } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
@@ -69,6 +69,9 @@ import { buildAnticipation, collapseItems, contractTypeLabel, declarationDetail,
 import { explainItem } from "@/lib/todayExplain";
 import { ControleSection } from "@/components/controle-section";
 import { CheminPaiement, PhraseDuJour } from "@/components/chemin-paiement";
+import { AgendaDuJour, ChiffresCles, CollabsParEtape, type ChiffreCle, type RdvDuJour } from "@/components/accueil-blocs";
+import { AlfredMark } from "@/components/ui/alfred-mark";
+import { collabsParEtape, isInProgress } from "@/lib/collabs";
 import { QuiAttend } from "@/components/qui-attend";
 import { EnvoisDuJour } from "@/components/envois-du-jour";
 import type { MailPrefill } from "@/components/mail-tools";
@@ -165,7 +168,8 @@ function primaryLabel(it: TodayItem): string {
 function Meta({ it, main }: { it: TodayItem; main: string }) {
   return (
     <>
-      {main && <span className={cn("font-semibold tabular-nums", it.metaMainTone ? TONE_TEXT[it.metaMainTone] : "text-foreground")}>{main}</span>}
+      {/* Refonte : tout retard en bordeaux. */}
+      {main && <span className={cn("font-medium tabular-nums", (it.lateDays ?? 0) > 0 ? "text-late" : it.metaMainTone ? TONE_TEXT[it.metaMainTone] : "text-foreground")}>{main}</span>}
       {main && it.metaSub ? " · " : null}
       {it.metaSub && <span className={cn("tabular-nums", it.metaTone ? TONE_TEXT[it.metaTone] : "text-muted-foreground")}>{it.metaSub}</span>}
     </>
@@ -183,15 +187,15 @@ function Row({ it, selected, principal, onSelect, onVerb }: { it: TodayItem; sel
       aria-selected={selected}
       data-id={it.id}
       onClick={onSelect}
-      className={cn("flex cursor-pointer items-center gap-3 px-4 py-3.5 transition-colors sm:gap-4 sm:px-5", selected ? "bg-field" : "hover:bg-rowhover")}
+      className={cn("flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors sm:gap-4 sm:px-5", selected ? "bg-field" : "hover:bg-rowhover")}
     >
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-start gap-1.5">
           {it.priority && <span aria-label="Priorité haute" title="Priorité haute" className="mt-[7px] h-2 w-2 shrink-0 rounded-full bg-priority" />}
           {/* Deux lignes avant les « … » : le titre se lit en entier la plupart du temps. */}
-          <span className="line-clamp-2 min-w-0 text-[16px] font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">{it.title}</span>
+          <span className="line-clamp-2 min-w-0 text-[14px] font-medium leading-snug text-foreground [overflow-wrap:anywhere]">{it.title}</span>
         </div>
-        <div className="mt-0.5 line-clamp-2 text-[14px] leading-snug text-muted-foreground sm:line-clamp-1">
+        <div className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-muted-foreground sm:line-clamp-1 sm:text-[13px]">
           {meta && (
             <span className="sm:hidden">
               <Meta it={it} main={main} />
@@ -202,7 +206,7 @@ function Row({ it, selected, principal, onSelect, onVerb }: { it: TodayItem; sel
         </div>
       </div>
       {meta && (
-        <div className="hidden max-w-[40%] shrink-0 text-right text-[14px] leading-snug sm:block">
+        <div className="hidden max-w-[40%] shrink-0 text-right text-[13px] leading-snug sm:block">
           <Meta it={it} main={main} />
         </div>
       )}
@@ -213,8 +217,8 @@ function Row({ it, selected, principal, onSelect, onVerb }: { it: TodayItem; sel
           onVerb();
         }}
         className={cn(
-          "inline-flex h-9 shrink-0 items-center rounded-full px-4 text-[14px] font-semibold transition-colors",
-          principal ? "bg-primary text-primary-foreground hover:opacity-90" : selected ? "bg-surface text-foreground" : "bg-field text-foreground hover:bg-rowhover",
+          "inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-[8px] px-3 text-[13px] transition-colors max-sm:h-11",
+          principal ? "bg-primary font-medium text-primary-foreground hover:opacity-90" : "border border-input bg-surface text-foreground hover:bg-rowhover",
         )}
       >
         {it.verb}
@@ -425,7 +429,7 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
 
       <div className="min-h-0 flex-1 overflow-y-auto pb-2">
         <h2 className="mt-3 text-[22px] font-semibold leading-tight tracking-[-0.01em] text-foreground [overflow-wrap:anywhere]">{it.title}</h2>
-        {it.amount != null && <div className="mt-1 text-[38px] font-semibold leading-none tracking-[-0.02em] tabular-nums text-foreground">{formatEuro(it.amount)}</div>}
+        {it.amount != null && <div className="mt-1 text-[38px] font-normal leading-none tracking-num tabular-nums text-foreground">{formatEuro(it.amount)}</div>}
         {pill && <div className="mt-3">{pill}</div>}
         {explain && (
           <div className="mt-4 space-y-3 rounded-[16px] bg-field p-4 text-[14px] leading-relaxed">
@@ -1177,11 +1181,12 @@ export function Aujourdhui() {
           <button
             type="button"
             onClick={() => go("agent")}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-field text-foreground transition-colors hover:bg-rowhover"
+            className="flex h-10 shrink-0 items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-[14px] text-foreground transition-colors hover:bg-rowhover max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:px-0"
             aria-label="Demander à Alfred"
             title="Demander à Alfred"
           >
-            <TtpPerson className="h-4 w-4" />
+            <AlfredMark />
+            <span className="max-sm:hidden">Demander à Alfred</span>
           </button>
         )}
         {navSlot ? (
@@ -1190,11 +1195,12 @@ export function Aujourdhui() {
           <button
             type="button"
             onClick={newTask}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90"
+            className="flex h-10 shrink-0 items-center gap-1.5 rounded-[10px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:px-0"
             aria-label="Nouvelle tâche"
             title="Nouvelle tâche"
           >
             <Plus className="h-4 w-4" />
+            <span className="max-sm:hidden">Nouvelle tâche</span>
           </button>
         )}
       </div>
@@ -1270,6 +1276,23 @@ export function Aujourdhui() {
   };
   const premier = firstActionable(flat);
 
+  // Refonte (lot 2) : chiffres clés, collabs par grande étape, rendez-vous du jour.
+  const enCours = (collabs ?? []).filter((c) => isInProgress(c.status, c.step));
+  const parEtape = collabsParEtape(collabs ?? []);
+  const enRetard = aFaire.filter((i) => (i.lateDays ?? 0) > 0).length;
+  const rdvDuJour: RdvDuJour[] = (events ?? [])
+    .filter((e) => eventISO(e, now) === todayISO)
+    .map((e) => ({ id: e.id, heure: (e.time ?? "").trim(), titre: e.title?.trim() || eventTypeLabel(e.type), detail: [eventTypeLabel(e.type), e.who].filter(Boolean).join(" · ") || undefined }))
+    .sort((a, b) => a.heure.localeCompare(b.heure));
+  const chiffres: ChiffreCle[] = [
+    { label: "Collabs en cours", valeur: enCours.length, onClick: () => go("collabs") },
+    { label: "À traiter", valeur: aFaire.length, note: enRetard ? `Dont ${enRetard} en retard` : "Rien en retard", ton: enRetard ? "retard" : undefined, onClick: () => listRef.current?.focus() },
+    { label: "Rendez-vous aujourd'hui", valeur: rdvDuJour.length, onClick: () => go("planning") },
+    resultats?.cible
+      ? { label: "Signé ce mois", valeur: formatEuro(resultats.signeHt), note: `Sur ${formatEuro(resultats.cible)} visés`, ton: resultats.signeHt >= resultats.cible ? "hausse" : undefined, onClick: () => go("objectifs") }
+      : { label: "Marques à relancer", valeur: marques.length, onClick: () => go("prospection") },
+  ];
+
   // « Mes tâches » (SQL 2026-12-20) : à faire, données, libres. Rien avant le SQL.
   const moi = teamUserId();
   const respRows = (todos ?? []) as (AujTodo & AvecResponsable)[];
@@ -1289,7 +1312,8 @@ export function Aujourdhui() {
     <div ref={rootRef}>
       {header}
       <PhraseDuJour morceaux={phrase} />
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <ChiffresCles items={chiffres} />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
           {/* Sections */}
           {/* Nouveautés du 18/12 : qui attend une réponse, puis les envois du jour (fondateurs). */}
@@ -1298,20 +1322,20 @@ export function Aujourdhui() {
           {canAgent && <EnvoisDuJour />}
           <div ref={listRef} tabIndex={-1} role="listbox" aria-label="Actions à traiter" className="outline-none">
             {sections.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 rounded-[20px] bg-surface px-6 py-12 text-center">
+              <div className="flex flex-col items-center gap-3 rounded-[14px] border border-border bg-surface px-6 py-12 text-center shadow-card">
                 <IconTile tone="ok" size="lg">
                   <Check />
                 </IconTile>
-                <p className="text-[15px] font-semibold text-foreground">Rien à traiter. Belle journée.</p>
+                <p className="text-[15px] font-medium text-foreground">Rien à traiter. Belle journée.</p>
               </div>
             ) : (
               shownSections.map((s) => (
                 <section key={s.id} className="mb-6">
-                  <div className="flex items-baseline justify-between gap-3 px-1 pb-1.5">
-                    <h2 className="text-[14px] font-semibold text-muted-foreground">{s.title}</h2>
-                    <span className="shrink-0 text-[14px] tabular-nums text-muted-foreground">{s.right}</span>
-                  </div>
-                  <div className="divide-y divide-border overflow-hidden rounded-[22px] bg-surface">
+                  <div className="divide-y divide-border overflow-hidden rounded-[14px] border border-border bg-surface shadow-card">
+                    <div className="flex items-baseline justify-between gap-3 px-4 py-3 sm:px-5">
+                      <h2 className="text-[17px] font-medium leading-tight text-foreground">{s.title}</h2>
+                      <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">{s.right}</span>
+                    </div>
                     {s.shown.map((it) => (
                       <Row key={it.id} it={it} selected={it.id === selectedId} principal={it.id === premier?.id} onSelect={() => select(it.id, true)} onVerb={() => { select(it.id, false); act(it); }} />
                     ))}
@@ -1364,7 +1388,13 @@ export function Aujourdhui() {
           </div>
 
           {/* Mobile et tablette : le chemin passe sous la liste */}
-          {!isLg && <div className="mb-6 mt-4"><CheminPaiement paliers={paliers} onOpen={ouvrirPalier} /></div>}
+          {!isLg && (
+            <div className="mb-6 mt-4 flex flex-col gap-5">
+              <AgendaDuJour rdv={rdvDuJour} onOpen={() => go("planning")} />
+              <CollabsParEtape compte={parEtape} onOpen={() => go("collabs")} />
+              <CheminPaiement paliers={paliers} onOpen={ouvrirPalier} />
+            </div>
+          )}
 
           {/* Contrôle qualité des données (fondateurs) : src/components/controle-section.tsx. */}
           {money && <ControleSection exclureCollabs={stuckCollabs} />}
@@ -1388,9 +1418,13 @@ export function Aujourdhui() {
         {isLg && (
           <aside className="min-w-0">
             {inspector ? (
-              <div className="sticky top-4 flex h-[calc(100dvh-9rem)] min-h-[480px] flex-col rounded-[22px] bg-surface p-5">{inspector}</div>
+              <div className="sticky top-4 flex h-[calc(100dvh-9rem)] min-h-[480px] flex-col rounded-[14px] border border-border bg-surface p-5 shadow-card">{inspector}</div>
             ) : (
-              <div className="sticky top-4"><CheminPaiement paliers={paliers} onOpen={ouvrirPalier} /></div>
+              <div className="flex flex-col gap-6">
+                <AgendaDuJour rdv={rdvDuJour} onOpen={() => go("planning")} />
+                <CollabsParEtape compte={parEtape} onOpen={() => go("collabs")} />
+                <CheminPaiement paliers={paliers} onOpen={ouvrirPalier} />
+              </div>
             )}
           </aside>
         )}
