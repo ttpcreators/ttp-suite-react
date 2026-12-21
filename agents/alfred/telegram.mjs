@@ -314,8 +314,20 @@ export function enHtml(text, { serre = false, reperes = STYLE_REPERES } = {}) {
  * boutons sont des boutons de calendrier. Posé sur le HTML fini ; jamais deux icônes sur une ligne.
  */
 const LIGNE_CALENDRIER =
-  /^(?:<b>)?(?:(?:Ajoutée?s?|Déplacée?s?|Modifiée?s?|Retirée?s?|Notée?s?|Mis|À ajouter|Déjà) (?:au|du|dans le|dans l['’]|à l['’]|de l['’]) ?(?:calendrier|agenda|planning)|(?:À l['’]|Au )?(?:agenda|calendrier) ?(?:<\/b>)? ?:|Invitation envoyée)/iu;
+  /^(?:<b>)?(?:(?:Ajoutée?s?|Déplacée?s?|Modifiée?s?|Retirée?s?|Notée?s?|Mis|À ajouter|Déjà) (?:au|du|dans le|dans l['’]|à l['’]|de l['’]) ?(?:calendrier|agenda|planning)|(?:À l['’]|Au )?(?:agenda|calendrier) ?(?:<\/b>)? ?:(?!\s*(?:<\/b>)?\s*$)|Invitation envoyée)/iu;
 const BOUTON_CALENDRIER = /^(?:agenda|meet|invite) :|^retire évènement /i;
+/**
+ * La couleur à côté du 📅 (demande de Marc, 21 décembre 2026 : « je sais que c'est le calendrier et si c'est bon
+ * ou pas ») : 🔴 ça coince ou la date ne tient plus, 🟠 rien n'est encore calé, 🟢 c'est fait. Le pire l'emporte.
+ */
+const DATE_ROUGE = /conflit|même créneau|déjà pris|annul|refus|retirée?s?(?!\p{L})|supprim|impossible|échou|échec|pas pu|n['’]a pas marché/iu;
+const DATE_ORANGE = /à (?:re)?(?:confirmer|valider|caler|vérifier|ajouter)|en attente|attend|pas encore|peut[ -]être|incertain|proposée?s?(?!\p{L})|\?/iu;
+const DATE_VERTE = /^(?:<b>)?(?:Ajout|Déplac|Modifi|Not|Mis |Déjà|Invitation envoyée)/iu;
+export function couleurDate(ligne) {
+  const l = String(ligne).replace(/(?:pas de|sans|aucun) conflit/giu, "");
+  if (DATE_ROUGE.test(l)) return "🔴";
+  return !DATE_ORANGE.test(l) && DATE_VERTE.test(l) ? "🟢" : "🟠";
+}
 export function avecCalendrier(html, actions = []) {
   const lignes = String(html).split("\n");
   const messages = actions.flat().map((a) => String(a?.callback_data ?? ""));
@@ -323,10 +335,12 @@ export function avecCalendrier(html, actions = []) {
   const premiere = tout ? lignes.findIndex((l) => l.trim()) : -1;
   return lignes
     .map((l, i) => {
-      // Dans une liste, l'icône remplace la puce.
-      const nu = l.replace(/^• /, "");
-      if (LIGNE_CALENDRIER.test(nu)) return `📅 ${nu}`;
-      return i === premiere && !/^(?:<[^>]+>)*\p{Extended_Pictographic}/u.test(l) ? `📅 ${nu}` : l;
+      // Dans une liste, l'icône remplace la puce ; une ligne déjà marquée par enHtml n'en reçoit pas deux.
+      const nu = l.replace(/^(?:• |📅 )/u, "");
+      // La suite, passée à la ligne avec « → », compte aussi (« → Conflit avec Nova »).
+      const couleur = () => couleurDate(`${nu}${/^→/.test(lignes[i + 1] ?? "") ? ` ${lignes[i + 1]}` : ""}`);
+      if (LIGNE_CALENDRIER.test(nu)) return `📅 ${couleur()} ${nu}`;
+      return i === premiere && !/^(?:<[^>]+>)*\p{Extended_Pictographic}/u.test(l) ? `📅 ${couleur()} ${nu}` : l;
     })
     .join("\n");
 }
