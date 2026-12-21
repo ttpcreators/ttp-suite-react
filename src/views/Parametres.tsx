@@ -596,14 +596,14 @@ function TeamNameField() {
  */
 const PREVIEW_COLORS = {
   studio: { bg: "#f1f1f3", side: "#f1f1f3", card: "#ffffff", line: "#d8d8dd", strong: "#111113", accent: "#0069fe" },
-  clair: { bg: "#f5f5f7", side: "#ffffff", card: "#ffffff", line: "#d8d8dd", strong: "#1d1d1f", accent: "#0069fe" },
+  clair: { bg: "#f4f5f7", side: "#ffffff", card: "#ffffff", line: "#ecedf0", strong: "#0b0b0d", accent: "#49060e" },
   verre: {
     bg: "linear-gradient(135deg, #dbe7fb 0%, #ddf2ea 50%, #fde5d4 100%)",
     side: "rgba(255,255,255,0.55)", card: "rgba(255,255,255,0.62)", line: "rgba(60,60,67,0.18)", strong: "rgba(29,29,31,0.78)", accent: "#0069fe",
   },
   noir: { bg: "#000000", side: "#1c1c1e", card: "#1c1c1e", line: "#3a3a3c", strong: "#f5f5f7", accent: "#fafafa" },
 } as const;
-/** Pastille « Par défaut » de l'accent : bleu en clair, blanc en Noir. */
+/** Pastille « Par défaut » de l'accent : bordeaux en clair, blanc en Noir. */
 const DEFAULT_ACCENT_SWATCH = `linear-gradient(135deg, ${PREVIEW_COLORS.clair.accent} 50%, ${PREVIEW_COLORS.noir.accent} 50%)`;
 
 function MiniWindow({ kind }: { kind: keyof typeof PREVIEW_COLORS }) {
@@ -781,7 +781,7 @@ function AccentCard() {
                   );
                 })}
               </div>
-              <p className="mt-3 text-[11px] leading-snug text-muted-foreground">« Par défaut » : bleu en clair, blanc en Noir. « Bleu TTP » force le bleu partout. Un dégradé colore les boutons en deux teintes. Le texte des boutons s'ajuste (blanc ou noir) pour rester lisible.</p>
+              <p className="mt-3 text-[11px] leading-snug text-muted-foreground">« Par défaut » : bordeaux en clair, blanc en Noir. « Bleu TTP » force le bleu partout. Un dégradé colore les boutons en deux teintes. Le texte des boutons s'ajuste (blanc ou noir) pour rester lisible.</p>
             </PopoverContent>
           </Popover>
         </div>

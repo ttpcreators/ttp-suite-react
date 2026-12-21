@@ -95,12 +95,12 @@ export function GlobalSearch({
       <button
         type="button"
         onClick={onActivate}
-        className={cn("flex h-9 w-full items-center gap-2.5 rounded-[10px] bg-field px-3 text-left text-foreground transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30", className)}
+        className={cn("flex h-9 w-full items-center gap-2.5 rounded-[8px] bg-field pl-2.5 pr-2 text-left text-foreground transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30", className)}
         aria-label="Rechercher ou lancer une action (⌘K)"
       >
         <TtpSearch className="h-4 w-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate text-[14px] text-muted-foreground">Rechercher</span>
-        <kbd className="shrink-0 font-sans text-[12px] font-medium text-muted-foreground">⌘K</kbd>
+        <kbd className="shrink-0 rounded-[5px] border border-b-2 border-input bg-surface px-1.5 font-sans text-[11px] font-medium leading-[16px] text-foreground/70">⌘K</kbd>
       </button>
     );
   }
@@ -112,7 +112,7 @@ export function GlobalSearch({
       <div className={cn(
         "flex items-center gap-2.5 text-foreground transition-shadow",
         side
-          ? "h-9 rounded-[10px] bg-field px-3 focus-within:ring-2 focus-within:ring-ring/30"
+          ? "h-9 rounded-[8px] bg-field pl-2.5 pr-2 focus-within:ring-2 focus-within:ring-ring/30"
           : cn("h-10 rounded-full px-4", inline ? "bg-foreground/[0.06]" : "border border-border bg-surface focus-within:border-foreground/30 focus-within:ring-2 focus-within:ring-foreground/10"),
       )}>
         <TtpSearch className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -139,7 +139,7 @@ export function GlobalSearch({
           aria-label="Rechercher une page, un créateur, un contact, une facture"
           className={cn("h-full min-w-0 flex-1 bg-transparent text-foreground outline-none", side ? "text-[14px] placeholder:text-muted-foreground" : "text-[13px] placeholder:text-faint")}
         />
-        {side && !query && <kbd className="shrink-0 font-sans text-[12px] font-medium text-muted-foreground">⌘K</kbd>}
+        {side && !query && <kbd className="shrink-0 rounded-[5px] border border-b-2 border-input bg-surface px-1.5 font-sans text-[11px] font-medium leading-[16px] text-foreground/70">⌘K</kbd>}
         {query && (
           <button
             type="button"
