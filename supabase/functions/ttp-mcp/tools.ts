@@ -40,6 +40,8 @@ import { findSendAs, type SendAs } from "../_shared/sendAs.ts";
 import { ADMIN_TOOLS } from "./admin.ts";
 import { MEMOIRE_TOOLS } from "./memoire.ts";
 import { MEMOIRE_AGENCE_TOOLS } from "./memoireAgence.ts";
+import { FAVORIS_TOOLS, lireFavoris } from "./favoris.ts";
+import { texteFavori } from "../_shared/contactFavoris.ts";
 import { AUTONOMIE_TOOLS } from "./autonomie.ts";
 import { ENVOI_TOOLS, bloquant } from "./envois.ts";
 import { DOUBLONS_TOOLS } from "./doublons.ts";
@@ -1356,13 +1358,14 @@ const scouting: Tool = {
 const contacts: Tool = {
   name: "contacts",
   title: "Contacts marques",
-  description: "Carnet des contacts marques (CRM) avec email, Instagram, dernier contact et historique des échanges. Par défaut les plus récemment contactés d'abord. « a_relancer » = même règle que la page Contacts (aucun échange depuis le délai de relance réglé, 45 jours par défaut). « max » jusqu'à 500, « depuis » pour la page suivante.",
+  description: "Carnet des contacts marques (CRM) avec email, Instagram, dernier contact et historique des échanges. Par défaut les plus récemment contactés d'abord. « a_relancer » = même règle que la page Contacts (aucun échange depuis le délai de relance réglé, 45 jours par défaut). « max » jusqu'à 500, « depuis » pour la page suivante. « ★ Marc et Gianni » = favori de l'équipe (à proposer en premier) ; « favoris » = seulement eux (rangés par type : outil favoris).",
   inputSchema: {
     type: "object",
     properties: {
       recherche: { type: "string" },
       a_relancer: { type: "boolean" },
       jamais_contactes: { type: "boolean", description: "Seulement les contacts jamais contactés" },
+      favoris: { type: "boolean", description: "Seulement les favoris de l'équipe" },
       max: { type: "number", description: "1 à 500 (défaut 50)" },
       depuis: { type: "number", description: "Position de départ (pagination, défaut 0)" },
     },
@@ -1406,9 +1409,13 @@ const contacts: Tool = {
       const busy = dealOf(r.brand);
       return { r, t, lastAt, busy, relance: !busy && lastAt > 0 && Date.now() - lastAt >= relanceDays * 86400000 };
     });
+    // Favoris de l'équipe (SQL 2026-12-21) : marqués « ★ », absents avant le SQL.
+    const fav = await lireFavoris(sb, _c.userId).catch(() => null);
+    const favDe = (id: unknown) => (fav && "parContact" in fav ? fav.parContact.get(String(id)) : undefined);
     const toRelance = rows.filter((x) => x.relance).length;
     const never = rows.filter((x) => !x.lastAt && !x.busy).length;
     let list = a.a_relancer === true ? rows.filter((x) => x.relance) : a.jamais_contactes === true ? rows.filter((x) => !x.lastAt && !x.busy) : rows;
+    if (a.favoris === true) list = list.filter((x) => favDe(x.r.id));
     // À relancer : les plus anciens d'abord ; sinon les plus récents d'abord.
     list = [...list].sort((x, y) => (a.a_relancer === true ? x.lastAt - y.lastAt : y.lastAt - x.lastAt) || String(x.r.brand ?? "").localeCompare(String(y.r.brand ?? "")));
     const start = int(a.depuis, 0, 0, 100000);
@@ -1418,7 +1425,7 @@ const contacts: Tool = {
       `Affichés : ${page.length ? `${start + 1} à ${start + page.length}` : "aucun"} sur ${list.length}${start + page.length < list.length ? ` (suite avec depuis = ${start + page.length})` : ""}`,
       ...page.map(({ r, t, lastAt, busy }) => {
         const last = t[0];
-        return `- ${r.brand}${r.person ? ` · ${r.person}${r.role ? ` (${r.role})` : ""}` : ""} · ${r.email ?? "sans email"}${r.instagram ? ` · ${r.instagram}` : ""}${r.linkedin ? ` · LinkedIn ${r.linkedin}` : ""}${r.tag ? ` · ${r.tag}` : ""} · dernier contact ${lastAt ? new Date(lastAt).toISOString().slice(0, 10) : busy ? "non noté au carnet" : "jamais"}${busy ? ` · ${busy}` : ""}${last ? ` (${last.kind ?? "échange"} par ${last.canal}${last.note ? ` : ${String(last.note).slice(0, 120)}` : ""})` : ""} · ${t.length} échange(s) [contact ${r.id}]`;
+        return `- ${r.brand}${r.person ? ` · ${r.person}${r.role ? ` (${r.role})` : ""}` : ""} · ${r.email ?? "sans email"}${r.instagram ? ` · ${r.instagram}` : ""}${r.linkedin ? ` · LinkedIn ${r.linkedin}` : ""}${r.tag ? ` · ${r.tag}` : ""} · dernier contact ${lastAt ? new Date(lastAt).toISOString().slice(0, 10) : busy ? "non noté au carnet" : "jamais"}${busy ? ` · ${busy}` : ""}${last ? ` (${last.kind ?? "échange"} par ${last.canal}${last.note ? ` : ${String(last.note).slice(0, 120)}` : ""})` : ""} · ${t.length} échange(s)${favDe(r.id) ? ` · ${texteFavori(favDe(r.id)!)}` : ""} [contact ${r.id}]`;
       }),
     ].join("\n"));
   },
@@ -5918,6 +5925,7 @@ export const TOOLS: Tool[] = [
   ...AUTONOMIE_TOOLS,
   ...ENVOI_TOOLS,
   ...DOUBLONS_TOOLS,
+  ...FAVORIS_TOOLS,
 ];
 
 /**

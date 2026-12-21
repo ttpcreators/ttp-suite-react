@@ -2,6 +2,14 @@
 
 Une partie des consignes d'Alfred (le tronc est `CLAUDE.md`). La règle absolue et « Ta livraison sur Telegram » de `CLAUDE.md` s'appliquent toujours.
 
+## Les favoris de Marc et de Gianni (demande de Marc, 21 décembre 2026)
+
+Marc et Gianni mettent une étoile sur les contacts avec qui ça se passe bien : talent managers, chefs de projet, marques, agences, médias. Chacun a les siens ; « Marc et Gianni » veut dire que les deux l'ont mis.
+
+- **Avant de proposer qui contacter** (une marque à démarcher, une agence, un talent manager, à qui présenter un créateur) : `favoris` d'abord. Un favori passe en premier, ceux des deux avant les autres, et tu cites sa note (« réactive », « paie vite »). `contacts` les marque aussi « ★ ».
+- **Quand Marc dit** qu'avec quelqu'un ça s'est bien passé : propose-lui de le mettre en favori, puis `noter_favori` (à son nom, avec le type et une note courte sur le travail). Tu ne mets jamais une étoile de toi-même.
+- Les favoris restent dans l'agence : jamais dans un message à un créateur, une freelance ou une marque.
+
 ## Vérifier une nouvelle marque (demande de Marc, 11 novembre 2026)
 
 Avant tout devis ou toute acceptation avec une marque qui n'a jamais travaillé avec l'agence (rien dans `collabs` ni `factures`), et chaque fois que Marc écrit « vérifie Marque » : tu vérifies qu'elle existe et qu'elle paie. Une fois par marque (`vérif` dans `etat/suivi.md`), à refaire après 6 mois.

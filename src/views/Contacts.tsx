@@ -69,6 +69,13 @@ import { ORIGINES, origineLabel, origineTitre } from "../../supabase/functions/_
 import { ecrireParLots } from "../../supabase/functions/_shared/ecritureLot.ts";
 import { retirerApostrophe, sansFormule } from "@/lib/fichierSur";
 import { QuiEstCe } from "@/components/qui-est-ce";
+import { chargerFavoris, chargerNomsEquipe, poserFavori, retirerFavori } from "@/lib/contactFavorisDb";
+import { teamUserId } from "@/lib/team";
+import {
+  FAVORI_TYPES, NOTE_MAX, favorisParContact, grouperFavoris, listeNoms, typeParDefaut,
+  type Favori, type FavoriDuContact, type FavoriType,
+} from "../../supabase/functions/_shared/contactFavoris.ts";
+import { Star } from "@/components/icons";
 
 type Row = {
   id: string;
@@ -257,6 +264,7 @@ const TAG_OPTIONS = CONTACT_TAGS.map((t) => ({ value: t, label: t }));
 
 const ALL_TAGS = "__all__";
 const CREATOR_FILTER = "__creator__"; // filtre : contacts ajoutés par un créateur
+const FAV_FILTER = "__favoris__"; // filtre : les favoris de l'équipe, rangés par type
 
 // ─── CSV : export + import réels ─────────────────────────────────────────────
 
@@ -375,6 +383,60 @@ function composeEmailHtml(message: string, sig?: MailSignature | null): string {
   );
 }
 
+/**
+ * Bloc « Favori » de la fiche : qui l'a mis, le type (choisi par le sien), les notes.
+ * Le compte connecté ne change que son favori ; ceux des autres se lisent.
+ */
+function FavoriBloc({ fav, mien, onType, onNote }: {
+  fav: FavoriDuContact; mien: Favori | null; onType: (t: FavoriType) => void; onNote: (n: string) => void;
+}) {
+  const [note, setNote] = useState(mien?.note ?? "");
+  const autres = fav.remarques.filter((n) => !mien || n.note !== (mien.note ?? "").trim());
+  const type = (mien?.type as FavoriType | undefined) ?? fav.type;
+  return (
+    <section aria-label="Favori" className="flex flex-col gap-2 rounded-[16px] bg-panel px-3.5 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <span className="flex min-w-0 items-start gap-1.5 text-[13px] leading-snug">
+          <Star className="mt-[2px] h-3.5 w-3.5 shrink-0 text-brand dark:text-foreground" fill="currentColor" />
+          <span className="font-semibold text-foreground">Favori de {listeNoms(fav.qui)}</span>
+        </span>
+        {mien ? (
+          <PillMenu
+            ariaLabel="Type du favori"
+            label={type}
+            value={type}
+            onChange={(v) => onType(v as FavoriType)}
+            options={FAVORI_TYPES.map((t) => ({ value: t, label: t }))}
+          />
+        ) : (
+          <span className="shrink-0 text-[12px] font-medium text-muted-foreground">{type}</span>
+        )}
+      </div>
+      {autres.map((n, i) => (
+        <p key={i} className="text-[12px] leading-snug text-muted-foreground">
+          <span className="font-medium text-foreground">{n.qui}</span> · {n.note}
+        </p>
+      ))}
+      {mien && (
+        <input
+          value={note}
+          maxLength={NOTE_MAX}
+          onChange={(e) => setNote(e.target.value)}
+          onBlur={() => {
+            if (note.trim() !== (mien.note ?? "").trim()) onNote(note);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+          }}
+          placeholder="Pourquoi ? On s'entend bien, réactive, paie vite…"
+          aria-label="Ta note sur ce favori"
+          className="h-9 w-full rounded-[10px] bg-field px-3 text-[13px] text-foreground outline-none placeholder:text-faint focus-visible:ring-2 focus-visible:ring-foreground/20"
+        />
+      )}
+    </section>
+  );
+}
+
 function CopyField({ label, value, href }: { label: string; value: string; /** Lien ouvert d'un toucher (ex. profil Instagram). */ href?: string | null }) {
   // « — » = champ de remplissage en base : affiché comme vide.
   const v = value && value.trim() && value.trim() !== "—" ? value.trim() : "";
@@ -425,6 +487,22 @@ export function Contacts() {
     setFindOpen(true);
   });
   const [reloadTick, setReloadTick] = useState(0);
+  // Favoris (SQL 2026-12-21-contacts-favoris) : null = table pas encore là (ni étoile ni onglet).
+  const [favoris, setFavoris] = useState<Favori[] | null>(null);
+  const [nomsEquipe, setNomsEquipe] = useState<Map<string, string>>(() => new Map());
+  const moi = teamUserId();
+  const favParContact = useMemo(() => favorisParContact(favoris ?? [], nomsEquipe, moi), [favoris, nomsEquipe, moi]);
+  useEffect(() => {
+    let alive = true;
+    void Promise.all([chargerFavoris(), chargerNomsEquipe()]).then(([f, n]) => {
+      if (!alive) return;
+      setFavoris(f);
+      setNomsEquipe(n);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [live, reloadTick]);
   const [findingEmail, setFindingEmail] = useState<string | null>(null);
 
   // Réglages prospection (Paramètres → Prospection) : rythme + mode WhatsApp.
@@ -596,6 +674,8 @@ export function Contacts() {
   const filtered = (rows ?? []).filter((row) => {
     if (tagFilter === CREATOR_FILTER) {
       if (!(row.creator ?? "").trim()) return false;
+    } else if (tagFilter === FAV_FILTER) {
+      if (!favParContact.has(row.id)) return false;
     } else {
       const tagOk = tagFilter === ALL_TAGS || (row.tag ?? "").trim() === tagFilter;
       if (!tagOk) return false;
@@ -1224,6 +1304,56 @@ export function Contacts() {
   const neverRows = currentRows.filter((r) => !r.last_contacted && parseTouches(r.touches).length === 0 && !inDeal(r.brand));
   const neverCats = new Set(neverRows.map((r) => (r.tag ?? "").trim()).filter(Boolean)).size;
 
+  // ── Favoris ──
+  // Chacun ses étoiles (la base pose l'auteur) ; la liste montre celles de toute l'équipe.
+  const monFavori = (id: string) => (moi ? (favoris ?? []).find((f) => f.contact_id === id && f.user_id === moi) ?? null : null);
+  const basculerFavori = async (row: Row) => {
+    if (!moi) return toast("Connecte-toi avec un compte de l'agence");
+    const mien = monFavori(row.id);
+    if (mien) {
+      if (!(await retirerFavori(row.id, moi))) return toast("Favori non retiré, réessaie");
+      setFavoris((prev) => (prev ?? []).filter((f) => !(f.contact_id === row.id && f.user_id === moi)));
+      return toast("Retiré de tes favoris");
+    }
+    const type = favParContact.get(row.id)?.type ?? typeParDefaut(row);
+    const f = await poserFavori(row.id, moi, type);
+    if (!f) return toast("Favori non enregistré, réessaie");
+    setFavoris((prev) => [...(prev ?? []), f]);
+    toast(`Ajouté à tes favoris · ${f.type}`);
+  };
+  const changerMonFavori = async (row: Row, patch: { type?: FavoriType; note?: string }) => {
+    const mien = monFavori(row.id);
+    if (!moi || !mien) return;
+    const f = await poserFavori(row.id, moi, patch.type ?? (mien.type as FavoriType), patch.note ?? mien.note);
+    if (!f) return toast("Favori non enregistré, réessaie");
+    setFavoris((prev) => (prev ?? []).map((x) => (x.contact_id === row.id && x.user_id === moi ? f : x)));
+  };
+  const favCount = favParContact.size;
+  const etoile = (row: Row, fav: FavoriDuContact | undefined, size: "sm" | "md") => {
+    if (favoris === null) return null;
+    const mine = !!fav?.moi;
+    const label = mine ? "Retirer de mes favoris" : "Ajouter à mes favoris";
+    return (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          void basculerFavori(row);
+        }}
+        aria-pressed={mine}
+        aria-label={label}
+        title={fav ? `Favori de ${listeNoms(fav.qui)} · ${label.toLowerCase()}` : label}
+        className={cn(
+          "grid shrink-0 place-items-center rounded-full transition-colors hover:bg-rowhover",
+          size === "sm" ? "h-8 w-8" : "h-9 w-9",
+          mine ? "text-brand dark:text-foreground" : fav ? "text-muted-foreground" : "text-faint hover:text-foreground",
+        )}
+      >
+        <Star className={size === "sm" ? "h-4 w-4" : "h-[18px] w-[18px]"} fill={fav ? "currentColor" : "none"} />
+      </button>
+    );
+  };
+
   // ── Ligne de la liste ──
   // Largeur suivie par conteneur (@…) : la colonne principale rétrécit quand la fiche est ouverte à droite.
   const renderRow = (row: Row) => {
@@ -1232,6 +1362,7 @@ export function Contacts() {
     const on = showInspector && inspected?.id === row.id;
     const { title, sub } = contactTitle(row);
     const act = writeAction(row, info.due);
+    const fav = favParContact.get(row.id);
     // Dernier échange : « 23 j », « 4 mois » ou « — » ; l'orange dit « à relancer ».
     const last =
       info.days == null ? (
@@ -1291,6 +1422,12 @@ export function Contacts() {
                 <div className="truncate text-[14px] font-semibold text-foreground" title={title}>{title}</div>
               )}
               {sub && <div className="mt-0.5 truncate text-[12px] text-muted-foreground">{sub}</div>}
+              {fav && tagFilter === FAV_FILTER && (
+                <div className="mt-0.5 truncate text-[12px] text-foreground" title={fav.remarques.map((n) => `${n.qui} : ${n.note}`).join("\n") || undefined}>
+                  <span className="font-medium">{listeNoms(fav.qui)}</span>
+                  {fav.remarques[0] && <span className="text-muted-foreground"> · {fav.remarques[0].note}</span>}
+                </div>
+              )}
               <BrandIgInline ig={row.ig} className="mt-0.5 block truncate text-[11px] text-faint" />
               {/* Colonne étroite : dernier échange et catégorie passent sous le nom */}
               <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[12px] @2xl:hidden">
@@ -1351,6 +1488,9 @@ export function Contacts() {
                 {act.label}
               </button>
             )}
+
+            {/* Favori : étoile pleine bordeaux = le mien, grise = celui d'un autre */}
+            {etoile(row, fav, "sm")}
 
             {/* Toutes les actions (le clic ne sélectionne pas la ligne) */}
             <span className="-mr-1 shrink-0" onClick={(e) => e.stopPropagation()}>
@@ -1423,6 +1563,7 @@ export function Contacts() {
               <BrandIgInline ig={row.ig} className="mt-0.5 block truncate text-[12px] text-faint" />
             </div>
             <div className="-mr-1.5 -mt-1 flex shrink-0 items-center">
+              {etoile(row, favParContact.get(row.id), "md")}
               <ActionMenu items={rowActions(row)} />
               {inSheet && (
                 <button
@@ -1436,6 +1577,16 @@ export function Contacts() {
               )}
             </div>
           </div>
+
+          {favParContact.has(row.id) && (
+            <FavoriBloc
+              key={`${row.id}-${monFavori(row.id)?.note ?? ""}`}
+              fav={favParContact.get(row.id)!}
+              mien={monFavori(row.id)}
+              onType={(t) => void changerMonFavori(row, { type: t })}
+              onNote={(n) => void changerMonFavori(row, { note: n })}
+            />
+          )}
 
           {marqueDe(row) && <QuiEstCe marque={marqueDe(row)} fond="bg-panel" />}
 
@@ -1931,6 +2082,21 @@ export function Contacts() {
                 { value: "contacted", label: "Déjà contactés" },
               ]}
               after={
+            <div className="flex shrink-0 items-center gap-2">
+            {favoris !== null && (
+              <button
+                type="button"
+                aria-pressed={tagFilter === FAV_FILTER}
+                onClick={() => setTagFilter(tagFilter === FAV_FILTER ? ALL_TAGS : FAV_FILTER)}
+                className={cn(
+                  "flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors",
+                  tagFilter === FAV_FILTER ? "bg-foreground text-background" : "bg-surface text-foreground hover:bg-rowhover",
+                )}
+              >
+                <Star className="h-3.5 w-3.5" fill={tagFilter === FAV_FILTER ? "currentColor" : "none"} />
+                Favoris{favCount ? ` ${favCount}` : ""}
+              </button>
+            )}
             <FilterPanel
               activeCount={(tagFilter !== ALL_TAGS ? 1 : 0) + (cityFilter ? 1 : 0) + (origineFilter ? 1 : 0)}
               onClear={() => {
@@ -1946,6 +2112,7 @@ export function Contacts() {
                   onChange: setTagFilter,
                   options: [
                     { value: ALL_TAGS, label: "Tous" },
+                    ...(favoris !== null ? [{ value: FAV_FILTER, label: favCount ? `Favoris · ${favCount}` : "Favoris" }] : []),
                     ...tagList.map((t) => ({ value: t, label: t })),
                     ...(hasCreatorContacts ? [{ value: CREATOR_FILTER, label: "Ajoutés par les créateurs" }] : []),
                   ],
@@ -1969,6 +2136,7 @@ export function Contacts() {
                 </div>
               ) : undefined}
             />
+            </div>
               }
             />
           ) : (
@@ -1980,6 +2148,7 @@ export function Contacts() {
                 label="Filtrer par catégorie"
                 items={[
                   { value: ALL_TAGS, label: "Tous" },
+                  ...(favoris !== null ? [{ value: FAV_FILTER, label: favCount ? `Favoris · ${favCount}` : "Favoris" }] : []),
                   ...tagList.map((t) => ({ value: t, label: t })),
                   ...(hasCreatorContacts ? [{ value: CREATOR_FILTER, label: "Ajoutés par les créateurs" }] : []),
                 ]}
@@ -2073,9 +2242,25 @@ export function Contacts() {
             <div className="rounded-[20px] bg-surface p-6 text-center text-sm text-muted-foreground">
               Aucun contact pour l'instant. Ajoute ta première marque avec « + », ou importe un fichier CSV.
             </div>
+          ) : tagFilter === FAV_FILTER && favCount === 0 ? (
+            <div className="rounded-[20px] bg-surface p-6 text-center text-sm text-muted-foreground">
+              Aucun favori pour l'instant. Touche l'étoile d'un contact avec qui ça se passe bien : il arrive ici, rangé par type.
+            </div>
           ) : filtered.length === 0 ? (
             <div className="rounded-[20px] bg-surface p-6 text-center text-sm text-muted-foreground">
               {query.trim() ? `Aucun résultat pour « ${query} »` : "Aucun contact pour ce filtre"}
+            </div>
+          ) : tagFilter === FAV_FILTER ? (
+            <div className="flex flex-col gap-4">
+              {grouperFavoris(filtered, favParContact).map((g) => (
+                <section key={g.type} aria-label={g.type}>
+                  <h3 className="mb-1.5 flex items-baseline gap-2 px-1 text-[13px] font-semibold text-foreground">
+                    {g.type}
+                    <span className="text-[12px] font-normal tabular-nums text-muted-foreground">{g.items.length}</span>
+                  </h3>
+                  <ul className="flex flex-col gap-0.5 rounded-[20px] bg-surface p-1.5">{g.items.map((i) => renderRow(i.contact))}</ul>
+                </section>
+              ))}
             </div>
           ) : (
             <ul className="flex flex-col gap-0.5 rounded-[20px] bg-surface p-1.5">{filtered.map(renderRow)}</ul>
