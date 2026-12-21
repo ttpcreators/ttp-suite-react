@@ -10,6 +10,7 @@ import {
   choisirCompte,
   codeDejaUtilise,
   handleIg,
+  ligneConnexionIg,
   JOUR_MS,
   LIEN_IG_TTL_MS,
   MESSAGES_RAISON,
@@ -254,5 +255,18 @@ describe("idUtilisateurDebug (identifiant Facebook pour les rappels de Meta)", (
     expect(idUtilisateurDebug({ data: { user_id: "12 OR 1=1" } })).toBe("");
     expect(idUtilisateurDebug(null)).toBe("");
     expect(idUtilisateurDebug({ error: { message: "x" } })).toBe("");
+  });
+});
+
+describe("ligneConnexionIg : l'état lu dans fiche_createur, sans créer de lien", () => {
+  const now = Date.parse("2026-12-21T12:00:00Z");
+  const link = { username: "exemple", expires: "2027-02-15T00:00:00Z" };
+  it("dit connecté, pas connecté, expiré, bientôt expiré ou refusé par Meta", () => {
+    expect(ligneConnexionIg({ link, insightsWhy: null }, now)).toBe("Connexion Instagram : connecté");
+    expect(ligneConnexionIg({ link: null }, now)).toBe("Connexion Instagram : pas connecté");
+    expect(ligneConnexionIg(null, now)).toBe("Connexion Instagram : pas connecté");
+    expect(ligneConnexionIg({ link, insightsWhy: "jeton" }, now)).toContain("expirée");
+    expect(ligneConnexionIg({ link: { expires: "2026-12-24T12:00:00Z" } }, now)).toContain("expire dans 3 j");
+    expect(ligneConnexionIg({ link, insightsWhy: "insights" }, now)).toContain("Meta refuse les statistiques");
   });
 });
