@@ -208,6 +208,34 @@ if (( auto )); then
     grep -qxF -- "$ligne" etat/rdv-prepares.txt || rdv_dus+=("$ligne")
   done < etat/rdv-du-jour.txt
 fi
+# Le debrief juste après un rendez-vous (demande de Marc, 21 décembre 2026) : un rendez-vous de
+# etat/rdv-du-jour.txt commencé il y a 45 minutes à 3 heures reçoit une question, une seule fois
+# (etat/rdv-debriefs.txt), sans attendre le point du soir ni lancer Claude. Pas la nuit, pas en
+# vacances, pas pendant un autre rendez-vous, ni si le copilote d'appel a déjà fait le compte rendu.
+touch etat/rdv-debriefs.txt
+if (( auto && ! ${#vacances} && heure >= 8 && heure < 22 )) && [[ -z "$occupe_fin" ]]; then
+  while IFS= read -r ligne; do
+    d_rdv=$(print -r -- "$ligne" | grep -oE '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}')
+    [[ -z "$d_rdv" ]] && continue
+    t_rdv=$(date -j -f "%Y-%m-%d %H:%M" "$d_rdv" +%s 2>/dev/null)
+    [[ "$t_rdv" == <-> ]] || continue
+    depuis=$(( $(date +%s) - t_rdv ))
+    (( depuis >= 2700 && depuis < 10800 )) || continue
+    grep -qxF -- "$ligne" etat/rdv-debriefs.txt && continue
+    print -r -- "$ligne" >> etat/rdv-debriefs.txt
+    # Le copilote d'appel a écrit un compte rendu depuis le début du rendez-vous : rien à demander.
+    [[ -n $(find etat/appels -type f -newermt "$d_rdv" 2>/dev/null | head -n 1) ]] && continue
+    titre=${ligne#*· }
+    h_rdv=${d_rdv#* }
+    node telegram.mjs texte "**Ton rendez-vous de ${h_rdv} est fini : ${titre}.**
+Comment ça s'est passé ?
+Envoie-moi un vocal de 30 secondes : ce qui a été dit, ce qui a été promis, la suite. Je fais le compte rendu, les tâches et le mail récap.
+Bouton : Pas eu lieu = debrief ${h_rdv} : pas eu lieu
+Bouton : Ce soir = debrief ${h_rdv} : rappelle-moi ce soir" >> "$LOG" 2>&1
+  done < etat/rdv-du-jour.txt
+  garder etat/rdv-debriefs.txt 200
+fi
+
 if [[ "$1" == "--evenements" ]]; then
   mode="les nouvelles de l'app"
 elif [[ "$1" == "--examen" ]]; then
