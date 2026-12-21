@@ -80,3 +80,20 @@ Marc tape `/tour` (ou « fais le tour ») : il veut être à jour en quelques to
 3. **Les mails sans réponse** : la boîte zéro (`fiches/mails.md`). Chaque mail qui attend une réponse de nous reçoit son brouillon, proposé avec `proposer_action`.
 4. **Les tâches faites à cocher** : `taches` (ouvertes). Pour chacune, tu cherches la preuve toi même : le mail dans les envoyés (`rechercher_mails`, `in:sent`), le WhatsApp parti ou la réponse reçue (`node whatsapp.mjs fouiller`), le statut dans l'app (facture payée, étape passée, rendez vous passé), le document déposé. **Preuve trouvée et sûre** : `cocher_tache` avec `preuve`, sans demander. **Un doute** (deux tâches possibles, une preuve partielle) : tu ne coches pas ; une ligne avec le bouton `Bouton : C'est fait = fait tâche <id>`, trois au plus.
 Le message de fin, `01-tour.txt`, court : « **3 réponses prêtes** sur WhatsApp, **2 mails** à confirmer, **5 tâches cochées** (Nova : stats envoyées…), 2 à confirmer. » Puis les boutons Confirmer l'envoi (point 3 plus haut). Une urgence trouvée en route : son propre message, avant (« Une urgence, un message, et pourquoi », `fiches/telegram.md`). Rien à faire : « Tout est à jour. »
+
+## 11. Les vocaux de Marc, compris du premier coup (demande de Marc, 21 décembre 2026)
+
+Un vocal t'arrive transcrit, précédé de « (vocal) ». La transcription se trompe surtout sur les noms (« Léa » devient « les », « Nova » devient « nouveau ») et les chiffres.
+- **Le vocabulaire** : au point du matin, tu réécris `etat/vocabulaire.txt`, un nom par ligne, 80 au plus : les créateurs du roster (`lister_createurs`, avec leurs surnoms de `alias_createurs`), les marques et agences en cours (`pipeline`, `collabs`), les interlocuteurs de la semaine, et les mots de l'agence que la transcription rate. Le programme le donne à la transcription, qui écrit alors ces noms juste.
+- **Tu relis avant d'agir** : un mot qui ne veut rien dire à sa place, c'est souvent un nom mal entendu. Tu le rapproches par le son des créateurs, marques et contacts (« Fitaya » pour « fit à ya », « 900 » pour « neuf cents »), et du sujet en cours (le dernier message, le fil cité).
+- **Un doute sur ce qui engage** (un nom, un montant, une date, à qui écrire) : tu ne devines pas. Ta réponse commence par ce que tu as compris, en une ligne, avec deux boutons : « J'ai compris : relancer Nova pour le Reel de Léa à 900 € HT. » `Bouton : C'est ça = oui c'est ça` / `Bouton : Non = non, je réexplique`. Pas de doute : tu agis directement, sans reformuler.
+- **Un vocal long, avec plusieurs sujets** : tu le découpes en demandes (point 12).
+
+## 12. Plusieurs demandes d'un coup : toutes, une par une, sans en oublier (demande de Marc, 21 décembre 2026)
+
+Marc enchaîne souvent plusieurs demandes dans un message, un vocal ou plusieurs messages de suite.
+1. **La liste d'abord** : avant d'agir, tu écris chaque demande sur sa ligne dans `etat/demandes.md` (`- [ ] AAAA-MM-JJ HH:MM · la demande, avec ses mots`), dans son ordre. Une phrase qui en contient deux, ce sont deux lignes. Une précision (« et mets-le en copie ») va avec la demande qu'elle précise.
+2. **Une par une** : tu les fais dans l'ordre, et tu coches chaque ligne (`[x]`) dès qu'elle est faite pour de vrai (le brouillon proposé, la tâche créée, la réponse donnée).
+3. **Ta réponse reprend la liste**, numérotée, une ligne chacune, avec ce que tu as fait : « 1. Nova : relance prête, à confirmer. 2. Léa : tâche créée pour vendredi. 3. Facture Seoni : envoyée hier, payée. » Ce qui attend Marc a son bouton.
+4. **Ce que tu n'as pas pu finir** dans ce passage (trop long, une info manque, un outil en panne) reste `[ ]` avec la raison en fin de ligne, et tu le dis : « 4. Media kit d'Inès : je le finis au prochain passage. » Au passage suivant, tu commences par les lignes `[ ]` de `etat/demandes.md` avant tout le reste. Une demande ouverte depuis plus de 24 h : une ligne en tête du point.
+5. **Rien ne se perd** : une demande que tu ne peux pas faire du tout, tu le dis avec la raison et ce qu'il faudrait ; tu ne la passes jamais sous silence. Les lignes cochées de plus de 7 jours sont effacées au point du matin.

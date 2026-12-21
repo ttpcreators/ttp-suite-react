@@ -1388,7 +1388,24 @@ function api(token, method, body) {
  * Vocal de Marc → texte, sur le Mac (whisper.cpp, gratuit, sans internet) : téléchargé depuis
  * Telegram, converti en WAV 16 kHz par ffmpeg, transcrit en français. null si ça échoue.
  */
-async function transcrire(token, fileId, model) {
+/**
+ * Les noms que Marc dit le plus (créateurs, marques, interlocuteurs), donnés à whisper pour qu'il les
+ * écrive juste (demande de Marc, 21 décembre 2026 : « si je lui fais un vocal, qu'il comprenne tout
+ * correctement »). Alfred tient etat/vocabulaire.txt à jour ; un nom par ligne ou séparés par des
+ * virgules. Whisper n'en lit qu'environ 200 mots : 600 caractères au plus.
+ */
+export function promptVocabulaire(texte) {
+  const noms = [...new Set(String(texte ?? "").split(/[\n,;]+/).map((n) => n.replace(/^[-•*\s]+/, "").trim()).filter((n) => n && !n.startsWith("#") && n.length <= 40))];
+  let out = "";
+  for (const n of noms) {
+    const suivant = out ? `${out}, ${n}` : n;
+    if (suivant.length > 600) break;
+    out = suivant;
+  }
+  return out ? `Agence TTP Creators. Noms : ${out}.` : "";
+}
+
+async function transcrire(token, fileId, model, vocabulaire = "") {
   const run = promisify(execFile);
   try {
     const f = await api(token, "getFile", { file_id: fileId });
@@ -1398,7 +1415,8 @@ async function transcrire(token, fileId, model) {
     const base = join(tmpdir(), `alfred-vocal-${Date.now()}`);
     writeFileSync(`${base}.oga`, Buffer.from(await res.arrayBuffer()));
     await run("ffmpeg", ["-y", "-loglevel", "error", "-i", `${base}.oga`, "-ar", "16000", "-ac", "1", `${base}.wav`]);
-    const { stdout } = await run("whisper-cli", ["-m", model, "-f", `${base}.wav`, "-l", "fr", "-nt", "-np"], { maxBuffer: 10 * 1024 * 1024 });
+    const indice = promptVocabulaire(vocabulaire);
+    const { stdout } = await run("whisper-cli", ["-m", model, "-f", `${base}.wav`, "-l", "fr", "-nt", "-np", ...(indice ? ["--prompt", indice] : [])], { maxBuffer: 10 * 1024 * 1024 });
     for (const ext of ["oga", "wav"]) rmSync(`${base}.${ext}`, { force: true });
     const text = stdout.replace(/\s+/g, " ").trim();
     return text || null;
@@ -3014,9 +3032,13 @@ async function main() {
     }
     if (change) writeFileSync(attenteFile, JSON.stringify(attente));
     const model = env.WHISPER_MODEL || join(homedir(), ".cache/whisper-cpp/ggml-large-v3-turbo-q5_0.bin");
+    let vocabulaire = "";
+    try {
+      vocabulaire = readFileSync(join(here, "etat/vocabulaire.txt"), "utf8");
+    } catch {}
     for (const m of kept) {
       if (!m.voice) continue;
-      const dit = await transcrire(token, m.voice, model);
+      const dit = await transcrire(token, m.voice, model, vocabulaire);
       m.text = dit ? `(vocal) ${dit}${m.text ? `\n${m.text}` : ""}` : `(vocal que je n'ai pas réussi à transcrire)${m.text ? `\n${m.text}` : ""}`;
     }
     // Les consignes de Marc en réponse à « Tes consignes pour le WhatsApp à … ? » (après la
