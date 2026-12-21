@@ -29,6 +29,8 @@
 // AUTH : verify_jwt = false (config.toml) ; Bearer CRON_SECRET (cron) OU JWT agence.
 // ============================================================================
 
+import { lienDuCompte, type CompteRelie } from "../_shared/igConnexion.ts";
+import { igSansDonneesPrivees } from "../_shared/igSuppression.ts";
 import { ratioPct } from "../_shared/engagementRate.ts";
 import { ajouterMarques, ETAPE_PUBLIEE } from "../_shared/mediakitMarques.ts";
 import { CRON_SECRET, corsHeaders, getServiceClient, timingSafeEqualStr } from "../_shared/google.ts";
@@ -228,8 +230,6 @@ async function syncCreator(ctx: Ctx, c: CreatorRow): Promise<Json> {
   if (acc && loginReady()) {
     const token = await freshToken(ctx.sb, acc);
     own = { token, igId: acc.ig_user_id };
-    // Date d'expiration affichée (fiche, bandeau de l'espace) = celle du jeton, prolongé ou non.
-    if (prev.link && typeof prev.link === "object" && acc.expires_at) next.link = { ...(prev.link as Json), expires: acc.expires_at };
     const [tot, aud, reels] = await Promise.all([accountTotals(token, acc.ig_user_id), audience(token, acc.ig_user_id), recentReels(token, acc.ig_user_id)]);
     if ("error" in tot) {
       next.insightsWhy = /token|session|oauth/i.test(tot.error) ? "jeton" : "insights";
@@ -251,6 +251,13 @@ async function syncCreator(ctx: Ctx, c: CreatorRow): Promise<Json> {
       console.error("ig-sync feed", c.name, e); // le feed d'hier reste affiché
     }
   }
+  // État de la connexion relu juste avant d'écrire : le créateur a pu se connecter ou se déconnecter
+  // pendant ce passage. Lecture ratée : on garde ce que la fiche disait.
+  const { data: compte, error: eCompte } = await ctx.sb.from("ig_accounts").select("username, connected_at, expires_at").eq("creator_id", c.id).maybeSingle<CompteRelie>();
+  if (eCompte) console.error("ig-sync état de connexion", c.id, eCompte.message);
+  else if (compte) next.link = lienDuCompte(prev.link, compte);
+  else if (acc) next = igSansDonneesPrivees(next); // déconnecté pendant le passage : rien de privé ne revient
+  else if (prev.link) next.link = null;
   if (c.mediakit && typeof c.mediakit === "object") {
     // Marques des collabs publiées (une seule fois chacune), puis chiffres Instagram.
     const avecMarques = ajouterMarques(c.mediakit, (await marquesPubliees(ctx)).get(c.name.trim().toLowerCase()) ?? []);
