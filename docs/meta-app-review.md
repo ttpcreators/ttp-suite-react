@@ -13,16 +13,16 @@ App Meta : « TTP Suite Scouting », ID `1085983370893343`, type Entreprise, por
 « TTP Creators » (ex « The Insider's Private Society », ID `1226405722196594`), entreprise vérifiée,
 **mode Live depuis le 2026-10-15**.
 
-## Où on en est (2026-12-01)
+## Où on en est (2026-12-21)
 
 | Sujet | État |
 |---|---|
 | DM de l'agence (`instagram_manage_messages`) | ✅ Accès avancé validé le 28/10. Depuis, l'équipe répond aussi aux DM depuis l'app (`ig-send`). |
 | Connexion des créateurs | ✅ Marche depuis le 01/12 avec un **jeton utilisateur** (configuration Facebook Login for Business « Token d'accès utilisateur », éléments Pages et Comptes Instagram). Premier compte relié, ses statistiques arrivent. Pourquoi ce changement : [`INSTAGRAM-CONNEXION.md`](INSTAGRAM-CONNEXION.md) § 0. |
-| Autorisations de la configuration | ⏳ `instagram_basic`, `instagram_manage_insights`, `pages_show_list`, `pages_read_engagement` : **accès avancé demandé le 01/12** (examen en cours, Meta annonce environ 20 jours). D'ici là, seuls les comptes Facebook qui ont un rôle sur l'app (les créateurs ajoutés en Testeur) peuvent se connecter. Renouvellement de `public_profile` et `instagram_manage_messages` dans la même demande. |
+| Autorisations de la configuration | ✅ `instagram_basic`, `instagram_manage_insights`, `pages_show_list`, `pages_read_engagement` : **accès avancé accordé** (examen renvoyé le 20/12, approuvé, constaté le 21/12). App en Live : n'importe quel compte Instagram pro peut se connecter, plus besoin de testeurs. Les deux comptes reliés le 26/11 (ancien jeton, statistiques refusées « (#10) ») doivent se reconnecter avec un lien neuf. |
 | Rappels `ig-deauth` et `ig-data-deletion` | ✅ Fusionnés (#340), déployés et collés dans Facebook Login for Business › Paramètres le 01/12. Identifiant Facebook bien noté à la connexion. Essai du retrait de l'app pas encore fait (il couperait la connexion du compte de test). |
 | Bouton « Connecter mon Instagram » | ✅ Visible pour tous les créateurs depuis #340. |
-| Vidéo, textes anglais, envoi de l'examen | ✅ Envoyés le 01/12 : vidéo d'1 min 15 sous-titrée en anglais (parcours créateur complet avec l'écran des autorisations, vue agence et export PDF, déconnexion), textes du § 3, notes du § 5 avec le compte de démonstration (fiche « ZZZ Test Instagram », espace en anglais). Changer son mot de passe après la décision de Meta. |
+| Vidéo, textes anglais, envoi de l'examen | ✅ Envoyés le 01/12 : vidéo d'1 min 15 sous-titrée en anglais (parcours créateur complet avec l'écran des autorisations, vue agence et export PDF, déconnexion), textes du § 3, notes du § 5 avec le compte de démonstration (fiche « ZZZ Test Instagram », espace en anglais). Meta a décidé (approuvé, 20/12) : **changer maintenant le mot de passe du compte de démonstration**. |
 
 ---
 
