@@ -318,15 +318,16 @@ const LIGNE_CALENDRIER =
 const BOUTON_CALENDRIER = /^(?:agenda|meet|invite) :|^retire évènement /i;
 /**
  * La couleur à côté du 📅 (demande de Marc, 21 décembre 2026 : « je sais que c'est le calendrier et si c'est bon
- * ou pas ») : 🔴 ça coince ou la date ne tient plus, 🟠 rien n'est encore calé, 🟢 c'est fait. Le pire l'emporte.
+ * ou pas ») : 🔴 ça coince ou la date ne tient plus, 🟠 rien n'est encore calé. C'est fait : le 📅 seul, sans vert
+ * (choix de Marc, même jour). Le pire l'emporte.
  */
 const DATE_ROUGE = /conflit|même créneau|déjà pris|annul|refus|retirée?s?(?!\p{L})|supprim|impossible|échou|échec|pas pu|n['’]a pas marché/iu;
 const DATE_ORANGE = /à (?:re)?(?:confirmer|valider|caler|vérifier|ajouter)|en attente|attend|pas encore|peut[ -]être|incertain|proposée?s?(?!\p{L})|\?/iu;
-const DATE_VERTE = /^(?:<b>)?(?:Ajout|Déplac|Modifi|Not|Mis |Déjà|Invitation envoyée)/iu;
+const DATE_FAITE = /^(?:<b>)?(?:Ajout|Déplac|Modifi|Not|Mis |Déjà|Invitation envoyée)/iu;
 export function couleurDate(ligne) {
   const l = String(ligne).replace(/(?:pas de|sans|aucun) conflit/giu, "");
   if (DATE_ROUGE.test(l)) return "🔴";
-  return !DATE_ORANGE.test(l) && DATE_VERTE.test(l) ? "🟢" : "🟠";
+  return !DATE_ORANGE.test(l) && DATE_FAITE.test(l) ? "" : "🟠";
 }
 export function avecCalendrier(html, actions = []) {
   const lignes = String(html).split("\n");
@@ -338,9 +339,9 @@ export function avecCalendrier(html, actions = []) {
       // Dans une liste, l'icône remplace la puce ; une ligne déjà marquée par enHtml n'en reçoit pas deux.
       const nu = l.replace(/^(?:• |📅 )/u, "");
       // La suite, passée à la ligne avec « → », compte aussi (« → Conflit avec Nova »).
-      const couleur = () => couleurDate(`${nu}${/^→/.test(lignes[i + 1] ?? "") ? ` ${lignes[i + 1]}` : ""}`);
-      if (LIGNE_CALENDRIER.test(nu)) return `📅 ${couleur()} ${nu}`;
-      return i === premiere && !/^(?:<[^>]+>)*\p{Extended_Pictographic}/u.test(l) ? `📅 ${couleur()} ${nu}` : l;
+      const repere = () => ["📅", couleurDate(`${nu}${/^→/.test(lignes[i + 1] ?? "") ? ` ${lignes[i + 1]}` : ""}`), nu].filter(Boolean).join(" ");
+      if (LIGNE_CALENDRIER.test(nu)) return repere();
+      return i === premiere && !/^(?:<[^>]+>)*\p{Extended_Pictographic}/u.test(l) ? repere() : l;
     })
     .join("\n");
 }

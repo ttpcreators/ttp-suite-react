@@ -1335,8 +1335,8 @@ describe("📅 en tête de ce qui touche au calendrier (demande de Marc, 21 déc
   const texteDe = (brut: string) => messagesFor("01-reponse.txt", brut)[0].text;
   it("marque la ligne qui annonce une date, même au milieu d'un message ou dans une liste", () => {
     for (const l of ["Ajouté au calendrier : Erwann, vendredi 13 à 18 h", "À l'agenda : visio Nova jeudi", "Déplacé au calendrier : tournage Léa", "Retiré du calendrier : Erwann", "Invitation envoyée à Lorna pour jeudi", "Ajoutée à l'agenda : la soirée Nova"])
-      expect(texteDe(l), l).toMatch(/^📅 (🟢|🟠|🔴) (?!📅)/u);
-    expect(texteDe("**Dans l'app**\n- Collab Nova avancée\n- Ajouté au calendrier : tournage Léa")).toMatch(/• Collab Nova avancée\n📅 🟢 (<b>)?Ajouté/u);
+      expect(texteDe(l), l).toMatch(/^📅 (?:🟠 |🔴 )?(?!📅|🟢)/u);
+    expect(texteDe("**Dans l'app**\n- Collab Nova avancée\n- Ajouté au calendrier : tournage Léa")).toMatch(/• Collab Nova avancée\n📅 (<b>)?Ajouté/u);
     expect(texteDe("**À l'agenda**\nErwann vendredi")).toMatch(/^📅 <b>À L'AGENDA<\/b>/);
   });
   it("marque la première ligne quand tous les boutons sont de calendrier", () => {
@@ -1348,19 +1348,19 @@ describe("📅 en tête de ce qui touche au calendrier (demande de Marc, 21 déc
     expect(texteDe("Le calendrier de Nova est serré.")).not.toContain("📅");
     expect(avecCalendrier("🔴 <b>URGENT</b> : conflit", [{ callback_data: "agenda : x" }])).toBe("🔴 <b>URGENT</b> : conflit");
   });
-  it("dit si c'est bon : vert fait, orange à caler, rouge ça coince", () => {
+  it("dit si c'est bon : 📅 seul quand c'est fait, orange à caler, rouge ça coince", () => {
     for (const [l, c] of [
-      ["Ajouté au calendrier : Erwann, vendredi 13 à 18 h", "🟢"],
-      ["Ajouté au calendrier : visio Nova, pas de conflit", "🟢"],
-      ["Déplacé au calendrier : tournage Léa, jeudi", "🟢"],
-      ["Invitation envoyée à Lorna pour jeudi", "🟢"],
+      ["Ajouté au calendrier : Erwann, vendredi 13 à 18 h", ""],
+      ["Ajouté au calendrier : visio Nova, pas de conflit", ""],
+      ["Déplacé au calendrier : tournage Léa, jeudi", ""],
+      ["Invitation envoyée à Lorna pour jeudi", ""],
       ["À l'agenda : visio Nova jeudi 15 h", "🟠"],
       ["Ajouté au calendrier : visio Nova, heure à confirmer", "🟠"],
       ["À l'agenda : visio Nova jeudi, conflit avec le tournage de Léa", "🔴"],
       ["Retiré du calendrier : Erwann", "🔴"],
     ]) {
       expect(couleurDate(l), l).toBe(c);
-      expect(texteDe(l), l).toContain(`📅 ${c} `);
+      expect(texteDe(l), l).toMatch(c ? new RegExp(`^📅 ${c} `, "u") : /^📅 (?!🟠|🔴|🟢)/u);
     }
     for (const titre of ["**À l'agenda**", "**À l'agenda :**", "**À l'agenda** :"]) expect(texteDe(`${titre}\nErwann vendredi`), titre).not.toMatch(/🟢|🟠|🔴/u);
   });
