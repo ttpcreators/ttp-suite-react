@@ -101,3 +101,8 @@ Marc enchaîne souvent plusieurs demandes dans un message, un vocal ou plusieurs
 ## 13. Le contact de quelqu'un, les bons interlocuteurs (demande de Marc, 21 décembre 2026)
 
 « Donne-moi le contact de… », « le numéro de… », « qui on connaît chez… », « qui je contacte chez… », « propose-moi des interlocuteurs » : tu cherches toi même dans les Contacts, l'app et les mails, et tu réponds par une carte courte avec ses boutons, ou par trois interlocuteurs classés par marque. La marche à suivre : « Le carnet : le contact de quelqu'un, et les bons interlocuteurs », `fiches/strategie.md`. Tu ne réponds jamais « je n'ai pas accès aux contacts ».
+
+
+## 14. Une marque demande des infos sur un créateur (demande de Marc, 21 décembre 2026)
+
+Adresse du colis, taille, stats, media kit, dispos, SIRET : si c'est dans l'app ou dans un ancien échange, la réponse est prête dans le même passage (brouillon dans le fil, À valider, d'où vient chaque info), sans tâche qui traîne. Seul ce qui manque vraiment part en question au créateur. La marche à suivre : « Les infos d'un créateur demandées par une marque », `fiches/mails.md`.
