@@ -16,6 +16,7 @@
 // avant de partir (verrou.ts, appelé par callTool).
 // ============================================================================
 
+import { ligneConnexionIg } from "../_shared/igConnexion.ts";
 import { deepLinkUrl, makePayload, sendTo } from "../_shared/push.ts";
 import { erreurBase, garderPour, ligneQui, pourDuTitre, resoudrePour, type PersonneMcp } from "../_shared/tacheResponsable.ts";
 import { ligneFicheCreateur, lignePage } from "../_shared/lienApp.ts";
@@ -470,6 +471,7 @@ const ficheCreateur: Tool = {
       ig && ig.followers != null
         ? `Instagram (relevé automatique Meta) : ${ig.followers} abonnés${ig.er != null ? ` · engagement ${pct(ig.er)}` : ""}${ig.reach30 ? ` · couverture 28 j ${ig.reach30}` : ""}`
         : [measure("instagram", "Instagram"), ig?.why ? `Relevé automatique Instagram indisponible (${ig.why === "compte_perso" ? "compte personnel : Meta ne donne les chiffres que d'un compte professionnel" : ig.why})` : ""].filter(Boolean).join("\n"),
+      ligneConnexionIg(ig),
       tt ? `TikTok (relevé automatique) : ${tt.followers ?? "?"} abonnés${tt.er != null ? ` · engagement ${pct(tt.er)}` : ""}${tt.avgViews ? ` · vues moyennes ${tt.avgViews}` : ""}` : measure("tiktok", "TikTok"),
       yt ? `YouTube (relevé automatique) : ${yt.subscribers ?? "?"} abonnés${yt.avgViews ? ` · vues moyennes ${yt.avgViews}` : ""}` : measure("youtube", "YouTube"),
       ...[...lastEng.keys()].filter((k) => !["instagram", "tiktok", "youtube"].includes(k)).map((k) => measure(k, titleCase(k))),

@@ -193,6 +193,20 @@ export function etatConnexion(
   return { etat: "jamais", joursRestants: null };
 }
 
+/**
+ * L'état de la connexion en une ligne, pour fiche_createur : lu sans créer de lien. Un compte relié dont Meta
+ * refuse les statistiques (« (#10) » : jeton d'avant l'accès avancé du 20/12/2026) est à reconnecter aussi.
+ */
+export function ligneConnexionIg(ig: Record<string, unknown> | null | undefined, now = Date.now()): string {
+  const link = (ig?.link && typeof ig.link === "object" ? ig.link : null) as { expires?: string | null } | null;
+  const { etat, joursRestants } = etatConnexion({ link, jetonInvalide: ig?.insightsWhy === "jeton" }, now);
+  if (etat === "expire") return "Connexion Instagram : expirée, à reconnecter avec un lien neuf";
+  if (etat === "bientot_expire") return `Connexion Instagram : expire dans ${joursRestants} j, à reconnecter avec un lien neuf`;
+  if (etat !== "connecte") return "Connexion Instagram : pas connecté";
+  if (ig?.insightsWhy) return "Connexion Instagram : reliée, mais Meta refuse les statistiques, à reconnecter avec un lien neuf";
+  return "Connexion Instagram : connecté";
+}
+
 /** Essais ratés depuis la dernière réussite (liste du plus récent au plus ancien). */
 export function essaisRates(liste: EssaiIg[]): number {
   let n = 0;
