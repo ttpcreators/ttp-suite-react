@@ -10,6 +10,7 @@ import {
   choisirCompte,
   codeDejaUtilise,
   handleIg,
+  lienDuCompte,
   ligneConnexionIg,
   JOUR_MS,
   LIEN_IG_TTL_MS,
@@ -268,5 +269,20 @@ describe("ligneConnexionIg : l'état lu dans fiche_createur, sans créer de lien
     expect(ligneConnexionIg({ link, insightsWhy: "jeton" }, now)).toContain("expirée");
     expect(ligneConnexionIg({ link: { expires: "2026-12-24T12:00:00Z" } }, now)).toContain("expire dans 3 j");
     expect(ligneConnexionIg({ link, insightsWhy: "insights" }, now)).toContain("Meta refuse les statistiques");
+  });
+});
+
+describe("lienDuCompte : creators.ig.link suit ig_accounts", () => {
+  const compte = { username: "exemple", connected_at: "2026-11-26T17:42:00Z", expires_at: null };
+  it("remet le lien effacé d'un compte relié, et la fiche dit de reconnecter si Meta refuse", () => {
+    const link = lienDuCompte(null, compte);
+    expect(link).toEqual({ username: "exemple", at: "2026-11-26T17:42:00Z", expires: null });
+    expect(ligneConnexionIg({ link, insightsWhy: "insights" })).toContain("à reconnecter avec un lien neuf");
+  });
+  it("garde le reste du lien et prend la date du jeton", () => {
+    expect(lienDuCompte({ username: "avant", note: 1 }, { ...compte, expires_at: "2027-02-01T00:00:00Z" })).toEqual({ username: "exemple", note: 1, at: compte.connected_at, expires: "2027-02-01T00:00:00Z" });
+  });
+  it("plus de compte : plus de lien", () => {
+    expect(lienDuCompte({ username: "avant" }, null)).toBeNull();
   });
 });

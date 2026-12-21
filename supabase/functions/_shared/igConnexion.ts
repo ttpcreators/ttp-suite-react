@@ -193,6 +193,19 @@ export function etatConnexion(
   return { etat: "jamais", joursRestants: null };
 }
 
+export type CompteRelie = { username: string | null; connected_at: string | null; expires_at: string | null };
+
+/**
+ * creators.ig.link d'après ig_accounts, seule source sûre. ig-sync réécrit creators.ig en entier : une fiche
+ * lue avant la connexion et écrite après effaçait le lien, et la fiche disait « pas connecté » alors que le
+ * compte était relié (constaté le 21/12/2026 sur les deux comptes reliés le 26/11).
+ */
+export function lienDuCompte(prev: unknown, compte: CompteRelie | null): Record<string, unknown> | null {
+  if (!compte) return null;
+  const avant = prev && typeof prev === "object" && !Array.isArray(prev) ? (prev as Record<string, unknown>) : {};
+  return { ...avant, username: compte.username ?? avant.username ?? null, at: compte.connected_at ?? avant.at ?? null, expires: compte.expires_at };
+}
+
 /**
  * L'état de la connexion en une ligne, pour fiche_createur : lu sans créer de lien. Un compte relié dont Meta
  * refuse les statistiques (« (#10) » : jeton d'avant l'accès avancé du 20/12/2026) est à reconnecter aussi.
