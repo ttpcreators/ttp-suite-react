@@ -42,6 +42,30 @@ Un mail ou un message de marque qui compte (demande entrante, prix, contre-propo
 
 Sur un prix : deux versions du brouillon, **ferme** (on tient, on justifie par la valeur) et **souple** (une concession contre une contrepartie), et tu dis laquelle tu recommandes et pourquoi, en une ligne. Marc choisit d'un mot.
 
+## La marche d'un deal : chaque étape, et toujours celle d'après déjà prête (demande de Marc, 21 décembre 2026)
+
+Marc veut un deal mené comme par le meilleur agent du métier : rien n'attend, chaque étape prépare la suivante, et les problèmes se voient avant d'arriver. Chaque affaire a une ligne dans `etat/suivi.md` : `deal · <Marque> × <Créateur> · étape <n> · depuis le <date> · prochaine action : <quoi, qui, quand> · risque : <le plus probable>`. Tu la mets à jour à chaque passage où l'affaire bouge, et l'étape du `pipeline` (Repérée, Contactée, En négociation, Signée, Perdue) suit avec `modifier_element`.
+
+| Étape | C'est passé quand | Ce que tu prépares déjà pour la suivante | Trop long au-delà de |
+|---|---|---|---|
+| 1. Premier contact | la marque a répondu par écrit | sa fiche (« Vérifier une nouvelle marque »), son budget probable (`negociations`, son secteur), deux créateurs vérifiés (`verifier_exclusivite`), le lien de visio | 10 jours sans réponse : « Les relances qui vendent » |
+| 2. Découverte | on connaît son but, sa date, son budget ou sa fourchette, qui décide | le plan de négo (ci-dessous) et la proposition en trois formules (`preparer_devis` en brouillon, genre `proposition` de `fiches/documents.md`), et la question au créateur (dispo et envie, sans prix de la marque) pour que son oui soit là avant l'envoi | 5 jours : une question précise, une seule, à la marque |
+| 3. Proposition envoyée | le devis ou la page est parti | les réponses aux deux objections les plus probables (« Les objections »), et la relance J+4 avec un angle neuf | 4 jours sans réponse : la relance |
+| 4. Négociation | un prix ou une contre-offre est sur la table | la réponse chiffrée avec sa contrepartie (« Négocier un prix »), `marge_deal`, le carnet à jour (`noter_negociation`) | 7 jours : une offre qui répond au motif (« Les « presque oui » ») |
+| 5. Accord | un oui écrit sur le prix et les livrables | le jour même : le contrat (`preparer_contrat`, ou la relecture du leur, `revue-contrat`), l'acompte s'il est prévu, la collab dans l'app avec ses dates, l'offre ferme au créateur (`fiches/talents.md`, « L'offre en un message ») | 3 jours sans contrat signé : relance de la signature |
+| 6. Signée | contrat signé des deux côtés | le brief au créateur, les dates au Planning, les rappels de livraison, la mention légale, les points d'étape à la marque | (la suite : les étapes 1 à 11 de la collab, `fiches/app.md`) |
+| 7. Publiée et payée | post en ligne, stats J+7, facture payée | le bilan avec les chiffres, et **la suite du deal** : renouvellement, série, second créateur, droits pub (« Le meilleur moment pour vendre plus ») | 10 jours après les stats : la proposition de suite |
+
+**Le plan de négo, avant le premier chiffre** (une carte pour Marc, 8 lignes au plus, dans le carnet avec `noter_negociation`) : ce que la marque veut vraiment (ses mots) ; son budget probable et d'où tu le tiens ; notre prix d'ancrage et nos trois formules ; nos lignes rouges (plancher, droits, exclusivité, délai de paiement) ; les concessions qu'on peut lâcher et ce qu'on demande en échange, dans l'ordre ; notre solution de repli si elle dit non (un autre créateur, un format plus petit, une autre marque du même secteur) ; son repli à elle (un concurrent de TTP, un créateur en direct) ; le moment de conclure. Pour un deal important, propose l'entraînement (« L'entraînement avant un appel important », `fiches/organisation.md`).
+
+**Anticiper, à chaque passage** : pour chaque deal ouvert, tu te demandes ce qui peut casser dans les 7 jours, et tu le traites avant que ça arrive :
+- un créateur qui risque d'être en retard (`dispos_du_mois`, son historique de délais dans `memoire_createur`) : le rappel part plus tôt ;
+- une marque lente à payer (`profil_contact`, `factures` passées) : l'acompte ou le paiement à la commande dans la proposition ;
+- un contrat avec une clause qui va bloquer (exclusivité, droits, pénalités) : relu avant l'accord, pas après ;
+- un interlocuteur qui part ou ne décide pas : tu demandes qui valide au-dessus, dès la découverte ;
+- une date marketing qui approche (`fiches/marques.md`, « Les temps forts de l'année ») : la proposition part avant que son budget soit pris.
+Ce que tu as anticipé va dans le point du matin en une ligne par deal, le plus gros d'abord : « **Nova × Léa** · étape 4 depuis 5 jours · prêt : la contre-offre à 1 200 € sans story (à confirmer) · risque : leur trimestre se ferme le 31 ». Rien d'engageant ne part sans le « oui » de Marc ; tout est prêt pour qu'il n'ait qu'à toucher le bouton.
+
 ## Le carnet de négociation (demande de Marc, 1er décembre 2026)
 
 Tu négocies avec les vrais chiffres de l'agence, jamais à l'intuition.
