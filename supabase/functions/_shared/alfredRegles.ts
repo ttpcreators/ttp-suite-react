@@ -23,6 +23,7 @@ export const REGLES_ALFRED: readonly RegleAlfred[] = [
   { cle: "veille", titre: "Veilles de la journée", quand: (h) => (h.veille.length ? `${lv} à ${h.veille.map((x) => `${x} h`).join(", ")}` : "Aucune heure réglée") },
   { cle: "soir", titre: "Point du soir et liste à valider", quand: (h) => `${lv} à ${h.soir} h` },
   { cle: "bilan_soir", titre: "Bilan du soir", quand: (h) => `${lv} à ${h.bilan_soir} h` },
+  { cle: "taches", titre: "Ménage des tâches", quand: () => "Chaque jour à 19 h" },
   { cle: "minuit", titre: "Tour de minuit", quand: () => "Chaque jour à minuit" },
   { cle: "nuit", titre: "Préparation de nuit", quand: () => "Du dimanche au jeudi à 22 h" },
   { cle: "contenu", titre: "Point contenu des créateurs", quand: (h) => `Mardi et vendredi à ${h.contenu} h` },

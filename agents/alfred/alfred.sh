@@ -284,6 +284,10 @@ elif [[ "$1" == "--contenu" ]] || { (( auto && ! ${#vacances} && (jour == 2 || j
 # en silence (ce qu'Alfred a fait, ce qu'il a évité, ce qui attend demain).
 elif [[ "$1" == "--bilan-soir" ]] || { (( auto && ! ${#vacances} && jour <= 5 && heure == h_bilan )) && ! coupe bilan_soir; }; then
   mode="le bilan du soir"
+# Chaque jour à 19 h (demande de Marc, 21 décembre 2026 : « qu'il sache cocher vraiment les tâches
+# de la webapp pour être à jour ») : le ménage des tâches, un passage à part, rien que la to-do.
+elif [[ "$1" == "--taches" ]] || { (( auto && ! ${#vacances} && heure == 19 )) && ! coupe taches; }; then
+  mode="le ménage des tâches"
 # Chaque jour à minuit (demande de Marc, 18 décembre 2026) : le tour de minuit. Tout ce qui attend
 # un geste de Marc, avec son bouton (mails à confirmer, WhatsApp à envoyer, réponses préparées).
 elif [[ "$1" == "--minuit" ]] || { (( auto && ! ${#vacances} && heure == 0 )) && ! coupe minuit; }; then
@@ -521,6 +525,7 @@ fi
 [[ "$mode" == "l'examen de la semaine" ]] && messages="C'est l'examen de la semaine (voir « L'examen du dimanche ») : lis examen/questions.md, puis etat/examen/pieges.md s'il existe (tes pièges de la semaine), et écris tes réponses dans etat/examen/reponses.md. Aucun outil de l'app : tu réponds avec tes consignes. Rien pour Marc."
 [[ "$mode" == "la correction de l'examen" ]] && messages="C'est la correction de l'examen (voir « L'examen du dimanche ») : compare etat/examen/reponses.md à examen/attendu.md (et, pour tes pièges de la semaine, à etat/examen/pieges-attendu.md), note le résultat dans etat/examen/resultats.md, et dépose ton message pour Marc dans $ENVOI/."
 [[ "$mode" == "la préparation de nuit" ]] && messages="$messages C'est la préparation de nuit (voir « Le commercial de nuit », fiches/strategie.md) : tu prépares la journée de demain, en silence. Rien n'est envoyé, rien pour Marc ce soir : tout l'attend au point du matin."
+[[ "$mode" == "le ménage des tâches" ]] && messages="$messages C'est le ménage des tâches (voir « Le ménage des tâches de 19 h », fiches/app.md) : chaque tâche ouverte de la to-do, en retard ou du jour, vérifiée une par une, cochée sur preuve, et un seul message pour ce qui reste à Marc."
 [[ "$mode" == "le tour de minuit" ]] && messages="$messages C'est le tour de minuit (voir « Le tour de minuit », fiches/points.md) : tout ce qui attend un geste de Marc, avec son bouton, et les réponses qui manquent, préparées maintenant."
 [[ "$mode" == "la prospection du jour" ]] && messages="$messages C'est la prospection du jour : lis d'abord « La prospection : Gianni ou Marc » de fiches/strategie.md. En mode soutien de Gianni : pas de mail de prospection, seulement ses pistes en tâches « Gianni : contacter … », les doublons, les listes LinkedIn et Instagram pour Gianni et, le lundi, les WhatsApp aux relations proches (point 6). Sinon, « Les automatisations » (points 1 à 6), tout en propositions dans « À valider ». Pour Marc, une seule ligne de bilan."
 [[ "$mode" == "le contrôle des données de la semaine" ]] && messages="$messages C'est le contrôle des données de la semaine : suis « Le contrôle des données de la semaine » de fiches/points.md. Tu peux seulement lire et proposer (proposer_action). Rien pour Marc maintenant : le reste va dans etat/controle-semaine.md, que le point de 9 h reprend."
