@@ -133,6 +133,7 @@ ci-dessous sur le « Testeur Instagram » datent de l'ancien parcours (« choisi
   quel rôle Meta regarde quand le créateur choisit « Instagram » : le premier essai avec un
   testeur Instagram qui a accepté le dira (ligne `ok` dans `ig_connexions`). Le noter ici.
 - Tant que l'examen n'est pas validé, **chaque** créateur qui se connecte doit avoir un rôle.
+- **21/12/2026 : examen validé**, les quatre autorisations sont en accès avancé et l'app est en Live. Les rôles de testeur ne sont plus nécessaires.
 
 ### 3.3 Configuration Facebook Login for Business (menu « Facebook Login for Business » › « Configurations »)
 
