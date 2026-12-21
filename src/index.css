@@ -483,6 +483,15 @@ body {
 .shadow-sm {
   box-shadow: var(--shadow-card);
 }
+/* Anciennes cartes très arrondies (20 à 26 px) des pages pas encore refaites : arrondi 14 et
+   trait fin dessiné par l'ombre (pas de bordure : rien ne bouge d'un pixel). Thèmes clairs
+   seulement ; Verre et Noir gardent leur matière. */
+html:not([data-theme="verre"]):not([data-theme="noir"]):not(.dark)
+  .shell-panel
+  :is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-\[26px\], .rounded-3xl):is(.bg-surface, .bg-card):not(.border) {
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px var(--border), var(--shadow-card);
+}
 /* Grilles de chiffres (cellules séparées par des filets fins) : plus de contour
    extérieur, seuls les filets intérieurs restent. */
 :is(.rounded-2xl, .rounded-3xl).border-border.bg-border {
