@@ -5,7 +5,7 @@ import { useT } from "@/lib/i18n";
 
 /*
  * Coque « app iPhone » (mode iPhone, téléphone seulement) :
- *   - IosTabBar  : barre d'onglets en bas (icône + libellé), capsule flottante en verre ;
+ *   - IosTabBar  : barre d'onglets en bas (icône + libellé), blanche, trait fin en haut ;
  *   - IosNavBar  : barre de titre du haut, transparente en haut de page puis
  *                  floutée avec le titre centré quand le grand titre a défilé ;
  *   - IosGroup / IosRow / IosSwitch : listes groupées façon Réglages d'iOS.
@@ -21,15 +21,13 @@ export function IosTabBar({ items, active, onSelect, onReselect }: {
 }) {
   const tr = useT();
   return (
-    // Capsule flottante (TTP Suite 2.0) : verre dépoli, onglet actif dans une pastille.
+    // Refonte (21 déc. 2026) : barre blanche pleine largeur, trait fin en haut ; onglet actif
+    // à l'encre, les autres en gris ; nombres sur pastille bordeaux.
     <nav
       aria-label={tr("Navigation principale")}
-      className="ios-chrome ios-tabbar-nav fixed inset-x-0 bottom-0 z-50 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden"
+      className="ios-chrome ios-tabbar-nav fixed inset-x-0 bottom-0 z-50 border-t border-border bg-surface px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 md:hidden"
     >
-      <div
-        className="ios-tabbar grid h-[62px] rounded-full p-1.5"
-        style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
-      >
+      <div className="grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
         {items.map((t) => {
           const on = t.id === active;
           return (
@@ -39,21 +37,21 @@ export function IosTabBar({ items, active, onSelect, onReselect }: {
               aria-current={on ? "page" : undefined}
               onClick={() => (on ? onReselect?.(t.id) : onSelect(t.id))}
               className={cn(
-                "relative flex min-w-0 flex-col items-center justify-center gap-[3px] rounded-full transition-colors duration-[var(--dur-press)]",
-                on ? "bg-field text-primary" : "text-foreground",
+                "relative flex min-h-[50px] min-w-0 flex-col items-center justify-center gap-1 transition-colors duration-[var(--dur-press)]",
+                on ? "text-foreground" : "text-foreground/45",
               )}
             >
               <span className="relative">
-                <t.icon className="h-[22px] w-[22px]" strokeWidth={on ? 2.1 : 1.8} />
+                <t.icon className="h-[22px] w-[22px]" strokeWidth={1.5} />
                 {t.badge ? (
-                  <span className="absolute -right-2.5 -top-1.5 grid h-[17px] min-w-[17px] place-items-center rounded-full bg-badge px-1 text-[10px] font-semibold tabular-nums text-white">
-                    {t.badge > 9 ? "9+" : t.badge}
+                  <span className="absolute -right-3 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-badge px-1 text-[11px] font-medium tabular-nums text-white">
+                    {t.badge > 99 ? "99+" : t.badge}
                   </span>
                 ) : t.dot ? (
                   <span aria-hidden className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-badge ring-2 ring-surface" />
                 ) : null}
               </span>
-              <span className="max-w-full truncate px-0.5 text-[10.5px] font-semibold leading-none">{t.label}</span>
+              <span className="max-w-full truncate px-0.5 text-[12px] leading-none">{t.label}</span>
             </button>
           );
         })}
@@ -127,10 +125,11 @@ export function IosBackButton({ label, onClick }: { label: string; onClick: () =
 }
 
 /** Bouton icône de la barre de titre (recherche, notifications…). */
-export function IosBarIcon({ icon: Icon, label, onClick }: { icon: LucideIcon; label: string; onClick: () => void }) {
+export function IosBarIcon({ icon: Icon, label, onClick, dot }: { icon: LucideIcon; label: string; onClick: () => void; dot?: boolean }) {
   return (
-    <button type="button" onClick={onClick} aria-label={label} className="grid h-11 w-11 place-items-center text-foreground">
-      <Icon className="h-[22px] w-[22px]" strokeWidth={1.9} />
+    <button type="button" onClick={onClick} aria-label={label} className="relative grid h-11 w-11 place-items-center text-foreground">
+      <Icon className="h-[22px] w-[22px]" strokeWidth={1.6} />
+      {dot && <span aria-hidden className="absolute right-2 top-2 h-2 w-2 rounded-full bg-badge ring-2 ring-background" />}
     </button>
   );
 }
@@ -139,7 +138,7 @@ export function IosBarIcon({ icon: Icon, label, onClick }: { icon: LucideIcon; l
 export function IosGroup({ title, footer, children, className }: { title?: string; footer?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={cn("flex flex-col", className)}>
-      {title && <h2 className="px-4 pb-1.5 text-[0.8125rem] font-normal uppercase tracking-[0.02em] text-muted-foreground">{title}</h2>}
+      {title && <h2 className="px-4 pb-1.5 text-[13px] font-normal text-muted-foreground">{title}</h2>}
       <div className="overflow-hidden rounded-xl border border-border/60 bg-surface">{children}</div>
       {footer && <p className="px-4 pt-1.5 text-[0.8125rem] leading-snug text-muted-foreground">{footer}</p>}
     </section>

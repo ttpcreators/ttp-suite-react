@@ -181,7 +181,7 @@ export function Sidebar({
   const header = (
     <>
     <SidebarBrand
-      title="TTP Suite"
+      title="TTP Creators"
       sub={space === "agency" ? "Espace agence" : "Espace créateurs"}
       onCollapse={() => setCollapsed(true)}
       options={[

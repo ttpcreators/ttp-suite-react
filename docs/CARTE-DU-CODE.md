@@ -152,6 +152,7 @@ pour toute l'équipe dans Paramètres → Apparence → « Couleurs des classeur
 | `ErrorBoundary.tsx` | Barrière d'erreur ; `isChunkError` et `recoverStaleApp` (récupération après une mise en ligne). |
 | `BugsPanel.tsx` | Bugs remontés (dans Diagnostic), bouton « Tester l'alerte » (erreur « [test] » par tout le circuit : journal, notification, Telegram). |
 | `AgentEditor.tsx`, `agent-avatar.tsx` | Fiche d'un agent IA, figurine d'un agent. |
+| `ui/alfred-mark.tsx` | Alfred dans la refonte : carré noir avec un « A » (onglet du téléphone). |
 | `MonthlyReport.tsx` | Rapport mensuel d'un créateur (écran et PDF). |
 | `WeeklyRoutines.tsx` | Routines « Chaque semaine » de la To-do. |
 | `brief-resume.tsx` | « L'essentiel du brief » et bouton « Résumer avec Claude ». |

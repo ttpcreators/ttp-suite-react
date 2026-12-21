@@ -13,7 +13,7 @@ import { TONE_TEXT } from "@/lib/statusTone";
 /** La phrase du haut : l'important dans la couleur du texte (<b>), le reste en gris. */
 export function PhraseAccueil({ children }: { children: ReactNode }) {
   return (
-    <h1 className="page-title min-w-0 max-w-[780px] text-pretty text-[25px] font-medium leading-[1.22] tracking-[-0.025em] text-muted-foreground [overflow-wrap:anywhere] md:text-[34px] [&_b]:font-medium [&_b]:text-foreground">
+    <h1 className="page-title min-w-0 max-w-[780px] text-pretty text-[25px] font-medium leading-[1.22] tracking-mid text-muted-foreground [overflow-wrap:anywhere] md:text-[34px] md:tracking-title [&_b]:font-medium [&_b]:text-foreground">
       {children}
     </h1>
   );

@@ -38,8 +38,8 @@
 
 /* ── Communs aux trois thèmes ─────────────────────────────────────────────── */
 :root {
-  /* Accent (bleu TTP, choix de Marc : les boutons restent bleus). */
-  --accent: #0069fe;
+  /* Accent : bordeaux TTP (refonte du 21 déc. 2026, menu à gauche) : boutons, retards. */
+  --accent: #49060e;
   --on-accent: #ffffff;
   --primary: var(--accent);
   --primary-foreground: var(--on-accent);
@@ -47,20 +47,36 @@
   --ring: var(--accent);
   --burgundy: var(--accent);
 
-  /* Typographie : police actuelle (Inter), chiffres tabulaires partout. */
-  --font-app: "Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --fs-title: 34px; /* grand titre, bold */
-  --fs-section: 22px; /* titre de section, bold */
-  --fs-row: 17px; /* titre de ligne, semibold */
+  /* Typographie (refonte 21 déc. 2026) : Neue Haas Grotesk, puis Helvetica Neue (Mac,
+     iPhone), puis Inter Tight (chargée dans index.html pour Windows et Android).
+     Jamais de graisse fine ni d'italique. Chiffres tabulaires partout. */
+  --font-app: "Neue Haas Grotesk Text Pro", "Neue Haas Grotesk Display Pro", "Helvetica Neue", Helvetica, "Inter Tight", Arial, sans-serif;
+  --fs-title: 40px; /* grand titre de page (34 px sur téléphone), regular */
+  --fs-section: 17px; /* titre de carte ou de section, medium */
+  --fs-row: 14px; /* titre de ligne, medium */
+
+  /* Espacement des lettres : rien sous 20 px ; −0,02em de 20 à 25 px ; −0,03em pour les
+     titres ; −0,04em pour les gros chiffres (classes tracking-mid, tracking-title,
+     tracking-num). */
+  --ls-mid: -0.02em;
+  --ls-title: -0.03em;
+  --ls-num: -0.04em;
+
+  /* Étapes d'une collab : une couleur chacune, partout (tableau, pastilles, fil). */
+  --stage-brief: #2563eb;
+  --stage-contrat: #0d9488;
+  --stage-contenu: #ea580c;
+  --stage-publication: #4cc38a;
+  --stage-facture: #3a3a3f;
   --fs-body: 15px; /* texte courant */
   --fs-note: 13px; /* note de bas de ligne */
 
-  /* Rayons : panneaux 22, cartes 20 à 26, lignes 12, champs 10, boutons en capsule. */
-  --radius: 0.75rem;
-  --r-panel: 22px;
-  --r-card: 20px;
-  --r-card-lg: 26px;
-  --r-row: 12px;
+  /* Rayons (refonte) : cartes et panneaux 14, boutons et champs 10, lignes 8. */
+  --radius: 0.625rem;
+  --r-panel: 14px;
+  --r-card: 14px;
+  --r-card-lg: 14px;
+  --r-row: 8px;
   --r-field: 10px;
 
   /* Mouvement : survol et pression 120 ms ; inspecteur et feuilles 280 ms, sans rebond. */
@@ -69,32 +85,33 @@
   --ease-sheet: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* ── Clair : le jour, au bureau ───────────────────────────────────────────── */
+/* ── Clair : le jour, au bureau (refonte « menu à gauche », 21 déc. 2026) ───── */
 :root {
   color-scheme: light;
-  --background: #f5f5f7;
-  --foreground: #1d1d1f;
+  --background: #f4f5f7;
+  --foreground: #0b0b0d;
   --card: #ffffff;
-  --card-foreground: #1d1d1f;
+  --card-foreground: #0b0b0d;
   --popover: #ffffff;
-  --popover-foreground: #1d1d1f;
-  --secondary: #f5f5f7;
-  --secondary-foreground: #1d1d1f;
-  --muted: #f5f5f7;
-  --muted-foreground: #6e6e73;
+  --popover-foreground: #0b0b0d;
+  --secondary: #f4f5f7;
+  --secondary-foreground: #0b0b0d;
+  --muted: #f4f5f7;
+  --muted-foreground: #6b6b70;
   --destructive: #c4251c;
   --destructive-foreground: #ffffff;
-  --border: rgba(60, 60, 67, 0.13);
-  --input: rgba(60, 60, 67, 0.13);
-  --field: rgba(118, 118, 128, 0.12);
-  --panel: #f5f5f7; /* surface secondaire */
+  --border: #ecedf0; /* trait des cartes et du menu */
+  --input: #e3e4e8; /* contour des champs et boutons clairs */
+  --field: #f1f2f4; /* fond des champs (recherche) */
+  --panel: #f4f5f7; /* surface secondaire */
   --surface: #ffffff;
-  --faint: #6e6e73;
-  --rowhover: rgba(118, 118, 128, 0.08);
-  --shadow-float: 0 10px 40px rgba(30, 40, 80, 0.1);
+  --faint: #6b6b70;
+  --rowhover: #f4f5f7;
+  --shadow-card: 0 1px 3px rgba(16, 24, 40, 0.05); /* ombre des cartes blanches */
+  --shadow-float: 0 10px 40px rgba(16, 24, 40, 0.1);
   --segment: #ffffff; /* onglet choisi d'un contrôle segmenté */
-  --nav: #e9e9ec; /* menu de gauche (rail et panneau) : gris givré, monochrome */
-  --badge: #ff3b30; /* pastille de notification (compteur) */
+  --nav: #ffffff; /* menu de gauche : blanc, trait à droite */
+  --badge: #49060e; /* pastille de notification : bordeaux */
   --brand: #49060e; /* bordeaux du logo TTP (fond derrière le monogramme) */
 
   /* Séries de graphiques (palette Apple) et couleurs des réseaux. */
@@ -114,26 +131,27 @@
   /* Statuts : UN sens par couleur, partout. Direction « sobre » (choix de Marc) :
      aucun fond pastel, les fonds de statut prennent le gris neutre des champs et
      seul le texte (ou l'icône) porte la couleur du statut. */
-  --st-ok-bg: var(--field); /* payé, signé, à jour */
-  --st-ok: #1e7b34;
+  --st-ok-bg: #ddf6e7; /* payé, signé, à jour : pastille vert menthe */
+  --st-ok: #2e9e63;
   --st-progress-bg: var(--field); /* en cours, envoyé */
   --st-progress: #0a5fc2;
   --st-info-bg: var(--field); /* brief, idée, agent */
   --st-info: #0b6f7a;
   --st-wait-bg: var(--field); /* à relancer, en attente */
   --st-wait: #9a5b00;
-  --st-late-bg: var(--field); /* argent en retard UNIQUEMENT */
-  --st-late: #c4251c;
+  --st-late-bg: var(--field); /* retard (argent, échéance) : bordeaux */
+  --st-late: #49060e;
   --st-closed-bg: var(--field); /* clôturé, écarté */
   --st-closed: #55555a;
 
   --on-status: #ffffff; /* texte posé sur un aplat de statut */
 
   /* Anciens noms, branchés sur les statuts. */
-  --signal: #248a3d;
+  --signal: #4cc38a; /* vert menthe des remplissages (barres, courbes) */
   --signaltext: var(--st-ok);
   --signalsoft: var(--st-ok-bg);
   --onsignal: #ffffff;
+  --signalsoft-mint: #ddf6e7;
   --danger: var(--st-late);
   --dangertext: var(--st-late);
   --dangersoft: var(--st-late-bg);
@@ -200,6 +218,8 @@
   --faint: #98989d;
   --rowhover: rgba(118, 118, 128, 0.18);
   --shadow-float: 0 10px 40px rgba(0, 0, 0, 0.5);
+  --shadow-card: none;
+  --signalsoft-mint: rgba(76, 195, 138, 0.18);
   --segment: #636366;
   --nav: #1c1c1e;
   --badge: #ff453a;
@@ -229,26 +249,43 @@
 
 @theme inline {
   /* Formes : champs 10, lignes 12, éléments internes 14, cartes 20 et 24, panneaux 22. */
-  --radius-sm: 8px;
+  --radius-sm: 6px;
   --radius-md: var(--r-field);
   --radius-lg: var(--r-row);
-  --radius-xl: 14px;
+  --radius-xl: 12px;
   --radius-2xl: var(--r-card);
-  --radius-3xl: 24px;
+  --radius-3xl: 16px;
   --radius-panel: var(--r-panel);
   --font-sans: var(--font-app);
   /* Échelle de texte : text-title, text-section, text-row, text-body, text-note. */
   --text-title: var(--fs-title);
-  --text-title--line-height: 1.1;
-  --text-title--font-weight: 700;
-  --text-title--letter-spacing: -0.025em;
+  --text-title--line-height: 1.05;
+  --text-title--font-weight: 400;
+  --text-title--letter-spacing: var(--ls-title);
   --text-section: var(--fs-section);
   --text-section--line-height: 1.2;
-  --text-section--font-weight: 700;
-  --text-section--letter-spacing: -0.015em;
+  --text-section--font-weight: 500;
+  --text-section--letter-spacing: 0;
   --text-row: var(--fs-row);
-  --text-row--line-height: 1.3;
-  --text-row--font-weight: 600;
+  --text-row--line-height: 1.35;
+  --text-row--font-weight: 500;
+  /* Espacement des lettres : tracking-mid, tracking-title, tracking-num. */
+  --tracking-mid: var(--ls-mid);
+  --tracking-title: var(--ls-title);
+  --tracking-num: var(--ls-num);
+  /* Pas de graisse fine (refusée par Marc) : light et extralight passent en regular. */
+  --font-weight-thin: 400;
+  --font-weight-extralight: 400;
+  --font-weight-light: 400;
+  /* Étapes de collab : bg-stage-brief, text-stage-contenu… */
+  --color-stage-brief: var(--stage-brief);
+  --color-stage-contrat: var(--stage-contrat);
+  --color-stage-contenu: var(--stage-contenu);
+  --color-stage-publication: var(--stage-publication);
+  --color-stage-facture: var(--stage-facture);
+  --color-mint: var(--signal);
+  --color-mint-soft: var(--signalsoft-mint);
+  --shadow-card: var(--shadow-card);
   --text-body: var(--fs-body);
   --text-body--line-height: 1.45;
   --text-note: var(--fs-note);
@@ -437,27 +474,30 @@ body {
   background: var(--background);
 }
 
-/* Règle 1 de la DA : cartes blanches posées sur le gris, sans bordure ni ombre lourde.
-   (Les bordures colorées d'état — sélection, erreur — restent.) */
-.rounded-2xl.border-border:is(.bg-surface, .bg-card),
-.rounded-3xl.border-border:is(.bg-surface, .bg-card),
-.rounded-\[20px\].border-border:is(.bg-surface, .bg-card),
-.rounded-\[22px\].border-border:is(.bg-surface, .bg-card),
-.rounded-\[24px\].border-border:is(.bg-surface, .bg-card),
-.rounded-\[26px\].border-border:is(.bg-surface, .bg-card) {
-  border-color: transparent;
+/* Cartes (refonte 21 déc. 2026) : blanches sur le gris, trait #ECEDF0 et ombre légère,
+   arrondi 14. Les petites ombres (shadow-sm) deviennent celle des cartes ; les menus et
+   fenêtres gardent leurs ombres fortes (shadow-lg/xl) pour flotter au-dessus. */
+:is(.rounded-2xl, .rounded-3xl).border-border:is(.bg-surface, .bg-card) {
+  box-shadow: var(--shadow-card);
+}
+.shadow-sm {
+  box-shadow: var(--shadow-card);
 }
 /* Grilles de chiffres (cellules séparées par des filets fins) : plus de contour
    extérieur, seuls les filets intérieurs restent. */
 :is(.rounded-2xl, .rounded-3xl).border-border.bg-border {
   border-width: 0;
 }
+/* Pas d'italique dans l'interface (l'ancien Playfair). Le contenu des mails n'est pas touché. */
+.italic:not(.font-serif) {
+  font-style: normal;
+}
 
-/* Langage de l'Aperçu : panneaux PLATS, dessinés par leur seule bordure. Les
-   petites ombres des cartes sont coupées partout (les menus et fenêtres gardent
-   leurs ombres fortes, shadow-lg/xl, pour flotter au-dessus du contenu). */
-.shadow-sm {
-  box-shadow: none;
+/* Grands titres de page : regular, resserrés (−0,03em) ; 34 px sur téléphone. */
+@media (max-width: 767px) {
+  :root {
+    --fs-title: 34px;
+  }
 }
 
 /* Pastille pulsante des items de nav actifs (comme l'app d'origine) */
@@ -545,29 +585,16 @@ body {
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   backdrop-filter: saturate(180%) blur(20px);
 }
-/* Barre d'onglets en capsule flottante (mobile). */
-.ios-tabbar {
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
-  backdrop-filter: saturate(180%) blur(24px);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-float);
-}
-[data-theme="verre"] .ios-tabbar {
-  background: var(--glass);
-  border-color: var(--glass-border);
-  box-shadow: var(--glass-shadow);
-}
 .dark .ios-bar {
   background: color-mix(in srgb, var(--surface) 78%, transparent);
 }
 @media (max-width: 767px) {
-  /* Grand titre iOS (34 pt) en tête de chaque page. */
+  /* Grand titre en tête de chaque page (refonte : 34 px, regular, −0,03em). */
   .ios-ui .page-title {
-    font-size: 26px;
-    font-weight: 600;
-    letter-spacing: -0.025em;
-    line-height: 1.1;
+    font-size: 34px;
+    font-weight: 400;
+    letter-spacing: var(--ls-title);
+    line-height: 1.05;
   }
   /* Doublons de la barre de titre (ex. « Retour au roster » : la barre a déjà « ‹ Roster »). */
   .ios-ui .ios-phone-hide {
@@ -772,131 +799,11 @@ body {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   STUDIO : thème par défaut depuis la refonte du 2026-10-30 (Clair, Verre et Noir restent
-   au choix dans Paramètres). Inspirations : Tasklify, Orvion CRM, Keel. Gris neutre, menu
-   posé sur le fond, contenu dans un grand panneau clair, cartes blanches très arrondies,
-   chiffres fins, statuts en pastilles teintées, une touche de citron pour « payé » et les
-   hausses. L'accent reste le bleu TTP (et le choix de Paramètres, posé en ligne, passe devant).
-   Règles hors couche Tailwind : elles passent devant les utilitaires, d'où des cibles nettes.
+   STUDIO : thème par défaut. Depuis la refonte du 21 déc. 2026 (« menu à gauche », toile
+   Design validée par Marc), il prend les jetons du Clair (haut du fichier) : fond #F4F5F7,
+   cartes blanches bordées, accent bordeaux, menu blanc collé à gauche. Les anciennes règles
+   Studio (panneau blanc arrondi, capsules, chiffres fins, rouge fluo) sont retirées.
    ═══════════════════════════════════════════════════════════════════════════ */
-
-[data-theme="studio"] {
-  color-scheme: light;
-  --background: #f1f1f3;
-  --foreground: #111113;
-  --card: #ffffff;
-  --card-foreground: #111113;
-  --popover: #ffffff;
-  --popover-foreground: #111113;
-  /* Blocs internes en BLANC (demande de Marc, 2026-10-30 : « trop gris ») : un liseré fin les
-     sépare (règle plus bas). Seuls les champs et les contrôles segmentés gardent un gris léger. */
-  --secondary: #ffffff;
-  --secondary-foreground: #111113;
-  --muted: #ffffff;
-  --muted-foreground: #74747a;
-  --faint: #86868c;
-  --panel: #ffffff;
-  --surface: #ffffff;
-  --field: #f3f3f5;
-  --border: rgba(17, 17, 19, 0.07);
-  --input: rgba(17, 17, 19, 0.09);
-  --rowhover: rgba(17, 17, 19, 0.035);
-  --segment: #ffffff;
-  --nav: #e9e9ec;
-  --shadow-float: 0 18px 50px rgba(17, 17, 19, 0.1);
-  --badge: #ff2d55;
-
-  --r-panel: 28px;
-  --r-card: 24px;
-  --r-card-lg: 30px;
-  --r-row: 14px;
-  --r-field: 12px;
-
-  /* Statuts. Orange et rouge en FLUO (demande de Marc, 2026-10-30) : la pastille prend la
-     couleur pleine avec un texte foncé (blanc sur le rouge) ; le texte seul (montants, jours de
-     retard) garde une version vive mais lisible sur le blanc. Le vert est redevenu doux
-     (Marc, 2026-12-08 : « trop fluo ») : fond vert pâle, texte vert foncé. Bleu, cyan et gris
-     restent doux. */
-  --st-ok-bg: #e1f4e6;
-  --st-ok: #1e7b34;
-  --st-progress-bg: #e5ecfd;
-  --st-progress: #2649b8;
-  --st-info-bg: #dff1f2;
-  --st-info: #0d5f68;
-  --st-wait-bg: #ff9f0a;
-  --st-wait: #f27200;
-  --st-late-bg: #ff2d55;
-  --st-late: #f2133c;
-  /* Aplats pleins (boutons « payé », points « actif ») : vert franc mais pas fluo, texte foncé dessus. */
-  --signal: #4cc76a;
-  --onsignal: #03381a;
-  --st-closed-bg: #ececee;
-  --st-closed: #56565c;
-
-  /* Graphiques : noir, citron, puis des gris. */
-  --chart-1: #111113;
-  --chart-2: #b7dd3f;
-  --chart-3: #8e8e93;
-  --chart-4: #c7c7cc;
-  --chart-5: #48484d;
-  --chart-6: #d8d8dc;
-  --chart-7: #6e6e73;
-}
-
-[data-theme="studio"] body {
-  background: var(--background);
-  -webkit-font-smoothing: antialiased;
-  font-feature-settings: "cv11", "ss01", "tnum";
-}
-
-/* ── Typo : titres plus fins et serrés, chiffres légers (Keel, Orvion) ── */
-[data-theme="studio"] h1,
-[data-theme="studio"] .text-title {
-  font-weight: 500 !important;
-  letter-spacing: -0.035em !important;
-}
-[data-theme="studio"] h2,
-[data-theme="studio"] .text-section {
-  font-weight: 500 !important;
-  letter-spacing: -0.02em !important;
-}
-[data-theme="studio"] :is(.text-2xl, .text-3xl, .text-4xl, .text-5xl, [class*="text-[22"], [class*="text-[24"], [class*="text-[26"], [class*="text-[28"], [class*="text-[3"], [class*="text-[4"], [class*="text-[5"], [class*="text-[6"]) {
-  font-weight: 450 !important;
-  letter-spacing: -0.035em !important;
-  font-variant-numeric: tabular-nums;
-}
-
-/* ── Cadre (Tasklify) : le menu se pose sur le gris, le contenu vit dans un grand panneau clair ── */
-@media (min-width: 768px) {
-  [data-theme="studio"] aside:is(.glass, .bg-surface) {
-    background: transparent !important;
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-    box-shadow: none !important;
-    border-color: transparent !important;
-  }
-  [data-theme="studio"] .shell-panel {
-    background: #ffffff !important;
-    border-radius: var(--r-panel) !important;
-    box-shadow: 0 0 0 1px rgba(17, 17, 19, 0.04) !important;
-  }
-}
-
-/* ── Sélection : plus de contour noir, une carte blanche qui se soulève ── */
-[data-theme="studio"] .ring-primary {
-  --tw-ring-color: rgba(17, 17, 19, 0.1) !important;
-}
-[data-theme="studio"] .ring-primary:is([class*="bg-primary/"]) {
-  background: var(--surface) !important;
-  box-shadow: 0 0 0 1px rgba(17, 17, 19, 0.08), 0 8px 24px rgba(17, 17, 19, 0.07) !important;
-}
-
-/* ── Cartes dans le panneau clair : un liseré fin pour les détacher (Tasklify) ── */
-@media (min-width: 768px) {
-  [data-theme="studio"] .shell-panel :is(.bg-surface, .bg-card):is(.rounded-2xl, .rounded-3xl, .rounded-xl, [class*="rounded-[1"], [class*="rounded-[2"]) {
-    box-shadow: 0 0 0 1px rgba(17, 17, 19, 0.06) !important;
-  }
-}
 
 /* ── Classeur à onglets (Collabs, Contrats…) : intercalaires gris clair au lieu du noir ── */
 [data-theme="studio"] .bg-\[\#292929\] {
@@ -911,76 +818,6 @@ body {
 }
 [data-theme="studio"] .bg-\[\#292929\] :is([class*="text-white"]):hover {
   color: var(--foreground) !important;
-}
-
-/* ── Blocs internes blancs : un liseré fin à la place du fond gris ── */
-[data-theme="studio"] :is(.bg-panel, .bg-secondary, .bg-muted) {
-  box-shadow: inset 0 0 0 1px var(--border);
-}
-/* Dans le panneau blanc, ce qui reprenait le fond de page (barres collantes, fil des DM) passe
-   en blanc aussi : le gris ne sert plus qu'au cadre autour de l'app. */
-[data-theme="studio"] .shell-panel :is(.bg-background, .bg-background\/95, .bg-background\/40) {
-  background-color: #ffffff !important;
-}
-
-/* ── Recherche du menu : un champ blanc posé sur le gris, comme les cartes ── */
-[data-theme="studio"] aside .bg-field.h-9.rounded-\[10px\] {
-  background: #ffffff !important;
-  box-shadow: 0 0 0 1px var(--border) !important;
-}
-
-/* ── Pastilles fluo : texte foncé sur le vert et l'orange, blanc sur le rouge ── */
-[data-theme="studio"] .bg-ok-soft,
-[data-theme="studio"] .bg-ok-soft :is(.text-ok, .text-signaltext) {
-  color: #03381a !important;
-}
-[data-theme="studio"] .bg-wait-soft,
-[data-theme="studio"] .bg-wait-soft :is(.text-wait, .text-amber) {
-  color: #3a1e00 !important;
-}
-[data-theme="studio"] :is(.bg-late-soft, .bg-dangersoft),
-[data-theme="studio"] :is(.bg-late-soft, .bg-dangersoft) :is(.text-late, .text-dangertext) {
-  color: #ffffff !important;
-}
-[data-theme="studio"] .bg-ok.text-on-status,
-[data-theme="studio"] .bg-wait.text-on-status {
-  color: #111113 !important;
-}
-
-/* ── Cartes : blanches, très arrondies, bord à peine visible, pas d'ombre ── */
-[data-theme="studio"] :is(.bg-surface, .bg-card):is(.rounded-2xl, .rounded-3xl, .rounded-xl, .rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-\[18px\], .rounded-\[16px\]) {
-  border-radius: var(--r-card) !important;
-}
-[data-theme="studio"] :is(.bg-surface, .bg-card):is(.shadow-sm, .shadow) {
-  box-shadow: 0 0 0 1px var(--border) !important;
-}
-
-/* ── Boutons et onglets : capsules. Le bouton plein garde l'accent, l'actif d'un segment est blanc. ── */
-[data-theme="studio"] :is(button, a).bg-primary {
-  border-radius: 999px !important;
-}
-[data-theme="studio"] .bg-segment {
-  border-radius: 999px !important;
-  box-shadow: 0 1px 2px rgba(17, 17, 19, 0.08) !important;
-}
-[data-theme="studio"] :has(> .bg-segment):is(.bg-field, .bg-secondary, .bg-muted) {
-  border-radius: 999px !important;
-}
-
-/* ── Menu latéral : élément actif en pilule de l'accent ── */
-[data-theme="studio"] aside :is(button, a).bg-primary,
-[data-theme="studio"] nav :is(button, a).bg-primary {
-  border-radius: 12px !important;
-}
-
-/* ── Champs ── */
-[data-theme="studio"] :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) {
-  border-radius: var(--r-field);
-}
-
-/* ── Pastilles de compteur ── */
-[data-theme="studio"] .bg-badge {
-  box-shadow: 0 0 0 2px var(--surface);
 }
 
 /* Téléphone et tablette : un mail ouvert occupe tout l'écran (façon app Mail),

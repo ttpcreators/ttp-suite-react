@@ -9,7 +9,8 @@ import { cn, titleCase } from "@/lib/utils";
 import { restoreTabs, navigateTab, addTab, closeTab as closeTabState } from "@/lib/tabs";
 import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 import { GlobalSearch } from "@/components/GlobalSearch";
-import { TtpHome, TtpMore, TtpSearch, TtpStar } from "@/components/icons/ttp-icons";
+import { TtpCollabs, TtpHome, TtpMail, TtpMore, TtpPerson, TtpSearch, TtpTodo } from "@/components/icons/ttp-icons";
+import { AlfredIcon } from "@/components/ui/alfred-mark";
 import { CommandPalette } from "@/components/CommandPalette";
 import { openCommandPalette } from "@/lib/commandPalette";
 import { RestrictedViewsContext } from "@/lib/restrictedViews";
@@ -216,6 +217,18 @@ const NO_HIDDEN_IDS: ViewId[] = [];
 
 /** Vues sans en-tête de page posé par App (elles affichent leur propre titre, ou aucun). */
 const NO_PAGE_HEADER: ViewId[] = ["parametres"];
+
+/** Onglets du bas sur téléphone (refonte du 21 déc. 2026, toile Design validée par Marc). */
+type PhoneTab = { id: ViewId; label: string; icon: IosTab["icon"] };
+const PHONE_TABS: PhoneTab[] = [
+  { id: "aujourdhui", label: "Accueil", icon: TtpHome },
+  { id: "collabs", label: "Collabs", icon: TtpCollabs },
+  { id: "agent", label: "Alfred", icon: AlfredIcon },
+  { id: "mails", label: "Messages", icon: TtpMail },
+  { id: "roster", label: "Créateurs", icon: TtpPerson },
+];
+/** À la place d'Alfred pour un membre qui n'a pas accès aux agents. */
+const PHONE_TAB_TODO: PhoneTab = { id: "todo", label: "To-do", icon: TtpTodo };
 
 const PANE_FALLBACK = (
   <div className="grid min-h-[50vh] place-items-center">
@@ -1050,18 +1063,14 @@ export default function App() {
   // ── Affichage iPhone (téléphone) ──
   const iosPhone = useIsPhone();
   const scrollRef = useRef<HTMLDivElement>(null);
-  // Onglets du bas : Accueil (Aujourd'hui) + 3 pages (les favoris ajoutés d'abord, sinon ceux de Favoris : To-do, Mails, Collabs) + Plus.
-  const tabIds = [...new Set<ViewId>([
-    "aujourdhui",
-    ...pinned.filter((id) => inNav(id) && !!findPinnable(id)),
-    ...(["todo", "mails", "collabs", "planning", "contacts"] as ViewId[]).filter(inNav),
-  ])].slice(0, 4);
-  const iosTabs: IosTab[] = [
-    ...tabIds.map((id) => ({ id, label: id === "aujourdhui" ? "Accueil" : findPinnable(id)?.label ?? viewTitle(id), icon: id === "aujourdhui" ? TtpHome : findPinnable(id)?.icon ?? TtpStar, badge: tabBadge(id) })),
-    // « Plus » : les notifications des pages qui n'ont pas leur onglet.
-    { id: "__more", label: "Plus", icon: TtpMore, dot: Object.entries(navBadges).some(([id, c]) => c > 0 && !tabIds.includes(pageMerge(id)?.view ?? (id as ViewId)) && inNav(id as ViewId)) },
-  ];
-  const iosActive = phoneScreen === "more" ? "__more" : phoneScreen === "search" ? "" : tabIds.includes(active) ? active : "__more";
+  // Onglets du bas (refonte du 21 déc. 2026) : Accueil, Collabs, Alfred, Messages, Créateurs.
+  // Un membre sans accès aux agents a sa To-do à la place d'Alfred. Le reste de l'app est dans
+  // « Menu » (bouton en haut à gauche), qui porte un point quand une autre page a du nouveau.
+  const phoneTabs = PHONE_TABS.map((t) => (t.id === "agent" && !inNav("agent") ? PHONE_TAB_TODO : t)).filter((t) => inNav(t.id));
+  const tabIds = phoneTabs.map((t) => t.id);
+  const iosTabs: IosTab[] = phoneTabs.map((t) => ({ id: t.id, label: t.label, icon: t.icon, badge: tabBadge(t.id) }));
+  const menuDot = Object.entries(navBadges).some(([id, c]) => c > 0 && !tabIds.includes(pageMerge(id)?.view ?? (id as ViewId)) && inNav(id as ViewId));
+  const iosActive = phoneScreen ? "" : tabIds.includes(active) ? active : "";
   // Pages gardées ouvertes (cachées) sur iPhone : au plus 5, jamais une page réservée aux fondateurs pour un membre.
   const phoneKept = iosPhone ? keptPages({ recent: phoneRecent, active, tabs: tabIds, allowed: canSee }) : [];
   // Page affichée : celle en cours, sauf quand « Plus », « Rechercher » ou une fiche créateur passe par-dessus.
@@ -1412,8 +1421,9 @@ export default function App() {
     <RestrictedViewsContext.Provider value={hiddenIds}>
     <SearchContext.Provider value={searchValue}>
     <NavSubSetContext.Provider value={setSub}>
-      <div className={iosPhone ? "app-frame h-[100dvh] bg-background" : "app-frame h-[100dvh] bg-background p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] md:p-[14px] md:pt-[14px] md:pb-[14px]"}>
-        <div className={cn("flex h-full overflow-hidden", !iosPhone && "md:gap-3.5")}>
+      {/* Refonte (21 déc. 2026) : menu blanc collé à gauche, contenu sur le gris, sans marge autour. */}
+      <div className={iosPhone ? "app-frame h-[100dvh] bg-background" : "app-frame h-[100dvh] bg-background p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] md:p-0"}>
+        <div className="flex h-full overflow-hidden">
           {/* Desktop sidebar */}
           <div className="hidden h-full md:block">
             <Sidebar
@@ -1453,7 +1463,7 @@ export default function App() {
           </div>
 
           {/* Main panel */}
-          <div className={cn("shell-panel flex min-w-0 flex-1 flex-col overflow-hidden bg-panel", !iosPhone && "rounded-[22px]")}>
+          <div className={cn("shell-panel flex min-w-0 flex-1 flex-col overflow-hidden bg-panel", !iosPhone && "rounded-[14px] md:rounded-none")}>
             {!multi ? (
               /* Une seule page : mise en page d'origine (l'en-tête défile avec le contenu). */
               <div
@@ -1465,12 +1475,12 @@ export default function App() {
                   <IosNavBar
                     scrollRef={scrollRef}
                     actionSlotRef={setNavSlot}
-                    title={phoneScreen === "more" ? "Plus" : phoneScreen === "search" ? "Rechercher" : primaryTitle}
+                    title={phoneScreen === "more" ? "Menu" : phoneScreen === "search" ? "Rechercher" : primaryTitle}
                     left={
                       phoneScreen ? null
                         : detailCreator ? <IosBackButton label={title} onClick={() => setDetailCreator(null)} />
-                        : !tabIds.includes(active) ? <IosBackButton label="Plus" onClick={() => setPhoneScreen("more")} />
-                        : null
+                        : !tabIds.includes(active) ? <IosBackButton label="Menu" onClick={() => setPhoneScreen("more")} />
+                        : <IosBarIcon icon={TtpMore} label="Menu" dot={menuDot} onClick={() => setPhoneScreen("more")} />
                     }
                     right={
                       phoneScreen === "search" ? (
@@ -1486,7 +1496,7 @@ export default function App() {
                 ) : (
                   topBar
                 )}
-                <main className={cn("px-4 md:px-8", iosPhone ? "pt-1" : "pt-5 md:pt-8")}>
+                <main className={cn("px-4 md:px-8", iosPhone ? "pt-1" : "pt-5 md:pt-6")}>
                   {/* iPhone : les pages des onglets du bas déjà vues (et la dernière ouverte depuis « Plus »)
                       restent ouvertes et cachées ; une seule est affichée (src/lib/keptPages.ts). « Plus »,
                       « Rechercher » et la fiche créateur passent par-dessus sans les démonter. */}
@@ -1518,7 +1528,7 @@ export default function App() {
                   <ErrorBoundary variant="inline" label="Cette page" resetKey={`${space}:${detailCreator ?? ""}:${active}:${phoneScreen ?? ""}`}>
                     <Suspense fallback={PANE_FALLBACK}>
                       {iosPhone && phoneScreen === "more" ? (
-                        <PageFrame title="Plus">
+                        <PageFrame title="Menu">
                           <MoreScreen
                             profile={{
                               avatar: <AgencyAvatar userId={uid!} readOnly className="h-[54px] w-[54px]" rounded="rounded-full" />,
@@ -1642,11 +1652,10 @@ export default function App() {
           <IosTabBar
             items={iosTabs}
             active={iosActive}
-            onSelect={(id) => (id === "__more" ? setPhoneScreen("more") : phoneSelect(id as ViewId))}
-            onReselect={(id) => {
+            onSelect={(id) => phoneSelect(id as ViewId)}
+            onReselect={() => {
               // Comme iOS : retoucher l'onglet ouvert revient à sa racine, puis en haut.
-              if (id === "__more" && phoneScreen !== "more") setPhoneScreen("more");
-              else if (detailCreator) setDetailCreator(null);
+              if (detailCreator) setDetailCreator(null);
               else scrollTop();
             }}
           />
