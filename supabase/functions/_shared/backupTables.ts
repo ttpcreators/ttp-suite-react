@@ -43,6 +43,8 @@ export const TABLES_SAUVEES: readonly TableSauvee[] = [
   pub("creator_mail_threads", { cle: ["creator", "thread_id"] }),
   pub("email_sequences"), pub("sequence_enrollments"), pub("email_activity"), pub("mail_reply_drafts"),
   pub("envoi_file"), pub("ne_plus_contacter"),
+  // Favoris des contacts (2026-12-21) : qui a mis quel contact en favori, type et note
+  pub("contact_favoris"),
   // Mémoire de travail des sessions Claude (2026-12-17) : règles de l'agence, DM à envoyer
   pub("regles_agence"), pub("dm_a_envoyer"),
   // Accès freelance (2026-12-20) : qui suit quels créateurs, brouillons, journal
