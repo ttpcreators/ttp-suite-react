@@ -1,6 +1,6 @@
 import { fmtDay } from "@/lib/dates";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { TtpMail, TtpSpark } from "@/components/icons/ttp-icons";
+import { TtpMail, TtpPerson, TtpSpark } from "@/components/icons/ttp-icons";
 import { createPortal } from "react-dom";
 import { ArrowUpRight, Banknote, Check, ChevronRight, Pencil, Plus, X } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
@@ -1181,7 +1181,7 @@ export function Aujourdhui() {
             aria-label="Demander à Alfred"
             title="Demander à Alfred"
           >
-            <TtpSpark className="h-4 w-4" />
+            <TtpPerson className="h-4 w-4" />
           </button>
         )}
         {navSlot ? (
