@@ -15,7 +15,6 @@ import { PageHeaderRow } from "@/components/ui/page-header";
 import { PhoneMenu, PhonePills } from "@/components/ui/phone-bar";
 import { FilterPanel } from "@/components/ui/filter-panel";
 import { useIosPhone } from "@/components/mobile/ios-sheet";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { StatsBento } from "@/components/ui/stats-bento";
 import { useSearch, matchQuery } from "@/lib/search";
 import { useLiveKey } from "@/lib/useLive";
@@ -36,6 +35,7 @@ import {
   CANAL_LABELS, KIND_LABELS, RELANCE_DAYS,
   type Touch, type TouchCanal, type WaMode, type ProspectSettings, type DerivedTone,
 } from "@/lib/touches";
+import { LoadingRows } from "@/components/ui/loading";
 
 /**
  * Page « WhatsApp » — le poste de travail prospection : qui contacter
@@ -159,9 +159,7 @@ export function WhatsappView() {
 
   if (rows === null) {
     return (
-      <div className="rounded-xl bg-card px-4 py-3">
-        <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
-      </div>
+      <LoadingRows label="Chargement" />
     );
   }
   if (error) {

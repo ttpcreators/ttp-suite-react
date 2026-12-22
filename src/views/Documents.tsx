@@ -28,6 +28,7 @@ import { PageHeaderRow } from "@/components/ui/page-header";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { CreatorPickerField } from "@/components/ui/creator-picker";
+import { LoadingBar, LoadingRows } from "@/components/ui/loading";
 
 type Row = {
   id: string;
@@ -413,7 +414,7 @@ export function Documents() {
     <div>
       <PageHeaderRow>
         <div className="text-sm text-muted-foreground">
-          {rows === null ? "Chargement…" : `${rows.length} document${rows.length > 1 ? "s" : ""}`}
+          {rows === null ? <LoadingBar className="inline-block h-3 w-24 align-middle" /> : `${rows.length} document${rows.length > 1 ? "s" : ""}`}
         </div>
         <AddButton label="Document" onClick={() => setFormOpen(true)} />
       </PageHeaderRow>
@@ -459,9 +460,7 @@ export function Documents() {
 
       <div>
         {rows === null ? (
-          <div className="rounded-[24px] bg-surface px-4 py-3">
-            <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
-          </div>
+          <LoadingRows label="Chargement" />
         ) : error ? (
           <div className="rounded-[24px] bg-surface px-4 py-3">
             <AnimatedBadge status="danger" size="sm">Erreur de chargement</AnimatedBadge>

@@ -17,7 +17,6 @@ import { PageHeaderRow } from "@/components/ui/page-header";
 import { PhoneMenu } from "@/components/ui/phone-bar";
 import { useNavActionSlot } from "@/lib/navAction";
 import { createPortal } from "react-dom";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { HelpTip } from "@/components/ui/help-tip";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -43,6 +42,7 @@ import { RivalWatch } from "@/components/RivalWatch";
 import { RadarFrame } from "@/components/RadarFrame";
 import { TikTokRadar } from "@/components/TikTokRadar";
 import { YouTubeRadar } from "@/components/YouTubeRadar";
+import { LoadingRows } from "@/components/ui/loading";
 
 /**
  * SOURCING (agence) : trois outils, toujours via l'outil officiel de Meta (comptes pro) :
@@ -1858,7 +1858,7 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
       </div>
     );
   }
-  if (rows === null) return <AnimatedBadge status="loading" size="sm">Chargement du radar…</AnimatedBadge>;
+  if (rows === null) return <LoadingRows label="Chargement du radar" />;
 
   const TILES = [
     { v: "clients" as const, icon: Wallet, title: "Clients potentiels", short: "Clients", n: counts.clients, text: "Elles paient ou offrent des produits à des créateurs de ta niche.", on: "border-primary bg-primary/[0.04]", dot: "bg-primary text-primary-foreground" },

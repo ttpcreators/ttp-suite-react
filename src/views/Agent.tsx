@@ -10,7 +10,6 @@ import {
 } from "@/components/icons";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "@/components/ui/toast";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { StatusSelect, type StatusOption } from "@/components/ui/status-select";
 import { useLiveKey } from "@/lib/useLive";
 import { EMPTY, fmtDayAny, fmtDayTime } from "@/lib/dates";
@@ -37,6 +36,7 @@ import { HelpTip } from "@/components/ui/help-tip";
 import { AlfredMark } from "@/components/ui/alfred-mark";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { ChiffresCles } from "@/components/accueil-blocs";
+import { LoadingRows } from "@/components/ui/loading";
 
 /**
  * Section « Agents » (Espace Agence, fondateurs) : les agents de TTP, créés et réglés
@@ -621,9 +621,7 @@ export function AgentView() {
   // ── rendus ──
   if (!loaded) {
     return (
-      <div className="rounded-[20px] border border-border bg-surface px-4 py-3 shadow-card">
-        <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
-      </div>
+      <LoadingRows label="Chargement" />
     );
   }
   if (notExposed) {

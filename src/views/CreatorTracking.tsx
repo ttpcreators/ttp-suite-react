@@ -20,6 +20,7 @@ import {
 import { DateInput, MonthPicker } from "@/components/ui/date-range-picker";
 import { useT } from "@/lib/i18n";
 import { EMPTY, fmtDay } from "@/lib/dates";
+import { LoadingRows } from "@/components/ui/loading";
 
 const IN = "w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-primary/15";
 const LBL = "mb-1 block text-[12px] font-medium text-muted-foreground";
@@ -1010,7 +1011,7 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
     toast(t("Cadence du mois envoyée à l'agence ✓"));
   };
 
-  if (loading) return <div className="rounded-[24px] bg-surface p-8 text-center text-[13px] text-muted-foreground">{t("Chargement…")}</div>;
+  if (loading) return <LoadingRows label={t("Chargement")} />;
   if (loadErr)
     return (
       <div className="rounded-[24px] bg-surface p-8 text-center">

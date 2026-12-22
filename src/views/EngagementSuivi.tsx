@@ -17,7 +17,6 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { useAppState, type AppState } from "@/lib/appState";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { SelectField } from "@/components/ui/form";
 import { Select, SelectTrigger, SelectContent, SelectItem } from "@/components/ui/select";
 import { cn, titleCase } from "@/lib/utils";
@@ -25,6 +24,7 @@ import { PlatformIcon } from "@/components/ui/platform-icon";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { localeOf, useLang, useT } from "@/lib/i18n";
 import { fmtDayAny } from "@/lib/dates";
+import { LoadingRows } from "@/components/ui/loading";
 
 /**
  * Suivi engagement — page dédiée à l'ÉVOLUTION des mesures enregistrées dans
@@ -616,9 +616,7 @@ export function EngagementSuivi() {
 
   if (loading)
     return (
-      <AnimatedBadge status="loading" size="sm">
-        Chargement du suivi…
-      </AnimatedBadge>
+      <LoadingRows label="Chargement du suivi" />
     );
 
   return (

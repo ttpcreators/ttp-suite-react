@@ -130,6 +130,7 @@ import { requestIntent } from "@/lib/openIntent";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { NewDot } from "@/components/ui/new-dot";
 import { useAppBadge, useCloseMailNotifications } from "@/lib/appBadge";
+import { LoadingFigures, LoadingPhrase, LoadingRows } from "@/components/ui/loading";
 
 
 type Creator = {
@@ -3296,6 +3297,10 @@ export function CreatorSpace({
               Les autres onglets affichent leur propre titre (TabFrame). */}
           {tab === "accueil" && (
             <div className="mb-6 flex items-start justify-between gap-4 px-1 md:mb-8 md:px-0">
+              {/* Phrase entière d'un coup, une fois les données là (avant : « Bon après-midi » puis la suite). */}
+              {!etapes && !(accueilPret && !nouveau) ? (
+                <div className="min-w-0 flex-1"><LoadingPhrase lines={3} desk={2} /></div>
+              ) : (
               <PhraseAccueil>
                 {etapes
                   ? rich(t(phraseDepart(etapes)), {
@@ -3311,6 +3316,7 @@ export function CreatorSpace({
                     })
                   : `${t(greetingWord())} ${firstName}.`}
               </PhraseAccueil>
+              )}
               {/* Téléphone : l'avatar est dans la barre du haut (il ouvre le Menu). */}
               {!iosPhone && (
                 <AvatarUpload
@@ -3387,9 +3393,16 @@ export function CreatorSpace({
 
           {/* Accueil */}
           {tab === "accueil" && (!accueilPret || (nouveau && !etapes)) && (
-            <div role="status" aria-label={t("Chargement de ton accueil")} className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <SkeletonCard action className="min-h-[200px]" />
-              <SkeletonCard />
+            // Même grille que l'accueil chargé : la prochaine étape et la suite à gauche, collabs et gains à droite.
+            <div role="status" aria-label={t("Chargement de ton accueil")} className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[1.25fr_1fr]">
+              <div className="flex min-w-0 flex-col gap-7">
+                <SkeletonCard action className="min-h-[170px]" />
+                <LoadingRows rows={4} />
+              </div>
+              <div className="flex min-w-0 flex-col gap-7 max-lg:hidden">
+                <LoadingRows rows={5} />
+                <LoadingFigures count={2} />
+              </div>
             </div>
           )}
           {/* Accueil (docs/PARCOURS.md, lot 2) : la prochaine étape, la suite, ses collabs, ses gains. */}
@@ -3566,9 +3579,7 @@ export function CreatorSpace({
                 </button>
               </div>
             ) : mySuivi === null ? (
-              <AnimatedBadge status="loading" size="sm">
-                {t("Chargement de ton évolution…")}
-              </AnimatedBadge>
+              <LoadingRows label={t("Chargement de ton évolution")} />
             ) : (
               <div className="flex flex-col gap-4">
                 <h3 className="-mb-1 px-1 text-[15px] font-semibold text-foreground">{t("Tous tes réseaux")}</h3>
@@ -3616,9 +3627,7 @@ export function CreatorSpace({
                 </button>
               </div>
             ) : myDebriefs === null ? (
-              <AnimatedBadge status="loading" size="sm">
-                {t("Chargement de tes bilans…")}
-              </AnimatedBadge>
+              <LoadingRows label={t("Chargement de tes bilans")} />
             ) : myDebriefs.length === 0 ? (
               <div className="rounded-[24px] bg-surface px-6 py-12 text-center">
                 <div className="mx-auto w-fit"><FileCard formatFile="doc" /></div>

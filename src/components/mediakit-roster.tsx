@@ -12,6 +12,7 @@ import { siteSlugFor, type MkRow } from "@/lib/mediakitSlug";
 import { chiffresAnciens, derniersChiffres, kitEtat, type KitEtat } from "@/lib/mediakitRoster";
 import type { CreatorLite } from "@/lib/useCreators";
 import { jourCourt, type Mesure } from "../../supabase/functions/_shared/mediakitControle.ts";
+import { LoadingRows } from "@/components/ui/loading";
 
 type Blob = { id: string; mediakit: unknown; ig: unknown; tt: unknown; yt: unknown };
 
@@ -89,7 +90,7 @@ export function MediakitRoster({
   }, [creators, blobs, siteRows, mesures]);
 
   if (creators.length === 0) {
-    return <div className="rounded-2xl border border-border bg-surface p-5 text-sm text-muted-foreground">Chargement…</div>;
+    return <LoadingRows label="Chargement" />;
   }
 
   return (

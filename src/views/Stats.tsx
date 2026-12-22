@@ -14,7 +14,6 @@ import { getCache, setCache } from "@/lib/viewCache";
 import { useIsFounder } from "@/lib/useFounder";
 import { invoiceHT, type InvoiceDetailLike } from "@/lib/invoice";
 import { parisDay } from "@/lib/compta";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { StatCard } from "@/components/ui/stat-card";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
@@ -32,6 +31,7 @@ import {
   Cell,
   LabelList,
 } from "recharts";
+import { LoadingFigures, LoadingRows } from "@/components/ui/loading";
 
 /** Format compact à la française pour axes, étiquettes et KPI : 950 · 4,5 k · 1,2 M. */
 function fmtK(n: number): string {
@@ -304,9 +304,7 @@ export function Stats() {
   }
   if (!data) {
     return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <AnimatedBadge status="loading" size="sm">Agrégation des données…</AnimatedBadge>
-      </div>
+      <div className="flex flex-col gap-4"><LoadingFigures /><LoadingRows label="Chargement des chiffres" /></div>
     );
   }
 

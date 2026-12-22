@@ -12,7 +12,6 @@ import { fmtCompact } from "@/lib/timeSeries";
 import { useSearch, matchQuery, matchWords } from "@/lib/search";
 import { PillSearch } from "@/components/ui/pill-search";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
@@ -32,6 +31,7 @@ import { useStickyState } from "@/lib/useStickyState";
 import { etatIgRoster, type EtatIgRoster } from "@/lib/igIncitation";
 import { IgRelancePastille } from "@/components/ig-relance";
 import { FEATURES } from "@/lib/features";
+import { LoadingFigures, LoadingRows } from "@/components/ui/loading";
 
 /** Filtre « Instagram » du Roster (créateurs qui n'ont pas connecté leur compte). */
 const IG_FILTRES = ["tous", "a_connecter", "connecte"] as const;
@@ -207,11 +207,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
 
   if (!rows) {
     return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <AnimatedBadge status="loading" size="sm">
-          Chargement du roster…
-        </AnimatedBadge>
-      </div>
+      <div className="flex flex-col gap-4"><LoadingFigures /><LoadingRows label="Chargement du roster" /></div>
     );
   }
 

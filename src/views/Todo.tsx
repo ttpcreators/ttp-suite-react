@@ -4,7 +4,6 @@ import { supabase } from "@/lib/supabase";
 import { TtpChecklist, TtpClock, TtpMission, TtpPlanning, TtpProgress, TtpRepeat } from "@/components/icons/ttp-icons";
 import { cn, titleCase } from "@/lib/utils";
 import { useSearch, matchQuery } from "@/lib/search";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
@@ -73,6 +72,7 @@ import { Overlay } from "@/components/mobile/ios-sheet";
 import { haptic } from "@/lib/haptics";
 import { TodoTri } from "@/components/todo-tri";
 import { aTrier, autreTacheDansFiche, dateReport, estClassee, faitParSansMarque, ouvrirTache, relancesSansReponse, vueAAfficher } from "@/lib/todoTri";
+import { LoadingRows, LoadingStat } from "@/components/ui/loading";
 
 type Priority = "haute" | "moyenne" | "basse";
 type Source = "agency" | "creator";
@@ -1790,11 +1790,7 @@ export function Todo() {
   let content: ReactNode;
   if (rows === null) {
     content = (
-      <div className="rounded-[24px] bg-surface px-4 py-3">
-        <AnimatedBadge status="loading" size="sm">
-          Chargement…
-        </AnimatedBadge>
-      </div>
+      <LoadingRows label="Chargement des tâches" rows={5} />
     );
   } else if (error && rows.length === 0) {
     content = (
@@ -1955,7 +1951,8 @@ export function Todo() {
   return (
     <div>
       <PageHeaderRow>
-        {filterButton}
+        {/* Place du bouton Filtres gardée pendant le chargement : « Liste / Colonnes » ne bouge pas. */}
+        {rows === null ? <span aria-hidden className="h-9 w-[92px] rounded-full bg-field motion-safe:animate-pulse" /> : filterButton}
         <Tabs
           size="sm"
           label="Affichage"
@@ -2008,6 +2005,14 @@ export function Todo() {
         {/* Colonne principale */}
         <div className="min-w-0">
           {/* Grands chiffres fins (style B, 5 déc. 2026) : chacun filtre la liste. */}
+          {/* Pendant le chargement : les mêmes quatre cases, à la même hauteur (rien ne saute). */}
+          {rows === null && (
+            <CardB className="mb-4 p-2 sm:p-3">
+              <div aria-hidden className="grid grid-cols-2 gap-1 sm:grid-cols-4">
+                {KPIS.map((k) => <LoadingStat key={k.id} />)}
+              </div>
+            </CardB>
+          )}
           {rows !== null && rows.length > 0 && (
             <CardB className="mb-4 p-2 sm:p-3">
               <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
@@ -2080,7 +2085,7 @@ export function Todo() {
           {/* Ajout rapide, en haut de la liste (à sa place, ne flotte plus par-dessus les cartes).
               « N » y amène le curseur. Pendant l'envoi le champ passe en lecture seule (pas
               désactivé : il garde le focus pour enchaîner la tâche suivante). */}
-          {rows !== null && (
+          {(
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -2124,7 +2129,7 @@ export function Todo() {
                   aria-expanded={mentionList.length > 0}
                   aria-controls="quick-mention-list"
                   aria-autocomplete="list"
-                  readOnly={quickBusy}
+                  readOnly={quickBusy || rows === null}
                   aria-busy={quickBusy || undefined}
                   enterKeyHint="done"
                   aria-label="Nouvelle tâche (ajout rapide)"

@@ -7,8 +7,8 @@ import { fmtCompact } from "@/lib/timeSeries";
 import { printHtml } from "@/lib/printPdf";
 import { docTitle, esc, pdfFileTitle, pdfKpis, pdfMeta, pdfSection, pdfShell, pdfTicks } from "@/lib/pdfDoc";
 import { buildMonthlyReport, currentMonth, shiftMonth, type MonthlyReport as Report, type ReportData } from "@/lib/monthlyReport";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { useLang, useT, type Lang, type Vars } from "@/lib/i18n";
+import { LoadingRows } from "@/components/ui/loading";
 
 /**
  * Rapport mensuel d'un créateur (espace créateur + fiche créateur côté agence) :
@@ -159,7 +159,7 @@ export function MonthlyReport({ name, agencyView = false }: { name: string; agen
           </button>
         </div>
       ) : !r || !e ? (
-        <AnimatedBadge status="loading" size="sm">{t("Chargement du rapport…")}</AnimatedBadge>
+        <LoadingRows label={t("Chargement du rapport")} />
       ) : r.empty ? (
         <div className="rounded-xl border border-dashed border-border bg-panel/40 px-4 py-8 text-center text-[13px] text-muted-foreground">
           {t("Rien d'enregistré pour {month}.", { month: r.label })}

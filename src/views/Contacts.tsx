@@ -76,6 +76,7 @@ import {
   type Favori, type FavoriDuContact, type FavoriType,
 } from "../../supabase/functions/_shared/contactFavoris.ts";
 import { Star } from "@/components/icons";
+import { LoadingRows } from "@/components/ui/loading";
 
 type Row = {
   id: string;
@@ -822,11 +823,7 @@ export function Contacts() {
 
   if (rows === null) {
     return (
-      <div className="rounded-xl bg-card px-4 py-3">
-        <AnimatedBadge status="loading" size="sm">
-          Chargement…
-        </AnimatedBadge>
-      </div>
+      <LoadingRows label="Chargement" />
     );
   }
 

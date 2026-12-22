@@ -22,6 +22,7 @@ import { AgencyTab } from "@/views/MediakitAgence";
 import { useNavSub, useSetNavSub } from "@/lib/navSub";
 import { FolderTabs, type FolderTabItem } from "@/components/ui/folder-tabs";
 import { Overlay } from "@/components/mobile/ios-sheet";
+import { LoadingRows } from "@/components/ui/loading";
 
 /**
  * Media kit = bibliothèque de fichiers. L'agence dépose les media kits qu'elle a
@@ -414,7 +415,7 @@ function MediakitFiles() {
           Impossible de charger les media kits. Vérifie ta connexion puis recharge la page.
         </div>
       ) : archives === null ? (
-        <div className="rounded-[24px] bg-surface px-5 py-6 text-[13px] text-muted-foreground">Chargement…</div>
+        <LoadingRows label="Chargement" />
       ) : shown.length === 0 ? (
         <div className="rounded-[24px] bg-surface p-10 text-center">
           <ImageIcon className="mx-auto h-8 w-8 text-faint" />

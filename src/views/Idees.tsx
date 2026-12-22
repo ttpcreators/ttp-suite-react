@@ -2,7 +2,6 @@ import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { supabase } from "@/lib/supabase";
 import { titleCase } from "@/lib/utils";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { SubtaskChecklist, type Subtask } from "@/components/ui/subtask-checklist";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
@@ -33,6 +32,7 @@ import { CreatorPickerField } from "@/components/ui/creator-picker";
 import { fmtDay, todayISO } from "@/lib/dates";
 import { dateIdeeAuPlanning } from "@/lib/ideesPlanningDb";
 import { ORIGINE_LABEL, etatEcheance, lireOrigine } from "../../supabase/functions/_shared/idees.ts";
+import { LoadingBar, LoadingRows } from "@/components/ui/loading";
 
 type Row = {
   id: string;
@@ -308,7 +308,7 @@ export function Idees() {
       <PageHeaderRow>
         <div className="text-sm text-muted-foreground">
           {rows === null
-            ? "Chargement…"
+            ? <LoadingBar className="inline-block h-3 w-24 align-middle" />
             : `${rows.length} idée${rows.length > 1 ? "s" : ""}`}
         </div>
         <AddButton label="Idée" onClick={() => setFormOpen(true)} />
@@ -386,9 +386,7 @@ export function Idees() {
       </InlineForm>
 
       {rows === null ? (
-        <div className="rounded-[24px] bg-card px-4 py-3">
-          <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
-        </div>
+        <LoadingRows label="Chargement" />
       ) : filtered !== null && filtered.length === 0 ? (
         <div className="rounded-[24px] bg-card px-4 py-6 text-sm text-muted-foreground">
           {error

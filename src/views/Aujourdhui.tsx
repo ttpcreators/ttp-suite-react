@@ -81,7 +81,6 @@ import { IconTile } from "@/components/ui/icon-tile";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Kbd } from "@/components/ui/kbd";
 import { AddButton } from "@/components/ui/form";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { toast } from "@/components/ui/toast";
 import { formatEuro } from "@/lib/money";
@@ -90,6 +89,7 @@ import { cheminPaiement, marquesDuJour, phraseDuJour, type MarqueDevis, type Pal
 import { useMarquesDuJour } from "@/lib/useMarquesDuJour";
 import { useSetNavSub } from "@/lib/navSub";
 import { haptic } from "@/lib/haptics";
+import { LoadingFigures, LoadingPhrase, LoadingRows } from "@/components/ui/loading";
 
 /**
  * « Aujourd'hui » : la journée de l'agence en une phrase, puis une liste d'actions triées par
@@ -1220,7 +1220,15 @@ export function Aujourdhui() {
         {loadError ? (
           <div className="rounded-[24px] bg-surface p-6 text-sm text-muted-foreground">Impossible de charger ta journée.</div>
         ) : (
-          <AnimatedBadge status="loading" size="sm">Chargement de ta journée…</AnimatedBadge>
+          // La forme de la journée : la phrase (deux lignes), les chiffres, puis la liste et l'agenda.
+          <div role="status" aria-label="Chargement de ta journée" className="flex flex-col gap-5">
+            <LoadingPhrase lines={3} desk={2} />
+            <LoadingFigures />
+            <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
+              <LoadingRows rows={4} />
+              <LoadingRows rows={3} className="max-lg:hidden" />
+            </div>
+          </div>
         )}
       </div>
     );
