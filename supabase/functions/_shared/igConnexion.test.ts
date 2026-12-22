@@ -273,6 +273,15 @@ describe("ligneConnexionIg : l'état lu dans fiche_createur, sans créer de lien
     expect(ligneConnexionIg({ link: { expires: "2026-12-24T12:00:00Z" } }, now)).toContain("expire dans 3 j");
     expect(ligneConnexionIg({ link, insightsWhy: "insights" }, now)).toContain("Meta refuse les statistiques");
   });
+  it("dit pourquoi le dernier essai a raté et quoi faire, seulement si le compte n'est pas relié", () => {
+    const rate = { at: "2026-12-22T11:23:26Z", ok: false, raison: "sans_compte", message: "pages vues : 0, avec Instagram : 0" };
+    const l = ligneConnexionIg({ link: null }, now, rate);
+    expect(l).toContain("pas connecté, dernier essai raté le 22/12/2026");
+    expect(l).toContain("12:23");
+    expect(l).toContain("aucune page Facebook partagée");
+    expect(ligneConnexionIg({ link, insightsWhy: null }, now, rate)).toBe("Connexion Instagram : connecté");
+    expect(ligneConnexionIg(null, now, { at: rate.at, ok: true })).toBe("Connexion Instagram : pas connecté");
+  });
 });
 
 describe("lienDuCompte : creators.ig.link suit ig_accounts", () => {

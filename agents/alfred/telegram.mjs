@@ -235,6 +235,7 @@ export function aerer(texte) {
 export const STYLE_REPERES = "tous";
 export const REPERES = [
   [/^(VIGILANCE|URGENT)\b/i, "🔴"],
+  [/^Tes [1-3] priorités?/i, "🎯"],
   [/^À toi\b/i, "👉"],
   [/^(ARGENT|Les 5 qui rapportent)/i, "💰"],
   [/^Ce qui avance\b/i, "📈"],

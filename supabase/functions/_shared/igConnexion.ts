@@ -223,6 +223,11 @@ export function etatConnexion(
   return { etat: "jamais", joursRestants: null };
 }
 
+const jourParis = (iso: string): string => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "?" : d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+};
+
 export type CompteRelie = { username: string | null; connected_at: string | null; expires_at: string | null };
 
 /**
@@ -239,13 +244,18 @@ export function lienDuCompte(prev: unknown, compte: CompteRelie | null): Record<
 /**
  * L'état de la connexion en une ligne, pour fiche_createur : lu sans créer de lien. Un compte relié dont Meta
  * refuse les statistiques (« (#10) » : jeton d'avant l'accès avancé du 20/12/2026) est à reconnecter aussi.
+ * `dernier` : le dernier essai noté (ig_connexions) ; raté, la ligne dit pourquoi et quoi faire.
  */
-export function ligneConnexionIg(ig: Record<string, unknown> | null | undefined, now = Date.now()): string {
+export function ligneConnexionIg(ig: Record<string, unknown> | null | undefined, now = Date.now(), dernier: EssaiIg | null = null): string {
   const link = (ig?.link && typeof ig.link === "object" ? ig.link : null) as { expires?: string | null } | null;
   const { etat, joursRestants } = etatConnexion({ link, jetonInvalide: ig?.insightsWhy === "jeton" }, now);
   if (etat === "expire") return "Connexion Instagram : expirée, à reconnecter avec un lien neuf";
   if (etat === "bientot_expire") return `Connexion Instagram : expire dans ${joursRestants} j, à reconnecter avec un lien neuf`;
-  if (etat !== "connecte") return "Connexion Instagram : pas connecté";
+  if (etat !== "connecte") {
+    if (!dernier || dernier.ok) return "Connexion Instagram : pas connecté";
+    const raison = lireRaison(dernier.raison);
+    return `Connexion Instagram : pas connecté, dernier essai raté le ${jourParis(dernier.at)} : ${RAISON_AGENCE[raison]}. À faire : ${actionAgence(raison, null, dernier.message)}`;
+  }
   if (ig?.insightsWhy) return "Connexion Instagram : reliée, mais Meta refuse les statistiques, à reconnecter avec un lien neuf";
   return "Connexion Instagram : connecté";
 }

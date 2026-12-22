@@ -16,7 +16,7 @@
 // avant de partir (verrou.ts, appelé par callTool).
 // ============================================================================
 
-import { ligneConnexionIg } from "../_shared/igConnexion.ts";
+import { ligneConnexionIg, type EssaiIg } from "../_shared/igConnexion.ts";
 import { deepLinkUrl, makePayload, sendTo } from "../_shared/push.ts";
 import { erreurBase, garderPour, ligneQui, pourDuTitre, resoudrePour, type PersonneMcp } from "../_shared/tacheResponsable.ts";
 import { ligneFicheCreateur, lignePage } from "../_shared/lienApp.ts";
@@ -462,6 +462,9 @@ const ficheCreateur: Tool = {
       const h = lastEng.get(pf);
       return h ? `${label} (mesure du ${h.date ?? "?"}) : ${h.followers ?? "?"} abonnés${h.er ? ` · engagement ${pct(h.er)}` : ""}` : "";
     };
+    // Pas relié : le dernier essai de connexion dit ce qui coince (illisible : la ligne reste « pas connecté »).
+    const essaiIg = ig?.link ? null
+      : (await sb.from("ig_connexions").select("at, ok, etape, raison, message").eq("creator_id", c.id).order("at", { ascending: false }).limit(1)).data?.[0] as EssaiIg | undefined;
     const out = [
       `# ${titleCase(name)}`,
       `Niche : ${c.niche ?? "?"} · plateforme : ${c.platform || "?"} · abonnés tous réseaux : ${compact(au.total)}${perPlatformText(au) ? ` (${perPlatformText(au)})` : ""} · engagement : ${c.er ?? "?"} · statut : ${c.status ?? "?"}${c.ville ? ` · ${c.ville}` : ""}`,
@@ -473,7 +476,7 @@ const ficheCreateur: Tool = {
       ig && ig.followers != null
         ? `Instagram (relevé automatique Meta) : ${ig.followers} abonnés${ig.er != null ? ` · engagement ${pct(ig.er)}` : ""}${ig.reach30 ? ` · couverture 28 j ${ig.reach30}` : ""}`
         : [measure("instagram", "Instagram"), ig?.why ? `Relevé automatique Instagram indisponible (${ig.why === "compte_perso" ? "compte personnel : Meta ne donne les chiffres que d'un compte professionnel" : ig.why})` : ""].filter(Boolean).join("\n"),
-      ligneConnexionIg(ig),
+      ligneConnexionIg(ig, Date.now(), essaiIg ?? null),
       tt ? `TikTok (relevé automatique) : ${tt.followers ?? "?"} abonnés${tt.er != null ? ` · engagement ${pct(tt.er)}` : ""}${tt.avgViews ? ` · vues moyennes ${tt.avgViews}` : ""}` : measure("tiktok", "TikTok"),
       yt ? `YouTube (relevé automatique) : ${yt.subscribers ?? "?"} abonnés${yt.avgViews ? ` · vues moyennes ${yt.avgViews}` : ""}` : measure("youtube", "YouTube"),
       ...[...lastEng.keys()].filter((k) => !["instagram", "tiktok", "youtube"].includes(k)).map((k) => measure(k, titleCase(k))),

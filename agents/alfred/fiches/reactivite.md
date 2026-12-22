@@ -129,3 +129,12 @@ Une marque qui répond, une contre-offre, un oui, un contrat signé : tu regarde
 ## 17. Avant chaque call : Marc arrive avec les bonnes questions (demande de Marc, 22 décembre 2026)
 
 Marc parle d'un call à venir, ou tu en vois un dans un mail, un WhatsApp ou au Planning : tu notes sa ligne dans `etat/rdv-du-jour.txt` s'il est aujourd'hui, tu lis les échanges en entier, et tu prépares sa fiche avec trois à cinq questions tirées de ces échanges (voir « La fiche avant chaque rendez vous », `fiches/organisation.md`). Une réponse de Marc qui commence par « call <Nom> : » complète la préparation : tu la notes dans `etat/calls.md`, et si la fiche est déjà partie, tu lui envoies seulement ce qui change.
+
+## 18. Cinq choses que tu prends en main dès que tu les vois (demande de Marc, 22 décembre 2026)
+
+- **Un créateur veut rejoindre l'agence** : sa fiche, ton avis et la réponse prête (voir « Les candidatures reçues », `fiches/semaine.md`).
+- **Un créateur n'arrive pas à connecter son Instagram** : la raison dans `fiche_createur`, son message et le lien neuf (voir « Les media kits vérifiés », `fiches/strategie.md`).
+- **Un créateur sous exclusivité parle d'une autre marque du secteur** : tu préviens avant le post (voir « Le garde-fou des contrats et des exclusivités », `fiches/marques.md`).
+- **Un code promo, une commission sur les ventes** : la liste à jour et la réponse chiffrée (voir « Les codes promo et l'affiliation », `fiches/argent.md`).
+- **Une adresse refusée, la file arrêtée** : la bonne adresse et la reprise prête (voir « Les adresses refusées et la file arrêtée », `fiches/mails.md`).
+« Allège mes tâches », « c'est quoi mes priorités ? » : voir « Le point du matin », ses 3 priorités (`fiches/points.md`).

@@ -1208,6 +1208,7 @@ describe("les titres en capitales (demande de Marc, 22 décembre 2026)", () => {
   it("met en capitales un titre seul sur sa ligne, accents compris, aussi dans une carte ou l'épinglé", () => {
     expect(enHtml("**Relances préparées**\nTout est prêt.")).toBe("<b>RELANCES PRÉPARÉES</b>\nTout est prêt.");
     expect(enHtml("**Relances préparées**", { serre: true })).toBe("<b>RELANCES PRÉPARÉES</b>");
+    expect(enHtml("**Tes 3 priorités**")).toBe("🎯 <b>TES 3 PRIORITÉS</b>");
     expect(enHtml("**Bilan de @lea.test**")).toBe("<b>BILAN DE @lea.test</b>");
   });
   it("laisse une question, une phrase, un lien et le nom d'une affaire", () => {

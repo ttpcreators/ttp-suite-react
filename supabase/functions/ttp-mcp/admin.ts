@@ -919,7 +919,6 @@ const lienConnexionInstagram: AdminTool = {
         ? "Sur son téléphone, le créateur ouvre le lien, se connecte avec Facebook, choisit la page Facebook reliée à son Instagram pro (ou créateur) et accepte tout. Sans page reliée : Instagram › Modifier le profil › Page, ou page Facebook › Paramètres › Comptes liés."
         : "Sur son téléphone, le créateur ouvre le lien, se connecte à Instagram avec son compte pro (ou créateur) et touche « Autoriser ».") +
         " Si ça coince, la page lui dit quoi faire (par exemple : " + MESSAGES_RAISON.pas_pro.texte + ")",
-      "Tant que Meta n'a pas validé l'app (App Review), son compte doit avoir un rôle sur l'app ou être testeur.",
     ].join("\n"));
   },
 };
