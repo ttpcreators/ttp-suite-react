@@ -1,8 +1,9 @@
+import { InstagramGlyph, WhatsAppGlyph } from "@/components/ui/canal-icons";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/fetchAllRows";
-import { Copy, X, Download, Upload, Trash2, Pencil, Mail, Send, ArrowDownLeft, ArrowUpRight, Paperclip, MapPin, MessageCircle, AtSign, Phone, BriefcaseBusiness, Check, Plus, ChevronDown, ChevronRight, NotebookPen, Search, UserPlus, type LucideIcon } from "@/components/icons";
+import { Copy, X, Download, Upload, Trash2, Pencil, Mail, Send, ArrowDownLeft, ArrowUpRight, Paperclip, MapPin, MessageCircle, Phone, BriefcaseBusiness, Check, Plus, ChevronDown, ChevronRight, NotebookPen, Search, UserPlus, type LucideIcon } from "@/components/icons";
 import {
   parseTouches, sortTouches, lastTouch, needsRelance, nextKind, waLink, waHref, touchId, buildTouchesPatch, typeHandle,
   CANAL_LABELS, KIND_LABELS, RELANCE_DAYS, type Touch, type TouchCanal, type TouchKind, type WaMode, type ProspectSettings,
@@ -1252,7 +1253,7 @@ export function Contacts() {
         : null;
   // Menu ⋯ : toutes les actions d'un contact (ligne et fiche).
   const rowActions = (row: Row) => [
-    ...(waLink(firstPhone(row.phone)) ? [{ key: "wa", label: "Ouvrir WhatsApp", icon: MessageCircle, onClick: () => openWhatsApp(row) }] : []),
+    ...(waLink(firstPhone(row.phone)) ? [{ key: "wa", label: "Ouvrir WhatsApp", icon: WhatsAppGlyph, onClick: () => openWhatsApp(row) }] : []),
     ...(telHref(row.phone) ? [{ key: "tel", label: "Appeler", icon: Phone, onClick: () => callRow(row) }] : []),
     ...(row.email
       ? [
@@ -1509,8 +1510,8 @@ export function Contacts() {
     const { title, sub } = contactTitle(row);
     const wa = waLink(firstPhone(row.phone));
     const CANAL_BTNS: { canal: TouchCanal; icon: LucideIcon }[] = [
-      { canal: "whatsapp", icon: MessageCircle },
-      { canal: "instagram", icon: AtSign },
+      { canal: "whatsapp", icon: WhatsAppGlyph },
+      { canal: "instagram", icon: InstagramGlyph },
       { canal: "tel", icon: Phone },
       { canal: "linkedin", icon: BriefcaseBusiness },
     ];

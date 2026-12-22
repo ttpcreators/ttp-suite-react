@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, ExternalLink, Eye, Sparkles } from "@/components/icons";
+import { Check, ExternalLink, Eye, Lightbulb } from "@/components/icons";
 import { StatusPill } from "@/components/ui/status-pill";
 import { HelpTip } from "@/components/ui/help-tip";
 import { PlatformIcon } from "@/components/ui/platform-icon";
@@ -104,7 +104,7 @@ export function CollabCreatorPanel({ collab, onStepReached }: { collab: Collab; 
           {cs !== "aucun" && (
             <div className="rounded-[14px] bg-panel px-3 py-2.5">
               <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <Lightbulb className="h-4 w-4 shrink-0 text-muted-foreground" />
                 <span className="text-[13px] text-muted-foreground">Concept{concept.concept_at ? ` du ${fmtDay(concept.concept_at)}` : ""}</span>
                 <StatusPill tone={cs === "valide" ? "ok" : "wait"} size="xs" className="ml-auto">{cs === "valide" ? "Validé" : "À valider"}</StatusPill>
               </div>

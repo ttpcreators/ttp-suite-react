@@ -1,10 +1,11 @@
+import { InstagramGlyph, WhatsAppGlyph } from "@/components/ui/canal-icons";
 import { useStickyState } from "@/lib/useStickyState";
 import { useIntent } from "@/lib/openIntent";
 import { supabase } from "@/lib/supabase";
 import { Picker } from "@/components/ui/form";
 import { cn, titleCase } from "@/lib/utils";
 import {
-  Send, Mail, MessageCircle, BriefcaseBusiness, AtSign, TriangleAlert, Check, X,
+  Send, Mail, BriefcaseBusiness, TriangleAlert, Check, X,
   ChevronDown, Trash2, Plus, AlarmClock, UserRound, Settings2, ListChecks,
   type LucideIcon,
 } from "@/components/icons";
@@ -96,9 +97,9 @@ const NEW_AGENT: AgentDraft = { nom: "", emoji: "🤖", role: "", moteur: "claud
 
 const ACTION_META: Record<string, { label: string; icon: LucideIcon }> = {
   brouillon_mail: { label: "Brouillon mail", icon: Mail },
-  whatsapp: { label: "WhatsApp", icon: MessageCircle },
+  whatsapp: { label: "WhatsApp", icon: WhatsAppGlyph },
   linkedin: { label: "LinkedIn", icon: BriefcaseBusiness },
-  instagram: { label: "Instagram", icon: AtSign },
+  instagram: { label: "Instagram", icon: InstagramGlyph },
   alerte: { label: "Alerte", icon: TriangleAlert },
   avancer_collab: { label: "Étape de collab", icon: ListChecks },
 };

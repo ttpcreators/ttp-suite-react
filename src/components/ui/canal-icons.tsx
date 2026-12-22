@@ -1,4 +1,5 @@
 import { useId, type SVGProps } from "react";
+import type { LucideIcon } from "lucide-react";
 
 /*
  * Icônes des canaux (Marc, 22/12/2026 : « si il s'agit de WhatsApp je veux l'icône WhatsApp,
@@ -56,3 +57,8 @@ export function GmailIcon(props: SVGProps<SVGSVGElement>) {
     </svg>
   );
 }
+
+/** Les mêmes logos là où l'app attend une icône de la bibliothèque (menus d'actions,
+ *  listes) : même forme que les icônes maison de ttp-icons.tsx. */
+export const WhatsAppGlyph = WhatsAppIcon as unknown as LucideIcon;
+export const InstagramGlyph = InstagramIcon as unknown as LucideIcon;
