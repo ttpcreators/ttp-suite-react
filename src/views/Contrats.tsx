@@ -14,6 +14,8 @@ import { contratsSubFromTab, contratsTabFromSub, type ContratsTab } from "@/lib/
 import { CasesBar, ContractDocument, FoldSection, HistoryPanel, PanelSection, SettingsPanel, SwitchRow, docIconBtn, docPrimaryBtn } from "@/components/contracts/contract-ui";
 import { RepresentationContract, type ContractHist } from "@/views/RepresentationContract";
 import { ContractsHome } from "@/components/contracts/contracts-home";
+import { ApporteurContract } from "@/views/ApporteurContract";
+import type { ApCfg } from "@/lib/apporteurContract";
 import { TYPE_META as REG_TYPE_META, historyOverflow, type ContractRow, type ContractStatus } from "@/lib/contractRegistry";
 import { useNavSub, useSetNavSub } from "@/lib/navSub";
 import { useIsFounder } from "@/lib/useFounder";
@@ -121,6 +123,9 @@ type EditRequest =
   | { kind: "brand"; ctType: CtType; ctName: string | null; brand: string; form?: BrandForm; draftId?: string }
   | { kind: "repr"; entry: ContractHist; draftId?: string };
 
+/** Générateurs de la page : ceux du moteur Marque / Représentation / UGC, plus l'apporteur d'affaires (son propre écran). */
+type GenType = CtType | "apporteur";
+
 /** Brouillon de représentation préparé par Claude → contrat à recharger dans le générateur (rien n'est encore enregistré). */
 function draftAsRepr(d: ContractDraft): ContractHist {
   const config = d.config ?? {};
@@ -138,19 +143,34 @@ function draftAsRepr(d: ContractDraft): ContractHist {
 export function Contrats() {
   const navSub = useNavSub();
   const setNavSub = useSetNavSub();
-  const genType: CtType | null = navSub === "marque" || navSub === "repr" || navSub === "ugc" ? navSub : null;
+  const genType: GenType | null = navSub === "marque" || navSub === "repr" || navSub === "ugc" || navSub === "apporteur" ? navSub : null;
+  const brandGen: CtType | null = genType && genType !== "apporteur" ? genType : null;
   // Fins de contrat (fondateurs seulement, comme l'ancienne page) et Exclusivités : onglets à part.
   const isFounder = useIsFounder() === true;
   const extra = navSub === "exclusivites" || (navSub === "echeances" && isFounder) ? navSub : null;
   // `seq` remonte le générateur (formulaire neuf) ; `req` = contrat chargé par « Modifier ».
   const [edit, setEdit] = useState<{ seq: number; req: EditRequest | null }>({ seq: 0, req: null });
   // Dernier générateur ouvert : proposé en « Reprendre » sur la page d'arrivée.
-  const [lastGen, setLastGen] = useState<CtType | null>(null);
+  const [lastGen, setLastGen] = useState<GenType | null>(null);
+  // Générateurs déjà ouverts : gardés montés (masqués), la saisie en cours n'est jamais perdue.
+  const [seen, setSeen] = useState<{ brand: boolean; apporteur: boolean }>({ brand: false, apporteur: false });
   useEffect(() => {
-    if (genType) setLastGen(genType);
+    if (!genType) return;
+    setLastGen(genType);
+    const k = genType === "apporteur" ? "apporteur" : "brand";
+    setSeen((s) => (s[k] ? s : { ...s, [k]: true }));
   }, [genType]);
+  // Apporteur d'affaires : contrat rechargé par « Modifier » (null = formulaire neuf).
+  const [apEdit, setApEdit] = useState<{ seq: number; config: ApCfg | null }>({ seq: 0, config: null });
 
   const openEdit = (row: ContractRow, raw: Record<string, unknown>) => {
+    if (row.type === "apporteur") {
+      const form = raw.form && typeof raw.form === "object" ? (raw.form as ApCfg) : null;
+      setApEdit((e) => ({ seq: e.seq + 1, config: form }));
+      toast(form ? "Contrat chargé : modifie-le puis enregistre le PDF" : "Les réglages de ce contrat n'étaient pas gardés : vérifie-les");
+      setNavSub("apporteur");
+      return;
+    }
     let req: EditRequest;
     if (row.key === "contractHistory") {
       req = { kind: "repr", entry: raw as unknown as ContractHist };
@@ -172,6 +192,7 @@ export function Contrats() {
     { value: "marque", label: "Marques" },
     { value: "repr", label: TYPE_META.repr.chip },
     { value: "ugc", label: TYPE_META.ugc.chip },
+    { value: "apporteur", label: "Apporteur" },
     ...(isFounder ? [{ value: "echeances" as const, label: "Fins de contrat" }] : []),
     { value: "exclusivites", label: "Exclusivités" },
   ];
@@ -194,7 +215,8 @@ export function Contrats() {
           onCount={setTotal}
           onNew={(t) => {
             // Après un « Modifier », « Nouveau contrat » repart d'un formulaire neuf.
-            setEdit((e) => (e.req ? { seq: e.seq + 1, req: null } : e));
+            if (t === "apporteur") setApEdit((e) => (e.config ? { seq: e.seq + 1, config: null } : e));
+            else setEdit((e) => (e.req ? { seq: e.seq + 1, req: null } : e));
             setNavSub(t);
           }}
           onEdit={openEdit}
@@ -210,9 +232,14 @@ export function Contrats() {
           resume={lastGen ? { label: REG_TYPE_META[lastGen].label, onClick: () => setNavSub(lastGen) } : null}
         />
       </div>
-      {(genType || lastGen) && (
-        <div hidden={!genType}>
+      {(brandGen || seen.brand) && (
+        <div hidden={!brandGen}>
           <ContractGenerator key={edit.seq} initial={edit.req} />
+        </div>
+      )}
+      {(genType === "apporteur" || seen.apporteur) && (
+        <div hidden={genType !== "apporteur"}>
+          <ApporteurContract key={apEdit.seq} initial={apEdit.config} />
         </div>
       )}
     </FolderTabs>
@@ -229,7 +256,8 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
   // Historique des contrats générés (blob app_state).
   const { data: histData } = useAppState<ContractHistoryEntry[]>((s: AppState) => (s["brandContractHistory"] as ContractHistoryEntry[]) ?? []);
   const [localHist, setLocalHist] = useState<ContractHistoryEntry[] | null>(null);
-  const history = localHist ?? histData ?? [];
+  // Les contrats d'apporteur ont leur propre liste (écran Apporteur d'affaires).
+  const history = (localHist ?? histData ?? []).filter((h) => (h.ctType as string) !== "apporteur");
   // Copies locales (après une écriture réussie) : le blob live redevient la source dès qu'il change.
   useEffect(() => {
     setLocalCfg(null);

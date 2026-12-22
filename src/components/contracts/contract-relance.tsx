@@ -20,7 +20,8 @@ import { creatorEmail, loadBrandContacts } from "@/lib/contractRegistryDb";
 
 const field = "w-full rounded-lg border border-border bg-surface px-3 py-2 text-[13px] text-foreground outline-none placeholder:text-faint focus:border-primary";
 
-export function ContractRelanceDialog({ row, onClose }: { row: ContractRow; onClose: () => void }) {
+/** `email` : adresse déjà connue (apporteur d'affaires : celle écrite dans son contrat). */
+export function ContractRelanceDialog({ row, email: knownEmail, onClose }: { row: ContractRow; email?: string; onClose: () => void }) {
   const settings = useMailSettings();
   const [to, setTo] = useState("");
   const [subject, setSubject] = useState(() => relanceDraft(row).subject);
@@ -39,7 +40,13 @@ export function ContractRelanceDialog({ row, onClose }: { row: ContractRow; onCl
     };
     void (async () => {
       try {
-        if (row.type === "repr") {
+        if (row.type === "apporteur") {
+          greet(row.creatorLabel.split(/\s+/)[0]);
+          if (knownEmail?.trim()) {
+            setTo((t) => t || knownEmail.trim());
+            setFound("Contrat de l'apporteur");
+          }
+        } else if (row.type === "repr") {
           const email = row.creator ? await creatorEmail(row.creator) : "";
           if (!alive) return;
           if (row.creatorLabel !== "Externe") greet(row.creatorLabel.split(/\s+/)[0]);
@@ -63,7 +70,7 @@ export function ContractRelanceDialog({ row, onClose }: { row: ContractRow; onCl
     return () => {
       alive = false;
     };
-  }, [row]);
+  }, [row, knownEmail]);
 
   const send = () => {
     const dest = parseEmails(to);
@@ -102,7 +109,7 @@ export function ContractRelanceDialog({ row, onClose }: { row: ContractRow; onCl
           <div>
             <input value={to} onChange={(e) => setTo(e.target.value)} placeholder="À : adresse@exemple.com" className={field} inputMode="email" aria-label="Destinataire" />
             <p className="mt-1 text-[11.5px] text-faint">
-              {looking ? "Recherche du contact…" : found ? `Adresse trouvée : ${found}` : row.type === "repr" ? "Aucun e-mail sur la fiche du créateur : saisis l'adresse." : `Aucun contact avec e-mail pour ${row.brand || "cette marque"} dans Contacts : saisis l'adresse.`}
+              {looking ? "Recherche du contact…" : found ? `Adresse trouvée : ${found}` : row.type === "repr" ? "Aucun e-mail sur la fiche du créateur : saisis l'adresse." : row.type === "apporteur" ? "Aucun e-mail dans le contrat de l'apporteur : saisis l'adresse." : `Aucun contact avec e-mail pour ${row.brand || "cette marque"} dans Contacts : saisis l'adresse.`}
             </p>
           </div>
           <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Objet" className={cn(field, "font-medium")} aria-label="Objet" />

@@ -140,6 +140,7 @@ export function ContractsHome({
   const creatorOpts = useMemo(() => {
     const names: string[] = [];
     for (const r of rows) {
+      if (r.type === "apporteur") continue; // pas un créateur
       const n = r.creator ?? r.creatorLabel;
       if (n && !names.some((x) => x.toLowerCase() === n.toLowerCase())) names.push(n);
     }
@@ -364,7 +365,13 @@ export function ContractsHome({
           </div>
         </Overlay>
       )}
-      {relance && <ContractRelanceDialog row={relance} onClose={() => setRelance(null)} />}
+      {relance && (
+        <ContractRelanceDialog
+          row={relance}
+          email={relance.type === "apporteur" ? String((rawById.get(rowKey(relance))?.form as Record<string, unknown> | undefined)?.apporteurEmail ?? "") : undefined}
+          onClose={() => setRelance(null)}
+        />
+      )}
       {testASigner && (
         <ConfirmDialog
           title="Contrat réglé en « Contrat test »"
@@ -433,7 +440,7 @@ function ContractLine({
         <Cell label="Créé le">
           <span className="text-[13px] font-medium tabular-nums text-foreground">{fmtDate(row.ts)}</span>
         </Cell>
-        <Cell label="Créateur">
+        <Cell label={row.type === "apporteur" ? "Apporteur" : "Créateur"}>
           <span className="block truncate text-[12px] font-semibold uppercase tracking-[0.04em] text-foreground">{row.creatorLabel}</span>
         </Cell>
         <Cell label="Statut">

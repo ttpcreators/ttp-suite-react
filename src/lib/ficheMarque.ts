@@ -134,7 +134,7 @@ export function ficheMarque(o: {
   const actions = new Map(collabs.map((c) => [c.id, o.faits ? actionCollab({ ...c, deliverables: c.deliverables ?? null }, o.faits(c), now) : null]));
   const factures = o.factures ? facturesDeLaMarque(brand, o.factures, collabs) : null;
   const devis = o.devis ? o.devis.filter((d) => sameBrand(d.brand, brand)).sort((a, b) => parDate(a.createdAt, b.createdAt)) : null;
-  const contrats = o.contrats.filter((c) => c.type !== "repr" && sameBrand(c.brand, brand)).sort((a, b) => b.ts - a.ts);
+  const contrats = o.contrats.filter((c) => c.type !== "repr" && c.type !== "apporteur" && sameBrand(c.brand, brand)).sort((a, b) => b.ts - a.ts);
   const mails = [...(o.mails ?? [])].sort((a, b) => b.ts - a.ts);
 
   const dues = (factures ?? []).filter(due);

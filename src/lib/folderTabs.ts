@@ -38,10 +38,10 @@ export function tabFromSub<T extends string>(sub: string | null | undefined, all
 /*
  * Contrats : « Tous » = la page d'arrivée (sous-page nulle), puis un onglet par
  * générateur, mêmes ids que les sous-pages de la sidebar (Marque × Créateur,
- * Représentation, Contrat UGC), puis Fins de contrat et Exclusivités (anciennes pages,
+ * Représentation, Contrat UGC, Apporteur d'affaires), puis Fins de contrat et Exclusivités (anciennes pages,
  * mêmes ids : src/lib/pageMerges.ts).
  */
-export const CONTRATS_TABS = ["tous", "marque", "repr", "ugc", "echeances", "exclusivites"] as const;
+export const CONTRATS_TABS = ["tous", "marque", "repr", "ugc", "apporteur", "echeances", "exclusivites"] as const;
 export type ContratsTab = (typeof CONTRATS_TABS)[number];
 
 export const contratsTabFromSub = (sub: string | null | undefined): ContratsTab => tabFromSub(sub, CONTRATS_TABS, "tous");
@@ -236,6 +236,7 @@ export const FOLDER_PAGES: readonly FolderPage[] = [
       { value: "marque", label: "Marque × Créateur", tone: "blue" },
       { value: "repr", label: "Représentation", tone: "green" },
       { value: "ugc", label: "Contrat UGC", tone: "teal" },
+      { value: "apporteur", label: "Apporteur d'affaires", tone: "orange" },
     ],
   },
   {

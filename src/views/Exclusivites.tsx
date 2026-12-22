@@ -90,7 +90,7 @@ export function Exclusivites() {
   const fromContracts = useMemo(() => {
     const tracked = new Set(list.map((e) => e.contractRef).filter(Boolean));
     return (contracts ?? [])
-      .filter((c) => c.ctType !== "repr" && c.ref && !tracked.has(c.ref) && c.status !== "changes")
+      .filter((c) => c.ctType !== "repr" && c.ctType !== "apporteur" && c.ref && !tracked.has(c.ref) && c.status !== "changes")
       .map((c) => ({ c, d: fromAppContract(c, durationToMonths(c.form?.duration ?? "")) }))
       .filter((x): x is { c: AppContract; d: NonNullable<typeof x.d> } => !!x.d && excluState(x.d, today) !== "terminee");
   }, [contracts, list, today]);

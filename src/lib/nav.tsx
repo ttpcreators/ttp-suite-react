@@ -171,6 +171,7 @@ export const NAV: NavFamily[] = [
           { id: "marque", label: "Marque × Créateur" },
           { id: "repr", label: "Représentation" },
           { id: "ugc", label: "Contrat UGC" },
+          { id: "apporteur", label: "Apporteur d'affaires" },
           { id: "echeances", label: "Fins de contrat", icon: TtpDeadline, pinnable: true },
           { id: "exclusivites", label: "Exclusivités", icon: TtpExclu, pinnable: true },
         ],
