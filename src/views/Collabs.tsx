@@ -6,7 +6,7 @@ import { fetchAllRows } from "@/lib/fetchAllRows";
 import { Spin } from "@/components/ui/loader";
 import { useSearch, matchQuery } from "@/lib/search";
 import { cn, titleCase } from "@/lib/utils";
-import { Pencil, Trash2, X, UserRound, XCircle, Archive, CircleDot, Check, ListChecks, ChevronDown, ChevronLeft, RotateCcw, LayoutGrid, List as ListIcon, PanelsTopLeft, RefreshCw, Heart, MessageCircle, ExternalLink } from "@/components/icons";
+import { Pencil, Trash2, X, UserRound, XCircle, Archive, CircleDot, Check, ListChecks, ChevronDown, ChevronLeft, RotateCcw, LayoutGrid, List as ListIcon, PanelsTopLeft, RefreshCw, Heart, MessageCircle, ExternalLink, Columns3 } from "@/components/icons";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { FilterPanel, type FilterGroup } from "@/components/ui/filter-panel";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
@@ -15,7 +15,7 @@ import { brandDomainFrom, brandInitials, siteDomain } from "@/lib/mailAvatar";
 import { getAppState, mergeAppStateKey, useAppState, type AppState } from "@/lib/appState";
 import { ListeAccueil, PhraseAccueil } from "@/components/creator-accueil";
 import { CarteAction, EtapesCollab, FenetreBrief, FenetreConcept, FenetreRelance, LigneCollabAction } from "@/components/collab-action";
-import { actionCollab, CHEZ_LABEL, contenusDeLaCollab, factureDeLaCollab, mailContenu, phraseCollabs, rangerCollabs, type ActionCollab, type RelanceMotif } from "@/lib/collabAction";
+import { actionCollab, CHEZ_LABEL, contenusDeLaCollab, depuis, factureDeLaCollab, mailContenu, phraseCollabs, rangerCollabs, type ActionCollab, type RelanceMotif } from "@/lib/collabAction";
 import { cocherTacheEtape, liensDuContenu, useFaitsCollabs, type BriefCollab, type FactureCollab } from "@/lib/collabActionDb";
 import { briefForCollab } from "@/lib/briefConcept";
 import { reachConceptStep, validateConcept } from "@/lib/briefConceptDb";
@@ -41,9 +41,10 @@ import { useCreators } from "@/lib/useCreators";
 import { useLiveKey } from "@/lib/useLive";
 import { fmtDayAny } from "@/lib/dates";
 import { getCache, setCache } from "@/lib/viewCache";
-import { STEPS, STEP_COUNT, PHASES, PAYOUT_STEP, stepDef, phaseOf, isDone, isInProgress, payoutNotedSince, type PhaseKey } from "@/lib/collabs";
+import { STEPS, STEP_COUNT, PHASES, PAYOUT_STEP, ETAPES_REFONTE, etapeRefonte, stepDef, phaseOf, isDone, isInProgress, payoutNotedSince, type EtapeRefonte, type PhaseKey } from "@/lib/collabs";
+import { ETAPE_BG } from "@/components/accueil-blocs";
+import { useNavActionSlot } from "@/lib/navAction";
 import { PageHeaderRow } from "@/components/ui/page-header";
-import { FolderTabs, type FolderTabItem } from "@/components/ui/folder-tabs";
 import { COLLAB_TABS, normalizeCollabTab, type CollabTab } from "@/lib/collabTabs";
 import { Gifting } from "@/views/Gifting";
 import { Prospection } from "@/views/Prospection";
@@ -78,7 +79,7 @@ import { autoTaskFor, cachetAmount, cachetCurrency, stepTaskTexts } from "@/lib/
 import { dealKind } from "@/lib/dealKind";
 import { DealBadge } from "@/components/ui/deal-badge";
 import { putInvoicePrefill } from "@/lib/invoicePrefill";
-import { useIsWide } from "@/lib/iosUi";
+import { useIsPhone, useIsWide } from "@/lib/iosUi";
 import { haptic } from "@/lib/haptics";
 
 /** Chargée au premier mail : la page reste légère. */
@@ -187,9 +188,10 @@ export function Collabs() {
   const [statusFilter, setStatusFilter] = useStickyState<string>("collabs:statut", ["__all__", ...STATUS_OPTS.map((o) => o.value)], "active");
   const [creatorFilter, setCreatorFilter] = useState<string>("");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  // Affichage : détail (liste par phase + fiche à droite, par défaut), cartes ou liste.
-  // Retenu sur l'appareil.
-  const [layout, changeLayout] = useStickyState("collabs:vue", ["detail", "cards", "list"] as const, "detail");
+  // Affichage : par étape (tableau en 5 colonnes sur ordinateur, liste par étape sur
+  // téléphone, par défaut depuis la refonte du 21/12/2026), détail (liste + fiche à droite),
+  // cartes ou liste. Retenu sur l'appareil (nouvelle clé : chacun retrouve une première fois « Par étape »).
+  const [layout, setLayout] = useStickyState("collabs:vue-refonte", ["board", "detail", "cards", "list"] as const, "board");
   // Classeur : Payées (les collabs) · Gifting · Négociations (src/lib/collabTabs.ts).
   const [onglet, setOnglet] = useStickyState<CollabTab>("collabs:onglet", COLLAB_TABS, "payees");
   useIntent("collabs:tab", (t) => setOnglet(normalizeCollabTab(t)));
@@ -204,6 +206,16 @@ export function Collabs() {
   });
   const [phoneDetail, setPhoneDetail] = useState(false);
   const wide = useIsWide();
+  const phone = useIsPhone();
+  // Téléphone : le « + » monte dans la barre de titre (comme sur l'Accueil).
+  const navSlot = useNavActionSlot();
+  // Le mois en cours, sous le titre (« 12 collabs actives · décembre »).
+  const [mois] = useState(() => new Date().toLocaleDateString("fr-FR", { month: "long" }));
+  // Changer d'affichage referme la fiche ouverte (sinon « Par étape » s'ouvrirait sur elle).
+  const changeLayout = (v: typeof layout) => {
+    setPhoneDetail(false);
+    setLayout(v);
+  };
   const pick = (id: string) => {
     setSelId(id);
     setPhoneDetail(true);
@@ -220,7 +232,8 @@ export function Collabs() {
   useIntent("collab:open", (id) => {
     if (!id) return;
     setOnglet("payees");
-    changeLayout("detail");
+    // « Par étape » garde son affichage : la fiche s'ouvre à la place du tableau.
+    if (layout !== "board") changeLayout("detail");
     if (statusFilter !== "__all__" && statusFilter !== "active") setStatusFilter("active");
     setPhaseFilter("__all__");
     setCreatorFilter("");
@@ -1191,6 +1204,175 @@ export function Collabs() {
     );
   };
 
+  // ── affichage « Par étape » (refonte du 21/12/2026) : les 5 grandes étapes, dans l'ordre
+  // du travail de l'agence. Ordinateur : un tableau en colonnes ; téléphone : une liste par
+  // étape. Une carte ouvre la fiche, où l'on règle l'étape précise (les 11 étapes).
+  /** Tuile de la marque : son logo s'il est trouvé, sinon ses initiales sur fond encre. */
+  const brandTile = (row: Row, className: string, fallbackClassName: string) => {
+    const key = row.brand.trim().toLowerCase();
+    const email = brandContacts.find((c) => (c.brand ?? "").trim().toLowerCase() === key && c.email)?.email ?? null;
+    return (
+      <MailAvatar
+        name={row.brand}
+        email={email}
+        brand={row.brand}
+        brandDomain={siteOf(row.brand) || brandDomainFrom(brandContacts, row.brand)}
+        className={cn("shrink-0", className)}
+        fallback={brandInitials(row.brand)}
+        fallbackClassName={cn("bg-foreground font-medium text-background", fallbackClassName)}
+      />
+    );
+  };
+  /** Piste des 5 grandes étapes, colorée jusqu'à l'étape de la collab. */
+  const trackFor = (row: Row) => {
+    const e = etapeRefonte(row.step);
+    const at = ETAPES_REFONTE.findIndex((x) => x.key === e);
+    const lbl = `Étape ${row.step} sur ${STEP_COUNT} : ${stepDef(row.step).label}`;
+    return (
+      <span role="img" aria-label={lbl} title={lbl} className="flex min-w-0 flex-1 gap-0.5">
+        {ETAPES_REFONTE.map((x, i) => (
+          <span key={x.key} className={cn("h-[3px] flex-1 rounded-[2px]", i <= at ? ETAPE_BG[e] : "bg-input")} />
+        ))}
+      </span>
+    );
+  };
+  /** Pastille douce de l'étape précise (téléphone). */
+  const ETAPE_DOUX: Record<EtapeRefonte, string> = {
+    contrat: "bg-stage-contrat/15",
+    brief: "bg-stage-brief/15",
+    contenu: "bg-stage-contenu/15",
+    publication: "bg-stage-publication/20",
+    facture: "bg-stage-facture/10",
+  };
+  const renderBoard = (list: Row[]): ReactElement => {
+    // Ce que dit chaque collab (mêmes textes que la liste du détail) et si elle est en retard.
+    const infos = new Map<string, { texte: string; court: string; retard: boolean }>();
+    for (const g of rangerCollabs(list, actionDe, (r) => daysSince(reachedAt(r))))
+      for (const l of g.lignes) infos.set(l.row.id, { texte: l.texte, court: l.action.ligne ?? depuis(l.jours), retard: l.retard });
+    const infoOf = (r: Row) => {
+      const hit = infos.get(r.id);
+      if (hit) return hit;
+      const t = isInProgress(r.status, r.step) ? stepDef(r.step).short : statusMetaFor(r).label;
+      return { texte: t, court: isInProgress(r.status, r.step) ? "" : t, retard: false };
+    };
+    const colonnes = ETAPES_REFONTE.map((e) => ({
+      ...e,
+      // Les retards d'abord, puis l'ordre de la liste.
+      rows: list.filter((r) => etapeRefonte(r.step) === e.key).sort((a, b) => Number(infoOf(b).retard) - Number(infoOf(a).retard)),
+    }));
+    const quoi = (r: Row) => [r.title, r.deliverables].filter(Boolean).join(", ");
+    const carre = (e: EtapeRefonte) => <span className={cn("h-2 w-2 shrink-0 rounded-[2px]", ETAPE_BG[e])} aria-hidden />;
+
+    if (phone) {
+      const pleines = colonnes.filter((c) => c.rows.length > 0);
+      return (
+        <div className="flex flex-col gap-3">
+          <section aria-label="Collabs par étape" className="flex flex-col gap-2.5 rounded-[16px] border border-border bg-surface p-4 shadow-card">
+            <span className="flex h-2.5 gap-0.5 overflow-hidden rounded-[3px]" aria-hidden>
+              {pleines.map((c) => (
+                <span key={c.key} className={ETAPE_BG[c.key]} style={{ flex: c.rows.length }} />
+              ))}
+            </span>
+            <span className="flex flex-wrap gap-x-3.5 gap-y-1.5">
+              {colonnes.map((c) => (
+                <span key={c.key} className="flex items-center gap-1.5 text-[13px] text-foreground/80">
+                  {carre(c.key)}
+                  {c.label} <span className="tabular-nums">{c.rows.length}</span>
+                </span>
+              ))}
+            </span>
+          </section>
+          {pleines.map((c) => (
+            <section key={c.key} aria-label={c.label} className="overflow-hidden rounded-[16px] border border-border bg-surface shadow-card">
+              <div className="flex items-center gap-2 px-4 pb-2.5 pt-3.5">
+                {carre(c.key)}
+                <h2 className="flex-1 text-[17px] font-medium leading-tight text-foreground">{c.label}</h2>
+                <span className="text-[14px] tabular-nums text-muted-foreground">{c.rows.length}</span>
+              </div>
+              {c.rows.map((r) => {
+                const info = infoOf(r);
+                return (
+                  <SwipeRow key={r.id} actions={[{ key: "archive", label: "Archiver", icon: Archive, tone: "gray", onClick: () => void setStatus(r, "archivee") }, { key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void del(r) }]}>
+                    <button type="button" onClick={() => pick(r.id)} className="flex min-h-16 w-full items-center gap-3 border-t border-border bg-surface px-4 py-3 text-left">
+                      {brandTile(r, "h-9 w-9 rounded-[9px]", "text-[12px]")}
+                      <span className="flex min-w-0 flex-1 flex-col gap-1">
+                        <span className="flex min-w-0 items-baseline justify-between gap-2">
+                          <span className="min-w-0 truncate text-[15px] text-foreground">{r.brand}</span>
+                          {info.court && <span className={cn("max-w-[55%] shrink-0 truncate text-[13px]", info.retard ? "text-late" : "text-muted-foreground")}>{info.court}</span>}
+                        </span>
+                        {(r.creator || quoi(r)) && (
+                          <span className="truncate text-[13px] text-muted-foreground">{[r.creator ? firstName(r.creator) : "", quoi(r)].filter(Boolean).join(" · ")}</span>
+                        )}
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span className={cn("inline-flex h-[22px] shrink-0 items-center rounded-[6px] px-2 text-[12px] text-foreground", ETAPE_DOUX[c.key])}>{stepDef(r.step).short}</span>
+                          {trackFor(r)}
+                        </span>
+                      </span>
+                    </button>
+                  </SwipeRow>
+                );
+              })}
+            </section>
+          ))}
+        </div>
+      );
+    }
+
+    return (
+      <div className="-mx-1 overflow-x-auto px-1 pb-1">
+        <div className="grid grid-cols-[repeat(5,minmax(200px,1fr))] items-start gap-3">
+          {colonnes.map((c) => (
+            <section key={c.key} aria-label={c.label} className="flex min-w-0 flex-col gap-2 rounded-[14px] bg-border p-2">
+              <div className="flex items-center gap-2 px-1.5 pb-0.5 pt-1.5">
+                {carre(c.key)}
+                <h2 className="flex-1 text-[14px] font-medium text-foreground">{c.label}</h2>
+                <span className="text-[13px] tabular-nums text-muted-foreground">{c.rows.length}</span>
+              </div>
+              {c.rows.map((r) => {
+                const info = infoOf(r);
+                const q = quoi(r);
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => pick(r.id)}
+                    className="flex w-full min-w-0 flex-col gap-2.5 rounded-[10px] border border-input bg-surface p-3 text-left transition-colors hover:border-muted-foreground/40"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      {brandTile(r, "h-6 w-6 rounded-[6px]", "text-[10px]")}
+                      <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-foreground">{r.brand}</span>
+                    </span>
+                    {q && <span className="line-clamp-2 text-[13px] leading-[1.4] text-foreground/80">{q}</span>}
+                    {/* Ligne à part : sur une colonne de 200 px, le statut à côté du créateur coupait les deux. */}
+                    <span className={cn("line-clamp-2 text-[12px] leading-[1.35]", info.retard ? "text-late" : "text-muted-foreground")}>{info.texte}</span>
+                    <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
+                      {r.creator ? (
+                        <>
+                          <CreatorAvatar name={r.creator} photoUrl={photoOf(r.creator)} className="h-5 w-5 shrink-0 rounded-full text-[10px]" />
+                          <span className="min-w-0 truncate">{firstName(r.creator)}</span>
+                        </>
+                      ) : (
+                        <span className="min-w-0 truncate">Aucun créateur</span>
+                      )}
+                      <DealBadge kind={dealKind(r.cachet)} className="ml-auto shrink-0 font-medium" />
+                    </span>
+                    <span className="flex">{trackFor(r)}</span>
+                  </button>
+                );
+              })}
+              {/* Une collab naît à l'étape Signature : « Ajouter » n'est que dans Contrat. */}
+              {c.key === "contrat" && (
+                <button type="button" onClick={() => setFormOpen(true)} className="h-8 rounded-[8px] px-2 text-left text-[13px] text-muted-foreground transition-colors hover:bg-surface/70 hover:text-foreground">
+                  + Ajouter
+                </button>
+              )}
+            </section>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
   const renderDetail = (row: Row): ReactElement => {
     if (editId === row.id) return renderCard(row);
     const statusMeta = statusMetaFor(row);
@@ -1293,6 +1475,8 @@ export function Collabs() {
   };
 
   // ── contenu ──
+  // « Par étape » : la collab ouverte (fiche seule à l'écran, retour au tableau).
+  const boardSel = layout === "board" ? filtered.find((r) => r.id === selId) : undefined;
   let content: ReactElement;
   if (rows === null) {
     content = (
@@ -1315,7 +1499,18 @@ export function Collabs() {
   } else {
     // Rien d'ouvert : la première de la liste (la plus pressée), pas la première enregistrée.
     const selected = filtered.find((r) => r.id === selId) ?? rangerCollabs(filtered, actionDe, (r) => daysSince(reachedAt(r)))[0]?.lignes[0]?.row ?? filtered[0];
-    content = layout === "detail" ? (
+    content = layout === "board" ? (
+      boardSel && phoneDetail ? (
+        <div className="min-w-0">
+          <button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex min-h-11 items-center gap-1 text-[14px] font-medium text-primary md:min-h-0">
+            <ChevronLeft className="h-4 w-4" /> Collabs
+          </button>
+          {renderDetail(boardSel)}
+        </div>
+      ) : (
+        renderBoard(filtered)
+      )
+    ) : layout === "detail" ? (
       <div className="grid items-start gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
         <div className={cn(phoneDetail && "max-lg:hidden")}>{renderMaster(filtered, selected)}</div>
         {selected && (
@@ -1335,26 +1530,47 @@ export function Collabs() {
   }
 
   // Téléphone et tablette : une fiche ouverte est seule à l'écran, sans la phrase ni les filtres.
-  const ficheSeule = layout === "detail" && phoneDetail && filtered.length > 0 ? "max-lg:hidden" : undefined;
-
-  const folderItems: FolderTabItem[] = [
-    { value: "payees", label: "Payées" },
-    { value: "gifting", label: "Gifting" },
-    { value: "negociations", label: "Négociations" },
-  ];
+  // « Par étape » : la fiche ouverte est seule, sur tous les écrans.
+  const ficheSeule = layout === "detail" && phoneDetail && filtered.length > 0 ? "max-lg:hidden" : layout === "board" && phoneDetail && boardSel ? "hidden" : undefined;
+  const actives = (rows ?? []).filter((r) => isInProgress(r.status, r.step)).length;
 
   return (
     <div>
       {/* En-tête : celui de l'onglet ouvert (Gifting et Négociations ont le leur). */}
       {onglet === "payees" && (
         <PageHeaderRow>
-          <div className="text-sm text-muted-foreground">
-            {rows === null ? "Chargement…" : `${rows.length} collab${rows.length > 1 ? "s" : ""}`}
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="text-[13px] text-muted-foreground">
+              {rows === null ? "Chargement…" : `${actives} collab${actives > 1 ? "s" : ""} active${actives > 1 ? "s" : ""} · ${mois}`}
+            </span>
+            {navSlot ? (
+              <AddButton label="Collab" onClick={() => setFormOpen(true)} />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setFormOpen(true)}
+                className="flex h-10 shrink-0 items-center rounded-[10px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
+              >
+                Nouvelle collab
+              </button>
+            )}
           </div>
-          <AddButton label="Collab" onClick={() => setFormOpen(true)} />
         </PageHeaderRow>
       )}
-      <FolderTabs label="Collabs, gifting et négociations" orderKey="collabs" items={folderItems} value={onglet} onValueChange={(v) => setOnglet(normalizeCollabTab(v))}>
+      {/* Payées · Gifting · Négociations, en filtre segmenté (refonte du 21/12/2026). */}
+      <div className={cn("mb-5", ficheSeule)}>
+        <Tabs
+          label="Collabs, gifting et négociations"
+          value={onglet}
+          onValueChange={(v) => setOnglet(normalizeCollabTab(v))}
+          fullWidth={phone}
+          items={[
+            { value: "payees", label: "Payées" },
+            { value: "gifting", label: "Gifting" },
+            { value: "negociations", label: "Négociations" },
+          ]}
+        />
+      </div>
       {onglet === "gifting" ? (
         <Gifting embedded />
       ) : onglet === "negociations" ? (
@@ -1409,8 +1625,9 @@ export function Collabs() {
                 size="sm"
                 label="Affichage des collabs"
                 value={layout}
-                onValueChange={(v) => changeLayout(v as "detail" | "cards" | "list")}
+                onValueChange={(v) => changeLayout(v as typeof layout)}
                 items={[
+                  { value: "board", label: "Par étape", icon: <Columns3 className="h-3.5 w-3.5" />, hideLabel: "mobile" },
                   { value: "detail", label: "Détail", icon: <PanelsTopLeft className="h-3.5 w-3.5" />, hideLabel: "mobile" },
                   { value: "cards", label: "Cartes", icon: <LayoutGrid className="h-3.5 w-3.5" />, hideLabel: "mobile" },
                   { value: "list", label: "Liste", icon: <ListIcon className="h-3.5 w-3.5" />, hideLabel: "mobile" },
@@ -1444,7 +1661,6 @@ export function Collabs() {
       {content}
       </>
       )}
-      </FolderTabs>
       {fenetre && (() => {
         const row = (rows ?? []).find((r) => r.id === fenetre.id);
         if (!row) return null;
