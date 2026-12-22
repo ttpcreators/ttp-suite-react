@@ -445,7 +445,7 @@ export function Briefs() {
   const renderCard = (row: Row, bare = false): ReactElement => {
     if (editId === row.id) {
       return (
-        <div key={row.id} className="flex flex-col rounded-[22px] bg-card p-4">
+        <div key={row.id} className="flex flex-col rounded-[24px] bg-card p-4">
           <div className="mb-3 flex items-center justify-between">
             <div className="text-sm font-semibold">Modifier</div>
             <button type="button" onClick={() => setEditId(null)} className="text-faint hover:text-foreground" title="Annuler">
@@ -501,7 +501,7 @@ export function Briefs() {
         <div
           // Un clic sur le brief efface son repère « nouveau ».
           onClickCapture={() => activity.keys.has(`brief:${row.id}`) && void markActivityRead("brief", row.id)}
-          className={cn("flex flex-col", bare ? "px-4 pb-4 [&>*:first-child]:mt-0" : cn("rounded-[22px] bg-card transition-colors hover:bg-rowhover", done ? "p-3.5" : "p-4"))}
+          className={cn("flex flex-col", bare ? "px-4 pb-4 [&>*:first-child]:mt-0" : cn("rounded-[24px] bg-card transition-colors hover:bg-rowhover", done ? "p-3.5" : "p-4"))}
         >
           {!bare && <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
@@ -589,7 +589,7 @@ export function Briefs() {
     );
     if (bare) return body;
     return (
-      <SwipeRow key={row.id} className="rounded-[22px]" actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void del(row) }]}>
+      <SwipeRow key={row.id} className="rounded-[24px]" actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void del(row) }]}>
         {body}
       </SwipeRow>
     );
@@ -676,7 +676,7 @@ export function Briefs() {
     const sorted = sortByAction(filtered);
     const open = sorted.filter((r) => colKey(r.status) !== "terminé");
     const done = sorted.filter((r) => colKey(r.status) === "terminé");
-    const list = "overflow-hidden rounded-[22px] bg-card";
+    const list = "overflow-hidden rounded-[24px] bg-card";
     content =
       open.length === 0 || done.length === 0 ? (
         <div className={list}>{sorted.map((r) => renderRow(r))}</div>
@@ -713,7 +713,7 @@ export function Briefs() {
         const cnt = (k: string) => rows.filter((r) => colKey(r.status) === k).length;
         const attente = cnt("attente"), valider = cnt("valider"), cours = cnt("cours"), termine = cnt("terminé");
         return (
-          <div className="mb-5 flex flex-wrap items-baseline gap-x-8 gap-y-2 rounded-[22px] bg-surface px-5 py-3.5">
+          <div className="mb-5 flex flex-wrap items-baseline gap-x-8 gap-y-2 rounded-[24px] bg-surface px-5 py-3.5">
             {([["À valider", valider], ["En cours", cours], ["En attente", attente], ["Terminés", termine]] as const).map(([l, n]) => (
               <span key={l} className="flex items-baseline gap-2">
                 <span className="text-[24px] font-extralight leading-none tabular-nums text-foreground">{n}</span>

@@ -1461,7 +1461,7 @@ export default function App() {
           </div>
 
           {/* Main panel */}
-          <div className={cn("shell-panel flex min-w-0 flex-1 flex-col overflow-hidden bg-panel", !iosPhone && "rounded-[14px] md:rounded-none")}>
+          <div className={cn("shell-panel flex min-w-0 flex-1 flex-col overflow-hidden bg-panel", !iosPhone && "rounded-[20px] md:rounded-none")}>
             {!multi ? (
               /* Une seule page : mise en page d'origine (l'en-tête défile avec le contenu). */
               <div

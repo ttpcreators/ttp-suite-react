@@ -38,7 +38,7 @@ export function MetaQuotaBadge({ className, compact }: { className?: string; /**
           className={cn(
             // Refonte (Marc, 22/12 : « améliore le design ») : bouton blanc bordé comme les autres, texte
             // neutre ; seule la jauge prend la couleur (bleu, puis orange à 60 %, rouge à 85 %).
-            "flex h-9 items-center gap-2.5 rounded-[10px] border bg-surface px-3 text-[13px] transition-colors hover:bg-rowhover",
+            "flex h-9 items-center gap-2.5 rounded-[14px] border bg-surface px-3 text-[13px] transition-colors hover:bg-rowhover",
             r.blockedMin ? "border-danger/30 text-dangertext" : "border-input text-muted-foreground",
             className,
           )}

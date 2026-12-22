@@ -23,7 +23,7 @@ import {
 
 function Carte({ titre, aide, droite, children }: { titre: string; aide?: ReactNode; droite?: ReactNode; children?: ReactNode }) {
   return (
-    <section className="rounded-[20px] bg-surface p-5">
+    <section className="rounded-[24px] bg-surface p-5">
       <div className={cn("flex flex-wrap items-center justify-between gap-x-4 gap-y-3", children != null && "mb-4")}>
         <div className="min-w-0">
           <h3 className="text-[15px] font-semibold text-foreground">{titre}</h3>
@@ -38,7 +38,7 @@ function Carte({ titre, aide, droite, children }: { titre: string; aide?: ReactN
 const bouton = "flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors disabled:opacity-50";
 const boutonGris = cn(bouton, "border border-border text-foreground hover:bg-rowhover");
 const boutonPlein = cn(bouton, "bg-primary font-semibold text-primary-foreground hover:opacity-90");
-const champ = "h-10 w-full rounded-[12px] bg-field px-3 text-[14px] text-foreground outline-none placeholder:text-faint focus:ring-2 focus:ring-primary/30";
+const champ = "h-10 w-full rounded-[16px] bg-field px-3 text-[14px] text-foreground outline-none placeholder:text-faint focus:ring-2 focus:ring-primary/30";
 
 async function copier(texte: string, fait: string) {
   try {
@@ -76,9 +76,9 @@ function Invitation({ onFait }: { onFait: () => void }) {
   };
   if (message) {
     return (
-      <div className="flex flex-col gap-2 rounded-[14px] bg-panel p-3">
+      <div className="flex flex-col gap-2 rounded-[20px] bg-panel p-3">
         <p className="text-[13px] font-medium text-foreground">Accès créé. Envoie-lui ce message : le mot de passe ne sera plus affiché.</p>
-        <pre className="whitespace-pre-wrap rounded-[10px] bg-field p-3 font-sans text-[13px] leading-relaxed text-foreground">{message}</pre>
+        <pre className="whitespace-pre-wrap rounded-[14px] bg-field p-3 font-sans text-[13px] leading-relaxed text-foreground">{message}</pre>
         <div className="flex justify-end gap-2">
           <button type="button" className={boutonGris} onClick={() => { setMessage(null); setOuvert(false); setNom(""); setEmail(""); setChoix([]); }}>Fermer</button>
           <button type="button" className={boutonPlein} onClick={() => void copier(message, "Message copié ✓")}><Copy className="h-3.5 w-3.5" /> Copier</button>
@@ -90,7 +90,7 @@ function Invitation({ onFait }: { onFait: () => void }) {
     return <button type="button" className={boutonPlein} onClick={() => setOuvert(true)}><Plus className="h-3.5 w-3.5" /> Inviter</button>;
   }
   return (
-    <form className="grid gap-2 rounded-[14px] bg-panel p-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void inviter(); }}>
+    <form className="grid gap-2 rounded-[20px] bg-panel p-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void inviter(); }}>
       <input aria-label="Nom" value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Prénom et nom" maxLength={80} className={champ} />
       <input aria-label="Adresse mail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Adresse mail" className={champ} />
       <div className="sm:col-span-2">
@@ -140,7 +140,7 @@ function Compte({ c, onFait }: { c: FreelanceCompte; onFait: () => void }) {
     onFait();
   };
   return (
-    <li className={cn("rounded-[12px] bg-panel px-3 py-2.5", busy && "opacity-60")}>
+    <li className={cn("rounded-[16px] bg-panel px-3 py-2.5", busy && "opacity-60")}>
       <div className="flex flex-wrap items-center gap-3">
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
@@ -229,7 +229,7 @@ export function FreelancesReglages() {
             {aValider.map((b) => {
               const texte = texteDe(b);
               return (
-                <li key={b.id} className="rounded-[12px] bg-panel px-3 py-2.5">
+                <li key={b.id} className="rounded-[16px] bg-panel px-3 py-2.5">
                   <button type="button" className="flex w-full items-center gap-3 text-left" onClick={() => setOuvert(ouvert === b.id ? null : b.id)}>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px] font-medium text-foreground">{b.objet || b.corps.split("\n")[0]}</span>
@@ -238,7 +238,7 @@ export function FreelancesReglages() {
                       </span>
                     </span>
                   </button>
-                  {ouvert === b.id && <p className="mt-2 whitespace-pre-line rounded-[10px] bg-field p-3 text-[13px] leading-relaxed text-foreground">{texte}</p>}
+                  {ouvert === b.id && <p className="mt-2 whitespace-pre-line rounded-[14px] bg-field p-3 text-[13px] leading-relaxed text-foreground">{texte}</p>}
                   <div className="mt-2 flex justify-end gap-2">
                     <button type="button" className={boutonGris} onClick={() => void traiter(b.id, false, texte)}>Refuser</button>
                     <button type="button" className={boutonPlein} onClick={() => void traiter(b.id, true, texte)}>Valider</button>
@@ -254,7 +254,7 @@ export function FreelancesReglages() {
         <Carte titre="Validés" aide="Les derniers brouillons validés, à envoyer depuis Mail ou WhatsApp.">
           <ul className="flex flex-col gap-2">
             {valides.map((b) => (
-              <li key={b.id} className="flex items-center gap-3 rounded-[12px] bg-panel px-3 py-2.5">
+              <li key={b.id} className="flex items-center gap-3 rounded-[16px] bg-panel px-3 py-2.5">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px] font-medium text-foreground">{b.objet || b.corps.split("\n")[0]}</span>
                   <span className="block truncate text-[11px] text-muted-foreground">

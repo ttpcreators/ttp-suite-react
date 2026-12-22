@@ -62,7 +62,7 @@ export function StatsBento({ primary, bars, small, accent, className, phoneStrip
     );
   }
   return (
-    <section className={cn("grid grid-cols-2 gap-x-4 gap-y-5 rounded-[22px] bg-surface p-5 sm:p-6 lg:grid-cols-4", className)}>
+    <section className={cn("grid grid-cols-2 gap-x-4 gap-y-5 rounded-[24px] bg-surface p-5 sm:p-6 lg:grid-cols-4", className)}>
       <div className={cell}>
         <span className={label}>{primary.eyebrow}</span>
         <span className={big}>{primary.value}</span>

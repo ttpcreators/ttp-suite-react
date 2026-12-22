@@ -168,12 +168,12 @@ const statusDot = (s: string | null) =>
 
 /* Refonte (toile Design « Fiche créateur », 22 déc. 2026) : cartes blanches bordées, arrondi 14,
    titres 17 px medium, pastilles fines, boutons 10 px. */
-const CARD = "rounded-[14px] border border-border bg-surface p-4 shadow-card md:p-5";
+const CARD = "rounded-[20px] border border-border bg-surface p-4 shadow-card md:p-5";
 const PILL = "inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 text-[12.5px] text-foreground/80";
-const BTN_SECONDAIRE = "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-[8px] border border-input bg-surface px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover";
-const BTN_PRIMAIRE = "inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-[10px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50";
-const BTN_ICONE = "grid h-9 w-9 shrink-0 place-items-center rounded-[8px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground";
-const CHAMP = "h-10 w-full rounded-[10px] border border-input bg-surface px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+const BTN_SECONDAIRE = "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-[12px] border border-input bg-surface px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover";
+const BTN_PRIMAIRE = "inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-[14px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50";
+const BTN_ICONE = "grid h-9 w-9 shrink-0 place-items-center rounded-[12px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground";
+const CHAMP = "h-10 w-full rounded-[14px] border border-input bg-surface px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 const LIBELLE = "mb-1.5 text-[12px] text-muted-foreground";
 /** Ligne de coordonnée : libellé au-dessus, valeur, filet fin dessous (comme « Infos » de la toile). */
 const COPY_ROW = "flex min-h-[52px] items-center justify-between gap-3 border-b border-border py-2";
@@ -182,7 +182,7 @@ const COPY_ROW = "flex min-h-[52px] items-center justify-between gap-3 border-b 
 function ChiffresFiche({ items }: { items: { label: string; valeur: string; note?: string }[] }) {
   const trois = items.length === 3;
   return (
-    <div className={cn("mb-5 grid overflow-hidden rounded-[14px] border border-border bg-surface shadow-card", trois ? "grid-cols-3" : "grid-cols-2 lg:grid-cols-4")}>
+    <div className={cn("mb-5 grid overflow-hidden rounded-[20px] border border-border bg-surface shadow-card", trois ? "grid-cols-3" : "grid-cols-2 lg:grid-cols-4")}>
       {items.map((c, i) => (
         <div
           key={c.label}
@@ -741,7 +741,7 @@ export function CreatorDetail({
                 </div>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-1">
                   {platCards.map((p) => (
-                    <div key={p.key} className="flex items-center gap-3 rounded-[10px] border border-border px-3.5 py-3">
+                    <div key={p.key} className="flex items-center gap-3 rounded-[14px] border border-border px-3.5 py-3">
                       {p.url ? (
                         <a
                           href={p.url}
@@ -822,7 +822,7 @@ export function CreatorDetail({
               key && repHistory && !repHistory.some((h) => (h.creator ?? "").trim().toLowerCase() === key) ? "Aucun contrat de représentation enregistré : fais-le dans Contrats › Représentation." : "",
             ].filter(Boolean);
             return missing.length ? (
-              <div role="alert" className="rounded-[14px] border border-amber/40 bg-amber/10 px-4 py-3 text-[14px] leading-relaxed text-foreground">
+              <div role="alert" className="rounded-[20px] border border-amber/40 bg-amber/10 px-4 py-3 text-[14px] leading-relaxed text-foreground">
                 {missing.map((m) => <div key={m}>{m}</div>)}
               </div>
             ) : null;
@@ -832,14 +832,14 @@ export function CreatorDetail({
               {sectionTitle("Coordonnées")}
               <div className="flex items-center gap-2">
                 {c?.commission && (
-                  <div className="hidden rounded-[8px] bg-field px-2.5 py-1 text-[13px] tabular-nums text-foreground sm:block">
+                  <div className="hidden rounded-[12px] bg-field px-2.5 py-1 text-[13px] tabular-nums text-foreground sm:block">
                     Commission {c.commission}
                   </div>
                 )}
                 {/* (Échéance du contrat : voir la carte « Contrat » juste en dessous.) */}
                 {editing ? (
                   <>
-                    <button type="button" onClick={save} disabled={savingInfo} className={cn(BTN_PRIMAIRE, "h-9 rounded-[8px] px-3 text-[13px]")}>
+                    <button type="button" onClick={save} disabled={savingInfo} className={cn(BTN_PRIMAIRE, "h-9 rounded-[12px] px-3 text-[13px]")}>
                       <Check className="h-3.5 w-3.5" /> Enregistrer
                     </button>
                     <button type="button" onClick={cancel} className={BTN_ICONE} title="Annuler" aria-label="Annuler">
@@ -857,7 +857,7 @@ export function CreatorDetail({
             {editing ? (
               <div className="space-y-4 pt-2">
                 {/* Exclusivité (stockée côté agence) */}
-                <div className="flex min-h-[44px] items-center gap-2.5 rounded-[10px] border border-border bg-field px-3 py-2">
+                <div className="flex min-h-[44px] items-center gap-2.5 rounded-[14px] border border-border bg-field px-3 py-2">
                   <button
                     type="button"
                     role="switch"
@@ -908,14 +908,14 @@ export function CreatorDetail({
                   {copyRow("SIREN", form.siren ?? "")}
                   {copyRow("Naissance", fmtDayAny(form.birth) || "—")}
                 </div>
-                <button type="button" onClick={copyAll} className={cn(BTN_SECONDAIRE, "mt-4 h-10 rounded-[10px] px-4")}>
+                <button type="button" onClick={copyAll} className={cn(BTN_SECONDAIRE, "mt-4 h-10 rounded-[14px] px-4")}>
                   <Copy className="h-3.5 w-3.5" /> Copier toutes les infos
                 </button>
                 {/* Langue de SON espace (créateur anglophone) : l'espace agence reste en français. */}
                 {c && (
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
                     <span className="text-[13px] text-muted-foreground">Langue de son espace</span>
-                    <div className="flex gap-0.5 rounded-[10px] bg-field p-0.5" role="group" aria-label="Langue de son espace">
+                    <div className="flex gap-0.5 rounded-[14px] bg-field p-0.5" role="group" aria-label="Langue de son espace">
                       {(["fr", "en"] as const).map((l) => {
                         const on = (c.lang === "en" ? "en" : "fr") === l;
                         return (
@@ -926,7 +926,7 @@ export function CreatorDetail({
                               setC({ ...c, lang: l });
                               toast(l === "en" ? `L'espace de ${titleCase(name)} est en anglais ✓` : `L'espace de ${titleCase(name)} est en français ✓`);
                             }}
-                            className={cn("h-9 rounded-[8px] px-3 text-[13px] transition-colors", on ? "bg-surface font-medium text-foreground shadow-card" : "text-muted-foreground hover:text-foreground")}>
+                            className={cn("h-9 rounded-[12px] px-3 text-[13px] transition-colors", on ? "bg-surface font-medium text-foreground shadow-card" : "text-muted-foreground hover:text-foreground")}>
                             {l === "fr" ? "Français" : "English"}
                           </button>
                         );
@@ -966,7 +966,7 @@ export function CreatorDetail({
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <button type="button" onClick={saveContract} disabled={savingCt} className={cn(BTN_PRIMAIRE, "h-9 rounded-[8px] px-3 text-[13px]")}>
+                  <button type="button" onClick={saveContract} disabled={savingCt} className={cn(BTN_PRIMAIRE, "h-9 rounded-[12px] px-3 text-[13px]")}>
                     <Check className="h-3.5 w-3.5" /> Enregistrer
                   </button>
                   <button type="button" onClick={() => setCtEditing(false)} className={BTN_ICONE} title="Annuler" aria-label="Annuler">
@@ -1155,7 +1155,7 @@ export function CreatorDetail({
           { key: "evolution", label: "Évolution", icon: <TrendingUp className="h-[19px] w-[19px]" />, onClick: () => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "suivi" })) },
           ...(c?.id ? [{ key: "partager", label: "Partager", icon: <Share className="h-[19px] w-[19px]" />, onClick: shareFiche }] : []),
         ];
-        const btn = "flex min-h-[56px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[12px] border border-input bg-surface px-1 py-2 text-[12px] text-foreground transition-colors active:bg-rowhover";
+        const btn = "flex min-h-[56px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[16px] border border-input bg-surface px-1 py-2 text-[12px] text-foreground transition-colors active:bg-rowhover";
         return (
           <div className="mb-4">
             <div className="flex items-center gap-3.5">
@@ -1228,7 +1228,7 @@ export function CreatorDetail({
         </div>
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
           {c?.id && (
-            <button type="button" onClick={shareFiche} className={cn(BTN_SECONDAIRE, "h-10 flex-1 rounded-[10px] px-3.5 text-[14px] font-normal sm:flex-none")}>
+            <button type="button" onClick={shareFiche} className={cn(BTN_SECONDAIRE, "h-10 flex-1 rounded-[14px] px-3.5 text-[14px] font-normal sm:flex-none")}>
               <Share className="h-4 w-4" /> Partager le lien
             </button>
           )}

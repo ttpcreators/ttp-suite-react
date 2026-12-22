@@ -250,7 +250,7 @@ export function DoubleAuthCodeScreen({ onDone, onLogout }: { onDone: () => void;
     <div className="flex min-h-[100dvh] items-center justify-center bg-surface px-6 py-12 text-foreground">
       <div className="flex w-full max-w-[340px] flex-col gap-6">
         <div className="flex items-center justify-center gap-2.5">
-          <div className="h-8 w-8 overflow-hidden rounded-[8px] bg-brand ring-1 ring-border">
+          <div className="h-8 w-8 overflow-hidden rounded-[12px] bg-brand ring-1 ring-border">
             <img src={`${import.meta.env.BASE_URL}cover.png?v=3`} alt="TTP" className="h-full w-full object-cover" />
           </div>
           <span className="text-[16px] font-semibold tracking-tight">TTP Suite</span>

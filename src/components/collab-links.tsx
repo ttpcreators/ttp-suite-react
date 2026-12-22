@@ -224,7 +224,7 @@ export function CollabLinkedPanel({ collab, onCreateInvoice, onPrepareRecap }: {
     window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "briefs" }));
   };
   return (
-    <div className="rounded-[20px] bg-panel p-4">
+    <div className="rounded-[24px] bg-panel p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h3 className="flex items-center gap-1.5 text-[17px] font-semibold text-foreground">
           Liés à la collab
@@ -285,7 +285,7 @@ export function CollabLinkedPanel({ collab, onCreateInvoice, onPrepareRecap }: {
                   {total > 0 && <span className="tabular-nums">{g.linked.length}</span>}
                 </div>
                 {table === "todos" && (
-                  <label className="mb-1.5 flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-[12px] bg-surface px-3 py-1.5 text-[13px] text-foreground">
+                  <label className="mb-1.5 flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-[16px] bg-surface px-3 py-1.5 text-[13px] text-foreground">
                     <span className="flex items-center gap-1.5">
                       Tâche à chaque étape
                       <HelpTip title="Tâche à chaque étape">
@@ -301,7 +301,7 @@ export function CollabLinkedPanel({ collab, onCreateInvoice, onPrepareRecap }: {
                 ) : (
                   <ul className="flex flex-col gap-1">
                     {[...g.linked.map((i) => ({ ...i, sug: false })), ...g.suggested.map((i) => ({ ...i, sug: true }))].map((i) => (
-                      <li key={`${i.table}:${i.id}`} className="flex min-h-11 items-center gap-2 rounded-[12px] bg-surface px-3 py-1.5">
+                      <li key={`${i.table}:${i.id}`} className="flex min-h-11 items-center gap-2 rounded-[16px] bg-surface px-3 py-1.5">
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-[13px] font-medium text-foreground" title={i.title}>{i.title}</div>
                           <div className="truncate text-[12px] text-muted-foreground">{i.meta}</div>
@@ -351,9 +351,9 @@ export function CollabLinkedPanel({ collab, onCreateInvoice, onPrepareRecap }: {
                   return (
                     <li key={m.id}>
                       {lien ? (
-                        <a href={lien} className="flex min-h-11 items-center gap-2 rounded-[12px] bg-surface px-3 py-1.5 transition-colors hover:bg-rowhover">{contenu}</a>
+                        <a href={lien} className="flex min-h-11 items-center gap-2 rounded-[16px] bg-surface px-3 py-1.5 transition-colors hover:bg-rowhover">{contenu}</a>
                       ) : (
-                        <div className="flex min-h-11 items-center gap-2 rounded-[12px] bg-surface px-3 py-1.5">{contenu}</div>
+                        <div className="flex min-h-11 items-center gap-2 rounded-[16px] bg-surface px-3 py-1.5">{contenu}</div>
                       )}
                     </li>
                   );

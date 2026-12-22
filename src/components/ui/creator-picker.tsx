@@ -77,7 +77,7 @@ export function CreatorPicker({
       if (options.length) choose(options[Math.min(idx, options.length - 1)]);
     }
   };
-  const row = "flex w-full items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-left text-[13.5px] outline-none transition-colors max-sm:min-h-11 max-sm:text-[16px]";
+  const row = "flex w-full items-center gap-2.5 rounded-[16px] px-2.5 py-2 text-left text-[13.5px] outline-none transition-colors max-sm:min-h-11 max-sm:text-[16px]";
 
   return (
     <Popover
@@ -110,13 +110,13 @@ export function CreatorPicker({
         align="start"
         sideOffset={6}
         collisionPadding={16}
-        className="z-[1300] flex w-[var(--radix-popover-trigger-width)] min-w-[240px] max-w-[calc(100vw-32px)] max-h-[min(380px,var(--radix-popover-content-available-height))] flex-col rounded-[16px] p-1"
+        className="z-[1300] flex w-[var(--radix-popover-trigger-width)] min-w-[240px] max-w-[calc(100vw-32px)] max-h-[min(380px,var(--radix-popover-content-available-height))] flex-col rounded-[20px] p-1"
         // Téléphone : pas de clavier d'office (la liste se lit d'abord) ; ordinateur : on tape tout de suite.
         onOpenAutoFocus={(e) => {
           if (window.matchMedia?.("(pointer: coarse)").matches) e.preventDefault();
         }}
       >
-        <label className="mx-1 mt-1 flex h-10 shrink-0 items-center gap-2 rounded-[10px] bg-field px-2.5">
+        <label className="mx-1 mt-1 flex h-10 shrink-0 items-center gap-2 rounded-[14px] bg-field px-2.5">
           <Search className="h-4 w-4 shrink-0 text-faint" />
           <input
             value={q}

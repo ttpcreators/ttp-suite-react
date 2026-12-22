@@ -39,7 +39,7 @@ export function CreatorMultiPicker({
   const pickedKeys = new Set(picked.map((n) => n.toLocaleLowerCase("fr")));
   const photoOf = new Map(creators.map((c) => [c.name, c.photo_url ?? null]));
   const label = picked.length ? creatorsLabel(picked) : agencyLabel ?? placeholder;
-  const row = "flex w-full items-center gap-2.5 rounded-[14px] px-2.5 py-2 text-left text-[13px] outline-none transition-colors hover:bg-rowhover focus-visible:bg-rowhover";
+  const row = "flex w-full items-center gap-2.5 rounded-[20px] px-2.5 py-2 text-left text-[13px] outline-none transition-colors hover:bg-rowhover focus-visible:bg-rowhover";
   const box = (on: boolean) =>
     cn(
       "grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] transition-colors",
@@ -53,7 +53,7 @@ export function CreatorMultiPicker({
           aria-label={ariaLabel}
           className={cn(
             "group inline-flex w-full min-w-0 items-center justify-between gap-2 border border-border bg-surface px-3 text-[13px] text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring",
-            pill ? "rounded-full" : "rounded-[10px]",
+            pill ? "rounded-full" : "rounded-[14px]",
             size === "md" ? "h-[42px]" : "h-9",
             className,
           )}
@@ -71,7 +71,7 @@ export function CreatorMultiPicker({
         align="start"
         sideOffset={6}
         collisionPadding={16}
-        className="z-[1300] w-[var(--radix-popover-trigger-width)] min-w-[220px] max-w-[calc(100vw-32px)] max-h-[min(340px,var(--radix-popover-content-available-height))] rounded-[16px] p-1"
+        className="z-[1300] w-[var(--radix-popover-trigger-width)] min-w-[220px] max-w-[calc(100vw-32px)] max-h-[min(340px,var(--radix-popover-content-available-height))] rounded-[20px] p-1"
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         <div role="listbox" aria-multiselectable="true" aria-label={ariaLabel} className="flex flex-col gap-0.5">

@@ -46,7 +46,7 @@ export function BigStat({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "min-w-0 rounded-[16px] p-3 text-left transition-colors",
+        "min-w-0 rounded-[20px] p-3 text-left transition-colors",
         active ? "bg-field" : "hover:bg-rowhover",
         className,
       )}
@@ -58,7 +58,7 @@ export function BigStat({
 
 /** Carte blanche très arrondie du style B. */
 export function CardB({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={cn("rounded-[22px] bg-surface p-5 sm:p-6", className)}>{children}</section>;
+  return <section className={cn("rounded-[24px] bg-surface p-5 sm:p-6", className)}>{children}</section>;
 }
 
 /** Bouton rond ↗ (en haut à droite d'une carte) qui ouvre la page liée. */
@@ -79,7 +79,7 @@ export function OpenButton({ label, onClick, className }: { label: string; onCli
 /** Carte de colonne (droite sur ordinateur, sous la liste sur téléphone) avec son bouton ↗. */
 export function SideCard({ title, icon, onOpen, children }: { title: string; icon?: ReactNode; onOpen: () => void; children: ReactNode }) {
   return (
-    <section className="relative rounded-[22px] bg-surface p-5">
+    <section className="relative rounded-[24px] bg-surface p-5">
       <h3 className="flex items-center gap-2 pr-10 text-[15px] font-semibold text-foreground">
         {icon}
         {title}
@@ -93,7 +93,7 @@ export function SideCard({ title, icon, onOpen, children }: { title: string; ico
 /** Petite tuile grise (chiffre moyen) dans une carte. */
 export function MiniTile({ label, value, late = false }: { label: string; value: string; late?: boolean }) {
   return (
-    <div className="min-w-0 rounded-[16px] bg-field p-3">
+    <div className="min-w-0 rounded-[20px] bg-field p-3">
       <div className="truncate text-[12px] text-muted-foreground">{label}</div>
       <div className={cn("mt-2 truncate text-[22px] font-extralight leading-none tracking-[-0.02em] tabular-nums", late ? "text-late" : "text-foreground")}>{value}</div>
     </div>

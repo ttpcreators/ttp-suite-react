@@ -561,7 +561,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
         {convertForm}
         {relaisForm}
         {perteForm}
-        <div className="rounded-[22px] bg-surface px-4 py-10 text-center">
+        <div className="rounded-[24px] bg-surface px-4 py-10 text-center">
           <p className="text-sm font-medium text-foreground">{showError ? "Chargement impossible" : "Pipeline vide"}</p>
           <p className="text-xs text-muted-foreground mt-1.5">
             {showError
@@ -648,7 +648,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
         {relaisForm}
         {perteForm}
         {toolbar}
-        <div className="rounded-[22px] bg-surface">
+        <div className="rounded-[24px] bg-surface">
           <div className="px-4 py-8 text-center text-sm text-muted-foreground">
             Aucun résultat pour « {query} »
           </div>
@@ -763,15 +763,15 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
           </HelpTip>
         </div>
         {liste.length === 0 ? (
-          <div className="rounded-[22px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">
+          <div className="rounded-[24px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">
             {query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune"}
           </div>
         ) : (
-          <div className="flex flex-col gap-0.5 rounded-[22px] bg-surface p-3">
+          <div className="flex flex-col gap-0.5 rounded-[24px] bg-surface p-3">
             {liste.map((d) => {
               const ct = contactDeMarque(d.marque);
               return (
-                <div key={d.marque} className="flex min-h-11 items-center gap-3 rounded-[14px] px-2.5 py-2">
+                <div key={d.marque} className="flex min-h-11 items-center gap-3 rounded-[20px] px-2.5 py-2">
                   <BrandTile brand={d.marque} email={ct?.email} creator={d.createurs[0]} photoUrl={photoOf(d.createurs[0])} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[14px] font-semibold text-foreground">{d.marque}</div>
@@ -880,7 +880,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                   ] : []),
                 ];
                 return (
-                  <div className="flex flex-col gap-4 rounded-[22px] bg-surface p-4 sm:p-5">
+                  <div className="flex flex-col gap-4 rounded-[24px] bg-surface p-4 sm:p-5">
                     <div className="flex items-start gap-3">
                       <BrandTile brand={sel.brand} email={ct?.email} creator={sel.creator} photoUrl={photoOf(sel.creator)} size="lg" />
                       <div className="min-w-0 flex-1">

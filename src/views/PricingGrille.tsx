@@ -27,7 +27,7 @@ import { KitRatesDialog } from "@/components/kit-rates-dialog";
  * Lecture seule : rien n'est écrit, aucun prix ne part vers une marque sans Marc.
  */
 
-const BLOCK = "rounded-[22px] bg-surface p-5";
+const BLOCK = "rounded-[24px] bg-surface p-5";
 const SMALL = "text-[11px] text-muted-foreground";
 const ORIGINE_LABEL: Record<ProfilPrix["origine"], string> = { roster: "Roster", scouting: "Scouting", sportifs: "Scouting sportif" };
 /** Au-delà, on demande d'affiner la recherche (la liste reste fluide). */

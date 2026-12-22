@@ -129,7 +129,7 @@ export function ControleSection({ exclureCollabs }: { exclureCollabs: ReadonlySe
           {list.map((p) => {
             const Icon = ICON[p.regle];
             return (
-              <div key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[14px] px-3 py-2.5 hover:bg-rowhover">
+              <div key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[20px] px-3 py-2.5 hover:bg-rowhover">
                 <IconTile tone={toneOf(p.gravite)} size="sm">
                   <Icon />
                 </IconTile>

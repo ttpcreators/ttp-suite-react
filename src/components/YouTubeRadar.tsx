@@ -144,7 +144,7 @@ export function YouTubeRadar({ platformTabs }: { platformTabs?: ReactNode } = {}
   if (rows === null) return <AnimatedBadge status="loading" size="sm">Chargement du radar YouTube…</AnimatedBadge>;
   if (missing) {
     return (
-      <div className="rounded-[22px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
+      <div className="rounded-[24px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
         Cette partie n'est pas encore activée : une mise à jour est en attente (voir Réglages › Diagnostic).
       </div>
     );
@@ -187,7 +187,7 @@ export function YouTubeRadar({ platformTabs }: { platformTabs?: ReactNode } = {}
         </>
       }
     >
-      <div className="overflow-hidden rounded-[22px] bg-surface">
+      <div className="overflow-hidden rounded-[24px] bg-surface">
         {list.length ? (
           <div className="divide-y divide-border">
             {list.slice(0, 200).map((b) => {

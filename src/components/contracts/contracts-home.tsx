@@ -222,7 +222,7 @@ export function ContractsHome({
 
       {/* Brouillons préparés par Claude : à ouvrir, vérifier, puis générer */}
       {drafts.length > 0 && (
-        <section className="mb-5 rounded-[22px] bg-surface px-4 py-2 md:rounded-2xl md:border md:border-border sm:px-5" aria-label="Brouillons à relire">
+        <section className="mb-5 rounded-[24px] bg-surface px-4 py-2 md:rounded-2xl md:border md:border-border sm:px-5" aria-label="Brouillons à relire">
           <h2 className="pt-1.5 text-[14px] font-semibold text-foreground">Brouillons à relire</h2>
           <ul className="divide-y divide-border">
             {drafts.map((d) => (

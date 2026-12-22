@@ -86,7 +86,7 @@ export function TableauGianni({ acquisition }: { acquisition: Semaine["gianni"] 
   }
 
   return (
-    <section className="rounded-[22px] bg-surface p-5">
+    <section className="rounded-[24px] bg-surface p-5">
       <div className="flex items-center gap-1.5">
         <h2 className="text-[17px] font-semibold text-foreground">Tableau de Gianni</h2>
         <HelpTip title="Tableau de Gianni">

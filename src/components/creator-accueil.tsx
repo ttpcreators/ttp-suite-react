@@ -33,7 +33,7 @@ export function ProchaineEtape({ quand, titre, detail, bouton, busy, onAction, o
 }) {
   const t = useT();
   return (
-    <section aria-label={t("Ta prochaine étape")} className="rounded-[22px] bg-brand p-5 text-white md:p-6">
+    <section aria-label={t("Ta prochaine étape")} className="rounded-[24px] bg-brand p-5 text-white md:p-6">
       <div className="flex items-center justify-between gap-3 text-[13px] font-semibold text-white/80">
         <span>{t("Ta prochaine étape")}</span>
         {quand && <span className="shrink-0 tabular-nums">{quand}</span>}
@@ -68,7 +68,7 @@ export function ListeAccueil({ titre, note, onToutVoir, children }: { titre: str
           </button>
         )}
       </div>
-      <div className="divide-y divide-border overflow-hidden rounded-[22px] bg-surface">{children}</div>
+      <div className="divide-y divide-border overflow-hidden rounded-[24px] bg-surface">{children}</div>
     </section>
   );
 }

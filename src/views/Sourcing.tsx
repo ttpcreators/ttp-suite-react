@@ -191,7 +191,7 @@ function OptionList({ options, value, onPick }: { options: Opt[]; value: string;
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <button key={o.value} type="button" onClick={() => onPick(o.value)} className={cn("flex w-full items-start gap-2.5 rounded-[10px] px-2.5 py-2 text-left transition-colors hover:bg-rowhover", on && "bg-field")}>
+          <button key={o.value} type="button" onClick={() => onPick(o.value)} className={cn("flex w-full items-start gap-2.5 rounded-[14px] px-2.5 py-2 text-left transition-colors hover:bg-rowhover", on && "bg-field")}>
             {o.icon && <span className="mt-0.5 shrink-0">{o.icon}</span>}
             <span className="min-w-0 flex-1">
               <span className="block text-[13px] font-medium text-foreground">{o.label}</span>
@@ -944,7 +944,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
           </div>
 
           {ok && d && (
-            <div className="mt-4 grid grid-cols-3 divide-x divide-border rounded-[16px] bg-panel py-3 text-center">
+            <div className="mt-4 grid grid-cols-3 divide-x divide-border rounded-[20px] bg-panel py-3 text-center">
               {[
                 ["abonnés", d.followers != null ? fmtCompact(d.followers) : null, yt && d.followers == null ? "Abonnés masqués par la chaîne" : undefined],
                 ...(yt ? [["vues / vidéo", d.avgViews != null ? fmtCompact(d.avgViews) : null, undefined]] : [["engagement", d.er != null ? fmtEr(d.er) : null, undefined]]),
@@ -995,7 +995,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
           )}
 
           {notes.length > 0 && (
-            <div className="mt-4 flex gap-2.5 rounded-[14px] bg-wait-soft px-3.5 py-3 text-[13px] leading-snug text-foreground">
+            <div className="mt-4 flex gap-2.5 rounded-[20px] bg-wait-soft px-3.5 py-3 text-[13px] leading-snug text-foreground">
               <Info className={cn("mt-0.5 h-4 w-4 shrink-0", TONE_TEXT.wait)} />
               <div className="flex min-w-0 flex-col gap-1">{notes.map((n) => <p key={n}>{n}</p>)}</div>
             </div>
@@ -1055,7 +1055,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
       <div className="@container min-w-0">
         {searchOpen || !last ? (
           /* 1. Chercher : le réseau, la façon de chercher (en cartes), un seul champ, un bouton qui dit ce qu'il fait */
-          <form onSubmit={(e) => { e.preventDefault(); run(); }} className="flex flex-col gap-3 rounded-[20px] bg-surface p-4">
+          <form onSubmit={(e) => { e.preventDefault(); run(); }} className="flex flex-col gap-3 rounded-[24px] bg-surface p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[15px] font-semibold text-foreground">Comment chercher ?</span>
               <div className="flex items-center gap-2">
@@ -1087,7 +1087,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
                     aria-checked={on}
                     onClick={() => (isYt ? setYtSource(o.value as typeof ytSource) : setSource(o.value as typeof source))}
                     className={cn(
-                      "flex flex-col gap-0.5 rounded-[16px] px-4 py-3 text-left transition-colors",
+                      "flex flex-col gap-0.5 rounded-[20px] px-4 py-3 text-left transition-colors",
                       on ? "bg-primary/[0.06] ring-2 ring-primary" : "bg-panel ring-1 ring-border hover:bg-rowhover",
                     )}
                   >
@@ -1099,9 +1099,9 @@ function CreatorFinder({ paused }: { paused: boolean }) {
             </div>
             {isList ? (
               isYt ? (
-                <textarea aria-label="Liste de chaînes" value={ytList} onChange={(e) => setYtList(e.target.value)} {...keyboardProps("handle")} rows={4} placeholder={"@lea.fit\nyoutube.com/@camilleyoga\nyoutube.com/channel/UC…"} className="w-full resize-y rounded-[14px] bg-field px-3 py-2.5 text-[14px] leading-relaxed text-foreground outline-none placeholder:text-faint" />
+                <textarea aria-label="Liste de chaînes" value={ytList} onChange={(e) => setYtList(e.target.value)} {...keyboardProps("handle")} rows={4} placeholder={"@lea.fit\nyoutube.com/@camilleyoga\nyoutube.com/channel/UC…"} className="w-full resize-y rounded-[20px] bg-field px-3 py-2.5 text-[14px] leading-relaxed text-foreground outline-none placeholder:text-faint" />
               ) : (
-                <textarea aria-label="Liste de @" value={listIn} onChange={(e) => setListIn(e.target.value)} {...keyboardProps("handle")} rows={4} placeholder={"@lea.fit\n@ines.run\ninstagram.com/camille.yoga"} className="w-full resize-y rounded-[14px] bg-field px-3 py-2.5 text-[14px] leading-relaxed text-foreground outline-none placeholder:text-faint" />
+                <textarea aria-label="Liste de @" value={listIn} onChange={(e) => setListIn(e.target.value)} {...keyboardProps("handle")} rows={4} placeholder={"@lea.fit\n@ines.run\ninstagram.com/camille.yoga"} className="w-full resize-y rounded-[20px] bg-field px-3 py-2.5 text-[14px] leading-relaxed text-foreground outline-none placeholder:text-faint" />
               )
             ) : (
               <label className="flex h-11 min-w-0 items-center gap-1.5 rounded-full bg-field px-4">
@@ -1196,7 +1196,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
               )}
             </div>
             {filtersOpen && (
-              <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-[16px] bg-panel p-2">
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-[20px] bg-panel p-2">
               <FilterChip label={followersLabel} active={!!(minF.trim() || maxF.trim())} onClear={() => { setMinF(""); setMaxF(""); }}>
                 <div className="flex flex-col gap-2">
                   <div className="text-[12px] font-semibold text-foreground">Abonnés</div>
@@ -1270,12 +1270,12 @@ function CreatorFinder({ paused }: { paused: boolean }) {
             )}
 
             {shown.length === 0 ? (
-              <div className="mt-4 rounded-[16px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
+              <div className="mt-4 rounded-[20px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
                 Aucun profil ne passe tes filtres.{" "}
                 {hidden > 0 && <button type="button" onClick={showAll} className="font-semibold text-primary hover:underline">Tout afficher ({hidden})</button>}
               </div>
             ) : visible.length === 0 ? (
-              <div className="rounded-[16px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
+              <div className="rounded-[20px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
                 {section === "trier"
                   ? "Tout est trié ✓ Retrouve chaque compte dans sa section."
                   : section === "scouting"
@@ -1316,7 +1316,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
                         }
                       }}
                       className={cn(
-                        "flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[16px] px-3 py-3 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 @2xl:flex-nowrap",
+                        "flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[20px] px-3 py-3 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 @2xl:flex-nowrap",
                         on ? "bg-primary/[0.06] ring-[1.5px] ring-primary" : "hover:bg-rowhover",
                         !ok && "opacity-70",
                       )}
@@ -1435,7 +1435,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
 
       {/* Colonne de droite : le profil sélectionné (grand écran) */}
       {hasInspector && (
-        <aside aria-label="Profil sélectionné" className="sticky top-0 flex max-h-[calc(100dvh-8rem)] flex-col rounded-[22px] bg-surface p-5">
+        <aside aria-label="Profil sélectionné" className="sticky top-0 flex max-h-[calc(100dvh-8rem)] flex-col rounded-[24px] bg-surface p-5">
           {selected && renderInspector(selected)}
         </aside>
       )}
@@ -1443,7 +1443,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
       {/* Téléphone et tablette : la même fiche, en feuille du bas */}
       {!wide && sheet && selected && (
         <Overlay className="fixed inset-0 z-[65] flex items-center justify-center bg-black/40 p-4" onClose={() => setSheet(false)} label="Profil sélectionné">
-          <div role="dialog" aria-label="Profil sélectionné" className="flex max-h-[85dvh] w-full max-w-md flex-col rounded-[22px] bg-surface p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+          <div role="dialog" aria-label="Profil sélectionné" className="flex max-h-[85dvh] w-full max-w-md flex-col rounded-[24px] bg-surface p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
             {renderInspector(selected)}
           </div>
         </Overlay>
@@ -1489,7 +1489,7 @@ function KindChoice({ who, suggested, sport, onPick, onClose }: { who: string; s
   ];
   return (
     <Overlay className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4" onClose={onClose} label={`Ajouter ${who} au scouting`}>
-      <div role="dialog" aria-label={`Ajouter ${who} au scouting`} className="w-full max-w-sm rounded-[22px] bg-surface p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-label={`Ajouter ${who} au scouting`} className="w-full max-w-sm rounded-[24px] bg-surface p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-1 flex items-start justify-between gap-3">
           <div className="min-w-0 text-sm font-semibold text-foreground">
             Ajouter <span className="break-all">{who}</span> au scouting
@@ -1846,8 +1846,8 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
     };
     return (
       <div className="flex flex-col gap-3">
-        {platformTabs && <div className="rounded-[22px] bg-surface p-3 sm:p-5">{platformTabs}</div>}
-        <div className="rounded-[22px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
+        {platformTabs && <div className="rounded-[24px] bg-surface p-3 sm:p-5">{platformTabs}</div>}
+        <div className="rounded-[24px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
           <p>{RADAR_ERROR_TEXT[loadErr]}</p>
           {loadErr !== "absente" && (
             <button type="button" onClick={retry} className="mx-auto mt-4 flex h-9 items-center gap-1.5 rounded-full bg-primary px-3.5 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
@@ -1943,7 +1943,7 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
       }
     >
       {filtersOpen && (
-        <div className="mb-3 flex flex-wrap items-end gap-2 rounded-[16px] bg-surface p-3">
+        <div className="mb-3 flex flex-wrap items-end gap-2 rounded-[20px] bg-surface p-3">
 
         <Field label="# ou mots dans le post" className="min-w-[180px] flex-1" help={<><p>Ne garde que les posts qui contiennent TOUS ces mots ou hashtags.</p><p>Exemple : « #running #ad » = les partenariats payés dans le running. « lyon » = les posts qui parlent de Lyon.</p><p>L'app lit le texte sous le post : les # mis en commentaire ne sont pas visibles.</p></>}><input aria-label="Hashtags ou mots" value={words} onChange={(e) => setWords(e.target.value)} placeholder="#running #ad" className={IN} /></Field>
         <label className="flex flex-col gap-1 text-[10px] font-medium text-faint">Période
@@ -1961,7 +1961,7 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
 
       {/* Vérification en cours : une barre, une phrase, un bouton */}
       {pendingNow > 0 && (
-        <div className="mb-3 flex flex-col gap-3 rounded-[22px] bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div className="mb-3 flex flex-col gap-3 rounded-[24px] bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline justify-between gap-3 text-[13px]">
               <span className="flex items-center gap-1 font-semibold text-foreground">
@@ -1983,7 +1983,7 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
       )}
 
       {view.length === 0 ? (
-        <div className="rounded-[22px] bg-surface px-6 py-10 text-center text-[13px] text-muted-foreground">
+        <div className="rounded-[24px] bg-surface px-6 py-10 text-center text-[13px] text-muted-foreground">
           {rows.length === 0
             ? "Le radar n'a encore rien lu. Il passe toutes les 2 heures ; tu peux aussi « Lancer le radar » maintenant."
             : pendingNow > 0
@@ -1993,7 +1993,7 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
                 : kind === "chauds" ? "Aucune marque citée spontanément par tes créateurs pour l'instant." : "Aucune marque avec ces réglages."}
         </div>
       ) : (
-        <div className="flex flex-col gap-1 rounded-[22px] bg-surface p-1.5">
+        <div className="flex flex-col gap-1 rounded-[24px] bg-surface p-1.5">
           {view.map(({ row, posts, types, warm, creators, lastAt, known, prof }) => {
             const open = openRows.has(row.brand);
             const list = dedupe(posts);
@@ -2005,7 +2005,7 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
               warm ? `${warm} spontané${warm > 1 ? "s" : ""} chez tes créateurs` : "",
             ].filter(Boolean).join(" · ");
             return (
-              <div key={row.brand} className="rounded-[16px] px-3 py-3 transition-colors hover:bg-rowhover">
+              <div key={row.brand} className="rounded-[20px] px-3 py-3 transition-colors hover:bg-rowhover">
                 <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:gap-4">
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <Pic src={prof?.picture} name={prof?.name || row.brand} size={42} square />
@@ -2059,7 +2059,7 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
                       const tp = TYPE_META[postType(p)];
                       const src = srcTag(p);
                       return (
-                        <div key={p.url || `${p.c}${p.at}`} className="rounded-[12px] bg-panel px-3 py-2">
+                        <div key={p.url || `${p.c}${p.at}`} className="rounded-[16px] bg-panel px-3 py-2">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
                             <a href={igLink(p.c)} target="_blank" rel="noreferrer" className="font-semibold text-foreground hover:underline">@{p.c}</a>
                             <span className={cn("rounded px-1.5 text-[9px] font-semibold tracking-wide", src.c)}>{src.t}</span>

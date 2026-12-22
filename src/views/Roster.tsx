@@ -349,7 +349,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
 
       {/* Chiffres clés : une carte blanche, grands chiffres fins (style B) */}
       {rows.length > 0 && (
-        <div className="mb-4 grid grid-cols-2 gap-x-4 gap-y-5 rounded-[22px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
+        <div className="mb-4 grid grid-cols-2 gap-x-4 gap-y-5 rounded-[24px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
           {kpis.map((k) => (
             <div key={k.label} className="flex min-w-0 flex-col px-1 py-1">
               <span className="text-[12px] text-muted-foreground sm:text-[13px]">{k.label}</span>
@@ -361,7 +361,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
       )}
 
       {staleCount > 0 && (
-        <div className="mb-4 flex items-center gap-2.5 rounded-[18px] bg-surface px-5 py-3.5 text-[13px] text-muted-foreground max-md:hidden">
+        <div className="mb-4 flex items-center gap-2.5 rounded-[22px] bg-surface px-5 py-3.5 text-[13px] text-muted-foreground max-md:hidden">
           <RefreshCw className="h-4 w-4 shrink-0" />
           <span>
             <span className="font-semibold text-foreground">{staleCount} créateur{staleCount > 1 ? "s" : ""}</span>{" "}
@@ -444,7 +444,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
 
           {/* Ordinateur : un créateur = une carte. Téléphone (déc. 2026) : une seule carte blanche,
               lignes séparées par un filet, sans pastilles ni boutons qui écrasent le nom. */}
-          <div className="flex flex-col max-md:divide-y max-md:divide-border max-md:overflow-hidden max-md:rounded-[22px] max-md:bg-surface md:gap-2">
+          <div className="flex flex-col max-md:divide-y max-md:divide-border max-md:overflow-hidden max-md:rounded-[24px] max-md:bg-surface md:gap-2">
           {filtered.map((c) => {
             const label = STATUS_LABEL[c.status] ?? "ACTIF";
             const dot = statusDot(c.status);

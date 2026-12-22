@@ -14,7 +14,7 @@ import { saveTarifGrid } from "@/lib/pricingTTPDb";
  * Tailles téléphone : cibles de 44 px, champs en 16 px (pas de zoom iOS).
  */
 
-export const T_INPUT = "h-9 w-full min-w-0 rounded-[10px] border border-border bg-surface px-2.5 text-[13px] tabular-nums outline-none focus:border-primary max-md:h-11 max-md:text-[16px]";
+export const T_INPUT = "h-9 w-full min-w-0 rounded-[14px] border border-border bg-surface px-2.5 text-[13px] tabular-nums outline-none focus:border-primary max-md:h-11 max-md:text-[16px]";
 const num1 = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 
 /** Nombre entier avec « − » et « + » (0 permis), et son unité (« mois »). */
@@ -112,7 +112,7 @@ export function TarifWarnings({ missing, verify, alerts, notes }: { missing: str
   return (
     <div className="mt-3 flex flex-col gap-2 text-[12px] leading-snug">
       {alerts.map((a, i) => (
-        <div key={i} className="flex gap-2 rounded-[10px] bg-wait-soft px-2.5 py-2 font-medium text-wait">
+        <div key={i} className="flex gap-2 rounded-[14px] bg-wait-soft px-2.5 py-2 font-medium text-wait">
           <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" /> {a.text}
         </div>
       ))}
@@ -127,7 +127,7 @@ export function TarifWarnings({ missing, verify, alerts, notes }: { missing: str
         </div>
       )}
       {verify.length > 0 && (
-        <div className="rounded-[10px] bg-field px-2.5 py-2">
+        <div className="rounded-[14px] bg-field px-2.5 py-2">
           <div className="font-semibold text-foreground">À vérifier</div>
           <div className="mt-0.5 text-muted-foreground">{verify.join(" · ")}</div>
         </div>

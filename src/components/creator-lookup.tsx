@@ -46,12 +46,12 @@ function CreatorCollabs({ u, onLeave }: { u: string; onLeave?: () => void }) {
     };
   }, [u]);
 
-  if (err) return <p className="mt-5 rounded-[14px] bg-field px-4 py-3 text-[13px] text-muted-foreground">Collabs : {err}.</p>;
+  if (err) return <p className="mt-5 rounded-[20px] bg-field px-4 py-3 text-[13px] text-muted-foreground">Collabs : {err}.</p>;
   if (!data) {
     return (
       <div className="mt-6 flex flex-col gap-2">
         <div className="h-4 w-40 animate-pulse rounded bg-field" />
-        {[0, 1, 2].map((i) => <div key={i} className="h-20 animate-pulse rounded-[16px] bg-panel" />)}
+        {[0, 1, 2].map((i) => <div key={i} className="h-20 animate-pulse rounded-[20px] bg-panel" />)}
       </div>
     );
   }
@@ -123,7 +123,7 @@ function CreatorCollabs({ u, onLeave }: { u: string; onLeave?: () => void }) {
               const long = p.caption.length > 140;
               const isOpen = open.has(p.id);
               return (
-                <div key={p.id} className="rounded-[16px] bg-panel p-3.5">
+                <div key={p.id} className="rounded-[20px] bg-panel p-3.5">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]">
                     <span className="font-semibold text-foreground">{fmtDate(p.at)}</span>
                     <span className="text-muted-foreground">· {p.kind}</span>
@@ -215,7 +215,7 @@ export function CreatorLookup({ inScouting, onAdd }: {
 
   return (
     <>
-      <form onSubmit={(e) => { e.preventDefault(); void look(); }} className="mb-4 flex items-center gap-2 rounded-[16px] bg-surface p-1.5 pl-4 shadow-sm shadow-black/[0.03] ring-1 ring-transparent transition-shadow focus-within:ring-primary/40">
+      <form onSubmit={(e) => { e.preventDefault(); void look(); }} className="mb-4 flex items-center gap-2 rounded-[20px] bg-surface p-1.5 pl-4 shadow-sm shadow-black/[0.03] ring-1 ring-transparent transition-shadow focus-within:ring-primary/40">
         <PlatformIcon platform="instagram" className="h-4 w-4 shrink-0 text-faint" />
         <input
           value={q}
@@ -225,7 +225,7 @@ export function CreatorLookup({ inScouting, onAdd }: {
           {...keyboardProps("handle")}
           className="h-10 min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-faint max-md:text-[16px]"
         />
-        <button type="submit" disabled={!q.trim() || busy} className="flex h-10 shrink-0 items-center gap-1.5 rounded-[12px] bg-primary px-4 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40">
+        <button type="submit" disabled={!q.trim() || busy} className="flex h-10 shrink-0 items-center gap-1.5 rounded-[16px] bg-primary px-4 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40">
           {busy ? <Spin size={14} /> : <Search className="h-4 w-4" />} <span className="max-sm:hidden">Voir ses stats</span>
         </button>
       </form>
@@ -273,7 +273,7 @@ function StatsSheet({ u, s, roster, inScouting, adding, onClose, onAdd }: {
   };
   return (
     <Overlay className="fixed inset-0 z-[110] flex items-center justify-center bg-black/40 p-4" onClose={onClose} label={`Stats de @${u}`}>
-      <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[22px] bg-surface shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[24px] bg-surface shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="min-h-0 flex-1 overflow-y-auto p-6">
           {/* En-tête : photo, nom, @ */}
           <div className="flex items-start gap-4">
@@ -299,7 +299,7 @@ function StatsSheet({ u, s, roster, inScouting, adding, onClose, onAdd }: {
           {/* Chiffres */}
           <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {tiles.map(([k, v]) => (
-              <div key={k} className="rounded-[16px] bg-panel px-3.5 py-3">
+              <div key={k} className="rounded-[20px] bg-panel px-3.5 py-3">
                 <div className="text-[20px] font-bold leading-none tracking-[-0.01em] tabular-nums text-foreground">{v}</div>
                 <div className="mt-1 text-[12px] text-muted-foreground">{k}</div>
               </div>
@@ -310,7 +310,7 @@ function StatsSheet({ u, s, roster, inScouting, adding, onClose, onAdd }: {
           {/* Bio, site, email */}
           {s.bio && <p className="mt-5 whitespace-pre-line text-[14px] leading-relaxed text-foreground">{s.bio}</p>}
           {s.website && <a href={/^https?:\/\//i.test(s.website) ? s.website : `https://${s.website}`} target="_blank" rel="noreferrer" className="mt-1 inline-block max-w-full truncate text-[13px] text-primary hover:underline">{s.website.replace(/^https?:\/\/(www\.)?/i, "")}</a>}
-          <div className="mt-4 flex items-center gap-3 rounded-[14px] bg-field px-3.5 py-3">
+          <div className="mt-4 flex items-center gap-3 rounded-[20px] bg-field px-3.5 py-3">
             <span className="text-[13px] text-muted-foreground">Email</span>
             {s.email ? (
               <>

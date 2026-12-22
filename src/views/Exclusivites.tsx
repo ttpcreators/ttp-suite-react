@@ -226,7 +226,7 @@ export function Exclusivites() {
     const st = excluState(e, today);
     const left = daysLeft(e, today);
     return (
-      <div key={e.id} className={cn("flex flex-col gap-3 rounded-[22px] bg-surface p-4 sm:p-5", st === "terminee" && "opacity-70")}>
+      <div key={e.id} className={cn("flex flex-col gap-3 rounded-[24px] bg-surface p-4 sm:p-5", st === "terminee" && "opacity-70")}>
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -250,7 +250,7 @@ export function Exclusivites() {
           </div>
         )}
         {e.points.length > 0 && (
-          <ul className="flex flex-col gap-1 rounded-[14px] bg-panel px-3.5 py-2.5 text-[13px] text-muted-foreground">
+          <ul className="flex flex-col gap-1 rounded-[20px] bg-panel px-3.5 py-2.5 text-[13px] text-muted-foreground">
             {e.points.map((p, i) => <li key={i} className="leading-snug">{p}</li>)}
           </ul>
         )}
@@ -295,7 +295,7 @@ export function Exclusivites() {
       </PageHeaderRow>
 
       {/* Vérifier une marque avant de proposer un créateur */}
-      <label className="flex items-center gap-2 rounded-[16px] bg-surface px-4 py-1.5 ring-1 ring-transparent focus-within:ring-primary/40">
+      <label className="flex items-center gap-2 rounded-[20px] bg-surface px-4 py-1.5 ring-1 ring-transparent focus-within:ring-primary/40">
         <Search className="h-4 w-4 shrink-0 text-faint" />
         <input
           value={check}
@@ -306,7 +306,7 @@ export function Exclusivites() {
         />
       </label>
       {checkResult && (
-        <div className={cn("flex flex-col gap-1 rounded-[16px] px-4 py-3 text-[13px]", checkResult.bloques.length || checkResult.aVerifier.length ? "bg-wait-soft text-wait" : "bg-panel text-muted-foreground")}>
+        <div className={cn("flex flex-col gap-1 rounded-[20px] px-4 py-3 text-[13px]", checkResult.bloques.length || checkResult.aVerifier.length ? "bg-wait-soft text-wait" : "bg-panel text-muted-foreground")}>
           {checkResult.bloques.length > 0 && <span>Ne pas proposer : {checkResult.bloques.join(", ")}</span>}
           {checkResult.aVerifier.length > 0 && <span>À vérifier avant : {checkResult.aVerifier.join(", ")}</span>}
           {!checkResult.bloques.length && !checkResult.aVerifier.length && <span>Aucun créateur en exclusivité contre {check.trim()}.</span>}
@@ -315,7 +315,7 @@ export function Exclusivites() {
 
       <InlineForm open={formOpen} title={draft.id ? "Modifier l'exclusivité" : "Nouvelle exclusivité"} onClose={() => setFormOpen(false)} onSubmit={() => submit()} submitLabel={draft.id ? "Enregistrer" : "Suivre"}>
         {draft.quote && (
-          <p className="rounded-[14px] bg-panel px-3.5 py-2.5 text-[12.5px] leading-snug text-muted-foreground sm:basis-full">
+          <p className="rounded-[20px] bg-panel px-3.5 py-2.5 text-[12.5px] leading-snug text-muted-foreground sm:basis-full">
             Lu dans le contrat : « {draft.quote} »
           </p>
         )}
@@ -348,7 +348,7 @@ export function Exclusivites() {
                   {e.competitors.length > 0 ? ` · ${e.competitors.join(", ")}` : ""}
                 </div>
               </div>
-              {e.quote && <p className="rounded-[14px] bg-panel px-3.5 py-2.5 text-[12.5px] leading-snug text-muted-foreground">« {e.quote} »</p>}
+              {e.quote && <p className="rounded-[20px] bg-panel px-3.5 py-2.5 text-[12.5px] leading-snug text-muted-foreground">« {e.quote} »</p>}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 {e.mail && (
                   <button type="button" onClick={() => openMail(e.mail!)} className="flex items-center gap-1.5 text-[12.5px] font-medium text-primary hover:underline">
@@ -396,7 +396,7 @@ export function Exclusivites() {
       {loading && !list.length ? (
         <div className="flex justify-center py-10"><Spin size={18} /></div>
       ) : list.length === toConfirm.length && !toConfirm.length ? (
-        <div className="rounded-[22px] bg-surface p-8 text-center text-sm text-muted-foreground">Aucune exclusivité suivie.</div>
+        <div className="rounded-[24px] bg-surface p-8 text-center text-sm text-muted-foreground">Aucune exclusivité suivie.</div>
       ) : (
         <>
           {section("En cours", groups.en_cours)}

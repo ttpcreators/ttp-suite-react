@@ -104,7 +104,7 @@ export function ComptaAnnee({ lines, invoices, details, payouts, settings, regle
 
       {annees.length > 1 && <Tabs label="Année" size="sm" items={annees.map((y) => ({ value: y, label: y }))} value={annee} onValueChange={setChoix} />}
 
-      <section className="grid grid-cols-2 gap-x-4 gap-y-6 rounded-[22px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
+      <section className="grid grid-cols-2 gap-x-4 gap-y-6 rounded-[24px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
         <Chiffre titre="Encaissé" valeur={a.total.encaisse} note={a.total.tva ? `dont TVA ${formatEuro(a.total.tva)}` : undefined} />
         <Chiffre titre="Part des créateurs" valeur={a.total.createurs} note={`Versé ${formatEuro(a.total.verse)}`} />
         <Chiffre titre="Part de l'agence" valeur={a.total.agence} />
@@ -121,7 +121,7 @@ export function ComptaAnnee({ lines, invoices, details, payouts, settings, regle
         {recettes.length === 0 ? (
           <div className="rounded-2xl bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">Aucune</div>
         ) : (
-          <div className="overflow-hidden rounded-[22px] bg-surface">
+          <div className="overflow-hidden rounded-[24px] bg-surface">
             {recettes.map((r) => (
               <div key={r.id} className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-0">
                 <div className="min-w-0 flex-1">
@@ -173,7 +173,7 @@ function TableauMois({ mois, total, annee, settings, today }: { mois: Mois[]; to
       ) : (
         <>
           {/* Ordinateur : tableau complet */}
-          <div className="hidden overflow-x-auto rounded-[22px] bg-surface lg:block">
+          <div className="hidden overflow-x-auto rounded-[24px] bg-surface lg:block">
             <table className="w-full text-[13px] tabular-nums">
               <thead>
                 <tr className="border-b border-border text-muted-foreground">
@@ -200,7 +200,7 @@ function TableauMois({ mois, total, annee, settings, today }: { mois: Mois[]; to
             </table>
           </div>
           {/* Téléphone et tablette : une ligne par mois, le détail au toucher */}
-          <div className="overflow-hidden rounded-[22px] bg-surface lg:hidden">
+          <div className="overflow-hidden rounded-[24px] bg-surface lg:hidden">
             {visibles.map((m) => {
               const vide = !m.encaisse && !m.verse;
               const open = ouvert === m.mois && !vide;
@@ -252,7 +252,7 @@ function SeuilsSection({ seuils: s, annee, franchise }: { seuils: Seuils; annee:
           <p>L'année de création de l'activité, les seuils se réduisent au prorata des jours : l'app n'en tient pas compte.</p>
         </HelpTip>
       </h3>
-      <div className="flex flex-col gap-4 rounded-[22px] bg-surface p-5 sm:p-6">
+      <div className="flex flex-col gap-4 rounded-[24px] bg-surface p-5 sm:p-6">
         <div className="text-[13px] text-muted-foreground">
           Chiffre d'affaires {annee} : <b className="font-semibold tabular-nums text-foreground">{formatEuro(s.ca)}</b>
         </div>
@@ -290,7 +290,7 @@ function TvaSection({ rows, busy, onTva }: { rows: TvaAVerifier[]; busy: string 
           <p>Ne modifie pas ces factures : vois avec un comptable s'il faut la déclarer ou envoyer une facture rectificative. Touche « Réglée » quand c'est fait : le montant sort de « À mettre de côté ». La facture ne change pas.</p>
         </HelpTip>
       </h3>
-      <div className="overflow-hidden rounded-[22px] bg-surface">
+      <div className="overflow-hidden rounded-[24px] bg-surface">
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 text-[13px]">
           <span className="text-muted-foreground">{reste.length ? `${reste.length} facture${reste.length > 1 ? "s" : ""}, toutes années` : "Tout est réglé"}</span>
           <span className="font-semibold tabular-nums text-foreground">{formatEuro(total)}</span>
@@ -325,7 +325,7 @@ function PointsSection({ points, annee }: { points: Point[]; annee: string }) {
       {points.length === 0 ? (
         <div className="rounded-2xl bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">Aucun</div>
       ) : (
-        <div className="overflow-hidden rounded-[22px] bg-surface">
+        <div className="overflow-hidden rounded-[24px] bg-surface">
           {points.map((p) => {
             const open = ouvert === p.cle;
             return (

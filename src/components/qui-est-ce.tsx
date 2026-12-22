@@ -60,7 +60,7 @@ export function QuiEstCe({ marque, className = "", fond = "bg-surface" }: { marq
 
   if (!fiche) {
     return (
-      <section aria-label="Qui est-ce ?" className={`flex items-center justify-between gap-3 rounded-[16px] ${fond} px-4 py-3 ${className}`}>
+      <section aria-label="Qui est-ce ?" className={`flex items-center justify-between gap-3 rounded-[20px] ${fond} px-4 py-3 ${className}`}>
         <div className="min-w-0">
           <p className="text-[13px] font-semibold text-foreground">Qui est-ce ?</p>
           {ttp && <p className={LIGNE}>{ttp}</p>}
@@ -80,7 +80,7 @@ export function QuiEstCe({ marque, className = "", fond = "bg-surface" }: { marq
   const taille = [fiche.taille, fiche.categorie].filter(Boolean).join(" · ");
   const origine = [fiche.creee ? `Créée en ${fiche.creee}` : null, fiche.ville].filter(Boolean).join(" · ");
   return (
-    <section aria-label="Qui est-ce ?" className={`rounded-[16px] ${fond} px-4 py-3 ${className}`}>
+    <section aria-label="Qui est-ce ?" className={`rounded-[20px] ${fond} px-4 py-3 ${className}`}>
       <p className="text-[13px] font-semibold text-foreground">Qui est-ce ?</p>
       <p className="mt-1 text-[14px] leading-snug text-foreground [overflow-wrap:anywhere]">{fiche.activite}</p>
       {fiche.fermee && <p className="mt-1 text-[13px] font-semibold text-wait">Société fermée au registre</p>}

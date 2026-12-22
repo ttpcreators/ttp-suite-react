@@ -153,7 +153,7 @@ export function IosRow({ icon: Icon, label, detail, onClick, chevron = true, des
   const body = (
     <>
       {leading ?? (Icon ? (
-        <span className={cn("grid h-[29px] w-[29px] shrink-0 place-items-center rounded-[8px]", destructive ? "bg-danger/10 text-dangertext" : "bg-muted text-foreground")}>
+        <span className={cn("grid h-[29px] w-[29px] shrink-0 place-items-center rounded-[12px]", destructive ? "bg-danger/10 text-dangertext" : "bg-muted text-foreground")}>
           <Icon className="h-[17px] w-[17px]" strokeWidth={1.9} />
         </span>
       ) : null)}
@@ -177,7 +177,7 @@ export function IosRow({ icon: Icon, label, detail, onClick, chevron = true, des
       <div className={cn(cls, "gap-0 py-0 pr-1.5")}>
         <button type="button" onClick={onClick} data-haptic={chevron ? "nav" : undefined} className="flex min-h-[46px] min-w-0 flex-1 items-center gap-3 py-2 text-left">
           {leading ?? (Icon ? (
-            <span className={cn("grid h-[29px] w-[29px] shrink-0 place-items-center rounded-[8px]", destructive ? "bg-danger/10 text-dangertext" : "bg-muted text-foreground")}>
+            <span className={cn("grid h-[29px] w-[29px] shrink-0 place-items-center rounded-[12px]", destructive ? "bg-danger/10 text-dangertext" : "bg-muted text-foreground")}>
               <Icon className="h-[17px] w-[17px]" strokeWidth={1.9} />
             </span>
           ) : null)}

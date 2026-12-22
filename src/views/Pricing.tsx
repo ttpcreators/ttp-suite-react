@@ -44,7 +44,7 @@ let _rid = 0;
 const rid = () => `p${Date.now().toString(36)}${(_rid += 1)}`;
 
 const LBL = "text-[12px] font-medium text-muted-foreground";
-const BLOCK = "rounded-[22px] bg-surface p-5";
+const BLOCK = "rounded-[24px] bg-surface p-5";
 const BLOCK_TITLE = "mb-4 flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-foreground";
 
 /** Numéro d'étape devant le titre d'un bloc : la page se lit de haut en bas, 1, 2, 3… */
@@ -753,7 +753,7 @@ export function Pricing() {
         </div>
 
         {/* ============ RÉSULTAT (collé en haut au défilement) ============ */}
-        <section className="hidden min-w-0 flex-col rounded-[22px] bg-surface p-6 lg:sticky lg:top-4 lg:col-span-5 lg:flex lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
+        <section className="hidden min-w-0 flex-col rounded-[24px] bg-surface p-6 lg:sticky lg:top-4 lg:col-span-5 lg:flex lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
           {priceCard}
           {warnings}
           {detail}
@@ -761,7 +761,7 @@ export function Pricing() {
         </section>
 
         {/* Téléphone : détail et actions sous le formulaire. */}
-        <section className="min-w-0 rounded-[22px] bg-surface p-5 lg:hidden">
+        <section className="min-w-0 rounded-[24px] bg-surface p-5 lg:hidden">
           {warnings}
           {detail}
           {actions}
@@ -871,11 +871,11 @@ function CreatorSearch({ creators, value, onChange }: { creators: CreatorLite[];
     setOpen(false);
     setQ("");
   };
-  const row = "flex w-full items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-left text-[13px] outline-none transition-colors hover:bg-rowhover focus-visible:bg-rowhover";
+  const row = "flex w-full items-center gap-2.5 rounded-[16px] px-2.5 py-2 text-left text-[13px] outline-none transition-colors hover:bg-rowhover focus-visible:bg-rowhover";
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" aria-label="Créateur" className="flex h-[42px] w-full min-w-0 items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-[13px] text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring">
+        <button type="button" aria-label="Créateur" className="flex h-[42px] w-full min-w-0 items-center gap-2 rounded-[14px] border border-border bg-surface px-3 text-[13px] text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring">
           {picked ? (
             <>
               <CreatorAvatar name={picked.name} photoUrl={picked.photo_url} className="h-6 w-6 shrink-0 rounded-full text-[10px]" />
@@ -904,7 +904,7 @@ function CreatorSearch({ creators, value, onChange }: { creators: CreatorLite[];
             if (e.key === "Enter" && list[0]) choose(list[0].id);
           }}
           placeholder="Nom ou @"
-          className="mb-1 h-9 w-full rounded-[10px] border border-border bg-surface px-3 text-[13px] outline-none focus:border-primary"
+          className="mb-1 h-9 w-full rounded-[14px] border border-border bg-surface px-3 text-[13px] outline-none focus:border-primary"
         />
         <div className="max-h-72 overflow-y-auto">
           {list.map((c) => (
@@ -1006,7 +1006,7 @@ function Actions({ disabled, onCopy, onQuote, onQuote3, onPropose, onKit, collab
           ) : (
             <div className="max-h-72 overflow-y-auto">
               {collabs.map((c) => (
-                <button key={c.id} type="button" onClick={() => onPickCollab(c)} className="flex w-full flex-col rounded-[12px] px-2.5 py-2 text-left outline-none transition-colors hover:bg-rowhover focus-visible:bg-rowhover">
+                <button key={c.id} type="button" onClick={() => onPickCollab(c)} className="flex w-full flex-col rounded-[16px] px-2.5 py-2 text-left outline-none transition-colors hover:bg-rowhover focus-visible:bg-rowhover">
                   <span className="truncate text-[13px] font-medium text-foreground">{[c.brand, c.creator ? titleCase(c.creator) : ""].filter(Boolean).join(" × ") || "Collab"}</span>
                   {(c.cachet || c.deliverables) && <span className="truncate text-[11px] text-muted-foreground">{[c.cachet, c.deliverables].filter(Boolean).join(" · ")}</span>}
                 </button>
@@ -1164,7 +1164,7 @@ function ProposeDialog({ price, initialBrand, onClose, onSave }: { price: string
   const [brand, setBrand] = useState(initialBrand);
   const [contact, setContact] = useState("");
   const [busy, setBusy] = useState(false);
-  const field = "h-11 w-full rounded-[12px] border border-border bg-surface px-3.5 text-[16px] text-foreground outline-none transition-colors placeholder:text-faint focus:border-primary sm:text-[14px]";
+  const field = "h-11 w-full rounded-[16px] border border-border bg-surface px-3.5 text-[16px] text-foreground outline-none transition-colors placeholder:text-faint focus:border-primary sm:text-[14px]";
   return (
     <Overlay className="fixed inset-0 z-[120] flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onClose={onClose} label="Proposer">
       <form
@@ -1175,7 +1175,7 @@ function ProposeDialog({ price, initialBrand, onClose, onSave }: { price: string
           setBusy(true);
           void onSave(brand, contact).finally(() => setBusy(false));
         }}
-        className="flex w-full flex-col gap-4 rounded-t-[22px] bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:max-w-[420px] sm:rounded-[22px]"
+        className="flex w-full flex-col gap-4 rounded-t-[24px] bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:max-w-[420px] sm:rounded-[24px]"
       >
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">

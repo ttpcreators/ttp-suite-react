@@ -85,7 +85,7 @@ export function PhoneStrip({ items, className }: { items: StripItem[]; className
   const cols = items.length === 4 ? 2 : Math.min(items.length, 3);
   return (
     <div
-      className={cn("grid gap-1 rounded-[22px] bg-surface p-1.5", className)}
+      className={cn("grid gap-1 rounded-[24px] bg-surface p-1.5", className)}
       style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
     >
       {items.map((it) => {
@@ -96,7 +96,7 @@ export function PhoneStrip({ items, className }: { items: StripItem[]; className
           </>
         );
         const cls = cn(
-          "flex min-w-0 flex-col justify-between gap-1 rounded-[16px] px-3 py-2.5 text-left transition-colors",
+          "flex min-w-0 flex-col justify-between gap-1 rounded-[20px] px-3 py-2.5 text-left transition-colors",
           it.active ? "bg-field" : it.onClick && "hover:bg-rowhover",
         );
         return it.onClick ? (

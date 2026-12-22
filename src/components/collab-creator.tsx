@@ -81,7 +81,7 @@ export function CollabCreatorPanel({ collab, onStepReached }: { collab: Collab; 
     });
 
   return (
-    <div className="rounded-[20px] bg-panel p-4">
+    <div className="rounded-[24px] bg-panel p-4">
       <div className="mb-3 flex items-center gap-1.5">
         <h3 className="text-[17px] font-semibold text-foreground">Côté créateur</h3>
         <HelpTip title="Côté créateur">
@@ -91,7 +91,7 @@ export function CollabCreatorPanel({ collab, onStepReached }: { collab: Collab; 
 
       {concept !== undefined && (
         <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-2.5 rounded-[12px] bg-surface px-3 py-2">
+          <div className="flex items-center gap-2.5 rounded-[16px] bg-surface px-3 py-2">
             <Eye className="h-4 w-4 shrink-0 text-muted-foreground" />
             <span className="text-[13px] text-muted-foreground">Brief</span>
             <span className="ml-auto text-[13px] font-medium text-foreground">
@@ -99,7 +99,7 @@ export function CollabCreatorPanel({ collab, onStepReached }: { collab: Collab; 
             </span>
           </div>
           {concept && cs !== "aucun" && (
-            <div className="rounded-[12px] bg-surface px-3 py-2.5">
+            <div className="rounded-[16px] bg-surface px-3 py-2.5">
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 shrink-0 text-muted-foreground" />
                 <span className="text-[13px] text-muted-foreground">Concept{concept.concept_at ? ` du ${fmtDay(concept.concept_at)}` : ""}</span>
@@ -129,14 +129,14 @@ export function CollabCreatorPanel({ collab, onStepReached }: { collab: Collab; 
       {posts !== null && (
         <div className={concept !== undefined ? "mt-2 flex flex-col gap-2" : "flex flex-col gap-2"}>
           {posts.length === 0 ? (
-            <div className="flex items-center gap-2.5 rounded-[12px] bg-surface px-3 py-2">
+            <div className="flex items-center gap-2.5 rounded-[16px] bg-surface px-3 py-2">
               <BarChart3 className="h-4 w-4 shrink-0 text-muted-foreground" />
               <span className="text-[13px] text-muted-foreground">Post publié</span>
               <span className="ml-auto text-[13px] font-medium text-foreground">Aucun</span>
             </div>
           ) : (
             posts.map((p) => (
-              <div key={p.id} className="rounded-[12px] bg-surface px-3 py-2.5">
+              <div key={p.id} className="rounded-[16px] bg-surface px-3 py-2.5">
                 <div className="flex items-center gap-2">
                   <PlatformIcon platform={p.platform ?? ""} className="h-4 w-4 shrink-0 text-muted-foreground" />
                   <a href={p.url} target="_blank" rel="noreferrer" className="min-w-0 truncate text-[13px] font-semibold text-primary hover:opacity-80">

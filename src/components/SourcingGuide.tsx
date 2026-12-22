@@ -78,7 +78,7 @@ const TEAM = [
 
 function WordCard({ w }: { w: Word }) {
   return (
-    <div className="rounded-[16px] bg-panel p-4">
+    <div className="rounded-[20px] bg-panel p-4">
       <div className="text-[13px] font-semibold text-foreground">{w.term}</div>
       <div className="mt-1 text-[12px] leading-snug text-muted-foreground">{w.text}</div>
     </div>
@@ -121,7 +121,7 @@ export function SourcingGuide({ onClose, initial = "createurs" }: { onClose: () 
             <>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 {tool.steps.map((s, i) => (
-                  <section key={s.title} className="relative rounded-[20px] border border-border bg-surface p-5">
+                  <section key={s.title} className="relative rounded-[24px] border border-border bg-surface p-5">
                     <IconTile tone={s.tone}><s.icon /></IconTile>
                     <span className="absolute right-5 top-5 grid h-7 w-7 place-items-center rounded-full bg-foreground text-[13px] font-bold tabular-nums text-background">{i + 1}</span>
                     <h3 className="mt-4 text-[18px] font-bold leading-tight text-foreground sm:text-[20px]">{s.title}</h3>
@@ -130,7 +130,7 @@ export function SourcingGuide({ onClose, initial = "createurs" }: { onClose: () 
                 ))}
               </div>
 
-              <div className="mt-4 flex gap-3 rounded-[16px] bg-info-soft px-4 py-3.5 text-[14px] leading-snug text-foreground">
+              <div className="mt-4 flex gap-3 rounded-[20px] bg-info-soft px-4 py-3.5 text-[14px] leading-snug text-foreground">
                 <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-info" />
                 <p>
                   <span className="font-semibold">{tool.tipLead}</span> {tool.tip}
@@ -156,7 +156,7 @@ export function SourcingGuide({ onClose, initial = "createurs" }: { onClose: () 
               <h3 className="text-[15px] font-bold text-foreground">À plusieurs, sans se marcher dessus</h3>
               <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
                 {TEAM.map((t, i) => (
-                  <section key={t.text} className="rounded-[20px] border border-border bg-surface p-5">
+                  <section key={t.text} className="rounded-[24px] border border-border bg-surface p-5">
                     <IconTile tone={(["progress", "info", "ok"] as const)[i]}><t.icon /></IconTile>
                     <p className="mt-4 text-[14px] leading-snug text-foreground">{t.text}</p>
                   </section>

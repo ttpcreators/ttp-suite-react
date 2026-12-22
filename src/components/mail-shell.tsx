@@ -147,7 +147,7 @@ export function SearchField({ value, onChange, placeholder, size = "md", inputRe
         placeholder={placeholder}
         aria-label={label ?? placeholder}
         className={cn(
-          "w-full rounded-[10px] border border-input bg-surface pl-9 pr-3 text-[13px] text-foreground outline-none placeholder:text-faint focus:border-primary [&::-webkit-search-cancel-button]:hidden",
+          "w-full rounded-[14px] border border-input bg-surface pl-9 pr-3 text-[13px] text-foreground outline-none placeholder:text-faint focus:border-primary [&::-webkit-search-cancel-button]:hidden",
           size === "sm" ? "h-8" : "h-9",
         )}
       />
@@ -185,7 +185,7 @@ export function UnreadToggle({ on, count, onToggle, label = "Non lus" }: { on: b
       aria-pressed={on}
       title={on ? "Voir tous les mails" : "Voir seulement les non lus"}
       className={cn(
-        "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[10px] border px-2.5 text-[12px] font-medium transition-colors",
+        "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[14px] border px-2.5 text-[12px] font-medium transition-colors",
         on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-surface text-muted-foreground hover:text-foreground",
       )}
     >

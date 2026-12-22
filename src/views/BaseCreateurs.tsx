@@ -218,7 +218,7 @@ export function BaseCreateurs() {
   return (
     <div className="flex flex-col gap-4">
       {sqlMissing && (
-        <div className="rounded-[14px] bg-surface p-3 text-[12px] text-muted-foreground">
+        <div className="rounded-[20px] bg-surface p-3 text-[12px] text-muted-foreground">
           La base s'affiche déjà avec les profils lus. Les listes pour les marques, la niche et la ville corrigées et le retrait RGPD arrivent dès que le SQL <span className="font-mono">2026-11-16-base-createurs.sql</span> est lancé.
         </div>
       )}
@@ -239,7 +239,7 @@ export function BaseCreateurs() {
       {tab === "base" ? (
         <>
           {/* Filtres */}
-          <div className="flex flex-col gap-2 rounded-[18px] bg-surface p-3 sm:p-4">
+          <div className="flex flex-col gap-2 rounded-[22px] bg-surface p-3 sm:p-4">
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher : nom, @compte, mot de la bio, marque…" className={cn(IN, "w-full bg-background")} aria-label="Chercher dans la base" />
             <div className="flex flex-wrap items-center gap-2">
               <select value={niche} onChange={(e) => setNiche(e.target.value)} className={IN} aria-label="Niche">
@@ -290,13 +290,13 @@ export function BaseCreateurs() {
           {rows === null ? (
             <div className="flex items-center gap-2 p-6 text-[13px] text-muted-foreground"><Spin size={16} /> Chargement de la base…</div>
           ) : filtered.length === 0 ? (
-            <div className="rounded-[18px] bg-surface p-6 text-center text-[13px] text-muted-foreground">
+            <div className="rounded-[22px] bg-surface p-6 text-center text-[13px] text-muted-foreground">
               {creators.length === 0 ? (
                 <>La base est vide pour l'instant. Elle se remplit à chaque passage des radars du Sourcing.</>
               ) : active ? "Personne ne correspond à ces filtres." : retires ? "Personne n'a été retiré." : "Personne à montrer."}
             </div>
           ) : (
-            <div className="overflow-hidden rounded-[18px] bg-surface">
+            <div className="overflow-hidden rounded-[22px] bg-surface">
               <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2 text-[12px] text-muted-foreground">
                 <span>{filtered.length.toLocaleString("fr-FR")} créateur{filtered.length > 1 ? "s" : ""}</span>
                 <button type="button" onClick={() => setPicked(new Set(filtered.slice(0, shown).map((c) => c.username)))} className="font-medium text-primary">Tout sélectionner</button>
@@ -461,7 +461,7 @@ function CreatorDetail({ c, onMeta, onScouting, onRetirer, onRemettre }: Paramet
         <input id={`v-${c.username}`} value={ville} onChange={(e) => setVille(e.target.value)} list="base-villes" placeholder="Ex. Lyon" className={IN} />
         <datalist id="base-villes">{VILLES.map((v) => <option key={v} value={v} />)}</datalist>
         <label className="text-[12px] font-medium text-muted-foreground" htmlFor={`o-${c.username}`}>Note de l'agence</label>
-        <textarea id={`o-${c.username}`} value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="Jamais montrée aux marques" className="rounded-[14px] border border-border bg-surface px-3 py-2 text-[13px] text-foreground outline-none focus:border-primary" />
+        <textarea id={`o-${c.username}`} value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="Jamais montrée aux marques" className="rounded-[20px] border border-border bg-surface px-3 py-2 text-[13px] text-foreground outline-none focus:border-primary" />
         <button type="button" onClick={() => void save()} className="h-9 rounded-full bg-primary text-[13px] font-semibold text-primary-foreground">Enregistrer</button>
       </div>
     </div>
@@ -506,19 +506,19 @@ function Lists(props: {
   };
 
   if (sqlMissing) {
-    return <div className="rounded-[18px] bg-surface p-6 text-[13px] text-muted-foreground">Les listes arrivent dès que le SQL <span className="font-mono">2026-11-16-base-createurs.sql</span> est lancé.</div>;
+    return <div className="rounded-[22px] bg-surface p-6 text-[13px] text-muted-foreground">Les listes arrivent dès que le SQL <span className="font-mono">2026-11-16-base-createurs.sql</span> est lancé.</div>;
   }
 
   return (
     <div className="flex flex-col gap-3">
       <DisposDuMois onDone={props.onReload} />
-      <form onSubmit={(e) => { e.preventDefault(); void create(); }} className="flex flex-wrap gap-2 rounded-[18px] bg-surface p-3">
+      <form onSubmit={(e) => { e.preventDefault(); void create(); }} className="flex flex-wrap gap-2 rounded-[22px] bg-surface p-3">
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Nouvelle liste : « Running Lyon pour Decathlon »" className={cn(IN, "min-w-0 flex-1 bg-background")} aria-label="Nom de la nouvelle liste" />
         <button type="submit" disabled={!title.trim() || busy} className="h-9 rounded-full bg-foreground px-4 text-[13px] font-semibold text-background disabled:opacity-40">Créer</button>
       </form>
 
       {lists.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-[18px] bg-surface p-8 text-center text-[13px] text-muted-foreground">
+        <div className="flex flex-col items-center gap-2 rounded-[22px] bg-surface p-8 text-center text-[13px] text-muted-foreground">
           <TtpSpider className="h-6 w-6 text-faint" />
           Pas encore de liste. Crée-en une ici, ou coche des créateurs dans « La base » puis « Nouvelle liste ».
         </div>
@@ -558,7 +558,7 @@ function DisposDuMois({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <div className="flex flex-col gap-2 rounded-[18px] bg-surface p-3">
+    <div className="flex flex-col gap-2 rounded-[22px] bg-surface p-3">
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" disabled={!!busy} onClick={() => void run(cur)} className="h-9 rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground disabled:opacity-40">
           {busy === cur ? <Spin /> : "Générer les dispos du mois"}
@@ -574,7 +574,7 @@ function DisposDuMois({ onDone }: { onDone: () => void }) {
         </HelpTip>
       </div>
       {notes.length > 0 && (
-        <div className="rounded-[14px] bg-background/50 px-3 py-2 text-[12px] text-muted-foreground">
+        <div className="rounded-[20px] bg-background/50 px-3 py-2 text-[12px] text-muted-foreground">
           <div className="mb-1 font-semibold text-foreground">À vérifier avant l'envoi</div>
           <ul className="flex flex-col gap-0.5">
             {notes.map((n) => <li key={n}>{n}</li>)}
@@ -595,7 +595,7 @@ function ListCard({ l, byUser, open, onOpen, onSave, onCopy, onRemove }: {
   const reach = people.reduce((s, c) => s + (c.data.followers ?? 0), 0);
 
   return (
-    <div className="overflow-hidden rounded-[18px] bg-surface">
+    <div className="overflow-hidden rounded-[22px] bg-surface">
       <button type="button" onClick={onOpen} aria-expanded={open} className="flex w-full items-center gap-3 px-4 py-3 text-left">
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[14px] font-semibold text-foreground">{l.title}</span>
@@ -611,11 +611,11 @@ function ListCard({ l, byUser, open, onOpen, onSave, onCopy, onRemove }: {
             <input value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => title.trim() && title !== l.title && void onSave({ title: title.trim() })} className={cn(IN, "bg-background")} aria-label="Titre de la liste" />
             <input value={brand} onChange={(e) => setBrand(e.target.value)} onBlur={() => brand !== (l.brand ?? "") && void onSave({ brand: brand.trim() || null })} placeholder="Pour quelle marque ?" className={cn(IN, "bg-background")} aria-label="Marque" />
           </div>
-          <textarea value={intro} onChange={(e) => setIntro(e.target.value)} onBlur={() => intro !== (l.intro ?? "") && void onSave({ intro: intro.trim() || null })} rows={2} placeholder="Un mot pour la marque, en haut de la page (facultatif)" className="rounded-[14px] border border-border bg-background px-3 py-2 text-[13px] text-foreground outline-none focus:border-primary" aria-label="Introduction" />
+          <textarea value={intro} onChange={(e) => setIntro(e.target.value)} onBlur={() => intro !== (l.intro ?? "") && void onSave({ intro: intro.trim() || null })} rows={2} placeholder="Un mot pour la marque, en haut de la page (facultatif)" className="rounded-[20px] border border-border bg-background px-3 py-2 text-[13px] text-foreground outline-none focus:border-primary" aria-label="Introduction" />
           {people.length === 0 ? (
             <div className="text-[12px] text-faint">Liste vide. Va dans « La base », coche des créateurs, puis choisis cette liste.</div>
           ) : (
-            <ul className="divide-y divide-border rounded-[14px] bg-background/50">
+            <ul className="divide-y divide-border rounded-[20px] bg-background/50">
               {people.map((c) => (
                 <li key={c.username} className="flex items-center gap-3 px-3 py-2">
                   <Avatar src={c.data.picture} name={c.data.name || c.username} />

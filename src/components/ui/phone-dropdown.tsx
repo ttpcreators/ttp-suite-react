@@ -56,7 +56,7 @@ export function PhoneDropdown({ items, value, onChange, label, className, dark =
           <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-60" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="max-h-[60vh] w-64 overflow-y-auto rounded-[18px] p-1.5">
+      <PopoverContent align="start" className="max-h-[60vh] w-64 overflow-y-auto rounded-[22px] p-1.5">
         <div role="listbox" aria-label={label}>
           {items.map((it) => {
             const on = it.value === value;
@@ -70,7 +70,7 @@ export function PhoneDropdown({ items, value, onChange, label, className, dark =
                   disabled={it.disabled}
                   onClick={() => { onChange(it.value); setOpen(false); }}
                   className={cn(
-                    "flex h-11 w-full items-center gap-2.5 rounded-[12px] px-3 text-left text-[15px] transition-colors hover:bg-rowhover disabled:text-faint",
+                    "flex h-11 w-full items-center gap-2.5 rounded-[16px] px-3 text-left text-[15px] transition-colors hover:bg-rowhover disabled:text-faint",
                     on ? "font-semibold text-foreground" : "text-foreground",
                   )}
                 >

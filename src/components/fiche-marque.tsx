@@ -169,7 +169,7 @@ export function FicheMarque({ brand, data, contacts, prospects, onRetour, onCont
           <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-7">
             <div className={COLONNE}>
               {(!pret || action) && (
-                <section aria-label="À faire maintenant" aria-busy={!pret} className="order-1 lg:order-none rounded-[22px] bg-surface p-5">
+                <section aria-label="À faire maintenant" aria-busy={!pret} className="order-1 lg:order-none rounded-[24px] bg-surface p-5">
                   <p className="text-[13px] font-semibold text-muted-foreground">À faire maintenant</p>
                   {pret && action ? (
                     <>
@@ -225,14 +225,14 @@ export function FicheMarque({ brand, data, contacts, prospects, onRetour, onCont
       )}
       {contrat && (
         <Overlay className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4" label={contrat.titre} onClose={() => setContrat(null)}>
-          <div className="flex max-h-[90dvh] w-full max-w-3xl flex-col gap-4 rounded-[22px] bg-surface p-5" onClick={(e) => e.stopPropagation()}>
+          <div className="flex max-h-[90dvh] w-full max-w-3xl flex-col gap-4 rounded-[24px] bg-surface p-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between gap-3">
               <h3 className="truncate text-[17px] font-semibold text-foreground">{contrat.titre}</h3>
               <button type="button" onClick={() => setContrat(null)} aria-label="Fermer" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground">
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <iframe title={contrat.titre} srcDoc={contrat.html} sandbox="allow-same-origin" className="h-[65dvh] w-full rounded-[14px] border border-border bg-white" />
+            <iframe title={contrat.titre} srcDoc={contrat.html} sandbox="allow-same-origin" className="h-[65dvh] w-full rounded-[20px] border border-border bg-white" />
             <button type="button" onClick={() => printHtml(contrat.html)} className="flex h-11 items-center justify-center gap-2 self-end rounded-full bg-field px-5 text-[14px] font-semibold text-foreground transition-colors hover:bg-rowhover">
               <FileDown className="h-4 w-4" /> Enregistrer en PDF
             </button>

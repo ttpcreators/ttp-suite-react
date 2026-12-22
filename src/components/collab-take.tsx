@@ -99,7 +99,7 @@ export function CollabTakeCard({ collab }: { collab: { id: string; brand: string
   const pct = (n: number) => `${String(Math.round(n * 10) / 10).replace(".", ",")} %`;
 
   return (
-    <div className="rounded-[20px] bg-panel p-4">
+    <div className="rounded-[24px] bg-panel p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h3 className="flex items-center gap-1.5 text-[17px] font-semibold text-foreground">
           Ce que je prends
@@ -114,7 +114,7 @@ export function CollabTakeCard({ collab }: { collab: { id: string; brand: string
       </div>
       <div className="mb-3 flex flex-col gap-1.5">
         <span className="px-1 text-[12px] text-muted-foreground">Origine du deal{hasContract ? " (taux du contrat)" : " (pas de contrat : taux de la fiche)"}</span>
-        <div role="group" aria-label="Origine du deal" className="flex flex-col gap-0.5 rounded-[20px] bg-field p-0.5 sm:flex-row">
+        <div role="group" aria-label="Origine du deal" className="flex flex-col gap-0.5 rounded-[24px] bg-field p-0.5 sm:flex-row">
           {DEAL_ORIGINS.map((o) => (
             <button key={o.value} type="button" aria-pressed={origin === o.value} disabled={saving} onClick={() => void saveOrigin(o.value)} className={cn(seg(origin === o.value), "h-auto min-h-9 py-1.5 leading-tight")}>{o.label}</button>
           ))}

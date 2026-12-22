@@ -157,7 +157,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
 
   if (entries.length === 0)
     return (
-      <div className="rounded-[22px] bg-surface p-8 text-center">
+      <div className="rounded-[24px] bg-surface p-8 text-center">
         <Activity className="mx-auto h-8 w-8 text-faint" />
         <div className="mt-3 text-sm font-medium text-foreground">{t("Pas encore de mesures")}</div>
         <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
@@ -208,7 +208,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
 
       {/* Cartes de synthèse */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-[22px] bg-surface p-[18px]">
+        <div className="rounded-[24px] bg-surface p-[18px]">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
             <Activity className="h-3 w-3" /> {t("Dernier taux")}
           </div>
@@ -220,7 +220,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
             </div>
           )}
         </div>
-        <div className="rounded-[22px] bg-surface p-[18px]">
+        <div className="rounded-[24px] bg-surface p-[18px]">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
             <Users className="h-3 w-3" /> {t("Abonnés")}
           </div>
@@ -232,14 +232,14 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
             </div>
           )}
         </div>
-        <div className="rounded-[22px] bg-surface p-[18px]">
+        <div className="rounded-[24px] bg-surface p-[18px]">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
             <Hash className="h-3 w-3" /> {t("Mesures")}
           </div>
           <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">{points.length}</div>
           <div className="mt-1 text-[11px] text-faint">{PLATFORM_LABELS[platform] ?? platform}</div>
         </div>
-        <div className="rounded-[22px] bg-surface p-[18px]">
+        <div className="rounded-[24px] bg-surface p-[18px]">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
             <TrendingUp className="h-3 w-3" /> {t("Meilleur taux")}
           </div>
@@ -250,7 +250,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
       </div>
 
       {/* Évolution du taux d'engagement */}
-      <div className="rounded-[22px] bg-surface p-5">
+      <div className="rounded-[24px] bg-surface p-5">
         <div className="mb-4 text-sm font-semibold">{t("Évolution du taux d'engagement")}</div>
         {points.length < 2 ? (
           <p className="py-6 text-center text-xs text-muted-foreground">
@@ -283,7 +283,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Évolution des abonnés */}
-        <div className="rounded-[22px] bg-surface p-5">
+        <div className="rounded-[24px] bg-surface p-5">
           <div className="mb-4 text-sm font-semibold">{t("Évolution des abonnés")}</div>
           {points.filter((x) => x.followers > 0).length < 2 ? (
             <p className="py-6 text-center text-xs text-muted-foreground">
@@ -315,7 +315,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
         </div>
 
         {/* Volume d'interactions par mesure */}
-        <div className="rounded-[22px] bg-surface p-5">
+        <div className="rounded-[24px] bg-surface p-5">
           <div className="mb-4 text-sm font-semibold">{t("Interactions par mesure (30 j)")}</div>
           {points.length === 0 ? (
             <p className="py-6 text-center text-xs text-muted-foreground">{t("Aucune mesure.")}</p>
@@ -348,7 +348,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
       </div>
 
       {/* Détail des mesures */}
-      <div className="rounded-[22px] bg-surface p-5">
+      <div className="rounded-[24px] bg-surface p-5">
         <div className="mb-3 text-[14px] font-semibold">{t("Mesures enregistrées")}</div>
         {/* Liste à filets ; sur téléphone, le détail passe sous la date (plus de colonne écrasée). */}
         <div className="divide-y divide-border border-t border-border">
@@ -493,7 +493,7 @@ function AllCreatorsPanel({ entries, onOpen, period, setPeriod }: { entries: Sui
         </Select>
       </div>
 
-      <div className="grid grid-cols-2 gap-x-4 gap-y-5 rounded-[22px] bg-surface p-5 sm:p-6 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-5 rounded-[24px] bg-surface p-5 sm:p-6 sm:grid-cols-3">
         {[
           { l: "Créateurs suivis", v: String(rows.length), icon: Users },
           { l: "Moyenne des dernières mesures", v: `${String(avgEr).replace(".", ",")} %`, icon: Activity },
@@ -534,7 +534,7 @@ function AllCreatorsPanel({ entries, onOpen, period, setPeriod }: { entries: Sui
             key={r.creator}
             type="button"
             onClick={() => onOpen(r.creator)}
-            className="flex items-center gap-3 rounded-[22px] bg-surface p-3.5 text-left transition-colors hover:bg-rowhover"
+            className="flex items-center gap-3 rounded-[24px] bg-surface p-3.5 text-left transition-colors hover:bg-rowhover"
           >
             <div className="min-w-0 flex-1">
               <div className="truncate text-[13px] font-semibold text-foreground">{titleCase(r.creator)}</div>

@@ -152,7 +152,7 @@ export function SpiderScan({
   const pad = (n: number) => String(n).padStart(3, "0");
 
   return (
-    <div ref={box} className={cn("relative overflow-hidden rounded-[18px] bg-white text-[#111] ring-1 ring-black/5 dark:bg-[#0E0E10] dark:text-[#F2F2F4] dark:ring-white/10", className)} style={{ height }} role="status" aria-live="polite">
+    <div ref={box} className={cn("relative overflow-hidden rounded-[22px] bg-white text-[#111] ring-1 ring-black/5 dark:bg-[#0E0E10] dark:text-[#F2F2F4] dark:ring-white/10", className)} style={{ height }} role="status" aria-live="polite">
       <span className="sr-only">Recherche en cours sur {label}</span>
 
       {/* Les lignes que l'araignée lit */}

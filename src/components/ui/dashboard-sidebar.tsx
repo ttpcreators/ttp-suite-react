@@ -40,7 +40,7 @@ const PILL_SPRING = { type: "spring", stiffness: 520, damping: 44, mass: 0.7 } a
 /** Ligne de menu (pleine largeur, 34 px). `pill` : le fond actif est le repère animé (ActivePill). */
 export const sbItemCls = (active: boolean, pill = false) =>
   cn(
-    "relative isolate flex h-[34px] w-full select-none items-center gap-[11px] rounded-[8px] border px-2 text-left text-[14px] text-foreground transition-[background-color] duration-[var(--dur-press)] focus-visible:outline-offset-[-2px]",
+    "relative isolate flex h-[34px] w-full select-none items-center gap-[11px] rounded-[12px] border px-2 text-left text-[14px] text-foreground transition-[background-color] duration-[var(--dur-press)] focus-visible:outline-offset-[-2px]",
     active ? (pill ? "border-transparent" : ACTIVE_BG) : cn("border-transparent", HOVER_BG),
   );
 /** Icône d'une ligne de menu (gris foncé, même actif). */
@@ -48,7 +48,7 @@ export const sbIconCls = (_active: boolean) => "h-4 w-4 shrink-0 text-foreground
 /** Bouton carré du rail replié (icône seule). */
 export const sbRailCls = (active: boolean) =>
   cn(
-    "grid h-10 w-10 shrink-0 place-items-center rounded-[8px] border transition-[color,background-color] duration-[var(--dur-press)]",
+    "grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border transition-[color,background-color] duration-[var(--dur-press)]",
     active ? cn(ACTIVE_BG, ACTIVE_TEXT) : cn("border-transparent text-foreground/60 hover:text-foreground", HOVER_BG),
   );
 const rowKey = (groupId: string, itemId: string) => `r:${groupId}/${itemId}`;
@@ -75,7 +75,7 @@ function ActivePill({ sub = false }: { sub?: boolean }) {
     <motion.span
       layoutId="sb-active-pill"
       aria-hidden
-      className={cn("absolute -inset-px -z-10 rounded-[8px] border", ACTIVE_BG, sub && "shadow-none")}
+      className={cn("absolute -inset-px -z-10 rounded-[12px] border", ACTIVE_BG, sub && "shadow-none")}
       transition={reduce ? { duration: 0 } : PILL_SPRING}
     />
   );
@@ -104,7 +104,8 @@ export function SbCount({ n, className, tone }: { n: number; className?: string;
       title={what}
       aria-label={what}
       className={cn(
-        "shrink-0 text-[12px] tabular-nums",
+        // Dans un rond blanc en relief (Marc, 22/12).
+        "grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-surface px-1.5 text-[12px] leading-none tabular-nums shadow-[0_1px_2px_rgba(0,0,0,0.08),0_0_0_1px_rgba(0,0,0,0.04)]",
         // Chiffres en bleu (Marc, 22/12) ; les retards restent en rouge.
         tone === "late" ? "font-medium text-late" : "font-medium text-primary",
         className,
@@ -318,7 +319,7 @@ function ItemBlock({
                       onContextMenu={c.pinnable && onItemContext ? (e) => onItemContext(c.id, e) : undefined}
                       aria-current={on ? "page" : undefined}
                       className={cn(
-                        "relative isolate flex h-[30px] w-full select-none items-center gap-2.5 rounded-[8px] px-2 text-left text-[13px] transition-[color,background-color] duration-[var(--dur-press)] focus-visible:outline-offset-[-2px]",
+                        "relative isolate flex h-[30px] w-full select-none items-center gap-2.5 rounded-[12px] px-2 text-left text-[13px] transition-[color,background-color] duration-[var(--dur-press)] focus-visible:outline-offset-[-2px]",
                         on ? "text-foreground" : cn("text-foreground/70 hover:text-foreground", HOVER_BG),
                         pin && "pr-9",
                       )}
@@ -474,7 +475,7 @@ function Group({
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="flex h-8 select-none items-center gap-2 rounded-[8px] px-2 text-left text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+        className="flex h-8 select-none items-center gap-2 rounded-[12px] px-2 text-left text-[13px] text-muted-foreground transition-colors hover:text-foreground"
       >
         {open ? <ChevronDown className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} /> : <ChevronRight className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />}
         <span className="min-w-0 flex-1 truncate">{group.label}</span>
@@ -500,7 +501,7 @@ function Group({
 /** Logo carré TTP : monogramme blanc sur le bordeaux de la marque. */
 export function SidebarLogo({ className = "h-8 w-8" }: { className?: string }) {
   return (
-    <div className={cn("shrink-0 overflow-hidden rounded-[8px] bg-brand", className)}>
+    <div className={cn("shrink-0 overflow-hidden rounded-[12px] bg-brand", className)}>
       <img src={`${BASE}cover.png?v=3`} alt="TTP" className="h-full w-full object-cover" />
     </div>
   );
@@ -525,7 +526,7 @@ export function SidebarBrand({
 }) {
   const [open, setOpen] = useState(false);
   const t = useT();
-  const card = "flex min-w-0 flex-1 items-center gap-3 rounded-[10px] p-0.5 pr-1 text-left";
+  const card = "flex min-w-0 flex-1 items-center gap-3 rounded-[14px] p-0.5 pr-1 text-left";
   const inner = (
     <>
       <SidebarLogo />
@@ -536,7 +537,7 @@ export function SidebarBrand({
     </>
   );
   return (
-    <div className="mb-4 flex items-center gap-1 rounded-[14px] border border-border p-2 shadow-[0_1px_2px_rgba(11,11,13,0.04)]">
+    <div className="mb-4 flex items-center gap-1 rounded-[20px] border border-border p-2 shadow-[0_1px_2px_rgba(11,11,13,0.04)]">
       {options ? (
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
@@ -555,7 +556,7 @@ export function SidebarBrand({
                   o.onSelect();
                   setOpen(false);
                 }}
-                className="flex w-full items-center gap-2.5 rounded-[8px] px-2 py-1.5 text-left transition-colors hover:bg-rowhover"
+                className="flex w-full items-center gap-2.5 rounded-[12px] px-2 py-1.5 text-left transition-colors hover:bg-rowhover"
               >
                 <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border text-foreground/70">
                   <o.icon className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -576,7 +577,7 @@ export function SidebarBrand({
         <button
           type="button"
           onClick={onCollapse}
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-[8px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-[12px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
           title={t("Replier le menu")}
           aria-label={t("Replier le menu")}
         >
@@ -613,7 +614,7 @@ export function SidebarUser({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className={cn("flex w-full min-w-0 items-center gap-2.5 rounded-[12px] p-1.5 pr-2 text-left transition-colors", HOVER_BG, "data-[state=open]:bg-rowhover")}
+          className={cn("flex w-full min-w-0 items-center gap-2.5 rounded-[16px] p-1.5 pr-2 text-left transition-colors", HOVER_BG, "data-[state=open]:bg-rowhover")}
         >
           {avatar}
           <span className="min-w-0 flex-1">
@@ -640,7 +641,7 @@ export function SidebarUser({
               setOpen(false);
               a.onClick();
             }}
-            className="flex w-full items-center gap-2.5 rounded-[8px] px-2 py-1.5 text-left text-[13px] text-foreground/80 transition-colors hover:bg-rowhover hover:text-foreground"
+            className="flex w-full items-center gap-2.5 rounded-[12px] px-2 py-1.5 text-left text-[13px] text-foreground/80 transition-colors hover:bg-rowhover hover:text-foreground"
           >
             <a.icon className="h-4 w-4 shrink-0 text-foreground/50" strokeWidth={1.75} />
             {a.label}

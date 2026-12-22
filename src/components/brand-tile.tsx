@@ -18,7 +18,7 @@ export function BrandTile({ brand, email, creator, photoUrl, size = "sm", onAcce
         name={brand}
         email={email ?? null}
         brand={brand}
-        className={size === "lg" ? "h-14 w-14 rounded-[16px]" : "h-9 w-9 rounded-[11px]"}
+        className={size === "lg" ? "h-14 w-14 rounded-[20px]" : "h-9 w-9 rounded-[11px]"}
         fallback={brandInitials(brand)}
         fallbackClassName={cn(
           "font-semibold tracking-[-0.02em]",
@@ -49,7 +49,7 @@ export function MasterList<T extends { id: string }>({ groups, selectedId, onPic
   row: (item: T, on: boolean) => { tile: React.ReactNode; title: string; sub?: string; right?: string };
 }) {
   return (
-    <div className="flex flex-col gap-3 rounded-[22px] bg-surface p-3 lg:sticky lg:top-0 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto">
+    <div className="flex flex-col gap-3 rounded-[24px] bg-surface p-3 lg:sticky lg:top-0 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto">
       {groups.filter((g) => g.items.length).map((g) => (
         <section key={g.key}>
           <h3 className="flex items-center justify-between px-2 pb-1 pt-1.5 text-[12px] font-semibold text-muted-foreground">
@@ -66,7 +66,7 @@ export function MasterList<T extends { id: string }>({ groups, selectedId, onPic
                   onClick={() => onPick(it.id)}
                   aria-current={on ? "true" : undefined}
                   className={cn(
-                    "flex min-h-11 w-full items-center gap-3 rounded-[14px] px-2.5 py-2 text-left transition-[background-color,transform] duration-[var(--dur-press)] active:scale-[0.99]",
+                    "flex min-h-11 w-full items-center gap-3 rounded-[20px] px-2.5 py-2 text-left transition-[background-color,transform] duration-[var(--dur-press)] active:scale-[0.99]",
                     on ? "bg-primary text-primary-foreground" : "hover:bg-rowhover",
                   )}
                 >
@@ -89,7 +89,7 @@ export function MasterList<T extends { id: string }>({ groups, selectedId, onPic
 /** Lignes « libellé · valeur » d'une fiche détail. */
 export function DetailRows({ rows }: { rows: [string, React.ReactNode][] }) {
   return (
-    <dl className="divide-y divide-border rounded-[16px] bg-panel">
+    <dl className="divide-y divide-border rounded-[20px] bg-panel">
       {rows.map(([k, v]) => (
         <div key={k} className="flex min-h-11 items-center justify-between gap-4 px-4 py-2.5">
           <dt className="shrink-0 text-[13px] text-muted-foreground">{k}</dt>

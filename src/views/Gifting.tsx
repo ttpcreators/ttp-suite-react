@@ -354,15 +354,15 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
 
       {/* Contenu */}
       {error ? (
-        <div className="rounded-[22px] bg-surface p-5">
+        <div className="rounded-[24px] bg-surface p-5">
           <AnimatedBadge status="danger" size="sm">Erreur de chargement</AnimatedBadge>
         </div>
       ) : loading ? (
-        <div className="rounded-[22px] bg-surface p-5">
+        <div className="rounded-[24px] bg-surface p-5">
           <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
         </div>
       ) : shown.length === 0 ? (
-        <div className="rounded-[22px] bg-surface px-6 py-12 text-center">
+        <div className="rounded-[24px] bg-surface px-6 py-12 text-center">
           <div className="mx-auto mb-4 grid size-12 place-items-center rounded-2xl bg-signalsoft text-signaltext">
             <Gift className="size-5" />
           </div>
@@ -412,10 +412,10 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
       ) : view === "cards" ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {shown.map((g) => (
-            <SwipeRow key={g.id} className="rounded-[22px]" actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void remove(g) }]}>
+            <SwipeRow key={g.id} className="rounded-[24px]" actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void remove(g) }]}>
               <article
                 onClick={() => setViewG(g)}
-                className="flex cursor-pointer flex-col rounded-[22px] bg-surface p-5 transition-colors hover:bg-rowhover/40"
+                className="flex cursor-pointer flex-col rounded-[24px] bg-surface p-5 transition-colors hover:bg-rowhover/40"
               >
                 <div className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">
@@ -474,7 +474,7 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
           ))}
         </div>
       ) : (
-        <div className="overflow-hidden rounded-[22px] bg-surface divide-y divide-border">
+        <div className="overflow-hidden rounded-[24px] bg-surface divide-y divide-border">
           {shown.map((g) => (
             <SwipeRow key={g.id} actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void remove(g) }]}>
               <div
@@ -647,7 +647,7 @@ function GiftPanel({ g, photoUrl, onStatus, onEdit, onRemove, onLinked }: {
   ];
   const title = `${g.brand || g.product || "Gifting"}${g.creator ? ` × ${titleCase(g.creator)}` : ""}`;
   return (
-    <div className="flex flex-col gap-4 rounded-[22px] bg-surface p-4 sm:p-5">
+    <div className="flex flex-col gap-4 rounded-[24px] bg-surface p-4 sm:p-5">
       <div className="flex items-start gap-3">
         <BrandTile brand={g.brand || g.product || "?"} email={g.contact_email} creator={g.creator} photoUrl={photoUrl} size="lg" />
         <div className="min-w-0 flex-1">
@@ -673,7 +673,7 @@ function GiftPanel({ g, photoUrl, onStatus, onEdit, onRemove, onLinked }: {
       <DetailRows rows={rows} />
 
       {ready && (
-        <dl className="rounded-[16px] bg-panel">
+        <dl className="rounded-[20px] bg-panel">
           <ObjectCollabLink table="gifting" id={g.id} creator={g.creator} asRow />
         </dl>
       )}

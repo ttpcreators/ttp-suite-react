@@ -18,7 +18,7 @@ export function CarteAccueil({ titre, droite, children, className, corps }: {
   corps?: string;
 }) {
   return (
-    <section aria-label={titre} className={cn("overflow-hidden rounded-[14px] border border-border bg-surface shadow-card", className)}>
+    <section aria-label={titre} className={cn("overflow-hidden rounded-[20px] border border-border bg-surface shadow-card", className)}>
       <div className="flex items-baseline justify-between gap-3 px-4 pb-2 pt-3.5 md:px-5">
         <h2 className="text-[17px] font-medium leading-tight text-foreground">{titre}</h2>
         {droite != null && <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">{droite}</span>}
@@ -34,7 +34,7 @@ export type ChiffreCle = { label: string; valeur: number | string; note?: string
 export function ChiffresCles({ items }: { items: ChiffreCle[] }) {
   if (!items.length) return null;
   return (
-    <div className="mb-6 grid grid-cols-2 overflow-hidden rounded-[14px] border border-border bg-surface shadow-card lg:grid-cols-4">
+    <div className="mb-6 grid grid-cols-2 overflow-hidden rounded-[20px] border border-border bg-surface shadow-card lg:grid-cols-4">
       {items.map((c, i) => {
         const body = (
           <>

@@ -10,9 +10,9 @@ const bar = "rounded-full bg-field motion-safe:animate-pulse";
 /** Une carte : titre, deux lignes, et un bouton si `action`. */
 export function SkeletonCard({ action = false, className }: { action?: boolean; className?: string }) {
   return (
-    <div aria-hidden className={cn("flex flex-col gap-3 rounded-[20px] bg-surface p-4 shadow-sm", className)}>
+    <div aria-hidden className={cn("flex flex-col gap-3 rounded-[24px] bg-surface p-4 shadow-sm", className)}>
       <div className="flex items-center gap-3">
-        <div className="h-11 w-11 shrink-0 rounded-[12px] bg-field motion-safe:animate-pulse" />
+        <div className="h-11 w-11 shrink-0 rounded-[16px] bg-field motion-safe:animate-pulse" />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className={cn(bar, "h-3.5 w-2/5")} />
           <div className={cn(bar, "h-3 w-3/5")} />
@@ -37,7 +37,7 @@ export function SkeletonList({ count = 3, action = false, label }: { count?: num
 /** Le grand chiffre d'une page (Gains) avec sa ligne de détail. */
 export function SkeletonFigure({ label }: { label: string }) {
   return (
-    <div role="status" aria-label={label} className="flex flex-col gap-3 rounded-[22px] bg-surface p-5 shadow-sm">
+    <div role="status" aria-label={label} className="flex flex-col gap-3 rounded-[24px] bg-surface p-5 shadow-sm">
       <div className={cn(bar, "h-3.5 w-24")} />
       <div className={cn(bar, "h-10 w-40")} />
       <div className={cn(bar, "h-3 w-52")} />

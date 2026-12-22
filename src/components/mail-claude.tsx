@@ -255,7 +255,7 @@ export function ClaudeConsigne({ onStart, onCopy, onClose, withThread }: {
         }}
         placeholder="Consigne (facultatif) : accepte pour le 14, décline poliment, demande le budget…"
         aria-label="Consigne pour la réponse"
-        className="h-9 min-w-0 rounded-[10px] border border-border bg-surface px-3 text-[13px] text-foreground outline-none placeholder:text-faint focus:border-primary"
+        className="h-9 min-w-0 rounded-[14px] border border-border bg-surface px-3 text-[13px] text-foreground outline-none placeholder:text-faint focus:border-primary"
       />
       <p className="text-[11.5px] leading-snug text-faint">
         {withThread ? "Tout l'échange part avec la demande." : "Claude lit le fil avec le connecteur."} La réponse revient ici, rien n'est envoyé.
