@@ -5,8 +5,9 @@ import { cn } from "@/lib/utils";
 import { TONE_TEXT } from "@/lib/statusTone";
 
 /*
- * Accueil de l'espace créateur (docs/PARCOURS.md, lot 2) : une phrase, la prochaine étape en
- * bordeaux, puis des listes. Présentation seulement ; les règles sont dans
+ * Accueil de l'espace créateur (docs/PARCOURS.md, lot 2) : une phrase, la prochaine étape,
+ * puis des listes. Mêmes cartes que l'espace agence (Marc, 22/12/2026 : « que ça ressemble à
+ * celui de l'agence ») : carte blanche, titre dans la carte, bleu pour l'action, pas de gras. Présentation seulement ; les règles sont dans
  * src/lib/creatorAccueil.ts et les données dans src/views/CreatorSpace.tsx.
  */
 
@@ -19,7 +20,7 @@ export function PhraseAccueil({ children }: { children: ReactNode }) {
   );
 }
 
-/** « Ta prochaine étape » : le seul aplat bordeaux de l'app, et un seul bouton. Le titre ouvre le détail. */
+/** « Ta prochaine étape » : une carte blanche mise en avant, un seul bouton bleu. Le titre ouvre le détail. */
 export function ProchaineEtape({ quand, titre, detail, bouton, busy, onAction, onOpen }: {
   quand: string | null;
   titre: string;
@@ -33,20 +34,20 @@ export function ProchaineEtape({ quand, titre, detail, bouton, busy, onAction, o
 }) {
   const t = useT();
   return (
-    <section aria-label={t("Ta prochaine étape")} className="rounded-[24px] bg-brand p-5 text-white md:p-6">
-      <div className="flex items-center justify-between gap-3 text-[13px] font-semibold text-white/80">
-        <span>{t("Ta prochaine étape")}</span>
-        {quand && <span className="shrink-0 tabular-nums">{quand}</span>}
+    <section aria-label={t("Ta prochaine étape")} className="rounded-[20px] border border-border bg-surface p-5 shadow-card md:p-6">
+      <div className="flex items-center justify-between gap-3 text-[13px] font-medium">
+        <span className="inline-flex items-center gap-1.5 text-primary"><span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />{t("Ta prochaine étape")}</span>
+        {quand && <span className={cn("shrink-0 tabular-nums", /retard|late/i.test(quand) ? "text-late" : "text-muted-foreground")}>{quand}</span>}
       </div>
       <button type="button" onClick={onOpen ?? onAction} disabled={!onOpen && !onAction} className="mt-3 block w-full text-left">
-        <h2 className="text-[24px] font-semibold leading-tight tracking-[-0.02em] [overflow-wrap:anywhere] md:text-[28px]">{titre}</h2>
-        <span className="mt-1.5 line-clamp-3 text-[14px] leading-snug text-white/80 [overflow-wrap:anywhere]">{detail}</span>
+        <h2 className="text-[24px] font-medium leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere] md:text-[28px]">{titre}</h2>
+        <span className="mt-1.5 line-clamp-3 text-[14px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">{detail}</span>
       </button>
       {bouton && <button
         type="button"
         onClick={onAction}
         disabled={busy}
-        className="mt-5 h-11 w-full truncate rounded-full bg-white px-6 text-[14px] font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-60 md:w-auto"
+        className="mt-5 h-11 w-full truncate rounded-full bg-primary px-6 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60 md:w-auto"
       >
         {bouton}
       </button>}
@@ -54,13 +55,13 @@ export function ProchaineEtape({ quand, titre, detail, bouton, busy, onAction, o
   );
 }
 
-/** Un titre gris, « Tout voir » (ou une note) à droite, et une carte blanche de lignes. */
+/** Une carte blanche : le titre et « Tout voir » (ou une note) en tête, puis les lignes (comme « Mes tâches » de l'agence). */
 export function ListeAccueil({ titre, note, onToutVoir, children }: { titre: string; note?: string; onToutVoir?: () => void; children: ReactNode }) {
   const t = useT();
   return (
-    <section aria-label={titre} className="min-w-0">
-      <div className="flex items-baseline justify-between gap-3 px-1 pb-2">
-        <h2 className="text-[14px] font-semibold text-muted-foreground">{titre}</h2>
+    <section aria-label={titre} className="min-w-0 overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
+      <div className="flex items-baseline justify-between gap-3 border-b border-border px-4 py-3 md:px-5">
+        <h2 className="text-[17px] font-medium leading-tight text-foreground">{titre}</h2>
         {note && <span className="text-[14px] tabular-nums text-muted-foreground">{note}</span>}
         {onToutVoir && (
           <button type="button" onClick={onToutVoir} aria-label={`${t("Tout voir")} : ${titre}`} className="-my-3 py-3 text-[14px] text-muted-foreground transition-colors hover:text-foreground">
@@ -68,7 +69,7 @@ export function ListeAccueil({ titre, note, onToutVoir, children }: { titre: str
           </button>
         )}
       </div>
-      <div className="divide-y divide-border overflow-hidden rounded-[24px] bg-surface">{children}</div>
+      <div className="divide-y divide-border">{children}</div>
     </section>
   );
 }
@@ -87,14 +88,14 @@ export function LigneAccueil({ titre, detail, late, verbe, montant, note, onClic
   return (
     <button type="button" onClick={onClick} className="flex min-h-16 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-rowhover md:px-5">
       <span className="min-w-0">
-        <span className="block truncate text-[15px] font-semibold text-foreground">{titre}</span>
+        <span className="block truncate text-[14px] font-medium text-foreground">{titre}</span>
         {detail && <span className={cn("mt-0.5 block text-[13px] leading-snug", late ? TONE_TEXT.wait : "text-muted-foreground")}>{detail}</span>}
       </span>
       {verbe ? (
-        <span className="shrink-0 rounded-full bg-field px-4 py-2.5 text-[13.5px] font-semibold text-foreground">{verbe}</span>
+        <span className="shrink-0 rounded-full border border-border bg-surface px-3.5 py-1.5 text-[13px] font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.05)]">{verbe}</span>
       ) : montant ? (
         <span className="shrink-0 text-right">
-          <span className="block text-[15px] font-semibold tabular-nums text-foreground">{montant}</span>
+          <span className="block text-[14px] font-medium tabular-nums text-foreground">{montant}</span>
           {note && <span className="block text-[12px] text-muted-foreground">{note}</span>}
         </span>
       ) : (

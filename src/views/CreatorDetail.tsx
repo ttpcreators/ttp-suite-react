@@ -1053,7 +1053,7 @@ export function CreatorDetail({
               <div key={t.id} className="flex items-start gap-2.5 border-b border-border py-2.5 last:border-0">
                 <span
                   aria-hidden
-                  className={cn("mt-px grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] border", t.done ? "border-foreground bg-foreground text-background" : "border-input")}
+                  className={cn("mt-px grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] border", t.done ? "border-primary bg-primary text-primary-foreground" : "border-input")}
                 >
                   {t.done && <Check className="h-3 w-3" />}
                 </span>

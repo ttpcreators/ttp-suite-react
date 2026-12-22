@@ -83,7 +83,7 @@ function Month({
                 onMouseEnter={() => onHover(d)}
                 className={cn(
                   "relative mx-auto grid h-8 w-8 place-items-center rounded-full text-[12px] tabular-nums transition-colors",
-                  isEdge ? "bg-foreground font-semibold text-background" : "text-foreground hover:bg-rowhover",
+                  isEdge ? "bg-primary font-medium text-primary-foreground" : "text-foreground hover:bg-rowhover",
                 )}
                 aria-label={parseDay(d).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })}
                 aria-pressed={isEdge}

@@ -175,12 +175,12 @@ export function QuiAttend({ voitAgent }: { voitAgent: boolean }) {
                 onClick={() => choisir(c)}
                 className={cn(
                   "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors max-sm:h-9",
-                  on ? "border-foreground bg-foreground text-background" : "border-border bg-surface text-muted-foreground hover:text-foreground",
+                  on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface text-muted-foreground hover:text-foreground",
                 )}
               >
                 {Icone && <Icone className={cn("shrink-0", c === "mail" ? "h-3 w-4" : "h-4 w-4")} />}
                 {c === "tous" ? "Tous" : CANAL[c]}
-                <span className={cn("tabular-nums", on ? "text-background/70" : "text-faint")}>{c === "tous" ? liste.length : compte(c)}</span>
+                <span className={cn("tabular-nums", on ? "text-primary-foreground/75" : "text-faint")}>{c === "tous" ? liste.length : compte(c)}</span>
               </button>
             );
           })}

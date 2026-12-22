@@ -34,7 +34,7 @@ export function CollabApporteur({ collabId }: { collabId: string }) {
             type="button"
             onClick={() => void choose(a.value)}
             aria-pressed={value === a.value}
-            className={cn("h-7 rounded-full border px-2.5 text-[11px] font-medium transition-colors", value === a.value ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground hover:bg-rowhover hover:text-foreground")}
+            className={cn("h-7 rounded-full border px-2.5 text-[11px] font-medium transition-colors", value === a.value ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:bg-rowhover hover:text-foreground")}
           >
             {a.label}
           </button>

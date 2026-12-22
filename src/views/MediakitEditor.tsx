@@ -968,7 +968,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
                   ugc.enabled ? "border border-border bg-muted text-foreground" : "border border-border text-muted-foreground hover:bg-rowhover",
                 )}
               >
-                <span className={cn("grid h-4 w-4 shrink-0 place-items-center rounded", ugc.enabled ? "bg-foreground text-background" : "border border-border")}>
+                <span className={cn("grid h-4 w-4 shrink-0 place-items-center rounded", ugc.enabled ? "bg-primary text-primary-foreground" : "border border-border")}>
                   {ugc.enabled && <Check className="h-3 w-3" />}
                 </span>
                 {ugc.enabled ? "Activé" : "Activer pour ce créateur"}
@@ -1138,7 +1138,7 @@ function CastingEditor({ value, onChange }: { value: Record<string, string>; onC
               aria-pressed={on}
               className={cn(
                 "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors",
-                on ? "bg-foreground text-background" : "border border-border text-muted-foreground hover:bg-rowhover",
+                on ? "bg-primary text-primary-foreground" : "border border-border text-muted-foreground hover:bg-rowhover",
               )}
             >
               <Check className={cn("h-3 w-3", !on && "opacity-30")} /> {on ? "Oui" : "Non"}

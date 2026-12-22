@@ -339,7 +339,7 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
             contentExpected ? "bg-foreground/[0.06] text-amber" : "border border-border text-muted-foreground hover:bg-rowhover",
           )}
         >
-          <span className={cn("grid h-4 w-4 shrink-0 place-items-center rounded", contentExpected ? "bg-foreground text-background" : "border border-border")}>
+          <span className={cn("grid h-4 w-4 shrink-0 place-items-center rounded", contentExpected ? "bg-primary text-primary-foreground" : "border border-border")}>
             {contentExpected && "✓"}
           </span>
           La marque attend du contenu en retour

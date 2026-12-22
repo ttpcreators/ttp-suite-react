@@ -196,54 +196,55 @@
 [data-theme="noir"],
 .dark {
   color-scheme: dark;
-  /* Accent par défaut en Noir : blanc monochrome, comme l'ancien sombre Minuit. */
-  --accent: #fafafa;
-  --on-accent: #0a0a0a;
-  --background: #000000;
-  --foreground: #f5f5f7;
-  --card: #1c1c1e;
+  /* Sombre façon tableau de bord (Marc, 22/12/2026, capture de référence) : fond presque noir,
+     cartes gris très foncé à bord fin, chiffres blancs, vert et rouge vifs, sélection en bleu. */
+  --accent: #3b82f6;
+  --on-accent: #ffffff;
+  --background: #0e0e10;
+  --foreground: #f4f4f5;
+  --card: #18181b;
   --card-foreground: #f5f5f7;
-  --popover: #2c2c2e;
+  --popover: #202023;
   --popover-foreground: #f5f5f7;
-  --secondary: #2c2c2e;
+  --secondary: #232326;
   --secondary-foreground: #f5f5f7;
-  --muted: #2c2c2e;
-  --muted-foreground: #98989d;
+  --muted: #232326;
+  --muted-foreground: #8e8e93;
   --destructive: #ff6961;
   --destructive-foreground: #000000;
-  --border: rgba(84, 84, 88, 0.5);
-  --input: rgba(84, 84, 88, 0.5);
-  --field: rgba(118, 118, 128, 0.24);
-  --panel: #2c2c2e; /* surface élevée (blocs dans une carte) */
-  --surface: #1c1c1e; /* cartes posées sur le noir */
-  --faint: #98989d;
-  --rowhover: rgba(118, 118, 128, 0.18);
+  --border: rgba(255, 255, 255, 0.07);
+  --input: rgba(255, 255, 255, 0.1);
+  --field: rgba(255, 255, 255, 0.06);
+  --panel: #131315; /* blocs dans une carte : plus sombres que la carte, avec un bord */
+  --surface: #18181b; /* cartes posées sur le fond */
+  --faint: #6e6e73;
+  --rowhover: rgba(255, 255, 255, 0.05);
   --shadow-float: 0 10px 40px rgba(0, 0, 0, 0.5);
   --shadow-card: none;
   --signalsoft-mint: rgba(76, 195, 138, 0.18);
   --segment: #636366;
-  --nav: #1c1c1e;
-  --badge: #ff453a;
+  --nav: #0a0a0b;
+  --badge: #3b82f6;
   --chart-2: #40c8e0;
   --chart-3: #30d158;
   --chart-5: #bf5af2;
   --chart-6: #98989d;
 
   --st-ok-bg: var(--field);
-  --st-ok: #30d158;
+  --st-ok: #34d27b;
   --st-progress-bg: var(--field);
-  --st-progress: #64a8ff;
+  --st-progress: #5b9bff;
   --st-info-bg: var(--field);
   --st-info: #64d2ff;
   --st-wait-bg: var(--field);
-  --st-wait: #ff6961;
+  --st-wait: #f5524f;
   --st-late-bg: var(--field);
-  --st-late: #ff6961;
+  --st-late: #f5524f;
   --st-closed-bg: var(--field);
   --st-closed: #aeaeb2;
 
   --on-status: #000000;
-  --signal: #30d158;
+  --signal: #34d27b;
   --onsignal: #000000;
   --indigo: #e5e5ea;
 }

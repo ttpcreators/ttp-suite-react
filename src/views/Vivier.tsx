@@ -202,7 +202,7 @@ function PillMenu({ label, value, options, onChange, active, ariaLabel }: { labe
           aria-label={ariaLabel}
           className={cn(
             "flex h-8 min-w-0 max-w-full items-center gap-1 rounded-full border px-3 text-[12px] font-medium transition-colors",
-            active ? "border-foreground bg-foreground text-background" : "border-border text-foreground hover:bg-rowhover",
+            active ? "border-primary bg-primary text-primary-foreground" : "border-border text-foreground hover:bg-rowhover",
           )}
         >
           <span className="truncate">{label}</span>
@@ -763,7 +763,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                       <span
                         className={cn(
                           "grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full",
-                          state === "done" ? "bg-foreground text-background" : state === "current" ? "bg-surface ring-2 ring-foreground" : "border border-border bg-surface",
+                          state === "done" ? "bg-primary text-primary-foreground" : state === "current" ? "bg-surface ring-2 ring-foreground" : "border border-border bg-surface",
                         )}
                       >
                         {state === "done" ? <Check className="h-3 w-3" strokeWidth={3} /> : state === "current" ? <span className="h-2 w-2 rounded-full bg-foreground" /> : null}
@@ -1034,7 +1034,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                   const on = tagKey(fTag) === tagKey(l);
                   return (
                     <button key={l} type="button" aria-pressed={on} onClick={() => { setFTag(on ? "" : l); setOtherCat(false); }}
-                      className={cn("h-8 rounded-full border px-3 text-[12px] font-medium transition-colors", on ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground hover:bg-rowhover hover:text-foreground")}>
+                      className={cn("h-8 rounded-full border px-3 text-[12px] font-medium transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:bg-rowhover hover:text-foreground")}>
                       {l}
                     </button>
                   );
@@ -1054,7 +1054,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                   <div className="flex flex-wrap gap-1.5">
                     {LEVELS.map((l) => (
                       <button key={l} type="button" aria-pressed={fLevel === l} onClick={() => setFLevel(fLevel === l ? "" : l)}
-                        className={cn("h-9 rounded-full border px-3 text-[12px] font-medium transition-colors", fLevel === l ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground hover:bg-rowhover hover:text-foreground")}>
+                        className={cn("h-9 rounded-full border px-3 text-[12px] font-medium transition-colors", fLevel === l ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:bg-rowhover hover:text-foreground")}>
                         {l}
                       </button>
                     ))}

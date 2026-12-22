@@ -81,7 +81,7 @@ const quiTache = (t: FlTache): string | null =>
 /** Choix du créateur en tête des listes : « Tous » ou un des siens. */
 function FiltreCreateurs({ noms, valeur, onChange }: { noms: string[]; valeur: string | null; onChange: (v: string | null) => void }) {
   if (noms.length < 2) return null;
-  const pill = (on: boolean) => cn("h-8 shrink-0 rounded-full px-3 text-[13px] font-medium transition-colors", on ? "bg-foreground text-background" : "bg-surface text-foreground/80 hover:bg-rowhover");
+  const pill = (on: boolean) => cn("h-8 shrink-0 rounded-full px-3 text-[13px] font-medium transition-colors", on ? "bg-primary text-primary-foreground" : "bg-surface text-foreground/80 hover:bg-rowhover");
   return (
     <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <button type="button" className={pill(valeur === null)} onClick={() => onChange(null)}>Tous</button>
@@ -428,7 +428,7 @@ function FicheCreateur({ d, nom, onCocher, recharger }: { d: FlDonnees; nom: str
       <div className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {ONGLETS_FICHE.map((o) => (
           <button key={o.id} type="button" onClick={() => setOnglet(o.id)}
-            className={cn("h-8 shrink-0 rounded-full px-3.5 text-[13px] font-medium transition-colors", onglet === o.id ? "bg-foreground text-background" : "text-foreground/70 hover:bg-rowhover hover:text-foreground")}>
+            className={cn("h-8 shrink-0 rounded-full px-3.5 text-[13px] font-medium transition-colors", onglet === o.id ? "bg-primary text-primary-foreground" : "text-foreground/70 hover:bg-rowhover hover:text-foreground")}>
             {o.label}
           </button>
         ))}

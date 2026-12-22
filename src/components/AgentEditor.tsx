@@ -119,7 +119,7 @@ export function AgentEditor({ agent, figurine, onPickFigurine, onSave, onDelete,
       <div className="flex flex-wrap items-center gap-2">
         {(["claude", "externe"] as const).map((m) => (
           <button key={m} type="button" aria-pressed={d.moteur === m} onClick={() => set("moteur", m)}
-            className={cn("h-8 rounded-full border px-3 text-[12px] font-medium transition-colors", d.moteur === m ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground hover:bg-rowhover")}>
+            className={cn("h-8 rounded-full border px-3 text-[12px] font-medium transition-colors", d.moteur === m ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:bg-rowhover")}>
             {m === "claude" ? "Joué par Claude" : "Programme externe"}
           </button>
         ))}

@@ -67,7 +67,7 @@ const esc = (q: string) => q.replace(/[%_\\]/g, "\\$&");
 const dayLabel = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 const hour = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 /** Pastille de filtre : discrète, pleine quand elle est choisie. */
-const pill = (on: boolean) => cn("inline-flex h-8 shrink-0 items-center rounded-[14px] px-3 text-[12px] font-medium transition-colors max-md:h-11 max-md:text-[13px]", on ? "bg-foreground text-background" : "bg-field text-foreground/70 hover:text-foreground");
+const pill = (on: boolean) => cn("inline-flex h-8 shrink-0 items-center rounded-[14px] px-3 text-[12px] font-medium transition-colors max-md:h-11 max-md:text-[13px]", on ? "bg-primary text-primary-foreground" : "bg-field text-foreground/70 hover:text-foreground");
 const display = (t: Thread) => t.name?.trim() || (t.username ? `@${t.username}` : "Compte Instagram");
 
 /** « à l'instant », « il y a 12 min », « il y a 3 h », puis en jours. */
