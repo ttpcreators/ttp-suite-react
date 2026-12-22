@@ -54,6 +54,12 @@ export type Regles = {
   pasPalier: number;
   /** Au-delà de cette part de rebonds parmi les mails du jour, la file s'arrête pour la journée. */
   rebondsPart: number;
+  /**
+   * Nombre de rebonds du jour en dessous duquel la file ne s'arrête jamais, même au-delà de
+   * `rebondsPart` (décision de Gianni du 22/12/2026 : 2 rebonds sur 30 mails ne doivent plus
+   * bloquer la journée ; sur la semaine, le taux reste très bas).
+   */
+  rebondsMin: number;
   /** À chaque palier, minutes d'attente après le dernier envoi pour laisser arriver les rebonds. */
   observationMin: number;
   /** Jours pendant lesquels un rebond lu dans le journal des mails bloque l'adresse (sauf signe de vie depuis). */
@@ -91,6 +97,7 @@ export const REGLES: Regles = {
   premierPalier: 30,
   pasPalier: 10,
   rebondsPart: 0.05,
+  rebondsMin: 3,
   observationMin: 15,
   rebondJours: 90,
   rebondBloqueReponse: true,
@@ -250,7 +257,8 @@ const pourcent = (x: number) => `${(Math.round(x * 1000) / 10).toLocaleString("f
  * par la file aujourd'hui (heure de Paris, toutes boîtes : même nom de domaine) et rebonds reçus
  * pour ces mails. `minutesDepuisDernier` : depuis le dernier mail parti.
  *   - avant le premier palier (30) : la file envoie, sans dépasser le palier ;
- *   - sur un palier (30, 40, 50…) : au-delà de 5 % de rebonds, pause pour la journée ; sinon,
+ *   - sur un palier (30, 40, 50…) : au-delà de 5 % de rebonds, et à partir de 3 rebonds dans la
+ *     journée (rebondsMin, décision de Gianni du 22/12), pause pour la journée ; sinon,
  *     un quart d'heure d'observation après le dernier envoi, puis 10 mails de plus ;
  *   - entre deux paliers : la file envoie jusqu'au palier suivant.
  */
@@ -264,7 +272,7 @@ export function etatPalier(envoyes: number, rebonds: number, minutesDepuisDernie
   }
   const prochain = n + r.pasPalier;
   const taux = rebonds / n;
-  if (taux > r.rebondsPart) {
+  if (taux > r.rebondsPart && rebonds >= r.rebondsMin) {
     return {
       etat: "pause", restant: 0, prochain,
       message: `${rebonds} rebond(s) sur les ${n} mails partis aujourd'hui (${pourcent(taux)}, au-delà de ${pourcent(r.rebondsPart)}) : plus aucun envoi aujourd'hui, pour protéger le nom de domaine. La file repart au prochain jour ouvré, compteur remis à zéro. D'ici là, retirer les adresses en erreur (ne_plus_contacter).`,

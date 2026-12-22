@@ -253,10 +253,14 @@ describe("file d'envoi : coupe-circuit et affichage", () => {
     expect(etatPalier(29, 5, 1)).toEqual({ etat: "libre", restant: 1, prochain: 30, message: null });
   });
   it("au 30e mail : au-delà de 5 % de rebonds, pause pour la journée", () => {
-    const e = etatPalier(30, 2, 0); // 6,7 %
+    const e = etatPalier(30, 3, 0); // 10 %
     expect(e.etat).toBe("pause");
     expect(e.restant).toBe(0);
-    expect(e.message).toContain("2 rebond(s) sur les 30 mails partis aujourd'hui (6,7 %");
+    expect(e.message).toContain("3 rebond(s) sur les 30 mails partis aujourd'hui (10 %");
+  });
+  it("moins de 3 rebonds dans la journée : jamais de pause, même au-delà de 5 % (décision du 22/12)", () => {
+    expect(etatPalier(30, 2, 0).etat).toBe("observation"); // 6,7 %, mais seulement 2 rebonds
+    expect(etatPalier(30, 2, 120)).toEqual({ etat: "libre", restant: 10, prochain: 40, message: null });
   });
   it("au 30e mail : 5 % ou moins, un quart d'heure d'observation puis 10 mails de plus", () => {
     expect(etatPalier(30, 1, 5).etat).toBe("observation"); // 3,3 %, trop tôt
