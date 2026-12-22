@@ -3932,11 +3932,11 @@ export function CreatorSpace({
           {tab === "missions" && !openMission && (
             <StaticFolderTabs
               label={t("Missions, gifting et discussions")}
-              orderKey="cs-missions"
+             
               items={[
-                { value: "missions", label: t("Collabs"), count: missions.filter((m) => !m.done).length, tone: "blue" },
-                { value: "gifting", label: t("Gifting"), count: gifts.length, tone: "pink" },
-                { value: "discussions", label: t("En discussion"), count: discussions?.length ?? 0, tone: "orange" },
+                { value: "missions", label: t("Collabs"), count: missions.filter((m) => !m.done).length },
+                { value: "gifting", label: t("Gifting"), count: gifts.length },
+                { value: "discussions", label: t("En discussion"), count: discussions?.length ?? 0 },
               ]}
               value={missionTab}
               onValueChange={(v) => setMissionTab(normalizeMissionTab(v))}

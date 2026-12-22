@@ -1259,7 +1259,7 @@ export function CreatorDetail({
       {/* Ordinateur : onglets « dossier » (comme Agents) ; téléphone : le sélecteur collé ci-dessus. */}
       <FolderTabs
         label="Sections de la fiche"
-        orderKey="fiche-createur"
+       
         items={SECTION_TABS}
         value={phoneSeg}
         onValueChange={(v) => setPhoneSeg(v as typeof phoneSeg)}

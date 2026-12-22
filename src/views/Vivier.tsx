@@ -295,7 +295,7 @@ export function Vivier() {
   return (
     <FolderTabs
       label="Sous-pages Scouting"
-      orderKey="vivier"
+     
       items={[
         { value: "createurs", label: "Créateurs", count: counts.createurs },
         { value: "sportifs", label: "Sportifs", count: counts.sportifs },

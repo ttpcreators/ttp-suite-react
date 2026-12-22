@@ -206,8 +206,8 @@ export function Contrats() {
   return (
     <FolderTabs
       label="Sous-pages Contrats"
-      orderKey="contrats"
-      maxTabWidth={208}
+     
+     
       items={tabs}
       value={contratsTabFromSub(navSub)}
       // Même effet qu'un clic sur la sous-page dans la sidebar.
