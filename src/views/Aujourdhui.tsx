@@ -1316,9 +1316,11 @@ export function Aujourdhui() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
           {/* Sections */}
-          {/* Nouveautés du 18/12 : qui attend une réponse, puis les envois du jour (fondateurs). */}
-          <QuiAttend voitAgent={canAgent} />
+          {/* « Mes tâches » d'abord : ses lignes viennent du cache et s'affichent tout de suite. « Qui attend
+              une réponse » arrive une à deux secondes plus tard ; placé au-dessus, il poussait « Mes tâches »
+              hors de l'écran (Marc, 22/12 : « Mes tâches disparaît »). Puis les envois du jour (fondateurs). */}
           {mesCartes && <MesTaches {...mesCartes} onOpen={ouvrirTache} onPrendre={(id) => void prendreTache(id)} />}
+          <QuiAttend voitAgent={canAgent} />
           {canAgent && <EnvoisDuJour />}
           <div ref={listRef} tabIndex={-1} role="listbox" aria-label="Actions à traiter" className="outline-none">
             {sections.length === 0 ? (
