@@ -19,8 +19,10 @@ export type LigneDepart = { etape: EtapeDepart; titre: string; detail?: string; 
 export function ListeDepart({ lignes, busy }: { lignes: LigneDepart[]; busy?: EtapeId | null }) {
   const t = useT();
   const faits = lignes.filter((l) => l.etape.etat === "fait").length;
+  // Même compte que la phrase du haut (« Il te reste 3 étapes à faire ») : les étapes à faire.
+  const reste = lignes.filter((l) => l.etape.etat === "a_faire").length;
   return (
-    <ListeAccueil titre={t("Pour bien démarrer")} note={t("{n} sur {total}", { n: faits, total: lignes.length })}>
+    <ListeAccueil titre={t("Pour bien démarrer")} note={reste ? t("{n} à faire", { n: reste }) : t("{n} sur {total}", { n: faits, total: lignes.length })}>
       {lignes.map(({ etape, titre, detail, verbe, onClick }) => {
         const fait = etape.etat === "fait";
         const corps = (
@@ -29,13 +31,13 @@ export function ListeDepart({ lignes, busy }: { lignes: LigneDepart[]; busy?: Et
               {fait && <Check className="h-3.5 w-3.5" />}
             </span>
             <span className="min-w-0 flex-1">
-              <span className={cn("block text-[15px]", fait ? "font-medium text-muted-foreground" : "font-semibold text-foreground")}>
+              <span className={cn("block text-[15px]", fait ? "font-medium text-muted-foreground" : "font-medium text-foreground")}>
                 {titre}
                 {fait && <span className="sr-only"> ({t("fait")})</span>}
               </span>
               {detail && <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{detail}</span>}
             </span>
-            {verbe && onClick && <span className="shrink-0 rounded-full bg-field px-4 py-2.5 text-[13.5px] font-semibold text-foreground">{verbe}</span>}
+            {verbe && onClick && <span className="shrink-0 rounded-full bg-field px-4 py-2.5 text-[13.5px] font-medium text-foreground">{verbe}</span>}
           </>
         );
         const cls = "flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left md:px-5";
@@ -56,7 +58,7 @@ export function Fenetre({ titre, detail, onClose, children }: { titre: string; d
   return (
     <IosSheet onClose={onClose} label={titre}>
       <div className="bg-surface px-5 pb-6 pt-8">
-        <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-foreground">{titre}</h2>
+        <h2 className="text-[22px] font-medium tracking-[-0.02em] text-foreground">{titre}</h2>
         <p className="mb-4 mt-1.5 text-[14px] leading-snug text-muted-foreground">{detail}</p>
         {children}
       </div>
@@ -118,7 +120,7 @@ export function FenetreInfos({ manque, apercu, onSave, onClose }: {
             {sirenFaux ? t("Un SIREN a 9 chiffres. Vérifie, ou laisse vide.") : t("Pas encore de SIREN ? Laisse vide, tu l'ajouteras plus tard.")}
           </p>
         )}
-        <button type="submit" disabled={busy || !Object.keys(patch).length} className="mt-5 h-12 w-full rounded-full bg-primary text-[15px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50">
+        <button type="submit" disabled={busy || !Object.keys(patch).length} className="mt-5 h-12 w-full rounded-full bg-primary text-[15px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50">
           {t("Enregistrer")}
         </button>
       </form>

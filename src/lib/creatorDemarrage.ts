@@ -123,7 +123,7 @@ export function aFairePourDepart(etapes: readonly EtapeDepart[], aFaire: readonl
 
 /** La phrase du haut : clé française, {name} et {a} remplis à l'affichage. */
 export function phraseDepart(etapes: readonly EtapeDepart[]): string {
-  if (etapes.some((e) => e.etat === "a_faire")) return "Bienvenue {name}. {a} et tout est prêt.";
+  if (etapes.some((e) => e.etat === "a_faire")) return "Bienvenue {name}. Il te reste {a} à faire.";
   return etapes.some((e) => e.id === "mediakit" && e.etat === "fait")
     ? "Tout est prêt, {name}. Il ne manque que {a}."
     : "C'est bon de ton côté, {name}. {a} ton media kit.";

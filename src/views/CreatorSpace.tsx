@@ -317,7 +317,7 @@ function Card({ children, className = "", index = 0, onClick }: { children: Reac
       animate={{ y: 0 }}
       transition={{ delay: index * 0.04, duration: 0.4, ease: "easeOut" }}
       onClick={onClick}
-      className={"rounded-[24px] bg-surface p-5 " + (onClick ? "cursor-pointer transition-colors hover:bg-rowhover " : "") + className}
+      className={"rounded-[20px] bg-surface p-5 " + (onClick ? "cursor-pointer transition-colors hover:bg-rowhover " : "") + className}
     >
       {children}
     </motion.div>
@@ -343,7 +343,7 @@ function StatTile({ label, value, kind }: { label: string; value: number | null;
   const locale = useLocale();
   return (
     <div className="rounded-xl bg-panel p-4">
-      <div className="flex items-baseline text-[22px] font-semibold tracking-tight tabular-nums text-foreground">
+      <div className="flex items-baseline text-[22px] font-medium tracking-tight tabular-nums text-foreground">
         {value == null ? (
           <span>—</span>
         ) : (
@@ -2052,7 +2052,7 @@ export function CreatorSpace({
   /** Carte d'une idée (mode lecture ou édition) — partagée par les vues Liste et Colonnes. */
   const ideaCard = (x: Idea) =>
     ideaEditId === x.id ? (
-      <div key={x.id} className="flex flex-col gap-2 rounded-[24px] bg-surface p-4">
+      <div key={x.id} className="flex flex-col gap-2 rounded-[20px] bg-surface p-4">
         <span className="text-[11px] font-medium text-muted-foreground">{t("Modifier l'idée")}</span>
         <textarea
           value={ideaEditText}
@@ -2081,11 +2081,11 @@ export function CreatorSpace({
         </div>
       </div>
     ) : (
-      <SwipeRow key={x.id} className="rounded-[24px]" actions={[{ key: "delete", label: t("Supprimer"), icon: Trash2, tone: "red", onClick: () => removeUndoable(setIdeas, ideas, x, "ideas", t("Idée supprimée")) }]}>
+      <SwipeRow key={x.id} className="rounded-[20px]" actions={[{ key: "delete", label: t("Supprimer"), icon: Trash2, tone: "red", onClick: () => removeUndoable(setIdeas, ideas, x, "ideas", t("Idée supprimée")) }]}>
         <div
           // Un toucher sur l'idée efface son repère « nouveau ».
           onClickCapture={() => activity.keys.has(`idea:${x.id}`) && void markActivityRead("idea", x.id)}
-          className="relative overflow-hidden rounded-[24px] bg-surface p-4 pl-5"
+          className="relative overflow-hidden rounded-[20px] bg-surface p-4 pl-5"
         >
           <div className="min-w-0 flex-1 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground">
             {activity.keys.has(`idea:${x.id}`) && <NewDot label={t("Du nouveau de ton agence")} className="mr-1.5 align-middle" />}
@@ -2631,13 +2631,13 @@ export function CreatorSpace({
           notice={
             creator?.ig?.link ? (
               (igEtat.etat === "expire" || igEtat.etat === "bientot_expire") && !preview ? (
-                <button type="button" onClick={() => void connectIg()} disabled={igBusy} className="text-left font-semibold underline underline-offset-2 disabled:opacity-50">
+                <button type="button" onClick={() => void connectIg()} disabled={igBusy} className="text-left font-medium underline underline-offset-2 disabled:opacity-50">
                   {igEtat.etat === "expire" ? t("Lien expiré : reconnecter") : t("Expire dans {n} j : reconnecter", { n: igEtat.joursRestants ?? 0 })}
                 </button>
               ) : null
             ) : igEchecRecent ? (
               <>
-                <span className="font-semibold">{t(MESSAGES_RAISON[igEchecRecent].titre)}</span> · {t(MESSAGES_RAISON[igEchecRecent].texte)}
+                <span className="font-medium">{t(MESSAGES_RAISON[igEchecRecent].titre)}</span> · {t(MESSAGES_RAISON[igEchecRecent].texte)}
               </>
             ) : (
               t("Il faut un compte Instagram pro ou créateur, relié à une page Facebook : tu te connectes avec Facebook, tu choisis cette page et tu acceptes.")
@@ -3038,7 +3038,7 @@ export function CreatorSpace({
 
               <PageHeaderRow>
                 <div className="text-xs text-muted-foreground">
-                  <span className="font-semibold text-foreground">{gifts.length}</span> {isOne(gifts.length) ? t("cadeau") : t("cadeaux")}
+                  <span className="font-medium text-foreground">{gifts.length}</span> {isOne(gifts.length) ? t("cadeau") : t("cadeaux")}
                 </div>
                 <AddButton navBar label={t("Signaler un cadeau")} onClick={() => setGiOpen(true)} />
               </PageHeaderRow>
@@ -3059,16 +3059,16 @@ export function CreatorSpace({
               </InlineForm>
 
               {gifts.length === 0 ? (
-                <div className="rounded-[24px] bg-surface p-6 text-sm text-muted-foreground">
+                <div className="rounded-[20px] bg-surface p-6 text-sm text-muted-foreground">
                   {t("Aucun cadeau pour le moment. Signale un produit reçu pour le tracer.")}
                 </div>
               ) : (
                 <div className="space-y-3">
                   {gifts.map((g) => (
-                    <div key={g.id} className="rounded-[24px] bg-surface p-4">
+                    <div key={g.id} className="rounded-[20px] bg-surface p-4">
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-semibold text-foreground">{g.brand || "—"}</div>
+                          <div className="truncate text-sm font-medium text-foreground">{g.brand || "—"}</div>
                           {g.product && (
                             <div className="mt-0.5 flex items-center gap-1.5 text-[13px] text-muted-foreground">
                               <Package className="h-3.5 w-3.5 shrink-0 text-faint" /> <span className="truncate">{g.product}</span>
@@ -3114,12 +3114,12 @@ export function CreatorSpace({
     <LangProvider lang={lang}>
     {/* Retour au toucher (espace créateur) : chaque bouton s'enfonce un instant, 200 ms, ease-out. */}
     <style>{`@media (prefers-reduced-motion: no-preference){.cs-press button{transition:transform .2s ease-out,background-color .2s ease-out,color .2s ease-out,opacity .2s ease-out}.cs-press button:not(:disabled):active{transform:scale(.97)}}`}</style>
-    <div className={iosPhone ? "cs-press app-frame flex h-[100dvh] flex-col bg-background" : "cs-press app-frame flex h-[100dvh] flex-col bg-background p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] md:p-[14px] md:pt-[14px] md:pb-[14px]"}>
+    <div className={iosPhone ? "cs-press app-frame flex h-[100dvh] flex-col bg-background" : "cs-press app-frame flex h-[100dvh] flex-col bg-background p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] md:p-0"}>
       {/* Aperçu par l'agence : barre sobre en haut (ordinateur), pastille flottante au-dessus
           de la barre d'onglets (téléphone) ; choix de la créatrice avec photos, retour à l'agence. */}
       {preview && !iosPhone && (
         // Refaite le 22/12/2026 (Marc : « pas fan ») : une ligne sobre, sans pastille ni majuscules.
-        <div className="mb-2 flex items-center gap-3 rounded-[20px] border border-border bg-surface py-2 pl-4 pr-2 shadow-card">
+        <div className="mb-2 flex items-center gap-3 rounded-[20px] border border-border bg-surface py-2 pl-4 pr-2 shadow-card md:m-2">
           <Eye className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
           <p className="min-w-0 flex-1 truncate text-[14px] text-muted-foreground">
             Aperçu de l'espace de <span className="font-medium text-foreground">{firstName}</span>
@@ -3161,7 +3161,8 @@ export function CreatorSpace({
           </button>
         </div>
       )}
-      <div className={cn("flex min-h-0 flex-1 overflow-hidden", !iosPhone && "rounded-[24px]")}>
+      {/* Même coque que l'agence (App.tsx) : menu collé à gauche, contenu sans cadre flottant sur ordinateur. */}
+      <div className={cn("flex min-h-0 flex-1 overflow-hidden", !iosPhone && "rounded-[20px] md:rounded-none")}>
         {/* Sidebar desktop repliable */}
         {sbCollapsed ? (
           <aside className={cn(sbRailShellCls, "hidden md:flex")}>
@@ -3195,7 +3196,7 @@ export function CreatorSpace({
                 disabled={!creator}
                 onClick={() => void setSpaceLang(lang === "fr" ? "en" : "fr")}
                 title={lang === "fr" ? "English" : "Français"}
-                className={cn(sbRailCls(false), "text-[12px] font-semibold")}
+                className={cn(sbRailCls(false), "text-[12px] font-medium")}
               >
                 {lang === "fr" ? "EN" : "FR"}
               </button>
@@ -3229,13 +3230,13 @@ export function CreatorSpace({
                     creator?.photo_url ? (
                       <img src={creator.photo_url} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" />
                     ) : (
-                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-foreground/[0.08] text-[12px] font-semibold text-foreground">
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-foreground/[0.08] text-[12px] font-medium text-foreground">
                         {titleCase(name).charAt(0)}
                       </span>
                     )
                   }
                   name={titleCase(name)}
-                  sub={preview ? "Vue agence" : t("Créateur TTP")}
+                  sub={preview ? "Vue agence" : t("Talent TTP")}
                   actions={[
                     { icon: dark ? Sun : Moon, label: dark ? t("Mode clair") : t("Mode sombre"), onClick: onToggleTheme },
                     { icon: preview ? ArrowLeft : LogOut, label: exitTitle, onClick: exitAction },
@@ -3253,7 +3254,7 @@ export function CreatorSpace({
         {/* Cadre arrondi FIXE (comme côté agence) qui contient la zone qui défile : un
             conteneur à la fois arrondi ET défilant laisse Chrome peindre des coins noirs
             quand la page contient des calques animés (badges). */}
-        <div className={cn("shell-panel flex min-w-0 flex-1 flex-col overflow-hidden bg-panel", !iosPhone && "rounded-[24px]")}>
+        <div className={cn("shell-panel flex min-w-0 flex-1 flex-col overflow-hidden bg-panel", !iosPhone && "rounded-[20px] md:rounded-none")}>
         <main
           ref={mainRef}
           onScroll={iosPhone ? (e) => { lastScroll.current = e.currentTarget.scrollTop; } : undefined}
@@ -3274,7 +3275,7 @@ export function CreatorSpace({
               }
               right={
                 <div className="flex items-center gap-1">
-                <LangSwitch compact lang={lang} disabled={!creator} onChange={(l) => void setSpaceLang(l)} />
+                {/* La langue se choisit dans Menu › Paramètres (plus de petit FR / EN sur chaque page). */}
                 {tab !== "profil" ? (
                   <button
                     type="button"
@@ -3285,7 +3286,7 @@ export function CreatorSpace({
                     {creator?.photo_url ? (
                       <img src={creator.photo_url} alt="" className="h-8 w-8 rounded-full object-cover" />
                     ) : (
-                      <span className="grid h-8 w-8 place-items-center rounded-full bg-field text-[12px] font-semibold text-foreground">{initials(name)}</span>
+                      <span className="grid h-8 w-8 place-items-center rounded-full bg-field text-[12px] font-medium text-foreground">{initials(name)}</span>
                     )}
                   </button>
                 ) : null}
@@ -3451,12 +3452,12 @@ export function CreatorSpace({
                 ) : null}
                 {/* Avis du trimestre (lot 6) : une note de 1 à 5 sur l'agence, une fois par trimestre. */}
                 {objectifsOn && !preview && avisAFaire(objectifs, moisToday) && (
-                  <div className="rounded-[24px] bg-surface p-5">
-                    <div className="text-[16px] font-semibold text-foreground">{t("Comment ça se passe avec ton agence ?")}</div>
+                  <div className="rounded-[20px] bg-surface p-5">
+                    <div className="text-[16px] font-medium text-foreground">{t("Comment ça se passe avec ton agence ?")}</div>
                     <p className="mt-1 text-[14px] text-muted-foreground">{t("Une note de 1 à 5, une fois par trimestre. Marc la lit lui-même.")}</p>
                     <div className="mt-3 flex gap-2" role="group" aria-label={t("Ta note")}>
                       {[1, 2, 3, 4, 5].map((n) => (
-                        <button key={n} type="button" aria-pressed={avisNote === n} onClick={() => setAvisNote(n)} className={cn("h-11 w-11 rounded-full text-[16px] font-semibold transition-colors", avisNote >= n ? "bg-primary text-primary-foreground" : "bg-field text-muted-foreground")}>
+                        <button key={n} type="button" aria-pressed={avisNote === n} onClick={() => setAvisNote(n)} className={cn("h-11 w-11 rounded-full text-[16px] font-medium transition-colors", avisNote >= n ? "bg-primary text-primary-foreground" : "bg-field text-muted-foreground")}>
                           {n}
                         </button>
                       ))}
@@ -3474,7 +3475,7 @@ export function CreatorSpace({
                               setAvisTexte("");
                             }
                           }}
-                          className="h-11 self-start rounded-full bg-foreground px-5 text-[15px] font-semibold text-background"
+                          className="h-11 self-start rounded-full bg-foreground px-5 text-[15px] font-medium text-background"
                         >
                           {t("Envoyer")}
                         </button>
@@ -3503,7 +3504,7 @@ export function CreatorSpace({
                           detail={[etat, rendre ? t("à rendre le {date}", { date: shortDay(rendre) }) : ""].filter(Boolean).join(" · ").replace(/^./, (c) => c.toUpperCase())}
                           late={!!rendre && rendre < todayIso}
                           montant={part ? montantDevise(part.montant, part.devise) : undefined}
-                          note={t("ta part")}
+                          note={t("ta part, après facture")}
                           onClick={() => goMission(m)}
                         />
                       );
@@ -3542,9 +3543,9 @@ export function CreatorSpace({
             <IgFeedStats ig={creator?.ig} onConnect={preview ? undefined : () => void connectIg()} connectBusy={igBusy} />
             {/* Preuve pour une marque (2026-12-01) : le même PDF que l'agence sort de la fiche (src/lib/igStatsExport.ts). */}
             {hasPrivateStats(creator?.ig) && (
-              <div className="flex flex-col gap-3 rounded-[24px] bg-surface p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-3 rounded-[20px] bg-surface p-5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  <div className="text-[16px] font-semibold text-foreground">{t("Une marque te demande une preuve de tes stats ?")}</div>
+                  <div className="text-[16px] font-medium text-foreground">{t("Une marque te demande une preuve de tes stats ?")}</div>
                   <p className="mt-1 text-[14px] leading-relaxed text-muted-foreground">{t("Un PDF propre aux couleurs de TTP : tes chiffres sur 28 jours, ton audience et tes meilleurs posts, donnés par Instagram.")}</p>
                 </div>
                 <IgStatsExportButton big name={titleCase(name)} ig={creator?.ig} />
@@ -3552,8 +3553,8 @@ export function CreatorSpace({
             )}
             {/* Part de posts sponsorisés (lot 6) : au-delà de 30 %, l'engagement baisse en général. */}
             {sponso && (
-              <div className={cn("rounded-[24px] border p-5 shadow-sm", sponso.pct > SPONSO_MAX ? "border-wait/40 bg-wait-soft" : "border-border bg-surface")}>
-                <div className="text-[16px] font-semibold text-foreground">
+              <div className={cn("rounded-[20px] border p-5 shadow-sm", sponso.pct > SPONSO_MAX ? "border-wait/40 bg-wait-soft" : "border-border bg-surface")}>
+                <div className="text-[16px] font-medium text-foreground">
                   {t("{n} posts sponsorisés sur tes {total} derniers ({pct} %)", { n: sponso.sponso, total: sponso.total, pct: sponso.pct })}
                 </div>
                 <p className="mt-1 text-[14px] leading-relaxed text-muted-foreground">
@@ -3564,7 +3565,7 @@ export function CreatorSpace({
               </div>
             )}
             {suiviErr ? (
-              <div className="rounded-[24px] bg-surface p-8 text-center">
+              <div className="rounded-[20px] bg-surface p-8 text-center">
                 <div className="text-sm font-medium text-foreground">{t("Chargement impossible")}</div>
                 <p className="mt-1 text-xs text-muted-foreground">{t("Ton évolution n'a pas pu être récupérée.")}</p>
                 <button
@@ -3583,7 +3584,7 @@ export function CreatorSpace({
               <LoadingRows label={t("Chargement de ton évolution")} />
             ) : (
               <div className="flex flex-col gap-4">
-                <h3 className="-mb-1 px-1 text-[15px] font-semibold text-foreground">{t("Tous tes réseaux")}</h3>
+                <h3 className="-mb-1 px-1 text-[15px] font-medium text-foreground">{t("Tous tes réseaux")}</h3>
                 {mySuivi.length > 0 && (
                   <Suspense fallback={<div className="h-[320px] animate-pulse rounded-2xl bg-panel/50" />}>
                     <CreatorStatsCard entries={mySuivi} />
@@ -3593,10 +3594,10 @@ export function CreatorSpace({
                   <div className="flex flex-col gap-3">
                     <div className="flex items-center justify-between gap-3 px-1">
                       <div>
-                        <div className="text-sm font-semibold text-foreground">{t("Évolution des abonnés")}</div>
+                        <div className="text-sm font-medium text-foreground">{t("Évolution des abonnés")}</div>
                         <div className="mt-0.5 text-[11px] text-faint">{t("D'après les mesures de ton agence")}</div>
                       </div>
-                      <div className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">{fmtCompact(followerSeries.lastTotal)}</div>
+                      <div className="text-2xl font-medium tracking-tight tabular-nums text-foreground">{fmtCompact(followerSeries.lastTotal)}</div>
                     </div>
                     {followerGlassGrid}
                   </div>
@@ -3613,7 +3614,7 @@ export function CreatorSpace({
           {/* Debrief (bilans de campagne de l'agence — lecture seule) */}
           {tab === "debrief" &&
             (debriefErr ? (
-              <div className="rounded-[24px] bg-surface p-8 text-center">
+              <div className="rounded-[20px] bg-surface p-8 text-center">
                 <div className="text-sm font-medium text-foreground">{t("Chargement impossible")}</div>
                 <p className="mt-1 text-xs text-muted-foreground">{t("Tes bilans n'ont pas pu être récupérés.")}</p>
                 <button
@@ -3630,7 +3631,7 @@ export function CreatorSpace({
             ) : myDebriefs === null ? (
               <LoadingRows label={t("Chargement de tes bilans")} />
             ) : myDebriefs.length === 0 ? (
-              <div className="rounded-[24px] bg-surface px-6 py-12 text-center">
+              <div className="rounded-[20px] bg-surface px-6 py-12 text-center">
                 <div className="mx-auto w-fit"><FileCard formatFile="doc" /></div>
                 <div className="mt-3 text-sm font-medium text-foreground">{t("Aucun bilan pour l'instant")}</div>
                 <p className="mt-1 text-xs text-muted-foreground">{t("Les bilans de tes campagnes apparaîtront ici.")}</p>
@@ -3638,25 +3639,25 @@ export function CreatorSpace({
             ) : (
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {myDebriefs.map((d, i) => (
-                  <article key={i} className="rounded-[24px] bg-surface p-5">
+                  <article key={i} className="rounded-[20px] bg-surface p-5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <div className="truncate text-sm font-semibold text-foreground">{d.brand}</div>
+                        <div className="truncate text-sm font-medium text-foreground">{d.brand}</div>
                         {d.period && d.period !== "—" && <div className="mt-0.5 text-[11px] text-faint">{d.period}</div>}
                       </div>
                       {d.roi && d.roi !== "—" && (
-                        <span className="shrink-0 rounded-full bg-field px-2.5 py-1 text-[11px] font-semibold text-foreground">ROI {d.roi}</span>
+                        <span className="shrink-0 rounded-full bg-field px-2.5 py-1 text-[11px] font-medium text-foreground">ROI {d.roi}</span>
                       )}
                     </div>
                     <div className="mt-2 text-[13px] text-muted-foreground">
-                      {d.budget} <span className="text-faint">→</span> <span className="font-semibold text-foreground">{d.revenue}</span>
+                      {d.budget} <span className="text-faint">→</span> <span className="font-medium text-foreground">{d.revenue}</span>
                     </div>
                     {d.summary && d.summary !== "—" && <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">{d.summary}</p>}
                     {d.highlights?.length > 0 && (
                       <ul className="mt-3 space-y-1.5">
                         {d.highlights.map((h, j) => (
                           <li key={j} className="flex items-start gap-2 text-[13px] text-foreground">
-                            <span className="mt-0.5 shrink-0 font-semibold text-signaltext">✓</span>
+                            <span className="mt-0.5 shrink-0 font-medium text-signaltext">✓</span>
                             <span className="flex-1">{h}</span>
                           </li>
                         ))}
@@ -3667,7 +3668,7 @@ export function CreatorSpace({
                         {d.kpis.map((k, j) => (
                           <div key={j} className="rounded-xl bg-panel px-3 py-2.5">
                             <div className="text-[10px] font-medium text-muted-foreground">{k.l}</div>
-                            <div className="mt-1 text-lg font-semibold leading-none tracking-tight text-foreground">{k.v}</div>
+                            <div className="mt-1 text-lg font-medium leading-none tracking-tight text-foreground">{k.v}</div>
                           </div>
                         ))}
                       </div>
@@ -3801,7 +3802,7 @@ export function CreatorSpace({
               </InlineForm>
               <div className="flex flex-col gap-3">
                 {contacts.length === 0 ? (
-                  <div className="rounded-[24px] bg-surface p-6 text-sm text-muted-foreground">
+                  <div className="rounded-[20px] bg-surface p-6 text-sm text-muted-foreground">
                     {t("Aucun contact. Ajoute une marque ou une personne que tu connais. Ton agence les verra.")}
                   </div>
                 ) : (
@@ -3815,16 +3816,16 @@ export function CreatorSpace({
                         <TextField label={t("Téléphone")} value={cePhone} onChange={setCePhone} placeholder={t("ex 06 12 34 56 78")} />
                       </InlineForm>
                     ) : (
-                      <SwipeRow key={c.id} className="rounded-[24px]" actions={[{ key: "delete", label: t("Supprimer"), icon: Trash2, tone: "red", onClick: () => removeUndoable(setContacts, contacts, c, "contacts", t("Contact supprimé")) }]}>
+                      <SwipeRow key={c.id} className="rounded-[20px]" actions={[{ key: "delete", label: t("Supprimer"), icon: Trash2, tone: "red", onClick: () => removeUndoable(setContacts, contacts, c, "contacts", t("Contact supprimé")) }]}>
                         <div
                           onClick={() => setContactView(c)}
-                          className="flex cursor-pointer items-center gap-3 rounded-[24px] bg-surface p-4 transition-colors hover:bg-rowhover"
+                          className="flex cursor-pointer items-center gap-3 rounded-[20px] bg-surface p-4 transition-colors hover:bg-rowhover"
                         >
                           <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-panel text-muted-foreground">
                             <Contact className="h-4 w-4" />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="truncate text-sm font-semibold text-foreground">{c.brand}</div>
+                            <div className="truncate text-sm font-medium text-foreground">{c.brand}</div>
                             <div className="truncate text-xs text-faint">
                               {[c.person && c.person !== "—" ? c.person : "", c.role].filter(Boolean).join(" · ") || "—"}
                             </div>
@@ -3868,12 +3869,12 @@ export function CreatorSpace({
               {/* Fiche contact (voir + copier) */}
               {contactView && (
                 <Overlay className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" onClose={() => setContactView(null)}>
-                  <div className="w-full max-w-sm rounded-[24px] bg-surface p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
+                  <div className="w-full max-w-sm rounded-[20px] bg-surface p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
                     <div className="mb-4 flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-3">
                         <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-panel text-muted-foreground"><Contact className="h-4 w-4" /></div>
                         <div className="min-w-0">
-                          <div className="truncate text-base font-semibold text-foreground">{contactView.brand}</div>
+                          <div className="truncate text-base font-medium text-foreground">{contactView.brand}</div>
                           {contactView.person && contactView.person !== "—" && (
                             <div className="truncate text-xs text-faint">{[contactView.person, contactView.role].filter(Boolean).join(" · ")}</div>
                           )}
@@ -3901,18 +3902,18 @@ export function CreatorSpace({
           {/* Missions : collabs (étape sur 11) + briefs, en liste ; un tap ouvre la fiche */}
           {/* Ce que tu ne peux pas faire en ce moment (2026-12-01) : exclusivités et droits accordés en cours (src/lib/creatorEngagements.ts). */}
           {tab === "missions" && !openMission && engagements.length > 0 && (
-            <section className="mb-4 rounded-[24px] bg-surface p-5">
-              <h2 className="text-[16px] font-semibold text-foreground">{t("À garder en tête avant d'accepter une collab")}</h2>
+            <section className="mb-4 rounded-[20px] bg-surface p-5">
+              <h2 className="text-[16px] font-medium text-foreground">{t("À garder en tête avant d'accepter une collab")}</h2>
               <div className="mt-2 flex flex-col">
                 {engagements.map((e, i) => (
                   <div key={e.kind + e.id} className={cn("flex items-start gap-3 py-3", i > 0 && "border-t border-border")}>
-                    <span className={cn("mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-[13px] font-semibold", e.kind === "exclu" ? "bg-danger/10 text-dangertext" : "bg-field text-foreground")}>
+                    <span className={cn("mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-[13px] font-medium", e.kind === "exclu" ? "bg-danger/10 text-dangertext" : "bg-field text-foreground")}>
                       {e.kind === "exclu" ? "!" : brandInitial(e.brand)}
                     </span>
                     <div className="min-w-0 flex-1 text-[14px] leading-relaxed">
                       {e.kind === "exclu" ? (
                         <>
-                          <div className="font-semibold text-foreground">{t("Exclusivité {brand}", { brand: e.brand })}</div>
+                          <div className="font-medium text-foreground">{t("Exclusivité {brand}", { brand: e.brand })}</div>
                           <div className="text-muted-foreground">
                             {e.avoid.length
                               ? t("Pas de collab avec : {names}.", { names: e.avoid.join(", ") })
@@ -3924,7 +3925,7 @@ export function CreatorSpace({
                         </>
                       ) : (
                         <>
-                          <div className="font-semibold text-foreground">{t("{brand} peut réutiliser ton contenu", { brand: e.brand })}</div>
+                          <div className="font-medium text-foreground">{t("{brand} peut réutiliser ton contenu", { brand: e.brand })}</div>
                           <div className="text-muted-foreground">
                             {[e.type, e.content].filter(Boolean).join(" · ")}
                             {e.type || e.content ? ". " : ""}
@@ -3955,17 +3956,17 @@ export function CreatorSpace({
               discussions === null ? (
                 <SkeletonList count={2} label={t("Chargement")} />
               ) : discussions.length === 0 ? (
-                <div className="rounded-[24px] bg-surface px-6 py-10 text-center">
-                  <div className="text-[16px] font-semibold text-foreground">{t("Rien en discussion pour l'instant.")}</div>
+                <div className="rounded-[20px] bg-surface px-6 py-10 text-center">
+                  <div className="text-[16px] font-medium text-foreground">{t("Rien en discussion pour l'instant.")}</div>
                   <p className="mt-1 text-[15px] text-muted-foreground">{t("Ton agence te prévient dès qu'une marque s'intéresse.")}</p>
                 </div>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   {discussions.map((d) => (
-                    <div key={d.id} className="flex items-start gap-3 rounded-[24px] bg-surface p-4">
-                      <IconTile tone="info"><span className="text-[17px] font-semibold">{(d.brand.trim()[0] ?? "?").toUpperCase()}</span></IconTile>
+                    <div key={d.id} className="flex items-start gap-3 rounded-[20px] bg-surface p-4">
+                      <IconTile tone="info"><span className="text-[17px] font-medium">{(d.brand.trim()[0] ?? "?").toUpperCase()}</span></IconTile>
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-[16px] font-semibold text-foreground" title={d.brand}>{d.brand}</div>
+                        <div className="truncate text-[16px] font-medium text-foreground" title={d.brand}>{d.brand}</div>
                         <div className="mt-0.5 truncate text-[14px] text-muted-foreground">
                           {[d.deliverables ?? "", d.created_at ? fmtDay(d.created_at, locale) : ""].filter(Boolean).join(" · ") || t("Détails à venir")}
                         </div>
@@ -3978,11 +3979,11 @@ export function CreatorSpace({
             ) : !(ready.collabs && ready.briefs) ? (
               <SkeletonList count={3} action label={t("Chargement de tes collabs")} />
             ) : missions.length === 0 ? (
-              <div className="rounded-[24px] bg-surface px-6 py-10 text-center">
+              <div className="rounded-[20px] bg-surface px-6 py-10 text-center">
                 <IconTile className="mx-auto"><SquareCheckBig /></IconTile>
-                <div className="mt-3 text-[16px] font-semibold text-foreground">{t("Pas de collab en cours.")}</div>
+                <div className="mt-3 text-[16px] font-medium text-foreground">{t("Pas de collab en cours.")}</div>
                 <p className="mt-1 text-[15px] text-muted-foreground">{t("On te prévient dès qu'une marque dit oui.")}</p>
-                <button type="button" onClick={() => setTab("mediakit")} className="mt-4 h-11 rounded-full bg-field px-5 text-[15px] font-semibold text-foreground transition-transform duration-200 ease-out active:scale-[0.97]">
+                <button type="button" onClick={() => setTab("mediakit")} className="mt-4 h-11 rounded-full bg-field px-5 text-[15px] font-medium text-foreground transition-transform duration-200 ease-out active:scale-[0.97]">
                   {t("Voir mon media kit")}
                 </button>
               </div>
@@ -3993,7 +3994,7 @@ export function CreatorSpace({
                   { key: "done", label: t("Terminées"), rows: missions.filter((m) => m.done) },
                 ] as const).filter((g) => g.rows.length > 0).map((g) => (
                   <section key={g.key}>
-                    <h2 className="mb-2 flex items-baseline gap-2 px-1 text-[13px] font-semibold text-muted-foreground">
+                    <h2 className="mb-2 flex items-baseline gap-2 px-1 text-[13px] font-medium text-muted-foreground">
                       {g.label} <span className="tabular-nums text-faint">{g.rows.length}</span>
                     </h2>
                     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -4037,35 +4038,35 @@ export function CreatorSpace({
             return (
               <div className="mx-auto flex w-full max-w-[720px] flex-col gap-4">
                 {!iosPhone && (
-                  <button type="button" onClick={() => setMissionId(null)} className="flex w-fit items-center gap-1 text-[14px] font-semibold text-primary transition-opacity hover:opacity-80">
+                  <button type="button" onClick={() => setMissionId(null)} className="flex w-fit items-center gap-1 text-[14px] font-medium text-primary transition-opacity hover:opacity-80">
                     <ArrowLeft className="h-4 w-4" /> {t("Collabs")}
                   </button>
                 )}
                 <div className="flex items-center gap-3.5">
                   <IconTile tone="info" size="lg">{brandInitial(m.brand)}</IconTile>
                   <div className="min-w-0 flex-1">
-                    <h1 className="page-title text-[28px] font-semibold leading-tight tracking-[-0.025em] [overflow-wrap:anywhere]">{m.brand}</h1>
+                    <h1 className="page-title text-[28px] font-medium leading-tight tracking-[-0.025em] [overflow-wrap:anywhere]">{m.brand}</h1>
                     {m.title && <div className="mt-0.5 line-clamp-2 text-[15px] text-muted-foreground">{m.title}</div>}
                   </div>
                   <StatusPill tone={st.tone} size="xs" className="self-start">{t(st.label)}</StatusPill>
                 </div>
 
                 {/* Où en est la mission : les 5 étapes créateur */}
-                <div className="rounded-[24px] bg-surface px-2 py-4">
+                <div className="rounded-[20px] bg-surface px-2 py-4">
                   <MissionStages stage={creatorStage(m)} />
                 </div>
 
                 {/* Ton paiement : montant net et où en est l'argent, en une phrase datée */}
                 {pay && (
-                  <div className="rounded-[24px] bg-surface p-5">
+                  <div className="rounded-[20px] bg-surface p-5">
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-1.5">
-                        <h2 className="text-[18px] font-semibold tracking-[-0.01em]">{t("Ton paiement")}</h2>
+                        <h2 className="text-[18px] font-medium tracking-[-0.01em]">{t("Ton paiement")}</h2>
                         <HelpTip title={t("Ton paiement")}>
                           {t("Montant net : ce que tu touches, commission déduite. Le détail de tous tes paiements est dans Gains.")}
                         </HelpTip>
                       </div>
-                      <span className="whitespace-nowrap text-[22px] font-semibold tracking-tight tabular-nums">{formatEuro(pay.total)}</span>
+                      <span className="whitespace-nowrap text-[22px] font-medium tracking-tight tabular-nums">{formatEuro(pay.total)}</span>
                     </div>
                     <div className="mt-2 flex flex-col gap-2">
                       {pay.lines.map((l) => {
@@ -4087,9 +4088,9 @@ export function CreatorSpace({
 
                 {/* Prochaine échéance */}
                 {m.due && !m.done && (
-                  <div className="rounded-[24px] border-2 border-primary/50 bg-surface p-5">
-                    <div className="text-[13px] font-semibold text-muted-foreground">{t("Prochaine échéance")}</div>
-                    <div className="mt-1.5 text-[24px] font-semibold leading-tight tracking-[-0.02em] first-letter:uppercase">{whenText(days) ?? shortDay(m.due)}</div>
+                  <div className="rounded-[20px] border-2 border-primary/50 bg-surface p-5">
+                    <div className="text-[13px] font-medium text-muted-foreground">{t("Prochaine échéance")}</div>
+                    <div className="mt-1.5 text-[24px] font-medium leading-tight tracking-[-0.02em] first-letter:uppercase">{whenText(days) ?? shortDay(m.due)}</div>
                     <div className="mt-1 text-[14px] text-muted-foreground first-letter:uppercase">
                       {longDay(m.due)}{m.deliverables ? ` · ${m.deliverables}` : ""}
                     </div>
@@ -4099,8 +4100,8 @@ export function CreatorSpace({
 
                 {/* Le brief : livrables, échéance, statut (modifiable) et script du créateur */}
                 {b ? (
-                  <div className="rounded-[24px] bg-surface p-5">
-                    <h2 className="text-[18px] font-semibold tracking-[-0.01em]">{t("Le brief")}</h2>
+                  <div className="rounded-[20px] bg-surface p-5">
+                    <h2 className="text-[18px] font-medium tracking-[-0.01em]">{t("Le brief")}</h2>
                     {hasResume(b.resume) && (
                       <div className="mt-3">
                         <BriefBlocks resume={b.resume} dateText={b.due ? shortDay(toISODate(b.due) || b.due) : ""} />
@@ -4113,7 +4114,7 @@ export function CreatorSpace({
                         <button
                           type="button"
                           onClick={() => openDocFile(pdf)}
-                          className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-field px-4 text-[15px] font-semibold text-foreground transition-transform duration-200 ease-out active:scale-[0.98]"
+                          className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-field px-4 text-[15px] font-medium text-foreground transition-transform duration-200 ease-out active:scale-[0.98]"
                         >
                           <FileText className="h-4 w-4" /> {t("Brief complet")}
                         </button>
@@ -4155,7 +4156,7 @@ export function CreatorSpace({
                               <button
                                 type="button"
                                 onClick={() => void readBrief(b)}
-                                className="flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                                className="flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
                               >
                                 <Eye className="h-4 w-4" /> {t("J'ai lu")}
                               </button>
@@ -4191,7 +4192,7 @@ export function CreatorSpace({
                                   <button
                                     type="button"
                                     onClick={() => void sendConcept(b)}
-                                    className="flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                                    className="flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
                                   >
                                     <Check className="h-4 w-4" /> {t("Envoyer")}
                                   </button>
@@ -4210,7 +4211,7 @@ export function CreatorSpace({
                               <button
                                 type="button"
                                 onClick={() => openConcept(b)}
-                                className="flex h-10 items-center gap-1.5 rounded-full border border-border px-4 text-[14px] font-semibold text-primary transition-colors hover:bg-rowhover"
+                                className="flex h-10 items-center gap-1.5 rounded-full border border-border px-4 text-[14px] font-medium text-primary transition-colors hover:bg-rowhover"
                               >
                                 <Lightbulb className="h-4 w-4" /> {t("Proposer")}
                               </button>
@@ -4218,7 +4219,7 @@ export function CreatorSpace({
                               <>
                                 <p className="whitespace-pre-wrap rounded-[16px] bg-field px-3 py-2.5 text-[14px] leading-relaxed text-foreground [overflow-wrap:anywhere]">{c?.concept}</p>
                                 {c?.concept_link && (
-                                  <a href={c.concept_link} target="_blank" rel="noreferrer" className="mt-2 flex w-fit max-w-full items-center gap-1.5 text-[14px] font-semibold text-primary hover:opacity-80">
+                                  <a href={c.concept_link} target="_blank" rel="noreferrer" className="mt-2 flex w-fit max-w-full items-center gap-1.5 text-[14px] font-medium text-primary hover:opacity-80">
                                     <ExternalLink className="h-4 w-4 shrink-0" /> <span className="truncate">{t("Ouvrir le lien")}</span>
                                   </a>
                                 )}
@@ -4226,7 +4227,7 @@ export function CreatorSpace({
                                   <button
                                     type="button"
                                     onClick={() => openConcept(b)}
-                                    className="mt-3 flex h-10 items-center gap-1.5 rounded-full border border-border px-4 text-[14px] font-semibold text-primary transition-colors hover:bg-rowhover"
+                                    className="mt-3 flex h-10 items-center gap-1.5 rounded-full border border-border px-4 text-[14px] font-medium text-primary transition-colors hover:bg-rowhover"
                                   >
                                     <Pencil className="h-4 w-4" /> {t("Modifier")}
                                   </button>
@@ -4255,7 +4256,7 @@ export function CreatorSpace({
                             <button
                               type="button"
                               onClick={() => saveBriefScript(b.id)}
-                              className="flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                              className="flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
                             >
                               <Check className="h-4 w-4" /> {t("Enregistrer")}
                             </button>
@@ -4282,7 +4283,7 @@ export function CreatorSpace({
                               setBriefScriptId(b.id);
                               setBriefScriptText(b.consignes ?? "");
                             }}
-                            className="flex h-10 items-center gap-1.5 rounded-full border border-border px-4 text-[14px] font-semibold text-primary transition-colors hover:bg-rowhover"
+                            className="flex h-10 items-center gap-1.5 rounded-full border border-border px-4 text-[14px] font-medium text-primary transition-colors hover:bg-rowhover"
                           >
                             <Pencil className="h-4 w-4" /> {b.consignes ? t("Modifier mon script") : t("Écrire mon script")}
                           </button>
@@ -4291,7 +4292,7 @@ export function CreatorSpace({
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-[24px] border border-dashed border-border bg-surface p-5 text-[14px] text-muted-foreground">
+                  <div className="rounded-[20px] border border-dashed border-border bg-surface p-5 text-[14px] text-muted-foreground">
                     {t("Le brief de cette collab arrive bientôt : ton agence te le transmet.")}
                   </div>
                 )}
@@ -4304,7 +4305,7 @@ export function CreatorSpace({
                       type="button"
                       onClick={() => pickContent(m)}
                       disabled={!!contentUp && !contentUp.done}
-                      className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 text-[16px] font-semibold text-primary-foreground shadow-sm transition-transform duration-200 ease-out active:scale-[0.98] disabled:opacity-50"
+                      className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 text-[16px] font-medium text-primary-foreground shadow-sm transition-transform duration-200 ease-out active:scale-[0.98] disabled:opacity-50"
                     >
                       <Upload className="h-5 w-5" /> {t("Envoyer mon contenu")}
                     </button>
@@ -4317,9 +4318,9 @@ export function CreatorSpace({
                   const collabId = m.collab.id;
                   const mine = posts.filter((p) => p.collab_id === collabId);
                   return (
-                    <div className="rounded-[24px] bg-surface p-5">
+                    <div className="rounded-[20px] bg-surface p-5">
                       <div className="flex items-center gap-1.5">
-                        <h2 className="text-[18px] font-semibold tracking-[-0.01em]">{t("Ta publication")}</h2>
+                        <h2 className="text-[18px] font-medium tracking-[-0.01em]">{t("Ta publication")}</h2>
                         <HelpTip title={t("Ta publication")}>
                           {t("Colle le lien de ton post dès qu'il est en ligne, puis tes chiffres 7 jours après. Ton agence s'en sert pour le bilan de la marque.")}
                         </HelpTip>
@@ -4334,7 +4335,7 @@ export function CreatorSpace({
                           <div key={p.id} className="mt-3 border-t border-border pt-3">
                             <div className="flex items-center gap-2.5">
                               <PlatformIcon platform={p.platform ?? ""} className="h-4 w-4 shrink-0 text-muted-foreground" />
-                              <a href={p.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-[15px] font-semibold text-primary hover:opacity-80">
+                              <a href={p.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-[15px] font-medium text-primary hover:opacity-80">
                                 {t(platformLabel(p.platform))}
                               </a>
                               <StatusPill tone={withStats ? "ok" : "wait"} size="xs">
@@ -4377,7 +4378,7 @@ export function CreatorSpace({
                                     );
                                   })}
                                 </div>
-                                <label className="flex h-10 w-fit max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-border px-4 text-[14px] font-semibold text-foreground transition-colors hover:bg-rowhover">
+                                <label className="flex h-10 w-fit max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-border px-4 text-[14px] font-medium text-foreground transition-colors hover:bg-rowhover">
                                   <ImageIcon className="h-4 w-4 shrink-0" />
                                   <span className="truncate">{statsCapture ? statsCapture.name : t("Joindre une capture")}</span>
                                   <input type="file" accept="image/*" className="hidden" onChange={(e) => setStatsCapture(e.target.files?.[0] ?? null)} />
@@ -4387,7 +4388,7 @@ export function CreatorSpace({
                                     type="button"
                                     onClick={() => void savePostStats(p, m)}
                                     disabled={postBusy || POST_METRICS.some(({ key }) => metricAmbigu(statsForm[key]))}
-                                    className="flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+                                    className="flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
                                   >
                                     <Check className="h-4 w-4" /> {postBusy ? t("Envoi…") : t("Enregistrer")}
                                   </button>
@@ -4404,7 +4405,7 @@ export function CreatorSpace({
                               <button
                                 type="button"
                                 onClick={() => openPostStats(p)}
-                                className="mt-2 flex h-9 items-center gap-1.5 rounded-full border border-border px-4 text-[14px] font-semibold text-primary transition-colors hover:bg-rowhover"
+                                className="mt-2 flex h-9 items-center gap-1.5 rounded-full border border-border px-4 text-[14px] font-medium text-primary transition-colors hover:bg-rowhover"
                               >
                                 <BarChart3 className="h-4 w-4" /> {withStats ? t("Modifier") : t("Saisir les stats")}
                               </button>
@@ -4430,7 +4431,7 @@ export function CreatorSpace({
                           type="button"
                           onClick={() => void sendPostLink(m)}
                           disabled={postBusy || !postUrl.trim()}
-                          className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-primary px-4 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+                          className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
                         >
                           <Share2 className="h-4 w-4" /> {t("Envoyer")}
                         </button>
@@ -4442,8 +4443,8 @@ export function CreatorSpace({
 
                 {/* Contact de la marque (tes contacts) */}
                 {contact && (
-                  <div className="rounded-[24px] bg-surface p-5">
-                    <h2 className="text-[18px] font-semibold tracking-[-0.01em]">{t("Ton contact chez {brand}", { brand: m.brand })}</h2>
+                  <div className="rounded-[20px] bg-surface p-5">
+                    <h2 className="text-[18px] font-medium tracking-[-0.01em]">{t("Ton contact chez {brand}", { brand: m.brand })}</h2>
                     <div className="mt-1 text-[14px] text-muted-foreground">
                       {[contact.person && contact.person !== "—" ? contact.person : null, contact.role].filter(Boolean).join(" · ") || m.brand}
                     </div>
@@ -4472,7 +4473,7 @@ export function CreatorSpace({
                       type="button"
                       onClick={() => pickInvoice(m.collab ? { id: m.collab.id, brand: m.brand } : null)}
                       disabled={invUploading}
-                      className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 text-[16px] font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
+                      className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 text-[16px] font-medium text-primary-foreground shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
                     >
                       <Upload className="h-5 w-5" /> {invUploading ? t("Envoi…") : t("Déposer ma facture")}
                     </button>
@@ -4590,7 +4591,7 @@ export function CreatorSpace({
                 <CreatorMailbox key={mailOpen.n} creator={name} mode={preview ? "preview" : "creator"} alias={mailAlias} aliases={mailAliases} initialThreadId={mailOpen.thread} onThreadOpen={setMailThreadOpen} />
               </Suspense>
             ) : (
-              <div className="rounded-[24px] bg-surface p-6 text-sm text-muted-foreground">
+              <div className="rounded-[20px] bg-surface p-6 text-sm text-muted-foreground">
                 {t("Ta boîte mail n'est pas encore activée. Ton agence s'en occupe.")}
               </div>
             )
@@ -4599,9 +4600,9 @@ export function CreatorSpace({
           {/* Media kit — la créatrice consulte SA page publique générée */}
           {tab === "mediakit" && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[24px] bg-surface p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] bg-surface p-4">
                 <div className="min-w-0">
-                  <div className="text-sm font-semibold">{t("Mon media kit")}</div>
+                  <div className="text-sm font-medium">{t("Mon media kit")}</div>
                   <div className="mt-0.5 text-[11px] text-faint">
                     {mkUnpublished
                       ? t("Ton media kit n'est pas encore publié")
@@ -4630,7 +4631,7 @@ export function CreatorSpace({
                       <button
                         type="button"
                         onClick={() => shareMediakit(mkUrl)}
-                        className="flex h-11 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-rowhover md:h-9"
+                        className="flex h-11 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-xs font-medium text-foreground transition-colors hover:bg-rowhover md:h-9"
                       >
                         <Share className="h-3.5 w-3.5" /> {t("Partager")}
                       </button>
@@ -4640,7 +4641,7 @@ export function CreatorSpace({
                         href={lienInterne(`${mkUrl}ugc/`)}
                         target="_blank"
                         rel="noreferrer"
-                        className="flex h-11 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground md:h-9"
+                        className="flex h-11 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground md:h-9"
                       >
                         <Clapperboard className="h-3.5 w-3.5" /> {t("Kit UGC")}
                       </a>
@@ -4649,7 +4650,7 @@ export function CreatorSpace({
                       href={lienInterne(mkUrl)}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex h-11 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90 md:h-9"
+                      className="flex h-11 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-medium text-primary-foreground shadow-sm transition-opacity hover:opacity-90 md:h-9"
                     >
                       <ExternalLink className="h-3.5 w-3.5" /> {t("Ouvrir")}
                     </a>
@@ -4660,7 +4661,7 @@ export function CreatorSpace({
               {/* Aperçu intégré de la page publique (le bouton « Télécharger en PDF »
                   vit dans la page elle-même — pas de lien PDF en dur, il est versionné). */}
               {mkLive === true && mkUrl ? (
-                <div className="overflow-hidden rounded-[24px] bg-surface">
+                <div className="overflow-hidden rounded-[20px] bg-surface">
                   {/* Desktop : iframe pleine largeur. Mobile : rendu paysage « ordinateur » mis à l'échelle. */}
                   <iframe title={t("Mon media kit")} src={mkUrl} className="hidden h-[68vh] w-full bg-white md:block" />
                   <div className="md:hidden">
@@ -4679,7 +4680,7 @@ export function CreatorSpace({
 
               {/* Fichiers media kit déposés par l'agence (PDF / liens) */}
               {docs.filter((d) => d.type === "mediakit").length > 0 && (
-                <div className="overflow-hidden rounded-[24px] bg-surface">
+                <div className="overflow-hidden rounded-[20px] bg-surface">
                   <div className="border-b border-border px-4 py-2.5 text-[11px] font-medium text-muted-foreground">
                     {t("Fichiers déposés par l'agence")}
                   </div>
@@ -4691,14 +4692,14 @@ export function CreatorSpace({
                           <FileText className="h-4 w-4" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-semibold">{doc.name}</div>
+                          <div className="truncate text-sm font-medium">{doc.name}</div>
                           <div className="truncate text-xs text-faint">{doc.size ?? ""}</div>
                         </div>
                         {doc.path && (
                           <button
                             type="button"
                             onClick={() => openDocFile(doc)}
-                            className="flex shrink-0 items-center gap-1.5 rounded-full border border-border px-3 py-2 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
+                            className="flex shrink-0 items-center gap-1.5 rounded-full border border-border px-3 py-2 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
                           >
                             <ExternalLink className="h-3.5 w-3.5" /> {t("Ouvrir")}
                           </button>
@@ -4713,14 +4714,14 @@ export function CreatorSpace({
           {/* Documents */}
           {tab === "documents" && (
             docs.length === 0 ? (
-              <div className="rounded-[24px] bg-surface p-6 text-sm text-muted-foreground">{t("Ton agence déposera ici tes documents (contrats, media kit…).")}</div>
+              <div className="rounded-[20px] bg-surface p-6 text-sm text-muted-foreground">{t("Ton agence déposera ici tes documents (contrats, media kit…).")}</div>
             ) : (
               <div className="flex flex-col gap-2.5">
                 {docs.map((doc) => (
-                  <div key={doc.id} className="flex items-center gap-4 rounded-[24px] bg-surface px-4 py-3 transition-colors hover:bg-rowhover">
+                  <div key={doc.id} className="flex items-center gap-4 rounded-[20px] bg-surface px-4 py-3 transition-colors hover:bg-rowhover">
                     <div className="shrink-0 self-center pr-1"><FileCard formatFile={fileFormatOf(doc.name, doc.type)} /></div>
                     <button type="button" onClick={() => openDocFile(doc)} className="min-w-0 flex-1 text-left" title={t("Ouvrir / télécharger")}>
-                      <div className="truncate text-sm font-semibold text-foreground hover:underline">{doc.name}</div>
+                      <div className="truncate text-sm font-medium text-foreground hover:underline">{doc.name}</div>
                       <div className="truncate text-xs text-faint">{[doc.type === "mediakit" ? t("Media kit") : doc.type && t(doc.type), doc.size].filter(Boolean).join(" · ")}</div>
                     </button>
                     {doc.path && (
@@ -4744,7 +4745,7 @@ export function CreatorSpace({
               autres rubriques (ex-écran « Plus ») et déconnexion */}
           {tab === "profil" && (
             <div className="mx-auto flex w-full max-w-[720px] flex-col gap-6">
-              <div className="flex items-center gap-4 rounded-[24px] bg-surface p-5">
+              <div className="flex items-center gap-4 rounded-[20px] bg-surface p-5">
                 <AvatarUpload
                   creatorId={creator?.id}
                   name={name}
@@ -4755,7 +4756,7 @@ export function CreatorSpace({
                 {/* Un tap sur le nom ouvre « Mes informations » (coordonnées et chiffres). */}
                 <button type="button" onClick={() => setTab("infos")} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left">
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[22px] font-semibold tracking-[-0.02em]">{titleCase(name)}</span>
+                    <span className="block truncate text-[22px] font-medium tracking-[-0.02em]">{titleCase(name)}</span>
                     <span className="block truncate text-[14px] text-muted-foreground">{t("Mes informations")}</span>
                   </span>
                   <ChevronRight className="h-5 w-5 shrink-0 text-faint" />
@@ -4776,7 +4777,7 @@ export function CreatorSpace({
                     if (!it) return null;
                     const fav = shownFavs.includes(it.id);
                     const badge = "badge" in it && it.badge ? (
-                      <span className="grid h-6 min-w-6 shrink-0 place-items-center rounded-full bg-primary px-1.5 text-[12px] font-semibold tabular-nums text-primary-foreground">{it.badge}</span>
+                      <span className="grid h-6 min-w-6 shrink-0 place-items-center rounded-full bg-primary px-1.5 text-[12px] font-medium tabular-nums text-primary-foreground">{it.badge}</span>
                     ) : null;
                     const star = favEdit && isFavorable(it.id) ? (
                       <button
@@ -4809,11 +4810,11 @@ export function CreatorSpace({
                     <IosRow icon={TtpContacts} label={t("Recommander un créateur")} onClick={() => setRecoOpen(true)} chevron />
                   ) : (
                     <div className="flex flex-col gap-2 px-3.5 py-3">
-                      <div className="text-[16px] font-semibold text-foreground">{t("Tu connais un créateur qui devrait nous rejoindre ?")}</div>
+                      <div className="text-[16px] font-medium text-foreground">{t("Tu connais un créateur qui devrait nous rejoindre ?")}</div>
                       <input value={recoNom} onChange={(e) => setRecoNom(e.target.value)} placeholder={t("Son nom ou son @")} className="h-11 rounded-xl border border-border bg-field px-3 text-[15px] text-foreground" />
                       <textarea value={recoNote} onChange={(e) => setRecoNote(e.target.value)} rows={2} placeholder={t("Pourquoi lui ou elle ? (facultatif)")} className="rounded-xl border border-border bg-field px-3 py-2 text-[15px] text-foreground" />
                       <div className="flex gap-2">
-                        <button type="button" onClick={() => void recommander()} className="h-11 rounded-full bg-foreground px-5 text-[15px] font-semibold text-background">{t("Envoyer à l'agence")}</button>
+                        <button type="button" onClick={() => void recommander()} className="h-11 rounded-full bg-foreground px-5 text-[15px] font-medium text-background">{t("Envoyer à l'agence")}</button>
                         <button type="button" onClick={() => setRecoOpen(false)} className="h-11 rounded-full px-4 text-[15px] text-muted-foreground">{t("Annuler")}</button>
                       </div>
                     </div>
@@ -4896,7 +4897,7 @@ export function CreatorSpace({
             <div className="flex flex-col gap-4">
               <Card index={0}>
                 <div className="mb-4 flex items-center justify-between gap-3">
-                  <div className="text-sm font-semibold text-muted-foreground">{t("Tout ce que l'agence a sur toi")}</div>
+                  <div className="text-sm font-medium text-muted-foreground">{t("Tout ce que l'agence a sur toi")}</div>
                   {editing ? (
                     <div className="flex items-center gap-2">
                       {/* Annuler : on quitte sans enregistrer (le formulaire est rechargé depuis la fiche à la prochaine ouverture) */}
@@ -4913,7 +4914,7 @@ export function CreatorSpace({
                       <button
                         type="button"
                         onClick={saveInfos}
-                        className="flex h-8 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
+                        className="flex h-8 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-medium text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
                       >
                         <Check className="h-3.5 w-3.5" /> {t("Enregistrer")}
                       </button>
@@ -4976,7 +4977,7 @@ export function CreatorSpace({
                           <div className="grid grid-cols-2 gap-3.5">
                             {/* Abonnés cumulés = somme de la dernière mesure de chaque plateforme */}
                             <div className="rounded-xl bg-panel p-4">
-                              <div className="text-[22px] font-semibold tracking-tight tabular-nums text-foreground">
+                              <div className="text-[22px] font-medium tracking-tight tabular-nums text-foreground">
                                 {totalFollowers > 0 ? (
                                   <NumberFlow value={totalFollowers} locales={locale} />
                                 ) : toNum(creator?.followers) != null ? (
@@ -5007,7 +5008,7 @@ export function CreatorSpace({
                                       <span className="truncate">{e.platformLabel}</span>
                                       {toNum(e.followers) ? <span className="shrink-0 text-faint">· {fmtCompact(toNum(e.followers) as number)}</span> : null}
                                     </span>
-                                    <span className="shrink-0 text-sm font-semibold text-foreground">{e.er}</span>
+                                    <span className="shrink-0 text-sm font-medium text-foreground">{e.er}</span>
                                   </div>
                                 ))}
                               </div>
@@ -5051,11 +5052,11 @@ export function CreatorSpace({
             <div className="flex flex-col gap-4">
               {/* Objectif de revenus (lot 6) : ce qu'elle veut gagner par mois, et où elle en est (versé + ce qui arrive). */}
               {objectifsOn && !preview && (
-                <div className="rounded-[24px] bg-surface p-5 md:p-6">
+                <div className="rounded-[20px] bg-surface p-5 md:p-6">
                   {objectifs.revenuMensuel && objDraft === null ? (
                     <>
                       <div className="flex items-center justify-between gap-3">
-                        <div className="text-[14px] font-semibold text-muted-foreground">{t("Ton objectif : {amount} par mois", { amount: formatEuro(objectifs.revenuMensuel) })}</div>
+                        <div className="text-[14px] font-medium text-muted-foreground">{t("Ton objectif : {amount} par mois", { amount: formatEuro(objectifs.revenuMensuel) })}</div>
                         <button type="button" onClick={() => setObjDraft(String(objectifs.revenuMensuel))} className="text-[13px] font-medium text-primary">{t("Modifier")}</button>
                       </div>
                       {(() => {
@@ -5078,7 +5079,7 @@ export function CreatorSpace({
                     </>
                   ) : (
                     <div className="flex flex-col gap-2">
-                      <div className="text-[14px] font-semibold text-muted-foreground">{t("Combien veux-tu gagner par mois ?")}</div>
+                      <div className="text-[14px] font-medium text-muted-foreground">{t("Combien veux-tu gagner par mois ?")}</div>
                       <div className="flex items-center gap-2">
                         <input
                           value={objDraft ?? ""}
@@ -5095,7 +5096,7 @@ export function CreatorSpace({
                             if (!Number.isFinite(n) || n <= 0) return toast(t("Écris un montant"));
                             if (await saveObjectifs({ ...objectifs, revenuMensuel: Math.round(n) })) setObjDraft(null);
                           }}
-                          className="h-11 rounded-full bg-foreground px-5 text-[15px] font-semibold text-background"
+                          className="h-11 rounded-full bg-foreground px-5 text-[15px] font-medium text-background"
                         >
                           {t("Enregistrer")}
                         </button>
@@ -5108,11 +5109,11 @@ export function CreatorSpace({
 
               {/* Ce mois-ci (2026-12-01) : ce qu'elle peut encore toucher d'ici la fin du mois, en net (src/lib/creatorMois.ts). */}
               {moisGains && (moisGains.total > 0 || moisGains.verse > 0) && (
-                <div className="rounded-[24px] bg-surface p-5 md:p-6">
-                  <div className="text-[14px] font-semibold text-muted-foreground">
+                <div className="rounded-[20px] bg-surface p-5 md:p-6">
+                  <div className="text-[14px] font-medium text-muted-foreground">
                     {t("D'ici fin {month}", { month: new Intl.DateTimeFormat(locale, { month: "long" }).format(new Date(`${moisGains.mois}-15T12:00:00`)) })}
                   </div>
-                  <div className="mt-1 truncate text-[36px] font-semibold leading-tight tracking-[-0.03em] tabular-nums">{formatEuro(moisGains.total)}</div>
+                  <div className="mt-1 truncate text-[36px] font-medium leading-tight tracking-[-0.03em] tabular-nums">{formatEuro(moisGains.total)}</div>
                   <div className="mt-1 text-[14px] text-muted-foreground">
                     {moisGains.verse > 0
                       ? t("Plus {amount} déjà versé ce mois-ci.", { amount: formatEuro(moisGains.verse) })
@@ -5123,7 +5124,7 @@ export function CreatorSpace({
                       {moisGains.lignes.map((l, i) => (
                         <div key={l.key} className={cn("flex items-center gap-3 py-2.5", i > 0 && "border-t border-border")}>
                           <div className="min-w-0 flex-1">
-                            <div className="truncate text-[15px] font-semibold text-foreground">{brandOnly(l.brand) || t("Versement")}</div>
+                            <div className="truncate text-[15px] font-medium text-foreground">{brandOnly(l.brand) || t("Versement")}</div>
                             <div className="text-[13px] text-muted-foreground">
                               {l.status === "arrive"
                                 ? t("Payée par la marque, ton versement arrive")
@@ -5132,7 +5133,7 @@ export function CreatorSpace({
                                   : t("La marque doit payer avant le {date}", { date: l.date ? fmtDay(l.date, locale) : "" })}
                             </div>
                           </div>
-                          <span className="whitespace-nowrap text-[15px] font-semibold tabular-nums">{formatEuro(l.amount)}</span>
+                          <span className="whitespace-nowrap text-[15px] font-medium tabular-nums">{formatEuro(l.amount)}</span>
                         </div>
                       ))}
                     </div>
@@ -5141,9 +5142,9 @@ export function CreatorSpace({
               )}
 
               {/* Ce qui arrive : montants NETS, ce qu'elle touche vraiment (src/lib/creatorGains.ts). */}
-              <div className="rounded-[24px] bg-surface p-5 md:p-6">
-                <div className="text-[14px] font-semibold text-muted-foreground">{t("Ce qui arrive")}</div>
-                <div className="mt-1 truncate text-[44px] font-semibold leading-tight tracking-[-0.03em] tabular-nums md:text-[48px]">{formatEuro(net.coming)}</div>
+              <div className="rounded-[20px] bg-surface p-5 md:p-6">
+                <div className="text-[14px] font-medium text-muted-foreground">{t("Ce qui arrive")}</div>
+                <div className="mt-1 truncate text-[44px] font-medium leading-tight tracking-[-0.03em] tabular-nums md:text-[48px]">{formatEuro(net.coming)}</div>
                 <div className="mt-1 text-[14px] text-muted-foreground">
                   {net.last ? lastPayoutText(net.last) : t("Pas encore de versement.")}
                 </div>
@@ -5155,15 +5156,15 @@ export function CreatorSpace({
                 )}
               </div>
 
-              <div className="flex items-center justify-between gap-3 rounded-[24px] bg-surface px-5 py-4">
+              <div className="flex items-center justify-between gap-3 rounded-[20px] bg-surface px-5 py-4">
                 <span className="text-[15px] text-muted-foreground">{t("Déjà versé")}</span>
-                <span className={cn("text-[20px] font-semibold tabular-nums", TONE_TEXT.ok)}>{formatEuro(net.paid)}</span>
+                <span className={cn("text-[20px] font-medium tabular-nums", TONE_TEXT.ok)}>{formatEuro(net.paid)}</span>
               </div>
 
               {/* Ce qu'on te doit, collab par collab : la marque n'a pas payé, le versement arrive, ou versé (src/lib/creatorOwed.ts) */}
               <section>
-                <h2 className="mb-2 px-1 text-[20px] font-semibold tracking-[-0.02em]">{owed ? t("Ce qu'on te doit") : t("Tes versements")}</h2>
-                <div className="overflow-hidden rounded-[24px] bg-surface">
+                <h2 className="mb-2 px-1 text-[20px] font-medium tracking-[-0.02em]">{owed ? t("Ce qu'on te doit") : t("Tes versements")}</h2>
+                <div className="overflow-hidden rounded-[20px] bg-surface">
                   {owed ? (
                     owed.length === 0 ? (
                       <div className="p-5 text-[15px] text-muted-foreground">{t("Rien pour l'instant. Tes versements arrivent ici.")}</div>
@@ -5175,13 +5176,13 @@ export function CreatorSpace({
                         const phrase = owedPhrase(l, (iso) => fmtDay(iso, locale));
                         return (
                           <div key={l.key} className={cn("flex min-h-[60px] items-center gap-3 px-4 py-2.5", i > 0 && "border-t border-border")}>
-                            <IconTile tone="info"><span className="text-[17px] font-semibold">{brandInitial(title)}</span></IconTile>
+                            <IconTile tone="info"><span className="text-[17px] font-medium">{brandInitial(title)}</span></IconTile>
                             <div className="min-w-0 flex-1">
-                              <div className="truncate text-[16px] font-semibold text-foreground">{title}</div>
+                              <div className="truncate text-[16px] font-medium text-foreground">{title}</div>
                               <div className="text-[13px] text-muted-foreground">{t(phrase.key, phrase.vars)}</div>
                             </div>
                             <div className="flex shrink-0 flex-col items-end gap-1">
-                              <span className="whitespace-nowrap text-[16px] font-semibold tracking-tight tabular-nums">{formatEuro(l.amount)}</span>
+                              <span className="whitespace-nowrap text-[16px] font-medium tracking-tight tabular-nums">{formatEuro(l.amount)}</span>
                               <StatusPill tone={st.tone} size="xs">{t(st.pill)}</StatusPill>
                             </div>
                           </div>
@@ -5196,10 +5197,10 @@ export function CreatorSpace({
                       const brand = brandOnly(inv.party);
                       return (
                         <div key={(inv.ref ?? "") + i} className={cn("flex min-h-[60px] items-center gap-3 px-4 py-2.5", i > 0 && "border-t border-border")}>
-                          <IconTile tone="info"><span className="text-[17px] font-semibold">{brandInitial(brand)}</span></IconTile>
-                          <div className="min-w-0 flex-1 truncate text-[16px] font-semibold text-foreground">{brand}</div>
+                          <IconTile tone="info"><span className="text-[17px] font-medium">{brandInitial(brand)}</span></IconTile>
+                          <div className="min-w-0 flex-1 truncate text-[16px] font-medium text-foreground">{brand}</div>
                           <div className="flex shrink-0 flex-col items-end gap-1">
-                            <span className="whitespace-nowrap text-[16px] font-semibold tracking-tight tabular-nums">{formatEuro(netShare(parseAmount(inv.amount), rate))}</span>
+                            <span className="whitespace-nowrap text-[16px] font-medium tracking-tight tabular-nums">{formatEuro(netShare(parseAmount(inv.amount), rate))}</span>
                             <StatusPill tone={st.tone} size="xs">{t(st.label)}</StatusPill>
                           </div>
                         </div>
@@ -5211,10 +5212,10 @@ export function CreatorSpace({
               </section>
 
               {/* Dépôt de facture — filet de sécurité si l'agence oublie de la saisir */}
-              <div className="rounded-[24px] bg-surface p-4 md:p-5">
+              <div className="rounded-[20px] bg-surface p-4 md:p-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0 flex-1">
-                    <div className="text-[15px] font-semibold">{t("Envoyer une facture")}</div>
+                    <div className="text-[15px] font-medium">{t("Envoyer une facture")}</div>
                     <div className="mt-0.5 text-[13px] text-muted-foreground">
                       {t("Ta facture n'apparaît pas ci-dessus ? Dépose-la, ton agence la reçoit aussitôt.")}
                     </div>
@@ -5223,7 +5224,7 @@ export function CreatorSpace({
                     type="button"
                     onClick={() => pickInvoice(null)}
                     disabled={invUploading}
-                    className="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-[14px] font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
+                    className="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-[14px] font-medium text-primary-foreground shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
                   >
                     <Upload className="h-4 w-4" /> {invUploading ? t("Envoi…") : t("Déposer ma facture")}
                   </button>
@@ -5245,7 +5246,7 @@ export function CreatorSpace({
                               <button
                                 type="button"
                                 onClick={() => openDocFile(doc)}
-                                className="shrink-0 text-[13px] font-semibold text-primary transition-opacity hover:opacity-80"
+                                className="shrink-0 text-[13px] font-medium text-primary transition-opacity hover:opacity-80"
                               >
                                 {t("Ouvrir")}
                               </button>
@@ -5390,7 +5391,7 @@ export function CreatorSpace({
 
         <div className="mb-3 flex items-start gap-2 rounded-xl bg-primary/5 px-3.5 py-2.5 text-[12px] leading-relaxed text-foreground">
           <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-          <span>{rich(t("À envoyer {a} (statistiques des 30 derniers jours)."), { a: <span className="font-semibold">{t("en début de chaque mois")}</span> })}</span>
+          <span>{rich(t("À envoyer {a} (statistiques des 30 derniers jours)."), { a: <span className="font-medium">{t("en début de chaque mois")}</span> })}</span>
         </div>
 
         {/* La méthode la plus simple : l'app Edits d'Instagram */}
@@ -5400,12 +5401,12 @@ export function CreatorSpace({
           </div>
           <ol className="flex flex-col gap-2.5">
             {[
-              rich(t("Ouvre l'app {a} d'Instagram sur ton téléphone."), { a: <span className="font-semibold text-foreground">Edits</span> }),
-              rich(t("Va sur l'onglet {a} (en bas à droite)."), { a: <span className="font-semibold text-foreground">{t("Statistiques")}</span> }),
-              rich(t("Appuie sur {a} et envoie-nous la capture ici."), { a: <span className="font-semibold text-foreground">{t("Partager")}</span> }),
+              rich(t("Ouvre l'app {a} d'Instagram sur ton téléphone."), { a: <span className="font-medium text-foreground">Edits</span> }),
+              rich(t("Va sur l'onglet {a} (en bas à droite)."), { a: <span className="font-medium text-foreground">{t("Statistiques")}</span> }),
+              rich(t("Appuie sur {a} et envoie-nous la capture ici."), { a: <span className="font-medium text-foreground">{t("Partager")}</span> }),
             ].map((step, i) => (
               <li key={i} className="flex items-start gap-2.5 text-[12px] leading-relaxed text-foreground">
-                <span className="mt-px grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">{i + 1}</span>
+                <span className="mt-px grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] font-medium text-primary-foreground">{i + 1}</span>
                 <span>{step}</span>
               </li>
             ))}
@@ -5452,7 +5453,7 @@ export function CreatorSpace({
       {/* Fiche tâche — texte complet en grande carte */}
       {taskView && (
         <Overlay className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" onClose={() => setTaskView(null)}>
-          <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-[24px] bg-surface p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
+          <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-[20px] bg-surface p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="mb-4 flex items-start justify-between gap-3">
               <div className="flex items-center gap-2">
                 <AnimatedBadge status={prioBadge(taskView.priority)} size="sm">{t(titleCase(taskView.priority ?? "moyenne"))}</AnimatedBadge>
@@ -5462,7 +5463,7 @@ export function CreatorSpace({
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className={"whitespace-pre-wrap break-words text-base font-semibold leading-relaxed " + (taskView.done ? "text-muted-foreground line-through" : "text-foreground")}>
+            <div className={"whitespace-pre-wrap break-words text-base font-medium leading-relaxed " + (taskView.done ? "text-muted-foreground line-through" : "text-foreground")}>
               {taskView.text}
             </div>
             {taskView.descr && (
@@ -5533,7 +5534,7 @@ export function CreatorSpace({
                 {ctDroits(taskView).deposer && (
                   <>
                     <input ref={attFileRef} type="file" multiple className="hidden" onChange={(e) => uploadAttachments(taskView, e.target.files)} />
-                    <button type="button" onClick={() => attFileRef.current?.click()} disabled={attUploading} className="flex items-center justify-center gap-2 rounded-full border-2 border-dashed border-border px-3 py-2.5 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-50">
+                    <button type="button" onClick={() => attFileRef.current?.click()} disabled={attUploading} className="flex items-center justify-center gap-2 rounded-full border-2 border-dashed border-border px-3 py-2.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-50">
                       <Upload className="h-4 w-4" /> {attUploading ? t("Envoi…") : t("Ajouter un fichier")}
                     </button>
                   </>

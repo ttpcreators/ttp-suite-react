@@ -84,8 +84,8 @@ function parsePct(s: string | null): number {
 
 function ChartCard({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-[24px] bg-surface p-5">
-      <div className="mb-1 text-sm font-semibold text-foreground">{title}</div>
+    <div className="rounded-[20px] bg-surface p-5">
+      <div className="mb-1 text-sm font-medium text-foreground">{title}</div>
       {subtitle && <div className="mb-3 text-[11px] text-faint">{subtitle}</div>}
       {children}
     </div>
@@ -109,10 +109,10 @@ function RevenueChart({ points }: { points: RevenuePoint[] }) {
     { k: 0, label: "Tout" },
   ];
   return (
-    <div className="rounded-[24px] bg-surface p-5">
+    <div className="rounded-[20px] bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="text-sm font-semibold text-foreground">Chiffre d'affaires HT</div>
+          <div className="text-sm font-medium text-foreground">Chiffre d'affaires HT</div>
           <div className="mt-0.5 text-[11px] text-faint">Par mois d'émission de la facture (hors brouillons) · facturé vs encaissé</div>
         </div>
         <Tabs
@@ -125,11 +125,11 @@ function RevenueChart({ points }: { points: RevenuePoint[] }) {
       </div>
 
       <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <div className="text-3xl font-semibold tracking-tight tabular-nums text-foreground">{formatEuro(total)}</div>
+        <div className="text-3xl font-medium tracking-tight tabular-nums text-foreground">{formatEuro(total)}</div>
         {delta != null && (
           <span
             className={cn(
-              "flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold",
+              "flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
               delta >= 0 ? "bg-signal/12 text-signaltext" : "bg-danger/12 text-dangertext",
             )}
           >
@@ -200,7 +200,7 @@ function CompareCard({ label, current, previous, delta, curLbl, prevLbl }: { lab
         {delta != null && (
           <span
             className={
-              "flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold " +
+              "flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium " +
               (delta >= 0 ? "bg-signal/12 text-signaltext" : "bg-danger/12 text-dangertext")
             }
           >
@@ -210,7 +210,7 @@ function CompareCard({ label, current, previous, delta, curLbl, prevLbl }: { lab
           </span>
         )}
       </div>
-      <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">{current}</div>
+      <div className="mt-2 text-2xl font-medium tracking-tight tabular-nums text-foreground">{current}</div>
       <div className="mt-1 text-[11px] text-faint">
         {curLbl} · {prevLbl} : <span className="font-medium text-muted-foreground">{previous}</span>
       </div>
@@ -445,12 +445,12 @@ export function Stats() {
   return (
     <div className="space-y-4">
       {/* KPIs */}
-      <div className="grid grid-cols-2 gap-x-4 gap-y-5 rounded-[24px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-5 rounded-[20px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
         {money && (
           <>
             <StatCard
               icon={Receipt}
-              label="CA facturé HT"
+              label="Facturé HT"
               value={formatEuro(totalCA)}
               hint={`${issuedCount} facture${issuedCount > 1 ? "s" : ""} émise${issuedCount > 1 ? "s" : ""}, toutes périodes`}
             />
@@ -504,9 +504,9 @@ export function Stats() {
 
       {/* Comparaison de période */}
       {money && (
-      <div className="rounded-[24px] bg-surface p-5">
+      <div className="rounded-[20px] bg-surface p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <div className="text-sm font-semibold text-foreground">Comparaison</div>
+          <div className="text-sm font-medium text-foreground">Comparaison</div>
           <div className="flex flex-wrap items-center gap-2">
             <Tabs
               size="sm"
@@ -519,8 +519,8 @@ export function Stats() {
               size="sm"
               label="Comparer avec"
               items={[
-                { value: "prev", label: "Période préc." },
-                { value: "year", label: "Année N-1" },
+                { value: "prev", label: "Avant" },
+                { value: "year", label: "L'an dernier" },
               ]}
               value={cmpAgainst}
               onValueChange={(v) => setCmpAgainst(v as "prev" | "year")}
@@ -533,7 +533,7 @@ export function Stats() {
         </div>
 
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <CompareCard label="CA facturé HT" current={formatEuro(cmpCur.tot)} previous={formatEuro(cmpPrev.tot)} delta={pctDelta(cmpCur.tot, cmpPrev.tot)} curLbl={curRange} prevLbl={compRange} />
+          <CompareCard label="Facturé HT" current={formatEuro(cmpCur.tot)} previous={formatEuro(cmpPrev.tot)} delta={pctDelta(cmpCur.tot, cmpPrev.tot)} curLbl={curRange} prevLbl={compRange} />
           <CompareCard label="Encaissé HT" current={formatEuro(cmpCur.paid)} previous={formatEuro(cmpPrev.paid)} delta={pctDelta(cmpCur.paid, cmpPrev.paid)} curLbl={curRange} prevLbl={compRange} />
           <CompareCard label="Factures" current={String(cmpCur.count)} previous={String(cmpPrev.count)} delta={pctDelta(cmpCur.count, cmpPrev.count)} curLbl={curRange} prevLbl={compRange} />
         </div>
@@ -547,7 +547,7 @@ export function Stats() {
               <span className="flex items-center gap-1.5">
                 <span className="h-2 w-4 rounded-full" style={{ background: COLORS.slate }} /> Comparaison
               </span>
-              <span className="text-faint">· CA facturé</span>
+              <span className="text-faint">· Facturé</span>
             </div>
             <ChartContainer config={{}} className="h-[240px]">
               <AreaChart data={cmpChart} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
@@ -609,7 +609,7 @@ export function Stats() {
                 </ChartContainer>
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                   <div className="text-[11px] font-medium text-muted-foreground">Total</div>
-                  <div className="text-lg font-semibold tracking-tight text-foreground">{formatEuro(totalCA)}</div>
+                  <div className="text-lg font-medium tracking-tight text-foreground">{formatEuro(totalCA)}</div>
                 </div>
               </div>
               <div className="mt-1 flex flex-wrap justify-center gap-x-4 gap-y-1.5">

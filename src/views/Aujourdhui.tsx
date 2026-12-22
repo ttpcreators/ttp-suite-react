@@ -244,7 +244,7 @@ function InfoRows({ rows }: { rows: [string, ReactNode][] }) {
   );
 }
 
-const secondaryBtn = "flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-field px-3 text-[14px] font-semibold text-foreground transition-colors hover:bg-rowhover";
+const secondaryBtn = "flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-field px-3 text-[14px] font-medium text-foreground transition-colors hover:bg-rowhover";
 
 type InspectorProps = {
   it: TodayItem;
@@ -429,17 +429,17 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto pb-2">
-        <h2 className="mt-3 text-[22px] font-semibold leading-tight tracking-[-0.01em] text-foreground [overflow-wrap:anywhere]">{it.title}</h2>
+        <h2 className="mt-3 text-[22px] font-medium leading-tight tracking-[-0.01em] text-foreground [overflow-wrap:anywhere]">{it.title}</h2>
         {it.amount != null && <div className="mt-1 text-[38px] font-normal leading-none tracking-num tabular-nums text-foreground">{formatEuro(it.amount)}</div>}
         {pill && <div className="mt-3">{pill}</div>}
         {explain && (
           <div className="mt-4 space-y-3 rounded-[20px] bg-field p-4 text-[14px] leading-relaxed">
             <div>
-              <div className="text-[12.5px] font-semibold text-muted-foreground">Ce que ça veut dire</div>
+              <div className="text-[12.5px] font-medium text-muted-foreground">Ce que ça veut dire</div>
               <p className="mt-0.5 text-foreground">{explain.meaning}</p>
             </div>
             <div>
-              <div className="text-[12.5px] font-semibold text-muted-foreground">À faire</div>
+              <div className="text-[12.5px] font-medium text-muted-foreground">À faire</div>
               <p className="mt-0.5 text-foreground">{explain.action}</p>
             </div>
           </div>
@@ -461,14 +461,14 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
         {mail && (
           <div className="mt-4 rounded-[20px] border border-border p-4">
             <div className="flex items-center gap-1.5">
-              <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[13.5px] font-semibold text-primary">
+              <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[13.5px] font-medium text-primary">
                 <TtpSpark className="h-3.5 w-3.5 shrink-0" /> Relance préparée
               </span>
               {/* « Modifier » vit ici, avec le texte qu'il change (la rangée du bas garde Payée, C'est fait, Demain). */}
               <button
                 type="button"
                 onClick={() => setEditing((v) => !v)}
-                className="-my-2 -mr-2 flex h-11 shrink-0 items-center gap-1 rounded-full px-3 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground sm:h-8"
+                className="-my-2 -mr-2 flex h-11 shrink-0 items-center gap-1 rounded-full px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground sm:h-8"
               >
                 {editing ? <><Check className="h-3.5 w-3.5" /> Terminé</> : <><Pencil className="h-3.5 w-3.5" /> Modifier</>}
               </button>
@@ -492,7 +492,7 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
       {askPaid && onPaid && iv ? (
         <div className="shrink-0 pt-3">
           <div className="rounded-[20px] bg-field p-4">
-            <p className="text-[15px] font-semibold text-foreground">La marque a payé ?</p>
+            <p className="text-[15px] font-medium text-foreground">La marque a payé ?</p>
             <p className="mt-1 text-[13.5px] leading-relaxed text-muted-foreground">
               La facture #{iv.ref} passe en payée, comme dans Facturation.{iv.creator ? " Le créateur est prévenu si un versement lui revient." : ""}
             </p>
@@ -507,7 +507,7 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
                   onPaid();
                 }}
                 disabled={busy}
-                className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-primary px-3 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+                className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-primary px-3 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
               >
                 <Check className="h-4 w-4 shrink-0" /> Confirmer
               </button>
@@ -517,7 +517,7 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
       ) : askLater ? (
         <div className="shrink-0 pt-3">
           <div className="rounded-[20px] bg-field p-4">
-            <p className="text-[15px] font-semibold text-foreground">Elle revient quand ?</p>
+            <p className="text-[15px] font-medium text-foreground">Elle revient quand ?</p>
             <p className="mt-1 text-[13.5px] leading-relaxed text-muted-foreground">La ligne sort de la liste jusqu'à ce jour-là.</p>
             <div className="mt-3 grid grid-cols-3 gap-2">
               {(
@@ -545,7 +545,7 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
                 type="button"
                 disabled={!(laterDay > today)}
                 onClick={() => later(laterDay)}
-                className="flex h-11 shrink-0 items-center justify-center rounded-full bg-primary px-4 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+                className="flex h-11 shrink-0 items-center justify-center rounded-full bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
               >
                 OK
               </button>
@@ -561,7 +561,7 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
           type="button"
           onClick={onPrimary}
           disabled={busy}
-          className="flex h-12 w-full items-center justify-center rounded-full bg-primary px-4 text-[15px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+          className="flex h-12 w-full items-center justify-center rounded-full bg-primary px-4 text-[15px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
         >
           {primaryLabel(it)}
         </button>
@@ -836,7 +836,14 @@ export function Aujourdhui() {
     [prospects, fichesMarques, sequences, canPay, app, snoozed, todayISO, now, handled, classees],
   );
 
-  const all = useMemo(() => [...marques, ...items, ...waiting, ...ahead], [marques, items, waiting, ahead]);
+  // Les tâches déjà dans « Mes tâches › À faire » ne sont pas relistées dessous (tour visuel du 22/12).
+  const dansMesTaches = useMemo(() => {
+    const rows = (todos ?? []) as (AujTodo & AvecResponsable)[];
+    if (!rows.some(aLaColonne)) return null;
+    return new Set(mesTaches(rows, teamUserId()).aFaire.map((t) => `todo:${t.id}`));
+  }, [todos]);
+  const complet = useMemo(() => [...marques, ...items, ...waiting, ...ahead], [marques, items, waiting, ahead]);
+  const all = useMemo(() => complet.filter((it) => !dansMesTaches?.has(it.id)), [complet, dansMesTaches]);
   const sections = useMemo(() => sectionsOf(all, now), [all, now]);
   // Marques, « Cette semaine » et « À anticiper » : repliées par défaut quand elles sont longues.
   const [marquesFold, setMarquesFold] = useStickyState("aujourdhui:marques", FOLD, "ferme");
@@ -854,6 +861,7 @@ export function Aujourdhui() {
   );
   // J / K parcourent les lignes affichées (une section repliée cache les suivantes).
   const flat = useMemo(() => shownSections.flatMap((s) => s.shown), [shownSections]);
+  const [raccourcis, setRaccourcis] = useState(false);
 
   // Sélection (inspecteur) + feuille du bas sur mobile.
   const isLg = useIsLg();
@@ -1218,7 +1226,7 @@ export function Aujourdhui() {
       <div ref={rootRef}>
         {header}
         {loadError ? (
-          <div className="rounded-[24px] bg-surface p-6 text-sm text-muted-foreground">Impossible de charger ta journée.</div>
+          <div className="rounded-[20px] bg-surface p-6 text-sm text-muted-foreground">Impossible de charger ta journée.</div>
         ) : (
           // La forme de la journée : la phrase (deux lignes), les chiffres, puis la liste et l'agenda.
           <div role="status" aria-label="Chargement de ta journée" className="flex flex-col gap-5">
@@ -1267,7 +1275,8 @@ export function Aujourdhui() {
 
   // La phrase du haut : ce qui demande un geste, les marques à relancer, le signé du mois face à
   // la cible de la stratégie (même calcul que la page Objectifs).
-  const aFaire = all.filter(needsAction);
+  // Compte tout, « Mes tâches » comprises (elles ne sont juste pas relistées dessous).
+  const aFaire = complet.filter(needsAction);
   const mois = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(now).slice(0, 7);
   const resultats = collabs && !restricted.includes("objectifs") ? resultatsMois(collabs.map((c) => ({ id: c.id, brand: c.brand, ht: cachetAmount(c.cachet), created_at: c.created_at ?? null, status: c.status })), null, mois) : null;
   const phrase = phraseDuJour({
@@ -1288,7 +1297,6 @@ export function Aujourdhui() {
   // Refonte (lot 2) : chiffres clés, collabs par grande étape, rendez-vous du jour.
   const enCours = (collabs ?? []).filter((c) => isInProgress(c.status, c.step));
   const parEtape = collabsParEtape(collabs ?? []);
-  const enRetard = aFaire.filter((i) => (i.lateDays ?? 0) > 0).length;
   const rdvDuJour: RdvDuJour[] = (events ?? [])
     .filter((e) => eventISO(e, now) === todayISO)
     .map((e) => ({ id: e.id, heure: (e.time ?? "").trim(), titre: e.title?.trim() || eventTypeLabel(e.type), detail: [eventTypeLabel(e.type), e.who].filter(Boolean).join(" · ") || undefined }))
@@ -1300,13 +1308,11 @@ export function Aujourdhui() {
     return m != null && m >= minutesNow;
   });
   const noteRdv = prochain ? `Prochain à ${prochain.heure}` : rdvDuJour.length ? "Plus rien à heure fixe" : undefined;
+  // Seulement ce que la phrase du haut ne dit pas (elle donne déjà le « à faire », le retard et le mois).
   const chiffres: ChiffreCle[] = [
     { label: "Collabs en cours", valeur: enCours.length, onClick: () => go("collabs") },
-    { label: "À traiter", valeur: aFaire.length, note: enRetard ? `Dont ${enRetard} en retard` : "Rien en retard", ton: enRetard ? "retard" : undefined, onClick: () => listRef.current?.focus() },
     { label: "Rendez-vous aujourd'hui", valeur: rdvDuJour.length, note: noteRdv, onClick: () => go("planning") },
-    resultats?.cible
-      ? { label: "Signé ce mois", valeur: formatEuro(resultats.signeHt), note: `Sur ${formatEuro(resultats.cible)} visés`, ton: resultats.signeHt >= resultats.cible ? "hausse" : undefined, onClick: () => go("objectifs") }
-      : { label: "Marques à relancer", valeur: marques.length, onClick: () => go("prospection") },
+    ...(resultats?.cible ? [] : [{ label: "Marques à relancer", valeur: marques.length, onClick: () => go("prospection") }]),
   ];
 
   // « Mes tâches » (SQL 2026-12-20) : à faire, données, libres. Rien avant le SQL.
@@ -1421,10 +1427,14 @@ export function Aujourdhui() {
           {/* Contrôle qualité des données (fondateurs) : src/components/controle-section.tsx. */}
           {money && <ControleSection exclureCollabs={stuckCollabs} />}
 
-          {/* Raccourcis clavier (ordinateur). Collés au bord bas de la zone qui défile : elle a une
-              marge basse (md:pb-7) où la liste restait visible sous la barre ; -bottom-7 + pb-10 la couvrent. */}
-          {flat.length > 0 && (
-            <div className="sticky -bottom-7 z-10 -mx-1 mt-4 hidden flex-wrap items-center gap-x-5 gap-y-2 border-t border-border bg-background px-1 pb-10 pt-3 text-[13px] text-muted-foreground lg:flex">
+          {/* Raccourcis clavier (ordinateur) : rangés derrière un petit lien, la liste reste dégagée. */}
+          {flat.length > 0 && !raccourcis && (
+            <button type="button" onClick={() => setRaccourcis(true)} className="mt-4 hidden text-[13px] text-muted-foreground transition-colors hover:text-foreground lg:block">
+              Raccourcis clavier
+            </button>
+          )}
+          {flat.length > 0 && raccourcis && (
+            <div className="mt-4 hidden flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-muted-foreground lg:flex">
               <span className="flex items-center gap-1.5"><Kbd>J</Kbd> Suivant</span>
               <span className="flex items-center gap-1.5"><Kbd>K</Kbd> Précédent</span>
               <span className="flex items-center gap-1.5"><Kbd>E</Kbd> Traiter</span>
@@ -1468,7 +1478,7 @@ export function Aujourdhui() {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="flex max-h-[88dvh] w-full flex-col rounded-t-[24px] bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-7 sm:max-w-[480px] sm:rounded-[24px] sm:pt-5"
+              className="flex max-h-[88dvh] w-full flex-col rounded-t-[24px] bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-7 sm:max-w-[480px] sm:rounded-[20px] sm:pt-5"
             >
               {inspector}
             </div>
