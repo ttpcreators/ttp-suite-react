@@ -69,6 +69,7 @@ import { GIFT_COLS, GIFT_STATUS, DEFAULT_MENTIONS, type Gift as GiftRow } from "
 import { PageFrame, PageHeaderRow } from "@/components/ui/page-header";
 import { useIsPhone } from "@/lib/iosUi";
 import { NavActionSlotContext } from "@/lib/navAction";
+import { MenuCount } from "@/components/mobile/more-screen";
 import { IosBackButton, IosGroup, IosNavBar, IosRow, IosTabBar } from "@/components/mobile/ios-shell";
 import { StatusPill } from "@/components/ui/status-pill";
 import { IconTile } from "@/components/ui/icon-tile";
@@ -4776,9 +4777,7 @@ export function CreatorSpace({
                     const it = navTabs.find((x) => x.id === id);
                     if (!it) return null;
                     const fav = shownFavs.includes(it.id);
-                    const badge = "badge" in it && it.badge ? (
-                      <span className="grid h-6 min-w-6 shrink-0 place-items-center rounded-full bg-primary px-1.5 text-[12px] font-medium tabular-nums text-primary-foreground">{it.badge}</span>
-                    ) : null;
+                    const badge = "badge" in it && it.badge ? <MenuCount n={it.badge} /> : null;
                     const star = favEdit && isFavorable(it.id) ? (
                       <button
                         type="button"

@@ -1,93 +1,164 @@
-import type { ReactNode } from "react";
-import { LogOut, Moon, type LucideIcon } from "@/components/icons";
-import { IosGroup, IosRow, IosSwitch } from "@/components/mobile/ios-shell";
+import { useId, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronRight, LogOut, Moon, type LucideIcon } from "@/components/icons";
+import { IosSwitch } from "@/components/mobile/ios-shell";
 import { useT } from "@/lib/i18n";
+import { menuCount } from "@/lib/menuCount";
+import { cn } from "@/lib/utils";
 
 /*
- * Écran « Plus » du mode iPhone (agence et créatrices) : profil, raccourcis,
- * toutes les pages groupées comme le menu ordinateur, puis le compte.
- * Même rendu que l'app Réglages d'iOS : listes groupées, pastilles d'icône, chevrons.
+ * Page « Menu » du téléphone (agence) : le profil, les favoris en grandes tuiles, puis toutes
+ * les pages. Les sous-pages restent repliées (la page a déjà ses onglets) : une flèche les ouvre.
  */
 
 export type MoreItem = { id: string; label: string; icon: LucideIcon; children?: { id: string; label: string }[] };
 export type MoreSection = { id: string; label: string; items: MoreItem[] };
 
-/** Pastille de nombre à droite d'une ligne (notifications de la page). */
-function Count({ n }: { n?: number }) {
+const CARD = "overflow-hidden rounded-[20px] border border-border/60 bg-surface";
+const PRESS = "transition-colors duration-[var(--dur-press)] active:bg-muted";
+const LINE = "border-t border-border/70 first:border-t-0";
+
+/** Nombre de nouveautés : un chiffre bleu, sans rond (Marc, 22/12/2026). */
+export function MenuCount({ n, className }: { n?: number; className?: string }) {
   if (!n) return null;
+  return <span className={cn("shrink-0 text-[15px] font-medium tabular-nums text-primary", className)}>{n > 99 ? "99+" : n}</span>;
+}
+
+function Section({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <span className="grid h-[22px] min-w-[22px] shrink-0 place-items-center rounded-full bg-foreground px-1.5 text-[12px] font-semibold tabular-nums text-background">
-      {n > 99 ? "99+" : n}
-    </span>
+    <section>
+      {title && <h2 className="px-1 pb-2 text-[15px] font-medium text-foreground">{title}</h2>}
+      {children}
+    </section>
+  );
+}
+
+/** Une page de la liste. Avec des sous-pages : le nom ouvre la page, la flèche les déplie. */
+function PageRow({ item, badges, onSelect }: { item: MoreItem; badges: Record<string, number>; onSelect: (id: string, sub?: string) => void }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  const kids = item.children ?? [];
+  return (
+    <div className={LINE}>
+      <div className="flex items-stretch">
+        <button type="button" data-haptic="nav" onClick={() => onSelect(item.id)} className={cn("flex min-h-[52px] min-w-0 flex-1 items-center gap-3.5 pl-4 text-left", kids.length ? "pr-1" : "pr-4", PRESS)}>
+          <item.icon className="h-[22px] w-[22px] shrink-0 text-foreground" strokeWidth={1.5} />
+          <span className="min-w-0 flex-1 truncate text-[16px] text-foreground">{item.label}</span>
+          <MenuCount n={open ? badges[item.id] : menuCount(item, badges)} />
+        </button>
+        {kids.length > 0 && (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={listId}
+            aria-label={`${t("Sous-pages")} ${item.label}`}
+            onClick={() => setOpen((v) => !v)}
+            className={cn("grid w-[52px] shrink-0 place-items-center text-muted-foreground", PRESS)}
+          >
+            <ChevronDown className={cn("h-[18px] w-[18px] transition-transform duration-200 motion-reduce:transition-none", open && "rotate-180")} strokeWidth={2} />
+          </button>
+        )}
+      </div>
+      {kids.length > 0 && (
+        <div id={listId} inert={!open} className={cn("grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
+          <div className="overflow-hidden">
+            <div className="pb-2">
+              {kids.map((c) => (
+                <button key={c.id} type="button" data-haptic="nav" onClick={() => onSelect(item.id, c.id)} className={cn("flex min-h-11 w-full items-center gap-3 pl-[52px] pr-4 text-left", PRESS)}>
+                  <span className="min-w-0 flex-1 truncate text-[15px] text-muted-foreground">{c.label}</span>
+                  <MenuCount n={badges[c.id]} />
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
 export function MoreScreen({
-  profile, pinned, sections, onSelect, dark, onToggleTheme, exitLabel: exitLabelProp, exitIcon = LogOut, onExit, before, badges = {},
+  profile, favorites, sections, onSelect, dark, onToggleTheme, onExit, links = [], badges = {},
 }: {
   /** Carte du haut (photo, nom, rôle) : `onClick` ouvre les paramètres. */
   profile: { avatar: ReactNode; name: ReactNode; sub: string; onClick?: () => void };
-  pinned?: MoreItem[];
+  /** Pages favorites, en tuiles. */
+  favorites: MoreItem[];
   sections: MoreSection[];
   onSelect: (id: string, sub?: string) => void;
   dark: boolean;
   onToggleTheme: () => void;
-  exitLabel?: string;
-  exitIcon?: LucideIcon;
   onExit: () => void;
-  /** Contenu ajouté sous le profil (ex. recherche). */
-  before?: ReactNode;
-  /** Notifications par page (id) → pastilles. */
+  /** Lignes ajoutées sous le profil (ex. Espace créateurs). */
+  links?: { icon: LucideIcon; label: string; onClick: () => void }[];
+  /** Nouveautés par page (id). */
   badges?: Record<string, number>;
 }) {
   const t = useT();
-  const exitLabel = exitLabelProp ?? t("Se déconnecter");
   return (
     <div className="flex flex-col gap-7 pb-4">
-      <IosGroup>
-        <IosRow
-          label=""
-          leading={
-            <span className="flex min-w-0 flex-1 items-center gap-3 py-1">
-              {profile.avatar}
-              <span className="min-w-0">
-                <span className="block truncate text-[19px] font-semibold leading-tight text-foreground">{profile.name}</span>
-                <span className="block truncate text-[0.9375rem] text-muted-foreground">{profile.sub}</span>
-              </span>
-            </span>
-          }
-          onClick={profile.onClick}
-        />
-      </IosGroup>
+      <div className={CARD}>
+        <button type="button" data-haptic="nav" onClick={profile.onClick} className={cn("flex w-full items-center gap-3.5 p-4 text-left", PRESS)}>
+          {profile.avatar}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[20px] font-medium leading-tight tracking-[-0.01em] text-foreground">{profile.name}</span>
+            <span className="mt-0.5 block truncate text-[14px] text-muted-foreground">{profile.sub}</span>
+          </span>
+          <ChevronRight className="h-[18px] w-[18px] shrink-0 text-faint" strokeWidth={2} />
+        </button>
+        {links.map((l) => (
+          <button key={l.label} type="button" data-haptic="nav" onClick={l.onClick} className={cn("flex min-h-[52px] w-full items-center gap-3.5 border-t border-border/70 px-4 text-left", PRESS)}>
+            <l.icon className="h-[22px] w-[22px] shrink-0 text-foreground" strokeWidth={1.5} />
+            <span className="min-w-0 flex-1 truncate text-[16px] text-foreground">{l.label}</span>
+            <ChevronRight className="h-[18px] w-[18px] shrink-0 text-faint" strokeWidth={2} />
+          </button>
+        ))}
+      </div>
 
-      {before}
-
-      {pinned && pinned.length > 0 && (
-        <IosGroup title={t("Favoris")}>
-          {pinned.map((it) => (
-            <IosRow key={`pin-${it.id}`} icon={it.icon} label={it.label} right={<Count n={badges[it.id]} />} onClick={() => onSelect(it.id)} />
-          ))}
-        </IosGroup>
+      {favorites.length > 0 && (
+        <Section title={t("Favoris")}>
+          <div className="grid grid-cols-2 gap-2.5">
+            {favorites.map((it, i) => {
+              // Nombre impair : la dernière prend la largeur, en une ligne.
+              const wide = i === favorites.length - 1 && i % 2 === 0;
+              const count = <MenuCount n={menuCount(it, badges)} className="text-[20px] leading-6" />;
+              const icon = <it.icon className="h-6 w-6 shrink-0 text-foreground" strokeWidth={1.5} />;
+              const label = <span className="min-w-0 max-w-full truncate text-[16px] font-medium text-foreground">{it.label}</span>;
+              return (
+                <button
+                  key={it.id}
+                  type="button"
+                  data-haptic="nav"
+                  onClick={() => onSelect(it.id)}
+                  className={cn(CARD, PRESS, "flex p-4 text-left", wide ? "col-span-2 min-h-[60px] items-center gap-3.5" : "min-h-[88px] flex-col justify-between")}
+                >
+                  {wide ? <>{icon}<span className="flex min-w-0 flex-1">{label}</span>{count}</> : <><span className="flex w-full items-start justify-between">{icon}{count}</span>{label}</>}
+                </button>
+              );
+            })}
+          </div>
+        </Section>
       )}
 
       {sections.map((sec) => (
-        <IosGroup key={sec.id} title={sec.label}>
-          {sec.items.flatMap((it) => [
-            <IosRow key={it.id} icon={it.icon} label={it.label} right={<Count n={badges[it.id]} />} onClick={() => onSelect(it.id)} />,
-            ...(it.children ?? []).map((c) => (
-              <IosRow key={`${it.id}-${c.id}`} label={c.label} indent right={<Count n={badges[c.id]} />} onClick={() => onSelect(it.id, c.id)} />
-            )),
-          ])}
-        </IosGroup>
+        <Section key={sec.id} title={sec.label}>
+          <div className={CARD}>
+            {sec.items.map((it) => <PageRow key={it.id} item={it} badges={badges} onSelect={onSelect} />)}
+          </div>
+        </Section>
       ))}
 
-      <IosGroup title={t("Affichage")} footer={t("Propre à cet appareil.")}>
-        <IosRow icon={Moon} label={t("Mode sombre")} chevron={false} right={<IosSwitch label={t("Mode sombre")} checked={dark} onChange={onToggleTheme} />} />
-      </IosGroup>
-
-      <IosGroup>
-        <IosRow icon={exitIcon} label={exitLabel} destructive chevron={false} onClick={onExit} />
-      </IosGroup>
+      <div className={CARD}>
+        <div className="flex min-h-[52px] items-center gap-3.5 px-4">
+          <Moon className="h-[22px] w-[22px] shrink-0 text-foreground" strokeWidth={1.5} />
+          <span className="min-w-0 flex-1 truncate text-[16px] text-foreground">{t("Mode sombre")}</span>
+          <IosSwitch label={t("Mode sombre")} checked={dark} onChange={onToggleTheme} />
+        </div>
+        <button type="button" onClick={onExit} className={cn("flex min-h-[52px] w-full items-center gap-3.5 border-t border-border/70 px-4 text-left text-dangertext", PRESS)}>
+          <LogOut className="h-[22px] w-[22px] shrink-0" strokeWidth={1.5} />
+          <span className="text-[16px]">{t("Se déconnecter")}</span>
+        </button>
+      </div>
     </div>
   );
 }

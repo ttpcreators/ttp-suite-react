@@ -48,7 +48,7 @@ import { ThemeContext } from "@/lib/theme";
 import { AgencyAvatar, MyName } from "@/components/ui/agency-avatar";
 import { useIsPhone } from "@/lib/iosUi";
 import { NavActionSlotContext } from "@/lib/navAction";
-import { IosBackButton, IosBarIcon, IosGroup, IosNavBar, IosRow, IosTabBar, type IosTab } from "@/components/mobile/ios-shell";
+import { IosBackButton, IosBarIcon, IosNavBar, IosTabBar, type IosTab } from "@/components/mobile/ios-shell";
 import { MoreScreen } from "@/components/mobile/more-screen";
 import { PullToRefresh } from "@/components/mobile/pull-to-refresh";
 import { OfflineBanner } from "@/components/mobile/offline-banner";
@@ -1520,8 +1520,9 @@ export default function App() {
                               sub: isFounder ? "Direction · TTP" : "Équipe · TTP",
                               onClick: () => select("parametres"),
                             }}
+                            favorites={navFiltered.find((f) => f.id === FAVORIS_ID)?.items ?? []}
                             sections={[
-                              ...navFiltered.map((f) => ({ id: f.id, label: f.label, items: f.items })),
+                              ...navFiltered.filter((f) => f.id !== FAVORIS_ID).map((f) => ({ id: f.id, label: f.label, items: f.items })),
                               { id: "autres", label: "Autres", items: [{ id: "corbeille", label: "Corbeille", icon: Trash2 }] },
                             ]}
                             onSelect={(id, subId) => phoneSelect(id as ViewId, subId)}
@@ -1529,11 +1530,7 @@ export default function App() {
                             onToggleTheme={toggleTheme}
                             onExit={logout}
                             badges={navBadges}
-                            before={
-                              <IosGroup>
-                                <IosRow icon={Eye} label="Espace créateurs" detail="Aperçu" onClick={() => changeSpace("portal")} />
-                              </IosGroup>
-                            }
+                            links={[{ icon: Eye, label: "Espace créateurs", onClick: () => changeSpace("portal") }]}
                           />
                         </PageFrame>
                       ) : iosPhone && phoneScreen === "search" ? (

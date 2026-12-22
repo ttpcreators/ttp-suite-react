@@ -21,3 +21,8 @@ Règles à garder :
 - Conversation ou fil ouvert : `data-mail-open` sur le bloc masque le titre et les onglets de la page.
 - Avant chaque lot : `node ~/.claude/skills/responsive-strategy/scripts/check-responsive-strategy.mjs src`,
   à lire avec recul (les champs à 16 px et les marges d'encoche sont déjà réglés ailleurs).
+
+## Menu du téléphone (22/12/2026)
+
+- Lot 2 (PR 614) et animation d'ouverture (PR 617) en ligne.
+- Page Menu refaite : favoris en tuiles, sous-pages repliées, nombres en bleu sans rond (`src/components/mobile/more-screen.tsx`).
