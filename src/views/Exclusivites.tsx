@@ -105,7 +105,7 @@ export function Exclusivites() {
     // La phrase lue dit le contraire (« licence non exclusive », « exclusivement ») : on le dit avant.
     if (!sur && e.quote?.trim() && phraseDouteuse(e.quote, e.brand)) return setDoute({ quote: e.quote, suite: () => void confirm(e, true) });
     if (await persist([{ ...e, pending: false }])) {
-      toast(e.competitors.length ? `Exclusivité ${e.brand} confirmée ✓` : `Exclusivité ${e.brand} confirmée ✓ · sans concurrents, elle sera « à vérifier » pour les autres marques`);
+      toast(e.competitors.length ? `Exclusivité ${e.brand} confirmée` : `Exclusivité ${e.brand} confirmée · sans concurrents, elle sera « à vérifier » pour les autres marques`);
     }
   };
   const openMail = (m: NonNullable<Exclusivite["mail"]>) => {
@@ -163,7 +163,7 @@ export function Exclusivites() {
       ...(prev?.mail ? { mail: prev.mail } : {}),
     };
     if (await persist([row])) {
-      toast(`${prev?.pending ? "Exclusivité confirmée ✓" : prev ? "Exclusivité enregistrée ✓" : "Exclusivité suivie ✓"}${row.competitors.length ? "" : " · sans concurrents, elle sera « à vérifier » pour les autres marques"}`);
+      toast(`${prev?.pending ? "Exclusivité confirmée" : prev ? "Exclusivité enregistrée" : "Exclusivité suivie"}${row.competitors.length ? "" : " · sans concurrents, elle sera « à vérifier » pour les autres marques"}`);
       setFormOpen(false);
       // Le contrat PDF rejoint Documents (agence + espace de la créatrice).
       if (!(await fileContractDoc(row))) toast("Le contrat n'a pas pu être rangé dans Documents, réessaie");
@@ -172,7 +172,7 @@ export function Exclusivites() {
 
   const follow = async (c: AppContract, d: Omit<Exclusivite, "id" | "createdAt">) => {
     if (await persist([{ ...d, id: uid(), createdAt: Date.now() }])) {
-      toast(`Exclusivité ${c.brand} suivie ✓`);
+      toast(`Exclusivité ${c.brand} suivie`);
       if (!(await fileContractDoc(d))) toast("Le contrat n'a pas pu être rangé dans Documents, réessaie");
     }
   };
@@ -230,8 +230,8 @@ export function Exclusivites() {
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="truncate text-[15px] font-semibold text-foreground">{titleCase(e.creator)} × {e.brand}</span>
-              <span className={cn("rounded-full px-2 py-0.5 text-[11.5px] font-medium", st === "en_cours" ? "bg-wait-soft text-wait" : "bg-field text-muted-foreground")}>
+              <span className="truncate text-[15px] font-medium text-foreground">{titleCase(e.creator)} × {e.brand}</span>
+              <span className={cn("rounded-md px-2 py-0.5 text-[11.5px] font-medium", st === "en_cours" ? "bg-wait-soft text-wait" : "bg-field text-muted-foreground")}>
                 {STATE_LABEL[st]}{st === "en_cours" && left !== null ? ` · ${left} j` : ""}
               </span>
             </div>
@@ -246,7 +246,7 @@ export function Exclusivites() {
         </div>
         {e.competitors.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
-            {e.competitors.map((c) => <span key={c} className="rounded-full bg-field px-2.5 py-1 text-[12px] font-medium text-foreground">{c}</span>)}
+            {e.competitors.map((c) => <span key={c} className="rounded-md bg-field px-2.5 py-1 text-[12px] font-medium text-foreground">{c}</span>)}
           </div>
         )}
         {e.points.length > 0 && (
@@ -266,7 +266,7 @@ export function Exclusivites() {
   const section = (title: string, items: Exclusivite[]) =>
     items.length > 0 && (
       <section className="flex flex-col gap-2.5">
-        <h3 className="px-1 text-[13px] font-semibold text-muted-foreground">{title} · {items.length}</h3>
+        <h3 className="px-1 text-[13px] font-medium text-muted-foreground">{title} · {items.length}</h3>
         {items.map(card)}
       </section>
     );
@@ -276,7 +276,7 @@ export function Exclusivites() {
       <PageHeaderRow>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <ShieldAlert className="h-4 w-4 text-faint" />
-          <span className="font-semibold text-foreground">{groups.en_cours.length}</span>
+          <span className="font-medium text-foreground">{groups.en_cours.length}</span>
           <span>en cours</span>
         </div>
         <div className="flex items-center gap-2">
@@ -286,7 +286,7 @@ export function Exclusivites() {
             type="button"
             onClick={() => fileRef.current?.click()}
             disabled={reading}
-            className="ios-phone-hide flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-50"
+            className="ios-phone-hide flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-50"
           >
             {reading ? <Spin size={14} /> : <FileText className="h-3.5 w-3.5" />} <span>{reading ? "Lecture…" : "Lire un contrat"}</span>
           </button>
@@ -330,7 +330,7 @@ export function Exclusivites() {
 
       {toConfirm.length > 0 && (
         <section className="flex flex-col gap-2.5">
-          <h3 className="flex items-center gap-1.5 px-1 text-[13px] font-semibold text-muted-foreground">
+          <h3 className="flex items-center gap-1.5 px-1 text-[13px] font-medium text-muted-foreground">
             À vérifier · {toConfirm.length}
             <HelpTip title="À vérifier">
               <p>Lues toutes seules dans des contrats reçus par mail, jamais confirmées : souvent une erreur de lecture (licence non exclusive, « exclusivement »…).</p>
@@ -340,7 +340,7 @@ export function Exclusivites() {
           {toConfirm.map((e) => (
             <div key={e.id} className="flex flex-col gap-3 rounded-2xl border border-dashed border-border bg-surface p-4 sm:p-5">
               <div className="min-w-0">
-                <div className="truncate text-[15px] font-semibold text-foreground">
+                <div className="truncate text-[15px] font-medium text-foreground">
                   {e.creator ? titleCase(e.creator) : "Créateur à préciser"} × {e.brand || "marque à préciser"}
                 </div>
                 <div className="mt-1 text-[12.5px] text-muted-foreground">
@@ -361,13 +361,13 @@ export function Exclusivites() {
                   </button>
                 )}
                 <span className="flex-1" />
-                <button type="button" onClick={() => setConfirmDel(e)} className="h-9 rounded-full px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+                <button type="button" onClick={() => setConfirmDel(e)} className="h-9 rounded-lg px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
                   Écarter
                 </button>
-                <button type="button" onClick={() => openEdit(e)} className="h-9 rounded-full border border-border bg-surface px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover">
+                <button type="button" onClick={() => openEdit(e)} className="h-9 rounded-lg border border-border bg-surface px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover">
                   Modifier
                 </button>
-                <button type="button" onClick={() => void confirm(e)} className="h-9 rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90">
+                <button type="button" onClick={() => void confirm(e)} className="h-9 rounded-lg bg-primary px-4 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
                   Confirmer
                 </button>
               </div>
@@ -378,14 +378,14 @@ export function Exclusivites() {
 
       {fromContracts.length > 0 && (
         <section className="flex flex-col gap-2.5">
-          <h3 className="px-1 text-[13px] font-semibold text-muted-foreground">Dans tes contrats · {fromContracts.length}</h3>
+          <h3 className="px-1 text-[13px] font-medium text-muted-foreground">Dans tes contrats · {fromContracts.length}</h3>
           {fromContracts.map(({ c, d }) => (
             <div key={c.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-border bg-surface px-4 py-3">
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[14px] font-semibold text-foreground">{titleCase(c.ctName)} × {c.brand}</div>
+                <div className="truncate text-[14px] font-medium text-foreground">{titleCase(c.ctName)} × {c.brand}</div>
                 <div className="text-[12px] text-muted-foreground">{d.scope} · {fmtDay(d.start)} → {d.end ? fmtDay(d.end) : "durée du contrat"}</div>
               </div>
-              <button type="button" onClick={() => void follow(c, d)} className="h-10 shrink-0 rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90">
+              <button type="button" onClick={() => void follow(c, d)} className="h-10 shrink-0 rounded-lg bg-primary px-4 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
                 Suivre
               </button>
             </div>

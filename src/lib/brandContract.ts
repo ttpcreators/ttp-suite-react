@@ -4,7 +4,7 @@
  * son PDF, et Alfred (agents/alfred/contrats.mjs, généré depuis contractRender.ts) pour
  * envoyer sur Telegram exactement le contrat que l'app aurait fait.
  */
-import { CONTRACT_CSS, contractHead, contractTitle, docHead, docToday, pdfFileTitle } from "./pdfDoc";
+import { CONTRACT_CSS, contractArtTitle, contractHead, contractTitle, docHead, docToday, pdfFileTitle } from "./pdfDoc";
 import { nbspFr } from "./representationContract";
 import { sigImgHtml } from "./agencySignature";
 import { parseAmount } from "./money";
@@ -42,16 +42,16 @@ export type Term = { l: string; v: string };
 // ══════════════════════════════════════════════════════════════════════════════
 export const CLAUSES: Term[] = [
   { l: "Art. 1 — Objet", v: "Le présent contrat définit les conditions de la prestation et les engagements réciproques des parties." },
-  { l: "Art. 2 — Rémunération & paiement", v: "Les sommes sont versées par virement à 30 jours. Tout retard entraîne des pénalités au taux BCE + 10 pts et une indemnité forfaitaire de 40 € (art. L441-10 C. com.)." },
+  { l: "Art. 2 — Rémunération et paiement", v: "Les sommes sont versées par virement à 30 jours. Tout retard entraîne des pénalités au taux BCE + 10 pts et une indemnité forfaitaire de 40 € (art. L441-10 C. com.)." },
   { l: "Art. 3 — Droits d'auteur sur les contenus", v: "Le créateur conserve la propriété de ses contenus. La cession éventuelle de droits d'exploitation porte sur des contenus déterminés (jamais sur ses œuvres futures — art. L131-1 CPI) : chaque droit cédé fait l'objet d'une mention distincte, le domaine d'exploitation étant délimité quant à son étendue, sa destination, son lieu et sa durée (art. L131-3 CPI). Toute réutilisation hors périmètre fait l'objet d'un avenant." },
   { l: "Art. 4 — Droit à l'image", v: "L'autorisation d'utiliser l'image de la personne du créateur est distincte de la cession des droits d'auteur (art. 9 C. civ.) et limitée aux supports, au territoire, à la durée et aux contextes expressément stipulés. Elle exclut tout usage de nature à porter atteinte à sa réputation. Aucun usage hors de ce cadre sans accord écrit." },
   { l: "Art. 5 — Droit moral", v: "Le droit moral du créateur sur ses œuvres est inaliénable, perpétuel et imprescriptible (art. L121-1 CPI) : respect de son nom, de sa qualité et de l'intégrité de l'œuvre. Toute modification substantielle d'un contenu requiert son accord." },
   { l: "Art. 6 — Indépendance des parties", v: "Le créateur agit en prestataire indépendant : il conserve sa liberté éditoriale et de réalisation, n'est soumis à aucun lien de subordination et assume ses propres cotisations sociales. Aucune stipulation du contrat ne saurait caractériser un contrat de travail." },
   { l: "Art. 7 — Transparence publicitaire", v: "Tout contenu à visée commerciale est identifié de façon claire et lisible (« Publicité » ou « Collaboration commerciale »), conformément à la loi n° 2023-451 du 9 juin 2023 encadrant l'influence commerciale (modifiée par l'ord. n° 2024-978 du 6 nov. 2024), au droit de la consommation et aux recommandations de l'ARPP. Le cas échéant, les images retouchées (« Images retouchées ») et générées par IA (« Images virtuelles ») sont signalées." },
   { l: "Art. 8 — Données personnelles (RGPD)", v: "Les parties traitent les données conformément au Règlement (UE) 2016/679 (RGPD) et à la loi Informatique et Libertés. Finalité limitée à l'exécution du contrat." },
-  { l: "Art. 9 — Confidentialité & résiliation", v: "Obligation de confidentialité réciproque. Résiliation possible pour manquement grave après mise en demeure restée infructueuse sous 15 jours." },
+  { l: "Art. 9 — Confidentialité et résiliation", v: "Obligation de confidentialité réciproque. Résiliation possible pour manquement grave après mise en demeure restée infructueuse sous 15 jours." },
   { l: "Art. 10 — Force majeure", v: "Aucune partie n'est responsable d'un manquement dû à un cas de force majeure au sens de l'art. 1218 C. civ. ; les obligations sont suspendues le temps de l'empêchement." },
-  { l: "Art. 11 — Droit applicable & litiges", v: "Contrat régi par le droit français. À défaut d'accord amiable (médiation préalable), compétence des tribunaux de Lyon (art. 42 CPC — sous réserve des règles impératives protégeant le for du défendeur non-commerçant)." },
+  { l: "Art. 11 — Droit applicable et litiges", v: "Contrat régi par le droit français. À défaut d'accord amiable (médiation préalable), compétence des tribunaux de Lyon (art. 42 CPC — sous réserve des règles impératives protégeant le for du défendeur non-commerçant)." },
 ];
 
 // ══════════════════════════════════════════════════════════════════
@@ -176,8 +176,8 @@ export const VIGILANCE_SEUIL_EUR = 5000;
 export function buildClauses(s: Scenario, htValue = 0): Term[] {
   const base: Term[] = [
     CLAUSES[0], // Art. 1 — Objet
-    { l: "Art. 2 — Rémunération & paiement", v: payClause(s.payment) },
-    { l: "Art. 3 — Droits d'auteur & droits d'usage", v: rightsClause(s) },
+    { l: "Art. 2 — Rémunération et paiement", v: payClause(s.payment) },
+    { l: "Art. 3 — Droits d'auteur et droits d'usage", v: rightsClause(s) },
     ...CLAUSES.slice(3), // Art. 4 (droit à l'image) → Art. 11 (litiges)
   ];
   let n = base.length + 1;
@@ -190,7 +190,7 @@ export function buildClauses(s: Scenario, htValue = 0): Term[] {
     opt.push({ l: `Art. ${n++} — Exclusivité`, v: `Pendant la période d'exclusivité, le créateur s'interdit toute collaboration rémunérée avec une marque concurrente ${detail}.` });
   }
   if (s.defraiement) {
-    opt.push({ l: `Art. ${n++} — Frais & défraiement`, v: "L'Annonceur prend en charge les produits nécessaires à la prestation ainsi que les frais de déplacement et d'hébergement engagés à sa demande, sur présentation de justificatifs." });
+    opt.push({ l: `Art. ${n++} — Frais et défraiement`, v: "L'Annonceur prend en charge les produits nécessaires à la prestation ainsi que les frais de déplacement et d'hébergement engagés à sa demande, sur présentation de justificatifs." });
   }
   // Prestation ≥ 5 000 € HT → le donneur d'ordre DOIT vérifier la vigilance URSSAF, à la
   // signature et tous les 6 mois (art. L8222-1, R8222-1, D8222-5 C. trav.), sous peine de
@@ -224,8 +224,8 @@ export function contractHTML(o: {
   const clauseBlocks = clauses
     .map(
       (c, i) =>
-        // « Art. 3 — Droits d'auteur » → « Article 3. Droits d'auteur » (numérotation recalculée dans l'ordre).
-        `<section class="ct-art"><h2>Article ${i + 1}. ${esc(c.l.replace(/^Art(?:icle)?\.?\s*\d+\s*[—–-]\s*/i, ""))}</h2><p>${esc(c.v)}</p></section>`,
+        // « Art. 3 — Droits d'auteur » → « 3 » en marge + « Droits d'auteur » (numérotation recalculée dans l'ordre).
+        `<section class="ct-art">${contractArtTitle(String(i + 1), c.l.replace(/^Art(?:icle)?\.?\s*\d+\s*[—–-]\s*/i, ""))}<p>${esc(c.v)}</p></section>`,
     )
     .join("");
   const kind = meta.label.charAt(0) + meta.label.slice(1).toLowerCase().replace("× créateur", "× Créateur").replace("ugc", "UGC");
@@ -265,7 +265,7 @@ export function brandTerms(f: Omit<BrandFields, "extra">, ctDisplay: string): { 
   ];
   if (ctType === "marque") {
     return {
-      parties: `ENTRE ${brand || "[Annonceur]"} (l'Annonceur) ET ${ctDisplay}, représenté(e) par TTP Creators (l'Agent).`,
+      parties: `Entre ${brand || "[Annonceur]"} (l'Annonceur) et ${ctDisplay}, représenté(e) par TTP Creators (l'Agent).`,
       terms: [
         { l: "Objet", v: objetOf(collab, brand) },
         { l: "Nature", v: labelOf(COLLAB_OPTS, collab) },
@@ -276,14 +276,14 @@ export function brandTerms(f: Omit<BrandFields, "extra">, ctDisplay: string): { 
         { l: "Exclusivité", v: exclLabel },
         { l: "Durée", v: duration || "—" },
         { l: "Commission TTP", v: `${commClean}% du montant` },
-        ...(defraiement ? [{ l: "Frais & produits", v: "Pris en charge par l'Annonceur" }] : []),
+        ...(defraiement ? [{ l: "Frais et produits", v: "Pris en charge par l'Annonceur" }] : []),
         ...payTerms,
       ],
     };
   }
   if (ctType === "repr") {
     return {
-      parties: `ENTRE ${ctDisplay} (le Créateur) ET TTP Creators (l'Agent), pour la gestion de sa carrière.`,
+      parties: `Entre ${ctDisplay} (le Créateur) et TTP Creators (l'Agent), pour la gestion de sa carrière.`,
       terms: [
         { l: "Objet", v: "Représentation exclusive" },
         { l: "Commission", v: `${commClean}%` },
@@ -295,7 +295,7 @@ export function brandTerms(f: Omit<BrandFields, "extra">, ctDisplay: string): { 
     };
   }
   return {
-    parties: `ENTRE ${brand || "[Client]"} (le Client) ET ${ctDisplay} (Créateur UGC), via TTP Creators.`,
+    parties: `Entre ${brand || "[Client]"} (le Client) et ${ctDisplay} (Créateur UGC), via TTP Creators.`,
     terms: [
       { l: "Objet", v: `Contenus UGC pour ${brand || "—"}` },
       { l: "Livrables", v: deliverables || "—" },
@@ -304,7 +304,7 @@ export function brandTerms(f: Omit<BrandFields, "extra">, ctDisplay: string): { 
       { l: "Territoire", v: territory },
       { l: "Exclusivité", v: exclLabel },
       { l: "Durée", v: duration || "—" },
-      ...(defraiement ? [{ l: "Frais & produits", v: "Pris en charge par l'Annonceur" }] : []),
+      ...(defraiement ? [{ l: "Frais et produits", v: "Pris en charge par l'Annonceur" }] : []),
       ...payTerms,
     ],
   };
