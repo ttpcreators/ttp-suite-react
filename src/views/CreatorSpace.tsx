@@ -5163,8 +5163,9 @@ export function CreatorSpace({
                       ? t("Plus {amount} déjà versé ce mois-ci.", { amount: formatEuro(moisGains.verse) })
                       : t("Estimation en net, si les marques paient à l'heure.")}
                   </div>
+                  {/* Téléphone : ces lignes sont déjà dans « Ce qu'on te doit », juste en dessous. */}
                   {moisGains.lignes.length > 0 && (
-                    <div className="mt-4 flex flex-col">
+                    <div className="mt-4 flex flex-col max-md:hidden">
                       {moisGains.lignes.map((l, i) => (
                         <div key={l.key} className={cn("flex items-center gap-3 py-2.5", i > 0 && "border-t border-border")}>
                           <div className="min-w-0 flex-1">
@@ -5222,8 +5223,8 @@ export function CreatorSpace({
                           <div key={l.key} className={cn("flex min-h-[60px] items-center gap-3 px-4 py-2.5", i > 0 && "border-t border-border")}>
                             <IconTile tone="info"><span className="text-[17px] font-medium">{brandInitial(title)}</span></IconTile>
                             <div className="min-w-0 flex-1">
-                              <div className="truncate text-[16px] font-medium text-foreground">{title}</div>
-                              <div className="text-[13px] text-muted-foreground">{t(phrase.key, phrase.vars)}</div>
+                              <div className="truncate text-[16px] font-medium text-foreground max-md:line-clamp-2 max-md:whitespace-normal max-md:leading-snug">{title}</div>
+                              <div className="text-[13px] text-muted-foreground max-md:mt-0.5 max-md:leading-snug">{t(phrase.key, phrase.vars)}</div>
                             </div>
                             <div className="flex shrink-0 flex-col items-end gap-1">
                               <span className="whitespace-nowrap text-[16px] font-medium tracking-tight tabular-nums">{formatEuro(l.amount)}</span>

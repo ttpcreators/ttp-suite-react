@@ -87,7 +87,7 @@ export function InstagramCard({ creatorId, name, ig, onChange, className }: {
           onClick={refresh}
           disabled={!!busy}
           title="Redemander les chiffres à Meta"
-          className="flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-50"
+          className="flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-50 max-md:min-h-11 max-md:text-[13px]"
         >
           {busy === "sync" ? <Spin size={14} /> : <RefreshCw className="h-3.5 w-3.5" />} Actualiser
         </button>
