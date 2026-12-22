@@ -38,15 +38,15 @@ export function ChiffresCles({ items }: { items: ChiffreCle[] }) {
       {items.map((c, i) => {
         const body = (
           <>
-            <span className="text-[12px] text-foreground/70 md:text-[13px]">{c.label}</span>
-            <span className={cn("text-[24px] leading-[1.1] tabular-nums tracking-mid md:text-[30px] md:leading-none md:tracking-title", c.ton === "retard" ? "text-late" : "text-foreground")}>{c.valeur}</span>
-            {c.note && (
-              <span className={cn("self-start rounded-[5px] text-[12px]", c.ton === "hausse" ? "bg-mint-soft px-1.5 text-ok" : c.ton === "retard" ? "text-late" : "text-muted-foreground")}>{c.note}</span>
-            )}
+            <span className="text-[12px] text-muted-foreground md:text-[13px]">{c.label}</span>
+            {/* Chiffre en grand (40 px, resserré à -0,04 em) : il porte la case, le libellé et la note restent petits. */}
+            <span className={cn("mt-1.5 text-[30px] leading-none tabular-nums tracking-title md:mt-2 md:text-[40px] md:tracking-num", c.ton === "retard" ? "text-late" : "text-foreground")}>{c.valeur}</span>
+            {/* Note toujours présente (vide au besoin) : les quatre cases gardent la même hauteur et les chiffres la même ligne. */}
+            <span className={cn("mt-1.5 min-h-[18px] self-start rounded-[5px] text-[12px] leading-[18px]", c.ton === "hausse" ? "bg-mint-soft px-1.5 text-ok" : c.ton === "retard" ? "text-late" : "text-muted-foreground")}>{c.note ?? ""}</span>
           </>
         );
         const cls = cn(
-          "flex min-w-0 flex-col gap-1 px-4 py-3 text-left md:px-5 md:py-4",
+          "flex min-w-0 flex-col px-4 py-3.5 text-left md:px-6 md:py-5",
           i % 2 === 1 && "border-l border-border",
           i > 1 && "border-t border-border lg:border-t-0",
           i === 2 && "lg:border-l",

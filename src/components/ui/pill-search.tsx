@@ -17,9 +17,9 @@ export function PillSearch({ value, onChange, placeholder, className, size = "sm
         placeholder={placeholder}
         aria-label={placeholder}
         className={cn(
-          size === "md" ? "h-10 w-full rounded-xl border bg-surface pl-8 pr-8 text-[13px] font-medium" : "h-8 w-full rounded-full border bg-surface pl-8 pr-8 text-[12px] font-medium",
+          size === "md" ? "h-10 w-full rounded-[10px] border bg-surface pl-8 pr-8 text-[13px]" : "h-9 w-full rounded-[10px] border bg-surface pl-8 pr-8 text-[13px]",
           "text-foreground outline-none placeholder:font-normal placeholder:text-faint focus:border-primary [&::-webkit-search-cancel-button]:hidden",
-          value ? "border-primary/40" : "border-border",
+          value ? "border-primary/40" : "border-input",
         )}
       />
       {value && (

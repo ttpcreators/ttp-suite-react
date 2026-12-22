@@ -196,8 +196,8 @@ function PillMenu({ label, icon, value, options, onChange, ariaLabel, active }: 
           type="button"
           aria-label={ariaLabel}
           className={cn(
-            "flex h-9 min-w-0 max-w-full shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors",
-            active ? "bg-foreground text-background" : "bg-surface text-foreground hover:bg-rowhover",
+            "flex h-9 min-w-0 max-w-full shrink-0 items-center gap-1.5 rounded-[10px] border px-3 text-[13px] transition-colors max-sm:h-11",
+            active ? "border-primary bg-primary/10 text-foreground" : "border-input bg-surface text-foreground hover:bg-rowhover",
           )}
         >
           {icon}
@@ -2149,12 +2149,23 @@ export function Contacts() {
                 items={[
                   { value: ALL_TAGS, label: "Tous" },
                   ...(favoris !== null ? [{ value: FAV_FILTER, label: favCount ? `Favoris · ${favCount}` : "Favoris" }] : []),
-                  ...tagList.map((t) => ({ value: t, label: t })),
                   ...(hasCreatorContacts ? [{ value: CREATOR_FILTER, label: "Ajoutés par les créateurs" }] : []),
                 ]}
-                value={tagFilter}
+                // Une catégorie choisie dans le menu n'allume aucun segment.
+                value={tagList.includes(tagFilter) ? "" : tagFilter}
                 onValueChange={setTagFilter}
               />
+              {/* Les catégories (Marque, Agence, Média…) : un menu, au lieu de dix segments qui débordaient. */}
+              {tagList.length > 0 && (
+                <PillMenu
+                  ariaLabel="Filtrer par catégorie"
+                  label={tagList.includes(tagFilter) ? tagFilter : "Toutes les catégories"}
+                  value={tagList.includes(tagFilter) ? tagFilter : ALL_TAGS}
+                  active={tagList.includes(tagFilter)}
+                  onChange={setTagFilter}
+                  options={[{ value: ALL_TAGS, label: "Toutes les catégories" }, ...tagList.map((t) => ({ value: t, label: t }))]}
+                />
+              )}
               <PillMenu
                 ariaLabel="Filtrer par suivi de contact"
                 label={`Contact : ${CONTACT_FILTER_LABELS[contactFilter]}`}
