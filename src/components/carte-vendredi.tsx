@@ -44,9 +44,9 @@ export function CarteVendredi({ creator }: { creator: string }) {
   const reste = carte.total - carte.items.length;
 
   return (
-    <section aria-label={t("Ce que l'agence a fait pour toi")} className="flex flex-col rounded-[24px] bg-surface p-4 shadow-sm">
+    <section aria-label={t("Ce que l'agence a fait pour toi")} className="flex flex-col rounded-[20px] border border-border bg-surface p-4 shadow-card">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-[17px] font-semibold text-foreground">{t("Ce que l'agence a fait pour toi")}</h2>
+        <h2 className="text-[17px] font-medium text-foreground">{t("Ce que l'agence a fait pour toi")}</h2>
         <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums">
           {t("Du {du} au {au}", { du: fmtDay(carte.du, locale), au: fmtDay(carte.au, locale) })}
         </span>

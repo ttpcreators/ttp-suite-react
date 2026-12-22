@@ -323,7 +323,7 @@ export function CreatorTodos(p: Props) {
                 </span>
               )}
               {late > 0 ? (
-                <StatusPill tone="wait">
+                <StatusPill tone="late">
                   <span className="sm:hidden">{t("{n} j", { n: late })}</span>
                   <span className="max-sm:hidden">{t("{n} j de retard", { n: late })}</span>
                 </StatusPill>
@@ -443,7 +443,7 @@ export function CreatorTodos(p: Props) {
               <StatusPill tone={td.priority === "haute" ? "wait" : "closed"} className={td.priority === "haute" ? "text-priority" : undefined}>{prioLabel(td.priority)}</StatusPill>
             </InfoRow>
             <InfoRow label={t("Échéance")}>
-              <span className={cn("font-medium", late > 0 ? TONE_TEXT.wait : !due && "text-muted-foreground")}>
+              <span className={cn("font-medium", late > 0 ? TONE_TEXT.late : !due && "text-muted-foreground")}>
                 {due ?? EMPTY}
                 {late > 0 ? ` · ${t("{n} j de retard", { n: late })}` : ""}
               </span>
@@ -601,7 +601,7 @@ export function CreatorTodos(p: Props) {
                   type="submit"
                   disabled={!pointInput.trim()}
                   aria-label={t("Envoyer")}
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 disabled:opacity-30"
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-30"
                 >
                   <ArrowUp className="h-4 w-4" />
                 </button>
@@ -678,7 +678,7 @@ export function CreatorTodos(p: Props) {
       {STATUS.map((col) => {
         const colRows = filtered.filter((r) => ctStatus(r) === col.value);
         return (
-          <div key={col.value} className="flex flex-col gap-2 rounded-[20px] bg-surface p-2.5">
+          <div key={col.value} className="flex flex-col gap-2 rounded-[20px] border border-border bg-surface shadow-card p-2.5">
             <div className="flex items-center justify-between px-1.5 pt-1">
               <div className="flex items-center gap-2">
                 <span className={cn("h-2 w-2 rounded-full", col.dot)} />
@@ -704,7 +704,7 @@ export function CreatorTodos(p: Props) {
                       <span className={cn("line-clamp-2 text-[13px] font-medium leading-snug text-foreground [overflow-wrap:anywhere]", td.done && "text-muted-foreground line-through")}>{td.text}</span>
                     </span>
                     {(due || late > 0) && (
-                      <span className={cn("text-[12px]", late > 0 ? TONE_TEXT.wait : "text-muted-foreground")}>
+                      <span className={cn("text-[12px]", late > 0 ? TONE_TEXT.late : "text-muted-foreground")}>
                         {late > 0 ? t("{n} j de retard", { n: late }) : due}
                       </span>
                     )}
@@ -721,12 +721,12 @@ export function CreatorTodos(p: Props) {
   // ── Contenu ──
   let content: ReactNode;
   if (rows.length === 0) {
-    content = <div className="rounded-[20px] bg-surface px-4 py-3 text-sm text-muted-foreground">{t("Aucune tâche.")}</div>;
+    content = <div className="rounded-[20px] border border-border bg-surface shadow-card px-4 py-3 text-sm text-muted-foreground">{t("Aucune tâche.")}</div>;
   } else if (view === "colonnes") {
     content = renderColumns();
   } else if (groups.length === 0) {
     content = (
-      <div className="rounded-[20px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">
+      <div className="rounded-[20px] border border-border bg-surface shadow-card px-4 py-8 text-center text-sm text-muted-foreground">
         {mine.length === 0 ? t("Aucune tâche.") : filter === "terminees" ? t("Aucune tâche faite.") : t("Aucune tâche pour ces filtres.")}
       </div>
     );
@@ -740,7 +740,7 @@ export function CreatorTodos(p: Props) {
               <h3 className="text-[13px] font-medium text-foreground">{t(GROUP_LABEL[g.key])}</h3>
               <span className="ml-auto text-[12px] font-medium tabular-nums text-muted-foreground">{g.rows.length}</span>
             </div>
-            <ul className="flex flex-col gap-0.5 rounded-[20px] bg-surface p-1.5">{g.rows.map(renderRow)}</ul>
+            <ul className="flex flex-col gap-0.5 rounded-[20px] border border-border bg-surface shadow-card p-1.5">{g.rows.map(renderRow)}</ul>
           </section>
         ))}
       </div>
@@ -756,7 +756,7 @@ export function CreatorTodos(p: Props) {
           <HelpTip title={t("Ton agence s'en occupe")}>{t("Ce que ton agence fait pour toi. Tu peux lire et répondre, elle s'occupe du reste.")}</HelpTip>
           <span className="ml-auto text-[12px] font-medium tabular-nums text-muted-foreground">{agencyRows.length}</span>
         </div>
-        <ul className="flex flex-col gap-0.5 rounded-[20px] bg-surface p-1.5">{agencyRows.map(renderRow)}</ul>
+        <ul className="flex flex-col gap-0.5 rounded-[20px] border border-border bg-surface shadow-card p-1.5">{agencyRows.map(renderRow)}</ul>
       </section>
     ) : null;
 
@@ -839,7 +839,7 @@ export function CreatorTodos(p: Props) {
         </div>
 
         {showInspector && (
-          <aside aria-label={t("Fiche de la tâche")} className="sticky top-5 flex max-h-[calc(100dvh-2.5rem)] flex-col rounded-[20px] bg-surface p-5">
+          <aside aria-label={t("Fiche de la tâche")} className="sticky top-5 flex max-h-[calc(100dvh-2.5rem)] flex-col rounded-[20px] border border-border bg-surface shadow-card p-5">
             {inspected ? renderInspector(inspected, false) : <p className="m-auto text-center text-[13px] text-muted-foreground">{t("Aucune tâche à afficher.")}</p>}
           </aside>
         )}
@@ -847,7 +847,7 @@ export function CreatorTodos(p: Props) {
 
       {sheetRow && (
         <Overlay className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" label={sheetRow.text} onClose={closeSheet}>
-          <div className="flex max-h-[88dvh] w-full max-w-md flex-col rounded-[20px] bg-surface p-5 shadow-sm" onClick={(e) => e.stopPropagation()}>
+          <div className="flex max-h-[88dvh] w-full max-w-md flex-col rounded-[20px] border border-border bg-surface p-5 shadow-card" onClick={(e) => e.stopPropagation()}>
             {renderInspector(sheetRow, true)}
           </div>
         </Overlay>

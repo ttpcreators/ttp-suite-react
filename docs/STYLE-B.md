@@ -3,6 +3,12 @@
 Choisi par Marc le 5 décembre 2026. Inspiration : un tableau de bord sobre. Version « B » :
 calme, l'usage réel de chaque page reste au centre (ce n'est pas un simple tableau de bord).
 
+> **Depuis la refonte des 21 et 22 décembre 2026** (règles validées par Marc, appliquées par le
+> tour visuel, PR 610 à 620) : bleu pour l'action et les sélections (plus de noir), cartes
+> blanches à bord fin, coins de 20 px et `shadow-card`, graisses 400 et 500, rouge pour tout
+> retard. Quand une règle ci-dessous dit autre chose (orange des retards, cartes sans bordure,
+> boutons et repères noirs), c'est la refonte qui gagne.
+
 ## Les règles
 
 - Grands chiffres en police très fine (`font-extralight`, `tracking` serré, `tabular-nums`).
@@ -69,7 +75,7 @@ Chaque page passe par une capture téléphone et ordinateur montrée à Marc, pu
 | Contacts | `src/views/Contacts.tsx` | ✅ en ligne (carte de chiffres sans filets, filtres et barre en noir) |
 | Facturation | `src/views/Facturation.tsx` | ✅ en ligne (cartes de chiffres et de marge, commission en noir, tableau sans cadre) |
 | Roster | `src/views/Roster.tsx` | ✅ en ligne (carte de chiffres sans filets) |
-| Espace créateurs | `src/views/CreatorSpace.tsx` et onglets | ✅ en ligne (cartes blanches sans bordure ni ombre, chiffres fins, « Ta prochaine étape » en noir, avancement et icônes en noir) |
+| Espace créateurs | `src/views/CreatorSpace.tsx` et onglets | ✅ style B en ligne, puis aligné sur l'agence le 22/12/2026 : chaque onglet a les cartes à bord fin de 20 px, les boutons bleus, le retard en rouge et les états vides `EmptyState` ; le menu « Plus » et Paramètres reprennent les briques du Menu de l'agence (`MENU_CARD`, `MenuSection`, `MenuLine` dans `src/components/mobile/more-screen.tsx`) |
 | Les autres pages | `src/views/*` | ✅ en ligne (PR 401 : bandeaux à filets remplacés par une carte blanche, cartes sans bordure ni ombre, décor bleu en noir ; tuiles de Comparaison des Stats en gris) |
 
 Changement d'usage à connaître : sur Aujourd'hui, la fiche de détail ne s'ouvre plus d'office

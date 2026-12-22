@@ -56,7 +56,7 @@ export function PushCard({ mails = false }: { mails?: boolean }) {
   return (
     <>
       {/* Téléphone : deux lignes simples (l'état et l'action, puis l'aide). */}
-      <div className="overflow-hidden rounded-[20px] bg-surface md:hidden">
+      <div className="overflow-hidden rounded-[20px] border border-border bg-surface shadow-card md:hidden">
         <div className="flex min-h-[60px] items-center gap-3 px-3.5 py-2">
           <span className="min-w-0 flex-1">
             <span className="block text-[15px] text-foreground">{t("Notifications")}</span>
@@ -73,15 +73,15 @@ export function PushCard({ mails = false }: { mails?: boolean }) {
       </div>
 
       {/* Ordinateur : barre compacte */}
-      <div className="hidden md:flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-3.5 shadow-sm">
-        <div className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
+      <div className="hidden md:flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-border bg-surface p-3.5 shadow-card">
+        <div className="flex items-center gap-2 text-[13px] font-medium text-foreground">
           <BellRing className="h-4 w-4 text-primary" /> {t("Notifications")}
-          <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", enabled ? "bg-signal/10 text-signaltext" : "bg-panel text-faint")}>
+          <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-medium", enabled ? "bg-signal/10 text-signaltext" : "bg-panel text-faint")}>
             {enabled ? t("Activées") : t("Désactivées")}
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => setHelpOpen(true)} className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:text-foreground">
+          <button type="button" onClick={() => setHelpOpen(true)} className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground">
             <HelpCircle className="h-3.5 w-3.5" /> {t("Comment ça marche ?")}
           </button>
           <button type="button" onClick={() => setActOpen(true)} className="rounded-full bg-primary px-3.5 py-2 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
@@ -118,12 +118,12 @@ export function PushCard({ mails = false }: { mails?: boolean }) {
         )}
         {state === "needs-install" && (
           <p className="mt-4 rounded-lg bg-foreground/[0.06] px-3 py-2.5 text-[12px] leading-relaxed text-amber">
-            {t("Sur iPhone :")} <span className="font-semibold">{t("Partager → Ajouter à l'écran d'accueil")}</span>{t(", puis ouvre l'app depuis son icône et reviens ici pour activer.")}
+            {t("Sur iPhone :")} <span className="font-medium">{t("Partager → Ajouter à l'écran d'accueil")}</span>{t(", puis ouvre l'app depuis son icône et reviens ici pour activer.")}
           </p>
         )}
         {state === "denied" && (
           <p className="mt-4 rounded-lg bg-foreground/[0.06] px-3 py-2.5 text-[12px] leading-relaxed text-amber">
-            {t("Notifications bloquées. Autorise-les dans")} <span className="font-semibold">{t("Réglages → Notifications → TTP Suite")}</span>{t(", puis reviens.")}
+            {t("Notifications bloquées. Autorise-les dans")} <span className="font-medium">{t("Réglages → Notifications → TTP Suite")}</span>{t(", puis reviens.")}
           </p>
         )}
       </WelcomeModal>
@@ -141,11 +141,11 @@ export function PushCard({ mails = false }: { mails?: boolean }) {
         <ol className="flex flex-col gap-3">
           <li className="flex gap-3">
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><Smartphone className="h-4 w-4" /></span>
-            <div><span className="font-semibold text-foreground">{t("iPhone d'abord :")}</span> {t("Partager → « Ajouter à l'écran d'accueil », puis ouvre l'app")} <span className="font-medium text-foreground">{t("depuis son icône")}</span> {t("(obligatoire pour les notifs iOS).")}</div>
+            <div><span className="font-medium text-foreground">{t("iPhone d'abord :")}</span> {t("Partager → « Ajouter à l'écran d'accueil », puis ouvre l'app")} <span className="font-medium text-foreground">{t("depuis son icône")}</span> {t("(obligatoire pour les notifs iOS).")}</div>
           </li>
           <li className="flex gap-3">
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><Bell className="h-4 w-4" /></span>
-            <div>{t("Reviens ici")} → <span className="font-semibold text-foreground">{t("Activer")}</span> → <span className="font-medium text-foreground">{t("Autoriser")}</span> {t("quand le téléphone le demande.")}</div>
+            <div>{t("Reviens ici")} → <span className="font-medium text-foreground">{t("Activer")}</span> → <span className="font-medium text-foreground">{t("Autoriser")}</span> {t("quand le téléphone le demande.")}</div>
           </li>
           <li className="flex gap-3">
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><Shield className="h-4 w-4" /></span>

@@ -9,6 +9,7 @@ import { docTitle, esc, pdfFileTitle, pdfKpis, pdfMeta, pdfSection, pdfShell, pd
 import { buildMonthlyReport, currentMonth, shiftMonth, type MonthlyReport as Report, type ReportData } from "@/lib/monthlyReport";
 import { useLang, useT, type Lang, type Vars } from "@/lib/i18n";
 import { LoadingRows } from "@/components/ui/loading";
+import { EmptyState } from "@/components/ui/empty-state";
 
 /**
  * Rapport mensuel d'un créateur (espace créateur + fiche créateur côté agence) :
@@ -122,7 +123,7 @@ export function MonthlyReport({ name, agencyView = false }: { name: string; agen
   const e = r?.earnings;
 
   return (
-    <section className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <section className="rounded-[20px] border border-border bg-surface p-5 shadow-card">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         {/* Côté créateur, le titre de la page suffit : on garde seulement le choix du mois. */}
         {agencyView && (
@@ -151,19 +152,11 @@ export function MonthlyReport({ name, agencyView = false }: { name: string; agen
       </div>
 
       {err ? (
-        <div className="rounded-xl border border-dashed border-border bg-panel/40 px-4 py-8 text-center">
-          <div className="text-[13px] font-medium text-foreground">{t("Le rapport n'a pas pu être chargé")}</div>
-          <button type="button" onClick={() => setRetry((n) => n + 1)}
-            className="mt-3 rounded-full border border-border px-4 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
-            {t("Réessayer")}
-          </button>
-        </div>
+        <EmptyState bare title={t("Le rapport n'a pas pu être chargé")} action={{ label: t("Réessayer"), onClick: () => setRetry((n) => n + 1) }} />
       ) : !r || !e ? (
         <LoadingRows label={t("Chargement du rapport")} />
       ) : r.empty ? (
-        <div className="rounded-xl border border-dashed border-border bg-panel/40 px-4 py-8 text-center text-[13px] text-muted-foreground">
-          {t("Rien d'enregistré pour {month}.", { month: r.label })}
-        </div>
+        <EmptyState bare title={t("Rien d'enregistré pour {month}.", { month: r.label })} />
       ) : (
         <div className="flex flex-col gap-3">
           {data?.money !== false && <Block icon={Wallet} title={t("Gains")}>

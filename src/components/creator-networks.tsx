@@ -74,17 +74,17 @@ export function CreatorNetworks({ ig, tt, yt, canConnect, busy, preview, onConne
   return (
     <section className="mt-8" aria-label={t("Mes réseaux")}>
       <div className="mb-2.5 flex items-center justify-between gap-3 px-1">
-        <h2 className="text-[17px] font-semibold text-foreground">{t("Mes réseaux")}</h2>
+        <h2 className="text-[17px] font-medium text-foreground">{t("Mes réseaux")}</h2>
         <button type="button" onClick={onOpenStats} className="flex items-center gap-0.5 text-[14px] font-medium text-primary hover:underline">
           {t("Mes stats")} <ChevronRight className="h-4 w-4" />
         </button>
       </div>
       <div className="grid gap-2.5 sm:grid-cols-2">
         {cards.map((c) => (
-          <div key={c.net} className="flex flex-col gap-3 rounded-[24px] bg-surface p-4 shadow-sm">
+          <div key={c.net} className="flex flex-col gap-3 rounded-[20px] border border-border bg-surface p-4 shadow-card">
             <div className="flex items-center gap-2">
               <PlatformIcon platform={c.net} className="h-4 w-4 text-foreground" />
-              <span className="text-[15px] font-semibold text-foreground">{c.name}</span>
+              <span className="text-[15px] font-medium text-foreground">{c.name}</span>
               <span className="flex-1" />
               {c.connected ? (
                 <span className="flex items-center gap-1.5 text-[12.5px] font-medium text-ok"><span aria-hidden className="h-2 w-2 rounded-full bg-ok" />{t("Connecté")}</span>
@@ -95,7 +95,7 @@ export function CreatorNetworks({ ig, tt, yt, canConnect, busy, preview, onConne
             {c.followers != null ? (
               <div className="flex items-end gap-4">
                 <div>
-                  <div className="text-[26px] font-bold leading-none tracking-[-0.02em] tabular-nums text-foreground">{fmtCompact(c.followers)}</div>
+                  <div className="text-[26px] font-medium leading-none tracking-[-0.02em] tabular-nums text-foreground">{fmtCompact(c.followers)}</div>
                   <div className="mt-1 text-[13px] text-muted-foreground">
                     {t("abonnés")}
                     {c.delta != null && c.delta !== 0 && (
@@ -107,7 +107,7 @@ export function CreatorNetworks({ ig, tt, yt, canConnect, busy, preview, onConne
                 </div>
                 {c.second && (
                   <div className="ml-auto text-right">
-                    <div className="text-[18px] font-semibold leading-none tabular-nums text-foreground">{c.second.value}</div>
+                    <div className="text-[18px] font-medium leading-none tabular-nums text-foreground">{c.second.value}</div>
                     <div className="mt-1 text-[13px] text-muted-foreground">{t(c.second.label)}</div>
                   </div>
                 )}
@@ -121,7 +121,7 @@ export function CreatorNetworks({ ig, tt, yt, canConnect, busy, preview, onConne
                 onClick={() => onConnect(c.net)}
                 disabled={!!busy || preview}
                 title={preview ? t("Le créateur le fait depuis son espace") : undefined}
-                className="mt-auto flex h-10 items-center justify-center gap-1.5 rounded-full bg-field text-[14px] font-semibold text-foreground transition-colors hover:bg-rowhover disabled:opacity-50"
+                className="mt-auto flex h-10 items-center justify-center gap-1.5 rounded-full bg-field text-[14px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-50"
               >
                 {busy === c.net ? <Spin size={14} /> : <PlatformIcon platform={c.net} className="h-3.5 w-3.5" />}
                 {t("Connecter mon {name}", { name: c.name })}

@@ -36,17 +36,17 @@ export function IgConnexionBanner({ etat, joursRestants, raison, busy, onRetry, 
   // Un lien expiré ou un problème de l'agence : réessayer tout de suite ne sert à rien.
   const retry = reconnecter || (raison !== "agence" && raison !== "pas_autorise");
   return (
-    <div role="status" className="mb-4 flex items-start gap-3 rounded-2xl border border-border bg-surface p-4 shadow-sm">
+    <div role="status" className="mb-4 flex items-start gap-3 rounded-[20px] border border-border bg-surface p-4 shadow-card">
       <PlatformIcon platform="instagram" className="mt-0.5 h-5 w-5 shrink-0 text-foreground" />
       <div className="min-w-0 flex-1">
-        <div className="text-[14px] font-semibold leading-snug text-foreground">{titre}</div>
+        <div className="text-[14px] font-medium leading-snug text-foreground">{titre}</div>
         <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">{texte}</p>
         {retry && (
           <button
             type="button"
             onClick={onRetry}
             disabled={busy}
-            className="mt-2.5 flex min-h-11 items-center gap-1.5 rounded-full bg-foreground px-4 text-[13px] font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="mt-2.5 flex min-h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             {busy ? <Spin size={14} /> : <PlatformIcon platform="instagram" className="h-3.5 w-3.5" />}
             {reconnecter ? t("Reconnecter mon Instagram") : t("Réessayer")}
@@ -75,18 +75,18 @@ export function IgIncitationCarte({ busy, onConnect, onLater }: {
 }) {
   const t = useT();
   return (
-    <section aria-label={t("Connecte ton Instagram")} className="mb-4 rounded-2xl border border-border bg-surface p-4 shadow-sm">
+    <section aria-label={t("Connecte ton Instagram")} className="mb-4 rounded-[20px] border border-border bg-surface p-4 shadow-card">
       <div className="flex items-start gap-3">
         <PlatformIcon platform="instagram" className="mt-0.5 h-5 w-5 shrink-0 text-foreground" />
         <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] font-semibold leading-snug text-foreground">{t("Connecte ton Instagram")}</h2>
+          <h2 className="text-[15px] font-medium leading-snug text-foreground">{t("Connecte ton Instagram")}</h2>
           <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">
             {t("Tes stats arrivent toutes seules, ton media kit reste à jour et ton rapport du mois se remplit sans capture.")}
           </p>
           <ol className="mt-3 flex flex-col gap-1.5">
             {ETAPES_IG.map((etape, i) => (
               <li key={etape} className="flex items-start gap-2 text-[13px] leading-snug text-foreground">
-                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-panel text-[11px] font-semibold tabular-nums text-muted-foreground">{i + 1}</span>
+                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-panel text-[11px] font-medium tabular-nums text-muted-foreground">{i + 1}</span>
                 <span className="min-w-0 pt-px">
                   {t(etape)}
                   {i === 0 && (
@@ -108,7 +108,7 @@ export function IgIncitationCarte({ busy, onConnect, onLater }: {
               type="button"
               onClick={onConnect}
               disabled={busy}
-              className="flex min-h-11 items-center gap-1.5 rounded-full bg-foreground px-4 text-[13px] font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50"
+              className="flex min-h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
             >
               {busy ? <Spin size={14} /> : <PlatformIcon platform="instagram" className="h-3.5 w-3.5" />}
               {t("Connecter mon Instagram")}

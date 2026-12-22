@@ -21,6 +21,7 @@ import { DateInput, MonthPicker } from "@/components/ui/date-range-picker";
 import { useT } from "@/lib/i18n";
 import { EMPTY, fmtDay } from "@/lib/dates";
 import { LoadingRows } from "@/components/ui/loading";
+import { EmptyState } from "@/components/ui/empty-state";
 
 const IN = "w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-primary/15";
 const LBL = "mb-1 block text-[12px] font-medium text-muted-foreground";
@@ -1015,17 +1016,12 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
   if (loading) return <LoadingRows label={t("Chargement")} />;
   if (loadErr)
     return (
-      <div className="rounded-[24px] bg-surface p-8 text-center">
-        <div className="text-sm font-medium text-foreground">{t("Chargement impossible")}</div>
-        <p className="mt-1 text-xs text-muted-foreground">{t("Ta feuille de route n'a pas pu être récupérée.")}</p>
-        <button
-          type="button"
-          onClick={() => setRetry((n) => n + 1)}
-          className="mt-3 rounded-full border border-border px-4 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
-        >
-          {t("Réessayer")}
-        </button>
-      </div>
+      <EmptyState
+        className="border border-border shadow-card"
+        title={t("Chargement impossible")}
+        text={t("Ta feuille de route n'a pas pu être récupérée.")}
+        action={{ label: t("Réessayer"), onClick: () => setRetry((n) => n + 1) }}
+      />
     );
 
   const recoTot = cadenceTotal(rm.cadenceReco);
@@ -1038,16 +1034,13 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
       {/* ── Ma stratégie (lecture seule, définie avec l'agence) ── */}
-      <DashPanel className="p-5 xl:col-span-7">
+      <DashPanel className="rounded-[20px] border border-border p-5 shadow-card xl:col-span-7">
         <DashSectionTitle icon={Target} right={<span className="text-[12px] text-muted-foreground">{t("Définie avec ton agence")}</span>}>
           {t("Ma stratégie")}
         </DashSectionTitle>
 
         {!hasRoadmap ? (
-          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border px-4 py-10 text-center">
-            <Compass className="h-6 w-6 text-faint" />
-            <p className="text-[13px] text-muted-foreground">{t("Ta feuille de route n'est pas encore définie.")}<br />{t("Ton agence la partagera ici prochainement.")}</p>
-          </div>
+          <EmptyState bare icon={Compass} title={t("Ta feuille de route n'est pas encore définie.")} text={t("Ton agence la partagera ici prochainement.")} />
         ) : (
           <div className="flex flex-col gap-5">
             {/* Niche + ton : deux tuiles grises */}
@@ -1118,7 +1111,7 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
       </DashPanel>
 
       {/* ── Reporter ma cadence du mois ── */}
-      <DashPanel className="flex flex-col p-5 xl:col-span-5 xl:self-start">
+      <DashPanel className="flex flex-col rounded-[20px] border border-border p-5 shadow-card xl:col-span-5 xl:self-start">
         <DashSectionTitle
           icon={CalendarRange}
           right={
@@ -1148,7 +1141,7 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
                   {reco > 0 ? (
                     <>
                       <span className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                        <span className={cn("block h-full rounded-full transition-all", reached ? "bg-signal" : "bg-foreground/60")} style={{ width: `${pct}%` }} />
+                        <span className={cn("block h-full rounded-full transition-all", reached ? "bg-signal" : "bg-primary")} style={{ width: `${pct}%` }} />
                       </span>
                       <span className="flex items-center gap-1 text-[11px] text-muted-foreground max-md:text-[12px]">
                         {reached && <Check className="h-3 w-3 text-signaltext" />}{t("objectif {n}", { n: reco })}
@@ -1163,7 +1156,7 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
                   min={0}
                   value={draft[f.key]}
                   onChange={(e) => setDraft({ ...draft, [f.key]: Math.max(0, parseInt(e.target.value, 10) || 0) })}
-                  className="w-16 shrink-0 rounded-md border border-border bg-surface px-2 py-1.5 text-center text-[14px] font-semibold tabular-nums text-foreground outline-none focus:border-foreground/30"
+                  className="w-16 shrink-0 rounded-md border border-border bg-surface px-2 py-1.5 text-center text-[14px] font-medium tabular-nums text-foreground outline-none focus:border-primary"
                 />
               </label>
             );
@@ -1172,7 +1165,7 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-baseline gap-1.5">
-            <span className="text-[22px] font-semibold leading-none tabular-nums text-foreground">{draftTot}</span>
+            <span className="text-[22px] font-medium leading-none tabular-nums text-foreground">{draftTot}</span>
             <span className="text-[12px] text-muted-foreground">
               {draftTot > 1 ? t("contenus") : t("contenu")}{recoTot > 0 ? t(" sur {n} recommandés", { n: recoTot }) : ""}
             </span>
@@ -1192,7 +1185,7 @@ function BentoField({ icon: Icon, label, children }: { icon: LucideIcon; label: 
       <div className="mb-1.5 flex items-center gap-1.5 text-[12px] text-muted-foreground">
         <Icon className="h-3.5 w-3.5" /> {label}
       </div>
-      <p className="whitespace-pre-wrap text-[15px] font-semibold leading-snug text-foreground">{children}</p>
+      <p className="whitespace-pre-wrap text-[15px] font-medium leading-snug text-foreground">{children}</p>
     </div>
   );
 }
