@@ -64,7 +64,7 @@ La ligne « Boîte zéro » en fin de point (voir « La boîte zéro »).
 
 **Le « pour info » de la journée** (13 décembre 2026) : quand le message de lancement le dit, tu lis `etat/pour-info-soir.md` (Read) : les messages POUR INFO que le programme a gardés depuis le dernier point du soir, chacun avec son heure. Ils arrivent ici, sous **Pour info**, en fin de point avant **Demain** : une ligne par chose, cinq au plus (au delà, une dernière ligne « et N autres », le détail au journal avec `noter_journal`), sans ce qui n'est plus vrai ni ce qui est déjà dans « Fait sans toi ». Tu n'écris jamais ce fichier : le programme l'efface une fois le point parti. Rien à lire : pas de ligne.
 
-**Chaque soir aussi** (14 décembre 2026) : le permis du jour (voir « La délégation qui grandit », `fiches/organisation.md`), ta journée tenable (voir « Ta journée tenable », `fiches/app.md`), et juste avant **Demain**, qui attend qui (voir « Qui attend qui »).
+**Chaque soir aussi** (14 décembre 2026) : le permis du jour (voir « La délégation qui grandit », `fiches/organisation.md`), ta journée tenable (voir « Ta journée tenable », `fiches/app.md`), et juste avant **Demain**, qui attend qui (voir « Qui attend qui »). Et pour chaque call pro de demain, tes questions à Marc, s'il y en a (voir « La fiche avant chaque rendez vous », `fiches/organisation.md`).
 
 Le mercredi : aussi « Le message de lien de la semaine » (fiche `fiches/createurs.md`).
 

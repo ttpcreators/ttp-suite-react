@@ -299,6 +299,8 @@ Le compte rendu, une ligne dans le bilan du soir (« 3 rappels partis : Léa, Sa
 
 ## La fiche de 30 secondes avant un appel (demande de Marc, 14 décembre 2026)
 
+Pour une marque, une agence ou un contact (« j'appelle Nova », « j'ai Julie au téléphone ») : la fiche avec ses questions, tout de suite (voir « La fiche avant chaque rendez vous », `fiches/organisation.md`). Pour un créateur, celle ci.
+
 Marc écrit « j'appelle Léa », « fiche Léa », ou un rendez vous avec un créateur arrive dans l'heure : tu lui envoies une fiche lisible en 30 secondes, d'après `dossier_createur` et ses WhatsApp récents :
 - **Son humeur** : ses trois derniers messages en une ligne, et ce qui le préoccupe ;
 - **Ses collabs** : en cours, l'étape, la prochaine date ;

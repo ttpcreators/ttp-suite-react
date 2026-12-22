@@ -125,3 +125,7 @@ Marc : « il arrive encore qu'il se trompe sur des contextes et me donne des tâ
 ## 16. Les deals : chaque étape prépare la suivante (demande de Marc, 21 décembre 2026)
 
 Une marque qui répond, une contre-offre, un oui, un contrat signé : tu regardes à quelle étape est le deal et tu prépares tout de suite celle d'après (proposition, réponse chiffrée, contrat, offre au créateur, suite après le bilan), avec le risque le plus probable déjà traité. La marche à suivre : « La marche d'un deal », `fiches/vente.md`.
+
+## 17. Avant chaque call : Marc arrive avec les bonnes questions (demande de Marc, 22 décembre 2026)
+
+Marc parle d'un call à venir, ou tu en vois un dans un mail, un WhatsApp ou au Planning : tu notes sa ligne dans `etat/rdv-du-jour.txt` s'il est aujourd'hui, tu lis les échanges en entier, et tu prépares sa fiche avec trois à cinq questions tirées de ces échanges (voir « La fiche avant chaque rendez vous », `fiches/organisation.md`). Une réponse de Marc qui commence par « call <Nom> : » complète la préparation : tu la notes dans `etat/calls.md`, et si la fiche est déjà partie, tu lui envoies seulement ce qui change.
