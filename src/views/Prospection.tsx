@@ -445,8 +445,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
               <>
                 <span className={TONE_TEXT.wait}>{`· ${immobiles} immobile${immobiles > 1 ? "s" : ""} depuis ${IMMOBILE_JOURS} j ou +`}</span>
                 <HelpTip title="Marques immobiles">
-                  <p>Une piste ouverte (ni signée, ni perdue) sans aucun mouvement depuis {IMMOBILE_JOURS} jours : ni échange noté avec la marque (journal de sa fiche contact, mails envoyés), ni changement de sa ligne ici.</p>
-                  <p>« Les plus anciennes d'abord », dans Filtres, les met en tête.</p>
+                  <p>Aucun échange ni changement depuis {IMMOBILE_JOURS} jours.</p>
                 </HelpTip>
               </>
             )}

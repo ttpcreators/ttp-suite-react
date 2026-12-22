@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link2, Mail, Plus, Sparkles } from "@/components/icons";
+import { Link2, Mail, Plus } from "@/components/icons";
 import { SelectField, Picker } from "@/components/ui/form";
 import { StatusPill } from "@/components/ui/status-pill";
 import { HelpTip } from "@/components/ui/help-tip";
@@ -244,7 +244,7 @@ export function CollabLinkedPanel({ collab, onCreateInvoice, onPrepareRecap }: {
               collab.step >= 11 ? "bg-primary text-primary-foreground hover:opacity-90" : "bg-field text-foreground hover:bg-rowhover",
             )}
           >
-            <Sparkles className="h-4 w-4" /> Préparer le bilan
+            <Plus className="h-4 w-4" /> Préparer le bilan
           </button>
         )}
         {showBrief && (

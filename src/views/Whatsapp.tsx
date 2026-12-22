@@ -6,7 +6,7 @@ import { cn, initials, titleCase } from "@/lib/utils";
 import { MailAvatar } from "@/components/mail-avatar";
 import { brandDomainFrom } from "@/lib/mailAvatar";
 import {
-  MessageCircle, Mail, Phone, AtSign, Check, Clock, Send, ScrollText, ChevronDown, UserRound, CalendarClock, Sparkles,
+  MessageCircle, Mail, Phone, AtSign, Check, Clock, Send, ScrollText, ChevronDown, UserRound, CalendarClock, Plus,
 } from "@/components/icons";
 import { useEffect, useState } from "react";
 import { toast } from "@/components/ui/toast";
@@ -379,7 +379,7 @@ export function WhatsappView() {
               title="Claude écrit la relance en brouillon dans Gmail, rien n'est envoyé"
               className="inline-flex h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 lg:h-9"
             >
-              <Sparkles className="h-4 w-4" /> Préparer
+              <Plus className="h-4 w-4" /> Préparer
             </button>
             {x.r.email && (
               <button

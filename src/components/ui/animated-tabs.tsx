@@ -250,7 +250,7 @@ export function Tabs({ items, value, defaultValue, onValueChange, activation = "
         style={wrap ? undefined : fadeStyle}
         aria-label={label}
         className={cn(
-          "relative flex max-w-full gap-0.5 overflow-x-auto overscroll-x-contain rounded-[12px] bg-field [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          "relative flex max-w-full gap-0.5 overflow-x-auto overscroll-x-contain rounded-[12px] bg-surface p-[3px] shadow-card ring-1 ring-inset ring-border [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
           // Une seule ligne qui défile au doigt (iOS) ; `wrap` pour les filtres à nombreuses options.
           wrap ? "flex-wrap" : "flex-nowrap",
           sm ? "p-0.5" : "p-1",
@@ -262,7 +262,8 @@ export function Tabs({ items, value, defaultValue, onValueChange, activation = "
             `style` ne déclenche pas le ressort). Masqué si aucune valeur ne correspond. */}
         <motion.span
           aria-hidden
-          className={cn("pointer-events-none absolute bg-segment", lg ? "rounded-[11px]" : "rounded-[9px]", "shadow-[0_1px_3px_rgba(0,0,0,0.12),0_0_0_0.5px_rgba(0,0,0,0.04)]")}
+          // Fond blanc (Marc, 22/12) : l'onglet choisi prend le gris des champs.
+          className={cn("pointer-events-none absolute bg-field", lg ? "rounded-[11px]" : "rounded-[9px]")}
           initial={false}
           animate={{ left: ind.x, top: ind.y, width: ind.width, height: ind.height, opacity: ind.ready && selectedIndex >= 0 ? 1 : 0 }}
           transition={reduced || !ind.ready ? { duration: 0 } : INDICATOR}
