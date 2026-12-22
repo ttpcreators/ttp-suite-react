@@ -43,6 +43,18 @@ les pages qui s'en servent :
 À savoir : le thème « studio » fixe le poids des grands chiffres à 450 (`src/index.css`, règle
 « chiffres légers »). `font-extralight` ne s'y voit donc pas : c'est le rendu validé par Marc.
 
+À savoir aussi (22/12/2026) : les anciennes cartes très arrondies sans classe `border` (`CardB`,
+`EmptyState`, les blocs `rounded-[24px] bg-surface`…) reçoivent leur arrondi de 20 px et leur bord
+fin d'une règle de `src/index.css` (« Anciennes cartes »), en clair comme en sombre. Une carte
+neuve s'écrit en toutes lettres : `rounded-[20px] border border-border bg-surface shadow-card`
+(c'est ce que fait `DashPanel`).
+
+En sombre, les cartes n'ont pas d'ombre portée, mais `--shadow-card` reste une ombre valable (vide,
+`0 0 #0000`), jamais `none` : `shadow-card` se combine aux traits et aux anneaux (`ring-1`, anneau
+de focus) dans une seule liste d'ombres, et `none` dans une liste annule toute la liste, le trait
+avec. C'est ce qui effaçait le bord des onglets et des éléments choisis en sombre. Le test
+`src/lib/cartesBordFin.test.ts` garde les deux points.
+
 ## Avancement
 
 Ordre : les pages les plus ouvertes sur téléphone, puis l'espace créateurs, puis le reste.
