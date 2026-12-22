@@ -122,7 +122,7 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
       // Blob frais, mais partagé avec le rafraîchissement des pages (une seule lecture par
       // tick). Lecture échouée ≠ blob vide : on garde le dernier lu, sinon les
       // notifications effacées (notifDismissed) réapparaissaient à la moindre coupure.
-      refreshAppState().then(
+      refreshAppState(5_000).then(
         (st) => (lastApp = st),
         () => lastApp,
       ),

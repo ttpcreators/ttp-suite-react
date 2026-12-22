@@ -54,6 +54,8 @@ export function guessName(email: string): string {
 }
 
 let myName: string | null = null;
+// Lecture en cours, partagée : au lancement, deux écrans demandent le prénom en même temps.
+let myNameRead: { uid: string; p: Promise<string> } | null = null;
 const nameListeners = new Set<() => void>();
 /** Prévenu quand le prénom de la personne connectée change (barre de gauche). */
 export function onMyNameChange(fn: () => void): () => void {
@@ -72,9 +74,18 @@ export async function myDisplayName(): Promise<string> {
   const { data: s } = await supabase.auth.getSession();
   const u = s.session?.user;
   if (!u) return "";
-  const { data } = await supabase.from("profiles").select("*").eq("user_id", u.id).maybeSingle();
+  if (myNameRead?.uid === u.id) return myNameRead.p;
+  const lecture = { uid: u.id, p: readMyName(u.id, u.email ?? "") };
+  myNameRead = lecture;
+  return lecture.p.finally(() => {
+    if (myNameRead === lecture) myNameRead = null;
+  });
+}
+
+async function readMyName(id: string, email: string): Promise<string> {
+  const { data } = await supabase.from("profiles").select("*").eq("user_id", id).maybeSingle();
   const dn = String((data as { display_name?: string | null } | null)?.display_name ?? "").trim();
-  myName = dn || guessName(u.email ?? "") || "Agence";
+  myName = dn || guessName(email) || "Agence";
   return myName;
 }
 
