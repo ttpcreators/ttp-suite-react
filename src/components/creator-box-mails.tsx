@@ -177,7 +177,7 @@ export function CreatorBoxMails({ boxes }: { boxes: CreatorBox[] }) {
           <div className="flex items-center gap-1.5">
             {(["inbox", "sent"] as const).map((f) => (
               <button key={f} type="button" onClick={() => setFolder(f)} aria-pressed={folder === f}
-                className={cn(pillCls, folder === f ? "bg-foreground text-background" : "text-muted-foreground hover:bg-rowhover")}>
+                className={cn(pillCls, folder === f ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-rowhover")}>
                 {f === "inbox" ? "Reçus" : "Envoyés"}
               </button>
             ))}

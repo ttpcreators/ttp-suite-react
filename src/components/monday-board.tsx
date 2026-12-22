@@ -112,7 +112,7 @@ export function MondayBoard() {
   const s = t[vue];
   const m = t.mois;
   const pct = m.cible ? Math.min(100, Math.round((m.montantHT / m.cible) * 100)) : null;
-  const seg = (on: boolean) => cn("h-8 rounded-full px-3 text-[12px] font-medium transition-colors", on ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground");
+  const seg = (on: boolean) => cn("h-8 rounded-full px-3 text-[12px] font-medium transition-colors", on ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground");
   return (
     <>
     <TableauGianni acquisition={m.gianni} />

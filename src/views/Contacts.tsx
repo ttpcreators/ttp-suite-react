@@ -1344,7 +1344,7 @@ export function Contacts() {
         aria-label={label}
         title={fav ? `Favori de ${listeNoms(fav.qui)} · ${label.toLowerCase()}` : label}
         className={cn(
-          "grid shrink-0 place-items-center rounded-full transition-colors hover:bg-rowhover",
+          "relative grid shrink-0 place-items-center rounded-full transition-colors hover:bg-rowhover before:absolute before:-inset-1.5 before:content-['']",
           size === "sm" ? "h-8 w-8" : "h-9 w-9",
           mine ? "text-brand dark:text-foreground" : fav ? "text-muted-foreground" : "text-faint hover:text-foreground",
         )}
@@ -1892,7 +1892,7 @@ export function Contacts() {
             aria-expanded={logOpen}
             className={cn(
               "flex h-11 w-full items-center justify-center gap-2 rounded-full px-4 text-[14px] font-semibold transition-colors",
-              logOpen ? "bg-foreground text-background" : "bg-field text-foreground hover:bg-rowhover",
+              logOpen ? "bg-primary text-primary-foreground" : "bg-field text-foreground hover:bg-rowhover",
             )}
           >
             <NotebookPen className="h-4 w-4 shrink-0" /> Noter l'échange
@@ -2090,7 +2090,7 @@ export function Contacts() {
                 onClick={() => setTagFilter(tagFilter === FAV_FILTER ? ALL_TAGS : FAV_FILTER)}
                 className={cn(
                   "flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors",
-                  tagFilter === FAV_FILTER ? "bg-foreground text-background" : "bg-surface text-foreground hover:bg-rowhover",
+                  tagFilter === FAV_FILTER ? "bg-primary text-primary-foreground" : "bg-surface text-foreground hover:bg-rowhover",
                 )}
               >
                 <Star className="h-3.5 w-3.5" fill={tagFilter === FAV_FILTER ? "currentColor" : "none"} />

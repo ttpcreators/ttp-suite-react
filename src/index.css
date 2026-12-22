@@ -66,7 +66,7 @@
   --stage-brief: #2563eb;
   --stage-contrat: #0d9488;
   --stage-contenu: #ea580c;
-  --stage-publication: #4cc38a;
+  --stage-publication: #22c55e;
   --stage-facture: #3a3a3f;
   --fs-body: 15px; /* texte courant */
   --fs-note: 13px; /* note de bas de ligne */
@@ -132,15 +132,15 @@
   /* Statuts : UN sens par couleur, partout. Direction « sobre » (choix de Marc) :
      aucun fond pastel, les fonds de statut prennent le gris neutre des champs et
      seul le texte (ou l'icône) porte la couleur du statut. */
-  --st-ok-bg: #ddf6e7; /* payé, signé, à jour : pastille vert menthe */
-  --st-ok: #2e9e63;
+  --st-ok-bg: #dcfce7; /* payé, signé, à jour : vert vif (Marc, 22/12 : « pas fade ») */
+  --st-ok: #16a34a;
   --st-progress-bg: var(--field); /* en cours, envoyé */
   --st-progress: #0a5fc2;
   --st-info-bg: var(--field); /* brief, idée, agent */
   --st-info: #0b6f7a;
-  --st-wait-bg: var(--field); /* à relancer, en attente */
+  --st-wait-bg: #fee4e2; /* à relancer, en attente */
   --st-wait: #d92d20; /* Marc, 22/12 : « remplace le orange par du rouge » */
-  --st-late-bg: var(--field); /* retard (argent, échéance) : rouge */
+  --st-late-bg: #fee4e2; /* retard (argent, échéance) : rouge */
   --st-late: #d92d20;
   --st-closed-bg: var(--field); /* clôturé, écarté */
   --st-closed: #55555a;
@@ -148,11 +148,11 @@
   --on-status: #ffffff; /* texte posé sur un aplat de statut */
 
   /* Anciens noms, branchés sur les statuts. */
-  --signal: #4cc38a; /* vert menthe des remplissages (barres, courbes) */
+  --signal: #22c55e; /* vert des remplissages (barres, courbes), vif */
   --signaltext: var(--st-ok);
   --signalsoft: var(--st-ok-bg);
   --onsignal: #ffffff;
-  --signalsoft-mint: #ddf6e7;
+  --signalsoft-mint: #dcfce7;
   --danger: var(--st-late);
   --dangertext: var(--st-late);
   --dangersoft: var(--st-late-bg);
@@ -196,54 +196,55 @@
 [data-theme="noir"],
 .dark {
   color-scheme: dark;
-  /* Accent par défaut en Noir : blanc monochrome, comme l'ancien sombre Minuit. */
-  --accent: #fafafa;
-  --on-accent: #0a0a0a;
-  --background: #000000;
-  --foreground: #f5f5f7;
-  --card: #1c1c1e;
+  /* Sombre façon tableau de bord (Marc, 22/12/2026, capture de référence) : fond presque noir,
+     cartes gris très foncé à bord fin, chiffres blancs, vert et rouge vifs, sélection en bleu. */
+  --accent: #3b82f6;
+  --on-accent: #ffffff;
+  --background: #0e0e10;
+  --foreground: #f4f4f5;
+  --card: #18181b;
   --card-foreground: #f5f5f7;
-  --popover: #2c2c2e;
+  --popover: #202023;
   --popover-foreground: #f5f5f7;
-  --secondary: #2c2c2e;
+  --secondary: #232326;
   --secondary-foreground: #f5f5f7;
-  --muted: #2c2c2e;
-  --muted-foreground: #98989d;
+  --muted: #232326;
+  --muted-foreground: #8e8e93;
   --destructive: #ff6961;
   --destructive-foreground: #000000;
-  --border: rgba(84, 84, 88, 0.5);
-  --input: rgba(84, 84, 88, 0.5);
-  --field: rgba(118, 118, 128, 0.24);
-  --panel: #2c2c2e; /* surface élevée (blocs dans une carte) */
-  --surface: #1c1c1e; /* cartes posées sur le noir */
-  --faint: #98989d;
-  --rowhover: rgba(118, 118, 128, 0.18);
+  --border: rgba(255, 255, 255, 0.07);
+  --input: rgba(255, 255, 255, 0.1);
+  --field: rgba(255, 255, 255, 0.06);
+  --panel: #131315; /* blocs dans une carte : plus sombres que la carte, avec un bord */
+  --surface: #18181b; /* cartes posées sur le fond */
+  --faint: #6e6e73;
+  --rowhover: rgba(255, 255, 255, 0.05);
   --shadow-float: 0 10px 40px rgba(0, 0, 0, 0.5);
   --shadow-card: none;
-  --signalsoft-mint: rgba(76, 195, 138, 0.18);
+  --signalsoft-mint: rgba(43, 209, 126, 0.15);
   --segment: #636366;
-  --nav: #1c1c1e;
-  --badge: #ff453a;
+  --nav: #0a0a0b;
+  --badge: #3b82f6;
   --chart-2: #40c8e0;
   --chart-3: #30d158;
   --chart-5: #bf5af2;
   --chart-6: #98989d;
 
-  --st-ok-bg: var(--field);
-  --st-ok: #30d158;
-  --st-progress-bg: var(--field);
-  --st-progress: #64a8ff;
+  --st-ok-bg: rgba(43, 209, 126, 0.15);
+  --st-ok: #2bd17e;
+  --st-progress-bg: rgba(77, 148, 255, 0.15);
+  --st-progress: #4d94ff;
   --st-info-bg: var(--field);
   --st-info: #64d2ff;
-  --st-wait-bg: var(--field);
-  --st-wait: #ff6961;
-  --st-late-bg: var(--field);
-  --st-late: #ff6961;
+  --st-wait-bg: rgba(255, 75, 75, 0.15);
+  --st-wait: #ff4b4b;
+  --st-late-bg: rgba(255, 75, 75, 0.15);
+  --st-late: #ff4b4b;
   --st-closed-bg: var(--field);
   --st-closed: #aeaeb2;
 
   --on-status: #000000;
-  --signal: #30d158;
+  --signal: #2bd17e;
   --onsignal: #000000;
   --indigo: #e5e5ea;
 }
@@ -682,11 +683,11 @@ html:not([data-theme="verre"]):not([data-theme="noir"]):not(.dark)
 }
 
 /* Mode iPhone : échelle de texte façon app iOS, compacte et lisible (retour de Marc :
-   « légèrement trop gros »). Texte courant 14 px, détails 12 à 13 px, rien sous 11 px ;
+   « légèrement trop gros »). Texte courant 14 px, détails 12 à 13 px, rien sous 12 px ;
    les titres et gros chiffres descendent d'un cran. Pages et feuilles seulement. */
 @media (max-width: 767px) {
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[8px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\]) { font-size: 11px; }
-  .ios-ui :is(main, .ios-sheet) .text-\[11px\] { font-size: 11.5px; }
+  /* Rien sous 12 px sur téléphone (Marc, 22/12/2026 : « sur mobile, assure-toi que ce soit nickel »). */
+  .ios-ui :is(main, .ios-sheet) :is(.text-\[8px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\]) { font-size: 12px; }
   .ios-ui :is(main, .ios-sheet) .text-\[11\.5px\] { font-size: 12px; }
   .ios-ui :is(main, .ios-sheet) .text-\[12px\] { font-size: 12.5px; }
   .ios-ui :is(main, .ios-sheet) .text-\[12\.5px\] { font-size: 13px; }
@@ -843,3 +844,4 @@ html:not([data-theme="verre"]):not([data-theme="noir"]):not(.dark)
     display: none;
   }
 }
+

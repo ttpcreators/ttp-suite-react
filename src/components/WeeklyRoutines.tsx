@@ -171,7 +171,7 @@ export function WeeklyRoutines({ addSignal = 0 }: { addSignal?: number }) {
                 setAdding((v) => !v);
               }}
               aria-label="Ajouter une routine"
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-field px-2.5 text-[12px] font-semibold text-foreground transition-colors hover:bg-rowhover"
+              className="relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-field px-2.5 text-[12px] font-semibold before:absolute before:-inset-1.5 before:content-[''] text-foreground transition-colors hover:bg-rowhover"
             >
               <Plus className="h-3.5 w-3.5" /> <span className="max-sm:hidden">Ajouter</span>
             </button>

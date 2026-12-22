@@ -222,26 +222,26 @@ export function WhatsappView() {
           type="button"
           onClick={() => act(x.r, "whatsapp")}
           title="Ouvrir WhatsApp et noter la prise de contact"
-          className="grid h-8 w-8 place-items-center rounded-full bg-signal text-onsignal transition-opacity hover:opacity-90"
+          className="grid h-8 w-8 place-items-center rounded-full max-sm:h-11 max-sm:w-11 bg-signal text-onsignal transition-opacity hover:opacity-90"
         >
           <MessageCircle className="h-4 w-4" />
         </button>
       )}
       {x.r.email && (
         <button type="button" onClick={() => act(x.r, "email")} title="Écrire un mail depuis un modèle (prospection / relance)"
-          className="grid h-8 w-8 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+          className="grid h-8 w-8 place-items-center rounded-full max-sm:h-11 max-sm:w-11 border border-border text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
           <Mail className="h-4 w-4" />
         </button>
       )}
       {x.r.instagram && (
         <button type="button" onClick={() => act(x.r, "instagram")} title="Ouvrir Instagram et noter la prise de contact"
-          className="grid h-8 w-8 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+          className="grid h-8 w-8 place-items-center rounded-full max-sm:h-11 max-sm:w-11 border border-border text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
           <AtSign className="h-4 w-4" />
         </button>
       )}
       {x.r.phone && !waLink(x.r.phone) && (
         <button type="button" onClick={() => act(x.r, "tel")} title="Appeler et noter la prise de contact"
-          className="grid h-8 w-8 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+          className="grid h-8 w-8 place-items-center rounded-full max-sm:h-11 max-sm:w-11 border border-border text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
           <Phone className="h-4 w-4" />
         </button>
       )}
@@ -250,7 +250,7 @@ export function WhatsappView() {
           type="button"
           onClick={() => logTouch(x.r, lastTouch(x.list)?.canal ?? "autre", "reponse")}
           title="Il ou elle a répondu"
-          className="grid h-8 w-8 place-items-center rounded-full border border-signal/30 bg-signal/[0.08] text-signal transition-colors hover:bg-signal/15"
+          className="grid h-8 w-8 place-items-center rounded-full max-sm:h-11 max-sm:w-11 border border-signal/30 bg-signal/[0.08] text-signal transition-colors hover:bg-signal/15"
         >
           <Check className="h-4 w-4" />
         </button>

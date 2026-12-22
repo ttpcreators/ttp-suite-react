@@ -526,7 +526,7 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
                     role="radio"
                     aria-checked={on}
                     onClick={() => changeVariant(v.key)}
-                    className={cn("rounded-xl border px-3.5 py-3 text-left transition-colors", on ? "border-foreground bg-foreground text-background" : "border-border text-foreground hover:bg-rowhover")}
+                    className={cn("rounded-xl border px-3.5 py-3 text-left transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "border-border text-foreground hover:bg-rowhover")}
                   >
                     <span className="block text-[13px] font-semibold">{name}</span>
                     {rest.length > 0 && <span className={cn("mt-0.5 block text-[12px]", on ? "text-background/70" : "text-muted-foreground")}>{rest.join(" · ")}</span>}

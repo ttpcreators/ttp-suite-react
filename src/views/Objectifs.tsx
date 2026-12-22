@@ -375,7 +375,7 @@ export function Objectifs() {
     if (next <= MAX_KEY) setSelectedMonth(next);
   };
   const stepBtn =
-    "grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent";
+    "relative grid before:absolute before:-inset-2 before:content-[''] h-7 w-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent";
   const card = "rounded-[24px] bg-surface p-5";
   const today = new Date();
 

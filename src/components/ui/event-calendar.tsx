@@ -455,7 +455,7 @@ export function EventCalendar({
               onClick={() => setFiltersOpen((o) => !o)}
               aria-expanded={filtersOpen}
               aria-label={t("Filtres")}
-              className={cn("relative grid h-11 w-11 shrink-0 place-items-center rounded-[14px] border", filtersOpen ? "border-foreground bg-foreground text-background" : "border-input bg-surface text-foreground")}
+              className={cn("relative grid h-11 w-11 shrink-0 place-items-center rounded-[14px] border", filtersOpen ? "border-primary bg-primary text-primary-foreground" : "border-input bg-surface text-foreground")}
             >
               <SlidersHorizontal className="h-4 w-4" />
               {hiddenKinds > 0 && <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[12px] font-medium leading-none text-primary-foreground">{hiddenKinds}</span>}

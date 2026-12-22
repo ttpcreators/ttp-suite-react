@@ -1095,7 +1095,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         { key: "envoyes", label: t("Envoyés"), icon: Send, on: filter === "envoyes", n: 0, go: () => { setUnreadOnly(null); setFilter("envoyes"); } },
       ]).map((b) => (
         <button key={b.key} type="button" onClick={b.go} aria-pressed={b.on}
-          className={cn(pillCls, b.on ? "bg-foreground text-background" : "text-muted-foreground hover:bg-rowhover hover:text-foreground")}>
+          className={cn(pillCls, b.on ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-rowhover hover:text-foreground")}>
           <b.icon className="h-3.5 w-3.5" /> {b.label}
           {b.n ? <span className={cn("tabular-nums", b.on ? "opacity-70" : "text-faint")}>{b.n}</span> : null}
         </button>
@@ -1107,7 +1107,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         const on = filter === f.key;
         return (
           <button key={f.key} type="button" onClick={() => setFilter(f.key)} aria-pressed={on}
-            className={cn(pillCls, on ? "bg-foreground text-background" : "text-muted-foreground hover:bg-rowhover hover:text-foreground")}>
+            className={cn(pillCls, on ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-rowhover hover:text-foreground")}>
             <f.icon className="h-3.5 w-3.5" />
             {t(f.short)}
             <span className={cn("tabular-nums", on ? "opacity-70" : "text-faint")}>{counts[f.key]}</span>
@@ -1528,7 +1528,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
                     setNoteTarget(k);
                     noteRef.current?.focus({ preventScroll: true });
                   }}
-                  className={cn("h-8 rounded-full px-3 text-[13px] font-medium transition-colors", noteTarget === k ? "bg-foreground text-background" : "text-muted-foreground hover:bg-rowhover hover:text-foreground")}
+                  className={cn("h-8 rounded-full px-3 text-[13px] font-medium transition-colors", noteTarget === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-rowhover hover:text-foreground")}
                 >
                   {k === "agency" ? t("À ton agence") : t("Répondre à la marque")}
                 </button>

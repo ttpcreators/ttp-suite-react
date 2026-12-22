@@ -228,7 +228,7 @@ function MenuPill({ label, icon, value, options, onChange, ariaLabel, disabled }
  */
 function FilterChip({ label, title, active, onClear, onToggle, children }: { label: string; title?: string; active: boolean; onClear?: () => void; onToggle?: () => void; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const pill = cn("flex h-8 max-w-full items-center rounded-full border text-[12px] font-medium transition-colors", active ? "border-foreground bg-foreground text-background" : "border-border text-foreground hover:bg-rowhover");
+  const pill = cn("flex h-8 max-w-full items-center rounded-full border text-[12px] font-medium transition-colors", active ? "border-primary bg-primary text-primary-foreground" : "border-border text-foreground hover:bg-rowhover");
   const body = (
     <button type="button" onClick={onToggle} aria-pressed={onToggle ? active : undefined} className={cn("flex h-full min-w-0 items-center gap-1 pl-3", active && onClear ? "pr-1" : "pr-3")}>
       <span className="truncate">{label}</span>
@@ -1180,7 +1180,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
                 type="button"
                 aria-expanded={filtersOpen}
                 onClick={() => setFiltersOpen((o) => !o)}
-                className={cn("flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors", activeFilters ? "bg-foreground text-background" : "bg-field text-foreground hover:bg-rowhover")}
+                className={cn("flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors", activeFilters ? "bg-primary text-primary-foreground" : "bg-field text-foreground hover:bg-rowhover")}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" /> Filtrer{activeFilters ? ` · ${activeFilters}` : ""}
               </button>
@@ -1929,7 +1929,7 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
             <p>Des créateurs que tu ne connais pas encore : ceux trouvés par le Sourcing, et ceux que citent les marques du radar. Le radar lit leurs posts petit à petit et ajoute leurs marques.</p>
             <p>Double intérêt : de nouvelles marques à démarcher, et de nouveaux créateurs à recruter (bouton « + Scouting » sur leurs posts).</p>
           </HelpTip>
-          <button type="button" onClick={() => setFiltersOpen((o) => !o)} className={cn("flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-colors", filtersOpen || activeFilters ? "border-foreground bg-foreground text-background" : "border-border text-foreground hover:bg-rowhover")}>
+          <button type="button" onClick={() => setFiltersOpen((o) => !o)} className={cn("flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-colors", filtersOpen || activeFilters ? "border-primary bg-primary text-primary-foreground" : "border-border text-foreground hover:bg-rowhover")}>
             <SlidersHorizontal className="h-3.5 w-3.5" /> Filtres{activeFilters ? ` · ${activeFilters}` : ""}
           </button>
         </>

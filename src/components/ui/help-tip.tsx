@@ -20,7 +20,8 @@ export function HelpTip({ title, children, className, align = "start" }: {
           aria-label={`Aide : ${title}`}
           onClick={(e) => e.stopPropagation()}
           className={cn(
-            "help-tip relative inline-grid h-4 w-4 shrink-0 place-items-center rounded-full border border-border bg-surface text-[10px] font-semibold leading-none text-muted-foreground transition-colors hover:border-primary hover:text-primary",
+            // Zone de toucher de 44 px (invisible), le « ? » garde sa taille.
+            "help-tip relative inline-grid h-4 w-4 before:absolute before:-inset-3.5 before:content-[''] shrink-0 place-items-center rounded-full border border-border bg-surface text-[10px] font-semibold leading-none text-muted-foreground transition-colors hover:border-primary hover:text-primary",
             className,
           )}
         >

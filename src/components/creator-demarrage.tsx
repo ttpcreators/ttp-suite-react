@@ -25,7 +25,7 @@ export function ListeDepart({ lignes, busy }: { lignes: LigneDepart[]; busy?: Et
         const fait = etape.etat === "fait";
         const corps = (
           <>
-            <span aria-hidden className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full", fait ? "bg-foreground text-background" : "border-[1.5px] border-faint")}>
+            <span aria-hidden className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full", fait ? "bg-primary text-primary-foreground" : "border-[1.5px] border-faint")}>
               {fait && <Check className="h-3.5 w-3.5" />}
             </span>
             <span className="min-w-0 flex-1">

@@ -10,7 +10,6 @@ import { restoreTabs, navigateTab, addTab, closeTab as closeTabState } from "@/l
 import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { TtpCollabs, TtpHome, TtpMail, TtpMore, TtpPerson, TtpSearch, TtpTodo } from "@/components/icons/ttp-icons";
-import { AlfredIcon } from "@/components/ui/alfred-mark";
 import { CommandPalette } from "@/components/CommandPalette";
 import { openCommandPalette } from "@/lib/commandPalette";
 import { RestrictedViewsContext } from "@/lib/restrictedViews";
@@ -221,12 +220,11 @@ type PhoneTab = { id: ViewId; label: string; icon: IosTab["icon"] };
 const PHONE_TABS: PhoneTab[] = [
   { id: "aujourdhui", label: "Accueil", icon: TtpHome },
   { id: "collabs", label: "Collabs", icon: TtpCollabs },
-  { id: "agent", label: "Alfred", icon: AlfredIcon },
+  // Roster à la place d'Alfred (Marc, 22/12/2026) ; Alfred reste dans le menu.
+  { id: "roster", label: "Roster", icon: TtpPerson },
   { id: "mails", label: "Messages", icon: TtpMail },
-  { id: "roster", label: "Créateurs", icon: TtpPerson },
+  { id: "todo", label: "To-do", icon: TtpTodo },
 ];
-/** À la place d'Alfred pour un membre qui n'a pas accès aux agents. */
-const PHONE_TAB_TODO: PhoneTab = { id: "todo", label: "To-do", icon: TtpTodo };
 
 const PANE_FALLBACK = (
   <div className="grid min-h-[50vh] place-items-center">
@@ -1064,7 +1062,7 @@ export default function App() {
   // Onglets du bas (refonte du 21 déc. 2026) : Accueil, Collabs, Alfred, Messages, Créateurs.
   // Un membre sans accès aux agents a sa To-do à la place d'Alfred. Le reste de l'app est dans
   // « Menu » (bouton en haut à gauche), qui porte un point quand une autre page a du nouveau.
-  const phoneTabs = PHONE_TABS.map((t) => (t.id === "agent" && !inNav("agent") ? PHONE_TAB_TODO : t)).filter((t) => inNav(t.id));
+  const phoneTabs = PHONE_TABS.filter((t) => inNav(t.id));
   const tabIds = phoneTabs.map((t) => t.id);
   const iosTabs: IosTab[] = phoneTabs.map((t) => ({ id: t.id, label: t.label, icon: t.icon, badge: tabBadge(t.id) }));
   const menuDot = Object.entries(navBadges).some(([id, c]) => c > 0 && !tabIds.includes(pageMerge(id)?.view ?? (id as ViewId)) && inNav(id as ViewId));
