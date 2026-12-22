@@ -147,7 +147,7 @@ export function Compta() {
 
   if (!computed) {
     return error ? (
-      <div className="rounded-[24px] bg-surface p-6 text-sm text-muted-foreground">Impossible de charger les factures.</div>
+      <div className="rounded-[20px] bg-surface p-6 text-sm text-muted-foreground">Impossible de charger les factures.</div>
     ) : (
       <div className="flex flex-col gap-4"><LoadingFigures count={3} /><LoadingRows label="Chargement" /></div>
     );
@@ -230,16 +230,16 @@ export function Compta() {
       {onglets}
       <PageHeaderRow>
         <span className="text-[13px] text-muted-foreground">
-          CA encaissé {new Date().getFullYear()} : <b className="font-semibold text-foreground tabular-nums">{formatEuro(box.caYear)}</b>
+          Encaissé en {new Date().getFullYear()} : <b className="font-medium text-foreground tabular-nums">{formatEuro(box.caYear)}</b>
         </span>
-        <button type="button" onClick={() => setSettingsOpen(true)} className="flex h-10 items-center gap-1.5 rounded-full bg-field px-4 text-[13px] font-semibold text-foreground transition-colors hover:bg-rowhover">
+        <button type="button" onClick={() => setSettingsOpen(true)} className="flex h-10 items-center gap-1.5 rounded-full bg-field px-4 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover">
           <Settings2 className="h-4 w-4" /> Régler
         </button>
       </PageHeaderRow>
 
       {/* Compte pro */}
       {/* Lu comme un calcul : sur le compte − à mettre de côté = vraiment disponible */}
-      <section className="grid grid-cols-1 gap-x-4 gap-y-5 rounded-[24px] bg-surface p-5 sm:p-6 md:grid-cols-[1fr_auto_1fr_auto_1fr]">
+      <section className="grid grid-cols-1 gap-x-4 gap-y-5 rounded-[20px] bg-surface p-5 sm:p-6 md:grid-cols-[1fr_auto_1fr_auto_1fr]">
         <div className="px-1 py-1">
           <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
             Sur le compte pro
@@ -264,7 +264,7 @@ export function Compta() {
           <div className="mt-1.5 text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[36px]">{formatEuro(aside)}</div>
           <div className="mt-2 flex flex-col gap-0.5 text-[12px] tabular-nums text-muted-foreground">
             <span>Créateurs {formatEuro(box.aside.createurs)}</span>
-            <span>URSSAF {formatEuro(box.aside.urssaf)} · {pct(socialRate(settings))} de {formatEuro(box.openCA)} de CA</span>
+            <span>URSSAF {formatEuro(box.aside.urssaf)} · {pct(socialRate(settings))} de {formatEuro(box.openCA)} encaissés</span>
             {box.aside.tva > 0 && <span>TVA {formatEuro(box.aside.tva)} à déclarer</span>}
             {box.aside.tvaHorsRegime > 0 && (
               <button type="button" onClick={() => setOnglet("annee")} className="text-left text-wait underline-offset-2 hover:underline">TVA à vérifier {formatEuro(box.aside.tvaHorsRegime)}</button>
@@ -275,7 +275,7 @@ export function Compta() {
         <Op>=</Op>
         <div className="rounded-[20px] bg-panel px-4 py-3 max-md:-mx-1">
           <div className="text-[13px] font-medium text-foreground">Vraiment disponible</div>
-          <div className={cn("mt-1.5 text-[26px] font-semibold leading-none tracking-[-0.03em] tabular-nums sm:text-[36px]", box.dispo < 0 ? "text-dangertext" : "text-foreground")}>{formatEuro(box.dispo)}</div>
+          <div className={cn("mt-1.5 text-[26px] font-medium leading-none tracking-[-0.03em] tabular-nums sm:text-[36px]", box.dispo < 0 ? "text-dangertext" : "text-foreground")}>{formatEuro(box.dispo)}</div>
           <div className="mt-2 text-[12px] text-muted-foreground">{box.dispo < 0 ? "Il manque de quoi tout mettre de côté" : "Ce que l'agence peut dépenser"}</div>
         </div>
       </section>
@@ -283,8 +283,8 @@ export function Compta() {
       {/* À surveiller : les alertes et l'avis sur les réglages, en lignes discrètes sous les chiffres */}
       {(alerts.length > 0 || !settings.saved) && (
         <section className="flex flex-col gap-2">
-          <h3 className="px-1 text-[15px] font-semibold text-foreground">À surveiller</h3>
-          <div className="overflow-hidden rounded-[24px] bg-surface">
+          <h3 className="px-1 text-[15px] font-medium text-foreground">À surveiller</h3>
+          <div className="overflow-hidden rounded-[20px] bg-surface">
             {alerts.map((a) => (
               <div key={a.text} className="flex items-start gap-3 border-b border-border px-4 py-3 text-[13px] leading-snug text-foreground last:border-0">
                 <span aria-hidden className={cn("mt-[5px] h-2 w-2 shrink-0 rounded-full", a.level === "late" ? "bg-danger" : a.level === "wait" ? "bg-wait" : "bg-faint")} />
@@ -295,7 +295,7 @@ export function Compta() {
               <div className="flex items-center gap-3 border-b border-border px-4 py-3 text-[13px] text-muted-foreground last:border-0">
                 <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-faint" />
                 <span className="min-w-0 flex-1">
-                  Réglages par défaut : {ACTIVITIES[settings.activity].label}, {pct(socialRate(settings))} de cotisations, franchise de TVA.
+                  Réglages par défaut : {pct(socialRate(settings))} de cotisations URSSAF, pas de TVA sur tes factures. Vérifie-les une fois.
                 </span>
                 <button type="button" onClick={() => setSettingsOpen(true)} className="shrink-0 font-medium text-primary hover:underline">
                   Confirmer
@@ -311,8 +311,8 @@ export function Compta() {
       <TresorerieSection tranches={treso} />
       {lents.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h3 className="px-1 text-[15px] font-semibold text-foreground">Marques qui paient en retard</h3>
-          <div className="overflow-hidden rounded-[24px] bg-surface">
+          <h3 className="px-1 text-[15px] font-medium text-foreground">Marques qui paient en retard</h3>
+          <div className="overflow-hidden rounded-[20px] bg-surface">
             {lents.map((d, i) => (
               <div key={d.brand} className={cn("flex items-center gap-3 px-4 py-3 text-[13px]", i > 0 && "border-t border-border")}>
                 <span className="min-w-0 flex-1 truncate font-medium text-foreground">{d.brand}</span>
@@ -331,7 +331,7 @@ export function Compta() {
 
       {/* Ce que je prends */}
       <section className="flex flex-col gap-2">
-        <h3 className="flex items-center gap-1.5 px-1 text-[15px] font-semibold text-foreground">
+        <h3 className="flex items-center gap-1.5 px-1 text-[15px] font-medium text-foreground">
           Ce que je prends
           <HelpTip title="Ce que je prends">
             <p>Par collab : ta commission HT, les cotisations URSSAF ({pct(socialRate(settings))}) et le net. Sans facture reliée, la commission est estimée sur le cachet.</p>
@@ -341,7 +341,7 @@ export function Compta() {
         {takes.length === 0 ? (
           <div className="rounded-2xl bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">Aucune</div>
         ) : (
-          <div className="overflow-hidden rounded-[24px] bg-surface">
+          <div className="overflow-hidden rounded-[20px] bg-surface">
             {takes.map(({ c, t, billing }) => {
               const open = openId === c.id;
               const saving = savingId === c.id;
@@ -360,7 +360,7 @@ export function Compta() {
                       </div>
                     </div>
                     <div className="shrink-0 text-right tabular-nums">
-                      <div className="text-[14px] font-semibold text-foreground">{formatEuro(t.net)}</div>
+                      <div className="text-[14px] font-medium text-foreground">{formatEuro(t.net)}</div>
                       <div className="text-[11px] text-faint">{formatEuro(t.commission)} − {formatEuro(t.social)}</div>
                     </div>
                     <ChevronDown className={cn("h-4 w-4 shrink-0 text-faint transition-transform", open && "rotate-180")} />
@@ -405,7 +405,7 @@ function Declarations({ pending, recent, settings, busy, onDeclare }: {
 }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="flex items-center gap-1.5 px-1 text-[15px] font-semibold text-foreground">
+      <h3 className="flex items-center gap-1.5 px-1 text-[15px] font-medium text-foreground">
         À déclarer
         <HelpTip title="À déclarer">
           <p>URSSAF : tu déclares ton chiffre d'affaires {settings.declaration === "mois" ? "chaque mois" : "chaque trimestre"} et tu paies les cotisations au plus tard à la fin du mois qui suit. Une fois fait sur le site de l'URSSAF, touche « C'est déclaré » : le montant sort de « À mettre de côté ».</p>
@@ -416,7 +416,7 @@ function Declarations({ pending, recent, settings, busy, onDeclare }: {
       {pending.length === 0 && recent.length === 0 ? (
         <div className="rounded-2xl bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">Aucune</div>
       ) : (
-        <div className="overflow-hidden rounded-[24px] bg-surface">
+        <div className="overflow-hidden rounded-[20px] bg-surface">
           {pending.map((d) => {
             // Bouton plein quand c'est urgent (date limite sous 7 jours ou passée), gris sinon.
             const urgent = d.late || (d.daysLeft != null && d.daysLeft <= 7);
@@ -439,7 +439,7 @@ function Declarations({ pending, recent, settings, busy, onDeclare }: {
                     disabled={busy !== null}
                     onClick={() => onDeclare(d.kind, d.period, true)}
                     className={cn(
-                      "h-11 shrink-0 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold transition-colors disabled:opacity-50",
+                      "h-11 shrink-0 whitespace-nowrap rounded-full px-4 text-[13px] font-medium transition-colors disabled:opacity-50",
                       urgent ? "bg-primary text-primary-foreground hover:opacity-90" : "bg-field text-foreground hover:bg-rowhover",
                     )}
                   >
@@ -514,14 +514,14 @@ function SettingsSheet({ settings, onClose }: { settings: ComptaSettings; onClos
   const seg = (on: boolean) => cn("min-h-11 flex-1 rounded-full px-3 text-[13px] font-medium transition-colors", on ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground");
   return (
     <Overlay className="fixed inset-0 z-[100] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClose={onClose} label="Réglages de la compta">
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-[24px] bg-surface p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] shadow-xl sm:rounded-[24px]" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-[24px] bg-surface p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] shadow-xl sm:rounded-[20px]" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
-          <div className="text-[16px] font-semibold text-foreground">Réglages de la compta</div>
+          <div className="text-[16px] font-medium text-foreground">Réglages de la compta</div>
           <button type="button" onClick={onClose} aria-label="Fermer" className="grid h-11 w-11 place-items-center rounded-full bg-field text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
         </div>
         <div className="flex flex-col gap-4">
           <Row label="Activité déclarée à l'URSSAF">
-            <div role="group" aria-label="Activité" className="flex flex-col gap-1 rounded-[24px] bg-field p-1 sm:flex-row">
+            <div role="group" aria-label="Activité" className="flex flex-col gap-1 rounded-[20px] bg-field p-1 sm:flex-row">
               {(Object.keys(ACTIVITIES) as Activity[]).map((a) => (
                 <button key={a} type="button" aria-pressed={s.activity === a} onClick={() => pickActivity(a)} className={seg(s.activity === a)}>
                   {ACTIVITIES[a].label} · {pct(ACTIVITIES[a].urssaf)}
@@ -552,14 +552,14 @@ function SettingsSheet({ settings, onClose }: { settings: ComptaSettings; onClos
             </div>
           </Row>
           <Row label="Nouvelle collab : qui encaisse">
-            <div role="group" className="flex flex-col gap-1 rounded-[24px] bg-field p-1 sm:flex-row">
+            <div role="group" className="flex flex-col gap-1 rounded-[20px] bg-field p-1 sm:flex-row">
               <button type="button" aria-pressed={s.encaissement === "createur"} onClick={() => setS((x) => ({ ...x, encaissement: "createur" }))} className={seg(s.encaissement === "createur")}>Le créateur</button>
               <button type="button" aria-pressed={s.encaissement === "agence"} onClick={() => setS((x) => ({ ...x, encaissement: "agence" }))} className={seg(s.encaissement === "agence")}>L'agence</button>
             </div>
             <span className="text-[11px] leading-snug text-faint">Le créateur : la marque le paie, il te reverse ta commission (facture de commission). Appliqué à chaque nouvelle collab ; les collabs existantes gardent leur choix (fiche collab).</span>
           </Row>
           <Row label="Factures aux marques, par défaut">
-            <div role="group" className="flex flex-col gap-1 rounded-[24px] bg-field p-1 sm:flex-row">
+            <div role="group" className="flex flex-col gap-1 rounded-[20px] bg-field p-1 sm:flex-row">
               <button type="button" aria-pressed={s.facturation === "agence"} onClick={() => setS((x) => ({ ...x, facturation: "agence" }))} className={seg(s.facturation === "agence")}>Au nom de l'agence</button>
               <button type="button" aria-pressed={s.facturation === "mandat"} onClick={() => setS((x) => ({ ...x, facturation: "mandat" }))} className={seg(s.facturation === "mandat")}>Au nom du créateur</button>
             </div>
@@ -571,7 +571,7 @@ function SettingsSheet({ settings, onClose }: { settings: ComptaSettings; onClos
               <a key={src.url} href={src.url} target="_blank" rel="noreferrer" className="block underline underline-offset-2 hover:text-foreground">{src.label}</a>
             ))}
           </div>
-          <button type="button" onClick={() => void save()} disabled={busy} className="h-12 rounded-full bg-primary text-[15px] font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50">Enregistrer</button>
+          <button type="button" onClick={() => void save()} disabled={busy} className="h-12 rounded-full bg-primary text-[15px] font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50">Enregistrer</button>
         </div>
       </div>
     </Overlay>
@@ -585,14 +585,14 @@ function TresorerieSection({ tranches }: { tranches: Tranche[] }) {
   if (!tranches.some((t) => t.in || t.out)) return null;
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="flex items-center gap-1.5 px-1 text-[15px] font-semibold text-foreground">
+      <h3 className="flex items-center gap-1.5 px-1 text-[15px] font-medium text-foreground">
         Trésorerie à 90 jours
         <HelpTip title="Trésorerie à 90 jours">
           <p>Entrées : factures pas encore payées, à leur échéance (celles en retard comptent dans les 30 jours), et devis acceptés pas encore facturés (comptés à 31-60 jours, en gris).</p>
           <p>Sorties : la part des créateurs (quand la marque paie), les créateurs déjà dus, l'URSSAF à sa date limite et la TVA encaissée à déclarer. Les autres dépenses de l'agence n'y sont pas.</p>
         </HelpTip>
       </h3>
-      <div className="grid grid-cols-1 gap-x-4 gap-y-5 rounded-[24px] bg-surface p-5 sm:p-6 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-x-4 gap-y-5 rounded-[20px] bg-surface p-5 sm:p-6 md:grid-cols-3">
         {tranches.map((t, i) => (
           <button key={t.label} type="button" onClick={() => setOpen(open === i ? null : i)} className="-m-2 flex flex-col rounded-[20px] p-3 text-left transition-colors hover:bg-rowhover">
             <span className="text-[13px] text-muted-foreground">{t.label}</span>
@@ -607,7 +607,7 @@ function TresorerieSection({ tranches }: { tranches: Tranche[] }) {
         ))}
       </div>
       {open !== null && (
-        <div className="grid grid-cols-1 gap-3 rounded-[24px] bg-surface p-4 text-[13px] md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 rounded-[20px] bg-surface p-4 text-[13px] md:grid-cols-2">
           {(["entrees", "sorties"] as const).map((k) => (
             <div key={k}>
               <div className="mb-1.5 font-medium text-foreground">{k === "entrees" ? "Entrées" : "Sorties"} · {tranches[open].label.toLowerCase()}</div>

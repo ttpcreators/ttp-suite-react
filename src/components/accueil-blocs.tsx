@@ -34,7 +34,7 @@ export type ChiffreCle = { label: string; valeur: number | string; note?: string
 export function ChiffresCles({ items }: { items: ChiffreCle[] }) {
   if (!items.length) return null;
   return (
-    <div className="mb-6 grid grid-cols-2 overflow-hidden rounded-[20px] border border-border bg-surface shadow-card lg:grid-cols-4">
+    <div className={cn("mb-6 grid grid-cols-2 overflow-hidden rounded-[20px] border border-border bg-surface shadow-card", items.length === 3 ? "lg:grid-cols-3" : items.length >= 4 && "lg:grid-cols-4")}>
       {items.map((c, i) => {
         const body = (
           <>
