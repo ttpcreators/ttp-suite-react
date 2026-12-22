@@ -2286,9 +2286,14 @@ export function Mails() {
                 title={`Mails de ${titleCase(l.creator)}${n ? ` (${n} non lu${n > 1 ? "s" : ""})` : ""}`}
                 className={cn("relative grid h-9 w-9 shrink-0 place-items-center rounded-[10px] transition-colors", on ? "bg-surface shadow-card ring-1 ring-border" : "hover:bg-foreground/[0.05]")}
               >
-                <span className={cn("grid size-6 place-items-center rounded-md text-[11px] font-medium text-black/75", creatorTone(l.creator))}>
-                  {titleCase(l.creator).charAt(0)}
-                </span>
+                {/* La photo du créateur (Marc, 22/12) ; sans photo, la pastille de couleur avec l'initiale. */}
+                {photoOf(l.creator) ? (
+                  <CreatorAvatar name={titleCase(l.creator)} photoUrl={photoOf(l.creator)} className="size-7 rounded-full" />
+                ) : (
+                  <span className={cn("grid size-7 place-items-center rounded-full text-[12px] font-medium text-black/75", creatorTone(l.creator))}>
+                    {titleCase(l.creator).charAt(0)}
+                  </span>
+                )}
                 {n > 0 && <span aria-hidden className="absolute right-1 top-1 size-2 rounded-full bg-primary ring-2 ring-background" />}
               </button>
             );

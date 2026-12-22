@@ -74,7 +74,7 @@ function Avatar({ item }: { item: PanelItem }) {
       </span>
       {/* Genre d'évènement, lisible sans lire la phrase */}
       {item.initials && (
-        <span aria-hidden className={cn("absolute -bottom-0.5 -right-0.5 grid h-[15px] w-[15px] place-items-center rounded-full ring-2 ring-surface", item.tone === "late" || item.tone === "wait" ? TONE_SOLID[item.tone] : "bg-foreground text-background")}>
+        <span aria-hidden className={cn("absolute -bottom-0.5 -right-0.5 grid h-[15px] w-[15px] place-items-center rounded-full ring-2 ring-surface", item.tone === "late" || item.tone === "wait" ? TONE_SOLID[item.tone] : "bg-primary text-primary-foreground")}>
           <Icon className="h-[9px] w-[9px]" />
         </span>
       )}
@@ -264,7 +264,7 @@ function Row({
           </div>
           <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
             <RowMenu unread={!!item.unread} archived={!!item.archived} onRead={onRead} onArchive={onArchive} onDelete={onDelete} />
-            {item.unread ? <span aria-label="Non lue" className="mt-[7px] h-[7px] w-[7px] shrink-0 rounded-full bg-foreground" /> : <span className="h-[7px] w-[7px] shrink-0" />}
+            {item.unread ? <span aria-label="Non lue" className="mt-[7px] h-[7px] w-[7px] shrink-0 rounded-full bg-primary" /> : <span className="h-[7px] w-[7px] shrink-0" />}
           </div>
         </div>
         {/* Une action faite garde sa place dans l'historique */}
