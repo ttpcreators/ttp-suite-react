@@ -66,7 +66,7 @@
   --stage-brief: #2563eb;
   --stage-contrat: #0d9488;
   --stage-contenu: #ea580c;
-  --stage-publication: #4cc38a;
+  --stage-publication: #22c55e;
   --stage-facture: #3a3a3f;
   --fs-body: 15px; /* texte courant */
   --fs-note: 13px; /* note de bas de ligne */
@@ -132,15 +132,15 @@
   /* Statuts : UN sens par couleur, partout. Direction « sobre » (choix de Marc) :
      aucun fond pastel, les fonds de statut prennent le gris neutre des champs et
      seul le texte (ou l'icône) porte la couleur du statut. */
-  --st-ok-bg: #ddf6e7; /* payé, signé, à jour : pastille vert menthe */
-  --st-ok: #2e9e63;
+  --st-ok-bg: #dcfce7; /* payé, signé, à jour : vert vif (Marc, 22/12 : « pas fade ») */
+  --st-ok: #16a34a;
   --st-progress-bg: var(--field); /* en cours, envoyé */
   --st-progress: #0a5fc2;
   --st-info-bg: var(--field); /* brief, idée, agent */
   --st-info: #0b6f7a;
-  --st-wait-bg: var(--field); /* à relancer, en attente */
+  --st-wait-bg: #fee4e2; /* à relancer, en attente */
   --st-wait: #d92d20; /* Marc, 22/12 : « remplace le orange par du rouge » */
-  --st-late-bg: var(--field); /* retard (argent, échéance) : rouge */
+  --st-late-bg: #fee4e2; /* retard (argent, échéance) : rouge */
   --st-late: #d92d20;
   --st-closed-bg: var(--field); /* clôturé, écarté */
   --st-closed: #55555a;
@@ -148,11 +148,11 @@
   --on-status: #ffffff; /* texte posé sur un aplat de statut */
 
   /* Anciens noms, branchés sur les statuts. */
-  --signal: #4cc38a; /* vert menthe des remplissages (barres, courbes) */
+  --signal: #22c55e; /* vert des remplissages (barres, courbes), vif */
   --signaltext: var(--st-ok);
   --signalsoft: var(--st-ok-bg);
   --onsignal: #ffffff;
-  --signalsoft-mint: #ddf6e7;
+  --signalsoft-mint: #dcfce7;
   --danger: var(--st-late);
   --dangertext: var(--st-late);
   --dangersoft: var(--st-late-bg);
@@ -221,7 +221,7 @@
   --rowhover: rgba(255, 255, 255, 0.05);
   --shadow-float: 0 10px 40px rgba(0, 0, 0, 0.5);
   --shadow-card: none;
-  --signalsoft-mint: rgba(76, 195, 138, 0.18);
+  --signalsoft-mint: rgba(43, 209, 126, 0.15);
   --segment: #636366;
   --nav: #0a0a0b;
   --badge: #3b82f6;
@@ -230,21 +230,21 @@
   --chart-5: #bf5af2;
   --chart-6: #98989d;
 
-  --st-ok-bg: var(--field);
-  --st-ok: #34d27b;
-  --st-progress-bg: var(--field);
-  --st-progress: #5b9bff;
+  --st-ok-bg: rgba(43, 209, 126, 0.15);
+  --st-ok: #2bd17e;
+  --st-progress-bg: rgba(77, 148, 255, 0.15);
+  --st-progress: #4d94ff;
   --st-info-bg: var(--field);
   --st-info: #64d2ff;
-  --st-wait-bg: var(--field);
-  --st-wait: #f5524f;
-  --st-late-bg: var(--field);
-  --st-late: #f5524f;
+  --st-wait-bg: rgba(255, 75, 75, 0.15);
+  --st-wait: #ff4b4b;
+  --st-late-bg: rgba(255, 75, 75, 0.15);
+  --st-late: #ff4b4b;
   --st-closed-bg: var(--field);
   --st-closed: #aeaeb2;
 
   --on-status: #000000;
-  --signal: #34d27b;
+  --signal: #2bd17e;
   --onsignal: #000000;
   --indigo: #e5e5ea;
 }
