@@ -91,7 +91,7 @@ const ENTRIES: Entry[] = [
     hint: "Thème de cet appareil. Pages du menu de toute l'équipe.",
     keywords: ["thème", "look", "couleur"],
     sections: [
-      { title: "Apparence", keywords: ["thème", "clair", "noir", "sombre", "auto", "mode nuit"] },
+      { title: "Apparence", keywords: ["thème", "clair", "verre", "glass", "translucide", "noir", "sombre", "auto", "mode nuit"] },
       { title: "Pages affichées", keywords: ["menu", "masquer", "ranger", "cacher", "pages"] },
     ],
   },
@@ -591,6 +591,15 @@ function TeamNameField() {
 const PREVIEW_COLORS = {
   studio: { bg: "#f4f5f7", side: "#ffffff", card: "#ffffff", line: "#ecedf0", strong: "#0b0b0d", accent: "#2563eb" },
   noir: { bg: "#0e0e10", side: "#18181b", card: "#18181b", line: "#2a2a2e", strong: "#f5f5f7", accent: "#3b82f6" },
+  // Verre : le fond gris du thème en petit, cartes transparentes par-dessus.
+  verre: {
+    bg: "radial-gradient(120% 95% at 100% 0%, #aab1c2 0%, rgba(170, 177, 194, 0) 64%), radial-gradient(110% 95% at 0% 100%, #b4bac8 0%, rgba(180, 186, 200, 0) 60%), #eceef2",
+    side: "rgba(255, 255, 255, 0.4)",
+    card: "rgba(255, 255, 255, 0.45)",
+    line: "rgba(20, 28, 50, 0.16)",
+    strong: "#0b0b0d",
+    accent: "#1c4bd2",
+  },
 } as const;
 
 function MiniWindow({ kind }: { kind: keyof typeof PREVIEW_COLORS }) {
@@ -638,7 +647,7 @@ function ThemeCard() {
   const { theme, setTheme } = useTheme();
   return (
     <Card anchor="Apparence" title="Thème">
-      <div role="radiogroup" aria-label="Thème" className="grid grid-cols-3 gap-3">
+      <div role="radiogroup" aria-label="Thème" className="grid grid-cols-2 gap-3 @md:grid-cols-4">
         {THEME_CHOICES.map((t) => {
           const sel = theme === t.value;
           return (
@@ -663,7 +672,7 @@ function ThemeCard() {
           );
         })}
       </div>
-      <p className="mt-3 text-[12px] leading-snug text-muted-foreground">Clair par défaut, Noir le soir. Auto suit le réglage de l'appareil.</p>
+      <p className="mt-3 text-[12px] leading-snug text-muted-foreground">Clair par défaut, Noir le soir. Verre : des cartes transparentes, comme des vitres, sur un fond gris doux. Auto suit le réglage de l'appareil.</p>
     </Card>
   );
 }

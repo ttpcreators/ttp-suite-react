@@ -397,12 +397,12 @@ export default function App() {
     return null;
   });
   const [ctxMenu, setCtxMenu] = useState<{ id: ViewId; x: number; y: number } | null>(null);
-  // Thème mémorisé PAR APPAREIL (Clair, Noir ou Auto), déjà posé par initAccent().
+  // Thème mémorisé PAR APPAREIL (Clair, Verre, Noir ou Auto), déjà posé par initAccent().
   const [theme, setTheme] = useState<ThemeChoice>(() => getThemeChoice());
   const [resolved, setResolved] = useState<ResolvedTheme>(() => resolveTheme(getThemeChoice()));
   const dark = resolved === "noir";
-  // Dernier thème clair choisi : le bouton soleil y revient depuis Noir.
-  const lastLight = useRef<"studio">("studio");
+  // Dernier thème clair choisi (Clair ou Verre) : le bouton soleil y revient depuis Noir.
+  const lastLight = useRef<"studio" | "verre">(theme === "verre" ? "verre" : "studio");
   // Mode iPhone : écran « Plus » ou « Rechercher » affiché par-dessus la page courante.
   const [phoneScreen, setPhoneScreen] = useState<null | "more" | "search">(null);
   // Emplacement du « + » de la page dans la barre de titre (iPhone).
@@ -488,7 +488,7 @@ export default function App() {
 
   useEffect(() => {
     setThemeChoice(theme);
-    if (theme === "studio") lastLight.current = theme;
+    if (theme === "studio" || theme === "verre") lastLight.current = theme;
     const sync = () => {
       const r = resolveTheme(theme);
       setResolved(r);
