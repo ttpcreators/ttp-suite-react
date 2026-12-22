@@ -6,7 +6,8 @@
  * Logique : src/lib/quiAttend.ts.
  */
 import { useEffect, useMemo, useState } from "react";
-import { AtSign, ChevronRight, MessageCircle } from "@/components/icons";
+import { ChevronRight } from "@/components/icons";
+import { InstagramIcon, WhatsAppIcon } from "@/components/ui/canal-icons";
 import { TtpMail } from "@/components/icons/ttp-icons";
 import { supabase } from "@/lib/supabase";
 import { useAppState, type AppState } from "@/lib/appState";
@@ -92,7 +93,8 @@ function useQuiAttend(voitAgent: boolean): Lu | null {
   return lu;
 }
 
-const ICONE = { mail: TtpMail, dm: AtSign, whatsapp: MessageCircle } as const;
+// Mail : l'icône de l'app ; Instagram et WhatsApp : leur vraie icône, dans leur couleur.
+const ICONE = { mail: TtpMail, dm: InstagramIcon, whatsapp: WhatsAppIcon } as const;
 const CANAL = { mail: "Mail", dm: "Instagram", whatsapp: "WhatsApp" } as const;
 
 function ouvrir(a: Attente) {
@@ -156,7 +158,9 @@ export function QuiAttend({ voitAgent }: { voitAgent: boolean }) {
               disabled={!a.ouvrir}
               className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50 disabled:cursor-default disabled:hover:bg-transparent"
             >
-              <Icone className="h-[18px] w-[18px] shrink-0 text-muted-foreground" aria-label={CANAL[a.canal]} />
+              <span role="img" aria-label={CANAL[a.canal]} className="grid h-6 w-6 shrink-0 place-items-center">
+                <Icone className={cn("shrink-0", a.canal === "mail" ? "h-[18px] w-[18px] text-muted-foreground" : "h-6 w-6")} />
+              </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[14px] font-medium text-foreground">
                   {a.qui}

@@ -48,6 +48,7 @@ import {
   explainDepot,
   eventISO,
   eventTypeLabel,
+  parseTime,
   firstActionable,
   needsAction,
   localISO,
@@ -1284,10 +1285,17 @@ export function Aujourdhui() {
     .filter((e) => eventISO(e, now) === todayISO)
     .map((e) => ({ id: e.id, heure: (e.time ?? "").trim(), titre: e.title?.trim() || eventTypeLabel(e.type), detail: [eventTypeLabel(e.type), e.who].filter(Boolean).join(" · ") || undefined }))
     .sort((a, b) => a.heure.localeCompare(b.heure));
+  // « Prochain à 12:00 » : le premier rendez-vous à heure pas encore passé (heures « HH:MM » / « 9h »).
+  const minutesNow = now.getHours() * 60 + now.getMinutes();
+  const prochain = rdvDuJour.find((r) => {
+    const m = parseTime(r.heure);
+    return m != null && m >= minutesNow;
+  });
+  const noteRdv = prochain ? `Prochain à ${prochain.heure}` : rdvDuJour.length ? "Plus rien à heure fixe" : undefined;
   const chiffres: ChiffreCle[] = [
     { label: "Collabs en cours", valeur: enCours.length, onClick: () => go("collabs") },
     { label: "À traiter", valeur: aFaire.length, note: enRetard ? `Dont ${enRetard} en retard` : "Rien en retard", ton: enRetard ? "retard" : undefined, onClick: () => listRef.current?.focus() },
-    { label: "Rendez-vous aujourd'hui", valeur: rdvDuJour.length, onClick: () => go("planning") },
+    { label: "Rendez-vous aujourd'hui", valeur: rdvDuJour.length, note: noteRdv, onClick: () => go("planning") },
     resultats?.cible
       ? { label: "Signé ce mois", valeur: formatEuro(resultats.signeHt), note: `Sur ${formatEuro(resultats.cible)} visés`, ton: resultats.signeHt >= resultats.cible ? "hausse" : undefined, onClick: () => go("objectifs") }
       : { label: "Marques à relancer", valeur: marques.length, onClick: () => go("prospection") },

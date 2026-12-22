@@ -41,7 +41,7 @@ export function MesTaches({
   const liste = onglet === "afaire" ? aFaire : onglet === "donnees" ? donnees : libres;
   const montres = tout ? liste : liste.slice(0, MONTRES);
   const reste = liste.length - montres.length;
-  const vide = onglet === "afaire" ? "Rien à faire pour toi." : onglet === "donnees" ? "Tu n'as donné aucune tâche en cours." : "Aucune tâche libre.";
+  const vide = onglet === "afaire" ? "Rien à faire pour toi." : onglet === "donnees" ? "Tu n'as confié aucune tâche en cours." : "Aucune tâche libre.";
 
   return (
     <section className="mb-6 overflow-hidden rounded-[14px] border border-border bg-surface shadow-card" aria-label={titre}>
@@ -52,7 +52,7 @@ export function MesTaches({
           label={titre}
           items={[
             { value: "afaire", label: `À faire ${aFaire.length}` },
-            { value: "donnees", label: `Données ${donnees.length}` },
+            { value: "donnees", label: `Confiées ${donnees.length}` },
             { value: "libres", label: `Libres ${libres.length}` },
           ]}
           value={onglet}

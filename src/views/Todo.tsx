@@ -159,6 +159,38 @@ const plusDaysISO = (iso: string, n: number) => {
   return isoOf(d);
 };
 /** Jours de retard d'une tâche ouverte dont l'échéance est passée (0 sinon). */
+/**
+ * Description d'une tâche, lisible (Marc, 22/12 : « trop d'infos ») : la partie « Action : … » (ce
+ * qu'il faut faire) sort en premier, en noir ; le contexte reste en gris, coupé à 3 lignes avec « Lire tout ».
+ */
+function DescriptionTache({ texte }: { texte: string }) {
+  const [ouvert, setOuvert] = useState(false);
+  const m = texte.match(/^([\s\S]*?)\s*(?:Action|À faire)\s*:\s*([\s\S]+)$/);
+  const action = m ? m[2].trim() : null;
+  const contexte = (m ? m[1] : texte).trim();
+  const long = contexte.length > 180;
+  return (
+    <div className="-mt-2 flex flex-col gap-2.5">
+      {action && (
+        <div className="rounded-[10px] bg-field px-3 py-2.5">
+          <span className="block text-[12px] text-muted-foreground">À faire</span>
+          <p className="mt-0.5 whitespace-pre-wrap text-[14px] leading-[1.5] text-foreground">{action}</p>
+        </div>
+      )}
+      {contexte && (
+        <div>
+          <p className={cn("whitespace-pre-wrap text-[13px] leading-[1.55] text-muted-foreground", !ouvert && long && "line-clamp-3")}>{contexte}</p>
+          {long && (
+            <button type="button" onClick={() => setOuvert((v) => !v)} className="mt-1 text-[13px] text-foreground/70 transition-colors hover:text-foreground">
+              {ouvert ? "Réduire" : "Lire tout"}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function lateDays(r: Row): number {
   if (r.done) return 0;
   const iso = toISODate(r.due);
@@ -1196,7 +1228,7 @@ export function Todo() {
                 </span>
               )}
               {late > 0 ? (
-                <StatusPill tone="wait">
+                <StatusPill tone="late">
                   <span className="sm:hidden">{late} j</span>
                   <span className="max-sm:hidden">{late} j de retard</span>
                 </StatusPill>
@@ -1325,7 +1357,7 @@ export function Todo() {
             </div>
           </div>
 
-          {row.descr && <p className="-mt-2 whitespace-pre-wrap text-[14px] leading-relaxed text-muted-foreground">{row.descr}</p>}
+          {row.descr && <DescriptionTache key={row.id} texte={row.descr} />}
 
           {/* Où j'en suis : le dernier point d'avancement, visible sans faire défiler. */}
           <button
@@ -1366,7 +1398,7 @@ export function Todo() {
               <StatusPill tone={prioTone(row.priority)} className={row.priority === "haute" ? "text-priority" : undefined}>{prioLabel(row.priority)}</StatusPill>
             </InfoRow>
             <InfoRow label="Échéance">
-              <span className={cn("font-medium", late > 0 ? TONE_TEXT.wait : !dueText && "text-muted-foreground")}>
+              <span className={cn("font-medium", late > 0 ? TONE_TEXT.late : !dueText && "text-muted-foreground")}>
                 {dueText ?? "Aucune"}
                 {late > 0 ? ` · ${late} j de retard` : ""}
               </span>
@@ -1985,6 +2017,7 @@ export function Todo() {
                     label={k.label}
                     value={String(kpiCounts[k.id])}
                     late={k.id === "retard" && kpiCounts[k.id] > 0}
+                    muted={k.id === "terminees"}
                     active={activeKpi === k.id}
                     onClick={() => pickKpi(k.id)}
                   />

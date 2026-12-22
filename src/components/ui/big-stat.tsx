@@ -13,12 +13,13 @@ export const HATCH = "repeating-linear-gradient(135deg, currentColor 0 1.5px, tr
 
 /**
  * Grand chiffre fin. Avec `onClick`, c'est un bouton (filtre) : `active` lui donne un fond gris.
- * `late` le passe en orange (retard).
+ * `late` le passe en rouge (retard), `muted` en gris clair.
  */
 export function BigStat({
   label,
   value,
   late = false,
+  muted = false,
   onClick,
   active = false,
   className,
@@ -26,6 +27,8 @@ export function BigStat({
   label: string;
   value: string;
   late?: boolean;
+  /** Chiffre secondaire (ex. « Terminées ») : gris un peu transparent. */
+  muted?: boolean;
   onClick?: () => void;
   active?: boolean;
   className?: string;
@@ -33,7 +36,7 @@ export function BigStat({
   const body = (
     <>
       <span className="block truncate text-[12.5px] text-muted-foreground">{label}</span>
-      <span className={cn("mt-1 block truncate text-[30px] font-extralight leading-none tracking-[-0.03em] tabular-nums sm:text-[40px]", late ? "text-wait" : "text-foreground")}>{value}</span>
+      <span className={cn("mt-1 block truncate text-[30px] font-extralight leading-none tracking-[-0.03em] tabular-nums sm:text-[40px]", late ? "text-late" : muted ? "text-foreground/35" : "text-foreground")}>{value}</span>
     </>
   );
   if (!onClick) return <div className={cn("min-w-0", className)}>{body}</div>;
@@ -92,7 +95,7 @@ export function MiniTile({ label, value, late = false }: { label: string; value:
   return (
     <div className="min-w-0 rounded-[16px] bg-field p-3">
       <div className="truncate text-[12px] text-muted-foreground">{label}</div>
-      <div className={cn("mt-2 truncate text-[22px] font-extralight leading-none tracking-[-0.02em] tabular-nums", late ? "text-wait" : "text-foreground")}>{value}</div>
+      <div className={cn("mt-2 truncate text-[22px] font-extralight leading-none tracking-[-0.02em] tabular-nums", late ? "text-late" : "text-foreground")}>{value}</div>
     </div>
   );
 }
