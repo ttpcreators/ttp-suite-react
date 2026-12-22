@@ -14,7 +14,8 @@ export function DealBadge({ kind, className }: { kind: DealKind | null; classNam
       title={gift ? "Gifting : produits offerts, pas de cachet" : "Rémunéré : un cachet est prévu"}
       className={cn(
         "inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-semibold leading-none",
-        "bg-field", gift ? "text-info" : "text-ok",
+        // Style verre (Marc, 22/12) : violet pour le gifting, vert menthe pour le rémunéré.
+        "verre", gift ? "verre-violet text-info" : "verre-ok text-ok",
         className,
       )}
     >
