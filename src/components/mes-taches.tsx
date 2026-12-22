@@ -44,9 +44,9 @@ export function MesTaches({
   const vide = onglet === "afaire" ? "Rien à faire pour toi." : onglet === "donnees" ? "Tu n'as donné aucune tâche en cours." : "Aucune tâche libre.";
 
   return (
-    <section className="mb-6" aria-label={titre}>
-      <div className="flex flex-wrap items-center justify-between gap-3 px-1 pb-1.5">
-        <h2 className="text-[14px] font-semibold text-muted-foreground">{titre}</h2>
+    <section className="mb-6 overflow-hidden rounded-[14px] border border-border bg-surface shadow-card" aria-label={titre}>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
+        <h2 className="text-[17px] font-medium leading-tight text-foreground">{titre}</h2>
         <Tabs
           size="sm"
           label={titre}
@@ -62,26 +62,26 @@ export function MesTaches({
           }}
         />
       </div>
-      <div className="divide-y divide-border overflow-hidden rounded-[22px] bg-surface">
+      <div className="divide-y divide-border border-t border-border">
         {montres.length === 0 ? (
-          <p className="px-4 py-4 text-[14px] text-muted-foreground">{vide}</p>
+          <p className="px-4 py-4 text-[13px] text-muted-foreground sm:px-5">{vide}</p>
         ) : (
           montres.map((t) => (
-            <div key={t.id} className="flex items-center gap-3 px-4 py-3">
+            <div key={t.id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
               <button
                 type="button"
                 disabled={!onOpen}
                 onClick={() => onOpen?.(t.id)}
                 className="min-w-0 flex-1 text-left outline-none focus-visible:underline disabled:cursor-default"
               >
-                <span className="block truncate text-[15px] font-semibold text-foreground">{t.text}</span>
-                <span className={cn("block truncate text-[12.5px] text-muted-foreground", t.late && "text-foreground")}>{t.sous}</span>
+                <span className="block truncate text-[14px] font-medium text-foreground">{t.text}</span>
+                <span className={cn("mt-0.5 block truncate text-[12px] text-muted-foreground sm:text-[13px]", t.late && "text-late")}>{t.sous}</span>
               </button>
               {onglet === "libres" && onPrendre && (
                 <button
                   type="button"
                   onClick={() => onPrendre(t.id)}
-                  className="inline-flex h-8 shrink-0 items-center rounded-full bg-field px-3.5 text-[13px] font-semibold text-foreground transition-colors hover:bg-rowhover"
+                  className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-[8px] border border-input bg-surface px-3 text-[13px] text-foreground transition-colors hover:bg-rowhover max-sm:h-11"
                 >
                   Je m'en charge
                 </button>
@@ -94,7 +94,7 @@ export function MesTaches({
         <button
           type="button"
           onClick={() => setTout(true)}
-          className="mt-1 rounded-full px-3 py-1.5 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
+          className="flex w-full items-center gap-2 border-t border-border px-4 py-2.5 text-left text-[13px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground sm:px-5"
         >
           Voir {reste > 1 ? `les ${reste} autres` : "l'autre"}
         </button>
