@@ -890,6 +890,26 @@ html[data-theme="verre"] {
   }
 }
 
+/* Alfred : sur la vitre, son carré noir jurait (Marc, 22 déc. 2026). Le robot est seul, au
+   trait, comme les autres icônes ; en avatar (28 px et plus), une petite vitre claire le porte. */
+[data-theme="verre"] .alfred-mark {
+  background: transparent;
+  color: var(--foreground);
+}
+[data-theme="verre"] .alfred-mark > svg {
+  width: 92%;
+  height: 92%;
+  stroke-width: 1.75;
+}
+[data-theme="verre"] .alfred-mark[data-alfred="avatar"] {
+  background: var(--segment);
+  box-shadow: inset 0 0 0 1px var(--glass-rim), 0 1px 2px rgba(20, 28, 50, 0.12);
+}
+[data-theme="verre"] .alfred-mark[data-alfred="avatar"] > svg {
+  width: 60%;
+  height: 60%;
+}
+
 /* Règle 2 : au-dessus du contenu, verre épais. */
 [data-theme="verre"] :is(.fixed, .sticky, .absolute, [class*=":fixed"], [class*=":sticky"], [class*=":absolute"]):is(.bg-surface, .bg-card):not(.shadow-card),
 [data-theme="verre"] :is(.fixed, .sticky, [class*=":fixed"], [class*=":sticky"]):is(.bg-panel, .bg-background, .bg-panel\/95, .bg-background\/95, .bg-background\/90),
