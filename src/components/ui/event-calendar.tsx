@@ -1248,7 +1248,7 @@ function TimeGridView({
   const showNow = days.some((d) => toKey(d) === tKey) && nowMin >= HOUR_START * 60 && nowMin <= HOUR_END * 60;
   const nowLabel = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
   const hourPx = compact ? 76 : HOUR_PX;
-  const cols = `${compact ? 44 : 56}px repeat(${days.length}, minmax(0, 1fr))`;
+  const cols = `${compact ? 54 : 56}px repeat(${days.length}, minmax(0, 1fr))`;
   const allDay = days.map((d) => (byDay.get(toKey(d)) ?? []).filter((e) => minutesOf(e.time) === null));
   const hasAllDay = allDay.some((l) => l.length);
 
@@ -1320,19 +1320,21 @@ function TimeGridView({
                       key={e.id}
                       type="button"
                       onClick={() => onEventClick(e)}
-                      className={cn("absolute flex flex-col overflow-hidden rounded-[9px] border border-border bg-surface text-left shadow-card transition-colors hover:z-10 hover:bg-rowhover", compact ? "py-2 pl-4 pr-2" : "py-1.5 pl-3.5 pr-2")}
+                      className={cn("absolute flex flex-col overflow-hidden rounded-[9px] border border-border bg-surface text-left shadow-card transition-colors hover:z-10 hover:bg-rowhover", compact ? "py-1.5 pl-4 pr-2" : "py-1.5 pl-3.5 pr-2")}
                       style={{ top: y + 2, height: hourPx - 4, left: `calc(${(col / n) * 100}% + 3px)`, width: `calc(${100 / n}% - 6px)` }}
                     >
                       <span aria-hidden className={cn("absolute left-1.5 w-[3px] rounded-full", compact ? "inset-y-2" : "inset-y-1.5", chipBg(e))} />
-                      <span className={cn("font-medium leading-snug text-foreground", compact ? "line-clamp-1 text-[14px]" : n > 1 ? "line-clamp-1 text-[12px]" : "line-clamp-2 text-[13px]")}>{e.title}</span>
+                      <span className={cn("font-medium text-foreground", compact ? "line-clamp-2 shrink-0 text-[14px] leading-tight" : "leading-snug", compact ? "" : n > 1 ? "line-clamp-1 text-[12px]" : "line-clamp-2 text-[13px]")}>{e.title}</span>
                       <span className={cn("mt-0.5 truncate text-muted-foreground", compact ? "text-[12px]" : "text-[11px]")}>
                         <span className="tabular-nums">{e.time}</span> · {chipLabel(e, t)}
+                        {/* Téléphone : la personne sur la même ligne, pour laisser deux lignes au titre. */}
+                        {compact && e.who && ` · ${titleCase(e.who)}`}
                       </span>
                       {e.description && n === 1 && !compact && <span className="mt-0.5 truncate text-[11px] text-muted-foreground">{e.description}</span>}
-                      {(e.who || (compact && e.description)) && (
-                        <span className={cn("mt-auto flex min-w-0 items-center gap-1 text-muted-foreground", compact ? "text-[12px]" : "text-[11px]")}>
-                          {e.who && <span aria-hidden className={cn("grid shrink-0 place-items-center rounded-full bg-field font-medium text-foreground", compact ? "h-6 w-6 text-[12px]" : "h-5 w-5 text-[10px]")}>{titleCase(e.who).charAt(0)}</span>}
-                          <span className="truncate">{[e.who ? titleCase(e.who) : "", compact && n === 1 ? e.description ?? "" : ""].filter(Boolean).join(" · ")}</span>
+                      {!compact && e.who && (
+                        <span className="mt-auto flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground">
+                          <span aria-hidden className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-field text-[10px] font-medium text-foreground">{titleCase(e.who).charAt(0)}</span>
+                          <span className="truncate">{titleCase(e.who)}</span>
                         </span>
                       )}
                     </button>

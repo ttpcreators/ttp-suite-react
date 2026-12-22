@@ -53,7 +53,7 @@ function Ligne({ children, onClick, className }: { children: ReactNode; onClick?
 function Titre({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
   return (
     <span className="min-w-0 flex-1">
-      <span className="block truncate text-[14px] font-medium text-foreground">{children}</span>
+      <span className="block truncate text-[14px] font-medium text-foreground max-sm:line-clamp-2 max-sm:whitespace-normal max-sm:leading-snug">{children}</span>
       {sub ? <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">{sub}</span> : null}
     </span>
   );
@@ -109,7 +109,7 @@ function Ajout({ noms, defaut, avecDate, placeholder, onAjout }: {
     setTexte("");
     setDate("");
   };
-  const champ = "h-10 rounded-[16px] bg-field px-3 text-[14px] text-foreground outline-none placeholder:text-faint focus:ring-2 focus:ring-primary/30";
+  const champ = "h-10 max-sm:h-11 rounded-[16px] bg-field px-3 text-[14px] text-foreground outline-none placeholder:text-faint focus:ring-2 focus:ring-primary/30";
   return (
     <form className="flex flex-wrap items-center gap-2 rounded-[20px] bg-surface p-2" onSubmit={(e) => { e.preventDefault(); void envoyer(); }}>
       {!defaut && noms.length > 1 && (
@@ -117,9 +117,9 @@ function Ajout({ noms, defaut, avecDate, placeholder, onAjout }: {
           {noms.map((n) => <option key={n} value={n}>{nomCourt(n)}</option>)}
         </select>
       )}
-      <input aria-label={placeholder} value={texte} onChange={(e) => setTexte(e.target.value)} placeholder={placeholder} maxLength={300} className={cn(champ, "min-w-0 flex-1")} />
-      {avecDate && <input aria-label="Échéance" type="date" value={date} onChange={(e) => setDate(e.target.value)} className={cn(champ, "w-40")} />}
-      <button type="submit" disabled={!texte.trim() || busy} className="flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40">
+      <input aria-label={placeholder} value={texte} onChange={(e) => setTexte(e.target.value)} placeholder={placeholder} maxLength={300} className={cn(champ, "min-w-0 flex-1", avecDate && "max-sm:basis-full")} />
+      {avecDate && <input aria-label="Échéance" type="date" value={date} onChange={(e) => setDate(e.target.value)} className={cn(champ, "w-40 max-sm:min-w-0 max-sm:flex-1")} />}
+      <button type="submit" disabled={!texte.trim() || busy} className="flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40 max-sm:h-11 max-sm:text-[15px]">
         <Plus className="h-4 w-4" /> Ajouter
       </button>
     </form>
@@ -210,13 +210,13 @@ function ListeTaches({ d, filtre, onCocher, onPrendre }: { d: FlDonnees; filtre:
       {ouvertes.map((t) => (
         <Ligne key={t.id}>
           <button type="button" aria-label={`Cocher : ${t.text}`} onClick={() => onCocher(t)}
-            className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-foreground/25 transition-colors hover:border-foreground/60 hover:bg-rowhover">
+            className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-foreground/25 transition-colors hover:border-foreground/60 hover:bg-rowhover max-sm:relative max-sm:before:absolute max-sm:before:-inset-2.5">
             <Check className="h-3.5 w-3.5 opacity-0 hover:opacity-60" />
           </button>
           <Titre sub={meta(!filtre && nomCourt(t.creator), quiTache(t), t.due && fmtDay(t.due))}>{t.text}</Titre>
           {t.libre && onPrendre && (
             <button type="button" onClick={() => onPrendre(t)}
-              className="inline-flex h-7 shrink-0 items-center rounded-full bg-field px-3 text-[12px] font-semibold text-foreground transition-colors hover:bg-rowhover">
+              className="inline-flex h-7 shrink-0 items-center rounded-full bg-field px-3 text-[12px] font-semibold text-foreground transition-colors hover:bg-rowhover max-sm:h-11">
               Je m'en charge
             </button>
           )}

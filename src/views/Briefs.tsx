@@ -618,8 +618,11 @@ export function Briefs() {
               <span className={cn("size-2 shrink-0 rounded-full", st?.dot ?? "bg-closed")} title={st?.label} />
               <span className="flex min-w-0 shrink items-center gap-1.5 md:w-[34%] md:shrink-0">
                 {activity.keys.has(`brief:${row.id}`) && <NewDot label="Du nouveau d'un créateur" />}
-                <span className="truncate text-[14px] font-semibold tracking-tight text-foreground">{row.brand}</span>
-                {creatorName && <span className="truncate text-[12px] text-muted-foreground">{titleCase(creatorName)}</span>}
+                {/* Téléphone : la créatrice sous la marque, pour ne couper ni l'une ni l'autre. */}
+                <span className="flex min-w-0 flex-col md:contents">
+                  <span className="truncate text-[14px] font-semibold tracking-tight text-foreground">{row.brand}</span>
+                  {creatorName && <span className="truncate text-[12px] text-muted-foreground">{titleCase(creatorName)}</span>}
+                </span>
               </span>
               <span className="hidden min-w-0 flex-1 truncate text-[12px] text-muted-foreground md:block" title={deliverables || undefined}>{deliverables}</span>
               <span className="hidden shrink-0 lg:block"><DealBadge kind={briefKind(row)} /></span>
@@ -712,9 +715,9 @@ export function Briefs() {
         const cnt = (k: string) => rows.filter((r) => colKey(r.status) === k).length;
         const attente = cnt("attente"), valider = cnt("valider"), cours = cnt("cours"), termine = cnt("terminé");
         return (
-          <div className="mb-5 flex flex-wrap items-baseline gap-x-8 gap-y-2 rounded-[24px] bg-surface px-5 py-3.5">
+          <div className="mb-5 flex flex-wrap items-baseline gap-x-8 gap-y-2 rounded-[24px] bg-surface px-5 py-3.5 max-md:grid max-md:grid-cols-4 max-md:gap-2 max-md:px-4">
             {([["À valider", valider], ["En cours", cours], ["En attente", attente], ["Terminés", termine]] as const).map(([l, n]) => (
-              <span key={l} className="flex items-baseline gap-2">
+              <span key={l} className="flex items-baseline gap-2 max-md:flex-col max-md:gap-1">
                 <span className="text-[24px] font-extralight leading-none tabular-nums text-foreground">{n}</span>
                 <span className="text-[12px] text-muted-foreground">{l}</span>
               </span>

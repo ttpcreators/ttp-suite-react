@@ -116,9 +116,9 @@ function Thumb({ shot, url, onRemove }: { shot: Shot; url?: string; onRemove: ()
         type="button"
         onClick={onRemove}
         title="Retirer la capture"
-        className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-black/55 text-white opacity-0 transition-opacity hover:bg-destructive group-hover:opacity-100 focus-visible:opacity-100"
+        className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-black/55 text-white opacity-0 transition-opacity hover:bg-destructive group-hover:opacity-100 focus-visible:opacity-100 max-md:h-9 max-md:w-9 max-md:opacity-100"
       >
-        <Trash2 className="h-3 w-3" />
+        <Trash2 className="h-3 w-3 max-md:h-4 max-md:w-4" />
       </button>
     </div>
   );
