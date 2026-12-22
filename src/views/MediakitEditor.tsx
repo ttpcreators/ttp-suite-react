@@ -2,7 +2,7 @@ import { askConfirm } from "@/components/ui/action-menu";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { lienInterne, siteSlugify, siteSlugFor, type MkRow } from "@/lib/mediakitSlug";
 import { keyboardProps } from "@/lib/inputKeyboard";
-import { Plus, Trash2, Save, ExternalLink, ChevronLeft, Wand2, Image as ImageIcon, Check, Sparkles, Euro, UserRound, Users, BarChart3, Share2, ListChecks, Store, Languages, type LucideIcon } from "@/components/icons";
+import { Plus, Trash2, Save, ExternalLink, ChevronLeft, Wand2, Image as ImageIcon, Check, Clapperboard, Euro, UserRound, Users, BarChart3, Share2, ListChecks, Store, Languages, type LucideIcon } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { ImageField } from "@/components/ui/image-field";
 import { dbUpdate } from "@/lib/db";
@@ -26,6 +26,7 @@ import { BioCheckAlert, controlerBiosKit, KitCheckAlert, useMesures } from "@/co
 import { MediakitRoster } from "@/components/mediakit-roster";
 import { appliquerCorrections, controlerKit } from "../../supabase/functions/_shared/mediakitControle.ts";
 import { corrigerBio, type BioPerimee } from "../../supabase/functions/_shared/mediakitBio.ts";
+import { LoadingRows } from "@/components/ui/loading";
 
 /**
  * Éditeur du MEDIA KIT EN LIGNE (par créatrice). Tout est écrit dans la colonne
@@ -550,7 +551,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
                 rel="noreferrer"
                 className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover"
               >
-                <Sparkles className="h-3.5 w-3.5" /> <span>Voir le kit UGC</span>
+                <Clapperboard className="h-3.5 w-3.5" /> <span>Voir le kit UGC</span>
               </a>
             )}
             {publicUrl && (
@@ -586,7 +587,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
           </p>
         </div>
       ) : loading ? (
-        <div className={`${CARD} text-sm text-muted-foreground`}>Chargement…</div>
+        <LoadingRows label="Chargement" />
       ) : loadError ? (
         <div className={`${CARD} text-sm`}>
           <div className="font-medium text-foreground">Impossible de charger ce media kit.</div>
@@ -951,7 +952,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
           {mode === "ugc" && (
           <section className={`${CARD} xl:col-span-2`}>
             <SectionHead
-              icon={Sparkles}
+              icon={Clapperboard}
               title="Media kit UGC"
               hint={
                 <>

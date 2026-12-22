@@ -99,7 +99,7 @@ export function CollabTakeCard({ collab }: { collab: { id: string; brand: string
   const pct = (n: number) => `${String(Math.round(n * 10) / 10).replace(".", ",")} %`;
 
   return (
-    <div className="rounded-[24px] bg-panel p-4">
+    <div className="rounded-[20px] bg-surface p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h3 className="flex items-center gap-1.5 text-[17px] font-semibold text-foreground">
           Ce que je prends

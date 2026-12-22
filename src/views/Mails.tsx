@@ -60,6 +60,7 @@ import { ignoreSender, unignoreSender, useIgnoredSenders } from "@/lib/mailIgnor
 import { isIgnoredSender, type IgnoredSenders } from "../../supabase/functions/_shared/mailIgnore.ts";
 import { haptic } from "@/lib/haptics";
 import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
+import { EmptyState } from "@/components/ui/empty-state";
 
 // Espace mails d'un créateur (statuts, remarques, suivi), chargé seulement à la demande.
 const CreatorMailsAgency = lazy(lazyImport(() => import("@/views/CreatorMails").then((m) => ({ default: m.CreatorMailsAgency }))));
@@ -3076,16 +3077,17 @@ export function Mails() {
 
   // ── Lecture vide (ordinateur) ────────────────────────────────────────────
   const emptyReader = (
-    <section className={cn("hidden min-h-0 min-w-0 flex-col items-center justify-center gap-3 px-6 text-center lg:flex", cardCls)}>
-      <span className="grid h-12 w-12 place-items-center rounded-full bg-muted"><Mail className="h-5 w-5 text-muted-foreground" /></span>
-      <p className="text-[14px] font-medium text-foreground">{mode === "contacts" ? "Aucun contact ouvert" : mode === "drafts" ? "Aucun brouillon ouvert" : "Aucun mail ouvert"}</p>
-      <p className="max-w-[320px] text-[13px] text-muted-foreground">
-        {mode === "contacts"
+    <section className={cn("hidden min-h-0 min-w-0 flex-col items-center justify-center lg:flex", cardCls)}>
+      <EmptyState
+        bare
+        icon={Mail}
+        title={mode === "contacts" ? "Aucun contact ouvert" : mode === "drafts" ? "Aucun brouillon ouvert" : "Aucun mail ouvert"}
+        text={mode === "contacts"
           ? "Choisis un contact pour voir tous vos échanges, dans les deux boîtes."
           : mode === "drafts"
-            ? "Choisis un brouillon pour le reprendre : une réponse s'ouvre dans son fil, un nouveau mail dans la fenêtre d'écriture. Rien ne part sans ton clic sur Envoyer."
+            ? "Choisis un brouillon pour le reprendre. Rien ne part sans ton clic sur Envoyer."
             : "Choisis un mail dans la liste pour le lire et y répondre ici."}
-      </p>
+      />
     </section>
   );
 

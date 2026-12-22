@@ -4,7 +4,8 @@ import { NewDot } from "@/components/ui/new-dot";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import { TONE_TEXT } from "@/lib/statusTone";
-import { brandInitial, CREATOR_STAGES, creatorStage, missionAction, type Mission } from "@/lib/creatorMissions";
+import { brandInitials } from "@/lib/mailAvatar";
+import { CREATOR_STAGES, creatorStage, missionAction, type Mission } from "@/lib/creatorMissions";
 import { clip45 } from "@/lib/creatorTodos";
 import type { BriefResume } from "@/lib/briefResume";
 
@@ -71,13 +72,14 @@ export function MissionCard({ m, dateText, whenText, late, briefRead = false, in
   return (
     <div className="flex min-w-0 flex-col gap-4 rounded-[24px] bg-surface p-4 shadow-sm">
       <button type="button" onClick={onOpen} className="flex min-w-0 items-start gap-3 text-left">
-        <IconTile tone="info"><span className="text-[17px] font-bold">{brandInitial(m.brand)}</span></IconTile>
+        <IconTile tone="info"><span className="text-[15px] font-medium">{brandInitials(m.brand)}</span></IconTile>
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-1.5 text-[16px] font-semibold text-foreground">
             {isNew && <NewDot label={t("Du nouveau de ton agence")} />}
             <span className="truncate">{m.brand}</span>
           </span>
-          <span className="block truncate text-[13px] text-muted-foreground" title={what ?? undefined}>{what ? clip45(what) : t("Livrables à préciser")}</span>
+          {/* Livrables inconnus : rien (plus de « Livrables à préciser » répété sur chaque carte). */}
+          {what && <span className="block truncate text-[13px] text-muted-foreground" title={what}>{clip45(what)}</span>}
         </span>
         {dateText && (
           <span className="flex shrink-0 flex-col items-end">

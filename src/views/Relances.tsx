@@ -6,8 +6,8 @@ import { titleCase } from "@/lib/utils";
 import { overdueInvoices, parseDueDate, relanceEmail, type RelanceInvoice, type Reminders } from "@/lib/relance";
 import { recordReminder, useRelanceInvoices } from "@/lib/useRelanceInvoices";
 import { ecouterRelanceNotee, ouvrirRelanceFacture } from "@/lib/factureRelance";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { toast } from "@/components/ui/toast";
+import { LoadingRows } from "@/components/ui/loading";
 
 /**
  * Relances de factures impayées : liste des factures « en retard » (+ « en attente »
@@ -78,11 +78,7 @@ export function Relances() {
     );
   if (!invoices)
     return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <AnimatedBadge status="loading" size="sm">
-          Chargement…
-        </AnimatedBadge>
-      </div>
+      <LoadingRows label="Chargement" />
     );
 
   return (

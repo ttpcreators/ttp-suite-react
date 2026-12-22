@@ -20,6 +20,7 @@ import {
 import { DateInput, MonthPicker } from "@/components/ui/date-range-picker";
 import { useT } from "@/lib/i18n";
 import { EMPTY, fmtDay } from "@/lib/dates";
+import { LoadingRows } from "@/components/ui/loading";
 
 const IN = "w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-primary/15";
 const LBL = "mb-1 block text-[12px] font-medium text-muted-foreground";
@@ -233,13 +234,14 @@ export function EditorialProfileCard({ name }: { name: string }) {
               <div className="mb-2 flex justify-between">
                 {STEPS.map((title, i) => (
                   <button key={i} type="button" onClick={() => { if (i <= s) setStep(i); }} className="flex flex-1 flex-col items-center gap-1.5" aria-label={title}>
-                    <span className={cn("h-3.5 w-3.5 rounded-full transition-colors", i < s ? "bg-foreground" : i === s ? "bg-foreground ring-4 ring-foreground/15" : "bg-muted")} />
-                    <span className={cn("hidden text-[10px] font-medium sm:block", i === s ? "text-primary" : "text-faint")}>{title}</span>
+                    <span className={cn("h-3.5 w-3.5 rounded-full transition-colors", i < s ? "bg-primary" : i === s ? "bg-primary ring-4 ring-primary/15" : "bg-muted")} />
+                    {/* Libellés lisibles partout (12 px) ; sur téléphone, seul celui de l'étape en cours. */}
+                    <span className={cn("text-[12px] font-medium", i === s ? "text-primary" : "text-faint max-sm:hidden")}>{title}</span>
                   </button>
                 ))}
               </div>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                <div className="h-full rounded-full bg-foreground transition-all duration-300" style={{ width: `${(s / lastStep) * 100}%` }} />
+                <div className="h-full rounded-full bg-primary transition-all duration-300" style={{ width: `${(s / lastStep) * 100}%` }} />
               </div>
             </div>
 
@@ -1010,7 +1012,7 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
     toast(t("Cadence du mois envoyée à l'agence ✓"));
   };
 
-  if (loading) return <div className="rounded-[24px] bg-surface p-8 text-center text-[13px] text-muted-foreground">{t("Chargement…")}</div>;
+  if (loading) return <LoadingRows label={t("Chargement")} />;
   if (loadErr)
     return (
       <div className="rounded-[24px] bg-surface p-8 text-center">

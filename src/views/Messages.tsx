@@ -13,7 +13,6 @@ import { ActionMenu, type ActionItem } from "@/components/ui/action-menu";
 import { PhoneMenu } from "@/components/ui/phone-bar";
 import { PhoneDropdown } from "@/components/ui/phone-dropdown";
 import { HelpTip } from "@/components/ui/help-tip";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { useLiveKey } from "@/lib/useLive";
 import { dbInsert } from "@/lib/db";
 import { fmtCompact } from "@/lib/timeSeries";
@@ -22,6 +21,8 @@ import { useIntent } from "@/lib/openIntent";
 import { couper } from "../../supabase/functions/_shared/texteSur.ts";
 import { sansFormule } from "@/lib/fichierSur";
 import { insererContactAvecOrigine } from "@/lib/contactOrigineDb";
+import { LoadingRows } from "@/components/ui/loading";
+import { EmptyState } from "@/components/ui/empty-state";
 
 /** Valeur vide stable : un `{}` neuf à chaque rendu relancerait les useMemo. */
 const SANS_LIBELLES: Record<string, string[]> = {};
@@ -285,7 +286,7 @@ export function Messages() {
   const current = (threads ?? []).find((t) => t.id === sel) ?? null;
   const problem = inboxWhy(state?.data ?? null);
 
-  if (threads === null) return <AnimatedBadge status="loading" size="sm">Chargement des messages…</AnimatedBadge>;
+  if (threads === null) return <LoadingRows label="Chargement des messages" />;
   if (missing) {
     return (
       <div className="rounded-[20px] border border-dashed border-primary/30 bg-primary/[0.04] px-6 py-10 text-center text-sm text-muted-foreground">
@@ -439,11 +440,8 @@ export function Messages() {
               onRemoveLabel={(l) => void removeLabel(l)}
             />
           ) : (
-            <div className="grid h-full place-items-center p-8 text-center text-[13px] text-muted-foreground">
-              <div>
-                <MessagesSquare className="mx-auto mb-2 h-8 w-8 text-faint" />
-                Choisis une conversation
-              </div>
+            <div className="grid h-full place-items-center">
+              <EmptyState bare icon={MessagesSquare} title="Aucune conversation ouverte" text="Choisis une conversation dans la liste pour la lire et y répondre ici." />
             </div>
           )}
         </div>

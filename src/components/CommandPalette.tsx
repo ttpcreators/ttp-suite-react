@@ -265,7 +265,7 @@ export function CommandPalette({
         >
           <motion.div
             aria-hidden
-            className="absolute inset-0 bg-black/30 backdrop-blur-[6px]"
+            className="absolute inset-0 bg-black/30"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

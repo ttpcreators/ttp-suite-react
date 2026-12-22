@@ -1,4 +1,5 @@
-import { Copy, MessageCircle, Phone } from "@/components/icons";
+import { WhatsAppGlyph } from "@/components/ui/canal-icons";
+import { Copy, Phone } from "@/components/icons";
 import { ActionMenu, type ActionItem } from "@/components/ui/action-menu";
 import { toast } from "@/components/ui/toast";
 import { EMPTY } from "@/lib/dates";
@@ -40,7 +41,7 @@ export function TelField({
 
   const items: ActionItem[] = [
     ...(tel ? [{ key: "tel", label: "Appeler", icon: Phone, onClick: () => (onCall ? onCall() : window.open(tel, "_self")) }] : []),
-    ...(wa ? [{ key: "wa", label: "Ouvrir WhatsApp", icon: MessageCircle, onClick: () => (onWhatsApp ? onWhatsApp() : window.open(wa, "_blank", "noopener")) }] : []),
+    ...(wa ? [{ key: "wa", label: "Ouvrir WhatsApp", icon: WhatsAppGlyph, onClick: () => (onWhatsApp ? onWhatsApp() : window.open(wa, "_blank", "noopener")) }] : []),
     {
       key: "copy",
       label: "Copier",

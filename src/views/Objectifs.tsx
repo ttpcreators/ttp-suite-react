@@ -33,6 +33,7 @@ import { PointLundi } from "@/components/point-lundi";
 import { ResultatsCommerciaux } from "@/components/resultats-commerciaux";
 import { PilotageArgent } from "@/components/pilotage-argent";
 import { useIsFounder } from "@/lib/useFounder";
+import { LoadingRows } from "@/components/ui/loading";
 
 /** Un objectif du mois : intitulé, CA réalisé, cible, progression (%) et ton. */
 type Objective = {
@@ -447,9 +448,7 @@ export function Objectifs() {
       {/* Contenu */}
       {loading ? (
         <div className={card}>
-          <AnimatedBadge status="loading" size="sm">
-            Chargement…
-          </AnimatedBadge>
+          <LoadingRows label="Chargement" />
         </div>
       ) : error ? (
         <div className={card}>

@@ -30,10 +30,10 @@ function formatDate(iso: string | null): string {
   return fmtDayTime(iso) || EMPTY;
 }
 
-const primaryBtn = "flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60";
-const ghostBtn = "flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 py-2 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-60";
+const primaryBtn = "flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60";
+const ghostBtn = "flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-60";
 /** Bouton « Google » officiel : fond blanc, texte foncé, quel que soit le thème. */
-const googleBtn = "flex items-center gap-2.5 rounded-lg border border-[#dadce0] bg-white px-4 py-2 text-[13px] font-semibold text-[#3c4043] shadow-sm transition-colors hover:bg-[#f8f9fa] disabled:opacity-60";
+const googleBtn = "flex items-center gap-2.5 rounded-lg border border-[#dadce0] bg-white px-4 py-2 text-[13px] font-medium text-[#3c4043] shadow-sm transition-colors hover:bg-[#f8f9fa] disabled:opacity-60";
 
 export function GoogleConnect() {
   const [status, setStatus] = useState<GoogleStatus | null>(null);
@@ -141,25 +141,25 @@ export function GoogleConnect() {
             <GoogleLogo className="h-5 w-5" />
           </div>
           <div>
-            <div className="text-sm font-semibold text-foreground">Google Agenda</div>
-            <div className="text-[11px] text-faint">Synchronisation bidirectionnelle du planning</div>
+            <div className="text-sm font-medium text-foreground">Google Agenda</div>
+            <div className="text-[11px] text-faint">Ton planning et Google Agenda se tiennent à jour</div>
           </div>
         </div>
         {/* Badge d'état */}
         {loading ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-rowhover px-2.5 py-1 text-[10px] font-semibold text-muted-foreground">
+          <span className="inline-flex items-center gap-1 rounded-full bg-rowhover px-2.5 py-1 text-[10px] font-medium text-muted-foreground">
             <Spin size={12} /> …
           </span>
         ) : connected ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-signal/15 px-2.5 py-1 text-[10px] font-semibold text-signaltext">
+          <span className="inline-flex items-center gap-1 rounded-full bg-signal/15 px-2.5 py-1 text-[10px] font-medium text-signaltext">
             <CheckCircle2 className="h-3.5 w-3.5" /> Connecté
           </span>
         ) : needsReconnect ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber/15 px-2.5 py-1 text-[10px] font-semibold text-amber">
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber/15 px-2.5 py-1 text-[10px] font-medium text-amber">
             <AlertTriangle className="h-3.5 w-3.5" /> Reconnexion requise
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 rounded-full bg-rowhover px-2.5 py-1 text-[10px] font-semibold text-muted-foreground">
+          <span className="inline-flex items-center gap-1 rounded-full bg-rowhover px-2.5 py-1 text-[10px] font-medium text-muted-foreground">
             Déconnecté
           </span>
         )}

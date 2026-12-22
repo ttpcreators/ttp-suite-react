@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Copy, Sparkles, X } from "@/components/icons";
+import { Copy, PenLine, X } from "@/components/icons";
 import { AgentAvatar } from "@/components/agent-avatar";
 import { assignFigurines } from "@/lib/agentAvatars";
 import { useAppState } from "@/lib/appState";
@@ -176,7 +176,7 @@ export function ClaudeReplyButton({ open, onToggle, waiting, onCancel }: { open:
   if (waiting) {
     return (
       <span className="inline-flex items-center gap-1.5 text-[12px] text-muted-foreground">
-        <Sparkles className="h-3.5 w-3.5 animate-pulse text-primary" /> En attente de Claude…
+        <PenLine className="h-3.5 w-3.5 text-primary" /> En attente de Claude…
         <button type="button" onClick={onCancel} aria-label="Arrêter d'attendre" className="grid h-5 w-5 place-items-center rounded-full text-faint hover:bg-rowhover hover:text-foreground">
           <X className="h-3 w-3" />
         </button>
@@ -186,7 +186,7 @@ export function ClaudeReplyButton({ open, onToggle, waiting, onCancel }: { open:
   return (
     <button type="button" onClick={onToggle} aria-expanded={open}
       className={`inline-flex items-center gap-1.5 font-medium transition-colors hover:text-foreground ${open ? "text-foreground" : "text-muted-foreground"}`}>
-      <Sparkles className="h-3.5 w-3.5 text-primary" /> Rédiger avec Claude
+      <PenLine className="h-3.5 w-3.5 text-primary" /> Rédiger avec Claude
     </button>
   );
 }
@@ -235,7 +235,7 @@ export function ClaudeConsigne({ onStart, onCopy, onClose, withThread }: {
       {/* À qui demander */}
       <div className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none]" role="radiogroup" aria-label="Qui rédige la réponse">
         <button type="button" role="radio" aria-checked={!agent} onClick={() => setAgentId("")} className={chip(!agent)}>
-          <span className={cn("grid h-6 w-6 place-items-center rounded-full", !agent ? "bg-primary-foreground/20" : "bg-surface")}><Sparkles className="h-3.5 w-3.5" /></span>
+          <span className={cn("grid h-6 w-6 place-items-center rounded-full", !agent ? "bg-primary-foreground/20" : "bg-surface")}><PenLine className="h-3.5 w-3.5" /></span>
           Claude
         </button>
         {agents.filter((a) => a.actif).map((a) => (
@@ -279,7 +279,7 @@ export function ClaudeConsigne({ onStart, onCopy, onClose, withThread }: {
 export function ClaudeReadyBanner({ onInsert, onDismiss }: { onInsert: () => void; onDismiss: () => void }) {
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-border bg-primary/[0.06] px-3.5 py-2 text-[12.5px]">
-      <Sparkles className="h-3.5 w-3.5 shrink-0 text-primary" />
+      <PenLine className="h-3.5 w-3.5 shrink-0 text-primary" />
       <span className="min-w-0 flex-1 text-foreground">La réponse de Claude est prête.</span>
       <button type="button" onClick={onInsert} className="h-7 rounded-full bg-primary px-3 text-[12px] font-semibold text-primary-foreground hover:opacity-90">Remplacer mon texte</button>
       <button type="button" onClick={onDismiss} className="h-7 rounded-full px-3 text-[12px] font-medium text-muted-foreground hover:bg-rowhover">Ignorer</button>

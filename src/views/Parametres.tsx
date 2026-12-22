@@ -6,8 +6,8 @@ import { SignaturePad } from "@/components/signature-pad";
 import { PasswordSettings } from "@/components/password-form";
 import { DoubleAuthSettings } from "@/components/double-auth";
 import {
-  BellRing, Smartphone, Sunrise, History, LogOut, Palette, MessageCircle, Bot, Copy, Unplug, PenLine, Sparkles,
-  Search, ChevronRight, ChevronDown, X, KeyRound, Users, type LucideIcon,
+  BellRing, Smartphone, Sunrise, History, LogOut, Palette, MessageCircle, Bot, Copy, Unplug, PenLine,
+  Search, ChevronRight, X, KeyRound, Users, type LucideIcon,
 } from "@/components/icons";
 import { useIsFounder } from "@/lib/useFounder";
 import { FreelancesReglages } from "@/components/freelances-reglages";
@@ -16,7 +16,7 @@ import { titreConnexion, type ConnexionClaude } from "../../supabase/functions/_
 import { HelpTip } from "@/components/ui/help-tip";
 import { supabase, SUPABASE_URL, SUPABASE_KEY } from "@/lib/supabase";
 import { useTheme } from "@/lib/theme";
-import { ACCENT_PRESETS, ACCENT_GRADIENTS, getAccent, setAccent, isHex, parseGradient, THEME_CHOICES, type ThemeChoice } from "@/lib/accent";
+import { THEME_CHOICES, type ThemeChoice } from "@/lib/accent";
 import { NOTIF_TEXTS_CREATOR, NOTIF_TEXTS_AGENCY, type NotifTextField } from "@/lib/notifTexts";
 import { useAppState, saveAppStateKeyIf, updateAppStateKey, mergeAppStateKey, cachedAppStateValue, refreshAppState, type AppState } from "@/lib/appState";
 import { BACKUP_STATUS_KEY, backupStatusLine, latestStatus } from "../../supabase/functions/_shared/backupStatus.ts";
@@ -30,16 +30,12 @@ import { usePush } from "@/lib/push";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { Tabs } from "@/components/ui/animated-tabs";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { myDisplayName, saveMyDisplayName } from "@/lib/team";
 import { NAV, type ViewId } from "@/lib/nav";
 import { ALWAYS_SHOWN, HIDDEN_PAGES_EVENT, HIDDEN_PAGES_KEY, hiddenPagesOf } from "@/lib/hiddenPages";
 import { TONE_SOLID } from "@/lib/statusTone";
 import { readSticky, useStickyState } from "@/lib/useStickyState";
 import { FolderTabs } from "@/components/ui/folder-tabs";
-import { FOLDER_PAGES, FOLDER_TONES, TONE_LABEL, TONE_VAR, pageDefaultTones, resolveTabTones, type FolderTone } from "@/lib/folderTabs";
-import { resetPageTones, saveFrameColor, saveTabTone, useFolderFrames, useFolderTones } from "@/lib/useFolderTones";
-import { ALL_FRAMES, FRAME_PRESETS, frameColorFor } from "@/lib/folderTabs";
 import { useNavSub } from "@/lib/navSub";
 import { bestHit, entriesOfTab, entryAnchor, groupHits, pagesVisibility, searchSettings, sectionAnchor, settingsTabs, settingsTarget, settingsTargetFor, type SettingsEntry } from "@/lib/settingsSearch";
 import { couper } from "../../supabase/functions/_shared/texteSur.ts";
@@ -92,13 +88,11 @@ const INK_TILE = "bg-foreground text-background";
 const ENTRIES: Entry[] = [
   {
     id: "apparence", label: "Apparence", group: "Général", icon: Palette, tile: "bg-primary text-primary-foreground",
-    hint: "Thème et couleur de cet appareil. Pages du menu et couleurs des classeurs de toute l'équipe.",
-    keywords: ["thème", "look", "couleur", "classeur"],
+    hint: "Thème de cet appareil. Pages du menu de toute l'équipe.",
+    keywords: ["thème", "look", "couleur"],
     sections: [
-      { title: "Apparence", keywords: ["thème", "studio", "clair", "verre", "noir", "sombre", "auto", "mode nuit"] },
-      { title: "Couleur d'accent", keywords: ["couleur", "accent", "dégradé", "boutons"] },
+      { title: "Apparence", keywords: ["thème", "clair", "noir", "sombre", "auto", "mode nuit"] },
       { title: "Pages affichées", keywords: ["menu", "masquer", "ranger", "cacher", "pages"] },
-      { title: "Couleurs des classeurs", keywords: ["couleur", "onglet", "onglets", "classeur", "classeurs", "intercalaire", "dossier"] },
     ],
   },
   {
@@ -595,16 +589,9 @@ function TeamNameField() {
  * de jetons live : les couleurs figées vivent toutes ici, dans cette seule table.
  */
 const PREVIEW_COLORS = {
-  studio: { bg: "#f1f1f3", side: "#f1f1f3", card: "#ffffff", line: "#d8d8dd", strong: "#111113", accent: "#0069fe" },
-  clair: { bg: "#f4f5f7", side: "#ffffff", card: "#ffffff", line: "#ecedf0", strong: "#0b0b0d", accent: "#2563eb" },
-  verre: {
-    bg: "linear-gradient(135deg, #dbe7fb 0%, #ddf2ea 50%, #fde5d4 100%)",
-    side: "rgba(255,255,255,0.55)", card: "rgba(255,255,255,0.62)", line: "rgba(60,60,67,0.18)", strong: "rgba(29,29,31,0.78)", accent: "#0069fe",
-  },
-  noir: { bg: "#000000", side: "#1c1c1e", card: "#1c1c1e", line: "#3a3a3c", strong: "#f5f5f7", accent: "#fafafa" },
+  studio: { bg: "#f4f5f7", side: "#ffffff", card: "#ffffff", line: "#ecedf0", strong: "#0b0b0d", accent: "#2563eb" },
+  noir: { bg: "#0e0e10", side: "#18181b", card: "#18181b", line: "#2a2a2e", strong: "#f5f5f7", accent: "#3b82f6" },
 } as const;
-/** Pastille « Par défaut » de l'accent : bleu en clair, blanc en Noir. */
-const DEFAULT_ACCENT_SWATCH = `linear-gradient(135deg, ${PREVIEW_COLORS.clair.accent} 50%, ${PREVIEW_COLORS.noir.accent} 50%)`;
 
 function MiniWindow({ kind }: { kind: keyof typeof PREVIEW_COLORS }) {
   const c = PREVIEW_COLORS[kind];
@@ -651,7 +638,7 @@ function ThemeCard() {
   const { theme, setTheme } = useTheme();
   return (
     <Card anchor="Apparence" title="Thème">
-      <div role="radiogroup" aria-label="Thème" className="grid grid-cols-2 gap-3 @lg:grid-cols-5">
+      <div role="radiogroup" aria-label="Thème" className="grid grid-cols-3 gap-3">
         {THEME_CHOICES.map((t) => {
           const sel = theme === t.value;
           return (
@@ -671,122 +658,13 @@ function ThemeCard() {
               >
                 <ThemePreview theme={t.value} />
               </span>
-              <span className={cn("text-[13px]", sel ? "font-semibold text-foreground" : "text-muted-foreground")}>{t.label}</span>
+              <span className={cn("text-[13px]", sel ? "font-medium text-foreground" : "text-muted-foreground")}>{t.label}</span>
             </button>
           );
         })}
       </div>
-      <p className="mt-3 text-[12px] leading-snug text-muted-foreground">Studio par défaut, Verre façon Liquid Glass, Noir le soir. Auto suit le réglage de l'appareil.</p>
+      <p className="mt-3 text-[12px] leading-snug text-muted-foreground">Clair par défaut, Noir le soir. Auto suit le réglage de l'appareil.</p>
     </Card>
-  );
-}
-
-/** Fond d'une pastille d'accent (unie, dégradé, ou « Par défaut »). */
-function swatchBg(value: string): string {
-  if (!value) return DEFAULT_ACCENT_SWATCH;
-  const g = parseGradient(value);
-  return g ? `linear-gradient(135deg, ${g[0]}, ${g[1]})` : value;
-}
-const presetValue = (name: string) => ACCENT_PRESETS.find((p) => p.name === name)?.value ?? "";
-/** Roue « Perso » peinte avec les teintes des préréglages. */
-const RAINBOW = `conic-gradient(from 0deg, ${["Rouge", "Ambre", "Émeraude", "Bleu TTP", "Violet", "Rouge"].map(presetValue).join(", ")})`;
-/** Pastilles visibles d'emblée ; les autres (et dégradés, couleur perso) passent sous « Plus ». */
-const MAIN_ACCENTS = ["Par défaut", "Indigo", "Violet", "Rose", "Orange", "Émeraude"];
-
-function Swatch({ name, value, active, onPick, size = "md" }: { name: string; value: string; active: boolean; onPick: (v: string) => void; size?: "md" | "sm" }) {
-  return (
-    <button
-      type="button"
-      onClick={() => onPick(value)}
-      title={name}
-      aria-label={name}
-      aria-pressed={active}
-      className={cn(
-        "shrink-0 rounded-full ring-offset-2 ring-offset-surface transition-transform hover:scale-110",
-        size === "md" ? "size-7" : "size-6",
-        active ? "ring-2 ring-foreground" : "ring-1 ring-border",
-      )}
-      style={{ background: swatchBg(value) }}
-    />
-  );
-}
-
-/** Couleur d'accent (token --primary), PROPRE À CET APPAREIL (lib/accent.ts). */
-function AccentCard() {
-  const [accent, setAccentState] = useState<string>(() => getAccent());
-  const choose = (color: string) => {
-    setAccent(color);
-    setAccentState(color);
-  };
-  const main = ACCENT_PRESETS.filter((p) => MAIN_ACCENTS.includes(p.name));
-  const more = ACCENT_PRESETS.filter((p) => !MAIN_ACCENTS.includes(p.name));
-  const inMain = main.some((p) => p.value === (accent || ""));
-  return (
-    <Card
-      anchor="Couleur d'accent"
-      title="Couleur d'accent"
-      hint="Boutons, sélection, éléments actifs. Propre à cet appareil."
-      right={
-        <div className="flex flex-wrap items-center gap-2.5">
-          {main.map((p) => (
-            <Swatch key={p.name} name={p.name} value={p.value} active={(accent || "") === p.value} onPick={choose} />
-          ))}
-          <Popover>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                className={cn(
-                  "flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium text-foreground ring-offset-2 ring-offset-surface transition-colors hover:bg-rowhover",
-                  inMain ? "ring-1 ring-border" : "ring-2 ring-foreground",
-                )}
-              >
-                <span className="size-4 rounded-full ring-1 ring-border" style={{ background: inMain ? RAINBOW : swatchBg(accent) }} />
-                Plus
-              </button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-72 rounded-[20px] p-4">
-              <div className="mb-2 text-[12px] font-medium text-muted-foreground">Couleurs unies</div>
-              <div className="flex flex-wrap gap-2.5">
-                {more.map((p) => (
-                  <Swatch key={p.name} name={p.name} value={p.value} active={accent === p.value} onPick={choose} size="sm" />
-                ))}
-                {/* Couleur personnalisée (sélecteur natif) */}
-                <label
-                  title="Couleur personnalisée"
-                  className={cn(
-                    "relative size-6 shrink-0 cursor-pointer rounded-full ring-offset-2 ring-offset-popover",
-                    isHex(accent) && !ACCENT_PRESETS.some((p) => p.value === accent) ? "ring-2 ring-foreground" : "ring-1 ring-border",
-                  )}
-                  style={{ background: RAINBOW }}
-                >
-                  <span className="sr-only">Couleur personnalisée</span>
-                  <input type="color" value={isHex(accent) ? accent : PREVIEW_COLORS.clair.accent} onChange={(e) => choose(e.target.value)} className="sr-only" />
-                </label>
-              </div>
-              <div className="mb-2 mt-4 text-[12px] font-medium text-muted-foreground">Dégradés</div>
-              <div className="flex flex-col gap-1">
-                {ACCENT_GRADIENTS.map((g) => {
-                  const active = accent === g.value;
-                  return (
-                    <button
-                      key={g.name}
-                      type="button"
-                      onClick={() => choose(g.value)}
-                      aria-pressed={active}
-                      className={cn("flex h-8 items-center gap-2 rounded-[14px] px-1.5 text-left text-[13px] transition-colors hover:bg-rowhover", active ? "font-semibold text-foreground" : "text-muted-foreground")}
-                    >
-                      <span className={cn("size-5 rounded-full", active && "ring-2 ring-foreground ring-offset-1 ring-offset-popover")} style={{ background: swatchBg(g.value) }} />
-                      {g.name}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="mt-3 text-[11px] leading-snug text-muted-foreground">« Par défaut » : bleu en clair, blanc en Noir. « Bleu TTP » force le bleu partout. Un dégradé colore les boutons en deux teintes. Le texte des boutons s'ajuste (blanc ou noir) pour rester lisible.</p>
-            </PopoverContent>
-          </Popover>
-        </div>
-      }
-    />
   );
 }
 
@@ -851,196 +729,6 @@ function PagesCard() {
         </button>
       )}
     </Card>
-  );
-}
-
-/**
- * Couleurs des classeurs (pour toute l'équipe, blob `folderTabTones`) : une ligne par page
- * en onglets « dossier », dépliée pour choisir la couleur de chaque onglet parmi la palette
- * (jetons des graphiques) ou « Automatique » (couleur par défaut de la page).
- */
-function FolderTonesCard() {
-  const custom = useFolderTones();
-  const frames = useFolderFrames();
-  const pickFrame = async (page: string, color: string | null) => {
-    if (!(await saveFrameColor(page, color))) toast("Erreur d'enregistrement, réessaie");
-  };
-  const [open, setOpen] = useState<string | null>(null);
-  const pick = async (page: string, tab: string, tone: FolderTone | null) => {
-    if (!(await saveTabTone(page, tab, tone))) toast("Erreur d'enregistrement, réessaie");
-  };
-  const reset = async (page: string) => {
-    if (await resetPageTones(page)) toast("Couleurs d'origine remises ✓");
-    else toast("Erreur d'enregistrement, réessaie");
-  };
-  return (
-    <Card title="Couleurs des classeurs" hint="La couleur du cadre et de chaque onglet des pages en classeur, pour toute l'équipe.">
-      <div className="flex flex-col gap-1.5">
-        {/* Cadre de tous les classeurs d'un coup (une page peut ensuite avoir le sien). */}
-        <div className="flex h-11 min-w-0 items-center gap-3 rounded-[16px] bg-panel px-3">
-          <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">Cadre de tous les classeurs</span>
-          <FramePicker label="Cadre de tous les classeurs" value={frames[ALL_FRAMES] ?? null} onPick={(c) => void pickFrame(ALL_FRAMES, c)} />
-        </div>
-        {FOLDER_PAGES.map((p) => {
-          const tones = resolveTabTones(
-            p.tabs.map((t) => t.value),
-            pageDefaultTones(p.id),
-            custom[p.id],
-          );
-          const isOpen = open === p.id;
-          const changed = !!custom[p.id];
-          return (
-            <div key={p.id} className="rounded-[16px] bg-panel">
-              <button
-                type="button"
-                onClick={() => setOpen(isOpen ? null : p.id)}
-                aria-expanded={isOpen}
-                className="flex h-10 w-full min-w-0 items-center gap-3 rounded-[16px] px-3 text-left transition-colors hover:bg-rowhover"
-              >
-                <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{p.label}</span>
-                {changed && <span className="shrink-0 text-[12px] text-muted-foreground">Personnalisé</span>}
-                <span aria-hidden className="flex shrink-0 items-center gap-1">
-                  {p.tabs.map((t) => (
-                    <span key={t.value} className="size-2.5 rounded-full" style={{ background: TONE_VAR[tones[t.value]] }} />
-                  ))}
-                </span>
-                <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-faint transition-transform", isOpen && "rotate-180")} />
-              </button>
-              {isOpen && (
-                <div className="flex flex-col gap-1 px-3 pb-3">
-                  <div className="flex h-10 min-w-0 items-center gap-3 border-t border-border">
-                    <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">Cadre du classeur</span>
-                    {!frames[p.id] && frames[ALL_FRAMES] && <span className="shrink-0 text-[12px] text-faint">comme tous</span>}
-                    <FramePicker label={`Cadre du classeur ${p.label}`} value={frames[p.id] ?? null} shown={frameColorFor(frames, p.id)} onPick={(c) => void pickFrame(p.id, c)} />
-                  </div>
-                  {p.tabs.map((t) => (
-                    <div key={t.value} className="flex h-10 min-w-0 items-center gap-3 border-t border-border">
-                      <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">{t.label}</span>
-                      <TonePicker
-                        label={`Couleur de l'onglet ${t.label} (${p.label})`}
-                        shown={tones[t.value]}
-                        chosen={custom[p.id]?.[t.value] ?? null}
-                        onPick={(tone) => void pick(p.id, t.value, tone)}
-                      />
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    disabled={!changed}
-                    onClick={() => void reset(p.id)}
-                    className="mt-1 self-start text-[13px] font-medium text-primary hover:underline disabled:cursor-default disabled:text-muted-foreground disabled:no-underline"
-                  >
-                    Revenir aux couleurs d'origine
-                  </button>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </Card>
-  );
-}
-
-/** Couleur du cadre : teintes proposées, couleur perso (sélecteur du système) ou d'origine. */
-function FramePicker({ label, value, shown, onPick }: { label: string; value: string | null; shown?: string | null; onPick: (color: string | null) => void }) {
-  const [open, setOpen] = useState(false);
-  const cur = shown ?? value;
-  const choose = (c: string | null) => {
-    setOpen(false);
-    if (c !== value) onPick(c);
-  };
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label={`${label} : ${cur ?? "noir d'origine"}`}
-          title={cur ? FRAME_PRESETS.find((f) => f.color === cur)?.label ?? cur : "Noir d'origine"}
-          className="h-6 w-10 shrink-0 rounded-full ring-1 ring-border ring-offset-2 ring-offset-panel transition-transform hover:scale-105"
-          style={{ background: cur ?? "#292929" }}
-        />
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-[248px] rounded-[20px] p-3">
-        <div className="grid grid-cols-4 gap-2" role="group" aria-label={label}>
-          {FRAME_PRESETS.map((f) => (
-            <button
-              key={f.color}
-              type="button"
-              onClick={() => choose(f.color === "#292929" ? null : f.color)}
-              aria-label={f.label}
-              title={f.label}
-              aria-pressed={(value ?? "#292929") === f.color}
-              className={cn("h-8 rounded-[14px] ring-offset-2 ring-offset-popover transition-transform hover:scale-105", (value ?? "#292929") === f.color ? "ring-2 ring-foreground" : "ring-1 ring-border")}
-              style={{ background: f.color }}
-            />
-          ))}
-        </div>
-        <label className="mt-3 flex h-9 cursor-pointer items-center gap-2.5 rounded-[14px] px-2 text-[13px] text-foreground transition-colors hover:bg-rowhover">
-          <input
-            type="color"
-            value={cur ?? "#292929"}
-            onChange={(e) => onPick(e.target.value)}
-            className="h-6 w-6 shrink-0 cursor-pointer rounded-full border-0 bg-transparent p-0"
-            aria-label="Couleur perso"
-          />
-          Couleur perso…
-        </label>
-        <button
-          type="button"
-          onClick={() => choose(null)}
-          className={cn("mt-1 flex h-8 w-full items-center rounded-[14px] px-2 text-left text-[13px] transition-colors hover:bg-rowhover", value === null ? "font-semibold text-foreground" : "text-muted-foreground")}
-        >
-          D'origine
-        </button>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-/** Pastille d'un onglet : un clic ouvre la palette (7 couleurs + « Automatique »). */
-function TonePicker({ label, shown, chosen, onPick }: { label: string; shown: FolderTone; chosen: FolderTone | null; onPick: (tone: FolderTone | null) => void }) {
-  const [open, setOpen] = useState(false);
-  const choose = (tone: FolderTone | null) => {
-    setOpen(false);
-    if (tone !== chosen) onPick(tone);
-  };
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label={`${label} : ${TONE_LABEL[shown]}`}
-          title={TONE_LABEL[shown]}
-          className="size-6 shrink-0 rounded-full ring-1 ring-border ring-offset-2 ring-offset-panel transition-transform hover:scale-110"
-          style={{ background: TONE_VAR[shown] }}
-        />
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-auto rounded-[20px] p-3">
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={label}>
-          {FOLDER_TONES.map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => choose(t)}
-              aria-label={TONE_LABEL[t]}
-              aria-pressed={chosen === t}
-              title={TONE_LABEL[t]}
-              className={cn("size-6 shrink-0 rounded-full ring-offset-2 ring-offset-popover transition-transform hover:scale-110", chosen === t ? "ring-2 ring-foreground" : "ring-1 ring-border")}
-              style={{ background: TONE_VAR[t] }}
-            />
-          ))}
-        </div>
-        <button
-          type="button"
-          onClick={() => choose(null)}
-          aria-pressed={chosen === null}
-          className={cn("mt-2 flex h-8 w-full items-center rounded-[14px] px-2 text-left text-[13px] transition-colors hover:bg-rowhover", chosen === null ? "font-semibold text-foreground" : "text-muted-foreground")}
-        >
-          Automatique
-        </button>
-      </PopoverContent>
-    </Popover>
   );
 }
 
@@ -1421,7 +1109,7 @@ function SignatureCard() {
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => setDraft({ ...scribble(Math.floor(Math.random() * 1e9)), on })}
             className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover">
-            <Sparkles className="h-3.5 w-3.5 text-primary" /> Gribouiller pour moi
+            <PenLine className="h-3.5 w-3.5 text-primary" /> Gribouiller pour moi
           </button>
           <button type="button" onClick={() => setDraft(null)} disabled={!shown}
             className="rounded-full px-3 py-1.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover disabled:opacity-40">
@@ -1541,7 +1229,7 @@ export function Parametres() {
       if (!r.ok) toast(`Échec de l'appel${r.detail ? ` : ${r.detail}` : ""}`);
       else if (r.total === 0) toast("Aucun appareil abonné : active d'abord ci-dessus");
       else if (r.sent === 0) toast(`Envoi refusé${r.detail ? ` : ${r.detail}` : ""}`);
-      else toast(`Notification test envoyée (${r.sent}) 🎉`);
+      else toast(`Notification test envoyée (${r.sent}) ✓`);
     } finally {
       setTesting(false);
     }
@@ -1595,9 +1283,7 @@ export function Parametres() {
         return (
           <>
             <ThemeCard />
-            <AccentCard />
             <PagesCard />
-            <FolderTonesCard />
           </>
         );
       case "signature":
@@ -1689,12 +1375,12 @@ export function Parametres() {
               </div>
             ) : state === "needs-install" ? (
               <p className="text-[13px] leading-relaxed text-muted-foreground">
-                📲 Sur iPhone : ouvre l'app depuis son <span className="font-medium text-foreground">icône sur l'écran d'accueil</span> pour
+                Sur iPhone : ouvre l'app depuis son <span className="font-medium text-foreground">icône sur l'écran d'accueil</span> pour
                 pouvoir activer les notifications (Partager → Ajouter à l'écran d'accueil si ce n'est pas fait).
               </p>
             ) : state === "denied" ? (
               <p className="text-[13px] leading-relaxed text-muted-foreground">
-                🔕 Notifications bloquées pour cette app. Autorise-les dans les réglages de l'appareil (Réglages → Notifications → TTP Suite).
+                Notifications bloquées pour cette app. Autorise-les dans les réglages de l'appareil (Réglages → Notifications → TTP Suite).
               </p>
             ) : state === "unsupported" ? (
               <p className="text-[13px] leading-relaxed text-muted-foreground">Ce navigateur ne prend pas en charge les notifications push.</p>
@@ -1842,7 +1528,7 @@ export function Parametres() {
   return (
     <div className="@container/reglages">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <h1 className="page-title text-[28px] font-semibold leading-tight tracking-[-0.025em] text-foreground">Paramètres</h1>
+        <h1 className="page-title text-[34px] font-normal leading-[1.05] tracking-title text-foreground md:text-title">Paramètres</h1>
         <div className="relative w-full @2xl/reglages:w-72">
           <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <input
@@ -1898,7 +1584,7 @@ export function Parametres() {
       )}
 
       {/* Un onglet « dossier » par groupe (comme Agents) : ses entrées les unes sous les autres. */}
-      <FolderTabs label="Rubriques des réglages" orderKey="parametres" items={TABS} value={tab} onValueChange={setTab} maxTabWidth={208}>
+      <FolderTabs label="Rubriques des réglages" items={TABS} value={tab} onValueChange={setTab}>
         <div className="@container mx-auto flex w-full max-w-3xl flex-col gap-10 py-1">
           {entriesOfTab(entries, tab).map((entry) => (
             <section key={entry.id} id={entryAnchor(entry.id)} aria-label={entry.label} className="scroll-mt-6">

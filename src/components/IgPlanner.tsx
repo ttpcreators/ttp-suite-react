@@ -10,7 +10,6 @@ import { toast } from "@/components/ui/toast";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { ConfirmDialog } from "@/components/ui/action-menu";
 import { HelpTip } from "@/components/ui/help-tip";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { useLiveKey, usePageActive } from "@/lib/useLive";
 import { myDisplayName } from "@/lib/team";
 import { fmtCompact } from "@/lib/timeSeries";
@@ -18,6 +17,8 @@ import {
   KIND_HELP, KIND_LABEL, LIMITS, STATUS_LABEL, cleanHandle, collabCaption, countHashtags, countMentions, cropBox, fromLocalInput, nextSlot, planProblems,
   signatureCaption, targetRatio, toLocalInput, type PlanKind, type PlanMedia, type PlanStatus, type Planned,
 } from "@/lib/igPlanner";
+import { LoadingRows } from "@/components/ui/loading";
+import { EmptyState } from "@/components/ui/empty-state";
 
 /**
  * PLANNING → POSTS INSTAGRAM : programmer les posts, carrousels, reels et stories du
@@ -245,7 +246,7 @@ export function IgPlanner({ focusId, onFocused }: { focusId?: string | null; onF
     toast(r.status === "publie" ? "Retiré de la liste (le post reste sur Instagram)" : "Supprimé");
   };
 
-  if (rows === null) return <AnimatedBadge status="loading" size="sm">Chargement des posts…</AnimatedBadge>;
+  if (rows === null) return <LoadingRows label="Chargement des posts" />;
   if (missing) {
     return (
       <div className="rounded-2xl border border-dashed border-primary/30 bg-primary/[0.04] px-6 py-10 text-center text-sm text-muted-foreground">
@@ -363,14 +364,12 @@ function Section({ title, hint, tone, children }: { title: string; hint?: string
 
 function Empty({ onNew }: { onNew: () => void }) {
   return (
-    <div className="rounded-2xl border border-dashed border-border px-5 py-8 text-center">
-      <CalendarClock className="mx-auto h-7 w-7 text-faint" />
-      <p className="mt-2 text-[13px] font-medium text-foreground">Rien de programmé pour l'instant</p>
-      <p className="mx-auto mt-1 max-w-sm text-[12px] text-muted-foreground">Un créateur vient de signer, une collab a cartonné ? Prépare le post maintenant et choisis l'heure : l'app le publie toute seule.</p>
-      <button type="button" onClick={onNew} className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover">
-        <Plus className="h-3.5 w-3.5 text-primary" /> Préparer un post
-      </button>
-    </div>
+    <EmptyState
+      icon={CalendarClock}
+      title="Rien de programmé pour l'instant"
+      text="Prépare un post et choisis l'heure : l'app le publie toute seule."
+      action={{ label: "Préparer un post", onClick: onNew }}
+    />
   );
 }
 

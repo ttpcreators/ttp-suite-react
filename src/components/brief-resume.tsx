@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AtSign, Ban, CalendarClock, Check, Sparkles } from "@/components/icons";
+import { AtSign, Ban, CalendarClock, Check, PenLine } from "@/components/icons";
 import { toast } from "@/components/ui/toast";
 import { supabase } from "@/lib/supabase";
 import { briefResumePrompt, hasResume, parseResume, RESUME_BLOCKS, type BriefResume, type ResumeKey } from "@/lib/briefResume";
@@ -107,12 +107,12 @@ export function ResumeClaudeButton({ has, waiting, onClick, onCancel }: { has: b
   if (waiting)
     return (
       <button type="button" onClick={onCancel} title="Ne plus attendre" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[11px] font-medium text-muted-foreground">
-        <Sparkles className="h-3.5 w-3.5 animate-pulse" /> Claude rédige…
+        <PenLine className="h-3.5 w-3.5" /> Claude rédige…
       </button>
     );
   return (
     <button type="button" onClick={onClick} title="Claude lit le brief et le PDF de la marque, puis écrit le résumé ici" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[11px] font-medium text-primary transition-opacity hover:opacity-80">
-      <Sparkles className="h-3.5 w-3.5" /> {has ? "Refaire avec Claude" : "Résumer avec Claude"}
+      <PenLine className="h-3.5 w-3.5" /> {has ? "Refaire avec Claude" : "Résumer avec Claude"}
     </button>
   );
 }

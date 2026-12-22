@@ -126,16 +126,16 @@ const Pricing = lazy(lazyImport(() => import("@/views/Pricing").then((m) => ({ d
 
 // Pages regroupées en onglets (refonte du menu) : l'onglet suit la sous-page de la sidebar.
 const FacturationPage = () => (
-  <MergedPage label="Sous-pages Facturation" orderKey="facturation" tabs={[{ value: "factures", label: "Factures", View: Facturation }, { value: "devis", label: "Devis", View: Devis }, { value: "relances", label: "Relances", View: Relances }]} />
+  <MergedPage label="Sous-pages Facturation" tabs={[{ value: "factures", label: "Factures", View: Facturation }, { value: "devis", label: "Devis", View: Devis }, { value: "relances", label: "Relances", View: Relances }]} />
 );
 const StatsPage = () => (
-  <MergedPage label="Sous-pages Stats" orderKey="stats" tabs={[{ value: "chiffres", label: "Chiffres", View: Stats }, { value: "objectifs", label: "Objectifs", View: Objectifs }]} />
+  <MergedPage label="Sous-pages Stats" tabs={[{ value: "chiffres", label: "Chiffres", View: Stats }, { value: "objectifs", label: "Objectifs", View: Objectifs }]} />
 );
 const ContactsPage = () => (
-  <MergedPage label="Sous-pages Contacts" orderKey="contacts" tabs={[{ value: "repertoire", label: "Répertoire", View: Contacts }, { value: "whatsapp", label: "À contacter", View: WhatsappView }]} />
+  <MergedPage label="Sous-pages Contacts" tabs={[{ value: "repertoire", label: "Répertoire", View: Contacts }, { value: "whatsapp", label: "À contacter", View: WhatsappView }]} />
 );
 const MessagesPage = () => (
-  <MergedPage variant="pills" label="Messagerie" orderKey="mails" tabs={[{ value: "boite", label: "Mails", View: Mails }, { value: "messages", label: "DM Instagram", View: Messages }]} />
+  <MergedPage variant="pills" label="Messagerie" tabs={[{ value: "boite", label: "Mails", View: Mails }, { value: "messages", label: "DM Instagram", View: Messages }]} />
 );
 
 const VIEWS: Partial<Record<ViewId, ComponentType>> = {
@@ -396,12 +396,12 @@ export default function App() {
     return null;
   });
   const [ctxMenu, setCtxMenu] = useState<{ id: ViewId; x: number; y: number } | null>(null);
-  // Thème mémorisé PAR APPAREIL (Clair, Verre, Noir ou Auto), déjà posé par initAccent().
+  // Thème mémorisé PAR APPAREIL (Clair, Noir ou Auto), déjà posé par initAccent().
   const [theme, setTheme] = useState<ThemeChoice>(() => getThemeChoice());
   const [resolved, setResolved] = useState<ResolvedTheme>(() => resolveTheme(getThemeChoice()));
   const dark = resolved === "noir";
-  // Dernier thème clair choisi (Clair ou Verre) : le bouton soleil y revient depuis Noir.
-  const lastLight = useRef<"studio" | "clair" | "verre">(theme === "verre" || theme === "clair" ? theme : "studio");
+  // Dernier thème clair choisi : le bouton soleil y revient depuis Noir.
+  const lastLight = useRef<"studio">("studio");
   // Mode iPhone : écran « Plus » ou « Rechercher » affiché par-dessus la page courante.
   const [phoneScreen, setPhoneScreen] = useState<null | "more" | "search">(null);
   // Emplacement du « + » de la page dans la barre de titre (iPhone).
@@ -487,7 +487,7 @@ export default function App() {
 
   useEffect(() => {
     setThemeChoice(theme);
-    if (theme === "studio" || theme === "clair" || theme === "verre") lastLight.current = theme;
+    if (theme === "studio") lastLight.current = theme;
     const sync = () => {
       const r = resolveTheme(theme);
       setResolved(r);
@@ -1239,7 +1239,7 @@ export default function App() {
   // Espace CRÉATEUR : vue dédiée quand un créateur se connecte
   if (profile?.role === "creator" && profile.creator_name) {
     return (
-      // Thème partagé (Profil → Thème : Clair, Verre, Noir, Auto), comme côté agence.
+      // Thème partagé (Profil → Thème : Clair, Noir, Auto), comme côté agence.
       <ThemeContext.Provider value={{ dark, toggle: toggleTheme, theme, setTheme }}>
       <Suspense fallback={<BootSkeleton />}>
         <CreatorSpace

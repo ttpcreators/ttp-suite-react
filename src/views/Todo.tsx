@@ -4,7 +4,6 @@ import { supabase } from "@/lib/supabase";
 import { TtpChecklist, TtpClock, TtpMission, TtpPlanning, TtpProgress, TtpRepeat } from "@/components/icons/ttp-icons";
 import { cn, titleCase } from "@/lib/utils";
 import { useSearch, matchQuery } from "@/lib/search";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
@@ -34,7 +33,6 @@ import { writeTodoStatus } from "@/lib/todoStatus";
 import { requestIntent, useIntent } from "@/lib/openIntent";
 import { parseDeepLink } from "@/lib/deepLink";
 import { useLiveKey } from "@/lib/useLive";
-import { useIsPhone } from "@/lib/iosUi";
 import { fmtDay, fmtDayTime, toISODate, todayISO } from "@/lib/dates";
 import { useStickyState } from "@/lib/useStickyState";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
@@ -73,6 +71,7 @@ import { Overlay } from "@/components/mobile/ios-sheet";
 import { haptic } from "@/lib/haptics";
 import { TodoTri } from "@/components/todo-tri";
 import { aTrier, autreTacheDansFiche, dateReport, estClassee, faitParSansMarque, ouvrirTache, relancesSansReponse, vueAAfficher } from "@/lib/todoTri";
+import { LoadingRows, LoadingStat } from "@/components/ui/loading";
 
 type Priority = "haute" | "moyenne" | "basse";
 type Source = "agency" | "creator";
@@ -295,7 +294,6 @@ export function Todo() {
   const roster = useMemo(() => creators.map((c) => c.name), [creators]);
   const live = useLiveKey();
   const isDesktop = useIsDesktop();
-  const isPhone = useIsPhone();
 
   const [formOpen, setFormOpen] = useState(false);
   const [routineAdd, setRoutineAdd] = useState(0); // « + Tâche → Chaque semaine »
@@ -1171,7 +1169,7 @@ export function Todo() {
             <div className="min-w-0 flex-1">
               <div
                 className={cn(
-                  "text-[15px] font-semibold leading-snug text-foreground [overflow-wrap:anywhere] max-md:line-clamp-2 md:truncate",
+                  "text-[15px] font-medium leading-snug text-foreground [overflow-wrap:anywhere] max-md:line-clamp-2 md:truncate",
                   row.done && "text-muted-foreground line-through decoration-faint",
                 )}
                 title={row.text.length > 45 ? row.text : undefined}
@@ -1217,13 +1215,13 @@ export function Todo() {
                     e.stopPropagation();
                     void prendreTache(row);
                   }}
-                  className="relative before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] inline-flex h-7 items-center rounded-full bg-field px-3 text-[12px] font-semibold text-foreground transition-colors hover:bg-rowhover max-sm:h-9"
+                  className="relative before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] inline-flex h-7 items-center rounded-full bg-field px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover max-sm:h-9"
                 >
                   Je m'en charge
                 </button>
               )}
               {subs.length > 0 && (
-                <span className="inline-flex h-6 items-center rounded-full bg-field px-2 text-[12px] font-semibold tabular-nums text-muted-foreground" title="Sous-tâches faites">
+                <span className="inline-flex h-6 items-center rounded-full bg-field px-2 text-[12px] font-medium tabular-nums text-muted-foreground" title="Sous-tâches faites">
                   {subDone} / {subs.length}
                 </span>
               )}
@@ -1288,7 +1286,7 @@ export function Todo() {
         >
           Annuler
         </button>
-        <button type="submit" className="h-10 shrink-0 rounded-full bg-primary px-5 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90">
+        <button type="submit" className="h-10 shrink-0 rounded-full bg-primary px-5 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
           Enregistrer
         </button>
       </div>
@@ -1323,7 +1321,7 @@ export function Todo() {
       return (
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain [&>*]:shrink-0">
           <div className="flex items-start justify-between gap-3">
-            <h2 className="text-[20px] font-semibold leading-tight tracking-[-0.02em] text-foreground">Modifier la tâche</h2>
+            <h2 className="text-[20px] font-medium leading-tight tracking-[-0.02em] text-foreground">Modifier la tâche</h2>
             {closeBtn}
           </div>
           {renderEditForm(row)}
@@ -1339,7 +1337,7 @@ export function Todo() {
             <DoneCircle done={row.done} high={row.priority === "haute"} onToggle={() => toggleDone(row)} size="lg" />
             <h2
               className={cn(
-                "min-w-0 flex-1 pt-px text-[22px] font-semibold leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]",
+                "min-w-0 flex-1 pt-px text-[22px] font-medium leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]",
                 row.done && "text-muted-foreground line-through decoration-faint",
               )}
             >
@@ -1366,7 +1364,7 @@ export function Todo() {
             className="flex w-full flex-col gap-1 rounded-[20px] bg-panel px-3.5 py-3 text-left transition-colors hover:bg-rowhover"
           >
             <span className="flex items-baseline justify-between gap-2">
-              <span className="text-[12px] font-semibold text-muted-foreground">Où j'en suis ?</span>
+              <span className="text-[12px] font-medium text-muted-foreground">Où j'en suis ?</span>
               {last?.date && <span className="text-[11px] tabular-nums text-faint">{last.who === "Créateur" ? "Le créateur, " : ""}le {last.date}</span>}
             </span>
             {last ? (
@@ -1463,7 +1461,7 @@ export function Todo() {
           {/* Sous-tâches */}
           <section className="flex flex-col gap-2">
             <div className="flex items-baseline justify-between gap-2">
-              <h3 className="text-[14px] font-semibold text-foreground">Sous-tâches</h3>
+              <h3 className="text-[14px] font-medium text-foreground">Sous-tâches</h3>
               <span className="text-[12px] tabular-nums text-muted-foreground">{subs.length ? `${subDone} sur ${subs.length}` : "Aucune"}</span>
             </div>
             {subs.length > 0 && (
@@ -1534,7 +1532,7 @@ export function Todo() {
 
           {/* Pièces jointes */}
           <section className="flex flex-col gap-2">
-            <h3 className="text-[14px] font-semibold text-foreground">
+            <h3 className="text-[14px] font-medium text-foreground">
               Pièces jointes{atts.length ? <span className="font-normal text-muted-foreground"> · {atts.length}</span> : null}
             </h3>
             {atts.map((a) => (
@@ -1552,7 +1550,7 @@ export function Todo() {
               type="button"
               onClick={() => attFileRef.current?.click()}
               disabled={attUploading}
-              className="flex items-center justify-center gap-2 rounded-full border-2 border-dashed border-border px-3 py-2 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-50"
+              className="flex items-center justify-center gap-2 rounded-full border-2 border-dashed border-border px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-50"
             >
               <Upload className="h-4 w-4" /> {attUploading ? "Envoi…" : "Ajouter un fichier"}
             </button>
@@ -1560,7 +1558,7 @@ export function Todo() {
 
           {/* Points d'avancement (commentaire de la tâche, visible de l'équipe) */}
           <section className="flex flex-col gap-2">
-            <h3 className="text-[14px] font-semibold text-foreground">Points d'avancement</h3>
+            <h3 className="text-[14px] font-medium text-foreground">Points d'avancement</h3>
             {noteEditId === row.id ? (
               <div className="flex flex-col gap-2">
                 <textarea
@@ -1582,7 +1580,7 @@ export function Todo() {
                         toast("Avancement non enregistré, réessaie");
                       }
                     }}
-                    className="flex h-8 items-center gap-1.5 rounded-full bg-primary px-3 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                    className="flex h-8 items-center gap-1.5 rounded-full bg-primary px-3 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
                   >
                     <Check className="h-3.5 w-3.5" /> Enregistrer
                   </button>
@@ -1655,7 +1653,7 @@ export function Todo() {
                     key={o.n}
                     type="button"
                     onClick={() => void postpone(row, plusDaysISO(postponeBase(row), o.n))}
-                    className="h-8 rounded-full bg-surface px-3 text-[12px] font-semibold text-foreground transition-colors hover:bg-rowhover"
+                    className="h-8 rounded-full bg-surface px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover"
                   >
                     {o.label}
                   </button>
@@ -1689,7 +1687,7 @@ export function Todo() {
           <button
             type="button"
             onClick={() => toggleDone(row)}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
           >
             {row.done ? <RotateCcw className="h-4 w-4" /> : <Check className="h-4 w-4" strokeWidth={2.5} />}
             {row.done ? "Rouvrir" : "Terminer"}
@@ -1705,7 +1703,7 @@ export function Todo() {
                 onClick={() => setPane(paneKind === b.kind ? null : { id: row.id, kind: b.kind })}
                 aria-expanded={paneKind === b.kind}
                 className={cn(
-                  "flex h-10 items-center justify-center gap-1.5 rounded-full bg-field px-3 text-[13px] font-semibold text-foreground transition-colors hover:bg-rowhover",
+                  "flex h-10 items-center justify-center gap-1.5 rounded-full bg-field px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover",
                   paneKind === b.kind && "ring-[1.5px] ring-inset ring-primary",
                 )}
               >
@@ -1725,13 +1723,13 @@ export function Todo() {
       {TODO_STATUS_OPTS.map((col) => {
         const colRows = filteredBase.filter((r) => todoStatus(r) === col.value);
         return (
-          <div key={col.value} className="flex flex-col gap-2 rounded-[24px] bg-surface p-2.5">
+          <div key={col.value} className="flex flex-col gap-2 rounded-[20px] bg-surface p-2.5">
             <div className="flex items-center justify-between px-1.5 pt-1">
               <div className="flex items-center gap-2">
                 <span className={cn("h-2 w-2 rounded-full", col.dot)} />
-                <span className="text-[13px] font-semibold text-foreground">{col.label}</span>
+                <span className="text-[13px] font-medium text-foreground">{col.label}</span>
               </div>
-              <span className="text-[12px] font-semibold tabular-nums text-muted-foreground">{colRows.length}</span>
+              <span className="text-[12px] font-medium tabular-nums text-muted-foreground">{colRows.length}</span>
             </div>
             {colRows.length === 0 ? (
               <div className="px-2 py-8 text-center text-[12px] text-faint">Aucune tâche</div>
@@ -1757,7 +1755,7 @@ export function Todo() {
                   >
                     <div className="flex items-start gap-2">
                       <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", row.priority === "haute" ? "bg-priority" : "bg-faint")} title={`Priorité ${prioLabel(row.priority).toLowerCase()}`} />
-                      <span className={cn("min-w-0 flex-1 text-[13px] font-semibold leading-snug text-foreground [overflow-wrap:anywhere]", row.done && "text-muted-foreground line-through")}>
+                      <span className={cn("min-w-0 flex-1 text-[13px] font-medium leading-snug text-foreground [overflow-wrap:anywhere]", row.done && "text-muted-foreground line-through")}>
                         {row.text}
                       </span>
                     </div>
@@ -1768,7 +1766,7 @@ export function Todo() {
                       </span>
                       <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                         {subs.length > 0 && (
-                          <span className="inline-flex h-6 items-center rounded-full bg-field px-2 text-[11px] font-semibold tabular-nums text-muted-foreground">
+                          <span className="inline-flex h-6 items-center rounded-full bg-field px-2 text-[11px] font-medium tabular-nums text-muted-foreground">
                             {subs.filter((s) => s.done).length} / {subs.length}
                           </span>
                         )}
@@ -1790,21 +1788,17 @@ export function Todo() {
   let content: ReactNode;
   if (rows === null) {
     content = (
-      <div className="rounded-[24px] bg-surface px-4 py-3">
-        <AnimatedBadge status="loading" size="sm">
-          Chargement…
-        </AnimatedBadge>
-      </div>
+      <LoadingRows label="Chargement des tâches" rows={5} />
     );
   } else if (error && rows.length === 0) {
     content = (
-      <div className="rounded-[24px] bg-surface px-4 py-3">
+      <div className="rounded-[20px] bg-surface px-4 py-3">
         <p className="text-sm text-muted-foreground">Impossible de charger les tâches.</p>
       </div>
     );
   } else if (rows.length === 0) {
     content = (
-      <div className="rounded-[24px] bg-surface px-4 py-3">
+      <div className="rounded-[20px] bg-surface px-4 py-3">
         <p className="text-sm text-muted-foreground">Aucune tâche pour l'instant. Ajoute-en une avec « + Tâche » ou la barre d'ajout rapide.</p>
       </div>
     );
@@ -1842,9 +1836,9 @@ export function Todo() {
   } else if (vueAffichee === "colonnes") {
     content = renderColumns();
   } else if (query.trim() && filtered.length === 0) {
-    content = <div className="rounded-[24px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">Aucun résultat pour « {query} »</div>;
+    content = <div className="rounded-[20px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">Aucun résultat pour « {query} »</div>;
   } else if (noFilterMatch) {
-    content = <div className="rounded-[24px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">Aucune tâche pour ces filtres.</div>;
+    content = <div className="rounded-[20px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">Aucune tâche pour ces filtres.</div>;
   } else {
     content = (
       <div className="flex flex-col gap-4">
@@ -1852,10 +1846,10 @@ export function Todo() {
           <section key={g.key}>
             <div className="flex items-center gap-2 px-1 pb-2">
               <span aria-hidden className={cn("h-2 w-2 rounded-full", g.key === "haute" ? "bg-priority" : "bg-faint")} />
-              <h3 className="text-[13px] font-semibold text-foreground">{g.label}</h3>
-              <span className="ml-auto text-[12px] font-semibold tabular-nums text-muted-foreground">{g.rows.length}</span>
+              <h3 className="text-[13px] font-medium text-foreground">{g.label}</h3>
+              <span className="ml-auto text-[12px] font-medium tabular-nums text-muted-foreground">{g.rows.length}</span>
             </div>
-            <ul className="flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5">{g.rows.map(renderRow)}</ul>
+            <ul className="flex flex-col gap-0.5 rounded-[20px] bg-surface p-1.5">{g.rows.map(renderRow)}</ul>
           </section>
         ))}
       </div>
@@ -1955,7 +1949,8 @@ export function Todo() {
   return (
     <div>
       <PageHeaderRow>
-        {filterButton}
+        {/* Place du bouton Filtres gardée pendant le chargement : « Liste / Colonnes » ne bouge pas. */}
+        {rows === null ? <span aria-hidden className="h-9 w-[92px] rounded-full bg-field motion-safe:animate-pulse" /> : filterButton}
         <Tabs
           size="sm"
           label="Affichage"
@@ -2008,6 +2003,14 @@ export function Todo() {
         {/* Colonne principale */}
         <div className="min-w-0">
           {/* Grands chiffres fins (style B, 5 déc. 2026) : chacun filtre la liste. */}
+          {/* Pendant le chargement : les mêmes quatre cases, à la même hauteur (rien ne saute). */}
+          {rows === null && (
+            <CardB className="mb-4 p-2 sm:p-3">
+              <div aria-hidden className="grid grid-cols-2 gap-1 sm:grid-cols-4">
+                {KPIS.map((k) => <LoadingStat key={k.id} />)}
+              </div>
+            </CardB>
+          )}
           {rows !== null && rows.length > 0 && (
             <CardB className="mb-4 p-2 sm:p-3">
               <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
@@ -2080,7 +2083,7 @@ export function Todo() {
           {/* Ajout rapide, en haut de la liste (à sa place, ne flotte plus par-dessus les cartes).
               « N » y amène le curseur. Pendant l'envoi le champ passe en lecture seule (pas
               désactivé : il garde le focus pour enchaîner la tâche suivante). */}
-          {rows !== null && (
+          {(
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -2124,11 +2127,11 @@ export function Todo() {
                   aria-expanded={mentionList.length > 0}
                   aria-controls="quick-mention-list"
                   aria-autocomplete="list"
-                  readOnly={quickBusy}
+                  readOnly={quickBusy || rows === null}
                   aria-busy={quickBusy || undefined}
                   enterKeyHint="done"
                   aria-label="Nouvelle tâche (ajout rapide)"
-                  placeholder={isPhone ? "Nouvelle tâche, ex. « Relancer demain @Léna »" : "Nouvelle tâche, ex. « Relancer Nutripure demain @Léna @Justine !haute »"}
+                  placeholder="Nouvelle tâche, ex. « Relancer la marque demain »"
                   className={cn("min-w-0 flex-1 bg-transparent text-[14px] text-foreground outline-none placeholder:text-faint", quickBusy && "opacity-60")}
                 />
                 <Kbd className="shrink-0 max-md:hidden">N</Kbd>
@@ -2168,13 +2171,13 @@ export function Todo() {
               className="mb-3 flex h-11 w-full items-center gap-2.5 rounded-full bg-surface px-4 text-left transition-colors hover:bg-rowhover"
             >
               <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", TONE_DOT.wait)} />
-              <span className="text-[14px] font-semibold tabular-nums text-foreground">{triListe.length} à trier</span>
+              <span className="text-[14px] font-medium tabular-nums text-foreground">{triListe.length} à trier</span>
               {triRelances.length > 0 && (
                 <span className="truncate text-[12px] text-muted-foreground max-sm:hidden">
                   · dont {triRelances.length} relance{triRelances.length > 1 ? "s" : ""} sans réponse
                 </span>
               )}
-              <span className="ml-auto flex shrink-0 items-center gap-0.5 text-[13px] font-semibold text-primary">
+              <span className="ml-auto flex shrink-0 items-center gap-0.5 text-[13px] font-medium text-primary">
                 Trier <ChevronRight className="h-4 w-4" />
               </span>
             </button>
@@ -2188,7 +2191,7 @@ export function Todo() {
           <aside
             aria-label="Fiche de la tâche"
             ref={asideRef}
-            className="sticky top-5 flex max-h-[calc(100dvh-2.5rem)] flex-col rounded-[24px] bg-surface p-5"
+            className="sticky top-5 flex max-h-[calc(100dvh-2.5rem)] flex-col rounded-[20px] bg-surface p-5"
           >
             {inspected ? (
               renderInspector(inspected, false)
@@ -2203,7 +2206,7 @@ export function Todo() {
       {sheetRow && (
         <Overlay className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" label={sheetRow.text} onClose={closeSheet}>
           <div
-            className="flex max-h-[88vh] max-h-[88dvh] w-full max-w-md flex-col rounded-[24px] bg-surface p-5 shadow-sm"
+            className="flex max-h-[88vh] max-h-[88dvh] w-full max-w-md flex-col rounded-[20px] bg-surface p-5 shadow-sm"
             onClick={(e) => e.stopPropagation()}
           >
             {renderInspector(sheetRow, true)}

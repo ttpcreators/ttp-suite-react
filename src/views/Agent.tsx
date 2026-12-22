@@ -1,16 +1,16 @@
+import { InstagramGlyph, WhatsAppGlyph } from "@/components/ui/canal-icons";
 import { useStickyState } from "@/lib/useStickyState";
 import { useIntent } from "@/lib/openIntent";
 import { supabase } from "@/lib/supabase";
 import { Picker } from "@/components/ui/form";
 import { cn, titleCase } from "@/lib/utils";
 import {
-  Send, Mail, MessageCircle, BriefcaseBusiness, AtSign, TriangleAlert, Check, X,
+  Send, Mail, BriefcaseBusiness, TriangleAlert, Check, X,
   ChevronDown, Trash2, Plus, AlarmClock, UserRound, Settings2, ListChecks,
   type LucideIcon,
 } from "@/components/icons";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "@/components/ui/toast";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { StatusSelect, type StatusOption } from "@/components/ui/status-select";
 import { useLiveKey } from "@/lib/useLive";
 import { EMPTY, fmtDayAny, fmtDayTime } from "@/lib/dates";
@@ -37,6 +37,7 @@ import { HelpTip } from "@/components/ui/help-tip";
 import { AlfredMark } from "@/components/ui/alfred-mark";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { ChiffresCles } from "@/components/accueil-blocs";
+import { LoadingRows } from "@/components/ui/loading";
 
 /**
  * Section « Agents » (Espace Agence, fondateurs) : les agents de TTP, créés et réglés
@@ -96,9 +97,9 @@ const NEW_AGENT: AgentDraft = { nom: "", emoji: "🤖", role: "", moteur: "claud
 
 const ACTION_META: Record<string, { label: string; icon: LucideIcon }> = {
   brouillon_mail: { label: "Brouillon mail", icon: Mail },
-  whatsapp: { label: "WhatsApp", icon: MessageCircle },
+  whatsapp: { label: "WhatsApp", icon: WhatsAppGlyph },
   linkedin: { label: "LinkedIn", icon: BriefcaseBusiness },
-  instagram: { label: "Instagram", icon: AtSign },
+  instagram: { label: "Instagram", icon: InstagramGlyph },
   alerte: { label: "Alerte", icon: TriangleAlert },
   avancer_collab: { label: "Étape de collab", icon: ListChecks },
 };
@@ -621,9 +622,7 @@ export function AgentView() {
   // ── rendus ──
   if (!loaded) {
     return (
-      <div className="rounded-[20px] border border-border bg-surface px-4 py-3 shadow-card">
-        <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
-      </div>
+      <LoadingRows label="Chargement" />
     );
   }
   if (notExposed) {

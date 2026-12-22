@@ -72,7 +72,8 @@ describe("du contact au paiement", () => {
 describe("phrase du haut", () => {
   const dit = (o: Parameters<typeof phraseDuJour>[0]) => plat(phraseDuJour(o).map((m) => m.texte).join(""));
   it("choses, marques et cible du mois", () => {
-    expect(dit({ choses: 6, marques: 3, retard: 1, mois: { nom: "décembre", signe: 3400, cible: 8000 } })).toBe("Tu as 6 choses à faire, dont 3 marques à relancer. Décembre est à 3 400 € signés sur 8 000 €.");
+    expect(dit({ choses: 6, marques: 3, retard: 1, mois: { nom: "décembre", signe: 3400, cible: 8000 } })).toBe("Tu as 6 choses à faire, dont 3 marques à relancer. Décembre : 3 400 € signés sur 8 000 € visés.");
+    expect(dit({ choses: 1, marques: 0, retard: 0, mois: { nom: "décembre", signe: 12000, cible: 8000 } })).toBe("Tu as 1 chose à faire. Objectif de décembre dépassé : 12 000 € signés pour 8 000 € visés.");
   });
   it("singulier, retard, rien à faire", () => {
     expect(dit({ choses: 1, marques: 1, retard: 0 })).toBe("Tu as 1 marque à relancer.");

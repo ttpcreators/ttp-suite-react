@@ -75,12 +75,14 @@ import { createStepTask } from "@/lib/collabLinksDb";
 import { autoCollabSignee } from "@/lib/collabAutoDb";
 import { lireCollabPrefill } from "@/lib/quotes";
 import { gagneeHorsBilan } from "@/lib/collabAuto";
-import { autoTaskFor, cachetAmount, cachetCurrency, stepTaskTexts } from "@/lib/collabLinks";
+import { autoTaskFor, cachetAmount, cachetCurrency, cachetText, stepTaskTexts } from "@/lib/collabLinks";
 import { dealKind } from "@/lib/dealKind";
 import { DealBadge } from "@/components/ui/deal-badge";
 import { putInvoicePrefill } from "@/lib/invoicePrefill";
 import { useIsPhone, useIsWide } from "@/lib/iosUi";
 import { haptic } from "@/lib/haptics";
+import { LoadingBar, LoadingBoard, LoadingPhrase, LoadingRows, LoadingToolbar } from "@/components/ui/loading";
+import { EmptyState } from "@/components/ui/empty-state";
 
 /** Chargée au premier mail : la page reste légère. */
 const NewMailDialog = lazy(() => import("@/components/mail-tools").then((m) => ({ default: m.NewMailDialog })));
@@ -424,12 +426,12 @@ export function Collabs() {
           brand={row.brand}
           brandDomain={siteOf(row.brand) || brandDomainFrom(brandContacts, row.brand)}
           className={size === "lg" ? "h-14 w-14 rounded-[20px]" : "h-9 w-9 rounded-[11px]"}
-          // Pas de logo trouvé : monogramme encre, comme un logo de marque (« PI », « OA »).
+          // Pas de logo trouvé : monogramme gris clair (plus de carré noir plein) (« PI », « OA »).
           fallback={brandInitials(row.brand)}
           fallbackClassName={cn(
-            "font-semibold tracking-[-0.02em]",
+            "font-medium tracking-[-0.02em]",
             size === "lg" ? "text-[20px]" : "text-[12.5px]",
-            onAccent ? "bg-primary-foreground text-primary" : "bg-foreground text-background",
+            onAccent ? "bg-primary-foreground text-primary" : size === "lg" ? "bg-surface text-foreground ring-1 ring-inset ring-border" : "bg-field text-foreground",
           )}
         />
         {row.creator && (
@@ -438,7 +440,7 @@ export function Collabs() {
             photoUrl={photoOf(row.creator)}
             className={cn(
               "absolute rounded-full ring-2",
-              size === "lg" ? "-bottom-1.5 -right-1.5 h-7 w-7 text-[10px]" : "-bottom-1.5 -right-1.5 h-[18px] w-[18px] text-[8px]",
+              size === "lg" ? "-bottom-1 -right-1 h-6 w-6 text-[10px]" : "-bottom-1.5 -right-1.5 h-[18px] w-[18px] text-[8px]",
               onAccent ? "ring-primary" : "ring-surface",
             )}
           />
@@ -1054,7 +1056,7 @@ export function Collabs() {
                 <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
                   <TtpGains className="h-3 w-3" /> Cachet
                 </div>
-                <div className="mt-1 truncate text-[12px] font-medium text-foreground">{row.cachet || "—"}</div>
+                <div className="mt-1 truncate text-[12px] font-medium text-foreground">{cachetText(row.cachet) || "—"}</div>
               </div>
             </div>
           )}
@@ -1093,7 +1095,7 @@ export function Collabs() {
                 <div className="min-w-0">
                 <h2 className="truncate text-[14px] font-semibold tracking-tight text-foreground">{row.brand}</h2>
                 <p className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
-                  <span className="truncate">{[row.title, row.cachet].filter(Boolean).join(" · ") || "Collab"}</span>
+                  <span className="truncate">{[row.title, cachetText(row.cachet)].filter(Boolean).join(" · ") || "Collab"}</span>
                   <DealBadge kind={dealKind(row.cachet)} />
                 </p>
               </div>
@@ -1379,11 +1381,12 @@ export function Collabs() {
     const action = actionDe(row);
     const facts = [
       { icon: TtpPackage, label: "Livrables", value: row.deliverables },
-      { icon: TtpGains, label: "Cachet", value: row.cachet },
+      { icon: TtpGains, label: "Cachet", value: cachetText(row.cachet) },
       { icon: TtpContacts, label: "Contact marque", value: row.contact },
     ].filter((f) => f.value);
     return (
-      <div className="flex min-w-0 flex-col gap-5 rounded-[24px] bg-surface p-5 md:p-6">
+      // Chaque bloc est une carte blanche posée sur le fond (plus de carte grise dans une carte blanche).
+      <div className="flex min-w-0 flex-col gap-4">
         {/* En-tête : marque × créateur, actions */}
         <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
           {brandMark(row, "lg")}
@@ -1401,7 +1404,7 @@ export function Collabs() {
             </h2>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] text-muted-foreground">
               <DealBadge kind={dealKind(row.cachet)} />
-              <span>{[row.title, row.deliverables, row.cachet].filter(Boolean).join(" · ") || "Collab"}</span>
+              <span>{[row.title, row.deliverables, cachetText(row.cachet)].filter(Boolean).join(" · ") || "Collab"}</span>
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1426,17 +1429,17 @@ export function Collabs() {
         <EtapesCollab step={row.step} ouvert={expanded.has(row.id)} onToggle={() => toggleExpand(row.id)}>{stepsListFor(row)}</EtapesCollab>
 
         {(facts.length > 0 || row.note || row.step >= 4) && (
-          <div className="flex flex-col gap-1.5 rounded-[24px] bg-panel p-4">
-            <h3 className="mb-1.5 text-[17px] font-semibold text-foreground">La collab</h3>
+          <div className="flex flex-col gap-1.5 rounded-[20px] bg-surface p-4">
+            <h3 className="mb-1.5 text-[17px] font-medium text-foreground">La collab</h3>
             {facts.map((f) => (
-              <div key={f.label} className="flex items-center gap-2.5 rounded-[16px] bg-surface px-3 py-2">
+              <div key={f.label} className="flex items-center gap-2.5 rounded-[14px] bg-panel px-3 py-2">
                 <f.icon className="h-4 w-4 shrink-0 text-muted-foreground" />
                 <span className="text-[13px] text-muted-foreground">{f.label}</span>
                 <span className="ml-auto truncate text-[13px] font-medium text-foreground">{f.value}</span>
               </div>
             ))}
             {row.note && (
-              <div className="flex items-start gap-2 rounded-[16px] bg-surface px-3 py-2 text-[13px] text-foreground/80">
+              <div className="flex items-start gap-2 rounded-[14px] bg-panel px-3 py-2 text-[13px] text-foreground/80">
                 <TtpNote className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                 <span className="whitespace-pre-line">{row.note}</span>
               </div>
@@ -1480,9 +1483,7 @@ export function Collabs() {
   let content: ReactElement;
   if (rows === null) {
     content = (
-      <div className="rounded-[24px] bg-card px-4 py-3">
-        <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
-      </div>
+      layout === "board" ? <LoadingBoard label="Chargement des collabs" /> : <LoadingRows label="Chargement des collabs" />
     );
   } else if (missing) {
     content = (
@@ -1493,7 +1494,7 @@ export function Collabs() {
   } else if (error && rows.length === 0) {
     content = <div className="rounded-[24px] bg-card px-4 py-3 text-sm text-muted-foreground">Erreur de chargement.</div>;
   } else if (rows.length === 0) {
-    content = <div className="rounded-[24px] bg-card px-4 py-8 text-center text-sm text-muted-foreground">Aucune collab</div>;
+    content = <EmptyState icon={TtpPackage} title="Aucune collab pour l'instant" text="Une collab naît à la signature avec une marque, puis avance du brief à la facture." action={{ label: "Nouvelle collab", onClick: () => setFormOpen(true) }} />;
   } else if (filtered.length === 0) {
     content = <div className="rounded-[24px] bg-card px-4 py-8 text-center text-sm text-muted-foreground">{query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune collab pour ces filtres."}</div>;
   } else {
@@ -1541,7 +1542,7 @@ export function Collabs() {
         <PageHeaderRow>
           <div className="flex min-w-0 items-center gap-3">
             <span className="text-[13px] text-muted-foreground">
-              {rows === null ? "Chargement…" : `${actives} collab${actives > 1 ? "s" : ""} active${actives > 1 ? "s" : ""} · ${mois}`}
+              {rows === null ? <LoadingBar className="inline-block h-3 w-36 align-middle" /> : `${actives} collab${actives > 1 ? "s" : ""} active${actives > 1 ? "s" : ""} · ${mois}`}
             </span>
             {navSlot ? (
               <AddButton label="Collab" onClick={() => setFormOpen(true)} />
@@ -1578,6 +1579,9 @@ export function Collabs() {
       ) : (
       <>
 
+      {/* Pendant le chargement : la phrase et la rangée de filtres à leur place (rien ne saute). */}
+      {(rows === null || (!faits && filtered.length > 0)) && <LoadingPhrase className={cn("mb-5 mt-1", ficheSeule)} />}
+      {rows === null && <LoadingToolbar className={cn("mb-4", ficheSeule)} />}
       {/* La phrase du haut, sur les collabs affichées : combien attendent l'agence. */}
       {faits && filtered.length > 0 && (() => {
         const groupes = rangerCollabs(filtered, actionDe, () => null);

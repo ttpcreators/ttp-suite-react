@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Pencil, LayoutGrid, List, Table2 } from "@/components/icons";
 import { Progress } from "@/components/ui/progress";
 import { useAppState, updateAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { AddButton, InlineForm, TextField, DeleteButton } from "@/components/ui/form";
 import { ConfirmDialog } from "@/components/ui/action-menu";
 import { toast } from "@/components/ui/toast";
@@ -14,6 +13,7 @@ import { supabase } from "@/lib/supabase";
 import { useLiveKey } from "@/lib/useLive";
 import { stepDef } from "@/lib/collabs";
 import { isChecked, mergeChecklists, toSaved, type CollabLite, type ShownChecklist } from "@/lib/checklistCollab";
+import { LoadingRows } from "@/components/ui/loading";
 
 /**
  * Une checklist nommée : `done` mappe { stepId: true } pour les étapes cochées à la main ;
@@ -248,11 +248,7 @@ export function Checklist() {
 
   if (loading) {
     return (
-      <div className="rounded-xl border border-border bg-panel shadow-sm px-4 py-3">
-        <AnimatedBadge status="loading" size="sm">
-          Chargement…
-        </AnimatedBadge>
-      </div>
+      <LoadingRows label="Chargement" />
     );
   }
 

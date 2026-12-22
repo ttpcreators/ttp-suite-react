@@ -179,7 +179,7 @@ export type Morceau = { texte: string; fort?: boolean };
 const euros = (n: number) => formatEuro(n).replace(/\u202f/g, "\u00a0");
 const nb = (n: number, un: string, des = `${un}s`) => `${n} ${n > 1 ? des : un}`;
 
-/** « Tu as 6 choses à faire, dont 3 marques à relancer. Décembre est à 3 400 € signés sur 8 000 €. » */
+/** « Tu as 6 choses à faire, dont 3 marques à relancer. Décembre : 3 400 € signés sur 8 000 € visés. » */
 export function phraseDuJour(o: { choses: number; marques: number; retard: number; mois?: { nom: string; signe: number; cible: number } | null }): Morceau[] {
   const out: Morceau[] = [];
   const marques = Math.min(o.marques, o.choses);
@@ -193,7 +193,9 @@ export function phraseDuJour(o: { choses: number; marques: number; retard: numbe
   }
   if (o.mois && o.mois.cible > 0) {
     const nom = o.mois.nom.charAt(0).toUpperCase() + o.mois.nom.slice(1);
-    out.push({ texte: ` ${nom} est à ` }, { texte: `${euros(o.mois.signe)} signés`, fort: true }, { texte: ` sur ${euros(o.mois.cible)}.` });
+    if (o.mois.signe >= o.mois.cible)
+      out.push({ texte: ` Objectif de ${o.mois.nom} dépassé : ` }, { texte: `${euros(o.mois.signe)} signés`, fort: true }, { texte: ` pour ${euros(o.mois.cible)} visés.` });
+    else out.push({ texte: ` ${nom} : ` }, { texte: `${euros(o.mois.signe)} signés`, fort: true }, { texte: ` sur ${euros(o.mois.cible)} visés.` });
   }
   return out;
 }

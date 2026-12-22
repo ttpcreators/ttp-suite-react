@@ -16,7 +16,6 @@ import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
 import { toastTrashed } from "@/lib/trashUndo";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { AddButton, InlineForm, TextField, AutoGrowTextField } from "@/components/ui/form";
 import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
 import { useCreators, invalidateCreators } from "@/lib/useCreators";
@@ -25,7 +24,7 @@ import { useLiveKey } from "@/lib/useLive";
 import { getCache, setCache } from "@/lib/viewCache";
 import { useAppStateKey, getAppStateKey, mergeAppStateKey } from "@/lib/appState";
 import GlassStatChart from "@/components/ui/glass-stat-chart";
-import { Mail, Pencil, Trash2, X, Send, Sparkles, ArrowUpRight, Plus, Camera, Hash, Globe, Search, Check, ChevronDown, Copy } from "@/components/icons";
+import { Mail, Pencil, Trash2, X, Send, PenLine, ArrowUpRight, Plus, Camera, Hash, Globe, Search, Check, ChevronDown, Copy } from "@/components/icons";
 import { igWhyText, fmtEr, fmtPerWeek, noteQuota } from "@/lib/instagram";
 import { MetaQuotaBadge } from "@/components/MetaQuotaBadge";
 import { HashtagSearch } from "@/components/HashtagSearch";
@@ -49,6 +48,7 @@ import { fmtDay, todayISO } from "@/lib/dates";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { useNavSub, useSetNavSub } from "@/lib/navSub";
 import { CREATOR_NICHES, SPORTS, guessNiche } from "@/lib/niche";
+import { LoadingRows } from "@/components/ui/loading";
 
 /**
  * VIVIER créateurs (hors roster) : répertoire de créateurs à SOLLICITER pour des
@@ -295,7 +295,7 @@ export function Vivier() {
   return (
     <FolderTabs
       label="Sous-pages Scouting"
-      orderKey="vivier"
+     
       items={[
         { value: "createurs", label: "Créateurs", count: counts.createurs },
         { value: "sportifs", label: "Sportifs", count: counts.sportifs },
@@ -602,7 +602,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
 
   if (missing && rows === null) return <>{header(false)}<div className="rounded-[24px] border border-dashed border-border bg-surface px-6 py-10 text-center text-sm text-muted-foreground">Le scouting des {K.many} n'est pas encore activé : une mise à jour est en attente.</div></>;
   if (error && rows === null) return <>{header(false)}<div className="rounded-[24px] bg-surface px-4 py-6 text-sm text-muted-foreground">Impossible de charger le Scouting.</div></>;
-  if (rows === null) return <>{header(false)}<AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge></>;
+  if (rows === null) return <>{header(false)}<LoadingRows label="Chargement" /></>;
 
   const filtered = sortScouting(
     rows.filter((r) => {
@@ -1214,7 +1214,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
         <Overlay className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4" onClose={() => setMailRow(null)} label={`Écrire à ${mailRow.name}`}>
           <div className="w-full max-w-lg rounded-[24px] bg-surface p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2 text-[15px] font-semibold text-foreground"><Sparkles className="h-4 w-4 text-foreground" /> Écrire à {mailRow.name}</div>
+              <div className="flex items-center gap-2 text-[15px] font-semibold text-foreground"><PenLine className="h-4 w-4 text-foreground" /> Écrire à {mailRow.name}</div>
               <button type="button" onClick={() => setMailRow(null)} aria-label="Fermer" className="shrink-0 text-faint transition-colors hover:text-foreground"><X className="h-5 w-5" /></button>
             </div>
             <div className="mb-2 text-[12px] text-muted-foreground">À : {mailRow.email}</div>

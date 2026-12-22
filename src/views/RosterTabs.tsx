@@ -33,7 +33,7 @@ export function RosterTabs({ onOpen }: { onOpen?: (name: string) => void }) {
   const tab: Tab = isTab(navSub) ? navSub : "liste";
   const visited = useVisitedTabs(tab);
   return (
-    <FolderTabs label="Sections du roster" orderKey="roster" items={TABS} value={tab} onValueChange={setNavSub}>
+    <FolderTabs label="Sections du roster" items={TABS} value={tab} onValueChange={setNavSub}>
       {/* Liste toujours montée : elle tient l'en-tête de la page (compte, « + Créateur »),
           visible sur tous les onglets ; « + Créateur » ramène sur la Liste. */}
       <div hidden={tab !== "liste"}>

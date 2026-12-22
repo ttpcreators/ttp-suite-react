@@ -14,6 +14,7 @@ import { collabIdReady, getCollabLink, loadCollabsLite, loadLinkData, openCollab
 import { requestIntent } from "@/lib/openIntent";
 import { lienDuFil, nomBoite, type CollabMail } from "@/lib/collabMails";
 import { loadCollabMails } from "@/lib/collabMailsDb";
+import { LoadingRows } from "@/components/ui/loading";
 
 /*
  * « La collab au centre » côté interface :
@@ -224,7 +225,7 @@ export function CollabLinkedPanel({ collab, onCreateInvoice, onPrepareRecap }: {
     window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "briefs" }));
   };
   return (
-    <div className="rounded-[24px] bg-panel p-4">
+    <div className="rounded-[20px] bg-surface p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h3 className="flex items-center gap-1.5 text-[17px] font-semibold text-foreground">
           Liés à la collab
@@ -272,20 +273,24 @@ export function CollabLinkedPanel({ collab, onCreateInvoice, onPrepareRecap }: {
         </div>
       </div>
       {!groups ? (
-        <p className="text-[13px] text-muted-foreground">Chargement…</p>
+        <LoadingRows bare rows={3} label="Chargement des éléments liés" />
       ) : (
         <div className="flex flex-col gap-3">
           {SECTIONS.filter((s) => money || s.table !== "invoices").map(({ table, label }) => {
             const g = groups[table];
             const total = g.linked.length + g.suggested.length;
+            // Rubrique vide : rien d'affiché (plus de liste de « Aucun ») ; les tâches gardent leur réglage.
+            if (total === 0 && table !== "todos") return null;
             return (
               <div key={table}>
-                <div className="mb-1 flex items-baseline justify-between text-[12px] font-medium text-muted-foreground">
-                  <span>{label}</span>
-                  {total > 0 && <span className="tabular-nums">{g.linked.length}</span>}
-                </div>
+                {total > 0 && (
+                  <div className="mb-1 flex items-baseline justify-between text-[12px] font-medium text-muted-foreground">
+                    <span>{label}</span>
+                    <span className="tabular-nums">{g.linked.length}</span>
+                  </div>
+                )}
                 {table === "todos" && (
-                  <label className="mb-1.5 flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-[16px] bg-surface px-3 py-1.5 text-[13px] text-foreground">
+                  <label className="mb-1.5 flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-[14px] bg-panel px-3 py-1.5 text-[13px] text-foreground">
                     <span className="flex items-center gap-1.5">
                       Tâche à chaque étape
                       <HelpTip title="Tâche à chaque étape">
@@ -296,12 +301,10 @@ export function CollabLinkedPanel({ collab, onCreateInvoice, onPrepareRecap }: {
                     <input type="checkbox" role="switch" checked={autoTasks} onChange={(e) => void setAutoTasks(e.target.checked)} className="h-5 w-5 accent-[var(--primary)]" />
                   </label>
                 )}
-                {total === 0 ? (
-                  <p className="text-[13px] text-faint">Aucun</p>
-                ) : (
+                {total === 0 ? null : (
                   <ul className="flex flex-col gap-1">
                     {[...g.linked.map((i) => ({ ...i, sug: false })), ...g.suggested.map((i) => ({ ...i, sug: true }))].map((i) => (
-                      <li key={`${i.table}:${i.id}`} className="flex min-h-11 items-center gap-2 rounded-[16px] bg-surface px-3 py-1.5">
+                      <li key={`${i.table}:${i.id}`} className="flex min-h-11 items-center gap-2 rounded-[14px] bg-panel px-3 py-1.5">
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-[13px] font-medium text-foreground" title={i.title}>{i.title}</div>
                           <div className="truncate text-[12px] text-muted-foreground">{i.meta}</div>
@@ -325,6 +328,9 @@ export function CollabLinkedPanel({ collab, onCreateInvoice, onPrepareRecap }: {
               </div>
             );
           })}
+          {mails.length === 0 && SECTIONS.every(({ table }) => groups[table].linked.length + groups[table].suggested.length === 0) && (
+            <p className="text-[13px] text-muted-foreground">Rien de lié pour l'instant.</p>
+          )}
           {mails.length > 0 && (
             <div>
               <div className="mb-1 flex items-baseline justify-between text-[12px] font-medium text-muted-foreground">
@@ -351,9 +357,9 @@ export function CollabLinkedPanel({ collab, onCreateInvoice, onPrepareRecap }: {
                   return (
                     <li key={m.id}>
                       {lien ? (
-                        <a href={lien} className="flex min-h-11 items-center gap-2 rounded-[16px] bg-surface px-3 py-1.5 transition-colors hover:bg-rowhover">{contenu}</a>
+                        <a href={lien} className="flex min-h-11 items-center gap-2 rounded-[14px] bg-panel px-3 py-1.5 transition-colors hover:bg-rowhover">{contenu}</a>
                       ) : (
-                        <div className="flex min-h-11 items-center gap-2 rounded-[16px] bg-surface px-3 py-1.5">{contenu}</div>
+                        <div className="flex min-h-11 items-center gap-2 rounded-[14px] bg-panel px-3 py-1.5">{contenu}</div>
                       )}
                     </li>
                   );

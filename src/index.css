@@ -4,12 +4,10 @@
 @custom-variant dark (&:is(.dark *));
 /* `minuit:` : ancien nom du sombre, gardé comme alias de `dark:`. */
 @custom-variant minuit (&:is(.dark *));
-/* `verre:` = uniquement le thème Verre. */
-@custom-variant verre (&:is([data-theme="verre"] *));
 
 /* ═══════════════════════════════════════════════════════════════════════════
    JETONS TTP Suite 2.0 : SEUL endroit où vivent les couleurs, tailles, rayons et
-   durées. Trois thèmes via data-theme sur <html> : clair, verre, noir (« auto »
+   durées. Deux thèmes via data-theme sur <html> : clair (« studio »), noir (« auto »
    choisit clair ou noir selon l'appareil, voir lib/accent.ts).
    Accent : UNE variable, --accent (+ --on-accent pour le texte posé dessus).
    --primary, --ring… la relisent. Le sélecteur de Paramètres la remplace en ligne.
@@ -20,11 +18,6 @@
 :root {
   --accent-a: var(--accent);
   --accent-b: var(--accent);
-}
-/* Accent en dégradé : chaque aplat primaire (boutons pleins, pastilles) devient
-   un dégradé ; les teintes légères (bg-primary/10…) restent unies. */
-.accent-grad .bg-primary {
-  background-image: linear-gradient(135deg, var(--accent-a), var(--accent-b));
 }
 
 /* Anneau de focus CLAVIER discret et neutre, à la place du contour bleu du
@@ -138,8 +131,8 @@
   --st-progress: #0a5fc2;
   --st-info-bg: var(--field); /* brief, idée, agent */
   --st-info: #0b6f7a;
-  --st-wait-bg: #fee4e2; /* à relancer, en attente */
-  --st-wait: #d92d20; /* Marc, 22/12 : « remplace le orange par du rouge » */
+  --st-wait-bg: var(--field); /* à relancer, en attente */
+  --st-wait: #6b6b70; /* Marc, 22/12 : gris, le rouge reste au seul retard */
   --st-late-bg: #fee4e2; /* retard (argent, échéance) : rouge */
   --st-late: #d92d20;
   --st-closed-bg: var(--field); /* clôturé, écarté */
@@ -160,36 +153,6 @@
   --indigo: #1d1d1f;
   --amber: var(--st-wait);
   --cyan: var(--st-progress);
-}
-
-/* ── Verre : façon Liquid Glass ───────────────────────────────────────────── */
-[data-theme="verre"] {
-  color-scheme: light;
-  --background: #edf0f7;
-  --foreground: #1d1d1f;
-  --card-foreground: #1d1d1f;
-  --popover-foreground: #1d1d1f;
-  --secondary-foreground: #1d1d1f;
-  --muted-foreground: #4f4f55;
-  --faint: #4f4f55;
-  /* Matière : panneau de verre (flou posé par .shell-panel et les fenêtres, plus bas). */
-  --glass: rgba(255, 255, 255, 0.55);
-  --glass-border: rgba(255, 255, 255, 0.75);
-  --glass-blur: blur(30px) saturate(180%);
-  --glass-shadow: 0 10px 40px rgba(30, 40, 80, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  /* Cartes dans un panneau : blanc voilé, sans second flou. */
-  --card: rgba(255, 255, 255, 0.6);
-  --surface: rgba(255, 255, 255, 0.6);
-  --popover: rgba(255, 255, 255, 0.86);
-  --panel: rgba(118, 118, 128, 0.08);
-  --secondary: rgba(118, 118, 128, 0.08);
-  --muted: rgba(118, 118, 128, 0.08);
-  --border: rgba(60, 60, 67, 0.12);
-  --input: rgba(60, 60, 67, 0.12);
-  --field: rgba(118, 118, 128, 0.12);
-  --rowhover: rgba(255, 255, 255, 0.55);
-  --segment: rgba(255, 255, 255, 0.92);
-  --nav: rgba(255, 255, 255, 0.42);
 }
 
 /* ── Noir : le soir, écrans OLED ──────────────────────────────────────────── */
@@ -236,8 +199,8 @@
   --st-progress: #4d94ff;
   --st-info-bg: var(--field);
   --st-info: #64d2ff;
-  --st-wait-bg: rgba(255, 75, 75, 0.15);
-  --st-wait: #ff4b4b;
+  --st-wait-bg: var(--field);
+  --st-wait: #a1a1aa;
   --st-late-bg: rgba(255, 75, 75, 0.15);
   --st-late: #ff4b4b;
   --st-closed-bg: var(--field);
@@ -355,79 +318,6 @@
   --color-onsignal: var(--onsignal);
 }
 
-/* ── Matière Verre ────────────────────────────────────────────────────────── */
-/* Fond : quatre halos de couleur douce, fixés à la fenêtre. */
-[data-theme="verre"] body {
-  background:
-    radial-gradient(60% 55% at 0% 0%, #b9d3ff 0%, transparent 70%),
-    radial-gradient(55% 50% at 100% 0%, #bfebd3 0%, transparent 70%),
-    radial-gradient(60% 55% at 70% 100%, #ffd9bf 0%, transparent 70%),
-    radial-gradient(55% 50% at 0% 100%, #d7e4ff 0%, transparent 70%),
-    #edf0f7;
-  background-attachment: fixed;
-}
-/* Le cadre de l'app laisse voir les halos. */
-[data-theme="verre"] .app-frame {
-  background: transparent;
-}
-/* Panneaux de verre : zone de contenu, fenêtres et menus flottants. */
-[data-theme="verre"] :is(.glass, [role="dialog"] > :is(.bg-surface, .bg-card), :is(.bg-surface, .bg-card):is(.shadow-lg, .shadow-xl, .shadow-2xl), .bg-popover, .ios-sheet-panel > :not([aria-hidden])) {
-  background: var(--glass);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
-}
-/* Zone de contenu : le verre est posé sur un calque de fond (::before). Un flou posé
-   directement sur le panneau piégerait les fenêtres (position: fixed) à l'intérieur. */
-[data-theme="verre"] .shell-panel {
-  position: relative;
-  isolation: isolate;
-  background: transparent;
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
-}
-[data-theme="verre"] .shell-panel::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: var(--glass);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  pointer-events: none;
-}
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  [data-theme="verre"] .shell-panel::before {
-    background: rgba(255, 255, 255, 0.92);
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  [data-theme="verre"] .shell-panel::before {
-    background: rgba(255, 255, 255, 0.92);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-/* Fenêtres et menus : un voile plus opaque, le texte reste net sur le contenu. */
-[data-theme="verre"] :is([role="dialog"] > :is(.bg-surface, .bg-card), :is(.bg-surface, .bg-card):is(.shadow-lg, .shadow-xl, .shadow-2xl), .bg-popover, .ios-sheet-panel > :not([aria-hidden])) {
-  background: rgba(255, 255, 255, 0.86);
-}
-/* Repli sans flou (navigateur qui ne sait pas faire) ou transparence réduite demandée. */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  [data-theme="verre"] :is(.glass, [role="dialog"] > :is(.bg-surface, .bg-card), :is(.bg-surface, .bg-card):is(.shadow-lg, .shadow-xl, .shadow-2xl), .bg-popover, .ios-sheet-panel > :not([aria-hidden])) {
-    background: rgba(255, 255, 255, 0.92);
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  [data-theme="verre"] :is(.glass, [role="dialog"] > :is(.bg-surface, .bg-card), :is(.bg-surface, .bg-card):is(.shadow-lg, .shadow-xl, .shadow-2xl), .bg-popover, .ios-sheet-panel > :not([aria-hidden])) {
-    background: rgba(255, 255, 255, 0.92);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-
 /* Moins d'animations demandées : tout devient instantané. */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -477,7 +367,7 @@ body {
 }
 
 /* La zone de contenu prend le fond de page : les cartes (--surface) s'y posent
-   directement. En Verre, elle devient un panneau de verre (règle plus haut). */
+   directement. */
 .shell-panel {
   background: var(--background);
 }
@@ -493,8 +383,8 @@ body {
 }
 /* Anciennes cartes très arrondies (20 à 26 px) des pages pas encore refaites : arrondi 20 (22/12) et
    trait fin dessiné par l'ombre (pas de bordure : rien ne bouge d'un pixel). Thèmes clairs
-   seulement ; Verre et Noir gardent leur matière. */
-html:not([data-theme="verre"]):not([data-theme="noir"]):not(.dark)
+   seulement ; Noir garde sa matière. */
+html:not([data-theme="noir"]):not(.dark)
   .shell-panel
   :is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-\[26px\], .rounded-3xl):is(.bg-surface, .bg-card):not(.border) {
   border-radius: 20px;
@@ -879,21 +769,6 @@ html:not([data-theme="verre"]):not([data-theme="noir"]):not(.dark)
    cartes blanches bordées, accent bleu, menu blanc collé à gauche. Les anciennes règles
    Studio (panneau blanc arrondi, capsules, chiffres fins, rouge fluo) sont retirées.
    ═══════════════════════════════════════════════════════════════════════════ */
-
-/* ── Classeur à onglets (Collabs, Contrats…) : intercalaires gris clair au lieu du noir ── */
-[data-theme="studio"] .bg-\[\#292929\] {
-  background: #ececef !important;
-  color: var(--foreground) !important;
-}
-[data-theme="studio"] .bg-\[\#292929\] :is([class~="text-white/70"], [class~="text-white/60"], [class~="text-white/50"]) {
-  color: rgba(17, 17, 19, 0.5) !important;
-}
-[data-theme="studio"] .bg-\[\#292929\] [aria-selected="true"] {
-  color: var(--foreground) !important;
-}
-[data-theme="studio"] .bg-\[\#292929\] :is([class*="text-white"]):hover {
-  color: var(--foreground) !important;
-}
 
 /* Téléphone et tablette : un mail ouvert occupe tout l'écran (façon app Mail),
    le titre de la page et ses onglets s'effacent le temps de la lecture. */

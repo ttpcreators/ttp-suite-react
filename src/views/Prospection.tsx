@@ -2,7 +2,6 @@ import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/fetchAllRows";
 import { cn } from "@/lib/utils";
 import { useSearch, matchQuery } from "@/lib/search";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
@@ -61,6 +60,8 @@ import {
   CHAMPS_RELAIS, CHAMPS_VIDES, PORTEURS, champsManquants, issueDe, lignesRelais, noteRelais, porteurDe, porteurDeNom, porteurLabel,
   relaisDe, resultatDeStage, type ChampsRelais, type Porteur, type Relais,
 } from "../../supabase/functions/_shared/dealsEquipe.ts";
+import { LoadingRows } from "@/components/ui/loading";
+import { EmptyState } from "@/components/ui/empty-state";
 
 type Row = {
   id: string;
@@ -544,11 +545,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
         {convertForm}
         {relaisForm}
         {perteForm}
-        <div className="flex items-center gap-2">
-          <AnimatedBadge status="loading" size="sm">
-            Chargement…
-          </AnimatedBadge>
-        </div>
+        <LoadingRows label="Chargement" />
       </div>
     );
   }
@@ -561,14 +558,11 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
         {convertForm}
         {relaisForm}
         {perteForm}
-        <div className="rounded-[24px] bg-surface px-4 py-10 text-center">
-          <p className="text-sm font-medium text-foreground">{showError ? "Chargement impossible" : "Pipeline vide"}</p>
-          <p className="text-xs text-muted-foreground mt-1.5">
-            {showError
-              ? "Les marques n'ont pas pu être chargées. Réessaie dans un instant."
-              : "Ajoute ta première marque à prospecter avec « + Prospect »."}
-          </p>
-        </div>
+        {showError ? (
+          <EmptyState title="Chargement impossible" text="Les marques n'ont pas pu être chargées. Réessaie dans un instant." />
+        ) : (
+          <EmptyState icon={Handshake} title="Aucune marque en cours" text="Ajoute une marque à démarcher : elle avance ici d'étape en étape." action={{ label: embedded ? "Nouvelle négociation" : "Nouveau prospect", onClick: () => { resetForm(); setFormOpen(true); } }} />
+        )}
       </div>
     );
   }
