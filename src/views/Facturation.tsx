@@ -212,8 +212,8 @@ const STATUS_OPTIONS: { value: InvoiceStatus; label: string }[] = [
   { value: "annulee", label: "Annulée" },
 ];
 // Pastille de couleur de chaque statut dans les filtres (demande de Marc, 20 décembre 2026).
-const STATUS_DOT: Record<InvoiceStatus, string> = { brouillon: "bg-primary", attente: "bg-wait", payee: "bg-ok", retard: "bg-late", annulee: "bg-faint" };
-const QUOTE_DOT: Record<"brouillon" | "envoye" | "accepte" | "refuse" | "expire", string> = { brouillon: "bg-primary", envoye: "bg-wait", accepte: "bg-ok", refuse: "bg-danger", expire: "bg-faint" };
+const STATUS_DOT: Record<InvoiceStatus, string> = { brouillon: "bg-faint/40", attente: "bg-wait", payee: "bg-ok", retard: "bg-late", annulee: "bg-faint/40" };
+const QUOTE_DOT: Record<"brouillon" | "envoye" | "accepte" | "refuse" | "expire", string> = { brouillon: "bg-faint/40", envoye: "bg-wait", accepte: "bg-ok", refuse: "bg-danger", expire: "bg-faint" };
 
 const DEFAULT_ISSUER: Issuer = {
   name: "TTP Creators",

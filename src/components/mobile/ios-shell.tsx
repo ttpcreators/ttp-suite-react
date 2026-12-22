@@ -38,7 +38,7 @@ export function IosTabBar({ items, active, onSelect, onReselect }: {
               onClick={() => (on ? onReselect?.(t.id) : onSelect(t.id))}
               className={cn(
                 "relative flex min-h-[50px] min-w-0 flex-col items-center justify-center gap-1 transition-colors duration-[var(--dur-press)]",
-                on ? "text-foreground" : "text-foreground/45",
+                on ? "text-primary" : "text-foreground/45",
               )}
             >
               <span className="relative">

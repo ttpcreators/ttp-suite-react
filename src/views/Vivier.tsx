@@ -24,7 +24,7 @@ import { useLiveKey } from "@/lib/useLive";
 import { getCache, setCache } from "@/lib/viewCache";
 import { useAppStateKey, getAppStateKey, mergeAppStateKey } from "@/lib/appState";
 import GlassStatChart from "@/components/ui/glass-stat-chart";
-import { Mail, Pencil, Trash2, X, Send, Sparkles, ArrowUpRight, Plus, Camera, Hash, Globe, Search, Check, ChevronDown, Copy } from "@/components/icons";
+import { Mail, Pencil, Trash2, X, Send, PenLine, ArrowUpRight, Plus, Camera, Hash, Globe, Search, Check, ChevronDown, Copy } from "@/components/icons";
 import { igWhyText, fmtEr, fmtPerWeek, noteQuota } from "@/lib/instagram";
 import { MetaQuotaBadge } from "@/components/MetaQuotaBadge";
 import { HashtagSearch } from "@/components/HashtagSearch";
@@ -1214,7 +1214,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
         <Overlay className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4" onClose={() => setMailRow(null)} label={`Écrire à ${mailRow.name}`}>
           <div className="w-full max-w-lg rounded-[24px] bg-surface p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2 text-[15px] font-semibold text-foreground"><Sparkles className="h-4 w-4 text-foreground" /> Écrire à {mailRow.name}</div>
+              <div className="flex items-center gap-2 text-[15px] font-semibold text-foreground"><PenLine className="h-4 w-4 text-foreground" /> Écrire à {mailRow.name}</div>
               <button type="button" onClick={() => setMailRow(null)} aria-label="Fermer" className="shrink-0 text-faint transition-colors hover:text-foreground"><X className="h-5 w-5" /></button>
             </div>
             <div className="mb-2 text-[12px] text-muted-foreground">À : {mailRow.email}</div>

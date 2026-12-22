@@ -54,7 +54,7 @@ function PushRow() {
       if (!r.ok) toast(`Échec de l'appel${r.detail ? ` : ${r.detail}` : ", réessaie"}`);
       else if (r.total === 0) toast("Aucun appareil abonné, active d'abord sur ce téléphone");
       else if (r.sent === 0) toast(`Envoi refusé${r.detail ? ` : ${r.detail}` : ""}`);
-      else toast(`Notification test envoyée (${r.sent}) 🎉`);
+      else toast(`Notification test envoyée (${r.sent}) ✓`);
     } finally {
       setTesting(false);
     }

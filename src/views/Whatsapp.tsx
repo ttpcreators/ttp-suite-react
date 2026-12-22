@@ -521,7 +521,7 @@ export function WhatsappView() {
           </div>
           {aRelancer.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-[12px] text-faint">
-              Personne à relancer. Tout ton carnet a été touché il y a moins de {relanceDays} jours 🎯
+              Personne à relancer. Tout ton carnet a été touché il y a moins de {relanceDays} jours.
             </div>
           ) : (
             <div className="overflow-hidden rounded-[24px] bg-surface divide-y divide-border">{aRelancer.map((x) => <ContactRow key={x.r.id} x={x} showAgo />)}</div>

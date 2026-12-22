@@ -143,7 +143,7 @@ export const EN_SHARED: Record<string, string> = {
   "Échec, réessaie": "Failed, please try again",
   "Aucun appareil abonné, active d'abord ici": "No device subscribed yet, turn them on here first",
   "Envoi refusé": "Sending refused",
-  "Notification test envoyée 🎉": "Test notification sent 🎉",
+  "Notification test envoyée ✓": "Test notification sent ✓",
   "Activation échouée, réessaie": "Couldn't turn them on, please try again",
   "Envoi…": "Sending…",
   "Envoyer un test": "Send a test",

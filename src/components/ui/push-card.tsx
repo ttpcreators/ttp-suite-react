@@ -38,7 +38,7 @@ export function PushCard({ mails = false }: { mails?: boolean }) {
       if (!r.ok) toast(r.detail ? t("Échec : {detail}", { detail: r.detail }) : t("Échec, réessaie"));
       else if (r.total === 0) toast(t("Aucun appareil abonné, active d'abord ici"));
       else if (r.sent === 0) toast(t("Envoi refusé"));
-      else toast(t("Notification test envoyée 🎉"));
+      else toast(t("Notification test envoyée ✓"));
     } finally {
       setTesting(false);
     }
@@ -101,12 +101,12 @@ export function PushCard({ mails = false }: { mails?: boolean }) {
         )}
         {state === "needs-install" && (
           <p className="mt-4 rounded-lg bg-foreground/[0.06] px-3 py-2.5 text-[12px] leading-relaxed text-amber">
-            📲 {t("Sur iPhone :")} <span className="font-semibold">{t("Partager → Ajouter à l'écran d'accueil")}</span>{t(", puis ouvre l'app depuis son icône et reviens ici pour activer.")}
+            {t("Sur iPhone :")} <span className="font-semibold">{t("Partager → Ajouter à l'écran d'accueil")}</span>{t(", puis ouvre l'app depuis son icône et reviens ici pour activer.")}
           </p>
         )}
         {state === "denied" && (
           <p className="mt-4 rounded-lg bg-foreground/[0.06] px-3 py-2.5 text-[12px] leading-relaxed text-amber">
-            🔕 {t("Notifications bloquées. Autorise-les dans")} <span className="font-semibold">{t("Réglages → Notifications → TTP Suite")}</span>{t(", puis reviens.")}
+            {t("Notifications bloquées. Autorise-les dans")} <span className="font-semibold">{t("Réglages → Notifications → TTP Suite")}</span>{t(", puis reviens.")}
           </p>
         )}
       </WelcomeModal>
