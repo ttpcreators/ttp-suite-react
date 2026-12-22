@@ -11,6 +11,10 @@ import { CREATOR_NICHES } from "@/lib/niche";
 import { VILLES, cleanUser, construireBase, deburr, filtrerBase, type BaseCreateur, type BaseMeta, type BaseProf } from "../../supabase/functions/_shared/baseCreateurs.ts";
 import { useStickyState } from "@/lib/useStickyState";
 import { TtpSpider } from "@/components/icons/ttp-icons";
+import { PillSearch } from "@/components/ui/pill-search";
+import { FilterPanel } from "@/components/ui/filter-panel";
+import { useIosPhone } from "@/components/mobile/ios-sheet";
+import { IosGroup, IosRow, IosSwitch } from "@/components/mobile/ios-shell";
 import { HelpTip } from "@/components/ui/help-tip";
 import { hasardSlug, moisCourant, moisDecale, moisLabel } from "../../supabase/functions/_shared/disposDuMois.ts";
 import { genererDisposDuMois } from "../../supabase/functions/_shared/disposDuMoisDb.ts";
@@ -213,6 +217,7 @@ export function BaseCreateurs() {
     return n;
   };
   const byUser = useMemo(() => Object.fromEntries(creators.map((c) => [c.username, c])), [creators]);
+  const phone = useIosPhone();
   const active = !!(q || niche || ville || tiers.size || erMin || actifs || deals || cacherTtp);
 
   return (
@@ -239,39 +244,78 @@ export function BaseCreateurs() {
       {tab === "base" ? (
         <>
           {/* Filtres */}
-          <div className="flex flex-col gap-2 rounded-[22px] bg-surface p-3 sm:p-4">
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher : nom, @compte, mot de la bio, marque…" className={cn(IN, "w-full bg-background")} aria-label="Chercher dans la base" />
-            <div className="flex flex-wrap items-center gap-2">
-              <select value={niche} onChange={(e) => setNiche(e.target.value)} className={IN} aria-label="Niche">
-                <option value="">Toutes les niches</option>
-                {CREATOR_NICHES.map((n) => <option key={n.label} value={n.label}>{n.label}</option>)}
-              </select>
-              <select value={ville} onChange={(e) => setVille(e.target.value)} className={IN} aria-label="Ville">
-                <option value="">Toutes les villes</option>
-                {villes.map((v) => <option key={v} value={v}>{v}</option>)}
-              </select>
-              <select value={erMin} onChange={(e) => setErMin(Number(e.target.value))} className={IN} aria-label="Engagement minimum">
-                <option value={0}>Engagement : tous</option>
-                {[1, 2, 3, 5, 8].map((v) => <option key={v} value={v}>Engagement ≥ {v} %</option>)}
-              </select>
-              <select value={sort} onChange={(e) => setSort(e.target.value as (typeof SORTS)[number])} className={IN} aria-label="Trier">
-                <option value="abonnes">Tri : abonnés</option>
-                <option value="engagement">Tri : engagement</option>
-                <option value="recent">Tri : lus récemment</option>
-                <option value="nom">Tri : nom</option>
-              </select>
+          {phone ? (
+            <div className="flex items-center gap-2">
+              <PillSearch className="min-w-0 flex-1 sm:max-w-none" value={q} onChange={setQ} placeholder="Rechercher" />
+              <FilterPanel
+                className="shrink-0"
+                activeCount={(niche ? 1 : 0) + (ville ? 1 : 0) + (tiers.size ? 1 : 0) + (erMin ? 1 : 0) + [actifs, deals, cacherTtp, retires, !horsAgence].filter(Boolean).length}
+                onClear={() => { setNiche(""); setVille(""); setTiers(new Set()); setErMin(0); setActifs(false); setDeals(false); setCacherTtp(false); setRetires(false); setHorsAgence(true); }}
+                groups={[
+                  { id: "tri", label: "Trier", value: sort, onChange: (v) => setSort(v as (typeof SORTS)[number]), options: [{ value: "abonnes", label: "Abonnés" }, { value: "engagement", label: "Engagement" }, { value: "recent", label: "Lus récemment" }, { value: "nom", label: "Nom" }] },
+                  { id: "er", label: "Engagement minimum", value: String(erMin), onChange: (v) => setErMin(Number(v)), options: [0, 1, 2, 3, 5, 8].map((v) => ({ value: String(v), label: v ? `${v} %` : "Tous" })) },
+                ]}
+                extra={
+                  <>
+                    <div className="grid grid-cols-2 gap-2">
+                      <select value={niche} onChange={(e) => setNiche(e.target.value)} className={cn(IN, "h-11 w-full min-w-0")} aria-label="Niche">
+                        <option value="">Toutes les niches</option>
+                        {CREATOR_NICHES.map((n) => <option key={n.label} value={n.label}>{n.label}</option>)}
+                      </select>
+                      <select value={ville} onChange={(e) => setVille(e.target.value)} className={cn(IN, "h-11 w-full min-w-0")} aria-label="Ville">
+                        <option value="">Toutes les villes</option>
+                        {villes.map((v) => <option key={v} value={v}>{v}</option>)}
+                      </select>
+                    </div>
+                    <div role="group" aria-label="Taille du compte" className="grid grid-cols-2 gap-2">
+                      {TIERS.map((t) => (
+                        <button key={t.id} type="button" aria-pressed={tiers.has(t.id)} onClick={() => setTiers((s) => toggle(s, t.id))} className={cn("h-11 rounded-full border text-[15px] font-medium", tiers.has(t.id) ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface text-foreground")}>{t.label}</button>
+                      ))}
+                    </div>
+                    <IosGroup>
+                      {([["A posté ces 30 jours", actifs, setActifs], ["A déjà fait des partenariats", deals, setDeals], ["Sans agence", horsAgence, setHorsAgence], ["Cacher roster et Scouting", cacherTtp, setCacherTtp], ["Voir les retirés (RGPD)", retires, setRetires]] as const).map(([label, on, set]) => (
+                        <IosRow key={label} label={label} right={<IosSwitch label={label} checked={on} onChange={(v) => set(v)} />} />
+                      ))}
+                    </IosGroup>
+                  </>
+                }
+              />
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {TIERS.map((t) => (
-                <Chip key={t.id} on={tiers.has(t.id)} onClick={() => setTiers((s) => toggle(s, t.id))}>{t.label}</Chip>
-              ))}
-              <Chip on={actifs} onClick={() => setActifs(!actifs)}>A posté ces 30 jours</Chip>
-              <Chip on={deals} onClick={() => setDeals(!deals)}>A déjà fait des partenariats</Chip>
-              <Chip on={horsAgence} onClick={() => setHorsAgence(!horsAgence)}>Sans agence</Chip>
-              <Chip on={cacherTtp} onClick={() => setCacherTtp(!cacherTtp)}>Cacher roster et Scouting</Chip>
-              <Chip on={retires} onClick={() => setRetires(!retires)}>Voir les retirés (RGPD)</Chip>
+          ) : (
+            <div className="flex flex-col gap-2 rounded-[22px] bg-surface p-3 sm:p-4">
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher : nom, @compte, mot de la bio, marque…" className={cn(IN, "w-full bg-background")} aria-label="Chercher dans la base" />
+              <div className="flex flex-wrap items-center gap-2">
+                <select value={niche} onChange={(e) => setNiche(e.target.value)} className={IN} aria-label="Niche">
+                  <option value="">Toutes les niches</option>
+                  {CREATOR_NICHES.map((n) => <option key={n.label} value={n.label}>{n.label}</option>)}
+                </select>
+                <select value={ville} onChange={(e) => setVille(e.target.value)} className={IN} aria-label="Ville">
+                  <option value="">Toutes les villes</option>
+                  {villes.map((v) => <option key={v} value={v}>{v}</option>)}
+                </select>
+                <select value={erMin} onChange={(e) => setErMin(Number(e.target.value))} className={IN} aria-label="Engagement minimum">
+                  <option value={0}>Engagement : tous</option>
+                  {[1, 2, 3, 5, 8].map((v) => <option key={v} value={v}>Engagement ≥ {v} %</option>)}
+                </select>
+                <select value={sort} onChange={(e) => setSort(e.target.value as (typeof SORTS)[number])} className={IN} aria-label="Trier">
+                  <option value="abonnes">Tri : abonnés</option>
+                  <option value="engagement">Tri : engagement</option>
+                  <option value="recent">Tri : lus récemment</option>
+                  <option value="nom">Tri : nom</option>
+                </select>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {TIERS.map((t) => (
+                  <Chip key={t.id} on={tiers.has(t.id)} onClick={() => setTiers((s) => toggle(s, t.id))}>{t.label}</Chip>
+                ))}
+                <Chip on={actifs} onClick={() => setActifs(!actifs)}>A posté ces 30 jours</Chip>
+                <Chip on={deals} onClick={() => setDeals(!deals)}>A déjà fait des partenariats</Chip>
+                <Chip on={horsAgence} onClick={() => setHorsAgence(!horsAgence)}>Sans agence</Chip>
+                <Chip on={cacherTtp} onClick={() => setCacherTtp(!cacherTtp)}>Cacher roster et Scouting</Chip>
+                <Chip on={retires} onClick={() => setRetires(!retires)}>Voir les retirés (RGPD)</Chip>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Sélection */}
           {picked.size > 0 && (

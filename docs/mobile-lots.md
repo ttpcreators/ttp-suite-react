@@ -26,3 +26,11 @@ Règles à garder :
 
 - Lot 2 (PR 614) et animation d'ouverture (PR 617) en ligne.
 - Page Menu refaite : favoris en tuiles, sous-pages repliées, nombres en bleu sans rond (`src/components/mobile/more-screen.tsx`).
+
+## Lot 3 (22/12/2026)
+
+- Planning : titre sur deux lignes, personne sur la ligne de l'heure. Briefs : créatrice sous la marque.
+- Base créateurs : recherche + bouton « Filtres » (feuille), au lieu de 13 filtres étalés.
+- Freelance : champ « Nouvelle tâche » sur toute la largeur, titres sur deux lignes.
+- Debrief : bouton de retrait d'une capture visible sans survol. Scouting : rien à faire, la pastille photo est déjà visible.
+- Reste : lot 4 (espace créateur). Fiche créateur et Facturation attendent les PR 513 et 534.
