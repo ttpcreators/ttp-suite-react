@@ -7,7 +7,7 @@ change pas).
 | Lot | Contenu | État |
 |---|---|---|
 | 1. Socle | Titre du haut qui passait sous les icônes, cloche cachée par son nombre, interrupteurs décalés, ronds de couleur étirés | PR ouverte |
-| 2. Messages | Mails : barre « Répondre… » qui peut recouvrir « Envoyer ». DM : trop de boutons au-dessus de la conversation | À faire |
+| 2. Messages | Mails : barre « Répondre… » qui peut recouvrir « Envoyer ». DM : trop de boutons au-dessus de la conversation. Clavier de l'iPhone ouvert dans une fenêtre (vu sur « Nouvelle tâche ») : « Annuler » et « Ajouter » sortent de l'écran | À faire |
 | 3. Pages | Planning (nom du rendez-vous coupé en vue Jour), Briefs (marque coupée), Base créateurs (filtres étalés), To-do des freelances (champ trop étroit) | À faire |
 | 4. Pages en attente | Fiche créateur (raccourcis coupés), Facturation (première facture trop bas), espace créateur | Après les PR 513, 534 et 607 |
 
