@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Trash2, Copy, Users, Sparkles, SlidersHorizontal, RotateCcw, Minus, Search, Check, FileText, Handshake, ChevronDown, PenLine, Send, X, Image as ImageIcon, LayoutGrid } from "@/components/icons";
+import { Plus, Trash2, Copy, Users, SlidersHorizontal, RotateCcw, Minus, Search, Check, FileText, Handshake, ChevronDown, PenLine, Send, X, Image as ImageIcon, LayoutGrid } from "@/components/icons";
+import { Clapperboard } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useCreators, type CreatorLite } from "@/lib/useCreators";
 import { formatEuro, getAppState, invalidateAppState, mergeAppStateDiff, parseAmount, useAppState } from "@/lib/appState";
@@ -438,7 +439,7 @@ export function Pricing() {
         items={[
           { value: "grille", label: "Grille", icon: <LayoutGrid className="h-3.5 w-3.5" /> },
           { value: "influence", label: "Influence", icon: <Users className="h-3.5 w-3.5" /> },
-          { value: "ugc", label: "UGC", icon: <Sparkles className="h-3.5 w-3.5" /> },
+          { value: "ugc", label: "UGC", icon: <Clapperboard className="h-3.5 w-3.5" /> },
         ]}
         value={vue}
         onValueChange={(v) => setVue(v as (typeof VUES)[number])}
