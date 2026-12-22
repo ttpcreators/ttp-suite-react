@@ -44,7 +44,7 @@ export function ContratsModeles() {
       <div>
         <h2 className="text-[18px] font-medium text-foreground">Modèles des contrats</h2>
         <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-          Ce que tu changes ici vaut pour tous les nouveaux contrats. Ceux déjà faits ne bougent pas. Tu peux aussi le demander à Alfred, par exemple « mets le paiement à 45 jours dans tous les contrats marque » : il te montre le texte avant de le changer.
+          Ce que tu changes ici vaut pour tous les nouveaux contrats. Ceux déjà faits ne bougent pas. Tu peux aussi le demander à Alfred, par exemple « dans tous les contrats marque, réécris l'article sur la force majeure » : il te montre le texte avant de le changer.
         </p>
       </div>
 
@@ -193,7 +193,7 @@ function ArticleRow({ type, n, a }: { type: CtKind; n: number; a: ArticleModele 
     if (a.ajoute) {
       err = await modifierModele({ op: "ajouter", type, id, titre, texte });
     } else {
-      if (texte.trim() !== a.actuel.trim()) err = await modifierModele({ op: "texte", type, id, texte: texte.trim() === a.origine.trim() ? null : texte });
+      if (!a.calcule && texte.trim() !== a.actuel.trim()) err = await modifierModele({ op: "texte", type, id, texte: texte.trim() === a.origine.trim() ? null : texte });
       if (!err && titre.trim() !== a.titre.trim()) err = await modifierModele({ op: "texte", type, id, titre: true, texte: titre.trim() === a.titreOrigine.trim() ? null : titre });
     }
     setBusy(false);
@@ -204,7 +204,7 @@ function ArticleRow({ type, n, a }: { type: CtKind; n: number; a: ArticleModele 
   const reset = async () => {
     setBusy(true);
     let err: string | null = null;
-    if (a.actuel !== a.origine) err = await modifierModele({ op: "texte", type, id, texte: null });
+    if (!a.calcule && a.actuel !== a.origine) err = await modifierModele({ op: "texte", type, id, texte: null });
     if (!err && a.titre !== a.titreOrigine) err = await modifierModele({ op: "texte", type, id, titre: true, texte: null });
     setBusy(false);
     if (err) return toast(err);
@@ -228,10 +228,21 @@ function ArticleRow({ type, n, a }: { type: CtKind; n: number; a: ArticleModele 
       {open && (
         <div className="px-4 pb-4 sm:px-5">
           <TextField label="Titre" value={titre} onChange={setTitre} />
-          <div className="mt-3">
-            <AutoGrowTextField label="Texte pour tous les contrats" value={texte} onChange={setTexte} minRows={6} />
-          </div>
-          <Variables type={type} onAdd={(v) => setTexte((t) => `${t.trimEnd()} ${v}`)} />
+          {a.calcule ? (
+            <div className="mt-3 rounded-lg border border-border bg-surface px-3.5 py-3">
+              <p className="text-[12px] leading-relaxed text-muted-foreground">
+                Ce texte se calcule avec les réglages de chaque contrat (montants, durées, options) : il ne se change pas pour tous, sinon il contredirait le contrat. Pour le réécrire dans un contrat, ouvre ce contrat, puis « Ajuster les textes ». Le titre, lui, se change ici.
+              </p>
+              <p className="mt-2 whitespace-pre-line text-[13px] leading-relaxed text-foreground">{a.actuel}</p>
+            </div>
+          ) : (
+            <>
+              <div className="mt-3">
+                <AutoGrowTextField label="Texte pour tous les contrats" value={texte} onChange={setTexte} minRows={6} />
+              </div>
+              <Variables type={type} onAdd={(v) => setTexte((t) => `${t.trimEnd()} ${v}`)} />
+            </>
+          )}
           <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
             {a.ajoute ? (
               <button type="button" className={docBtn} disabled={busy} onClick={() => void remove()}>

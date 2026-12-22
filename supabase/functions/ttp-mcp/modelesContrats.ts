@@ -19,7 +19,7 @@ import {
   AGENCE_CHAMPS, CONTRACT_SETTINGS_KEY, CT_KINDS, CT_KIND_LABEL, VARIABLES, agenceDe, isCtKind, libelleQuoi, lireReglages, modifierReglages,
   type AgenceCle, type ContractSettings, type CtKind, type Modification,
 } from "../_shared/contractSettings.ts";
-import { articlesModeles, titreArticle } from "../_shared/contractCatalog.ts";
+import { articlesModeles, estCalcule, titreArticle } from "../_shared/contractCatalog.ts";
 
 const ok = (text: string) => ({ text });
 const fail = (text: string) => ({ text, isError: true });
@@ -55,7 +55,9 @@ async function ecrire(sb: SupabaseClient, m: Modification, par: string): Promise
     const { data, error } = await sb.rpc("app_state_set_si", { p_key: CONTRACT_SETTINGS_KEY, p_value: r.reglages, p_avant: valeur });
     if (error) {
       // Base sans écriture conditionnelle : écriture simple (comme l'app).
-      if (!/app_state_set_si|function|42883/i.test(`${error.code ?? ""} ${error.message}`)) return { erreur: `Pas enregistré : ${error.message}` };
+      // Seulement si la fonction n'existe pas (base ancienne) : jamais sur un refus de droits.
+      const absente = error.code === "42883" || error.code === "PGRST202" || (/app_state_set_si/i.test(error.message) && /exist|find|trouv/i.test(error.message));
+      if (!absente) return { erreur: `Pas enregistré : ${error.message}` };
       const { error: e2 } = await sb.rpc("app_state_set", { p_key: CONTRACT_SETTINGS_KEY, p_value: r.reglages });
       if (e2) return { erreur: `Pas enregistré : ${e2.message}` };
     } else if (!(data as { ok?: boolean } | null)?.ok) {
@@ -74,8 +76,9 @@ async function ecrire(sb: SupabaseClient, m: Modification, par: string): Promise
 const modelesContrats: AdminTool = {
   name: "modeles_contrats",
   title: "Modèles des contrats",
+  founder: true,
   description:
-    "Les MODÈLES communs à tous les nouveaux contrats (page Contrats › Modèles) : la fiche de l'agence (micro-entreprise : nom commercial, entrepreneur, SIRET, adresse, e-mails, villes), et pour un type (marque, ugc, repr, apporteur) chaque article avec son id, son titre, son texte actuel, « modifié » s'il n'est plus celui d'origine, les articles ajoutés, les variables utilisables ({marque}, {montant}…) et les derniers changements avec leur id (pour revenir). Sans type : la fiche, un résumé par type et l'historique. article = un id : son texte complet, et celui d'origine. À lire AVANT de proposer un changement à Marc.",
+    "Les MODÈLES communs à tous les nouveaux contrats (page Contrats › Modèles) : la fiche de l'agence (micro-entreprise : nom commercial, entrepreneur, SIRET, adresse, e-mails, villes), et pour un type (marque, ugc, repr, apporteur) chaque article avec son id, son titre, son texte actuel, « modifié » s'il n'est plus celui d'origine, « calculé » si son texte suit les réglages de chaque contrat (non modifiable pour tous), les articles ajoutés, les variables utilisables ({marque}, {montant}…) et les derniers changements avec leur id (pour revenir). Sans type : la fiche, un résumé par type et l'historique. article = un id : son texte complet, et celui d'origine. À lire AVANT de proposer un changement à Marc.",
   inputSchema: {
     type: "object",
     properties: {
@@ -107,6 +110,7 @@ const modelesContrats: AdminTool = {
       return ok([
         `# ${CT_KIND_LABEL[type]} · ${art.titre} [${art.id}]${art.ajoute ? " · article ajouté" : art.modifie ? " · modifié" : ""}`,
         art.note ? `Quand : ${art.note}` : "",
+        art.calcule ? "Texte CALCULÉ avec les réglages de chaque contrat : il ne se change pas pour tous (seul le titre). Pour un contrat précis, Marc l'ajuste dans le contrat." : "",
         "## Texte actuel",
         art.actuel,
         art.modifie && !art.ajoute ? `## Texte d'origine${art.titreOrigine !== art.titre ? ` (titre d'origine : ${art.titreOrigine})` : ""}\n${art.origine}` : "",
@@ -118,7 +122,7 @@ const modelesContrats: AdminTool = {
       const arts = articlesModeles(type, R);
       return ok([
         `# Modèles · ${CT_KIND_LABEL[type]} · ${arts.length} articles`,
-        ...arts.map((x, i) => `${i + 1}. ${x.titre} [${x.id}]${x.ajoute ? " · ajouté" : x.modifie ? " · modifié" : ""}${x.note ? ` · ${x.note}` : ""}\n   ${court(x.actuel.replace(/\s+/g, " "))}`),
+        ...arts.map((x, i) => `${i + 1}. ${x.titre} [${x.id}]${x.ajoute ? " · ajouté" : x.modifie ? " · modifié" : ""}${x.calcule ? " · calculé (texte non modifiable pour tous)" : ""}${x.note ? ` · ${x.note}` : ""}\n   ${court(x.actuel.replace(/\s+/g, " "))}`),
         `Variables : ${VARIABLES[type].map((v) => `{${v.cle}}`).join(" ")}`,
         "Texte complet d'un article : modeles_contrats avec article = son id.",
       ].join("\n"));
@@ -146,7 +150,7 @@ const modifierModele: AdminTool = {
   name: "modifier_modele_contrat",
   title: "Modifier les modèles des contrats",
   description:
-    "Change les MODÈLES de TOUS les nouveaux contrats (les contrats déjà faits ne bougent pas). AVANT d'appeler : lis modeles_contrats, montre à Marc le texte AVANT et APRÈS (en entier pour un article), et attends son « oui » dans la conversation. Une chose par appel : " +
+    "Change les MODÈLES de TOUS les nouveaux contrats (les contrats déjà faits ne bougent pas). Un article « calculé » (paiement, droits, commission…) ne change que de titre. AVANT d'appeler : lis modeles_contrats, montre à Marc le texte AVANT et APRÈS (en entier pour un article), et attends son « oui » dans la conversation. Une chose par appel : " +
     "(1) la fiche de l'agence : agence_champ + valeur ; " +
     "(2) le texte d'un article : type + article (id) + texte, ou titre = vrai pour changer son titre, ou origine = vrai pour remettre le texte d'origine ; " +
     "(3) ajouter un article à tous les contrats d'un type : type + ajouter_titre + texte (il se place avant les conditions particulières) ; " +
@@ -186,7 +190,9 @@ const modifierModele: AdminTool = {
     else if (type && str(a.article, 60)) {
       const id = str(a.article, 60);
       const arts = articlesModeles(type, null);
-      if (!arts.some((x) => x.id === id)) return fail(`Pas d'article « ${id} » dans les contrats ${CT_KIND_LABEL[type]}. Ids : ${arts.map((x) => x.id).join(", ")}. Pour un article ajouté : ajouter_titre (le remplacer) ou retirer.`);
+      if (!arts.some((x) => x.id === id)) return fail(`Pas d'article « ${id} » dans les contrats ${CT_KIND_LABEL[type]}. Ids : ${arts.map((x) => x.id).join(", ")}. Pour un article ajouté : le retirer (retirer), puis en ajouter un nouveau (ajouter_titre).`);
+      if (a.titre !== true && a.origine !== true && estCalcule(type, id))
+        return fail(`Le texte de « ${id} » se calcule avec les réglages de chaque contrat (montants, durées, options) : il ne se change pas pour tous, sinon il contredirait le contrat. Seul son titre se change (titre = vrai). Pour un contrat précis : Marc l'ajuste dans « Ajuster les textes » du contrat.`);
       if (a.origine === true) m = { op: "texte", type, id, texte: null, titre: a.titre === true };
       else if (typeof a.texte === "string" && a.texte.trim()) m = { op: "texte", type, id, texte: a.texte, titre: a.titre === true };
       else return fail("Donne texte (le nouveau texte) ou origine = vrai.");

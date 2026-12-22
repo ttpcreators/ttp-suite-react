@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { agenceDe, lireReglages, modifierReglages, remplir, type ContractSettings } from "./contractSettings.ts";
+import { VARIABLES, agenceDe, lireReglages, modifierReglages, remplir, type ContractSettings } from "./contractSettings.ts";
 import { articlesModeles } from "./contractCatalog.ts";
 import { buildRepresentation, rcDefaultConfig, RC_REGLAGES_KEY } from "./representation.ts";
-import { apArticles, apDefaultConfig, apTxtKey } from "./apporteur.ts";
-import { brandContractDoc, SCENARIO_DEFAULT } from "../../../src/lib/brandContract";
+import { AP_CALCULES, apArticles, apDefaultConfig, apTxtKey } from "./apporteur.ts";
+import { brandContractDoc, CLAUSES_CALCULEES, SCENARIO_DEFAULT } from "../../../src/lib/brandContract";
 
 const vide = (): ContractSettings => lireReglages(null);
 const ok = (r: ReturnType<typeof modifierReglages>) => {
@@ -65,15 +65,50 @@ describe("Réglages communs des contrats", () => {
   });
 
   it("apporteur : modèle de l'agence, puis ajustement du contrat qui passe devant", () => {
-    const s = ok(modifierReglages(vide(), { op: "texte", type: "apporteur", id: "objet", texte: "Objet pour {apporteurNom}." }, "Marc"));
+    const s = ok(modifierReglages(vide(), { op: "texte", type: "apporteur", id: "presentation", texte: "Présentation par {apporteurNom}." }, "Marc"));
     const c = { ...apDefaultConfig(), apporteurNom: "Studio Nord" };
-    const a = apArticles(c, s).find((x) => x.id === "objet");
-    expect(a).toMatchObject({ body: "Objet pour Studio Nord.", modele: true, adjusted: false });
-    expect(apArticles({ ...c, [apTxtKey("objet")]: "À la main." }, s).find((x) => x.id === "objet")).toMatchObject({ body: "À la main.", adjusted: true });
+    const a = apArticles(c, s).find((x) => x.id === "presentation");
+    expect(a).toMatchObject({ body: "Présentation par Studio Nord.", modele: true, adjusted: false });
+    expect(apArticles({ ...c, [apTxtKey("presentation")]: "À la main." }, s).find((x) => x.id === "presentation")).toMatchObject({ body: "À la main.", adjusted: true });
   });
 
   it("chaque type de contrat a un catalogue d'articles", () => {
     for (const t of ["marque", "ugc", "repr", "apporteur"] as const) expect(articlesModeles(t, null).length).toBeGreaterThan(5);
     expect(articlesModeles("marque", null).find((a) => a.id === "litiges")?.origine).toContain("{ville_tribunal}");
+  });
+
+  it("un texte calculé avec les réglages du contrat n'est jamais remplacé par un modèle", () => {
+    expect([...CLAUSES_CALCULEES].sort()).toEqual(["droits", "exclusivite", "paiement"]);
+    expect(AP_CALCULES.has("commission") && AP_CALCULES.has("objet") && !AP_CALCULES.has("litiges")).toBe(true);
+    const s = lireReglages({ textes: { marque: { paiement: "Toujours 45 jours." }, apporteur: { commission: "Toujours 10 %." } } });
+    const f = { ...SCENARIO_DEFAULT, ctType: "marque" as const, brand: "Nova", value: "400 €", commission: "20", duration: "3 mois", deliverables: "1 Reel", extra: [] };
+    expect(brandContractDoc(f, "léa", { reglages: s }).html).not.toContain("Toujours 45 jours.");
+    expect(apArticles(apDefaultConfig(), s).find((x) => x.id === "commission")?.body).not.toBe("Toujours 10 %.");
+    expect(articlesModeles("marque", s).find((a) => a.id === "paiement")).toMatchObject({ calcule: true, modifie: false });
+  });
+
+  it("un article ajouté s'ajuste aussi pour un seul contrat", () => {
+    const s = ok(modifierReglages(vide(), { op: "ajouter", type: "repr", id: "a1", titre: "Réseaux", texte: "Texte commun." }, "Marc"));
+    const cfg = { ...rcDefaultConfig("exclusif"), talentNom: "Léa" };
+    expect(buildRepresentation({ ...cfg, "txt:+a1": "Texte de ce contrat." }, s).articles.find((a) => a.id === "+a1")?.body).toBe("Texte de ce contrat.");
+    const m = ok(modifierReglages(vide(), { op: "ajouter", type: "marque", id: "b1", titre: "Réseaux", texte: "Commun." }, "Marc"));
+    const f = { ...SCENARIO_DEFAULT, ctType: "marque" as const, brand: "Nova", value: "400 €", commission: "20", duration: "3 mois", deliverables: "1 Reel", extra: [], textes: { "+b1": "Propre." } };
+    expect(brandContractDoc(f, "léa", { reglages: m }).html).toContain("Propre.");
+    const p = ok(modifierReglages(vide(), { op: "ajouter", type: "apporteur", id: "c1", titre: "Réseaux", texte: "Commun." }, "Marc"));
+    expect(apArticles({ ...apDefaultConfig(), [apTxtKey("+c1")]: "Propre." }, p).find((a) => a.id === "+c1")).toMatchObject({ body: "Propre.", adjusted: true });
+  });
+
+  it("la commission à taux unique est une vraie variable du contrat de représentation", () => {
+    expect(VARIABLES.repr.some((v) => v.cle === "commUniforme")).toBe(true);
+    const s = ok(modifierReglages(vide(), { op: "texte", type: "repr", id: "preambule", texte: "Commission de {commUniforme} %." }, "Marc"));
+    expect(buildRepresentation({ ...rcDefaultConfig("exclusif"), commUniforme: "18" }, s).preambule).toMatch(/Commission de 18/);
+  });
+
+  it("un long article retiré se remet avec « Revenir »", () => {
+    const long = "x".repeat(5990);
+    const s1 = ok(modifierReglages(vide(), { op: "ajouter", type: "repr", id: "l1", titre: "Long", texte: long }, "Marc"));
+    const s2 = ok(modifierReglages(lireReglages(JSON.parse(JSON.stringify(s1))), { op: "retirer", type: "repr", id: "l1" }, "Marc"));
+    const s3 = ok(modifierReglages(lireReglages(JSON.parse(JSON.stringify(s2))), { op: "revenir", changement: s2.historique[0].id }, "Marc"));
+    expect(s3.ajouts.repr?.[0]?.texte).toBe(long);
   });
 });

@@ -3,9 +3,9 @@
  * Alfred (outil `modeles_contrats`) le montrent : identifiant, titre, texte d'origine, texte
  * actuel (modèle de l'agence s'il y en a un) et quand l'article s'applique. Pur et partagé.
  */
-import { SCENARIO_DEFAULT, buildClauses, sansNumero } from "./brandClauses.ts";
+import { CLAUSES_CALCULEES, SCENARIO_DEFAULT, buildClauses, sansNumero } from "./brandClauses.ts";
 import { RC_ARTICLES, RC_META } from "./representation.ts";
-import { apDefaultConfig, apModelArticles } from "./apporteur.ts";
+import { AP_CALCULES, apDefaultConfig, apModelArticles } from "./apporteur.ts";
 import { ajoutsDe, texteModele, titreModele, type ContractSettings, type CtKind } from "./contractSettings.ts";
 
 export type ArticleModele = {
@@ -20,12 +20,22 @@ export type ArticleModele = {
   note?: string;
   /** Article ajouté à tous les contrats de ce type (id « +xxxx »). */
   ajoute?: boolean;
+  /**
+   * Texte calculé avec les réglages de chaque contrat (paiement, droits, commission…) : il ne
+   * se change pas pour tous (seul son titre), seulement dans un contrat (« Ajuster les textes »).
+   */
+  calcule?: boolean;
 };
 
+/** Le texte de cet article se calcule avec les réglages de chaque contrat. */
+export function estCalcule(type: CtKind, id: string): boolean {
+  if (type === "marque" || type === "ugc") return CLAUSES_CALCULEES.has(id);
+  if (type === "apporteur") return AP_CALCULES.has(id);
+  return false;
+}
+
 const NOTES_MARQUE: Record<string, string> = {
-  paiement: "Calculé selon le paiement choisi. Un texte modèle remplace ce calcul pour tous les contrats.",
-  droits: "Calculé selon la cession de droits choisie. Un texte modèle remplace ce calcul pour tous les contrats.",
-  exclusivite: "Seulement quand une exclusivité est choisie (texte calculé selon sa durée).",
+  exclusivite: "Seulement quand une exclusivité est choisie.",
   frais: "Seulement quand les frais sont pris en charge par la marque.",
   vigilance: "Seulement à partir de 5 000 € HT.",
 };
@@ -72,9 +82,10 @@ export function articlesModeles(type: CtKind, reglages: ContractSettings | null 
   const base = origines(type)
     .filter((a) => a.id)
     .map((a) => {
-      const t = texteModele(reglages, type, a.id);
+      const calcule = estCalcule(type, a.id);
+      const t = calcule ? undefined : texteModele(reglages, type, a.id);
       const ti = titreModele(reglages, type, a.id);
-      return { id: a.id, titre: ti ?? a.titre, titreOrigine: a.titre, origine: a.texte, actuel: t ?? a.texte, modifie: !!t || !!ti, note: a.note };
+      return { id: a.id, titre: ti ?? a.titre, titreOrigine: a.titre, origine: a.texte, actuel: t ?? a.texte, modifie: !!t || !!ti, note: a.note, calcule };
     });
   const ajoutes = ajoutsDe(reglages, type).map((a) => ({ id: `+${a.id}`, titre: a.titre, titreOrigine: a.titre, origine: "", actuel: a.texte, modifie: true, ajoute: true }));
   return [...base, ...ajoutes];

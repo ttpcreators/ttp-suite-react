@@ -524,8 +524,9 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
     { id: "preambule", title: "Préambule", body: built.preambule, base: base.preambule },
     ...built.articles.filter((a) => a.id && a.id !== "conditions_particulieres").map((a) => ({ id: a.id as string, title: a.title, body: a.body, base: base.articles.find((b) => b.id === a.id)?.body ?? a.body })),
   ].map((a) => {
-    const own = !!(config[txtKey(a.id)] ?? "").trim();
-    return { ...a, adjusted: own, modele: !own && (a.id.startsWith("+") || !!effectifs.textes.repr?.[a.id]) };
+    // Ajusté : on montre le texte tapé tel quel (le curseur ne saute pas pendant la frappe).
+    const own = config[txtKey(a.id)] ?? "";
+    return { ...a, body: own.trim() ? own : a.body, adjusted: !!own.trim(), modele: !own.trim() && (a.id.startsWith("+") || !!effectifs.textes.repr?.[a.id]) };
   });
 
   return (

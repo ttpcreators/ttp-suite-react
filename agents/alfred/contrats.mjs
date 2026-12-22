@@ -567,6 +567,8 @@ const AGENCE_DEFAUT = {
 const A_COMPLETER = "[à compléter]";
 const ou = (s, repli = A_COMPLETER) => s.trim() ? s.trim() : repli;
 const TEXTE_MAX = 6e3;
+/** Une valeur de l'historique : un texte, ou un article ajouté entier en JSON (titre + texte). */
+const HISTO_MAX = 6184;
 const str = (v, max) => typeof v === "string" ? v.replace(/\r\n?/g, "\n").trim().slice(0, max) : "";
 /** Réglages lus du blob (ou d'une copie gardée dans un contrat), nettoyés : jamais d'erreur. */
 function lireReglages(raw) {
@@ -611,8 +613,8 @@ function lireReglages(raw) {
 			ts: Number(x.ts) || 0,
 			par: str(x.par, 40) || "?",
 			quoi: str(x.quoi, 100),
-			avant: str(x.avant, TEXTE_MAX),
-			apres: str(x.apres, TEXTE_MAX)
+			avant: str(x.avant, HISTO_MAX),
+			apres: str(x.apres, HISTO_MAX)
 		})).filter((x) => x.id && x.quoi).slice(0, 80)
 	};
 }
@@ -711,7 +713,7 @@ const VARIABLES = {
 			sens: "durée en mois"
 		},
 		{
-			cle: "commissionStandard",
+			cle: "commUniforme",
 			sens: "commission (taux unique)"
 		},
 		{
@@ -1818,8 +1820,8 @@ function buildRepresentation(config, reglages) {
 	const ajouts = ajoutsDe(R, "repr").map((a, i) => ({
 		id: `+${a.id}`,
 		number: `Article ${dernier + 1 + i}`,
-		title: a.titre,
-		body: resolve(a.texte, c)
+		title: titre(`+${a.id}`, a.titre),
+		body: resolve((config[txtKey(`+${a.id}`)] ?? "").trim() || a.texte, c)
 	}));
 	const articles = [];
 	for (const a of choisis) {
@@ -2130,6 +2132,60 @@ const COLLAB_OPTS = [
 		label: "Prestation événementielle"
 	}
 ];
+const RIGHTS_OPTS = [
+	{
+		v: "organic",
+		label: "Organique, compte créateur seul"
+	},
+	{
+		v: "repost",
+		label: "Repost organique par la marque"
+	},
+	{
+		v: "paid",
+		label: "Paid media / whitelisting (ads)"
+	},
+	{
+		v: "buyout",
+		label: "Cession totale (buyout)"
+	}
+];
+const DUR_OPTS = [
+	{
+		v: "3 mois",
+		label: "3 mois"
+	},
+	{
+		v: "6 mois",
+		label: "6 mois"
+	},
+	{
+		v: "12 mois",
+		label: "12 mois"
+	},
+	{
+		v: "illimitée",
+		label: "Illimitée"
+	}
+];
+const TERRITORY_OPTS = [
+	{
+		v: "France",
+		label: "France"
+	},
+	{
+		v: "France + DOM-TOM",
+		label: "France + DOM-TOM"
+	},
+	{
+		v: "Europe",
+		label: "Europe"
+	},
+	{
+		v: "Monde",
+		label: "Monde entier"
+	}
+];
 const PAYMENT_OPTS = [
 	{
 		v: "30j",
@@ -2174,6 +2230,16 @@ const EXCL_OPTS = [
 	}
 ];
 const labelOf = (opts, v) => opts.find((o) => o.v === v)?.label ?? v;
+const SCENARIO_DEFAULT = {
+	collab: "sponso",
+	rights: "organic",
+	rightsDuration: "6 mois",
+	territory: "France",
+	payment: "30j",
+	tva: "non",
+	exclScope: "cat30",
+	defraiement: false
+};
 function objetOf(collab, brand) {
 	const b = brand || "—";
 	switch (collab) {
@@ -2258,22 +2324,65 @@ const sansNumero = (l) => l.replace(/^Art(?:icle)?\.?\s*\d+\s*[—–-]\s*/i, ""
 * contrat (`propres`, clés `id` et `id#titre`), variables remplies, puis les articles ajoutés à
 * tous les contrats de ce type.
 */
+/**
+* Les articles dont le texte se CALCULE avec les réglages de chaque contrat (paiement, droits,
+* exclusivité, frais, vigilance…) : trouvés en faisant varier chaque réglage. Un texte modèle
+* unique les rendrait faux (le tableau des conditions dirait autre chose) : ils ne s'ajustent
+* que contrat par contrat ; seul leur titre se règle pour tous.
+*/
+const CLAUSES_CALCULEES = (() => {
+	const options = {
+		collab: COLLAB_OPTS.map((o) => o.v),
+		rights: RIGHTS_OPTS.map((o) => o.v),
+		rightsDuration: DUR_OPTS.map((o) => o.v),
+		territory: TERRITORY_OPTS.map((o) => o.v),
+		payment: PAYMENT_OPTS.map((o) => o.v),
+		tva: TVA_OPTS.map((o) => o.v),
+		exclScope: EXCL_OPTS.map((o) => o.v),
+		defraiement: [false, true]
+	};
+	const vus = /* @__PURE__ */ new Map();
+	const noter = (s, ht) => {
+		for (const c of buildClauses(s, ht)) if (c.id) (vus.get(c.id) ?? vus.set(c.id, /* @__PURE__ */ new Set()).get(c.id)).add(c.v);
+	};
+	const base = {
+		...SCENARIO_DEFAULT,
+		defraiement: true,
+		exclScope: EXCL_OPTS.find((o) => o.v !== "non")?.v ?? SCENARIO_DEFAULT.exclScope
+	};
+	for (const ht of [
+		0,
+		1e3,
+		6e3
+	]) {
+		noter(base, ht);
+		for (const k of Object.keys(options)) for (const v of options[k]) noter({
+			...base,
+			[k]: v
+		}, ht);
+	}
+	return new Set([...vus].filter(([, t]) => t.size > 1).map(([id]) => id));
+})();
 function appliquerModeles(clauses, type, reglages, vars, propres = {}) {
 	const out = clauses.map((c) => {
 		if (!c.id) return c;
 		const titre = propres[`${c.id}#titre`]?.trim() || titreModele(reglages, type, c.id);
-		const texte = propres[c.id]?.trim() || texteModele(reglages, type, c.id) || c.v;
+		const modele = CLAUSES_CALCULEES.has(c.id) ? void 0 : texteModele(reglages, type, c.id);
+		const texte = propres[c.id]?.trim() || modele || c.v;
 		return {
 			...c,
 			l: titre ?? c.l,
 			v: remplir(texte, vars)
 		};
 	});
-	const ajoutes = ajoutsDe(reglages, type).map((a) => ({
-		id: `+${a.id}`,
-		l: a.titre,
-		v: remplir(a.texte, vars)
-	}));
+	const ajoutes = ajoutsDe(reglages, type).map((a) => {
+		const id = `+${a.id}`;
+		return {
+			id,
+			l: propres[`${id}#titre`]?.trim() || a.titre,
+			v: remplir(propres[id]?.trim() || a.texte, vars)
+		};
+	});
 	return [...out, ...ajoutes];
 }
 // src/lib/brandContract.ts
@@ -2517,7 +2626,7 @@ function brandContractDoc(f, ctName, o = {}) {
 * pour que le PDF d'Alfred ait les mêmes textes et la même fiche que l'app. Absent : modèles d'origine.
 */
 function renderContract(a) {
-	const reglages = a.reglages ? lireReglages(a.reglages) : null;
+	const reglages = lireReglages(a.reglages ?? null);
 	const agence = agenceDe(reglages);
 	const ctName = typeof a.createur === "string" ? a.createur.replace(/\s+/g, " ").trim().slice(0, 80) : "";
 	if (!ctName) return { erreur: "Indique le créateur (createur)." };
@@ -2535,10 +2644,10 @@ function renderContract(a) {
 			...d.config
 		};
 		return {
-			html: representationHTML(config, reglages ? {
+			html: representationHTML(config, {
 				...reglages,
 				agence
-			} : null),
+			}),
 			titre: `Contrat de représentation · ${config.talentNom}`
 		};
 	}

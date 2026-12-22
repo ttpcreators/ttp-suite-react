@@ -205,6 +205,35 @@ export const sansNumero = (l: string) => l.replace(/^Art(?:icle)?\.?\s*\d+\s*[�
  * contrat (`propres`, clés `id` et `id#titre`), variables remplies, puis les articles ajoutés à
  * tous les contrats de ce type.
  */
+/**
+ * Les articles dont le texte se CALCULE avec les réglages de chaque contrat (paiement, droits,
+ * exclusivité, frais, vigilance…) : trouvés en faisant varier chaque réglage. Un texte modèle
+ * unique les rendrait faux (le tableau des conditions dirait autre chose) : ils ne s'ajustent
+ * que contrat par contrat ; seul leur titre se règle pour tous.
+ */
+export const CLAUSES_CALCULEES: ReadonlySet<string> = (() => {
+  const options: Record<keyof Scenario, readonly (string | boolean)[]> = {
+    collab: COLLAB_OPTS.map((o) => o.v),
+    rights: RIGHTS_OPTS.map((o) => o.v),
+    rightsDuration: DUR_OPTS.map((o) => o.v),
+    territory: TERRITORY_OPTS.map((o) => o.v),
+    payment: PAYMENT_OPTS.map((o) => o.v),
+    tva: TVA_OPTS.map((o) => o.v),
+    exclScope: EXCL_OPTS.map((o) => o.v),
+    defraiement: [false, true],
+  };
+  const vus = new Map<string, Set<string>>();
+  const noter = (s: Scenario, ht: number) => {
+    for (const c of buildClauses(s, ht)) if (c.id) (vus.get(c.id) ?? vus.set(c.id, new Set()).get(c.id)!).add(c.v);
+  };
+  const base = { ...SCENARIO_DEFAULT, defraiement: true, exclScope: EXCL_OPTS.find((o) => o.v !== "non")?.v ?? SCENARIO_DEFAULT.exclScope };
+  for (const ht of [0, 1000, VIGILANCE_SEUIL_EUR + 1000]) {
+    noter(base, ht);
+    for (const k of Object.keys(options) as (keyof Scenario)[]) for (const v of options[k]) noter({ ...base, [k]: v } as Scenario, ht);
+  }
+  return new Set([...vus].filter(([, t]) => t.size > 1).map(([id]) => id));
+})();
+
 export function appliquerModeles(
   clauses: Term[],
   type: "marque" | "ugc",
@@ -215,9 +244,14 @@ export function appliquerModeles(
   const out = clauses.map((c) => {
     if (!c.id) return c;
     const titre = propres[`${c.id}#titre`]?.trim() || titreModele(reglages, type, c.id);
-    const texte = propres[c.id]?.trim() || texteModele(reglages, type, c.id) || c.v;
+    // Article calculé : jamais de texte modèle (il suit les réglages du contrat), seulement l'ajustement de CE contrat.
+    const modele = CLAUSES_CALCULEES.has(c.id) ? undefined : texteModele(reglages, type, c.id);
+    const texte = propres[c.id]?.trim() || modele || c.v;
     return { ...c, l: titre ?? c.l, v: remplir(texte, vars) };
   });
-  const ajoutes = ajoutsDe(reglages, type).map((a) => ({ id: `+${a.id}`, l: a.titre, v: remplir(a.texte, vars) }));
+  const ajoutes = ajoutsDe(reglages, type).map((a) => {
+    const id = `+${a.id}`;
+    return { id, l: propres[`${id}#titre`]?.trim() || a.titre, v: remplir(propres[id]?.trim() || a.texte, vars) };
+  });
   return [...out, ...ajoutes];
 }

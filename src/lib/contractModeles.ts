@@ -20,7 +20,8 @@ import {
 } from "../../supabase/functions/_shared/contractSettings.ts";
 
 export * from "../../supabase/functions/_shared/contractSettings.ts";
-export { articlesModeles, titreArticle, type ArticleModele } from "../../supabase/functions/_shared/contractCatalog.ts";
+export { articlesModeles, estCalcule, titreArticle, type ArticleModele } from "../../supabase/functions/_shared/contractCatalog.ts";
+import { estCalcule } from "../../supabase/functions/_shared/contractCatalog.ts";
 
 type Issuer = { name?: string; address?: string; siret?: string; email?: string; phone?: string };
 
@@ -53,6 +54,8 @@ export function useContractSettings(): { reglages: ContractSettings; agence: Age
  * a pu écrire entre-temps). Rend un message d'erreur, ou null quand c'est fait.
  */
 export async function modifierModele(m: Modification): Promise<string | null> {
+  // Un texte calculé avec les réglages de chaque contrat ne se change pas pour tous (seul son titre).
+  if (m.op === "texte" && !m.titre && m.texte !== null && estCalcule(m.type, m.id)) return "Ce texte se calcule avec les réglages de chaque contrat : ajuste-le dans le contrat.";
   const par = (await myDisplayName().catch(() => "")) || "L'équipe";
   let erreur: string | null = null;
   const issue = await updateAppStateKey<ContractSettings>(CONTRACT_SETTINGS_KEY, (cur) => {

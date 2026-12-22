@@ -362,7 +362,7 @@ export function buildRepresentation(config: Record<string, string>, reglages?: C
   const choisis = RC_ARTICLES.filter((a) => (a.variant === "both" || a.variant === variante) && includeOk(a.includeIf, c));
   const dernier = Math.max(0, ...choisis.filter((a) => a.id !== "conditions_particulieres").map((a) => Number(/^Article (\d+)/.exec(a.number)?.[1] ?? 0)));
   // Articles ajoutés à tous les contrats (Contrats › Modèles) : numérotés après le dernier, avant les conditions particulières.
-  const ajouts = ajoutsDe(R, "repr").map((a, i) => ({ id: `+${a.id}`, number: `Article ${dernier + 1 + i}`, title: a.titre, body: resolve(a.texte, c) }));
+  const ajouts = ajoutsDe(R, "repr").map((a, i) => ({ id: `+${a.id}`, number: `Article ${dernier + 1 + i}`, title: titre(`+${a.id}`, a.titre), body: resolve((config[txtKey(`+${a.id}`)] ?? "").trim() || a.texte, c) }));
   const articles: BuiltContract["articles"] = [];
   for (const a of choisis) {
     let number = a.number;
