@@ -20,10 +20,9 @@ import { printHtml } from "@/lib/printPdf";
 import { envFichierNavigateur, partagerFichier, peutPartagerFichier } from "@/lib/partage";
 import type { IgCreator } from "@/lib/instagram";
 import { useT } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 
 const btn =
-  "flex min-h-9 items-center gap-1.5 rounded-full border border-border px-3 text-[11px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-50";
+  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[12px] border border-input bg-surface px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-50";
 
 function coarsePointer(): boolean {
   try {
@@ -123,7 +122,7 @@ export function IgStatsExportButton({ name, ig, big }: { name: string; ig: IgCre
   };
 
   return (
-    <div className={cn("flex flex-wrap items-center gap-2", !big && "mt-3")}>
+    <div className={big ? "flex flex-wrap items-center gap-2" : "contents"}>
       <button
         type="button"
         onClick={exporter}

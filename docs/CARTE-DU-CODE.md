@@ -163,6 +163,7 @@ pour toute l'équipe dans Paramètres → Apparence → « Couleurs des classeur
 | `meet-invite.tsx` | Rendez-vous Google Meet depuis un mail. |
 | `mail-*.tsx` | Briques mail : `mail-shell` (mise en page), `mail-reader` (lecture), `mail-tools` (réponse, transfert, réglages), `mail-composer` (prospection, modèles), `mail-attach` (pièces jointes), `mail-avatar`, `mail-box-chip` (boîte), `mail-collab` (collab liée), `mail-claude` (« Rédiger avec Claude »). |
 | `InstagramCard.tsx`, `TikTokCard.tsx`, `YouTubeCard.tsx`, `BrandInstagram.tsx` | Chiffres réseaux d'un créateur ou d'une marque. |
+| `carte-reseau.tsx` | Pièces communes des trois cartes réseau de la fiche créateur (`InstagramCard`, `TikTokCard`, `YouTubeCard`) : la carte, le titre avec le logo, les tuiles de chiffres alignées, la note, le pied « compte connecté » et la vignette d'une vidéo. |
 | `IgStatsExportButton.tsx` | Bouton « Exporter les stats » de la carte « Instagram du jour » (fiche créateur, agence, fondateurs et membres) : PDF de preuve des statistiques Instagram privées pour une marque (`htmlPdf.ts`, repli `printHtml`), partage du fichier sur iPhone. Absent sans statistiques privées. |
 | `ig-feed-stats.tsx` | « Mes stats » : feed Instagram (12 derniers posts), ce qui marche, chiffres 28 j, audience. Onglet créateur `evolution` et fiche créateur agence. |
 | `HashtagSearch.tsx`, `RivalWatch.tsx`, `TikTokRadar.tsx`, `YouTubeRadar.tsx`, `RadarFrame.tsx`, `SourcingGuide.tsx`, `OutreachComposer.tsx`, `MetaQuotaBadge.tsx` | Outils du Sourcing et du Scouting. |

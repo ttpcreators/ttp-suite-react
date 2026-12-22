@@ -5,10 +5,10 @@ import { Copy, ExternalLink, Link2, RefreshCw, Unlink } from "@/components/icons
 import { cn, titleCase } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
 import { fmtCompact } from "@/lib/timeSeries";
-import { PlatformIcon } from "@/components/ui/platform-icon";
 import { actionAgence, essaisRates, etatConnexion, fmtAgo, fmtEr, fmtPerWeek, followersDelta, igConnect, igDisconnect, igLien, igRefresh, igWhyText, lireRaison, RAISON_AGENCE, useIgConnexions, type IgCreator, type IgSplit } from "@/lib/instagram";
 import { useIsFounder } from "@/lib/useFounder";
 import { IgStatsExportButton } from "@/components/IgStatsExportButton";
+import { BRUT_RESEAU, BTN_RESEAU, BTN_RESEAU_DISCRET, CARTE_RESEAU, NOTE_RESEAU, PIED_RESEAU, PRECISION_RESEAU, TitreReseau, Tuile, Tuiles } from "@/components/carte-reseau";
 
 const jour = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "—");
 
@@ -68,95 +68,83 @@ export function InstagramCard({ creatorId, name, ig, onChange, className }: {
   const delta = followersDelta(ig?.history, 30);
   const ins = ig?.insights;
   const topOf = (s?: IgSplit, n = 2) => (s ?? []).slice(0, n).map((x) => `${x.label.split(",")[0]} ${String(x.pct).replace(".", ",")} %`).join(" · ");
-  const cell = (label: string, value: string, sub?: string) => (
-    <div className="min-w-0 rounded-xl bg-panel px-3 py-2.5">
-      <div className="text-[11px] font-medium text-muted-foreground">{label}</div>
-      <div className="mt-0.5 truncate text-[16px] font-bold tabular-nums text-foreground">{value}</div>
-      {sub && <div className="truncate text-[10px] text-faint">{sub}</div>}
-    </div>
-  );
+  const cell = (label: string, value: string, sub?: string) => <Tuile key={label} label={label} value={value} sub={sub} />;
 
   return (
-    <div className={cn("rounded-2xl border border-border bg-surface p-5", className)}>
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-[14px] font-semibold text-foreground">
-          <PlatformIcon platform="instagram" className="h-4 w-4 shrink-0 text-muted-foreground" /> Instagram du jour
-        </div>
-        <button
-          type="button"
-          onClick={refresh}
-          disabled={!!busy}
-          title="Redemander les chiffres à Meta"
-          className="flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-50 max-md:min-h-11 max-md:text-[13px]"
-        >
-          {busy === "sync" ? <Spin size={14} /> : <RefreshCw className="h-3.5 w-3.5" />} Actualiser
-        </button>
-      </div>
+    <section className={cn(CARTE_RESEAU, className)}>
+      <TitreReseau
+        platform="instagram"
+        action={
+          <button type="button" onClick={refresh} disabled={!!busy} title="Redemander les chiffres à Meta" className={BTN_RESEAU_DISCRET}>
+            {busy === "sync" ? <Spin size={14} /> : <RefreshCw className="h-3.5 w-3.5" />} Actualiser
+          </button>
+        }
+      >
+        Instagram du jour
+      </TitreReseau>
 
       {ig?.followers ? (
         <>
-          <div className="grid grid-cols-2 gap-2">
+          <Tuiles>
             {cell("Abonnés", fmtCompact(ig.followers), delta ? `${delta > 0 ? "+" : "−"}${fmtCompact(Math.abs(delta))} en 30 j` : undefined)}
             {cell("Engagement (sur les abonnés)", fmtEr(ig.er), "Meta · 12 derniers posts")}
             {cell("Rythme", fmtPerWeek(ig.perWeek))}
             {cell("Dernier post", fmtAgoSince(ig.lastPost) || EMPTY)}
-          </div>
-          <div className="mt-2 text-[10px] text-faint">
+          </Tuiles>
+          <div className={cn("mt-2.5", PRECISION_RESEAU)}>
             Donné par Meta {fmtAgo(ig.ok)}{ig.username ? ` · @${ig.username}` : ""}{ig.why ? ` · dernier essai : ${igWhyText(ig.why)}` : ""}
           </div>
         </>
       ) : (
-        <div className="rounded-xl border border-dashed border-border px-3 py-3 text-[12px] text-muted-foreground">
+        <div className={NOTE_RESEAU}>
           {ig?.why ? `Pas de chiffres : ${igWhyText(ig.why)}.` : "Les chiffres arrivent avec le prochain passage (chaque nuit), ou touche « Actualiser »."}
         </div>
       )}
 
       {/* Statistiques privées : seulement si la créatrice a connecté son compte */}
-      <div className="mt-4 border-t border-border pt-3">
+      <div className={PIED_RESEAU}>
         {ig?.link ? (
           <>
             <div className="flex items-center justify-between gap-2">
-              <span className={cn("flex items-center gap-1.5 text-[12px] font-medium", etat === "connecte" ? "text-signaltext" : "text-dangertext")}>
-                <Link2 className="h-3.5 w-3.5" /> {etat === "expire" ? "Connexion expirée" : "Compte connecté"}{ig.link.username ? ` (@${ig.link.username})` : ""}
+              <span className={cn("flex min-w-0 items-start gap-1.5 text-[13px] font-medium leading-snug", etat === "connecte" ? "text-signaltext" : "text-dangertext")}>
+                <Link2 className="mt-px h-4 w-4 shrink-0" /> <span className="min-w-0 [overflow-wrap:anywhere]">{etat === "expire" ? "Connexion expirée" : "Compte connecté"}{ig.link.username ? ` (@${ig.link.username})` : ""}</span>
               </span>
-              <button type="button" onClick={disconnect} disabled={!!busy} className="flex items-center gap-1 text-[11px] text-faint transition-colors hover:text-dangertext disabled:opacity-50">
-                <Unlink className="h-3 w-3" /> Déconnecter
+              <button type="button" onClick={disconnect} disabled={!!busy} className={cn(BTN_RESEAU_DISCRET, "-mr-2.5 hover:text-dangertext")}>
+                <Unlink className="h-3.5 w-3.5" /> Déconnecter
               </button>
             </div>
-            <div className="mt-1 text-[10px] text-faint">
+            <div className={PRECISION_RESEAU}>
               Connecté le {jour(ig.link.at)}
               {ig.link.expires ? ` · jeton valable jusqu'au ${jour(ig.link.expires)}` : ""}
               {etat === "bientot_expire" ? ` · expire dans ${joursRestants} j sans avoir pu être prolongé : envoyer le lien` : ""}
               {etat === "expire" ? " · à reconnecter : envoyer le lien" : ""}
             </div>
             {ins ? (
-              <div className="mt-2 grid grid-cols-2 gap-2">
+              <Tuiles className="mt-3">
                 {cell("Couverture 28 j", ins.reach != null ? fmtCompact(ins.reach) : "—")}
                 {cell("Vues 28 j", ins.views != null ? fmtCompact(ins.views) : "—")}
                 {ins.reelViews ? cell("Vues par reel", fmtCompact(ins.reelViews), "moyenne des derniers reels") : null}
                 {ins.age?.length ? cell("Âge", topOf(ins.age, 1) || "—", "tranche principale") : null}
                 {ins.city?.length ? cell("Ville", topOf(ins.city, 1) || "—", "ville principale") : null}
-              </div>
+              </Tuiles>
             ) : (
-              <div className="mt-1.5 text-[11px] text-faint">
+              <div className={cn("mt-2", PRECISION_RESEAU)}>
                 {ig.insightsWhy === "jeton"
                   ? "Le lien a expiré : il doit reconnecter son Instagram."
                   : ig.insightsWhy === "insights"
                     ? "Meta refuse ses statistiques privées. À vérifier : instagram_manage_insights dans la configuration Facebook Login for Business, son accès avancé (ou un rôle sur l'app pour ce compte), puis le reconnecter avec le lien."
                     : "Ses statistiques privées arrivent au prochain passage."}
                 {ig.insightsWhy === "insights" && ig.insightsErr && (
-                  <div className="mt-1 break-words rounded-lg bg-panel px-2.5 py-1.5 font-mono text-[10px] leading-snug">Meta : {ig.insightsErr}</div>
+                  <div className={cn("mt-2", BRUT_RESEAU)}>Meta : {ig.insightsErr}</div>
                 )}
               </div>
             )}
-            {ins && <div className="mt-2 text-[10px] text-faint">Reportées dans son media kit (vues, âge, villes, pays) · {fmtAgo(ins.at)}</div>}
-            {/* Preuve pour une marque : fondateurs et membres (aucun montant dans le document). */}
-            <IgStatsExportButton name={titleCase(name)} ig={ig} />
+            {ins && <div className={cn("mt-2.5", PRECISION_RESEAU)}>Reportées dans son media kit (vues, âge, villes, pays) · {fmtAgo(ins.at)}</div>}
           </>
         ) : (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] leading-snug text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5">
+              <span className="min-w-0 flex-1 basis-[240px] text-[13px] leading-snug text-muted-foreground">
                 {etat === "echec" && dernier
                   ? <>
                       <span className="font-medium text-dangertext">Connexion ratée</span> le {jour(dernier.at)}
@@ -165,43 +153,41 @@ export function InstagramCard({ creatorId, name, ig, onChange, className }: {
                     </>
                   : "Jamais connecté. Couverture, vues et audience : il connecte son Instagram (depuis son espace, ou ici avec lui)."}
               </span>
-              <button
-                type="button"
-                onClick={connect}
-                disabled={!!busy}
-                className="flex shrink-0 items-center gap-1.5 rounded-full border border-border px-2.5 py-1.5 text-[11px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-50"
-              >
+              <button type="button" onClick={connect} disabled={!!busy} className={BTN_RESEAU}>
                 {busy === "link" ? <Spin size={14} /> : <ExternalLink className="h-3.5 w-3.5" />} Connecter
               </button>
             </div>
             {etat === "echec" && dernier?.message && (
-              <div className="mt-1.5 break-words rounded-lg bg-panel px-2.5 py-1.5 font-mono text-[10px] leading-snug text-faint">Meta : {dernier.message}</div>
+              <div className={cn("mt-2.5", BRUT_RESEAU)}>Meta : {dernier.message}</div>
             )}
           </>
         )}
-        {founder && (
-          <div className="mt-3">
+        {/* Les deux actions, côte à côte : la preuve pour une marque (fondateurs et membres, aucun
+            montant dans le document), et le lien de connexion à envoyer (fondateurs). */}
+        <div className="mt-3 flex flex-wrap items-center gap-2 empty:hidden">
+          {ig?.link && <IgStatsExportButton name={titleCase(name)} ig={ig} />}
+          {founder && (
             <button
               type="button"
               onClick={copierLien}
               disabled={!!busy}
               title="Lien signé, valable 7 jours, pour cette créatrice seulement : elle l'ouvre sans se connecter à TTP Suite"
-              className="flex min-h-9 items-center gap-1.5 rounded-full border border-border px-3 text-[11px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-50"
+              className={BTN_RESEAU}
             >
               {busy === "lien" ? <Spin size={14} /> : <Copy className="h-3.5 w-3.5" />} Copier le lien de connexion
             </button>
-            {lien && (
-              <input
-                readOnly
-                value={lien}
-                onFocus={(e) => e.currentTarget.select()}
-                aria-label="Lien de connexion Instagram"
-                className="mt-2 w-full rounded-lg border border-border bg-panel px-2.5 py-1.5 font-mono text-[10px] text-foreground"
-              />
-            )}
-          </div>
+          )}
+        </div>
+        {founder && lien && (
+          <input
+            readOnly
+            value={lien}
+            onFocus={(e) => e.currentTarget.select()}
+            aria-label="Lien de connexion Instagram"
+            className="mt-2 h-9 w-full rounded-[12px] border border-input bg-field px-3 font-mono text-[12px] text-foreground"
+          />
         )}
       </div>
-    </div>
+    </section>
   );
 }

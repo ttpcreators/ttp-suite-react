@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Picker } from "@/components/ui/form";
-import { Plus, Trash2, Save, Target, GripVertical, CalendarRange, AlertTriangle, MessageSquare, Pencil, X, Phone, MessageCircle, Users, Compass, Mic, Flag, Film, GalleryHorizontalEnd, CircleDashed, Music2, MonitorPlay, Check, ChevronLeft, ChevronRight, type LucideIcon } from "@/components/icons";
+import { Plus, Trash2, Save, Target, CalendarRange, AlertTriangle, Pencil, X, Phone, MessageCircle, Users, Compass, Mic, Flag, Film, GalleryHorizontalEnd, CircleDashed, Music2, MonitorPlay, Check, ChevronLeft, ChevronRight, type LucideIcon } from "@/components/icons";
 import { useAppState, mergeAppStateKey, type AppState } from "@/lib/appState";
 import { supabase } from "@/lib/supabase";
 import { toast } from "@/components/ui/toast";
@@ -23,10 +23,25 @@ import { EMPTY, fmtDay } from "@/lib/dates";
 import { LoadingRows } from "@/components/ui/loading";
 import { EmptyState } from "@/components/ui/empty-state";
 
-const IN = "w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-primary/15";
 const LBL = "mb-1 block text-[12px] font-medium text-muted-foreground";
 
 type Mode = "view" | "edit";
+
+// Cartes du suivi sur la fiche créateur (agence) : la carte commune de l'app, des boutons à coins de
+// 12 px, des tuiles et des filets à la place des cadres dans les cadres. `@container` : le contenu
+// se range selon la largeur de la carte (une ou deux colonnes sur la fiche), pas selon l'écran.
+const CARTE = "@container rounded-[20px] border border-border bg-surface p-4 shadow-card md:p-5";
+const TITRE = "text-[17px] font-medium leading-tight text-foreground";
+const BTN_CLAIR = "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-[12px] border border-input bg-surface px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:pointer-events-none disabled:opacity-40";
+const BTN_BLEU = "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-[12px] bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50";
+const BTN_SUPPR = "grid h-9 w-9 shrink-0 place-items-center rounded-[12px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-destructive";
+const CHAMP = "w-full rounded-[12px] border border-input bg-surface px-3 py-2 text-sm text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-primary/15";
+const NOMBRE = "h-10 w-full min-w-0 rounded-[12px] border border-input bg-surface px-2 text-center text-sm tabular-nums text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-primary/15";
+const PUCE = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium";
+const VIDE = "rounded-[14px] bg-field px-4 py-6 text-center text-[13px] leading-relaxed text-muted-foreground";
+const LIEN = "font-medium text-primary underline-offset-2 hover:underline";
+/** Un mois, un échange : l'un sous l'autre, séparés par un filet. */
+const ENTREE = "py-4 first:pt-0 last:pb-0";
 
 /** Un profil est-il vide (→ ouvrir directement en édition) ? */
 function profileIsEmpty(p: EditorialProfile): boolean {
@@ -41,33 +56,37 @@ const EXCHANGE_ICON: Record<ExchangeType, typeof Phone> = { appel: Phone, messag
 /** Bouton « Modifier » (passe une carte en édition) — homogène sur les 3 cartes. */
 function EditBtn({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+    <button type="button" onClick={onClick} className={BTN_CLAIR}>
       <Pencil className="h-3.5 w-3.5" /> Modifier
     </button>
   );
 }
-/** Bloc lecture « label + valeur » (rien si vide). */
-function ReadBlock({ label, children }: { label: string; children: React.ReactNode }) {
+/** Ligne de fiche « libellé | valeur » (l'un sous l'autre quand la carte est étroite). */
+function Ligne({ label, note, children }: { label: string; note?: string; children: React.ReactNode }) {
   return (
-    <div>
-      <div className={LBL}>{label}</div>
-      <div className="text-[13px] leading-relaxed text-foreground">{children}</div>
+    <div className="grid gap-x-5 gap-y-1.5 py-3.5 first:pt-0 last:pb-0 @[30rem]:grid-cols-[180px_minmax(0,1fr)]">
+      <div className="text-[13px] leading-snug text-muted-foreground @[30rem]:pt-0.5">
+        {label}
+        {note && <div className="mt-0.5 text-[12px] tabular-nums">{note}</div>}
+      </div>
+      <div className="min-w-0 text-[14px] leading-relaxed text-foreground">{children}</div>
     </div>
   );
 }
-/** Tuiles de cadence (réel + éventuel /reco), lecture seule. */
+/** Tuiles de cadence (réel + éventuel /reco), lecture seule : les 5 types de contenu sur une rangée.
+ *  Face à une cadence recommandée, le chiffre passe au vert quand elle est tenue. */
 function CadenceTiles({ cadence, reco }: { cadence: Cadence; reco?: Cadence }) {
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+    <div className="grid grid-cols-5 gap-1.5">
       {CADENCE_FIELDS.map((f) => {
         const r = reco?.[f.key] ?? 0;
-        const below = r > 0 && cadence[f.key] < r;
+        const tenue = r > 0 && cadence[f.key] >= r;
         return (
-          <div key={f.key} className={cn("rounded-xl border bg-panel/50 px-2.5 py-2.5 text-center", below ? "border-border" : "border-border")}>
-            <div className={cn("text-lg font-semibold tabular-nums", below ? "text-amber" : "text-foreground")}>
-              {cadence[f.key]}{r > 0 && <span className="text-[11px] font-medium text-faint"> / {r}</span>}
+          <div key={f.key} className="min-w-0 rounded-[12px] bg-field px-1 py-2 text-center">
+            <div className={cn("whitespace-nowrap text-[17px] font-medium leading-tight tabular-nums", tenue ? "text-ok" : "text-foreground")}>
+              {cadence[f.key]}{r > 0 && <span className="text-[12px] font-normal text-muted-foreground"> / {r}</span>}
             </div>
-            <div className="mt-0.5 whitespace-nowrap break-normal text-[11px] font-medium text-muted-foreground">{f.short}</div>
+            <div className="mt-0.5 truncate text-[12px] text-muted-foreground">{f.short}</div>
           </div>
         );
       })}
@@ -147,116 +166,105 @@ export function EditorialProfileCard({ name }: { name: string }) {
   const cancel = () => { setP(savedP.current ?? normProfile(data?.[key])); setMode("view"); };
 
   const recoTotal = cadenceTotal(cur.cadenceReco);
+  const piliers = cur.piliers.filter(Boolean);
+  const conformiteOk = ["ok", "conforme", "à jour", "a jour"].includes(norm(cur.conformite));
 
   return (
-    <section className="rounded-[24px] bg-surface p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <Target className="h-4 w-4 text-muted-foreground" /> Fiche éditoriale
-        </div>
+    <section className={CARTE}>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h2 className={TITRE}>Fiche éditoriale</h2>
         {mode === "view" ? (
           <EditBtn onClick={enterEdit} />
         ) : (
-          <button type="button" onClick={cancel} className="flex items-center gap-1.5 rounded-full border border-border px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover">
+          <button type="button" onClick={cancel} className={BTN_CLAIR}>
             <X className="h-3.5 w-3.5" /> Annuler
           </button>
         )}
       </div>
 
-      {/* ─────────── LECTURE ─────────── */}
+      {/* ─────────── LECTURE : une ligne par rubrique, dans l'ordre des étapes ─────────── */}
       {mode === "view" && (
         profileIsEmpty(cur) ? (
-          <div className="rounded-xl border border-dashed border-border bg-panel/40 px-4 py-8 text-center text-[13px] text-muted-foreground">
-            Fiche éditoriale vide. <button type="button" onClick={enterEdit} className="font-semibold text-primary underline-offset-2 hover:underline">La remplir</button> pour cadrer la ligne du créateur.
+          <div className={VIDE}>
+            Fiche éditoriale vide. <button type="button" onClick={enterEdit} className={LIEN}>La remplir</button> pour cadrer la ligne du créateur.
           </div>
         ) : (
-          <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {cur.piliers.filter(Boolean).length > 0 && (
-                <ReadBlock label="Piliers de contenu">
-                  <div className="flex flex-wrap gap-1.5">
-                    {cur.piliers.filter(Boolean).map((p2, i) => <span key={i} className="rounded-full bg-panel px-2.5 py-1 text-[12px] font-medium text-foreground">{p2}</span>)}
-                  </div>
-                </ReadBlock>
-              )}
-              {cur.plateformes.length > 0 && (
-                <ReadBlock label="Plateformes prioritaires">
-                  <div className="flex flex-wrap gap-1.5">
-                    {cur.plateformes.map((pl) => (
-                      <span key={pl} className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[12px] font-semibold text-foreground">
-                        <PlatformIcon platform={pl} className="h-3.5 w-3.5" /> {platPrioLabel[pl]}
-                      </span>
-                    ))}
-                  </div>
-                </ReadBlock>
-              )}
-              {cur.positionnement && <ReadBlock label="Niche & positionnement">{cur.positionnement}</ReadBlock>}
-              {cur.tonalite && <ReadBlock label="Ton de voix">{cur.tonalite}</ReadBlock>}
-            </div>
+          <div className="divide-y divide-border">
+            {cur.positionnement && <Ligne label="Niche & positionnement">{cur.positionnement}</Ligne>}
+            {cur.tonalite && <Ligne label="Ton de voix">{cur.tonalite}</Ligne>}
+            {piliers.length > 0 && (
+              <Ligne label="Piliers de contenu">
+                <div className="flex flex-wrap gap-1.5">
+                  {piliers.map((p2, i) => <span key={i} className={cn(PUCE, "bg-field text-foreground")}>{p2}</span>)}
+                </div>
+              </Ligne>
+            )}
+            {cur.plateformes.length > 0 && (
+              <Ligne label="Plateformes prioritaires">
+                <div className="flex flex-wrap gap-1.5">
+                  {cur.plateformes.map((pl) => (
+                    <span key={pl} className={cn(PUCE, "bg-field text-foreground")}>
+                      <PlatformIcon platform={pl} className="h-3.5 w-3.5" /> {platPrioLabel[pl]}
+                    </span>
+                  ))}
+                </div>
+              </Ligne>
+            )}
             {cur.objectifs90 && (
-              <ReadBlock label="Objectifs 90 jours">
-                <p className="whitespace-pre-wrap rounded-xl bg-panel/50 px-3.5 py-3 leading-relaxed">{cur.objectifs90}</p>
-              </ReadBlock>
+              <Ligne label="Objectifs 90 jours">
+                <p className="whitespace-pre-wrap">{cur.objectifs90}</p>
+              </Ligne>
             )}
             {recoTotal > 0 && (
-              <div>
-                <div className="mb-1 flex items-center justify-between">
-                  <span className={LBL + " mb-0"}>Cadence recommandée / mois</span>
-                  <span className="text-[11px] text-faint">{recoTotal} contenus/mois</span>
-                </div>
+              <Ligne label="Cadence recommandée / mois" note={`${recoTotal} contenus/mois`}>
                 <CadenceTiles cadence={cur.cadenceReco} />
-              </div>
+              </Ligne>
             )}
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border pt-3">
-              {cur.dateEntree && <ReadBlock label="Entrée agence">{frDMY(cur.dateEntree)}</ReadBlock>}
-              {cur.conformite && (
-                <ReadBlock label="Conformité (loi 2023-451)">
-                  {(() => { const ok = ["ok", "conforme", "à jour", "a jour"].includes(norm(cur.conformite)); return (
-                    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold", ok ? "bg-signal/10 text-signaltext" : "bg-foreground/[0.06] text-amber")}>
-                      {ok ? "✓ " : <AlertTriangle className="h-3 w-3" />} {cur.conformite}
-                    </span>
-                  ); })()}
-                </ReadBlock>
-              )}
-            </div>
+            {cur.dateEntree && (
+              <Ligne label="Entrée agence">
+                <span className="tabular-nums">{frDMY(cur.dateEntree)}</span>
+              </Ligne>
+            )}
+            {cur.conformite && (
+              <Ligne label="Conformité (loi 2023-451)">
+                <span className={cn("inline-flex items-start gap-1.5", conformiteOk ? "text-ok" : "text-wait")}>
+                  {conformiteOk ? <Check className="mt-1 h-3.5 w-3.5 shrink-0" /> : <AlertTriangle className="mt-1 h-3.5 w-3.5 shrink-0" />} {cur.conformite}
+                </span>
+              </Ligne>
+            )}
           </div>
         )
       )}
 
-      {/* ─────────── ÉDITION (wizard multi-étapes) ─────────── */}
+      {/* ─────────── ÉDITION (5 étapes) ─────────── */}
       {mode === "edit" && (() => {
         const STEPS = ["Positionnement", "Piliers", "Plateformes", "Objectifs", "Agence"];
         const lastStep = STEPS.length - 1;
         const s = Math.min(step, lastStep);
         return (
           <div>
-            {/* Indicateur de progression */}
-            <div className="mb-5">
-              <div className="mb-2 flex justify-between">
-                {STEPS.map((title, i) => (
-                  <button key={i} type="button" onClick={() => { if (i <= s) setStep(i); }} className="flex flex-1 flex-col items-center gap-1.5" aria-label={title}>
-                    <span className={cn("h-3.5 w-3.5 rounded-full transition-colors", i < s ? "bg-primary" : i === s ? "bg-primary ring-4 ring-primary/15" : "bg-muted")} />
-                    {/* Libellés lisibles partout (12 px) ; sur téléphone, seul celui de l'étape en cours. */}
-                    <span className={cn("text-[12px] font-medium", i === s ? "text-primary" : "text-faint max-sm:hidden")}>{title}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                <div className="h-full rounded-full bg-primary transition-all duration-300" style={{ width: `${(s / lastStep) * 100}%` }} />
-              </div>
+            {/* Un trait par étape, bleu jusqu'à celle en cours ; un clic ramène à une étape déjà vue. */}
+            <div className="mb-5 flex gap-1.5">
+              {STEPS.map((title, i) => (
+                <button key={i} type="button" onClick={() => { if (i <= s) setStep(i); }} aria-label={title} aria-current={i === s ? "step" : undefined} className={cn("flex min-w-0 flex-1 flex-col gap-2 py-1 text-left", i > s && "cursor-default")}>
+                  <span className={cn("h-1 w-full rounded-full transition-colors", i <= s ? "bg-primary" : "bg-muted")} />
+                  {/* Carte étroite (téléphone) : seul le nom de l'étape en cours. */}
+                  <span className={cn("whitespace-nowrap text-[12px]", i === s ? "font-medium text-primary" : "text-muted-foreground @max-md:hidden")}>{title}</span>
+                </button>
+              ))}
             </div>
 
             {/* Contenu de l'étape */}
             <div className="min-h-[190px]">
               {s === 0 && (
-                <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-3.5">
                   <div>
                     <label className={LBL}>Niche & positionnement</label>
-                    <input value={cur.positionnement} onChange={(e) => set({ positionnement: e.target.value })} placeholder="Ex : Fitness premium, esthétique épurée" className={IN} />
+                    <input value={cur.positionnement} onChange={(e) => set({ positionnement: e.target.value })} placeholder="Ex : Fitness premium, esthétique épurée" className={CHAMP} />
                   </div>
                   <div>
                     <label className={LBL}>Tonalité / ton de voix</label>
-                    <input value={cur.tonalite} onChange={(e) => set({ tonalite: e.target.value })} placeholder="Ex : Bienveillant, direct, expert accessible" className={IN} />
+                    <input value={cur.tonalite} onChange={(e) => set({ tonalite: e.target.value })} placeholder="Ex : Bienveillant, direct, expert accessible" className={CHAMP} />
                   </div>
                 </div>
               )}
@@ -266,21 +274,20 @@ export function EditorialProfileCard({ name }: { name: string }) {
                   <label className={LBL}>Piliers de contenu</label>
                   <div className="flex flex-col gap-2">
                     {cur.piliers.map((pil, i) => (
-                      <div key={i} className="flex items-center gap-2">
-                        <GripVertical className="h-3.5 w-3.5 shrink-0 text-faint" />
+                      <div key={i} className="flex items-center gap-1.5">
                         <input
                           value={pil}
                           onChange={(e) => set({ piliers: cur.piliers.map((x, j) => (j === i ? e.target.value : x)) })}
                           placeholder={`Pilier ${i + 1} (ex : routine sport, coulisses…)`}
-                          className={IN}
+                          className={CHAMP}
                         />
-                        <button type="button" onClick={() => set({ piliers: cur.piliers.filter((_, j) => j !== i) })} className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-destructive">
+                        <button type="button" onClick={() => set({ piliers: cur.piliers.filter((_, j) => j !== i) })} title="Retirer ce pilier" aria-label={`Retirer le pilier ${i + 1}`} className={BTN_SUPPR}>
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
                     ))}
                   </div>
-                  <button type="button" onClick={() => set({ piliers: [...cur.piliers, ""] })} className="mt-2 flex items-center gap-1.5 rounded-full border border-dashed border-border px-3 py-1.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+                  <button type="button" onClick={() => set({ piliers: [...cur.piliers, ""] })} className={cn(BTN_CLAIR, "mt-2.5")}>
                     <Plus className="h-3.5 w-3.5" /> Ajouter un pilier
                   </button>
                 </div>
@@ -293,7 +300,7 @@ export function EditorialProfileCard({ name }: { name: string }) {
                     {PLATFORMS_PRIO.map((pl) => {
                       const on = cur.plateformes.includes(pl);
                       return (
-                        <button key={pl} type="button" onClick={() => togglePlat(pl)} className={cn("flex items-center gap-1.5 rounded-full px-3 py-2 text-[12px] font-semibold transition-colors", on ? "bg-primary text-primary-foreground" : "border border-border text-muted-foreground hover:bg-rowhover")}>
+                        <button key={pl} type="button" aria-pressed={on} onClick={() => togglePlat(pl)} className={cn("inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors", on ? "bg-primary text-primary-foreground" : "border border-input text-foreground hover:bg-rowhover")}>
                           <PlatformIcon platform={pl} className="h-3.5 w-3.5" /> {platPrioLabel[pl]}
                         </button>
                       );
@@ -306,22 +313,22 @@ export function EditorialProfileCard({ name }: { name: string }) {
                 <div className="flex flex-col gap-4">
                   <div>
                     <label className={LBL}>Objectifs 90 jours</label>
-                    <textarea value={cur.objectifs90} onChange={(e) => set({ objectifs90: e.target.value })} rows={3} placeholder="Ex : Passer de 45K à 60K abonnés, stabiliser 3 %+ d'engagement, lancer une série signature…" className={IN + " resize-y leading-relaxed"} />
+                    <textarea value={cur.objectifs90} onChange={(e) => set({ objectifs90: e.target.value })} rows={3} placeholder="Ex : Passer de 45K à 60K abonnés, stabiliser 3 %+ d'engagement, lancer une série signature…" className={cn(CHAMP, "resize-y leading-relaxed")} />
                   </div>
                   <div>
-                    <div className="mb-1 flex items-center justify-between">
+                    <div className="mb-1 flex items-baseline justify-between gap-3">
                       <label className={LBL + " mb-0"}>Cadence recommandée / mois</label>
-                      <span className="text-[11px] text-faint">{recoTotal} contenus/mois</span>
+                      <span className="text-[12px] tabular-nums text-muted-foreground">{recoTotal} contenus/mois</span>
                     </div>
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                    <div className="grid grid-cols-3 gap-2 @md:grid-cols-5">
                       {CADENCE_FIELDS.map((f) => (
-                        <label key={f.key} className="flex flex-col gap-1">
-                          <span className="text-[11px] font-medium text-muted-foreground">{f.label}</span>
-                          <input type="number" min={0} value={cur.cadenceReco[f.key]} onChange={(e) => setCad(f.key, parseInt(e.target.value, 10) || 0)} className="w-full rounded-md border border-border bg-surface px-2.5 py-2 text-center text-sm tabular-nums outline-none focus:border-primary" />
+                        <label key={f.key} className="flex min-w-0 flex-col gap-1">
+                          <span className="truncate text-[12px] text-muted-foreground">{f.label}</span>
+                          <input type="number" min={0} value={cur.cadenceReco[f.key]} onChange={(e) => setCad(f.key, parseInt(e.target.value, 10) || 0)} className={NOMBRE} />
                         </label>
                       ))}
                     </div>
-                    <p className="mt-1.5 text-[11px] text-faint">Sert de référence : le suivi mensuel compare le réel à cette cadence (et déclenche l'alerte sous-performance).</p>
+                    <p className="mt-2 text-[12px] leading-snug text-muted-foreground">Sert de référence : le suivi mensuel compare le réel à cette cadence (et déclenche l'alerte sous-performance).</p>
                   </div>
                 </div>
               )}
@@ -330,29 +337,29 @@ export function EditorialProfileCard({ name }: { name: string }) {
                 <div className="flex flex-col gap-4">
                   <div>
                     <label className={LBL}>Date d'entrée dans l'agence</label>
-                    <DateInput value={cur.dateEntree} onChange={(v) => set({ dateEntree: v })} className={IN} />
+                    <DateInput value={cur.dateEntree} onChange={(v) => set({ dateEntree: v })} className={CHAMP} />
                   </div>
                   <div>
                     <label className={LBL}>Conformité (loi 2023-451)</label>
-                    <input value={cur.conformite} onChange={(e) => set({ conformite: e.target.value })} placeholder="Ex : OK / à vérifier, mentions « Publicité » systématiques ?" className={IN} />
-                    <p className="mt-1.5 text-[11px] text-faint">Écris « OK » quand c'est à jour ; tout autre texte lève une alerte de conformité.</p>
+                    <input value={cur.conformite} onChange={(e) => set({ conformite: e.target.value })} placeholder="Ex : OK / à vérifier, mentions « Publicité » systématiques ?" className={CHAMP} />
+                    <p className="mt-2 text-[12px] leading-snug text-muted-foreground">Écris « OK » quand c'est à jour ; tout autre texte lève une alerte de conformité.</p>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Navigation du wizard */}
+            {/* Précédent, étape, Suivant (ou Enregistrer à la dernière) */}
             <div className="mt-5 flex items-center justify-between gap-3 border-t border-border pt-4">
-              <button type="button" onClick={() => setStep((x) => Math.max(0, x - 1))} disabled={s === 0} className="flex items-center gap-1.5 rounded-full border border-border px-3.5 py-2 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-rowhover disabled:pointer-events-none disabled:opacity-40">
+              <button type="button" onClick={() => setStep((x) => Math.max(0, x - 1))} disabled={s === 0} className={BTN_CLAIR}>
                 <ChevronLeft className="h-4 w-4" /> Précédent
               </button>
-              <span className="text-[11px] text-faint">Étape {s + 1} / {STEPS.length}</span>
+              <span className="text-[12px] tabular-nums text-muted-foreground">Étape {s + 1} / {STEPS.length}</span>
               {s < lastStep ? (
-                <button type="button" onClick={() => setStep((x) => Math.min(lastStep, x + 1))} className="flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90">
+                <button type="button" onClick={() => setStep((x) => Math.min(lastStep, x + 1))} className={BTN_BLEU}>
                   Suivant <ChevronRight className="h-4 w-4" />
                 </button>
               ) : (
-                <button type="button" onClick={save} disabled={saving || loading || loadedKey !== key} className="flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50">
+                <button type="button" onClick={save} disabled={saving || loading || loadedKey !== key} className={BTN_BLEU}>
                   <Check className="h-4 w-4" /> {saving ? "Enregistrement…" : "Enregistrer"}
                 </button>
               )}
@@ -434,26 +441,40 @@ export function MonthlyTracking({ name }: { name: string }) {
   const cancel = () => { setLocal(savedList.current.slice()); setMode("view"); };
 
   const recoTotal = cadenceTotal(reco);
+  // Le mois, sa pastille « 28 / 46 contenus » (verte quand la cadence recommandée est tenue), la dérive.
+  const enTete = (m: MonthEntry) => {
+    const realTotal = cadenceTotal(m.cadence);
+    const ratio = recoTotal > 0 ? realTotal / recoTotal : 1;
+    const badge = recoTotal === 0 ? "bg-field text-muted-foreground" : ratio >= 1 ? "bg-ok-soft text-ok" : "bg-wait-soft text-wait";
+    return (
+      <>
+        <h3 className="text-[14px] font-medium text-foreground">{monthLabel(m.month)}</h3>
+        <span className={cn(PUCE, "tabular-nums", badge)}>{realTotal}{recoTotal > 0 ? ` / ${recoTotal}` : ""} contenus</span>
+        {m.derive && <span className={cn(PUCE, "bg-wait-soft text-wait")}><AlertTriangle className="h-3.5 w-3.5" /> Dérive</span>}
+      </>
+    );
+  };
+  // Ce que le créateur a déclaré lui-même ce mois-là (rappel, en petit).
+  const declare = (month: string) =>
+    CADENCE_FIELDS.map((f) => <span key={f.key} className="tabular-nums">{f.short} <span className="font-medium text-foreground">{selfCad[month][f.key]}</span></span>);
 
   return (
-    <section className="rounded-[24px] bg-surface p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <CalendarRange className="h-4 w-4 text-muted-foreground" /> Suivi mensuel
-        </div>
+    <section className={CARTE}>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h2 className={TITRE}>Suivi mensuel</h2>
         {mode === "view" ? (
           <EditBtn onClick={() => setMode("edit")} />
         ) : (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {sorted.length > 0 && (
-              <button type="button" onClick={cancel} className="flex items-center gap-1.5 rounded-full border border-border px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover">
+              <button type="button" onClick={cancel} className={BTN_CLAIR}>
                 <X className="h-3.5 w-3.5" /> Annuler
               </button>
             )}
-            <button type="button" onClick={addMonth} className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+            <button type="button" onClick={addMonth} className={BTN_CLAIR}>
               <Plus className="h-3.5 w-3.5" /> Ajouter le mois
             </button>
-            <button type="button" onClick={save} disabled={saving || loading || loadedKey !== key} className="flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50">
+            <button type="button" onClick={save} disabled={saving || loading || loadedKey !== key} className={BTN_BLEU}>
               <Save className="h-3.5 w-3.5" /> {saving ? "…" : "Enregistrer"}
             </button>
           </div>
@@ -463,136 +484,110 @@ export function MonthlyTracking({ name }: { name: string }) {
       {/* ─────────── LECTURE ─────────── */}
       {mode === "view" && (
         sorted.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-panel/40 px-4 py-8 text-center text-[13px] text-muted-foreground">
-            Aucun mois suivi. <button type="button" onClick={() => setMode("edit")} className="font-semibold text-primary underline-offset-2 hover:underline">Ajouter un mois</button> pour suivre la cadence réelle.
+          <div className={VIDE}>
+            Aucun mois suivi. <button type="button" onClick={() => setMode("edit")} className={LIEN}>Ajouter un mois</button> pour suivre la cadence réelle.
           </div>
         ) : (
-          <div className="flex flex-col gap-3">
-            {sorted.map((m) => {
-              const realTotal = cadenceTotal(m.cadence);
-              const ratio = recoTotal > 0 ? realTotal / recoTotal : 1;
-              const badge = recoTotal === 0 ? "bg-panel text-faint" : ratio >= 1 ? "bg-ok-soft text-ok" : "bg-wait-soft text-wait";
-              return (
-                <div key={m.month} className="rounded-xl border border-border bg-panel/40 p-4">
-                  <div className="mb-3 flex flex-wrap items-center gap-2">
-                    <span className="text-[13px] font-semibold text-foreground">{monthLabel(m.month)}</span>
-                    <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums", badge)}>{realTotal}{recoTotal > 0 ? ` / ${recoTotal}` : ""} contenus</span>
-                    {m.derive && <span className="inline-flex items-center gap-1 rounded-full bg-foreground/[0.06] px-2 py-0.5 text-[10px] font-semibold text-amber"><AlertTriangle className="h-3 w-3" /> Dérive</span>}
+          <div className="divide-y divide-border">
+            {sorted.map((m) => (
+              <div key={m.month} className={ENTREE}>
+                <div className="mb-3 flex flex-wrap items-center gap-2">{enTete(m)}</div>
+                <CadenceTiles cadence={m.cadence} reco={reco} />
+                {selfCad[m.month] && (
+                  <p className="mt-2.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] text-muted-foreground">
+                    <span>Déclaré par le créateur</span>
+                    {declare(m.month)}
+                  </p>
+                )}
+                {(m.erInsta || m.erTiktok || m.vuesMoy) && (
+                  <dl className="mt-3.5 grid grid-cols-3 gap-x-4">
+                    {[{ l: "Engagement Instagram", v: m.erInsta }, { l: "Engagement TikTok", v: m.erTiktok }, { l: "Vues moyennes", v: m.vuesMoy }].map((x) => (
+                      <div key={x.l} className="min-w-0">
+                        <dt className="text-[12px] leading-snug text-muted-foreground">{x.l}</dt>
+                        <dd className="mt-0.5 text-[15px] font-medium tabular-nums text-foreground">{x.v || "—"}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                {m.faits && <p className="mt-3.5 whitespace-pre-wrap text-[14px] leading-relaxed text-foreground">{m.faits}</p>}
+                {m.derive && m.deriveNote && (
+                  <div className="mt-3 flex items-start gap-2 rounded-[12px] bg-wait-soft px-3 py-2.5 text-[13px] leading-relaxed text-wait">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> <span>{m.deriveNote}</span>
                   </div>
-                  <CadenceTiles cadence={m.cadence} reco={reco} />
-                  {selfCad[m.month] && (
-                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-dashed border-border bg-panel/40 px-3 py-2 text-[11px] text-muted-foreground">
-                      <span className="font-medium text-muted-foreground">Déclaré par le créateur</span>
-                      {CADENCE_FIELDS.map((f) => <span key={f.key} className="tabular-nums">{f.short} <span className="font-semibold text-foreground">{selfCad[m.month][f.key]}</span></span>)}
-                    </div>
-                  )}
-                  {(m.erInsta || m.erTiktok || m.vuesMoy) && (
-                    <div className="mt-3 grid grid-cols-3 gap-2">
-                      {[{ l: "Engagement Instagram", v: m.erInsta }, { l: "Engagement TikTok", v: m.erTiktok }, { l: "Vues moyennes", v: m.vuesMoy }].map((x) => (
-                        <div key={x.l} className="rounded-xl bg-panel/60 px-3 py-2.5">
-                          <div className="text-[15px] font-semibold text-foreground">{x.v || "—"}</div>
-                          <div className="mt-0.5 text-[11px] font-medium text-muted-foreground">{x.l}</div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {m.faits && <p className="mt-3 whitespace-pre-wrap rounded-xl bg-panel/50 px-3.5 py-3 text-[13px] leading-relaxed text-foreground">{m.faits}</p>}
-                  {m.derive && m.deriveNote && (
-                    <div className="mt-2 flex items-start gap-2 rounded-xl bg-foreground/[0.06] px-3.5 py-3 text-[13px] leading-relaxed text-amber">
-                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> <span>{m.deriveNote}</span>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+                )}
+              </div>
+            ))}
           </div>
         )
       )}
 
       {/* ─────────── ÉDITION ─────────── */}
       {mode === "edit" && (sorted.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-panel/40 px-4 py-8 text-center text-[13px] text-muted-foreground">
+        <div className={VIDE}>
           Aucun mois suivi. « Ajouter le mois » crée l'enregistrement du mois en cours.
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
-          {sorted.map((m) => {
-            const realTotal = cadenceTotal(m.cadence);
-            const ratio = recoTotal > 0 ? realTotal / recoTotal : 1;
-            const badge = recoTotal === 0 ? "bg-panel text-faint" : ratio >= 1 ? "bg-ok-soft text-ok" : "bg-wait-soft text-wait";
-            return (
-              <div key={m.month} className="rounded-xl border border-border bg-panel/40 p-3.5">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[13px] font-semibold text-foreground">{monthLabel(m.month)}</span>
-                    <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums", badge)}>
-                      {realTotal}{recoTotal > 0 ? ` / ${recoTotal}` : ""} contenus
-                    </span>
-                    {m.derive && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-foreground/[0.06] px-2 py-0.5 text-[10px] font-semibold text-amber">
-                        <AlertTriangle className="h-3 w-3" /> Dérive
-                      </span>
-                    )}
-                  </div>
-                  <button type="button" onClick={() => setLocal((l) => (l ?? []).filter((x) => x.month !== m.month))} className="grid h-7 w-7 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-destructive">
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-
-                {/* Cadence réelle vs recommandée */}
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-                  {CADENCE_FIELDS.map((f) => (
-                    <label key={f.key} className="flex flex-col gap-1">
-                      <span className="text-[11px] font-medium text-muted-foreground">
-                        {f.short} <span className="text-faint/70">/ {reco[f.key]}</span>
-                      </span>
-                      <input type="number" min={0} value={m.cadence[f.key]} onChange={(e) => editCad(m.month, f.key, parseInt(e.target.value, 10) || 0)} className={cn("w-full rounded-md border bg-surface px-2 py-1.5 text-center text-sm tabular-nums outline-none focus:border-primary", reco[f.key] > 0 && m.cadence[f.key] < reco[f.key] ? "border-border" : "border-border")} />
-                    </label>
-                  ))}
-                </div>
-
-                {/* Cadence auto-déclarée par le créateur (rappel, lecture seule) */}
-                {selfCad[m.month] && (
-                  <button
-                    type="button"
-                    onClick={() => editMonth(m.month, { cadence: { ...selfCad[m.month] } })}
-                    title="Cliquer pour reprendre ces chiffres dans ton évaluation"
-                    className="mt-2 flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-dashed border-border bg-panel/40 px-3 py-2 text-left text-[11px] text-muted-foreground transition-colors hover:bg-rowhover"
-                  >
-                    <span className="font-medium text-muted-foreground">Déclaré par le créateur</span>
-                    {CADENCE_FIELDS.map((f) => (
-                      <span key={f.key} className="tabular-nums">{f.short} <span className="font-semibold text-foreground">{selfCad[m.month][f.key]}</span></span>
-                    ))}
-                    <span className="ml-auto text-[10px] text-faint">↳ reprendre</span>
-                  </button>
-                )}
-
-                {/* Engagement + vues */}
-                <div className="mt-2 grid grid-cols-3 gap-2">
-                  <Field label="Engagement Instagram"><input value={m.erInsta} onChange={(e) => editMonth(m.month, { erInsta: e.target.value })} placeholder="3,5 %" className={IN} /></Field>
-                  <Field label="Engagement TikTok"><input value={m.erTiktok} onChange={(e) => editMonth(m.month, { erTiktok: e.target.value })} placeholder="6 %" className={IN} /></Field>
-                  <Field label="Vues moyennes"><input value={m.vuesMoy} onChange={(e) => editMonth(m.month, { vuesMoy: e.target.value })} placeholder="45 K" className={IN} /></Field>
-                </div>
-
-                {/* Faits marquants */}
-                <div className="mt-2">
-                  <label className={LBL}>Faits marquants du mois</label>
-                  <textarea value={m.faits} onChange={(e) => editMonth(m.month, { faits: e.target.value })} rows={2} placeholder="Ex : Reel viral 300K, collab Sephora signée, baisse de régularité mi-mois…" className={IN + " resize-y leading-relaxed"} />
-                </div>
-
-                {/* Dérive éditoriale */}
-                <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-start">
-                  <button type="button" onClick={() => editMonth(m.month, { derive: !m.derive })} className={cn("flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-[12px] font-semibold transition-colors", m.derive ? "bg-foreground/[0.06] text-amber" : "border border-border text-muted-foreground hover:bg-rowhover")}>
-                    <span className={cn("grid h-4 w-4 place-items-center rounded", m.derive ? "bg-primary text-primary-foreground" : "border border-border")}>{m.derive && "!"}</span>
-                    Dérive éditoriale
-                  </button>
-                  {m.derive && (
-                    <input value={m.deriveNote} onChange={(e) => editMonth(m.month, { deriveNote: e.target.value })} placeholder="Décris l'écart à la ligne éditoriale…" className={IN} />
-                  )}
-                </div>
+        <div className="divide-y divide-border">
+          {sorted.map((m) => (
+            <div key={m.month} className={ENTREE}>
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">{enTete(m)}</div>
+                <button type="button" onClick={() => setLocal((l) => (l ?? []).filter((x) => x.month !== m.month))} title="Supprimer ce mois" aria-label={`Supprimer ${monthLabel(m.month)}`} className={BTN_SUPPR}>
+                  <Trash2 className="h-4 w-4" />
+                </button>
               </div>
-            );
-          })}
+
+              {/* Cadence réelle vs recommandée */}
+              <div className="grid grid-cols-3 gap-2 @md:grid-cols-5">
+                {CADENCE_FIELDS.map((f) => (
+                  <label key={f.key} className="flex min-w-0 flex-col gap-1">
+                    <span className="truncate text-[12px] text-muted-foreground">
+                      {f.short} / {reco[f.key]}
+                    </span>
+                    <input type="number" min={0} value={m.cadence[f.key]} onChange={(e) => editCad(m.month, f.key, parseInt(e.target.value, 10) || 0)} className={NOMBRE} />
+                  </label>
+                ))}
+              </div>
+
+              {/* Cadence auto-déclarée par le créateur : un clic la reprend dans l'évaluation */}
+              {selfCad[m.month] && (
+                <button
+                  type="button"
+                  onClick={() => editMonth(m.month, { cadence: { ...selfCad[m.month] } })}
+                  title="Cliquer pour reprendre ces chiffres dans ton évaluation"
+                  className="mt-2.5 flex w-full flex-wrap items-center gap-x-3 gap-y-0.5 rounded-[12px] bg-field px-3 py-2 text-left text-[12px] text-muted-foreground transition-colors hover:bg-rowhover"
+                >
+                  <span>Déclaré par le créateur</span>
+                  {declare(m.month)}
+                  <span className="ml-auto font-medium text-primary">Reprendre</span>
+                </button>
+              )}
+
+              {/* Engagement + vues */}
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                <Field label="Engagement Instagram"><input value={m.erInsta} onChange={(e) => editMonth(m.month, { erInsta: e.target.value })} placeholder="3,5 %" className={CHAMP} /></Field>
+                <Field label="Engagement TikTok"><input value={m.erTiktok} onChange={(e) => editMonth(m.month, { erTiktok: e.target.value })} placeholder="6 %" className={CHAMP} /></Field>
+                <Field label="Vues moyennes"><input value={m.vuesMoy} onChange={(e) => editMonth(m.month, { vuesMoy: e.target.value })} placeholder="45 K" className={CHAMP} /></Field>
+              </div>
+
+              {/* Faits marquants */}
+              <div className="mt-3">
+                <label className={LBL}>Faits marquants du mois</label>
+                <textarea value={m.faits} onChange={(e) => editMonth(m.month, { faits: e.target.value })} rows={2} placeholder="Ex : Reel viral 300K, collab Sephora signée, baisse de régularité mi-mois…" className={cn(CHAMP, "resize-y leading-relaxed")} />
+              </div>
+
+              {/* Dérive éditoriale */}
+              <div className="mt-3 flex flex-col gap-2 @md:flex-row @md:items-center">
+                <button type="button" aria-pressed={m.derive} onClick={() => editMonth(m.month, { derive: !m.derive })} className={cn(BTN_CLAIR, "justify-start", m.derive && "border-primary text-primary")}>
+                  <span className={cn("grid h-4 w-4 place-items-center rounded-[5px] border", m.derive ? "border-primary bg-primary text-primary-foreground" : "border-input")}>{m.derive && <Check className="h-3 w-3" />}</span>
+                  Dérive éditoriale
+                </button>
+                {m.derive && (
+                  <input value={m.deriveNote} onChange={(e) => editMonth(m.month, { deriveNote: e.target.value })} placeholder="Décris l'écart à la ligne éditoriale…" className={CHAMP} />
+                )}
+              </div>
+            </div>
+          ))}
         </div>
       ))}
     </section>
@@ -601,7 +596,7 @@ export function MonthlyTracking({ name }: { name: string }) {
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="flex flex-col gap-1">
+    <label className="flex min-w-0 flex-col gap-1">
       <span className={LBL + " mb-0"}>{label}</span>
       {children}
     </label>
@@ -667,24 +662,22 @@ export function JournalCard({ name }: { name: string }) {
   const cancel = () => { setLocal(savedJ.current.slice()); setMode("view"); };
 
   return (
-    <section className="rounded-[24px] bg-surface p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <MessageSquare className="h-4 w-4 text-muted-foreground" /> Journal d'accompagnement
-        </div>
+    <section className={CARTE}>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h2 className={TITRE}>Journal d'accompagnement</h2>
         {mode === "view" ? (
           <EditBtn onClick={() => setMode("edit")} />
         ) : (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {sorted.length > 0 && (
-              <button type="button" onClick={cancel} className="flex items-center gap-1.5 rounded-full border border-border px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover">
+              <button type="button" onClick={cancel} className={BTN_CLAIR}>
                 <X className="h-3.5 w-3.5" /> Annuler
               </button>
             )}
-            <button type="button" onClick={add} className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+            <button type="button" onClick={add} className={BTN_CLAIR}>
               <Plus className="h-3.5 w-3.5" /> Échange
             </button>
-            <button type="button" onClick={save} disabled={saving || loading || loadedKey !== key} className="flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50">
+            <button type="button" onClick={save} disabled={saving || loading || loadedKey !== key} className={BTN_BLEU}>
               <Save className="h-3.5 w-3.5" /> {saving ? "…" : "Enregistrer"}
             </button>
           </div>
@@ -694,28 +687,27 @@ export function JournalCard({ name }: { name: string }) {
       {/* ─────────── LECTURE ─────────── */}
       {mode === "view" && (
         sorted.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-panel/40 px-4 py-8 text-center text-[13px] text-muted-foreground">
-            Aucun échange noté. <button type="button" onClick={() => setMode("edit")} className="font-semibold text-primary underline-offset-2 hover:underline">Ajouter un échange</button> (appel, message, réunion).
+          <div className={VIDE}>
+            Aucun échange noté. <button type="button" onClick={() => setMode("edit")} className={LIEN}>Ajouter un échange</button> (appel, message, réunion).
           </div>
         ) : (
-          <div className="flex flex-col gap-3">
+          <div className="divide-y divide-border">
             {sorted.map((e) => {
               const Icon = EXCHANGE_ICON[e.type];
               return (
-                <div key={e.id} className="relative rounded-xl border border-border bg-panel/40 p-4 pl-5">
-                  <span className="absolute left-0 top-4 h-[calc(100%-2rem)] w-[3px] rounded-full bg-foreground/30" />
-                  <div className="mb-2 flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-field px-2.5 py-1 text-[11px] font-semibold text-foreground">
+                <div key={e.id} className={ENTREE}>
+                  <div className="mb-2 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                    <span className={cn(PUCE, "bg-field text-foreground")}>
                       <Icon className="h-3.5 w-3.5" /> {EXCHANGE_META[e.type].label}
                     </span>
-                    <span className="text-[12px] font-medium text-muted-foreground">{frDMY(e.date)}</span>
-                    {e.prochainPoint && <span className="ml-auto text-[11px] text-faint">Prochain point : <span className="font-semibold text-foreground">{frDMY(e.prochainPoint)}</span></span>}
+                    <span className="text-[13px] tabular-nums text-muted-foreground">{frDMY(e.date)}</span>
+                    {e.prochainPoint && <span className="ml-auto text-[12px] text-muted-foreground">Prochain point : <span className="font-medium tabular-nums text-foreground">{frDMY(e.prochainPoint)}</span></span>}
                   </div>
-                  {e.resume && <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-foreground">{e.resume}</p>}
+                  {e.resume && <p className="whitespace-pre-wrap text-[14px] leading-relaxed text-foreground">{e.resume}</p>}
                   {(e.decisions || e.actions) && (
-                    <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {e.decisions && <div className="rounded-lg bg-panel/60 px-3 py-2"><div className={LBL}>Décisions</div><p className="whitespace-pre-wrap text-[12px] leading-relaxed text-foreground">{e.decisions}</p></div>}
-                      {e.actions && <div className="rounded-lg bg-panel/60 px-3 py-2"><div className={LBL}>Actions à suivre</div><p className="whitespace-pre-wrap text-[12px] leading-relaxed text-foreground">{e.actions}</p></div>}
+                    <div className="mt-3 grid grid-cols-1 gap-x-5 gap-y-3 @md:grid-cols-2">
+                      {e.decisions && <div className="min-w-0"><div className={LBL}>Décisions</div><p className="whitespace-pre-wrap text-[13px] leading-relaxed text-foreground">{e.decisions}</p></div>}
+                      {e.actions && <div className="min-w-0"><div className={LBL}>Actions à suivre</div><p className="whitespace-pre-wrap text-[13px] leading-relaxed text-foreground">{e.actions}</p></div>}
                     </div>
                   )}
                 </div>
@@ -727,28 +719,26 @@ export function JournalCard({ name }: { name: string }) {
 
       {/* ─────────── ÉDITION ─────────── */}
       {mode === "edit" && (sorted.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-panel/40 px-4 py-8 text-center text-[13px] text-muted-foreground">
+        <div className={VIDE}>
           Aucun échange noté. « Échange » ajoute un point (appel, message, réunion).
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="divide-y divide-border">
           {sorted.map((e) => (
-            <div key={e.id} className="relative rounded-xl border border-border bg-panel/40 p-3.5 pl-4">
-              <span className="absolute left-0 top-3.5 h-[calc(100%-1.75rem)] w-[3px] rounded-full bg-foreground/30" />
-              <div className="mb-2 flex flex-wrap items-center gap-2">
-                <DateInput value={e.date} onChange={(v) => edit(e.id, { date: v })} clearable={false} className="rounded-md border border-border bg-surface px-2 py-1 text-[12px] outline-none focus:border-primary" />
-                <Picker size="xs" ariaLabel="Type d'échange" className="min-w-[140px]" value={e.type} onChange={(v) => edit(e.id, { type: v as ExchangeType })}
+            <div key={e.id} className={ENTREE}>
+              <div className="mb-3 flex items-center gap-2">
+                <DateInput value={e.date} onChange={(v) => edit(e.id, { date: v })} clearable={false} className="h-9 min-w-0 rounded-[12px] border border-input bg-surface px-2.5 text-[13px] outline-none focus:border-primary" />
+                <Picker size="sm" ariaLabel="Type d'échange" className="min-w-[108px] @md:min-w-[140px]" value={e.type} onChange={(v) => edit(e.id, { type: v as ExchangeType })}
                   options={(Object.keys(EXCHANGE_META) as ExchangeType[]).map((t) => ({ value: t, label: EXCHANGE_META[t].label }))} />
-                <div className="flex-1" />
-                <button type="button" onClick={() => setLocal((l) => (l ?? []).filter((x) => x.id !== e.id))} className="grid h-7 w-7 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-destructive">
-                  <Trash2 className="h-3.5 w-3.5" />
+                <button type="button" onClick={() => setLocal((l) => (l ?? []).filter((x) => x.id !== e.id))} title="Supprimer cet échange" aria-label="Supprimer cet échange" className={cn(BTN_SUPPR, "ml-auto")}>
+                  <Trash2 className="h-4 w-4" />
                 </button>
               </div>
-              <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-                <Field label="Résumé de l'échange"><textarea value={e.resume} onChange={(ev) => edit(e.id, { resume: ev.target.value })} rows={2} placeholder="Ce qui s'est dit…" className={IN + " resize-y"} /></Field>
-                <Field label="Décisions prises"><textarea value={e.decisions} onChange={(ev) => edit(e.id, { decisions: ev.target.value })} rows={2} placeholder="Ce qui a été décidé…" className={IN + " resize-y"} /></Field>
-                <Field label="Actions à suivre"><textarea value={e.actions} onChange={(ev) => edit(e.id, { actions: ev.target.value })} rows={2} placeholder="Qui fait quoi…" className={IN + " resize-y"} /></Field>
-                <Field label="Prochain point prévu"><DateInput value={e.prochainPoint} onChange={(v) => edit(e.id, { prochainPoint: v })} className={IN} /></Field>
+              <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">
+                <Field label="Résumé de l'échange"><textarea value={e.resume} onChange={(ev) => edit(e.id, { resume: ev.target.value })} rows={2} placeholder="Ce qui s'est dit…" className={cn(CHAMP, "resize-y")} /></Field>
+                <Field label="Décisions prises"><textarea value={e.decisions} onChange={(ev) => edit(e.id, { decisions: ev.target.value })} rows={2} placeholder="Ce qui a été décidé…" className={cn(CHAMP, "resize-y")} /></Field>
+                <Field label="Actions à suivre"><textarea value={e.actions} onChange={(ev) => edit(e.id, { actions: ev.target.value })} rows={2} placeholder="Qui fait quoi…" className={cn(CHAMP, "resize-y")} /></Field>
+                <Field label="Prochain point prévu"><DateInput value={e.prochainPoint} onChange={(v) => edit(e.id, { prochainPoint: v })} className={CHAMP} /></Field>
               </div>
             </div>
           ))}
@@ -793,18 +783,17 @@ export function CreatorAlerts({ name }: { name: string }) {
   const alerts = computeAlerts({ profile: normProfile(profiles[k]), lastMonth: lastMonthOf(monthly[k]), deadlineInDays: deadlineDaysFor(name, deadlines) });
   const traj = trajectoryOf(alerts);
   const meta = TRAJECTORY_META[traj];
+  // Une phrase à deux tons posée sur le fond, sans carte : l'état en clair, puis ce qui l'explique.
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-[24px] bg-surface px-4 py-3">
-      <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-foreground">
-        <span className={cn("size-2.5 rounded-full", meta.dot)} /> {meta.label}
+    <p className="flex items-baseline gap-2.5 px-1 text-[15px] leading-snug text-muted-foreground md:text-[17px]">
+      <span aria-hidden className={cn("size-2.5 shrink-0 translate-y-[-1px] rounded-full", meta.dot)} />
+      <span className="min-w-0 text-pretty">
+        <span className="font-medium text-foreground">{meta.label}</span>
+        {alerts.map((a, i) => (
+          <span key={i}> · {a.label}</span>
+        ))}
       </span>
-      {alerts.length > 0 && <span className="text-faint">·</span>}
-      {alerts.map((a, i) => (
-        <span key={i} className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold", a.level === "danger" ? "bg-wait-soft text-wait" : "bg-info-soft text-info")}>
-          <AlertTriangle className="h-3 w-3" /> {a.label}
-        </span>
-      ))}
-    </div>
+    </p>
   );
 }
 

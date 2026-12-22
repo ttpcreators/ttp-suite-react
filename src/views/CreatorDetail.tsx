@@ -3,7 +3,7 @@ import { contractEnd as contractEndIso } from "@/lib/anticipation";
 import { lazyImport } from "@/lib/appUpdate";
 import { fmtCompact } from "@/lib/timeSeries";
 import { useEffect, useRef, useState, lazy, Suspense, type ReactNode } from "react";
-import { ExternalLink, Copy, Pencil, Check, X, ArrowUpRight, Share, Mail, TrendingUp, Phone } from "@/components/icons";
+import { ExternalLink, Copy, Pencil, Check, X, ArrowUpRight, Share, Mail, TrendingUp, Phone, AlertTriangle } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { selectTodosFor } from "@/lib/todoCreatorsDb";
 import { cn, titleCase } from "@/lib/utils";
@@ -178,24 +178,64 @@ const LIBELLE = "mb-1.5 text-[12px] text-muted-foreground";
 /** Ligne de coordonnée : libellé au-dessus, valeur, filet fin dessous (comme « Infos » de la toile). */
 const COPY_ROW = "flex min-h-[52px] items-center justify-between gap-3 border-b border-border py-2";
 
-/** Chiffres clés de la fiche : une carte, une case par chiffre (2 × 2 sur téléphone si 4). */
+/**
+ * Chiffres clés, dans la carte d'identité : une colonne par chiffre quand la carte est large
+ * (768 px et plus), deux par rangée sinon (téléphone, ou ordinateur avec le menu ouvert sur un
+ * petit écran) : c'est la largeur de la carte qui décide (`@3xl`), jamais celle de l'écran, pour
+ * qu'un chiffre ne soit jamais coupé. Les chiffres vides de la fin (« — ») tiennent chacun sur
+ * une petite ligne au lieu d'une grande case : un chiffre vide ne pèse pas autant qu'un vrai.
+ */
 function ChiffresFiche({ items }: { items: { label: string; valeur: string; note?: string }[] }) {
-  const trois = items.length === 3;
+  const estVide = (v: string) => !v || v === "—";
+  let n = items.length;
+  while (n > 0 && estVide(items[n - 1].valeur)) n--;
+  // Un seul vide en fin de rangée garde sa case (une colonne d'une seule ligne ferait un trou).
+  if (n > 0 && items.length - n === 1) n = items.length;
+  const pleins = items.slice(0, n);
+  const vides = items.slice(n);
+  const trois = pleins.length === 3 && vides.length === 0;
+  const trait = "border-border";
+  // Petite ligne « libellé — ». `rangee` : aucun chiffre n'est rempli, elles font toute la rangée.
+  const petite = (c: { label: string }, i: number, rangee: boolean) => (
+    <div
+      key={c.label}
+      className={cn(
+        "flex min-h-[44px] min-w-0 items-center justify-between gap-3 px-4 py-2.5 text-[13px]",
+        i % 2 === 1 && `@max-3xl:border-l ${trait}`,
+        i > 1 && `@max-3xl:border-t ${trait}`,
+        rangee ? ["@3xl:flex-1 @3xl:justify-start @3xl:px-6 @3xl:py-4", i > 0 && `@3xl:border-l ${trait}`] : "@3xl:min-h-0 @3xl:p-0",
+      )}
+    >
+      <span className="truncate text-muted-foreground">{c.label}</span>
+      <span className="text-faint">—</span>
+    </div>
+  );
   return (
-    <div className={cn("mb-5 grid overflow-hidden rounded-[20px] border border-border bg-surface shadow-card", trois ? "grid-cols-3" : "grid-cols-2 lg:grid-cols-4")}>
-      {items.map((c, i) => (
+    <div className={cn("grid border-t border-border @3xl:flex", trois ? "grid-cols-3" : "grid-cols-2")}>
+      {pleins.map((c, i) => (
         <div
           key={c.label}
           className={cn(
-            "flex min-w-0 flex-col gap-1 px-4 py-3 md:px-5 md:py-4",
-            trois ? i > 0 && "border-l border-border" : [i % 2 === 1 && "border-l border-border", i > 1 && "border-t border-border lg:border-t-0", i === 2 && "lg:border-l"],
+            "flex min-w-0 flex-col gap-1 px-4 py-3.5 @3xl:flex-1 @3xl:px-6 @3xl:py-5",
+            i > 0 && `@3xl:border-l ${trait}`,
+            trois
+              ? i > 0 && `border-l ${trait}`
+              : [i % 2 === 1 && `@max-3xl:border-l ${trait}`, i > 1 && `@max-3xl:border-t ${trait}`, pleins.length % 2 === 1 && i === pleins.length - 1 && "@max-3xl:col-span-2"],
           )}
         >
-          <span className="text-[12px] text-foreground/70 md:text-[13px]">{c.label}</span>
-          <span className="truncate text-[24px] leading-[1.1] tabular-nums tracking-mid text-foreground md:text-[30px] md:leading-none md:tracking-title">{c.valeur}</span>
+          <span className="text-[12px] text-muted-foreground @3xl:text-[13px]">{c.label}</span>
+          <span className={cn("truncate text-[24px] leading-[1.1] tabular-nums tracking-mid @3xl:text-[28px] @3xl:leading-none @3xl:tracking-title", estVide(c.valeur) ? "text-faint" : "text-foreground")}>{c.valeur}</span>
           {c.note && <span className="line-clamp-2 text-[12px] leading-snug text-muted-foreground">{c.note}</span>}
         </div>
       ))}
+      {vides.length > 0 &&
+        (pleins.length === 0 ? (
+          vides.map((c, i) => petite(c, i, true))
+        ) : (
+          <div className={cn("col-span-2 grid grid-cols-2 border-t @3xl:flex @3xl:w-[26%] @3xl:min-w-[230px] @3xl:flex-col @3xl:justify-center @3xl:gap-3 @3xl:border-l @3xl:border-t-0 @3xl:px-6 @3xl:py-5", trait)}>
+            {vides.map((c, i) => petite(c, i, false))}
+          </div>
+        ))}
     </div>
   );
 }
@@ -539,7 +579,7 @@ export function CreatorDetail({
     ["Ville", form.ville], ["Téléphone", form.phone], ["Email perso", form.email], ["Email pro", form.email_pro], ["Instagram", form.instagram],
     ["TikTok", form.tiktok], ["Adresse", form.address], ["SIREN", form.siren], ["Naissance", form.birth],
   ] as const).filter(([, v]) => !v?.trim()).map(([l]) => l);
-  const copyRow = (label: string, value: string, href?: string | null) => {
+  const copyRow = (label: string, value: string, href?: string | null, large?: boolean) => {
     const v = value?.trim() ?? "";
     // Téléphone : les champs vides sont résumés en une ligne « À compléter » sous la liste.
     if (iosPhone && (!v || v === "—")) return null;
@@ -550,7 +590,7 @@ export function CreatorDetail({
       </>
     );
     return (
-      <div className={COPY_ROW}>
+      <div className={cn(COPY_ROW, large && "@[34rem]:col-span-2")}>
         {v && href ? (
           <a href={href} target="_blank" rel="noreferrer" title={`Ouvrir ${label}`} className="min-w-0 flex-1">
             {text}
@@ -645,8 +685,25 @@ export function CreatorDetail({
     perPlatform.length === 0
       ? null
       : (perPlatform.find((p) => isMainPlatform(c?.platform, p.platform)) ?? latestMeasure);
-  // Colonne « réseaux » de la section Infos : carte Plateformes ou une carte Instagram / TikTok / YouTube.
-  const hasNetworks = platCards.length > 0 || !!(c?.id && (c.ig || c.tt || c.yt || hasKitYouTube(c.mediakit)));
+  // Section Infos : les cartes « du jour » des réseaux (une par réseau connu de la fiche), côte à côte.
+  const carteIg = !!(c?.id && (c.ig || socialLinks.some((l) => l.label === "Instagram")));
+  const carteTt = !!(c?.id && (c.tt || socialLinks.some((l) => l.label === "TikTok")));
+  const carteYt = !!(c?.id && (c.yt || socialLinks.some((l) => l.label === "YouTube") || hasKitYouTube(c.mediakit)));
+  const nReseaux = [carteIg, carteTt, carteYt].filter(Boolean).length;
+  // Ce qui manque pour facturer juste : la commission et le contrat de représentation. Chaque
+  // manque est dit dans la carte qu'il concerne (Coordonnées, Contrat).
+  const cleNom = (c?.name ?? "").trim().toLowerCase();
+  const commissionManquante = !c?.commission?.trim();
+  const contratRepManquant = !!cleNom && !!repHistory && !repHistory.some((h) => (h.creator ?? "").trim().toLowerCase() === cleNom);
+  const manque = (texte: string) => {
+    const i = texte.indexOf(" : ");
+    return (
+      <div role="alert" className="mb-3 flex items-start gap-2.5 rounded-[12px] bg-field px-3 py-2.5 text-[13px] leading-snug text-muted-foreground">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-foreground" aria-hidden />
+        <span className="min-w-0">{i < 0 ? texte : <><span className="font-medium text-foreground">{texte.slice(0, i)}</span>{texte.slice(i)}</>}</span>
+      </div>
+    );
+  };
 
   // Les 4 sections de la fiche (mêmes que le sélecteur du téléphone). Toutes restent
   // montées : seule la section choisie est visible, une saisie en cours n'est pas perdue.
@@ -709,13 +766,22 @@ export function CreatorDetail({
 
   const sections = (
     <>
-      {/* Accompagnement : suivi éditorial, suivi du mois, rapport, journal */}
+      {/* Accompagnement : suivi éditorial, suivi du mois, rapport, journal. Grand écran : deux colonnes,
+          les deux documents (fiche éditoriale, rapport du mois) face à ce que l'agence note au fil de
+          l'eau (suivi du mois, journal). Écran étroit : une colonne, dans l'ordre fiche, suivi, rapport,
+          journal (d'où les `order`). */}
       <div className={cn("flex min-w-0 flex-col gap-4", segHide("suivi"))}>
         <CreatorAlerts name={name} />
-        <EditorialProfileCard name={name} />
-        <MonthlyTracking name={name} />
-        <MonthlyReport name={name} agencyView />
-        <JournalCard name={name} />
+        <div className="flex min-w-0 flex-col gap-4 min-[90rem]:grid min-[90rem]:grid-cols-2 min-[90rem]:items-start">
+          <div className="contents min-[90rem]:flex min-[90rem]:min-w-0 min-[90rem]:flex-col min-[90rem]:gap-4">
+            <div className="order-1 min-w-0"><EditorialProfileCard name={name} /></div>
+            <div className="order-3 min-w-0"><MonthlyReport name={name} agencyView /></div>
+          </div>
+          <div className="contents min-[90rem]:flex min-[90rem]:min-w-0 min-[90rem]:flex-col min-[90rem]:gap-4">
+            <div className="order-2 min-w-0"><MonthlyTracking name={name} /></div>
+            <div className="order-4 min-w-0"><JournalCard name={name} /></div>
+          </div>
+        </div>
         {c?.id && (
           <AlfredSurFiche
             contexte={`Créateur ${titleCase(name)}`}
@@ -725,115 +791,11 @@ export function CreatorDetail({
         )}
       </div>
 
-      {/* Infos : réseaux à gauche, coordonnées et contrat à droite (une colonne sous xl) */}
-      <div className={cn("grid grid-cols-1 items-start gap-4", hasNetworks && "xl:grid-cols-2", segHide("infos"))}>
-        {hasNetworks && (
-          <div className="flex min-w-0 flex-col gap-4">
-            {/* Plateformes — logo cliquable (ouvre le profil) + abonnés/taux de la
-                dernière mesure d'engagement, datée automatiquement au jour du calcul */}
-            {platCards.length > 0 && (
-              <section className={CARD}>
-                <div className="mb-3 flex items-baseline justify-between gap-3">
-                  {sectionTitle("Plateformes")}
-                  <button
-                    type="button"
-                    onClick={() => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "suivi" }))}
-                    className="group flex items-center gap-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
-                    title="Courbes d'évolution"
-                  >
-                    Voir l'évolution
-                    <ArrowUpRight className="h-3.5 w-3.5 text-faint transition-colors group-hover:text-foreground" />
-                  </button>
-                </div>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-1">
-                  {platCards.map((p) => (
-                    <div key={p.key} className="flex items-center gap-3 rounded-[14px] border border-border px-3.5 py-3">
-                      {p.url ? (
-                        <a
-                          href={p.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          title={`Ouvrir le ${p.label} de ${titleCase(name)}`}
-                          className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-border bg-surface text-foreground transition-colors hover:border-primary hover:text-primary"
-                        >
-                          {platIcon(p.key)}
-                        </a>
-                      ) : (
-                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-border bg-surface text-muted-foreground">
-                          {platIcon(p.key)}
-                        </span>
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="text-[13px] text-muted-foreground">{p.label}</span>
-                          {p.key === "instagram" && liveIg > 0 ? (
-                            <span className="shrink-0 text-[12px] text-muted-foreground">Meta · {fmtAgo(c?.ig?.ok)}</span>
-                          ) : (
-                            p.entry && <span className="shrink-0 text-[12px] text-muted-foreground">au {p.entry.date}</span>
-                          )}
-                        </div>
-                        <div className="mt-0.5 flex items-baseline gap-3">
-                          <span className="whitespace-nowrap text-[20px] leading-tight tabular-nums tracking-mid text-foreground">
-                            {p.key === "instagram" && liveIg > 0
-                              ? fmtCompact(liveIg)
-                              : p.entry && numOf(p.entry.followers) > 0 ? fmtCompact(numOf(p.entry.followers)) : "—"}
-                            <span className="ml-1 text-[12px] tracking-normal text-muted-foreground">abonnés</span>
-                          </span>
-                          {p.entry && <span className="text-[13px] tabular-nums text-muted-foreground">{p.entry.er}</span>}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {c?.id && (c.ig || socialLinks.some((l) => l.label === "Instagram")) && (
-              <InstagramCard
-                creatorId={c.id}
-                name={c.name}
-                ig={c.ig}
-                onChange={(ig) => setC((prev) => (prev ? { ...prev, ig } : prev))}
-              />
-            )}
-
-            {/* Feed Instagram : ce qui marche, derniers posts, audience (même vue que « Mes stats » du créateur). */}
-            {c?.ig?.feed?.length ? <IgFeedStats ig={c.ig} withKpis={false} /> : null}
-
-            {c?.id && (c.tt || socialLinks.some((l) => l.label === "TikTok")) && (
-              <TikTokCard
-                creatorId={c.id}
-                name={c.name}
-                tt={c.tt}
-                onChange={(tt) => setC((prev) => (prev ? { ...prev, tt } : prev))}
-              />
-            )}
-
-            {c?.id && (c.yt || socialLinks.some((l) => l.label === "YouTube") || hasKitYouTube(c.mediakit)) && (
-              <YouTubeCard
-                creatorId={c.id}
-                name={c.name}
-                yt={c.yt}
-                onChange={(yt) => setC((prev) => (prev ? { ...prev, yt } : prev))}
-              />
-            )}
-          </div>
-        )}
-        <div className="flex min-w-0 flex-col gap-4">
-          {(() => {
-            // Ce qui manque pour facturer juste : la commission et le contrat de représentation.
-            const key = (c?.name ?? "").trim().toLowerCase();
-            const missing = [
-              !c?.commission?.trim() ? "Commission manquante : renseigne-la (« Modifier ») ou fais son contrat de représentation." : "",
-              key && repHistory && !repHistory.some((h) => (h.creator ?? "").trim().toLowerCase() === key) ? "Aucun contrat de représentation enregistré : fais-le dans Contrats › Représentation." : "",
-            ].filter(Boolean);
-            return missing.length ? (
-              <div role="alert" className="rounded-[20px] border border-amber/40 bg-amber/10 px-4 py-3 text-[14px] leading-relaxed text-foreground">
-                {missing.map((m) => <div key={m}>{m}</div>)}
-              </div>
-            ) : null;
-          })()}
-          <section className={CARD}>
+      {/* Infos : d'abord ce qui sert à travailler (coordonnées, puis contrat et plateformes), ensuite
+          les chiffres du jour de chaque réseau, côte à côte sur grand écran. */}
+      <div className={cn("flex min-w-0 flex-col gap-4", segHide("infos"))}>
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-3">
+          <section className={cn(CARD, "@container xl:col-span-2")}>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
               {sectionTitle("Coordonnées")}
               <div className="flex items-center gap-2">
@@ -860,10 +822,11 @@ export function CreatorDetail({
               </div>
             </div>
 
+            {commissionManquante && manque("Commission manquante : renseigne-la (« Modifier ») ou fais son contrat de représentation.")}
             {editing ? (
               <div className="space-y-4 pt-2">
                 {/* Exclusivité (stockée côté agence) */}
-                <div className="flex min-h-[44px] items-center gap-2.5 rounded-[14px] border border-border bg-field px-3 py-2">
+                <div className="flex min-h-[44px] items-center gap-2.5 rounded-[12px] bg-field px-3 py-2">
                   <button
                     type="button"
                     role="switch"
@@ -903,28 +866,28 @@ export function CreatorDetail({
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2 xl:grid-cols-1">
+                <div className="grid grid-cols-1 gap-x-6 @[34rem]:grid-cols-2">
                   {copyRow("Ville", form.ville ?? "")}
-                  {(!iosPhone || form.phone?.trim()) && <TelField value={form.phone} className={cn(COPY_ROW, "rounded-none")} valueClassName="text-sm max-md:text-[15px]" />}
+                  {(!iosPhone || form.phone?.trim()) && <TelField value={form.phone} className={cn(COPY_ROW, "rounded-none")} labelClassName="text-[12px] text-muted-foreground" valueClassName="text-sm max-md:text-[15px]" />}
                   {copyRow("Email perso", form.email ?? "")}
                   {copyRow("Email pro", form.email_pro ?? "")}
                   {copyRow("Instagram", form.instagram ?? "", instagramUrl(form.instagram))}
                   {copyRow("TikTok", form.tiktok ?? "", tiktokUrl(form.tiktok))}
-                  {copyRow("Adresse", form.address ?? "")}
+                  {copyRow("Adresse", form.address ?? "", null, true)}
                   {copyRow("SIREN", form.siren ?? "")}
                   {copyRow("Naissance", fmtDayAny(form.birth) || "—")}
                 </div>
                 {iosPhone && aCompleter.length > 0 && (
                   <p className="mt-3 text-[13px] leading-snug text-muted-foreground">À compléter : {aCompleter.join(", ")}</p>
                 )}
-                <button type="button" onClick={copyAll} className={cn(BTN_SECONDAIRE, "mt-4 h-10 rounded-[14px] px-4")}>
+                <button type="button" onClick={copyAll} className={cn(BTN_SECONDAIRE, "mt-4")}>
                   <Copy className="h-3.5 w-3.5" /> Copier toutes les infos
                 </button>
                 {/* Langue de SON espace (créateur anglophone) : l'espace agence reste en français. */}
                 {c && (
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
                     <span className="text-[13px] text-muted-foreground">Langue de son espace</span>
-                    <div className="flex gap-0.5 rounded-[14px] bg-field p-0.5" role="group" aria-label="Langue de son espace">
+                    <div className="flex gap-0.5 rounded-[14px] p-[3px] ring-1 ring-inset ring-border" role="group" aria-label="Langue de son espace">
                       {(["fr", "en"] as const).map((l) => {
                         const on = (c.lang === "en" ? "en" : "fr") === l;
                         return (
@@ -935,7 +898,7 @@ export function CreatorDetail({
                               setC({ ...c, lang: l });
                               toast(l === "en" ? `L'espace de ${titleCase(name)} est en anglais ✓` : `L'espace de ${titleCase(name)} est en français ✓`);
                             }}
-                            className={cn("h-9 rounded-[12px] px-3 text-[13px] transition-colors", on ? "bg-surface font-medium text-foreground shadow-card" : "text-muted-foreground hover:text-foreground")}>
+                            className={cn("h-8 rounded-[11px] px-3 text-[13px] transition-colors", on ? "bg-field font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}>
                             {l === "fr" ? "Français" : "English"}
                           </button>
                         );
@@ -947,93 +910,188 @@ export function CreatorDetail({
             )}
           </section>
 
-          {/* Contrat — date de fin, connecté à la page Échéances */}
-          <section className={CARD}>
-            <div className="mb-3 flex items-center justify-between gap-3">
-              {sectionTitle("Contrat")}
-              {!ctEditing && (
-                <button type="button" onClick={openCtEdit} className={BTN_SECONDAIRE}>
-                  <Pencil className="h-3.5 w-3.5" /> {contractEnd ? "Modifier" : "Définir"}
-                </button>
-              )}
-            </div>
-
-            {ctEditing ? (
-              <div className="space-y-3">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 xl:grid-cols-1">
-                  <div>
-                    <div className={LIBELLE}>Date de début</div>
-                    <DateInput value={ctStart} onChange={setCtStart} className={CHAMP} />
-                  </div>
-                  <div>
-                    <label htmlFor="fiche-ct-mois" className={cn("block", LIBELLE)}>Durée (mois)</label>
-                    <input id="fiche-ct-mois" type="number" min={1} value={ctMonths} onChange={(e) => setCtMonths(e.target.value)} className={CHAMP} />
-                  </div>
-                  <div>
-                    <label htmlFor="fiche-ct-type" className={cn("block", LIBELLE)}>Type</label>
-                    <input id="fiche-ct-type" value={ctType} onChange={(e) => setCtType(e.target.value)} placeholder="représentation" className={CHAMP} />
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button type="button" onClick={saveContract} disabled={savingCt} className={cn(BTN_PRIMAIRE, "h-9 rounded-[12px] px-3 text-[13px]")}>
-                    <Check className="h-3.5 w-3.5" /> Enregistrer
+          <div className="flex min-w-0 flex-col gap-4">
+            {/* Contrat — date de fin, connecté à la page Échéances */}
+            <section className={cn(CARD, "@container")}>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                {sectionTitle("Contrat")}
+                {!ctEditing && (
+                  <button type="button" onClick={openCtEdit} className={BTN_SECONDAIRE}>
+                    <Pencil className="h-3.5 w-3.5" /> {contractEnd ? "Modifier" : "Définir"}
                   </button>
-                  <button type="button" onClick={() => setCtEditing(false)} className={BTN_ICONE} title="Annuler" aria-label="Annuler">
-                    <X className="h-4 w-4" />
-                  </button>
-                  <span className="text-[12px] text-muted-foreground">Synchronisé avec la page Échéances.</span>
-                </div>
-              </div>
-            ) : contractEnd ? (
-              <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
-                <div>
-                  <div className="text-[12px] text-muted-foreground">Se termine le</div>
-                  <div className="mt-1 text-[22px] leading-none tracking-mid tabular-nums text-foreground">{frDateShort(contractEnd)}</div>
-                </div>
-                <div>
-                  <div className="text-[12px] text-muted-foreground">Échéance</div>
-                  <div
-                    className={cn(
-                      "mt-0.5 text-sm font-medium",
-                      contractLeft != null && contractLeft <= 30
-                        ? "text-late"
-                        : contractLeft != null && contractLeft <= 60
-                          ? "text-amber"
-                          : "text-foreground",
-                    )}
-                  >
-                    {contractLeft == null
-                      ? "—"
-                      : contractLeft < 0
-                        ? `Expiré depuis ${-contractLeft} j`
-                        : contractLeft === 0
-                          ? "Se termine aujourd'hui"
-                          : `Dans ${contractLeft} j`}
-                  </div>
-                </div>
-                {contractType && (
-                  <div>
-                    <div className="text-[12px] text-muted-foreground">Type</div>
-                    <div className="mt-0.5 text-sm font-medium capitalize">{contractType}</div>
-                  </div>
                 )}
               </div>
-            ) : (
-              <div className="text-[13px] text-muted-foreground">
-                Aucun contrat renseigné. Clique sur « Définir » pour ajouter la date de fin (visible aussi dans Échéances).
-              </div>
+
+              {contratRepManquant && manque("Aucun contrat de représentation enregistré : fais-le dans Contrats › Représentation.")}
+              {ctEditing ? (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 gap-3 @md:grid-cols-3">
+                    <div>
+                      <div className={LIBELLE}>Date de début</div>
+                      <DateInput value={ctStart} onChange={setCtStart} className={CHAMP} />
+                    </div>
+                    <div>
+                      <label htmlFor="fiche-ct-mois" className={cn("block", LIBELLE)}>Durée (mois)</label>
+                      <input id="fiche-ct-mois" type="number" min={1} value={ctMonths} onChange={(e) => setCtMonths(e.target.value)} className={CHAMP} />
+                    </div>
+                    <div>
+                      <label htmlFor="fiche-ct-type" className={cn("block", LIBELLE)}>Type</label>
+                      <input id="fiche-ct-type" value={ctType} onChange={(e) => setCtType(e.target.value)} placeholder="représentation" className={CHAMP} />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" onClick={saveContract} disabled={savingCt} className={cn(BTN_PRIMAIRE, "h-9 rounded-[12px] px-3 text-[13px]")}>
+                      <Check className="h-3.5 w-3.5" /> Enregistrer
+                    </button>
+                    <button type="button" onClick={() => setCtEditing(false)} className={BTN_ICONE} title="Annuler" aria-label="Annuler">
+                      <X className="h-4 w-4" />
+                    </button>
+                    <span className="text-[12px] text-muted-foreground">Synchronisé avec la page Échéances.</span>
+                  </div>
+                </div>
+              ) : contractEnd ? (
+                <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+                  <div>
+                    <div className="text-[12px] text-muted-foreground">Se termine le</div>
+                    <div className="mt-1 text-[22px] leading-none tracking-mid tabular-nums text-foreground">{frDateShort(contractEnd)}</div>
+                  </div>
+                  <div>
+                    <div className="text-[12px] text-muted-foreground">Échéance</div>
+                    <div
+                      className={cn(
+                        "mt-0.5 text-sm font-medium",
+                        contractLeft != null && contractLeft <= 30
+                          ? "text-late"
+                          : contractLeft != null && contractLeft <= 60
+                            ? "text-amber"
+                            : "text-foreground",
+                      )}
+                    >
+                      {contractLeft == null
+                        ? "—"
+                        : contractLeft < 0
+                          ? `Expiré depuis ${-contractLeft} j`
+                          : contractLeft === 0
+                            ? "Se termine aujourd'hui"
+                            : `Dans ${contractLeft} j`}
+                    </div>
+                  </div>
+                  {contractType && (
+                    <div>
+                      <div className="text-[12px] text-muted-foreground">Type</div>
+                      <div className="mt-0.5 text-sm font-medium capitalize">{contractType}</div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="text-[13px] text-muted-foreground">
+                  Aucun contrat renseigné. Clique sur « Définir » pour ajouter la date de fin (visible aussi dans Échéances).
+                </div>
+              )}
+            </section>
+
+            {/* Plateformes : une ligne par réseau. Le logo ouvre le profil ; les abonnés et le taux viennent
+                de la dernière mesure d'engagement, datée au jour du calcul (Instagram : chiffre du jour). */}
+            {platCards.length > 0 && (
+              <section className={CARD}>
+                <div className="mb-1 flex items-center justify-between gap-3">
+                  {sectionTitle("Plateformes")}
+                  <button
+                    type="button"
+                    onClick={() => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "suivi" }))}
+                    className="-mr-2 inline-flex h-9 shrink-0 items-center gap-1 rounded-[12px] px-2 text-[13px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
+                    title="Courbes d'évolution"
+                  >
+                    Voir l'évolution
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <div className="divide-y divide-border">
+                  {platCards.map((p) => (
+                    <div key={p.key} className="flex items-center gap-3 py-3 last:pb-0">
+                      {p.url ? (
+                        <a
+                          href={p.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          title={`Ouvrir le ${p.label} de ${titleCase(name)}`}
+                          className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-field text-foreground transition-colors hover:bg-rowhover hover:text-primary"
+                        >
+                          {platIcon(p.key)}
+                        </a>
+                      ) : (
+                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-field text-muted-foreground">
+                          {platIcon(p.key)}
+                        </span>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[14px] font-medium text-foreground">{p.label}</div>
+                        {p.key === "instagram" && liveIg > 0 ? (
+                          <div className="truncate text-[12px] text-muted-foreground">Meta · {fmtAgo(c?.ig?.ok)}</div>
+                        ) : (
+                          p.entry && <div className="truncate text-[12px] text-muted-foreground">au {p.entry.date}</div>
+                        )}
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className="whitespace-nowrap text-[20px] leading-tight tabular-nums tracking-mid text-foreground">
+                          {p.key === "instagram" && liveIg > 0
+                            ? fmtCompact(liveIg)
+                            : p.entry && numOf(p.entry.followers) > 0 ? fmtCompact(numOf(p.entry.followers)) : "—"}
+                          <span className="ml-1 text-[12px] tracking-normal text-muted-foreground">abonnés</span>
+                        </div>
+                        {p.entry && <div className="text-[13px] tabular-nums text-muted-foreground">{p.entry.er}</div>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
             )}
-          </section>
+          </div>
         </div>
+
+        {c?.id && nReseaux > 0 && (
+          <div className={cn("grid grid-cols-1 items-start gap-4", nReseaux >= 2 && "lg:grid-cols-2", nReseaux >= 3 && "min-[90rem]:grid-cols-3")}>
+            {carteIg && (
+              <InstagramCard
+                creatorId={c.id}
+                name={c.name}
+                ig={c.ig}
+                onChange={(ig) => setC((prev) => (prev ? { ...prev, ig } : prev))}
+              />
+            )}
+            {carteTt && (
+              <TikTokCard
+                creatorId={c.id}
+                name={c.name}
+                tt={c.tt}
+                onChange={(tt) => setC((prev) => (prev ? { ...prev, tt } : prev))}
+              />
+            )}
+            {carteYt && (
+              <YouTubeCard
+                creatorId={c.id}
+                name={c.name}
+                yt={c.yt}
+                onChange={(yt) => setC((prev) => (prev ? { ...prev, yt } : prev))}
+                className={nReseaux === 3 ? "lg:col-span-2 min-[90rem]:col-span-1" : undefined}
+              />
+            )}
+          </div>
+        )}
+
+        {/* Feed Instagram : ce qui marche, derniers posts, audience (même vue que « Mes stats » du créateur). */}
+        {c?.ig?.feed?.length ? <IgFeedStats ig={c.ig} withKpis={false} /> : null}
       </div>
 
-      {/* Activité : factures, tâches, briefs, idées */}
-      <div className={cn("grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-4", segHide("activite"))}>
+      {/* Activité : factures, tâches, briefs, idées. Deux cartes par rangée : à quatre de front, les
+          lignes (marque, échéance, montant) n'avaient plus la place de se lire. */}
+      <div className={cn("@container", segHide("activite"))}>
+      <div className="grid grid-cols-1 items-start gap-4 @2xl:grid-cols-2">
         {founder && (
           <section className={CARD}>
-            <div className="mb-1 flex items-baseline justify-between gap-3">
+            <div className="mb-1 flex items-center justify-between gap-3">
               {sectionTitle("Facturation")}
-              {inv.length > 0 && <span className="text-[12px] tabular-nums text-muted-foreground">{inv.length}</span>}
+              {inv.length > 0 && <span className="rounded-full bg-field px-2 py-0.5 text-[12px] tabular-nums text-muted-foreground">{inv.length}</span>}
             </div>
             {inv.length === 0 ? (
               <div className="pt-1 text-[13px] text-muted-foreground">Aucune facture.</div>
@@ -1051,9 +1109,9 @@ export function CreatorDetail({
           </section>
         )}
         <section className={CARD}>
-          <div className="mb-1 flex items-baseline justify-between gap-3">
+          <div className="mb-1 flex items-center justify-between gap-3">
             {sectionTitle(`À faire pour ${titleCase(name).split(" ")[0]}`)}
-            {td.length > 0 && <span className="text-[12px] tabular-nums text-muted-foreground">{td.filter((t) => !t.done).length}</span>}
+            {td.length > 0 && <span className="rounded-full bg-field px-2 py-0.5 text-[12px] tabular-nums text-muted-foreground">{td.filter((t) => !t.done).length}</span>}
           </div>
           {td.length === 0 ? (
             <div className="pt-1 text-[13px] text-muted-foreground">Rien à faire.</div>
@@ -1075,9 +1133,9 @@ export function CreatorDetail({
           )}
         </section>
         <section className={CARD}>
-          <div className="mb-1 flex items-baseline justify-between gap-3">
+          <div className="mb-1 flex items-center justify-between gap-3">
             {sectionTitle("Briefs")}
-            {br.length > 0 && <span className="text-[12px] tabular-nums text-muted-foreground">{br.length}</span>}
+            {br.length > 0 && <span className="rounded-full bg-field px-2 py-0.5 text-[12px] tabular-nums text-muted-foreground">{br.length}</span>}
           </div>
           {br.length === 0 ? (
             <div className="pt-1 text-[13px] text-muted-foreground">Aucun brief.</div>
@@ -1094,9 +1152,9 @@ export function CreatorDetail({
           )}
         </section>
         <section className={CARD}>
-          <div className="mb-1 flex items-baseline justify-between gap-3">
+          <div className="mb-1 flex items-center justify-between gap-3">
             {sectionTitle("Idées de contenu")}
-            {ideas.length > 0 && <span className="text-[12px] tabular-nums text-muted-foreground">{ideas.length}</span>}
+            {ideas.length > 0 && <span className="rounded-full bg-field px-2 py-0.5 text-[12px] tabular-nums text-muted-foreground">{ideas.length}</span>}
           </div>
           {ideas.length === 0 ? (
             <div className="pt-1 text-[13px] text-muted-foreground">Aucune idée.</div>
@@ -1109,11 +1167,12 @@ export function CreatorDetail({
           )}
         </section>
       </div>
+      </div>
 
       {/* Mails : lien alias/libellé + boîte filtrée (statuts, messages du créateur) */}
       <div className={segHide("mails")}>
         <Suspense fallback={null}>
-          <CreatorMailsAgency creator={name} suggestedAlias={c?.email_pro} className={iosPhone ? "mt-0" : undefined} />
+          <CreatorMailsAgency creator={name} suggestedAlias={c?.email_pro} className="mt-0" />
         </Suspense>
       </div>
     </>
@@ -1154,102 +1213,99 @@ export function CreatorDetail({
     { label: "Couverture", valeur: c?.reach || "—" },
   ];
 
+  // Téléphone : les touches sous le nom (son espace, e-mail, appel, profil, évolution, partage).
+  const profile = platCards.find((p) => p.url);
+  const mail = (c?.email_pro || c?.email || "").trim();
+  const actionsTel: { key: string; label: string; icon: ReactNode; onClick?: () => void; href?: string }[] = [
+    { key: "portail", label: "Son espace", icon: <ExternalLink className="h-[19px] w-[19px]" />, onClick: () => onOpenPortal(name) },
+    ...(mail ? [{ key: "mail", label: "E-mail", icon: <Mail className="h-[19px] w-[19px]" />, href: `mailto:${mail}` }] : []),
+    ...(telHref(c?.phone) ? [{ key: "appel", label: "Appeler", icon: <Phone className="h-[19px] w-[19px]" />, href: telHref(c?.phone) ?? undefined }] : []),
+    ...(profile?.url ? [{ key: "profil", label: profile.label, icon: platIcon(profile.key), href: profile.url }] : []),
+    { key: "evolution", label: "Évolution", icon: <TrendingUp className="h-[19px] w-[19px]" />, onClick: () => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "suivi" })) },
+    ...(c?.id ? [{ key: "partager", label: "Partager", icon: <Share className="h-[19px] w-[19px]" />, onClick: shareFiche }] : []),
+  ];
+  // Trois par ligne : à six de front, les noms étaient coupés (« Son… », « Appe… »). La première
+  // touche (son espace) est l'action principale de la fiche, en bleu comme sur ordinateur.
+  const toucheTel = (principale: boolean) =>
+    cn(
+      "flex min-h-[56px] min-w-0 flex-col items-center justify-center gap-1 rounded-[14px] px-1 py-2 text-[13px] transition-colors",
+      principale ? "bg-primary text-primary-foreground active:opacity-90" : "bg-field text-foreground active:bg-rowhover",
+    );
+  const pastilles =
+    statusPill || exclusive || completudeChip || infosChip ? (
+      <div className={cn("flex flex-wrap items-center gap-1.5", iosPhone ? "w-full" : "mt-3")}>
+        {statusPill}
+        {exclusive && <span className={PILL}>Exclusif</span>}
+        {completudeChip}
+        {infosChip}
+      </div>
+    ) : null;
+
   return (
     <div>
-      {iosPhone && (() => {
-        const profile = platCards.find((p) => p.url);
-        const mail = (c?.email_pro || c?.email || "").trim();
-        const actions: { key: string; label: string; icon: ReactNode; onClick?: () => void; href?: string }[] = [
-          { key: "portail", label: "Son espace", icon: <ExternalLink className="h-[19px] w-[19px]" />, onClick: () => onOpenPortal(name) },
-          ...(mail ? [{ key: "mail", label: "E-mail", icon: <Mail className="h-[19px] w-[19px]" />, href: `mailto:${mail}` }] : []),
-          ...(telHref(c?.phone) ? [{ key: "appel", label: "Appeler", icon: <Phone className="h-[19px] w-[19px]" />, href: telHref(c?.phone) ?? undefined }] : []),
-          ...(profile?.url ? [{ key: "profil", label: profile.label, icon: platIcon(profile.key), href: profile.url }] : []),
-          { key: "evolution", label: "Évolution", icon: <TrendingUp className="h-[19px] w-[19px]" />, onClick: () => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "suivi" })) },
-          ...(c?.id ? [{ key: "partager", label: "Partager", icon: <Share className="h-[19px] w-[19px]" />, onClick: shareFiche }] : []),
-        ];
-        // Trois par ligne : à six de front, les noms étaient coupés (« Son… », « Appe… »).
-        const btn = "flex min-h-[60px] min-w-0 flex-col items-center justify-center gap-1 rounded-[16px] border border-input bg-surface px-1 py-2 text-[13px] text-foreground transition-colors active:bg-rowhover";
-        return (
-          <div className="mb-4">
-            <div className="flex items-center gap-3.5">
-              <AvatarUpload
-                creatorId={c?.id}
-                name={name}
-                photoUrl={c?.photo_url ?? null}
-                size={56}
-                onUploaded={(url) => setC((prev) => (prev ? { ...prev, photo_url: url } : prev))}
-              />
-              <div className="min-w-0 flex-1">
-                <h1 className="text-[28px] font-normal leading-[1.05] tracking-title text-foreground">{titleCase(name)}</h1>
-                <div className="mt-1 truncate text-[15px] text-muted-foreground">{identite.join(" · ") || "—"}</div>
-              </div>
-            </div>
-            <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              {statusPill}
-              {exclusive && <span className={PILL}>Exclusif</span>}
-              {completudeChip}
-              {infosChip}
-            </div>
-            <div className={cn("mt-4 grid w-full gap-2", actions.length === 4 ? "grid-cols-2" : "grid-cols-3")}>
-              {actions.map((a) =>
-                a.href ? (
-                  <a key={a.key} href={a.href} target={a.key === "mail" || a.key === "appel" ? undefined : "_blank"} rel="noreferrer" className={btn}>
-                    {a.icon}
-                    <span className="max-w-full truncate">{a.label}</span>
-                  </a>
-                ) : (
-                  <button key={a.key} type="button" onClick={a.onClick} className={btn}>
-                    {a.icon}
-                    <span className="max-w-full truncate">{a.label}</span>
-                  </button>
-                ),
+      {/* Ordinateur : le fil « Roster / Fiche créateur » (téléphone : la barre du haut ramène au roster). */}
+      <nav aria-label="Fil d'Ariane" className={cn("ios-phone-hide mb-3 px-1 text-[14px] text-muted-foreground", iosPhone && "hidden")}>
+        <button type="button" onClick={onBack} title="Retour au roster" className="transition-colors hover:text-foreground">
+          Roster
+        </button>
+        <span aria-hidden> / </span>
+        <span>Fiche créateur</span>
+      </nav>
+
+      {/* Carte d'identité : la photo, le nom et les actions ; puis les chiffres ; puis ce qui reste à corriger. */}
+      <section aria-label="Identité" className="@container mb-5 rounded-[20px] border border-border bg-surface shadow-card">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3.5 p-4 md:p-6">
+          <div className={cn("shrink-0 ring-1 ring-border", iosPhone ? "rounded-[16px]" : "rounded-[22px]")}>
+            <AvatarUpload
+              creatorId={c?.id}
+              name={name}
+              photoUrl={c?.photo_url ?? null}
+              size={iosPhone ? 64 : 96}
+              rounded={iosPhone ? "rounded-[16px]" : "rounded-[22px]"}
+              onUploaded={(url) => setC((prev) => (prev ? { ...prev, photo_url: url } : prev))}
+            />
+          </div>
+          <div className="min-w-0 flex-[1_1_0%] md:flex-[1_1_280px]">
+            <h1 className="text-[28px] font-normal leading-[1.05] tracking-title text-foreground md:text-[36px]">{titleCase(name)}</h1>
+            {identite.length > 0 && <div className="mt-1.5 truncate text-[15px] text-muted-foreground">{identite.join(" · ")}</div>}
+            {!iosPhone && pastilles}
+          </div>
+          {iosPhone ? (
+            pastilles
+          ) : (
+            <div className="flex w-full flex-wrap gap-2 self-start sm:w-auto">
+              {c?.id && (
+                <button type="button" onClick={shareFiche} className={cn(BTN_SECONDAIRE, "h-10 flex-1 rounded-[14px] px-3.5 text-[14px] font-normal sm:flex-none")}>
+                  <Share className="h-4 w-4" /> Partager le lien
+                </button>
               )}
+              <button type="button" onClick={() => onOpenPortal(name)} className={cn(BTN_PRIMAIRE, "flex-1 sm:flex-none")}>
+                <ExternalLink className="h-4 w-4" /> Voir son espace
+              </button>
             </div>
-          </div>
-        );
-      })()}
-
-      {/* Ordinateur : avatar, fil « Roster / Fiche créateur », grand titre, pastilles, boutons à droite. */}
-      <div className={cn("mb-6 flex flex-wrap items-end gap-x-[18px] gap-y-4", iosPhone && "hidden")}>
-        <AvatarUpload
-          creatorId={c?.id}
-          name={name}
-          photoUrl={c?.photo_url ?? null}
-          size={72}
-          onUploaded={(url) => setC((prev) => (prev ? { ...prev, photo_url: url } : prev))}
-        />
-        <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-1.5">
-          <nav aria-label="Fil d'Ariane" className="ios-phone-hide text-[14px] text-muted-foreground">
-            <button type="button" onClick={onBack} title="Retour au roster" className="transition-colors hover:text-foreground">
-              Roster
-            </button>
-            <span aria-hidden> / </span>
-            <span>Fiche créateur</span>
-          </nav>
-          <h1 className="text-[34px] font-normal leading-[1.05] tracking-title text-foreground md:text-[40px]">{titleCase(name)}</h1>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5">
-            {identite.length > 0 && <span className="mr-1 truncate text-[15px] text-muted-foreground">{identite.join(" · ")}</span>}
-            {statusPill}
-            {exclusive && <span className={PILL}>Exclusif</span>}
-            {completudeChip}
-            {infosChip}
-          </div>
-        </div>
-        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-          {c?.id && (
-            <button type="button" onClick={shareFiche} className={cn(BTN_SECONDAIRE, "h-10 flex-1 rounded-[14px] px-3.5 text-[14px] font-normal sm:flex-none")}>
-              <Share className="h-4 w-4" /> Partager le lien
-            </button>
           )}
-          <button type="button" onClick={() => onOpenPortal(name)} className={cn(BTN_PRIMAIRE, "flex-1 sm:flex-none")}>
-            <ExternalLink className="h-4 w-4" /> Voir son espace
-          </button>
         </div>
-      </div>
-
-      {kitControle && <KitCheckAlert controle={kitControle} onUpdate={updateKit} busy={kitBusy} className="mb-4" />}
-      {bioControle && <BioCheckAlert controle={bioControle} onOpen={() => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "mediakit" }))} className="mb-4" />}
-      <ChiffresFiche items={chiffres} />
+        {iosPhone && (
+          <div className={cn("grid w-full gap-2 px-4 pb-4", actionsTel.length === 4 ? "grid-cols-2" : "grid-cols-3")}>
+            {actionsTel.map((a, i) =>
+              a.href ? (
+                <a key={a.key} href={a.href} target={a.key === "mail" || a.key === "appel" ? undefined : "_blank"} rel="noreferrer" className={toucheTel(i === 0)}>
+                  {a.icon}
+                  <span className="max-w-full truncate">{a.label}</span>
+                </a>
+              ) : (
+                <button key={a.key} type="button" onClick={a.onClick} className={toucheTel(i === 0)}>
+                  {a.icon}
+                  <span className="max-w-full truncate">{a.label}</span>
+                </button>
+              ),
+            )}
+          </div>
+        )}
+        <ChiffresFiche items={chiffres} />
+        {kitControle && <KitCheckAlert controle={kitControle} onUpdate={updateKit} busy={kitBusy} ligne />}
+        {bioControle && <BioCheckAlert controle={bioControle} onOpen={() => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "mediakit" }))} ligne />}
+      </section>
 
       {/* Téléphone : un seul bloc à la fois, sélecteur collé sous la barre de titre */}
       {iosPhone && (

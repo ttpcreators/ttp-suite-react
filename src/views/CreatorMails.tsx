@@ -11,7 +11,7 @@ import { ArrowLeft, AtSign, Check, ChevronLeft, ChevronRight, CircleAlert, Circl
 import { supabase } from "@/lib/supabase";
 import { cn, titleCase } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
-import { DashPanel, DashSectionTitle } from "@/components/ui/dash";
+import { DashPanel } from "@/components/ui/dash";
 import { notifyAgency, notifyCreator } from "@/lib/push";
 import { myDisplayName } from "@/lib/team";
 import { useLive } from "@/lib/useLive";
@@ -87,7 +87,7 @@ function StatusDot({ status, by }: { status: string; by?: string }) {
   const t = useT();
   const m = statusMeta(status);
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[11px] text-muted-foreground">
+    <span className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[12px] text-muted-foreground">
       <span className={cn("size-1.5 shrink-0 rounded-full", m.dot)} />
       {t(m.label)}
       {by && <span className="truncate text-faint">{t("· par {who}", { who: by })}</span>}
@@ -326,9 +326,9 @@ function Feed({ items, mode, creatorName }: { items: FeedItem[]; mode: Mode; cre
                 !known ? "border-border bg-muted/40" : byAgency ? "border-primary/20 bg-primary/[0.05]" : "border-border bg-surface",
                 mine ? "self-end rounded-br-md" : "self-start rounded-bl-md",
               )}>
-              {author && <p className="mb-0.5 text-[11px] font-semibold text-muted-foreground">{author}</p>}
+              {author && <p className="mb-0.5 text-[12px] font-semibold text-muted-foreground">{author}</p>}
               <p className="whitespace-pre-wrap text-[13px] text-foreground [overflow-wrap:anywhere]">{n.body}</p>
-              <p className="mt-1 text-[11px] text-faint">
+              <p className="mt-1 text-[12px] text-muted-foreground">
                 {fmtStamp(it.at, locale)}
                 {known && !asAgency && !byAgency && (n.agency_read_at ? ` · ${t("lu")}` : ` · ${t("envoyé")}`)}
               </p>
@@ -1247,7 +1247,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
           <div className="mt-1.5 flex min-w-0 items-center gap-2 rounded-[14px] bg-field px-3 py-2">
             <AtSign className="h-4 w-4 shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1">
-              <span className="block text-[11px] leading-tight text-muted-foreground">{mode === "creator" ? t("Ton adresse mail") : t("Adresse de {name}", { name: creatorName })}</span>
+              <span className="block text-[12px] leading-tight text-muted-foreground">{mode === "creator" ? t("Ton adresse mail") : t("Adresse de {name}", { name: creatorName })}</span>
               <span className="block truncate text-[13.5px] font-semibold text-foreground">{shownAddresses[0]}</span>
             </span>
             <button type="button" onClick={() => void copyAddress(shownAddresses[0])} className={copyCls}>
@@ -1257,7 +1257,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         )}
         {several && (
           <div className="mt-1.5 min-w-0 rounded-[14px] bg-field px-3 py-2">
-            <span className="flex items-center gap-2 text-[11px] leading-tight text-muted-foreground">
+            <span className="flex items-center gap-2 text-[12px] leading-tight text-muted-foreground">
               <AtSign className="h-4 w-4 shrink-0" />
               {mode === "creator" ? t("Tes adresses mail") : t("Adresses de {name}", { name: creatorName })}
             </span>
@@ -1311,7 +1311,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
             <UnreadToggle label={t("Non lus")} on={!!unreadOnly} count={unseen.size} onToggle={() => setUnreadOnly((cur) => (cur ? null : new Set(unseen)))} />
           )}
         </div>
-        <p className="mt-1.5 flex min-w-0 items-center gap-1.5 truncate pl-1 text-[11.5px] text-muted-foreground" aria-live="polite">
+        <p className="mt-1.5 flex min-w-0 items-center gap-1.5 truncate pl-1 text-[12px] text-muted-foreground" aria-live="polite">
           {cur.dot && <span aria-hidden className={cn("size-2 shrink-0 rounded-[3px]", cur.dot)} />}
           {q ? t("{a} sur {b}", { a: shown.length, b: counts[cur.key] }) : counts[cur.key]} {(q ? counts[cur.key] : shown.length) > 1 ? t("échanges") : t("échange")}
           {mode === "creator" && unseen.size > 0 && <span className="font-medium text-foreground">{t("· {n} à voir", { n: unseen.size })}</span>}
@@ -1363,7 +1363,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
                         <span className="mt-1 flex min-w-0 items-center gap-3">
                           <StatusDot status={th.status} by={th.decidedBy ? authorName(th.decidedBy, mode, creatorName, t) : undefined} />
                           {th.notes > 0 && (
-                            <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground" title={t("Remarques")}>
+                            <span className="flex shrink-0 items-center gap-1 text-[12px] text-muted-foreground" title={t("Remarques")}>
                               <MessageSquare className="h-3 w-3" />{th.notes}
                             </span>
                           )}
@@ -1750,29 +1750,31 @@ export function CreatorMailsAgency({ creator, suggestedAlias, initialThreadId, i
   const savedExtras = extraAddresses(settings?.alias, settings?.aliases);
   const linked = !!(settings?.alias || settings?.label_id || savedExtras.length);
 
+  // Mêmes boutons et mêmes champs que les autres cartes de la fiche créateur.
+  const btnClair = "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[12px] border border-input bg-surface px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-40";
+  const btnBleu = "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[12px] bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40";
+  const champ = "h-9 rounded-[12px] border border-input bg-surface px-3 text-[13px] text-foreground outline-none placeholder:text-faint focus:border-primary";
+  const libelle = "text-[12px] text-muted-foreground";
+
   return (
     <div className={cn("mt-4 flex flex-col gap-4", className)}>
-      <DashPanel className="p-5">
-        <DashSectionTitle
-          icon={Mail}
-          right={!editing && linked && (
-            <button type="button" onClick={openEdit}
-              className="flex items-center gap-1.5 rounded-full border border-border px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+      <DashPanel className="p-4 md:p-5">
+        <div className="mb-3 flex min-h-9 items-center justify-between gap-3">
+          <h2 className="min-w-0 truncate text-[17px] font-medium leading-tight text-foreground">Mails de {titleCase(creator)}</h2>
+          {!editing && linked && (
+            <button type="button" onClick={openEdit} className={btnClair}>
               <Settings2 className="h-3.5 w-3.5" /> Modifier
             </button>
           )}
-        >
-          Mails de {titleCase(creator)}
-        </DashSectionTitle>
+        </div>
 
         {!linked && !editing && (
-          <div className="flex items-start gap-2.5 rounded-xl border border-border bg-muted/50 px-3.5 py-3 text-[13px] text-muted-foreground">
-            <Link2 className="mt-0.5 h-4 w-4 shrink-0" />
-            <span className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 rounded-[12px] bg-field px-3.5 py-3 text-[13px] leading-snug text-muted-foreground">
+            <Link2 className="h-4 w-4 shrink-0" />
+            <span className="min-w-0 flex-1 basis-[240px]">
               Relie l'adresse mail de {titleCase(creator)} (son alias) pour voir ses échanges ici, les ranger (À vérifier, À valider, Validé, Refusé) et lui écrire des remarques.
             </span>
-            <button type="button" onClick={openEdit}
-              className="h-8 shrink-0 rounded-full bg-primary px-3 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90">
+            <button type="button" onClick={openEdit} className={btnBleu}>
               Relier
             </button>
           </div>
@@ -1781,12 +1783,12 @@ export function CreatorMailsAgency({ creator, suggestedAlias, initialThreadId, i
           <div className="flex flex-col gap-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="flex flex-col gap-1.5">
-                <span className="text-[11px] font-medium text-muted-foreground">Alias (adresse utilisée avec les marques)</span>
+                <span className={libelle}>Alias (adresse utilisée avec les marques)</span>
                 <input value={alias} onChange={(e) => setAlias(e.target.value)} placeholder="prenom@ttpcreators.pro" inputMode="email"
-                  className="h-9 rounded-md border border-border bg-surface px-3 text-[13px] text-foreground outline-none placeholder:text-faint focus:border-primary" />
+                  className={champ} />
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="text-[11px] font-medium text-muted-foreground">Libellé Gmail (facultatif, en plus de l'alias)</span>
+                <span className={libelle}>Libellé Gmail (facultatif, en plus de l'alias)</span>
                 <Picker size="sm" ariaLabel="Libellé Gmail" className="w-full" value={labelId} onChange={setLabelId}
                   options={[
                     { value: "", label: "Aucun" },
@@ -1796,22 +1798,22 @@ export function CreatorMailsAgency({ creator, suggestedAlias, initialThreadId, i
               </label>
             </div>
             <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="text-[11px] font-medium text-muted-foreground">Autres adresses (facultatif, ex. son adresse perso)</span>
+              <span className={libelle}>Autres adresses (facultatif, ex. son adresse perso)</span>
               {extras.length > 0 && (
                 <ul className="flex flex-col gap-1.5">
                   {extras.map((x) => (
-                    <li key={x} className="flex h-9 min-w-0 items-center gap-2 rounded-md border border-border bg-surface pl-3 pr-1">
+                    <li key={x} className="flex h-9 min-w-0 items-center gap-2 rounded-[12px] border border-input bg-surface pl-3 pr-1">
                       <AtSign className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                       <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{x}</span>
                       <button type="button" onClick={() => setExtras(extras.filter((e) => e !== x))} aria-label={`Retirer ${x}`}
-                        className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground">
+                        className="grid h-7 w-7 shrink-0 place-items-center rounded-[9px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
                         <X className="h-3.5 w-3.5" />
                       </button>
                     </li>
                   ))}
                 </ul>
               )}
-              <div className="flex min-w-0 gap-2">
+              <div className="flex min-w-0 flex-wrap gap-2">
                 <input value={newAddress} onChange={(e) => setNewAddress(e.target.value)} placeholder="prenom.nom@gmail.com" inputMode="email" autoComplete="off"
                   aria-label="Autre adresse"
                   onKeyDown={(e) => {
@@ -1820,20 +1822,18 @@ export function CreatorMailsAgency({ creator, suggestedAlias, initialThreadId, i
                       addExtra();
                     }
                   }}
-                  className="h-9 min-w-0 flex-1 rounded-md border border-border bg-surface px-3 text-[13px] text-foreground outline-none placeholder:text-faint focus:border-primary" />
-                <button type="button" onClick={addExtra} disabled={!newAddress.trim()}
-                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-40">
+                  className={cn(champ, "min-w-0 flex-1 basis-[200px]")} />
+                <button type="button" onClick={addExtra} disabled={!newAddress.trim()} className={btnClair}>
                   <Plus className="h-3.5 w-3.5" /> Ajouter une adresse
                 </button>
               </div>
             </div>
-            <p className="text-[12px] text-muted-foreground">
+            <p className="text-[12px] leading-snug text-muted-foreground">
               Il verra uniquement les échanges où une de ses adresses apparaît (expéditeur, destinataire ou copie) et ceux qui portent ce libellé. Lecture seule : il ne peut ni répondre ni supprimer.
             </p>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setEditing(false)} className="h-9 rounded-lg px-3 text-[13px] text-muted-foreground hover:text-foreground">Annuler</button>
-              <button type="button" onClick={() => void submit()} disabled={saving}
-                className="h-9 rounded-full bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40">
+              <button type="button" onClick={() => setEditing(false)} className={btnClair}>Annuler</button>
+              <button type="button" onClick={() => void submit()} disabled={saving} className={btnBleu}>
                 Enregistrer
               </button>
             </div>
@@ -1843,7 +1843,7 @@ export function CreatorMailsAgency({ creator, suggestedAlias, initialThreadId, i
             <div className="flex min-w-0 flex-1 flex-wrap gap-x-5 gap-y-1.5 text-[13px]">
               <span className="flex min-w-0 items-center gap-1.5 text-foreground">
                 <AtSign className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                <span className="truncate">{settings?.alias || <span className="text-faint">Aucun alias</span>}</span>
+                <span className="truncate">{settings?.alias || <span className="text-muted-foreground">Aucun alias</span>}</span>
               </span>
               {savedExtras.map((x) => (
                 <span key={x} className="flex min-w-0 items-center gap-1.5 text-foreground">

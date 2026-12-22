@@ -17,6 +17,7 @@ export function TelField({
   onCall,
   onWhatsApp,
   className,
+  labelClassName = "text-[11px] font-medium text-muted-foreground",
   valueClassName,
 }: {
   value: string | null | undefined;
@@ -26,6 +27,8 @@ export function TelField({
   /** Remplace l'ouverture de WhatsApp par défaut (ex. WhatsApp Web, touche notée). */
   onWhatsApp?: () => void;
   className?: string;
+  /** Classes du libellé (par défaut : 11 px, comme sur la fiche marque). */
+  labelClassName?: string;
   valueClassName?: string;
 }) {
   const v = filledValue(value);
@@ -33,7 +36,7 @@ export function TelField({
   const wa = whatsappHref(v);
   const text = (
     <div className="min-w-0">
-      <div className="text-[11px] font-medium text-muted-foreground">{label}</div>
+      <div className={labelClassName}>{label}</div>
       <div className={cn("truncate", v ? "text-foreground" : "text-faint", valueClassName)}>{v || EMPTY}</div>
     </div>
   );
