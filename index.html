@@ -6,6 +6,10 @@
          <base> ni de formulaire vers un autre site). frame-ancestors ne marche pas en balise.
          Au build, vite.config.ts (scriptSrcCsp) y ajoute script-src : 'self' et l'empreinte des
          scripts écrits dans la page. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
     <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'" />
     <link rel="icon" href="/favicon.ico?v=3" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3" />
@@ -39,36 +43,39 @@
           // Haut de l'écran (barre d'état) dans la teinte du thème Verre, dès le lancement.
           document.querySelector('meta[name="theme-color"]').setAttribute("content", "#edf0f7");
         }
+        // Animation d'ouverture (Marc, 22/12/2026) : téléphone, au lancement seulement (pas au rechargement).
+        if (matchMedia("(max-width: 767px)").matches && !matchMedia("(prefers-reduced-motion: reduce)").matches &&
+            (h.classList.contains("boot-app") || navigator.standalone || matchMedia("(display-mode: standalone)").matches) &&
+            !sessionStorage.getItem("ttp:ouverture")) {
+          sessionStorage.setItem("ttp:ouverture", "1");
+          h.classList.add("ouverture");
+        }
       } catch (e) {}
     </script>
     <!-- Écran de lancement iPhone (logo centré), clair ou sombre selon le réglage du téléphone -->
-    <link rel="apple-touch-startup-image" href="/splash/light-1320x2868.png?v=3" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" />
-    <link rel="apple-touch-startup-image" href="/splash/light-1290x2796.png?v=3" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" />
-    <link rel="apple-touch-startup-image" href="/splash/light-1206x2622.png?v=3" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" />
-    <link rel="apple-touch-startup-image" href="/splash/light-1179x2556.png?v=3" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" />
-    <link rel="apple-touch-startup-image" href="/splash/light-1284x2778.png?v=3" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" />
-    <link rel="apple-touch-startup-image" href="/splash/light-1170x2532.png?v=3" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" />
-    <link rel="apple-touch-startup-image" href="/splash/light-1125x2436.png?v=3" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" />
-    <link rel="apple-touch-startup-image" href="/splash/light-1242x2688.png?v=3" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" />
-    <link rel="apple-touch-startup-image" href="/splash/light-828x1792.png?v=3" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)" />
-    <link rel="apple-touch-startup-image" href="/splash/light-750x1334.png?v=3" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)" />
-    <link rel="apple-touch-startup-image" href="/splash/light-1242x2208.png?v=3" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" />
-    <link rel="apple-touch-startup-image" href="/splash/dark-1320x2868.png?v=3" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" />
-    <link rel="apple-touch-startup-image" href="/splash/dark-1290x2796.png?v=3" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" />
-    <link rel="apple-touch-startup-image" href="/splash/dark-1206x2622.png?v=3" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" />
-    <link rel="apple-touch-startup-image" href="/splash/dark-1179x2556.png?v=3" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" />
-    <link rel="apple-touch-startup-image" href="/splash/dark-1284x2778.png?v=3" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" />
-    <link rel="apple-touch-startup-image" href="/splash/dark-1170x2532.png?v=3" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" />
-    <link rel="apple-touch-startup-image" href="/splash/dark-1125x2436.png?v=3" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" />
-    <link rel="apple-touch-startup-image" href="/splash/dark-1242x2688.png?v=3" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" />
-    <link rel="apple-touch-startup-image" href="/splash/dark-828x1792.png?v=3" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)" />
-    <link rel="apple-touch-startup-image" href="/splash/dark-750x1334.png?v=3" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)" />
-    <link rel="apple-touch-startup-image" href="/splash/dark-1242x2208.png?v=3" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" />
+    <link rel="apple-touch-startup-image" href="/splash/light-1320x2868.png?v=4" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" />
+    <link rel="apple-touch-startup-image" href="/splash/light-1290x2796.png?v=4" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" />
+    <link rel="apple-touch-startup-image" href="/splash/light-1206x2622.png?v=4" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" />
+    <link rel="apple-touch-startup-image" href="/splash/light-1179x2556.png?v=4" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" />
+    <link rel="apple-touch-startup-image" href="/splash/light-1284x2778.png?v=4" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" />
+    <link rel="apple-touch-startup-image" href="/splash/light-1170x2532.png?v=4" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" />
+    <link rel="apple-touch-startup-image" href="/splash/light-1125x2436.png?v=4" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" />
+    <link rel="apple-touch-startup-image" href="/splash/light-1242x2688.png?v=4" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" />
+    <link rel="apple-touch-startup-image" href="/splash/light-828x1792.png?v=4" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)" />
+    <link rel="apple-touch-startup-image" href="/splash/light-750x1334.png?v=4" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)" />
+    <link rel="apple-touch-startup-image" href="/splash/light-1242x2208.png?v=4" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" />
+    <link rel="apple-touch-startup-image" href="/splash/dark-1320x2868.png?v=4" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" />
+    <link rel="apple-touch-startup-image" href="/splash/dark-1290x2796.png?v=4" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" />
+    <link rel="apple-touch-startup-image" href="/splash/dark-1206x2622.png?v=4" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" />
+    <link rel="apple-touch-startup-image" href="/splash/dark-1179x2556.png?v=4" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" />
+    <link rel="apple-touch-startup-image" href="/splash/dark-1284x2778.png?v=4" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" />
+    <link rel="apple-touch-startup-image" href="/splash/dark-1170x2532.png?v=4" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" />
+    <link rel="apple-touch-startup-image" href="/splash/dark-1125x2436.png?v=4" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" />
+    <link rel="apple-touch-startup-image" href="/splash/dark-1242x2688.png?v=4" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" />
+    <link rel="apple-touch-startup-image" href="/splash/dark-828x1792.png?v=4" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)" />
+    <link rel="apple-touch-startup-image" href="/splash/dark-750x1334.png?v=4" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)" />
+    <link rel="apple-touch-startup-image" href="/splash/dark-1242x2208.png?v=4" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" />
     <meta name="apple-mobile-web-app-title" content="TTP Suite" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
-    />
     <title>TTP Suite</title>
     <!-- Squelette de lancement (22/12/2026, Marc : « une latence au chargement ») : la forme de l'app
          dès la première image, remplacé par l'app quand elle est prête. Même dessin dans React
@@ -101,10 +108,92 @@
         html.boot-dark .boot-tabs, html.dark .boot-tabs { background: #0a0a0b; border-top-color: rgba(255, 255, 255, 0.07); }
         .boot-row { flex-direction: column; }
       }
+      /* Animation d'ouverture : au-dessus de tout, l'app se charge derrière. */
+      #ouverture { display: none; position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2147483000; }
+      html.ouverture #ouverture { display: block; }
+      html.ouverture, html.ouverture body { background: #49060e; }
     </style>
   </head>
   <body>
     <div id="root"><div class="boot" aria-hidden="true"><div class="boot-side boot-pulse"><div class="boot-bar" style="height:40px;border-radius:14px"></div><div class="boot-bar" style="height:32px;border-radius:12px"></div><div class="boot-bar" style="width:70%"></div><div class="boot-bar" style="width:55%"></div><div class="boot-bar" style="width:62%"></div><div class="boot-bar" style="width:48%"></div><div class="boot-bar" style="width:66%"></div></div><div class="boot-main boot-pulse"><div class="boot-bar" style="width:180px;height:34px;border-radius:10px"></div><div class="boot-bar" style="width:min(620px,92%);height:22px"></div><div class="boot-bar" style="width:min(440px,70%);height:22px"></div><div class="boot-card" style="flex:none;height:118px"></div><div class="boot-row" style="flex:1;min-height:0"><div class="boot-card" style="flex:1.6;min-height:220px"></div><div class="boot-card boot-desk"></div></div></div><div class="boot-tabs"><div class="boot-bar" style="width:28px;height:28px;border-radius:9px"></div><div class="boot-bar" style="width:28px;height:28px;border-radius:9px"></div><div class="boot-bar" style="width:28px;height:28px;border-radius:9px"></div><div class="boot-bar" style="width:28px;height:28px;border-radius:9px"></div><div class="boot-bar" style="width:28px;height:28px;border-radius:9px"></div></div></div></div>
+    <canvas id="ouverture" aria-hidden="true"></canvas>
+    <script>
+      // Ouverture en blocs : deux carrés en damier pivotent par à-coups, s'écartent et bâtissent
+      // « TTP », puis le fond s'ouvre sur l'app, bloc par bloc. Un appui la passe. La première
+      // image est la même que l'écran de lancement de l'iPhone (public/splash).
+      (function () {
+        var h = document.documentElement, c = document.getElementById("ouverture");
+        if (!h.classList.contains("ouverture")) { c.remove(); return; }
+        var FOND = "#49060e", BLANC = "#efeceb", REPLI = 1560, SORTIE = 1760, FIN = 2160;
+        var meta = document.querySelector('meta[name="theme-color"]'), avant = meta.getAttribute("content");
+        meta.setAttribute("content", FOND);
+        // L'app pose sa couleur en se chargeant : on la retient, et on la rend à la fin.
+        var garde = new MutationObserver(function () {
+          var v = meta.getAttribute("content"); if (v !== FOND) { avant = v; meta.setAttribute("content", FOND); }
+        });
+        garde.observe(meta, { attributes: true, attributeFilter: ["content"] });
+        var W = innerWidth, H = innerHeight, d = Math.min(devicePixelRatio || 1, 3), x = c.getContext("2d");
+        c.width = W * d; c.height = H * d;
+        // Centre de l'écran entier : en app installée, la page commence sous l'heure et la batterie.
+        var cx = W / 2, cy = navigator.standalone ? screen.height / 2 - (screen.height - H) : H / 2;
+        var u = Math.max(8, Math.round(W * 0.028)), LETTRES = [
+          ["111111", "001100", "001100", "001100", "001100", "001100"],
+          ["111111", "001100", "001100", "001100", "001100", "001100"],
+          ["111111", "110011", "110011", "111110", "110000", "110000"]];
+        // Un hasard toujours le même : l'animation est identique à chaque lancement.
+        var alea = function (a, b) { var n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return n - Math.floor(n); };
+        var blocs = [];
+        LETTRES.forEach(function (l, i) { l.forEach(function (r, y) { for (var k = 0; k < 6; k++) if (r[k] === "1") {
+          var gx = i * 7 + k - 10, e = Math.abs(gx) / 10;
+          blocs.push({ x: gx, y: y - 3, t: 560 + e * 150 + alea(gx, y) * 170 });
+        } }); });
+        // Deux pixels qui sautent aux coins du mot, une fois posé.
+        blocs.push({ x: -11, y: -4, t: 1080, coin: 1 }, { x: 10, y: -4, t: 1160, coin: 1 });
+        var doux = function (p) { p = p < 0 ? 0 : p > 1 ? 1 : p; return 1 - Math.pow(1 - p, 4); };
+        // Poses des deux carrés : départ (ms), sens de la diagonale, côté (en blocs), écart au centre.
+        var POSES = [[0, 1, 3, 0], [180, -1, 2.2, 0], [320, 1, 1.5, 0], [460, 1, 1, 9.5]];
+        var t0 = 0, passe = false;
+        function carre(px, py, cote) { x.fillRect(Math.round((cx + px) * d), Math.round((cy + py) * d), Math.ceil(cote * d), Math.ceil(cote * d)); }
+        function finir() {
+          if (!c.isConnected) return;
+          garde.disconnect(); meta.setAttribute("content", avant);
+          h.classList.remove("ouverture"); c.remove();
+        }
+        function image(now) {
+          if (!t0) t0 = now;
+          var t = now - t0; if (passe && t < SORTIE) { t0 = now - SORTIE; t = SORTIE; }
+          if (t >= FIN) return finir();
+          x.fillStyle = FOND; x.fillRect(0, 0, c.width, c.height); x.fillStyle = BLANC;
+          if (t < 760) {
+            var i = POSES.length - 1; while (t < POSES[i][0]) i--;
+            var b = POSES[i], a = POSES[Math.max(0, i - 1)], p = doux((t - b[0]) / (i === 3 ? 240 : 110));
+            var s = (a[1] + (b[1] - a[1]) * p), q = (a[2] + (b[2] - a[2]) * p) * u, e = (a[3] + (b[3] - a[3]) * p) * u;
+            carre(-q / 2 - q / 2 - e, s * q / 2 - q / 2, q); carre(q / 2 - q / 2 + e, -s * q / 2 - q / 2, q);
+          }
+          blocs.forEach(function (k) {
+            if (t < k.t) return;
+            // Chaque bloc file sur la ligne du milieu, puis monte ou descend à sa place.
+            var p = k.coin ? 1 : doux((t - k.t) / 130), v = k.coin ? 1 : doux((t - k.t - 90) / 170);
+            // Repli : la moitié gauche et la moitié droite redeviennent les deux carrés du début.
+            var f = doux((t - REPLI) / 180), bx = k.x * (0.55 + 0.45 * p), by = k.y * v;
+            carre((bx + ((k.x < 0 ? -1 : 0) - bx) * f) * u, (by + ((k.x < 0 ? 0 : -1) - by) * f) * u, u);
+          });
+          if (t > SORTIE) {
+            // Le rideau tombe par gros blocs, du centre vers les bords.
+            var g = W / 6, n = Math.ceil(H / g), r = (t - SORTIE) / (FIN - SORTIE);
+            for (var gy = 0; gy < n; gy++) for (var gx = 0; gx < 6; gx++) {
+              var dist = Math.hypot(gx - 2.5, gy + 0.5 - cy / g) / (n / 2 + 1);
+              if (r > dist * 0.7 + alea(gx, gy) * 0.25) x.clearRect(Math.floor(gx * g * d), Math.floor(gy * g * d), Math.ceil(g * d) + 1, Math.ceil(g * d) + 1);
+            }
+          }
+          requestAnimationFrame(image);
+        }
+        c.addEventListener("pointerdown", function () { passe = true; });
+        requestAnimationFrame(image);
+        // Filet : quoi qu'il arrive, l'app n'est jamais cachée.
+        setTimeout(finir, 5000);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
