@@ -95,17 +95,19 @@ export function IosNavBar({ scrollRef, title, left, right, className, actionSlot
     >
       <div className="h-[env(safe-area-inset-top)]" />
       <div className="relative flex h-11 items-center px-1.5">
-        <div className="z-10 flex min-w-0 flex-1 items-center">{left}</div>
+        {/* Titre centré tant qu'il a la place ; avec 3 ou 4 icônes à droite, il glisse vers la
+            gauche puis se coupe, au lieu de passer sous les icônes. */}
+        <div className="z-10 flex min-w-fit max-w-[45%] flex-1 basis-0 items-center">{left}</div>
         <div
           aria-hidden={!collapsed}
           className={cn(
-            "pointer-events-none absolute inset-x-20 truncate text-center text-[17px] font-semibold text-foreground transition-opacity duration-200",
+            "pointer-events-none min-w-0 truncate px-1 text-center text-[17px] font-semibold text-foreground transition-opacity duration-200",
             collapsed ? "opacity-100" : "opacity-0",
           )}
         >
           {title}
         </div>
-        <div className="z-10 flex shrink-0 items-center justify-end gap-0.5">
+        <div className="z-10 flex min-w-fit flex-1 basis-0 items-center justify-end gap-0.5">
           {right}
           {actionSlotRef && <div ref={actionSlotRef} className="flex items-center empty:hidden" />}
         </div>

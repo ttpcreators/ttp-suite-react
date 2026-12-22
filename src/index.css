@@ -727,9 +727,11 @@ html:not([data-theme="verre"]):not([data-theme="noir"]):not(.dark)
   .ios-ui :is(main, .ios-sheet) :is(button, a[href], [role="button"]):is(.h-9, .h-10, .size-9, .size-10, [class*="h-[36px]"], [class*="h-[38px]"], [class*="h-[40px]"], [class*="h-[42px]"]):not(.absolute):not(.fixed):not(.sticky) {
     min-height: 44px;
   }
-  .ios-ui :is(main, .ios-sheet) :is(button, a[href], [role="button"]):is(.size-9, .size-10, .w-9, .w-10):not(.absolute):not(.fixed):not(.sticky) {
+  .ios-ui :is(main, .ios-sheet) :is(button, a[href], [role="button"]):is(.size-9, .size-10, .w-9, .w-10):not(.absolute):not(.fixed):not(.sticky):not([role="switch"]) {
     min-width: 44px;
   }
+  /* Un interrupteur (role="switch") garde son dessin : l'élargir décale son rond. Sa zone de
+     toucher vient des petits boutons-icônes, plus bas. */
   /* Boutons fins sans hauteur fixée mais avec un padding vertical (py-1.5, py-2) : 44 px. */
   .ios-ui :is(main, .ios-sheet) :is(button, [role="button"]):is([class*="py-1.5"], [class*="py-2"]):not([class*="h-"]):not(.absolute):not(.fixed):not(.sticky):not([role="tab"]) {
     min-height: 44px;
@@ -746,17 +748,18 @@ html:not([data-theme="verre"]):not([data-theme="noir"]):not(.dark)
     position: absolute;
     inset: -13px -7px;
   }
-  /* Liens et boutons texte sans hauteur fixée (« Voir tout », « Ouvrir ») : un peu d'air. */
-  .ios-ui :is(main, .ios-sheet) button:not([class^="h-"]):not([class*=" h-"]):not([class*="py-"]):not([class^="p-"]):not([class*=" p-"]):not([role="tab"]):not([role="switch"]) {
+  /* Liens et boutons texte sans hauteur fixée (« Voir tout », « Ouvrir ») : un peu d'air.
+     Pas ceux en `size-N` (ronds de couleur) : la hauteur minimale en ferait des ovales. */
+  .ios-ui :is(main, .ios-sheet) button:not([class^="h-"]):not([class*=" h-"]):not([class^="size-"]):not([class*=" size-"]):not([class*="py-"]):not([class^="p-"]):not([class*=" p-"]):not([role="tab"]):not([role="switch"]) {
     padding-block: 10px;
     min-height: 44px;
   }
   /* Mot court (« Voir ») : zone invisible sur les côtés plutôt qu'une largeur minimale,
      qui écraserait les boutons texte d'une rangée. */
-  .ios-ui :is(main, .ios-sheet) button:not([class^="h-"]):not([class*=" h-"]):not([class*="py-"]):not([class^="p-"]):not([class*=" p-"]):not([role="tab"]):not([role="switch"]):not(.absolute):not(.fixed):not(.sticky):not([class*="after:"]) {
+  .ios-ui :is(main, .ios-sheet) button:not([class^="h-"]):not([class*=" h-"]):not([class^="size-"]):not([class*=" size-"]):not([class*="py-"]):not([class^="p-"]):not([class*=" p-"]):not([role="tab"]):not([role="switch"]):not(.absolute):not(.fixed):not(.sticky):not([class*="after:"]) {
     position: relative;
   }
-  .ios-ui :is(main, .ios-sheet) button:not([class^="h-"]):not([class*=" h-"]):not([class*="py-"]):not([class^="p-"]):not([class*=" p-"]):not([role="tab"]):not([role="switch"]):not([class*="after:"])::after {
+  .ios-ui :is(main, .ios-sheet) button:not([class^="h-"]):not([class*=" h-"]):not([class^="size-"]):not([class*=" size-"]):not([class*="py-"]):not([class^="p-"]):not([class*=" p-"]):not([role="tab"]):not([role="switch"]):not([class*="after:"])::after {
     content: "";
     position: absolute;
     inset: 0 -10px;
