@@ -277,6 +277,12 @@
   --font-weight-thin: 400;
   --font-weight-extralight: 400;
   --font-weight-light: 400;
+  /* Refonte (22 déc. 2026, Marc : « c'est moche en gras ») : deux graisses seulement, 400 et 500.
+     Les anciens font-semibold / font-bold de toute l'app tombent sur le medium. */
+  --font-weight-semibold: 500;
+  --font-weight-bold: 500;
+  --font-weight-extrabold: 500;
+  --font-weight-black: 500;
   /* Étapes de collab : bg-stage-brief, text-stage-contenu… */
   --color-stage-brief: var(--stage-brief);
   --color-stage-contrat: var(--stage-contrat);

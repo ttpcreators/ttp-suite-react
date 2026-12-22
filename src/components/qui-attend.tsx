@@ -139,12 +139,12 @@ export function QuiAttend({ voitAgent }: { voitAgent: boolean }) {
   const reste = liste.length - montres.length;
 
   return (
-    <section className="mb-6" aria-label="Qui attend une réponse">
-      <div className="flex items-baseline justify-between gap-3 px-1 pb-1.5">
-        <h2 className="text-[14px] font-semibold text-muted-foreground">Qui attend une réponse</h2>
-        <span className="shrink-0 text-[14px] tabular-nums text-muted-foreground">{liste.length}</span>
+    <section className="mb-6 overflow-hidden rounded-[14px] border border-border bg-surface shadow-card" aria-label="Qui attend une réponse">
+      <div className="flex items-baseline justify-between gap-3 px-4 py-3 sm:px-5">
+        <h2 className="text-[17px] font-medium leading-tight text-foreground">Qui attend une réponse</h2>
+        <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">{liste.length}</span>
       </div>
-      <div className="divide-y divide-border overflow-hidden rounded-[22px] bg-surface">
+      <div className="divide-y divide-border border-t border-border">
         {montres.map((a) => {
           const Icone = ICONE[a.canal];
           const ton = tonAttente(a.depuis, now);
@@ -158,7 +158,7 @@ export function QuiAttend({ voitAgent }: { voitAgent: boolean }) {
             >
               <Icone className="h-[18px] w-[18px] shrink-0 text-muted-foreground" aria-label={CANAL[a.canal]} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[15px] font-medium text-foreground">
+                <span className="block truncate text-[14px] font-medium text-foreground">
                   {a.qui}
                 </span>
                 <span className="block truncate text-[13px] text-muted-foreground">
@@ -176,7 +176,7 @@ export function QuiAttend({ voitAgent }: { voitAgent: boolean }) {
           type="button"
           onClick={() => setTout((v) => !v)}
           aria-expanded={tout}
-          className="mt-1 flex items-center gap-2 rounded-full px-3 py-1.5 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
+          className="flex w-full items-center gap-2 border-t border-border px-4 py-2.5 text-left text-[13px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground sm:px-5"
         >
           <ChevronRight className={cn("h-4 w-4 transition-transform", tout ? "-rotate-90" : "rotate-90")} />
           {tout ? "Réduire" : `Voir ${reste > 1 ? `les ${reste} autres` : "l'autre"}`}
