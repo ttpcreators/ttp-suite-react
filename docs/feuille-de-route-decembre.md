@@ -112,5 +112,5 @@ Suivi des lots :
        arrière écrit) ;
     4. une semaine après, `2026-12-20-blob-decoupe-nettoyage.sql`.
   - Étapes 1 à 3 faites le 13/12 : contrôles bons, copie identique au bloc, Alfred lit la
-    nouvelle ligne du Scouting. Reste l'étape 4, le 20/12 au plus tôt.
+    nouvelle ligne du Scouting. Étape 4 faite le 22/12 (voir `docs/vitesse.md`).
   - `engagementHistory` et `trashBin` restent dans le bloc pour l'instant.

@@ -11,10 +11,11 @@ Demande de Marc du 22/12/2026 : rendre toute l'app rapide. Mesures d'abord, corr
 | Règles d'accès de la base recalculées pour chaque ligne | tâches : 52 ms | `2026-12-22-regles-acces-rapides.sql` : 0,7 ms, mêmes droits |
 | Anciennes copies restées dans le bloc commun, relu au lancement puis toutes les 20 s | 1,1 Mo, dont 1 Mo en trop | `2026-12-20-blob-decoupe-nettoyage.sql` (prévu depuis le 13/12) |
 
-## À lancer sur la base, chacun sur le « oui » de Marc
+## Lancé sur la base le 22/12/2026, sur le « oui » de Marc
 
-1. `supabase/sql/2026-12-22-regles-acces-rapides.sql` : à faire.
-2. `supabase/sql/2026-12-20-blob-decoupe-nettoyage.sql` : à faire. Conditions vérifiées le
+1. `supabase/sql/2026-12-22-regles-acces-rapides.sql` : fait, plus aucune règle lente.
+2. `supabase/sql/2026-12-20-blob-decoupe-nettoyage.sql` : fait, sauvegarde contrôlée juste avant, aucune ancienne copie
+   restante. Conditions vérifiées le
    22/12 : `ttp-mcp`, `ig-sourcing` et `monthly-backup` remis en ligne après le 13/12.
 
 ## Ajouter une page à la préparation
