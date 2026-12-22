@@ -486,6 +486,61 @@ html:not([data-theme="noir"]):not(.dark)
   }
 }
 
+/* Clavier ouvert : la feuille tient dans la zone encore visible (lib/iosUi.ts), son en-tête
+   (« Annuler », « Ajouter ») ne sort plus de l'écran. Le fond gris déborde sous le clavier. */
+.ios-ui.kb-sheet .ios-sheet {
+  top: var(--kb-top);
+  bottom: auto;
+  height: var(--kb-h);
+}
+.ios-ui.kb-sheet .ios-sheet > :first-child {
+  inset: -100vh 0;
+}
+.ios-ui.kb-sheet .ios-sheet-panel > :not([aria-hidden]) {
+  max-height: calc(var(--kb-h) - 0.75rem - env(safe-area-inset-top)) !important;
+  padding-bottom: 1.25rem !important;
+}
+/* Conversation (DM) pendant qu'on écrit : elle occupe toute la zone visible, le nom reste en
+   haut et le champ se pose sur le clavier, comme dans Messages. */
+.ios-ui.kb-sheet .ios-chat {
+  position: fixed;
+  inset: var(--kb-top) 0 auto;
+  z-index: 60;
+  height: var(--kb-h) !important;
+  min-height: 0 !important;
+  padding-top: env(safe-area-inset-top);
+  background: var(--surface);
+}
+/* Mail ou DM ouvert : le message bref passe sous l'en-tête pour ne pas couvrir le champ. */
+.ios-ui:has([data-mail-open]) .ios-toasts {
+  top: calc(env(safe-area-inset-top) + 7.5rem);
+  bottom: auto;
+}
+/* Message bref (« DM envoyé », erreur…) : sous l'en-tête, sinon il s'affiche derrière le clavier. */
+.ios-ui.kb-sheet .ios-toasts.ios-toasts {
+  top: calc(var(--kb-top) + env(safe-area-inset-top) + 4.5rem);
+  bottom: auto;
+}
+/* Même chose pour une bulle avec un champ (« Nouveau titre… ») : posée sur le clavier. */
+.ios-ui.kb-sheet [data-radix-popper-content-wrapper] {
+  bottom: calc(100% - var(--kb-top) - var(--kb-h)) !important;
+}
+.ios-ui.kb-sheet [data-radix-popper-content-wrapper] > * {
+  max-height: calc(var(--kb-h) - 0.75rem - env(safe-area-inset-top)) !important;
+  padding-bottom: 0 !important;
+}
+/* Le fond de la feuille continue sous le clavier : la page ne se voit plus entre les deux. */
+.ios-ui.kb-sheet .ios-sheet-panel::after {
+  content: "";
+  position: absolute;
+  inset: calc(100% - 1px) 0 auto;
+  height: 100vh;
+  background: var(--panel);
+}
+.ios-ui.kb-sheet .ios-sheet-panel:has(> :is(.bg-surface, .bg-card))::after {
+  background: var(--surface);
+}
+
 /* Matière translucide des barres iOS (onglets, titre replié) : fond de page flouté. */
 .ios-bar {
   background: color-mix(in srgb, var(--panel) 80%, transparent);

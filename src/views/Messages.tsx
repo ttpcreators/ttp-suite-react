@@ -9,7 +9,9 @@ import { supabase } from "@/lib/supabase";
 import { cn, initials } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
 import { PageHeaderRow } from "@/components/ui/page-header";
+import { ActionMenu, type ActionItem } from "@/components/ui/action-menu";
 import { PhoneMenu } from "@/components/ui/phone-bar";
+import { PhoneDropdown } from "@/components/ui/phone-dropdown";
 import { HelpTip } from "@/components/ui/help-tip";
 import { useLiveKey } from "@/lib/useLive";
 import { dbInsert } from "@/lib/db";
@@ -335,17 +337,26 @@ export function Messages() {
       )}
 
       {/* Refonte : la liste des conversations et la conversation ouverte, deux cartes blanches côte à côte. */}
-      <div className="grid min-h-[60vh] grid-cols-1 gap-4 md:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
+      <div data-mail-open={current ? "" : undefined} className="grid min-h-[60vh] grid-cols-1 gap-4 md:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
         {/* Liste */}
         <div className={cn("flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[20px] border border-border bg-surface shadow-card", current && "hidden md:flex")}>
           <div className="space-y-2 border-b border-border px-4 pb-3 pt-4">
-            <div className="relative">
+            <div className="flex items-center gap-2">
+            <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Chercher un nom, un @, un mot, un email" className="h-9 w-full rounded-[14px] border border-input bg-surface pl-8 pr-8 text-[13px] outline-none placeholder:text-faint focus:border-primary max-md:h-11" />
               {q && <button type="button" onClick={() => setQ("")} className="absolute right-1 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center text-faint hover:text-foreground" aria-label="Effacer"><X className="h-3.5 w-3.5" /></button>}
             </div>
+            {/* Téléphone : filtres et dossiers dans un menu, à côté de la recherche. */}
+            <PhoneDropdown label="Filtrer" value={filter} onChange={(v) => setFilter(v as Filter)} className="h-11 max-w-[46%] shrink-0 bg-field md:hidden"
+              items={[
+                ...FILTERS.filter((f) => f.v !== "masquees").map((f) => ({ value: f.v as string, label: f.label, count: (f.v === "toutes" ? counts.all : f.v === "fiches" ? counts.linked : f.v === "emails" ? counts.emails : 0) || undefined })),
+                ...labels.map((l, i) => ({ value: `label:${l}`, label: l, count: labelCounts.get(l) || undefined, section: i === 0 })),
+                { value: "masquees", label: "Masquées", section: true },
+              ]} />
+            </div>
             {/* Filtres et dossiers sur UNE rangée qui défile (plus quatre lignes de pastilles). */}
-            <div className="-mx-4 flex items-center gap-1 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="-mx-4 flex items-center gap-1 overflow-x-auto px-4 max-md:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {FILTERS.filter((f) => f.v !== "masquees").map((f) => {
                 const n = f.v === "toutes" ? counts.all : f.v === "fiches" ? counts.linked : f.v === "emails" ? counts.emails : 0;
                 return (
@@ -592,21 +603,21 @@ function LabelPicker({ labels, mine, onChange, onAdd, onRemove }: {
   return (
     <Popover onOpenChange={() => setAsk(null)}>
       <PopoverTrigger asChild>
-        <button type="button" className={BTN}><Tag className="h-3 w-3" /> {mine.length ? mine.join(", ") : "Classer"}</button>
+        <button type="button" aria-label={mine.length ? `Classer : ${mine.join(", ")}` : "Classer"} className={cn(BTN, "max-md:w-11 max-md:justify-center max-md:border-0 max-md:px-0", mine.length > 0 && "max-md:text-primary")}><Tag className="h-3 w-3 max-md:h-[18px] max-md:w-[18px]" /> <span className="max-md:hidden">{mine.length ? mine.join(", ") : "Classer"}</span></button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-1.5">
         {labels.map((l) => {
           const on = mine.includes(l);
           return (
             <div key={l} className="group/l flex items-center rounded-lg hover:bg-rowhover">
-              <button type="button" onClick={() => onChange(on ? mine.filter((x) => x !== l) : [...mine, l])} className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-[13px] text-foreground">
-                <span className={cn("grid h-4 w-4 shrink-0 place-items-center rounded border", on ? "border-primary bg-primary text-primary-foreground" : "border-border")}>{on && <Check className="h-3 w-3" />}</span>
+              <button type="button" onClick={() => onChange(on ? mine.filter((x) => x !== l) : [...mine, l])} className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-[13px] text-foreground max-md:min-h-12 max-md:gap-3 max-md:text-[16px]">
+                <span className={cn("grid h-4 w-4 shrink-0 place-items-center rounded border max-md:h-5 max-md:w-5 max-md:rounded-md", on ? "border-primary bg-primary text-primary-foreground" : "border-border")}>{on && <Check className="h-3 w-3" />}</span>
                 <span className="truncate">{l}</span>
               </button>
               {ask === l ? (
-                <button type="button" onClick={() => { setAsk(null); onRemove(l); }} className="mr-1 shrink-0 rounded px-1.5 py-0.5 text-[12px] font-medium text-dangertext hover:underline">Supprimer ?</button>
+                <button type="button" onClick={() => { setAsk(null); onRemove(l); }} className="mr-1 shrink-0 rounded px-1.5 py-0.5 text-[12px] font-medium text-dangertext hover:underline max-md:min-h-11 max-md:text-[15px]">Supprimer ?</button>
               ) : (
-                <button type="button" onClick={() => setAsk(l)} aria-label={`Supprimer le titre ${l}`} title="Supprimer ce titre" className="mr-1 grid h-6 w-6 shrink-0 place-items-center rounded text-faint opacity-0 hover:text-foreground group-hover/l:opacity-100 focus-visible:opacity-100 max-sm:opacity-100">
+                <button type="button" onClick={() => setAsk(l)} aria-label={`Supprimer le titre ${l}`} title="Supprimer ce titre" className="mr-1 grid h-6 w-6 shrink-0 place-items-center rounded text-faint max-md:h-11 max-md:w-11 opacity-0 hover:text-foreground group-hover/l:opacity-100 focus-visible:opacity-100 max-sm:opacity-100">
                   <X className="h-3 w-3" />
                 </button>
               )}
@@ -614,8 +625,8 @@ function LabelPicker({ labels, mine, onChange, onAdd, onRemove }: {
           );
         })}
         <div className="mt-1 flex items-center gap-1 border-t border-border px-1 pt-1.5">
-          <input value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void add(); }} maxLength={40} placeholder="Nouveau titre…" className="h-8 min-w-0 flex-1 rounded-md bg-transparent px-1.5 text-[13px] outline-none placeholder:text-faint" />
-          <button type="button" onClick={() => void add()} disabled={!v.trim()} className="h-7 shrink-0 rounded-md px-2 text-[12px] font-medium text-primary disabled:opacity-40">Créer</button>
+          <input value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void add(); }} maxLength={40} placeholder="Nouveau titre…" className="h-8 min-w-0 flex-1 rounded-md bg-transparent px-1.5 text-[13px] outline-none placeholder:text-faint max-md:h-11" />
+          <button type="button" onClick={() => void add()} disabled={!v.trim()} className="h-7 shrink-0 rounded-md px-2 text-[12px] font-medium text-primary disabled:opacity-40 max-md:h-11 max-md:text-[16px]">Créer</button>
         </div>
       </PopoverContent>
     </Popover>
@@ -642,6 +653,24 @@ function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels,
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+  // Clavier qui s'ouvre : la liste raccourcit, on garde le dernier message en vue s'il l'était.
+  const listRef = useRef<HTMLDivElement>(null);
+  const atEnd = useRef(true);
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      if (!atEnd.current) return;
+      // Safari garde l'ancien défilement quand la liste regrandit (vide sous le dernier
+      // message) : repartir de 0 le force à recalculer.
+      requestAnimationFrame(() => {
+        el.scrollTop = 0;
+        el.scrollTop = el.scrollHeight;
+      });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -770,21 +799,35 @@ function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels,
     return out;
   }, [msgs]);
 
+  // Téléphone : ces actions tiennent dans « ⋯ », la conversation garde la place.
+  const phoneActions: ActionItem[] = [
+    ...(t.username ? [{ key: "ig", label: "Répondre sur Instagram", icon: Send, onClick: () => void window.open(`https://ig.me/m/${encodeURIComponent(t.username ?? "")}`, "_blank", "noopener") }] : []),
+    contact
+      ? { key: "fiche", label: `Fiche : ${contact.brand}`, icon: Contact, onClick: () => void window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "contacts" })) }
+      : { key: "fiche", label: "Créer la fiche contact", icon: Contact, onClick: () => void (busy || createContact()) },
+    { key: "pipeline", label: "Ajouter au Pipeline", icon: AtSign, onClick: () => void (busy || toPipeline()) },
+    ...(t.hidden ? [] : [{ key: "hide", label: "Masquer", icon: EyeOff, onClick: () => void (busy || setHidden(true)) }]),
+  ];
+
   return (
-    <div className="flex h-full max-h-[78vh] flex-col">
-      <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3.5 md:px-6">
+    // Téléphone : la conversation s'arrête au-dessus de la barre d'onglets, le champ de réponse
+    // reste visible (titre et onglets masqués par `data-mail-open`, comme un mail ouvert).
+    <div className="ios-chat flex h-full max-h-[78vh] flex-col max-md:h-[calc(100dvh-126px-env(safe-area-inset-top)-max(0.75rem,env(safe-area-inset-bottom)))] max-md:max-h-none max-md:min-h-[320px]">
+      <div className="flex items-center gap-3 border-b border-border px-4 py-3.5 max-md:gap-2 max-md:py-2 max-md:pl-1 max-md:pr-2 md:flex-wrap md:px-6">
         <button type="button" onClick={onBack} className="grid h-11 w-11 place-items-center rounded-[14px] text-muted-foreground hover:bg-rowhover md:hidden" aria-label="Retour"><ArrowLeft className="h-4 w-4" /></button>
         <Avatar t={t} size={42} />
         {/* Nom lisible : les boutons passent à la ligne plutôt que d'écraser le nom. */}
-        <div className="min-w-[180px] flex-1">
+        <div className="min-w-0 flex-1 md:min-w-[180px]">
           <div className="truncate text-[20px] leading-tight tracking-mid text-foreground">{display(t)}</div>
           <div className="truncate text-[13px] text-muted-foreground">
             {t.username ? `@${t.username}` : ""}
             {t.followers != null ? ` · ${fmtCompact(t.followers)} abonnés` : ""}
           </div>
         </div>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex shrink-0 gap-1.5 max-md:gap-0 md:shrink md:flex-wrap">
           <LabelPicker labels={labels} mine={mine} onChange={onLabels} onAdd={onAddLabel} onRemove={onRemoveLabel} />
+          <div className="md:hidden"><ActionMenu items={phoneActions} buttonClassName="h-11 w-11 text-foreground" /></div>
+          <div className="hidden md:contents">
           {t.username && (
             <a href={`https://ig.me/m/${encodeURIComponent(t.username)}`} target="_blank" rel="noreferrer" className={BTN}><Send className="h-3 w-3" /> Répondre sur Instagram</a>
           )}
@@ -799,6 +842,7 @@ function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels,
               {busy === "hide" ? <Spin size={12} /> : <EyeOff className="h-3 w-3" />} Masquer
             </button>
           )}
+          </div>
         </div>
       </div>
       {t.hidden && (
@@ -820,7 +864,8 @@ function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels,
           {contact && (contact.email?.toLowerCase() === t.emails[0].toLowerCase() ? <span className="text-signaltext">· sur la fiche ✓</span> : contact.email ? <span className="text-faint">· la fiche a déjà {contact.email}</span> : null)}
         </div>
       )}
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 md:px-6 md:py-5">
+      <div ref={listRef} onScroll={(e) => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48; }}
+        className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4 md:px-6 md:py-5">
         {msgs === null ? (
           <div className="grid place-items-center py-10"><Loader variant="dots" size={18} className="text-faint" /></div>
         ) : (
@@ -866,7 +911,7 @@ function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels,
               placeholder={`Répondre à ${display(t)}…`}
               className="max-h-40 min-h-11 min-w-0 flex-1 resize-none rounded-[16px] border border-input bg-surface px-3.5 py-2.5 text-[15px] leading-snug text-foreground outline-none [field-sizing:content] placeholder:text-faint focus:border-primary max-md:text-[16px]"
             />
-            <button type="button" onClick={() => void send()} disabled={!draft.trim() || sending} aria-label="Envoyer le DM" className="grid h-11 w-11 shrink-0 place-items-center rounded-[16px] bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-35">
+            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => void send()} disabled={!draft.trim() || sending} aria-label="Envoyer le DM" className="grid h-11 w-11 shrink-0 place-items-center rounded-[16px] bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-35">
               {sending ? <Spin size={14} /> : <Send className="h-4 w-4" />}
             </button>
           </div>

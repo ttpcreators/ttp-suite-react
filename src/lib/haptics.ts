@@ -77,8 +77,15 @@ export function setHapticsEnabled(on: boolean): void {
   }
 }
 
+/** L'élément actif est un champ où l'on écrit (clavier ouvert). */
+export function enSaisie(el: Element | null): boolean {
+  return !!el?.matches?.('textarea, select, [contenteditable="true"], input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"])');
+}
+
 /** Le tic d'iOS : un interrupteur invisible, touché puis retiré. */
 function iosTick(): void {
+  // Toucher l'interrupteur lui donne le curseur : en pleine saisie, le clavier se fermerait.
+  if (enSaisie(document.activeElement)) return;
   const label = document.createElement("label");
   label.setAttribute("aria-hidden", "true");
   label.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden";

@@ -1,5 +1,6 @@
 import { useStickyState } from "@/lib/useStickyState";
 import { useIsPhone } from "@/lib/iosUi";
+import { useSeen } from "@/lib/useSeen";
 import { ExcluAlert } from "@/components/exclu-alert";
 import { lazyImport } from "@/lib/appUpdate";
 import { contextPrompt, threadTranscript } from "@/lib/mailThreadContext";
@@ -1090,6 +1091,8 @@ export function Mails() {
   const threadReq = useRef(0);
   const [expanded, setExpanded] = useState<Set<string>>(new Set()); // messages dépliés du fil
   const [showAllMsgs, setShowAllMsgs] = useState(false); // « N messages plus anciens »
+  const [replyZone, setReplyZone] = useState<HTMLDivElement | null>(null);
+  const replySeen = useSeen(replyZone);
   const [replyFocus, setReplyFocus] = useState<{ key: number; mode: "reply" | "all" }>({ key: 0, mode: "reply" });
   const [forward, setForward] = useState<{ msg: MailMessage; subject: string; box: MailBox } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -2847,8 +2850,8 @@ export function Mails() {
         <ToolButton icon={Forward} label="Transférer" text="Transférer" shortcut="f" tipSide="bottom-end" disabled={!loaded} onClick={forwardLast} />
       </div>
 
-      <div className="@container min-h-0 flex-1 overflow-y-auto bg-panel">
-        <div className={cn("mx-auto w-full px-4 pb-6 pt-4 max-md:pb-40 sm:px-6", threadCollabs.length ? "max-w-[1140px]" : "max-w-[860px]")}>
+      <div className="@container min-h-0 flex-1 overflow-y-auto bg-panel max-md:bg-transparent">
+        <div className={cn("mx-auto w-full px-4 pb-6 pt-4 max-md:px-0 max-md:pb-40 sm:px-6", threadCollabs.length ? "max-w-[1140px]" : "max-w-[860px]")}>
           {/* Grand lecteur : encart « Collab liée » à droite ; sinon en haut du mail. */}
           <div className={cn(threadCollabs.length > 0 && "@3xl:grid @3xl:grid-cols-[minmax(0,1fr)_248px] @3xl:items-start @3xl:gap-8")}>
             <div className="min-w-0">
@@ -2923,7 +2926,7 @@ export function Mails() {
                     );
                   })}
                   {/* Réponse : sous la conversation, dans sa propre carte. */}
-                  <div className="mt-2">
+                  <div ref={setReplyZone} className="mt-2">
                             {/* Créateurs en exclusivité avec un concurrent de cette marque : à ne pas proposer. */}
                             <ExcluAlert brand={brandFromEmail(plan.to)} className="mb-2" />
                             {gmailDraftWaiting && threadGmailDraft && (
@@ -2970,8 +2973,9 @@ export function Mails() {
       </div>
 
       {/* Téléphone : champ « Répondre… » collé en bas, AU-DESSUS de la barre d'onglets ; il amène
-          à la zone de réponse complète (signature, Cc/Cci, pièces jointes, modèles, Claude). */}
-      <div className="fixed inset-x-4 bottom-[calc(62px+max(0.75rem,env(safe-area-inset-bottom))+0.5rem)] z-40 flex items-center gap-2 md:hidden">
+          à la zone de réponse complète (signature, Cc/Cci, pièces jointes, modèles, Claude), puis
+          s'efface dès qu'elle est à l'écran : elle recouvrait « Envoyer ». */}
+      <div className={cn("fixed inset-x-4 bottom-[calc(62px+max(0.75rem,env(safe-area-inset-bottom))+0.5rem)] z-40 flex items-center gap-2 md:hidden", replySeen && "hidden")}>
         <button type="button" onClick={() => focusReply("reply")} disabled={!loaded}
           className="ios-bar flex h-12 min-w-0 flex-1 items-center gap-2 rounded-full px-4 text-left text-[16px] text-muted-foreground shadow-[0_8px_24px_-12px_rgba(15,23,42,0.35)] ring-1 ring-border/60 disabled:opacity-50">
           <Reply className="h-4 w-4 shrink-0" />

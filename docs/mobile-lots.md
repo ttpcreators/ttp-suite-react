@@ -6,9 +6,9 @@ change pas).
 
 | Lot | Contenu | État |
 |---|---|---|
-| 1. Socle | Titre du haut qui passait sous les icônes, cloche cachée par son nombre, interrupteurs décalés, ronds de couleur étirés | PR ouverte |
-| 2. Messages | Mails : barre « Répondre… » qui peut recouvrir « Envoyer ». DM : trop de boutons au-dessus de la conversation. Clavier de l'iPhone ouvert dans une fenêtre (vu sur « Nouvelle tâche ») : « Annuler » et « Ajouter » sortent de l'écran | À faire |
-| 3. Pages | Planning (nom du rendez-vous coupé en vue Jour), Briefs (marque coupée), Base créateurs (filtres étalés), To-do des freelances (champ trop étroit) | À faire |
+| 1. Socle | Titre du haut qui passait sous les icônes, cloche cachée par son nombre, interrupteurs décalés, ronds de couleur étirés | En ligne (PR 609) |
+| 2. Messages | Mails : barre « Répondre… » effacée quand la réponse est à l'écran, collabs liées repliées, « À : » avec son adresse, fond uni en sombre. DM : une conversation ouverte prend tout l'écran, actions dans « ⋯ », filtres en menu, « Classer » au doigt. Fenêtres : « Annuler » et « Ajouter » restent visibles au-dessus du clavier | PR ouverte |
+| 3. Pages | Planning (nom du rendez-vous coupé en vue Jour), Briefs (marque coupée), Base créateurs (filtres étalés), To-do des freelances (champ trop étroit). Boutons visibles au survol seulement : photo dans Vivier, capture dans le calculateur | À faire |
 | 4. Pages en attente | Fiche créateur (raccourcis coupés), Facturation (première facture trop bas), espace créateur | Après les PR 513, 534 et 607 |
 
 Règles à garder :
@@ -16,3 +16,8 @@ Règles à garder :
 - `IosNavBar` : le titre est centré s'il a la place, sinon il glisse vers la gauche puis se coupe.
 - Zones de toucher de 44 px : posées par `src/index.css`. Un interrupteur (`role="switch"`) et un
   bouton en `size-N` gardent leur dessin ; seule leur zone invisible grandit.
+- Clavier : `src/lib/iosUi.ts` pose `kb-sheet`, `--kb-top` et `--kb-h` ; une nouvelle fenêtre passe par
+  `Overlay` ou `Popover` et n'a rien à faire de plus.
+- Conversation ou fil ouvert : `data-mail-open` sur le bloc masque le titre et les onglets de la page.
+- Avant chaque lot : `node ~/.claude/skills/responsive-strategy/scripts/check-responsive-strategy.mjs src`,
+  à lire avec recul (les champs à 16 px et les marges d'encoche sont déjà réglés ailleurs).

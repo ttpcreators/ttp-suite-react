@@ -469,6 +469,8 @@ export function ReplyBox({
               </button>
             </div>
           )}
+          {/* Téléphone : « À : » passe à la ligne avec l'adresse, il restait seul en bout de rangée. */}
+          {replyAllCc.length > 0 && <span aria-hidden className="basis-full sm:hidden" />}
           <span className="shrink-0 text-muted-foreground">À :</span>
           {to && <span title={toTitle} className="min-w-0 truncate rounded-md bg-muted px-2 py-0.5 font-medium text-foreground">{to}</span>}
           <span className="flex-1" />
