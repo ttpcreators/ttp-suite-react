@@ -64,10 +64,9 @@
 
   /* Étapes d'une collab : une couleur chacune, partout (tableau, pastilles, fil). */
   --stage-brief: #2563eb;
-  /* Vert menthe et violet lumineux, style « verre » (Marc, 22/12/2026). */
-  --stage-contrat: #c45bd6;
-  --stage-contenu: #8b5cf6;
-  --stage-publication: #3ed98a;
+  --stage-contrat: #0d9488;
+  --stage-contenu: #ea580c;
+  --stage-publication: #4cc38a;
   --stage-facture: #3a3a3f;
   --fs-body: 15px; /* texte courant */
   --fs-note: 13px; /* note de bas de ligne */
@@ -133,14 +132,11 @@
      aucun fond pastel, les fonds de statut prennent le gris neutre des champs et
      seul le texte (ou l'icône) porte la couleur du statut. */
   --st-ok-bg: #ddf6e7; /* payé, signé, à jour : pastille vert menthe */
-  --st-ok: #16a058;
+  --st-ok: #2e9e63;
   --st-progress-bg: var(--field); /* en cours, envoyé */
   --st-progress: #0a5fc2;
-  --st-info-bg: var(--field); /* brief, idée, agent : violet (style verre, 22/12) */
-  --st-info: #a83cc4;
-  /* Lueurs du style verre : vert menthe et violet rose, comme la référence de Marc. */
-  --glow-ok: #3ee58f;
-  --glow-violet: #d86be6;
+  --st-info-bg: var(--field); /* brief, idée, agent */
+  --st-info: #0b6f7a;
   --st-wait-bg: var(--field); /* à relancer, en attente */
   --st-wait: #d92d20; /* Marc, 22/12 : « remplace le orange par du rouge » */
   --st-late-bg: var(--field); /* retard (argent, échéance) : rouge */
@@ -151,7 +147,7 @@
   --on-status: #ffffff; /* texte posé sur un aplat de statut */
 
   /* Anciens noms, branchés sur les statuts. */
-  --signal: #3ed98a; /* vert menthe des remplissages (barres, courbes) */
+  --signal: #4cc38a; /* vert menthe des remplissages (barres, courbes) */
   --signaltext: var(--st-ok);
   --signalsoft: var(--st-ok-bg);
   --onsignal: #ffffff;
@@ -845,42 +841,4 @@ html:not([data-theme="verre"]):not([data-theme="noir"]):not(.dark)
   .page-head:has(~ * [data-mail-open], ~ [data-mail-open]) {
     display: none;
   }
-}
-
-/* ── Style verre, vert et violet (Marc, 22/12/2026 : « mets-le partout où il y a de la couleur ») ──
-   Référence : pilules en verre, anneau vert menthe ou violet rose, lueur douce de la couleur.
-   Pastilles de statut (.verre + --v), points et remplissages colorés (lueur). Le gris reste mat. */
-/* Les fonds de statut déjà posés dans l'app (bg-ok-soft…) prennent aussi le verre. */
-.bg-ok-soft, .bg-signalsoft, .bg-mint-soft { --v: var(--glow-ok); }
-.bg-info-soft { --v: var(--glow-violet); }
-.bg-progress-soft { --v: var(--st-progress); }
-.bg-late-soft, .bg-wait-soft, .bg-dangersoft { --v: var(--st-late); }
-.verre, .bg-ok-soft, .bg-signalsoft, .bg-mint-soft, .bg-info-soft, .bg-progress-soft, .bg-late-soft, .bg-wait-soft, .bg-dangersoft {
-  background: color-mix(in srgb, var(--v) 14%, var(--surface));
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.9),
-    inset 0 0 0 1px color-mix(in srgb, var(--v) 40%, transparent),
-    0 6px 18px -6px var(--v);
-  -webkit-backdrop-filter: blur(10px) saturate(1.5);
-  backdrop-filter: blur(10px) saturate(1.5);
-}
-.verre { --v: var(--glow-ok); }
-.verre-ok { --v: var(--glow-ok); }
-.verre-violet { --v: var(--glow-violet); }
-.verre-progress { --v: var(--st-progress); }
-.verre-late { --v: var(--st-late); }
-:is(.dark, [data-theme="noir"]) :is(.verre, .bg-ok-soft, .bg-signalsoft, .bg-mint-soft, .bg-info-soft, .bg-progress-soft, .bg-late-soft, .bg-wait-soft, .bg-dangersoft) {
-  background: color-mix(in srgb, var(--v) 16%, transparent);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.1),
-    inset 0 0 0 1px color-mix(in srgb, var(--v) 40%, transparent),
-    0 6px 20px -6px var(--v);
-}
-/* Points et remplissages de couleur : une lueur de leur couleur (deux ombres : nette + diffuse). */
-.lueur-ok, .bg-signal, .bg-stage-publication { --l: var(--glow-ok); }
-.lueur-violet, .bg-stage-contrat, .bg-stage-contenu { --l: var(--glow-violet); }
-.lueur-progress, .bg-stage-brief { --l: var(--st-progress); }
-.lueur-late { --l: var(--st-late); }
-:is(.lueur-ok, .lueur-violet, .lueur-progress, .lueur-late, .bg-signal, .bg-stage-publication, .bg-stage-contrat, .bg-stage-contenu, .bg-stage-brief) {
-  box-shadow: 0 0 6px 0 color-mix(in srgb, var(--l) 85%, transparent), 0 0 14px 1px color-mix(in srgb, var(--l) 45%, transparent);
 }

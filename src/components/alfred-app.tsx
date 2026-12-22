@@ -5,7 +5,7 @@
  * reglages), agent.demandes et agent.evenements (SQL 2026-11-18-alfred-relie-a-l-app.sql).
  *
  * Refonte (lot 6, 22 déc. 2026, toile Design « Agents ») : Alfred est un carré noir « A »
- * (AlfredMark), jamais un robot ; « Demander à Alfred » se lit comme une conversation.
+ * (AlfredMark : carré noir avec un robot) ; « Demander à Alfred » se lit comme une conversation.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowUp } from "@/components/icons";

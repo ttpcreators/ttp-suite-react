@@ -104,7 +104,8 @@ export function SbCount({ n, className, tone }: { n: number; className?: string;
       title={what}
       aria-label={what}
       className={cn(
-        "shrink-0 text-[12px] tabular-nums",
+        // Dans un rond blanc en relief (Marc, 22/12).
+        "grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-surface px-1.5 text-[12px] leading-none tabular-nums shadow-[0_1px_2px_rgba(0,0,0,0.08),0_0_0_1px_rgba(0,0,0,0.04)]",
         // Chiffres en bleu (Marc, 22/12) ; les retards restent en rouge.
         tone === "late" ? "font-medium text-late" : "font-medium text-primary",
         className,

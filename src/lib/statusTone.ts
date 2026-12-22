@@ -13,22 +13,21 @@ export const STATUS_TONES: StatusTone[] = ["ok", "progress", "info", "wait", "la
 
 /** Pastille douce : fond teinté + texte de la couleur du statut. */
 export const TONE_SOFT: Record<StatusTone, string> = {
-  // Style verre (Marc, 22/12) : fond teinté translucide, reflet en haut, lueur de la couleur.
-  ok: "verre verre-ok text-ok",
-  progress: "verre verre-progress text-progress",
-  info: "verre verre-violet text-info",
-  wait: "verre verre-late text-wait",
-  late: "verre verre-late text-late",
+  ok: "bg-ok-soft text-ok",
+  progress: "bg-progress-soft text-progress",
+  info: "bg-info-soft text-info",
+  wait: "bg-wait-soft text-wait",
+  late: "bg-late-soft text-late",
   closed: "bg-closed-soft text-closed",
 };
 
 /** Point plein (légendes, listes). */
 export const TONE_DOT: Record<StatusTone, string> = {
-  ok: "bg-ok lueur-ok",
-  progress: "bg-progress lueur-progress",
-  info: "bg-info lueur-violet",
-  wait: "bg-wait lueur-late",
-  late: "bg-late lueur-late",
+  ok: "bg-ok",
+  progress: "bg-progress",
+  info: "bg-info",
+  wait: "bg-wait",
+  late: "bg-late",
   closed: "bg-closed",
 };
 
