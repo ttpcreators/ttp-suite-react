@@ -155,7 +155,7 @@ export function FilDossier({ marque, collabId, titre = "Le fil du dossier" }: { 
       {!fil ? (
         <LoadingRows bare rows={3} label="Chargement du fil" className="mt-2" />
       ) : fil.length === 0 ? (
-        <p className="mt-2 text-[13px] text-muted-foreground">Aucun</p>
+        <p className="mt-2 text-[13px] text-muted-foreground">Rien pour l'instant.</p>
       ) : (
         <ol className="mt-2 divide-y divide-border">
           {vus.map((e) => {

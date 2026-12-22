@@ -21,9 +21,9 @@ export function BrandTile({ brand, email, creator, photoUrl, size = "sm", onAcce
         className={size === "lg" ? "h-14 w-14 rounded-[20px]" : "h-9 w-9 rounded-[11px]"}
         fallback={brandInitials(brand)}
         fallbackClassName={cn(
-          "font-semibold tracking-[-0.02em]",
+          "font-medium tracking-[-0.02em]",
           size === "lg" ? "text-[20px]" : "text-[12.5px]",
-          onAccent ? "bg-primary-foreground text-primary" : "bg-foreground text-background",
+          onAccent ? "bg-primary-foreground text-primary" : size === "lg" ? "bg-surface text-foreground ring-1 ring-inset ring-border" : "bg-field text-foreground",
         )}
       />
       {creator && (
@@ -32,7 +32,7 @@ export function BrandTile({ brand, email, creator, photoUrl, size = "sm", onAcce
           photoUrl={photoUrl ?? null}
           className={cn(
             "absolute rounded-full ring-2",
-            size === "lg" ? "-bottom-1.5 -right-1.5 h-7 w-7 text-[10px]" : "-bottom-1.5 -right-1.5 h-[18px] w-[18px] text-[8px]",
+            size === "lg" ? "-bottom-1 -right-1 h-6 w-6 text-[10px]" : "-bottom-1.5 -right-1.5 h-[18px] w-[18px] text-[8px]",
             onAccent ? "ring-primary" : "ring-surface",
           )}
         />

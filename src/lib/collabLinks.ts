@@ -6,7 +6,7 @@
  *     la marque de la collab et concernent son créateur (bouton « Relier ») ;
  *   • à chaque étape franchie, une tâche de l'étape est proposée (`autoTaskFor`).
  */
-import { firstAmount, parseAmountStrict } from "./money";
+import { firstAmount, formatEuro, parseAmountStrict } from "./money";
 import { isOverdueInvoice } from "./relance";
 
 export type CollabLite = { id: string; brand: string; creator: string | null; step: number; status: string; cachet?: string | null };
@@ -130,6 +130,18 @@ export function cachetCurrency(cachet: string | null | undefined): string {
 
 export function cachetAmount(cachet: string | null | undefined): number {
   return parseAmountStrict(cachet) ?? firstAmount(cachet);
+}
+
+/**
+ * Cachet à l'écran : un simple montant en euros devient « 1 500 € » ; un texte libre
+ * (« 500 € + produits », « 300 USD », « Gifting ») reste tel quel.
+ */
+export function cachetText(cachet: string | null | undefined): string {
+  const t = String(cachet ?? "").trim();
+  if (!t) return "";
+  if (!/^[\d\s\u00a0\u202f.,]+(€|eur|euros?)?$/i.test(t)) return t;
+  const n = parseAmountStrict(t.replace(/\s*(€|eur|euros?)$/i, ""));
+  return n !== null ? formatEuro(n) : t;
 }
 
 // ── Fiche collab : objets reliés et suggérés ────────────────────────────────

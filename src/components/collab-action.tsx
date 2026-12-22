@@ -30,12 +30,12 @@ export function CarteAction({ action, pret, busy, onAction, onFait }: {
 }) {
   const aToi = action.chez === "toi";
   return (
-    <section aria-label="À faire maintenant" className="rounded-[24px] bg-panel p-5">
+    <section aria-label="À faire maintenant" className="rounded-[20px] bg-surface p-5">
       <p className="text-[13px] font-semibold text-muted-foreground">{aToi ? "À faire maintenant" : "En attente"}</p>
       <h3 className="mt-1.5 text-[24px] font-semibold leading-tight tracking-[-0.02em] text-foreground">{action.titre}</h3>
       <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">{action.detail}</p>
       {action.bouton && (
-        <button type="button" onClick={onAction} disabled={!pret || busy} className={cn("mt-4 md:w-auto md:min-w-[200px]", GROS, !aToi && "bg-surface text-foreground")}>
+        <button type="button" onClick={onAction} disabled={!pret || busy} className={cn("mt-4 md:w-auto md:min-w-[200px]", GROS, !aToi && "bg-field text-foreground")}>
           {action.bouton}
         </button>
       )}
@@ -49,7 +49,7 @@ export function CarteAction({ action, pret, busy, onAction, onFait }: {
 /** Onze traits et le nom de l'étape ; un clic montre les onze étapes (dates, corriger une étape). */
 export function EtapesCollab({ step, ouvert, onToggle, children }: { step: number; ouvert: boolean; onToggle: () => void; children: ReactNode }) {
   return (
-    <section aria-label="Avancement" className="rounded-[24px] bg-panel p-4">
+    <section aria-label="Avancement" className="rounded-[20px] bg-surface p-4">
       <button type="button" onClick={onToggle} aria-expanded={ouvert} className="block w-full text-left">
         <span className="flex items-center justify-between gap-3">
           <span className="text-[15px] font-semibold text-foreground">{stepDef(step).label}</span>

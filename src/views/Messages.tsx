@@ -20,6 +20,7 @@ import { couper } from "../../supabase/functions/_shared/texteSur.ts";
 import { sansFormule } from "@/lib/fichierSur";
 import { insererContactAvecOrigine } from "@/lib/contactOrigineDb";
 import { LoadingRows } from "@/components/ui/loading";
+import { EmptyState } from "@/components/ui/empty-state";
 
 /** Valeur vide stable : un `{}` neuf à chaque rendu relancerait les useMemo. */
 const SANS_LIBELLES: Record<string, string[]> = {};
@@ -428,11 +429,8 @@ export function Messages() {
               onRemoveLabel={(l) => void removeLabel(l)}
             />
           ) : (
-            <div className="grid h-full place-items-center p-8 text-center text-[13px] text-muted-foreground">
-              <div>
-                <MessagesSquare className="mx-auto mb-2 h-8 w-8 text-faint" />
-                Choisis une conversation
-              </div>
+            <div className="grid h-full place-items-center">
+              <EmptyState bare icon={MessagesSquare} title="Aucune conversation ouverte" text="Choisis une conversation dans la liste pour la lire et y répondre ici." />
             </div>
           )}
         </div>

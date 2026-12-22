@@ -2,12 +2,14 @@ import { Gift, Wallet } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import type { DealKind } from "@/lib/dealKind";
 
-/** Étiquette « Gifting » / « Rémunéré » d'une collab ou d'un brief (rien si inconnu).
+/** Étiquette « Gifting » d'une collab ou d'un brief (rien pour une collab rémunérée ou inconnue).
  *  Version douce : fond gris des champs, texte et icône de la couleur du statut. La
  *  pastille pleine (bg-ok-soft, vert fluo dans le thème Studio) criait plus fort que la
  *  marque et le statut de la carte. */
 export function DealBadge({ kind, className }: { kind: DealKind | null; className?: string }) {
-  if (!kind) return null;
+  // Seule l'exception se dit (tour visuel du 22/12) : « Rémunéré » est le cas normal, l'écrire
+  // sur chaque carte n'apprend rien. Seul « Gifting » s'affiche.
+  if (kind !== "gifting") return null;
   const gift = kind === "gifting";
   return (
     <span

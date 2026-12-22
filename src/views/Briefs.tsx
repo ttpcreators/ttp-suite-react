@@ -37,6 +37,7 @@ import { DealBadge } from "@/components/ui/deal-badge";
 import { useIntent } from "@/lib/openIntent";
 import { colKey, filled, sortByAction } from "@/lib/briefStatus";
 import { LoadingBar, LoadingRows } from "@/components/ui/loading";
+import { EmptyState } from "@/components/ui/empty-state";
 
 type Row = {
   id: string;
@@ -641,7 +642,7 @@ export function Briefs() {
   } else if (error && rows.length === 0) {
     content = <div className="rounded-xl bg-card px-4 py-3 text-sm text-muted-foreground">Erreur de chargement.</div>;
   } else if (rows.length === 0) {
-    content = <div className="rounded-xl bg-card px-4 py-8 text-center text-sm text-muted-foreground">Aucun brief</div>;
+    content = <EmptyState icon={FileText} title="Aucun brief pour l'instant" text="Un brief rassemble ce que la marque attend : livrables, dates, messages clés." action={{ label: "Nouveau brief", onClick: () => setFormOpen(true) }} />;
   } else if (view === "board") {
     content = (
       <div className="flex items-start gap-4 overflow-x-auto pb-4 [-ms-overflow-style:none] [scrollbar-width:thin]">
@@ -702,7 +703,7 @@ export function Briefs() {
       {/* Input caché pour joindre un PDF à un brief (cible = attachTargetRef) */}
       <input ref={pdfInputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => onPdfPicked(e.target.files)} />
       <PageHeaderRow>
-        <div className="text-sm text-muted-foreground">{rows === null ? <LoadingBar className="inline-block h-3 w-24 align-middle" /> : `${rows.length} brief${rows.length > 1 ? "s" : ""}`}</div>
+        <div className="text-sm text-muted-foreground">{rows === null ? <LoadingBar className="inline-block h-3 w-24 align-middle" /> : rows.length ? `${rows.length} brief${rows.length > 1 ? "s" : ""}` : ""}</div>
         <AddButton label="Brief" onClick={() => setFormOpen(true)} />
       </PageHeaderRow>
 

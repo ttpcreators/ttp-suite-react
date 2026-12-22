@@ -18,6 +18,7 @@ import {
   signatureCaption, targetRatio, toLocalInput, type PlanKind, type PlanMedia, type PlanStatus, type Planned,
 } from "@/lib/igPlanner";
 import { LoadingRows } from "@/components/ui/loading";
+import { EmptyState } from "@/components/ui/empty-state";
 
 /**
  * PLANNING → POSTS INSTAGRAM : programmer les posts, carrousels, reels et stories du
@@ -363,14 +364,12 @@ function Section({ title, hint, tone, children }: { title: string; hint?: string
 
 function Empty({ onNew }: { onNew: () => void }) {
   return (
-    <div className="rounded-2xl border border-dashed border-border px-5 py-8 text-center">
-      <CalendarClock className="mx-auto h-7 w-7 text-faint" />
-      <p className="mt-2 text-[13px] font-medium text-foreground">Rien de programmé pour l'instant</p>
-      <p className="mx-auto mt-1 max-w-sm text-[12px] text-muted-foreground">Un créateur vient de signer, une collab a cartonné ? Prépare le post maintenant et choisis l'heure : l'app le publie toute seule.</p>
-      <button type="button" onClick={onNew} className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover">
-        <Plus className="h-3.5 w-3.5 text-primary" /> Préparer un post
-      </button>
-    </div>
+    <EmptyState
+      icon={CalendarClock}
+      title="Rien de programmé pour l'instant"
+      text="Prépare un post et choisis l'heure : l'app le publie toute seule."
+      action={{ label: "Préparer un post", onClick: onNew }}
+    />
   );
 }
 
