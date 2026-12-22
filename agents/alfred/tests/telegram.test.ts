@@ -21,7 +21,7 @@ describe("Alfred : messages Telegram", () => {
   it("met le résumé en forme légère et ignore un fichier vide", () => {
     expect(messagesFor("01-resume.txt", "Rien de neuf.\nAlfred")).toEqual([{ text: "Rien de neuf.\nAlfred", html: true, plain: "Rien de neuf.\nAlfred" }]);
     const [m] = messagesFor("01-resume.txt", "**Point du matin**\nURGENT : facture <Fitaya> & relance\n> citation\nOuvrir dans l'app : https://app.ttpcreators.pro/?open=mails");
-    expect(m.text).toBe("<b>Point du matin</b>\n\n🔴 <b>URGENT</b> : facture &lt;Fitaya&gt; &amp; relance\n<blockquote>citation</blockquote>");
+    expect(m.text).toBe("<b>POINT DU MATIN</b>\n\n🔴 <b>URGENT</b> : facture &lt;Fitaya&gt; &amp; relance\n<blockquote>citation</blockquote>");
     expect(m.boutons).toEqual([[{ text: "Ouvrir dans l'app", web_app: { url: "https://app.ttpcreators.pro/?open=mails" } }]]);
     expect(messagesFor("03-whatsapp.txt", "  \n")).toEqual([]);
   });
@@ -40,7 +40,7 @@ describe("Alfred : messages Telegram", () => {
       "Mail à Erwann (Marque Test) · réponds « oui Erwann » pour l'envoyer\nÀ : erwann@exemple.fr · Objet : Rendez vous\n\nBonjour Erwann,\nLequel vous arrange ?\n\nÀ VÉRIFIER : les créneaux\n\nOuvrir dans Spark : https://sparkmailapp.com/dpl/bl?token=abc",
     );
     expect(m.text).toBe(
-      "<b>Mail à Erwann (Marque Test)</b>\nÀ : erwann@exemple.fr · Objet : Rendez vous\n\n<blockquote>Bonjour Erwann,\nLequel vous arrange ?</blockquote>\n\n<b>À vérifier</b> : les créneaux",
+      "<b>MAIL À ERWANN (MARQUE TEST)</b>\nÀ : erwann@exemple.fr · Objet : Rendez vous\n\n<blockquote>Bonjour Erwann,\nLequel vous arrange ?</blockquote>\n\n<b>À VÉRIFIER</b> : les créneaux",
     );
     expect(m.boutons).toEqual([
       [{ text: "Envoyer", callback_data: "oui Erwann" }, { text: "Modifier", callback_data: "modifier:Erwann" }, { text: "Plus tard", callback_data: "plus-tard:Erwann" }],
@@ -1204,6 +1204,17 @@ describe("Contexte sous un texte WhatsApp (14 décembre 2026)", () => {
 });
 import { lireContexte } from "../telegram.mjs";
 
+describe("les titres en capitales (demande de Marc, 22 décembre 2026)", () => {
+  it("met en capitales un titre seul sur sa ligne, accents compris, aussi dans une carte ou l'épinglé", () => {
+    expect(enHtml("**Relances préparées**\nTout est prêt.")).toBe("<b>RELANCES PRÉPARÉES</b>\nTout est prêt.");
+    expect(enHtml("**Relances préparées**", { serre: true })).toBe("<b>RELANCES PRÉPARÉES</b>");
+    expect(enHtml("**Bilan de @lea.test**")).toBe("<b>BILAN DE @lea.test</b>");
+  });
+  it("laisse une question, une phrase, un lien et le nom d'une affaire", () => {
+    for (const t of ["**Je leur dis oui ?**", "**La facture est payée.**", "**[Le Reel](https://exemple.fr/AbC)**", "**Nova** : budget reporté"]) expect(enHtml(t)).not.toMatch(/JE LEUR|FACTURE|REEL|ABC|NOVA/);
+  });
+});
+
 describe("des messages aérés (demande de Marc, 17 décembre 2026)", () => {
   it("saute une ligne entre deux affaires, met leur nom en gras et la suite à la ligne", () => {
     expect(enHtml("**Ce qui avance**\nNova × Léa : le script 3 est validé. Ensuite : elle tourne jeudi.\nSeoni : budget reporté.")).toBe(
@@ -1221,7 +1232,7 @@ describe("des messages aérés (demande de Marc, 17 décembre 2026)", () => {
   });
   it("ne touche pas au détail replié ni au message épinglé", () => {
     expect(enHtml("Payée.\nDétail :\nNova : 800 €\nGlash : 600 €")).toContain("<blockquote expandable>Nova : 800 €\nGlash : 600 €</blockquote>");
-    expect(enHtml("**Aujourd'hui**\nNova : 14 h", { serre: true })).toBe("<b>Aujourd'hui</b>\nNova : 14 h");
+    expect(enHtml("**Aujourd'hui**\nNova : 14 h", { serre: true })).toBe("<b>AUJOURD'HUI</b>\nNova : 14 h");
   });
   it("garde la mise en forme et les boutons d'un message très long", () => {
     const ms = messagesFor("01-resume.txt", `${Array.from({ length: 90 }, (_, i) => `Marque ${i} : une affaire qui avance bien cette semaine, sans rien à décider.`).join("\n")}\nBouton : Vu = vu`);

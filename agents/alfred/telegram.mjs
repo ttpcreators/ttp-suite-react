@@ -245,12 +245,20 @@ export const REPERES = [
   [/^Pour info\b/i, "ℹ️"],
   [/^(TECHNIQUE)\b/i, "🔧"],
 ];
+/**
+ * Les titres en capitales (demande de Marc, 22 décembre 2026) : une ligne en gras seule. Une question, une phrase
+ * entière (finie par un point, ou plus de 60 caractères) et un lien gardent leur écriture ; un @compte aussi.
+ */
+export const enCapitales = (t) => String(t).replace(/@[\w.]+|[^@]+|@/g, (m) => (/^@./.test(m) ? m : m.toUpperCase()));
+const titreEnCapitales = (l) => {
+  const nu = l.replace(/\*\*/g, "").trim();
+  return TITRE_SEUL.test(l) && nu.length <= 60 && !/[.!?…]$|https?:|\]\(/.test(nu) ? enCapitales(l) : l;
+};
 const avecRepere = (l, reperes) => {
   const t = /^(\*\*)?(.*)$/s.exec(l);
   // Un titre : en gras, ou une rubrique en capitales. Une phrase qui commence par « Demain » n'en est pas un.
   if (!t[1] && !RUBRIQUE.test(l)) return l;
-  // Le nom d'une rubrique seul sur sa ligne passe en capitales : il ne se confond pas avec une marque en gras.
-  const titre = TITRE_SEUL.test(l) && REPERES.some(([re]) => re.test(t[2])) ? l.toUpperCase() : l;
+  const titre = titreEnCapitales(l);
   const r = (reperes === "tous" ? REPERES : REPERES.slice(0, 1)).find(([re]) => re.test(t[2]));
   return r ? `${r[1]} ${titre}` : titre;
 };
@@ -300,11 +308,11 @@ export function enHtml(text, { serre = false, reperes = STYLE_REPERES } = {}) {
     const debut = RUBRIQUE.test(l) || (serre ? /^\*\*[^*]+\*\*/ : TITRE_SEUL).test(l);
     if (debut && out.length && out[out.length - 1].trim() && (serre || !titreAvant)) out.push("");
     titreAvant = TITRE_SEUL.test(l) && REPERES.some(([re]) => re.test(l.replace(/^\*\*/, "")));
-    out.push(enLigne(serre ? l : avecRepere(l, reperes)));
+    out.push(enLigne(serre ? titreEnCapitales(l) : avecRepere(l, reperes)));
   }
   fermer();
   const corps = detail?.join("\n").trim();
-  if (corps) out.push("", `<b>Détail</b>\n<blockquote expandable>${corps}</blockquote>`);
+  if (corps) out.push("", `<b>DÉTAIL</b>\n<blockquote expandable>${corps}</blockquote>`);
   return out.join("\n").replace(/\n{3,}/g, "\n\n");
 }
 
@@ -418,9 +426,9 @@ export function messageMail(text) {
     ? `<blockquote${mail.split("\n").length > 6 ? " expandable" : ""}>${escapeHtml(mail)}</blockquote>`
     : `<pre>${escapeHtml(mail)}</pre>`;
   const html = [
-    `<b>${escapeHtml(titre)}</b>${meta ? `\n${escapeHtml(meta)}` : ""}${pj ? `\n📎 ${escapeHtml(pj.replace(/^pi[eè]ces? jointes?\s*:\s*/i, ""))}` : ""}`,
+    `<b>${escapeHtml(enCapitales(titre))}</b>${meta ? `\n${escapeHtml(meta)}` : ""}${pj ? `\n📎 ${escapeHtml(pj.replace(/^pi[eè]ces? jointes?\s*:\s*/i, ""))}` : ""}`,
     mail ? blocMail : null,
-    ...verifier.map((v) => escapeHtml(v.trim()).replace(/^À VÉRIFIER/i, "<b>À vérifier</b>")),
+    ...verifier.map((v) => escapeHtml(v.trim()).replace(/^À VÉRIFIER/i, "<b>À VÉRIFIER</b>")),
   ]
     .filter(Boolean)
     .join("\n\n");
