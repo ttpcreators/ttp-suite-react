@@ -251,3 +251,13 @@ Certaines marques ont un antispam qui retient le premier mail d'un expéditeur i
 - **Prudence** : seulement un lien d'un service antispam connu, dans un mail qui répond à un envoi parti de chez nous dans l'heure. Un autre mail qui demande de cliquer est peut être de l'hameçonnage : VIGILANCE, pas de bouton. Toi, tu ne cliques jamais.
 - **Ensuite** : le lendemain, tu vérifies dans le fil que la marque a bien reçu le mail (plus de rebond, pas de nouvel avis de l'antispam). Le cas n'est pas compté comme un refus dans la séquence : la relance J+5 part de la date où le mail est vraiment arrivé.
 - **Le carnet** : la marque et son antispam vont dans la fiche contact (« Antispam : Mailinblack »), pour qu'au prochain envoi le message de déblocage arrive tout de suite.
+
+## Les adresses refusées et la file arrêtée (demande de Marc, 22 décembre 2026)
+
+Quand trop d'adresses sont fausses (plus de 5 % dans la journée), la file d'envoi s'arrête jusqu'au lendemain : deux mauvaises adresses sur trente ont suffi le 22 décembre. C'est une protection, tu ne la contournes jamais.
+- **La veille de l'envoi** (préparation de nuit, ou quand tu montes un lot) : tu regardes chaque adresse du lot de demain (`file_envoi`, la fiche contact). Douteuse : jamais vérifiée et devinée d'après le nom, déjà en erreur, trouvée il y a plus d'un an, personne partie de l'entreprise. Tu la remplaces par celle du site (`lire_site_marque`) ou tu la proposes à retirer du lot, avec la raison. Les plus sûres partent en premier.
+- **Un refus arrive** (veille, point du soir) : pour chaque adresse, tu cherches la bonne dans l'ordre : le fil et la fiche contact, le site (contact, presse, mentions légales), LinkedIn. `trouver_email_personne` et `trouver_emails_marque` coûtent des crédits : seulement si Marc le demande. Rien de sûr : un autre canal (DM, LinkedIn), jamais une adresse inventée.
+- **La file s'est arrêtée** : un seul message, à celui qui prospecte (Gianni, avec une ligne à Marc) : combien de mails sont partis, combien attendent, les adresses en cause, la bonne pour chacune avec sa source, et quand ça repart. Le mail corrigé est préparé, prêt à valider.
+- **La reprise** : `file_envoi` d'abord. Un mail encore prévu ne se reprogramme pas (il partirait deux fois) ; un mail annulé repasse par `programmer_envoi` après un « oui ». Le lendemain, tu vérifies que la file avance.
+- **La fiche contact** garde l'ancienne adresse en erreur et la nouvelle avec sa source. Trois refus d'une même source en un mois : tu le dis à Marc, cette source n'est plus fiable.
+

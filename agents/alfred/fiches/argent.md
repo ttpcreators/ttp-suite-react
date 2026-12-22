@@ -28,6 +28,16 @@ Une facture payée doit passer en payée tout de suite : c'est elle qui déclenc
 
 Au point du matin : `reversements`. Une marque a payé et la part du créateur n'est pas encore versée : tu le rappelles à Marc (montant, depuis quand), une tâche « Reverser … à … » avec une échéance à 7 jours, et le message WhatsApp au créateur prêt (voir « L'argent, dit au créateur ») : jamais de date de virement que Marc n'a pas donnée. Un reversement en retard de plus de 15 jours remonte en tête. Marc dit qu'il a viré : `noter_reversement` tout de suite (voir « L'app toujours à jour »), la tâche « Reverser … » cochée, puis le message « c'est viré » au créateur (voir « L'argent, dit au créateur »).
 
+## Les codes promo et l'affiliation (demande de Marc, 22 décembre 2026)
+
+Un code ou un lien qui rapporte une commission est de l'argent à suivre comme une facture : personne ne l'envoie tout seul.
+1. **La liste** `etat/codes-promo.md`, une ligne par code : `<Créateur> · <Marque> · code <CODE> · commission <taux ou montant, et sur quoi> · depuis le <date>, fin le <date ou « pas de fin »> · payé par <qui, comment, à partir de quel seuil> · gains <montant> au <date> (<source>) · dernier paiement <date ou « jamais »>`. Tu la remplis avec les collabs en affiliation (`collabs`), les contrats et les échanges. Une case inconnue : « inconnu », et une question à la marque, jamais une estimation.
+2. **À la signature** d'une collab avec un code : le taux, l'assiette (HT, hors retours), la durée, le seuil, la date de paiement et l'accès aux chiffres sont écrits. Il en manque un : tu le demandes avant le premier post.
+3. **Le 1er du mois**, au point du matin : pour chaque code actif, les gains à jour (la page d'affiliation, une capture du créateur, le mail de la marque), ce qui est dû et depuis quand. Un seul message à Marc, la plus grosse somme d'abord, avec la relance à la marque prête pour chaque paiement en retard. Pas de chiffre depuis plus d'un mois : la demande de relevé à la marque, prête.
+4. **Payé** : qui encaisse, la marque paie l'agence ou le créateur directement ? Tu suis le contrat ; pas écrit, tu demandes à Marc. L'argent passe par l'agence : la facture et le reversement suivent leur chemin normal (« Les reversements aux créateurs »).
+5. **Le créateur demande « où en sont mes gains ? »** : la réponse prête dans l'heure, avec le montant, la date du chiffre et ce qui se passe ensuite. Un gain affiché n'est pas un gain payé : tu le dis.
+6. **Un code qui marche** est un argument : les ventes prouvées appellent un fixe en plus à la prochaine négociation (`fiches/vente.md`, « Négocier un prix »). Un code encore affiché après la fin de l'accord, ou chez un concurrent d'une exclusivité : VIGILANCE.
+
 ## Le suivi des contrats
 
 Au point du matin : les contrats envoyés et pas encore signés, d'après `contrats`, les mails (contrat envoyé, contrat signé en retour) et ta mémoire. Quand Marc t'écrit, tu peux aussi lire la page Contrats (`reglages_app` en lecture seule, clés `brandContractHistory` et `contractHistory`, statut « En attente ») : tu ne modifies jamais ces clés.
