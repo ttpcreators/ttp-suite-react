@@ -27,7 +27,7 @@ export function Tip({ children, side = "right" }: { children: ReactNode; side?: 
     <span
       role="tooltip"
       className={cn(
-        "pointer-events-none absolute z-30 flex items-center gap-1.5 whitespace-nowrap rounded-full bg-foreground px-2 py-1 text-[11px] font-medium text-background opacity-0 shadow-lg transition-opacity duration-150 group-hover/tip:opacity-100 group-focus-visible/tip:opacity-100",
+        "pointer-events-none absolute z-30 flex items-center gap-1.5 whitespace-nowrap rounded-full bg-foreground px-2 py-1 text-[12px] font-medium text-background opacity-0 shadow-lg transition-opacity duration-150 group-hover/tip:opacity-100 group-focus-visible/tip:opacity-100",
         TIP_SIDE[side],
       )}
     >
@@ -69,7 +69,7 @@ export function RailButton({ label, active, bar = true, badge, count, caption, s
       {caption ? (
         <span className="relative flex flex-col items-center gap-1">
           {children}
-          <span className="max-w-[52px] truncate text-[11px] font-medium leading-none">{caption}</span>
+          <span className="max-w-[54px] truncate text-[12px] font-medium leading-none">{caption}</span>
         </span>
       ) : count != null ? (
         <span className="flex flex-col items-center gap-1">
@@ -81,7 +81,7 @@ export function RailButton({ label, active, bar = true, badge, count, caption, s
       )}
       {badge ? (
         <span className={cn(
-          "absolute min-w-[18px] rounded-full bg-primary px-1 text-center text-[11px] font-medium leading-[18px] tabular-nums text-primary-foreground ring-2 ring-surface",
+          "absolute min-w-[18px] rounded-full bg-primary px-1 text-center text-[12px] font-medium leading-[18px] tabular-nums text-primary-foreground ring-2 ring-surface",
           caption ? "right-0.5 top-0.5" : "-right-1.5 -top-1.5",
         )}>
           {badge > 99 ? "99+" : badge}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Download, FileBarChart, Handshake, HeartHandshake, TrendingUp, Wallet } from "@/components/icons";
+import { Check, ChevronLeft, ChevronRight, Download } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { cn, titleCase } from "@/lib/utils";
 import { formatEuro } from "@/lib/money";
@@ -74,21 +74,23 @@ function monthlyReportPdf(r: Report, name: string, t: T, lang: Lang): string {
   });
 }
 
-function Block({ icon: Icon, title, children }: { icon: typeof Wallet; title: string; children: ReactNode }) {
+/** Une partie du rapport : son titre, puis son contenu ; les parties se suivent, séparées par un filet. */
+function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="rounded-xl border border-border bg-panel/40 p-4">
-      <div className="mb-3 flex items-center gap-2 text-[13px] font-semibold text-foreground">
-        <Icon className="h-4 w-4 text-muted-foreground" /> {title}
-      </div>
+    <div className="py-4 first:pt-0 last:pb-0">
+      <h3 className="mb-3 text-[14px] font-medium text-foreground">{title}</h3>
       {children}
     </div>
   );
 }
+const TUILE = "min-w-0 rounded-[12px] bg-field px-3 py-2.5";
+const TUILE_LIBELLE = "text-[12px] leading-snug text-muted-foreground";
+const TUILE_VALEUR = "text-[16px] font-medium tabular-nums tracking-tight";
 function Mini({ label, value, tone }: { label: string; value: string; tone?: "good" | "muted" }) {
   return (
-    <div className="rounded-xl bg-surface px-3 py-2.5">
-      <div className="truncate text-[11px] text-muted-foreground">{label}</div>
-      <div className={cn("mt-0.5 truncate text-[16px] font-semibold tabular-nums tracking-tight", tone === "good" ? "text-signaltext" : tone === "muted" ? "text-faint" : "text-foreground")}>{value}</div>
+    <div className={TUILE}>
+      <div className={cn("truncate", TUILE_LIBELLE)}>{label}</div>
+      <div className={cn("mt-0.5 truncate", TUILE_VALEUR, tone === "good" ? "text-signaltext" : tone === "muted" ? "text-muted-foreground" : "text-foreground")}>{value}</div>
     </div>
   );
 }
@@ -123,29 +125,25 @@ export function MonthlyReport({ name, agencyView = false }: { name: string; agen
   const e = r?.earnings;
 
   return (
-    <section className="rounded-[20px] border border-border bg-surface p-5 shadow-card">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <section className="@container rounded-[20px] border border-border bg-surface p-4 shadow-card md:p-5">
+      {/* Écran large : le titre et le choix du mois sur une ligne, la précision dessous. Téléphone :
+          le titre, la précision, puis le choix du mois (d'où les `order`). */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         {/* Côté créateur, le titre de la page suffit : on garde seulement le choix du mois. */}
-        {agencyView && (
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-              <FileBarChart className="h-4 w-4 text-muted-foreground" /> {t("Rapport du mois")}
-            </div>
-            <div className="mt-0.5 text-[11px] text-faint">{t("Ce que {name} voit dans son espace", { name: titleCase(name) })}</div>
-          </div>
-        )}
-        <div className="flex w-full items-center gap-1.5 sm:w-auto">
+        {agencyView && <h2 className="order-1 text-[17px] font-medium leading-tight text-foreground">{t("Rapport du mois")}</h2>}
+        {agencyView && <div className="order-2 w-full text-[12px] text-muted-foreground sm:order-3">{t("Ce que {name} voit dans son espace", { name: titleCase(name) })}</div>}
+        <div className="order-3 flex w-full items-center gap-1.5 sm:order-2 sm:w-auto">
           <button type="button" aria-label={t("Mois précédent")} onClick={() => setMonth((m) => shiftMonth(m, -1))}
-            className="grid h-8 w-8 shrink-0 max-md:h-10 max-md:w-10 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] border border-input text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground max-md:h-10 max-md:w-10">
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <span className="flex-1 whitespace-nowrap text-center text-[13px] font-semibold text-foreground sm:min-w-[118px] sm:flex-none">{cap(r?.label ?? new Date(`${month}-15T12:00:00`).toLocaleDateString(lang === "en" ? "en-GB" : "fr-FR", { month: "long", year: "numeric" }))}{isNow && <span className="ml-1 font-normal text-faint max-md:hidden">{t("(en cours)")}</span>}</span>
+          <span className="flex-1 whitespace-nowrap text-center text-[13px] font-medium text-foreground sm:min-w-[118px] sm:flex-none">{cap(r?.label ?? new Date(`${month}-15T12:00:00`).toLocaleDateString(lang === "en" ? "en-GB" : "fr-FR", { month: "long", year: "numeric" }))}{isNow && <span className="ml-1 font-normal text-muted-foreground max-md:hidden">{t("(en cours)")}</span>}</span>
           <button type="button" aria-label={t("Mois suivant")} disabled={isNow} onClick={() => setMonth((m) => shiftMonth(m, 1))}
-            className="grid h-8 w-8 shrink-0 max-md:h-10 max-md:w-10 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-30">
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] border border-input text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-30 max-md:h-10 max-md:w-10">
             <ChevronRight className="h-4 w-4" />
           </button>
           <button type="button" disabled={!r || r.empty} onClick={() => r && printHtml(monthlyReportPdf(r, data?.creator.name || name, t, lang))}
-            className="ml-1 flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-2 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40 max-md:h-11 max-md:text-[14px]">
+            className="ml-1 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[12px] bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40 max-md:h-11 max-md:text-[14px]">
             <Download className="h-3.5 w-3.5" /> PDF
           </button>
         </div>
@@ -158,16 +156,16 @@ export function MonthlyReport({ name, agencyView = false }: { name: string; agen
       ) : r.empty ? (
         <EmptyState bare title={t("Rien d'enregistré pour {month}.", { month: r.label })} />
       ) : (
-        <div className="flex flex-col gap-3">
-          {data?.money !== false && <Block icon={Wallet} title={t("Gains")}>
+        <div className="divide-y divide-border">
+          {data?.money !== false && <Block title={t("Gains")}>
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <div className="text-[11px] text-muted-foreground">{t("Ta part, après commission")}</div>
-                <div className="text-[28px] font-semibold leading-tight tabular-nums tracking-tight text-foreground">{formatEuro(e.share)}</div>
-                <div className="text-[11px] text-faint">{e.billed ? t("sur {amount} facturés · commission {rate} %", { amount: formatEuro(e.billed), rate: e.rate }) : t("aucune facture émise ce mois-ci")}</div>
+                <div className="text-[12px] text-muted-foreground">{t("Ta part, après commission")}</div>
+                <div className="mt-0.5 text-[28px] font-medium leading-tight tabular-nums tracking-title text-foreground">{formatEuro(e.share)}</div>
+                <div className="mt-0.5 text-[12px] text-muted-foreground">{e.billed ? t("sur {amount} facturés · commission {rate} %", { amount: formatEuro(e.billed), rate: e.rate }) : t("aucune facture émise ce mois-ci")}</div>
               </div>
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="mt-3 grid grid-cols-2 gap-2 @xl:grid-cols-4">
               <Mini label={t("Encaissé")} value={formatEuro(e.cashed)} tone={e.cashed ? "good" : "muted"} />
               <Mini label={t("En attente")} value={formatEuro(e.pending)} tone={e.pending ? undefined : "muted"} />
               <Mini label={t("Versé ce mois")} value={formatEuro(e.paidOut)} tone={e.paidOut ? "good" : "muted"} />
@@ -176,10 +174,10 @@ export function MonthlyReport({ name, agencyView = false }: { name: string; agen
             {r.invoices.length > 0 && (
               <ul className="mt-3 divide-y divide-border">
                 {r.invoices.map((i, k) => (
-                  <li key={k} className="flex items-center justify-between gap-3 py-2 text-[12.5px]">
+                  <li key={k} className="flex items-center justify-between gap-3 py-2.5 text-[13px]">
                     <span className="min-w-0 truncate text-foreground">{i.party || i.ref}</span>
                     <span className="flex shrink-0 items-center gap-2">
-                      <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", i.status === "payee" ? "bg-signalsoft text-signaltext" : "bg-foreground/[0.06] text-muted-foreground")}>
+                      <span className={cn("rounded-full px-2 py-0.5 text-[12px] font-medium", i.status === "payee" ? "bg-ok-soft text-ok" : "bg-wait-soft text-wait")}>
                         {i.status === "payee" ? t("Payée") : t("En attente")}
                       </span>
                       <span className="tabular-nums font-medium text-foreground">{formatEuro(i.share)}</span>
@@ -190,7 +188,7 @@ export function MonthlyReport({ name, agencyView = false }: { name: string; agen
             )}
           </Block>}
 
-          <Block icon={Handshake} title={t("Collabs")}>
+          <Block title={t("Collabs")}>
             <div className="grid grid-cols-3 gap-2">
               <Mini label={t("Nouvelles")} value={String(r.newCollabs.length)} tone={r.newCollabs.length ? undefined : "muted"} />
               <Mini label={t("Publiées")} value={String(r.published.length)} tone={r.published.length ? undefined : "muted"} />
@@ -198,39 +196,39 @@ export function MonthlyReport({ name, agencyView = false }: { name: string; agen
             </div>
             {collabLines(r, t).length > 0 && (
               <ul className="mt-3 space-y-1.5">
-                {collabLines(r, t).map((l, k) => <li key={k} className="text-[12.5px] text-muted-foreground">{l}</li>)}
+                {collabLines(r, t).map((l, k) => <li key={k} className="text-[13px] leading-snug text-muted-foreground">{l}</li>)}
               </ul>
             )}
           </Block>
 
           {(r.stats.length > 0 || r.reach || r.engagement) && (
-            <Block icon={TrendingUp} title={t("Chiffres")}>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <Block title={t("Chiffres")}>
+              <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
                 {r.stats.map((s) => (
-                  <div key={s.label} className="rounded-xl bg-surface px-3 py-2.5">
-                    <div className="text-[11px] text-muted-foreground">{t("Abonnés {platform}", { platform: s.label })}</div>
+                  <div key={s.label} className={TUILE}>
+                    <div className={TUILE_LIBELLE}>{t("Abonnés {platform}", { platform: s.label })}</div>
                     <div className="mt-0.5 flex items-baseline gap-2">
-                      <span className="text-[16px] font-semibold tabular-nums tracking-tight text-foreground">{fmtCompact(s.end)}</span>
-                      <span className={cn("text-[11.5px] font-semibold tabular-nums", s.delta > 0 ? "text-signaltext" : s.delta < 0 ? "text-amber" : "text-faint")}>
+                      <span className={cn(TUILE_VALEUR, "text-foreground")}>{fmtCompact(s.end)}</span>
+                      <span className={cn("text-[12px] font-medium tabular-nums", s.delta > 0 ? "text-signaltext" : s.delta < 0 ? "text-amber" : "text-muted-foreground")}>
                         {signed(s.delta)}{s.pct != null && ` (${pct(s.pct, lang)})`}
                       </span>
                     </div>
                   </div>
                 ))}
                 {r.reach && (
-                  <div className="rounded-xl bg-surface px-3 py-2.5">
-                    <div className="text-[11px] text-muted-foreground">{t("Instagram, 28 derniers jours")}</div>
-                    <div className="mt-0.5 text-[16px] font-semibold tabular-nums tracking-tight text-foreground">
-                      {fmtCompact(r.reach.reach)} <span className="text-[11.5px] font-normal text-muted-foreground">{t("personnes touchées")}</span>
+                  <div className={TUILE}>
+                    <div className={TUILE_LIBELLE}>{t("Instagram, 28 derniers jours")}</div>
+                    <div className={cn("mt-0.5 text-foreground", TUILE_VALEUR)}>
+                      {fmtCompact(r.reach.reach)} <span className="text-[12px] font-normal tracking-normal text-muted-foreground">{t("personnes touchées")}</span>
                     </div>
                   </div>
                 )}
                 {r.engagement && (
-                  <div className="rounded-xl bg-surface px-3 py-2.5">
-                    <div className="text-[11px] text-muted-foreground">{t("Engagement {platform}", { platform: r.engagement.label })}</div>
+                  <div className={TUILE}>
+                    <div className={TUILE_LIBELLE}>{t("Engagement {platform}", { platform: r.engagement.label })}</div>
                     <div className="mt-0.5 flex items-baseline gap-2">
-                      <span className="text-[16px] font-semibold tabular-nums tracking-tight text-foreground">{r.engagement.er}</span>
-                      {r.engagement.prev && <span className="text-[11.5px] text-faint">{t("avant : {er}", { er: r.engagement.prev })}</span>}
+                      <span className={cn(TUILE_VALEUR, "text-foreground")}>{r.engagement.er}</span>
+                      {r.engagement.prev && <span className="text-[12px] text-muted-foreground">{t("avant : {er}", { er: r.engagement.prev })}</span>}
                     </div>
                   </div>
                 )}
@@ -239,11 +237,11 @@ export function MonthlyReport({ name, agencyView = false }: { name: string; agen
           )}
 
           {r.agency.length > 0 && (
-            <Block icon={HeartHandshake} title={t("Ce que l'agence t'a apporté")}>
+            <Block title={t("Ce que l'agence t'a apporté")}>
               <ul className="space-y-1.5">
                 {r.agency.map((a, k) => (
-                  <li key={k} className="flex items-start gap-2 text-[13px] text-foreground">
-                    <span className="mt-0.5 shrink-0 font-bold text-signaltext">✓</span>
+                  <li key={k} className="flex items-start gap-2 text-[13px] leading-snug text-foreground">
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-signaltext" aria-hidden />
                     <span className="flex-1">{a}</span>
                   </li>
                 ))}
