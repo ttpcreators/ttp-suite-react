@@ -27,15 +27,18 @@ type FolderTabsProps = {
   /** Nom accessible de la barre d'onglets (ex. « Sous-pages Contrats »). */
   label: string;
   phoneTabs?: boolean;
+  /** Barre étirée sur toute la largeur. */
+  fullWidth?: boolean;
   children: ReactNode;
 };
 
-export function FolderTabs({ items, value, onValueChange, label, phoneTabs = true, children }: FolderTabsProps) {
+export function FolderTabs({ items, value, onValueChange, label, phoneTabs = true, fullWidth, children }: FolderTabsProps) {
   const phone = useIsPhone();
   if (phone && !phoneTabs) return <>{children}</>;
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <Tabs
+        fullWidth={fullWidth}
         label={label}
         value={value}
         onValueChange={onValueChange}

@@ -1122,12 +1122,16 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
         <DashSectionTitle
           icon={CalendarRange}
           right={
-            <MonthPicker value={month} onChange={setMonth} max={currentMonth()} />
+            <div className="max-md:hidden"><MonthPicker value={month} onChange={setMonth} max={currentMonth()} /></div>
           }
         >
           {t("Reporter ma cadence")}
         </DashSectionTitle>
         <p className="-mt-2 text-[12px] leading-relaxed text-muted-foreground">{t("Ce que tu as réellement publié ce mois-ci, pour suivre ta régularité.")}</p>
+        {/* Téléphone : le mois sur sa propre ligne, sinon le titre se casse en deux. */}
+        <div className="mt-3 flex md:hidden [&>div]:h-11 [&>div]:w-full [&>div]:justify-between [&>div]:px-2 [&_span]:text-[15px]">
+          <MonthPicker value={month} onChange={setMonth} max={currentMonth()} />
+        </div>
 
         <div className="mt-3 divide-y divide-border border-y border-border">
           {CADENCE_FIELDS.map((f) => {
@@ -1139,19 +1143,19 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
             return (
               <label key={f.key} className="flex items-center gap-3 py-2.5">
                 <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
-                <span className="w-24 shrink-0 text-[13px] font-medium text-foreground">{FMT_LABEL[f.key]}</span>
+                <span className="w-24 shrink-0 text-[13px] font-medium text-foreground max-md:text-[15px]">{FMT_LABEL[f.key]}</span>
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
                   {reco > 0 ? (
                     <>
                       <span className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                         <span className={cn("block h-full rounded-full transition-all", reached ? "bg-signal" : "bg-foreground/60")} style={{ width: `${pct}%` }} />
                       </span>
-                      <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                      <span className="flex items-center gap-1 text-[11px] text-muted-foreground max-md:text-[12px]">
                         {reached && <Check className="h-3 w-3 text-signaltext" />}{t("objectif {n}", { n: reco })}
                       </span>
                     </>
                   ) : (
-                    <span className="text-[11px] text-muted-foreground">{t("pas d'objectif")}</span>
+                    <span className="text-[11px] text-muted-foreground max-md:text-[12px]">{t("pas d'objectif")}</span>
                   )}
                 </span>
                 <input
