@@ -183,7 +183,10 @@
   --faint: #6e6e73;
   --rowhover: rgba(255, 255, 255, 0.05);
   --shadow-float: 0 10px 40px rgba(0, 0, 0, 0.5);
-  --shadow-card: none;
+  /* Pas d'ombre portée en sombre. Une ombre vide, jamais « none » : shadow-card se combine aux
+     traits et aux anneaux (ring-1, anneau de focus) dans une même liste d'ombres, et « none » au
+     milieu d'une liste annule toute la déclaration, le trait avec. */
+  --shadow-card: 0 0 #0000;
   --signalsoft-mint: rgba(43, 209, 126, 0.15);
   --segment: #636366;
   --nav: #0a0a0b;
@@ -382,10 +385,9 @@ body {
   box-shadow: var(--shadow-card);
 }
 /* Anciennes cartes très arrondies (20 à 26 px) des pages pas encore refaites : arrondi 20 (22/12) et
-   trait fin dessiné par l'ombre (pas de bordure : rien ne bouge d'un pixel). Thèmes clairs
-   seulement ; Noir garde sa matière. */
-html:not([data-theme="noir"]):not(.dark)
-  .shell-panel
+   trait fin dessiné par l'ombre (pas de bordure : rien ne bouge d'un pixel). Dans tous les thèmes :
+   en sombre aussi, les cartes ont un bord fin (référence du 22/12), comme celles d'Aujourd'hui. */
+.shell-panel
   :is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-\[26px\], .rounded-3xl):is(.bg-surface, .bg-card):not(.border) {
   border-radius: 20px;
   box-shadow: 0 0 0 1px var(--border), var(--shadow-card);

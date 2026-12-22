@@ -3,9 +3,9 @@ import { ArrowDown, ArrowRight, ArrowUp, type LucideIcon } from "@/components/ic
 import { cn } from "@/lib/utils";
 import { useLang, useT } from "@/lib/i18n";
 
-/** Panneau bordé de l'Aperçu (plat ; en Minuit il se fond dans le fond). */
+/** Panneau de l'Aperçu : la carte commune (coins de 20 px, bord fin visible en clair comme en sombre). */
 export function DashPanel({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cn("overflow-hidden rounded-2xl bg-surface", className)}>{children}</section>;
+  return <section className={cn("overflow-hidden rounded-[20px] border border-border bg-surface shadow-card", className)}>{children}</section>;
 }
 
 /** Titre de section de l'Aperçu : icône grise + intitulé, action optionnelle à droite. */
