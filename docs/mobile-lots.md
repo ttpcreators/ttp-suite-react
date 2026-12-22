@@ -51,3 +51,4 @@ Règles à garder :
 - Fiche créateur : boutons sur deux rangées (plus de noms coupés), chiffres alignés, champs vides résumés en « À compléter ».
 - Fiche, onglet Mails : les sept rangements dans un menu déroulant, aide fermée d'office.
 - À revoir après la PR 534 : ses nouveaux blocs « Facturation » et « Mes factures ».
+- En ligne le 22/12/2026 (PR 624).

@@ -1,12 +1,13 @@
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback, type ComponentType, type MouseEvent as ReactMouseEvent } from "react";
 import { oublierEnvoi } from "@/lib/envoiInterrompu";
-import { lazyImport } from "@/lib/appUpdate";
+import { lazyImport, preparerPage } from "@/lib/appUpdate";
 import { PageActiveContext } from "@/lib/useLive";
 import { SIGNATURE_KEY, setCurrentSignature, validSig } from "@/lib/agencySignature";
 import { Loader } from "@/components/ui/loader";
 import { Moon, Sun, X, Columns2, SquareArrowRight, Plus, LogOut, Star, StarOff, Trash2, Eye } from "@/components/icons";
 import { cn, titleCase } from "@/lib/utils";
 import { restoreTabs, navigateTab, addTab, closeTab as closeTabState } from "@/lib/tabs";
+import { prechargerPages } from "@/lib/prechargePages";
 import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { TtpCollabs, TtpHome, TtpMail, TtpMore, TtpPerson, TtpSearch, TtpTodo } from "@/components/icons/ttp-icons";
@@ -72,42 +73,42 @@ import { BootSkeleton, PageSkeleton } from "@/components/boot-skeleton";
 const RETOUR_LIEN = typeof window !== "undefined" ? retourDuLien(window.location.hash, window.location.search) : null;
 
 // Vues chargées à la demande (code-splitting → démarrage plus léger, mobile compris).
-const RosterTabs = lazy(lazyImport(() => import("@/views/RosterTabs").then((m) => ({ default: m.RosterTabs }))));
+const RosterTabs = lazy(lazyImport(() => import("@/views/RosterTabs").then((m) => ({ default: m.RosterTabs })), "RosterTabs"));
 // Écran de connexion : chargé seulement sans session (un compte déjà connecté ne le télécharge plus).
 const Login = lazy(lazyImport(() => import("@/components/Login").then((m) => ({ default: m.Login }))));
-const Aujourdhui = lazy(lazyImport(() => import("@/views/Aujourdhui").then((m) => ({ default: m.Aujourdhui }))));
+const Aujourdhui = lazy(lazyImport(() => import("@/views/Aujourdhui").then((m) => ({ default: m.Aujourdhui })), "Aujourdhui"));
 /** Session gardée sur l'appareil (classe posée par index.html) : l'app va s'ouvrir, pas la connexion. */
 const BOOT_APP = typeof document !== "undefined" && document.documentElement.classList.contains("boot-app");
 // L'accueil se télécharge pendant la vérification de la session et du profil, au lieu d'après
 // (gain d'un aller-retour au lancement, 22/12/2026).
-if (BOOT_APP) void import("@/views/Aujourdhui").catch(() => {});
+if (BOOT_APP) void preparerPage("Aujourdhui").catch(() => {});
 const Stats = lazy(lazyImport(() => import("@/views/Stats").then((m) => ({ default: m.Stats }))));
-const Facturation = lazy(lazyImport(() => import("@/views/Facturation").then((m) => ({ default: m.Facturation }))));
+const Facturation = lazy(lazyImport(() => import("@/views/Facturation").then((m) => ({ default: m.Facturation })), "Facturation"));
 const Devis = lazy(lazyImport(() => import("@/views/Facturation").then((m) => ({ default: m.Devis }))));
 const Briefs = lazy(lazyImport(() => import("@/views/Briefs").then((m) => ({ default: m.Briefs }))));
-const Collabs = lazy(lazyImport(() => import("@/views/Collabs").then((m) => ({ default: m.Collabs }))));
+const Collabs = lazy(lazyImport(() => import("@/views/Collabs").then((m) => ({ default: m.Collabs })), "Collabs"));
 const AgentView = lazy(lazyImport(() => import("@/views/Agent").then((m) => ({ default: m.AgentView }))));
 const WhatsappView = lazy(lazyImport(() => import("@/views/Whatsapp").then((m) => ({ default: m.WhatsappView }))));
 const Gifting = lazy(lazyImport(() => import("@/views/Gifting").then((m) => ({ default: m.Gifting }))));
 const Idees = lazy(lazyImport(() => import("@/views/Idees").then((m) => ({ default: m.Idees }))));
-const Todo = lazy(lazyImport(() => import("@/views/Todo").then((m) => ({ default: m.Todo }))));
-const Planning = lazy(lazyImport(() => import("@/views/Planning").then((m) => ({ default: m.Planning }))));
+const Todo = lazy(lazyImport(() => import("@/views/Todo").then((m) => ({ default: m.Todo })), "Todo"));
+const Planning = lazy(lazyImport(() => import("@/views/Planning").then((m) => ({ default: m.Planning })), "Planning"));
 const Documents = lazy(lazyImport(() => import("@/views/Documents").then((m) => ({ default: m.Documents }))));
-const Contacts = lazy(lazyImport(() => import("@/views/Contacts").then((m) => ({ default: m.Contacts }))));
-const Mails = lazy(lazyImport(() => import("@/views/Mails").then((m) => ({ default: m.Mails }))));
+const Contacts = lazy(lazyImport(() => import("@/views/Contacts").then((m) => ({ default: m.Contacts })), "Contacts"));
+const Mails = lazy(lazyImport(() => import("@/views/Mails").then((m) => ({ default: m.Mails })), "Mails"));
 const Contrats = lazy(lazyImport(() => import("@/views/Contrats").then((m) => ({ default: m.Contrats }))));
 const Prospection = lazy(lazyImport(() => import("@/views/Prospection").then((m) => ({ default: m.Prospection }))));
 const Vivier = lazy(lazyImport(() => import("@/views/Vivier").then((m) => ({ default: m.Vivier }))));
 const Sourcing = lazy(lazyImport(() => import("@/views/Sourcing").then((m) => ({ default: m.Sourcing }))));
 const BaseCreateurs = lazy(lazyImport(() => import("@/views/BaseCreateurs").then((m) => ({ default: m.BaseCreateurs }))));
-const Messages = lazy(lazyImport(() => import("@/views/Messages").then((m) => ({ default: m.Messages }))));
+const Messages = lazy(lazyImport(() => import("@/views/Messages").then((m) => ({ default: m.Messages })), "Messages"));
 const Acces = lazy(lazyImport(() => import("@/views/Acces").then((m) => ({ default: m.Acces }))));
 const Objectifs = lazy(lazyImport(() => import("@/views/Objectifs").then((m) => ({ default: m.Objectifs }))));
 const Debrief = lazy(lazyImport(() => import("@/views/Debrief").then((m) => ({ default: m.Debrief }))));
 const Checklist = lazy(lazyImport(() => import("@/views/Checklist").then((m) => ({ default: m.Checklist }))));
 const Mediakit = lazy(lazyImport(() => import("@/views/Mediakit").then((m) => ({ default: m.Mediakit }))));
 const Templates = lazy(lazyImport(() => import("@/views/Templates").then((m) => ({ default: m.Templates }))));
-const CreatorDetail = lazy(lazyImport(() => import("@/views/CreatorDetail").then((m) => ({ default: m.CreatorDetail }))));
+const CreatorDetail = lazy(lazyImport(() => import("@/views/CreatorDetail").then((m) => ({ default: m.CreatorDetail })), "CreatorDetail"));
 const CreatorSpace = lazy(lazyImport(() => import("@/views/CreatorSpace").then((m) => ({ default: m.CreatorSpace }))));
 const FreelanceSpace = lazy(lazyImport(() => import("@/views/FreelanceSpace").then((m) => ({ default: m.FreelanceSpace }))));
 const Corbeille = lazy(lazyImport(() => import("@/views/Corbeille").then((m) => ({ default: m.Corbeille }))));
@@ -882,6 +883,10 @@ export default function App() {
   useEffect(() => {
     if (hasSession) reloadProfileFromCopy.current?.();
   }, [hasSession]);
+
+  // Accueil de l'agence ouvert : les autres pages principales se préparent en silence.
+  const agenceOuverte = profile?.role === "agency";
+  useEffect(() => (agenceOuverte ? prechargerPages() : undefined), [agenceOuverte]);
 
   // Copie des écrans de l'appareil : lue avant d'afficher la coque agence (au plus
   // COPY_READ_WAIT_MS ; plus lente, elle n'est pas attendue et les pages chargent comme avant),

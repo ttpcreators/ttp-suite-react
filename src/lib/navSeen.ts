@@ -28,7 +28,18 @@ function saveLocal() {
 }
 
 /** Relit la table (visites faites sur un autre appareil) et garde la plus récente. */
-export async function syncNavSeen() {
+let syncing: { uid: string; p: Promise<void> } | null = null;
+export function syncNavSeen(): Promise<void> {
+  // Une seule lecture à la fois par compte (au lancement, deux partaient ensemble).
+  if (syncing && syncing.uid === uid) return syncing.p;
+  const lecture = { uid, p: readNavSeen() };
+  syncing = lecture;
+  return lecture.p.finally(() => {
+    if (syncing === lecture) syncing = null;
+  });
+}
+
+async function readNavSeen(): Promise<void> {
   if (!uid || !remote) return;
   const { data, error } = await supabase.from("nav_seen").select("page, seen_at");
   if (error) {
