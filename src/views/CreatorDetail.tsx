@@ -535,12 +535,18 @@ export function CreatorDetail({
   );
 
   // `href` : la valeur s'ouvre d'un toucher (profil Instagram ou TikTok), le bouton copie toujours.
+  const aCompleter = ([
+    ["Ville", form.ville], ["Téléphone", form.phone], ["Email perso", form.email], ["Email pro", form.email_pro], ["Instagram", form.instagram],
+    ["TikTok", form.tiktok], ["Adresse", form.address], ["SIREN", form.siren], ["Naissance", form.birth],
+  ] as const).filter(([, v]) => !v?.trim()).map(([l]) => l);
   const copyRow = (label: string, value: string, href?: string | null) => {
     const v = value?.trim() ?? "";
+    // Téléphone : les champs vides sont résumés en une ligne « À compléter » sous la liste.
+    if (iosPhone && (!v || v === "—")) return null;
     const text = (
       <>
         <div className="text-[12px] text-muted-foreground">{label}</div>
-        <div className={cn("truncate text-sm", v && href && "text-primary")}>{v || "—"}</div>
+        <div className={cn("truncate text-sm max-md:text-[15px]", v && href && "text-primary")}>{v || "—"}</div>
       </>
     );
     return (
@@ -899,7 +905,7 @@ export function CreatorDetail({
               <>
                 <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2 xl:grid-cols-1">
                   {copyRow("Ville", form.ville ?? "")}
-                  <TelField value={form.phone} className={cn(COPY_ROW, "rounded-none")} valueClassName="text-sm" />
+                  {(!iosPhone || form.phone?.trim()) && <TelField value={form.phone} className={cn(COPY_ROW, "rounded-none")} valueClassName="text-sm max-md:text-[15px]" />}
                   {copyRow("Email perso", form.email ?? "")}
                   {copyRow("Email pro", form.email_pro ?? "")}
                   {copyRow("Instagram", form.instagram ?? "", instagramUrl(form.instagram))}
@@ -908,6 +914,9 @@ export function CreatorDetail({
                   {copyRow("SIREN", form.siren ?? "")}
                   {copyRow("Naissance", fmtDayAny(form.birth) || "—")}
                 </div>
+                {iosPhone && aCompleter.length > 0 && (
+                  <p className="mt-3 text-[13px] leading-snug text-muted-foreground">À compléter : {aCompleter.join(", ")}</p>
+                )}
                 <button type="button" onClick={copyAll} className={cn(BTN_SECONDAIRE, "mt-4 h-10 rounded-[14px] px-4")}>
                   <Copy className="h-3.5 w-3.5" /> Copier toutes les infos
                 </button>
@@ -1137,7 +1146,7 @@ export function CreatorDetail({
       note: totalFollowers > 0 ? followersSub : undefined,
     },
     {
-      label: "Engagement (sur les vues)",
+      label: iosPhone ? "Engagement" : "Engagement (sur les vues)",
       valeur: (mainEntry ? mainEntry.er : c?.er) || "—",
       note: mainEntry ? `${mainEntry.platformLabel} · ses statistiques au ${mainEntry.date}` : undefined,
     },
@@ -1158,7 +1167,8 @@ export function CreatorDetail({
           { key: "evolution", label: "Évolution", icon: <TrendingUp className="h-[19px] w-[19px]" />, onClick: () => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "suivi" })) },
           ...(c?.id ? [{ key: "partager", label: "Partager", icon: <Share className="h-[19px] w-[19px]" />, onClick: shareFiche }] : []),
         ];
-        const btn = "flex min-h-[56px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[16px] border border-input bg-surface px-1 py-2 text-[12px] text-foreground transition-colors active:bg-rowhover";
+        // Trois par ligne : à six de front, les noms étaient coupés (« Son… », « Appe… »).
+        const btn = "flex min-h-[60px] min-w-0 flex-col items-center justify-center gap-1 rounded-[16px] border border-input bg-surface px-1 py-2 text-[13px] text-foreground transition-colors active:bg-rowhover";
         return (
           <div className="mb-4">
             <div className="flex items-center gap-3.5">
@@ -1180,7 +1190,7 @@ export function CreatorDetail({
               {completudeChip}
               {infosChip}
             </div>
-            <div className="mt-4 flex w-full gap-2">
+            <div className={cn("mt-4 grid w-full gap-2", actions.length === 4 ? "grid-cols-2" : "grid-cols-3")}>
               {actions.map((a) =>
                 a.href ? (
                   <a key={a.key} href={a.href} target={a.key === "mail" || a.key === "appel" ? undefined : "_blank"} rel="noreferrer" className={btn}>

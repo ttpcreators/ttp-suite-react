@@ -42,4 +42,12 @@ Règles à garder :
 - Paramètres : notifications sur deux lignes nettes. Feuille de route : le mois sur sa propre ligne.
 - Mes stats et Collabs : onglets sur toute la largeur, plus collés aux cartes. Rapport du mois : « Décembre 2026 » au lieu de « 2026-12 ».
 - Planning : « + » en haut comme partout. Idées : trois chiffres au lieu de quatre dont un répété. Documents : nom sur deux lignes. Mails : onglets alignés.
-- Reste : Gains (PR 534) et fiche créateur côté agence (PR 513, 534).
+- En ligne le 22/12/2026 (PR 623).
+
+## Lot 5 : Gains et fiche créateur (22/12/2026)
+
+- Fait sans attendre les PR 513 et 534 : elles ne touchent que quelques lignes de ces pages, laissées intactes ici.
+- Gains : la liste des paiements n'apparaît plus deux fois, noms de marques sur deux lignes.
+- Fiche créateur : boutons sur deux rangées (plus de noms coupés), chiffres alignés, champs vides résumés en « À compléter ».
+- Fiche, onglet Mails : les sept rangements dans un menu déroulant, aide fermée d'office.
+- À revoir après la PR 534 : ses nouveaux blocs « Facturation » et « Mes factures ».

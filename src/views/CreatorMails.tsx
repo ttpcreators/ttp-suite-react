@@ -5,6 +5,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { TONE_SOLID, TONE_TILE } from "@/lib/statusTone";
 import { Loader, Spin } from "@/components/ui/loader";
 import { Picker } from "@/components/ui/form";
+import { PhoneDropdown } from "@/components/ui/phone-dropdown";
+import { useIsPhone } from "@/lib/iosUi";
 import { ArrowLeft, AtSign, Check, ChevronLeft, ChevronRight, CircleAlert, CircleHelp, History, Hourglass, ImageOff, Inbox, Info, Link2, Mail, MessageSquare, MessageSquarePlus, Plus, RefreshCw, SearchCheck, Send, Settings2, Tag, X, Copy, type LucideIcon, Megaphone, EyeOff, ChevronDown } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { cn, titleCase } from "@/lib/utils";
@@ -496,10 +498,12 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
   const [unreadOnly, setUnreadOnly] = useState<Set<string> | null>(null);
   // Aide « comment ça marche » : côté agence, affichée tant qu'elle n'a pas été fermée sur
   // cet appareil ; côté créateur, jamais en permanence (bouton « Aide » seulement).
+  // Téléphone : jamais ouverte d'office, elle prenait la moitié de l'écran.
+  const phone = useIsPhone();
   const [help, setHelpState] = useState(() => {
     try {
       const v = localStorage.getItem("ttp:cmail-help");
-      return mode === "creator" ? v === "1" : v !== "0";
+      return mode === "creator" || phone ? v === "1" : v !== "0";
     } catch {
       return mode !== "creator";
     }
@@ -1065,7 +1069,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
           : t("Ouvre un échange pour voir où il en est. Donne ton avis : En cours, Validé ou Refusé. Écris à ton manager avec « Ajouter une remarque ».")}
       </span>
       <button type="button" onClick={() => setHelp(false)} aria-label={t("Masquer l'aide")}
-        className="-mr-1 -mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground">
+        className="relative -mr-1 -mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-faint before:absolute before:-inset-2.5 transition-colors hover:bg-rowhover hover:text-foreground">
         <X className="h-3.5 w-3.5" />
       </button>
     </div>
@@ -1101,6 +1105,22 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         </button>
       ))}
     </nav>
+  ) : phone ? (
+    // Téléphone : sept rangements, donc un menu déroulant plutôt que trois rangées de pastilles.
+    <div className={cn("flex items-center gap-2 border-b border-border px-4 py-2", openId && "hidden")}>
+      <PhoneDropdown
+        dark
+        className="h-11 text-[15px]"
+        label={t("Ranger les échanges")}
+        value={filter}
+        onChange={(v) => setFilter(v as typeof filter)}
+        items={FILTERS.map((f) => ({ value: f.key, label: t(f.short), count: counts[f.key] }))}
+      />
+      <button type="button" onClick={() => setHelp(!help)} aria-label={help ? t("Masquer l'aide") : t("Comment ça marche")} aria-pressed={help}
+        className={cn("ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-full", help ? "bg-muted text-foreground" : "text-muted-foreground")}>
+        <Info className="h-[18px] w-[18px]" />
+      </button>
+    </div>
   ) : (
     <nav aria-label={t("Ranger les échanges")} className={cn("flex flex-wrap gap-1.5 border-b border-border p-2 lg:hidden", openId && "max-lg:hidden")}>
       {FILTERS.map((f) => {
