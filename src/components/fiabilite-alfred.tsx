@@ -53,19 +53,19 @@ export function FiabiliteAlfred() {
     };
   }, []);
 
-  if (e.etat === "chargement") return <div className="text-[12px] text-faint">Chargement…</div>;
-  if (e.etat === "vide") return <div className="text-[12px] text-faint">Aucune connexion « agent autonome » active.</div>;
-  if (e.etat === "erreur") return <div className="text-[12px] text-faint">Fiabilité illisible : {e.message}</div>;
+  if (e.etat === "chargement") return <div className="text-[13px] text-muted-foreground">Chargement…</div>;
+  if (e.etat === "vide") return <div className="text-[13px] text-muted-foreground">Aucune connexion « agent autonome » active.</div>;
+  if (e.etat === "erreur") return <div className="text-[13px] text-muted-foreground">Fiabilité illisible : {e.message}</div>;
   const t = taux(e.cette);
   const tAvant = taux(e.avant);
   const sens = t < tAvant ? "en baisse" : t > tAvant ? "en hausse" : "stable";
   return (
-    <div className="space-y-3 text-[12px]">
+    <div className="space-y-4 text-[13px]">
       <div>
-        <div className="text-[13px] font-semibold tabular-nums text-foreground">
+        <div className="text-[15px] font-medium tabular-nums text-foreground">
           {e.cette.refus} refus sur {e.cette.appels} appels ({t} %)
         </div>
-        <div className="text-muted-foreground">
+        <div className="mt-0.5 text-muted-foreground">
           7 derniers jours · {sens} (semaine d'avant : {tAvant} %) · {e.cette.ecartees} proposition(s) écartée(s)
         </div>
       </div>
@@ -91,15 +91,15 @@ export function FiabiliteAlfred() {
                 <span>{f.famille}</span>
                 <span className="flex items-center gap-2 tabular-nums">
                   {f.envoyees} validée(s) · {f.ecartees} écartée(s)
-                  {f.permis && <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", TONE_SOFT.ok)}>Permis</span>}
+                  {f.permis && <span className={cn("rounded-[6px] px-2 py-0.5 text-[12px]", TONE_SOFT.ok)}>Permis</span>}
                 </span>
               </li>
             ))}
           </ul>
         ) : (
-          <div className="text-faint">Aucune proposition sur 30 jours.</div>
+          <div className="text-muted-foreground">Aucune proposition sur 30 jours.</div>
         )}
-        <div className="mt-1 text-faint">
+        <div className="mt-2 text-[12px] text-muted-foreground">
           Permis : {PERMIS.envoyees} validées au moins, moins de {Math.round(PERMIS.tauxEcart * 100)} % écartées. Alfred propose alors une délégation ; rien ne s'ouvre sans ton oui.
         </div>
       </div>

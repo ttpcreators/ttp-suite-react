@@ -56,7 +56,7 @@ function FileBadge({ name }: { name: string }) {
   const ext = (name.includes(".") ? name.split(".").pop() ?? "" : "").toLowerCase().slice(0, 4);
   const tone = FILE_TONE.find(([re]) => re.test(ext))?.[1] ?? "text-muted-foreground";
   return (
-    <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-muted text-[10.5px] font-semibold uppercase ${tone}`}>
+    <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-muted text-[12px] font-medium uppercase ${tone}`}>
       {ext || <Paperclip className="h-4 w-4" />}
     </span>
   );
@@ -279,12 +279,12 @@ export function MailItem({
           {...enter}
           type="button"
           onClick={onToggle}
-          className="flex w-full items-center gap-3 rounded-2xl bg-surface px-3.5 py-3 text-left transition-colors hover:bg-rowhover"
+          className="flex w-full items-center gap-3 rounded-[14px] border border-border bg-surface px-3.5 py-3 text-left transition-colors hover:bg-rowhover"
         >
           <Initial name={m.from} email={m.fromEmail} agency={m.fromAgency} size="sm" />
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-baseline gap-2">
-              <span className="min-w-0 truncate text-[15px] font-semibold text-foreground">{name}</span>
+              <span className="min-w-0 truncate text-[15px] font-medium text-foreground">{name}</span>
               <span className="ml-auto shrink-0 text-[13px] tabular-nums text-faint">{fmtWhen(m.ts, locale)}</span>
             </span>
             <span className="block truncate text-[14px] text-muted-foreground">{snippet}</span>
@@ -293,12 +293,12 @@ export function MailItem({
       );
     }
     return (
-      <motion.article {...enter} className="flex flex-col rounded-2xl bg-surface p-3.5 sm:p-4">
+      <motion.article {...enter} className="flex flex-col rounded-[14px] border border-border bg-surface p-3.5 sm:p-4">
         <div className="flex cursor-pointer items-start gap-3" onClick={headClick(onToggle)}>
           <Initial name={m.from} email={m.fromEmail} agency={m.fromAgency} size="md" />
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-center gap-2">
-              <span data-sel className="min-w-0 cursor-text select-text truncate text-[15px] font-semibold text-foreground">{name}</span>
+              <span data-sel className="min-w-0 cursor-text select-text truncate text-[15px] font-medium text-foreground">{name}</span>
               <span className="ml-auto shrink-0 text-[13px] tabular-nums text-faint">{fmtWhen(m.ts, locale)}</span>
               {/* Actions du message (page Mails agence : répondre, transférer) ; aucune côté créateur. */}
               {actions.length > 0 && (
@@ -383,7 +383,7 @@ export function MailItem({
           <Initial name={m.from} email={m.fromEmail} agency={m.fromAgency} size="lg" />
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-center gap-2">
-              <span data-sel className="min-w-0 cursor-text select-text truncate text-[14.5px] font-semibold text-foreground">{name}</span>
+              <span data-sel className="min-w-0 cursor-text select-text truncate text-[14.5px] font-medium text-foreground">{name}</span>
               <span className="min-w-0 flex-1" />
               <span className="-my-1.5 flex shrink-0 items-center gap-0.5 text-muted-foreground">
                 {actions.map((a) => (
@@ -424,7 +424,7 @@ export function MailItem({
         {files.length > 0 && (
           <div className="mt-6">
             <div className="mb-2.5 flex items-center justify-between gap-3">
-              <span className="text-[13px] font-semibold text-foreground">
+              <span className="text-[13px] font-medium text-foreground">
                 {files.length > 1 ? t("{n} pièces jointes", { n: files.length }) : t("{n} pièce jointe", { n: files.length })}
               </span>
               {files.length > 1 && (
@@ -448,7 +448,7 @@ export function MailItem({
                 >
                   <FileBadge name={a.filename} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-semibold text-foreground">{a.filename}</span>
+                    <span className="block truncate text-[13px] font-medium text-foreground">{a.filename}</span>
                     <span className="block text-[11.5px] text-muted-foreground">{fmtSize(a.size)}</span>
                   </span>
                 </button>
@@ -488,7 +488,7 @@ export function MailItem({
       <div className="flex cursor-pointer items-start gap-3 border-b border-border px-4 py-3.5 sm:px-5" onClick={headClick(onToggle)}>
         <Initial name={m.from} email={m.fromEmail} agency={m.fromAgency} />
         <span className="min-w-0 flex-1">
-          <span data-sel className="block w-fit max-w-full cursor-text select-text truncate text-[14px] font-semibold text-foreground">{name}</span>
+          <span data-sel className="block w-fit max-w-full cursor-text select-text truncate text-[14px] font-medium text-foreground">{name}</span>
           {m.fromAgency || !m.fromEmail ? (
             <span data-sel className="block w-fit max-w-full cursor-text select-text truncate text-[12px] text-muted-foreground">{m.fromAgency ? m.from : m.fromEmail}</span>
           ) : (

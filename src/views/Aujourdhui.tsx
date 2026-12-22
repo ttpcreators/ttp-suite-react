@@ -168,7 +168,7 @@ function primaryLabel(it: TodayItem): string {
 function Meta({ it, main }: { it: TodayItem; main: string }) {
   return (
     <>
-      {/* Refonte : tout retard en bordeaux. */}
+      {/* Refonte : tout retard en rouge. */}
       {main && <span className={cn("font-medium tabular-nums", (it.lateDays ?? 0) > 0 ? "text-late" : it.metaMainTone ? TONE_TEXT[it.metaMainTone] : "text-foreground")}>{main}</span>}
       {main && it.metaSub ? " · " : null}
       {it.metaSub && <span className={cn("tabular-nums", it.metaTone ? TONE_TEXT[it.metaTone] : "text-muted-foreground")}>{it.metaSub}</span>}

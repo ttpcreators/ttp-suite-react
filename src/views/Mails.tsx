@@ -38,6 +38,7 @@ import { ForwardDialog, MailSettingsDialog, NewMailDialog, ReplyBox, useDeviceDr
 import { Tabs } from "@/components/ui/animated-tabs";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { AddButton } from "@/components/ui/form";
+import { useNavActionSlot } from "@/lib/navAction";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { CreatorBoxMails, useCreatorBoxes } from "@/components/creator-box-mails";
 import { useCreators } from "@/lib/useCreators";
@@ -378,7 +379,7 @@ function ListSkeleton({ rows = 8 }: { rows?: number }) {
   return (
     <ul aria-hidden className={mailCardListCls}>
       {Array.from({ length: rows }, (_, i) => (
-        <li key={i} className="flex gap-3 rounded-xl bg-surface px-3.5 py-3 ring-1 ring-border/70 dark:bg-white/[0.05]">
+        <li key={i} className="flex gap-3 border-b border-border px-4 py-3 last:border-b-0">
           <span className="size-9 shrink-0 animate-pulse rounded-full bg-muted" />
           <span className="flex min-w-0 flex-1 flex-col gap-2 pt-0.5">
             <span className="flex gap-2">
@@ -415,18 +416,18 @@ function BodySkeleton() {
 function ErrorBanner({ text, onRetry, onReconnect, tone = "error" }: { text: string; onRetry?: () => void; onReconnect?: () => void; tone?: "error" | "info" }) {
   return (
     <div role={tone === "error" ? "alert" : "status"} className={cn(
-      "flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border px-4 py-2.5 text-[12.5px] sm:px-5",
+      "flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border px-4 py-2.5 text-[12.5px]",
       tone === "error" ? "bg-danger/[0.06] text-foreground" : "bg-muted/50 text-muted-foreground",
     )}>
       <CircleAlert className={cn("h-3.5 w-3.5 shrink-0", tone === "error" ? "text-dangertext" : "text-muted-foreground")} />
       <span className="min-w-0 flex-1">{text}</span>
       {onReconnect && (
-        <button type="button" onClick={onReconnect} className="shrink-0 rounded-full bg-primary px-2.5 py-1 text-[12px] font-semibold text-primary-foreground hover:opacity-90">
+        <button type="button" onClick={onReconnect} className="shrink-0 rounded-[10px] bg-primary px-2.5 py-1 text-[12px] font-medium text-primary-foreground hover:opacity-90">
           Reconnecter Google
         </button>
       )}
       {onRetry && (
-        <button type="button" onClick={onRetry} className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[12px] font-semibold text-foreground hover:bg-rowhover">
+        <button type="button" onClick={onRetry} className="flex shrink-0 items-center gap-1 rounded-[10px] px-2 py-1 text-[12px] font-medium text-foreground hover:bg-rowhover">
           <RotateCw className="h-3 w-3" /> Réessayer
         </button>
       )}
@@ -436,16 +437,16 @@ function ErrorBanner({ text, onRetry, onReconnect, tone = "error" }: { text: str
 /** Carte d'erreur (fil ou liste impossible à charger). */
 function ErrorCard({ text, onRetry, onReconnect }: { text: string; onRetry: () => void; onReconnect?: () => void }) {
   return (
-    <div role="alert" className="mx-auto mt-6 flex max-w-md flex-col items-center gap-3 rounded-xl border border-border bg-muted/40 px-5 py-6 text-center">
+    <div role="alert" className="mx-auto mt-6 flex max-w-md flex-col items-center gap-3 rounded-[14px] border border-border bg-surface px-5 py-6 text-center shadow-card">
       <CircleAlert className="h-5 w-5 text-dangertext" />
       <p className="text-[13px] text-foreground">{text}</p>
       <div className="flex flex-wrap justify-center gap-2">
         {onReconnect && (
-          <button type="button" onClick={onReconnect} className="h-8 rounded-full bg-primary px-3.5 text-[12.5px] font-semibold text-primary-foreground hover:opacity-90">
+          <button type="button" onClick={onReconnect} className="h-9 rounded-[10px] bg-primary px-3.5 text-[13px] font-medium text-primary-foreground hover:opacity-90">
             Reconnecter Google
           </button>
         )}
-        <button type="button" onClick={onRetry} className="flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-[12.5px] font-semibold text-foreground hover:bg-rowhover">
+        <button type="button" onClick={onRetry} className="flex h-9 items-center gap-1.5 rounded-[10px] border border-input bg-surface px-3.5 text-[13px] font-medium text-foreground hover:bg-rowhover">
           <RotateCw className="h-3.5 w-3.5" /> Réessayer
         </button>
       </div>
@@ -507,7 +508,7 @@ function ThreadRow({ t, folder, on, cursor, draft, creator, creatorPhoto, tags, 
               {/* Ligne 1 : qui, puis depuis quand (remplacé par les actions au survol). */}
               <span className="flex min-w-0 items-center gap-2">
                 {t.unread && <span className="sr-only">Non lu</span>}
-                <span className={cn("min-w-0 truncate text-[14px] leading-5", t.unread ? "font-semibold text-foreground" : "font-medium text-foreground/80")}>
+                <span className={cn("min-w-0 truncate text-[14px] leading-5 max-md:text-[15px]", t.unread ? "font-medium text-foreground" : "font-normal text-foreground")}>
                   {folder === "sent" && <span className="font-normal text-muted-foreground">À : </span>}
                   {name}
                 </span>
@@ -517,12 +518,13 @@ function ThreadRow({ t, folder, on, cursor, draft, creator, creatorPhoto, tags, 
                   </span>
                 )}
                 <span className="flex-1" />
-                <span className={cn("shrink-0 text-[12px] leading-5 tabular-nums lg:group-focus-within:invisible lg:group-hover:invisible", t.unread ? "font-medium text-foreground" : "text-faint")}>
-                  {fmtWhen(t.ts)}
+                <span className="flex shrink-0 items-center gap-1.5 lg:group-focus-within:invisible lg:group-hover:invisible">
+                  <span className="text-[12px] leading-5 tabular-nums text-faint">{fmtWhen(t.ts)}</span>
+                  {t.unread && <span aria-hidden className="size-2 rounded-full bg-primary" />}
                 </span>
               </span>
               {/* Ligne 2 : quoi. Où en est l'échange en tête, en texte discret ; l'extrait s'affiche au toucher (lecture). */}
-              <span className="flex min-w-0 items-center gap-1.5 text-[13px] leading-5">
+              <span className="flex min-w-0 items-center gap-1.5 text-[13px] leading-5 max-md:text-[14px]">
                 {draft && <span className="shrink-0 font-medium text-foreground/80">Brouillon ·</span>}
                 {folder === "inbox" && t.direction === "out" && !draft && (
                   <span title="Tu as répondu en dernier : la balle est chez eux" className="shrink-0 text-faint">{sentBy ? `${sentBy} a répondu` : "Répondu"} ·</span>
@@ -532,7 +534,7 @@ function ThreadRow({ t, folder, on, cursor, draft, creator, creatorPhoto, tags, 
                   <span title="N'attend pas de réponse : hors « À traiter »" className="shrink-0 text-faint">{KIND_LABEL[t.kind]} ·</span>
                 )}
                 {folder === "sent" && sentBy && <span className="shrink-0 text-faint">{sentBy} ·</span>}
-                <span title={decodeEntities(t.snippet)} className={cn("min-w-0 truncate", t.unread ? "text-foreground/85" : "text-muted-foreground")}>
+                <span title={decodeEntities(t.snippet)} className={cn("min-w-0 truncate", t.unread ? "text-foreground/80" : "text-muted-foreground")}>
                   {t.subject || "(sans objet)"}
                 </span>
                 {tags?.[0] && (
@@ -545,7 +547,7 @@ function ThreadRow({ t, folder, on, cursor, draft, creator, creatorPhoto, tags, 
           </span>
         </button>
       </SwipeRow>
-      <div className="pointer-events-none absolute right-3 top-2.5 z-[2] hidden items-center gap-0.5 rounded-lg bg-surface p-0.5 opacity-0 shadow-sm ring-1 ring-border transition-opacity lg:flex lg:group-focus-within:pointer-events-auto lg:group-focus-within:opacity-100 lg:group-hover:pointer-events-auto lg:group-hover:opacity-100">
+      <div className="pointer-events-none absolute right-3 top-2.5 z-[2] hidden items-center gap-0.5 rounded-[10px] bg-surface p-0.5 opacity-0 shadow-card ring-1 ring-border transition-opacity lg:flex lg:group-focus-within:pointer-events-auto lg:group-focus-within:opacity-100 lg:group-hover:pointer-events-auto lg:group-hover:opacity-100">
         {onNotTodo && <RowAction icon={CircleSlash} label="Pas à traiter" onClick={onNotTodo} />}
         {folder === "inbox" && !t.archived && <RowAction icon={Archive} label="Archiver" shortcut="e" onClick={onArchive} />}
         <RowAction icon={Trash2} label="Supprimer" shortcut="#" onClick={onTrash} danger />
@@ -568,8 +570,8 @@ function DraftRow({ k, subject, to, email, snippet, ts, byClaude, hint, on, onOp
             <Initial name={to || email || "?"} email={email} size="md" />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="flex min-w-0 items-center gap-2">
-                <span className="min-w-0 truncate text-[14px] font-medium leading-5 text-foreground">
-                  <span className="font-normal text-muted-foreground">À : </span>{to || "(aucun destinataire)"}
+                <span className="min-w-0 truncate text-[14px] leading-5 text-foreground max-md:text-[15px]">
+                  <span className="text-muted-foreground">À : </span>{to || "(aucun destinataire)"}
                 </span>
                 <span className="flex-1" />
                 {ts > 0 && <span className="shrink-0 text-[12px] leading-5 tabular-nums text-faint lg:group-focus-within:invisible lg:group-hover:invisible">{fmtWhen(ts)}</span>}
@@ -582,12 +584,30 @@ function DraftRow({ k, subject, to, email, snippet, ts, byClaude, hint, on, onOp
           </span>
         </button>
       </SwipeRow>
-      <div className="pointer-events-none absolute right-3 top-2.5 z-[2] hidden items-center gap-0.5 rounded-lg bg-surface p-0.5 opacity-0 shadow-sm ring-1 ring-border transition-opacity lg:flex lg:group-focus-within:pointer-events-auto lg:group-focus-within:opacity-100 lg:group-hover:pointer-events-auto lg:group-hover:opacity-100">
+      <div className="pointer-events-none absolute right-3 top-2.5 z-[2] hidden items-center gap-0.5 rounded-[10px] bg-surface p-0.5 opacity-0 shadow-card ring-1 ring-border transition-opacity lg:flex lg:group-focus-within:pointer-events-auto lg:group-focus-within:opacity-100 lg:group-hover:pointer-events-auto lg:group-hover:opacity-100">
         <RowAction icon={Trash2} label="Supprimer le brouillon" onClick={onDelete} danger />
       </div>
     </li>
   );
 }
+/**
+ * Action principale de l'en-tête : « Écrire » (bouton bleu de la refonte). Sur iPhone,
+ * le « + » de la barre de titre reste celui de l'app (AddButton y monte de lui-même).
+ */
+function WriteButton({ onClick }: { onClick: () => void }) {
+  const slot = useNavActionSlot();
+  if (slot) return <AddButton label="Mail" onClick={onClick} />;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex h-10 shrink-0 items-center gap-1.5 rounded-[10px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 max-md:h-11"
+    >
+      <PenLine className="h-4 w-4" /> Écrire
+    </button>
+  );
+}
+
 /** Brouillon proposé dans le dossier : Gmail (supprimable dans Gmail) ou gardé sur cet appareil. */
 type DraftItem =
   | { kind: "gmail"; key: string; row: GmailDraftRow }
@@ -2219,7 +2239,11 @@ export function Mails() {
   }, [contacts, query, tagFilter, contactFilter]);
 
   const readerOpen = !!thread || (mode === "contacts" && !!selected);
-  const listCls = "flex min-h-0 min-w-0 flex-col bg-panel lg:border-r lg:border-border";
+  // Refonte : la liste et la lecture sont deux cartes blanches côte à côte (ordinateur) ;
+  // sur téléphone, la liste des fils est la carte, l'en-tête (recherche, filtres) reste sur le fond.
+  const cardCls = "lg:overflow-hidden lg:rounded-[14px] lg:border lg:border-border lg:bg-surface lg:shadow-card";
+  const phoneListCardCls = "max-lg:overflow-hidden max-lg:rounded-[14px] max-lg:border max-lg:border-border max-lg:bg-surface max-lg:shadow-card";
+  const listCls = cn("flex min-h-0 min-w-0 flex-col", cardCls);
   const centerNote = (icon: ReactNode, text: string) => (
     <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
       {icon}
@@ -2231,13 +2255,14 @@ export function Mails() {
   // ── Barre d'icônes (ordinateur moyen) : dossiers ─────────────────────────
   const creatorOn = (n: string) => !!creatorFilter && sameName(creatorFilter, n) && (mode === "inbox" || mode === "sent");
   const rail = (
-    <nav aria-label="Dossiers" className="hidden min-h-0 flex-col items-center gap-1 border-r border-border py-3 lg:flex">
+    <nav aria-label="Dossiers" className="hidden min-h-0 flex-col items-center gap-1 pb-1 lg:flex">
       {modes.map((m) => (
         <RailButton
           key={m.id}
           label={m.label}
           caption={m.short}
           shortcut={m.shortcut}
+          bar={false}
           active={mode === m.id}
           badge={m.id === "inbox" ? unreadShown || null : m.id === "creators" ? mailTotal || null : m.id === "drafts" ? draftsCount || null : null}
           onClick={() => goMode(m.id)}
@@ -2259,12 +2284,12 @@ export function Mails() {
                 aria-pressed={on}
                 aria-label={`Mails de ${titleCase(l.creator)}`}
                 title={`Mails de ${titleCase(l.creator)}${n ? ` (${n} non lu${n > 1 ? "s" : ""})` : ""}`}
-                className={cn("relative grid h-9 w-9 shrink-0 place-items-center rounded-xl transition-colors", on ? "bg-muted ring-1 ring-border" : "hover:bg-rowhover")}
+                className={cn("relative grid h-9 w-9 shrink-0 place-items-center rounded-[10px] transition-colors", on ? "bg-surface shadow-card ring-1 ring-border" : "hover:bg-foreground/[0.05]")}
               >
-                <span className={cn("grid size-6 place-items-center rounded-md text-[10.5px] font-semibold text-black/75", creatorTone(l.creator))}>
+                <span className={cn("grid size-6 place-items-center rounded-md text-[11px] font-medium text-black/75", creatorTone(l.creator))}>
                   {titleCase(l.creator).charAt(0)}
                 </span>
-                {n > 0 && <span aria-hidden className="absolute right-1 top-1 size-2 rounded-full bg-foreground ring-2 ring-surface" />}
+                {n > 0 && <span aria-hidden className="absolute right-1 top-1 size-2 rounded-full bg-primary ring-2 ring-background" />}
               </button>
             );
           })}
@@ -2283,7 +2308,7 @@ export function Mails() {
       <select
         value={box}
         onChange={(e) => setBox(e.target.value as "all" | MailBox)}
-        className="h-8 appearance-none rounded-full bg-field pl-3 pr-7 text-[12px] [field-sizing:content] max-lg:bg-transparent max-lg:text-muted-foreground font-medium text-foreground outline-none transition-colors hover:bg-rowhover focus-visible:ring-2 focus-visible:ring-ring/40"
+        className="h-8 appearance-none rounded-[10px] bg-field pl-3 pr-7 text-[12px] [field-sizing:content] max-lg:h-11 max-lg:bg-transparent max-lg:text-[13px] max-lg:text-muted-foreground font-medium text-foreground outline-none transition-colors hover:bg-rowhover focus-visible:ring-2 focus-visible:ring-ring/40"
       >
         {BOX_FILTERS.map((b) => (
           <option key={b.id} value={b.id}>
@@ -2297,8 +2322,8 @@ export function Mails() {
 
   // ── Même barre, en ligne (téléphone, tablette) ──────────────────────────
   const mobileNav = (
-    <div className={cn("flex items-center gap-1 pb-1 pr-2 pt-2 lg:hidden", readerOpen && "max-lg:hidden")}>
-    <div className="flex min-w-0 flex-1 items-center gap-1 px-2">
+    <div className={cn("flex items-center gap-1 pb-1 lg:hidden", readerOpen && "max-lg:hidden")}>
+    <div className="flex min-w-0 flex-1 items-center gap-1">
       <PhoneDropdown
         label="Dossier"
         value={linked.find((l) => creatorOn(l.creator)) ? `c:${linked.find((l) => creatorOn(l.creator))!.creator}` : mode}
@@ -2370,7 +2395,7 @@ export function Mails() {
   const hasUnreadShown = boxAll.some((t) => t.unread);
   const inboxCol = (
     <section className={cn(listCls, readerOpen && "max-lg:hidden")} aria-label={folder === "sent" ? "Envoyés" : "Boîte de réception"}>
-      <div className="shrink-0 px-3 pb-2.5 pt-2 sm:px-4 lg:border-b lg:border-border lg:pt-3">
+      <div className="shrink-0 pb-3 pt-2 lg:border-b lg:border-border lg:px-4 lg:pb-2.5 lg:pt-3">
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
             <SearchField size="sm" inputRef={searchRef} value={inboxQuery} onChange={setInboxQuery} placeholder="Rechercher"
@@ -2386,7 +2411,7 @@ export function Mails() {
           {busyNow && <Spin size={14} />}
           <ActionMenu
             label="Plus d'actions"
-            buttonClassName="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
+            buttonClassName="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground max-lg:h-11 max-lg:w-11"
             items={[
               ...(folder === "inbox" && hasUnreadShown && !allReadBusy ? [{ key: "allread", label: "Tout marquer comme lu", icon: MailOpen, onClick: () => void markAllRead() }] : []),
               ...(busyNow ? [] : [{ key: "refresh", label: "Actualiser", icon: RefreshCw, onClick: () => void refreshList(folder) }]),
@@ -2430,7 +2455,7 @@ export function Mails() {
         )}
         {creatorFilter && (
           <div className="mt-2 flex min-w-0 items-center gap-2 pl-1">
-            <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-surface py-0.5 pl-2 pr-0.5 text-[12px] font-semibold text-foreground">
+            <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-surface py-0.5 pl-2 pr-0.5 text-[12px] font-medium text-foreground">
               <span aria-hidden className={cn("size-2.5 shrink-0 rounded-[3px]", creatorTone(creatorFilter))} />
               <span className="truncate">{titleCase(creatorFilter)}</span>
               <button type="button" onClick={() => setCreatorFilter(null)} aria-label="Retirer le filtre créateur"
@@ -2445,7 +2470,7 @@ export function Mails() {
         )}
         {(inboxQ || (!cur && busyNow)) && <p className="mt-1.5 truncate pl-1 text-[12px] text-muted-foreground" aria-live="polite">{cur ? metaText : "Chargement…"}</p>}
       </div>
-      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto" aria-busy={busyNow}>
+      <div ref={listRef} className={cn("min-h-0 flex-1 overflow-y-auto", phoneListCardCls)} aria-busy={busyNow}>
         {errNow && cur && (
           <ErrorBanner
             text={loadErrText(errNow, "Actualisation impossible : la liste affichée peut dater.")}
@@ -2506,12 +2531,12 @@ export function Mails() {
                         </li>,
                       );
                     }
-                    return head ? [<li key={`g:${g}:${i}`} className="sticky top-0 z-[3] border-b border-border/70 bg-panel/95 px-4 pb-1.5 pt-3 text-[12px] font-medium text-muted-foreground backdrop-blur-sm">{g}</li>, ...nodes] : nodes;
+                    return head ? [<li key={`g:${g}:${i}`} className="sticky top-0 z-[3] border-b border-border bg-surface px-4 pb-1.5 pt-3 text-[12px] font-medium text-muted-foreground">{g}</li>, ...nodes] : nodes;
                   })}
             </ul>
             {inboxQ && searchLive && search && !search.off && (
               <div className="border-t border-border">
-                <div className="flex items-center gap-2 bg-muted/40 px-4 py-2 text-[11.5px] font-semibold uppercase tracking-wide text-muted-foreground sm:px-5">
+                <div className="flex items-center gap-2 bg-muted/60 px-4 py-2 text-[12px] font-medium text-muted-foreground">
                   <Search className="h-3.5 w-3.5" /> Résultats dans Gmail
                   {search.busy && <Spin size={14} />}
                 </div>
@@ -2528,7 +2553,7 @@ export function Mails() {
             {canMore && (
               <div className="flex justify-center border-t border-border px-4 py-3">
                 <button type="button" onClick={() => void loadMore()} disabled={moreBusy}
-                  className="flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-[12.5px] font-semibold text-foreground transition-colors hover:bg-rowhover disabled:opacity-60">
+                  className="flex h-9 items-center gap-1.5 rounded-[10px] border border-input bg-surface px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-60 max-md:h-11">
                   {moreBusy && <Spin size={14} />} Charger plus
                 </button>
               </div>
@@ -2542,7 +2567,7 @@ export function Mails() {
   // ── Liste : brouillons (Gmail + cet appareil) ───────────────────────────
   const draftsOld = !!drafts?.old;
   const sectionHead = (icon: ReactNode, text: string, extra?: ReactNode) => (
-    <div className="flex items-center gap-2 border-t border-border bg-muted/40 px-4 py-2 text-[11.5px] font-semibold uppercase tracking-wide text-muted-foreground first:border-t-0 sm:px-5">
+    <div className="flex items-center gap-2 border-t border-border bg-muted/60 px-4 py-2 text-[12px] font-medium text-muted-foreground first:border-t-0">
       {icon} {text} {extra}
     </div>
   );
@@ -2591,9 +2616,9 @@ export function Mails() {
   };
   const draftsCol = (
     <section className={cn(listCls, readerOpen && "max-lg:hidden")} aria-label="Brouillons">
-      <div className="shrink-0 border-b border-border px-3 pb-2.5 pt-3 sm:px-4">
+      <div className="shrink-0 pb-3 pt-2 lg:border-b lg:border-border lg:px-4 lg:pb-2.5 lg:pt-3">
         <div className="flex items-center gap-1">
-          <h2 className="min-w-0 flex-1 truncate pl-1 text-[17px] font-semibold text-foreground">Brouillons</h2>
+          <h2 className="min-w-0 flex-1 truncate text-[17px] font-medium text-foreground lg:pl-1">Brouillons</h2>
           {boxSelect}
           <ToolButton icon={RefreshCw} label="Actualiser" spin={draftsBusy} disabled={draftsBusy} onClick={() => void refreshDrafts(true)} className="h-8 w-8" />
         </div>
@@ -2606,11 +2631,11 @@ export function Mails() {
           onValueChange={(v) => setBox(v as "all" | MailBox)}
           items={BOX_FILTERS.map((b) => ({ value: b.id, label: b.label, dot: b.id === "all" ? undefined : BOX_STYLE[b.id].dot }))}
         />
-        <p className="mt-1.5 truncate pl-1 text-[11.5px] text-muted-foreground" aria-live="polite">
+        <p className="mt-1.5 truncate text-[12px] text-muted-foreground lg:pl-1" aria-live="polite">
           {drafts || draftsOld ? `${draftsCount} brouillon${draftsCount > 1 ? "s" : ""}` : draftsBusy ? "Chargement…" : ""}
         </p>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto" aria-busy={draftsBusy}>
+      <div className={cn("min-h-0 flex-1 overflow-y-auto", phoneListCardCls)} aria-busy={draftsBusy}>
         {draftsErr && (
           <ErrorBanner
             text={loadErrText(draftsErr, "Impossible de lire les brouillons Gmail.")}
@@ -2655,9 +2680,9 @@ export function Mails() {
   // ── Liste : contacts ─────────────────────────────────────────────────────
   const contactsCol = (
     <section className={cn(listCls, readerOpen && "max-lg:hidden")} aria-label="Contacts">
-      <div className="shrink-0 border-b border-border px-3 pb-3 pt-3 sm:px-4">
-        <h2 className="truncate pl-1 text-[17px] font-semibold text-foreground">Contacts</h2>
-        <p className="mt-0.5 pl-1 text-[11.5px] text-muted-foreground">
+      <div className="shrink-0 pb-3 pt-2 lg:border-b lg:border-border lg:px-4 lg:pt-3">
+        <h2 className="truncate text-[17px] font-medium text-foreground lg:pl-1">Contacts</h2>
+        <p className="mt-0.5 text-[12px] text-muted-foreground lg:pl-1">
           {contacts ? `${filtered.length} contact${filtered.length > 1 ? "s" : ""} avec e-mail` : "Chargement…"}
         </p>
         <div className="mt-2 flex flex-col gap-2">
@@ -2688,7 +2713,7 @@ export function Mails() {
           )}
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className={cn("min-h-0 flex-1 overflow-y-auto", phoneListCardCls)}>
         {!contacts ? (
           <ListSkeleton rows={6} />
         ) : filtered.length === 0 ? (
@@ -2706,18 +2731,18 @@ export function Mails() {
                     setSelected(c);
                     closeThread();
                   }}
-                  className={cn(mailRowCls(selected?.id === c.id), "items-center py-3")}
+                  className={cn(mailRowCls(selected?.id === c.id), "items-center py-3 hover:bg-rowhover", selected?.id === c.id && "bg-muted hover:bg-muted dark:bg-white/[0.06]")}
                 >
                   <Initial name={c.brand || c.label} email={c.email} />
                   <span className="min-w-0 flex-1">
                     <span className="flex min-w-0 items-center gap-1.5">
-                      <span className="truncate text-[13px] font-semibold text-foreground" title={c.label}>{c.brand || c.label}</span>
+                      <span className="truncate text-[14px] font-medium text-foreground" title={c.label}>{c.brand || c.label}</span>
                       {contacted(c) && <span className="size-1.5 shrink-0 rounded-full bg-signal" title="Déjà échangé" />}
                     </span>
                     <span className="block truncate text-[12px] text-muted-foreground">{c.person || c.email}</span>
                   </span>
                   {c.tag && c.tag.toLowerCase() !== "perso" && (
-                    <span className="shrink-0 whitespace-nowrap text-[11px] text-faint">{c.tag}</span>
+                    <span className="shrink-0 whitespace-nowrap text-[12px] text-faint">{c.tag}</span>
                   )}
                 </button>
               </li>
@@ -2751,7 +2776,7 @@ export function Mails() {
     </>
   );
   const threadReader = thread && tgt && (
-    <section className="flex min-h-0 min-w-0 flex-col" aria-label="Lecture du mail">
+    <section className={cn("flex min-h-0 min-w-0 flex-col", cardCls)} aria-label="Lecture du mail">
       {/* Téléphone : « ‹ Mails », précédent / suivant et « ⋯ » (toutes les actions du fil). */}
       <div className="ios-bar sticky top-[calc(2.75rem+env(safe-area-inset-top))] z-20 flex h-12 shrink-0 items-center gap-0.5 px-1 md:hidden">
         <button type="button" onClick={closeThread} className="flex h-11 items-center gap-0.5 pr-2 text-[17px] text-primary">
@@ -2812,12 +2837,12 @@ export function Mails() {
             <div className="min-w-0">
               {/* En-tête : l'objet en titre, puis avec qui, la boîte et le nombre de messages. */}
               <div className="flex flex-col gap-2">
-                <h1 className="text-[22px] font-semibold leading-tight text-foreground [overflow-wrap:anywhere]">{thread.subject || "(sans objet)"}</h1>
+                <h1 className="text-[22px] font-normal leading-tight tracking-mid text-foreground [overflow-wrap:anywhere]">{thread.subject || "(sans objet)"}</h1>
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
                   <Initial name={listName || thread.contact} email={thread.contact} size="sm" />
                   <span className="min-w-0 truncate font-medium text-foreground">{listName || thread.contact}</span>
                   <span aria-hidden className="text-faint">·</span>
-                  <BoxChip box={thread.box} className="text-[11px] font-medium" />
+                  <BoxChip box={thread.box} className="text-[12px] font-medium" />
                   {threadMsgs && (
                     <>
                       <span aria-hidden className="text-faint">·</span>
@@ -2842,7 +2867,7 @@ export function Mails() {
                   {/* Fil long (maquette) : les anciens messages repliés derrière un bouton en haut. */}
                   {many && (
                     <button type="button" onClick={() => setShowAllMsgs(true)}
-                      className="flex h-9 items-center gap-2 self-start rounded-lg px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+                      className="flex h-9 items-center gap-2 self-start rounded-[10px] px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground max-md:h-11">
                       <ChevronDown className="h-4 w-4" />
                       Charger {readerMsgs.length - 2 > 1 ? `les ${readerMsgs.length - 2} messages précédents` : "le message précédent"}
                     </button>
@@ -2885,13 +2910,13 @@ export function Mails() {
                             {/* Créateurs en exclusivité avec un concurrent de cette marque : à ne pas proposer. */}
                             <ExcluAlert brand={brandFromEmail(plan.to)} className="mb-2" />
                             {gmailDraftWaiting && threadGmailDraft && (
-                              <div role="status" className="mb-2 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/50 px-3.5 py-2 text-[12.5px] text-muted-foreground">
+                              <div role="status" className="mb-2 flex flex-wrap items-center gap-2 rounded-[14px] border border-border bg-surface px-3.5 py-2 text-[13px] text-muted-foreground shadow-card">
                                 <FilePen className="h-3.5 w-3.5 shrink-0" />
                                 <span className="min-w-0 flex-1">
                                   Un brouillon de réponse attend dans Gmail{threadGmailDraft.byClaude ? " (préparé par Claude)" : ""}.
                                 </span>
                                 <button type="button" onClick={() => resumeReplyDraft(threadGmailDraft, thread.subject)}
-                                  className="h-7 shrink-0 rounded-full bg-primary px-3 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90">
+                                  className="h-8 shrink-0 rounded-[10px] bg-primary px-3 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 max-md:h-11">
                                   Reprendre
                                 </button>
                               </div>
@@ -2946,7 +2971,7 @@ export function Mails() {
   // ── Lecture : échanges d'un contact ──────────────────────────────────────
   const visibleHistory = history ?? [];
   const contactReader = selected && (
-    <section className="flex min-h-0 min-w-0 flex-col" aria-label="Échanges avec ce contact">
+    <section className={cn("flex min-h-0 min-w-0 flex-col", cardCls)} aria-label="Échanges avec ce contact">
       <div className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-1 border-b border-border bg-surface px-2 max-md:top-[calc(2.75rem+env(safe-area-inset-top))] sm:px-3 lg:static">
         <ToolButton icon={ArrowLeft} label="Retour aux contacts" className="lg:hidden" onClick={() => setSelected(null)} />
         <span className="min-w-0 flex-1 truncate px-2 text-[12.5px] text-muted-foreground">Échanges avec ce contact, dans les deux boîtes</span>
@@ -2956,13 +2981,13 @@ export function Mails() {
           <div className="flex items-center gap-4 px-4 py-5 sm:px-8">
             <Initial name={selected.brand || selected.label} email={selected.email} size="lg" />
             <div className="min-w-0 flex-1">
-              <h1 className="truncate text-[18px] font-semibold tracking-tight text-foreground sm:text-[20px]">{selected.brand || selected.person || selected.email}</h1>
+              <h1 className="truncate text-[18px] font-normal text-foreground sm:text-[20px] sm:tracking-mid">{selected.brand || selected.person || selected.email}</h1>
               <p className="truncate text-[12.5px] text-muted-foreground">{[selected.brand ? selected.person : null, selected.email].filter(Boolean).join(" · ")}</p>
             </div>
             <button
               type="button"
               onClick={() => setComposerOpen(true)}
-              className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+              className="flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90 max-md:h-11 max-md:px-3"
             >
               <PenLine className="h-3.5 w-3.5" /> <span className="max-sm:hidden">Nouveau mail</span>
             </button>
@@ -3005,14 +3030,14 @@ export function Mails() {
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="flex min-w-0 items-baseline gap-2">
-                            <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-foreground">{m.subject || "(sans objet)"}</span>
-                            <span className="shrink-0 text-[11px] tabular-nums text-faint">{fmtDate(m.date)}</span>
+                            <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-foreground">{m.subject || "(sans objet)"}</span>
+                            <span className="shrink-0 text-[12px] tabular-nums text-faint">{fmtDate(m.date)}</span>
                           </span>
                           <span className="mt-1 flex min-w-0 items-center gap-2">
-                            <span className="shrink-0 text-[11px] text-muted-foreground">{m.direction === "in" ? "Reçu" : "Envoyé"}</span>
-                            <BoxChip box={b} className="text-[10px]" />
+                            <span className="shrink-0 text-[12px] text-muted-foreground">{m.direction === "in" ? "Reçu" : "Envoyé"}</span>
+                            <BoxChip box={b} className="text-[12px]" />
                             {m.source === "mediakit" && (
-                              <span className="shrink-0 rounded bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground">Media kit</span>
+                              <span className="shrink-0 rounded bg-muted px-1.5 py-px text-[12px] font-medium text-muted-foreground">Media kit</span>
                             )}
                             <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">{decodeEntities(m.snippet)}</span>
                           </span>
@@ -3031,7 +3056,7 @@ export function Mails() {
 
   // ── Lecture vide (ordinateur) ────────────────────────────────────────────
   const emptyReader = (
-    <section className="hidden min-h-0 min-w-0 flex-col items-center justify-center gap-3 px-6 text-center lg:flex">
+    <section className={cn("hidden min-h-0 min-w-0 flex-col items-center justify-center gap-3 px-6 text-center lg:flex", cardCls)}>
       <span className="grid h-12 w-12 place-items-center rounded-full bg-muted"><Mail className="h-5 w-5 text-muted-foreground" /></span>
       <p className="text-[14px] font-medium text-foreground">{mode === "contacts" ? "Aucun contact ouvert" : mode === "drafts" ? "Aucun brouillon ouvert" : "Aucun mail ouvert"}</p>
       <p className="max-w-[320px] text-[13px] text-muted-foreground">
@@ -3046,13 +3071,13 @@ export function Mails() {
 
   // ── Par créateur : ses échanges (talent@, son alias), statuts et remarques ──
   const creatorsCol = (
-    <section className="min-h-0 min-w-0 overflow-y-auto" aria-label="Par créateur">
+    <section className={cn("min-h-0 min-w-0 overflow-y-auto", cardCls, "lg:overflow-y-auto")} aria-label="Par créateur">
       <div className="px-4 pt-4 sm:px-6 sm:pt-5">
         <div className="flex items-center gap-1">
           {creatorView && <ToolButton icon={ArrowLeft} label="Tous les créateurs" className="-ml-2" onClick={() => setCreatorView(null)} />}
-          <h2 className="min-w-0 flex-1 truncate text-[20px] font-semibold tracking-tight text-foreground sm:text-[22px]">Par créateur</h2>
+          <h2 className="min-w-0 flex-1 truncate text-[20px] font-normal tracking-mid text-foreground sm:text-[22px]">Par créateur</h2>
         </div>
-        <p className="mt-0.5 text-[12.5px] text-muted-foreground">
+        <p className="mt-0.5 text-[13px] text-muted-foreground">
           Ses échanges (talent@, son alias), rangés par statut, avec les remarques qu'il voit dans son espace.
         </p>
         {creatorView && creatorChoices.length > 1 && (
@@ -3097,11 +3122,11 @@ export function Mails() {
                   key={n}
                   type="button"
                   onClick={() => openCreator(n)}
-                  className="flex items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-left transition-colors hover:bg-rowhover"
+                  className="flex min-h-[64px] items-center gap-3 rounded-[14px] border border-border bg-surface px-4 py-3 text-left shadow-card transition-colors hover:bg-rowhover lg:shadow-none"
                 >
                   <CreatorAvatar name={n} photoUrl={photoOf(n)} className="h-10 w-10 shrink-0 rounded-full text-[12px]" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13.5px] font-semibold text-foreground">{titleCase(n)}</span>
+                    <span className="block truncate text-[14px] font-medium text-foreground">{titleCase(n)}</span>
                     <span className={cn("block truncate text-[12px]", l ? "text-muted-foreground" : "text-faint")}>
                       {l
                         ? l.addresses.length > 1 ? `${l.addresses[0]} +${l.addresses.length - 1}` : l.addresses[0] ?? "Libellé Gmail"
@@ -3109,7 +3134,7 @@ export function Mails() {
                     </span>
                   </span>
                   {mailCount(n) > 0 && (
-                    <span className="shrink-0 rounded-full bg-foreground px-2 py-0.5 text-[11px] font-semibold tabular-nums text-background">
+                    <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[12px] font-medium tabular-nums text-primary-foreground">
                       {mailCount(n)} à traiter
                     </span>
                   )}
@@ -3127,7 +3152,7 @@ export function Mails() {
     <>
       {!boxesOn && mode !== "creators" && (
         <PageHeaderRow>
-          <AddButton label="Mail" onClick={openNewMail} />
+          <WriteButton onClick={openNewMail} />
         </PageHeaderRow>
       )}
       <div
@@ -3135,18 +3160,19 @@ export function Mails() {
         data-mail-open={thread ? "" : undefined}
         style={fillH ? { height: fillH } : undefined}
         className={cn(
-          "flex min-w-0 flex-col overflow-clip rounded-[22px] lg:grid lg:bg-surface lg:min-h-[560px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden",
-          // Téléphone : une discussion ouverte occupe tout l'écran, sans cadre (façon app Mail).
-          thread && "max-lg:rounded-none max-lg:border-0 max-lg:bg-transparent",
+          // Refonte : plus de grand cadre ; la barre des dossiers sur le fond, puis la liste et la lecture en cartes blanches.
+          "flex min-w-0 flex-col lg:grid lg:min-h-[560px] lg:grid-rows-[minmax(0,1fr)] lg:gap-4",
           mode === "creators" || boxesOn
-            ? "lg:grid-cols-[72px_minmax(0,1fr)]"
-            : "lg:grid-cols-[72px_minmax(320px,360px)_minmax(0,1fr)] 2xl:grid-cols-[72px_minmax(340px,400px)_minmax(0,1fr)]",
+            ? "lg:grid-cols-[64px_minmax(0,1fr)]"
+            : "lg:grid-cols-[64px_minmax(320px,380px)_minmax(0,1fr)] 2xl:grid-cols-[64px_minmax(360px,400px)_minmax(0,1fr)]",
         )}
       >
         {rail}
         {mobileNav}
         {boxesOn ? (
-          <CreatorBoxMails boxes={creatorBoxes} />
+          <div className={cn("min-h-0 min-w-0 lg:grid lg:grid-rows-[minmax(0,1fr)]", cardCls)}>
+            <CreatorBoxMails boxes={creatorBoxes} />
+          </div>
         ) : mode === "creators" ? (
           creatorsCol
         ) : (
@@ -3177,7 +3203,7 @@ export function Mails() {
               </>
             )}
             <button type="button" onClick={() => void undoLast()}
-              className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[12px] font-semibold text-foreground transition-colors hover:bg-rowhover">
+              className="flex shrink-0 items-center gap-1 rounded-[10px] px-2 py-1 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover">
               <Undo2 className="h-3.5 w-3.5" /> Annuler
             </button>
           </div>
@@ -3191,7 +3217,7 @@ export function Mails() {
           <div role="dialog" data-mails-help aria-label="Raccourcis clavier" className="fixed bottom-6 right-6 z-[1200] w-[300px] rounded-2xl border border-border bg-surface p-4 shadow-xl">
             <div className="mb-2 flex items-center gap-2">
               <Keyboard className="h-4 w-4 text-muted-foreground" />
-              <span className="flex-1 text-[13px] font-semibold text-foreground">Raccourcis clavier</span>
+              <span className="flex-1 text-[13px] font-medium text-foreground">Raccourcis clavier</span>
               <button type="button" onClick={() => setHelpOpen(false)} aria-label="Fermer"
                 className="grid h-7 w-7 place-items-center rounded-full text-faint hover:bg-rowhover hover:text-foreground">
                 <X className="h-3.5 w-3.5" />

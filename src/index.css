@@ -38,8 +38,8 @@
 
 /* ── Communs aux trois thèmes ─────────────────────────────────────────────── */
 :root {
-  /* Accent : bordeaux TTP (refonte du 21 déc. 2026, menu à gauche) : boutons, retards. */
-  --accent: #49060e;
+  /* Accent : bleu (refonte, choix de Marc du 22 déc. 2026 : plus de bordeaux sur les boutons). */
+  --accent: #2563eb;
   --on-accent: #ffffff;
   --primary: var(--accent);
   --primary-foreground: var(--on-accent);
@@ -111,7 +111,7 @@
   --shadow-float: 0 10px 40px rgba(16, 24, 40, 0.1);
   --segment: #ffffff; /* onglet choisi d'un contrôle segmenté */
   --nav: #ffffff; /* menu de gauche : blanc, trait à droite */
-  --badge: #49060e; /* pastille de notification : bordeaux */
+  --badge: #2563eb; /* pastille de notification : bleu */
   --brand: #49060e; /* bordeaux du logo TTP (fond derrière le monogramme) */
 
   /* Séries de graphiques (palette Apple) et couleurs des réseaux. */
@@ -139,8 +139,8 @@
   --st-info: #0b6f7a;
   --st-wait-bg: var(--field); /* à relancer, en attente */
   --st-wait: #9a5b00;
-  --st-late-bg: var(--field); /* retard (argent, échéance) : bordeaux */
-  --st-late: #49060e;
+  --st-late-bg: var(--field); /* retard (argent, échéance) : rouge */
+  --st-late: #d92d20;
   --st-closed-bg: var(--field); /* clôturé, écarté */
   --st-closed: #55555a;
 
@@ -810,7 +810,7 @@ html:not([data-theme="verre"]):not([data-theme="noir"]):not(.dark)
 /* ═══════════════════════════════════════════════════════════════════════════
    STUDIO : thème par défaut. Depuis la refonte du 21 déc. 2026 (« menu à gauche », toile
    Design validée par Marc), il prend les jetons du Clair (haut du fichier) : fond #F4F5F7,
-   cartes blanches bordées, accent bordeaux, menu blanc collé à gauche. Les anciennes règles
+   cartes blanches bordées, accent bleu, menu blanc collé à gauche. Les anciennes règles
    Studio (panneau blanc arrondi, capsules, chiffres fins, rouge fluo) sont retirées.
    ═══════════════════════════════════════════════════════════════════════════ */
 

@@ -67,7 +67,7 @@ const esc = (q: string) => q.replace(/[%_\\]/g, "\\$&");
 const dayLabel = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 const hour = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 /** Pastille de filtre : discrète, pleine quand elle est choisie. */
-const pill = (on: boolean) => cn("shrink-0 rounded-full px-3 py-1 text-[12px] font-medium transition-colors", on ? "bg-foreground text-background" : "bg-field text-foreground/70 hover:text-foreground");
+const pill = (on: boolean) => cn("inline-flex h-8 shrink-0 items-center rounded-[10px] px-3 text-[12px] font-medium transition-colors max-md:h-11 max-md:text-[13px]", on ? "bg-foreground text-background" : "bg-field text-foreground/70 hover:text-foreground");
 const display = (t: Thread) => t.name?.trim() || (t.username ? `@${t.username}` : "Compte Instagram");
 
 /** « à l'instant », « il y a 12 min », « il y a 3 h », puis en jours. */
@@ -95,7 +95,7 @@ function inboxWhy(s: SyncState | null): string {
 function Avatar({ t, size = 40 }: { t: Pick<Thread, "picture" | "name" | "username">; size?: number }) {
   const [ok, setOk] = useState(true);
   return (
-    <div className="relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-panel text-[11px] font-semibold text-foreground" style={{ width: size, height: size }}>
+    <div className="relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-panel text-[12px] font-medium text-foreground" style={{ width: size, height: size }}>
       {initials(t.name || t.username || "?")}
       {t.picture && ok && <img src={t.picture} alt="" loading="lazy" onError={() => setOk(false)} className="absolute inset-0 h-full w-full object-cover" />}
     </div>
@@ -112,7 +112,7 @@ function Rich({ text, q }: { text: string; q: string }) {
     const i = m.index ?? 0;
     if (i > last) parts.push(text.slice(last, i));
     parts.push(
-      m[1] ? <span key={i} className="rounded bg-primary/15 px-0.5 font-semibold text-primary">{m[0]}</span> : <mark key={i} className="rounded bg-amber/30 px-0.5 text-inherit">{m[0]}</mark>,
+      m[1] ? <span key={i} className="rounded bg-primary/15 px-0.5 font-medium text-primary">{m[0]}</span> : <mark key={i} className="rounded bg-amber/30 px-0.5 text-inherit">{m[0]}</mark>,
     );
     last = i + m[0].length;
   }
@@ -286,7 +286,7 @@ export function Messages() {
   if (threads === null) return <AnimatedBadge status="loading" size="sm">Chargement des messages…</AnimatedBadge>;
   if (missing) {
     return (
-      <div className="rounded-2xl border border-dashed border-primary/30 bg-primary/[0.04] px-6 py-10 text-center text-sm text-muted-foreground">
+      <div className="rounded-[14px] border border-dashed border-primary/30 bg-primary/[0.04] px-6 py-10 text-center text-sm text-muted-foreground">
         Cette partie n'est pas encore activée : une mise à jour est en attente (voir Réglages › Diagnostic).
       </div>
     );
@@ -296,24 +296,24 @@ export function Messages() {
     <>
       <PageHeaderRow>
         <PhoneMenu items={[{ key: "sync", label: syncing ? "Actualisation…" : "Actualiser", icon: RefreshCw, onClick: () => { if (!syncing) void sync(); } }]} />
-        <button type="button" onClick={() => void sync()} disabled={syncing} className="ios-phone-hide flex h-9 items-center gap-1.5 rounded-full border border-border px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-50">
+        <button type="button" onClick={() => void sync()} disabled={syncing} className="ios-phone-hide flex h-10 items-center gap-1.5 rounded-[10px] border border-input bg-surface px-3.5 text-[14px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-50">
           <RefreshCw className={cn("h-3.5 w-3.5", syncing && "animate-spin")} /> Actualiser
         </button>
       </PageHeaderRow>
 
       {/* Liaison avec Instagram bloquée : la raison et « Réessayer ». Quand tout marche, une ligne discrète en tête de liste. */}
       {problem ? (
-        <div role="status" className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-2xl border border-danger/30 bg-danger/[0.07] px-4 py-3">
+        <div role="status" className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-[14px] border border-danger/30 bg-danger/[0.07] px-4 py-3">
           <span aria-hidden className="h-2.5 w-2.5 shrink-0 self-start rounded-full bg-danger [margin-top:5px]" />
           <div className="min-w-[220px] flex-1">
-            <p className="text-[13px] font-semibold text-dangertext">Instagram : lecture des DM bloquée</p>
+            <p className="text-[13px] font-medium text-dangertext">Instagram : lecture des DM bloquée</p>
             {/* Réponse brute de Meta : gardée en infobulle, pas dans le texte. */}
             <p className="text-[12.5px] leading-relaxed text-muted-foreground" title={state?.data.detail ? `Meta : ${state.data.detail}` : undefined}>
               {problem}
               {direct?.data.ok && Date.parse(direct.at) > Date.parse(state?.at ?? "") && <> Les nouveaux DM arrivent quand même en direct (dernier {since(direct.at)}).</>}
             </p>
           </div>
-          <button type="button" onClick={() => void sync()} disabled={syncing} className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[12.5px] font-medium text-foreground shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50">
+          <button type="button" onClick={() => void sync()} disabled={syncing} className="flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] border border-input bg-surface px-3.5 text-[13px] font-medium text-foreground transition-opacity hover:opacity-90 disabled:opacity-50 max-md:h-11">
             <RefreshCw className={cn("h-3.5 w-3.5", syncing && "animate-spin")} /> Réessayer
           </button>
         </div>
@@ -333,14 +333,15 @@ export function Messages() {
         />
       )}
 
-      <div className="grid min-h-[60vh] grid-cols-1 overflow-hidden rounded-[24px] bg-surface md:grid-cols-[340px_minmax(0,1fr)]">
+      {/* Refonte : la liste des conversations et la conversation ouverte, deux cartes blanches côte à côte. */}
+      <div className="grid min-h-[60vh] grid-cols-1 gap-4 md:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
         {/* Liste */}
-        <div className={cn("flex min-h-0 min-w-0 flex-col border-foreground/[0.06] md:border-r", current && "hidden md:flex")}>
-          <div className="space-y-2 border-b border-border/60 px-4 pb-3 pt-4">
+        <div className={cn("flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[14px] border border-border bg-surface shadow-card", current && "hidden md:flex")}>
+          <div className="space-y-2 border-b border-border px-4 pb-3 pt-4">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Chercher un nom, un @, un mot, un email" className="h-9 w-full rounded-full bg-field pl-8 pr-8 text-[13px] outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-foreground/15" />
-              {q && <button type="button" onClick={() => setQ("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-faint hover:text-foreground" aria-label="Effacer"><X className="h-3.5 w-3.5" /></button>}
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Chercher un nom, un @, un mot, un email" className="h-9 w-full rounded-[10px] border border-input bg-surface pl-8 pr-8 text-[13px] outline-none placeholder:text-faint focus:border-primary max-md:h-11" />
+              {q && <button type="button" onClick={() => setQ("")} className="absolute right-1 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center text-faint hover:text-foreground" aria-label="Effacer"><X className="h-3.5 w-3.5" /></button>}
             </div>
             {/* Filtres et dossiers sur UNE rangée qui défile (plus quatre lignes de pastilles). */}
             <div className="-mx-4 flex items-center gap-1 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -389,14 +390,14 @@ export function Messages() {
             {view.length ? view.map((t) => {
               const hit = hits?.get(t.id);
               return (
-                <button key={t.id} type="button" onClick={() => setSel(t.id)} aria-current={sel === t.id || undefined} className={cn("flex w-full items-center gap-3 border-b border-border/60 px-4 py-3 text-left transition-colors hover:bg-rowhover", sel === t.id && "bg-muted hover:bg-muted")}>
+                <button key={t.id} type="button" onClick={() => setSel(t.id)} aria-current={sel === t.id || undefined} className={cn("flex min-h-[64px] w-full items-center gap-3 border-b border-border px-4 py-3 text-left transition-colors hover:bg-rowhover max-md:min-h-[72px]", sel === t.id && "bg-muted hover:bg-muted")}>
                   <Avatar t={t} size={36} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-[14px] font-medium leading-5 text-foreground">{display(t)}</span>
+                      <span className="truncate text-[14px] leading-5 text-foreground max-md:text-[15px]">{display(t)}</span>
                       <span className="shrink-0 text-[12px] leading-5 tabular-nums text-faint">{t.updated_at ? since(t.updated_at) : ""}</span>
                     </div>
-                    <p className="truncate text-[13px] leading-5 text-muted-foreground" title={[...labelsOf(t.id), t.contact_id ? "Fiche contact" : "", t.emails?.length ? "Email trouvé" : ""].filter(Boolean).join(" · ") || undefined}>
+                    <p className="truncate text-[13px] leading-5 text-foreground/75 max-md:text-[14px]" title={[...labelsOf(t.id), t.contact_id ? "Fiche contact" : "", t.emails?.length ? "Email trouvé" : ""].filter(Boolean).join(" · ") || undefined}>
                       {hit ? <Rich text={hit} q={q} /> : <>{t.last_from_me ? <span className="text-faint">Toi : </span> : ""}{t.last_text}</>}
                     </p>
                   </div>
@@ -412,7 +413,7 @@ export function Messages() {
         </div>
 
         {/* Conversation */}
-        <div className={cn("min-h-0 min-w-0", !current && "hidden md:block")}>
+        <div className={cn("min-h-0 min-w-0 overflow-hidden rounded-[14px] border border-border bg-surface shadow-card", !current && "hidden md:block")}>
           {current ? (
             <Conversation
               t={current}
@@ -495,11 +496,11 @@ function EmailsPanel({ threads, contacts, onClose, onOpen }: {
   };
   return (
     <Overlay className="fixed inset-0 z-[110] flex items-center justify-center bg-black/40 p-4" onClose={onClose} label="Emails trouvés">
-      <div className="flex max-h-[85dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xl" onClick={(e) => e.stopPropagation()}>
+      <div className="flex max-h-[85dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[14px] border border-border bg-surface shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2 border-b border-border px-5 py-3.5">
           <Mail className="h-4 w-4 text-muted-foreground" />
           <div className="min-w-0 flex-1">
-            <div className="text-[15px] font-semibold text-foreground">Emails trouvés dans les DM</div>
+            <div className="text-[15px] font-medium text-foreground">Emails trouvés dans les DM</div>
             <div className="text-[12px] text-muted-foreground">{rows.length} adresse{rows.length > 1 ? "s" : ""} donnée{rows.length > 1 ? "s" : ""} en message</div>
           </div>
           <button type="button" onClick={onClose} aria-label="Fermer" className="grid h-8 w-8 place-items-center rounded-full text-faint hover:bg-rowhover hover:text-foreground"><X className="h-4 w-4" /></button>
@@ -517,7 +518,7 @@ function EmailsPanel({ threads, contacts, onClose, onOpen }: {
             <div key={r.email} className="flex items-center gap-3 border-b border-border/60 px-5 py-2.5">
               <Avatar t={r.t} size={34} />
               <div className="min-w-0 flex-1">
-                <button type="button" onClick={() => void copy(r.email, "Adresse copiée")} title="Copier l'adresse" className="flex max-w-full items-center gap-1.5 text-left text-[13.5px] font-semibold text-primary hover:underline">
+                <button type="button" onClick={() => void copy(r.email, "Adresse copiée")} title="Copier l'adresse" className="flex max-w-full items-center gap-1.5 text-left text-[14px] font-medium text-primary hover:underline">
                   <span className="truncate">{r.email}</span><Copy className="h-3 w-3 shrink-0" />
                 </button>
                 <div className="truncate text-[12px] text-muted-foreground">
@@ -546,7 +547,7 @@ function NewLabel({ onAdd }: { onAdd: (name: string) => Promise<boolean> }) {
   const [v, setV] = useState("");
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} title="Créer un titre" aria-label="Créer un titre" className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-dashed border-border text-muted-foreground hover:text-foreground">
+      <button type="button" onClick={() => setOpen(true)} title="Créer un titre" aria-label="Créer un titre" className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border border-dashed border-input text-muted-foreground hover:text-foreground max-md:h-11 max-md:w-11">
         <Plus className="h-3 w-3" />
       </button>
     );
@@ -571,7 +572,7 @@ function NewLabel({ onAdd }: { onAdd: (name: string) => Promise<boolean> }) {
       onBlur={() => void done()}
       placeholder="Nouveau titre"
       maxLength={40}
-      className="h-6 w-32 shrink-0 rounded-full border border-primary bg-surface px-2.5 text-[11px] outline-none"
+      className="h-8 w-32 shrink-0 rounded-[10px] border border-primary bg-surface px-2.5 text-[12px] outline-none max-md:h-11"
     />
   );
 }
@@ -605,7 +606,7 @@ function LabelPicker({ labels, mine, onChange, onAdd, onRemove }: {
                 <span className="truncate">{l}</span>
               </button>
               {ask === l ? (
-                <button type="button" onClick={() => { setAsk(null); onRemove(l); }} className="mr-1 shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold text-dangertext hover:underline">Supprimer ?</button>
+                <button type="button" onClick={() => { setAsk(null); onRemove(l); }} className="mr-1 shrink-0 rounded px-1.5 py-0.5 text-[12px] font-medium text-dangertext hover:underline">Supprimer ?</button>
               ) : (
                 <button type="button" onClick={() => setAsk(l)} aria-label={`Supprimer le titre ${l}`} title="Supprimer ce titre" className="mr-1 grid h-6 w-6 shrink-0 place-items-center rounded text-faint opacity-0 hover:text-foreground group-hover/l:opacity-100 focus-visible:opacity-100 max-sm:opacity-100">
                   <X className="h-3 w-3" />
@@ -773,13 +774,13 @@ function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels,
 
   return (
     <div className="flex h-full max-h-[78vh] flex-col">
-      <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
-        <button type="button" onClick={onBack} className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-rowhover md:hidden" aria-label="Retour"><ArrowLeft className="h-4 w-4" /></button>
+      <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3.5 md:px-6">
+        <button type="button" onClick={onBack} className="grid h-11 w-11 place-items-center rounded-[10px] text-muted-foreground hover:bg-rowhover md:hidden" aria-label="Retour"><ArrowLeft className="h-4 w-4" /></button>
         <Avatar t={t} size={42} />
         {/* Nom lisible : les boutons passent à la ligne plutôt que d'écraser le nom. */}
         <div className="min-w-[180px] flex-1">
-          <div className="truncate text-[14px] font-semibold text-foreground">{display(t)}</div>
-          <div className="truncate text-[12px] text-muted-foreground">
+          <div className="truncate text-[20px] leading-tight tracking-mid text-foreground">{display(t)}</div>
+          <div className="truncate text-[13px] text-muted-foreground">
             {t.username ? `@${t.username}` : ""}
             {t.followers != null ? ` · ${fmtCompact(t.followers)} abonnés` : ""}
           </div>
@@ -816,23 +817,23 @@ function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels,
           <Mail className="h-3.5 w-3.5 text-muted-foreground" />
           <span className="text-muted-foreground">Email{t.emails.length > 1 ? "s" : ""} donné{t.emails.length > 1 ? "s" : ""} :</span>
           {t.emails.map((e) => (
-            <button key={e} type="button" onClick={() => void copy(e)} className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">{e}<Copy className="h-3 w-3" /></button>
+            <button key={e} type="button" onClick={() => void copy(e)} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">{e}<Copy className="h-3 w-3" /></button>
           ))}
           {contact && (contact.email?.toLowerCase() === t.emails[0].toLowerCase() ? <span className="text-signaltext">· sur la fiche ✓</span> : contact.email ? <span className="text-faint">· la fiche a déjà {contact.email}</span> : null)}
         </div>
       )}
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-background/40 px-4 py-4">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 md:px-6 md:py-5">
         {msgs === null ? (
           <div className="grid place-items-center py-10"><Loader variant="dots" size={18} className="text-faint" /></div>
         ) : (
           <>
-            {msgs.length >= 20 && <p className="text-center text-[11px] text-faint">Meta ne donne que les 20 derniers messages de chaque conversation (plus anciens : dans l'app Instagram).</p>}
+            {msgs.length >= 20 && <p className="text-center text-[12px] text-faint">Meta ne donne que les 20 derniers messages de chaque conversation (plus anciens : dans l'app Instagram).</p>}
             {days.map((g) => (
               <div key={g.day} className="space-y-1.5">
-                <div className="text-center text-[10px] font-medium uppercase tracking-wide text-faint">{dayLabel(g.list[0].at)}</div>
+                <div className="text-center text-[12px] text-faint first-letter:uppercase">{dayLabel(g.list[0].at)}</div>
                 {g.list.map((m) => (
                   <div key={m.id} className={cn("flex", m.me ? "justify-end" : "justify-start")}>
-                    <div className={cn("max-w-[80%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-[13px] leading-snug", m.me ? "rounded-br-md bg-primary text-primary-foreground" : "rounded-bl-md bg-panel text-foreground")}>
+                    <div className={cn("max-w-[80%] whitespace-pre-wrap break-words rounded-[14px] px-3.5 py-2.5 text-[14px] leading-normal", m.me ? "rounded-tr-[4px] bg-foreground text-background" : "rounded-tl-[4px] bg-panel text-foreground")}>
                       {m.media?.length ? (
                         <MediaList media={m.media} signed={signed} me={m.me} />
                       ) : m.text === NO_TEXT ? (
@@ -842,7 +843,7 @@ function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels,
                         </span>
                       ) : null}
                       {m.text !== NO_TEXT && (m.me ? m.text : <Rich text={m.text} q={q} />)}
-                      <div className={cn("mt-0.5 text-right text-[10px]", m.me ? "text-primary-foreground/70" : "text-faint")}>{hour(m.at)}</div>
+                      <div className={cn("mt-0.5 text-right text-[12px]", m.me ? "text-background/70" : "text-faint")}>{hour(m.at)}</div>
                     </div>
                   </div>
                 ))}
@@ -855,7 +856,7 @@ function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels,
       {/* Répondre depuis l'app (dans les 24 h qui suivent son dernier message, règle de Meta). */}
       {msgs !== null && (
         replyOpen ? (
-          <div className="flex items-end gap-2 border-t border-border bg-surface px-3 py-2.5">
+          <div className="flex items-end gap-2 border-t border-border bg-surface px-4 py-3 md:px-6 md:py-4">
             <textarea
               value={draft}
               onChange={(e) => setDraft(couper(e.target.value, 1000))}
@@ -865,14 +866,14 @@ function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels,
               rows={1}
               aria-label="Répondre en DM"
               placeholder={`Répondre à ${display(t)}…`}
-              className="max-h-40 min-h-10 min-w-0 flex-1 resize-none rounded-[20px] border border-border bg-surface px-4 py-2 text-[14px] leading-snug text-foreground outline-none [field-sizing:content] placeholder:text-faint focus:border-primary max-md:text-[16px]"
+              className="max-h-40 min-h-11 min-w-0 flex-1 resize-none rounded-[12px] border border-input bg-surface px-3.5 py-2.5 text-[15px] leading-snug text-foreground outline-none [field-sizing:content] placeholder:text-faint focus:border-primary max-md:text-[16px]"
             />
-            <button type="button" onClick={() => void send()} disabled={!draft.trim() || sending} aria-label="Envoyer le DM" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-35">
+            <button type="button" onClick={() => void send()} disabled={!draft.trim() || sending} aria-label="Envoyer le DM" className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-35">
               {sending ? <Spin size={14} /> : <Send className="h-4 w-4" />}
             </button>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border bg-muted/50 px-4 py-2.5 text-[12px] text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border bg-muted/60 px-4 py-3 text-[13px] text-muted-foreground md:px-6">
             <span className="min-w-0 flex-1">
               {lastIn ? "Plus de 24 h depuis son dernier message : Instagram n'autorise la réponse que depuis son app." : "Instagram n'autorise à écrire depuis l'app qu'après un message de la personne."}
             </span>
@@ -885,7 +886,7 @@ function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels,
 }
 /** Photos, vidéos, vocaux et partages d'un message. */
 function MediaList({ media, signed, me }: { media: Media[]; signed: Map<string, string>; me: boolean }) {
-  const link = cn("underline underline-offset-2", me ? "text-primary-foreground" : "text-primary");
+  const link = cn("underline underline-offset-2", me ? "text-background" : "text-primary");
   return (
     <div className="flex flex-col gap-1.5">
       {media.map((x, i) => {
@@ -910,4 +911,4 @@ function MediaList({ media, signed, me }: { media: Media[]; signed: Map<string, 
   );
 }
 
-const BTN = "inline-flex h-8 items-center gap-1 rounded-lg border border-border px-2.5 text-[11px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-50";
+const BTN = "inline-flex h-9 items-center gap-1.5 rounded-[9px] border border-input bg-surface px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-50 max-md:h-11";

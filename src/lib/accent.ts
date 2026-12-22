@@ -11,7 +11,7 @@
 const KEY = "ttp:accent";
 
 export type AccentPreset = { name: string; value: string };
-/** value === "" ⇒ accent par défaut du thème (aucun override) : bordeaux en clair,
+/** value === "" ⇒ accent par défaut du thème (aucun override) : bleu en clair,
  *  blanc monochrome en sombre « Minuit ». « Bleu TTP » force le bleu partout. */
 export const ACCENT_PRESETS: AccentPreset[] = [
   { name: "Par défaut", value: "" },

@@ -3,9 +3,12 @@
  * aujourd'hui, ce qui attend une validation, ce qu'il a écarté et pourquoi, puis ses règles
  * (un interrupteur par passage automatique), « Demander à Alfred » et ses réglages.
  * Logique pure : src/lib/pageAlfred.ts et supabase/functions/_shared/alfredRegles.ts.
+ *
+ * Refonte (lot 6, 22 déc. 2026, toile Design « Agents ») : cartes blanches à titre 17 px, sans
+ * icône ; en tête, l'état d'Alfred (carré noir « A ») et le bouton vers ses envois à valider.
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowRight, Ban, Check, CheckCheck, Hourglass, Lock, Power, type LucideIcon } from "@/components/icons";
+import { ArrowRight, Check, Lock } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { toast } from "@/components/ui/toast";
 import { HelpTip } from "@/components/ui/help-tip";
@@ -38,17 +41,16 @@ const MAX = 8;
 
 type Journee = { etat: "chargement" } | { etat: "ok"; faits: Fait[]; brouillons: number; propositions: number; ecartees: Ecartee[] } | { etat: "erreur" };
 
-function Carte({ icon: Icon, titre, n, aide, sous, children, className }: { icon: LucideIcon; titre: string; n?: number; aide?: ReactNode; sous?: string; children: ReactNode; className?: string }) {
+function Carte({ titre, n, aide, sous, children, className }: { titre: string; n?: number; aide?: ReactNode; sous?: string; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("flex min-w-0 flex-col gap-2 rounded-2xl border border-border bg-card p-4 shadow-sm", className)}>
+    <section aria-label={titre} className={cn("flex min-w-0 flex-col gap-3 rounded-[14px] border border-border bg-surface p-4 shadow-card md:p-5", className)}>
       <div>
-        <div className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
-          <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <span className="truncate">{titre}</span>
+        <div className="flex items-center gap-2">
+          <h2 className="truncate text-[17px] font-medium leading-tight text-foreground">{titre}</h2>
           {aide && <HelpTip title={titre}>{aide}</HelpTip>}
-          {n !== undefined && <span className="ml-auto text-[12px] font-medium tabular-nums text-muted-foreground">{n}</span>}
+          {n !== undefined && <span className="ml-auto text-[13px] tabular-nums text-muted-foreground">{n}</span>}
         </div>
-        {sous && <p className="mt-0.5 pl-6 text-[12px] text-muted-foreground">{sous}</p>}
+        {sous && <p className="mt-1 text-[13px] text-muted-foreground">{sous}</p>}
       </div>
       {children}
     </section>
@@ -59,24 +61,24 @@ type Ligne = { cle: string; gauche?: string; titre: string; meta: string; droite
 
 function Lignes({ lignes, vide = "Aucun", max = MAX }: { lignes: Ligne[]; vide?: string; max?: number }) {
   const [tout, setTout] = useState(false);
-  if (!lignes.length) return <p className="text-[12px] text-muted-foreground">{vide}</p>;
+  if (!lignes.length) return <p className="text-[13px] text-muted-foreground">{vide}</p>;
   const vues = tout ? lignes : lignes.slice(0, max);
   return (
     <>
       <ul className="flex flex-col divide-y divide-border">
         {vues.map((l) => (
-          <li key={l.cle} className="flex gap-3 py-2 text-[12px]">
-            {l.gauche !== undefined && <span className="w-10 shrink-0 pt-px tabular-nums text-faint">{l.gauche}</span>}
+          <li key={l.cle} className="flex gap-3 py-2.5">
+            {l.gauche !== undefined && <span className="w-12 shrink-0 pt-px text-[13px] tabular-nums text-muted-foreground">{l.gauche}</span>}
             <div className="min-w-0 flex-1">
-              <div className="truncate font-medium text-foreground" title={l.titre}>{l.titre}</div>
-              {l.meta && <div className="line-clamp-2 break-words text-muted-foreground" title={l.meta}>{l.meta}</div>}
+              <div className="truncate text-[14px] font-medium text-foreground" title={l.titre}>{l.titre}</div>
+              {l.meta && <div className="mt-0.5 line-clamp-2 break-words text-[13px] text-muted-foreground" title={l.meta}>{l.meta}</div>}
             </div>
-            {l.droite && <span className="shrink-0 pt-px tabular-nums text-muted-foreground">{l.droite}</span>}
+            {l.droite && <span className="shrink-0 pt-px text-[13px] tabular-nums text-muted-foreground">{l.droite}</span>}
           </li>
         ))}
       </ul>
       {lignes.length > max && (
-        <button type="button" onClick={() => setTout((x) => !x)} className="self-start text-[12px] font-medium text-muted-foreground hover:text-foreground">
+        <button type="button" onClick={() => setTout((x) => !x)} className="-my-2 flex min-h-11 items-center self-start text-[13px] text-muted-foreground hover:text-foreground md:min-h-8">
           {tout ? "Réduire" : `Tout voir (${lignes.length})`}
         </button>
       )}
@@ -176,7 +178,6 @@ function ReglesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow; onSaved: ()
 
   return (
     <Carte
-      icon={Power}
       titre="Ses règles"
       aide="Un passage coupé ne se lance plus tout seul : Alfred le reçoit à son prochain pouls, dans la minute. Tu peux toujours le lui demander sur Telegram. Les heures se règlent dans « Réglages d'Alfred »."
     >
@@ -186,8 +187,8 @@ function ReglesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow; onSaved: ()
           return (
             <li key={r.cle} className="flex items-center gap-3 py-1">
               <div className="min-w-0 flex-1">
-                <div className={cn("truncate text-[12px] font-medium", allume ? "text-foreground" : "text-muted-foreground line-through")}>{r.titre}</div>
-                <div className="truncate text-[11px] text-muted-foreground">{allume ? r.quand(heures) : "Coupé"}</div>
+                <div className={cn("truncate text-[14px] font-medium", allume ? "text-foreground" : "text-muted-foreground line-through")}>{r.titre}</div>
+                <div className="truncate text-[13px] text-muted-foreground">{allume ? r.quand(heures) : "Coupé"}</div>
               </div>
               <button
                 type="button"
@@ -196,7 +197,7 @@ function ReglesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow; onSaved: ()
                 aria-label={r.titre}
                 onClick={() => void basculer(r.cle)}
                 disabled={enCours !== null}
-                className="grid h-10 w-14 shrink-0 place-items-center disabled:opacity-50"
+                className="grid h-11 w-14 shrink-0 place-items-center disabled:opacity-50"
               >
                 <span aria-hidden className={cn("relative h-[26px] w-[44px] rounded-full transition-colors", allume ? "bg-primary" : "bg-foreground/15")}>
                   <span className={cn("absolute top-[2px] h-[22px] w-[22px] rounded-full bg-white shadow-sm transition-[left]", allume ? "left-[20px]" : "left-[2px]")} />
@@ -206,8 +207,8 @@ function ReglesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow; onSaved: ()
           );
         })}
       </ul>
-      <p className="flex items-start gap-1.5 text-[11px] text-faint">
-        <Lock className="mt-[1px] h-3 w-3 shrink-0" /> Toujours actifs : rien ne part sans ton « oui », les réponses à tes messages et l'urgent.
+      <p className="flex items-start gap-1.5 text-[12px] text-muted-foreground">
+        <Lock aria-hidden className="mt-[1px] h-3.5 w-3.5 shrink-0" /> Toujours actifs : rien ne part sans ton « oui », les réponses à tes messages et l'urgent.
       </p>
     </Carte>
   );
@@ -251,26 +252,25 @@ export function OngletAlfred({
   const statutJournee = journee.etat === "chargement" ? "Chargement…" : journee.etat === "erreur" ? "Journal illisible pour l'instant, réessaie plus tard." : null;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {/* Ce qui demande Marc d'abord : la ligne d'état dit tout de suite s'il y a un « oui » à donner. */}
       <AlfredStatut alfred={alfred}>
         {attente.length === 0 ? (
-          <span className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
-            <Check className="h-3.5 w-3.5" /> Rien n'attend ton « oui »{reportees > 0 ? ` · ${pluriel(reportees, "remise", "remises")} à plus tard` : ""}
+          <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+            <Check aria-hidden className="h-4 w-4 text-ok" /> Rien n'attend ton « oui »{reportees > 0 ? ` · ${pluriel(reportees, "remise", "remises")} à plus tard` : ""}
           </span>
         ) : (
           <button
             type="button"
             onClick={onVoirFile}
-            className="flex h-8 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-[12px] font-semibold text-background transition-opacity hover:opacity-85"
+            className="flex h-11 items-center gap-1.5 rounded-[10px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 md:h-10"
           >
-            {pluriel(attente.length, "envoi attend ton « oui »", "envois attendent ton « oui »")} <ArrowRight className="h-3.5 w-3.5" />
+            {pluriel(attente.length, "envoi attend ton « oui »", "envois attendent ton « oui »")} <ArrowRight aria-hidden className="h-4 w-4" />
           </button>
         )}
       </AlfredStatut>
       {attente.length > 0 && (
         <Carte
-          icon={Hourglass}
           titre="À valider"
           n={attente.length}
           aide="Ses propositions qui attendent un « oui » : la même file que l'onglet À valider et que le groupe Telegram. Ce que tu valides d'un côté disparaît de l'autre."
@@ -282,34 +282,32 @@ export function OngletAlfred({
           <button
             type="button"
             onClick={onVoirFile}
-            className="flex h-[30px] items-center self-start rounded-full border border-border px-3.5 text-[12px] font-semibold text-foreground transition-colors hover:bg-rowhover"
+            className="flex h-11 items-center self-start rounded-[10px] border border-input bg-surface px-4 text-[14px] text-foreground transition-colors hover:bg-rowhover md:h-10"
           >
-            Ouvrir la file
+            Lire et valider
           </button>
         </Carte>
       )}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Carte
-          icon={CheckCheck}
           titre="Sa journée"
           sous={sousJournee}
           aide="Ce qu'Alfred a changé seul dans l'app depuis minuit : tâches, collabs, rendez-vous, contacts, envois que tu avais validés. Lu dans le journal du connecteur, pas dans ce qu'il raconte."
         >
           {statutJournee ? (
-            <p className="text-[12px] text-muted-foreground">{statutJournee}</p>
+            <p className="text-[13px] text-muted-foreground">{statutJournee}</p>
           ) : (
             <Lignes vide="Alfred n'a encore rien changé aujourd'hui." lignes={faits.map((f, i) => ({ cle: `${f.at}-${i}`, gauche: fmtTime(f.at), titre: f.libelle, meta: f.detail }))} />
           )}
         </Carte>
         <Carte
-          icon={Ban}
           titre="Écarté cette semaine"
           n={journee.etat === "ok" ? ecartees.length : undefined}
           sous={sousEcarte}
           aide="Ses propositions retirées depuis 7 jours, regroupées par destinataire. Celles qu'Alfred a retirées lui même gardent sa raison ; les autres ont été écartées par Marc ou Gianni, dans l'app ou sur Telegram."
         >
           {statutJournee ? (
-            <p className="text-[12px] text-muted-foreground">{statutJournee}</p>
+            <p className="text-[13px] text-muted-foreground">{statutJournee}</p>
           ) : (
             <Lignes
               max={6}
@@ -319,10 +317,10 @@ export function OngletAlfred({
           )}
         </Carte>
       </div>
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <ReglesAlfredCarte alfred={alfred} onSaved={onSaved} />
-        <div className="flex flex-col gap-3">
-          <DemanderAlfred />
+        <div className="flex flex-col gap-4">
+          <DemanderAlfred champId="demander-alfred-texte" />
           <ReglagesAlfredCarte alfred={alfred} onSaved={onSaved} />
         </div>
       </div>
