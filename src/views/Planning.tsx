@@ -86,6 +86,35 @@ function localDay(iso: string): { date: string; time: string } | null {
   return { date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, time: `${p(d.getHours())}:${p(d.getMinutes())}` };
 }
 
+/** « Lundi 22 décembre » (date du jour, en toutes lettres). */
+function dateDuJour(): string {
+  const s = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** « 2 rendez-vous, 1 échéance et 1 post Instagram aujourd'hui » à partir des puces du jour. */
+function resumeDuJour(evs: Ev[]): string {
+  let rdv = 0;
+  let ech = 0;
+  let posts = 0;
+  let anniv = 0;
+  for (const e of evs) {
+    if (!e.kind || e.kind === "event") rdv++;
+    else if (e.kind === "post") posts++;
+    else if (e.kind === "anniv") anniv++;
+    else ech++;
+  }
+  const parts = [
+    rdv && `${rdv} rendez-vous`,
+    ech && `${ech} échéance${ech > 1 ? "s" : ""}`,
+    posts && `${posts} post${posts > 1 ? "s" : ""} Instagram`,
+    anniv && `${anniv} anniversaire${anniv > 1 ? "s" : ""}`,
+  ].filter((p): p is string => !!p);
+  if (!parts.length) return "rien de prévu aujourd’hui";
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} et ${parts[parts.length - 1]}` : parts[0];
+  return `${list} aujourd’hui`;
+}
+
 function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
   const phone = useIsPhone();
   const [rows, setRows] = useState<Ev[] | null>(() => getCache<Ev[]>("events"));
@@ -247,10 +276,13 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
     if (!filterName) return all;
     return all.filter((e) => (e.who ?? "").split(",").some((w) => sameName(w, filterName)));
   }, [rows, overlays, echeances, filterName]);
+  // Phrase du jour sous le titre : la date et ce qui est prévu aujourd'hui (filtre créatrice compris).
+  const today = todayISO();
+  const todayLine = useMemo(() => resumeDuJour(allEvents.filter((e) => e.date === today)), [allEvents, today]);
 
   if (error && !rows)
     return (
-      <div className="rounded-[22px] bg-surface p-6 text-sm text-muted-foreground">
+      <div className="rounded-[14px] border border-border bg-surface p-6 text-[14px] text-muted-foreground shadow-card">
         Impossible de charger le planning.
       </div>
     );
@@ -323,9 +355,13 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
 
   return (
     <div className="space-y-4">
+      <p className="text-[14px] leading-snug text-muted-foreground md:text-[15px]">
+        <span className="text-foreground">{dateDuJour()}</span> · {todayLine}
+      </p>
       {proches.length > 0 && (
-        <div role="note" className="rounded-2xl bg-wait-soft px-4 py-3 text-[13px] text-wait">
-          <div className="font-semibold">Sponsos trop rapprochés</div>
+        <div role="note" className="relative overflow-hidden rounded-[14px] border border-border bg-surface py-3 pl-5 pr-4 text-[13px] leading-relaxed text-muted-foreground shadow-card">
+          <span aria-hidden className="absolute inset-y-3 left-2 w-[3px] rounded-full bg-wait" />
+          <div className="mb-0.5 text-[14px] font-medium text-wait">Sponsos trop rapprochés</div>
           {proches.map((p) => (
             <div key={p.creator + p.days.join()}>
               {titleCase(p.creator)} : {p.brands.join(" et ")} ({p.days.map((d) => fmtDay(d)).join(" puis ")}). Espace-les d'au moins 2 jours pour que les deux marques aient leur visibilité.
@@ -356,7 +392,7 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
               <select
                 value={filterName}
                 onChange={(e) => setOnlyCreator(e.target.value)}
-                className={`h-7 appearance-none rounded-lg border bg-surface pl-2.5 pr-7 text-[12px] font-medium outline-none transition-colors hover:bg-rowhover focus:border-primary ${filterName ? "border-primary text-foreground" : "border-border text-foreground"}`}
+                className={`${phone ? "h-11 text-[14px]" : "h-9 text-[13px]"} appearance-none rounded-[10px] border bg-surface pl-3 pr-8 text-foreground outline-none transition-colors hover:bg-rowhover focus-visible:border-primary ${filterName ? "border-primary" : "border-input"}`}
               >
                 <option value="">Toutes les créatrices</option>
                 {creatorNames.map((n) => (
@@ -365,7 +401,7 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
                   </option>
                 ))}
               </select>
-              <ChevronDown aria-hidden className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-faint" />
+              <ChevronDown aria-hidden className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-muted-foreground" />
             </label>
           )
         }
