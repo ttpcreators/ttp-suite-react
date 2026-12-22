@@ -69,7 +69,7 @@ const COLORS = {
 
 function parseCompact(s: string | null): number {
   if (!s) return 0;
-  const t = s.trim().replace(/\s/g, "").replace(",", ".").toUpperCase();
+  const t = String(s).trim().replace(/\s/g, "").replace(",", ".").toUpperCase();
   const m = /^([0-9.]+)([KM]?)/.exec(t);
   if (!m) return 0;
   let n = parseFloat(m[1]) || 0;

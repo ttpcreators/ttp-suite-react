@@ -45,7 +45,7 @@ export function PhoneDropdown({ items, value, onChange, label, className, dark =
           aria-label={cur ? `${label} : ${cur.label}` : label}
           className={cn(
             "flex h-9 min-w-0 max-w-full items-center gap-1.5 rounded-full px-3.5 text-[14px] font-medium transition-colors",
-            dark ? "bg-foreground text-background" : "bg-surface text-foreground",
+            dark ? "bg-primary text-primary-foreground" : "bg-surface text-foreground",
             className,
           )}
         >

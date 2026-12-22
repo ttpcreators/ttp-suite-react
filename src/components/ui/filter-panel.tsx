@@ -55,7 +55,7 @@ export function FilterPanel({
           onClick={() => setSheet(true)}
           className={cn(
             "inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-[15px] font-medium",
-            activeCount > 0 ? "border-foreground bg-foreground text-background" : "border-border bg-surface text-foreground",
+            activeCount > 0 ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface text-foreground",
           )}
         >
           <SlidersHorizontal className="h-4 w-4" /> {title}
@@ -107,7 +107,7 @@ export function FilterPanel({
             type="button"
             className={cn(
               "inline-flex h-9 shrink-0 items-center gap-2 rounded-full border px-3.5 text-[13px] font-medium transition-colors",
-              activeCount > 0 ? "border-foreground bg-foreground text-background" : "border-border bg-surface text-foreground hover:bg-rowhover",
+              activeCount > 0 ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface text-foreground hover:bg-rowhover",
             )}
           >
             <SlidersHorizontal className="h-4 w-4" /> {title}

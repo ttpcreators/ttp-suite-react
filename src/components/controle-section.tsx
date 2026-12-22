@@ -138,15 +138,15 @@ export function ControleSection({ exclureCollabs }: { exclureCollabs: ReadonlySe
                   <div className="line-clamp-2 text-[13px] leading-snug text-muted-foreground" title={p.detail}>{p.detail}</div>
                 </div>
                 <div className="ml-auto flex shrink-0 items-center gap-1.5">
-                  <button type="button" onClick={() => void ignore(p)} disabled={busy === p.id} className="h-8 rounded-full px-2.5 text-[12.5px] font-medium text-muted-foreground transition-colors hover:bg-field hover:text-foreground disabled:opacity-60">
+                  <button type="button" onClick={() => void ignore(p)} disabled={busy === p.id} className="relative before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] h-8 rounded-full px-2.5 text-[12.5px] font-medium text-muted-foreground transition-colors hover:bg-field hover:text-foreground disabled:opacity-60">
                     Ignorer
                   </button>
                   {p.externe && (
-                    <a href={p.externe.url} target="_blank" rel="noopener noreferrer" className="inline-flex h-8 items-center rounded-full px-2.5 text-[12.5px] font-medium text-muted-foreground transition-colors hover:bg-field hover:text-foreground">
+                    <a href={p.externe.url} target="_blank" rel="noopener noreferrer" className="relative before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] inline-flex h-8 items-center rounded-full px-2.5 text-[12.5px] font-medium text-muted-foreground transition-colors hover:bg-field hover:text-foreground">
                       {p.externe.texte}
                     </a>
                   )}
-                  <button type="button" onClick={() => openItem(p)} className="h-8 rounded-full bg-field px-3 text-[13px] font-semibold text-foreground transition-colors hover:bg-rowhover">
+                  <button type="button" onClick={() => openItem(p)} className="relative before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] h-8 rounded-full bg-field px-3 text-[13px] font-semibold text-foreground transition-colors hover:bg-rowhover">
                     Ouvrir
                   </button>
                   {p.correction && (

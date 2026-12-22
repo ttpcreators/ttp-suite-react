@@ -195,7 +195,7 @@ export function InstaPromenade() {
             ["marque", "Qui bosse avec une marque"],
             ["liste", "Une liste de @"],
           ] as [Mode, string][]).map(([m, l]) => (
-            <button key={m} type="button" onClick={() => setMode(m)} className={cn("rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors", mode === m ? "bg-foreground text-background" : "bg-panel text-muted-foreground hover:text-foreground")}>
+            <button key={m} type="button" onClick={() => setMode(m)} className={cn("rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors", mode === m ? "bg-primary text-primary-foreground" : "bg-panel text-muted-foreground hover:text-foreground")}>
               {l}
             </button>
           ))}

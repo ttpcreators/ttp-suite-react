@@ -60,11 +60,11 @@ export function PhonePills({ value, onChange, options, after, className, label }
               onClick={() => onChange(o.value)}
               className={cn(
                 "flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[15px] font-medium transition-colors",
-                on ? "bg-foreground text-background" : "bg-surface text-foreground",
+                on ? "bg-primary text-primary-foreground" : "bg-surface text-foreground",
               )}
             >
               {o.label}
-              {o.count != null && <span className={cn("tabular-nums", on ? "text-background/70" : "text-muted-foreground")}>{o.count}</span>}
+              {o.count != null && <span className={cn("tabular-nums", on ? "text-primary-foreground/75" : "text-muted-foreground")}>{o.count}</span>}
             </button>
           );
         })}

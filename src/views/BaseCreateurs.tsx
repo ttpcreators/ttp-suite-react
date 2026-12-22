@@ -229,7 +229,7 @@ export function BaseCreateurs() {
             key={t}
             type="button"
             onClick={() => setTab(t)}
-            className={cn("h-9 rounded-full px-4 text-[13px] font-semibold transition-colors", tab === t ? "bg-foreground text-background" : "bg-surface text-muted-foreground hover:text-foreground")}
+            className={cn("h-9 rounded-full px-4 text-[13px] font-semibold transition-colors", tab === t ? "bg-primary text-primary-foreground" : "bg-surface text-muted-foreground hover:text-foreground")}
           >
             {t === "base" ? `La base${rows ? ` · ${fmtCompact(creators.filter((c) => !c.excluded).length)}` : ""}` : `Listes pour les marques${lists.length ? ` · ${lists.length}` : ""}`}
           </button>
@@ -341,7 +341,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       type="button"
       onClick={onClick}
       aria-pressed={on}
-      className={cn("rounded-full border px-3 py-1 text-[12px] font-medium transition-colors", on ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground hover:text-foreground")}
+      className={cn("rounded-full border px-3 py-1 text-[12px] font-medium transition-colors max-sm:py-2", on ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:text-foreground")}
     >
       {children}
     </button>

@@ -290,7 +290,7 @@ export function EditorialProfileCard({ name }: { name: string }) {
                     {PLATFORMS_PRIO.map((pl) => {
                       const on = cur.plateformes.includes(pl);
                       return (
-                        <button key={pl} type="button" onClick={() => togglePlat(pl)} className={cn("flex items-center gap-1.5 rounded-full px-3 py-2 text-[12px] font-semibold transition-colors", on ? "bg-foreground text-background" : "border border-border text-muted-foreground hover:bg-rowhover")}>
+                        <button key={pl} type="button" onClick={() => togglePlat(pl)} className={cn("flex items-center gap-1.5 rounded-full px-3 py-2 text-[12px] font-semibold transition-colors", on ? "bg-primary text-primary-foreground" : "border border-border text-muted-foreground hover:bg-rowhover")}>
                           <PlatformIcon platform={pl} className="h-3.5 w-3.5" /> {platPrioLabel[pl]}
                         </button>
                       );
@@ -580,7 +580,7 @@ export function MonthlyTracking({ name }: { name: string }) {
                 {/* Dérive éditoriale */}
                 <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-start">
                   <button type="button" onClick={() => editMonth(m.month, { derive: !m.derive })} className={cn("flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-[12px] font-semibold transition-colors", m.derive ? "bg-foreground/[0.06] text-amber" : "border border-border text-muted-foreground hover:bg-rowhover")}>
-                    <span className={cn("grid h-4 w-4 place-items-center rounded", m.derive ? "bg-foreground text-background" : "border border-border")}>{m.derive && "!"}</span>
+                    <span className={cn("grid h-4 w-4 place-items-center rounded", m.derive ? "bg-primary text-primary-foreground" : "border border-border")}>{m.derive && "!"}</span>
                     Dérive éditoriale
                   </button>
                   {m.derive && (

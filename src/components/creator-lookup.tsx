@@ -95,7 +95,7 @@ function CreatorCollabs({ u, onLeave }: { u: string; onLeave?: () => void }) {
               return (
                 <button key={b.brand} type="button" onClick={() => setBrand(on ? null : b.brand)} aria-pressed={on}
                   title={`${b.posts} post${b.posts > 1 ? "s" : ""}, dont ${b.paid} payé${b.paid > 1 ? "s" : ""} · dernier le ${fmtDate(b.last)}${b.er != null ? ` · engagement moyen ${fmtPct(b.er)}` : ""}`}
-                  className={cn("flex h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium transition-colors", on ? "bg-foreground text-background" : "bg-field text-foreground hover:bg-rowhover")}>
+                  className={cn("flex h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium transition-colors", on ? "bg-primary text-primary-foreground" : "bg-field text-foreground hover:bg-rowhover")}>
                   @{b.brand}
                   <span className={cn("tabular-nums", on ? "opacity-70" : "text-faint")}>{b.posts}</span>
                   {b.paid > 0 && <span className={cn("rounded-full px-1.5 text-[10.5px] font-semibold", on ? "bg-background/20" : "bg-surface text-muted-foreground")}>payé</span>}

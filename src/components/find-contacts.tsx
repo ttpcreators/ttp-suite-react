@@ -200,7 +200,7 @@ export function FindContactsDialog({ initialCompany = "", knownEmails, knownPeop
     if (v && !extra.includes(v)) setExtra((cur) => [...cur, v]);
     setExtraDraft("");
   };
-  const chip = (on: boolean) => cn("flex h-8 items-center gap-1 rounded-full px-3 text-[12.5px] font-medium transition-colors", on ? "bg-foreground text-background" : "bg-field text-muted-foreground hover:text-foreground");
+  const chip = (on: boolean) => cn("flex h-8 items-center gap-1 rounded-full px-3 text-[12.5px] font-medium transition-colors", on ? "bg-primary text-primary-foreground" : "bg-field text-muted-foreground hover:text-foreground");
 
   return (
     <Overlay className="fixed inset-0 z-[110] flex items-center justify-center bg-black/40 p-4" onClose={onClose} label="Trouver des contacts">
