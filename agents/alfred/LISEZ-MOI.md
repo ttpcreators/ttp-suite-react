@@ -22,7 +22,7 @@ Alfred est l'assistant de Marc, avec **son propre bot Telegram**. Il tourne sur 
 | Reversements | Marque payée, créateur pas encore payé : rappel, tâche et message au créateur |
 | Contrats | Contrats pas signés relancés à J+3, signalés à J+7 ; collab avancée quand c'est signé |
 | Relances automatiques | Sur « active les relances automatiques » : relances de factures (J+1, J+8) et de marques (J+4, J+10) envoyées seules, avec compte rendu ; jamais la mise en demeure |
-| Fiche avant rendez vous | Une heure avant chaque rendez vous du jour : qui, historique, en cours, objectif, points à obtenir |
+| Fiche avant rendez vous | Une heure avant chaque rendez vous du jour : les échanges relus, où on en est, l'objectif, 3 à 5 questions à poser, le point de vigilance. La veille au soir : ses questions à Marc |
 | Rapport du lundi | Argent, deals, créateurs, ce qu'Alfred a fait, priorités ; envoyé à Marc et noté au journal pour Gianni |
 | Recrutement du mercredi | Mercredi 11 h : 25 approches par semaine avec la séquence de recrutement ; les meilleurs profils du scouting et leur premier DM, sans reprendre ceux que Gianni a déjà approchés |
 | Media kits | Le 1er du mois, dans la revue des tarifs : Alfred met à jour lui même les chiffres des media kits relevés par l'app (`maj_chiffres_mediakit`, écart raisonnable) ; au delà, il demande le « oui » de Marc |
