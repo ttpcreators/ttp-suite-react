@@ -140,7 +140,7 @@ export function Sidebar({
             <TtpSearch className="h-4 w-4" strokeWidth={1.75} />
           </button>
         )}
-        <nav className="mt-3 flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <nav className="mt-3 [--icon-stroke:2.1px] flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {GROUPS.map((g, gi) => (
             <div key={g.id} className="flex w-full flex-col items-center gap-1">
               {gi > 0 && <div className="my-1 h-px w-6 bg-foreground/10" />}
