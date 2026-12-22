@@ -39,7 +39,7 @@ export function Tip({ children, side = "right" }: { children: ReactNode; side?: 
 /** Touche de raccourci clavier (dans une bulle ou l'aide des raccourcis). */
 export function Kbd({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <kbd className={cn("rounded bg-background/20 px-1 font-mono text-[10px] font-semibold leading-[15px]", className)}>{children}</kbd>
+    <kbd className={cn("rounded bg-background/20 px-1 font-mono text-[10px] font-medium leading-[15px]", className)}>{children}</kbd>
   );
 }
 
@@ -62,27 +62,26 @@ export function RailButton({ label, active, bar = true, badge, count, caption, s
         "group/tip relative grid shrink-0 place-items-center rounded-xl transition-colors",
         caption ? "h-[50px] w-14" : "w-10",
         !caption && (count != null ? "h-12" : "h-10"),
-        active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-rowhover hover:text-foreground",
-        active && !bar && "ring-1 ring-border",
+        active ? "bg-surface text-foreground shadow-card ring-1 ring-border" : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground",
       )}
     >
       {active && bar && <span aria-hidden className={cn("absolute bottom-2 top-2 w-[3px] rounded-r-full bg-foreground", caption ? "-left-2" : "-left-3")} />}
       {caption ? (
         <span className="relative flex flex-col items-center gap-1">
           {children}
-          <span className="max-w-[52px] truncate text-[10.5px] font-medium leading-none">{caption}</span>
+          <span className="max-w-[52px] truncate text-[11px] font-medium leading-none">{caption}</span>
         </span>
       ) : count != null ? (
         <span className="flex flex-col items-center gap-1">
           {children}
-          <span className="text-[10px] font-semibold leading-none tabular-nums">{count}</span>
+          <span className="text-[10px] font-medium leading-none tabular-nums">{count}</span>
         </span>
       ) : (
         children
       )}
       {badge ? (
         <span className={cn(
-          "absolute min-w-[18px] rounded-full bg-foreground px-1 text-center text-[10px] font-semibold leading-[18px] tabular-nums text-background ring-2 ring-surface",
+          "absolute min-w-[18px] rounded-full bg-primary px-1 text-center text-[11px] font-medium leading-[18px] tabular-nums text-primary-foreground ring-2 ring-surface",
           caption ? "right-0.5 top-0.5" : "-right-1.5 -top-1.5",
         )}>
           {badge > 99 ? "99+" : badge}
@@ -148,7 +147,7 @@ export function SearchField({ value, onChange, placeholder, size = "md", inputRe
         placeholder={placeholder}
         aria-label={label ?? placeholder}
         className={cn(
-          "w-full rounded-md border border-border bg-surface pl-9 pr-3 text-[13px] text-foreground outline-none placeholder:text-faint focus:border-primary [&::-webkit-search-cancel-button]:hidden",
+          "w-full rounded-[10px] border border-input bg-surface pl-9 pr-3 text-[13px] text-foreground outline-none placeholder:text-faint focus:border-primary [&::-webkit-search-cancel-button]:hidden",
           size === "sm" ? "h-8" : "h-9",
         )}
       />
@@ -156,12 +155,12 @@ export function SearchField({ value, onChange, placeholder, size = "md", inputRe
   );
 }
 
-/** Liste des fils : lignes simples séparées d'un filet (plus de cartes). */
+/** Liste des fils : lignes simples séparées d'un filet, dans une carte blanche (refonte). */
 export const mailCardListCls = "flex flex-col";
 /** Ligne d'un fil : ouverte = fond gris léger (sans trait de couleur) ; au clavier = fond de survol. */
 export const mailCardCls = (on: boolean, cursor = false) =>
   cn(
-    "group relative border-b border-border/60 transition-colors",
+    "group relative border-b border-border transition-colors last:border-b-0",
     on ? "bg-muted dark:bg-white/[0.06]" : cursor ? "bg-rowhover" : "hover:bg-rowhover",
   );
 /** Intérieur cliquable d'une ligne. */
@@ -172,7 +171,7 @@ export const mailRowCls = (on: boolean) =>
   cn("flex w-full gap-3 px-4 text-left transition-colors sm:px-5", on ? "bg-surface dark:bg-white/[0.07]" : "hover:bg-surface/60 dark:hover:bg-white/[0.04]");
 
 /** Bouton « pilule » de la barre en ligne (téléphone, tablette). */
-export const pillCls = "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-semibold transition-colors";
+export const pillCls = "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium transition-colors";
 
 /**
  * Filtre « Non lus » à côté de la recherche (agence et créateur). Un fil ouvert pendant
@@ -186,8 +185,8 @@ export function UnreadToggle({ on, count, onToggle, label = "Non lus" }: { on: b
       aria-pressed={on}
       title={on ? "Voir tous les mails" : "Voir seulement les non lus"}
       className={cn(
-        "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-semibold transition-colors",
-        on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface text-muted-foreground hover:text-foreground",
+        "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[10px] border px-2.5 text-[12px] font-medium transition-colors",
+        on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-surface text-muted-foreground hover:text-foreground",
       )}
     >
       <span aria-hidden className={cn("size-1.5 rounded-full", on ? "bg-primary-foreground" : "bg-primary")} />
