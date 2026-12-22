@@ -24,7 +24,7 @@ export function KitRatesDialog({ title, merge, missing, confirmLabel, busy, onCo
   const row = "flex items-baseline justify-between gap-3 py-2 text-[14px]";
   return (
     <Overlay className="fixed inset-0 z-[120] flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onClose={onClose} label={title}>
-      <div onClick={(e) => e.stopPropagation()} className="flex max-h-[88dvh] w-full flex-col gap-4 overflow-y-auto rounded-t-[22px] bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:max-w-[460px] sm:rounded-[22px]">
+      <div onClick={(e) => e.stopPropagation()} className="flex max-h-[88dvh] w-full flex-col gap-4 overflow-y-auto rounded-t-[24px] bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:max-w-[460px] sm:rounded-[24px]">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="text-[16px] font-semibold text-foreground">{title}</div>
@@ -34,7 +34,7 @@ export function KitRatesDialog({ title, merge, missing, confirmLabel, busy, onCo
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="divide-y divide-border rounded-[14px] bg-panel px-3.5">
+        <div className="divide-y divide-border rounded-[20px] bg-panel px-3.5">
           {merge.replaced.map((r) => (
             <div key={`r-${r.label}`} className={row}>
               <span className="min-w-0 text-foreground">{r.label}</span>

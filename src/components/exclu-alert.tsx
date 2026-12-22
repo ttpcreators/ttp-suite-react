@@ -65,7 +65,7 @@ export function CollabExcluPanel({ creator, brand }: { creator: string | null | 
   const conflicts = conflictsFor(list, creator, brand, today);
   if (!mine.length && !conflicts.length) return null;
   return (
-    <div className="flex flex-col gap-2.5 rounded-[22px] bg-surface p-4 sm:p-5">
+    <div className="flex flex-col gap-2.5 rounded-[24px] bg-surface p-4 sm:p-5">
       <div className="text-[14px] font-semibold text-foreground">Exclusivité</div>
       {conflicts.map((e) => {
         const p = pourquoiBloque(e, brand);
@@ -88,7 +88,7 @@ export function CollabExcluPanel({ creator, brand }: { creator: string | null | 
             {e.competitors.length ? ` · ${e.competitors.join(", ")}` : ""}
           </span>
           {e.points.length > 0 && (
-            <ul className="flex flex-col gap-1 rounded-[14px] bg-panel px-3.5 py-2.5">
+            <ul className="flex flex-col gap-1 rounded-[20px] bg-panel px-3.5 py-2.5">
               {e.points.map((p, i) => <li key={i} className="leading-snug">{p}</li>)}
             </ul>
           )}

@@ -69,7 +69,7 @@ export function MissionCard({ m, dateText, whenText, late, briefRead = false, in
   const action = m.done ? null : missionAction(m, briefRead, invoiceDue);
   const what = m.deliverables || m.title;
   return (
-    <div className="flex min-w-0 flex-col gap-4 rounded-[20px] bg-surface p-4 shadow-sm">
+    <div className="flex min-w-0 flex-col gap-4 rounded-[24px] bg-surface p-4 shadow-sm">
       <button type="button" onClick={onOpen} className="flex min-w-0 items-start gap-3 text-left">
         <IconTile tone="info"><span className="text-[17px] font-bold">{brandInitial(m.brand)}</span></IconTile>
         <span className="min-w-0 flex-1">
@@ -118,7 +118,7 @@ export function BriefBlocks({ resume, dateText }: { resume: BriefResume; dateTex
   return (
     <div className="grid grid-cols-2 gap-2">
       {blocks.map((b) => (
-        <section key={b.key} className="min-w-0 rounded-[14px] bg-field p-3">
+        <section key={b.key} className="min-w-0 rounded-[20px] bg-field p-3">
           <h3 className="text-[13px] font-semibold text-muted-foreground">{b.title}</h3>
           {b.items.length ? (
             <ul className="mt-1 flex flex-col gap-1">

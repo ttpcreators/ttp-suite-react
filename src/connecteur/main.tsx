@@ -142,7 +142,7 @@ function App() {
 
   return (
     <main className="grid min-h-dvh place-items-center bg-background px-4 py-10 text-foreground">
-      <div className="w-full max-w-[440px] rounded-[20px] bg-surface p-6 shadow-sm sm:p-8">
+      <div className="w-full max-w-[440px] rounded-[24px] bg-surface p-6 shadow-sm sm:p-8">
         <div className="mb-6 flex items-center gap-3">
           <img src="/logo.png?v=3" alt="" className="h-10 w-10 rounded-xl" />
           <div>
@@ -162,9 +162,9 @@ function App() {
             <h1 className="text-[22px] font-semibold tracking-tight">Connecte-toi à TTP Suite</h1>
             <p className="text-[13px] text-muted-foreground">Avec ton compte de l'agence, pour autoriser la connexion de {dest?.texte ?? "cette application"}.</p>
             <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email"
-              className="h-11 rounded-[10px] border border-input bg-surface px-3 text-[16px] outline-none focus:border-foreground" />
+              className="h-11 rounded-[14px] border border-input bg-surface px-3 text-[16px] outline-none focus:border-foreground" />
             <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Mot de passe"
-              className="h-11 rounded-[10px] border border-input bg-surface px-3 text-[16px] outline-none focus:border-foreground" />
+              className="h-11 rounded-[14px] border border-input bg-surface px-3 text-[16px] outline-none focus:border-foreground" />
             {err && <p className="text-[13px] text-dangertext">{err}</p>}
             <button type="submit" className="mt-1 h-11 rounded-full bg-primary text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90">Se connecter</button>
           </form>

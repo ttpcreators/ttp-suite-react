@@ -330,7 +330,7 @@ export function Checklist() {
               return (
                 <div
                   key={ck.id}
-                  className="group flex flex-col gap-3 rounded-[22px] bg-surface p-5 transition-colors hover:bg-rowhover"
+                  className="group flex flex-col gap-3 rounded-[24px] bg-surface p-5 transition-colors hover:bg-rowhover"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <button
@@ -360,7 +360,7 @@ export function Checklist() {
             })}
           </div>
         ) : view === "list" ? (
-          <div className="overflow-hidden rounded-[22px] bg-surface">
+          <div className="overflow-hidden rounded-[24px] bg-surface">
             {shown.map((ck) => {
               const dc = doneCountOf(ck);
               const pct = TOTAL_STEPS ? Math.round((dc / TOTAL_STEPS) * 100) : 0;
@@ -383,7 +383,7 @@ export function Checklist() {
             })}
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-[22px] bg-surface">
+          <div className="overflow-x-auto rounded-[24px] bg-surface">
             <table className="w-full min-w-[480px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-border text-[12px] font-medium text-muted-foreground">
@@ -433,7 +433,7 @@ export function Checklist() {
               Terminées ({finished.length})
             </button>
             {doneOpen === "1" && (
-              <div className="mt-2 overflow-hidden rounded-[22px] bg-surface">
+              <div className="mt-2 overflow-hidden rounded-[24px] bg-surface">
                 {finished.map((ck) => (
                   <div key={ck.id} className="flex items-center gap-3 border-b border-border px-4 py-2.5 last:border-b-0 hover:bg-rowhover">
                     <Check className="h-4 w-4 shrink-0 text-[var(--st-ok)]" />
@@ -466,7 +466,7 @@ export function Checklist() {
       </button>
 
       {/* Barre d'avancement globale */}
-      <div className="mb-5 rounded-[22px] bg-surface p-5">
+      <div className="mb-5 rounded-[24px] bg-surface p-5">
         <div className="mb-3 flex items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
             {editingId === selected.id ? (
@@ -526,7 +526,7 @@ export function Checklist() {
           return (
             <div
               key={phase.title}
-              className="rounded-[22px] bg-surface p-5"
+              className="rounded-[24px] bg-surface p-5"
             >
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div className="text-sm font-semibold text-foreground">

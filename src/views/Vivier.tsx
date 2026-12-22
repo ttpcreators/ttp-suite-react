@@ -214,7 +214,7 @@ function PillMenu({ label, value, options, onChange, active, ariaLabel }: { labe
           {options.map((o) => {
             const on = o.value === value;
             return (
-              <button key={o.value} type="button" onClick={() => { onChange(o.value); setOpen(false); }} className={cn("flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover", on && "bg-field")}>
+              <button key={o.value} type="button" onClick={() => { onChange(o.value); setOpen(false); }} className={cn("flex w-full items-center gap-2.5 rounded-[14px] px-2.5 py-2 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover", on && "bg-field")}>
                 <span className="min-w-0 flex-1 truncate">{o.label}</span>
                 {o.count !== undefined && <span className="shrink-0 tabular-nums text-muted-foreground">{o.count}</span>}
                 <Check className={cn("h-4 w-4 shrink-0 text-primary", !on && "invisible")} />
@@ -600,8 +600,8 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
       </PageHeaderRow>
     ) : null;
 
-  if (missing && rows === null) return <>{header(false)}<div className="rounded-[22px] border border-dashed border-border bg-surface px-6 py-10 text-center text-sm text-muted-foreground">Le scouting des {K.many} n'est pas encore activé : une mise à jour est en attente.</div></>;
-  if (error && rows === null) return <>{header(false)}<div className="rounded-[22px] bg-surface px-4 py-6 text-sm text-muted-foreground">Impossible de charger le Scouting.</div></>;
+  if (missing && rows === null) return <>{header(false)}<div className="rounded-[24px] border border-dashed border-border bg-surface px-6 py-10 text-center text-sm text-muted-foreground">Le scouting des {K.many} n'est pas encore activé : une mise à jour est en attente.</div></>;
+  if (error && rows === null) return <>{header(false)}<div className="rounded-[24px] bg-surface px-4 py-6 text-sm text-muted-foreground">Impossible de charger le Scouting.</div></>;
   if (rows === null) return <>{header(false)}<AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge></>;
 
   const filtered = sortScouting(
@@ -720,7 +720,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
           </div>
 
           {/* Chiffres : abonnés, évolution depuis le relevé précédent, engagement public */}
-          <div className="mt-4 grid grid-cols-3 divide-x divide-border rounded-[16px] bg-panel py-3 text-center">
+          <div className="mt-4 grid grid-cols-3 divide-x divide-border rounded-[20px] bg-panel py-3 text-center">
             {([
               ["abonnés", fol != null ? fmtCompact(fol) : "—", ""],
               ["évolution", g != null && g !== 0 ? growthText(g) : "—", g != null && g > 0 ? "text-foreground" : ""],
@@ -758,7 +758,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                       type="button"
                       onClick={() => { if (state !== "current") void setStatus(r.id, s); }}
                       aria-current={state === "current" ? "step" : undefined}
-                      className="flex w-full items-center gap-3 rounded-[12px] px-1.5 py-1.5 text-left transition-colors hover:bg-rowhover"
+                      className="flex w-full items-center gap-3 rounded-[16px] px-1.5 py-1.5 text-left transition-colors hover:bg-rowhover"
                     >
                       <span
                         className={cn(
@@ -786,7 +786,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
 
           {/* Email */}
           {r.email && (
-            <div className="mt-4 flex items-center gap-3 rounded-[16px] bg-panel p-3">
+            <div className="mt-4 flex items-center gap-3 rounded-[20px] bg-panel p-3">
               <IconTile size="sm"><Mail /></IconTile>
               <div className="min-w-0 flex-1">
                 <div className="text-[11px] text-muted-foreground">Email trouvé</div>
@@ -803,14 +803,14 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
           )}
 
           {/* Bio, site, note */}
-          {t?.igBio?.trim() && <div className="mt-3 whitespace-pre-line rounded-[16px] bg-panel px-3.5 py-2.5 text-[12px] leading-relaxed text-foreground">{t.igBio.trim()}</div>}
+          {t?.igBio?.trim() && <div className="mt-3 whitespace-pre-line rounded-[20px] bg-panel px-3.5 py-2.5 text-[12px] leading-relaxed text-foreground">{t.igBio.trim()}</div>}
           {siteHref && (
             <a href={siteHref} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-2.5 rounded-full bg-panel px-3.5 py-2.5 text-[12px] font-medium text-primary transition-colors hover:bg-rowhover">
               <Globe className="h-4 w-4 shrink-0" /><span className="truncate">{site.replace(/^https?:\/\//i, "").replace(/\/$/, "")}</span>
             </a>
           )}
           {r.note && (
-            <div className="mt-3 rounded-[16px] bg-panel px-3.5 py-2.5">
+            <div className="mt-3 rounded-[20px] bg-panel px-3.5 py-2.5">
               <div className="text-[11px] text-muted-foreground">Note</div>
               <div className="mt-0.5 whitespace-pre-line text-[12px] leading-relaxed text-foreground">{r.note}</div>
             </div>
@@ -836,7 +836,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                 defaultType="area"
               />
             ) : (
-              <div className="rounded-[16px] border border-dashed border-border px-3 py-4 text-center text-[12px] text-muted-foreground">
+              <div className="rounded-[20px] border border-dashed border-border px-3 py-4 text-center text-[12px] text-muted-foreground">
                 {snaps.length === 1
                   ? `${snaps[0].value.toLocaleString("fr-FR")} abonnés · ajoute un 2ᵉ relevé pour voir la courbe.`
                   : "Aucun relevé. Note le nombre d'abonnés à chaque fois que tu regardes son compte."}
@@ -854,7 +854,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
             {snaps.length > 0 && (
               <div className="mt-2 flex flex-col gap-1">
                 {[...snaps].reverse().map((sn) => (
-                  <div key={sn.date} className="group flex items-center gap-2 rounded-[10px] bg-panel px-2.5 py-1.5 text-[12px]">
+                  <div key={sn.date} className="group flex items-center gap-2 rounded-[14px] bg-panel px-2.5 py-1.5 text-[12px]">
                     <span className="text-muted-foreground">{frShort(sn.date)}</span>
                     <span className="ml-auto font-semibold tabular-nums text-foreground">{sn.value.toLocaleString("fr-FR")}</span>
                     <button type="button" onClick={() => delSnap(r.id, sn.date)} className="text-faint opacity-60 transition-opacity hover:text-foreground hover:opacity-100 sm:opacity-0 sm:group-hover:opacity-100" title="Supprimer ce relevé" aria-label="Supprimer ce relevé"><X className="h-3.5 w-3.5" /></button>
@@ -1067,12 +1067,12 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
 
           {athletes && rows.length > 0 && <SourcingLink className="mb-3 px-1" />}
           {filtered.length === 0 ? (
-            <div className="rounded-[22px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
+            <div className="rounded-[24px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
               {rows.length === 0 ? K.empty : `Aucun ${K.one} pour ces filtres.`}
               {athletes && rows.length === 0 && <div className="mt-3"><SourcingLink /></div>}
             </div>
           ) : (
-            <div className="flex flex-col gap-0.5 rounded-[22px] bg-surface p-1.5">
+            <div className="flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5">
               {filtered.map((r) => {
                 const st = statusOf(r.id);
                 const tone = SCOUT_TONE[st];
@@ -1098,7 +1098,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                         }
                       }}
                       className={cn(
-                        "flex cursor-pointer items-center gap-3 rounded-[16px] px-2.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none @md:px-3",
+                        "flex cursor-pointer items-center gap-3 rounded-[20px] px-2.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none @md:px-3",
                         on ? "bg-primary/[0.06] ring-[1.5px] ring-primary" : "hover:bg-rowhover",
                       )}
                     >
@@ -1187,7 +1187,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
 
         {/* Colonne de droite : la fiche du profil sélectionné (grand écran) */}
         {showInspector && (
-          <aside aria-label={`Fiche du ${K.one}`} className="sticky top-4 flex max-h-[calc(100dvh-10rem)] flex-col rounded-[22px] bg-surface p-5">
+          <aside aria-label={`Fiche du ${K.one}`} className="sticky top-4 flex max-h-[calc(100dvh-10rem)] flex-col rounded-[24px] bg-surface p-5">
             {selected ? (
               renderInspector(selected, false)
             ) : (
@@ -1203,7 +1203,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
       {/* Téléphone et tablette : la même fiche, en feuille du bas */}
       {!wide && sheet && selected && (
         <Overlay className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4" onClose={() => setSheet(false)} label={`Fiche du ${K.one}`}>
-          <div role="dialog" aria-label={`Fiche du ${K.one}`} className="flex max-h-[88dvh] w-full max-w-md flex-col rounded-[22px] bg-surface p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+          <div role="dialog" aria-label={`Fiche du ${K.one}`} className="flex max-h-[88dvh] w-full max-w-md flex-col rounded-[24px] bg-surface p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
             {renderInspector(selected, true)}
           </div>
         </Overlay>
@@ -1212,14 +1212,14 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
       {/* Modale de sollicitation */}
       {mailRow && (
         <Overlay className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4" onClose={() => setMailRow(null)} label={`Écrire à ${mailRow.name}`}>
-          <div className="w-full max-w-lg rounded-[22px] bg-surface p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-lg rounded-[24px] bg-surface p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-start justify-between gap-3">
               <div className="flex items-center gap-2 text-[15px] font-semibold text-foreground"><Sparkles className="h-4 w-4 text-foreground" /> Écrire à {mailRow.name}</div>
               <button type="button" onClick={() => setMailRow(null)} aria-label="Fermer" className="shrink-0 text-faint transition-colors hover:text-foreground"><X className="h-5 w-5" /></button>
             </div>
             <div className="mb-2 text-[12px] text-muted-foreground">À : {mailRow.email}</div>
-            <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Objet" aria-label="Objet" className="mb-2 w-full rounded-[12px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary" />
-            <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={7} placeholder="Ton message…" aria-label="Message" className="w-full resize-y rounded-[12px] border border-border bg-surface px-3 py-2 text-sm leading-relaxed outline-none focus:border-primary" />
+            <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Objet" aria-label="Objet" className="mb-2 w-full rounded-[16px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary" />
+            <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={7} placeholder="Ton message…" aria-label="Message" className="w-full resize-y rounded-[16px] border border-border bg-surface px-3 py-2 text-sm leading-relaxed outline-none focus:border-primary" />
             <div className="mt-3 flex justify-end gap-2">
               <button type="button" onClick={() => setMailRow(null)} className="rounded-full bg-field px-4 py-2 text-[12px] font-semibold text-foreground transition-colors hover:bg-rowhover">Annuler</button>
               <button type="button" onClick={sendSolicit} disabled={sending} className="flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50">

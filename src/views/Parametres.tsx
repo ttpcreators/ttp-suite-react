@@ -514,7 +514,7 @@ function WidgetCard() {
 function Card({ anchor, title, hint, right, children }: { anchor?: string; title?: string; hint?: ReactNode; right?: ReactNode; children?: ReactNode }) {
   const id = anchor ?? title;
   return (
-    <section id={id ? sectionAnchor(id) : undefined} className="scroll-mt-6 rounded-[20px] bg-surface p-5">
+    <section id={id ? sectionAnchor(id) : undefined} className="scroll-mt-6 rounded-[24px] bg-surface p-5">
       {(title || hint || right) && (
         <div className={cn("flex flex-wrap items-center justify-between gap-x-4 gap-y-3", children != null && "mb-4")}>
           <div className="min-w-0">
@@ -537,7 +537,7 @@ function Card({ anchor, title, hint, right, children }: { anchor?: string; title
 function EntryIcon({ entry }: { entry: Entry }) {
   const Icon = entry.icon;
   return (
-    <span aria-hidden className="grid size-[29px] shrink-0 place-items-center rounded-[8px] bg-field text-foreground/75">
+    <span aria-hidden className="grid size-[29px] shrink-0 place-items-center rounded-[12px] bg-field text-foreground/75">
       <Icon className="size-[17px]" strokeWidth={2.1} />
     </span>
   );
@@ -576,7 +576,7 @@ function TeamNameField() {
           value={name}
           onChange={(e) => setName(couper(e.target.value, 40))}
           onKeyDown={(e) => e.key === "Enter" && void save()}
-          className="h-9 w-40 min-w-0 rounded-[10px] bg-field px-3 text-[13px] text-foreground outline-none focus:ring-2 focus:ring-primary/30"
+          className="h-9 w-40 min-w-0 rounded-[14px] bg-field px-3 text-[13px] text-foreground outline-none focus:ring-2 focus:ring-primary/30"
           placeholder="Ton prénom"
           aria-label="Ton prénom"
         />
@@ -631,7 +631,7 @@ function MiniWindow({ kind }: { kind: keyof typeof PREVIEW_COLORS }) {
 
 function ThemePreview({ theme }: { theme: ThemeChoice }) {
   return (
-    <span aria-hidden className="relative block aspect-[16/7] w-full overflow-hidden rounded-[10px]">
+    <span aria-hidden className="relative block aspect-[16/7] w-full overflow-hidden rounded-[14px]">
       {theme === "auto" ? (
         <>
           <MiniWindow kind="studio" />
@@ -661,11 +661,11 @@ function ThemeCard() {
               role="radio"
               aria-checked={sel}
               onClick={() => setTheme(t.value)}
-              className="group flex flex-col items-center gap-2 rounded-[12px] outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="group flex flex-col items-center gap-2 rounded-[16px] outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             >
               <span
                 className={cn(
-                  "block w-full rounded-[12px] p-[3px] transition-shadow",
+                  "block w-full rounded-[16px] p-[3px] transition-shadow",
                   sel ? "ring-2 ring-primary" : "ring-1 ring-border group-hover:ring-foreground/30",
                 )}
               >
@@ -744,7 +744,7 @@ function AccentCard() {
                 Plus
               </button>
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-72 rounded-[16px] p-4">
+            <PopoverContent align="end" className="w-72 rounded-[20px] p-4">
               <div className="mb-2 text-[12px] font-medium text-muted-foreground">Couleurs unies</div>
               <div className="flex flex-wrap gap-2.5">
                 {more.map((p) => (
@@ -773,7 +773,7 @@ function AccentCard() {
                       type="button"
                       onClick={() => choose(g.value)}
                       aria-pressed={active}
-                      className={cn("flex h-8 items-center gap-2 rounded-[10px] px-1.5 text-left text-[13px] transition-colors hover:bg-rowhover", active ? "font-semibold text-foreground" : "text-muted-foreground")}
+                      className={cn("flex h-8 items-center gap-2 rounded-[14px] px-1.5 text-left text-[13px] transition-colors hover:bg-rowhover", active ? "font-semibold text-foreground" : "text-muted-foreground")}
                     >
                       <span className={cn("size-5 rounded-full", active && "ring-2 ring-foreground ring-offset-1 ring-offset-popover")} style={{ background: swatchBg(g.value) }} />
                       {g.name}
@@ -835,7 +835,7 @@ function PagesCard() {
               {f.items.map((i) => {
                 const shown = !parked.includes(i.id);
                 return (
-                  <div key={i.id} className="flex h-10 min-w-0 items-center gap-2 rounded-[12px] bg-panel px-3">
+                  <div key={i.id} className="flex h-10 min-w-0 items-center gap-2 rounded-[16px] bg-panel px-3">
                     <span className={cn("min-w-0 flex-1 truncate text-[13px]", shown ? "text-foreground" : "text-muted-foreground")}>{i.label}</span>
                     <Toggle checked={shown} onChange={() => void toggle(i.id)} label={shown ? `Ranger ${i.label}` : `Remettre ${i.label} dans le menu`} />
                   </div>
@@ -877,7 +877,7 @@ function FolderTonesCard() {
     <Card title="Couleurs des classeurs" hint="La couleur du cadre et de chaque onglet des pages en classeur, pour toute l'équipe.">
       <div className="flex flex-col gap-1.5">
         {/* Cadre de tous les classeurs d'un coup (une page peut ensuite avoir le sien). */}
-        <div className="flex h-11 min-w-0 items-center gap-3 rounded-[12px] bg-panel px-3">
+        <div className="flex h-11 min-w-0 items-center gap-3 rounded-[16px] bg-panel px-3">
           <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">Cadre de tous les classeurs</span>
           <FramePicker label="Cadre de tous les classeurs" value={frames[ALL_FRAMES] ?? null} onPick={(c) => void pickFrame(ALL_FRAMES, c)} />
         </div>
@@ -890,12 +890,12 @@ function FolderTonesCard() {
           const isOpen = open === p.id;
           const changed = !!custom[p.id];
           return (
-            <div key={p.id} className="rounded-[12px] bg-panel">
+            <div key={p.id} className="rounded-[16px] bg-panel">
               <button
                 type="button"
                 onClick={() => setOpen(isOpen ? null : p.id)}
                 aria-expanded={isOpen}
-                className="flex h-10 w-full min-w-0 items-center gap-3 rounded-[12px] px-3 text-left transition-colors hover:bg-rowhover"
+                className="flex h-10 w-full min-w-0 items-center gap-3 rounded-[16px] px-3 text-left transition-colors hover:bg-rowhover"
               >
                 <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{p.label}</span>
                 {changed && <span className="shrink-0 text-[12px] text-muted-foreground">Personnalisé</span>}
@@ -961,7 +961,7 @@ function FramePicker({ label, value, shown, onPick }: { label: string; value: st
           style={{ background: cur ?? "#292929" }}
         />
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[248px] rounded-[16px] p-3">
+      <PopoverContent align="end" className="w-[248px] rounded-[20px] p-3">
         <div className="grid grid-cols-4 gap-2" role="group" aria-label={label}>
           {FRAME_PRESETS.map((f) => (
             <button
@@ -971,12 +971,12 @@ function FramePicker({ label, value, shown, onPick }: { label: string; value: st
               aria-label={f.label}
               title={f.label}
               aria-pressed={(value ?? "#292929") === f.color}
-              className={cn("h-8 rounded-[10px] ring-offset-2 ring-offset-popover transition-transform hover:scale-105", (value ?? "#292929") === f.color ? "ring-2 ring-foreground" : "ring-1 ring-border")}
+              className={cn("h-8 rounded-[14px] ring-offset-2 ring-offset-popover transition-transform hover:scale-105", (value ?? "#292929") === f.color ? "ring-2 ring-foreground" : "ring-1 ring-border")}
               style={{ background: f.color }}
             />
           ))}
         </div>
-        <label className="mt-3 flex h-9 cursor-pointer items-center gap-2.5 rounded-[10px] px-2 text-[13px] text-foreground transition-colors hover:bg-rowhover">
+        <label className="mt-3 flex h-9 cursor-pointer items-center gap-2.5 rounded-[14px] px-2 text-[13px] text-foreground transition-colors hover:bg-rowhover">
           <input
             type="color"
             value={cur ?? "#292929"}
@@ -989,7 +989,7 @@ function FramePicker({ label, value, shown, onPick }: { label: string; value: st
         <button
           type="button"
           onClick={() => choose(null)}
-          className={cn("mt-1 flex h-8 w-full items-center rounded-[10px] px-2 text-left text-[13px] transition-colors hover:bg-rowhover", value === null ? "font-semibold text-foreground" : "text-muted-foreground")}
+          className={cn("mt-1 flex h-8 w-full items-center rounded-[14px] px-2 text-left text-[13px] transition-colors hover:bg-rowhover", value === null ? "font-semibold text-foreground" : "text-muted-foreground")}
         >
           D'origine
         </button>
@@ -1016,7 +1016,7 @@ function TonePicker({ label, shown, chosen, onPick }: { label: string; shown: Fo
           style={{ background: TONE_VAR[shown] }}
         />
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-auto rounded-[16px] p-3">
+      <PopoverContent align="end" className="w-auto rounded-[20px] p-3">
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label={label}>
           {FOLDER_TONES.map((t) => (
             <button
@@ -1035,7 +1035,7 @@ function TonePicker({ label, shown, chosen, onPick }: { label: string; shown: Fo
           type="button"
           onClick={() => choose(null)}
           aria-pressed={chosen === null}
-          className={cn("mt-2 flex h-8 w-full items-center rounded-[10px] px-2 text-left text-[13px] transition-colors hover:bg-rowhover", chosen === null ? "font-semibold text-foreground" : "text-muted-foreground")}
+          className={cn("mt-2 flex h-8 w-full items-center rounded-[14px] px-2 text-left text-[13px] transition-colors hover:bg-rowhover", chosen === null ? "font-semibold text-foreground" : "text-muted-foreground")}
         >
           Automatique
         </button>
@@ -1123,7 +1123,7 @@ function ClaudePane({ fondateur }: { fondateur: boolean | null }) {
     <>
       <Card anchor="Assistants IA" title="Adresse du connecteur">
         <div className="flex items-center gap-2">
-          <code className="min-w-0 flex-1 truncate rounded-[10px] bg-field px-3 py-2 text-[12px]">{MCP_URL}</code>
+          <code className="min-w-0 flex-1 truncate rounded-[14px] bg-field px-3 py-2 text-[12px]">{MCP_URL}</code>
           <button type="button" onClick={() => void copy()} className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-[12px] font-medium hover:bg-rowhover">
             <Copy className="h-3.5 w-3.5" /> Copier
           </button>
@@ -1149,7 +1149,7 @@ function ClaudePane({ fondateur }: { fondateur: boolean | null }) {
             ) : (
               <ul className="flex flex-col gap-1.5">
                 {grants.map((g) => (
-                  <li key={g.id} className="flex flex-wrap items-center gap-3 rounded-[12px] bg-panel px-3 py-2">
+                  <li key={g.id} className="flex flex-wrap items-center gap-3 rounded-[16px] bg-panel px-3 py-2">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px] font-medium text-foreground">{g.client_name || "Assistant IA"}</span>
                       <span className="block text-[11px] text-muted-foreground">Depuis le {fmtWhen(g.created_at)}{g.last_used_at ? ` · utilisé le ${fmtWhen(g.last_used_at)}` : ""}</span>
@@ -1240,7 +1240,7 @@ function ConnexionsPane() {
       ) : (
         <ul className="flex flex-col gap-2">
           {actives.map((c) => (
-            <li key={c.id} className={cn("rounded-[12px] bg-panel px-3 py-2.5", busy === c.id && "opacity-60")}>
+            <li key={c.id} className={cn("rounded-[16px] bg-panel px-3 py-2.5", busy === c.id && "opacity-60")}>
               <div className="flex flex-wrap items-center gap-3">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px] font-medium text-foreground">{titreConnexion(c)}</span>
@@ -1294,7 +1294,7 @@ function ConnexionsPane() {
                         const nom = fondateurs.find((f) => f.id === v)?.nom;
                         void regler(c, { valideur: v }, nom ? `Seule la validation de ${nomFondateur(nom)} comptera ✓` : "Tout fondateur peut valider ✓");
                       }}
-                      className="h-8 rounded-[10px] bg-field px-2 text-[12px] text-foreground outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50">
+                      className="h-8 rounded-[14px] bg-field px-2 text-[12px] text-foreground outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50">
                       <option value="">Tout fondateur</option>
                       {fondateurs.map((f) => <option key={f.id} value={f.id}>{nomFondateur(f.nom)}</option>)}
                       {c.valideur && !fondateurs.some((f) => f.id === c.valideur) && <option value={c.valideur}>Compte qui n'est plus fondateur</option>}
@@ -1339,8 +1339,8 @@ const notifExemple = (key: string) =>
  */
 function NotifPreview({ title, body }: { title: string; body: string }) {
   return (
-    <div className="rounded-[22px] bg-field p-4">
-      <div className="mx-auto flex max-w-[400px] items-start gap-3 rounded-[18px] bg-surface p-3 shadow-[0_6px_24px_rgba(0,0,0,0.08)]">
+    <div className="rounded-[24px] bg-field p-4">
+      <div className="mx-auto flex max-w-[400px] items-start gap-3 rounded-[22px] bg-surface p-3 shadow-[0_6px_24px_rgba(0,0,0,0.08)]">
         <img src={`${import.meta.env.BASE_URL}icon-192.png?v=3`} alt="" className="h-9 w-9 shrink-0 rounded-[9px]" />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-2">
@@ -1626,7 +1626,7 @@ export function Parametres() {
                     onBlur={saveRelanceDays}
                     placeholder={String(RELANCE_DAYS)}
                     aria-label="Rythme de recontact en jours"
-                    className="h-9 w-20 rounded-[10px] bg-field px-3 text-center text-[13px] tabular-nums text-foreground outline-none focus:ring-2 focus:ring-primary/30"
+                    className="h-9 w-20 rounded-[14px] bg-field px-3 text-center text-[13px] tabular-nums text-foreground outline-none focus:ring-2 focus:ring-primary/30"
                   />
                   <span className="text-[12px] text-muted-foreground">jours</span>
                 </label>
@@ -1858,7 +1858,7 @@ export function Parametres() {
             }}
             placeholder="Chercher un réglage"
             aria-label="Chercher un réglage"
-            className="h-9 w-full rounded-[10px] bg-field pl-8 pr-8 text-[13px] text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/30 [&::-webkit-search-cancel-button]:hidden"
+            className="h-9 w-full rounded-[14px] bg-field pl-8 pr-8 text-[13px] text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/30 [&::-webkit-search-cancel-button]:hidden"
           />
           {query && (
             <button type="button" onClick={() => setQuery("")} aria-label="Effacer la recherche" className="absolute right-1.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-rowhover">

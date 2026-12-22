@@ -422,12 +422,12 @@ function ErrorBanner({ text, onRetry, onReconnect, tone = "error" }: { text: str
       <CircleAlert className={cn("h-3.5 w-3.5 shrink-0", tone === "error" ? "text-dangertext" : "text-muted-foreground")} />
       <span className="min-w-0 flex-1">{text}</span>
       {onReconnect && (
-        <button type="button" onClick={onReconnect} className="shrink-0 rounded-[10px] bg-primary px-2.5 py-1 text-[12px] font-medium text-primary-foreground hover:opacity-90">
+        <button type="button" onClick={onReconnect} className="shrink-0 rounded-[14px] bg-primary px-2.5 py-1 text-[12px] font-medium text-primary-foreground hover:opacity-90">
           Reconnecter Google
         </button>
       )}
       {onRetry && (
-        <button type="button" onClick={onRetry} className="flex shrink-0 items-center gap-1 rounded-[10px] px-2 py-1 text-[12px] font-medium text-foreground hover:bg-rowhover">
+        <button type="button" onClick={onRetry} className="flex shrink-0 items-center gap-1 rounded-[14px] px-2 py-1 text-[12px] font-medium text-foreground hover:bg-rowhover">
           <RotateCw className="h-3 w-3" /> Réessayer
         </button>
       )}
@@ -437,16 +437,16 @@ function ErrorBanner({ text, onRetry, onReconnect, tone = "error" }: { text: str
 /** Carte d'erreur (fil ou liste impossible à charger). */
 function ErrorCard({ text, onRetry, onReconnect }: { text: string; onRetry: () => void; onReconnect?: () => void }) {
   return (
-    <div role="alert" className="mx-auto mt-6 flex max-w-md flex-col items-center gap-3 rounded-[14px] border border-border bg-surface px-5 py-6 text-center shadow-card">
+    <div role="alert" className="mx-auto mt-6 flex max-w-md flex-col items-center gap-3 rounded-[20px] border border-border bg-surface px-5 py-6 text-center shadow-card">
       <CircleAlert className="h-5 w-5 text-dangertext" />
       <p className="text-[13px] text-foreground">{text}</p>
       <div className="flex flex-wrap justify-center gap-2">
         {onReconnect && (
-          <button type="button" onClick={onReconnect} className="h-9 rounded-[10px] bg-primary px-3.5 text-[13px] font-medium text-primary-foreground hover:opacity-90">
+          <button type="button" onClick={onReconnect} className="h-9 rounded-[14px] bg-primary px-3.5 text-[13px] font-medium text-primary-foreground hover:opacity-90">
             Reconnecter Google
           </button>
         )}
-        <button type="button" onClick={onRetry} className="flex h-9 items-center gap-1.5 rounded-[10px] border border-input bg-surface px-3.5 text-[13px] font-medium text-foreground hover:bg-rowhover">
+        <button type="button" onClick={onRetry} className="flex h-9 items-center gap-1.5 rounded-[14px] border border-input bg-surface px-3.5 text-[13px] font-medium text-foreground hover:bg-rowhover">
           <RotateCw className="h-3.5 w-3.5" /> Réessayer
         </button>
       </div>
@@ -547,7 +547,7 @@ function ThreadRow({ t, folder, on, cursor, draft, creator, creatorPhoto, tags, 
           </span>
         </button>
       </SwipeRow>
-      <div className="pointer-events-none absolute right-3 top-2.5 z-[2] hidden items-center gap-0.5 rounded-[10px] bg-surface p-0.5 opacity-0 shadow-card ring-1 ring-border transition-opacity lg:flex lg:group-focus-within:pointer-events-auto lg:group-focus-within:opacity-100 lg:group-hover:pointer-events-auto lg:group-hover:opacity-100">
+      <div className="pointer-events-none absolute right-3 top-2.5 z-[2] hidden items-center gap-0.5 rounded-[14px] bg-surface p-0.5 opacity-0 shadow-card ring-1 ring-border transition-opacity lg:flex lg:group-focus-within:pointer-events-auto lg:group-focus-within:opacity-100 lg:group-hover:pointer-events-auto lg:group-hover:opacity-100">
         {onNotTodo && <RowAction icon={CircleSlash} label="Pas à traiter" onClick={onNotTodo} />}
         {folder === "inbox" && !t.archived && <RowAction icon={Archive} label="Archiver" shortcut="e" onClick={onArchive} />}
         <RowAction icon={Trash2} label="Supprimer" shortcut="#" onClick={onTrash} danger />
@@ -584,7 +584,7 @@ function DraftRow({ k, subject, to, email, snippet, ts, byClaude, hint, on, onOp
           </span>
         </button>
       </SwipeRow>
-      <div className="pointer-events-none absolute right-3 top-2.5 z-[2] hidden items-center gap-0.5 rounded-[10px] bg-surface p-0.5 opacity-0 shadow-card ring-1 ring-border transition-opacity lg:flex lg:group-focus-within:pointer-events-auto lg:group-focus-within:opacity-100 lg:group-hover:pointer-events-auto lg:group-hover:opacity-100">
+      <div className="pointer-events-none absolute right-3 top-2.5 z-[2] hidden items-center gap-0.5 rounded-[14px] bg-surface p-0.5 opacity-0 shadow-card ring-1 ring-border transition-opacity lg:flex lg:group-focus-within:pointer-events-auto lg:group-focus-within:opacity-100 lg:group-hover:pointer-events-auto lg:group-hover:opacity-100">
         <RowAction icon={Trash2} label="Supprimer le brouillon" onClick={onDelete} danger />
       </div>
     </li>
@@ -601,7 +601,7 @@ function WriteButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="flex h-10 shrink-0 items-center gap-1.5 rounded-[10px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 max-md:h-11"
+      className="flex h-10 shrink-0 items-center gap-1.5 rounded-[14px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 max-md:h-11"
     >
       <PenLine className="h-4 w-4" /> Écrire
     </button>
@@ -2241,8 +2241,8 @@ export function Mails() {
   const readerOpen = !!thread || (mode === "contacts" && !!selected);
   // Refonte : la liste et la lecture sont deux cartes blanches côte à côte (ordinateur) ;
   // sur téléphone, la liste des fils est la carte, l'en-tête (recherche, filtres) reste sur le fond.
-  const cardCls = "lg:overflow-hidden lg:rounded-[14px] lg:border lg:border-border lg:bg-surface lg:shadow-card";
-  const phoneListCardCls = "max-lg:overflow-hidden max-lg:rounded-[14px] max-lg:border max-lg:border-border max-lg:bg-surface max-lg:shadow-card";
+  const cardCls = "lg:overflow-hidden lg:rounded-[20px] lg:border lg:border-border lg:bg-surface lg:shadow-card";
+  const phoneListCardCls = "max-lg:overflow-hidden max-lg:rounded-[20px] max-lg:border max-lg:border-border max-lg:bg-surface max-lg:shadow-card";
   const listCls = cn("flex min-h-0 min-w-0 flex-col", cardCls);
   const centerNote = (icon: ReactNode, text: string) => (
     <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
@@ -2256,7 +2256,7 @@ export function Mails() {
   const creatorOn = (n: string) => !!creatorFilter && sameName(creatorFilter, n) && (mode === "inbox" || mode === "sent");
   // Barre horizontale au-dessus de la liste (Marc, 22/12 : « mets la barre en horizontale, on
   // gagnera de l'espace ») : dossiers à gauche, photos des créateurs, Réglages au bout.
-  const railBtn = "relative flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] px-3 text-[13px] transition-colors";
+  const railBtn = "relative flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[14px] px-3 text-[13px] transition-colors";
   const rail = (
     <nav aria-label="Dossiers" className="hidden min-w-0 items-center gap-1 lg:col-span-full lg:flex">
       {modes.map((m) => {
@@ -2291,7 +2291,7 @@ export function Mails() {
                 aria-pressed={on}
                 aria-label={`Mails de ${titleCase(l.creator)}`}
                 title={`Mails de ${titleCase(l.creator)}${n ? ` (${n} non lu${n > 1 ? "s" : ""})` : ""}`}
-                className={cn("relative grid h-9 w-9 shrink-0 place-items-center rounded-[10px] transition-colors", on ? "bg-surface shadow-card ring-1 ring-border" : "hover:bg-foreground/[0.05]")}
+                className={cn("relative grid h-9 w-9 shrink-0 place-items-center rounded-[14px] transition-colors", on ? "bg-surface shadow-card ring-1 ring-border" : "hover:bg-foreground/[0.05]")}
               >
                 {photoOf(l.creator) ? (
                   <CreatorAvatar name={titleCase(l.creator)} photoUrl={photoOf(l.creator)} className="size-7 rounded-full" />
@@ -2324,7 +2324,7 @@ export function Mails() {
       <select
         value={box}
         onChange={(e) => setBox(e.target.value as "all" | MailBox)}
-        className="h-8 appearance-none rounded-[10px] bg-field pl-3 pr-7 text-[12px] [field-sizing:content] max-lg:h-11 max-lg:bg-transparent max-lg:text-[13px] max-lg:text-muted-foreground font-medium text-foreground outline-none transition-colors hover:bg-rowhover focus-visible:ring-2 focus-visible:ring-ring/40"
+        className="h-8 appearance-none rounded-[14px] bg-field pl-3 pr-7 text-[12px] [field-sizing:content] max-lg:h-11 max-lg:bg-transparent max-lg:text-[13px] max-lg:text-muted-foreground font-medium text-foreground outline-none transition-colors hover:bg-rowhover focus-visible:ring-2 focus-visible:ring-ring/40"
       >
         {BOX_FILTERS.map((b) => (
           <option key={b.id} value={b.id}>
@@ -2427,7 +2427,7 @@ export function Mails() {
           {busyNow && <Spin size={14} />}
           <ActionMenu
             label="Plus d'actions"
-            buttonClassName="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground max-lg:h-11 max-lg:w-11"
+            buttonClassName="grid h-8 w-8 shrink-0 place-items-center rounded-[14px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground max-lg:h-11 max-lg:w-11"
             items={[
               ...(folder === "inbox" && hasUnreadShown && !allReadBusy ? [{ key: "allread", label: "Tout marquer comme lu", icon: MailOpen, onClick: () => void markAllRead() }] : []),
               ...(busyNow ? [] : [{ key: "refresh", label: "Actualiser", icon: RefreshCw, onClick: () => void refreshList(folder) }]),
@@ -2569,7 +2569,7 @@ export function Mails() {
             {canMore && (
               <div className="flex justify-center border-t border-border px-4 py-3">
                 <button type="button" onClick={() => void loadMore()} disabled={moreBusy}
-                  className="flex h-9 items-center gap-1.5 rounded-[10px] border border-input bg-surface px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-60 max-md:h-11">
+                  className="flex h-9 items-center gap-1.5 rounded-[14px] border border-input bg-surface px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-60 max-md:h-11">
                   {moreBusy && <Spin size={14} />} Charger plus
                 </button>
               </div>
@@ -2883,7 +2883,7 @@ export function Mails() {
                   {/* Fil long (maquette) : les anciens messages repliés derrière un bouton en haut. */}
                   {many && (
                     <button type="button" onClick={() => setShowAllMsgs(true)}
-                      className="flex h-9 items-center gap-2 self-start rounded-[10px] px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground max-md:h-11">
+                      className="flex h-9 items-center gap-2 self-start rounded-[14px] px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground max-md:h-11">
                       <ChevronDown className="h-4 w-4" />
                       Charger {readerMsgs.length - 2 > 1 ? `les ${readerMsgs.length - 2} messages précédents` : "le message précédent"}
                     </button>
@@ -2926,13 +2926,13 @@ export function Mails() {
                             {/* Créateurs en exclusivité avec un concurrent de cette marque : à ne pas proposer. */}
                             <ExcluAlert brand={brandFromEmail(plan.to)} className="mb-2" />
                             {gmailDraftWaiting && threadGmailDraft && (
-                              <div role="status" className="mb-2 flex flex-wrap items-center gap-2 rounded-[14px] border border-border bg-surface px-3.5 py-2 text-[13px] text-muted-foreground shadow-card">
+                              <div role="status" className="mb-2 flex flex-wrap items-center gap-2 rounded-[20px] border border-border bg-surface px-3.5 py-2 text-[13px] text-muted-foreground shadow-card">
                                 <FilePen className="h-3.5 w-3.5 shrink-0" />
                                 <span className="min-w-0 flex-1">
                                   Un brouillon de réponse attend dans Gmail{threadGmailDraft.byClaude ? " (préparé par Claude)" : ""}.
                                 </span>
                                 <button type="button" onClick={() => resumeReplyDraft(threadGmailDraft, thread.subject)}
-                                  className="h-8 shrink-0 rounded-[10px] bg-primary px-3 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 max-md:h-11">
+                                  className="h-8 shrink-0 rounded-[14px] bg-primary px-3 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 max-md:h-11">
                                   Reprendre
                                 </button>
                               </div>
@@ -3003,7 +3003,7 @@ export function Mails() {
             <button
               type="button"
               onClick={() => setComposerOpen(true)}
-              className="flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90 max-md:h-11 max-md:px-3"
+              className="flex h-9 shrink-0 items-center gap-1.5 rounded-[14px] bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90 max-md:h-11 max-md:px-3"
             >
               <PenLine className="h-3.5 w-3.5" /> <span className="max-sm:hidden">Nouveau mail</span>
             </button>
@@ -3138,7 +3138,7 @@ export function Mails() {
                   key={n}
                   type="button"
                   onClick={() => openCreator(n)}
-                  className="flex min-h-[64px] items-center gap-3 rounded-[14px] border border-border bg-surface px-4 py-3 text-left shadow-card transition-colors hover:bg-rowhover lg:shadow-none"
+                  className="flex min-h-[64px] items-center gap-3 rounded-[20px] border border-border bg-surface px-4 py-3 text-left shadow-card transition-colors hover:bg-rowhover lg:shadow-none"
                 >
                   <CreatorAvatar name={n} photoUrl={photoOf(n)} className="h-10 w-10 shrink-0 rounded-full text-[12px]" />
                   <span className="min-w-0 flex-1">
@@ -3219,7 +3219,7 @@ export function Mails() {
               </>
             )}
             <button type="button" onClick={() => void undoLast()}
-              className="flex shrink-0 items-center gap-1 rounded-[10px] px-2 py-1 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover">
+              className="flex shrink-0 items-center gap-1 rounded-[14px] px-2 py-1 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover">
               <Undo2 className="h-3.5 w-3.5" /> Annuler
             </button>
           </div>

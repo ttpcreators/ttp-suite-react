@@ -47,7 +47,7 @@ const PAGE_KEY = "ttp:ui:freelance:page";
 
 /** Carte de liste, la même partout dans l'espace. */
 function Ligne({ children, onClick, className }: { children: ReactNode; onClick?: () => void; className?: string }) {
-  const cls = cn("flex w-full items-center gap-3 rounded-[14px] bg-surface px-4 py-3 text-left", onClick && "transition-colors hover:bg-rowhover", className);
+  const cls = cn("flex w-full items-center gap-3 rounded-[20px] bg-surface px-4 py-3 text-left", onClick && "transition-colors hover:bg-rowhover", className);
   return onClick ? <button type="button" onClick={onClick} className={cls}>{children}</button> : <div className={cls}>{children}</div>;
 }
 function Titre({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
@@ -59,7 +59,7 @@ function Titre({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
   );
 }
 function Vide() {
-  return <p className="rounded-[14px] bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">Aucun</p>;
+  return <p className="rounded-[20px] bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">Aucun</p>;
 }
 function Section({ titre, children, droite }: { titre: string; children: ReactNode; droite?: ReactNode }) {
   return (
@@ -109,9 +109,9 @@ function Ajout({ noms, defaut, avecDate, placeholder, onAjout }: {
     setTexte("");
     setDate("");
   };
-  const champ = "h-10 rounded-[12px] bg-field px-3 text-[14px] text-foreground outline-none placeholder:text-faint focus:ring-2 focus:ring-primary/30";
+  const champ = "h-10 rounded-[16px] bg-field px-3 text-[14px] text-foreground outline-none placeholder:text-faint focus:ring-2 focus:ring-primary/30";
   return (
-    <form className="flex flex-wrap items-center gap-2 rounded-[14px] bg-surface p-2" onSubmit={(e) => { e.preventDefault(); void envoyer(); }}>
+    <form className="flex flex-wrap items-center gap-2 rounded-[20px] bg-surface p-2" onSubmit={(e) => { e.preventDefault(); void envoyer(); }}>
       {!defaut && noms.length > 1 && (
         <select aria-label="Créateur" value={creator} onChange={(e) => setCreator(e.target.value)} className={cn(champ, "w-full sm:w-44")}>
           {noms.map((n) => <option key={n} value={n}>{nomCourt(n)}</option>)}
@@ -154,7 +154,7 @@ function ListeBriefs({ d, filtre }: { d: FlDonnees; filtre: string | null }) {
   return (
     <div className="flex flex-col gap-1.5">
       {l.map((b) => (
-        <div key={b.id} className="rounded-[14px] bg-surface">
+        <div key={b.id} className="rounded-[20px] bg-surface">
           <Ligne onClick={() => setOuvert(ouvert === b.id ? null : b.id)} className="bg-transparent">
             <Titre sub={meta(!filtre && nomCourt(b.creator), b.deliverables, b.due && `pour le ${fmtDay(b.due)}`)}>{b.brand || "Brief"}</Titre>
             <StatusPill tone={b.validated ? "ok" : "progress"} size="xs">{b.validated ? "Validé" : "En cours"}</StatusPill>
@@ -263,7 +263,7 @@ function Ecrire({ d, defaut, onFait }: { d: FlDonnees; defaut: string | null; on
   const cle = (b: string) => b.trim().toLowerCase();
   const marquesDuCreateur = new Set(collabs.map((c) => cle(c.brand)));
   const contacts = d.marques.filter((m) => m.email && (marqueChoisie ? cle(m.brand) === cle(marqueChoisie) : marquesDuCreateur.has(cle(m.brand))));
-  const champ = "h-10 w-full rounded-[12px] bg-field px-3 text-[14px] text-foreground outline-none placeholder:text-faint focus:ring-2 focus:ring-primary/30";
+  const champ = "h-10 w-full rounded-[16px] bg-field px-3 text-[14px] text-foreground outline-none placeholder:text-faint focus:ring-2 focus:ring-primary/30";
   const envoyer = async () => {
     if (!corps.trim() || busy) return;
     setBusy(true);
@@ -276,7 +276,7 @@ function Ecrire({ d, defaut, onFait }: { d: FlDonnees; defaut: string | null; on
   };
   const seg = (on: boolean) => cn("h-8 flex-1 rounded-full text-[13px] font-medium transition-colors", on ? "bg-segment text-foreground shadow-[0_1px_3px_rgba(0,0,0,0.08)]" : "text-muted-foreground");
   return (
-    <form className="flex flex-col gap-2 rounded-[16px] bg-surface p-3" onSubmit={(e) => { e.preventDefault(); void envoyer(); }}>
+    <form className="flex flex-col gap-2 rounded-[20px] bg-surface p-3" onSubmit={(e) => { e.preventDefault(); void envoyer(); }}>
       <div className="flex rounded-full bg-field p-1">
         <button type="button" className={seg(pour === "createur")} onClick={() => setPour("createur")}>Message au créateur</button>
         <button type="button" className={seg(pour === "marque")} onClick={() => setPour("marque")}>Mail à une marque</button>
@@ -301,7 +301,7 @@ function Ecrire({ d, defaut, onFait }: { d: FlDonnees; defaut: string | null; on
       {pour === "marque" && <input aria-label="Objet" value={objet} onChange={(e) => setObjet(e.target.value)} placeholder="Objet" maxLength={200} className={champ} />}
       <textarea aria-label="Message" value={corps} onChange={(e) => setCorps(e.target.value)} rows={5} maxLength={5000}
         placeholder={pour === "marque" ? "Ton mail. Un fondateur le relit avant envoi." : "Ton message. Un fondateur le relit avant envoi."}
-        className="w-full resize-y rounded-[12px] bg-field px-3 py-2.5 text-[14px] leading-relaxed text-foreground outline-none placeholder:text-faint focus:ring-2 focus:ring-primary/30" />
+        className="w-full resize-y rounded-[16px] bg-field px-3 py-2.5 text-[14px] leading-relaxed text-foreground outline-none placeholder:text-faint focus:ring-2 focus:ring-primary/30" />
       <div className="flex justify-end">
         <button type="submit" disabled={!corps.trim() || busy || (pour === "marque" && !dest)}
           className="flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40">
@@ -371,7 +371,7 @@ function Accueil({ d, ouvrir, onCocher, onPrendre }: { d: FlDonnees; ouvrir: (no
 
 function CartesCreateurs({ d, ouvrir }: { d: FlDonnees; ouvrir: (nom: string) => void }) {
   if (!d.createurs.length) {
-    return <p className="rounded-[14px] bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">L'agence ne t'a encore confié aucun créateur.</p>;
+    return <p className="rounded-[20px] bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">L'agence ne t'a encore confié aucun créateur.</p>;
   }
   return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3 [&>*]:min-w-0">
@@ -379,7 +379,7 @@ function CartesCreateurs({ d, ouvrir }: { d: FlDonnees; ouvrir: (nom: string) =>
         const r = resumeCreateur(c.name, d.collabs, d.taches, d.rdv);
         return (
           <button key={c.name} type="button" onClick={() => ouvrir(c.name)}
-            className="flex w-full min-w-0 items-center gap-3 rounded-[16px] bg-surface p-3 text-left transition-colors hover:bg-rowhover">
+            className="flex w-full min-w-0 items-center gap-3 rounded-[20px] bg-surface p-3 text-left transition-colors hover:bg-rowhover">
             <CreatorAvatar name={c.name} photoUrl={c.photo_url} className="h-11 w-11 shrink-0 rounded-full text-[13px]" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[14px] font-semibold text-foreground">{nomCourt(c.name)}</span>
@@ -410,7 +410,7 @@ function FicheCreateur({ d, nom, onCocher, recharger }: { d: FlDonnees; nom: str
   const r = resumeCreateur(nom, d.collabs, d.taches, d.rdv);
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-4 rounded-[20px] bg-surface p-4">
+      <div className="flex items-center gap-4 rounded-[24px] bg-surface p-4">
         <CreatorAvatar name={c.name} photoUrl={c.photo_url} className="h-16 w-16 shrink-0 rounded-full text-[18px]" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[20px] font-semibold tracking-[-0.01em] text-foreground">{nomCourt(c.name)}</p>
@@ -519,7 +519,7 @@ export function FreelanceSpace({ dark, onToggleTheme, onLogout }: { dark: boolea
     if (!lecture) return <div className="grid flex-1 place-items-center py-24"><Loader variant="dot-matrix" size={26} className="text-muted-foreground" /></div>;
     if (lecture.etat !== "ok" || !d) {
       return (
-        <p className="rounded-[14px] bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">
+        <p className="rounded-[20px] bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">
           {lecture.etat === "sql" ? "Ton espace n'est pas encore ouvert. L'agence termine la configuration." : "Lecture impossible pour l'instant, réessaie dans un instant."}
         </p>
       );
@@ -576,7 +576,7 @@ export function FreelanceSpace({ dark, onToggleTheme, onLogout }: { dark: boolea
 
   return (
     <div className={iosPhone ? "app-frame flex h-[100dvh] flex-col bg-background" : "app-frame flex h-[100dvh] flex-col bg-background p-2 md:p-[14px]"}>
-      <div className={cn("flex min-h-0 flex-1 overflow-hidden", !iosPhone && "rounded-[22px]")}>
+      <div className={cn("flex min-h-0 flex-1 overflow-hidden", !iosPhone && "rounded-[24px]")}>
         {replie ? (
           <aside className={cn(sbRailShellCls, "hidden md:flex")}>
             <SidebarLogo className="h-9 w-9 rounded-full" />
@@ -615,7 +615,7 @@ export function FreelanceSpace({ dark, onToggleTheme, onLogout }: { dark: boolea
             />
           </div>
         )}
-        <div className={cn("shell-panel flex min-w-0 flex-1 flex-col overflow-hidden bg-panel", !iosPhone && "rounded-[22px]")}>
+        <div className={cn("shell-panel flex min-w-0 flex-1 flex-col overflow-hidden bg-panel", !iosPhone && "rounded-[24px]")}>
           <main ref={mainRef} className={cn("flex min-w-0 flex-1 flex-col overflow-y-auto overflow-x-clip px-4 pb-4 [&>*]:shrink-0 md:px-6 md:pb-8 md:pt-6", iosPhone ? "pt-0" : "pt-4")}>
             {iosPhone && (
               <IosNavBar

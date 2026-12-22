@@ -14,7 +14,7 @@ export function PhraseDuJour({ morceaux }: { morceaux: Morceau[] }) {
 export function CheminPaiement({ paliers, onOpen }: { paliers: Palier[]; onOpen: (id: Palier["id"]) => void }) {
   if (!paliers.length) return null;
   return (
-    <section aria-label="Du contact au paiement" className="overflow-hidden rounded-[14px] border border-border bg-surface shadow-card">
+    <section aria-label="Du contact au paiement" className="overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
       <h2 className="px-4 pb-2 pt-3.5 text-[17px] font-medium leading-tight text-foreground md:px-5">Du contact au paiement</h2>
       <ul className="divide-y divide-border border-t border-border">
         {paliers.map((p) => (

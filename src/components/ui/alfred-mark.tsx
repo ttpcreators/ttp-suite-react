@@ -1,4 +1,5 @@
-import { Bot, type LucideIcon } from "@/components/icons";
+import { Bot } from "lucide-react";
+import type { LucideIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 /**
@@ -14,7 +15,8 @@ export function AlfredMark({ className }: { className?: string }) {
         className,
       )}
     >
-      <Bot className="h-[68%] w-[68%]" strokeWidth={2} />
+      {/* Le vrai robot de lucide (« Bot » de @/components/icons est une étoile). */}
+      <Bot className="h-[70%] w-[70%]" strokeWidth={2} />
     </span>
   );
 }

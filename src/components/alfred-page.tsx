@@ -43,7 +43,7 @@ type Journee = { etat: "chargement" } | { etat: "ok"; faits: Fait[]; brouillons:
 
 function Carte({ titre, n, aide, sous, children, className }: { titre: string; n?: number; aide?: ReactNode; sous?: string; children: ReactNode; className?: string }) {
   return (
-    <section aria-label={titre} className={cn("flex min-w-0 flex-col gap-3 rounded-[14px] border border-border bg-surface p-4 shadow-card md:p-5", className)}>
+    <section aria-label={titre} className={cn("flex min-w-0 flex-col gap-3 rounded-[20px] border border-border bg-surface p-4 shadow-card md:p-5", className)}>
       <div>
         <div className="flex items-center gap-2">
           <h2 className="truncate text-[17px] font-medium leading-tight text-foreground">{titre}</h2>
@@ -263,7 +263,7 @@ export function OngletAlfred({
           <button
             type="button"
             onClick={onVoirFile}
-            className="flex h-11 items-center gap-1.5 rounded-[10px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 md:h-10"
+            className="flex h-11 items-center gap-1.5 rounded-[14px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 md:h-10"
           >
             {pluriel(attente.length, "envoi attend ton « oui »", "envois attendent ton « oui »")} <ArrowRight aria-hidden className="h-4 w-4" />
           </button>
@@ -282,7 +282,7 @@ export function OngletAlfred({
           <button
             type="button"
             onClick={onVoirFile}
-            className="flex h-11 items-center self-start rounded-[10px] border border-input bg-surface px-4 text-[14px] text-foreground transition-colors hover:bg-rowhover md:h-10"
+            className="flex h-11 items-center self-start rounded-[14px] border border-input bg-surface px-4 text-[14px] text-foreground transition-colors hover:bg-rowhover md:h-10"
           >
             Lire et valider
           </button>

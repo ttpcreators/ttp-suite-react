@@ -196,7 +196,7 @@ function PillMenu({ label, icon, value, options, onChange, ariaLabel, active }: 
           type="button"
           aria-label={ariaLabel}
           className={cn(
-            "flex h-9 min-w-0 max-w-full shrink-0 items-center gap-1.5 rounded-[10px] border px-3 text-[13px] transition-colors max-sm:h-11",
+            "flex h-9 min-w-0 max-w-full shrink-0 items-center gap-1.5 rounded-[14px] border px-3 text-[13px] transition-colors max-sm:h-11",
             active ? "border-primary bg-primary/10 text-foreground" : "border-input bg-surface text-foreground hover:bg-rowhover",
           )}
         >
@@ -219,7 +219,7 @@ function PillMenu({ label, icon, value, options, onChange, ariaLabel, active }: 
                   onChange(o.value);
                   setOpen(false);
                 }}
-                className={cn("flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover", on && "bg-field")}
+                className={cn("flex w-full items-center gap-2.5 rounded-[14px] px-2.5 py-2 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover", on && "bg-field")}
               >
                 <span className="min-w-0 flex-1 truncate">{o.label}</span>
                 {on && <Check className="h-4 w-4 shrink-0 text-primary" />}
@@ -394,7 +394,7 @@ function FavoriBloc({ fav, mien, onType, onNote }: {
   const autres = fav.remarques.filter((n) => !mien || n.note !== (mien.note ?? "").trim());
   const type = (mien?.type as FavoriType | undefined) ?? fav.type;
   return (
-    <section aria-label="Favori" className="flex flex-col gap-2 rounded-[16px] bg-panel px-3.5 py-3">
+    <section aria-label="Favori" className="flex flex-col gap-2 rounded-[20px] bg-panel px-3.5 py-3">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
         <span className="flex min-w-0 items-start gap-1.5 text-[13px] leading-snug">
           <Star className="mt-[2px] h-3.5 w-3.5 shrink-0 text-brand dark:text-foreground" fill="currentColor" />
@@ -430,7 +430,7 @@ function FavoriBloc({ fav, mien, onType, onNote }: {
           }}
           placeholder="Pourquoi ? On s'entend bien, réactive, paie vite…"
           aria-label="Ta note sur ce favori"
-          className="h-9 w-full rounded-[10px] bg-field px-3 text-[13px] text-foreground outline-none placeholder:text-faint focus-visible:ring-2 focus-visible:ring-foreground/20"
+          className="h-9 w-full rounded-[14px] bg-field px-3 text-[13px] text-foreground outline-none placeholder:text-faint focus-visible:ring-2 focus-visible:ring-foreground/20"
         />
       )}
     </section>
@@ -447,7 +447,7 @@ function CopyField({ label, value, href }: { label: string; value: string; /** L
     </>
   );
   return (
-    <div className="flex items-center justify-between gap-3 rounded-[12px] bg-panel px-3 py-2">
+    <div className="flex items-center justify-between gap-3 rounded-[16px] bg-panel px-3 py-2">
       {v && href ? (
         <a href={href} target="_blank" rel="noreferrer" title={`Ouvrir ${label}`} className="min-w-0 flex-1">
           {text}
@@ -1389,7 +1389,7 @@ export function Contacts() {
               }
             }}
             className={cn(
-              "flex cursor-pointer items-center gap-3 rounded-[16px] px-2.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 sm:px-3",
+              "flex cursor-pointer items-center gap-3 rounded-[20px] px-2.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 sm:px-3",
               on ? "bg-primary/[0.06] ring-[1.5px] ring-inset ring-primary" : "hover:bg-rowhover",
             )}
           >
@@ -1399,7 +1399,7 @@ export function Contacts() {
               email={row.email}
               brand={row.brand}
               brandDomain={brandDomainFrom(currentRows, row.brand)}
-              className="h-10 w-10 rounded-[10px]"
+              className="h-10 w-10 rounded-[14px]"
               fallback={tileInitials(row)}
               fallbackClassName="bg-field text-[12px] font-semibold text-foreground"
             />
@@ -1553,7 +1553,7 @@ export function Contacts() {
               email={row.email}
               brand={row.brand}
               brandDomain={brandDomainFrom(currentRows, row.brand)}
-              className="h-14 w-14 rounded-[16px]"
+              className="h-14 w-14 rounded-[20px]"
               fallback={tileInitials(row)}
               fallbackClassName="bg-field text-[18px] font-semibold text-foreground"
             />
@@ -1595,7 +1595,7 @@ export function Contacts() {
             <button
               type="button"
               onClick={() => ouvrirMarque(marqueDe(row))}
-              className="flex min-h-11 w-full items-center justify-between gap-3 rounded-[16px] bg-panel px-3.5 py-2 text-left transition-colors hover:bg-rowhover"
+              className="flex min-h-11 w-full items-center justify-between gap-3 rounded-[20px] bg-panel px-3.5 py-2 text-left transition-colors hover:bg-rowhover"
             >
               <span className="min-w-0">
                 <span className="block truncate text-[13px] font-semibold text-foreground">Voir {marqueDe(row)}</span>
@@ -1606,7 +1606,7 @@ export function Contacts() {
           )}
 
           {/* L'essentiel */}
-          <div className="divide-y divide-border rounded-[16px] bg-panel text-[13px]">
+          <div className="divide-y divide-border rounded-[20px] bg-panel text-[13px]">
             <div className={infoRow}>
               <span className="text-muted-foreground">Email</span>
               {row.email ? (
@@ -1740,7 +1740,7 @@ export function Contacts() {
               ) : (
                 <div className="flex max-h-52 flex-col gap-1.5 overflow-y-auto pr-1">
                   {mergeMailHistory(history as BrandMail[], activity).map((m) => (
-                    <div key={m.id} className="rounded-[12px] bg-panel px-3 py-2">
+                    <div key={m.id} className="rounded-[16px] bg-panel px-3 py-2">
                       <div className="flex items-center justify-between gap-2">
                         <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold", m.direction === "in" ? "text-signaltext" : "text-primary")}>
                           {m.direction === "in" ? <ArrowDownLeft className="h-3 w-3" /> : <ArrowUpRight className="h-3 w-3" />}
@@ -1785,12 +1785,12 @@ export function Contacts() {
                 value={row.phone}
                 onCall={() => callRow(row)}
                 onWhatsApp={() => openWhatsApp(row)}
-                className="flex items-center justify-between gap-3 rounded-[12px] bg-panel px-3 py-2"
+                className="flex items-center justify-between gap-3 rounded-[16px] bg-panel px-3 py-2"
                 valueClassName="text-[13px]"
               />
               {row.instagram && <CopyField label="Instagram" value={row.instagram} href={instagramUrl(row.instagram)} />}
               {row.linkedin && (
-                <a href={row.linkedin} target="_blank" rel="noreferrer" className="flex items-center gap-2.5 rounded-[14px] bg-field px-3.5 py-3 text-[14px] font-medium text-foreground transition-colors hover:bg-rowhover">
+                <a href={row.linkedin} target="_blank" rel="noreferrer" className="flex items-center gap-2.5 rounded-[20px] bg-field px-3.5 py-3 text-[14px] font-medium text-foreground transition-colors hover:bg-rowhover">
                   <PlatformIcon platform="linkedin" className="h-4 w-4 text-[#0a66c2]" />
                   <span className="min-w-0 flex-1 truncate">Profil LinkedIn</span>
                   <span className="text-[12px] text-muted-foreground">Ouvrir</span>
@@ -1804,7 +1804,7 @@ export function Contacts() {
         {/* Actions, collées en bas de la fiche */}
         <div className="mt-4 flex shrink-0 flex-col gap-2 border-t border-border pt-4">
           {logOpen && (
-            <div className="flex flex-col gap-2 rounded-[14px] bg-panel p-3">
+            <div className="flex flex-col gap-2 rounded-[20px] bg-panel p-3">
               <span className="text-[12px] font-medium text-muted-foreground">
                 Noter {kindNext === "contact" ? "le premier contact" : "une relance"} à aujourd'hui
               </span>
@@ -2022,7 +2022,7 @@ export function Contacts() {
             />
           )}
           {total > 0 && !iosPhone && (
-            <div className="mb-5 grid grid-cols-2 gap-x-4 gap-y-4 rounded-[22px] bg-surface p-4 sm:p-5 @2xl:grid-cols-4">
+            <div className="mb-5 grid grid-cols-2 gap-x-4 gap-y-4 rounded-[24px] bg-surface p-4 sm:p-5 @2xl:grid-cols-4">
               <div className={kpiCell}>
                 <span className={kpiLabel}>Répertoire</span>
                 <span className={kpiValue}>{total}</span>
@@ -2250,15 +2250,15 @@ export function Contacts() {
           </InlineForm>
 
           {currentRows.length === 0 ? (
-            <div className="rounded-[20px] bg-surface p-6 text-center text-sm text-muted-foreground">
+            <div className="rounded-[24px] bg-surface p-6 text-center text-sm text-muted-foreground">
               Aucun contact pour l'instant. Ajoute ta première marque avec « + », ou importe un fichier CSV.
             </div>
           ) : tagFilter === FAV_FILTER && favCount === 0 ? (
-            <div className="rounded-[20px] bg-surface p-6 text-center text-sm text-muted-foreground">
+            <div className="rounded-[24px] bg-surface p-6 text-center text-sm text-muted-foreground">
               Aucun favori pour l'instant. Touche l'étoile d'un contact avec qui ça se passe bien : il arrive ici, rangé par type.
             </div>
           ) : filtered.length === 0 ? (
-            <div className="rounded-[20px] bg-surface p-6 text-center text-sm text-muted-foreground">
+            <div className="rounded-[24px] bg-surface p-6 text-center text-sm text-muted-foreground">
               {query.trim() ? `Aucun résultat pour « ${query} »` : "Aucun contact pour ce filtre"}
             </div>
           ) : tagFilter === FAV_FILTER ? (
@@ -2269,18 +2269,18 @@ export function Contacts() {
                     {g.type}
                     <span className="text-[12px] font-normal tabular-nums text-muted-foreground">{g.items.length}</span>
                   </h3>
-                  <ul className="flex flex-col gap-0.5 rounded-[20px] bg-surface p-1.5">{g.items.map((i) => renderRow(i.contact))}</ul>
+                  <ul className="flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5">{g.items.map((i) => renderRow(i.contact))}</ul>
                 </section>
               ))}
             </div>
           ) : (
-            <ul className="flex flex-col gap-0.5 rounded-[20px] bg-surface p-1.5">{filtered.map(renderRow)}</ul>
+            <ul className="flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5">{filtered.map(renderRow)}</ul>
           )}
         </div>
 
         {/* Fiche du contact sélectionné (grand écran) */}
         {showInspector && (
-          <aside aria-label="Fiche du contact" className="sticky top-5 flex h-[calc(100dvh-4.5rem)] flex-col rounded-[22px] bg-surface p-5">
+          <aside aria-label="Fiche du contact" className="sticky top-5 flex h-[calc(100dvh-4.5rem)] flex-col rounded-[24px] bg-surface p-5">
             {inspected ? (
               renderInspector(inspected, false)
             ) : (
@@ -2299,7 +2299,7 @@ export function Contacts() {
           <div
             role="dialog"
             aria-label={`Fiche ${sheetRow.brand}`}
-            className="flex max-h-[88vh] w-full max-w-md flex-col rounded-[22px] bg-surface p-5 shadow-xl"
+            className="flex max-h-[88vh] w-full max-w-md flex-col rounded-[24px] bg-surface p-5 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             {renderInspector(sheetRow, true)}

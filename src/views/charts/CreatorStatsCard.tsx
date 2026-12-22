@@ -91,7 +91,7 @@ export default function CreatorStatsCard({ entries }: { entries: Entry[] }) {
   const meta = METRICS.find((m) => m.key === active) ?? METRICS[0];
 
   return (
-    <div className="overflow-hidden rounded-[22px] bg-surface">
+    <div className="overflow-hidden rounded-[24px] bg-surface">
       {/* En-tête : titre + onglets de métriques (dernier total) */}
       <div className="flex flex-col items-stretch sm:flex-row">
         <div className="flex flex-1 flex-col justify-center gap-0.5 px-5 py-4">
@@ -105,7 +105,7 @@ export default function CreatorStatsCard({ entries }: { entries: Entry[] }) {
               type="button"
               onClick={() => setActive(m.key)}
               className={cn(
-                "flex min-w-0 flex-col justify-center gap-0.5 rounded-[14px] px-3 py-2.5 text-left transition-colors sm:min-w-[6.5rem] sm:flex-1",
+                "flex min-w-0 flex-col justify-center gap-0.5 rounded-[20px] px-3 py-2.5 text-left transition-colors sm:min-w-[6.5rem] sm:flex-1",
                 active === m.key ? "bg-field" : "hover:bg-rowhover",
               )}
             >

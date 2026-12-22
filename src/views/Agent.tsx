@@ -190,7 +190,7 @@ function Section({ title, count, children, collapsible = false, defaultOpen = tr
     </div>
   );
   return (
-    <section aria-label={title} className="rounded-[14px] border border-border bg-surface p-4 shadow-card md:p-5">
+    <section aria-label={title} className="rounded-[20px] border border-border bg-surface p-4 shadow-card md:p-5">
       {collapsible ? (
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="-my-2.5 w-full py-2.5 text-left">{head}</button>
       ) : head}
@@ -200,7 +200,7 @@ function Section({ title, count, children, collapsible = false, defaultOpen = tr
 }
 
 function Empty({ text }: { text: string }) {
-  return <div className="rounded-[10px] bg-background px-4 py-6 text-center text-[13px] text-muted-foreground">{text}</div>;
+  return <div className="rounded-[14px] bg-background px-4 py-6 text-center text-[13px] text-muted-foreground">{text}</div>;
 }
 
 /** Bouton de suppression en deux temps (clic 1 : armer, clic 2 : supprimer). */
@@ -209,12 +209,12 @@ function DeleteButton({ armed, onArm, onConfirm, title }: {
 }) {
   return armed ? (
     <button type="button" onClick={onConfirm}
-      className="flex h-11 shrink-0 items-center rounded-[10px] bg-field px-3 text-[12px] font-medium text-late transition-colors hover:bg-rowhover md:h-8">
+      className="flex h-11 shrink-0 items-center rounded-[14px] bg-field px-3 text-[12px] font-medium text-late transition-colors hover:bg-rowhover md:h-8">
       Supprimer ?
     </button>
   ) : (
     <button type="button" onClick={onArm} title={title} aria-label={title}
-      className="grid size-11 shrink-0 place-items-center rounded-[10px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-late md:size-8">
+      className="grid size-11 shrink-0 place-items-center rounded-[14px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-late md:size-8">
       <Trash2 className="h-3.5 w-3.5" />
     </button>
   );
@@ -621,21 +621,21 @@ export function AgentView() {
   // ── rendus ──
   if (!loaded) {
     return (
-      <div className="rounded-[14px] border border-border bg-surface px-4 py-3 shadow-card">
+      <div className="rounded-[20px] border border-border bg-surface px-4 py-3 shadow-card">
         <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
       </div>
     );
   }
   if (notExposed) {
     return (
-      <div className="rounded-[14px] border border-border bg-surface px-5 py-10 text-center text-[14px] text-muted-foreground shadow-card">
+      <div className="rounded-[20px] border border-border bg-surface px-5 py-10 text-center text-[14px] text-muted-foreground shadow-card">
         <div className="text-[17px] font-medium text-foreground">L'agent n'est pas encore branché à l'app.</div>
         <div className="mt-2">Préviens Marc pour l'activer.</div>
       </div>
     );
   }
   if (error) {
-    return <div className="rounded-[14px] border border-border bg-surface px-4 py-3 text-[14px] text-muted-foreground shadow-card">Erreur de chargement.</div>;
+    return <div className="rounded-[20px] border border-border bg-surface px-4 py-3 text-[14px] text-muted-foreground shadow-card">Erreur de chargement.</div>;
   }
 
   const relanceDepassee = (d: string | null) => !!d && d < todayISO();
@@ -660,9 +660,9 @@ export function AgentView() {
         const n = queueOf(a);
         return (
           <button key={a.id} type="button" onClick={() => { setEditing(a); setTab("agents"); }}
-            className="flex flex-col gap-3 rounded-[14px] border border-border bg-surface p-4 text-left shadow-card transition-colors hover:bg-rowhover md:p-5">
+            className="flex flex-col gap-3 rounded-[20px] border border-border bg-surface p-4 text-left shadow-card transition-colors hover:bg-rowhover md:p-5">
             <div className="flex items-center gap-3">
-              {avatarDe(a.id, "h-11 w-11 rounded-[10px]", a.nom, "text-[18px]")}
+              {avatarDe(a.id, "h-11 w-11 rounded-[14px]", a.nom, "text-[18px]")}
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[15px] font-medium text-foreground">{a.nom}</div>
                 <div className="text-[13px] text-muted-foreground">{a.moteur === "claude" ? "Joué par Claude" : "Programme externe"}</div>
@@ -680,14 +680,14 @@ export function AgentView() {
         );
       })}
       <button type="button" onClick={() => { setEditing({ ...NEW_AGENT }); setTab("agents"); }}
-        className="flex min-h-[130px] flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-input text-[14px] text-muted-foreground transition-colors hover:bg-surface hover:text-foreground">
+        className="flex min-h-[130px] flex-col items-center justify-center gap-2 rounded-[20px] border border-dashed border-input text-[14px] text-muted-foreground transition-colors hover:bg-surface hover:text-foreground">
         <Plus className="h-5 w-5" /> Créer un agent
       </button>
     </div>
   );
 
   const agentsTab = agentsMissing ? (
-    <div className="rounded-[14px] border border-border bg-surface px-5 py-10 text-center text-[14px] text-muted-foreground shadow-card">
+    <div className="rounded-[20px] border border-border bg-surface px-5 py-10 text-center text-[14px] text-muted-foreground shadow-card">
       La configuration des agents n'est pas encore activée : une mise à jour est en attente.
     </div>
   ) : editing ? (
@@ -703,8 +703,8 @@ export function AgentView() {
     <div className="flex flex-col gap-2">
       {agents.map((a) => (
         <button key={a.id} type="button" onClick={() => setEditing(a)}
-          className="flex min-h-14 items-center gap-3 rounded-[14px] border border-border bg-surface px-4 py-3 text-left shadow-card transition-colors hover:bg-rowhover">
-          {avatarDe(a.id, "h-10 w-10 rounded-[10px]", a.nom, "text-[16px]")}
+          className="flex min-h-14 items-center gap-3 rounded-[20px] border border-border bg-surface px-4 py-3 text-left shadow-card transition-colors hover:bg-rowhover">
+          {avatarDe(a.id, "h-10 w-10 rounded-[14px]", a.nom, "text-[16px]")}
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[14px] font-medium text-foreground">{a.nom}{!a.actif && <span className="ml-2 text-[12px] font-normal text-muted-foreground">en pause</span>}</span>
             <span className="block truncate text-[13px] text-muted-foreground">{a.role || "Sans rôle"}</span>
@@ -714,7 +714,7 @@ export function AgentView() {
         </button>
       ))}
       <button type="button" onClick={() => setEditing({ ...NEW_AGENT })}
-        className="flex h-11 items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-input text-[14px] text-muted-foreground hover:bg-surface hover:text-foreground md:h-10">
+        className="flex h-11 items-center justify-center gap-1.5 rounded-[14px] border border-dashed border-input text-[14px] text-muted-foreground hover:bg-surface hover:text-foreground md:h-10">
         <Plus className="h-4 w-4" /> Créer un agent
       </button>
     </div>
@@ -772,7 +772,7 @@ export function AgentView() {
             ) : (
               <div className="flex flex-col gap-1.5">
                 {g.delegations.map((r) => (
-                  <div key={r.id} className="flex items-start gap-2.5 rounded-[10px] bg-background px-3 py-2.5">
+                  <div key={r.id} className="flex items-start gap-2.5 rounded-[14px] bg-background px-3 py-2.5">
                     <span className="mt-0.5 shrink-0 rounded-[6px] bg-field px-2 py-0.5 text-[12px] font-medium text-muted-foreground">Délégation</span>
                     <div className="min-w-0 flex-1">
                       <div className="text-[14px] leading-[1.45] text-foreground">{r.texte}</div>
@@ -781,7 +781,7 @@ export function AgentView() {
                   </div>
                 ))}
                 {g.rappels.map((r) => (
-                  <div key={r.id} className="flex items-start gap-2.5 rounded-[10px] bg-background px-3 py-2.5">
+                  <div key={r.id} className="flex items-start gap-2.5 rounded-[14px] bg-background px-3 py-2.5">
                     <span className="mt-0.5 shrink-0 rounded-[6px] bg-field px-2 py-0.5 text-[12px] font-medium text-muted-foreground">Rappel</span>
                     <div className="min-w-0 flex-1">
                       <div className="text-[14px] leading-[1.45] text-foreground">{r.texte}</div>
@@ -806,7 +806,7 @@ export function AgentView() {
             {!cockpitJour && (
               <div className="mb-2 text-[12px] text-amber">Pas encore de cockpit aujourd'hui, voici le dernier ({fmtDayAny(dernierCockpit.jour)}).</div>
             )}
-            <div className="whitespace-pre-wrap rounded-[12px] bg-background px-4 py-3 text-[14px] leading-relaxed text-foreground">{dernierCockpit.contenu}</div>
+            <div className="whitespace-pre-wrap rounded-[16px] bg-background px-4 py-3 text-[14px] leading-relaxed text-foreground">{dernierCockpit.contenu}</div>
           </div>
         ) : (
           <Empty text="L'agent n'a pas encore déposé de cockpit. Il apparaîtra ici à son premier passage." />
@@ -830,19 +830,19 @@ export function AgentView() {
             />
           )}
       {staleQueue.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3 rounded-[14px] border border-border bg-surface px-4 py-3 text-[14px] text-muted-foreground shadow-card">
+        <div className="flex flex-wrap items-center gap-3 rounded-[20px] border border-border bg-surface px-4 py-3 text-[14px] text-muted-foreground shadow-card">
           <span className="min-w-0 flex-1">
             {staleQueue.length} proposition{staleQueue.length > 1 ? "s" : ""} périmée{staleQueue.length > 1 ? "s" : ""}, remplacée{staleQueue.length > 1 ? "s" : ""} par l'agent
           </span>
           <button type="button" onClick={() => void Promise.all(staleQueue.map((a) => traiter(a, "ecarte")))}
-            className="flex h-11 items-center gap-1.5 rounded-[10px] border border-input bg-surface px-4 text-[14px] text-foreground transition-colors hover:bg-rowhover md:h-10">
+            className="flex h-11 items-center gap-1.5 rounded-[14px] border border-input bg-surface px-4 text-[14px] text-foreground transition-colors hover:bg-rowhover md:h-10">
             Tout écarter
           </button>
         </div>
       )}
       {/* 1 ter) Tes envois à valider (idée 18 du 13/12) : ce qui attend MA validation, groupé */}
       {mesEnvois.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-3 rounded-[14px] border border-border bg-surface px-4 py-4 shadow-card md:px-5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-3 rounded-[20px] border border-border bg-surface px-4 py-4 shadow-card md:px-5">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 text-[17px] font-medium leading-tight text-foreground">
               Tes envois à valider
@@ -857,7 +857,7 @@ export function AgentView() {
           <button
             type="button"
             onClick={() => { setMesSeuls((v) => !v); setAgentFilter("tous"); }}
-            className="flex h-11 items-center rounded-[10px] border border-input bg-surface px-4 text-[14px] text-foreground transition-colors hover:bg-rowhover md:h-10"
+            className="flex h-11 items-center rounded-[14px] border border-input bg-surface px-4 text-[14px] text-foreground transition-colors hover:bg-rowhover md:h-10"
           >
             {mesSeuls ? "Tout voir" : "Voir"}
           </button>
@@ -866,7 +866,7 @@ export function AgentView() {
               type="button"
               onClick={() => void toutValider()}
               disabled={lotMes}
-              className="flex h-11 items-center gap-1.5 rounded-[10px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50 md:h-10"
+              className="flex h-11 items-center gap-1.5 rounded-[14px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50 md:h-10"
             >
               <Check className="h-4 w-4" aria-hidden /> Tout valider
             </button>
@@ -880,7 +880,7 @@ export function AgentView() {
           <span className="text-[13px] tabular-nums text-muted-foreground">{shownQueue.length}</span>
         </div>
         {shownQueue.length === 0 ? (
-          <div className="rounded-[14px] border border-border bg-surface px-4 py-8 text-center text-[14px] text-muted-foreground shadow-card">{traiteesSemaine > 0 ? `Rien à valider. ${traiteesSemaine} action${traiteesSemaine > 1 ? "s" : ""} traitée${traiteesSemaine > 1 ? "s" : ""} ces 7 derniers jours.` : "Rien à valider pour le moment."}</div>
+          <div className="rounded-[20px] border border-border bg-surface px-4 py-8 text-center text-[14px] text-muted-foreground shadow-card">{traiteesSemaine > 0 ? `Rien à valider. ${traiteesSemaine} action${traiteesSemaine > 1 ? "s" : ""} traitée${traiteesSemaine > 1 ? "s" : ""} ces 7 derniers jours.` : "Rien à valider pour le moment."}</div>
         ) : (
           <AValiderFile
             cible={cible}
@@ -919,7 +919,7 @@ export function AgentView() {
             {reportees.map((a) => {
               const m = ACTION_META[typeAffiche(a)] ?? { label: a.type, icon: Send };
               return (
-                <div key={a.id} className="flex flex-wrap items-center gap-2 rounded-[10px] bg-background px-3 py-2.5">
+                <div key={a.id} className="flex flex-wrap items-center gap-2 rounded-[14px] bg-background px-3 py-2.5">
                   <span className="shrink-0 rounded-[6px] bg-surface px-2 py-0.5 text-[12px] text-muted-foreground">{m.label}</span>
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[14px] font-medium text-foreground">{a.cible || EMPTY}</div>
@@ -928,11 +928,11 @@ export function AgentView() {
                     </div>
                   </div>
                   <button type="button" onClick={() => void valider(a)}
-                    className="flex h-11 items-center gap-1.5 rounded-[10px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 md:h-9">
+                    className="flex h-11 items-center gap-1.5 rounded-[14px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 md:h-9">
                     <Check className="h-4 w-4" aria-hidden /> Valider
                   </button>
                   <button type="button" onClick={() => void traiter(a, "ecarte")}
-                    className="flex h-11 items-center gap-1.5 rounded-[10px] border border-input bg-surface px-3 text-[14px] text-foreground transition-colors hover:bg-rowhover md:h-9">
+                    className="flex h-11 items-center gap-1.5 rounded-[14px] border border-input bg-surface px-3 text-[14px] text-foreground transition-colors hover:bg-rowhover md:h-9">
                     <X className="h-4 w-4" aria-hidden /> Écarter
                   </button>
                 </div>
@@ -960,7 +960,7 @@ export function AgentView() {
         ) : (
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {proposes.map((p) => (
-              <div key={p.id} className="flex flex-col rounded-[12px] border border-border bg-surface p-4">
+              <div key={p.id} className="flex flex-col rounded-[16px] border border-border bg-surface p-4">
                 <div className="flex items-center gap-2">
                   <span className="text-[13px] font-medium text-foreground">{p.marque}</span>
                   {p.canal && <span className="rounded-[6px] bg-field px-2 py-0.5 text-[12px] font-medium text-muted-foreground">{p.canal}</span>}
@@ -977,15 +977,15 @@ export function AgentView() {
                   {p.angle && <span>Angle : {p.angle}</span>}
                 </div>
                 {p.premier_message && (
-                  <div className="mt-2 whitespace-pre-wrap rounded-[10px] bg-background px-3 py-2.5 text-[14px] leading-[1.45] text-foreground">{p.premier_message}</div>
+                  <div className="mt-2 whitespace-pre-wrap rounded-[14px] bg-background px-3 py-2.5 text-[14px] leading-[1.45] text-foreground">{p.premier_message}</div>
                 )}
                 <div className="mt-3 flex items-center gap-2">
                   <button type="button" onClick={() => deciderProspect(p, "ecarte")}
-                    className="flex h-11 md:h-9 flex-1 items-center justify-center gap-1.5 rounded-[10px] border border-input bg-surface text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+                    className="flex h-11 md:h-9 flex-1 items-center justify-center gap-1.5 rounded-[14px] border border-input bg-surface text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
                     <X className="h-3.5 w-3.5" /> Écarter
                   </button>
                   <button type="button" onClick={() => deciderProspect(p, "valide")}
-                    className="flex h-11 md:h-9 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-primary text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
+                    className="flex h-11 md:h-9 flex-1 items-center justify-center gap-1.5 rounded-[14px] bg-primary text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
                     <Check className="h-3.5 w-3.5" /> Valider
                   </button>
                 </div>
@@ -1002,7 +1002,7 @@ export function AgentView() {
           ) : (
             <div className="flex flex-col gap-1.5">
               {suivis.map((p) => (
-                <div key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[10px] bg-background px-3 py-2.5">
+                <div key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[14px] bg-background px-3 py-2.5">
                   <span className="text-[12px] font-medium text-foreground">{p.marque}</span>
                   {p.creatrice && <span className="text-[12px] font-medium text-muted-foreground">{p.creatrice}</span>}
                   {p.prochaine_relance && (
@@ -1027,22 +1027,22 @@ export function AgentView() {
         ) : (
           <div className="flex flex-col gap-1.5">
             {cercleProposes.map((c) => (
-              <div key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[10px] border border-border bg-background px-3 py-2.5">
-                <span className="rounded-[10px] bg-primary/15 px-2 py-0.5 text-[12px] font-medium text-primary">Proposé</span>
+              <div key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[14px] border border-border bg-background px-3 py-2.5">
+                <span className="rounded-[14px] bg-primary/15 px-2 py-0.5 text-[12px] font-medium text-primary">Proposé</span>
                 <span className="text-[12px] font-medium text-foreground">{c.contact}</span>
                 {c.entreprise && <span className="text-[12px] text-muted-foreground">{c.entreprise}</span>}
                 {c.type && <span className="rounded-[6px] bg-field px-2 py-0.5 text-[12px] font-medium text-muted-foreground">{CERCLE_TYPES[c.type] ?? c.type}</span>}
                 {c.prochain_pretexte && <span className="text-[12px] text-muted-foreground">Prétexte : {c.prochain_pretexte}</span>}
                 <div className="ml-auto flex items-center gap-1.5">
                   <button type="button" onClick={() => deciderCercle(c, false)}
-                    className="flex min-h-11 items-center rounded-[10px] border border-input bg-surface px-3 md:min-h-8 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover">Retirer</button>
+                    className="flex min-h-11 items-center rounded-[14px] border border-input bg-surface px-3 md:min-h-8 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover">Retirer</button>
                   <button type="button" onClick={() => deciderCercle(c, true)}
-                    className="flex min-h-11 items-center rounded-[10px] bg-primary px-3 md:min-h-8 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90">Valider</button>
+                    className="flex min-h-11 items-center rounded-[14px] bg-primary px-3 md:min-h-8 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90">Valider</button>
                 </div>
               </div>
             ))}
             {cercleValides.map((c) => (
-              <div key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[10px] bg-background px-3 py-2.5">
+              <div key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[14px] bg-background px-3 py-2.5">
                 <span className="text-[12px] font-medium text-foreground">{c.contact}</span>
                 {c.entreprise && <span className="text-[12px] text-muted-foreground">{c.entreprise}</span>}
                 {c.type && <span className="rounded-[6px] bg-field px-2 py-0.5 text-[12px] font-medium text-muted-foreground">{CERCLE_TYPES[c.type] ?? c.type}</span>}
@@ -1076,7 +1076,7 @@ export function AgentView() {
             />
             <div className="flex flex-col gap-1.5">
               {memEntries.map((e) => (
-                <div key={e.id} className="flex items-start gap-2.5 rounded-[10px] bg-background px-3 py-2.5">
+                <div key={e.id} className="flex items-start gap-2.5 rounded-[14px] bg-background px-3 py-2.5">
                   <span className="mt-0.5 shrink-0 rounded-[6px] bg-field px-2 py-0.5 text-[12px] font-medium text-muted-foreground">
                     {CAT_LABELS[e.categorie] ?? e.categorie}
                   </span>
@@ -1103,11 +1103,11 @@ export function AgentView() {
       <Section title="Leçons apprises" count={lecons.length}>
         <div className="mb-3">
           {leconOpen ? (
-            <div className="flex flex-col gap-2 rounded-[12px] border border-border bg-surface p-4 sm:flex-row sm:items-end">
+            <div className="flex flex-col gap-2 rounded-[16px] border border-border bg-surface p-4 sm:flex-row sm:items-end">
               <label className="flex flex-col gap-1 sm:w-40">
                 <span className="text-[12px] font-medium text-faint">Sujet</span>
                 <input value={leconModule} onChange={(e) => setLeconModule(e.target.value)} placeholder="ex Prospection"
-                  className="h-11 md:h-10 rounded-[10px] border border-input bg-field px-3 text-[12px] text-foreground outline-none focus:border-primary" />
+                  className="h-11 md:h-10 rounded-[14px] border border-input bg-field px-3 text-[12px] text-foreground outline-none focus:border-primary" />
               </label>
               {!agentsMissing && agents.length > 0 && (
                 <label className="flex flex-col gap-1 sm:w-44">
@@ -1120,18 +1120,18 @@ export function AgentView() {
                 <span className="text-[12px] font-medium text-faint">La leçon</span>
                 <input value={leconTexte} onChange={(e) => setLeconTexte(e.target.value)} placeholder="Ce que l'agent doit retenir…"
                   onKeyDown={(e) => { if (e.key === "Enter") ajouterLecon(); }}
-                  className="h-11 md:h-10 rounded-[10px] border border-input bg-field px-3 text-[12px] text-foreground outline-none focus:border-primary" />
+                  className="h-11 md:h-10 rounded-[14px] border border-input bg-field px-3 text-[12px] text-foreground outline-none focus:border-primary" />
               </label>
               <div className="flex items-center gap-2">
                 <button type="button" onClick={() => setLeconOpen(false)}
-                  className="h-11 md:h-10 rounded-[10px] border border-input bg-surface px-3 text-[12px] font-medium text-muted-foreground hover:bg-rowhover">Annuler</button>
+                  className="h-11 md:h-10 rounded-[14px] border border-input bg-surface px-3 text-[12px] font-medium text-muted-foreground hover:bg-rowhover">Annuler</button>
                 <button type="button" onClick={ajouterLecon} disabled={leconBusy}
-                  className="h-11 md:h-10 rounded-[10px] bg-primary px-4 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50">Ajouter</button>
+                  className="h-11 md:h-10 rounded-[14px] bg-primary px-4 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50">Ajouter</button>
               </div>
             </div>
           ) : (
             <button type="button" onClick={() => setLeconOpen(true)}
-              className="flex min-h-11 items-center gap-1.5 rounded-[10px] border border-dashed border-input px-3 md:min-h-9 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+              className="flex min-h-11 items-center gap-1.5 rounded-[14px] border border-dashed border-input px-3 md:min-h-9 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
               <Plus className="h-3.5 w-3.5" /> Corriger un agent (nouvelle leçon)
             </button>
           )}
@@ -1141,7 +1141,7 @@ export function AgentView() {
         ) : (
           <div className="flex flex-col gap-1.5">
             {lecons.map((l) => (
-              <div key={l.id} className="flex items-start gap-2.5 rounded-[10px] bg-background px-3 py-2.5">
+              <div key={l.id} className="flex items-start gap-2.5 rounded-[14px] bg-background px-3 py-2.5">
                 {l.module && <span className="mt-0.5 shrink-0 rounded-[6px] bg-field px-2 py-0.5 text-[12px] font-medium text-muted-foreground">{titleCase(l.module)}</span>}
                 {agentOf(l.agent_id) && <span title={agentOf(l.agent_id)!.nom}>{avatarDe(l.agent_id, "mt-0.5 h-5 w-5 rounded-[5px]", undefined, "text-[11px]")}</span>}
                 <div className="min-w-0 flex-1">
@@ -1150,7 +1150,7 @@ export function AgentView() {
                 </div>
                 {l.confirmee === false && (
                   <button type="button" onClick={() => confirmerLecon(l)}
-                    className="shrink-0 flex min-h-11 items-center rounded-[10px] bg-primary px-3 md:min-h-8 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
+                    className="shrink-0 flex min-h-11 items-center rounded-[14px] bg-primary px-3 md:min-h-8 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
                     Confirmer
                   </button>
                 )}
@@ -1178,7 +1178,7 @@ export function AgentView() {
         ) : (
           <div className="flex flex-col gap-0.5">
             {journal.map((j) => (
-              <div key={j.id} className="flex items-baseline gap-2.5 rounded-[8px] px-2 py-2 text-[13px] hover:bg-rowhover">
+              <div key={j.id} className="flex items-baseline gap-2.5 rounded-[12px] px-2 py-2 text-[13px] hover:bg-rowhover">
                 <span className="shrink-0 tabular-nums text-faint">{fmtDT(j.cree_le)}</span>
                 {agentOf(j.agent_id) && <span className="shrink-0 self-center" title={agentOf(j.agent_id)!.nom}>{avatarDe(j.agent_id, "h-4 w-4 rounded-[4px]", undefined, "text-[10px]")}</span>}
                 <span className="shrink-0 font-medium text-foreground">{journalLabel(j.action)}</span>
@@ -1209,7 +1209,7 @@ export function AgentView() {
       {alfred && (
         <PageHeaderRow>
           <button type="button" onClick={demander}
-            className="flex h-11 items-center gap-2 rounded-[10px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 md:h-10">
+            className="flex h-11 items-center gap-2 rounded-[14px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 md:h-10">
             Demander à Alfred
           </button>
         </PageHeaderRow>

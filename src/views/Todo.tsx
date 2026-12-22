@@ -172,7 +172,7 @@ function DescriptionTache({ texte }: { texte: string }) {
   return (
     <div className="-mt-2 flex flex-col gap-2.5">
       {action && (
-        <div className="rounded-[10px] bg-field px-3 py-2.5">
+        <div className="rounded-[14px] bg-field px-3 py-2.5">
           <span className="block text-[12px] text-muted-foreground">À faire</span>
           <p className="mt-0.5 whitespace-pre-wrap text-[14px] leading-[1.5] text-foreground">{action}</p>
         </div>
@@ -1163,7 +1163,7 @@ export function Todo() {
               }
             }}
             className={cn(
-              "flex cursor-pointer items-center gap-3 rounded-[14px] px-2.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 sm:px-3",
+              "flex cursor-pointer items-center gap-3 rounded-[20px] px-2.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 sm:px-3",
               on ? "bg-primary/[0.06] ring-[1.5px] ring-inset ring-primary" : "hover:bg-rowhover",
             )}
           >
@@ -1363,7 +1363,7 @@ export function Todo() {
           <button
             type="button"
             onClick={() => focusPoint(row.id)}
-            className="flex w-full flex-col gap-1 rounded-[14px] bg-panel px-3.5 py-3 text-left transition-colors hover:bg-rowhover"
+            className="flex w-full flex-col gap-1 rounded-[20px] bg-panel px-3.5 py-3 text-left transition-colors hover:bg-rowhover"
           >
             <span className="flex items-baseline justify-between gap-2">
               <span className="text-[12px] font-semibold text-muted-foreground">Où j'en suis ?</span>
@@ -1377,7 +1377,7 @@ export function Todo() {
           </button>
 
           {/* Infos groupées */}
-          <dl className="divide-y divide-border overflow-hidden rounded-[14px] bg-panel">
+          <dl className="divide-y divide-border overflow-hidden rounded-[20px] bg-panel">
             <InfoRow label="Pour">
               <CreatorStack names={who.names} photoOf={photoOf} size="sm" />
               <span className="min-w-0 truncate font-medium" title={who.full}>{who.full}</span>
@@ -1488,7 +1488,7 @@ export function Todo() {
             {subsOpen && (
               <div className="flex flex-col gap-1.5">
                 {subs.map((s) => (
-                  <div key={s.id} className="group flex items-center gap-2.5 rounded-[12px] bg-panel px-3 py-2">
+                  <div key={s.id} className="group flex items-center gap-2.5 rounded-[16px] bg-panel px-3 py-2">
                     <button
                       type="button"
                       onClick={() => toggleSubtask(row, s.id)}
@@ -1538,7 +1538,7 @@ export function Todo() {
               Pièces jointes{atts.length ? <span className="font-normal text-muted-foreground"> · {atts.length}</span> : null}
             </h3>
             {atts.map((a) => (
-              <div key={a.path} className="group flex items-center gap-3 rounded-[12px] bg-panel p-2.5">
+              <div key={a.path} className="group flex items-center gap-3 rounded-[16px] bg-panel p-2.5">
                 <button type="button" onClick={() => openAttachment(a)} className="shrink-0" title="Ouvrir"><FileCard formatFile={fileFormatOf(a.name)} /></button>
                 <button type="button" onClick={() => openAttachment(a)} className="min-w-0 flex-1 text-left">
                   <div className="truncate text-[13px] font-medium text-foreground hover:underline">{a.name}</div>
@@ -1569,7 +1569,7 @@ export function Todo() {
                   rows={3}
                   autoFocus
                   placeholder="Où en es-tu ? Note ton avancement, un blocage, un lien…"
-                  className="w-full resize-y rounded-[12px] border border-border bg-surface px-3 py-2 text-[13px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                  className="w-full resize-y rounded-[16px] border border-border bg-surface px-3 py-2 text-[13px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
                 />
                 <div className="flex items-center gap-2">
                   <button
@@ -1592,7 +1592,7 @@ export function Todo() {
                 </div>
               </div>
             ) : points.length ? (
-              <div className="rounded-[14px] bg-panel px-3.5 py-2.5">
+              <div className="rounded-[20px] bg-panel px-3.5 py-2.5">
                 <ol className="flex flex-col gap-1.5">
                   {points.map((p, i) => (
                     <li key={i} className="flex flex-col">
@@ -1644,7 +1644,7 @@ export function Todo() {
         <div className="mt-3 shrink-0">
         <div className="flex flex-col gap-2 border-t border-border pt-4">
           {paneKind === "reporter" && (
-            <div className="flex flex-col gap-2 rounded-[14px] bg-panel p-3">
+            <div className="flex flex-col gap-2 rounded-[20px] bg-panel p-3">
               <span className="text-[12px] font-medium text-muted-foreground">Nouvelle échéance</span>
               <div className="flex flex-wrap gap-1.5">
                 {[
@@ -1673,7 +1673,7 @@ export function Todo() {
             </div>
           )}
           {paneKind === "deleguer" && (
-            <div className="flex flex-col gap-2 rounded-[14px] bg-panel p-3">
+            <div className="flex flex-col gap-2 rounded-[20px] bg-panel p-3">
               <span className="text-[12px] font-medium text-muted-foreground">Confier la tâche à</span>
               <CreatorMultiPicker
                 size="sm"
@@ -1725,7 +1725,7 @@ export function Todo() {
       {TODO_STATUS_OPTS.map((col) => {
         const colRows = filteredBase.filter((r) => todoStatus(r) === col.value);
         return (
-          <div key={col.value} className="flex flex-col gap-2 rounded-[20px] bg-surface p-2.5">
+          <div key={col.value} className="flex flex-col gap-2 rounded-[24px] bg-surface p-2.5">
             <div className="flex items-center justify-between px-1.5 pt-1">
               <div className="flex items-center gap-2">
                 <span className={cn("h-2 w-2 rounded-full", col.dot)} />
@@ -1753,7 +1753,7 @@ export function Todo() {
                         pick(row.id);
                       }
                     }}
-                    className="flex cursor-pointer flex-col gap-2 rounded-[14px] bg-panel p-3 transition-colors hover:bg-rowhover"
+                    className="flex cursor-pointer flex-col gap-2 rounded-[20px] bg-panel p-3 transition-colors hover:bg-rowhover"
                   >
                     <div className="flex items-start gap-2">
                       <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", row.priority === "haute" ? "bg-priority" : "bg-faint")} title={`Priorité ${prioLabel(row.priority).toLowerCase()}`} />
@@ -1790,7 +1790,7 @@ export function Todo() {
   let content: ReactNode;
   if (rows === null) {
     content = (
-      <div className="rounded-[20px] bg-surface px-4 py-3">
+      <div className="rounded-[24px] bg-surface px-4 py-3">
         <AnimatedBadge status="loading" size="sm">
           Chargement…
         </AnimatedBadge>
@@ -1798,13 +1798,13 @@ export function Todo() {
     );
   } else if (error && rows.length === 0) {
     content = (
-      <div className="rounded-[20px] bg-surface px-4 py-3">
+      <div className="rounded-[24px] bg-surface px-4 py-3">
         <p className="text-sm text-muted-foreground">Impossible de charger les tâches.</p>
       </div>
     );
   } else if (rows.length === 0) {
     content = (
-      <div className="rounded-[20px] bg-surface px-4 py-3">
+      <div className="rounded-[24px] bg-surface px-4 py-3">
         <p className="text-sm text-muted-foreground">Aucune tâche pour l'instant. Ajoute-en une avec « + Tâche » ou la barre d'ajout rapide.</p>
       </div>
     );
@@ -1842,9 +1842,9 @@ export function Todo() {
   } else if (vueAffichee === "colonnes") {
     content = renderColumns();
   } else if (query.trim() && filtered.length === 0) {
-    content = <div className="rounded-[20px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">Aucun résultat pour « {query} »</div>;
+    content = <div className="rounded-[24px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">Aucun résultat pour « {query} »</div>;
   } else if (noFilterMatch) {
-    content = <div className="rounded-[20px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">Aucune tâche pour ces filtres.</div>;
+    content = <div className="rounded-[24px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">Aucune tâche pour ces filtres.</div>;
   } else {
     content = (
       <div className="flex flex-col gap-4">
@@ -1855,7 +1855,7 @@ export function Todo() {
               <h3 className="text-[13px] font-semibold text-foreground">{g.label}</h3>
               <span className="ml-auto text-[12px] font-semibold tabular-nums text-muted-foreground">{g.rows.length}</span>
             </div>
-            <ul className="flex flex-col gap-0.5 rounded-[22px] bg-surface p-1.5">{g.rows.map(renderRow)}</ul>
+            <ul className="flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5">{g.rows.map(renderRow)}</ul>
           </section>
         ))}
       </div>
@@ -2188,7 +2188,7 @@ export function Todo() {
           <aside
             aria-label="Fiche de la tâche"
             ref={asideRef}
-            className="sticky top-5 flex max-h-[calc(100dvh-2.5rem)] flex-col rounded-[22px] bg-surface p-5"
+            className="sticky top-5 flex max-h-[calc(100dvh-2.5rem)] flex-col rounded-[24px] bg-surface p-5"
           >
             {inspected ? (
               renderInspector(inspected, false)
@@ -2203,7 +2203,7 @@ export function Todo() {
       {sheetRow && (
         <Overlay className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" label={sheetRow.text} onClose={closeSheet}>
           <div
-            className="flex max-h-[88vh] max-h-[88dvh] w-full max-w-md flex-col rounded-[22px] bg-surface p-5 shadow-sm"
+            className="flex max-h-[88vh] max-h-[88dvh] w-full max-w-md flex-col rounded-[24px] bg-surface p-5 shadow-sm"
             onClick={(e) => e.stopPropagation()}
           >
             {renderInspector(sheetRow, true)}

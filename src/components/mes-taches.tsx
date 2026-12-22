@@ -44,7 +44,7 @@ export function MesTaches({
   const vide = onglet === "afaire" ? "Rien à faire pour toi." : onglet === "donnees" ? "Tu n'as confié aucune tâche en cours." : "Aucune tâche libre.";
 
   return (
-    <section className="mb-6 overflow-hidden rounded-[14px] border border-border bg-surface shadow-card" aria-label={titre}>
+    <section className="mb-6 overflow-hidden rounded-[20px] border border-border bg-surface shadow-card" aria-label={titre}>
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
         <h2 className="text-[17px] font-medium leading-tight text-foreground">{titre}</h2>
         <Tabs
@@ -81,7 +81,7 @@ export function MesTaches({
                 <button
                   type="button"
                   onClick={() => onPrendre(t.id)}
-                  className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-[8px] border border-input bg-surface px-3 text-[13px] text-foreground transition-colors hover:bg-rowhover max-sm:h-11"
+                  className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-[12px] border border-input bg-surface px-3 text-[13px] text-foreground transition-colors hover:bg-rowhover max-sm:h-11"
                 >
                   Je m'en charge
                 </button>

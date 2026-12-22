@@ -203,7 +203,7 @@ export function Reversements() {
   // Erreur affichée seulement s'il n'y a rien à montrer (sinon on garde les données en place)
   if (error && !invoices)
     return (
-      <div className="rounded-[22px] bg-surface p-6 text-sm text-muted-foreground">
+      <div className="rounded-[24px] bg-surface p-6 text-sm text-muted-foreground">
         Impossible de charger les reversements.
       </div>
     );
@@ -351,7 +351,7 @@ export function Reversements() {
       })()}
 
       {rows.length === 0 ? (
-        <div className="rounded-[22px] bg-surface p-8 text-center text-sm text-muted-foreground">
+        <div className="rounded-[24px] bg-surface p-8 text-center text-sm text-muted-foreground">
           Aucun reversement à suivre. Marque des factures comme « payées » dans Facturation pour voir ce que tu dois à chaque créateur.
         </div>
       ) : (
@@ -359,14 +359,14 @@ export function Reversements() {
           <section className="space-y-3">
             <TitreSection titre="À payer" nombre={aPayer.length} />
             {aPayer.length === 0 ? (
-              <div className="rounded-[22px] bg-surface px-5 py-4 text-sm text-muted-foreground">Aucun</div>
+              <div className="rounded-[24px] bg-surface px-5 py-4 text-sm text-muted-foreground">Aucun</div>
             ) : (
               aPayer.map((r) => {
                 const trop = overpaid(r);
                 const restantes = r.lines.filter((l) => l.state !== "reverse");
                 const ouvert = ouverts.has(r.creator);
                 return (
-                  <div key={r.creator} className="rounded-[22px] bg-surface p-5">
+                  <div key={r.creator} className="rounded-[24px] bg-surface p-5">
                     <div className="flex items-start gap-3">
                       <CreatorAvatar name={titleCase(r.creator)} photoUrl={photoOf(r.creator)} className="h-10 w-10 shrink-0 rounded-xl" />
                       <div className="min-w-0 flex-1">
@@ -409,7 +409,7 @@ export function Reversements() {
           {aJour.length > 0 && (
             <section className="space-y-3">
               <TitreSection titre="À jour" nombre={aJour.length} />
-              <ul className="divide-y divide-border overflow-hidden rounded-[22px] bg-surface">
+              <ul className="divide-y divide-border overflow-hidden rounded-[24px] bg-surface">
                 {aJour.map((r) => {
                   const ouvert = ouverts.has(r.creator);
                   return (

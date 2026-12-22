@@ -147,7 +147,7 @@ export function EditorialProfileCard({ name }: { name: string }) {
   const recoTotal = cadenceTotal(cur.cadenceReco);
 
   return (
-    <section className="rounded-[22px] bg-surface p-5">
+    <section className="rounded-[24px] bg-surface p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
           <Target className="h-4 w-4 text-muted-foreground" /> Fiche éditoriale
@@ -433,7 +433,7 @@ export function MonthlyTracking({ name }: { name: string }) {
   const recoTotal = cadenceTotal(reco);
 
   return (
-    <section className="rounded-[22px] bg-surface p-5">
+    <section className="rounded-[24px] bg-surface p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
           <CalendarRange className="h-4 w-4 text-muted-foreground" /> Suivi mensuel
@@ -664,7 +664,7 @@ export function JournalCard({ name }: { name: string }) {
   const cancel = () => { setLocal(savedJ.current.slice()); setMode("view"); };
 
   return (
-    <section className="rounded-[22px] bg-surface p-5">
+    <section className="rounded-[24px] bg-surface p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
           <MessageSquare className="h-4 w-4 text-muted-foreground" /> Journal d'accompagnement
@@ -791,7 +791,7 @@ export function CreatorAlerts({ name }: { name: string }) {
   const traj = trajectoryOf(alerts);
   const meta = TRAJECTORY_META[traj];
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-[22px] bg-surface px-4 py-3">
+    <div className="flex flex-wrap items-center gap-2 rounded-[24px] bg-surface px-4 py-3">
       <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-foreground">
         <span className={cn("size-2.5 rounded-full", meta.dot)} /> {meta.label}
       </span>
@@ -822,7 +822,7 @@ export function RosterTracking({ onOpen }: { onOpen?: (name: string) => void }) 
   return (
     <div className="space-y-4">
       {/* Chiffres clés : une carte blanche, grands chiffres fins (style B) */}
-      <div className="grid grid-cols-3 gap-x-4 rounded-[22px] bg-surface p-5 sm:p-6">
+      <div className="grid grid-cols-3 gap-x-4 rounded-[24px] bg-surface p-5 sm:p-6">
         {(["bonne", "surveiller", "difficulte"] as const).map((tr) => (
           <div key={tr} className="flex min-w-0 flex-col px-1 py-1">
             <div className="flex items-center gap-1.5 text-[12px] text-muted-foreground sm:text-[13px]">
@@ -865,7 +865,7 @@ export function RosterTracking({ onOpen }: { onOpen?: (name: string) => void }) 
               )}
             </>
           );
-          const card = "block w-full rounded-[22px] bg-surface p-3.5 text-left";
+          const card = "block w-full rounded-[24px] bg-surface p-3.5 text-left";
           return onOpen ? (
             <button key={r.name} type="button" data-haptic="nav" onClick={() => onOpen(r.name)} className={cn(card, "transition-colors hover:bg-rowhover")}>
               {body}
@@ -877,7 +877,7 @@ export function RosterTracking({ onOpen }: { onOpen?: (name: string) => void }) 
       </div>
 
       {/* Ordinateur : tableau dans UN panneau, lignes séparées par des filets */}
-      <div className="hidden overflow-hidden rounded-[22px] bg-surface md:block">
+      <div className="hidden overflow-hidden rounded-[24px] bg-surface md:block">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left">
             <thead>
@@ -1010,10 +1010,10 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
     toast(t("Cadence du mois envoyée à l'agence ✓"));
   };
 
-  if (loading) return <div className="rounded-[22px] bg-surface p-8 text-center text-[13px] text-muted-foreground">{t("Chargement…")}</div>;
+  if (loading) return <div className="rounded-[24px] bg-surface p-8 text-center text-[13px] text-muted-foreground">{t("Chargement…")}</div>;
   if (loadErr)
     return (
-      <div className="rounded-[22px] bg-surface p-8 text-center">
+      <div className="rounded-[24px] bg-surface p-8 text-center">
         <div className="text-sm font-medium text-foreground">{t("Chargement impossible")}</div>
         <p className="mt-1 text-xs text-muted-foreground">{t("Ta feuille de route n'a pas pu être récupérée.")}</p>
         <button
@@ -1100,7 +1100,7 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
                   {CADENCE_FIELDS.map((f) => {
                     const Icon = FMT_ICON[f.key];
                     return (
-                      <div key={f.key} className="flex min-w-0 flex-col rounded-[14px] bg-field px-2.5 py-3 sm:px-3">
+                      <div key={f.key} className="flex min-w-0 flex-col rounded-[20px] bg-field px-2.5 py-3 sm:px-3">
                         <span className="flex min-w-0 items-start gap-1 text-[12px] leading-tight text-muted-foreground sm:gap-1.5">
                           <Icon className="mt-px hidden h-3.5 w-3.5 shrink-0 min-[400px]:block" /> <span className="min-w-0 whitespace-nowrap">{FMT_LABEL[f.key]}</span>
                         </span>
@@ -1182,7 +1182,7 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
 
 function BentoField({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-[16px] bg-field p-4">
+    <div className="rounded-[20px] bg-field p-4">
       <div className="mb-1.5 flex items-center gap-1.5 text-[12px] text-muted-foreground">
         <Icon className="h-3.5 w-3.5" /> {label}
       </div>

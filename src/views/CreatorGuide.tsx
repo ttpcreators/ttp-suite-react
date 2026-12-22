@@ -118,7 +118,7 @@ export function CreatorGuide({
             </div>
             <div className="grid grid-cols-1 gap-2 p-4 pt-3 sm:grid-cols-2">
               {PAGES.map((p) => (
-                <div key={p.label} className="flex items-start gap-3 rounded-[16px] bg-field px-4 py-3.5">
+                <div key={p.label} className="flex items-start gap-3 rounded-[20px] bg-field px-4 py-3.5">
                   <p.icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                   <div className="min-w-0">
                     <div className="text-[13px] font-semibold text-foreground">{t(p.label)}</div>

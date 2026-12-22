@@ -99,7 +99,7 @@ export function FilDossier({ marque, collabId, titre = "Le fil du dossier" }: { 
 
   const vus = fil ? (tout ? fil : fil.slice(0, COURT)) : [];
   return (
-    <section aria-label={titre} aria-busy={!fil} className="rounded-[22px] bg-surface p-4 md:p-5">
+    <section aria-label={titre} aria-busy={!fil} className="rounded-[24px] bg-surface p-4 md:p-5">
       <div className="flex items-center justify-between gap-3">
         <p className="text-[15px] font-semibold text-foreground">
           {titre}
@@ -117,13 +117,13 @@ export function FilDossier({ marque, collabId, titre = "Le fil du dossier" }: { 
       </div>
 
       {appel && (
-        <div className="mt-3 flex flex-col gap-2 rounded-[16px] bg-panel p-3">
+        <div className="mt-3 flex flex-col gap-2 rounded-[20px] bg-panel p-3">
           {contacts.length > 1 && (
             <select
               value={appel.contact}
               onChange={(e) => setAppel({ ...appel, contact: e.target.value })}
               aria-label="Avec qui"
-              className="h-10 rounded-[12px] bg-field px-3 text-[14px] text-foreground"
+              className="h-10 rounded-[16px] bg-field px-3 text-[14px] text-foreground"
             >
               {contacts.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -138,7 +138,7 @@ export function FilDossier({ marque, collabId, titre = "Le fil du dossier" }: { 
             rows={2}
             maxLength={300}
             placeholder="Ce qui s'est dit"
-            className="resize-none rounded-[12px] bg-field px-3 py-2 text-[14px] text-foreground placeholder:text-faint"
+            className="resize-none rounded-[16px] bg-field px-3 py-2 text-[14px] text-foreground placeholder:text-faint"
           />
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setAppel(null)} className="h-9 rounded-full px-4 text-[13px] font-semibold text-muted-foreground hover:bg-rowhover">
@@ -171,7 +171,7 @@ export function FilDossier({ marque, collabId, titre = "Le fil du dossier" }: { 
             return (
               <li key={e.id}>
                 {e.mail ? (
-                  <button type="button" onClick={() => ouvrir(e)} className="-mx-2 flex w-[calc(100%+1rem)] items-start gap-3 rounded-[12px] px-2 py-2.5 text-left transition-colors hover:bg-rowhover">
+                  <button type="button" onClick={() => ouvrir(e)} className="-mx-2 flex w-[calc(100%+1rem)] items-start gap-3 rounded-[16px] px-2 py-2.5 text-left transition-colors hover:bg-rowhover">
                     {contenu}
                   </button>
                 ) : (

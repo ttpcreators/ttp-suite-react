@@ -141,7 +141,7 @@ export function QuiAttend({ voitAgent }: { voitAgent: boolean }) {
   const reste = liste.length - montres.length;
 
   return (
-    <section className="mb-6 overflow-hidden rounded-[14px] border border-border bg-surface shadow-card" aria-label="Qui attend une réponse ?">
+    <section className="mb-6 overflow-hidden rounded-[20px] border border-border bg-surface shadow-card" aria-label="Qui attend une réponse ?">
       <div className="flex items-baseline justify-between gap-3 px-4 py-3 sm:px-5">
         <h2 className="text-[17px] font-medium leading-tight text-foreground">Qui attend une réponse ?</h2>
         <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">{liste.length}</span>

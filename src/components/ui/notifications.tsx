@@ -60,7 +60,7 @@ function PushRow() {
     }
   };
   return (
-    <div className="mx-4 mb-3 rounded-[16px] bg-surface px-4 py-2.5">
+    <div className="mx-4 mb-3 rounded-[20px] bg-surface px-4 py-2.5">
       {state === "enabled" ? (
         // Une seule ligne discrète : état à gauche, « Tester » et « Désactiver » à droite.
         <div className="flex items-center gap-3 text-[13px]">

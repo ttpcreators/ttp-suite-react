@@ -969,7 +969,7 @@ export function Debrief() {
 
       {/* À débriefer : UNE file (collabs publiées depuis 7 jours + briefs terminés, sans doublon) */}
       {queue.length > 0 && (
-        <section className="rounded-[22px] bg-surface p-5 sm:p-6">
+        <section className="rounded-[24px] bg-surface p-5 sm:p-6">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="text-[15px] font-medium text-foreground">À débriefer <span className="ml-1 tabular-nums text-muted-foreground">{queue.length}</span></h2>
             <span className="hidden text-[12px] text-muted-foreground sm:inline">Le bilan se remplit avec les chiffres des posts, il reste à l'envoyer à la marque</span>
@@ -1028,19 +1028,19 @@ export function Debrief() {
 
       {/* Contenu */}
       {loading ? (
-        <div className="rounded-[22px] bg-surface p-5">
+        <div className="rounded-[24px] bg-surface p-5">
           <AnimatedBadge status="loading" size="sm">
             Chargement…
           </AnimatedBadge>
         </div>
       ) : error ? (
-        <div className="rounded-[22px] bg-surface p-5">
+        <div className="rounded-[24px] bg-surface p-5">
           <AnimatedBadge status="danger" size="sm">
             Erreur de chargement
           </AnimatedBadge>
         </div>
       ) : shown.length === 0 ? (
-        <div className="rounded-[22px] bg-surface px-6 py-12 text-center">
+        <div className="rounded-[24px] bg-surface px-6 py-12 text-center">
           <div className="mx-auto mb-3 w-fit"><FileCard formatFile="doc" /></div>
           <div className="text-sm font-medium text-foreground">Aucun debrief pour le moment</div>
           <div className="mt-1.5 text-xs text-faint">
@@ -1066,7 +1066,7 @@ export function Debrief() {
           ))}
         </div>
       ) : view === "list" ? (
-        <div className="overflow-hidden rounded-[22px] bg-surface">
+        <div className="overflow-hidden rounded-[24px] bg-surface">
           {shown.map((d, index) => (
             <div
               key={`${d.brand}-${index}`}
@@ -1095,7 +1095,7 @@ export function Debrief() {
           ))}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-[22px] bg-surface">
+        <div className="overflow-x-auto rounded-[24px] bg-surface">
           <table className="w-full min-w-[640px] border-collapse text-left">
             <thead>
               <tr className="border-b border-border bg-panel text-[12px] font-medium text-muted-foreground">
@@ -1366,7 +1366,7 @@ function DebriefCard({ d, missing, actions, onComplete }: { d: Debrief; missing:
   const hasRevenue = !!d.revenue && d.revenue !== "—";
   const period = d.period && d.period !== "—" ? d.period : "";
   return (
-    <article className="flex flex-col rounded-[22px] bg-surface p-5 sm:p-6">
+    <article className="flex flex-col rounded-[24px] bg-surface p-5 sm:p-6">
       <header className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-[17px] font-medium leading-tight text-foreground">
@@ -1444,7 +1444,7 @@ function DebriefCard({ d, missing, actions, onComplete }: { d: Debrief; missing:
 
       {/* Ce qui manque vraiment, et pourquoi */}
       {missing.length > 0 && (
-        <div className="mt-5 flex items-start gap-3 rounded-[14px] bg-panel px-4 py-3">
+        <div className="mt-5 flex items-start gap-3 rounded-[20px] bg-panel px-4 py-3">
           <div className="min-w-0 flex-1 text-[12.5px] leading-snug">
             <div className="font-medium text-foreground">Il manque : {missing.map((m) => m.label.toLowerCase()).join(", ")}</div>
             <div className="mt-0.5 text-muted-foreground">{missing[0].hint}</div>

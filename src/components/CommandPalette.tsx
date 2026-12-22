@@ -317,7 +317,7 @@ export function CommandPalette({
                         data-index={i}
                         onMouseMove={() => i !== safeIndex && setIndex(i)}
                         onClick={(ev) => choose(e, ev.metaKey || ev.ctrlKey)}
-                        className={cn("flex cursor-pointer items-center gap-3 rounded-[14px] px-3 py-2.5", sel ? "bg-primary text-primary-foreground" : "text-foreground")}
+                        className={cn("flex cursor-pointer items-center gap-3 rounded-[20px] px-3 py-2.5", sel ? "bg-primary text-primary-foreground" : "text-foreground")}
                       >
                         <IconTile tone={sel ? undefined : e.tone} size="sm" className={sel ? "bg-primary-foreground/20 text-primary-foreground" : undefined}>
                           <e.icon />

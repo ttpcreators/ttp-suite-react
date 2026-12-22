@@ -118,7 +118,7 @@ export function IosActionSheet({ title, message, actions, onCancel, cancelLabel:
         animate={{ y: 0 }}
         transition={reduce ? { duration: 0 } : SPRING}
       >
-        <div className="ios-actions overflow-hidden rounded-[14px]">
+        <div className="ios-actions overflow-hidden rounded-[20px]">
           {(title || message) && (
             <div className="border-b border-foreground/10 px-4 py-3.5 text-center">
               {title && <p className="text-[13px] font-semibold text-muted-foreground">{title}</p>}
@@ -143,7 +143,7 @@ export function IosActionSheet({ title, message, actions, onCancel, cancelLabel:
             </button>
           ))}
         </div>
-        <button type="button" onClick={onCancel} className="ios-actions h-[57px] w-full rounded-[14px] text-[19px] font-semibold text-primary">
+        <button type="button" onClick={onCancel} className="ios-actions h-[57px] w-full rounded-[20px] text-[19px] font-semibold text-primary">
           {cancelLabel}
         </button>
       </motion.div>

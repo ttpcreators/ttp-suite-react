@@ -159,7 +159,7 @@ export function FindContactsDialog({ initialCompany = "", knownEmails, knownPeop
     const done = inContacts(p);
     const email = added[p.id] || seenOf(p.id)?.email || "";
     return (
-      <div key={p.id} className="flex items-center gap-3 rounded-[16px] bg-surface p-3.5 shadow-sm shadow-black/[0.03]">
+      <div key={p.id} className="flex items-center gap-3 rounded-[20px] bg-surface p-3.5 shadow-sm shadow-black/[0.03]">
         <span className="relative shrink-0">
           <span className="grid h-11 w-11 place-items-center rounded-full bg-field text-[13px] font-semibold text-muted-foreground">{initials(p.name)}</span>
           <MailAvatar name={p.company} brand={p.company} brandDomain={p.domain || null} size="sm" className="absolute -bottom-1 -right-1 h-5 w-5 text-[9px] ring-2 ring-surface" fallback={null} fallbackClassName="hidden" />
@@ -204,7 +204,7 @@ export function FindContactsDialog({ initialCompany = "", knownEmails, knownPeop
 
   return (
     <Overlay className="fixed inset-0 z-[110] flex items-center justify-center bg-black/40 p-4" onClose={onClose} label="Trouver des contacts">
-      <div className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-[22px] bg-surface shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-[24px] bg-surface shadow-2xl" onClick={(e) => e.stopPropagation()}>
         {/* En-tête : titre, crédits, fermer */}
         <div className="flex items-start gap-3 px-6 pb-2 pt-5">
           <div className="min-w-0 flex-1">
@@ -221,7 +221,7 @@ export function FindContactsDialog({ initialCompany = "", knownEmails, knownPeop
 
         {/* Recherche */}
         <form onSubmit={(e) => { e.preventDefault(); void search(0); }} className="flex flex-col gap-3 px-6 pb-4 pt-2">
-          <div className="flex items-center gap-2 rounded-[16px] bg-field p-1.5 pl-4 ring-1 ring-transparent transition-shadow focus-within:ring-primary/40">
+          <div className="flex items-center gap-2 rounded-[20px] bg-field p-1.5 pl-4 ring-1 ring-transparent transition-shadow focus-within:ring-primary/40">
             <Search className="h-4 w-4 shrink-0 text-faint" />
             <input
               autoFocus
@@ -231,7 +231,7 @@ export function FindContactsDialog({ initialCompany = "", knownEmails, knownPeop
               aria-label="Marque ou site"
               className="h-10 min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-faint max-md:text-[16px]"
             />
-            <button type="submit" disabled={!company.trim() || busy} className="flex h-10 shrink-0 items-center gap-1.5 rounded-[12px] bg-primary px-5 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40">
+            <button type="submit" disabled={!company.trim() || busy} className="flex h-10 shrink-0 items-center gap-1.5 rounded-[16px] bg-primary px-5 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40">
               {busy ? <Spin size={14} /> : null} Chercher
             </button>
           </div>
@@ -296,7 +296,7 @@ export function FindContactsDialog({ initialCompany = "", knownEmails, knownPeop
               <p className="py-10 text-center text-[13px] text-muted-foreground">Les personnes trouvées s'afficheront ici, pour les retrouver sans repayer la recherche.</p>
             ) : (
               <div className="flex flex-col gap-2">
-                <div className="flex items-center gap-2 rounded-[12px] bg-surface px-3 shadow-sm shadow-black/[0.03]">
+                <div className="flex items-center gap-2 rounded-[16px] bg-surface px-3 shadow-sm shadow-black/[0.03]">
                   <Search className="h-3.5 w-3.5 text-faint" />
                   <input value={histQ} onChange={(e) => setHistQ(e.target.value)} placeholder="Chercher dans l'historique (nom, marque, poste)" aria-label="Chercher dans l'historique" className="h-9 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-faint max-md:text-[16px]" />
                 </div>
@@ -306,7 +306,7 @@ export function FindContactsDialog({ initialCompany = "", knownEmails, knownPeop
           ) : busy && !res ? (
             <div className="flex flex-col gap-2">
               {Array.from({ length: 4 }, (_, i) => (
-                <div key={i} className="flex animate-pulse items-center gap-3 rounded-[16px] bg-surface p-3.5">
+                <div key={i} className="flex animate-pulse items-center gap-3 rounded-[20px] bg-surface p-3.5">
                   <div className="h-11 w-11 rounded-full bg-field" />
                   <div className="flex-1 space-y-2"><div className="h-3 w-1/3 rounded bg-field" /><div className="h-3 w-2/3 rounded bg-field" /></div>
                 </div>

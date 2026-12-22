@@ -386,11 +386,11 @@ export function Idees() {
       </InlineForm>
 
       {rows === null ? (
-        <div className="rounded-[22px] bg-card px-4 py-3">
+        <div className="rounded-[24px] bg-card px-4 py-3">
           <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
         </div>
       ) : filtered !== null && filtered.length === 0 ? (
-        <div className="rounded-[22px] bg-card px-4 py-6 text-sm text-muted-foreground">
+        <div className="rounded-[24px] bg-card px-4 py-6 text-sm text-muted-foreground">
           {error
             ? "Impossible de charger les idées."
             : rows.length > 0
@@ -400,11 +400,11 @@ export function Idees() {
       ) : (
         <div className="flex flex-col gap-3">
           {(filtered ?? []).map((row) => (
-            <SwipeRow key={row.id} className="rounded-[22px]" actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void removeRow(row.id) }]}>
+            <SwipeRow key={row.id} className="rounded-[24px]" actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void removeRow(row.id) }]}>
               <div
                 // Un clic sur l'idée efface son repère « nouveau ».
                 onClickCapture={() => activity.keys.has(`idea:${row.id}`) && void markActivityRead("idea", row.id)}
-                className="relative overflow-hidden rounded-[22px] bg-card p-4 pl-5 transition-colors hover:bg-rowhover"
+                className="relative overflow-hidden rounded-[24px] bg-card p-4 pl-5 transition-colors hover:bg-rowhover"
               >
                 {editId === row.id ? (
                   <div className="flex flex-col gap-2">

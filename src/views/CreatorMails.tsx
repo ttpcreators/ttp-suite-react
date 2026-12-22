@@ -225,7 +225,7 @@ function StatusPanel({
 
       {open && (
         <Overlay className="fixed inset-0 z-[120] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClose={close} label={label}>
-          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[440px] rounded-t-[22px] bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:rounded-[22px] sm:shadow-xl">
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[440px] rounded-t-[24px] bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:rounded-[24px] sm:shadow-xl">
             <div className="mb-3 flex items-start justify-between gap-3 px-1">
               <div className="min-w-0">
                 <h2 className="text-[17px] font-semibold text-foreground">{forCreator ? t("Ton avis sur cet échange") : t("Statut de l'échange")}</h2>
@@ -348,7 +348,7 @@ function Feed({ items, mode, creatorName }: { items: FeedItem[]; mode: Mode; cre
               </span>
             </span>
             {e.comment && (
-              <p className={cn("whitespace-pre-wrap rounded-[22px] bg-surface px-3.5 py-2.5 text-[13px] text-foreground [overflow-wrap:anywhere]", mine ? "rounded-br-md" : "rounded-bl-md")}>
+              <p className={cn("whitespace-pre-wrap rounded-[24px] bg-surface px-3.5 py-2.5 text-[13px] text-foreground [overflow-wrap:anywhere]", mine ? "rounded-br-md" : "rounded-bl-md")}>
                 {e.comment}
               </p>
             )}
@@ -1224,7 +1224,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         </div>
         {/* Adresses attribuées par l'agence : le créateur les voit (et les copie) d'un coup d'œil. */}
         {shownAddresses.length === 1 && (
-          <div className="mt-1.5 flex min-w-0 items-center gap-2 rounded-[10px] bg-field px-3 py-2">
+          <div className="mt-1.5 flex min-w-0 items-center gap-2 rounded-[14px] bg-field px-3 py-2">
             <AtSign className="h-4 w-4 shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1">
               <span className="block text-[11px] leading-tight text-muted-foreground">{mode === "creator" ? t("Ton adresse mail") : t("Adresse de {name}", { name: creatorName })}</span>
@@ -1236,7 +1236,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
           </div>
         )}
         {several && (
-          <div className="mt-1.5 min-w-0 rounded-[10px] bg-field px-3 py-2">
+          <div className="mt-1.5 min-w-0 rounded-[14px] bg-field px-3 py-2">
             <span className="flex items-center gap-2 text-[11px] leading-tight text-muted-foreground">
               <AtSign className="h-4 w-4 shrink-0" />
               {mode === "creator" ? t("Tes adresses mail") : t("Adresses de {name}", { name: creatorName })}
@@ -1546,7 +1546,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
               rows={1}
               aria-label={asAgency ? t("Écrire une remarque") : toBrand ? t("Répondre à la marque") : t("Écrire à ton agence")}
               placeholder={asAgency ? t("Écris à {name}…", { name: creatorName.split(" ")[0] }) : toBrand ? t("Ta réponse à {brand}…", { brand: brandName }) : t("Écris à ton agence…")}
-              className="max-h-40 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] border border-border bg-surface px-4 py-2.5 text-[16px] leading-snug text-foreground outline-none [field-sizing:content] placeholder:text-faint focus:border-primary"
+              className="max-h-40 min-h-11 min-w-0 flex-1 resize-none rounded-[24px] border border-border bg-surface px-4 py-2.5 text-[16px] leading-snug text-foreground outline-none [field-sizing:content] placeholder:text-faint focus:border-primary"
             />
             <button
               type="button"
@@ -1580,7 +1580,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
 
   // Messagerie en un seul panneau : barre d'icônes, liste, lecture (hauteur fixe sur ordinateur).
   return (
-    <div ref={rootRef} className={cn("flex min-w-0 scroll-mt-[calc(env(safe-area-inset-top)+3.5rem)] flex-col overflow-hidden rounded-[22px] bg-surface", simple && "max-lg:-mx-4 max-lg:overflow-visible max-lg:rounded-none max-lg:border-x-0 max-lg:border-t-0 max-lg:border-b-0 max-lg:bg-transparent", "lg:grid lg:h-[min(900px,calc(100dvh-150px))] lg:min-h-[560px] lg:grid-cols-[72px_minmax(300px,340px)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[72px_minmax(330px,400px)_minmax(0,1fr)]")}>
+    <div ref={rootRef} className={cn("flex min-w-0 scroll-mt-[calc(env(safe-area-inset-top)+3.5rem)] flex-col overflow-hidden rounded-[24px] bg-surface", simple && "max-lg:-mx-4 max-lg:overflow-visible max-lg:rounded-none max-lg:border-x-0 max-lg:border-t-0 max-lg:border-b-0 max-lg:bg-transparent", "lg:grid lg:h-[min(900px,calc(100dvh-150px))] lg:min-h-[560px] lg:grid-cols-[72px_minmax(300px,340px)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[72px_minmax(330px,400px)_minmax(0,1fr)]")}>
       {rail}
       {pills}
       {list}

@@ -406,7 +406,7 @@ export function Engagement() {
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
       {/* Saisie (panneau façon Aperçu) */}
-      <section className="rounded-[22px] bg-surface p-5 xl:col-span-7">
+      <section className="rounded-[24px] bg-surface p-5 xl:col-span-7">
       <div className="mb-4 flex items-center gap-2 text-[14px] font-semibold text-foreground">
         <Calculator className="h-4 w-4 text-muted-foreground" /> Calculer un taux
       </div>
@@ -509,7 +509,7 @@ export function Engagement() {
       </section>
 
       {/* Résultat (panneau façon Aperçu) */}
-      <section className="flex flex-col rounded-[22px] bg-surface p-5 xl:col-span-5">
+      <section className="flex flex-col rounded-[24px] bg-surface p-5 xl:col-span-5">
         <div className="mb-4 flex items-center gap-2 text-[14px] font-semibold text-foreground">
           <Gauge className="h-4 w-4 text-muted-foreground" /> Résultat
         </div>
@@ -620,7 +620,7 @@ export function Engagement() {
 
       {/* Historique des mesures */}
       {history.length > 0 && (
-        <div className="rounded-[22px] bg-surface p-5">
+        <div className="rounded-[24px] bg-surface p-5">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <div className="flex items-center gap-2 text-[14px] font-semibold text-foreground">
               <History className="h-4 w-4 text-muted-foreground" />
@@ -735,7 +735,7 @@ function DetailModal({
   const isMoyen = entry.verdict === "Moyen";
   return (
     <Overlay className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClose={onClose}>
-      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-[22px] bg-surface p-5">
+      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-[24px] bg-surface p-5">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">

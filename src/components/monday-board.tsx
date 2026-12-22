@@ -43,7 +43,7 @@ function Ligne({ label, valeur, cible, note }: { label: string; valeur: number |
 
 function Colonne({ titre, sous, children }: { titre: string; sous: string; children: React.ReactNode }) {
   return (
-    <div className="min-w-0 rounded-[18px] border border-border p-4">
+    <div className="min-w-0 rounded-[22px] border border-border p-4">
       <div className="text-[15px] font-semibold text-foreground">{titre}</div>
       <div className="text-[12px] text-muted-foreground">{sous}</div>
       <div className="mt-2 divide-y divide-border">{children}</div>
@@ -107,8 +107,8 @@ export function MondayBoard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quotesKey, journalKey]);
 
-  if (erreur) return <section className="rounded-[22px] bg-surface p-5 text-[13px] text-muted-foreground">Tableau du lundi indisponible pour l'instant.</section>;
-  if (!t) return <section className="rounded-[22px] bg-surface p-5 text-[13px] text-muted-foreground">Tableau du lundi…</section>;
+  if (erreur) return <section className="rounded-[24px] bg-surface p-5 text-[13px] text-muted-foreground">Tableau du lundi indisponible pour l'instant.</section>;
+  if (!t) return <section className="rounded-[24px] bg-surface p-5 text-[13px] text-muted-foreground">Tableau du lundi…</section>;
   const s = t[vue];
   const m = t.mois;
   const pct = m.cible ? Math.min(100, Math.round((m.montantHT / m.cible) * 100)) : null;
@@ -116,7 +116,7 @@ export function MondayBoard() {
   return (
     <>
     <TableauGianni acquisition={m.gianni} />
-    <section className="rounded-[22px] bg-surface p-5">
+    <section className="rounded-[24px] bg-surface p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-[17px] font-semibold text-foreground">Tableau du lundi</h2>
@@ -133,7 +133,7 @@ export function MondayBoard() {
         <Gianni s={s} />
         <Marc s={s} />
       </div>
-      <div className="mt-3 rounded-[18px] border border-border p-4">
+      <div className="mt-3 rounded-[22px] border border-border p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="text-[15px] font-semibold text-foreground">Ce mois-ci</span>
           <span className="text-[13px] tabular-nums text-foreground">

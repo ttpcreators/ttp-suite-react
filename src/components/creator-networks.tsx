@@ -81,7 +81,7 @@ export function CreatorNetworks({ ig, tt, yt, canConnect, busy, preview, onConne
       </div>
       <div className="grid gap-2.5 sm:grid-cols-2">
         {cards.map((c) => (
-          <div key={c.net} className="flex flex-col gap-3 rounded-[20px] bg-surface p-4 shadow-sm">
+          <div key={c.net} className="flex flex-col gap-3 rounded-[24px] bg-surface p-4 shadow-sm">
             <div className="flex items-center gap-2">
               <PlatformIcon platform={c.net} className="h-4 w-4 text-foreground" />
               <span className="text-[15px] font-semibold text-foreground">{c.name}</span>

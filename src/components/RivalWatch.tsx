@@ -179,7 +179,7 @@ export function RivalWatch() {
   if (rows === null) return <AnimatedBadge status="loading" size="sm">Chargement des agences…</AnimatedBadge>;
   if (missing) {
     return (
-      <div className="rounded-[22px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
+      <div className="rounded-[24px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
         Cette partie n'est pas encore activée : une mise à jour est en attente (voir Réglages › Diagnostic).
       </div>
     );
@@ -188,7 +188,7 @@ export function RivalWatch() {
   return (
     <div className="space-y-4">
       {/* Ajouter une agence */}
-      <div className="rounded-[22px] bg-surface p-4 sm:p-5">
+      <div className="rounded-[24px] bg-surface p-4 sm:p-5">
         <div className="flex flex-col gap-2 sm:flex-row">
           <input
             value={input}
@@ -223,7 +223,7 @@ export function RivalWatch() {
 
       {/* Point de comparaison : le compte TTP */}
       {self?.data && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[16px] bg-primary/[0.06] px-4 py-3 text-[12px]">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[20px] bg-primary/[0.06] px-4 py-3 text-[12px]">
           <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">TOI</span>
           <span className="font-semibold text-foreground">@{self.username}</span>
           <span className="text-muted-foreground"><span className="font-semibold text-foreground">{fmtCompact(self.data.followers ?? 0)}</span> abonnés</span>
@@ -235,7 +235,7 @@ export function RivalWatch() {
       )}
 
       {rivals.length === 0 ? (
-        <div className="rounded-[22px] bg-surface px-6 py-10 text-center">
+        <div className="rounded-[24px] bg-surface px-6 py-10 text-center">
           <Binoculars className="mx-auto h-8 w-8 text-faint" />
           <p className="mt-2 text-[14px] font-semibold text-foreground">Aucune agence suivie pour l'instant</p>
           <p className="mx-auto mt-1 max-w-md text-[12px] text-muted-foreground">Ajoute le @ Instagram d'une agence concurrente : l'app suit sa croissance chaque jour, repère les créateurs qu'elle met en avant et les marques avec qui elle travaille.</p>
@@ -300,7 +300,7 @@ function RivalCard({ r, busy, pool, roster, known, people, emailDom, onRefresh, 
   const shownC = allC ? creators : creators.slice(0, 6);
   const shownB = allB ? brands : brands.slice(0, 6);
   return (
-    <div className="rounded-[22px] bg-surface">
+    <div className="rounded-[24px] bg-surface">
       <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">
         <Pic src={d?.picture} name={d?.name || r.username} size={48} />
         <div className="min-w-0 flex-1">

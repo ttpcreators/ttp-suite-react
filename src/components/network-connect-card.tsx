@@ -54,7 +54,7 @@ export function NetworkConnectCard({
   const [confirm, setConfirm] = useState(false);
   const jour = since ? new Date(since).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : null;
   return (
-    <div className="rounded-[22px] border border-border bg-surface p-5 shadow-sm">
+    <div className="rounded-[24px] border border-border bg-surface p-5 shadow-sm">
       <div className="flex items-center gap-3.5">
         <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-field">
           <PlatformIcon platform={platform} className="h-6 w-6" />

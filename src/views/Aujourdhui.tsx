@@ -218,7 +218,7 @@ function Row({ it, selected, principal, onSelect, onVerb }: { it: TodayItem; sel
           onVerb();
         }}
         className={cn(
-          "inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-[8px] px-3 text-[13px] transition-colors max-sm:h-11",
+          "inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-[12px] px-3 text-[13px] transition-colors max-sm:h-11",
           principal ? "bg-primary font-medium text-primary-foreground hover:opacity-90" : "border border-input bg-surface text-foreground hover:bg-rowhover",
         )}
       >
@@ -233,7 +233,7 @@ function Row({ it, selected, principal, onSelect, onVerb }: { it: TodayItem; sel
 function InfoRows({ rows }: { rows: [string, ReactNode][] }) {
   if (!rows.length) return null;
   return (
-    <dl className="divide-y divide-border overflow-hidden rounded-[16px] bg-panel">
+    <dl className="divide-y divide-border overflow-hidden rounded-[20px] bg-panel">
       {rows.map(([k, v]) => (
         <div key={k} className="flex items-center justify-between gap-3 px-4 py-3 text-[14px]">
           <dt className="shrink-0 text-muted-foreground">{k}</dt>
@@ -433,7 +433,7 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
         {it.amount != null && <div className="mt-1 text-[38px] font-normal leading-none tracking-num tabular-nums text-foreground">{formatEuro(it.amount)}</div>}
         {pill && <div className="mt-3">{pill}</div>}
         {explain && (
-          <div className="mt-4 space-y-3 rounded-[16px] bg-field p-4 text-[14px] leading-relaxed">
+          <div className="mt-4 space-y-3 rounded-[20px] bg-field p-4 text-[14px] leading-relaxed">
             <div>
               <div className="text-[12.5px] font-semibold text-muted-foreground">Ce que ça veut dire</div>
               <p className="mt-0.5 text-foreground">{explain.meaning}</p>
@@ -446,7 +446,7 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
         )}
         {rows.length > 0 && <div className="mt-5"><InfoRows rows={rows} /></div>}
         {it.depot && onOpenFile && (
-          <ul className="mt-4 divide-y divide-border overflow-hidden rounded-[16px] bg-panel">
+          <ul className="mt-4 divide-y divide-border overflow-hidden rounded-[20px] bg-panel">
             {it.depot.ids.map((id, i) => (
               <li key={id}>
                 <button type="button" onClick={() => onOpenFile(id)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-[14px] transition-colors hover:bg-rowhover">
@@ -459,7 +459,7 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
         )}
 
         {mail && (
-          <div className="mt-4 rounded-[16px] border border-border p-4">
+          <div className="mt-4 rounded-[20px] border border-border p-4">
             <div className="flex items-center gap-1.5">
               <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[13.5px] font-semibold text-primary">
                 <TtpSpark className="h-3.5 w-3.5 shrink-0" /> Relance préparée
@@ -480,7 +480,7 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
                 onChange={(e) => setDraft(e.target.value)}
                 rows={10}
                 aria-label="Texte de la relance"
-                className="mt-2 w-full resize-y rounded-[12px] bg-field p-3 text-[14px] leading-relaxed text-foreground outline-none focus:ring-2 focus:ring-ring/30"
+                className="mt-2 w-full resize-y rounded-[16px] bg-field p-3 text-[14px] leading-relaxed text-foreground outline-none focus:ring-2 focus:ring-ring/30"
               />
             ) : (
               <p className="mt-2 whitespace-pre-line text-[14px] leading-relaxed text-foreground">{draft ?? mail.body}</p>
@@ -491,7 +491,7 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
 
       {askPaid && onPaid && iv ? (
         <div className="shrink-0 pt-3">
-          <div className="rounded-[16px] bg-field p-4">
+          <div className="rounded-[20px] bg-field p-4">
             <p className="text-[15px] font-semibold text-foreground">La marque a payé ?</p>
             <p className="mt-1 text-[13.5px] leading-relaxed text-muted-foreground">
               La facture #{iv.ref} passe en payée, comme dans Facturation.{iv.creator ? " Le créateur est prévenu si un versement lui revient." : ""}
@@ -516,7 +516,7 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
         </div>
       ) : askLater ? (
         <div className="shrink-0 pt-3">
-          <div className="rounded-[16px] bg-field p-4">
+          <div className="rounded-[20px] bg-field p-4">
             <p className="text-[15px] font-semibold text-foreground">Elle revient quand ?</p>
             <p className="mt-1 text-[13.5px] leading-relaxed text-muted-foreground">La ligne sort de la liste jusqu'à ce jour-là.</p>
             <div className="mt-3 grid grid-cols-3 gap-2">
@@ -1182,7 +1182,7 @@ export function Aujourdhui() {
           <button
             type="button"
             onClick={() => go("agent")}
-            className="flex h-10 shrink-0 items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-[14px] text-foreground transition-colors hover:bg-rowhover max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:px-0"
+            className="flex h-10 shrink-0 items-center gap-2 rounded-[14px] border border-border bg-surface px-3 text-[14px] text-foreground transition-colors hover:bg-rowhover max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:px-0"
             aria-label="Demander à Alfred"
             title="Demander à Alfred"
           >
@@ -1196,7 +1196,7 @@ export function Aujourdhui() {
           <button
             type="button"
             onClick={newTask}
-            className="flex h-10 shrink-0 items-center gap-1.5 rounded-[10px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:px-0"
+            className="flex h-10 shrink-0 items-center gap-1.5 rounded-[14px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:px-0"
             aria-label="Nouvelle tâche"
             title="Nouvelle tâche"
           >
@@ -1218,7 +1218,7 @@ export function Aujourdhui() {
       <div ref={rootRef}>
         {header}
         {loadError ? (
-          <div className="rounded-[20px] bg-surface p-6 text-sm text-muted-foreground">Impossible de charger ta journée.</div>
+          <div className="rounded-[24px] bg-surface p-6 text-sm text-muted-foreground">Impossible de charger ta journée.</div>
         ) : (
           <AnimatedBadge status="loading" size="sm">Chargement de ta journée…</AnimatedBadge>
         )}
@@ -1332,7 +1332,7 @@ export function Aujourdhui() {
           {canAgent && <EnvoisDuJour />}
           <div ref={listRef} tabIndex={-1} role="listbox" aria-label="Actions à traiter" className="outline-none">
             {sections.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 rounded-[14px] border border-border bg-surface px-6 py-12 text-center shadow-card">
+              <div className="flex flex-col items-center gap-3 rounded-[20px] border border-border bg-surface px-6 py-12 text-center shadow-card">
                 <IconTile tone="ok" size="lg">
                   <Check />
                 </IconTile>
@@ -1341,7 +1341,7 @@ export function Aujourdhui() {
             ) : (
               shownSections.map((s) => (
                 <section key={s.id} className="mb-6">
-                  <div className="divide-y divide-border overflow-hidden rounded-[14px] border border-border bg-surface shadow-card">
+                  <div className="divide-y divide-border overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
                     <div className="flex items-baseline justify-between gap-3 px-4 py-3 sm:px-5">
                       <h2 className="flex items-center gap-2 text-[17px] font-medium leading-tight text-foreground">
                         {/* Un soleil à côté de « Aujourd'hui » (Marc, 22/12). */}
@@ -1383,7 +1383,7 @@ export function Aujourdhui() {
                 {doneOpen && (
                   <ul className="mt-1 space-y-1 pl-1">
                     {done.map((d) => (
-                      <li key={d.id} className="flex items-center gap-3 rounded-[14px] px-2 py-1.5">
+                      <li key={d.id} className="flex items-center gap-3 rounded-[20px] px-2 py-1.5">
                         <IconTile tone="ok" size="sm">
                           <Check />
                         </IconTile>
@@ -1432,7 +1432,7 @@ export function Aujourdhui() {
         {isLg && (
           <aside className="min-w-0">
             {inspector ? (
-              <div className="sticky top-4 flex h-[calc(100dvh-9rem)] min-h-[480px] flex-col rounded-[14px] border border-border bg-surface p-5 shadow-card">{inspector}</div>
+              <div className="sticky top-4 flex h-[calc(100dvh-9rem)] min-h-[480px] flex-col rounded-[20px] border border-border bg-surface p-5 shadow-card">{inspector}</div>
             ) : (
               <div className="flex flex-col gap-6">
                 <AgendaDuJour rdv={rdvDuJour} onOpen={() => go("planning")} />
@@ -1460,7 +1460,7 @@ export function Aujourdhui() {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="flex max-h-[88dvh] w-full flex-col rounded-t-[22px] bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-7 sm:max-w-[480px] sm:rounded-[22px] sm:pt-5"
+              className="flex max-h-[88dvh] w-full flex-col rounded-t-[24px] bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-7 sm:max-w-[480px] sm:rounded-[24px] sm:pt-5"
             >
               {inspector}
             </div>

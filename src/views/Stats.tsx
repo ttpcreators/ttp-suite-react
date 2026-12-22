@@ -84,7 +84,7 @@ function parsePct(s: string | null): number {
 
 function ChartCard({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-[22px] bg-surface p-5">
+    <div className="rounded-[24px] bg-surface p-5">
       <div className="mb-1 text-sm font-semibold text-foreground">{title}</div>
       {subtitle && <div className="mb-3 text-[11px] text-faint">{subtitle}</div>}
       {children}
@@ -109,7 +109,7 @@ function RevenueChart({ points }: { points: RevenuePoint[] }) {
     { k: 0, label: "Tout" },
   ];
   return (
-    <div className="rounded-[22px] bg-surface p-5">
+    <div className="rounded-[24px] bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="text-sm font-semibold text-foreground">Chiffre d'affaires HT</div>
@@ -194,7 +194,7 @@ function monthsEndingAt(endKey: string, n: number): string[] {
 /** Carte de comparaison : valeur courante + variation vs période de référence (tuile grise : posée dans la carte blanche de la Comparaison). */
 function CompareCard({ label, current, previous, delta, curLbl, prevLbl }: { label: string; current: string; previous: string; delta: number | null; curLbl: string; prevLbl: string }) {
   return (
-    <div className="rounded-[16px] bg-field p-4">
+    <div className="rounded-[20px] bg-field p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="text-[12px] font-medium text-muted-foreground">{label}</div>
         {delta != null && (
@@ -447,7 +447,7 @@ export function Stats() {
   return (
     <div className="space-y-4">
       {/* KPIs */}
-      <div className="grid grid-cols-2 gap-x-4 gap-y-5 rounded-[22px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-5 rounded-[24px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
         {money && (
           <>
             <StatCard
@@ -506,7 +506,7 @@ export function Stats() {
 
       {/* Comparaison de période */}
       {money && (
-      <div className="rounded-[22px] bg-surface p-5">
+      <div className="rounded-[24px] bg-surface p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <div className="text-sm font-semibold text-foreground">Comparaison</div>
           <div className="flex flex-wrap items-center gap-2">

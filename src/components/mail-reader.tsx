@@ -279,7 +279,7 @@ export function MailItem({
           {...enter}
           type="button"
           onClick={onToggle}
-          className="flex w-full items-center gap-3 rounded-[14px] border border-border bg-surface px-3.5 py-3 text-left transition-colors hover:bg-rowhover"
+          className="flex w-full items-center gap-3 rounded-[20px] border border-border bg-surface px-3.5 py-3 text-left transition-colors hover:bg-rowhover"
         >
           <Initial name={m.from} email={m.fromEmail} agency={m.fromAgency} size="sm" />
           <span className="min-w-0 flex-1">
@@ -293,7 +293,7 @@ export function MailItem({
       );
     }
     return (
-      <motion.article {...enter} className="flex flex-col rounded-[14px] border border-border bg-surface p-3.5 sm:p-4">
+      <motion.article {...enter} className="flex flex-col rounded-[20px] border border-border bg-surface p-3.5 sm:p-4">
         <div className="flex cursor-pointer items-start gap-3" onClick={headClick(onToggle)}>
           <Initial name={m.from} email={m.fromEmail} agency={m.fromAgency} size="md" />
           <span className="min-w-0 flex-1">

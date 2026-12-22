@@ -249,7 +249,7 @@ export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer, apercu,
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0">
           {/* État de la journée */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[20px] bg-surface p-5 shadow-sm">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[24px] bg-surface p-5 shadow-sm">
             <ProgressRing value={done.length + pendingNow ? done.length / (done.length + pendingNow) : 1} />
             <div className="min-w-0 flex-1">
               <div className="text-[16px] font-semibold leading-snug text-foreground">
@@ -278,7 +278,7 @@ export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer, apercu,
           {/* Actions par moment */}
           <div role="listbox" aria-label={t("Actions à traiter")} className="mt-5">
             {sections.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 rounded-[20px] bg-surface px-6 py-12 text-center">
+              <div className="flex flex-col items-center gap-3 rounded-[24px] bg-surface px-6 py-12 text-center">
                 <IconTile tone="ok" size="lg">
                   <Check />
                 </IconTile>
@@ -305,7 +305,7 @@ export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer, apercu,
                           data-ct-id={it.id}
                           onClick={() => select(it.id, true)}
                           className={cn(
-                            "flex cursor-pointer items-center gap-3 rounded-[14px] px-3 py-2.5 transition-colors",
+                            "flex cursor-pointer items-center gap-3 rounded-[20px] px-3 py-2.5 transition-colors",
                             on ? "bg-primary/[0.06] ring-[1.5px] ring-primary" : "hover:bg-rowhover",
                           )}
                         >
@@ -363,7 +363,7 @@ export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer, apercu,
                 {doneOpen && (
                   <ul className="mt-1 space-y-1 pl-1">
                     {done.map((d) => (
-                      <li key={d.id} className="flex items-center gap-3 rounded-[14px] px-2 py-1.5">
+                      <li key={d.id} className="flex items-center gap-3 rounded-[20px] px-2 py-1.5">
                         <IconTile tone="ok" size="sm">
                           <Check />
                         </IconTile>
@@ -400,7 +400,7 @@ export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer, apercu,
         {/* Détail : à droite sur grand écran */}
         {isLg && (
           <aside className="min-w-0">
-            <div className="sticky top-4 flex h-[calc(100dvh-9rem)] min-h-[440px] flex-col rounded-[22px] bg-surface p-5 shadow-sm">
+            <div className="sticky top-4 flex h-[calc(100dvh-9rem)] min-h-[440px] flex-col rounded-[24px] bg-surface p-5 shadow-sm">
               {inspector ?? (
                 <div className="grid flex-1 place-items-center text-center text-[14px] text-muted-foreground">{t("Choisis une ligne pour voir le détail.")}</div>
               )}
@@ -419,7 +419,7 @@ export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer, apercu,
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="flex max-h-[88dvh] w-full flex-col rounded-t-[22px] bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-7 sm:max-w-[480px] sm:rounded-[22px] sm:pt-5"
+              className="flex max-h-[88dvh] w-full flex-col rounded-t-[24px] bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-7 sm:max-w-[480px] sm:rounded-[24px] sm:pt-5"
             >
               {inspector}
             </div>
@@ -465,7 +465,7 @@ function Inspector({ it, title, kind, rows, verb, busy, onPrimary, secondary, on
           </button>
         </div>
         <h2 className="mt-3 text-[24px] font-bold leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]">{title}</h2>
-        <dl className="mt-5 divide-y divide-border overflow-hidden rounded-[16px] bg-panel">
+        <dl className="mt-5 divide-y divide-border overflow-hidden rounded-[20px] bg-panel">
           {rows.map(([k, v]) => (
             <div key={k} className="flex items-center justify-between gap-3 px-4 py-3 text-[14px]">
               <dt className="shrink-0 text-muted-foreground">{k}</dt>
@@ -546,7 +546,7 @@ function ContentSentForm({ busy, onSend, onCancel }: { busy: boolean; onSend: (e
         aria-label={t("Colle le lien WeTransfer ou Drive")}
         aria-invalid={bad || undefined}
         className={cn(
-          "h-12 w-full rounded-[14px] bg-field px-4 text-[16px] text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring",
+          "h-12 w-full rounded-[20px] bg-field px-4 text-[16px] text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring",
           bad && "ring-2 ring-wait",
         )}
       />

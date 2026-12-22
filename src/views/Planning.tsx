@@ -282,7 +282,7 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
 
   if (error && !rows)
     return (
-      <div className="rounded-[14px] border border-border bg-surface p-6 text-[14px] text-muted-foreground shadow-card">
+      <div className="rounded-[20px] border border-border bg-surface p-6 text-[14px] text-muted-foreground shadow-card">
         Impossible de charger le planning.
       </div>
     );
@@ -359,7 +359,7 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
         <span className="text-foreground">{dateDuJour()}</span> · {todayLine}
       </p>
       {proches.length > 0 && (
-        <div role="note" className="relative overflow-hidden rounded-[14px] border border-border bg-surface py-3 pl-5 pr-4 text-[13px] leading-relaxed text-muted-foreground shadow-card">
+        <div role="note" className="relative overflow-hidden rounded-[20px] border border-border bg-surface py-3 pl-5 pr-4 text-[13px] leading-relaxed text-muted-foreground shadow-card">
           <span aria-hidden className="absolute inset-y-3 left-2 w-[3px] rounded-full bg-wait" />
           <div className="mb-0.5 text-[14px] font-medium text-wait">Sponsos trop rapprochés</div>
           {proches.map((p) => (
@@ -392,7 +392,7 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
               <select
                 value={filterName}
                 onChange={(e) => setOnlyCreator(e.target.value)}
-                className={`${phone ? "h-11 text-[14px]" : "h-9 text-[13px]"} appearance-none rounded-[10px] border bg-surface pl-3 pr-8 text-foreground outline-none transition-colors hover:bg-rowhover focus-visible:border-primary ${filterName ? "border-primary" : "border-input"}`}
+                className={`${phone ? "h-11 text-[14px]" : "h-9 text-[13px]"} appearance-none rounded-[14px] border bg-surface pl-3 pr-8 text-foreground outline-none transition-colors hover:bg-rowhover focus-visible:border-primary ${filterName ? "border-primary" : "border-input"}`}
               >
                 <option value="">Toutes les créatrices</option>
                 {creatorNames.map((n) => (

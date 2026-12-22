@@ -423,7 +423,7 @@ export function Collabs() {
           email={email}
           brand={row.brand}
           brandDomain={siteOf(row.brand) || brandDomainFrom(brandContacts, row.brand)}
-          className={size === "lg" ? "h-14 w-14 rounded-[16px]" : "h-9 w-9 rounded-[11px]"}
+          className={size === "lg" ? "h-14 w-14 rounded-[20px]" : "h-9 w-9 rounded-[11px]"}
           // Pas de logo trouvé : monogramme encre, comme un logo de marque (« PI », « OA »).
           fallback={brandInitials(row.brand)}
           fallbackClassName={cn(
@@ -931,7 +931,7 @@ export function Collabs() {
   const renderCard = (row: Row): ReactElement => {
     if (editId === row.id) {
       return (
-        <div key={row.id} className="flex flex-col rounded-[22px] bg-card p-4">
+        <div key={row.id} className="flex flex-col rounded-[24px] bg-card p-4">
           <div className="mb-3 flex items-center justify-between">
             <div className="text-sm font-semibold">Modifier</div>
             <button type="button" onClick={() => setEditId(null)} className="text-faint hover:text-foreground" title="Annuler">
@@ -967,7 +967,7 @@ export function Collabs() {
 
     return (
       <SwipeRow key={row.id} className="rounded-2xl" actions={[{ key: "archive", label: "Archiver", icon: Archive, tone: "gray", onClick: () => void setStatus(row, "archivee") }, { key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void del(row) }]}>
-        <div className="flex flex-col rounded-[22px] bg-card p-4 transition-colors hover:bg-rowhover">
+        <div className="flex flex-col rounded-[24px] bg-card p-4 transition-colors hover:bg-rowhover">
           {/* En-tête : logo + marque + menu */}
           <div className="flex items-start justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -1267,7 +1267,7 @@ export function Collabs() {
       const pleines = colonnes.filter((c) => c.rows.length > 0);
       return (
         <div className="flex flex-col gap-3">
-          <section aria-label="Collabs par étape" className="flex flex-col gap-2.5 rounded-[16px] border border-border bg-surface p-4 shadow-card">
+          <section aria-label="Collabs par étape" className="flex flex-col gap-2.5 rounded-[20px] border border-border bg-surface p-4 shadow-card">
             <span className="flex h-2.5 gap-0.5 overflow-hidden rounded-[3px]" aria-hidden>
               {pleines.map((c) => (
                 <span key={c.key} className={ETAPE_BG[c.key]} style={{ flex: c.rows.length }} />
@@ -1283,7 +1283,7 @@ export function Collabs() {
             </span>
           </section>
           {pleines.map((c) => (
-            <section key={c.key} aria-label={c.label} className="overflow-hidden rounded-[16px] border border-border bg-surface shadow-card">
+            <section key={c.key} aria-label={c.label} className="overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
               <div className="flex items-center gap-2 px-4 pb-2.5 pt-3.5">
                 {carre(c.key)}
                 <h2 className="flex-1 text-[17px] font-medium leading-tight text-foreground">{c.label}</h2>
@@ -1322,7 +1322,7 @@ export function Collabs() {
       <div className="-mx-1 overflow-x-auto px-1 pb-1">
         <div className="grid grid-cols-[repeat(5,minmax(200px,1fr))] items-start gap-3">
           {colonnes.map((c) => (
-            <section key={c.key} aria-label={c.label} className="flex min-w-0 flex-col gap-2 rounded-[14px] bg-border p-2">
+            <section key={c.key} aria-label={c.label} className="flex min-w-0 flex-col gap-2 rounded-[20px] bg-border p-2">
               <div className="flex items-center gap-2 px-1.5 pb-0.5 pt-1.5">
                 {carre(c.key)}
                 <h2 className="flex-1 text-[14px] font-medium text-foreground">{c.label}</h2>
@@ -1336,7 +1336,7 @@ export function Collabs() {
                     key={r.id}
                     type="button"
                     onClick={() => pick(r.id)}
-                    className="flex w-full min-w-0 flex-col gap-2.5 rounded-[10px] border border-input bg-surface p-3 text-left transition-colors hover:border-muted-foreground/40"
+                    className="flex w-full min-w-0 flex-col gap-2.5 rounded-[14px] border border-input bg-surface p-3 text-left transition-colors hover:border-muted-foreground/40"
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       {brandTile(r, "h-6 w-6 rounded-[6px]", "text-[10px]")}
@@ -1362,7 +1362,7 @@ export function Collabs() {
               })}
               {/* Une collab naît à l'étape Signature : « Ajouter » n'est que dans Contrat. */}
               {c.key === "contrat" && (
-                <button type="button" onClick={() => setFormOpen(true)} className="h-8 rounded-[8px] px-2 text-left text-[13px] text-muted-foreground transition-colors hover:bg-surface/70 hover:text-foreground">
+                <button type="button" onClick={() => setFormOpen(true)} className="h-8 rounded-[12px] px-2 text-left text-[13px] text-muted-foreground transition-colors hover:bg-surface/70 hover:text-foreground">
                   + Ajouter
                 </button>
               )}
@@ -1383,7 +1383,7 @@ export function Collabs() {
       { icon: TtpContacts, label: "Contact marque", value: row.contact },
     ].filter((f) => f.value);
     return (
-      <div className="flex min-w-0 flex-col gap-5 rounded-[22px] bg-surface p-5 md:p-6">
+      <div className="flex min-w-0 flex-col gap-5 rounded-[24px] bg-surface p-5 md:p-6">
         {/* En-tête : marque × créateur, actions */}
         <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
           {brandMark(row, "lg")}
@@ -1426,17 +1426,17 @@ export function Collabs() {
         <EtapesCollab step={row.step} ouvert={expanded.has(row.id)} onToggle={() => toggleExpand(row.id)}>{stepsListFor(row)}</EtapesCollab>
 
         {(facts.length > 0 || row.note || row.step >= 4) && (
-          <div className="flex flex-col gap-1.5 rounded-[20px] bg-panel p-4">
+          <div className="flex flex-col gap-1.5 rounded-[24px] bg-panel p-4">
             <h3 className="mb-1.5 text-[17px] font-semibold text-foreground">La collab</h3>
             {facts.map((f) => (
-              <div key={f.label} className="flex items-center gap-2.5 rounded-[12px] bg-surface px-3 py-2">
+              <div key={f.label} className="flex items-center gap-2.5 rounded-[16px] bg-surface px-3 py-2">
                 <f.icon className="h-4 w-4 shrink-0 text-muted-foreground" />
                 <span className="text-[13px] text-muted-foreground">{f.label}</span>
                 <span className="ml-auto truncate text-[13px] font-medium text-foreground">{f.value}</span>
               </div>
             ))}
             {row.note && (
-              <div className="flex items-start gap-2 rounded-[12px] bg-surface px-3 py-2 text-[13px] text-foreground/80">
+              <div className="flex items-start gap-2 rounded-[16px] bg-surface px-3 py-2 text-[13px] text-foreground/80">
                 <TtpNote className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                 <span className="whitespace-pre-line">{row.note}</span>
               </div>
@@ -1480,7 +1480,7 @@ export function Collabs() {
   let content: ReactElement;
   if (rows === null) {
     content = (
-      <div className="rounded-[22px] bg-card px-4 py-3">
+      <div className="rounded-[24px] bg-card px-4 py-3">
         <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
       </div>
     );
@@ -1491,11 +1491,11 @@ export function Collabs() {
       </div>
     );
   } else if (error && rows.length === 0) {
-    content = <div className="rounded-[22px] bg-card px-4 py-3 text-sm text-muted-foreground">Erreur de chargement.</div>;
+    content = <div className="rounded-[24px] bg-card px-4 py-3 text-sm text-muted-foreground">Erreur de chargement.</div>;
   } else if (rows.length === 0) {
-    content = <div className="rounded-[22px] bg-card px-4 py-8 text-center text-sm text-muted-foreground">Aucune collab</div>;
+    content = <div className="rounded-[24px] bg-card px-4 py-8 text-center text-sm text-muted-foreground">Aucune collab</div>;
   } else if (filtered.length === 0) {
-    content = <div className="rounded-[22px] bg-card px-4 py-8 text-center text-sm text-muted-foreground">{query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune collab pour ces filtres."}</div>;
+    content = <div className="rounded-[24px] bg-card px-4 py-8 text-center text-sm text-muted-foreground">{query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune collab pour ces filtres."}</div>;
   } else {
     // Rien d'ouvert : la première de la liste (la plus pressée), pas la première enregistrée.
     const selected = filtered.find((r) => r.id === selId) ?? rangerCollabs(filtered, actionDe, (r) => daysSince(reachedAt(r)))[0]?.lignes[0]?.row ?? filtered[0];
@@ -1523,7 +1523,7 @@ export function Collabs() {
         )}
       </div>
     ) : layout === "list" ? (
-      <div className="divide-y divide-border overflow-hidden rounded-[22px] bg-card">{filtered.map((r) => renderRow(r))}</div>
+      <div className="divide-y divide-border overflow-hidden rounded-[24px] bg-card">{filtered.map((r) => renderRow(r))}</div>
     ) : (
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{filtered.map((r) => renderCard(r))}</div>
     );
@@ -1549,7 +1549,7 @@ export function Collabs() {
               <button
                 type="button"
                 onClick={() => setFormOpen(true)}
-                className="flex h-10 shrink-0 items-center rounded-[10px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                className="flex h-10 shrink-0 items-center rounded-[14px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
               >
                 Nouvelle collab
               </button>

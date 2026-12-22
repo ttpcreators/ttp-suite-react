@@ -1633,7 +1633,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       return (
         <div>
           {bar}
-          <div className="grid place-items-center rounded-[22px] bg-surface py-20">
+          <div className="grid place-items-center rounded-[24px] bg-surface py-20">
             <Loader variant="dots" size={18} className="text-faint" label={`Ouverture du ${isQuote ? "devis" : "document"}`} />
           </div>
         </div>
@@ -2018,7 +2018,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
         </PageHeaderRow>
 
         {quotes.length > 0 && (
-          <div className="mb-5 grid grid-cols-1 gap-x-4 gap-y-5 rounded-[22px] bg-surface p-5 sm:grid-cols-3 sm:p-6">
+          <div className="mb-5 grid grid-cols-1 gap-x-4 gap-y-5 rounded-[24px] bg-surface p-5 sm:grid-cols-3 sm:p-6">
             {tiles.map((k) => (
               <div key={k.label} className="flex min-w-0 flex-col px-1 py-1">
                 <span className="text-[12px] leading-snug text-muted-foreground sm:text-[13px]">{k.label}</span>
@@ -2031,7 +2031,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
 
         {/* Devis à relancer aujourd'hui (J+2, J+5, J+10 après l'envoi), une seule ligne par devis. */}
         {aRelancer.length > 0 && (
-          <section className="mb-5 rounded-[22px] bg-surface p-4">
+          <section className="mb-5 rounded-[24px] bg-surface p-4">
             <div className="mb-2 text-[14px] font-semibold text-foreground">À relancer aujourd'hui · {aRelancer.length}</div>
             <div className="flex flex-col">
               {aRelancer.map((r, i) => {
@@ -2059,7 +2059,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
           <FilterBar value={quoteFilter} onChange={(v) => setQuoteFilter(v as QuoteShownStatus | "Tous")} options={chips} className="min-w-0 flex-1 md:min-w-auto md:flex-initial" />
         </div>
 
-        <div className="overflow-hidden rounded-[22px] bg-surface">
+        <div className="overflow-hidden rounded-[24px] bg-surface">
           <div className="hidden grid-cols-[1.1fr_2fr_1fr_1fr_1.1fr_1.4fr] gap-3 border-b border-border px-4 py-3 text-[12px] text-muted-foreground md:grid">
             <span>Réf.</span>
             <span>Marque × Créateur</span>
@@ -2181,7 +2181,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       {/* Téléphone : la facture s'ouvre en feuille (comme les autres « + »), pas dans la page. */}
       {editing && phone ? (
         <IosSheet onClose={() => closeEditor()} label={draft?.id ? `${isQuote ? "Devis" : "Facture"} ${draft.ref}` : isQuote ? "Nouveau devis" : "Nouvelle facture"}>
-          <div className="max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-[22px] bg-background px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-7">{renderEditor()}</div>
+          <div className="max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-[24px] bg-background px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-7">{renderEditor()}</div>
         </IosSheet>
       ) : null}
       {editing && !phone ? renderEditor() : quoteMode ? renderQuotes() : (<>
@@ -2244,7 +2244,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
 
       {/* Marge agence (sur le HT), séparée du TTC */}
       {billed.length > 0 && (
-        <div className="mb-5 grid grid-cols-2 gap-x-4 gap-y-5 rounded-[22px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
+        <div className="mb-5 grid grid-cols-2 gap-x-4 gap-y-5 rounded-[24px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
           {[
             { label: "Facturé HT", value: euroUi(finBilled.ht), foot: `${euroUi(finBilled.ttc)} TTC · TVA ${euroUi(finBilled.tva)}` },
             { label: "Commission TTP (HT)", value: euroUi(finBilled.commission), foot: `${fmtRate(Math.round(margePct * 10) / 10)} % du HT en moyenne` },
@@ -2275,7 +2275,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
 
       {/* Liste */}
       {/* Tableau dans UN panneau blanc (style B) */}
-      <div className="overflow-hidden rounded-[22px] bg-surface">
+      <div className="overflow-hidden rounded-[24px] bg-surface">
         <div className="hidden grid-cols-[0.8fr_2fr_1fr_1.1fr_1fr_1fr_1.4fr] gap-3 border-b border-border px-4 py-3 text-[12px] text-muted-foreground md:grid">
           <span>Réf.</span>
           <span>Marque × Créateur</span>

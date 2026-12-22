@@ -42,10 +42,10 @@ const champ = (t: EventTarget | null) => {
 };
 
 // Boutons de la refonte : 44 px sous le doigt sur téléphone, 40 px sur ordinateur, rayon 10.
-const primaire = "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-[10px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50 md:h-10";
-const secondaire = "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-[10px] border border-input bg-surface px-4 text-[14px] text-foreground transition-colors hover:bg-rowhover disabled:opacity-40 md:h-10";
-const discret = "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[10px] px-3 text-[14px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-40 md:h-10";
-const iconBtn = "grid size-11 shrink-0 place-items-center rounded-[10px] border border-input bg-surface text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground md:size-10";
+const primaire = "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-[14px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50 md:h-10";
+const secondaire = "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-[14px] border border-input bg-surface px-4 text-[14px] text-foreground transition-colors hover:bg-rowhover disabled:opacity-40 md:h-10";
+const discret = "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[14px] px-3 text-[14px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-40 md:h-10";
+const iconBtn = "grid size-11 shrink-0 place-items-center rounded-[14px] border border-input bg-surface text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground md:size-10";
 // Case à cocher dans un <label> de 44 px sur téléphone (la case garde son dessin de 16 px).
 const caseLabel = "grid size-11 shrink-0 cursor-pointer place-items-center md:size-auto";
 
@@ -263,7 +263,7 @@ export function AValiderFile({ items, alfredId, meta, agentBadge, origine, copie
 
       <div className="flex flex-col gap-4 md:grid md:grid-cols-[minmax(0,360px)_minmax(0,1fr)] md:items-start xl:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
         {/* La liste : une carte par envoi sur téléphone, des lignes dans une carte sur ordinateur. */}
-        <div className={cn("flex min-w-0 flex-col gap-2.5 md:gap-0 md:overflow-hidden md:rounded-[14px] md:border md:border-border md:bg-surface md:shadow-card", ouvert && "max-md:hidden")}>
+        <div className={cn("flex min-w-0 flex-col gap-2.5 md:gap-0 md:overflow-hidden md:rounded-[20px] md:border md:border-border md:bg-surface md:shadow-card", ouvert && "max-md:hidden")}>
           {items.map((x, k) => {
             const actif = k === i;
             const busy = occupe.has(x.id);
@@ -276,7 +276,7 @@ export function AValiderFile({ items, alfredId, meta, agentBadge, origine, copie
                 onClick={() => setCourantId(x.id)}
                 className={cn(
                   "flex min-w-0 gap-1 transition-colors",
-                  "max-md:rounded-[14px] max-md:border max-md:border-border max-md:bg-surface max-md:p-4 max-md:shadow-card",
+                  "max-md:rounded-[20px] max-md:border max-md:border-border max-md:bg-surface max-md:p-4 max-md:shadow-card",
                   "md:cursor-pointer md:gap-2 md:border-b md:border-l-[3px] md:border-b-border md:py-3.5 md:pl-3 md:pr-4 md:last:border-b-0",
                   actif ? "md:border-l-primary md:bg-background" : "md:border-l-transparent md:hover:bg-rowhover",
                   busy && "opacity-60",
@@ -298,7 +298,7 @@ export function AValiderFile({ items, alfredId, meta, agentBadge, origine, copie
                   {qui && <span className="truncate text-[13px] text-muted-foreground">Proposé par {qui}</span>}
                   {/* Téléphone : un extrait du texte et la raison, puis « Lire » et « Valider ». */}
                   {x.contenu && (
-                    <span className="line-clamp-3 whitespace-pre-line rounded-[10px] bg-background px-3 py-2.5 text-[15px] leading-[1.45] text-foreground/80 md:hidden">{x.contenu}</span>
+                    <span className="line-clamp-3 whitespace-pre-line rounded-[14px] bg-background px-3 py-2.5 text-[15px] leading-[1.45] text-foreground/80 md:hidden">{x.contenu}</span>
                   )}
                   {pourquoi && <span className={cn("text-[13px] leading-snug text-muted-foreground", actif ? "md:line-clamp-2" : "line-clamp-2 md:line-clamp-1")}>{pourquoi}</span>}
                   <span className="mt-1 flex gap-2 md:hidden">
@@ -316,7 +316,7 @@ export function AValiderFile({ items, alfredId, meta, agentBadge, origine, copie
         {/* La proposition courante, à lire avant de valider. */}
         {a && (
           <section ref={detailRef} aria-label="Proposition à lire"
-            className={cn("flex min-w-0 scroll-mt-4 flex-col overflow-hidden rounded-[14px] border border-border bg-surface shadow-card md:sticky md:top-4", !ouvert && "max-md:hidden", busyCourante && "opacity-60")}>
+            className={cn("flex min-w-0 scroll-mt-4 flex-col overflow-hidden rounded-[20px] border border-border bg-surface shadow-card md:sticky md:top-4", !ouvert && "max-md:hidden", busyCourante && "opacity-60")}>
             <button type="button" onClick={() => { setOuvert(false); setEdition(null); }}
               className="flex h-11 items-center gap-1 self-start px-3 text-[14px] text-muted-foreground md:hidden">
               <ChevronLeft className="h-5 w-5" aria-hidden /> Retour à la file
@@ -364,12 +364,12 @@ export function AValiderFile({ items, alfredId, meta, agentBadge, origine, copie
                       if (e.key === "Escape") { e.preventDefault(); setEdition(null); }
                       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void valider(a, ed.texte); }
                     }}
-                    className="min-w-0 flex-1 resize-y rounded-[10px] border border-input bg-field px-3.5 py-3 text-[15px] leading-[1.6] text-foreground outline-none focus:border-foreground" />
+                    className="min-w-0 flex-1 resize-y rounded-[14px] border border-input bg-field px-3.5 py-3 text-[15px] leading-[1.6] text-foreground outline-none focus:border-foreground" />
                 ) : a.contenu ? (
                   <div className="min-w-0 max-w-[560px] flex-1 whitespace-pre-wrap break-words text-[15px] leading-[1.6] text-foreground max-md:text-[16px]">{a.contenu}</div>
                 ) : null}
                 {aside && (
-                  <aside className={cn("flex flex-col gap-2 self-start rounded-[12px] bg-background p-4", (ed || a.contenu) ? "w-full lg:w-[260px] lg:shrink-0" : "w-full")}>
+                  <aside className={cn("flex flex-col gap-2 self-start rounded-[16px] bg-background p-4", (ed || a.contenu) ? "w-full lg:w-[260px] lg:shrink-0" : "w-full")}>
                     <span className="text-[14px] font-medium text-foreground">{aside.titre}</span>
                     <p className="whitespace-pre-wrap break-words text-[13px] leading-[1.45] text-foreground/80">{aside.texte}</p>
                   </aside>

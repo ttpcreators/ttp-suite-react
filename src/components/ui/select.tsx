@@ -31,11 +31,11 @@ const springs = {
 };
 
 const shape = {
-  bg: "rounded-[14px]",
-  item: "rounded-[14px]",
-  input: "rounded-[10px]",
-  focusRing: "rounded-[14px]",
-  container: "rounded-[16px]",
+  bg: "rounded-[20px]",
+  item: "rounded-[20px]",
+  input: "rounded-[14px]",
+  focusRing: "rounded-[20px]",
+  container: "rounded-[20px]",
 };
 
 // ─── useProximityHover (inlined) ─────────────────────────────────────────────

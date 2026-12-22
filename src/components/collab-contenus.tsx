@@ -61,7 +61,7 @@ export function CollabContenus({
     });
 
   return (
-    <div className="rounded-[20px] bg-panel p-4">
+    <div className="rounded-[24px] bg-panel p-4">
       <div className="mb-3 flex items-center gap-1.5">
         <h3 className="text-[17px] font-semibold text-foreground">Contenus reçus</h3>
         <HelpTip title="Contenus reçus">
@@ -73,7 +73,7 @@ export function CollabContenus({
           const Icone = ICONE[c.genre];
           const fait = !!c.transmis;
           return (
-            <div key={c.id} className="flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-[12px] bg-surface px-3 py-2">
+            <div key={c.id} className="flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-[16px] bg-surface px-3 py-2">
               <Icone className="h-4 w-4 shrink-0 text-muted-foreground" />
               <button type="button" onClick={() => ouvrir(c)} className="min-w-0 flex-1 basis-[160px] text-left">
                 <span className="block truncate text-[13.5px] font-medium text-foreground hover:underline">{c.nom}</span>

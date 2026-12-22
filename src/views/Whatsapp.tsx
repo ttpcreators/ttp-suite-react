@@ -510,7 +510,7 @@ export function WhatsappView() {
           {seqDues.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-[12px] text-faint">Aucune</div>
           ) : (
-            <div className="overflow-hidden rounded-[22px] bg-surface divide-y divide-border">{seqDues.map((x) => <SequenceRow key={x.r.id} x={x} />)}</div>
+            <div className="overflow-hidden rounded-[24px] bg-surface divide-y divide-border">{seqDues.map((x) => <SequenceRow key={x.r.id} x={x} />)}</div>
           )}
         </section>
       )}
@@ -526,7 +526,7 @@ export function WhatsappView() {
               Personne à relancer. Tout ton carnet a été touché il y a moins de {relanceDays} jours 🎯
             </div>
           ) : (
-            <div className="overflow-hidden rounded-[22px] bg-surface divide-y divide-border">{aRelancer.map((x) => <ContactRow key={x.r.id} x={x} showAgo />)}</div>
+            <div className="overflow-hidden rounded-[24px] bg-surface divide-y divide-border">{aRelancer.map((x) => <ContactRow key={x.r.id} x={x} showAgo />)}</div>
           )}
         </section>
       )}
@@ -544,7 +544,7 @@ export function WhatsappView() {
                 : "Tout le carnet a déjà été approché au moins une fois."}
             </div>
           ) : (
-            <div className="overflow-hidden rounded-[22px] bg-surface divide-y divide-border">{jamais.map((x) => <ContactRow key={x.r.id} x={x} />)}</div>
+            <div className="overflow-hidden rounded-[24px] bg-surface divide-y divide-border">{jamais.map((x) => <ContactRow key={x.r.id} x={x} />)}</div>
           )}
         </section>
       )}
@@ -555,7 +555,7 @@ export function WhatsappView() {
           <div className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
             <Clock className="h-3 w-3" /> En cours ({enCours.length})
           </div>
-          <div className="overflow-hidden rounded-[22px] bg-surface divide-y divide-border">
+          <div className="overflow-hidden rounded-[24px] bg-surface divide-y divide-border">
             {enCours
               .sort((a, b) => b.lastMs - a.lastMs)
               .map((x) => <ContactRow key={x.r.id} x={x} showAgo />)}
@@ -564,7 +564,7 @@ export function WhatsappView() {
       )}
 
       {/* 4) Journal d'activité (replié) */}
-      <section className="rounded-[22px] bg-card p-4">
+      <section className="rounded-[24px] bg-card p-4">
         <button type="button" onClick={() => setJournalOpen(!journalOpen)} className="flex w-full items-center gap-2 text-left">
           <span className="grid size-7 place-items-center rounded-full bg-panel text-muted-foreground"><ScrollText className="h-4 w-4" /></span>
           <span className="text-[13px] font-semibold tracking-tight text-foreground">Journal de prospection</span>

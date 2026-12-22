@@ -72,12 +72,13 @@
   --fs-note: 13px; /* note de bas de ligne */
 
   /* Rayons (refonte) : cartes et panneaux 14, boutons et champs 10, lignes 8. */
-  --radius: 0.625rem;
-  --r-panel: 14px;
-  --r-card: 14px;
-  --r-card-lg: 14px;
-  --r-row: 8px;
-  --r-field: 10px;
+  --radius: 0.875rem;
+  /* Coins plus arrondis partout (Marc, 22/12/2026). */
+  --r-panel: 20px;
+  --r-card: 20px;
+  --r-card-lg: 20px;
+  --r-row: 12px;
+  --r-field: 14px;
 
   /* Mouvement : survol et pression 120 ms ; inspecteur et feuilles 280 ms, sans rebond. */
   --dur-press: 120ms;
@@ -252,9 +253,9 @@
   --radius-sm: 6px;
   --radius-md: var(--r-field);
   --radius-lg: var(--r-row);
-  --radius-xl: 12px;
+  --radius-xl: 16px;
   --radius-2xl: var(--r-card);
-  --radius-3xl: 16px;
+  --radius-3xl: 22px;
   --radius-panel: var(--r-panel);
   --font-sans: var(--font-app);
   /* Échelle de texte : text-title, text-section, text-row, text-body, text-note. */
@@ -489,13 +490,13 @@ body {
 .shadow-sm {
   box-shadow: var(--shadow-card);
 }
-/* Anciennes cartes très arrondies (20 à 26 px) des pages pas encore refaites : arrondi 14 et
+/* Anciennes cartes très arrondies (20 à 26 px) des pages pas encore refaites : arrondi 20 (22/12) et
    trait fin dessiné par l'ombre (pas de bordure : rien ne bouge d'un pixel). Thèmes clairs
    seulement ; Verre et Noir gardent leur matière. */
 html:not([data-theme="verre"]):not([data-theme="noir"]):not(.dark)
   .shell-panel
   :is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-\[26px\], .rounded-3xl):is(.bg-surface, .bg-card):not(.border) {
-  border-radius: 14px;
+  border-radius: 20px;
   box-shadow: 0 0 0 1px var(--border), var(--shadow-card);
 }
 /* Grilles de chiffres (cellules séparées par des filets fins) : plus de contour
@@ -628,7 +629,7 @@ html:not([data-theme="verre"]):not([data-theme="noir"]):not(.dark)
   width: 100% !important;
   max-width: none !important;
   margin: 0 !important;
-  border-radius: 14px 14px 0 0 !important;
+  border-radius: 20px 20px 0 0 !important;
   border-bottom-width: 0 !important;
   max-height: calc(100dvh - 2.5rem - env(safe-area-inset-top)) !important;
   overflow-y: auto;
@@ -656,7 +657,7 @@ html:not([data-theme="verre"]):not([data-theme="noir"]):not(.dark)
     width: 100% !important;
     max-width: none !important;
     max-height: 82dvh !important;
-    border-radius: 14px 14px 0 0 !important;
+    border-radius: 20px 20px 0 0 !important;
     border-bottom-width: 0 !important;
     padding-bottom: env(safe-area-inset-bottom);
     box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.4) !important;

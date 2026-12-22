@@ -117,7 +117,7 @@ export function TodoTri<T extends TriTodo>(p: {
     "flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-full px-3 text-[14px] font-semibold transition-opacity disabled:opacity-50";
 
   return (
-    <section ref={rootRef} aria-label="À trier" className="flex flex-col gap-3 rounded-[20px] bg-surface p-3 sm:p-4">
+    <section ref={rootRef} aria-label="À trier" className="flex flex-col gap-3 rounded-[24px] bg-surface p-3 sm:p-4">
       <div className="flex items-center gap-2 px-1">
         <h3 className="text-[15px] font-semibold text-foreground">À trier</h3>
         <HelpTip title="À trier">
@@ -142,7 +142,7 @@ export function TodoTri<T extends TriTodo>(p: {
 
       {/* Relances sans réponse : proposées au classement d'un coup, la liste se lit avant. */}
       {n > 0 && (
-        <div className="flex flex-col gap-2 rounded-[14px] bg-panel px-3.5 py-3">
+        <div className="flex flex-col gap-2 rounded-[20px] bg-panel px-3.5 py-3">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
             <span className="text-[13px] font-semibold text-foreground">{pluriel(n, "relance")} sans réponse</span>
             <HelpTip title="Relances sans réponse">
@@ -183,7 +183,7 @@ export function TodoTri<T extends TriTodo>(p: {
 
       {courante && who ? (
         <>
-          <article className="flex flex-col gap-2.5 rounded-[16px] bg-panel p-4">
+          <article className="flex flex-col gap-2.5 rounded-[20px] bg-panel p-4">
             <div className="flex items-start gap-3">
               <h4 className="min-w-0 flex-1 text-[17px] font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">{courante.text}</h4>
               <StatusPill tone="wait" className="shrink-0">{late} j de retard</StatusPill>

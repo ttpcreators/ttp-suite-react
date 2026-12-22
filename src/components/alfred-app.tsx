@@ -62,10 +62,10 @@ export function AlfredStatut({ alfred, children }: { alfred: AlfredRow | null; c
   if (!alfred) return null;
   const etat = alfredEnLigne(alfred.vu_le, new Date());
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[14px] border border-border bg-surface px-4 py-4 shadow-card md:px-5">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[20px] border border-border bg-surface px-4 py-4 shadow-card md:px-5">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span className="relative shrink-0">
-          <AlfredMark className="h-10 w-10 rounded-[10px] text-[17px]" />
+          <AlfredMark className="h-10 w-10 rounded-[14px] text-[17px]" />
           <span
             aria-hidden
             className={cn("absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-surface", etat.enLigne ? "bg-mint" : etat.jamais ? "bg-muted-foreground/50" : "bg-destructive")}
@@ -123,9 +123,9 @@ export function DemanderAlfred({ contexte, lien, titre = "Demander à Alfred", e
   };
 
   return (
-    <section aria-label={titre} className="flex flex-col gap-3 rounded-[14px] border border-border bg-surface p-4 shadow-card md:p-5">
+    <section aria-label={titre} className="flex flex-col gap-3 rounded-[20px] border border-border bg-surface p-4 shadow-card md:p-5">
       <div className="flex items-center gap-3">
-        <AlfredMark className="h-8 w-8 rounded-[8px] text-[14px]" />
+        <AlfredMark className="h-8 w-8 rounded-[12px] text-[14px]" />
         <div className="min-w-0 flex-1">
           <h2 className="text-[17px] font-medium leading-tight text-foreground">{titre}</h2>
           <p className="mt-0.5 text-[13px] text-muted-foreground">Rien ne part chez une marque sans ton « oui ».</p>
@@ -150,7 +150,7 @@ export function DemanderAlfred({ contexte, lien, titre = "Demander à Alfred", e
           ))}
         </div>
       )}
-      <div className="flex items-end gap-2 rounded-[22px] border border-input bg-surface py-1.5 pl-4 pr-1.5 focus-within:border-foreground">
+      <div className="flex items-end gap-2 rounded-[24px] border border-input bg-surface py-1.5 pl-4 pr-1.5 focus-within:border-foreground">
         <textarea
           id={champId}
           aria-label={titre}
@@ -204,7 +204,7 @@ export function ReglagesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow | n
           max={23}
           value={r.heures[cle] as number}
           onChange={(e) => setR({ ...r, heures: { ...r.heures, [cle]: Number(e.target.value) } })}
-          className="h-11 w-16 rounded-[10px] border border-input bg-field px-2 text-right text-[14px] tabular-nums text-foreground outline-none focus:border-foreground md:h-9"
+          className="h-11 w-16 rounded-[14px] border border-input bg-field px-2 text-right text-[14px] tabular-nums text-foreground outline-none focus:border-foreground md:h-9"
         />
       </label>
     );
@@ -233,7 +233,7 @@ export function ReglagesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow | n
   };
 
   return (
-    <section aria-label="Réglages d'Alfred" className="flex flex-col gap-3 rounded-[14px] border border-border bg-surface p-4 shadow-card md:p-5">
+    <section aria-label="Réglages d'Alfred" className="flex flex-col gap-3 rounded-[20px] border border-border bg-surface p-4 shadow-card md:p-5">
       <h2 className="text-[17px] font-medium leading-tight text-foreground">Réglages d'Alfred</h2>
       <div className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
         {champ("matin", "Point du matin (heure)")}
@@ -246,7 +246,7 @@ export function ReglagesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow | n
           <input
             value={veille}
             onChange={(e) => setVeille(e.target.value)}
-            className="h-11 w-28 rounded-[10px] border border-input bg-field px-2 text-right text-[14px] tabular-nums text-foreground outline-none focus:border-foreground md:h-9"
+            className="h-11 w-28 rounded-[14px] border border-input bg-field px-2 text-right text-[14px] tabular-nums text-foreground outline-none focus:border-foreground md:h-9"
           />
         </label>
       </div>
@@ -270,14 +270,14 @@ export function ReglagesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow | n
           onChange={(e) => setCommandes(e.target.value)}
           rows={6}
           placeholder="Alfred les envoie ici à sa prochaine minute de pouls."
-          className="w-full rounded-[10px] border border-input bg-field px-3 py-2 font-mono text-[13px] text-foreground outline-none focus:border-foreground"
+          className="w-full rounded-[14px] border border-input bg-field px-3 py-2 font-mono text-[13px] text-foreground outline-none focus:border-foreground"
         />
       </div>
       <button
         type="button"
         onClick={() => void enregistrer()}
         disabled={enreg}
-        className="ml-auto flex h-11 items-center gap-1.5 rounded-[10px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40 md:h-10"
+        className="ml-auto flex h-11 items-center gap-1.5 rounded-[14px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40 md:h-10"
       >
         Enregistrer
       </button>
@@ -357,7 +357,7 @@ export function DossierCollab({ collab }: { collab: { id: string; brand: string;
   }, [collab.id, collab.brand, collab.created_at]);
 
   return (
-    <section aria-label="Historique du dossier" className="flex flex-col gap-3 rounded-[14px] border border-border bg-surface p-4 shadow-card md:p-5">
+    <section aria-label="Historique du dossier" className="flex flex-col gap-3 rounded-[20px] border border-border bg-surface p-4 shadow-card md:p-5">
       <h2 className="text-[17px] font-medium leading-tight text-foreground">Historique du dossier</h2>
       {lignes === null ? (
         <p className="text-[13px] text-muted-foreground">Chargement…</p>

@@ -72,7 +72,7 @@ export function Relances() {
   // Erreur affichée seulement s'il n'y a rien à montrer (sinon on garde les données en place)
   if (error && !invoices)
     return (
-      <div className="rounded-[22px] bg-surface p-6 text-sm text-muted-foreground">
+      <div className="rounded-[24px] bg-surface p-6 text-sm text-muted-foreground">
         Impossible de charger les factures.
       </div>
     );
@@ -87,7 +87,7 @@ export function Relances() {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-x-4 rounded-[22px] bg-surface p-5 sm:p-6">
+      <div className="grid grid-cols-2 gap-x-4 rounded-[24px] bg-surface p-5 sm:p-6">
         <div className="min-w-0 px-1 py-1">
           <div className="text-[13px] text-muted-foreground">Total en retard</div>
           <div className="mt-1.5 truncate text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-dangertext sm:text-[36px]">{formatEuro(totalDue)}</div>
@@ -99,7 +99,7 @@ export function Relances() {
       </div>
 
       {overdue.length === 0 ? (
-        <div className="rounded-[22px] bg-surface p-8 text-center text-sm text-muted-foreground">
+        <div className="rounded-[24px] bg-surface p-8 text-center text-sm text-muted-foreground">
           Aucune facture en retard. Tout est encaissé ou dans les délais.
         </div>
       ) : (
@@ -107,7 +107,7 @@ export function Relances() {
           {overdue.map(({ iv, late }) => {
             const rem = reminders[iv.id];
             return (
-              <div key={iv.id} className="rounded-[22px] bg-surface p-5">
+              <div key={iv.id} className="rounded-[24px] bg-surface p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     {/* Réf. toujours sur sa propre ligne sous le titre : mise en page identique quelle que soit la longueur du nom */}

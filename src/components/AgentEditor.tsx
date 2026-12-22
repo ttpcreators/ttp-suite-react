@@ -18,7 +18,7 @@ export type AgentRow = {
 };
 export type AgentDraft = Omit<AgentRow, "id" | "slug" | "sort_order"> & { id?: string };
 
-const FIELD = "w-full rounded-[10px] border border-input bg-surface px-3 py-2 text-[13px] text-foreground outline-none focus:border-foreground";
+const FIELD = "w-full rounded-[14px] border border-input bg-surface px-3 py-2 text-[13px] text-foreground outline-none focus:border-foreground";
 
 /** Instructions à coller dans un projet Claude pour jouer cet agent. */
 export function projectInstructions(a: { nom: string; role: string | null }): string {
@@ -71,7 +71,7 @@ export function AgentEditor({ agent, figurine, onPickFigurine, onSave, onDelete,
   };
 
   return (
-    <div className="flex flex-col gap-4 rounded-[20px] bg-card p-4 sm:p-5">
+    <div className="flex flex-col gap-4 rounded-[24px] bg-card p-4 sm:p-5">
       <div className="flex items-start gap-3">
         {/* Photo de profil : une des figurines de TTP (un clic pour en changer, une fois l'agent créé). */}
         <button
@@ -80,9 +80,9 @@ export function AgentEditor({ agent, figurine, onPickFigurine, onSave, onDelete,
           title={onPickFigurine ? "Changer la photo" : "La photo se choisit une fois l'agent créé"}
           aria-label="Photo de l'agent"
           aria-expanded={picking}
-          className="shrink-0 rounded-[16px] transition-transform active:scale-95"
+          className="shrink-0 rounded-[20px] transition-transform active:scale-95"
         >
-          <AgentAvatar figurine={fig} name={d.nom} className="h-14 w-14 rounded-[16px]" />
+          <AgentAvatar figurine={fig} name={d.nom} className="h-14 w-14 rounded-[20px]" />
         </button>
         <div className="min-w-0 flex-1">
           <input value={d.nom} onChange={(e) => set("nom", e.target.value)} placeholder="Nom de l'agent (ex. Léa, talent manager)"
@@ -108,7 +108,7 @@ export function AgentEditor({ agent, figurine, onPickFigurine, onSave, onDelete,
                 onPickFigurine(f);
                 setPicking(false);
               }}
-              className={cn("rounded-[14px] p-0.5 transition-transform active:scale-95", f === fig ? "ring-2 ring-primary" : "ring-1 ring-border hover:ring-foreground/30")}
+              className={cn("rounded-[20px] p-0.5 transition-transform active:scale-95", f === fig ? "ring-2 ring-primary" : "ring-1 ring-border hover:ring-foreground/30")}
             >
               <AgentAvatar figurine={f} className="h-12 w-12" />
             </button>
@@ -143,7 +143,7 @@ export function AgentEditor({ agent, figurine, onPickFigurine, onSave, onDelete,
           <span className="text-[11px] text-faint">Ce qu'il fait tout seul, à heure fixe (tâches planifiées de Claude).</span>
         </div>
         {d.routines.map((r, i) => (
-          <div key={i} className="flex flex-col gap-2 rounded-[14px] bg-muted/50 p-3">
+          <div key={i} className="flex flex-col gap-2 rounded-[20px] bg-muted/50 p-3">
             <div className="flex flex-wrap gap-2">
               <input value={r.nom} onChange={(e) => setRoutine(i, { nom: e.target.value })} placeholder="Nom (ex. Le point du matin)" className={cn(FIELD, "min-w-[160px] flex-1")} />
               <input value={r.quand} onChange={(e) => setRoutine(i, { quand: e.target.value })} placeholder="Quand (ex. Chaque jour à 8 h)" className={cn(FIELD, "min-w-[160px] flex-1")} />
@@ -166,7 +166,7 @@ export function AgentEditor({ agent, figurine, onPickFigurine, onSave, onDelete,
       </div>
 
       {d.moteur === "claude" && d.nom.trim() && (
-        <div className="rounded-[14px] border border-border p-3">
+        <div className="rounded-[20px] border border-border p-3">
           <div className="text-[12px] font-semibold text-foreground">Kit de démarrage dans Claude</div>
           <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-[12px] leading-relaxed text-muted-foreground">
             <li>Sur claude.ai : Projets, puis « Nouveau projet » nommé « {d.nom} ».</li>
@@ -174,7 +174,7 @@ export function AgentEditor({ agent, figurine, onPickFigurine, onSave, onDelete,
             <li>Dans une conversation du projet, active le connecteur TTP Suite.</li>
             <li>Pour chaque routine : Tâches planifiées, nouvelle tâche, colle son texte et choisis l'heure.</li>
           </ol>
-          <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded-[10px] bg-muted px-3 py-2 text-[11.5px] leading-relaxed text-foreground">{projectInstructions(d)}</pre>
+          <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded-[14px] bg-muted px-3 py-2 text-[11.5px] leading-relaxed text-foreground">{projectInstructions(d)}</pre>
           <button type="button" onClick={() => void copy(projectInstructions(d), "Instructions du projet")}
             className="mt-2 flex h-8 items-center gap-1.5 rounded-full border border-border px-3 text-[11.5px] font-medium text-muted-foreground hover:bg-rowhover hover:text-foreground">
             <Copy className="h-3.5 w-3.5" /> Copier les instructions du projet
