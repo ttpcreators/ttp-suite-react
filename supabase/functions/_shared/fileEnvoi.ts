@@ -60,6 +60,13 @@ export type Regles = {
    * bloquer la journée ; sur la semaine, le taux reste très bas).
    */
   rebondsMin: number;
+  /**
+   * Base minimale du taux de rebonds : le taux se calcule sur au moins ce nombre de mails, même
+   * si moins sont partis dans la journée (décision de Gianni du 22/12/2026 : 3 rebonds sur 160
+   * mails, c'est moins de 2 % ; quelques rebonds en début de journée ne disent rien du taux réel).
+   * 160 = le volume du jour (80 par boîte) : la pause demande plus de 8 rebonds dans la journée.
+   */
+  rebondsBase: number;
   /** À chaque palier, minutes d'attente après le dernier envoi pour laisser arriver les rebonds. */
   observationMin: number;
   /** Jours pendant lesquels un rebond lu dans le journal des mails bloque l'adresse (sauf signe de vie depuis). */
@@ -98,6 +105,7 @@ export const REGLES: Regles = {
   pasPalier: 10,
   rebondsPart: 0.05,
   rebondsMin: 3,
+  rebondsBase: 160,
   observationMin: 15,
   rebondJours: 90,
   rebondBloqueReponse: true,
@@ -257,8 +265,9 @@ const pourcent = (x: number) => `${(Math.round(x * 1000) / 10).toLocaleString("f
  * par la file aujourd'hui (heure de Paris, toutes boîtes : même nom de domaine) et rebonds reçus
  * pour ces mails. `minutesDepuisDernier` : depuis le dernier mail parti.
  *   - avant le premier palier (30) : la file envoie, sans dépasser le palier ;
- *   - sur un palier (30, 40, 50…) : au-delà de 5 % de rebonds, et à partir de 3 rebonds dans la
- *     journée (rebondsMin, décision de Gianni du 22/12), pause pour la journée ; sinon,
+ *   - sur un palier (30, 40, 50…) : au-delà de 5 % de rebonds, taux calculé sur au moins 160 mails
+ *     (rebondsBase) et à partir de 3 rebonds dans la journée (rebondsMin, décisions de Gianni du
+ *     22/12), pause pour la journée ; sinon,
  *     un quart d'heure d'observation après le dernier envoi, puis 10 mails de plus ;
  *   - entre deux paliers : la file envoie jusqu'au palier suivant.
  */
@@ -271,11 +280,12 @@ export function etatPalier(envoyes: number, rebonds: number, minutesDepuisDernie
     return { etat: "libre", restant: prochain - n, prochain, message: null };
   }
   const prochain = n + r.pasPalier;
-  const taux = rebonds / n;
+  const base = Math.max(n, r.rebondsBase);
+  const taux = rebonds / base;
   if (taux > r.rebondsPart && rebonds >= r.rebondsMin) {
     return {
       etat: "pause", restant: 0, prochain,
-      message: `${rebonds} rebond(s) sur les ${n} mails partis aujourd'hui (${pourcent(taux)}, au-delà de ${pourcent(r.rebondsPart)}) : plus aucun envoi aujourd'hui, pour protéger le nom de domaine. La file repart au prochain jour ouvré, compteur remis à zéro. D'ici là, retirer les adresses en erreur (ne_plus_contacter).`,
+      message: `${rebonds} rebond(s) aujourd'hui pour ${n} mails partis (${pourcent(taux)} calculé sur ${base} mails, au-delà de ${pourcent(r.rebondsPart)}) : plus aucun envoi aujourd'hui, pour protéger le nom de domaine. La file repart au prochain jour ouvré, compteur remis à zéro. D'ici là, retirer les adresses en erreur (ne_plus_contacter).`,
     };
   }
   if (minutesDepuisDernier < r.observationMin) {

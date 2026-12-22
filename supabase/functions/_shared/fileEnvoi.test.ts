@@ -253,10 +253,12 @@ describe("file d'envoi : coupe-circuit et affichage", () => {
     expect(etatPalier(29, 5, 1)).toEqual({ etat: "libre", restant: 1, prochain: 30, message: null });
   });
   it("au 30e mail : au-delà de 5 % de rebonds, pause pour la journée", () => {
-    const e = etatPalier(30, 3, 0); // 10 %
+    const e = etatPalier(30, 9, 0); // 9 sur une base de 160 : 5,6 %
     expect(e.etat).toBe("pause");
     expect(e.restant).toBe(0);
-    expect(e.message).toContain("3 rebond(s) sur les 30 mails partis aujourd'hui (10 %");
+    expect(e.message).toContain("9 rebond(s) aujourd'hui pour 30 mails partis (5,6 % calculé sur 160 mails");
+    expect(etatPalier(30, 8, 120).etat).toBe("libre"); // 8 sur 160 : 5 % pile, on continue
+    expect(etatPalier(200, 11, 0).etat).toBe("pause"); // au-delà de 160 mails, le vrai total compte (5,5 %)
   });
   it("moins de 3 rebonds dans la journée : jamais de pause, même au-delà de 5 % (décision du 22/12)", () => {
     expect(etatPalier(30, 2, 0).etat).toBe("observation"); // 6,7 %, mais seulement 2 rebonds
@@ -272,7 +274,7 @@ describe("file d'envoi : coupe-circuit et affichage", () => {
     expect(etatPalier(33, 3, 0)).toEqual({ etat: "libre", restant: 7, prochain: 40, message: null });
   });
   it("au palier suivant, le taux porte sur tous les mails du jour", () => {
-    expect(etatPalier(40, 3, 30).etat).toBe("pause"); // 7,5 %
+    expect(etatPalier(40, 3, 30).etat).toBe("libre"); // 3 sur une base de 160 : 1,9 % (décision du 22/12)
     expect(etatPalier(50, 2, 30).etat).toBe("libre"); // 4 %
   });
   it("écrit une ligne lisible", () => {
