@@ -5296,7 +5296,7 @@ export function CreatorSpace({
       <input ref={contentFileRef} type="file" accept="image/*,video/*" multiple className="hidden" onChange={(e) => { const f = e.target.files; void sendContentFiles(f).finally(() => { e.target.value = ""; }); }} />
       {contentUp && (
         <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[1302] flex justify-center px-4 md:bottom-6">
-          <div className={cn("w-full max-w-[420px] rounded-[24px] bg-surface px-4 py-3.5 shadow-lg", contentUp.etat === "pause" && "pointer-events-auto")}>
+          <div className={cn("w-full max-w-[440px] rounded-[16px] border border-input bg-popover px-4 py-3.5 shadow-[var(--shadow-float)]", contentUp.etat === "pause" && "pointer-events-auto")}>
             <div className="flex items-center gap-2.5">
               {contentUp.done ? (
                 <span className="grid h-7 w-7 place-items-center rounded-full bg-[var(--st-ok,#16a34a)] text-white"><Check className="h-4 w-4" strokeWidth={3} /></span>
@@ -5305,7 +5305,7 @@ export function CreatorSpace({
               ) : (
                 <Upload className="h-5 w-5 text-primary" />
               )}
-              <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-foreground">
+              <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-foreground">
                 {contentUp.done
                   ? t("Contenu envoyé à ton agence")
                   : contentUp.etat === "pause"
@@ -5314,7 +5314,7 @@ export function CreatorSpace({
                       ? t("Réseau coupé, nouvel essai…")
                       : t("Envoi pour {brand}…", { brand: contentUp.brand })}
               </span>
-              {!contentUp.done && <span className="text-[14px] font-semibold tabular-nums text-muted-foreground">{Math.round(contentUp.pct * 100)} %</span>}
+              {!contentUp.done && <span className="text-[14px] font-medium tabular-nums text-muted-foreground">{Math.round(contentUp.pct * 100)} %</span>}
             </div>
             {!contentUp.done && (
               <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-field">
@@ -5326,10 +5326,10 @@ export function CreatorSpace({
               <>
                 <p className="mt-2 text-[13px] text-muted-foreground">{t("Réseau coupé. L'envoi reprend tout seul dès qu'il revient.")}</p>
                 <div className="mt-3 flex gap-2">
-                  <button type="button" onClick={cancelContent} className="h-11 flex-1 rounded-full bg-field px-4 text-[15px] font-semibold text-foreground transition-transform duration-200 ease-out active:scale-[0.98]">
+                  <button type="button" onClick={cancelContent} className="h-11 flex-1 rounded-full bg-field px-4 text-[15px] font-medium text-foreground transition-transform duration-200 ease-out active:scale-[0.98]">
                     {t("Annuler")}
                   </button>
-                  <button type="button" onClick={resumeContent} className="h-11 flex-1 rounded-full bg-primary px-4 text-[15px] font-semibold text-primary-foreground transition-transform duration-200 ease-out active:scale-[0.98]">
+                  <button type="button" onClick={resumeContent} className="h-11 flex-1 rounded-full bg-primary px-4 text-[15px] font-medium text-primary-foreground transition-transform duration-200 ease-out active:scale-[0.98]">
                     {t("Reprendre")}
                   </button>
                 </div>
@@ -5341,17 +5341,17 @@ export function CreatorSpace({
       {/* Envoi interrompu par la fermeture de l'app : le fichier se choisit à nouveau (src/lib/envoiInterrompu.ts). */}
       {interrompu && !contentUp && (
         <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[1302] flex justify-center px-4 md:bottom-6">
-          <div className="pointer-events-auto w-full max-w-[420px] rounded-[24px] bg-surface px-4 py-3.5 shadow-lg">
+          <div className="pointer-events-auto w-full max-w-[440px] rounded-[16px] border border-input bg-popover px-4 py-3.5 shadow-[var(--shadow-float)]">
             <div className="flex items-center gap-2.5">
               <Upload className="h-5 w-5 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-foreground">{t("Envoi interrompu : {file}", { file: interrompu.nom })}</span>
+              <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-foreground">{t("Envoi interrompu : {file}", { file: interrompu.nom })}</span>
             </div>
             <p className="mt-2 text-[13px] text-muted-foreground">{t("Choisis à nouveau ce fichier : l'envoi reprend là où il s'était arrêté.")}</p>
             <div className="mt-3 flex gap-2">
-              <button type="button" onClick={abandonnerInterrompu} className="h-11 flex-1 rounded-full bg-field px-4 text-[15px] font-semibold text-foreground transition-transform duration-200 ease-out active:scale-[0.98]">
+              <button type="button" onClick={abandonnerInterrompu} className="h-11 flex-1 rounded-full bg-field px-4 text-[15px] font-medium text-foreground transition-transform duration-200 ease-out active:scale-[0.98]">
                 {t("Annuler")}
               </button>
-              <button type="button" onClick={reprendreInterrompu} className="h-11 flex-1 rounded-full bg-primary px-4 text-[15px] font-semibold text-primary-foreground transition-transform duration-200 ease-out active:scale-[0.98]">
+              <button type="button" onClick={reprendreInterrompu} className="h-11 flex-1 rounded-full bg-primary px-4 text-[15px] font-medium text-primary-foreground transition-transform duration-200 ease-out active:scale-[0.98]">
                 {t("Reprendre")}
               </button>
             </div>
