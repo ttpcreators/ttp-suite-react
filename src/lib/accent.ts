@@ -1,5 +1,5 @@
 /**
- * Thème de l'appareil (Clair, Noir, Auto). La couleur d'accent est toujours le bleu
+ * Thème de l'appareil (Clair, Verre, Noir, Auto). La couleur d'accent est toujours le bleu
  * du thème : l'ancien choix de couleur et de dégradé (« ttp:accent ») est effacé au
  * démarrage.
  */
@@ -24,13 +24,15 @@ export function initAccent(): void {
   }
 }
 
-// ── Thème mémorisé par appareil : Clair (par défaut, valeur « studio »), Noir, ou Auto (suit l'appareil) ──
+// ── Thème mémorisé par appareil : Clair (par défaut, valeur « studio »), Verre (cartes transparentes,
+// à choisir soi-même), Noir, ou Auto (suit l'appareil) ──
 const THEME_KEY = "ttp:theme";
-export type ThemeChoice = "studio" | "noir" | "auto";
+export type ThemeChoice = "studio" | "verre" | "noir" | "auto";
 export type ResolvedTheme = Exclude<ThemeChoice, "auto">;
 
 export const THEME_CHOICES: { value: ThemeChoice; label: string }[] = [
   { value: "studio", label: "Clair" },
+  { value: "verre", label: "Verre" },
   { value: "noir", label: "Noir" },
   { value: "auto", label: "Auto" },
 ];
@@ -40,8 +42,8 @@ export function getThemeChoice(): ThemeChoice {
     const v = localStorage.getItem(THEME_KEY);
     // « dark » = l'ancien réglage sombre, devenu Noir.
     if (v === "dark" || v === "noir") return "noir";
-    if (v === "auto") return v;
-    // Rien d'enregistré (ou les anciens Clair et Verre, retirés le 22/12/2026) : Clair.
+    if (v === "auto" || v === "verre") return v;
+    // Rien d'enregistré (ou l'ancien « clair », retiré le 22/12/2026) : Clair.
     return "studio";
   } catch {
     return "studio";
@@ -67,6 +69,9 @@ export function setThemeChoice(choice: ThemeChoice): void {
   }
 }
 
+/** Verre : teinte du haut de l'écran sur téléphone (la même que dans index.html). */
+const VERRE_BAR = "#e6e9ee";
+
 /** Style de barre d'état lu au lancement (iPhone : l'app installée ne le relit qu'au prochain lancement). */
 let launchBarStyle: string | null = null;
 let relaunchToldFor: string | null = null;
@@ -89,7 +94,9 @@ export function applyTheme(theme: ResolvedTheme): void {
   }
   el.dataset.theme = theme;
   el.classList.toggle("dark", dark);
+  // Posée au lancement par index.html pour le squelette : elle suit ensuite le thème choisi.
+  el.classList.toggle("boot-verre", theme === "verre");
   // Couleur de la barre d'état (iPhone : appliquée au prochain lancement de l'app installée).
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0e0e10" : "#f4f5f7");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0e0e10" : theme === "verre" ? VERRE_BAR : "#f4f5f7");
   document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute("content", dark ? "black-translucent" : "default");
 }

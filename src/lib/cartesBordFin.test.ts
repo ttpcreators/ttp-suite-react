@@ -23,8 +23,8 @@ function valeurs(nom: string): string[] {
 describe("bord fin des cartes, en clair comme en sombre", () => {
   it("l'ombre des cartes est une vraie ombre dans chaque thème, jamais « none »", () => {
     const ombres = valeurs("--shadow-card").filter((v) => !v.startsWith("var("));
-    // Une par thème : clair, sombre.
-    expect(ombres).toHaveLength(2);
+    // Une par thème : clair, sombre, verre.
+    expect(ombres).toHaveLength(3);
     for (const v of ombres) {
       expect(v).not.toBe("none");
       expect(v).toMatch(/^-?[\d.]+(px)? -?[\d.]+(px)? /);
