@@ -138,7 +138,7 @@
   --st-info-bg: var(--field); /* brief, idée, agent */
   --st-info: #0b6f7a;
   --st-wait-bg: var(--field); /* à relancer, en attente */
-  --st-wait: #9a5b00;
+  --st-wait: #d92d20; /* Marc, 22/12 : « remplace le orange par du rouge » */
   --st-late-bg: var(--field); /* retard (argent, échéance) : rouge */
   --st-late: #d92d20;
   --st-closed-bg: var(--field); /* clôturé, écarté */
@@ -235,7 +235,7 @@
   --st-info-bg: var(--field);
   --st-info: #64d2ff;
   --st-wait-bg: var(--field);
-  --st-wait: #ffb340;
+  --st-wait: #ff6961;
   --st-late-bg: var(--field);
   --st-late: #ff6961;
   --st-closed-bg: var(--field);
