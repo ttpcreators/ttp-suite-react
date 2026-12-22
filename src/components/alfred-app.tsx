@@ -3,9 +3,13 @@
  * « Demander à Alfred », ses réglages (heures, sonnerie, commandes) et l'historique d'un dossier.
  * Le pont avec l'iMac est la fonction alfred-pont ; les tables sont agent.agents (vu_le, passage,
  * reglages), agent.demandes et agent.evenements (SQL 2026-11-18-alfred-relie-a-l-app.sql).
+ *
+ * Refonte (lot 6, 22 déc. 2026, toile Design « Agents ») : Alfred est un carré noir « A »
+ * (AlfredMark), jamais un robot ; « Demander à Alfred » se lit comme une conversation.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Bot, Clock, History, Send, Settings2 } from "lucide-react";
+import { ArrowUp } from "@/components/icons";
+import { AlfredMark } from "@/components/ui/alfred-mark";
 import { supabase } from "@/lib/supabase";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
@@ -58,26 +62,36 @@ export function AlfredStatut({ alfred, children }: { alfred: AlfredRow | null; c
   if (!alfred) return null;
   const etat = alfredEnLigne(alfred.vu_le, new Date());
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border border-border bg-card px-4 py-3 shadow-sm">
-      <span className="relative flex h-2.5 w-2.5">
-        <span className={cn("relative inline-flex h-2.5 w-2.5 rounded-full", etat.enLigne ? "bg-signal" : etat.jamais ? "bg-muted-foreground/50" : "bg-destructive")} />
-      </span>
-      <span className="text-[13px] font-semibold text-foreground">
-        {etat.jamais ? `${alfred.nom} : pas encore relié à l'app` : etat.enLigne ? `${alfred.nom} en ligne` : `${alfred.nom} hors ligne depuis ${heure(alfred.vu_le)}`}
-      </span>
-      {alfred.passage && alfred.passage_le && (
-        <span className="text-[11px] text-muted-foreground">
-          Dernier passage : {alfred.passage} à {heure(alfred.passage_le)}
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[14px] border border-border bg-surface px-4 py-4 shadow-card md:px-5">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <span className="relative shrink-0">
+          <AlfredMark className="h-10 w-10 rounded-[10px] text-[17px]" />
+          <span
+            aria-hidden
+            className={cn("absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-surface", etat.enLigne ? "bg-mint" : etat.jamais ? "bg-muted-foreground/50" : "bg-destructive")}
+          />
         </span>
-      )}
-      {!etat.enLigne && !etat.jamais && <span className="text-[11px] text-muted-foreground">L'iMac est peut-être éteint, en veille ou sans internet.</span>}
-      {children && <div className="ml-auto">{children}</div>}
+        <div className="min-w-0 flex-1">
+          <div className="text-[15px] font-medium text-foreground">
+            {etat.jamais ? `${alfred.nom} : pas encore relié à l'app` : etat.enLigne ? `${alfred.nom} en ligne` : `${alfred.nom} hors ligne depuis ${heure(alfred.vu_le)}`}
+          </div>
+          {(alfred.passage && alfred.passage_le) || (!etat.enLigne && !etat.jamais) ? (
+            <div className="mt-0.5 text-[13px] text-muted-foreground">
+              {[
+                alfred.passage && alfred.passage_le ? `Dernier passage : ${alfred.passage} à ${heure(alfred.passage_le)}` : "",
+                !etat.enLigne && !etat.jamais ? "L'iMac est peut-être éteint, en veille ou sans internet." : "",
+              ].filter(Boolean).join(" · ")}
+            </div>
+          ) : null}
+        </div>
+      </div>
+      {children && <div className="max-md:w-full md:ml-auto">{children}</div>}
     </div>
   );
 }
 
 /** « Demander à Alfred » : la demande part à l'iMac dans la minute ; la réponse arrive sur Telegram et ici. */
-export function DemanderAlfred({ contexte, lien, titre = "Demander à Alfred", exemples }: { contexte?: string; lien?: string; titre?: string; exemples?: string }) {
+export function DemanderAlfred({ contexte, lien, titre = "Demander à Alfred", exemples, champId }: { contexte?: string; lien?: string; titre?: string; exemples?: string; /** id de la case, pour y mettre le curseur depuis la page. */ champId?: string }) {
   const [texte, setTexte] = useState("");
   const [envoi, setEnvoi] = useState(false);
   const [liste, setListe] = useState<Demande[] | null>(null);
@@ -109,48 +123,60 @@ export function DemanderAlfred({ contexte, lien, titre = "Demander à Alfred", e
   };
 
   return (
-    <div className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-4 shadow-sm">
-      <div className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
-        <Bot className="h-4 w-4 text-muted-foreground" /> {titre}
-      </div>
-      <textarea
-        value={texte}
-        onChange={(e) => setTexte(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void envoyer();
-        }}
-        rows={2}
-        maxLength={2000}
-        placeholder={exemples ?? (contexte ? `« Relance la marque », « prépare la facture »… (${contexte})` : "« Relance Fitaya », « prépare la facture Nova »…")}
-        className="w-full resize-none rounded-[10px] border border-input bg-surface px-3 py-2 text-[13px] text-foreground outline-none focus:border-foreground"
-      />
-      <div className="flex items-center gap-2">
-        <span className="text-[11px] text-faint">Rien ne part chez une marque sans ton « oui ».</span>
-        <button
-          type="button"
-          onClick={() => void envoyer()}
-          disabled={!texte.trim() || envoi}
-          className="ml-auto flex h-[32px] items-center gap-1.5 rounded-full bg-primary px-4 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
-        >
-          <Send className="h-3.5 w-3.5" /> Envoyer à Alfred
-        </button>
+    <section aria-label={titre} className="flex flex-col gap-3 rounded-[14px] border border-border bg-surface p-4 shadow-card md:p-5">
+      <div className="flex items-center gap-3">
+        <AlfredMark className="h-8 w-8 rounded-[8px] text-[14px]" />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[17px] font-medium leading-tight text-foreground">{titre}</h2>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">Rien ne part chez une marque sans ton « oui ».</p>
+        </div>
       </div>
       {liste.length > 0 && (
-        <div className="mt-1 flex flex-col gap-2">
-          {liste.map((d) => (
-            <div key={d.id} className="rounded-xl bg-panel px-3 py-2">
-              <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-                <span className="font-medium text-foreground">{d.auteur ?? "Toi"}</span>
+        <div className="flex flex-col gap-4">
+          {/* Lue comme une conversation : la plus ancienne en haut, la dernière juste au-dessus de la case. */}
+          {[...liste].reverse().map((d) => (
+            <div key={d.id} className="flex flex-col gap-2">
+              <div className="flex items-center justify-end gap-2 text-[12px] text-muted-foreground">
+                <span>{d.auteur ?? "Toi"}</span>
                 <span>{jourHeure(d.cree_le)}</span>
-                <span className="ml-auto">{d.statut === "repondue" ? "Répondu" : d.statut === "recue" ? "Alfred s'en occupe" : "En route vers l'iMac"}</span>
               </div>
-              <p className="mt-1 whitespace-pre-wrap text-[12px] text-foreground">{d.texte}</p>
-              {d.reponse && <p className="mt-2 whitespace-pre-wrap border-l-2 border-border pl-2 text-[12px] leading-relaxed text-muted-foreground">{d.reponse}</p>}
+              <p className="max-w-[85%] self-end whitespace-pre-wrap break-words rounded-[16px_16px_4px_16px] bg-foreground px-4 py-2.5 text-[15px] leading-[1.4] text-background">{d.texte}</p>
+              {d.reponse ? (
+                <p className="max-w-[92%] self-start whitespace-pre-wrap break-words rounded-[16px_16px_16px_4px] border border-border bg-background px-4 py-3 text-[15px] leading-[1.45] text-foreground">{d.reponse}</p>
+              ) : (
+                <span className="self-start text-[13px] text-muted-foreground">{d.statut === "recue" ? "Alfred s'en occupe" : "En route vers l'iMac"}</span>
+              )}
             </div>
           ))}
         </div>
       )}
-    </div>
+      <div className="flex items-end gap-2 rounded-[22px] border border-input bg-surface py-1.5 pl-4 pr-1.5 focus-within:border-foreground">
+        <textarea
+          id={champId}
+          aria-label={titre}
+          value={texte}
+          onChange={(e) => setTexte(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void envoyer();
+          }}
+          rows={2}
+          maxLength={2000}
+          placeholder={exemples ?? (contexte ? `« Relance la marque », « prépare la facture »… (${contexte})` : "« Relance Fitaya », « prépare la facture Nova »…")}
+          className="min-h-11 w-full flex-1 resize-none bg-transparent py-2 text-[15px] leading-[1.4] text-foreground outline-none placeholder:text-muted-foreground"
+        />
+        <button
+          type="button"
+          onClick={() => void envoyer()}
+          disabled={!texte.trim() || envoi}
+          aria-label="Envoyer à Alfred"
+          title="Envoyer à Alfred (Cmd + Entrée)"
+          className="grid size-11 shrink-0 place-items-center rounded-full bg-foreground text-background transition-opacity hover:opacity-85 disabled:opacity-30 md:size-10"
+        >
+          <ArrowUp aria-hidden className="h-[18px] w-[18px]" />
+        </button>
+      </div>
+      <p className="px-1 text-[12px] text-muted-foreground">La demande part à l'iMac dans la minute ; Alfred répond sur Telegram et ici.</p>
+    </section>
   );
 }
 
@@ -170,7 +196,7 @@ export function ReglagesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow | n
 
   const champ = (cle: keyof ReglagesAlfred["heures"], label: string) =>
     cle === "veille" ? null : (
-      <label className="flex items-center justify-between gap-3 text-[12px] text-muted-foreground">
+      <label className="flex items-center justify-between gap-3 text-[13px] text-muted-foreground">
         {label}
         <input
           type="number"
@@ -178,7 +204,7 @@ export function ReglagesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow | n
           max={23}
           value={r.heures[cle] as number}
           onChange={(e) => setR({ ...r, heures: { ...r.heures, [cle]: Number(e.target.value) } })}
-          className="h-[30px] w-16 rounded-[8px] border border-input bg-surface px-2 text-right text-[13px] tabular-nums text-foreground outline-none focus:border-foreground"
+          className="h-11 w-16 rounded-[10px] border border-input bg-field px-2 text-right text-[14px] tabular-nums text-foreground outline-none focus:border-foreground md:h-9"
         />
       </label>
     );
@@ -207,57 +233,55 @@ export function ReglagesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow | n
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
-      <div className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
-        <Settings2 className="h-4 w-4 text-muted-foreground" /> Réglages d'Alfred
-      </div>
+    <section aria-label="Réglages d'Alfred" className="flex flex-col gap-3 rounded-[14px] border border-border bg-surface p-4 shadow-card md:p-5">
+      <h2 className="text-[17px] font-medium leading-tight text-foreground">Réglages d'Alfred</h2>
       <div className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
         {champ("matin", "Point du matin (heure)")}
         {champ("soir", "Point du soir et liste à valider")}
         {champ("vigie", "Vigie des réseaux")}
         {champ("contenu", "Point contenu (mardi, vendredi)")}
         {champ("bilan_soir", "Bilan du soir")}
-        <label className="flex items-center justify-between gap-3 text-[12px] text-muted-foreground">
+        <label className="flex items-center justify-between gap-3 text-[13px] text-muted-foreground">
           Veilles (heures)
           <input
             value={veille}
             onChange={(e) => setVeille(e.target.value)}
-            className="h-[30px] w-28 rounded-[8px] border border-input bg-surface px-2 text-right text-[13px] tabular-nums text-foreground outline-none focus:border-foreground"
+            className="h-11 w-28 rounded-[10px] border border-input bg-field px-2 text-right text-[14px] tabular-nums text-foreground outline-none focus:border-foreground md:h-9"
           />
         </label>
       </div>
-      <p className="text-[11px] text-faint">{heuresTexte(r.heures)}</p>
-      <div className="flex flex-col gap-1.5 text-[12px] text-foreground">
-        <span className="text-[12px] font-medium text-muted-foreground">Ton téléphone sonne pour :</span>
-        <label className="flex items-center gap-2">
+      <p className="text-[12px] text-muted-foreground">{heuresTexte(r.heures)}</p>
+      <div className="flex flex-col gap-1 text-[14px] text-foreground md:gap-1.5">
+        <span className="text-[13px] font-medium text-muted-foreground">Ton téléphone sonne pour :</span>
+        <label className="flex min-h-11 items-center gap-2 md:min-h-0">
           <input type="checkbox" checked disabled /> Les réponses à tes messages et l'urgent (toujours)
         </label>
-        <label className="flex items-center gap-2">
+        <label className="flex min-h-11 items-center gap-2 md:min-h-0">
           <input type="checkbox" checked={r.sonner.points} onChange={(e) => setR({ ...r, sonner: { ...r.sonner, points: e.target.checked } })} /> Le début des points du matin et du soir
         </label>
-        <label className="flex items-center gap-2">
+        <label className="flex min-h-11 items-center gap-2 md:min-h-0">
           <input type="checkbox" checked={r.sonner.valider} onChange={(e) => setR({ ...r, sonner: { ...r.sonner, valider: e.target.checked } })} /> La liste à valider
         </label>
       </div>
       <div className="flex flex-col gap-1.5">
-        <span className="text-[12px] font-medium text-muted-foreground">Tes commandes « / » (une par ligne : /commande = ce qu'Alfred fait)</span>
+        <span className="text-[13px] font-medium text-muted-foreground">Tes commandes « / » (une par ligne : /commande = ce qu'Alfred fait)</span>
         <textarea
           value={commandes}
           onChange={(e) => setCommandes(e.target.value)}
           rows={6}
           placeholder="Alfred les envoie ici à sa prochaine minute de pouls."
-          className="w-full rounded-[10px] border border-input bg-surface px-3 py-2 font-mono text-[12px] text-foreground outline-none focus:border-foreground"
+          className="w-full rounded-[10px] border border-input bg-field px-3 py-2 font-mono text-[13px] text-foreground outline-none focus:border-foreground"
         />
       </div>
       <button
         type="button"
         onClick={() => void enregistrer()}
         disabled={enreg}
-        className="ml-auto flex h-[32px] items-center gap-1.5 rounded-full bg-primary px-4 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+        className="ml-auto flex h-11 items-center gap-1.5 rounded-[10px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40 md:h-10"
       >
         Enregistrer
       </button>
-    </div>
+    </section>
   );
 }
 
@@ -333,20 +357,18 @@ export function DossierCollab({ collab }: { collab: { id: string; brand: string;
   }, [collab.id, collab.brand, collab.created_at]);
 
   return (
-    <div className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-4 shadow-sm">
-      <div className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
-        <History className="h-4 w-4 text-muted-foreground" /> Historique du dossier
-      </div>
+    <section aria-label="Historique du dossier" className="flex flex-col gap-3 rounded-[14px] border border-border bg-surface p-4 shadow-card md:p-5">
+      <h2 className="text-[17px] font-medium leading-tight text-foreground">Historique du dossier</h2>
       {lignes === null ? (
-        <p className="text-[12px] text-muted-foreground">Chargement…</p>
+        <p className="text-[13px] text-muted-foreground">Chargement…</p>
       ) : lignes.length === 0 ? (
-        <p className="text-[12px] text-muted-foreground">Rien encore dans l'historique de ce dossier.</p>
+        <p className="text-[13px] text-muted-foreground">Rien encore dans l'historique de ce dossier.</p>
       ) : (
-        <ol className="flex flex-col gap-2">
+        <ol className="flex flex-col divide-y divide-border">
           {lignes.map((l, i) => (
-            <li key={i} className="flex gap-3 text-[12px]">
-              <span className="flex w-28 shrink-0 items-start gap-1 tabular-nums text-faint">
-                <Clock className="mt-[2px] h-3 w-3" /> {jourHeure(l.quand)}
+            <li key={i} className="flex gap-3 py-2 text-[13px]">
+              <span className="w-32 shrink-0 tabular-nums text-muted-foreground">
+                {jourHeure(l.quand)}
               </span>
               <span className="min-w-0 flex-1 text-foreground">
                 {l.quoi}
@@ -356,7 +378,7 @@ export function DossierCollab({ collab }: { collab: { id: string; brand: string;
           ))}
         </ol>
       )}
-      <p className="text-[11px] text-faint">Les mails eux-mêmes restent dans Mails ; ici, ce qui en a été fait (envoyé, noté par Alfred).</p>
-    </div>
+      <p className="text-[12px] text-muted-foreground">Les mails eux-mêmes restent dans Mails ; ici, ce qui en a été fait (envoyé, noté par Alfred).</p>
+    </section>
   );
 }
