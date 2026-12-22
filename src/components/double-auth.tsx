@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Check, ShieldCheck } from "@/components/icons";
 import { Spin } from "@/components/ui/loader";
 import { IosGroup, IosRow } from "@/components/mobile/ios-shell";
+import { MENU_CARD, MenuLine } from "@/components/mobile/more-screen";
 import { toast } from "@/components/ui/toast";
 import { supabase } from "@/lib/supabase";
 import { useT } from "@/lib/i18n";
 import { cleLisible, codeComplet, facteursTotp, messageErreurDoubleAuth, nettoyerCode, sourceQr } from "@/lib/doubleAuth";
+import { cn } from "@/lib/utils";
 
 /*
  * Double authentification FACULTATIVE (application TOTP), pour l'agence comme pour les
@@ -211,10 +213,27 @@ function DoubleAuthBody({ onEtat }: { onEtat?: (active: boolean | null) => void 
  * créateur ; sinon le contenu d'une carte de Paramètres (agence). Jamais dans l'aperçu d'un
  * espace créateur par l'agence (elle toucherait le compte agence).
  */
-export function DoubleAuthSettings({ variant = "card" }: { variant?: "card" | "ios" }) {
+export function DoubleAuthSettings({ variant = "card", className }: { variant?: "card" | "ios" | "menu"; className?: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<boolean | null>(null);
+  // « menu » : la carte et la ligne du Menu, pour les Paramètres de l'espace créateur.
+  if (variant === "menu") {
+    return (
+      <div className={cn(MENU_CARD, className)}>
+        <MenuLine
+          icon={ShieldCheck}
+          label={t("Double authentification")}
+          detail={open ? undefined : active == null ? undefined : active ? t("Activée") : t("Désactivée")}
+          chevron
+          onClick={() => setOpen((v) => !v)}
+        />
+        <div className={open ? "px-4 pb-4 pt-1" : "hidden"}>
+          <DoubleAuthBody onEtat={setActive} />
+        </div>
+      </div>
+    );
+  }
   if (variant === "ios") {
     return (
       <IosGroup>

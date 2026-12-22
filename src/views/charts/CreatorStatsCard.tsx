@@ -91,11 +91,11 @@ export default function CreatorStatsCard({ entries }: { entries: Entry[] }) {
   const meta = METRICS.find((m) => m.key === active) ?? METRICS[0];
 
   return (
-    <div className="overflow-hidden rounded-[24px] bg-surface">
+    <div className="overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
       {/* En-tête : titre + onglets de métriques (dernier total) */}
       <div className="flex flex-col items-stretch sm:flex-row">
         <div className="flex flex-1 flex-col justify-center gap-0.5 px-5 py-4">
-          <div className="text-sm font-semibold text-foreground">{t("Mes statistiques")}</div>
+          <div className="text-sm font-medium text-foreground">{t("Mes statistiques")}</div>
           <div className="text-[11px] text-faint">{t("D'après les mesures de ton agence")}</div>
         </div>
         <div className="grid grid-cols-2 gap-1 px-3 pb-3 sm:flex sm:overflow-x-auto sm:p-3">

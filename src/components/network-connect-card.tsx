@@ -54,13 +54,13 @@ export function NetworkConnectCard({
   const [confirm, setConfirm] = useState(false);
   const jour = since ? new Date(since).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : null;
   return (
-    <div className="rounded-[24px] border border-border bg-surface p-5 shadow-sm">
+    <div className="rounded-[20px] border border-border bg-surface p-5 shadow-card">
       <div className="flex items-center gap-3.5">
         <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-field">
           <PlatformIcon platform={platform} className="h-6 w-6" />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 text-[17px] font-semibold text-foreground">
+          <div className="flex items-center gap-1.5 text-[17px] font-medium text-foreground">
             {name}
             {help}
           </div>
@@ -95,7 +95,7 @@ export function NetworkConnectCard({
             onClick={() => setConfirm(true)}
             disabled={busy || !!preview}
             title={preview ? "Le créateur le fait depuis son espace" : undefined}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-danger/40 text-[15px] font-semibold text-dangertext transition-colors hover:bg-danger/10 disabled:opacity-40"
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-danger/40 text-[15px] font-medium text-dangertext transition-colors hover:bg-danger/10 disabled:opacity-40"
           >
             {busy && <Spin size={16} />} {t("Déconnecter {name}", { name })}
           </button>
@@ -105,7 +105,7 @@ export function NetworkConnectCard({
             onClick={onConnect}
             disabled={busy || !!preview}
             title={preview ? "Le créateur le fait depuis son espace" : undefined}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground text-[15px] font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-40"
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-[15px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
           >
             {busy ? <Spin size={16} /> : <PlatformIcon platform={platform} className="h-[18px] w-[18px]" />} {connectLabel ?? t("Connecter mon {name}", { name })}
           </button>

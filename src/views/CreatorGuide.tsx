@@ -42,7 +42,7 @@ function InfoRow({ icon: Icon, title, children }: { icon: LucideIcon; title: str
         <Icon className="h-4 w-4 text-muted-foreground" />
       </span>
       <div className="min-w-0">
-        <div className="text-[13px] font-semibold text-foreground">{title}</div>
+        <div className="text-[13px] font-medium text-foreground">{title}</div>
         <div className="mt-0.5 text-[12px] leading-relaxed text-muted-foreground">{children}</div>
       </div>
     </div>
@@ -95,7 +95,7 @@ export function CreatorGuide({
           {/* Le réflexe n°1 : les tâches */}
           <DashPanel className="p-5">
             <DashSectionTitle icon={ListChecks}>{t("Le réflexe le plus important")}</DashSectionTitle>
-            <div className="text-[20px] font-semibold leading-tight tracking-tight text-foreground">{t("Note tout dans «\u00A0To-do\u00A0»")}</div>
+            <div className="text-[20px] font-medium leading-tight tracking-tight text-foreground">{t("Note tout dans «\u00A0To-do\u00A0»")}</div>
             <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-muted-foreground">
               <Rich text={t("Besoin de l'agence ? **Ajoute-le dans «\u00A0To-do\u00A0»**, pas par message.")} />
             </p>
@@ -121,7 +121,7 @@ export function CreatorGuide({
                 <div key={p.label} className="flex items-start gap-3 rounded-[20px] bg-field px-4 py-3.5">
                   <p.icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                   <div className="min-w-0">
-                    <div className="text-[13px] font-semibold text-foreground">{t(p.label)}</div>
+                    <div className="text-[13px] font-medium text-foreground">{t(p.label)}</div>
                     <div className="mt-0.5 text-[12px] leading-relaxed text-muted-foreground">{t(p.desc)}</div>
                   </div>
                 </div>
@@ -157,7 +157,7 @@ export function CreatorGuide({
                 <Rich key="3" text={t("Appuie sur **Partager** et envoie la capture depuis l'Accueil.")} />,
               ].map((step, i) => (
                 <li key={i} className="flex items-start gap-2.5 text-[13px] text-muted-foreground">
-                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-muted text-[11px] font-semibold tabular-nums text-foreground">{i + 1}</span>
+                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-muted text-[11px] font-medium tabular-nums text-foreground">{i + 1}</span>
                   <span>{step}</span>
                 </li>
               ))}

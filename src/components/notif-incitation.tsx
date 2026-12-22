@@ -36,10 +36,10 @@ export function NotifIncitationCarte({ etape, mails = false, busy, onEnable, onL
 
   if (etape === "installer") {
     return (
-      <section aria-label={t("Installe l'app")} className="mb-4 rounded-2xl border border-border bg-surface px-4 py-3 shadow-sm">
+      <section aria-label={t("Installe l'app")} className="mb-4 rounded-[20px] border border-border bg-surface px-4 py-3 shadow-card">
         <div className="flex items-center gap-3">
           <BellRing className="h-5 w-5 shrink-0 text-primary" />
-          <h2 className="min-w-0 flex-1 text-[14px] font-semibold leading-snug text-foreground">{t("Installe l'app pour tes notifications")}</h2>
+          <h2 className="min-w-0 flex-1 text-[14px] font-medium leading-snug text-foreground">{t("Installe l'app pour tes notifications")}</h2>
           {plusTard}
         </div>
         {/* Les 2 gestes, avec les icônes de Safari : Partager, puis « Sur l'écran d'accueil ». */}
@@ -72,10 +72,10 @@ export function NotifIncitationCarte({ etape, mails = false, busy, onEnable, onL
   }
 
   return (
-    <section aria-label={t("Active les notifications")} className="mb-4 flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 shadow-sm">
+    <section aria-label={t("Active les notifications")} className="mb-4 flex items-center gap-3 rounded-[20px] border border-border bg-surface px-4 py-3 shadow-card">
       <BellRing className="h-5 w-5 shrink-0 text-primary" />
       <div className="min-w-0 flex-1">
-        <h2 className="text-[14px] font-semibold leading-snug text-foreground">{t("Active les notifications")}</h2>
+        <h2 className="text-[14px] font-medium leading-snug text-foreground">{t("Active les notifications")}</h2>
         {/* Ce qu'elles apportent, le paiement de la marque d'abord (liste complète : PushCard). */}
         <p className="truncate text-[12px] text-muted-foreground">{t("Paiements et messages")}</p>
       </div>
@@ -84,7 +84,7 @@ export function NotifIncitationCarte({ etape, mails = false, busy, onEnable, onL
         onClick={onEnable}
         disabled={busy}
         aria-label={t("Activer")}
-        className="flex h-11 min-w-[80px] shrink-0 items-center justify-center rounded-full bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+        className="flex h-11 min-w-[80px] shrink-0 items-center justify-center rounded-full bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
       >
         {busy ? <Spin size={14} /> : t("Activer")}
       </button>

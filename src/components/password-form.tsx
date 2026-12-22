@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Check, Eye, EyeOff, Lock } from "@/components/icons";
 import { Spin } from "@/components/ui/loader";
 import { IosGroup, IosRow } from "@/components/mobile/ios-shell";
+import { MENU_CARD, MenuLine } from "@/components/mobile/more-screen";
 import { toast } from "@/components/ui/toast";
 import { supabase } from "@/lib/supabase";
 import { LangProvider, langOf, useT, type Lang } from "@/lib/i18n";
@@ -115,7 +116,7 @@ export function PasswordForm({ onSaved, onCancel, autoFocus }: { onSaved: (conne
  * sinon le contenu d'une carte de Paramètres (agence). Jamais dans l'aperçu d'un espace
  * créateur par l'agence : le mot de passe changé serait celui du compte agence.
  */
-export function PasswordSettings({ variant = "card" }: { variant?: "card" | "ios" }) {
+export function PasswordSettings({ variant = "card", className }: { variant?: "card" | "ios" | "menu"; className?: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const saved = (coupees: number) => {
@@ -123,6 +124,19 @@ export function PasswordSettings({ variant = "card" }: { variant?: "card" | "ios
     toast(t("Mot de passe changé ✓"), { variant: "success" });
     if (coupees > 0) toast(t("Tes connexions Claude sont coupées : reconnecte-les depuis Claude."));
   };
+  // « menu » : la carte et la ligne du Menu, pour les Paramètres de l'espace créateur.
+  if (variant === "menu") {
+    return (
+      <div className={cn(MENU_CARD, className)}>
+        <MenuLine icon={Lock} label={t("Mot de passe")} detail={open ? undefined : t("Changer")} chevron onClick={() => setOpen((v) => !v)} />
+        {open && (
+          <div className="px-4 pb-4 pt-1">
+            <PasswordForm autoFocus onSaved={saved} onCancel={() => setOpen(false)} />
+          </div>
+        )}
+      </div>
+    );
+  }
   if (variant === "ios") {
     return (
       <IosGroup>

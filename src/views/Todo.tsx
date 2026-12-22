@@ -1629,7 +1629,7 @@ export function Todo() {
                 type="submit"
                 disabled={!pointInput.trim()}
                 aria-label="Ajouter le point"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 disabled:opacity-30"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-30"
               >
                 <ArrowUp className="h-4 w-4" />
               </button>

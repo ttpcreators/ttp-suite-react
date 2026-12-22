@@ -32,6 +32,47 @@ function Section({ title, children }: { title?: string; children: ReactNode }) {
   );
 }
 
+/*
+ * Les mêmes briques pour le Menu de l'espace créateur (« Plus » du téléphone) : il a ses propres
+ * lignes (favoris à étoile, envoi des stats, recommandation), mais la même carte, les mêmes
+ * titres de section et les mêmes lignes que le Menu de l'agence (Marc, 22/12/2026).
+ */
+export const MENU_CARD = CARD;
+export const MenuSection = Section;
+
+/** Une ligne du Menu sans sous-pages : icône nue, nom, puis un détail, un nombre, un chevron ou un bouton à droite. */
+export function MenuLine({ icon: Icon, label, detail, count, chevron, destructive, trailing, onClick }: {
+  icon: LucideIcon;
+  label: string;
+  /** Texte discret à droite du nom (ex. « Changer », « Désactivée »). */
+  detail?: ReactNode;
+  /** Nouveautés de la page : un chiffre bleu. */
+  count?: number;
+  chevron?: boolean;
+  destructive?: boolean;
+  /** Bouton à droite de la ligne (ex. étoile de favori) : la ligne ne l'englobe pas. */
+  trailing?: ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <div className={cn(LINE, "flex items-stretch")}>
+      <button
+        type="button"
+        data-haptic={destructive ? undefined : "nav"}
+        onClick={onClick}
+        className={cn("flex min-h-[52px] min-w-0 flex-1 items-center gap-3.5 pl-4 text-left", trailing ? "pr-1" : "pr-4", destructive ? "text-dangertext" : "text-foreground", PRESS)}
+      >
+        <Icon className="h-[22px] w-[22px] shrink-0" strokeWidth={1.5} />
+        <span className="min-w-0 flex-1 truncate text-[16px]">{label}</span>
+        {detail != null && <span className="max-w-[45%] shrink-0 truncate text-[15px] text-muted-foreground">{detail}</span>}
+        <MenuCount n={count} />
+        {chevron && <ChevronRight className="h-[18px] w-[18px] shrink-0 text-faint" strokeWidth={2} />}
+      </button>
+      {trailing}
+    </div>
+  );
+}
+
 /** Une page de la liste. Avec des sous-pages : le nom ouvre la page, la flèche les déplie. */
 function PageRow({ item, badges, onSelect }: { item: MoreItem; badges: Record<string, number>; onSelect: (id: string, sub?: string) => void }) {
   const t = useT();

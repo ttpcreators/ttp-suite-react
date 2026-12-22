@@ -145,10 +145,10 @@ export function buildMissions(collabs: MissionCollab[], briefs: MissionBrief[]):
   });
 }
 
-/** Pastille de statut d'une mission (jamais « late » : le rouge est réservé à l'argent). */
+/** Pastille de statut d'une mission. Échéance passée : rouge, comme tout retard depuis la refonte (22/12/2026 ; avant, orange). */
 export function missionState(m: Mission, todayIso: string): { tone: StatusTone; label: string } {
   if (m.done) return { tone: "ok", label: "Terminée" };
-  if (m.due && m.due < todayIso) return { tone: "wait", label: "Échéance passée" };
+  if (m.due && m.due < todayIso) return { tone: "late", label: "Échéance passée" };
   const k = m.brief ? briefKey(m.brief.status ?? "attente") : null;
   if (k === "valider") return { tone: "info", label: "À valider" };
   if (k === "attente" && !m.collab) return { tone: "wait", label: "En attente" };

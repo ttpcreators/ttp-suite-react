@@ -37,7 +37,7 @@ export function MissionStages({ stage, compact = false }: { stage: number; compa
               {done ? <Check className="h-3 w-3" strokeWidth={3} /> : now ? <span className="h-1.5 w-1.5 rounded-full bg-primary" /> : null}
             </span>
             {!compact && (
-              <span className={cn("px-0.5 text-center text-[11px] leading-tight", now ? "font-semibold text-foreground" : done ? "text-foreground" : "text-muted-foreground")}>
+              <span className={cn("px-0.5 text-center text-[11px] leading-tight", now ? "font-medium text-foreground" : done ? "text-foreground" : "text-muted-foreground")}>
                 {t(label)}
               </span>
             )}
@@ -70,11 +70,11 @@ export function MissionCard({ m, dateText, whenText, late, briefRead = false, in
   const action = m.done ? null : missionAction(m, briefRead, invoiceDue);
   const what = m.deliverables || m.title;
   return (
-    <div className="flex min-w-0 flex-col gap-4 rounded-[24px] bg-surface p-4 shadow-sm">
+    <div className="flex min-w-0 flex-col gap-4 rounded-[20px] border border-border bg-surface p-4 shadow-card">
       <button type="button" onClick={onOpen} className="flex min-w-0 items-start gap-3 text-left">
         <IconTile tone="info"><span className="text-[15px] font-medium">{brandInitials(m.brand)}</span></IconTile>
         <span className="min-w-0 flex-1">
-          <span className="flex min-w-0 items-center gap-1.5 text-[16px] font-semibold text-foreground">
+          <span className="flex min-w-0 items-center gap-1.5 text-[16px] font-medium text-foreground">
             {isNew && <NewDot label={t("Du nouveau de ton agence")} />}
             <span className="truncate">{m.brand}</span>
           </span>
@@ -83,8 +83,8 @@ export function MissionCard({ m, dateText, whenText, late, briefRead = false, in
         </span>
         {dateText && (
           <span className="flex shrink-0 flex-col items-end">
-            <span className={cn("text-[14px] font-semibold tabular-nums", late ? TONE_TEXT.wait : "text-foreground")}>{dateText}</span>
-            {whenText && <span className={cn("text-[12px]", late ? TONE_TEXT.wait : "text-muted-foreground")}>{whenText}</span>}
+            <span className={cn("text-[14px] font-medium tabular-nums", late ? TONE_TEXT.late : "text-foreground")}>{dateText}</span>
+            {whenText && <span className={cn("text-[12px]", late ? TONE_TEXT.late : "text-muted-foreground")}>{whenText}</span>}
           </span>
         )}
       </button>
@@ -94,7 +94,7 @@ export function MissionCard({ m, dateText, whenText, late, briefRead = false, in
           type="button"
           onClick={() => onAction(action.key)}
           className={cn(
-            "flex h-11 w-full items-center justify-center rounded-full px-4 text-[14px] font-semibold transition-opacity hover:opacity-90",
+            "flex h-11 w-full items-center justify-center rounded-full px-4 text-[14px] font-medium transition-opacity hover:opacity-90",
             action.key === "open" ? "bg-field text-foreground" : "bg-primary text-primary-foreground",
           )}
         >
@@ -121,7 +121,7 @@ export function BriefBlocks({ resume, dateText }: { resume: BriefResume; dateTex
     <div className="grid grid-cols-2 gap-2">
       {blocks.map((b) => (
         <section key={b.key} className="min-w-0 rounded-[20px] bg-field p-3">
-          <h3 className="text-[13px] font-semibold text-muted-foreground">{b.title}</h3>
+          <h3 className="text-[13px] font-medium text-muted-foreground">{b.title}</h3>
           {b.items.length ? (
             <ul className="mt-1 flex flex-col gap-1">
               {b.items.slice(0, 3).map((x, i) => (
