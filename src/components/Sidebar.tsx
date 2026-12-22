@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
-import { Building2, LogOut, Moon, PanelLeftOpen, Settings, Sparkles, Star, Sun } from "@/components/icons";
+import { Building2, LogOut, Moon, PanelLeftOpen, Settings, Star, Sun } from "@/components/icons";
+import { UsersRound } from "lucide-react";
 import { NAV, findPinnable, orderByIds, type ViewId, FAVORIS_BASE, FAVORIS_ID, withFavorites } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { TtpSearch, TtpTrash } from "@/components/icons/ttp-icons";
@@ -186,7 +187,7 @@ export function Sidebar({
       onCollapse={() => setCollapsed(true)}
       options={[
         { id: "agency", label: "Agence", hint: "Gestion de l'agence", icon: Building2, active: space === "agency", onSelect: () => onSpaceChange("agency") },
-        { id: "portal", label: "Créateurs", hint: "Espaces des créateurs", icon: Sparkles, active: space === "portal", onSelect: () => onSpaceChange("portal") },
+        { id: "portal", label: "Créateurs", hint: "Espaces des créateurs", icon: UsersRound, active: space === "portal", onSelect: () => onSpaceChange("portal") },
       ]}
     />
     {search && <div className="mb-3">{search}</div>}

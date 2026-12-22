@@ -12,6 +12,15 @@ import { installGlobalErrorReporting } from './lib/errorReport'
 import { initDeepLinks } from './lib/deepLink'
 import { Tooltips } from './components/ui/tooltips'
 
+// Police de secours (Windows, Android) chargée sans bloquer l'affichage : Mac et iPhone ont
+// Helvetica Neue et n'en ont pas besoin (avant : feuille Google bloquante dans index.html).
+if (!/Mac|iPhone|iPad|iPod/.test(navigator.userAgent)) {
+  const l = document.createElement('link')
+  l.rel = 'stylesheet'
+  l.href = 'https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap'
+  document.head.appendChild(l)
+}
+
 // Couleur d'accent personnalisée (localStorage) posée AVANT le rendu → pas de flash.
 initAccent()
 // Mode iPhone (bêta, propre à l'appareil) : classe `ios-ui` posée avant le rendu.

@@ -65,6 +65,7 @@ import { PAGE_MERGES, pageMerge } from "@/lib/pageMerges";
 import { MergedPage } from "@/components/ui/merged-page";
 import { useAppBadge, useCloseMailNotifications } from "@/lib/appBadge";
 import { unreadCount, useNotifLocal } from "@/lib/notifLocal";
+import { BootSkeleton, PageSkeleton } from "@/components/boot-skeleton";
 
 // Lien du mail « Mot de passe oublié » : lu au chargement, avant que Supabase ne retire le
 // jeton de l'adresse (l'évènement PASSWORD_RECOVERY peut partir avant l'abonnement plus bas).
@@ -75,6 +76,11 @@ const RosterTabs = lazy(lazyImport(() => import("@/views/RosterTabs").then((m) =
 // Écran de connexion : chargé seulement sans session (un compte déjà connecté ne le télécharge plus).
 const Login = lazy(lazyImport(() => import("@/components/Login").then((m) => ({ default: m.Login }))));
 const Aujourdhui = lazy(lazyImport(() => import("@/views/Aujourdhui").then((m) => ({ default: m.Aujourdhui }))));
+/** Session gardée sur l'appareil (classe posée par index.html) : l'app va s'ouvrir, pas la connexion. */
+const BOOT_APP = typeof document !== "undefined" && document.documentElement.classList.contains("boot-app");
+// L'accueil se télécharge pendant la vérification de la session et du profil, au lieu d'après
+// (gain d'un aller-retour au lancement, 22/12/2026).
+if (BOOT_APP) void import("@/views/Aujourdhui").catch(() => {});
 const Stats = lazy(lazyImport(() => import("@/views/Stats").then((m) => ({ default: m.Stats }))));
 const Facturation = lazy(lazyImport(() => import("@/views/Facturation").then((m) => ({ default: m.Facturation }))));
 const Devis = lazy(lazyImport(() => import("@/views/Facturation").then((m) => ({ default: m.Devis }))));
@@ -226,11 +232,8 @@ const PHONE_TABS: PhoneTab[] = [
   { id: "todo", label: "To-do", icon: TtpTodo },
 ];
 
-const PANE_FALLBACK = (
-  <div className="grid min-h-[50vh] place-items-center">
-    <Loader variant="dot-matrix" size={26} className="text-muted-foreground" />
-  </div>
-);
+// Écran en cours de téléchargement : la forme de la page, pas un point qui tourne (22/12/2026).
+const PANE_FALLBACK = <PageSkeleton />;
 
 // En-tête d'un volet en mode split (titre + fermeture pour le volet de droite).
 function PaneHeader({ title, onClose }: { title: string; onClose?: () => void }) {
@@ -1175,6 +1178,7 @@ export default function App() {
   }, [isAgency, navigateCurrentTab]);
 
   if (session === undefined && !offlineUid) {
+    if (BOOT_APP) return <BootSkeleton />;
     return (
       <div className="grid min-h-screen place-items-center bg-background">
         <Loader variant="dot-matrix" size={26} className="text-muted-foreground" />
@@ -1195,13 +1199,7 @@ export default function App() {
     );
   // Session revenue sur une app ouverte en lecture : la coque reste affichée pendant la
   // vérification (un code demandé remplace bien la coque, plus bas).
-  if (session && codeDemande === undefined && !profileFromCopy) {
-    return (
-      <div className="grid min-h-screen place-items-center bg-background">
-        <Loader variant="dot-matrix" size={26} className="text-muted-foreground" />
-      </div>
-    );
-  }
+  if (session && codeDemande === undefined && !profileFromCopy) return <BootSkeleton />;
   if (session && codeDemande) return <DoubleAuthCodeScreen onDone={() => setCodeDemande(false)} onLogout={logout} />;
   if (profile === undefined) {
     // Session OK mais profil pas encore chargé. Si les réessais ont tous échoué, on
@@ -1232,11 +1230,7 @@ export default function App() {
         </div>
       );
     }
-    return (
-      <div className="grid min-h-screen place-items-center bg-background">
-        <Loader variant="dot-matrix" size={26} className="text-muted-foreground" />
-      </div>
-    );
+    return <BootSkeleton />;
   }
 
   // Lien « Mot de passe oublié » : choisir le nouveau mot de passe avant d'entrer (agence ou créateur).
@@ -1247,7 +1241,7 @@ export default function App() {
     return (
       // Thème partagé (Profil → Thème : Clair, Verre, Noir, Auto), comme côté agence.
       <ThemeContext.Provider value={{ dark, toggle: toggleTheme, theme, setTheme }}>
-      <Suspense fallback={<div className="grid min-h-screen place-items-center bg-background"><Loader variant="dot-matrix" size={26} className="text-muted-foreground" /></div>}>
+      <Suspense fallback={<BootSkeleton />}>
         <CreatorSpace
           name={profile.creator_name}
           dark={dark}
@@ -1267,7 +1261,7 @@ export default function App() {
   if (profile?.role === "freelance") {
     return (
       <ThemeContext.Provider value={{ dark, toggle: toggleTheme, theme, setTheme }}>
-      <Suspense fallback={<div className="grid min-h-screen place-items-center bg-background"><Loader variant="dot-matrix" size={26} className="text-muted-foreground" /></div>}>
+      <Suspense fallback={<BootSkeleton />}>
         <FreelanceSpace dark={dark} onToggleTheme={toggleTheme} onLogout={logout} />
       </Suspense>
       <Toaster />
@@ -1308,13 +1302,7 @@ export default function App() {
 
   // Copie des écrans pas encore lue : on attend (un instant, voir COPY_READ_WAIT_MS) pour que
   // chaque page la trouve à son premier rendu.
-  if (!copiesUid) {
-    return (
-      <div className="grid min-h-screen place-items-center bg-background">
-        <Loader variant="dot-matrix" size={26} className="text-muted-foreground" />
-      </div>
-    );
-  }
+  if (!copiesUid) return <BootSkeleton />;
 
   // Portail créateur (mode agence) : on rend le VRAI espace créateur en PLEIN ÉCRAN
   // (mêmes onglets/données via RLS agence) avec une bannière de sortie + un sélecteur.
@@ -1335,7 +1323,7 @@ export default function App() {
     }
     return (
       <ThemeContext.Provider value={{ dark, toggle: toggleTheme, theme, setTheme }}>
-      <Suspense fallback={<div className="grid min-h-screen place-items-center bg-background"><Loader variant="dot-matrix" size={26} className="text-muted-foreground" /></div>}>
+      <Suspense fallback={<BootSkeleton />}>
         {/* key : changer de créateur repart d'un espace neuf (formulaires, listes,
             infos) au lieu d'enregistrer les données du précédent sur le suivant. */}
         <CreatorSpace

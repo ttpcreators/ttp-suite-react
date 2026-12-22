@@ -3091,14 +3091,12 @@ export function CreatorSpace({
       {/* Aperçu par l'agence : barre sobre en haut (ordinateur), pastille flottante au-dessus
           de la barre d'onglets (téléphone) ; choix de la créatrice avec photos, retour à l'agence. */}
       {preview && !iosPhone && (
-        <div className="mb-2 flex items-center gap-3 rounded-[20px] bg-surface px-3 py-2">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
-            <Eye className="h-4 w-4" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Aperçu agence</span>
-            <span className="block truncate text-[14px] font-semibold text-foreground">Espace de {firstName}</span>
-          </span>
+        // Refaite le 22/12/2026 (Marc : « pas fan ») : une ligne sobre, sans pastille ni majuscules.
+        <div className="mb-2 flex items-center gap-3 rounded-[20px] border border-border bg-surface py-2 pl-4 pr-2 shadow-card">
+          <Eye className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+          <p className="min-w-0 flex-1 truncate text-[14px] text-muted-foreground">
+            Aperçu de l'espace de <span className="font-medium text-foreground">{firstName}</span>
+          </p>
           <CreatorPicker
             value={name}
             onChange={(n) => n && preview.onPick(n)}
@@ -3109,7 +3107,7 @@ export function CreatorSpace({
           <button
             type="button"
             onClick={preview.onExit}
-            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface px-4 text-[13px] font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-colors hover:bg-rowhover"
           >
             <ArrowLeft className="h-4 w-4" /> Espace agence
           </button>
@@ -3119,7 +3117,7 @@ export function CreatorSpace({
           qui recouvrait le champ « Écris à ton agence… » d'un échange ouvert). */}
       {preview && iosPhone && (
         <div className="z-[60] flex shrink-0 items-center gap-2 border-b border-border bg-surface px-3 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
-          <Eye className="h-4 w-4 shrink-0 text-primary" />
+          <Eye className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
           <CreatorPicker
             value={name}
             onChange={(n) => n && preview.onPick(n)}
@@ -3130,7 +3128,7 @@ export function CreatorSpace({
           <button
             type="button"
             onClick={preview.onExit}
-            className="flex h-10 shrink-0 items-center gap-1 rounded-full bg-primary px-3.5 text-[14px] font-semibold text-primary-foreground"
+            className="flex h-10 shrink-0 items-center gap-1 rounded-full border border-border bg-surface px-3.5 text-[14px] font-medium text-foreground"
           >
             <ArrowLeft className="h-4 w-4" /> Agence
           </button>
