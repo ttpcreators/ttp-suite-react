@@ -336,16 +336,43 @@ export function apVars(c: ApCfg, reglages?: ContractSettings | null): Record<str
  * l'agence (Contrats › Modèles), sinon celui du modèle d'origine ; puis les articles ajoutés à
  * tous les contrats d'apport. `adjusted` : le texte n'est plus celui d'origine.
  */
+/**
+ * Les articles dont le texte se CALCULE avec les champs du contrat (commission, durée, clients
+ * visés, paiement…) : trouvés en faisant varier chaque champ. Un texte modèle unique y figerait
+ * les valeurs d'un seul contrat : ils ne s'ajustent que contrat par contrat (titre réglable pour tous).
+ */
+export const AP_CALCULES: ReadonlySet<string> = (() => {
+  const base = apDefaultConfig();
+  const valeurs = (f: ApField): string[] => {
+    if (f.type === "bool") return ["true", "false"];
+    if (f.type === "select") return (f.options ?? []).map((o) => o.value);
+    if (f.type === "number") return [String(Number(f.default || 1) + 7), "3"];
+    if (f.type === "date") return ["2027-03-04"];
+    return ["Zz Essai", "Yy Autre"];
+  };
+  const vus = new Map<string, Set<string>>();
+  const noter = (c: ApCfg) => {
+    for (const a of apModelArticles(c)) (vus.get(a.id) ?? vus.set(a.id, new Set()).get(a.id)!).add(a.body);
+  };
+  noter(base);
+  for (const f of AP_FIELDS) for (const v of valeurs(f)) noter({ ...base, [f.key]: v });
+  return new Set([...vus].filter(([, t]) => t.size > 1).map(([id]) => id));
+})();
+
 export function apArticles(c: ApCfg, reglages?: ContractSettings | null): ApArticle[] {
   const R = apReglages(c, reglages);
   const vars = apVars(c, R);
   const arts = apModelArticles(c).map((a) => {
     const own = (c[apTxtKey(a.id)] ?? "").trim();
-    const modele = texteModele(R, "apporteur", a.id);
+    const modele = AP_CALCULES.has(a.id) ? undefined : texteModele(R, "apporteur", a.id);
     const titre = (c[apTxtKey(`${a.id}#titre`)] ?? "").trim() || titreModele(R, "apporteur", a.id) || a.title;
     return { ...a, title: titre, body: remplir(own || modele || a.body, vars), adjusted: !!own, modele: !own && !!modele };
   });
-  const ajouts = ajoutsDe(R, "apporteur").map((x) => ({ id: `+${x.id}`, title: x.titre, body: remplir(x.texte, vars), adjusted: false, modele: true }));
+  const ajouts = ajoutsDe(R, "apporteur").map((x) => {
+    const id = `+${x.id}`;
+    const own = (c[apTxtKey(id)] ?? "").trim();
+    return { id, title: (c[apTxtKey(`${id}#titre`)] ?? "").trim() || x.titre, body: remplir(own || x.texte, vars), adjusted: !!own, modele: !own };
+  });
   const cond = arts.findIndex((a) => a.id === "conditions");
   return cond >= 0 ? [...arts.slice(0, cond), ...ajouts, ...arts.slice(cond)] : [...arts, ...ajouts];
 }

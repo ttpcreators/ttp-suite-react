@@ -135,7 +135,8 @@ export function ApporteurContract({ initial = null }: { initial?: ApCfg | null }
   // « Ajuster les textes » : chaque article tel qu'il s'imprime, et sans ajustement pour ce contrat.
   const articles = apArticles(config, effectifs);
   const base = apArticles(Object.fromEntries(Object.entries(config).filter(([k]) => !k.startsWith("txt:"))), effectifs);
-  const adjustable = articles.map((a) => ({ ...a, base: base.find((b) => b.id === a.id)?.body ?? a.body }));
+  // Ajusté : on montre le texte tapé tel quel (le curseur ne saute pas pendant la frappe).
+  const adjustable = articles.map((a) => ({ ...a, body: a.adjusted ? (config[apTxtKey(a.id)] ?? a.body) : a.body, base: base.find((b) => b.id === a.id)?.body ?? a.body }));
 
   // ── Modèles enregistrés ──
   const mutateConfigs = async (fn: (fresh: Configs) => Configs) => {

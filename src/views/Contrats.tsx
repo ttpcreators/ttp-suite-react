@@ -4,7 +4,7 @@ import { Copy, Check, Plus, Trash2, FileText, FileDown, Eye, X, Maximize2 } from
 import { cn, titleCase } from "@/lib/utils";
 import { useCreators } from "@/lib/useCreators";
 import { printHtml } from "@/lib/printPdf";
-import { useAppState, mergeAppStateDiff, listAppStateKey, getAppState, invalidateAppState, parseAmount, type AppState } from "@/lib/appState";
+import { useAppState, mergeAppStateDiff, listAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { TextField } from "@/components/ui/form";
 import { Select, SelectTrigger, SelectContent, SelectItem } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
@@ -28,7 +28,7 @@ import { durationToMonths } from "@/lib/contractDuration";
 import { CONTRACT_DRAFTS_KEY, type ContractDraft } from "../../supabase/functions/_shared/contractDraft.ts";
 import {
   COLLAB_OPTS, DUR_OPTS, EXCL_OPTS, PAYMENT_OPTS, RIGHTS_OPTS, SCENARIO_DEFAULT, TERRITORY_OPTS, TVA_OPTS, TYPE_META,
-  brandClauses, brandTerms, brandVars, buildClauses, contractHTML, labelOf, refFor,
+  brandClauses, brandTerms, brandVars, contractHTML, labelOf, refFor,
   sansNumero,
   type CtType, type Opt, type Scenario, type Term,
 } from "@/lib/brandContract";
@@ -390,9 +390,6 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
     [ctType, brand, ctDisplay, deliverables, value, exclScope, duration, commission, collab, rights, rightsDuration, territory, payment, tva, defraiement, agence],
   );
 
-  // Valeur HT (approx : en franchise 293 B, HT ≈ montant affiché) → déclenche la clause
-  // de vigilance URSSAF au-delà de 5 000 € HT.
-  const htNum = parseAmount(value);
   const modeleOpts = { type: ctType === "ugc" ? ("ugc" as const) : ("marque" as const), reglages, vars: brandVars(fields, ctDisplay, agence) };
   const allClauses: Term[] = brandClauses(scenario, value, extra, { ...modeleOpts, propres: textes });
   // « Ajuster les textes » : les articles du modèle (sans les clauses additionnelles), avec leur texte sans ajustement.
@@ -403,9 +400,10 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
       const id = c.id as string;
       const own = (textes[id] ?? "").trim();
       const cur = allClauses.find((x) => x.id === id);
-      return { id, title: sansNumero(c.l), body: cur?.v ?? c.v, base: c.v, adjusted: !!own, modele: !own && (!!reglages.textes[modeleOpts.type]?.[id] || id.startsWith("+")) };
+      // Ajusté : on montre le texte tapé tel quel (le curseur ne saute pas pendant la frappe).
+      return { id, title: sansNumero(c.l), body: own ? textes[id] : (cur?.v ?? c.v), base: c.v, adjusted: !!own, modele: !own && (!!reglages.textes[modeleOpts.type]?.[id] || id.startsWith("+")) };
     });
-  const nextClauseNo = buildClauses(scenario, htNum).length + 1 + extra.length;
+  const nextClauseNo = baseClauses.length + 1 + extra.length;
   const isBrand = ctType !== "repr";
 
   const contractText = useMemo(() => {
@@ -421,7 +419,8 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
       ...terms.map((t) => `• ${t.l} : ${t.v}`),
       "",
       "CLAUSES",
-      ...allClauses.map((c) => `${c.l}\n${c.v}`),
+      // Numérotés dans l'ordre, comme le PDF (les titres des modèles n'ont pas de numéro).
+      ...allClauses.map((c, i) => `Art. ${i + 1} — ${sansNumero(c.l)}\n${c.v}`),
       "",
       `Fait à ${agence.villeSignature} — Pour ${agence.nomCommercial} / Pour ${ctDisplay}`,
     ].join("\n");

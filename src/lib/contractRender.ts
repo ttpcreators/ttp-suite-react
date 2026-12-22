@@ -18,7 +18,8 @@ type Json = Record<string, unknown>;
  * pour que le PDF d'Alfred ait les mêmes textes et la même fiche que l'app. Absent : modèles d'origine.
  */
 export function renderContract(a: Json): { html: string; titre: string } | { erreur: string } {
-  const reglages = a.reglages ? lireReglages(a.reglages) : null;
+  // Toujours la fiche (micro-entreprise), même sans `reglages` : jamais l'ancien bloc « société ».
+  const reglages = lireReglages(a.reglages ?? null);
   const agence = agenceDe(reglages);
   const ctName = typeof a.createur === "string" ? a.createur.replace(/\s+/g, " ").trim().slice(0, 80) : "";
   if (!ctName) return { erreur: "Indique le créateur (createur)." };
@@ -27,7 +28,7 @@ export function renderContract(a: Json): { html: string; titre: string } | { err
   const d = r.brouillon;
   if (d.ctType === "repr") {
     const config = { ...rcDefaultConfig(d.config?.variante ?? "exclusif"), ...d.config };
-    return { html: representationHTML(config, reglages ? { ...reglages, agence } : null), titre: `Contrat de représentation · ${config.talentNom}` };
+    return { html: representationHTML(config, { ...reglages, agence }), titre: `Contrat de représentation · ${config.talentNom}` };
   }
   if (!d.form) return { erreur: "Contrat incomplet." };
   const doc = brandContractDoc({ ...d.form, extra: d.form.extra.map((c) => ({ l: c.l, v: c.v })) }, d.ctName, { reglages, agence });

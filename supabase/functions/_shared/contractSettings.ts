@@ -95,6 +95,8 @@ export type ContractSettings = {
 
 export const TEXTE_MAX = 6000;
 export const TITRE_MAX = 120;
+/** Une valeur de l'historique : un texte, ou un article ajouté entier en JSON (titre + texte). */
+const HISTO_MAX = TEXTE_MAX + TITRE_MAX + 64;
 export const AJOUTS_MAX = 12;
 export const HISTORIQUE_MAX = 80;
 
@@ -139,7 +141,7 @@ export function lireReglages(raw: unknown): ContractSettings {
   }
   const historique = (Array.isArray(r.historique) ? r.historique : [])
     .map((x) => (x && typeof x === "object" ? (x as Record<string, unknown>) : {}))
-    .map((x) => ({ id: str(x.id, 24), ts: Number(x.ts) || 0, par: str(x.par, 40) || "?", quoi: str(x.quoi, 100), avant: str(x.avant, TEXTE_MAX), apres: str(x.apres, TEXTE_MAX) }))
+    .map((x) => ({ id: str(x.id, 24), ts: Number(x.ts) || 0, par: str(x.par, 40) || "?", quoi: str(x.quoi, 100), avant: str(x.avant, HISTO_MAX), apres: str(x.apres, HISTO_MAX) }))
     .filter((x) => x.id && x.quoi)
     .slice(0, HISTORIQUE_MAX);
   return { agence, textes, ajouts, historique };
@@ -195,7 +197,7 @@ export const VARIABLES: Record<CtKind, { cle: string; sens: string }[]> = {
     { cle: "dateDebut", sens: "date de début" },
     { cle: "dateFin", sens: "date de fin" },
     { cle: "dureeMois", sens: "durée en mois" },
-    { cle: "commissionStandard", sens: "commission (taux unique)" },
+    { cle: "commUniforme", sens: "commission (taux unique)" },
     { cle: "preavisJours", sens: "préavis en jours" },
     { cle: "emailAgence", sens: "e-mail des partenariats" },
     { cle: "agence", sens: "nom commercial de l'agence" },
@@ -264,7 +266,7 @@ export type Modification =
 const nouvelId = () => Math.random().toString(36).slice(2, 10);
 
 function changer(s: ContractSettings, quoi: string, avant: string, apres: string, par: string, ts: number): ContractSettings {
-  const c: Changement = { id: nouvelId(), ts, par: par.trim().slice(0, 40) || "?", quoi, avant: avant.slice(0, TEXTE_MAX), apres: apres.slice(0, TEXTE_MAX) };
+  const c: Changement = { id: nouvelId(), ts, par: par.trim().slice(0, 40) || "?", quoi, avant: avant.slice(0, HISTO_MAX), apres: apres.slice(0, HISTO_MAX) };
   return { ...s, historique: [c, ...s.historique].slice(0, HISTORIQUE_MAX) };
 }
 

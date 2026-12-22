@@ -212,6 +212,9 @@ export function HistoryPanel({ title, count, empty, children }: { title: string;
   );
 }
 
+/** Même texte, aux espaces près (le moteur met des espaces insécables devant « % », « : »…). */
+const memeTexte = (a: string, b: string) => a.replace(/[\u00a0\u202f\s]+/g, " ").trim() === b.replace(/[\u00a0\u202f\s]+/g, " ").trim();
+
 /** Un article tel que le contrat en cours l'imprime, et son texte sans ajustement (modèle de l'agence ou origine). */
 export type AdjustableArticle = { id: string; title: string; body: string; base: string; adjusted: boolean; modele?: boolean };
 
@@ -225,7 +228,7 @@ export function ArticleAdjuster({ articles, onChange, open, onToggle, intro }: {
   return (
     <FoldSection title="Ajuster les textes" summary={n ? `${n} article${n > 1 ? "s" : ""} ajusté${n > 1 ? "s" : ""}` : "Texte des modèles"} open={open} onToggle={onToggle}>
       <p className="-mt-1 mb-3 text-[12px] leading-relaxed text-muted-foreground">
-        {intro ?? "Touche un article pour changer ses mots pour ce contrat seulement. Pour tous les contrats, passe par Contrats › Modèles."}
+        {intro ?? "Touche un article pour changer ses mots pour ce contrat seulement. Un texte ajusté ne suit plus les champs au-dessus : « Remettre le modèle » le fait repartir. Pour tous les contrats, passe par Contrats › Modèles."}
       </p>
       <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
         {articles.map((a, i) => {
@@ -244,7 +247,7 @@ export function ArticleAdjuster({ articles, onChange, open, onToggle, intro }: {
               </button>
               {isOpen && (
                 <div className="px-3.5 pb-3.5">
-                  <AutoGrowTextField label={`Texte de l'article ${i + 1}`} value={a.body} onChange={(x) => onChange(a.id, x.trim() === a.base.trim() ? "" : x)} minRows={6} />
+                  <AutoGrowTextField label={`Texte de l'article ${i + 1}`} value={a.body} onChange={(x) => onChange(a.id, memeTexte(x, a.base) ? "" : x)} minRows={6} />
                   <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
                     {a.adjusted && (
                       <button type="button" onClick={() => onChange(a.id, "")} className={docBtn}>
