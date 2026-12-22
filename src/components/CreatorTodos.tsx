@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ArrowUp, Check, Columns3, List, MessageSquarePlus, Paperclip, Pencil, Plus, RotateCcw, Trash2, Upload, X } from "@/components/icons";
-import { TtpChecklist, TtpClock, TtpMission, TtpPlanning, TtpProgress } from "@/components/icons/ttp-icons";
+import { TtpPlanning } from "@/components/icons/ttp-icons";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { FilterPanel, type FilterGroup } from "@/components/ui/filter-panel";
 import { AddButton } from "@/components/ui/form";
-import { IconTile } from "@/components/ui/icon-tile";
+import { BigStat, CardB } from "@/components/ui/big-stat";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { StatusPill } from "@/components/ui/status-pill";
 import { FileCard, fileFormatOf } from "@/components/ui/file-card-collections";
@@ -20,7 +20,7 @@ import { useIntent } from "@/lib/openIntent";
 import { cn } from "@/lib/utils";
 import { EMPTY, fmtDay, toISODate, todayISO } from "@/lib/dates";
 import { useLocale, useT } from "@/lib/i18n";
-import { TONE_DOT, TONE_TEXT, type StatusTone } from "@/lib/statusTone";
+import { TONE_DOT, TONE_TEXT } from "@/lib/statusTone";
 import { agencyAwaits, appendPoint, latestPoint, parsePoints } from "@/lib/todoProgress";
 import { clip45, ctDroits, ctGroups, ctKpis, ctLateDays, ctMatchFilter, ctPeutRetirer, ctPostpone, ctSorte, ctStatus, type CtFilter, type CtKpi, type CtPriority } from "@/lib/creatorTodos";
 import { pourToi } from "@/lib/todoVisibility";
@@ -208,11 +208,11 @@ export function CreatorTodos(p: Props) {
     setFilter(target === "prioritaires" ? "encours" : target);
     setPrio(target === "prioritaires" ? "haute" : null);
   };
-  const KPIS: { id: CtKpi; label: string; tone: StatusTone; icon: ReactNode }[] = [
-    { id: "encours", label: t("En cours"), tone: "progress", icon: <TtpProgress /> },
-    { id: "retard", label: t("En retard"), tone: "wait", icon: <TtpClock /> },
-    { id: "prioritaires", label: t("Prioritaires"), tone: "wait", icon: <TtpMission /> },
-    { id: "terminees", label: t("Terminées"), tone: "ok", icon: <TtpChecklist /> },
+  const KPIS: { id: CtKpi; label: string }[] = [
+    { id: "encours", label: t("En cours") },
+    { id: "retard", label: t("En retard") },
+    { id: "prioritaires", label: t("Prioritaires") },
+    { id: "terminees", label: t("Terminées") },
   ];
 
   const prioLabel = (v: string | null) => t(PRIO_LABEL[v ?? "moyenne"] ?? "Moyenne");
@@ -298,7 +298,7 @@ export function CreatorTodos(p: Props) {
             {can.terminer && <DoneCircle done={td.done} high={td.priority === "haute"} onToggle={() => p.onToggleDone(td)} labels={doneLabels} />}
             <div className="min-w-0 flex-1">
               <div
-                className={cn("truncate text-[15px] font-semibold leading-snug text-foreground", td.done && "text-muted-foreground line-through decoration-faint")}
+                className={cn("truncate text-[15px] font-medium leading-snug text-foreground", td.done && "text-muted-foreground line-through decoration-faint")}
                 title={td.text.length > 45 ? td.text : undefined}
               >
                 {activity.keys.has(`todo:${td.id}`) && <NewDot label={t("Du nouveau de ton agence")} className="mr-1.5 align-middle" />}
@@ -318,7 +318,7 @@ export function CreatorTodos(p: Props) {
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               {subs.length > 0 && (
-                <span className="inline-flex h-6 items-center rounded-full bg-field px-2 text-[12px] font-semibold tabular-nums text-muted-foreground" title={t("Sous-tâches faites")}>
+                <span className="inline-flex h-6 items-center rounded-full bg-field px-2 text-[12px] font-medium tabular-nums text-muted-foreground" title={t("Sous-tâches faites")}>
                   {subDone} / {subs.length}
                 </span>
               )}
@@ -362,7 +362,7 @@ export function CreatorTodos(p: Props) {
             {can.terminer && <DoneCircle done={td.done} high={td.priority === "haute"} onToggle={() => p.onToggleDone(td)} size="lg" labels={doneLabels} />}
             <h2
               className={cn(
-                "min-w-0 flex-1 pt-px text-[22px] font-bold leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]",
+                "min-w-0 flex-1 pt-px text-[22px] font-medium leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]",
                 td.done && "text-muted-foreground line-through decoration-faint",
               )}
             >
@@ -408,7 +408,7 @@ export function CreatorTodos(p: Props) {
               )}
             >
               <span className="flex items-baseline justify-between gap-2">
-                <span className={cn("text-[12px] font-semibold", awaits ? "text-primary" : "text-muted-foreground")}>
+                <span className={cn("text-[12px] font-medium", awaits ? "text-primary" : "text-muted-foreground")}>
                   {awaits ? t("Message de l'agence") : suivie ? t("Où ça en est ?") : t("Où j'en suis ?")}
                 </span>
                 {last?.date && <span className="text-[11px] tabular-nums text-faint">{last.date}</span>}
@@ -460,7 +460,7 @@ export function CreatorTodos(p: Props) {
           {(can.sousTaches || subs.length > 0) && (
             <section className="flex flex-col gap-2">
               <div className="flex items-baseline justify-between gap-2">
-                <h3 className="text-[14px] font-semibold text-foreground">{t("Sous-tâches")}</h3>
+                <h3 className="text-[14px] font-medium text-foreground">{t("Sous-tâches")}</h3>
                 <span className="text-[12px] tabular-nums text-muted-foreground">{subs.length ? t("{done} sur {total}", { done: subDone, total: subs.length }) : t("Aucune")}</span>
               </div>
               {subs.length > 0 && (
@@ -529,7 +529,7 @@ export function CreatorTodos(p: Props) {
           {/* Pièces jointes (tâche demandée : il ne retire que les siennes ; tâche suivie : il les ouvre) */}
           {(can.deposer || atts.length > 0) && (
             <section className="flex flex-col gap-2">
-              <h3 className="text-[14px] font-semibold text-foreground">
+              <h3 className="text-[14px] font-medium text-foreground">
                 {t("Pièces jointes")}{atts.length ? <span className="font-normal text-muted-foreground"> · {atts.length}</span> : null}
               </h3>
               {atts.map((a) => (
@@ -553,7 +553,7 @@ export function CreatorTodos(p: Props) {
                     type="button"
                     onClick={() => fileRef.current?.click()}
                     disabled={p.uploading}
-                    className="flex items-center justify-center gap-2 rounded-full border-2 border-dashed border-border px-3 py-2 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-50"
+                    className="flex items-center justify-center gap-2 rounded-full border-2 border-dashed border-border px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-50"
                   >
                     <Paperclip className="h-4 w-4" /> {p.uploading ? t("Envoi…") : t("Ajouter un fichier")}
                   </button>
@@ -565,13 +565,13 @@ export function CreatorTodos(p: Props) {
           {/* Échanges avec l'agence : points d'avancement, questions, réponses */}
           {p.progressOn && (
             <section className="flex flex-col gap-2">
-              <h3 className="text-[14px] font-semibold text-foreground">{t("Échanges avec l'agence")}</h3>
+              <h3 className="text-[14px] font-medium text-foreground">{t("Échanges avec l'agence")}</h3>
               {points.length ? (
                 <ol className="flex flex-col gap-1.5 rounded-[20px] bg-panel px-3.5 py-2.5">
                   {points.map((pt, i) => (
                     <li key={i} className="flex flex-col">
                       {(pt.date || pt.who) && (
-                        <span className={cn("text-[11px] tabular-nums", pt.who === "Agence" ? "font-semibold text-primary" : "text-faint")}>
+                        <span className={cn("text-[11px] tabular-nums", pt.who === "Agence" ? "font-medium text-primary" : "text-faint")}>
                           {[whoLabel(pt.who), pt.date].filter(Boolean).join(" · ")}
                         </span>
                       )}
@@ -626,7 +626,7 @@ export function CreatorTodos(p: Props) {
                       key={o.n}
                       type="button"
                       onClick={() => void postpone(td, ctPostpone(td, o.n, today))}
-                      className="h-8 rounded-full bg-surface px-3 text-[12px] font-semibold text-foreground transition-colors hover:bg-rowhover"
+                      className="h-8 rounded-full bg-surface px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover"
                     >
                       {o.label}
                     </button>
@@ -647,7 +647,7 @@ export function CreatorTodos(p: Props) {
               <button
                 type="button"
                 onClick={() => p.onToggleDone(td)}
-                className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
               >
                 {td.done ? <RotateCcw className="h-4 w-4" /> : <Check className="h-4 w-4" strokeWidth={2.5} />}
                 {td.done ? t("Rouvrir") : t("Terminer")}
@@ -659,7 +659,7 @@ export function CreatorTodos(p: Props) {
                 onClick={() => setPostponeOpen((v) => !v)}
                 aria-expanded={postponeOpen}
                 className={cn(
-                  "flex h-10 items-center justify-center gap-1.5 rounded-full bg-field px-3 text-[13px] font-semibold text-foreground transition-colors hover:bg-rowhover",
+                  "flex h-10 items-center justify-center gap-1.5 rounded-full bg-field px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover",
                   postponeOpen && "ring-[1.5px] ring-inset ring-primary",
                 )}
               >
@@ -678,13 +678,13 @@ export function CreatorTodos(p: Props) {
       {STATUS.map((col) => {
         const colRows = filtered.filter((r) => ctStatus(r) === col.value);
         return (
-          <div key={col.value} className="flex flex-col gap-2 rounded-[24px] bg-surface p-2.5">
+          <div key={col.value} className="flex flex-col gap-2 rounded-[20px] bg-surface p-2.5">
             <div className="flex items-center justify-between px-1.5 pt-1">
               <div className="flex items-center gap-2">
                 <span className={cn("h-2 w-2 rounded-full", col.dot)} />
-                <span className="text-[13px] font-semibold text-foreground">{t(col.label)}</span>
+                <span className="text-[13px] font-medium text-foreground">{t(col.label)}</span>
               </div>
-              <span className="text-[12px] font-semibold tabular-nums text-muted-foreground">{colRows.length}</span>
+              <span className="text-[12px] font-medium tabular-nums text-muted-foreground">{colRows.length}</span>
             </div>
             {colRows.length === 0 ? (
               <div className="px-2 py-8 text-center text-[12px] text-faint">{t("Aucune tâche")}</div>
@@ -701,7 +701,7 @@ export function CreatorTodos(p: Props) {
                   >
                     <span className="flex items-start gap-2">
                       {td.priority === "haute" && <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-priority" />}
-                      <span className={cn("line-clamp-2 text-[13px] font-semibold leading-snug text-foreground [overflow-wrap:anywhere]", td.done && "text-muted-foreground line-through")}>{td.text}</span>
+                      <span className={cn("line-clamp-2 text-[13px] font-medium leading-snug text-foreground [overflow-wrap:anywhere]", td.done && "text-muted-foreground line-through")}>{td.text}</span>
                     </span>
                     {(due || late > 0) && (
                       <span className={cn("text-[12px]", late > 0 ? TONE_TEXT.wait : "text-muted-foreground")}>
@@ -721,12 +721,12 @@ export function CreatorTodos(p: Props) {
   // ── Contenu ──
   let content: ReactNode;
   if (rows.length === 0) {
-    content = <div className="rounded-[24px] bg-surface px-4 py-3 text-sm text-muted-foreground">{t("Aucune tâche.")}</div>;
+    content = <div className="rounded-[20px] bg-surface px-4 py-3 text-sm text-muted-foreground">{t("Aucune tâche.")}</div>;
   } else if (view === "colonnes") {
     content = renderColumns();
   } else if (groups.length === 0) {
     content = (
-      <div className="rounded-[24px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">
+      <div className="rounded-[20px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">
         {mine.length === 0 ? t("Aucune tâche.") : filter === "terminees" ? t("Aucune tâche faite.") : t("Aucune tâche pour ces filtres.")}
       </div>
     );
@@ -737,10 +737,10 @@ export function CreatorTodos(p: Props) {
           <section key={g.key}>
             <div className="flex items-center gap-2 px-1 pb-2">
               <span aria-hidden className={cn("h-2 w-2 rounded-full", g.key === "haute" ? "bg-priority" : "bg-faint")} />
-              <h3 className="text-[13px] font-semibold text-foreground">{t(GROUP_LABEL[g.key])}</h3>
-              <span className="ml-auto text-[12px] font-semibold tabular-nums text-muted-foreground">{g.rows.length}</span>
+              <h3 className="text-[13px] font-medium text-foreground">{t(GROUP_LABEL[g.key])}</h3>
+              <span className="ml-auto text-[12px] font-medium tabular-nums text-muted-foreground">{g.rows.length}</span>
             </div>
-            <ul className="flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5">{g.rows.map(renderRow)}</ul>
+            <ul className="flex flex-col gap-0.5 rounded-[20px] bg-surface p-1.5">{g.rows.map(renderRow)}</ul>
           </section>
         ))}
       </div>
@@ -752,11 +752,11 @@ export function CreatorTodos(p: Props) {
     agencyRows.length > 0 ? (
       <section className="mt-6">
         <div className="flex items-center gap-2 px-1 pb-2">
-          <h2 className="text-[15px] font-semibold text-foreground">{t("Ton agence s'en occupe")}</h2>
+          <h2 className="text-[15px] font-medium text-foreground">{t("Ton agence s'en occupe")}</h2>
           <HelpTip title={t("Ton agence s'en occupe")}>{t("Ce que ton agence fait pour toi. Tu peux lire et répondre, elle s'occupe du reste.")}</HelpTip>
-          <span className="ml-auto text-[12px] font-semibold tabular-nums text-muted-foreground">{agencyRows.length}</span>
+          <span className="ml-auto text-[12px] font-medium tabular-nums text-muted-foreground">{agencyRows.length}</span>
         </div>
-        <ul className="flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5">{agencyRows.map(renderRow)}</ul>
+        <ul className="flex flex-col gap-0.5 rounded-[20px] bg-surface p-1.5">{agencyRows.map(renderRow)}</ul>
       </section>
     ) : null;
 
@@ -815,38 +815,31 @@ export function CreatorTodos(p: Props) {
       <div className={cn(showInspector && "grid grid-cols-[minmax(0,1fr)_340px] items-start gap-5")}>
         <div className="min-w-0">
           {mine.length > 0 && (
-            <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
-              {KPIS.map((k) => {
-                const on = activeKpi === k.id;
-                return (
-                  <button
+            // Même bande de chiffres que le To-do de l'agence (tour visuel du 22/12).
+            <CardB className="mb-5 p-2 sm:p-3">
+              <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
+                {KPIS.map((k) => (
+                  <BigStat
                     key={k.id}
-                    type="button"
+                    label={k.label}
+                    value={String(kpis[k.id])}
+                    late={k.id === "retard" && kpis[k.id] > 0}
+                    muted={k.id === "terminees"}
+                    active={activeKpi === k.id}
                     onClick={() => pickKpi(k.id)}
-                    aria-pressed={on}
-                    className={cn(
-                      "flex min-w-0 flex-col gap-3 rounded-[20px] p-4 text-left transition-colors",
-                      on ? "bg-primary/[0.06] ring-[1.5px] ring-inset ring-primary" : "bg-surface hover:bg-rowhover",
-                    )}
-                  >
-                    <span className="flex items-start justify-between gap-2">
-                      <IconTile size="sm" tone={k.tone} className="rounded-full">{k.icon}</IconTile>
-                      <span className="text-[26px] font-bold leading-none tracking-[-0.02em] text-foreground tabular-nums">{kpis[k.id]}</span>
-                    </span>
-                    <span className="truncate text-[13px] font-medium text-muted-foreground">{k.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+                  />
+                ))}
+              </div>
+            </CardB>
           )}
           {p.form}
-          {agencySection && <h2 className="px-1 pb-2 text-[15px] font-semibold text-foreground">{t("Pour toi")}</h2>}
+          {agencySection && <h2 className="px-1 pb-2 text-[15px] font-medium text-foreground">{t("Pour toi")}</h2>}
           {content}
           {agencySection}
         </div>
 
         {showInspector && (
-          <aside aria-label={t("Fiche de la tâche")} className="sticky top-5 flex max-h-[calc(100dvh-2.5rem)] flex-col rounded-[24px] bg-surface p-5">
+          <aside aria-label={t("Fiche de la tâche")} className="sticky top-5 flex max-h-[calc(100dvh-2.5rem)] flex-col rounded-[20px] bg-surface p-5">
             {inspected ? renderInspector(inspected, false) : <p className="m-auto text-center text-[13px] text-muted-foreground">{t("Aucune tâche à afficher.")}</p>}
           </aside>
         )}
@@ -854,7 +847,7 @@ export function CreatorTodos(p: Props) {
 
       {sheetRow && (
         <Overlay className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" label={sheetRow.text} onClose={closeSheet}>
-          <div className="flex max-h-[88dvh] w-full max-w-md flex-col rounded-[24px] bg-surface p-5 shadow-sm" onClick={(e) => e.stopPropagation()}>
+          <div className="flex max-h-[88dvh] w-full max-w-md flex-col rounded-[20px] bg-surface p-5 shadow-sm" onClick={(e) => e.stopPropagation()}>
             {renderInspector(sheetRow, true)}
           </div>
         </Overlay>

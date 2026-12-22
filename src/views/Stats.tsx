@@ -86,7 +86,7 @@ function ChartCard({ title, subtitle, children }: { title: string; subtitle?: st
   return (
     <div className="rounded-[20px] bg-surface p-5">
       <div className="mb-1 text-sm font-medium text-foreground">{title}</div>
-      {subtitle && <div className="mb-3 text-[11px] text-faint">{subtitle}</div>}
+      {subtitle && <div className="mb-3 text-[12px] text-faint">{subtitle}</div>}
       {children}
     </div>
   );
@@ -113,7 +113,7 @@ function RevenueChart({ points }: { points: RevenuePoint[] }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="text-sm font-medium text-foreground">Chiffre d'affaires HT</div>
-          <div className="mt-0.5 text-[11px] text-faint">Par mois d'émission de la facture (hors brouillons) · facturé vs encaissé</div>
+          <div className="mt-0.5 text-[12px] text-faint">Par mois d'émission de la facture (hors brouillons) · facturé vs encaissé</div>
         </div>
         <Tabs
           size="sm"
@@ -129,7 +129,7 @@ function RevenueChart({ points }: { points: RevenuePoint[] }) {
         {delta != null && (
           <span
             className={cn(
-              "flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
+              "flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-medium",
               delta >= 0 ? "bg-signal/12 text-signaltext" : "bg-danger/12 text-dangertext",
             )}
           >
@@ -138,7 +138,7 @@ function RevenueChart({ points }: { points: RevenuePoint[] }) {
             <span className="font-normal opacity-80">dernier mois vs préc.</span>
           </span>
         )}
-        <span className="text-[11px] text-faint">dont {formatEuro(paidTotal)} encaissé</span>
+        <span className="text-[12px] text-faint">dont {formatEuro(paidTotal)} encaissé</span>
       </div>
 
       <ChartContainer config={{}} className="mt-4 h-[280px]">
@@ -150,8 +150,8 @@ function RevenueChart({ points }: { points: RevenuePoint[] }) {
             </linearGradient>
           </defs>
           <CartesianGrid strokeDasharray="4 10" stroke="var(--color-border)" strokeOpacity={0.7} vertical={false} />
-          <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--faint)" }} tickMargin={10} interval="preserveStartEnd" minTickGap={16} />
-          <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--faint)" }} tickFormatter={(v) => fmtK(Number(v))} width={52} />
+          <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--faint)" }} tickMargin={10} interval="preserveStartEnd" minTickGap={16} />
+          <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--faint)" }} tickFormatter={(v) => fmtK(Number(v))} width={52} />
           <Tooltip content={<ChartTooltip unit=" €" />} cursor={{ stroke: COLORS.primary, strokeWidth: 1, strokeOpacity: 0.4 }} />
           <Area
             type="monotone"
@@ -192,15 +192,15 @@ function monthsEndingAt(endKey: string, n: number): string[] {
 }
 
 /** Carte de comparaison : valeur courante + variation vs période de référence (tuile grise : posée dans la carte blanche de la Comparaison). */
-function CompareCard({ label, current, previous, delta, curLbl, prevLbl }: { label: string; current: string; previous: string; delta: number | null; curLbl: string; prevLbl: string }) {
+function CompareCard({ label, current, previous, delta, prevLbl }: { label: string; current: string; previous: string; delta: number | null; prevLbl: string }) {
   return (
-    <div className="rounded-[20px] bg-field p-4">
+    <div className="rounded-[16px] border border-border bg-surface p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="text-[12px] font-medium text-muted-foreground">{label}</div>
         {delta != null && (
           <span
             className={
-              "flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium " +
+              "flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-medium " +
               (delta >= 0 ? "bg-signal/12 text-signaltext" : "bg-danger/12 text-dangertext")
             }
           >
@@ -211,8 +211,9 @@ function CompareCard({ label, current, previous, delta, curLbl, prevLbl }: { lab
         )}
       </div>
       <div className="mt-2 text-2xl font-medium tracking-tight tabular-nums text-foreground">{current}</div>
-      <div className="mt-1 text-[11px] text-faint">
-        {curLbl} · {prevLbl} : <span className="font-medium text-muted-foreground">{previous}</span>
+      {/* Les dates sont écrites une fois, au-dessus des trois cartes. */}
+      <div className="mt-1 text-[12px] text-faint">
+        {prevLbl} : <span className="font-medium text-muted-foreground">{previous}</span>
       </div>
     </div>
   );
@@ -528,19 +529,22 @@ export function Stats() {
           </div>
         </div>
 
-        <div className="mt-2 text-[11px] text-faint">
-          <span className="font-medium text-muted-foreground">{curRange}</span> vs <span className="font-medium text-muted-foreground">{compRange}</span>
+        <div className="mt-2 text-[12px] text-faint">
+          <span className="font-medium text-muted-foreground">{curRange}</span>, comparé à <span className="font-medium text-muted-foreground">{compRange}</span>
         </div>
 
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <CompareCard label="Facturé HT" current={formatEuro(cmpCur.tot)} previous={formatEuro(cmpPrev.tot)} delta={pctDelta(cmpCur.tot, cmpPrev.tot)} curLbl={curRange} prevLbl={compRange} />
-          <CompareCard label="Encaissé HT" current={formatEuro(cmpCur.paid)} previous={formatEuro(cmpPrev.paid)} delta={pctDelta(cmpCur.paid, cmpPrev.paid)} curLbl={curRange} prevLbl={compRange} />
-          <CompareCard label="Factures" current={String(cmpCur.count)} previous={String(cmpPrev.count)} delta={pctDelta(cmpCur.count, cmpPrev.count)} curLbl={curRange} prevLbl={compRange} />
+          <CompareCard label="Facturé HT" current={formatEuro(cmpCur.tot)} previous={formatEuro(cmpPrev.tot)} delta={pctDelta(cmpCur.tot, cmpPrev.tot)} prevLbl={cmpAgainst === "year" ? "L'an dernier" : "Avant"} />
+          <CompareCard label="Encaissé HT" current={formatEuro(cmpCur.paid)} previous={formatEuro(cmpPrev.paid)} delta={pctDelta(cmpCur.paid, cmpPrev.paid)} prevLbl={cmpAgainst === "year" ? "L'an dernier" : "Avant"} />
+          <CompareCard label="Factures" current={String(cmpCur.count)} previous={String(cmpPrev.count)} delta={pctDelta(cmpCur.count, cmpPrev.count)} prevLbl={cmpAgainst === "year" ? "L'an dernier" : "Avant"} />
         </div>
 
-        {cmpMonths > 1 && (
+        {cmpMonths > 1 && cmpCur.tot === 0 && cmpPrev.tot === 0 && (
+          <p className="mt-5 text-[13px] text-muted-foreground">Pas encore de facture sur ces périodes : la courbe apparaîtra avec la première.</p>
+        )}
+        {cmpMonths > 1 && (cmpCur.tot > 0 || cmpPrev.tot > 0) && (
           <>
-            <div className="mb-2 mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
+            <div className="mb-2 mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
               <span className="flex items-center gap-1.5">
                 <span className="h-2 w-4 rounded-full" style={{ background: COLORS.primary }} /> Période actuelle
               </span>
@@ -558,8 +562,8 @@ export function Stats() {
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="4 10" stroke="var(--color-border)" strokeOpacity={0.6} vertical={false} />
-                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--faint)" }} tickMargin={10} interval="preserveStartEnd" minTickGap={16} />
-                <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--faint)" }} tickFormatter={(v) => fmtK(Number(v))} width={52} />
+                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--faint)" }} tickMargin={10} interval="preserveStartEnd" minTickGap={16} />
+                <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--faint)" }} tickFormatter={(v) => fmtK(Number(v))} width={52} />
                 <Tooltip content={<ChartTooltip unit=" €" />} cursor={{ stroke: COLORS.primary, strokeWidth: 1, strokeOpacity: 0.4 }} />
                 <Area type="monotone" dataKey="compare" name="Comparaison" stroke={COLORS.slate} strokeWidth={2} strokeDasharray="5 4" fill="transparent" dot={false} />
                 <Area type="monotone" dataKey="actuel" name="Période actuelle" stroke={COLORS.primary} strokeWidth={2.5} fill="url(#cmpGrad)" dot={false} activeDot={{ r: 4, fill: COLORS.primary, stroke: "var(--color-surface)", strokeWidth: 2 }} />
@@ -608,13 +612,13 @@ export function Stats() {
                   </PieChart>
                 </ChartContainer>
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                  <div className="text-[11px] font-medium text-muted-foreground">Total</div>
+                  <div className="text-[12px] font-medium text-muted-foreground">Total</div>
                   <div className="text-lg font-medium tracking-tight text-foreground">{formatEuro(totalCA)}</div>
                 </div>
               </div>
               <div className="mt-1 flex flex-wrap justify-center gap-x-4 gap-y-1.5">
                 {statusData.map((d) => (
-                  <span key={d.name} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <span key={d.name} className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
                     <span className="h-2.5 w-2.5 rounded-full" style={{ background: d.color }} /> {d.name} · {formatEuro(d.value)}
                   </span>
                 ))}
@@ -639,11 +643,11 @@ export function Stats() {
                   </linearGradient>
                 </defs>
                 <CartesianGrid horizontal={false} stroke="var(--color-border)" strokeDasharray="4 8" strokeOpacity={0.6} />
-                <XAxis type="number" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--faint)" }} tickFormatter={(v) => fmtK(Number(v))} />
-                <YAxis type="category" dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--faint)" }} tickFormatter={(v) => String(v).split(" ")[0]} width={70} />
+                <XAxis type="number" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--faint)" }} tickFormatter={(v) => fmtK(Number(v))} />
+                <YAxis type="category" dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--faint)" }} tickFormatter={(v) => String(v).split(" ")[0]} width={70} />
                 <Tooltip content={<ChartTooltip unit=" €" />} cursor={{ fill: "rgba(148,163,184,0.1)" }} />
                 <Bar dataKey="ca" fill="url(#topGrad)" radius={[0, 7, 7, 0]} maxBarSize={26}>
-                  <LabelList dataKey="ca" position="right" formatter={(v) => fmtK(Number(v))} style={{ fontSize: 10, fontWeight: 600, fill: "var(--faint)" }} />
+                  <LabelList dataKey="ca" position="right" formatter={(v) => fmtK(Number(v))} style={{ fontSize: 12, fontWeight: 600, fill: "var(--faint)" }} />
                 </Bar>
               </BarChart>
             </ChartContainer>
@@ -665,8 +669,8 @@ export function Stats() {
                   </linearGradient>
                 </defs>
                 <CartesianGrid vertical={false} stroke="var(--color-border)" strokeDasharray="4 8" strokeOpacity={0.6} />
-                <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: "var(--faint)" }} tickFormatter={(v) => String(v).split(" ")[0]} interval={0} angle={-35} textAnchor="end" height={52} />
-                <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--faint)" }} tickFormatter={(v) => fmtK(Number(v))} width={52} />
+                <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--faint)" }} tickFormatter={(v) => String(v).split(" ")[0]} interval={0} angle={-35} textAnchor="end" height={52} />
+                <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--faint)" }} tickFormatter={(v) => fmtK(Number(v))} width={52} />
                 <Tooltip content={<ChartTooltip />} cursor={{ fill: "rgba(148,163,184,0.1)" }} />
                 <Bar dataKey="followers" name="Abonnés" fill="url(#folGrad)" radius={[7, 7, 0, 0]} maxBarSize={56} />
               </BarChart>

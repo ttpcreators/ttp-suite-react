@@ -191,8 +191,9 @@ export function Contrats() {
 
   // Nombre de contrats enregistrés (compté par la page d'arrivée, déjà chargée).
   const [total, setTotal] = useState(0);
-  const tabs: { value: ContratsTab; label: string; count?: number }[] = [
-    { value: "tous", label: "Tous", count: total || undefined },
+  // Téléphone : « Contrats » dans le menu de la page, pour ne pas empiler « Tous » et « Statut : tous ».
+  const tabs: { value: ContratsTab; label: string; short?: string; count?: number }[] = [
+    { value: "tous", label: "Tous", short: "Contrats", count: total || undefined },
     // « Marque × Créateur » coupé dans l'onglet : le nom court suffit, le titre de la page dit le reste.
     { value: "marque", label: "Marques" },
     { value: "repr", label: TYPE_META.repr.chip },
