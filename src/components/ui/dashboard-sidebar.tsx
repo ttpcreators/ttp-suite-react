@@ -95,7 +95,7 @@ function AccentGradientDef() {
   );
 }
 /** Pastille de nombre (notifications) à droite d'une ligne du menu. */
-export function SbCount({ n, className, tone, onActive }: { n: number; className?: string; tone?: "late"; onActive?: boolean }) {
+export function SbCount({ n, className, tone }: { n: number; className?: string; tone?: "late"; onActive?: boolean }) {
   // Ce que compte la pastille (audit du 2 nov., n° 44) : les nouveautés depuis la dernière visite
   // de la page, pas le nombre d'éléments de la page.
   const what = `${n} nouveauté${n > 1 ? "s" : ""} depuis ta dernière visite`;
@@ -105,7 +105,8 @@ export function SbCount({ n, className, tone, onActive }: { n: number; className
       aria-label={what}
       className={cn(
         "shrink-0 text-[12px] tabular-nums",
-        tone === "late" ? "font-medium text-late" : onActive ? "text-foreground/70" : "text-muted-foreground",
+        // Chiffres en bleu (Marc, 22/12) ; les retards restent en rouge.
+        tone === "late" ? "font-medium text-late" : "font-medium text-primary",
         className,
       )}
     >

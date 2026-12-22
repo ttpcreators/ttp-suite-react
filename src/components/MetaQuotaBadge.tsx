@@ -36,18 +36,28 @@ export function MetaQuotaBadge({ className, compact }: { className?: string; /**
         <button
           type="button"
           className={cn(
-            "flex h-9 items-center gap-2 rounded-full border px-3 text-[12px] font-medium transition-colors hover:bg-rowhover",
-            tone === "red" ? "border-danger/30 text-dangertext" : tone === "amber" ? "border-amber/40 text-amber" : "border-border text-muted-foreground",
+            // Refonte (Marc, 22/12 : « améliore le design ») : bouton blanc bordé comme les autres, texte
+            // neutre ; seule la jauge prend la couleur (bleu, puis orange à 60 %, rouge à 85 %).
+            "flex h-9 items-center gap-2.5 rounded-[10px] border bg-surface px-3 text-[13px] transition-colors hover:bg-rowhover",
+            r.blockedMin ? "border-danger/30 text-dangertext" : "border-input text-muted-foreground",
             className,
           )}
           title="Combien de demandes Instagram il te reste"
         >
-          <Gauge className="h-3.5 w-3.5" />
-          <span className="whitespace-nowrap">{label}</span>
-          {!r.blockedMin && q && (
-            <span className="h-1.5 w-12 overflow-hidden rounded-full bg-panel">
-              <span className={cn("block h-full rounded-full", tone === "red" ? "bg-danger" : tone === "amber" ? "bg-amber" : "bg-signal")} style={{ width: `${Math.min(100, Math.max(3, r.pct))}%` }} />
-            </span>
+          {r.blockedMin ? (
+            <span className="whitespace-nowrap">{label}</span>
+          ) : (
+            <>
+              <span className="whitespace-nowrap">Quota Instagram</span>
+              {q && (
+                <>
+                  <span className="h-1 w-14 overflow-hidden rounded-full bg-field">
+                    <span className={cn("block h-full rounded-full", tone === "red" ? "bg-late" : tone === "amber" ? "bg-amber" : "bg-primary")} style={{ width: `${Math.min(100, Math.max(3, r.pct))}%` }} />
+                  </span>
+                  <span className={cn("tabular-nums", tone === "red" ? "text-late" : "text-foreground")}>{r.pct} %</span>
+                </>
+              )}
+            </>
           )}
         </button>
         )}

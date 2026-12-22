@@ -292,8 +292,7 @@ export function BaseCreateurs() {
           ) : filtered.length === 0 ? (
             <div className="rounded-[18px] bg-surface p-6 text-center text-[13px] text-muted-foreground">
               {creators.length === 0 ? (
-                <>La base est vide pour l'instant. Elle se remplit à chaque passage des radars et de l'araignée.{" "}
-                  <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "araignee" }))} className="font-medium text-primary">Lancer l'araignée</button></>
+                <>La base est vide pour l'instant. Elle se remplit à chaque passage des radars du Sourcing.</>
               ) : active ? "Personne ne correspond à ces filtres." : retires ? "Personne n'a été retiré." : "Personne à montrer."}
             </div>
           ) : (

@@ -1,8 +1,8 @@
-import type { SVGProps } from "react";
+import { useId, type SVGProps } from "react";
 
 /*
  * Icônes des canaux (Marc, 22/12/2026 : « si il s'agit de WhatsApp je veux l'icône WhatsApp,
- * Instagram idem »). Dessins simples à plat, dans la couleur de chaque marque (pas de dégradé).
+ * Instagram idem »). Les logos des marques, avec leurs vraies couleurs.
  */
 
 export function WhatsAppIcon(props: SVGProps<SVGSVGElement>) {
@@ -18,12 +18,28 @@ export function WhatsAppIcon(props: SVGProps<SVGSVGElement>) {
 }
 
 export function InstagramIcon(props: SVGProps<SVGSVGElement>) {
+  // Le vrai logo (Marc, 22/12) : le dégradé de la marque, jaune en bas à gauche vers violet en haut.
+  const id = useId().replace(/:/g, "");
   return (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden {...props}>
-      <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" fill="#D62976" />
-      <rect x="6" y="6" width="12" height="12" rx="3.6" stroke="#fff" strokeWidth="1.6" />
-      <circle cx="12" cy="12" r="2.9" stroke="#fff" strokeWidth="1.6" />
-      <circle cx="15.4" cy="8.6" r="0.9" fill="#fff" />
+      <defs>
+        <radialGradient id={`ig-a-${id}`} cx="0.28" cy="1.08" r="1.25">
+          <stop offset="0" stopColor="#FFDD55" />
+          <stop offset="0.1" stopColor="#FFDD55" />
+          <stop offset="0.5" stopColor="#FF543E" />
+          <stop offset="1" stopColor="#C837AB" />
+        </radialGradient>
+        <radialGradient id={`ig-b-${id}`} cx="-0.17" cy="0.07" r="0.65">
+          <stop offset="0" stopColor="#3771C8" />
+          <stop offset="0.13" stopColor="#3771C8" />
+          <stop offset="1" stopColor="#6600FF" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <rect x="2" y="2" width="20" height="20" rx="5.8" fill={`url(#ig-a-${id})`} />
+      <rect x="2" y="2" width="20" height="20" rx="5.8" fill={`url(#ig-b-${id})`} />
+      <rect x="5.9" y="5.9" width="12.2" height="12.2" rx="3.6" stroke="#fff" strokeWidth="1.6" />
+      <circle cx="12" cy="12" r="2.95" stroke="#fff" strokeWidth="1.6" />
+      <circle cx="15.5" cy="8.5" r="0.85" fill="#fff" />
     </svg>
   );
 }
