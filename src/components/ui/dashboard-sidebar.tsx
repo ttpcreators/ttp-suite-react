@@ -698,7 +698,7 @@ export function SidebarNav({
     <aside className={cn("flex h-full w-[256px] shrink-0 flex-col border-r border-border px-3 pb-4 pt-4", sbShellCls)}>
       <AccentGradientDef />
       {header}
-      <nav ref={navRef} aria-label="Menu principal" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <nav ref={navRef} aria-label="Menu principal" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto [--icon-stroke:2.1px] pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <LayoutGroup id="sidebar-nav">
         {groups.map((g) => (
           <Group
