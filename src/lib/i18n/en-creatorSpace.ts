@@ -532,6 +532,11 @@ export const EN_CREATORSPACE: Record<string, string> = {
 
   // ── Accueil : ta prochaine étape
   "Ta prochaine étape": "Your next step",
+  "À faire depuis son espace": "To do from their space",
+  "Tes prochains rendez-vous": "Your upcoming meetings",
+  "Rien de prévu ces 2 prochaines semaines. Tes tournages et tes rendez-vous s'afficheront ici.": "Nothing planned in the next 2 weeks. Your shoots and meetings will show here.",
+  "Marques en discussion": "Brands in talks",
+  "Ton agence te prévient ici dès qu'une marque s'intéresse à toi.": "Your agency lets you know here as soon as a brand is interested.",
   "Tout est à jour": "You're all caught up",
   "À recevoir": "To receive",
   "Mes missions": "My missions",
