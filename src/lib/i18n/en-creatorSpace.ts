@@ -419,6 +419,8 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Idée de contenu": "Content idea",
   "Décris ton idée, le champ s'agrandit tout seul…": "Describe your idea, the field grows as you type…",
   "Aucune idée. Ajoute la première": "No ideas yet. Add the first one",
+  "Aucune idée pour l'instant": "No ideas yet",
+  "Note ici tes idées de contenu : ton agence les voit et peut les proposer aux marques.": "Write down your content ideas here: your agency sees them and can pitch them to brands.",
   "Modifier l'idée": "Edit idea",
   "Ton idée de contenu…": "Your content idea…",
   "Supprimer l'idée": "Delete idea",

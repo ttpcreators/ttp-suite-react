@@ -1120,17 +1120,20 @@ export function CreatorDetail({
   };
 
   // Pastilles d'identité (statut, exclusivité, fiche complète, infos modifiées), mêmes pour les deux écrans.
-  const statusPill = (
+  // « Actif » est le cas normal : la pastille ne s'affiche que pour un autre statut (pause, ancien…).
+  const actif = !c?.status || c.status.trim().toLowerCase() === "actif";
+  const statusPill = actif ? null : (
     <span className={PILL}>
       <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", statusDot(c?.status ?? null))} />
       {c?.status ? titleCase(c.status) : "Actif"}
     </span>
   );
-  const identite = [c?.handle, c?.niche, c?.platform].filter(Boolean) as string[];
+  // Sous le nom : @ et niche en texte simple (le réseau se lit déjà dans les chiffres).
+  const identite = [c?.handle, c?.niche].filter(Boolean) as string[];
   const chiffres = [
     {
       label: "Abonnés",
-      valeur: (totalFollowers > 0 ? fmtCompact(totalFollowers) : c?.followers) || "—",
+      valeur: (totalFollowers > 0 ? fmtCompact(totalFollowers) : Number(c?.followers) > 0 ? fmtCompact(Number(c?.followers)) : c?.followers) || "—",
       note: totalFollowers > 0 ? followersSub : undefined,
     },
     {
@@ -1215,11 +1218,7 @@ export function CreatorDetail({
           </nav>
           <h1 className="text-[34px] font-normal leading-[1.05] tracking-title text-foreground md:text-[40px]">{titleCase(name)}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
-            {identite.map((t) => (
-              <span key={t} className={PILL}>
-                <span className="truncate">{t}</span>
-              </span>
-            ))}
+            {identite.length > 0 && <span className="mr-1 truncate text-[15px] text-muted-foreground">{identite.join(" · ")}</span>}
             {statusPill}
             {exclusive && <span className={PILL}>Exclusif</span>}
             {completudeChip}

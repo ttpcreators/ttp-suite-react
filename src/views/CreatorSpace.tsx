@@ -8,7 +8,7 @@ import { motion, AnimatePresence } from "motion/react";
 import NumberFlow from "@number-flow/react";
 import { fmtCompact } from "@/lib/timeSeries";
 import { cumulativeFollowers, type LiveOther } from "@/lib/rosterAudience";
-import { LayoutDashboard, ListChecks, SquareCheckBig, ChevronRight, FileText, Sparkles, CalendarDays, Files, Image as ImageIcon, Upload, Mail, ShieldCheck, Package, LogOut, Moon, Sun, Pencil, Check, Trash2, TrendingUp, ExternalLink, BarChart3, Contact, X, Copy, List, Columns3, PanelLeftOpen, Share, Share2, Plus, Eye, ArrowLeft, WifiOff } from "@/components/icons";
+import { LayoutDashboard, ListChecks, SquareCheckBig, ChevronRight, FileText, Sparkles, CalendarDays, Files, Image as ImageIcon, Upload, Mail, ShieldCheck, Package, LogOut, Moon, Sun, Pencil, Check, Trash2, TrendingUp, ExternalLink, BarChart3, Contact, X, Copy, List, Columns3, PanelLeftOpen, Share, Share2, Plus, Eye, ArrowLeft, WifiOff, Lightbulb } from "@/components/icons";
 import { supabase, SUPABASE_URL } from "@/lib/supabase";
 import { endpointResumable, envoyerParMorceaux, estDoublon, estDoublonErreur, metadonneesTus, peutRelancerSeul, RELANCE_PAUSE_MS, typeFichier, utiliserResumable } from "@/lib/envoiResumable";
 import { envoyerSigneXhr, transportXhr } from "@/lib/envoiResumableXhr";
@@ -131,6 +131,7 @@ import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { NewDot } from "@/components/ui/new-dot";
 import { useAppBadge, useCloseMailNotifications } from "@/lib/appBadge";
 import { LoadingFigures, LoadingPhrase, LoadingRows } from "@/components/ui/loading";
+import { EmptyState } from "@/components/ui/empty-state";
 
 
 type Creator = {
@@ -3730,7 +3731,7 @@ export function CreatorSpace({
               })()}
               <PageHeaderRow>
                 <div className="text-sm text-muted-foreground">
-                  {plural(ideas.length, "{n} idée", "{n} idées")}
+                  {ideas.length > 0 && plural(ideas.length, "{n} idée", "{n} idées")}
                 </div>
                 <div className="flex items-center gap-2">
                   {ideas.length > 0 && (
@@ -3752,7 +3753,7 @@ export function CreatorSpace({
                 <AutoGrowTextField label={t("Idée de contenu")} value={idText} onChange={setIdText} placeholder={t("Décris ton idée, le champ s'agrandit tout seul…")} className="min-w-full" />
               </InlineForm>
               {ideas.length === 0 ? (
-                <div className="rounded-[24px] bg-surface p-6 text-sm text-muted-foreground">{t("Aucune idée. Ajoute la première")}</div>
+                <EmptyState icon={Lightbulb} title={t("Aucune idée pour l'instant")} text={t("Note ici tes idées de contenu : ton agence les voit et peut les proposer aux marques.")} action={{ label: t("Nouvelle idée"), onClick: () => setIdOpen(true) }} />
               ) : ideaView === "liste" ? (
                 <div className="flex flex-col gap-3">{ideas.map(ideaCard)}</div>
               ) : (
@@ -4667,14 +4668,12 @@ export function CreatorSpace({
                   </div>
                 </div>
               ) : (
-                <div className="rounded-2xl border border-dashed border-border bg-surface px-6 py-12 text-center">
-                  <ImageIcon className="mx-auto h-8 w-8 text-faint" />
-                  <div className="mt-3 text-sm font-medium text-foreground">
-                    {mkUnpublished ? t("Ton media kit n'est pas encore publié") : mkLive === null ? t("Vérification de ta page…") : t("Media kit en préparation")}
-                  </div>
-                  <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
-                    {t("Ton agence prépare ta page. Elle s'affichera ici dès qu'elle sera en ligne.")}
-                  </p>
+                <div>
+                  <EmptyState
+                    icon={ImageIcon}
+                    title={mkLive === null && !mkUnpublished ? t("Vérification de ta page…") : t("Media kit en préparation")}
+                    text={t("Ton agence prépare ta page. Elle s'affichera ici dès qu'elle sera en ligne.")}
+                  />
                 </div>
               )}
 

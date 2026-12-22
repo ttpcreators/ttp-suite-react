@@ -234,13 +234,14 @@ export function EditorialProfileCard({ name }: { name: string }) {
               <div className="mb-2 flex justify-between">
                 {STEPS.map((title, i) => (
                   <button key={i} type="button" onClick={() => { if (i <= s) setStep(i); }} className="flex flex-1 flex-col items-center gap-1.5" aria-label={title}>
-                    <span className={cn("h-3.5 w-3.5 rounded-full transition-colors", i < s ? "bg-foreground" : i === s ? "bg-foreground ring-4 ring-foreground/15" : "bg-muted")} />
-                    <span className={cn("hidden text-[10px] font-medium sm:block", i === s ? "text-primary" : "text-faint")}>{title}</span>
+                    <span className={cn("h-3.5 w-3.5 rounded-full transition-colors", i < s ? "bg-primary" : i === s ? "bg-primary ring-4 ring-primary/15" : "bg-muted")} />
+                    {/* Libellés lisibles partout (12 px) ; sur téléphone, seul celui de l'étape en cours. */}
+                    <span className={cn("text-[12px] font-medium", i === s ? "text-primary" : "text-faint max-sm:hidden")}>{title}</span>
                   </button>
                 ))}
               </div>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                <div className="h-full rounded-full bg-foreground transition-all duration-300" style={{ width: `${(s / lastStep) * 100}%` }} />
+                <div className="h-full rounded-full bg-primary transition-all duration-300" style={{ width: `${(s / lastStep) * 100}%` }} />
               </div>
             </div>
 
