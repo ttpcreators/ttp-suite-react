@@ -151,6 +151,6 @@ describe("tâche d'aide : la dernière raison et ce que l'agence doit faire", ()
   it("ajoute la ligne « Dernier essai … À faire … » avec le @ connu", () => {
     const l = ligneAide({ nom: "CRÉATRICE A", rates: 2, now: new Date("2026-11-30T21:00:00Z"), raison: "sans_compte", handle: "compte_test" });
     expect(String(l.descr)).toContain("Dernier essai : aucun compte Instagram pro trouvé");
-    expect(String(l.descr)).toContain("ajoute le compte Facebook de @compte_test comme testeur");
+    expect(String(l.descr)).toContain("vérifie avec @compte_test");
   });
 });

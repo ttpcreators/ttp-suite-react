@@ -123,10 +123,35 @@ export function handleIg(v: unknown): string {
 }
 
 /**
+ * Pages vues au retour d'une connexion par Facebook (/me/accounts) : combien la personne en a
+ * partagé, et combien ont un compte Instagram pro relié. Noté dans le message de l'essai
+ * (`notePages`) pour que l'agence sache quoi dire (relevé le 22/12/2026 : 3 essais
+ * « sans_compte » sans savoir s'il manquait la page ou le lien page ↔ Instagram).
+ */
+export function comptePages(reponse: unknown): { pages: number; avecIg: number } {
+  const data = (reponse as { data?: unknown } | null)?.data;
+  if (!Array.isArray(data)) return { pages: 0, avecIg: 0 };
+  const avecIg = (data as { instagram_business_account?: { id?: unknown } }[]).filter((p) => typeof p?.instagram_business_account?.id === "string" && !!p.instagram_business_account.id).length;
+  return { pages: data.length, avecIg };
+}
+export const notePages = (p: { pages: number; avecIg: number }): string => `pages vues : ${p.pages}, avec Instagram : ${p.avecIg}`;
+
+/** Ce qui manque, d'après la note `notePages` du message de l'essai ; null si la note est absente. */
+export function precisionSansCompte(message: string | null | undefined): string | null {
+  const m = /pages vues : (\d+), avec Instagram : (\d+)/.exec(String(message ?? ""));
+  if (!m) return null;
+  const pages = Number(m[1]);
+  if (pages === 0) return "aucune page Facebook partagée : il n'a pas de page, ou il ne l'a pas cochée sur l'écran de Meta";
+  if (Number(m[2]) === 0) return `${pages} page${pages > 1 ? "s" : ""} Facebook partagée${pages > 1 ? "s" : ""}, mais aucune reliée à son Instagram pro : il relie son Instagram à sa page (Instagram › Modifier le profil › Page)`;
+  return null;
+}
+
+/**
  * Ce que l'agence doit faire, selon la raison (push aux fondateurs, carte Instagram de la
  * fiche, tâche « Aider … »). `handle` : le @ connu du créateur, sinon « son compte ».
+ * `message` : message de l'essai (précise « sans_compte » grâce à `notePages`).
  */
-export function actionAgence(raison: Raison, handle?: string | null): string {
+export function actionAgence(raison: Raison, handle?: string | null, message?: string | null): string {
   const h = handleIg(handle);
   const qui = h ? `@${h}` : "son compte";
   // Connexion par Facebook : le rôle se donne au compte FACEBOOK de la personne (pas à son @).
@@ -134,8 +159,13 @@ export function actionAgence(raison: Raison, handle?: string | null): string {
   switch (raison) {
     case "refus":
       return `s'il a vu une erreur au lieu du bouton « Autoriser » : ${testeur} ; sinon, renvoie le lien et dis-lui de tout accepter`;
-    case "sans_compte":
-      return `vérifie avec lui : Instagram professionnel, relié à une page Facebook (Instagram › Modifier le profil › Page), cette page choisie et son compte coché pendant la connexion ; s'il n'a pas de rôle sur l'app, ${testeur}`;
+    case "sans_compte": {
+      // Accès avancé validé par Meta le 20/12/2026 : plus de testeur à ajouter ici.
+      const precis = precisionSansCompte(message);
+      return precis
+        ? `${qui} : ${precis} ; puis renvoie-lui le lien et dis-lui de cocher cette page et son compte Instagram`
+        : `vérifie avec ${qui} : Instagram professionnel, relié à une page Facebook (Instagram › Modifier le profil › Page), cette page choisie et son compte coché pendant la connexion`;
+    }
     case "pas_pro":
       return "dis-lui de passer en compte professionnel (Créateur), puis renvoie le lien";
     case "pas_autorise":

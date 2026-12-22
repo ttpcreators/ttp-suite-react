@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  comptePages,
+  notePages,
+  precisionSansCompte,
   comptesDesPages,
   typeJeton,
   idUtilisateurDebug,
@@ -284,5 +287,31 @@ describe("lienDuCompte : creators.ig.link suit ig_accounts", () => {
   });
   it("plus de compte : plus de lien", () => {
     expect(lienDuCompte({ username: "avant" }, null)).toBeNull();
+  });
+});
+
+describe("sans_compte : pages vues au retour (22/12/2026)", () => {
+  const base = "aucun compte Instagram professionnel relié à une Page partagée pendant la connexion";
+  it("compte les pages et celles qui ont un Instagram pro", () => {
+    expect(comptePages({ data: [] })).toEqual({ pages: 0, avecIg: 0 });
+    expect(comptePages(null)).toEqual({ pages: 0, avecIg: 0 });
+    expect(comptePages({ data: [{ access_token: "x" }, { access_token: "y", instagram_business_account: { id: "17" } }] })).toEqual({ pages: 2, avecIg: 1 });
+  });
+  it("garde la raison sans_compte avec la note des pages", () => {
+    expect(raisonEchec("profil", `${base} · ${notePages({ pages: 0, avecIg: 0 })} · jeton USER valide`)).toBe("sans_compte");
+  });
+  it("dit ce qui manque : aucune page, ou page sans Instagram", () => {
+    expect(precisionSansCompte(`${base} · ${notePages({ pages: 0, avecIg: 0 })}`)).toContain("aucune page Facebook partagée");
+    expect(precisionSansCompte(`${base} · ${notePages({ pages: 2, avecIg: 0 })}`)).toContain("2 pages Facebook partagées, mais aucune reliée");
+    expect(precisionSansCompte(`${base} · ${notePages({ pages: 1, avecIg: 0 })}`)).toContain("1 page Facebook partagée, mais");
+    expect(precisionSansCompte(base)).toBeNull();
+    expect(precisionSansCompte(null)).toBeNull();
+  });
+  it("l'action de l'agence suit la précision, sans testeur (accès avancé validé)", () => {
+    const a = actionAgence("sans_compte", "@compte_test", `${base} · ${notePages({ pages: 0, avecIg: 0 })}`);
+    expect(a).toContain("aucune page Facebook partagée");
+    expect(a).toContain("renvoie-lui le lien");
+    expect(a).not.toContain("testeur");
+    expect(actionAgence("sans_compte")).not.toContain("testeur");
   });
 });

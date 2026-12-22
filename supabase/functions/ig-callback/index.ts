@@ -95,7 +95,7 @@ async function noter(sb: SupabaseClient, e: Essai): Promise<Raison | null> {
   if (e.creatorId) {
     const fiche = await lireFiche(sb, e.creatorId).catch(() => null);
     const handle = e.username || handlesFiche(fiche)[0] || "";
-    waitUntil(prevenir(sb, e.creatorId, fiche?.name, raison, handle, e.ok ? e.username : undefined));
+    waitUntil(prevenir(sb, e.creatorId, fiche?.name, raison, handle, e.ok ? e.username : undefined, message));
     waitUntil(suivreAide(sb, e.creatorId, fiche?.name, e.ok, raison, handle));
   }
   return raison;
@@ -154,12 +154,12 @@ async function suivreAide(sb: SupabaseClient, creatorId: string, name: string | 
 }
 
 /** Push aux fondateurs : connexion ratée (la raison et quoi faire) ou réussie. */
-async function prevenir(sb: SupabaseClient, creatorId: string, name: string | undefined, raison: Raison | null, handle: string, username?: string) {
+async function prevenir(sb: SupabaseClient, creatorId: string, name: string | undefined, raison: Raison | null, handle: string, username?: string, message?: string | null) {
   try {
     const nom = name || "Une créatrice";
     await sendTo(sb, { agency: true, audience: "founders" }, makePayload({
       title: raison ? "Instagram : connexion ratée" : "Instagram connecté",
-      body: raison ? `${nom} · ${RAISON_AGENCE[raison]}. À faire : ${actionAgence(raison, handle)}.` : `${nom}${username ? ` · @${username}` : ""}`,
+      body: raison ? `${nom} · ${RAISON_AGENCE[raison]}. À faire : ${actionAgence(raison, handle, message)}.` : `${nom}${username ? ` · @${username}` : ""}`,
       url: creatorFicheUrl(creatorId) ?? "/",
       tag: `ig-connexion-${creatorId}`,
       kind: raison ? "error" : "creator-activity",
