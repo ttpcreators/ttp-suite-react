@@ -6,7 +6,7 @@ const fields = { ...SCENARIO_DEFAULT, ctType: "marque" as const, brand: "Nova", 
 describe("Moteur des contrats Marque × Créateur et UGC", () => {
   it("assemble les conditions particulières du formulaire", () => {
     const { parties, terms } = brandTerms({ ...fields, rights: "paid", rightsDuration: "3 mois" }, "Léa");
-    expect(parties).toBe("ENTRE Nova (l'Annonceur) ET Léa, représenté(e) par TTP Creators (l'Agent).");
+    expect(parties).toBe("Entre Nova (l'Annonceur) et Léa, représenté(e) par TTP Creators (l'Agent).");
     expect(terms.find((t) => t.l === "Cession de droits")?.v).toBe("Paid media / whitelisting · 3 mois");
     expect(terms.find((t) => t.l === "Commission TTP")?.v).toBe("20% du montant");
   });

@@ -48,8 +48,8 @@ export type ContractHist = {
 let _uid = 0;
 const uid = () => `rc${Date.now().toString(36)}${(_uid += 1)}`;
 
-const primaryBtn = "rounded-lg bg-primary px-4 py-2 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90";
-const ghostBtn = "rounded-lg border border-border bg-surface px-4 py-2 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground";
+const primaryBtn = "rounded-lg bg-primary px-4 py-2 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90";
+const ghostBtn = "rounded-lg border border-border bg-surface px-4 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground";
 
 /** "16/09/2002" ou "2002-09-16" → "2002-09-16" (ou "" si non reconnu). */
 function toISO(s: string | null | undefined): string {
@@ -64,10 +64,10 @@ const defaultConfig = (variant: string): Cfg => rcDefaultConfig(variant);
 
 function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   return (
-    <Overlay className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-sm sm:p-6" onClose={onClose}>
-      <div className={cn("my-2 w-full rounded-2xl border border-border bg-card shadow-2xl", wide ? "max-w-3xl" : "max-w-lg")} onClick={(e) => e.stopPropagation()}>
+    <Overlay className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:p-6" onClose={onClose}>
+      <div className={cn("my-2 w-full rounded-2xl border border-border bg-card shadow-lg", wide ? "max-w-3xl" : "max-w-lg")} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3.5">
-          <div className="text-sm font-semibold text-foreground">{title}</div>
+          <div className="text-sm font-medium text-foreground">{title}</div>
           <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground"><X className="h-4 w-4" /></button>
         </div>
         <div className="max-h-[72vh] overflow-y-auto px-5 py-4">{children}</div>
@@ -233,7 +233,7 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
     try {
       await navigator.clipboard.writeText(representationText(config));
       setCopied(true);
-      toast("Contrat copié ✓");
+      toast("Contrat copié");
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
       toast("Copie impossible");
@@ -277,7 +277,7 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
       const nextList = idx >= 0 ? list.map((c, i) => (i === idx ? { ...cs, id: c.id } : c)) : [...list, cs];
       return { ...fresh, [ctName]: nextList };
     });
-    if (ok) toast(existed ? `Modèle « ${name} » mis à jour ✓` : `Modèle « ${name} » enregistré ✓`);
+    if (ok) toast(existed ? `Modèle « ${name} » mis à jour` : `Modèle « ${name} » enregistré`);
   };
   const loadCase = (cs: SavedCase) => {
     setConfig({ ...defaultConfig(cs.config.variante || "exclusif"), ...cs.config });
@@ -377,7 +377,7 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
       toast(
         creator
           ? `Contrat enregistré et visible dans le portail du créateur${deadlineOk ? " · échéance suivie" : ""}`
-          : `Contrat enregistré ✓${deadlineOk ? " · échéance suivie" : ""}`,
+          : `Contrat enregistré${deadlineOk ? " · échéance suivie" : ""}`,
       );
     } finally {
       savingRef.current = false;
@@ -405,7 +405,7 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
     try {
       if (!navigator.clipboard) throw new Error("no clipboard");
       await navigator.clipboard.writeText(url);
-      toast("Lien du contrat copié ✓ (valable 7 jours)");
+      toast("Lien du contrat copié (valable 7 jours)");
       return;
     } catch { /* repli ci-dessous */ }
     if (navigator.share) {
@@ -528,7 +528,7 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
                     onClick={() => changeVariant(v.key)}
                     className={cn("rounded-xl border px-3.5 py-3 text-left transition-colors", on ? "border-foreground bg-foreground text-background" : "border-border text-foreground hover:bg-rowhover")}
                   >
-                    <span className="block text-[13px] font-semibold">{name}</span>
+                    <span className="block text-[13px] font-medium">{name}</span>
                     {rest.length > 0 && <span className={cn("mt-0.5 block text-[12px]", on ? "text-background/70" : "text-muted-foreground")}>{rest.join(" · ")}</span>}
                   </button>
                 );
@@ -609,7 +609,7 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
             <div key={e.id} className="flex flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-rowhover/50 sm:px-5">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><FileText className="h-4 w-4" /></span>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[13px] font-semibold text-foreground">{e.title}</div>
+                <div className="truncate text-[13px] font-medium text-foreground">{e.title}</div>
                 <div className="truncate text-[12px] text-muted-foreground">
                   {e.creator ? titleCase(e.creator) : "Externe"} · {fmtDay(e.createdAt)}
                 </div>

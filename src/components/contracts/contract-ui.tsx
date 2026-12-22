@@ -17,7 +17,7 @@ export const docBtn =
 export const docIconBtn =
   "grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-border bg-surface text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground";
 export const docPrimaryBtn =
-  "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 text-[12.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90";
+  "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 text-[12.5px] font-medium text-primary-foreground transition-opacity hover:opacity-90";
 
 /** Le document en direct : la feuille A4 réduite à la largeur de la colonne, défilable. */
 export function ContractDocument({ html, title, meta, actions }: { html: string; title: string; meta?: ReactNode; actions?: ReactNode }) {
@@ -57,7 +57,7 @@ export function ContractDocument({ html, title, meta, actions }: { html: string;
     <section className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3 sm:px-5">
         <div className="min-w-0 flex-1">
-          <div className="text-[14px] font-semibold text-foreground">Document</div>
+          <div className="text-[14px] font-medium text-foreground">Document</div>
           {meta && <div className="truncate text-[12px] text-muted-foreground">{meta}</div>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-1.5">{actions}</div>}
@@ -103,7 +103,7 @@ export function PanelSection({ title, hint, right, children }: { title: string; 
     <div className="px-4 py-4 sm:px-5">
       <div className="mb-3 flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <div className="text-[14px] font-semibold text-foreground">{title}</div>
+          <div className="text-[14px] font-medium text-foreground">{title}</div>
           {hint && <div className="mt-0.5 text-[12px] leading-relaxed text-muted-foreground">{hint}</div>}
         </div>
         {right}
@@ -119,7 +119,7 @@ export function FoldSection({ title, summary, open, onToggle, right, children }:
     <div>
       <div className="flex items-center gap-2 pr-3 sm:pr-4">
         <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-rowhover/50 sm:px-5">
-          <span className="shrink-0 text-[14px] font-semibold text-foreground">{title}</span>
+          <span className="shrink-0 text-[14px] font-medium text-foreground">{title}</span>
           {summary && !open && <span className="min-w-0 flex-1 truncate text-right text-[12px] text-muted-foreground">{summary}</span>}
           <ChevronDown className={cn("ml-auto h-4 w-4 shrink-0 text-faint transition-transform", open && "rotate-180")} />
         </button>
@@ -139,7 +139,7 @@ export function SwitchRow({ label, help, checked, onChange }: { label: string; h
         {help && <span className="mt-0.5 block text-[11.5px] text-faint">{help}</span>}
       </span>
       <span className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors", checked ? "bg-primary" : "bg-faint/40")}>
-        <span className={cn("absolute top-0.5 h-4 w-4 rounded-full transition-all", checked ? "left-[18px] bg-primary-foreground" : "left-0.5 bg-white")} />
+        <span className={cn("absolute top-0.5 h-4 w-4 rounded-full transition-[left,background-color] duration-150", checked ? "left-[18px] bg-primary-foreground" : "left-0.5 bg-white")} />
       </span>
     </button>
   );
@@ -174,7 +174,7 @@ export function CasesBar({
           {cases.map((cs) => {
             const on = cs.name === active;
             return (
-              <span key={cs.id} className={cn("flex h-7 items-center gap-1 rounded-full border pl-3 pr-1.5 text-[12px] font-medium transition-colors", on ? "border-foreground bg-foreground text-background" : "border-border bg-surface text-muted-foreground hover:text-foreground")}>
+              <span key={cs.id} className={cn("flex h-7 items-center gap-1 rounded-lg border pl-3 pr-1.5 text-[12px] font-medium transition-colors", on ? "border-foreground bg-foreground text-background" : "border-border bg-surface text-muted-foreground hover:text-foreground")}>
                 <button type="button" onClick={() => onLoad(cs.id)}>{cs.name}</button>
                 <button type="button" onClick={() => onDelete(cs.id)} title="Supprimer ce modèle" aria-label={`Supprimer le modèle ${cs.name}`} className={cn("grid h-5 w-5 place-items-center rounded-full transition-colors", on ? "text-background/70 hover:text-background" : "text-faint hover:text-dangertext")}>
                   <X className="h-3 w-3" />
@@ -203,7 +203,7 @@ export function HistoryPanel({ title, count, empty, children }: { title: string;
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-surface">
       <header className="flex items-center gap-3 border-b border-border px-4 py-3.5 sm:px-5">
-        <span className="text-[14px] font-semibold text-foreground">{title}</span>
+        <span className="text-[14px] font-medium text-foreground">{title}</span>
         <span className="ml-auto text-[12px] tabular-nums text-muted-foreground">{count} contrat{count > 1 ? "s" : ""}</span>
       </header>
       {count === 0 ? <div className="px-5 py-8 text-center text-[13px] text-faint">{empty}</div> : <div className="max-h-[420px] divide-y divide-border overflow-y-auto">{children}</div>}

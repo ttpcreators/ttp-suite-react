@@ -391,63 +391,68 @@ function docTitle(main, tail) {
 	return esc$2(main) + (tail ? ` <i>${esc$2(tail)}</i>` : "");
 }
 /**
-* CONTRATS (Marque × Créateur, UGC, représentation) : mise en page de vrai document
-* juridique, plus sobre que les autres documents (demande de Marc, 2026-10-07 : « mal
-* alignés, trop de pages, ça fait trop IA »). Encre seule, titre centré, articles
-* « Article 1. Titre » alignés à gauche, texte justifié et coupé proprement, conditions
-* en grille sur deux colonnes, signatures côte à côte, paraphes et « Page n sur N » en
-* bas de chaque page. Les articles peuvent passer d'une page à l'autre (plus de fins de
-* page vides) ; seuls le titre d'un article et le bloc de signatures restent groupés.
-* Classes préfixées `ct-` : rien ne déborde sur la facture, le brief ou le bilan.
+* CONTRATS (Marque × Créateur, UGC, représentation, apporteur d'affaires) : mise en page
+* d'acte, comme un contrat signé chez un notaire (demande de Marc, 2026-12-22 : la police
+* de titre étroite « fait IA »). Tout le contrat dans une serif de livre déjà présente sur
+* l'appareil (Iowan sur Mac, Charter ou Georgia ailleurs), titre aligné à gauche, numéros
+* d'articles en marge, texte justifié, conditions en grille sur deux colonnes, signatures
+* sur une ligne, paraphes et « Page n sur N » en bas de chaque page. Encre seule, aucune
+* graisse forte. Classes préfixées `ct-` : rien ne déborde sur la facture, le brief ou le bilan.
 */
+const BOOK = `"Iowan Old Style","Charter","Bitstream Charter","Sitka Text",Cambria,Georgia,serif`;
 const CONTRACT_CSS = `
 @page{margin:16mm 17mm 18mm;
-  @bottom-left{content:"Paraphes\\00a0:\\00a0\\00a0\\00a0_______________\\00a0\\00a0\\00a0_______________";font-family:"Instrument Sans",Helvetica,Arial,sans-serif;
-    font-size:7.4pt;letter-spacing:0;color:#8a8a85}
-  @bottom-right{content:"Page " counter(page) " sur " counter(pages);font-family:"Instrument Sans",Helvetica,Arial,sans-serif;
-    font-size:7.4pt;letter-spacing:0;color:#8a8a85}}
-.ct{font-size:9.3pt;line-height:1.5;color:#1d1d1b}
-.ct-head{display:flex;align-items:center;justify-content:space-between;gap:8mm;padding-bottom:3.2mm;border-bottom:.6pt solid var(--ink)}
+  @bottom-left{content:"Paraphes\\00a0:\\00a0\\00a0\\00a0_______________\\00a0\\00a0\\00a0_______________";font-family:${BOOK};
+    font-size:7.6pt;letter-spacing:0;color:#8a8a85}
+  @bottom-right{content:"Page " counter(page) " sur " counter(pages);font-family:${BOOK};
+    font-size:7.6pt;letter-spacing:0;color:#8a8a85;font-variant-numeric:tabular-nums}}
+.ct{--book:${BOOK};--gut:11mm;font-family:var(--book);font-size:9.8pt;line-height:1.55;color:#1d1d1b;font-variant-numeric:tabular-nums}
+.ct-head{display:flex;align-items:flex-end;justify-content:space-between;gap:8mm;padding-bottom:3mm;border-bottom:.5pt solid var(--ink)}
 .ct-head .id{display:flex;align-items:center;gap:2.6mm}
-.ct-head .wm{display:block;font-family:var(--serif);font-size:14pt;line-height:1;color:var(--ink)}
-.ct-head .tl{display:block;margin-top:.9mm;font-size:7.6pt;color:var(--grey)}
+.ct-head .wm{display:block;font-family:var(--book);font-size:12.5pt;line-height:1.1;color:var(--ink)}
+.ct-head .tl{display:block;margin-top:.6mm;font-size:7.8pt;color:var(--grey)}
 .ct-head .r{text-align:right;font-size:7.8pt;line-height:1.55;color:var(--grey)}
-.ct-head .r b{color:var(--ink);font-weight:600}
-.ct-title{margin:11mm 0 0;text-align:center}
-.ct-title h1{font-family:var(--serif);font-weight:400;font-size:24pt;line-height:1.08;letter-spacing:-.005em;margin:0;text-wrap:balance}
-.ct-title p{margin:2.2mm 0 0;font-size:9pt;color:var(--grey)}
-.ct-intro{margin:9mm 0 0;text-align:justify;hyphens:auto;-webkit-hyphens:auto}
-.ct-art{margin-top:5mm}
-.ct-art>h2{margin:0 0 1.5mm;font-family:var(--sans);font-size:9.6pt;font-weight:600;line-height:1.35;letter-spacing:0;
+.ct-head .r b{color:var(--ink);font-weight:400}
+.ct-title{margin:12mm 0 0;padding-left:var(--gut)}
+.ct-title h1{font-family:var(--book);font-weight:400;font-size:20pt;line-height:1.18;letter-spacing:0;margin:0;text-wrap:balance}
+.ct-title p{margin:1.6mm 0 0;font-size:10pt;color:var(--grey)}
+.ct-intro{margin:8mm 0 0;padding-left:var(--gut);text-align:justify;hyphens:auto;-webkit-hyphens:auto}
+.ct-art{position:relative;margin-top:5.5mm;padding-left:var(--gut)}
+.ct-art>h2{position:relative;margin:0 0 1.4mm;font-family:var(--book);font-size:10.8pt;font-weight:400;line-height:1.35;letter-spacing:0;
   text-transform:none;color:var(--ink);break-after:avoid;page-break-after:avoid}
-.ct-art>h3{margin:2.6mm 0 1mm;font-size:9.3pt;font-weight:600;color:var(--ink);break-after:avoid;page-break-after:avoid}
+.ct-art>h2 .no{position:absolute;left:calc(-1 * var(--gut));width:calc(var(--gut) - 3mm);color:var(--grey);font-size:9.8pt;line-height:inherit}
+.ct-art>h3{margin:2.6mm 0 1mm;font-size:9.8pt;font-weight:400;color:var(--ink);text-decoration:underline;text-decoration-thickness:.4pt;text-underline-offset:1.2pt;break-after:avoid;page-break-after:avoid}
 .ct-art p{margin:0 0 1.5mm;text-align:justify;hyphens:auto;-webkit-hyphens:auto;orphans:3;widows:3}
 .ct-art ul{margin:.6mm 0 1.8mm;padding:0;list-style:none}
 .ct-art li{position:relative;margin:0 0 .9mm;padding-left:5mm;text-align:justify;hyphens:auto;-webkit-hyphens:auto}
 .ct-art li::before{content:"–";position:absolute;left:1.2mm;color:var(--grey)}
 .ct-terms{display:grid;grid-template-columns:1fr 1fr;column-gap:9mm;margin:2mm 0 0;padding:0;border-bottom:.5pt solid var(--soft)}
-.ct-terms>div{display:grid;grid-template-columns:30mm 1fr;gap:3mm;padding:1.6mm 0;border-top:.5pt solid var(--soft);break-inside:avoid}
-.ct-terms dt{margin:0;font-size:8.4pt;color:var(--grey)}
-.ct-terms dd{margin:0;font-size:9pt;color:var(--ink)}
-.ct-sign{margin-top:9mm;break-inside:avoid;page-break-inside:avoid}
-.ct-sign .place{margin:0 0 5mm}
+.ct-terms>div{display:grid;grid-template-columns:28mm 1fr;gap:3mm;padding:1.5mm 0;border-top:.5pt solid var(--soft);break-inside:avoid}
+.ct-terms dt{margin:0;font-size:8.6pt;color:var(--grey)}
+.ct-terms dd{margin:0;font-size:9.4pt;color:var(--ink)}
+.ct-sign{margin-top:10mm;padding-left:var(--gut);break-inside:avoid;page-break-inside:avoid}
+.ct-sign .place{margin:0 0 6mm}
 .ct-sign .cols{display:grid;grid-template-columns:1fr 1fr;gap:12mm}
-.ct-sign .who{font-weight:600;color:var(--ink)}
-.ct-sign .det{margin-top:.6mm;min-height:9.6mm;font-size:8.8pt;line-height:1.45;color:var(--grey);white-space:pre-line}
-.ct-sign .box{position:relative;margin-top:3mm;height:25mm;border:.5pt solid #cfcfca;border-radius:1mm}
-.ct-sign .box img.sig{position:absolute;inset:1.5mm 3mm;width:calc(100% - 6mm);height:calc(100% - 3mm);object-fit:contain;object-position:left center}
-.ct-sign .cap{margin-top:1.6mm;font-size:7.8pt;line-height:1.4;color:var(--grey)}
-.ct-signtext{margin-top:9mm;white-space:pre-line;break-inside:avoid}
-.ct-legal{margin-top:8mm;padding-top:3mm;border-top:.5pt solid var(--soft);font-size:7.6pt;line-height:1.5;color:var(--faint)}
+.ct-sign .who{color:var(--ink)}
+.ct-sign .det{margin-top:.6mm;min-height:9.6mm;font-size:9pt;line-height:1.45;color:var(--grey);white-space:pre-line}
+.ct-sign .box{position:relative;margin-top:2mm;height:22mm;border-bottom:.5pt solid var(--ink)}
+.ct-sign .box img.sig{position:absolute;inset:1.5mm 0 1.5mm 0;width:100%;height:calc(100% - 3mm);object-fit:contain;object-position:left bottom}
+.ct-sign .cap{margin-top:1.4mm;font-size:8pt;line-height:1.4;color:var(--grey)}
+.ct-signtext{margin-top:9mm;padding-left:var(--gut);white-space:pre-line;break-inside:avoid}
+.ct-legal{margin-top:8mm;padding-top:3mm;border-top:.5pt solid var(--soft);font-size:7.8pt;line-height:1.5;color:var(--faint)}
 `;
 /** En-tête de contrat : monogramme + nom à gauche, nature du document à droite (lignes déjà échappées). */
 function contractHead(name, tagline, right) {
 	const nice = name.trim().split(/\s+/).map((w, k) => k > 0 && w === w.toUpperCase() ? w.charAt(0) + w.slice(1).toLowerCase() : w).join(" ");
 	return `<header class="ct-head"><span class="id">${ttpLogoImg(26)}<span><span class="wm">${esc$2(nice)}</span><span class="tl">${esc$2(tagline)}</span></span></span><span class="r">${right.filter(Boolean).join("<br>")}</span></header>`;
 }
-/** Titre de contrat centré, avec une ligne de précisions en dessous. */
+/** Titre de contrat, aligné à gauche, avec une ligne de précisions en dessous. */
 function contractTitle(title, sub) {
 	return `<div class="ct-title"><h1>${esc$2(title)}</h1>${sub ? `<p>${esc$2(sub)}</p>` : ""}</div>`;
+}
+/** Titre d'article : son numéro en marge (« 3 », « 7 bis »), comme dans un acte. */
+function contractArtTitle(no, title) {
+	return `<h2>${no ? `<span class="no">${esc$2(no)}</span>` : ""}${esc$2(title)}</h2>`;
 }
 /** Enveloppe complète d'un document simple (brief, bilan). `title` = nom de fichier proposé. */
 function pdfShell(o) {
@@ -1564,7 +1569,7 @@ function representationHTML(config) {
 	}
 	const articles = groups.map((g) => {
 		const first = g.parts[0]?.body.trim() ?? "";
-		const h = !g.number && first.toLowerCase().startsWith(g.title.toLowerCase()) ? "" : `<h2>${g.number ? `${esc$1(g.number)}. ` : ""}${esc$1(g.title)}</h2>`;
+		const h = !g.number && first.toLowerCase().startsWith(g.title.toLowerCase()) ? "" : contractArtTitle(g.number.replace(/^Article\s*/i, ""), g.title);
 		if (g.title === "Conditions particulières") return `<section class="ct-art" style="border:1px solid #1a1a1a;border-radius:2mm;padding:4mm 5mm;margin-top:6mm;break-inside:avoid">${h}${g.parts.map((p) => htmlBody(p.body)).join("")}</section>`;
 		return `<section class="ct-art">${h}${g.parts.map((p) => `${p.sub ? `<h3>${esc$1(sentence(p.sub))}</h3>` : ""}${htmlBody(p.body)}`).join("")}</section>`;
 	}).join("");
@@ -1680,7 +1685,7 @@ const CLAUSES = [
 		v: "Le présent contrat définit les conditions de la prestation et les engagements réciproques des parties."
 	},
 	{
-		l: "Art. 2 — Rémunération & paiement",
+		l: "Art. 2 — Rémunération et paiement",
 		v: "Les sommes sont versées par virement à 30 jours. Tout retard entraîne des pénalités au taux BCE + 10 pts et une indemnité forfaitaire de 40 € (art. L441-10 C. com.)."
 	},
 	{
@@ -1708,7 +1713,7 @@ const CLAUSES = [
 		v: "Les parties traitent les données conformément au Règlement (UE) 2016/679 (RGPD) et à la loi Informatique et Libertés. Finalité limitée à l'exécution du contrat."
 	},
 	{
-		l: "Art. 9 — Confidentialité & résiliation",
+		l: "Art. 9 — Confidentialité et résiliation",
 		v: "Obligation de confidentialité réciproque. Résiliation possible pour manquement grave après mise en demeure restée infructueuse sous 15 jours."
 	},
 	{
@@ -1716,7 +1721,7 @@ const CLAUSES = [
 		v: "Aucune partie n'est responsable d'un manquement dû à un cas de force majeure au sens de l'art. 1218 C. civ. ; les obligations sont suspendues le temps de l'empêchement."
 	},
 	{
-		l: "Art. 11 — Droit applicable & litiges",
+		l: "Art. 11 — Droit applicable et litiges",
 		v: "Contrat régi par le droit français. À défaut d'accord amiable (médiation préalable), compétence des tribunaux de Lyon (art. 42 CPC — sous réserve des règles impératives protégeant le for du défendeur non-commerçant)."
 	}
 ];
@@ -1830,11 +1835,11 @@ function buildClauses(s, htValue = 0) {
 	const base = [
 		CLAUSES[0],
 		{
-			l: "Art. 2 — Rémunération & paiement",
+			l: "Art. 2 — Rémunération et paiement",
 			v: payClause(s.payment)
 		},
 		{
-			l: "Art. 3 — Droits d'auteur & droits d'usage",
+			l: "Art. 3 — Droits d'auteur et droits d'usage",
 			v: rightsClause(s)
 		},
 		...CLAUSES.slice(3)
@@ -1849,7 +1854,7 @@ function buildClauses(s, htValue = 0) {
 		});
 	}
 	if (s.defraiement) opt.push({
-		l: `Art. ${n++} — Frais & défraiement`,
+		l: `Art. ${n++} — Frais et défraiement`,
 		v: "L'Annonceur prend en charge les produits nécessaires à la prestation ainsi que les frais de déplacement et d'hébergement engagés à sa demande, sur présentation de justificatifs."
 	});
 	if (htValue >= 5e3) opt.push({
@@ -1871,7 +1876,7 @@ function refFor(name) {
 function contractHTML(o) {
 	const { ref, meta, ctName, brand, parties, terms, clauses } = o;
 	const termRows = terms.map((t) => `<div><dt>${esc(t.l)}</dt><dd>${esc(t.v)}</dd></div>`).join("");
-	const clauseBlocks = clauses.map((c, i) => `<section class="ct-art"><h2>Article ${i + 1}. ${esc(c.l.replace(/^Art(?:icle)?\.?\s*\d+\s*[—–-]\s*/i, ""))}</h2><p>${esc(c.v)}</p></section>`).join("");
+	const clauseBlocks = clauses.map((c, i) => `<section class="ct-art">${contractArtTitle(String(i + 1), c.l.replace(/^Art(?:icle)?\.?\s*\d+\s*[—–-]\s*/i, ""))}<p>${esc(c.v)}</p></section>`).join("");
 	const kind = meta.label.charAt(0) + meta.label.slice(1).toLowerCase().replace("× créateur", "× Créateur").replace("ugc", "UGC");
 	return `${docHead(pdfFileTitle(`Contrat ${ref}`, [brand, ctName].filter(Boolean).join(" x ")), CONTRACT_CSS)}<body><div class="wrap ct">
 ${contractHead("TTP Creators", "Talent management · Lyon et Genève", [
@@ -1903,7 +1908,7 @@ function brandTerms(f, ctDisplay) {
 		v: labelOf(TVA_OPTS, f.tva)
 	}];
 	if (ctType === "marque") return {
-		parties: `ENTRE ${brand || "[Annonceur]"} (l'Annonceur) ET ${ctDisplay}, représenté(e) par TTP Creators (l'Agent).`,
+		parties: `Entre ${brand || "[Annonceur]"} (l'Annonceur) et ${ctDisplay}, représenté(e) par TTP Creators (l'Agent).`,
 		terms: [
 			{
 				l: "Objet",
@@ -1942,14 +1947,14 @@ function brandTerms(f, ctDisplay) {
 				v: `${commClean}% du montant`
 			},
 			...defraiement ? [{
-				l: "Frais & produits",
+				l: "Frais et produits",
 				v: "Pris en charge par l'Annonceur"
 			}] : [],
 			...payTerms
 		]
 	};
 	if (ctType === "repr") return {
-		parties: `ENTRE ${ctDisplay} (le Créateur) ET TTP Creators (l'Agent), pour la gestion de sa carrière.`,
+		parties: `Entre ${ctDisplay} (le Créateur) et TTP Creators (l'Agent), pour la gestion de sa carrière.`,
 		terms: [
 			{
 				l: "Objet",
@@ -1975,7 +1980,7 @@ function brandTerms(f, ctDisplay) {
 		]
 	};
 	return {
-		parties: `ENTRE ${brand || "[Client]"} (le Client) ET ${ctDisplay} (Créateur UGC), via TTP Creators.`,
+		parties: `Entre ${brand || "[Client]"} (le Client) et ${ctDisplay} (Créateur UGC), via TTP Creators.`,
 		terms: [
 			{
 				l: "Objet",
@@ -2006,7 +2011,7 @@ function brandTerms(f, ctDisplay) {
 				v: duration || "—"
 			},
 			...defraiement ? [{
-				l: "Frais & produits",
+				l: "Frais et produits",
 				v: "Pris en charge par l'Annonceur"
 			}] : [],
 			...payTerms
