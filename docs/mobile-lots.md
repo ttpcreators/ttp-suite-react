@@ -33,4 +33,13 @@ Règles à garder :
 - Base créateurs : recherche + bouton « Filtres » (feuille), au lieu de 13 filtres étalés.
 - Freelance : champ « Nouvelle tâche » sur toute la largeur, titres sur deux lignes.
 - Debrief : bouton de retrait d'une capture visible sans survol. Scouting : rien à faire, la pastille photo est déjà visible.
-- Reste : lot 4 (espace créateur). Fiche créateur et Facturation attendent les PR 513 et 534.
+- En ligne le 22/12/2026 (PR 622).
+
+## Lot 4 : espace créateur (22/12/2026)
+
+- Toutes les pages photographiées à 390 px, écrans intérieurs compris (collab, tâche, ajout, bilans).
+- Mes informations : lignes simples qu'on touche pour copier, au lieu de cartes dans une carte ; boutons plus grands.
+- Paramètres : notifications sur deux lignes nettes. Feuille de route : le mois sur sa propre ligne.
+- Mes stats et Collabs : onglets sur toute la largeur, plus collés aux cartes. Rapport du mois : « Décembre 2026 » au lieu de « 2026-12 ».
+- Planning : « + » en haut comme partout. Idées : trois chiffres au lieu de quatre dont un répété. Documents : nom sur deux lignes. Mails : onglets alignés.
+- Reste : Gains (PR 534) et fiche créateur côté agence (PR 513, 534).

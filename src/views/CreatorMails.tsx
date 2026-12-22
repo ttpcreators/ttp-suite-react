@@ -1089,7 +1089,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
 
   // ── Même barre, en ligne (téléphone, tablette) ; masquée pendant la lecture ──
   const pills = simple ? (
-    <nav aria-label={t("Dossiers")} className={cn("flex gap-1.5 border-b border-border p-2 lg:hidden", openId && "max-lg:hidden")}>
+    <nav aria-label={t("Dossiers")} className={cn("flex gap-1.5 border-b border-border p-2 max-md:px-4 max-md:[&>button]:h-10 max-md:[&>button]:text-[15px] lg:hidden", openId && "max-lg:hidden")}>
       {([
         { key: "recus", label: t("Reçus"), icon: Inbox, on: filter !== "envoyes", n: mode === "creator" ? unseenReceived : 0, go: () => filter === "envoyes" && setFilter("tous") },
         { key: "envoyes", label: t("Envoyés"), icon: Send, on: filter === "envoyes", n: 0, go: () => { setUnreadOnly(null); setFilter("envoyes"); } },
@@ -1155,7 +1155,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
       <div className="flex items-center gap-1">
         <h2 className="min-w-0 flex-1 truncate pl-1 text-[17px] font-semibold text-foreground">{sentView ? t("Envoyés") : t("Réception")}</h2>
         {!sentView && statusSelect}
-        <ToolButton icon={RefreshCw} label={t("Actualiser")} spin={loading} disabled={loading} onClick={retry} className="h-8 w-8" />
+        <ToolButton icon={RefreshCw} label={t("Actualiser")} spin={loading} disabled={loading} onClick={retry} className="h-8 w-8 max-md:h-11 max-md:w-11" />
       </div>
       {/* Son adresse, discrète, copiable d'un tap */}
       {shownAddresses.map((a) => (
@@ -1220,7 +1220,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
           <h2 className="min-w-0 flex-1 truncate pl-1 text-[17px] font-semibold tracking-tight text-foreground">
             {filter === "envoyes" ? t("Envoyés") : t("Boîte de réception")}
           </h2>
-          <ToolButton icon={RefreshCw} label={t("Actualiser")} spin={loading} disabled={loading} onClick={retry} className="h-8 w-8" />
+          <ToolButton icon={RefreshCw} label={t("Actualiser")} spin={loading} disabled={loading} onClick={retry} className="h-8 w-8 max-md:h-11 max-md:w-11" />
         </div>
         {/* Adresses attribuées par l'agence : le créateur les voit (et les copie) d'un coup d'œil. */}
         {shownAddresses.length === 1 && (

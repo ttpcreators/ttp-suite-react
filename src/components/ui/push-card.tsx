@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BellRing, HelpCircle, Check, Smartphone, Bell, Shield } from "@/components/icons";
+import { BellRing, ChevronRight, HelpCircle, Check, Smartphone, Bell, Shield } from "@/components/icons";
 import { usePush } from "@/lib/push";
 import { toast } from "@/components/ui/toast";
 import { WelcomeModal } from "@/components/ui/welcome-modal";
@@ -55,8 +55,25 @@ export function PushCard({ mails = false }: { mails?: boolean }) {
 
   return (
     <>
-      {/* Barre compacte */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-3.5 shadow-sm">
+      {/* Téléphone : deux lignes simples (l'état et l'action, puis l'aide). */}
+      <div className="overflow-hidden rounded-[20px] bg-surface md:hidden">
+        <div className="flex min-h-[60px] items-center gap-3 px-3.5 py-2">
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] text-foreground">{t("Notifications")}</span>
+            <span className="block text-[13px] text-muted-foreground">{enabled ? t("Activées") : t("Désactivées")}</span>
+          </span>
+          <button type="button" onClick={() => setActOpen(true)} className={cn("h-11 shrink-0 rounded-full px-5 text-[15px] font-medium", enabled ? "bg-field text-foreground" : "bg-primary text-primary-foreground")}>
+            {enabled ? t("Gérer") : t("Activer")}
+          </button>
+        </div>
+        <button type="button" onClick={() => setHelpOpen(true)} className="flex min-h-[46px] w-full items-center border-t border-border/70 px-3.5 text-left text-[15px] text-foreground">
+          <span className="min-w-0 flex-1">{t("Comment ça marche ?")}</span>
+          <ChevronRight aria-hidden className="h-[18px] w-[18px] shrink-0 text-faint" />
+        </button>
+      </div>
+
+      {/* Ordinateur : barre compacte */}
+      <div className="hidden md:flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-3.5 shadow-sm">
         <div className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
           <BellRing className="h-4 w-4 text-primary" /> {t("Notifications")}
           <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", enabled ? "bg-signal/10 text-signaltext" : "bg-panel text-faint")}>

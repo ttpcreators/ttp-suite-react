@@ -135,16 +135,16 @@ export function MonthlyReport({ name, agencyView = false }: { name: string; agen
         )}
         <div className="flex w-full items-center gap-1.5 sm:w-auto">
           <button type="button" aria-label={t("Mois précédent")} onClick={() => setMonth((m) => shiftMonth(m, -1))}
-            className="grid h-8 w-8 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+            className="grid h-8 w-8 shrink-0 max-md:h-10 max-md:w-10 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <span className="flex-1 whitespace-nowrap text-center text-[13px] font-semibold text-foreground sm:min-w-[118px] sm:flex-none">{cap(r?.label ?? month)}{isNow && <span className="ml-1 font-normal text-faint">{t("(en cours)")}</span>}</span>
+          <span className="flex-1 whitespace-nowrap text-center text-[13px] font-semibold text-foreground sm:min-w-[118px] sm:flex-none">{cap(r?.label ?? new Date(`${month}-15T12:00:00`).toLocaleDateString(lang === "en" ? "en-GB" : "fr-FR", { month: "long", year: "numeric" }))}{isNow && <span className="ml-1 font-normal text-faint max-md:hidden">{t("(en cours)")}</span>}</span>
           <button type="button" aria-label={t("Mois suivant")} disabled={isNow} onClick={() => setMonth((m) => shiftMonth(m, 1))}
-            className="grid h-8 w-8 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-30">
+            className="grid h-8 w-8 shrink-0 max-md:h-10 max-md:w-10 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-30">
             <ChevronRight className="h-4 w-4" />
           </button>
           <button type="button" disabled={!r || r.empty} onClick={() => r && printHtml(monthlyReportPdf(r, data?.creator.name || name, t, lang))}
-            className="ml-1 flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-2 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40">
+            className="ml-1 flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-2 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40 max-md:h-11 max-md:text-[14px]">
             <Download className="h-3.5 w-3.5" /> PDF
           </button>
         </div>
