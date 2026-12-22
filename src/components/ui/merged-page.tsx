@@ -14,10 +14,9 @@ export type MergedTab = { value: string; label: string; View: ComponentType };
  * `variant="pills"` : onglets simples dans l'en-tête de la page (à droite du titre), pour une page qui occupe toute la
  * hauteur (Mails), où le cadre du classeur serait de trop.
  */
-export function MergedPage({ tabs, label, orderKey, variant = "folder" }: {
+export function MergedPage({ tabs, label, variant = "folder" }: {
   tabs: MergedTab[];
   label: string;
-  orderKey: string;
   variant?: "folder" | "pills";
 }) {
   const navSub = useNavSub();
@@ -40,7 +39,7 @@ export function MergedPage({ tabs, label, orderKey, variant = "folder" }: {
     );
   }
   return (
-    <FolderTabs label={label} orderKey={orderKey} items={items} value={current.value} onValueChange={setNavSub}>
+    <FolderTabs label={label} items={items} value={current.value} onValueChange={setNavSub}>
       <View />
     </FolderTabs>
   );

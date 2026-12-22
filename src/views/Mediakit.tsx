@@ -745,7 +745,7 @@ export function Mediakit() {
     // Sous-pages en onglets « dossier » (comme Agents) ; le choix est remonté à la sidebar.
     <FolderTabs
       label="Sous-pages Media kit"
-      orderKey="mediakit"
+     
       items={MK_TABS}
       value={tab}
       onValueChange={(v) => {

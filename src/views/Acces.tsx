@@ -478,8 +478,8 @@ export function Acces() {
     // synchronisées avec la sidebar. Le coffre, ouvert une fois, reste monté (masqué).
     <FolderTabs
       label="Sous-pages des accès"
-      orderKey="acces"
-      maxTabWidth={240}
+     
+     
       items={[
         { value: "comptes", label: "Comptes app", count: loading || error ? undefined : rows.length },
         { value: "emails", label: "Identifiants des créateurs", short: "Identifiants" },

@@ -50,7 +50,7 @@ export function Planning() {
   const visited = useVisitedTabs(tab);
   return (
     // Sous-pages en onglets « dossier » (comme Agents), synchronisées avec la sidebar.
-    <FolderTabs label="Sous-pages Planning" orderKey="planning" items={PLANNING_TABS} value={tab} onValueChange={(v) => go(v === "instagram" ? "instagram" : "agenda")}>
+    <FolderTabs label="Sous-pages Planning" items={PLANNING_TABS} value={tab} onValueChange={(v) => go(v === "instagram" ? "instagram" : "agenda")}>
       {visited.includes("agenda") && (
         <div hidden={tab !== "agenda"}>
           <Agenda

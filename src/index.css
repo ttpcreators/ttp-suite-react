@@ -822,21 +822,6 @@ html:not([data-theme="verre"]):not([data-theme="noir"]):not(.dark)
    Studio (panneau blanc arrondi, capsules, chiffres fins, rouge fluo) sont retirées.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-/* ── Classeur à onglets (Collabs, Contrats…) : intercalaires gris clair au lieu du noir ── */
-[data-theme="studio"] .bg-\[\#292929\] {
-  background: #ececef !important;
-  color: var(--foreground) !important;
-}
-[data-theme="studio"] .bg-\[\#292929\] :is([class~="text-white/70"], [class~="text-white/60"], [class~="text-white/50"]) {
-  color: rgba(17, 17, 19, 0.5) !important;
-}
-[data-theme="studio"] .bg-\[\#292929\] [aria-selected="true"] {
-  color: var(--foreground) !important;
-}
-[data-theme="studio"] .bg-\[\#292929\] :is([class*="text-white"]):hover {
-  color: var(--foreground) !important;
-}
-
 /* Téléphone et tablette : un mail ouvert occupe tout l'écran (façon app Mail),
    le titre de la page et ses onglets s'effacent le temps de la lecture. */
 @media (max-width: 1023.98px) {

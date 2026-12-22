@@ -321,11 +321,11 @@ export function Sourcing() {
       {/* Les trois outils en onglets « dossier » (comme Agents) ; libellés courts sur téléphone. */}
       <FolderTabs
         label="Outil de sourcing"
-        orderKey="sourcing"
+       
         items={TOOLS.map((t) => ({ value: t.v, label: t.title, short: t.short }))}
         value={tab}
         onValueChange={pick}
-        maxTabWidth={232}
+       
       >
         {visited.includes("createurs") && (
           <div hidden={tab !== "createurs"}>

@@ -126,16 +126,16 @@ const Pricing = lazy(lazyImport(() => import("@/views/Pricing").then((m) => ({ d
 
 // Pages regroupées en onglets (refonte du menu) : l'onglet suit la sous-page de la sidebar.
 const FacturationPage = () => (
-  <MergedPage label="Sous-pages Facturation" orderKey="facturation" tabs={[{ value: "factures", label: "Factures", View: Facturation }, { value: "devis", label: "Devis", View: Devis }, { value: "relances", label: "Relances", View: Relances }]} />
+  <MergedPage label="Sous-pages Facturation" tabs={[{ value: "factures", label: "Factures", View: Facturation }, { value: "devis", label: "Devis", View: Devis }, { value: "relances", label: "Relances", View: Relances }]} />
 );
 const StatsPage = () => (
-  <MergedPage label="Sous-pages Stats" orderKey="stats" tabs={[{ value: "chiffres", label: "Chiffres", View: Stats }, { value: "objectifs", label: "Objectifs", View: Objectifs }]} />
+  <MergedPage label="Sous-pages Stats" tabs={[{ value: "chiffres", label: "Chiffres", View: Stats }, { value: "objectifs", label: "Objectifs", View: Objectifs }]} />
 );
 const ContactsPage = () => (
-  <MergedPage label="Sous-pages Contacts" orderKey="contacts" tabs={[{ value: "repertoire", label: "Répertoire", View: Contacts }, { value: "whatsapp", label: "À contacter", View: WhatsappView }]} />
+  <MergedPage label="Sous-pages Contacts" tabs={[{ value: "repertoire", label: "Répertoire", View: Contacts }, { value: "whatsapp", label: "À contacter", View: WhatsappView }]} />
 );
 const MessagesPage = () => (
-  <MergedPage variant="pills" label="Messagerie" orderKey="mails" tabs={[{ value: "boite", label: "Mails", View: Mails }, { value: "messages", label: "DM Instagram", View: Messages }]} />
+  <MergedPage variant="pills" label="Messagerie" tabs={[{ value: "boite", label: "Mails", View: Mails }, { value: "messages", label: "DM Instagram", View: Messages }]} />
 );
 
 const VIEWS: Partial<Record<ViewId, ComponentType>> = {
