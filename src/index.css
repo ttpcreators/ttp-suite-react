@@ -682,11 +682,11 @@ html:not([data-theme="verre"]):not([data-theme="noir"]):not(.dark)
 }
 
 /* Mode iPhone : échelle de texte façon app iOS, compacte et lisible (retour de Marc :
-   « légèrement trop gros »). Texte courant 14 px, détails 12 à 13 px, rien sous 11 px ;
+   « légèrement trop gros »). Texte courant 14 px, détails 12 à 13 px, rien sous 12 px ;
    les titres et gros chiffres descendent d'un cran. Pages et feuilles seulement. */
 @media (max-width: 767px) {
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[8px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\]) { font-size: 11px; }
-  .ios-ui :is(main, .ios-sheet) .text-\[11px\] { font-size: 11.5px; }
+  /* Rien sous 12 px sur téléphone (Marc, 22/12/2026 : « sur mobile, assure-toi que ce soit nickel »). */
+  .ios-ui :is(main, .ios-sheet) :is(.text-\[8px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\]) { font-size: 12px; }
   .ios-ui :is(main, .ios-sheet) .text-\[11\.5px\] { font-size: 12px; }
   .ios-ui :is(main, .ios-sheet) .text-\[12px\] { font-size: 12.5px; }
   .ios-ui :is(main, .ios-sheet) .text-\[12\.5px\] { font-size: 13px; }
@@ -843,3 +843,4 @@ html:not([data-theme="verre"]):not([data-theme="noir"]):not(.dark)
     display: none;
   }
 }
+

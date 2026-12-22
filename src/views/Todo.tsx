@@ -1217,7 +1217,7 @@ export function Todo() {
                     e.stopPropagation();
                     void prendreTache(row);
                   }}
-                  className="inline-flex h-7 items-center rounded-full bg-field px-3 text-[12px] font-semibold text-foreground transition-colors hover:bg-rowhover"
+                  className="relative before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] inline-flex h-7 items-center rounded-full bg-field px-3 text-[12px] font-semibold text-foreground transition-colors hover:bg-rowhover max-sm:h-9"
                 >
                   Je m'en charge
                 </button>

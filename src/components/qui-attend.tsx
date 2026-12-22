@@ -96,6 +96,8 @@ function useQuiAttend(voitAgent: boolean): Lu | null {
 // Mail : l'icône de l'app ; Instagram et WhatsApp : leur vraie icône, dans leur couleur.
 const ICONE = { mail: TtpMail, dm: InstagramIcon, whatsapp: WhatsAppIcon } as const;
 const CANAL = { mail: "Mail", dm: "Instagram", whatsapp: "WhatsApp" } as const;
+type Canal = keyof typeof CANAL;
+const ORDRE: Canal[] = ["mail", "dm", "whatsapp"];
 
 function ouvrir(a: Attente) {
   const o = a.ouvrir;
@@ -115,6 +117,16 @@ export function QuiAttend({ voitAgent }: { voitAgent: boolean }) {
   const { data: wa } = useAppState((s: AppState) => lireWhatsAppAttente(s["whatsappAttente"]));
   const [now, setNow] = useState(() => Date.now());
   const [tout, setTout] = useState(false);
+  // Filtre par plateforme (Marc, 22/12/2026), gardé d'une visite à l'autre.
+  const [canal, setCanal] = useState<Canal | "tous">(() => {
+    const v = localStorage.getItem("ttp:quiAttend:canal");
+    return v === "mail" || v === "dm" || v === "whatsapp" ? v : "tous";
+  });
+  const choisir = (c: Canal | "tous") => {
+    setCanal(c);
+    setTout(false);
+    localStorage.setItem("ttp:quiAttend:canal", c);
+  };
   // Le compteur avance tout seul (une fois par minute).
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 60_000);
@@ -137,15 +149,44 @@ export function QuiAttend({ voitAgent }: { voitAgent: boolean }) {
   }, [lu, ignored, wa, now]);
 
   if (!liste || liste.length === 0) return null;
-  const montres = tout ? liste : liste.slice(0, MONTRES);
-  const reste = liste.length - montres.length;
+  const compte = (c: Canal) => liste.filter((a) => a.canal === c).length;
+  const canaux = ORDRE.filter((c) => compte(c) > 0);
+  // Plateforme choisie sans plus personne en attente : retour à « Tous ».
+  const actif = canal !== "tous" && canaux.includes(canal) ? canal : "tous";
+  const filtree = actif === "tous" ? liste : liste.filter((a) => a.canal === actif);
+  const montres = tout ? filtree : filtree.slice(0, MONTRES);
+  const reste = filtree.length - montres.length;
 
   return (
     <section className="mb-6 overflow-hidden rounded-[20px] border border-border bg-surface shadow-card" aria-label="Qui attend une réponse ?">
       <div className="flex items-baseline justify-between gap-3 px-4 py-3 sm:px-5">
         <h2 className="text-[17px] font-medium leading-tight text-foreground">Qui attend une réponse ?</h2>
-        <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">{liste.length}</span>
+        <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">{filtree.length}</span>
       </div>
+      {canaux.length > 1 && (
+        <div role="group" aria-label="Filtrer par plateforme" className="-mt-1 flex gap-1.5 overflow-x-auto px-4 pb-3 [scrollbar-width:none] sm:px-5">
+          {(["tous", ...canaux] as const).map((c) => {
+            const on = actif === c;
+            const Icone = c === "tous" ? null : ICONE[c];
+            return (
+              <button
+                key={c}
+                type="button"
+                aria-pressed={on}
+                onClick={() => choisir(c)}
+                className={cn(
+                  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors max-sm:h-9",
+                  on ? "border-foreground bg-foreground text-background" : "border-border bg-surface text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {Icone && <Icone className={cn("shrink-0", c === "mail" ? "h-3.5 w-3.5" : "h-4 w-4")} />}
+                {c === "tous" ? "Tous" : CANAL[c]}
+                <span className={cn("tabular-nums", on ? "text-background/70" : "text-faint")}>{c === "tous" ? liste.length : compte(c)}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div className="divide-y divide-border border-t border-border">
         {montres.map((a) => {
           const Icone = ICONE[a.canal];
@@ -175,7 +216,7 @@ export function QuiAttend({ voitAgent }: { voitAgent: boolean }) {
           );
         })}
       </div>
-      {liste.length > MONTRES && (
+      {filtree.length > MONTRES && (
         <button
           type="button"
           onClick={() => setTout((v) => !v)}

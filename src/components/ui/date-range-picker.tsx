@@ -212,10 +212,10 @@ export function DateRangePicker({
           {/* Calendrier : du … au … */}
           <div className="p-3">
             <div className="relative flex gap-5">
-              <button type="button" onClick={() => shift(-1)} aria-label={t("Mois précédent")} className="absolute left-0 top-0 grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+              <button type="button" onClick={() => shift(-1)} aria-label={t("Mois précédent")} className="absolute left-0 top-0 grid h-6 w-6 before:absolute before:-inset-2.5 before:content-[''] place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
                 <ChevronLeft className="h-4 w-4" />
               </button>
-              <button type="button" onClick={() => shift(1)} aria-label={t("Mois suivant")} className="absolute right-0 top-0 grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+              <button type="button" onClick={() => shift(1)} aria-label={t("Mois suivant")} className="absolute right-0 top-0 grid h-6 w-6 before:absolute before:-inset-2.5 before:content-[''] place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
                 <ChevronRight className="h-4 w-4" />
               </button>
               <div className="hidden sm:block">
@@ -310,10 +310,10 @@ export function DateInput({
       </PopoverTrigger>
       <PopoverContent align="start" alignOffset={alignOffset} sideOffset={8} collisionPadding={16} className="w-auto p-3" onOpenAutoFocus={(e) => e.preventDefault()}>
         <div className="relative">
-          <button type="button" onClick={() => shift(-1)} aria-label={t("Mois précédent")} className="absolute left-0 top-0 grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+          <button type="button" onClick={() => shift(-1)} aria-label={t("Mois précédent")} className="absolute left-0 top-0 grid h-6 w-6 before:absolute before:-inset-2.5 before:content-[''] place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <button type="button" onClick={() => shift(1)} aria-label={t("Mois suivant")} className="absolute right-0 top-0 grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+          <button type="button" onClick={() => shift(1)} aria-label={t("Mois suivant")} className="absolute right-0 top-0 grid h-6 w-6 before:absolute before:-inset-2.5 before:content-[''] place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
             <ChevronRight className="h-4 w-4" />
           </button>
           <Month y={view.getFullYear()} m={view.getMonth()} from={valid} to={valid} hover={null} today={today} onPick={pick} onHover={() => {}} />
@@ -344,7 +344,7 @@ export function MonthPicker({ value, onChange, max }: { value: string; onChange:
     if (!max || next <= max) onChange(next);
   };
   const label = new Date(y, m - 1, 1).toLocaleDateString(locale, { month: "long", year: "numeric" });
-  const btn = "grid h-7 w-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent";
+  const btn = "relative grid h-7 w-7 before:absolute before:-inset-2 before:content-[''] place-items-center rounded-md text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent";
   return (
     <div className="flex items-center rounded-full border border-border bg-surface p-0.5">
       <button type="button" onClick={() => shift(-1)} aria-label={t("Mois précédent")} className={btn}>

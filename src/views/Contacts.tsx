@@ -1344,7 +1344,7 @@ export function Contacts() {
         aria-label={label}
         title={fav ? `Favori de ${listeNoms(fav.qui)} · ${label.toLowerCase()}` : label}
         className={cn(
-          "grid shrink-0 place-items-center rounded-full transition-colors hover:bg-rowhover",
+          "relative grid shrink-0 place-items-center rounded-full transition-colors hover:bg-rowhover before:absolute before:-inset-1.5 before:content-['']",
           size === "sm" ? "h-8 w-8" : "h-9 w-9",
           mine ? "text-brand dark:text-foreground" : fav ? "text-muted-foreground" : "text-faint hover:text-foreground",
         )}
