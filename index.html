@@ -12,10 +12,9 @@
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png?v=3" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <!-- Police de secours de la refonte (Windows, Android) : Mac et iPhone ont Helvetica Neue. -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet" />
+    <!-- Connexion à la base ouverte dès la page (gagne un aller-retour sur la première requête).
+         La police de secours (Windows, Android) est chargée par main.tsx, sans bloquer l'affichage. -->
+    <link rel="preconnect" href="https://zizvggziggswhrbuyhuo.supabase.co" crossorigin />
     <meta name="theme-color" content="#f5f5f7" />
     <!-- Web app installé sur l'écran d'accueil (condition des notifications push iOS 16.4+) -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -26,7 +25,14 @@
     <script>
       try {
         var t = localStorage.getItem("ttp:theme");
+        var h = document.documentElement;
+        // Session gardée sur l'appareil : le squelette de l'app s'affiche tout de suite (sinon,
+        // fond seul jusqu'à l'écran de connexion).
+        for (var i = 0; i < localStorage.length; i++) {
+          if (/^sb-.*-auth-token$/.test(localStorage.key(i) || "")) { h.classList.add("boot-app"); break; }
+        }
         if (t === "dark" || t === "noir" || (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches)) {
+          h.classList.add("boot-dark");
           document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').setAttribute("content", "black-translucent");
           document.querySelector('meta[name="theme-color"]').setAttribute("content", "#000000");
         } else if (t === "verre") {
@@ -64,9 +70,41 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <title>TTP Suite</title>
+    <!-- Squelette de lancement (22/12/2026, Marc : « une latence au chargement ») : la forme de l'app
+         dès la première image, remplacé par l'app quand elle est prête. Même dessin dans React
+         (BootSkeleton, src/components/boot-skeleton.tsx) pendant la vérification de la session. -->
+    <style>
+      html, body { margin: 0; background: #f4f5f7; }
+      html.boot-dark, html.boot-dark body { background: #0e0e10; }
+      .boot { display: none; box-sizing: border-box; height: 100dvh; padding: 14px; gap: 14px; background: #f4f5f7; }
+      html.boot-app .boot { display: flex; }
+      .boot * { box-sizing: border-box; }
+      .boot-side { width: 248px; flex-shrink: 0; border-radius: 20px; background: #fff; padding: 18px 16px; display: flex; flex-direction: column; gap: 14px; }
+      .boot-main { flex: 1; min-width: 0; padding: 18px 28px; display: flex; flex-direction: column; gap: 18px; }
+      .boot-row { display: flex; gap: 16px; }
+      .boot-card { border-radius: 20px; background: #fff; flex: 1; }
+      .boot-bar { border-radius: 8px; background: #e9eaee; height: 12px; }
+      .boot-tabs { display: none; }
+      .boot-pulse { animation: boot-pulse 1.4s ease-in-out infinite; }
+      @keyframes boot-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+      @media (prefers-reduced-motion: reduce) { .boot-pulse { animation: none; } }
+      html.boot-dark .boot, html.dark .boot { background: #0e0e10; }
+      html.boot-dark .boot-side, html.dark .boot-side { background: #0a0a0b; }
+      html.boot-dark .boot-card, html.dark .boot-card { background: #18181b; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); }
+      html.boot-dark .boot-bar, html.dark .boot-bar { background: #232326; }
+      @media (max-width: 767px) {
+        .boot { flex-direction: column; padding: 0; gap: 0; }
+        .boot-side { display: none; }
+        .boot-main { padding: calc(env(safe-area-inset-top) + 14px) 16px 0; gap: 16px; }
+        .boot-desk { display: none; }
+        .boot-tabs { display: flex; justify-content: space-around; align-items: center; height: calc(64px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: #fff; border-top: 1px solid rgba(0, 0, 0, 0.06); }
+        html.boot-dark .boot-tabs, html.dark .boot-tabs { background: #0a0a0b; border-top-color: rgba(255, 255, 255, 0.07); }
+        .boot-row { flex-direction: column; }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot" aria-hidden="true"><div class="boot-side boot-pulse"><div class="boot-bar" style="height:40px;border-radius:14px"></div><div class="boot-bar" style="height:32px;border-radius:12px"></div><div class="boot-bar" style="width:70%"></div><div class="boot-bar" style="width:55%"></div><div class="boot-bar" style="width:62%"></div><div class="boot-bar" style="width:48%"></div><div class="boot-bar" style="width:66%"></div></div><div class="boot-main boot-pulse"><div class="boot-bar" style="width:180px;height:34px;border-radius:10px"></div><div class="boot-bar" style="width:min(620px,92%);height:22px"></div><div class="boot-bar" style="width:min(440px,70%);height:22px"></div><div class="boot-card" style="flex:none;height:118px"></div><div class="boot-row" style="flex:1;min-height:0"><div class="boot-card" style="flex:1.6;min-height:220px"></div><div class="boot-card boot-desk"></div></div></div><div class="boot-tabs"><div class="boot-bar" style="width:28px;height:28px;border-radius:9px"></div><div class="boot-bar" style="width:28px;height:28px;border-radius:9px"></div><div class="boot-bar" style="width:28px;height:28px;border-radius:9px"></div><div class="boot-bar" style="width:28px;height:28px;border-radius:9px"></div><div class="boot-bar" style="width:28px;height:28px;border-radius:9px"></div></div></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
