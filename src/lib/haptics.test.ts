@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEDUPE_MS, IOS_GAP_MS, PATTERNS, createHaptics, haptic, navTarget, type HapticEnv } from "./haptics";
+import { DEDUPE_MS, IOS_GAP_MS, PATTERNS, createHaptics, enSaisie, haptic, navTarget, type HapticEnv } from "./haptics";
 
 function env(over: Partial<HapticEnv> = {}) {
   const log: unknown[] = [];
@@ -68,6 +68,13 @@ describe("haptics", () => {
   it("une panne du téléphone ne casse pas l'action", () => {
     const { e } = env({ vibrate: () => { throw new Error("x"); } });
     expect(createHaptics(e)("succes")).toBe(false);
+  });
+
+  it("pendant la saisie : reconnu, pour ne pas fermer le clavier", () => {
+    const faux = (oui: boolean) => ({ matches: () => oui }) as unknown as Element;
+    expect(enSaisie(faux(true))).toBe(true);
+    expect(enSaisie(faux(false))).toBe(false);
+    expect(enSaisie(null)).toBe(false);
   });
 
   it("hors navigateur : sans effet", () => {

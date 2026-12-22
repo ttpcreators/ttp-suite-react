@@ -621,6 +621,16 @@ html:not([data-theme="verre"]):not([data-theme="noir"]):not(.dark)
   padding-top: env(safe-area-inset-top);
   background: var(--surface);
 }
+/* Mail ou DM ouvert : le message bref passe sous l'en-tête pour ne pas couvrir le champ. */
+.ios-ui:has([data-mail-open]) .ios-toasts {
+  top: calc(env(safe-area-inset-top) + 7.5rem);
+  bottom: auto;
+}
+/* Message bref (« DM envoyé », erreur…) : sous l'en-tête, sinon il s'affiche derrière le clavier. */
+.ios-ui.kb-sheet .ios-toasts.ios-toasts {
+  top: calc(var(--kb-top) + env(safe-area-inset-top) + 4.5rem);
+  bottom: auto;
+}
 /* Même chose pour une bulle avec un champ (« Nouveau titre… ») : posée sur le clavier. */
 .ios-ui.kb-sheet [data-radix-popper-content-wrapper] {
   bottom: calc(100% - var(--kb-top) - var(--kb-h)) !important;
