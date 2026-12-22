@@ -21,6 +21,7 @@ import { guessName, saveAgencyName } from "@/lib/team";
 import { CreatorPickerField } from "@/components/ui/creator-picker";
 import { couper } from "../../supabase/functions/_shared/texteSur.ts";
 import { MIN_MOT_DE_PASSE } from "@/lib/passwordRecovery";
+import { LoadingBar, LoadingRows } from "@/components/ui/loading";
 
 type AccessAccount = {
   email: string;
@@ -500,7 +501,7 @@ export function Acces() {
       <>
       <PageHeaderRow>
         <div className="text-sm text-muted-foreground">
-          {loading ? "Chargement…" : `${rows.length} accès`}
+          {loading ? <LoadingBar className="inline-block h-3 w-24 align-middle" /> : `${rows.length} accès`}
         </div>
         <AddButton label="Accès" onClick={() => setFormOpen(true)} />
       </PageHeaderRow>
@@ -578,11 +579,7 @@ export function Acces() {
           Impossible de charger les accès. Réessaie plus tard.
         </div>
       ) : loading ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <AnimatedBadge status="loading" size="sm">
-            Chargement des accès…
-          </AnimatedBadge>
-        </div>
+        <LoadingRows label="Chargement des accès" />
       ) : rows.length === 0 ? (
         <div className="rounded-[24px] bg-card p-8 text-center text-sm text-muted-foreground">
           Aucun accès pour le moment. Clique sur « + Accès » pour créer le premier compte créateur.

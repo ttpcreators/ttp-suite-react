@@ -8,10 +8,10 @@ import { toast } from "@/components/ui/toast";
 import { HelpTip } from "@/components/ui/help-tip";
 import { RadarFrame, RADAR_BTN } from "@/components/RadarFrame";
 import { Tabs } from "@/components/ui/animated-tabs";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { dbInsert } from "@/lib/db";
 import { fmtAgo } from "@/lib/instagram";
 import { brandKey, groupByBrand, tiktokUser, type TtBrand, type TtContent } from "@/lib/ttRadar";
+import { LoadingRows } from "@/components/ui/loading";
 
 /**
  * SOURCING → RADAR À MARQUES → TIKTOK : les vidéos marquées « partenariat rémunéré »
@@ -141,7 +141,7 @@ export function TikTokRadar({ platformTabs }: { platformTabs?: ReactNode } = {})
     toast(`@${u} ajouté au Scouting ✓`);
   };
 
-  if (rows === null) return <AnimatedBadge status="loading" size="sm">Chargement du radar TikTok…</AnimatedBadge>;
+  if (rows === null) return <LoadingRows label="Chargement du radar TikTok" />;
   if (missing) {
     return (
       <div className="rounded-[24px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">

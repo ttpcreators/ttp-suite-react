@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabase";
 import { nextKind, parseTouches, touchId } from "@/lib/touches";
 import { updateTouches } from "@/lib/touchesDb";
 import { useLiveKey } from "@/lib/useLive";
+import { LoadingRows } from "@/components/ui/loading";
 
 /*
  * Le fil d'un dossier (nouveauté 3 de Marc, 18 décembre 2026) : sur une collab ou une fiche
@@ -152,7 +153,7 @@ export function FilDossier({ marque, collabId, titre = "Le fil du dossier" }: { 
       )}
 
       {!fil ? (
-        <p className="mt-2 text-[13px] text-muted-foreground">Chargement…</p>
+        <LoadingRows bare rows={3} label="Chargement du fil" className="mt-2" />
       ) : fil.length === 0 ? (
         <p className="mt-2 text-[13px] text-muted-foreground">Aucun</p>
       ) : (

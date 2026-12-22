@@ -10,7 +10,6 @@ import { toast } from "@/components/ui/toast";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { ConfirmDialog } from "@/components/ui/action-menu";
 import { HelpTip } from "@/components/ui/help-tip";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { useLiveKey, usePageActive } from "@/lib/useLive";
 import { myDisplayName } from "@/lib/team";
 import { fmtCompact } from "@/lib/timeSeries";
@@ -18,6 +17,7 @@ import {
   KIND_HELP, KIND_LABEL, LIMITS, STATUS_LABEL, cleanHandle, collabCaption, countHashtags, countMentions, cropBox, fromLocalInput, nextSlot, planProblems,
   signatureCaption, targetRatio, toLocalInput, type PlanKind, type PlanMedia, type PlanStatus, type Planned,
 } from "@/lib/igPlanner";
+import { LoadingRows } from "@/components/ui/loading";
 
 /**
  * PLANNING → POSTS INSTAGRAM : programmer les posts, carrousels, reels et stories du
@@ -245,7 +245,7 @@ export function IgPlanner({ focusId, onFocused }: { focusId?: string | null; onF
     toast(r.status === "publie" ? "Retiré de la liste (le post reste sur Instagram)" : "Supprimé");
   };
 
-  if (rows === null) return <AnimatedBadge status="loading" size="sm">Chargement des posts…</AnimatedBadge>;
+  if (rows === null) return <LoadingRows label="Chargement des posts" />;
   if (missing) {
     return (
       <div className="rounded-2xl border border-dashed border-primary/30 bg-primary/[0.04] px-6 py-10 text-center text-sm text-muted-foreground">

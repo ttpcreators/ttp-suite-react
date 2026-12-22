@@ -17,13 +17,13 @@ import { titleCase } from "@/lib/utils";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { useLiveKey } from "@/lib/useLive";
 import { getCache, setCache } from "@/lib/viewCache";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { ConfirmDialog } from "@/components/ui/action-menu";
 import { toast } from "@/components/ui/toast";
 import { DateInput } from "@/components/ui/date-range-picker";
 import { fmtDayAny } from "@/lib/dates";
 import { HelpTip } from "@/components/ui/help-tip";
 import { cn } from "@/lib/utils";
+import { LoadingRows } from "@/components/ui/loading";
 
 /** Valeurs vides stables : un `{}` neuf à chaque rendu relancerait le calcul des reversements. */
 const SANS_TAUX: Record<string, number> = {};
@@ -209,11 +209,7 @@ export function Reversements() {
     );
   if (!invoices)
     return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <AnimatedBadge status="loading" size="sm">
-          Chargement…
-        </AnimatedBadge>
-      </div>
+      <LoadingRows label="Chargement" />
     );
 
   // En tête ce qui demande une action (reste dû, ou trop versé à vérifier) ; les créateurs

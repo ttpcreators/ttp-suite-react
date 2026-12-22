@@ -37,6 +37,7 @@ import { dbUpdate } from "@/lib/db";
 import { EMPTY, fmtDay, todayISO } from "@/lib/dates";
 import { keyboardProps } from "@/lib/inputKeyboard";
 import { CreatorPickerField } from "@/components/ui/creator-picker";
+import { LoadingBar, LoadingRows } from "@/components/ui/loading";
 
 /** Une petite statistique de campagne (label / valeur). */
 type Kpi = { l: string; v: string };
@@ -813,9 +814,7 @@ export function Debrief() {
       <PageHeaderRow>
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           {loading ? (
-            <AnimatedBadge status="loading" size="sm">
-              Chargement…
-            </AnimatedBadge>
+            <LoadingBar className="w-24" />
           ) : (
             <>
               <span className="font-semibold text-foreground">{list.length}</span>
@@ -1028,11 +1027,7 @@ export function Debrief() {
 
       {/* Contenu */}
       {loading ? (
-        <div className="rounded-[24px] bg-surface p-5">
-          <AnimatedBadge status="loading" size="sm">
-            Chargement…
-          </AnimatedBadge>
-        </div>
+        <LoadingRows label="Chargement" />
       ) : error ? (
         <div className="rounded-[24px] bg-surface p-5">
           <AnimatedBadge status="danger" size="sm">

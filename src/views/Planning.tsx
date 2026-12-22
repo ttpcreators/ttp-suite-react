@@ -7,7 +7,6 @@ import { linkNewToCollab } from "@/components/collab-links";
 import { GoogleConnect } from "@/components/ui/google-connect";
 import { dbInsert, dbUpdate, dbDelete } from "@/lib/db";
 import { toast } from "@/components/ui/toast";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { useCreators } from "@/lib/useCreators";
 import { useLiveKey } from "@/lib/useLive";
 import { getCache, setCache } from "@/lib/viewCache";
@@ -27,6 +26,7 @@ import { titleCase } from "@/lib/utils";
 import { fmtDay } from "@/lib/dates";
 import { useIsPhone } from "@/lib/iosUi";
 import { birthdayEcheances, contractEcheances, excluEcheances, type BirthCreator } from "@/lib/planningEcheances";
+import { LoadingRows } from "@/components/ui/loading";
 
 /**
  * PLANNING = 2 onglets : l'AGENDA (rendez-vous, échéances de briefs / to-do /
@@ -288,9 +288,7 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
     );
   if (!rows)
     return (
-      <AnimatedBadge status="loading" size="sm">
-        Chargement du planning…
-      </AnimatedBadge>
+      <LoadingRows label="Chargement du planning" />
     );
 
   // Les callbacks renvoient true en cas de succès : le calendrier ne ferme la modale qu'alors.

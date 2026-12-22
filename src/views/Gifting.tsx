@@ -30,6 +30,7 @@ import { getCollabLink, openCollab, setCollabLink } from "@/lib/collabLinksDb";
 import { StatsBento } from "@/components/ui/stats-bento";
 import { BrandTile, DetailRows, MasterList } from "@/components/brand-tile";
 import { firstNameOf, giftCounts } from "@/lib/gifting";
+import { LoadingBar, LoadingRows } from "@/components/ui/loading";
 
 type GView = "detail" | "cards" | "list";
 
@@ -254,7 +255,7 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
         <div className="flex w-full items-center justify-between gap-3 sm:w-auto">
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           {loading ? (
-            <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
+            <LoadingBar className="w-24" />
           ) : (
             <>
               <span className="font-semibold text-foreground">{shown.length}</span>
@@ -358,9 +359,7 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
           <AnimatedBadge status="danger" size="sm">Erreur de chargement</AnimatedBadge>
         </div>
       ) : loading ? (
-        <div className="rounded-[24px] bg-surface p-5">
-          <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
-        </div>
+        <LoadingRows label="Chargement" />
       ) : shown.length === 0 ? (
         <div className="rounded-[24px] bg-surface px-6 py-12 text-center">
           <div className="mx-auto mb-4 grid size-12 place-items-center rounded-2xl bg-signalsoft text-signaltext">

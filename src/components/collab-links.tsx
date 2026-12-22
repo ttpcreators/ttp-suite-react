@@ -14,6 +14,7 @@ import { collabIdReady, getCollabLink, loadCollabsLite, loadLinkData, openCollab
 import { requestIntent } from "@/lib/openIntent";
 import { lienDuFil, nomBoite, type CollabMail } from "@/lib/collabMails";
 import { loadCollabMails } from "@/lib/collabMailsDb";
+import { LoadingRows } from "@/components/ui/loading";
 
 /*
  * « La collab au centre » côté interface :
@@ -272,7 +273,7 @@ export function CollabLinkedPanel({ collab, onCreateInvoice, onPrepareRecap }: {
         </div>
       </div>
       {!groups ? (
-        <p className="text-[13px] text-muted-foreground">Chargement…</p>
+        <LoadingRows bare rows={3} label="Chargement des éléments liés" />
       ) : (
         <div className="flex flex-col gap-3">
           {SECTIONS.filter((s) => money || s.table !== "invoices").map(({ table, label }) => {

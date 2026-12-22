@@ -5,13 +5,13 @@ import { useAppState, updateAppStateKey, type AppState } from "@/lib/appState";
 import { toast } from "@/components/ui/toast";
 import { AddButton, InlineForm, TextField, SelectField, AutoGrowTextField } from "@/components/ui/form";
 import { ActionMenu } from "@/components/ui/action-menu";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { cn } from "@/lib/utils";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { Overlay } from "@/components/mobile/ios-sheet";
 
 import { DEFAULT_TEMPLATES, type Template } from "@/lib/mailModels";
+import { LoadingRows } from "@/components/ui/loading";
 
 /** Même modèle perso : par id si les deux en ont un, sinon par contenu (anciens sans id). */
 function sameTpl(a: Template, b: Template): boolean {
@@ -279,11 +279,7 @@ export function Templates() {
       )}
 
       {loading && (
-        <div className="rounded-[24px] bg-surface px-4 py-3">
-          <AnimatedBadge status="loading" size="sm">
-            Chargement…
-          </AnimatedBadge>
-        </div>
+        <LoadingRows label="Chargement" />
       )}
 
       {!loading && filtered.length === 0 && (

@@ -74,6 +74,7 @@ import { NewMailDialog, type MailPrefill } from "@/components/mail-tools";
 import { htmlToPdfAttachment } from "@/lib/htmlPdf";
 import { brandNames, docMailKey, docMailText, firstEmail } from "@/lib/docMail";
 import { brandContactEmail, markQuoteSent as markQuoteSentInBlob } from "@/lib/docMailDb";
+import { LoadingRows } from "@/components/ui/loading";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -888,9 +889,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
   }
   if (!rows) {
     return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
-      </div>
+      <LoadingRows label="Chargement" />
     );
   }
 

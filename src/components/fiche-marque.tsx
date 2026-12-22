@@ -28,6 +28,7 @@ import { useRestrictedViews } from "@/lib/restrictedViews";
 import { useSearch } from "@/lib/search";
 import { titleCase } from "@/lib/utils";
 import { QuiEstCe } from "@/components/qui-est-ce";
+import { LoadingRows } from "@/components/ui/loading";
 
 /*
  * La fiche marque (docs/PARCOURS.md, lot 5) : toute l'histoire d'une marque sur une page, ouverte
@@ -161,7 +162,7 @@ export function FicheMarque({ brand, data, contacts, prospects, onRetour, onCont
       </div>
       <QuiEstCe marque={brand} />
       {!fiche ? (
-        <p className="text-[14px] text-muted-foreground">Chargement…</p>
+        <LoadingRows bare rows={3} label="Chargement de la fiche" />
       ) : (
         <>
           <PhraseAccueil>{fiche.phrase.map((m, i) => (m.fort ? <b key={i}>{m.texte}</b> : <span key={i}>{m.texte}</span>))}</PhraseAccueil>

@@ -4,7 +4,6 @@ import { supabase } from "@/lib/supabase";
 import { useSearch, matchQuery } from "@/lib/search";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { NewDot } from "@/components/ui/new-dot";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { cn, titleCase } from "@/lib/utils";
 import { CalendarClock, Pencil, X, Columns3, List as ListIcon, Trash2, FileDown, Paperclip, FileText, UserRound, ChevronRight } from "@/components/icons";
 import { FilterPanel, type FilterGroup } from "@/components/ui/filter-panel";
@@ -37,6 +36,7 @@ import { briefDealKind } from "@/lib/dealKind";
 import { DealBadge } from "@/components/ui/deal-badge";
 import { useIntent } from "@/lib/openIntent";
 import { colKey, filled, sortByAction } from "@/lib/briefStatus";
+import { LoadingBar, LoadingRows } from "@/components/ui/loading";
 
 type Row = {
   id: string;
@@ -636,9 +636,7 @@ export function Briefs() {
   let content: ReactElement;
   if (rows === null) {
     content = (
-      <div className="rounded-xl bg-card px-4 py-3">
-        <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
-      </div>
+      <LoadingRows label="Chargement" />
     );
   } else if (error && rows.length === 0) {
     content = <div className="rounded-xl bg-card px-4 py-3 text-sm text-muted-foreground">Erreur de chargement.</div>;
@@ -704,7 +702,7 @@ export function Briefs() {
       {/* Input caché pour joindre un PDF à un brief (cible = attachTargetRef) */}
       <input ref={pdfInputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => onPdfPicked(e.target.files)} />
       <PageHeaderRow>
-        <div className="text-sm text-muted-foreground">{rows === null ? "Chargement…" : `${rows.length} brief${rows.length > 1 ? "s" : ""}`}</div>
+        <div className="text-sm text-muted-foreground">{rows === null ? <LoadingBar className="inline-block h-3 w-24 align-middle" /> : `${rows.length} brief${rows.length > 1 ? "s" : ""}`}</div>
         <AddButton label="Brief" onClick={() => setFormOpen(true)} />
       </PageHeaderRow>
 

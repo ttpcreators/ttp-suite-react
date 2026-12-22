@@ -81,6 +81,7 @@ import { DealBadge } from "@/components/ui/deal-badge";
 import { putInvoicePrefill } from "@/lib/invoicePrefill";
 import { useIsPhone, useIsWide } from "@/lib/iosUi";
 import { haptic } from "@/lib/haptics";
+import { LoadingBar, LoadingBoard, LoadingPhrase, LoadingRows, LoadingToolbar } from "@/components/ui/loading";
 
 /** Chargée au premier mail : la page reste légère. */
 const NewMailDialog = lazy(() => import("@/components/mail-tools").then((m) => ({ default: m.NewMailDialog })));
@@ -1480,9 +1481,7 @@ export function Collabs() {
   let content: ReactElement;
   if (rows === null) {
     content = (
-      <div className="rounded-[24px] bg-card px-4 py-3">
-        <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
-      </div>
+      layout === "board" ? <LoadingBoard label="Chargement des collabs" /> : <LoadingRows label="Chargement des collabs" />
     );
   } else if (missing) {
     content = (
@@ -1541,7 +1540,7 @@ export function Collabs() {
         <PageHeaderRow>
           <div className="flex min-w-0 items-center gap-3">
             <span className="text-[13px] text-muted-foreground">
-              {rows === null ? "Chargement…" : `${actives} collab${actives > 1 ? "s" : ""} active${actives > 1 ? "s" : ""} · ${mois}`}
+              {rows === null ? <LoadingBar className="inline-block h-3 w-36 align-middle" /> : `${actives} collab${actives > 1 ? "s" : ""} active${actives > 1 ? "s" : ""} · ${mois}`}
             </span>
             {navSlot ? (
               <AddButton label="Collab" onClick={() => setFormOpen(true)} />
@@ -1578,6 +1577,9 @@ export function Collabs() {
       ) : (
       <>
 
+      {/* Pendant le chargement : la phrase et la rangée de filtres à leur place (rien ne saute). */}
+      {(rows === null || (!faits && filtered.length > 0)) && <LoadingPhrase className={cn("mb-5 mt-1", ficheSeule)} />}
+      {rows === null && <LoadingToolbar className={cn("mb-4", ficheSeule)} />}
       {/* La phrase du haut, sur les collabs affichées : combien attendent l'agence. */}
       {faits && filtered.length > 0 && (() => {
         const groupes = rangerCollabs(filtered, actionDe, () => null);

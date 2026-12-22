@@ -2,7 +2,6 @@ import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/fetchAllRows";
 import { cn } from "@/lib/utils";
 import { useSearch, matchQuery } from "@/lib/search";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
@@ -61,6 +60,7 @@ import {
   CHAMPS_RELAIS, CHAMPS_VIDES, PORTEURS, champsManquants, issueDe, lignesRelais, noteRelais, porteurDe, porteurDeNom, porteurLabel,
   relaisDe, resultatDeStage, type ChampsRelais, type Porteur, type Relais,
 } from "../../supabase/functions/_shared/dealsEquipe.ts";
+import { LoadingRows } from "@/components/ui/loading";
 
 type Row = {
   id: string;
@@ -544,11 +544,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
         {convertForm}
         {relaisForm}
         {perteForm}
-        <div className="flex items-center gap-2">
-          <AnimatedBadge status="loading" size="sm">
-            Chargement…
-          </AnimatedBadge>
-        </div>
+        <LoadingRows label="Chargement" />
       </div>
     );
   }

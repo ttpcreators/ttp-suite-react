@@ -16,7 +16,6 @@ import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
 import { toastTrashed } from "@/lib/trashUndo";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { AddButton, InlineForm, TextField, AutoGrowTextField } from "@/components/ui/form";
 import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
 import { useCreators, invalidateCreators } from "@/lib/useCreators";
@@ -49,6 +48,7 @@ import { fmtDay, todayISO } from "@/lib/dates";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { useNavSub, useSetNavSub } from "@/lib/navSub";
 import { CREATOR_NICHES, SPORTS, guessNiche } from "@/lib/niche";
+import { LoadingRows } from "@/components/ui/loading";
 
 /**
  * VIVIER créateurs (hors roster) : répertoire de créateurs à SOLLICITER pour des
@@ -602,7 +602,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
 
   if (missing && rows === null) return <>{header(false)}<div className="rounded-[24px] border border-dashed border-border bg-surface px-6 py-10 text-center text-sm text-muted-foreground">Le scouting des {K.many} n'est pas encore activé : une mise à jour est en attente.</div></>;
   if (error && rows === null) return <>{header(false)}<div className="rounded-[24px] bg-surface px-4 py-6 text-sm text-muted-foreground">Impossible de charger le Scouting.</div></>;
-  if (rows === null) return <>{header(false)}<AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge></>;
+  if (rows === null) return <>{header(false)}<LoadingRows label="Chargement" /></>;
 
   const filtered = sortScouting(
     rows.filter((r) => {

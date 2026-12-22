@@ -26,6 +26,7 @@ import { BioCheckAlert, controlerBiosKit, KitCheckAlert, useMesures } from "@/co
 import { MediakitRoster } from "@/components/mediakit-roster";
 import { appliquerCorrections, controlerKit } from "../../supabase/functions/_shared/mediakitControle.ts";
 import { corrigerBio, type BioPerimee } from "../../supabase/functions/_shared/mediakitBio.ts";
+import { LoadingRows } from "@/components/ui/loading";
 
 /**
  * Éditeur du MEDIA KIT EN LIGNE (par créatrice). Tout est écrit dans la colonne
@@ -586,7 +587,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
           </p>
         </div>
       ) : loading ? (
-        <div className={`${CARD} text-sm text-muted-foreground`}>Chargement…</div>
+        <LoadingRows label="Chargement" />
       ) : loadError ? (
         <div className={`${CARD} text-sm`}>
           <div className="font-medium text-foreground">Impossible de charger ce media kit.</div>

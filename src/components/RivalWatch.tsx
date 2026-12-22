@@ -6,12 +6,12 @@ import { cn, initials } from "@/lib/utils";
 import { keyboardProps } from "@/lib/inputKeyboard";
 import { toast } from "@/components/ui/toast";
 import { HelpTip } from "@/components/ui/help-tip";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { ConfirmDialog } from "@/components/ui/action-menu";
 import { dbInsert } from "@/lib/db";
 import { fmtCompact } from "@/lib/timeSeries";
 import { fmtAgo, fmtEr, fmtPerWeek, igWhyText, noteQuota } from "@/lib/instagram";
 import { agencyCandidates, growth, sparkPoints, type Rival, type RivalBrand, type RivalCreator } from "@/lib/igRivals";
+import { LoadingRows } from "@/components/ui/loading";
 
 /**
  * SOURCING → AGENCES CONCURRENTES : les agences que TTP surveille (table ig_rivals,
@@ -176,7 +176,7 @@ export function RivalWatch() {
     toast(ok ? `Ajoutée au Pipeline ✓ (travaille avec @${agency})` : "Erreur, réessaie");
   };
 
-  if (rows === null) return <AnimatedBadge status="loading" size="sm">Chargement des agences…</AnimatedBadge>;
+  if (rows === null) return <LoadingRows label="Chargement des agences" />;
   if (missing) {
     return (
       <div className="rounded-[24px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">

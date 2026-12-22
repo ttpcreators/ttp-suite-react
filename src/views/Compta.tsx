@@ -14,7 +14,6 @@ import { loadComptaCollabs, loadComptaInvoices, setDeclared, setTvaReglee } from
 import { ACTIVITIES, RATE_SOURCES, RATES_CHECKED, type Activity } from "@/lib/comptaRates";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { HelpTip } from "@/components/ui/help-tip";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { toast } from "@/components/ui/toast";
@@ -27,6 +26,7 @@ import type { Emetteur, Versements } from "@/lib/comptaAnnee";
 import { useStickyState } from "@/lib/useStickyState";
 import { ComptaAnnee } from "@/components/compta-annee";
 import { Tabs } from "@/components/ui/animated-tabs";
+import { LoadingFigures, LoadingRows } from "@/components/ui/loading";
 
 /**
  * Compta de l'agence (micro-entreprise), fondateurs seulement : ce qu'il devrait y avoir sur
@@ -149,7 +149,7 @@ export function Compta() {
     return error ? (
       <div className="rounded-[24px] bg-surface p-6 text-sm text-muted-foreground">Impossible de charger les factures.</div>
     ) : (
-      <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
+      <div className="flex flex-col gap-4"><LoadingFigures count={3} /><LoadingRows label="Chargement" /></div>
     );
   }
   const { lines, details, today, box, takes, alerts, modes, recent, treso, lents } = computed;
