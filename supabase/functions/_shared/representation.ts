@@ -8,6 +8,8 @@
  * les deux variantes et tous les cas intermédiaires.
  */
 
+import { agenceDe, agencePartie, agencePied, agenceSignataire, ajoutsDe, lireReglages, texteModele, titreModele, txtKey, variablesAgence, type ContractSettings } from "./contractSettings.ts";
+
 export type FieldType = "text" | "textarea" | "number" | "date" | "select" | "bool";
 export type RcField = {
   key: string;
@@ -201,8 +203,8 @@ function preavisLibre(c: Record<string, string>): number {
 /** Valeur d'un placeholder (config / champ créateur / figé / calculé). */
 function ph(key: string, c: Record<string, string>): string {
   switch (key) {
-    case "agencyBlock": return RC_META.agencyBlock;
-    case "emailAgence": return RC_META.emailAgence;
+    case "agencyBlock": return c.__agencyBlock || RC_META.agencyBlock;
+    case "emailAgence": return c.__emailAgence || RC_META.emailAgence;
     case "talentNom": return c.talentNom || "……………";
     case "talentDateNaissance": return frLong(c.talentDateNaissance);
     case "dateSignature": return frLong(c.dateSignature);
@@ -312,7 +314,11 @@ function includeOk(token: string | undefined, c: Record<string, string>): boolea
 export type BuiltContract = {
   title: string;
   subtitle: string;
-  articles: { number: string; title: string; body: string }[];
+  /** En-tête et pied du document : la fiche de l'agence (Contrats › Modèles), ou l'ancien en-tête. */
+  entete: { nom: string; accroche: string };
+  pied: string;
+  /** `id` : celui de RC_ARTICLES (« +xxx » pour un article ajouté dans Contrats › Modèles). */
+  articles: { id?: string; number: string; title: string; body: string }[];
   signatures: string;
   preambule: string;
 };
@@ -324,41 +330,77 @@ export type BuiltContract = {
  */
 export const estContratTest = (config: Record<string, string> | null | undefined) => !!config && is(config, "contratTest");
 
-/** Assemble le contrat de représentation pour une configuration donnée. */
-export function buildRepresentation(config: Record<string, string>): BuiltContract {
+/** Clé du réglage qui garde la copie des modèles prise quand le contrat a été fait. */
+export const RC_REGLAGES_KEY = "__reglages";
+
+/** Signatures quand l'agence vient de la fiche (micro-entreprise). */
+const SIGNATURES_FICHE =
+  "Fait à {lieuSignature}, le {dateSignature}, en deux (2) exemplaires originaux.\n\nPour l'Agence\n{__signataire}\n\n_______________________\n\nPour le Talent\n{talentNom}\n\n_______________________\n(signature précédée de la mention manuscrite « Lu et approuvé »)";
+
+/**
+ * Les réglages communs qui s'appliquent : ceux passés (contrat en cours), sinon la copie gardée
+ * dans le contrat, sinon aucun (ancien contrat : il se réimprime comme il a été signé).
+ */
+function reglagesDe(config: Record<string, string>, reglages?: ContractSettings | null): ContractSettings | null {
+  if (reglages) return reglages;
+  return config[RC_REGLAGES_KEY] ? lireReglages(config[RC_REGLAGES_KEY]) : null;
+}
+
+/** Assemble le contrat de représentation pour une configuration donnée (et les modèles de l'agence). */
+export function buildRepresentation(config: Record<string, string>, reglages?: ContractSettings | null): BuiltContract {
   const variante = config.variante === "nonexclusif" ? "nonexclusif" : "exclusif";
   const v = RC_VARIANTS.find((x) => x.key === variante) ?? RC_VARIANTS[0];
+  const R = reglagesDe(config, reglages);
+  const ag = R ? agenceDe(R) : null;
+  const c: Record<string, string> = ag
+    ? { ...variablesAgence(ag), ...config, __agencyBlock: `L'AGENCE — ${agencePartie(ag)}\nCi-après « l'Agence ».`, __emailAgence: ag.emailPartenariats, __signataire: agenceSignataire(ag) }
+    : config;
+  // Texte d'un article : ajusté pour ce contrat (clé txt:<id>) > modèle de l'agence > texte d'origine.
+  const texte = (id: string, origine: string) => (config[txtKey(id)] ?? "").trim() || texteModele(R, "repr", id) || origine;
+  const titre = (id: string, origine: string) => (config[txtKey(`${id}#titre`)] ?? "").trim() || titreModele(R, "repr", id) || origine;
 
-  const articles = RC_ARTICLES.filter((a) => (a.variant === "both" || a.variant === variante) && includeOk(a.includeIf, config)).map((a) => {
+  const choisis = RC_ARTICLES.filter((a) => (a.variant === "both" || a.variant === variante) && includeOk(a.includeIf, c));
+  const dernier = Math.max(0, ...choisis.filter((a) => a.id !== "conditions_particulieres").map((a) => Number(/^Article (\d+)/.exec(a.number)?.[1] ?? 0)));
+  // Articles ajoutés à tous les contrats (Contrats › Modèles) : numérotés après le dernier, avant les conditions particulières.
+  const ajouts = ajoutsDe(R, "repr").map((a, i) => ({ id: `+${a.id}`, number: `Article ${dernier + 1 + i}`, title: a.titre, body: resolve(a.texte, c) }));
+  const articles: BuiltContract["articles"] = [];
+  for (const a of choisis) {
     let number = a.number;
     if (a.id === "art_visibilite") number = variante === "exclusif" ? "Article 7 bis" : "Article 3 ter";
     // Texte libre : jamais passé par les {réglages} (une accolade saisie reste telle quelle).
-    if (a.id === "conditions_particulieres") return { number, title: a.title, body: `${nbspFr(conditionsText(config))}\n\n${CONDITIONS_MENTION}` };
-    return { number, title: a.title, body: resolve(a.body, config) };
-  });
+    if (a.id === "conditions_particulieres") {
+      articles.push(...ajouts);
+      articles.push({ id: a.id, number: ajouts.length ? `Article ${dernier + 1 + ajouts.length}` : number, title: a.title, body: `${nbspFr(conditionsText(config))}\n\n${CONDITIONS_MENTION}` });
+      continue;
+    }
+    articles.push({ id: a.id, number, title: titre(a.id, a.title), body: resolve(texte(a.id, a.body), c) });
+  }
+  if (!choisis.some((a) => a.id === "conditions_particulieres")) articles.push(...ajouts);
 
   const titleBits = [v.title];
   if (estContratTest(config)) titleBits.push("CONTRAT TEST");
   return {
     title: titleBits.join(" — "),
     subtitle: (config.titrePersonnalise || "").trim(),
+    entete: ag ? { nom: ag.nomCommercial, accroche: ag.accroche } : { nom: RC_META.brandTitle, accroche: RC_META.brandSubtitle },
+    pied: ag ? agencePied(ag) : RC_META.footer,
     articles,
-    preambule: resolve(RC_META.preambule, config),
-    signatures: resolve(RC_META.signatures, config),
+    preambule: resolve(texte("preambule", RC_META.preambule), c),
+    signatures: resolve(ag ? SIGNATURES_FICHE : RC_META.signatures, c),
   };
 }
 
 /** Texte brut (copie / .txt). */
-export function representationText(config: Record<string, string>): string {
-  const c = buildRepresentation(config);
-  const lines = [RC_META.brandTitle, RC_META.brandSubtitle, "", c.title];
+export function representationText(config: Record<string, string>, reglages?: ContractSettings | null): string {
+  const c = buildRepresentation(config, reglages);
+  const lines = [c.entete.nom, c.entete.accroche, "", c.title];
   if (c.subtitle) lines.push(c.subtitle);
   lines.push("", "PRÉAMBULE", c.preambule, "");
   for (const a of c.articles) {
     lines.push([a.number, a.title].filter(Boolean).join(" — "));
     lines.push(a.body, "");
   }
-  lines.push("SIGNATURES", c.signatures, "", RC_META.footer);
+  lines.push("SIGNATURES", c.signatures, "", c.pied);
   return lines.join("\n");
 }
 

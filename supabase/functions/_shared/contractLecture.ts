@@ -6,6 +6,7 @@
  */
 import { lireBrouillons, type ContractDraft } from "./contractDraft.ts";
 import { rcDefaultConfig, representationText } from "./representation.ts";
+import type { ContractSettings } from "./contractSettings.ts";
 
 export type ContratEnregistre = { id: string; creator: string | null; title: string; variante: string; config: Record<string, string>; createdAt: string; status?: string };
 
@@ -55,11 +56,12 @@ export function ligneContrat(c: ContratTrouve): string {
 }
 
 /** Texte complet d'un contrat (représentation), ou le résumé d'un brouillon Marque / UGC. */
-export function texteContrat(c: ContratTrouve): string {
+/** `reglages` : les modèles de l'agence (Contrats › Modèles), appliqués aux brouillons (un contrat enregistré garde les siens). */
+export function texteContrat(c: ContratTrouve, reglages?: ContractSettings | null): string {
   // Le texte tel que réglé, signé ou non (mention « CONTRAT TEST » comprise) : celui du fichier rangé.
   if (c.kind === "enregistre") return representationText(configComplete(c.contrat.config));
   const d = c.brouillon;
-  if (d.ctType === "repr") return representationText(configComplete(d.config ?? {}));
+  if (d.ctType === "repr") return representationText(configComplete(d.config ?? {}), reglages);
   const f = d.form;
   if (!f) return "Brouillon sans formulaire.";
   return [

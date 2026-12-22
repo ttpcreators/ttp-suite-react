@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Copy, Check, FileText, FileDown, Eye, X, Maximize2, PenLine, RotateCcw, Trash2 } from "@/components/icons";
+import { Copy, Check, FileText, FileDown, Eye, X, Maximize2, PenLine, Trash2 } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { fmtDay } from "@/lib/dates";
 import { printHtml } from "@/lib/printPdf";
@@ -9,13 +9,13 @@ import { ConfirmDialog } from "@/components/ui/action-menu";
 import { toast } from "@/components/ui/toast";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { historyOverflow, type ContractStatus } from "@/lib/contractRegistry";
-import { CasesBar, ContractDocument, FoldSection, HistoryPanel, PanelSection, SettingsPanel, SwitchRow, docBtn, docIconBtn, docPrimaryBtn } from "@/components/contracts/contract-ui";
+import { useContractSettings } from "@/lib/contractModeles";
+import { ArticleAdjuster, CasesBar, ContractDocument, FoldSection, HistoryPanel, PanelSection, SettingsPanel, SwitchRow, docBtn, docIconBtn, docPrimaryBtn } from "@/components/contracts/contract-ui";
 import {
   AP_GROUPS,
   AP_TITLE,
   apArticles,
   apDefaultConfig,
-  apModelArticles,
   apRef,
   apTxtKey,
   apVisibleFields,
@@ -51,7 +51,6 @@ export type ApporteurHist = {
 };
 type SavedCase = { id: string; name: string; config: ApCfg };
 type Configs = Record<string, SavedCase[]>;
-type Issuer = { name?: string; address?: string; siret?: string; email?: string };
 
 /** Les modèles sont communs à tous les apporteurs (ils ne sont pas liés à un créateur). */
 const CASES_KEY = "modeles";
@@ -87,8 +86,6 @@ export function ApporteurContract({ initial = null }: { initial?: ApCfg | null }
   const [preview, setPreview] = useState<{ html: string; hist: boolean } | null>(null);
   const [pendingDel, setPendingDel] = useState<null | { title?: string; message: string; run: () => void }>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({ "L'apporteur": true, Commission: true });
-  // Article dont le texte est ouvert pour être ajusté.
-  const [editing, setEditing] = useState<string | null>(null);
 
   const { data: cfgData } = useAppState<Configs>((s: AppState) => (s["apporteurConfigs"] as Configs) ?? {});
   const [localCfg, setLocalCfg] = useState<Configs | null>(null);
@@ -103,20 +100,23 @@ export function ApporteurContract({ initial = null }: { initial?: ApCfg | null }
     setLocalHist(null);
   }, [histData]);
 
-  // L'agence : reprise des « Informations émetteur » de Facturation (une fois, sans écraser une saisie).
-  const { data: issuer } = useAppState<Issuer | null>((s: AppState) => (s["invoiceIssuer"] as Issuer) ?? null);
-  const issuerDone = useRef(!!initial);
+  // L'agence : reprise de la fiche de Contrats › Modèles (complétée par Facturation), une fois,
+  // sans écraser une saisie. Les textes communs à tous les contrats d'apport viennent de là aussi.
+  const { effectifs, agence, loading: modelesLoading } = useContractSettings();
+  const agenceDone = useRef(!!initial);
   useEffect(() => {
-    if (issuerDone.current || !issuer) return;
-    issuerDone.current = true;
+    if (agenceDone.current || modelesLoading) return;
+    agenceDone.current = true;
     setConfig((c) => ({
       ...c,
-      agenceNom: c.agenceNom || issuer.name || "",
-      agenceSiret: c.agenceSiret || issuer.siret || "",
-      agenceAdresse: c.agenceAdresse || issuer.address || "",
-      agenceEmail: c.agenceEmail || issuer.email || "",
+      agenceNom: c.agenceNom && c.agenceNom !== "TTP Creators" ? c.agenceNom : agence.nomCommercial,
+      agenceEntrepreneur: c.agenceEntrepreneur || agence.entrepreneur,
+      agenceSiret: c.agenceSiret || agence.siret,
+      agenceAdresse: c.agenceAdresse || agence.adresse,
+      agenceEmail: c.agenceEmail || agence.email,
+      lieuSignature: c.lieuSignature && c.lieuSignature !== "Lyon" ? c.lieuSignature : agence.villeSignature,
     }));
-  }, [issuer]);
+  }, [modelesLoading, agence]);
 
   // Premier modèle enregistré : chargé à l'ouverture d'un contrat neuf.
   const caseDone = useRef(!!initial);
@@ -129,12 +129,13 @@ export function ApporteurContract({ initial = null }: { initial?: ApCfg | null }
   }, [cfgData]);
 
   const set = (k: string, val: string) => setConfig((c) => ({ ...c, [k]: val }));
-  const html = useMemo(() => apporteurHTML(config), [config]);
+  const html = useMemo(() => apporteurHTML(config, effectifs), [config, effectifs]);
   const ref = apRef(config);
   const nom = (config.apporteurNom ?? "").trim();
-  const articles = apArticles(config);
-  const model = apModelArticles(config);
-  const adjustedCount = articles.filter((a) => a.adjusted).length;
+  // « Ajuster les textes » : chaque article tel qu'il s'imprime, et sans ajustement pour ce contrat.
+  const articles = apArticles(config, effectifs);
+  const base = apArticles(Object.fromEntries(Object.entries(config).filter(([k]) => !k.startsWith("txt:"))), effectifs);
+  const adjustable = articles.map((a) => ({ ...a, base: base.find((b) => b.id === a.id)?.body ?? a.body }));
 
   // ── Modèles enregistrés ──
   const mutateConfigs = async (fn: (fresh: Configs) => Configs) => {
@@ -225,7 +226,7 @@ export function ApporteurContract({ initial = null }: { initial?: ApCfg | null }
   };
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(apporteurText(config));
+      await navigator.clipboard.writeText(apporteurText(config, effectifs));
       setCopied(true);
       toast("Contrat copié");
       window.setTimeout(() => setCopied(false), 1600);
@@ -332,46 +333,7 @@ export function ApporteurContract({ initial = null }: { initial?: ApCfg | null }
           ))}
 
           {/* Chaque article, réécrit à la main si besoin. */}
-          <FoldSection
-            title="Ajuster les textes"
-            summary={adjustedCount ? `${adjustedCount} article${adjustedCount > 1 ? "s" : ""} ajusté${adjustedCount > 1 ? "s" : ""}` : "Texte du modèle"}
-            open={!!open.textes}
-            onToggle={() => setOpen((o) => ({ ...o, textes: !o.textes }))}
-          >
-            <p className="-mt-1 mb-3 text-[12px] leading-relaxed text-muted-foreground">
-              Touche un article pour changer ses mots. Un texte ajusté ne suit plus les champs au-dessus : « Remettre le modèle » le fait repartir du texte d'origine.
-            </p>
-            <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
-              {articles.map((a, i) => {
-                const isOpen = editing === a.id;
-                return (
-                  <div key={a.id}>
-                    <button type="button" onClick={() => setEditing(isOpen ? null : a.id)} aria-expanded={isOpen} className="flex min-h-[48px] w-full items-center gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-rowhover/50">
-                      <span className="w-5 shrink-0 text-[12px] tabular-nums text-faint">{i + 1}</span>
-                      <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">{a.title}</span>
-                      {a.adjusted && <span className="shrink-0 rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">Ajusté</span>}
-                      <PenLine className="h-4 w-4 shrink-0 text-faint" />
-                    </button>
-                    {isOpen && (
-                      <div className="px-3.5 pb-3.5">
-                        <AutoGrowTextField label={`Texte de l'article ${i + 1}`} value={a.body} onChange={(x) => set(apTxtKey(a.id), x === model[i]?.body ? "" : x)} minRows={6} />
-                        <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
-                          {a.adjusted && (
-                            <button type="button" onClick={() => set(apTxtKey(a.id), "")} className={docBtn}>
-                              <RotateCcw className="h-3.5 w-3.5" /> Remettre le modèle
-                            </button>
-                          )}
-                          <button type="button" onClick={() => setEditing(null)} className={docBtn}>
-                            <Check className="h-3.5 w-3.5" /> OK
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </FoldSection>
+          <ArticleAdjuster articles={adjustable} open={!!open.textes} onToggle={() => setOpen((o) => ({ ...o, textes: !o.textes }))} onChange={(id, x) => set(apTxtKey(id), x)} />
 
           {/* Téléphone : les actions au bout du formulaire, sans remonter. */}
           <div className="flex items-center gap-2 px-4 py-3.5 lg:hidden">

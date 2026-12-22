@@ -485,7 +485,333 @@ function pdfTicks(items) {
 function sigImgHtml() {
 	return "";
 }
+// supabase/functions/_shared/contractSettings.ts
+const CT_KINDS = [
+	"marque",
+	"ugc",
+	"repr",
+	"apporteur"
+];
+const AGENCE_CHAMPS = [
+	{
+		key: "nomCommercial",
+		label: "Nom commercial",
+		placeholder: "TTP Creators"
+	},
+	{
+		key: "entrepreneur",
+		label: "Nom de l'entrepreneur",
+		placeholder: "Prénom Nom",
+		help: "La micro-entreprise est une entreprise individuelle : c'est l'entrepreneur qui signe."
+	},
+	{
+		key: "siret",
+		label: "SIRET",
+		keyboard: "numeric"
+	},
+	{
+		key: "adresse",
+		label: "Adresse",
+		placeholder: "Numéro, rue, code postal, ville"
+	},
+	{
+		key: "email",
+		label: "E-mail de contact",
+		keyboard: "email"
+	},
+	{
+		key: "emailPartenariats",
+		label: "E-mail des partenariats",
+		keyboard: "email",
+		help: "L'adresse que les talents affichent sur leurs profils (contrat de représentation)."
+	},
+	{
+		key: "telephone",
+		label: "Téléphone",
+		keyboard: "tel"
+	},
+	{
+		key: "site",
+		label: "Site",
+		placeholder: "ttpcreators.pro"
+	},
+	{
+		key: "accroche",
+		label: "Sous le nom, en tête des contrats",
+		placeholder: "Talent management · Lyon et Genève"
+	},
+	{
+		key: "villeSignature",
+		label: "Ville de signature (« Fait à »)",
+		placeholder: "Lyon"
+	},
+	{
+		key: "villeTribunal",
+		label: "Ville des tribunaux en cas de litige",
+		placeholder: "Lyon"
+	}
+];
+const AGENCE_DEFAUT = {
+	nomCommercial: "TTP Creators",
+	entrepreneur: "",
+	siret: "",
+	adresse: "",
+	email: "",
+	emailPartenariats: "partnerships@ttpcreators.pro",
+	telephone: "",
+	site: "ttpcreators.pro",
+	accroche: "Talent management · Lyon et Genève",
+	villeSignature: "Lyon",
+	villeTribunal: "Lyon"
+};
+const A_COMPLETER = "[à compléter]";
+const ou = (s, repli = A_COMPLETER) => s.trim() ? s.trim() : repli;
+const TEXTE_MAX = 6e3;
+const str = (v, max) => typeof v === "string" ? v.replace(/\r\n?/g, "\n").trim().slice(0, max) : "";
+/** Réglages lus du blob (ou d'une copie gardée dans un contrat), nettoyés : jamais d'erreur. */
+function lireReglages(raw) {
+	let o = raw;
+	if (typeof raw === "string") try {
+		o = JSON.parse(raw);
+	} catch {
+		o = null;
+	}
+	const r = o && typeof o === "object" ? o : {};
+	const agence = {};
+	const ra = r.agence && typeof r.agence === "object" ? r.agence : {};
+	for (const f of AGENCE_CHAMPS) {
+		const v = str(ra[f.key], 300);
+		if (v) agence[f.key] = v;
+	}
+	const textes = {};
+	const ajouts = {};
+	const rt = r.textes && typeof r.textes === "object" ? r.textes : {};
+	const rj = r.ajouts && typeof r.ajouts === "object" ? r.ajouts : {};
+	for (const k of CT_KINDS) {
+		const t = rt[k] && typeof rt[k] === "object" ? rt[k] : {};
+		const clean = {};
+		for (const [id, v] of Object.entries(t)) {
+			const val = str(v, id.endsWith("#titre") ? 120 : TEXTE_MAX);
+			if (val && /^[\w-]{1,64}(#titre)?$/.test(id)) clean[id] = val;
+		}
+		if (Object.keys(clean).length) textes[k] = clean;
+		const a = (Array.isArray(rj[k]) ? rj[k] : []).map((x) => x && typeof x === "object" ? x : {}).map((x) => ({
+			id: str(x.id, 24),
+			titre: str(x.titre, 120),
+			texte: str(x.texte, TEXTE_MAX)
+		})).filter((x) => x.id && x.titre && x.texte).slice(0, 12);
+		if (a.length) ajouts[k] = a;
+	}
+	return {
+		agence,
+		textes,
+		ajouts,
+		historique: (Array.isArray(r.historique) ? r.historique : []).map((x) => x && typeof x === "object" ? x : {}).map((x) => ({
+			id: str(x.id, 24),
+			ts: Number(x.ts) || 0,
+			par: str(x.par, 40) || "?",
+			quoi: str(x.quoi, 100),
+			avant: str(x.avant, TEXTE_MAX),
+			apres: str(x.apres, TEXTE_MAX)
+		})).filter((x) => x.id && x.quoi).slice(0, 80)
+	};
+}
+/** La fiche complète : valeurs par défaut < repli (ex. Facturation › Informations émetteur) < réglages. */
+function agenceDe(s, repli = {}) {
+	const out = { ...AGENCE_DEFAUT };
+	for (const f of AGENCE_CHAMPS) {
+		const r = String(repli[f.key] ?? "").trim();
+		const v = String(s?.agence?.[f.key] ?? "").trim();
+		if (v) out[f.key] = v;
+		else if (r) out[f.key] = r;
+	}
+	return out;
+}
+/** « Prénom Nom, entrepreneur individuel (EI) exerçant sous le nom commercial TTP Creators… » */
+function agencePartie(a) {
+	return `${ou(a.entrepreneur)}, entrepreneur individuel (EI) exerçant sous le nom commercial ${ou(a.nomCommercial, "TTP Creators")}, en micro-entreprise, immatriculé sous le numéro SIRET ${ou(a.siret)}, domicilié ${ou(a.adresse)}${a.email ? ` (${a.email})` : ""}. TVA non applicable, art. 293 B du CGI.`;
+}
+/** Sous « Pour l'Agence » : « Prénom Nom EI » puis le nom commercial. */
+function agenceSignataire(a) {
+	return [a.entrepreneur.trim() ? `${a.entrepreneur.trim()} EI` : "", ou(a.nomCommercial, "TTP Creators")].filter(Boolean).join("\n");
+}
+/** Pied de page : nom · adresse · e-mail · site. */
+function agencePied(a) {
+	return [
+		a.nomCommercial,
+		a.adresse,
+		a.email,
+		a.site
+	].map((x) => x.trim()).filter(Boolean).join(" · ");
+}
+/** Variables qu'un texte d'article peut contenir, par type de contrat (le reste est remplacé par le moteur). */
+const VARIABLES = {
+	marque: [
+		{
+			cle: "marque",
+			sens: "nom de la marque"
+		},
+		{
+			cle: "createur",
+			sens: "nom du créateur"
+		},
+		{
+			cle: "montant",
+			sens: "montant du contrat"
+		},
+		{
+			cle: "livrables",
+			sens: "livrables"
+		},
+		{
+			cle: "duree",
+			sens: "durée du contrat"
+		},
+		{
+			cle: "duree_droits",
+			sens: "durée de la cession de droits"
+		},
+		{
+			cle: "territoire",
+			sens: "territoire"
+		},
+		{
+			cle: "commission",
+			sens: "commission TTP en %"
+		},
+		{
+			cle: "agence",
+			sens: "nom commercial de l'agence"
+		},
+		{
+			cle: "ville_tribunal",
+			sens: "ville des tribunaux"
+		},
+		{
+			cle: "ville_signature",
+			sens: "ville de signature"
+		}
+	],
+	ugc: [],
+	repr: [
+		{
+			cle: "talentNom",
+			sens: "nom du talent"
+		},
+		{
+			cle: "dateDebut",
+			sens: "date de début"
+		},
+		{
+			cle: "dateFin",
+			sens: "date de fin"
+		},
+		{
+			cle: "dureeMois",
+			sens: "durée en mois"
+		},
+		{
+			cle: "commissionStandard",
+			sens: "commission (taux unique)"
+		},
+		{
+			cle: "preavisJours",
+			sens: "préavis en jours"
+		},
+		{
+			cle: "emailAgence",
+			sens: "e-mail des partenariats"
+		},
+		{
+			cle: "agence",
+			sens: "nom commercial de l'agence"
+		},
+		{
+			cle: "ville_tribunal",
+			sens: "ville des tribunaux"
+		},
+		{
+			cle: "ville_signature",
+			sens: "ville de signature"
+		}
+	],
+	apporteur: [
+		{
+			cle: "apporteurNom",
+			sens: "nom de l'apporteur"
+		},
+		{
+			cle: "commission",
+			sens: "commission (résumé)"
+		},
+		{
+			cle: "dureeMois",
+			sens: "durée en mois"
+		},
+		{
+			cle: "suiteMois",
+			sens: "mois couverts après la présentation"
+		},
+		{
+			cle: "preavisJours",
+			sens: "préavis en jours"
+		},
+		{
+			cle: "agence",
+			sens: "nom commercial de l'agence"
+		},
+		{
+			cle: "ville_tribunal",
+			sens: "ville des tribunaux"
+		},
+		{
+			cle: "ville_signature",
+			sens: "ville de signature"
+		}
+	]
+};
+VARIABLES.ugc = VARIABLES.marque.map((v) => v.cle === "marque" ? {
+	cle: "marque",
+	sens: "nom du client"
+} : v);
+/** Variables communes à tous les contrats, tirées de la fiche de l'agence. */
+function variablesAgence(a) {
+	return {
+		agence: a.nomCommercial,
+		ville_tribunal: a.villeTribunal,
+		ville_signature: a.villeSignature,
+		emailAgence: a.emailPartenariats
+	};
+}
+/** Remplace {cle} par sa valeur quand on la connaît (les autres accolades restent telles quelles). */
+function remplir(texte, vars) {
+	return texte.replace(/\{(\w+)\}/g, (m, k) => {
+		const v = vars[k];
+		return v === void 0 || v === "" ? m : v;
+	});
+}
+/** Texte de l'article réécrit pour tous les contrats de ce type, s'il y en a un. */
+function texteModele(s, type, id) {
+	return s?.textes?.[type]?.[id] || void 0;
+}
+function titreModele(s, type, id) {
+	return s?.textes?.[type]?.[`${id}#titre`] || void 0;
+}
+function ajoutsDe(s, type) {
+	return s?.ajouts?.[type] ?? [];
+}
+/** Clé d'un texte ajusté pour UN contrat, dans ses réglages (même convention partout). */
+const txtKey = (id) => `txt:${id}`;
 // supabase/functions/_shared/representation.ts
+/**
+* Générateur de CONTRAT DE REPRÉSENTATION (agence × créateur) — data-driven.
+* Partagé par l'app (src/lib/representationContract.ts, qui ajoute la mise en page PDF)
+* et le connecteur (preparer_contrat, lire_contrat). Logique pure, sans navigateur.
+* Spec produite + revue juridique/complétude par un workflow multi-agents,
+* calquée sur deux vrais contrats TTP AGENCY signés (exclusif « contrat test »
+* & non-exclusif « gestion boîte mail »). Un seul moteur configurable couvre
+* les deux variantes et tous les cas intermédiaires.
+*/
 const RC_META = {
 	brandTitle: "TTP AGENCY",
 	brandSubtitle: "Talent Management & Influence Commerciale",
@@ -1351,8 +1677,8 @@ function preavisLibre(c) {
 /** Valeur d'un placeholder (config / champ créateur / figé / calculé). */
 function ph(key, c) {
 	switch (key) {
-		case "agencyBlock": return RC_META.agencyBlock;
-		case "emailAgence": return RC_META.emailAgence;
+		case "agencyBlock": return c.__agencyBlock || RC_META.agencyBlock;
+		case "emailAgence": return c.__emailAgence || RC_META.emailAgence;
 		case "talentNom": return c.talentNom || "……………";
 		case "talentDateNaissance": return frLong(c.talentDateNaissance);
 		case "dateSignature": return frLong(c.dateSignature);
@@ -1460,32 +1786,79 @@ function includeOk(token, c) {
 * comprise : la page Contrats prévient seulement avant de le marquer signé.
 */
 const estContratTest = (config) => !!config && is(config, "contratTest");
-/** Assemble le contrat de représentation pour une configuration donnée. */
-function buildRepresentation(config) {
+/** Clé du réglage qui garde la copie des modèles prise quand le contrat a été fait. */
+const RC_REGLAGES_KEY = "__reglages";
+/** Signatures quand l'agence vient de la fiche (micro-entreprise). */
+const SIGNATURES_FICHE = "Fait à {lieuSignature}, le {dateSignature}, en deux (2) exemplaires originaux.\n\nPour l'Agence\n{__signataire}\n\n_______________________\n\nPour le Talent\n{talentNom}\n\n_______________________\n(signature précédée de la mention manuscrite « Lu et approuvé »)";
+/**
+* Les réglages communs qui s'appliquent : ceux passés (contrat en cours), sinon la copie gardée
+* dans le contrat, sinon aucun (ancien contrat : il se réimprime comme il a été signé).
+*/
+function reglagesDe(config, reglages) {
+	if (reglages) return reglages;
+	return config["__reglages"] ? lireReglages(config[RC_REGLAGES_KEY]) : null;
+}
+/** Assemble le contrat de représentation pour une configuration donnée (et les modèles de l'agence). */
+function buildRepresentation(config, reglages) {
 	const variante = config.variante === "nonexclusif" ? "nonexclusif" : "exclusif";
 	const v = RC_VARIANTS.find((x) => x.key === variante) ?? RC_VARIANTS[0];
-	const articles = RC_ARTICLES.filter((a) => (a.variant === "both" || a.variant === variante) && includeOk(a.includeIf, config)).map((a) => {
+	const R = reglagesDe(config, reglages);
+	const ag = R ? agenceDe(R) : null;
+	const c = ag ? {
+		...variablesAgence(ag),
+		...config,
+		__agencyBlock: `L'AGENCE — ${agencePartie(ag)}\nCi-après « l'Agence ».`,
+		__emailAgence: ag.emailPartenariats,
+		__signataire: agenceSignataire(ag)
+	} : config;
+	const texte = (id, origine) => (config[txtKey(id)] ?? "").trim() || texteModele(R, "repr", id) || origine;
+	const titre = (id, origine) => (config[txtKey(`${id}#titre`)] ?? "").trim() || titreModele(R, "repr", id) || origine;
+	const choisis = RC_ARTICLES.filter((a) => (a.variant === "both" || a.variant === variante) && includeOk(a.includeIf, c));
+	const dernier = Math.max(0, ...choisis.filter((a) => a.id !== "conditions_particulieres").map((a) => Number(/^Article (\d+)/.exec(a.number)?.[1] ?? 0)));
+	const ajouts = ajoutsDe(R, "repr").map((a, i) => ({
+		id: `+${a.id}`,
+		number: `Article ${dernier + 1 + i}`,
+		title: a.titre,
+		body: resolve(a.texte, c)
+	}));
+	const articles = [];
+	for (const a of choisis) {
 		let number = a.number;
 		if (a.id === "art_visibilite") number = variante === "exclusif" ? "Article 7 bis" : "Article 3 ter";
-		if (a.id === "conditions_particulieres") return {
+		if (a.id === "conditions_particulieres") {
+			articles.push(...ajouts);
+			articles.push({
+				id: a.id,
+				number: ajouts.length ? `Article ${dernier + 1 + ajouts.length}` : number,
+				title: a.title,
+				body: `${nbspFr(conditionsText(config))}\n\n${CONDITIONS_MENTION}`
+			});
+			continue;
+		}
+		articles.push({
+			id: a.id,
 			number,
-			title: a.title,
-			body: `${nbspFr(conditionsText(config))}\n\n${CONDITIONS_MENTION}`
-		};
-		return {
-			number,
-			title: a.title,
-			body: resolve(a.body, config)
-		};
-	});
+			title: titre(a.id, a.title),
+			body: resolve(texte(a.id, a.body), c)
+		});
+	}
+	if (!choisis.some((a) => a.id === "conditions_particulieres")) articles.push(...ajouts);
 	const titleBits = [v.title];
 	if (estContratTest(config)) titleBits.push("CONTRAT TEST");
 	return {
 		title: titleBits.join(" — "),
 		subtitle: (config.titrePersonnalise || "").trim(),
+		entete: ag ? {
+			nom: ag.nomCommercial,
+			accroche: ag.accroche
+		} : {
+			nom: RC_META.brandTitle,
+			accroche: RC_META.brandSubtitle
+		},
+		pied: ag ? agencePied(ag) : RC_META.footer,
 		articles,
-		preambule: resolve(RC_META.preambule, config),
-		signatures: resolve(RC_META.signatures, config)
+		preambule: resolve(texte("preambule", RC_META.preambule), c),
+		signatures: resolve(ag ? SIGNATURES_FICHE : RC_META.signatures, c)
 	};
 }
 /** Réglages par défaut d'une variante (« exclusif » ou « nonexclusif ») : champs puis valeurs de la variante. */
@@ -1541,8 +1914,8 @@ function signaturesHTML(text) {
 	return `<div class="ct-sign">${place.map((p) => `<p class="place">${esc$1(p)}</p>`).join("")}<div class="cols">${col(parties[0], false)}${col(parties[1], true)}</div></div>`;
 }
 /** Contrat HTML imprimable (PDF) : mise en page « contrat » commune (CONTRACT_CSS, pdfDoc.ts). */
-function representationHTML(config) {
-	const c = buildRepresentation(config);
+function representationHTML(config, reglages) {
+	const c = buildRepresentation(config, reglages);
 	const indexed = c.articles.map((a, idx) => ({
 		...a,
 		idx,
@@ -1576,7 +1949,7 @@ function representationHTML(config) {
 	const [headTitle, ...more] = c.title.split(/\s+—\s+/);
 	const details = [...more.map(sentence), c.subtitle].filter(Boolean).join(" · ");
 	return `${docHead(pdfFileTitle("Contrat de représentation", config.variante === "nonexclusif" ? "non exclusif" : "exclusif", config.talentNom), CONTRACT_CSS)}<body><div class="wrap ct">
-${contractHead(RC_META.brandTitle, RC_META.brandSubtitle, [
+${contractHead(c.entete.nom, c.entete.accroche, [
 		"<b>Contrat de représentation</b>",
 		esc$1(docToday()),
 		"Confidentiel"
@@ -1585,7 +1958,7 @@ ${contractTitle(sentence(headTitle || c.title), details)}
 <section class="ct-art" style="margin-top:9mm"><h2>Préambule</h2>${htmlBody(c.preambule)}</section>
 ${articles}
 ${signaturesHTML(c.signatures)}
-<div class="ct-legal">${esc$1(RC_META.footer)}</div>
+<div class="ct-legal">${esc$1(c.pied)}</div>
 </div></body></html>`;
 }
 // src/lib/money.ts
@@ -1655,12 +2028,11 @@ function parseAmount(x) {
 	if (strict !== null) return strict;
 	return readNumber(String(x ?? "").replace(/\s/g, ""));
 }
-// src/lib/brandContract.ts
+// supabase/functions/_shared/brandClauses.ts
 /**
-* Moteur des contrats Marque × Créateur et UGC : clauses, conditions particulières et
-* document HTML. Pur (ni React ni Supabase) : la page Contrats s'en sert pour son aperçu et
-* son PDF, et Alfred (agents/alfred/contrats.mjs, généré depuis contractRender.ts) pour
-* envoyer sur Telegram exactement le contrat que l'app aurait fait.
+* Textes des contrats Marque × Créateur et UGC : clauses de l'agence et options du générateur.
+* Pur (ni React ni Supabase) et partagé : l'app (src/lib/brandContract.ts, qui les réexporte)
+* et le connecteur d'Alfred (modèles de contrats) lisent exactement les mêmes textes.
 */
 const TYPE_META = {
 	marque: {
@@ -1681,48 +2053,59 @@ const TYPE_META = {
 };
 const CLAUSES = [
 	{
+		id: "objet",
 		l: "Art. 1 — Objet",
 		v: "Le présent contrat définit les conditions de la prestation et les engagements réciproques des parties."
 	},
 	{
+		id: "paiement",
 		l: "Art. 2 — Rémunération et paiement",
 		v: "Les sommes sont versées par virement à 30 jours. Tout retard entraîne des pénalités au taux BCE + 10 pts et une indemnité forfaitaire de 40 € (art. L441-10 C. com.)."
 	},
 	{
+		id: "droits",
 		l: "Art. 3 — Droits d'auteur sur les contenus",
 		v: "Le créateur conserve la propriété de ses contenus. La cession éventuelle de droits d'exploitation porte sur des contenus déterminés (jamais sur ses œuvres futures — art. L131-1 CPI) : chaque droit cédé fait l'objet d'une mention distincte, le domaine d'exploitation étant délimité quant à son étendue, sa destination, son lieu et sa durée (art. L131-3 CPI). Toute réutilisation hors périmètre fait l'objet d'un avenant."
 	},
 	{
+		id: "image",
 		l: "Art. 4 — Droit à l'image",
 		v: "L'autorisation d'utiliser l'image de la personne du créateur est distincte de la cession des droits d'auteur (art. 9 C. civ.) et limitée aux supports, au territoire, à la durée et aux contextes expressément stipulés. Elle exclut tout usage de nature à porter atteinte à sa réputation. Aucun usage hors de ce cadre sans accord écrit."
 	},
 	{
+		id: "moral",
 		l: "Art. 5 — Droit moral",
 		v: "Le droit moral du créateur sur ses œuvres est inaliénable, perpétuel et imprescriptible (art. L121-1 CPI) : respect de son nom, de sa qualité et de l'intégrité de l'œuvre. Toute modification substantielle d'un contenu requiert son accord."
 	},
 	{
+		id: "independance",
 		l: "Art. 6 — Indépendance des parties",
 		v: "Le créateur agit en prestataire indépendant : il conserve sa liberté éditoriale et de réalisation, n'est soumis à aucun lien de subordination et assume ses propres cotisations sociales. Aucune stipulation du contrat ne saurait caractériser un contrat de travail."
 	},
 	{
+		id: "transparence",
 		l: "Art. 7 — Transparence publicitaire",
 		v: "Tout contenu à visée commerciale est identifié de façon claire et lisible (« Publicité » ou « Collaboration commerciale »), conformément à la loi n° 2023-451 du 9 juin 2023 encadrant l'influence commerciale (modifiée par l'ord. n° 2024-978 du 6 nov. 2024), au droit de la consommation et aux recommandations de l'ARPP. Le cas échéant, les images retouchées (« Images retouchées ») et générées par IA (« Images virtuelles ») sont signalées."
 	},
 	{
+		id: "rgpd",
 		l: "Art. 8 — Données personnelles (RGPD)",
 		v: "Les parties traitent les données conformément au Règlement (UE) 2016/679 (RGPD) et à la loi Informatique et Libertés. Finalité limitée à l'exécution du contrat."
 	},
 	{
+		id: "confidentialite",
 		l: "Art. 9 — Confidentialité et résiliation",
 		v: "Obligation de confidentialité réciproque. Résiliation possible pour manquement grave après mise en demeure restée infructueuse sous 15 jours."
 	},
 	{
+		id: "force_majeure",
 		l: "Art. 10 — Force majeure",
 		v: "Aucune partie n'est responsable d'un manquement dû à un cas de force majeure au sens de l'art. 1218 C. civ. ; les obligations sont suspendues le temps de l'empêchement."
 	},
 	{
+		id: "litiges",
 		l: "Art. 11 — Droit applicable et litiges",
-		v: "Contrat régi par le droit français. À défaut d'accord amiable (médiation préalable), compétence des tribunaux de Lyon (art. 42 CPC — sous réserve des règles impératives protégeant le for du défendeur non-commerçant)."
+		v: "Contrat régi par le droit français. À défaut d'accord amiable (médiation préalable), compétence des tribunaux de {ville_tribunal} (art. 42 CPC — sous réserve des règles impératives protégeant le for du défendeur non-commerçant)."
 	}
 ];
 const COLLAB_OPTS = [
@@ -1835,10 +2218,12 @@ function buildClauses(s, htValue = 0) {
 	const base = [
 		CLAUSES[0],
 		{
+			id: "paiement",
 			l: "Art. 2 — Rémunération et paiement",
 			v: payClause(s.payment)
 		},
 		{
+			id: "droits",
 			l: "Art. 3 — Droits d'auteur et droits d'usage",
 			v: rightsClause(s)
 		},
@@ -1849,20 +2234,55 @@ function buildClauses(s, htValue = 0) {
 	if (s.exclScope !== "non") {
 		const detail = s.exclScope === "total" ? "opérant dans le même secteur d'activité, pour toute la durée du contrat" : `de la même catégorie de produits, pendant ${s.exclScope === "cat90" ? "90" : "30"} jours à compter de la publication`;
 		opt.push({
+			id: "exclusivite",
 			l: `Art. ${n++} — Exclusivité`,
 			v: `Pendant la période d'exclusivité, le créateur s'interdit toute collaboration rémunérée avec une marque concurrente ${detail}.`
 		});
 	}
 	if (s.defraiement) opt.push({
+		id: "frais",
 		l: `Art. ${n++} — Frais et défraiement`,
 		v: "L'Annonceur prend en charge les produits nécessaires à la prestation ainsi que les frais de déplacement et d'hébergement engagés à sa demande, sur présentation de justificatifs."
 	});
 	if (htValue >= 5e3) opt.push({
+		id: "vigilance",
 		l: `Art. ${n++} — Vigilance sociale`,
 		v: "La prestation étant d'un montant au moins égal à 5 000 € HT, le créateur remet à la signature, puis tous les six mois jusqu'au terme, une attestation de vigilance URSSAF de moins de six mois (art. L8222-1, R8222-1 et D8222-5 C. trav.), dont l'authenticité est vérifiée auprès de l'organisme de recouvrement."
 	});
 	return [...base, ...opt];
 }
+/** « Art. 3 — Droits d'auteur » → « Droits d'auteur ». */
+const sansNumero = (l) => l.replace(/^Art(?:icle)?\.?\s*\d+\s*[—–-]\s*/i, "");
+/**
+* Les clauses après les modèles de l'agence (Contrats › Modèles) et les ajustements de CE
+* contrat (`propres`, clés `id` et `id#titre`), variables remplies, puis les articles ajoutés à
+* tous les contrats de ce type.
+*/
+function appliquerModeles(clauses, type, reglages, vars, propres = {}) {
+	const out = clauses.map((c) => {
+		if (!c.id) return c;
+		const titre = propres[`${c.id}#titre`]?.trim() || titreModele(reglages, type, c.id);
+		const texte = propres[c.id]?.trim() || texteModele(reglages, type, c.id) || c.v;
+		return {
+			...c,
+			l: titre ?? c.l,
+			v: remplir(texte, vars)
+		};
+	});
+	const ajoutes = ajoutsDe(reglages, type).map((a) => ({
+		id: `+${a.id}`,
+		l: a.titre,
+		v: remplir(a.texte, vars)
+	}));
+	return [...out, ...ajoutes];
+}
+// src/lib/brandContract.ts
+/**
+* Moteur des contrats Marque × Créateur et UGC : clauses, conditions particulières et
+* document HTML. Pur (ni React ni Supabase) : la page Contrats s'en sert pour son aperçu et
+* son PDF, et Alfred (agents/alfred/contrats.mjs, généré depuis contractRender.ts) pour
+* envoyer sur Telegram exactement le contrat que l'app aurait fait.
+*/
 const esc = (s) => String(s ?? "").replace(/[<>&]/g, (c) => ({
 	"<": "&lt;",
 	">": "&gt;",
@@ -1875,11 +2295,12 @@ function refFor(name) {
 }
 function contractHTML(o) {
 	const { ref, meta, ctName, brand, parties, terms, clauses } = o;
+	const ag = o.agence ?? agenceDe(null);
 	const termRows = terms.map((t) => `<div><dt>${esc(t.l)}</dt><dd>${esc(t.v)}</dd></div>`).join("");
-	const clauseBlocks = clauses.map((c, i) => `<section class="ct-art">${contractArtTitle(String(i + 1), c.l.replace(/^Art(?:icle)?\.?\s*\d+\s*[—–-]\s*/i, ""))}<p>${esc(c.v)}</p></section>`).join("");
+	const clauseBlocks = clauses.map((c, i) => `<section class="ct-art">${contractArtTitle(String(i + 1), sansNumero(c.l))}<p>${esc(c.v)}</p></section>`).join("");
 	const kind = meta.label.charAt(0) + meta.label.slice(1).toLowerCase().replace("× créateur", "× Créateur").replace("ugc", "UGC");
 	return `${docHead(pdfFileTitle(`Contrat ${ref}`, [brand, ctName].filter(Boolean).join(" x ")), CONTRACT_CSS)}<body><div class="wrap ct">
-${contractHead("TTP Creators", "Talent management · Lyon et Genève", [
+${contractHead(ag.nomCommercial, ag.accroche, [
 		`<b>${esc(kind)}</b>`,
 		`Réf. ${esc(ref)} · ${esc(docToday())}`,
 		"Confidentiel"
@@ -1889,15 +2310,16 @@ ${contractTitle(meta.title, `${ctName} × ${brand || "[Marque]"}`)}
 <section class="ct-art"><h2>Conditions particulières</h2><dl class="ct-terms">${termRows}</dl></section>
 ${clauseBlocks}
 <div class="ct-sign"><div class="cols">
-  <div><div class="who">Pour TTP Creators</div><div class="box">${sigImgHtml()}</div><div class="cap">Date et signature, précédées de « Lu et approuvé »</div></div>
+  <div><div class="who">Pour ${esc(ag.nomCommercial)}</div><div class="box">${sigImgHtml()}</div><div class="cap">Date et signature, précédées de « Lu et approuvé »</div></div>
   <div><div class="who">Pour ${esc(ctName)}</div><div class="box"></div><div class="cap">Date et signature, précédées de « Lu et approuvé »</div></div>
 </div></div>
-<div class="ct-legal">Contrat régi par le droit français · Conforme RGPD (UE 2016/679) · Directive 2011/83/UE · Fait à Lyon. Document généré par TTP Suite.</div>
+<div class="ct-legal">Contrat régi par le droit français · Conforme RGPD (UE 2016/679) · Directive 2011/83/UE · Fait à ${esc(ag.villeSignature)}. Document généré par TTP Suite.</div>
 </div></body></html>`;
 }
 /** Les parties et les conditions particulières du contrat. */
-function brandTerms(f, ctDisplay) {
+function brandTerms(f, ctDisplay, agence) {
 	const { ctType, brand, deliverables, value, duration, collab, territory, defraiement } = f;
+	const nomAg = (agence ?? agenceDe(null)).nomCommercial;
 	const exclLabel = labelOf(EXCL_OPTS, f.exclScope);
 	const commClean = String(f.commission).replace(/[^0-9.]/g, "") || "20";
 	const payTerms = [{
@@ -1908,7 +2330,7 @@ function brandTerms(f, ctDisplay) {
 		v: labelOf(TVA_OPTS, f.tva)
 	}];
 	if (ctType === "marque") return {
-		parties: `Entre ${brand || "[Annonceur]"} (l'Annonceur) et ${ctDisplay}, représenté(e) par TTP Creators (l'Agent).`,
+		parties: `Entre ${brand || "[Annonceur]"} (l'Annonceur) et ${ctDisplay}, représenté(e) par ${nomAg} (l'Agent).`,
 		terms: [
 			{
 				l: "Objet",
@@ -1954,7 +2376,7 @@ function brandTerms(f, ctDisplay) {
 		]
 	};
 	if (ctType === "repr") return {
-		parties: `Entre ${ctDisplay} (le Créateur) et TTP Creators (l'Agent), pour la gestion de sa carrière.`,
+		parties: `Entre ${ctDisplay} (le Créateur) et ${nomAg} (l'Agent), pour la gestion de sa carrière.`,
 		terms: [
 			{
 				l: "Objet",
@@ -1980,7 +2402,7 @@ function brandTerms(f, ctDisplay) {
 		]
 	};
 	return {
-		parties: `Entre ${brand || "[Client]"} (le Client) et ${ctDisplay} (Créateur UGC), via TTP Creators.`,
+		parties: `Entre ${brand || "[Client]"} (le Client) et ${ctDisplay} (Créateur UGC), via ${nomAg}.`,
 		terms: [
 			{
 				l: "Objet",
@@ -2018,9 +2440,27 @@ function brandTerms(f, ctDisplay) {
 		]
 	};
 }
-/** Toutes les clauses (socle adapté au cas de figure, puis clauses ajoutées), espaces insécables posées. */
-function brandClauses(s, value, extra) {
-	return [...buildClauses(s, parseAmount(value)), ...extra.map((e) => ({
+/** Valeurs des variables ({marque}, {montant}…) pour ce contrat. */
+function brandVars(f, ctDisplay, agence) {
+	return {
+		...variablesAgence(agence),
+		marque: f.brand || "[Marque]",
+		createur: ctDisplay,
+		montant: nbspFr(f.value || "[montant]"),
+		livrables: f.deliverables || "[livrables]",
+		duree: f.duration || "[durée]",
+		duree_droits: f.rightsDuration,
+		territoire: f.territory,
+		commission: String(f.commission).replace(/[^0-9.]/g, "") || "20"
+	};
+}
+/**
+* Toutes les clauses : socle adapté au cas de figure, modèles de l'agence et ajustements de ce
+* contrat, articles ajoutés à tous les contrats, puis clauses ajoutées au contrat ; espaces insécables posées.
+*/
+function brandClauses(s, value, extra, o = {}) {
+	const vars = o.vars ?? variablesAgence(agenceDe(o.reglages));
+	return [...appliquerModeles(buildClauses(s, parseAmount(value)), o.type ?? "marque", o.reglages, vars, o.propres), ...extra.map((e) => ({
 		l: e.l,
 		v: e.v
 	}))].map((c) => ({
@@ -2034,11 +2474,19 @@ function ctDisplayName(ctName) {
 	return String(ctName ?? "").toLowerCase().replace(/(^|[\s'’-])([a-zà-ÿ])/g, (_m, a, b) => a + b.toUpperCase());
 }
 /** Le contrat complet (HTML du PDF) pour ces réglages : le même que « Générer le PDF » dans l'app. */
-function brandContractDoc(f, ctName) {
+function brandContractDoc(f, ctName, o = {}) {
 	const ctDisplay = ctDisplayName(ctName);
+	const agence = o.agence ?? agenceDe(o.reglages);
 	const meta = TYPE_META[f.ctType];
 	const ref = refFor(ctName);
-	const { parties, terms } = brandTerms(f, ctDisplay);
+	const { parties, terms } = brandTerms(f, ctDisplay, agence);
+	const type = f.ctType === "ugc" ? "ugc" : "marque";
+	const clauses = brandClauses(f, f.value, f.extra, {
+		type,
+		reglages: o.reglages,
+		vars: brandVars(f, ctDisplay, agence),
+		propres: f.textes
+	});
 	const html = contractHTML({
 		ref,
 		meta,
@@ -2046,7 +2494,8 @@ function brandContractDoc(f, ctName) {
 		brand: f.brand,
 		parties,
 		terms,
-		clauses: brandClauses(f, f.value, f.extra)
+		clauses,
+		agence
 	});
 	return {
 		ref,
@@ -2063,7 +2512,13 @@ function brandContractDoc(f, ctName) {
 * l'envoie en PDF sur Telegram. La signature de l'agence n'y est pas : elle se pose quand Marc
 * génère le contrat dans l'app.
 */
+/**
+* `a.reglages` : les modèles de l'agence (sortie de `modeles_contrats` avec format « json »),
+* pour que le PDF d'Alfred ait les mêmes textes et la même fiche que l'app. Absent : modèles d'origine.
+*/
 function renderContract(a) {
+	const reglages = a.reglages ? lireReglages(a.reglages) : null;
+	const agence = agenceDe(reglages);
 	const ctName = typeof a.createur === "string" ? a.createur.replace(/\s+/g, " ").trim().slice(0, 80) : "";
 	if (!ctName) return { erreur: "Indique le créateur (createur)." };
 	const r = normaliserBrouillon(a, {
@@ -2080,7 +2535,10 @@ function renderContract(a) {
 			...d.config
 		};
 		return {
-			html: representationHTML(config),
+			html: representationHTML(config, reglages ? {
+				...reglages,
+				agence
+			} : null),
 			titre: `Contrat de représentation · ${config.talentNom}`
 		};
 	}
@@ -2091,7 +2549,10 @@ function renderContract(a) {
 			l: c.l,
 			v: c.v
 		}))
-	}, d.ctName);
+	}, d.ctName, {
+		reglages,
+		agence
+	});
 	return {
 		html: doc.html,
 		titre: `${doc.title} · ${d.brand} × ${d.ctName}`
