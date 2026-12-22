@@ -65,8 +65,8 @@ const ghostBtn = "rounded-lg border border-border bg-surface px-4 py-2 text-[12p
 
 function Modal({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
   return (
-    <Overlay className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-black/50 p-3 sm:p-6" onClose={onClose}>
-      <div className="my-2 w-full max-w-3xl rounded-[20px] border border-border bg-card shadow-2xl" onClick={(e) => e.stopPropagation()}>
+    <Overlay className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-black/40 p-3 sm:p-6" onClose={onClose}>
+      <div className="my-2 w-full max-w-3xl rounded-[20px] border border-border bg-card shadow-lg" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3.5">
           <div className="text-sm font-medium text-foreground">{title}</div>
           <button type="button" onClick={onClose} aria-label="Fermer" className="grid h-9 w-9 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground">
@@ -163,7 +163,7 @@ export function ApporteurContract({ initial = null }: { initial?: ApCfg | null }
       existed = idx >= 0;
       return { ...fresh, [CASES_KEY]: idx >= 0 ? list.map((c, i) => (i === idx ? { ...cs, id: c.id } : c)) : [...list, cs] };
     });
-    if (ok) toast(existed ? `Modèle « ${name} » mis à jour ✓` : `Modèle « ${name} » enregistré ✓`);
+    if (ok) toast(existed ? `Modèle « ${name} » mis à jour` : `Modèle « ${name} » enregistré`);
   };
   function loadCase(cs: SavedCase, keepPerson = true) {
     setConfig((c) => ({
@@ -221,13 +221,13 @@ export function ApporteurContract({ initial = null }: { initial?: ApCfg | null }
       return;
     }
     printHtml(html);
-    if (await archive(html)) toast("PDF prêt, contrat ajouté aux contrats enregistrés ✓");
+    if (await archive(html)) toast("PDF prêt, contrat ajouté aux contrats enregistrés");
   };
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(apporteurText(config));
       setCopied(true);
-      toast("Contrat copié ✓");
+      toast("Contrat copié");
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
       toast("Impossible de copier : presse-papier bloqué");
@@ -349,7 +349,7 @@ export function ApporteurContract({ initial = null }: { initial?: ApCfg | null }
                     <button type="button" onClick={() => setEditing(isOpen ? null : a.id)} aria-expanded={isOpen} className="flex min-h-[48px] w-full items-center gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-rowhover/50">
                       <span className="w-5 shrink-0 text-[12px] tabular-nums text-faint">{i + 1}</span>
                       <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">{a.title}</span>
-                      {a.adjusted && <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">Ajusté</span>}
+                      {a.adjusted && <span className="shrink-0 rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">Ajusté</span>}
                       <PenLine className="h-4 w-4 shrink-0 text-faint" />
                     </button>
                     {isOpen && (

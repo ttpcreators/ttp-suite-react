@@ -208,54 +208,55 @@ export function docTitle(main: string, tail?: string): string {
 }
 
 /**
- * CONTRATS (Marque × Créateur, UGC, représentation) : mise en page de vrai document
- * juridique, plus sobre que les autres documents (demande de Marc, 2026-10-07 : « mal
- * alignés, trop de pages, ça fait trop IA »). Encre seule, titre centré, articles
- * « Article 1. Titre » alignés à gauche, texte justifié et coupé proprement, conditions
- * en grille sur deux colonnes, signatures côte à côte, paraphes et « Page n sur N » en
- * bas de chaque page. Les articles peuvent passer d'une page à l'autre (plus de fins de
- * page vides) ; seuls le titre d'un article et le bloc de signatures restent groupés.
- * Classes préfixées `ct-` : rien ne déborde sur la facture, le brief ou le bilan.
+ * CONTRATS (Marque × Créateur, UGC, représentation, apporteur d'affaires) : mise en page
+ * d'acte, comme un contrat signé chez un notaire (demande de Marc, 2026-12-22 : la police
+ * de titre étroite « fait IA »). Tout le contrat dans une serif de livre déjà présente sur
+ * l'appareil (Iowan sur Mac, Charter ou Georgia ailleurs), titre aligné à gauche, numéros
+ * d'articles en marge, texte justifié, conditions en grille sur deux colonnes, signatures
+ * sur une ligne, paraphes et « Page n sur N » en bas de chaque page. Encre seule, aucune
+ * graisse forte. Classes préfixées `ct-` : rien ne déborde sur la facture, le brief ou le bilan.
  */
+const BOOK = `"Iowan Old Style","Charter","Bitstream Charter","Sitka Text",Cambria,Georgia,serif`;
 export const CONTRACT_CSS = `
 @page{margin:16mm 17mm 18mm;
-  @bottom-left{content:"Paraphes\\00a0:\\00a0\\00a0\\00a0_______________\\00a0\\00a0\\00a0_______________";font-family:"Instrument Sans",Helvetica,Arial,sans-serif;
-    font-size:7.4pt;letter-spacing:0;color:#8a8a85}
-  @bottom-right{content:"Page " counter(page) " sur " counter(pages);font-family:"Instrument Sans",Helvetica,Arial,sans-serif;
-    font-size:7.4pt;letter-spacing:0;color:#8a8a85}}
-.ct{font-size:9.3pt;line-height:1.5;color:#1d1d1b}
-.ct-head{display:flex;align-items:center;justify-content:space-between;gap:8mm;padding-bottom:3.2mm;border-bottom:.6pt solid var(--ink)}
+  @bottom-left{content:"Paraphes\\00a0:\\00a0\\00a0\\00a0_______________\\00a0\\00a0\\00a0_______________";font-family:${BOOK};
+    font-size:7.6pt;letter-spacing:0;color:#8a8a85}
+  @bottom-right{content:"Page " counter(page) " sur " counter(pages);font-family:${BOOK};
+    font-size:7.6pt;letter-spacing:0;color:#8a8a85;font-variant-numeric:tabular-nums}}
+.ct{--book:${BOOK};--gut:11mm;font-family:var(--book);font-size:9.8pt;line-height:1.55;color:#1d1d1b;font-variant-numeric:tabular-nums}
+.ct-head{display:flex;align-items:flex-end;justify-content:space-between;gap:8mm;padding-bottom:3mm;border-bottom:.5pt solid var(--ink)}
 .ct-head .id{display:flex;align-items:center;gap:2.6mm}
-.ct-head .wm{display:block;font-family:var(--serif);font-size:14pt;line-height:1;color:var(--ink)}
-.ct-head .tl{display:block;margin-top:.9mm;font-size:7.6pt;color:var(--grey)}
+.ct-head .wm{display:block;font-family:var(--book);font-size:12.5pt;line-height:1.1;color:var(--ink)}
+.ct-head .tl{display:block;margin-top:.6mm;font-size:7.8pt;color:var(--grey)}
 .ct-head .r{text-align:right;font-size:7.8pt;line-height:1.55;color:var(--grey)}
-.ct-head .r b{color:var(--ink);font-weight:600}
-.ct-title{margin:11mm 0 0;text-align:center}
-.ct-title h1{font-family:var(--serif);font-weight:400;font-size:24pt;line-height:1.08;letter-spacing:-.005em;margin:0;text-wrap:balance}
-.ct-title p{margin:2.2mm 0 0;font-size:9pt;color:var(--grey)}
-.ct-intro{margin:9mm 0 0;text-align:justify;hyphens:auto;-webkit-hyphens:auto}
-.ct-art{margin-top:5mm}
-.ct-art>h2{margin:0 0 1.5mm;font-family:var(--sans);font-size:9.6pt;font-weight:600;line-height:1.35;letter-spacing:0;
+.ct-head .r b{color:var(--ink);font-weight:400}
+.ct-title{margin:12mm 0 0;padding-left:var(--gut)}
+.ct-title h1{font-family:var(--book);font-weight:400;font-size:20pt;line-height:1.18;letter-spacing:0;margin:0;text-wrap:balance}
+.ct-title p{margin:1.6mm 0 0;font-size:10pt;color:var(--grey)}
+.ct-intro{margin:8mm 0 0;padding-left:var(--gut);text-align:justify;hyphens:auto;-webkit-hyphens:auto}
+.ct-art{position:relative;margin-top:5.5mm;padding-left:var(--gut)}
+.ct-art>h2{position:relative;margin:0 0 1.4mm;font-family:var(--book);font-size:10.8pt;font-weight:400;line-height:1.35;letter-spacing:0;
   text-transform:none;color:var(--ink);break-after:avoid;page-break-after:avoid}
-.ct-art>h3{margin:2.6mm 0 1mm;font-size:9.3pt;font-weight:600;color:var(--ink);break-after:avoid;page-break-after:avoid}
+.ct-art>h2 .no{position:absolute;left:calc(-1 * var(--gut));width:calc(var(--gut) - 3mm);color:var(--grey);font-size:9.8pt;line-height:inherit}
+.ct-art>h3{margin:2.6mm 0 1mm;font-size:9.8pt;font-weight:400;color:var(--ink);text-decoration:underline;text-decoration-thickness:.4pt;text-underline-offset:1.2pt;break-after:avoid;page-break-after:avoid}
 .ct-art p{margin:0 0 1.5mm;text-align:justify;hyphens:auto;-webkit-hyphens:auto;orphans:3;widows:3}
 .ct-art ul{margin:.6mm 0 1.8mm;padding:0;list-style:none}
 .ct-art li{position:relative;margin:0 0 .9mm;padding-left:5mm;text-align:justify;hyphens:auto;-webkit-hyphens:auto}
 .ct-art li::before{content:"–";position:absolute;left:1.2mm;color:var(--grey)}
 .ct-terms{display:grid;grid-template-columns:1fr 1fr;column-gap:9mm;margin:2mm 0 0;padding:0;border-bottom:.5pt solid var(--soft)}
-.ct-terms>div{display:grid;grid-template-columns:30mm 1fr;gap:3mm;padding:1.6mm 0;border-top:.5pt solid var(--soft);break-inside:avoid}
-.ct-terms dt{margin:0;font-size:8.4pt;color:var(--grey)}
-.ct-terms dd{margin:0;font-size:9pt;color:var(--ink)}
-.ct-sign{margin-top:9mm;break-inside:avoid;page-break-inside:avoid}
-.ct-sign .place{margin:0 0 5mm}
+.ct-terms>div{display:grid;grid-template-columns:28mm 1fr;gap:3mm;padding:1.5mm 0;border-top:.5pt solid var(--soft);break-inside:avoid}
+.ct-terms dt{margin:0;font-size:8.6pt;color:var(--grey)}
+.ct-terms dd{margin:0;font-size:9.4pt;color:var(--ink)}
+.ct-sign{margin-top:10mm;padding-left:var(--gut);break-inside:avoid;page-break-inside:avoid}
+.ct-sign .place{margin:0 0 6mm}
 .ct-sign .cols{display:grid;grid-template-columns:1fr 1fr;gap:12mm}
-.ct-sign .who{font-weight:600;color:var(--ink)}
-.ct-sign .det{margin-top:.6mm;min-height:9.6mm;font-size:8.8pt;line-height:1.45;color:var(--grey);white-space:pre-line}
-.ct-sign .box{position:relative;margin-top:3mm;height:25mm;border:.5pt solid #cfcfca;border-radius:1mm}
-.ct-sign .box img.sig{position:absolute;inset:1.5mm 3mm;width:calc(100% - 6mm);height:calc(100% - 3mm);object-fit:contain;object-position:left center}
-.ct-sign .cap{margin-top:1.6mm;font-size:7.8pt;line-height:1.4;color:var(--grey)}
-.ct-signtext{margin-top:9mm;white-space:pre-line;break-inside:avoid}
-.ct-legal{margin-top:8mm;padding-top:3mm;border-top:.5pt solid var(--soft);font-size:7.6pt;line-height:1.5;color:var(--faint)}
+.ct-sign .who{color:var(--ink)}
+.ct-sign .det{margin-top:.6mm;min-height:9.6mm;font-size:9pt;line-height:1.45;color:var(--grey);white-space:pre-line}
+.ct-sign .box{position:relative;margin-top:2mm;height:22mm;border-bottom:.5pt solid var(--ink)}
+.ct-sign .box img.sig{position:absolute;inset:1.5mm 0 1.5mm 0;width:100%;height:calc(100% - 3mm);object-fit:contain;object-position:left bottom}
+.ct-sign .cap{margin-top:1.4mm;font-size:8pt;line-height:1.4;color:var(--grey)}
+.ct-signtext{margin-top:9mm;padding-left:var(--gut);white-space:pre-line;break-inside:avoid}
+.ct-legal{margin-top:8mm;padding-top:3mm;border-top:.5pt solid var(--soft);font-size:7.8pt;line-height:1.5;color:var(--faint)}
 `;
 
 /** En-tête de contrat : monogramme + nom à gauche, nature du document à droite (lignes déjà échappées). */
@@ -272,9 +273,14 @@ export function contractHead(name: string, tagline: string, right: string[]): st
   );
 }
 
-/** Titre de contrat centré, avec une ligne de précisions en dessous. */
+/** Titre de contrat, aligné à gauche, avec une ligne de précisions en dessous. */
 export function contractTitle(title: string, sub?: string): string {
   return `<div class="ct-title"><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ""}</div>`;
+}
+
+/** Titre d'article : son numéro en marge (« 3 », « 7 bis »), comme dans un acte. */
+export function contractArtTitle(no: string, title: string): string {
+  return `<h2>${no ? `<span class="no">${esc(no)}</span>` : ""}${esc(title)}</h2>`;
 }
 
 /** Enveloppe complète d'un document simple (brief, bilan). `title` = nom de fichier proposé. */

@@ -218,7 +218,7 @@ export function Exclusivites() {
     // La phrase lue dit le contraire (« licence non exclusive », « exclusivement ») : on le dit avant.
     if (!sur && e.quote?.trim() && phraseDouteuse(e.quote, e.brand)) return setDoute({ quote: e.quote, suite: () => void confirm(e, true) });
     if (await persist([{ ...e, pending: false }])) {
-      toast(e.competitors.length ? `Exclusivité ${e.brand} confirmée ✓` : `Exclusivité ${e.brand} confirmée ✓ · sans concurrents, elle sera « à vérifier » pour les autres marques`);
+      toast(e.competitors.length ? `Exclusivité ${e.brand} confirmée` : `Exclusivité ${e.brand} confirmée · sans concurrents, elle sera « à vérifier » pour les autres marques`);
     }
   };
   const openMail = (m: NonNullable<Exclusivite["mail"]>) => {
@@ -276,7 +276,7 @@ export function Exclusivites() {
       ...(prev?.mail ? { mail: prev.mail } : {}),
     };
     if (await persist([row])) {
-      toast(`${prev?.pending ? "Exclusivité confirmée ✓" : prev ? "Exclusivité enregistrée ✓" : "Exclusivité suivie ✓"}${row.competitors.length ? "" : " · sans concurrents, elle sera « à vérifier » pour les autres marques"}`);
+      toast(`${prev?.pending ? "Exclusivité confirmée" : prev ? "Exclusivité enregistrée" : "Exclusivité suivie"}${row.competitors.length ? "" : " · sans concurrents, elle sera « à vérifier » pour les autres marques"}`);
       setFormOpen(false);
       // Le contrat PDF rejoint Documents (agence + espace de la créatrice).
       if (!(await fileContractDoc(row))) toast("Le contrat n'a pas pu être rangé dans Documents, réessaie");
@@ -285,7 +285,7 @@ export function Exclusivites() {
 
   const follow = async (c: AppContract, d: Omit<Exclusivite, "id" | "createdAt">) => {
     if (await persist([{ ...d, id: uid(), createdAt: Date.now() }])) {
-      toast(`Exclusivité ${c.brand} suivie ✓`);
+      toast(`Exclusivité ${c.brand} suivie`);
       if (!(await fileContractDoc(d))) toast("Le contrat n'a pas pu être rangé dans Documents, réessaie");
     }
   };
@@ -352,7 +352,7 @@ export function Exclusivites() {
       <PageHeaderRow>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <ShieldAlert className="h-4 w-4 text-faint" />
-          <span className="font-semibold text-foreground">{groups.en_cours.length}</span>
+          <span className="font-medium text-foreground">{groups.en_cours.length}</span>
           <span>en cours</span>
         </div>
         <div className="flex items-center gap-2">
@@ -362,7 +362,7 @@ export function Exclusivites() {
             type="button"
             onClick={() => fileRef.current?.click()}
             disabled={reading}
-            className="ios-phone-hide flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-50"
+            className="ios-phone-hide flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-50"
           >
             {reading ? <Spin size={14} /> : <FileText className="h-3.5 w-3.5" />} <span>{reading ? "Lecture…" : "Lire un contrat"}</span>
           </button>
@@ -437,13 +437,13 @@ export function Exclusivites() {
                   </button>
                 )}
                 <span className="flex-1" />
-                <button type="button" onClick={() => setConfirmDel(e)} className="h-9 rounded-full px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+                <button type="button" onClick={() => setConfirmDel(e)} className="h-9 rounded-lg px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
                   Écarter
                 </button>
-                <button type="button" onClick={() => openEdit(e)} className="h-9 rounded-full border border-border bg-surface px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover">
+                <button type="button" onClick={() => openEdit(e)} className="h-9 rounded-lg border border-border bg-surface px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover">
                   Modifier
                 </button>
-                <button type="button" onClick={() => void confirm(e)} className="h-9 rounded-full bg-primary px-4 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
+                <button type="button" onClick={() => void confirm(e)} className="h-9 rounded-lg bg-primary px-4 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
                   Confirmer
                 </button>
               </div>
@@ -461,7 +461,7 @@ export function Exclusivites() {
                 <div className="truncate text-[14px] font-medium text-foreground">{titleCase(c.ctName)} × {c.brand}</div>
                 <div className="text-[12px] text-muted-foreground">{d.scope} · {fmtDay(d.start)} → {d.end ? fmtDay(d.end) : "durée du contrat"}</div>
               </div>
-              <button type="button" onClick={() => void follow(c, d)} className="h-10 shrink-0 rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90">
+              <button type="button" onClick={() => void follow(c, d)} className="h-10 shrink-0 rounded-lg bg-primary px-4 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
                 Suivre
               </button>
             </div>

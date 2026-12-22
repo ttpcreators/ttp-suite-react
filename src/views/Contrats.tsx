@@ -61,15 +61,15 @@ let _uid = 0;
 const uid = () => `c${Date.now().toString(36)}${(_uid += 1)}`;
 
 
-const primaryBtn = "rounded-lg bg-primary px-4 py-2 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90";
-const ghostBtn = "rounded-lg border border-border bg-surface px-4 py-2 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground";
+const primaryBtn = "rounded-lg bg-primary px-4 py-2 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90";
+const ghostBtn = "rounded-lg border border-border bg-surface px-4 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground";
 
 function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   return (
-    <Overlay className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-sm sm:p-6" onClose={onClose}>
-      <div className={cn("my-2 w-full rounded-2xl border border-border bg-card shadow-2xl", wide ? "max-w-3xl" : "max-w-lg")} onClick={(e) => e.stopPropagation()}>
+    <Overlay className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:p-6" onClose={onClose}>
+      <div className={cn("my-2 w-full rounded-2xl border border-border bg-card shadow-lg", wide ? "max-w-3xl" : "max-w-lg")} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3.5">
-          <div className="text-sm font-semibold text-foreground">{title}</div>
+          <div className="text-sm font-medium text-foreground">{title}</div>
           <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground">
             <X className="h-4 w-4" />
           </button>
@@ -409,7 +409,7 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
     try {
       await navigator.clipboard.writeText(contractText);
       setCopied(true);
-      toast("Contrat copié ✓");
+      toast("Contrat copié");
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
       toast("Impossible de copier : presse-papier bloqué");
@@ -421,7 +421,7 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
     const html = buildHTML();
     printHtml(html);
     // Annoncé seulement une fois l'archivage réussi (sinon mutateHistory a déjà signalé l'erreur)
-    if (await archiveContract(html)) toast("PDF prêt, contrat ajouté aux contrats enregistrés ✓");
+    if (await archiveContract(html)) toast("PDF prêt, contrat ajouté aux contrats enregistrés");
   };
 
   // ── Cas de configuration (par créateur) ──
@@ -454,7 +454,7 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
       const nextList = idx >= 0 ? list.map((c, i) => (i === idx ? { ...cs, id: c.id } : c)) : [...list, cs];
       return { ...fresh, [ctName]: nextList };
     });
-    if (ok) toast(existed ? `Modèle « ${name} » mis à jour ✓` : `Modèle « ${name} » enregistré ✓`);
+    if (ok) toast(existed ? `Modèle « ${name} » mis à jour` : `Modèle « ${name} » enregistré`);
   };
 
   const deleteCase = async (id: string) => {
@@ -623,7 +623,7 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
                   setExtra([...extra, { id: uid(), l: `Art. ${nextClauseNo} — Clause`, v: "" }]);
                   setOpenSec((o) => ({ ...o, clauses: true }));
                 }}
-                className="flex h-8 shrink-0 items-center gap-1 rounded-full px-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
+                className="flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
               >
                 <Plus className="h-3.5 w-3.5" /> Ajouter
               </button>
@@ -679,8 +679,8 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><FileText className="h-4 w-4" /></span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate text-[13px] font-semibold text-foreground">{h.title}</span>
-                    <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{TYPE_META[h.ctType]?.chip ?? h.ctType}</span>
+                    <span className="truncate text-[13px] font-medium text-foreground">{h.title}</span>
+                    <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{TYPE_META[h.ctType]?.chip ?? h.ctType}</span>
                   </div>
                   <div className="mt-0.5 truncate text-[12px] text-muted-foreground">
                     {titleCase(h.ctName)}{h.brand ? ` × ${h.brand}` : ""} · {h.ref} · {fmtDay(h.ts)}

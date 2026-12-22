@@ -21,7 +21,7 @@
  * Chaque article peut être réécrit à la main (clé `txt:<id>` du réglage) : le texte ajusté
  * remplace celui du modèle, et « Remettre le texte du modèle » efface la clé.
  */
-import { CONTRACT_CSS, contractHead, contractTitle, docHead, docToday, esc, pdfFileTitle } from "./pdfDoc";
+import { CONTRACT_CSS, contractArtTitle, contractHead, contractTitle, docHead, docToday, esc, pdfFileTitle } from "./pdfDoc";
 import { sigImgHtml } from "./agencySignature";
 import { nbspFr } from "./representationContract";
 
@@ -364,7 +364,7 @@ export function apporteurHTML(c: ApCfg): string {
   const { agence, apporteur } = apParties(c);
   const terms = apTerms(c).map((t) => `<div><dt>${esc(t.l)}</dt><dd>${esc(nbspFr(t.v))}</dd></div>`).join("");
   const arts = apArticles(c)
-    .map((a, i) => `<section class="ct-art"><h2>Article ${i + 1}. ${esc(a.title)}</h2>${body(a.body)}</section>`)
+    .map((a, i) => `<section class="ct-art">${contractArtTitle(String(i + 1), a.title)}${body(a.body)}</section>`)
     .join("");
   const lieu = or(v(c, "lieuSignature"), "________________");
   const date = apDate(v(c, "dateSignature")) || "________________";

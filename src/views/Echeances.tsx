@@ -165,7 +165,7 @@ export function Echeances() {
     setFormOpen(false);
     setEditId(null);
     if (missing) toast("Ce contrat a été supprimé entre-temps, rien n'a été modifié");
-    else toast(wasEdit ? "Contrat mis à jour ✓" : "Contrat ajouté ✓");
+    else toast(wasEdit ? "Contrat mis à jour" : "Contrat ajouté");
   };
   const remove = async (id: string) => {
     const ok = await mutate(() => ({ remove: [id] }));
@@ -210,14 +210,14 @@ export function Echeances() {
         push((b.ctName ?? "").trim(), type, start, m ? parseInt(m[1], 10) : 0);
       }
       if (!added.length) {
-        toast("Rien à importer, tous les contrats sont déjà suivis ✓");
+        toast("Rien à importer, tous les contrats sont déjà suivis");
         return;
       }
       const next = [...added, ...existing];
       setLocal(next);
       // N'envoie QUE les échéances importées (ajoutées en tête, côté base).
       const ok = await listAppStateKey("contractDeadlines", added, [], true);
-      toast(ok ? `${added.length} contrat${added.length > 1 ? "s" : ""} importé${added.length > 1 ? "s" : ""} ✓` : "Erreur, réessaie");
+      toast(ok ? `${added.length} contrat${added.length > 1 ? "s" : ""} importé${added.length > 1 ? "s" : ""}` : "Erreur, réessaie");
     } finally {
       setSyncing(false);
     }
@@ -236,7 +236,7 @@ export function Echeances() {
       <PageHeaderRow>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <CalendarClock className="h-4 w-4 text-faint" />
-          <span className="font-semibold text-foreground">{list.length}</span>
+          <span className="font-medium text-foreground">{list.length}</span>
           <span>{list.length > 1 ? "contrats suivis" : "contrat suivi"}</span>
         </div>
         <div className="flex items-center gap-2">
@@ -246,7 +246,7 @@ export function Echeances() {
             onClick={syncFromContracts}
             disabled={syncing}
             title="Ajoute les contrats déjà enregistrés qui ne sont pas encore suivis"
-            className="ios-phone-hide flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-50"
+            className="ios-phone-hide flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-50"
           >
             <RefreshCw className={"h-3.5 w-3.5" + (syncing ? " animate-spin" : "")} />
             <span>{syncing ? "Import…" : "Importer depuis Contrats"}</span>
@@ -284,8 +284,8 @@ export function Echeances() {
               <div key={d.id} className="flex flex-col gap-3 rounded-[24px] bg-surface p-5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate text-sm font-semibold text-foreground">{titleCase(d.creator)}</span>
-                    <span className="rounded-full bg-rowhover px-2 py-0.5 text-[12px] font-medium text-muted-foreground">{typeLabel(d.type)}</span>
+                    <span className="truncate text-sm font-medium text-foreground">{titleCase(d.creator)}</span>
+                    <span className="rounded-md bg-rowhover px-2 py-0.5 text-[12px] font-medium text-muted-foreground">{typeLabel(d.type)}</span>
                   </div>
                   <div className="mt-1 text-[11px] text-faint">
                     {frDate(new Date(d.start.replace(/-/g, "/")))} → {end ? frDate(end) : "—"} · {d.months} mois
@@ -293,7 +293,7 @@ export function Echeances() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2 sm:shrink-0">
-                  <span className={"rounded-full px-3 py-1 text-[12px] font-semibold " + badge.cls}>{badge.label}</span>
+                  <span className={"rounded-md px-3 py-1 text-[12px] font-medium " + badge.cls}>{badge.label}</span>
                   <button
                     type="button"
                     onClick={() => openEdit(d)}

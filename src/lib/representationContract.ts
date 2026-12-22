@@ -1,4 +1,4 @@
-import { CONTRACT_CSS, contractHead, contractTitle, docHead, docToday, pdfFileTitle } from "./pdfDoc";
+import { CONTRACT_CSS, contractArtTitle, contractHead, contractTitle, docHead, docToday, pdfFileTitle } from "./pdfDoc";
 import { sigImgHtml } from "./agencySignature";
 import { RC_META, buildRepresentation, CONDITIONS_TITLE } from "../../supabase/functions/_shared/representation.ts";
 
@@ -70,7 +70,8 @@ export function representationHTML(config: Record<string, string>): string {
       const first = g.parts[0]?.body.trim() ?? "";
       // « Entre les soussignés » : le texte commence déjà par « ENTRE LES SOUSSIGNÉS : ».
       const repeats = !g.number && first.toLowerCase().startsWith(g.title.toLowerCase());
-      const h = repeats ? "" : `<h2>${g.number ? `${esc(g.number)}. ` : ""}${esc(g.title)}</h2>`;
+      // « Article 7 bis » → « 7 bis » en marge, comme dans un acte.
+      const h = repeats ? "" : contractArtTitle(g.number.replace(/^Article\s*/i, ""), g.title);
       // Conditions particulières : un encadré en fin de contrat.
       if (g.title === CONDITIONS_TITLE) return `<section class="ct-art" style="border:1px solid #1a1a1a;border-radius:2mm;padding:4mm 5mm;margin-top:6mm;break-inside:avoid">${h}${g.parts.map((p) => htmlBody(p.body)).join("")}</section>`;
       return `<section class="ct-art">${h}${g.parts.map((p) => `${p.sub ? `<h3>${esc(sentence(p.sub))}</h3>` : ""}${htmlBody(p.body)}`).join("")}</section>`;
