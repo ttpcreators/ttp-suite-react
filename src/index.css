@@ -612,7 +612,7 @@ html:not([data-theme="verre"]):not([data-theme="noir"]):not(.dark)
 }
 /* Conversation (DM) pendant qu'on écrit : elle occupe toute la zone visible, le nom reste en
    haut et le champ se pose sur le clavier, comme dans Messages. */
-.ios-ui.kb-sheet .ios-chat:focus-within {
+.ios-ui.kb-sheet .ios-chat {
   position: fixed;
   inset: var(--kb-top) 0 auto;
   z-index: 60;

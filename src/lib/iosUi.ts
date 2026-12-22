@@ -59,7 +59,9 @@ function suivreClavier(): void {
   vv.addEventListener("scroll", maj);
   // D'un champ à l'autre, clavier déjà ouvert.
   document.addEventListener("focusin", () => window.setTimeout(montrerChamp, 80));
-  document.addEventListener("focusout", () => window.setTimeout(maj, 0));
+  // Un appui sur un bouton retire d'abord le curseur : on attend que l'appui soit reçu avant de
+  // réorganiser l'écran, sinon le bouton bouge sous le doigt et l'appui tombe à côté.
+  document.addEventListener("focusout", () => window.setTimeout(maj, 120));
 }
 
 const NO_KEYBOARD = new Set(["checkbox", "radio", "range", "button", "submit", "reset", "file", "color", "image", "hidden"]);
