@@ -203,6 +203,7 @@ export function Echeances() {
       // 2) Contrats Marque/UGC (durée lue dans le HTML archivé : « Durée … 12 mois »)
       const brand = (st["brandContractHistory"] as { ctType?: string; ctName?: string; ts?: number; html?: string }[]) ?? [];
       for (const b of brand) {
+        if (b.ctType === "apporteur") continue; // pas un créateur : aucune fin de contrat suivie
         const type = b.ctType === "ugc" ? "ugc" : "marque";
         const m = /Dur[ée]e[^0-9]{0,20}?([0-9]+)\s*mois/i.exec(b.html ?? "");
         const start = b.ts ? isoOf(new Date(b.ts)) : todayISO();
