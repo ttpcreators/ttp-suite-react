@@ -23,7 +23,6 @@ export const PAGE_ALIASES: Partial<Record<ViewId, string[]>> = {
   exclusivites: ["exclu", "exclusivite", "exclusivites", "non concurrence", "concurrent", "clause"],
   diagnostique: ["diagnostic", "bug", "panne"],
   base: ["base", "base createurs", "base de createurs", "kolsquare", "annuaire", "liste pour une marque", "selection", "shortlist"],
-  araignee: ["araignée", "araignee", "spider", "scraping", "robots", "lancer les radars", "crawler"],
   sourcing: ["sourcing", "radar", "trouver", "recruter", "marques instagram", "concurrents", "agences concurrentes", "veille"],
   messages: ["dm", "messages", "messagerie", "inbox", "instagram"],
   roster: ["createurs", "talents"],

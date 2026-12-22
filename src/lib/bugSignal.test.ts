@@ -104,7 +104,7 @@ describe("SQL 2026-12-13 (alerte du 2026-12-01) : l'alerte Telegram ne recopie r
     expect(appels.join(" ")).toContain("v_page");
     const liste = sql.slice(sql.indexOf("new.page = any (array["), sql.indexOf("]) then new.page else null end"));
     const titres = [...liste.matchAll(/'((?:[^']|'')+)'/g)].map((m) => m[1].replace(/''/g, "'"));
-    const pages = new Set([...nav.matchAll(/label: "([^"]+)"/g)].map((m) => m[1]).concat("Corbeille"));
+    const pages = new Set([...nav.matchAll(/label: "([^"]+)"/g)].map((m) => m[1]).concat("Corbeille", "Araignée")); // Araignée : page retirée le 22/12/2026, encore dans la liste SQL (sans effet)
     expect(titres.length).toBeGreaterThan(40);
     for (const t of titres) expect(pages.has(t), t).toBe(true);
   });

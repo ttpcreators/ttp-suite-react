@@ -1366,7 +1366,7 @@ export function Todo() {
             className="flex w-full flex-col gap-1 rounded-[14px] bg-panel px-3.5 py-3 text-left transition-colors hover:bg-rowhover"
           >
             <span className="flex items-baseline justify-between gap-2">
-              <span className="text-[12px] font-semibold text-muted-foreground">Où j'en suis</span>
+              <span className="text-[12px] font-semibold text-muted-foreground">Où j'en suis ?</span>
               {last?.date && <span className="text-[11px] tabular-nums text-faint">{last.who === "Créateur" ? "Le créateur, " : ""}le {last.date}</span>}
             </span>
             {last ? (

@@ -314,7 +314,7 @@ export function Sourcing() {
           <button type="button" onClick={() => setGuide(true)} className="flex h-9 items-center gap-1.5 rounded-full bg-field px-3.5 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover">
             <BookOpen className="h-3.5 w-3.5" /> Mode d'emploi
           </button>
-          <MetaQuotaBadge className="border-transparent bg-field" />
+          <MetaQuotaBadge />
         </div>
       </PageHeaderRow>
       {guide && <SourcingGuide initial={tab as GuideTool} onClose={closeGuide} />}

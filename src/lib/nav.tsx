@@ -2,7 +2,7 @@ import type { LucideIcon } from "@/components/icons";
 import {
   TtpBell, TtpBrief, TtpChecklist, TtpCollabs, TtpContacts, TtpContract, TtpDeadline, TtpExclu, TtpDm, TtpEngagement, TtpEvolution,
   TtpAgent, TtpFiles, TtpFolder, TtpHistory, TtpIdea, TtpInvoice, TtpLock, TtpMail, TtpMediakit, TtpPerson, TtpPipeline,
-  TtpPlanning, TtpPulse, TtpReport, TtpScouting, TtpSend, TtpSliders, TtpSourcing, TtpSearch, TtpSpider, TtpStar, TtpStats, TtpTag,
+  TtpPlanning, TtpPulse, TtpReport, TtpScouting, TtpSend, TtpSliders, TtpSourcing, TtpSearch, TtpStar, TtpStats, TtpTag,
   TtpTarget, TtpTemplate, TtpToday, TtpTodo, TtpTransfer, TtpGains,
 } from "@/components/icons/ttp-icons";
 
@@ -23,7 +23,6 @@ export type ViewId =
   | "pricing"
   | "vivier"
   | "sourcing"
-  | "araignee"
   | "base"
   | "collabs"
   | "mediakit"
@@ -156,7 +155,6 @@ export const NAV: NavFamily[] = [
       { id: "prospection", label: "Pipeline", icon: TtpPipeline },
       { id: "sourcing", label: "Sourcing", icon: TtpSourcing },
       { id: "base", label: "Base créateurs", icon: TtpSearch },
-      { id: "araignee", label: "Araignée", icon: TtpSpider },
     ],
   },
   {

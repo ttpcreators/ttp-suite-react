@@ -8,7 +8,7 @@ import { ChevronRight } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { useLiveKey } from "@/lib/useLive";
 import { getCache, setCache } from "@/lib/viewCache";
-import { TONE_TEXT } from "@/lib/statusTone";
+import { TONE_SOFT } from "@/lib/statusTone";
 import { cn } from "@/lib/utils";
 import {
   BOITES_VERIFIABLES,
@@ -147,7 +147,8 @@ export function EnvoisDuJour() {
               <span className="block truncate text-[14px] font-medium text-foreground">{e.a || "Destinataire inconnu"}</span>
               <span className="block truncate text-[13px] text-muted-foreground">{[e.objet, e.box].filter(Boolean).join(" · ")}</span>
             </span>
-            <span className={cn("shrink-0 text-[13px] font-medium tabular-nums", etat.ton ? TONE_TEXT[etat.ton] : "text-muted-foreground")}>{etat.texte}</span>
+            {/* Dans une petite bulle (Marc, 22/12). */}
+            <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-[12px] font-medium tabular-nums", etat.ton ? TONE_SOFT[etat.ton] : "bg-field text-muted-foreground")}>{etat.texte}</span>
           </div>
         ))}
       </div>

@@ -156,7 +156,7 @@ export function Sidebar({
                   >
                     <it.icon className="h-[18px] w-[18px]" strokeWidth={1.75} />
                     {n > 0 && (
-                      <span aria-hidden className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-foreground px-1 text-[9.5px] font-semibold tabular-nums text-background ring-2 ring-nav">
+                      <span aria-hidden className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[9.5px] font-medium tabular-nums text-primary-foreground ring-2 ring-nav">
                         {n > 99 ? "99+" : n}
                       </span>
                     )}

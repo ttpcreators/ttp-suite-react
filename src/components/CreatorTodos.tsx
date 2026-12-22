@@ -409,7 +409,7 @@ export function CreatorTodos(p: Props) {
             >
               <span className="flex items-baseline justify-between gap-2">
                 <span className={cn("text-[12px] font-semibold", awaits ? "text-primary" : "text-muted-foreground")}>
-                  {awaits ? t("Message de l'agence") : suivie ? t("Où ça en est") : t("Où j'en suis")}
+                  {awaits ? t("Message de l'agence") : suivie ? t("Où ça en est ?") : t("Où j'en suis ?")}
                 </span>
                 {last?.date && <span className="text-[11px] tabular-nums text-faint">{last.date}</span>}
               </span>
