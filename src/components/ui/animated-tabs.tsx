@@ -250,7 +250,7 @@ export function Tabs({ items, value, defaultValue, onValueChange, activation = "
         style={wrap ? undefined : fadeStyle}
         aria-label={label}
         className={cn(
-          "relative flex max-w-full gap-0.5 overflow-x-auto overscroll-x-contain rounded-[12px] bg-surface ring-1 ring-inset ring-border [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          "relative flex max-w-full gap-0.5 overflow-x-auto overscroll-x-contain rounded-[12px] bg-surface p-[3px] shadow-card ring-1 ring-inset ring-border [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
           // Une seule ligne qui défile au doigt (iOS) ; `wrap` pour les filtres à nombreuses options.
           wrap ? "flex-wrap" : "flex-nowrap",
           sm ? "p-0.5" : "p-1",

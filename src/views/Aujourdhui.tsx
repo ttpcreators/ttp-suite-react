@@ -2,7 +2,7 @@ import { fmtDay } from "@/lib/dates";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { TtpMail, TtpSpark } from "@/components/icons/ttp-icons";
 import { createPortal } from "react-dom";
-import { ArrowUpRight, Banknote, Check, ChevronRight, Pencil, Plus, X } from "@/components/icons";
+import { ArrowUpRight, Banknote, Check, ChevronRight, Pencil, Plus, Sun, X } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { dbUpdate } from "@/lib/db";
 import { cn, titleCase } from "@/lib/utils";
@@ -1343,7 +1343,11 @@ export function Aujourdhui() {
                 <section key={s.id} className="mb-6">
                   <div className="divide-y divide-border overflow-hidden rounded-[14px] border border-border bg-surface shadow-card">
                     <div className="flex items-baseline justify-between gap-3 px-4 py-3 sm:px-5">
-                      <h2 className="text-[17px] font-medium leading-tight text-foreground">{s.title}</h2>
+                      <h2 className="flex items-center gap-2 text-[17px] font-medium leading-tight text-foreground">
+                        {/* Un soleil à côté de « Aujourd'hui » (Marc, 22/12). */}
+                        {s.id === "today" && <Sun className="h-[18px] w-[18px] text-[#f5a524]" aria-hidden />}
+                        {s.title}
+                      </h2>
                       <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">{s.right}</span>
                     </div>
                     {s.shown.map((it) => (
