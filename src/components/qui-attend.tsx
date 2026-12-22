@@ -7,8 +7,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { ChevronRight } from "@/components/icons";
-import { InstagramIcon, WhatsAppIcon } from "@/components/ui/canal-icons";
-import { TtpMail } from "@/components/icons/ttp-icons";
+import { GmailIcon, InstagramIcon, WhatsAppIcon } from "@/components/ui/canal-icons";
 import { supabase } from "@/lib/supabase";
 import { useAppState, type AppState } from "@/lib/appState";
 import { useLiveKey } from "@/lib/useLive";
@@ -93,8 +92,8 @@ function useQuiAttend(voitAgent: boolean): Lu | null {
   return lu;
 }
 
-// Mail : l'icône de l'app ; Instagram et WhatsApp : leur vraie icône, dans leur couleur.
-const ICONE = { mail: TtpMail, dm: InstagramIcon, whatsapp: WhatsAppIcon } as const;
+// Mail (Gmail), Instagram et WhatsApp : leur vraie icône, dans leur couleur.
+const ICONE = { mail: GmailIcon, dm: InstagramIcon, whatsapp: WhatsAppIcon } as const;
 const CANAL = { mail: "Mail", dm: "Instagram", whatsapp: "WhatsApp" } as const;
 type Canal = keyof typeof CANAL;
 const ORDRE: Canal[] = ["mail", "dm", "whatsapp"];
@@ -179,7 +178,7 @@ export function QuiAttend({ voitAgent }: { voitAgent: boolean }) {
                   on ? "border-foreground bg-foreground text-background" : "border-border bg-surface text-muted-foreground hover:text-foreground",
                 )}
               >
-                {Icone && <Icone className={cn("shrink-0", c === "mail" ? "h-3.5 w-3.5" : "h-4 w-4")} />}
+                {Icone && <Icone className={cn("shrink-0", c === "mail" ? "h-3 w-4" : "h-4 w-4")} />}
                 {c === "tous" ? "Tous" : CANAL[c]}
                 <span className={cn("tabular-nums", on ? "text-background/70" : "text-faint")}>{c === "tous" ? liste.length : compte(c)}</span>
               </button>
@@ -200,7 +199,7 @@ export function QuiAttend({ voitAgent }: { voitAgent: boolean }) {
               className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50 disabled:cursor-default disabled:hover:bg-transparent"
             >
               <span role="img" aria-label={CANAL[a.canal]} className="grid h-6 w-6 shrink-0 place-items-center">
-                <Icone className={cn("shrink-0", a.canal === "mail" ? "h-[18px] w-[18px] text-muted-foreground" : "h-6 w-6")} />
+                <Icone className={cn("shrink-0", a.canal === "mail" ? "h-[18px] w-[22px]" : "h-6 w-6")} />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[14px] font-medium text-foreground">
