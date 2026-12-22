@@ -21,12 +21,14 @@ export function PhraseAccueil({ children }: { children: ReactNode }) {
 }
 
 /** « Ta prochaine étape » : une carte blanche mise en avant, un seul bouton bleu. Le titre ouvre le détail. */
-export function ProchaineEtape({ quand, titre, detail, bouton, busy, onAction, onOpen }: {
+export function ProchaineEtape({ quand, titre, detail, bouton, boutonInactif, busy, onAction, onOpen }: {
   quand: string | null;
   titre: string;
   detail: ReactNode;
   /** Sans bouton : aperçu de l'agence, l'action n'appartient qu'au créateur. */
   bouton?: string;
+  /** Aperçu de l'agence : le bouton grisé, pour voir ce que le créateur aura (sans action). */
+  boutonInactif?: string;
   busy?: boolean;
   onAction?: () => void;
   /** Absent : le titre n'ouvre rien de plus que le bouton. */
@@ -51,6 +53,11 @@ export function ProchaineEtape({ quand, titre, detail, bouton, busy, onAction, o
       >
         {bouton}
       </button>}
+      {!bouton && boutonInactif && (
+        <span aria-disabled className="mt-5 flex h-11 w-full cursor-default items-center justify-center truncate rounded-full border border-dashed border-border px-6 text-[14px] text-muted-foreground md:inline-flex md:w-auto">
+          {boutonInactif}
+        </span>
+      )}
     </section>
   );
 }

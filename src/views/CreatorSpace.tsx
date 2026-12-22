@@ -2977,7 +2977,7 @@ export function CreatorSpace({
     }
     const e = carteHaut.etape;
     const a = actionDepart(e);
-    const commun = { quand: null, bouton: a?.verbe, onAction: a?.run };
+    const commun = { quand: null, bouton: a?.verbe, onAction: a?.run, boutonInactif: preview && !a && e.etat === "a_faire" ? t("À faire depuis son espace") : undefined };
     if (e.id === "infos") {
       const noms = (e.manque ?? []).map((k, i) => (i && k !== "siren" ? nomChamp[k].toLowerCase() : nomChamp[k]));
       const liste = noms.length > 1 ? t("{a} et {b}", { a: noms.slice(0, -1).join(", "), b: noms[noms.length - 1] }) : noms[0];
@@ -2989,6 +2989,31 @@ export function CreatorSpace({
       : { ...commun, titre: t("Active les notifications"), detail: t("Un message de ton agence, un paiement : tu le sais tout de suite."), busy: push.busy };
   };
   const carteProps = carteDuHaut();
+  // Ses rendez-vous des 2 prochaines semaines (tournages, appels) : l'agence les met au planning.
+  const finRdv = (() => { const d = new Date(`${todayIso}T12:00:00`); d.setDate(d.getDate() + 13); return d.toISOString().slice(0, 10); })();
+  const prochainsRdv = events
+    .filter((e) => e.date && e.date.slice(0, 10) >= todayIso && e.date.slice(0, 10) <= finRdv)
+    .sort((x, y) => `${x.date}${x.time ?? ""}`.localeCompare(`${y.date}${y.time ?? ""}`))
+    .slice(0, 4);
+  /** Rien au planning (les rendez-vous à venir sont déjà dans « Ensuite ») : la carte dit où ils arriveront. */
+  const blocRdvVide = prochainsRdv.length === 0 && (
+    <ListeAccueil titre={t("Tes prochains rendez-vous")} onToutVoir={() => setTab("planning")}>
+      <p className="px-4 py-5 text-[14px] leading-snug text-muted-foreground md:px-5">{t("Rien de prévu ces 2 prochaines semaines. Tes tournages et tes rendez-vous s'afficheront ici.")}</p>
+    </ListeAccueil>
+  );
+  /** Les marques en discussion pour lui (sans montant) ; `vide` : la phrase d'attente au démarrage. */
+  const blocDiscussions = (vide: boolean) =>
+    discussions !== null && (discussions.length > 0 || vide) && (
+      <ListeAccueil titre={t("Marques en discussion")} onToutVoir={discussions.length > 0 ? () => { setMissionTab("discussions"); setTab("missions"); } : undefined}>
+        {discussions.length > 0 ? (
+          discussions.slice(0, 3).map((d) => (
+            <LigneAccueil key={d.id} titre={d.brand} detail={t(discussionStage(d.stage))} onClick={() => { setMissionTab("discussions"); setTab("missions"); }} />
+          ))
+        ) : (
+          <p className="px-4 py-5 text-[14px] leading-snug text-muted-foreground md:px-5">{t("Ton agence te prévient ici dès qu'une marque s'intéresse à toi.")}</p>
+        )}
+      </ListeAccueil>
+    );
   const suiteDepart = carteHaut?.type === "tache" ? aFaireDepart.filter((x) => x.id !== carteHaut.tache.id) : aFaireDepart;
   const resteDepart = (etapes ?? []).filter((e) => e.etat === "a_faire").length;
   // Contact de la marque : uniquement les contacts du créateur lui-même (RLS).
@@ -3371,7 +3396,14 @@ export function CreatorSpace({
           {/* Nouveau créateur (lot 3) : sa prochaine étape et la liste de départ, rien d'autre. */}
           {tab === "accueil" && etapes && (
             <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[1.25fr_1fr]">
-              {carteProps && <ProchaineEtape {...carteProps} />}
+              <div className="flex min-w-0 flex-col gap-7">
+                {carteProps && <ProchaineEtape {...carteProps} />}
+                {/* Ordinateur : sous l'étape. Téléphone : après la liste de départ (plus bas). */}
+                <div className="hidden min-w-0 flex-col gap-7 lg:flex">
+                  {suiteDepart.length === 0 && blocRdvVide}
+                  {blocDiscussions(true)}
+                </div>
+              </div>
               <div className="flex min-w-0 flex-col gap-7">
                 <ListeDepart lignes={etapes.map(ligneDepart)} busy={igBusy ? "instagram" : push.busy ? "notifications" : null} />
                 {suiteDepart.length > 0 && (
@@ -3380,6 +3412,10 @@ export function CreatorSpace({
                   </ListeAccueil>
                 )}
                 <CarteVendredi creator={name} />
+                <div className="flex min-w-0 flex-col gap-7 lg:hidden">
+                  {suiteDepart.length === 0 && blocRdvVide}
+                  {blocDiscussions(true)}
+                </div>
               </div>
             </div>
           )}
@@ -3434,6 +3470,9 @@ export function CreatorSpace({
                 )}
                 {/* Du vendredi au dimanche : ce que l'agence a fait pour lui (fonction carte-vendredi). */}
                 <CarteVendredi creator={name} />
+                {/* Rien à faire : ses marques en discussion (ou la phrase d'attente) et son planning. */}
+                {!aFaire[0] && blocDiscussions(true)}
+                {!aFaire[0] && blocRdvVide}
               </div>
               <div className="flex min-w-0 flex-col gap-7">
                 {collabsEnCours.length > 0 && (
@@ -3468,6 +3507,7 @@ export function CreatorSpace({
                   })}
                   <LigneAccueil titre={t("Déjà versé")} detail={net.last ? lastPayoutText(net.last) : t("Pas encore de versement.")} montant={formatEuro(net.paid)} onClick={() => setTab("gains")} />
                 </ListeAccueil>
+                {aFaire[0] && blocDiscussions(false)}
               </div>
             </div>
           )}
