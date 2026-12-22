@@ -161,7 +161,7 @@ export function InstagramCard({ creatorId, name, ig, onChange, className }: {
                   ? <>
                       <span className="font-medium text-dangertext">Connexion ratée</span> le {jour(dernier.at)}
                       {rates > 1 ? ` (${rates} essais)` : ""} : {RAISON_AGENCE[lireRaison(dernier.raison)]}.
-                      {" "}À faire : {actionAgence(lireRaison(dernier.raison), ig?.username ?? dernier.ig_username)}.
+                      {" "}À faire : {actionAgence(lireRaison(dernier.raison), ig?.username ?? dernier.ig_username, dernier.message)}.
                     </>
                   : "Jamais connecté. Couverture, vues et audience : il connecte son Instagram (depuis son espace, ou ici avec lui)."}
               </span>
