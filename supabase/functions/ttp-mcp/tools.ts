@@ -111,6 +111,8 @@ import { tacheEnDouble, type TacheOuverte } from "../_shared/todoDoublon.ts";
 import { taskEventTitles } from "../_shared/taskEvent.ts";
 import { CONTRACT_DRAFTS_KEY, DRAFT_OPTS, choisirCreateur, estRepresentation, lireBrouillons, normaliserBrouillon, resumeBrouillon } from "../_shared/contractDraft.ts";
 import { ligneContrat, texteContrat, trouverContrats } from "../_shared/contractLecture.ts";
+import { CONTRACT_SETTINGS_KEY, agenceDe, lireReglages } from "../_shared/contractSettings.ts";
+import { MODELES_CONTRATS_TOOLS } from "./modelesContrats.ts";
 import { cleanUser, construireBase, filtrerBase, ligneBase, type BaseCreateur, type BaseMeta, type BaseRow } from "../_shared/baseCreateurs.ts";
 import { langueAVerifier, MAX_ABONNES_RECRUTEMENT, raisonPasRecrutable } from "../_shared/recrutement.ts";
 import { disposTexte, isMois, moisCourant, moisDecale } from "../_shared/disposDuMois.ts";
@@ -5909,7 +5911,7 @@ const lireContrat: Tool = {
     const first = list[0];
     return ok([
       ...(list.length > 1 ? [`# Contrats · ${list.length}`, ...list.map(ligneContrat), "", `Texte du plus récent (${first.kind === "brouillon" ? "brouillon" : "enregistré"}, id ${first.id}) :`] : [ligneContrat(first), ""]),
-      texteContrat(first),
+      texteContrat(first, { ...lireReglages(st[CONTRACT_SETTINGS_KEY]), agence: agenceDe(lireReglages(st[CONTRACT_SETTINGS_KEY])) }),
     ].join("\n"));
   },
 };
@@ -5928,6 +5930,7 @@ export const TOOLS: Tool[] = [
   ...ENVOI_TOOLS,
   ...DOUBLONS_TOOLS,
   ...FAVORIS_TOOLS,
+  ...MODELES_CONTRATS_TOOLS,
 ];
 
 /**

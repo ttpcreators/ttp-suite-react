@@ -51,9 +51,9 @@ describe("Brouillons de contrat préparés par Claude", () => {
   });
 
   it("propose seulement des valeurs qui existent dans les menus du générateur de contrats", () => {
-    const moteur = readFileSync(join(__dirname, "../../../src/lib/brandContract.ts"), "utf8");
+    const moteur = readFileSync(join(__dirname, "brandClauses.ts"), "utf8");
     for (const valeurs of Object.values(DRAFT_OPTS)) {
-      for (const v of valeurs) expect(moteur, `valeur « ${v} » absente de brandContract.ts`).toContain(`{ v: "${v}"`);
+      for (const v of valeurs) expect(moteur, `valeur « ${v} » absente de brandClauses.ts`).toContain(`{ v: "${v}"`);
     }
   });
 

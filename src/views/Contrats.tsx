@@ -11,7 +11,8 @@ import { toast } from "@/components/ui/toast";
 import { ConfirmDialog } from "@/components/ui/action-menu";
 import { FolderTabs } from "@/components/ui/folder-tabs";
 import { contratsSubFromTab, contratsTabFromSub, type ContratsTab } from "@/lib/folderTabs";
-import { CasesBar, ContractDocument, FoldSection, HistoryPanel, PanelSection, SettingsPanel, SwitchRow, docIconBtn, docPrimaryBtn } from "@/components/contracts/contract-ui";
+import { ArticleAdjuster, CasesBar, ContractDocument, FoldSection, HistoryPanel, PanelSection, SettingsPanel, SwitchRow, docIconBtn, docPrimaryBtn } from "@/components/contracts/contract-ui";
+import { useContractSettings } from "@/lib/contractModeles";
 import { RepresentationContract, type ContractHist } from "@/views/RepresentationContract";
 import { ContractsHome } from "@/components/contracts/contracts-home";
 import { ApporteurContract } from "@/views/ApporteurContract";
@@ -21,12 +22,14 @@ import { useNavSub, useSetNavSub } from "@/lib/navSub";
 import { useIsFounder } from "@/lib/useFounder";
 import { Echeances } from "@/views/Echeances";
 import { Exclusivites } from "@/views/Exclusivites";
+import { ContratsModeles } from "@/views/ContratsModeles";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { durationToMonths } from "@/lib/contractDuration";
 import { CONTRACT_DRAFTS_KEY, type ContractDraft } from "../../supabase/functions/_shared/contractDraft.ts";
 import {
   COLLAB_OPTS, DUR_OPTS, EXCL_OPTS, PAYMENT_OPTS, RIGHTS_OPTS, SCENARIO_DEFAULT, TERRITORY_OPTS, TVA_OPTS, TYPE_META,
-  brandClauses, brandTerms, buildClauses, contractHTML, labelOf, refFor,
+  brandClauses, brandTerms, brandVars, buildClauses, contractHTML, labelOf, refFor,
+  sansNumero,
   type CtType, type Opt, type Scenario, type Term,
 } from "@/lib/brandContract";
 
@@ -54,6 +57,8 @@ type ContractCase = {
   tva?: string;
   exclScope?: string;
   defraiement?: boolean;
+  /** Textes ajustés pour ce contrat (clé = id de l'article, « id#titre » pour son titre). */
+  textes?: Record<string, string>;
 };
 type ContractConfigs = Record<string, ContractCase[]>;
 
@@ -147,7 +152,7 @@ export function Contrats() {
   const brandGen: CtType | null = genType && genType !== "apporteur" ? genType : null;
   // Fins de contrat (fondateurs seulement, comme l'ancienne page) et Exclusivités : onglets à part.
   const isFounder = useIsFounder() === true;
-  const extra = navSub === "exclusivites" || (navSub === "echeances" && isFounder) ? navSub : null;
+  const extra = navSub === "exclusivites" || ((navSub === "echeances" || navSub === "modeles") && isFounder) ? navSub : null;
   // `seq` remonte le générateur (formulaire neuf) ; `req` = contrat chargé par « Modifier ».
   const [edit, setEdit] = useState<{ seq: number; req: EditRequest | null }>({ seq: 0, req: null });
   // Dernier générateur ouvert : proposé en « Reprendre » sur la page d'arrivée.
@@ -195,6 +200,7 @@ export function Contrats() {
     { value: "apporteur", label: "Apporteur" },
     ...(isFounder ? [{ value: "echeances" as const, label: "Fins de contrat" }] : []),
     { value: "exclusivites", label: "Exclusivités" },
+    ...(isFounder ? [{ value: "modeles" as const, label: "Modèles" }] : []),
   ];
 
   return (
@@ -209,6 +215,7 @@ export function Contrats() {
     >
       {extra === "echeances" && <Echeances />}
       {extra === "exclusivites" && <Exclusivites />}
+      {extra === "modeles" && <ContratsModeles />}
       <div hidden={!!genType || !!extra}>
         <ContractsHome
           active={!genType && !extra}
@@ -292,6 +299,9 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
   const [tva, setTva] = useState(form0?.tva ?? SCENARIO_DEFAULT.tva);
   const [exclScope, setExclScope] = useState(form0?.exclScope ?? (form0 ? (form0.excl ? "cat30" : "non") : SCENARIO_DEFAULT.exclScope));
   const [defraiement, setDefraiement] = useState(form0?.defraiement ?? SCENARIO_DEFAULT.defraiement);
+  const [textes, setTextes] = useState<Record<string, string>>(form0?.textes ?? {});
+  // Contrats › Modèles : la fiche de l'agence et les textes communs à tous les contrats.
+  const { reglages, agence } = useContractSettings();
   const scenario: Scenario = { collab, rights, rightsDuration, territory, payment, tva, exclScope, defraiement };
   const [copied, setCopied] = useState(false);
   // `hist` : aperçu d'un contrat de l'historique (ne doit rien ré-archiver)
@@ -324,6 +334,7 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
     setTva(cs.tva ?? SCENARIO_DEFAULT.tva);
     setExclScope(cs.exclScope ?? (cs.excl ? "cat30" : "non"));
     setDefraiement(cs.defraiement ?? SCENARIO_DEFAULT.defraiement);
+    setTextes(cs.textes ?? {});
   };
 
   // Formulaire vierge (créateur sans modèle) : rien ne reste du créateur précédent.
@@ -343,6 +354,7 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
     setTva(SCENARIO_DEFAULT.tva);
     setExclScope(SCENARIO_DEFAULT.exclScope);
     setDefraiement(SCENARIO_DEFAULT.defraiement);
+    setTextes({});
   };
 
   // Au changement de créateur (ou à l'arrivée des configs), charge son 1er cas s'il en a un,
@@ -372,15 +384,27 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
   const exclLabel = labelOf(EXCL_OPTS, exclScope);
   const ref = refFor(ctName);
 
+  const fields = { ctType, brand, value, commission, duration, deliverables, collab, rights, rightsDuration, territory, payment, tva, exclScope, defraiement };
   const { parties, terms } = useMemo(
-    () => brandTerms({ ctType, brand, value, commission, duration, deliverables, collab, rights, rightsDuration, territory, payment, tva, exclScope, defraiement }, ctDisplay),
-    [ctType, brand, ctDisplay, deliverables, value, exclScope, duration, commission, collab, rights, rightsDuration, territory, payment, tva, defraiement],
+    () => brandTerms({ ctType, brand, value, commission, duration, deliverables, collab, rights, rightsDuration, territory, payment, tva, exclScope, defraiement }, ctDisplay, agence),
+    [ctType, brand, ctDisplay, deliverables, value, exclScope, duration, commission, collab, rights, rightsDuration, territory, payment, tva, defraiement, agence],
   );
 
   // Valeur HT (approx : en franchise 293 B, HT ≈ montant affiché) → déclenche la clause
   // de vigilance URSSAF au-delà de 5 000 € HT.
   const htNum = parseAmount(value);
-  const allClauses: Term[] = brandClauses(scenario, value, extra);
+  const modeleOpts = { type: ctType === "ugc" ? ("ugc" as const) : ("marque" as const), reglages, vars: brandVars(fields, ctDisplay, agence) };
+  const allClauses: Term[] = brandClauses(scenario, value, extra, { ...modeleOpts, propres: textes });
+  // « Ajuster les textes » : les articles du modèle (sans les clauses additionnelles), avec leur texte sans ajustement.
+  const baseClauses = brandClauses(scenario, value, [], modeleOpts);
+  const adjustable = baseClauses
+    .filter((c) => c.id)
+    .map((c) => {
+      const id = c.id as string;
+      const own = (textes[id] ?? "").trim();
+      const cur = allClauses.find((x) => x.id === id);
+      return { id, title: sansNumero(c.l), body: cur?.v ?? c.v, base: c.v, adjusted: !!own, modele: !own && (!!reglages.textes[modeleOpts.type]?.[id] || id.startsWith("+")) };
+    });
   const nextClauseNo = buildClauses(scenario, htNum).length + 1 + extra.length;
   const isBrand = ctType !== "repr";
 
@@ -390,7 +414,7 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
       meta.title.toUpperCase(),
       `Réf. ${ref}`,
       "",
-      `Parties : TTP Creators & ${ctDisplay} × ${brand || "[Marque]"}`,
+      `Parties : ${agence.nomCommercial} et ${ctDisplay} × ${brand || "[Marque]"}`,
       "",
       parties,
       "",
@@ -399,11 +423,11 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
       "CLAUSES",
       ...allClauses.map((c) => `${c.l}\n${c.v}`),
       "",
-      "Fait à Lyon — Pour TTP Creators / Pour " + ctDisplay,
+      `Fait à ${agence.villeSignature} — Pour ${agence.nomCommercial} / Pour ${ctDisplay}`,
     ].join("\n");
-  }, [meta.title, ref, ctDisplay, brand, parties, terms, allClauses]);
+  }, [meta.title, ref, ctDisplay, brand, parties, terms, allClauses, agence]);
 
-  const buildHTML = () => contractHTML({ ref, meta, ctName: ctDisplay, brand, parties, terms, clauses: allClauses });
+  const buildHTML = () => contractHTML({ ref, meta, ctName: ctDisplay, brand, parties, terms, clauses: allClauses, agence });
 
   const copyContract = async () => {
     try {
@@ -445,7 +469,7 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
 
   const saveCase = async () => {
     const name = caseName.trim() || "Cas";
-    const cs: ContractCase = { id: uid(), name, ctType, brand, value, commission, duration, deliverables, excl: exclScope !== "non", extra, collab, rights, rightsDuration, territory, payment, tva, exclScope, defraiement };
+    const cs: ContractCase = { id: uid(), name, ctType, brand, value, commission, duration, deliverables, excl: exclScope !== "non", extra, collab, rights, rightsDuration, territory, payment, tva, exclScope, defraiement, textes };
     let existed = false;
     const ok = await mutateConfigs((fresh) => {
       const list = fresh[ctName] ?? [];
@@ -490,7 +514,7 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
     let entry: ContractHistoryEntry | null = null;
     const ok = await mutateHistory((fresh) => {
       if (fresh.some((h) => h.html === html)) return {}; // déjà archivé à l'identique
-      const form: BrandForm = { ctType, brand, value, commission, duration, deliverables, excl: exclScope !== "non", extra, collab, rights, rightsDuration, territory, payment, tva, exclScope, defraiement };
+      const form: BrandForm = { ctType, brand, value, commission, duration, deliverables, excl: exclScope !== "non", extra, collab, rights, rightsDuration, territory, payment, tva, exclScope, defraiement, textes };
       const e: ContractHistoryEntry = { id: uid(), ts: Date.now(), ctType, ctName, brand, ref, title: meta.title, html, status: "pending", form };
       entry = e;
       return { upsert: [e], remove: historyOverflow(fresh) };
@@ -645,6 +669,20 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
               </div>
             )}
           </FoldSection>
+
+          <ArticleAdjuster
+            articles={adjustable}
+            open={!!openSec.textes}
+            onToggle={() => toggleSec("textes")}
+            onChange={(id, text) =>
+              setTextes((t) => {
+                const n = { ...t };
+                if (text.trim()) n[id] = text;
+                else delete n[id];
+                return n;
+              })
+            }
+          />
         </SettingsPanel>
 
         {/* ============ DOCUMENT (le vrai PDF, en direct) ============ */}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, Save, X } from "@/components/icons";
+import { Check, ChevronDown, PenLine, RotateCcw, Save, X } from "@/components/icons";
+import { AutoGrowTextField } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 
 /*
@@ -208,5 +209,58 @@ export function HistoryPanel({ title, count, empty, children }: { title: string;
       </header>
       {count === 0 ? <div className="px-5 py-8 text-center text-[13px] text-faint">{empty}</div> : <div className="max-h-[420px] divide-y divide-border overflow-y-auto">{children}</div>}
     </section>
+  );
+}
+
+/** Un article tel que le contrat en cours l'imprime, et son texte sans ajustement (modèle de l'agence ou origine). */
+export type AdjustableArticle = { id: string; title: string; body: string; base: string; adjusted: boolean; modele?: boolean };
+
+/**
+ * « Ajuster les textes » : chaque article du contrat se réécrit à la main pour CE contrat.
+ * `onChange(id, "")` remet le texte du modèle. Même dessin dans tous les générateurs.
+ */
+export function ArticleAdjuster({ articles, onChange, open, onToggle, intro }: { articles: AdjustableArticle[]; onChange: (id: string, text: string) => void; open: boolean; onToggle: () => void; intro?: string }) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const n = articles.filter((a) => a.adjusted).length;
+  return (
+    <FoldSection title="Ajuster les textes" summary={n ? `${n} article${n > 1 ? "s" : ""} ajusté${n > 1 ? "s" : ""}` : "Texte des modèles"} open={open} onToggle={onToggle}>
+      <p className="-mt-1 mb-3 text-[12px] leading-relaxed text-muted-foreground">
+        {intro ?? "Touche un article pour changer ses mots pour ce contrat seulement. Pour tous les contrats, passe par Contrats › Modèles."}
+      </p>
+      <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+        {articles.map((a, i) => {
+          const isOpen = editing === a.id;
+          return (
+            <div key={a.id}>
+              <button type="button" onClick={() => setEditing(isOpen ? null : a.id)} aria-expanded={isOpen} className="flex min-h-[48px] w-full items-center gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-rowhover/50">
+                <span className="w-5 shrink-0 text-[12px] tabular-nums text-faint">{i + 1}</span>
+                <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">{a.title}</span>
+                {a.adjusted ? (
+                  <span className="shrink-0 text-[12px] text-primary">Ajusté</span>
+                ) : a.modele ? (
+                  <span className="shrink-0 text-[12px] text-muted-foreground">Modèle de l'agence</span>
+                ) : null}
+                <PenLine className="h-4 w-4 shrink-0 text-faint" />
+              </button>
+              {isOpen && (
+                <div className="px-3.5 pb-3.5">
+                  <AutoGrowTextField label={`Texte de l'article ${i + 1}`} value={a.body} onChange={(x) => onChange(a.id, x.trim() === a.base.trim() ? "" : x)} minRows={6} />
+                  <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
+                    {a.adjusted && (
+                      <button type="button" onClick={() => onChange(a.id, "")} className={docBtn}>
+                        <RotateCcw className="h-3.5 w-3.5" /> Remettre le modèle
+                      </button>
+                    )}
+                    <button type="button" onClick={() => setEditing(null)} className={docBtn}>
+                      <Check className="h-3.5 w-3.5" /> OK
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </FoldSection>
   );
 }

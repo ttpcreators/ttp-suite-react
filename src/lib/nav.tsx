@@ -174,6 +174,7 @@ export const NAV: NavFamily[] = [
           { id: "apporteur", label: "Apporteur d'affaires" },
           { id: "echeances", label: "Fins de contrat", icon: TtpDeadline, pinnable: true },
           { id: "exclusivites", label: "Exclusivités", icon: TtpExclu, pinnable: true },
+          { id: "modeles", label: "Modèles" },
         ],
       },
       { id: "debrief", label: "Debrief", icon: TtpReport },

@@ -41,7 +41,7 @@ export function tabFromSub<T extends string>(sub: string | null | undefined, all
  * Représentation, Contrat UGC, Apporteur d'affaires), puis Fins de contrat et Exclusivités (anciennes pages,
  * mêmes ids : src/lib/pageMerges.ts).
  */
-export const CONTRATS_TABS = ["tous", "marque", "repr", "ugc", "apporteur", "echeances", "exclusivites"] as const;
+export const CONTRATS_TABS = ["tous", "marque", "repr", "ugc", "apporteur", "echeances", "exclusivites", "modeles"] as const;
 export type ContratsTab = (typeof CONTRATS_TABS)[number];
 
 export const contratsTabFromSub = (sub: string | null | undefined): ContratsTab => tabFromSub(sub, CONTRATS_TABS, "tous");

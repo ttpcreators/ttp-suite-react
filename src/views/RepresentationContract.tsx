@@ -16,13 +16,16 @@ import {
   rcDefaultConfig,
   representationText,
   representationHTML,
+  buildRepresentation,
+  RC_REGLAGES_KEY,
 } from "@/lib/representationContract";
+import { copieReglages, txtKey, useContractSettings } from "@/lib/contractModeles";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { fmtDay, todayISO } from "@/lib/dates";
 import { viewableUrl } from "@/lib/openLater";
 import { dbTrash } from "@/lib/trash";
 import { CONTRACT_DRAFTS_KEY, lireBrouillons, type ContractDraft } from "../../supabase/functions/_shared/contractDraft.ts";
-import { CasesBar, ContractDocument, FoldSection, HistoryPanel, PanelSection, SettingsPanel, SwitchRow, docBtn, docIconBtn, docPrimaryBtn } from "@/components/contracts/contract-ui";
+import { ArticleAdjuster, CasesBar, ContractDocument, FoldSection, HistoryPanel, PanelSection, SettingsPanel, SwitchRow, docBtn, docIconBtn, docPrimaryBtn } from "@/components/contracts/contract-ui";
 
 type Cfg = Record<string, string>;
 type SavedCase = { id: string; name: string; config: Cfg };
@@ -225,13 +228,16 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
   }, [ctName, cfgLoaded]);
 
   const set = (k: string, v: string) => setConfig((c) => ({ ...c, [k]: v }));
+  // Contrats › Modèles : fiche de l'agence et textes communs (un contrat enregistré en garde une copie).
+  const { effectifs, agence } = useContractSettings();
+  const htmlOf = (c: Cfg) => representationHTML(c, effectifs);
   const changeVariant = (variant: string) => setConfig((c) => ({ ...c, ...RC_VARIANTS.find((x) => x.key === variant)?.defaults, variante: variant }));
 
   const variantMeta = RC_VARIANTS.find((x) => x.key === config.variante) ?? RC_VARIANTS[0];
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(representationText(config));
+      await navigator.clipboard.writeText(representationText(config, effectifs));
       setCopied(true);
       toast("Contrat copié");
       window.setTimeout(() => setCopied(false), 1600);
@@ -241,7 +247,7 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
   };
   const downloadPDF = () => {
     // Ouvre la boîte d'impression → « Enregistrer au format PDF » (vrai PDF, texte net).
-    printHtml(representationHTML(config));
+    printHtml(htmlOf(config));
     toast("Dans la fenêtre : choisis « Enregistrer au format PDF »");
   };
 
@@ -268,7 +274,7 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
       return;
     }
     const name = caseName.trim() || "Cas";
-    const cs: SavedCase = { id: uid(), name, config };
+    const cs: SavedCase = { id: uid(), name, config: Object.fromEntries(Object.entries(config).filter(([k]) => k !== RC_REGLAGES_KEY)) };
     let existed = false;
     const ok = await mutateConfigs((fresh) => {
       const list = fresh[ctName] ?? [];
@@ -302,7 +308,9 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
     savingRef.current = true;
     setSaving(true);
     try {
-      const html = representationHTML(config);
+      // Copie des modèles gardée dans le contrat : il se réimprime tel qu'il a été fait.
+      const saved: Cfg = { ...config, [RC_REGLAGES_KEY]: copieReglages(effectifs, "repr", agence) };
+      const html = representationHTML(saved);
       const title = `Contrat de représentation · ${config.talentNom.trim()}`;
       const slug = (config.talentNom.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40) || "talent").replace(/^-|-$/g, "");
       const path = `contracts/${slug}-${Date.now()}.html`;
@@ -331,7 +339,7 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
         creator,
         title,
         variante: config.variante,
-        config,
+        config: saved,
         createdAt: new Date().toISOString(),
         path,
         status: "pending",
@@ -507,7 +515,18 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
     return `${on} sur ${bools.length} activé${on > 1 ? "s" : ""}`;
   };
   const [variantName, ...variantRest] = variantMeta.label.split(/\s+—\s+/);
-  const html = representationHTML(config);
+  const html = htmlOf(config);
+  // « Ajuster les textes » : chaque article tel qu'il s'imprime, et sans ajustement pour ce contrat.
+  const sansAjustements = Object.fromEntries(Object.entries(config).filter(([k]) => !k.startsWith("txt:")));
+  const built = buildRepresentation(config, effectifs);
+  const base = buildRepresentation(sansAjustements, effectifs);
+  const adjustable = [
+    { id: "preambule", title: "Préambule", body: built.preambule, base: base.preambule },
+    ...built.articles.filter((a) => a.id && a.id !== "conditions_particulieres").map((a) => ({ id: a.id as string, title: a.title, body: a.body, base: base.articles.find((b) => b.id === a.id)?.body ?? a.body })),
+  ].map((a) => {
+    const own = !!(config[txtKey(a.id)] ?? "").trim();
+    return { ...a, adjusted: own, modele: !own && (a.id.startsWith("+") || !!effectifs.textes.repr?.[a.id]) };
+  });
 
   return (
     <div ref={rootRef} className="scroll-mt-4">
@@ -574,6 +593,13 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
               </FoldSection>
             );
           })}
+
+          <ArticleAdjuster
+            articles={adjustable}
+            open={!!openGroups.__textes}
+            onToggle={() => setOpenGroups((o) => ({ ...o, __textes: !o.__textes }))}
+            onChange={(id, text) => set(txtKey(id), text)}
+          />
         </SettingsPanel>
 
         {/* ── Document (le vrai PDF, en direct) ── */}
