@@ -273,7 +273,7 @@ export function Compta() {
           </div>
         </div>
         <Op>=</Op>
-        <div className="rounded-[20px] bg-panel px-4 py-3 max-md:-mx-1">
+        <div className="px-1 py-1">
           <div className="text-[13px] font-medium text-foreground">Vraiment disponible</div>
           <div className={cn("mt-1.5 text-[26px] font-medium leading-none tracking-[-0.03em] tabular-nums sm:text-[36px]", box.dispo < 0 ? "text-dangertext" : "text-foreground")}>{formatEuro(box.dispo)}</div>
           <div className="mt-2 text-[12px] text-muted-foreground">{box.dispo < 0 ? "Il manque de quoi tout mettre de côté" : "Ce que l'agence peut dépenser"}</div>
@@ -361,7 +361,7 @@ export function Compta() {
                     </div>
                     <div className="shrink-0 text-right tabular-nums">
                       <div className="text-[14px] font-medium text-foreground">{formatEuro(t.net)}</div>
-                      <div className="text-[11px] text-faint">{formatEuro(t.commission)} − {formatEuro(t.social)}</div>
+                      <div className="text-[12px] text-faint">{formatEuro(t.commission)} de commission − {formatEuro(t.social)} d'URSSAF</div>
                     </div>
                     <ChevronDown className={cn("h-4 w-4 shrink-0 text-faint transition-transform", open && "rotate-180")} />
                   </button>

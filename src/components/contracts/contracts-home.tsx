@@ -269,7 +269,7 @@ export function ContractsHome({
         onChange={(v) => setTab(v as StatusTab)}
         items={(["all", "signed", "pending", "changes"] as StatusTab[]).map((t) => ({
           value: t,
-          label: t === "all" ? "Tous les statuts" : TAB_LABEL[t],
+          label: t === "all" ? "Statut : tous" : TAB_LABEL[t],
           count: t === "all" ? undefined : counts[t] || undefined,
           dot: t === "pending" && pending > 0 ? "bg-wait" : undefined,
         }))}
