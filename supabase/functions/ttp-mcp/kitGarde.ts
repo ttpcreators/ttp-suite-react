@@ -10,12 +10,13 @@
 // d'abonnés doivent être donnés (`chiffres_kit`) pour être comparés.
 // Une réponse dans un fil existant, sans kit joint ni lien de kit, n'est pas de la prospection.
 // Depuis le 23/12/2026, le même contrôle lit aussi les exclusivités (_shared/excluMail.ts) : un
-// créateur sous exclusivité confirmée n'est ni proposé ni envoyé à une marque concurrente.
+// créateur sous exclusivité confirmée n'est ni proposé ni envoyé à une marque concurrente. Les
+// relances de la file aussi ; une réponse hors de la file reçoit une remarque à sa préparation.
 // ============================================================================
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { readAppState } from "../_shared/appState.ts";
-import { controleExclusivites, marquesDuMail, type FicheMarque } from "../_shared/excluMail.ts";
+import { controleExclusivites, createursCites, marquesDuMail, type FicheMarque } from "../_shared/excluMail.ts";
 import { readExclusivites } from "../_shared/exclusivites.ts";
 import { ilikeExact } from "../_shared/ilikeExact.ts";
 import { jourParis } from "../_shared/memoireAgence.ts";
@@ -49,6 +50,8 @@ export type MailAVerifier = {
   kitVerifie?: boolean;
   /** À l'envoi d'un brouillon (les pièces ne sont connues que par leur nom). */
   envoiBrouillon?: boolean;
+  /** Le mail part par la file de prospection : une réponse y est une relance. */
+  enFile?: boolean;
 };
 /** `refus` : le mail ne doit être ni préparé ni envoyé (message pour Alfred) ; sinon null. */
 export type Verdict = { refus: string | null; kitJoint: boolean; note: string };
@@ -77,12 +80,24 @@ async function fichesMarques(sb: SupabaseClient, emails: string[]): Promise<Fich
   return (data as FicheMarque[] | null) ?? [];
 }
 
+/** Les exclusivités que ce mail toucherait. `noms` : tout le roster (un prénom seul doit y être unique). */
+async function exclusivitesDuMail(sb: SupabaseClient, m: MailAVerifier, registre: unknown, reconnus: string[], noms: string[], maintenant: Date, reponse = false) {
+  const liste = readExclusivites(registre);
+  const createurs = liste.length ? [...new Set([...reconnus, ...createursCites(liste, noms, `${m.objet}\n${m.texte}`)])] : [];
+  if (!createurs.length) return { refus: null, remarque: "" };
+  const dest = [...m.a, ...m.copies];
+  const r = controleExclusivites({ createurs, marques: marquesDuMail(dest, await fichesMarques(sb, dest), AGENCE), liste, jour: jourParis(maintenant.getTime()), reponse });
+  return m.envoiBrouillon && r.refus ? { ...r, refus: r.refus.replace("Rien n'est préparé ni envoyé", "Rien n'est envoyé") } : r;
+}
+
 /** Vérifie les media kits d'un mail, et les exclusivités des créateurs qu'il propose. */
 export async function verifierKitsDuMail(sb: SupabaseClient, m: MailAVerifier, maintenant = new Date()): Promise<Verdict> {
   const texte = `${m.objet}\n${m.texte}`;
   const prospection = !m.reponse || m.pieces.length > 0 || slugsCites(texte).length > 0;
-  if (!prospection) return PASSE;
+  // Un brouillon de réponse envoyé hors de la file : Marc vient de le valider, remarque déjà donnée.
+  if (!prospection && m.envoiBrouillon && !m.enFile) return PASSE;
   const fiches = await roster(sb);
+  if (!fiches && !prospection && !m.enFile) return PASSE;
   if (!fiches) return refuse("Vérification du media kit impossible (lecture du roster) : rien n'est parti. Ne retire pas `createur` pour passer : signale le blocage à Marc en VIGILANCE.");
   let aliases: { creator?: string | null; alias?: string | null }[] = [];
   if (m.alias) {
@@ -93,6 +108,19 @@ export async function verifierKitsDuMail(sb: SupabaseClient, m: MailAVerifier, m
     createur: m.createur, alias: m.alias, aliases, a: m.a, copies: m.copies, texte,
     slugs: m.pieces.filter((p) => p.site && p.slug).map((p) => p.slug as string),
   });
+  const registre = () => readAppState(sb).catch((e: unknown) => {
+    console.error("kitGarde exclusivités : registre illisible", (e as Error).message);
+    // Dans la file, une lecture ratée est passagère : l'envoi est retenté 15 minutes plus tard.
+    if (m.enFile) throw new Error("registre des exclusivités illisible");
+    return null;
+  });
+  const reconnus = createurs.map((c) => c.name);
+  const noms = fiches.map((c) => c.name);
+  if (!prospection) {
+    const st = await registre();
+    const r = st ? await exclusivitesDuMail(sb, m, st.exclusivites, reconnus, noms, maintenant, !m.enFile) : null;
+    return r?.refus ? refuse(r.refus) : { ...PASSE, note: r?.remarque ?? "" };
+  }
   // Brouillon préparé avant ce garde-fou (ou sans vérification) avec un media kit joint.
   if (m.envoiBrouillon && m.pieces.length && !m.kitVerifie) {
     return refuse(`Rien n'est envoyé : ce brouillon joint un media kit (${m.pieces.map((p) => p.nom).join(", ")}) qui n'a pas été vérifié à sa préparation. Refais le brouillon avec creer_brouillon_mail (même destinataire et même objet : il le remplace), le kit y sera comparé aux chiffres réels.`);
@@ -101,20 +129,12 @@ export async function verifierKitsDuMail(sb: SupabaseClient, m: MailAVerifier, m
   if (m.pieces.length && !m.kitVerifie && !createurs.length) {
     return refuse("Rien n'est préparé : un media kit est joint mais le créateur proposé n'est pas reconnu. Indique-le avec `createur` (nom du roster) pour que son kit soit comparé aux chiffres réels.");
   }
-  if (!createurs.length) return PASSE;
-  let st: Awaited<ReturnType<typeof readAppState>>;
-  try {
-    st = await readAppState(sb);
-  } catch (e) {
-    // Sans le registre, une exclusivité pourrait être cassée sans bruit : rien ne part, on réessaie.
-    console.error("kitGarde exclusivités : registre illisible", (e as Error).message);
-    return refuse("Vérification des exclusivités impossible (lecture de l'app) : rien n'est parti. Réessaie dans quelques minutes. Si ça continue, signale le blocage à Marc en VIGILANCE.");
-  }
-  const exclu = controleExclusivites({
-    createurs: createurs.map((c) => c.name), marques: marquesDuMail([...m.a, ...m.copies], await fichesMarques(sb, [...m.a, ...m.copies]), AGENCE),
-    liste: readExclusivites(st.exclusivites), jour: jourParis(maintenant.getTime()),
-  });
-  if (exclu.refus) return refuse(m.envoiBrouillon ? exclu.refus.replace("Rien n'est préparé ni envoyé", "Rien n'est envoyé") : exclu.refus);
+  const st = await registre();
+  // Sans le registre, une exclusivité pourrait être cassée sans bruit : rien ne part, on réessaie.
+  if (!st) return createurs.length ? refuse("Vérification des exclusivités impossible (lecture de l'app) : rien n'est parti. Réessaie dans quelques minutes. Si ça continue, signale le blocage à Marc en VIGILANCE.") : PASSE;
+  const exclu = await exclusivitesDuMail(sb, m, st.exclusivites, reconnus, noms, maintenant);
+  if (exclu.refus) return refuse(exclu.refus);
+  if (!createurs.length) return { ...PASSE, note: exclu.remarque };
   const mesures: Mesure[] = Array.isArray(st.engagementHistory) ? (st.engagementHistory as Mesure[]) : [];
   const declares = (Array.isArray(m.chiffresKit) ? m.chiffresKit : m.chiffresKit && typeof m.chiffresKit === "object" ? [m.chiffresKit] : []) as Json[];
   const declarePour = (nom: string): Json | null => {
@@ -145,13 +165,13 @@ export async function verifierKitsDuMail(sb: SupabaseClient, m: MailAVerifier, m
 const adresses = (v: string) => v.split(",").map((x) => x.trim()).filter(Boolean);
 
 /** Le garde-fou pour sendDraft : relit le brouillon tel qu'il partira (message de refus ou null). */
-export function verifierBrouillon(sb: SupabaseClient, createur?: string): (b: BrouillonLu) => Promise<string | null> {
+export function verifierBrouillon(sb: SupabaseClient, createur?: string, enFile = false): (b: BrouillonLu) => Promise<string | null> {
   return async (b) => {
     const v = await verifierKitsDuMail(sb, {
       createur, alias: b.from, a: adresses(b.to), copies: [...adresses(b.cc), ...adresses(b.bcc)],
       objet: b.subject, texte: b.text, reponse: b.reponse,
       pieces: piecesKit(b.files.map((nom) => ({ nom }))),
-      kitVerifie: b.kit.toLowerCase() === "verifie", envoiBrouillon: true,
+      kitVerifie: b.kit.toLowerCase() === "verifie", envoiBrouillon: true, enFile,
     });
     return v.refus;
   };
