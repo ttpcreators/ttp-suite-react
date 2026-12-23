@@ -35,3 +35,16 @@ describe("explication d'une déclaration URSSAF", () => {
     expect(e?.action).toContain("« C'est déclaré » ci-dessous");
   });
 });
+
+describe("explication d'un point prévu avec un créateur", () => {
+  it("le jour même : c'est prévu aujourd'hui, et noter l'échange fait disparaître la ligne", () => {
+    const e = explainItem({ kind: "point", lateDays: 0, creatorName: "CRÉATRICE DÉMO" });
+    expect(e?.meaning).toBe("Tu as prévu de faire le point avec Créatrice aujourd'hui : c'est noté dans son journal d'accompagnement.");
+    expect(e?.action).toContain("note l'échange dans le journal de sa fiche");
+  });
+  it("en retard : la date est passée et aucun échange n'a été noté depuis", () => {
+    const e = explainItem({ kind: "point", lateDays: 4, creatorName: "Créateur Démo" });
+    expect(e?.meaning).toBe("Le point prévu avec Créateur date d'il y a 4 jours, et aucun échange n'a été noté depuis.");
+    expect(e?.action).toContain("change sa date");
+  });
+});

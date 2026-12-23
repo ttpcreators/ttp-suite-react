@@ -56,6 +56,8 @@ type ItemLike = {
   unread?: number;
   marque?: { raison: "devis" | "sequence" | "immobile"; brand: string; jours: number; email: string; sansReponse?: number } | null;
   declaration?: { title: string; deadline: string | null; ca: number; amount: number } | null;
+  /** Point prévu avec un créateur (journal d'accompagnement). */
+  creatorName?: string;
 };
 
 /** Explication d'une ligne d'Aujourd'hui, ou null si la ligne parle d'elle-même (tâche, rendez-vous). */
@@ -125,6 +127,16 @@ export function explainItem(it: ItemLike): Explain | null {
       return {
         meaning: `Le chiffre d'affaires de la période (${formatEuro(d.ca)}) est à déclarer à l'URSSAF, et les cotisations (${formatEuro(d.amount)}) à payer, avant le ${date}.`,
         action: "Déclare et paie sur le site de l'URSSAF, puis touche « C'est déclaré » ci-dessous.",
+      };
+    }
+    case "point": {
+      const name = first(it.creatorName) || "ce créateur";
+      const tard = it.lateDays ?? 0;
+      return {
+        meaning: tard > 0
+          ? `Le point prévu avec ${name} date d'il y a ${tard} jour${tard > 1 ? "s" : ""}, et aucun échange n'a été noté depuis.`
+          : `Tu as prévu de faire le point avec ${name} aujourd'hui : c'est noté dans son journal d'accompagnement.`,
+        action: "Fais le point, puis note l'échange dans le journal de sa fiche : la ligne disparaît. S'il est reporté, change sa date dans le journal.",
       };
     }
     default:

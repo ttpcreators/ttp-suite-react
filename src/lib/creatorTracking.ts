@@ -144,16 +144,60 @@ export const TRAJECTORY_META: Record<Trajectory, { label: string; dot: string }>
   difficulte: { label: "En difficulté", dot: "bg-wait" },
 };
 
-export type Alert = { kind: "sousperf" | "derive" | "renouvellement" | "conformite"; label: string; level: "warn" | "danger" };
+export type Alert = { kind: "sousperf" | "derive" | "renouvellement" | "conformite" | "silence" | "sanscollab" | "du"; label: string; level: "warn" | "danger" };
+
+/**
+ * Seuils des alertes de suivi (lot 1 « Suivi des créateurs », 23 déc. 2026). Proposés à Marc,
+ * à changer ici : la fiche, le tableau du roster et la page Aujourd'hui lisent ces valeurs.
+ */
+export const SILENCE_JOURS = 30;
+export const SANS_COLLAB_MOIS = 3;
+export const DU_JOURS = 30;
+
+/** Mois entiers écoulés entre deux jours AAAA-MM-JJ (du 10 août au 9 nov. : 2 ; au 10 nov. : 3). */
+export function moisEntre(a: string | null | undefined, b: string | null | undefined): number | null {
+  const lire = (s: string | null | undefined) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s ?? ""));
+    return m ? { y: Number(m[1]), mo: Number(m[2]), d: Number(m[3]) } : null;
+  };
+  const da = lire(a);
+  const db = lire(b);
+  if (!da || !db) return null;
+  return (db.y - da.y) * 12 + (db.mo - da.mo) - (db.d < da.d ? 1 : 0);
+}
+
+/** Jours entre deux jours AAAA-MM-JJ (b moins a) ; null si l'un des deux est illisible. */
+export function joursEntre(a: string | null | undefined, b: string | null | undefined): number | null {
+  const lire = (s: string | null | undefined) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s ?? ""));
+    return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+  };
+  const da = lire(a);
+  const db = lire(b);
+  return da == null || db == null ? null : Math.round((db - da) / 86_400_000);
+}
 
 /** Alertes calculées pour un créateur, à partir de son profil + son dernier mois + échéances. */
 export function computeAlerts(opts: {
   profile: EditorialProfile;
   lastMonth?: MonthEntry;
-  deadlineInDays?: number | null; // jours avant renouvellement de deal (null si aucun)
+  /** Jours jusqu'au dernier jour de son contrat (0 : c'est aujourd'hui ; négatif : terminé ; null : aucun contrat). */
+  deadlineInDays?: number | null;
+  /** Jour local AAAA-MM-JJ (défaut : aujourd'hui). */
+  today?: string;
+  /** Son journal d'accompagnement (alerte « aucun échange noté »). */
+  journal?: JournalEntry[];
+  /** Ses collabs : combien en cours, et le jour (AAAA-MM-JJ) de la dernière ; absent tant qu'elles ne sont pas lues. */
+  collabs?: { enCours: number; derniere: string | null };
+  /**
+   * Jour (AAAA-MM-JJ) où la marque a payé la plus ancienne facture dont sa part n'est pas
+   * encore versée ; null ou absent : rien en attente, ou montants réservés aux fondateurs.
+   */
+  duDepuis?: string | null;
 }): Alert[] {
   const out: Alert[] = [];
   const { profile, lastMonth, deadlineInDays } = opts;
+  const today = opts.today ?? todayISO();
   // Sous-performance : cadence réelle du dernier mois < 70 % de la cadence recommandée.
   if (lastMonth) {
     const reco = cadenceTotal(profile.cadenceReco);
@@ -163,13 +207,29 @@ export function computeAlerts(opts: {
   }
   // Renouvellement de deal qui approche (≤ 30 jours).
   if (deadlineInDays != null && deadlineInDays <= 30) {
-    out.push({ kind: "renouvellement", label: deadlineInDays <= 0 ? "Contrat terminé" : `Renouvellement dans ${deadlineInDays} j`, level: deadlineInDays <= 7 ? "danger" : "warn" });
+    const label = deadlineInDays < 0 ? "Contrat terminé" : deadlineInDays === 0 ? "Contrat : dernier jour aujourd'hui" : `Renouvellement dans ${deadlineInDays} j`;
+    out.push({ kind: "renouvellement", label, level: deadlineInDays <= 7 ? "danger" : "warn" });
   }
   // Conformité loi 2023-451 : à vérifier tant que le champ n'est pas marqué « ok ».
   const conf = norm(profile.conformite);
   if (profile.conformite && conf !== "ok" && conf !== "conforme" && conf !== "à jour" && conf !== "a jour") {
     out.push({ kind: "conformite", label: "Mentions « Publicité » à vérifier", level: "warn" });
   }
+  // Plus d'échange noté au journal depuis plus de SILENCE_JOURS jours, et aucun point à venir.
+  // Un journal jamais rempli ne dit rien : l'app ne sait pas si on s'est parlé.
+  const silence = joursEntre(lastContact(opts.journal), today);
+  if (silence != null && silence > SILENCE_JOURS && !nextPoint(opts.journal, today)) {
+    out.push({ kind: "silence", label: `Aucun échange noté depuis ${silence} j`, level: "warn" });
+  }
+  // Aucune collab en cours, et la dernière date de SANS_COLLAB_MOIS mois ou plus. Jamais eu de
+  // collab : le délai compte depuis son entrée dans l'agence (inconnue : pas d'alerte).
+  if (opts.collabs && opts.collabs.enCours === 0) {
+    const mois = moisEntre(opts.collabs.derniere ?? profile.dateEntree, today);
+    if (mois != null && mois >= SANS_COLLAB_MOIS) out.push({ kind: "sanscollab", label: `Aucune collab depuis ${mois} mois`, level: "warn" });
+  }
+  // La marque a payé depuis plus de DU_JOURS jours et sa part n'est toujours pas versée.
+  const attente = joursEntre(opts.duDepuis, today);
+  if (attente != null && attente > DU_JOURS) out.push({ kind: "du", label: `Reversement en attente depuis ${attente} j`, level: "warn" });
   return out;
 }
 
@@ -182,14 +242,6 @@ export function trajectoryOf(alerts: Alert[]): Trajectory {
 
 // ───────────────────── dérivés pour le tableau de bord ──────────────────
 
-/** Jours restants avant la fin d'un deal (début + durée en mois). null si date invalide. */
-export function contractDaysLeft(start: string, months: number): number | null {
-  const d = new Date(start);
-  if (Number.isNaN(d.getTime())) return null;
-  d.setMonth(d.getMonth() + (months || 0));
-  return Math.ceil((d.getTime() - Date.now()) / 86_400_000);
-}
-
 /** Dernier mois suivi (le plus récent). */
 export function lastMonthOf(entries: MonthEntry[] | undefined): MonthEntry | undefined {
   if (!entries?.length) return undefined;
@@ -200,6 +252,24 @@ export function lastMonthOf(entries: MonthEntry[] | undefined): MonthEntry | und
 export function lastContact(journal: JournalEntry[] | undefined): string | null {
   if (!journal?.length) return null;
   return [...journal].sort((a, b) => (b.date || "").localeCompare(a.date || ""))[0].date || null;
+}
+
+/**
+ * Le point prévu au journal et pas encore tenu. Le point qui compte est celui fixé lors de
+ * l'échange le plus récent qui en fixe un : un point déplacé ensuite ne relance plus sur son
+ * ancienne date. Il est en attente quand sa date est aujourd'hui ou passée et qu'aucun échange
+ * n'a été noté ce jour-là ou après. `retard` : jours écoulés depuis la date prévue (0 = c'est
+ * aujourd'hui). Noter l'échange au journal, ou décaler la date, le fait disparaître.
+ */
+export function pointEnAttente(journal: JournalEntry[] | undefined, today: string = todayISO()): { date: string; retard: number } | null {
+  const list = journal ?? [];
+  const plan = list
+    .filter((j) => /^\d{4}-\d{2}-\d{2}/.test(j.prochainPoint ?? ""))
+    .sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.prochainPoint.localeCompare(a.prochainPoint))[0];
+  const date = plan?.prochainPoint.slice(0, 10);
+  if (!date || date > today) return null;
+  if (list.some((j) => (j.date || "") >= date)) return null;
+  return { date, retard: joursEntre(date, today) ?? 0 };
 }
 
 /** Prochaine date de « prochain point » à venir (>= aujourd'hui), ou null. */

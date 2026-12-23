@@ -12,14 +12,17 @@ import { useCreators } from "@/lib/useCreators";
 import {
   norm, normProfile, emptyProfile, PROFILES_KEY, CADENCE_FIELDS, cadenceTotal, emptyCadence,
   PLATFORMS_PRIO, platPrioLabel, MONTHLY_KEY, emptyMonth, monthLabel, currentMonth,
-  JOURNAL_KEY, EXCHANGE_META, computeAlerts, trajectoryOf, TRAJECTORY_META,
-  contractDaysLeft, lastMonthOf, lastContact, nextPoint,
+  JOURNAL_KEY, EXCHANGE_META, trajectoryOf, TRAJECTORY_META,
+  lastContact, nextPoint, pointEnAttente,
   ROADMAP_TABLE, roadmapFrom, normRoadmap, normSelfCadence,
-  type EditorialProfile, type PlatPrio, type Cadence, type MonthEntry, type JournalEntry, type ExchangeType, type SelfCadence,
+  type Alert, type EditorialProfile, type PlatPrio, type Cadence, type MonthEntry, type JournalEntry, type ExchangeType, type SelfCadence,
 } from "@/lib/creatorTracking";
 import { DateInput, MonthPicker } from "@/components/ui/date-range-picker";
 import { useT } from "@/lib/i18n";
 import { EMPTY, fmtDay } from "@/lib/dates";
+import { alertesCreateur } from "@/lib/suiviCreateur";
+import { enregistrerJournal } from "@/lib/creatorJournalDb";
+import { useSuiviBlobs, useSuiviSignals } from "@/lib/useSuiviCreateur";
 import { LoadingRows } from "@/components/ui/loading";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -645,8 +648,9 @@ export function JournalCard({ name }: { name: string }) {
     if (loadedKey !== key) return toast("Journal pas encore chargé, patiente ou recharge");
     setSaving(true);
     try {
-      // N'envoie QUE le journal de ce créateur (fusion côté base).
-      const ok = await mergeAppStateKey(JOURNAL_KEY, { [key]: list });
+      // N'envoie QUE le journal de ce créateur (fusion côté base), puis fait relire la fiche : le
+      // bloc « Où on en est » et la phrase d'alerte, juste au-dessus, lisent ce journal.
+      const ok = await enregistrerJournal(key, list);
       if (ok) {
         savedJ.current = list;
         setMode("view");
@@ -750,37 +754,14 @@ export function JournalCard({ name }: { name: string }) {
 
 // ───────────────────────── alertes + roster trajectoire ─────────────────────
 
-type CtDeadline = { id: string; creator: string; start: string; months: number };
 const frShort = (iso: string | null): string => {
   if (!iso) return "—";
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
 };
 
-/** Lit tous les blobs de suivi (profils, mensuel, journal, échéances) en une fois. */
-function useTracking() {
-  const { data: profiles } = useAppState<Record<string, EditorialProfile>>((s: AppState) => (s[PROFILES_KEY] as Record<string, EditorialProfile>) ?? {});
-  const { data: monthly } = useAppState<Record<string, MonthEntry[]>>((s: AppState) => (s[MONTHLY_KEY] as Record<string, MonthEntry[]>) ?? {});
-  const { data: journal } = useAppState<Record<string, JournalEntry[]>>((s: AppState) => (s[JOURNAL_KEY] as Record<string, JournalEntry[]>) ?? {});
-  const { data: deadlines } = useAppState<CtDeadline[]>((s: AppState) => (s["contractDeadlines"] as CtDeadline[]) ?? []);
-  return { profiles: profiles ?? {}, monthly: monthly ?? {}, journal: journal ?? {}, deadlines: deadlines ?? [] };
-}
-function deadlineDaysFor(name: string, deadlines: CtDeadline[]): number | null {
-  // Contrat dont la fin est la PLUS TARDIVE (pas le premier trouvé).
-  let best: number | null = null;
-  for (const d of deadlines) {
-    if (norm(d.creator) !== norm(name)) continue;
-    const left = contractDaysLeft(d.start, d.months);
-    if (left != null && (best == null || left > best)) best = left;
-  }
-  return best;
-}
-
-/** Bandeau d'alertes d'un créateur (haut de sa fiche). */
-export function CreatorAlerts({ name }: { name: string }) {
-  const { profiles, monthly, deadlines } = useTracking();
-  const k = norm(name);
-  const alerts = computeAlerts({ profile: normProfile(profiles[k]), lastMonth: lastMonthOf(monthly[k]), deadlineInDays: deadlineDaysFor(name, deadlines) });
+/** Bandeau d'alertes d'un créateur (haut de sa fiche) : `alerts` vient de `useSuiviFiche`. */
+export function CreatorAlerts({ alerts }: { alerts: Alert[] }) {
   const traj = trajectoryOf(alerts);
   const meta = TRAJECTORY_META[traj];
   // Une phrase à deux tons posée sur le fond, sans carte : l'état en clair, puis ce qui l'explique.
@@ -800,12 +781,18 @@ export function CreatorAlerts({ name }: { name: string }) {
 /** Tableau de bord ROSTER : trajectoire, dernier contact, prochain point, alertes. */
 export function RosterTracking({ onOpen }: { onOpen?: (name: string) => void }) {
   const creators = useCreators();
-  const t = useTracking();
+  const t = useSuiviBlobs();
+  // Collabs et, pour les fondateurs, reversements : les alertes « aucune collab » et « reversement en attente ».
+  const signaux = useSuiviSignals();
+  const today = todayISO();
   const rows = creators
     .map((c) => {
       const k = norm(c.name);
-      const alerts = computeAlerts({ profile: normProfile(t.profiles[k]), lastMonth: lastMonthOf(t.monthly[k]), deadlineInDays: deadlineDaysFor(c.name, t.deadlines) });
-      return { name: c.name, traj: trajectoryOf(alerts), alerts, last: lastContact(t.journal[k]), next: nextPoint(t.journal[k]) };
+      const alerts = alertesCreateur(c.name, t, signaux, today);
+      // Un point prévu et dépassé, pas encore noté au journal : sa date reste affichée, en rouge.
+      // Pas pour un créateur sorti du roster : on ne l'attend plus (comme ses alertes).
+      const attente = signaux.inactifs.has(k) ? null : pointEnAttente(t.journal[k], today);
+      return { name: c.name, traj: trajectoryOf(alerts), alerts, last: lastContact(t.journal[k]), next: nextPoint(t.journal[k]), manque: attente && attente.retard > 0 ? attente.date : null };
     })
     .sort((a, b) => (a.traj === "difficulte" ? -2 : a.traj === "surveiller" ? -1 : 0) - (b.traj === "difficulte" ? -2 : b.traj === "surveiller" ? -1 : 0) || b.alerts.length - a.alerts.length);
 
@@ -844,7 +831,8 @@ export function RosterTracking({ onOpen }: { onOpen?: (name: string) => void }) 
                 </span>
               </div>
               <div className="mt-1 text-[12px] tabular-nums text-muted-foreground">
-                Dernier contact {fmtDay(r.last) || EMPTY} <span className="text-faint">·</span> Prochain point {fmtDay(r.next) || EMPTY}
+                Dernier contact {fmtDay(r.last) || EMPTY} <span className="text-faint">·</span> Prochain point{" "}
+                {r.manque ? <span className="text-late">{fmtDay(r.manque)}<span className="sr-only"> (en retard)</span></span> : fmtDay(r.next) || EMPTY}
               </div>
               {r.alerts.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1">
@@ -896,7 +884,9 @@ export function RosterTracking({ onOpen }: { onOpen?: (name: string) => void }) 
                     </span>
                   </td>
                   <td className="px-5 py-3.5 text-[13px] tabular-nums text-muted-foreground">{frShort(r.last)}</td>
-                  <td className="px-5 py-3.5 text-[13px] tabular-nums text-muted-foreground">{frShort(r.next)}</td>
+                  <td className="px-5 py-3.5 text-[13px] tabular-nums text-muted-foreground">
+                    {r.manque ? <span className="text-late" title="Prévu, pas encore noté au journal">{frShort(r.manque)}<span className="sr-only"> (en retard)</span></span> : frShort(r.next)}
+                  </td>
                   <td className="px-5 py-3.5">
                     {r.alerts.length === 0 ? (
                       <span className="text-[13px] text-faint">—</span>
