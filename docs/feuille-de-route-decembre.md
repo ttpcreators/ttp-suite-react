@@ -194,9 +194,12 @@ proposés à Marc le 23/12, par ordre d'utilité ; il en a ajouté un cinquième
   même jour : « je veux juste un bon suivi paiement, compta, reversement etc, suivi d'argent
   pour Alfred, et que je sois constamment à jour et pas hors sujet ou que j'oublie ». C'est pour
   l'agence, pas pour l'espace créateur.
-  - **Lot 5.1, le point argent d'Alfred** : PR 638 (23 décembre 2026). Pas de SQL, aucun droit
-    changé, aucun écran changé. Après la fusion : déployer `ttp-mcp` (oui de Marc, voir
-    `supabase/sql/README.md`) ; Alfred reçoit ses consignes la nuit suivante à 4 h.
+  - **Lot 5.1, le point argent d'Alfred** : en ligne le 23 décembre 2026 (PR 638, puis
+    `ttp-mcp` déployé le soir même, sur le oui de Marc). Pas de SQL, aucun droit changé, aucun
+    écran changé. Vérifié sur les vraies données juste après le déploiement : mêmes collabs et
+    mêmes jours que « À corriger », mêmes chiffres que les pages Facturation, Reversements et
+    Compta (détail dans `supabase/sql/README.md`). Alfred reçoit ses consignes la nuit suivante
+    à 4 h : premier message « L'argent » attendu le jeudi 24 décembre au matin.
     - Avant : Alfred annonçait « 0 j sans facture » chaque matin (l'âge se lisait dans
       `collabs.updated_at`, réécrit deux fois par jour par les relevés des réseaux), sans
       montant ni total sûrs, et refaisait le calcul lui-même.
