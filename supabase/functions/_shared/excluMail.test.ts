@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { controleExclusivites, marqueDuDomaine, marquesDuMail } from "./excluMail.ts";
+import { controleExclusivites, createursCites, marqueDuDomaine, marquesDuMail } from "./excluMail.ts";
 import type { Exclusivite } from "./exclusivites.ts";
 
 const ex = (o: Partial<Exclusivite>): Exclusivite => ({
@@ -46,5 +46,25 @@ describe("un créateur sous exclusivité n'est pas proposé à un concurrent", (
     const sans = controle(["contact@lumio.fr"], fiche, [ex({ competitors: [] })]);
     expect(sans.refus).toBeNull();
     expect(sans.remarque).toContain("sans liste de concurrents");
+  });
+});
+
+describe("une relance est contrôlée comme un premier mail", () => {
+  const roster = ["Zoé Exemple", "Léo Modèle", "Léo Autre"];
+  it("reconnaît le créateur à son nom complet ou à son prénom, sans @ ni lien", () => {
+    expect(createursCites([ex({})], roster, "Re: Reprise du printemps : Zoé et Lumio")).toEqual(["Zoé Exemple"]);
+    expect(createursCites([ex({})], roster, "Une autre idée avec ZOE EXEMPLE, au printemps.")).toEqual(["Zoé Exemple"]);
+  });
+  it("ne prend ni une personne saluée, ni un bout de mot, ni une adresse, ni un prénom porté par deux créateurs", () => {
+    expect(createursCites([ex({})], roster, "Re: Votre printemps\nBonjour Zoé, merci Zoé !")).toEqual([]);
+    expect(createursCites([ex({})], roster, "Zoélie, contact@zoe-studio.fr et zoe@lumio.fr")).toEqual([]);
+    const leo = ex({ creator: "Léo Modèle" });
+    expect(createursCites([leo], roster, "Re: Léo et Lumio")).toEqual([]);
+    expect(createursCites([leo], roster, "Re: Léo Modèle et Lumio")).toEqual(["Léo Modèle"]);
+  });
+  it("avertit sans bloquer dans une réponse hors de la file", () => {
+    const r = controleExclusivites({ createurs: ["Zoé Exemple"], marques: marquesDuMail(["contact@lumio.fr"], [], AGENCE), liste: [ex({})], jour, reponse: true });
+    expect(r.refus).toBeNull();
+    expect(r.remarque).toContain("ne propose pas ce créateur");
   });
 });

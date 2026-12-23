@@ -164,7 +164,8 @@ export async function bloquant(sb: SupabaseClient, destinataires: string[], repo
 
 /** Le contrôle d'un brouillon juste avant l'envoi : liste, adresse en erreur, puis media kit. */
 export function verifierAvantEnvoi(sb: SupabaseClient, createur?: string, doublon = false) {
-  const kit = verifierBrouillon(sb, createur);
+  // `doublon` : l'appel vient de la file de prospection, où une réponse est une relance.
+  const kit = verifierBrouillon(sb, createur, doublon);
   return async (b: BrouillonLu): Promise<string | null> => {
     const raison = await bloquant(sb, adresses(`${b.to}, ${b.cc}`), b.reponse, doublon);
     if (raison) return `Rien n'est parti : ${raison}.`;
