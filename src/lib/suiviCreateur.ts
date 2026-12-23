@@ -46,15 +46,39 @@ export function collabsDe<C extends { creator: string | null }>(collabs: readonl
 }
 
 /**
+ * Quand une collab est arrivée sur son étape courante : l'historique (`collab_steps`), sinon sa
+ * dernière modification, comme la page Collabs. `updated_at` seul ne dit pas quand elle a bougé :
+ * la base le remet à maintenant à chaque écriture de la ligne, et les relevés Instagram, TikTok
+ * et YouTube la réécrivent deux fois par jour.
+ */
+function arriveeEtape(c: CollabSuivi, etapes: Record<string, EtapeSuivi[] | undefined>): string | null {
+  return [...(etapes[c.id] ?? [])].reverse().find((e) => e.step === c.step)?.reached_at ?? c.updated_at;
+}
+
+/**
  * Ce que l'alerte « aucune collab » lit : combien de collabs en cours, et le jour où la
  * dernière a bougé (une collab perdue n'en est pas une : elle ne compte pas). `undefined` tant
- * que les collabs ne sont pas lues (pas d'alerte à tort).
+ * que les collabs ne sont pas lues (pas d'alerte à tort). `etapes` : l'historique des étapes,
+ * par collab.
  */
-export function signalCollabs(collabs: readonly CollabSuivi[] | null | undefined, name: string): { enCours: number; derniere: string | null } | undefined {
+export function signalCollabs(
+  collabs: readonly CollabSuivi[] | null | undefined,
+  name: string,
+  etapes: Record<string, EtapeSuivi[] | undefined> = {},
+): { enCours: number; derniere: string | null } | undefined {
   if (!collabs) return undefined;
   const siennes = collabsDe(collabs, name);
-  const jours = siennes.filter((c) => c.status !== "perdue").map((c) => jour(c.updated_at) ?? jour(c.created_at)).filter((d): d is string => !!d).sort();
+  const jours = siennes.filter((c) => c.status !== "perdue").map((c) => jour(arriveeEtape(c, etapes)) ?? jour(c.created_at)).filter((d): d is string => !!d).sort();
   return { enCours: siennes.filter((c) => isInProgress(c.status, c.step)).length, derniere: jours[jours.length - 1] ?? null };
+}
+
+/**
+ * Les créateurs sortis du roster (fiche au statut « inactif »), par leur nom en minuscules. On
+ * n'attend plus d'eux ni échange ni collab : pas d'alerte ni de rouge là-dessus, comme le rappel
+ * « Point avec … » d'Aujourd'hui (aujourdhui.ts, pointItems).
+ */
+export function nomsInactifs(creators: readonly { name: string; status?: string | null }[] | null | undefined): Set<string> {
+  return new Set((creators ?? []).filter((c) => norm(c.status ?? "") === "inactif").map((c) => norm(c.name)).filter(Boolean));
 }
 
 // ── Argent : ce que l'agence lui doit (page Reversements, même règle) ───────────
@@ -106,22 +130,31 @@ export type ReversementSuivi = Pick<RevRow, "creator" | "keys" | "reste"> & { li
  * Les alertes d'un créateur (fiche et tableau Accompagnement du roster) : sa fiche éditoriale, son
  * dernier mois et son contrat, puis ce que disent son journal, ses collabs et ses reversements.
  * `collabs` ou `reversements` à null : pas encore lus, ou réservés aux fondateurs ; pas d'alerte.
+ * `inactifs` (nomsInactifs) : un créateur sorti du roster ne reçoit ni « aucun échange noté » ni
+ * « aucune collab », qui ne pourraient plus s'éteindre ; son contrat et l'argent dû restent dits.
  */
 export function alertesCreateur(
   name: string,
   blobs: BlobsSuivi,
-  signaux: { collabs: readonly CollabSuivi[] | null; reversements: readonly ReversementSuivi[] | null },
+  signaux: {
+    collabs: readonly CollabSuivi[] | null;
+    reversements: readonly ReversementSuivi[] | null;
+    /** Historique des étapes, par collab : il date la dernière collab. */
+    etapes?: Record<string, EtapeSuivi[] | undefined>;
+    inactifs?: ReadonlySet<string>;
+  },
   today: string = todayISO(),
 ): Alert[] {
   const k = norm(name);
+  const sorti = signaux.inactifs?.has(k) ?? false;
   return computeAlerts({
     profile: normProfile(blobs.profiles[k]),
     lastMonth: lastMonthOf(blobs.monthly[k]),
     // Jours jusqu'au DERNIER jour du contrat (règle des Échéances), le même compte que la ligne « Contrat ».
     deadlineInDays: joursEntre(today, finDeContrat(blobs.deadlines, name)),
     today,
-    journal: blobs.journal[k],
-    collabs: signalCollabs(signaux.collabs, name),
+    journal: sorti ? undefined : blobs.journal[k],
+    collabs: sorti ? undefined : signalCollabs(signaux.collabs, name, signaux.etapes),
     duDepuis: duDepuis(ligneReversement(signaux.reversements, name)),
   });
 }
@@ -193,9 +226,7 @@ function ligneCollabs(collabs: readonly CollabSuivi[], etapes: Record<string, Et
   const points = collabs
     .filter((c) => isInProgress(c.status, c.step))
     .map((c) => {
-      // Arrivée sur l'étape courante : l'historique, sinon la dernière modification (page Collabs).
-      const atteinte = [...(etapes[c.id] ?? [])].reverse().find((e) => e.step === c.step)?.reached_at ?? c.updated_at;
-      const jours = joursEntre(jourLocal(atteinte), today);
+      const jours = joursEntre(jourLocal(arriveeEtape(c, etapes)), today);
       const suite = prochaineAction(c.step, jours);
       const point: PointSuivi = { texte: (c.brand ?? "").trim() || "Collab" };
       if (suite) point.note = `${stepDef(suite.step).short}, à faire par ${QUI_LABEL[suite.qui]}`;
@@ -207,7 +238,7 @@ function ligneCollabs(collabs: readonly CollabSuivi[], etapes: Record<string, Et
     .map((x) => x.point);
   if (points.length > 0) return limiter({ cle: "collabs", libelle: "Collabs", texte: `${points.length} en cours` }, points);
   // Aucune en cours : la dernière qui a bougé, s'il y en a eu une (même date que l'alerte).
-  const derniere = signalCollabs(collabs, collabs[0]?.creator ?? "")?.derniere;
+  const derniere = signalCollabs(collabs, collabs[0]?.creator ?? "", etapes)?.derniere;
   if (!derniere) return { cle: "collabs", libelle: "Collabs", texte: "Aucune pour le moment", vide: true };
   return { cle: "collabs", libelle: "Collabs", texte: "Aucune en cours", note: `la dernière date du ${leJour(derniere, today)}`, vide: true };
 }
@@ -235,7 +266,7 @@ function ligneContrat(fin: string, today: string): LigneSuivi | null {
 }
 
 /** Le dernier échange noté au journal : son type, son jour, son résumé. Rouge quand l'alerte de silence vaut. */
-function ligneEchange(journal: readonly JournalEntry[], today: string): LigneSuivi {
+function ligneEchange(journal: readonly JournalEntry[], today: string, sorti: boolean): LigneSuivi {
   const dernier = journal.filter((e) => jour(e.date)).sort((a, b) => b.date.localeCompare(a.date))[0];
   if (!dernier) return { cle: "echange", libelle: "Dernier échange", texte: "Aucun échange noté", vide: true };
   const l: LigneSuivi = { cle: "echange", libelle: "Dernier échange", texte: `${EXCHANGE_META[dernier.type]?.label ?? "Échange"} du ${leJour(dernier.date, today)}` };
@@ -243,15 +274,19 @@ function ligneEchange(journal: readonly JournalEntry[], today: string): LigneSui
   if (passe != null && passe >= 0) l.delai = ilYA(passe);
   const resume = court(dernier.resume);
   if (resume) l.note = resume;
-  // Même règle que l'alerte « aucun échange noté » (computeAlerts).
-  if (passe != null && passe > SILENCE_JOURS && !nextPoint([...journal], today)) l.retard = true;
+  // Même règle que l'alerte « aucun échange noté » (computeAlerts, alertesCreateur) : pas pour un créateur sorti du roster.
+  if (!sorti && passe != null && passe > SILENCE_JOURS && !nextPoint([...journal], today)) l.retard = true;
   return l;
 }
 
-/** Le prochain point : celui prévu et pas encore noté (rouge), sinon le prochain à venir. */
-function lignePoint(journal: readonly JournalEntry[], today: string): LigneSuivi | null {
+/**
+ * Le prochain point : celui prévu et pas encore noté (rouge), sinon le prochain à venir. Un point
+ * resté en attente avec un créateur sorti du roster n'est plus rappelé (comme dans Aujourd'hui).
+ */
+function lignePoint(journal: readonly JournalEntry[], today: string, sorti: boolean): LigneSuivi | null {
   const attente = pointEnAttente([...journal], today);
   if (attente?.retard === 0) return { cle: "point", libelle: "Prochain point", texte: "Aujourd'hui" };
+  if (attente && sorti) return null;
   if (attente) return { cle: "point", libelle: "Prochain point", texte: `Prévu le ${leJour(attente.date, today)}, pas encore noté`, delai: `${attente.retard} j de retard`, retard: true };
   // Celui d'aujourd'hui, s'il y en avait un, est tenu : le suivant est après aujourd'hui.
   const suivant = journal.map((e) => jour(e.prochainPoint)).filter((d): d is string => !!d && d > today).sort()[0];
@@ -285,12 +320,15 @@ export function ouOnEnEst(input: {
   taches?: readonly { text: string; done: boolean }[];
   /** Dernier jour de son contrat (AAAA-MM-JJ). */
   finContrat?: string | null;
+  /** Il est sorti du roster (statut « inactif ») : plus de rouge sur l'échange ni sur le point. */
+  inactif?: boolean;
 }): LigneSuivi[] {
   const { today } = input;
+  const sorti = input.inactif === true;
   const out: (LigneSuivi | null)[] = [];
   if (input.collabs) out.push(ligneCollabs(input.collabs, input.etapes ?? {}, today));
   if (input.argent) out.push(ligneArgent(input.argent, today));
-  if (input.journal) out.push(ligneEchange(input.journal, today), lignePoint(input.journal, today));
+  if (input.journal) out.push(ligneEchange(input.journal, today, sorti), lignePoint(input.journal, today, sorti));
   if (input.taches) out.push(ligneTaches(input.taches));
   if (input.finContrat) out.push(ligneContrat(input.finContrat, today));
   return out.filter((l): l is LigneSuivi => l !== null);

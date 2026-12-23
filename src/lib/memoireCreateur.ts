@@ -104,6 +104,14 @@ export function rangerMemoire<N extends NoteMemoire>(notes: readonly N[]): Group
 
 // ── Écriture depuis la fiche ────────────────────────────────────────────────────
 
+/**
+ * Retour arrière d'une suppression qui a échoué : la note revient en tête de la liste, sauf si
+ * une relecture l'a déjà rendue entre-temps (jamais deux fois la même note à l'écran).
+ */
+export function remettreNote<N extends { id: string }>(notes: readonly N[], n: N): N[] {
+  return notes.some((x) => x.id === n.id) ? [...notes] : [n, ...notes];
+}
+
 /** Longueur maximale d'une note (la même que l'outil d'Alfred). */
 export const MEMOIRE_INFO_MAX = 1000;
 

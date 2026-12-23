@@ -13,7 +13,7 @@ import { DateInput } from "@/components/ui/date-range-picker";
 import { Picker } from "@/components/ui/form";
 import { toast } from "@/components/ui/toast";
 import { fmtDay } from "@/lib/dates";
-import { MEMOIRE_CATEGORIES, MEMOIRE_INFO_MAX, categorieRefusee, noteAEcrire, notesDe, rangerMemoire, repliAncien, type NoteMemoire } from "@/lib/memoireCreateur";
+import { MEMOIRE_CATEGORIES, MEMOIRE_INFO_MAX, categorieRefusee, noteAEcrire, notesDe, rangerMemoire, remettreNote, repliAncien, type NoteMemoire } from "@/lib/memoireCreateur";
 import { supabase } from "@/lib/supabase";
 import type { LigneSuivi, PointSuivi } from "@/lib/suiviCreateur";
 import { myDisplayName } from "@/lib/team";
@@ -35,6 +35,8 @@ const LIEN = "font-medium text-primary underline-offset-2 hover:underline";
 const LIGNE = "grid gap-x-5 gap-y-1.5 py-3.5 first:pt-0 last:pb-0 @[30rem]:grid-cols-[180px_minmax(0,1fr)]";
 const SUJET = "text-[13px] leading-snug text-muted-foreground @[30rem]:pt-0.5";
 const BARRE = "block h-3.5 rounded-full bg-field motion-safe:animate-pulse";
+/** Un texte saisi à la main (tâche, résumé, note) : un long lien se coupe au lieu de sortir de la carte. */
+const COUPE = "[overflow-wrap:anywhere]";
 
 /** Trois lignes grises pendant la lecture (la carte garde sa place). */
 function Squelette({ label }: { label: string }) {
@@ -57,7 +59,7 @@ function Point({ p }: { p: PointSuivi }) {
   return (
     <li className="min-w-0">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="min-w-0 text-pretty text-[14px] leading-snug text-foreground">{p.texte}</span>
+        <span className={cn("min-w-0 text-pretty text-[14px] leading-snug text-foreground", COUPE)}>{p.texte}</span>
         {p.delai && <span className={cn("shrink-0 text-[13px] tabular-nums", p.retard ? "text-late" : "text-muted-foreground")}>{p.delai}</span>}
       </div>
       {p.note && <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{p.note}</p>}
@@ -75,7 +77,7 @@ function Ligne({ l }: { l: LigneSuivi }) {
       </dt>
       <dd className="min-w-0 max-w-[36rem]">
         <p className={cn("text-pretty text-[14px] leading-relaxed", l.vide ? "text-muted-foreground" : "text-foreground")}>{l.texte}</p>
-        {l.note && <p className="mt-0.5 text-pretty text-[13px] leading-relaxed text-muted-foreground">{l.note}</p>}
+        {l.note && <p className={cn("mt-0.5 text-pretty text-[13px] leading-relaxed text-muted-foreground", COUPE)}>{l.note}</p>}
         {l.points && l.points.length > 0 && (
           <ul className={cn("mt-2 flex flex-col", l.points.some((p) => p.note) ? "gap-2.5" : "gap-1.5")}>
             {l.points.map((p, i) => <Point key={i} p={p} />)}
@@ -156,16 +158,21 @@ export function ASavoir({ name }: { name: string }) {
   const [arme, setArme] = useState<string | null>(null);
   const [tout, setTout] = useState(false);
   const texte = useRef<HTMLTextAreaElement>(null);
+  // Compte les ajouts et suppressions faits ici (au début et à la fin de chacun) : la réponse d'une
+  // relecture partie avant, ou pendant, date d'avant l'écriture et ne doit pas l'effacer de l'écran.
+  const ecrit = useRef(0);
   const titre = useId();
 
   useEffect(() => {
     let alive = true;
+    const depart = ecrit.current;
     // Les notes écrites à son nom entier, ou à son prénom seul : `notesDe` fait le tri.
     const prenom = name.trim().split(/\s+/)[0] ?? "";
     void supabase.schema("agent").from("memoire_createurs").select(COLONNES).ilike("creatrice", `%${motif(prenom)}%`).order("cree_le", { ascending: false }).limit(300)
       .then(
         ({ data, error }) => {
-          if (!alive) return;
+          // Une note a été ajoutée ou retirée depuis le départ de cette lecture : le passage suivant relira.
+          if (!alive || ecrit.current !== depart) return;
           // Une relecture ratée garde les notes déjà affichées.
           setErreur(!!error);
           if (!error) setLu({ pour: name, notes: (data as NoteMemoire[] | null) ?? [] });
@@ -211,6 +218,7 @@ export function ASavoir({ name }: { name: string }) {
     if (!categorie) return toast("Choisis une catégorie");
     if (!info.trim()) return toast("Écris la note d'abord");
     setEnvoi(true);
+    ecrit.current += 1;
     try {
       const source = (await myDisplayName().catch(() => "")) || "Agence";
       const ligne = noteAEcrire({ createur: name, categorie, info, date, source });
@@ -228,17 +236,20 @@ export function ASavoir({ name }: { name: string }) {
       fermer();
       toast("Note ajoutée ✓");
     } finally {
+      ecrit.current += 1;
       setEnvoi(false);
     }
   };
 
   const supprimer = async (n: NoteMemoire, libelle: string) => {
     setArme(null);
+    ecrit.current += 1;
     setLu((x) => (x ? { ...x, notes: x.notes.filter((y) => y.id !== n.id) } : x));
     // .select("id") : aucune ligne touchée (droits, note déjà partie) est un échec, pas un faux succès.
     const { data, error } = await supabase.schema("agent").from("memoire_createurs").delete().eq("id", n.id).select("id");
+    ecrit.current += 1;
     if (error || !data?.length) {
-      setLu((x) => (x ? { ...x, notes: [n, ...x.notes] } : x));
+      setLu((x) => (x ? { ...x, notes: remettreNote(x.notes, n) } : x));
       toast("La note n'a pas pu être supprimée. Réessaie.");
       return;
     }
@@ -334,7 +345,7 @@ export function ASavoir({ name }: { name: string }) {
                     onConfirme={() => void supprimer(n, libelle)}
                   />
                 </div>
-                <p className="max-w-[40rem] whitespace-pre-wrap text-pretty text-[14px] leading-relaxed text-foreground">{n.texte}</p>
+                <p className={cn("max-w-[40rem] whitespace-pre-wrap text-pretty text-[14px] leading-relaxed text-foreground", COUPE)}>{n.texte}</p>
                 <p className="mt-1 text-[12px] leading-snug text-muted-foreground">Noté le {fmtDay(n.cree_le)}{n.source ? ` par ${n.source}` : ""}</p>
               </li>
             ))}

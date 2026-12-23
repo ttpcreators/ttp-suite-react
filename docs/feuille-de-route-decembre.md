@@ -135,16 +135,38 @@ proposés à Marc le 23/12, par ordre d'utilité ; il en a ajouté un cinquième
   - Le « prochain point » du journal se rappelle tout seul : une ligne « Point avec … » dans
     Aujourd'hui le jour dit, puis en retard pendant 30 jours (`pointItems`) ; sa date reste en
     rouge dans Roster › Accompagnement. Noter l'échange au journal, ou décaler la date, l'enlève.
+    « Plus tard » ne vaut que pour ce point : sa date est dans l'identifiant de la ligne.
   - Trois alertes de plus, qui comptent dans la trajectoire (`computeAlerts`) : « Aucun échange
     noté depuis N j » (plus de 30 jours, et aucun point à venir), « Aucune collab depuis N mois »
     (3 mois ou plus), « Reversement en attente depuis N j » (plus de 30 jours après le paiement
     de la marque ; fondateurs seulement, comme les montants). Les seuils sont une proposition de
     Claude ; Marc les a vus avant de fusionner et ne les a pas changés : `SILENCE_JOURS`,
     `SANS_COLLAB_MOIS` et `DU_JOURS` dans `lib/creatorTracking.ts`.
+  - La « dernière collab » se date par l'arrivée sur son étape (`collab_steps`), comme la page
+    Collabs, pas par `updated_at` : la base le remet à maintenant à chaque écriture, et les
+    relevés Instagram, TikTok et YouTube réécrivent les collabs deux fois par jour.
+  - Un créateur sorti du roster (statut « inactif ») ne reçoit ni « aucun échange noté » ni
+    « aucune collab », et plus de rouge sur son dernier échange ni sur un point resté en attente
+    (`nomsInactifs`) ; son contrat et l'argent dû restent dits.
   - L'alerte « Renouvellement dans N j » compte maintenant jusqu'au dernier jour du contrat,
     comme la page Échéances et la ligne « Contrat » du bloc (un jour de moins qu'avant).
   - Pas encore : le compteur du widget et le `point_du_jour` d'Alfred ne comptent pas les points
     à faire.
+- **Relecture avant la fusion** (23/12, 4 relecteurs puis 4 contradicteurs) : 6 défauts confirmés
+  et corrigés dans la PR, tests d'abord (date de la dernière collab, créateurs inactifs, « Où on
+  en est » relu dès que le journal est enregistré, long lien qui sortait de la carte, relecture
+  qui effaçait une note juste ajoutée ou rendait une note supprimée, « Plus tard » qui cachait le
+  point suivant). Laissé de côté, à voir plus tard :
+  - une facture payée avant le 1er nov. 2026 dont l'échéance est encore à l'ancien format
+    jj/mm/aaaa n'est pas datée par « Reversement en attente ». Compter ces factures en base
+    d'abord ; s'il y en a, la correction va dans `reversementRows` (règle partagée avec la page
+    Reversements et Alfred), pas dans la fiche ;
+  - `collab_steps` est lu en une fois, comme sur Aujourd'hui : au-delà de 1 000 lignes, la date
+    de la dernière collab retombe sur `updated_at` (alerte muette, jamais fausse) ;
+  - après un contrat modifié sur la fiche, la ligne « Contrat » du bloc suit au passage suivant
+    (20 s au plus) ;
+  - « À savoir » : au clavier, le focus retombe sur la page après un ajout ou une suppression,
+    comme sur la carte Journal.
 - **Lot 3, un fil unique des échanges sur la fiche** : à faire. Les marques ont le leur (mails,
   WhatsApp, appels, tâches, ce qu'Alfred a fait) ; pour un créateur, le journal s'écrit à la
   main. Le même fil se remplirait tout seul.

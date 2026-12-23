@@ -494,7 +494,9 @@ export function pointItems(creators: readonly { name: string; status?: string | 
     if (!cle || norm(c.status ?? "") === "inactif") continue;
     const p = pointEnAttente(journal[cle], today);
     if (!p || p.retard > POINT_RAPPEL_JOURS) continue;
-    const id = `point:${cle}`;
+    // La date du point est dans l'identifiant : un « Plus tard » ou un « C'est fait » ne vaut que
+    // pour CE point, pas pour le suivant du même créateur.
+    const id = `point:${cle}:${p.date}`;
     if (isSnoozed(snoozed, id, today)) continue;
     const tard = p.retard > 0;
     out.push({

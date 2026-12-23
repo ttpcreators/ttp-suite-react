@@ -21,6 +21,7 @@ import { DateInput, MonthPicker } from "@/components/ui/date-range-picker";
 import { useT } from "@/lib/i18n";
 import { EMPTY, fmtDay } from "@/lib/dates";
 import { alertesCreateur } from "@/lib/suiviCreateur";
+import { enregistrerJournal } from "@/lib/creatorJournalDb";
 import { useSuiviBlobs, useSuiviSignals } from "@/lib/useSuiviCreateur";
 import { LoadingRows } from "@/components/ui/loading";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -647,8 +648,9 @@ export function JournalCard({ name }: { name: string }) {
     if (loadedKey !== key) return toast("Journal pas encore chargé, patiente ou recharge");
     setSaving(true);
     try {
-      // N'envoie QUE le journal de ce créateur (fusion côté base).
-      const ok = await mergeAppStateKey(JOURNAL_KEY, { [key]: list });
+      // N'envoie QUE le journal de ce créateur (fusion côté base), puis fait relire la fiche : le
+      // bloc « Où on en est » et la phrase d'alerte, juste au-dessus, lisent ce journal.
+      const ok = await enregistrerJournal(key, list);
       if (ok) {
         savedJ.current = list;
         setMode("view");
@@ -788,7 +790,8 @@ export function RosterTracking({ onOpen }: { onOpen?: (name: string) => void }) 
       const k = norm(c.name);
       const alerts = alertesCreateur(c.name, t, signaux, today);
       // Un point prévu et dépassé, pas encore noté au journal : sa date reste affichée, en rouge.
-      const attente = pointEnAttente(t.journal[k], today);
+      // Pas pour un créateur sorti du roster : on ne l'attend plus (comme ses alertes).
+      const attente = signaux.inactifs.has(k) ? null : pointEnAttente(t.journal[k], today);
       return { name: c.name, traj: trajectoryOf(alerts), alerts, last: lastContact(t.journal[k]), next: nextPoint(t.journal[k]), manque: attente && attente.retard > 0 ? attente.date : null };
     })
     .sort((a, b) => (a.traj === "difficulte" ? -2 : a.traj === "surveiller" ? -1 : 0) - (b.traj === "difficulte" ? -2 : b.traj === "surveiller" ? -1 : 0) || b.alerts.length - a.alerts.length);

@@ -19,7 +19,7 @@ import type { ComptaDetail } from "./compta";
 import { JOURNAL_KEY, MONTHLY_KEY, PROFILES_KEY, norm, type Alert, type EditorialProfile, type JournalEntry, type MonthEntry } from "./creatorTracking";
 import { todayISO } from "./dates";
 import { activeRosterNames, reversementRows, type PayoutsMap, type RevInvoice, type RevRow } from "./reversements";
-import { alertesCreateur, collabsDe, duDepuis, finDeContrat, ligneReversement, ouOnEnEst, type BlobsSuivi, type LigneSuivi } from "./suiviCreateur";
+import { alertesCreateur, collabsDe, duDepuis, finDeContrat, ligneReversement, nomsInactifs, ouOnEnEst, type BlobsSuivi, type LigneSuivi } from "./suiviCreateur";
 import { useCreators } from "./useCreators";
 import { useIsFounder } from "./useFounder";
 import { useLiveKey } from "./useLive";
@@ -32,6 +32,8 @@ export type SignauxSuivi = {
   etapes: Record<string, AujCollabStep[]>;
   /** Lignes « Reversements » ; null : pas encore lues, ou compte non fondateur. */
   reversements: RevRow[] | null;
+  /** Les créateurs sortis du roster (statut « inactif »), par leur nom en minuscules. */
+  inactifs: ReadonlySet<string>;
 };
 
 /** Valeurs vides stables : un objet neuf à chaque rendu relancerait les calculs. */
@@ -125,7 +127,10 @@ export function useSuiviSignals(): SignauxSuivi {
     });
   }, [founder, invoices, app, creators]);
 
-  return { collabs, etapes, reversements };
+  // Sortis du roster : ni alerte « aucun échange noté » ni « aucune collab » pour eux.
+  const inactifs = useMemo(() => nomsInactifs(creators), [creators]);
+
+  return { collabs, etapes, reversements, inactifs };
 }
 
 type Contrat = { id: string; creator: string; start: string; months: number };
@@ -167,6 +172,7 @@ export function useSuiviFiche(name: string, taches?: readonly { text: string; do
       journal: blobs.pret ? (blobs.journal[norm(name)] ?? []) : undefined,
       taches,
       finContrat: finDeContrat(blobs.deadlines, name),
+      inactif: signaux.inactifs.has(norm(name)),
     }),
     chargement: signaux.collabs === null && !blobs.pret,
   };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { JournalEntry } from "./creatorTracking";
-import { alertesCreateur, duDepuis, finDeContrat, ligneReversement, ouOnEnEst, signalCollabs } from "./suiviCreateur";
+import { alertesCreateur, duDepuis, finDeContrat, ligneReversement, nomsInactifs, ouOnEnEst, signalCollabs } from "./suiviCreateur";
 
 // Fausses données : aucun vrai créateur, aucune vraie marque.
 const collab = (id: string, creator: string, step: number, status: string, updated_at: string, extra: Record<string, unknown> = {}) => ({
@@ -26,6 +26,32 @@ describe("signalCollabs : ce que l'alerte « aucune collab » lit des collabs d'
   it("aucune collab à son nom : zéro en cours, pas de date ; collabs pas encore lues : rien", () => {
     expect(signalCollabs([collab("3", "Créateur B", 2, "active", "2026-12-20T09:00:00Z")], "Créatrice A")).toEqual({ enCours: 0, derniere: null });
     expect(signalCollabs(null, "Créatrice A")).toBeUndefined();
+  });
+  it("date une collab par son arrivée sur l'étape courante (historique), pas par sa dernière modification", () => {
+    // La base remet updated_at à maintenant à chaque écriture de la ligne, et les relevés Instagram,
+    // TikTok et YouTube la réécrivent deux fois par jour : seul l'historique dit quand elle a bougé.
+    const collabs = [collab("1", "Créatrice A", 11, "gagnee", "2026-12-23T05:20:00Z", { created_at: "2026-06-01T09:00:00Z" })];
+    const debut = { collab_id: "1", step: 1, reached_at: "2026-06-01T09:00:00Z" };
+    const fin = { collab_id: "1", step: 11, reached_at: "2026-08-10T09:00:00Z" };
+    expect(signalCollabs(collabs, "Créatrice A", { "1": [debut, fin] })).toEqual({ enCours: 0, derniere: "2026-08-10" });
+    // Historique absent, ou sans l'étape courante : la dernière modification, comme la page Collabs.
+    expect(signalCollabs(collabs, "Créatrice A")).toEqual({ enCours: 0, derniere: "2026-12-23" });
+    expect(signalCollabs(collabs, "Créatrice A", { "1": [debut] })).toEqual({ enCours: 0, derniere: "2026-12-23" });
+  });
+});
+
+describe("nomsInactifs : les créateurs sortis du roster", () => {
+  it("garde le nom (en minuscules) des fiches au statut « inactif », et seulement elles", () => {
+    const roster = [
+      { name: "Créatrice A", status: "inactif" },
+      { name: "Créateur B", status: "actif" },
+      { name: " Créatrice C ", status: " Inactif " },
+      { name: "Créateur D", status: "pause" },
+      { name: "Créatrice E", status: null },
+      { name: "", status: "inactif" },
+    ];
+    expect([...nomsInactifs(roster)].sort()).toEqual(["créatrice a", "créatrice c"]);
+    expect(nomsInactifs(null).size).toBe(0);
   });
 });
 
@@ -86,6 +112,11 @@ describe("ouOnEnEst : le résumé en haut de la fiche", () => {
     expect(ligne(ouOnEnEst({ today: TODAY, collabs: finie }), "collabs")).toEqual({ cle: "collabs", libelle: "Collabs", texte: "Aucune en cours", note: "la dernière date du 1 août", vide: true });
     expect(ligne(ouOnEnEst({ today: TODAY, collabs: [] }), "collabs")).toEqual({ cle: "collabs", libelle: "Collabs", texte: "Aucune pour le moment", vide: true });
   });
+  it("aucune collab en cours : le jour de la dernière vient de l'historique, même si un relevé a touché la ligne ce matin", () => {
+    const finie = [collab("Iota", "Créatrice A", 11, "gagnee", "2026-12-23T05:20:00Z", { created_at: "2026-06-01T09:00:00Z" })];
+    const etapes = { Iota: [{ collab_id: "Iota", step: 11, reached_at: "2026-08-10T09:00:00Z" }] };
+    expect(ligne(ouOnEnEst({ today: TODAY, collabs: finie, etapes }), "collabs")).toEqual({ cle: "collabs", libelle: "Collabs", texte: "Aucune en cours", note: "la dernière date du 10 août", vide: true });
+  });
   it("ce que l'agence lui doit : le montant et le jour où la marque a payé ; en rouge après 30 jours", () => {
     // Les montants sortent de formatEuro (espaces insécables) : comparés avec des espaces simples.
     const argent = (reste: number, depuis: string | null) => {
@@ -143,6 +174,18 @@ describe("ouOnEnEst : le résumé en haut de la fiche", () => {
     expect(point("2026-12-23")).toEqual({ cle: "point", libelle: "Prochain point", texte: "Aujourd'hui" });
     expect(point("2026-12-20")).toEqual({ cle: "point", libelle: "Prochain point", texte: "Prévu le 20 déc., pas encore noté", delai: "3 j de retard", retard: true });
     expect(point("")).toBeUndefined();
+  });
+  it("créateur sorti du roster : le dernier échange est dit sans rouge, un point resté en attente n'est plus rappelé", () => {
+    const journal = [note("2026-05-10", { prochainPoint: "2026-07-01" })];
+    const sorti = ouOnEnEst({ today: TODAY, journal, inactif: true });
+    expect(ligne(sorti, "echange")).toEqual({ cle: "echange", libelle: "Dernier échange", texte: "Appel du 10 mai", delai: "il y a 227 j" });
+    expect(ligne(sorti, "point")).toBeUndefined();
+    // Le même journal pour un créateur au roster : les deux lignes sont en rouge.
+    const auRoster = ouOnEnEst({ today: TODAY, journal });
+    expect(ligne(auRoster, "echange")).toEqual({ cle: "echange", libelle: "Dernier échange", texte: "Appel du 10 mai", delai: "il y a 227 j", retard: true });
+    expect(ligne(auRoster, "point")).toEqual({ cle: "point", libelle: "Prochain point", texte: "Prévu le 1 juil., pas encore noté", delai: "175 j de retard", retard: true });
+    // Un point à venir reste dit, sorti du roster ou non.
+    expect(ligne(ouOnEnEst({ today: TODAY, journal: [note("2026-12-01", { prochainPoint: "2027-01-05" })], inactif: true }), "point")).toEqual({ cle: "point", libelle: "Prochain point", texte: "5 janv. 2027", delai: "dans 13 j" });
   });
   it("tâches ouvertes : le nombre, les trois premières, les autres comptées", () => {
     const taches = ["Relire le reel", "Envoyer le contrat", "Mettre à jour le media kit", "Caler le tournage"].map((text) => ({ text, done: false }));
@@ -204,6 +247,23 @@ describe("alertesCreateur : les alertes d'un créateur, avec tout ce que l'app s
       "Aucune collab depuis 4 mois",
       "Reversement en attente depuis 41 j",
     ]);
+  });
+
+  it("« aucune collab » se date par l'étape atteinte : le relevé du matin sur une collab finie ne l'éteint pas", () => {
+    const touchee = [collab("1", "Créatrice A", 11, "gagnee", "2026-12-23T05:20:00Z", { created_at: "2026-06-01T09:00:00Z" })];
+    const etapes = { "1": [{ collab_id: "1", step: 11, reached_at: "2026-08-10T09:00:00Z" }] };
+    const sansJournal = { ...blobs, journal: {} };
+    expect(alertesCreateur("Créatrice A", sansJournal, { collabs: touchee, reversements: null, etapes }, AUJOURDHUI).map((a) => a.label)).toEqual(["Aucune collab depuis 4 mois"]);
+  });
+
+  it("créateur sorti du roster (statut « inactif ») : ni « aucun échange noté » ni « aucune collab » ; le contrat et l'argent dû restent", () => {
+    const inactifs = new Set(["créatrice a"]);
+    expect(alertesCreateur("Créatrice A", blobs, { collabs, reversements, inactifs }, AUJOURDHUI).map((a) => a.kind)).toEqual(["du"]);
+    // Dernier jour de son contrat le 22 déc. 2026 : « Contrat terminé » reste dit.
+    const contratFini = { ...blobs, deadlines: [{ creator: "Créatrice A", start: "2025-12-23", months: 12 }] };
+    expect(alertesCreateur("Créatrice A", contratFini, { collabs, reversements, inactifs }, AUJOURDHUI).map((a) => a.kind)).toEqual(["renouvellement", "du"]);
+    // Un autre créateur est sorti : elle, au roster, garde ses trois alertes.
+    expect(alertesCreateur("Créatrice A", blobs, { collabs, reversements, inactifs: new Set(["créateur b"]) }, AUJOURDHUI).map((a) => a.kind)).toEqual(["silence", "sanscollab", "du"]);
   });
 
   it("ne dit rien d'un créateur qui a une collab en cours, rien en attente et un journal vide", () => {
