@@ -120,8 +120,8 @@ Suivi des lots :
 Le but : savoir en 30 secondes où on en est avec un créateur, et n'en oublier aucun. Quatre lots
 proposés à Marc le 23/12, par ordre d'utilité ; il en a ajouté un cinquième le même jour.
 
-- **Lot 1, « Où on en est » et « À savoir » sur la fiche** : PR 635, en attente du « oui » de
-  Marc. Pas de SQL, pas de fonction à déployer, aucun droit changé.
+- **Lot 1, « Où on en est » et « À savoir » sur la fiche** : en ligne le 23 décembre 2026
+  (PR 635). Pas de SQL, pas de fonction à déployer, aucun droit changé.
   - Fiche créateur, en haut de l'onglet Accompagnement : le bloc « Où on en est ». Calculé par
     l'app, sans IA (`lib/suiviCreateur.ts`) : collabs en cours avec l'étape et qui doit agir, ce
     que l'agence lui doit, dernier échange, prochain point, tâches ouvertes, fin de contrat à
@@ -131,7 +131,7 @@ proposés à Marc le 23/12, par ordre d'utilité ; il en a ajouté un cinquième
     (`components/suivi-createur.tsx`). Fondateurs seulement, comme la page Agents : c'est la
     règle de la base (`is_founder()`). L'ouvrir à un autre rôle demande un SQL et le « oui » de
     Marc.
-- **Lot 2, ne plus oublier personne** : PR 635 aussi.
+- **Lot 2, ne plus oublier personne** : en ligne le 23 décembre 2026 (PR 635 aussi).
   - Le « prochain point » du journal se rappelle tout seul : une ligne « Point avec … » dans
     Aujourd'hui le jour dit, puis en retard pendant 30 jours (`pointItems`) ; sa date reste en
     rouge dans Roster › Accompagnement. Noter l'échange au journal, ou décaler la date, l'enlève.
@@ -139,8 +139,8 @@ proposés à Marc le 23/12, par ordre d'utilité ; il en a ajouté un cinquième
     noté depuis N j » (plus de 30 jours, et aucun point à venir), « Aucune collab depuis N mois »
     (3 mois ou plus), « Reversement en attente depuis N j » (plus de 30 jours après le paiement
     de la marque ; fondateurs seulement, comme les montants). Les seuils sont une proposition de
-    Claude, pas encore confirmés par Marc : `SILENCE_JOURS`, `SANS_COLLAB_MOIS` et `DU_JOURS`
-    dans `lib/creatorTracking.ts`.
+    Claude ; Marc les a vus avant de fusionner et ne les a pas changés : `SILENCE_JOURS`,
+    `SANS_COLLAB_MOIS` et `DU_JOURS` dans `lib/creatorTracking.ts`.
   - L'alerte « Renouvellement dans N j » compte maintenant jusqu'au dernier jour du contrat,
     comme la page Échéances et la ligne « Contrat » du bloc (un jour de moins qu'avant).
   - Pas encore : le compteur du widget et le `point_du_jour` d'Alfred ne comptent pas les points
