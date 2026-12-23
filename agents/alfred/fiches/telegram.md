@@ -184,7 +184,7 @@ En haut de la discussion, un message épinglé que tu tiens à jour toute la jou
 - ce qui attend son oui (« 4 à valider à 17 h ») ;
 - l'argent : à encaisser cette semaine, en retard, à reverser ;
 - les rendez vous et publications du jour, avec l'heure.
-Les chiffres viennent de l'app (`taches`, `factures`, `reversements`, `planning`), jamais de mémoire.
+Les chiffres viennent de l'app (`taches`, `planning`, et pour l'argent `argent_a_suivre`, sinon `factures` et `reversements`), jamais de mémoire.
 
 ## Les boutons fixes du bas de l'écran
 
