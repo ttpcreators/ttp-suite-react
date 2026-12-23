@@ -120,9 +120,8 @@ Suivi des lots :
 Le but : savoir en 30 secondes où on en est avec un créateur, et n'en oublier aucun. Quatre lots
 proposés à Marc le 23/12, par ordre d'utilité ; il en a ajouté un cinquième le même jour.
 
-- **Lot 1, « Où on en est » et « À savoir » sur la fiche** : PR à venir (branche
-  `suivi-createurs-lot1`), en attente du « oui » de Marc. Pas de SQL, pas de fonction à
-  déployer, aucun droit changé.
+- **Lot 1, « Où on en est » et « À savoir » sur la fiche** : PR 635, en attente du « oui » de
+  Marc. Pas de SQL, pas de fonction à déployer, aucun droit changé.
   - Fiche créateur, en haut de l'onglet Accompagnement : le bloc « Où on en est ». Calculé par
     l'app, sans IA (`lib/suiviCreateur.ts`) : collabs en cours avec l'étape et qui doit agir, ce
     que l'agence lui doit, dernier échange, prochain point, tâches ouvertes, fin de contrat à
@@ -132,7 +131,7 @@ proposés à Marc le 23/12, par ordre d'utilité ; il en a ajouté un cinquième
     (`components/suivi-createur.tsx`). Fondateurs seulement, comme la page Agents : c'est la
     règle de la base (`is_founder()`). L'ouvrir à un autre rôle demande un SQL et le « oui » de
     Marc.
-- **Lot 2, ne plus oublier personne** : dans la même PR que le lot 1.
+- **Lot 2, ne plus oublier personne** : PR 635 aussi.
   - Le « prochain point » du journal se rappelle tout seul : une ligne « Point avec … » dans
     Aujourd'hui le jour dit, puis en retard pendant 30 jours (`pointItems`) ; sa date reste en
     rouge dans Roster › Accompagnement. Noter l'échange au journal, ou décaler la date, l'enlève.
