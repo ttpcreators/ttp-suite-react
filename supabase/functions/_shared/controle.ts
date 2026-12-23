@@ -387,6 +387,20 @@ export const collabEnCours = (c: Pick<CtrlCollab, "status">) => c.status === "ac
 /** Collab encore en cours de travail : active ou gagnée, avant l'étape 11 (bilan). */
 export const collabOuverte = (c: Pick<CtrlCollab, "status" | "step">) => collabEnCours(c) && (Number(c.step) || 0) < 11;
 
+/**
+ * Factures (non annulées) d'une collab : celles qui lui sont reliées (`collab_id`), sinon celles
+ * reliées à aucune collab, du même créateur et de la même marque (le début de `party`).
+ * Règle unique, reprise par le point argent d'Alfred (_shared/argentSuivi.ts).
+ */
+export function facturesDeCollab<F extends { status?: string | null; collab_id?: string | null; creator?: string | null; party?: string | null }>(
+  c: { id: string; creator?: string | null; brand?: string | null },
+  invoices: readonly F[] | null | undefined,
+): F[] {
+  return (invoices ?? []).filter(
+    (iv) => iv.status !== "annulee" && (iv.collab_id === c.id || (!iv.collab_id && !!txt(c.creator) && foldName(iv.creator) === foldName(c.creator) && memeMarque(txt(iv.party).split(/\s+(?:x|×|\/|-)\s+/i)[0], c.brand))),
+  );
+}
+
 export function controler(input: ControleInput): Probleme[] {
   const out: Probleme[] = [];
   const today = input.aujourdhui;
@@ -415,10 +429,7 @@ export function controler(input: ControleInput): Probleme[] {
   }
 
   // Factures par collab (reliées par collab_id, sinon même créateur et même marque).
-  const facturesDe = (c: CtrlCollab): CtrlInvoice[] =>
-    (input.invoices ?? []).filter(
-      (iv) => iv.status !== "annulee" && (iv.collab_id === c.id || (!iv.collab_id && !!txt(c.creator) && foldName(iv.creator) === foldName(c.creator) && memeMarque(txt(iv.party).split(/\s+(?:x|×|\/|-)\s+/i)[0], c.brand))),
-    );
+  const facturesDe = (c: CtrlCollab): CtrlInvoice[] => facturesDeCollab(c, input.invoices);
 
   // 2. Collab publiée (étape 6 ou 7) depuis plus de 14 jours sans facture.
   if (input.invoices && input.collabSteps) {

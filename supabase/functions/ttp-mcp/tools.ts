@@ -65,7 +65,7 @@ import { guessEventKind } from "../_shared/eventKind.ts";
 import { comptaSummary, parisDay, periodName, type ComptaInv } from "../_shared/compta.ts";
 import { activityText } from "../_shared/activityText.ts";
 import { upcomingBirthdays } from "../_shared/birthdays.ts";
-import { activeRosterNames, amountOf, contractList, invoiceTotals, pctOf, reversementRows, reversementsTexte, type Detail, type Payout, type RevInvoice } from "../_shared/reversements.ts";
+import { activeRosterNames, amountOf, cents, contractList, invoiceTotals, pctOf, reversementRows, reversementsTexte, type Detail, type Payout, type RevInvoice } from "../_shared/reversements.ts";
 import { audienceOf, compact, perPlatformText, type EngEntry } from "../_shared/audience.ts";
 import { droitsTexte, etatDroit, lireDroits, noterPosts, postLigne, postsQuiCartonnent, type DroitUsage, type PostCourt } from "../_shared/alfredSuivi.ts";
 import { problemeTexteDestinataire } from "../_shared/texteDestinataire.ts";
@@ -89,7 +89,7 @@ import { OUTILS_LUS, texteFaitSeul, type LigneLog } from "../_shared/faitSeul.ts
 import { texteDossierCreateur } from "../_shared/dossierCreateur.ts";
 import { nomsApproches, pageDe, texteCollabBlob, textePerteRelais, texteRelances, texteSuiviEditorial } from "../_shared/lectureAlfred.ts";
 import { estAgence, refusDate, refusMarque, refusPrenom } from "../_shared/controleMail.ts";
-import { brouillonsOublies, collabsSansFacture, texteArgent } from "../_shared/argentSuivi.ts";
+import { collabsSansFacture, pointArgent, texteArgent, type ArgCollab, type ArgEtape, type ArgFacture } from "../_shared/argentSuivi.ts";
 import { createursAbonnes, lireLivraisons } from "../_shared/livraisonsDb.ts";
 import { JOURS_RENDU } from "../_shared/rappelsCreateurs.ts";
 import { messagesDuJour, plusJours, texteMessages, type MPaiement, type MVersement } from "../_shared/messagesCreateursJour.ts";
@@ -1966,28 +1966,71 @@ const dossierCreateurTool: Tool = {
   },
 };
 
-// L'argent à ne jamais oublier (demande de Marc, 1er décembre 2026), en un appel et sans plafond.
+// L'argent à ne jamais oublier (demandes de Marc, 1er et 23 décembre 2026), en un appel et sans
+// plafond. Tout est calculé ici (_shared/argentSuivi.ts, mêmes règles que les pages de l'app) :
+// les jours, les montants, le total qui dort, ce qui est nouveau. Alfred recopie le message.
 const argentASuivre: Tool = {
   name: "argent_a_suivre",
   title: "L'argent à suivre",
-  description: "Réservé aux fondateurs. TOUT l'argent qui attend, sans plafond, en un appel : les collabs publiées (étape 6 ou plus) sans facture, les factures restées en brouillon depuis plus de 2 jours, les factures en retard (même règle que l'app) et les reversements dus aux créateurs. À appeler à chaque point du matin : rien de cette liste ne doit être oublié.",
+  description: "Réservé aux fondateurs. L'état de l'argent de l'agence en un appel, sans plafond, DÉJÀ CALCULÉ par l'app (mêmes règles que ses pages) : le total qui dort, ce qui est nouveau depuis le dernier jour de semaine, les collabs publiées sans facture (montant du cachet, jours depuis la publication), les factures en brouillon, en retard (TTC, jours de retard, relances déjà faites) et à encaisser (échéance), les reversements dus aux créateurs (depuis quand la marque a payé), les déclarations URSSAF à faire (jours restants, ou retard) et la trésorerie de la page Compta. Rend d'abord le message « L'argent » de Marc, prêt à recopier tel quel (ne rien recalculer ; la trésorerie n'y est que le lundi), puis le détail pour agir : ids des collabs et des factures, client à relancer, page Reversements, trésorerie. À appeler à chaque point du matin : rien de cette liste ne doit être oublié.",
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
   founder: true,
-  run: async (sb, ctx) => {
-    const [{ data: cs, error: e1 }, { data: fs, error: e2 }, retard, dus] = await Promise.all([
-      sb.from("collabs").select("id, brand, creator, step, status, updated_at").gte("step", 6).limit(500),
-      sb.from("invoices").select("ref, party, amount, status, creator, collab_id, created_at").limit(2000),
-      factures.run(sb, ctx, { statut: "retard" }),
-      reversements.run(sb, ctx, {}),
+  run: async (sb) => {
+    const [{ data: cs, error: e1 }, { data: fs, error: e2 }, { data: cr, error: e3 }] = await Promise.all([
+      // Seulement les collabs vivantes (ni archivées ni perdues) : les seules que le suivi regarde.
+      sb.from("collabs").select("id, brand, creator, step, status, cachet").gte("step", 6).neq("status", "archivee").neq("status", "perdue").limit(2000),
+      sb.from("invoices").select("id, ref, party, amount, date, status, creator, collab_id, created_at, paid_at").order("created_at", { ascending: false }).limit(5000),
+      sb.from("creators").select("name, commission, status"),
     ]);
-    if (e1 || e2) return fail(`Lecture impossible : ${(e1 ?? e2)?.message}`);
-    const lesFactures = (fs as Json[] | null) ?? [];
-    return ok(texteArgent({
-      sansFacture: collabsSansFacture((cs as Json[] | null) ?? [], lesFactures),
-      brouillons: brouillonsOublies(lesFactures),
-      retard: retard.isError ? `Lecture impossible : ${retard.text}` : retard.text,
-      reversements: dus.isError ? `Lecture impossible : ${dus.text}` : dus.text,
-    }));
+    const erreur = e1 ?? e2 ?? e3;
+    if (erreur) return fail(`Lecture impossible : ${erreur.message}`);
+    const st = await appState(sb);
+    const collabs = (cs as unknown as ArgCollab[] | null) ?? [];
+    const lesFactures = (fs as unknown as ArgFacture[] | null) ?? [];
+    const creators = (cr as Json[] | null) ?? [];
+    const details = (st.invoiceDetails ?? {}) as Record<string, Detail>;
+    const payouts = (st.creatorPayouts ?? {}) as Record<string, Payout[]>;
+    const modes = (st.collabCashMode ?? {}) as Record<string, string>;
+    const saved = (st.creatorCommission ?? {}) as Record<string, number>;
+    // L'historique des étapes dit depuis quand une collab est publiée (`updated_at` est réécrit
+    // par chaque relevé des réseaux). Lu seulement pour les collabs dont la facture reste à créer.
+    const ids = collabsSansFacture(collabs, lesFactures, modes).map((c) => c.id);
+    const { data: etapes, error: e4 } = ids.length
+      ? await sb.from("collab_steps").select("collab_id, step, reached_at").in("collab_id", ids).gte("step", 6)
+      : { data: [], error: null };
+    if (e4) return fail(`Étapes des collabs illisibles : ${e4.message}`);
+    // Taux du créateur : fiche roster, sinon réglage des commissions, sinon 20 % (comme Reversements).
+    const roster: Record<string, number> = {};
+    for (const c of creators) {
+      const v = pctOf(c.commission);
+      if (v != null) roster[String(c.name)] = v;
+    }
+    const cle = (v: unknown) => String(v ?? "").trim().toLowerCase();
+    const tauxRoster = new Map(Object.entries(roster).map(([n, v]) => [cle(n), v]));
+    const tauxNote = new Map(Object.entries(saved).map(([n, v]) => [cle(n), Number(v)]));
+    const tauxDe = (createur: unknown) => {
+      const k = cle(createur);
+      return tauxRoster.get(k) ?? (Number.isFinite(tauxNote.get(k)) ? tauxNote.get(k)! : 20);
+    };
+    const today = isoDay();
+    // Les deux calculs de l'app, repris tels quels : la page Reversements et la page Compta.
+    const dus = reversementRows({
+      invoices: lesFactures as unknown as RevInvoice[],
+      details, payouts, rosterRates: roster, savedRates: saved, collabModes: modes,
+      contractHistory: st.contractHistory,
+      activeNames: activeRosterNames(creators),
+    });
+    const compte = comptaSummary({
+      invoices: lesFactures as unknown as ComptaInv[],
+      details, settings: st.comptaSettings, payouts, collabModes: modes,
+      contractHistory: st.contractHistory, rateOf: tauxDe, today,
+    });
+    const p = pointArgent({
+      today, collabs, etapes: (etapes as unknown as ArgEtape[] | null) ?? [], factures: lesFactures,
+      details, relances: st.invoiceReminders, modes, tauxDe, reversements: dus, declarations: compte.declarations,
+      tresorerie: { compte: compte.solde, aCote: cents(compte.aside.createurs + compte.aside.urssaf + compte.aside.tva + compte.aside.tvaHorsRegime), dispo: compte.dispo },
+    });
+    return ok(texteArgent(p, { reversements: reversementsTexte(dus, {}, frDay) }));
   },
 };
 

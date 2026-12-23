@@ -189,10 +189,32 @@ proposés à Marc le 23/12, par ordre d'utilité ; il en a ajouté un cinquième
 - **Lot 4, le suivi mensuel pré-rempli** : à faire. Les chiffres viendraient des comptes
   connectés ; il resterait à écrire les faits marquants et les décisions, et les actions décidées
   deviendraient de vraies tâches.
-- **Lot 5, l'argent et les deals à jour, et les avancées par Alfred** (idée de Marc, 23/12) : à
-  cadrer avec lui avant de coder. Ce qui existe : côté créateur, l'onglet Gains et « Ton
-  paiement » sur chaque collab ; côté agence, la page Reversements, « À lui verser » dans le bloc
-  du lot 1 et « Demander à Alfred » sur la fiche. Ce qui manque : le créateur ne peut rien
-  demander à Alfred depuis son espace. À décider d'abord : qui demande les avancées (le créateur
-  dans son espace, ou l'agence), et si Alfred répond seul (avec les seuls chiffres de l'app) ou
-  si sa réponse attend une validation, comme ses autres envois.
+- **Lot 5, le suivi de l'argent de l'agence avec Alfred** (idée de Marc, 23/12). La première
+  piste, des avancées demandées à Alfred depuis l'espace créateur, a été annulée par Marc le
+  même jour : « je veux juste un bon suivi paiement, compta, reversement etc, suivi d'argent
+  pour Alfred, et que je sois constamment à jour et pas hors sujet ou que j'oublie ». C'est pour
+  l'agence, pas pour l'espace créateur.
+  - **Lot 5.1, le point argent d'Alfred** : PR 638 (23 décembre 2026). Pas de SQL, aucun droit
+    changé, aucun écran changé. Après la fusion : déployer `ttp-mcp` (oui de Marc, voir
+    `supabase/sql/README.md`) ; Alfred reçoit ses consignes la nuit suivante à 4 h.
+    - Avant : Alfred annonçait « 0 j sans facture » chaque matin (l'âge se lisait dans
+      `collabs.updated_at`, réécrit deux fois par jour par les relevés des réseaux), sans
+      montant ni total sûrs, et refaisait le calcul lui-même.
+    - Maintenant l'app calcule tout, une seule fois (`_shared/argentSuivi.ts`, outil
+      `argent_a_suivre`), avec les règles de ses pages : à facturer (collab à « Publication »
+      ou « Stats à 7 jours » sans facture, jours comptés depuis l'historique des étapes,
+      montant du cachet ou de la commission), à envoyer (brouillons), en retard (TTC, jours,
+      relances déjà faites), à encaisser, à reverser (page Reversements), à déclarer (page
+      Compta), le total qui dort et ce qui est nouveau depuis le dernier jour de semaine. Le
+      lundi, la trésorerie de la page Compta.
+    - Alfred recopie ce message tel quel dans un message Telegram à part, « L'argent », chaque
+      matin du lundi au vendredi, rangé dans le même fil ; « À toi » garde une ligne, le total.
+      Le bouton Argent de Telegram rend le même message. Rien ne part chez une marque ou un
+      créateur : ses relances restent des brouillons qui attendent le oui.
+    - Limites connues : une collab passée à « Facture envoyée » ou plus loin sans facture dans
+      l'app sort du suivi (comme dans « À corriger ») ; l'app ne sait pas si une facture en
+      brouillon est vraiment partie (chantier « Factures propres », en pause) ; un devis sans
+      réponse sort toujours des rappels après 12 jours ; « nouveau » compte en jours entiers
+      (une collab publiée avant 9 h peut être dite deux matins de suite).
+  - **Suites possibles**, à valider par Marc : le même bloc dans la page Aujourd'hui, les
+    devis sans réponse après 12 jours, la trace d'envoi d'une facture.
