@@ -42,6 +42,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { appelEnCours, boutonAppel, demandeAppel, demandeFiche, demandeRanger, finirAppel, messageAccord, viderAppel } from "./appel.mjs";
+import { boutonAlarme, creerAlarmes, demandeRetard, noterFait } from "./alarmes.mjs";
 import { pieceAutorisee } from "./spark.mjs";
 import { noterEnvoi, noterGeste } from "./tri.mjs";
 import { discussionsEnAttente, lirePontLog } from "./whatsapp.mjs";
@@ -1350,6 +1351,42 @@ export function dueReminders(text, now = new Date()) {
     return line.replace("[ ]", "[x]");
   });
   return { due, text: lines.join("\n") };
+}
+
+/** Une ligne « - [x] » dont l'envoi a raté redevient « - [ ] » (la première qui correspond). */
+export function remettreRappel(text, rappel) {
+  let fait = false;
+  return text.split("\n").map((l) => {
+    if (fait || !/^\s*-\s*\[x\]/.test(l) || !l.trim().endsWith(rappel)) return l;
+    fait = true;
+    return l.replace("[x]", "[ ]");
+  }).join("\n");
+}
+
+/**
+ * Envoie les rappels arrivés à leur heure. L'écoute le fait chaque minute (23 décembre 2026 : avant,
+ * seul le passage de l'heure pile les envoyait, un rappel de 15 h 45 sonnait à 16 h). Cochés AVANT
+ * l'envoi : l'écoute et le passage de l'heure ne peuvent pas envoyer deux fois le même.
+ */
+async function envoyerRappels({ env, token, chatId, here, fil, now = new Date() }) {
+  const file = join(here, "etat/rappels.md");
+  if (!existsSync(file)) return 0;
+  const { due, text } = dueReminders(readFileSync(file, "utf8"), now);
+  if (!due.length) return 0;
+  writeFileSync(file, text);
+  let n = 0;
+  for (const r of due) {
+    try {
+      await send(token, chatId, { text: `Rappel : ${r}`, md: false });
+      appendFileSync(fil, `\n### ${stamp()} · Alfred\nRappel : ${r}\n`);
+      n++;
+    } catch (e) {
+      console.error(`${new Date().toISOString()} rappel pas parti, remis : ${e.message}`);
+      writeFileSync(file, remettreRappel(readFileSync(file, "utf8"), r));
+    }
+  }
+  await envoyerEtatRappels(env, here);
+  return n;
 }
 
 /** « 2026-12-08 », 15 h 00 à Paris → date ISO (UTC), heure d'été comprise. */
@@ -2885,18 +2922,10 @@ async function main() {
   }
 
   if (mode === "rappels") {
-    const file = join(here, "etat/rappels.md");
-    if (!existsSync(file)) return console.log(0);
-    const { due, text } = dueReminders(readFileSync(file, "utf8"));
-    for (const r of due) {
-      await send(token, chatId, { text: `Rappel : ${r}`, md: false });
-      appendFileSync(fil, `\n### ${stamp()} · Alfred\nRappel : ${r}\n`);
-    }
-    if (due.length) {
-      writeFileSync(file, text);
-      await envoyerEtatRappels(env, here);
-    }
-    console.log(due.length);
+    // L'écoute est vivante : elle s'occupe des rappels à la minute, ce passage ramasse les oubliés.
+    const vuF = join(here, "etat/ecoute-vu");
+    const ecouteVivante = existsSync(vuF) && Date.now() - Number(readFileSync(vuF, "utf8")) < 3 * 60_000;
+    console.log(await envoyerRappels({ env, token, chatId, here, fil, now: new Date(Date.now() - (ecouteVivante ? 2 * 60_000 : 0)) }));
     return;
   }
 
@@ -2970,6 +2999,17 @@ async function main() {
       }
       if (t.data === "deja-envoye") {
         await repondre(t, "Déjà noté.");
+        continue;
+      }
+      // Une alarme de rendez-vous (alarmes.mjs) : « J'y suis » ne réveille pas Alfred, « En retard »
+      // lui demande le mot à envoyer. Les deux arrêtent la 2e sonnerie.
+      const alarme = boutonAlarme(t.data);
+      if (alarme) {
+        noterFait(here, alarme.cle, "la");
+        const liens = t.clavier.filter((l) => l.every((b) => b.url));
+        await clavierDe(t, [...liens, [{ text: alarme.tard ? "✅ Demandé" : "✅ Vu", callback_data: "deja-envoye" }]]);
+        await repondre(t, alarme.tard ? "Alfred prépare le mot." : "");
+        if (alarme.tard) kept.push({ ...m, text: demandeRetard(alarme.cle) });
         continue;
       }
       // Modifier sous un texte WhatsApp : Alfred demande les consignes en réponse ; le texte d'origine
@@ -3233,9 +3273,24 @@ async function main() {
     //    lecture réussie de Telegram, et se taisait alors que l'iMac était allumé) ;
     // 3. Telegram en échec depuis 10 minutes : l'écoute s'arrête, launchd la relance à neuf (30 s).
     let telegramOkLe = Date.now();
+    // 4. les alarmes de rendez-vous et les rappels sonnent à la minute, même pendant un passage.
+    const alarmes = creerAlarmes({
+      here,
+      lireApp: () => pont(env, { action: "rdv" }),
+      envoyer: async (msg) => {
+        await send(token, chatId, msg);
+        appendFileSync(fil, `\n### ${stamp()} · Alfred\n${msg.text}\n`);
+      },
+    });
+    const sonner = async () => {
+      await alarmes().catch((e) => console.error(`${new Date().toISOString()} alarmes : ${e.message}`));
+      await envoyerRappels({ env, token, chatId, here, fil }).catch((e) => console.error(`${new Date().toISOString()} rappels : ${e.message}`));
+    };
+    sonner();
     const coeurPermanent = setInterval(() => {
       writeFileSync(join(here, "etat/ecoute-vu"), String(Date.now()));
       vivant().catch(() => {});
+      sonner();
       if (Date.now() - telegramOkLe > 10 * 60_000) {
         console.error(`${new Date().toISOString()} Telegram en échec depuis 10 min : l'écoute redémarre.`);
         clearInterval(coeurPermanent);

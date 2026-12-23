@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alfredHorsLigne, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lireSuiviWhatsApp, OUTIL_SPARK, OUTIL_WHATSAPP, propositionDeRef, rappelsPropres, RAPPELS_MAX, reglagesPropres, REGLAGES_DE_BASE, typeLien, typePhoto, attenteWhatsApp } from "./alfredPont.ts";
+import { alfredHorsLigne, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lienVisio, lireSuiviWhatsApp, minutesEntre, OUTIL_SPARK, OUTIL_WHATSAPP, propositionDeRef, rappelsPropres, RAPPELS_MAX, rdvDuJour, reglagesPropres, REGLAGES_DE_BASE, typeLien, typePhoto, attenteWhatsApp } from "./alfredPont.ts";
 
 describe("pont Alfred ↔ app", () => {
   it("complète et borne les réglages", () => {
@@ -136,5 +136,26 @@ describe("attenteWhatsApp", () => {
   });
   it("null sans liste", () => {
     expect(attenteWhatsApp(undefined, "x")).toBeNull();
+  });
+});
+
+describe("les rendez-vous où Marc est attendu", () => {
+  it("garde les calls et les réunions avec une heure, dans l'ordre", () => {
+    const r = rdvDuJour([
+      { type: "reunion", time: "17:30:00", title: "Point équipe", google_event_id: null },
+      { type: "call", time: "15:00:00", title: "Visio  Marque Exemple", google_event_id: "abc" },
+      { type: "call", time: null, title: "Sans heure" },
+      { type: "deadline", time: "10:00", title: "Poster le reel" },
+      { type: "call", time: "11:00", title: "Tâche : appeler la marque" },
+      { type: "shoot", time: "09:00", title: "Tournage" },
+    ]);
+    expect(r).toEqual([{ heure: "15:00", titre: "Visio Marque Exemple", googleId: "abc" }, { heure: "17:30", titre: "Point équipe", googleId: null }]);
+    expect(minutesEntre("14:50", "15:00")).toBe(10);
+    expect(minutesEntre("15:03", "15:00")).toBe(-3);
+  });
+  it("ne donne qu'un lien de visio connu", () => {
+    expect(lienVisio("https://meet.google.com/abc-defg-hij")).toBe("https://meet.google.com/abc-defg-hij");
+    expect(lienVisio("", "https://exemple.zoom.us/j/123?pwd=x", "")).toBe("https://exemple.zoom.us/j/123?pwd=x");
+    expect(lienVisio("", "Paris", "Rejoindre : https://zoom.us.piege-exemple.com/j/1")).toBe("");
   });
 });

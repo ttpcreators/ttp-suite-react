@@ -9,10 +9,16 @@
 // corriger et comment (maj_chiffres_mediakit). PDF de kit hors de l'app : ses chiffres
 // d'abonnés doivent être donnés (`chiffres_kit`) pour être comparés.
 // Une réponse dans un fil existant, sans kit joint ni lien de kit, n'est pas de la prospection.
+// Depuis le 23/12/2026, le même contrôle lit aussi les exclusivités (_shared/excluMail.ts) : un
+// créateur sous exclusivité confirmée n'est ni proposé ni envoyé à une marque concurrente.
 // ============================================================================
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { readAppState } from "../_shared/appState.ts";
+import { controleExclusivites, marquesDuMail, type FicheMarque } from "../_shared/excluMail.ts";
+import { readExclusivites } from "../_shared/exclusivites.ts";
+import { ilikeExact } from "../_shared/ilikeExact.ts";
+import { jourParis } from "../_shared/memoireAgence.ts";
 import type { BrouillonLu } from "./gmail.ts";
 import {
   controlerKit, createursDuMail, kitDeclare, piecesKit, refusProspection, slugsCites,
@@ -60,7 +66,18 @@ async function roster(sb: SupabaseClient): Promise<FicheRoster[] | null> {
   return error ? null : ((data as FicheRoster[] | null) ?? []);
 }
 
-/** Vérifie les media kits d'un mail. */
+const AGENCE = (Deno.env.get("AGENCY_MAIL_DOMAIN") ?? "ttpcreators.pro").toLowerCase();
+
+/** Les fiches contact de ces adresses (marque et étiquette). Illisibles : le domaine suffira. */
+async function fichesMarques(sb: SupabaseClient, emails: string[]): Promise<FicheMarque[]> {
+  const motifs = [...new Set(emails.map((e) => ilikeExact((e.match(/[^\s<>",;]+@[^\s<>",;]+/)?.[0] ?? "").toLowerCase())).filter((x): x is string => !!x))].slice(0, 20);
+  if (!motifs.length) return [];
+  const { data, error } = await sb.from("contacts").select("email, brand, tag").or(motifs.map((x) => `email.ilike.${JSON.stringify(x)}`).join(",")).limit(100);
+  if (error) console.warn("kitGarde exclusivités : carnet illisible, seul le domaine est comparé", error.message);
+  return (data as FicheMarque[] | null) ?? [];
+}
+
+/** Vérifie les media kits d'un mail, et les exclusivités des créateurs qu'il propose. */
 export async function verifierKitsDuMail(sb: SupabaseClient, m: MailAVerifier, maintenant = new Date()): Promise<Verdict> {
   const texte = `${m.objet}\n${m.texte}`;
   const prospection = !m.reponse || m.pieces.length > 0 || slugsCites(texte).length > 0;
@@ -85,13 +102,20 @@ export async function verifierKitsDuMail(sb: SupabaseClient, m: MailAVerifier, m
     return refuse("Rien n'est préparé : un media kit est joint mais le créateur proposé n'est pas reconnu. Indique-le avec `createur` (nom du roster) pour que son kit soit comparé aux chiffres réels.");
   }
   if (!createurs.length) return PASSE;
-  let mesures: Mesure[] = [];
+  let st: Awaited<ReturnType<typeof readAppState>>;
   try {
-    const st = await readAppState(sb);
-    mesures = Array.isArray(st.engagementHistory) ? (st.engagementHistory as Mesure[]) : [];
-  } catch {
-    mesures = []; // sans les mesures : les chiffres d'engagement passent « à vérifier », jamais faux
+    st = await readAppState(sb);
+  } catch (e) {
+    // Sans le registre, une exclusivité pourrait être cassée sans bruit : rien ne part, on réessaie.
+    console.error("kitGarde exclusivités : registre illisible", (e as Error).message);
+    return refuse("Vérification des exclusivités impossible (lecture de l'app) : rien n'est parti. Réessaie dans quelques minutes. Si ça continue, signale le blocage à Marc en VIGILANCE.");
   }
+  const exclu = controleExclusivites({
+    createurs: createurs.map((c) => c.name), marques: marquesDuMail([...m.a, ...m.copies], await fichesMarques(sb, [...m.a, ...m.copies]), AGENCE),
+    liste: readExclusivites(st.exclusivites), jour: jourParis(maintenant.getTime()),
+  });
+  if (exclu.refus) return refuse(m.envoiBrouillon ? exclu.refus.replace("Rien n'est préparé ni envoyé", "Rien n'est envoyé") : exclu.refus);
+  const mesures: Mesure[] = Array.isArray(st.engagementHistory) ? (st.engagementHistory as Mesure[]) : [];
   const declares = (Array.isArray(m.chiffresKit) ? m.chiffresKit : m.chiffresKit && typeof m.chiffresKit === "object" ? [m.chiffresKit] : []) as Json[];
   const declarePour = (nom: string): Json | null => {
     const n = plie(nom);
@@ -114,7 +138,7 @@ export async function verifierKitsDuMail(sb: SupabaseClient, m: MailAVerifier, m
       return av.length ? `${fiche.name} : chiffres du kit à vérifier (pas de chiffre réel récent) : ${av.map((l) => l.texte).join(" · ")}` : "";
     })
     .filter(Boolean);
-  return { refus: null, kitJoint: m.pieces.length > 0, note: notes.length ? `\nMedia kit : ${notes.join("\n")}` : "" };
+  return { refus: null, kitJoint: m.pieces.length > 0, note: `${notes.length ? `\nMedia kit : ${notes.join("\n")}` : ""}${exclu.remarque}` };
 }
 
 /** Adresses d'un en-tête « A <a@x>, b@y » → liste. */

@@ -61,6 +61,13 @@ describe("file d'envoi : planification", () => {
     expect(t.every((d) => dansLaFenetre(d))).toBe(true);
     expect(new Set(t.map((d) => d.toISOString())).size).toBe(120);
   });
+  it("jamais un jour férié : Noël tombe un vendredi, la file reprend le lundi", () => {
+    expect(dansLaFenetre(at("2026-12-24T10:00:00Z"))).toBe(true);
+    expect(dansLaFenetre(at("2026-12-25T10:00:00Z"))).toBe(false);
+    expect(prochainCreneau(at("2026-12-24T20:00:00Z")).toISOString()).toBe("2026-12-28T07:30:00.000Z");
+    const jours = planifier(100, at("2026-12-24T15:00:00Z"), []).map((d) => d.toISOString().slice(0, 10));
+    expect(new Set(jours)).toEqual(new Set(["2026-12-24", "2026-12-28"]));
+  });
 });
 
 describe("file d'envoi : ce qui bloque un mail", () => {

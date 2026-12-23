@@ -245,3 +245,41 @@ export function attenteWhatsApp(v: unknown, maintenant: string): { maj: string; 
   }
   return { maj: maintenant, discussions };
 }
+
+export type RdvDuJour = { heure: string; titre: string; googleId: string | null };
+/** Les genres d'évènements où quelqu'un attend Marc : ni échéance, ni tournage, ni voyage. */
+const GENRES_RDV = ["call", "reunion"];
+
+/**
+ * Les rendez-vous d'aujourd'hui où Marc est attendu (action « rdv », 23 décembre 2026 : une marque
+ * est restée seule en visio), pour l'alarme de l'iMac. Une heure lisible, jamais une tâche, une
+ * idée ou un fait rangé dans l'agenda (« Tâche : … », « Fait : … »).
+ */
+export function rdvDuJour(lignes: readonly Record<string, unknown>[]): RdvDuJour[] {
+  return lignes
+    .filter((e) => GENRES_RDV.includes(String(e.type ?? "")) && !/^\s*(t[âa]che|fait|id[ée]e)\s*:/i.test(String(e.title ?? "")))
+    .map((e) => ({ heure: String(e.time ?? "").slice(0, 5), titre: couper(texteSur(String(e.title ?? "")).replace(/\s+/g, " ").trim(), 120), googleId: typeof e.google_event_id === "string" && e.google_event_id ? e.google_event_id : null }))
+    .filter((r) => /^([01]\d|2[0-3]):[0-5]\d$/.test(r.heure) && r.titre)
+    .sort((a, b) => a.heure.localeCompare(b.heure))
+    .slice(0, 20);
+}
+
+/** Minutes entre deux heures du même jour (« 14:50 » → « 15:00 » : 10). */
+export const minutesEntre = (de: string, a: string) => (Number(a.slice(0, 2)) - Number(de.slice(0, 2))) * 60 + Number(a.slice(3, 5)) - Number(de.slice(3, 5));
+
+const HOTES_VISIO = /(^|\.)(meet\.google\.com|zoom\.us|teams\.microsoft\.com|teams\.live\.com|whereby\.com)$/;
+/**
+ * Le lien de la visio : le Meet de l'évènement, sinon un lien Zoom, Teams ou Whereby écrit dans le
+ * lieu ou la description. Une invitation peut venir de n'importe qui : un autre site n'est pas donné.
+ */
+export function lienVisio(meet: string, ...textes: unknown[]): string {
+  const liens = [meet, ...textes.flatMap((t) => String(t ?? "").match(/https:\/\/[^\s<>"')]+/g) ?? [])];
+  return liens.find((l) => {
+    try {
+      const u = new URL(l);
+      return u.protocol === "https:" && HOTES_VISIO.test(u.hostname);
+    } catch {
+      return false;
+    }
+  }) ?? "";
+}

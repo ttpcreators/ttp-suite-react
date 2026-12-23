@@ -36,6 +36,9 @@
 //       etat/delegations.md), remplacés en bloc dans agent.rappels (page Agents, lecture) ; envoyés
 //       par l'iMac quand ils changent (lot 4 de docs/DONNEES-ET-ALFRED.md). Table absente (SQL
 //       2026-12-06 pas lancé) : { ok: false, absente: true }, rien ne casse
+//   { action: "rdv" }                     → les rendez-vous d'aujourd'hui où Marc est attendu
+//       ({ jour, rdv: [{ heure, titre, lien? }] }), pour l'alarme de l'iMac 10 minutes avant (23
+//       décembre 2026) ; le lien Meet, lu dans Google Agenda, seulement pour ceux qui approchent
 //   { action: "noter_envoi", canal, … }   → un envoi fait hors du connecteur (WhatsApp parti par le
 //       pont de l'iMac, brouillon fait par spark.mjs dans une boîte) noté dans mcp_log au nom de la
 //       connexion d'Alfred, même format que le connecteur : l'anti-doublon d'équipe le voit
@@ -44,8 +47,10 @@
 // (ALFRED_BOT_TOKEN), le même est posé côté Supabase ; le jeton lui-même ne circule jamais.
 // ============================================================================
 
-import { getServiceClient, timingSafeEqualStr } from "../_shared/google.ts";
-import { CLE_WHATSAPP_ATTENTE, LIEN_JOURS, STATUTS_OUVERTS, attenteWhatsApp, TYPES_A_COPIER, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lireSuiviWhatsApp, propositionDeRef, rappelsPropres, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
+import { CALENDAR_ID, gcalFetch, getServiceClient, timingSafeEqualStr } from "../_shared/google.ts";
+import { meetLinkOf } from "../_shared/meetEvent.ts";
+import { paris } from "../_shared/rdv.ts";
+import { CLE_WHATSAPP_ATTENTE, LIEN_JOURS, STATUTS_OUVERTS, attenteWhatsApp, TYPES_A_COPIER, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lienVisio, lireSuiviWhatsApp, minutesEntre, propositionDeRef, rappelsPropres, rdvDuJour, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
 import { ligneJournal } from "../_shared/mcpJournal.ts";
 import { attachmentFromThread } from "../ttp-mcp/gmail.ts";
 import { nomPropre, tailleBase64, typeAccepte, typeDuNom } from "../_shared/piecesJointes.ts";
@@ -209,6 +214,28 @@ Deno.serve(async (req: Request) => {
       if (error) return json({ error: error.message }, 500);
     }
     return json({ ok: true, n: lignes.length });
+  }
+
+  // Les rendez-vous du jour, pour l'alarme de l'iMac (lecture seule).
+  if (body.action === "rdv") {
+    const sb = getServiceClient();
+    const { jour, heure } = paris(new Date());
+    const { data, error } = await sb.from("events").select("time, title, type, google_event_id").eq("date", jour).eq("deleted", false).not("time", "is", null).limit(100);
+    if (error) return json({ error: error.message }, 500);
+    const rdv = await Promise.all(rdvDuJour((data as Record<string, unknown>[] | null) ?? []).map(async ({ heure: h, titre, googleId }) => {
+      const dans = minutesEntre(heure, h);
+      // Le lien ne sert qu'au moment de sonner : Google n'est pas relu toute la journée.
+      if (!googleId || dans < -10 || dans > 25) return { heure: h, titre };
+      try {
+        const res = await gcalFetch(sb, `/calendars/${encodeURIComponent(CALENDAR_ID)}/events/${encodeURIComponent(googleId)}`, {}, { maxRetries: 1 });
+        const ev = res.ok ? await res.json() : null;
+        const lien = ev ? lienVisio(meetLinkOf(ev), ev.location, ev.description) : "";
+        return { heure: h, titre, ...(lien ? { lien } : {}) };
+      } catch {
+        return { heure: h, titre }; // sans lien : l'alarme sonne quand même
+      }
+    }));
+    return json({ ok: true, jour, rdv });
   }
 
   // Un envoi hors connecteur, noté dans mcp_log comme une ligne du connecteur d'Alfred (lot 4).

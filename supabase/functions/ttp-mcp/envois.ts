@@ -401,7 +401,7 @@ const fileEnvoi: AdminTool = {
       palier.etat === "pause" ? `⛔ ${palier.message}` : palier.etat === "observation" ? `⏸️ ${palier.message}` : "",
       `Coupe-circuit : ${palier.envoyes} mail(s) parti(s) aujourd'hui, ${palier.rebonds} rebond(s). Contrôle au ${palier.prochain}e mail du jour (pause au-delà de 5 % de rebonds).`,
       [...partisAuj].length ? `Partis aujourd'hui : ${[...partisAuj].map(([b, n]) => `${b.includes("@") ? b : `${b}@`} ${n}/${parJourLe(jourParis(new Date()))}`).join(" · ")}.` : "Aucun mail parti aujourd'hui.",
-      dansLaFenetre(new Date()) ? "" : "Hors des heures d'envoi (semaine, 8 h 30 à 20 h 30) : la file reprendra au prochain créneau.",
+      dansLaFenetre(new Date()) ? "" : "Hors des heures d'envoi (semaine, 8 h 30 à 20 h 30, jamais un jour férié) : la file reprendra au prochain créneau.",
       ...prevus.slice(0, 60).map(ligneFile),
       autres.length ? `\nDerniers jours (${autres.length}) :` : "",
       ...autres.slice(0, 60).map(ligneFile),

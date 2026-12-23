@@ -100,7 +100,7 @@ export function FiabiliteAlfred() {
           <div className="text-muted-foreground">Aucune proposition sur 30 jours.</div>
         )}
         <div className="mt-2 text-[12px] text-muted-foreground">
-          Permis : {PERMIS.envoyees} validées au moins, moins de {Math.round(PERMIS.tauxEcart * 100)} % écartées. Alfred propose alors une délégation ; rien ne s'ouvre sans ton oui.
+          Permis : {PERMIS.envoyees} validées au moins, moins de {Math.round(PERMIS.tauxEcart * 100)} % écartées. Ses cartes sont alors fiables, à valider en lot. Rien ne part sans ton oui.
         </div>
       </div>
     </div>
