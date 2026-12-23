@@ -38,6 +38,17 @@ describe("signalCollabs : ce que l'alerte « aucune collab » lit des collabs d'
     expect(signalCollabs(collabs, "Créatrice A")).toEqual({ enCours: 0, derniere: "2026-12-23" });
     expect(signalCollabs(collabs, "Créatrice A", { "1": [debut] })).toEqual({ enCours: 0, derniere: "2026-12-23" });
   });
+  it("une collab revenue sur une étape déjà passée se date par son dernier passage", () => {
+    const collabs = [collab("1", "Créatrice A", 5, "active", "2026-12-23T05:20:00Z")];
+    const etapes = {
+      "1": [
+        { collab_id: "1", step: 5, reached_at: "2026-09-01T09:00:00Z" },
+        { collab_id: "1", step: 6, reached_at: "2026-09-20T09:00:00Z" },
+        { collab_id: "1", step: 5, reached_at: "2026-10-05T09:00:00Z" },
+      ],
+    };
+    expect(signalCollabs(collabs, "Créatrice A", etapes)).toEqual({ enCours: 1, derniere: "2026-10-05" });
+  });
 });
 
 describe("nomsInactifs : les créateurs sortis du roster", () => {
@@ -184,6 +195,8 @@ describe("ouOnEnEst : le résumé en haut de la fiche", () => {
     const auRoster = ouOnEnEst({ today: TODAY, journal });
     expect(ligne(auRoster, "echange")).toEqual({ cle: "echange", libelle: "Dernier échange", texte: "Appel du 10 mai", delai: "il y a 227 j", retard: true });
     expect(ligne(auRoster, "point")).toEqual({ cle: "point", libelle: "Prochain point", texte: "Prévu le 1 juil., pas encore noté", delai: "175 j de retard", retard: true });
+    // Un point prévu aujourd'hui aussi : il n'est pas en retard.
+    expect(ligne(ouOnEnEst({ today: TODAY, journal: [note("2026-12-01", { prochainPoint: "2026-12-23" })], inactif: true }), "point")).toEqual({ cle: "point", libelle: "Prochain point", texte: "Aujourd'hui" });
     // Un point à venir reste dit, sorti du roster ou non.
     expect(ligne(ouOnEnEst({ today: TODAY, journal: [note("2026-12-01", { prochainPoint: "2027-01-05" })], inactif: true }), "point")).toEqual({ cle: "point", libelle: "Prochain point", texte: "5 janv. 2027", delai: "dans 13 j" });
   });

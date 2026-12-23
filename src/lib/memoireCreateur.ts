@@ -105,10 +105,11 @@ export function rangerMemoire<N extends NoteMemoire>(notes: readonly N[]): Group
 // ── Écriture depuis la fiche ────────────────────────────────────────────────────
 
 /**
- * Retour arrière d'une suppression qui a échoué : la note revient en tête de la liste, sauf si
- * une relecture l'a déjà rendue entre-temps (jamais deux fois la même note à l'écran).
+ * La note `n` en tête de la liste, jamais deux fois : une note qu'on vient d'ajouter, ou le retour
+ * arrière d'une suppression qui a échoué. Si une relecture l'a déjà rendue entre-temps, la liste
+ * reste telle quelle.
  */
-export function remettreNote<N extends { id: string }>(notes: readonly N[], n: N): N[] {
+export function noteEnTete<N extends { id: string }>(notes: readonly N[], n: N): N[] {
   return notes.some((x) => x.id === n.id) ? [...notes] : [n, ...notes];
 }
 

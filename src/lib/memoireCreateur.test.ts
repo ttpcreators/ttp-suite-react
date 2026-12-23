@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { noteAEcrire, notesDe, rangerMemoire, remettreNote, type NoteMemoire } from "./memoireCreateur";
+import { noteAEcrire, noteEnTete, notesDe, rangerMemoire, type NoteMemoire } from "./memoireCreateur";
 
 // Noms inventés : aucun vrai créateur ici.
 const note = (id: string, creatrice: string, categorie: string, info: string, extra: Partial<NoteMemoire> = {}): NoteMemoire => ({
@@ -103,15 +103,15 @@ describe("noteAEcrire : la ligne enregistrée depuis la fiche", () => {
   });
 });
 
-describe("remettreNote : le retour arrière d'une suppression qui a échoué", () => {
+describe("noteEnTete : une note ajoutée, ou remise après une suppression qui a échoué", () => {
   const refus = note("1", "alba démo", "refus", "Pas d'alcool.");
   const envie = note("2", "alba démo", "envie", "Une marque de sport.");
 
-  it("remet la note en tête de la liste", () => {
-    expect(remettreNote([envie], refus).map((n) => n.id)).toEqual(["1", "2"]);
+  it("met la note en tête de la liste", () => {
+    expect(noteEnTete([envie], refus).map((n) => n.id)).toEqual(["1", "2"]);
   });
 
-  it("ne la remet pas en double quand une relecture l'a déjà rendue", () => {
-    expect(remettreNote([envie, refus], refus).map((n) => n.id)).toEqual(["2", "1"]);
+  it("ne la met pas en double quand une relecture l'a déjà rendue", () => {
+    expect(noteEnTete([envie, refus], refus).map((n) => n.id)).toEqual(["2", "1"]);
   });
 });

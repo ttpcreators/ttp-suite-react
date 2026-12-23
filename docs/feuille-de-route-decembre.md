@@ -153,10 +153,16 @@ proposés à Marc le 23/12, par ordre d'utilité ; il en a ajouté un cinquième
   - Pas encore : le compteur du widget et le `point_du_jour` d'Alfred ne comptent pas les points
     à faire.
 - **Relecture avant la fusion** (23/12, 4 relecteurs puis 4 contradicteurs) : 6 défauts confirmés
-  et corrigés dans la PR, tests d'abord (date de la dernière collab, créateurs inactifs, « Où on
-  en est » relu dès que le journal est enregistré, long lien qui sortait de la carte, relecture
-  qui effaçait une note juste ajoutée ou rendait une note supprimée, « Plus tard » qui cachait le
-  point suivant). Laissé de côté, à voir plus tard :
+  et corrigés dans la PR (date de la dernière collab, créateurs inactifs, « Où on en est » relu
+  dès que le journal est enregistré, long lien qui sortait de la carte, relecture qui effaçait
+  une note juste ajoutée ou rendait une note supprimée, « Plus tard » qui cachait le point
+  suivant). Les règles ont été corrigées tests d'abord. Les deux retouches d'écran (long lien,
+  « À savoir ») n'ont pas de test dans le dépôt, qui ne teste pas les composants : elles ont été
+  rejouées dans Chrome, sur le vrai composant et une fausse base. Une contre-vérification des
+  corrections (3 agents) a ensuite trouvé un défaut que la correction de « À savoir » créait :
+  une note ajoutée avant la fin de la toute première lecture s'affichait seule, sans les
+  anciennes, jusqu'au passage suivant. Depuis, chaque ajout ou suppression finit par une
+  relecture, et la liste ne s'affiche qu'une fois lue en entier. Laissé de côté, à voir plus tard :
   - une facture payée avant le 1er nov. 2026 dont l'échéance est encore à l'ancien format
     jj/mm/aaaa n'est pas datée par « Reversement en attente ». Compter ces factures en base
     d'abord ; s'il y en a, la correction va dans `reversementRows` (règle partagée avec la page
@@ -166,7 +172,17 @@ proposés à Marc le 23/12, par ordre d'utilité ; il en a ajouté un cinquième
   - après un contrat modifié sur la fiche, la ligne « Contrat » du bloc suit au passage suivant
     (20 s au plus) ;
   - « À savoir » : au clavier, le focus retombe sur la page après un ajout ou une suppression,
-    comme sur la carte Journal.
+    comme sur la carte Journal ;
+  - des écarts d'un jour : « la dernière collab » et le jour où la marque a payé sont lus au
+    jour UTC (entre minuit et 1 h ou 2 h, heure de Paris, c'est la veille : un jour d'écart
+    avec la page Collabs), et « depuis N mois » compte un jour de plus pour une date de fin de
+    mois (31 août : l'alerte sort le 1er déc.) ;
+  - un créateur passé « inactif » depuis sa fiche garde ses deux alertes jusqu'au passage
+    suivant (20 s au plus) ;
+  - cas extrême : si une même lecture de l'état de l'agence reste bloquée pendant qu'on
+    enregistre le contrat puis le journal, et qu'un autre poste a écrit entre-temps, la carte
+    Contrat réaffiche l'ancien contrat jusqu'au passage suivant. Rien n'est perdu en base ;
+    « tirer pour rafraîchir » a le même mécanisme.
 - **Lot 3, un fil unique des échanges sur la fiche** : à faire. Les marques ont le leur (mails,
   WhatsApp, appels, tâches, ce qu'Alfred a fait) ; pour un créateur, le journal s'écrit à la
   main. Le même fil se remplirait tout seul.

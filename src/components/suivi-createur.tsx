@@ -13,7 +13,7 @@ import { DateInput } from "@/components/ui/date-range-picker";
 import { Picker } from "@/components/ui/form";
 import { toast } from "@/components/ui/toast";
 import { fmtDay } from "@/lib/dates";
-import { MEMOIRE_CATEGORIES, MEMOIRE_INFO_MAX, categorieRefusee, noteAEcrire, notesDe, rangerMemoire, remettreNote, repliAncien, type NoteMemoire } from "@/lib/memoireCreateur";
+import { MEMOIRE_CATEGORIES, MEMOIRE_INFO_MAX, categorieRefusee, noteAEcrire, noteEnTete, notesDe, rangerMemoire, repliAncien, type NoteMemoire } from "@/lib/memoireCreateur";
 import { supabase } from "@/lib/supabase";
 import type { LigneSuivi, PointSuivi } from "@/lib/suiviCreateur";
 import { myDisplayName } from "@/lib/team";
@@ -159,7 +159,8 @@ export function ASavoir({ name }: { name: string }) {
   const [tout, setTout] = useState(false);
   const texte = useRef<HTMLTextAreaElement>(null);
   // Compte les ajouts et suppressions faits ici (au début et à la fin de chacun) : la réponse d'une
-  // relecture partie avant, ou pendant, date d'avant l'écriture et ne doit pas l'effacer de l'écran.
+  // lecture partie avant, ou pendant, date d'avant l'écriture et ne doit pas l'effacer de l'écran.
+  // Chaque écriture finit donc par une relecture (`setEssai`), qui rend l'état de la base.
   const ecrit = useRef(0);
   const titre = useId();
 
@@ -171,7 +172,8 @@ export function ASavoir({ name }: { name: string }) {
     void supabase.schema("agent").from("memoire_createurs").select(COLONNES).ilike("creatrice", `%${motif(prenom)}%`).order("cree_le", { ascending: false }).limit(300)
       .then(
         ({ data, error }) => {
-          // Une note a été ajoutée ou retirée depuis le départ de cette lecture : le passage suivant relira.
+          // Une note a été ajoutée ou retirée depuis le départ de cette lecture : elle est ignorée,
+          // la relecture lancée à la fin de l'écriture la remplace.
           if (!alive || ecrit.current !== depart) return;
           // Une relecture ratée garde les notes déjà affichées.
           setErreur(!!error);
@@ -231,13 +233,17 @@ export function ASavoir({ name }: { name: string }) {
       if (repli) res = await table().insert({ ...ligne, ...repli }).select(COLONNES).single();
       if (res.error || !res.data) return toast("La note n'a pas pu être enregistrée. Réessaie.");
       const nouvelle = res.data as NoteMemoire;
-      setLu((x) => (x?.pour === name ? { pour: name, notes: [nouvelle, ...x.notes] } : { pour: name, notes: [nouvelle] }));
+      // Rien de lu encore (première lecture en vol, ou ratée) : la liste attend la relecture lancée
+      // plus bas, plutôt que de montrer la nouvelle note seule, sans les refus déjà notés.
+      setLu((x) => (x?.pour === name ? { pour: name, notes: noteEnTete(x.notes, nouvelle) } : x));
       setTout(true);
       fermer();
       toast("Note ajoutée ✓");
     } finally {
       ecrit.current += 1;
       setEnvoi(false);
+      // Relit tout de suite : une lecture ignorée pendant l'écriture ne laisse pas la liste incomplète.
+      setEssai((x) => x + 1);
     }
   };
 
@@ -248,8 +254,10 @@ export function ASavoir({ name }: { name: string }) {
     // .select("id") : aucune ligne touchée (droits, note déjà partie) est un échec, pas un faux succès.
     const { data, error } = await supabase.schema("agent").from("memoire_createurs").delete().eq("id", n.id).select("id");
     ecrit.current += 1;
+    // Même relecture qu'après un ajout, que la suppression ait réussi ou non.
+    setEssai((x) => x + 1);
     if (error || !data?.length) {
-      setLu((x) => (x ? { ...x, notes: remettreNote(x.notes, n) } : x));
+      setLu((x) => (x ? { ...x, notes: noteEnTete(x.notes, n) } : x));
       toast("La note n'a pas pu être supprimée. Réessaie.");
       return;
     }
