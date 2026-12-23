@@ -9,6 +9,7 @@ import { joursDepuis, type GroupeDepots } from "../../supabase/functions/_shared
 import type { TempsFort } from "../../supabase/functions/_shared/tempsForts.ts";
 import type { PendingDeclaration } from "./compta";
 import type { MarqueLigne } from "./marquesDuJour";
+import { norm, pointEnAttente, type JournalEntry } from "./creatorTracking";
 
 /*
  * « Aujourd'hui » : la liste d'actions de la journée, construite à partir des données
@@ -17,6 +18,8 @@ import type { MarqueLigne } from "./marquesDuJour";
  *   - « Marques à relancer » : construites à part par lib/marquesDuJour.ts, en tête de page ;
  *   - « Argent en retard » : factures à relancer (même règle que la page Relances) ;
  *   - « Aujourd'hui » : agenda du jour, tâches dues aujourd'hui ou en retard, mails non lus ;
+ *     et, construits à part par pointItems, les points prévus avec un créateur (journal
+ *     d'accompagnement) le jour dit puis tant qu'ils ne sont pas notés ;
  *   - « Les créateurs attendent » : contenus, factures et stats déposés par les créateurs sans
  *     suite de l'agence (supabase/functions/_shared/depots.ts, constat W5) ;
  *   - « Demain » : agenda et briefs du lendemain.
@@ -49,7 +52,7 @@ export type AujBrief = { id: string; brand: string | null; creator: string | nul
 /** Mails non lus par boîte (coup d'œil Gmail) ; null = inconnu (Google non relié, erreur). */
 export type MailUnread = { box: string; label: string; count: number }[] | null;
 
-export type ItemKind = "relance" | "event" | "todo" | "brief" | "mails" | "echeance" | "contrat" | "collab" | "stats" | "depot" | "declaration" | "marque" | "tempsfort";
+export type ItemKind = "relance" | "event" | "todo" | "brief" | "mails" | "echeance" | "contrat" | "collab" | "stats" | "depot" | "declaration" | "marque" | "tempsfort" | "point";
 export type SectionId = "marques" | "argent" | "today" | "createurs" | "tomorrow" | "collabs" | "week" | "later";
 
 /** Échéance de contrat suivie (blob agence `contractDeadlines`, page Échéances). */
@@ -104,6 +107,8 @@ export type TodayItem = {
   tempsFort?: TempsFort;
   /** Marque à relancer (lib/marquesDuJour.ts). */
   marque?: MarqueLigne;
+  /** Créateur dont la ligne ouvre la fiche (point prévu au journal d'accompagnement). */
+  creatorName?: string;
 };
 
 export type DoneEntry = { id: string; label: string; kind: "relance" | "todo" | "fait" };
@@ -111,7 +116,7 @@ export type DoneEntry = { id: string; label: string; kind: "relance" | "todo" | 
 export type TodaySection = { id: SectionId; title: string; right: string; items: TodayItem[] };
 
 /** Minutes par type d'action : des ordres de grandeur, volontairement simples. */
-export const MINUTES: Record<Exclude<ItemKind, "mails" | "stats">, number> = { relance: 2, todo: 3, event: 2, brief: 3, echeance: 2, contrat: 5, collab: 3, depot: 3, declaration: 10, marque: 4, tempsfort: 5 };
+export const MINUTES: Record<Exclude<ItemKind, "mails" | "stats">, number> = { relance: 2, todo: 3, event: 2, brief: 3, echeance: 2, contrat: 5, collab: 3, depot: 3, declaration: 10, marque: 4, tempsfort: 5, point: 15 };
 /** Tri des mails : environ 30 s par mail non lu, entre 2 et 20 min. */
 export const mailMinutes = (n: number) => Math.min(20, Math.max(2, Math.ceil(n / 2)));
 
@@ -471,6 +476,45 @@ export function depotItems(groups: readonly GroupeDepots[], snoozed: SnoozeMap, 
   return out;
 }
 
+// ── Points prévus avec les créateurs (lot 1 « Suivi des créateurs », 23 déc. 2026) ──────────
+/** Un point pas tenu se rappelle pendant 30 jours ; ensuite l'alerte « aucun échange noté » prend le relais. */
+export const POINT_RAPPEL_JOURS = 30;
+
+/**
+ * Une ligne par créateur du roster dont le « prochain point » noté au journal d'accompagnement
+ * est aujourd'hui, ou passé et pas encore tenu (creatorTracking.ts, pointEnAttente). La ligne
+ * mène à sa fiche : y noter l'échange, ou décaler la date, la fait disparaître.
+ * `journal` : le blob `creatorJournal` (clé = nom du créateur en minuscules).
+ */
+export function pointItems(creators: readonly { name: string; status?: string | null }[], journal: Record<string, JournalEntry[] | undefined>, snoozed: SnoozeMap, now: Date): TodayItem[] {
+  const today = localISO(now);
+  const out: TodayItem[] = [];
+  for (const c of creators) {
+    const cle = norm(c.name);
+    if (!cle || norm(c.status ?? "") === "inactif") continue;
+    const p = pointEnAttente(journal[cle], today);
+    if (!p || p.retard > POINT_RAPPEL_JOURS) continue;
+    const id = `point:${cle}`;
+    if (isSnoozed(snoozed, id, today)) continue;
+    const tard = p.retard > 0;
+    out.push({
+      id,
+      kind: "point",
+      section: "today",
+      title: `Point avec ${titleCase(c.name)}`,
+      sub: tard ? `Prévu le ${fmtDay(p.date, "fr-FR", now)}, pas encore noté au journal` : "Prévu aujourd'hui dans son journal d'accompagnement",
+      meta: tard ? `${p.retard} j de retard` : "Aujourd'hui",
+      tone: "info",
+      verb: "Voir",
+      minutes: MINUTES.point,
+      lateDays: p.retard,
+      dateISO: p.date,
+      creatorName: c.name,
+    });
+  }
+  return out.sort((a, b) => (b.lateDays ?? 0) - (a.lateDays ?? 0));
+}
+
 /** Explication d'un dépôt (panneau de droite) : ce que le créateur a envoyé, quoi en faire. */
 export function explainDepot(g: Pick<GroupeDepots, "type" | "creator" | "brand">): { meaning: string; action: string } {
   const prenom = (titleCase(g.creator).split(" ")[0] ?? "") || "Le créateur";
@@ -548,8 +592,8 @@ export function summaryLine(items: TodayItem[]): string {
   return `${n} action${n > 1 ? "s" : ""} à traiter${parts.length > 1 ? ` (${parts.join(", ")})` : ""} · environ\u00a0${dur}`;
 }
 
-const KIND_SINGULAR: Record<ItemKind, string> = { relance: "relance", event: "rendez-vous", todo: "tâche", brief: "brief", mails: "boîte mail", echeance: "échéance", contrat: "contrat", collab: "collab", stats: "stats", depot: "dépôt", declaration: "déclaration", marque: "marque", tempsfort: "temps fort" };
-const KIND_PLURAL: Record<ItemKind, string> = { relance: "relances", event: "rendez-vous", todo: "tâches", brief: "briefs", mails: "boîtes mail", echeance: "échéances", contrat: "contrats", collab: "collabs", stats: "stats", depot: "dépôts", declaration: "déclarations", marque: "marques", tempsfort: "temps forts" };
+const KIND_SINGULAR: Record<ItemKind, string> = { relance: "relance", event: "rendez-vous", todo: "tâche", brief: "brief", mails: "boîte mail", echeance: "échéance", contrat: "contrat", collab: "collab", stats: "stats", depot: "dépôt", declaration: "déclaration", marque: "marque", tempsfort: "temps fort", point: "point créateur" };
+const KIND_PLURAL: Record<ItemKind, string> = { relance: "relances", event: "rendez-vous", todo: "tâches", brief: "briefs", mails: "boîtes mail", echeance: "échéances", contrat: "contrats", collab: "collabs", stats: "stats", depot: "dépôts", declaration: "déclarations", marque: "marques", tempsfort: "temps forts", point: "points créateurs" };
 
 /**
  * La ligne demande-t-elle un geste maintenant ? Non pour une facture pas encore échue (rien à

@@ -70,6 +70,8 @@ function numOf(v: string | undefined): number {
 }
 import { AvatarUpload } from "@/components/ui/avatar-upload";
 import { EditorialProfileCard, MonthlyTracking, JournalCard, CreatorAlerts } from "@/views/CreatorTracking";
+import { ASavoir, OuOnEnEst } from "@/components/suivi-createur";
+import { useSuiviFiche } from "@/lib/useSuiviCreateur";
 import { MonthlyReport } from "@/components/MonthlyReport";
 import { DateInput } from "@/components/ui/date-range-picker";
 import { SelectField } from "@/components/ui/form";
@@ -308,6 +310,8 @@ export function CreatorDetail({
   // Montants (CA, factures) réservés aux fondateurs, comme Facturation.
   const founder = useIsFounder() === true;
   const [td, setTd] = useState<Td[]>([]);
+  // Suivi, lot 1 : ses alertes et le résumé « Où on en est » (lib/useSuiviCreateur.ts).
+  const suivi = useSuiviFiche(name, td);
   const [br, setBr] = useState<Br[]>([]);
   const [ideas, setIdeas] = useState<Idea[]>([]);
   const [form, setForm] = useState<Coord>(() => coordOf(null));
@@ -771,13 +775,17 @@ export function CreatorDetail({
           l'eau (suivi du mois, journal). Écran étroit : une colonne, dans l'ordre fiche, suivi, rapport,
           journal (d'où les `order`). */}
       <div className={cn("flex min-w-0 flex-col gap-4", segHide("suivi"))}>
-        <CreatorAlerts name={name} />
+        <CreatorAlerts alerts={suivi.alertes} />
         <div className="flex min-w-0 flex-col gap-4 min-[90rem]:grid min-[90rem]:grid-cols-2 min-[90rem]:items-start">
           <div className="contents min-[90rem]:flex min-[90rem]:min-w-0 min-[90rem]:flex-col min-[90rem]:gap-4">
+            {/* Suivi, lot 1 : où on en est (calculé), en tête de l'onglet. */}
+            <div className="-order-2 min-w-0 empty:hidden"><OuOnEnEst lignes={suivi.lignes} chargement={suivi.chargement} /></div>
             <div className="order-1 min-w-0"><EditorialProfileCard name={name} /></div>
             <div className="order-3 min-w-0"><MonthlyReport name={name} agencyView /></div>
           </div>
           <div className="contents min-[90rem]:flex min-[90rem]:min-w-0 min-[90rem]:flex-col min-[90rem]:gap-4">
+            {/* La mémoire du créateur : la base ne la donne qu'aux fondateurs (règle is_founder). */}
+            {founder && <div className="-order-1 min-w-0"><ASavoir name={name} /></div>}
             <div className="order-2 min-w-0"><MonthlyTracking name={name} /></div>
             <div className="order-4 min-w-0"><JournalCard name={name} /></div>
           </div>

@@ -49,6 +49,7 @@ import {
   eventISO,
   eventTypeLabel,
   parseTime,
+  pointItems,
   firstActionable,
   needsAction,
   localISO,
@@ -66,6 +67,7 @@ import {
   type SectionId,
   type TodayItem,
 } from "@/lib/aujourdhui";
+import { JOURNAL_KEY, type JournalEntry } from "@/lib/creatorTracking";
 import { buildAnticipation, collapseItems, contractTypeLabel, declarationDetail, groupSteps, inDays } from "@/lib/anticipation";
 import { explainItem } from "@/lib/todayExplain";
 import { ControleSection } from "@/components/controle-section";
@@ -157,6 +159,8 @@ function primaryLabel(it: TodayItem): string {
       return "Ouvrir la compta";
     case "tempsfort":
       return "Ouvrir le pipeline";
+    case "point":
+      return "Ouvrir sa fiche";
     case "marque":
       if (it.verb === "Classer") return "Classer en perdue";
       return it.marque?.raison === "immobile" ? (it.marque.email ? "Écrire à la marque" : "Ouvrir le pipeline") : it.marque?.raison === "devis" ? "Ouvrir les devis" : "Ouvrir les relances";
@@ -818,6 +822,13 @@ export function Aujourdhui() {
     [depots, docsNonLus, collabs, collabSteps, money, app, snoozed, now],
   );
 
+  // Points prévus avec un créateur (journal d'accompagnement de sa fiche) : le jour dit, puis tant
+  // qu'aucun échange n'est noté. « C'est fait » cache la ligne pour la journée, comme les autres.
+  const points = useMemo(
+    () => pointItems(creators, (app?.[JOURNAL_KEY] as Record<string, JournalEntry[]> | undefined) ?? {}, snoozed, now).filter((it) => !isHandled(handled, it.id, todayISO)),
+    [creators, app, snoozed, now, handled, todayISO],
+  );
+
   // Marques classées perdues ici, pas encore relues : sorties de la liste tout de suite.
   const [classees, setClassees] = useState<ReadonlySet<string>>(() => new Set());
   // Marques à relancer (lib/marquesDuJour.ts) : devis sans réponse, relances de prospection, pipeline immobile.
@@ -842,7 +853,7 @@ export function Aujourdhui() {
     if (!rows.some(aLaColonne)) return null;
     return new Set(mesTaches(rows, teamUserId()).aFaire.map((t) => `todo:${t.id}`));
   }, [todos]);
-  const complet = useMemo(() => [...marques, ...items, ...waiting, ...ahead], [marques, items, waiting, ahead]);
+  const complet = useMemo(() => [...marques, ...items, ...points, ...waiting, ...ahead], [marques, items, points, waiting, ahead]);
   const all = useMemo(() => complet.filter((it) => !dansMesTaches?.has(it.id)), [complet, dansMesTaches]);
   const sections = useMemo(() => sectionsOf(all, now), [all, now]);
   // Marques, « Cette semaine » et « À anticiper » : repliées par défaut quand elles sont longues.
@@ -1110,6 +1121,7 @@ export function Aujourdhui() {
       if (it.verb === "Classer") return void classer(it);
       return ecrire(it);
     }
+    if (it.kind === "point") return openSource(it);
     if (it.kind === "relance") return void sendRelance(it);
     if (it.kind === "todo") return void finishTodo(it);
     if (it.kind === "mails") return go("mails");
@@ -1128,6 +1140,8 @@ export function Aujourdhui() {
       return go("documents");
     }
     if (it.marque) return it.marque.raison === "devis" ? openDevis() : go(it.marque.raison === "sequence" ? "whatsapp" : "prospection");
+    // Point prévu avec un créateur : sa fiche, où se trouve le journal d'accompagnement.
+    if (it.kind === "point") return go(it.creatorName ? `creator:${it.creatorName}` : "roster");
     if (it.kind === "contrat") return go("echeances");
     if (it.kind === "stats") return go("roster");
     if (it.kind === "tempsfort") return go("prospection");

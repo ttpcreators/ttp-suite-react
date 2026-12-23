@@ -114,3 +114,48 @@ Suivi des lots :
   - Étapes 1 à 3 faites le 13/12 : contrôles bons, copie identique au bloc, Alfred lit la
     nouvelle ligne du Scouting. Étape 4 faite le 22/12 (voir `docs/vitesse.md`).
   - `engagementHistory` et `trashBin` restent dans le bloc pour l'instant.
+
+## Suivi des créateurs (idées du 23 décembre)
+
+Le but : savoir en 30 secondes où on en est avec un créateur, et n'en oublier aucun. Quatre lots
+proposés à Marc le 23/12, par ordre d'utilité ; il en a ajouté un cinquième le même jour.
+
+- **Lot 1, « Où on en est » et « À savoir » sur la fiche** : PR à venir (branche
+  `suivi-createurs-lot1`), en attente du « oui » de Marc. Pas de SQL, pas de fonction à
+  déployer, aucun droit changé.
+  - Fiche créateur, en haut de l'onglet Accompagnement : le bloc « Où on en est ». Calculé par
+    l'app, sans IA (`lib/suiviCreateur.ts`) : collabs en cours avec l'étape et qui doit agir, ce
+    que l'agence lui doit, dernier échange, prochain point, tâches ouvertes, fin de contrat à
+    moins de 60 jours. Une ligne qui n'a rien à dire ne s'affiche pas.
+  - « À savoir » : la mémoire du créateur (`agent.memoire_createurs`, celle qu'Alfred lit avant
+    de lui écrire), refus d'abord, avec de quoi ajouter et retirer une note
+    (`components/suivi-createur.tsx`). Fondateurs seulement, comme la page Agents : c'est la
+    règle de la base (`is_founder()`). L'ouvrir à un autre rôle demande un SQL et le « oui » de
+    Marc.
+- **Lot 2, ne plus oublier personne** : dans la même PR que le lot 1.
+  - Le « prochain point » du journal se rappelle tout seul : une ligne « Point avec … » dans
+    Aujourd'hui le jour dit, puis en retard pendant 30 jours (`pointItems`) ; sa date reste en
+    rouge dans Roster › Accompagnement. Noter l'échange au journal, ou décaler la date, l'enlève.
+  - Trois alertes de plus, qui comptent dans la trajectoire (`computeAlerts`) : « Aucun échange
+    noté depuis N j » (plus de 30 jours, et aucun point à venir), « Aucune collab depuis N mois »
+    (3 mois ou plus), « Reversement en attente depuis N j » (plus de 30 jours après le paiement
+    de la marque ; fondateurs seulement, comme les montants). Les seuils sont une proposition de
+    Claude, pas encore confirmés par Marc : `SILENCE_JOURS`, `SANS_COLLAB_MOIS` et `DU_JOURS`
+    dans `lib/creatorTracking.ts`.
+  - L'alerte « Renouvellement dans N j » compte maintenant jusqu'au dernier jour du contrat,
+    comme la page Échéances et la ligne « Contrat » du bloc (un jour de moins qu'avant).
+  - Pas encore : le compteur du widget et le `point_du_jour` d'Alfred ne comptent pas les points
+    à faire.
+- **Lot 3, un fil unique des échanges sur la fiche** : à faire. Les marques ont le leur (mails,
+  WhatsApp, appels, tâches, ce qu'Alfred a fait) ; pour un créateur, le journal s'écrit à la
+  main. Le même fil se remplirait tout seul.
+- **Lot 4, le suivi mensuel pré-rempli** : à faire. Les chiffres viendraient des comptes
+  connectés ; il resterait à écrire les faits marquants et les décisions, et les actions décidées
+  deviendraient de vraies tâches.
+- **Lot 5, l'argent et les deals à jour, et les avancées par Alfred** (idée de Marc, 23/12) : à
+  cadrer avec lui avant de coder. Ce qui existe : côté créateur, l'onglet Gains et « Ton
+  paiement » sur chaque collab ; côté agence, la page Reversements, « À lui verser » dans le bloc
+  du lot 1 et « Demander à Alfred » sur la fiche. Ce qui manque : le créateur ne peut rien
+  demander à Alfred depuis son espace. À décider d'abord : qui demande les avancées (le créateur
+  dans son espace, ou l'agence), et si Alfred répond seul (avec les seuls chiffres de l'app) ou
+  si sa réponse attend une validation, comme ses autres envois.
