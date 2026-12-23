@@ -8,6 +8,7 @@
 // Règles PURES (heure de Paris), testées par rdv.test.ts.
 // ============================================================================
 
+import { jourFerie } from "./joursFeries.ts";
 import { couper } from "./texteSur.ts";
 
 export const RDV_KEY = "rdvMarc";
@@ -113,13 +114,14 @@ export function occupeDepuisEvenements(items: readonly EvenementAgenda[] | null 
 }
 export type Creneau = { jour: string; heure: string; debut: number };
 
-/** Créneaux libres de `now + délai` à l'horizon, dans les plages, hors rendez-vous déjà pris. */
+/** Créneaux libres de `now + délai` à l'horizon, dans les plages, hors rendez-vous déjà pris et jours fériés. */
 export function creneauxLibres(c: RdvConfig, now: Date, occupe: readonly Occupe[]): Creneau[] {
   const out: Creneau[] = [];
   const min = now.getTime() + c.delaiHeures * 3_600_000;
   const auj = paris(now).jour;
   for (let i = 0; i <= c.horizonJours; i++) {
     const jour = addDays(auj, i);
+    if (jourFerie(jour)) continue;
     const semaine = paris(new Date(instantParis(jour, "12:00"))).semaine;
     for (const p of c.plages.filter((x) => x.jour === semaine)) {
       for (let m = minutes(p.debut); m + c.duree <= minutes(p.fin); m += c.duree) {

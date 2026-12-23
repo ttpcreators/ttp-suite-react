@@ -2,8 +2,8 @@
 // _shared/permis.ts : le permis à points d'Alfred (demande de Marc, 1er décembre 2026). Pour
 // chaque famille de propositions (relance de facture, réponse à une marque, prospection…), ce que
 // Marc en a fait sur 30 jours : validées telles quelles, écartées. Une famille sans faute atteint
-// le permis : Alfred PROPOSE alors à Marc une délégation permanente pour elle (« Ce que Marc te
-// délègue »). Rien ne s'ouvre tout seul : c'est Marc qui dit oui, et la première erreur la reprend.
+// le permis : ses cartes sont fiables, Marc peut les valider en lot. Décision de Marc du 23/12/2026 :
+// « rien sans mon oui », donc le permis n'ouvre plus aucun envoi seul (avant : une délégation).
 // Logique PURE, testée par permis.test.ts.
 // ============================================================================
 
@@ -50,8 +50,8 @@ export function textePermis(fs: (Famille & { permis: boolean })[], jours: number
   for (const f of fs) {
     const total = f.envoyees + f.ecartees;
     const taux = total ? Math.round((f.ecartees / total) * 100) : 0;
-    lignes.push(`- ${f.famille} : ${f.envoyees} validée(s), ${f.ecartees} écartée(s) (${taux} %)${f.enAttente ? `, ${f.enAttente} en attente` : ""}${f.permis ? " · PERMIS ATTEINT : proposer à Marc une délégation permanente" : ""}`);
+    lignes.push(`- ${f.famille} : ${f.envoyees} validée(s), ${f.ecartees} écartée(s) (${taux} %)${f.enAttente ? `, ${f.enAttente} en attente` : ""}${f.permis ? " · PERMIS ATTEINT : fiable, à valider en lot" : ""}`);
   }
-  lignes.push("", `Permis : au moins ${PERMIS.envoyees} validées et moins de ${Math.round(PERMIS.tauxEcart * 100)} % écartées. « Écartée » compte aussi une proposition remplacée par une version corrigée. Rien ne s'ouvre sans le oui de Marc, et la première erreur reprend la délégation.`);
+  lignes.push("", `Permis : au moins ${PERMIS.envoyees} validées et moins de ${Math.round(PERMIS.tauxEcart * 100)} % écartées. « Écartée » compte aussi une proposition remplacée par une version corrigée. Rien ne part sans le oui de Marc, permis ou pas (décision du 23 décembre 2026) : ne propose pas d'envoyer seul.`);
   return lignes.join("\n");
 }

@@ -518,7 +518,7 @@ else
   messages="Marc ne t'a rien écrit depuis la dernière fois."
 fi
 (( recus > 0 )) && messages="$messages Ses messages sont numérotés (message n° 1, n° 2…) : tu traites CHACUN, et s'il y en a plusieurs, une réponse par message, qui cite la question en une ligne. À la fin, écris $TRAITES avec l'outil Write, une ligne par numéro : « n° 1 · répondu », « n° 2 · fait », « n° 3 · rien à répondre ». Un numéro absent te sera redonné."
-(( delegue )) && messages="$messages Une délégation avec envoi autorisé est en cours (etat/delegations.md) : tu peux envoyer ce qu'elle couvre, et seulement ça."
+(( delegue )) && messages="$messages Une délégation avec envoi autorisé est en cours (etat/delegations.md) : tu prépares tout ce qu'elle couvre. Un mail attend quand même le toucher de Marc (sa décision du 23 décembre 2026)."
 (( ${#rdv_dus} > 0 )) && messages="$messages Rendez-vous dans environ une heure, à préparer (voir « La fiche avant chaque rendez-vous ») : ${(j:; :)rdv_dus}."
 (( recus == 0 && ! delegue && ! envoi_valide )) && messages="$messages Tu ne peux envoyer aucun mail pendant ce passage."
 (( envoi_valide )) && messages="$messages Tu peux envoyer seulement les brouillons validés dans la page Agents, un mail de prospection par la file d'envoi (voir « La liste à valider de 17 h », point 5)."

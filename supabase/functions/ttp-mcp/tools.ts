@@ -1813,7 +1813,7 @@ const bilanAlfredTool: Tool = {
 const permisAlfred: Tool = {
   name: "permis_alfred",
   title: "Le permis à points d'Alfred",
-  description: "Fondateurs. Pour chaque famille de propositions d'une connexion « agent autonome » (relance de facture, réponse à une marque, prospection, message WhatsApp…), sur 30 jours : combien Marc en a validé, combien ont été écartées. Une famille avec au moins 20 validées et moins de 10 % d'écart atteint le permis : l'agent PROPOSE alors à Marc une délégation permanente pour cette famille ; rien ne s'ouvre sans son oui.",
+  description: "Fondateurs. Pour chaque famille de propositions d'une connexion « agent autonome » (relance de facture, réponse à une marque, prospection, message WhatsApp…), sur 30 jours : combien Marc en a validé, combien ont été écartées. Une famille avec au moins 20 validées et moins de 10 % d'écart atteint le permis : ses cartes sont fiables, Marc peut les valider en lot. Rien ne part sans son oui, permis ou pas : ne propose jamais d'envoyer seul. Une famille au-dessus de 10 % : trouve la cause et corrige-la.",
   inputSchema: { type: "object", properties: { jours: { type: "number", description: "Les N derniers jours (défaut 30, 90 au plus)" } }, additionalProperties: false },
   founder: true,
   run: async (sb, ctx, a) => {

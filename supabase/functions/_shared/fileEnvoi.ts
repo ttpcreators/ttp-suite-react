@@ -28,6 +28,7 @@
 // Règles PURES (heure de Paris), testées par fileEnvoi.test.ts.
 // ============================================================================
 
+import { jourFerie } from "./joursFeries.ts";
 import { estRobot, prouveAdresse, rebondDuJournal } from "./mailRecu.ts";
 import { instantParis, paris } from "./rdv.ts";
 import { adresseEnRebond } from "./sequence.ts";
@@ -124,11 +125,11 @@ export const MAX_PROGRAMMES = 50;
 
 const minutes = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
 
-/** Le moment est-il dans les heures d'envoi (jour ouvré, entre début et fin, à Paris) ? */
+/** Le moment est-il dans les heures d'envoi (jour ouvré et pas férié, entre début et fin, à Paris) ? */
 export function dansLaFenetre(t: Date, r: Regles = REGLES): boolean {
   const p = paris(t);
   const m = minutes(p.heure);
-  return r.jours.includes(p.semaine) && m >= minutes(r.debut) && m < minutes(r.fin);
+  return r.jours.includes(p.semaine) && !jourFerie(p.jour) && m >= minutes(r.debut) && m < minutes(r.fin);
 }
 
 /** Le premier moment d'envoi possible à partir de `t` (lui-même s'il est dans la fenêtre). */

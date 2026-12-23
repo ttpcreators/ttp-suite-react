@@ -104,6 +104,7 @@ Dans le dépôt (`agents/alfred/`, public, aucun secret) :
 | `spark.mjs` | Sa seule porte vers Spark |
 | `araignee.mjs` | Sa seule porte vers l'araignée |
 | `passage.mjs` | Le bilan de chaque passage : nouvel essai, limite de l'abonnement, raison d'un échec |
+| `alarmes.mjs` | L'alarme avant chaque rendez-vous (10 minutes avant, puis à l'heure sans « J'y suis »), lue par l'écoute chaque minute ; ce qui a sonné : `etat/alarmes.json` |
 | `appel.mjs`, `appel/` | Le copilote d'appel : l'écoute (petite app Swift), la transcription sur le Mac, les aides, le compte rendu |
 | `tri.mjs` | Le grand tri (`/tri`) et le score du vendredi : ce que Marc fait des messages d'Alfred (`etat/tri.log`, la sorte et le geste, jamais le texte ; `etat/scores.log`) |
 | `contrats.mjs` | Le moteur des contrats de l'app (fabriqué par `scripts/alfred-contrats.mjs`) |

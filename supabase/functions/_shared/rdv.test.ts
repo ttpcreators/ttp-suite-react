@@ -39,6 +39,13 @@ describe("creneauxLibres", () => {
     expect(creneauOk(cfg, NOW, [], "2026-11-24", "14:15")).toBe(false);
     expect(creneauOk(cfg, NOW, [], "2026-11-25", "14:00")).toBe(false);
   });
+  it("ne propose jamais un jour férié", () => {
+    // Le vendredi 25 décembre 2026, avec une plage le vendredi.
+    const vendredi = { ...cfg, plages: [...cfg.plages, { jour: 5, debut: "14:00", fin: "16:00" }], horizonJours: 14 };
+    const jours = new Set(creneauxLibres(vendredi, new Date("2026-12-17T08:00:00Z"), []).map((x) => x.jour));
+    expect(jours.has("2026-12-18")).toBe(true);
+    expect(jours.has("2026-12-25")).toBe(false);
+  });
 });
 
 describe("lireRdv et lireReservation", () => {
