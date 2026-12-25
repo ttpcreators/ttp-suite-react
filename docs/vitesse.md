@@ -18,12 +18,19 @@ Demande de Marc du 22/12/2026 : rendre toute l'app rapide. Mesures d'abord, corr
    restante. Conditions vérifiées le
    22/12 : `ttp-mcp`, `ig-sourcing` et `monthly-backup` remis en ligne après le 13/12.
 
-## À lancer sur la base, après le « oui » de Marc
+## Lancé sur la base le 25/12/2026, sur le « oui » de Marc
 
 `supabase/sql/2026-12-25-radar-rapide.sql` : le radar à marques (75 000 marques) dépassait la limite de 8 secondes.
-Mesures du 25/12 : marques chaudes 6 à 9 s, recherche d'une marque par son nom 4,5 s, tour de vérification de chaque
-heure 6 s et plus. Quatre index et une condition de plus dans la fonction, même résultat vérifié (0 différence sur
-68 365 marques). Durées à remesurer juste après.
+Quatre index et une condition de plus dans la fonction ; même résultat avant et après. `ttp-mcp` remis en ligne le même jour.
+
+| Lecture | Avant | Après |
+|---|---|---|
+| Marques chaudes (30 jours) | 6 à 9 s | 0,6 s (4 s au tout premier appel, sur 7 jours) |
+| Recherche d'une marque par son nom | 4,5 s | 0,01 s |
+| Tour de vérification de chaque heure, « au moins 10 posts » | 5,9 s | 0,14 s |
+
+Les durées bougent beaucoup avec la charge de la base : pour comparer, regarder aussi le nombre de blocs lus
+(`explain (analyze, buffers)`), passé de 58 000 à 11 300 pour les marques chaudes.
 
 ## Ajouter une page à la préparation
 
