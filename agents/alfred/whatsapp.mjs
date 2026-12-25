@@ -296,7 +296,7 @@ export function refusEnvoi(texte) {
   if (trous.length) return `Le message a un trou à compléter (${trous.join(", ")}) : il ne part pas.`;
   if (propre !== t.replace(/\n{3,}/g, "\n\n")) return "Le message contient autre chose que le texte à envoyer.";
   const ton = tonFamilier(t);
-  if (ton) return `Ton trop familier, ${ton} : il ne part pas. Règle de Marc : « Hello Léa, » ou « Bonjour Léa, », jamais de surnom ni de lettres étirées.`;
+  if (ton) return `Ton trop familier, ${ton} : il ne part pas. Règle de Marc : « Hello Léa, » ou « Bonjour Léa, », jamais de surnom ni de lettres étirées (le nom d'une marque qui s'écrit comme ça : entre « »).`;
   const tic = ticsIA(t);
   if (tic) return `Ça fait IA, ${tic} : il ne part pas. Demande à Alfred de le réécrire dans ta voix (fiches/voix.md).`;
   return null;

@@ -553,6 +553,15 @@ create index if not exists ig_profiles_profil_lu_idx on public.ig_profiles (prof
 create index if not exists ig_profiles_followers_idx on public.ig_profiles ((data -> 'followers'));
 create index if not exists ig_profiles_marques_idx on public.ig_profiles (username) where (data ->> 'isBrand') = 'true';
 create index if not exists ig_radar_statut_vu_idx on public.ig_radar (status, last_seen desc) include (brand);
+-- Radar à 75 000 marques : posts payés, bout de nom, marques très citées (sql/2026-12-25-radar-rapide).
+create extension if not exists pg_trgm with schema extensions;
+create index if not exists ig_radar_payes_idx on public.ig_radar (last_seen desc) include (brand)
+  where status = 'nouveau' and posts @> '[{"paid": true}]'::jsonb;
+create index if not exists ig_radar_nom_idx on public.ig_radar using gin (brand extensions.gin_trgm_ops);
+create index if not exists ig_radar_10_posts_idx on public.ig_radar (last_seen desc, brand)
+  where status = 'nouveau' and (posts -> 9) is not null;
+create index if not exists ig_radar_5_posts_idx on public.ig_radar (last_seen desc, brand)
+  where status = 'nouveau' and (posts -> 4) is not null;
 alter table public.ig_profiles enable row level security;
 alter table public.ig_radar    enable row level security;
 revoke all on public.ig_profiles from anon;
@@ -564,7 +573,7 @@ create policy ig_radar_agency_read on public.ig_radar for select to authenticate
 drop policy if exists ig_radar_agency_update on public.ig_radar;
 create policy ig_radar_agency_update on public.ig_radar for update to authenticated
   using (public.is_agency()) with check (public.is_agency());
--- Marques chaudes du radar (sql/2026-11-25-radar-marques-chaudes.sql, rendue rapide par sql/2026-11-27-marques-chaudes-rapide.sql) : lues par le connecteur.
+-- Marques chaudes du radar (sql/2026-11-25-radar-marques-chaudes.sql, rendue rapide par sql/2026-11-27-marques-chaudes-rapide.sql puis sql/2026-12-25-radar-rapide.sql) : lues par le connecteur.
 create or replace function public.radar_marques_chaudes(p_jours int default 30, p_limite int default 50)
 returns table (marque text, payes int, createurs text[], roster text[], dernier timestamptz)
 language sql
@@ -572,7 +581,7 @@ stable
 security invoker
 set search_path = public
 as $$
-  -- Rapide (2026-11-27) : le carnet est normalisé une seule fois (cles), et les marques
+  -- Rapide (2026-11-27, 2026-12-25) : le carnet est normalisé une seule fois (cles), et les marques
   -- confirmées, hors carnet, sont choisies AVANT de déplier leurs posts.
   with cles as materialized (
     select regexp_replace(regexp_replace(lower(coalesce(c.instagram, '')), '^(https?://(www\.)?instagram\.com/|@)', ''), '[/?#].*$', '') as k
@@ -584,6 +593,8 @@ as $$
     from public.ig_radar r
     join public.ig_profiles ip on ip.username = r.brand and (ip.data->>'isBrand') = 'true'
     where r.status = 'nouveau'
+      -- Mot pour mot la condition de l'index ig_radar_payes_idx : les 5 000 marques avec un post payé.
+      and r.posts @> '[{"paid": true}]'::jsonb
       and r.last_seen > now() - make_interval(days => greatest(least(p_jours, 90), 1))
       and not exists (select 1 from cles where cles.k = r.brand)
   ), p as (
