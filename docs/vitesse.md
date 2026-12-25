@@ -18,6 +18,13 @@ Demande de Marc du 22/12/2026 : rendre toute l'app rapide. Mesures d'abord, corr
    restante. Conditions vérifiées le
    22/12 : `ttp-mcp`, `ig-sourcing` et `monthly-backup` remis en ligne après le 13/12.
 
+## À lancer sur la base, après le « oui » de Marc
+
+`supabase/sql/2026-12-25-radar-rapide.sql` : le radar à marques (75 000 marques) dépassait la limite de 8 secondes.
+Mesures du 25/12 : marques chaudes 6 à 9 s, recherche d'une marque par son nom 4,5 s, tour de vérification de chaque
+heure 6 s et plus. Quatre index et une condition de plus dans la fonction, même résultat vérifié (0 différence sur
+68 365 marques). Durées à remesurer juste après.
+
 ## Ajouter une page à la préparation
 
 Donner une clé à son `lazyImport` dans `src/App.tsx`, puis l'ajouter à `PAGES` dans

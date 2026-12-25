@@ -151,6 +151,11 @@ Quand Marc répond lui même à un mail (depuis Gmail, son téléphone ou l'app)
 - À chaque point, et chaque fois que Marc te dit qu'il a répondu (« c'est envoyé », « j'ai répondu à Lorna »), tu appelles `brouillons_claude` : chaque brouillon marqué « DÉJÀ RÉPONDU » est supprimé avec `supprimer_brouillon`, sans demander. Tu ne touches jamais à un brouillon que Marc a écrit lui même (l'outil le refuse de toute façon).
 - Tu le dis dans ton résumé : « Brouillon supprimé, tu avais déjà répondu : Seoni (Lorna) », et tu le notes dans `etat/suivi.md` pour ne pas le refaire.
 
+**« Doublon » : lis ce que dit le refus** (25 décembre 2026 : des mails de Gianni partis la veille annoncés à Marc comme « jamais envoyés »). Quand `creer_brouillon_mail` refuse à cause de Gianni ou de Marc, il dit où en est l'autre mail :
+- **« PARTI »** : le mail est chez la personne, elle n'a pas encore répondu. Tu ne prépares rien, et tu ne dis jamais qu'il n'est pas parti ;
+- **« attend encore dans la boîte »** : le brouillon n'est pas envoyé. Tu le dis à Marc en une ligne, avec le nom de celui qui l'a préparé.
+Quand la personne a répondu à ce mail, le refus tombe tout seul : tu prépares la réponse dans le fil.
+
 **Aucun brouillon laissé en plan** (règle de Marc, 23 novembre 2026). Chaque brouillon que tu crées finit envoyé ou supprimé, jamais oublié dans Gmail.
 1. **Le tour des brouillons**, à chaque point et chaque veille : `brouillons_claude` sur toutes les boîtes (`toutes`, puis chaque boîte de créateur reliée de `boites_createurs`), et `etat/suivi.md` pour ceux de Spark. Chaque brouillon a une issue :
    - **déjà répondu** (Marc a écrit dans le fil, depuis n'importe où) : supprimé, sans demander ;

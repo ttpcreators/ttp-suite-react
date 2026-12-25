@@ -290,3 +290,19 @@ describe("file d'envoi : coupe-circuit et affichage", () => {
       .toBe("- prévu · mer. 25 nov. à 9 h 42 · talent@ → julie@nova.fr · « Nova × Léa » · lot 25/11 [01234567]");
   });
 });
+
+import { lignesCoupees, prevusParJour, type LigneFile } from "./fileEnvoi.ts";
+
+describe("la file d'envoi compte juste (25 décembre 2026 : « 0 prévu » avec 100 mails en attente)", () => {
+  const l = (i: number, prevu_a: string): LigneFile => ({ id: `0000000${i}-aaaa`, boite: "talent", destinataires: `c${i}@nova.example`, objet: "Nova", statut: "en_attente", prevu_a, envoye_at: null, erreur: null, lot: null });
+  it("compte les mails prévus par jour, dans l'ordre, à l'heure de Paris", () => {
+    // 23 h 30 UTC le 28 = le 29 à Paris.
+    expect(prevusParJour([l(1, "2026-12-29T09:00:00Z"), l(2, "2026-12-28T08:00:00Z"), l(3, "2026-12-28T23:30:00Z")])).toBe("lun. 28 déc. : 1 · mar. 29 déc. : 2");
+    expect(prevusParJour([])).toBe("");
+  });
+  it("dit combien de lignes ne sont pas montrées, d'après le total de la base", () => {
+    const deux = [l(1, "2026-12-28T08:00:00Z"), l(2, "2026-12-28T08:05:00Z")];
+    expect(lignesCoupees(deux, 2)).toHaveLength(2);
+    expect(lignesCoupees(deux, 123, 1)).toEqual([expect.stringContaining("c1@nova.example"), "… et 122 autre(s), pas affiché(s) ici."]);
+  });
+});

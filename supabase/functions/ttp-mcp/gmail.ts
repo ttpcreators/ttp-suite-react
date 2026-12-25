@@ -16,6 +16,8 @@ import { gfetch, decodeGmailBody, charsetOf, mapPool } from "../_shared/gfetch.t
 import { partsDuBudget, sansCitation } from "../_shared/mailFil.ts";
 import { neutraliser } from "../_shared/contenuExterne.ts";
 import { reperesDuFil } from "../_shared/cciLecture.ts";
+import { isAutoReply } from "../_shared/mailKind.ts";
+import { estReponseAuto } from "../_shared/sequence.ts";
 import { construireRaw, nomPropre, type Piece } from "../_shared/piecesJointes.ts";
 import { addressOf, findSendAs, fromHeader, refusSendAs, usableSendAs, type RawSendAs, type SendAs } from "../_shared/sendAs.ts";
 
@@ -133,7 +135,8 @@ function textOf(p: Part | undefined): { text: string; files: string[] } {
   return { text: text.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim(), files };
 }
 
-export type ThreadMessage = { id: string; from: string; to: string; cc: string; date: string; ts: number; text: string; files: string[]; sent: boolean };
+/** `auto` : réponse automatique (absence, accusé de réception), pas une vraie réponse. */
+export type ThreadMessage = { id: string; from: string; to: string; cc: string; date: string; ts: number; text: string; files: string[]; sent: boolean; auto: boolean };
 
 /** Les messages d'un fil, structurés (page Mails de l'app, boîtes des créateurs). */
 export async function readThreadMessages(sb: SupabaseClient, box: MailBox, threadId: string): Promise<{ subject: string; messages: ThreadMessage[] }> {
@@ -147,7 +150,7 @@ export async function readThreadMessages(sb: SupabaseClient, box: MailBox, threa
       const h = m.payload?.headers;
       const { text, files } = textOf(m.payload);
       const ts = Number(m.internalDate ?? 0);
-      return { id: m.id, from: header(h, "from"), to: header(h, "to"), cc: header(h, "cc"), date: ts ? frDate(ts) : "", ts, text: text.slice(0, 20000), files, sent: !!m.labelIds?.includes("SENT") };
+      return { id: m.id, from: header(h, "from"), to: header(h, "to"), cc: header(h, "cc"), date: ts ? frDate(ts) : "", ts, text: text.slice(0, 20000), files, sent: !!m.labelIds?.includes("SENT"), auto: isAutoReply({ headers: h ?? [] }) || estReponseAuto("", header(h, "from"), text.slice(0, 300)) };
     }),
   };
 }

@@ -426,3 +426,20 @@ export function ligneFile(l: LigneFile): string {
   const quand = l.statut === "envoye" && l.envoye_at ? quandCourt(l.envoye_at) : quandCourt(l.prevu_a);
   return `- ${etat} · ${quand} · ${l.boite.includes("@") ? l.boite : `${l.boite}@`} → ${l.destinataires} · « ${l.objet} »${l.erreur ? ` · ${l.erreur}` : ""}${l.lot ? ` · lot ${l.lot}` : ""} [${l.id.slice(0, 8)}]`;
 }
+
+/** Combien de mails sont prévus chaque jour (heure de Paris) : « lun. 28 déc. : 44 · mar. 29 déc. : 12 ». */
+export function prevusParJour(lignes: Pick<LigneFile, "prevu_a">[]): string {
+  const jours = new Map<string, number>();
+  for (const l of [...lignes].sort((a, b) => a.prevu_a.localeCompare(b.prevu_a))) {
+    const j = quandCourt(l.prevu_a).split(" à ")[0];
+    jours.set(j, (jours.get(j) ?? 0) + 1);
+  }
+  return [...jours].map(([j, n]) => `${j} : ${n}`).join(" · ");
+}
+
+/** Des lignes de la file, `max` au plus, et combien ne sont pas montrées (total compté par la base). */
+export function lignesCoupees(lignes: LigneFile[], total: number, max = 60): string[] {
+  const vues = lignes.slice(0, max).map(ligneFile);
+  const reste = Math.max(total, lignes.length) - vues.length;
+  return reste > 0 ? [...vues, `… et ${reste} autre(s), pas affiché(s) ici.`] : vues;
+}

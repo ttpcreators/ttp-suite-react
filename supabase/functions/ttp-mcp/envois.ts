@@ -39,7 +39,7 @@ import { ilikeContient, ilikeExact, lignesExactes } from "../_shared/ilikeExact.
 import { envoisVers } from "../_shared/ancreRebond.ts";
 import { fichesAManquer, texteFiches, type Connu, type FicheFile } from "../_shared/ficheFile.ts";
 import {
-  ANCRE_REBOND_JOURS, MAX_PROGRAMMES, REGLES, parJourLe, adresses, cleSociete, dansLaFenetre, etatPalier, journalDesAdresses, jourParis, ligneFile, lignesVers, planifier, quandCourt, raisonDeBloquer,
+  ANCRE_REBOND_JOURS, MAX_PROGRAMMES, REGLES, parJourLe, adresses, cleSociete, dansLaFenetre, etatPalier, journalDesAdresses, jourParis, lignesCoupees, lignesVers, planifier, prevusParJour, quandCourt, raisonDeBloquer,
   rebondsAncres, rebondsDuJournal, rebondsQuiComptent, texteListe, type EnvoiRecent, type EtatPalier, type FicheVerifiee, type LigneFile, type MailRecu, type NePlusContacter,
 } from "../_shared/fileEnvoi.ts";
 
@@ -384,28 +384,44 @@ const fileEnvoi: AdminTool = {
   run: async (sb, _c, a) => {
     const jours = Math.max(1, Math.min(30, Number(a.jours) || 2));
     const depuis = new Date(Date.now() - jours * 86_400_000).toISOString();
-    let q = sb.from("envoi_file").select("id, boite, destinataires, objet, statut, prevu_a, envoye_at, erreur, lot")
-      .or(`statut.in.(en_attente,en_cours),prevu_a.gte.${depuis},envoye_at.gte.${depuis}`).order("prevu_a", { ascending: true }).limit(300);
-    if (str(a.lot, 60)) q = q.eq("lot", str(a.lot, 60));
-    const { data, error } = await q;
+    const lot = str(a.lot, 60);
+    const aujourdhui = new Date(instantParis(jourParis(new Date()), "00:00")).toISOString();
+    const COLS = "id, boite, destinataires, objet, statut, prevu_a, envoye_at, erreur, lot";
+    // Trois lectures séparées (25 décembre 2026) : avec une seule, coupée à 300 lignes des plus
+    // anciennes aux plus récentes, l'historique prenait toute la place et la file disait « 0 prévu »
+    // alors que plus de 100 mails attendaient. Les totaux sont comptés par la base.
+    let qp = sb.from("envoi_file").select(COLS, { count: "exact" }).in("statut", ["en_attente", "en_cours"]);
+    let qh = sb.from("envoi_file").select(COLS, { count: "exact" }).not("statut", "in", "(en_attente,en_cours)").or(`prevu_a.gte.${depuis},envoye_at.gte.${depuis}`);
+    if (lot) {
+      qp = qp.eq("lot", lot);
+      qh = qh.eq("lot", lot);
+    }
+    const [rp, rh, rj] = await Promise.all([
+      qp.order("prevu_a", { ascending: true }).limit(1000),
+      qh.order("prevu_a", { ascending: false }).limit(60),
+      // Le compteur par boîte se compare au plafond du jour : tous les lots.
+      sb.from("envoi_file").select("boite").eq("statut", "envoye").gte("envoye_at", aujourdhui).limit(1000),
+    ]);
+    const error = rp.error ?? rh.error ?? rj.error;
     if (tableAbsente(error)) return fail(SQL_MANQUANT);
     if (error) return fail(`File illisible : ${error.message}`);
-    const rows = (data as LigneFile[] | null) ?? [];
-    const aujourdhui = new Date(instantParis(jourParis(new Date()), "00:00")).toISOString();
+    const prevus = (rp.data as LigneFile[] | null) ?? [];
+    const autres = (rh.data as LigneFile[] | null) ?? [];
+    const nPrevus = rp.count ?? prevus.length;
+    const nAutres = rh.count ?? autres.length;
     const partisAuj = new Map<string, number>();
-    for (const r of rows) if (r.statut === "envoye" && r.envoye_at && r.envoye_at >= aujourdhui) partisAuj.set(r.boite, (partisAuj.get(r.boite) ?? 0) + 1);
+    for (const r of (rj.data as { boite: string }[] | null) ?? []) partisAuj.set(r.boite, (partisAuj.get(r.boite) ?? 0) + 1);
     const palier = await etatCoupeCircuit(sb);
-    const prevus = rows.filter((r) => r.statut === "en_attente" || r.statut === "en_cours");
-    const autres = rows.filter((r) => r.statut !== "en_attente" && r.statut !== "en_cours").reverse();
     return ok([
-      `# File d'envoi · ${prevus.length} prévu(s)`,
+      `# File d'envoi${lot ? ` · lot ${lot}` : ""} · ${nPrevus} prévu(s)`,
+      prevus.length ? `Par jour : ${prevusParJour(prevus)}.` : "",
       palier.etat === "pause" ? `⛔ ${palier.message}` : palier.etat === "observation" ? `⏸️ ${palier.message}` : "",
       `Coupe-circuit : ${palier.envoyes} mail(s) parti(s) aujourd'hui, ${palier.rebonds} rebond(s). Contrôle au ${palier.prochain}e mail du jour (pause au-delà de 5 % de rebonds).`,
       [...partisAuj].length ? `Partis aujourd'hui : ${[...partisAuj].map(([b, n]) => `${b.includes("@") ? b : `${b}@`} ${n}/${parJourLe(jourParis(new Date()))}`).join(" · ")}.` : "Aucun mail parti aujourd'hui.",
       dansLaFenetre(new Date()) ? "" : "Hors des heures d'envoi (semaine, 8 h 30 à 20 h 30, jamais un jour férié) : la file reprendra au prochain créneau.",
-      ...prevus.slice(0, 60).map(ligneFile),
-      autres.length ? `\nDerniers jours (${autres.length}) :` : "",
-      ...autres.slice(0, 60).map(ligneFile),
+      ...lignesCoupees(prevus, nPrevus),
+      autres.length ? `\nDerniers jours (${nAutres}), le plus récent d'abord :` : "",
+      ...lignesCoupees(autres, nAutres),
     ].filter(Boolean).join("\n"));
   },
 };

@@ -24,7 +24,7 @@ import { lireCachet, refusCachetOutil } from "../_shared/cachet.ts";
 import { composer, detailTranches, grillePrix, lignesKit, nomCle, prixPacks, reelsSignes, texteDevis, texteGrille, type CollabPrix, type Composition, type EntreeGrille, type Options, type PostIg } from "../_shared/prixGrille.ts";
 import { MEM_CATS, categorieMemoire, categorieRefusee, infoAffichee, repliAncien } from "../_shared/memoireCategories.ts";
 import { heureDeReport, reportEchu, reportPasEnPlace } from "../_shared/remisPlusTard.ts";
-import { OUTILS_EQUIPE, OUTILS_MAILS, argsDe, brouillonCompteEncore, doublonEquipe, doublonSoiMeme, ligneActionEquipe, type LigneMail } from "../_shared/equipeClaude.ts";
+import { OUTILS_EQUIPE, OUTILS_MAILS, argsDe, brouillonCompteEncore, doublonEquipe, doublonSoiMeme, etatFil, ligneActionEquipe, texteDoublon, type Doublon, type LigneMail } from "../_shared/equipeClaude.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { APP_TIMEZONE, CALENDAR_ID, gcalFetch, getServiceClientAvecEntetes, triggerSync } from "../_shared/google.ts";
 import { entetesActeur } from "../_shared/acteurConnecteur.ts";
@@ -93,7 +93,7 @@ import { collabsSansFacture, pointArgent, texteArgent, type ArgCollab, type ArgE
 import { createursAbonnes, lireLivraisons } from "../_shared/livraisonsDb.ts";
 import { JOURS_RENDU } from "../_shared/rappelsCreateurs.ts";
 import { messagesDuJour, plusJours, texteMessages, type MPaiement, type MVersement } from "../_shared/messagesCreateursJour.ts";
-import { refusTon, tonFamilier } from "../_shared/tonPro.ts";
+import { motsEtires, refusTon, tonFamilier } from "../_shared/tonPro.ts";
 import { refusIA, refusMessage } from "../_shared/ticsIA.ts";
 import { BOUCLE, montantsDuTexte, refusDatePlanning, refusMontant, refusNouveauFil, refusPieceJointe, texteBoucle } from "../_shared/gardesMail.ts";
 import { fusionProfil, texteNegociations, texteProfil } from "../_shared/negociation.ts";
@@ -3674,7 +3674,7 @@ const brouillonMail: Tool = {
     // depuis 2 jours. Refus, sauf `forcer` sur la demande de Marc.
     if (a.forcer !== true) {
       const d = await doublonDansEquipe(sb, ctx.userId, adressesDe(to), fil);
-      if (d) return fail(`Brouillon non créé : doublon. ${d.qui} a déjà ${d.tool === "envoyer_mail" ? "envoyé" : "préparé"} ${fil ? "une réponse dans ce fil" : `un mail à ${adressesDe(to).join(", ")}`} le ${new Date(d.at).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} (${ligneActionEquipe(d.tool, d.summary)}). Ne prépare rien de plus : dis le à Marc. forcer: true seulement s'il le demande pour ce mail.`);
+      if (d) return fail(texteDoublon(d, adressesDe(to), fil));
       const moi = a.autre_sujet === true ? null : await doublonDeMoi(sb, ctx.userId, adressesDe(to), fil, str(a.objet, 300));
       if (moi) return fail(`Brouillon non créé : tu as déjà préparé un autre mail à ${adressesDe(to).join(", ")} aujourd'hui, le ${new Date(moi.at).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} (${ligneActionEquipe(moi.tool, moi.summary)}). Même sujet : reprends ce brouillon-là (même objet, même fil) au lieu d'en faire un second. Vraiment un autre sujet : rappelle avec autre_sujet: true.`);
     }
@@ -3716,7 +3716,7 @@ const brouillonMail: Tool = {
       // Un destinataire agence parle au nom des marques de ses clients : pas de contrôle de marque.
       const marqueDest = fd.some((c) => estAgence(c)) ? "" : String(fd.find((c) => String(c.brand ?? "").trim())?.brand ?? "");
       const marques = [...new Set([...((cs as Json[] | null) ?? []), ...((ps as Json[] | null) ?? [])].map((x) => String(x.brand ?? "").trim()).filter(Boolean))];
-      const erreur = refusTon(`${objet}\n${texte}`) ?? refusIA(`${objet}\n${texte}`) ?? refusPrenom(texte, destinataires) ?? refusMarque(objet, texte, marqueDest, marques) ?? refusDate(objet, texte, new Date(`${new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" })}T00:00:00Z`));
+      const erreur = refusTon(`${objet}\n${texte}`, await marquesAuxLettresTriplees(sb, `${objet}\n${texte}`, dests)) ?? refusIA(`${objet}\n${texte}`) ?? refusPrenom(texte, destinataires) ?? refusMarque(objet, texte, marqueDest, marques) ?? refusDate(objet, texte, new Date(`${new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" })}T00:00:00Z`));
       if (erreur) return fail(erreur);
       // Quatre garde-fous de plus pour un agent (demande de Marc, 1er décembre 2026,
       // _shared/gardesMail.ts) : pièce jointe annoncée, montant inconnu, date contraire au
@@ -4336,7 +4336,7 @@ const prevenirCreateur: Tool = {
     if ("error" in found) return fail(found.error);
     const message = str(a.message, 200);
     if (!message || message.length > 140) return fail("Message vide ou de plus de 140 caractères.");
-    const ton = refusTon(`${str(a.titre, 40)}\n${message}`);
+    const ton = refusTon(`${str(a.titre, 40)}\n${message}`, await marquesAuxLettresTriplees(sb, `${str(a.titre, 40)}\n${message}`));
     if (ton) return fail(ton.replace("Brouillon non créé", "Rien n'est parti"));
     if (/\d[\d\s.,]*\s?(€|eur|euros?|\$|usd)\b/i.test(message)) return fail("Pas de montant dans une notification (elle s'affiche sur l'écran verrouillé).");
     const collabId = str(a.collab, 40);
@@ -4447,6 +4447,18 @@ const noterJournal: Tool = {
   },
 };
 
+/**
+ * Les noms de marque qui excusent une lettre triplée dans ce texte (tonPro.ts) : une fiche du carnet
+ * dont la marque contient ce mot, et le domaine du destinataire (jamais son nom avant le @). Aucun
+ * mot étiré : aucune lecture. Carnet illisible : la règle s'applique telle quelle.
+ */
+async function marquesAuxLettresTriplees(sb: SupabaseClient, texte: string, destinataires: string[] = []): Promise<string[]> {
+  const mots = motsEtires(texte).slice(0, 5);
+  if (!mots.length) return [];
+  const { data } = await sb.from("contacts").select("brand").or(mots.map((w) => `brand.ilike.%${w}%`).join(",")).limit(20);
+  return [...((data as { brand: string | null }[] | null) ?? []).map((c) => String(c.brand ?? "")), ...destinataires.map((d) => d.split("@")[1] ?? "")].filter(Boolean);
+}
+
 /** Un autre mail que la même personne a préparé ou envoyé au même destinataire depuis 24 heures (pas une mise à jour du même brouillon). */
 async function doublonDeMoi(sb: SupabaseClient, userId: string, adresses: string[], fil: string, objet: string): Promise<LigneMail | null> {
   if (!userId || !adresses.length) return null;
@@ -4458,7 +4470,7 @@ async function doublonDeMoi(sb: SupabaseClient, userId: string, adresses: string
 }
 
 /** Le dernier mail qu'un autre membre de l'équipe a préparé ou envoyé au même destinataire (15 jours) ou dans le même fil (2 jours). */
-async function doublonDansEquipe(sb: SupabaseClient, userId: string, adresses: string[], fil: string): Promise<LigneMail | null> {
+async function doublonDansEquipe(sb: SupabaseClient, userId: string, adresses: string[], fil: string): Promise<Doublon | null> {
   if (!userId || (!adresses.length && !fil)) return null;
   const depuis = new Date(Date.now() - (fil ? 2 : 15) * 86400000).toISOString();
   let q = sb.from("mcp_log").select("user_id, tool, summary, at").eq("ok", true).neq("user_id", userId).in("tool", [...OUTILS_MAILS]).gte("at", depuis).order("at", { ascending: false }).limit(50);
@@ -4468,37 +4480,54 @@ async function doublonDansEquipe(sb: SupabaseClient, userId: string, adresses: s
   const rows = data as { user_id: string; tool: string; summary: string | null; at: string }[];
   const { data: profs } = await sb.from("profiles").select("user_id, display_name, role").in("user_id", [...new Set(rows.map((r) => r.user_id))]);
   const nom = new Map(((profs as Json[] | null) ?? []).map((p) => [String(p.user_id), String(p.display_name || p.role || "Quelqu'un de l'équipe").replace(/\.\w*$/, "")]));
-  // Un brouillon jeté sans être envoyé ne bloque plus (cas du 8 décembre 2026) : on passe à la
-  // ligne suivante. Dans le doute (boîte illisible), il compte encore.
+  // Un brouillon jeté sans être envoyé (cas du 8 décembre 2026), ou un mail parti auquel la
+  // personne a répondu depuis (25 décembre 2026), ne bloque plus : on passe à la ligne suivante.
+  // Dans le doute (boîte illisible), il compte encore.
   let reste: LigneMail[] = rows.map((r) => ({ tool: r.tool, summary: r.summary, at: r.at, qui: nom.get(r.user_id) ?? "Quelqu'un de l'équipe" }));
   for (let i = 0; i < 5; i++) {
     const d = doublonEquipe(reste, adresses, fil);
     if (!d) return null;
-    if (await compteEncore(sb, d, adresses, fil)) return d;
+    const e = await compteEncore(sb, d, adresses, fil);
+    if (e.compte) return { ...d, parti: e.parti };
     reste = reste.filter((x) => x !== d);
   }
   return null;
 }
 
-/** Le brouillon de cette ligne est-il encore dans sa boîte, ou parti depuis ? (brouillonCompteEncore) */
-async function compteEncore(sb: SupabaseClient, d: LigneMail, adresses: string[], fil: string): Promise<boolean> {
-  if (d.tool !== "creer_brouillon_mail") return true;
+/**
+ * Le mail de cette ligne compte-t-il encore (brouillonCompteEncore), et où en est-il : `parti` (date
+ * du dernier envoi), null (encore en brouillon), ou absent (boîte illisible : dans le doute, il compte).
+ */
+async function compteEncore(sb: SupabaseClient, d: LigneMail, adresses: string[], fil: string): Promise<{ compte: boolean; parti?: number | null }> {
+  if (d.tool === "brouillon_spark") return { compte: true };
   try {
     const boite = String(argsDe(d.summary).boite ?? "").trim();
-    if (!boite) return true;
-    const { drafts, errors } = await listClaudeDrafts(sb, boite);
-    if (errors.length) return true;
-    const apres = Date.parse(d.at);
-    let envoyes = 0;
-    if (fil) {
-      envoyes = (await readThreadMessages(sb, boite as MailBox, fil)).messages.filter((m) => m.sent && m.ts > apres).length;
-    } else if (adresses.length) {
+    if (!boite) return { compte: true };
+    // Un envoi direct est noté juste après être parti : on regarde aussi les 10 minutes d'avant.
+    const apres = Date.parse(d.at) - (d.tool === "envoyer_mail" ? 600_000 : 0);
+    let fils = fil ? [fil] : [];
+    if (!fil && adresses.length) {
       const q = `in:sent {${adresses.slice(0, 5).map((x) => `to:${x}`).join(" ")}} after:${Math.floor(apres / 1000)}`;
-      envoyes = (await searchThreads(sb, boite, q, 3)).threads.length;
+      const r = await searchThreads(sb, boite, q, 3);
+      if (r.errors.length) return { compte: true };
+      fils = r.threads.map((t) => t.threadId);
     }
-    return brouillonCompteEncore(d, drafts, envoyes);
+    const domaine = Deno.env.get("AGENCY_MAIL_DOMAIN") ?? "ttpcreators.pro";
+    const etats = (await Promise.all(fils.map((f) => readThreadMessages(sb, boite as MailBox, f)))).map((x) => etatFil(x.messages, apres, domaine)).filter((x) => x.parti !== null);
+    const partis = etats.map((x) => x.parti as number);
+    const repondu = etats.length > 0 && etats.every((x) => x.repondu);
+    // La liste des brouillons ne sert que si rien n'est parti.
+    let brouillons: { to: string; threadId: string }[] = [];
+    if (!partis.length && d.tool === "creer_brouillon_mail") {
+      const { drafts, errors } = await listClaudeDrafts(sb, boite);
+      if (errors.length) return { compte: true };
+      brouillons = drafts;
+    }
+    const compte = brouillonCompteEncore(d, brouillons, partis.length, repondu);
+    if (partis.length) return { compte, parti: Math.max(...partis) };
+    return d.tool === "creer_brouillon_mail" ? { compte, parti: null } : { compte };
   } catch {
-    return true;
+    return { compte: true };
   }
 }
 
@@ -4707,7 +4736,8 @@ const proposerAction: Tool = {
     let contenu = contenuServeur ?? str(a.contenu, 6000);
     // Un message qui partira au nom de Marc (WhatsApp, DM, LinkedIn) : même ton et mêmes tics que les mails.
     if (ctx.agent && ["whatsapp", "instagram", "linkedin"].includes(type)) {
-      const refus = refusMessage(contenu, tonFamilier);
+      const nomsConnus = await marquesAuxLettresTriplees(sb, contenu);
+      const refus = refusMessage(contenu, (t) => tonFamilier(t, nomsConnus));
       if (refus) return fail(refus);
     }
     if (a.outil !== undefined) {
