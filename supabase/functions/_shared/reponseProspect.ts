@@ -10,6 +10,9 @@
 //   - « refus » : non merci → tâche « Refus » qui PROPOSE la liste « ne plus contacter ».
 //     Rien n'est ajouté tout seul : c'est Gianni ou Marc qui décide ;
 //   - « a_lire » : rien de clair → tâche « Réponse à lire : [marque] » (pas « Visio »).
+// Seuls SES mots comptent (26 décembre 2026) : l'extrait de Gmail colle notre propre mail derrière la
+// réponse (« Le 22 déc. 2026 à 10:12, … a écrit : … tarifs … ») et code les apostrophes (&#39;) ; un
+// « cela ne nous intéresse pas » passait donc pour un intérêt. `motsDuProspect` coupe et décode.
 // Aucun mail n'est jamais envoyé ici. Règles PURES, testées par reponseProspect.test.ts.
 // Les textes gardés (note, tâche) sont coupés sans casser d'emoji (couper, _shared/texteSur.ts).
 // ============================================================================
@@ -26,9 +29,36 @@ export const JOURS_PLUS_TARD = 45;
 
 const plat = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, " ");
 
+// Ce qui sépare la réponse du mail cité : le premier trouvé coupe le texte.
+const CITATIONS = [
+  /\b(le|on|am|op|el|il giorno|em) (?:[^\s\d]{2,12}[ ,]{1,2}){0,2}\d{1,2}\b[^\n]{4,160}?(a [ée]crit|wrote|schrieb|schreef|escribi[óo]|ha scritto|escreveu)[^\n]{0,120}?:/i,
+  // L'extrait s'arrête parfois avant « a écrit » : la date complète avec l'heure, puis une adresse ou la fin.
+  /\ble (lun|mar|mer|jeu|ven|sam|dim)[a-z]*\.? \d{1,2} [a-zéèûô]+\.? \d{4} [àa] \d{1,2}[:h]\d{2},?(?=[^\n]{0,80}(<|@|$))/i,
+  /-{3,} ?(original message|message d['’]origine|message transf[ée]r[ée]|forwarded message)/i,
+  /\b(de|from) ?: [\s\S]{3,120}?\b(envoy[ée]e?|sent|date|to) ?:/i,
+  /_{10,}/, /^>/m,
+];
+const ENTITES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const decoder = (s: string) =>
+  s.replace(/&(?:#(\d{1,6})|#x([0-9a-f]{1,5})|([a-z]{2,5}));/gi, (tout, dec, hexa, nom) => {
+    const n = dec ? Number(dec) : hexa ? parseInt(hexa, 16) : 0;
+    if (n) return n > 31 && n < 0x110000 && (n < 0xd800 || n > 0xdfff) ? String.fromCodePoint(n) : " ";
+    return ENTITES[String(nom ?? "").toLowerCase()] ?? tout;
+  });
+
+/** Le texte écrit par la personne : apostrophes décodées, notre mail cité retiré. */
+export function motsDuProspect(texte: string): string {
+  const t = decoder(String(texte ?? ""));
+  const coupe = Math.min(...CITATIONS.map((r) => r.exec(t)?.index ?? Infinity));
+  return (Number.isFinite(coupe) ? t.slice(0, coupe) : t).trim();
+}
+
 const REFUS = [
   /\b(ne|n') ?(sommes|suis|sera|serons|est) (pas|plus) (interesse|interessee|interesses|interessees)/,
   /\bpas (interesse|interessee|interesses|interessees)\b/,
+  /\bne (m'|nous |me |les |l')?interess(e|ent|ait|era|erait) (pas|plus)\b/, /\bpas (tres )?interessante?s? pour (nous|moi)\b/,
+  /\bne (souhaitons|souhaite|desirons|desire) pas (collaborer|travailler|poursuivre|participer|donner suite|aller plus loin|etre (contact|sollicit|recontact))/,
+  /\bdonn(ons|erons|erai) pas suite\b/, /\bne [a-z' ]{0,30}\bpas donner suite\b/, /\bregrettons de (ne pas pouvoir|vous informer|devoir)\b/, /\bau regret de\b/, /\bpas (notre|le) profil( type| recherche)?\b/,
   /\bnon,? merci\b/, /\bmerci,? mais non\b/,
   /\bne (plus|pas) (nous|me) (contacter|recontacter|solliciter|ecrire)/, /\bretirez[- ](moi|nous)\b/, /\bdesinscri/, /\bunsubscribe\b/, /\bremove (me|us)\b/,
   /\bne correspond(ent)? pas\b/, /\bpas (dans )?notre (cible|strategie|ligne)\b/, /\bne (travaillons|travaille|faisons|fait) pas (avec|d'|de |appel)/,
@@ -52,13 +82,21 @@ const INTERESSE = [
   /\binterested\b/, /\bsounds (good|great)\b/, /\blet's\b/, /\brates?\b/, /\bpricing\b/, /\bhop on a call\b/, /\bsend (me|us|over)\b/,
 ];
 
+// « Ce format ne nous intéresse pas, mais un TikTok pourquoi pas, vos tarifs ? » : un non suivi d'une
+// ouverture n'est ni un refus ni un oui, quelqu'un doit le lire.
+const MAIS = /\b(mais|en revanche|par contre|plutot|however|but)\b/;
+const OUVERTURE = INTERESSE.filter((r) => !/interess|interested|en interne/.test(r.source));
+
 /** Case de la réponse : refus et « plus tard » d'abord (« pas intéressé » contient « intéress »). */
 export function classerReponse(objet: string, extrait: string): ClasseReponse {
   // L'objet « Re: Collaboration … » ne dit rien : seul l'extrait compte, l'objet seulement s'il est réécrit.
   const objetReecrit = /^\s*(re|tr|fwd?|aw)\s*:/i.test(objet) ? "" : objet;
-  const t = plat(`${objetReecrit} ${extrait}`.slice(0, 600));
+  const t = plat(`${decoder(objetReecrit)} ${motsDuProspect(extrait)}`.slice(0, 600));
   if (!t.trim()) return "a_lire";
-  if (REFUS.some((r) => r.test(t))) return "refus";
+  if (REFUS.some((r) => r.test(t))) {
+    const suite = MAIS.exec(t);
+    return suite && OUVERTURE.some((r) => r.test(t.slice(suite.index))) ? "a_lire" : "refus";
+  }
   if (PLUS_TARD.some((r) => r.test(t))) return "plus_tard";
   if (INTERESSE.some((r) => r.test(t))) return "interesse";
   return "a_lire";

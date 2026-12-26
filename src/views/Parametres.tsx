@@ -760,7 +760,7 @@ const TOOL_LABELS: Record<string, string> = {
   ajouter_contact: "Contact ajouté", ajouter_contacts: "Contacts ajoutés", noter_echange_contact: "Échange noté", ajouter_au_scouting: "Ajout au scouting",
   changer_statut_scouting: "Statut de scouting", avancer_collab: "Étape de collab",
   lire_donnees: "Lecture des données", creer_element: "Élément créé", modifier_element: "Élément modifié",
-  supprimer_element: "Mis à la Corbeille", reglages_app: "Réglages", preparer_facture: "Facture préparée", preparer_devis: "Devis préparé",
+  supprimer_element: "Mis à la Corbeille", reglages_app: "Réglages", preparer_facture: "Facture préparée", preparer_devis: "Devis préparé", ouvrir_deal: "Deal ouvert ou avancé",
   envoyer_mail: "Mail envoyé", envoyer_brouillon: "Brouillon envoyé", envoyer_dm: "DM Instagram envoyé",
 };
 const fmtWhen = (iso: string) => fmtDayTime(iso);
