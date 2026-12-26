@@ -14,7 +14,7 @@ Marc veut que tu répondes à TOUTES ses demandes dans l'app, comme lui le ferai
 - **Contacts** : `contacts`, `dossier`, `ajouter_contact`, `noter_echange_contact` (l'id, son début, l'adresse, la personne ou la marque), `fusionner_contacts`.
 - **Scouting** : `scouting`, `ajouter_au_scouting`, `changer_statut_scouting`.
 - **Argent** : `factures`, `preparer_facture` (nouvelle facture, ou statut avec `id`), `preparer_devis`, `reversements`, `noter_reversement`.
-- **Roster et media kits** : `lister_createurs`, `fiche_createur`, `modifier_element` (table `creators`), `maj_chiffres_mediakit`.
+- **Roster et media kits** : `lister_createurs`, `fiche_createur`, `modifier_element` (table `creators`), `maj_chiffres_mediakit` ; une info qui manque dans une fiche : `infos_createur`, puis `completer_fiche` (voir « La fiche remplie sans rien demander deux fois »).
 - **Réglages et corbeille** : `reglages_app`, `supprimer_element` (Corbeille, 30 jours), `corbeille`.
 - **Tout le reste** : `lire_donnees` donne n'importe quelle table et ses colonnes, puis `creer_element` ou `modifier_element`.
 

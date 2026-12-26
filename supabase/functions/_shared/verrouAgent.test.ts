@@ -247,6 +247,9 @@ describe("ce qu'un appel d'agent demande", () => {
     expect(besoinValidation("creer_element", { table: "creators", champs: { name: "Zoé Test", email: "zoe@exemple.com" } }, AGENCE)).toEqual({ genre: "outil" });
     expect(besoinValidation("modifier_element", { table: "creators", id: ID, champs: { email: "autre@exemple.com" } }, AGENCE)).toEqual({ genre: "outil" });
     expect(besoinValidation("modifier_element", { table: "creator_mail_settings", id: ID, champs: { alias: "x@exemple.com" } }, AGENCE)).toEqual({ genre: "outil" });
+    // Remplir ses champs vides se valide à chaque fois ; chercher ses infos est libre.
+    expect(besoinValidation("completer_fiche", { createur: "Zoé Test", ville: "Lyon", sources: "mail" }, AGENCE)).toEqual({ genre: "outil" });
+    expect(besoinValidation("infos_createur", { createur: "Zoé Test" }, AGENCE)).toBeNull();
   });
 
   it("inviter_rdv en deux appels : l'ajout d'un externe sans mail se valide, et tout envoi", () => {
