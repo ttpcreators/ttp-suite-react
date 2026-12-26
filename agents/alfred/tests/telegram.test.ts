@@ -482,6 +482,7 @@ describe("raccourcis des créateurs", () => {
     it("écrit les nouvelles du lot 3 en clair, sans le contenu d'un mail", () => {
       const m = ligneEvenement({ type: "mail_recu", cible: "Nova <contact@nova.test>", detail: "Devis · boîte partnerships@", lien: "/?open=mails&thread=abc&box=partnerships", cree_le: "2026-12-06T10:00:00Z" });
       expect(m).toMatch(/^\[[^\]]*\] nouveau mail · Nova <contact@nova\.test> · Devis · boîte partnerships@ · Ouvrir dans l'app : https:\/\/app\.ttpcreators\.pro\/\?open=mails&thread=abc&box=partnerships$/);
+      expect(ligneEvenement({ type: "createur_ajoute", auteur: "Marc", cible: "Zoé Test", cree_le: "2026-12-26T10:00:00Z" })).toContain("créateur ajouté au roster par Marc · Zoé Test");
       expect(ligneEvenement({ type: "geste_marc", auteur: "Marc", cible: "collabs", detail: "étape · Nova · 5", cree_le: "2026-12-06T10:00:00Z" })).toContain("geste de Marc dans l'app par Marc · collabs · étape · Nova · 5");
       expect(ligneEvenement({ type: "texte_modifie", auteur: "Marc", detail: "whatsapp · Léna [proposition 1]", cree_le: "2026-12-06T10:00:00Z" })).toContain("texte modifié avant validation par Marc");
     });

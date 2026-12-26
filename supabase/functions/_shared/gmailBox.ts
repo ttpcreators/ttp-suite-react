@@ -38,12 +38,16 @@ function b64url(bytes: Uint8Array | string): string {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** Jeton du compte de service pour `subject`, limité à `scope` (JWT RS256). */
-export async function serviceAccountToken(scope: string): Promise<string> {
+/**
+ * Jeton du compte de service, limité à `scope` (JWT RS256). Au nom de talent@, sauf `sujet` (un
+ * administrateur du domaine, pour créer un alias : _shared/aliasGoogle.ts).
+ */
+export async function serviceAccountToken(scope: string, sujet?: string): Promise<string> {
   const rawKey = Deno.env.get("GMAIL_SA_KEY");
-  const subject = Deno.env.get("GMAIL_IMPERSONATE");
+  const subject = sujet || Deno.env.get("GMAIL_IMPERSONATE");
   if (!rawKey || !subject) throw new Error("talent_non_configure");
-  const hit = saCache.get(scope);
+  const cle = `${subject.trim().toLowerCase()} ${scope}`;
+  const hit = saCache.get(cle);
   if (hit && hit.exp > Date.now() + 60_000) return hit.token;
   const key = JSON.parse(rawKey) as { client_email: string; private_key: string };
   const pem = key.private_key.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
@@ -71,7 +75,7 @@ export async function serviceAccountToken(scope: string): Promise<string> {
   const d = await r.json().catch(() => ({}));
   // unauthorized_client = ce champ d'application n'est pas autorisé dans admin.google.com.
   if (!r.ok || !d.access_token) throw new Error(d.error === "unauthorized_client" ? "talent_droit_manquant" : "talent_jeton_echoue");
-  saCache.set(scope, { token: d.access_token, exp: Date.now() + Number(d.expires_in ?? 3600) * 1000 });
+  saCache.set(cle, { token: d.access_token, exp: Date.now() + Number(d.expires_in ?? 3600) * 1000 });
   return d.access_token;
 }
 

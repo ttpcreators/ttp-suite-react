@@ -141,7 +141,9 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   (`is_agency() or <col> = my_creator()`). **Jamais** de branche `creator is null` en
   écriture.
 - Inscription publique **désactivée** : les comptes se créent via la fonction `create-access`
-  (fondateurs).
+  (fondateurs), ou, pour un créateur du roster seulement, par l'outil `creer_espace_createur` du
+  connecteur (Alfred compris, sans carte, demande de Marc du 26 décembre 2026) : adresse lue dans
+  la fiche, jamais un compte existant changé, jamais un mot de passe rendu.
 - `handle_new_user` ne fait **jamais** confiance au `creator_name` envoyé par le client.
 - Le trigger `creators_guard` empêche un créateur d'écrire les colonnes sensibles de sa fiche et
   les tarifs de son media kit (`hideRates`, `rates`, `ratesNote`, `ratesNoteEn`). Le déclencheur

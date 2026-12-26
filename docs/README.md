@@ -18,6 +18,7 @@
 | [`mobile-lots.md`](mobile-lots.md) | Version téléphone : lots, état et règles à garder. |
 | [`compta-micro.md`](compta-micro.md) | Règles de la page Compta (micro-entreprise : cotisations, TVA, compte pro) et leurs sources |
 | [`meta-app-review.md`](meta-app-review.md) | Validation Meta (lecture des DM Instagram) |
+| [`ALIAS-GOOGLE.md`](ALIAS-GOOGLE.md) | Créer les alias mail depuis l'app (Alfred, `creer_espace_createur`) : le réglage Google à faire une seule fois, ce qu'il ouvre, comment l'arrêter |
 | [`INSTAGRAM-CONNEXION.md`](INSTAGRAM-CONNEXION.md) | « Connecter mon Instagram » : parcours, causes d'échec relevées, checklist des réglages Meta (mode, testeurs, configuration, accès avancé, examen) |
 | [`google-youtube-verification.md`](google-youtube-verification.md) | Validation Google (« Connecter mon YouTube ») |
 
