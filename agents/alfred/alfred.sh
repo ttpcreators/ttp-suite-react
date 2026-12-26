@@ -397,15 +397,17 @@ if [[ -z "$connecteur" ]]; then
 fi
 ttp_tout="mcp__${connecteur}"
 ttp="${ttp_tout}__"
-lire="favoris idees regles dm_a_envoyer bilan_alfred prix_conseille grille_prix lire_sauvegarde scouting fait_seul dossier_createur argent_a_suivre messages_createurs_du_jour negociations marge_deal qualite_alfred permis_alfred taux_reponse cas_clients marques_autour prevision_mois fiche_entreprise dossier marques_dormantes posts_instagram alias_createurs lire_contrat mes_agents corbeille devis_a_relancer tableau_lundi contacts_a_relancer strategie objectifs modeles_mails base_createurs boites_createurs lien_boite_createur lien_connexion_instagram droits_usage posts_createur brouillons_claude journal_agents stats_collab lire_brouillon compta lire_agent point_du_jour rechercher lister_createurs fiche_createur contrats verifier_exclusivite rechercher_mails lire_mail dm_instagram contacts pipeline collabs planning taches factures reversements methode_tarif memoire_createur lire_brief notifications checklist bilans sourcing stats journal_activite lire_donnees a_valider controle_donnees file_envoi dm_sans_reponse lire_site_marque createurs_a_contacter mails_collab doublons_contacts modeles_contrats"
-agir="noter_favori noter_idee suivre_idee noter_perte sauver_memoire noter_qui_est_ce noter_stats_bilan preparer_contrat noter_negociation profil_contact sequence_contact marquer_lu ajouter_modele proposer_action ecarter_proposition noter_reversement brouillon_post_instagram noter_droits noter_journal creer_meet ajouter_au_scouting changer_statut_scouting creer_brouillon_mail supprimer_brouillon preparer_devis creer_tache cocher_tache assigner_tache avancer_collab creer_element modifier_element ajouter_contact noter_echange_contact creer_evenement dispos_du_mois relier_mail prevenir_createur remplir_brief"
-sur_oui="envoyer_brouillon envoyer_brouillons_valides programmer_envoi noter_lecon maj_chiffres_mediakit inviter_rdv fusionner_contacts modifier_modele_contrat"
-interdits="noter_regle changer_regle proposer_dms dms_traites envoyer_mail envoyer_dm supprimer_element reglages_app preparer_facture preparer_reponse_mail resumer_brief ajouter_contacts annuler_envoi ne_plus_contacter noter_contact_createur importer_historique_instagram scanner_base_createurs lire_profil_instagram lire_profils_instagram trouver_emails_marque trouver_email_personne"
+lire="favoris idees regles dm_a_envoyer bilan_alfred prix_conseille grille_prix lire_sauvegarde scouting fait_seul dossier_createur argent_a_suivre messages_createurs_du_jour negociations marge_deal qualite_alfred permis_alfred taux_reponse cas_clients marques_autour prevision_mois fiche_entreprise dossier marques_dormantes posts_instagram alias_createurs lire_contrat mes_agents corbeille devis_a_relancer tableau_lundi contacts_a_relancer strategie objectifs modeles_mails base_createurs boites_createurs lien_boite_createur lien_connexion_instagram droits_usage posts_createur brouillons_claude journal_agents stats_collab lire_brouillon compta lire_agent point_du_jour rechercher lister_createurs fiche_createur contrats verifier_exclusivite rechercher_mails lire_mail dm_instagram contacts pipeline collabs planning taches factures reversements methode_tarif lire_brief notifications checklist bilans sourcing stats journal_activite lire_donnees a_valider controle_donnees file_envoi dm_sans_reponse lire_site_marque createurs_a_contacter mails_collab doublons_contacts modeles_contrats"
+agir="noter_favori noter_idee suivre_idee noter_perte sauver_memoire noter_qui_est_ce noter_stats_bilan preparer_contrat noter_negociation profil_contact sequence_contact marquer_lu ajouter_modele proposer_action remontrer_cartes ecarter_proposition noter_reversement brouillon_post_instagram noter_droits noter_journal creer_meet ajouter_au_scouting changer_statut_scouting creer_brouillon_mail supprimer_brouillon preparer_devis creer_tache cocher_tache assigner_tache avancer_collab creer_element modifier_element ajouter_contact noter_echange_contact creer_evenement dispos_du_mois relier_mail prevenir_createur remplir_brief lire_profil_instagram lire_profils_instagram resumer_brief preparer_reponse_mail annuler_envoi noter_contact_createur ajouter_contacts ne_plus_contacter maj_chiffres_mediakit memoire_createur"
+sur_oui="envoyer_brouillon envoyer_brouillons_valides programmer_envoi noter_lecon inviter_rdv fusionner_contacts modifier_modele_contrat"
+interdits="noter_regle changer_regle proposer_dms dms_traites envoyer_mail envoyer_dm supprimer_element reglages_app preparer_facture importer_historique_instagram scanner_base_createurs trouver_emails_marque trouver_email_personne"
 # Les actions que le serveur ne laisse passer qu'avec une validation faite dans l'app (connecteur propre à Alfred).
 # Égale à OUTILS_A_VALIDER de supabase/functions/_shared/verrouAgent.ts (tests/outils.test.ts le vérifie). Celles qui
-# sont dans sur_oui ou interdits (noter_lecon, maj_chiffres_mediakit, FullEnrich, scan, import Instagram) sont validées
-# à CHAQUE appel par le serveur (TOUJOURS de verrouAgent.ts) : les ouvrir ici ne donne rien sans validation.
-valides_app="noter_reversement modifier_element supprimer_element reglages_app preparer_facture creer_meet inviter_rdv avancer_collab creer_element noter_droits noter_lecon ajouter_modele memoire_createur lien_boite_createur lien_connexion_instagram maj_chiffres_mediakit trouver_emails_marque trouver_email_personne scanner_base_createurs importer_historique_instagram prevenir_createur fusionner_contacts"
+# sont dans sur_oui ou interdits (noter_lecon, FullEnrich, scan, import Instagram) sont validées à CHAQUE appel par le
+# serveur (TOUJOURS de verrouAgent.ts) : les ouvrir ici ne donne rien sans validation. Celles qui sont dans agir
+# (26 décembre 2026, demande de Marc : « full accès ») passent seules quand l'appel ne sort pas de l'agence, ne touche
+# pas à l'argent reçu ou versé et peut se corriger ; sinon le serveur demande sa validation.
+valides_app="noter_reversement modifier_element supprimer_element reglages_app preparer_facture creer_meet inviter_rdv avancer_collab creer_element noter_droits noter_lecon ajouter_modele memoire_createur lien_boite_createur lien_connexion_instagram maj_chiffres_mediakit trouver_emails_marque trouver_email_personne scanner_base_createurs importer_historique_instagram prevenir_createur fusionner_contacts ne_plus_contacter"
 # Seule commande permise : télécharger et découper une vidéo dont le lien est dans un mail.
 # Skill : ses skills (.claude/skills, voir skills/LISEZ-MOI.md du dépôt), des consignes à lire.
 # WhatsApp (choix de Marc le 2026-11-10, élargi au pro le 2026-11-15) : lecture des discussions de
@@ -487,12 +489,6 @@ else
   else
     for t in ${=sur_oui}; do denied+=("$ttp$t"); done
   fi
-fi
-# La revue du 1er du mois (demande de Marc le 2026-11-26) : Alfred met à jour lui même les chiffres des
-# media kits, relevés par l'app, selon les règles de fiches/argent.md (sinon il faut le « oui » de Marc).
-if [[ "$mode" == "la revue des tarifs du mois" ]]; then
-  denied=("${(@)denied:#${ttp}maj_chiffres_mediakit}")
-  allowed+=("${ttp}maj_chiffres_mediakit")
 fi
 # Le contrôle des données de la semaine : lire et proposer (proposer_action), rien d'autre de l'app.
 # Chaque correction se fait après la validation de Marc, au passage des nouvelles de l'app.

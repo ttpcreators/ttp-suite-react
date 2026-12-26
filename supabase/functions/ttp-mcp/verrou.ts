@@ -21,9 +21,12 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4
 import type { Ctx } from "./oauth.ts";
 import { parseMailBox } from "./gmail.ts";
 import { lireBrouillonComplet } from "./brouillonVerrou.ts";
+import { readAppState } from "../_shared/appState.ts";
+import { ilikeExact } from "../_shared/ilikeExact.ts";
+import { chiffresMesures, type CreateurKit, type Mesure } from "../_shared/mediakitControle.ts";
 import {
-  VALIDATION_JOURS, besoinValidation, brouillonDe, empreinteBrouillon, empreinteChangee, refusBrouillons, refusInterdit, refusOutil, validationBrouillon,
-  validationOutil, validationTient, type ConnexionFile, type PropositionRelue, type Validation,
+  OUTILS_A_VALIDER, VALIDATION_JOURS, besoinValidation, brouillonDe, empreinteBrouillon, empreinteChangee, lireOutil, memeAppel, refusBrouillons, refusInterdit, refusOutil,
+  validationBrouillon, validationOutil, validationTient, type ConnexionFile, type LibreSi, type PropositionRelue, type Validation,
 } from "../_shared/verrouAgent.ts";
 
 type Args = Record<string, unknown>;
@@ -81,6 +84,57 @@ async function nomValideur(sb: SupabaseClient, ctx: Ctx): Promise<string | null>
 }
 
 /**
+ * L'appel est-il libre d'après la base (verrouAgent.ts, LibreSi) ? Vrai seulement si la ligne a été
+ * lue et remplit la condition : une erreur, une ligne absente ou un doute laissent la validation.
+ */
+async function conditionRemplie(sb: SupabaseClient, c: LibreSi): Promise<boolean> {
+  try {
+    if (c.quoi === "facture_brouillon") {
+      const q = sb.from("invoices").select("status");
+      const { data, error } = await (c.id ? q.eq("id", c.id) : q.eq("ref", c.ref)).limit(2);
+      const l = (data as { status: string | null }[] | null) ?? [];
+      return !error && l.length === 1 && l[0].status === "brouillon";
+    }
+    if (c.quoi === "etape_collab") {
+      const { data, error } = await sb.from("collabs").select("step").eq("id", c.id).maybeSingle<{ step: number | null }>();
+      const etape = Number(data?.step ?? NaN);
+      return !error && Number.isFinite(etape) && etape >= c.min && etape <= c.max;
+    }
+    const nom = ilikeExact(c.createur);
+    if (!nom) return false;
+    const { data, error } = await sb.from("creators").select("*").ilike("name", nom).limit(2);
+    const l = (data as CreateurKit[] | null) ?? [];
+    if (error || l.length !== 1) return false;
+    const st = await readAppState(sb);
+    return chiffresMesures(l[0], Array.isArray(st.engagementHistory) ? (st.engagementHistory as Mesure[]) : [], c);
+  } catch {
+    return false;
+  }
+}
+
+/** Cet appel d'agent passerait-il sans validation, là, maintenant ? (proposer_action : inutile de déranger Marc.) */
+export async function appelLibre(sb: SupabaseClient, nom: string, a: Args): Promise<boolean> {
+  const besoin = besoinValidation(nom, a, AGENCE);
+  return !besoin || (besoin.genre === "outil" && !!besoin.libreSi && await conditionRemplie(sb, besoin.libreSi));
+}
+
+/**
+ * Un appel fait librement alors que sa carte attendait encore (déposée avant le 26 décembre, ou
+ * avant que la condition soit remplie) : la carte est marquée faite. Sinon Marc la confirmerait
+ * plus tard et l'agent referait la même action (une collab créée deux fois).
+ */
+export async function solderCartes(sb: SupabaseClient, ctx: Ctx, nom: string, a: Args): Promise<void> {
+  if (!ctx.agent || !ctx.grantId || !(OUTILS_A_VALIDER as readonly string[]).includes(nom)) return;
+  const { data } = await sb.schema("agent").from("actions").select("id, outil").eq("grant_id", ctx.grantId).eq("type", "alerte")
+    .in("statut", ["a_valider", "valide", "reporte"]).not("outil", "is", null).limit(100);
+  const ids = ((data as { id: string; outil: unknown }[] | null) ?? []).filter((r) => {
+    const p = lireOutil(r.outil);
+    return !!p && memeAppel(p, nom, a);
+  }).map((r) => r.id);
+  if (ids.length) await sb.schema("agent").from("actions").update({ statut: "envoye", traite_le: new Date().toISOString() }).in("id", ids).in("statut", ["a_valider", "valide", "reporte"]);
+}
+
+/**
  * Avant chaque outil : refus (avec la marche à suivre) ou feu vert. La validation trouvée est
  * consommée avant le feu vert (une validation = un appel, même si l'outil échoue ensuite :
  * `consommees` le dit). Pour des brouillons, `validations` donne la date de validation de chacun
@@ -91,6 +145,7 @@ export async function verrouAgent(sb: SupabaseClient, ctx: Ctx, nom: string, a: 
   const besoin = besoinValidation(nom, a, AGENCE);
   if (!besoin) return { ok: true };
   if (besoin.genre === "interdit") return { ok: false, texte: refusInterdit(nom, besoin.raison) };
+  if (besoin.genre === "outil" && besoin.libreSi && await conditionRemplie(sb, besoin.libreSi)) return { ok: true };
   const v = await lireValidations(sb);
   if ("erreur" in v) return { ok: false, texte: `${ENTETE} Vérification impossible : ${v.erreur}.` };
   const maintenant = Date.now();

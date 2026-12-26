@@ -18,19 +18,61 @@ export const ALIAS_ARGS: Record<string, string[]> = {
   boite: ["box", "boîte", "mailbox"],
   brief: ["id", "brief_id"],
   collab_id: ["collab", "id_collab"],
+  // Relevé du 26 décembre 2026 (45 refus en 7 jours pour un simple nom de paramètre).
+  brouillon: ["id", "draft", "draft_id", "id_brouillon"],
+  contact: ["contact_id", "id", "email", "adresse", "marque", "personne", "nom"],
+  entreprise: ["nom", "marque", "siren", "siret", "requete", "name"],
+  profil: ["id", "nom", "createur", "name", "username"],
+  proposition: ["id", "id_proposition", "action"],
+  conversation: ["id", "username", "compte", "personne"],
+  collab: ["collab_id", "id", "id_collab"],
+  champs: ["valeurs", "fields", "values", "modifications"],
+  note: ["resume", "texte", "contenu"],
+  titre: ["text", "texte", "title", "tache"],
+  details: ["descr", "description", "detail", "note", "notes"],
+  echeance: ["due", "due_date", "deadline"],
+  priorite: ["priority"],
+  a: ["to", "destinataire", "destinataires", "email"],
+  objet: ["subject", "sujet"],
+  message: ["body", "corps", "texte", "text", "contenu"],
+  site: ["url", "domaine", "adresse"],
+  info: ["note", "texte", "contenu"],
+};
+
+/**
+ * Le nom que chaque outil attend d'abord, quand l'ordre général ne lui va pas. `dossier` ouvre une
+ * MARQUE : « nom » y est la marque (16 refus en 10 jours), alors que `marque` ailleurs ne l'accepte
+ * pas (« nom » y est souvent une personne).
+ */
+export const ALIAS_PAR_OUTIL: Record<string, Record<string, string[]>> = {
+  dossier: { marque: ["nom", "requete", "contact", "email", "brand", "entreprise", "name"] },
+  verifier_exclusivite: { marque: ["nom", "brand", "entreprise"] },
+  // Ailleurs (preparer_facture), « date » peut être la date d'émission : jamais prise pour l'échéance.
+  creer_tache: { echeance: ["due", "date", "due_date", "deadline"] },
 };
 
 /** Valeur « donnée » : ni absente ni texte vide. */
 const donne = (v: unknown) => v !== undefined && v !== null && !(typeof v === "string" && !v.trim());
 
-export function normaliserArgs(proprietes: string[], args: Record<string, unknown>): { args: Record<string, unknown>; renommes: string[] } {
+/** « {"status":"Fait"} » envoyé en texte à la place d'un objet : relu ; sinon la valeur telle quelle. */
+function objetEnTexte(v: unknown): unknown {
+  if (typeof v !== "string" || !/^\s*\{/.test(v)) return v;
+  try {
+    const o: unknown = JSON.parse(v);
+    return o && typeof o === "object" && !Array.isArray(o) ? o : v;
+  } catch {
+    return v;
+  }
+}
+
+export function normaliserArgs(proprietes: string[], args: Record<string, unknown>, outil = ""): { args: Record<string, unknown>; renommes: string[] } {
   const declares = new Set(proprietes);
   const out = { ...(args ?? {}) };
   const pris = new Set<string>();
   const renommes: string[] = [];
   for (const cible of proprietes) {
     if (donne(out[cible])) continue;
-    for (const autre of ALIAS_ARGS[cible] ?? []) {
+    for (const autre of ALIAS_PAR_OUTIL[outil]?.[cible] ?? ALIAS_ARGS[cible] ?? []) {
       if (declares.has(autre) || pris.has(autre) || !donne(out[autre])) continue;
       out[cible] = out[autre];
       delete out[autre];
@@ -39,8 +81,23 @@ export function normaliserArgs(proprietes: string[], args: Record<string, unknow
       break;
     }
   }
+  if (declares.has("champs") && typeof out.champs === "string") out.champs = objetEnTexte(out.champs);
   return { args: out, renommes };
 }
+
+/** Tables de l'app sous un autre nom (lire_donnees, creer_element, modifier_element). */
+const ALIAS_TABLES: Record<string, string> = {
+  scouting: "creator_pool", createurs_reperes: "creator_pool", sportifs: "athlete_pool",
+  facture: "invoices", factures: "invoices", invoice: "invoices",
+  createur: "creators", createurs: "creators", roster: "creators",
+  tache: "todos", taches: "todos", todo: "todos",
+  planning: "events", evenement: "events", evenements: "events", rendez_vous: "events", event: "events",
+  contrat: "documents", contrats: "documents", contracts: "documents", document: "documents",
+  idee: "ideas", idees: "ideas", contact: "contacts", collab: "collabs", brief: "briefs",
+  prospect: "prospects", pipeline: "prospects", media_kits: "agency_mediakit",
+};
+/** Le vrai nom d'une table (« factures » → invoices), ou le nom reçu. */
+export const nomTable = (t: string): string => ALIAS_TABLES[t.trim().toLowerCase().replace(/[\s-]+/g, "_").normalize("NFD").replace(/[̀-ͯ]/g, "")] ?? t;
 
 /** Champs d'une ligne sous un autre nom (modifier_element, creer_element), par table. */
 export const ALIAS_CHAMPS: Record<string, Record<string, string>> = {

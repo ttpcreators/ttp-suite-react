@@ -346,7 +346,9 @@ export async function createDraft(sb: SupabaseClient, box: MailBox, to: string, 
  * créateur connectée. null + message si elle n'est pas utilisable.
  */
 export async function parseMailBox(sb: SupabaseClient, v: unknown, founder = true): Promise<{ box: MailBox } | { error: string }> {
-  const s = String(v ?? "").trim().toLowerCase();
+  // « partnerships@ », « talent@ » ou leur adresse complète : la même boîte (relevé du 26 décembre 2026).
+  const brut = String(v ?? "").trim().toLowerCase();
+  const s = brut === boxAddress("partnerships") ? "partnerships" : talentAddress() && brut === talentAddress() ? "talent" : brut.replace(/@$/, "");
   if (s === "partnerships") return { box: "partnerships" };
   if (s === "talent") return talentAddress() ? { box: "talent" } : { error: "Boîte talent@ non configurée." };
   const e = normEmail(s);
@@ -354,6 +356,11 @@ export async function parseMailBox(sb: SupabaseClient, v: unknown, founder = tru
     if (!founder) return { error: REFUS_BOITE_CREATEUR };
     if (await connectedCreatorBox(sb, e)) return { box: e };
     return { error: `La boîte ${e} n'est pas connectée à TTP Suite (boites_createurs ; lien_boite_createur pour la connecter).` };
+  }
+  // Le début d'une adresse de créateur (« contact.lea ») : la boîte connectée, si une seule commence ainsi.
+  if (founder && s.length >= 4 && !/[@\s]/.test(s)) {
+    const memes = (await listCreatorBoxes(sb)).filter((b) => b.connected && String(b.email).toLowerCase().split("@")[0] === s);
+    if (memes.length === 1) return { box: String(memes[0].email).toLowerCase() };
   }
   return { error: "Boîte : partnerships, talent, ou l'adresse d'une boîte de créateur connectée (boites_createurs)." };
 }

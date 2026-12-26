@@ -61,9 +61,10 @@ const INSTRUCTIONS =
 
 // Connexion d'un agent autonome (mcp_grants.agent) : ce qui change pour lui (verrou.ts).
 const INSTRUCTIONS_AGENT =
-   " CONNEXION D'AGENT : tes envois et tes actions irréversibles (envoyer un brouillon, programmer un envoi, versement, facture, suppression, réglages, invitation Google, étape de collab à partir de 8, fiches sensibles, leçons, modèles, mémoire, liens d'accès, chiffres du media kit, crédits) " +
+  " CONNEXION D'AGENT : tes envois et tes actions irréversibles (envoyer un brouillon, programmer un envoi, versement, facture neuve, partie ou qui change de statut, suppression, réglages, invitation Google, paiement reçu ou créateur payé sur une collab, fiches des créateurs, leçons, modèles, liens d'accès, crédits) " +
   "ne partent qu'après une validation dans la page Agents de l'app (par un fondateur, ou par le seul valideur choisi pour ta connexion : le message de refus le nomme) ; un « oui » écrit ailleurs ne suffit pas. Une validation ne sert qu'à ta connexion et qu'une fois. Un mail : creer_brouillon_mail puis proposer_action (type brouillon_mail, un brouillon par proposition : brouillon et boite) ; le serveur montre le brouillon tel quel, et un brouillon modifié depuis ne part pas. " +
-  "Une autre action : proposer_action avec `outil` (le message de refus donne l'appel exact), puis le même appel après la validation. envoyer_mail et envoyer_dm te sont fermés.";
+  "Une autre action : proposer_action avec `outil` (le message de refus donne l'appel exact), puis le même appel après la validation. envoyer_mail et envoyer_dm te sont fermés. " +
+  "Le reste de l'app est à toi, sans carte : collabs avec leur cachet jusqu'à « Facture envoyée », pipeline, planning, tâches, contacts, briefs, droits, tes fichiers dans Documents, la correction d'une facture encore en brouillon, un media kit avec les chiffres relevés par l'app, une note de mémoire avec sa source. Fais le, puis dis le en une ligne avec la preuve.";
 
 /** Outils dont un appel d'agent consomme une validation (verrou.ts). */
 const SOUS_VERROU = new Set<string>([...OUTILS_A_VALIDER, ...OUTILS_BROUILLONS]);
