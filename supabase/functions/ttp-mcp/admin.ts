@@ -608,6 +608,66 @@ const addDays = (iso: string, days: number) => {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
+export type DevisEcrit = { quote: Json; items: InvoiceLine[]; neuf: boolean; tot: ReturnType<typeof invoiceTotals> };
+/** Écrit un devis en brouillon (neuf, ou celui de `ref`). Sert à preparer_devis et à ouvrir_deal (deal.ts). */
+export async function enregistrerDevis(sb: SupabaseClient, a: Args): Promise<DevisEcrit | { erreur: string }> {
+  const st = await readAppState(sb);
+  const quotes = Array.isArray(st.quotes) ? (st.quotes as Json[]) : [];
+  const prev = str(a.ref) ? quotes.find((q) => String(q.ref) === str(a.ref)) : undefined;
+  if (str(a.ref) && !prev) return { erreur: `Devis introuvable (${str(a.ref)}).` };
+  const tauxKo = problemeTaux(a);
+  if (tauxKo) return { erreur: tauxKo };
+  if (prev && prev.status !== "brouillon") return { erreur: `Le devis ${prev.ref} n'est plus en brouillon (${prev.status}) : à modifier dans l'app.` };
+  const client = obj(a.client) ?? {};
+  const creator = "createur" in a ? str(a.createur, 120) : String(prev?.creator ?? "");
+  const brand = str(a.marque, 200) || String(prev?.brand ?? "");
+  if (!brand) return { erreur: "Indique la marque." };
+  let commission = typeof a.commission === "number" ? a.commission : typeof prev?.commissionRate === "number" ? (prev.commissionRate as number) : null;
+  if (commission == null && creator) {
+    const { data: c } = await sb.from("creators").select("commission").ilike("name", creator.replace(/[%_\\]/g, (x) => `\\${x}`)).limit(1);
+    const saved = (st.creatorCommission as Record<string, number> | undefined) ?? {};
+    commission = pct(((c as Json[] | null) ?? [])[0]?.commission) ?? saved[creator] ?? null;
+  }
+  commission = commission ?? 20;
+  const lues = Array.isArray(a.lignes) ? lireLignes(a.lignes as unknown[], `l${Date.now().toString(36)}`, (v) => str(v, 300)) : null;
+  if (lues && "error" in lues) return { erreur: lues.error };
+  const items: InvoiceLine[] = lues ? lues.items : ((prev?.items as InvoiceLine[] | undefined) ?? []);
+  if (!items.length) return { erreur: "Ajoute au moins une ligne (libellé et prix HT)." };
+  const banks = (st.invoiceBankAccounts as { id?: string }[] | undefined) ?? [];
+  const issueDate = String(prev?.issueDate ?? "") || todayIso();
+  // Nouveau devis ou nouvelles lignes : total HT positif (un brouillon déjà là garde ses lignes).
+  const totalKo = !prev || lues ? problemeTotalHt(invoiceTotals(items, false, 0, 0).ht) : null;
+  if (totalKo) return { erreur: totalKo };
+  const quote: Json = {
+    ...(prev ?? {}), // devise et taux d'un devis existant : jamais perdus
+    clientName: str(client.nom, 200) || String(prev?.clientName ?? ""),
+    clientEmail: str(client.email, 200) || String(prev?.clientEmail ?? ""),
+    clientAddress: str(client.adresse, 500) || String(prev?.clientAddress ?? ""),
+    clientSiret: str(client.siret, 40) || String(prev?.clientSiret ?? ""),
+    clientVat: str(client.tva, 40) || String(prev?.clientVat ?? ""),
+    tpoRef: String(prev?.tpoRef ?? ""),
+    issueDate,
+    dueDate: str(a.valable_jusqu_au, 10) || String(prev?.dueDate ?? "") || addDays(todayIso(), QUOTE_VALIDITY_DAYS),
+    items,
+    franchise: defaultFranchise(a.franchise, a.tva, prev?.franchise, st.comptaSettings),
+    vatRate: typeof a.tva === "number" ? a.tva : typeof prev?.vatRate === "number" ? prev.vatRate : 20,
+    commissionRate: commission,
+    bankId: String(prev?.bankId ?? "") || banks[0]?.id || "",
+    notes: "notes" in a ? str(a.notes, 2000) : String(prev?.notes ?? ""),
+    id: prev ? String(prev.id) : `q${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`,
+    // Numéro recalculé sur la liste relue à l'instant (comme l'app : pas de doublon).
+    ref: prev ? String(prev.ref) : nextQuoteRef(quotes.map((q) => String(q.ref))),
+    brand,
+    creator,
+    status: "brouillon",
+    createdAt: String(prev?.createdAt ?? "") || todayIso(),
+    ...(str(a.collab_id) ? { collabId: str(a.collab_id) } : prev?.collabId ? { collabId: prev.collabId } : {}),
+  };
+  const { error } = await sb.rpc("app_state_list", { p_key: "quotes", p_upsert: [quote], p_remove: [], p_prepend: true });
+  if (error) return { erreur: `Devis non enregistré : ${error.message}` };
+  return { quote, items, neuf: !prev, tot: invoiceTotals(items, quote.franchise as boolean, quote.vatRate as number, commission) };
+}
+
 const preparerDevis: AdminTool = {
   name: "preparer_devis",
   title: "Préparer un devis",
@@ -629,64 +689,12 @@ const preparerDevis: AdminTool = {
   write: true,
   founder: true,
   run: async (sb, _c, a) => {
-    const st = await readAppState(sb);
-    const quotes = Array.isArray(st.quotes) ? (st.quotes as Json[]) : [];
-    const prev = str(a.ref) ? quotes.find((q) => String(q.ref) === str(a.ref)) : undefined;
-    if (str(a.ref) && !prev) return fail(`Devis introuvable (${str(a.ref)}).`);
-    const tauxKo = problemeTaux(a);
-    if (tauxKo) return fail(tauxKo);
-    if (prev && prev.status !== "brouillon") return fail(`Le devis ${prev.ref} n'est plus en brouillon (${prev.status}) : à modifier dans l'app.`);
-    const client = obj(a.client) ?? {};
-    const creator = "createur" in a ? str(a.createur, 120) : String(prev?.creator ?? "");
-    const brand = str(a.marque, 200) || String(prev?.brand ?? "");
-    if (!brand) return fail("Indique la marque.");
-    let commission = typeof a.commission === "number" ? a.commission : typeof prev?.commissionRate === "number" ? (prev.commissionRate as number) : null;
-    if (commission == null && creator) {
-      const { data: c } = await sb.from("creators").select("commission").ilike("name", creator.replace(/[%_\\]/g, (x) => `\\${x}`)).limit(1);
-      const saved = (st.creatorCommission as Record<string, number> | undefined) ?? {};
-      commission = pct(((c as Json[] | null) ?? [])[0]?.commission) ?? saved[creator] ?? null;
-    }
-    commission = commission ?? 20;
-    const lues = Array.isArray(a.lignes) ? lireLignes(a.lignes as unknown[], `l${Date.now().toString(36)}`, (v) => str(v, 300)) : null;
-    if (lues && "error" in lues) return fail(lues.error);
-    const items: InvoiceLine[] = lues ? lues.items : ((prev?.items as InvoiceLine[] | undefined) ?? []);
-    if (!items.length) return fail("Ajoute au moins une ligne (libellé et prix HT).");
-    const banks = (st.invoiceBankAccounts as { id?: string }[] | undefined) ?? [];
-    const issueDate = String(prev?.issueDate ?? "") || todayIso();
-    // Nouveau devis ou nouvelles lignes : total HT positif (un brouillon déjà là garde ses lignes).
-    const totalKo = !prev || lues ? problemeTotalHt(invoiceTotals(items, false, 0, 0).ht) : null;
-    if (totalKo) return fail(totalKo);
-    const quote: Json = {
-      ...(prev ?? {}), // devise et taux d'un devis existant : jamais perdus
-      clientName: str(client.nom, 200) || String(prev?.clientName ?? ""),
-      clientEmail: str(client.email, 200) || String(prev?.clientEmail ?? ""),
-      clientAddress: str(client.adresse, 500) || String(prev?.clientAddress ?? ""),
-      clientSiret: str(client.siret, 40) || String(prev?.clientSiret ?? ""),
-      clientVat: str(client.tva, 40) || String(prev?.clientVat ?? ""),
-      tpoRef: String(prev?.tpoRef ?? ""),
-      issueDate,
-      dueDate: str(a.valable_jusqu_au, 10) || String(prev?.dueDate ?? "") || addDays(todayIso(), QUOTE_VALIDITY_DAYS),
-      items,
-      franchise: defaultFranchise(a.franchise, a.tva, prev?.franchise, st.comptaSettings),
-      vatRate: typeof a.tva === "number" ? a.tva : typeof prev?.vatRate === "number" ? prev.vatRate : 20,
-      commissionRate: commission,
-      bankId: String(prev?.bankId ?? "") || banks[0]?.id || "",
-      notes: "notes" in a ? str(a.notes, 2000) : String(prev?.notes ?? ""),
-      id: prev ? String(prev.id) : `q${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`,
-      // Numéro recalculé sur la liste relue à l'instant (comme l'app : pas de doublon).
-      ref: prev ? String(prev.ref) : nextQuoteRef(quotes.map((q) => String(q.ref))),
-      brand,
-      creator,
-      status: "brouillon",
-      createdAt: String(prev?.createdAt ?? "") || todayIso(),
-      ...(str(a.collab_id) ? { collabId: str(a.collab_id) } : prev?.collabId ? { collabId: prev.collabId } : {}),
-    };
-    const { error } = await sb.rpc("app_state_list", { p_key: "quotes", p_upsert: [quote], p_remove: [], p_prepend: true });
-    if (error) return fail(`Devis non enregistré : ${error.message}`);
-    const tot = invoiceTotals(items, quote.franchise as boolean, quote.vatRate as number, commission);
+    const d = await enregistrerDevis(sb, a);
+    if ("erreur" in d) return fail(d.erreur);
+    const { quote, items, tot } = d;
     const fmt = (n: number) => euro2(n).replace(/\u202f/g, " ");
     return ok([
-      `✓ Devis ${quote.ref} ${prev ? "mis à jour" : "créé"} (brouillon) : ${invoiceParty(brand, creator)}`,
+      `✓ Devis ${quote.ref} ${d.neuf ? "créé" : "mis à jour"} (brouillon) : ${invoiceParty(String(quote.brand), String(quote.creator))}`,
       ...items.map((l) => `- ${l.label} : ${l.qty} × ${fmt(l.unit)}`),
       `HT ${fmt(tot.ht)} · TVA ${quote.franchise ? "franchise" : `${quote.vatRate} %`} ${fmt(tot.tva)} · TTC ${fmt(tot.ttc)} · valable jusqu'au ${quote.dueDate}`,
       ...[alerteDealMinimum(tot.ht)].filter((x): x is string => !!x),

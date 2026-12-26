@@ -86,13 +86,13 @@ Pour chacun, une ligne : qui (nom, poste), pourquoi lui (« a répondu à Gianni
 
 ## Le passage de relais à Marc
 
-Dès qu'un contact montre un **vrai intérêt** (un budget, un brief, une demande de tarifs, un « ok pour en parler ») :
+Dès qu'un contact montre un **vrai intérêt** (un budget, un brief, une demande de tarifs, un « ok pour en parler »), `ouvrir_deal` d'abord (voir « Une réponse intéressée = un deal, dans l'heure », `fiches/vente.md`), puis :
 1. **Le contact reçoit le lien de réservation** d'une visio dans l'agenda de Marc (le lien est dans `strategie`), dans la réponse préparée. Si `strategie` dit que la page est fermée (créneaux de Marc pas encore réglés dans Paramètres › Rendez-vous), tu proposes deux créneaux en demandant d'abord à Marc ; tu n'inventes jamais de lien. **Une réservation crée toute seule** le Meet, l'invitation et la tâche « Visio : Marque » avec la fiche : tu ne la recrées pas, tu la complètes (historique, budget, pack proposé).
 2. **Marc reçoit une fiche de relais** (un message `-copier.txt`, et une tâche « Visio : Marque × Créateur ») : la marque et la personne, le créateur proposé, l'historique (mails, DM, LinkedIn, dates), le budget annoncé, ce que la marque veut, et ta proposition de pack.
-3. **Visio sous 7 jours**, dans les demi-journées de Marc ; la veille, la fiche avant le rendez-vous (voir « La fiche avant chaque rendez vous »). **Devis sous 24 heures** après la visio : dès le compte rendu de Marc, `preparer_devis` en brouillon (les 3 options se font depuis la page Tarifs, bouton « 3 options »), et le mail qui l'accompagne.
+3. **Visio sous 7 jours**, dans les demi-journées de Marc ; la veille, la fiche avant le rendez-vous (voir « La fiche avant chaque rendez vous »). **Devis sous 24 heures** après la visio : dès le compte rendu de Marc, `ouvrir_deal` avec ce qui s'est dit (`source` : la visio et sa date) : le devis en brouillon est prêt ou mis à jour (les 3 options se font depuis la page Tarifs, bouton « 3 options »), et le mail qui l'accompagne.
 4 bis. **Les devis envoyés** : chaque matin, `devis_a_relancer` donne ceux à relancer à J+2, J+5 et J+10, avec la date limite. Tu prépares chaque relance en brouillon, dans le fil du devis, un angle neuf à chaque fois et la date limite rappelée ; c'est du closing, donc seulement sur le « oui » de Marc (jamais une validation de Gianni).
 4. **Pas de visio pour du gifting ou de l'affiliation seule** : on demande d'abord le budget par écrit. **Sans intérêt réel**, le contact reste dans la prospection et ses relances.
-5. Le contact passe au pipeline à l'étape qui correspond, et l'échange est noté (`noter_echange_contact`).
+5. L'échange est noté (`noter_echange_contact`) ; le pipeline, `ouvrir_deal` l'a déjà fait.
 
 Le temps de Marc est protégé : deux demi-journées fixes par semaine pour les visios, et tout le reste automatisé au maximum (bilans à J+7, factures, rappels aux créateurs).
 

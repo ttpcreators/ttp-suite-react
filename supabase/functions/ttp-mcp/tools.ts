@@ -20,8 +20,8 @@ import { ligneConnexionIg, type EssaiIg } from "../_shared/igConnexion.ts";
 import { deepLinkUrl, makePayload, sendTo } from "../_shared/push.ts";
 import { erreurBase, garderPour, ligneQui, pourDuTitre, resoudrePour, type PersonneMcp } from "../_shared/tacheResponsable.ts";
 import { ligneFicheCreateur, lignePage } from "../_shared/lienApp.ts";
-import { lireCachet, refusCachetOutil } from "../_shared/cachet.ts";
-import { composer, detailTranches, grillePrix, lignesKit, nomCle, prixPacks, reelsSignes, texteDevis, texteGrille, type CollabPrix, type Composition, type EntreeGrille, type Options, type PostIg } from "../_shared/prixGrille.ts";
+import { refusCachetOutil } from "../_shared/cachet.ts";
+import { composer, detailTranches, grillePrix, lignesKit, prixPacks, texteDevis, texteGrille, type EntreeGrille } from "../_shared/prixGrille.ts";
 import { MEM_CATS, categorieMemoire, categorieRefusee, infoAffichee, repliAncien } from "../_shared/memoireCategories.ts";
 import { heureDeReport, reportEchu, reportPasEnPlace } from "../_shared/remisPlusTard.ts";
 import { OUTILS_EQUIPE, OUTILS_MAILS, argsDe, brouillonCompteEncore, doublonEquipe, doublonSoiMeme, etatFil, ligneActionEquipe, texteDoublon, type Doublon, type LigneMail } from "../_shared/equipeClaude.ts";
@@ -114,6 +114,8 @@ import { ligneContrat, texteContrat, trouverContrats } from "../_shared/contract
 import { CONTRACT_SETTINGS_KEY, agenceDe, lireReglages } from "../_shared/contractSettings.ts";
 import { MODELES_CONTRATS_TOOLS } from "./modelesContrats.ts";
 import { ESPACE_TOOLS } from "./espace.ts";
+import { compositionDe, grilleDuRoster, optionsDe } from "./grille.ts";
+import { DEAL_TOOLS } from "./deal.ts";
 import { cleanUser, construireBase, filtrerBase, ligneBase, type BaseCreateur, type BaseMeta, type BaseRow } from "../_shared/baseCreateurs.ts";
 import { langueAVerifier, MAX_ABONNES_RECRUTEMENT, raisonPasRecrutable } from "../_shared/recrutement.ts";
 import { disposTexte, isMois, moisCourant, moisDecale } from "../_shared/disposDuMois.ts";
@@ -2650,23 +2652,9 @@ const grillePrixTool: Tool = {
     if (nomDemande) {
       const found = await rosterName(sb, nomDemande);
       if ("error" in found) return fail(found.error);
-      const [{ data, error }, co] = await Promise.all([
-        sb.from("creators").select("name, handle, ig, mediakit").eq("name", found.name).limit(1),
-        sb.from("collabs").select("creator,deliverables,cachet,created_at,status").gte("created_at", new Date(maintenant - 366 * 86_400_000).toISOString()),
-      ]);
-      if (error) return fail(`Lecture impossible : ${error.message}`);
-      const c = (data as Json[] | null)?.[0];
-      if (!c) return fail(`Aucun créateur du roster ne correspond à « ${nomDemande} ».`);
-      nom = titleCase(String(c.name));
-      const ig = (c.ig && typeof c.ig === "object" ? c.ig : {}) as Json;
-      const brut = Array.isArray(ig.recents) && ig.recents.length ? ig.recents : Array.isArray(ig.feed) ? ig.feed : null;
-      const posts: PostIg[] | null = brut ? (brut as Json[]).map((p) => ({ at: typeof p?.at === "string" ? p.at : null, likes: typeof p?.likes === "number" ? p.likes : null, comments: typeof p?.comments === "number" ? p.comments : null })) : null;
-      const insights = (ig.insights && typeof ig.insights === "object" ? ig.insights : {}) as Json;
-      const deals = co.error ? [] : (reelsSignes((co.data as CollabPrix[]) ?? [], maintenant, lireCachet).get(nomCle(String(c.name))) ?? []);
-      entree = { abonnes: num(ig.followers), posts, vues: ig.link ? num(insights.reelViews) : null, deals, maintenant };
-      source = `roster, chiffres Instagram relevés le ${typeof ig.ok === "string" ? ig.ok.slice(0, 10) : "?"}${co.error ? " (collabs illisibles : garde-fou des deals non appliqué)" : ""}`;
-      const mk = (c.mediakit && typeof c.mediakit === "object" ? c.mediakit : {}) as Json;
-      kit = Array.isArray(mk.rates) ? (mk.rates as Json[]) : [];
+      const lue = await grilleDuRoster(sb, found.name, maintenant);
+      if ("erreur" in lue) return fail(lue.erreur);
+      ({ nom, entree, source, kit } = lue);
     } else {
       const { data, error } = await sb.from("ig_profiles").select("username, data, at").eq("username", compte).limit(1);
       if (error) return fail(`Base illisible : ${error.message}`);
@@ -2712,18 +2700,11 @@ const grillePrixTool: Tool = {
       l.push(ecarts.length ? `⚠ Le kit diffère de la grille : ${ecarts.map((x) => `${x.label} ${euro(x.kit as number)} au kit, ${euro(x.grille)} à la grille`).join(" ; ")}. Une marque a pu voir les prix du kit : le dire à Marc.` : "Le kit affiche les prix de la grille.");
     }
 
-    const compo: Partial<Composition> = { reel: Number(a.reel ?? 0), post: Number(a.post ?? 0), carrousel: Number(a.carrousel ?? 0), stories: Number(a.stories ?? 0), ugc: Number(a.ugc ?? 0) };
+    const compo = compositionDe(a);
     if (Object.values(compo).some((v) => v > 0)) {
       const st = await appState(sb);
       const taux = readTarifGrid(((st.pricingRates ?? {}) as Json).ttp);
-      const opts: Options = {
-        droitsTranches: Math.ceil(Number(a.droits_mois ?? 0) / 3),
-        paidMois: Number(a.paid_mois ?? 0),
-        exclusivite: (["restreinte", "large"].includes(String(a.exclusivite)) ? a.exclusivite : "aucune") as Options["exclusivite"],
-        exclusiviteMois: Number(a.exclusivite_mois ?? 0),
-        urgence: a.urgence === true,
-        lienCode: a.lien_code === true,
-      };
+      const opts = optionsDe(a);
       const dv = composer(g, compo, opts, taux);
       l.push("", "## Devis demandé", texteDevis(nom, dv, euro));
       if (dv.remisePct) l.push(`Remise de volume : ${dv.unites.toLocaleString("fr-FR")} contenus publiés → −${dv.remisePct} % (2 contenus −15 %, 3 à 5 −20 %, 6 et plus −25 % ; un lot de 3 stories compte pour un ; l'UGC n'est jamais remisé).`);
@@ -6130,6 +6111,7 @@ export const TOOLS: Tool[] = [
   ...FAVORIS_TOOLS,
   ...MODELES_CONTRATS_TOOLS,
   ...ESPACE_TOOLS,
+  ...DEAL_TOOLS,
 ];
 
 /**

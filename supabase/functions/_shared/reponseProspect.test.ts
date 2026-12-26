@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classerReponse, LIEN_RDV, noteReponse, reponseSequence, tacheReponse } from "./reponseProspect.ts";
+import { classerReponse, LIEN_RDV, motsDuProspect, noteReponse, reponseSequence, tacheReponse } from "./reponseProspect.ts";
 
 describe("classerReponse", () => {
   it("reconnaît un intérêt", () => {
@@ -11,6 +11,10 @@ describe("classerReponse", () => {
   it("reconnaît un refus, même avec le mot « intéressé »", () => {
     expect(classerReponse("Re: Collaboration", "Bonjour, nous ne sommes pas intéressés, bonne journée.")).toBe("refus");
     expect(classerReponse("Re: Collaboration", "Non merci.")).toBe("refus");
+    for (const x of ["Ils ne préfèrent pas donner suite à votre proposition.", "Nous regrettons de ne pas pouvoir répondre à votre demande.", "Nous sommes au regret de décliner.", "En toute transparence, elle n'est pas notre profil type."]) {
+      expect(classerReponse("Re: Collab", x), x).toBe("refus");
+    }
+    expect(classerReponse("Re: Collab", "Je regrette de ne pas avoir répondu plus tôt, quels sont vos tarifs ?")).toBe("interesse");
     expect(classerReponse("Re: Collab", "Merci de ne plus nous contacter.")).toBe("refus");
     expect(classerReponse("Re: Collab", "Thanks but we're not interested at this time.")).toBe("refus");
     expect(classerReponse("Re: Collab", "Nous ne travaillons pas avec des agences.")).toBe("refus");
@@ -35,6 +39,32 @@ describe("classerReponse", () => {
   it("laisse le reste à lire", () => {
     expect(classerReponse("Re: Collaboration intéressante ?", "Bonjour Marc,")).toBe("a_lire");
     expect(classerReponse("Re: Collab", "")).toBe("a_lire");
+  });
+  it("26/12 : un « ne nous intéresse pas » n'est jamais un intérêt", () => {
+    for (const t of [
+      "Bonjour, merci mais cette proposition ne nous intéresse pas.",
+      "Bonjour, cela ne m&#39;intéresse pas, bonne continuation.",
+      "Nous ne souhaitons pas collaborer pour cette saison avec vos créateurs, malgré vos tarifs.",
+      "Nous ne donnerons pas suite à votre proposition commerciale.",
+    ]) expect(classerReponse("Re: Collab", t), t).toBe("refus");
+  });
+  it("26/12 : un non suivi d'une ouverture se lit, il ne se classe pas", () => {
+    expect(classerReponse("Re: Collab", "Ce format ne nous intéresse pas, mais un TikTok pourquoi pas : quels sont vos tarifs ?")).toBe("a_lire");
+  });
+  it("26/12 : notre mail cité derrière la réponse ne compte pas", () => {
+    const cite = "Le mar. 22 déc. 2026 à 10:12, Agence Exemple <contact@agence.test> a écrit : Bonjour, voici nos tarifs et le media kit, on peut faire un appel ?";
+    expect(classerReponse("Re: Collab", `Bonjour, je n&#39;ai pas la main sur ce sujet. ${cite}`)).toBe("a_lire");
+    expect(classerReponse("Re: Collab", cite)).toBe("a_lire");
+    expect(classerReponse("Re: Collab", "Bien noté. On Tue, Dec 22, 2026 at 10:12 AM Agence <a@b.test> wrote: we would love to share our rates")).toBe("a_lire");
+    expect(classerReponse("Re: Collab", "Bien noté. Le mar. 22 déc. 2026 à 10:12, Agence Exemple <contact@ag")).toBe("a_lire");
+    expect(classerReponse("Re: Collab", `Avec plaisir, vos tarifs ? ${cite}`)).toBe("interesse");
+  });
+  it("motsDuProspect : décode, coupe la citation, garde une date proposée", () => {
+    expect(motsDuProspect("J&#39;aime l&#x27;id&eacute;e &amp; le ton")).toBe("J'aime l'id&eacute;e & le ton");
+    expect(motsDuProspect("Oui !\n> ancien message")).toBe("Oui !");
+    expect(motsDuProspect("On se parle le mardi 22 décembre à 10h30 ?")).toBe("On se parle le mardi 22 décembre à 10h30 ?");
+    expect(motsDuProspect("Ok pour moi\nDe : Agence\nEnvoyé : mardi")).toBe("Ok pour moi");
+    expect(motsDuProspect("Je vous redis pour le brief. Le mar. 22 déc. 2026 à 10:12, A <a@b.test> a écrit : x")).toBe("Je vous redis pour le brief.");
   });
   it("lit un objet réécrit par la marque", () => {
     expect(classerReponse("Demande de tarifs", "Bonjour,")).toBe("interesse");

@@ -198,6 +198,13 @@ describe("mails reçus", () => {
   it("réponse automatique", () => {
     expect(estReponseAuto("Réponse automatique : absente jusqu'au 25")).toBe(true);
     expect(estReponseAuto("Out of Office")).toBe(true);
+    for (const o of ["Automatisch antwoord: Collab", "Automatische Antwort: Collab", "Respuesta automática: Collab", "Risposta automatica: Collab"]) expect(estReponseAuto(o), o).toBe(true);
+    expect(estReponseAuto("Re: Collab", "info@marque.fr", "Votre message a bien été enregistré, nous revenons vers vous.")).toBe(true);
+    for (const x of ["Votre demande Re: Collab a été reçue et est en cours de révision", "Nous vous confirmons la bonne réception de votre courriel.", "Currently ooo, back on the 28th", "Le Service Communication de Nova a bien reçu votre message", "Votre précédente demande", "Veuillez saisir votre réponse au-dessus de cette ligne"]) {
+      expect(estReponseAuto("Re: Collab", "info@marque.fr", x), x).toBe(x !== "Votre précédente demande");
+    }
+    expect(estReponseAuto("Auto: Re: Collab", "info@marque.fr", "Bonjour")).toBe(true);
+    expect(estReponseAuto("Re: Collab", "julie@marque.fr", "J'ai bien reçu votre message, vos tarifs ?")).toBe(false);
     expect(estReponseAuto("Merci pour votre message ! Re: Ana et votre matcha", "contact@marque.fr", "Bonjour, Merci pour votre message ! Nous avons bien pris en compte votre demande")).toBe(true);
     expect(estReponseAuto("Re: Ana et votre matcha", "camille@marque.fr", "Merci pour votre message, on adore Ana, vous avez ses tarifs ?")).toBe(false);
     expect(estReponseAuto("Re: Collab Léna x Nakd")).toBe(false);

@@ -238,6 +238,10 @@ describe("ce qu'un appel d'agent demande", () => {
     expect(besoinValidation("inviter_rdv", { evenement: "x", lien_meet: true }, AGENCE)).toBeNull();
   });
 
+  it("un deal ouvert (pipeline, devis en brouillon, carnet) est libre : rien n'est envoyé", () => {
+    expect(besoinValidation("ouvrir_deal", { marque: "Nova", createur: "Zoé Test", fil: "f1", prix_ht: 1500 }, AGENCE)).toBeNull();
+  });
+
   it("l'espace et l'alias d'un créateur : libres, mais sa fiche (donc son email de connexion) reste validée", () => {
     expect(besoinValidation("creer_espace_createur", { createur: "Zoé Test" }, AGENCE)).toBeNull();
     expect(besoinValidation("creer_element", { table: "creators", champs: { name: "Zoé Test", email: "zoe@exemple.com" } }, AGENCE)).toEqual({ genre: "outil" });

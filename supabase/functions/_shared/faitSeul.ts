@@ -24,6 +24,7 @@ export const OUTILS_FAIT_SEUL: Record<string, string> = {
   sequence_contact: "Séquence",
   noter_droits: "Droits notés",
   creer_espace_createur: "Espace et alias d'un créateur",
+  ouvrir_deal: "Deal ouvert ou avancé",
   noter_reversement: "Versement noté",
   envoyer_brouillon: "Mail envoyé (validé)",
   envoyer_brouillons_valides: "Mails envoyés (validés)",

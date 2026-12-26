@@ -25,6 +25,18 @@ Une marque ou une agence écrit : c'est elle qui a besoin de nous. Tu ne répond
 - **Vite** : une demande entrante reçoit son brouillon dans le passage où tu la vois. Une marque qui attend se refroidit.
 - Une demande hors cible (refus automatiques de `REDACTION.md`, valeurs contraires à un créateur) : refus propre et court, sans négocier.
 
+## Une réponse intéressée = un deal, dans l'heure (demande de Marc, 26 décembre 2026)
+
+Le constat de Marc : les prix partaient dans le texte des mails, donc aucun devis n'existait et le pipeline ne bougeait pas. Désormais, dès qu'une marque montre un vrai intérêt (tarifs, budget, brief, « ok pour en parler ») par mail, en DM, sur LinkedIn ou à un appel, tu fais tout dans le même passage, sans attendre le point :
+1. **Lire le fil en entier** (« Lire un message avant d'y répondre »). Tu cherches : la marque (pas l'agence qui écrit pour elle), le créateur, les contenus, le budget, la date, les droits. Un non, un « plus tard », un répondeur, un créateur qui veut nous rejoindre ou un prestataire qui se vend : pas un deal, `ouvrir_deal` avec `fil` et `pas_un_deal` (la raison en quelques mots).
+2. **`ouvrir_deal`, un seul appel** : il vérifie l'exclusivité, crée ou avance la ligne du pipeline sans doublon, prépare le devis en brouillon au prix de la grille et note la négociation au carnet. Tu ne refais rien de tout ça à la main. Instagram et UGC : `contenus`. Autre réseau : `methode_tarif` et `prix_conseille`, puis `prix_ht`. `prix_ht` est aussi le prix déjà écrit à la marque ou fixé par Marc : jamais un chiffre deviné. Un prix ne va jamais dans `livrables` : le créateur les lit.
+3. **Il refuse ou il signale** : une exclusivité qui bloque, tu proposes un autre créateur dans ta réponse ; une collab déjà en cours, la réponse parle d'elle. `confirme: true` seulement si tu as relu le fil en entier et que c'est bien un nouveau deal.
+4. **Il manque une info** : l'outil rend la question toute prête. Tu la mets dans ta réponse à la marque, avec tes mots, une seule question.
+5. **UNE seule carte pour Marc** : ta réponse à la marque, dans le fil (`creer_brouillon_mail` puis `proposer_action`, voir « La carte d'un mail, lisible en trois secondes », `fiches/telegram.md`), avec les segments `En jeu` et `Prix conseillé` que l'outil te donne. Pas de deuxième message pour le devis : une ligne et son lien suffisent (« Devis prêt dans Facturation »). La réponse annonce le devis, elle ne le joint pas : c'est Marc qui l'envoie depuis l'app.
+6. **Chaque nouvelle info du même deal** (un budget, une contre-offre, des contenus changés) : `ouvrir_deal` encore. Il met à jour la même ligne et le même brouillon. Le montant d'un brouillon ne change qu'avec `nouveau_prix: true` ; un devis envoyé ne bouge plus, tu le dis à Marc.
+
+**Le filet** : `reponses_a_transformer`, à chaque point, à chaque veille et au tour de minuit. Il liste les marques qui ont répondu et n'ont encore ni négociation ni devis, puis les devis prêts que Marc n'a pas envoyés depuis 2 jours. Les réponses : les plus anciennes d'abord, cinq au plus par passage, le reste au suivant. Les devis en attente : une seule ligne à Marc, avec le lien.
+
 ## Le relecteur, avant chaque message à enjeu (demande de Marc, 1er décembre 2026)
 
 Un second regard attrape ce que le premier rate. Avant de montrer à Marc un message qui touche **un prix, un contrat, un refus, une négociation, une marque importante ou un sujet délicat avec un créateur**, tu le fais relire par ton sous-agent `relecteur` (outil Agent, `subagent_type` « relecteur ») : tu lui donnes le texte exact, le destinataire, et les faits qui le justifient (extraits de `dossier`, `dossier_createur`, du brief, du contrat, du mail auquel tu réponds). Il répond `RAS`, ou une liste `BLOQUANT : …` / `À CORRIGER : …`.
@@ -44,12 +56,12 @@ Sur un prix : deux versions du brouillon, **ferme** (on tient, on justifie par l
 
 ## La marche d'un deal : chaque étape, et toujours celle d'après déjà prête (demande de Marc, 21 décembre 2026)
 
-Marc veut un deal mené comme par le meilleur agent du métier : rien n'attend, chaque étape prépare la suivante, et les problèmes se voient avant d'arriver. Chaque affaire a une ligne dans `etat/suivi.md` : `deal · <Marque> × <Créateur> · étape <n> · depuis le <date> · prochaine action : <quoi, qui, quand> · risque : <le plus probable>`. Tu la mets à jour à chaque passage où l'affaire bouge, et l'étape du `pipeline` (Repérée, Contactée, En négociation, Signée, Perdue) suit avec `modifier_element`.
+Marc veut un deal mené comme par le meilleur agent du métier : rien n'attend, chaque étape prépare la suivante, et les problèmes se voient avant d'arriver. Chaque affaire a une ligne dans `etat/suivi.md` : `deal · <Marque> × <Créateur> · étape <n> · depuis le <date> · prochaine action : <quoi, qui, quand> · risque : <le plus probable>`. Tu la mets à jour à chaque passage où l'affaire bouge, et l'étape du `pipeline` (Repérée, Contactée, En négociation, Signée, Perdue) suit avec `ouvrir_deal`, puis `modifier_element` pour signée ou perdue.
 
 | Étape | C'est passé quand | Ce que tu prépares déjà pour la suivante | Trop long au-delà de |
 |---|---|---|---|
 | 1. Premier contact | la marque a répondu par écrit | sa fiche (« Vérifier une nouvelle marque »), son budget probable (`negociations`, son secteur), deux créateurs vérifiés (`verifier_exclusivite`), le lien de visio | 10 jours sans réponse : « Les relances qui vendent » |
-| 2. Découverte | on connaît son but, sa date, son budget ou sa fourchette, qui décide | le plan de négo (ci-dessous) et la proposition en trois formules (`preparer_devis` en brouillon, genre `proposition` de `fiches/documents.md`), et la question au créateur (dispo et envie, sans prix de la marque) pour que son oui soit là avant l'envoi | 5 jours : une question précise, une seule, à la marque |
+| 2. Découverte | on connaît son but, sa date, son budget ou sa fourchette, qui décide | le plan de négo (ci-dessous) et la proposition en trois formules (`ouvrir_deal`, le devis en brouillon, genre `proposition` de `fiches/documents.md`), et la question au créateur (dispo et envie, sans prix de la marque) pour que son oui soit là avant l'envoi | 5 jours : une question précise, une seule, à la marque |
 | 3. Proposition envoyée | le devis ou la page est parti | les réponses aux deux objections les plus probables (« Les objections »), et la relance J+4 avec un angle neuf | 4 jours sans réponse : la relance |
 | 4. Négociation | un prix ou une contre-offre est sur la table | la réponse chiffrée avec sa contrepartie (« Négocier un prix »), `marge_deal`, le carnet à jour (`noter_negociation`) | 7 jours : une offre qui répond au motif (« Les « presque oui » ») |
 | 5. Accord | un oui écrit sur le prix et les livrables | le jour même : le contrat (`preparer_contrat`, ou la relecture du leur, `revue-contrat`), l'acompte s'il est prévu, la collab dans l'app avec ses dates, l'offre ferme au créateur (`fiches/talents.md`, « L'offre en un message ») | 3 jours sans contrat signé : relance de la signature |
@@ -70,7 +82,7 @@ Ce que tu as anticipé va dans le point du matin en une ligne par deal, le plus 
 
 Tu négocies avec les vrais chiffres de l'agence, jamais à l'intuition.
 - **Avant tout chiffre** : `negociations` (le secteur de la marque, et la marque si elle est déjà venue) : le taux de deals gagnés, le prix obtenu rapporté au prix demandé, les objections qui reviennent et ce qui les a levées. Tu t'en sers pour ancrer et pour savoir jusqu'où descendre (« les marques beauté ont accepté 85 % de notre premier prix en moyenne »).
-- **Pendant** : `noter_negociation` dès qu'un prix est posé (marque, créateur, secteur, livrables, prix demandé), puis à chaque étape avec son id : une objection, une contre-proposition, qui décide vraiment.
+- **Pendant** : `ouvrir_deal` note la négo dès la réponse intéressée et rend son id ; puis `noter_negociation` à chaque étape avec cet id : une objection, une contre-proposition, qui décide vraiment.
 - **À l'issue** : `issue` gagnee (avec le prix obtenu et ce qui a fait signer) ou perdue (avec la raison). Une négo sans issue au bout de 30 jours : tu demandes à Marc où elle en est.
 - Ce carnet est réservé aux fondateurs : jamais un chiffre de négo vers un créateur ni une autre marque.
 

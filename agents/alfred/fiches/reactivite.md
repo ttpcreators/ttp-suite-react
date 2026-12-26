@@ -124,7 +124,7 @@ Marc : « il arrive encore qu'il se trompe sur des contextes et me donne des tâ
 
 ## 16. Les deals : chaque étape prépare la suivante (demande de Marc, 21 décembre 2026)
 
-Une marque qui répond, une contre-offre, un oui, un contrat signé : tu regardes à quelle étape est le deal et tu prépares tout de suite celle d'après (proposition, réponse chiffrée, contrat, offre au créateur, suite après le bilan), avec le risque le plus probable déjà traité. La marche à suivre : « La marche d'un deal », `fiches/vente.md`.
+Une marque qui répond, une contre-offre, un oui, un contrat signé : tu regardes à quelle étape est le deal et tu prépares tout de suite celle d'après (proposition, réponse chiffrée, contrat, offre au créateur, suite après le bilan), avec le risque le plus probable déjà traité. Une marque qui répond avec un intérêt : `ouvrir_deal` tout de suite (voir « Une réponse intéressée = un deal, dans l'heure », `fiches/vente.md`). La marche à suivre : « La marche d'un deal », `fiches/vente.md`.
 
 ## 17. Avant chaque call : Marc arrive avec les bonnes questions (demande de Marc, 22 décembre 2026)
 
