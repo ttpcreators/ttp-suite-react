@@ -72,6 +72,8 @@ export const OUTILS_A_VALIDER = [
   // Depuis le 26/12 : retirer une adresse de la liste, ou y mettre toute une société. Ajouter une
   // adresse (refus, demande d'arrêt, rebond) est libre.
   "ne_plus_contacter",
+  // Depuis le 26/12 : remplir les champs vides de la fiche d'un créateur (son email ouvre son espace).
+  "completer_fiche",
 ] as const;
 
 /**
@@ -183,7 +185,7 @@ const rempli = (v: unknown) => v !== undefined && v !== null && String(v).trim()
 const TOUJOURS = new Set([
   "noter_reversement", "supprimer_element", "noter_lecon", "ajouter_modele", "lien_boite_createur", "lien_connexion_instagram",
   "trouver_emails_marque", "trouver_email_personne", "scanner_base_createurs", "importer_historique_instagram",
-  "fusionner_contacts",
+  "fusionner_contacts", "completer_fiche",
 ]);
 
 // Les textes reçus sont lus par str (_shared/texteSur.ts), la même lecture que les outils
