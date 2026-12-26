@@ -141,6 +141,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
   const [handle, setHandle] = useState("");
   const [niche, setNiche] = useState("");
   const [commission, setCommission] = useState("");
+  const [email, setEmail] = useState("");
 
   useEffect(() => {
     supabase
@@ -221,6 +222,10 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
       toast("Renseigne sa commission (%), celle de son contrat");
       return;
     }
+    if (email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) {
+      toast("Email invalide");
+      return;
+    }
     // Tout est relié par le NOM du créateur : deux fiches au même nom partageraient leurs
     // collabs, tâches et factures.
     const sameName = (a: string) => a.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
@@ -233,6 +238,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
       handle: handle.trim() || null,
       niche: niche.trim() || null,
       commission: `${parseCommissionPct(commission)}`,
+      email: email.trim().toLowerCase() || null,
       sort_order: nextOrder(rows),
     };
     const created = await dbInsert("creators", row);
@@ -247,6 +253,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
     setHandle("");
     setNiche("");
     setCommission("");
+    setEmail("");
   };
 
   // Marque (ou annule) « données à jour ce mois » pour un créateur.
@@ -384,6 +391,8 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
         />
         <TextField label="Niche" value={niche} onChange={setNiche} />
         <TextField label="Commission (%)" value={commission} onChange={setCommission} placeholder="20" keyboard="decimal" />
+        {/* Son adresse perso : Alfred crée son accès à l'espace créateur avec elle (26 déc. 2026). */}
+        <TextField label="Email perso (pour son espace)" value={email} onChange={setEmail} placeholder="prenom@exemple.com" keyboard="email" />
       </InlineForm>
 
       {rows.length > 0 && (

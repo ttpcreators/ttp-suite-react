@@ -238,6 +238,13 @@ describe("ce qu'un appel d'agent demande", () => {
     expect(besoinValidation("inviter_rdv", { evenement: "x", lien_meet: true }, AGENCE)).toBeNull();
   });
 
+  it("l'espace et l'alias d'un créateur : libres, mais sa fiche (donc son email de connexion) reste validée", () => {
+    expect(besoinValidation("creer_espace_createur", { createur: "Zoé Test" }, AGENCE)).toBeNull();
+    expect(besoinValidation("creer_element", { table: "creators", champs: { name: "Zoé Test", email: "zoe@exemple.com" } }, AGENCE)).toEqual({ genre: "outil" });
+    expect(besoinValidation("modifier_element", { table: "creators", id: ID, champs: { email: "autre@exemple.com" } }, AGENCE)).toEqual({ genre: "outil" });
+    expect(besoinValidation("modifier_element", { table: "creator_mail_settings", id: ID, champs: { alias: "x@exemple.com" } }, AGENCE)).toEqual({ genre: "outil" });
+  });
+
   it("inviter_rdv en deux appels : l'ajout d'un externe sans mail se valide, et tout envoi", () => {
     expect(besoinValidation("inviter_rdv", { evenement: "x", invites: ["lea@marque.fr"] }, AGENCE)).toEqual({ genre: "outil" });
     expect(besoinValidation("inviter_rdv", { evenement: "x", envoyer: true, invites: ["equipe@ttpcreators.pro"] }, AGENCE)).toEqual({ genre: "outil" });

@@ -52,6 +52,10 @@ export type Besoin =
 /** Une validation garde sa valeur 7 jours (au delà, la situation a pu changer : on repropose). */
 export const VALIDATION_JOURS = 7;
 
+// `creer_espace_createur` n'est PAS dans cette liste, exprès (demande de Marc, 26 décembre 2026 :
+// l'espace et l'alias d'un nouveau créateur « en autonomie »). Ce qui le tient est dans l'outil
+// (ttp-mcp/espace.ts) et ici : la fiche d'un créateur, donc l'email avec lequel il se connecte, ne
+// se crée ni ne se change par un agent qu'après une validation (TABLES_A_VALIDER, « creators »).
 /** Outils qu'un agent ne lance qu'avec un appel validé (proposer_action avec `outil`). */
 // À garder égal à valides_app de agents/alfred/alfred.sh (CLAUDE.md, « Alfred »).
 export const OUTILS_A_VALIDER = [
