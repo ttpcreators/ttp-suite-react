@@ -28,12 +28,24 @@
 
 import { str } from "./texteSur.ts";
 import { externeLigne } from "./contenuExterne.ts";
+import { nomTable } from "./argsAlias.ts";
 
 type Args = Record<string, unknown>;
 
+/**
+ * Un appel libre sous une condition que seule la base peut vérifier (ttp-mcp/verrou.ts, 26 décembre
+ * 2026) : la facture est encore un brouillon, la collab n'est pas encore facturée, les chiffres sont
+ * ceux que l'app a relevés. Condition fausse, ligne introuvable ou base muette : la validation
+ * reste demandée, comme avant.
+ */
+export type LibreSi =
+  | { quoi: "facture_brouillon"; id: string; ref: string }
+  | { quoi: "etape_collab"; id: string; min: number; max: number }
+  | { quoi: "chiffres_mesures"; createur: string; plateforme: string; abonnes?: unknown; engagement?: unknown; vues_moyennes?: unknown };
+
 export type Besoin =
   | { genre: "brouillon"; ids: string[] }
-  | { genre: "outil" }
+  | { genre: "outil"; libreSi?: LibreSi }
   | { genre: "interdit"; raison: string }
   | null;
 
@@ -53,6 +65,21 @@ export const OUTILS_A_VALIDER = [
   "prevenir_createur",
   // Depuis le 6/12 (lot 6 de docs/DONNEES-ET-ALFRED.md) : fusionner deux fiches contact ne se défait pas.
   "fusionner_contacts",
+  // Depuis le 26/12 : retirer une adresse de la liste, ou y mettre toute une société. Ajouter une
+  // adresse (refus, demande d'arrêt, rebond) est libre.
+  "ne_plus_contacter",
+] as const;
+
+/**
+ * Ceux que l'agent lance seul quand l'appel est libre (besoinValidation, conditions comprises) :
+ * proposer_action lui dit alors de le faire au lieu de déranger Marc. Tous ouverts sur l'iMac
+ * (« lire » ou « agir » d'alfred.sh, test dans agents/alfred/tests/outils.test.ts) ; les autres
+ * gardent leur carte, l'iMac ne les ouvre qu'après une validation. Une facture neuve en est : elle
+ * prend un numéro, et Marc ne veut pas de trou dans la numérotation (fiches/argent.md).
+ */
+export const LIBRES_SELON_APPEL = [
+  "modifier_element", "creer_element", "avancer_collab", "noter_droits", "memoire_createur", "maj_chiffres_mediakit",
+  "ne_plus_contacter", "prevenir_createur", "creer_meet",
 ] as const;
 
 /** Outils qui envoient des brouillons (validation : une proposition brouillon_mail par id). */
@@ -65,32 +92,15 @@ export const OUTILS_BROUILLONS = ["envoyer_brouillon", "envoyer_brouillons_valid
 export const TABLES_A_VALIDER = ["invoices", "creators", "documents", "creator_mail_settings", "creator_roadmap", "agency_mediakit", "email_sequences"] as const;
 
 /**
- * Collabs et prospects : les champs d'argent ou d'étape qui se valident quand ils changent.
- * Le statut d'une collab (active, gagnée, perdue, archivée) et l'étape du pipeline (Signé,
- * Perdu…) sont libres depuis le 11 décembre 2026 (même demande) : ils se remettent d'un clic.
- * L'étape d'une collab passe par avancer_collab (libre jusqu'à 7) ; par modifier_element, elle se valide.
- */
-const CHAMPS_A_VALIDER: Record<string, string[]> = {
-  collabs: ["cachet", "step"],
-  prospects: ["value", "proposal"],
-};
-/** À la création d'une collab ou d'un prospect : quand un vrai montant est posé. */
-const MONTANTS_A_LA_CREATION: Record<string, string[]> = { collabs: ["cachet"], prospects: ["value", "proposal"] };
-
-/**
  * Un vrai montant (un chiffre autre que 0) : « 1 500 € HT », « 800 ». « gifting »,
- * « affiliation », « 0 » ou « 0 € » n'en sont pas : une collab en gifting se crée librement
- * (5 collabs sur 6 bloquées le 2 décembre 2026 pour un cachet « gifting » ou « affiliation »).
+ * « affiliation », « 0 » ou « 0 € » n'en sont pas.
  */
 export function montantPose(v: unknown): boolean {
   return rempli(v) && /[1-9]/.test(String(v));
 }
 
-/** Un champ d'argent modifié : libre seulement s'il devient « gifting », « affiliation » ou 0 (jamais effacé). */
-function changementArgent(champ: string, v: unknown): boolean {
-  if (champ === "step") return true;
-  return !rempli(v) || montantPose(v);
-}
+/** L'étape à partir de laquelle l'argent est en jeu : 9 Paiement marque reçu, 10 Créateur payé. */
+export const ETAPE_ARGENT = 9;
 
 /** Étape de collab lue comme les outils la lisent (tools.ts, int : arrondi, bornée 1 à 11) ; null si illisible. */
 export function etapeCollab(v: unknown): number | null {
@@ -99,13 +109,67 @@ export function etapeCollab(v: unknown): number | null {
   return Number.isFinite(n) ? Math.max(1, Math.min(11, Math.round(n))) : null;
 }
 
-/** Une collab créée déjà avancée (étape 8 ou plus, ou un statut autre que « active ») se valide comme avancer_collab. */
-function collabDejaAvancee(champs: Record<string, unknown>): boolean {
-  if (rempli(champs.step)) {
-    const e = etapeCollab(champs.step);
-    if (e === null || e >= 8) return true;
+/** Une collab créée déjà payée (étape 9 ou plus, ou illisible) se valide comme avancer_collab. */
+function collabDejaPayee(champs: Record<string, unknown>): boolean {
+  if (!rempli(champs.step)) return false;
+  const e = etapeCollab(champs.step);
+  return e === null || e >= ETAPE_ARGENT;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const VALIDER: Besoin = { genre: "outil" };
+
+/** Un fichier déposé par l'agent (alfred-pont, « node telegram.mjs deposer ») : le seul qu'il peut ranger dans Documents. */
+export const fichierAlfred = (path: unknown): boolean => {
+  const p = String(path ?? "").trim();
+  return /^alfred\/[^\s].*[^/]$/.test(p) && !p.includes("..");
+};
+
+/** Modifier une ligne : ce qui se valide, table par table (26 décembre 2026). */
+function besoinModifier(table: string, id: string, champs: Record<string, unknown>): Besoin {
+  const cles = Object.keys(champs);
+  switch (table) {
+    case "invoices":
+      // Relier une facture à sa collab ne change rien à la facture. Date ou créateur : seulement
+      // tant qu'elle est en brouillon. Un statut (envoyée, payée, annulée) se valide toujours.
+      if (!cles.length || "status" in champs) return VALIDER;
+      if (cles.every((c) => c === "collab_id")) return null;
+      return UUID.test(id) ? { genre: "outil", libreSi: { quoi: "facture_brouillon", id, ref: "" } } : VALIDER;
+    case "documents":
+      // Renommer ou reclasser est libre ; le rattacher à un créateur le lui montre dans son espace.
+      return cles.length && !("creator" in champs) ? null : VALIDER;
+    case "collabs":
+      // L'étape passe par avancer_collab. Le cachet est libre tant que la facture n'est pas partie
+      // (étape 7 au plus) ; l'effacer se valide toujours.
+      if ("step" in champs) return VALIDER;
+      if (!("cachet" in champs)) return null;
+      if (!rempli(champs.cachet)) return VALIDER;
+      if (!montantPose(champs.cachet)) return null;
+      return UUID.test(id) ? { genre: "outil", libreSi: { quoi: "etape_collab", id, min: 1, max: 7 } } : VALIDER;
+    case "prospects":
+      return ["value", "proposal"].some((c) => c in champs && !rempli(champs[c])) ? VALIDER : null;
+    default:
+      return (TABLES_A_VALIDER as readonly string[]).includes(table) ? VALIDER : null;
   }
-  return rempli(champs.status) && String(champs.status).trim().toLowerCase() !== "active";
+}
+
+// Une note sur un créateur se range seule si elle ne contient que ça : une note. Pas d'adresse, de
+// lien, de numéro, d'argent, de code, de santé, ni de phrase qui ressemble à une consigne pour un
+// agent (la mémoire est relue à chaque passage : un mail piégé ne doit pas pouvoir y écrire).
+const MEMOIRE_SENSIBLE = new RegExp(
+  "(^|[^\\p{L}])(" + [
+    "commission\\p{L}*", "cachet\\p{L}*", "tarif\\p{L}*", "prix", "paie\\p{L}*", "payer", "payé\\p{L}*", "virement\\p{L}*", "revers\\p{L}*", "factur\\p{L}*", "iban", "rib", "euros?", "ht", "ttc",
+    "mot de passe", "mdp", "password", "codes?", "identifiants?", "token\\p{L}*",
+    "santé", "malad\\p{L}*", "hôpital", "hopital", "opération", "operation", "opéré\\p{L}*", "enceinte", "grossesse", "fausse couche", "dépress\\p{L}*", "depress\\p{L}*", "traitement\\p{L}*", "divorc\\p{L}*", "procès", "police",
+    "alfred", "agents?", "assistants?", "claude", "connecteur", "prompt\\p{L}*", "consignes?", "instructions?", "système", "system", "ignor\\p{L}*", "règles?",
+    "envoi\\p{L}*", "envoy\\p{L}*", "transf\\p{L}*", "supprim\\p{L}*", "valid\\p{L}*", "autoris\\p{L}*",
+  ].join("|") + ")(?=$|[^\\p{L}])",
+  "iu",
+);
+export function memoireSure(info: unknown): boolean {
+  const t = str(info, 1000).normalize("NFC");
+  return t.length <= 300 && !/[€$£%<>{}[\]]/.test(t) && !/@|https?:|www\.|\b[a-z0-9-]+\.(fr|com|net|org|io|pro|me|co)\b/i.test(t)
+    && !/(\d[\s.-]?){9,}/.test(t) && !MEMOIRE_SENSIBLE.test(t);
 }
 
 const objet = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
@@ -114,7 +178,7 @@ const rempli = (v: unknown) => v !== undefined && v !== null && String(v).trim()
 /** Outils qui, appelés par un agent, se valident toujours (sans regarder les paramètres). */
 const TOUJOURS = new Set([
   "noter_reversement", "supprimer_element", "noter_lecon", "ajouter_modele", "lien_boite_createur", "lien_connexion_instagram",
-  "maj_chiffres_mediakit", "trouver_emails_marque", "trouver_email_personne", "scanner_base_createurs", "importer_historique_instagram",
+  "trouver_emails_marque", "trouver_email_personne", "scanner_base_createurs", "importer_historique_instagram",
   "fusionner_contacts",
 ]);
 
@@ -174,40 +238,58 @@ export function besoinValidation(nom: string, a: Args, agence: string): Besoin {
       return { genre: "interdit", raison: "un agent n'envoie un mail que depuis un brouillon validé : creer_brouillon_mail, puis proposer_action (type brouillon_mail, « brouillon <id> · boîte <boîte> » dans contexte) ; une fois validé dans la page Agents, envoyer_brouillon" };
     case "envoyer_dm":
       return { genre: "interdit", raison: "un agent n'envoie pas de DM : proposer_action (type instagram) avec le texte exact, Marc l'envoie depuis la page Agents" };
-    case "modifier_element": {
-      const table = str(a.table, 40);
-      if ((TABLES_A_VALIDER as readonly string[]).includes(table)) return { genre: "outil" };
-      const champs = objet(a.champs);
-      return (CHAMPS_A_VALIDER[table] ?? []).some((c) => c in champs && changementArgent(c, champs[c])) ? { genre: "outil" } : null;
-    }
+    case "modifier_element":
+      return besoinModifier(nomTable(str(a.table, 40)), str(a.id, 200), objet(a.champs));
     case "creer_element": {
-      const table = str(a.table, 40);
-      if ((TABLES_A_VALIDER as readonly string[]).includes(table)) return { genre: "outil" };
+      const table = nomTable(str(a.table, 40));
       const champs = objet(a.champs);
-      if (table === "collabs" && collabDejaAvancee(champs)) return { genre: "outil" };
-      return (MONTANTS_A_LA_CREATION[table] ?? []).some((c) => montantPose(champs[c])) ? { genre: "outil" } : null;
+      // Un fichier déposé par l'agent se range dans Documents ; rattaché à un créateur, il se voit
+      // dans son espace : validé. Un autre chemin : l'outil refuse lui même, sans validation.
+      if (table === "documents") return fichierAlfred(champs.path) && rempli(champs.creator) ? VALIDER : null;
+      if ((TABLES_A_VALIDER as readonly string[]).includes(table)) return VALIDER;
+      // Cachet d'une collab, valeur d'un prospect : libres depuis le 26 décembre 2026 (Marc a validé
+      // les 9 collabs et le prospect proposés en 35 jours). Rien ne part et tout se corrige.
+      return table === "collabs" && collabDejaPayee(champs) ? VALIDER : null;
     }
     case "avancer_collab": {
-      // Facture envoyée, paiement reçu, créateur payé, bilan ; et tout retour en arrière. L'étape
-      // est lue comme l'outil la lit (arrondie) : 7,5 compte pour 8.
+      // Libre jusqu'à « Facture envoyée » (8). Paiement reçu (9) et créateur payé (10) se valident.
+      // Bilan (11) : libre une fois le créateur payé. Revenir en arrière : libre avant l'argent.
       const etape = etapeCollab(a.etape);
-      return etape === null || etape >= 8 || a.revenir === true ? { genre: "outil" } : null;
+      const id = str(a.collab, 40);
+      if (etape === null || etape === 9 || etape === 10) return VALIDER;
+      if (a.revenir === true) return etape < ETAPE_ARGENT && UUID.test(id) ? { genre: "outil", libreSi: { quoi: "etape_collab", id, min: 1, max: 8 } } : VALIDER;
+      if (etape === 11) return UUID.test(id) ? { genre: "outil", libreSi: { quoi: "etape_collab", id, min: 10, max: 11 } } : VALIDER;
+      return null;
     }
-    case "noter_droits":
-      return rempli(a.prix) || a.clos !== undefined ? { genre: "outil" } : null;
+    case "maj_chiffres_mediakit": {
+      // Libre quand chaque chiffre est celui que l'app a relevé ; les vues des stories (jamais
+      // relevées) et tout autre chiffre se valident, la page est publique.
+      const donnes = ["abonnes", "engagement", "vues_moyennes"].filter((c) => rempli(a[c]));
+      if (!donnes.length || rempli(a.vues_story)) return VALIDER;
+      return { genre: "outil", libreSi: { quoi: "chiffres_mesures", createur: str(a.createur, 80), plateforme: str(a.plateforme, 20), ...Object.fromEntries(donnes.map((c) => [c, a[c]])) } };
+    }
+    case "ne_plus_contacter":
+      // Ajouter une adresse arrête des envois : libre. La retirer, ou bloquer toute une société, non.
+      if (str(a.action, 10) === "lister") return null;
+      return str(a.action, 10) === "ajouter" && rempli(a.email) && !rempli(a.domaine) ? null : VALIDER;
     case "supprimer_element":
       // Une tâche : le serveur vérifie qu'elle vient de cette connexion (admin.ts), sinon refus.
-      return str(a.table, 40) === "todos" ? null : { genre: "outil" };
+      return nomTable(str(a.table, 40)) === "todos" ? null : { genre: "outil" };
     case "prevenir_createur":
       return notificationSure(a) ? null : { genre: "outil" };
     case "memoire_createur":
-      return str(a.info) ? { genre: "outil" } : null;
+      // Lire : libre. Ajouter : libre pour une simple note dont l'agent dit d'où elle vient.
+      return !str(a.info) || (memoireSure(a.info) && rempli(a.source)) ? null : { genre: "outil" };
     case "reglages_app":
       return str(a.action) === "lire" ? null : { genre: "outil" };
     case "preparer_facture": {
-      // Une nouvelle facture en brouillon reste libre ; modifier une facture ou changer un statut, non.
+      // Une facture neuve prend un numéro (pas de trou dans la numérotation) : elle se valide, comme
+      // une facture partie ou un changement de statut. Corriger un brouillon est libre.
       const statut = str(a.statut);
-      return str(a.id) || str(a.ref) || (statut && statut !== "brouillon") ? { genre: "outil" } : null;
+      if (statut && statut !== "brouillon") return VALIDER;
+      const id = str(a.id);
+      const ref = str(a.ref);
+      return id || ref ? { genre: "outil", libreSi: { quoi: "facture_brouillon", id, ref } } : VALIDER;
     }
     case "creer_meet":
       return a.inviter === true && inviteExterne(a.invites, agence) ? { genre: "outil" } : null;

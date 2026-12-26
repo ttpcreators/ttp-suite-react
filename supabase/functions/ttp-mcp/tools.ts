@@ -46,14 +46,14 @@ import { texteFavori } from "../_shared/contactFavoris.ts";
 import { AUTONOMIE_TOOLS } from "./autonomie.ts";
 import { ENVOI_TOOLS, bloquant } from "./envois.ts";
 import { DOUBLONS_TOOLS } from "./doublons.ts";
-import { verrouAgent } from "./verrou.ts";
+import { appelLibre, solderCartes, verrouAgent } from "./verrou.ts";
 import { toutLire } from "../_shared/toutLire.ts";
 
 /** Une table entière, page par page (Supabase plafonne à 1 000 lignes : _shared/toutLire.ts). Requête triée. */
 // deno-lint-ignore no-explicit-any
 const parPages = (fabrique: (de: number, a: number) => any) => toutLire<Json>(fabrique);
 import { CONTEXTE_HEURES, OUTILS_DOSSIER, cibleContexte, dossierCouvre, motsCible, refusContexte } from "../_shared/contexteAgent.ts";
-import { OUTIL_BROUILLON, brouillonCite, brouillonDe, canonique, empreinteBrouillon, lireOutil, memeAppel, problemeOutilPropose, propositionBrouillon, texteOutil, type OutilPropose } from "../_shared/verrouAgent.ts";
+import { OUTIL_BROUILLON, brouillonCite, brouillonDe, LIBRES_SELON_APPEL, VALIDATION_JOURS, canonique, empreinteBrouillon, lireOutil, memeAppel, problemeOutilPropose, propositionBrouillon, texteOutil, type OutilPropose } from "../_shared/verrouAgent.ts";
 import { lireBrouillonComplet } from "./brouillonVerrou.ts";
 import { perimerCartesDuBrouillon, relireCartes, type CarteMail } from "./cartesMail.ts";
 import { adressesEntete, cciApresMaj, cciCarte, cciDetaille, cciManquants, createurDeAdresse, indicesDuJournal, motifPerime, raisonSansCci, type CciMaj } from "../_shared/cciLecture.ts";
@@ -103,11 +103,11 @@ import { lignePaiement } from "../_shared/paiementMarque.ts";
 import { dejaSuivie, texteDejaSuivie } from "../_shared/suiviMarque.ts";
 import { bilanSemaine, texteBilan, type AppelOk, type FacturePayee } from "../_shared/bilanAlfred.ts";
 import { FORMATS, dealsDepuis, prixConseille, textePrix } from "../_shared/prixConseil.ts";
-import { permisParFamille, textePermis, type Proposition } from "../_shared/permis.ts";
+import { permisParFamille, textePermis, trierEcarts, type Proposition } from "../_shared/permis.ts";
 import { ANGLES, tauxParAngle, texteTaux, type Brouillon, type Echange } from "../_shared/tauxReponse.ts";
 import { casClient, marquesAutour, previsionMois, textePrevision, type PostCite } from "../_shared/croissance.ts";
 import { ENTETE_KIT, verifierKitsDuMail } from "./kitGarde.ts";
-import { tacheEnDouble, type TacheOuverte } from "../_shared/todoDoublon.ts";
+import { tacheEnDouble, texteDejaLa, type TacheOuverte } from "../_shared/todoDoublon.ts";
 import { taskEventTitles } from "../_shared/taskEvent.ts";
 import { CONTRACT_DRAFTS_KEY, DRAFT_OPTS, choisirCreateur, estRepresentation, lireBrouillons, normaliserBrouillon, resumeBrouillon } from "../_shared/contractDraft.ts";
 import { ligneContrat, texteContrat, trouverContrats } from "../_shared/contractLecture.ts";
@@ -125,9 +125,9 @@ import { marquesDormantes } from "../_shared/marquesDormantes.ts";
 import { adressesDe as adressesDossier, domaineDe, texteDossier, vientDeNous } from "../_shared/dossier.ts";
 import { URL_RECHERCHE, requeteEntreprise, texteEntreprise } from "../_shared/ficheEntreprise.ts";
 import { CLE_QUI_EST_CE, cleMarque, partRegistre } from "../_shared/quiEstCe.ts";
-import { noterMessage, posterProposition } from "../_shared/validationBot.ts";
+import { noterMessage, posterProposition, remontrerCarte } from "../_shared/validationBot.ts";
 import { repere, sansRisque } from "../_shared/carteMail.ts";
-import { normaliserArgs } from "../_shared/argsAlias.ts";
+import { nomTable, normaliserArgs } from "../_shared/argsAlias.ts";
 import { lireMarqueChaude, texteMarquesChaudes, type MarqueChaude } from "../_shared/marquesChaudes.ts";
 import { alerteTache, phraseInterne } from "../_shared/tacheDiscrete.ts";
 import { nomsDuRoster } from "../_shared/tacheDiscreteDb.ts";
@@ -181,6 +181,8 @@ const int = (v: unknown, def: number, min: number, max: number) => {
 };
 const esc = (s: string) => s.replace(/[%_\\]/g, (c) => `\\${c}`);
 const like = (s: string) => `%${esc(s)}%`;
+/** Sans accents ni majuscules, pour comparer deux textes. */
+const nk = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 /** Motif ilike EXACT (insensible à la casse) : un « _ » dans un nom ne sert pas de joker. */
 const exact = esc;
 
@@ -220,6 +222,16 @@ const COLLAB_STEPS = [
 const collabState = (r: Json) => (r.status === "active" && Number(r.step) >= COLLAB_STEPS.length ? "terminee" : String(r.status));
 const COLLAB_LABEL: Record<string, string> = { active: "en cours", terminee: "bouclée", archivee: "archivée", gagnee: "gagnée", perdue: "perdue" };
 const SCOUT_STATUS: Record<string, string> = { observation: "En observation", contacter: "À contacter", discussion: "En discussion", signe: "Signé", ecarte: "Pas intéressé" };
+/** « À contacter », « signée », « refus » : le statut du Scouting, ou null. */
+const statutScout = (s: string): string | null => {
+  const t = nk(s);
+  if (SCOUT_STATUS[t]) return t;
+  if (/refus|ecart|pas interess/.test(t)) return "ecarte";
+  if (/contacter/.test(t)) return "contacter";
+  if (/discussion/.test(t)) return "discussion";
+  if (/^signe/.test(t)) return "signe";
+  return /observ/.test(t) ? "observation" : null;
+};
 const INVOICE_STATUS: Record<string, string> = { brouillon: "Brouillon", attente: "En attente", retard: "En retard", payee: "Payée", annulee: "Annulée" };
 /** Montant tel qu'enregistré (« 600,00 € ») : « € » ajouté seulement s'il manque. */
 const money = (v: unknown) => {
@@ -1034,6 +1046,12 @@ const aValider: Tool = {
 };
 
 /** L'id complet d'une proposition encore ouverte, à partir de l'id ou de ses 8 premiers caractères au moins. */
+/** Les arguments sous les noms (et la table) que l'outil attend : la même lecture pour le verrou, la carte et l'outil. */
+function argumentsLus(props: string[], args: Json, outil: string): Json {
+  const lus = normaliserArgs(props, args, outil).args as Json;
+  return props.includes("table") && typeof lus.table === "string" ? { ...lus, table: nomTable(lus.table) } : lus;
+}
+
 /** Le refus « contexte d'abord », ou null (dossier ouvert à temps, ou rien à vérifier). */
 async function controleContexte(sb: SupabaseClient, grantId: string, nom: string, a: Json): Promise<string | null> {
   const cible = cibleContexte(nom, a);
@@ -1077,6 +1095,60 @@ async function propositionDejaTraitee(sb: SupabaseClient, brut: string): Promise
 }
 
 const RAISONS_ECART = ["remplacee", "corrigee_par_marc", "refusee_par_marc", "deja_fait", "perimee", "doublon", "erreur"];
+/** Une carte ne se remontre pas deux fois dans la même journée. */
+const REMONTRER_HEURES = 20;
+
+const remontrerCartes: Tool = {
+  name: "remontrer_cartes",
+  title: "Remontrer les cartes qui attendent",
+  description: `Reposte dans le groupe TTP Validation, avec leurs boutons, les cartes de cette connexion que Marc n'a pas encore tranchées et qui ont glissé loin dans la discussion (mails et actions déposés depuis plus de 4 h, les plus anciens d'abord, 5 par défaut, 8 au plus). La carte reste la même : ne jamais l'écarter pour la redéposer. Une carte n'est remontrée qu'une fois par ${REMONTRER_HEURES} h. Celles de plus de ${VALIDATION_JOURS} jours ne se confirment plus : elles sont listées à part, à refaire ou à écarter. Rien n'est validé ni envoyé.`,
+  inputSchema: {
+    type: "object",
+    properties: {
+      propositions: { type: "array", items: { type: "string" }, description: "Seulement celles là (ids de a_valider) ; sinon, les plus anciennes" },
+      limite: { type: "number", description: "Nombre de cartes (défaut 5, 8 au plus)" },
+    },
+    additionalProperties: false,
+  },
+  write: true,
+  founder: true,
+  run: async (sb, ctx, a) => {
+    if (!ctx.agent || ctx.userId !== (Deno.env.get("VALIDATION_COMPTE_ID") ?? "")) return fail("Réservé à l'agent dont les cartes partent dans le groupe TTP Validation.");
+    const db = sb.schema("agent");
+    const [{ data, error }, { data: vues }] = await Promise.all([
+      db.from("actions").select("*").eq("grant_id", ctx.grantId).eq("statut", "a_valider").not("outil", "is", null).order("cree_le").limit(200),
+      db.from("journal").select("detail").eq("action", "carte_remontree").gte("cree_le", new Date(Date.now() - REMONTRER_HEURES * 3600000).toISOString()).limit(200),
+    ]);
+    if (error) return fail(`Cartes illisibles : ${error.message}`);
+    const lignes = (data as Json[] | null) ?? [];
+    const choix = (Array.isArray(a.propositions) ? a.propositions : []).map((x) => str(x, 40).toLowerCase()).filter((x) => /^[0-9a-f-]{8,36}$/.test(x));
+    const dejaVues = new Set(((vues as Json[] | null) ?? []).map((v) => String(v.detail ?? "").slice(0, 36)));
+    const age = (r: Json) => (Date.now() - Date.parse(String(r.cree_le))) / 3600000;
+    const vieilles = lignes.filter((r) => age(r) >= VALIDATION_JOURS * 24);
+    const candidates = lignes.filter((r) => !vieilles.includes(r) && !dejaVues.has(String(r.id)) && (choix.length ? choix.some((c) => String(r.id).startsWith(c)) : age(r) >= 4)).slice(0, int(a.limite, 5, 1, 8));
+    // Un mail dont le brouillon a changé ne se remontre pas : sa carte est marquée périmée (cartesMail.ts).
+    const etats = await relireCartes(sb, candidates.filter((r) => r.type === "brouillon_mail").map((r): CarteMail => ({ id: String(r.id), type: String(r.type), statut: String(r.statut), contexte: r.contexte ? String(r.contexte) : null, outil: r.outil })));
+    // « Tout envoyer » sous une carte sans risque, comme à la première annonce (proposer_action).
+    const sansRisques = lignes.filter((r) => r.type === "brouillon_mail" && !vieilles.includes(r) && !["change", "absent"].includes(String(etats.get(String(r.id)) ?? "")) && sansRisque(r.contenu)).length;
+    const faites: Json[] = [];
+    const perimees: Json[] = [];
+    for (const r of candidates) {
+      if (["change", "absent"].includes(String(etats.get(String(r.id)) ?? ""))) { perimees.push(r); continue; }
+      const parti = await remontrerCarte(sb, { id: String(r.id), type: String(r.type), cible: r.cible as string | null, contexte: r.contexte as string | null, contenu: r.contenu as string | null, lien_spark: r.lien_spark as string | null, telegram_message_id: Number(r.telegram_message_id) || null }, r.type === "brouillon_mail" ? sansRisques : 0);
+      if (!parti) break; // Telegram ne répond pas : inutile d'insister, on redonnera l'heure suivante
+      faites.push(r);
+      await db.from("journal").insert({ action: "carte_remontree", detail: `${r.id} · ${r.type} · ${r.cible ?? ""}` }).then(() => {}, () => {});
+    }
+    const ligne = (r: Json) => `- ${r.type === "brouillon_mail" ? "Mail" : "Action"} · ${r.cible ?? ""} · déposée le ${frDay(String(r.cree_le))} [proposition ${r.id}]`;
+    return ok([
+      faites.length ? `${faites.length} carte(s) remontrée(s) dans le groupe TTP Validation. Une ligne suffit à Marc (« ${faites.length} carte(s) t'attendent juste au dessus »).` : candidates.length > perimees.length ? "Telegram n'a pas répondu : aucune carte remontrée, réessaie au prochain passage." : "Aucune carte à remontrer.",
+      ...faites.map(ligne),
+      ...(perimees.length ? ["", "Brouillon changé ou disparu, carte retirée (relis lire_brouillon, puis proposer_action si le mail doit partir) :", ...perimees.map(ligne)] : []),
+      ...(vieilles.length ? ["", `Plus de ${VALIDATION_JOURS} jours, elles ne se confirment plus : refais la carte si c'est encore vrai (proposer_action), sinon ecarter_proposition avec la raison « perimee » :`, ...vieilles.slice(0, 15).map(ligne)] : []),
+    ].join("\n"));
+  },
+};
+
 const ecarterProposition: Tool = {
   name: "ecarter_proposition",
   title: "Écarter une proposition d'agent",
@@ -1821,10 +1893,17 @@ const permisAlfred: Tool = {
     const { data: grants } = ctx.agent ? { data: [{ id: ctx.grantId }] } : await sb.from("mcp_grants").select("id").eq("agent", true).is("revoked_at", null);
     const ids = ((grants as Json[] | null) ?? []).map((g) => String(g.id));
     if (!ids.length) return ok("Aucune connexion « agent autonome » active.");
-    const { data, error } = await parPages((de, a) => sb.schema("agent").from("actions").select("type, contexte, cible, statut").in("grant_id", ids)
-      .gte("cree_le", new Date(Date.now() - jours * 86400000).toISOString()).order("id").range(de, a));
-    if (error) return fail(`Propositions illisibles : ${error.message}`);
-    return ok(textePermis(permisParFamille((data as Proposition[] | null) ?? []), jours));
+    const depuis = new Date(Date.now() - jours * 86400000).toISOString();
+    const [{ data, error }, retraits, refus] = await Promise.all([
+      parPages((de, a) => sb.schema("agent").from("actions").select("id, type, contexte, cible, statut, traite_le").in("grant_id", ids).gte("cree_le", depuis).order("id").range(de, a)),
+      parPages((de, a) => sb.from("mcp_log").select("id, summary").in("grant_id", ids).eq("tool", "ecarter_proposition").eq("ok", true).gte("at", depuis).order("id").range(de, a)),
+      parPages((de, a) => sb.schema("agent").from("journal").select("id, cree_le, detail").eq("action", "marc_ecarte").gte("cree_le", depuis).order("id").range(de, a)),
+    ]);
+    // Une seule de ces lectures ratée fausserait le compte : on le dit au lieu de donner un permis.
+    const ko = error ?? retraits.error ?? refus.error;
+    if (ko) return fail(`Propositions illisibles : ${ko.message}`);
+    const triees = trierEcarts((data as Proposition[] | null) ?? [], ((retraits.data as Json[] | null) ?? []).map((r) => (r.summary ? String(r.summary) : null)), (refus.data as { cree_le: string; detail: string | null }[] | null) ?? []);
+    return ok(textePermis(permisParFamille(triees), jours));
   },
 };
 
@@ -2728,7 +2807,7 @@ const cocherTache: Tool = {
 const creerTache: Tool = {
   name: "creer_tache",
   title: "Créer une tâche",
-  description: "Ajoute une tâche à la to-do de l'agence.",
+  description: "Ajoute une tâche à la to-do de l'agence. « Déjà dans la to-do » n'est pas un échec : la tâche existe, son id est donné.",
   write: true,
   inputSchema: {
     type: "object",
@@ -2765,9 +2844,9 @@ const creerTache: Tool = {
       const lire = (cols: string) => sb.from("todos").select(cols).eq("done", false).limit(500);
       let lu = await lire("id, text, creator, creators, due");
       if (lu.error && /creators/i.test(lu.error.message)) lu = await lire("id, text, creator, due");
-      const double = tacheEnDouble(titre, names, ((lu.data as unknown as TacheOuverte[] | null) ?? []));
-      if (double)
-        return fail(`Une tâche ouverte dit déjà la même chose : « ${double.text} » (id ${double.id}${double.due && double.due !== "—" ? `, échéance ${double.due}` : ""}). Mets-la à jour (modifier_element, table todos : échéance, détails, statut) ou coche-la (cocher_tache) au lieu d'en créer une autre ; forcer = true seulement si c'est vraiment une autre tâche.`);
+      const double = tacheEnDouble(titre, names, ((lu.data as unknown as TacheOuverte[] | null) ?? []), await nomsDuRoster(sb).catch(() => []));
+      // Pas une erreur : la tâche est là, il n'y a rien à refaire (26 décembre 2026).
+      if (double) return ok(texteDejaLa(double, due));
     }
     // Qui s'en charge : demandé, sinon le prénom du titre (« Gianni : … »), sinon cette connexion.
     const equipe = await personnesMcp(sb);
@@ -2893,7 +2972,7 @@ async function verifierPlanning(sb: SupabaseClient, c: Candidat): Promise<{ doub
   const dire = (e: PlanEvent | null) => {
     if (!e) return "";
     const h = timeOf(e.time);
-    return `« ${e.title ?? ""} » le ${frDay(e.date)}${h ? ` à ${h}` : " (toute la journée)"}${e.who ? ` (${titleCase(String(e.who))})` : ""}`;
+    return `« ${e.title ?? ""} » le ${frDay(e.date)}${h ? ` à ${h}` : " (toute la journée)"}${e.who ? ` (${titleCase(String(e.who))})` : ""} [id ${e.id}]`;
   };
   return { doublon: dire(r.doublon), chevauche: dire(r.chevauche) };
 }
@@ -2932,7 +3011,7 @@ const creerEvenement: Tool = {
       who = found.name;
     }
     const check = await verifierPlanning(sb, { date, time, title: str(a.titre, 200), who });
-    if (check.doublon && a.forcer !== true) return fail(`Déjà au planning : ${check.doublon}. Rien n'est ajouté. Si c'est bien un autre rendez-vous, rappelle avec forcer: true.`);
+    if (check.doublon && a.forcer !== true) return ok(`Déjà au planning, rien à ajouter : ${check.doublon}. Une heure ou un détail à changer : modifier_element (table events). Si c'est bien un autre rendez-vous, rappelle avec forcer: true.`);
     // Relié à une collab ou à une idée (demande de Marc, 18/12/2026) : vérifiées avant d'écrire.
     const liens: Json = {};
     if (str(a.collab)) {
@@ -3716,7 +3795,10 @@ const brouillonMail: Tool = {
       // Un destinataire agence parle au nom des marques de ses clients : pas de contrôle de marque.
       const marqueDest = fd.some((c) => estAgence(c)) ? "" : String(fd.find((c) => String(c.brand ?? "").trim())?.brand ?? "");
       const marques = [...new Set([...((cs as Json[] | null) ?? []), ...((ps as Json[] | null) ?? [])].map((x) => String(x.brand ?? "").trim()).filter(Boolean))];
-      const erreur = refusTon(`${objet}\n${texte}`, await marquesAuxLettresTriplees(sb, `${objet}\n${texte}`, dests)) ?? refusIA(`${objet}\n${texte}`) ?? refusPrenom(texte, destinataires) ?? refusMarque(objet, texte, marqueDest, marques) ?? refusDate(objet, texte, new Date(`${new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" })}T00:00:00Z`));
+      // Une réponse garde l'objet du fil, écrit par la marque : ni son ton ni ses tirets ne sont
+      // les nôtres (22 refus en 10 jours pour un tiret long dans l'objet reçu, 26 décembre 2026).
+      const aNous = /^[A-Za-z0-9]+$/.test(str(a.fil, 40)) ? texte : `${objet}\n${texte}`;
+      const erreur = refusTon(aNous, await marquesAuxLettresTriplees(sb, aNous, dests)) ?? refusIA(aNous) ?? refusPrenom(texte, destinataires) ?? refusMarque(objet, texte, marqueDest, marques) ?? refusDate(objet, texte, new Date(`${new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" })}T00:00:00Z`));
       if (erreur) return fail(erreur);
       // Quatre garde-fous de plus pour un agent (demande de Marc, 1er décembre 2026,
       // _shared/gardesMail.ts) : pièce jointe annoncée, montant inconnu, date contraire au
@@ -4197,20 +4279,28 @@ const statutScouting: Tool = {
     properties: {
       type: { type: "string", enum: ["createurs", "sportifs"] },
       profil: { type: "string", description: "Id (donné par scouting) ou nom" },
-      statut: { type: "string", enum: ["observation", "contacter", "discussion", "signe", "ecarte"] },
+      statut: { type: "string", enum: Object.keys(SCOUT_STATUS) },
     },
     required: ["profil", "statut"],
     additionalProperties: false,
   },
   run: async (sb, _c, a) => {
-    const athletes = str(a.type) === "sportifs";
+    let athletes = str(a.type) === "sportifs";
     const key = str(a.profil, 120);
-    const table = athletes ? "athlete_pool" : "creator_pool";
-    const { data } = /^[0-9a-f-]{36}$/i.test(key) ? await sb.from(table).select("id, name").eq("id", key).limit(1) : await sb.from(table).select("id, name").ilike("name", like(key)).limit(2);
-    const list = (data as Json[] | null) ?? [];
-    if (list.length !== 1) return fail(list.length ? "Plusieurs profils correspondent : précise l'id." : "Profil introuvable.");
-    const status = str(a.statut);
-    if (!SCOUT_STATUS[status]) return fail("Statut inconnu.");
+    if (!key) return fail("Donne `profil` : l'id donné par scouting (« [scouting …] »), ou le nom exact.");
+    const status = statutScout(str(a.statut));
+    if (!status) return fail(`Statut inconnu (« ${str(a.statut, 40)} »). Choisis : ${Object.keys(SCOUT_STATUS).join(", ")}.`);
+    const chercher = async (table: string) => {
+      const { data } = /^[0-9a-f-]{36}$/i.test(key) ? await sb.from(table).select("id, name").eq("id", key).limit(1) : await sb.from(table).select("id, name").ilike("name", like(key)).limit(2);
+      return (data as Json[] | null) ?? [];
+    };
+    let list = await chercher(athletes ? "athlete_pool" : "creator_pool");
+    // Sans `type`, un sportif se retrouve aussi (l'id suffit à le désigner).
+    if (!list.length && !str(a.type)) {
+      list = await chercher("athlete_pool");
+      athletes = list.length > 0;
+    }
+    if (list.length !== 1) return fail(list.length ? "Plusieurs profils correspondent : précise l'id." : "Profil introuvable dans le Scouting (créateurs et sportifs) : cherche le avec scouting, ou ajoute le (ajouter_au_scouting).");
     const k = athletes ? "athleteTracking" : "poolTracking";
     const cur = ((await appState(sb))[k] ?? {}) as Record<string, Json>;
     const id = String(list[0].id);
@@ -4639,7 +4729,7 @@ async function insererAgent(sb: SupabaseClient, table: string, row: Json, enPlus
 const proposerAction: Tool = {
   name: "proposer_action",
   title: "Proposer une action à valider",
-  description: "Dépose une proposition dans la file « À valider » de l'app (section Agents) : message WhatsApp, DM Instagram, message LinkedIn, alerte, ou mail (préférer creer_brouillon_mail pour un mail). Marc la valide ou l'écarte (Gianni valide un mail de prospection, contexte « Prospection · ») ; un message WhatsApp, Instagram ou LinkedIn validé se copie et s'envoie à la main. Type « avancer_collab » : proposer de passer une collab à une étape (donner « collab », l'id de l'outil collabs, et « etape », 1 à 11, plus loin que l'étape actuelle ; « contenu » = la preuve, par exemple la phrase du mail de la marque) ; quand elle est validée dans l'app, l'app fait avancer la collab elle même, rien d'autre ne part. Une même collab à la même étape n'est proposée qu'une fois. `outil` (connexion d'un agent dont le serveur exige une validation : le message de refus donne l'appel exact) : { nom, arguments } d'un outil à valider ; la proposition montre cet appel exact, et après sa validation dans la page Agents l'agent rappelle l'outil avec exactement les mêmes arguments, une seule fois.",
+  description: "Dépose une proposition dans la file « À valider » de l'app (section Agents) : message WhatsApp, DM Instagram, message LinkedIn, alerte, ou mail (préférer creer_brouillon_mail pour un mail). Marc la valide ou l'écarte (Gianni valide un mail de prospection, contexte « Prospection · ») ; un message WhatsApp, Instagram ou LinkedIn validé se copie et s'envoie à la main. Type « avancer_collab » : proposer de passer une collab à une étape (donner « collab », l'id de l'outil collabs, et « etape », 1 à 11, plus loin que l'étape actuelle ; « contenu » = la preuve, par exemple la phrase du mail de la marque) ; quand elle est validée dans l'app, l'app fait avancer la collab elle même, rien d'autre ne part. Une même collab à la même étape n'est proposée qu'une fois. Une connexion d'agent lance elle même avancer_collab jusqu'à l'étape 8 ; elle ne propose que le paiement reçu (9) et le créateur payé (10). `outil` (connexion d'un agent dont le serveur exige une validation : le message de refus donne l'appel exact) : { nom, arguments } d'un outil à valider ; la proposition montre cet appel exact, et après sa validation dans la page Agents l'agent rappelle l'outil avec exactement les mêmes arguments, une seule fois.",
   write: true,
   founder: true,
   inputSchema: {
@@ -4672,6 +4762,7 @@ const proposerAction: Tool = {
     let lien = /^https?:\/\//i.test(str(a.lien, 500)) ? str(a.lien, 500) : null;
     let cible = str(a.cible, 200) || null;
     let contexte = str(a.contexte, 1000) || null;
+    let appelEtape: OutilPropose | null = null;
     if (type === "avancer_collab") {
       const id = str(a.collab, 40);
       if (!/^[0-9a-f-]{36}$/i.test(id)) return fail("avancer_collab : donne l'id de la collab (outil collabs).");
@@ -4680,6 +4771,9 @@ const proposerAction: Tool = {
       const { data: col } = await sb.from("collabs").select("brand, creator, step").eq("id", id).maybeSingle<{ brand: string; creator: string | null; step: number }>();
       if (!col) return fail("Collab introuvable.");
       if (Number(col.step) >= etape) return fail(`${col.brand} × ${titleCase(col.creator)} est déjà à l'étape ${col.step} « ${COLLAB_STEPS[Number(col.step) - 1] ?? ""} » : rien à proposer.`);
+      // Un agent dépose l'appel exact : libre jusqu'à « Facture envoyée », il le fait lui même ; au
+      // delà, la carte arrive dans le groupe Telegram avec ses boutons (avant : page Agents seulement).
+      if (ctx.agent && a.outil === undefined) appelEtape = { nom: "avancer_collab", arguments: { collab: id, etape, createur: titleCase(col.creator ?? "") } };
       lien = lienAvance(id, etape);
       const { data: deja } = await sb.schema("agent").from("actions").select("id").in("statut", ["a_valider", "reporte"]).eq("lien_spark", lien).limit(1);
       const dejaId = ((deja as Json[] | null) ?? [])[0]?.id;
@@ -4740,12 +4834,17 @@ const proposerAction: Tool = {
       const refus = refusMessage(contenu, (t) => tonFamilier(t, nomsConnus));
       if (refus) return fail(refus);
     }
-    if (a.outil !== undefined) {
-      const p = lireOutil(a.outil);
+    if (a.outil !== undefined || appelEtape) {
+      const p = appelEtape ?? lireOutil(a.outil);
       const vise = p ? TOOLS.find((t) => t.name === p.nom) : undefined;
       const props = vise ? Object.keys((vise.inputSchema.properties as Json | undefined) ?? {}) : null;
+      // Rangé sous les noms attendus, comme l'appel qui suivra (callTool) : les deux restent égaux.
+      if (p && props) p.arguments = argumentsLus(props, p.arguments, p.nom);
       const pb = problemeOutilPropose(p, props);
       if (pb || !p || !vise) return fail(`Proposition non déposée : ${pb ?? "outil introuvable"}.`);
+      if (ctx.agent && (LIBRES_SELON_APPEL as readonly string[]).includes(p.nom) && await appelLibre(sb, p.nom, p.arguments)) {
+        return ok(`Pas de carte : cet appel ne demande plus la validation de Marc. Lance ${p.nom} toi même, avec ces arguments, puis dis le lui en une ligne : ${couper(canonique(p.arguments), 1500)}`);
+      }
       const { data: ouvertes } = await sb.schema("agent").from("actions").select("id, outil").in("statut", ["a_valider", "valide", "reporte"]).not("outil", "is", null).limit(200);
       const deja = ((ouvertes as Json[] | null) ?? []).find((r) => {
         const q = lireOutil(r.outil);
@@ -4855,7 +4954,7 @@ const noterLecon: Tool = {
 const memoireCreateur: Tool = {
   name: "memoire_createur",
   title: "Mémoire d'un créateur",
-  description: "Ce que l'agence sait d'un créateur au-delà des chiffres : anniversaire, projets, voyages, objectifs, préférences de tournage, disponibilités, refus (une marque, un secteur, un format, une condition qu'il refuse : catégorie « refus ») et envies (ce qu'il aimerait faire : catégorie « envie »). Avec « info », ajoute une nouvelle note (jamais de santé ni de vie privée).",
+  description: "Ce que l'agence sait d'un créateur au-delà des chiffres : anniversaire, projets, voyages, objectifs, préférences de tournage, disponibilités, refus (une marque, un secteur, un format, une condition qu'il refuse : catégorie « refus ») et envies (ce qu'il aimerait faire : catégorie « envie »). Avec « info », ajoute une nouvelle note (jamais de santé ni de vie privée) ; `source` dit d'où elle vient, obligatoire pour qu'un agent la range seul (une note avec de l'argent, un contact, un lien ou un numéro se valide).",
   founder: true,
   write: true, // ajoute une note quand « info » est fourni : Claude demande l'accord
   inputSchema: {
@@ -4865,6 +4964,7 @@ const memoireCreateur: Tool = {
       info: { type: "string", description: "Pour AJOUTER une note (facultatif)" },
       categorie: { type: "string", enum: [...MEM_CATS] },
       date: { type: "string", description: "AAAA-MM-JJ si la note a une date" },
+      source: { type: "string", description: "D'où vient la note : « WhatsApp du 12/12 », « call du 3/12 », « mail du 5/12 » (demandé à un agent pour qu'elle se range sans validation)" },
     },
     required: ["createur"],
     additionalProperties: false,
@@ -4877,11 +4977,15 @@ const memoireCreateur: Tool = {
       const cat = categorieMemoire(str(a.categorie));
       const date = /^\d{4}-\d{2}-\d{2}$/.test(str(a.date)) ? str(a.date) : null;
       const info = str(a.info, 1000);
-      let { error } = await insererAgent(sb, "memoire_createurs", { creatrice: who, categorie: cat, info, date, source: "Claude" }, { grant_id: ctx.grantId });
+      const source = couper([ctx.agent ? "Alfred" : "Claude", str(a.source, 80)].filter(Boolean).join(" · "), 100);
+      // La même note deux fois ne sert à rien (la mémoire est relue à chaque passage).
+      const { data: notes } = await db.from("memoire_createurs").select("info").ilike("creatrice", esc(who)).limit(300);
+      if (((notes as Json[] | null) ?? []).some((n) => nk(String(n.info ?? "")) === nk(info))) return ok(`Déjà noté pour ${titleCase(who)} : rien à ajouter.`);
+      let { error } = await insererAgent(sb, "memoire_createurs", { creatrice: who, categorie: cat, info, date, source }, { grant_id: ctx.grantId });
       // Repli tant que le SQL 2026-12-09-memoire-refus-envie n'est pas lancé : la base refuse
       // « refus » ou « envie », on garde la note dans l'ancienne catégorie avec le préfixe.
       const repli = categorieRefusee(error) ? repliAncien(cat, info) : null;
-      if (repli) ({ error } = await insererAgent(sb, "memoire_createurs", { creatrice: who, categorie: repli.categorie, info: repli.info, date, source: "Claude" }, { grant_id: ctx.grantId }));
+      if (repli) ({ error } = await insererAgent(sb, "memoire_createurs", { creatrice: who, categorie: repli.categorie, info: repli.info, date, source }, { grant_id: ctx.grantId }));
       return error ? fail(`Note non ajoutée : ${error.message}`) : ok(`Noté pour ${titleCase(who)} (${repli ? `${cat}, rangé en ${repli.categorie} avec le préfixe en attendant la mise à jour de la base` : cat}).`);
     }
     const { data } = await db.from("memoire_createurs").select("categorie, info, date, cree_le").ilike("creatrice", like(who)).order("cree_le", { ascending: false }).limit(40);
@@ -5536,7 +5640,7 @@ const brouillonPostInstagram: Tool = {
 const majChiffresMediakit: Tool = {
   name: "maj_chiffres_mediakit",
   title: "Mettre à jour les chiffres d'un media kit",
-  description: "Met à jour les CHIFFRES d'une plateforme du media kit d'un créateur (abonnés, engagement, vues moyennes, vues des stories), visibles aussitôt sur sa page ttpcreators.pro/mediakit. Ne touche à rien d'autre (bio, marques, tarifs, photos, autres réseaux). À n'appeler qu'après le « oui » de Marc sur les nouveaux chiffres, ou par Alfred à la revue du 1er du mois selon ses règles (chiffres récents, écart raisonnable, bouton Annuler), et seulement avec des chiffres relevés dans l'app (fiche_createur, section « Media kit », qui donne l'appel exact quand le kit est à corriger), jamais estimés. Un kit à corriger bloque les mails de prospection du créateur jusqu'à cette mise à jour. Engagement : celui de l'app, même base que le kit.",
+  description: "Met à jour les CHIFFRES d'une plateforme du media kit d'un créateur (abonnés, engagement, vues moyennes, vues des stories), visibles aussitôt sur sa page ttpcreators.pro/mediakit. Ne touche à rien d'autre (bio, marques, tarifs, photos, autres réseaux). À n'appeler qu'après le « oui » de Marc sur les nouveaux chiffres, ou par Alfred, seul, avec exactement les chiffres que l'app a relevés (le serveur vérifie ; un autre chiffre demande une validation), et toujours avec des chiffres relevés dans l'app (fiche_createur, section « Media kit », qui donne l'appel exact quand le kit est à corriger), jamais estimés. Un kit à corriger bloque les mails de prospection du créateur jusqu'à cette mise à jour. Engagement : celui de l'app, même base que le kit.",
   write: true,
   founder: true,
   inputSchema: {
@@ -5679,14 +5783,18 @@ const sourcing: Tool = {
   },
   run: async (sb, _c, a) => {
     if (a.chaudes === true) {
-      const jours = int(a.jours, 30, 1, 90);
-      const { data, error } = await sb.rpc("radar_marques_chaudes", { p_jours: jours, p_limite: int(a.limite, 30, 1, 200) });
+      let jours = int(a.jours, 30, 1, 90);
+      const lire = (j: number) => sb.rpc("radar_marques_chaudes", { p_jours: j, p_limite: int(a.limite, 30, 1, 200) });
+      let { data, error } = await lire(jours);
+      // La base trop lente (le matin, 22 fois en 10 jours) : la dernière semaine, bien plus légère.
+      const court = !!error && jours > 7 && (error.code === "57014" || /statement timeout/i.test(error.message));
+      if (court) ({ data, error } = await lire(jours = 7));
       if (error) {
         if (/radar_marques_chaudes|PGRST202|42883/.test(`${error.code ?? ""} ${error.message}`)) return fail("Marques chaudes : le SQL 2026-11-25-radar-marques-chaudes n'est pas encore lancé.");
         return fail(`Marques chaudes illisibles : ${error.message}`);
       }
       const liste = ((data as unknown[] | null) ?? []).map(lireMarqueChaude).filter((m): m is MarqueChaude => !!m);
-      return ok(texteMarquesChaudes(liste, jours));
+      return ok(`${texteMarquesChaudes(liste, jours)}${court ? "\n(La base était trop lente pour la période demandée : seulement les 7 derniers jours.)" : ""}`);
     }
     const lim = int(a.limite, 20, 1, 100);
     let q = sb.from("ig_radar").select("brand, posts, status, last_seen").order("last_seen", { ascending: false }).limit(1000);
@@ -5983,7 +6091,20 @@ const lireContrat: Tool = {
     if (!id && !createur) return fail("Donne `id` ou `createur`.");
     const st = await appState(sb);
     const list = trouverContrats(st[CONTRACT_DRAFTS_KEY], st.contractHistory, { id, createur });
-    if (!list.length) return fail(id ? `Contrat introuvable (${id}) : il a peut être été enregistré, cherche par créateur.` : `Aucun brouillon ni contrat enregistré pour « ${createur} ».`);
+    if (!list.length && createur) {
+      // Les contrats déposés à la main (PDF signés) : dans Documents, sans texte dans l'app.
+      const { data: docs } = await sb.from("documents").select("id, name, creator, path, created_at").eq("type", "contract").order("created_at", { ascending: false }).limit(300);
+      const w = nk(createur);
+      const siens = ((docs as Json[] | null) ?? []).filter((d) => nk(String(d.creator ?? "")).includes(w) || nk(String(d.name ?? "")).includes(w)).slice(0, 10);
+      if (siens.length) {
+        return ok([
+          `Aucun brouillon ni contrat fait dans l'app pour « ${createur} », mais ${siens.length} fichier(s) dans Documents :`,
+          ...siens.map((d) => `- ${d.name} · ${frDay(String(d.created_at ?? "").slice(0, 10))}${d.creator ? ` · ${titleCase(String(d.creator))}` : ""} · ${d.path} [document ${d.id}]`),
+          "Leur texte ne se lit pas ici : ouvre le PDF (page Documents), ou demande à Marc le point à vérifier.",
+        ].join("\n"));
+      }
+    }
+    if (!list.length) return fail(id ? `Contrat introuvable (${id}) : il a peut être été enregistré, cherche par créateur.` : `Aucun contrat pour « ${createur} » : ni brouillon, ni contrat fait dans l'app, ni fichier dans Documents.`);
     const first = list[0];
     return ok([
       ...(list.length > 1 ? [`# Contrats · ${list.length}`, ...list.map(ligneContrat), "", `Texte du plus récent (${first.kind === "brouillon" ? "brouillon" : "enregistré"}, id ${first.id}) :`] : [ligneContrat(first), ""]),
@@ -5993,7 +6114,7 @@ const lireContrat: Tool = {
 };
 
 export const TOOLS: Tool[] = [
-  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, noterPerte, collabs, dossierTool, dossierCreateurTool, argentASuivre, messagesCreateursDuJour, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, permisAlfred, prixConseilleTool, bilanAlfredTool, tauxReponseTool, casClientsTool, marquesAutourTool, previsionTool, marquesDormantesTool, ficheEntreprise, noterQuiEstCe, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, grillePrixTool, aValider, ecarterProposition,
+  pointDuJour, controleDonnees, strategie, tableauLundiTool, devisRelancer, rechercher, roster, ficheCreateur, verifierExclusivite, rechercherMails, lireMail, marquerLu, preparerReponseMail, dmInstagram, scouting, contacts, pipeline, noterPerte, collabs, dossierTool, dossierCreateurTool, argentASuivre, messagesCreateursDuJour, noterNegociation, negociationsTool, profilContact, margeDealTool, qualiteAgent, permisAlfred, prixConseilleTool, bilanAlfredTool, tauxReponseTool, casClientsTool, marquesAutourTool, previsionTool, marquesDormantesTool, ficheEntreprise, noterQuiEstCe, contrats, planning, taches, factures, reversements, noterReversement, objectifs, modelesMails, ajouterModele, methodeTarif, grillePrixTool, aValider, remontrerCartes, ecarterProposition,
   creerTache, cocherTache, assignerTache, creerEvenement, ideesTool, noterIdee, suivreIdee, creerMeet, inviterRdv, relierMail, mailsCollab, prevenirCreateur, statsCollab, aliasCreateurs, brouillonMail, lireBrouillon, brouillonPostInstagram, majChiffresMediakit, brouillonsClaude, supprimerBrouillon, ajouterContact, ajouterContacts, noterEchange, ajouterScouting, statutScouting, avancerCollab,
   mesAgents, lireAgent, proposerAction, noterLecon, memoireCreateur, noterJournal, journalAgents, faitSeul,
   lireBrief, resumerBrief, remplirBrief, lireContrat,
@@ -6045,6 +6166,10 @@ export async function callTool(sb: SupabaseClient, ctx: Ctx, name: string, args:
   const t = TOOLS.find((x) => x.name === name);
   if (!t) return fail(`Outil inconnu : ${name}`);
   if (t.founder && !ctx.founder) return fail("Réservé aux fondateurs de l'agence.");
+  // Un argument sous un autre nom (`query` pour `requete`, « factures » pour la table invoices) est
+  // rangé sous le nom attendu AVANT le verrou et le contrôle du contexte : ils lisent exactement ce
+  // que l'outil lira. Le journal garde l'appel tel qu'il a été fait.
+  const lus = argumentsLus(Object.keys((t.inputSchema as { properties?: Record<string, unknown> }).properties ?? {}), args ?? {}, name);
   let res: ToolResult = fail("Erreur inconnue.");
   let consommees = 0;
   try {
@@ -6052,7 +6177,7 @@ export async function callTool(sb: SupabaseClient, ctx: Ctx, name: string, args:
     // qu'avec une validation faite dans l'app (verrou.ts), consommée avant l'outil. Sans effet
     // sur les autres connexions.
     // Cachet de collab illisible : refusé avant le verrou (aucune validation consommée).
-    const cachetRefuse = refusCachetOutil(name, args ?? {});
+    const cachetRefuse = refusCachetOutil(name, lus);
     // Les boucles (demande de Marc, 1er décembre 2026) : le même appel d'agent déjà refusé deux
     // fois dans l'heure est bloqué, et Marc est prévenu (_shared/gardesMail.ts).
     if (ctx.agent && !cachetRefuse) {
@@ -6070,15 +6195,11 @@ export async function callTool(sb: SupabaseClient, ctx: Ctx, name: string, args:
     }
     // Le contexte d'abord (11 décembre 2026) : un agent n'écrit sur une collab, un brief ou un
     // créateur qu'après avoir ouvert son dossier. Avant le verrou : aucune validation consommée.
-    const contexteManque = ctx.agent && !cachetRefuse ? await controleContexte(sb, ctx.grantId, name, args ?? {}) : null;
-    const v = cachetRefuse ? { ok: false as const, texte: cachetRefuse } : contexteManque ? { ok: false as const, texte: contexteManque } : await verrouAgent(sb, ctx, name, args ?? {});
+    const contexteManque = ctx.agent && !cachetRefuse ? await controleContexte(sb, ctx.grantId, name, lus) : null;
+    const v = cachetRefuse ? { ok: false as const, texte: cachetRefuse } : contexteManque ? { ok: false as const, texte: contexteManque } : await verrouAgent(sb, ctx, name, lus);
     if (!v.ok) res = fail(v.texte);
     else {
       consommees = v.consommees ?? 0;
-      // Un argument sous un autre nom (`query` pour `requete`, `id` pour `fil`) : recopié sous le
-      // nom attendu, après le verrou (qui compare les arguments tels que proposés).
-      const props = Object.keys((t.inputSchema as { properties?: Record<string, unknown> }).properties ?? {});
-      const norm = normaliserArgs(props, args ?? {});
       // Un outil qui écrit signe ses requêtes (en-tête x-ttp-acteur) : la base note l'écriture dans
       // le journal de l'équipe (agency_activity) au nom d'Alfred ou du Claude du compte, et Alfred
       // l'apprend (SQL 2026-12-06-alfred-evenements.sql). Sans ce SQL, l'en-tête ne change rien.
@@ -6086,7 +6207,9 @@ export async function callTool(sb: SupabaseClient, ctx: Ctx, name: string, args:
       // de libellé de connexion, voir _shared/acteurConnecteur.ts).
       const sbOutil = t.write ? getServiceClientAvecEntetes(entetesActeur({ libelle: ctx.agent ? "Alfred" : null, userId: ctx.userId })) : sb;
       const ctxRun = v.validations ? { ...ctx, validations: v.validations, propositions: v.propositions, messages: v.messages } : ctx;
-      res = await t.run(sbOutil, v.appelValide ? { ...ctxRun, appelValide: true } : ctxRun, norm.args);
+      res = await t.run(sbOutil, v.appelValide ? { ...ctxRun, appelValide: true } : ctxRun, lus);
+      // Fait librement alors qu'une carte identique attendait : elle est soldée (verrou.ts).
+      if (!res.isError && ctx.agent && !consommees) await solderCartes(sb, ctx, name, lus).catch(() => {});
     }
   } catch (e) {
     if ((e as Error).message !== "__boucle__") res = fail(`Erreur : ${(e as Error).message}`);

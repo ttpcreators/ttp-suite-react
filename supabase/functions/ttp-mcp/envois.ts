@@ -429,7 +429,7 @@ const fileEnvoi: AdminTool = {
 const annulerEnvoi: AdminTool = {
   name: "annuler_envoi",
   title: "Annuler des envois prévus",
-  description: "Retire de la file d'envoi des mails pas encore partis : par numéro (les 8 caractères entre crochets donnés par file_envoi), ou tout un lot. Le brouillon reste dans Gmail. Demander l'accord avant.",
+  description: "Retire de la file d'envoi des mails pas encore partis : par numéro (les 8 caractères entre crochets donnés par file_envoi), ou tout un lot. Le brouillon reste dans Gmail. Demander l'accord avant ; un agent autonome retire seul un mail qui ne doit plus partir (réponse reçue, erreur, exclusivité) et le dit.",
   inputSchema: {
     type: "object",
     properties: {
@@ -460,7 +460,7 @@ const nePlusContacter: AdminTool = {
   name: "ne_plus_contacter",
   title: "Liste « ne plus contacter »",
   // La phrase sur les réponses vient de REGLES (_shared/fileEnvoi.ts) : toujours d'accord avec le contrôle.
-  description: `La liste interne des adresses et des sociétés à qui on n'écrit plus : refus, demande d'arrêt, rebond, autre. action = ajouter (email OU domaine, raison, note), retirer, ou lister. ${texteListe()} Rien n'est jamais écrit à la personne. Demander l'accord avant d'ajouter ou de retirer.`,
+  description: `La liste interne des adresses et des sociétés à qui on n'écrit plus : refus, demande d'arrêt, rebond, autre. action = ajouter (email OU domaine, raison, note), retirer, ou lister. ${texteListe()} Rien n'est jamais écrit à la personne. Demander l'accord avant d'ajouter ou de retirer ; un agent autonome ajoute seul l'adresse de quelqu'un qui refuse, demande l'arrêt ou dont le mail rebondit (retirer, ou bloquer toute une société, se valide).`,
   inputSchema: {
     type: "object",
     properties: {

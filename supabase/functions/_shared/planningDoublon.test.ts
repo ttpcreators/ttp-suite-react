@@ -27,4 +27,20 @@ describe("planning : doublons et chevauchements", () => {
     expect(doublonPlanning(list, { date: "2026-11-12", time: "18:00", title: "Call Kora" }).doublon).toBeNull();
     expect(doublonPlanning(list, { date: "2026-11-14", time: "15:00", title: "Call Kora" })).toEqual({ doublon: null, chevauche: null });
   });
+
+  it("un rappel « Tâche : … » ne se compare qu'aux autres rappels, sur son sujet", () => {
+    const list = [ev("t", "2026-12-28", null, "Tâche : relancer Kora", { who: "Léna Morel" }), ev("p", "2026-12-28", "15:00", "Call Kora", { who: "Léna Morel" })];
+    const c = (title: string, time: string | null = null) => ({ date: "2026-12-28", time, title, who: "Léna Morel" });
+    expect(doublonPlanning(list, c("Tâche : relancer Solvi"))).toEqual({ doublon: null, chevauche: null });
+    expect(doublonPlanning(list, c("Tâche : relance Kora")).doublon?.id).toBe("t");
+    expect(doublonPlanning(list, c("Visio Kora", "15:00")).doublon?.id).toBe("p");
+    expect(doublonPlanning([list[0]], c("Visio Kora", "15:00")).doublon).toBeNull();
+  });
+
+  it("sans heure, le même créateur ou un autre genre ne suffit pas", () => {
+    const list = [ev("p", "2026-12-28", null, "Publication Nova Léna", { who: "Léna Morel" })];
+    expect(doublonPlanning(list, { date: "2026-12-28", time: "15:00", title: "Call Léna", who: "Léna Morel" }).doublon).toBeNull();
+    expect(doublonPlanning(list, { date: "2026-12-28", time: "15:00", title: "Call Nova", who: "Léna Morel" }).doublon).toBeNull();
+    expect(doublonPlanning(list, { date: "2026-12-28", title: "Post Nova", who: "Léna Morel" }).doublon?.id).toBe("p");
+  });
 });

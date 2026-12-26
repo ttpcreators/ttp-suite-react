@@ -24,7 +24,7 @@ const outils: Outil[] = sources.flatMap(({ fichier, texte }) => {
   return lignes.map((m, i) => {
     const bloc = texte.slice(m.index, i + 1 < lignes.length ? lignes[i + 1].index : texte.length);
     const run = bloc.search(/^ {2}run:/m);
-    return { nom: m[1], fichier, ecrit: /^ {2}write: true,$/m.test(run >= 0 ? bloc.slice(0, run) : bloc) };
+    return { nom: m[1], fichier, ecrit: /^ {2}write: true,/m.test(run >= 0 ? bloc.slice(0, run) : bloc) };
   });
 });
 const noms = new Set(outils.map((o) => o.nom));
@@ -46,6 +46,7 @@ function ensembleVerrou(debut: RegExp, nom: string): string[] {
   return [...m[1].matchAll(/"([a-z][a-z0-9_]*)"/g)].map((x) => x[1]);
 }
 const outilsAValider = ensembleVerrou(/export const OUTILS_A_VALIDER = \[([\s\S]*?)\] as const;/, "OUTILS_A_VALIDER");
+const libres = ensembleVerrou(/export const LIBRES_SELON_APPEL = \[([\s\S]*?)\] as const;/, "LIBRES_SELON_APPEL");
 const toujours = ensembleVerrou(/const TOUJOURS = new Set\(\[([\s\S]*?)\]\);/, "TOUJOURS");
 
 const QUOI_FAIRE =
@@ -100,6 +101,13 @@ describe("Alfred : les droits suivent les outils du connecteur", () => {
     const fermes = validesApp.filter((n) => listes.sur_oui.includes(n) || listes.interdits.includes(n));
     const sansVerrou = fermes.filter((n) => !toujours.includes(n) && !["supprimer_element", "reglages_app", "preparer_facture", "inviter_rdv"].includes(n));
     expect(sansVerrou, "Outil de sur_oui ou interdits ouvert par valides_app alors que le serveur ne le valide pas à chaque appel (TOUJOURS, _shared/verrouAgent.ts) : décision de Marc.").toEqual([]);
+  });
+
+  it("un appel libre selon le serveur est toujours ouvert à Alfred", () => {
+    // proposer_action lui répond alors « lance le toi même » : fermé ici, il serait dans une impasse.
+    expect(libres.length).toBeGreaterThan(5);
+    expect(libres.filter((n) => !listes.agir.includes(n)), "Outil de LIBRES_SELON_APPEL (_shared/verrouAgent.ts) absent de agir (agents/alfred/alfred.sh).").toEqual([]);
+    expect(libres.filter((n) => !outilsAValider.includes(n)), "LIBRES_SELON_APPEL ne liste que des outils de OUTILS_A_VALIDER.").toEqual([]);
   });
 
   it("un outil qui écrit n'est jamais dans lire", () => {

@@ -316,7 +316,11 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
     page Agents (`ttp-mcp/verrou.ts`, règles `_shared/verrouAgent.ts`), par le valideur de la
     connexion s'il y en a un (`mcp_grants.valideur`). Chaque proposition garde son compte et sa
     connexion (`agent.actions.cree_par`, `grant_id`), affichés dans la page Agents. Un nouvel
-    outil qui envoie ou agit sans retour possible s'ajoute à `besoinValidation`. Actif pour Alfred,
+    outil qui envoie ou agit sans retour possible s'ajoute à `besoinValidation`. Depuis le
+    26 décembre 2026, ce qui se corrige dans l'app est libre pour l'agent (cachet d'une collab non
+    facturée, étapes 1 à 8, droits, note de mémoire sourcée, chiffre de media kit relevé par l'app :
+    `libreSi`, `LIBRES_SELON_APPEL`) ; ce qui sort de l'agence, l'argent, une facture neuve, les
+    accès, les réglages, les leçons et les suppressions gardent la validation. Actif pour Alfred,
     et obligatoire depuis le 1er décembre 2026 : sans son connecteur, `alfred.sh` ne démarre pas.
   - Pour un membre, un mail n'est jamais envoyé : brouillon seulement. Les fondateurs ont
     en plus des outils qui envoient vraiment (`envoyer_mail`, `envoyer_brouillon`,
@@ -354,7 +358,7 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
     `lire`, `agir`, `sur_oui` ou `interdits` (plus `valides_app`, les actions validées dans
     l'app, à garder égale à `OUTILS_A_VALIDER` de `_shared/verrouAgent.ts`). Quand Marc n'a pas
     écrit, seuls `lire` et `agir` sont ouverts, plus une partie de `sur_oui` selon le passage
-    (délégation, envoi validé dans la page Agents, revue du 1er du mois) : un outil absent des
+    (délégation, envoi validé dans la page Agents) : un outil absent des
     listes lui est refusé. Quand Marc écrit, tous les outils sont ouverts. Le test
     `agents/alfred/tests/outils.test.ts` (contrôle « build ») exige que chaque outil soit
     classé : voir `docs/RECETTES.md`, recette 5.

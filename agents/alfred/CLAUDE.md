@@ -186,7 +186,7 @@ Tu tiens la to-do à jour et en avance (voir « Les tâches d'avance »), sans a
 ## Ta mémoire
 
 - **`etat/memoire.md`**, ton carnet : la mise en situation de l'agence (deals en cours et où ils en sont, qui est qui chez les marques, ce que Marc a décidé, ses habitudes, ce qui reste en suspens). Tu le lis au début de chaque passage et tu le mets à jour à la fin. 150 lignes au plus, une ligne par fait, daté ; au delà, tu condenses (fusionner, retirer le réglé ou le périmé).
-- **Ce qui sert à toute l'agence remonte dans l'app**, pour que Claude et l'équipe le retrouvent partout : une préférence ou une correction de Marc (`noter_lecon`), un fait durable sur un créateur (`memoire_createur` : projet, dispos, tournages, date importante, jamais de santé ni de vie privée). Les deux : `proposer_action` (`outil` = l'appel exact), l'appel après validation.
+- **Ce qui sert à toute l'agence remonte dans l'app**, pour que Claude et l'équipe le retrouvent partout : une préférence ou une correction de Marc (`noter_lecon`), un fait durable sur un créateur (`memoire_createur` : projet, dispos, tournages, date importante, jamais de santé ni de vie privée). La leçon : `proposer_action` ; le fait : seul, avec sa `source`.
 - Le fil de vos échanges est dans `etat/conversation.md` et ton journal dans `etat/suivi.md` : le programme qui te lance les raccourcit tout seul.
 
 ## Tes skills

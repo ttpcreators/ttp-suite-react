@@ -35,13 +35,15 @@ import { PROSPECTION_TOOLS, adressesDe, adressesInvalides, suiviApresEnvoi } fro
 import { verifierKitsDuMail } from "./kitGarde.ts";
 import { bloquant, journaliserEnvoi, verifierAvantEnvoi } from "./envois.ts";
 import { nomAuteur } from "../_shared/auteurEnvoi.ts";
-import { tacheEnDouble, type TacheOuverte } from "../_shared/todoDoublon.ts";
+import { tacheEnDouble, texteDejaLa, type TacheOuverte } from "../_shared/todoDoublon.ts";
 import { CHAMPS_INTERNE, alerteTache, nomsEcrits, phraseAVoir, phraseInterne, tacheAgenceLue, verdictModification } from "../_shared/tacheDiscrete.ts";
 import { nomsDuRoster } from "../_shared/tacheDiscreteDb.ts";
 import { nomDuRoster } from "../_shared/nomRoster.ts";
 import { couper, str } from "../_shared/texteSur.ts";
 import { triggerSync } from "../_shared/google.ts";
 import { lireLignes, problemeTaux, problemeTotalHt } from "../_shared/lignesFacture.ts";
+import { nomTable } from "../_shared/argsAlias.ts";
+import { fichierAlfred } from "../_shared/verrouAgent.ts";
 
 type Json = Record<string, unknown>;
 type Args = Record<string, unknown>;
@@ -99,7 +101,7 @@ function relancerAgenda(table: string): void {
 const todayIso = () => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
 function tableOf(a: Args): { table: string } | { error: string } {
-  const table = str(a.table, 40);
+  const table = nomTable(str(a.table, 40));
   return TABLES[table] ? { table } : { error: `Table inconnue « ${table} ». Tables : ${TABLE_ENUM.join(", ")}.` };
 }
 
@@ -135,7 +137,9 @@ const lireDonnees: AdminTool = {
     if (s && rule.search.length) q = q.or(rule.search.map((c) => `${c}.ilike.${JSON.stringify(like(s))}`).join(","));
     for (const [k, v] of Object.entries(obj(a.filtres) ?? {})) {
       if (!/^[a-z_][a-z0-9_]{0,40}$/.test(k)) return fail(`Filtre invalide : ${k}`);
-      q = v === null ? q.is(k, null) : q.eq(k, v as string);
+      // Un début d'id (8 caractères, comme dans les boutons d'Alfred) dans les filtres aussi.
+      const court = k === "id" && keyOf(t.table) === "id" && typeof v === "string" && !estUuid(v) ? plageUuid(v) : null;
+      q = v === null ? q.is(k, null) : court ? q.gte("id", court.de).lte("id", court.a) : q.eq(k, v as string);
     }
     if (t.table === "events" && !obj(a.filtres)?.deleted) q = q.or("deleted.is.null,deleted.eq.false");
     const order = t.table in ORDER ? ORDER[t.table] : "created_at";
@@ -157,7 +161,7 @@ async function copierExclu(sb: SupabaseClient, row: Json | null | undefined): Pr
 
 // Une tâche créée par creer_element suit les règles de creer_tache (tools.ts) : étiquette
 // « Claude · nom » si aucune n'est donnée, visible par le créateur cité sauf visible_createur
-// false (choix de Marc du 24/11/2026), et pas de doublon d'une tâche ouverte. Renvoie le refus, ou null.
+// false (choix de Marc du 24/11/2026), et pas de doublon d'une tâche ouverte. Renvoie le texte « déjà là », ou null.
 async function reglesTache(sb: SupabaseClient, ctx: Ctx, f: Json): Promise<string | null> {
   const texte = (v: unknown) => (typeof v === "string" ? v.trim() : "");
   if (!texte(f.tag)) f.tag = ctx.name ? `Claude · ${ctx.name}` : "Claude";
@@ -167,10 +171,8 @@ async function reglesTache(sb: SupabaseClient, ctx: Ctx, f: Json): Promise<strin
   const lire = (cols: string) => sb.from("todos").select(cols).eq("done", false).limit(500);
   let lu = await lire("id, text, creator, creators, due");
   if (lu.error && /creators/i.test(lu.error.message)) lu = await lire("id, text, creator, due");
-  const double = tacheEnDouble(texte(f.text), noms, (lu.data as unknown as TacheOuverte[] | null) ?? []);
-  return double
-    ? `Une tâche ouverte dit déjà la même chose : « ${double.text} » (id ${double.id}). Mets-la à jour (modifier_element) ou coche-la (cocher_tache) au lieu d'en créer une autre ; si c'est vraiment une autre tâche : creer_tache avec forcer = true.`
-    : null;
+  const double = tacheEnDouble(texte(f.text), noms, (lu.data as unknown as TacheOuverte[] | null) ?? [], await nomsDuRoster(sb).catch(() => []));
+  return double ? texteDejaLa(double, texte(f.due) || null) : null;
 }
 
 /** « zoé fictive » → « Zoé Fictive » (noms des créateurs dans les résultats). */
@@ -199,6 +201,27 @@ function vueTache(r: Json): string {
   return r.source !== "agency" || r.visible_createur === true ? "\nVisible dans l'espace du créateur (titre et détails)." : "\nInterne : le créateur ne la voit pas.";
 }
 
+/**
+ * Un document ne se range que si son fichier est déjà déposé (« node telegram.mjs deposer », dossier
+ * alfred/) : une ligne sans fichier s'ouvrait dans le vide (3 essais refusés le 17 décembre 2026,
+ * après la validation de Marc). Complète le nom et le type. Renvoie le refus, ou null.
+ */
+async function documentDepose(sb: SupabaseClient, f: Json): Promise<string | null> {
+  const path = String(f.path ?? "").trim();
+  if (!fichierAlfred(path)) return "Document non rangé : donne `path`, le chemin d'un fichier que tu viens de déposer (node telegram.mjs deposer, il commence par alfred/). Un autre fichier se range dans l'app.";
+  const i = path.lastIndexOf("/");
+  const nomFichier = path.slice(i + 1);
+  const { data, error } = await sb.storage.from("documents").list(path.slice(0, i), { limit: 100, search: nomFichier });
+  if (error || !(data ?? []).some((x) => x.name === nomFichier)) return `Document non rangé : aucun fichier à ${path}. Dépose-le d'abord (node telegram.mjs deposer).`;
+  const { data: deja } = await sb.from("documents").select("id, name").eq("path", path).limit(1);
+  const d = ((deja as Json[] | null) ?? [])[0];
+  if (d) return `Ce fichier est déjà rangé dans Documents : « ${d.name} » (id ${d.id}).`;
+  f.path = path;
+  if (!String(f.name ?? "").trim()) f.name = nomFichier.replace(/^[0-9a-f]{8}-/, "");
+  if (!["contract", "brief", "stats", "mediakit", "autre"].includes(String(f.type ?? ""))) f.type = "autre";
+  return null;
+}
+
 // ── 2. Créer ────────────────────────────────────────────────────────────────
 const creerElement: AdminTool = {
   name: "creer_element",
@@ -218,15 +241,19 @@ const creerElement: AdminTool = {
     if ("error" in t) return fail(t.error);
     const rule = TABLES[t.table];
     if (rule.noCreate) return fail(t.table === "invoices" ? "Pour une facture : preparer_facture." : `Création impossible ici (${rule.label}) : à faire dans l'app.`);
-    const { ok: fields, refused } = writableFields(t.table, obj(a.champs) ?? {});
+    const { ok: fields, refused } = writableFields(t.table, obj(a.champs) ?? {}, true);
     if (!Object.keys(fields).length) return fail("Aucun champ à enregistrer.");
+    if (t.table === "documents") {
+      const ko = await documentDepose(sb, fields);
+      if (ko) return fail(ko);
+    }
     if (t.table === "events") fields.sync_source = "agence"; // poussé vers Google Agenda
     const refusCreateur = await createurDuRoster(sb, t.table, fields);
     if (refusCreateur) return fail(refusCreateur);
     let discrete: ((id?: string) => string) | null = null;
     if (t.table === "todos") {
-      const refus = await reglesTache(sb, ctx, fields);
-      if (refus) return fail(refus);
+      const dejaLa = await reglesTache(sb, ctx, fields);
+      if (dejaLa) return ok(dejaLa); // la tâche existe : rien à créer, pas une erreur
       discrete = await tacheCreeeDiscrete(sb, fields);
     }
     // Cachet d'une collab : même forme que l'app (« 1 500 € HT », « gifting », « affiliation »,

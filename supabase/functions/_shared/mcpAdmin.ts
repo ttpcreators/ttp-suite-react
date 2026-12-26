@@ -20,6 +20,8 @@ export type TableRule = {
   noCreate?: boolean;
   /** Colonnes modifiables seulement (sinon : toutes sauf les interdites). */
   only?: string[];
+  /** Colonnes de plus, à la création seulement (documents : le fichier déjà déposé). */
+  onlyCreate?: string[];
   /** Colonnes JSON qui contiennent toujours un objet ou une liste : du texte y est relu en JSON, ou refusé. */
   json?: string[];
 };
@@ -37,7 +39,7 @@ export const TABLES: Record<string, TableRule> = {
   todo_routines: { label: "Routine", search: ["text"], json: ["done_log"] },
   events: { label: "Rendez-vous", search: ["title", "who", "description"], remove: "tombstone" },
   gifting: { label: "Gifting", search: ["brand", "creator", "product"], remove: "corbeille" },
-  documents: { label: "Document", search: ["name", "creator"], noCreate: true, only: ["name", "type", "creator"] },
+  documents: { label: "Document", search: ["name", "creator"], only: ["name", "type", "creator"], onlyCreate: ["path", "size", "collab_id"] },
   ideas: { label: "Idée", search: ["text", "creator"], remove: "corbeille", json: ["subtasks"] },
   prospects: { label: "Prospect", search: ["brand", "contact", "creator"], remove: "corbeille" },
   creator_pool: { label: "Scouting créateur", search: ["name", "handle", "email", "note"], remove: "corbeille" },
@@ -54,13 +56,13 @@ const SYSTEM = new Set(["id", "created_at", "updated_at", "google_event_id", "go
 const SECRET = /token|secret|password|passwd|mdp|cred|iban|bic/i;
 
 /** Champs autorisés pour une écriture, et ceux refusés (pour le dire à Claude). */
-export function writableFields(table: string, fields: Record<string, unknown>): { ok: Record<string, unknown>; refused: string[] } {
+export function writableFields(table: string, fields: Record<string, unknown>, creation = false): { ok: Record<string, unknown>; refused: string[] } {
   const rule = TABLES[table];
   const ok: Record<string, unknown> = {};
   const refused: string[] = [];
   // Un champ sous un autre nom (`title` pour `text` d'une tâche) : rangé sous son vrai nom.
   for (const [k, v] of Object.entries(normaliserChamps(table, fields ?? {}).champs)) {
-    const bad = !/^[a-z_][a-z0-9_]{0,40}$/.test(k) || SYSTEM.has(k) || SECRET.test(k) || (rule?.only && !rule.only.includes(k));
+    const bad = !/^[a-z_][a-z0-9_]{0,40}$/.test(k) || SYSTEM.has(k) || SECRET.test(k) || (rule?.only && !rule.only.includes(k) && !(creation && rule.onlyCreate?.includes(k)));
     if (bad) refused.push(k);
     else if (typeof v === "string" && rule?.json?.includes(k)) {
       // Un objet envoyé en texte (media kit créé le 20/11/2026) : relu en JSON. Jamais rangé en texte,

@@ -221,7 +221,9 @@ Fichiers, dans `supabase/functions/ttp-mcp/` : `tools.ts` (outils pour tous), `a
    - S'il envoie ou agit sans retour possible : l'ajouter à `besoinValidation`
      (`supabase/functions/_shared/verrouAgent.ts`). S'il passe par un appel validé dans l'app,
      l'ajouter aussi à `OUTILS_A_VALIDER` et à la liste `valides_app` d'`alfred.sh`, à garder
-     identiques (aucun test ne les compare).
+     identiques. S'il est libre dans certains cas seulement (un brouillon, une étape, un chiffre
+     déjà relevé), `besoinValidation` rend `libreSi`, vérifié en base par `ttp-mcp/verrou.ts` ;
+     l'ajouter alors à `LIBRES_SELON_APPEL` et à `agir`.
    - Si Alfred doit s'en servir : le citer dans la fiche du sujet (`agents/alfred/fiches/`),
      jamais dans son tronc `agents/alfred/CLAUDE.md`, limité à 40 000 caractères et déjà
      presque plein (test `agents/alfred/tests/consignes.test.ts`, contrôle « build »). Pas de
