@@ -2393,6 +2393,8 @@ export function ligneEvenement(e) {
     lecon_supprimee: "leçon supprimée",
     memoire_supprimee: "info de la mémoire supprimée",
     geste_marc: "geste de Marc dans l'app",
+    // 26 déc. 2026 (SQL 2026-12-26-alfred-nouveau-createur.sql) : réveille Alfred, même ajouté par Marc.
+    createur_ajoute: "créateur ajouté au roster",
   }[e.type] ?? e.type;
   // Tout ce qui vient de l'app tient sur UNE ligne : un retour à la ligne dans un nom ou une tâche
   // ne peut pas fabriquer une fausse nouvelle (alfred.sh lit le type en tête de ligne).

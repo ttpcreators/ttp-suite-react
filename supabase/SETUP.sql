@@ -4807,7 +4807,8 @@ revoke execute on function agent.memoire_vers_alfred() from public, anon, authen
 -- 7. Les gestes de l'équipe (agency_activity) ----------------------------------------------------
 -- Gianni ou un autre membre (dans l'app ou par son Claude) : réveille Alfred, comme avant.
 -- Marc (dans l'app ou par son Claude) : discret, lu au passage suivant. Alfred et les
--- automatismes : rien (il le sait déjà).
+-- automatismes : rien (il le sait déjà). Un créateur ajouté au roster : tout de suite, même par
+-- Marc (sql/2026-12-26-alfred-nouveau-createur.sql).
 create or replace function agent.action_equipe() returns trigger
 language plpgsql security definer set search_path = public, agent as $$
 declare
@@ -4817,6 +4818,13 @@ declare
     new.label, new.detail, new.creator);
 begin
   if coalesce(new.actor_name, '') ~* '^(alfred|automatique)' then
+    return new;
+  end if;
+  -- Un créateur ajouté au roster, par Marc aussi : Alfred s'en occupe tout de suite (son espace,
+  -- son alias, son message de bienvenue).
+  if new.entity = 'creators' and new.verb = 'add' then
+    insert into agent.evenements (type, cible, detail, auteur, silencieux)
+    values ('createur_ajoute', left(coalesce(new.label, ''), 200), null, new.actor_name, false);
     return new;
   end if;
   insert into agent.evenements (type, cible, detail, auteur, silencieux)

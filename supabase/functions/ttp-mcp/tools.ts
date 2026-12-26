@@ -113,6 +113,7 @@ import { CONTRACT_DRAFTS_KEY, DRAFT_OPTS, choisirCreateur, estRepresentation, li
 import { ligneContrat, texteContrat, trouverContrats } from "../_shared/contractLecture.ts";
 import { CONTRACT_SETTINGS_KEY, agenceDe, lireReglages } from "../_shared/contractSettings.ts";
 import { MODELES_CONTRATS_TOOLS } from "./modelesContrats.ts";
+import { ESPACE_TOOLS } from "./espace.ts";
 import { cleanUser, construireBase, filtrerBase, ligneBase, type BaseCreateur, type BaseMeta, type BaseRow } from "../_shared/baseCreateurs.ts";
 import { langueAVerifier, MAX_ABONNES_RECRUTEMENT, raisonPasRecrutable } from "../_shared/recrutement.ts";
 import { disposTexte, isMois, moisCourant, moisDecale } from "../_shared/disposDuMois.ts";
@@ -6128,6 +6129,7 @@ export const TOOLS: Tool[] = [
   ...DOUBLONS_TOOLS,
   ...FAVORIS_TOOLS,
   ...MODELES_CONTRATS_TOOLS,
+  ...ESPACE_TOOLS,
 ];
 
 /**
@@ -6143,6 +6145,7 @@ const MONDE_OUVERT = new Set([
   "envoyer_mail", "envoyer_dm", "envoyer_brouillon", "envoyer_brouillons_valides", "programmer_envoi", "creer_meet", "inviter_rdv",
   "lire_site_marque", "trouver_emails_marque", "trouver_email_personne", "lire_profil_instagram", "lire_profils_instagram",
   "maj_chiffres_mediakit", "dispos_du_mois", "importer_historique_instagram", "scanner_base_createurs", "fiche_entreprise",
+  "creer_espace_createur",
 ]);
 const ECRIVENT_AUSSI = new Set(["lien_boite_createur", "lien_connexion_instagram"]);
 
