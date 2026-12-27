@@ -158,6 +158,20 @@ describe("le Cci d'un brouillon, du brouillon à la carte", () => {
     expect(bcc(s.id)).toBe(ZOE);
   });
 
+  it("l'alias d'un autre créateur : refusé, y compris gardé d'une ancienne version", async () => {
+    tables.creators.push({ id: "c2", name: "HUGO MODELE", email: "hugo.createur@exemple.test", status: "active" });
+    tables.creator_mail_settings = [{ creator: "HUGO MODELE", alias: "hugo@agence.test", aliases: [], enabled: true }];
+    const refus = await outil("creer_brouillon_mail", { ...MAIL, concerne: "Zoé Test", cci: "hugo@agence.test" });
+    expect(refus.erreur).toBe(true);
+    expect(refus.texte).toContain("Un créateur ne voit que ses mails");
+    expect(drafts.size).toBe(0);
+    const r = await creer({ concerne: "Hugo Modele", cci: "hugo@agence.test", sans_createur: true });
+    const maj = await outil("creer_brouillon_mail", { ...MAIL, concerne: "Zoé Test" });
+    expect(maj.erreur).toBe(true);
+    expect(maj.texte).toContain("version précédente");
+    expect(bcc(r.id)).toBe("hugo@agence.test");
+  });
+
   it("une mise à jour garde le Cci", async () => {
     const r = await creer({ cci: "associe@exemple.test", concerne: "Zoé Test" });
     const s = await creer({ message: `${MAIL.message} !` });
