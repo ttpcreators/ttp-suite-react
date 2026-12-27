@@ -40,6 +40,10 @@ import { useNavSub } from "@/lib/navSub";
 import { bestHit, entriesOfTab, entryAnchor, groupHits, pagesVisibility, searchSettings, sectionAnchor, settingsTabs, settingsTarget, settingsTargetFor, type SettingsEntry } from "@/lib/settingsSearch";
 import { couper } from "../../supabase/functions/_shared/texteSur.ts";
 import fondVerre from "@/assets/verre/fond-flou.webp";
+import fondVerreNet from "@/assets/verre/fond.webp";
+import type { FondVerre } from "@/lib/fondVerre";
+import { changerFondVerre, fondVerreDe, remettreFondOrigine } from "@/lib/fondVerreEquipe";
+import { Spin } from "@/components/ui/loader";
 
 /**
  * Préférences de notifications (agence) — stockées dans le blob `notifPrefs`.
@@ -89,10 +93,10 @@ const INK_TILE = "bg-foreground text-background";
 const ENTRIES: Entry[] = [
   {
     id: "apparence", label: "Apparence", group: "Général", icon: Palette, tile: "bg-primary text-primary-foreground",
-    hint: "Thème de cet appareil. Pages du menu de toute l'équipe.",
+    hint: "Thème de cet appareil. Photo du Verre et pages du menu de toute l'équipe.",
     keywords: ["thème", "look", "couleur"],
     sections: [
-      { title: "Apparence", keywords: ["thème", "clair", "verre", "glass", "translucide", "noir", "sombre", "auto", "mode nuit"] },
+      { title: "Apparence", keywords: ["thème", "clair", "verre", "glass", "translucide", "noir", "sombre", "auto", "mode nuit", "photo", "fond", "image", "fond d'écran", "ambiance"] },
       { title: "Pages affichées", keywords: ["menu", "masquer", "ranger", "cacher", "pages"] },
     ],
   },
@@ -603,11 +607,11 @@ const PREVIEW_COLORS = {
   },
 } as const;
 
-function MiniWindow({ kind }: { kind: keyof typeof PREVIEW_COLORS }) {
+function MiniWindow({ kind, photo }: { kind: keyof typeof PREVIEW_COLORS; photo?: string }) {
   const c = PREVIEW_COLORS[kind];
   const line = (w: string, h = 3) => <span className="block rounded-full" style={{ width: w, height: h, background: c.line }} />;
   return (
-    <div className="absolute inset-0 flex gap-[6%] p-[7px]" style={{ background: c.bg }}>
+    <div className="absolute inset-0 flex gap-[6%] p-[7px]" style={{ background: photo ? `#1d2123 url("${photo}") center / cover` : c.bg }}>
       <div className="flex w-[28%] flex-col gap-[4px] rounded-[5px] p-[5px]" style={{ background: c.side }}>
         <span className="block h-[4px] w-[70%] rounded-full" style={{ background: c.accent }} />
         {line("85%")}
@@ -626,7 +630,8 @@ function MiniWindow({ kind }: { kind: keyof typeof PREVIEW_COLORS }) {
   );
 }
 
-function ThemePreview({ theme }: { theme: ThemeChoice }) {
+/** `photoVerre` : la photo choisie par l'équipe pour le Verre (sinon celle d'origine). */
+function ThemePreview({ theme, photoVerre }: { theme: ThemeChoice; photoVerre?: string }) {
   return (
     <span aria-hidden className="relative block aspect-[16/7] w-full overflow-hidden rounded-[14px]">
       {theme === "auto" ? (
@@ -638,14 +643,91 @@ function ThemePreview({ theme }: { theme: ThemeChoice }) {
           </span>
         </>
       ) : (
-        <MiniWindow kind={theme} />
+        <MiniWindow kind={theme} photo={theme === "verre" ? photoVerre : undefined} />
       )}
     </span>
   );
 }
 
+const BOUTON_PHOTO = "flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-[12px] font-medium hover:bg-rowhover disabled:opacity-50";
+
+/**
+ * Photo de fond du Verre, pour TOUTE l'agence (le thème, lui, reste propre à l'appareil).
+ * Montrée seulement en Verre : on voit tout de suite ce que la photo donne.
+ */
+function PhotoVerre({ fond, onChange }: { fond: FondVerre | null; onChange: (fond: FondVerre | null) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [enCours, setEnCours] = useState<"envoi" | "retour" | null>(null);
+  const choisir = async (fichier: File | undefined) => {
+    if (!fichier) return;
+    // Type inconnu du navigateur : on essaie quand même, la lecture dira si la photo passe.
+    if (fichier.type && (!fichier.type.startsWith("image/") || fichier.type.includes("svg"))) return toast("Choisis une photo : JPEG, PNG ou WebP");
+    if (fichier.size > 25 * 1024 * 1024) return toast("Photo trop lourde : 25 Mo au plus");
+    setEnCours("envoi");
+    const r = await changerFondVerre(fichier);
+    setEnCours(null);
+    if (r.etat === "ok") {
+      onChange(r.fond);
+      toast("Photo changée pour toute l'équipe");
+    } else if (r.etat === "illisible") toast("Ce navigateur ne lit pas cette photo : essaie en JPEG ou en PNG");
+    else toast(r.etat === "envoi" ? "La photo n'est pas partie, réessaie" : "Erreur d'enregistrement, réessaie");
+  };
+  const retour = async () => {
+    setEnCours("retour");
+    const r = await remettreFondOrigine();
+    setEnCours(null);
+    if (r.etat === "ok") {
+      onChange(null);
+      toast("Photo d'origine remise pour toute l'équipe");
+    } else toast("Erreur d'enregistrement, réessaie");
+  };
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-border pt-4">
+      <span
+        aria-hidden
+        className="block h-[50px] w-[80px] shrink-0 rounded-[10px] bg-cover bg-center ring-1 ring-border"
+        style={{ backgroundImage: `url("${fond?.net ?? fondVerreNet}")` }}
+      />
+      <div className="min-w-[12rem] flex-1">
+        <p className="text-[14px] font-medium text-foreground">Photo de fond du Verre</p>
+        <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">
+          La même pour toute l'équipe. Une photo trop claire est assombrie, pour que le texte reste lisible.
+        </p>
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        {fond && (
+          <button type="button" onClick={() => void retour()} disabled={enCours !== null} className={BOUTON_PHOTO}>
+            {enCours === "retour" && <Spin size={12} />}
+            Remettre celle d'origine
+          </button>
+        )}
+        <button type="button" onClick={() => input.current?.click()} disabled={enCours !== null} aria-busy={enCours === "envoi"} className={BOUTON_PHOTO}>
+          {enCours === "envoi" && <Spin size={12} />}
+          {enCours === "envoi" ? "Préparation…" : "Changer la photo"}
+        </button>
+        <input
+          ref={input}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          aria-label="Photo de fond du Verre"
+          onChange={(e) => {
+            const fichier = e.target.files?.[0];
+            e.target.value = "";
+            void choisir(fichier);
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
 function ThemeCard() {
   const { theme, setTheme } = useTheme();
+  // Photo du Verre : celle de l'équipe, puis celle qu'on vient de choisir ici (sans attendre la relecture).
+  const { data: fondEquipe } = useAppState<FondVerre | null>(fondVerreDe);
+  const [fondChoisi, setFondChoisi] = useState<FondVerre | null | undefined>(undefined);
+  const fond = fondChoisi !== undefined ? fondChoisi : fondEquipe;
   return (
     <Card anchor="Apparence" title="Thème">
       <div role="radiogroup" aria-label="Thème" className="grid grid-cols-2 gap-3 @md:grid-cols-4">
@@ -666,14 +748,15 @@ function ThemeCard() {
                   sel ? "ring-2 ring-primary" : "ring-1 ring-border group-hover:ring-foreground/30",
                 )}
               >
-                <ThemePreview theme={t.value} />
+                <ThemePreview theme={t.value} photoVerre={fond?.flou} />
               </span>
               <span className={cn("text-[13px]", sel ? "font-medium text-foreground" : "text-muted-foreground")}>{t.label}</span>
             </button>
           );
         })}
       </div>
-      <p className="mt-3 text-[12px] leading-snug text-muted-foreground">Clair par défaut, Noir le soir. Verre : un verre fumé posé sur un paysage, texte blanc. Auto suit le réglage de l'appareil.</p>
+      <p className="mt-3 text-[12px] leading-snug text-muted-foreground">Clair par défaut, Noir le soir. Verre : un verre fumé posé sur une photo, texte blanc. Auto suit le réglage de l'appareil.</p>
+      {theme === "verre" && <PhotoVerre fond={fond} onChange={setFondChoisi} />}
     </Card>
   );
 }
