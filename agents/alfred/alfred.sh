@@ -427,7 +427,7 @@ valides_app="noter_reversement modifier_element supprimer_element reglages_app p
 ici="/$PWD"
 allowed=("Read($ici/**)" "Edit($ici/etat/**)" "WebFetch" "WebSearch" "Skill" "Bash(node telegram.mjs telecharger:*)" "Bash(node telegram.mjs joindre:*)" "Bash(node telegram.mjs raccourcis)" "Bash(node telegram.mjs preparer:*)" "Bash(node telegram.mjs deposer:*)" "Bash(node telegram.mjs rapport-pdf:*)" "Bash(node telegram.mjs document-pdf:*)"
   "Bash(node telegram.mjs piece-mail:*)" "Bash(node telegram.mjs capture:*)" "Bash(node telegram.mjs captures:*)" "Bash(node telegram.mjs lien:*)"
-  "Bash(python3 .claude/skills/ffmpeg-skill/scripts/check.py:*)" "Bash(python3 .claude/skills/ffmpeg-skill/scripts/probe.py:*)" "Bash(python3 $PWD/.claude/skills/ffmpeg-skill/scripts/check.py:*)" "Bash(python3 $PWD/.claude/skills/ffmpeg-skill/scripts/probe.py:*)" "Bash(node passage.mjs conso-bilan:*)" "Bash(node tri.mjs:*)" "Bash(node spark.mjs:*)" "Bash(node whatsapp.mjs:*)" "Bash(node formulaires.mjs:*)" "Agent(relecteur)" "Task(relecteur)" "Bash(node araignee.mjs:*)"
+  "Bash(python3 .claude/skills/ffmpeg-skill/scripts/check.py:*)" "Bash(python3 .claude/skills/ffmpeg-skill/scripts/probe.py:*)" "Bash(python3 $PWD/.claude/skills/ffmpeg-skill/scripts/check.py:*)" "Bash(python3 $PWD/.claude/skills/ffmpeg-skill/scripts/probe.py:*)" "Bash(node passage.mjs conso-bilan:*)" "Bash(node fiche.mjs:*)" "Bash(node tri.mjs:*)" "Bash(node spark.mjs:*)" "Bash(node whatsapp.mjs:*)" "Bash(node formulaires.mjs:*)" "Agent(relecteur)" "Task(relecteur)" "Bash(node araignee.mjs:*)"
   "mcp__legifrance")
 # mcp__legifrance : les codes, lois et décisions de justice, en lecture seule (fiches/juridique.md).
 # ffmpeg-skill (demande de Marc le 2026-11-27) : seulement les outils qui MESURENT une vidéo (check, probe ; loudness.py écrit une copie, exclu).
@@ -493,7 +493,7 @@ fi
 # Le contrôle des données de la semaine : lire et proposer (proposer_action), rien d'autre de l'app.
 # Chaque correction se fait après la validation de Marc, au passage des nouvelles de l'app.
 if [[ "$mode" == "le contrôle des données de la semaine" ]]; then
-  allowed=("Read($ici/**)" "Edit($ici/etat/**)")
+  allowed=("Read($ici/**)" "Edit($ici/etat/**)" "Bash(node fiche.mjs:*)")
   for t in ${=lire}; do allowed+=("$ttp$t"); done
   allowed+=("${ttp}proposer_action")
   for t in ${=agir} ${=sur_oui} ${=interdits}; do [[ "$t" == proposer_action ]] || denied+=("$ttp$t"); done
@@ -605,9 +605,27 @@ fi
 
 # Après chaque commande Bash, Alfred revient dans son dossier : un « cd » ne change rien pour la suite.
 export CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=1
+# Une section ou un kit de fiche.mjs se lit en entier (30 000 caractères par défaut, le reste coupé).
+export BASH_MAX_OUTPUT_LENGTH=60000
 # Si le modèle choisi est surchargé ou indisponible, Claude passe tout seul à l'autre.
 [[ "$modele" == *opus* ]] && secours=sonnet || secours=opus
 consigne="Il est $(date '+%H:%M') ce $(date '+%A %d %B %Y'). C'est $mode. $messages Dernier point fait : $(date -r "$last" '+%A %d %B à %H:%M'). Requête Gmail pour les mails reçus depuis : « $requete ». Fais ce passage selon ton CLAUDE.md et tes fiches, puis dépose tes messages pour Marc dans $ENVOI/ avec l'outil Write (jamais Bash pour écrire un fichier : echo, printf, cat et mkdir te sont refusés, et le dossier existe déjà). Si un outil t'est refusé, prends l'outil prévu sans demander d'autorisation : personne ne peut t'en donner pendant le passage."
+# Les règles de ce passage (27 décembre 2026, « un Alfred plus léger ») : le programme les colle au message
+# de lancement, section par section (fiche.mjs). Avant, Alfred rouvrait des fiches entières à chaque
+# fois, et pouvait en oublier. Un raté : il lit les fiches lui même, comme avant.
+vocal=()
+(( recus > 0 )) && grep -q "(vocal" "$RECU" 2>/dev/null && vocal=(--vocal)
+regles=$(node fiche.mjs passage "$mode" "${vocal[@]}" 2>> "$LOG")
+if [[ -n "$regles" ]]; then
+  consigne="$consigne
+
+LES RÈGLES DE CE PASSAGE. Elles disent COMMENT répondre et te présenter, pas ce que l'agence a décidé sur le sujet. Avant de donner un avis, un prix, une règle ou un texte, lis la section du sujet : node fiche.mjs \"<titre>\", ou node fiche.mjs cherche <mot> si tu ne la connais pas (voir « Tes fiches »).
+
+$regles"
+else
+  echo "$(date) : fiche.mjs n'a rien rendu, Alfred lit ses fiches entières" >> "$LOG"
+  consigne="$consigne Commence par lire fiches/telegram.md et fiches/reactivite.md."
+fi
 # La sortie de Claude (JSON : réussi ou raté, et pourquoi) : etat/sortie.json, ou etat/sortie-reponse.json.
 SORTIE="etat/sortie${ENVOI#etat/envoi}.json"
 lancer() {

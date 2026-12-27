@@ -225,10 +225,12 @@ Fichiers, dans `supabase/functions/ttp-mcp/` : `tools.ts` (outils pour tous), `a
      déjà relevé), `besoinValidation` rend `libreSi`, vérifié en base par `ttp-mcp/verrou.ts` ;
      l'ajouter alors à `LIBRES_SELON_APPEL` et à `agir`.
    - Si Alfred doit s'en servir : le citer dans la fiche du sujet (`agents/alfred/fiches/`),
-     jamais dans son tronc `agents/alfred/CLAUDE.md`, limité à 40 000 caractères et déjà
+     jamais dans son tronc `agents/alfred/CLAUDE.md`, limité à 37 000 caractères et déjà
      presque plein (test `agents/alfred/tests/consignes.test.ts`, contrôle « build »). Pas de
      tiret long, et chaque renvoi « voir « … » » doit mener à une section qui existe (même
-     test).
+     test). Une nouvelle section doit être citée dans la liste « Tes fiches » du tronc, ou donnée
+     par un passage ou un kit de `agents/alfred/fiche.mjs` (test `fiche.test.ts`), sinon Alfred
+     ne la trouve pas.
    - Alfred reçoit `alfred.sh` et ses fiches après la fusion, à sa mise à jour de 4 h : rien à
      faire sur l'iMac. Quand Marc lui écrit, tous les outils lui sont ouverts dès le
      déploiement de `ttp-mcp`.
