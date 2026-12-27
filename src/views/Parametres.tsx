@@ -39,6 +39,7 @@ import { FolderTabs } from "@/components/ui/folder-tabs";
 import { useNavSub } from "@/lib/navSub";
 import { bestHit, entriesOfTab, entryAnchor, groupHits, pagesVisibility, searchSettings, sectionAnchor, settingsTabs, settingsTarget, settingsTargetFor, type SettingsEntry } from "@/lib/settingsSearch";
 import { couper } from "../../supabase/functions/_shared/texteSur.ts";
+import fondVerre from "@/assets/verre/fond-flou.webp";
 
 /**
  * Préférences de notifications (agence) — stockées dans le blob `notifPrefs`.
@@ -591,14 +592,14 @@ function TeamNameField() {
 const PREVIEW_COLORS = {
   studio: { bg: "#f4f5f7", side: "#ffffff", card: "#ffffff", line: "#ecedf0", strong: "#0b0b0d", accent: "#2563eb" },
   noir: { bg: "#0e0e10", side: "#18181b", card: "#18181b", line: "#2a2a2e", strong: "#f5f5f7", accent: "#3b82f6" },
-  // Verre : le fond gris du thème en petit, cartes transparentes par-dessus.
+  // Verre : la photo du thème en petit, deux vitres fumées par-dessus, la page active en blanc.
   verre: {
-    bg: "radial-gradient(120% 95% at 100% 0%, #aab1c2 0%, rgba(170, 177, 194, 0) 64%), radial-gradient(110% 95% at 0% 100%, #b4bac8 0%, rgba(180, 186, 200, 0) 60%), #eceef2",
-    side: "rgba(255, 255, 255, 0.4)",
-    card: "rgba(255, 255, 255, 0.45)",
-    line: "rgba(20, 28, 50, 0.16)",
-    strong: "#0b0b0d",
-    accent: "#1c4bd2",
+    bg: `#1d2123 url(${fondVerre}) center / cover`,
+    side: "rgba(20, 23, 25, 0.5)",
+    card: "rgba(13, 15, 17, 0.62)",
+    line: "rgba(255, 255, 255, 0.3)",
+    strong: "#f5f5f7",
+    accent: "#ffffff",
   },
 } as const;
 
@@ -672,7 +673,7 @@ function ThemeCard() {
           );
         })}
       </div>
-      <p className="mt-3 text-[12px] leading-snug text-muted-foreground">Clair par défaut, Noir le soir. Verre : des cartes transparentes, comme des vitres, sur un fond gris doux. Auto suit le réglage de l'appareil.</p>
+      <p className="mt-3 text-[12px] leading-snug text-muted-foreground">Clair par défaut, Noir le soir. Verre : un verre fumé posé sur un paysage, texte blanc. Auto suit le réglage de l'appareil.</p>
     </Card>
   );
 }

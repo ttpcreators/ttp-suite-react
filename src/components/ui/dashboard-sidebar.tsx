@@ -26,8 +26,11 @@ export type SbGroup = { id: string; label: string; icon: LucideIcon; fixed?: boo
  * un fond gris clair bordé d'un trait (#F4F5F7 / #ECEDF0), qui GLISSE d'une ligne à l'autre ;
  * sections repliables par un chevron à gauche ; nombres en texte gris, bordeaux pour les
  * retards. Pas de rail, pas de pilule noire. Partagé agence, créateurs et freelances.
+ * Thème Verre : la page active devient une pastille blanche à texte sombre. Le bloc VERRE de
+ * index.css s'accroche à trois classes sans style propre : `sb-on` (le fond actif), `sb-actif`
+ * (la ligne active) et `sb-count` (une pastille de nombre).
  */
-const ACTIVE_BG = "border-border bg-background shadow-[0_1px_2px_rgba(11,11,13,0.05)]";
+const ACTIVE_BG = "sb-on border-border bg-background shadow-[0_1px_2px_rgba(11,11,13,0.05)]";
 const ACTIVE_TEXT = "text-foreground";
 const HOVER_BG = "hover:bg-rowhover";
 /** Fond du menu (jeton `--nav`, blanc en clair). */
@@ -41,7 +44,7 @@ const PILL_SPRING = { type: "spring", stiffness: 520, damping: 44, mass: 0.7 } a
 export const sbItemCls = (active: boolean, pill = false) =>
   cn(
     "relative isolate flex h-[34px] w-full select-none items-center gap-[11px] rounded-[12px] border px-2 text-left text-[14px] text-foreground transition-[background-color] duration-[var(--dur-press)] focus-visible:outline-offset-[-2px]",
-    active ? (pill ? "border-transparent" : ACTIVE_BG) : cn("border-transparent", HOVER_BG),
+    active ? cn("sb-actif", pill ? "border-transparent" : ACTIVE_BG) : cn("border-transparent", HOVER_BG),
   );
 /** Icône d'une ligne de menu (gris foncé, même actif). */
 export const sbIconCls = (_active: boolean) => "h-4 w-4 shrink-0 text-foreground/65 transition-colors";
@@ -49,7 +52,7 @@ export const sbIconCls = (_active: boolean) => "h-4 w-4 shrink-0 text-foreground
 export const sbRailCls = (active: boolean) =>
   cn(
     "grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border transition-[color,background-color] duration-[var(--dur-press)]",
-    active ? cn(ACTIVE_BG, ACTIVE_TEXT) : cn("border-transparent text-foreground/60 hover:text-foreground", HOVER_BG),
+    active ? cn("sb-actif", ACTIVE_BG, ACTIVE_TEXT) : cn("border-transparent text-foreground/60 hover:text-foreground", HOVER_BG),
   );
 const rowKey = (groupId: string, itemId: string) => `r:${groupId}/${itemId}`;
 const childKey = (itemId: string, childId: string) => `c:${itemId}/${childId}`;
@@ -105,7 +108,7 @@ export function SbCount({ n, className, tone }: { n: number; className?: string;
       aria-label={what}
       className={cn(
         // Dans un rond blanc en relief (Marc, 22/12).
-        "grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-surface px-1.5 text-[12px] leading-none tabular-nums shadow-[0_1px_2px_rgba(0,0,0,0.08),0_0_0_1px_rgba(0,0,0,0.04)]",
+        "sb-count grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-surface px-1.5 text-[12px] leading-none tabular-nums shadow-[0_1px_2px_rgba(0,0,0,0.08),0_0_0_1px_rgba(0,0,0,0.04)]",
         // Chiffres en bleu (Marc, 22/12) ; les retards restent en rouge.
         tone === "late" ? "font-medium text-late" : "font-medium text-primary",
         className,
@@ -320,7 +323,7 @@ function ItemBlock({
                       aria-current={on ? "page" : undefined}
                       className={cn(
                         "relative isolate flex h-[30px] w-full select-none items-center gap-2.5 rounded-[12px] px-2 text-left text-[13px] transition-[color,background-color] duration-[var(--dur-press)] focus-visible:outline-offset-[-2px]",
-                        on ? "text-foreground" : cn("text-foreground/70 hover:text-foreground", HOVER_BG),
+                        on ? "sb-actif text-foreground" : cn("text-foreground/70 hover:text-foreground", HOVER_BG),
                         pin && "pr-9",
                       )}
                     >

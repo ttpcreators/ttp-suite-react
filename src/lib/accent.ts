@@ -24,8 +24,8 @@ export function initAccent(): void {
   }
 }
 
-// ── Thème mémorisé par appareil : Clair (par défaut, valeur « studio »), Verre (cartes transparentes,
-// à choisir soi-même), Noir, ou Auto (suit l'appareil) ──
+// ── Thème mémorisé par appareil : Clair (par défaut, valeur « studio »), Verre (un verre fumé posé
+// sur une photo, sombre, à choisir soi-même), Noir, ou Auto (suit l'appareil) ──
 const THEME_KEY = "ttp:theme";
 export type ThemeChoice = "studio" | "verre" | "noir" | "auto";
 export type ResolvedTheme = Exclude<ThemeChoice, "auto">;
@@ -70,7 +70,7 @@ export function setThemeChoice(choice: ThemeChoice): void {
 }
 
 /** Verre : teinte du haut de l'écran sur téléphone (la même que dans index.html). */
-const VERRE_BAR = "#e6e9ee";
+const VERRE_BAR = "#22272b";
 
 /** Style de barre d'état lu au lancement (iPhone : l'app installée ne le relit qu'au prochain lancement). */
 let launchBarStyle: string | null = null;
@@ -81,7 +81,9 @@ const isStandalone = () =>
 /** Pose le thème sur <html> : attribut data-theme, classe .dark (variante Tailwind) et barre d'état. */
 export function applyTheme(theme: ResolvedTheme): void {
   const el = document.documentElement;
-  const dark = theme === "noir";
+  // Noir et Verre sont deux thèmes sombres : même classe .dark (jetons et variantes « dark: »
+  // du Noir, que le bloc VERRE de index.css complète), même barre d'état.
+  const dark = theme !== "studio";
   const bar = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
   launchBarStyle ??= bar?.getAttribute("content") ?? "default";
   const wanted = dark ? "black-translucent" : "default";
@@ -97,6 +99,6 @@ export function applyTheme(theme: ResolvedTheme): void {
   // Posée au lancement par index.html pour le squelette : elle suit ensuite le thème choisi.
   el.classList.toggle("boot-verre", theme === "verre");
   // Couleur de la barre d'état (iPhone : appliquée au prochain lancement de l'app installée).
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0e0e10" : theme === "verre" ? VERRE_BAR : "#f4f5f7");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "verre" ? VERRE_BAR : dark ? "#0e0e10" : "#f4f5f7");
   document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute("content", dark ? "black-translucent" : "default");
 }
