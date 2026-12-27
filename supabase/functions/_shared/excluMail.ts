@@ -58,7 +58,7 @@ const echappe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * en a qu'un dans le roster (`roster` : tous les noms). « Bonjour Zoé » salue quelqu'un de la
  * marque : ce prénom là ne compte pas.
  */
-export function createursCites(liste: readonly Exclusivite[], roster: readonly string[], texte: string): string[] {
+export function createursCites(liste: readonly Pick<Exclusivite, "creator">[], roster: readonly string[], texte: string): string[] {
   const t = plie(texte);
   const cite = (mot: string) => new RegExp(`(?<![a-z0-9@._-])${echappe(mot)}(?![a-z0-9_@-]|\\.[a-z0-9])`).test(t);
   const saluts = "(?<!(?:bonjour|bonsoir|hello|salut|coucou|hi|chere?|merci)\\s+)";

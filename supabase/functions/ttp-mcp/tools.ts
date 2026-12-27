@@ -106,7 +106,7 @@ import { FORMATS, dealsDepuis, prixConseille, textePrix } from "../_shared/prixC
 import { permisParFamille, textePermis, trierEcarts, type Proposition } from "../_shared/permis.ts";
 import { ANGLES, tauxParAngle, texteTaux, type Brouillon, type Echange } from "../_shared/tauxReponse.ts";
 import { casClient, marquesAutour, previsionMois, textePrevision, type PostCite } from "../_shared/croissance.ts";
-import { ENTETE_KIT, verifierKitsDuMail } from "./kitGarde.ts";
+import { copiesInterdites, ENTETE_KIT, verifierKitsDuMail } from "./kitGarde.ts";
 import { tacheEnDouble, texteDejaLa, type TacheOuverte } from "../_shared/todoDoublon.ts";
 import { taskEventTitles } from "../_shared/taskEvent.ts";
 import { CONTRACT_DRAFTS_KEY, DRAFT_OPTS, choisirCreateur, estRepresentation, lireBrouillons, normaliserBrouillon, resumeBrouillon } from "../_shared/contractDraft.ts";
@@ -3748,7 +3748,7 @@ const brouillonMail: Tool = {
     // le brouillon de prospection n'est pas préparé (kitGarde.ts, _shared/mediakitControle.ts).
     const kitsJoints = piecesKit(a.pieces_jointes);
     const kit = await verifierKitsDuMail(sb, {
-      createur: str(a.createur, 80), alias, a: adressesDe(to), copies: cci, objet: str(a.objet, 300), texte: str(a.message, 20000),
+      createur: str(a.createur, 80), concerne: str(a.concerne, 80), alias, a: adressesDe(to), copies: cci, objet: str(a.objet, 300), texte: str(a.message, 20000),
       reponse: /^[A-Za-z0-9]+$/.test(fil), pieces: kitsJoints, chiffresKit: a.chiffres_kit,
     });
     if (kit.refus) return fail(kit.refus);
@@ -3880,6 +3880,13 @@ const brouillonMail: Tool = {
         ancien: avant, cci: copie.cci, explicite: sansCci || cci.length > 0, a: adressesDe(to),
         objet: str(a.objet, 300), texte: str(a.message, 20000), roster, createurs: concernes, sansCreateur: a.sans_createur === true,
       });
+      // Une copie gardée de l'ancienne version suit la même règle : jamais un autre créateur
+      // (contrôlée comme à l'envoi : ce que l'ancien appel avait indiqué n'est plus connu).
+      const interdit = await copiesInterdites(sb, {
+        createur: str(a.createur, 80), concerne: str(a.concerne, 80), alias, a: adressesDe(to), copies: maj.cci,
+        objet: str(a.objet, 300), texte: str(a.message, 20000), reponse, pieces: kitsJoints, envoiBrouillon: true,
+      });
+      if (interdit) throw new Error(`${interdit} Cette copie vient de la version précédente : rappelle avec \`cci\` (la bonne liste, ou « aucun »).`);
       return maj.cci;
     };
     try {

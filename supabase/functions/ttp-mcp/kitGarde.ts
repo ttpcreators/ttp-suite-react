@@ -12,10 +12,13 @@
 // Depuis le 23/12/2026, le même contrôle lit aussi les exclusivités (_shared/excluMail.ts) : un
 // créateur sous exclusivité confirmée n'est ni proposé ni envoyé à une marque concurrente. Les
 // relances de la file aussi ; une réponse hors de la file reçoit une remarque à sa préparation.
+// Depuis le 27/12/2026, il lit aussi les copies (_shared/cciGarde.ts) : un créateur n'est jamais en
+// Cc ou Cci d'un mail qui concerne un autre créateur, réponses comprises.
 // ============================================================================
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { readAppState } from "../_shared/appState.ts";
+import { createursEnCopie, refusCopies } from "../_shared/cciGarde.ts";
 import { controleExclusivites, createursCites, marquesDuMail, type FicheMarque } from "../_shared/excluMail.ts";
 import { readExclusivites } from "../_shared/exclusivites.ts";
 import { ilikeExact } from "../_shared/ilikeExact.ts";
@@ -33,6 +36,8 @@ export const ENTETE_KIT = "X-TTP-Kit";
 
 export type MailAVerifier = {
   createur?: string;
+  /** Hors prospection : le créateur dont parle le mail (paramètre `concerne`). */
+  concerne?: string;
   alias?: string;
   /** Destinataires (À). */
   a: string[];
@@ -90,8 +95,48 @@ async function exclusivitesDuMail(sb: SupabaseClient, m: MailAVerifier, registre
   return m.envoiBrouillon && r.refus ? { ...r, refus: r.refus.replace("Rien n'est préparé ni envoyé", "Rien n'est envoyé") } : r;
 }
 
+type AliasCreateur = { creator?: string | null; alias?: string | null; aliases?: string[] | null };
+
+/**
+ * Un créateur en copie d'un mail qui ne le concerne pas : le message de refus, sinon null.
+ * Sans copie, rien n'est lu. Lecture impossible : refus (ou nouvel essai plus tard dans la file),
+ * jamais un envoi sans contrôle.
+ */
+export async function copiesInterdites(sb: SupabaseClient, m: MailAVerifier): Promise<string | null> {
+  if (!m.copies.some((x) => x.includes("@"))) return null;
+  const [fiches, reglages] = await Promise.all([roster(sb), sb.from("creator_mail_settings").select("*")]);
+  if (!fiches || reglages.error) {
+    console.error("kitGarde copies : adresses des créateurs illisibles", reglages.error?.message ?? "roster");
+    if (m.enFile) throw new Error("adresses des créateurs illisibles");
+    return "Vérification des copies impossible (lecture des adresses des créateurs) : rien n'est parti. Réessaie dans quelques minutes.";
+  }
+  const alias = (reglages.data as AliasCreateur[] | null) ?? [];
+  const annuaire = fiches.map((c) => ({
+    nom: c.name,
+    adresses: [c.email, c.email_pro, ...alias.filter((x) => plie(x.creator) === plie(c.name)).flatMap((x) => [x.alias, ...(x.aliases ?? [])])],
+  }));
+  const enCopie = createursEnCopie(m.copies, annuaire);
+  if (!enCopie.length) return null;
+  const noms = fiches.map((c) => c.name);
+  const cites = (texte: string) => [...new Set([
+    ...createursDuMail(fiches, { texte }).map((c) => c.name),
+    ...createursCites(noms.map((creator) => ({ creator })), noms, texte),
+  ])];
+  const nommes = [
+    ...[m.createur, m.concerne].filter((x): x is string => !!x).flatMap((x) => createursDuMail(fiches, { createur: x })),
+    ...(m.alias ? createursDuMail(fiches, { alias: m.alias, aliases: alias }) : []),
+  ].map((c) => c.name);
+  return refusCopies({
+    enCopie, nommes: [...new Set(nommes)], cites: cites(`${m.objet}\n${m.texte}\n${m.pieces.map((p) => p.site ? p.nom : "").join("\n")}`),
+    citesObjet: cites(m.objet), reponse: m.reponse, envoi: !!m.envoiBrouillon,
+  });
+}
+
 /** Vérifie les media kits d'un mail, et les exclusivités des créateurs qu'il propose. */
 export async function verifierKitsDuMail(sb: SupabaseClient, m: MailAVerifier, maintenant = new Date()): Promise<Verdict> {
+  // Avant tout le reste : la règle vaut aussi pour une simple réponse, qui sort juste après.
+  const copies = await copiesInterdites(sb, m);
+  if (copies) return refuse(copies);
   const texte = `${m.objet}\n${m.texte}`;
   const prospection = !m.reponse || m.pieces.length > 0 || slugsCites(texte).length > 0;
   // Un brouillon de réponse envoyé hors de la file : Marc vient de le valider, remarque déjà donnée.
