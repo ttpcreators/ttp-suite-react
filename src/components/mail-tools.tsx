@@ -503,7 +503,7 @@ export function ReplyBox({
           aria-label="Ta réponse"
           className="block max-h-80 min-h-[96px] w-full resize-none bg-transparent px-4 py-3 text-[13px] leading-relaxed text-foreground outline-none [field-sizing:content] placeholder:text-faint"
         />
-        {att.files.length > 0 && <div className="px-3.5 pb-2.5"><AttachChips files={att.files} onRemove={att.remove} /></div>}
+        {att.files.length > 0 && <div className="px-3.5 pb-2.5"><AttachChips files={att.files} onRemove={att.remove} onRename={att.rename} /></div>}
         {claude && aiOpen && !ai.waiting && <ClaudeConsigne withThread={!!claude.messages?.length} onStart={(c, a) => void ai.start(c, a)} onCopy={(c, a) => void ai.copy(c, a)} onClose={() => setAiOpen(false)} />}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border px-3.5 py-2 text-[12px] text-muted-foreground">
           <AttachButton onFiles={(f) => void att.add(f)} total={att.total} />
@@ -541,7 +541,7 @@ export function ReplyBox({
         <AddressInput value={bcc} onChange={setBcc} placeholder="Cci (invisible pour les autres) : adresse@exemple.com" className={field} autoFocus inputMode="email" />
       )}
       {showSender && <SenderLine s={sender} className="px-1" />}
-      <AttachChips files={att.files} onRemove={att.remove} />
+      <AttachChips files={att.files} onRemove={att.remove} onRename={att.rename} />
       <div className="flex items-end gap-2 rounded-xl border border-border bg-surface p-1.5 pl-3.5 focus-within:border-primary">
         <textarea
           ref={ref}
@@ -728,7 +728,7 @@ function ForwardPanel({
               <span className="block text-faint">Les pièces jointes d'origine ne sont pas transférées.</span>
             ) : null}
           </div>
-          <AttachChips files={att.files} onRemove={att.remove} />
+          <AttachChips files={att.files} onRemove={att.remove} onRename={att.rename} />
         </div>
         {ask ? (
           <KeepDraftBar onKeep={onClose} onDiscard={() => { writeDraft(key, null); onClose(); }} />
@@ -814,6 +814,11 @@ const NO_FILES: OutAttachment[] = [];
  * nom a changé, marque ou créateur corrigé).
  */
 const prefillFiles = new WeakSet<OutAttachment>();
+/**
+ * Pièce d'office renommée à la main → la pièce telle que préparée : son titre est repris
+ * quand la même préparation est rouverte (envoi annulé ou échoué), sans la joindre deux fois.
+ */
+const prefillRenamed = new WeakMap<OutAttachment, OutAttachment>();
 /** Mêmes pièces jointes (nom et taille), dans le même ordre. */
 const sameFiles = (a: OutAttachment[], b: OutAttachment[]) => a.length === b.length && a.every((f, i) => f.filename === b[i].filename && f.size === b[i].size);
 
@@ -901,7 +906,18 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
     for (const f of files) prefillFiles.add(f);
     return files;
   });
-  const att = useAttachments(() => [...seedFiles, ...getDraftFiles(dkey).filter((f) => !prefillFiles.has(f))]);
+  const att = useAttachments(() => {
+    const kept = getDraftFiles(dkey);
+    return [...seedFiles.map((f) => kept.find((k) => prefillRenamed.get(k) === f) ?? f), ...kept.filter((f) => !prefillFiles.has(f))];
+  });
+  // Titre donné à une pièce : une pièce d'office renommée reste une pièce d'office.
+  const renameFile = (i: number, titre: string) => {
+    const before = att.files[i];
+    const renamed = att.rename(i, titre);
+    if (!renamed || !prefillFiles.has(before)) return;
+    prefillFiles.add(renamed);
+    prefillRenamed.set(renamed, prefillRenamed.get(before) ?? before);
+  };
 
   const hasContent = !!(to.trim() || cc.trim() || bcc.trim() || subject.trim() || body.trim() || att.files.length);
   // Brouillon Gmail : une copie locale n'est gardée que s'il a été modifié sur cet appareil.
@@ -1116,7 +1132,7 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
                 aria-label="Message"
                 className="block min-h-[220px] w-full flex-1 resize-none bg-transparent px-4 py-3 text-[13px] leading-relaxed text-foreground outline-none placeholder:text-faint"
               />
-              {att.files.length > 0 && <div className="px-4 pb-3"><AttachChips files={att.files} onRemove={att.remove} onOpen={(i) => openAttachment(att.files[i])} /></div>}
+              {att.files.length > 0 && <div className="px-4 pb-3"><AttachChips files={att.files} onRemove={att.remove} onOpen={(i) => openAttachment(att.files[i])} onRename={renameFile} /></div>}
             </div>
             {ask ? (
               <KeepDraftBar onKeep={onClose} onDiscard={() => { writeDraft(dkey, null); onClose(); }} />
@@ -1177,7 +1193,7 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
             aria-label="Message"
             className="w-full resize-y rounded-md border border-border bg-surface px-3 py-2.5 text-[13px] leading-relaxed text-foreground outline-none placeholder:text-faint focus:border-primary"
           />
-          <AttachChips files={att.files} onRemove={att.remove} onOpen={(i) => openAttachment(att.files[i])} />
+          <AttachChips files={att.files} onRemove={att.remove} onOpen={(i) => openAttachment(att.files[i])} onRename={renameFile} />
         </div>
         {ask ? (
           <KeepDraftBar onKeep={onClose} onDiscard={() => { writeDraft(dkey, null); onClose(); }} />
