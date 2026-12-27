@@ -1,3 +1,5 @@
+import { CLE_LOCALE_FOND, barreGardee } from "./fondVerre";
+
 /**
  * Thème de l'appareil (Clair, Verre, Noir, Auto). La couleur d'accent est toujours le bleu
  * du thème : l'ancien choix de couleur et de dégradé (« ttp:accent ») est effacé au
@@ -69,8 +71,21 @@ export function setThemeChoice(choice: ThemeChoice): void {
   }
 }
 
-/** Verre : teinte du haut de l'écran sur téléphone (la même que dans index.html). */
+/** Verre : teinte du haut de l'écran sur téléphone (la même que dans index.html), ou celle
+ *  de la photo choisie par l'équipe, lue dans la copie gardée sur l'appareil. */
 const VERRE_BAR = "#22272b";
+function verreBar(): string {
+  try {
+    return barreGardee(localStorage.getItem(CLE_LOCALE_FOND)) ?? VERRE_BAR;
+  } catch {
+    return VERRE_BAR;
+  }
+}
+
+/** La photo du Verre vient de changer : la teinte du haut de l'écran la suit. */
+export function syncVerreBar(): void {
+  if (document.documentElement.dataset.theme === "verre") document.querySelector('meta[name="theme-color"]')?.setAttribute("content", verreBar());
+}
 
 /** Style de barre d'état lu au lancement (iPhone : l'app installée ne le relit qu'au prochain lancement). */
 let launchBarStyle: string | null = null;
@@ -99,6 +114,6 @@ export function applyTheme(theme: ResolvedTheme): void {
   // Posée au lancement par index.html pour le squelette : elle suit ensuite le thème choisi.
   el.classList.toggle("boot-verre", theme === "verre");
   // Couleur de la barre d'état (iPhone : appliquée au prochain lancement de l'app installée).
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "verre" ? VERRE_BAR : dark ? "#0e0e10" : "#f4f5f7");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "verre" ? verreBar() : dark ? "#0e0e10" : "#f4f5f7");
   document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute("content", dark ? "black-translucent" : "default");
 }

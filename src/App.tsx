@@ -27,6 +27,7 @@ import { markNavSeen } from "@/lib/navSeen";
 import { creatorNameById, useCreators } from "@/lib/useCreators";
 import { useAppState, saveAppStateKeyIf, updateAppStateKey, type AppState } from "@/lib/appState";
 import { DEFAULT_HIDDEN_PAGES, HIDDEN_PAGES_EVENT, hiddenPagesOf } from "@/lib/hiddenPages";
+import { useFondVerre } from "@/lib/fondVerreEquipe";
 import { maybeAutoRun } from "@/lib/diagnostics";
 import { applyTheme, getThemeChoice, resolveTheme, setThemeChoice, type ResolvedTheme, type ThemeChoice } from "@/lib/accent";
 import { Sidebar } from "@/components/Sidebar";
@@ -465,6 +466,9 @@ export default function App() {
   const [profile, setProfile] = useState<
     { role: string; creator_name: string | null } | null | undefined
   >(undefined);
+  // Photo de fond du Verre choisie par l'équipe (Paramètres → Apparence) : posée sur ce poste
+  // dès que le réglage est lu, et quand un collègue la change.
+  useFondVerre(profile?.role === "agency");
   // Chargement du profil : échec persistant après réessais → écran de secours (pas de
   // spinner infini). `profileReload` permet de relancer la tentative depuis l'UI.
   const [profileError, setProfileError] = useState(false);

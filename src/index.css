@@ -796,6 +796,10 @@ body {
    vitres : rien à recalculer quand on défile, et pas de repère créé pour les fenêtres
    ouvertes depuis l'intérieur.
 
+   La photo de l'équipe. L'agence peut choisir sa photo (Paramètres → Apparence) : l'app pose
+   alors --fond-net-choisi et --fond-flou-choisi sur <html> (lib/fondVerreEquipe.ts, et
+   index.html dès le lancement), qui passent devant les deux images d'origine.
+
    Deux règles de prudence, à garder si on y retouche :
    1. Le vrai flou (backdrop-filter) ne va QUE sur ce qui n'a rien d'autre dedans : menus,
       bulles, barre d'onglets du téléphone, voile sombre derrière une fenêtre. Un flou crée
@@ -807,7 +811,10 @@ body {
    Lisibilité : le menu ne porte que du texte blanc, son verre peut rester clair. La zone de
    contenu porte des chiffres et des couleurs d'état : sa teinte est plus dense, et les
    cartes y sont des creux un peu plus sombres. Tout est réglé pour tenir 4,5:1 au point le
-   plus clair de la photo ; changer la photo ou une teinte demande de refaire la mesure.
+   plus clair de la photo d'origine ; une photo choisie par l'équipe est assombrie d'office
+   derrière le verre pour tenir la même règle (lib/fondVerre.ts, qui reprend --glass-page,
+   --glass-menu et les textes les plus faibles : un test compare les deux). Changer la photo
+   d'origine demande de refaire la mesure.
    Retirer ce bloc (et « verre » dans applyTheme) rend l'app au Noir.
    ══════════════════════════════════════════════════════════════════════════ */
 [data-theme="verre"] {
@@ -818,7 +825,8 @@ body {
   --fond-x: calc((100vw - var(--fond-w)) / 2);
   --fond-y: calc((100dvh - var(--fond-h)) / 2);
   --vitre-marge: 0px; /* écart entre le bord de la fenêtre et une vitre */
-  --fond-flou: url("./assets/verre/fond-flou.webp"); /* la photo vue à travers le verre */
+  /* La photo vue à travers le verre : celle de l'équipe, sinon celle d'origine. */
+  --fond-flou: var(--fond-flou-choisi, url("./assets/verre/fond-flou.webp"));
 
   /* La matière : un verre fumé, gris neutre. */
   --glass-rim: rgba(255, 255, 255, 0.16); /* bord clair d'une vitre ou d'une carte */
@@ -865,7 +873,7 @@ body {
 html.boot-verre,
 html[data-theme="verre"] {
   background-color: #1d2123;
-  background-image: url("./assets/verre/fond.webp");
+  background-image: var(--fond-net-choisi, url("./assets/verre/fond.webp"));
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;

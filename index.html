@@ -42,8 +42,20 @@
         } else if (t === "verre") {
           // Thème Verre (sombre) : son fond et le haut de l'écran (barre d'état) dès le lancement.
           h.classList.add("boot-verre");
+          // Photo choisie par l'équipe (Paramètres › Apparence), gardée sur l'appareil par
+          // lib/fondVerreEquipe.ts : posée avant le premier dessin.
+          var barre = "#22272b";
+          try {
+            var f = JSON.parse(localStorage.getItem("ttp:verre-fond") || "null");
+            if (f && /^https:\/\/[a-z0-9.-]+\/storage\/v1\/object\/public\/avatars\/verre\/[A-Za-z0-9_-]+\.(webp|jpg)$/.test(f.net) &&
+                /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+\/]+={0,2}$/.test(f.flou) && /^#[0-9a-f]{6}$/.test(f.barre)) {
+              h.style.setProperty("--fond-net-choisi", 'url("' + f.net + '")');
+              h.style.setProperty("--fond-flou-choisi", 'url("' + f.flou + '")');
+              barre = f.barre;
+            }
+          } catch (e) {}
           document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').setAttribute("content", "black-translucent");
-          document.querySelector('meta[name="theme-color"]').setAttribute("content", "#22272b");
+          document.querySelector('meta[name="theme-color"]').setAttribute("content", barre);
         }
         // Animation d'ouverture (Marc, 22/12/2026) : téléphone, au lancement seulement (pas au rechargement).
         if (matchMedia("(max-width: 767px)").matches && !matchMedia("(prefers-reduced-motion: reduce)").matches &&
