@@ -72,16 +72,35 @@ export function alfredHorsLigne(now: Date, vuLe: string | null, alerteLe: string
  *   vide                        → seulement l'adresse de la photo, sans rien changer dans l'app.
  * null : cible illisible (refusée).
  */
-export type CiblePhoto = { kind: "aucune" } | { kind: "createur"; id: string } | { kind: "mediakit"; id: string; cle: string };
+export type CiblePhoto = { kind: "aucune" } | { kind: "createur"; id: string; nom?: string } | { kind: "mediakit"; id: string; cle: string; nom?: string };
 export function cibleDePhoto(cible: unknown): CiblePhoto | null {
   const c = String(cible ?? "").trim().toLowerCase();
   if (!c) return { kind: "aucune" };
   const uuid = "([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})";
+  // Un prénom ou un nom à la place de l'id : le pont le cherche au roster (27 décembre 2026).
+  const nom = "([\\p{L}][\\p{L} .'’-]{1,59})";
   let m = c.match(new RegExp(`^createur:${uuid}$`));
   if (m) return { kind: "createur", id: m[1] };
   m = c.match(new RegExp(`^mediakit:${uuid}:([a-z0-9_-]{1,30})$`));
-  if (m) return { kind: "mediakit", id: m[1], cle: m[2] };
+  // Un emplacement que la page n'affiche pas : refusé, sinon la photo disparaît sans rien dire.
+  if (m) return CLES_PHOTO.test(m[2]) ? { kind: "mediakit", id: m[1], cle: m[2] } : null;
+  m = c.match(new RegExp(`^createur:${nom}$`, "u"));
+  if (m) return { kind: "createur", id: "", nom: m[1].trim() };
+  m = c.match(new RegExp(`^mediakit:${nom}:([a-z0-9_-]{1,30})$`, "u"));
+  if (m && CLES_PHOTO.test(m[2])) return { kind: "mediakit", id: "", nom: m[1].trim(), cle: m[2] };
   return null;
+}
+
+/** Les emplacements que l'éditeur et la page publique connaissent. */
+const CLES_PHOTO = /^(hero|contact|instagram|tiktok|youtube|snapchat|twitch|facebook|capture-[1-6])$/;
+
+/** Le créateur nommé, au roster : son nom entier, sinon son prénom s'il est le seul à le porter. */
+export function createurNomme<T extends { name?: unknown }>(roster: T[], nom: string): T | { erreur: string } {
+  const n = (s: unknown) => String(s ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
+  const vu = roster.filter((r) => n(r.name) === n(nom));
+  const l = vu.length ? vu : roster.filter((r) => n(r.name).split(/\s+/)[0] === n(nom));
+  if (l.length === 1) return l[0];
+  return { erreur: l.length ? `plusieurs créateurs s'appellent « ${nom} » : ${l.map((r) => String(r.name)).join(", ")}` : `« ${nom} » n'est pas au roster` };
 }
 
 /** « capture-3 » → 2 (la place dans mediakit.statsShots) ; null : une autre photo du kit. */
