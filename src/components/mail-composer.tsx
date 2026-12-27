@@ -356,7 +356,7 @@ export function MailComposer({ open, contact, onClose, onSent, defaultBox = "par
                 placeholder="Ton message…"
                 className="w-full resize-y rounded-md border border-border bg-surface px-3 py-2.5 text-[13px] leading-relaxed outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
               />
-              <AttachChips files={att.files} onRemove={att.remove} />
+              <AttachChips files={att.files} onRemove={att.remove} onRename={att.rename} />
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3">
