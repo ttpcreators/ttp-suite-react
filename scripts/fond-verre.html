@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8" />
+<title>Photo de fond du thème Verre</title>
+<!--
+  La photo de fond du thème Verre (src/assets/verre/) : des crêtes boisées dans la brume.
+  Elle est DESSINÉE par ce fichier, point par point : aucune image n'est chargée, donc aucun
+  droit d'auteur à vérifier.
+
+  Pour la refaire : ouvrir ce fichier dans Chrome, attendre quelques secondes, cliquer sur
+  les deux liens et ranger les deux fichiers dans src/assets/verre/ :
+    fond.webp       la photo nette (2560 × 1600), le fond de la fenêtre ;
+    fond-flou.webp  la même, petite et floutée d'avance : ce qu'on voit à travers le verre.
+  Réglages dans l'adresse : ?seed=7 (un autre nombre = un autre paysage) et ?sigma=8 (le flou).
+  Après un changement de photo, refaire la mesure de lisibilité (voir le bloc VERRE de
+  src/index.css) : le texte doit tenir 4,5:1 au point le plus clair.
+-->
+<div id="liens" style="font: 14px system-ui; padding: 12px">Dessin en cours…</div>
+<canvas id="c" style="max-width: 100%"></canvas>
+<script>
+  const W = 2560, H = 1600;
+  const P = new URLSearchParams(location.search);
+  const SEED = +(P.get("seed") || 7);
+  const SIGMA = +(P.get("sigma") || 8);
+  function mulberry32(a) { return function () { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  const R = mulberry32(SEED);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const mix3 = (A, B, t) => [lerp(A[0], B[0], t), lerp(A[1], B[1], t), lerp(A[2], B[2], t)];
+  const rgb = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+
+  function tab(n) { const t = new Float32Array(n); for (let i = 0; i < n; i++) t[i] = R(); return t; }
+  function bruit1() { const t = tab(2048); return (x) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return lerp(t[i & 2047], t[(i + 1) & 2047], u); }; }
+  function fbm1(n, x, oct = 5) { let a = 0.5, s = 0, f = 1, m = 0; for (let o = 0; o < oct; o++) { s += a * n(x * f + o * 31.7); m += a; a *= 0.5; f *= 2.03; } return s / m; }
+  function bruit2() { const t = tab(65536); const g = (i, j) => t[((j & 255) << 8) | (i & 255)]; return (x, y) => { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy); return lerp(lerp(g(i, j), g(i + 1, j), ux), lerp(g(i, j + 1), g(i + 1, j + 1), ux), uy); }; }
+  function fbm2(n, x, y, oct = 5) { let a = 0.5, s = 0, f = 1, m = 0; for (let o = 0; o < oct; o++) { s += a * n(x * f + o * 13.1, y * f + o * 7.7); m += a; a *= 0.5; f *= 2.02; } return s / m; }
+  const toile = (w, h) => { const k = document.createElement("canvas"); k.width = w; k.height = h; return k; };
+
+  /** Nappe de brume : une texture de bruit étirée, en transparence. */
+  function nappe(w, h, sx, sy, lo, hi, col) {
+    const n = bruit2(), k = toile(w, h), x = k.getContext("2d"), d = x.createImageData(w, h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const a = smooth(lo, hi, fbm2(n, i / sx, j / sy)), p = (j * w + i) * 4;
+      // Bords haut et bas fondus : la nappe ne finit jamais par un trait.
+      const bord = smooth(0, 0.3, j / h) * smooth(0, 0.3, 1 - j / h);
+      d.data[p] = col[0]; d.data[p + 1] = col[1]; d.data[p + 2] = col[2]; d.data[p + 3] = a * bord * 255;
+    }
+    x.putImageData(d, 0, 0);
+    return k;
+  }
+
+  /** Un sapin en silhouette : des étages de branches qui retombent, un peu irréguliers. */
+  function sapin(x2, x, yb, h, col) {
+    const pas = h < 36 ? 4.5 : h < 110 ? 8 : 12.5;
+    const etages = Math.max(3, Math.round(h / pas));
+    const maigre = R() < 0.14 ? 0.6 : 1;
+    const wB = h * (0.14 + 0.09 * R()) * maigre;
+    const penche = (R() - 0.5) * h * 0.05;
+    const hE = (h * 0.9) / etages;
+    const tronc = Math.max(0.8, h * 0.011);
+    const G = [], D = [];
+    for (let i = 0; i <= etages; i++) {
+      const t = i / etages;
+      const y = yb - h * (0.1 + 0.9 * t);
+      const w = wB * Math.pow(1 - t, 0.82) + 0.5;
+      const xc = x + penche * t;
+      const jg = 0.66 + 0.6 * R(), jd = 0.66 + 0.6 * R();
+      G.push([xc - w * jg, y + hE * (0.3 + 0.55 * R()), xc - w * jg * (0.34 + 0.16 * R()), y - hE * 0.32]);
+      D.push([xc + w * jd, y + hE * (0.3 + 0.55 * R()), xc + w * jd * (0.34 + 0.16 * R()), y - hE * 0.32]);
+    }
+    x2.beginPath();
+    x2.moveTo(x - tronc, yb);
+    x2.lineTo(x - tronc, yb - h * 0.1);
+    for (let i = 0; i <= etages; i++) { x2.lineTo(G[i][0], G[i][1]); x2.lineTo(G[i][2], G[i][3]); }
+    x2.lineTo(x + penche, yb - h * 1.03);
+    for (let i = etages; i >= 0; i--) { x2.lineTo(D[i][2], D[i][3]); x2.lineTo(D[i][0], D[i][1]); }
+    x2.lineTo(x + tronc, yb - h * 0.1);
+    x2.lineTo(x + tronc, yb);
+    x2.closePath();
+    x2.fillStyle = col;
+    x2.fill();
+  }
+  /** Une rangée de sapins le long d'une ligne de sol. */
+  function rangee(x2, yf, hMoy, col, serre = 1) {
+    let x = -hMoy;
+    while (x < W + hMoy) {
+      const h = hMoy * (0.5 + 1.05 * Math.pow(R(), 1.7));
+      if (R() > 0.07) sapin(x2, x, yf(x) + h * 0.1, h, rgb(mix3(col, FORET, R() * 0.12)));
+      x += hMoy * (0.15 + 0.44 * R()) * serre;
+    }
+  }
+
+  /** Une pente boisée : chaque rangée pose son sol puis ses sapins ; un voile de brume entre deux rangées. */
+  function boise(x2, y, col, arbre, nr, croissance, serre, voile) {
+    let dy = 0;
+    for (let r = 0; r <= nr; r++) {
+      if (r) { x2.globalCompositeOperation = "source-atop"; x2.fillStyle = rgb(BRUME, voile); x2.fillRect(0, 0, W, H); x2.globalCompositeOperation = "source-over"; }
+      const hM = arbre * (1 + croissance * r), nr1 = bruit1(), d1 = R() * 500, dyr = dy;
+      const yr = r ? (x) => y(x) + dyr + hM * 0.45 * (fbm1(nr1, (x + d1) / (hM * 6), 3) - 0.5) : y;
+      const cr = mix3(col, FORET, Math.min(1, 0.05 * r));
+      x2.beginPath(); x2.moveTo(0, H);
+      for (let x = 0; x <= W; x += 3) x2.lineTo(x, yr(x) + hM * 0.3);
+      x2.lineTo(W, H); x2.closePath(); x2.fillStyle = rgb(cr); x2.fill();
+      rangee(x2, yr, hM, cr, serre);
+      dy += hM * 0.46;
+    }
+  }
+
+  const CIEL_HAUT = [84, 96, 108], BRUME = [148, 157, 161], FORET = [14, 22, 20];
+  const c = document.getElementById("c"); c.width = W; c.height = H;
+  const ctx = c.getContext("2d");
+
+  // Le ciel : couvert, plus clair vers l'horizon.
+  let g = ctx.createLinearGradient(0, 0, 0, H * 0.5);
+  g.addColorStop(0, rgb(CIEL_HAUT)); g.addColorStop(0.6, rgb(mix3(CIEL_HAUT, BRUME, 0.62))); g.addColorStop(1, rgb(BRUME));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = 0.5; ctx.drawImage(nappe(512, 160, 130, 30, 0.4, 0.8, [170, 177, 180]), -60, -H * 0.04, W + 120, H * 0.56);
+  ctx.globalAlpha = 0.34; ctx.drawImage(nappe(512, 160, 150, 36, 0.44, 0.82, [66, 77, 89]), -60, -H * 0.08, W + 120, H * 0.5);
+  ctx.globalAlpha = 1;
+
+  const COUCHES = [
+    { base: 0.435, amp: 0.045, ech: 720, mel: 0.1, arbre: 0, flou: 2.6, brume: 0.6 },
+    { base: 0.495, amp: 0.055, ech: 580, mel: 0.21, arbre: 7, flou: 2.0, brume: 0.55 },
+    { base: 0.565, amp: 0.06, ech: 480, mel: 0.36, arbre: 13, flou: 1.5, brume: 0.5 },
+    { base: 0.64, amp: 0.07, ech: 410, mel: 0.54, arbre: 24, flou: 1.1, brume: 0.42 },
+    { base: 0.735, amp: 0.075, ech: 360, mel: 0.75, arbre: 44, flou: 0.8, brume: 0.3 },
+  ];
+  COUCHES.forEach((L, k) => {
+    const suiv = COUCHES[k + 1] ?? { base: 0.86, amp: 0.06 };
+    const n = bruit1(), dec = R() * 900, pente = (R() - 0.5) * 0.05;
+    const y = (x) => H * (L.base - L.amp * 2 * (fbm1(n, (x + dec) / L.ech) - 0.5) + pente * (x / W - 0.5));
+    // Les lointains tirent vers le bleu, les proches vers le vert sombre.
+    const col = mix3(mix3(BRUME, [112, 126, 140], 0.5 * (1 - L.mel)), FORET, L.mel);
+    const k2 = toile(W, H), x2 = k2.getContext("2d");
+    x2.beginPath(); x2.moveTo(0, H);
+    for (let x = 0; x <= W; x += 3) x2.lineTo(x, y(x));
+    x2.lineTo(W, H); x2.closePath(); x2.fillStyle = rgb(col); x2.fill();
+    if (L.arbre) {
+      const bas = H * (suiv.base + suiv.amp), haut = H * (L.base - L.amp);
+      boise(x2, y, col, L.arbre, Math.min(18, Math.ceil((bas - haut) / (L.arbre * 0.46))), 0.05, 0.8, 0.04);
+    }
+    ctx.filter = `blur(${L.flou}px)`; ctx.drawImage(k2, 0, 0); ctx.filter = "none";
+    // La brume qui stagne au pied de la crête, puis des nappes qui la déchirent.
+    const yA = H * (L.base - L.amp * 1.25), yB = H * (suiv.base + suiv.amp * 0.45);
+    g = ctx.createLinearGradient(0, yA, 0, yB); g.addColorStop(0, rgb(BRUME, 0)); g.addColorStop(1, rgb(BRUME, L.brume));
+    ctx.fillStyle = g; ctx.fillRect(0, yA, W, H - yA);
+    ctx.globalAlpha = 0.6; ctx.drawImage(nappe(448, 112, 80, 15, 0.42, 0.8, BRUME), -80, yA - H * 0.03, W + 160, (yB - yA) * 1.7); ctx.globalAlpha = 1;
+  });
+
+  // Le premier plan : une pente boisée qui monte vers la gauche, presque noire.
+  {
+    const n = bruit1(), dec = R() * 900;
+    const y = (x) => H * (0.665 + 0.4 * Math.pow(x / W, 1.3) - 0.05 * 2 * (fbm1(n, (x + dec) / 320) - 0.5));
+    const col = mix3(BRUME, FORET, 0.93);
+    const k2 = toile(W, H), x2 = k2.getContext("2d");
+    x2.beginPath(); x2.moveTo(0, H);
+    for (let x = 0; x <= W; x += 3) x2.lineTo(x, y(x) + 30);
+    x2.lineTo(W, H); x2.closePath(); x2.fillStyle = rgb(col); x2.fill();
+    boise(x2, y, col, 96, 9, 0.24, 0.62, 0.05);
+    ctx.filter = "blur(0.6px)"; ctx.drawImage(k2, 0, 0); ctx.filter = "none";
+  }
+
+  // L'optique : un rien de douceur, un vignettage léger, du grain.
+  const f = toile(W, H), fx = f.getContext("2d");
+  fx.filter = "blur(0.7px)"; fx.drawImage(c, 0, 0); fx.filter = "none";
+  const d = fx.getImageData(0, 0, W, H), a = d.data, G = mulberry32(SEED * 977 + 1);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const p = (j * W + i) * 4, vig = 1 - 0.1 * smooth(0.3, 0.78, Math.hypot(i / W - 0.5, j / H - 0.5));
+    const gr = (G() + G() - 1) * 5;
+    a[p] = clamp(a[p] * vig + gr, 0, 255); a[p + 1] = clamp(a[p + 1] * vig + gr, 0, 255); a[p + 2] = clamp(a[p + 2] * vig + gr, 0, 255);
+  }
+  fx.putImageData(d, 0, 0);
+
+  // La version floutée d'avance (celle qu'on voit à travers le verre) : petite, bords en miroir.
+  const bw = 640, bh = 400, pad = 80;
+  const pre = toile(bw, bh); pre.getContext("2d").drawImage(f, 0, 0, bw, bh);
+  const s = toile(bw + 2 * pad, bh + 2 * pad), sx = s.getContext("2d");
+  for (let ty = -1; ty <= 1; ty++) for (let tx = -1; tx <= 1; tx++) {
+    sx.save();
+    sx.translate(pad + tx * bw + (tx ? bw : 0), pad + ty * bh + (ty ? bh : 0));
+    sx.scale(tx ? -1 : 1, ty ? -1 : 1);
+    sx.drawImage(pre, 0, 0);
+    sx.restore();
+  }
+  const fl = toile(bw, bh), flx = fl.getContext("2d");
+  flx.filter = `blur(${SIGMA}px) saturate(125%)`; flx.drawImage(s, -pad, -pad); flx.filter = "none";
+  ctx.drawImage(f, 0, 0);
+
+  // Les deux fichiers à enregistrer.
+  const liens = document.getElementById("liens");
+  liens.textContent = "";
+  for (const [nom, k, q] of [["fond.webp", f, 0.8], ["fond-flou.webp", fl, 0.86]]) {
+    const a = document.createElement("a");
+    a.download = nom; a.href = k.toDataURL("image/webp", q); a.textContent = "Enregistrer " + nom;
+    a.style.cssText = "display: inline-block; margin-right: 16px";
+    liens.append(a);
+  }
+</script>
+</html>

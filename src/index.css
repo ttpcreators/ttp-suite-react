@@ -782,9 +782,19 @@ body {
 
 
 /* ══════════════════════════════════════════════════════════════════════════
-   VERRE : thème au choix (Réglages › Apparence), jamais par défaut. C'est le Clair en
-   version vitre : un fond doux et fixe (du gris clair au gris acier, rien d'autre), des
-   cartes en verre gris transparent à bord clair, un menu de gauche posé comme une vitre.
+   VERRE : thème au choix (Réglages › Apparence), jamais par défaut. Un verre dépoli fumé
+   posé sur une photo (Marc, 26 déc. 2026, d'après une barre latérale en verre) : texte
+   blanc, page active en pastille blanche, le paysage se devine à travers toute l'app.
+
+   C'est un thème sombre : applyTheme (lib/accent.ts) pose aussi la classe .dark, donc les
+   jetons du Noir et les variantes « dark: » valent ici. Ce bloc ne change que la matière.
+
+   Comment le verre est fait. La photo (src/assets/verre/fond.webp, dessinée par
+   scripts/fond-verre.html) est le fond de la fenêtre. Les deux vitres, le menu de gauche et
+   la zone de contenu, portent la MÊME photo floutée d'avance (fond-flou.webp), calée sur la
+   fenêtre par les jetons --fond-*, sous une teinte fumée. Pas de backdrop-filter sur les
+   vitres : rien à recalculer quand on défile, et pas de repère créé pour les fenêtres
+   ouvertes depuis l'intérieur.
 
    Deux règles de prudence, à garder si on y retouche :
    1. Le vrai flou (backdrop-filter) ne va QUE sur ce qui n'a rien d'autre dedans : menus,
@@ -794,78 +804,174 @@ body {
    2. Tout ce qui passe AU-DESSUS du contenu (barre collante, fenêtre, feuille du téléphone)
       est presque opaque : on ne doit jamais lire le texte recouvert à travers.
 
-   Les cartes posées sur le fond n'ont pas de flou : le fond est déjà lisse, le flou ne se
-   verrait pas et ralentirait les longues pages. Retirer ce bloc rend l'app au Clair.
+   Lisibilité : le menu ne porte que du texte blanc, son verre peut rester clair. La zone de
+   contenu porte des chiffres et des couleurs d'état : sa teinte est plus dense, et les
+   cartes y sont des creux un peu plus sombres. Tout est réglé pour tenir 4,5:1 au point le
+   plus clair de la photo ; changer la photo ou une teinte demande de refaire la mesure.
+   Retirer ce bloc (et « verre » dans applyTheme) rend l'app au Noir.
    ══════════════════════════════════════════════════════════════════════════ */
 [data-theme="verre"] {
-  color-scheme: light;
-  /* La matière : un verre gris, vraiment transparent. */
-  --glass-rim: rgba(255, 255, 255, 0.7); /* bord clair d'une carte */
-  --glass-float: rgba(236, 239, 245, 0.66); /* menus et bulles, avec flou */
-  --glass-thick: rgba(238, 241, 246, 0.93); /* fenêtres, feuilles, barres collantes, sans flou */
+  color-scheme: dark;
+  /* La photo en « cover » sur la fenêtre (elle est en 16:10), et son coin haut gauche. */
+  --fond-w: max(100vw, 160dvh);
+  --fond-h: max(62.5vw, 100dvh);
+  --fond-x: calc((100vw - var(--fond-w)) / 2);
+  --fond-y: calc((100dvh - var(--fond-h)) / 2);
+  --vitre-marge: 0px; /* écart entre le bord de la fenêtre et une vitre */
+  --fond-flou: url("./assets/verre/fond-flou.webp"); /* la photo vue à travers le verre */
+
+  /* La matière : un verre fumé, gris neutre. */
+  --glass-rim: rgba(255, 255, 255, 0.16); /* bord clair d'une vitre ou d'une carte */
+  --glass-menu: rgba(20, 23, 25, 0.44); /* teinte du menu de gauche : le verre le plus clair */
+  --glass-page: rgba(13, 15, 17, 0.7); /* teinte de la zone de contenu : plus dense */
+  --glass-float: rgba(32, 35, 38, 0.72); /* menus et bulles, avec flou */
+  --glass-thick: rgba(27, 30, 32, 0.96); /* fenêtres, feuilles, barres collantes, sans flou */
   --glass-blur: blur(28px) saturate(160%);
   --glass-veil: blur(14px) saturate(150%); /* la page, derrière une fenêtre ouverte */
-  --glass-solid: #e6e9ef; /* la teinte d'une carte, en opaque (anneau autour d'un avatar) */
+  --glass-solid: #25282b; /* la teinte d'une carte, en opaque (anneau autour d'un avatar) */
 
-  /* Le bleu de l'agence et les couleurs d'état, un ton plus profond : sur un verre gris, ceux
-     du Clair passeraient sous 4,5:1 pour un petit texte. Les aplats (barres, pastilles)
-     gardent leurs couleurs vives. */
-  --accent: #1c4bd2;
-  --st-ok: #096730;
-  --st-late: #ad2015;
-  --st-progress: #0b55ad;
-  --st-info: #0a5f69;
-  --st-wait: #3c4049;
-  --st-closed: #3c4049;
-  --destructive: #ad2015;
-  --st-ok-bg: rgba(22, 163, 74, 0.16);
-  --st-late-bg: rgba(217, 45, 32, 0.12);
-  --signalsoft-mint: rgba(22, 163, 74, 0.16);
+  /* Le bleu et les couleurs d'état, un ton plus clair que dans le Noir : sur un verre gris,
+     ceux du Noir passeraient sous 4,5:1 pour un petit texte. Le bleu étant clair, le texte
+     posé dessus (boutons) est sombre. */
+  --accent: #6aa3ff;
+  --on-accent: #0a1222;
+  --st-late: #ff7a70;
+  --st-progress: #6aa3ff;
+  --destructive: #ff7a70;
 
-  --background: #e1e4ea; /* opaque : creux dans une carte, texte des bulles sombres */
-  --card: rgba(255, 255, 255, 0.34);
-  --surface: rgba(255, 255, 255, 0.34);
+  --background: #1a1c1e; /* opaque : creux dans une carte, texte des boutons blancs */
+  --card: rgba(0, 0, 0, 0.22);
+  --surface: rgba(0, 0, 0, 0.22);
   --popover: var(--glass-float);
-  --secondary: rgba(52, 62, 86, 0.09);
-  --muted: rgba(52, 62, 86, 0.09);
-  --panel: rgba(52, 62, 86, 0.08);
-  --field: rgba(52, 62, 86, 0.11);
-  --muted-foreground: #3c4049; /* plus foncé que le Clair : lisible sur le verre et sur le fond */
-  --faint: #3c4049;
-  --border: rgba(20, 28, 50, 0.11);
-  --input: rgba(20, 28, 50, 0.2);
-  --rowhover: rgba(255, 255, 255, 0.4);
-  --segment: rgba(255, 255, 255, 0.86);
-  --nav: rgba(255, 255, 255, 0.3);
-  /* Ombre d'une carte : un filet extérieur très fin, une ombre longue et serrée dessous, puis
-     un reflet clair en haut, à l'intérieur. Sur un petit élément (bouton, pastille), l'ombre
-     longue s'annule seule. Les décalages d'abord, « inset » en dernier : cartesBordFin.test.ts. */
-  --shadow-card: 0 0 0 1px rgba(20, 28, 50, 0.05), 0 1px 2px rgba(20, 28, 50, 0.05), 0 20px 44px -24px rgba(20, 28, 50, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.55);
-  --shadow-float: 0 0 0 1px rgba(20, 28, 50, 0.07), 0 24px 60px -18px rgba(20, 28, 50, 0.4);
+  --secondary: rgba(255, 255, 255, 0.09);
+  --muted: rgba(255, 255, 255, 0.09);
+  --panel: rgba(0, 0, 0, 0.2);
+  --field: rgba(255, 255, 255, 0.08);
+  --muted-foreground: #a9adb4; /* plus clair que dans le Noir : lisible sur le verre */
+  --faint: #9da1a8;
+  --border: rgba(255, 255, 255, 0.1);
+  --input: rgba(255, 255, 255, 0.18);
+  --rowhover: rgba(255, 255, 255, 0.07);
+  --segment: rgba(255, 255, 255, 0.18);
+  --nav: #2a2d30; /* la teinte du menu, en opaque (anneau d'une pastille) */
+  /* Ombre d'une carte : une ombre courte dessous, puis un reflet clair en haut, à l'intérieur.
+     Les décalages d'abord, « inset » en dernier : cartesBordFin.test.ts. */
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-float: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 24px 60px -18px rgba(0, 0, 0, 0.7);
 }
 
-/* Le fond : de grandes nappes très douces, du gris clair au gris acier, avec une zone de
-   lumière en haut à gauche. Jamais plus foncé que #b0b7c8 (coin haut droit) : le texte posé
-   dessus et les couleurs d'état sur une carte restent au-dessus de 4,5:1. Fixe : il ne bouge pas quand on défile. */
+/* Le fond : la photo, fixe (elle ne bouge pas quand on défile). La couleur sert le temps
+   du chargement. */
 html.boot-verre,
 html[data-theme="verre"] {
-  background-color: #dfe2e8;
-  background-image:
-    radial-gradient(60vmax 46vmax at 2% -12%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0) 64%),
-    radial-gradient(54vmax 44vmax at 104% -6%, rgba(132, 144, 172, 0.52), rgba(132, 144, 172, 0) 66%),
-    radial-gradient(40vmax 32vmax at 56% 44%, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 66%),
-    radial-gradient(58vmax 48vmax at 96% 112%, rgba(120, 132, 160, 0.46), rgba(120, 132, 160, 0) 64%),
-    radial-gradient(50vmax 44vmax at -10% 108%, rgba(138, 146, 170, 0.5), rgba(138, 146, 170, 0) 62%);
+  background-color: #1d2123;
+  background-image: url("./assets/verre/fond.webp");
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
   background-attachment: fixed;
 }
 [data-theme="verre"] body,
-[data-theme="verre"] :is(.app-frame, .shell-panel),
-[data-theme="verre"] :is(.min-h-screen, .min-h-dvh).bg-background {
+[data-theme="verre"] .app-frame {
   background: transparent;
 }
+/* Une page entière hors de l'app (connexion, mot de passe, double authentification, page
+   d'erreur ou publique) : une seule grande vitre, la même que la zone de contenu. Le texte
+   n'est jamais posé sur la photo nette. */
+[data-theme="verre"] :is(.min-h-screen, .min-h-dvh, .min-h-\[100dvh\]):is(.bg-background, .bg-surface) {
+  background:
+    linear-gradient(var(--glass-page), var(--glass-page)),
+    var(--fond-flou) center / cover no-repeat fixed,
+    #15181a;
+}
 
-/* Cartes : le bord devient le reflet clair du verre (les filets intérieurs, eux, restent
-   sombres et fins). Une carte = un fond de carte + un bord entier « border-border ». */
+/* Les deux vitres : la photo floutée d'avance, calée sur la fenêtre, sous la teinte fumée.
+   Le menu est ancré à gauche, la zone de contenu à droite : leur largeur peut changer (menu
+   replié, vue partagée) sans que la photo glisse. */
+[data-theme="verre"] aside.bg-nav,
+[data-theme="verre"] .shell-panel {
+  background-color: #1b1e20;
+  background-repeat: no-repeat;
+  background-size: auto, var(--fond-w) var(--fond-h);
+}
+[data-theme="verre"] aside.bg-nav {
+  border: 1px solid var(--glass-rim);
+  background-image: linear-gradient(var(--glass-menu), var(--glass-menu)), var(--fond-flou);
+  background-position: 0 0, calc(var(--fond-x) - var(--vitre-marge)) calc(var(--fond-y) - var(--vitre-marge));
+  box-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  /* Dans le menu, tout le texte est blanc : les notes y sont plus claires qu'ailleurs. */
+  --muted-foreground: #d2d5d9;
+  --border: rgba(255, 255, 255, 0.14);
+  --rowhover: rgba(255, 255, 255, 0.1);
+  --field: rgba(0, 0, 0, 0.2);
+}
+[data-theme="verre"] .shell-panel {
+  background-image: linear-gradient(var(--glass-page), var(--glass-page)), var(--fond-flou);
+  background-position: 0 0, right calc(var(--fond-x) - var(--vitre-marge)) top calc(var(--fond-y) - var(--vitre-marge));
+}
+@media (min-width: 768px) {
+  [data-theme="verre"] {
+    --vitre-marge: 10px;
+  }
+  /* Détachées des bords de la fenêtre : la photo, nette, passe entre les deux. */
+  [data-theme="verre"] aside.bg-nav {
+    height: calc(100% - 20px);
+    margin: 10px 0 10px 10px;
+    border-radius: 24px;
+  }
+  [data-theme="verre"] .shell-panel {
+    margin: 10px;
+    border: 1px solid var(--glass-rim);
+    border-radius: 24px;
+    box-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.55);
+  }
+}
+
+/* Menu de gauche : la page active est une pastille blanche, texte sombre (classes posées
+   par ui/dashboard-sidebar.tsx : sb-on = le fond actif, sb-actif = la ligne active). */
+[data-theme="verre"] .sb-on {
+  border-color: transparent;
+  background-color: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 18px -10px rgba(0, 0, 0, 0.6);
+}
+[data-theme="verre"] .sb-actif {
+  color: #101214;
+}
+[data-theme="verre"] .sb-actif > svg {
+  color: rgba(16, 18, 20, 0.78);
+}
+/* Sous-pages et icônes : un blanc un peu plus franc que l'atténué du Clair, pour le haut du menu
+   (là où le verre est le plus clair). */
+[data-theme="verre"] aside.bg-nav :is(.text-foreground\/70, .text-foreground\/65, .text-foreground\/60):not(:hover, .sb-actif, .sb-actif > *) {
+  color: rgba(244, 244, 245, 0.82);
+}
+/* Les petits boutons posés sur la pastille (chevron, étoile, « à côté »). */
+[data-theme="verre"] .sb-actif ~ button {
+  color: rgba(16, 18, 20, 0.5);
+}
+[data-theme="verre"] .sb-actif ~ button:hover {
+  background-color: rgba(16, 18, 20, 0.08);
+  color: #101214;
+}
+/* Nombres du menu : une petite pastille translucide, chiffres blancs. */
+[data-theme="verre"] .sb-count {
+  background-color: rgba(255, 255, 255, 0.16);
+  box-shadow: none;
+  color: #fff;
+}
+[data-theme="verre"] .sb-count.text-late {
+  background-color: rgba(255, 92, 80, 0.4);
+}
+[data-theme="verre"] .sb-actif .sb-count {
+  background-color: rgba(16, 18, 20, 0.1);
+  color: #101214;
+}
+[data-theme="verre"] .sb-actif .sb-count.text-late {
+  background-color: rgba(217, 45, 32, 0.14);
+  color: #ad2015;
+}
+
+/* Cartes : le bord devient le reflet clair du verre (les filets intérieurs restent fins). */
 [data-theme="verre"] :is(.bg-surface, .bg-card).border.border-border {
   border-color: var(--glass-rim);
 }
@@ -877,20 +983,7 @@ html[data-theme="verre"] {
   border-color: var(--glass-solid);
 }
 
-/* Menu de gauche : une vitre posée sur le fond, détachée des bords de la fenêtre. */
-[data-theme="verre"] aside.bg-nav {
-  border: 1px solid var(--glass-rim);
-  box-shadow: var(--shadow-card);
-}
-@media (min-width: 768px) {
-  [data-theme="verre"] aside.bg-nav {
-    height: calc(100% - 20px);
-    margin: 10px 0 10px 10px;
-    border-radius: 24px;
-  }
-}
-
-/* Alfred : sur la vitre, son carré noir jurait (Marc, 22 déc. 2026). Le robot est seul, au
+/* Alfred : sur le verre, son carré noir jurait (Marc, 22 déc. 2026). Le robot est seul, au
    trait, comme les autres icônes ; en avatar (28 px et plus), une petite vitre claire le porte. */
 [data-theme="verre"] .alfred-mark {
   background: transparent;
@@ -903,7 +996,7 @@ html[data-theme="verre"] {
 }
 [data-theme="verre"] .alfred-mark[data-alfred="avatar"] {
   background: var(--segment);
-  box-shadow: inset 0 0 0 1px var(--glass-rim), 0 1px 2px rgba(20, 28, 50, 0.12);
+  box-shadow: inset 0 0 0 1px var(--glass-rim), 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 [data-theme="verre"] .alfred-mark[data-alfred="avatar"] > svg {
   width: 60%;
@@ -951,22 +1044,32 @@ html[data-theme="verre"] {
 /* Appareil sans flou, ou réglage « réduire la transparence » : tout redevient plein. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   [data-theme="verre"] {
-    --glass-float: #eef0f4;
+    --glass-float: #25282b;
   }
 }
 @media (prefers-reduced-transparency: reduce) {
   [data-theme="verre"] {
-    --glass-float: #eef0f4;
-    --glass-thick: #eef0f4;
+    --glass-float: #25282b;
+    --glass-thick: #1f2224;
     --glass-blur: none;
     --glass-veil: none;
-    --card: #eceef2;
-    --surface: #eceef2;
-    --nav: #e8ebf0;
-    --rowhover: #f6f7f9;
+    --card: #17191b;
+    --surface: #17191b;
+    --rowhover: #2c2f32;
+  }
+  html[data-theme="verre"],
+  [data-theme="verre"] aside.bg-nav,
+  [data-theme="verre"] .shell-panel {
+    background-image: none;
+  }
+  [data-theme="verre"] aside.bg-nav {
+    background-color: #2a2d30;
+  }
+  [data-theme="verre"] :is(.min-h-screen, .min-h-dvh, .min-h-\[100dvh\]):is(.bg-background, .bg-surface) {
+    background: #1b1e20;
   }
 }
-/* Impression : jamais de fond ni de translucide sur le papier. */
+/* Impression : jamais de photo, de fond sombre ni de translucide sur le papier. */
 @media print {
   html[data-theme="verre"] {
     background: #fff;
@@ -975,5 +1078,32 @@ html[data-theme="verre"] {
     --background: #fff;
     --glass-float: #fff;
     --glass-thick: #fff;
+    --foreground: #0b0b0d;
+    --card-foreground: #0b0b0d;
+    --popover-foreground: #0b0b0d;
+    --muted-foreground: #55555a;
+    --faint: #55555a;
+    --border: #d9dade;
+  }
+  [data-theme="verre"] aside.bg-nav,
+  [data-theme="verre"] .shell-panel,
+  [data-theme="verre"] :is(.min-h-screen, .min-h-dvh, .min-h-\[100dvh\]):is(.bg-background, .bg-surface) {
+    background: #fff;
+    box-shadow: none;
+  }
+  /* Le menu a ses propres teintes claires (texte blanc sur verre) : sur le papier, il reprend
+     celles de la page. */
+  [data-theme="verre"] aside.bg-nav {
+    --muted-foreground: #55555a;
+    --border: #d9dade;
+    --field: #f1f2f4;
+  }
+  [data-theme="verre"] aside.bg-nav :is(.text-foreground\/70, .text-foreground\/65, .text-foreground\/60):not(:hover, .sb-actif, .sb-actif > *) {
+    color: #55555a;
+  }
+  [data-theme="verre"] .sb-count,
+  [data-theme="verre"] .sb-count.text-late {
+    background-color: #eceef1;
+    color: #0b0b0d;
   }
 }

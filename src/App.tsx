@@ -400,9 +400,10 @@ export default function App() {
   // Thème mémorisé PAR APPAREIL (Clair, Verre, Noir ou Auto), déjà posé par initAccent().
   const [theme, setTheme] = useState<ThemeChoice>(() => getThemeChoice());
   const [resolved, setResolved] = useState<ResolvedTheme>(() => resolveTheme(getThemeChoice()));
-  const dark = resolved === "noir";
-  // Dernier thème clair choisi (Clair ou Verre) : le bouton soleil y revient depuis Noir.
-  const lastLight = useRef<"studio" | "verre">(theme === "verre" ? "verre" : "studio");
+  // Noir et Verre sont les deux thèmes sombres.
+  const dark = resolved !== "studio";
+  // Dernier thème sombre choisi (Noir ou Verre) : le bouton lune y revient depuis le Clair.
+  const lastDark = useRef<"noir" | "verre">(theme === "verre" ? "verre" : "noir");
   // Mode iPhone : écran « Plus » ou « Rechercher » affiché par-dessus la page courante.
   const [phoneScreen, setPhoneScreen] = useState<null | "more" | "search">(null);
   // Emplacement du « + » de la page dans la barre de titre (iPhone).
@@ -488,7 +489,7 @@ export default function App() {
 
   useEffect(() => {
     setThemeChoice(theme);
-    if (theme === "studio" || theme === "verre") lastLight.current = theme;
+    if (theme === "noir" || theme === "verre") lastDark.current = theme;
     const sync = () => {
       const r = resolveTheme(theme);
       setResolved(r);
@@ -965,7 +966,7 @@ export default function App() {
     const y = Math.min(e.clientY, window.innerHeight - 150);
     setCtxMenu({ id, x, y });
   };
-  const toggleTheme = () => setTheme(dark ? lastLight.current : "noir");
+  const toggleTheme = () => setTheme(dark ? "studio" : lastDark.current);
   // Ouverte en lecture sans session (hors connexion) : signOut() échouerait sans rien effacer.
   // La copie de l'appareil et la session gardée partent ici, puis l'app repart de zéro.
   const logout = () => {
@@ -1438,8 +1439,8 @@ export default function App() {
                     type="button"
                     onClick={toggleTheme}
                     className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-foreground/60 transition-colors hover:bg-rowhover hover:text-foreground"
-                    aria-label={dark ? "Passer en clair" : "Passer en noir"}
-                    title={dark ? "Passer en clair" : "Passer en noir"}
+                    aria-label={dark ? "Passer en clair" : "Passer en sombre"}
+                    title={dark ? "Passer en clair" : "Passer en sombre"}
                   >
                     {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
                   </button>
