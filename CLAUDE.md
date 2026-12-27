@@ -364,10 +364,12 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
     listes lui est refusé. Quand Marc écrit, tous les outils sont ouverts. Le test
     `agents/alfred/tests/outils.test.ts` (contrôle « build ») exige que chaque outil soit
     classé : voir `docs/RECETTES.md`, recette 5.
-  - Ses consignes : un tronc, `agents/alfred/CLAUDE.md`, qui doit rester sous 40 000 caractères
+  - Ses consignes : un tronc, `agents/alfred/CLAUDE.md`, qui doit rester sous 37 000 caractères
     (test `agents/alfred/tests/consignes.test.ts`, contrôle « build »), et des fiches par sujet
     (`agents/alfred/fiches/`). Un nouveau savoir va dans la fiche du sujet, jamais dans le tronc,
-    déjà presque plein.
+    déjà presque plein. Il lit une section à la fois (`node fiche.mjs "<titre>"`), et `alfred.sh`
+    lui colle d'office les règles de son passage (`PASSAGES` dans `agents/alfred/fiche.mjs`) :
+    une règle qui doit servir à chaque passage s'ajoute là, jamais en double dans le tronc.
 - **« Rédiger avec Claude » / « Résumer avec Claude »** : aucune clé API, on passe par
   l'abonnement Claude et le connecteur.
   1. L'app ouvre claude.ai avec la demande écrite.

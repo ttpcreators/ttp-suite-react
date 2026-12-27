@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alfredHorsLigne, bucketDuChemin, cibleDePhoto, createurNomme, commandesGagnantes, depotLien, envoiHorsConnecteur, lienVisio, lireSuiviWhatsApp, minutesEntre, OUTIL_SPARK, OUTIL_WHATSAPP, propositionDeRef, rappelsPropres, RAPPELS_MAX, rdvDuJour, reglagesPropres, REGLAGES_DE_BASE, typeLien, typePhoto, attenteWhatsApp } from "./alfredPont.ts";
+import { nouvellesCaptures, capturesDuKit, alfredHorsLigne, bucketDuChemin, cibleDePhoto, createurNomme, commandesGagnantes, depotLien, envoiHorsConnecteur, lienVisio, lireSuiviWhatsApp, minutesEntre, OUTIL_SPARK, OUTIL_WHATSAPP, propositionDeRef, rappelsPropres, RAPPELS_MAX, rdvDuJour, reglagesPropres, REGLAGES_DE_BASE, typeLien, typePhoto, attenteWhatsApp } from "./alfredPont.ts";
 
 describe("pont Alfred ↔ app", () => {
   it("complète et borne les réglages", () => {
@@ -46,6 +46,18 @@ describe("pont Alfred ↔ app", () => {
     expect(createurNomme(roster, "zoé")).toHaveProperty("erreur");
     expect(cibleDePhoto(`mediakit:${id}:../x`)).toBeNull();
     expect(cibleDePhoto(`invoices:${id}`)).toBeNull();
+  });
+
+  it("remplace les captures de la page d'un coup, seulement avec nos images", () => {
+    const B = "https://abc.supabase.co";
+    const u = (n: string) => `${B}/storage/v1/object/public/avatars/${n}.jpg`;
+    expect(capturesDuKit([u("a"), null, "", 3])).toEqual([u("a")]);
+    expect(nouvellesCaptures([u("a")], [u("a")], [u("b")], B)).toEqual({ liste: [u("b")] });
+    expect(nouvellesCaptures([u("a")], [], [u("b")], B)).toHaveProperty("erreur");
+    expect(nouvellesCaptures([], [], ["https://autre.test/x.jpg"], B)).toHaveProperty("erreur");
+    expect(nouvellesCaptures([], [], [`${B}/storage/v1/object/public/../x.jpg`], B)).toHaveProperty("erreur");
+    expect(nouvellesCaptures([], [], [u("a"), u("a")], B)).toHaveProperty("erreur");
+    expect(nouvellesCaptures([], [], Array.from({ length: 7 }, (_, i) => u(String(i))), B)).toHaveProperty("erreur");
   });
 
   it("n'accepte que des photos", () => {

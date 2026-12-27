@@ -15,7 +15,7 @@ const titres = textes.flatMap((t) => [...t.matchAll(/^## (.+)$/gm)].map((m) => m
 
 describe("Alfred : le tronc et les fiches", () => {
   it("le tronc reste court (lu à chaque message de Marc)", () => {
-    expect(tronc.length).toBeLessThan(40_000);
+    expect(tronc.length).toBeLessThan(37_000);
   });
 
   it("chaque fiche est dans l'index du tronc, et chaque fiche de l'index existe", () => {
