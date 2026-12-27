@@ -593,7 +593,8 @@ commandes en base contiennent le secret des crons : ne jamais les recopier dans 
   `creator-mail/logic.ts`), ou à côté du fichier (`_shared/meetEvent.test.ts`).
 - `src/lib/i18n.test.ts` vérifie que chaque traduction garde les mêmes variables `{…}`.
 - Alfred : `agents/alfred/tests/*.test.ts`, lancés aussi par `npm run build` (jamais installés sur l'iMac).
-  `consignes.test.ts` : tronc sous 40 000 caractères, index des fiches, renvois « voir « … » »,
+  `fiche.test.ts` : la lecture par section et les règles collées à chaque passage, aucune section
+  oubliée. `consignes.test.ts` : tronc sous 37 000 caractères, index des fiches, renvois « voir « … » »,
   pas de tiret long. `outils.test.ts` : chaque outil du connecteur est classé dans une seule
   liste de `alfred.sh`, et aucune liste ne vise un outil disparu.
 - Edge Functions : le contrôle « fonctions » de chaque PR (`verif-pr.yml`) lance `deno check` sur

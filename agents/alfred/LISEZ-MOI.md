@@ -6,7 +6,7 @@ Alfred est l'assistant de Marc, avec **son propre bot Telegram**. Il tourne sur 
 |---|---|
 | Répond tout de suite quand Marc lui écrit | Écoute Telegram en continu, lance Claude dès qu'un message arrive ; sa réponse cite le message de Marc (comme « Répondre ») |
 | Réponse rapide | Quand Marc écrit : seulement sa demande, avec un modèle rapide (Sonnet ; Opus pour les points, la prospection et les revues ; Opus aussi quand le message parle de vente : négociation, prix, devis, contrat, refus ; réglables dans config.env avec `ALFRED_MODELE_REPONSE`, `ALFRED_MODELE_VENTE` et `ALFRED_MODELE_POINT`). Chaque message part dès qu'il est écrit (`telegram.mjs suivre`), et la réponse n'attend pas la fin d'un point en cours (verrou et dossier `etat/envoi-reponse` à part) |
-| Consignes en fiches | `CLAUDE.md` est un tronc court lu à chaque fois ; le détail par sujet est dans `fiches/` (points, mails, WhatsApp, Telegram, app, créateurs, marques, vente, argent, semaine, organisation, stratégie, juridique, Instagram, araignée), lu seulement quand le sujet arrive |
+| Consignes en fiches | `CLAUDE.md` est un tronc court lu à chaque fois ; le détail par sujet est dans `fiches/` (points, mails, WhatsApp, Telegram, app, créateurs, marques, vente, argent, semaine, organisation, stratégie, juridique, Instagram, araignée), lu une section à la fois quand le sujet arrive (`fiche.mjs`) |
 | Va à l'essentiel | Messages à Marc très courts (une ligne par point, 6 lignes pour une réponse, 12 pour un point), le détail sur demande ; les textes à copier et documents restent complets |
 | Comprend les vocaux de Marc | Transcrits sur le Mac (whisper.cpp et ffmpeg, gratuit, sans internet), puis traités comme un message écrit |
 | Ta journée en clair, à 17 h en semaine | Un message avant le point du soir : les affaires du jour avec leur contexte, pour Marc seul (« résume ma journée » le donne à toute heure) |
@@ -91,8 +91,9 @@ Dans le dépôt (`agents/alfred/`, public, aucun secret) :
 
 | Dossier ou fichier | Ce que c'est |
 |---|---|
-| `CLAUDE.md` | Le tronc de ses consignes, lu à chaque passage (40 000 caractères au plus) |
+| `CLAUDE.md` | Le tronc de ses consignes, lu à chaque passage (37 000 caractères au plus) |
 | `fiches/` | Le détail par sujet, lu seulement quand le sujet arrive |
+| `fiche.mjs` | Rend une section de fiche à la fois, et les règles de chaque passage, collées par `alfred.sh` au message de lancement |
 | `skills/` | Ses savoir faire, sous licence libre, copiés dans `.claude/skills` sur l'iMac |
 | `examen/` | L'examen du dimanche (questions, réponses attendues, noms fictifs) |
 | `legifrance/` | Le serveur Légifrance et Judilibre, facultatif (clés PISTE) |
