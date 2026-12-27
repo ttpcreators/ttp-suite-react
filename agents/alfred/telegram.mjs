@@ -47,7 +47,7 @@ import { pieceAutorisee } from "./spark.mjs";
 import { noterEnvoi, noterGeste } from "./tri.mjs";
 import { discussionsEnAttente, lirePontLog } from "./whatsapp.mjs";
 import { oublierRepriseSi, repriseDue } from "./passage.mjs";
-import { avisPhoto, ciblePhoto, preparerPhoto } from "./photo.mjs";
+import { avisPhoto, ciblePhoto, lireCoupe, preparerPhoto, rangerCaptures, RESEAUX_CAPTURE, reseauDe } from "./photo.mjs";
 import { sansCuisine, sansRemplissage, separerNotes, tonAReprendre } from "./texte.mjs";
 
 const LIMIT = 4000; // Telegram plafonne à 4096 caractères par message.
@@ -2927,6 +2927,82 @@ async function main() {
     }
     if (r.refus) return console.log(`Dépôt refusé : ${r.refus}. Réessaie, sinon WeTransfer.`);
     console.log(`Lien de téléchargement (valable ${r.jours} jours, ${Math.round(r.taille / 1048576)} Mo, qualité d'origine) :\n${r.url}\nMets le dans le texte du mail (« Voici la vidéo : <lien> »), sur sa propre ligne.`);
+    return;
+  }
+
+  // Les captures de stats que Marc envoie vont d'office sur le media kit (demande du 27 décembre 2026) :
+  //   node telegram.mjs captures <prénom ou id>                                      (celles de la page, à regarder)
+  //   node telegram.mjs captures <prénom ou id> <réseau> <etat/…>[@haut-bas] … [--retire 1,3 | --retire aucune] [--essai]
+  //   node telegram.mjs captures --remettre <code>                                   (bouton Annuler)
+  if (mode === "captures") {
+    const memoire = join(here, "etat", "captures-avant.json");
+    const lireMemoire = () => { try { return JSON.parse(readFileSync(memoire, "utf8")); } catch { return {}; } };
+    const page = (r) => (r.slug ? ` Page : https://ttpcreators.pro/mediakit/${r.slug}/` : "");
+    if (arg === "--remettre") {
+      const m = lireMemoire()[String(process.argv[4] ?? "")];
+      if (!m) return console.log("Code inconnu : rien n'a changé.");
+      const r = await pont(env, { action: "captures", createur: m.id, attendu: m.apres, liste: m.avant }, { erreurs: true });
+      return console.log(r?.ok ? `Captures remises comme avant pour ${r.createur}.` : `Pas remises : ${r?.error}.`);
+    }
+    const mots = process.argv.slice(4);
+    const option = (nom) => { const i = mots.indexOf(nom); return i < 0 ? null : mots.splice(i, 2)[1] ?? ""; };
+    const drapeau = (nom) => { const i = mots.indexOf(nom); return i >= 0 && !!mots.splice(i, 1); };
+    const [essai, quandMeme, choix] = [drapeau("--essai"), drapeau("--quand-meme"), option("--retire")];
+    const [reseau, ...fichiers] = mots.map((x, i) => (i ? x : x.toLowerCase()));
+    if (choix !== null && !/^(aucune|[1-6](,[1-6])*)$/.test(choix)) return console.log("--retire : les numéros des captures à enlever (« 1,3 »), ou « aucune ».");
+    const retire = choix === null ? null : choix === "aucune" ? [] : choix.split(",").map(Number);
+    const vu = await pont(env, { action: "captures", createur: arg }, { erreurs: true });
+    if (!vu?.ok) return console.log(`Captures illisibles : ${vu?.error ?? "réponse vide"}. Rien n'a changé.`);
+    const dossier = join(here, "etat", "previews", "captures");
+    const montrer = async (nums) => {
+      mkdirSync(dossier, { recursive: true });
+      const out = [];
+      for (const n of nums) {
+        const url = vu.liste[n - 1];
+        const f = join(dossier, `page-${vu.id.slice(0, 8)}-${n}.jpg`);
+        const ok = await fetch(url, { signal: AbortSignal.timeout(20_000) }).then(async (x) => x.ok && (writeFileSync(f, Buffer.from(await x.arrayBuffer())), true)).catch(() => false);
+        out.push(`${n}. ${reseauDe(url) ?? "réseau pas noté"} : ${ok ? relative(here, f) : "image illisible"}`);
+      }
+      return out;
+    };
+    if (!reseau) return console.log([`${vu.createur} : ${vu.liste.length} capture(s) sur la page.${page(vu)}`, ...(await montrer(vu.liste.map((_, i) => i + 1)))].join("\n"));
+    if (!RESEAUX_CAPTURE.includes(reseau) || !fichiers.length) return console.log(`Donne le réseau (${RESEAUX_CAPTURE.join(", ")}), puis les captures de etat/.`);
+    // Rien ne part avant de savoir ce qu'on remplace.
+    const essaiListe = rangerCaptures(vu.liste, fichiers.map((_, i) => `nouvelle-${i}`), reseau, retire);
+    if (essaiListe.erreur) return console.log(`${essaiListe.erreur} Rien n'a changé.`);
+    if (essaiListe.aRegarder) return console.log([`Rien n'a changé. ${vu.createur} a déjà des captures sans réseau noté : regarde les avec Read, puis la même commande avec --retire et les numéros de celles de ${reseau} ou périmées (« --retire 1,2 », ou « --retire aucune »).`, ...(await montrer(essaiListe.aRegarder))].join("\n"));
+    const prets = [];
+    for (const mot of fichiers) {
+      const c = lireCoupe(mot);
+      if (c.erreur) return console.log(c.erreur);
+      const src = resolve(here, c.fichier);
+      if (!src.startsWith(join(here, "etat") + sep) || !existsSync(src)) return console.log(`Pas trouvée dans etat/ : ${c.fichier}. Rien n'a changé.`);
+      try {
+        const p = preparerPhoto(src, dossier, "capture-1", { haut: c.haut, bas: c.bas, nom: `stats-${reseau}-${prets.length + 1}` });
+        const avis = avisPhoto(p, "capture-1");
+        if (avis && !quandMeme) return console.log(`Rien n'a changé : ${avis} (${c.fichier}). Demande l'original à Marc, ou ajoute --quand-meme s'il la veut.`);
+        prets.push(p.fichier);
+      } catch (e) {
+        return console.log(`Capture illisible : ${c.fichier} (${String(e?.message ?? e).split("\n")[0].slice(0, 120)}). Rien n'a changé.`);
+      }
+    }
+    if (essai) return console.log([`Rien n'a changé (essai). ${prets.length} capture(s) prêtes, ${essaiListe.retirees} ancienne(s) à remplacer. Regarde les avec Read, telles que la page les montrera :`, ...prets.map((f) => relative(here, f))].join("\n"));
+    const urls = [];
+    for (const f of prets) {
+      const r = await pont(env, { action: "photo", nom: f.split(sep).pop(), contenu: readFileSync(f).toString("base64"), cible: "" }, { attente: 60_000, erreurs: true });
+      const visible = r?.url && (await fetch(r.url, { signal: AbortSignal.timeout(20_000) }).then((x) => x.ok && /^image\//.test(x.headers.get("content-type") ?? "")).catch(() => false));
+      if (!visible) return console.log(`Capture pas téléversée : ${r?.error ?? "elle ne s'affiche pas"}. La page n'a pas changé.`);
+      urls.push(r.url);
+    }
+    const finale = rangerCaptures(vu.liste, urls, reseau, retire);
+    const r = await pont(env, { action: "captures", createur: vu.id, attendu: vu.liste, liste: finale.liste }, { erreurs: true });
+    if (!r?.ok) return console.log(`La page n'a pas changé : ${r?.error ?? "réponse vide"}.`);
+    const code = `cap${Date.now().toString(36)}`;
+    writeFileSync(memoire, JSON.stringify(Object.fromEntries([...Object.entries(lireMemoire()).slice(-29), [code, { id: r.id, avant: r.avant, apres: r.liste }]])));
+    console.log([
+      `En ligne sur le media kit de ${r.createur} : ${urls.length} capture(s) ${reseau}, ${finale.retirees} ancienne(s) remplacée(s), ${r.liste.length} sur la page.${page(r)}`,
+      `Pour Annuler : node telegram.mjs captures --remettre ${code}`,
+    ].join("\n"));
     return;
   }
 

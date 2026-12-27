@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error module JavaScript sans types
-import { avisPhoto, ciblePhoto, orientationExif, placePhoto, sansExif } from "../photo.mjs";
+import { avisPhoto, bandeSips, ciblePhoto, lireCoupe, orientationExif, rangerCaptures, reseauDe, placePhoto, sansExif } from "../photo.mjs";
 
 /** Un JPEG minuscule : Exif avec un sens, couleurs (ICC), puis l'image. */
 const jpeg = (sens: number) => {
@@ -37,5 +37,34 @@ describe("une photo pour l'app ou un media kit", () => {
     expect(net.includes("ICC_PROFILE")).toBe(true);
     expect(net.subarray(-7)).toEqual(jpeg(6).subarray(-7));
     expect(sansExif(Buffer.from("PNG"))).toEqual(Buffer.from("PNG"));
+  });
+});
+
+describe("les captures de stats, d'office sur la page", () => {
+  const ig = "https://x.test/1-ab-stats-instagram-1-9.jpg";
+  const tt = "https://x.test/1-ab-stats-tiktok-1-9.jpg";
+  const vieille = "https://x.test/stat-0-17.jpg";
+  it("remplace le même réseau à sa place, garde les autres", () => {
+    expect(reseauDe(ig)).toBe("instagram");
+    expect(reseauDe(vieille)).toBeNull();
+    expect(rangerCaptures([ig, tt], ["n1", "n2"], "instagram")).toEqual({ liste: ["n1", "n2", tt], retirees: 1 });
+    expect(rangerCaptures([ig], ["n"], "tiktok")).toEqual({ liste: [ig, "n"], retirees: 0 });
+    expect(rangerCaptures([], ["n"], "tiktok").liste).toEqual(["n"]);
+  });
+  it("une ancienne sans réseau : à regarder d'abord", () => {
+    expect(rangerCaptures([vieille, tt], ["n"], "instagram")).toEqual({ aRegarder: [1] });
+    expect(rangerCaptures([vieille, tt], ["n"], "instagram", [1]).liste).toEqual(["n", tt]);
+    expect(rangerCaptures([vieille, tt], ["n"], "instagram", []).liste).toEqual([vieille, tt, "n"]);
+  });
+  it("six au plus", () => expect(rangerCaptures([tt], Array(6).fill("n"), "instagram")).toHaveProperty("erreur"));
+  it("la bande ne touche jamais le bord : sips couperait au centre, ou pas du tout", () => {
+    expect(bandeSips(1600, 0, 60)).toEqual({ y: 1, h: 959 });
+    expect(bandeSips(1600, 40, 100)).toEqual({ y: 640, h: 959 });
+    expect(bandeSips(1600, 20, 60)).toEqual({ y: 320, h: 640 });
+  });
+  it("lit la coupe demandée", () => {
+    expect(lireCoupe("etat/a.png@0-62")).toEqual({ fichier: "etat/a.png", haut: 0, bas: 62 });
+    expect(lireCoupe("etat/a.png")).toEqual({ fichier: "etat/a.png", haut: 0, bas: 100 });
+    expect(lireCoupe("etat/a.png@50-55")).toHaveProperty("erreur");
   });
 });
