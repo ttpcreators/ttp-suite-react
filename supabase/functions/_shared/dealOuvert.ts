@@ -186,6 +186,29 @@ export function reponsesSansSuite(o: {
   return { interessees: interessees.sort(parAge), aLire: aLire.sort(parAge) };
 }
 
+/** Qui a écrit le dernier dans ce fil (ou ailleurs, à la même adresse), et ce qui est déjà prévu avec la marque. */
+export type EtatReponse = { dernier: "nous" | "eux" | null; suivi: string };
+
+/**
+ * Les vrais oublis, séparés du reste (demande de Marc, 27 décembre 2026 : la liste mélangeait les
+ * marques oubliées et celles déjà suivies). Un rendez-vous ou une tâche datée : suivie. Sinon, le
+ * dernier mot est à elles : personne n'a répondu. Le dernier mot est à nous et elles étaient
+ * intéressées : il ne manque que le deal au pipeline. Dernier mot inconnu (Gmail en panne) : comptée
+ * comme sans réponse, pour ne rien cacher.
+ */
+export function trierReponses(o: { interessees: readonly ReponseVue[]; aLire: readonly ReponseVue[] }, etatDe: (r: ReponseVue) => EtatReponse) {
+  const out = { oubliees: [] as ReponseVue[], aLire: [] as ReponseVue[], aNoter: [] as ReponseVue[], suivies: [] as (ReponseVue & { suivi: string })[] };
+  for (const [liste, sorte] of [[o.interessees, "oubliees"], [o.aLire, "aLire"]] as const) {
+    for (const r of liste) {
+      const e = etatDe(r);
+      if (e.suivi) out.suivies.push({ ...r, suivi: e.suivi });
+      else if (e.dernier !== "nous") out[sorte].push(r);
+      else if (sorte === "oubliees") out.aNoter.push(r);
+    }
+  }
+  return out;
+}
+
 /** Les devis prêts que Marc n'a pas envoyés depuis `jours` jours. */
 export function devisQuiAttendent(devis: readonly Json[], aujourdhui: string, jours = 2): { ref: string; marque: string; createur: string; total: number; depuis: string }[] {
   const limite = new Date(Date.parse(`${aujourdhui}T12:00:00Z`) - jours * 86_400_000).toISOString().slice(0, 10);

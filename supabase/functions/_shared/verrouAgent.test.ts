@@ -242,6 +242,10 @@ describe("ce qu'un appel d'agent demande", () => {
     expect(besoinValidation("ouvrir_deal", { marque: "Nova", createur: "Zoé Test", fil: "f1", prix_ht: 1500 }, AGENCE)).toBeNull();
   });
 
+  it("après une visio, et pour ranger le pipeline : libre, rien ne part et tout se corrige", () => {
+    for (const [nom, args] of [["visios_sans_suite", {}], ["noter_visio", { rdv: ID, resultat: "non", resume: "pas de budget" }], ["ranger_ventes", {}]] as const) expect(besoinValidation(nom, args, AGENCE)).toBeNull();
+  });
+
   it("l'espace et l'alias d'un créateur : libres, mais sa fiche (donc son email de connexion) reste validée", () => {
     expect(besoinValidation("creer_espace_createur", { createur: "Zoé Test" }, AGENCE)).toBeNull();
     expect(besoinValidation("creer_element", { table: "creators", champs: { name: "Zoé Test", email: "zoe@exemple.com" } }, AGENCE)).toEqual({ genre: "outil" });

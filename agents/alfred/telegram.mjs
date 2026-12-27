@@ -42,7 +42,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { appelEnCours, boutonAppel, demandeAppel, demandeFiche, demandeRanger, finirAppel, messageAccord, viderAppel } from "./appel.mjs";
-import { boutonAlarme, creerAlarmes, demandeRetard, noterFait } from "./alarmes.mjs";
+import { boutonAlarme, boutonVisio, creerAlarmes, demandeRetard, noterFait } from "./alarmes.mjs";
 import { pieceAutorisee } from "./spark.mjs";
 import { noterEnvoi, noterGeste } from "./tri.mjs";
 import { discussionsEnAttente, lirePontLog } from "./whatsapp.mjs";
@@ -3014,6 +3014,15 @@ async function main() {
         if (alarme.tard) kept.push({ ...m, text: demandeRetard(alarme.cle) });
         continue;
       }
+      // La question du soir (alarmes.mjs) : « Pas eu lieu » ou « Rien à suivre » ; les boutons des
+      // autres visios du même message restent.
+      const visio = boutonVisio(t.data);
+      if (visio) {
+        await clavierDe(t, t.clavier.map((l) => (l.some((b) => b.callback_data === t.data) ? [{ text: "✅ Noté", callback_data: "deja-envoye" }] : l)));
+        await repondre(t);
+        kept.push({ ...m, text: visio });
+        continue;
+      }
       // Modifier sous un texte WhatsApp : Alfred demande les consignes en réponse ; le texte d'origine
       // ne pourra plus partir dès qu'elles arrivent (plus bas). Pas de bulle (exigence E2).
       const modifWa = lireModifierWa(t.data);
@@ -3279,9 +3288,10 @@ async function main() {
     const alarmes = creerAlarmes({
       here,
       lireApp: () => pont(env, { action: "rdv" }),
+      absent: (jour) => existsSync(join(here, "etat/vacances.txt")) && enVacances(readFileSync(join(here, "etat/vacances.txt"), "utf8"), jour),
       envoyer: async (msg) => {
         await send(token, chatId, msg);
-        appendFileSync(fil, `\n### ${stamp()} · Alfred\n${msg.text}\n`);
+        appendFileSync(fil, `\n### ${stamp()} · Alfred\n${msg.plain ?? msg.text}\n`);
       },
     });
     const sonner = async () => {

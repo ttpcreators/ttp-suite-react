@@ -26,6 +26,8 @@ export const OUTILS_FAIT_SEUL: Record<string, string> = {
   creer_espace_createur: "Espace et alias d'un créateur",
   completer_fiche: "Fiche complétée (validée)",
   ouvrir_deal: "Deal ouvert ou avancé",
+  noter_visio: "Résultat d'une visio noté",
+  ranger_ventes: "Pipeline et prix rangés",
   noter_reversement: "Versement noté",
   envoyer_brouillon: "Mail envoyé (validé)",
   envoyer_brouillons_valides: "Mails envoyés (validés)",

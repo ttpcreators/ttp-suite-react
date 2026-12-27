@@ -38,7 +38,9 @@
 //       2026-12-06 pas lancé) : { ok: false, absente: true }, rien ne casse
 //   { action: "rdv" }                     → les rendez-vous d'aujourd'hui où Marc est attendu
 //       ({ jour, rdv: [{ heure, titre, lien? }] }), pour l'alarme de l'iMac 10 minutes avant (23
-//       décembre 2026) ; le lien Meet, lu dans Google Agenda, seulement pour ceux qui approchent
+//       décembre 2026) ; le lien Meet, lu dans Google Agenda, seulement pour ceux qui approchent.
+//       Vers 19 h, en plus : aDebriefer [{ id, jour, heure, titre }], les visios finies dont le
+//       résultat n'est pas noté, à redemander à Marc (27 décembre 2026, _shared/apresVisio.ts)
 //   { action: "noter_envoi", canal, … }   → un envoi fait hors du connecteur (WhatsApp parti par le
 //       pont de l'iMac, brouillon fait par spark.mjs dans une boîte) noté dans mcp_log au nom de la
 //       connexion d'Alfred, même format que le connecteur : l'anti-doublon d'équipe le voit
@@ -51,6 +53,7 @@ import { CALENDAR_ID, gcalFetch, getServiceClient, timingSafeEqualStr } from "..
 import { meetLinkOf } from "../_shared/meetEvent.ts";
 import { paris } from "../_shared/rdv.ts";
 import { CLE_WHATSAPP_ATTENTE, LIEN_JOURS, STATUTS_OUVERTS, attenteWhatsApp, TYPES_A_COPIER, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lienVisio, lireSuiviWhatsApp, minutesEntre, propositionDeRef, rappelsPropres, rdvDuJour, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
+import { ACTION_VISIO, aRedemander, visiosSansSuite } from "../_shared/apresVisio.ts";
 import { ligneJournal } from "../_shared/mcpJournal.ts";
 import { attachmentFromThread } from "../ttp-mcp/gmail.ts";
 import { nomPropre, tailleBase64, typeAccepte, typeDuNom } from "../_shared/piecesJointes.ts";
@@ -235,7 +238,18 @@ Deno.serve(async (req: Request) => {
         return { heure: h, titre }; // sans lien : l'alarme sonne quand même
       }
     }));
-    return json({ ok: true, jour, rdv });
+    // Autour de 19 h seulement : le reste du temps, l'iMac n'en a pas besoin.
+    let aDebriefer: ReturnType<typeof aRedemander> | undefined;
+    if (heure >= "18:50" && heure < "20:00") {
+      const il_y_a = (jours: number) => new Date(Date.now() - jours * 86_400_000);
+      const [passes, notes] = await Promise.all([
+        sb.from("events").select("id, date, time, title, type, deleted").gte("date", paris(il_y_a(6)).jour).lte("date", jour).in("type", ["call", "reunion"]).eq("deleted", false).limit(300),
+        db.from("journal").select("action, detail, cree_le").eq("action", ACTION_VISIO).gte("cree_le", il_y_a(7).toISOString()).limit(500),
+      ]);
+      // Une lecture ratée : rien à redemander, plutôt qu'une question sur une visio déjà racontée.
+      if (!passes.error && !notes.error) aDebriefer = aRedemander(visiosSansSuite((passes.data as Record<string, unknown>[] | null) ?? [], (notes.data as Record<string, unknown>[] | null) ?? [], { jour, heure }), jour);
+    }
+    return json({ ok: true, jour, rdv, ...(aDebriefer?.length ? { aDebriefer } : {}) });
   }
 
   // Un envoi hors connecteur, noté dans mcp_log comme une ligne du connecteur d'Alfred (lot 4).

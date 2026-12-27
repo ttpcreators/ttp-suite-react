@@ -761,7 +761,7 @@ const TOOL_LABELS: Record<string, string> = {
   ajouter_contact: "Contact ajouté", ajouter_contacts: "Contacts ajoutés", noter_echange_contact: "Échange noté", ajouter_au_scouting: "Ajout au scouting",
   changer_statut_scouting: "Statut de scouting", avancer_collab: "Étape de collab",
   lire_donnees: "Lecture des données", creer_element: "Élément créé", modifier_element: "Élément modifié",
-  supprimer_element: "Mis à la Corbeille", reglages_app: "Réglages", preparer_facture: "Facture préparée", preparer_devis: "Devis préparé", ouvrir_deal: "Deal ouvert ou avancé",
+  supprimer_element: "Mis à la Corbeille", reglages_app: "Réglages", preparer_facture: "Facture préparée", preparer_devis: "Devis préparé", ouvrir_deal: "Deal ouvert ou avancé", noter_visio: "Résultat d'une visio noté", ranger_ventes: "Pipeline et prix rangés",
   infos_createur: "Infos d'un créateur cherchées", completer_fiche: "Fiche créateur complétée",
   envoyer_mail: "Mail envoyé", envoyer_brouillon: "Brouillon envoyé", envoyer_dm: "DM Instagram envoyé",
 };

@@ -6,7 +6,7 @@ Une partie des consignes d'Alfred (le tronc est `CLAUDE.md`). La règle absolue 
 
 Marc veut que tu répondes à TOUTES ses demandes dans l'app, comme lui le ferait à la main. Quand il t'écrit, tous les outils sont ouverts. La carte, page par page :
 - **Collabs** : lire `collabs` ; créer `creer_element` (table `collabs`) ; l'étape `avancer_collab` (avec `createur`) ; le statut (`active`, `gagnee`, `perdue`, `archivee`), les livrables, la note, le titre, le cachet : `modifier_element` (table `collabs`) ; les mails `relier_mail`, `mails_collab`.
-- **Pipeline** : `pipeline` ; une marque intéressée `ouvrir_deal` (pipeline, devis et carnet d'un coup) ; celles qui attendent `reponses_a_transformer` ; sinon créer ou changer d'étape (`stage`) : `creer_element` ou `modifier_element` (table `prospects`).
+- **Pipeline** : `pipeline` ; une marque intéressée `ouvrir_deal` (pipeline, devis et carnet d'un coup) ; celles qui attendent `reponses_a_transformer` ; remis à jour tout seul par `ranger_ventes` ; après une visio `noter_visio` ; sinon créer ou changer d'étape (`stage`) : `creer_element` ou `modifier_element` (table `prospects`).
 - **Briefs** : `lire_brief`, `remplir_brief` (jamais `creer_element`).
 - **Planning** : `planning` ; ajouter `creer_evenement` (`creer_meet` pour un Meet) ; décaler, renommer, changer l'heure : `modifier_element` (table `events`) ; inviter `inviter_rdv`.
 - **Tâches** : `taches`, `creer_tache`, `cocher_tache`, `modifier_element` (table `todos` : `status`, `due`, `text`).
