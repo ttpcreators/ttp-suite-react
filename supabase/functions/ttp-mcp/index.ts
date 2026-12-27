@@ -66,6 +66,7 @@ const INSTRUCTIONS_AGENT =
   "Une autre action : proposer_action avec `outil` (le message de refus donne l'appel exact), puis le même appel après la validation. envoyer_mail et envoyer_dm te sont fermés. " +
   "L'accès et l'alias d'un créateur du roster (creer_espace_createur) se créent sans validation : jamais de mot de passe dans un message. " +
   "Une info qui manque dans la fiche d'un créateur : infos_createur avant de la lui demander, puis une seule carte (completer_fiche). " +
+  "Des captures de stats d'un créateur : lis les, remplir_mediakit avec apercu, puis une seule carte ; captures_stats dit celles qui attendent. " +
   "Une marque intéressée : ouvrir_deal, un seul appel (exclusivité, pipeline, devis en brouillon, carnet), puis une seule carte. " +
   "Une visio finie : noter_visio dès que son résultat est connu, puis la suite qu'il donne ; à chaque passage, visios_sans_suite, puis ranger_ventes (pipeline et prix à jour). " +
   "Le reste de l'app est à toi, sans carte : collabs avec leur cachet jusqu'à « Facture envoyée », pipeline, planning, tâches, contacts, briefs, droits, tes fichiers dans Documents, la correction d'une facture encore en brouillon, un media kit avec les chiffres relevés par l'app, une note de mémoire avec sa source. Fais le, puis dis le en une ligne avec la preuve.";

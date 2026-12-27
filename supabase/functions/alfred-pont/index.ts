@@ -24,6 +24,9 @@
 //   { action: "piece_mail", boite, fil, nom } → une pièce jointe d'un mail des boîtes reliées à l'app
 //       (partnerships, talent, boîte d'un créateur) : { nom, type, contenu } en base64, 25 Mo au plus,
 //       pour qu'Alfred la lise sur l'iMac (PDF, vidéo, image) quand Marc le lui demande
+//   { action: "capture", id }              → une capture de stats déposée par un créateur dans son
+//       espace (documents, type stats) : { nom, type, contenu, createur } en base64, pour qu'Alfred
+//       la lise (captures_stats, _shared/capturesStats.ts) ; aucun autre document ne sort par là
 //   { action: "lien_depot", nom, taille }  → une adresse d'envoi signée (stockage « documents »,
 //       25 Mo au plus) : l'iMac y envoie le fichier lui même, sans passer par cette fonction
 //   { action: "lien_partage", path, nom }  → un lien de téléchargement valable 30 jours, à mettre
@@ -52,11 +55,12 @@
 import { CALENDAR_ID, gcalFetch, getServiceClient, timingSafeEqualStr } from "../_shared/google.ts";
 import { meetLinkOf } from "../_shared/meetEvent.ts";
 import { paris } from "../_shared/rdv.ts";
-import { CLE_WHATSAPP_ATTENTE, LIEN_JOURS, STATUTS_OUVERTS, attenteWhatsApp, TYPES_A_COPIER, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lienVisio, lireSuiviWhatsApp, minutesEntre, propositionDeRef, rappelsPropres, rdvDuJour, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
+import { CLE_WHATSAPP_ATTENTE, LIEN_JOURS, STATUTS_OUVERTS, attenteWhatsApp, TYPES_A_COPIER, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lienVisio, lireSuiviWhatsApp, minutesEntre, placeCapture, poserCapture, propositionDeRef, rappelsPropres, rdvDuJour, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
 import { ACTION_VISIO, aRedemander, visiosSansSuite } from "../_shared/apresVisio.ts";
+import { capturable } from "../_shared/capturesStats.ts";
 import { ligneJournal } from "../_shared/mcpJournal.ts";
 import { attachmentFromThread } from "../ttp-mcp/gmail.ts";
-import { nomPropre, tailleBase64, typeAccepte, typeDuNom } from "../_shared/piecesJointes.ts";
+import { enBase64, nomPropre, tailleBase64, typeAccepte, typeDuNom } from "../_shared/piecesJointes.ts";
 import { couper, texteSur } from "../_shared/texteSur.ts";
 
 const SECRET = Deno.env.get("ALFRED_PONT_SECRET") ?? "";
@@ -129,6 +133,19 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  // Une capture de stats déposée par un créateur dans son espace, lue sur l'iMac (27 décembre 2026).
+  if (body.action === "capture") {
+    const id = String(body.id ?? "").trim();
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "id de la capture attendu (captures_stats)" }, 400);
+    const sb = getServiceClient();
+    const { data: d } = await sb.from("documents").select("creator, type, path").eq("id", id).maybeSingle();
+    if (!d || d.type !== "stats" || !capturable(d.path)) return json({ error: "ce n'est pas une capture de stats déposée par un créateur" }, 404);
+    const { data: f, error } = await sb.storage.from("documents").download(String(d.path));
+    if (error || !f) return json({ error: "fichier introuvable dans le stockage" }, 404);
+    if (f.size > 15 * 1024 * 1024) return json({ error: "capture de plus de 15 Mo" }, 400);
+    return json({ ok: true, nom: String(d.path).split("/").pop(), type: f.type, createur: d.creator, contenu: enBase64(await f.arrayBuffer()) });
+  }
+
   // Une photo téléversée sur l'app, sur demande de Marc (demande du 24 novembre 2026).
   if (body.action === "photo") {
     const nom = nomPropre(String(body.nom ?? ""));
@@ -167,6 +184,13 @@ Deno.serve(async (req: Request) => {
       if (e) return json({ error: e.message }, 500);
     } else if (cible.kind === "mediakit") {
       const mk = createur!.mediakit && typeof createur!.mediakit === "object" && !Array.isArray(createur!.mediakit) ? createur!.mediakit : {};
+      const n = placeCapture(cible.cle);
+      if (n !== null) {
+        // Les captures affichées sur la page publique (« En capture ») : une place, 1 à 6.
+        const r = poserCapture(mk.statsShots, n, url);
+        const { error: e } = await sb.from("creators").update({ mediakit: { ...mk, statsShots: r.liste } }).eq("id", cible.id);
+        return e ? json({ error: e.message }, 500) : json({ ok: true, url, avant: r.avant, createur: createur!.name ?? null });
+      }
       const photos = mk.photos && typeof mk.photos === "object" ? mk.photos : {};
       avant = photos[cible.cle] ?? null;
       const nouvelles = { ...photos, [cible.cle]: url };

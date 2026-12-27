@@ -2820,6 +2820,19 @@ async function main() {
     return;
   }
 
+  // Une capture de stats déposée par un créateur dans son espace (captures_stats donne l'id) :
+  //   node telegram.mjs capture <id>
+  if (mode === "capture") {
+    const r = await pont(env, { action: "capture", id: String(arg ?? "") }, { attente: 60_000, erreurs: true });
+    if (!r?.contenu) return console.log(`Capture pas récupérée : ${r?.error ?? "réponse vide"}.`);
+    const dir = join(here, "etat", "pieces");
+    mkdirSync(dir, { recursive: true });
+    const dest = join(dir, nomPieceMail(r.nom));
+    writeFileSync(dest, Buffer.from(r.contenu, "base64"));
+    console.log(`Capture de ${r.createur ?? "?"} prête : ${dest.replace(join(here, ""), "")}. Lis la avec Read.`);
+    return;
+  }
+
   // Un fichier trop lourd pour un mail (VF d'une vidéo, demande de Marc du 29 novembre 2026) : déposé
   // dans le stockage de l'app, et un lien de téléchargement valable 30 jours à mettre dans le mail.
   //   node telegram.mjs lien <etat/…>
@@ -2864,7 +2877,7 @@ async function main() {
   }
 
   // Une photo téléversée sur l'app, seulement quand Marc le demande (24 novembre 2026) :
-  //   node telegram.mjs photo <etat/…> [createur:<id> | mediakit:<id>:<cle>]
+  //   node telegram.mjs photo <etat/…> [createur:<id> | mediakit:<id>:<cle>]   (cle capture-1 à capture-6 : les captures de stats de la page)
   //   node telegram.mjs photo --remettre "<ancienne adresse ou vide>" <cible>   (bouton Annuler)
   if (mode === "photo") {
     if (arg === "--remettre") {

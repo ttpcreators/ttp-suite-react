@@ -19,11 +19,14 @@ export type ChiffresKit = {
   vues_story?: unknown;
 };
 
-/** « 12 345 », « 12,3k », 12345 → 12345 ; null si illisible ou négatif. */
+/** « 12 345 », « 343,072 » (Instagram en anglais), « 12,3k », 12345 → un entier ; null si illisible ou négatif. */
 export function nombre(v: unknown): number | null {
   if (v == null || v === "") return null;
   if (typeof v === "number") return Number.isFinite(v) && v >= 0 ? Math.round(v) : null;
-  const s = String(v).trim().toLowerCase().replace(/\s/g, "").replace(",", ".");
+  const brut = String(v).trim().toLowerCase().replace(/\s/g, "");
+  // Un compte est entier : trois chiffres après chaque virgule ou point, ce sont des milliers.
+  if (/^[1-9]\d{0,2}([.,])\d{3}(\1\d{3})*$/.test(brut)) return Number(brut.replace(/[.,]/g, ""));
+  const s = brut.replace(",", ".");
   const m = /^(\d+(?:\.\d+)?)([km])?$/.exec(s);
   if (!m) return null;
   const n = Number(m[1]) * (m[2] === "m" ? 1_000_000 : m[2] === "k" ? 1_000 : 1);

@@ -246,6 +246,13 @@ describe("ce qu'un appel d'agent demande", () => {
     for (const [nom, args] of [["visios_sans_suite", {}], ["noter_visio", { rdv: ID, resultat: "non", resume: "pas de budget" }], ["ranger_ventes", {}]] as const) expect(besoinValidation(nom, args, AGENCE)).toBeNull();
   });
 
+  it("un media kit rempli d'après des captures : l'aperçu est libre, l'écriture se valide", () => {
+    const a = { createur: "Zoé Test", date: "2026-12-27", source: "Telegram", reseaux: [{ plateforme: "instagram", abonnes: "12000" }] };
+    expect(besoinValidation("remplir_mediakit", { ...a, apercu: true }, AGENCE)).toBeNull();
+    expect(besoinValidation("captures_stats", {}, AGENCE)).toBeNull();
+    for (const b of [a, { ...a, apercu: false }, { ...a, apercu: "true" }]) expect(besoinValidation("remplir_mediakit", b, AGENCE)).toEqual({ genre: "outil" });
+  });
+
   it("l'espace et l'alias d'un créateur : libres, mais sa fiche (donc son email de connexion) reste validée", () => {
     expect(besoinValidation("creer_espace_createur", { createur: "Zoé Test" }, AGENCE)).toBeNull();
     expect(besoinValidation("creer_element", { table: "creators", champs: { name: "Zoé Test", email: "zoe@exemple.com" } }, AGENCE)).toEqual({ genre: "outil" });

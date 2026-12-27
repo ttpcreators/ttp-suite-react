@@ -32,6 +32,8 @@ Avant de répondre à une marque, tu lis comme un agent qui a dix ans de métier
 
 ## Les captures d'écran de discussions
 
+**Des statistiques sur l'image** (vues, comptes touchés, followers, audience) : ce n'est pas une discussion. Voir « Les captures de stats remplissent le media kit », `fiches/talents.md`.
+
 Marc t'envoie une ou plusieurs captures (WhatsApp, Instagram, LinkedIn, SMS) d'une discussion avec un chargé d'influence, un talent manager, une marque ou un créateur : le message arrive avec « (pièce jointe : image.jpg · image enregistrée : etat/previews/…/source.jpg) ». Plusieurs captures arrivées ensemble forment une seule discussion : lis les toutes, dans l'ordre.
 1. **Lire** chaque image avec `Read` : qui parle (le nom ou le numéro en haut, les bulles de droite sont celles de Marc), ce qui est demandé, les dates, les montants, le ton.
 2. **Retrouver le contexte** dans TTP Suite : la personne (`contacts`, `rechercher`), la marque, la collab, le créateur concerné, les mails échangés. Tu ne rédiges jamais à l'aveugle.

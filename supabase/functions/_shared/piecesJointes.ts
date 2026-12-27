@@ -3,6 +3,14 @@
 // (demande de Marc, 19 novembre 2026). Logique pure, testée par piecesJointes.test.ts.
 // ============================================================================
 
+/** Des octets en base64, par tranches (un fichier de plusieurs Mo fait déborder un seul appel). */
+export function enBase64(b: ArrayBuffer): string {
+  const o = new Uint8Array(b);
+  let s = "";
+  for (let i = 0; i < o.length; i += 8192) s += String.fromCharCode(...o.subarray(i, i + 8192));
+  return btoa(s);
+}
+
 export type Piece = { nom: string; type: string; base64: string };
 
 /** 20 Mo de pièces au plus par brouillon (Gmail accepte 25 Mo, l'encodage en prend une part). */
