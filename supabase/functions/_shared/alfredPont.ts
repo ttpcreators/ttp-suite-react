@@ -67,7 +67,8 @@ export function alfredHorsLigne(now: Date, vuLe: string | null, alerteLe: string
  * Où ranger une photo qu'Alfred téléverse sur l'app (demande de Marc, 24 novembre 2026) :
  *   « createur:<id> »          → la photo de profil du créateur (creators.photo_url) ;
  *   « mediakit:<id>:<cle> »    → une photo de son media kit (mediakit.photos[cle] : hero, contact,
- *                                ou la capture d'une plateforme : instagram, tiktok…) ;
+ *                                la capture d'une plateforme : instagram, tiktok…), ou capture-1 à
+ *                                capture-6, les captures de stats de la page (mediakit.statsShots) ;
  *   vide                        → seulement l'adresse de la photo, sans rien changer dans l'app.
  * null : cible illisible (refusée).
  */
@@ -81,6 +82,17 @@ export function cibleDePhoto(cible: unknown): CiblePhoto | null {
   m = c.match(new RegExp(`^mediakit:${uuid}:([a-z0-9_-]{1,30})$`));
   if (m) return { kind: "mediakit", id: m[1], cle: m[2] };
   return null;
+}
+
+/** « capture-3 » → 2 (la place dans mediakit.statsShots) ; null : une autre photo du kit. */
+export const placeCapture = (cle: string): number | null => (/^capture-[1-6]$/.test(cle) ? Number(cle.slice(8)) - 1 : null);
+/** Met (ou retire : url null) une capture à sa place, sans trou dans la liste. */
+export function poserCapture(liste: unknown, n: number, url: string | null): { liste: string[]; avant: string | null } {
+  const l = (Array.isArray(liste) ? liste : []).filter((x): x is string => typeof x === "string" && !!x).slice(0, 6);
+  const avant = l[n] ?? null;
+  if (url === null) l.splice(n, 1);
+  else l[Math.min(n, l.length)] = url;
+  return { liste: l, avant };
 }
 
 /** Une photo seulement (jpg, png, webp, heic), 10 Mo au plus. */

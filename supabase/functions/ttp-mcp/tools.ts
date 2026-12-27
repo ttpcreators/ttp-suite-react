@@ -116,7 +116,10 @@ import { MODELES_CONTRATS_TOOLS } from "./modelesContrats.ts";
 import { ESPACE_TOOLS } from "./espace.ts";
 import { compositionDe, grilleDuRoster, optionsDe } from "./grille.ts";
 import { DEAL_TOOLS } from "./deal.ts";
+import { CAPTURES_TOOLS } from "./captures.ts";
 import { FICHE_TOOLS } from "./fiche.ts";
+import { outilsVisio } from "./visio.ts";
+import { negosPerdues, VENTES_TOOLS } from "./ventes.ts";
 import { cleanUser, construireBase, filtrerBase, ligneBase, type BaseCreateur, type BaseMeta, type BaseRow } from "../_shared/baseCreateurs.ts";
 import { langueAVerifier, MAX_ABONNES_RECRUTEMENT, raisonPasRecrutable } from "../_shared/recrutement.ts";
 import { disposTexte, isMois, moisCourant, moisDecale } from "../_shared/disposDuMois.ts";
@@ -1567,7 +1570,7 @@ const noterPerte: Tool = {
     const raison = RAISONS_PERTE.find((r) => r.toLowerCase() === str(a.raison).toLowerCase());
     if (!cle) return fail("Donne le prospect : son id (pipeline) ou le nom de la marque.");
     if (!raison) return fail(`Raison inconnue. Choisis : ${RAISONS_PERTE.join(", ")}.`);
-    let q = sb.from("prospects").select("id, brand, stage");
+    let q = sb.from("prospects").select("id, brand, stage, creator");
     q = /^[0-9a-f-]{8,}$/i.test(cle) ? q.eq("id", cle) : q.ilike("brand", cle.replace(/[%_]/g, "\\$&"));
     const { data, error } = await q.limit(3);
     if (error) return fail(`Lecture du pipeline impossible : ${error.message}`);
@@ -1583,7 +1586,9 @@ const noterPerte: Tool = {
     }
     const { error: e3 } = await sb.rpc("app_state_merge", { p_key: "prospectPerte", p_set: { [String(p.id)]: raison }, p_remove: [] });
     if (e3) return fail(`Raison non enregistrée : ${e3.message}`);
-    return ok(`${p.brand} : deal perdu, raison « ${raison} » notée${perdu ? "" : " (passé à l'étape Perdu)"}. Visible dans Objectifs › Deals perdus. [prospect ${p.id}]`);
+    // La négociation du carnet aussi : sinon elle reste « en cours » et fausse les chiffres.
+    const fermees = await negosPerdues(sb, p.brand, p.creator, raison);
+    return ok(`${p.brand} : deal perdu, raison « ${raison} » notée${perdu ? "" : " (passé à l'étape Perdu)"}${fermees ? ", négociation fermée au carnet" : ""}. Visible dans Objectifs › Deals perdus. [prospect ${p.id}]`);
   },
 };
 
@@ -6121,6 +6126,9 @@ export const TOOLS: Tool[] = [
   ...ESPACE_TOOLS,
   ...DEAL_TOOLS,
   ...FICHE_TOOLS,
+  ...CAPTURES_TOOLS,
+  ...outilsVisio(creerTache, noterEchange),
+  ...VENTES_TOOLS,
 ];
 
 /**
@@ -6136,7 +6144,7 @@ const MONDE_OUVERT = new Set([
   "envoyer_mail", "envoyer_dm", "envoyer_brouillon", "envoyer_brouillons_valides", "programmer_envoi", "creer_meet", "inviter_rdv",
   "lire_site_marque", "trouver_emails_marque", "trouver_email_personne", "lire_profil_instagram", "lire_profils_instagram",
   "maj_chiffres_mediakit", "dispos_du_mois", "importer_historique_instagram", "scanner_base_createurs", "fiche_entreprise",
-  "creer_espace_createur", "infos_createur", "completer_fiche",
+  "creer_espace_createur", "infos_createur", "completer_fiche", "remplir_mediakit",
 ]);
 const ECRIVENT_AUSSI = new Set(["lien_boite_createur", "lien_connexion_instagram"]);
 

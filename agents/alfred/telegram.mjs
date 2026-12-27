@@ -42,7 +42,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { appelEnCours, boutonAppel, demandeAppel, demandeFiche, demandeRanger, finirAppel, messageAccord, viderAppel } from "./appel.mjs";
-import { boutonAlarme, creerAlarmes, demandeRetard, noterFait } from "./alarmes.mjs";
+import { boutonAlarme, boutonVisio, creerAlarmes, demandeRetard, noterFait } from "./alarmes.mjs";
 import { pieceAutorisee } from "./spark.mjs";
 import { noterEnvoi, noterGeste } from "./tri.mjs";
 import { discussionsEnAttente, lirePontLog } from "./whatsapp.mjs";
@@ -2820,6 +2820,19 @@ async function main() {
     return;
   }
 
+  // Une capture de stats déposée par un créateur dans son espace (captures_stats donne l'id) :
+  //   node telegram.mjs capture <id>
+  if (mode === "capture") {
+    const r = await pont(env, { action: "capture", id: String(arg ?? "") }, { attente: 60_000, erreurs: true });
+    if (!r?.contenu) return console.log(`Capture pas récupérée : ${r?.error ?? "réponse vide"}.`);
+    const dir = join(here, "etat", "pieces");
+    mkdirSync(dir, { recursive: true });
+    const dest = join(dir, nomPieceMail(r.nom));
+    writeFileSync(dest, Buffer.from(r.contenu, "base64"));
+    console.log(`Capture de ${r.createur ?? "?"} prête : ${dest.replace(join(here, ""), "")}. Lis la avec Read.`);
+    return;
+  }
+
   // Un fichier trop lourd pour un mail (VF d'une vidéo, demande de Marc du 29 novembre 2026) : déposé
   // dans le stockage de l'app, et un lien de téléchargement valable 30 jours à mettre dans le mail.
   //   node telegram.mjs lien <etat/…>
@@ -2864,7 +2877,7 @@ async function main() {
   }
 
   // Une photo téléversée sur l'app, seulement quand Marc le demande (24 novembre 2026) :
-  //   node telegram.mjs photo <etat/…> [createur:<id> | mediakit:<id>:<cle>]
+  //   node telegram.mjs photo <etat/…> [createur:<id> | mediakit:<id>:<cle>]   (cle capture-1 à capture-6 : les captures de stats de la page)
   //   node telegram.mjs photo --remettre "<ancienne adresse ou vide>" <cible>   (bouton Annuler)
   if (mode === "photo") {
     if (arg === "--remettre") {
@@ -3012,6 +3025,15 @@ async function main() {
         await clavierDe(t, [...liens, [{ text: alarme.tard ? "✅ Demandé" : "✅ Vu", callback_data: "deja-envoye" }]]);
         await repondre(t, alarme.tard ? "Alfred prépare le mot." : "");
         if (alarme.tard) kept.push({ ...m, text: demandeRetard(alarme.cle) });
+        continue;
+      }
+      // La question du soir (alarmes.mjs) : « Pas eu lieu » ou « Rien à suivre » ; les boutons des
+      // autres visios du même message restent.
+      const visio = boutonVisio(t.data);
+      if (visio) {
+        await clavierDe(t, t.clavier.map((l) => (l.some((b) => b.callback_data === t.data) ? [{ text: "✅ Noté", callback_data: "deja-envoye" }] : l)));
+        await repondre(t);
+        kept.push({ ...m, text: visio });
         continue;
       }
       // Modifier sous un texte WhatsApp : Alfred demande les consignes en réponse ; le texte d'origine
@@ -3279,9 +3301,10 @@ async function main() {
     const alarmes = creerAlarmes({
       here,
       lireApp: () => pont(env, { action: "rdv" }),
+      absent: (jour) => existsSync(join(here, "etat/vacances.txt")) && enVacances(readFileSync(join(here, "etat/vacances.txt"), "utf8"), jour),
       envoyer: async (msg) => {
         await send(token, chatId, msg);
-        appendFileSync(fil, `\n### ${stamp()} · Alfred\n${msg.text}\n`);
+        appendFileSync(fil, `\n### ${stamp()} · Alfred\n${msg.plain ?? msg.text}\n`);
       },
     });
     const sonner = async () => {

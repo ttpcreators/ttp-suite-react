@@ -51,12 +51,13 @@ export function isMain(creatorPlatform: string | null | undefined, key: AutoPlat
 /**
  * Ajoute la mesure du mois si ce créateur n'en a pas encore sur ce réseau (automatique
  * ou à la main). Renvoie true si une mesure a été ajoutée. Ne lève jamais : un relevé
- * automatique raté ne doit pas faire échouer la synchro.
+ * automatique raté ne doit pas faire échouer la synchro. `encore` : ajoute la mesure même si le
+ * mois en a déjà une (une capture lue remplace la précédente dans le media kit, ttp-mcp/captures.ts).
  */
 export async function recordAutoMeasure(
   sb: SupabaseClient,
   c: { id: string; name: string; platform: string | null },
-  m: { platform: AutoPlatform; er: number; followers: number | null; detail: string },
+  m: { platform: AutoPlatform; er: number; followers: number | null; detail: string; encore?: boolean },
 ): Promise<boolean> {
   try {
     if (!Number.isFinite(m.er) || m.er <= 0) return false;
@@ -73,7 +74,7 @@ export async function recordAutoMeasure(
     const lc = c.name.trim().toLowerCase();
     const already = hist.some((h) =>
       (h.creatorId === c.id || String(h.creator ?? "").trim().toLowerCase() === lc) && h.platform === m.platform && monthOfFr(h.date) === month);
-    if (already) return false;
+    if (already && !m.encore) return false;
     const [bon, excellent] = BAREME[m.platform];
     const entry: Json = {
       id: crypto.randomUUID(),

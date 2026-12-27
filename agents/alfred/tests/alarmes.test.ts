@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 // @ts-expect-error module .mjs sans types
-import { alarmesDues, boutonAlarme, creerAlarmes, demandeRetard, fusionRdv, messageAlarme, noterFait, parisMaintenant, rdvDuFichier } from "../alarmes.mjs";
+import { alarmesDues, boutonAlarme, boutonVisio, creerAlarmes, demandeRetard, fusionRdv, messageAlarme, messageVisios, noterFait, parisMaintenant, rdvDuFichier, visiosDuSoir } from "../alarmes.mjs";
 // @ts-expect-error module .mjs sans types
 import { dueReminders, remettreRappel } from "../telegram.mjs";
 
@@ -94,6 +94,47 @@ describe("le tour d'alarme", () => {
     panne = false;
     await tour(at("13:51"));
     expect(partis).toEqual(["⏰ Dans 9 min (15:00) : Visio Marque Exemple"]);
+  });
+});
+
+describe("la question du soir : une visio finie sans résultat", () => {
+  const ID = "00000000-0000-4000-8000-000000000001";
+  const v = { id: ID, jour: JOUR, heure: "15:00", titre: "Visio <Marque> & Co" };
+  it("à 19 h, une fois par soir, plus après 20 h", () => {
+    const q = (heure: string, faits = {}) => visiosDuSoir([v], faits, { jour: JOUR, heure }).length;
+    expect([q("18:59"), q("19:00"), q("19:40"), q("20:00")]).toEqual([0, 1, 1, 0]);
+    expect(q("19:05", { [`${JOUR} visios`]: { demande: 1 } })).toBe(0);
+    expect(visiosDuSoir(undefined, {}, { jour: JOUR, heure: "19:00" })).toEqual([]);
+  });
+  it("le message se lit d'un coup d'œil, le titre de l'invitation est échappé, les boutons tiennent dans Telegram", () => {
+    const m = messageVisios([v], JOUR);
+    expect(m.text).toContain("<b>TA VISIO, ELLE A DONNÉ QUOI ?</b>\nVisio &lt;Marque&gt; &amp; Co (aujourd'hui à 15:00)");
+    expect(m.plain).toContain("Visio <Marque> & Co");
+    expect(m.boutons).toEqual([[{ text: "Pas eu lieu", callback_data: `visio-non:${ID}` }, { text: "Rien à suivre", callback_data: `visio-rien:${ID}` }]]);
+    const deux = messageVisios([v, { ...v, jour: "2026-12-28", titre: "Call une agence au nom très long" }], JOUR);
+    expect(deux.plain).toMatch(/TES 2 VISIOS[\s\S]*le 28\/12 à 15:00/);
+    for (const b of deux.boutons.flat()) expect(Buffer.byteLength(b.callback_data)).toBeLessThanOrEqual(64);
+  });
+  it("les boutons disent à Alfred quoi noter", () => {
+    expect(boutonVisio(`visio-non:${ID}`)).toMatch(new RegExp(`rdv ${ID}.*pas_eu_lieu`));
+    expect(boutonVisio(`visio-rien:${ID}`)).toMatch(/interne/);
+    expect(boutonVisio("rdv-la:2026-12-29 15:00")).toBeNull();
+  });
+  it("part une fois, revient si l'envoi rate, et se tait en vacances", async () => {
+    const here = mkdtempSync(join(tmpdir(), "visios-"));
+    mkdirSync(join(here, "etat"));
+    const soir = (h: string) => new Date(`2026-12-29T${h}:00Z`); // Paris : une heure de plus
+    const partis: string[] = [];
+    let panne = true;
+    const base = { here, lireApp: async () => ({ jour: JOUR, rdv: [], aDebriefer: [v] }), envoyer: async (m: { plain: string }) => { if (panne) throw new Error("coupé"); partis.push(m.plain); } };
+    await creerAlarmes({ ...base, absent: () => true })(soir("18:01"));
+    const tour = creerAlarmes(base);
+    await tour(soir("18:02"));
+    panne = false;
+    await tour(soir("18:03"));
+    await tour(soir("18:04"));
+    expect(partis).toHaveLength(1);
+    rmSync(here, { recursive: true, force: true });
   });
 });
 

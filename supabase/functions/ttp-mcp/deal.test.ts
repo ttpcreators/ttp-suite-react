@@ -23,7 +23,7 @@ function base(t: Tables, blob: L = {}) {
     const lignes = () => (neuve ? [neuve] : t[nom].filter((l) => filtres.every((f) => f(l))));
     const appliquer = () => { if (patch) lignes().forEach((l) => Object.assign(l, patch)); return lignes(); };
     const q: Record<string, unknown> = {};
-    for (const m of ["select", "order", "limit", "range", "not", "gte"]) q[m] = () => q;
+    for (const m of ["select", "order", "limit", "range", "not", "gte", "lte"]) q[m] = () => q;
     Object.assign(q, {
       eq: (c: string, v: unknown) => (filtres.push((l) => l[c] === v), q),
       in: (c: string, v: unknown[]) => (filtres.push((l) => v.includes(l[c])), q),
@@ -210,7 +210,36 @@ it("reponses_a_transformer : la marque sans suite, puis plus rien une fois le de
   const recu = { id: "a1", direction: "in", source: "inbox-verifie", contact_email: "julie@nova.test", contact_name: "Julie", subject: "Re: Léa", snippet: "Quels sont vos tarifs ?", thread_id: "f1", box: "partnerships", created_at: new Date(Date.now() - 3_600_000).toISOString() };
   const b = base(tables({ email_activity: [recu] }));
   const lire = () => outil("reponses_a_transformer").run(b.sb, { founder: true } as never, {});
-  expect((await lire()).text).toMatch(/Intéressées, sans suite · 1\n- Nova · julie@nova\.test .*\[fil f1 · boîte partnerships\]/);
+  expect((await lire()).text).toMatch(/Oubliées : intéressées, sans réponse de nous · 1\n- Nova · julie@nova\.test .*\[fil f1 · boîte partnerships\]/);
   await lancer(b.sb, DEAL);
   expect((await lire()).text).toMatch(/Rien en attente/);
+});
+
+describe("reponses_a_transformer : les vrais oublis seulement", () => {
+  const hier = new Date(Date.now() - 86_400_000).toISOString();
+  const loin = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+  const recu = { id: "a1", direction: "in", source: "inbox-verifie", contact_email: "julie@nova.test", contact_name: "Julie", subject: "Re: Léa", snippet: "Quels sont vos tarifs ?", thread_id: "f1", box: "partnerships", created_at: hier };
+  const lire = async (o: Tables = {}) => (await outil("reponses_a_transformer").run(base(tables({ email_activity: [recu], ...o })).sb, { founder: true } as never, {})).text;
+  const nous = msg("Voici nos tarifs", { sent: true });
+
+  it("on a répondu : plus un oubli, mais le deal manque au pipeline", async () => {
+    gmail.fil.mockResolvedValue({ subject: "", messages: [msg("Vos tarifs ?"), nous] });
+    const t = await lire();
+    expect(t).not.toMatch(/Oubliées/);
+    expect(t).toMatch(/le deal manque au pipeline.* · 1\n- Nova/);
+  });
+  it("on a répondu dans un autre fil : pareil, sans relire Gmail", async () => {
+    gmail.fil.mockClear();
+    const t = await lire({ email_activity: [recu, { id: "o1", direction: "out", contact_email: "julie@nova.test", created_at: new Date().toISOString() }] });
+    expect(t).toMatch(/le deal manque au pipeline/);
+    expect(gmail.fil).not.toHaveBeenCalled();
+  });
+  it("une visio ou une tâche datée : suivie, en une ligne", async () => {
+    expect(await lire({ events: [{ id: "e1", deleted: false, type: "call", date: loin, title: "Visio Nova" }] })).toMatch(/Rien en attente[\s\S]*Nova \(visio le/);
+    expect(await lire({ todos: [{ id: "t1", done: false, text: "Recontacter Nova en janvier", due: loin }] })).toMatch(/Rien en attente[\s\S]*Nova \(tâche du/);
+  });
+  it("la tâche créée seule à chaque réponse ne compte pas, ni Gmail en panne", async () => {
+    gmail.fil.mockRejectedValue(new Error("503"));
+    expect(await lire({ todos: [{ id: "t1", done: false, text: "Visio : Nova", due: loin }] })).toMatch(/Oubliées/);
+  });
 });

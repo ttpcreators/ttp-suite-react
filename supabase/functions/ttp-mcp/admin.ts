@@ -25,6 +25,7 @@ import { verifierCachet } from "../_shared/cachet.ts";
 import { normaliserTag } from "../_shared/contactTags.ts";
 import { apresCollabSignee, apresFacturePayee } from "../_shared/collabAutoDb.ts";
 import { gagneeHorsBilan, ligneAvance, ligneProspectSigne } from "../_shared/collabAuto.ts";
+import { apresAccord, prixDeLaCollab } from "./ventes.ts";
 import { listSendAs, parseMailBox, resolveSender, sendDraft, sendMail, type MailBox } from "./gmail.ts";
 import { LIEN_TTL_MS, PROJECT_URL, creatorBoxReady, listCreatorBoxes, normEmail } from "../_shared/creatorBox.ts";
 import { genNonce, signState } from "../_shared/state.ts";
@@ -272,11 +273,14 @@ const creerElement: AdminTool = {
     const { data, error } = await sb.from(t.table).insert(fields).select("*").single();
     if (error) return fail(`Création refusée : ${error.message}`);
     relancerAgenda(t.table);
-    // Collab créée : le prospect ouvert de la marque passe « Signé » (étapes automatiques).
-    const signe = t.table === "collabs" && (data as Json).status !== "perdue" ? await apresCollabSignee(sb, String((data as Json).id)) : null;
+    // Collab créée : le prospect ouvert de la marque passe « Signé » (étapes automatiques), et la
+    // négociation se ferme au carnet, au prix du cachet (ventes.ts).
+    const accord = t.table === "collabs" && (data as Json).status !== "perdue";
+    const signe = accord ? await apresCollabSignee(sb, String((data as Json).id)) : null;
+    const nego = accord ? await apresAccord(sb, String((data as Json).id)) : "";
     const exclu = t.table === "creators" && "exclu" in fields ? await copierExclu(sb, data as Json) : "";
     const vue = t.table === "todos" ? (discrete ? `\n${discrete(String((data as Json).id ?? "") || undefined)}` : vueTache(data as Json)) : "";
-    return ok(`✓ ${rule.label} créé${refused.length ? ` (champs ignorés : ${refused.join(", ")})` : ""}.${signe ? `\n${ligneProspectSigne(signe.brand)}` : ""}${vue}\n${json(readableRow(data as Json))}${exclu}`);
+    return ok(`✓ ${rule.label} créé${refused.length ? ` (champs ignorés : ${refused.join(", ")})` : ""}.${signe ? `\n${ligneProspectSigne(signe.brand)}` : ""}${nego ? `\n${nego}` : ""}${vue}\n${json(readableRow(data as Json))}${exclu}`);
   },
 };
 
@@ -351,6 +355,12 @@ const modifierElement: AdminTool = {
     if (t.table === "collabs" && after && gagneeHorsBilan((before as Json).status, (after as Json).status, (after as Json).step)) {
       const signe = await apresCollabSignee(sb, id);
       if (signe) auto.push(ligneProspectSigne(signe.brand));
+      const nego = await apresAccord(sb, id);
+      if (nego) auto.push(nego);
+    }
+    if (t.table === "collabs" && after && "cachet" in fields && (before as Json).cachet !== (after as Json).cachet) {
+      const prix = await prixDeLaCollab(sb, id, (after as Json).cachet);
+      if (prix) auto.push(prix);
     }
     const exclu = t.table === "creators" && "exclu" in fields ? await copierExclu(sb, after as Json | null) : "";
     return ok(`✓ ${rule.label} modifié${refused.length ? ` (champs refusés : ${refused.join(", ")})` : ""}.\n${changes.join("\n")}${auto.length ? `\n${auto.join("\n")}` : ""}${exclu}${noteTache}`);

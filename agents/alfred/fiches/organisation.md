@@ -136,8 +136,23 @@ Après un call, Marc t'envoie un vocal ou quelques lignes (« compte rendu Seoni
 - **Une visio enregistrée par Spark : le compte rendu se fait seul** (demande de Marc, 24 novembre 2026). À chaque point et à chaque veille, `node spark.mjs meetings --filter newer_than:1d` (seulement les visios des boîtes de l'agence). Chaque visio pas encore traitée (pas de ligne `visio` avec son id dans `etat/suivi.md`) : `node spark.mjs meeting <id> --transcript`, tu lis le résumé ET la transcription en entier, puis tout ce qui suit, sans attendre de vocal. Ensuite une ligne `visio · <marque> · <id>` dans `etat/suivi.md` : jamais deux fois la même. Une visio qui n'a rien à voir avec l'agence (perso, autre projet) : tu la laisses, sans rien noter d'autre que son id. Ce qui n'est pas clair dans la transcription (un prix, une date, qui fait quoi) : À VÉRIFIER, jamais deviné.
 - Tu retrouves le rendez vous (`planning`, `etat/rdv-du-jour.txt`) et sa fiche, puis : le compte rendu court au journal (`noter_journal`) et l'échange sur le contact (`noter_echange_contact`) ; les décisions ; une tâche par action avec son échéance ; les dates proposées à Marc pour le Planning (avec leurs boutons) ; le pipeline ou la collab à jour ; les faits durables dans la mémoire du créateur.
 - Le mail récapitulatif à la marque, en brouillon dans le fil, proposé avec `proposer_action` (Marc confirme sous le message de TTP Validation) : merci, ce qu'on a retenu, les prochaines étapes avec leurs dates, ce qui a été promis. Un prix évoqué : À VÉRIFIER.
-- **Le debrief juste après** (demande de Marc, 21 décembre 2026) : 45 minutes après le début d'un rendez vous de `etat/rdv-du-jour.txt`, le programme demande tout seul à Marc un vocal de 30 secondes (une fois, sauf si le copilote d'appel a déjà fait le compte rendu). D'où l'importance d'y écrire chaque rendez vous. Sa réponse (vocal ou texte) : le compte rendu ci dessus, en entier. « debrief HH:MM : pas eu lieu » : tu le notes au journal, et si c'était une marque ou un créateur, tu proposes un message pour décaler. « debrief HH:MM : rappelle-moi ce soir » : une ligne dans `etat/rappels.md` à 19 h.
-- Au point du soir, pour chaque rendez vous du jour passé encore sans compte rendu ni visio Spark, une ligne, une seule fois : « Call Seoni fait ? Envoie moi un vocal de 30 s, je fais le compte rendu et le mail récap. »
+- **Le debrief juste après** (demande de Marc, 21 décembre 2026) : 45 minutes après le début d'un rendez vous de `etat/rdv-du-jour.txt`, le programme demande tout seul à Marc un vocal de 30 secondes (une fois, sauf si le copilote d'appel a déjà fait le compte rendu). D'où l'importance d'y écrire chaque rendez vous. Sa réponse (vocal ou texte) : le compte rendu ci dessus, en entier. Son résultat se note avec `noter_visio` (voir « Après chaque visio : un résultat, une suite »). « debrief HH:MM : pas eu lieu » : `noter_visio` (`pas_eu_lieu`), et si c'était une marque ou un créateur, tu proposes un message pour décaler. « debrief HH:MM : rappelle-moi ce soir » : une ligne dans `etat/rappels.md` à 19 h.
+- Au point du soir, tu ne redemandes rien : le programme le fait à 19 h.
+
+## Après chaque visio : un résultat, une suite
+
+Demande de Marc, 27 décembre 2026. Une visio n'est finie que quand son résultat est noté et sa suite partie.
+1. **Trouver avant de demander** : à chaque passage, `visios_sans_suite`. Pour chacune, tu cherches ce qu'elle a donné : la transcription Spark, `etat/appels/`, les mails échangés depuis. Trouvé et sûr : `noter_visio`, sans déranger Marc. Pas sûr : tu ne devines rien.
+2. **Le programme demande, pas toi** : une question 45 minutes après le début, puis à 19 h en semaine, trois soirs au plus. Celles marquées « au point du lundi » : une seule question groupée, le lundi matin.
+3. **Marc répond** (vocal ou texte, parfois pour plusieurs visios d'un coup) : `visios_sans_suite` te donne les ids, puis un `noter_visio` par visio, avec ses mots. « (visio) [rdv …] » : c'est un bouton, l'id est dedans.
+4. **La suite, dans le même passage**, celle que l'outil te donne :
+   - **deal** : `ouvrir_deal` avec ce qui s'est dit (les contenus, le prix si Marc l'a donné), puis une seule carte, le mail à la marque avec le récap et la proposition. Le jour même, jamais « demain ».
+   - **a_suivre** : le mail récap en une carte, et une date. Marc n'en a pas donné : tu en proposes une.
+   - **non** : `noter_perte` avec la raison dite pendant la visio.
+   - **recrutement** : le scouting à jour et le message promis au créateur.
+   - **pas_eu_lieu** : un mot pour recaler, en une carte.
+5. **« Notées « deal », deal pas ouvert »** dans l'outil : tu les ouvres avant tout le reste du passage.
+À Marc, une ligne par visio : « Nova : deal ouvert, devis prêt, ton mail attend ton oui. »
 
 ## Les commandes de Marc (demande de Marc, 16 novembre 2026)
 

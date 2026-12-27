@@ -3,6 +3,8 @@
 // L'écoute (telegram.mjs ecoute) regarde chaque minute, sans lancer Claude :
 //   1. un rendez-vous commence dans 10 minutes ou moins : Telegram sonne, avec le lien de la visio ;
 //   2. il a commencé depuis une minute et Marc n'a pas touché « J'y suis » : ça sonne une 2e fois.
+//   3. à 19 h, une visio finie dont Marc n'a pas raconté le résultat : la question revient, une fois
+//      par soir, trois soirs au plus (27 décembre 2026 ; l'app fait la liste, _shared/apresVisio.ts).
 // Les rendez-vous viennent de l'app (alfred-pont, action « rdv », toutes les 5 minutes), et de
 // etat/rdv-du-jour.txt quand l'app ne répond pas ou ne connaît pas ce rendez-vous. Ce qui a sonné est
 // gardé dans etat/alarmes.json. Logique pure ici, testée par tests/alarmes.test.ts.
@@ -83,6 +85,49 @@ export function boutonAlarme(data) {
 /** Ce qu'Alfred reçoit quand Marc touche « En retard » : il prépare, rien ne part sans validation. */
 export const demandeRetard = (cle) => `(rendez-vous) Je suis en retard à mon rendez-vous de ${cle.slice(11)}. Prépare tout de suite le mot pour les prévenir (10 minutes de retard), à valider d'un toucher.`;
 
+/** L'heure de la question du soir. Après 20 h, elle attend le lendemain. */
+export const SOIR = ["19:00", "20:00"];
+const cleSoir = (jour) => `${jour} visios`;
+
+/** Les visios à redemander maintenant ([] : trop tôt, déjà demandé ce soir, ou tout est noté). */
+export function visiosDuSoir(aDebriefer, faits, { jour, heure }) {
+  if (heure < SOIR[0] || heure >= SOIR[1] || faits[cleSoir(jour)]) return [];
+  return (Array.isArray(aDebriefer) ? aDebriefer : []).filter((v) => /^[0-9a-f-]{36}$/i.test(v?.id ?? "") && v.titre).slice(0, 5);
+}
+
+// Le titre vient d'une invitation : il s'échappe avant la mise en forme HTML de Telegram.
+const html = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const frJour = (j, jour) => (j === jour ? "aujourd'hui" : `le ${j.slice(8, 10)}/${j.slice(5, 7)}`);
+
+/** La question : courte, à répondre en vocal, un bouton quand il n'y a rien à raconter. */
+export function messageVisios(visios, jour) {
+  const une = visios.length === 1;
+  const quand = (v) => `${frJour(v.jour, jour)}${v.heure ? ` à ${v.heure}` : ""}`;
+  const court = (t) => (t.length > 22 ? `${t.slice(0, 21).trimEnd()}…` : t);
+  const titre = une ? "TA VISIO, ELLE A DONNÉ QUOI ?" : `TES ${visios.length} VISIOS, ELLES ONT DONNÉ QUOI ?`;
+  const corps = une
+    ? `${visios[0].titre} (${quand(visios[0])})\n\nRéponds-moi en vocal, même 10 secondes : je prépare le devis ou le mail ce soir.`
+    : `${visios.map((v) => `• ${v.titre} (${quand(v)})`).join("\n")}\n\nUn seul vocal suffit, une phrase pour chacune : je prépare les devis et les mails ce soir.`;
+  return {
+    text: `<b>${titre}</b>\n${html(corps)}`,
+    plain: `${titre}\n${corps}`,
+    html: true,
+    boutons: visios.map((v) => [
+      { text: une ? "Pas eu lieu" : `Pas eu lieu : ${court(v.titre)}`, callback_data: `visio-non:${v.id}` },
+      { text: "Rien à suivre", callback_data: `visio-rien:${v.id}` },
+    ]),
+  };
+}
+
+/** Un bouton de la question du soir touché : ce qu'Alfred reçoit, sinon null. */
+export function boutonVisio(data) {
+  const m = /^visio-(non|rien):([0-9a-f-]{36})$/i.exec(String(data ?? ""));
+  if (!m) return null;
+  return m[1] === "non"
+    ? `(visio) [rdv ${m[2]}] n'a pas eu lieu. Note-le (noter_visio, pas_eu_lieu) et prépare le message pour recaler si c'était une marque ou un créateur.`
+    : `(visio) [rdv ${m[2]}] : rien à suivre. Note-le (noter_visio, interne), sans me répondre.`;
+}
+
 const fichierFaits = (here) => join(here, "etat/alarmes.json");
 export function lireFaits(here) {
   try {
@@ -103,10 +148,10 @@ export function noterFait(here, cle, etape) {
 
 /**
  * Un tour d'alarme (chaque minute). `lireApp` : les rendez-vous de l'app ({ jour, rdv }) ou null ;
- * `envoyer` : envoie un message qui sonne. L'étape est notée AVANT l'envoi, et reprise s'il rate :
+ * `absent(jour)` : Marc est en vacances, la question du soir attend. `envoyer` : envoie un message qui sonne. L'étape est notée AVANT l'envoi, et reprise s'il rate :
  * jamais deux fois la même alarme. Renvoie les alarmes parties.
  */
-export function creerAlarmes({ here, lireApp, envoyer, toutesLesMs = 5 * 60_000 }) {
+export function creerAlarmes({ here, lireApp, envoyer, absent = () => false, toutesLesMs = 5 * 60_000 }) {
   let app = null;
   let luLe = 0;
   let enCours = false;
@@ -135,6 +180,19 @@ export function creerAlarmes({ here, lireApp, envoyer, toutesLesMs = 5 * 60_000 
           delete faits[a.cle]?.[a.etape];
           writeFileSync(fichierFaits(here), JSON.stringify(faits));
           console.error(`${new Date().toISOString()} alarme ${a.cle} : ${e.message}`);
+        }
+      }
+      const soir = absent(ici.jour) ? [] : visiosDuSoir(app?.aDebriefer, lireFaits(here), ici);
+      if (soir.length) {
+        noterFait(here, cleSoir(ici.jour), "demande");
+        try {
+          await envoyer(messageVisios(soir, ici.jour));
+          parties.push({ cle: cleSoir(ici.jour), etape: "soir", rdv: soir });
+        } catch (e) {
+          const faits = lireFaits(here);
+          delete faits[cleSoir(ici.jour)];
+          writeFileSync(fichierFaits(here), JSON.stringify(faits));
+          console.error(`${new Date().toISOString()} visios du soir : ${e.message}`);
         }
       }
       return parties;
