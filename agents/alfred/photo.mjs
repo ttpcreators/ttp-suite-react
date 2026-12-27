@@ -95,10 +95,48 @@ export function dimensions(fichier) {
   return { largeur: Number(/pixelWidth: (\d+)/.exec(t)?.[1]), hauteur: Number(/pixelHeight: (\d+)/.exec(t)?.[1]) };
 }
 
+/** « etat/previews/a.png@0-62 » → { fichier, haut, bas } : la bande gardée, en % de la hauteur. */
+export function lireCoupe(mot) {
+  const m = /^(.+)@(\d{1,3})-(\d{1,3})$/.exec(String(mot ?? ""));
+  if (!m) return { fichier: String(mot ?? ""), haut: 0, bas: 100 };
+  const [haut, bas] = [Number(m[2]), Number(m[3])];
+  return bas <= 100 && bas - haut >= 20 ? { fichier: m[1], haut, bas } : { erreur: `Coupe illisible « ${mot} » : <fichier>@<haut>-<bas>, en % de la hauteur, 20 au moins (« a.png@0-62 » garde le haut).` };
+}
+
+/**
+ * La bande à garder, en pixels. `sips` a deux pièges (vus le 27 décembre 2026) : un départ à 0 coupe au
+ * CENTRE, et une bande qui touche le bas n'est pas coupée du tout. D'où un pixel de marge de chaque côté.
+ */
+export function bandeSips(hauteur, haut, bas) {
+  const y = Math.max(1, Math.round((hauteur * haut) / 100));
+  return { y, h: Math.min(hauteur - 1, Math.round((hauteur * bas) / 100)) - y };
+}
+
+/** Le réseau d'une capture déjà en ligne, écrit dans son nom ; null : posée à la main, on ne sait pas. */
+export const RESEAUX_CAPTURE = ["instagram", "tiktok", "youtube", "snapchat", "x"];
+export const reseauDe = (url) => new RegExp(`-stats-(${RESEAUX_CAPTURE.join("|")})-[^/]*$`).exec(String(url ?? ""))?.[1] ?? null;
+
+/**
+ * Les captures de la page après l'envoi : celles du même réseau laissent leur place aux nouvelles, les
+ * autres réseaux restent. `retire` : les numéros (1 à 6) qu'Alfred a regardés et veut enlever ; null :
+ * il n'a pas encore regardé, et une capture sans réseau connu demande qu'il le fasse.
+ */
+export function rangerCaptures(actuelles, nouvelles, reseau, retire = null) {
+  const inconnues = actuelles.map((u, i) => (reseauDe(u) ? 0 : i + 1)).filter(Boolean);
+  if (inconnues.length && !retire) return { aRegarder: inconnues };
+  const part = (u, i) => reseauDe(u) === reseau || (retire ?? []).includes(i + 1);
+  const place = actuelles.findIndex(part);
+  const garde = actuelles.map((u, i) => (part(u, i) ? null : u));
+  const n = place < 0 ? actuelles.length : place;
+  const liste = [...garde.slice(0, n), ...nouvelles, ...garde.slice(n)].filter(Boolean);
+  if (liste.length > 6) return { erreur: `${liste.length} captures, la page en montre 6 au plus : envoie en moins, ou retire en une avec --retire.` };
+  return { liste, retirees: actuelles.filter(part).length };
+}
+
 /** La photo prête à publier : { fichier, largeur, hauteur, apercu } (aperçu du cadrage 4:5, ou null). */
-export function preparerPhoto(src, dossier, cle) {
+export function preparerPhoto(src, dossier, cle, { haut = 0, bas = 100, nom = "photo" } = {}) {
   mkdirSync(dossier, { recursive: true });
-  const base = `photo-${Date.now()}`;
+  const base = `${nom}-${Date.now()}`;
   const fichier = join(dossier, `${base}.jpg`);
   const { largeur: l0, hauteur: h0 } = dimensions(src);
   if (!l0 || !h0) throw new Error("image illisible");
@@ -108,6 +146,14 @@ export function preparerPhoto(src, dossier, cle) {
   const tour = { 3: 180, 6: 90, 8: 270 }[orientationExif(readFileSync(fichier))];
   writeFileSync(fichier, sansExif(readFileSync(fichier)));
   if (tour) sips("-r", String(tour), fichier);
+  if (haut > 0 || bas < 100) {
+    const { largeur, hauteur } = dimensions(fichier);
+    const b = bandeSips(hauteur, haut, bas);
+    sips("-c", String(b.h), String(largeur), "--cropOffset", String(b.y), "0", fichier);
+    // Une coupe cache souvent un revenu : pas faite exactement, rien ne part.
+    const apres = dimensions(fichier);
+    if (apres.hauteur !== b.h || apres.largeur !== largeur) throw new Error("coupe ratée");
+  }
   const d = dimensions(fichier);
   let apercu = null;
   if (cle === "hero" || cle === "contact") {

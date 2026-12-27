@@ -55,7 +55,7 @@
 import { CALENDAR_ID, gcalFetch, getServiceClient, timingSafeEqualStr } from "../_shared/google.ts";
 import { meetLinkOf } from "../_shared/meetEvent.ts";
 import { paris } from "../_shared/rdv.ts";
-import { createurNomme, CLE_WHATSAPP_ATTENTE, LIEN_JOURS, STATUTS_OUVERTS, attenteWhatsApp, TYPES_A_COPIER, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lienVisio, lireSuiviWhatsApp, minutesEntre, placeCapture, poserCapture, propositionDeRef, rappelsPropres, rdvDuJour, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
+import { capturesDuKit, createurNomme, nouvellesCaptures, CLE_WHATSAPP_ATTENTE, LIEN_JOURS, STATUTS_OUVERTS, attenteWhatsApp, TYPES_A_COPIER, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lienVisio, lireSuiviWhatsApp, minutesEntre, placeCapture, poserCapture, propositionDeRef, rappelsPropres, rdvDuJour, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
 import { ACTION_VISIO, aRedemander, visiosSansSuite } from "../_shared/apresVisio.ts";
 import { capturable } from "../_shared/capturesStats.ts";
 import { ligneJournal } from "../_shared/mcpJournal.ts";
@@ -208,6 +208,30 @@ Deno.serve(async (req: Request) => {
       if (e) return json({ error: e.message }, 500);
     }
     return json({ ok: true, url, avant, createur: createur?.name ?? null, id: createur?.id ?? null, slug: createur?.mediakit?.slug ?? null });
+  }
+
+  // Les captures de stats de la page publique, lues ou remplacées d'un coup (27 décembre 2026). Les
+  // images sont déjà téléversées par « photo », sans cible. Sans `liste` : lecture seule.
+  if (body.action === "captures") {
+    const cible = cibleDePhoto(`mediakit:${String(body.createur ?? "")}:capture-1`);
+    if (!cible || cible.kind !== "mediakit") return json({ error: "créateur attendu : son prénom, son nom ou son id" }, 400);
+    const sb = getServiceClient();
+    const { data: roster, error: er } = await sb.from("creators").select("id, name");
+    if (er) return json({ error: er.message }, 500);
+    const tous = (roster ?? []) as { id: string; name: string }[];
+    const vu = cible.nom ? createurNomme(tous, cible.nom) : (tous.find((x) => x.id === cible.id) ?? { erreur: "créateur introuvable" });
+    if ("erreur" in vu) return json({ error: vu.erreur }, 404);
+    const { data, error } = await sb.from("creators").select("mediakit").eq("id", vu.id).maybeSingle();
+    if (error || !data) return json({ error: error?.message ?? "créateur introuvable" }, 500);
+    const mk = data.mediakit && typeof data.mediakit === "object" && !Array.isArray(data.mediakit) ? data.mediakit : {};
+    const actuelles = capturesDuKit(mk.statsShots);
+    const infos = { ok: true, id: vu.id, createur: vu.name, slug: mk.slug ?? null };
+    if (!("liste" in body)) return json({ ...infos, liste: actuelles });
+    const r = nouvellesCaptures(actuelles, body.attendu, body.liste, Deno.env.get("SUPABASE_URL") ?? "");
+    if ("erreur" in r) return json({ error: r.erreur }, 409);
+    const { data: ecrit, error: e } = await sb.from("creators").update({ mediakit: { ...mk, statsShots: r.liste } }).eq("id", vu.id).select("id");
+    if (e || !ecrit?.length) return json({ error: e?.message ?? "rien n'a été écrit" }, 500);
+    return json({ ...infos, liste: r.liste, avant: actuelles });
   }
 
   // Un fichier trop lourd pour un mail : l'iMac le dépose lui même, puis demande le lien.

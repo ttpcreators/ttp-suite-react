@@ -114,6 +114,24 @@ export function poserCapture(liste: unknown, n: number, url: string | null): { l
   return { liste: l, avant };
 }
 
+/** Les captures de la page, propres : des adresses, 6 au plus. */
+export const capturesDuKit = (liste: unknown): string[] => (Array.isArray(liste) ? liste : []).filter((x): x is string => typeof x === "string" && !!x).slice(0, 6);
+/**
+ * Toute la liste des captures d'un coup (demande de Marc, 27 décembre 2026 : ses captures de stats
+ * vont d'office sur le media kit). `attendu` : la liste qu'Alfred a vue ; si quelqu'un l'a changée
+ * entre temps dans l'app, rien n'est écrit. Seulement des images de notre stockage (`base`).
+ */
+export function nouvellesCaptures(actuelles: string[], attendu: unknown, liste: unknown, base: string): { liste: string[] } | { erreur: string } {
+  if (!Array.isArray(attendu) || JSON.stringify(attendu) !== JSON.stringify(actuelles)) return { erreur: "les captures de la page ont changé entre temps : relance la commande" };
+  if (!Array.isArray(liste) || liste.length > 6) return { erreur: "6 captures au plus sur la page" };
+  const chez = `${base.replace(/\/+$/, "")}/storage/v1/object/public/`;
+  for (const u of liste) {
+    if (typeof u !== "string" || !(actuelles.includes(u) || (u.startsWith(chez) && !u.includes("..") && /^[\w:/.%-]+$/.test(u)))) return { erreur: "une adresse n'est pas une image de l'app" };
+  }
+  if (new Set(liste).size !== liste.length) return { erreur: "la même capture deux fois" };
+  return { liste };
+}
+
 /** Une photo seulement (jpg, png, webp, heic), 10 Mo au plus. */
 export function typePhoto(nom: string): string | null {
   const ext = String(nom).toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? "";
