@@ -53,10 +53,10 @@ export function nomsDestinataires(a: string): string {
   return noms.length > 2 ? `${noms.slice(0, 2).join(", ")} et ${noms.length - 2} autre${noms.length > 3 ? "s" : ""}` : noms.join(", ");
 }
 
-export type NoteCarte = { titre: string | null; lignes: string[]; citation: string | null; extras?: string[]; suite?: string | null };
+export type NoteCarte = { titre: string | null; lignes: string[]; citation: string | null; extras?: string[]; suite?: string | null; qui?: string | null };
 
 /**
- * Les segments marqués (14 décembre 2026, deuxième série) : ce qui est en jeu, le prix conseillé,
+ * Les segments marqués (14 décembre 2026, deuxième série ; « Qui : », la personne qui écrit, le 27) : ce qui est en jeu, le prix conseillé,
  * l'historique, l'humeur de l'autre, s'affichent en petit sous les deux lignes ; « Ensuite : »
  * seulement une fois le mail validé ; « Version A/B » range deux versions du même mail.
  */
@@ -74,6 +74,7 @@ export function lireNote(note: unknown): NoteCarte {
   if (GENRES.test(segs[0]) && segs[0].length <= 90) titre = segs.shift() as string;
   let citation: string | null = null;
   let suite: string | null = null;
+  let qui: string | null = null;
   const lignes: string[] = [];
   const extras: string[] = [];
   for (const s of segs) {
@@ -81,11 +82,12 @@ export function lireNote(note: unknown): NoteCarte {
     if (!citation && q && /^(cité|[«"“])/i.test(s)) citation = coupe(q[1].replace(/[»"”]\s*$/, "").trim(), 200);
     else if (SUITE.test(s)) suite = coupe(s.replace(SUITE, ""), 160);
     else if (/^pi[èe]ge\s*:/i.test(s)) extras.unshift(`⚠️ ${coupe(s, 120)}`);
+    else if (/^qui\s*:/i.test(s)) qui ??= coupe(s.replace(/^qui\s*:\s*/i, ""), 140);
     else if (EXTRA.test(s)) { if (extras.length < 3) extras.push(coupe(s, 120)); }
     else if (VERSION.test(s)) { /* lu par versionDe */ }
     else if (lignes.length < 2) lignes.push(coupe(s, 160));
   }
-  return { titre, lignes, citation, extras, suite };
+  return { titre, lignes, citation, extras, suite, ...(qui ? { qui } : {}) };
 }
 
 /** « Version A » ou « Version B » dans la note : deux versions du même mail, proposées côte à côte. */
@@ -188,6 +190,8 @@ export function carteMail(a: { contexte?: string | null; contenu?: string | null
   const corps = plein.length > max ? `${plein.slice(0, max)}…\n(suite dans la page Agents)` : plein;
   return [
     `<b>${esc(e.prospection ? `Prospection · ${titre}` : titre)}</b>`,
+    // Qui écrit, juste sous le titre : le poste et la société, trouvés par Alfred.
+    note.qui ? `👤 ${esc(note.qui)}` : "",
     note.lignes.length ? note.lignes.map(esc).join("\n") : "",
     note.citation ? `<blockquote>« ${esc(note.citation)} »</blockquote>` : "",
     note.extras?.length ? note.extras.map((x) => `<i>${esc(x)}</i>`).join("\n") : "",

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { promptVocabulaire, libelleCourt, rangerBoutons, separerUrgences, sujetAuto, debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, lireMailLinkedin, trierLinkedin, alerteLinkedin, demandeLinkedin, enVacances, passerLinkedin, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, changerCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, gardePourLeSoir, marcAVraimentEcrit, soirEncoreAVenir, teteCarte, citeCarte, estGroupe, clavierPourChat, send, envoyerFichiers } from "../telegram.mjs";
+import { alleger, colorer, promptVocabulaire, libelleCourt, rangerBoutons, separerUrgences, sujetAuto, debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, lireMailLinkedin, trierLinkedin, alerteLinkedin, demandeLinkedin, enVacances, passerLinkedin, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, changerCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, gardePourLeSoir, marcAVraimentEcrit, soirEncoreAVenir, teteCarte, citeCarte, estGroupe, clavierPourChat, send, envoyerFichiers } from "../telegram.mjs";
 
 describe("Alfred : messages Telegram", () => {
   it("échappe le MarkdownV2 hors et dans un bloc de code", () => {
@@ -1103,6 +1103,28 @@ describe("Alfred : rappels et délégations envoyés à l'app (lot 4)", () => {
   });
 });
 
+describe("Beau à voir, jamais un pavé (27 décembre 2026)", () => {
+  const phrase = "Nova a relu la vidéo de Léa et demande deux retouches sur le son.";
+  it("replie la suite d'un long paragraphe, et garde la question visible", () => {
+    const l = `${[phrase, phrase, phrase, phrase, phrase].join(" ")} Tu veux que je réponde ?`;
+    const [haut, bas] = alleger(l).split("\n");
+    expect(haut).toBe(`${phrase} ${phrase} Tu veux que je réponde ?`);
+    expect(bas).toBe(`>> ${[phrase, phrase, phrase].join(" ")}`);
+    expect(enHtml(l)).toContain("<blockquote expandable>Nova a relu");
+  });
+  it("ne touche ni une alerte, ni un lien, ni un texte court, ni un gras coupé", () => {
+    const long = Array(6).fill(phrase).join(" ");
+    for (const l of [phrase, `VIGILANCE : ${long}`, `**URGENT** ${long}`, `${long} https://nova.test`, `**${long}**`]) expect(alleger(l)).toBe(l);
+    expect(alleger(`Détail :\n${long}`)).toBe(`Détail :\n${long}`);
+  });
+  it("une couleur par rôle, et aucune quand deux boutons se ressemblent", () => {
+    const b = (text: string) => ({ text, callback_data: text });
+    expect(colorer([[b("C'est fait"), b("Pas utile")], [b("Plus tard")]]).flat().map((x: { style?: string }) => x.style)).toEqual(["success", "danger", undefined]);
+    expect(colorer([[b("Envoyer à Léa"), b("Envoyer à Nova")]]).flat().every((x: { style?: string }) => !x.style)).toBe(true);
+    expect(colorer([[b("Nonna Nova")]])[0][0].style).toBeUndefined();
+  });
+});
+
 describe("Boutons dans le groupe (BUTTON_TYPE_INVALID)", () => {
   const lien = "https://app.ttpcreators.pro/?open=collabs";
   const boutons = [[{ text: "Ouvrir dans l'app", web_app: { url: lien } }, { text: "Envoyer", callback_data: "oui Nova" }]];
@@ -1116,8 +1138,8 @@ describe("Boutons dans le groupe (BUTTON_TYPE_INVALID)", () => {
   });
 
   it("dans un groupe, le bouton web_app devient un bouton url ; en privé il reste une Mini App", () => {
-    expect(clavierPourChat(boutons, "-1001234567890")).toEqual([[{ text: "Ouvrir dans l'app", url: lien }, { text: "Envoyer", callback_data: "oui Nova" }]]);
-    expect(clavierPourChat(boutons, "123456")).toEqual(boutons);
+    expect(clavierPourChat(boutons, "-1001234567890")).toEqual([[{ text: "Ouvrir dans l'app", url: lien }, { text: "Envoyer", callback_data: "oui Nova", style: "success" }]]);
+    expect(clavierPourChat(boutons, "123456")).toEqual([[boutons[0][0], { ...boutons[0][1], style: "success" }]]);
     expect(clavierPourChat(null, "-1")).toBeNull();
   });
 

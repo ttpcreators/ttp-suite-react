@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alfredHorsLigne, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lienVisio, lireSuiviWhatsApp, minutesEntre, OUTIL_SPARK, OUTIL_WHATSAPP, propositionDeRef, rappelsPropres, RAPPELS_MAX, rdvDuJour, reglagesPropres, REGLAGES_DE_BASE, typeLien, typePhoto, attenteWhatsApp } from "./alfredPont.ts";
+import { alfredHorsLigne, bucketDuChemin, cibleDePhoto, createurNomme, commandesGagnantes, depotLien, envoiHorsConnecteur, lienVisio, lireSuiviWhatsApp, minutesEntre, OUTIL_SPARK, OUTIL_WHATSAPP, propositionDeRef, rappelsPropres, RAPPELS_MAX, rdvDuJour, reglagesPropres, REGLAGES_DE_BASE, typeLien, typePhoto, attenteWhatsApp } from "./alfredPont.ts";
 
 describe("pont Alfred ↔ app", () => {
   it("complète et borne les réglages", () => {
@@ -34,7 +34,16 @@ describe("pont Alfred ↔ app", () => {
     expect(cibleDePhoto(`createur:${id}`)).toEqual({ kind: "createur", id });
     expect(cibleDePhoto(`mediakit:${id}:hero`)).toEqual({ kind: "mediakit", id, cle: "hero" });
     expect(cibleDePhoto(`MEDIAKIT:${id.toUpperCase()}:Instagram`)).toEqual({ kind: "mediakit", id, cle: "instagram" });
-    expect(cibleDePhoto("createur:lena")).toBeNull();
+    // Un prénom suffit (27 décembre 2026) ; un emplacement que la page n'affiche pas est refusé.
+    expect(cibleDePhoto("createur:Léna")).toEqual({ kind: "createur", id: "", nom: "léna" });
+    expect(cibleDePhoto("mediakit:Léna B.:capture-2")).toEqual({ kind: "mediakit", id: "", nom: "léna b.", cle: "capture-2" });
+    expect(cibleDePhoto("mediakit:lena:truc")).toBeNull();
+    expect(cibleDePhoto(`mediakit:${id}:couverture`)).toBeNull();
+    const roster = [{ name: "LÉNA B." }, { name: "Léna C." }, { name: "Léa" }];
+    expect(createurNomme(roster, "lena b.")).toBe(roster[0]);
+    expect(createurNomme(roster, "léa")).toBe(roster[2]);
+    expect(createurNomme(roster, "léna")).toHaveProperty("erreur");
+    expect(createurNomme(roster, "zoé")).toHaveProperty("erreur");
     expect(cibleDePhoto(`mediakit:${id}:../x`)).toBeNull();
     expect(cibleDePhoto(`invoices:${id}`)).toBeNull();
   });

@@ -47,6 +47,7 @@ import { pieceAutorisee } from "./spark.mjs";
 import { noterEnvoi, noterGeste } from "./tri.mjs";
 import { discussionsEnAttente, lirePontLog } from "./whatsapp.mjs";
 import { oublierRepriseSi, repriseDue } from "./passage.mjs";
+import { avisPhoto, ciblePhoto, preparerPhoto } from "./photo.mjs";
 import { sansCuisine, sansRemplissage, separerNotes, tonAReprendre } from "./texte.mjs";
 
 const LIMIT = 4000; // Telegram plafonne à 4096 caractères par message.
@@ -186,6 +187,36 @@ const TITRE_SEUL = /^\*\*[^*]+\*\*\s*:?\s*$/;
 /** « Nova : … », « Nova × Léa : … » : l'affaire en tête de ligne, 34 caractères au plus, jamais une heure ni un lien. */
 const AFFAIRE = /^((?:[-•]\s+)?)([A-ZÀ-Ý0-9@][^:*«»\n.!?]{1,33}) : (?=\S)/;
 
+/**
+ * Jamais un pavé (demande de Marc, 27 décembre 2026 : « joli, pas forcément des grands pavés ») : un
+ * paragraphe de plus de 260 caractères garde ses premières phrases, la suite se déplie dessous d'un
+ * toucher. Une alerte, une question à Marc et ce qui suit « Ensuite : » restent toujours visibles.
+ */
+const PAVE = 260;
+const PHRASES = /(?<=[.!?»])(?<!\b(?:M|Mme|Mlle|Dr|St|Ste|env|av|art|etc|p|n°)\.)\s+(?=[A-ZÀ-Ý«0-9])/u;
+export function alleger(texte) {
+  const out = [];
+  let replie = false;
+  for (const l of String(texte ?? "").split("\n")) {
+    if (DETAIL.test(l)) replie = true;
+    if (replie || l.length <= PAVE || /^(>|\*{0,2}(VIGILANCE|URGENT))/.test(l) || /https?:/.test(l)) {
+      out.push(l);
+      continue;
+    }
+    const phrases = l.split(PHRASES);
+    let n = 1;
+    while (n < phrases.length && phrases.slice(0, n + 1).join(" ").length <= 180) n++;
+    const visible = phrases.slice(0, n);
+    const suite = [];
+    for (const p of phrases.slice(n)) (/\?\s*$|^Ensuite\b/.test(p) ? visible : suite).push(p);
+    const [haut, bas] = [visible.join(" "), suite.join(" ")];
+    // Une mise en forme coupée en deux, ou presque rien à replier : la ligne reste entière.
+    if (bas.length < 60 || haut.split("**").length % 2 === 0) out.push(l);
+    else out.push(haut, `>> ${bas}`);
+  }
+  return out.join("\n");
+}
+
 export function aerer(texte) {
   const entree = [];
   for (const l of String(texte ?? "").split("\n")) {
@@ -271,7 +302,7 @@ const avecRepere = (l, reperes) => {
  * ligne vide avant chaque rubrique ou titre pour que le message respire.
  */
 export function enHtml(text, { serre = false, reperes = STYLE_REPERES } = {}) {
-  const lignes = (serre ? text : aerer(text)).split("\n");
+  const lignes = (serre ? text : aerer(alleger(text))).split("\n");
   const out = [];
   let cite = [];
   const fermer = () => {
@@ -299,6 +330,12 @@ export function enHtml(text, { serre = false, reperes = STYLE_REPERES } = {}) {
     if (DETAIL.test(l)) {
       fermer();
       detail = [];
+      continue;
+    }
+    // « >> » : la suite d'un pavé, repliée (alleger).
+    if (/^>> /.test(l)) {
+      fermer();
+      out.push(`<blockquote expandable>${enLigne(l.slice(3))}</blockquote>`);
       continue;
     }
     if (/^>\s?/.test(l)) {
@@ -397,8 +434,25 @@ export function rangerBoutons(boutons) {
   }
   return out;
 }
+/**
+ * La couleur des boutons (demande de Marc, 27 décembre 2026) : vert pour LE geste attendu, rouge pour
+ * ce qui refuse ou retire, bleu pour « Tout envoyer ». Une couleur seulement si elle guide l'œil :
+ * plusieurs boutons du même genre (une liste de « Fait ») restent neutres.
+ */
+const COULEURS = [
+  ["primary", /^Tout envoyer/i],
+  ["success", /^(?:Envoyer|Confirmer|Valider|Oui|C['’]est fait|Fait$|J['’]ai |Créer|Prépare)/i],
+  ["danger", /^(?:Refuser|Supprimer|Non(?![\p{L}])|Annuler l['’]envoi|Pas utile)/iu],
+];
+export function colorer(rangees) {
+  if (!Array.isArray(rangees)) return rangees;
+  const de = (b) => COULEURS.find(([, re]) => re.test(String(b.text ?? "")))?.[0] ?? null;
+  const n = {};
+  for (const b of rangees.flat()) if (de(b)) n[de(b)] = (n[de(b)] ?? 0) + 1;
+  return rangees.map((l) => l.map(({ style: _avant, ...b }) => (n[de(b)] === 1 ? { ...b, style: de(b) } : b)));
+}
 export const clavierPourChat = (boutons, chatId) => {
-  const ranges = rangerBoutons(boutons);
+  const ranges = colorer(rangerBoutons(boutons));
   return !Array.isArray(ranges) || !estGroupe(chatId)
     ? ranges
     : ranges.map((ligne) => ligne.map(({ web_app, ...b }) => (web_app ? { ...b, url: web_app.url } : b)));
@@ -2877,7 +2931,7 @@ async function main() {
   }
 
   // Une photo téléversée sur l'app, seulement quand Marc le demande (24 novembre 2026) :
-  //   node telegram.mjs photo <etat/…> [createur:<id> | mediakit:<id>:<cle>]   (cle capture-1 à capture-6 : les captures de stats de la page)
+  //   node telegram.mjs photo <etat/…> [createur:<prénom ou id> | mediakit:<prénom ou id>:<couverture, contact, instagram, capture-1…>] [--essai | --quand-meme]
   //   node telegram.mjs photo --remettre "<ancienne adresse ou vide>" <cible>   (bouton Annuler)
   if (mode === "photo") {
     if (arg === "--remettre") {
@@ -2888,11 +2942,35 @@ async function main() {
     const src = resolve(here, String(arg ?? ""));
     if (!src.startsWith(join(here, "etat") + sep) || !existsSync(src)) return console.log("Donne une photo de etat/ (etat/previews/… pour une photo que Marc t'a envoyée, etat/pieces/… pour une pièce jointe).");
     if (statSync(src).size > 10 * 1024 * 1024) return console.log("Photo de plus de 10 Mo : demande à Marc une version plus légère.");
-    const cible = process.argv[4] ?? "";
-    const r = await pont(env, { action: "photo", nom: src.split(sep).pop(), contenu: readFileSync(src).toString("base64"), cible }, { attente: 60_000, erreurs: true });
-    if (!r?.url) return console.log(`Photo pas téléversée : ${r?.error ?? "réponse vide"}.`);
-    const ou = cible.startsWith("createur:") ? `photo de profil de ${r.createur}` : cible.startsWith("mediakit:") ? `media kit de ${r.createur} (${cible.split(":")[2]})` : "stockage de l'app (rien d'autre n'a changé)";
-    console.log(`Photo en ligne : ${r.url}\nRangée : ${ou}.${cible ? `\nPour Annuler : node telegram.mjs photo --remettre "${r.avant ?? ""}" ${cible}` : ""}`);
+    const v = ciblePhoto(process.argv[4]);
+    if (v.erreur) return console.log(v.erreur);
+    const { cible } = v;
+    // Convertie, remise droite, sans ses données cachées (photo.mjs) ; sans cible, telle quelle.
+    let pret = { fichier: src, apercu: null };
+    if (cible) {
+      try {
+        pret = preparerPhoto(src, join(here, "etat", "previews", "photos"), v.cle);
+      } catch (e) {
+        return console.log(`Photo illisible (${String(e?.message ?? e).split("\n")[0].slice(0, 120)}) : rien n'a changé. Demande à Marc de la renvoyer.`);
+      }
+      const avis = avisPhoto(pret, v.cle);
+      const vue = pret.apercu ? ` Regarde le cadrage avec Read : ${relative(here, pret.apercu)}.` : "";
+      // Un défaut visible : rien ne part tant que Marc n'a pas dit « mets la quand même ».
+      if (avis && !process.argv.includes("--quand-meme")) return console.log(`Pas mise : ${avis}.${vue} Dis le à Marc en une ligne ; s'il la veut quand même : la même commande avec --quand-meme à la fin.`);
+      if (process.argv.includes("--essai")) return console.log(`Rien n'a changé (essai). ${pret.largeur} × ${pret.hauteur}, pour ${v.nom}.${vue}`);
+    }
+    const r = await pont(env, { action: "photo", nom: pret.fichier.split(sep).pop(), contenu: readFileSync(pret.fichier).toString("base64"), cible }, { attente: 60_000, erreurs: true });
+    if (!r?.url) return console.log(`Photo pas téléversée : ${r?.error ?? "réponse vide"}. Rien n'a changé.`);
+    // Relue en ligne, comme un visiteur : « c'est fait » seulement si elle s'affiche vraiment.
+    const vue = await fetch(r.url, { signal: AbortSignal.timeout(20_000) }).then((x) => x.ok && /^image\/(jpeg|png|webp)/.test(x.headers.get("content-type") ?? "")).catch(() => false);
+    const retour = r.id ? cible.replace(/^(createur|mediakit):[^:]+/, (_, g) => `${g}:${r.id}`) : cible;
+    console.log([
+      `Photo en ligne : ${r.url}`,
+      cible ? `Rangée : ${v.nom} de ${r.createur}.${cible.startsWith("mediakit:") && r.slug ? ` Page : https://ttpcreators.pro/mediakit/${r.slug}/` : ""}` : "Rangée : stockage de l'app (rien d'autre n'a changé).",
+      vue ? "Vérifiée : elle s'affiche." : "ATTENTION : elle ne s'affiche pas en ligne. Ne dis pas que c'est fait, réessaie une fois, sinon dis le à Marc.",
+      ...(pret.apercu ? [`Cadrage sur la page, à regarder avec Read : ${relative(here, pret.apercu)}`] : []),
+      ...(cible ? [`Pour Annuler : node telegram.mjs photo --remettre "${r.avant ?? ""}" ${retour}`] : []),
+    ].join("\n"));
     return;
   }
 

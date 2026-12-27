@@ -31,6 +31,15 @@ describe("la carte d'un mail (14 décembre 2026)", () => {
     expect(lireNote("Relance la facture de novembre")).toEqual({ titre: null, lignes: ["Relance la facture de novembre"], citation: null, extras: [], suite: null });
   });
 
+  it("« Qui : » s'affiche juste sous le titre, échappé (27 décembre 2026)", () => {
+    const note = NOTE.replace(" | Julie veut", " | Qui : Julie Martin, cheffe de projet <Nova>, premier contact | Julie veut");
+    const p = propositionBrouillon(brouillon("Bonjour Julie") as never, "talent", "r-84", note);
+    if ("erreur" in p) throw new Error(p.erreur);
+    const l = String(carteMail({ contexte: p.contexte, contenu: p.contenu })).split("\n\n");
+    expect(l[1]).toBe("👤 Julie Martin, cheffe de projet &lt;Nova&gt;, premier contact");
+    expect(l[2]).toContain("Julie veut Léa");
+  });
+
   it("les noms des destinataires", () => {
     expect(nomsDestinataires("Julie Martin <julie@x.fr>, b@y.fr")).toBe("Julie Martin, b@y.fr");
     expect(nomsDestinataires("a@x.fr, b@x.fr, c@x.fr, d@x.fr")).toBe("a@x.fr, b@x.fr et 2 autres");

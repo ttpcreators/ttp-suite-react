@@ -55,7 +55,7 @@
 import { CALENDAR_ID, gcalFetch, getServiceClient, timingSafeEqualStr } from "../_shared/google.ts";
 import { meetLinkOf } from "../_shared/meetEvent.ts";
 import { paris } from "../_shared/rdv.ts";
-import { CLE_WHATSAPP_ATTENTE, LIEN_JOURS, STATUTS_OUVERTS, attenteWhatsApp, TYPES_A_COPIER, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lienVisio, lireSuiviWhatsApp, minutesEntre, placeCapture, poserCapture, propositionDeRef, rappelsPropres, rdvDuJour, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
+import { createurNomme, CLE_WHATSAPP_ATTENTE, LIEN_JOURS, STATUTS_OUVERTS, attenteWhatsApp, TYPES_A_COPIER, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lienVisio, lireSuiviWhatsApp, minutesEntre, placeCapture, poserCapture, propositionDeRef, rappelsPropres, rdvDuJour, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
 import { ACTION_VISIO, aRedemander, visiosSansSuite } from "../_shared/apresVisio.ts";
 import { capturable } from "../_shared/capturesStats.ts";
 import { ligneJournal } from "../_shared/mcpJournal.ts";
@@ -154,13 +154,22 @@ Deno.serve(async (req: Request) => {
     const cible = cibleDePhoto(body.cible);
     // « remettre » (bouton Annuler) : l'ancienne adresse remise telle quelle, sans téléverser.
     const remettre = "remettre" in body;
-    if (!cible) return json({ error: "cible illisible : createur:<id> ou mediakit:<id>:<cle>" }, 400);
+    if (!cible) return json({ error: "cible illisible : createur:<prénom ou id> ou mediakit:<prénom ou id>:<emplacement> (hero la couverture, contact, instagram, tiktok, youtube, capture-1 à capture-6)" }, 400);
     if (remettre && cible.kind === "aucune") return json({ error: "remettre demande une cible" }, 400);
+    // Un HEIC (iPhone) reste invisible dans Chrome : l'iMac le convertit avant l'envoi (photo.mjs).
+    if (!remettre && cible.kind !== "aucune" && type === "image/heic") return json({ error: "photo HEIC : à convertir en JPEG avant (mets l'iMac à jour, /maj)" }, 400);
     if (!remettre && !type) return json({ error: "une photo seulement (jpg, png, webp, heic)" }, 400);
     if (!remettre && (!contenu || tailleBase64(contenu) > 10 * 1024 * 1024)) return json({ error: "photo vide ou de plus de 10 Mo" }, 400);
     const sb = getServiceClient();
     let createur: Record<string, any> | null = null;
     if (cible.kind !== "aucune") {
+      if (cible.nom) {
+        const { data: roster, error: er } = await sb.from("creators").select("id, name");
+        if (er) return json({ error: er.message }, 500);
+        const vu = createurNomme((roster ?? []) as { id: string; name: string }[], cible.nom);
+        if ("erreur" in vu) return json({ error: vu.erreur }, 404);
+        cible.id = vu.id;
+      }
       const { data } = await sb.from("creators").select("id, name, photo_url, mediakit").eq("id", cible.id).maybeSingle();
       if (!data) return json({ error: "créateur introuvable" }, 404);
       createur = data as Record<string, any>;
@@ -189,7 +198,7 @@ Deno.serve(async (req: Request) => {
         // Les captures affichées sur la page publique (« En capture ») : une place, 1 à 6.
         const r = poserCapture(mk.statsShots, n, url);
         const { error: e } = await sb.from("creators").update({ mediakit: { ...mk, statsShots: r.liste } }).eq("id", cible.id);
-        return e ? json({ error: e.message }, 500) : json({ ok: true, url, avant: r.avant, createur: createur!.name ?? null });
+        return e ? json({ error: e.message }, 500) : json({ ok: true, url, avant: r.avant, createur: createur!.name ?? null, id: cible.id, slug: mk.slug ?? null });
       }
       const photos = mk.photos && typeof mk.photos === "object" ? mk.photos : {};
       avant = photos[cible.cle] ?? null;
@@ -198,7 +207,7 @@ Deno.serve(async (req: Request) => {
       const { error: e } = await sb.from("creators").update({ mediakit: { ...mk, photos: nouvelles } }).eq("id", cible.id);
       if (e) return json({ error: e.message }, 500);
     }
-    return json({ ok: true, url, avant, createur: createur?.name ?? null });
+    return json({ ok: true, url, avant, createur: createur?.name ?? null, id: createur?.id ?? null, slug: createur?.mediakit?.slug ?? null });
   }
 
   // Un fichier trop lourd pour un mail : l'iMac le dépose lui même, puis demande le lien.
