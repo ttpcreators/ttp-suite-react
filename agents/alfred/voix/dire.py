@@ -16,6 +16,7 @@ import unicodedata
 
 GRAINES = (42, 7, 21)  # 42 : la prise choisie par Marc (28 décembre 2026)
 VITESSE = 1.08
+PAUSE = 0.3  # secondes : au delà, un silence est raccourci
 MAX = 280  # caractères par passage : dit d'une traite, le ton est plus naturel
 
 NOMBRES = set(
@@ -92,6 +93,35 @@ def nettoyer(son, hz):
     return son[max(0, debut - 8) * pas : (pris[-1] + 16) * pas]
 
 
+def resserrer(son, hz, maximum=PAUSE):
+    """Raccourcit les silences trop longs (Marc : « il parle lentement », 28 décembre 2026). Les mots ne changent pas."""
+    import numpy as np
+
+    pas = hz // 100
+    n = len(son) // pas
+    parle = np.sqrt((son[: n * pas].reshape(n, pas) ** 2).mean(axis=1)) > 0.01
+    pris = np.flatnonzero(parle)
+    out, debut = [], 0
+    for i, j in zip(pris, pris[1:]):
+        # Une longue pause reste un peu plus longue qu'une courte : le rythme reste naturel.
+        garde = int((maximum + 0.15 * max(0, (j - i) / 100 - maximum)) * 100)
+        if j - i > garde:
+            out.append(son[debut : (i + garde // 2) * pas])
+            debut = (j - (garde - garde // 2)) * pas
+    out.append(son[debut:])
+    # Un fondu de 5 ms de chaque côté : aucune coupe ne s'entend.
+    f = hz // 200
+    for k, a in enumerate(out):
+        a = a.copy()
+        if len(a) > 2 * f:
+            if k:
+                a[:f] *= np.linspace(0, 1, f, dtype=a.dtype)
+            if k < len(out) - 1:
+                a[-f:] *= np.linspace(1, 0, f, dtype=a.dtype)
+        out[k] = a
+    return np.concatenate(out)
+
+
 def main():
     dossier, nom, source, sortie = sys.argv[1:5]
     whisper = sys.argv[5] if len(sys.argv) > 5 else ""
@@ -138,7 +168,7 @@ def main():
             torch.manual_seed(graine)
             son = m.generate(text=texte, language="fr", num_step=32, speed=VITESSE, voice_clone_prompt=voix)[0]
             son = np.asarray(son.cpu() if hasattr(son, "cpu") else son, dtype="float32").reshape(-1)
-            son = nettoyer(son, m.sampling_rate)
+            son = resserrer(nettoyer(son, m.sampling_rate), m.sampling_rate)
             torch.mps.empty_cache()
             f = fautes(texte, entendre(son)) if whisper else 0
             print(f"passage {i}/{len(a_dire)}, essai {graine} : {f} faute(s), {len(son) / m.sampling_rate:.0f} s", flush=True)
@@ -150,7 +180,7 @@ def main():
         if meilleur[0] > 1:
             raise SystemExit(f"passage {i} : des mots manquent après {len(GRAINES)} essais")
         if morceaux:
-            morceaux.append(np.zeros(int(m.sampling_rate * 0.45), dtype="float32"))
+            morceaux.append(np.zeros(int(m.sampling_rate * 0.2), dtype="float32"))
         morceaux.append(meilleur[1])
     sf.write(sortie, np.concatenate(morceaux), m.sampling_rate)
 

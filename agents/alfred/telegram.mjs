@@ -129,7 +129,8 @@ async function direClone(here, { clonee, env }, texte, base) {
   writeFileSync(`${base}.txt`, texteParle(texte));
   const options = { timeout: 20 * 60_000, maxBuffer: 10 * 1024 * 1024, env: { ...process.env, HF_HUB_OFFLINE: "1", PYTHONDONTWRITEBYTECODE: "1" } };
   await run(join(DOSSIER_VOIX, "moteur/bin/python"), [join(here, "voix/dire.py"), DOSSIER_VOIX, clonee, `${base}.txt`, `${base}.wav`, model], options);
-  await run("ffmpeg", ["-y", "-loglevel", "error", "-i", `${base}.wav`, "-af", "loudnorm=I=-17:TP=-1.5", "-ar", "48000", "-c:a", "aac", "-b:a", "96k", `${base}.m4a`], { timeout: 120000 });
+  // 10 % plus vite, sans changer la hauteur de la voix : le rythme choisi par Marc (28 décembre 2026).
+  await run("ffmpeg", ["-y", "-loglevel", "error", "-i", `${base}.wav`, "-af", "atempo=1.1,loudnorm=I=-17:TP=-1.5", "-ar", "48000", "-c:a", "aac", "-b:a", "96k", `${base}.m4a`], { timeout: 120000 });
 }
 
 /**
