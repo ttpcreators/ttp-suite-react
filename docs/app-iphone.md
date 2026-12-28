@@ -29,6 +29,9 @@ npx cap open ios     # puis Run dans Xcode
 
 `npm run ios` est à relancer après chaque changement du code web.
 
+Le simulateur s'éteint toutes les 2 minutes ? Sur le Mac de Marc, un petit programme
+(`auto-quit-simulator`) le ferme quand Xcode n'est pas ouvert : ouvrir Xcode le temps du test.
+
 ## À changer avant l'App Store
 
 - **Identifiant provisoire** : `pro.ttpcreators.suite`, dans `capacitor.config.json` (`appId`) et
