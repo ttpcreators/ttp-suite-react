@@ -62,7 +62,12 @@
             (h.classList.contains("boot-app") || navigator.standalone || window.Capacitor || matchMedia("(display-mode: standalone)").matches) &&
             !sessionStorage.getItem("ttp:ouverture")) {
           sessionStorage.setItem("ttp:ouverture", "1");
-          h.classList.add("ouverture");
+          // App iPhone : son animation à elle (src/lib/ouvertureApp.ts), sur le même fond uni que
+          // l'écran de lancement iOS. Le site garde les portes.
+          if (window.Capacitor) {
+            h.classList.add("ouverture-app");
+            document.querySelector('meta[name="theme-color"]').setAttribute("content", matchMedia("(prefers-color-scheme: dark)").matches ? "#0e0e10" : "#f4f5f7");
+          } else h.classList.add("ouverture");
         }
       } catch (e) {}
     </script>
@@ -134,6 +139,8 @@
          recalent, puis s'écartent comme deux portes sur l'app. Que des « transform » : elle reste
          fluide pendant que l'app se charge. Le bordeaux est un dégradé, pas une couleur de fond :
          Safari teinterait le haut de l'écran avec, et le garderait. */
+      #ouverture-app { position: fixed; inset: 0; z-index: 2147483000; overflow: hidden; background: #f4f5f7; }
+      @media (prefers-color-scheme: dark) { #ouverture-app { background: #0e0e10; } }
       #ouverture { display: none; position: fixed; inset: 0; z-index: 2147483000; overflow: hidden; }
       html.ouverture #ouverture { display: block; }
       #ouverture div { position: absolute; top: 0; bottom: 0; overflow: hidden; background-image: linear-gradient(#49060e, #49060e); animation-duration: 480ms; animation-timing-function: cubic-bezier(0.7, 0, 0.2, 1); animation-fill-mode: both; }
@@ -166,6 +173,11 @@
       // Première image identique à l'écran de lancement de l'iPhone (public/splash). Un appui la passe.
       (function () {
         var h = document.documentElement, o = document.getElementById("ouverture");
+        if (h.classList.contains("ouverture-app")) {
+          o.id = "ouverture-app"; o.removeAttribute("style"); o.textContent = "";
+          setTimeout(function () { o.remove(); }, 9000); // filet : l'app n'est jamais cachée
+          return;
+        }
         if (!h.classList.contains("ouverture")) { o.remove(); return; }
         // Centre de l'écran entier : en app installée, la page peut commencer sous l'heure et la batterie.
         if (navigator.standalone) o.style.setProperty("--cy", screen.height / 2 - (screen.height - innerHeight) + "px");

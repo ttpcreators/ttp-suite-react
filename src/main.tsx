@@ -37,6 +37,9 @@ installGlobalErrorReporting()
 initDeepLinks()
 // App iPhone seulement : les liens externes passent par iOS.
 initAppNative()
+// Et son animation d'ouverture, posée par index.html (fichier jamais chargé par le site).
+const ouvertureApp = document.getElementById('ouverture-app')
+if (ouvertureApp) import('./lib/ouvertureApp').then((m) => m.jouerOuverture()).catch(() => ouvertureApp.remove())
 
 // Après un déploiement, l'app restée ouverte peut demander un ancien chunk (hash
 // remplacé) → Vite émet `vite:preloadError`. On remet l'app à jour automatiquement ;

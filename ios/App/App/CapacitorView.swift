@@ -21,8 +21,13 @@ final class TTPViewController: CAPBridgeViewController {
             webView?.scrollView.topEdgeEffect.isHidden = true
             webView?.scrollView.bottomEdgeEffect.isHidden = true
         }
-        // Le fond bordeaux ne sert qu'au lancement. Il se voyait ensuite sous le clavier : il prend
-        // la couleur de la page (balise theme-color, tenue à jour par le site selon le thème).
+        // Au lancement, le même fond que l'écran de lancement (clair ou sombre), pour que l'animation
+        // d'ouverture parte sans saut. Ensuite il prend la couleur de la page (balise theme-color,
+        // tenue à jour par le site selon le thème) : il se voit sous le clavier.
+        if let fond = UIColor(named: "Lancement") {
+            webView?.backgroundColor = fond
+            webView?.scrollView.backgroundColor = fond
+        }
         suiviCouleur = webView?.observe(\.themeColor, options: [.new]) { vue, _ in
             guard let couleur = vue.themeColor else { return }
             vue.backgroundColor = couleur

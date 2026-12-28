@@ -78,19 +78,14 @@ connexion des réseaux, notifications à l'équipe…).
    (règle 4.2).
 4. Fiche de confidentialité, et un compte de test `ZZZ-*` pour la vérification d'Apple.
 
-## Animation d'ouverture choisie (Marc, 28 décembre 2026) : à intégrer
+## Animation d'ouverture (choisie par Marc le 28 décembre 2026)
 
-Pas encore dans l'app. Elle remplacera l'écran bordeaux et le logo qui s'efface, dans l'app iPhone
-seulement (le site garde son ouverture actuelle, sauf demande de Marc).
+Dans l'app iPhone seulement ; le site garde ses portes. Un point devient l'ovale du logo, les deux T
+se forment, le bordeaux remplit l'écran, « trust the process » s'écrit (3,4 s), puis l'app apparaît.
 
-- Référence : projet vidéo `ttp-videos`, `video-agent/livrables/Ouverture app TTP (clair).mp4`
-  (3,4 s, 60 images par seconde). Une version « sombre » existe pour l'iPhone en mode sombre.
-- Déroulé : fond clair, un point bordeaux devient un anneau puis l'ovale du logo ; les deux T se
-  forment dedans ; le bordeaux remplit l'écran et le logo passe en blanc ; il se range à gauche et
-  « trust the process » s'écrit.
-- Source : `video-agent/remotion/src/brand/OuvertureApp.tsx`, tout en tracés SVG (ni image, ni
-  police). Le dessin, les durées et les courbes se reprennent tels quels, sans Remotion ni vidéo.
-- L'écran de lancement iOS est fixe : il doit devenir un simple fond uni, le même que la première
-  image (`#F4F5F7` en clair, `#0E0E10` en sombre), pour que l'animation parte sans saut.
-- Prévoir : une seule fois par vrai lancement (pas au retour dans l'app), pas d'attente ajoutée si
-  l'app est lente à charger, version courte si « Réduire les animations » est activé.
+- `src/lib/ouvertureTrace.ts` : le dessin de chaque image, repris de la vidéo (projet `ttp-videos`,
+  `video-agent/remotion/src/brand/OuvertureApp.tsx`). Changer la vidéo ne change pas l'app.
+- `src/lib/ouvertureApp.ts` : la joue. `index.html` pose avant elle un fond uni, le même que l'écran
+  de lancement iOS (couleur `Lancement` des Assets : `#F4F5F7`, ou `#0E0E10` si l'iPhone est en
+  mode sombre).
+- Une fois par vrai lancement. Un appui la passe. « Réduire les animations » la supprime.
