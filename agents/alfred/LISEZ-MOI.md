@@ -93,6 +93,7 @@ Dans le dépôt (`agents/alfred/`, public, aucun secret) :
 |---|---|
 | `CLAUDE.md` | Le tronc de ses consignes, lu à chaque passage (37 000 caractères au plus) |
 | `fiches/` | Le détail par sujet, lu seulement quand le sujet arrive |
+| `agents/` | Ses sous-agents, copiés dans `.claude/agents` : `relecteur` (relit un message), `chercheur` (le web public, sans accès à l'app), `conseiller` (un second avis, sans accès au web) |
 | `fiche.mjs` | Rend une section de fiche à la fois, et les règles de chaque passage, collées par `alfred.sh` au message de lancement |
 | `skills/` | Ses savoir faire, sous licence libre, copiés dans `.claude/skills` sur l'iMac |
 | `examen/` | L'examen du dimanche (questions, réponses attendues, noms fictifs) |
@@ -175,7 +176,7 @@ Alfred répond aux messages LinkedIn de Marc en pilotant Chrome sur l'iMac (`fic
 
 **L'alerte** (15 décembre 2026) : quand LinkedIn annonce un message par mail, Alfred prévient Marc sur Telegram, sans son, avec « Prépare la réponse » (si `ALFRED_CHROME=1`) et « Ouvrir LinkedIn ». Il faut que ces mails arrivent dans la boîte de réception de partnerships@ ou talent@. Dans LinkedIn, Préférences et confidentialité : ajouter l'adresse et la mettre en principale (ou transférer ces mails depuis l'ancienne boîte), puis activer les notifications par e-mail des messages.
 
-Chrome ne s'ouvre à Alfred que dans un passage où Marc vient de lui écrire, jamais dans un point automatique. Pour couper : retirer `ALFRED_CHROME=1`.
+Chrome ne s'ouvre à Alfred que dans un passage où Marc vient de lui écrire, jamais dans un point automatique. Depuis le 28 décembre 2026, il peut aussi y lire une page publique pour une recherche, en dernier recours (`fiches/recherche.md`) ; le reste du temps il cherche avec le navigateur de l'araignée, connecté à aucun compte. Pour couper : retirer `ALFRED_CHROME=1`.
 
 ## Le copilote d'appel (16 décembre 2026)
 
