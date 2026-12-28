@@ -47,7 +47,7 @@ if [ -d "$SRC/skills" ]; then
   mkdir -p "$DEST/.claude/skills"
   for d in "$SRC"/skills/*(/N); do rsync -a --delete "$d/" "$DEST/.claude/skills/${d:t}/"; done
 fi
-# Ses sous-agents (agents/<nom>.md, 1er décembre 2026 : le relecteur) : dans .claude/agents.
+# Ses sous-agents (agents/<nom>.md, le relecteur, le chercheur, le conseiller) : dans .claude/agents.
 if [ -d "$SRC/agents" ]; then
   mkdir -p "$DEST/.claude/agents"
   for f in "$SRC"/agents/*.md(N); do cp "$f" "$DEST/.claude/agents/"; done
