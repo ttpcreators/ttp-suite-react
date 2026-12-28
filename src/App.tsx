@@ -99,6 +99,7 @@ const Contacts = lazy(lazyImport(() => import("@/views/Contacts").then((m) => ({
 const Mails = lazy(lazyImport(() => import("@/views/Mails").then((m) => ({ default: m.Mails })), "Mails"));
 const Contrats = lazy(lazyImport(() => import("@/views/Contrats").then((m) => ({ default: m.Contrats }))));
 const Prospection = lazy(lazyImport(() => import("@/views/Prospection").then((m) => ({ default: m.Prospection }))));
+const PagesVente = lazy(lazyImport(() => import("@/views/PagesVente").then((m) => ({ default: m.PagesVente }))));
 const Vivier = lazy(lazyImport(() => import("@/views/Vivier").then((m) => ({ default: m.Vivier }))));
 const Sourcing = lazy(lazyImport(() => import("@/views/Sourcing").then((m) => ({ default: m.Sourcing }))));
 const BaseCreateurs = lazy(lazyImport(() => import("@/views/BaseCreateurs").then((m) => ({ default: m.BaseCreateurs }))));
@@ -162,6 +163,7 @@ const VIEWS: Partial<Record<ViewId, ComponentType>> = {
   mails: MessagesPage,
   contrats: Contrats,
   prospection: Prospection,
+  pagesvente: PagesVente,
   vivier: Vivier,
   sourcing: Sourcing,
   base: BaseCreateurs,
@@ -1171,6 +1173,8 @@ export default function App() {
         if (l.view === "facturation" && l.item) requestIntent("facture:open", l.item);
         // Le bouton « Confirmer l'envoi » d'Alfred (18 décembre 2026) : la page Agents, sur cette proposition.
         if (l.view === "agent" && l.item) requestIntent("proposition:open", l.item);
+        // Une page de vente ouverte par la marque, ou préparée par Alfred.
+        if (l.view === "pagesvente" && l.item) requestIntent("page-vente:open", l.item);
         // Une marque proposée par Alfred : « Trouver des contacts » s'ouvre sur elle.
         if (l.view === "contacts" && l.chercher) requestIntent("contacts:chercher", l.chercher);
         navigateCurrentTab(l.view as ViewId);

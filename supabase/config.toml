@@ -64,6 +64,12 @@ verify_jwt = false
 [functions.rdv]
 verify_jwt = false
 
+# proposition : la page de vente privée d'une marque (app.ttpcreators.pro/proposition/) → verify_jwt=false ;
+# CORS app, jeton de 244 bits, piège à robots, plafonds par page et par jour, ouvertures comptées
+# seulement avec l'accord du visiteur, sans IP ni cookie (docs/pages-de-vente.md).
+[functions.proposition]
+verify_jwt = false
+
 # report-error : reçoit les crashs de l'ErrorBoundary (même déconnecté, ex. écran
 # login) → verify_jwt=false. Ne fait que journaliser + notifier l'agence (anti-spam).
 [functions.report-error]

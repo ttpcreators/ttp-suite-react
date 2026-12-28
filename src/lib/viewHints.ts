@@ -32,6 +32,7 @@ export const VIEW_HINTS: Partial<Record<ViewId, string>> = {
   whatsapp: "Les marques à contacter ou à relancer aujourd'hui, et par quel canal. En haut, les relances J+5 et J+12 des séquences de prospection.",
   mails: "Tes deux boîtes mail, partnerships@ et talent@, au même endroit.",
   messages: "Les messages privés Instagram de TTP : recherche, emails et suivi de prospection remplis tout seuls.",
+  pagesvente: "Une page privée par marque : l'idée, les créateurs et trois formules. La marque n'en voit rien tant que tu n'as pas mis la page en ligne et donné le lien.",
   prospection: "Les marques que tu démarches, étape par étape jusqu'à la signature.",
   vivier: "Les créateurs et les sportifs repérés, que tu suis avant de les recruter.",
   base: "Tous les créateurs déjà lus par TTP, à filtrer et à mettre en listes pour les marques.",

@@ -1,0 +1,38 @@
+# Pages de vente
+
+Demande de Marc (28 décembre 2026) : au lieu d'un mail avec des prix, la marque reçoit un lien rien que pour elle. Elle y voit l'idée de vidéo, les créateurs choisis, leurs chiffres et trois formules, puis clique sur « Je choisis celle-ci ».
+
+## Le parcours
+
+1. **Préparer.** Dans l'app : le bouton « Page de vente » d'une négociation (Pipeline), ou « Nouvelle page » (Prospection › Pages de vente). Alfred : `preparer_page_vente`, dès qu'une marque est intéressée. La page part du media kit, de la grille de prix et du dossier de vente de chaque créateur.
+2. **Modifier.** Tout se change dans l'éditeur, avec l'aperçu de la vraie page à côté ; ça s'enregistre tout seul. Alfred change les mêmes champs avec `modifier_page_vente`. La marque ne voit rien.
+3. **Mettre en ligne.** Un clic de Marc, ou sa validation de la carte d'Alfred (page et version exactes). Rien n'est envoyé : le lien se copie, ou « Écrire » prépare le mail.
+4. **Suivre.** Ouvertures, choix et questions sur la page. Un choix ou une question prévient Marc (Telegram, notification, tâche) et Alfred.
+5. **Couper.** Le lien s'arrête tout de suite, ou tout seul après la date de fin.
+
+Le dossier de vente d'un créateur (onglet « Créateurs ») : accroche, photo, vidéo, chiffres, idée et prix repris dans ses PROCHAINES pages. « Garder » y range un bloc réussi.
+
+## Les règles
+
+- **Deux copies.** `brouillon` se modifie, `publie` est ce que la marque voit. Changer un prix ne touche jamais une page déjà en ligne sans « Mettre à jour ».
+- **Ce qui sort est choisi champ par champ** (`pagePublique`, `_shared/pageVente.ts`) : jamais la note, l'identifiant d'un créateur, le plancher, la commission. `problemes` bloque la mise en ligne si un mot interne traîne dans un texte.
+- **Un choix est une intention**, ni commande ni contrat. Le serveur recalcule le montant ; s'il ne correspond plus, rien n'est gardé et la page se recharge. Le devis et le contrat suivent le chemin habituel.
+- **Une ouverture n'est comptée qu'avec l'accord du visiteur**, demandé sur la page (EDPB, lignes directrices 2/2023 ; CNIL, 12 mars 2026). « Aucune comptée » ne veut donc pas dire « pas venue ». S'il change d'avis, ses ouvertures sont effacées. Aucun cookie, aucune adresse IP. Les visites depuis un navigateur connecté à TTP Suite ne comptent pas. On ne dit jamais à une marque qu'on a vu son ouverture.
+- **Le lien** : 64 caractères tirés par la base, page non indexée. Toute personne qui l'a peut lire la page. « Changer le lien » s'il est parti chez la mauvaise personne.
+- **Images et vidéos** : stockage public `pages-vente`, noms au hasard. Les images sont réencodées (le lieu de la photo est retiré). Vidéo MP4, 50 Mo au plus.
+- **Deux personnes à la fois** : chaque écriture porte la `version` lue ; la deuxième est refusée et la page se recharge.
+
+## Où est le code
+
+| Quoi | Où |
+|---|---|
+| Contenu, contrôles, montants, modifications | `supabase/functions/_shared/pageVente.ts` (testé) |
+| Page de la marque | `public/proposition/` et la fonction `proposition` |
+| Éditeur | `src/views/PagesVente.tsx`, `src/components/page-vente-*.tsx`, `src/lib/pagesVenteDb.ts` |
+| Outils d'Alfred | `supabase/functions/ttp-mcp/pagesVente.ts`, `node telegram.mjs media-page`, `agents/alfred/fiches/vente.md` |
+| Base | `supabase/sql/2026-12-28-pages-de-vente.sql` |
+
+## Pas fait, exprès
+
+- Une campagne avec plusieurs créateurs vendue à un seul prix (chaque créateur a ses prix).
+- La page qui devient le suivi de la collab après la signature.

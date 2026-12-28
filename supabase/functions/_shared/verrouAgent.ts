@@ -77,6 +77,9 @@ export const OUTILS_A_VALIDER = [
   // Depuis le 27/12 : le media kit rempli d'après les captures d'un créateur (page publique, chiffres
   // lus sur une image). L'aperçu (`apercu: true`) n'écrit rien : libre.
   "remplir_mediakit",
+  // Depuis le 28/12 : une page de vente visible par la marque (prix, engagement de l'agence). La
+  // préparer et la modifier sont libres (brouillon) ; couper son lien aussi.
+  "mettre_en_ligne_page_vente",
 ] as const;
 
 /**
@@ -89,6 +92,7 @@ export const OUTILS_A_VALIDER = [
 export const LIBRES_SELON_APPEL = [
   "modifier_element", "creer_element", "avancer_collab", "noter_droits", "memoire_createur", "maj_chiffres_mediakit",
   "ne_plus_contacter", "prevenir_createur", "creer_meet", "remplir_mediakit",
+  "mettre_en_ligne_page_vente",
 ] as const;
 
 /** Outils qui envoient des brouillons (validation : une proposition brouillon_mail par id). */
@@ -279,6 +283,8 @@ export function besoinValidation(nom: string, a: Args, agence: string): Besoin {
     }
     case "remplir_mediakit":
       return a.apercu === true ? null : VALIDER;
+    case "mettre_en_ligne_page_vente":
+      return str(a.action, 10) === "couper" ? null : VALIDER;
     case "ne_plus_contacter":
       // Ajouter une adresse arrête des envois : libre. La retirer, ou bloquer toute une société, non.
       if (str(a.action, 10) === "lister") return null;

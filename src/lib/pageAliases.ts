@@ -13,6 +13,7 @@ export const PAGE_ALIASES: Partial<Record<ViewId, string[]>> = {
   planning: ["agenda", "calendrier", "rendez-vous", "rdv", "posts instagram", "programmer un post", "publier"],
   mediakit: ["media kit", "kit"],
   contrats: ["contrat"],
+  pagesvente: ["page de vente", "proposition", "offre", "lien marque", "formules"],
   prospection: ["prospect", "deal", "pipeline"],
   whatsapp: ["a contacter", "prospection", "relancer une marque", "whatsapp"],
   pricing: ["prix", "tarif", "tarifs", "devis", "cpm", "pricing", "combien facturer"],

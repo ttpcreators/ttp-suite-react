@@ -14,6 +14,7 @@
 | [`PASSATION.md`](PASSATION.md) | Reprendre le projet de zéro : produits, base, pièges (socle de juillet 2026 ; pour les accès, le déploiement et le travail à deux, suivre `CLAUDE.md`) |
 | [`mails-contrat-v2.md`](mails-contrat-v2.md) | Contrat entre l'app et les fonctions Gmail |
 | [`methode-tarif.md`](methode-tarif.md) | Méthode TARIF prête à coller dans un projet Claude (texte tiré de `supabase/functions/_shared/tarif.ts`, vérifié par un test : ne pas le modifier à la main) |
+| [`pages-de-vente.md`](pages-de-vente.md) | Pages de vente privées, une par marque (décembre 2026) : le parcours, les règles, ce qu'Alfred peut faire |
 | [`compta-lots.md`](compta-lots.md) | Compta : les 6 lots, ce qui est fait, ce qui reste, ce que Marc doit régler hors de l'app |
 | [`mobile-lots.md`](mobile-lots.md) | Version téléphone : lots, état et règles à garder. |
 | [`app-iphone.md`](app-iphone.md) | App iPhone (Capacitor) : comment elle marche, la lancer, ce qui manque, design validé des notifications et des widgets, étapes vers TestFlight |

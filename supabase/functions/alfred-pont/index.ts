@@ -31,6 +31,7 @@
 //       25 Mo au plus) : l'iMac y envoie le fichier lui même, sans passer par cette fonction
 //   { action: "lien_partage", path, nom }  → un lien de téléchargement valable 30 jours, à mettre
 //       dans un mail (vidéo trop lourde pour une pièce jointe, demande de Marc du 29 novembre 2026)
+//   { action: "media_page", nom, taille } → où envoyer une image ou une vidéo d'une page de vente ;
 //   { action: "photo", nom, contenu, cible? } → une photo téléversée sur l'app (bucket public avatars),
 //       rangée selon la cible (cibleDePhoto) : photo de profil d'un créateur ou photo de son media kit ;
 //       renvoie { url, avant } (avant : l'ancienne adresse, pour le bouton Annuler) ; 10 Mo au plus ;
@@ -62,6 +63,7 @@ import { ligneJournal } from "../_shared/mcpJournal.ts";
 import { attachmentFromThread } from "../ttp-mcp/gmail.ts";
 import { enBase64, nomPropre, tailleBase64, typeAccepte, typeDuNom } from "../_shared/piecesJointes.ts";
 import { couper, texteSur } from "../_shared/texteSur.ts";
+import { BUCKET_PAGES } from "../_shared/pageVente.ts";
 
 const SECRET = Deno.env.get("ALFRED_PONT_SECRET") ?? "";
 const BOT = Deno.env.get("ALFRED_BOT_TOKEN") ?? "";
@@ -247,6 +249,18 @@ Deno.serve(async (req: Request) => {
     const { data, error } = await getServiceClient().storage.from(ou.bucket).createSignedUploadUrl(path);
     if (error || !data) return json({ error: error?.message ?? "adresse d'envoi refusée" }, 500);
     return json({ ok: true, path, url: data.signedUrl, type });
+  }
+  // Une image ou une vidéo pour une page de vente (28 décembre 2026) : l'iMac l'envoie lui même dans
+  // « pages-vente » (public, 50 Mo), puis modifier_page_vente la pose dans la page.
+  if (body.action === "media_page") {
+    const ext = /\.(jpg|mp4)$/.exec(String(body.nom ?? "").toLowerCase())?.[1];
+    if (!ext) return json({ error: "une image JPEG ou une vidéo MP4 seulement" }, 400);
+    if (!(Number(body.taille) > 0) || Number(body.taille) > 50 * 1024 * 1024) return json({ error: "50 Mo au plus" }, 400);
+    const depot = getServiceClient().storage.from(BUCKET_PAGES);
+    const path = `${maintenant.slice(0, 7)}/${crypto.randomUUID()}.${ext}`;
+    const { data, error } = await depot.createSignedUploadUrl(path);
+    if (error || !data) return json({ error: error?.message ?? "adresse d'envoi refusée" }, 500);
+    return json({ ok: true, envoi: data.signedUrl, type: ext === "mp4" ? "video/mp4" : "image/jpeg", url: depot.getPublicUrl(path).data.publicUrl });
   }
   if (body.action === "lien_partage") {
     const path = String(body.path ?? "");

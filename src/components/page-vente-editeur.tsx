@@ -1,0 +1,348 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Copy, Eye, Globe, Link2, Mail, Monitor, Plus, Scissors, Smartphone, Trash2, X } from "@/components/icons";
+import { ActionMenu, askConfirm } from "@/components/ui/action-menu";
+import { CreatorPickerField } from "@/components/ui/creator-picker";
+import { TextAreaField, TextField } from "@/components/ui/form";
+import { HelpTip } from "@/components/ui/help-tip";
+import { toast } from "@/components/ui/toast";
+import { DetailRows } from "@/components/brand-tile";
+import { NewMailDialog } from "@/components/mail-tools";
+import { Apercu, Bloc, ChiffresChamps, DeuxTitres, IdeeChamps, Liste, Media, PETIT, Rang } from "@/components/page-vente-champs";
+import { fmtDay, fmtDayTime } from "@/lib/dates";
+import { DEAL_MINIMUM_HT } from "@/lib/devisPlus";
+import { createurPourPage, ecrireFicheVente, ecrirePage, lireFicheVente, prixFormules, publier, relirePage, type Proposition, type SuiviLigne } from "@/lib/pagesVenteDb";
+import { TONE_SOFT, type StatusTone } from "@/lib/statusTone";
+import { supabase } from "@/lib/supabase";
+import { dbTrash } from "@/lib/trash";
+import type { CreatorLite } from "@/lib/useCreators";
+import { cn } from "@/lib/utils";
+import {
+  MAX, aRepublier, avertissements, blocCreateur, etatPage, euros, ficheDepuisPage, lienPage, lirePage, pagePublique, problemes, resumeSuivi,
+  type CreateurPage, type EtatPage, type PageVente,
+} from "../../supabase/functions/_shared/pageVente.ts";
+
+export const ETATS: Record<EtatPage, { label: string; tone: StatusTone }> = {
+  brouillon: { label: "Brouillon", tone: "info" },
+  en_ligne: { label: "En ligne", tone: "ok" },
+  expiree: { label: "Expirée", tone: "wait" },
+  coupee: { label: "Coupée", tone: "closed" },
+};
+const nouvelId = (l: string) => `${l}${Date.now().toString(36)}`;
+
+/** L'aperçu en grand, en téléphone ou en ordinateur. */
+function GrandApercu({ page, onClose }: { page: PageVente; onClose: () => void }) {
+  const [tel, setTel] = useState(false);
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, [onClose]);
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label="Aperçu de la page" className="fixed inset-0 z-[90] flex flex-col bg-background pt-[env(safe-area-inset-top)]">
+      <div className="flex h-14 shrink-0 items-center gap-2 px-4">
+        <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-foreground">Ce que {page.marque || "la marque"} verra</span>
+        <button type="button" onClick={() => setTel(!tel)} className={cn(PETIT, "max-sm:hidden")}>{tel ? <Monitor className="h-4 w-4" /> : <Smartphone className="h-4 w-4" />}{tel ? "Ordinateur" : "Téléphone"}</button>
+        <button type="button" onClick={onClose} autoFocus aria-label="Fermer l'aperçu" className="grid h-11 w-11 place-items-center rounded-full bg-field text-foreground hover:bg-rowhover"><X className="h-4 w-4" /></button>
+      </div>
+      <div className="flex min-h-0 flex-1 justify-center bg-panel">
+        <Apercu page={pagePublique(lirePage(page))} className={cn("h-full", tel ? "w-[390px]" : "w-full")} />
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+type Etat = "ok" | "attente" | "erreur";
+
+/** L'éditeur d'une page : tout s'enregistre seul dans le brouillon ; la marque ne voit que ce qui est mis en ligne. */
+export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChange, onSupprimee }: {
+  ligne: Proposition; suivi: SuiviLigne[]; contactMail: string; creators: CreatorLite[]; jour: string;
+  onChange: (l: Proposition) => void; onSupprimee: (id: string) => void;
+}) {
+  const [base, setBase] = useState(ligne);
+  const [p, setP] = useState<PageVente>(() => lirePage(ligne.brouillon));
+  const [etat, setEtat] = useState<Etat>("ok");
+  const [grand, setGrand] = useState(false);
+  const [mail, setMail] = useState<{ key: string; to: string; subject: string; body: string } | null>(null);
+  const [planchers, setPlanchers] = useState<Record<string, Record<string, number>>>({});
+  const [occupe, setOccupe] = useState(false);
+
+  // L'enregistrement automatique : un seul à la fois, toujours sur la dernière version connue.
+  const file = useRef<{ base: Proposition; p: PageVente; sale: boolean; enCours: Promise<boolean> | null }>({ base: ligne, p: lirePage(ligne.brouillon), sale: false, enCours: null });
+  const remonter = useRef(onChange);
+  remonter.current = onChange;
+  const adopter = useCallback((l: Proposition, contenu = true) => {
+    file.current.base = l;
+    setBase(l);
+    if (contenu) { file.current.p = lirePage(l.brouillon); setP(file.current.p); }
+    remonter.current(l);
+  }, []);
+  const sauver = useCallback(async (): Promise<boolean> => {
+    const f = file.current;
+    if (f.enCours) await f.enCours;
+    if (!f.sale) return true;
+    f.sale = false;
+    const envoye = f.p;
+    f.enCours = (async () => {
+      const r = await ecrirePage(f.base, { marque: lirePage(envoye).marque || f.base.marque, brouillon: lirePage(envoye) });
+      if ("ligne" in r) { adopter(r.ligne, false); setEtat(f.sale ? "attente" : "ok"); return true; }
+      if ("conflit" in r) {
+        const l = await relirePage(f.base.id);
+        if (l) { adopter(l); setEtat("ok"); toast(`Page modifiée par ${l.maj_par || "quelqu'un d'autre"} : sa version est affichée, refais ton dernier changement`); }
+        return false;
+      }
+      f.sale = true;
+      setEtat("erreur");
+      return false;
+    })();
+    const ok = await f.enCours;
+    f.enCours = null;
+    return ok;
+  }, [adopter]);
+  const minuterie = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const changer = (n: PageVente) => {
+    file.current.p = n;
+    file.current.sale = true;
+    setP(n);
+    setEtat("attente");
+    clearTimeout(minuterie.current);
+    minuterie.current = setTimeout(() => void sauver(), 900);
+  };
+  const maj = (patch: Partial<PageVente>) => changer({ ...file.current.p, ...patch });
+  // Quitter la page ou fermer l'onglet n'efface pas la dernière frappe.
+  useEffect(() => {
+    const partir = () => { if (document.visibilityState === "hidden") void sauver(); };
+    document.addEventListener("visibilitychange", partir);
+    return () => { document.removeEventListener("visibilitychange", partir); clearTimeout(minuterie.current); void sauver(); };
+  }, [sauver]);
+  // Alfred ou un collègue vient d'écrire, et rien n'est en attente ici : sa version s'affiche.
+  useEffect(() => {
+    if (ligne.version > file.current.base.version && !file.current.sale && !file.current.enCours) {
+      file.current.base = ligne;
+      file.current.p = lirePage(ligne.brouillon);
+      setBase(ligne);
+      setP(file.current.p);
+    }
+  }, [ligne]);
+
+  // Les planchers de la grille : un avertissement pour l'équipe, jamais dans la page.
+  const ids = p.createurs.map((c) => c.id).filter(Boolean).join(",");
+  useEffect(() => {
+    let vivant = true;
+    for (const id of ids.split(",").filter(Boolean)) void prixFormules(id).then((r) => { if (vivant) setPlanchers((m) => ({ ...m, [id]: r.planchers })); });
+    return () => { vivant = false; };
+  }, [ids]);
+
+  const propre = useMemo(() => lirePage(p), [p]);
+  const e = etatPage(base, jour);
+  const bloque = problemes(propre, jour);
+  const signale = avertissements(propre, { minimum: DEAL_MINIMUM_HT, planchers });
+  const changee = aRepublier({ publie: base.publie, brouillon: propre });
+  const lien = lienPage(base.jeton);
+  const s = resumeSuivi(suivi);
+
+  const agir = async (f: () => Promise<void>) => {
+    if (occupe) return;
+    setOccupe(true);
+    try {
+      clearTimeout(minuterie.current);
+      if (await sauver()) await f();
+    } finally {
+      setOccupe(false);
+    }
+  };
+  const ecrire = async (patch: Partial<Proposition>, fait: string) => {
+    const r = await ecrirePage(file.current.base, patch);
+    if ("ligne" in r) { adopter(r.ligne); toast(fait); } else toast("Non enregistré, réessaie");
+  };
+  const mettreEnLigne = () => agir(async () => {
+    const contenu = lirePage(file.current.p);
+    const non = problemes(contenu, jour);
+    if (non.length) return toast(non[0]);
+    if (!(await askConfirm({ title: base.publie ? "Mettre à jour la page" : "Mettre la page en ligne", message: `Toute personne qui a le lien verra cette version, jusqu'au ${fmtDay(contenu.validite)} compris. Rien n'est envoyé à ${contenu.marque} : c'est toi qui donnes le lien.`, confirmLabel: base.publie ? "Mettre à jour" : "Mettre en ligne" }))) return;
+    const r = await publier(file.current.base, contenu);
+    if ("ligne" in r) { adopter(r.ligne); toast("Page en ligne ✓"); } else toast("Non enregistré, réessaie");
+  });
+  const copier = async () => {
+    try { await navigator.clipboard.writeText(lien); toast("Lien copié ✓"); } catch { toast("Copie impossible, sélectionne le lien"); }
+  };
+  const garder = async (i: number) => {
+    const c = file.current.p.createurs[i];
+    if (!c.id) return toast("Ce créateur n'est pas relié au Roster");
+    const f = await lireFicheVente(c.id);
+    if (!f || "absente" in f) return toast("Dossier illisible, réessaie");
+    const v = await ecrireFicheVente(c.id, f.version, ficheDepuisPage(lirePage(file.current.p), i, f.contenu));
+    toast(v ? `Gardé pour les prochaines pages de ${c.nom} ✓` : "Non enregistré, réessaie");
+  };
+  const ajouterCreateur = async (nom: string) => {
+    const c = creators.find((x) => x.name === nom);
+    if (!c || file.current.p.createurs.some((x) => x.id === c.id)) return;
+    const lu = await createurPourPage(c.id);
+    if (!lu) return toast("Créateur illisible, réessaie");
+    maj({ createurs: [...file.current.p.createurs, blocCreateur(lu.ligne, lu.fiche, lu.prix)] });
+  };
+
+  const actif = e === "en_ligne";
+  const principal = "flex min-h-11 items-center gap-1.5 rounded-full bg-primary px-5 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50";
+  return (
+    <div className="grid items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_390px]">
+      <div className="flex min-w-0 flex-col gap-3">
+        <section className="flex flex-col gap-4 rounded-[24px] bg-surface p-4 sm:p-5">
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <h2 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]">{p.marque || "Sans nom"}</h2>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+                <span className={cn("rounded-full px-2.5 py-1 text-[12px] font-semibold", TONE_SOFT[ETATS[e].tone])}>{ETATS[e].label}</span>
+                {actif && changee && <span className={cn("rounded-full px-2.5 py-1 text-[12px] font-semibold", TONE_SOFT.wait)}>Changements pas en ligne</span>}
+                <span role="status">{etat === "ok" ? "Enregistré" : etat === "attente" ? "Enregistrement…" : "Pas enregistré"}</span>
+                {etat === "erreur" && <button type="button" onClick={() => void sauver()} className="min-h-8 font-semibold text-primary">Réessayer</button>}
+              </div>
+            </div>
+            <ActionMenu items={[
+              ...(base.publie ? [base.coupe_le
+                ? { key: "rouvrir", label: "Rouvrir le lien", icon: Globe, onClick: () => void agir(() => ecrire({ coupe_le: null }, "Lien rouvert ✓")) }
+                : { key: "couper", label: "Couper le lien", icon: Scissors, onClick: () => void agir(() => ecrire({ coupe_le: new Date().toISOString() }, "Lien coupé ✓")), confirm: { title: "Couper le lien", message: `${p.marque} ne pourra plus ouvrir la page. Tu pourras la rouvrir.`, confirmLabel: "Couper" } }] : []),
+              { key: "lien", label: "Changer le lien", icon: Link2, onClick: () => void agir(() => ecrire({ jeton: "" }, "Nouveau lien prêt ✓")), confirm: { title: "Changer le lien", message: "L'ancien lien ne marchera plus. À faire s'il est parti chez la mauvaise personne.", confirmLabel: "Changer" } },
+              { key: "suppr", label: "Supprimer", icon: Trash2, danger: true, onClick: async () => { clearTimeout(minuterie.current); file.current.sale = false; if (await dbTrash("propositions", base.id, base.marque, "Page de vente")) onSupprimee(base.id); else toast("Erreur, réessaie"); }, confirm: { title: "Supprimer la page", message: `La page de ${p.marque} ira dans la Corbeille et son lien s'arrête. Ses ouvertures, choix et questions sont effacés pour de bon.` } },
+            ]} />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {(!actif || changee) && <button type="button" disabled={occupe} onClick={() => void mettreEnLigne()} className={principal}><Globe className="h-4 w-4" /> {base.publie && actif ? "Mettre à jour" : "Mettre en ligne"}</button>}
+            {actif && <button type="button" onClick={() => void copier()} className={changee ? PETIT : principal}><Copy className="h-4 w-4" /> Copier le lien</button>}
+            {actif && contactMail && <button type="button" onClick={() => setMail({ key: `page:${base.id}`, to: contactMail, subject: `Une idée pour ${p.marque}`, body: `Bonjour,\n\nJ'ai préparé une page rien que pour vous : l'idée, ${p.createurs.length > 1 ? "les créateurs" : "le créateur"} et trois façons de le faire.\n\n${lien}\n\nDites moi ce que vous en pensez.` })} className={PETIT}><Mail className="h-4 w-4" /> Écrire</button>}
+            <button type="button" onClick={() => setGrand(true)} className={PETIT}><Eye className="h-4 w-4" /> Aperçu</button>
+          </div>
+          {bloque.length > 0 && <ul className={cn("flex flex-col gap-1 rounded-[20px] px-4 py-3 text-[13px] font-medium", TONE_SOFT.wait)}>{bloque.map((x) => <li key={x}>À compléter : {x}</li>)}</ul>}
+          {signale.length > 0 && (
+            <div className="flex items-start gap-1.5 rounded-[20px] bg-panel px-4 py-3 text-[13px] text-muted-foreground">
+              <ul className="flex min-w-0 flex-1 flex-col gap-1">{signale.map((x) => <li key={x}>{x}</li>)}</ul>
+              <HelpTip title="Pour toi seulement"><p>Ces remarques restent dans l'app. Le plancher et le minimum ne sont jamais écrits dans la page, ni lisibles dans son code.</p></HelpTip>
+            </div>
+          )}
+          {base.publie !== null && (
+            <DetailRows rows={[
+              ["Ouvertures", <span key="o" className="inline-flex items-center gap-1.5">{s.ouvertures ? `${s.ouvertures} fois, la dernière le ${fmtDayTime(s.derniere)}` : "Aucune comptée"}<HelpTip title="Ouvertures"><p>Comptées seulement si la marque a dit oui sur la page : la loi le demande. « Aucune comptée » ne veut donc pas dire qu'elle n'est pas venue. Tes visites et l'aperçu ne comptent jamais.</p></HelpTip></span>],
+              ["Choix", s.choix ? `${s.choix.formule} avec ${s.choix.createur} · ${euros(s.choix.montant ?? 0)} HT · ${s.choix.nom ?? ""}, le ${fmtDayTime(s.choix.created_at)}` : "Aucun"],
+              ...s.questions.map((q) => [`Question du ${fmtDay(q.created_at)}`, `${q.message}${q.nom ? ` (${q.nom})` : ""}`] as [string, string]),
+            ]} />
+          )}
+        </section>
+
+        <Bloc titre="La première image" resume={`${p.ouverture.fin} ${p.ouverture.gras}`} ouvert>
+          <Rang>
+            <TextField label="Marque" value={p.marque} onChange={(marque) => maj({ marque })} />
+            <TextField label="Valable jusqu'au" type="date" value={p.validite} onChange={(validite) => maj({ validite })} />
+          </Rang>
+          <DeuxTitres label="Grand titre" v={p.ouverture} onChange={(t) => maj({ ouverture: { ...p.ouverture, ...t } })} />
+          <TextAreaField label="La phrase dessous" rows={2} value={p.ouverture.phrase} onChange={(phrase) => maj({ ouverture: { ...p.ouverture, phrase } })} />
+          <TextField label="Légende" value={p.ouverture.legende} onChange={(legende) => maj({ ouverture: { ...p.ouverture, legende } })} />
+          <Rang>
+            <Media label="Image" genre="image" url={p.ouverture.image} onChange={(image) => maj({ ouverture: { ...p.ouverture, image } })} />
+            <Media label="Vidéo (facultatif)" genre="video" url={p.ouverture.video} onChange={(video) => maj({ ouverture: { ...p.ouverture, video } })} />
+          </Rang>
+        </Bloc>
+
+        <Bloc titre="L'idée de vidéo" resume={p.idee.temps.length ? p.idee.temps.map((t) => t.titre).join(", ") : "Aucune"}>
+          <IdeeChamps v={p.idee} onChange={(idee) => maj({ idee })} />
+        </Bloc>
+
+        <Bloc titre="Les créateurs" resume={p.createurs.map((c) => c.nom).join(", ") || "Aucun"}>
+          <DeuxTitres label="Titre" v={p.titres.createurs} onChange={(createurs) => maj({ titres: { ...p.titres, createurs } })} />
+          <Liste items={p.createurs} max={0} onChange={(createurs) => maj({ createurs })} neuf={() => p.createurs[0]} ajouter="" nom={(c, i) => c.nom || `Créateur ${i + 1}`}>
+            {(c, set, i) => <CreateurChamps c={c} set={set} formules={p.formules} onGarder={() => void garder(i)} />}
+          </Liste>
+          {p.createurs.length < MAX.createurs && (
+            <CreatorPickerField label="Ajouter un créateur" value="" onChange={(n) => void ajouterCreateur(n)} creators={creators.filter((c) => !p.createurs.some((x) => x.id === c.id))} />
+          )}
+          <TextField label="D'où viennent les chiffres" value={p.source} onChange={(source) => maj({ source })} />
+        </Bloc>
+
+        <Bloc titre="Les formules" resume={p.formules.map((f) => f.nom).join(", ") || "Aucune"}>
+          <DeuxTitres label="Titre" v={p.titres.formules} onChange={(formules) => maj({ titres: { ...p.titres, formules } })} />
+          <Liste items={p.formules} max={MAX.formules} onChange={(formules) => maj({ formules })} ajouter="Une formule" nom={(f, i) => f.nom || `Formule ${i + 1}`}
+            neuf={() => ({ id: nouvelId("f"), nom: "", phrase: "", contenu: "", mois: [], parMois: "", comparer: null })}>
+            {(f, set) => (
+              <>
+                <TextField label="Nom" value={f.nom} onChange={(nom) => set({ ...f, nom })} />
+                <TextAreaField label="Pourquoi la choisir" rows={2} value={f.phrase} onChange={(phrase) => set({ ...f, phrase })} />
+                <TextField label="Ce qu'elle contient" value={f.contenu} onChange={(contenu) => set({ ...f, contenu })} placeholder="3 Reels et 9 stories." />
+                <Rang>
+                  <TextField label="Mois, séparés par des virgules" value={f.mois.join(", ")} onChange={(t) => set({ ...f, mois: t.split(",").map((m) => m.replace(/^\s/, "")) })} />
+                  <TextField label="Par mois" value={f.parMois} onChange={(parMois) => set({ ...f, parMois })} placeholder="1 Reel, 3 stories" />
+                </Rang>
+                <Rang>{p.createurs.map((c, i) => (
+                  <TextField key={c.id || i} label={`Prix HT avec ${c.nom}`} keyboard="numeric" value={c.prix[f.id] ? String(c.prix[f.id]) : ""} onChange={(v) => maj({ createurs: p.createurs.map((x, k) => (k === i ? { ...x, prix: { ...x.prix, [f.id]: Number(v.replace(/\D/g, "")) || 0 } } : x)) })} />
+                ))}</Rang>
+              </>
+            )}
+          </Liste>
+        </Bloc>
+
+        <Bloc titre="Les options" resume={p.options.map((o) => o.nom).join(", ") || "Aucune"}>
+          <Liste items={p.options} max={MAX.options} onChange={(options) => maj({ options })} ajouter="Une option" nom={(o, i) => o.nom || `Option ${i + 1}`} neuf={() => ({ id: nouvelId("o"), nom: "", detail: "", pct: 0, incluse: [] })}>
+            {(o, set) => (
+              <>
+                <Rang>
+                  <TextField label="Nom" value={o.nom} onChange={(nom) => set({ ...o, nom })} />
+                  <TextField label="En % de la formule" keyboard="numeric" value={o.pct ? String(o.pct) : ""} onChange={(v) => set({ ...o, pct: Number(v.replace(/\D/g, "")) || 0 })} className="sm:max-w-[170px]" />
+                </Rang>
+                <TextField label="Détail" value={o.detail} onChange={(detail) => set({ ...o, detail })} />
+                <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">Déjà comprise dans
+                  {p.formules.filter((f) => f.nom).map((f) => { const on = o.incluse.includes(f.id); return <button key={f.id} type="button" aria-pressed={on} onClick={() => set({ ...o, incluse: on ? o.incluse.filter((x) => x !== f.id) : [...o.incluse, f.id] })} className={cn("min-h-11 rounded-full px-3 text-[13px] font-semibold sm:min-h-8", on ? "bg-primary text-primary-foreground" : "bg-field text-foreground hover:bg-rowhover")}>{f.nom}</button>; })}
+                </div>
+              </>
+            )}
+          </Liste>
+        </Bloc>
+
+        <Bloc titre="La suite et les conditions" resume={p.conditions.filter(Boolean).join(" ")}>
+          <DeuxTitres label="Titre" v={p.titres.suite} onChange={(suite) => maj({ titres: { ...p.titres, suite } })} />
+          <Liste items={p.suite} max={MAX.suite} onChange={(suite) => maj({ suite })} ajouter="Une étape" nom={(x, i) => x.titre || `Étape ${i + 1}`} neuf={() => ({ titre: "", texte: "" })}>
+            {(x, set) => <><TextField label="Étape" value={x.titre} onChange={(titre) => set({ ...x, titre })} /><TextAreaField label="Détail" rows={2} value={x.texte} onChange={(texte) => set({ ...x, texte })} /></>}
+          </Liste>
+          <TextAreaField label="Conditions, une par ligne" rows={6} value={p.conditions.join("\n")} onChange={(t) => maj({ conditions: t.split("\n").slice(0, MAX.conditions) })} />
+          <DeuxTitres label="Titre de la question" v={p.titres.question} onChange={(question) => maj({ titres: { ...p.titres, question } })} />
+          <TextAreaField label="Note pour l'équipe (jamais dans la page)" rows={2} value={p.note} onChange={(note) => maj({ note })} />
+        </Bloc>
+      </div>
+
+      <div className="sticky top-0 hidden overflow-hidden rounded-[24px] bg-surface 2xl:block">
+        <Apercu page={pagePublique(propre)} className="h-[calc(100dvh-8rem)] w-full" />
+      </div>
+      {grand && <GrandApercu page={propre} onClose={() => setGrand(false)} />}
+      <NewMailDialog open={!!mail} floating defaultBox="partnerships" prefill={mail} onClose={() => setMail(null)} />
+    </div>
+  );
+}
+
+function CreateurChamps({ c, set, formules, onGarder }: { c: CreateurPage; set: (c: CreateurPage) => void; formules: PageVente["formules"]; onGarder: () => void }) {
+  return (
+    <>
+      <Rang>
+        <TextField label="Nom affiché" value={c.nom} onChange={(nom) => set({ ...c, nom })} />
+        <TextField label="Compte et univers" value={c.compte} onChange={(compte) => set({ ...c, compte })} />
+      </Rang>
+      <TextAreaField label="Pourquoi lui ou elle" rows={2} value={c.accroche} onChange={(accroche) => set({ ...c, accroche })} />
+      <Media label="Photo" genre="image" url={c.photo} onChange={(photo) => set({ ...c, photo })} />
+      <Rang>
+        <TextField label="Le grand chiffre" value={c.vues} onChange={(vues) => set({ ...c, vues })} className="sm:max-w-[170px]" />
+        <TextField label="Ce qu'il mesure" value={c.vuesNom} onChange={(vuesNom) => set({ ...c, vuesNom })} />
+      </Rang>
+      <ChiffresChamps v={c.chiffres} onChange={(chiffres) => set({ ...c, chiffres })} />
+      <Rang>{formules.map((f) => <TextField key={f.id} label={`${f.nom || "Formule"}, prix HT`} keyboard="numeric" value={c.prix[f.id] ? String(c.prix[f.id]) : ""} onChange={(v) => set({ ...c, prix: { ...c.prix, [f.id]: Number(v.replace(/\D/g, "")) || 0 } })} />)}</Rang>
+      <div className="flex items-center gap-1.5">
+        <button type="button" onClick={onGarder} className={PETIT}><Plus className="h-4 w-4" /> Garder</button>
+        <HelpTip title="Garder pour ses prochaines pages"><p>Range ce bloc dans son dossier de vente (onglet « Créateurs ») : la prochaine page avec ce créateur partira de là. Le premier créateur garde aussi l'idée et les images de la page.</p></HelpTip>
+      </div>
+    </>
+  );
+}
+
+/** Le contact de la marque, pour « Écrire ». */
+export async function mailDuContact(p: Proposition): Promise<string> {
+  let id = p.contact_id;
+  if (!id && p.prospect_id) id = ((await supabase.from("prospects").select("contact_id").eq("id", p.prospect_id).maybeSingle()).data as { contact_id?: string | null } | null)?.contact_id ?? null;
+  if (!id) return "";
+  return ((await supabase.from("contacts").select("email").eq("id", id).maybeSingle()).data as { email?: string | null } | null)?.email ?? "";
+}

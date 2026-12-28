@@ -69,6 +69,7 @@ export const TABLE_LABELS: Record<string, string> = {
   ideas: "Idée",
   todos: "À faire",
   prospects: "Prospect",
+  propositions: "Page de vente",
   creators: "Créateur",
   invoices: "Facture",
   creator_pool: "Scouting créateur",
