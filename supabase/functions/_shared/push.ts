@@ -6,11 +6,13 @@
 //   'agency' uniquement : un compte créateur, sans profil ou au rôle inconnu
 //   n'est jamais servi) ou UN créateur (profiles.creator_name).
 // • Abonnements morts (404 / 410) supprimés au passage.
+// • App iPhone : abonnement « apns:… » envoyé par Apple (_shared/apns.ts), le reste inchangé.
 // Format des charges : _shared/pushPayload.ts (makePayload).
 // ============================================================================
 
 import webpush from "npm:web-push@3.6.7";
 import type { getServiceClient } from "./google.ts";
+import { envoyerApns } from "./apns.ts";
 import { pushTopic, type PushPayload } from "./pushPayload.ts";
 
 export { makePayload, deepLinkUrl, type PushPayload } from "./pushPayload.ts";
@@ -82,6 +84,17 @@ export async function sendTo(sb: Sb, target: PushTarget, payloads: PushPayload |
   await Promise.all(subs.map(async (s) => {
     for (const p of list) {
       if (dead.has(s.id)) return;
+      if (s.endpoint.startsWith("apns:")) {
+        const a = await envoyerApns(s.endpoint, p).catch((e) => ({ ok: false, morte: false, erreur: String(e) }));
+        if (a.ok) res.sent++;
+        else if (!res.firstError) res.firstError = `Apple : ${a.erreur}`.slice(0, 200);
+        if (a.morte) {
+          dead.add(s.id);
+          await sb.from("push_subscriptions").delete().eq("id", s.id);
+          res.removed++;
+        }
+        continue;
+      }
       const mail = p.kind.includes("mail");
       try {
         await webpush.sendNotification(

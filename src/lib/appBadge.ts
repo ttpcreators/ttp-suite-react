@@ -1,4 +1,6 @@
 import { useEffect } from "react";
+import { estAppNative } from "./appNative";
+import { natif } from "./natif";
 
 /**
  * Pastille sur l'icône de l'app (écran d'accueil, Dock) et notifications déjà
@@ -15,6 +17,10 @@ type BadgeNav = Navigator & { setAppBadge?: (n?: number) => Promise<void>; clear
 export function setAppBadgeCount(n: number): void {
   if (typeof navigator === "undefined") return;
   const count = Math.max(0, Math.floor(n || 0));
+  if (estAppNative()) {
+    void natif((p) => p.pastille({ nombre: count }));
+    return;
+  }
   const nav = navigator as BadgeNav;
   try {
     if (nav.setAppBadge) (count ? nav.setAppBadge(count) : nav.clearAppBadge?.())?.catch(() => {});
@@ -43,6 +49,7 @@ export function useAppBadge(count: number, enabled = true): void {
 
 /** Ferme les notifications de mails affichées (tag « mail:… »). */
 export async function closeMailNotifications(): Promise<void> {
+  if (estAppNative()) return void (await natif((p) => p.fermerNotifs({ debut: "mail:" })));
   try {
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
     const reg = await navigator.serviceWorker.getRegistration();
@@ -69,6 +76,7 @@ export function useCloseMailNotifications(active: boolean): void {
 /** Ferme les notifications de ces fils seulement (mails lus dans Gmail, Spark ou l'app). */
 export async function closeMailThreadNotifications(threads: string[]): Promise<void> {
   if (!threads.length) return;
+  if (estAppNative()) return void (await natif((p) => p.fermerNotifs({ tags: threads.map((t) => `mail:${t}`) })));
   try {
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
     const reg = await navigator.serviceWorker.getRegistration();

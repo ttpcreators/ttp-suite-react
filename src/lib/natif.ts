@@ -1,0 +1,53 @@
+import type { PluginListenerHandle } from "@capacitor/core";
+import { estAppNative } from "./appNative";
+import type { EtatWidgets } from "./widgetsApp";
+
+/**
+ * Le pont de l'app iPhone (`ios/App/App/TTPNatif.swift`) : widgets, notifications d'Apple,
+ * pastille. Sur le site, `natif()` rend null et rien n'est chargé.
+ */
+export type OuvertureNative = { url: string; action: string };
+type Pont = {
+  ecrireWidgets(o: { etat: string }): Promise<void>;
+  effacerWidgets(): Promise<void>;
+  tachesFaites(): Promise<{ ids: string[] }>;
+  retirerFaites(o: { ids: string[] }): Promise<void>;
+  etatNotifs(): Promise<{ etat: "granted" | "denied" | "default" }>;
+  demanderNotifs(o: { lang: string }): Promise<{ etat: "granted" | "denied" }>;
+  jetonNotifs(): Promise<{ jeton: string; milieu: "test" | "prod"; simulateur: boolean }>;
+  pastille(o: { nombre: number }): Promise<void>;
+  fermerNotifs(o: { debut?: string; tags?: string[] }): Promise<void>;
+  addListener(e: "ouvrir", f: (o: OuvertureNative) => void): Promise<PluginListenerHandle>;
+};
+
+let pont: Promise<{ p: Pont }> | null = null;
+/** Le pont est rendu dans un objet : une promesse qui rend un plugin Capacitor appellerait son « then ». */
+function charger(): Promise<{ p: Pont }> {
+  return (pont ??= import("@capacitor/core").then(({ registerPlugin }) => ({ p: registerPlugin<Pont>("TTPNatif") })));
+}
+
+/** Appelle le pont dans l'app iPhone ; null sur le site, ou si l'appel échoue. */
+export async function natif<R>(f: (p: Pont) => Promise<R>): Promise<R | null> {
+  if (!estAppNative()) return null;
+  try {
+    return await f((await charger()).p);
+  } catch (e) {
+    console.warn("Pont iPhone :", e);
+    return null;
+  }
+}
+
+let dernier = "";
+/** Écrit l'état des widgets, seulement s'il a changé. */
+export async function ecrireWidgets(etat: EtatWidgets): Promise<void> {
+  const json = JSON.stringify(etat);
+  if (json === dernier) return;
+  dernier = json;
+  await natif((p) => p.ecrireWidgets({ etat: json }));
+}
+
+/** Déconnexion : plus rien du compte sur l'écran d'accueil ni sur l'écran verrouillé. */
+export async function effacerWidgets(): Promise<void> {
+  dernier = "";
+  await natif((p) => p.effacerWidgets());
+}

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { BellRing, ChevronRight, HelpCircle, Check, Smartphone, Bell, Shield } from "@/components/icons";
-import { usePush } from "@/lib/push";
+import { notifsAutorisees, usePush } from "@/lib/push";
 import { toast } from "@/components/ui/toast";
 import { WelcomeModal } from "@/components/ui/welcome-modal";
 import { cn } from "@/lib/utils";
@@ -46,7 +46,7 @@ export function PushCard({ mails = false }: { mails?: boolean }) {
   const doEnable = async () => {
     const ok = await enable();
     if (ok) setActOpen(false);
-    else if (Notification.permission === "granted") toast(t("Activation échouée, réessaie"));
+    else if (notifsAutorisees()) toast(t("Activation échouée, réessaie"));
   };
 
   // Label + action du bouton principal de la modale d'activation, selon l'état.

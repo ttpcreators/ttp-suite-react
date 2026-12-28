@@ -27,7 +27,7 @@ import { SCRIPTABLE_APP_STORE, nouvelleCle, widgetScript } from "@/lib/widgetScr
 import { haptic, hapticsEnabled, setHapticsEnabled } from "@/lib/haptics";
 import { RDV_KEY, RDV_URL, lireRdv, type Plage, type RdvConfig } from "../../supabase/functions/_shared/rdv.ts";
 import { RELANCE_DAYS, type ProspectSettings, type WaMode } from "@/lib/touches";
-import { usePush } from "@/lib/push";
+import { notifsAutorisees, usePush } from "@/lib/push";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { Tabs } from "@/components/ui/animated-tabs";
@@ -1484,7 +1484,7 @@ export function Parametres() {
                 type="button"
                 onClick={async () => {
                   const ok = await enable();
-                  if (!ok && Notification.permission === "granted") toast("Activation échouée, réessaie");
+                  if (!ok && notifsAutorisees()) toast("Activation échouée, réessaie");
                 }}
                 disabled={busy}
                 className="flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"

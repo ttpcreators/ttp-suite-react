@@ -965,4 +965,12 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Types de rendez-vous": "Event types",
   "Journée": "All day",
   "Agenda": "Calendar",
+  // Widgets de l'app iPhone (src/lib/widgetsApp.ts)
+  "Signature en cours": "Signing in progress",
+  "Brief reçu · contenu à envoyer": "Brief received · content to send",
+  "Contenu envoyé · en validation": "Content sent · under review",
+  "Validé · à publier": "Approved · ready to post",
+  "Contenu à envoyer": "Content to send",
+  "En validation": "Under review",
+  "En {mois}": "In {mois}",
 };
