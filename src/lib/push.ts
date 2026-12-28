@@ -1,4 +1,5 @@
 import { estAppNative } from "@/lib/appNative";
+import { activerPushNatif, couperPushNatif, etatPushNatif } from "@/lib/pushNatif";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { changeText, throttlePush, type ActivityWhat } from "@/lib/activityEvents";
@@ -155,6 +156,11 @@ export type PushState =
   | "enabled" // abonné ✓
   | "disabled"; // permission accordée mais désabonné
 
+/** Autorisation déjà donnée sur cet appareil ? (`Notification` n'existe pas dans l'app iPhone.) */
+export function notifsAutorisees(): boolean {
+  return typeof Notification !== "undefined" && Notification.permission === "granted";
+}
+
 export function usePush() {
   const [state, setState] = useState<PushState>("default");
   const [busy, setBusy] = useState(false);
@@ -163,9 +169,10 @@ export function usePush() {
   const [ready, setReady] = useState(false);
 
   const read = useCallback(async () => {
+    // App iPhone : les notifications passent par Apple (src/lib/pushNatif.ts).
+    if (estAppNative()) return setState(await etatPushNatif());
     if (!pushSupported()) {
-      // App iPhone : pas encore de notifications ici (elles passeront par Apple), rien à installer.
-      setState(isIOS() && !estAppNative() && !isStandalone() ? "needs-install" : "unsupported");
+      setState(isIOS() && !isStandalone() ? "needs-install" : "unsupported");
       return;
     }
     if (isIOS() && !isStandalone()) {
@@ -202,6 +209,12 @@ export function usePush() {
     if (busy) return false;
     setBusy(true);
     try {
+      if (estAppNative()) {
+        const etat = await activerPushNatif();
+        setState(etat);
+        if (etat === "enabled") noterChoixDesactive(false);
+        return etat === "enabled";
+      }
       const reg = await getReg();
       const perm = await Notification.requestPermission();
       if (perm !== "granted") {
@@ -245,6 +258,12 @@ export function usePush() {
     if (busy) return;
     setBusy(true);
     try {
+      if (estAppNative()) {
+        await couperPushNatif();
+        setState("disabled");
+        noterChoixDesactive(true);
+        return;
+      }
       const reg = await getReg();
       const sub = await reg.pushManager.getSubscription();
       if (sub) {

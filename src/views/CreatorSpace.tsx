@@ -1,5 +1,6 @@
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
+import { estAppNative } from "@/lib/appNative";
 import { lazyImport } from "@/lib/appUpdate";
 import { TtpMail, TtpMore, TtpStar, TtpContacts, TtpEvolution, TtpFiles, TtpGains, TtpGuide, TtpHome, TtpIdea, TtpMediakit, TtpMission, TtpPlanning, TtpRoad, TtpTodo, TtpLinked, TtpSettings } from "@/components/icons/ttp-icons";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, lazy, Suspense, type ComponentProps, type ReactNode } from "react";
@@ -387,6 +388,7 @@ const FOLLOWER_PLAT: Record<string, { label: string; color: string }> = {
   x: { label: "X", color: "var(--brand-x)" },
   snapchat: { label: "Snapchat", color: "var(--brand-snapchat)" },
 };
+const WidgetsCreateur = lazy(lazyImport(() => import("@/components/widgets-iphone").then((m) => ({ default: m.WidgetsCreateur }))));
 const CreatorStatsCard = lazy(lazyImport(() => import("./charts/CreatorStatsCard")));
 const CreatorMailbox = lazy(lazyImport(() => import("./CreatorMails").then((m) => ({ default: m.CreatorMailbox }))));
 
@@ -844,7 +846,7 @@ export function CreatorSpace({
   const [collabs, setCollabs] = useState<MissionCollab[]>([]);
   // Premier chargement terminé (squelettes en attendant, jamais d'écran vide trompeur).
   // `docs` : ses dépôts décident des cartes « stats du mois » et « facture » de l'Accueil.
-  const [ready, setReady] = useState({ collabs: false, briefs: false, invoices: false, docs: false });
+  const [ready, setReady] = useState({ collabs: false, briefs: false, invoices: false, docs: false, todos: false });
   // Une de ces lectures a échoué : on ne sait pas s'il a déjà eu une collab (liste de départ, lot 3).
   const [lectureKo, setLectureKo] = useState(false);
   const markReady = (k: keyof typeof ready) => setReady((r) => (r[k] ? r : { ...r, [k]: true }));
@@ -961,10 +963,12 @@ export function CreatorSpace({
         if (alive) setProgressOn(false);
         const r = await loadTodos(TODO_COLS);
         if (apply(r.error)) setTodos(r.data ?? []);
+        if (alive && !r.error) markReady("todos");
         return;
       }
       if (alive && !error) setProgressOn(true);
       if (apply(error)) setTodos(data ?? []);
+      if (alive && !error) markReady("todos");
     });
     supabase.from("ideas").select("id,text,status,sort_order,subtasks").eq("creator", name).order("sort_order").then(({ data, error }) => apply(error) && setIdeas((data as Idea[]) ?? []));
     // Colonne `resume` absente (SQL pas encore lancé) : on recharge sans elle.
@@ -2364,6 +2368,12 @@ export function CreatorSpace({
     return false;
   };
 
+  /** Tâche cochée dans un widget de l'iPhone. true : enregistrée, ou plus rien à faire. */
+  const terminerDepuisWidget = async (id: string) => {
+    const td = todos.find((x) => x.id === id);
+    return !td || td.done ? true : markTodo(td, true);
+  };
+
   // Change le statut d'une tâche depuis la vue colonnes (done dérivé de « Fait »).
   // Supprimer une tâche (menu ⋯, ou glisser la ligne en mode iPhone).
   /** Retire une ligne d'une liste puis la remet à sa place (bandeau « Annuler »).
@@ -3384,6 +3394,12 @@ export function CreatorSpace({
 
           {/* Contenu des onglets — barrière d'erreur : un onglet qui plante
               n'emporte pas la navigation (la sidebar reste cliquable). */}
+          {/* App iPhone : les données de ses widgets (jamais dans l'aperçu de l'agence). */}
+          {estAppNative() && !preview && ready.todos && (
+            <Suspense fallback={null}>
+              <WidgetsCreateur pret={ready.collabs && ready.briefs} lang={lang} missions={missions} todos={todos} gains={real} t={t} terminer={terminerDepuisWidget} />
+            </Suspense>
+          )}
           <ErrorBoundary variant="inline" label="Cette page" resetKey={tab}>
           <TabFrame
             title={tab === "accueil" || openMission ? null : tabLabel(tab) || null}

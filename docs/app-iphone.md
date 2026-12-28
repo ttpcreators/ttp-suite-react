@@ -48,7 +48,7 @@ connexion des réseaux, notifications à l'équipe…).
 
 ## Ce qui ne marche pas encore dans l'app
 
-- Notifications et pastille : il faut passer par Apple (APNs), donc le compte développeur.
+- Recevoir une vraie notification : il faut le compte Apple (voir « Notifications et widgets »).
 - Imprimer ou « Enregistrer en PDF », et télécharger un fichier (CSV, PDF, pièce jointe) : à
   remplacer par la feuille de partage d'iOS.
 - Ouvrir l'app depuis un lien `https://app.ttpcreators.pro/…` (mail, WhatsApp) : il s'ouvre dans
@@ -56,9 +56,9 @@ connexion des réseaux, notifications à l'équipe…).
 - « Mot de passe oublié » : le lien du mail ouvre le site, on y change le mot de passe, puis on
   revient dans l'app.
 
-## Notifications et widgets : design validé par Marc (28 décembre 2026)
+## Notifications et widgets (design validé par Marc le 28 décembre 2026)
 
-À coder après cette étape. Règles :
+Codés et essayés dans le simulateur le 29 décembre 2026. Règles :
 
 - jamais de montant dans une notification ; appui long : « Répondre », « Marquer lu », « Archiver »
   (mail), « Voir », « Valider » (contenu), « C'est fait », « Demain » (tâche) ;
@@ -69,6 +69,37 @@ connexion des réseaux, notifications à l'équipe…).
 - écran verrouillé : le prochain rendez-vous ou la prochaine publication, et deux compteurs ;
 - montants masqués quand l'iPhone est verrouillé ; tâches à cocher dans le widget ; couleurs et
   icônes de l'app, clair et sombre, rouge pour l'argent en retard seulement.
+
+### Où est le code
+
+- `ios/App/TTPWidgets/` : l'extension des widgets (iOS 17 ou plus ; l'app reste en iOS 16).
+  `ios/App/Partage/Magasin.swift` : ce que l'app et les widgets se partagent (App Group
+  `group.pro.ttpcreators.suite`).
+- `src/lib/widgetsApp.ts` : ce qui s'affiche, calculé dans l'app (testé). L'app l'écrit quand ses
+  données changent (`src/components/widgets-iphone.tsx`), le widget le dessine (`Etat.swift`, mêmes
+  noms de champs). Tout est effacé à la déconnexion.
+- `ios/App/App/TTPNatif.swift` et `src/lib/natif.ts` : le pont (widgets, notifications, pastille).
+  `src/lib/notifNative.ts` : page ouverte au toucher et boutons de l'appui long.
+- `supabase/functions/_shared/apns.ts` et `apnsPayload.ts` : l'envoi par Apple, branché dans
+  `push.ts`. Le Web Push du site ne change pas.
+
+### À savoir
+
+- Un widget montre ce que l'app a lu à sa dernière ouverture. Une tâche cochée dans un widget est
+  enregistrée à la prochaine ouverture de l'app.
+- « Valider » un contenu ouvre la fiche de la collab : jamais d'étape avancée depuis l'écran
+  verrouillé.
+- Essayer une notification dans le simulateur : `xcrun simctl push booted pro.ttpcreators.suite
+  charge.json`, avec la charge que rend `chargeApns`.
+
+### À faire quand le compte Apple existe
+
+1. Dans le compte de TTP : identifiant définitif, App Group, notifications, et une clé d'envoi
+   (`.p8`, jamais dans le dépôt).
+2. Secrets Supabase, par Marc : `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY`, `APNS_TOPIC`.
+3. Redéployer les fonctions qui envoient des notifications (celles qui importent `_shared/push.ts`).
+4. Construire l'app avec `VITE_NOTIFS_IPHONE=1` : sans lui, le bouton « Activer » reste caché.
+5. `aps-environment` passe à `production` pour TestFlight et l'App Store (Xcode le fait à l'export).
 
 ## Pour TestFlight
 

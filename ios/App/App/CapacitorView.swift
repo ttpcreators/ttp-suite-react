@@ -9,12 +9,13 @@ public struct CapacitorView: UIViewControllerRepresentable {
     public func updateUIViewController(_ vc: CAPBridgeViewController, context: Context) {}
 }
 
-/// Deux réglages que le site ne peut pas faire lui-même.
+/// Le pont `TTPNatif` et deux réglages que le site ne peut pas faire lui-même.
 final class TTPViewController: CAPBridgeViewController {
     private var suiviCouleur: NSKeyValueObservation?
 
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
+        bridge?.registerPluginInstance(TTPNatif())
         // Depuis iOS 26, le système floute le haut et le bas des pages qui défilent et y mélange le
         // fond de l'app : une bande rosée derrière l'heure. Le site gère déjà ses bords, on l'enlève.
         if #available(iOS 26.0, *) {

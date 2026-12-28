@@ -10,7 +10,7 @@ import { initAccent } from './lib/accent'
 import { initIosUi } from './lib/iosUi'
 import { installGlobalErrorReporting } from './lib/errorReport'
 import { initDeepLinks } from './lib/deepLink'
-import { initAppNative } from './lib/appNative'
+import { estAppNative, initAppNative } from './lib/appNative'
 import { Tooltips } from './components/ui/tooltips'
 
 // Police de secours (Windows, Android) chargée sans bloquer l'affichage : Mac et iPhone ont
@@ -37,6 +37,7 @@ installGlobalErrorReporting()
 initDeepLinks()
 // App iPhone seulement : les liens externes passent par iOS.
 initAppNative()
+if (estAppNative()) import('./lib/notifNative').then((m) => m.initNotifsNatives()).catch(() => {})
 // Et son animation d'ouverture, posée par index.html (fichier jamais chargé par le site).
 const ouvertureApp = document.getElementById('ouverture-app')
 if (ouvertureApp) import('./lib/ouvertureApp').then((m) => m.jouerOuverture()).catch(() => ouvertureApp.remove())

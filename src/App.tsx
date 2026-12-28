@@ -1,5 +1,6 @@
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback, type ComponentType, type MouseEvent as ReactMouseEvent } from "react";
 import { oublierEnvoi } from "@/lib/envoiInterrompu";
+import { estAppNative } from "@/lib/appNative";
 import { lazyImport, preparerPage } from "@/lib/appUpdate";
 import { PageActiveContext } from "@/lib/useLive";
 import { SIGNATURE_KEY, setCurrentSignature, validSig } from "@/lib/agencySignature";
@@ -77,6 +78,7 @@ const RETOUR_LIEN = typeof window !== "undefined" ? retourDuLien(window.location
 const RosterTabs = lazy(lazyImport(() => import("@/views/RosterTabs").then((m) => ({ default: m.RosterTabs })), "RosterTabs"));
 // Écran de connexion : chargé seulement sans session (un compte déjà connecté ne le télécharge plus).
 const Login = lazy(lazyImport(() => import("@/components/Login").then((m) => ({ default: m.Login }))));
+const WidgetsAgence = lazy(lazyImport(() => import("@/components/widgets-iphone").then((m) => ({ default: m.WidgetsAgence }))));
 const Aujourdhui = lazy(lazyImport(() => import("@/views/Aujourdhui").then((m) => ({ default: m.Aujourdhui })), "Aujourdhui"));
 /** Session gardée sur l'appareil (classe posée par index.html) : l'app va s'ouvrir, pas la connexion. */
 const BOOT_APP = typeof document !== "undefined" && document.documentElement.classList.contains("boot-app");
@@ -1738,6 +1740,8 @@ export default function App() {
       <Toaster />
       <ConfirmHost />
       <AgencySignatureSync />
+      {/* App iPhone : les données de ses widgets. */}
+      {estAppNative() && isAgency && <Suspense fallback={null}><WidgetsAgence fondateur={isFounder} /></Suspense>}
       <UndoSendBar />
       {/* Relance d'une facture envoyée depuis l'app (Aujourd'hui, Relances, palette ⌘K). */}
       <FactureRelanceHost />

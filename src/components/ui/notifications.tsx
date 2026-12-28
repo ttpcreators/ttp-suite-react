@@ -3,7 +3,7 @@ import { TtpBell, TtpBrief, TtpContract, TtpInvoice, TtpMail, TtpPerson, TtpPlan
 import { type LucideIcon } from "@/components/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { NotificationPanel, type PanelItem } from "@/components/ui/notification-panel";
-import { usePush } from "@/lib/push";
+import { notifsAutorisees, usePush } from "@/lib/push";
 import { toast } from "@/components/ui/toast";
 import { viewTitle } from "@/lib/nav";
 import { actorInitials, toggleIds, unreadCount as countUnread, useNotifLocal, writeIds } from "@/lib/notifLocal";
@@ -99,7 +99,7 @@ function PushRow() {
           type="button"
           onClick={async () => {
             const ok = await enable();
-            if (!ok && Notification.permission === "granted") toast("Activation échouée, réessaie");
+            if (!ok && notifsAutorisees()) toast("Activation échouée, réessaie");
           }}
           disabled={busy}
           className="flex w-full items-center justify-center gap-2 rounded-full bg-primary px-3 py-2 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"

@@ -17,7 +17,39 @@
 		9575E845302683A8004C1ED7 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E844302683A6004C1ED7 /* App.swift */; };
 		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
+		77A1D6E0A1B2C3D4E5F60018 /* Magasin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F60001 /* Magasin.swift */; };
+		77A1D6E0A1B2C3D4E5F60019 /* TTPNatif.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F60009 /* TTPNatif.swift */; };
+		77A1D6E0A1B2C3D4E5F6001A /* Magasin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F60001 /* Magasin.swift */; };
+		77A1D6E0A1B2C3D4E5F6001B /* Etat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F60002 /* Etat.swift */; };
+		77A1D6E0A1B2C3D4E5F6001C /* Style.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F60003 /* Style.swift */; };
+		77A1D6E0A1B2C3D4E5F6001D /* Vues.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F60004 /* Vues.swift */; };
+		77A1D6E0A1B2C3D4E5F6001E /* TTPWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F60005 /* TTPWidgets.swift */; };
+		77A1D6E0A1B2C3D4E5F60017 /* TTPWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F6000A /* TTPWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		77A1D6E0A1B2C3D4E5F60012 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 77A1D6E0A1B2C3D4E5F6000D;
+			remoteInfo = TTPWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		77A1D6E0A1B2C3D4E5F60013 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				77A1D6E0A1B2C3D4E5F60017 /* TTPWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
@@ -31,6 +63,16 @@
 		9575E844302683A6004C1ED7 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		9575E846302683BC004C1ED7 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		77A1D6E0A1B2C3D4E5F60001 /* Magasin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Magasin.swift; sourceTree = "<group>"; };
+		77A1D6E0A1B2C3D4E5F60002 /* Etat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Etat.swift; sourceTree = "<group>"; };
+		77A1D6E0A1B2C3D4E5F60003 /* Style.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Style.swift; sourceTree = "<group>"; };
+		77A1D6E0A1B2C3D4E5F60004 /* Vues.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Vues.swift; sourceTree = "<group>"; };
+		77A1D6E0A1B2C3D4E5F60005 /* TTPWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TTPWidgets.swift; sourceTree = "<group>"; };
+		77A1D6E0A1B2C3D4E5F60009 /* TTPNatif.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TTPNatif.swift; sourceTree = "<group>"; };
+		77A1D6E0A1B2C3D4E5F60006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		77A1D6E0A1B2C3D4E5F60007 /* TTPWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TTPWidgets.entitlements; sourceTree = "<group>"; };
+		77A1D6E0A1B2C3D4E5F60008 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
+		77A1D6E0A1B2C3D4E5F6000A /* TTPWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TTPWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -42,6 +84,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		77A1D6E0A1B2C3D4E5F6000F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -49,6 +98,8 @@
 			isa = PBXGroup;
 			children = (
 				504EC3061FED79650016851F /* App */,
+				77A1D6E0A1B2C3D4E5F6000C /* Partage */,
+				77A1D6E0A1B2C3D4E5F6000B /* TTPWidgets */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -57,6 +108,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				77A1D6E0A1B2C3D4E5F6000A /* TTPWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -68,6 +120,8 @@
 				9575E844302683A6004C1ED7 /* App.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
+				77A1D6E0A1B2C3D4E5F60009 /* TTPNatif.swift */,
+				77A1D6E0A1B2C3D4E5F60008 /* App.entitlements */,
 				9575E848302683D5004C1ED7 /* SceneDelegate.swift */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
@@ -76,6 +130,27 @@
 				50B271D01FEDC1A000F3C39B /* public */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		77A1D6E0A1B2C3D4E5F6000B /* TTPWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				77A1D6E0A1B2C3D4E5F60005 /* TTPWidgets.swift */,
+				77A1D6E0A1B2C3D4E5F60004 /* Vues.swift */,
+				77A1D6E0A1B2C3D4E5F60003 /* Style.swift */,
+				77A1D6E0A1B2C3D4E5F60002 /* Etat.swift */,
+				77A1D6E0A1B2C3D4E5F60006 /* Info.plist */,
+				77A1D6E0A1B2C3D4E5F60007 /* TTPWidgets.entitlements */,
+			);
+			path = TTPWidgets;
+			sourceTree = "<group>";
+		};
+		77A1D6E0A1B2C3D4E5F6000C /* Partage */ = {
+			isa = PBXGroup;
+			children = (
+				77A1D6E0A1B2C3D4E5F60001 /* Magasin.swift */,
+			);
+			path = Partage;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -88,10 +163,12 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				77A1D6E0A1B2C3D4E5F60013 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				77A1D6E0A1B2C3D4E5F60011 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -100,6 +177,23 @@
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		77A1D6E0A1B2C3D4E5F6000D /* TTPWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 77A1D6E0A1B2C3D4E5F60014 /* Build configuration list for PBXNativeTarget "TTPWidgets" */;
+			buildPhases = (
+				77A1D6E0A1B2C3D4E5F6000E /* Sources */,
+				77A1D6E0A1B2C3D4E5F6000F /* Frameworks */,
+				77A1D6E0A1B2C3D4E5F60010 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TTPWidgets;
+			productName = TTPWidgets;
+			productReference = 77A1D6E0A1B2C3D4E5F6000A /* TTPWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -135,6 +229,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				77A1D6E0A1B2C3D4E5F6000D /* TTPWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -152,6 +247,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		77A1D6E0A1B2C3D4E5F60010 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -161,12 +263,34 @@
 			files = (
 				9575E845302683A8004C1ED7 /* App.swift in Sources */,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
+				77A1D6E0A1B2C3D4E5F60019 /* TTPNatif.swift in Sources */,
+				77A1D6E0A1B2C3D4E5F60018 /* Magasin.swift in Sources */,
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		77A1D6E0A1B2C3D4E5F6000E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				77A1D6E0A1B2C3D4E5F6001A /* Magasin.swift in Sources */,
+				77A1D6E0A1B2C3D4E5F6001B /* Etat.swift in Sources */,
+				77A1D6E0A1B2C3D4E5F6001C /* Style.swift in Sources */,
+				77A1D6E0A1B2C3D4E5F6001D /* Vues.swift in Sources */,
+				77A1D6E0A1B2C3D4E5F6001E /* TTPWidgets.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		77A1D6E0A1B2C3D4E5F60011 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 77A1D6E0A1B2C3D4E5F6000D /* TTPWidgets */;
+			targetProxy = 77A1D6E0A1B2C3D4E5F60012 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC3101FED79650016851F /* LaunchScreen.storyboard */ = {
@@ -292,6 +416,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;
@@ -314,6 +439,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;
@@ -326,6 +452,52 @@
 				PRODUCT_BUNDLE_IDENTIFIER = pro.ttpcreators.suite;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		77A1D6E0A1B2C3D4E5F60015 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = TTPWidgets/TTPWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = TTPWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = pro.ttpcreators.suite.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		77A1D6E0A1B2C3D4E5F60016 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = TTPWidgets/TTPWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = TTPWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = pro.ttpcreators.suite.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -348,6 +520,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		77A1D6E0A1B2C3D4E5F60014 /* Build configuration list for PBXNativeTarget "TTPWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				77A1D6E0A1B2C3D4E5F60015 /* Debug */,
+				77A1D6E0A1B2C3D4E5F60016 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
