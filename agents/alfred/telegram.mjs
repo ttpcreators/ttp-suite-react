@@ -11,6 +11,7 @@
 //                                          dès qu'il est écrit (3 s sans changement), tant que Claude
 //                                          (le processus <pid>) travaille ; le reste part avec « dossier »
 //   node telegram.mjs texte "…"            envoie un seul message simple (alerte du lanceur)
+//   node telegram.mjs voix-test            envoie un audio d'essai avec la voix clonée (ALFRED_VOIX)
 //   node telegram.mjs recevoir             range les nouveaux messages de Marc dans etat/file-recue.txt
 //                                          et affiche leur nombre (0 : rien de nouveau)
 //   node telegram.mjs ecoute               écoute en continu et lance alfred.sh --reponse dès que Marc écrit
@@ -101,19 +102,64 @@ export function texteParle(texte) {
     .join("\n");
 }
 
-/** Fabrique le fichier audio (m4a) d'un texte avec la voix française de macOS. Renvoie son chemin, ou null. */
-async function enAudio(texte, nom) {
+/**
+ * La voix des audios : ALFRED_VOIX dans config.env (choix de Marc, 28 décembre 2026). Un nom en minuscules
+ * (« marc ») est une voix clonée, installée sur l'iMac par voix/installer-voix.sh ; un nom avec une
+ * majuscule (« Thomas ») est une voix du Mac. Clonée mais pas installée ici : la voix du Mac.
+ */
+export function choisirVoix(reglage, dossier) {
+  const nom = String(reglage ?? "").trim() || "Thomas";
+  if (!/^[a-z][a-z0-9-]*$/.test(nom)) return { mac: nom };
+  const pret = [`${nom}.wav`, `${nom}.txt`, "moteur/bin/python", "modele/model.safetensors"].every((f) => existsSync(join(dossier, f)));
+  return pret ? { clonee: nom, mac: "Thomas" } : { mac: "Thomas" };
+}
+const DOSSIER_VOIX = process.env.ALFRED_VOIX_DOSSIER || join(homedir(), "Library/Application Support/Alfred voix");
+const voixReglee = (here) => {
+  const env = readEnv(join(here, "config.env"));
+  return { env, ...choisirVoix(process.env.ALFRED_VOIX || env.ALFRED_VOIX, DOSSIER_VOIX) };
+};
+
+/** Avec une voix clonée, un audio prend plusieurs minutes à fabriquer : il part après les autres messages. */
+export const audiosALaFin = (names) => [...names.filter((n) => !n.endsWith("-audio.txt")), ...names.filter((n) => n.endsWith("-audio.txt"))];
+
+/** Le texte lu par la voix clonée (voix/dire.py, sans internet), chaque passage relu par whisper. */
+async function direClone(here, { clonee, env }, texte, base) {
+  const run = promisify(execFile);
+  const model = env.WHISPER_MODEL || join(homedir(), ".cache/whisper-cpp/ggml-large-v3-turbo-q5_0.bin");
+  writeFileSync(`${base}.txt`, texteParle(texte));
+  const options = { timeout: 20 * 60_000, maxBuffer: 10 * 1024 * 1024, env: { ...process.env, HF_HUB_OFFLINE: "1", PYTHONDONTWRITEBYTECODE: "1" } };
+  await run(join(DOSSIER_VOIX, "moteur/bin/python"), [join(here, "voix/dire.py"), DOSSIER_VOIX, clonee, `${base}.txt`, `${base}.wav`, model], options);
+  // 10 % plus vite, sans changer la hauteur de la voix : le rythme choisi par Marc (28 décembre 2026).
+  await run("ffmpeg", ["-y", "-loglevel", "error", "-i", `${base}.wav`, "-af", "atempo=1.1,loudnorm=I=-17:TP=-1.5", "-ar", "48000", "-c:a", "aac", "-b:a", "96k", `${base}.m4a`], { timeout: 120000 });
+}
+
+/**
+ * Fabrique le fichier audio (m4a) d'un texte. Renvoie son chemin, ou null. La voix clonée qui échoue
+ * laisse la place à la voix du Mac, sauf pour l'essai (`strict`) : Marc doit savoir qu'elle a raté.
+ */
+async function enAudio(here, texte, nom, { strict = false } = {}) {
   const base = join(tmpdir(), `alfred-${process.pid}-${Date.now()}`);
+  const voix = voixReglee(here);
+  const noter = (e) => console.error(`${new Date().toISOString()} audio ${nom} : ${String(e.stderr || e.message).trim().split("\n").slice(-3).join(" / ")}`);
   try {
-    const voix = process.env.ALFRED_VOIX || "Thomas";
-    await promisify(execFile)("say", ["-v", voix, "-r", "185", "-o", `${base}.aiff`, texteParle(texte)], { timeout: 120000 });
+    if (voix.clonee) {
+      try {
+        await direClone(here, voix, texte, base);
+        return `${base}.m4a`;
+      } catch (e) {
+        noter(e);
+        rmSync(`${base}.m4a`, { force: true });
+        if (strict) return null;
+      }
+    }
+    await promisify(execFile)("say", ["-v", voix.mac, "-r", "185", "-o", `${base}.aiff`, texteParle(texte)], { timeout: 120000 });
     await promisify(execFile)("afconvert", ["-f", "m4af", "-d", "aac", `${base}.aiff`, `${base}.m4a`], { timeout: 120000 });
-    rmSync(`${base}.aiff`, { force: true });
     return existsSync(`${base}.m4a`) ? `${base}.m4a` : null;
   } catch (e) {
-    console.error(`${new Date().toISOString()} audio ${nom} : ${e.message}`);
-    rmSync(`${base}.aiff`, { force: true });
+    noter(e);
     return null;
+  } finally {
+    for (const ext of ["txt", "wav", "aiff"]) rmSync(`${base}.${ext}`, { force: true });
   }
 }
 
@@ -2130,7 +2176,7 @@ export async function envoyerFichiers({ token, chatId, here, dir, names, fil, su
   let aPart = 0;
   // La dernière carte envoyée (histoire 4) : ses fichiers 07a, 07b… partent en réponse à elle.
   let carte = null;
-  for (const name of names) {
+  for (const name of voixReglee(here).clonee ? audiosALaFin(names) : names) {
     const chemin = join(dir, name);
     const sousCarte = citeCarte(name, carte);
     if (muet && retenuEnSilence(name, name.endsWith(".txt") ? readFileSync(chemin, "utf8") : "")) {
@@ -2171,7 +2217,7 @@ export async function envoyerFichiers({ token, chatId, here, dir, names, fil, su
     try {
       if (name.endsWith("-audio.txt")) {
         const parle = readFileSync(chemin, "utf8");
-        const audio = await enAudio(parle, name);
+        const audio = await enAudio(here, parle, name);
         try {
           if (audio) {
             await sendAudio(token, chatId, audio, `Point du ${new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}`);
@@ -3617,6 +3663,19 @@ async function main() {
       appendFileSync(fil, `\n### ${stamp()} · Alfred\n${m.plain ?? m.text}\n`);
     }
     return console.log("Message envoyé à Marc sur Telegram.");
+  }
+  if (mode === "voix-test") {
+    const essai = "Bonjour Marc. Voici la voix choisie pour tes points du matin. Trois mails attendent ta validation, et tu as une visio à quinze heures. Pour le reste, rien d'urgent. Très bonne journée.";
+    if (!voixReglee(here).clonee) throw new Error("Aucune voix clonée réglée ou installée sur ce Mac (ALFRED_VOIX).");
+    const audio = await enAudio(here, essai, "voix-test", { strict: true });
+    if (!audio) throw new Error("La voix n'a pas pu être fabriquée.");
+    try {
+      await sendAudio(token, chatId, audio, "Essai de la voix d'Alfred");
+      appendFileSync(fil, `\n### ${stamp()} · Alfred\n(audio envoyé : essai de la voix)\n`);
+    } finally {
+      rmSync(audio, { force: true });
+    }
+    return console.log("Essai de la voix envoyé à Marc sur Telegram.");
   }
   if (mode !== "dossier") throw new Error("Usage : node telegram.mjs dossier <chemin> | texte <message> | recevoir | rappels | ecoute | joindre <id> [ordre] | suivre <dossier> <pid>");
   const dir = arg ?? "etat/envoi";

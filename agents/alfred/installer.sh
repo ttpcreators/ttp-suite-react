@@ -35,6 +35,8 @@ chmod +x "$DEST/alfred.sh" "$DEST/ecoute.sh" "$DEST/mise-a-jour.sh"
 [ -d "$SRC/fiches" ] && rsync -a --delete "$SRC/fiches/" "$DEST/fiches/"
 # L'oreille du copilote d'appel (16 décembre 2026) : le code seulement ; appel.mjs fabrique l'app au premier /appel.
 [ -d "$SRC/appel" ] && rsync -a --delete "$SRC/appel/" "$DEST/appel/" && chmod +x "$DEST/appel/construire.sh"
+# La voix clonée des audios (28 décembre 2026) : le code seulement ; Marc l'installe une fois avec voix/installer-voix.sh.
+[ -d "$SRC/voix" ] && rsync -a --delete "$SRC/voix/" "$DEST/voix/" && chmod +x "$DEST/voix/installer-voix.sh"
 # La charte graphique de TTP (logos, 8 décembre 2026) : toujours la version du dépôt.
 [ -d "$SRC/charte" ] && rsync -a --delete "$SRC/charte/" "$DEST/charte/"
 # L'examen du dimanche (questions et réponses attendues, noms fictifs) : toujours la version du dépôt.
@@ -103,7 +105,7 @@ PY
 # les fichiers temporaires oubliés dans etat/ depuis plus d'un jour sont retirés.
 garde=(CLAUDE.md appel appel.mjs alarmes.mjs tri.mjs photo.mjs fiche.mjs alfred.sh relais.sh ecoute.sh installer-whatsapp.sh telegram.mjs whatsapp.mjs spark.mjs passage.mjs
   contrats.mjs texte.mjs araignee.mjs formulaires.mjs mise-a-jour.sh config.env REDACTION.md .mcp.json .claude
-  etat fiches charte examen legifrance archives)
+  etat fiches charte examen voix legifrance archives)
 rangement="$DEST/archives/rangement-$(date +%Y-%m-%d)"
 for f in "$DEST"/*(DN); do
   (( ${garde[(Ie)${f:t}]} )) && continue

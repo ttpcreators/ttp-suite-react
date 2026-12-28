@@ -107,6 +107,7 @@ Dans le dépôt (`agents/alfred/`, public, aucun secret) :
 | `passage.mjs` | Le bilan de chaque passage : nouvel essai, limite de l'abonnement, raison d'un échec |
 | `alarmes.mjs` | L'alarme avant chaque rendez-vous (10 minutes avant, puis à l'heure sans « J'y suis »), lue par l'écoute chaque minute ; ce qui a sonné : `etat/alarmes.json` |
 | `appel.mjs`, `appel/` | Le copilote d'appel : l'écoute (petite app Swift), la transcription sur le Mac, les aides, le compte rendu |
+| `voix/` | La voix clonée des audios : `dire.py` la fabrique sur le Mac, `installer-voix.sh` l'installe une fois |
 | `tri.mjs` | Le grand tri (`/tri`) et le score du vendredi : ce que Marc fait des messages d'Alfred (`etat/tri.log`, la sorte et le geste, jamais le texte ; `etat/scores.log`) |
 | `contrats.mjs` | Le moteur des contrats de l'app (fabriqué par `scripts/alfred-contrats.mjs`) |
 | `texte.mjs` | Sépare le texte à copier des notes pour Marc |
@@ -116,6 +117,7 @@ Chaque installation range aussi le dossier de l'iMac : ce qui traîne à sa raci
 
 Sur le Mac seulement (`~/Code/TTPAlfred/`) :
 - `config.env` : jeton du bot d'Alfred, identifiant Telegram de Marc, `ALFRED_SPARK_BOITES` (les boîtes Spark des créateurs qu'Alfred peut lire) et, au besoin, `ALFRED_PONT_SECRET` (le pont avec l'app, fonction `alfred-pont` : pouls chaque minute, nouvelles de l'app, demandes « Demander à Alfred », réglages). Sans lui, le pont reconnaît Alfred à l'empreinte du jeton de son bot, posé aussi côté Supabase (`ALFRED_BOT_TOKEN`) ;
+- `ALFRED_VOIX`, dans `config.env` : la voix des audios. `Thomas` (ou une autre voix du Mac, avec sa majuscule), ou le nom en minuscules d'une voix clonée, installée par `voix/installer-voix.sh` dans `~/Library/Application Support/Alfred voix` (l'extrait de voix n'est jamais dans le dépôt). Si elle rate, l'audio part avec Thomas. Son modèle est réservé à un usage non commercial : pour les audios que Marc écoute, jamais pour un contenu publié ou vendu ;
 - `REDACTION.md` : les consignes de rédaction de Marc (son dossier « bras droit » sur Claude) ;
 - `etat/` : sa mémoire (`memoire.md`, 150 lignes au plus), son suivi, ses rappels, ses délégations, le fil des échanges et les journaux. Les fichiers qui grossissent sont raccourcis à chaque passage.
 

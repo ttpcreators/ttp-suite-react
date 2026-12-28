@@ -1,9 +1,10 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { alleger, colorer, promptVocabulaire, libelleCourt, rangerBoutons, separerUrgences, sujetAuto, debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, lireMailLinkedin, trierLinkedin, alerteLinkedin, demandeLinkedin, enVacances, passerLinkedin, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, changerCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, gardePourLeSoir, marcAVraimentEcrit, soirEncoreAVenir, teteCarte, citeCarte, estGroupe, clavierPourChat, send, envoyerFichiers } from "../telegram.mjs";
+import { audiosALaFin, choisirVoix, alleger, colorer, promptVocabulaire, libelleCourt, rangerBoutons, separerUrgences, sujetAuto, debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, lireMailLinkedin, trierLinkedin, alerteLinkedin, demandeLinkedin, enVacances, passerLinkedin, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, changerCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, gardePourLeSoir, marcAVraimentEcrit, soirEncoreAVenir, teteCarte, citeCarte, estGroupe, clavierPourChat, send, envoyerFichiers } from "../telegram.mjs";
 
 describe("Alfred : messages Telegram", () => {
   it("échappe le MarkdownV2 hors et dans un bloc de code", () => {
@@ -693,6 +694,34 @@ describe("Alfred : le point à écouter", () => {
   it("retire la mise en forme, les liens et les boutons", () => {
     const t = texteParle("**ARGENT**\nFacture Nova · 1 200 € HT\nOuvrir dans l'app : https://app.ttpcreators.pro/x\nBouton : Fait = fait tâche 3\n> Demain : visio à 10 h");
     expect(t).toBe("ARGENT.\nFacture Nova, 1 200  euros HT.\nDemain : visio à 10 h.");
+  });
+});
+
+describe("Alfred : la voix des audios (ALFRED_VOIX, 28 décembre 2026)", () => {
+  const dossier = mkdtempSync(join(tmpdir(), "voix-"));
+  it("sans réglage, ou avec une majuscule : une voix du Mac", () => {
+    expect(choisirVoix(undefined, dossier)).toEqual({ mac: "Thomas" });
+    expect(choisirVoix("Audrey (Premium)", dossier)).toEqual({ mac: "Audrey (Premium)" });
+  });
+  it("une voix clonée pas installée ici : Thomas ; installée : elle, avec Thomas en secours", () => {
+    expect(choisirVoix("marc", dossier)).toEqual({ mac: "Thomas" });
+    for (const f of ["marc.wav", "marc.txt", "moteur/bin/python", "modele/model.safetensors"]) {
+      mkdirSync(dirname(join(dossier, f)), { recursive: true });
+      writeFileSync(join(dossier, f), "x");
+    }
+    expect(choisirVoix("marc", dossier)).toEqual({ clonee: "marc", mac: "Thomas" });
+    expect(choisirVoix("../marc", dossier)).toEqual({ mac: "../marc" });
+  });
+  it("l'audio, long à fabriquer, part après les autres messages", () => {
+    expect(audiosALaFin(["01-resume.txt", "01b-audio.txt", "02-carte.txt"])).toEqual(["01-resume.txt", "02-carte.txt", "01b-audio.txt"]);
+  });
+  it("la relecture voit un mot sauté ou coupé, pas un nombre ni un nom écrit autrement", () => {
+    const py = `import sys; sys.path.insert(0, sys.argv[1]); sys.dont_write_bytecode = True
+from dire import fautes, passages
+v = "Trois mails attendent, dont Nova. Le devis de mille deux cents euros, rien d'urgent."
+print(fautes(v, "3 mails attendent, dont Novah. Le devis de 1200 €, rien d'urgent."), fautes(v, "3 mails attendent, dont Nova. Le devis de 1200 €, rien d'urge.") > 0, fautes(v, "3 mails, dont Nova. Le devis de 1200 €, rien d'urgent.") > 0, all(len(p) <= 280 for p in passages("Une phrase assez longue pour compter. " * 40 + "a" * 700)))`;
+    const out = execFileSync("python3", ["-B", "-c", py, join(__dirname, "../voix")], { encoding: "utf8" }).trim();
+    expect(out).toBe("0 True True True");
   });
 });
 
