@@ -35,6 +35,8 @@ import {
 import type { CollabIn } from "../../supabase/functions/_shared/marquesDormantes.ts";
 import { useEffect, useState, type ReactNode } from "react";
 import { useStickyState } from "@/lib/useStickyState";
+import { requestIntent } from "@/lib/openIntent";
+import { TtpProposition } from "@/components/icons/ttp-icons";
 import { StatsBento } from "@/components/ui/stats-bento";
 import { BrandTile, DetailRows, MasterList } from "@/components/brand-tile";
 import { Picker } from "@/components/ui/form";
@@ -936,6 +938,14 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                           <Mail className="h-4 w-4" /> Écrire
                         </button>
                       )}
+                      {/* La page de vente de cette marque : ouverte si elle existe, sinon à préparer. */}
+                      <button
+                        type="button"
+                        onClick={() => { requestIntent("page-vente:deal", sel.id); window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "pagesvente" })); }}
+                        className="flex h-11 items-center gap-1.5 rounded-full bg-field px-4 text-[14px] font-semibold text-foreground transition-colors hover:bg-rowhover"
+                      >
+                        <TtpProposition className="h-4 w-4" /> Page de vente
+                      </button>
                     </div>
                     <FilCommentaires key={sel.id} cible={cibleProspect(sel.id)} titre={`${sel.brand}${sel.creator ? ` × ${titleCase(sel.creator)}` : ""}`} />
                     <AlfredSurFiche

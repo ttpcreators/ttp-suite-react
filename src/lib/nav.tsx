@@ -1,7 +1,7 @@
 import type { LucideIcon } from "@/components/icons";
 import {
   TtpBell, TtpBrief, TtpChecklist, TtpCollabs, TtpContacts, TtpContract, TtpDeadline, TtpExclu, TtpDm, TtpEngagement, TtpEvolution,
-  TtpAgent, TtpFiles, TtpFolder, TtpHistory, TtpIdea, TtpInvoice, TtpLock, TtpMail, TtpMediakit, TtpPerson, TtpPipeline,
+  TtpAgent, TtpFiles, TtpFolder, TtpHistory, TtpIdea, TtpInvoice, TtpLock, TtpMail, TtpMediakit, TtpPerson, TtpPipeline, TtpProposition,
   TtpPlanning, TtpPulse, TtpReport, TtpScouting, TtpSend, TtpSliders, TtpSourcing, TtpSearch, TtpStar, TtpStats, TtpTag,
   TtpTarget, TtpTemplate, TtpToday, TtpTodo, TtpTransfer, TtpGains,
 } from "@/components/icons/ttp-icons";
@@ -37,6 +37,7 @@ export type ViewId =
   | "messages"
   | "mails"
   | "prospection"
+  | "pagesvente"
   | "contrats"
   | "debrief"
   | "templates"
@@ -153,6 +154,7 @@ export const NAV: NavFamily[] = [
         ],
       },
       { id: "prospection", label: "Pipeline", icon: TtpPipeline },
+      { id: "pagesvente", label: "Pages de vente", icon: TtpProposition },
       { id: "sourcing", label: "Sourcing", icon: TtpSourcing },
       { id: "base", label: "Base créateurs", icon: TtpSearch },
     ],

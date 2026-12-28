@@ -2486,6 +2486,7 @@ export function ligneEvenement(e) {
     action_equipe: "action dans l'app",
     // Lot 3 (6 déc. 2026, SQL 2026-12-06-alfred-evenements.sql).
     mail_recu: "nouveau mail",
+    page_vente: "page de vente",
     dm_recu: "nouveau DM",
     proposition_ecartee: "proposition écartée",
     texte_modifie: "texte modifié avant validation",
@@ -3093,6 +3094,30 @@ async function main() {
       ...(pret.apercu ? [`Cadrage sur la page, à regarder avec Read : ${relative(here, pret.apercu)}`] : []),
       ...(cible ? [`Pour Annuler : node telegram.mjs photo --remettre "${r.avant ?? ""}" ${retour}`] : []),
     ].join("\n"));
+    return;
+  }
+
+  // Une image ou une vidéo pour une page de vente (28 décembre 2026). Sans ses données cachées (lieu,
+  // appareil) : la page est publique. Rien n'est posé dans une page : modifier_page_vente s'en charge.
+  //   node telegram.mjs media-page <etat/…>
+  if (mode === "media-page") {
+    const src = resolve(here, String(arg ?? ""));
+    if (!src.startsWith(join(here, "etat") + sep) || !existsSync(src)) return console.log("Donne une image ou une vidéo de etat/ (etat/previews/… pour ce que Marc t'a envoyé).");
+    const dossier = join(here, "etat", "previews", "photos");
+    let fichier;
+    try {
+      if (/\.(mp4|mov|m4v)$/i.test(src)) {
+        mkdirSync(dossier, { recursive: true });
+        fichier = join(dossier, `page-${Date.now()}.mp4`);
+        await promisify(execFile)("ffmpeg", ["-v", "error", "-y", "-i", src, "-map_metadata", "-1", "-vf", "scale='min(1080,iw)':-2", "-c:v", "libx264", "-crf", "23", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", fichier], { timeout: 900_000 });
+      } else fichier = preparerPhoto(src, dossier, "capture-1", { nom: "page" }).fichier;
+    } catch (e) {
+      return console.log(`Fichier illisible (${String(e?.message ?? e).split("\n")[0].slice(0, 120)}) : rien n'est envoyé.`);
+    }
+    const r = await pont(env, { action: "media_page", nom: fichier.split(sep).pop(), taille: statSync(fichier).size }, { erreurs: true });
+    if (!r?.envoi) return console.log(`Pas envoyé : ${r?.error ?? "réponse vide"}.`);
+    const mis = await fetch(r.envoi, { method: "PUT", headers: { "content-type": r.type, "cache-control": "max-age=31536000" }, body: readFileSync(fichier), signal: AbortSignal.timeout(300_000) }).then((x) => x.ok, () => false);
+    console.log(mis ? `Prêt : ${r.url}\nÀ poser avec modifier_page_vente (createurs.1.photo, ouverture.image, ouverture.video, idee.temps.2.image…).` : "L'envoi a échoué : réessaie une fois, sinon dis le à Marc.");
     return;
   }
 

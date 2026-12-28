@@ -11,7 +11,7 @@ export const MINUTES: Record<string, number> = {
   creer_brouillon_mail: 8, preparer_devis: 15, preparer_contrat: 30, preparer_facture: 8,
   creer_tache: 2, cocher_tache: 1, modifier_element: 2, creer_element: 2, avancer_collab: 3,
   noter_echange_contact: 2, ajouter_contact: 3, memoire_createur: 2, noter_droits: 3,
-  creer_evenement: 3, prevenir_createur: 4, brouillon_post_instagram: 10, creer_espace_createur: 10, completer_fiche: 5, remplir_mediakit: 20, ouvrir_deal: 20, noter_visio: 10, ranger_ventes: 5, lire_mail: 1, rechercher_mails: 1,
+  creer_evenement: 3, prevenir_createur: 4, brouillon_post_instagram: 10, creer_espace_createur: 10, completer_fiche: 5, remplir_mediakit: 20, ouvrir_deal: 20, noter_visio: 10, ranger_ventes: 5, preparer_page_vente: 20, modifier_page_vente: 5, lire_mail: 1, rechercher_mails: 1,
 };
 
 export type AppelOk = { tool: string; summary?: string | null; at: string };
@@ -47,7 +47,7 @@ const NOMS: Record<string, string> = {
   creer_tache: "tâches créées", cocher_tache: "tâches cochées", modifier_element: "mises à jour dans l'app", creer_element: "fiches créées",
   avancer_collab: "collabs avancées", noter_echange_contact: "échanges notés", ajouter_contact: "contacts ajoutés", memoire_createur: "infos créateurs",
   noter_droits: "droits notés", creer_evenement: "rendez-vous", prevenir_createur: "notifications aux créateurs",
-  brouillon_post_instagram: "posts Instagram préparés", creer_espace_createur: "espaces créateurs", completer_fiche: "fiches complétées", remplir_mediakit: "media kits remplis", ouvrir_deal: "deals ouverts ou avancés", noter_visio: "visios notées", ranger_ventes: "passages sur le pipeline", lire_mail: "mails lus", rechercher_mails: "recherches de mails",
+  brouillon_post_instagram: "posts Instagram préparés", creer_espace_createur: "espaces créateurs", completer_fiche: "fiches complétées", remplir_mediakit: "media kits remplis", ouvrir_deal: "deals ouverts ou avancés", noter_visio: "visios notées", ranger_ventes: "passages sur le pipeline", preparer_page_vente: "pages de vente préparées", modifier_page_vente: "pages de vente modifiées", lire_mail: "mails lus", rechercher_mails: "recherches de mails",
 };
 
 export function texteBilan(b: ReturnType<typeof bilanSemaine>): string {
