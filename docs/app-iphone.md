@@ -74,3 +74,20 @@ connexion des réseaux, notifications à l'équipe…).
 3. Notifications Apple et au moins un widget : Apple refuse souvent un site simplement emballé
    (règle 4.2).
 4. Fiche de confidentialité, et un compte de test `ZZZ-*` pour la vérification d'Apple.
+
+## Animation d'ouverture choisie (Marc, 28 décembre 2026) : à intégrer
+
+Pas encore dans l'app. Elle remplacera l'écran bordeaux et le logo qui s'efface, dans l'app iPhone
+seulement (le site garde son ouverture actuelle, sauf demande de Marc).
+
+- Référence : projet vidéo `ttp-videos`, `video-agent/livrables/Ouverture app TTP (clair).mp4`
+  (3,4 s, 60 images par seconde). Une version « sombre » existe pour l'iPhone en mode sombre.
+- Déroulé : fond clair, un point bordeaux devient un anneau puis l'ovale du logo ; les deux T se
+  forment dedans ; le bordeaux remplit l'écran et le logo passe en blanc ; il se range à gauche et
+  « trust the process » s'écrit.
+- Source : `video-agent/remotion/src/brand/OuvertureApp.tsx`, tout en tracés SVG (ni image, ni
+  police). Le dessin, les durées et les courbes se reprennent tels quels, sans Remotion ni vidéo.
+- L'écran de lancement iOS est fixe : il doit devenir un simple fond uni, le même que la première
+  image (`#F4F5F7` en clair, `#0E0E10` en sombre), pour que l'animation parte sans saut.
+- Prévoir : une seule fois par vrai lancement (pas au retour dans l'app), pas d'attente ajoutée si
+  l'app est lente à charger, version courte si « Réduire les animations » est activé.
