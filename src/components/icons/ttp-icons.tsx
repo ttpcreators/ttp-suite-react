@@ -64,6 +64,7 @@ export const TtpSpider = make("TtpSpider", <><path d="M12 2.5 V8.5" /><path d="M
 export const TtpSourcing = make("TtpSourcing", <><path d="M4 9.5 L10.5 5 L17 9.5 V16 H4 Z" /><path d="M14.5 16 L20.5 21" /><path d="M8 11.5 H13" /></>);
 export const TtpSend = make("TtpSend", <><path d="M3 11 L21 4 L15 20 L11 13 Z" /><path d="M11 13 L21 4" /></>);
 export const TtpPipeline = make("TtpPipeline", <path d="M3 5 H21 L14 13 V20 L10 18 V13 Z" />);
+export const TtpProposition = make("TtpProposition", <><path d="M5 3 H19 V21 H5 Z" /><path d="M5 11 H19" /><path d="M8.5 16 L11 18.5 L16 13.5" /></>);
 export const TtpDm = make("TtpDm", <><path d="M4 4 H20 V16 H11 L7 20 V16 H4 Z" /><path d="M10 8 H14 V12 H10 Z" /></>);
 
 // ── Collaborations ───────────────────────────────────────────────────────────
