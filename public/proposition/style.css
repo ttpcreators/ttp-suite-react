@@ -31,7 +31,7 @@ a{color:inherit}
 .coin img{width:40px;height:51px;object-fit:contain}
 h1{font-size:calc(var(--t,1)*clamp(56px,min(11.6vw,19vh),208px));line-height:.88;letter-spacing:-.055em}
 h1 span,h1 b{display:block}h1 b{letter-spacing:-.05em}
-.bas{display:grid;grid-template-columns:minmax(0,46ch) 1fr auto;gap:24px 40px;align-items:end;margin-top:clamp(22px,2.6vw,40px)}
+.bas{display:grid;grid-template-columns:minmax(0,38ch) max-content minmax(0,1fr);gap:24px 40px;align-items:end;margin-top:clamp(22px,2.6vw,40px)}
 .bas .b{justify-self:start}.bas small{font-size:15px;text-align:right;color:var(--gs)}
 
 .accord{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px 48px;align-items:center;padding:26px var(--pad);border-top:1px solid #2c2c30}
@@ -149,8 +149,10 @@ dialog .g{color:var(--g);font-size:16px;margin:20px 0 22px}
  .apres ol{grid-template-columns:repeat(2,minmax(0,1fr))}
  #opts{grid-template-columns:minmax(0,1fr)}#opts label{min-height:0}#opts i{margin-top:6px}
 }
-@media(max-width:1000px){
+@media(max-width:1150px){
  .bas{grid-template-columns:minmax(0,1fr) auto}.bas small{grid-column:1/-1;text-align:left}
+}
+@media(max-width:1000px){
  .scene{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto auto;padding:28px var(--pad)}
  .ecran{grid-area:auto;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:0;aspect-ratio:auto}
  .scene::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(rgba(11,11,13,.8),transparent 32%,transparent 46%,rgba(11,11,13,.93) 84%)}
