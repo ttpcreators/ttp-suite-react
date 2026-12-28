@@ -5,6 +5,7 @@
  * dans le clic, puis on y charge l'adresse quand elle arrive.
  */
 
+import { origineWeb } from "./appNative";
 import { lienContrat } from "./fichierSur";
 
 /**
@@ -16,7 +17,7 @@ import { lienContrat } from "./fichierSur";
 export function viewableUrl(url: string): string {
   const contrat = lienContrat(url);
   if (!contrat) return url;
-  return `${window.location.origin}/document/#${encodeURIComponent(contrat)}`;
+  return `${origineWeb()}/document/#${encodeURIComponent(contrat)}`;
 }
 
 /** Onglet vide ouvert dans le clic, coupé de l'app : la page qui s'y chargera ne peut pas

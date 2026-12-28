@@ -6,6 +6,7 @@
  * Lecture TOLÉRANTE : tant que la migration SQL (2026-10-13-instagram-api) n'est
  * pas passée, la colonne n'existe pas → on ne montre rien, sans casser la vue.
  */
+import { ouvrirConnexion, pageRetour } from "@/lib/appNative";
 import { EMPTY, fmtAgoSince } from "./dates";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
@@ -174,11 +175,11 @@ export async function igRefresh<T>(scope: "creator" | "collab" | "contact", id: 
 
 /** Lance la connexion Instagram d'une créatrice (redirige vers Instagram). */
 export async function igConnect(creator?: string): Promise<string | null> {
-  const origin = window.location.origin + window.location.pathname;
+  const origin = pageRetour();
   const { data, error } = await supabase.functions.invoke("ig-connect", { body: { action: "start", origin, creator } });
   const url = (data as { url?: string } | null)?.url;
   if (!error && url) {
-    window.location.href = url;
+    await ouvrirConnexion(url);
     return null;
   }
   const why = (data as { error?: string } | null)?.error;

@@ -14,6 +14,7 @@
  *    ajoute automatiquement `Authorization: Bearer <JWT session agence>`.
  */
 
+import { ouvrirConnexion, pageRetour } from "@/lib/appNative";
 import { supabase } from "@/lib/supabase";
 import { creerPlanificateur, type IssueLancement } from "@/lib/synchroPlanifiee";
 import { sessionAgence } from "@/lib/team";
@@ -52,7 +53,7 @@ export function appOrigin(): string {
   // URL de la page courante (origine + chemin), sans query ni hash. Robuste quel
   // que soit le `base` Vite (relatif "./" sur GitHub Pages) — l'ancienne version
   // fabriquait une origine malformée ("…github.io.") rejetée par le serveur.
-  return window.location.origin + window.location.pathname;
+  return pageRetour();
 }
 
 /* ------------------------------------------------------------------ *
@@ -80,7 +81,7 @@ export async function getConnectUrl(): Promise<string> {
 /** Démarre le flux OAuth : redirige le navigateur (ne revient pas en cas de succès). */
 export async function connect(): Promise<void> {
   const url = await getConnectUrl();
-  window.location.assign(url);
+  await ouvrirConnexion(url);
 }
 
 /**

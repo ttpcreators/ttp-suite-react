@@ -1,0 +1,9 @@
+{
+  "appId": "pro.ttpcreators.suite",
+  "appName": "TTP Suite",
+  "webDir": "dist",
+  "backgroundColor": "#49060e",
+  "ios": {
+    "contentInset": "never"
+  }
+}

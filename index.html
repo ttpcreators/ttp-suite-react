@@ -59,7 +59,7 @@
         }
         // Animation d'ouverture (Marc, 22/12/2026) : téléphone, au lancement seulement (pas au rechargement).
         if (matchMedia("(max-width: 767px)").matches && !matchMedia("(prefers-reduced-motion: reduce)").matches &&
-            (h.classList.contains("boot-app") || navigator.standalone || matchMedia("(display-mode: standalone)").matches) &&
+            (h.classList.contains("boot-app") || navigator.standalone || window.Capacitor || matchMedia("(display-mode: standalone)").matches) &&
             !sessionStorage.getItem("ttp:ouverture")) {
           sessionStorage.setItem("ttp:ouverture", "1");
           h.classList.add("ouverture");

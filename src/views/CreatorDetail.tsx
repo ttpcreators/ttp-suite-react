@@ -1,3 +1,4 @@
+import { origineWeb } from "@/lib/appNative";
 import { useStickyState } from "@/lib/useStickyState";
 import { contractEnd as contractEndIso } from "@/lib/anticipation";
 import { lazyImport } from "@/lib/appUpdate";
@@ -1190,7 +1191,7 @@ export function CreatorDetail({
   // le menu de partage ; ordinateur : copiée. Appelé dans le clic (le menu l'exige sur iPhone).
   const shareFiche = () => {
     if (!c?.id) return;
-    void shareLink(absoluteDeepLink(creatorDeepLink(c.id), window.location.origin), `Fiche de ${titleCase(name)}`).then((r) => {
+    void shareLink(absoluteDeepLink(creatorDeepLink(c.id), origineWeb()), `Fiche de ${titleCase(name)}`).then((r) => {
       if (r === "copied") toast("Lien copié");
     });
   };

@@ -10,6 +10,7 @@ import { initAccent } from './lib/accent'
 import { initIosUi } from './lib/iosUi'
 import { installGlobalErrorReporting } from './lib/errorReport'
 import { initDeepLinks } from './lib/deepLink'
+import { initAppNative } from './lib/appNative'
 import { Tooltips } from './components/ui/tooltips'
 
 // Police de secours (Windows, Android) chargée sans bloquer l'affichage : Mac et iPhone ont
@@ -34,6 +35,8 @@ installGlobalErrorReporting()
 // Lien d'ouverture d'une notification (« /?open=mails&thread=… ») : lu une fois, retiré
 // de l'adresse ; ceux qui arrivent app ouverte passent par le service worker.
 initDeepLinks()
+// App iPhone seulement : les liens externes passent par iOS.
+initAppNative()
 
 // Après un déploiement, l'app restée ouverte peut demander un ancien chunk (hash
 // remplacé) → Vite émet `vite:preloadError`. On remet l'app à jour automatiquement ;

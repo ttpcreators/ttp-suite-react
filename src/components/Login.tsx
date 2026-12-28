@@ -1,3 +1,4 @@
+import { origineWeb } from "@/lib/appNative";
 import { useState, type FormEvent } from "react";
 import { Spin } from "@/components/ui/loader";
 import { motion, useReducedMotion } from "motion/react";
@@ -156,7 +157,7 @@ export function Login({ lienPerime = false }: { lienPerime?: boolean } = {}) {
     // Le lien du mail ramène dans l'app, sur l'écran « Choisis ton nouveau mot de passe »
     // (App.tsx). L'adresse doit figurer dans les Redirect URLs de Supabase Auth.
     const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-      redirectTo: adresseRetour(window.location.origin, BASE),
+      redirectTo: adresseRetour(origineWeb(), BASE),
     });
     // over_email_send_rate_limit : Supabase refuse un 2e mail au même compte dans la minute.
     // Même message qu'un envoi réussi, pour que l'écran ne dise pas si le compte existe.

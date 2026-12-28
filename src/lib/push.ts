@@ -1,3 +1,4 @@
+import { estAppNative } from "@/lib/appNative";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { changeText, throttlePush, type ActivityWhat } from "@/lib/activityEvents";
@@ -163,7 +164,8 @@ export function usePush() {
 
   const read = useCallback(async () => {
     if (!pushSupported()) {
-      setState(isIOS() && !isStandalone() ? "needs-install" : "unsupported");
+      // App iPhone : pas encore de notifications ici (elles passeront par Apple), rien à installer.
+      setState(isIOS() && !estAppNative() && !isStandalone() ? "needs-install" : "unsupported");
       return;
     }
     if (isIOS() && !isStandalone()) {
