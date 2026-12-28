@@ -15,6 +15,8 @@
  * et `@page` (l'email a besoin de tableaux et de styles en ligne).
  */
 
+import { estAppNative } from "./appNative";
+
 export function esc(s: unknown): string {
   return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 }
@@ -28,7 +30,8 @@ export function appAssetUrl(path: string): string {
   // Hors navigateur (Alfred fabrique un contrat sur le Mac) : les polices et le logo de l'app en ligne.
   if (typeof window === "undefined") return `${APP_ORIGIN}${base}${path}`;
   try {
-    return new URL(`${base}${path}`, window.location.href).href;
+    // App iPhone : l'adresse en ligne, sinon un document enregistré garderait un logo introuvable ailleurs.
+    return new URL(`${base}${path}`, estAppNative() ? `${APP_ORIGIN}/` : window.location.href).href;
   } catch {
     return `${base}${path}`;
   }

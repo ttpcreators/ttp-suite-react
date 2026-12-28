@@ -9,9 +9,13 @@
     "lint": "oxlint",
     "test": "vitest run",
     "preview": "vite preview",
+    "ios": "tsc -b && vite build && cap sync ios",
     "alfred:contrats": "node scripts/alfred-contrats.mjs"
   },
   "dependencies": {
+    "@capacitor/browser": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
     "@number-flow/react": "^0.6.1",
     "@radix-ui/react-checkbox": "^1.4.5",
     "@radix-ui/react-popover": "^1.4.0",
@@ -33,6 +37,7 @@
     "tailwindcss": "^4.3.2"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.2.3",

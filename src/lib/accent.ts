@@ -1,3 +1,4 @@
+import { barreEtatNative } from "@/lib/appNative";
 import { CLE_LOCALE_FOND, barreGardee } from "./fondVerre";
 
 /**
@@ -116,4 +117,5 @@ export function applyTheme(theme: ResolvedTheme): void {
   // Couleur de la barre d'état (iPhone : appliquée au prochain lancement de l'app installée).
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "verre" ? verreBar() : dark ? "#0e0e10" : "#f4f5f7");
   document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute("content", dark ? "black-translucent" : "default");
+  barreEtatNative(dark);
 }

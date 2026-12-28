@@ -17,6 +17,7 @@
 | [`pages-de-vente.md`](pages-de-vente.md) | Pages de vente privées, une par marque (décembre 2026) : le parcours, les règles, ce qu'Alfred peut faire |
 | [`compta-lots.md`](compta-lots.md) | Compta : les 6 lots, ce qui est fait, ce qui reste, ce que Marc doit régler hors de l'app |
 | [`mobile-lots.md`](mobile-lots.md) | Version téléphone : lots, état et règles à garder. |
+| [`app-iphone.md`](app-iphone.md) | App iPhone (Capacitor) : comment elle marche, la lancer, ce qui manque, design validé des notifications et des widgets, étapes vers TestFlight |
 | [`compta-micro.md`](compta-micro.md) | Règles de la page Compta (micro-entreprise : cotisations, TVA, compte pro) et leurs sources |
 | [`meta-app-review.md`](meta-app-review.md) | Validation Meta (lecture des DM Instagram) |
 | [`ALIAS-GOOGLE.md`](ALIAS-GOOGLE.md) | Créer les alias mail depuis l'app (Alfred, `creer_espace_createur`) : le réglage Google à faire une seule fois, ce qu'il ouvre, comment l'arrêter |

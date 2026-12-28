@@ -210,6 +210,12 @@ function brouillonRepresentation(a, { id, ts, ctName, by = "Claude", externe = f
 		config
 	} };
 }
+// src/lib/appNative.ts
+/** Ouverte depuis l'app iPhone ? (le pont est posé par iOS avant le premier script) */
+function estAppNative() {
+	if (typeof window === "undefined") return false;
+	return window.Capacitor?.isNativePlatform?.() === true;
+}
 // src/lib/pdfDoc.ts
 /**
 * Identité des DOCUMENTS PDF de l'agence : brief, bilan de campagne, facture, contrats.
@@ -243,7 +249,7 @@ function appAssetUrl(path) {
 	const base = import.meta.env?.BASE_URL || "/";
 	if (typeof window === "undefined") return `${APP_ORIGIN}${base}${path}`;
 	try {
-		return new URL(`${base}${path}`, window.location.href).href;
+		return new URL(`${base}${path}`, estAppNative() ? `${APP_ORIGIN}/` : window.location.href).href;
 	} catch {
 		return `${base}${path}`;
 	}
