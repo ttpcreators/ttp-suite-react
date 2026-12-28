@@ -1,9 +1,18 @@
 import UIKit
 import Capacitor
+import UserNotifications
 
-class AppDelegate: NSObject, UIApplicationDelegate {
+class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        // Dès le lancement : une notification touchée app fermée arrive avant que Capacitor soit prêt.
+        // Capacitor prend ensuite la relève et passe par `TTPNatif`.
+        UNUserNotificationCenter.current().delegate = self
         return true
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
+        TTPNatif.recevoir(response)
+        completionHandler()
     }
 
     func application(

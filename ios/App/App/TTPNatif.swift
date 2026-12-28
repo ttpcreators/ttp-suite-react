@@ -167,9 +167,14 @@ extension TTPNatif: NotificationHandlerProtocol {
     }
 
     func didReceive(response: UNNotificationResponse) {
+        TTPNatif.recevoir(response)
+    }
+
+    /// Notification touchée, ou un de ses boutons : gardée si la page n'est pas encore prête.
+    static func recevoir(_ response: UNNotificationResponse) {
         guard response.actionIdentifier != UNNotificationDismissActionIdentifier else { return }
         let url = response.notification.request.content.userInfo["url"] as? String ?? "/"
         let action = response.actionIdentifier == UNNotificationDefaultActionIdentifier ? "" : response.actionIdentifier
-        TTPNatif.ouvrir(["url": url, "action": action])
+        ouvrir(["url": url, "action": action])
     }
 }
