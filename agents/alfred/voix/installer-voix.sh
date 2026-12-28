@@ -11,7 +11,7 @@
 # Licence : le code d'OmniVoice est libre (Apache 2.0), son modèle est réservé à un usage non commercial
 # (CC-BY-NC). Voix gardée pour les audios que Marc écoute, jamais pour un contenu publié ou vendu.
 set -e
-export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$HOME/.local/bin"
+export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$HOME/.local/bin"
 ICI=${0:A:h}
 DEST="${ALFRED_DEST:-$HOME/Code/TTPAlfred}"
 VOIX="${ALFRED_VOIX_DOSSIER:-$HOME/Library/Application Support/Alfred voix}"
