@@ -30,7 +30,7 @@ export function extraAddresses(alias: string | null | undefined, aliases: readon
 
 /** Message affiché quand une boîte commune est choisie (même texte que pour l'alias). */
 export const SHARED_BOX_MESSAGE = "C'est une boîte commune : mets son alias à lui (ex. prenom@ttpcreators.pro)";
-export const INVALID_ADDRESS_MESSAGE = "Adresse invalide : il faut une adresse e-mail complète";
+export const INVALID_ADDRESS_MESSAGE = "Adresse invalide : il faut une adresse mail complète";
 export const DUPLICATE_ADDRESS_MESSAGE = "Cette adresse est déjà dans la liste";
 
 /**

@@ -2,7 +2,8 @@
 // _shared/livraisonsDb.ts : lectures et écritures des contenus attendus.
 // ----------------------------------------------------------------------------
 // Règles : _shared/livraisons.ts. `lireLivraisons` sert aussi à l'outil
-// `messages_createurs_du_jour` (ttp-mcp) : lui seul demande qui n'a pas de notifications.
+// `messages_createurs_du_jour` (ttp-mcp) et au mail du soir (_shared/mailDuSoirDb.ts) : eux seuls
+// demandent qui n'a pas de notifications.
 // `alerterLivraisons` est appelée par daily-digest au passage de 8 h. Ne lève jamais : une
 // lecture ratée arrête tout, sans alerte (jamais de fausse alerte).
 // ============================================================================
@@ -19,9 +20,10 @@ type Res<T> = { data: T[] | null; error: DbError };
 
 const raison = (quoi: string, e: DbError) => ({ arret: `${quoi} illisibles (${e?.message ?? "?"})` });
 
-/** Contenus encore à rendre par les créateurs actifs, toutes échéances, et tous leurs briefs lus. */
-export async function lireLivraisons(sb: Sb, aujourdhui: string, now = Date.now()): Promise<{ attendus: Livraison[]; briefIds: string[] } | { arret: string }> {
-  const fiches = (await sb.from("creators").select("name,status").limit(2000)) as Res<{ name: string; status: string | null }>;
+/** Contenus encore à rendre par les créateurs actifs (ou `parmi` ceux-là), toutes échéances, et tous leurs briefs lus. */
+export async function lireLivraisons(sb: Sb, aujourdhui: string, now = Date.now(), parmi?: string[]): Promise<{ attendus: Livraison[]; briefIds: string[] } | { arret: string }> {
+  const lecture = sb.from("creators").select("name,status").limit(2000);
+  const fiches = (await (parmi ? lecture.in("name", parmi) : lecture)) as Res<{ name: string; status: string | null }>;
   if (fiches.error) return raison("fiches", fiches.error);
   const noms = (fiches.data ?? []).filter((f) => f.name && String(f.status ?? "actif").toLowerCase() !== "inactif").map((f) => f.name);
   if (!noms.length) return { attendus: [], briefIds: [] };

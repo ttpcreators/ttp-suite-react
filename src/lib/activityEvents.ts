@@ -124,7 +124,7 @@ const CHAMP_FR: Record<string, string> = {
   ville: "ville",
   siren: "SIREN",
   email: "email",
-  email_pro: "email pro",
+  email_pro: "mail pro",
   phone: "téléphone",
   birth: "date de naissance",
   instagram: "Instagram",

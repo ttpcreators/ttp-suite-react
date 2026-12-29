@@ -31,6 +31,8 @@ import {
   reportMailList, reportAgencyActivity, markThreadSeen, useUnseenMail,
   type Decision, type FeedItem, type MailChoice, type MailNote, type MailStatus, type MailStatusEvent, type MailThread,
   type MailThreadLite, type MailSettings, prospectStats, replyToBrand } from "@/lib/creatorMail";
+import { useSuiteBoite } from "@/lib/useSuiteBoite";
+import { reunir } from "@/lib/creatorMailPages";
 import { scheduleSend } from "@/lib/mailSend";
 import { Initial, MailItem, fmtWhen } from "@/components/mail-reader";
 import { RailButton, SearchField, ToolButton, UnreadToggle, mailCardBtnCls, mailCardCls, mailCardListCls, pillCls } from "@/components/mail-shell";
@@ -498,7 +500,16 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
   useEffect(() => {
     onThreadOpen?.(!!openId);
   }, [openId, onThreadOpen]);
-  const [query, setQuery] = useState(""); // recherche dans la liste (marque, objet, extrait)
+  const [query, setQuery] = useState(""); // recherche : ce qui est affiché, puis toute la boîte
+  const q = query.trim().toLowerCase();
+  // La première page est dans `threads` ; la suite et les résultats de la recherche sont ici.
+  const boite = useSuiteBoite(threads, forCreator, q);
+  const { base, trouves, premierePageLue, changer: changerSuite, vider: viderSuite } = boite;
+  /** Un statut ou une remarque a changé : partout où l'échange est affiché. */
+  const changerListes = useCallback((f: (l: MailThreadLite[]) => MailThreadLite[]) => {
+    setThreads((l) => (l ? f(l) : l));
+    changerSuite(f);
+  }, [changerSuite]);
   // « Non lus » (créateur) : échanges pas encore vus, plus ceux qui l'étaient à l'activation.
   const [unreadOnly, setUnreadOnly] = useState<Set<string> | null>(null);
   // Aide « comment ça marche » : côté agence, affichée tant qu'elle n'a pas été fermée sur
@@ -557,18 +568,21 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
       setPartial(!!r.partial);
       if (typeof r.alias === "string") setListAlias(r.alias);
       if (Array.isArray(r.aliases)) setListAliases(r.aliases.filter((a): a is string => typeof a === "string"));
-      for (const t of r.threads) if (isAuto(t.status)) autoOf.current.set(t.id, t.status);
+      premierePageLue(r, threadsRef.current, !!opts.fresh);
       setThreads(r.threads);
       if (mode === "creator") reportMailList(creator, r.threads, !!r.partial);
       firstLoad.current = false;
       // Échange demandé par un lien (une seule fois) ; sinon rien d'ouvert d'office, comme la page Mails.
-      const wanted = initialRef.current && r.threads.some((t) => t.id === initialRef.current) ? initialRef.current : null;
+      // Plus ancien que la première page : il s'ouvre aussi (le serveur vérifie qu'il est à lui).
+      const suite = !!r.nextPageTokens;
+      const wanted = initialRef.current && (suite || r.threads.some((t) => t.id === initialRef.current)) ? initialRef.current : null;
       initialRef.current = null;
       setOpenId((cur) => {
         if (wanted) return wanted;
         // Échange ouvert absent d'une liste COMPLÈTE (supprimé dans Gmail…) : on le ferme.
-        // Liste incomplète : il a peut-être seulement échoué à se charger, on le garde.
-        if (cur && (r.partial || r.threads.some((t) => t.id === cur))) return cur;
+        // Liste incomplète : il a peut-être seulement échoué à se charger, ou il est plus loin
+        // dans la boîte, on le garde.
+        if (cur && (r.partial || suite || r.threads.some((t) => t.id === cur))) return cur;
         return null;
       });
       // Échange ouvert : relu dans Gmail s'il a un nouveau message (ou sur « Actualiser »),
@@ -589,25 +603,30 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         setLoading(false);
       }
     }
-  }, [forCreator, mode, creator, errText]);
+  }, [forCreator, mode, creator, errText, premierePageLue]);
+
+  // Statut calculé de chaque échange connu : rendu quand un statut choisi à la main est retiré.
+  useEffect(() => {
+    for (const l of [base, trouves]) for (const t of l) if (isAuto(t.status)) autoOf.current.set(t.id, t.status);
+  }, [base, trouves]);
 
   useEffect(() => {
     setThreads(null);
+    viderSuite();
     setOpenId(null);
     setErr(null);
     setOff(false);
     firstLoad.current = true;
     listedAt.current = 0;
     void load();
-  }, [load]);
+  }, [load, viderSuite]);
 
   /** Relit en base (sans Gmail) les statuts, les remarques et l'activité de l'agence. */
   const refreshDb = useCallback(async () => {
     const db = await getMailDb(creator, mode === "creator");
     if (!db) return;
     if (mode === "creator") reportAgencyActivity(creator, db.agency);
-    setThreads((list) => {
-      if (!list) return list;
+    changerListes((list) => {
       let changed = false;
       const next = list.map((t) => {
         const d = dbStatus(db.rows.get(t.id), isAuto(t.status) ? t.status : autoOf.current.get(t.id) ?? "nouvelle");
@@ -624,7 +643,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
       return d.status === t.status && d.decidedBy === t.decidedBy && d.decidedAt === t.decidedAt ? t : { ...t, ...d };
     });
     setDbKey((n) => n + 1);
-  }, [creator, mode]);
+  }, [creator, mode, changerListes]);
 
   // Rafraîchissement de l'app (toutes les 20 s, retour sur l'onglet…) : base à chaque
   // fois, liste Gmail au plus toutes les 3 min. Rien si l'écran n'est pas affiché.
@@ -639,8 +658,8 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
 
   // Agence : la pastille du créateur (page Mails) suit cette liste (statuts compris).
   useEffect(() => {
-    if (asAgency && threads) reportCreatorThreads(creator, threads, partial);
-  }, [asAgency, creator, threads, partial]);
+    if (asAgency && threads) reportCreatorThreads(creator, base, partial);
+  }, [asAgency, creator, threads, base, partial]);
 
   // Contenu de l'échange ouvert (Gmail).
   useEffect(() => {
@@ -761,8 +780,9 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
     };
   }, []);
 
+  const enListe = (id: string) => base.find((x) => x.id === id) ?? trouves.find((x) => x.id === id);
   const applyDecision = (threadId: string, d: Decision & { status: MailStatus }) => {
-    setThreads((l) => l?.map((t) => (t.id === threadId ? { ...t, ...d } : t)) ?? l);
+    changerListes((l) => l.map((t) => (t.id === threadId ? { ...t, ...d } : t)));
     setThread((t) => (t && t.id === threadId ? { ...t, ...d } : t));
   };
 
@@ -776,7 +796,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
     setDeciding(true);
     const word = couper(comment.trim(), 1000); // sans casser d'emoji (_shared/texteSur.ts)
     const open = thread && thread.id === threadId ? thread : null;
-    const lite = threads?.find((x) => x.id === threadId);
+    const lite = enListe(threadId);
     const what = prettyName(lite?.brand || open?.brand || "") || lite?.subject || open?.subject || "un échange";
     const label = choiceMeta(choice).label; // notifications à l'agence : en français
     const shownLabel = t(label);
@@ -839,7 +859,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
   const addNote = (threadId: string, n: MailNote) => {
     setThread((t) => (t && t.id === threadId ? { ...t, notes: [...t.notes, n] } : t));
     setThreadNotes((cur) => (cur && cur.id === threadId ? { id: threadId, list: [...cur.list, n] } : cur));
-    setThreads((l) => l?.map((t) => (t.id === threadId ? { ...t, notes: t.notes + 1 } : t)) ?? l);
+    changerListes((l) => l.map((t) => (t.id === threadId ? { ...t, notes: t.notes + 1 } : t)));
   };
 
   // Réponse du créateur à la marque (agence pas dispo) : annulable quelques secondes,
@@ -917,16 +937,28 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
   );
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
-    for (const f of FILTERS) c[f.key] = (threads ?? []).filter(matchOf(f)).length;
+    for (const f of FILTERS) c[f.key] = base.filter(matchOf(f)).length;
     return c;
-  }, [threads, matchOf]);
+  }, [base, matchOf]);
+  /** Nombre affiché : « 12+ » tant que toute la boîte n'est pas chargée. */
+  const nb = (n: number, encore: boolean) => (n && encore ? `${n}+` : `${n}`);
   // Pastille « Reçus » (créateur) : échanges reçus pas encore vus, sans les démarchages envoyés.
-  const unseenReceived = useMemo(() => (threads ?? []).filter((t) => unseen.has(t.id) && !sentOnly(t)).length, [threads, unseen]);
+  const unseenReceived = useMemo(() => base.filter((t) => unseen.has(t.id) && !sentOnly(t)).length, [base, unseen]);
   const cur = FILTERS.find((f) => f.key === filter) ?? FILTERS[0];
-  const q = query.trim().toLowerCase();
-  const pitch = useMemo(() => prospectStats(threads ?? []), [threads]);
+  const pitch = useMemo(() => prospectStats(base), [base]);
   const curMatch = matchOf(cur);
-  const shown = (threads ?? []).filter((t) => curMatch(t) && (!unreadOnly || unseen.has(t.id) || unreadOnly.has(t.id)) && (!q || `${t.brand} ${t.subject} ${t.excerpt}`.toLowerCase().includes(q)));
+  const inView = (t: MailThreadLite) => curMatch(t) && (!unreadOnly || unseen.has(t.id) || unreadOnly.has(t.id));
+  // Recherche : ce qui est affiché répond tout de suite, le reste de la boîte s'ajoute (le serveur
+  // cherche aussi dans le texte des mails : ses résultats ne sont pas refiltrés ici).
+  const shown = q
+    ? reunir(base.filter((t) => `${t.brand} ${t.subject} ${t.excerpt}`.toLowerCase().includes(q)), trouves).filter(inView)
+    : base.filter(inView);
+  // « Non lus » : toujours dans la première page, rien de plus à charger.
+  const more = boite.encore && !unreadOnly;
+  const loadMore = async () => {
+    const e = await boite.voirPlus(inView);
+    if (e && !handleGone(e)) toast(t("Impossible de charger la suite, réessaie"));
+  };
 
   // Suivi de l'échange ouvert. Une ancienne décision (avant l'historique) n'est ajoutée
   // qu'une fois l'historique chargé, pour éviter un clignotement. Repli : les remarques
@@ -1136,7 +1168,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
             className={cn(pillCls, on ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-rowhover hover:text-foreground")}>
             <f.icon className="h-3.5 w-3.5" />
             {t(f.short)}
-            <span className={cn("tabular-nums", on ? "opacity-70" : "text-faint")}>{counts[f.key]}</span>
+            <span className={cn("tabular-nums", on ? "opacity-70" : "text-faint")}>{nb(counts[f.key], boite.incomplete)}</span>
           </button>
         );
       })}
@@ -1149,6 +1181,10 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
 
   // ── Liste ────────────────────────────────────────────────────────────────
   const listBroken = !!err && threads.length === 0; // rien à montrer : l'erreur prend la place
+  // Nombre de résultats : sur toute la boîte, ou sur la liste affichée (ancienne version du serveur).
+  const found = boite.sait
+    ? `${nb(shown.length, boite.encore)} ${shown.length > 1 ? t("échanges") : t("échange")}`
+    : `${t("{a} sur {b}", { a: shown.length, b: counts[cur.key] })} ${counts[cur.key] > 1 ? t("échanges") : t("échange")}`;
   // Espace créateur : même en-tête que la page Mails de l'agence (titre, recherche, « À traiter /
   // Non lus / Tout »). Les statuts (En cours, Validés, Refusés, Démarchage) passent dans un menu
   // discret à côté du titre, comme le choix de la boîte côté agence.
@@ -1169,7 +1205,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
       >
         {STATUS_KEYS.filter((k) => k !== "demarchage" || counts.demarchage > 0).map((k) => (
           <option key={k} value={k}>
-            {k === "tous" ? (phone ? t("Statut") : t("Tous les statuts")) : `${t(FILTERS.find((x) => x.key === k)!.short)} · ${counts[k]}`}
+            {k === "tous" ? (phone ? t("Statut") : t("Tous les statuts")) : `${t(FILTERS.find((x) => x.key === k)!.short)} · ${nb(counts[k], boite.incomplete)}`}
           </option>
         ))}
       </select>
@@ -1243,7 +1279,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
           <span className="shrink-0 font-semibold">{filter === "demarchage" ? t("Tout voir") : t("Voir")}</span>
         </button>
       )}
-      {q && <p className="mt-1.5 truncate pl-1 text-[12px] text-muted-foreground" aria-live="polite">{t("{a} sur {b}", { a: shown.length, b: counts[cur.key] })} {counts[cur.key] > 1 ? t("échanges") : t("échange")}</p>}
+      {q && shown.length > 0 && <p className="mt-1.5 truncate pl-1 text-[12px] text-muted-foreground" aria-live="polite">{found}</p>}
     </div>
   );
   const list = (
@@ -1327,7 +1363,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         </div>
         <p className="mt-1.5 flex min-w-0 items-center gap-1.5 truncate pl-1 text-[12px] text-muted-foreground" aria-live="polite">
           {cur.dot && <span aria-hidden className={cn("size-2 shrink-0 rounded-[3px]", cur.dot)} />}
-          {q ? t("{a} sur {b}", { a: shown.length, b: counts[cur.key] }) : counts[cur.key]} {(q ? counts[cur.key] : shown.length) > 1 ? t("échanges") : t("échange")}
+          {q ? found : <>{nb(counts[cur.key], boite.incomplete)} {shown.length > 1 ? t("échanges") : t("échange")}</>}
           {mode === "creator" && unseen.size > 0 && <span className="font-medium text-foreground">{t("· {n} à voir", { n: unseen.size })}</span>}
         </p>
       </div>
@@ -1351,7 +1387,8 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         {listBroken ? (
           <StatePanel icon={CircleAlert} text={unavailable} action={{ label: t("Réessayer"), busy: loading, onClick: retry }} />
         ) : shown.length === 0 ? (
-          <StatePanel icon={Mail} text={emptyText} />
+          // Rien dans ce qui est affiché, mais la recherche continue dans le reste de la boîte.
+          boite.recherche === "cherche" || boite.recherche === "rate" ? null : <StatePanel icon={Mail} text={emptyText} />
         ) : (
           // Lignes simples, comme la page Mails de l'agence : qui et quand, l'objet, l'extrait,
           // puis où en est l'échange. Groupées par jour (sauf pendant une recherche).
@@ -1396,6 +1433,23 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
             })}
           </ul>
         )}
+        {boite.recherche === "cherche" ? (
+          <p role="status" className="flex items-center justify-center gap-2 px-4 py-5 text-[13px] text-muted-foreground"><Spin size={14} /> {t("Recherche dans tous les mails…")}</p>
+        ) : boite.recherche === "rate" || boite.recherche === "incomplet" ? (
+          <div className="flex items-center gap-2 px-4 py-4 text-[13px] text-muted-foreground sm:px-5">
+            <CircleAlert className="h-4 w-4 shrink-0" />
+            <span className="min-w-0 flex-1">{boite.recherche === "rate" ? t("La recherche n'a pas abouti.") : t("Certains échanges n'ont pas pu être chargés.")}</span>
+            <button type="button" onClick={boite.rechercher} className="shrink-0 font-semibold text-foreground underline-offset-2 hover:underline">{t("Réessayer")}</button>
+          </div>
+        ) : null}
+        {more && !listBroken && (
+          <div className="flex justify-center px-4 py-3">
+            <button type="button" onClick={() => void loadMore()} disabled={boite.occupe}
+              className="flex h-9 items-center gap-1.5 rounded-[14px] border border-input bg-surface px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-60 max-md:h-11">
+              {boite.occupe && <Spin size={14} />} {t("Voir plus")}
+            </button>
+          </div>
+        )}
       </div>
     </section>
   );
@@ -1403,7 +1457,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
   // ── Lecture d'un échange ─────────────────────────────────────────────────
   const split = thread ? splitThreadReactions(thread.messages) : null;
   const realCount = split ? split.shown.length : 0;
-  const threadLite = thread ? threads?.find((x) => x.id === thread.id) : undefined;
+  const threadLite = thread ? enListe(thread.id) : undefined;
   // Champ « Écris à ton agence » FIXÉ en bas au téléphone, au-dessus de la barre d'onglets ;
   // en bas du panneau sur ordinateur. Le bloc va jusqu'en bas de l'écran (fond plein derrière
   // la barre d'onglets). Avant : collant (sticky) dans la page, il remontait en fin de défilement
@@ -1747,7 +1801,7 @@ export function CreatorMailsAgency({ creator, suggestedAlias, initialThreadId, i
   const submit = async () => {
     const a = alias.trim().toLowerCase();
     if (a && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a)) {
-      toast("Alias invalide : il faut une adresse e-mail complète");
+      toast("Alias invalide : il faut une adresse mail complète");
       return;
     }
     // Sinon elle verrait TOUS les mails de cette boîte, pas seulement les siens.

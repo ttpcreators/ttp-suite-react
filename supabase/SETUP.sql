@@ -2491,6 +2491,18 @@ create policy briefs_creator_update on public.briefs for update to authenticated
 -- bas, dans la section « Espace créateur : brief lu, concept… »
 -- (sql/2026-11-23-espace-createur-collab.sql), après les colonnes qu'elle lit.
 
+-- Réglage des mails par créateur (alias, libellé facultatif, activation) : la vue juste après lit l'alias.
+-- Ses règles d'accès sont plus bas, section « Mails » de l'Espace Créateur.
+create table if not exists public.creator_mail_settings (
+  creator     text primary key,                 -- = creators.name (même clé que my_creator())
+  alias       text,                             -- ex. lea@ttpcreators.pro
+  label_id    text,                             -- id du libellé Gmail du créateur (facultatif)
+  label_name  text,
+  enabled     boolean not null default false,   -- le créateur voit l'onglet « Mails »
+  updated_at  timestamptz not null default now()
+);
+alter table public.creator_mail_settings enable row level security;
+
 -- 6) MEDIA KIT PUBLIC : les tarifs ne sont JAMAIS lisibles par l'API publique, case
 --    « Prix masqués » cochée ou non (décision de Marc, sql/2026-12-05-mediakit-sans-tarifs).
 --    `aliasMail` = l'alias principal du créateur, seulement en @ttpcreators.pro, écrit en
@@ -2590,15 +2602,7 @@ alter function public.creator_roadmap_guard() set search_path = public;
 -- « Écrire à mon manager ». Aucun contenu de mail n'est stocké.
 -- ════════════════════════════════════════════════════════════════════════════
 
--- 1) Réglage par créatrice : alias Gmail + libellé manuel facultatif + activation.
-create table if not exists public.creator_mail_settings (
-  creator     text primary key,                 -- = creators.name (même clé que my_creator())
-  alias       text,                             -- ex. lea@ttpcreators.pro
-  label_id    text,                             -- id du libellé Gmail « Créatrices/Léa » (facultatif)
-  label_name  text,
-  enabled     boolean not null default false,   -- la créatrice voit l'onglet « Mails »
-  updated_at  timestamptz not null default now()
-);
+-- 1) Réglage par créateur : table créée plus haut, avant la vue public_mediakit qui la lit.
 alter table public.creator_mail_settings enable row level security;
 -- Un alias = un seul créateur, jamais une boîte partagée (sql/2026-10-14-mails-fiabilite).
 create unique index if not exists creator_mail_settings_alias_uidx
@@ -5176,6 +5180,7 @@ begin
 exception when others then
   return new;
 end $$;
+revoke execute on function public.envoi_file_fiches_contactees() from public, anon, authenticated;
 drop trigger if exists envoi_file_fiches_contactees on public.envoi_file;
 create trigger envoi_file_fiches_contactees after update of statut on public.envoi_file
   for each row execute function public.envoi_file_fiches_contactees();
@@ -5238,6 +5243,7 @@ begin
   end if;
   return new;
 end $$;
+revoke execute on function public.idea_link_guard() from public, anon, authenticated;
 drop trigger if exists events_idea_link_guard on public.events;
 create trigger events_idea_link_guard before insert or update of idea_id on public.events
   for each row execute function public.idea_link_guard();
@@ -5468,6 +5474,8 @@ returns table (id uuid, text text, creator text, status text, echeance text, cre
    limit 500;
 $$;
 
+-- Relancer ce fichier : la version finale (plus bas) rend une colonne de plus, elle s'enlève d'abord.
+drop function if exists public.fl_taches(text);
 create or replace function public.fl_taches(p_creator text default null)
 returns table (id uuid, text text, descr text, due text, creator text, priority text,
                done boolean, created_at timestamptz)
@@ -6238,3 +6246,97 @@ create policy liens_courts_lire on public.liens_courts for select to authenticat
 drop policy if exists liens_courts_creer on public.liens_courts;
 create policy liens_courts_creer on public.liens_courts for insert to authenticated
   with check (type = 'fichier' and bucket = 'documents' and (select public.is_agency()) and not (select public.is_freelance()));
+-- Règle de toute nouvelle table : jamais pour un freelance (le bloc général est passé avant cette table).
+drop policy if exists sans_freelance on public.liens_courts;
+create policy sans_freelance on public.liens_courts as restrictive for all to authenticated
+  using (not (select public.is_freelance())) with check (not (select public.is_freelance()));
+
+-- Copie des fichiers dans Google Drive (sql/2026-12-29-copie-fichiers.sql, fonction copie-fichiers) :
+-- le registre, les fichiers qui restent à copier et les totaux de Paramètres. Serveur seulement.
+-- La tâche de nuit est dans le fichier daté (elle reprend le secret des crons).
+create table if not exists public.fichiers_copies (
+  id         uuid primary key default gen_random_uuid(),
+  cle        text not null unique check (length(cle) between 5 and 1500),
+  source     text not null check (source in ('app', 'mail')),
+  sens       text not null default 'depose' check (sens in ('depose', 'recu', 'envoye')),
+  createur   text,
+  marque     text,
+  genre      text not null default 'autre',
+  nom        text not null default '',
+  objet      text,
+  dossier    text,
+  jour       date,
+  mime       text,
+  octets     bigint,
+  empreinte  text,
+  boite      text,
+  message    text,
+  fil        text,
+  drive_id   text,
+  etat       text not null check (etat in ('copie', 'doublon', 'video', 'trop_lourd', 'vide', 'echec')),
+  essais     integer not null default 0,
+  erreur     text,
+  recherche  text not null default '',
+  cree_le    timestamptz not null default now(),
+  maj_le     timestamptz not null default now()
+);
+create index if not exists fichiers_copies_empreinte_idx on public.fichiers_copies (empreinte) where etat = 'copie';
+create index if not exists fichiers_copies_dossier_idx on public.fichiers_copies (dossier) where etat = 'copie';
+create index if not exists fichiers_copies_message_idx on public.fichiers_copies (message) where message is not null;
+create index if not exists fichiers_copies_jour_idx on public.fichiers_copies (jour desc) where etat = 'copie';
+create index if not exists documents_path_idx on public.documents (path);
+
+alter table public.fichiers_copies enable row level security;
+revoke all on public.fichiers_copies from anon, authenticated;
+grant all on public.fichiers_copies to service_role;
+-- Règle de toute nouvelle table (sql/2026-12-20-acces-freelance.sql) : jamais pour un freelance.
+drop policy if exists sans_freelance on public.fichiers_copies;
+create policy sans_freelance on public.fichiers_copies as restrictive for all to authenticated
+  using (not (select public.is_freelance())) with check (not (select public.is_freelance()));
+
+create or replace function public.fichiers_a_copier(p_max integer default 40)
+returns table (chemin text, octets bigint, mime text, depose_le timestamptz, createur text, type text, nom text, marque text, essais integer)
+language sql stable security definer set search_path = public, pg_temp as $$
+  select o.name, nullif(o.metadata->>'size', '')::bigint, o.metadata->>'mimetype', o.created_at,
+         coalesce(nullif(d.creator, ''), nullif(p.creator_name, ''), t.createur),
+         d.type, coalesce(d.name, t.nom), c.brand, coalesce(f.essais, 0)
+    from storage.objects o
+    left join public.fichiers_copies f on f.cle = 'app:' || o.name
+    -- to_jsonb : la colonne collab_id a été ajoutée après coup (2026-11-27).
+    left join lateral (
+      select x.creator, x.type, x.name, to_jsonb(x)->>'collab_id' as collab_id
+        from public.documents x where x.path = o.name order by x.created_at limit 1
+    ) d on true
+    left join public.profiles p on o.name like 'creator-uploads/%' and p.user_id::text = split_part(o.name, '/', 2)
+    left join lateral (
+      select coalesce(nullif(x.creator, ''), case when cardinality(x.creators) = 1 then x.creators[1] end) as createur,
+             (select a->>'name' from jsonb_array_elements(case when jsonb_typeof(x.attachments) = 'array' then x.attachments else '[]'::jsonb end) a
+               where a->>'path' = o.name limit 1) as nom
+        from public.todos x where x.id::text = substring(o.name from 'todo-attachments/([0-9a-f-]{36})/')
+    ) t on true
+    left join public.collabs c on c.id::text = d.collab_id
+   where o.bucket_id = 'documents'
+     -- Ni les logos des signatures de mails, ni la mémoire d'Alfred, ni les dossiers vides.
+     and o.name !~ '^(signatures|alfred/(historique|dernier))/'
+     and o.name !~ '(^|/)\.[^/]*$'
+     and (f.cle is null or (f.etat = 'echec' and f.essais < 5 and f.maj_le < now() - interval '20 hours'))
+   order by coalesce(f.essais, 0), o.created_at, o.name
+   limit greatest(1, least(coalesce(p_max, 40), 500));
+$$;
+revoke all on function public.fichiers_a_copier(integer) from public, anon, authenticated;
+grant execute on function public.fichiers_a_copier(integer) to service_role;
+
+create or replace function public.copie_fichiers_bilan() returns jsonb
+  language sql stable security definer set search_path = public, pg_temp as $$
+  select jsonb_build_object(
+    'fichiers', count(*) filter (where etat = 'copie'),
+    'videos', count(*) filter (where etat = 'video'),
+    'videosOctets', coalesce(sum(octets) filter (where etat = 'video'), 0),
+    'echecs', count(*) filter (where etat in ('echec', 'trop_lourd')),
+    'restants', (select count(*) from public.fichiers_a_copier(500)),
+    'etat', (select (m.a::jsonb)->'copieFichiers' from public.module_rows m
+              where m.module = '__app_state__' and coalesce(m.a, '') <> '' order by m.created_at desc limit 1))
+  from public.fichiers_copies;
+$$;
+revoke all on function public.copie_fichiers_bilan() from public, anon, authenticated;
+grant execute on function public.copie_fichiers_bilan() to service_role;

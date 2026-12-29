@@ -42,7 +42,7 @@ export function OutreachComposer({ title, to: toInit, subject: subjectInit, body
 
   const send = async () => {
     const { ok, bad } = parseEmails(to);
-    if (ok.length !== 1 || bad.length) return toast("Une seule adresse email valide");
+    if (ok.length !== 1 || bad.length) return toast("Une seule adresse mail valide");
     if (!subject.trim() || !body.trim()) return toast("Renseigne l'objet et le message");
     setSending(true);
     const r = await sendGmail({ to: ok[0], subject: subject.trim(), html: buildHtml(body, { signature: signature || undefined }), box, source: "sourcing", contactName });
@@ -100,7 +100,7 @@ export function OutreachComposer({ title, to: toInit, subject: subjectInit, body
                 </button>
               ))}
             </div>
-            <input aria-label="Destinataire" value={to} onChange={(e) => setTo(e.target.value)} placeholder="Email (absent de sa bio et de son lien : à trouver)" className={IN} />
+            <input aria-label="Destinataire" value={to} onChange={(e) => setTo(e.target.value)} placeholder="Mail (absent de sa bio et de son lien : à trouver)" className={IN} />
             <input aria-label="Objet" value={subject} onChange={(e) => setSubject(e.target.value)} className={IN} />
             <textarea aria-label="Message" value={body} onChange={(e) => setBody(e.target.value)} rows={10} className={cn(IN, "resize-y text-[13px] leading-relaxed")} />
             <ApercuSignature html={signature} />

@@ -46,11 +46,11 @@ Deno.serve(async (req: Request) => {
   const sb = getServiceClient();
   const t = await retrouverCreatrices(sb, lu.userId);
   if (t.erreur) console.error("ig-deauth recherche", t.erreur);
-  const base = `Accès retiré par la créatrice depuis Meta (user_id ${lu.userId})`;
+  const base = `Accès retiré par le créateur depuis Meta (user_id ${lu.userId})`;
 
   const lignes: { creator_id: string | null; ok: boolean; message: string; ig_username: string | null }[] = [];
   for (const creatorId of t.ids) {
-    let message = `${base}, retrouvée par ${t.par}`;
+    let message = `${base}, retrouvé par ${t.par}`;
     const { data: acc } = await sb.from("ig_accounts").select("username").eq("creator_id", creatorId).maybeSingle<{ username: string | null }>();
     const { error: delErr } = await sb.from("ig_accounts").delete().eq("creator_id", creatorId);
     if (delErr) message += ` ; jeton NON supprimé : ${delErr.message}`;

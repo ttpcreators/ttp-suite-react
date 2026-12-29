@@ -24,6 +24,7 @@ import { NOTIF_TEXTS_CREATOR, NOTIF_TEXTS_AGENCY, type NotifTextField } from "@/
 import { useAppState, saveAppStateKeyIf, updateAppStateKey, mergeAppStateKey, cachedAppStateValue, refreshAppState, type AppState } from "@/lib/appState";
 import { BACKUP_STATUS_KEY, backupStatusLine, latestStatus } from "../../supabase/functions/_shared/backupStatus.ts";
 import { SAUVEGARDE_SEMAINE_KEY, ligneEtatSemaine, nomFichierSemaine } from "../../supabase/functions/_shared/sauvegardeLisible.ts";
+import { COPIE_FICHIERS_KEY, etatRecent, ligneEtatCopie } from "../../supabase/functions/_shared/copieFichiers.ts";
 import { WIDGET_KEY, sha256Hex, widgetKeyOf } from "../../supabase/functions/_shared/widget.ts";
 import { SCRIPTABLE_APP_STORE, nouvelleCle, widgetScript } from "@/lib/widgetScript";
 import { haptic, hapticsEnabled, setHapticsEnabled } from "@/lib/haptics";
@@ -147,10 +148,11 @@ const ENTRIES: Entry[] = [
       { title: "Point de mi-journée", keywords: ["14h", "après-midi", "rappel"] },
       { title: "Résumé de la semaine", keywords: ["lundi", "semaine"] },
       { title: "Rappels du matin aux créateurs", keywords: ["rappel", "créateurs", "rendu", "brief", "stats", "notification"] },
-      { title: "Mail du soir aux créateurs", keywords: ["mail", "18h", "créateurs", "sans notification", "nouveautés"] },
+      { title: "Mail du soir aux créateurs", keywords: ["mail", "18h", "créateurs", "sans notification", "nouveautés", "à rendre demain", "échéance"] },
       { title: "Données créateurs à jour", keywords: ["stats", "roster", "mensuel", "abonnés"] },
       { title: "Sauvegarde mensuelle", keywords: ["sauvegarde", "backup", "csv", "export", "media kit", "crash"] },
       { title: "Sauvegarde de la semaine", keywords: ["sauvegarde", "excel", "xlsx", "lundi", "drive", "créateurs", "collabs", "factures", "export"] },
+      { title: "Copie des fichiers", keywords: ["sauvegarde", "copie", "drive", "google", "pdf", "contrats", "factures", "devis", "captures", "fichiers", "documents"] },
       { title: "Rendez-vous (page publique)", keywords: ["rendez-vous", "rdv", "visio", "calendly", "réserver", "demi-journée", "agenda"] },
       // L'app iPhone a ses propres widgets : la carte Scriptable ne sert qu'au site.
       ...(estAppNative() ? [] : [{ title: "Widget iPhone", keywords: ["widget", "iphone", "écran d'accueil", "scriptable", "écran verrouillé", "mails"] }]),
@@ -158,12 +160,12 @@ const ENTRIES: Entry[] = [
   },
   {
     id: "activite", label: "Activité et alertes", group: "Notifications", icon: History, tile: TONE_SOLID.ok,
-    hint: "Ce que font l'équipe et les créateurs, les emails reçus et les bugs.",
+    hint: "Ce que font l'équipe et les créateurs, les mails reçus et les bugs.",
     sections: [
       { title: "Équipe agence", keywords: ["prénom", "collègue", "équipe", "cloche"] },
       { title: "Activité des créateurs", keywords: ["créateur", "cloche"] },
       { title: "Créateurs prévenus", keywords: ["créateur", "notification", "téléphone", "activées"] },
-      { title: "Emails", keywords: ["mail", "gmail", "boîte"] },
+      { title: "Mails", keywords: ["mail", "gmail", "boîte"] },
       { title: "Alertes techniques", keywords: ["bug", "erreur", "diagnostic"] },
     ],
   },
@@ -430,6 +432,64 @@ function SauvegardeSemaineCard() {
       }
     >
       <p className={cn("text-[12px] leading-snug", ligne.echec ? "text-danger" : "text-muted-foreground")}>{ligne.texte}</p>
+    </Card>
+  );
+}
+
+/**
+ * Copie des fichiers dans Google Drive (fonction copie-fichiers, chaque nuit) : contrats, factures,
+ * captures et PDF des mails, rangés par créateur. Sous le titre : l'état du dernier passage (clé
+ * `copieFichiers` du blob). « Copier » lance un passage tout de suite (fondateurs) : il avance d'un
+ * morceau, la nuit fait le reste.
+ */
+function CopieFichiersCard() {
+  const [busy, setBusy] = useState(false);
+  const { data: saved } = useAppState((s) => s[COPIE_FICHIERS_KEY]);
+  // État rendu par le passage lancé ici (sans attendre la prochaine lecture du blob).
+  const [frais, setFrais] = useState<unknown>(null);
+  const ligne = ligneEtatCopie(etatRecent(saved, frais), (iso) => fmtDay(iso));
+  const copier = async () => {
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("copie-fichiers", { body: {}, timeout: 150_000 });
+      if (error) {
+        const statut = (error as { context?: { status?: number } }).context?.status;
+        toast(statut === 404 || statut === 503 ? "La copie n'est pas encore installée." : statut === 401 ? "Réservé aux fondateurs." : "Copie pas finie, réessaie dans un instant.");
+        return;
+      }
+      const d = (data ?? {}) as { ok?: boolean; etat?: unknown };
+      setFrais(d.etat ?? null);
+      toast(d.ok ? "Fichiers copiés ✓" : "La copie s'est arrêtée, la raison est écrite ici.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card
+      title="Copie des fichiers"
+      hint="Chaque nuit, tes contrats, tes factures et les PDF de tes mails arrivent dans ton Google Drive."
+      right={
+        <button
+          type="button"
+          onClick={() => void copier()}
+          disabled={busy}
+          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-muted px-4 text-[13px] font-semibold text-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+        >
+          {busy ? "Copie en cours…" : "Copier maintenant"}
+        </button>
+      }
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] leading-snug">
+        <p className={ligne.echec ? "text-danger" : "text-muted-foreground"}>{ligne.texte}</p>
+        {ligne.lien && (
+          <span className="inline-flex items-center gap-1">
+            <a href={ligne.lien} target="_blank" rel="noreferrer" className="font-semibold text-primary">Ouvrir Drive</a>
+            <HelpTip title="Copie des fichiers">
+              Tu peux déplacer ou renommer ce dossier dans Drive : la copie continue dedans. Un fichier supprimé dans l'app reste ici. Les vidéos ne sont pas copiées.
+            </HelpTip>
+          </span>
+        )}
+      </div>
     </Card>
   );
 }
@@ -1556,7 +1616,7 @@ export function Parametres() {
             <Card title="Rappels du matin aux créateurs" hint="Chaque matin à 8 h, un seul rappel par créateur : le plus urgent. Jamais de montant.">
               <PrefRow label="Rappels aux créateurs" hint="Chaque créateur peut aussi les couper dans ses réglages." checked={on(prefs.pushRappelsCreateurs)} onChange={(v) => setPref("pushRappelsCreateurs", v)} />
             </Card>
-            <Card title="Mail du soir aux créateurs" hint="À 18 h, pour ceux que les notifications n'atteignent pas : ce qu'il y a de nouveau pour eux. Jamais de montant.">
+            <Card title="Mail du soir aux créateurs" hint="À 18 h, pour ceux que les notifications n'atteignent pas : ce qu'il y a de nouveau et ce qu'ils doivent rendre demain. Jamais de montant.">
               <PrefRow label="Mail aux créateurs" hint="Un seul par jour. Chaque créateur peut aussi le couper dans ses réglages." checked={on(prefs.mailDuSoir)} onChange={(v) => setPref("mailDuSoir", v)} />
             </Card>
             <Card title="Données créateurs à jour" hint="Chaque jour à 9 h, tant qu'il manque des chiffres.">
@@ -1569,6 +1629,7 @@ export function Parametres() {
             </Card>
             <BackupCard />
             <SauvegardeSemaineCard />
+            <CopieFichiersCard />
             {!estAppNative() && <WidgetCard />}
             <RdvCard />
           </>
@@ -1595,9 +1656,9 @@ export function Parametres() {
               <PrefRow label="Afficher dans la cloche" hint="L'activité des 7 derniers jours en haut des notifications de l'app." checked={on(prefs.bellCreatorActivity)} onChange={(v) => setPref("bellCreatorActivity", v)} />
             </Card>
             <CreateursPrevenusCard />
-            <Card title="Emails" hint="Quand un email arrive sur la boîte de l'agence (Gmail connecté).">
+            <Card title="Mails" hint="Quand un mail arrive sur la boîte de l'agence (Gmail connecté).">
               <PrefRow label="Notification sur le téléphone" hint="Dès qu'un mail arrive. Regroupés s'il y en a plus de 3." checked={on(prefs.emailReceivedPush)} onChange={(v) => setPref("emailReceivedPush", v)} />
-              <PrefRow label="Afficher dans la cloche" hint="Les nouveaux emails en haut des notifications de l'app." checked={on(prefs.emailReceivedBell)} onChange={(v) => setPref("emailReceivedBell", v)} />
+              <PrefRow label="Afficher dans la cloche" hint="Les nouveaux mails en haut des notifications de l'app." checked={on(prefs.emailReceivedBell)} onChange={(v) => setPref("emailReceivedBell", v)} />
               <PrefRow label="Créer les tâches toutes seules" hint="Quand une marque demande quelque chose par mail, la tâche se crée toute seule." checked={on(prefs.mailTasks)} onChange={(v) => setPref("mailTasks", v)} />
             </Card>
             <Card title="DM Instagram" hint="Quand quelqu'un écrit au compte Instagram de l'agence.">

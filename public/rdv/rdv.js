@@ -40,7 +40,7 @@
     "Ne pas remplir": "Leave empty",
     "Je suis": "I’m", "votre nom": "your name", "Votre nom": "Your name",
     "de": "from", "votre marque ou agence": "your brand or agency", "Votre marque ou agence": "Your brand or agency",
-    "Envoyez-moi l’invitation à": "Send the invitation to", "votre email pro": "your work email", "Votre email pro": "Your work email",
+    "Envoyez-moi l’invitation à": "Send the invitation to", "votre mail pro": "your work email", "Votre mail pro": "Your work email",
     "Le projet en deux lignes, si vous voulez": "The project in two lines, if you like", "Votre projet, facultatif": "Your project, optional",
     "Réserver la visio": "Book the call",
     "Réservation…": "Booking…",
@@ -53,7 +53,7 @@
     "Les créneaux ne s’affichent pas pour l’instant. Réessayez dans un moment, ou écrivez-nous à partnerships@ttpcreators.pro.": "We can’t show the times right now. Try again in a moment, or write to us at partnerships@ttpcreators.pro.",
     "Connexion impossible. Réessayez dans un moment.": "No connection. Try again in a moment.",
     "Choisissez d’abord un créneau.": "Pick a time first.",
-    "Il manque votre nom, votre marque ou un email valide.": "Your name, your brand or a valid email is missing.",
+    "Il manque votre nom, votre marque ou un mail valide.": "Your name, your brand or a valid email is missing.",
     "Ce créneau vient d’être pris. Choisissez-en un autre.": "Someone just took that time. Pick another one.",
     "La réservation n’a pas abouti. Réessayez, ou écrivez-nous à partnerships@ttpcreators.pro.": "The booking didn’t go through. Try again, or write to us at partnerships@ttpcreators.pro.",
     "C’est réservé": "You’re booked"
@@ -214,7 +214,7 @@
     var f = new FormData(form);
     var corps = { jour: choix.jour, heure: choix.heure, nom: String(f.get("nom") || ""), marque: String(f.get("marque") || ""), email: String(f.get("email") || ""), message: String(f.get("message") || ""), site: String(f.get("site") || ""), langue: en ? "en" : "fr" };
     if (!corps.nom.trim() || !corps.marque.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(corps.email.trim())) {
-      erreur.textContent = t("Il manque votre nom, votre marque ou un email valide.");
+      erreur.textContent = t("Il manque votre nom, votre marque ou un mail valide.");
       return;
     }
     envoyer.disabled = true;

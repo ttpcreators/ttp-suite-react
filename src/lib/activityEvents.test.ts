@@ -36,7 +36,7 @@ describe("repères « nouveau »", () => {
     ];
     expect(infosEvents(list, " créatrice a ").map((e) => e.object_id)).toEqual(["id-a"]);
     expect(infosEvents(list, "Autre nom", "id-b").map((e) => e.object_id)).toEqual(["id-b"]);
-    expect(champsModifies(["address, siren", "siren,email_pro", null, "ville"])).toEqual(["adresse", "SIREN", "email pro", "ville"]);
+    expect(champsModifies(["address, siren", "siren,email_pro", null, "ville"])).toEqual(["adresse", "SIREN", "mail pro", "ville"]);
     expect(champsModifies(["adresse, SIREN"])).toEqual(["adresse", "SIREN"]);
   });
   it("texte de notification court et clair", () => {

@@ -68,7 +68,7 @@ export function normaliserInfo(cle: CleInfo, brut: unknown, domaine: string, auj
     case "email": {
       const e = t.toLowerCase();
       if (!EMAIL.test(e)) return { refus: "adresse mail mal écrite" };
-      return e.endsWith(`@${domaine.toLowerCase()}`) ? { refus: "adresse de l'agence : il faut son email perso" } : { valeur: e };
+      return e.endsWith(`@${domaine.toLowerCase()}`) ? { refus: "adresse de l'agence : il faut son mail perso" } : { valeur: e };
     }
     case "adresse":
       if (t.length > 200) return { refus: "trop longue (200 caractères au plus)" };

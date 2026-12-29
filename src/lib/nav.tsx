@@ -233,7 +233,7 @@ export const NAV: NavFamily[] = [
         icon: TtpLock,
         children: [
           { id: "comptes", label: "Comptes app" },
-          { id: "emails", label: "E-mails créateurs" },
+          { id: "emails", label: "Boîtes mail" },
         ],
       },
       { id: "parametres", label: "Paramètres", icon: TtpSliders },

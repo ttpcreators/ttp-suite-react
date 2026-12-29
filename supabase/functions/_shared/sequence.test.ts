@@ -238,7 +238,7 @@ describe("mails reçus", () => {
     const s = demarrerSequence({}, "2026-11-10", NOW, "Ana");
     const t = tacheVisio({ brand: "Nakd", person: "Julie", email: "julie@nakd.com", touches: [{ date: "2026-11-10", canal: "email", kind: "contact" }] }, s, { subject: "Re: Ana x Nakd", snippet: "Avec plaisir, quel budget ?" });
     expect(t.text).toBe("Visio : Nakd");
-    expect(t.descr).toMatch(/Créatrice proposée : Ana/);
+    expect(t.descr).toMatch(/Créateur proposé : Ana/);
     expect(t.descr).toMatch(/2026-11-10 · email · contact/);
     expect(t.descr).toMatch(/Avec plaisir/);
   });

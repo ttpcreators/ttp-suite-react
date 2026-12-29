@@ -367,7 +367,7 @@ function Walk({
               {r.data && <span>{fmtCompact(r.data.followers ?? 0)} abonnés</span>}
               {r.data?.er != null && <span>{fmtEr(r.data.er)}</span>}
               {r.data?.lastPost && <span>post {fmtAgo(r.data.lastPost)}</span>}
-              {r.data?.email && <span>email trouvé</span>}
+              {r.data?.email && <span>mail trouvé</span>}
               {r.via?.length ? <span>via {r.via.slice(0, 3).map((v) => `@${v}`).join(" ")}</span> : null}
               {r.data?.deals?.length ? <span>payé par {r.data.deals.slice(0, 3).map((v) => `@${v}`).join(" ")}</span> : null}
             </div>

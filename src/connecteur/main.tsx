@@ -101,7 +101,7 @@ function App() {
     const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setPassword("");
     if (error || !data.session) {
-      setErr("Email ou mot de passe incorrect.");
+      setErr("Adresse mail ou mot de passe incorrect.");
       return setStep("login");
     }
     setErr("");
@@ -161,7 +161,7 @@ function App() {
           <form onSubmit={(e) => { e.preventDefault(); void login(); }} className="flex flex-col gap-3">
             <h1 className="text-[22px] font-semibold tracking-tight">Connecte-toi à TTP Suite</h1>
             <p className="text-[13px] text-muted-foreground">Avec ton compte de l'agence, pour autoriser la connexion de {dest?.texte ?? "cette application"}.</p>
-            <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email"
+            <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Mail"
               className="h-11 rounded-[14px] border border-input bg-surface px-3 text-[16px] outline-none focus:border-foreground" />
             <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Mot de passe"
               className="h-11 rounded-[14px] border border-input bg-surface px-3 text-[16px] outline-none focus:border-foreground" />

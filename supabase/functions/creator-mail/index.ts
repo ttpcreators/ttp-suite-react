@@ -25,7 +25,8 @@
 //   5. HTML assaini ici (sanitize-html) PUIS côté client (DOMPurify).
 //
 // Cache mémoire court (liste 60 s, fil 2 min) : promesses en cours partagées, jamais
-// d'échec ni de liste incomplète en cache. `list` accepte `fresh: true` (relit Gmail).
+// d'échec ni de liste incomplète en cache. `list` accepte `fresh: true` (relit Gmail),
+// `pageTokens` (la page suivante) et `q` (chercher dans toute sa boîte, jamais au-delà).
 // Appels Gmail : délai max + nouvelles tentatives (gfetch). Gmail injoignable pendant
 // une note / un avis : accepté si le fil est déjà connu (ligne creator_mail_threads).
 //
@@ -49,14 +50,15 @@ import { EN_TETE_APP, KIND_HEADERS, threadKind } from "../_shared/mailKind.ts";
 import { HORS_MAIL_DU_SOIR } from "../_shared/mailDuSoir.ts";
 import {
   addressList, aliasQuery, aliasRefused, brandAddressOf, brandOf, cleanComment, concernedMessages, displayName, header, isVisibleMessage,
-  maskAgencyAddresses, normEmail, parseChoice, threadMatches, writesOutside,
-  type GHeader, type GMessageLite,
+  maskAgencyAddresses, motsCherches, normEmail, pagesDemandees, parseChoice, threadMatches, writesOutside,
+  type GHeader, type GMessageLite, type PagesMail,
 } from "./logic.ts";
 import { couper, texteSur } from "../_shared/texteSur.ts";
 
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
 const AGENCY_DOMAIN = (Deno.env.get("AGENCY_MAIL_DOMAIN") ?? "ttpcreators.pro").toLowerCase();
-const LIST_MAX = 40;
+const LIST_MAX = 40; // échanges par page et par source
+const SEARCH_MAX = 25; // résultats par page de recherche
 const ATTACHMENT_MAX_BYTES = 20 * 1024 * 1024;
 const META_HEADERS = ["From", "To", "Cc", "Bcc", "Delivered-To", "X-Original-To", "Reply-To", "Subject", "Date", EN_TETE_APP, ...KIND_HEADERS];
 const NOTE_COLUMNS = "id, body, created_at, agency_read_at, by_role, author_name";
@@ -384,19 +386,32 @@ const decisionOf = (row: ThreadRow | null | undefined) =>
     ? { decidedBy: row.decided_by ?? "agency", decidedAt: row.decided_at ?? null }
     : { decidedBy: null, decidedAt: null };
 
-/** Fils Gmail de la créatrice (métadonnées). `partial` : un fil n'a pas pu être lu. */
-function gmailThreads(token: string, s: Settings, fresh: boolean): Promise<{ threads: GThread[]; partial: boolean }> {
-  return cached(`l:${s.addresses.join(",")}:${s.label_id ?? ""}`, 60_000, async () => {
+type Lecture = { fresh?: boolean; mots?: string; pages?: PagesMail | null };
+/**
+ * Fils Gmail du créateur (métadonnées), une page à la fois : la première, la suivante (`pages`), ou
+ * ceux qui contiennent `mots` (motsCherches). `partial` : un fil n'a pas pu être lu ; `next` : la
+ * page suivante, vide quand tout est lu.
+ */
+function gmailThreads(token: string, s: Settings, { fresh, mots = "", pages = null }: Lecture): Promise<{ threads: GThread[]; partial: boolean; next: PagesMail }> {
+  const cle = `l:${s.addresses.join(",")}:${s.label_id ?? ""}:${mots}:${pages?.adresses ?? ""}:${pages?.libelle ?? ""}`;
+  return cached(cle, 60_000, async () => {
     const ids = new Set<string>();
+    const next: PagesMail = {};
+    const lire = async (source: keyof PagesMail, params: Record<string, string>) => {
+      if (pages && !pages[source]) return; // page suivante : cette source est déjà finie
+      const p = new URLSearchParams({ maxResults: String(mots ? SEARCH_MAX : LIST_MAX), ...params });
+      if (pages?.[source]) p.set("pageToken", pages[source]);
+      const r = await gmail<{ threads?: { id: string }[]; nextPageToken?: string }>(token, `/threads?${p}`);
+      for (const t of r.threads ?? []) ids.add(t.id);
+      if (r.nextPageToken) next[source] = r.nextPageToken;
+    };
+    // Un brouillon de l'agence ne se devine pas par une recherche : le créateur ne le voit jamais.
+    const cherche = mots ? `${mots} -in:draft -in:drafts` : "";
     const q = aliasQuery(s.addresses);
-    if (q) {
-      const r = await gmail<{ threads?: { id: string }[] }>(token, `/threads?maxResults=${LIST_MAX}&q=${encodeURIComponent(`${q} ${HORS_MAIL_DU_SOIR}`)}`);
-      for (const t of r.threads ?? []) ids.add(t.id);
-    }
-    if (s.label_id) {
-      const r = await gmail<{ threads?: { id: string }[] }>(token, `/threads?maxResults=${LIST_MAX}&labelIds=${encodeURIComponent(s.label_id)}`);
-      for (const t of r.threads ?? []) ids.add(t.id);
-    }
+    await Promise.all([
+      q ? lire("adresses", { q: [q, cherche, HORS_MAIL_DU_SOIR].filter(Boolean).join(" ") }) : null,
+      s.label_id ? lire("libelle", { labelIds: s.label_id, ...(cherche ? { q: cherche } : {}) }) : null,
+    ]);
     const meta = META_HEADERS.map((h) => `metadataHeaders=${encodeURIComponent(h)}`).join("&");
     let partial = false;
     const got = await mapPool([...ids], 8, (id) =>
@@ -405,12 +420,12 @@ function gmailThreads(token: string, s: Settings, fresh: boolean): Promise<{ thr
         if (!(e instanceof HttpError && e.status === 404)) partial = true;
         return null;
       }));
-    return { threads: got.filter((t): t is GThread => t !== null), partial };
+    return { threads: got.filter((t): t is GThread => t !== null), partial, next };
   }, { fresh, keep: (v) => !v.partial });
 }
 
-async function listThreads(sb: Sb, token: string, s: Settings, fresh: boolean) {
-  const { threads, partial } = await gmailThreads(token, s, fresh);
+async function listThreads(sb: Sb, token: string, s: Settings, lecture: Lecture) {
+  const { threads, partial, next } = await gmailThreads(token, s, lecture);
   // Statuts et notes : toujours relus en base (pas de cache), l'agence les modifie.
   const [{ data: rows }, { data: notes }] = await Promise.all([
     // « * » : fonctionne avant et après l'ajout des colonnes decided_by / decided_at.
@@ -459,7 +474,7 @@ async function listThreads(sb: Sb, token: string, s: Settings, fresh: boolean) {
     })
     .filter((x): x is NonNullable<typeof x> => x !== null)
     .sort((a, b) => b.ts - a.ts);
-  return { threads: list, partial };
+  return { threads: list, partial, next };
 }
 
 async function threadView(sb: Sb, token: string, s: Settings, threadId: string) {
@@ -615,10 +630,19 @@ Deno.serve(async (req: Request) => {
 
     const token = await gmailToken(sb);
     if (action === "list") {
-      const { threads, partial } = await listThreads(sb, token, s, body.fresh === true);
+      // `q` : chercher dans toute sa boîte ; `pageTokens` : la suite (rendue par l'appel d'avant).
+      const cherche = body.q !== undefined;
+      const mots = cherche ? motsCherches(body.q) : "";
+      const { threads, partial, next } = cherche && !mots
+        ? { threads: [], partial: false, next: {} } // rien à chercher : surtout pas la liste entière
+        : await listThreads(sb, token, s, { fresh: body.fresh === true, mots, pages: pagesDemandees(body.pageTokens) });
       // `alias` : adresse principale (compatibilité) ; `aliases` : toutes ses adresses.
+      // `nextPageTokens` est toujours là (null = plus rien) et `q` répond à une recherche : l'app
+      // reconnaît ainsi une ancienne version, qui rendait la première page quoi qu'on demande.
       return res({
         ok: true, configured: true, threads, alias: s.alias ?? s.addresses[0] ?? null, aliases: s.addresses,
+        nextPageTokens: Object.keys(next).length ? next : null,
+        ...(cherche ? { q: mots } : {}),
         ...(partial ? { partial: true } : {}),
       });
     }

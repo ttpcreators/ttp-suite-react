@@ -14,7 +14,7 @@
 // Incidents de conformité (semaine et mois) : journal `conformiteIncidents` du blob agence,
 // rempli par ig-sync (_shared/conformite.ts), comptés à la date du post.
 // Puis le mois en cours face aux cibles : montant HT signé, deal moyen, part de Léna,
-// créatrices qui signent, carnet traité, agences actives.
+// créateurs qui signent, carnet traité, agences actives.
 // Lu par la page Objectifs et par l'outil MCP `tableau_lundi` (Alfred). Règles PURES,
 // testées par tableauLundi.test.ts. Ce qui n'est pas mesuré est dit, jamais estimé.
 // ============================================================================
@@ -240,7 +240,7 @@ function texteSemaine(s: Semaine, titre: string): string {
   const g = s.gianni, m = s.marc;
   return [
     `## ${titre} (du ${frJour(s.du)} au ${frJour(s.au)})`,
-    `Gianni : ${CANAUX.map((c) => `${c.label} ${sur(g.parCanal[c.key].envois, c.cible)}`).join(" · ")} · contacts touchés ${g.contactsTouches} · réponses ${g.reponses}${g.tauxReponse != null ? ` (${g.tauxReponse} %)` : ""} · passés à Marc ${g.passesAMarc} · créatrices approchées ${sur(g.creatricesApprochees, VOLUMES_SEMAINE.approchesCreatrices)}`,
+    `Gianni : ${CANAUX.map((c) => `${c.label} ${sur(g.parCanal[c.key].envois, c.cible)}`).join(" · ")} · contacts touchés ${g.contactsTouches} · réponses ${g.reponses}${g.tauxReponse != null ? ` (${g.tauxReponse} %)` : ""} · passés à Marc ${g.passesAMarc} · créateurs approchés ${sur(g.creatricesApprochees, VOLUMES_SEMAINE.approchesCreatrices)}`,
     `Marc : mails envoyés ${m.mailsEnvoyes ?? "non mesuré"} (depuis l'app ou par Claude) · visios ${m.visios} · devis envoyés ${m.devisEnvoyes ?? "non mesuré"} · deals signés ${m.dealsSignes} (dont ${m.dealsPayes} payés) · ${eur(m.montantHT)} HT${m.montantMoyen != null ? ` · moyen ${eur(m.montantMoyen)}` : ""}`,
     `Conformité : incidents ${s.incidentsConformite ?? "non mesuré"}`,
   ].join("\n");
@@ -255,7 +255,7 @@ export function tableauTexte(t: Tableau): string {
     texteSemaine(t.precedente, "Semaine dernière"),
     texteSemaine(t.maintenant, "Cette semaine, à ce jour"),
     `## Mois ${m.mois}`,
-    `Montant HT signé ${eur(m.montantHT)}${m.cible ? ` sur ${eur(m.cible)} (${Math.round((m.montantHT / m.cible) * 100)} %)` : ""} · ${m.deals} deals (${m.dealsPayes} payés) · deal moyen ${m.montantMoyen != null ? eur(m.montantMoyen) : "—"} · part de Léna ${m.partLena != null ? `${m.partLena} %` : "—"} · créatrices qui signent ${m.creatricesQuiSignent} · carnet traité ${m.carnetTraite} / ${m.carnetTotal} · agences actives (réponse sur 30 jours) ${m.agencesActives} · incidents de conformité ${m.incidentsConformite ?? "non mesuré"} (cible : 0)`,
+    `Montant HT signé ${eur(m.montantHT)}${m.cible ? ` sur ${eur(m.cible)} (${Math.round((m.montantHT / m.cible) * 100)} %)` : ""} · ${m.deals} deals (${m.dealsPayes} payés) · deal moyen ${m.montantMoyen != null ? eur(m.montantMoyen) : "—"} · part de Léna ${m.partLena != null ? `${m.partLena} %` : "—"} · créateurs qui signent ${m.creatricesQuiSignent} · carnet traité ${m.carnetTraite} / ${m.carnetTotal} · agences actives (réponse sur 30 jours) ${m.agencesActives} · incidents de conformité ${m.incidentsConformite ?? "non mesuré"} (cible : 0)`,
     "Non mesurés ici : contrats mensuels actifs, relations proches suivies sur WhatsApp, recrues signées.",
     "Règle : un indicateur en retard deux lundis de suite → changer de méthode, pas seulement de volume.",
   ].join("\n");

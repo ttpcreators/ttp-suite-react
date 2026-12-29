@@ -97,6 +97,8 @@ export const TABLES_EXCLUES: Readonly<Record<string, RaisonExclusion>> = {
   public_mediakit: "vues", public_agency_mediakit: "vues", public_roster: "vues", public_creator_lists: "vues",
   // Copie des fichiers de l'iMac d'Alfred (lot 4), renvoyée toute seule à son passage suivant.
   "agent.rappels": "technique",
+  // Le registre de la copie des fichiers : les fichiers sont dans Drive, il se refait tout seul.
+  fichiers_copies: "copies",
 };
 
 /** Nom affiché : « contacts », « agent.lecons ». */
@@ -185,6 +187,7 @@ export function texteExclusions(): string {
     if (tables?.length) lignes.push(`- ${RAISONS_EXCLUSION[r]} : ${[...tables].sort().join(", ")}.`);
   }
   for (const t of TABLES_SAUVEES) if (t.note) lignes.push(`- ${fichierCsv(t)} : ${t.note}.`);
-  lignes.push("- les fichiers déposés dans l'app (Storage : documents, captures, photos) et les comptes de connexion (profiles.csv dit seulement qui a quel rôle).");
+  lignes.push("- les fichiers eux-mêmes (contrats, factures, captures) : copiés chaque nuit dans Google Drive, « TTP Suite · Fichiers », sauf les vidéos et les photos de profil.");
+  lignes.push("- les comptes de connexion (profiles.csv dit seulement qui a quel rôle).");
   return lignes.join("\r\n");
 }

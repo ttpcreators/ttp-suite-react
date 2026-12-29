@@ -1,5 +1,5 @@
 import { askConfirm } from "@/components/ui/action-menu";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
@@ -10,6 +10,7 @@ import { fmtAgo, fmtEr } from "@/lib/instagram";
 import { CREATOR_NICHES } from "@/lib/niche";
 import { VILLES, cleanUser, construireBase, deburr, filtrerBase, type BaseCreateur, type BaseMeta, type BaseProf } from "../../supabase/functions/_shared/baseCreateurs.ts";
 import { useStickyState } from "@/lib/useStickyState";
+import { List as IconeListe } from "@/components/icons";
 import { TtpSpider } from "@/components/icons/ttp-icons";
 import { PillSearch } from "@/components/ui/pill-search";
 import { FilterPanel } from "@/components/ui/filter-panel";
@@ -17,6 +18,8 @@ import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { IosGroup, IosRow, IosSwitch } from "@/components/mobile/ios-shell";
 import { HelpTip } from "@/components/ui/help-tip";
 import { TitreChamp } from "@/components/ui/titre-champ";
+import { TextField } from "@/components/ui/form";
+import { Fenetre } from "@/components/nouvelles";
 import { hasardSlug, moisCourant, moisDecale, moisLabel } from "../../supabase/functions/_shared/disposDuMois.ts";
 import { genererDisposDuMois } from "../../supabase/functions/_shared/disposDuMoisDb.ts";
 
@@ -93,6 +96,7 @@ export function BaseCreateurs() {
   const [shown, setShown] = useState(60);
   const [open, setOpen] = useState<string | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [nommer, setNommer] = useState(false); // « Nouvelle liste » : on demande son nom
 
   useEffect(() => {
     let alive = true;
@@ -196,18 +200,23 @@ export function BaseCreateurs() {
     return l;
   };
 
-  const addPicked = async (target: List | "new") => {
+  /** Le nom donné, la liste naît avec les créateurs choisis. En cas d'échec, le choix et le nom restent. */
+  const creerListe = async (nom: string) => {
+    const users = [...picked];
+    const l = await newList(nom, users);
+    if (!l) return false;
+    toast(`Liste « ${l.title} » créée avec ${users.length} créateur${users.length > 1 ? "s" : ""}`);
+    setNommer(false);
+    setPicked(new Set());
+    return true;
+  };
+
+  const addPicked = async (target: List) => {
     const users = [...picked];
     if (!users.length) return;
-    if (target === "new") {
-      const t = window.prompt("Nom de la liste (ex. « Running Lyon pour Decathlon »)");
-      if (!t) return;
-      const l = await newList(t, users);
-      if (l) toast(`Liste « ${l.title} » créée avec ${users.length} créateur${users.length > 1 ? "s" : ""}`);
-    } else {
-      const merged = [...target.usernames, ...users.filter((u) => !target.usernames.includes(u))];
-      if (await saveList(target, { usernames: merged })) toast(`${merged.length - target.usernames.length} ajouté${merged.length - target.usernames.length > 1 ? "s" : ""} à « ${target.title} »`);
-    }
+    const merged = [...target.usernames, ...users.filter((u) => !target.usernames.includes(u))];
+    if (!(await saveList(target, { usernames: merged }))) return;
+    toast(`${merged.length - target.usernames.length} ajouté${merged.length - target.usernames.length > 1 ? "s" : ""} à « ${target.title} »`);
     setPicked(new Set());
   };
 
@@ -323,13 +332,14 @@ export function BaseCreateurs() {
             <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-full bg-foreground px-4 py-2 text-[13px] text-background shadow-lg">
               <span className="font-semibold">{picked.size} sélectionné{picked.size > 1 ? "s" : ""}</span>
               <span className="opacity-60">→ ajouter à</span>
-              <button type="button" onClick={() => void addPicked("new")} className="rounded-full bg-background/15 px-3 py-1 font-medium hover:bg-background/25">Nouvelle liste</button>
+              <button type="button" onClick={() => setNommer(true)} className="rounded-full bg-background/15 px-3 py-1 font-medium hover:bg-background/25">Nouvelle liste</button>
               {lists.slice(0, 4).map((l) => (
                 <button key={l.id} type="button" onClick={() => void addPicked(l)} className="max-w-[180px] truncate rounded-full bg-background/15 px-3 py-1 font-medium hover:bg-background/25">{l.title}</button>
               ))}
               <button type="button" onClick={() => setPicked(new Set())} className="ml-auto opacity-70 hover:opacity-100">Annuler</button>
             </div>
           )}
+          {nommer && <NomDeListe onClose={() => setNommer(false)} onCreer={creerListe} />}
 
           {/* Résultats */}
           {rows === null ? (
@@ -370,13 +380,34 @@ export function BaseCreateurs() {
             </div>
           )}
           <p className="text-[11px] text-faint">
-            En gris : la niche et la ville devinées dans la bio. Les emails ne sont jamais montrés aux marques.
+            En gris : la niche et la ville devinées dans la bio. Les adresses mail ne sont jamais montrées aux marques.
           </p>
         </>
       ) : (
         <Lists lists={lists} byUser={byUser} sqlMissing={sqlMissing} onNew={newList} onSave={saveList} onDeleted={(id) => setLists((ls) => ls.filter((l) => l.id !== id))} onReload={() => setReload((r) => r + 1)} />
       )}
     </div>
+  );
+}
+
+/** « Nouvelle liste » : son nom, puis « Créer ». Feuille du bas sur téléphone, fenêtre sur ordinateur. */
+function NomDeListe({ onClose, onCreer }: { onClose: () => void; onCreer: (nom: string) => Promise<boolean> }) {
+  const [nom, setNom] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  const champ = useRef<HTMLDivElement>(null);
+  useEffect(() => champ.current?.querySelector("input")?.focus(), []);
+  const creer = async (e: FormEvent) => {
+    e.preventDefault();
+    if (envoi || !nom.trim()) return;
+    setEnvoi(true);
+    if (!(await onCreer(nom))) setEnvoi(false);
+  };
+  return (
+    <Fenetre title="Nouvelle liste" submitLabel="Créer" disabled={envoi || !nom.trim()} onClose={onClose} onSubmit={(e) => void creer(e)}>
+      <div ref={champ}>
+        <TextField label="Nom" icon={IconeListe} value={nom} onChange={setNom} placeholder="ex. Running Lyon" />
+      </div>
+    </Fenetre>
   );
 }
 
@@ -483,7 +514,7 @@ function CreatorDetail({ c, onMeta, onScouting, onRetirer, onRemettre }: Paramet
           {d.perWeek != null && <><dt className="text-muted-foreground"><TitreChamp lecture>Rythme</TitreChamp></dt><dd className="text-foreground">{d.perWeek} post{d.perWeek > 1 ? "s" : ""} par semaine</dd></>}
           {d.lastPost && <><dt className="text-muted-foreground"><TitreChamp lecture>Dernier post</TitreChamp></dt><dd className="text-foreground">{fmtAgo(d.lastPost)}</dd></>}
           {d.agency && <><dt className="text-muted-foreground"><TitreChamp lecture>Agence</TitreChamp></dt><dd className="text-foreground">{d.agency}</dd></>}
-          {d.email && <><dt className="text-muted-foreground"><TitreChamp lecture>Email (interne)</TitreChamp></dt><dd className="break-all text-foreground">{d.email}</dd></>}
+          {d.email && <><dt className="text-muted-foreground"><TitreChamp lecture>Mail (interne)</TitreChamp></dt><dd className="break-all text-foreground">{d.email}</dd></>}
           {d.website && <><dt className="text-muted-foreground"><TitreChamp lecture>Site</TitreChamp></dt><dd className="break-all text-foreground">{d.website}</dd></>}
           {!!d.deals?.length && <><dt className="text-muted-foreground"><TitreChamp lecture>Partenariats</TitreChamp></dt><dd className="text-foreground">{d.deals.map((b) => `@${b}`).join(" · ")}</dd></>}
           {!!d.cites?.length && <><dt className="text-muted-foreground"><TitreChamp lecture>Marques citées</TitreChamp></dt><dd className="text-muted-foreground">{d.cites.slice(0, 10).map((b) => `@${b}`).join(" · ")}</dd></>}
@@ -576,7 +607,7 @@ function Lists(props: {
         ))
       )}
       <p className="text-[11px] text-faint">
-        Une liste publique se lit sans compte sur ttpcreators.pro/selection/, à qui a le lien (la page n'est pas référencée sur Google). Elle montre la photo, le nom, le compte, la niche, la ville, les abonnés, l'engagement et le rythme. Jamais d'email, de bio ni de note.
+        Une liste publique se lit sans compte sur ttpcreators.pro/selection/, à qui a le lien (la page n'est pas référencée sur Google). Elle montre la photo, le nom, le compte, la niche, la ville, les abonnés, l'engagement et le rythme. Jamais de mail, de bio ni de note.
       </p>
     </div>
   );

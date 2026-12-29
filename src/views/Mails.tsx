@@ -319,7 +319,7 @@ function mergeList(prev: ListState | null, res: ListRes): ListState {
         seen.add(keyOf(t));
       }
     }
-    // Pages déjà chargées (« Charger plus ») : les fils plus anciens restent.
+    // Pages déjà chargées (« Voir plus ») : les fils plus anciens restent.
     if (prev.pages > 1) {
       const oldest: Partial<Record<MailBox, number>> = {};
       for (const t of fresh) oldest[t.box] = Math.min(oldest[t.box] ?? Infinity, t.ts);
@@ -1640,7 +1640,7 @@ export function Mails() {
     if (u.kind === "trash" && selected) setHistoryTick((n) => n + 1);
   };
 
-  // ── « Charger plus » (pages suivantes de Gmail) ──────────────────────────
+  // ── « Voir plus » (pages suivantes de Gmail) ──────────────────────────
   const cur = lists[folder];
   const canMore = !inboxQ && hasTokens(cur?.next, box);
   const loadMore = async () => {
@@ -2631,7 +2631,7 @@ export function Mails() {
               <div className="flex justify-center border-t border-border px-4 py-3">
                 <button type="button" onClick={() => void loadMore()} disabled={moreBusy}
                   className="flex h-9 items-center gap-1.5 rounded-[14px] border border-input bg-surface px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-60 max-md:h-11">
-                  {moreBusy && <Spin size={14} />} Charger plus
+                  {moreBusy && <Spin size={14} />} Voir plus
                 </button>
               </div>
             )}
@@ -2760,7 +2760,7 @@ export function Mails() {
       <div className="shrink-0 pb-3 pt-2 lg:border-b lg:border-border lg:px-4 lg:pt-3">
         <h2 className="truncate text-[17px] font-medium text-foreground lg:pl-1">Contacts</h2>
         <p className="mt-0.5 text-[12px] text-muted-foreground lg:pl-1">
-          {contacts ? `${filtered.length} contact${filtered.length > 1 ? "s" : ""} avec e-mail` : "Chargement…"}
+          {contacts ? `${filtered.length} contact${filtered.length > 1 ? "s" : ""} avec mail` : "Chargement…"}
         </p>
         <div className="mt-2 flex flex-col gap-2">
           <SearchField size="sm" inputRef={contactSearchRef} value={query} onChange={setQuery} placeholder="Rechercher un contact…" />
@@ -2795,7 +2795,7 @@ export function Mails() {
           <ListSkeleton rows={6} />
         ) : filtered.length === 0 ? (
           <div className="px-4 py-12 text-center text-[13px] text-muted-foreground">
-            {query.trim() || tagFilter !== "__all__" || contactFilter !== "all" ? "Aucun contact pour ce filtre." : "Aucun contact avec email."}
+            {query.trim() || tagFilter !== "__all__" || contactFilter !== "all" ? "Aucun contact pour ce filtre." : "Aucun contact avec une adresse mail."}
           </div>
         ) : (
           <ul className="divide-y divide-border">

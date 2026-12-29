@@ -176,7 +176,7 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
     }
     const email = contactEmail.trim().toLowerCase();
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-      toast("Email de l'interlocuteur invalide");
+      toast("Mail de l'interlocuteur invalide");
       return;
     }
     const patch = {
@@ -352,7 +352,7 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
         </Groupe>
         <Groupe>
           <TextField label="Interlocuteur" value={contactName} onChange={setContactName} placeholder="Prénom Nom" className="sm:min-w-[150px] flex-1" />
-          <TextField label="Son email" value={contactEmail} onChange={setContactEmail} type="email" placeholder="julie@marque.com" className="sm:min-w-[180px] flex-1" />
+          <TextField label="Son mail" value={contactEmail} onChange={setContactEmail} type="email" placeholder="julie@marque.com" className="sm:min-w-[180px] flex-1" />
         </Groupe>
 
         {/* Contenu attendu ? */}
@@ -563,7 +563,7 @@ function GiftDetail({ g, onClose, onEdit }: { g: GiftRow; onClose: () => void; o
     ["Reçu le", fmtDayAny(g.received_on) || "—"],
     ["Interlocuteur", g.contact_name || "—"],
     [
-      "Email",
+      "Mail",
       g.contact_email ? (
         <a href={`mailto:${g.contact_email}`} className="text-primary hover:underline">{g.contact_email}</a>
       ) : (
@@ -672,7 +672,7 @@ function GiftPanel({ g, photoUrl, onStatus, onEdit, onRemove, onLinked }: {
     ["Reçu le", fmtDayAny(g.received_on) || "—"],
     ["Contenu attendu", g.content_expected ? g.deliverables || "Oui" : "Aucun"],
     ["Interlocuteur", g.contact_name || "—"],
-    ["Email", g.contact_email ? <a href={`mailto:${g.contact_email}`} className="text-primary hover:underline">{g.contact_email}</a> : "—"],
+    ["Mail", g.contact_email ? <a href={`mailto:${g.contact_email}`} className="text-primary hover:underline">{g.contact_email}</a> : "—"],
   ];
   const title = `${g.brand || g.product || "Gifting"}${g.creator ? ` × ${titleCase(g.creator)}` : ""}`;
   return (

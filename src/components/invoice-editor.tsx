@@ -50,7 +50,7 @@ export function ClientChip({ name, email }: { name: string; email: string }) {
         <span className={cn("block truncate text-[13px] font-medium leading-tight", name.trim() ? "text-foreground" : "text-faint")}>
           {name.trim() || "Client à renseigner"}
         </span>
-        <span className="block truncate text-[11.5px] leading-tight text-muted-foreground">{email.trim() || "Email du client"}</span>
+        <span className="block truncate text-[11.5px] leading-tight text-muted-foreground">{email.trim() || "Mail du client"}</span>
       </span>
     </div>
   );

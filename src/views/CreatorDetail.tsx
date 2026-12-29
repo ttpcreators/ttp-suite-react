@@ -566,8 +566,8 @@ export function CreatorDetail({
     const text = [
       titleCase(name),
       [c?.handle, c?.niche].filter(Boolean).join(" · "),
-      form.email && `Email perso : ${form.email}`,
-      form.email_pro && `Email pro : ${form.email_pro}`,
+      form.email && `Mail perso : ${form.email}`,
+      form.email_pro && `Mail pro : ${form.email_pro}`,
       form.instagram && `Instagram : ${form.instagram}`,
       form.tiktok && `TikTok : ${form.tiktok}`,
       form.phone && `Tél : ${form.phone}`,
@@ -601,7 +601,7 @@ export function CreatorDetail({
 
   // `href` : la valeur s'ouvre d'un toucher (profil Instagram ou TikTok), le bouton copie toujours.
   const aCompleter = ([
-    ["Ville", form.ville], ["Téléphone", form.phone], ["Email perso", form.email], ["Email pro", form.email_pro], ["Instagram", form.instagram],
+    ["Ville", form.ville], ["Téléphone", form.phone], ["Mail perso", form.email], ["Mail pro", form.email_pro], ["Instagram", form.instagram],
     ["TikTok", form.tiktok], ["Adresse", form.address], ["SIREN", form.siren], ["Naissance", form.birth],
   ] as const).filter(([, v]) => !v?.trim()).map(([l]) => l);
   const copyRow = (label: string, value: string, href?: string | null, large?: boolean) => {
@@ -828,8 +828,8 @@ export function CreatorDetail({
         />
         {field("Ville", "ville")}
         {field("Téléphone", "phone", "tel")}
-        {field("Email perso", "email", "email")}
-        {field("Email pro", "email_pro", "email")}
+        {field("Mail perso", "email", "email")}
+        {field("Mail pro", "email_pro", "email")}
         {field("Instagram", "instagram", "handle")}
         {field("TikTok", "tiktok", "handle")}
         {field("Adresse", "address")}
@@ -911,8 +911,8 @@ export function CreatorDetail({
                 <div className="grid grid-cols-1 gap-x-6 @[34rem]:grid-cols-2">
                   {copyRow("Ville", form.ville ?? "")}
                   {(!iosPhone || form.phone?.trim()) && <TelField value={form.phone} className={cn(COPY_ROW, "rounded-none")} labelClassName="text-[12px] text-muted-foreground" valueClassName="text-sm max-md:text-[15px]" />}
-                  {copyRow("Email perso", form.email ?? "")}
-                  {copyRow("Email pro", form.email_pro ?? "")}
+                  {copyRow("Mail perso", form.email ?? "")}
+                  {copyRow("Mail pro", form.email_pro ?? "")}
                   {copyRow("Instagram", form.instagram ?? "", instagramUrl(form.instagram))}
                   {copyRow("TikTok", form.tiktok ?? "", tiktokUrl(form.tiktok))}
                   {copyRow("Adresse", form.address ?? "", null, true)}
@@ -1256,7 +1256,7 @@ export function CreatorDetail({
   const mail = (c?.email_pro || c?.email || "").trim();
   const actionsTel: { key: string; label: string; icon: ReactNode; onClick?: () => void; href?: string }[] = [
     { key: "portail", label: "Son espace", icon: <ExternalLink className="h-[19px] w-[19px]" />, onClick: () => onOpenPortal(name) },
-    ...(mail ? [{ key: "mail", label: "E-mail", icon: <Mail className="h-[19px] w-[19px]" />, href: `mailto:${mail}` }] : []),
+    ...(mail ? [{ key: "mail", label: "Mail", icon: <Mail className="h-[19px] w-[19px]" />, href: `mailto:${mail}` }] : []),
     ...(telHref(c?.phone) ? [{ key: "appel", label: "Appeler", icon: <Phone className="h-[19px] w-[19px]" />, href: telHref(c?.phone) ?? undefined }] : []),
     ...(profile?.url ? [{ key: "profil", label: profile.label, icon: platIcon(profile.key), href: profile.url }] : []),
     { key: "evolution", label: "Évolution", icon: <TrendingUp className="h-[19px] w-[19px]" />, onClick: () => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "suivi" })) },
@@ -1285,7 +1285,7 @@ export function CreatorDetail({
     const touches: ToucheFiche[] = [
       { key: "ecrire", label: "Écrire", icon: <MessageCircle className="h-[22px] w-[22px]" />, onClick: () => setFeuille("ecrire") },
       ...(telHref(c?.phone) ? [{ key: "appel", label: "Appeler", icon: <Phone className="h-[22px] w-[22px]" />, href: telHref(c?.phone) ?? undefined }] : []),
-      ...(mail ? [{ key: "mail", label: "E-mail", icon: <Mail className="h-[22px] w-[22px]" />, href: `mailto:${mail}` }] : []),
+      ...(mail ? [{ key: "mail", label: "Mail", icon: <Mail className="h-[22px] w-[22px]" />, href: `mailto:${mail}` }] : []),
       { key: "portail", label: "Son espace", icon: <ExternalLink className="h-[22px] w-[22px]" />, onClick: () => onOpenPortal(name) },
     ];
     const menu: ActionItem[] = [
@@ -1353,8 +1353,8 @@ export function CreatorDetail({
           )}
           <Liste titre="Coordonnées" droite={<LienTitre onClick={() => setEditing(true)}>Modifier</LienTitre>}>
             <LigneContact label="Téléphone" valeur={form.phone} href={telHref(form.phone)} />
-            <LigneContact label="Email perso" valeur={form.email} href={form.email?.trim() ? `mailto:${form.email.trim()}` : null} />
-            <LigneContact label="Email pro" valeur={form.email_pro} href={form.email_pro?.trim() ? `mailto:${form.email_pro.trim()}` : null} />
+            <LigneContact label="Mail perso" valeur={form.email} href={form.email?.trim() ? `mailto:${form.email.trim()}` : null} />
+            <LigneContact label="Mail pro" valeur={form.email_pro} href={form.email_pro?.trim() ? `mailto:${form.email_pro.trim()}` : null} />
             <LigneContact label="Instagram" valeur={form.instagram} href={instagramUrl(form.instagram)} />
             <LigneContact label="TikTok" valeur={form.tiktok} href={tiktokUrl(form.tiktok)} />
             <LigneContact label={form.address?.trim() ? "Adresse" : "Ville"} valeur={[form.address, form.ville].filter((x) => x?.trim()).join(", ")} />

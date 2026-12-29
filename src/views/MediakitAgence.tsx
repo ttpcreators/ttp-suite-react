@@ -646,7 +646,7 @@ export function AgencyTab() {
                 />
               </div>
               <div>
-                <label className={LBL}><TitreChamp>Email</TitreChamp></label>
+                <label className={LBL}><TitreChamp>Mail</TitreChamp></label>
                 <input
                   value={kit.contact.email}
                   onChange={(e) => patchContact({ email: e.target.value })}

@@ -3,6 +3,7 @@ import DOMPurify from "dompurify";
 import { base64EnFichier, telechargerFichier } from "@/lib/fichierNavigateur";
 import { supabase } from "@/lib/supabase";
 import { linkifyHtml } from "@/lib/mailSend";
+import type { PageTokens } from "@/lib/creatorMailPages";
 
 /*
  * Client de la section « Mails » de l'Espace Créateur.
@@ -408,15 +409,24 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
 
 /**
  * Réponse de la liste. `partial` : des fils n'ont pas pu être lus ; `alias` (adresse principale)
- * et `aliases` (toutes ses adresses) : selon la version du serveur.
+ * et `aliases` (toutes ses adresses) : selon la version du serveur. `nextPageTokens` : la suite à
+ * demander, null quand tout est lu, absent d'une ancienne version (ni suite ni recherche).
  */
-export type MailList = { configured: boolean; threads: MailThreadLite[]; partial?: boolean; alias?: string | null; aliases?: string[] };
+export type MailList = {
+  configured: boolean; threads: MailThreadLite[]; partial?: boolean; alias?: string | null; aliases?: string[];
+  nextPageTokens?: PageTokens | null; q?: string;
+};
 /**
  * `creator` n'est pris en compte par le serveur que pour un compte agence.
  * `fresh` (« Actualiser ») : ignore le cache du serveur (sans effet sur une ancienne version).
+ * `pageTokens` : la suite de la liste ; `q` : chercher dans toute sa boîte.
  */
-export const listMails = (creator?: string, opts: { fresh?: boolean } = {}) =>
-  call<MailList>({ action: "list", creator, fresh: opts.fresh || undefined }).then((r) => ({ ...r, threads: r.threads ?? [] }));
+export const listMails = (creator?: string, opts: { fresh?: boolean; pageTokens?: PageTokens; q?: string } = {}) =>
+  call<MailList>({ action: "list", creator, fresh: opts.fresh || undefined, pageTokens: opts.pageTokens, q: opts.q }).then((r) => {
+    // Ancienne version revenue en ligne : elle rendrait la première page, pas ce qu'on demande.
+    if ((opts.pageTokens && r.nextPageTokens === undefined) || (opts.q !== undefined && r.q === undefined)) throw mailError("", !!creator);
+    return { ...r, threads: r.threads ?? [] };
+  });
 export const getMailThread = (threadId: string, creator?: string) =>
   call<{ thread?: MailThread }>({ action: "thread", threadId, creator }).then((r) => {
     if (!r.thread) throw mailError("", !!creator);

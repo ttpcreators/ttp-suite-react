@@ -308,15 +308,15 @@ function StatsSheet({ u, s, roster, inScouting, adding, onClose, onAdd }: {
           {s.bio && <p className="mt-5 whitespace-pre-line text-[14px] leading-relaxed text-foreground">{s.bio}</p>}
           {s.website && <a href={/^https?:\/\//i.test(s.website) ? s.website : `https://${s.website}`} target="_blank" rel="noreferrer" className="mt-1 inline-block max-w-full truncate text-[13px] text-primary hover:underline">{s.website.replace(/^https?:\/\/(www\.)?/i, "")}</a>}
           <div className="mt-4 flex items-center gap-3 rounded-[20px] bg-field px-3.5 py-3">
-            <span className="shrink-0 text-[13px] text-muted-foreground"><TitreChamp lecture>Email</TitreChamp></span>
+            <span className="shrink-0 text-[13px] text-muted-foreground"><TitreChamp lecture>Mail</TitreChamp></span>
             {s.email ? (
               <>
                 <span className="min-w-0 flex-1 truncate text-right text-[14px] font-medium text-foreground">{s.email}</span>
                 <span className="shrink-0 text-[11.5px] text-faint">{s.emailFrom === "lien" ? "sur son site" : "dans sa bio"}</span>
-                <button type="button" onClick={() => void copy(s.email!)} aria-label="Copier l'email" className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-rowhover hover:text-foreground"><Copy className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={() => void copy(s.email!)} aria-label="Copier le mail" className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-rowhover hover:text-foreground"><Copy className="h-3.5 w-3.5" /></button>
               </>
             ) : (
-              <span className="min-w-0 flex-1 text-right text-[13px] text-muted-foreground">Pas d'email public</span>
+              <span className="min-w-0 flex-1 text-right text-[13px] text-muted-foreground">Pas de mail public</span>
             )}
           </div>
 

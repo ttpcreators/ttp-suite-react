@@ -8,6 +8,7 @@ import { CreatorPicker } from "@/components/ui/creator-picker";
 import { ConfirmDialog } from "@/components/ui/action-menu";
 import { cn, titleCase } from "@/lib/utils";
 import { fmtDay } from "@/lib/dates";
+import { traitRdv } from "@/lib/couleurRdv";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
 import { lireRdv } from "@/lib/phraseRdv";
@@ -56,19 +57,6 @@ const TYPE_OPTIONS = [
   { value: "deadline", label: "Deadline" },
 ];
 
-// Couleur du trait de la puce, une par type de rendez-vous (seule légende de couleur).
-const TYPE_BG: Record<string, string> = {
-  call: "bg-stage-brief",
-  reunion: "bg-sky-400",
-  collab: "bg-stage-contrat",
-  shoot: "bg-stage-contenu",
-  event: "bg-violet-500",
-  voyage: "bg-amber-500",
-  deadline: "bg-late",
-};
-function typeBg(t: string) {
-  return TYPE_BG[t] ?? "bg-violet-500";
-}
 function typeLabel(t: string, tr: T) {
   const label = TYPE_OPTIONS.find((o) => o.value === t)?.label;
   return label ? tr(label) : t;
@@ -86,7 +74,7 @@ function chipBg(e: Ev) {
   if (e.kind === "brief" || e.kind === "todo" || e.kind === "facture" || e.kind === "contrat" || e.kind === "exclu") return "bg-zinc-300 dark:bg-zinc-600";
   if (e.kind === "post") return "bg-stage-publication";
   if (e.kind === "anniv") return "bg-yellow-400";
-  return typeBg(e.type);
+  return traitRdv(e.type);
 }
 /** Libellé de catégorie (vue Semaine et Liste) : discret, la couleur est portée par le trait. */
 function chipText(_e: Ev) {
@@ -604,7 +592,7 @@ export function EventCalendar({
         <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1", phone && "hidden")}>
           {TYPE_OPTIONS.map((o) => (
             <span key={o.value} className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
-              <span className={cn("h-3 w-[3px] shrink-0 rounded-full", typeBg(o.value))} />
+              <span className={cn("h-3 w-[3px] shrink-0 rounded-full", traitRdv(o.value))} />
               {t(o.label)}
             </span>
           ))}
@@ -644,7 +632,7 @@ export function EventCalendar({
               <div className="flex flex-wrap gap-x-3 gap-y-1.5 px-1">
                 {TYPE_OPTIONS.map((o) => (
                   <span key={o.value} className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
-                    <span aria-hidden className={cn("h-3 w-[3px] shrink-0 rounded-full", typeBg(o.value))} />
+                    <span aria-hidden className={cn("h-3 w-[3px] shrink-0 rounded-full", traitRdv(o.value))} />
                     {t(o.label)}
                   </span>
                 ))}

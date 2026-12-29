@@ -70,7 +70,7 @@ export function refusSendAs(address: string, box: string, list: readonly SendAs[
 // ── Page Mails de l'app : menu « De : » du composeur (gmail-send) ───────────
 
 /** Conseil affiché quand la boîte n'a aucun alias réglé dans Gmail. */
-export const SEND_AS_HINT = "Pour écrire au nom d'une créatrice : Gmail › Paramètres › Comptes › Envoyer des e-mails en tant que";
+export const SEND_AS_HINT = "Pour écrire au nom d'un créateur : Gmail › Paramètres › Comptes › Envoyer des e-mails en tant que";
 
 /**
  * Expéditeur demandé à l'envoi, vérifié contre la liste de Gmail (jamais celle du client).

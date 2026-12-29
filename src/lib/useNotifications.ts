@@ -317,7 +317,7 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
         rowsIn.forEach((e) =>
           out.push({
             id: `mail:${e.gmail_message_id ?? e.created_at}`,
-            title: "Nouvel email reçu",
+            title: "Nouveau mail reçu",
             page: "mails",
             link: buildDeepLink({ open: "mails", ...(e.thread_id ? { thread: e.thread_id } : {}), ...(e.box === "talent" || e.box === "partnerships" ? { box: e.box } : {}) }),
             description: `${e.contact_name || e.contact_email || "Contact"} · ${e.subject || "(sans objet)"}`,

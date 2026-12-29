@@ -235,7 +235,7 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
 - **Une phrase d'aide par page** (`src/lib/viewHints.ts`, `TAB_HINTS` côté créateur), en mots
   simples, derrière le « ? » à côté du titre (`PageFrame`), jamais affichée en permanence.
 - **Règles d'écriture de l'interface** (Marc, 2026-10-22), à respecter partout :
-  - un bouton : un verbe, deux mots maximum (« Écrire », « Copier l'email ») ; une même
+  - un bouton : un verbe, deux mots maximum (« Écrire », « Copier le mail ») ; une même
     action porte le même nom partout ; seul le style (plein ou gris) dit si c'est urgent ;
   - un titre de ligne : 45 caractères maximum, ce qui dépasse va dans le détail ;
   - les métadonnées sous un titre : trois éléments maximum, séparés par « · » ;
@@ -399,7 +399,8 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   appareil est gardée, puis réunie avec les autres dans un seul mail à 18 h
   (`_shared/mailDuSoir*.ts`, envoyé par `gmail-poll`). Tout nouvel envoi `sendTo(sb, { creator })`
   y entre tout seul : donner son `genre`, ou `secours: false` si ce n'est pas une nouveauté (un
-  rappel). Jamais de montant ni de tâche interne dans ce mail.
+  rappel). Seul rappel du mail : un contenu à rendre demain, en tête et dans l'objet, calculé à
+  18 h pour qui n'a aucun appareil. Jamais de montant ni de tâche interne dans ce mail.
 - **Deux boîtes Gmail** (`supabase/functions/_shared/gmailBox.ts`) :
   - partnerships@ passe par la connexion Google OAuth de l'app ;
   - talent@ passe par un compte de service (délégation de domaine).

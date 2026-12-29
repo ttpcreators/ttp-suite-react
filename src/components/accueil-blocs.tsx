@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { ETAPES_REFONTE, type EtapeRefonte } from "@/lib/collabs";
+import { traitRdv } from "@/lib/couleurRdv";
 
 /*
  * Blocs de l'Accueil de la refonte (21 déc. 2026, toile Design validée par Marc) : cartes
@@ -104,9 +105,9 @@ export function CollabsParEtape({ compte, onOpen }: { compte: Record<EtapeRefont
   );
 }
 
-export type RdvDuJour = { id: string; heure: string; titre: string; detail?: string };
+export type RdvDuJour = { id: string; heure: string; titre: string; detail?: string; type: string | null };
 
-/** « Agenda » : les rendez-vous du jour, l'heure à gauche, un trait de couleur devant. */
+/** « Agenda » : les rendez-vous du jour, l'heure à gauche, devant elle le trait à la couleur du type. */
 export function AgendaDuJour({ rdv, onOpen }: { rdv: RdvDuJour[]; onOpen: () => void }) {
   return (
     <CarteAccueil
@@ -122,7 +123,7 @@ export function AgendaDuJour({ rdv, onOpen }: { rdv: RdvDuJour[]; onOpen: () => 
       ) : (
         rdv.map((r) => (
           <button key={r.id} type="button" onClick={onOpen} className="flex w-full gap-3 border-t border-border px-4 py-2.5 text-left transition-colors hover:bg-rowhover md:px-5">
-            <span className="w-[3px] shrink-0 rounded-[2px] bg-stage-brief" aria-hidden />
+            <span className={cn("w-[3px] shrink-0 rounded-[2px]", traitRdv(r.type))} aria-hidden />
             <span className="w-11 shrink-0 pt-0.5 text-[12px] tabular-nums text-foreground/70">{r.heure || "—"}</span>
             <span className="flex min-w-0 flex-col gap-0.5">
               <span className="truncate text-[14px] text-foreground">{r.titre}</span>

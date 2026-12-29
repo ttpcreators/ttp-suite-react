@@ -45,7 +45,7 @@ export const RC_FIELDS: RcField[] = [
   { key: "talentDateNaissance", label: "Date de naissance", type: "date", default: "", group: "Talent" },
   { key: "talentAdresse", label: "Adresse complète", type: "text", default: "", group: "Talent" },
   { key: "talentSiret", label: "SIRET / statut juridique", type: "text", default: "", group: "Talent" },
-  { key: "talentEmailPro", label: "Email professionnel géré", type: "text", default: "", group: "Talent", help: "Requis si gestion de la boîte mail." },
+  { key: "talentEmailPro", label: "Mail professionnel géré", type: "text", default: "", group: "Talent", help: "Requis si gestion de la boîte mail." },
   { key: "talentStatutTva", label: "Statut TVA du Talent", type: "select", default: "franchise", group: "Talent", options: [{ value: "franchise", label: "Franchise en base (non assujetti)" }, { value: "assujetti", label: "Assujetti à la TVA" }] },
 
   { key: "modeDuree", label: "Régime de durée", type: "select", default: "determinee", group: "Durée", options: [{ value: "determinee", label: "Durée déterminée (fin de plein droit)" }, { value: "reconductible", label: "Reconductible" }] },
@@ -57,10 +57,10 @@ export const RC_FIELDS: RcField[] = [
   { key: "preavisJours", label: "Préavis de dénonciation (jours)", type: "number", default: "30", group: "Durée" },
   { key: "essaiActif", label: "Période d'essai réciproque", type: "bool", default: "true", group: "Durée" },
   { key: "essaiJours", label: "Durée période d'essai (jours)", type: "number", default: "15", group: "Durée" },
-  { key: "essaiParEmail", label: "Résiliation d'essai par email admise", type: "bool", default: "false", group: "Durée" },
-  { key: "resiliationLibre", label: "Résiliation libre à tout moment (e-mail ou message)", type: "bool", default: "false", group: "Durée", help: "Remplace l'article 10.1." },
+  { key: "essaiParEmail", label: "Résiliation d'essai par mail admise", type: "bool", default: "false", group: "Durée" },
+  { key: "resiliationLibre", label: "Résiliation libre à tout moment (mail ou message)", type: "bool", default: "false", group: "Durée", help: "Remplace l'article 10.1." },
   { key: "resiliationLibreJours", label: "Préavis de résiliation libre (jours)", type: "number", default: "1", group: "Durée" },
-  { key: "art6Souple", label: "Article 6 simplifié : fin à tout moment par e-mail", type: "bool", default: "false", group: "Durée", help: "Durée indéterminée, résiliation libre par e-mail avec le préavis de dénonciation ci-dessus (30 jours par défaut), sans recommandé ni périodes de reconduction. Remplace aussi l'article 10.1." },
+  { key: "art6Souple", label: "Article 6 simplifié : fin à tout moment par mail", type: "bool", default: "false", group: "Durée", help: "Durée indéterminée, résiliation libre par mail avec le préavis de dénonciation ci-dessus (30 jours par défaut), sans recommandé ni périodes de reconduction. Remplace aussi l'article 10.1." },
 
   { key: "modeCommission", label: "Barème de commission", type: "select", default: "parOrigine", group: "Commission", options: [{ value: "parOrigine", label: "Par origine du deal (apporté / initié)" }, { value: "uniforme", label: "Taux uniforme" }] },
   { key: "regimeFiscalComm", label: "Base de la commission", type: "select", default: "HT", group: "Commission", options: [{ value: "HT", label: "Hors taxes (HT)" }, { value: "TTC", label: "Toutes taxes comprises (TTC)" }] },

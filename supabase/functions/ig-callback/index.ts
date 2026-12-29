@@ -156,7 +156,7 @@ async function suivreAide(sb: SupabaseClient, creatorId: string, name: string | 
 /** Push aux fondateurs : connexion ratée (la raison et quoi faire) ou réussie. */
 async function prevenir(sb: SupabaseClient, creatorId: string, name: string | undefined, raison: Raison | null, handle: string, username?: string, message?: string | null) {
   try {
-    const nom = name || "Une créatrice";
+    const nom = name || "Un créateur";
     await sendTo(sb, { agency: true, audience: "founders" }, makePayload({
       title: raison ? "Instagram : connexion ratée" : "Instagram connecté",
       body: raison ? `${nom} · ${RAISON_AGENCE[raison]}. À faire : ${actionAgence(raison, handle, message)}.` : `${nom}${username ? ` · @${username}` : ""}`,
@@ -178,12 +178,12 @@ async function depuisLien(sb: SupabaseClient, jeton: string): Promise<Response> 
     const { data: c } = l.raison === "expire" && l.creatorId
       ? await sb.from("creators").select("id").eq("id", l.creatorId).maybeSingle<{ id: string }>()
       : { data: null };
-    await noter(sb, { creatorId: c?.id ?? null, via: "lien", etape: "lien", ok: false, message: `lien ${l.raison}${l.creatorId && !c ? ` (créatrice ${l.creatorId})` : ""}` });
+    await noter(sb, { creatorId: c?.id ?? null, via: "lien", etape: "lien", ok: false, message: `lien ${l.raison}${l.creatorId && !c ? ` (créateur ${l.creatorId})` : ""}` });
     return pageFin({ statut: "erreur", raison: "lien_invalide" });
   }
   const { data: c } = await sb.from("creators").select("id, status").eq("id", l.creatorId).maybeSingle<{ id: string; status: string | null }>();
   if (!c || (c.status ?? "").toLowerCase() === "inactif") {
-    await noter(sb, { creatorId: null, via: "lien", etape: "lien", ok: false, message: `créatrice absente ou inactive (${l.creatorId})` });
+    await noter(sb, { creatorId: null, via: "lien", etape: "lien", ok: false, message: `créateur absent ou inactif (${l.creatorId})` });
     return pageFin({ statut: "erreur", raison: "lien_invalide" });
   }
   if (!loginReady()) {

@@ -110,7 +110,7 @@ export function ContractRelanceDialog({ row, email: knownEmail, onClose }: { row
           <div>
             <input value={to} onChange={(e) => setTo(e.target.value)} placeholder="À : adresse@exemple.com" className={field} inputMode="email" aria-label="Destinataire" />
             <p className="mt-1 text-[11.5px] text-faint">
-              {looking ? "Recherche du contact…" : found ? `Adresse trouvée : ${found}` : row.type === "repr" ? "Aucun e-mail sur la fiche du créateur : saisis l'adresse." : row.type === "apporteur" ? "Aucun e-mail dans le contrat de l'apporteur : saisis l'adresse." : `Aucun contact avec e-mail pour ${row.brand || "cette marque"} dans Contacts : saisis l'adresse.`}
+              {looking ? "Recherche du contact…" : found ? `Adresse trouvée : ${found}` : row.type === "repr" ? "Aucun mail sur la fiche du créateur : saisis l'adresse." : row.type === "apporteur" ? "Aucun mail dans le contrat de l'apporteur : saisis l'adresse." : `Aucun contact avec une adresse mail pour ${row.brand || "cette marque"} dans Contacts : saisis l'adresse.`}
             </p>
           </div>
           <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Objet" className={cn(field, "font-medium")} aria-label="Objet" />

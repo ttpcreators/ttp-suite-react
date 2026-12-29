@@ -100,18 +100,20 @@ export function LigneACocher({ titre, detail, late, cocher, onCocher, onOpen }: 
   );
 }
 
-/** Un rendez-vous : un trait de couleur, le titre et son détail, l'heure (ou le jour) à droite. */
-export function CarteRdv({ titre, detail, quand, fait, onClick }: {
+/** Un rendez-vous : le trait à la couleur de son type, le titre et son détail, l'heure (ou le jour) à droite. */
+export function CarteRdv({ titre, detail, quand, trait, fait, onClick }: {
   titre: string;
   detail?: string;
   quand: string;
-  /** Déjà passé : le trait devient gris. */
+  /** La couleur du type (`traitRdv`). Absente : rien de prévu, le trait reste gris. */
+  trait?: string;
+  /** Déjà passé : le titre devient gris, la couleur reste. */
   fait?: boolean;
   onClick: () => void;
 }) {
   return (
     <button type="button" data-haptic="nav" onClick={onClick} className="flex w-full items-center gap-3 rounded-[24px] bg-surface px-[18px] py-3.5 text-left transition-colors active:bg-muted">
-      <span className={cn("h-9 w-1 shrink-0 rounded-full", fait ? "bg-foreground/20" : "bg-primary")} aria-hidden />
+      <span className={cn("h-9 w-1 shrink-0 rounded-full", trait ?? "bg-foreground/20")} aria-hidden />
       <span className="min-w-0 flex-1">
         <span className={cn("block truncate text-[17px] leading-snug", fait ? "text-muted-foreground" : "text-foreground")}>{titre}</span>
         {detail && <span className="line-clamp-2 text-[15px] leading-snug text-muted-foreground">{detail}</span>}

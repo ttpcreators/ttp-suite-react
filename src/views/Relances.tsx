@@ -57,7 +57,7 @@ export function Relances() {
     const { subject, body } = relanceEmail(inv, reminders[inv.id]?.count ?? 0);
     try {
       await navigator.clipboard.writeText(`Objet : ${subject}\n\n${body}`);
-      toast("Email de relance copié ✓");
+      toast("Mail de relance copié ✓");
     } catch {
       toast("Copie impossible, réessaie");
     }
@@ -135,7 +135,7 @@ export function Relances() {
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <button type="button" onClick={() => copyEmail(iv)} className="flex items-center justify-center max-sm:flex-1 gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-semibold max-sm:h-11 text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
-                    <Copy className="h-3.5 w-3.5" /> Copier l'email
+                    <Copy className="h-3.5 w-3.5" /> Copier le mail
                   </button>
                   <button type="button" onClick={() => markReminded(iv.id)} className="flex items-center justify-center max-sm:flex-1 gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-semibold max-sm:h-11 text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
                     <BellRing className="h-3.5 w-3.5" /> Marquer relancé

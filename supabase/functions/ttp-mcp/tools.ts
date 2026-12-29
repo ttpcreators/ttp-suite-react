@@ -120,6 +120,7 @@ import { ESPACE_TOOLS } from "./espace.ts";
 import { compositionDe, grilleDuRoster, optionsDe } from "./grille.ts";
 import { DEAL_TOOLS } from "./deal.ts";
 import { CAPTURES_TOOLS } from "./captures.ts";
+import { FICHIERS_TOOLS } from "./fichiers.ts";
 import { PAGES_VENTE_TOOLS } from "./pagesVente.ts";
 import { QUI_ECRIT_TOOLS, enteteQuiEcrit } from "./quiEcrit.ts";
 import { completerContact, lienLinkedin, type ContactLu } from "../_shared/quiEcrit.ts";
@@ -798,7 +799,7 @@ const strategie: Tool = {
   name: "strategie",
   title: "Stratégie de l'agence",
   description:
-    `La stratégie commerciale de TTP Creators (adoptée par Marc) : qui fait quoi entre Gianni (acquisition) et Marc (closing), passage de relais vers une visio, décisions (commission 25 % des nouveaux contrats, deal minimum 500 € HT, pas de gifting seul), offre et prix (packs, budget avant le prix, droits en plus), recrutement de créatrices, séquences et volumes par canal, temps forts à pitcher maintenant, agences, closing, renouvellement, demandes entrantes, tableau de bord du lundi et limites (RGPD, LinkedIn, Instagram, WhatsApp). À lire au début de chaque passage d'agent et avant de préparer une prospection, une relance, un devis ou un point du lundi.`,
+    `La stratégie commerciale de TTP Creators (adoptée par Marc) : qui fait quoi entre Gianni (acquisition) et Marc (closing), passage de relais vers une visio, décisions (commission 25 % des nouveaux contrats, deal minimum 500 € HT, pas de gifting seul), offre et prix (packs, budget avant le prix, droits en plus), recrutement de créateurs, séquences et volumes par canal, temps forts à pitcher maintenant, agences, closing, renouvellement, demandes entrantes, tableau de bord du lundi et limites (RGPD, LinkedIn, Instagram, WhatsApp). À lire au début de chaque passage d'agent et avant de préparer une prospection, une relance, un devis ou un point du lundi.`,
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
   founder: true,
   run: async (sb) => {
@@ -816,7 +817,7 @@ const devisRelancer: Tool = {
   name: "devis_a_relancer",
   title: "Devis à relancer",
   description:
-    "Les devis envoyés dont une relance est due aujourd'hui (stratégie : relances à J+2, J+5 et J+10 avec une date limite) : référence, marque, créatrice, adresse du client, date d'envoi, relance à faire, date limite (validité du devis) et devis expiré. Pour préparer les relances (brouillons à valider par Marc). Un devis passe « envoyé » dans Facturation → Devis.",
+    "Les devis envoyés dont une relance est due aujourd'hui (stratégie : relances à J+2, J+5 et J+10 avec une date limite) : référence, marque, créateur, adresse du client, date d'envoi, relance à faire, date limite (validité du devis) et devis expiré. Pour préparer les relances (brouillons à valider par Marc). Un devis passe « envoyé » dans Facturation → Devis.",
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
   founder: true,
   run: async (sb) => {
@@ -835,7 +836,7 @@ const tableauLundiTool: Tool = {
   name: "tableau_lundi",
   title: "Tableau de bord du lundi",
   description:
-    "Le tableau de bord du lundi de la stratégie, en deux parties : Gianni (contacts touchés par canal d'après le journal de contact des fiches, taux de réponse, contacts passés à Marc = tâches « Visio : … », créatrices approchées) et Marc (visios faites, devis envoyés, deals signés, montant moyen), pour la semaine dernière et la semaine en cours, puis le mois face aux cibles (montant HT signé, deal moyen, part du créateur principal, carnet traité, agences actives, incidents de conformité relevés par ig-sync : mention « Collaboration commerciale » manquante ou marque concurrente pendant une exclusivité). Finit par « À se dire » au point du lundi commun de Marc et Gianni : les marques passées à Marc pas encore signées ni perdues, les deals signés et perdus de la semaine avec la raison, et les sujets ajoutés par Marc et Gianni dans le fil du point. À lire pour le point du lundi ; un chiffre « non mesuré » ne s'estime pas.",
+    "Le tableau de bord du lundi de la stratégie, en deux parties : Gianni (contacts touchés par canal d'après le journal de contact des fiches, taux de réponse, contacts passés à Marc = tâches « Visio : … », créateurs approchés) et Marc (visios faites, devis envoyés, deals signés, montant moyen), pour la semaine dernière et la semaine en cours, puis le mois face aux cibles (montant HT signé, deal moyen, part du créateur principal, carnet traité, agences actives, incidents de conformité relevés par ig-sync : mention « Collaboration commerciale » manquante ou marque concurrente pendant une exclusivité). Finit par « À se dire » au point du lundi commun de Marc et Gianni : les marques passées à Marc pas encore signées ni perdues, les deals signés et perdus de la semaine avec la raison, et les sujets ajoutés par Marc et Gianni dans le fil du point. À lire pour le point du lundi ; un chiffre « non mesuré » ne s'estime pas.",
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
   founder: true,
   run: async (sb) => {
@@ -3508,9 +3509,9 @@ const inviterRdv: Tool = {
 // elle même (doublons à retirer), et leur suppression (jamais un brouillon écrit à la main).
 const aliasCreateurs: Tool = {
   name: "alias_createurs",
-  title: "Alias mail des créatrices",
+  title: "Alias mail des créateurs",
   description: "Donne l'alias mail de chaque créateur (section « Mails » de sa fiche, ex. prenomnom@ttpcreators.pro) et la boîte où il est réglé en « Envoyer en tant que » dans Gmail. À utiliser AVANT d'écrire au nom d'un créateur (envoyer_en_tant_que dans creer_brouillon_mail, envoyer_mail, envoyer_brouillon) pour prendre le bon alias et la bonne boîte. `createur` (facultatif) : un nom pour filtrer.",
-  inputSchema: { type: "object", properties: { createur: { type: "string", description: "Nom (ou début du nom) de la créatrice" } }, additionalProperties: false },
+  inputSchema: { type: "object", properties: { createur: { type: "string", description: "Nom (ou début du nom) du créateur" } }, additionalProperties: false },
   run: async (sb, _c, a) => {
     const who = str(a.createur, 80).toLowerCase();
     const { data, error } = await sb.from("creator_mail_settings").select("creator, alias, enabled").order("creator");
@@ -3531,7 +3532,7 @@ const aliasCreateurs: Tool = {
         : boxes.some((b) => !b.list) ? "boîtes Gmail non lues : réessaie" : "PAS réglé en « Envoyer en tant que » dans Gmail : envoi en son nom impossible";
       return `- ${titleCase(String(r.creator))} : ${alias} · ${where}${r.enabled === false ? " · section Mails coupée" : ""}`;
     });
-    return ok(`# Alias mail des créatrices\n${lines.join("\n")}\n\nRien ne part sans un « oui » explicite : montrer l'adresse d'envoi (« De »), les destinataires et le texte avant.`);
+    return ok(`# Alias mail des créateurs\n${lines.join("\n")}\n\nRien ne part sans un « oui » explicite : montrer l'adresse d'envoi (« De »), les destinataires et le texte avant.`);
   },
 };
 
@@ -5838,7 +5839,7 @@ const postsCreateur: Tool = {
 const sourcing: Tool = {
   name: "sourcing",
   title: "Sourcing et radar à marques",
-  description: "Page Sourcing : radar à marques (marques citées par les créatrices, les plus actives d'abord, avec le nombre de posts et de partenariats payés) et agences concurrentes suivies (abonnés). Filtre facultatif par marque. Avec `chaudes` : les marques confirmées, absentes du carnet, qui ont payé un partenariat ces `jours` derniers jours (30 par défaut) à un créateur suivi par le radar, les plus suivies d'abord : à prospecter en premier (décision de Gianni du 25/11).",
+  description: "Page Sourcing : radar à marques (marques citées par les créateurs, les plus actives d'abord, avec le nombre de posts et de partenariats payés) et agences concurrentes suivies (abonnés). Filtre facultatif par marque. Avec `chaudes` : les marques confirmées, absentes du carnet, qui ont payé un partenariat ces `jours` derniers jours (30 par défaut) à un créateur suivi par le radar, les plus suivies d'abord : à prospecter en premier (décision de Gianni du 25/11).",
   inputSchema: {
     type: "object",
     properties: {
@@ -5876,7 +5877,7 @@ const sourcing: Tool = {
     const rivals = ((rv as Json[] | null) ?? []).filter((r) => !r.self);
     return ok([
       `# Radar à marques · ${brands.length} affichée(s)`,
-      ...brands.map((b) => `- @${b.brand} · ${b.n} post(s), ${b.paid} payé(s), ${b.creators} créatrice(s)${b.status ? ` · ${b.status}` : ""} · vu ${b.last}`),
+      ...brands.map((b) => `- @${b.brand} · ${b.n} post(s), ${b.paid} payé(s), ${b.creators} créateur(s)${b.status ? ` · ${b.status}` : ""} · vu ${b.last}`),
       `## Agences concurrentes suivies · ${rivals.length}`,
       ...rivals.map((r) => `- @${r.username}${(r.data as Json | null)?.followers ? ` · ${compact(Number((r.data as Json).followers))} abonnés` : ""}`),
     ].join("\n"));
@@ -5919,7 +5920,7 @@ const baseCreateurs: Tool = {
   name: "base_createurs",
   title: "Base créateurs (façon Kolsquare)",
   description:
-    "Cherche dans la Base créateurs de TTP : tous les comptes Instagram déjà lus par l'agence (radars, araignée, Scouting, veille), filtrables comme la page Prospection › Base créateurs : niche, ville, abonnés min/max, engagement minimum (en %), actif ces 30 jours, partenariats déjà faits, sans agence, hors roster et Scouting. Pour « trouve-moi 5 créatrices running à Lyon », préparer une sélection pour une marque ou repérer des talents à recruter. Avec `liste` : montre une liste déjà préparée pour une marque (son titre ou son adresse). Les créateurs retirés à leur demande (RGPD) n'apparaissent jamais. Lecture seule.",
+    "Cherche dans la Base créateurs de TTP : tous les comptes Instagram déjà lus par l'agence (radars, araignée, Scouting, veille), filtrables comme la page Prospection › Base créateurs : niche, ville, abonnés min/max, engagement minimum (en %), actif ces 30 jours, partenariats déjà faits, sans agence, hors roster et Scouting. Pour « trouve-moi 5 créateurs running à Lyon », préparer une sélection pour une marque ou repérer des talents à recruter. Avec `liste` : montre une liste déjà préparée pour une marque (son titre ou son adresse). Les créateurs retirés à leur demande (RGPD) n'apparaissent jamais. Lecture seule.",
   inputSchema: {
     type: "object",
     properties: {
@@ -6200,6 +6201,7 @@ export const TOOLS: Tool[] = [
   ...DEAL_TOOLS,
   ...FICHE_TOOLS,
   ...CAPTURES_TOOLS,
+  ...FICHIERS_TOOLS,
   ...PAGES_VENTE_TOOLS,
   ...QUI_ECRIT_TOOLS,
   ...SIGNATURE_TOOLS,

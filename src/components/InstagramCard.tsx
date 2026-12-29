@@ -171,7 +171,7 @@ export function InstagramCard({ creatorId, name, ig, onChange, className }: {
               type="button"
               onClick={copierLien}
               disabled={!!busy}
-              title="Lien signé, valable 7 jours, pour cette créatrice seulement : elle l'ouvre sans se connecter à TTP Suite"
+              title="Lien signé, valable 7 jours, pour ce créateur seulement : il l'ouvre sans se connecter à TTP Suite"
               className={BTN_RESEAU}
             >
               {busy === "lien" ? <Spin size={14} /> : <Copy className="h-3.5 w-3.5" />} Copier le lien de connexion

@@ -40,7 +40,7 @@ function Choix({ on, onClick, children }: { on: boolean; onClick: () => void; ch
 }
 
 /** Feuille d'iOS sur téléphone, fenêtre au milieu sur ordinateur : même contenu. */
-function Fenetre({ title, submitLabel, disabled, onClose, onSubmit, children }: { title: string; submitLabel: string; disabled: boolean; onClose: () => void; onSubmit: (e: FormEvent) => void; children: ReactNode }) {
+export function Fenetre({ title, submitLabel, disabled, onClose, onSubmit, children }: { title: string; submitLabel: string; disabled: boolean; onClose: () => void; onSubmit: (e: FormEvent) => void; children: ReactNode }) {
   const ios = useIosPhone();
   const t = useT();
   if (ios) return <FeuilleFormulaire title={title} onClose={onClose} onSubmit={onSubmit} submitLabel={submitLabel} disabled={disabled}>{children}</FeuilleFormulaire>;

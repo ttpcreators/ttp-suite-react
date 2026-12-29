@@ -1194,7 +1194,7 @@ function ProposeDialog({ price, initialBrand, onClose, onSave }: { price: string
         </label>
         <label className="flex flex-col gap-1.5">
           <span className="text-[13px] font-medium text-muted-foreground"><TitreChamp>Contact</TitreChamp></span>
-          <input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Prénom, email…" className={field} />
+          <input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Prénom, mail…" className={field} />
         </label>
         <button type="submit" disabled={!brand.trim() || busy} className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40">
           <Send className="h-4 w-4" /> Proposer

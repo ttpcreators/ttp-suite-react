@@ -74,7 +74,7 @@ const FILTERS: { v: Filter; label: string }[] = [
   { v: "toutes", label: "Toutes" },
   { v: "repondre", label: "À répondre" },
   { v: "fiches", label: "Avec fiche" },
-  { v: "emails", label: "Email trouvé" },
+  { v: "emails", label: "Mail trouvé" },
   { v: "sans", label: "Sans fiche" },
   { v: "masquees", label: "Masquées" },
 ];
@@ -330,7 +330,7 @@ export function Messages() {
       setState({ data: { ok: false, why: r.error ?? "reseau", detail: (r as { detail?: string }).detail ?? null }, at: new Date().toISOString() });
       return toast(r.error === "migration_manquante" ? "Pas encore activé (mise à jour en attente)." : "Lecture des messages impossible : voir le message en haut");
     }
-    toast(`${r.threads ?? 0} conversation${(r.threads ?? 0) > 1 ? "s" : ""} à jour${r.touches ? ` · ${r.touches} échange${r.touches > 1 ? "s" : ""} noté${r.touches > 1 ? "s" : ""} en prospection` : ""}${r.emails ? ` · ${r.emails} email${r.emails > 1 ? "s" : ""} ajouté${r.emails > 1 ? "s" : ""} aux fiches` : ""}${r.left ? ` · ${r.left} à lire au prochain passage` : ""}`);
+    toast(`${r.threads ?? 0} conversation${(r.threads ?? 0) > 1 ? "s" : ""} à jour${r.touches ? ` · ${r.touches} échange${r.touches > 1 ? "s" : ""} noté${r.touches > 1 ? "s" : ""} en prospection` : ""}${r.emails ? ` · ${r.emails} mail${r.emails > 1 ? "s" : ""} ajouté${r.emails > 1 ? "s" : ""} aux fiches` : ""}${r.left ? ` · ${r.left} à lire au prochain passage` : ""}`);
     setReload((n) => n + 1);
   };
 
@@ -392,7 +392,7 @@ export function Messages() {
       <PageHeaderRow>
         <PhoneMenu items={current ? [] : [
           { key: "sync", label: syncing ? "Actualisation…" : "Actualiser", icon: RefreshCw, onClick: () => { if (!syncing) void sync(); } },
-          ...(counts.emails > 0 ? [{ key: "emails", label: counts.emails > 1 ? `Copier les ${counts.emails} emails` : "Copier l'email", icon: Mail, onClick: () => setEmailsOpen(true) }] : []),
+          ...(counts.emails > 0 ? [{ key: "emails", label: counts.emails > 1 ? `Copier les ${counts.emails} mails` : "Copier le mail", icon: Mail, onClick: () => setEmailsOpen(true) }] : []),
         ]} />
         <button type="button" onClick={() => void sync()} disabled={syncing} className="ios-phone-hide flex h-10 items-center gap-1.5 rounded-[14px] border border-input bg-surface px-3.5 text-[14px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-50">
           <RefreshCw className={cn("h-3.5 w-3.5", syncing && "animate-spin")} /> Actualiser
@@ -436,11 +436,11 @@ export function Messages() {
         <div className="flex flex-col">
           <label className="relative block">
             <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
-            <input type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Chercher un nom, un @, un mot, un email" className="h-11 w-full bg-field pl-10 pr-10 [&::-webkit-search-cancel-button]:hidden text-[16px] outline-none placeholder:text-faint" />
+            <input type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Chercher un nom, un @, un mot, un mail" className="h-11 w-full bg-field pl-10 pr-10 [&::-webkit-search-cancel-button]:hidden text-[16px] outline-none placeholder:text-faint" />
             {q && <button type="button" onClick={() => setQ("")} className="absolute right-0 top-0 grid h-11 w-11 place-items-center text-faint" aria-label="Effacer"><X className="h-4 w-4" /></button>}
           </label>
           <div className="-mx-4 mt-2.5 flex items-center gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {[{ v: "toutes", label: "Tout", n: 0 }, { v: "repondre", label: "À répondre", n: counts.repondre }, { v: "emails", label: "Email trouvé", n: counts.emails }].map((c) => (
+            {[{ v: "toutes", label: "Tout", n: 0 }, { v: "repondre", label: "À répondre", n: counts.repondre }, { v: "emails", label: "Mail trouvé", n: counts.emails }].map((c) => (
               <button key={c.v} type="button" aria-pressed={filter === c.v} data-haptic="nav" onClick={() => changerFiltre(c.v)} className={cn("puce", filter === c.v && "puce-on")}>
                 {c.label}
                 {c.n > 0 && <span className="tabular-nums opacity-60">{c.n}</span>}
@@ -508,7 +508,7 @@ export function Messages() {
             <div className="flex items-center gap-2">
             <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Chercher un nom, un @, un mot, un email" className="h-9 w-full rounded-[14px] border border-input bg-surface pl-8 pr-8 text-[13px] outline-none placeholder:text-faint focus:border-primary max-md:h-11" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Chercher un nom, un @, un mot, un mail" className="h-9 w-full rounded-[14px] border border-input bg-surface pl-8 pr-8 text-[13px] outline-none placeholder:text-faint focus:border-primary max-md:h-11" />
               {q && <button type="button" onClick={() => setQ("")} className="absolute right-1 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center text-faint hover:text-foreground" aria-label="Effacer"><X className="h-3.5 w-3.5" /></button>}
             </div>
             </div>
@@ -545,12 +545,12 @@ export function Messages() {
                 <p>Les messages arrivent en direct. Instagram ne donne que les 20 derniers de chaque conversation.</p>
                 <p><span className="font-medium text-foreground">Répondre</span> : ici dans les 24 h après son message. Après, seulement sur Instagram.</p>
                 <p><span className="font-medium text-foreground">Dossiers</span> : range avec « Classer », crée un dossier avec « + ».</p>
-                <p><span className="font-medium text-foreground">Fiches contact</span> : l'email donné en message s'ajoute tout seul à la fiche.</p>
+                <p><span className="font-medium text-foreground">Fiches contact</span> : le mail donné en message s'ajoute tout seul à la fiche.</p>
                 <p><span className="font-medium text-foreground">Radar à marques</span> : les marques à qui tu parles déjà sont mises de côté.</p>
               </HelpTip>
               {counts.emails > 0 && (
                 <button type="button" onClick={() => setEmailsOpen(true)} className="ml-auto shrink-0 font-medium text-foreground/80 transition-colors hover:text-foreground">
-                  {counts.emails} email{counts.emails > 1 ? "s" : ""} à copier
+                  {counts.emails} mail{counts.emails > 1 ? "s" : ""} à copier
                 </button>
               )}
             </div>
@@ -566,7 +566,7 @@ export function Messages() {
                       <span className="truncate text-[14px] leading-5 text-foreground max-md:text-[15px]">{display(t)}</span>
                       <span className="shrink-0 text-[12px] leading-5 tabular-nums text-faint">{t.updated_at ? since(t.updated_at) : ""}</span>
                     </div>
-                    <p className="truncate text-[13px] leading-5 text-foreground/75 max-md:text-[14px]" title={[...labelsOf(t.id), t.contact_id ? "Fiche contact" : "", t.emails?.length ? "Email trouvé" : ""].filter(Boolean).join(" · ") || undefined}>
+                    <p className="truncate text-[13px] leading-5 text-foreground/75 max-md:text-[14px]" title={[...labelsOf(t.id), t.contact_id ? "Fiche contact" : "", t.emails?.length ? "Mail trouvé" : ""].filter(Boolean).join(" · ") || undefined}>
                       {hit ? <Rich text={hit} q={q} /> : <>{t.last_from_me ? <span className="text-faint">Toi : </span> : ""}{t.last_text}</>}
                     </p>
                   </div>
@@ -650,18 +650,18 @@ function EmailsPanel({ threads, contacts, onClose, onOpen }: {
       const t = sansFormule(v);
       return /[";\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
     };
-    const lines = [["Email", "Nom", "Instagram", "Fiche contact", "Dernier échange"], ...shown.map((r) => [
+    const lines = [["Mail", "Nom", "Instagram", "Fiche contact", "Dernier échange"], ...shown.map((r) => [
       r.email, r.t.name ?? "", r.t.username ? `@${r.t.username}` : "", r.fiche ?? "", r.t.updated_at ? new Date(r.t.updated_at).toLocaleDateString("fr-FR") : "",
     ])].map((l) => l.map(cell).join(";"));
     telechargerFichier(new File(["\ufeff" + lines.join("\r\n")], `emails-dm-instagram-${new Date().toISOString().slice(0, 10)}.csv`, { type: "text/csv;charset=utf-8" }));
   };
   return (
-    <Overlay className="fixed inset-0 z-[110] flex items-center justify-center bg-black/40 p-4" onClose={onClose} label="Emails trouvés">
+    <Overlay className="fixed inset-0 z-[110] flex items-center justify-center bg-black/40 p-4" onClose={onClose} label="Mails trouvés">
       <div className="flex max-h-[85dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[20px] border border-border bg-surface shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2 border-b border-border px-5 py-3.5">
           <Mail className="h-4 w-4 text-muted-foreground" />
           <div className="min-w-0 flex-1">
-            <div className="text-[15px] font-medium text-foreground">Emails trouvés dans les DM</div>
+            <div className="text-[15px] font-medium text-foreground">Mails trouvés dans les DM</div>
             <div className="text-[12px] text-muted-foreground">{rows.length} adresse{rows.length > 1 ? "s" : ""} donnée{rows.length > 1 ? "s" : ""} en message</div>
           </div>
           <button type="button" onClick={onClose} aria-label="Fermer" className="grid h-8 w-8 place-items-center rounded-full text-faint hover:bg-rowhover hover:text-foreground"><X className="h-4 w-4" /></button>
@@ -669,7 +669,7 @@ function EmailsPanel({ threads, contacts, onClose, onOpen }: {
         <div className="flex flex-wrap items-center gap-2 border-b border-border px-5 py-2.5">
           <div className="relative min-w-[200px] flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un email, un nom, une marque…" className="w-full rounded-md border border-border bg-surface py-2 pl-8 pr-3 text-[13px] outline-none focus:border-primary max-md:text-[16px]" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un mail, un nom, une marque…" className="w-full rounded-md border border-border bg-surface py-2 pl-8 pr-3 text-[13px] outline-none focus:border-primary max-md:text-[16px]" />
           </div>
           <button type="button" onClick={() => void copy(shown.map((r) => r.email).join(", "), `${shown.length} adresse${shown.length > 1 ? "s" : ""} copiée${shown.length > 1 ? "s" : ""}`)} disabled={!shown.length} className={BTN}><Copy className="h-3 w-3" /> Tout copier</button>
           <button type="button" onClick={exportCsv} disabled={!shown.length} className={BTN}>Exporter (Excel)</button>
@@ -694,7 +694,7 @@ function EmailsPanel({ threads, contacts, onClose, onOpen }: {
               <button type="button" onClick={() => onOpen(r.t.id)} className={BTN}>Conversation</button>
             </div>
           )) : (
-            <p className="px-5 py-10 text-center text-[13px] text-muted-foreground">{rows.length ? "Aucun email ne correspond." : "Aucun email pour l'instant."}</p>
+            <p className="px-5 py-10 text-center text-[13px] text-muted-foreground">{rows.length ? "Aucun mail ne correspond." : "Aucun mail pour l'instant."}</p>
           )}
         </div>
       </div>
@@ -1016,7 +1016,7 @@ function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels,
       {!!t.emails?.length && (
         <div className="flex flex-wrap items-center gap-2 border-b border-border bg-primary/[0.04] px-4 py-2 text-[12px]">
           <Mail className="h-3.5 w-3.5 text-muted-foreground" />
-          <span className="text-muted-foreground">Email{t.emails.length > 1 ? "s" : ""} donné{t.emails.length > 1 ? "s" : ""} :</span>
+          <span className="text-muted-foreground">Mail{t.emails.length > 1 ? "s" : ""} donné{t.emails.length > 1 ? "s" : ""} :</span>
           {t.emails.map((e) => (
             <button key={e} type="button" onClick={() => void copy(e)} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">{e}<Copy className="h-3 w-3" /></button>
           ))}

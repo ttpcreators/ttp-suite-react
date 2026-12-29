@@ -261,7 +261,7 @@ export function Acces() {
   const { query } = useSearch();
   const creators = useCreators();
 
-  // Sous-page (nav 3e niveau) : « Comptes app » (défaut) ou « E-mails créateurs » (coffre).
+  // Sous-page (nav 3e niveau) : « Comptes app » (défaut) ou « Boîtes mail » (coffre).
   const navSub = useNavSub();
   const setNavSub = useSetNavSub(); // remonte le choix à la sidebar
   const [section, setSection] = useState<"comptes" | "emails">("comptes");
@@ -304,7 +304,7 @@ export function Acces() {
     if (busy) return;
     const mail = email.trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) {
-      toast("Email invalide");
+      toast("Mail invalide");
       return;
     }
     if (pwd.length < MIN_MOT_DE_PASSE) {
@@ -327,8 +327,8 @@ export function Acces() {
         res = (await (fnErr as { context: { json: () => Promise<unknown> } }).context.json().catch(() => null)) as typeof res;
       if (fnErr || !res?.ok) {
         const map: Record<string, string> = {
-          email_deja_utilise: "Cet email a déjà un compte",
-          email_invalide: "Email invalide",
+          email_deja_utilise: "Cette adresse mail a déjà un compte",
+          email_invalide: "Mail invalide",
           mot_de_passe_trop_court: `Mot de passe trop court (${MIN_MOT_DE_PASSE} caractères min)`,
           createur_requis: "Choisis le créateur",
           createur_inconnu: "Ce créateur n'a pas de fiche dans le roster",
@@ -369,11 +369,11 @@ export function Acces() {
         res = (await (fnErr as { context: { json: () => Promise<unknown> } }).context.json().catch(() => null)) as typeof res;
       if (fnErr || !res?.ok) {
         const map: Record<string, string> = {
-          compte_introuvable: "Aucun compte de connexion pour cet email",
+          compte_introuvable: "Aucun compte de connexion pour cette adresse mail",
           reset_fondateur_refuse: "Un autre fondateur change lui même son mot de passe",
           reset_profil_absent: "Ce compte n'a pas de profil dans l'app : nouveau mot de passe refusé",
           unauthorized: "Action réservée aux fondateurs",
-          email_invalide: "Email invalide",
+          email_invalide: "Mail invalide",
         };
         toast(map[res?.error ?? ""] ?? "Nouveau mot de passe impossible, réessaie");
         return;
@@ -437,7 +437,7 @@ export function Acces() {
 
   const form = (
     <InlineForm open={formOpen} title="Nouvel accès" onClose={() => setFormOpen(false)} onSubmit={submit}>
-      <TextField label="Email" type="email" value={email} onChange={setEmail} placeholder="prenom@exemple.com" />
+      <TextField label="Mail" type="email" value={email} onChange={setEmail} placeholder="prenom@exemple.com" />
       <div className="flex items-end gap-2">
         <TextField label="Mot de passe" value={pwd} onChange={setPwd} />
         <button
@@ -476,7 +476,7 @@ export function Acces() {
   );
 
   return (
-    // Sous-pages en onglets « dossier » (comme Agents) : Comptes app / E-mails créateurs,
+    // Sous-pages en onglets « dossier » (comme Agents) : Comptes app / Boîtes mail,
     // synchronisées avec la sidebar. Le coffre, ouvert une fois, reste monté (masqué).
     <FolderTabs
       label="Sous-pages des accès"
@@ -484,7 +484,7 @@ export function Acces() {
      
       items={[
         { value: "comptes", label: "Comptes app", count: loading || error ? undefined : rows.length },
-        { value: "emails", label: "Identifiants des créateurs", short: "Identifiants" },
+        { value: "emails", label: "Boîtes mail des créateurs", short: "Boîtes mail" },
       ]}
       value={section}
       onValueChange={(v) => {

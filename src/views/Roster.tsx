@@ -233,7 +233,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
       return;
     }
     if (email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) {
-      toast("Email invalide");
+      toast("Mail invalide");
       return;
     }
     // Tout est relié par le NOM du créateur : deux fiches au même nom partageraient leurs
@@ -413,7 +413,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
         </Groupe>
         {/* Son adresse perso : Alfred crée son accès à l'espace créateur avec elle (26 déc. 2026). */}
         <Groupe note="Elle sert à créer son espace.">
-          <TextField label="Email perso" value={email} onChange={setEmail} placeholder="prenom@exemple.com" keyboard="email" />
+          <TextField label="Mail perso" value={email} onChange={setEmail} placeholder="prenom@exemple.com" keyboard="email" />
         </Groupe>
       </InlineForm>
 
