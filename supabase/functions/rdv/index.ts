@@ -20,6 +20,7 @@
 
 import { APP_TIMEZONE, CALENDAR_ID, gcalFetch, getAccessToken, getServiceClient, triggerSync } from "../_shared/google.ts";
 import { mimeMessage } from "../_shared/backup.ts";
+import { envoyerMime } from "../_shared/gmailBox.ts";
 import { readAppState } from "../_shared/appState.ts";
 import { meetEventBody, meetLinkOf } from "../_shared/meetEvent.ts";
 import { deepLinkUrl, makePayload, pushReady, sendTo } from "../_shared/push.ts";
@@ -46,12 +47,7 @@ async function telegramMarc(text: string): Promise<void> {
 async function mailAgence(sb: Sb, m: { subject: string; html: string }): Promise<void> {
   const boite = `partnerships@${AGENCY_DOMAIN}`;
   const token = await getAccessToken(sb);
-  const res = await fetch("https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "message/rfc822" },
-    body: mimeMessage({ from: `TTP Suite <${boite}>`, to: [boite], subject: m.subject, html: m.html }),
-    signal: AbortSignal.timeout(8000),
-  });
+  const res = await envoyerMime(token, mimeMessage({ from: `TTP Suite <${boite}>`, to: [boite], subject: m.subject, html: m.html }), 8000);
   if (!res.ok) console.error("rdv mail agence", res.status);
 }
 

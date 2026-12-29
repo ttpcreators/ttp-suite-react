@@ -10,6 +10,7 @@
 // Dans un fil, la créatrice ne voit que les messages qui la concernent (concernedMessages).
 // ============================================================================
 
+import { EN_TETE_APP } from "../_shared/mailKind.ts";
 import { texteSur } from "../_shared/texteSur.ts";
 
 export type GHeader = { name: string; value: string };
@@ -49,9 +50,13 @@ export function addressesIn(value: string): string[] {
   return out;
 }
 
-/** Message visible ? (on ignore les brouillons, la corbeille et le spam). */
+/**
+ * Message visible ? On ignore les brouillons, la corbeille, le spam, et le mail du soir : il invite
+ * le créateur à ouvrir son espace, il n'a rien à faire dedans (il y serait quand son adresse perso
+ * est aussi une de ses adresses).
+ */
 export function isVisibleMessage(m: GMessageLite): boolean {
-  return !(m.labelIds ?? []).some((l) => HIDDEN_LABELS.includes(l));
+  return !(m.labelIds ?? []).some((l) => HIDDEN_LABELS.includes(l)) && !header(m.headers, EN_TETE_APP);
 }
 
 /** Le message concerne-t-il cette créatrice (une de ses adresses dans un en-tête OU libellé) ? */

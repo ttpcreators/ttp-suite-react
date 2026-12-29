@@ -18,6 +18,8 @@
 
 import { ligneConnexionIg, type EssaiIg } from "../_shared/igConnexion.ts";
 import { deepLinkUrl, makePayload, sendTo } from "../_shared/push.ts";
+import { auraUnMail, prochainMail } from "../_shared/mailDuSoirDb.ts";
+import { contientMontant } from "../_shared/montant.ts";
 import { erreurBase, garderPour, ligneQui, pourDuTitre, resoudrePour, type PersonneMcp } from "../_shared/tacheResponsable.ts";
 import { ligneFicheCreateur, lignePage } from "../_shared/lienApp.ts";
 import { refusCachetOutil } from "../_shared/cachet.ts";
@@ -4460,7 +4462,7 @@ const ONGLETS_CREATEUR: Record<string, string> = { missions: "missions", plannin
 const prevenirCreateur: Tool = {
   name: "prevenir_createur",
   title: "Prévenir un créateur dans son espace",
-  description: "Envoie une notification sur le téléphone d'un créateur (espace TTP), qui ouvre l'onglet donné : à chaque étape de sa collab (« La marque a validé ta vidéo », « Publie jeudi à 18 h »). Court (140 caractères), dans SA langue (fiche_createur), jamais de montant ni d'info d'un autre créateur. En plus du WhatsApp, pas à sa place.",
+  description: "Envoie une notification sur le téléphone d'un créateur (espace TTP), qui ouvre l'onglet donné : à chaque étape de sa collab (« La marque a validé ta vidéo », « Publie jeudi à 18 h »). Court (140 caractères), dans SA langue (fiche_createur), jamais de montant ni d'info d'un autre créateur. S'il n'a pas les notifications, ce mot part dans son mail de 18 h (la réponse le dit). En plus du WhatsApp, pas à sa place.",
   write: true,
   inputSchema: {
     type: "object",
@@ -4481,7 +4483,7 @@ const prevenirCreateur: Tool = {
     if (!message || message.length > 140) return fail("Message vide ou de plus de 140 caractères.");
     const ton = refusTon(`${str(a.titre, 40)}\n${message}`, await marquesAuxLettresTriplees(sb, `${str(a.titre, 40)}\n${message}`));
     if (ton) return fail(ton.replace("Brouillon non créé", "Rien n'est parti"));
-    if (/\d[\d\s.,]*\s?(€|eur|euros?|\$|usd)\b/i.test(message)) return fail("Pas de montant dans une notification (elle s'affiche sur l'écran verrouillé).");
+    if (contientMontant(`${str(a.titre, 40)}\n${message}`)) return fail("Pas de montant dans une notification (elle s'affiche sur l'écran verrouillé).");
     const collabId = str(a.collab, 40);
     if (collabId) {
       const { data: col } = /^[0-9a-f-]{36}$/i.test(collabId) ? await sb.from("collabs").select("brand, creator").eq("id", collabId).maybeSingle<{ brand: string; creator: string | null }>() : { data: null };
@@ -4492,7 +4494,12 @@ const prevenirCreateur: Tool = {
     const lang = c?.lang === "en" ? "en" : "fr";
     const tab = ONGLETS_CREATEUR[str(a.onglet, 20)] ?? "missions";
     const r = await sendTo(sb, { creator: found.name }, makePayload({ kind: "agency-activity", url: deepLinkUrl({ open: "cs-tab", tab, ...(collabId && (tab === "missions" || tab === "gains") ? { item: collabId } : {}) }), lang, title: str(a.titre, 40) || "TTP", body: message, tag: `ttp-alfred-${Date.now()}` }, { capitalize: true }));
-    if (!r.total) return ok(`${titleCase(found.name)} n'a pas activé les notifications sur son téléphone : rien n'est parti. Passe par WhatsApp.`);
+    if (!r.sent) {
+      const cause = r.total ? "La notification n'est arrivée sur aucun appareil" : "Il n'a pas activé les notifications sur son téléphone";
+      const now = new Date();
+      const mail = r.gardees ? await auraUnMail(sb, found.name, Deno.env.get("AGENCY_MAIL_DOMAIN") ?? "ttpcreators.pro", now) : false;
+      return ok(`${titleCase(found.name)} n'est pas encore prévenu. ${cause} : ${mail ? `ce mot sera dans son mail de ${prochainMail(now)}, à 18 h. Si c'est pressé, passe par WhatsApp.` : "rien n'est parti. Passe par WhatsApp."}`);
+    }
     return ok(`✓ Notification envoyée à ${titleCase(found.name)} (${r.sent} appareil(s)) : « ${message} »`);
   },
 };

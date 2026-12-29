@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  addressList, addressesIn, aliasQuery, aliasRefused, brandOf, cleanComment, concernedMessages, displayName, isMailStatus, isSharedBox,
+  addressList, addressesIn, aliasQuery, aliasRefused, brandOf, cleanComment, concernedMessages, displayName, isMailStatus, isSharedBox, isVisibleMessage,
   maskAgencyAddresses, messageMatches, normEmail, parseChoice, splitAddressList, threadMatches, writesOutside, type GMessageLite,
 } from "../../supabase/functions/creator-mail/logic.ts";
 import { autoStatusOf, buildFeed, choiceOf, type MailNote, type MailStatusEvent } from "./creatorMail";
@@ -34,6 +34,12 @@ describe("creator-mail : appartenance d'un fil", () => {
     expect(messageMatches(msg({ To: ALIAS }, ["DRAFT"]), ALIAS, null)).toBe(false);
     expect(messageMatches(msg({ To: ALIAS }, ["TRASH"]), ALIAS, null)).toBe(false);
     expect(messageMatches(msg({ To: ALIAS }, ["SPAM"]), ALIAS, null)).toBe(false);
+  });
+
+  it("ignore le mail du soir envoyé par l'app, même à une de ses adresses", () => {
+    expect(isVisibleMessage(msg({ To: ALIAS }))).toBe(true);
+    expect(isVisibleMessage(msg({ To: ALIAS, "x-ttp-auto": "mail-du-soir" }))).toBe(false);
+    expect(messageMatches(msg({ To: ALIAS, "X-TTP-Auto": "mail-du-soir" }), ALIAS, null)).toBe(false);
   });
 
   it("accepte le libellé manuel même sans alias", () => {

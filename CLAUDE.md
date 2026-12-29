@@ -395,6 +395,11 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   `src/lib/deepLink.ts`. Réception et affichage dans `public/sw.js` ; abonnement côté app
   dans `src/lib/push.ts`. Sur iPhone, le push ne marche que dans l'app installée sur l'écran
   d'accueil.
+- **Mail du soir** (Marc, 29 déc. 2026) : une notification à un créateur qui n'atteint aucun
+  appareil est gardée, puis réunie avec les autres dans un seul mail à 18 h
+  (`_shared/mailDuSoir*.ts`, envoyé par `gmail-poll`). Tout nouvel envoi `sendTo(sb, { creator })`
+  y entre tout seul : donner son `genre`, ou `secours: false` si ce n'est pas une nouveauté (un
+  rappel). Jamais de montant ni de tâche interne dans ce mail.
 - **Deux boîtes Gmail** (`supabase/functions/_shared/gmailBox.ts`) :
   - partnerships@ passe par la connexion Google OAuth de l'app ;
   - talent@ passe par un compte de service (délégation de domaine).

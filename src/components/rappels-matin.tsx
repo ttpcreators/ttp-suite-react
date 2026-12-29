@@ -1,20 +1,56 @@
 import { useEffect, useState } from "react";
-import { Sunrise } from "@/components/icons";
+import { Mail, Sunrise, type LucideIcon } from "@/components/icons";
 import { HelpTip } from "@/components/ui/help-tip";
 import { toast } from "@/components/ui/toast";
 import { haptic } from "@/lib/haptics";
 import { useT } from "@/lib/i18n";
+import type { ReglageCreateur } from "@/lib/rappelsMatin";
 import { ecrireRappelsMatin, lireRappelsMatin } from "@/lib/rappelsMatinDb";
 import { cn } from "@/lib/utils";
+
+type Props = { creator: string; preview?: boolean };
 
 /**
  * « Rappels du matin » (Plus › Réglages de l'espace créateur) : le créateur coupe ou remet le
  * rappel que daily-digest lui envoie chaque matin (au plus un : contenu à rendre, stats, brief
- * à lire ; règles supabase/functions/_shared/rappelsCreateurs.ts). Colonne
- * `creators.rappels_matin` (SQL 2026-11-30) : tant qu'elle manque ou si la lecture échoue,
- * rien n'est affiché. Aperçu par l'agence : affiché, sans pouvoir le changer.
+ * à lire ; règles supabase/functions/_shared/rappelsCreateurs.ts).
  */
-export function RappelsMatin({ creator, preview = false }: { creator: string; preview?: boolean }) {
+export function RappelsMatin(props: Props) {
+  const t = useT();
+  return (
+    <Interrupteur
+      {...props}
+      reglage="rappels_matin"
+      icon={Sunrise}
+      label={t("Rappels du matin")}
+      aide={t("Chaque matin, au plus une notification : un contenu à rendre, tes stats à envoyer ou un brief à lire. Il faut que les notifications soient activées.")}
+    />
+  );
+}
+
+/**
+ * « Mail du soir », juste en dessous : le créateur coupe ou remet le mail de 18 h, envoyé
+ * seulement quand aucune notification ne l'atteint (supabase/functions/_shared/mailDuSoirDb.ts).
+ * Le lien « Ne plus recevoir ce mail » mène ici.
+ */
+export function MailDuSoir(props: Props) {
+  const t = useT();
+  return (
+    <Interrupteur
+      {...props}
+      reglage="mail_du_soir"
+      icon={Mail}
+      label={t("Mail du soir")}
+      aide={t("Si aucune notification ne t'arrive, un mail te dit à 18 h ce qu'il y a de nouveau. Un seul par jour, et rien si tu as ouvert ton espace depuis.")}
+    />
+  );
+}
+
+/**
+ * Un réglage du créateur, dans sa colonne de `creators` : tant qu'elle manque ou si la lecture
+ * échoue, rien n'est affiché. Aperçu par l'agence : affiché, sans pouvoir le changer.
+ */
+function Interrupteur({ creator, preview = false, reglage, icon: Icon, label, aide }: Props & { reglage: ReglageCreateur; icon: LucideIcon; label: string; aide: string }) {
   const t = useT();
   // Valeur lue pour UN créateur (aperçu agence : jamais celle du créateur affiché avant).
   const [lu, setLu] = useState<{ pour: string; actifs: boolean } | null>(null);
@@ -22,13 +58,13 @@ export function RappelsMatin({ creator, preview = false }: { creator: string; pr
 
   useEffect(() => {
     let alive = true;
-    void lireRappelsMatin(creator).then((r) => {
+    void lireRappelsMatin(creator, reglage).then((r) => {
       if (alive && r.etat === "ok") setLu({ pour: creator, actifs: r.actifs });
     });
     return () => {
       alive = false;
     };
-  }, [creator]);
+  }, [creator, reglage]);
 
   const actifs = lu?.pour === creator ? lu.actifs : null;
   if (actifs === null) return null;
@@ -39,7 +75,7 @@ export function RappelsMatin({ creator, preview = false }: { creator: string; pr
     haptic("succes"); // avant le premier await (geste de l'utilisateur, iPhone)
     setLu({ pour: creator, actifs: next });
     setBusy(true);
-    const ok = await ecrireRappelsMatin(creator, next);
+    const ok = await ecrireRappelsMatin(creator, reglage, next);
     setBusy(false);
     if (!ok) {
       setLu({ pour: creator, actifs: !next });
@@ -48,15 +84,12 @@ export function RappelsMatin({ creator, preview = false }: { creator: string; pr
     }
   };
 
-  const label = t("Rappels du matin");
   return (
     <div className="flex items-center justify-between gap-3 rounded-[20px] border border-border bg-surface py-1 pl-3.5 pr-1.5 shadow-card">
       <div className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-foreground iphone:text-[17px]!">
-        <Sunrise className="h-4 w-4 shrink-0 text-primary" />
+        <Icon className="h-4 w-4 shrink-0 text-primary" />
         <span className="truncate">{label}</span>
-        <HelpTip title={label}>
-          {t("Chaque matin, au plus une notification : un contenu à rendre, tes stats à envoyer ou un brief à lire. Il faut que les notifications soient activées.")}
-        </HelpTip>
+        <HelpTip title={label}>{aide}</HelpTip>
       </div>
       <button
         type="button"
