@@ -54,6 +54,7 @@ const SYMBOLES: Record<string, string> = {
   "action:menu": "line.3.horizontal",
   "action:page": "plus",
   "action:nouvelles": "bubble.left",
+  "action:signer": "signature",
 };
 const symbole = (cle: string): string | null => SYMBOLES[cle] ?? null;
 

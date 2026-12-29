@@ -7,7 +7,7 @@ final class TTPApercu: NSObject, QLPreviewControllerDataSource, QLPreviewControl
     private let fichier: URL
     /// Gardé en vie tant que la visionneuse est ouverte : elle ne retient pas sa source.
     private static var ouvert: TTPApercu?
-    private static var attente: UIActivityIndicatorView?
+    private static var attente: UIView?
 
     private init(_ fichier: URL) { self.fichier = fichier }
 
@@ -73,11 +73,18 @@ final class TTPApercu: NSObject, QLPreviewControllerDataSource, QLPreviewControl
 
     static func patienter(sur vue: UIView?) {
         guard let vue, attente == nil else { return }
+        // La roue sur un petit fond flouté : elle ne se mélange pas au texte de la page.
+        let fond = UIVisualEffectView(effect: UIBlurEffect(style: .systemThickMaterial))
+        fond.frame = CGRect(x: vue.bounds.midX - 38, y: vue.bounds.midY - 38, width: 76, height: 76)
+        fond.layer.cornerRadius = 20
+        fond.layer.cornerCurve = .continuous
+        fond.clipsToBounds = true
         let roue = UIActivityIndicatorView(style: .large)
-        roue.center = CGPoint(x: vue.bounds.midX, y: vue.bounds.midY)
+        roue.center = CGPoint(x: 38, y: 38)
         roue.startAnimating()
-        vue.addSubview(roue)
-        attente = roue
+        fond.contentView.addSubview(roue)
+        vue.addSubview(fond)
+        attente = fond
     }
 
     func numberOfPreviewItems(in _: QLPreviewController) -> Int { 1 }

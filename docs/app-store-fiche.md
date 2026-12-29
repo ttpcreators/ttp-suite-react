@@ -37,6 +37,7 @@ POUR L'ÉQUIPE DE L'AGENCE
 
 PENSÉE POUR L'IPHONE
 • Widgets pour l'écran d'accueil et l'écran verrouillé.
+• Un document partagé vers TTP Suite se signe et se range en quelques gestes.
 • Notifications pour un rendez-vous, un contenu à valider ou un paiement.
 • Mode clair et mode sombre.
 
@@ -72,6 +73,7 @@ contract with it. Deletion can be requested from the menu ("Supprimer mes donné
 NATIVE FEATURES
 - Home Screen and Lock Screen widgets (WidgetKit): tasks, next appointment, to approve.
 - Push notifications with actions (APNs).
+- Sign a PDF: share it to TTP Suite from Files or Mail, draw the signature, place it, save or share.
 - Native tab bar and menus, haptic feedback, native document preview and sharing (Quick Look).
 
 NOTES
@@ -88,8 +90,8 @@ Aucun suivi, aucune publicité. Toutes les données servent au « Fonctionnement
 liste est dans `ios/App/Partage/PrivacyInfo.xcprivacy` : changer l'une, c'est changer l'autre.
 
 - **Liées à la personne** : nom, adresse e-mail, numéro de téléphone, adresse postale, e-mails ou
-  messages, photos ou vidéos, autre contenu (tâches, documents, idées), autres infos financières
-  (gains, factures), identifiant utilisateur, identifiant de l'appareil (jeton des notifications),
+  messages, photos ou vidéos, autre contenu (tâches, documents, idées, signature), infos de paiement
+  (IBAN de l'agence), autres infos financières (gains, factures), identifiant utilisateur, identifiant de l'appareil (jeton des notifications),
   autres données (date de naissance, SIREN, statistiques des réseaux).
 - **Non liées** : données de plantage (journal d'erreurs, sans nom).
 
