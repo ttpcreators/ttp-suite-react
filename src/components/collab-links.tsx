@@ -230,7 +230,7 @@ export function CollabLinkedPanel({ collab, onCreateInvoice, onPrepareRecap }: {
         <h3 className="flex items-center gap-1.5 text-[17px] font-semibold text-foreground">
           Liés à la collab
           <HelpTip title="Liés à la collab">
-            <p>Tout ce qui concerne cette collab : brief, tâches, rendez-vous, factures, gifting et mails.</p>
+            <p>Tout ce qui concerne cette collab, au même endroit.</p>
             <p>« Suggéré » : même marque et même créateur, pas encore relié.</p>
           </HelpTip>
         </h3>
@@ -239,7 +239,7 @@ export function CollabLinkedPanel({ collab, onCreateInvoice, onPrepareRecap }: {
           <button
             type="button"
             onClick={onPrepareRecap}
-            title="Bilan prérempli avec les livrables, les chiffres des posts et le montant, à envoyer à la marque"
+            title="Le bilan pour la marque, déjà rempli"
             className={cn(
               "flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors",
               collab.step >= 11 ? "bg-primary text-primary-foreground hover:opacity-90" : "bg-field text-foreground hover:bg-rowhover",
@@ -294,7 +294,7 @@ export function CollabLinkedPanel({ collab, onCreateInvoice, onPrepareRecap }: {
                     <span className="flex items-center gap-1.5">
                       Tâche à chaque étape
                       <HelpTip title="Tâche à chaque étape">
-                        <p>Quand la collab avance, l'app crée la tâche suivante. Exemple : « Résumer le brief pour Léna », à faire le lendemain.</p>
+                        <p>Quand la collab avance, l'app crée la tâche suivante toute seule.</p>
                         <p>Réglage commun à toute l'équipe.</p>
                       </HelpTip>
                     </span>
@@ -337,7 +337,7 @@ export function CollabLinkedPanel({ collab, onCreateInvoice, onPrepareRecap }: {
                 <span className="flex items-center gap-1.5">
                   Mails
                   <HelpTip title="Mails">
-                    <p>Les fils de mail de cette collab (brief, validation, facture), reliés par Alfred ou l'équipe.</p>
+                    <p>Les mails de cette collab.</p>
                   </HelpTip>
                 </span>
                 <span className="tabular-nums">{mails.length}</span>

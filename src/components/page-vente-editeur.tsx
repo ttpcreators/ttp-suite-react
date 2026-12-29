@@ -8,7 +8,7 @@ import { HelpTip } from "@/components/ui/help-tip";
 import { toast } from "@/components/ui/toast";
 import { DetailRows } from "@/components/brand-tile";
 import { NewMailDialog } from "@/components/mail-tools";
-import { Apercu, Bloc, ChiffresChamps, DeuxTitres, IdeeChamps, Liste, Media, PETIT, Rang } from "@/components/page-vente-champs";
+import { Apercu, Bloc, ChiffresChamps, DeuxTitres, IdeeChamps, LanguePicker, Liste, Media, PETIT, Rang } from "@/components/page-vente-champs";
 import { fmtDay, fmtDayTime } from "@/lib/dates";
 import { DEAL_MINIMUM_HT } from "@/lib/devisPlus";
 import { createurPourPage, ecrireFicheVente, ecrirePage, lireFicheVente, prixFormules, publier, relirePage, type Proposition, type SuiviLigne } from "@/lib/pagesVenteDb";
@@ -18,7 +18,7 @@ import { dbTrash } from "@/lib/trash";
 import type { CreatorLite } from "@/lib/useCreators";
 import { cn } from "@/lib/utils";
 import {
-  MAX, aRepublier, avertissements, blocCreateur, etatPage, euros, ficheDepuisPage, lienPage, lirePage, pagePublique, problemes, resumeSuivi,
+  MAX, aRepublier, avertissements, blocCreateur, changerLanguePage, etatPage, euros, ficheDepuisPage, lienPage, lirePage, pagePublique, problemes, resumeSuivi,
   type CreateurPage, type EtatPage, type PageVente,
 } from "../../supabase/functions/_shared/pageVente.ts";
 
@@ -89,7 +89,7 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
       if ("ligne" in r) { adopter(r.ligne, false); setEtat(f.sale ? "attente" : "ok"); return true; }
       if ("conflit" in r) {
         const l = await relirePage(f.base.id);
-        if (l) { adopter(l); setEtat("ok"); toast(`Page modifiée par ${l.maj_par || "quelqu'un d'autre"} : sa version est affichée, refais ton dernier changement`); }
+        if (l) { adopter(l); setEtat("ok"); toast(`Page modifiée par ${l.maj_par || "quelqu'un d'autre"} : refais ton dernier changement`); }
         return false;
       }
       f.sale = true;
@@ -139,7 +139,7 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
   const bloque = problemes(propre, jour);
   const signale = avertissements(propre, { minimum: DEAL_MINIMUM_HT, planchers });
   const changee = aRepublier({ publie: base.publie, brouillon: propre });
-  const lien = lienPage(base.jeton);
+  const lien = lienPage(base.jeton, lirePage(base.publie ?? p).langue);
   const s = resumeSuivi(suivi);
 
   const agir = async (f: () => Promise<void>) => {
@@ -160,7 +160,7 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
     const contenu = lirePage(file.current.p);
     const non = problemes(contenu, jour);
     if (non.length) return toast(non[0]);
-    if (!(await askConfirm({ title: base.publie ? "Mettre à jour la page" : "Mettre la page en ligne", message: `Toute personne qui a le lien verra cette version, jusqu'au ${fmtDay(contenu.validite)} compris. Rien n'est envoyé à ${contenu.marque} : c'est toi qui donnes le lien.`, confirmLabel: base.publie ? "Mettre à jour" : "Mettre en ligne" }))) return;
+    if (!(await askConfirm({ title: base.publie ? "Mettre à jour la page" : "Mettre la page en ligne", message: `Visible avec le lien jusqu'au ${fmtDay(contenu.validite)}. Rien n'est envoyé : c'est toi qui donnes le lien.`, confirmLabel: base.publie ? "Mettre à jour" : "Mettre en ligne" }))) return;
     const r = await publier(file.current.base, contenu);
     if ("ligne" in r) { adopter(r.ligne); toast("Page en ligne ✓"); } else toast("Non enregistré, réessaie");
   });
@@ -204,25 +204,25 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
                 ? { key: "rouvrir", label: "Rouvrir le lien", icon: Globe, onClick: () => void agir(() => ecrire({ coupe_le: null }, "Lien rouvert ✓")) }
                 : { key: "couper", label: "Couper le lien", icon: Scissors, onClick: () => void agir(() => ecrire({ coupe_le: new Date().toISOString() }, "Lien coupé ✓")), confirm: { title: "Couper le lien", message: `${p.marque} ne pourra plus ouvrir la page. Tu pourras la rouvrir.`, confirmLabel: "Couper" } }] : []),
               { key: "lien", label: "Changer le lien", icon: Link2, onClick: () => void agir(() => ecrire({ jeton: "" }, "Nouveau lien prêt ✓")), confirm: { title: "Changer le lien", message: "L'ancien lien ne marchera plus. À faire s'il est parti chez la mauvaise personne.", confirmLabel: "Changer" } },
-              { key: "suppr", label: "Supprimer", icon: Trash2, danger: true, onClick: async () => { clearTimeout(minuterie.current); file.current.sale = false; if (await dbTrash("propositions", base.id, base.marque, "Page de vente")) onSupprimee(base.id); else toast("Erreur, réessaie"); }, confirm: { title: "Supprimer la page", message: `La page de ${p.marque} ira dans la Corbeille et son lien s'arrête. Ses ouvertures, choix et questions sont effacés pour de bon.` } },
+              { key: "suppr", label: "Supprimer", icon: Trash2, danger: true, onClick: async () => { clearTimeout(minuterie.current); file.current.sale = false; if (await dbTrash("propositions", base.id, base.marque, "Page de vente")) onSupprimee(base.id); else toast("Erreur, réessaie"); }, confirm: { title: "Supprimer la page", message: `La page de ${p.marque} ira dans la Corbeille. Son lien s'arrête, et les réponses de la marque sont effacées pour de bon.` } },
             ]} />
           </div>
           <div className="flex flex-wrap gap-2">
             {(!actif || changee) && <button type="button" disabled={occupe} onClick={() => void mettreEnLigne()} className={principal}><Globe className="h-4 w-4" /> {base.publie && actif ? "Mettre à jour" : "Mettre en ligne"}</button>}
             {actif && <button type="button" onClick={() => void copier()} className={changee ? PETIT : principal}><Copy className="h-4 w-4" /> Copier le lien</button>}
-            {actif && contactMail && <button type="button" onClick={() => setMail({ key: `page:${base.id}`, to: contactMail, subject: `Une idée pour ${p.marque}`, body: `Bonjour,\n\nJ'ai préparé une page rien que pour vous : l'idée, ${p.createurs.length > 1 ? "les créateurs" : "le créateur"} et trois façons de le faire.\n\n${lien}\n\nDites moi ce que vous en pensez.` })} className={PETIT}><Mail className="h-4 w-4" /> Écrire</button>}
+            {actif && contactMail && <button type="button" onClick={() => setMail({ key: `page:${base.id}`, to: contactMail, ...mailPage(p, lien) })} className={PETIT}><Mail className="h-4 w-4" /> Écrire</button>}
             <button type="button" onClick={() => setGrand(true)} className={PETIT}><Eye className="h-4 w-4" /> Aperçu</button>
           </div>
           {bloque.length > 0 && <ul className={cn("flex flex-col gap-1 rounded-[20px] px-4 py-3 text-[13px] font-medium", TONE_SOFT.wait)}>{bloque.map((x) => <li key={x}>À compléter : {x}</li>)}</ul>}
           {signale.length > 0 && (
             <div className="flex items-start gap-1.5 rounded-[20px] bg-panel px-4 py-3 text-[13px] text-muted-foreground">
               <ul className="flex min-w-0 flex-1 flex-col gap-1">{signale.map((x) => <li key={x}>{x}</li>)}</ul>
-              <HelpTip title="Pour toi seulement"><p>Ces remarques restent dans l'app. Le plancher et le minimum ne sont jamais écrits dans la page, ni lisibles dans son code.</p></HelpTip>
+              <HelpTip title="Pour toi seulement"><p>Pour toi seulement. La marque ne voit jamais ces remarques.</p></HelpTip>
             </div>
           )}
           {base.publie !== null && (
             <DetailRows rows={[
-              ["Ouvertures", <span key="o" className="inline-flex items-center gap-1.5">{s.ouvertures ? `${s.ouvertures} fois, la dernière le ${fmtDayTime(s.derniere)}` : "Aucune comptée"}<HelpTip title="Ouvertures"><p>Comptées seulement si la marque a dit oui sur la page : la loi le demande. « Aucune comptée » ne veut donc pas dire qu'elle n'est pas venue. Tes visites et l'aperçu ne comptent jamais.</p></HelpTip></span>],
+              ["Ouvertures", <span key="o" className="inline-flex items-center gap-1.5">{s.ouvertures ? `${s.ouvertures} fois, la dernière le ${fmtDayTime(s.derniere)}` : "Aucune comptée"}<HelpTip title="Ouvertures"><p>Comptées seulement si la marque a accepté sur la page. Elle a pu venir sans que tu le voies.</p></HelpTip></span>],
               ["Choix", s.choix ? `${s.choix.formule} avec ${s.choix.createur} · ${euros(s.choix.montant ?? 0)} HT · ${s.choix.nom ?? ""}, le ${fmtDayTime(s.choix.created_at)}` : "Aucun"],
               ...s.questions.map((q) => [`Question du ${fmtDay(q.created_at)}`, `${q.message}${q.nom ? ` (${q.nom})` : ""}`] as [string, string]),
             ]} />
@@ -233,6 +233,7 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
           <Rang>
             <TextField label="Marque" value={p.marque} onChange={(marque) => maj({ marque })} />
             <TextField label="Valable jusqu'au" type="date" value={p.validite} onChange={(validite) => maj({ validite })} />
+            <LanguePicker value={p.langue} onChange={(l) => changer(changerLanguePage(lirePage(file.current.p), l))} />
           </Rang>
           <DeuxTitres label="Grand titre" v={p.ouverture} onChange={(t) => maj({ ouverture: { ...p.ouverture, ...t } })} />
           <TextAreaField label="La phrase dessous" rows={2} value={p.ouverture.phrase} onChange={(phrase) => maj({ ouverture: { ...p.ouverture, phrase } })} />
@@ -333,11 +334,19 @@ function CreateurChamps({ c, set, formules, onGarder }: { c: CreateurPage; set: 
       <Rang>{formules.map((f) => <TextField key={f.id} label={`${f.nom || "Formule"}, prix HT`} keyboard="numeric" value={c.prix[f.id] ? String(c.prix[f.id]) : ""} onChange={(v) => set({ ...c, prix: { ...c.prix, [f.id]: Number(v.replace(/\D/g, "")) || 0 } })} />)}</Rang>
       <div className="flex items-center gap-1.5">
         <button type="button" onClick={onGarder} className={PETIT}><Plus className="h-4 w-4" /> Garder</button>
-        <HelpTip title="Garder pour ses prochaines pages"><p>Range ce bloc dans son dossier de vente (onglet « Créateurs ») : la prochaine page avec ce créateur partira de là. Le premier créateur garde aussi l'idée et les images de la page.</p></HelpTip>
+        <HelpTip title="Garder pour ses prochaines pages"><p>Garde ces textes et ces images pour la prochaine page avec ce créateur.</p></HelpTip>
       </div>
     </>
   );
 }
+
+/** Le mail qui donne le lien, dans la langue de la page. */
+const mailPage = (p: PageVente, lien: string) => {
+  const n = p.createurs.length;
+  return p.langue === "en"
+    ? { subject: `An idea for ${p.marque}`, body: `Hello,\n\nI made a page just for you: the idea, the creator${n > 1 ? "s" : ""} and three ways to do it.\n\n${lien}\n\nTell me what you think.` }
+    : { subject: `Une idée pour ${p.marque}`, body: `Bonjour,\n\nJ'ai préparé une page rien que pour vous : l'idée, ${n > 1 ? "les créateurs" : "le créateur"} et trois façons de le faire.\n\n${lien}\n\nDites moi ce que vous en pensez.` };
+};
 
 /** Le contact de la marque, pour « Écrire ». */
 export async function mailDuContact(p: Proposition): Promise<string> {

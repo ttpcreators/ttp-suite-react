@@ -43,9 +43,8 @@ initBarreNative()
 // Démonstration ouverte depuis l'écran de connexion : données inventées, rien ne part au serveur.
 initDemo()
 if (estAppNative()) import('./lib/notifNative').then((m) => m.initNotifsNatives()).catch(() => {})
-// Et son animation d'ouverture, posée par index.html (fichier jamais chargé par le site).
-const ouvertureApp = document.getElementById('ouverture-app')
-if (ouvertureApp) import('./lib/ouvertureApp').then((m) => m.jouerOuverture()).catch(() => ouvertureApp.remove())
+// L'animation d'ouverture (iOS, TTPOuverture.swift) s'efface dès que le premier écran est là.
+if (estAppNative()) import('./lib/premierEcran').then((m) => m.signalerPremierEcran()).catch(() => {})
 
 // Après un déploiement, l'app restée ouverte peut demander un ancien chunk (hash
 // remplacé) → Vite émet `vite:preloadError`. On remet l'app à jour automatiquement ;

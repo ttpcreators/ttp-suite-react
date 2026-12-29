@@ -20,6 +20,16 @@ describe("traduction de l'espace créateur", () => {
     expect(bad).toEqual([]);
   });
 
+  it("aucun texte passé par t() ne reste sans anglais", () => {
+    const fichiers = import.meta.glob<string>(["../**/*.{ts,tsx}", "!../**/*.test.*", "!./i18n/**", "!./i18n.tsx", "!./demo/**"], { query: "?raw", import: "default", eager: true });
+    const lire = (s: string) => JSON.parse(`"${s}"`) as string;
+    const oublis = Object.entries(fichiers).flatMap(([f, s]) => {
+      if (!/useT\b|translate\b/.test(s)) return [];
+      return [...s.matchAll(/\bt\(\s*"((?:[^"\\\n]|\\.)*)"/g)].map((m) => lire(m[1])).filter((k) => !Object.hasOwn(EN, k) && !/^(Instagram|TikTok|YouTube)$/.test(k)).map((k) => `${f} : ${k}`);
+    });
+    expect(oublis).toEqual([]);
+  });
+
   it("les textes anglais ne sont chargés qu'à la demande, puis servis", async () => {
     const [fr, en] = Object.entries(EN).find(([f, e]) => f !== e && !/\{/.test(f))!;
     expect(enDict()).toBeNull();

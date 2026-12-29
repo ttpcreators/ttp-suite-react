@@ -1,3 +1,6 @@
+import { useIosPhone } from "@/components/mobile/ios-sheet";
+import { buildDeepLink } from "@/lib/deepLink";
+import { agendaPossible, ajouterAgenda } from "@/lib/agendaDb";
 import { estMiseEnPageIphone } from "@/lib/appNative";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ArrowUp, Check, Columns3, List, MessageSquarePlus, Paperclip, Pencil, Plus, RotateCcw, Trash2, Upload, X } from "@/components/icons";
@@ -129,7 +132,10 @@ export function CreatorTodos(p: Props) {
   const locale = useLocale();
   const isLg = useIsLg();
   const today = todayISO();
-  const [view, setViewState] = useState<"liste" | "colonnes">(readView);
+  // Téléphone : une liste, sans colonnes ni chiffres au-dessus.
+  const iosPhone = useIosPhone();
+  const [vue, setViewState] = useState<"liste" | "colonnes">(readView);
+  const view = iosPhone ? "liste" : vue;
   const setView = (v: "liste" | "colonnes") => {
     setViewState(v);
     try {
@@ -270,12 +276,10 @@ export function CreatorTodos(p: Props) {
     return (
       <li key={td.id}>
         <SwipeRow
+          avant={!can.terminer ? undefined : td.done
+            ? { key: "reopen", label: t("Rouvrir"), icon: RotateCcw, tone: "blue", onClick: () => p.onToggleDone(td) }
+            : { key: "done", label: t("Fait"), icon: Check, tone: "green", onClick: () => { haptic("succes"); p.onToggleDone(td); } }}
           actions={[
-            ...(can.terminer
-              ? [td.done
-                  ? { key: "reopen", label: t("Rouvrir"), icon: RotateCcw, tone: "gray" as const, onClick: () => p.onToggleDone(td) }
-                  : { key: "done", label: t("Fait"), icon: Check, tone: "green" as const, onClick: () => { haptic("succes"); p.onToggleDone(td); } }]
-              : []),
             ...(can.supprimer ? [{ key: "delete", label: t("Supprimer"), icon: Trash2, tone: "red" as const, onClick: () => p.onDelete(td) }] : []),
           ]}
         >
@@ -374,6 +378,7 @@ export function CreatorTodos(p: Props) {
                 <ActionMenu
                   items={[
                     ...(can.modifier ? [{ key: "edit", label: t("Modifier"), icon: Pencil, onClick: () => { closeSheet(); p.onEdit(td); } }] : []),
+                    ...(agendaPossible() && td.due && toISODate(td.due) ? [{ key: "agenda", label: t("Ajouter à l'agenda"), icon: TtpPlanning, onClick: () => void ajouterAgenda({ titre: td.text, date: toISODate(td.due), notes: td.descr ?? "", vers: buildDeepLink({ open: "cs-tab", tab: "todo", item: td.id }) }, t) }] : []),
                     ...(can.deposer ? [{ key: "file", label: t("Ajouter un fichier"), icon: Upload, onClick: () => fileRef.current?.click() }] : []),
                     ...(can.supprimer ? [{ key: "delete", label: t("Supprimer"), icon: Trash2, danger: true, onClick: () => { closeSheet(); p.onDelete(td); } }] : []),
                   ]}
@@ -754,7 +759,7 @@ export function CreatorTodos(p: Props) {
       <section className="mt-6">
         <div className="flex items-center gap-2 px-1 pb-2">
           <h2 className="text-[15px] font-medium text-foreground">{t("Ton agence s'en occupe")}</h2>
-          <HelpTip title={t("Ton agence s'en occupe")}>{t("Ce que ton agence fait pour toi. Tu peux lire et répondre, elle s'occupe du reste.")}</HelpTip>
+          <HelpTip title={t("Ton agence s'en occupe")}>{t("Ce que ton agence fait pour toi. Tu peux répondre.")}</HelpTip>
           <span className="ml-auto text-[12px] font-medium tabular-nums text-muted-foreground">{agencyRows.length}</span>
         </div>
         <ul className="lignes flex flex-col gap-0.5 iphone:[--retrait:46px] rounded-[20px] border border-border bg-surface shadow-card p-1.5">{agencyRows.map(renderRow)}</ul>
@@ -800,22 +805,24 @@ export function CreatorTodos(p: Props) {
             }}
           />
         )}
-        <Tabs
-          size="sm"
-          label={t("Affichage")}
-          items={[
-            { value: "liste", label: t("Liste"), icon: <List className="h-3.5 w-3.5" />, hideLabel: "mobile" },
-            { value: "colonnes", label: t("Colonnes"), icon: <Columns3 className="h-3.5 w-3.5" />, hideLabel: "mobile" },
-          ]}
-          value={view}
-          onValueChange={(v) => setView(v as "liste" | "colonnes")}
-        />
+        {!iosPhone && (
+          <Tabs
+            size="sm"
+            label={t("Affichage")}
+            items={[
+              { value: "liste", label: t("Liste"), icon: <List className="h-3.5 w-3.5" />, hideLabel: "mobile" },
+              { value: "colonnes", label: t("Colonnes"), icon: <Columns3 className="h-3.5 w-3.5" />, hideLabel: "mobile" },
+            ]}
+            value={view}
+            onValueChange={(v) => setView(v as "liste" | "colonnes")}
+          />
+        )}
         <AddButton navBar label={t("Tâche")} onClick={p.onAdd} />
       </PageHeaderRow>
 
       <div className={cn(showInspector && "grid grid-cols-[minmax(0,1fr)_340px] items-start gap-5")}>
         <div className="min-w-0">
-          {mine.length > 0 && (
+          {mine.length > 0 && !iosPhone && (
             // Même bande de chiffres que le To-do de l'agence (tour visuel du 22/12).
             <CardB className="mb-5 p-2 iphone:mb-1 iphone:bg-transparent iphone:p-0! sm:p-3">
               <div className="tuiles grid grid-cols-2 gap-1 sm:grid-cols-4">

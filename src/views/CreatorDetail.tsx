@@ -1,10 +1,11 @@
-import { origineWeb } from "@/lib/appNative";
+import { SesNouvelles } from "@/components/nouvelles";
+import { estMiseEnPageIphone, origineWeb } from "@/lib/appNative";
 import { useStickyState } from "@/lib/useStickyState";
 import { contractEnd as contractEndIso } from "@/lib/anticipation";
 import { lazyImport } from "@/lib/appUpdate";
 import { fmtCompact } from "@/lib/timeSeries";
 import { useEffect, useRef, useState, lazy, Suspense, type ReactNode } from "react";
-import { ExternalLink, Copy, Pencil, Check, X, ArrowUpRight, Share, Mail, TrendingUp, Phone, AlertTriangle } from "@/components/icons";
+import { ExternalLink, Copy, Pencil, Check, X, ArrowUpRight, Share, Mail, TrendingUp, Phone, AlertTriangle, MessageCircle, MoreHorizontal, Plus, RefreshCw, FileText, Bot } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { selectTodosFor } from "@/lib/todoCreatorsDb";
 import { cn, titleCase } from "@/lib/utils";
@@ -27,6 +28,14 @@ import { champsModifies, infosEvents, type ActivityEvent } from "@/lib/activityE
 import { NewDot } from "@/components/ui/new-dot";
 import { absoluteDeepLink, creatorDeepLink } from "@/lib/deepLink";
 import { AlfredSurFiche } from "@/components/alfred-app";
+import { parlerAlfred } from "@/components/parler-alfred";
+import { FenetreFilNouvelles } from "@/components/nouvelles";
+import { RetourFiche } from "@/components/mobile/retour-fiche";
+import { IosSwitch } from "@/components/mobile/ios-shell";
+import { ActionMenu, type ActionItem } from "@/components/ui/action-menu";
+import { LigneACocher } from "@/components/accueil-iphone";
+import { FeuilleFormulaire, SelectField, TextField } from "@/components/ui/form";
+import { ChiffresIphone, EnTeteFiche, FeuilleFiche, JournalIphone, LienTitre, LigneContact, LigneFiche, Liste, SuiviIphone, type ToucheFiche } from "@/components/fiche-createur-iphone";
 import { shareLink } from "@/lib/shareLink";
 
 const CreatorMailsAgency = lazy(lazyImport(() => import("./CreatorMails").then((m) => ({ default: m.CreatorMailsAgency }))));
@@ -75,7 +84,6 @@ import { ASavoir, OuOnEnEst } from "@/components/suivi-createur";
 import { useSuiviFiche } from "@/lib/useSuiviCreateur";
 import { MonthlyReport } from "@/components/MonthlyReport";
 import { DateInput } from "@/components/ui/date-range-picker";
-import { SelectField } from "@/components/ui/form";
 import { TelField } from "@/components/tel-field";
 import { instagramUrl, telHref, tiktokUrl } from "@/lib/contactLinks";
 import { keyboardProps, type KeyboardKind } from "@/lib/inputKeyboard";
@@ -307,6 +315,9 @@ export function CreatorDetail({
   const iosPhone = useIosPhone();
   const [phoneSeg, setPhoneSeg] = useStickyState("fiche-createur:section", ["suivi", "infos", "activite", "mails"] as const, "suivi");
   const segHide = (seg: typeof phoneSeg) => (phoneSeg !== seg ? "hidden" : "");
+  // App iPhone : une fiche façon Contacts (components/fiche-createur-iphone.tsx) ; ce qui est long s'ouvre dans une feuille.
+  const natif = estMiseEnPageIphone();
+  const [feuille, setFeuille] = useState<"editoriale" | "suivi" | "rapport" | "instagram" | "tiktok" | "youtube" | "ecrire" | null>(null);
   const [inv, setInv] = useState<Inv[]>([]);
   // Montants (CA, factures) réservés aux fondateurs, comme Facturation.
   const founder = useIsFounder() === true;
@@ -484,6 +495,13 @@ export function CreatorDetail({
     setC({ ...c, ...patch });
     setEditing(false);
     toast("Infos enregistrées ✓");
+  };
+
+  const changerLangue = async (l: "fr" | "en") => {
+    if (!c || (c.lang === "en" ? "en" : "fr") === l) return;
+    if (!(await dbUpdate("creators", c.id, { lang: l }))) return toast("Erreur, réessaie (le réglage de langue est-il installé ?)");
+    setC({ ...c, lang: l });
+    toast(l === "en" ? `L'espace de ${titleCase(name)} est en anglais ✓` : `L'espace de ${titleCase(name)} est en français ✓`);
   };
 
   const cancel = () => {
@@ -684,7 +702,7 @@ export function CreatorDetail({
     nPlatforms > 1
       ? `cumul ${nPlatforms} plateformes${latestMeasure ? ` · au ${latestMeasure.date}` : ""}`
       : liveIg > 0
-        ? `Instagram · donné par Meta ${fmtAgo(c?.ig?.ok)}`
+        ? ["Instagram", c?.ig?.ok ? fmtAgo(c.ig.ok) : "Meta"].join(" · ")
         : `${perPlatform[0]?.platformLabel ?? ""} · au ${latestMeasure?.date ?? "—"}`;
   const mainEntry =
     perPlatform.length === 0
@@ -769,6 +787,57 @@ export function CreatorDetail({
     </button>
   ) : null;
 
+  // Les champs de la fiche : dans la carte Coordonnées, ou dans une feuille sur l'app iPhone.
+  const champsCoord = (
+    <div className="space-y-4 pt-2">
+      {/* Exclusivité (stockée côté agence) */}
+      {natif ? (
+        <div className="flex min-h-[52px] items-center justify-between gap-3 rounded-[16px] bg-surface px-4">
+          <span className="text-[17px] text-foreground">En exclusivité</span>
+          <IosSwitch label="En exclusivité" checked={exclusive} onChange={(x) => { setExclusive(x); setExclusiveTouched(true); }} />
+        </div>
+      ) : (
+        <div className="flex min-h-[44px] items-center gap-2.5 rounded-[12px] bg-field px-3 py-2">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={exclusive}
+            onClick={() => {
+              setExclusive((x) => !x);
+              setExclusiveTouched(true);
+            }}
+            className={"relative h-5 w-9 shrink-0 rounded-full transition-colors " + (exclusive ? "bg-primary" : "bg-faint/40")}
+            title="Basculer l'exclusivité"
+          >
+            <span className={"absolute top-0.5 h-4 w-4 rounded-full transition-all " + (exclusive ? "left-[18px] bg-primary-foreground" : "left-0.5 bg-white")} />
+          </button>
+          <span className="text-sm text-foreground">Créateur en exclusivité</span>
+        </div>
+      )}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {field("Pseudo (@)", "handle", "handle")}
+        {field("Niche", "niche")}
+        {field("Plateforme", "platform")}
+        <SelectField
+          label="Statut"
+          value={form.status ?? "actif"}
+          onChange={(v) => setForm((f) => ({ ...f, status: v }))}
+          options={STATUS_OPTIONS}
+        />
+        {field("Ville", "ville")}
+        {field("Téléphone", "phone", "tel")}
+        {field("Email perso", "email", "email")}
+        {field("Email pro", "email_pro", "email")}
+        {field("Instagram", "instagram", "handle")}
+        {field("TikTok", "tiktok", "handle")}
+        {field("Adresse", "address")}
+        {field("SIREN", "siren", "numeric")}
+        {field("Naissance", "birth", "date")}
+        {field("Commission (%)", "commission", "decimal")}
+      </div>
+    </div>
+  );
+
   const sections = (
     <>
       {/* Accompagnement : suivi éditorial, suivi du mois, rapport, journal. Grand écran : deux colonnes,
@@ -777,6 +846,7 @@ export function CreatorDetail({
           journal (d'où les `order`). */}
       <div className={cn("flex min-w-0 flex-col gap-4", segHide("suivi"))}>
         <CreatorAlerts alerts={suivi.alertes} />
+        <SesNouvelles creator={name} />
         <div className="flex min-w-0 flex-col gap-4 min-[90rem]:grid min-[90rem]:grid-cols-2 min-[90rem]:items-start">
           <div className="contents min-[90rem]:flex min-[90rem]:min-w-0 min-[90rem]:flex-col min-[90rem]:gap-4">
             {/* Suivi, lot 1 : où on en est (calculé), en tête de l'onglet. */}
@@ -831,48 +901,9 @@ export function CreatorDetail({
               </div>
             </div>
 
-            {commissionManquante && manque("Commission manquante : renseigne-la (« Modifier ») ou fais son contrat de représentation.")}
+            {commissionManquante && manque("Commission manquante. Ajoute-la avec « Modifier ».")}
             {editing ? (
-              <div className="space-y-4 pt-2">
-                {/* Exclusivité (stockée côté agence) */}
-                <div className="flex min-h-[44px] items-center gap-2.5 rounded-[12px] bg-field px-3 py-2">
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={exclusive}
-                    onClick={() => {
-                      setExclusive((x) => !x);
-                      setExclusiveTouched(true);
-                    }}
-                    className={"relative h-5 w-9 shrink-0 rounded-full transition-colors " + (exclusive ? "bg-primary" : "bg-faint/40")}
-                    title="Basculer l'exclusivité"
-                  >
-                    <span className={"absolute top-0.5 h-4 w-4 rounded-full transition-all " + (exclusive ? "left-[18px] bg-primary-foreground" : "left-0.5 bg-white")} />
-                  </button>
-                  <span className="text-sm text-foreground">Créateur en exclusivité</span>
-                </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {field("Pseudo (@)", "handle", "handle")}
-                  {field("Niche", "niche")}
-                  {field("Plateforme", "platform")}
-                  <SelectField
-                    label="Statut"
-                    value={form.status ?? "actif"}
-                    onChange={(v) => setForm((f) => ({ ...f, status: v }))}
-                    options={STATUS_OPTIONS}
-                  />
-                  {field("Ville", "ville")}
-                  {field("Téléphone", "phone", "tel")}
-                  {field("Email perso", "email", "email")}
-                  {field("Email pro", "email_pro", "email")}
-                  {field("Instagram", "instagram", "handle")}
-                  {field("TikTok", "tiktok", "handle")}
-                  {field("Adresse", "address")}
-                  {field("SIREN", "siren", "numeric")}
-                  {field("Naissance", "birth", "date")}
-                  {field("Commission (%)", "commission", "decimal")}
-                </div>
-              </div>
+              champsCoord
             ) : (
               <>
                 <div className="grid grid-cols-1 gap-x-6 @[34rem]:grid-cols-2">
@@ -901,12 +932,7 @@ export function CreatorDetail({
                         const on = (c.lang === "en" ? "en" : "fr") === l;
                         return (
                           <button key={l} type="button" aria-pressed={on}
-                            onClick={async () => {
-                              if (on) return;
-                              if (!(await dbUpdate("creators", c.id, { lang: l }))) return toast("Erreur, réessaie (le réglage de langue est-il installé ?)");
-                              setC({ ...c, lang: l });
-                              toast(l === "en" ? `L'espace de ${titleCase(name)} est en anglais ✓` : `L'espace de ${titleCase(name)} est en français ✓`);
-                            }}
+                            onClick={() => void changerLangue(l)}
                             className={cn("h-8 rounded-[11px] px-3 text-[13px] transition-colors", on ? "bg-field font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}>
                             {l === "fr" ? "Français" : "English"}
                           </button>
@@ -931,7 +957,7 @@ export function CreatorDetail({
                 )}
               </div>
 
-              {contratRepManquant && manque("Aucun contrat de représentation enregistré : fais-le dans Contrats › Représentation.")}
+              {contratRepManquant && manque("Pas encore de contrat. Fais-le dans Contrats.")}
               {ctEditing ? (
                 <div className="space-y-3">
                   <div className="grid grid-cols-1 gap-3 @md:grid-cols-3">
@@ -1249,6 +1275,177 @@ export function CreatorDetail({
         {infosChip}
       </div>
     ) : null;
+
+  if (natif) {
+    const prenom = titleCase(name).split(" ")[0];
+    const aller = (vue: string) => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: vue }));
+    const touches: ToucheFiche[] = [
+      { key: "ecrire", label: "Écrire", icon: <MessageCircle className="h-[22px] w-[22px]" />, onClick: () => setFeuille("ecrire") },
+      ...(telHref(c?.phone) ? [{ key: "appel", label: "Appeler", icon: <Phone className="h-[22px] w-[22px]" />, href: telHref(c?.phone) ?? undefined }] : []),
+      ...(mail ? [{ key: "mail", label: "E-mail", icon: <Mail className="h-[22px] w-[22px]" />, href: `mailto:${mail}` }] : []),
+      { key: "portail", label: "Son espace", icon: <ExternalLink className="h-[22px] w-[22px]" />, onClick: () => onOpenPortal(name) },
+    ];
+    const menu: ActionItem[] = [
+      { key: "modifier", label: "Modifier", icon: Pencil, onClick: () => { setPhoneSeg("infos"); setEditing(true); } },
+      { key: "evolution", label: "Évolution", icon: TrendingUp, onClick: () => aller("suivi") },
+      { key: "copier", label: "Copier ses infos", icon: Copy, onClick: copyAll },
+      ...(c?.id ? [{ key: "partager", label: "Partager", icon: Share, onClick: shareFiche }] : []),
+    ];
+    const etat = [actif ? "" : titleCase(c?.status ?? ""), exclusive ? "En exclusivité" : "", champsVus.length ? `A modifié : ${champsVus.join(", ")}` : ""].filter(Boolean).join(" · ");
+    const fin = contractLeft == null ? "" : contractLeft < 0 ? `Terminé depuis ${-contractLeft} j` : contractLeft === 0 ? "Se termine aujourd'hui" : `Dans ${contractLeft} j`;
+    const lang = c?.lang === "en" ? "en" : "fr";
+    const manques = (completude?.manque ?? []).filter((m) => m.key !== "photo");
+    const tachesOuvertes = td.filter((t) => !t.done);
+    const cocher = async (t: Td) => {
+      if (!(await dbUpdate("todos", t.id, { done: true }))) return toast("Erreur, réessaie");
+      setTd((l) => l.map((x) => (x.id === t.id ? { ...x, done: true } : x)));
+      toast("Tâche terminée ✓", { action: { label: "Annuler", onClick: () => void dbUpdate("todos", t.id, { done: false }).then((ok) => ok && setTd((l) => l.map((x) => (x.id === t.id ? { ...x, done: false } : x)))) } });
+    };
+    const rienDActif = tachesOuvertes.length + br.length + ideas.length + (founder ? inv.length : 0) === 0;
+    return (
+      <div>
+        <RetourFiche label="Créateurs" onClick={onBack} actions={<ActionMenu items={menu} label="Plus" sheetTitle={titleCase(name)} buttonClassName="grid h-11 w-11 place-items-center"><MoreHorizontal className="h-[22px] w-[22px]" /></ActionMenu>} />
+        <EnTeteFiche
+          photo={<AvatarUpload creatorId={c?.id} name={name} photoUrl={c?.photo_url ?? null} size={96} rounded="rounded-[28px]" onUploaded={(url) => setC((prev) => (prev ? { ...prev, photo_url: url } : prev))} />}
+          nom={titleCase(name)}
+          identite={identite.join(" · ")}
+          etat={etat}
+          touches={touches}
+        />
+        <div className="ios-bar sticky z-30 -mx-4 px-4 py-2" style={{ top: "calc(env(safe-area-inset-top) + 44px)" }}>
+          <Tabs fullWidth size="sm" label="Section de la fiche" value={phoneSeg} onValueChange={(v) => setPhoneSeg(v as typeof phoneSeg)} items={SECTION_TABS} />
+        </div>
+
+        <div className={cn("blocs-accueil pt-2", segHide("suivi"))}>
+          <ChiffresIphone items={chiffres} />
+          {(kitControle?.aCorriger.length || bioControle?.perimes.length || bioControle?.anglaiseManquante) ? (
+            <div className="mt-3">
+              <Liste>
+                {!!kitControle?.aCorriger.length && <LigneFiche icon={RefreshCw} titre={kitBusy ? "Mise à jour…" : "Mettre à jour son media kit"} detail={kitControle.aCorriger.map((l) => l.texte).join(" · ")} action onClick={() => void updateKit()} />}
+                {!!(bioControle?.perimes.length || bioControle?.anglaiseManquante) && <LigneFiche icon={FileText} titre="Relire la bio du kit" detail={bioControle.perimes.length ? "Le nombre d'abonnés a changé" : "La bio anglaise manque"} onClick={() => aller("mediakit")} />}
+              </Liste>
+            </div>
+          ) : null}
+          <SesNouvelles creator={name} />
+          <SuiviIphone lignes={suivi.lignes} founder={founder} />
+          <JournalIphone name={name} />
+          {founder && <ASavoir name={name} />}
+          <Liste titre="Dossier">
+            <LigneFiche titre="Fiche éditoriale" onClick={() => setFeuille("editoriale")} />
+            <LigneFiche titre="Suivi mensuel" onClick={() => setFeuille("suivi")} />
+            <LigneFiche titre="Rapport du mois" onClick={() => setFeuille("rapport")} />
+          </Liste>
+          {founder && (
+            <div className="mt-3">
+              <Liste><LigneFiche titre="Demander à Alfred" icon={Bot} action onClick={() => parlerAlfred(`${titleCase(name)} : `)} /></Liste>
+            </div>
+          )}
+        </div>
+
+        <div className={cn("blocs-accueil", segHide("infos"))}>
+          {manques.length > 0 && (
+            <Liste titre="À compléter" compte={manques.length}>
+              {manques.map((m) => <LigneFiche key={m.key} titre={m.label} onClick={() => goToMissing(m.key)} />)}
+            </Liste>
+          )}
+          <Liste titre="Coordonnées" droite={<LienTitre onClick={() => setEditing(true)}>Modifier</LienTitre>}>
+            <LigneContact label="Téléphone" valeur={form.phone} href={telHref(form.phone)} />
+            <LigneContact label="Email perso" valeur={form.email} href={form.email?.trim() ? `mailto:${form.email.trim()}` : null} />
+            <LigneContact label="Email pro" valeur={form.email_pro} href={form.email_pro?.trim() ? `mailto:${form.email_pro.trim()}` : null} />
+            <LigneContact label="Instagram" valeur={form.instagram} href={instagramUrl(form.instagram)} />
+            <LigneContact label="TikTok" valeur={form.tiktok} href={tiktokUrl(form.tiktok)} />
+            <LigneContact label={form.address?.trim() ? "Adresse" : "Ville"} valeur={[form.address, form.ville].filter((x) => x?.trim()).join(", ")} />
+            <LigneContact label="Naissance" valeur={fmtDayAny(form.birth)} />
+            <LigneContact label="SIREN" valeur={form.siren} />
+            {aCompleter.length > 0 && <LigneFiche titre="Ajouter une info" detail={aCompleter.join(", ")} icon={Plus} action onClick={() => setEditing(true)} />}
+          </Liste>
+          <Liste titre="Contrat" droite={contractEnd ? <LienTitre onClick={openCtEdit}>Modifier</LienTitre> : undefined}>
+            {c?.commission?.trim() && <LigneFiche titre="Commission" valeur={c.commission} />}
+            {contractEnd && <LigneFiche titre="Fin du contrat" valeur={frDateShort(contractEnd)} detail={[fin, contractType && titleCase(contractType)].filter(Boolean).join(" · ")} late={contractLeft != null && contractLeft < 0} />}
+            {!contractEnd && <LigneFiche titre="Ajouter la fin du contrat" icon={Plus} action onClick={openCtEdit} />}
+          </Liste>
+          {platCards.length > 0 && (
+            <Liste titre="Réseaux">
+              {platCards.map((p) => {
+                const abonnes = p.key === "instagram" && liveIg > 0 ? liveIg : numOf(p.entry?.followers);
+                const detail = p.key === "instagram" && carteIg ? "instagram" : p.key === "tiktok" && carteTt ? "tiktok" : p.key === "youtube" && carteYt ? "youtube" : null;
+                return (
+                  <LigneFiche
+                    key={p.key}
+                    logo={platIcon(p.key)}
+                    titre={p.label}
+                    valeur={abonnes > 0 ? fmtCompact(abonnes) : undefined}
+                    detail={[p.entry && `${p.entry.er} d'engagement`, p.key === "instagram" && liveIg > 0 ? c?.ig?.ok && `relevé ${fmtAgo(c.ig.ok)}` : p.entry && `au ${fmtDayAny(p.entry.date)}`].filter(Boolean).join(" · ") || undefined}
+                    onClick={detail ? () => setFeuille(detail) : undefined}
+                    href={detail ? undefined : (p.url ?? undefined)}
+                  />
+                );
+              })}
+            </Liste>
+          )}
+          {c && (
+            <Liste titre="Son espace">
+              <div className="flex min-h-[52px] items-center justify-between gap-3 px-4 py-2">
+                <span className="text-[17px] text-foreground">Langue</span>
+                <Tabs size="sm" label="Langue de son espace" value={lang} onValueChange={(l) => void changerLangue(l as "fr" | "en")} items={[{ value: "fr", label: "Français" }, { value: "en", label: "English" }]} />
+              </div>
+            </Liste>
+          )}
+        </div>
+
+        <div className={cn("blocs-accueil", segHide("activite"))}>
+          {rienDActif && <p className="py-10 text-center text-[17px] text-muted-foreground">Aucune</p>}
+          {tachesOuvertes.length > 0 && (
+            <Liste titre="À faire" compte={tachesOuvertes.length}>
+              {tachesOuvertes.map((t) => <LigneACocher key={t.id} titre={t.text} cocher="Terminer" onCocher={() => cocher(t)} onOpen={() => aller("todo")} />)}
+            </Liste>
+          )}
+          {br.length > 0 && (
+            <Liste titre="Briefs" compte={br.length}>
+              {br.map((b, i) => <LigneFiche key={`${b.brand}-${i}`} titre={b.brand} valeur={fmtDayAny(b.due) || undefined} detail={b.deliverables ?? undefined} onClick={() => aller("briefs")} />)}
+            </Liste>
+          )}
+          {founder && inv.length > 0 && (
+            <Liste titre="Factures" compte={inv.length}>
+              {inv.map((v, i) => (
+                <LigneFiche key={`${v.ref}-${i}`} titre={v.party} valeur={parseAmount(v.amount) > 0 ? formatEuro(parseAmount(v.amount)) : v.amount || undefined} detail={[v.status === "payee" ? "Payée" : v.date ? `Échéance ${fmtDayAny(v.date)}` : "", v.ref].filter(Boolean).join(" · ")} onClick={() => aller("facturation")} />
+              ))}
+            </Liste>
+          )}
+          {ideas.length > 0 && (
+            <Liste titre="Idées de contenu" compte={ideas.length}>
+              {ideas.map((x, i) => <LigneFiche key={`${x.text}-${i}`} titre={x.text} />)}
+            </Liste>
+          )}
+        </div>
+
+        <div className={cn("pt-3", segHide("mails"))}>
+          <Suspense fallback={null}><CreatorMailsAgency creator={name} suggestedAlias={c?.email_pro} className="mt-0" /></Suspense>
+        </div>
+
+        {feuille === "ecrire" && <FenetreFilNouvelles creator={name} onClose={() => setFeuille(null)} />}
+        {feuille === "editoriale" && <FeuilleFiche titre="Fiche éditoriale" onClose={() => setFeuille(null)}><EditorialProfileCard name={name} /></FeuilleFiche>}
+        {feuille === "suivi" && <FeuilleFiche titre="Suivi mensuel" onClose={() => setFeuille(null)}><MonthlyTracking name={name} /></FeuilleFiche>}
+        {feuille === "rapport" && <FeuilleFiche titre={`Rapport de ${prenom}`} onClose={() => setFeuille(null)}><MonthlyReport name={name} agencyView /></FeuilleFiche>}
+        {c?.id && feuille === "instagram" && (
+          <FeuilleFiche titre="Instagram" onClose={() => setFeuille(null)}>
+            <InstagramCard creatorId={c.id} name={c.name} ig={c.ig} onChange={(ig) => setC((prev) => (prev ? { ...prev, ig } : prev))} />
+            {c.ig?.feed?.length ? <IgFeedStats ig={c.ig} withKpis={false} /> : null}
+          </FeuilleFiche>
+        )}
+        {c?.id && feuille === "tiktok" && <FeuilleFiche titre="TikTok" onClose={() => setFeuille(null)}><TikTokCard creatorId={c.id} name={c.name} tt={c.tt} onChange={(tt) => setC((prev) => (prev ? { ...prev, tt } : prev))} /></FeuilleFiche>}
+        {c?.id && feuille === "youtube" && <FeuilleFiche titre="YouTube" onClose={() => setFeuille(null)}><YouTubeCard creatorId={c.id} name={c.name} yt={c.yt} onChange={(yt) => setC((prev) => (prev ? { ...prev, yt } : prev))} /></FeuilleFiche>}
+        {editing && <FeuilleFormulaire title="Coordonnées" submitLabel="Enregistrer" disabled={savingInfo} onClose={cancel} onSubmit={(e) => { e.preventDefault(); void save(); }}>{champsCoord}</FeuilleFormulaire>}
+        {ctEditing && (
+          <FeuilleFormulaire title="Contrat" submitLabel="Enregistrer" disabled={savingCt} onClose={() => setCtEditing(false)} onSubmit={(e) => { e.preventDefault(); void saveContract(); }}>
+            <TextField label="Début" type="date" value={ctStart} onChange={setCtStart} />
+            <TextField label="Durée en mois" value={ctMonths} onChange={setCtMonths} keyboard="numeric" />
+            <TextField label="Type" value={ctType} onChange={setCtType} placeholder="représentation" />
+          </FeuilleFormulaire>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div>

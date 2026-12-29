@@ -1,12 +1,13 @@
+import { emojiDuJour } from "@/lib/salut";
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback, type ComponentType, type MouseEvent as ReactMouseEvent } from "react";
 import { oublierEnvoi } from "@/lib/envoiInterrompu";
 import { estAppNative, estMiseEnPageIphone } from "@/lib/appNative";
-import { AlfredIcon } from "@/components/ui/alfred-mark";
+import { ParlerAlfredHost, parlerAlfred } from "@/components/parler-alfred";
 import { lazyImport, preparerPage } from "@/lib/appUpdate";
 import { PageActiveContext } from "@/lib/useLive";
 import { SIGNATURE_KEY, setCurrentSignature, validSig } from "@/lib/agencySignature";
 import { Loader } from "@/components/ui/loader";
-import { Moon, Sun, X, Columns2, SquareArrowRight, Plus, LogOut, Star, StarOff, Trash2, Eye } from "@/components/icons";
+import { Bot, Moon, Sun, X, Columns2, SquareArrowRight, Plus, LogOut, Star, StarOff, Trash2, Eye } from "@/components/icons";
 import { cn, titleCase } from "@/lib/utils";
 import { restoreTabs, navigateTab, addTab, closeTab as closeTabState } from "@/lib/tabs";
 import { prechargerPages } from "@/lib/prechargePages";
@@ -54,6 +55,8 @@ import { ThemeContext } from "@/lib/theme";
 import { AgencyAvatar, MyName } from "@/components/ui/agency-avatar";
 import { useIsPhone } from "@/lib/iosUi";
 import { NavActionSlotContext } from "@/lib/navAction";
+import { useActionPage } from "@/lib/actionPage";
+import { poserRaccourcis } from "@/lib/raccourcis";
 import { IosBackButton, IosBarIcon, IosNavBar, IosTabBar, type IosTab } from "@/components/mobile/ios-shell";
 import { MoreScreen } from "@/components/mobile/more-screen";
 import { PullToRefresh } from "@/components/mobile/pull-to-refresh";
@@ -426,6 +429,7 @@ export default function App() {
   const [phoneScreen, setPhoneScreen] = useState<null | "more" | "search">(null);
   // Emplacement du « + » de la page dans la barre de titre (iPhone).
   const [navSlot, setNavSlot] = useState<HTMLElement | null>(null);
+  const actionPage = useActionPage();
   const [query, setQuery] = useState("");
   const [detailCreator, setDetailCreator] = useState<string | null>(null);
   // Cache keep-alive : les vues déjà visitées restent MONTÉES (masquées) pour
@@ -1143,6 +1147,11 @@ export default function App() {
   // (le service worker l'augmente à chaque push reçu app fermée). Côté créateur, c'est
   // l'espace créateur qui la tient.
   const isAgency = profile?.role === "agency";
+  // App iPhone : les actions de l'appui long sur l'icône.
+  useEffect(() => {
+    if (estAppNative() && isAgency) poserRaccourcis("agence");
+  }, [isAgency]);
+
   const notifLocal = useNotifLocal();
   useAppBadge(unreadCount(notifs.filter((n) => !n.read).map((n) => n.id), notifLocal.read, notifLocal.archived), isAgency);
 
@@ -1420,6 +1429,9 @@ export default function App() {
   // App iPhone : sur un onglet du bas, le Menu rejoint la recherche et les notifications à droite,
   // et le grand titre de la page prend sa place à gauche.
   const ongletPrincipal = estMiseEnPageIphone() && !phoneScreen && !detailCreator && tabIds.includes(active) && !NO_PAGE_HEADER.includes(active);
+  // App iPhone, page ouverte depuis le Menu : la barre garde le retour et les boutons de la page.
+  // La recherche et les notifications restent dans le Menu.
+  const pageSecondaire = estMiseEnPageIphone() && !phoneScreen && (!!detailCreator || !tabIds.includes(active));
   const showPrimaryH1 = !detailCreator && !NO_PAGE_HEADER.includes(active);
   // Multi-pages actif dès qu'il y a ≥ 2 onglets ou un volet latéral.
   // (Mode iPhone : une seule page affichée à la fois, comme une app ; les onglets du bas déjà
@@ -1509,7 +1521,7 @@ export default function App() {
                               vivent la recherche et les notifications (leur nombre est sur le logo). */}
                           {ongletPrincipal ? (
                             <BoutonLogo items={notifs} onClick={() => setPhoneScreen("more")} />
-                          ) : (
+                          ) : pageSecondaire ? null : (
                             <>
                               <IosBarIcon icon={TtpSearch} label="Rechercher" onClick={() => setPhoneScreen("search")} />
                               <Notifications items={notifs} onDismiss={dismissNotifs} onOpenPage={(p) => select(p as ViewId)} variant="bar" />
@@ -1538,7 +1550,7 @@ export default function App() {
                                 {NO_PAGE_HEADER.includes(id) ? (
                                   <PhoneKeptView active={id} onOpenCreator={openDetail} />
                                 ) : (
-                                  <PageFrame title={viewTitle(id)} {...(id === "aujourdhui" && estMiseEnPageIphone() ? { surtitre: fmtDayTitle() } : { hint: VIEW_HINTS[id] })}>
+                                  <PageFrame title={viewTitle(id)} {...(id === "aujourdhui" && estMiseEnPageIphone() ? { surtitre: fmtDayTitle(), emoji: emojiDuJour() } : { hint: VIEW_HINTS[id] })}>
                                     <PhoneKeptView active={id} onOpenCreator={openDetail} />
                                   </PageFrame>
                                 )}
@@ -1679,8 +1691,10 @@ export default function App() {
               label: "Créer",
               icon: Plus,
               actions: [
-                ...PHONE_CREER.filter((c) => inNav(c.view)).map((c) => ({ id: c.id as string, label: c.label, icon: c.icon, onClick: () => { requestIntent(c.id); phoneSelect(c.view); } })),
-                ...(estMiseEnPageIphone() && canSee("agent") && inNav("agent") ? [{ id: "alfred", label: "Demander à Alfred", icon: AlfredIcon, onClick: () => phoneSelect("agent") }] : []),
+                ...(actionPage && !phoneScreen ? [{ id: "page", label: actionPage.label, icon: Plus, onClick: actionPage.onClick }] : []),
+                // Sur sa propre page, l'action de la page remplace le raccourci (pas deux fois « Tâche »).
+                ...PHONE_CREER.filter((c) => inNav(c.view) && !(actionPage && !phoneScreen && c.view === active)).map((c) => ({ id: c.id as string, label: c.label, icon: c.icon, onClick: () => { requestIntent(c.id); phoneSelect(c.view); } })),
+                ...(estMiseEnPageIphone() && canSee("agent") && inNav("agent") ? [{ id: "alfred", label: "Demander à Alfred", icon: Bot, onClick: () => parlerAlfred() }] : []),
               ],
             }}
             onSelect={(id) => phoneSelect(id as ViewId)}
@@ -1779,6 +1793,7 @@ export default function App() {
       <UndoSendBar />
       {/* Relance d'une facture envoyée depuis l'app (Aujourd'hui, Relances, palette ⌘K). */}
       <FactureRelanceHost />
+      {isAgency && isFounder && <ParlerAlfredHost versApp={() => phoneSelect("agent")} />}
       {/* « Contacter Nova pour Léa » cochée : le message pour Léa (To-do, Aujourd'hui). */}
       <PrevenirCreateurHost />
       {/* Palette ⌘K : actions, pages, recherche et Alfred, depuis n'importe quelle page. */}

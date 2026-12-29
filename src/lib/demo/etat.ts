@@ -17,6 +17,8 @@ export const COMPTE_DEMO: Record<RoleDemo, string> = {
   agency: "a0000000-0000-4000-8000-000000000001",
   creator: "c0000000-0000-4000-8000-000000000001",
 };
+/** L'autre personne de l'agence, à qui des tâches sont confiées. */
+export const ASSOCIE_DEMO = "a0000000-0000-4000-8000-000000000002";
 
 /** Démonstration en cours sur ce téléphone, ou null. */
 export function roleDemo(): RoleDemo | null {

@@ -10,6 +10,12 @@
   var ORIGINE = "https://zizvggziggswhrbuyhuo.supabase.co";
   var CONTRATS = "/storage/v1/object/sign/documents/contracts/";
   var msg = document.getElementById("msg");
+  // La langue du navigateur : anglais pour tout le monde, sauf un navigateur en français.
+  var en = !/^fr\b/i.test(navigator.language || "fr");
+  var t = function (fr, autre) {
+    return en ? autre : fr;
+  };
+  msg.textContent = t("Un instant…", "One moment…");
   var fail = function (text) {
     msg.textContent = text;
   };
@@ -35,7 +41,7 @@
   }
   var nom = u && u.pathname.indexOf(CONTRATS) === 0 ? u.pathname.slice(CONTRATS.length) : "";
   if (!u || u.origin !== ORIGINE || u.username || u.password || !/^[A-Za-z0-9._-]+\.html?$/i.test(nom)) {
-    fail("Lien de document invalide. Rouvre-le depuis l'app TTP Creators.");
+    fail(t("Ce lien ne marche pas. Rouvre le document depuis l'app.", "This link doesn't work. Open the document again from the app."));
     return;
   }
 
@@ -80,9 +86,9 @@
     '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>';
 
   var tip = function () {
-    if (ios) return "Dans la fenêtre qui s'ouvre, touche le bouton Partager (le carré avec la flèche), puis « Enregistrer dans Fichiers ».";
-    if (android) return "Dans la fenêtre qui s'ouvre, choisis « Enregistrer au format PDF » en haut, puis touche le bouton PDF.";
-    return "Dans la fenêtre qui s'ouvre, choisis « Enregistrer au format PDF » comme destination.";
+    if (ios) return t("Touche Partager (le carré avec la flèche), puis « Enregistrer dans Fichiers ».", "Tap Share (the square with the arrow), then “Save to Files”.");
+    if (android) return t("Choisis « Enregistrer au format PDF » en haut, puis touche le bouton PDF.", "Choose “Save as PDF” at the top, then tap the PDF button.");
+    return t("Choisis « Enregistrer au format PDF ».", "Choose “Save as PDF”.");
   };
 
   var addPdfBar = function () {
@@ -97,11 +103,11 @@
     if (inApp) {
       var copy = document.createElement("button");
       copy.type = "button";
-      copy.textContent = "Copier le lien";
-      text.textContent = "Ce navigateur ne sait pas créer de PDF. Copie le lien et ouvre-le dans Safari ou Chrome.";
+      copy.textContent = t("Copier le lien", "Copy link");
+      text.textContent = t("Pour le PDF, copie le lien et ouvre-le dans Safari ou Chrome.", "For the PDF, copy the link and open it in Safari or Chrome.");
       copy.addEventListener("click", function () {
         var done = function () {
-          copy.textContent = "Lien copié";
+          copy.textContent = t("Lien copié", "Link copied");
         };
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(location.href).then(done, function () {});
       });
@@ -109,13 +115,13 @@
     } else {
       var dl = document.createElement("button");
       dl.type = "button";
-      dl.innerHTML = ICON + "<span>Télécharger en PDF</span>";
+      dl.innerHTML = ICON + "<span>" + t("Télécharger", "Download") + "</span>";
       text.textContent = tip();
       dl.addEventListener("click", function () {
         try {
           window.print();
         } catch {
-          text.textContent = "L'impression est bloquée ici. Ouvre ce lien dans Safari ou Chrome.";
+          text.textContent = t("Ouvre ce lien dans Safari ou Chrome.", "Open this link in Safari or Chrome.");
         }
       });
       bar.appendChild(dl);
@@ -145,6 +151,6 @@
       addPdfBar();
     })
     .catch(function () {
-      fail("Ce lien a expiré ou le document est introuvable. Rouvre-le depuis l'app TTP Creators.");
+      fail(t("Ce lien a expiré. Rouvre le document depuis l'app.", "This link has expired. Open the document again from the app."));
     });
 })();

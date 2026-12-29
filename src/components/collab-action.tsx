@@ -123,7 +123,7 @@ export function FenetreBrief({ collab, brief, onEnvoyer, onModifier, onClose }: 
   const due = montre(brief.due);
   const resume = brief.resume as Record<string, unknown> | null | undefined;
   return (
-    <Fenetre titre="Envoyer le brief" detail={`${prenom} le lit dans son espace et reçoit une notification si elles sont activées.`} onClose={onClose}>
+    <Fenetre titre="Envoyer le brief" detail={`${prenom} le lit dans son espace.`} onClose={onClose}>
       <div className="max-h-[46dvh] overflow-y-auto rounded-2xl bg-field p-4 text-[14px] leading-relaxed text-foreground [overflow-wrap:anywhere]">
         <p className="font-semibold">{[collab.brand, montre(brief.deliverables)].filter(Boolean).join(" · ")}</p>
         {due && <p className="text-muted-foreground">À rendre le {fmtDayAny(due)}</p>}

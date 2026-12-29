@@ -138,7 +138,7 @@ export function Compta() {
     const alerts = [
       ...thresholdAlerts(box.caYear, settings),
       ...(conc && conc.share > CONCENTRATION_MAX
-        ? [{ level: "wait" as const, text: `${conc.brand} pèse ${conc.share} % de ton chiffre des 12 derniers mois (${formatEuro(conc.ht)} HT sur ${formatEuro(conc.total)}). Au-delà de ${CONCENTRATION_MAX} %, si elle s'arrête, l'agence le sent : cherche 2 ou 3 marques du même niveau.` }]
+        ? [{ level: "wait" as const, text: `${conc.brand} pèse ${conc.share} % de ton chiffre des 12 derniers mois (${formatEuro(conc.ht)} HT sur ${formatEuro(conc.total)}). C'est beaucoup pour une seule marque : cherches-en 2 ou 3 du même niveau.` }]
         : []),
     ];
     const lents = delaisParMarque(invoices).filter((d) => d.retardMoyen > 0).slice(0, 6);
@@ -245,7 +245,7 @@ export function Compta() {
             Sur le compte pro
             <HelpTip title="Sur le compte pro">
               <p>Ce qui est arrivé sur le compte de l'agence ({formatEuro(box.encaisse)} : factures payées à l'agence et commissions reçues) moins ce qui a été versé aux créateurs ({formatEuro(box.verse)}).</p>
-              <p>C'est le solde théorique : les autres dépenses et rentrées de l'agence n'y sont pas. Une facture compte au jour où elle passe « Payée » (date de paiement), sinon à sa date d'émission.</p>
+              <p>Une estimation : les autres dépenses de l'agence n'y sont pas.</p>
             </HelpTip>
           </div>
           <div className="mt-1.5 text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[36px]">{formatEuro(box.solde)}</div>
@@ -257,8 +257,8 @@ export function Compta() {
             <HelpTip title="À mettre de côté">
               <p>Créateurs : leur part des factures payées, pas encore versée.</p>
               <p>URSSAF : {pct(socialRate(settings))} du chiffre d'affaires des périodes pas encore déclarées ({box.openPeriods.map(periodName).join(", ") || "aucune"}), même si la date limite est passée : tant que tu n'as pas touché « C'est déclaré », c'est encore à payer. Le chiffre d'affaires, c'est ta commission quand le créateur encaisse ou que la facture est à son nom (mandat), mais TOUT le HT d'une facture émise au nom de l'agence : c'est pour ça que ce montant peut dépasser les cotisations de « Ce que je prends ».</p>
-              <p>TVA : celle encaissée sur les périodes où elle n'est pas encore déclarée, due à l'État.</p>
-              {box.aside.tvaHorsRegime > 0 && <p>TVA à vérifier : écrite sur des factures alors que l'agence est en franchise. Elle est en principe due à l'État. La liste est dans « L'année ».</p>}
+              <p>TVA encaissée, pas encore déclarée.</p>
+              {box.aside.tvaHorsRegime > 0 && <p>TVA à vérifier : elle est sur des factures alors que l'agence n'en facture pas. Elle est en principe due à l'État. Voir « L'année ».</p>}
             </HelpTip>
           </div>
           <div className="mt-1.5 text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[36px]">{formatEuro(aside)}</div>
@@ -335,7 +335,7 @@ export function Compta() {
           Ce que je prends
           <HelpTip title="Ce que je prends">
             <p>Par collab : ta commission HT, les cotisations URSSAF ({pct(socialRate(settings))}) et le net. Sans facture reliée, la commission est estimée sur le cachet.</p>
-            <p>Touche une ligne pour changer qui encaisse (l'agence ou le créateur) et au nom de qui la marque est facturée. Le même choix se règle aussi dans la fiche de la collab.</p>
+            <p>Touche une ligne pour changer qui encaisse et au nom de qui la facture est faite.</p>
           </HelpTip>
         </h3>
         {takes.length === 0 ? (
@@ -409,8 +409,8 @@ function Declarations({ pending, recent, settings, busy, onDeclare }: {
         À déclarer
         <HelpTip title="À déclarer">
           <p>URSSAF : tu déclares ton chiffre d'affaires {settings.declaration === "mois" ? "chaque mois" : "chaque trimestre"} et tu paies les cotisations au plus tard à la fin du mois qui suit. Une fois fait sur le site de l'URSSAF, touche « C'est déclaré » : le montant sort de « À mettre de côté ».</p>
-          <p>Sans « C'est déclaré », le montant reste à mettre de côté, même après la date limite, et l'Accueil te le rappelle à partir de 7 jours avant.</p>
-          {settings.vatRegime === "assujetti" && <p>TVA : sa date dépend de ton régime de TVA (déclaration mensuelle, trimestrielle ou annuelle), que l'app ne connaît pas. Touche « C'est déclaré » quand la TVA de la période est déclarée.</p>}
+          <p>Touche « C'est déclaré » une fois payé. L'Accueil te le rappelle 7 jours avant.</p>
+          {settings.vatRegime === "assujetti" && <p>TVA : la date dépend de ton régime. L'app ne le connaît pas.</p>}
         </HelpTip>
       </h3>
       {pending.length === 0 && recent.length === 0 ? (
@@ -556,14 +556,14 @@ function SettingsSheet({ settings, onClose }: { settings: ComptaSettings; onClos
               <button type="button" aria-pressed={s.encaissement === "createur"} onClick={() => setS((x) => ({ ...x, encaissement: "createur" }))} className={seg(s.encaissement === "createur")}>Le créateur</button>
               <button type="button" aria-pressed={s.encaissement === "agence"} onClick={() => setS((x) => ({ ...x, encaissement: "agence" }))} className={seg(s.encaissement === "agence")}>L'agence</button>
             </div>
-            <span className="text-[11px] leading-snug text-faint">Le créateur : la marque le paie, il te reverse ta commission (facture de commission). Appliqué à chaque nouvelle collab ; les collabs existantes gardent leur choix (fiche collab).</span>
+            <span className="text-[11px] leading-snug text-faint">Le créateur : la marque le paie, puis il te paie ta commission. Pour les nouvelles collabs seulement.</span>
           </Row>
           <Row label="Factures aux marques, par défaut">
             <div role="group" className="flex flex-col gap-1 rounded-[20px] bg-field p-1 sm:flex-row">
               <button type="button" aria-pressed={s.facturation === "agence"} onClick={() => setS((x) => ({ ...x, facturation: "agence" }))} className={seg(s.facturation === "agence")}>Au nom de l'agence</button>
               <button type="button" aria-pressed={s.facturation === "mandat"} onClick={() => setS((x) => ({ ...x, facturation: "mandat" }))} className={seg(s.facturation === "mandat")}>Au nom du créateur</button>
             </div>
-            <span className="text-[11px] leading-snug text-faint">Au nom de l'agence : tout le HT compte dans ton chiffre d'affaires. Au nom du créateur (mandat) : seulement ta commission. Ce choix se change aussi collab par collab (fiche collab) et facture par facture.</span>
+            <span className="text-[11px] leading-snug text-faint">Au nom de l'agence : tout compte dans ton chiffre d'affaires. Au nom du créateur : seulement ta commission.</span>
           </Row>
           <div className="rounded-xl bg-panel px-3 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
             Taux officiels vérifiés le {fmtDay(RATES_CHECKED)} :
@@ -588,8 +588,8 @@ function TresorerieSection({ tranches }: { tranches: Tranche[] }) {
       <h3 className="flex items-center gap-1.5 px-1 text-[15px] font-medium text-foreground">
         Trésorerie à 90 jours
         <HelpTip title="Trésorerie à 90 jours">
-          <p>Entrées : factures pas encore payées, à leur échéance (celles en retard comptent dans les 30 jours), et devis acceptés pas encore facturés (comptés à 31-60 jours, en gris).</p>
-          <p>Sorties : la part des créateurs (quand la marque paie), les créateurs déjà dus, l'URSSAF à sa date limite et la TVA encaissée à déclarer. Les autres dépenses de l'agence n'y sont pas.</p>
+          <p>Ce qui rentre : les factures pas encore payées, et les devis acceptés (en gris).</p>
+          <p>Ce qui sort : les créateurs, l'URSSAF et la TVA. Les autres dépenses n'y sont pas.</p>
         </HelpTip>
       </h3>
       <div className="grid grid-cols-1 gap-x-4 gap-y-5 rounded-[20px] bg-surface p-5 sm:p-6 md:grid-cols-3">

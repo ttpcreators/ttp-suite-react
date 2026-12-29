@@ -85,7 +85,7 @@ export function CollabCreatorPanel({ collab, onStepReached }: { collab: Collab; 
       <div className="mb-3 flex items-center gap-1.5">
         <h3 className="text-[17px] font-semibold text-foreground">Côté créateur</h3>
         <HelpTip title="Côté créateur">
-          Ce que le créateur a fait depuis son espace : brief lu, concept proposé, liens de ses posts et stats à 7 jours. Valider le concept fait passer la collab à l'étape « Concept validé ».
+          Ce que le créateur a fait depuis son espace : brief lu, idée, liens et chiffres.
         </HelpTip>
       </div>
 

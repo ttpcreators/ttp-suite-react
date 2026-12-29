@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { emailOf, resolveAvatar, type Avatar } from "@/lib/mailAvatar";
+import { avatarConnu, emailOf, isAgencyEmail, logoImmediat, resolveAvatar, type Avatar } from "@/lib/mailAvatar";
 
 const SIZES = { sm: "h-8 w-8 text-[12px]", md: "h-9 w-9 text-[13px]", lg: "h-10 w-10 text-[14px]" } as const;
 
@@ -24,8 +24,14 @@ export function MailAvatar({
   const ref = useRef<HTMLSpanElement | null>(null);
   const [visible, setVisible] = useState(false);
   const [found, setFound] = useState<{ key: string; avatar: Avatar } | null>(null);
+  const [chargee, setChargee] = useState<string | null>(null);
   const [broken, setBroken] = useState<string | null>(null);
   const key = `${agency ? "a" : ""}:${addr}|${brand ?? ""}|${brandDomain ?? ""}`;
+  const utile = !!(addr || agency || brand);
+  // Déjà trouvée un jour : montrée dès le premier affichage. Sinon, le logo du site s'il est connu,
+  // sans attendre les recherches plus longues.
+  const connue = useMemo(() => (utile ? avatarConnu(addr, !!agency, { brand, brandDomain }) : null), [utile, addr, agency, brand, brandDomain]);
+  const idee = useMemo(() => (utile && !agency && !isAgencyEmail(addr) ? logoImmediat(addr, { brand, brandDomain }) : ""), [utile, addr, agency, brand, brandDomain]);
 
   useEffect(() => {
     const el = ref.current;
@@ -39,45 +45,56 @@ export function MailAvatar({
         setVisible(true);
         io.disconnect();
       }
-    }, { rootMargin: "200px" });
+    }, { rootMargin: "400px" });
     io.observe(el);
     return () => io.disconnect();
   }, [visible]);
 
   useEffect(() => {
-    if (!visible || (!addr && !agency && !brand)) return;
+    if (!visible || !utile) return;
     let alive = true;
     void resolveAvatar(addr, !!agency, { brand, brandDomain }).then((avatar) => alive && setFound({ key, avatar }));
     return () => {
       alive = false;
     };
-  }, [visible, addr, agency, key, brand, brandDomain]);
+  }, [visible, utile, addr, agency, key, brand, brandDomain]);
 
-  const avatar = found?.key === key ? found.avatar : null;
+  const finale = found?.key === key ? found.avatar : connue;
+  const avatar: Avatar = finale !== undefined ? finale : visible && idee ? { url: idee, kind: "logo" } : null;
+  const image = avatar && broken !== avatar.url ? avatar : null;
+  // La lettre reste dessous tant que l'image n'est pas là : jamais de rond vide.
+  const vue = !!image && chargee === image.url;
   const label = (name || addr).trim();
-  const base = cn("relative grid shrink-0 place-items-center overflow-hidden rounded-full", SIZES[size], className);
 
-  if (avatar && broken !== avatar.url) {
-    return (
-      <span ref={ref} className={cn(base, avatar.kind === "logo" ? "bg-white ring-1 ring-black/[0.06]" : "bg-muted")}>
+  return (
+    <span
+      ref={ref}
+      aria-hidden
+      className={cn(
+        "relative grid shrink-0 place-items-center overflow-hidden rounded-full",
+        SIZES[size],
+        className,
+        vue ? (image.kind === "logo" ? "bg-white ring-1 ring-black/[0.06]" : "bg-muted") : fallback !== undefined ? fallbackClassName : "bg-foreground/[0.07] font-medium uppercase text-muted-foreground",
+      )}
+    >
+      {!vue && (fallback !== undefined ? fallback : label.replace(/^[^\p{L}\p{N}]+/u, "").charAt(0) || "?")}
+      {image && (
         <img
-          src={avatar.url}
+          key={image.url}
+          src={image.url}
           alt=""
           referrerPolicy="no-referrer"
-          loading="lazy"
+          decoding="async"
           draggable={false}
-          onError={() => setBroken(avatar.url)}
-          className={cn("h-full w-full", avatar.kind === "logo" ? "object-contain p-[3px]" : "object-cover")}
+          onLoad={(e) => {
+            // Un logo de moins de 48 px est flou, ou c'est le globe générique de Google.
+            if (image.kind === "logo" && e.currentTarget.naturalWidth < 48) setBroken(image.url);
+            else setChargee(image.url);
+          }}
+          onError={() => setBroken(image.url)}
+          className={cn("absolute inset-0 h-full w-full", image.kind === "logo" ? "object-contain p-[3px]" : "object-cover", !vue && "opacity-0")}
         />
-      </span>
-    );
-  }
-  if (fallback !== undefined) {
-    return <span ref={ref} aria-hidden className={cn(base, fallbackClassName)}>{fallback}</span>;
-  }
-  return (
-    <span ref={ref} aria-hidden className={cn(base, "bg-foreground/[0.07] font-medium uppercase text-muted-foreground")}>
-      {label.replace(/^[^\p{L}\p{N}]+/u, "").charAt(0) || "?"}
+      )}
     </span>
   );
 }

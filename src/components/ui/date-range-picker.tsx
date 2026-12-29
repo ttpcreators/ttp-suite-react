@@ -58,7 +58,7 @@ function Month({
   const lang = useLang();
   const locale = useLocale();
   return (
-    <div className="w-[224px]">
+    <div className="w-[224px] iphone:w-full">
       <div className="mb-2 text-center text-[13px] font-semibold text-foreground">{monthTitle(y, m, locale)}</div>
       <div className="grid grid-cols-7 text-center text-[11px] text-muted-foreground">
         {(lang === "en" ? WEEKDAYS_EN : WEEKDAYS).map((w, i) => (
@@ -82,7 +82,7 @@ function Month({
                 onClick={() => onPick(d)}
                 onMouseEnter={() => onHover(d)}
                 className={cn(
-                  "relative mx-auto grid h-8 w-8 place-items-center rounded-full text-[12px] tabular-nums transition-colors",
+                  "relative mx-auto grid h-8 w-8 place-items-center rounded-full text-[12px] iphone:h-10 iphone:w-10 tabular-nums transition-colors",
                   isEdge ? "bg-primary font-medium text-primary-foreground" : "text-foreground hover:bg-rowhover",
                 )}
                 aria-label={parseDay(d).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })}
@@ -177,8 +177,8 @@ export function DateRangePicker({
           <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align={align} sideOffset={6} collisionPadding={16} className="w-auto max-w-[calc(100vw-32px)] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
-        <div className="flex max-w-[250px] flex-col sm:max-w-none sm:flex-row">
+      <PopoverContent align={align} sideOffset={6} collisionPadding={16} className="w-auto max-w-[calc(100vw-32px)] p-0 iphone:max-w-none" onOpenAutoFocus={(e) => e.preventDefault()}>
+        <div className="flex max-w-[250px] flex-col iphone:max-w-none sm:max-w-none sm:flex-row">
           {/* Raccourcis */}
           {presets.length > 0 && (
             <div className="flex gap-1 overflow-x-auto border-b border-border p-2 sm:max-h-[360px] sm:w-44 sm:flex-col sm:overflow-y-auto sm:overflow-x-hidden sm:border-b-0 sm:border-r">
@@ -211,7 +211,7 @@ export function DateRangePicker({
 
           {/* Calendrier : du … au … */}
           <div className="p-3">
-            <div className="relative flex gap-5">
+            <div className="relative flex gap-5 iphone:block">
               <button type="button" onClick={() => shift(-1)} aria-label={t("Mois précédent")} className="absolute left-0 top-0 grid h-6 w-6 before:absolute before:-inset-2.5 before:content-[''] place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
                 <ChevronLeft className="h-4 w-4" />
               </button>

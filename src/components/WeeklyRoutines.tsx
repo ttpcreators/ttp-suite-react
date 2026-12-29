@@ -1,3 +1,4 @@
+import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Picker } from "@/components/ui/form";
 import { Check, ChevronRight, Pencil, Plus, Trash2, X } from "@/components/icons";
@@ -45,6 +46,7 @@ export function WeeklyRoutines({ addSignal = 0 }: { addSignal?: number }) {
   // Bloc déplié ou replié : retenu sur l'appareil.
   const [openState, setOpenState] = useStickyState("todo:routines", ["ouvert", "replie"] as const, "ouvert");
   const open = openState === "ouvert";
+  const iosPhone = useIosPhone();
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState("");
   const [day, setDay] = useState<number | null>(null);
@@ -136,6 +138,8 @@ export function WeeklyRoutines({ addSignal = 0 }: { addSignal?: number }) {
   const allDone = list.length > 0 && doneCount === list.length;
   const today = todayIndex();
   const since = weekStart();
+  // Téléphone, aucune routine : pas de carte vide au-dessus des tâches (« Nouvelle routine » est dans le menu de la page).
+  if (iosPhone && list.length === 0 && !adding) return null;
 
   return (
     <div ref={ref} className="mb-5 scroll-mt-4">

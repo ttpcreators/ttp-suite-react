@@ -409,8 +409,8 @@ export function Exclusivites() {
           <h3 className="flex items-center gap-1.5 px-1 text-[13px] font-medium text-muted-foreground">
             À vérifier · {toConfirm.length}
             <HelpTip title="À vérifier">
-              <p>Lues toutes seules dans des contrats reçus par mail, jamais confirmées : souvent une erreur de lecture (licence non exclusive, « exclusivement »…).</p>
-              <p>En attendant, l'app et Claude les signalent « à vérifier » avant de proposer le créateur, sans le bloquer. Ouvre le contrat, puis confirme ou écarte.</p>
+              <p>Lues toutes seules dans tes contrats. Elles sont souvent fausses.</p>
+              <p>Ouvre le contrat, puis confirme ou écarte.</p>
             </HelpTip>
           </h3>
           {toConfirm.map((e) => (
@@ -499,7 +499,7 @@ export function Exclusivites() {
       {doute && (
         <ConfirmDialog
           title="La phrase lue ne prouve pas l'exclusivité"
-          message={`« ${doute.quote} » : cette phrase ne parle pas d'une exclusivité du créateur (licence non exclusive, « exclusivement » au sens de « seulement »…). Confirme seulement si le contrat en prévoit vraiment une ailleurs.`}
+          message={`« ${doute.quote} » : cette phrase ne parle pas d'exclusivité. Confirme seulement si le contrat en prévoit vraiment une.`}
           confirmLabel="Confirmer"
           onConfirm={() => {
             const { suite } = doute;

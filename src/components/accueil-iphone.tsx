@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Check, ChevronRight } from "@/components/icons";
+import { SwipeRow } from "@/components/mobile/swipe-row";
 import { hauteursBarres, type MoisTotal } from "@/lib/serieMois";
 import { cn } from "@/lib/utils";
 
@@ -68,16 +69,19 @@ export function LigneACocher({ titre, detail, late, cocher, onCocher, onOpen }: 
   onOpen?: () => void;
 }) {
   const [faite, setFaite] = useState(false);
+  const finir = () => {
+    setFaite(true);
+    void Promise.resolve(onCocher()).finally(() => setFaite(false));
+  };
   return (
+    // Le même geste que dans la to-do : balayée vers la droite, la tâche est faite.
+    <SwipeRow actions={[]} avant={faite ? undefined : { key: "fait", label: cocher, icon: Check, tone: "green", onClick: finir }}>
     <div className="flex items-stretch transition-colors has-[[data-ouvrir]:active]:bg-muted">
       <button
         type="button"
         aria-label={`${cocher} : ${titre}`}
         disabled={faite}
-        onClick={() => {
-          setFaite(true);
-          void Promise.resolve(onCocher()).finally(() => setFaite(false));
-        }}
+        onClick={finir}
         className="grid w-[52px] shrink-0 place-items-center"
       >
         <span className={cn("grid h-[23px] w-[23px] place-items-center rounded-full border-[1.5px] transition-colors", faite ? "border-primary bg-primary text-primary-foreground" : "border-foreground/25")}>
@@ -92,6 +96,7 @@ export function LigneACocher({ titre, detail, late, cocher, onCocher, onOpen }: 
         <ChevronRight className="h-[18px] w-[18px] shrink-0 text-foreground/25" strokeWidth={2} aria-hidden />
       </button>
     </div>
+    </SwipeRow>
   );
 }
 

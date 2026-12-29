@@ -87,7 +87,7 @@ export function InstagramCard({ creatorId, name, ig, onChange, className }: {
         <>
           <Tuiles>
             {cell("Abonnés", fmtCompact(ig.followers), delta ? `${delta > 0 ? "+" : "−"}${fmtCompact(Math.abs(delta))} en 30 j` : undefined)}
-            {cell("Engagement (sur les abonnés)", fmtEr(ig.er), "Meta · 12 derniers posts")}
+            {cell("Engagement", fmtEr(ig.er), "Meta · 12 derniers posts")}
             {cell("Rythme", fmtPerWeek(ig.perWeek))}
             {cell("Dernier post", fmtAgoSince(ig.lastPost) || EMPTY)}
           </Tuiles>
@@ -151,7 +151,7 @@ export function InstagramCard({ creatorId, name, ig, onChange, className }: {
                       {rates > 1 ? ` (${rates} essais)` : ""} : {RAISON_AGENCE[lireRaison(dernier.raison)]}.
                       {" "}À faire : {actionAgence(lireRaison(dernier.raison), ig?.username ?? dernier.ig_username, dernier.message)}.
                     </>
-                  : "Jamais connecté. Couverture, vues et audience : il connecte son Instagram (depuis son espace, ou ici avec lui)."}
+                  : "Pas encore relié. Envoie le lien pour voir ses vues et son audience."}
               </span>
               <button type="button" onClick={connect} disabled={!!busy} className={BTN_RESEAU}>
                 {busy === "link" ? <Spin size={14} /> : <ExternalLink className="h-3.5 w-3.5" />} Connecter

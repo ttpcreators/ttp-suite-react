@@ -15,6 +15,7 @@ import {
   BUCKET_PAGES, COMPOS, lireFiche, nouvellePage,
   type FicheVente, type LigneCreateur, type LigneSuivi, type PageVente,
 } from "../../supabase/functions/_shared/pageVente.ts";
+import type { LanguePage } from "../../supabase/functions/_shared/pageVenteLangue.ts";
 
 export type Proposition = {
   id: string; jeton: string; marque: string; contact_id: string | null; prospect_id: string | null;
@@ -84,7 +85,7 @@ export async function createurPourPage(id: string): Promise<{ ligne: LigneCreate
   return l?.[0] ? { ...l[0], prix: p.prix } : null;
 }
 
-export async function creerPage(o: { marque: string; createurs: string[]; contact_id?: string | null; prospect_id?: string | null; jour: string }): Promise<Proposition | null> {
+export async function creerPage(o: { marque: string; createurs: string[]; contact_id?: string | null; prospect_id?: string | null; jour: string; langue?: LanguePage }): Promise<Proposition | null> {
   const [lus, prix, st, par] = await Promise.all([
     lireCreateurs(o.createurs),
     Promise.all(o.createurs.map((id) => prixFormules(id).then((p) => p.prix))),
@@ -93,7 +94,7 @@ export async function creerPage(o: { marque: string; createurs: string[]; contac
   ]);
   if (!lus) return null;
   const bareme = readTarifGrid((st?.pricingRates as Record<string, unknown> | undefined)?.ttp);
-  const brouillon = nouvellePage({ marque: o.marque, jour: o.jour, bareme, createurs: lus.map((c) => ({ ...c, prix: prix[o.createurs.indexOf(c.ligne.id)] })) });
+  const brouillon = nouvellePage({ marque: o.marque, jour: o.jour, bareme, langue: o.langue, createurs: lus.map((c) => ({ ...c, prix: prix[o.createurs.indexOf(c.ligne.id)] })) });
   const { data, error } = await supabase.from("propositions")
     .insert({ jeton: "", marque: o.marque, contact_id: o.contact_id ?? null, prospect_id: o.prospect_id ?? null, brouillon, maj_par: par })
     .select("*").single();

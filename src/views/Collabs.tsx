@@ -1,8 +1,9 @@
+import { contexte, programmer } from "@/lib/programmer";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { estMiseEnPageIphone } from "@/lib/appNative";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
-import { TtpClock, TtpContacts, TtpGains, TtpNote, TtpPackage, TtpTrophy } from "@/components/icons/ttp-icons";
+import { TtpPlanning, TtpClock, TtpContacts, TtpGains, TtpNote, TtpPackage, TtpTrophy } from "@/components/icons/ttp-icons";
 import { supabase } from "@/lib/supabase";
 import { insecable } from "@/lib/typo";
 import { fetchAllRows } from "@/lib/fetchAllRows";
@@ -406,7 +407,7 @@ export function Collabs() {
           </div>
         ) : (
           <div className="mt-1 text-[11px] text-faint">
-            {ig?.why ? igWhyText(ig.why) : ig?.at ? "Rien de publié qui cite la marque pour l'instant." : "Vérifié chaque nuit : posts et reels qui citent la marque (@, # ou nom). Les stories ne sont pas visibles."}
+            {ig?.why ? igWhyText(ig.why) : ig?.at ? "Rien de publié qui cite la marque pour l'instant." : "Vérifié chaque nuit, sauf les stories."}
           </div>
         )}
       </div>
@@ -815,6 +816,12 @@ export function Collabs() {
     <ActionMenu
       items={[
         { key: "edit", label: "Modifier", icon: Pencil, onClick: () => startEdit(row) },
+        { key: "rdv", label: "Planifier", icon: TtpPlanning, onClick: () => programmer({
+          title: `Point ${row.brand}`,
+          who: row.creator ?? undefined,
+          collabId: row.id,
+          description: contexte(["Collab", [row.brand, row.title].filter(Boolean).join(", ")], ["Livrables", row.deliverables], ["Étape", `${row.step} sur ${STEP_COUNT}`], ["Contact marque", row.contact], ["Note", row.note]),
+        }) },
         { key: "marque", label: "Voir la marque", icon: TtpContacts, onClick: () => voirMarque(row.brand) },
         ...(row.status !== "active" ? [{ key: "reopen", label: "Remettre en cours", icon: RotateCcw, onClick: () => setStatus(row, "active") }] : []),
         { key: "won", label: "Marquer gagnée", icon: TtpTrophy, onClick: () => setStatus(row, "gagnee"),
@@ -1491,13 +1498,13 @@ export function Collabs() {
   } else if (missing) {
     content = (
       <div className="rounded-xl border border-dashed border-primary/30 bg-primary/[0.04] px-4 py-8 text-center text-sm text-muted-foreground">
-        Les collabs ne sont pas encore activées. Détails dans Réglages › Diagnostic.
+        Collabs indisponibles. Va dans Réglages › Diagnostic.
       </div>
     );
   } else if (error && rows.length === 0) {
     content = <div className="rounded-[24px] bg-card px-4 py-3 text-sm text-muted-foreground">Erreur de chargement.</div>;
   } else if (rows.length === 0) {
-    content = <EmptyState icon={TtpPackage} title="Aucune collab pour l'instant" text="Une collab naît à la signature avec une marque, puis avance du brief à la facture." action={{ label: "Nouvelle collab", onClick: () => setFormOpen(true) }} />;
+    content = <EmptyState icon={TtpPackage} title="Aucune collab pour l'instant" text="Ajoute une collab dès qu'une marque signe." action={{ label: "Nouvelle collab", onClick: () => setFormOpen(true) }} />;
   } else if (filtered.length === 0) {
     content = <div className="rounded-[24px] bg-card px-4 py-8 text-center text-sm text-muted-foreground">{query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune collab pour ces filtres."}</div>;
   } else {

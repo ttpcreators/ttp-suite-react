@@ -1,3 +1,4 @@
+import { downscaleImage } from "@/components/ui/image-field";
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { isAvatarImage } from "@/lib/safeUrl";
 import { Spin } from "@/components/ui/loader";
@@ -62,12 +63,15 @@ export function AvatarUpload({
       toast(t("Choisis une image"));
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      toast(t("Image trop lourde (max 5 Mo)"));
+    if (file.size > 25 * 1024 * 1024) {
+      toast(t("Image trop lourde (max 25 Mo)"));
       return;
     }
     setBusy(true);
-    const ext = extensionImage(file);
+    // Une photo d'iPhone pèse 3 à 5 Mo : réduite avant l'envoi, elle s'affiche tout de suite partout.
+    const reduite = await downscaleImage(file, 1200, "image/jpeg", 0.88).catch(() => null);
+    const envoi: Blob = reduite && reduite.size < file.size ? reduite : file;
+    const ext = envoi === file ? extensionImage(file) : "jpg";
     // Rangé dans le dossier du compte qui dépose (creators/<id>/…, règle avatars_obj_insert).
     const { data: sess } = await supabase.auth.getSession();
     const path = cheminAvatar(sess.session?.user.id, `${slug(name) || "creator"}/${Date.now()}.${ext}`);
@@ -76,7 +80,7 @@ export function AvatarUpload({
     // upsert:true pouvait donc échouer côté créateur depuis le durcissement du bucket.
     const { error: upErr } = await supabase.storage
       .from("avatars")
-      .upload(path, file, { upsert: false, cacheControl: "3600", contentType: file.type });
+      .upload(path, envoi, { upsert: false, cacheControl: "31536000", contentType: envoi.type });
     if (upErr) {
       setBusy(false);
       console.warn("[avatar] upload", upErr);
