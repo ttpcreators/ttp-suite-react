@@ -1,12 +1,12 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Download, FileSignature, Files, Mail, Paperclip, Share2, UserRound } from "@/components/icons";
+import { Camera, Download, FileSignature, Files, FileText, Mail, Paperclip, Share2, UserRound } from "@/components/icons";
 import { CarteAction, ListeActions, type LigneAction } from "@/components/ui/carte-action";
 import { CreatorPickerField } from "@/components/ui/creator-picker";
 import { InlineForm, SelectField, TextField } from "@/components/ui/form";
 import { Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
 import { toast } from "@/components/ui/toast";
-import { accueillirDocuments, demanderDocument, signable, type Demande, type DocASigner } from "@/lib/docASigner";
+import { accueillirDocuments, demanderDocument, prendreASigner, signable, type Demande, type DocASigner } from "@/lib/docASigner";
 import { openDeepLink } from "@/lib/deepLink";
 import { base64EnFichier, telechargerFichier } from "@/lib/fichierNavigateur";
 import { useT } from "@/lib/i18n";
@@ -38,6 +38,7 @@ export default function DocumentsRecus({ role, nom = "", fondateur = false }: { 
   const [recu, setRecu] = useState<Extract<Demande, { quoi: "ranger" }> | null>(null);
   const [rangement, setRangement] = useState<Extract<Demande, { quoi: "ranger" }> | null>(null);
   const [aSigner, setASigner] = useState<DocASigner | null>(null);
+  const [choix, setChoix] = useState(false);
   const [fini, setFini] = useState<Fini | null>(null);
   const [mail, setMail] = useState<MailPrefill | null>(null);
   const createurs = useCreators();
@@ -45,6 +46,7 @@ export default function DocumentsRecus({ role, nom = "", fondateur = false }: { 
 
   const recevoir = (d: Demande) => {
     if (d.quoi === "signer") return setASigner(d.doc);
+    if (d.quoi === "choisir") return setChoix(true);
     if (d.fichier.size > DOC_MAX) return void toast(t("Fichier trop lourd (25 Mo au plus)"));
     if (d.direct) setRangement(d);
     else setRecu(d);
@@ -133,6 +135,18 @@ export default function DocumentsRecus({ role, nom = "", fondateur = false }: { 
                 ? [{ key: "signer", label: t("Signer"), icon: FileSignature, onClick: () => { const r = recu; setRecu(null); setASigner({ nom: r.fichier.name, lire: async () => r.fichier, joindre: r.joindre, createur: r.createur }); } }]
                 : []),
               { key: "ranger", label: t("Enregistrer"), icon: Download, onClick: () => { setRangement(recu); setRecu(null); } },
+            ]}
+          />
+        </CarteAction>
+      )}
+      {choix && (
+        <CarteAction onClose={() => setChoix(false)} label={t("Signer un document")}>
+          <ListeActions
+            title={t("Signer un document")}
+            onClose={() => setChoix(false)}
+            actions={[
+              { key: "fichier", label: t("Fichier"), icon: FileText, onClick: () => { setChoix(false); prendreASigner("application/pdf"); } },
+              { key: "photo", label: t("Photo"), icon: Camera, onClick: () => { setChoix(false); prendreASigner("image/*"); } },
             ]}
           />
         </CarteAction>

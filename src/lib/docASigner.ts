@@ -1,3 +1,4 @@
+import { estMiseEnPageIphone } from "./appNative";
 import type { OutAttachment } from "./mailSend";
 
 /**
@@ -15,7 +16,7 @@ export type DocASigner = {
   /** Le mail d'où il vient : le document signé peut s'y joindre. */
   joindre?: (piece: OutAttachment) => void;
 };
-export type Demande = { quoi: "ranger"; fichier: File; joindre?: DocASigner["joindre"]; createur?: string | null; /** « Enregistrer » déjà choisi : droit au formulaire. */ direct?: boolean } | { quoi: "signer"; doc: DocASigner };
+export type Demande = { quoi: "ranger"; fichier: File; joindre?: DocASigner["joindre"]; createur?: string | null; /** « Enregistrer » déjà choisi : droit au formulaire. */ direct?: boolean } | { quoi: "signer"; doc: DocASigner } | { quoi: "choisir" };
 
 let hote: ((d: Demande) => void) | null = null;
 let attente: Demande | null = null;
@@ -41,9 +42,14 @@ export const documentsAccueillis = (): boolean => !!hote;
 
 /** « + » › « Signer un document » : un PDF des Fichiers, ou la photo d'une feuille. */
 export function choisirASigner(): void {
+  // iPhone : une feuille du bas demande d'abord lequel, sinon le menu d'iOS s'ouvre en haut de l'écran, loin du doigt.
+  if (hote && estMiseEnPageIphone()) hote({ quoi: "choisir" });
+  else prendreASigner("application/pdf,image/*");
+}
+export function prendreASigner(accepte: string): void {
   const champ = document.createElement("input");
   champ.type = "file";
-  champ.accept = "application/pdf,image/*";
+  champ.accept = accepte;
   champ.onchange = () => {
     const f = champ.files?.[0];
     if (f) demanderDocument({ quoi: "signer", doc: { nom: f.name, lire: async () => f } });

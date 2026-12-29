@@ -347,6 +347,7 @@ export const EN_SHARED: Record<string, string> = {
   "Signer ou enregistrer": "Sign or save",
   "Signer quand même": "Sign anyway",
   "Signer un document": "Sign a document",
+  "Fichier": "File",
   "Signé, mais pas enregistré : garde le fichier qui s'ouvre": "Signed but not saved: keep the file that opens",
   "Ta signature": "Your signature",
   "Tes initiales": "Your initials",
