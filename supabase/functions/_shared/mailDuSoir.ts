@@ -3,7 +3,8 @@
 // ----------------------------------------------------------------------------
 // Un créateur qui n'a accepté les notifications sur aucun appareil n'apprenait rien de ce que
 // l'agence faisait pour lui. Chaque notification qui n'a pas pu partir est gardée, puis un seul
-// mail par jour les réunit, dans sa langue. Ici : ce qui s'affiche. Jamais de montant.
+// mail par jour les réunit, dans sa langue. Un contenu à rendre le lendemain y passe en premier :
+// le rappel de 8 h, lui, ne part qu'en notification. Ici : ce qui s'affiche. Jamais de montant.
 // ============================================================================
 
 import { contientMontant } from "./montant.ts";
@@ -30,6 +31,9 @@ export type Nouvelle = {
   nom?: string | null;
 };
 
+/** Un contenu à rendre demain : sa marque ("" si inconnue) et le brief qu'il ouvre. */
+export type RenduDemain = { marque: string; brief: string };
+
 export type LigneMail = { icone: string; titre: string; texte: string; url: string };
 
 const APP = "https://app.ttpcreators.pro";
@@ -40,26 +44,34 @@ const T = {
   fr: {
     bonjour: (p: string) => (p ? `Salut ${p},` : "Salut,"),
     intro: "Voici ce qu'il y a de nouveau pour toi.",
+    rappel: "Un petit rappel pour demain.",
+    demain: "À rendre demain",
+    contenu: (m: string) => (m ? `Ton contenu ${m}` : "Ton contenu"),
+    contenus: (n: number) => `${n} contenus`,
     sujet: (n: number) => `${n} nouveautés dans ton espace TTP`,
     neuf: "Du nouveau dans ton espace",
     mails: (n: number) => (n > 1 ? `${n} nouveaux mails` : "Nouveau mail"),
     reste: (n: number) => (n > 1 ? `Et ${n} autres nouveautés` : "Et une autre nouveauté"),
     bouton: "Ouvrir mon espace",
     notifs: ["Pour le savoir tout de suite, ", "active les notifications", "."],
-    rythme: "Un seul mail par jour, seulement quand il y a du nouveau.",
+    rythme: "Un seul mail par jour, seulement quand c'est utile.",
     stop: "Ne plus recevoir ce mail",
     deux: " : ",
   },
   en: {
     bonjour: (p: string) => (p ? `Hi ${p},` : "Hi,"),
     intro: "Here's what's new for you.",
+    rappel: "A quick reminder for tomorrow.",
+    demain: "Due tomorrow",
+    contenu: (m: string) => (m ? `Your ${m} content` : "Your content"),
+    contenus: (n: number) => `${n} pieces of content`,
     sujet: (n: number) => `${n} updates in your TTP space`,
     neuf: "Something new in your space",
     mails: (n: number) => (n > 1 ? `${n} new emails` : "New email"),
     reste: (n: number) => (n > 1 ? `And ${n} more updates` : "And one more update"),
     bouton: "Open my space",
     notifs: ["To know right away, ", "turn on notifications", "."],
-    rythme: "One email a day at most, only when there's something new.",
+    rythme: "One email a day at most, only when it's useful.",
     stop: "Stop these emails",
     deux: ": ",
   },
@@ -69,7 +81,7 @@ const T = {
  * À ajouter à une recherche Gmail pour laisser ces mails de côté : une phrase que chacun porte.
  * L'en-tête EN_TETE_APP (_shared/mailKind.ts) les reconnaît à coup sûr, mais ne se cherche pas.
  */
-export const HORS_MAIL_DU_SOIR = `-"${T.fr.rythme.replace(/\.$/, "")}" -"${T.en.rythme.split(" there")[0]}"`;
+export const HORS_MAIL_DU_SOIR = `-"${T.fr.rythme.split(" c'est")[0]}" -"${T.en.rythme.split(" it's")[0]}"`;
 
 /** L'icône d'une ligne : celle de la page qu'elle ouvre (public/mail/<nom>.png). */
 const ICONES: Record<string, string> = {
@@ -139,13 +151,20 @@ function ligneHtml(l: LigneMail, derniere: boolean): string {
 </tr>`;
 }
 
-/** Le mail du soir, ou `null` s'il n'y a rien à dire. */
-export function mailDuSoir(o: { prenom: string; lang: LangueMail; nouvelles: Nouvelle[] }): { sujet: string; html: string } | null {
+/** Le mail du soir, ou `null` s'il n'y a rien à dire. Un contenu à rendre demain est en tête, et dans l'objet. */
+export function mailDuSoir(o: { prenom: string; lang: LangueMail; nouvelles: Nouvelle[]; demain?: RenduDemain[] }): { sujet: string; html: string } | null {
   const t = T[o.lang];
-  const lignes = lignesDuMail(o.nouvelles, o.lang);
+  const rappels = (o.demain ?? []).map((d): LigneMail => ({
+    icone: "collabs", titre: t.demain, texte: t.contenu(contientMontant(d.marque) ? "" : d.marque.trim()),
+    url: APP + deepLinkUrl({ open: "cs-tab", tab: "missions", item: d.brief }),
+  }));
+  const neuves = lignesDuMail(o.nouvelles, o.lang);
+  const lignes = [...rappels, ...neuves];
   if (!lignes.length) return null;
-  const phrase = (l: LigneMail) => (l.texte ? `${l.titre}${t.deux}${l.texte}` : l.titre);
-  const sujet = lignes.length === 1 ? clip(phrase(lignes[0]), 90) : t.sujet(lignes.length);
+  const suite = (l: LigneMail) => (rappels.includes(l) ? l.texte.charAt(0).toLowerCase() + l.texte.slice(1) : l.texte);
+  const phrase = (l: LigneMail) => (l.texte ? `${l.titre}${t.deux}${suite(l)}` : l.titre);
+  const sujet = rappels.length > 1 ? `${t.demain}${t.deux}${t.contenus(rappels.length)}`
+    : rappels.length || lignes.length === 1 ? clip(phrase(lignes[0]), 90) : t.sujet(lignes.length);
   const montrees = lignes.length > LIGNES_MAX ? lignes.slice(0, LIGNES_MAX) : lignes;
   const reste = lignes.length - montrees.length;
   const espace = APP + deepLinkUrl({ open: "cs-tab", tab: "accueil" });
@@ -155,7 +174,7 @@ export function mailDuSoir(o: { prenom: string; lang: LangueMail; nouvelles: Nou
   const corps = [
     rang("", `<img src="${APP}/icon-192.png" width="44" height="44" alt="TTP Creators" style="display:block;border:0;border-radius:11px;">`),
     rang("padding-top:22px;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.4px;color:#1c1c1e;", esc(t.bonjour(o.prenom))),
-    rang("padding-top:4px;font-size:17px;line-height:24px;color:#48484a;", esc(t.intro)),
+    rang("padding-top:4px;font-size:17px;line-height:24px;color:#48484a;", esc(neuves.length ? t.intro : t.rappel)),
     rang("padding-top:20px;", table("border:1px solid #e5e5ea;border-radius:18px;background:#ffffff;", montrees.map((l, i) => ligneHtml(l, i === montrees.length - 1)).join(""))),
     reste ? rang("padding-top:12px;font-size:15px;line-height:20px;color:#636366;", esc(t.reste(reste))) : "",
     rang("padding-top:20px;", table("", `<tr><td align="center" bgcolor="#0071e3" style="border-radius:14px;background:#0071e3;"><a href="${esc(espace)}" style="${POLICE};display:block;padding:15px 20px;font-size:17px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;">${esc(t.bouton)}</a></td></tr>`)),

@@ -575,7 +575,8 @@ Deno.serve(async (req: Request) => {
     ? { saute: "hors_passage_du_cron" }
     : !prefOn(prefs, "pushRappelsCreateurs")
       ? { saute: "pref_off" }
-      // Un rappel du matin n'est pas une nouveauté : jamais dans le mail du soir.
+      // Un rappel n'est pas une nouveauté : rien n'est gardé. Le mail du soir calcule lui-même
+      // ce qui est à rendre demain, pour qui n'a aucun appareil (_shared/mailDuSoirDb.ts).
       : await envoyerRappels(sb, today, (nom, lang, msg) => pushToCreator(sb, nom, msg, lang, { secours: false }));
 
   // 0 ter) Envois des agents en attente (idée 18 du 13/12) : une notification par jour à chaque

@@ -89,8 +89,8 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Chaque matin, au plus une notification : un contenu à rendre, tes stats à envoyer ou un brief à lire. Il faut que les notifications soient activées.":
     "Every morning, at most one notification: content due, stats to send or a brief to read. Notifications must be turned on.",
   "Mail du soir": "Evening email",
-  "Si aucune notification ne t'arrive, un mail te dit à 18 h ce qu'il y a de nouveau. Un seul par jour, et rien si tu as ouvert ton espace depuis.":
-    "If no notification reaches you, an email at 6 pm tells you what's new. One a day at most, and none if you've opened your space since.",
+  "Si aucune notification ne t'arrive, un mail te dit à 18 h ce qu'il y a de nouveau et ce qui est à rendre demain. Un seul par jour, sans les nouveautés que tu as déjà vues.":
+    "If no notification reaches you, an email at 6 pm tells you what's new and what's due tomorrow. One a day at most, without the updates you've already seen.",
   "Tout ce que l'agence a sur toi": "Everything your agency has on you",
   "Chargement de tes collabs": "Loading your collabs",
   "Pas de collab en cours.": "No collab in progress.",

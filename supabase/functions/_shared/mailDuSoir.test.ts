@@ -95,6 +95,46 @@ describe("mailDuSoir", () => {
     expect(m.html).toContain("Et 2 autres nouveautés");
   });
 
+  it("un contenu à rendre demain passe en premier et donne l'objet du mail, dans les deux langues", () => {
+    const o = { prenom: "Nina", nouvelles: [nouvelle({})], demain: [{ marque: "Maison Alba", brief: ID }] };
+    const [fr, en] = (["fr", "en"] as const).map((lang) => mailDuSoir({ ...o, lang })!);
+    expect([fr.sujet, en.sujet]).toEqual(["À rendre demain : ton contenu Maison Alba", "Due tomorrow: your Maison Alba content"]);
+    expect(fr.html).toContain("Voici ce qu&#39;il y a de nouveau pour toi.");
+    expect(fr.html.lastIndexOf("Ton contenu Maison Alba")).toBeLessThan(fr.html.lastIndexOf("Pense à tes stats"));
+    expect(fr.html).toContain(`tab=missions&#38;item=${ID}`);
+    expect(en.html).toContain("Your Maison Alba content");
+  });
+
+  it("un rappel seul n'annonce aucune nouveauté", () => {
+    const [fr, en] = (["fr", "en"] as const).map((lang) => mailDuSoir({ prenom: "Nina", lang, nouvelles: [], demain: [{ marque: "Maison Alba", brief: ID }] })!.html);
+    expect(fr).toContain("Un petit rappel pour demain.");
+    expect(en).toContain("A quick reminder for tomorrow.");
+    expect(fr + en).not.toMatch(/de nouveau|what&#39;s new/);
+  });
+
+  it("deux contenus pour demain : l'objet les compte, chacun garde sa ligne et son brief", () => {
+    const demain = [{ marque: "Maison Alba", brief: ID }, { marque: "Nova", brief: AUTRE }];
+    const [fr, en] = (["fr", "en"] as const).map((lang) => mailDuSoir({ prenom: "Nina", lang, nouvelles: [], demain })!);
+    expect([fr.sujet, en.sujet]).toEqual(["À rendre demain : 2 contenus", "Due tomorrow: 2 pieces of content"]);
+    for (const x of ["Ton contenu Maison Alba", "Ton contenu Nova", ID, AUTRE]) expect(fr.html).toContain(x);
+  });
+
+  it("sans marque, ou si elle contient un montant, il dit seulement « Ton contenu »", () => {
+    for (const marque of ["", " ", "Nova 500 €"]) {
+      const m = mailDuSoir({ prenom: "Nina", lang: "fr", nouvelles: [], demain: [{ marque, brief: ID }] })!;
+      expect(m.sujet).toBe("À rendre demain : ton contenu");
+      expect(m.html).not.toContain("500");
+    }
+  });
+
+  it("garde le rappel quand le mail a trop de lignes", () => {
+    const nouvelles = Array.from({ length: LIGNES_MAX + 1 }, (_, i) => nouvelle({ texte: `Message ${i}` }));
+    const m = mailDuSoir({ prenom: "Nina", lang: "fr", nouvelles, demain: [{ marque: "Nova", brief: ID }] })!;
+    expect(m.html.match(/\/mail\/(mot|collabs)\.png/g)).toHaveLength(LIGNES_MAX);
+    expect(m.html).toContain("Ton contenu Nova");
+    expect(m.html).toContain("Et 2 autres nouveautés");
+  });
+
   it("est entièrement en anglais pour un créateur en anglais", () => {
     const m = mailDuSoir({ prenom: "Nina", lang: "en", nouvelles: [nouvelle({ titre: "A note", texte: "Send your stats" }), nouvelle({ titre: "New gift", texte: "Lueur" })] })!;
     expect(m.sujet).toBe("2 updates in your TTP space");
@@ -111,7 +151,7 @@ describe("mailDuSoir", () => {
 
   it("porte, dans chaque langue, la phrase qui le laisse hors de la boîte mail de son espace", () => {
     const phrases = [...HORS_MAIL_DU_SOIR.matchAll(/-"([^"]+)"/g)].map((m) => m[1]);
-    expect(phrases).toEqual(["Un seul mail par jour, seulement quand il y a du nouveau", "One email a day at most, only when"]);
+    expect(phrases).toEqual(["Un seul mail par jour, seulement quand", "One email a day at most, only when"]);
     (["fr", "en"] as const).forEach((lang, i) => expect(mailDuSoir({ prenom: "Nina", lang, nouvelles: [nouvelle({})] })!.html).toContain(phrases[i]));
   });
 

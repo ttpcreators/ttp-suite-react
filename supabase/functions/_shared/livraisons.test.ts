@@ -98,6 +98,13 @@ describe("alerterLivraisons", () => {
       expect(ecrits).toEqual([]);
     }
   });
+  it("lireLivraisons se limite aux créateurs demandés", async () => {
+    const deux = { creators: [{ name: "ZZZ Alice", status: "actif" }, { name: "ZZZ Bruno", status: "actif" }] };
+    const de = async (parmi?: string[]) => (await lireLivraisons(faux(base(deux)).sb, AUJ, NOW.getTime(), parmi) as { attendus: { creator: string }[] }).attendus.map((l) => l.creator);
+    expect(await de()).toEqual(["ZZZ Alice", "ZZZ Bruno"]);
+    expect(await de(["ZZZ Bruno"])).toEqual(["ZZZ Bruno"]);
+    expect(await de([])).toEqual([]);
+  });
   it("lireLivraisons garde le nom du créateur", async () => {
     expect(await lireLivraisons(faux(base()).sb, AUJ, NOW.getTime())).toMatchObject({ attendus: [{ creator: "ZZZ Alice", jours: 0 }], briefIds: ["b1"] });
   });

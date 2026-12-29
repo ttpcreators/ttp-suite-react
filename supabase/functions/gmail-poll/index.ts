@@ -9,7 +9,8 @@
 // créateur dont le Mail est activé prévient aussi ce créateur (sa langue, son fil).
 // Boîtes : partnerships@ (connexion de l'app) + talent@ (compte de service, si configuré).
 // De 18 h à 22 h à Paris, le même passage envoie le mail du soir aux créateurs qu'aucune
-// notification n'atteint (soir.ts, _shared/mailDuSoirDb.ts), même si la relève échoue.
+// notification n'atteint : les nouveautés, et ce qui est à rendre demain (soir.ts,
+// _shared/mailDuSoirDb.ts), même si la relève échoue.
 //
 // Appelé par pg_cron (Bearer CRON_SECRET) OU par l'agence (JWT) pour un check manuel.
 // Les demandes de ces mails deviennent des tâches de la To-do (tasks.ts, sans IA).

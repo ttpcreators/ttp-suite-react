@@ -27,6 +27,7 @@ function base(tables: Record<string, Ligne[]>, o: { pannes?: Record<string, Erre
       eq: (c: string, v: unknown) => filtre((l) => l[c] === v),
       in: (c: string, v: unknown[]) => filtre((l) => v.includes(l[c])),
       is: (c: string) => filtre((l) => l[c] === null || l[c] === undefined),
+      not: (c: string) => filtre((l) => l[c] !== null && l[c] !== undefined),
       lt: (c: string, v: string) => filtre((l) => texte(l[c]) < v),
       gte: (c: string, v: string) => filtre((l) => texte(l[c]) >= v),
       or: () => q,
@@ -283,6 +284,137 @@ describe("encore vrai au moment d'envoyer", () => {
     expect(await passer(base(tables, { pannes: { todos: { message: "délai dépassé" } } }), envoyer)).toMatchObject({ mails: 0, arret: expect.stringContaining("todos") });
     expect(partis).toEqual([]);
     expect(await passer(base(tables), envoyer, A("17:07"))).toMatchObject({ mails: 1 });
+  });
+});
+
+describe("à rendre demain", () => {
+  // Le lendemain du 29 décembre, une collab en production, rien de déposé.
+  const brief = (p: Ligne = {}): Ligne => ({ id: B, brand: "Maison Alba", due: "2026-12-30", status: "cours", creator: "ZZZ NINA", ...p });
+  const collab = (p: Ligne = {}): Ligne => ({ id: T, brand: "Maison Alba", creator: "ZZZ NINA", step: 3, status: "active", brief_id: B, ...p });
+  const rendu = (plus: Record<string, Ligne[]> = {}) => ({ briefs: [brief()], collabs: [collab()], ...plus });
+  const SUJET = "À rendre demain : ton contenu Maison Alba";
+
+  it("sans aucune nouveauté : un rappel seul, une seule fois", async () => {
+    const tables = donnees([], rendu());
+    const { partis, envoyer } = boite();
+    expect(await passer(base(tables), envoyer)).toMatchObject({ mails: 1, sans: {} });
+    expect(partis.map((m) => [m.a, m.sujet])).toEqual([["nina@exemple.com", SUJET]]);
+    expect(partis[0].html).toContain("Un petit rappel pour demain.");
+    expect(partis[0].html).toContain(`tab=missions&#38;item=${B}`);
+    expect(tables.mails_du_soir.map((m) => [m.creator, m.jour, m.nouvelles])).toEqual([["ZZZ NINA", "2026-12-29", 0]]);
+    expect(await passer(base(tables), envoyer, A("17:07"))).toBeNull();
+    expect(partis).toHaveLength(1);
+  });
+
+  it("avec ses nouveautés : un seul mail, le rappel en tête", async () => {
+    const { partis, envoyer } = boite();
+    expect(await passer(base(donnees([gardee()], rendu())), envoyer)).toMatchObject({ mails: 1 });
+    expect(partis.map((m) => m.sujet)).toEqual([SUJET]);
+    const [rappel, mot] = ["Ton contenu Maison Alba", "Pense à tes stats"].map((x) => partis[0].html.lastIndexOf(x));
+    expect(rappel).toBeGreaterThan(0);
+    expect(mot).toBeGreaterThan(rappel);
+  });
+
+  it("jamais à qui a un appareil, navigateur ou iPhone : il a eu le rappel de 8 h", async () => {
+    for (const endpoint of ["https://push.exemple/1", "apns:jeton"]) {
+      const appareil = rendu({ push_subscriptions: [{ user_id: "u1", endpoint }, { user_id: null, endpoint: "ancien" }] });
+      const { partis, envoyer } = boite();
+      expect(await passer(base(donnees([], appareil)), envoyer)).toBeNull();
+      expect(await passer(base(donnees([gardee()], appareil)), envoyer)).toMatchObject({ mails: 1 });
+      expect(partis.map((m) => m.sujet)).toEqual(["Un mot de l'agence : Pense à tes stats"]);
+    }
+  });
+
+  it("rien si le contenu est déposé, attendu un autre jour, ou si la collab est passée à la suite", async () => {
+    const depot = { creator: "ZZZ NINA", type: "contenu", name: "Contenu Maison Alba · 29 déc.", path: "creator-uploads/u/a.mp4", created_at: "2026-12-29T09:00:00.000Z", collab_id: T };
+    const { partis, envoyer } = boite();
+    for (const cas of [
+      { documents: [depot] }, { briefs: [brief({ due: "2026-12-29" })] }, { briefs: [brief({ due: "2026-12-31" })] },
+      { briefs: [brief({ status: "terminé" })] }, { collabs: [collab({ step: 5 })] }, { collabs: [collab({ status: "archivee" })] },
+    ]) expect(await passer(base(donnees([], rendu(cas))), envoyer), JSON.stringify(cas)).toBeNull();
+    expect(partis).toEqual([]);
+  });
+
+  it("rien s'il a coupé ses rappels, ou si l'agence les a coupés : ses nouveautés partent quand même", async () => {
+    const lui = rendu({ creators: [{ name: "ZZZ NINA", lang: "fr", status: "actif", email: "nina@exemple.com", mail_du_soir: true, rappels_matin: false }] });
+    const agence = rendu({ module_rows: [{ module: "__app_state__", a: JSON.stringify({ notifPrefs: { pushRappelsCreateurs: false } }) }] });
+    for (const coupe of [lui, agence]) {
+      const { partis, envoyer } = boite();
+      await passer(base(donnees([], coupe)), envoyer);
+      expect(partis).toEqual([]);
+      expect(await passer(base(donnees([gardee()], coupe)), envoyer)).toMatchObject({ mails: 1 });
+      expect(partis[0].html).not.toContain("Maison Alba");
+    }
+  });
+
+  it("rien non plus s'il a coupé le mail du soir ou n'a pas d'espace", async () => {
+    const creators = [
+      { name: "ZZZ NINA", lang: "fr", status: "actif", email: "nina@exemple.com", mail_du_soir: false },
+      { name: "ZZZ LOU", lang: "fr", status: "actif", email: "lou@exemple.com", mail_du_soir: true },
+    ];
+    const lou = "55555555-5555-4555-8555-555555555555";
+    const { partis, envoyer } = boite();
+    const sb = base(donnees([], { creators, briefs: [brief(), brief({ id: lou, creator: "ZZZ LOU" })], collabs: [collab(), collab({ id: lou, creator: "ZZZ LOU", brief_id: lou })] }));
+    expect(await passer(sb, envoyer)).toMatchObject({ mails: 0, sans: { coupe: 1, sans_compte: 1 } });
+    expect(partis).toEqual([]);
+  });
+
+  it("s'il ouvre son espace juste avant l'envoi, le rappel part sans la nouveauté déjà vue", async () => {
+    const tables = donnees([gardee()], rendu());
+    const sb = base(tables);
+    const { from } = sb;
+    sb.from = (table: string) => {
+      if (table === "email_activity") tables.nouvelles_createurs[0].vu_le = "2026-12-29T17:02:01.000Z";
+      return from(table);
+    };
+    const { partis, envoyer } = boite();
+    expect(await passer(sb, envoyer)).toMatchObject({ mails: 1 });
+    expect(partis[0].html).toContain("Un petit rappel pour demain.");
+    expect(partis[0].html).not.toContain("Pense à tes stats");
+    expect(tables.nouvelles_createurs[0].mail_le).toBeNull();
+  });
+
+  it("Gmail indisponible : rien n'est noté, le rappel repart au passage suivant", async () => {
+    const tables = donnees([], rendu());
+    expect(await passer(base(tables), boite("plus_tard").envoyer)).toMatchObject({ mails: 0, arret: "envoi indisponible" });
+    expect(tables.mails_du_soir).toEqual([]);
+    expect(await passer(base(tables), boite().envoyer, A("17:07"))).toMatchObject({ mails: 1 });
+  });
+
+  it("de 18 h à 19 h seulement : plus tard, le mail part sans lui", async () => {
+    const { partis, envoyer } = boite();
+    expect(await passer(base(donnees([], rendu())), envoyer, A("16:58"))).toBeNull();
+    expect(await passer(base(donnees([], rendu())), envoyer, A("18:02"))).toBeNull();
+    expect(await passer(base(donnees([gardee()], rendu())), envoyer, A("18:02"))).toMatchObject({ mails: 1 });
+    expect(partis.map((m) => m.sujet)).toEqual(["Un mot de l'agence : Pense à tes stats"]);
+    expect(await passer(base(donnees([], rendu())), envoyer, A("17:57"))).toMatchObject({ mails: 1 });
+  });
+
+  it("une lecture ratée arrête tout, et tout repart au passage suivant", async () => {
+    for (const table of ["push_subscriptions", "creators", "briefs", "collabs", "documents"]) {
+      const tables = donnees([gardee()], rendu());
+      const { partis, envoyer } = boite();
+      expect(await passer(base(tables, { pannes: { [table]: { message: "délai dépassé" } } }), envoyer), table).toMatchObject({ mails: 0, arret: expect.any(String) });
+      expect(partis).toEqual([]);
+      expect(await passer(base(tables), envoyer, A("17:07"))).toMatchObject({ mails: 1 });
+      expect(partis[0].sujet).toBe(SUJET);
+    }
+  });
+
+  it("réglage des rappels pas encore en base : actif pour tout le monde", async () => {
+    expect(await passer(base(donnees([], rendu()), { sansColonne: "rappels_matin" }), boite().envoyer)).toMatchObject({ mails: 1 });
+  });
+
+  it("l'aperçu et l'essai le montrent ; après le mail du jour, l'aperçu ne le redit pas", async () => {
+    const tables = donnees([], rendu());
+    const { partis, envoyer } = boite();
+    expect(await apercuDuSoir(base(tables), A("11:00"), "ttpcreators.pro")).toEqual([{ createur: "ZZZ NINA", sujet: SUJET }]);
+    expect(await essaiDuSoir(base(tables), "ZZZ NINA", { now: A("11:00"), domaine: "ttpcreators.pro", envoyer })).toEqual({ essai: "parti" });
+    expect(await essaiDuSoir(base(tables), "ZZZ TOM", { now: A("11:00"), domaine: "ttpcreators.pro", envoyer })).toEqual({ essai: "plus_rien" });
+    expect(partis.map((m) => [m.a, m.sujet])).toEqual([["nina@exemple.com", SUJET]]);
+    expect(tables.mails_du_soir).toEqual([]);
+    await passer(base(tables), envoyer);
+    expect(await apercuDuSoir(base(tables), A("17:30"), "ttpcreators.pro")).toEqual([]);
   });
 });
 

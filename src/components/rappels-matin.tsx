@@ -31,6 +31,7 @@ export function RappelsMatin(props: Props) {
 /**
  * « Mail du soir », juste en dessous : le créateur coupe ou remet le mail de 18 h, envoyé
  * seulement quand aucune notification ne l'atteint (supabase/functions/_shared/mailDuSoirDb.ts).
+ * « Rappels du matin » coupés : ce mail ne dit plus non plus ce qui est à rendre demain.
  * Le lien « Ne plus recevoir ce mail » mène ici.
  */
 export function MailDuSoir(props: Props) {
@@ -41,7 +42,7 @@ export function MailDuSoir(props: Props) {
       reglage="mail_du_soir"
       icon={Mail}
       label={t("Mail du soir")}
-      aide={t("Si aucune notification ne t'arrive, un mail te dit à 18 h ce qu'il y a de nouveau. Un seul par jour, et rien si tu as ouvert ton espace depuis.")}
+      aide={t("Si aucune notification ne t'arrive, un mail te dit à 18 h ce qu'il y a de nouveau et ce qui est à rendre demain. Un seul par jour, sans les nouveautés que tu as déjà vues.")}
     />
   );
 }
