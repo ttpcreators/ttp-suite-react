@@ -249,9 +249,9 @@ export function GraphiqueMois({ titre, total, serie, aVenir, montant, court, lon
 }
 
 /** Un versement : la marque, sa date, le montant. */
-export function LigneVersement({ marque, detail, montant, retard }: { marque: string; detail: string; montant: string; retard?: boolean }) {
+export function LigneVersement({ marque, detail, montant, retard, objet }: { marque: string; detail: string; montant: string; retard?: boolean; /** Collab visée par une notification. */ objet?: string }) {
   return (
-    <div className="flex min-h-16 items-center gap-3 px-4 py-3">
+    <div data-objet={objet} className="flex min-h-16 items-center gap-3 px-4 py-3">
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[17px] leading-snug text-foreground">{marque}</span>
         {detail && <span className={cn("block", PETIT, retard ? "text-late" : "text-muted-foreground")}>{detail}</span>}

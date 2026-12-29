@@ -328,7 +328,7 @@ function Agenda({ onOpenPost, rdv, onRdvOuvert }: { onOpenPost: (id: string) => 
     setRows((prev) => [{ ...e, collabId: undefined, date: dateVal, id: String((created as { id: string }).id) }, ...(prev ?? [])]);
     // Push à chaque créateur concerné (who peut être une liste "Nom A, Nom B"), sauf pour un
     // rendez-vous interne (« Tâche : … ») qu'il ne voit pas.
-    if (!evenementInterne(e)) (e.who ?? "").split(",").map((c) => c.trim()).filter(Boolean).forEach((c) => notifyCreator("event", c, e.title));
+    if (!evenementInterne(e)) (e.who ?? "").split(",").map((c) => c.trim()).filter(Boolean).forEach((c) => notifyCreator("event", c, e.title, String((created as { id: string }).id)));
     toast("Événement ajouté ✓");
     return true;
   };

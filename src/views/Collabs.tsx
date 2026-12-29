@@ -202,7 +202,13 @@ export function Collabs() {
   const [layout, setLayout] = useStickyState("collabs:vue-refonte", ["board", "detail", "cards", "list"] as const, "board");
   // Classeur : Payées (les collabs) · Gifting · Négociations (src/lib/collabTabs.ts).
   const [onglet, setOnglet] = useStickyState<CollabTab>("collabs:onglet", COLLAB_TABS, "payees");
-  useIntent("collabs:tab", (t) => setOnglet(normalizeCollabTab(t)));
+  // « gifting@<id> » : l'onglet, puis la fiche de ce cadeau (ou de cette négociation).
+  useIntent("collabs:tab", (t) => {
+    const [nom, id] = (t ?? "").split("@");
+    const choisi = normalizeCollabTab(nom);
+    setOnglet(choisi);
+    if (id && choisi !== "payees") requestIntent(choisi === "gifting" ? "gift:voir" : "prospect:voir", id);
+  });
   // Collab ouverte dans l'affichage détail (retenue sur l'appareil) ; sur petit écran,
   // la fiche s'ouvre à la place de la liste.
   const [selId, setSelId] = useState<string | null>(() => {
@@ -675,7 +681,7 @@ export function Collabs() {
 
   const envoyerBrief = async (row: Row): Promise<boolean> => {
     if (row.step < 2 && !(await setStep(row, 2))) return false;
-    if (row.creator) notifyCreator("brief", row.creator, row.brand);
+    if (row.creator) notifyCreator("brief", row.creator, row.brand, row.id);
     return true;
   };
   const validerConcept = async (row: Row, brief: BriefCollab): Promise<boolean> => {

@@ -786,7 +786,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         if (choice === "a_verifier" || choice === "a_valider") return false;
         const r = await sendDecision(threadId, choice, word);
         applyDecision(threadId, r);
-        notifyAgency("mail", creator, `Avis : ${PUSH_VERB[choice]} ${what}${word ? ` · « ${word} »` : ""}`);
+        notifyAgency("mail", creator, `Avis : ${PUSH_VERB[choice]} ${what}${word ? ` · « ${word} »` : ""}`, threadId);
         // Statut rangé mais mot d'explication non gardé : on le dit (le mot reste dans le champ).
         if (word && r.logged === false) {
           toast(t("Statut enregistré, mais ton mot n'a pas été gardé. Renvoie-le."));
@@ -821,7 +821,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         applyDecision(threadId, choice === "encours"
           ? { status: autoOf.current.get(threadId) ?? (open ? autoStatusOf(open.messages) : "nouvelle"), decidedBy: null, decidedAt: null }
           : { status: choice, decidedBy: "agency", decidedAt: now });
-        if (creatorSees) notifyCreator("mail", creator, `Statut de l'agence · ${what} : ${label}${word ? ` · « ${word} »` : ""}`);
+        if (creatorSees) notifyCreator("mail", creator, `Statut de l'agence · ${what} : ${label}${word ? ` · « ${word} »` : ""}`, threadId);
         toast(t("Statut enregistré : {label} ✓", { label: shownLabel }));
       }
       const events = await getStatusHistory(creator, threadId);
@@ -855,7 +855,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
       try {
         const to = await replyToBrand(id, body);
         toast(t("Réponse envoyée à {to} ✓", { to }));
-        notifyAgency("mail", creator, `${creatorName} a répondu à ${what} : ${body}`);
+        notifyAgency("mail", creator, `${creatorName} a répondu à ${what} : ${body}`, id);
         setReloadKey((n) => n + 1);
         setDbKey((n) => n + 1);
       } catch (e) {
@@ -877,7 +877,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
       if (mode === "creator") {
         const n = await sendManagerNote(thread.id, body);
         addNote(thread.id, { ...n, by_role: "creator" });
-        notifyAgency("mail", creator, `Remarque sur ${what} : ${body}`);
+        notifyAgency("mail", creator, `Remarque sur ${what} : ${body}`, thread.id);
         toast(t("Remarque envoyée à ton manager ✓"));
       } else {
         // Remarque de l'agence : visible par le créateur dans le suivi de l'échange.
@@ -895,7 +895,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         }
         addNote(thread.id, data as MailNote);
         // Texte explicite : le titre de la notification (serveur) parle d'un statut.
-        if (creatorSees) notifyCreator("mail", creator, `Nouvelle remarque de ton agence · ${what} : ${body}`);
+        if (creatorSees) notifyCreator("mail", creator, `Nouvelle remarque de ton agence · ${what} : ${body}`, thread.id);
         toast(creatorSees ? t("Remarque envoyée à {name} ✓", { name: creatorName }) : t("Remarque enregistrée ✓"));
       }
       // Seulement si on est resté sur le même échange (sinon on viderait le texte d'un autre).

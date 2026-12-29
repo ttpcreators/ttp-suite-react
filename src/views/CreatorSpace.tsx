@@ -1,3 +1,4 @@
+import { viserObjet } from "@/lib/viser";
 import { SwipeRow, type SwipeAction } from "@/components/mobile/swipe-row";
 import { EMOJI_BONJOUR } from "@/lib/salut";
 import { useStickyState } from "@/lib/useStickyState";
@@ -591,6 +592,8 @@ export function CreatorSpace({
   const [missionId, setMissionId] = useState<string | null>(null);
   // Rendez-vous à ouvrir dans le Planning (touché dans l'Accueil ou Aujourd'hui) ; vidé une fois ouvert.
   const [planningFocus, setPlanningFocus] = useState<string | null>(null);
+  /** Collab ou brief annoncé par une notification, pas encore chargé. */
+  const [missionVisee, setMissionVisee] = useState<string | null>(null);
   const setTab = (next: Tab | string) => {
     let n = normalizeCsTab(next);
     if (n === "gifting") {
@@ -695,7 +698,8 @@ export function CreatorSpace({
   useEffect(() => {
     if (preview) return;
     const run = () => {
-      const l = takeDeepLink((x) => x.open === "cs-mails" || x.open === "cs-tab");
+      const lu = takeDeepLink((x) => x.open === "cs-mails" || x.open === "cs-tab" || x.open === "accueil");
+      const l = lu?.open === "accueil" ? { open: "cs-tab" as const, tab: "accueil" } : lu;
       if (!l) return;
       // Du nouveau sur une tâche, une idée, un brief… : l'onglet, sur l'objet si possible.
       if (l.open === "cs-tab") {
@@ -710,6 +714,9 @@ export function CreatorSpace({
         if (next === "todo" && l.item) requestIntent("cs-todo:open", l.item);
         // Widget de l'iPhone sur un rendez-vous : l'agenda s'ouvre sur sa fiche.
         if (next === "planning" && l.item) setPlanningFocus(l.item);
+        // Collab ou brief : sa page, dès que ses collabs sont chargées. Le reste : sa ligne.
+        setMissionVisee(next === "missions" && l.tab !== "gifting" ? (l.item ?? null) : null);
+        if (l.item && (l.tab === "gifting" || !["todo", "planning", "missions"].includes(next))) viserObjet(l.item);
         return;
       }
       if (l.open !== "cs-mails") return;
@@ -1229,7 +1236,7 @@ export function CreatorSpace({
     setPosts((list) => [...(list ?? []), r.post]);
     setPostUrl("");
     bumpCollab(m.collab.id, false);
-    if (!preview) notifyAgency("contenu", name, `Post publié · ${m.brand}`);
+    if (!preview) notifyAgency("contenu", name, `Post publié · ${m.brand}`, m.collab.id, "collabs");
     toast(t("Lien envoyé ✓ Ton agence le voit"));
   };
   const EMPTY_STATS: Record<PostMetric, string> = { views: "", likes: "", comments: "", shares: "", saves: "" };
@@ -1309,7 +1316,7 @@ export function CreatorSpace({
       setPosts((list) => (list ?? []).map((x) => (x.id === p.id ? r.post : x)));
       setStatsFor(null);
       bumpCollab(p.collab_id, true);
-      if (!preview) notifyAgency("stats", name, `Stats à 7 jours · ${m.brand}`);
+      if (!preview) notifyAgency("stats", name, `Stats à 7 jours · ${m.brand}`, m.collab?.id ?? p.collab_id ?? undefined, "collabs");
       toast(t("Stats envoyées ✓ Ton agence s'en sert pour le bilan"));
     } finally {
       setPostBusy(false);
@@ -1370,8 +1377,8 @@ export function CreatorSpace({
       return;
     }
     setGifts([created as unknown as GiftRow, ...gifts]);
-    if (preview) notifyCreator("gift", name, b || p);
-    else notifyAgency("gift", name, b || p); // push immédiat côté agence
+    if (preview) notifyCreator("gift", name, b || p, (created as { id: string }).id);
+    else notifyAgency("gift", name, b || p, (created as { id: string }).id); // push immédiat côté agence
     toast(t("Cadeau signalé ✓"));
     resetGiftForm();
   };
@@ -2026,8 +2033,8 @@ export function CreatorSpace({
       return;
     }
     setTodos([created as unknown as Todo, ...todos]);
-    if (preview) notifyCreator("task", name, row.text);
-    else notifyAgency("tache", name, row.text); // push immédiat côté agence
+    if (preview) notifyCreator("task", name, row.text, (created as { id: string }).id);
+    else notifyAgency("tache", name, row.text, (created as { id: string }).id); // push immédiat côté agence
     toast(t("Tâche ajoutée ✓"));
     setTdOpen(false);
     setTdText("");
@@ -2048,8 +2055,8 @@ export function CreatorSpace({
       return;
     }
     setIdeas([created as unknown as Idea, ...ideas]);
-    if (preview) notifyCreator("idea", name, row.text);
-    else notifyAgency("idee", name, row.text); // push immédiat côté agence
+    if (preview) notifyCreator("idea", name, row.text, (created as { id: string }).id);
+    else notifyAgency("idee", name, row.text, (created as { id: string }).id); // push immédiat côté agence
     toast(t("Idée ajoutée ✓"));
     setIdOpen(false);
     setIdText("");
@@ -2129,6 +2136,7 @@ export function CreatorSpace({
     ) : (
       <SwipeRow key={x.id} className="rounded-[20px]" actions={[{ key: "delete", label: t("Supprimer"), icon: Trash2, tone: "red", onClick: () => removeUndoable(setIdeas, ideas, x, "ideas", t("Idée supprimée")) }]}>
         <div
+          data-objet={x.id}
           // Un toucher sur l'idée efface son repère « nouveau ».
           onClickCapture={() => activity.keys.has(`idea:${x.id}`) && void markActivityRead("idea", x.id)}
           className="relative overflow-hidden rounded-[20px] border border-border bg-surface shadow-card p-4 pl-5"
@@ -2195,7 +2203,7 @@ export function CreatorSpace({
       return;
     }
     setContacts([created as unknown as Contact, ...contacts]);
-    pingAgency("contact", row.brand); // push immédiat côté agence
+    pingAgency("contact", row.brand, (created as { id: string }).id); // push immédiat côté agence
     toast(t("Contact ajouté ✓"));
     setCtOpen(false);
     setCtBrand("");
@@ -2735,6 +2743,13 @@ export function CreatorSpace({
     : mySuivi !== null && (!lastMeasure || Date.now() - lastMeasure > 35 * 86400000)) && !monthlyStatsSent(docs, nowD);
   const todayIso = todayISO();
   const missions = useMemo(() => buildMissions(collabs, briefs), [collabs, briefs]);
+  useEffect(() => {
+    if (!missionVisee || tab !== "missions") return;
+    const m = missions.find((x) => x.brief?.id === missionVisee || x.collab?.id === missionVisee);
+    if (!m) return;
+    setMissionVisee(null);
+    setMissionId(m.id);
+  }, [missionVisee, missions, tab]);
   // « J'ai lu » déjà touché pour le brief de la mission (colonnes absentes : non).
   const briefRead = (m: Mission) => !!(m.brief && concepts?.[m.brief.id]?.read_at);
   const openMission = missionId ? missions.find((m) => m.id === missionId) ?? null : null;
@@ -2795,7 +2810,7 @@ export function CreatorSpace({
     const created = await dbInsert("todos", { text, descr: recoNote.trim(), tag: "PERSO", due: "—", creator: name, priority: "moyenne", source: "createur", done: false, sort_order: nextOrder(todos) });
     if (!created) return toast(t("Ça n'a pas marché. Réessaie dans un instant."));
     setTodos([created as unknown as Todo, ...todos]);
-    notifyAgency("tache", name, text);
+    notifyAgency("tache", name, text, (created as { id: string }).id);
     toast(t("Merci ! Ton agence va le contacter ✓"));
     setRecoOpen(false);
     setRecoNom("");
@@ -3162,7 +3177,7 @@ export function CreatorSpace({
               ) : (
                 <div className="space-y-3">
                   {gifts.map((g) => (
-                    <div key={g.id} className="rounded-[20px] border border-border bg-surface shadow-card p-4">
+                    <div key={g.id} data-objet={g.id} className="rounded-[20px] border border-border bg-surface shadow-card p-4">
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-sm font-medium text-foreground">{g.brand || "—"}</div>
@@ -4773,8 +4788,8 @@ export function CreatorSpace({
                   return false;
                 }
                 setEvents([{ id: String((created as { id: string }).id), date: dateVal, day, time: e.time || "—", title: e.title, type: e.type, who: name, description }, ...events]);
-                if (preview) notifyCreator("event", name, e.title);
-                else notifyAgency("evenement", name, e.title); // push immédiat côté agence
+                if (preview) notifyCreator("event", name, e.title, String((created as { id: string }).id));
+                else notifyAgency("evenement", name, e.title, String((created as { id: string }).id)); // push immédiat côté agence
                 toast(t("Événement ajouté ✓"));
                 return true;
               }}
@@ -4946,7 +4961,7 @@ export function CreatorSpace({
             ) : (
               <div className="lignes flex flex-col gap-2.5 iphone:[--retrait:96px]">
                 {docs.map((doc) => (
-                  <div key={doc.id} className="flex items-center gap-4 rounded-[20px] border border-border bg-surface shadow-card px-4 py-3 transition-colors hover:bg-rowhover">
+                  <div key={doc.id} data-objet={doc.id} className="flex items-center gap-4 rounded-[20px] border border-border bg-surface shadow-card px-4 py-3 transition-colors hover:bg-rowhover">
                     <div className="shrink-0 self-center pr-1"><FileCard formatFile={fileFormatOf(doc.name, doc.type)} /></div>
                     <button type="button" onClick={() => openDocFile(doc)} className="min-w-0 flex-1 text-left" title={t("Ouvrir / télécharger")}>
                       <div className="truncate text-sm font-medium text-foreground hover:underline max-md:line-clamp-2 max-md:whitespace-normal max-md:text-[15px] max-md:leading-snug">{doc.name}</div>
@@ -5438,8 +5453,8 @@ export function CreatorSpace({
                 // Un seul paiement attendu : il est déjà en haut, avec sa marque et sa date.
                 const attendus = (owed ?? []).filter((l) => l.status !== "verse");
                 const verses = owed
-                  ? owed.filter((l) => l.status === "verse").map((l) => ({ key: l.key, marque: brandOnly(l.brand) || t("Versement"), detail: l.date ? shortDay(l.date) : "", montant: formatEuro(l.amount) }))
-                  : invoices.map((inv, i) => ({ key: (inv.ref ?? "") + i, marque: brandOnly(inv.party) || t("Versement"), detail: t(payoutStatus(inv).label), montant: formatEuro(netShare(parseAmount(inv.amount), rate)) }));
+                  ? owed.filter((l) => l.status === "verse").map((l) => ({ key: l.key, objet: l.collabId ?? undefined, marque: brandOnly(l.brand) || t("Versement"), detail: l.date ? shortDay(l.date) : "", montant: formatEuro(l.amount) }))
+                  : invoices.map((inv, i) => ({ key: (inv.ref ?? "") + i, objet: undefined, marque: brandOnly(inv.party) || t("Versement"), detail: t(payoutStatus(inv).label), montant: formatEuro(netShare(parseAmount(inv.amount), rate)) }));
                 return (
                   <>
                     {attendus.length > 1 && (
@@ -5447,12 +5462,12 @@ export function CreatorSpace({
                         {attendus.map((l) => {
                           const retard = l.status === "marque" && !!l.date && l.date < moisToday;
                           const detail = l.status === "arrive" ? t("Ton versement arrive") : !l.date ? t("La marque n'a pas encore payé") : retard ? t("En retard depuis le {date}", { date: sansAnnee(l.date) }) : t("Échéance le {date}", { date: sansAnnee(l.date) });
-                          return <LigneVersement key={l.key} marque={brandOnly(l.brand) || t("Versement")} detail={detail} retard={retard} montant={formatEuro(l.amount)} />;
+                          return <LigneVersement key={l.key} objet={l.collabId ?? undefined} marque={brandOnly(l.brand) || t("Versement")} detail={detail} retard={retard} montant={formatEuro(l.amount)} />;
                         })}
                       </ListeIphone>
                     )}
                     <ListeIphone titre={t("Versements")}>
-                      {verses.length ? verses.map((v) => <LigneVersement key={v.key} marque={v.marque} detail={v.detail} montant={v.montant} />) : <p className="px-4 py-4 text-[17px] leading-snug text-muted-foreground">{t("Rien pour l'instant. Tes versements arrivent ici.")}</p>}
+                      {verses.length ? verses.map((v) => <LigneVersement key={v.key} objet={v.objet} marque={v.marque} detail={v.detail} montant={v.montant} />) : <p className="px-4 py-4 text-[17px] leading-snug text-muted-foreground">{t("Rien pour l'instant. Tes versements arrivent ici.")}</p>}
                     </ListeIphone>
                   </>
                 );
@@ -5472,7 +5487,7 @@ export function CreatorSpace({
                         // Échéance, jour où la marque a payé, ou jour du versement ; sans date connue, rien.
                         const phrase = owedPhrase(l, (iso) => fmtDay(iso, locale));
                         return (
-                          <div key={l.key} className={cn("flex min-h-[60px] items-center gap-3 px-4 py-2.5 md:px-5", i > 0 && "border-t border-border")}>
+                          <div key={l.key} data-objet={l.collabId ?? undefined} className={cn("flex min-h-[60px] items-center gap-3 px-4 py-2.5 md:px-5", i > 0 && "border-t border-border")}>
                             <IconTile tone="info"><span className="text-[17px] font-medium">{brandInitial(title)}</span></IconTile>
                             <div className="min-w-0 flex-1">
                               <div className="truncate text-[16px] font-medium text-foreground max-md:line-clamp-2 max-md:whitespace-normal max-md:leading-snug">{title}</div>

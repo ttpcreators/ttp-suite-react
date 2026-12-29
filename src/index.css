@@ -1748,3 +1748,23 @@ html[data-theme="verre"] {
     color: #0b0b0d;
   }
 }
+
+/* Une notification touchée : l'objet annoncé se teinte un instant (src/lib/viser.ts). */
+.objet-vise {
+  position: relative;
+}
+.objet-vise::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  pointer-events: none;
+  animation: objet-vise 2.2s ease-out both;
+}
+@keyframes objet-vise {
+  0% { opacity: 0; }
+  12%, 55% { opacity: 1; }
+  100% { opacity: 0; }
+}

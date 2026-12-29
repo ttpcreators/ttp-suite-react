@@ -561,3 +561,13 @@ export function mailDocument(html: string, text: string, showQuoted: boolean, op
 
 export const fmtSize = (n: number) =>
   n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} Mo` : `${Math.max(1, Math.round(n / 1024))} Ko`;
+
+/** Le créateur à qui appartient un échange (notification d'un avis ou d'une remarque) ; null si inconnu. */
+export async function creatorOfThread(threadId: string): Promise<string | null> {
+  for (const table of ["creator_mail_threads", "creator_mail_notes"]) {
+    const { data } = await supabase.from(table).select("creator").eq("thread_id", threadId).limit(1);
+    const nom = (data as { creator: string }[] | null)?.[0]?.creator;
+    if (nom) return nom;
+  }
+  return null;
+}

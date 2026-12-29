@@ -34,7 +34,7 @@ import { Initial, MailItem, fmtWhen } from "@/components/mail-reader";
 import { dayGroup } from "@/lib/mailDayGroup";
 import { Kbd, SearchField, Tip, ToolButton, mailCardBtnCls, mailCardCls, mailCardListCls, mailRowCls, type TipSide } from "@/components/mail-shell";
 import { SwipeRow, type SwipeAction } from "@/components/mobile/swipe-row";
-import { STORED_STATUSES, saveBase64, statusMeta, type MailAttachment, type MailMessage } from "@/lib/creatorMail";
+import { STORED_STATUSES, creatorOfThread, saveBase64, statusMeta, type MailAttachment, type MailMessage } from "@/lib/creatorMail";
 import { toast } from "@/components/ui/toast";
 import { parseTouches, nextKind, touchId, type Touch } from "@/lib/touches";
 import { updateTouches } from "@/lib/touchesDb";
@@ -1743,6 +1743,11 @@ export function Mails() {
     setMode("creators");
   };
   useIntent("mail:new", () => openNewMail());
+  // Avis ou remarque d'un créateur sur un mail : sa boîte, ouverte sur cet échange.
+  useIntent("mail:createur", (thread) => {
+    if (!thread) return;
+    void creatorOfThread(thread).then((nom) => (nom ? openCreator(nom, thread) : setMode("creators")));
+  });
   // Notification d'un nouveau mail (src/lib/deepLink.ts) : ouvre la Réception sur ce
   // fil, même avant que la liste soit chargée (l'objet arrive avec le fil).
   useIntent("mail:open", (data) => {

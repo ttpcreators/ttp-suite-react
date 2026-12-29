@@ -18,6 +18,11 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   return arr;
 }
 
+/** Page à ouvrir quand le type de la notification ne suffit pas à la dire (avec `item`). */
+export type PageNotif = "collabs" | "planning";
+/** `cible` à part de `item` : un serveur pas encore à jour ouvrirait l'objet sur la mauvaise page. */
+const objetVise = (item?: string, page?: PageNotif) => (!item ? {} : page ? { page, cible: item } : { item });
+
 /** Signale à l'agence (push immédiat) qu'un créateur a ajouté quelque chose.
  *  Best-effort : ne bloque jamais l'action du créateur en cas d'échec.
  *  `item` : id de l'objet, pour que la notification l'ouvre directement.
@@ -29,10 +34,11 @@ export function notifyAgency(
   creator: string,
   text: string,
   item?: string,
+  page?: PageNotif,
 ) {
   try {
     supabase.functions
-      .invoke("daily-digest", { body: { event: "creator_activity", kind, creator, text: text.slice(0, 140), ...(item ? { item } : {}) } })
+      .invoke("daily-digest", { body: { event: "creator_activity", kind, creator, text: text.slice(0, 140), ...objetVise(item, page) } })
       .catch(() => {});
   } catch {
     /* jamais bloquant */
@@ -50,13 +56,14 @@ export function notifyCreator(
   text: string,
   item?: string,
   objet?: string,
+  page?: PageNotif,
 ) {
   const who = creator.trim();
   if (!who) return;
   const obj = objet?.trim().slice(0, 60);
   try {
     supabase.functions
-      .invoke("daily-digest", { body: { event: "agency_activity", kind, creator: who, text: text.slice(0, 140), ...(item ? { item } : {}), ...(obj ? { title: obj } : {}) } })
+      .invoke("daily-digest", { body: { event: "agency_activity", kind, creator: who, text: text.slice(0, 140), ...objetVise(item, page), ...(obj ? { title: obj } : {}) } })
       .catch(() => {});
   } catch {
     /* jamais bloquant */
@@ -89,9 +96,9 @@ const CREATOR_KIND = { todo: "task-update", idea: "idea-update", brief: "brief-u
 const AGENCY_KIND = { todo: "tache-maj", idea: "idee-maj", brief: "brief-maj" } as const;
 
 /** Un mot de l'agence, écrit dans la langue de l'espace du créateur. */
-export async function notifyCreatorMot(creator: string, texte: (lang: "fr" | "en") => string): Promise<void> {
+export async function notifyCreatorMot(creator: string, texte: (lang: "fr" | "en") => string, item?: string, page?: PageNotif): Promise<void> {
   const { data } = await supabase.from("creators").select("lang").eq("name", creator).maybeSingle();
-  notifyCreator("message", creator, texte((data as { lang?: string } | null)?.lang === "en" ? "en" : "fr"));
+  notifyCreator("message", creator, texte((data as { lang?: string } | null)?.lang === "en" ? "en" : "fr"), item, undefined, page);
 }
 
 /** L'agence a écrit du nouveau sur un objet partagé : push aux créateurs concernés. */

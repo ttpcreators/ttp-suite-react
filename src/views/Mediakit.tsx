@@ -261,7 +261,7 @@ function MediakitFiles() {
       return false;
     }
     setArchives((prev) => [created as unknown as ArchiveRow, ...(prev ?? [])]);
-    if (selected) notifyCreator("mediakit", selected, row.name); // push au créateur
+    if (selected) notifyCreator("mediakit", selected, row.name, (created as { id: string }).id); // push au créateur
     toast("Media kit ajouté, visible par le créateur");
     return true;
   };

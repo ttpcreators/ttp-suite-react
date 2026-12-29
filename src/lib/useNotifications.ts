@@ -3,7 +3,8 @@ import { supabase } from "./supabase";
 import { refreshAppState, updateAppStateKey } from "./appState";
 import { useLiveKey } from "./useLive";
 import { BELL_SIGNAL_DELAY_MS, bellReadDue, onBellSignal } from "./bellRefresh";
-import { creatorDeepLink } from "./deepLink";
+import { buildDeepLink, creatorDeepLink } from "./deepLink";
+import { lienActivite, pageActivite } from "../../supabase/functions/_shared/activityLien.ts";
 import { EMPTY, fmtAgoSince, fmtDay, todayISO } from "./dates";
 import { titleCase } from "./utils";
 import { conceptColumnsMissing, conceptState } from "./briefConcept";
@@ -28,6 +29,10 @@ function ctEnd(start: string, months: number): Date | null {
 function ctDaysLeft(d: Date): number {
   const t = new Date();
   return Math.round((d.getTime() - new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime()) / 86400000);
+}
+/** Lien vers l'objet d'une page de l'agence ; sans page, aucun lien. */
+function lienVue(view: string | undefined, item: string | null | undefined): string | undefined {
+  return view ? buildDeepLink({ open: "view", view, ...(item ? { item } : {}) }) : undefined;
 }
 /** Durée depuis un created_at, format commun : « 23 j », « 4 mois » ; « — » sans date. */
 function agoLabel(iso: string | null): string {
@@ -126,18 +131,18 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
         (st) => (lastApp = st),
         () => lastApp,
       ),
-      supabase.from("todos").select("text,creator,created_at").eq("source", "creator").gte("created_at", weekAgo).order("created_at", { ascending: false }).limit(8),
-      supabase.from("ideas").select("text,creator,created_at").eq("source", "creator").gte("created_at", weekAgo).order("created_at", { ascending: false }).limit(8),
-      supabase.from("events").select("title,who,created_at").eq("source", "creator").or("deleted.is.null,deleted.eq.false").gte("created_at", weekAgo).order("created_at", { ascending: false }).limit(8),
+      supabase.from("todos").select("id,text,creator,created_at").eq("source", "creator").gte("created_at", weekAgo).order("created_at", { ascending: false }).limit(8),
+      supabase.from("ideas").select("id,text,creator,created_at").eq("source", "creator").gte("created_at", weekAgo).order("created_at", { ascending: false }).limit(8),
+      supabase.from("events").select("id,title,who,created_at").eq("source", "creator").or("deleted.is.null,deleted.eq.false").gte("created_at", weekAgo).order("created_at", { ascending: false }).limit(8),
       // « * » : marche avant/après la colonne read_at (mail ouvert dans Gmail ou Spark).
       supabase.from("email_activity").select("*").eq("direction", "in").gte("created_at", emailSince).order("created_at", { ascending: false }).limit(8),
       // Bugs remontés par l'app (agence uniquement via RLS), non résolus : seulement les colonnes
       // utiles (pas les piles d'erreur). resolved_at est en prod depuis le 2026-10-03.
       supabase.from("error_log").select("id,message,created_at,resolved_at").is("resolved_at", null).gte("created_at", weekAgo).order("created_at", { ascending: false }).limit(100),
       // Mails créatrices : leurs avis (En cours / Validé / Refusé) et leurs messages non lus.
-      supabase.from("creator_mail_status_log").select("id,creator,status,comment,created_at").eq("by_role", "creator")
+      supabase.from("creator_mail_status_log").select("id,creator,thread_id,status,comment,created_at").eq("by_role", "creator")
         .gte("created_at", weekAgo).order("created_at", { ascending: false }).limit(8),
-      supabase.from("creator_mail_notes").select("id,creator,body,created_at").is("agency_read_at", null)
+      supabase.from("creator_mail_notes").select("id,creator,thread_id,body,created_at").is("agency_read_at", null)
         .gte("created_at", weekAgo).order("created_at", { ascending: false }).limit(8),
       // Équipe agence : ce que les AUTRES ont fait (3 derniers jours).
       supabase.from("agency_activity").select("*").neq("actor_id", s.session.user.id)
@@ -207,7 +212,7 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
         for (const a of (team.data ?? []) as { id: string; actor_id: string | null; actor_name: string | null; verb: string; entity: string; label: string; detail: string | null; created_at: string }[]) {
           const t = activityText(a);
           const who = (a.actor_id && names.get(a.actor_id)) || a.actor_name || "L'équipe";
-          out.push({ id: `team:${a.id}`, title: `${who} ${t.action}`, description: t.what, time: agoLabel(a.created_at), kind: "team", page: "activite" });
+          out.push({ id: `team:${a.id}`, title: `${who} ${t.action}`, description: t.what, time: agoLabel(a.created_at), kind: "team", page: pageActivite([a]), lien: () => lienActivite(supabase, [a]) });
         }
       }
       // Deals de l'équipe (idées 12 et 13 du 13/12, _shared/dealsEquipe.ts), même réglage que l'équipe :
@@ -231,18 +236,19 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
         const moi = { uid: s.session.user.id, porteur: porteurDeNom(monNom) };
         for (const c of mentionsAPrevenir((app as Record<string, unknown> | null)?.commentaires, moi, Date.now())) {
           const txt = texteMention(c);
-          out.push({ id: `mention:${c.id}`, title: txt.title, description: txt.description, time: agoLabel(c.at), kind: "team", page: pageDeCible(c.cible) });
+          out.push({ id: `mention:${c.id}`, title: txt.title, description: txt.description, time: agoLabel(c.at), kind: "team", page: pageDeCible(c.cible), link: lienVue(pageDeCible(c.cible), c.cible.split(":")[1]) });
         }
       }
       const bellCreator = prefs.bellCreatorActivity !== false;
       if (bellCreator && !tdC.error) {
-        ((tdC.data as { text: string; creator: string | null; created_at: string | null }[]) ?? []).forEach((t) =>
+        ((tdC.data as { id: string; text: string; creator: string | null; created_at: string | null }[]) ?? []).forEach((t) =>
           out.push({
             // Texte coupé sans séparer un emoji (couper) : l'id effacé est écrit en base, et une
             // moitié d'emoji y serait refusée. Même clé dans l'outil notifications (ttp-mcp/tools.ts).
             id: `ctd:${t.created_at}:${couper(t.text, 40)}`,
             title: "Nouvelle tâche d'un créateur",
             page: "todo",
+            link: lienVue("todo", t.id),
             description: `${t.creator ? titleCase(t.creator) : "Créateur"} · ${t.text}`,
             time: agoLabel(t.created_at),
             kind: "creator",
@@ -250,11 +256,12 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
         );
       }
       if (bellCreator && !idC.error) {
-        ((idC.data as { text: string; creator: string | null; created_at: string | null }[]) ?? []).forEach((i) =>
+        ((idC.data as { id: string; text: string; creator: string | null; created_at: string | null }[]) ?? []).forEach((i) =>
           out.push({
             id: `cid:${i.created_at}:${couper(i.text, 40)}`,
             title: "Nouvelle idée d'un créateur",
             page: "ideas",
+            link: lienVue("ideas", i.id),
             description: `${i.creator ? titleCase(i.creator) : "Créateur"} · ${i.text}`,
             time: agoLabel(i.created_at),
             kind: "creator",
@@ -262,11 +269,12 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
         );
       }
       if (bellCreator && evC && !evC.error) {
-        ((evC.data as { title: string | null; who: string | null; created_at: string | null }[]) ?? []).forEach((e) =>
+        ((evC.data as { id: string; title: string | null; who: string | null; created_at: string | null }[]) ?? []).forEach((e) =>
           out.push({
             id: `cev:${e.created_at}:${couper(e.title ?? "", 40)}`,
             title: "Nouvel évènement d'un créateur",
             page: "planning",
+            link: lienVue("planning", e.id),
             description: `${e.who ? titleCase(e.who) : "Créateur"} · ${e.title ?? ""}`,
             time: agoLabel(e.created_at),
             kind: "creator",
@@ -275,11 +283,12 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
       }
       if (bellCreator && !mailAvis.error) {
         const AVIS: Record<string, string> = { encours: "En cours", valide: "Validé", refuse: "Refusé" };
-        ((mailAvis.data as { id: string; creator: string; status: string; comment: string | null; created_at: string }[]) ?? []).forEach((a) =>
+        ((mailAvis.data as { id: string; thread_id: string | null; creator: string; status: string; comment: string | null; created_at: string }[]) ?? []).forEach((a) =>
           out.push({
             id: `cma:${a.id}`,
             title: "Avis sur un mail",
             page: "mails",
+            link: lienVue("mails", a.thread_id),
             description: `${titleCase(a.creator)} · ${AVIS[a.status] ?? a.status}${a.comment ? ` · « ${a.comment.slice(0, 80)} »` : ""}`,
             time: agoLabel(a.created_at),
             kind: "creator",
@@ -287,11 +296,12 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
         );
       }
       if (bellCreator && !mailNotes.error) {
-        ((mailNotes.data as { id: string; creator: string; body: string; created_at: string }[]) ?? []).forEach((n) =>
+        ((mailNotes.data as { id: string; thread_id: string | null; creator: string; body: string; created_at: string }[]) ?? []).forEach((n) =>
           out.push({
             id: `cmn:${n.id}`,
             title: "Message sur un mail",
             page: "mails",
+            link: lienVue("mails", n.thread_id),
             description: `${titleCase(n.creator)} · ${n.body.slice(0, 100)}`,
             time: agoLabel(n.created_at),
             kind: "creator",
@@ -309,6 +319,7 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
             id: `mail:${e.gmail_message_id ?? e.created_at}`,
             title: "Nouvel email reçu",
             page: "mails",
+            link: buildDeepLink({ open: "mails", ...(e.thread_id ? { thread: e.thread_id } : {}), ...(e.box === "talent" || e.box === "partnerships" ? { box: e.box } : {}) }),
             description: `${e.contact_name || e.contact_email || "Contact"} · ${e.subject || "(sans objet)"}`,
             time: agoLabel(e.created_at),
             kind: "email",
@@ -322,6 +333,7 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
           id: `inv:${i.id}`,
           title: "Facture en retard",
           page: "relances",
+          link: lienVue("facturation", i.id),
           description: `${i.party} · ${i.amount}`,
           time: "à relancer",
           kind: "facture",
@@ -332,6 +344,7 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
           id: `br:${b.id}`,
           title: "Brief à valider",
           page: "briefs",
+          link: lienVue("briefs", b.id),
           description: `${b.brand}${b.creator ? ` × ${titleCase(b.creator)}` : ""}`,
           time: "en attente",
           kind: "brief",
@@ -362,6 +375,8 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
           description: `${e.title}${e.time && e.time !== "—" ? ` · ${e.time}` : ""}`,
           time: fmtDay(e.date) || e.date,
           kind: "event",
+          page: "planning",
+          link: lienVue("planning", e.id),
         }),
       );
       // Contrats bientôt échus (≤ 60 jours) ou déjà expirés.

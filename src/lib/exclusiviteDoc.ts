@@ -28,7 +28,7 @@ export async function fileContractDoc(e: { creator: string; brand: string; docPa
     const { error: upErr } = await supabase.from("documents").update({ creator, name }).eq("id", found.id);
     return !upErr;
   }
-  const { error: insErr } = await supabase.from("documents").insert({ creator, name, type: "contract", size: null, path, sort_order: 0 });
-  if (!insErr && creator) notifyCreator("document", creator, name);
+  const { data: cree, error: insErr } = await supabase.from("documents").insert({ creator, name, type: "contract", size: null, path, sort_order: 0 }).select("id").maybeSingle<{ id: string }>();
+  if (!insErr && creator) notifyCreator("document", creator, name, cree?.id);
   return !insErr;
 }

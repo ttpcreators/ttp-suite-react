@@ -1,3 +1,4 @@
+import { useViser } from "@/lib/viser";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { supabase } from "@/lib/supabase";
@@ -82,6 +83,10 @@ export function Idees() {
   // Édition inline du texte d'une idée.
   const [editId, setEditId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
+  useViser("idea:voir", () => {
+    setStatusFilter(ALL_STATUS);
+    setCreatorFilter("");
+  });
 
   // Commentaires (agence) stockés dans le blob __app_state__, indexés par id d'idée.
   const { data: notesData } = useAppState<Record<string, string>>(
@@ -169,7 +174,7 @@ export function Idees() {
     setRows(nextRows);
     setCache("ideas", nextRows);
     if (note.trim()) await saveNote(createdRow.id, note);
-    if (formCreator) notifyCreator("idea", formCreator, `Nouvelle idée : ${row.text.slice(0, 80)}`);
+    if (formCreator) notifyCreator("idea", formCreator, `Nouvelle idée : ${row.text.slice(0, 80)}`, createdRow.id);
     toast(formCreator ? `Idée envoyée à ${titleCase(formCreator)} ✓` : "Idée ajoutée ✓");
     setFormOpen(false);
     setText("");
@@ -393,6 +398,7 @@ export function Idees() {
           {(filtered ?? []).map((row) => (
             <SwipeRow key={row.id} className="rounded-[24px]" actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void removeRow(row.id) }]}>
               <div
+                data-objet={row.id}
                 // Un clic sur l'idée efface son repère « nouveau ».
                 onClickCapture={() => activity.keys.has(`idea:${row.id}`) && void markActivityRead("idea", row.id)}
                 className="relative overflow-hidden rounded-[24px] bg-card p-4 pl-5 transition-colors hover:bg-rowhover"

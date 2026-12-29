@@ -1,3 +1,4 @@
+import { useIntent } from "@/lib/openIntent";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
@@ -70,6 +71,18 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
   const [phoneDetail, setPhoneDetail] = useState(false);
   const [linkKey, setLinkKey] = useState(0); // relit le lien collab après « Transformer »
   const [viewG, setViewG] = useState<GiftRow | null>(null); // fiche détail (clic sur une ligne)
+  // Notification sur un cadeau : sa fiche s'ouvre dès que la liste est là.
+  const [aVoir, setAVoir] = useState<string | null>(null);
+  useIntent("gift:voir", (id) => id && setAVoir(id));
+  useEffect(() => {
+    const g = aVoir ? (rows ?? []).find((r) => r.id === aVoir) : undefined;
+    if (!g) return;
+    setAVoir(null);
+    setPeriod("");
+    setSelId(g.id);
+    setPhoneDetail(true);
+    if (view !== "detail") setViewG(g);
+  }, [aVoir, rows, view]);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
@@ -192,7 +205,7 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
       if (!created) return toast("Erreur, réessaie");
       setRows((prev) => [created as unknown as GiftRow, ...(prev ?? [])]);
       void linkNewToCollab("gifting", (created as { id: string }).id, collabId);
-      if (patch.creator) notifyCreator("gift", patch.creator, b || p);
+      if (patch.creator) notifyCreator("gift", patch.creator, b || p, (created as { id: string }).id);
       toast("Gifting ajouté ✓");
     }
     resetForm();

@@ -25,9 +25,13 @@ export type DeepLink =
   | { open: "mails"; thread?: string; box?: MailBoxName }
   | { open: "cs-mails"; thread?: string }
   | { open: "view"; view: string; item?: string; chercher?: string }
-  | { open: "cs-tab"; tab: string; item?: string };
+  | { open: "cs-tab"; tab: string; item?: string }
+  /** Notification sans objet précis : l'accueil de l'espace ouvert. */
+  | { open: "accueil" };
 
 const THREAD_RE = /^[A-Za-z0-9_-]{1,64}$/;
+/** Un objet : uuid, fil Gmail, ou conversation Instagram (longue, parfois finie par « = »). */
+const ITEM_RE = /^[A-Za-z0-9_-]{1,300}={0,2}$/;
 const PAGE_RE = /^[a-z][a-z-]{1,24}$/;
 const PARAMS = ["open", "thread", "box", "view", "tab", "item", "chercher"];
 /** Une marque à chercher dans « Trouver des contacts » (lien d'Alfred, 1er décembre 2026) : lettres, chiffres, espaces, . & ' -. */
@@ -52,8 +56,9 @@ export function parseDeepLink(input: string): DeepLink | null {
     return { open, ...(thread ? { thread } : {}), ...(thread && box ? { box } : {}) };
   }
   if (open === "cs-mails") return { open, ...(thread ? { thread } : {}) };
+  if (open === "accueil") return { open };
   const it = q.get("item") ?? "";
-  const item = THREAD_RE.test(it) ? it : undefined;
+  const item = ITEM_RE.test(it) ? it : undefined;
   if (open === "view") {
     const view = q.get("view") ?? "";
     const c = (q.get("chercher") ?? "").trim();
@@ -72,9 +77,10 @@ export function buildDeepLink(l: DeepLink): string {
   const q = new URLSearchParams({ open: l.open });
   if (l.open === "view" || l.open === "cs-tab") {
     q.set(l.open === "view" ? "view" : "tab", l.open === "view" ? l.view : l.tab);
-    if (l.item && THREAD_RE.test(l.item)) q.set("item", l.item);
+    if (l.item && ITEM_RE.test(l.item)) q.set("item", l.item);
     return `/?${q.toString()}`;
   }
+  if (l.open === "accueil") return `/?${q.toString()}`;
   if (l.thread && THREAD_RE.test(l.thread)) q.set("thread", l.thread);
   if (l.open === "mails" && l.thread && l.box) q.set("box", l.box);
   return `/?${q.toString()}`;
@@ -105,6 +111,11 @@ export function creatorIdOf(l: DeepLink | null): string | null {
 /** Adresse complète d'un lien de l'app (« /?open=… »), à partager hors de l'app. */
 export function absoluteDeepLink(path: string, origin: string): string {
   return new URL(path, origin).toString();
+}
+
+/** Adresse d'une notification : « / » seul (sans objet précis) mène à l'accueil, pas à la dernière page vue. */
+export function lienNotif(url: string): string {
+  return url === "/" ? buildDeepLink({ open: "accueil" }) : url;
 }
 
 /** L'adresse sans les paramètres du lien (le reste est gardé). */

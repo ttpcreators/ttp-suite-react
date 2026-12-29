@@ -1,3 +1,4 @@
+import { viserObjet } from "@/lib/viser";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { supabase } from "@/lib/supabase";
@@ -228,7 +229,7 @@ export function Briefs() {
     void linkNewToCollab("briefs", (created as { id: string }).id, collabId);
     setCollabId("");
     collabTouched.current = false;
-    if (creator) notifyCreator("brief", creator, brand.trim()); // push au créateur (s'il a activé les notifs)
+    if (creator) notifyCreator("brief", creator, brand.trim(), (created as { id: string }).id); // push au créateur (s'il a activé les notifs)
     toast("Brief ajouté ✓");
     setFormOpen(false);
     setBrand("");
@@ -322,6 +323,23 @@ export function Briefs() {
     setTimeout(() => document.getElementById(`brief-${row.id}`)?.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aOuvrir, rows]);
+  // Notification sur un brief (« Brief lu », « Concept proposé ») : il s'ouvre dans la liste.
+  const [aVoir, setAVoir] = useState<string | null>(null);
+  useIntent("brief:voir", (id) => id && setAVoir(id));
+  useEffect(() => {
+    const b = aVoir ? (rows ?? []).find((r) => r.id === aVoir) : undefined;
+    if (!b) return;
+    setAVoir(null);
+    setStatusFilter("__all__");
+    setCreatorFilter("");
+    setView("list");
+    setEditId(null);
+    if (colKey(b.status) === "terminé") setDoneOpen("1");
+    setOpenId(b.id);
+    if (activity.keys.has(`brief:${b.id}`)) void markActivityRead("brief", b.id);
+    viserObjet(b.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aVoir, rows]);
   const changeStatus = async (id: string, next: string) => {
     // MAJ optimiste → la carte se déplace immédiatement dans la bonne colonne.
     const prevStatus = (rows ?? []).find((r) => r.id === id)?.status;
@@ -391,7 +409,7 @@ export function Briefs() {
       // Brief à jour : on peut maintenant nettoyer l'ancien fichier + son doc.
       if (old?.path) await supabase.storage.from("documents").remove([old.path]).catch(() => {});
       if (old?.docId) await supabase.from("documents").delete().eq("id", old.docId).then(() => {}, () => {});
-      if (row.creator) notifyCreator("brief", row.creator, `PDF joint au brief ${row.brand}`);
+      if (row.creator) notifyCreator("brief", row.creator, `PDF joint au brief ${row.brand}`, row.id);
       toast("PDF joint, visible dans Documents et le portail créateur");
     } finally {
       setPdfBusy(null);
@@ -609,7 +627,7 @@ export function Briefs() {
     const deliverables = filled(row.deliverables);
     const due = fmtDayAny(row.due);
     return (
-      <div key={row.id} className="border-t border-border first:border-t-0">
+      <div key={row.id} data-objet={row.id} className="border-t border-border first:border-t-0">
         <SwipeRow actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void del(row) }]}>
           <div className="flex items-center gap-1 bg-card pr-2 transition-colors hover:bg-rowhover">
             <button

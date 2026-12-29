@@ -4490,7 +4490,7 @@ const prevenirCreateur: Tool = {
     const { data: c } = await sb.from("creators").select("lang").eq("name", found.name).maybeSingle<{ lang: string | null }>();
     const lang = c?.lang === "en" ? "en" : "fr";
     const tab = ONGLETS_CREATEUR[str(a.onglet, 20)] ?? "missions";
-    const r = await sendTo(sb, { creator: found.name }, makePayload({ kind: "agency-activity", url: deepLinkUrl({ open: "cs-tab", tab }), lang, title: str(a.titre, 40) || "TTP", body: message, tag: `ttp-alfred-${Date.now()}` }, { capitalize: true }));
+    const r = await sendTo(sb, { creator: found.name }, makePayload({ kind: "agency-activity", url: deepLinkUrl({ open: "cs-tab", tab, ...(collabId && (tab === "missions" || tab === "gains") ? { item: collabId } : {}) }), lang, title: str(a.titre, 40) || "TTP", body: message, tag: `ttp-alfred-${Date.now()}` }, { capitalize: true }));
     if (!r.total) return ok(`${titleCase(found.name)} n'a pas activé les notifications sur son téléphone : rien n'est parti. Passe par WhatsApp.`);
     return ok(`✓ Notification envoyée à ${titleCase(found.name)} (${r.sent} appareil(s)) : « ${message} »`);
   },

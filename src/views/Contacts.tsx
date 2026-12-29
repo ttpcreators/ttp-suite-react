@@ -534,6 +534,13 @@ export function Contacts() {
   useIntent("contacts:marque", (nom) => {
     if (nom?.trim()) ouvrirMarque(nom.trim());
   });
+  // Notification sur un contact : sa fiche, à droite ou en feuille.
+  useIntent("contact:voir", (id) => {
+    if (!id) return;
+    setMarque(null);
+    setSelId(id);
+    setSheetOpen(!isDesktop);
+  });
   const [formOpen, setFormOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [brand, setBrand] = useState("");

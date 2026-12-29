@@ -12,6 +12,7 @@ import { openCollab } from "@/lib/collabLinksDb";
 import { autoVersement } from "@/lib/collabAutoDb";
 import { notifyCreator } from "@/lib/push";
 import { marquesDuVersement, objetMarques } from "@/lib/argentPush";
+import { partyBrand } from "@/lib/brandRecord";
 import { activeRosterNames, noteCourte, owesMoney, overpaid, reversementRows, reversementTotals, type Payout, type PayoutsMap, type RevInvoice, type RevRow } from "@/lib/reversements";
 import { titleCase } from "@/lib/utils";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
@@ -176,8 +177,10 @@ export function Reversements() {
         // ce versement couvre, jamais le montant. Après l'écriture réussie ; jamais sur un retrait.
         // Aucune marque couverte : pas de texte en français, le serveur met son texte de secours
         // dans la langue du créateur, sous le titre « Versement envoyé ».
-        const objet = objetMarques(marquesDuVersement(r.lines, r.reverse, n));
-        notifyCreator("payout", r.creator, objet ? `Ta part pour ${objet} est versée` : "", undefined, objet || undefined);
+        const marques = marquesDuVersement(r.lines, r.reverse, n);
+        const objet = objetMarques(marques);
+        const collab = r.lines.find((l) => l.collabId && partyBrand(l.brand) === marques[0])?.collabId ?? undefined;
+        notifyCreator("payout", r.creator, objet ? `Ta part pour ${objet} est versée` : "", collab, objet || undefined);
         // Factures que ce versement solde : leur collab atteint « Créateur payé » (jamais bloquant).
         void autoVersement({
           createur: r.creator,

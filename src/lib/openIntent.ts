@@ -16,7 +16,9 @@ export type OpenIntent = "todo:new" | "todo:open" | "cs-todo:open" | "collab:new
   // Le « + » de la barre du bas (téléphone) : ouvre le formulaire vide de la page.
   | "todo:qui" | "agents:valider" | "nouvelles:donner" | "mail:new" | "contact:new" | "event:new" | "roster:new"
   // Un rendez-vous précis (widget de l'iPhone) : l'agenda se place sur son jour et ouvre sa fiche.
-  | "event:open";
+  | "event:open"
+  // Notification touchée : la page montre cet objet (src/lib/viser.ts).
+  | "idea:voir" | "brief:voir" | "document:voir" | "gift:voir" | "prospect:voir" | "contact:voir" | "mail:createur";
 
 const EVENT = "ttp-intent";
 let pending: OpenIntent | null = null;

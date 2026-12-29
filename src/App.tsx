@@ -192,6 +192,23 @@ const VIEWS: Partial<Record<ViewId, ComponentType>> = {
   activite: Activite,
 };
 
+/** Ce qu'une notification touchée ouvre dans la page visée, à partir de l'identifiant qu'elle porte. */
+const OUVRIR_OBJET: Partial<Record<string, OpenIntent>> = {
+  todo: "todo:open",
+  collabs: "collab:open",
+  facturation: "facture:open",
+  planning: "event:open",
+  agent: "proposition:open",
+  pagesvente: "page-vente:open",
+  ideas: "idea:voir",
+  briefs: "brief:voir",
+  documents: "document:voir",
+  contacts: "contact:voir",
+  messages: "dm:open",
+  // Avis ou remarque d'un créateur sur un mail : sa boîte, sur cet échange.
+  mails: "mail:createur",
+};
+
 // `roster` est une vue valide gérée à part (pas dans VIEWS). hasOwn : `in`
 // traverserait la chaîne de prototypes ("constructor"… passerait).
 const isNavView = (id: string) => Object.hasOwn(VIEWS, id) || id === "roster";
@@ -1169,7 +1186,8 @@ export default function App() {
   useEffect(() => {
     if (!isAgency) return;
     const run = () => {
-      const l = takeDeepLink((x) => x.open === "mails" || (x.open === "view" && isNavView(x.view)));
+      const lu = takeDeepLink((x) => x.open === "mails" || x.open === "accueil" || (x.open === "view" && isNavView(x.view)));
+      const l = lu?.open === "accueil" ? { open: "view" as const, view: "aujourdhui" } : lu;
       if (!l || (l.open !== "mails" && l.open !== "view")) return;
       // Lien d'une fiche créateur (« Partager le lien », cloche) : sa fiche, par-dessus le Roster
       // (Retour y revient). Créateur introuvable (supprimé) : le Roster seul.
@@ -1190,26 +1208,23 @@ export default function App() {
       }
       creatorLinkReq.current++;
       if (l.open === "view") {
-        // Du nouveau d'un créateur (tâche, idée, brief) : la page, sur l'objet si possible.
-        if (l.view === "todo" && l.item) requestIntent("todo:open", l.item);
-        // Un lien d'Alfred (« Ouvrir dans l'app ») sur une collab : la fiche de la collab.
-        if (l.view === "collabs" && l.item) requestIntent("collab:open", l.item);
-        // Lien du contrôle sur une facture (brouillon échu) : la fiche de la facture.
-        if (l.view === "facturation" && l.item) requestIntent("facture:open", l.item);
-        // Un widget de l'iPhone sur un rendez-vous : l'agenda, sur ce rendez-vous.
-        if (l.view === "planning" && l.item) requestIntent("event:open", l.item);
-        // Le bouton « Confirmer l'envoi » d'Alfred (18 décembre 2026) : la page Agents, sur cette proposition.
-        if (l.view === "agent" && l.item) requestIntent("proposition:open", l.item);
-        // Une page de vente ouverte par la marque, ou préparée par Alfred.
-        if (l.view === "pagesvente" && l.item) requestIntent("page-vente:open", l.item);
         // Une marque proposée par Alfred : « Trouver des contacts » s'ouvre sur elle.
         if (l.view === "contacts" && l.chercher) requestIntent("contacts:chercher", l.chercher);
-        navigateCurrentTab(l.view as ViewId);
+        // Une page devenue l'onglet d'une autre (DM Instagram dans Messagerie) : l'hôte, sur cet onglet.
+        const hote = pageMerge(l.view);
+        navigateCurrentTab((hote?.view ?? l.view) as ViewId);
+        setSub(hote?.sub ?? null);
+        // Puis l'objet visé : la tâche, la collab, la facture, la conversation… Demandé après la page :
+        // Gifting et Négociations sont des onglets de Collabs, qui passe l'objet à l'onglet ouvert.
+        const onglet = collabTabRedirect(l.view);
+        const intention = OUVRIR_OBJET[l.view];
+        if (l.item && onglet) requestIntent("collabs:tab", `${onglet.tab}@${l.item}`);
+        else if (l.item && intention) requestIntent(intention, l.item);
       } else {
         requestIntent("mail:open", JSON.stringify({ thread: l.thread, box: l.box }));
         navigateCurrentTab("mails");
+        setSub(null);
       }
-      setSub(null);
       setDetailCreator(null);
       setSpace("agency");
       setPhoneScreen(null);

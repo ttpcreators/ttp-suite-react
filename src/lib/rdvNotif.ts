@@ -2,7 +2,7 @@
  * Rendez-vous déplacé ou annulé par l'agence : qui prévenir et avec quels mots (logique PURE, testée).
  * Un changement de titre, de lieu ou de notes ne prévient personne ; un rendez-vous passé non plus.
  */
-export type RdvNotif = { title: string | null; date: string | null; time?: string | null; who?: string | null };
+export type RdvNotif = { id?: string; title: string | null; date: string | null; time?: string | null; who?: string | null };
 export type AvisRdv = { createur: string; genre: "nouveau" | "deplace" | "annule" };
 
 const noms = (who: string | null | undefined) => [...new Set((who ?? "").split(",").map((n) => n.trim()).filter(Boolean))];

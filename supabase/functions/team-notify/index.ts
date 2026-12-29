@@ -13,11 +13,12 @@
 // ============================================================================
 
 import { getServiceClient, corsHeaders } from "../_shared/google.ts";
+import { lienActivite } from "../_shared/activityLien.ts";
 import { activityText, type ActivityRow } from "../_shared/activityText.ts";
 import { deepLinkUrl, loadNotifPrefs, makePayload, pushReady, sendTo } from "../_shared/push.ts";
 
 type Sb = ReturnType<typeof getServiceClient>;
-type Row = ActivityRow & { id: string; actor_name: string | null };
+type Row = ActivityRow & { id: string; actor_name: string | null; creator: string | null };
 
 /** Préférence de l'agence (blob notifPrefs) : activée sauf si coupée. */
 async function prefOn(sb: Sb, key: string): Promise<boolean> {
@@ -43,7 +44,7 @@ Deno.serve(async (req: Request) => {
   // Actions de l'appelant, notées par la base dans les 10 dernières minutes et pas encore envoyées.
   const since = new Date(Date.now() - 10 * 60_000).toISOString();
   const { data: rowsRaw, error } = await sb.from("agency_activity")
-    .select("id, actor_name, verb, entity, label, detail")
+    .select("id, actor_name, verb, entity, label, detail, creator")
     .eq("actor_id", uid).is("pushed_at", null).gte("created_at", since)
     .order("created_at").limit(20);
   // « On t'a donné une tâche » (SQL 2026-12-20) : à la personne désignée seulement.
@@ -62,7 +63,8 @@ Deno.serve(async (req: Request) => {
     kind: "team",
     title: rows.length === 1 ? `${who} ${texts[0].action}` : `${who} · ${rows.length} actions`,
     body: rows.length === 1 ? texts[0].what : texts.slice(-4).map((t) => `${t.action} : ${t.what}`).join(" · "),
-    url: "/",
+    // L'objet dont parle l'action ; plusieurs actions : leur page, ou Activité.
+    url: await lienActivite(sb, rows),
     tag: `ttp-team-${uid}`,
   });
 

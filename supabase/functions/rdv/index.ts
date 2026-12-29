@@ -22,7 +22,7 @@ import { APP_TIMEZONE, CALENDAR_ID, gcalFetch, getAccessToken, getServiceClient,
 import { mimeMessage } from "../_shared/backup.ts";
 import { readAppState } from "../_shared/appState.ts";
 import { meetEventBody, meetLinkOf } from "../_shared/meetEvent.ts";
-import { makePayload, pushReady, sendTo } from "../_shared/push.ts";
+import { deepLinkUrl, makePayload, pushReady, sendTo } from "../_shared/push.ts";
 import { lireSequence } from "../_shared/sequence.ts";
 import { LEAD_TAG } from "../_shared/siteLead.ts";
 import { envoyerAlerte } from "../_shared/validationBot.ts";
@@ -196,11 +196,11 @@ Deno.serve(async (req: Request) => {
   // jamais réécrite : la réservation fait alors sa propre tâche « Réservation : marque » (tacheRdv).
   const { data: deja } = await sb.from("todos").select("id").eq("text", `Visio : ${couper(r.marque, 80)}`).or("done.is.null,done.eq.false").limit(1);
   const t = tacheRdv({ r, duree: c.duree, meet: meet || undefined, carnet, visioOuverte: (deja ?? []).length > 0 });
-  const tache = await sb.from("todos").insert({ text: t.text, descr: t.descr, priority: "haute", due: r.jour, done: false }).then((x) => x.error, () => null);
-  if (tache) console.warn("rdv tâche Visio refusée", tache.message);
+  const tache = await sb.from("todos").insert({ text: t.text, descr: t.descr, priority: "haute", due: r.jour, done: false }).select("id").maybeSingle<{ id: string }>().then((x) => x, () => null);
+  if (tache?.error) console.warn("rdv tâche Visio refusée", tache.error.message);
 
   if (pushReady()) {
-    await sendTo(sb, { agency: true }, makePayload({ kind: "team", title: "Visio réservée", body: "Un contact a réservé une visio. Détail dans la to-do et le planning.", url: "/?open=view&view=todo", tag: "ttp-rdv" })).catch(() => {});
+    await sendTo(sb, { agency: true }, makePayload({ kind: "team", title: "Visio réservée", body: "Un contact a réservé une visio. Détail dans la to-do et le planning.", url: deepLinkUrl({ open: "view", view: "todo", ...(tache?.data ? { item: tache.data.id } : {}) }), tag: "ttp-rdv" })).catch(() => {});
   }
   // Deux traces en plus du push (qui n'arrive que sur un téléphone abonné), envoyées en même
   // temps. Le rendez-vous est déjà pris : un envoi raté ne fait jamais échouer la réservation.

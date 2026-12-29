@@ -1,3 +1,5 @@
+import { useIntent } from "@/lib/openIntent";
+import { viserObjet } from "@/lib/viser";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { fmtDay } from "@/lib/dates";
 import { supabase } from "@/lib/supabase";
@@ -114,6 +116,9 @@ async function signedDocUrl(row: Row, ttl: number): Promise<string | null> {
   return error || !data?.signedUrl ? null : data.signedUrl;
 }
 
+/** Le dossier où un document est rangé. */
+const typeDossier = (t: string | null | undefined) => (t && t in DOC_TYPE_META && t !== "autre" ? t : "autre");
+
 export function Documents() {
   const [rows, setRows] = useState<Row[] | null>(() => getCache<Row[]>("documents"));
   const [error, setError] = useState(false);
@@ -144,6 +149,19 @@ export function Documents() {
   const [period, setPeriod] = useState("");
   const [openType, setOpenType] = useState<string | null>(null); // dossier ouvert (null = grille)
   const [creatorFilter, setCreatorFilter] = useState(""); // "" = tous les créateurs
+  // Notification d'un fichier déposé : son dossier s'ouvre, sur ce fichier.
+  const [aVoir, setAVoir] = useState<string | null>(null);
+  useIntent("document:voir", (id) => id && setAVoir(id));
+  useEffect(() => {
+    const d = aVoir ? (rows ?? []).find((r) => r.id === aVoir) : undefined;
+    if (!d) return;
+    setAVoir(null);
+    setPageQ("");
+    setPeriod("");
+    setCreatorFilter("");
+    setOpenType(typeDossier(d.type));
+    viserObjet(d.id);
+  }, [aVoir, rows]);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -206,7 +224,7 @@ export function Documents() {
     }
     setRows([created as unknown as Row, ...(rows ?? [])]);
     // Push au créateur concerné (s'il a activé les notifs sur son téléphone).
-    if (docCreator) notifyCreator("document", docCreator, file.name);
+    if (docCreator) notifyCreator("document", docCreator, file.name, (created as { id: string }).id);
     toast("Document ajouté ✓");
     setFormOpen(false);
     setDocType("autre");
@@ -361,7 +379,7 @@ export function Documents() {
 
   // Dossiers « portails » par type — pour ne pas se noyer dans la masse.
   const TYPE_ORDER = ["contenu", "stats", "facture", "contract", "mediakit", "brief", "autre"];
-  const normType = (t: string | null | undefined) => (t && t in DOC_TYPE_META && t !== "autre" ? t : "autre");
+  const normType = typeDossier;
   const typeCount: Record<string, number> = {};
   const newCount: Record<string, number> = {};
   for (const r of filtered) {
@@ -375,7 +393,7 @@ export function Documents() {
     const meta = metaFor(row.type);
     const details = [row.size, formatDate(row.created_at)].filter(Boolean).join(" · ");
     return (
-      <li key={row.id} className="flex items-center gap-4 rounded-[24px] bg-surface px-4 py-3 transition-colors hover:bg-rowhover">
+      <li key={row.id} data-objet={row.id} className="flex items-center gap-4 rounded-[24px] bg-surface px-4 py-3 transition-colors hover:bg-rowhover">
         <div className="relative shrink-0 self-center pr-1">
           <FileCard formatFile={fileFormatOf(row.name, row.type)} />
           {/* Photo du créateur en petit rond sur le coin du fichier : on repère d'un coup d'œil à qui il est. */}

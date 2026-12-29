@@ -7,7 +7,7 @@ import { evenementInterne } from "@/lib/todoVisibility";
 export function prevenirRdv(avant: RdvNotif | undefined, apres: RdvNotif | null): void {
   if (!avant || evenementInterne(apres ?? avant)) return;
   for (const { createur, genre } of avisRdv(avant, apres, todayISO())) {
-    if (genre === "nouveau") notifyCreator("event", createur, (apres ?? avant).title ?? "");
-    else void notifyCreatorMot(createur, (lang) => texteAvisRdv(genre, genre === "annule" ? avant : (apres ?? avant), lang));
+    if (genre === "nouveau") notifyCreator("event", createur, (apres ?? avant).title ?? "", avant.id);
+    else void notifyCreatorMot(createur, (lang) => texteAvisRdv(genre, genre === "annule" ? avant : (apres ?? avant), lang), genre === "annule" ? undefined : avant.id, "planning");
   }
 }
