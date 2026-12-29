@@ -733,7 +733,7 @@ export function CreatorTodos(p: Props) {
     );
   } else {
     content = (
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 iphone:pt-4">
         {groups.map((g) => (
           <section key={g.key}>
             <div className="flex items-center gap-2 px-1 pb-2">
@@ -741,7 +741,7 @@ export function CreatorTodos(p: Props) {
               <h3 className="text-[13px] font-medium text-foreground">{t(GROUP_LABEL[g.key])}</h3>
               <span className="ml-auto text-[12px] font-medium tabular-nums text-muted-foreground">{g.rows.length}</span>
             </div>
-            <ul className="flex flex-col gap-0.5 rounded-[20px] border border-border bg-surface shadow-card p-1.5">{g.rows.map(renderRow)}</ul>
+            <ul className="lignes flex flex-col gap-0.5 rounded-[20px] border border-border bg-surface shadow-card p-1.5">{g.rows.map(renderRow)}</ul>
           </section>
         ))}
       </div>
@@ -757,7 +757,7 @@ export function CreatorTodos(p: Props) {
           <HelpTip title={t("Ton agence s'en occupe")}>{t("Ce que ton agence fait pour toi. Tu peux lire et répondre, elle s'occupe du reste.")}</HelpTip>
           <span className="ml-auto text-[12px] font-medium tabular-nums text-muted-foreground">{agencyRows.length}</span>
         </div>
-        <ul className="flex flex-col gap-0.5 rounded-[20px] border border-border bg-surface shadow-card p-1.5">{agencyRows.map(renderRow)}</ul>
+        <ul className="lignes flex flex-col gap-0.5 rounded-[20px] border border-border bg-surface shadow-card p-1.5">{agencyRows.map(renderRow)}</ul>
       </section>
     ) : null;
 
@@ -817,8 +817,8 @@ export function CreatorTodos(p: Props) {
         <div className="min-w-0">
           {mine.length > 0 && (
             // Même bande de chiffres que le To-do de l'agence (tour visuel du 22/12).
-            <CardB className="mb-5 p-2 sm:p-3">
-              <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
+            <CardB className="mb-5 p-2 iphone:mb-1 iphone:bg-transparent iphone:p-0! sm:p-3">
+              <div className="tuiles grid grid-cols-2 gap-1 sm:grid-cols-4">
                 {KPIS.map((k) => (
                   <BigStat
                     key={k.id}

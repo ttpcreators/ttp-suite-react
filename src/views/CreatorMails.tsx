@@ -1243,7 +1243,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
     </div>
   );
   const list = (
-    <section className={cn("flex min-h-0 min-w-0 flex-col bg-panel lg:border-r lg:border-border", openId && "max-lg:hidden")}>
+    <section className={cn("flex min-h-0 min-w-0 flex-col bg-panel iphone:bg-transparent lg:border-r lg:border-border", openId && "max-lg:hidden")}>
       {simple ? simpleHead : (
       <div className="shrink-0 px-3 pb-2.5 pt-3 sm:px-4">
         <div className="flex items-center gap-1">
@@ -1351,7 +1351,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         ) : (
           // Lignes simples, comme la page Mails de l'agence : qui et quand, l'objet, l'extrait,
           // puis où en est l'échange. Groupées par jour (sauf pendant une recherche).
-          <ul className={mailCardListCls}>
+          <ul className={cn(mailCardListCls, simple && "iphone:px-4")}>
             {shown.map((th, i) => {
               const on = openId === th.id;
               const fresh = unseen.has(th.id) || activity.keys.has(`mail:${th.id}`);
@@ -1387,7 +1387,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
               const g = dayGroup(th.ts, new Date(), locale);
               const head = i === 0 || dayGroup(shown[i - 1].ts, new Date(), locale) !== g;
               return head
-                ? [<li key={`g:${g}:${i}`} className="sticky top-0 z-[3] border-b border-border/70 bg-panel/95 px-4 pb-1.5 pt-3 text-[12px] font-medium text-muted-foreground backdrop-blur-sm">{t(g)}</li>, row]
+                ? [<li key={`g:${g}:${i}`} data-titre className="sticky top-0 z-[3] border-b border-border/70 bg-panel/95 px-4 pb-1.5 pt-3 text-[12px] font-medium text-muted-foreground backdrop-blur-sm">{t(g)}</li>, row]
                 : row;
             })}
           </ul>
@@ -1554,7 +1554,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
       </div>
 
       {thread && (
-        <div className={cn("z-10 shrink-0 border-t border-border bg-panel px-3 py-2 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0", composerBottom)}>
+        <div className={cn("z-10 shrink-0 border-t border-border bg-panel px-3 py-2 iphone:border-0 iphone:bg-background max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0", composerBottom)}>
           {mode === "creator" && (
             <div role="group" aria-label={t("Destinataire")} className="mb-1.5 flex items-center gap-1 px-1">
               {(["agency", "brand"] as const).map((k) => (

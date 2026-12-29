@@ -1072,7 +1072,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
               {athletes && rows.length === 0 && <div className="mt-3"><SourcingLink /></div>}
             </div>
           ) : (
-            <div className="flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5">
+            <div className="lignes flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5">
               {filtered.map((r) => {
                 const st = statusOf(r.id);
                 const tone = SCOUT_TONE[st];

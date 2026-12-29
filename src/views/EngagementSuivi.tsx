@@ -493,7 +493,7 @@ function AllCreatorsPanel({ entries, onOpen, period, setPeriod }: { entries: Sui
         </Select>
       </div>
 
-      <div className="grid grid-cols-2 gap-x-4 gap-y-5 rounded-[24px] bg-surface p-5 sm:p-6 sm:grid-cols-3">
+      <div className="tuiles grid grid-cols-2 gap-x-4 gap-y-5 rounded-[24px] bg-surface p-5 sm:p-6 sm:grid-cols-3">
         {[
           { l: "Créateurs suivis", v: String(rows.length), icon: Users },
           { l: "Moyenne des dernières mesures", v: `${String(avgEr).replace(".", ",")} %`, icon: Activity },

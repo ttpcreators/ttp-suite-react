@@ -1286,8 +1286,8 @@ export function Collabs() {
             </span>
           </section>
           {pleines.map((c) => (
-            <section key={c.key} aria-label={c.label} className="overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
-              <div className="flex items-center gap-2 px-4 pb-2.5 pt-3.5">
+            <section key={c.key} aria-label={c.label} className="lignes overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
+              <div data-titre className="flex items-center gap-2 px-4 pb-2.5 pt-3.5">
                 {carre(c.key)}
                 <h2 className="flex-1 text-[17px] font-medium leading-tight text-foreground">{c.label}</h2>
                 <span className="text-[14px] tabular-nums text-muted-foreground">{c.rows.length}</span>

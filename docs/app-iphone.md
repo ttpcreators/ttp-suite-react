@@ -135,6 +135,19 @@ Le site ne change pas : tout tient à la classe `app-iphone`, posée sur `<html>
   interrupteur.
 - **Cartes et champs** : cartes blanches à plat sur le gris, champs gris sans trait, onglets
   segmentés (`data-piste`, `data-pouce`). Une nouvelle page suit ces règles sans rien ajouter.
+- **Bento** (demande de Marc, avec une image de référence) : des tuiles très arrondies (26 px,
+  `--tuile`) presque collées (5 px, `--joint`), une information par tuile, sans trait ni ombre, en
+  clair comme en sombre. Règles dans `src/index.css`, bloc « Bento de l'app iPhone » :
+  - une liste : classe `lignes` (ou `divide-y`) sur son conteneur, chaque ligne devient une tuile ;
+    rien ne change dans une fenêtre ni dans une carte qui a déjà sa marge (`p-4`…) ;
+  - un titre de groupe parmi les lignes : `data-titre`, il se pose sur le fond ;
+  - des chiffres clés : classe `tuiles` sur la grille (`tuiles quatre` pour quatre petites cases) ;
+  - la tuile bordeaux du mois et les demi-tuiles des deux accueils : `TuileMois`, `DemiTuiles`,
+    `DemiTuile` (`src/components/tuile-mois.tsx`), courbe en tirets calculée par
+    `src/lib/serieMois.ts`. Une seule tuile bordeaux par page ;
+  - boutons, filtres et recherche : carrés arrondis de 16 px (`--commande`), comme la barre du haut ;
+  - textes : 17 un titre, 16 une ligne, 14 un détail, 13 une légende, 12 au plus petit ; deux
+    graisses seulement (400 et 500).
 - **Retour d'une fiche** : `RetourFiche` (`src/components/mobile/retour-fiche.tsx`) met le bouton
   retour et les actions de la fiche dans la barre du haut ; sur le site, il rend le bouton d'origine.
 - **Clavier** : pas de barre ▲▼✓ (`CapacitorView.swift`) ; toucher la page ou la glisser vers le bas

@@ -764,7 +764,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
             {query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune"}
           </div>
         ) : (
-          <div className="flex flex-col gap-0.5 rounded-[24px] bg-surface p-3">
+          <div className="lignes flex flex-col gap-0.5 rounded-[24px] bg-surface p-3">
             {liste.map((d) => {
               const ct = contactDeMarque(d.marque);
               return (
@@ -996,7 +996,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                   <div
                     key={card.id}
                     className={cn(
-                      "rounded-xl bg-surface p-3.5 transition-colors hover:bg-rowhover",
+                      "rounded-xl bg-surface p-3.5 transition-colors hover:bg-rowhover iphone:rounded-[26px] iphone:px-4",
                     )}
                   >
                     <div className="flex items-center gap-2">

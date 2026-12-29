@@ -15,6 +15,8 @@ export type MoreItem = { id: string; label: string; icon: LucideIcon; children?:
 export type MoreSection = { id: string; label: string; items: MoreItem[] };
 
 const CARD = "overflow-hidden rounded-[20px] border border-border/60 bg-surface";
+/** Carte de lignes : dans l'app iPhone, chaque ligne devient sa propre tuile (`lignes`, src/index.css). */
+const LISTE = `lignes ${CARD}`;
 const PRESS = "transition-colors duration-[var(--dur-press)] active:bg-muted";
 const LINE = "border-t border-border/70 first:border-t-0";
 
@@ -39,6 +41,7 @@ function Section({ title, children }: { title?: string; children: ReactNode }) {
  * titres de section et les mêmes lignes que le Menu de l'agence (Marc, 22/12/2026).
  */
 export const MENU_CARD = CARD;
+export const MENU_LISTE = LISTE;
 export const MenuSection = Section;
 
 /** Une ligne du Menu sans sous-pages : icône nue, nom, puis un détail, un nombre, un chevron ou un bouton à droite. */
@@ -143,7 +146,7 @@ export function MoreScreen({
   const t = useT();
   return (
     <div className="flex flex-col gap-7 pb-4">
-      <div className={CARD}>
+      <div className={LISTE}>
         <button type="button" data-haptic="nav" onClick={profile.onClick} className={cn("flex w-full items-center gap-3.5 p-4 text-left", PRESS)}>
           {profile.avatar}
           <span className="min-w-0 flex-1">
@@ -188,13 +191,13 @@ export function MoreScreen({
 
       {sections.map((sec) => (
         <Section key={sec.id} title={sec.label}>
-          <div className={CARD}>
+          <div className={LISTE}>
             {sec.items.map((it) => <PageRow key={it.id} item={it} badges={badges} onSelect={onSelect} />)}
           </div>
         </Section>
       ))}
 
-      <div className={CARD}>
+      <div className={LISTE}>
         <div className="flex min-h-[52px] items-center gap-3.5 px-4">
           <Moon className="h-[22px] w-[22px] shrink-0 text-foreground" strokeWidth={1.5} />
           <span className="min-w-0 flex-1 truncate text-[16px] text-foreground">{t("Mode sombre")}</span>

@@ -109,6 +109,7 @@
   --nav: #ffffff; /* menu de gauche : blanc, trait à droite */
   --badge: #2563eb; /* pastille de notification : bleu */
   --brand: #49060e; /* bordeaux du logo TTP (fond derrière le monogramme) */
+  --brand-doux: #d9b3b8; /* texte secondaire posé sur ce bordeaux */
 
   /* Séries de graphiques (palette Apple) et couleurs des réseaux. */
   --chart-1: #0a84ff;
@@ -241,53 +242,240 @@
   --stage-brief: #0a84ff;
   --piste: rgba(118, 118, 128, 0.24);
 }
+/* ── Bento de l'app iPhone (Marc, 29 déc. 2026) ────────────────────────────────────────────────
+   Des tuiles très arrondies presque collées, une information par tuile : petit libellé gris,
+   valeur dessous. Les titres de liste se posent sur le fond, chaque ligne est sa propre tuile.
+   Tout passe par ces règles : une page n'a rien à écrire si elle suit les briques habituelles
+   (`divide-y` pour une liste, `tuiles` pour une grille de chiffres). */
+.app-iphone {
+  --tuile: 26px;
+  --commande: 16px; /* boutons, filtres, onglets : le même carré arrondi que la barre du haut */
+  --joint: 5px;
+  --font-weight-medium: 400;
+  --font-weight-semibold: 500;
+}
+.app-iphone:not(.dark) {
+  --background: #edeef1; /* un cran plus gris : les joints se voient entre deux tuiles blanches */
+  --muted-foreground: #65656a;
+  --faint: #65656a;
+}
+.app-iphone[data-theme="noir"] {
+  --background: #000000;
+  --surface: #1c1c1e;
+  --card: #1c1c1e;
+  --muted-foreground: #98989f;
+}
+/* Tailles de texte d'iOS : 17 un titre, 16 une ligne, 14 un détail, 13 une légende. */
+.app-iphone :is(.text-\[11px\], .text-\[11\.5px\]) { font-size: 12px; }
+.app-iphone :is(.text-\[12px\], .text-\[12\.5px\], .text-xs) { font-size: 13px; }
+.app-iphone :is(.text-\[13px\], .text-\[13\.5px\]) { font-size: 14px; }
+.app-iphone :is(.text-\[14px\], .text-\[14\.5px\], .text-\[15px\], .text-sm) { font-size: 16px; }
+.app-iphone .text-\[16px\] { font-size: 17px; }
+/* Tuile : le même arrondi pour toutes les cartes. */
+.app-iphone :is(.bg-surface, .bg-card):is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-2xl) {
+  border-radius: var(--tuile);
+}
+/* Deux cartes qui se suivent se touchent presque. */
+.app-iphone :is(.bg-surface, .bg-card, .tuiles):is(.mb-4, .mb-5, .mb-6, .mb-7) {
+  margin-bottom: var(--joint);
+}
+.app-iphone :is(.gap-2, .gap-2\.5, .gap-3, .gap-3\.5, .gap-4, .gap-5, .gap-6, .gap-7, .gap-8):has(> :is(.bg-surface, .bg-card):is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-2xl), > .tuiles) {
+  gap: var(--joint);
+}
+.app-iphone :is(.mb-4, .mb-5, .mb-6, .mb-7):has(> :is(.bg-surface, .bg-card):is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-2xl)) {
+  margin-bottom: var(--joint);
+}
+.app-iphone :is(.space-y-2, .space-y-2\.5, .space-y-3, .space-y-4, .space-y-5, .space-y-6) > :is(.bg-surface, .bg-card):is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-2xl):not(:last-child) {
+  margin-block-end: var(--joint);
+}
+/* Listes : une tuile par ligne. Rien ne change dans une fenêtre, une fiche de détail (`dl`) ou une
+   carte qui a déjà sa marge (`p-4`…) : le fond y est déjà une carte, les filets restent. */
+.app-iphone :is(.divide-y, .lignes):not(dl, tbody, .bg-panel, .bg-field, [role="dialog"] *, [data-plat] *, :is(.bg-surface, .bg-card):is(.p-3, .p-3\.5, .p-4, .p-5, .p-6) *) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--joint);
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+
+  &:not([class*="iphone:px"]) {
+    padding: 0;
+  }
+  & > * {
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--tuile);
+    background-color: var(--surface);
+  }
+  /* Un titre de groupe parmi les lignes (« Hier », « Brief ») : posé sur le fond, sans tuile. */
+  & > [data-titre] {
+    position: static;
+    border-radius: 0;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    padding: 1rem 0.375rem 0.375rem;
+  }
+  & > [data-titre]:first-child {
+    padding-top: 0.625rem;
+  }
+}
+/* Une carte faite d'un titre et d'une liste s'efface : le titre se pose sur le fond, au-dessus des tuiles. */
+.app-iphone :is(.bg-surface, .bg-card):has(> :is(.divide-y, .lignes):not(dl, tbody, .bg-panel, .bg-field)):not(.p-3, .p-3\.5, .p-4, .p-5, .p-6, [role="dialog"], [role="dialog"] *, [data-plat] *) {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+
+  & > :first-child:not(.divide-y, .lignes) {
+    border: 0;
+    padding: 1.125rem 0.375rem 0.625rem;
+  }
+}
+/* Un titre de section respire au-dessus, puis colle à ses tuiles. */
+.app-iphone section:not(.bg-surface, .bg-card, :first-child, [role="dialog"] *) > :is(h2, h3, div:has(> :is(h2, h3))):first-child {
+  padding-top: 0.875rem;
+}
+/* Page en chargement : les mêmes tuiles, pour que rien ne saute quand elle arrive. */
+html.app-iphone .boot-main {
+  gap: var(--joint);
+}
+html.app-iphone:not([data-theme="verre"]) .boot-card {
+  border: 0;
+  border-radius: var(--tuile);
+  background: var(--surface);
+  box-shadow: none;
+}
+/* Chiffres clés : une case par chiffre, libellé en haut, valeur en bas. */
+.app-iphone .tuiles {
+  gap: var(--joint);
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+}
+.app-iphone .tuiles > :is(div, button) {
+  position: relative;
+  display: flex;
+  min-height: 6.25rem;
+  flex-direction: column;
+  justify-content: flex-start;
+  border: 0;
+  border-radius: var(--tuile);
+  background: var(--surface);
+  padding: 0.875rem 1rem 1rem;
+}
+.app-iphone .tuiles > :is(div, button) > :nth-child(2) {
+  margin-top: auto; /* la valeur et sa note en bas, le libellé en haut */
+  padding-top: 0.5rem;
+}
+.app-iphone .tuiles > .col-span-2 {
+  min-height: 0;
+}
+/* Quatre petites cases sur une ligne : la valeur d'abord, son nom dessous. */
+.app-iphone .tuiles.quatre {
+  align-items: stretch;
+}
+.app-iphone .tuiles.quatre > :is(div, button, span) {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  border-radius: 20px;
+  background: var(--surface);
+  padding: 0.75rem;
+}
+.app-iphone .tuiles > [aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+/* Boutons et filtres : carrés arrondis, comme ceux de la barre du haut. Les étiquettes restent en gélule. */
+.app-iphone :is(button, a, [role="combobox"]).rounded-full:is(.bg-surface, .bg-primary, .bg-field, .bg-card, .border) {
+  border-radius: var(--commande);
+}
 /* Onglets segmentés d'iOS : piste grise, onglet choisi en blanc. */
 .app-iphone [data-piste] {
-  border-radius: 9999px;
+  border-radius: 18px;
   background: var(--piste);
   box-shadow: none;
 }
 .app-iphone [data-pouce] {
-  border-radius: 9999px;
+  border-radius: 14px;
   background: var(--segment);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 2px 8px rgba(0, 0, 0, 0.08);
 }
-/* Recherche : une gélule grise, sans trait. */
+/* Petits choix faits à la main (« Agence encaisse / Créateur encaisse ») : la même piste que les onglets. */
+.app-iphone [role="group"].bg-field:has(> button[aria-pressed]) {
+  border-radius: 18px;
+  background: var(--piste);
+  padding: 3px;
+
+  & > button {
+    border-radius: 15px;
+  }
+  & > button[aria-pressed="true"] {
+    background: var(--segment);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 2px 8px rgba(0, 0, 0, 0.08);
+  }
+}
+/* Recherche : un champ gris, sans trait. */
 .app-iphone input:is([type="search"], [placeholder^="Rechercher"], [placeholder^="Search"]) {
   border-color: transparent;
-  border-radius: 9999px;
+  border-radius: var(--commande);
   background: var(--piste);
 }
+.app-iphone label:has(> input:is([type="search"], [placeholder^="Rechercher"], [placeholder^="Search"])) {
+  border-color: transparent;
+  border-radius: var(--commande);
+  background: var(--piste);
+
+  & > input {
+    background: transparent;
+  }
+}
 /* Cartes sans trait, et boutons d'une carte blanche en gris (blanc sur blanc, ils disparaîtraient). */
-.app-iphone:not(.dark) .bg-surface.border-border,
-.app-iphone:not(.dark) button.bg-surface.border-input {
+.app-iphone:not([data-theme="verre"]) .bg-surface.border-border,
+.app-iphone:not([data-theme="verre"]) button.bg-surface.border-input {
   border-color: transparent;
 }
 /* Champs de saisie : gris et sans trait, comme ceux d'iOS (blanc sur blanc, ils disparaîtraient). */
-.app-iphone:not(.dark) :is(input, textarea).border-border.bg-surface {
+.app-iphone:not([data-theme="verre"]) :is(input, textarea).border-border.bg-surface {
   background: var(--field);
 }
-.app-iphone:not(.dark) .bg-surface :is(button, a, select, span).border.bg-surface:not(.rounded-\[20px\]) {
+.app-iphone:not([data-theme="verre"]) .bg-surface :is(button, a, select, span).border.bg-surface:not(.rounded-\[20px\]) {
   border-color: transparent;
   background: var(--field);
   box-shadow: none;
 }
-.app-iphone:not(.dark) .shell-panel :is(.bg-surface, .bg-card):is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-\[26px\], .rounded-3xl):not(.border) {
+.app-iphone:not([data-theme="verre"]) .shell-panel :is(.bg-surface, .bg-card):is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-\[26px\], .rounded-3xl):not(.border) {
+  border-radius: var(--tuile);
   box-shadow: none;
 }
-/* Barre du haut : les boutons dans une capsule de verre, comme la barre du bas. Sur un onglet
-   principal (data-seul), le grand titre se pose sur la même ligne : la page commence plus haut. */
-.app-iphone .barre-groupe {
+/* Barre du haut : un carré arrondi par bouton, presque collés, comme les tuiles de la page. Sur un
+   onglet principal (data-seul), le grand titre se pose sur la même ligne. */
+.app-iphone div.barre-groupe,
+.app-iphone div.barre-groupe > div {
   display: flex;
   align-items: center;
-  border-radius: 9999px;
-  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  gap: var(--joint);
+}
+.app-iphone .barre-groupe :is(button, a),
+.app-iphone button.barre-groupe {
+  border-radius: var(--commande);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
   -webkit-backdrop-filter: blur(22px) saturate(170%);
   backdrop-filter: blur(22px) saturate(170%);
-  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--foreground) 8%, transparent), 0 2px 10px rgba(0, 0, 0, 0.05);
+}
+.app-iphone div.barre-groupe > div:empty {
+  display: none;
 }
 .app-iphone div.barre-groupe:not(:has(button)) {
   display: none;
+}
+.app-iphone:not([data-theme="verre"]) .ios-bar {
+  background: color-mix(in srgb, var(--background) 82%, transparent);
 }
 .app-iphone .barre-titre:not([data-seul]) {
   margin-bottom: 0.375rem;
@@ -408,6 +596,7 @@
   --color-nav: var(--nav);
   --color-badge: var(--badge);
   --color-brand: var(--brand);
+  --color-tuile-mois: var(--brand-doux);
   /* Priorité haute (tâches) : rouge vif, demandé par Marc. Même rouge que les pastilles de nombre. */
   --color-priority: var(--badge);
   --color-ring: var(--ring);

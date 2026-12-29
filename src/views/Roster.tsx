@@ -362,7 +362,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
 
       {/* Chiffres clés : une carte blanche, grands chiffres fins (style B) */}
       {rows.length > 0 && (
-        <div className="mb-4 grid grid-cols-2 gap-x-4 gap-y-5 rounded-[24px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
+        <div className="tuiles mb-4 grid grid-cols-2 gap-x-4 gap-y-5 rounded-[24px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
           {kpis.map((k) => (
             <div key={k.label} className="flex min-w-0 flex-col px-1 py-1">
               <span className="text-[12px] text-muted-foreground sm:text-[13px]">{k.label}</span>
@@ -460,7 +460,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
           {/* Ordinateur : un créateur = une carte. Téléphone (déc. 2026) : une seule carte blanche
               (la carte commune : coins de 20 px et bord fin, en clair comme en sombre), lignes
               séparées par un filet, sans pastilles ni boutons qui écrasent le nom. */}
-          <div className="flex flex-col max-md:divide-y max-md:divide-border max-md:overflow-hidden max-md:rounded-[20px] max-md:border max-md:border-border max-md:bg-surface max-md:shadow-card md:gap-2">
+          <div className="lignes flex flex-col max-md:divide-y max-md:divide-border max-md:overflow-hidden max-md:rounded-[20px] max-md:border max-md:border-border max-md:bg-surface max-md:shadow-card md:gap-2">
           {filtered.map((c) => {
             const label = STATUS_LABEL[c.status] ?? "ACTIF";
             const dot = statusDot(c.status);

@@ -20,6 +20,10 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "ta part, après facture": "your share, once invoiced",
   "{n} à faire": "{n} to do",
   "Tes gains": "Your earnings",
+  "Tes chiffres du jour": "Today's numbers",
+  "Rien de prévu": "Nothing planned",
+  "Prochain : {date}": "Next: {date}",
+  "Ouvrir tes gains": "Open your earnings",
   // ── Arrivée d'un créateur (src/components/creator-demarrage.tsx, src/lib/creatorDemarrage.ts) ──
   "Bienvenue {name}. Il te reste {a} à faire.": "Welcome {name}. {a} left to do.",
   "Tout est prêt, {name}. Il ne manque que {a}.": "You're all set, {name}. All that's missing is {a}.",

@@ -83,7 +83,7 @@ export function Relances() {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-x-4 rounded-[24px] bg-surface p-5 sm:p-6">
+      <div className="tuiles grid grid-cols-2 gap-x-4 rounded-[24px] bg-surface p-5 sm:p-6">
         <div className="min-w-0 px-1 py-1">
           <div className="text-[13px] text-muted-foreground">Total en retard</div>
           <div className="mt-1.5 truncate text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-dangertext sm:text-[36px]">{formatEuro(totalDue)}</div>

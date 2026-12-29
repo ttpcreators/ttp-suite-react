@@ -1843,7 +1843,7 @@ export function Todo() {
     content = <div className="rounded-[20px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">Aucune tâche pour ces filtres.</div>;
   } else {
     content = (
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 iphone:pt-4">
         {groups.map((g) => (
           <section key={g.key}>
             <div className="flex items-center gap-2 px-1 pb-2">
@@ -1851,7 +1851,7 @@ export function Todo() {
               <h3 className="text-[13px] font-medium text-foreground">{g.label}</h3>
               <span className="ml-auto text-[12px] font-medium tabular-nums text-muted-foreground">{g.rows.length}</span>
             </div>
-            <ul className="flex flex-col gap-0.5 rounded-[20px] bg-surface p-1.5">{g.rows.map(renderRow)}</ul>
+            <ul className="lignes flex flex-col gap-0.5 rounded-[20px] bg-surface p-1.5">{g.rows.map(renderRow)}</ul>
           </section>
         ))}
       </div>
@@ -2007,15 +2007,15 @@ export function Todo() {
           {/* Grands chiffres fins (style B, 5 déc. 2026) : chacun filtre la liste. */}
           {/* Pendant le chargement : les mêmes quatre cases, à la même hauteur (rien ne saute). */}
           {rows === null && (
-            <CardB className="mb-4 p-2 sm:p-3">
-              <div aria-hidden className="grid grid-cols-2 gap-1 sm:grid-cols-4">
+            <CardB className="mb-4 p-2 iphone:mb-1 iphone:bg-transparent iphone:p-0! sm:p-3">
+              <div aria-hidden className="tuiles grid grid-cols-2 gap-1 sm:grid-cols-4">
                 {KPIS.map((k) => <LoadingStat key={k.id} />)}
               </div>
             </CardB>
           )}
           {rows !== null && rows.length > 0 && (
-            <CardB className="mb-4 p-2 sm:p-3">
-              <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
+            <CardB className="mb-4 p-2 iphone:mb-1 iphone:bg-transparent iphone:p-0! sm:p-3">
+              <div className="tuiles grid grid-cols-2 gap-1 sm:grid-cols-4">
                 {KPIS.map((k) => (
                   <BigStat
                     key={k.id}

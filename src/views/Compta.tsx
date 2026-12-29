@@ -284,7 +284,7 @@ export function Compta() {
       {(alerts.length > 0 || !settings.saved) && (
         <section className="flex flex-col gap-2">
           <h3 className="px-1 text-[15px] font-medium text-foreground">À surveiller</h3>
-          <div className="overflow-hidden rounded-[20px] bg-surface">
+          <div className="lignes overflow-hidden rounded-[20px] bg-surface">
             {alerts.map((a) => (
               <div key={a.text} className="flex items-start gap-3 border-b border-border px-4 py-3 text-[13px] leading-snug text-foreground last:border-0">
                 <span aria-hidden className={cn("mt-[5px] h-2 w-2 shrink-0 rounded-full", a.level === "late" ? "bg-danger" : a.level === "wait" ? "bg-wait" : "bg-faint")} />
@@ -312,7 +312,7 @@ export function Compta() {
       {lents.length > 0 && (
         <section className="flex flex-col gap-2">
           <h3 className="px-1 text-[15px] font-medium text-foreground">Marques qui paient en retard</h3>
-          <div className="overflow-hidden rounded-[20px] bg-surface">
+          <div className="lignes overflow-hidden rounded-[20px] bg-surface">
             {lents.map((d, i) => (
               <div key={d.brand} className={cn("flex items-center gap-3 px-4 py-3 text-[13px]", i > 0 && "border-t border-border")}>
                 <span className="min-w-0 flex-1 truncate font-medium text-foreground">{d.brand}</span>
@@ -341,7 +341,7 @@ export function Compta() {
         {takes.length === 0 ? (
           <div className="rounded-2xl bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">Aucune</div>
         ) : (
-          <div className="overflow-hidden rounded-[20px] bg-surface">
+          <div className="lignes overflow-hidden rounded-[20px] bg-surface">
             {takes.map(({ c, t, billing }) => {
               const open = openId === c.id;
               const saving = savingId === c.id;
@@ -416,7 +416,7 @@ function Declarations({ pending, recent, settings, busy, onDeclare }: {
       {pending.length === 0 && recent.length === 0 ? (
         <div className="rounded-2xl bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">Aucune</div>
       ) : (
-        <div className="overflow-hidden rounded-[20px] bg-surface">
+        <div className="lignes overflow-hidden rounded-[20px] bg-surface">
           {pending.map((d) => {
             // Bouton plein quand c'est urgent (date limite sous 7 jours ou passée), gris sinon.
             const urgent = d.late || (d.daysLeft != null && d.daysLeft <= 7);

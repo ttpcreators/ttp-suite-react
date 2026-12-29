@@ -104,7 +104,7 @@ export function ComptaAnnee({ lines, invoices, details, payouts, settings, regle
 
       {annees.length > 1 && <Tabs label="Année" size="sm" items={annees.map((y) => ({ value: y, label: y }))} value={annee} onValueChange={setChoix} />}
 
-      <section className="grid grid-cols-2 gap-x-4 gap-y-6 rounded-[24px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
+      <section className="tuiles grid grid-cols-2 gap-x-4 gap-y-6 rounded-[24px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
         <Chiffre titre="Encaissé" valeur={a.total.encaisse} note={a.total.tva ? `dont TVA ${formatEuro(a.total.tva)}` : undefined} />
         <Chiffre titre="Part des créateurs" valeur={a.total.createurs} note={`Versé ${formatEuro(a.total.verse)}`} />
         <Chiffre titre="Part de l'agence" valeur={a.total.agence} />

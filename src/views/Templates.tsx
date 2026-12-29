@@ -348,7 +348,7 @@ export function Templates() {
                   ))}
                 </div>
               ) : (
-                <div className="overflow-hidden rounded-[24px] bg-surface">
+                <div className="lignes overflow-hidden rounded-[24px] bg-surface">
                   {items.map((t, i) => (
                     <div
                       key={cat + t.title + i}

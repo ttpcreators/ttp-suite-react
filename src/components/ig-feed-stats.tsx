@@ -94,7 +94,7 @@ export function IgFeedStats({
     <div className={cn("@container flex flex-col gap-6", className)}>
       {withKpis && (
         <section className="flex flex-col gap-3">
-          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border @3xl:grid-cols-4">
+          <div className="tuiles grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border @3xl:grid-cols-4">
             {kpi(
               t("Abonnés"),
               ig?.followers ? fmtCompact(ig.followers) : "—",

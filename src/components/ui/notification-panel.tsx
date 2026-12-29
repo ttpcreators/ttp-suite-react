@@ -396,7 +396,7 @@ export function NotificationPanel({
       {top}
 
       <div data-notif-list="" style={{ maxHeight }} className="overflow-y-auto overscroll-contain px-3 pb-3 [scrollbar-width:thin]">
-        <div className="flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5">
+        <div className="lignes flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5">
         <AnimatePresence initial={false}>
           {shown.map((item) => (
             <motion.div

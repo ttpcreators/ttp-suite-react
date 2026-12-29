@@ -115,7 +115,7 @@ export function Corbeille() {
           <div className="mt-1 text-xs text-faint">Ce que tu supprimes arrive ici. (Les documents et les modèles sont supprimés tout de suite.)</div>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-[24px] bg-surface">
+        <div className="lignes overflow-hidden rounded-[24px] bg-surface">
           {bin.map((e, i) => {
             const left = daysLeft(e);
             return (

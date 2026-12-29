@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 /*
  * Icônes en petits points de la barre du bas (Marc, 29/12/2026, sur un modèle qu'il a choisi) :
  * un dessin de 11 sur 11, un point par case. Même interface que les autres icônes de l'app.
- * Seulement pour cette barre : ailleurs, les icônes TTP au trait.
+ * Seulement pour cette barre et les demi-tuiles de l'accueil (tuile-mois.tsx) : ailleurs, les icônes TTP au trait.
  */
 const DESSINS = {
   accueil: `
@@ -82,6 +82,48 @@ const DESSINS = {
 .##..#..##.
 .##.###.##.
 .....#.....`,
+  planning: `
+..#.....#..
+.#########.
+###########
+...........
+###########
+##.##.##.##
+###########
+##.##.##.##
+###########
+.#########.`,
+  argent: `
+###########
+##.......##
+#...###...#
+#..#####..#
+#..#####..#
+#..#####..#
+#...###...#
+##.......##
+###########`,
+  image: `
+.#########.
+#.........#
+#..##.....#
+#..##.....#
+#......#..#
+#..#..###.#
+#.#######.#
+#.#######.#
+#.........#
+.#########.`,
+  stats: `
+.........##
+.........##
+......##.##
+......##.##
+...##.##.##
+...##.##.##
+##.##.##.##
+##.##.##.##
+##.##.##.##`,
 } as const;
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number | string; absoluteStrokeWidth?: boolean };
@@ -122,3 +164,7 @@ export const PointsMessage = points("message");
 export const PointsTaches = points("taches");
 export const PointsPlus = points("plus");
 export const PointsMenu = points("menu");
+export const PointsPlanning = points("planning");
+export const PointsArgent = points("argent");
+export const PointsImage = points("image");
+export const PointsStats = points("stats");
