@@ -30,6 +30,7 @@ export const OUTILS_FAIT_SEUL: Record<string, string> = {
   preparer_page_vente: "Page de vente préparée",
   modifier_page_vente: "Page de vente modifiée",
   mettre_en_ligne_page_vente: "Page de vente en ligne (validée) ou coupée",
+  signer_document: "Document signé (validé)",
   noter_visio: "Résultat d'une visio noté",
   ranger_ventes: "Pipeline et prix rangés",
   noter_reversement: "Versement noté",

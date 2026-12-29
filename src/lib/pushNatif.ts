@@ -1,3 +1,4 @@
+import { roleDemo } from "./demo/role";
 import { natif } from "./natif";
 import type { EtatPush } from "./notifIncitation";
 import { supabase } from "./supabase";
@@ -32,19 +33,46 @@ const noter = (v: string | null) => {
 };
 
 export async function etatPushNatif(): Promise<EtatPush> {
-  if (!NOTIFS_IPHONE) return "unsupported";
+  // La démonstration n'a pas de compte : aucune notification n'y arriverait, on ne les demande pas.
+  if (!NOTIFS_IPHONE || roleDemo()) return "unsupported";
   const r = await natif((p) => p.etatNotifs());
   if (!r) return "unsupported";
   if (r.etat === "denied") return "denied";
   if (r.etat === "default") return "default";
-  return lire() ? "enabled" : "disabled";
+  if (!lire()) return "disabled";
+  return r.etat === "provisional" ? "discret" : "enabled";
 }
 
+const langue = () => document.documentElement.lang || "fr";
+
 export async function activerPushNatif(): Promise<EtatPush> {
-  const r = await natif((p) => p.demanderNotifs({ lang: document.documentElement.lang || "fr" }));
+  const r = await natif((p) => p.demanderNotifs({ lang: langue() }));
   if (r?.etat !== "granted") return r?.etat === "denied" ? "denied" : "default";
+  return (await inscrire()) ? "enabled" : "disabled";
+}
+
+/**
+ * Au démarrage, sans rien demander : iOS accepte des notifications « sans bruit » (rangées dans le
+ * centre de notifications) en attendant le vrai accord, et l'adresse de l'iPhone est mise à jour.
+ */
+export async function assurerPushNatif(): Promise<EtatPush> {
+  const etat = await etatPushNatif();
+  if (etat === "unsupported" || etat === "denied") return etat;
+  if (etat === "default") {
+    const r = await natif((p) => p.demanderNotifs({ lang: langue(), discret: true }));
+    if (r?.etat !== "granted") return "default";
+  }
+  await inscrire();
+  return etatPushNatif();
+}
+
+/** Bloquées : la page « Notifications » de l'app dans les Réglages de l'iPhone. */
+export const reglagesNotifsIphone = (): void => void natif((p) => p.reglagesNotifs());
+
+/** L'adresse de cet iPhone, rangée au nom du compte connecté. */
+async function inscrire(): Promise<boolean> {
   const j = await natif((p) => p.jetonNotifs());
-  if (!j) return "disabled";
+  if (!j) return false;
   const endpoint = adresseApns(j.milieu, j.jeton);
   // Un simulateur ne s'inscrit jamais dans la vraie base.
   if (!j.simulateur) {
@@ -52,12 +80,13 @@ export async function activerPushNatif(): Promise<EtatPush> {
     const { error } = await supabase
       .from("push_subscriptions")
       .upsert({ endpoint, p256dh: "", auth: "", user_id: data.user?.id ?? null, ua: "TTP Suite iPhone" }, { onConflict: "endpoint" });
-    if (error) return "disabled";
+    if (error) return false;
   }
   noter(endpoint);
-  return "enabled";
+  return true;
 }
 
+/** Aussi à la déconnexion : l'adresse d'un iPhone ne peut être qu'au nom d'un seul compte. */
 export async function couperPushNatif(): Promise<void> {
   const endpoint = lire();
   if (endpoint) await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);

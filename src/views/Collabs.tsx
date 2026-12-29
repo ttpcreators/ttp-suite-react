@@ -38,7 +38,9 @@ import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
 import { toastTrashed } from "@/lib/trashUndo";
-import { InlineForm, TextField, AutoGrowTextField, Picker } from "@/components/ui/form";
+import { InlineForm, TextField, AutoGrowTextField, Picker, Field } from "@/components/ui/form";
+import { useIosPhone } from "@/components/mobile/ios-sheet";
+import { Groupe } from "@/components/ui/feuille-contexte";
 import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { useCreators } from "@/lib/useCreators";
@@ -145,6 +147,7 @@ function daysSince(iso?: string | null): number | null {
 }
 
 export function Collabs() {
+  const iosPhone = useIosPhone();
   const [rows, setRows] = useState<Row[] | null>(() => getCache<Row[]>("collabs"));
   const [steps, setSteps] = useState<Record<string, StepRow[]>>({});
   const [missing, setMissing] = useState(false); // table pas encore créée (migration à lancer)
@@ -199,7 +202,13 @@ export function Collabs() {
   const [layout, setLayout] = useStickyState("collabs:vue-refonte", ["board", "detail", "cards", "list"] as const, "board");
   // Classeur : Payées (les collabs) · Gifting · Négociations (src/lib/collabTabs.ts).
   const [onglet, setOnglet] = useStickyState<CollabTab>("collabs:onglet", COLLAB_TABS, "payees");
-  useIntent("collabs:tab", (t) => setOnglet(normalizeCollabTab(t)));
+  // « gifting@<id> » : l'onglet, puis la fiche de ce cadeau (ou de cette négociation).
+  useIntent("collabs:tab", (t) => {
+    const [nom, id] = (t ?? "").split("@");
+    const choisi = normalizeCollabTab(nom);
+    setOnglet(choisi);
+    if (id && choisi !== "payees") requestIntent(choisi === "gifting" ? "gift:voir" : "prospect:voir", id);
+  });
   // Collab ouverte dans l'affichage détail (retenue sur l'appareil) ; sur petit écran,
   // la fiche s'ouvre à la place de la liste.
   const [selId, setSelId] = useState<string | null>(() => {
@@ -672,7 +681,7 @@ export function Collabs() {
 
   const envoyerBrief = async (row: Row): Promise<boolean> => {
     if (row.step < 2 && !(await setStep(row, 2))) return false;
-    if (row.creator) notifyCreator("brief", row.creator, row.brand);
+    if (row.creator) notifyCreator("brief", row.creator, row.brand, row.id);
     return true;
   };
   const validerConcept = async (row: Row, brief: BriefCollab): Promise<boolean> => {
@@ -941,6 +950,25 @@ export function Collabs() {
   // ── carte d'une collab ──
   const renderCard = (row: Row): ReactElement => {
     if (editId === row.id) {
+      const champs = (
+        <>
+          <Groupe>
+            <TextField label="Marque" value={eBrand} onChange={setEBrand} placeholder="Nom" />
+            <CreatorPickerField label="Créateur" value={eCreator} onChange={setECreator} creators={creators} blocked={blockedEdit} />
+            <TextField label="Campagne" value={eTitle} onChange={setETitle} placeholder="Été 2027" />
+            <TextField label="Contact" value={eContact} onChange={setEContact} placeholder="Prénom Nom" />
+          </Groupe>
+          <Groupe>
+            <TextField label="Livrables" value={eDeliverables} onChange={setEDeliverables} placeholder="3 posts, 1 reel" />
+            <CachetField value={eCachet} onChange={setECachet} onInvalid={setECachetBad} />
+          </Groupe>
+          <Groupe note="Il sert à trouver son logo.">
+            <TextField label="Site de la marque" value={eSite} onChange={setESite} placeholder="marque.fr" keyboard="url" />
+          </Groupe>
+          <AutoGrowTextField label="Note" value={eNote} onChange={setENote} placeholder="Contexte, angle, points d'attention…" mentions={creators} />
+        </>
+      );
+      if (iosPhone) return <InlineForm key={row.id} open title="Modifier la collab" submitLabel="Enregistrer" onClose={() => setEditId(null)} onSubmit={() => saveEdit(row.id)}>{champs}</InlineForm>;
       return (
         <div key={row.id} className="flex flex-col rounded-[24px] bg-card p-4">
           <div className="mb-3 flex items-center justify-between">
@@ -950,14 +978,7 @@ export function Collabs() {
             </button>
           </div>
           <div className="flex flex-col gap-3">
-            <TextField label="Marque" value={eBrand} onChange={setEBrand} />
-            <CreatorPickerField label="Créateur" value={eCreator} onChange={setECreator} creators={creators} blocked={blockedEdit} />
-            <TextField label="Libellé de la collab" value={eTitle} onChange={setETitle} placeholder="ex Campagne été" />
-            <TextField label="Contact marque" value={eContact} onChange={setEContact} />
-            <TextField label="Livrables" value={eDeliverables} onChange={setEDeliverables} placeholder="ex 3 posts · 1 reel" />
-            <CachetField value={eCachet} onChange={setECachet} onInvalid={setECachetBad} />
-            <TextField label="Site de la marque (pour son logo)" value={eSite} onChange={setESite} placeholder="ex. seoni.fr" keyboard="url" />
-            <AutoGrowTextField label="Note" value={eNote} onChange={setENote} placeholder="Contexte, angle, points d'attention…" mentions={creators} />
+            {champs}
             <button
               type="button"
               onClick={() => saveEdit(row.id)}
@@ -1648,26 +1669,26 @@ export function Collabs() {
               />
             }
             extra={creators.length > 0 ? (
-              <div className="flex flex-col gap-2">
-                <span className="text-[12px] font-medium text-muted-foreground">Créateur</span>
-                <div className="flex items-center gap-2">
-                  <UserRound className="h-4 w-4 shrink-0 text-faint" />
-                  <Picker size="sm" ariaLabel="Filtrer par créateur" className="min-w-[200px]" value={creatorFilter} onChange={setCreatorFilter}
-                    options={[{ value: "", label: "Tous les créateurs" }, ...creators.map((c) => ({ value: c.name, label: titleCase(c.name), img: c.photo_url }))]} />
-                </div>
-              </div>
+              <Field label="Créateur" forme="ligne">
+                <Picker size="sm" ariaLabel="Filtrer par créateur" className="min-w-[200px]" value={creatorFilter} onChange={setCreatorFilter}
+                  options={[{ value: "", label: "Tous" }, ...creators.map((c) => ({ value: c.name, label: titleCase(c.name), img: c.photo_url }))]} />
+              </Field>
             ) : undefined}
           />
         );
       })()}
 
       <InlineForm open={formOpen} title="Nouvelle collab" onClose={() => setFormOpen(false)} onSubmit={submit}>
-        <TextField label="Marque" value={brand} onChange={setBrand} />
-        <CreatorPickerField label="Créateur" value={creator} onChange={setCreator} creators={creators} blocked={blockedNew} />
-        <TextField label="Libellé de la collab" value={title} onChange={setTitle} placeholder="ex Campagne été" />
-        <TextField label="Contact marque" value={contact} onChange={setContact} />
-        <TextField label="Livrables" value={deliverables} onChange={setDeliverables} placeholder="ex 3 posts · 1 reel" />
-        <CachetField value={cachet} onChange={setCachet} onInvalid={setCachetBad} />
+        <Groupe>
+          <TextField label="Marque" value={brand} onChange={setBrand} placeholder="Nom" />
+          <CreatorPickerField label="Créateur" value={creator} onChange={setCreator} creators={creators} blocked={blockedNew} />
+          <TextField label="Campagne" value={title} onChange={setTitle} placeholder="Été 2027" />
+          <TextField label="Contact" value={contact} onChange={setContact} placeholder="Prénom Nom" />
+        </Groupe>
+        <Groupe>
+          <TextField label="Livrables" value={deliverables} onChange={setDeliverables} placeholder="3 posts, 1 reel" />
+          <CachetField value={cachet} onChange={setCachet} onInvalid={setCachetBad} />
+        </Groupe>
         <AutoGrowTextField label="Note" value={note} onChange={setNote} placeholder="Contexte, angle, points d'attention…" className="min-w-full" mentions={creators} />
       </InlineForm>
 

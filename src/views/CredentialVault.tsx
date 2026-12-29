@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { KeyRound, Copy, Plus, Trash2, Save } from "@/components/icons";
 import { useAppStateKey, updateAppStateKey } from "@/lib/appState";
 import { toast } from "@/components/ui/toast";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /**
  * Boîtes e-mail que l'agence gère pour certains créateurs : libellé, adresse, note.
@@ -120,7 +121,7 @@ export function CredentialVault() {
                 </div>
 
                 {/* E-mail */}
-                <label className="mb-1 block text-[12px] font-medium text-muted-foreground">Adresse e-mail</label>
+                <label className="mb-1 block text-[12px] font-medium text-muted-foreground"><TitreChamp>Adresse e-mail</TitreChamp></label>
                 <div className="mb-2 flex items-center gap-2">
                   <input value={r.email} onChange={(e) => edit(r.id, { email: e.target.value })} placeholder="prenom@domaine.com" autoComplete="off" spellCheck={false} className={CIN} />
                   <button type="button" onClick={() => copy(r.email, "E-mail")} title="Copier l'e-mail" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">

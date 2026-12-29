@@ -27,7 +27,7 @@ export type PassageStatut = {
 
 export type EffetsStatut = {
   /** Notification « La marque a payé » au créateur, ou null. */
-  prevenir: { creator: string; brand: string; texte: string } | null;
+  prevenir: { creator: string; brand: string; texte: string; collabId?: string } | null;
   /** La collab de la facture avance à « Paiement marque reçu ». */
   avancerCollab: boolean;
 };
@@ -43,7 +43,7 @@ export function effetsStatutFacture(p: PassageStatut, collabModes: Record<string
   const brand = partyBrand(p.party);
   const prevenir =
     payee && p.creator && brand && factureDonneReversement({ kind: p.kind, collabId: p.collabId }, collabModes)
-      ? { creator: p.creator, brand, texte: texteMarqueAPaye(brand) }
+      ? { creator: p.creator, brand, texte: texteMarqueAPaye(brand), ...(p.collabId ? { collabId: p.collabId } : {}) }
       : null;
   return { prevenir, avancerCollab: payee };
 }

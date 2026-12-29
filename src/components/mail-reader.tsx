@@ -1,12 +1,14 @@
 import { fmtDay, fmtDayTime } from "@/lib/dates";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { Check, ChevronDown, ChevronUp, Copy, Paperclip, type LucideIcon } from "@/components/icons";
+import { Check, ChevronDown, ChevronUp, Copy, Download, FileSignature, Paperclip, type LucideIcon } from "@/components/icons";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { toast } from "@/components/ui/toast";
 import { MailAvatar } from "@/components/mail-avatar";
 import { translate, useLang, useLocale, useT, type Lang } from "@/lib/i18n";
+import { demanderDocument, documentsAccueillis, signable, type DocASigner } from "@/lib/docASigner";
 import { addressParts } from "@/lib/mailRecipients";
-import { mailDocument, hasQuote, mailSnippet, fmtSize, downloadAttachment, type MailAttachment, type MailMessage } from "@/lib/creatorMail";
+import { mailDocument, hasQuote, mailSnippet, fmtSize, downloadAttachment, lirePiece, type MailAttachment, type MailMessage } from "@/lib/creatorMail";
 
 /*
  * Lecteur de mails partagé (page Mails agence + section Mails des créatrices) :
@@ -262,11 +264,15 @@ function headClick(onToggle: () => void) {
  * Replié : une ligne compacte (expéditeur, aperçu, date).
  */
 export function MailItem({
-  m, open, onToggle, threadId, creator, actions = [], footer, extra, index = 0, onDownload, variant = "card",
+  m, open, onToggle, threadId, creator, actions = [], footer, extra, index = 0, onDownload, lire, joindre, variant = "card",
 }: {
   m: MailMessage; open: boolean; onToggle: () => void; threadId?: string; creator?: string;
   /** Téléchargement personnalisé (page Mails agence) ; sinon via creator-mail. */
   onDownload?: (a: MailAttachment) => Promise<void> | void;
+  /** Lit une pièce pour l'enregistrer ou la signer dans l'app (page Mails agence) ; sinon via creator-mail. */
+  lire?: (a: MailAttachment) => Promise<File>;
+  /** Le document signé peut se joindre à la réponse de ce fil. */
+  joindre?: DocASigner["joindre"];
   actions?: MailAction[]; footer?: ReactNode; index?: number;
   /** Sous le corps du message, avant le pied (ex. réactions emoji). */
   extra?: ReactNode;
@@ -288,6 +294,16 @@ export function MailItem({
     const run = onDownload ? Promise.resolve(onDownload(a)) : threadId ? downloadAttachment(threadId, a, creator) : null;
     return run?.catch((e) => toast((e as Error).message));
   };
+
+  // Une pièce s'ouvre d'un toucher ; « ⋯ » la range dans l'app ou la fait signer.
+  const lirePj = (a: MailAttachment): Promise<File> => (lire ? lire(a) : lirePiece(threadId ?? "", a, creator));
+  const actionsPj = (a: MailAttachment) => [
+    ...(signable(a.filename) ? [{ key: "signer", label: t("Signer"), icon: FileSignature, onClick: () => demanderDocument({ quoi: "signer", doc: { nom: a.filename, createur: creator, joindre, lire: () => lirePj(a) } }) }] : []),
+    {
+      key: "ranger", label: t("Enregistrer"), icon: Download,
+      onClick: () => void lirePj(a).then((fichier) => demanderDocument({ quoi: "ranger", fichier, joindre, createur: creator, direct: true }), () => toast(t("Pièce jointe illisible, réessaie"))),
+    },
+  ];
 
   if (variant === "conversation") {
     if (!open) {
@@ -458,19 +474,21 @@ export function MailItem({
             </div>
             <div className="-mx-2 flex flex-col gap-1 sm:flex-row sm:flex-wrap">
               {files.map((a) => (
-                <button
-                  key={a.attachmentId}
-                  type="button"
-                  onClick={() => void download(a)}
-                  title={t("Télécharger {name}", { name: a.filename })}
-                  className="flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-rowhover sm:w-[280px]"
-                >
-                  <FileBadge name={a.filename} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-medium text-foreground">{a.filename}</span>
-                    <span className="block text-[11.5px] text-muted-foreground">{fmtSize(a.size)}</span>
-                  </span>
-                </button>
+                <div key={a.attachmentId} className="flex w-full items-center rounded-xl transition-colors hover:bg-rowhover sm:w-[300px]">
+                  <button
+                    type="button"
+                    onClick={() => void download(a)}
+                    title={t("Télécharger {name}", { name: a.filename })}
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-1.5 text-left"
+                  >
+                    <FileBadge name={a.filename} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-medium text-foreground">{a.filename}</span>
+                      <span className="block text-[11.5px] text-muted-foreground">{fmtSize(a.size)}</span>
+                    </span>
+                  </button>
+                  {documentsAccueillis() && <ActionMenu items={actionsPj(a)} label={t("Signer ou enregistrer")} sheetTitle={a.filename} />}
+                </div>
               ))}
             </div>
           </div>

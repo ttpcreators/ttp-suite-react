@@ -2,6 +2,7 @@ import { WhatsAppGlyph } from "@/components/ui/canal-icons";
 import { Copy, Phone } from "@/components/icons";
 import { ActionMenu, type ActionItem } from "@/components/ui/action-menu";
 import { toast } from "@/components/ui/toast";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { EMPTY } from "@/lib/dates";
 import { filledValue, telHref, whatsappHref } from "@/lib/contactLinks";
 import { cn } from "@/lib/utils";
@@ -36,7 +37,7 @@ export function TelField({
   const wa = whatsappHref(v);
   const text = (
     <div className="min-w-0">
-      <div className={labelClassName}>{label}</div>
+      <div className={labelClassName}><TitreChamp lecture>{label}</TitreChamp></div>
       <div className={cn("truncate", v ? "text-foreground" : "text-faint", valueClassName)}>{v || EMPTY}</div>
     </div>
   );

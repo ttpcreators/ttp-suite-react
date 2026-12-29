@@ -25,6 +25,7 @@ import { enregistrerJournal } from "@/lib/creatorJournalDb";
 import { useSuiviBlobs, useSuiviSignals } from "@/lib/useSuiviCreateur";
 import { LoadingRows } from "@/components/ui/loading";
 import { EmptyState } from "@/components/ui/empty-state";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 const LBL = "mb-1 block text-[12px] font-medium text-muted-foreground";
 
@@ -262,11 +263,11 @@ export function EditorialProfileCard({ name }: { name: string }) {
               {s === 0 && (
                 <div className="flex flex-col gap-3.5">
                   <div>
-                    <label className={LBL}>Niche & positionnement</label>
+                    <label className={LBL}><TitreChamp>Niche & positionnement</TitreChamp></label>
                     <input value={cur.positionnement} onChange={(e) => set({ positionnement: e.target.value })} placeholder="Ex : Fitness premium, esthétique épurée" className={CHAMP} />
                   </div>
                   <div>
-                    <label className={LBL}>Tonalité / ton de voix</label>
+                    <label className={LBL}><TitreChamp>Tonalité / ton de voix</TitreChamp></label>
                     <input value={cur.tonalite} onChange={(e) => set({ tonalite: e.target.value })} placeholder="Ex : Bienveillant, direct, expert accessible" className={CHAMP} />
                   </div>
                 </div>
@@ -315,7 +316,7 @@ export function EditorialProfileCard({ name }: { name: string }) {
               {s === 3 && (
                 <div className="flex flex-col gap-4">
                   <div>
-                    <label className={LBL}>Objectifs 90 jours</label>
+                    <label className={LBL}><TitreChamp>Objectifs 90 jours</TitreChamp></label>
                     <textarea value={cur.objectifs90} onChange={(e) => set({ objectifs90: e.target.value })} rows={3} placeholder="Ex : Passer de 45K à 60K abonnés, stabiliser 3 %+ d'engagement, lancer une série signature…" className={cn(CHAMP, "resize-y leading-relaxed")} />
                   </div>
                   <div>
@@ -326,7 +327,7 @@ export function EditorialProfileCard({ name }: { name: string }) {
                     <div className="grid grid-cols-3 gap-2 @md:grid-cols-5">
                       {CADENCE_FIELDS.map((f) => (
                         <label key={f.key} className="flex min-w-0 flex-col gap-1">
-                          <span className="truncate text-[12px] text-muted-foreground">{f.label}</span>
+                          <span className="truncate text-[12px] text-muted-foreground"><TitreChamp>{f.label}</TitreChamp></span>
                           <input type="number" min={0} value={cur.cadenceReco[f.key]} onChange={(e) => setCad(f.key, parseInt(e.target.value, 10) || 0)} className={NOMBRE} />
                         </label>
                       ))}
@@ -339,11 +340,11 @@ export function EditorialProfileCard({ name }: { name: string }) {
               {s === 4 && (
                 <div className="flex flex-col gap-4">
                   <div>
-                    <label className={LBL}>Date d'entrée dans l'agence</label>
+                    <label className={LBL}><TitreChamp>Date d'entrée dans l'agence</TitreChamp></label>
                     <DateInput value={cur.dateEntree} onChange={(v) => set({ dateEntree: v })} className={CHAMP} />
                   </div>
                   <div>
-                    <label className={LBL}>Conformité (loi 2023-451)</label>
+                    <label className={LBL}><TitreChamp>Conformité (loi 2023-451)</TitreChamp></label>
                     <input value={cur.conformite} onChange={(e) => set({ conformite: e.target.value })} placeholder="Ex : OK / à vérifier, mentions « Publicité » systématiques ?" className={CHAMP} />
                     <p className="mt-2 text-[12px] leading-snug text-muted-foreground">Écris « OK » quand c'est à jour ; tout autre texte lève une alerte de conformité.</p>
                   </div>
@@ -575,7 +576,7 @@ export function MonthlyTracking({ name }: { name: string }) {
 
               {/* Faits marquants */}
               <div className="mt-3">
-                <label className={LBL}>Faits marquants du mois</label>
+                <label className={LBL}><TitreChamp>Faits marquants du mois</TitreChamp></label>
                 <textarea value={m.faits} onChange={(e) => editMonth(m.month, { faits: e.target.value })} rows={2} placeholder="Ex : Reel viral 300K, collab Sephora signée, baisse de régularité mi-mois…" className={cn(CHAMP, "resize-y leading-relaxed")} />
               </div>
 

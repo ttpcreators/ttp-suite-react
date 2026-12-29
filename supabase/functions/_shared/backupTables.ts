@@ -86,7 +86,9 @@ export const TABLES_EXCLUES: Readonly<Record<string, RaisonExclusion>> = {
   error_log: "journaux", mcp_log: "journaux", agency_activity: "journaux", todo_designations: "journaux", ig_connexions: "journaux",
   rdv_journal: "journaux", "agent.journal": "journaux", "agent.evenements": "journaux", "agent.cockpits": "journaux",
   "agent.alertes_telegram": "journaux", rappels_createurs: "journaux",
+  nouvelles_createurs: "journaux", mails_du_soir: "journaux",
   mediakit_ouvertures: "technique",
+  signatures: "jetons",
   module_rows: "reglages",
   app_state_backups: "copies", ig_radar_sauvegarde_20261125: "copies",
   // Choix soumis à Marc (27/11) : pas un simple cache, c'est aussi la base de créateurs.

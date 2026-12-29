@@ -7,6 +7,7 @@ import { Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
 import { BoxPicker } from "@/components/mail-box-chip";
 import { useMailSettings } from "@/lib/useMailSettings";
 import { getAppState } from "@/lib/appState";
+import { ApercuSignature } from "@/components/mail-signature";
 import { buildHtml, parseEmails, scheduleSend, sendErrorText, sendGmail, type MailBox } from "@/lib/mailSend";
 import { relanceMailto } from "@/lib/relance";
 import { recordReminder } from "@/lib/useRelanceInvoices";
@@ -182,6 +183,7 @@ function FactureRelanceDialog({ demande }: { demande: RelanceDemande }) {
               </div>
               <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Objet" className={cn(field, "font-medium")} aria-label="Objet" />
               <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={10} aria-label="Message" className={cn(field, "resize-y py-2.5 leading-relaxed")} />
+              <ApercuSignature html="" vide="Déjà signé dans le texte" />
             </div>
             <div className="flex flex-wrap items-center gap-2 border-t border-border px-5 py-3">
               <button type="button" onClick={openInMailApp} title="Ouvrir dans mon app mail" className={ghostBtn}>

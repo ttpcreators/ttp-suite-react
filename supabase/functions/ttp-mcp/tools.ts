@@ -18,6 +18,8 @@
 
 import { ligneConnexionIg, type EssaiIg } from "../_shared/igConnexion.ts";
 import { deepLinkUrl, makePayload, sendTo } from "../_shared/push.ts";
+import { auraUnMail, prochainMail } from "../_shared/mailDuSoirDb.ts";
+import { contientMontant } from "../_shared/montant.ts";
 import { erreurBase, garderPour, ligneQui, pourDuTitre, resoudrePour, type PersonneMcp } from "../_shared/tacheResponsable.ts";
 import { ligneFicheCreateur, lignePage } from "../_shared/lienApp.ts";
 import { refusCachetOutil } from "../_shared/cachet.ts";
@@ -53,7 +55,7 @@ import { toutLire } from "../_shared/toutLire.ts";
 // deno-lint-ignore no-explicit-any
 const parPages = (fabrique: (de: number, a: number) => any) => toutLire<Json>(fabrique);
 import { CONTEXTE_HEURES, OUTILS_DOSSIER, cibleContexte, dossierCouvre, motsCible, refusContexte } from "../_shared/contexteAgent.ts";
-import { OUTIL_BROUILLON, brouillonCite, brouillonDe, LIBRES_SELON_APPEL, VALIDATION_JOURS, canonique, empreinteBrouillon, lireOutil, memeAppel, problemeOutilPropose, propositionBrouillon, texteOutil, type OutilPropose } from "../_shared/verrouAgent.ts";
+import { OUTIL_BROUILLON, brouillonCite, brouillonDe, LIBRES_SELON_APPEL, VALIDATION_JOURS, canonique, empreinteBrouillon, lireOutil, memeAppel, problemeOutilPropose, propositionBrouillon, signatureDuBrouillon, texteOutil, type OutilPropose } from "../_shared/verrouAgent.ts";
 import { lireBrouillonComplet } from "./brouillonVerrou.ts";
 import { perimerCartesDuBrouillon, relireCartes, type CarteMail } from "./cartesMail.ts";
 import { adressesEntete, cciApresMaj, cciCarte, cciDetaille, cciManquants, createurDeAdresse, indicesDuJournal, motifPerime, raisonSansCci, type CciMaj } from "../_shared/cciLecture.ts";
@@ -123,6 +125,7 @@ import { QUI_ECRIT_TOOLS, enteteQuiEcrit } from "./quiEcrit.ts";
 import { completerContact, lienLinkedin, type ContactLu } from "../_shared/quiEcrit.ts";
 import { annonceTache, detailsTache } from "../_shared/annonceTache.ts";
 import { FICHE_TOOLS } from "./fiche.ts";
+import { SIGNATURE_TOOLS, carteSignature } from "./signature.ts";
 import { outilsVisio } from "./visio.ts";
 import { negosPerdues, VENTES_TOOLS } from "./ventes.ts";
 import { cleanUser, construireBase, filtrerBase, ligneBase, type BaseCreateur, type BaseMeta, type BaseRow } from "../_shared/baseCreateurs.ts";
@@ -3618,6 +3621,7 @@ const lireBrouillon: Tool = {
       cciDetaille(lu.bcc, roster, raison),
       `Objet : ${une(lu.subject) || "(sans objet)"}`,
       `Pièces jointes : ${lu.pieces.length ? lu.pieces.map((x) => une(x.nom)).join(", ") : "aucune"}`,
+      `Signature : ${signatureDuBrouillon(lu.corps) ? "ajoutée" : "aucune"}`,
       "",
       externe("brouillon", lu.texte) || "(message vide)",
     ].join("\n"));
@@ -4459,7 +4463,7 @@ const ONGLETS_CREATEUR: Record<string, string> = { missions: "missions", plannin
 const prevenirCreateur: Tool = {
   name: "prevenir_createur",
   title: "Prévenir un créateur dans son espace",
-  description: "Envoie une notification sur le téléphone d'un créateur (espace TTP), qui ouvre l'onglet donné : à chaque étape de sa collab (« La marque a validé ta vidéo », « Publie jeudi à 18 h »). Court (140 caractères), dans SA langue (fiche_createur), jamais de montant ni d'info d'un autre créateur. En plus du WhatsApp, pas à sa place.",
+  description: "Envoie une notification sur le téléphone d'un créateur (espace TTP), qui ouvre l'onglet donné : à chaque étape de sa collab (« La marque a validé ta vidéo », « Publie jeudi à 18 h »). Court (140 caractères), dans SA langue (fiche_createur), jamais de montant ni d'info d'un autre créateur. S'il n'a pas les notifications, ce mot part dans son mail de 18 h (la réponse le dit). En plus du WhatsApp, pas à sa place.",
   write: true,
   inputSchema: {
     type: "object",
@@ -4480,7 +4484,7 @@ const prevenirCreateur: Tool = {
     if (!message || message.length > 140) return fail("Message vide ou de plus de 140 caractères.");
     const ton = refusTon(`${str(a.titre, 40)}\n${message}`, await marquesAuxLettresTriplees(sb, `${str(a.titre, 40)}\n${message}`));
     if (ton) return fail(ton.replace("Brouillon non créé", "Rien n'est parti"));
-    if (/\d[\d\s.,]*\s?(€|eur|euros?|\$|usd)\b/i.test(message)) return fail("Pas de montant dans une notification (elle s'affiche sur l'écran verrouillé).");
+    if (contientMontant(`${str(a.titre, 40)}\n${message}`)) return fail("Pas de montant dans une notification (elle s'affiche sur l'écran verrouillé).");
     const collabId = str(a.collab, 40);
     if (collabId) {
       const { data: col } = /^[0-9a-f-]{36}$/i.test(collabId) ? await sb.from("collabs").select("brand, creator").eq("id", collabId).maybeSingle<{ brand: string; creator: string | null }>() : { data: null };
@@ -4490,8 +4494,13 @@ const prevenirCreateur: Tool = {
     const { data: c } = await sb.from("creators").select("lang").eq("name", found.name).maybeSingle<{ lang: string | null }>();
     const lang = c?.lang === "en" ? "en" : "fr";
     const tab = ONGLETS_CREATEUR[str(a.onglet, 20)] ?? "missions";
-    const r = await sendTo(sb, { creator: found.name }, makePayload({ kind: "agency-activity", url: deepLinkUrl({ open: "cs-tab", tab }), lang, title: str(a.titre, 40) || "TTP", body: message, tag: `ttp-alfred-${Date.now()}` }, { capitalize: true }));
-    if (!r.total) return ok(`${titleCase(found.name)} n'a pas activé les notifications sur son téléphone : rien n'est parti. Passe par WhatsApp.`);
+    const r = await sendTo(sb, { creator: found.name }, makePayload({ kind: "agency-activity", url: deepLinkUrl({ open: "cs-tab", tab, ...(collabId && (tab === "missions" || tab === "gains") ? { item: collabId } : {}) }), lang, title: str(a.titre, 40) || "TTP", body: message, tag: `ttp-alfred-${Date.now()}` }, { capitalize: true }));
+    if (!r.sent) {
+      const cause = r.total ? "La notification n'est arrivée sur aucun appareil" : "Il n'a pas activé les notifications sur son téléphone";
+      const now = new Date();
+      const mail = r.gardees ? await auraUnMail(sb, found.name, Deno.env.get("AGENCY_MAIL_DOMAIN") ?? "ttpcreators.pro", now) : false;
+      return ok(`${titleCase(found.name)} n'est pas encore prévenu. ${cause} : ${mail ? `ce mot sera dans son mail de ${prochainMail(now)}, à 18 h. Si c'est pressé, passe par WhatsApp.` : "rien n'est parti. Passe par WhatsApp."}`);
+    }
     return ok(`✓ Notification envoyée à ${titleCase(found.name)} (${r.sent} appareil(s)) : « ${message} »`);
   },
 };
@@ -4907,6 +4916,13 @@ const proposerAction: Tool = {
       type = "alerte";
       lien = null; // jamais lu comme une autre action (avancer une collab) par la page Agents
       contenu = texteOutil(p, vise.title, str(a.contenu, 2000));
+      // Une signature : le serveur ouvre lui même le document et dit ce qui sera signé, et où.
+      if (p.nom === "signer_document") {
+        const c = await carteSignature(sb, ctx, p.arguments);
+        if ("erreur" in c) return fail(`Proposition non déposée : ${c.erreur}`);
+        cible = c.nom;
+        contenu = `${c.texte}\n\n${contenu}`;
+      }
     }
     // Qui propose : le compte et la connexion du jeton (SQL 2026-11-27-verrou-connexions), pour
     // distinguer dans la page Agents Alfred, le Claude de Gianni et celui de Marc. Avant ce SQL,
@@ -6186,6 +6202,7 @@ export const TOOLS: Tool[] = [
   ...CAPTURES_TOOLS,
   ...PAGES_VENTE_TOOLS,
   ...QUI_ECRIT_TOOLS,
+  ...SIGNATURE_TOOLS,
   ...outilsVisio(creerTache, noterEchange),
   ...VENTES_TOOLS,
 ];
@@ -6197,7 +6214,7 @@ export const TOOLS: Tool[] = [
  */
 const DESTRUCTIFS = new Set([
   "envoyer_mail", "envoyer_dm", "envoyer_brouillon", "envoyer_brouillons_valides", "programmer_envoi", "creer_meet", "inviter_rdv",
-  "noter_reversement", "reglages_app", "preparer_facture", "ne_plus_contacter", "supprimer_element",
+  "noter_reversement", "reglages_app", "preparer_facture", "ne_plus_contacter", "supprimer_element", "signer_document",
 ]);
 const MONDE_OUVERT = new Set([
   "envoyer_mail", "envoyer_dm", "envoyer_brouillon", "envoyer_brouillons_valides", "programmer_envoi", "creer_meet", "inviter_rdv",
@@ -6268,7 +6285,7 @@ export async function callTool(sb: SupabaseClient, ctx: Ctx, name: string, args:
       // de libellé de connexion, voir _shared/acteurConnecteur.ts).
       const sbOutil = t.write ? getServiceClientAvecEntetes(entetesActeur({ libelle: ctx.agent ? "Alfred" : null, userId: ctx.userId })) : sb;
       const ctxRun = v.validations ? { ...ctx, validations: v.validations, propositions: v.propositions, messages: v.messages } : ctx;
-      res = await t.run(sbOutil, v.appelValide ? { ...ctxRun, appelValide: true } : ctxRun, lus);
+      res = await t.run(sbOutil, v.appelValide ? { ...ctxRun, appelValide: true, validePar: v.validePar } : ctxRun, lus);
       // Fait librement alors qu'une carte identique attendait : elle est soldée (verrou.ts).
       if (!res.isError && ctx.agent && !consommees) await solderCartes(sb, ctx, name, lus).catch(() => {});
     }

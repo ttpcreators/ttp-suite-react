@@ -262,7 +262,9 @@ self.addEventListener("message", (event) => {
 // sans fenêtre ouverte, on en ouvre une.
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const raw = (event.notification.data && event.notification.data.url) || "/";
+  const recu = (event.notification.data && event.notification.data.url) || "/";
+  // Sans objet précis : l'accueil, pas la dernière page vue (src/lib/deepLink.ts, lienNotif).
+  const raw = recu === "/" ? "/?open=accueil" : recu;
   // Adresse interne seulement (« //autre-site » commence aussi par « / »).
   const url = new URL(raw.startsWith("/") && !raw.startsWith("//") ? raw : "/", self.registration.scope).href;
   event.waitUntil(
@@ -279,7 +281,6 @@ self.addEventListener("notificationclick", (event) => {
       } catch {
         /* focus refusé : on continue */
       }
-      if (raw === "/") return;
       const r = await ask(target, { type: "ttp-open", url }, 1500);
       if (r && r.ok) return;
       try {

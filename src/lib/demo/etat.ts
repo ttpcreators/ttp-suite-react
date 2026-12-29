@@ -8,28 +8,17 @@
  *
  * App iPhone seulement (`estAppNative`) : le site ne propose pas la démonstration et n'en charge rien.
  */
-import { estAppNative } from "../appNative";
 import { AUTH_STORAGE_KEY, SUPABASE_URL } from "../supabase";
+import { CLE_DEMO, roleDemo, type RoleDemo } from "./role";
 
-export type RoleDemo = "agency" | "creator";
-const CLE = "ttp:demo";
+export { roleDemo, type RoleDemo };
+
 export const COMPTE_DEMO: Record<RoleDemo, string> = {
   agency: "a0000000-0000-4000-8000-000000000001",
   creator: "c0000000-0000-4000-8000-000000000001",
 };
 /** L'autre personne de l'agence, à qui des tâches sont confiées. */
 export const ASSOCIE_DEMO = "a0000000-0000-4000-8000-000000000002";
-
-/** Démonstration en cours sur ce téléphone, ou null. */
-export function roleDemo(): RoleDemo | null {
-  if (!estAppNative()) return null;
-  try {
-    const r = localStorage.getItem(CLE);
-    return r === "agency" || r === "creator" ? r : null;
-  } catch {
-    return null;
-  }
-}
 
 const b64 = (o: unknown) => btoa(JSON.stringify(o)).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
 
@@ -50,7 +39,7 @@ export function sessionDemo(role: RoleDemo, maintenant = Date.now()) {
 
 /** Ouvre la démonstration : l'app repart de zéro sur les données inventées. */
 export function ouvrirDemo(role: RoleDemo): void {
-  localStorage.setItem(CLE, role);
+  localStorage.setItem(CLE_DEMO, role);
   localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(sessionDemo(role)));
   window.location.reload();
 }

@@ -27,6 +27,7 @@
 		77A1D6E0A1B2C3D4E5F600D1 /* TTPOuverture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F600D0 /* TTPOuverture.swift */; };
 		77A1D6E0A1B2C3D4E5F600D3 /* ouverture.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F600D2 /* ouverture.mp4 */; };
 		77A1D6E0A1B2C3D4E5F600C1 /* TTPApercu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F600C0 /* TTPApercu.swift */; };
+		77A1D6E0A1B2C3D4E5F6A0F1 /* TTPPdf.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F6A0F0 /* TTPPdf.swift */; };
 		77A1D6E0A1B2C3D4E5F600D7 /* TTPAgenda.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F600D6 /* TTPAgenda.swift */; };
 		77A1D6E0A1B2C3D4E5F6001A /* Magasin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F60001 /* Magasin.swift */; };
 		77A1D6E0A1B2C3D4E5F6001B /* Etat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F60002 /* Etat.swift */; };
@@ -87,6 +88,7 @@
 		77A1D6E0A1B2C3D4E5F600D0 /* TTPOuverture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TTPOuverture.swift"; sourceTree = "<group>"; };
 		77A1D6E0A1B2C3D4E5F600D2 /* ouverture.mp4 */ = {isa = PBXFileReference; lastKnownFileType = file; path = ouverture.mp4; sourceTree = "<group>"; };
 		77A1D6E0A1B2C3D4E5F600C0 /* TTPApercu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TTPApercu.swift; sourceTree = "<group>"; };
+		77A1D6E0A1B2C3D4E5F6A0F0 /* TTPPdf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TTPPdf.swift; sourceTree = "<group>"; };
 		77A1D6E0A1B2C3D4E5F600D6 /* TTPAgenda.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TTPAgenda.swift; sourceTree = "<group>"; };
 		77A1D6E0A1B2C3D4E5F60006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		77A1D6E0A1B2C3D4E5F60007 /* TTPWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TTPWidgets.entitlements; sourceTree = "<group>"; };
@@ -142,6 +144,7 @@
 				77A1D6E0A1B2C3D4E5F60009 /* TTPNatif.swift */,
 				77A1D6E0A1B2C3D4E5F600B0 /* TTPBarre.swift */,
 				77A1D6E0A1B2C3D4E5F600C0 /* TTPApercu.swift */,
+				77A1D6E0A1B2C3D4E5F6A0F0 /* TTPPdf.swift */,
 				77A1D6E0A1B2C3D4E5F600D6 /* TTPAgenda.swift */,
 				77A1D6E0A1B2C3D4E5F600D2 /* ouverture.mp4 */,
 				77A1D6E0A1B2C3D4E5F600D0 /* TTPOuverture.swift */,
@@ -299,6 +302,7 @@
 				77A1D6E0A1B2C3D4E5F60019 /* TTPNatif.swift in Sources */,
 				77A1D6E0A1B2C3D4E5F600B1 /* TTPBarre.swift in Sources */,
 				77A1D6E0A1B2C3D4E5F600C1 /* TTPApercu.swift in Sources */,
+				77A1D6E0A1B2C3D4E5F6A0F1 /* TTPPdf.swift in Sources */,
 				77A1D6E0A1B2C3D4E5F600D7 /* TTPAgenda.swift in Sources */,
 				77A1D6E0A1B2C3D4E5F600D1 /* TTPOuverture.swift in Sources */,
 				77A1D6E0A1B2C3D4E5F60018 /* Magasin.swift in Sources */,

@@ -39,12 +39,13 @@ export {
   FileSignature, BriefcaseBusiness, Calculator, Table2, Languages, SquareArrowRight, ExternalLink, Timer,
   BadgeCheck, Play, MousePointerClick, Monitor, Laptop, Scissors, Bug, SmilePlus, GalleryHorizontal,
   CircleHelp, Landmark, Crown, CalendarRange, CalendarHeart, Compass, Mic, Music2, MonitorPlay, ImageOff,
-  Megaphone, Rows3, CircleDot, Wand2, PiggyBank, Bookmark, Flame, PhoneOutgoing, BookUser, Banknote, MapPin,
+  Megaphone, Rows3, CircleDot, Wand2, PiggyBank, Bookmark, Flame, PhoneOutgoing, BookUser, Banknote, MapPin, Cake,
+  PawPrint, Dumbbell,
   // Les signes sans corps
   X, Check, Plus, Minus, ChevronRight, ChevronDown, ChevronLeft, ChevronUp, ChevronsUpDown, ArrowUpRight,
   ArrowLeft, ArrowRight, ArrowUp, ArrowDown, ArrowDownLeft, ArrowLeftRight, RefreshCw, RotateCcw, RotateCw,
   Repeat, Undo2, Search, SearchCheck, List, ListFilter, AlignLeft, Type, Hash, AtSign, Link2, Unlink,
-  Paperclip, TrendingUp, TrendingDown, Activity, Maximize2, MoreHorizontal, Euro, Code2, Circle,
+  Paperclip, TrendingUp, TrendingDown, Activity, Maximize2, MoreHorizontal, Euro, Percent, Code2, Circle,
   CircleDashed, LoaderCircle, CheckCheck, Menu,
   // Étoile en contour : retirer des favoris
   EtoileVide as StarOff,

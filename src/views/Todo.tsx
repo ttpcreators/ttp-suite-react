@@ -19,7 +19,9 @@ import {
   SelectField,
   AutoGrowTextField,
   Field,
+  Picker,
 } from "@/components/ui/form";
+import { Groupe } from "@/components/ui/feuille-contexte";
 import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
 import { FilterPanel, type FilterGroup } from "@/components/ui/filter-panel";
 import { Tabs } from "@/components/ui/animated-tabs";
@@ -71,11 +73,12 @@ import { FileCard, fileFormatOf } from "@/components/ui/file-card-collections";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { BigStat, CardB } from "@/components/ui/big-stat";
 import { DoneCircle, InfoRow } from "@/components/todo-parts";
-import { Overlay } from "@/components/mobile/ios-sheet";
+import { Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
 import { haptic } from "@/lib/haptics";
 import { TodoTri } from "@/components/todo-tri";
 import { aTrier, autreTacheDansFiche, dateReport, estClassee, faitParSansMarque, ouvrirTache, relancesSansReponse, vueAAfficher } from "@/lib/todoTri";
 import { LoadingRows, LoadingStat } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 type Priority = "haute" | "moyenne" | "basse";
 type Source = "agency" | "creator";
@@ -290,6 +293,7 @@ const matchTodoFilter = (f: TodoFilter, r: Row) =>
 type KpiId = "encours" | "retard" | "prioritaires" | "terminees";
 
 export function Todo() {
+  const iosPhone = useIosPhone();
   const telephone = useIsPhone();
   const [rows, setRows] = useState<Row[] | null>(() => getCache<Row[]>("todos"));
   const [error, setError] = useState(false);
@@ -1260,32 +1264,30 @@ export function Todo() {
   };
 
   // ── Formulaire « Modifier » (dans la fiche) ──
-  const renderEditForm = (row: Row) => (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        void saveEdit(row);
-      }}
-      className="flex flex-col gap-4"
-    >
-      <div className="flex flex-wrap items-end gap-3">
-        <TextField label="Tâche" value={editText} onChange={setEditText} className="min-w-full" mentions={creators} />
-        <AutoGrowTextField label="Description" value={editDescr} onChange={setEditDescr} className="min-w-full" mentions={creators} />
-        <TextField label="Avancement" value={editNote} onChange={setEditNote} className="min-w-full" placeholder="Infos en plus, rappel, lien…" mentions={creators} />
-        <TextField label="Échéance" type="date" value={editDue} onChange={setEditDue} />
-        <SelectField
-          label="Priorité"
-          value={editPriority}
-          onChange={(v) => setEditPriority(v as Priority)}
-          options={[
-            { value: "haute", label: "Haute" },
-            { value: "moyenne", label: "Moyenne" },
-            { value: "basse", label: "Basse" },
-          ]}
-        />
-        <Field label="Pour qui">
+  const renderEditForm = (row: Row) => {
+    const champs = (
+      <>
+        <Groupe>
+          <TextField nu label="Tâche" value={editText} onChange={setEditText} className="min-w-full" mentions={creators} />
+          <AutoGrowTextField nu label="Description" value={editDescr} onChange={setEditDescr} className="min-w-full" placeholder="Description" mentions={creators} />
+        </Groupe>
+        <Groupe>
+          <TextField label="Échéance" type="date" value={editDue} onChange={setEditDue} />
+          <SelectField
+            label="Priorité"
+            value={editPriority}
+            onChange={(v) => setEditPriority(v as Priority)}
+            options={[
+              { value: "haute", label: "Haute" },
+              { value: "moyenne", label: "Moyenne" },
+              { value: "basse", label: "Basse" },
+            ]}
+          />
+        </Groupe>
+        <Field label="Pour qui" forme="ligne">
           <CreatorMultiPicker ariaLabel="Pour qui" value={editCreators} onChange={setEditCreators} creators={creators} agencyLabel="L'agence (tâche interne)" />
         </Field>
+        <TextField label="Avancement" value={editNote} onChange={setEditNote} className="min-w-full" placeholder="Où ça en est" mentions={creators} />
         {row.source !== "creator" && row.visible_createur === true && editCreators.length > 0 && (
           <AlerteTacheVisible
             tache={{ text: editText, descr: editDescr, progress: editNote, subtasks: row.subtasks, creators: editCreators }}
@@ -1293,7 +1295,18 @@ export function Todo() {
             onInterne={() => void setVisibleCreateur(row, false)}
           />
         )}
-      </div>
+      </>
+    );
+    if (iosPhone) return <InlineForm open title="Modifier la tâche" submitLabel="Enregistrer" onClose={() => setEditingId(null)} onSubmit={() => saveEdit(row)}>{champs}</InlineForm>;
+    return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void saveEdit(row);
+      }}
+      className="flex flex-col gap-4"
+    >
+      <div className="flex flex-wrap items-end gap-3">{champs}</div>
       <div className="flex items-center justify-end gap-2">
         <button
           type="button"
@@ -1307,7 +1320,8 @@ export function Todo() {
         </button>
       </div>
     </form>
-  );
+    );
+  };
 
   // ── Fiche de la tâche (colonne de droite, ou feuille sur petit écran) ──
   const renderInspector = (row: Row, inSheet: boolean) => {
@@ -1385,7 +1399,7 @@ export function Todo() {
             className="flex w-full flex-col gap-1 rounded-[20px] bg-panel px-3.5 py-3 text-left transition-colors hover:bg-rowhover"
           >
             <span className="flex items-baseline justify-between gap-2">
-              <span className="text-[12px] font-medium text-muted-foreground">Où j'en suis ?</span>
+              <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp titre="étape">Où j'en suis ?</TitreChamp></span>
               {last?.date && <span className="text-[11px] tabular-nums text-faint">{last.who === "Créateur" ? "Le créateur, " : ""}le {last.date}</span>}
             </span>
             {last ? (
@@ -1664,7 +1678,7 @@ export function Todo() {
         <div className="flex flex-col gap-2 border-t border-border pt-4">
           {paneKind === "reporter" && (
             <div className="flex flex-col gap-2 rounded-[20px] bg-panel p-3">
-              <span className="text-[12px] font-medium text-muted-foreground">Nouvelle échéance</span>
+              <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Nouvelle échéance</TitreChamp></span>
               <div className="flex flex-wrap gap-1.5">
                 {[
                   { label: "+ 1 jour", n: 1 },
@@ -1693,7 +1707,7 @@ export function Todo() {
           )}
           {paneKind === "deleguer" && (
             <div className="flex flex-col gap-2 rounded-[20px] bg-panel p-3">
-              <span className="text-[12px] font-medium text-muted-foreground">Confier la tâche à</span>
+              <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Confier la tâche à</TitreChamp></span>
               <CreatorMultiPicker
                 size="sm"
                 pill
@@ -1934,8 +1948,14 @@ export function Todo() {
               groups={groups}
               onClear={() => { setQuiFilter("tous"); setCreatorFilter(null); setPriorityFilter(null); setTodoFilter("encours"); }}
               extra={
+                iosPhone ? (
+                  <Field label="Créateur" forme="ligne">
+                    <Picker ariaLabel="Créateur" value={creatorFilter ?? ""} onChange={(v) => setCreatorFilter(v || null)}
+                      options={[{ value: "", label: "Tous" }, { value: "__agency__", label: "Agence" }, ...creators.map((c) => ({ value: c.name, label: titleCase(c.name), img: c.photo_url }))]} />
+                  </Field>
+                ) : (
                 <div className="flex flex-col gap-2">
-                  <span className="text-[12px] font-medium text-muted-foreground">Périmètre</span>
+                  <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp titre="équipe">Périmètre</TitreChamp></span>
                   <div className="flex flex-wrap items-center gap-2">
                     <Tabs
                       size="sm"
@@ -1961,6 +1981,7 @@ export function Todo() {
                     </Select>
                   </div>
                 </div>
+                )
               }
             />
           );
@@ -2060,24 +2081,27 @@ export function Todo() {
             }}
             onSubmit={submit}
           >
-            <TextField label="Tâche" value={text} onChange={setText} icon={Type} placeholder="Ex : Contacter la marque…" mentions={creators} />
-            <AutoGrowTextField label="Description" value={descr} onChange={setDescr} icon={AlignLeft} mentions={creators} placeholder="Détaille la tâche, le champ s'agrandit tout seul…" className="min-w-full" />
-            <TextField label="Avancement (optionnel)" value={note} onChange={setNote} icon={MessageSquarePlus} placeholder="Infos en plus, rappel, lien…" mentions={creators} />
-            <TextField label="Échéance" type="date" value={due} onChange={setDue} icon={CalendarClock} />
-            <SelectField
-              label="Priorité"
-              value={priority}
-              onChange={(v) => setPriority(v as Priority)}
-              options={[
-                { value: "haute", label: "Haute" },
-                { value: "moyenne", label: "Moyenne" },
-                { value: "basse", label: "Basse" },
-              ]}
-            />
+            <Groupe>
+              <TextField nu label="Tâche" value={text} onChange={setText} icon={Type} placeholder="Nom de la tâche" mentions={creators} />
+              <AutoGrowTextField nu label="Description" value={descr} onChange={setDescr} icon={AlignLeft} mentions={creators} placeholder="Description" className="min-w-full" />
+            </Groupe>
+            <Groupe>
+              <TextField label="Échéance" type="date" value={due} onChange={setDue} icon={CalendarClock} />
+              <SelectField
+                label="Priorité"
+                value={priority}
+                onChange={(v) => setPriority(v as Priority)}
+                options={[
+                  { value: "haute", label: "Haute" },
+                  { value: "moyenne", label: "Moyenne" },
+                  { value: "basse", label: "Basse" },
+                ]}
+              />
+            </Groupe>
             {forceAgency ? (
               <p className="text-[11px] text-faint">Tâche interne à l'agence (pas de créateur).</p>
             ) : (
-              <Field label="Pour qui">
+              <Field label="Pour qui" forme="ligne">
                 <CreatorMultiPicker ariaLabel="Pour qui" value={creatorList} onChange={setCreatorList} creators={creators} agencyLabel="L'agence (tâche interne)" />
               </Field>
             )}
@@ -2085,8 +2109,9 @@ export function Todo() {
             {respCol && personnes.length > 0 && (
               <SelectField label="Qui s'en charge" value={formQui || moi || LIBRE} onChange={setFormQui} options={optionsQui} />
             )}
+            <TextField label="Avancement" value={note} onChange={setNote} icon={MessageSquarePlus} placeholder="Où ça en est" mentions={creators} />
             {!forceAgency && creatorList.length > 0 && (formInterne ? (
-              <p className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted-foreground">
+              <p className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted-foreground max-md:px-4">
                 Tâche interne : le créateur ne la verra pas.
                 <button type="button" onClick={() => setFormInterne(false)} className="font-medium text-foreground underline-offset-2 hover:underline">
                   Rendre visible

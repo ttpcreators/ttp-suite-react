@@ -1,3 +1,4 @@
+import { chargerPdfJs } from "./pdfJs";
 import { texteSur } from "../../supabase/functions/_shared/texteSur.ts";
 
 /**
@@ -7,9 +8,7 @@ import { texteSur } from "../../supabase/functions/_shared/texteSur.ts";
  * les PDF) ni moitié d'emoji seule (texteSur) : la base refuserait l'exclusivité.
  */
 export async function pdfText(file: Blob, maxPages = 40): Promise<string> {
-  const pdfjs = await import("pdfjs-dist");
-  const worker = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
-  pdfjs.GlobalWorkerOptions.workerSrc = worker;
+  const pdfjs = await chargerPdfJs();
   const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
   const pages: string[] = [];
   for (let i = 1; i <= Math.min(doc.numPages, maxPages); i++) {

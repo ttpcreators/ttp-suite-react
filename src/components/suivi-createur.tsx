@@ -16,6 +16,7 @@ import { SwipeRow } from "@/components/mobile/swipe-row";
 import { askConfirm } from "@/components/ui/action-menu";
 import { estMiseEnPageIphone } from "@/lib/appNative";
 import { toast } from "@/components/ui/toast";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { fmtDay } from "@/lib/dates";
 import { MEMOIRE_CATEGORIES, MEMOIRE_INFO_MAX, categorieRefusee, noteAEcrire, noteEnTete, notesDe, rangerMemoire, repliAncien, type NoteMemoire } from "@/lib/memoireCreateur";
 import { supabase } from "@/lib/supabase";
@@ -76,7 +77,7 @@ function Ligne({ l }: { l: LigneSuivi }) {
     <div className={LIGNE}>
       {/* Le sujet, et dessous quand ça date : en rouge quand c'est en retard. */}
       <dt className={cn(SUJET, "flex items-baseline justify-between gap-3 @[30rem]:block")}>
-        <span>{l.libelle}</span>
+        <TitreChamp lecture>{l.libelle}</TitreChamp>
         {l.delai && <span className={cn("shrink-0 text-[12px] tabular-nums @[30rem]:mt-0.5 @[30rem]:block", l.retard && "text-late")}>{l.delai}</span>}
       </dt>
       <dd className="min-w-0 max-w-[36rem]">
@@ -323,16 +324,16 @@ export function ASavoir({ name }: { name: string }) {
         >
           <div className="grid gap-3 @[30rem]:grid-cols-2">
             <div className="flex min-w-0 flex-col gap-1.5">
-              <span className={LBL}>Catégorie</span>
+              <span className={LBL}><TitreChamp>Catégorie</TitreChamp></span>
               <Picker ariaLabel="Catégorie de la note" placeholder="Choisir" value={categorie} onChange={setCategorie} options={[...MEMOIRE_CATEGORIES]} />
             </div>
             <label className="flex min-w-0 flex-col gap-1.5">
-              <span className={LBL}>Date, s'il y en a une</span>
+              <span className={LBL}><TitreChamp>Date, s'il y en a une</TitreChamp></span>
               <DateInput value={date} onChange={setDate} ariaLabel="Date de la note" className={cn(CHAMP, "h-[42px]")} />
             </label>
           </div>
           <label className="mt-3 flex flex-col gap-1.5">
-            <span className={LBL}>Ce qu'il faut retenir</span>
+            <span className={LBL}><TitreChamp>Ce qu'il faut retenir</TitreChamp></span>
             <textarea
               ref={texte}
               value={info}

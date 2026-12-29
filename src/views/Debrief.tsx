@@ -1,3 +1,4 @@
+import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useState } from "react";
 import { Pencil, Share2, Download, LayoutGrid, List, Table2, Trash2, Send, Eye, X, FileText, Activity } from "@/components/icons";
@@ -15,13 +16,13 @@ import { supabase } from "@/lib/supabase";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { toast } from "@/components/ui/toast";
 import { notifyCreator } from "@/lib/push";
-import { AddButton, InlineForm, TextField } from "@/components/ui/form";
+import { AddButton, InlineForm, TextField, TextAreaField } from "@/components/ui/form";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { StatsBento } from "@/components/ui/stats-bento";
 import { useCreators } from "@/lib/useCreators";
 import { cn, titleCase } from "@/lib/utils";
 import { DebriefCalculator, ShotStrip, useShotUrls, resolveShots, type CalcState } from "@/views/DebriefCalculator";
-import { printHtml } from "@/lib/printPdf";
+import { aideImpression, printHtml } from "@/lib/printPdf";
 import { pdfFileTitle, pdfShell, pdfHeading, pdfMeta, pdfSection, pdfKpis, pdfTicks, pdfShots } from "@/lib/pdfDoc";
 import { totalsOf as engTotals, parseNum as engParse, fmtCompact, fmtPct, allHaveReach, singlePlatform } from "@/lib/engagement";
 import { campaignCosts } from "@/lib/pricing";
@@ -38,6 +39,7 @@ import { EMPTY, fmtDay, todayISO } from "@/lib/dates";
 import { keyboardProps } from "@/lib/inputKeyboard";
 import { CreatorPickerField } from "@/components/ui/creator-picker";
 import { LoadingBar, LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /** Une petite statistique de campagne (label / valeur). */
 type Kpi = { l: string; v: string };
@@ -712,16 +714,7 @@ export function Debrief() {
   }
 
   function downloadDebrief(d: Debrief) {
-    const blob = new Blob([debriefToText(d)], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `debrief-${safeName(d.brand)}.txt`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    // Révocation différée : sinon le téléchargement peut être annulé (Safari).
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    telechargerFichier(new File([debriefToText(d)], `debrief-${safeName(d.brand)}.txt`, { type: "text/plain;charset=utf-8" }));
     toast("Debrief téléchargé ✓");
   }
 
@@ -754,7 +747,7 @@ export function Debrief() {
   // de « geste utilisateur perdu » comme avec window.open.
   async function printDebrief(d: Debrief) {
     printHtml(debriefPdfHTML(d, await resolveShots(d.calc?.shots)));
-    toast("Dans la fenêtre : choisis « Enregistrer au format PDF »");
+    aideImpression();
   }
   async function sendDebriefEmail() {
     if (!shareD || shareSending) return;
@@ -944,26 +937,10 @@ export function Debrief() {
         <TextField label="Engagement" value={engagement} onChange={setEngagement} placeholder="6,4 %" className="sm:min-w-[110px] flex-1" />
         <TextField label="Clics" value={clics} onChange={setClics} placeholder="9 200" className="sm:min-w-[110px] flex-1" />
         <TextField label="Ventes attribuées" value={ventes} onChange={setVentes} placeholder="310" className="sm:min-w-[130px] flex-1" />
-        <label className="flex min-w-full flex-col gap-1.5">
-          <span className="text-[11px] font-medium text-muted-foreground">Points forts (un par ligne)</span>
-          <textarea
-            value={highlightsText}
-            onChange={(e) => setHighlightsText(e.target.value)}
-            rows={3}
-            placeholder={"Reel « routine matinale » : 210 K vues\nCode promo utilisé 310 fois en 10 jours"}
-            className="w-full resize-y rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-          />
-        </label>
-        <label className="flex min-w-full flex-col gap-1.5">
-          <span className="text-[11px] font-medium text-muted-foreground">Et ensuite ? Proposition de renouvellement (fin du bilan, facultatif)</span>
-          <textarea
-            value={renewal}
-            onChange={(e) => setRenewal(e.target.value)}
-            rows={3}
-            placeholder="Nous vous proposons de prolonger le partenariat sur trois mois…"
-            className="w-full resize-y rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-          />
-        </label>
+        <TextAreaField label="Points forts (un par ligne)" value={highlightsText} onChange={setHighlightsText} rows={3} className="min-w-full"
+          placeholder={"Reel « routine matinale » : 210 K vues\nCode promo utilisé 310 fois en 10 jours"} />
+        <TextAreaField label="Et ensuite ? Proposition de renouvellement (fin du bilan, facultatif)" value={renewal} onChange={setRenewal} rows={3} className="min-w-full"
+          placeholder="Nous vous proposons de prolonger le partenariat sur trois mois…" />
       </InlineForm>
 
       {/* À débriefer : UNE file (collabs publiées depuis 7 jours + briefs terminés, sans doublon) */}
@@ -1146,11 +1123,11 @@ export function Debrief() {
             <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1">
-                  <span className="text-[11px] font-medium text-muted-foreground">Email de la marque</span>
+                  <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Email de la marque</TitreChamp></span>
                   <input value={shareTo} onChange={(e) => setShareTo(e.target.value)} {...keyboardProps("email")} placeholder="contact@marque.com" className="rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="text-[11px] font-medium text-muted-foreground">Objet</span>
+                  <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Objet</TitreChamp></span>
                   <input value={shareSubject} onChange={(e) => setShareSubject(e.target.value)} className="rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" />
                 </label>
               </div>

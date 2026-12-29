@@ -4,6 +4,8 @@
  */
 import { langueAppareil } from "@/lib/i18n";
 import { STEP_COUNT } from "../collabs";
+import { bilanDemo, donneesAgence } from "./agence";
+import type { EventKind } from "../eventKind";
 import { ASSOCIE_DEMO, COMPTE_DEMO, type RoleDemo } from "./etat";
 
 export type Ligne = Record<string, unknown>;
@@ -14,6 +16,9 @@ const uid = (prefixe: string, n: number) => `${prefixe}0000000-0000-4000-8000-${
 const sansAccent = (t: string) => t.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "");
 
 type Fil = { de: string; adresse: string; objet: string; extrait: string; texte: string[]; jours: number; heure: number; nonLu?: boolean; boite?: "partnerships" | "talent"; createur?: number; reponse?: string[] };
+
+/** Une signature inventée, pour montrer l'aperçu sous un mail. */
+const SIGNATURE_DEMO = '<table cellpadding="0" cellspacing="0"><tr><td style="padding-right:14px;border-right:2px solid #5a0f1b"><div style="width:44px;height:44px;border-radius:22px;background:#5a0f1b;color:#fff;text-align:center;font:600 15px/44px Arial">CD</div></td><td style="padding-left:14px;font:13px/1.5 Arial;color:#222"><b>Camille Durand</b><br>TTP Creators<br><span style="color:#777">partnerships@agence.example</span></td></tr></table>';
 
 export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
   const instant = (jours: number, heure = 10, minute = 0) => {
@@ -45,7 +50,7 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
     status: "actif", tone: "cyan", trend: 3 + (i % 4), ville, phone: null, email: `${sansAccent(name.split(" ")[0])}@example.com`, address: null, siren: null, birth: null, exclu: i % 2 === 0, commission: "20 %",
     stats: { instagram: { followers: enK(abonnes), reach: enK(abonnes * 0.42), engagement: er } }, stats_month: null, stats_history: null,
     followers_history: Array.from({ length: 8 }, (_, k) => ({ date: jour(-7 * (7 - k)), ig: Math.round(abonnes * (0.93 + k * 0.01)) })),
-    photo_url: null, email_pro: null, instagram: `@${sansAccent(name)}.demo`, tiktok: null, lang: langueAppareil(), rappels_matin: true, created_at: iso(-300 + i),
+    photo_url: null, email_pro: null, instagram: `@${sansAccent(name)}.demo`, tiktok: null, lang: langueAppareil(), rappels_matin: true, mail_du_soir: true, created_at: iso(-300 + i),
     ig: { followers: abonnes, username: `${sansAccent(name)}.demo` }, tt: null, yt: null,
     mediakit: {
       slug: sansAccent(name), bio: `${name.split(" ")[0]} partage son quotidien autour de la discipline « ${niche} » : entraînements, conseils simples et coulisses.`, tags: [niche, "Lifestyle", ville],
@@ -67,9 +72,11 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
     ["Lueur Bien-être", 0, "Routine récupération", 8, 1900, "1 Reel + 2 stories"],
     ["Orizon Nutrition", 0, "Recette d'avant course", 4, 1600, "1 Reel"],
   ];
+  /** Les collabs qui ont un brief, dans l'ordre de BRIEFS (la dernière donne une date à « À publier »). */
+  const AVEC_BRIEF = [0, 1, 2, 3, 8];
   const euros = (n: number) => `${n.toLocaleString("fr-FR").replace(/\u202f/g, " ")} €`;
   const collabs = COLLABS.map(([brand, c, title, step, montant, deliverables], i) => ({
-    id: uid("2", i + 1), brand, creator: nom(c), contact: null, title, deliverables, cachet: euros(montant), step, status: "active", brief_id: i < 4 ? uid("5", i + 1) : null, note: null, sort_order: i, created_at: iso(-30 + i * 2), updated_at: iso(-(i % 5)),
+    id: uid("2", i + 1), brand, creator: nom(c), contact: null, title, deliverables, cachet: euros(montant), step, status: "active", brief_id: AVEC_BRIEF.includes(i) ? uid("5", AVEC_BRIEF.indexOf(i) + 1) : null, note: null, sort_order: i, created_at: iso(-30 + i * 2), updated_at: iso(-(i % 5)),
   }));
 
   // Des collabs terminées, sur les cinq mois d'avant : les six barres de l'accueil racontent une histoire.
@@ -105,13 +112,13 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
         tache(5, "Relire le brief Orizon Nutrition", -1, nom(0), "moyenne", true),
       ];
 
-  const RDV: [string, number, string, string, number | null, string][] = [
+  const RDV: [string, number, string, EventKind, number | null, string][] = [
     ["Point avec Maison Alba", 0, "11:00", "call", 0, "Retour sur le premier montage."],
-    ["Tournage Orizon Nutrition", 0, "14:30", "tournage", 1, "Studio du centre, prévoir deux tenues."],
+    ["Tournage Orizon Nutrition", 0, "14:30", "shoot", 1, "Studio du centre, prévoir deux tenues."],
     ["Appel de cadrage Studio Velta", 1, "10:00", "call", 2, "Choisir le format et la date."],
-    ["Publication du Reel Maison Alba", 2, "18:00", "post", 0, "Validée par la marque."],
+    ["Publication du Reel Maison Alba", 2, "18:00", "deadline", 0, "Validée par la marque."],
     ["Point d'équipe", 3, "09:30", "call", null, "Priorités de la semaine."],
-    ["Shooting Brise Eyewear", 5, "13:00", "tournage", 6, "Extérieur, lumière de fin de journée."],
+    ["Shooting Brise Eyewear", 5, "13:00", "shoot", 6, "Extérieur, lumière de fin de journée."],
     ["Point mensuel", 6, "16:00", "call", 0, "Statistiques et projets à venir."],
   ];
   const events = RDV.map(([title, j, time, type, c, description], i) => ({ id: uid("4", i + 1), day: null, date: jour(j), time, title, type, who: c == null ? null : nom(c), source: "agency", sort_order: i, created_at: iso(-2), description, google_event_id: null, collab_id: null, idea_id: null, interne: false }));
@@ -121,6 +128,7 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
     [1, "cours", "Présenter le programme de reprise", "Une séance complète, puis la recette d'après entraînement.\nRappeler que le programme dure quatre semaines.", 6, false],
     [2, "attente", "Offrir une séance pour janvier", "Filmer l'arrivée au studio et l'ambiance du cours.\nTerminer sur la carte cadeau.", 10, false],
     [3, "termine", "Tester la veste sous la pluie", "Sortie longue en montagne, sans musique, avec le bruit du vent.", -4, true],
+    [8, "valider", "Donner envie de cuisiner avant une course", "Filmer la recette du début à la fin, en vue de dessus.\nMontrer le produit une seule fois, sans le nommer dans le titre.", 4, false],
   ];
   const briefs = BRIEFS.map(([c, status, objectif, consignes, due, validated], i) => ({ id: uid("5", i + 1), brand: collabs[c].brand, creator: collabs[c].creator, who: collabs[c].creator, deliverables: collabs[c].deliverables, due: jour(due), status, tone: "cyan", consignes, budget: null, objectif, validated, note: null, sort_order: i, created_at: iso(-8 + i), collab_id: collabs[c].id, pdf: null, resume: null, concept_validated_at: null }));
 
@@ -183,8 +191,9 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
     ["tache", "Studio Velta", "Date de tournage à confirmer", "Proposer mardi ou jeudi matin."],
   ] as const).map(([type, cible, contexte, contenu], i) => ({ id: uid("8", i + 1), type, cible, contexte, contenu, lien_spark: null, statut: "a_valider", cree_le: iso(0, 8), traite_le: null, agent_id: agents[0].id, outil: null, cree_par: null, grant_id: null, reporte_jusqu: null }));
 
+  const suite = role === "agency" ? donneesAgence({ uid, iso, jour, creators }) : { tables: {}, reglages: {} };
   const module_rows: Ligne[] = [
-    { id: uid("b", 1), module: "__app_state__", a: JSON.stringify({ objectifs: null, engagementHistory: mesures, creatorJournal: journal }), created_at: iso(-300) },
+    { id: uid("b", 1), module: "__app_state__", a: JSON.stringify({ objectifs: null, engagementHistory: mesures, creatorJournal: journal, mailSettings: { signatureHtml: SIGNATURE_DEMO, signatureOn: true, delaySec: 10 }, ...suite.reglages }), created_at: iso(-300) },
     { id: uid("b", 2), module: "__finance_state__", a: JSON.stringify({}), created_at: iso(-300) },
   ];
   const profil = { user_id: COMPTE_DEMO[role], role, creator_name: role === "creator" ? nom(0) : null, agency_role: role === "agency" ? "founder" : null, display_name: role === "creator" ? nom(0) : "Camille", created_at: iso(-300) };
@@ -196,7 +205,7 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
     ["Studio Velta", "Sarah Klein", "1 500 €", "Prospection", 4, "Séance découverte"],
   ];
   const prospects = NEGOS.map(([brand, contact, value, stage, c, deliverables], i) => ({ id: uid("a", i + 1), brand, contact, value, stage, tone: "cyan", sort_order: i, created_at: iso(-9 + i), creator: nom(c), deliverables, proposal: null, contact_id: null, collab_id: null }));
-  const documents = [["Contrat de représentation", "contrat", "240 Ko", 0], ["Media kit 2026", "mediakit", "3,1 Mo", 0], ["Charte Maison Alba", "autre", "1,8 Mo", 0], ["Contrat Orizon Nutrition", "contrat", "310 Ko", 1]].map(([name, type, size, c], i) => ({ id: uid("d", i + 1), creator: nom(Number(c)), name, type, size, path: `demo/${i + 1}.pdf`, sort_order: i, created_at: iso(-30 + i * 6) }));
+  const documents = [["Contrat de représentation", "contract", "240 Ko", 0], ["Media kit 2026", "mediakit", "3,1 Mo", 0], ["Charte Maison Alba", "autre", "1,8 Mo", 0], ["Contrat Orizon Nutrition", "contract", "310 Ko", 1]].map(([name, type, size, c], i) => ({ id: uid("d", i + 1), creator: nom(Number(c)), name, type, size, path: `demo/${i + 1}.pdf`, sort_order: i, created_at: iso(-30 + i * 6) }));
   // « Donner des nouvelles » (src/lib/nouvelles.ts) : ce que les créateurs ont dit, et une réponse.
   const NOUVELLES: [number, string, string, number, number][] = [
     [0, "createur", "Maison Alba · Contenu tourné. Je monte ce soir, tu l'as demain matin.", 0, 8],
@@ -218,7 +227,7 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
   const ig_messages = DMS.flatMap(([, , , , j, h, l], i) => l.map(([me, text], k) => ({ id: `dm${i + 1}-${k}`, thread_id: `dm${i + 1}`, at: new Date(Date.parse(iso(j, h)) - (l.length - 1 - k) * 420_000).toISOString(), me, text, media: null })));
   const ig_sync_state = [{ key: "inbox", data: { ok: true, threads: DMS.length, left: 0, me: "agence.demo" }, at: iso(0, 9) }];
   const creator_mail_settings = [{ creator: nom(0), alias: "nina@example.com", aliases: null, label_id: null, label_name: null, enabled: true }];
-  const tous: Tables = { creator_mail_settings, agents, actions, ig_threads, ig_messages, ig_sync_state, messages: nouvelles, profiles: [profil], creators, collabs, todos, events, briefs, contacts, invoices, ideas, gifting, module_rows, prospects, documents, agency_activity, creator_roadmap };
+  const tous: Tables = { ...suite.tables, creator_mail_settings, agents, actions, ig_threads, ig_messages, ig_sync_state, messages: nouvelles, profiles: [profil], creators, collabs, todos, events, briefs, contacts, invoices, ideas, gifting, module_rows, prospects, documents, agency_activity, creator_roadmap };
   // Côté créateur, les règles de la base ne laissent voir que ses lignes : même chose ici.
   const tables: Tables = role === "agency" ? tous : {
     ...tous, creators: creators.slice(0, 1), collabs: collabs.filter(aMoi), events: events.filter(aMoi), briefs: briefs.filter(aMoi), messages: nouvelles.filter(aMoi), invoices: invoices.filter(aMoi), documents: documents.filter(aMoi), agents: [], actions: [], ig_threads: [], ig_messages: [], ig_sync_state: [], prospects: [], contacts: [], module_rows: [], agency_activity: [],
@@ -244,6 +253,7 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
       return c.action ? { ok: true, action: c.action } : { ok: true, messages: i < 0 ? [] : messages(i) };
     }
     if (f === "creator-mail") return mailsCreateur(c);
+    if (f === "debrief-history") return { debriefs: role === "creator" ? [bilanDemo(nom(0))] : [] };
     if (f === "creator-history") return { entries: mesures.filter(aMoi) };
     if (f === "creator-report") {
       const releves = creators[0].followers_history.map((h) => ({ d: h.date, f: h.ig }));

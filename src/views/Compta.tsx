@@ -316,9 +316,9 @@ export function Compta() {
             {lents.map((d, i) => (
               <div key={d.brand} className={cn("flex items-center gap-3 px-4 py-3 text-[13px]", i > 0 && "border-t border-border")}>
                 <span className="min-w-0 flex-1 truncate font-medium text-foreground">{d.brand}</span>
-                <span className="tabular-nums text-muted-foreground">{d.factures} facture{d.factures > 1 ? "s" : ""}</span>
-                <span className={cn("w-40 text-right tabular-nums", d.retardMoyen >= 15 ? "text-dangertext" : "text-wait")}>
-                  {d.retardMoyen} j de retard en moyenne
+                <span className="tabular-nums text-muted-foreground max-sm:hidden">{d.factures} facture{d.factures > 1 ? "s" : ""}</span>
+                <span className={cn("shrink-0 text-right tabular-nums sm:w-40", d.retardMoyen >= 15 ? "text-dangertext" : "text-wait")}>
+                  {d.retardMoyen} j de retard<span className="max-sm:hidden"> en moyenne</span>
                 </span>
               </div>
             ))}
@@ -356,17 +356,18 @@ export function Compta() {
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-[14px] font-medium text-foreground">{c.brand}{c.creator ? ` × ${titleCase(c.creator).split(" ")[0]}` : ""}</div>
                       <div className="truncate text-[12px] text-muted-foreground">
-                        {t.mode === "agence" ? (billing === "mandat" ? "Agence encaisse, au nom du créateur" : "Agence encaisse") : "Créateur encaisse"} · {t.received ? "Encaissé" : t.commissionToBill ? "Commission à facturer" : "À recevoir"}{t.estimated ? " · estimé" : ""}
+                        <span className="max-sm:hidden">{t.mode === "agence" ? (billing === "mandat" ? "Agence encaisse, au nom du créateur" : "Agence encaisse") : "Créateur encaisse"} · </span>{t.received ? "Encaissé" : t.commissionToBill ? "Commission à facturer" : "À recevoir"}{t.estimated ? " · estimé" : ""}
                       </div>
                     </div>
-                    <div className="shrink-0 text-right tabular-nums max-sm:max-w-[46%]">
+                    <div className="shrink-0 text-right tabular-nums">
                       <div className="text-[14px] font-medium text-foreground">{formatEuro(t.net)}</div>
-                      <div className="text-[12px] text-faint">{formatEuro(t.commission)} de commission − {formatEuro(t.social)} d'URSSAF</div>
+                      <div className="text-[12px] text-faint max-sm:hidden">{formatEuro(t.commission)} de commission − {formatEuro(t.social)} d'URSSAF</div>
                     </div>
                     <ChevronDown className={cn("h-4 w-4 shrink-0 text-faint transition-transform", open && "rotate-180")} />
                   </button>
                   {open && (
                     <div className="flex flex-col gap-2 px-4 pb-4">
+                      <p className="text-[12px] tabular-nums text-muted-foreground sm:hidden">{formatEuro(t.commission)} de commission − {formatEuro(t.social)} d'URSSAF</p>
                       <div role="group" aria-label="Qui encaisse" className="flex rounded-full bg-field p-0.5">
                         <button type="button" aria-pressed={t.mode === "agence"} disabled={saving} onClick={() => setMode(c.id, billing, "agence")} className={seg(t.mode === "agence")}>Agence encaisse</button>
                         <button type="button" aria-pressed={t.mode === "createur"} disabled={saving} onClick={() => setMode(c.id, billing, "createur")} className={seg(t.mode === "createur")}>Créateur encaisse</button>

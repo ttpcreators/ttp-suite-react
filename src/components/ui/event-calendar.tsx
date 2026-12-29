@@ -993,7 +993,7 @@ function ListView({ events, onEventClick }: { events: Ev[]; onEventClick: (e: Ev
               className="relative flex w-full items-start gap-3 rounded-[20px] border border-border bg-surface py-3 pl-5 pr-4 text-left shadow-card transition-colors hover:bg-rowhover"
             >
               <span aria-hidden className={cn("absolute inset-y-3 left-2 w-[3px] rounded-full", chipBg(e))} />
-              <span className={cn("w-12 shrink-0 pt-0.5 tabular-nums", e.time ? "text-[13px] font-medium text-foreground" : "text-[12px] text-muted-foreground")}>{e.time || t("Journée")}</span>
+              <span className={cn("w-14 shrink-0 pt-0.5 tabular-nums", e.time ? "text-[13px] font-medium text-foreground" : "text-[12px] text-muted-foreground")}>{e.time || t("Journée")}</span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[12px] text-muted-foreground">{chipLabel(e, t)}</span>
                 <span className="block truncate text-[15px] font-medium text-foreground">{e.title}</span>
@@ -1057,6 +1057,16 @@ function EventModal({
     setDraft({ ...draft, title, date: garde("date", lu.date), time: garde("time", lu.time), type: garde("type", lu.type), who: hideWho ? draft.who : garde("who", lu.who) });
   };
   const nom = ro ? t("Détail de l'événement") : isEdit ? t("Modifier l'événement") : t("Nouvel événement");
+  const notes = (
+    <TextAreaField
+      nu
+      label={t("Description / commentaire")}
+      value={draft.description}
+      onChange={(v) => setDraft({ ...draft, description: v })}
+      mentions={hideWho ? undefined : creators}
+      placeholder={ios ? t("Notes, lien visio…") : t("Notes, ordre du jour, lien visio… (synchronisé avec Google Agenda)")}
+    />
+  );
   const champs = (
     <>
         {ro && (
@@ -1065,15 +1075,17 @@ function EventModal({
           </div>
         )}
         {/* fieldset désactivé = champs non modifiables en lecture seule */}
-        <fieldset disabled={ro} className={cn("flex min-w-0 flex-col gap-3", ro && "pointer-events-none")}>
+        <fieldset disabled={ro} className={cn("min-w-0", ios ? "feuille-champs" : "flex flex-col gap-3", ro && "pointer-events-none")}>
           <TextField
+            nu
             label={t("Titre")}
             value={draft.title}
             onChange={titre}
             placeholder={isEdit ? t("Intitulé de l'événement") : t("Ex. Appel Maison Alba demain 15h")}
             mentions={hideWho ? undefined : creators}
           />
-          <div className="grid grid-cols-2 gap-3">
+          {ios && notes}
+          <div className={ios ? undefined : "grid grid-cols-2 gap-3"}>
             <TextField
               label={t("Date")}
               type="date"
@@ -1087,7 +1099,7 @@ function EventModal({
               onChange={(v) => choisir("time", v)}
             />
           </div>
-          <div className={cn("grid grid-cols-1 gap-3", !hideWho && "sm:grid-cols-2")}>
+          <div className={ios ? undefined : cn("grid grid-cols-1 gap-3", !hideWho && "sm:grid-cols-2")}>
             <SelectField
               label={t("Type")}
               value={draft.type}
@@ -1095,7 +1107,7 @@ function EventModal({
               options={typeOptions}
             />
             {!hideWho && (
-              <Field label={t("Avec qui")}>
+              <Field label={t("Avec qui")} forme="ligne">
                 <CreatorPicker
                   ariaLabel={t("Avec qui")}
                   value={draft.who === "—" ? "" : draft.who}
@@ -1116,19 +1128,13 @@ function EventModal({
               <button
                 type="button"
                 onClick={() => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "ideas" }))}
-                className="self-start rounded-[14px] border border-input bg-surface px-3 py-2 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover"
+                className="self-start rounded-[14px] border border-input bg-surface px-3 py-2 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover max-md:mt-3"
               >
                 Ouvrir l'idée
               </button>
             )}
           </div>
-          <TextAreaField
-            label={t("Description / commentaire")}
-            value={draft.description}
-            onChange={(v) => setDraft({ ...draft, description: v })}
-            mentions={hideWho ? undefined : creators}
-            placeholder={t("Notes, ordre du jour, lien visio… (synchronisé avec Google Agenda)")}
-          />
+          {!ios && notes}
         </fieldset>
     </>
   );

@@ -27,6 +27,7 @@ import { MediakitRoster } from "@/components/mediakit-roster";
 import { appliquerCorrections, controlerKit } from "../../supabase/functions/_shared/mediakitControle.ts";
 import { corrigerBio, type BioPerimee } from "../../supabase/functions/_shared/mediakitBio.ts";
 import { LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /**
  * Éditeur du MEDIA KIT EN LIGNE (par créatrice). Tout est écrit dans la colonne
@@ -877,7 +878,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
               />
             )}
             <div className="mt-3">
-              <label className={LBL}>Mention sous la grille</label>
+              <label className={LBL}><TitreChamp>Mention sous la grille</TitreChamp></label>
               <input
                 value={mk.ratesNote ?? ""}
                 onChange={(e) => patch({ ratesNote: e.target.value })}
@@ -886,7 +887,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
               />
             </div>
             <div className="mt-3">
-              <label className={LBL}>Mention en anglais</label>
+              <label className={LBL}><TitreChamp>Mention en anglais</TitreChamp></label>
               <input
                 value={mk.ratesNoteEn ?? ""}
                 onChange={(e) => patch({ ratesNoteEn: e.target.value })}
@@ -980,7 +981,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
             {ugc.enabled && (
               <div className="flex flex-col gap-4">
                 <div>
-                  <label className={LBL}>Présentation (qui il est, sa personnalité, son univers)</label>
+                  <label className={LBL}><TitreChamp>Présentation (qui il est, sa personnalité, son univers)</TitreChamp></label>
                   <textarea
                     value={ugc.intro ?? ""}
                     onChange={(e) => patchUgc({ intro: e.target.value })}
@@ -993,19 +994,19 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
                 {/* Cadre de vie */}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <div>
-                    <label className={LBL}>Région</label>
+                    <label className={LBL}><TitreChamp>Région</TitreChamp></label>
                     <input value={ugc.region ?? ""} onChange={(e) => patchUgc({ region: e.target.value })} placeholder="Sud de la France" className={IN} />
                   </div>
                   <div>
-                    <label className={LBL}>Logement</label>
+                    <label className={LBL}><TitreChamp>Logement</TitreChamp></label>
                     <input value={ugc.home ?? ""} onChange={(e) => patchUgc({ home: e.target.value })} placeholder="Maison / Appartement" className={IN} />
                   </div>
                   <div>
-                    <label className={LBL}>Animaux</label>
+                    <label className={LBL}><TitreChamp>Animaux</TitreChamp></label>
                     <input value={ugc.pets ?? ""} onChange={(e) => patchUgc({ pets: e.target.value })} placeholder="Chien, chat…" className={IN} />
                   </div>
                   <div>
-                    <label className={LBL}>Sports / activités</label>
+                    <label className={LBL}><TitreChamp>Sports / activités</TitreChamp></label>
                     <input value={ugc.sports ?? ""} onChange={(e) => patchUgc({ sports: e.target.value })} placeholder="Yoga, surf, running…" className={IN} />
                   </div>
                 </div>
@@ -1013,7 +1014,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
                 {/* Matériel + anciennes collabs */}
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <div>
-                    <label className={LBL}>Matériel (un par ligne)</label>
+                    <label className={LBL}><TitreChamp>Matériel (un par ligne)</TitreChamp></label>
                     <textarea
                       value={ugcLines(ugc.gear)}
                       onChange={(e) => setUgcLines("gear", e.target.value)}
@@ -1023,7 +1024,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
                     />
                   </div>
                   <div>
-                    <label className={LBL}>Anciennes collaborations UGC (une par ligne)</label>
+                    <label className={LBL}><TitreChamp>Anciennes collaborations UGC (une par ligne)</TitreChamp></label>
                     <textarea
                       value={ugcLines(ugc.collabs)}
                       onChange={(e) => setUgcLines("collabs", e.target.value)}
@@ -1037,11 +1038,11 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
                 {/* @ + abonnés (indicatif) */}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label className={LBL}>@ (indicatif)</label>
+                    <label className={LBL}><TitreChamp>@ (indicatif)</TitreChamp></label>
                     <input value={ugc.handle ?? ""} onChange={(e) => patchUgc({ handle: e.target.value.replace(/^@/, "") })} placeholder="pseudo" {...keyboardProps("handle")} className={IN} />
                   </div>
                   <div>
-                    <label className={LBL}>Abonnés (indicatif)</label>
+                    <label className={LBL}><TitreChamp>Abonnés (indicatif)</TitreChamp></label>
                     <input value={ugc.followers ?? ""} onChange={(e) => patchUgc({ followers: e.target.value })} placeholder="Ex : 25 K" className={IN} />
                   </div>
                 </div>
@@ -1349,20 +1350,20 @@ function PlatformEditor({
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div>
-          <label className={LBL}>Followers</label>
+          <label className={LBL}><TitreChamp>Followers</TitreChamp></label>
           <input value={block.followers ?? ""} onChange={(e) => set("followers", e.target.value)} placeholder="10,3K" className={IN} />
         </div>
         <div>
-          <label className={LBL}>Taux d'engagement</label>
+          <label className={LBL}><TitreChamp>Taux d'engagement</TitreChamp></label>
           <input value={block.er ?? ""} onChange={(e) => set("er", e.target.value)} placeholder="0,89%" className={IN} />
         </div>
         <div>
-          <label className={LBL}>Tranche d'âge principale</label>
+          <label className={LBL}><TitreChamp>Tranche d'âge principale</TitreChamp></label>
           <input value={block.ageBracket ?? ""} onChange={(e) => set("ageBracket", e.target.value)} placeholder="18–24" className={IN} />
         </div>
         {extras.map((f) => (
           <div key={String(f.key)}>
-            <label className={LBL}>{f.label}</label>
+            <label className={LBL}><TitreChamp>{f.label}</TitreChamp></label>
             <input
               value={(block[f.key] as string) ?? ""}
               onChange={(e) => set(f.key, e.target.value)}

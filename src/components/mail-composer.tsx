@@ -12,6 +12,7 @@ import {
 } from "@/lib/mailSend";
 import { useAttachments } from "@/lib/useAttachments";
 import { useMailSettings } from "@/lib/useMailSettings";
+import { ApercuSignature } from "@/components/mail-signature";
 import { AttachButton, AttachChips } from "@/components/mail-attach";
 import { BoxPicker } from "@/components/mail-box-chip";
 import {
@@ -356,6 +357,7 @@ export function MailComposer({ open, contact, onClose, onSent, defaultBox = "par
                 placeholder="Ton message…"
                 className="w-full resize-y rounded-md border border-border bg-surface px-3 py-2.5 text-[13px] leading-relaxed outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
               />
+              <ApercuSignature html={withSig ? mailSettings.signatureHtml : ""} />
               <AttachChips files={att.files} onRemove={att.remove} onRename={att.rename} />
             </div>
 

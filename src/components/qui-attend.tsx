@@ -202,7 +202,7 @@ export function QuiAttend({ voitAgent }: { voitAgent: boolean }) {
                 <Icone className={cn("shrink-0", a.canal === "mail" ? "h-[18px] w-[22px]" : "h-6 w-6")} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14px] font-medium text-foreground">
+                <span className="line-clamp-2 text-[14px] font-medium text-foreground">
                   {a.qui}
                 </span>
                 <span className="block truncate text-[13px] text-muted-foreground">

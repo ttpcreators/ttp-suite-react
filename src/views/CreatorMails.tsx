@@ -42,6 +42,7 @@ import { HelpTip } from "@/components/ui/help-tip";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { reactionOf, splitThreadReactions } from "@/lib/mailThreadReactions";
 import { Tabs } from "@/components/ui/animated-tabs";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { useLocale, useT, type Vars } from "@/lib/i18n";
 import { couper } from "../../supabase/functions/_shared/texteSur.ts";
 
@@ -785,7 +786,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         if (choice === "a_verifier" || choice === "a_valider") return false;
         const r = await sendDecision(threadId, choice, word);
         applyDecision(threadId, r);
-        notifyAgency("mail", creator, `Avis : ${PUSH_VERB[choice]} ${what}${word ? ` · « ${word} »` : ""}`);
+        notifyAgency("mail", creator, `Avis : ${PUSH_VERB[choice]} ${what}${word ? ` · « ${word} »` : ""}`, threadId);
         // Statut rangé mais mot d'explication non gardé : on le dit (le mot reste dans le champ).
         if (word && r.logged === false) {
           toast(t("Statut enregistré, mais ton mot n'a pas été gardé. Renvoie-le."));
@@ -820,7 +821,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         applyDecision(threadId, choice === "encours"
           ? { status: autoOf.current.get(threadId) ?? (open ? autoStatusOf(open.messages) : "nouvelle"), decidedBy: null, decidedAt: null }
           : { status: choice, decidedBy: "agency", decidedAt: now });
-        if (creatorSees) notifyCreator("mail", creator, `Statut de l'agence · ${what} : ${label}${word ? ` · « ${word} »` : ""}`);
+        if (creatorSees) notifyCreator("mail", creator, `Statut de l'agence · ${what} : ${label}${word ? ` · « ${word} »` : ""}`, threadId);
         toast(t("Statut enregistré : {label} ✓", { label: shownLabel }));
       }
       const events = await getStatusHistory(creator, threadId);
@@ -854,7 +855,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
       try {
         const to = await replyToBrand(id, body);
         toast(t("Réponse envoyée à {to} ✓", { to }));
-        notifyAgency("mail", creator, `${creatorName} a répondu à ${what} : ${body}`);
+        notifyAgency("mail", creator, `${creatorName} a répondu à ${what} : ${body}`, id);
         setReloadKey((n) => n + 1);
         setDbKey((n) => n + 1);
       } catch (e) {
@@ -876,7 +877,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
       if (mode === "creator") {
         const n = await sendManagerNote(thread.id, body);
         addNote(thread.id, { ...n, by_role: "creator" });
-        notifyAgency("mail", creator, `Remarque sur ${what} : ${body}`);
+        notifyAgency("mail", creator, `Remarque sur ${what} : ${body}`, thread.id);
         toast(t("Remarque envoyée à ton manager ✓"));
       } else {
         // Remarque de l'agence : visible par le créateur dans le suivi de l'échange.
@@ -894,7 +895,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         }
         addNote(thread.id, data as MailNote);
         // Texte explicite : le titre de la notification (serveur) parle d'un statut.
-        if (creatorSees) notifyCreator("mail", creator, `Nouvelle remarque de ton agence · ${what} : ${body}`);
+        if (creatorSees) notifyCreator("mail", creator, `Nouvelle remarque de ton agence · ${what} : ${body}`, thread.id);
         toast(creatorSees ? t("Remarque envoyée à {name} ✓", { name: creatorName }) : t("Remarque enregistrée ✓"));
       }
       // Seulement si on est resté sur le même échange (sinon on viderait le texte d'un autre).
@@ -1781,12 +1782,12 @@ export function CreatorMailsAgency({ creator, suggestedAlias, initialThreadId, i
     <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5">
-          <span className={libelle}>Son adresse pour les marques</span>
+          <span className={libelle}><TitreChamp>Son adresse pour les marques</TitreChamp></span>
           <input value={alias} onChange={(e) => setAlias(e.target.value)} placeholder="prenom@ttpcreators.pro" inputMode="email"
             className={champ} />
         </label>
         <label className="flex flex-col gap-1.5">
-          <span className={libelle}>Libellé Gmail, si besoin</span>
+          <span className={libelle}><TitreChamp>Libellé Gmail, si besoin</TitreChamp></span>
           <Picker size="sm" ariaLabel="Libellé Gmail" className="w-full" value={labelId} onChange={setLabelId}
             options={[
               { value: "", label: "Aucun" },
@@ -1796,7 +1797,7 @@ export function CreatorMailsAgency({ creator, suggestedAlias, initialThreadId, i
         </label>
       </div>
       <div className="flex min-w-0 flex-col gap-1.5">
-        <span className={libelle}>Ses autres adresses</span>
+        <span className={libelle}><TitreChamp>Ses autres adresses</TitreChamp></span>
         {extras.length > 0 && (
           <ul className="flex flex-col gap-1.5">
             {extras.map((x) => (
@@ -1849,7 +1850,7 @@ export function CreatorMailsAgency({ creator, suggestedAlias, initialThreadId, i
         {boite}
         {editing && (
           <FeuilleFormulaire title="Ses mails" submitLabel="Enregistrer" disabled={saving} onClose={() => setEditing(false)} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-            {linked && <LigneFiche titre="Visible dans son espace" droite={<IosSwitch checked={!!settings?.enabled} onChange={basculer} label="Visible dans son espace" />} />}
+            {linked && <LigneFiche sujet titre="Visible dans son espace" droite={<IosSwitch checked={!!settings?.enabled} onChange={basculer} label="Visible dans son espace" />} />}
             {champs}
           </FeuilleFormulaire>
         )}

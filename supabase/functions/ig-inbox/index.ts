@@ -435,15 +435,16 @@ Deno.serve(async (req: Request) => {
   if (incoming.length && pushReady()) {
     const prefs = await loadNotifPrefs(sb).catch(() => ({} as Record<string, boolean | undefined>));
     if (prefs.dmReceivedPush !== false) {
-      const url = deepLinkUrl({ open: "view", view: "messages" });
+      // Un DM : sa conversation ; le résumé : la liste.
+      const url = (conv?: string) => deepLinkUrl({ open: "view", view: "messages", ...(conv ? { item: conv } : {}) });
       const payloads: PushPayload[] = incoming.length <= 3
         ? incoming.map((d) => makePayload({
           kind: "dm", title: `DM Instagram · ${d.who}`, body: d.text === NO_TEXT ? "Nouveau message (photo, vidéo ou réaction)" : d.text,
-          url, tag: `dm-${d.conv.slice(-40)}`, count: d.count,
+          url: url(d.conv), tag: `dm-${d.conv.slice(-40)}`, count: d.count,
         }))
         : [makePayload({
           kind: "dm", title: `${incoming.length} nouveaux DM Instagram`,
-          body: incoming.slice(0, 4).map((d) => d.who).join(", ") + (incoming.length > 4 ? "…" : ""), url, tag: "dm-resume",
+          body: incoming.slice(0, 4).map((d) => d.who).join(", ") + (incoming.length > 4 ? "…" : ""), url: url(), tag: "dm-resume",
         })];
       await sendTo(sb, { agency: true }, payloads).catch((e) => console.log("ig-inbox push", (e as Error).message));
       notified = incoming.length;

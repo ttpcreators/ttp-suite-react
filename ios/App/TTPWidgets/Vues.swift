@@ -67,8 +67,9 @@ extension Mots {
     func rendezVous(_ r: Etat.RendezVous, _ maintenant: Date, attente: Bool, icone: Bool = false) -> [Mot] {
         let demain = Mots.jours(de: maintenant, a: r.date) > 0
         let titre = Mot.fort(court(r.titre, icone ? 24 : 30))
-        if r.journee { return [titre, .doux(demain ? "demain" : "aujourd'hui")] }
-        let avant: [Mot] = icone ? (demain ? [.doux("demain")] : []) + [.icone("clock.fill")] : [.doux(demain ? "demain à" : "à")]
+        let jour = demain ? t("demain", "tomorrow") : t("aujourd'hui", "today"), a = t("à", "at")
+        if r.journee { return [titre, .doux(jour)] }
+        let avant: [Mot] = icone ? (demain ? [.doux(jour)] : []) + [.icone("clock.fill")] : [.doux(demain ? "\(jour) \(a)" : a)]
         let heure = [titre] + avant + [.fort(heure(r.date))]
         return demain || !attente ? heure : heure + [.doux(colle(bas(dans(r, maintenant))))]
     }
@@ -84,10 +85,17 @@ extension Mots {
 extension Etat {
     var mots: Mots { Mots(anglais: anglais) }
 
+    /// La prochaine publication, si elle tombe un jour avant le prochain rendez-vous (ou s'il n'y en a pas).
+    func publicationDabord(_ maintenant: Date) -> Mission? {
+        guard let p = publier, let d = Mots.date(p.jour) else { return nil }
+        guard let r = aVenir(maintenant).first else { return p }
+        return d < Calendar.current.startOfDay(for: r.date) ? p : nil
+    }
+
     /// Le prochain rendez-vous, ou la prochaine publication d'un créateur.
     func prochain(_ maintenant: Date) -> Ligne {
         let m = mots
-        if createur {
+        if createur, publicationDabord(maintenant) != nil || aVenir(maintenant).isEmpty {
             guard let p = publier else { return Ligne(mots: [.fort(m.t("Rien", "Nothing")), .doux(m.t("à publier", "to post"))], url: "/?open=cs-tab&tab=missions") }
             return Ligne(mots: [.fort(m.court(p.titre, 24)), .doux(m.t("à publier", "to post"))]
                 + (p.jour.map { m.echeance($0, maintenant, icone: true) } ?? []) + (p.detail.isEmpty ? [] : [.doux(m.bas(p.detail))]), url: p.url)

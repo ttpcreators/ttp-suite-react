@@ -1,3 +1,4 @@
+import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -18,6 +19,7 @@ import { MotionTabs, MotionTabsList, MotionTabsTrigger } from "@/components/ui/m
 import { PhoneDropdown } from "@/components/ui/phone-dropdown";
 import { IosActionSheet, Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
 import { ContractRelanceDialog } from "@/components/contracts/contract-relance";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import {
   CT_TYPES,
   STATUSES,
@@ -277,7 +279,7 @@ export function ContractsHome({
       </div>
 
       {/* ── Tes contrats ── */}
-      <section className="mt-8">
+      <section className="-mt-4 md:mt-8">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <h2 className="text-[16px] font-medium text-foreground">Tes contrats</h2>
           <span className="text-[12.5px] tabular-nums text-muted-foreground">{visible.length}</span>
@@ -334,7 +336,7 @@ export function ContractsHome({
             <div className="px-5 py-10 text-center text-[13px] text-faint">Chargement des contrats…</div>
           ) : visible.length === 0 ? (
             <div className="px-5 py-10 text-center text-[13px] text-muted-foreground">
-              {rows.length === 0 ? "Aucun contrat enregistré pour l'instant. Crée le premier avec « Nouveau contrat »." : "Aucun contrat ne correspond à ces critères."}
+              {rows.length === 0 ? "Aucun contrat" : "Aucun résultat"}
             </div>
           ) : (
             <div role="table" aria-label="Tes contrats">
@@ -374,7 +376,7 @@ export function ContractsHome({
               </button>
             </div>
             <div className="px-5 py-4">
-              <iframe title={preview.title} srcDoc={preview.html} sandbox="allow-same-origin" className="h-[70vh] w-full rounded-lg border border-border bg-white" />
+              <FeuilleA4 title={preview.title} html={preview.html} className="h-[70vh] rounded-lg border border-border" />
             </div>
             <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3.5">
               <button type="button" className={outlineBtn} onClick={() => setPreview(null)}>Fermer</button>
@@ -430,32 +432,35 @@ function ContractLine({
   const main =
     row.status === "pending" ? (
       <button type="button" onClick={onRelance} className={outlineBtn}>
-        <Send className="h-3.5 w-3.5" /> Relancer
+        <Send className="h-3.5 w-3.5 max-md:hidden" /> Relancer
       </button>
     ) : row.status === "changes" ? (
       <button type="button" onClick={onEdit} className={outlineBtn}>
-        <PenLine className="h-3.5 w-3.5" /> Modifier
+        <PenLine className="h-3.5 w-3.5 max-md:hidden" /> Modifier
       </button>
     ) : (
       <button type="button" onClick={onView} className={outlineBtn}>
-        <Eye className="h-3.5 w-3.5" /> Voir
+        <Eye className="h-3.5 w-3.5 max-md:hidden" /> Voir
       </button>
     );
   return (
     <div role="row" className={cn(LINE_COLS, "px-4 py-3 transition-colors hover:bg-rowhover/60 md:px-5")}>
-      <div role="cell" className="min-w-0">
+      {/* Téléphone : le titre nomme déjà le créateur, la date suit la référence, et un appui ouvre le contrat. */}
+      <div role="cell" className="min-w-0 max-md:cursor-pointer" onClick={() => window.matchMedia("(max-width: 767px)").matches && onView()}>
         <div className="truncate text-[14px] font-medium text-foreground">{rowName(row)}</div>
-        <div className="mt-0.5 truncate text-[12px] tabular-nums text-muted-foreground">{[TYPE_META[row.type].label, row.ref].filter(Boolean).join(" · ")}</div>
+        <div className="mt-0.5 truncate text-[12px] tabular-nums text-muted-foreground">
+          <span className="max-md:hidden">{[TYPE_META[row.type].label, row.ref].filter(Boolean).join(" · ")}</span>
+          <span className="md:hidden">{[TYPE_META[row.type].label, fmtDate(row.ts)].filter(Boolean).join(" · ")}</span>
+        </div>
       </div>
-      {/* Téléphone : date et créateur sous le titre, le statut sur la ligne des boutons */}
-      <div className="grid grid-cols-[64px_minmax(0,1fr)] gap-3 md:contents">
+      <div className="hidden md:contents">
         <Cell label="Créé le">
           <span className="text-[13px] tabular-nums text-foreground">{fmtDate(row.ts)}</span>
         </Cell>
         <Cell label={row.type === "apporteur" ? "Apporteur" : "Créateur"}>
           <span className="block truncate text-[13px] text-foreground">{nameCase(row.creatorLabel)}</span>
         </Cell>
-        <Cell label="Statut" className="max-md:hidden">
+        <Cell label="Statut">
           <StatusButton value={row.status} onChange={onStatus} />
         </Cell>
       </div>
@@ -492,7 +497,7 @@ function ContractLine({
 function Cell({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
     <div role="cell" className={cn("min-w-0", className)}>
-      <div className="mb-0.5 text-[12px] text-muted-foreground md:hidden">{label}</div>
+      <div className="mb-0.5 text-[12px] text-muted-foreground md:hidden"><TitreChamp lecture>{label}</TitreChamp></div>
       {children}
     </div>
   );

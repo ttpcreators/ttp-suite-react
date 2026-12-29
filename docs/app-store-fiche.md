@@ -37,6 +37,7 @@ POUR L'ÉQUIPE DE L'AGENCE
 
 PENSÉE POUR L'IPHONE
 • Widgets pour l'écran d'accueil et l'écran verrouillé.
+• Un document partagé vers TTP Suite se signe et se range en quelques gestes.
 • Notifications pour un rendez-vous, un contenu à valider ou un paiement.
 • Mode clair et mode sombre.
 
@@ -56,8 +57,9 @@ TTP Suite is the internal work app of TTP Creators, a French talent agency. It i
 agency team and by the creators it represents (a limited, known audience).
 
 DISTRIBUTION
-We intend to distribute this app as an UNLISTED app, available only with a direct link. We are
-submitting the unlisted app request for this app. It is final, not a beta.
+We intend to distribute this app as an UNLISTED app, available only with a direct link. The unlisted
+app request will be sent separately, and the release is set to manual until then. It is final, not a
+beta.
 
 HOW TO REVIEW, NO ACCOUNT NEEDED
 1. Open the app. On the sign-in screen, tap "Voir la démo" (See the demo).
@@ -72,6 +74,7 @@ contract with it. Deletion can be requested from the menu ("Supprimer mes donné
 NATIVE FEATURES
 - Home Screen and Lock Screen widgets (WidgetKit): tasks, next appointment, to approve.
 - Push notifications with actions (APNs).
+- Sign a PDF: share it to TTP Suite from Files or Mail, draw the signature, place it, save or share.
 - Native tab bar and menus, haptic feedback, native document preview and sharing (Quick Look).
 
 NOTES
@@ -88,8 +91,8 @@ Aucun suivi, aucune publicité. Toutes les données servent au « Fonctionnement
 liste est dans `ios/App/Partage/PrivacyInfo.xcprivacy` : changer l'une, c'est changer l'autre.
 
 - **Liées à la personne** : nom, adresse e-mail, numéro de téléphone, adresse postale, e-mails ou
-  messages, photos ou vidéos, autre contenu (tâches, documents, idées), autres infos financières
-  (gains, factures), identifiant utilisateur, identifiant de l'appareil (jeton des notifications),
+  messages, photos ou vidéos, autre contenu (tâches, documents, idées, signature), infos de paiement
+  (IBAN de l'agence), autres infos financières (gains, factures), identifiant utilisateur, identifiant de l'appareil (jeton des notifications),
   autres données (date de naissance, SIREN, statistiques des réseaux).
 - **Non liées** : données de plantage (journal d'erreurs, sans nom).
 
@@ -102,4 +105,23 @@ créateurs et les marques : répondre « oui » à la question sur les messages.
 
 - Chiffrement : HTTPS seulement (`ITSAppUsesNonExemptEncryption` = non).
 - Droits de contenu : l'app montre du contenu dont l'agence et ses créateurs ont les droits.
-- Version suivante : augmenter `CURRENT_PROJECT_VERSION` à chaque envoi.
+- Mise en ligne : « Publier cette version manuellement ». L'app ne sort pas avant l'accord d'Apple pour
+  le lien privé.
+
+## Captures
+
+Huit écrans du mode démonstration, à 9 h 41, dans cet ordre : créateur (accueil, collabs, gains, mail),
+agence (accueil, collabs, messages), signature. PNG sans transparence, déposés dans le « Gestionnaire
+des visuels » :
+
+- iPhone avec Dynamic Island, écran moyen : 1206 × 2622 (obligatoire) ;
+- iPhone avec Dynamic Island, grand écran : 1320 × 2868 (facultatif).
+
+## Envoyer une version
+
+1. Augmenter `CURRENT_PROJECT_VERSION`, puis `VITE_NOTIFS_IPHONE=1 npx vite build` et `npx cap sync ios`.
+2. Faire l'archive (`xcodebuild archive`, équipe donnée en ligne de commande, jamais dans le dépôt).
+3. L'ouvrir dans Xcode, fenêtre Organizer : « Distribute App », « App Store Connect ». L'envoi en ligne de
+   commande (`-exportArchive`, destination `upload`) échoue avec ce compte (« providerId »).
+4. Attendre la fin du traitement (TestFlight), choisir le build sur la page de la version, puis
+   « Ajouter pour vérification ».

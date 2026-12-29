@@ -1,4 +1,6 @@
+import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { estAppNative } from "@/lib/appNative";
+import { roleDemo } from "@/lib/demo/role";
 import { askConfirm } from "@/components/ui/action-menu";
 import { fmtDay, fmtDayTime } from "@/lib/dates";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -27,7 +29,9 @@ import { SCRIPTABLE_APP_STORE, nouvelleCle, widgetScript } from "@/lib/widgetScr
 import { haptic, hapticsEnabled, setHapticsEnabled } from "@/lib/haptics";
 import { RDV_KEY, RDV_URL, lireRdv, type Plage, type RdvConfig } from "../../supabase/functions/_shared/rdv.ts";
 import { RELANCE_DAYS, type ProspectSettings, type WaMode } from "@/lib/touches";
-import { notifsAutorisees, usePush } from "@/lib/push";
+import { notifsAutorisees, seDeconnecter, usePush } from "@/lib/push";
+import { CreateursPrevenus } from "@/components/createurs-prevenus";
+import { useCreators } from "@/lib/useCreators";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { Tabs } from "@/components/ui/animated-tabs";
@@ -45,6 +49,7 @@ import fondVerreNet from "@/assets/verre/fond.webp";
 import type { FondVerre } from "@/lib/fondVerre";
 import { changerFondVerre, fondVerreDe, remettreFondOrigine } from "@/lib/fondVerreEquipe";
 import { Spin } from "@/components/ui/loader";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /**
  * Préférences de notifications (agence) — stockées dans le blob `notifPrefs`.
@@ -69,6 +74,7 @@ export type NotifPrefs = {
   digestWeekly?: boolean; // résumé du lundi : tâches & évènements de la semaine
   pushCarteVendredi?: boolean; // vendredi 17 h : push « Ce que l'agence a fait pour toi » à chaque créateur
   pushRappelsCreateurs?: boolean; // 8 h : le rappel du matin de chaque créateur (au plus un, daily-digest)
+  mailDuSoir?: boolean; // 18 h : le mail aux créateurs sans notifications (au plus un par jour, gmail-poll)
   digestAfternoon?: boolean; // point de mi-journée (14h) : ce qu'il reste à traiter
   digestStats?: boolean; // rappel quotidien : données créateurs à mettre à jour ce mois
   emailReceivedBell?: boolean; // cloche : mail reçu sur la boîte agence
@@ -141,11 +147,13 @@ const ENTRIES: Entry[] = [
       { title: "Point de mi-journée", keywords: ["14h", "après-midi", "rappel"] },
       { title: "Résumé de la semaine", keywords: ["lundi", "semaine"] },
       { title: "Rappels du matin aux créateurs", keywords: ["rappel", "créateurs", "rendu", "brief", "stats", "notification"] },
+      { title: "Mail du soir aux créateurs", keywords: ["mail", "18h", "créateurs", "sans notification", "nouveautés"] },
       { title: "Données créateurs à jour", keywords: ["stats", "roster", "mensuel", "abonnés"] },
       { title: "Sauvegarde mensuelle", keywords: ["sauvegarde", "backup", "csv", "export", "media kit", "crash"] },
       { title: "Sauvegarde de la semaine", keywords: ["sauvegarde", "excel", "xlsx", "lundi", "drive", "créateurs", "collabs", "factures", "export"] },
       { title: "Rendez-vous (page publique)", keywords: ["rendez-vous", "rdv", "visio", "calendly", "réserver", "demi-journée", "agenda"] },
-      { title: "Widget iPhone", keywords: ["widget", "iphone", "écran d'accueil", "scriptable", "écran verrouillé", "mails"] },
+      // L'app iPhone a ses propres widgets : la carte Scriptable ne sert qu'au site.
+      ...(estAppNative() ? [] : [{ title: "Widget iPhone", keywords: ["widget", "iphone", "écran d'accueil", "scriptable", "écran verrouillé", "mails"] }]),
     ],
   },
   {
@@ -154,6 +162,7 @@ const ENTRIES: Entry[] = [
     sections: [
       { title: "Équipe agence", keywords: ["prénom", "collègue", "équipe", "cloche"] },
       { title: "Activité des créateurs", keywords: ["créateur", "cloche"] },
+      { title: "Créateurs prévenus", keywords: ["créateur", "notification", "téléphone", "activées"] },
       { title: "Emails", keywords: ["mail", "gmail", "boîte"] },
       { title: "Alertes techniques", keywords: ["bug", "erreur", "diagnostic"] },
     ],
@@ -271,7 +280,7 @@ function RdvCard() {
         ))}
         <div className="flex flex-wrap items-center gap-2 text-[13px]">
           <button type="button" onClick={() => edit({ plages: [...cur.plages, { jour: 5, debut: "14:00", fin: "17:00" }] })} className="text-[12px] font-medium text-primary">+ Une demi-journée</button>
-          <span className="ml-auto text-muted-foreground">Durée</span>
+          <span className="ml-auto text-muted-foreground"><TitreChamp>Durée</TitreChamp></span>
           <select value={cur.duree} onChange={(e) => edit({ duree: Number(e.target.value) })} className={field} aria-label="Durée">
             {[15, 20, 30, 45, 60].map((m) => <option key={m} value={m}>{m} min</option>)}
           </select>
@@ -399,14 +408,7 @@ function SauvegardeSemaineCard() {
         return;
       }
       // Type forcé en binaire : le fichier est enregistré, jamais ouvert par la page.
-      const url = URL.createObjectURL(new Blob([data], { type: "application/octet-stream" }));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = nomFichierSemaine(new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Paris" }));
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      telechargerFichier(new File([data], nomFichierSemaine(new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Paris" })), { type: "application/octet-stream" }));
       toast("Fichier Excel téléchargé ✓");
     } finally {
       setBusy(false);
@@ -529,6 +531,19 @@ function Card({ anchor, title, hint, right, children }: { anchor?: string; title
       )}
       {children}
     </section>
+  );
+}
+
+function CreateursPrevenusCard() {
+  const noms = useCreators().map((c) => c.name);
+  return (
+    <CreateursPrevenus noms={noms}>
+      {(compte, liste) => (
+        <Card title="Créateurs prévenus" hint="Ceux dont l'appareil reçoit ce que tu fais pour eux." right={<span className="text-[13px] tabular-nums text-muted-foreground">{compte}</span>}>
+          {liste}
+        </Card>
+      )}
+    </CreateursPrevenus>
   );
 }
 
@@ -849,7 +864,7 @@ const TOOL_LABELS: Record<string, string> = {
   changer_statut_scouting: "Statut de scouting", avancer_collab: "Étape de collab",
   lire_donnees: "Lecture des données", creer_element: "Élément créé", modifier_element: "Élément modifié",
   supprimer_element: "Mis à la Corbeille", reglages_app: "Réglages", preparer_facture: "Facture préparée", preparer_devis: "Devis préparé", ouvrir_deal: "Deal ouvert ou avancé", noter_visio: "Résultat d'une visio noté", ranger_ventes: "Pipeline et prix rangés",
-  infos_createur: "Infos d'un créateur cherchées", qui_ecrit: "Qui écrit ? cherché", completer_fiche: "Fiche créateur complétée", captures_stats: "Captures de stats cherchées", remplir_mediakit: "Media kit rempli",
+  infos_createur: "Infos d'un créateur cherchées", qui_ecrit: "Qui écrit ? cherché", completer_fiche: "Fiche créateur complétée", captures_stats: "Captures de stats cherchées", remplir_mediakit: "Media kit rempli", signer_document: "Document signé",
   envoyer_mail: "Mail envoyé", envoyer_brouillon: "Brouillon envoyé", envoyer_dm: "DM Instagram envoyé",
 };
 const fmtWhen = (iso: string) => fmtDayTime(iso);
@@ -1158,7 +1173,7 @@ function NotifTextsList({ fields, texts, onChange, onSave }: { fields: NotifText
             key={x.key}
             className="grid items-center gap-x-4 gap-y-1.5 py-2.5 @xl/reglages:grid-cols-[minmax(0,220px)_1fr]"
           >
-            <span className="text-[13px] text-foreground/80">{x.label}</span>
+            <span className="text-[13px] text-foreground/80"><TitreChamp>{x.label}</TitreChamp></span>
             <input
               value={texts[x.key] ?? ""}
               onChange={(e) => onChange(x.key, e.target.value)}
@@ -1481,7 +1496,7 @@ export function Parametres() {
                 Notifications bloquées pour cette app. Autorise-les dans les réglages de l'appareil (Réglages → Notifications → TTP Suite).
               </p>
             ) : state === "unsupported" ? (
-              <p className="text-[13px] leading-relaxed text-muted-foreground">{estAppNative() ? "Les notifications arrivent bientôt dans l'app iPhone." : "Ce navigateur ne prend pas en charge les notifications push."}</p>
+              <p className="text-[13px] leading-relaxed text-muted-foreground">{roleDemo() ? "La démo n'envoie pas de notifications." : estAppNative() ? "Notifications indisponibles pour l'instant." : "Ce navigateur ne prend pas en charge les notifications push."}</p>
             ) : (
               <button
                 type="button"
@@ -1541,6 +1556,9 @@ export function Parametres() {
             <Card title="Rappels du matin aux créateurs" hint="Chaque matin à 8 h, un seul rappel par créateur : le plus urgent. Jamais de montant.">
               <PrefRow label="Rappels aux créateurs" hint="Chaque créateur peut aussi les couper dans ses réglages." checked={on(prefs.pushRappelsCreateurs)} onChange={(v) => setPref("pushRappelsCreateurs", v)} />
             </Card>
+            <Card title="Mail du soir aux créateurs" hint="À 18 h, pour ceux que les notifications n'atteignent pas : ce qu'il y a de nouveau pour eux. Jamais de montant.">
+              <PrefRow label="Mail aux créateurs" hint="Un seul par jour. Chaque créateur peut aussi le couper dans ses réglages." checked={on(prefs.mailDuSoir)} onChange={(v) => setPref("mailDuSoir", v)} />
+            </Card>
             <Card title="Données créateurs à jour" hint="Chaque jour à 9 h, tant qu'il manque des chiffres.">
               <PrefRow
                 label="Rappel mensuel des données"
@@ -1551,7 +1569,7 @@ export function Parametres() {
             </Card>
             <BackupCard />
             <SauvegardeSemaineCard />
-            <WidgetCard />
+            {!estAppNative() && <WidgetCard />}
             <RdvCard />
           </>
         );
@@ -1576,6 +1594,7 @@ export function Parametres() {
               <PrefRow label="Aussi quand il écrit sur une tâche ou une idée" hint="Quand un créateur touche à une tâche." checked={on(prefs.pushCreatorUpdates)} onChange={(v) => setPref("pushCreatorUpdates", v)} />
               <PrefRow label="Afficher dans la cloche" hint="L'activité des 7 derniers jours en haut des notifications de l'app." checked={on(prefs.bellCreatorActivity)} onChange={(v) => setPref("bellCreatorActivity", v)} />
             </Card>
+            <CreateursPrevenusCard />
             <Card title="Emails" hint="Quand un email arrive sur la boîte de l'agence (Gmail connecté).">
               <PrefRow label="Notification sur le téléphone" hint="Dès qu'un mail arrive. Regroupés s'il y en a plus de 3." checked={on(prefs.emailReceivedPush)} onChange={(v) => setPref("emailReceivedPush", v)} />
               <PrefRow label="Afficher dans la cloche" hint="Les nouveaux emails en haut des notifications de l'app." checked={on(prefs.emailReceivedBell)} onChange={(v) => setPref("emailReceivedBell", v)} />
@@ -1611,7 +1630,7 @@ export function Parametres() {
             </div>
             <button
               type="button"
-              onClick={() => supabase.auth.signOut()}
+              onClick={() => void seDeconnecter()}
               className="flex w-full items-center justify-center gap-2 rounded-full border border-border bg-surface px-4 py-2.5 text-[13px] font-medium text-destructive transition-colors hover:bg-rowhover"
             >
               <LogOut className="h-3.5 w-3.5" /> Se déconnecter

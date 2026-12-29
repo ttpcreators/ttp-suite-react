@@ -1,3 +1,4 @@
+import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { EMPTY } from "@/lib/dates";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Loader, Spin } from "@/components/ui/loader";
@@ -652,12 +653,7 @@ function EmailsPanel({ threads, contacts, onClose, onOpen }: {
     const lines = [["Email", "Nom", "Instagram", "Fiche contact", "Dernier échange"], ...shown.map((r) => [
       r.email, r.t.name ?? "", r.t.username ? `@${r.t.username}` : "", r.fiche ?? "", r.t.updated_at ? new Date(r.t.updated_at).toLocaleDateString("fr-FR") : "",
     ])].map((l) => l.map(cell).join(";"));
-    const url = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `emails-dm-instagram-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+    telechargerFichier(new File(["\ufeff" + lines.join("\r\n")], `emails-dm-instagram-${new Date().toISOString().slice(0, 10)}.csv`, { type: "text/csv;charset=utf-8" }));
   };
   return (
     <Overlay className="fixed inset-0 z-[110] flex items-center justify-center bg-black/40 p-4" onClose={onClose} label="Emails trouvés">

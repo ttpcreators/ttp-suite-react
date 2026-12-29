@@ -14,6 +14,7 @@ import { estAppNative, initAppNative } from './lib/appNative'
 import { initBarreNative } from './lib/barreNative'
 import { Tooltips } from './components/ui/tooltips'
 import { initDemo } from './lib/demo/etat'
+import { poserInsecables } from './lib/typographie'
 
 // Police de secours (Windows, Android) chargée sans bloquer l'affichage : Mac et iPhone ont
 // Helvetica Neue et n'en ont pas besoin (avant : feuille Google bloquante dans index.html).
@@ -67,6 +68,8 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   })
 }
 
+// « € », « % », « ? » : jamais seuls au début d'une ligne.
+poserInsecables()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary variant="full">

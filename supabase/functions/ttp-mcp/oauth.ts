@@ -58,6 +58,8 @@ export type Ctx = {
   messages?: Record<string, string>;
   /** Pour un agent : cet appel exact a été validé dans la page Agents (validation consommée par verrou.ts). */
   appelValide?: boolean;
+  /** Pour un agent : le compte qui a validé cet appel (posé par verrou.ts ; signer_document prend SA signature). */
+  validePar?: string;
 };
 
 const enc = new TextEncoder();

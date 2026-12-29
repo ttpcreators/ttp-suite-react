@@ -8,7 +8,7 @@ vi.mock("@/lib/supabase", () => ({
     from: () => ({
       select: () => ({ eq: () => ({ limit: async () => ({ data: db.found, error: null }) }) }),
       update: (v: unknown) => ({ eq: async () => (db.updated.push(v), { error: null }) }),
-      insert: async (v: unknown) => (db.inserted.push(v), { error: null }),
+      insert: (v: unknown) => ({ select: () => ({ maybeSingle: async () => (db.inserted.push(v), { data: { id: "d9" }, error: null }) }) }),
     }),
   },
 }));

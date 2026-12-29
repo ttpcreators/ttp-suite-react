@@ -16,6 +16,7 @@ import { FilterPanel } from "@/components/ui/filter-panel";
 import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { IosGroup, IosRow, IosSwitch } from "@/components/mobile/ios-shell";
 import { HelpTip } from "@/components/ui/help-tip";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { hasardSlug, moisCourant, moisDecale, moisLabel } from "../../supabase/functions/_shared/disposDuMois.ts";
 import { genererDisposDuMois } from "../../supabase/functions/_shared/disposDuMoisDb.ts";
 
@@ -340,7 +341,7 @@ export function BaseCreateurs() {
               ) : active ? "Personne ne correspond à ces filtres." : retires ? "Personne n'a été retiré." : "Personne à montrer."}
             </div>
           ) : (
-            <div className="overflow-hidden rounded-[22px] bg-surface">
+            <div className="overflow-hidden rounded-[22px] bg-surface max-md:-mt-3">
               <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2 text-[12px] text-muted-foreground">
                 <span>{filtered.length.toLocaleString("fr-FR")} créateur{filtered.length > 1 ? "s" : ""}</span>
                 <button type="button" onClick={() => setPicked(new Set(filtered.slice(0, shown).map((c) => c.username)))} className="font-medium text-primary">Tout sélectionner</button>
@@ -416,24 +417,27 @@ function CreatorRow(props: {
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
               <span className="truncate text-[14px] font-semibold text-foreground">{d.name || `@${c.username}`}</span>
-              {c.tag && <span className="shrink-0 rounded-full bg-background px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">{c.tag === "roster" ? "Roster" : "Scouting"}</span>}
+              {c.tag && <span className="shrink-0 rounded-full bg-background max-sm:hidden px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">{c.tag === "roster" ? "Roster" : "Scouting"}</span>}
               {d.agency && <span className="shrink-0 rounded-full bg-background px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">Agence</span>}
             </span>
             <span className="block truncate text-[12px] text-muted-foreground">
               @{c.username}
-              {c.niche && <span className={cn(c.guessed && "text-faint")}> · {c.niche}</span>}
-              {c.ville && <span> · {c.ville}</span>}
+              {c.niche && <span className={cn("max-sm:hidden", c.guessed && "text-faint")}> · {c.niche}</span>}
+              {c.ville && <span className="max-sm:hidden"> · {c.ville}</span>}
             </span>
           </span>
           <span className="hidden w-20 shrink-0 text-right sm:block">
-            <span className="block font-mono text-[13px] text-foreground">{fmtCompact(d.followers ?? 0)}</span>
+            <span className="block tabular-nums text-[13px] text-foreground">{fmtCompact(d.followers ?? 0)}</span>
             <span className="block text-[11px] text-faint">abonnés</span>
           </span>
           <span className="hidden w-16 shrink-0 text-right sm:block">
-            <span className="block font-mono text-[13px] text-foreground">{fmtEr(d.er)}</span>
+            <span className="block tabular-nums text-[13px] text-foreground">{fmtEr(d.er)}</span>
             <span className="block text-[11px] text-faint">engag.</span>
           </span>
-          <span className="w-14 shrink-0 text-right font-mono text-[12px] text-muted-foreground sm:hidden">{fmtCompact(d.followers ?? 0)}</span>
+          <span className="shrink-0 text-right sm:hidden">
+            <span className="block text-[13px] tabular-nums text-foreground">{fmtCompact(d.followers ?? 0)}</span>
+            {c.tag && <span className="block text-[11px] text-faint">{c.tag === "roster" ? "Roster" : "Scouting"}</span>}
+          </span>
         </button>
       </div>
       {open && <CreatorDetail {...props} />}
@@ -470,20 +474,20 @@ function CreatorDetail({ c, onMeta, onScouting, onRetirer, onRemettre }: Paramet
       <div className="flex min-w-0 flex-col gap-3 text-[13px]">
         {d.bio && <p className="whitespace-pre-line text-foreground">{d.bio}</p>}
         <dl className="grid grid-cols-[120px_1fr] gap-x-3 gap-y-1 text-[12px]">
-          <dt className="text-muted-foreground">Abonnés</dt>
-          <dd className="font-mono text-foreground">
+          <dt className="text-muted-foreground"><TitreChamp lecture>Abonnés</TitreChamp></dt>
+          <dd className="tabular-nums text-foreground">
             {(d.followers ?? 0).toLocaleString("fr-FR")}
             {delta != null && <span className={cn("ml-2", delta >= 0 ? "text-primary" : "text-muted-foreground")}>{delta >= 0 ? "+" : ""}{fmtCompact(delta)} depuis le {new Date(pts[0].d).toLocaleDateString("fr-FR")}</span>}
           </dd>
-          <dt className="text-muted-foreground">Engagement</dt><dd className="font-mono text-foreground">{fmtEr(d.er)}</dd>
-          {d.perWeek != null && <><dt className="text-muted-foreground">Rythme</dt><dd className="text-foreground">{d.perWeek} post{d.perWeek > 1 ? "s" : ""} par semaine</dd></>}
-          {d.lastPost && <><dt className="text-muted-foreground">Dernier post</dt><dd className="text-foreground">{fmtAgo(d.lastPost)}</dd></>}
-          {d.agency && <><dt className="text-muted-foreground">Agence</dt><dd className="text-foreground">{d.agency}</dd></>}
-          {d.email && <><dt className="text-muted-foreground">Email (interne)</dt><dd className="break-all text-foreground">{d.email}</dd></>}
-          {d.website && <><dt className="text-muted-foreground">Site</dt><dd className="break-all text-foreground">{d.website}</dd></>}
-          {!!d.deals?.length && <><dt className="text-muted-foreground">Partenariats</dt><dd className="text-foreground">{d.deals.map((b) => `@${b}`).join(" · ")}</dd></>}
-          {!!d.cites?.length && <><dt className="text-muted-foreground">Marques citées</dt><dd className="text-muted-foreground">{d.cites.slice(0, 10).map((b) => `@${b}`).join(" · ")}</dd></>}
-          {c.at && <><dt className="text-muted-foreground">Lu par TTP</dt><dd className="text-muted-foreground">{fmtAgo(c.at)}</dd></>}
+          <dt className="text-muted-foreground"><TitreChamp lecture>Engagement</TitreChamp></dt><dd className="tabular-nums text-foreground">{fmtEr(d.er)}</dd>
+          {d.perWeek != null && <><dt className="text-muted-foreground"><TitreChamp lecture>Rythme</TitreChamp></dt><dd className="text-foreground">{d.perWeek} post{d.perWeek > 1 ? "s" : ""} par semaine</dd></>}
+          {d.lastPost && <><dt className="text-muted-foreground"><TitreChamp lecture>Dernier post</TitreChamp></dt><dd className="text-foreground">{fmtAgo(d.lastPost)}</dd></>}
+          {d.agency && <><dt className="text-muted-foreground"><TitreChamp lecture>Agence</TitreChamp></dt><dd className="text-foreground">{d.agency}</dd></>}
+          {d.email && <><dt className="text-muted-foreground"><TitreChamp lecture>Email (interne)</TitreChamp></dt><dd className="break-all text-foreground">{d.email}</dd></>}
+          {d.website && <><dt className="text-muted-foreground"><TitreChamp lecture>Site</TitreChamp></dt><dd className="break-all text-foreground">{d.website}</dd></>}
+          {!!d.deals?.length && <><dt className="text-muted-foreground"><TitreChamp lecture>Partenariats</TitreChamp></dt><dd className="text-foreground">{d.deals.map((b) => `@${b}`).join(" · ")}</dd></>}
+          {!!d.cites?.length && <><dt className="text-muted-foreground"><TitreChamp lecture>Marques citées</TitreChamp></dt><dd className="text-muted-foreground">{d.cites.slice(0, 10).map((b) => `@${b}`).join(" · ")}</dd></>}
+          {c.at && <><dt className="text-muted-foreground"><TitreChamp lecture>Lu par TTP</TitreChamp></dt><dd className="text-muted-foreground">{fmtAgo(c.at)}</dd></>}
         </dl>
         <div className="flex flex-wrap gap-2">
           <a href={`https://www.instagram.com/${c.username}/`} target="_blank" rel="noreferrer" className="flex h-8 items-center rounded-full border border-border px-3 text-[12px] font-medium text-foreground hover:border-foreground/40">Ouvrir Instagram</a>
@@ -496,15 +500,15 @@ function CreatorDetail({ c, onMeta, onScouting, onRetirer, onRemettre }: Paramet
         </div>
       </div>
       <div className="flex flex-col gap-2">
-        <label className="text-[12px] font-medium text-muted-foreground" htmlFor={`n-${c.username}`}>Niche</label>
+        <label className="text-[12px] font-medium text-muted-foreground" htmlFor={`n-${c.username}`}><TitreChamp>Niche</TitreChamp></label>
         <select id={`n-${c.username}`} value={niche} onChange={(e) => setNiche(e.target.value)} className={IN}>
           <option value="">{c.guessed && c.niche ? `Devinée : ${c.niche}` : "Pas de niche"}</option>
           {CREATOR_NICHES.map((n) => <option key={n.label} value={n.label}>{n.label}</option>)}
         </select>
-        <label className="text-[12px] font-medium text-muted-foreground" htmlFor={`v-${c.username}`}>Ville</label>
+        <label className="text-[12px] font-medium text-muted-foreground" htmlFor={`v-${c.username}`}><TitreChamp>Ville</TitreChamp></label>
         <input id={`v-${c.username}`} value={ville} onChange={(e) => setVille(e.target.value)} list="base-villes" placeholder="Ex. Lyon" className={IN} />
         <datalist id="base-villes">{VILLES.map((v) => <option key={v} value={v} />)}</datalist>
-        <label className="text-[12px] font-medium text-muted-foreground" htmlFor={`o-${c.username}`}>Note de l'agence</label>
+        <label className="text-[12px] font-medium text-muted-foreground" htmlFor={`o-${c.username}`}><TitreChamp>Note de l'agence</TitreChamp></label>
         <textarea id={`o-${c.username}`} value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="Jamais montrée aux marques" className="rounded-[20px] border border-border bg-surface px-3 py-2 text-[13px] text-foreground outline-none focus:border-primary" />
         <button type="button" onClick={() => void save()} className="h-9 rounded-full bg-primary text-[13px] font-semibold text-primary-foreground">Enregistrer</button>
       </div>
@@ -667,8 +671,8 @@ function ListCard({ l, byUser, open, onOpen, onSave, onCopy, onRemove }: {
                     <span className="block truncate text-[13px] font-semibold text-foreground">{c.data.name || `@${c.username}`}</span>
                     <span className="block truncate text-[11px] text-muted-foreground">@{c.username}{c.niche ? ` · ${c.niche}` : ""}{c.ville ? ` · ${c.ville}` : ""}</span>
                   </span>
-                  <span className="font-mono text-[12px] text-foreground">{fmtCompact(c.data.followers ?? 0)}</span>
-                  <span className="hidden w-14 text-right font-mono text-[12px] text-muted-foreground sm:block">{fmtEr(c.data.er)}</span>
+                  <span className="tabular-nums text-[12px] text-foreground">{fmtCompact(c.data.followers ?? 0)}</span>
+                  <span className="hidden w-14 text-right tabular-nums text-[12px] text-muted-foreground sm:block">{fmtEr(c.data.er)}</span>
                   <button type="button" onClick={() => void onSave({ usernames: l.usernames.filter((u) => u !== c.username) })} className="text-[12px] text-muted-foreground hover:text-foreground" aria-label={`Retirer @${c.username} de la liste`}>Retirer</button>
                 </li>
               ))}

@@ -43,6 +43,7 @@ import { RadarFrame } from "@/components/RadarFrame";
 import { TikTokRadar } from "@/components/TikTokRadar";
 import { YouTubeRadar } from "@/components/YouTubeRadar";
 import { LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /**
  * SOURCING (agence) : trois outils, toujours via l'outil officiel de Meta (comptes pro) :
@@ -1199,7 +1200,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
               <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-[20px] bg-panel p-2">
               <FilterChip label={followersLabel} active={!!(minF.trim() || maxF.trim())} onClear={() => { setMinF(""); setMaxF(""); }}>
                 <div className="flex flex-col gap-2">
-                  <div className="text-[12px] font-semibold text-foreground">Abonnés</div>
+                  <div className="text-[12px] font-semibold text-foreground"><TitreChamp>Abonnés</TitreChamp></div>
                   <div className="flex items-center gap-2">
                     <input aria-label="Abonnés minimum" value={minF} onChange={(e) => setMinF(e.target.value)} placeholder="10k" className={cn(IN, "w-full")} />
                     <span className="text-[12px] text-muted-foreground">à</span>
@@ -1210,14 +1211,14 @@ function CreatorFinder({ paused }: { paused: boolean }) {
               </FilterChip>
               <FilterChip label={minEr.trim() ? `Engagement ${minEr.trim()} % et plus` : "Engagement"} active={!!minEr.trim()} onClear={() => setMinEr("")}>
                 <div className="flex flex-col gap-2">
-                  <div className="text-[12px] font-semibold text-foreground">Engagement minimum (%)</div>
+                  <div className="text-[12px] font-semibold text-foreground"><TitreChamp>Engagement minimum (%)</TitreChamp></div>
                   <input aria-label="Engagement minimum" value={minEr} onChange={(e) => setMinEr(e.target.value)} placeholder="2" inputMode="decimal" className={cn(IN, "w-full")} />
                   <p className="text-[11px] leading-snug text-muted-foreground">Likes et commentaires par rapport à ses abonnés. Au-dessus de 3 %, c'est bon.</p>
                 </div>
               </FilterChip>
               <FilterChip label={bioWord.trim() ? `Bio : ${bioWord.trim()}` : "Mot dans la bio"} active={!!bioWord.trim()} onClear={() => setBioWord("")}>
                 <div className="flex flex-col gap-2">
-                  <div className="text-[12px] font-semibold text-foreground">Mot dans la bio</div>
+                  <div className="text-[12px] font-semibold text-foreground"><TitreChamp>Mot dans la bio</TitreChamp></div>
                   <input aria-label="Mot dans la bio" value={bioWord} onChange={(e) => setBioWord(e.target.value)} placeholder="Lyon, running, maman…" className={cn(IN, "w-full")} />
                   <p className="text-[11px] leading-snug text-muted-foreground">Une ville, une niche ou une langue : l'app cherche le mot dans la bio et le nom.</p>
                 </div>

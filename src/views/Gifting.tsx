@@ -1,8 +1,9 @@
+import { useIntent } from "@/lib/openIntent";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Gift, Mail, Package, CalendarClock, Pencil, Trash2, LayoutGrid, List as ListIcon, ShieldCheck, Eye, X, PanelsTopLeft, ChevronLeft, Handshake } from "@/components/icons";
+import { CalendarDays, Gift, Mail, Package, CalendarClock, Pencil, Trash2, LayoutGrid, List as ListIcon, ShieldCheck, Eye, X, PanelsTopLeft, ChevronLeft, Handshake } from "@/components/icons";
 import { HelpTip } from "@/components/ui/help-tip";
 import { supabase } from "@/lib/supabase";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
@@ -10,7 +11,8 @@ import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
 import { toastTrashed } from "@/lib/trashUndo";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
-import { AddButton, InlineForm, TextField, AutoGrowTextField, SelectField } from "@/components/ui/form";
+import { AddButton, Field, InlineForm, TextField, AutoGrowTextField, SelectField } from "@/components/ui/form";
+import { Groupe } from "@/components/ui/feuille-contexte";
 import { StatusSelect } from "@/components/ui/status-select";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { useCreators } from "@/lib/useCreators";
@@ -23,7 +25,8 @@ import { GIFT_COLS, GIFT_STATUS, DEFAULT_MENTIONS, giftObjet, giftStatusMeta, ty
 import { PeriodFilter, periodsFrom, inPeriod } from "@/components/ui/period-filter";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/animated-tabs";
-import { Overlay } from "@/components/mobile/ios-sheet";
+import { Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
+import { IosSwitch } from "@/components/mobile/ios-shell";
 import { CreatorPickerField } from "@/components/ui/creator-picker";
 import { useBlockedCreators } from "@/lib/useExclusivites";
 import { CollabField, ObjectCollabLink, linkNewToCollab, useCollabLinkReady } from "@/components/collab-links";
@@ -32,6 +35,7 @@ import { StatsBento } from "@/components/ui/stats-bento";
 import { BrandTile, DetailRows, MasterList } from "@/components/brand-tile";
 import { firstNameOf, giftCounts } from "@/lib/gifting";
 import { LoadingBar, LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 type GView = "detail" | "cards" | "list";
 
@@ -53,6 +57,7 @@ function ContentChip({ expected }: { expected: boolean | null }) {
  * défaut, compteurs en tête ; la page Gifting autonome (anciens liens) reste identique.
  */
 export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
+  const iosPhone = useIosPhone();
   const creators = useCreators();
   const live = useLiveKey();
   const [rows, setRows] = useState<GiftRow[] | null>(() => getCache<GiftRow[]>("gifting"));
@@ -66,6 +71,18 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
   const [phoneDetail, setPhoneDetail] = useState(false);
   const [linkKey, setLinkKey] = useState(0); // relit le lien collab après « Transformer »
   const [viewG, setViewG] = useState<GiftRow | null>(null); // fiche détail (clic sur une ligne)
+  // Notification sur un cadeau : sa fiche s'ouvre dès que la liste est là.
+  const [aVoir, setAVoir] = useState<string | null>(null);
+  useIntent("gift:voir", (id) => id && setAVoir(id));
+  useEffect(() => {
+    const g = aVoir ? (rows ?? []).find((r) => r.id === aVoir) : undefined;
+    if (!g) return;
+    setAVoir(null);
+    setPeriod("");
+    setSelId(g.id);
+    setPhoneDetail(true);
+    if (view !== "detail") setViewG(g);
+  }, [aVoir, rows, view]);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
@@ -188,7 +205,7 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
       if (!created) return toast("Erreur, réessaie");
       setRows((prev) => [created as unknown as GiftRow, ...(prev ?? [])]);
       void linkNewToCollab("gifting", (created as { id: string }).id, collabId);
-      if (patch.creator) notifyCreator("gift", patch.creator, b || p);
+      if (patch.creator) notifyCreator("gift", patch.creator, b || p, (created as { id: string }).id);
       toast("Gifting ajouté ✓");
     }
     resetForm();
@@ -318,21 +335,32 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
         onSubmit={save}
         submitLabel={editId ? "Enregistrer" : "Ajouter"}
       >
-        <CreatorPickerField label="Créateur" value={creator} onChange={setCreator} creators={creators} blocked={blocked} className="sm:min-w-[170px] flex-1" />
-        {editId ? (
-          <ObjectCollabLink table="gifting" id={editId} creator={creator} withLabel className="sm:min-w-[170px] flex-1" />
-        ) : (
-          <CollabField value={collabId} onChange={setCollabId} creator={creator} className="sm:min-w-[170px] flex-1" />
-        )}
-        <TextField label="Marque / expéditeur" value={brand} onChange={setBrand} placeholder="ex Sézane" className="sm:min-w-[170px] flex-1" />
-        <TextField label="Produit / cadeau" value={product} onChange={setProduct} placeholder="ex Sac cuir + foulard" className="sm:min-w-[200px] flex-[2]" />
-        <TextField label="Valeur estimée" value={value} onChange={setValue} placeholder="ex ≈ 220 €" className="sm:min-w-[120px] flex-1" />
-        <TextField label="Interlocuteur" value={contactName} onChange={setContactName} placeholder="ex Julie (RP)" className="sm:min-w-[150px] flex-1" />
-        <TextField label="Email interlocuteur" value={contactEmail} onChange={setContactEmail} type="email" placeholder="julie@marque.com" className="sm:min-w-[180px] flex-1" />
-        <TextField label="Date de réception" value={receivedOn} onChange={setReceivedOn} type="date" className="sm:min-w-[150px] flex-1" />
-        <SelectField label="Statut" value={status} onChange={setStatus} options={GIFT_STATUS.map((s) => ({ value: s.value, label: s.label }))} className="sm:min-w-[160px] flex-1" />
+        <Groupe>
+          <CreatorPickerField label="Créateur" value={creator} onChange={setCreator} creators={creators} blocked={blocked} className="sm:min-w-[170px] flex-1" />
+          {editId ? (
+            <ObjectCollabLink table="gifting" id={editId} creator={creator} withLabel className="sm:min-w-[170px] flex-1" />
+          ) : (
+            <CollabField value={collabId} onChange={setCollabId} creator={creator} className="sm:min-w-[170px] flex-1" />
+          )}
+          <SelectField label="Statut" value={status} onChange={setStatus} options={GIFT_STATUS.map((s) => ({ value: s.value, label: s.label }))} className="sm:min-w-[160px] flex-1" />
+        </Groupe>
+        <Groupe>
+          <TextField label="Marque" value={brand} onChange={setBrand} placeholder="Nom" className="sm:min-w-[170px] flex-1" />
+          <TextField label="Produit" value={product} onChange={setProduct} placeholder="Sac et foulard" className="sm:min-w-[200px] flex-[2]" />
+          <TextField label="Valeur estimée" value={value} onChange={setValue} placeholder="220 €" className="sm:min-w-[120px] flex-1" />
+          <TextField label="Reçu le" icon={CalendarDays} value={receivedOn} onChange={setReceivedOn} type="date" className="sm:min-w-[150px] flex-1" />
+        </Groupe>
+        <Groupe>
+          <TextField label="Interlocuteur" value={contactName} onChange={setContactName} placeholder="Prénom Nom" className="sm:min-w-[150px] flex-1" />
+          <TextField label="Son email" value={contactEmail} onChange={setContactEmail} type="email" placeholder="julie@marque.com" className="sm:min-w-[180px] flex-1" />
+        </Groupe>
 
         {/* Contenu attendu ? */}
+        {iosPhone ? (
+          <Field label="Contenu attendu" forme="ligne">
+            <IosSwitch label="La marque attend du contenu en retour" checked={contentExpected} onChange={setContentExpected} />
+          </Field>
+        ) : (
         <button
           type="button"
           onClick={() => setContentExpected((v) => !v)}
@@ -346,8 +374,9 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
           </span>
           La marque attend du contenu en retour
         </button>
+        )}
         {contentExpected && (
-          <TextField label="Contenu attendu" value={deliverables} onChange={setDeliverables} placeholder="ex 1 story + 1 post" className="min-w-full flex-[2]" />
+          <TextField label="Livrables" value={deliverables} onChange={setDeliverables} placeholder="1 story, 1 post" className="min-w-full flex-[2]" />
         )}
 
         <AutoGrowTextField label="Mentions à rappeler au créateur" value={mentions} onChange={setMentions} placeholder={DEFAULT_MENTIONS} className="min-w-full" minRows={2} />
@@ -375,7 +404,7 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
           const photoOf = (name?: string | null) => (name ? creators.find((c) => c.name.toLowerCase() === name.toLowerCase())?.photo_url ?? null : null);
           return (
             <div className="grid items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
-              <div className={cn(phoneDetail && "max-lg:hidden")}>
+              <div className={cn("min-w-0", phoneDetail && "max-lg:hidden")}>
                 <MasterList
                   groups={GIFT_STATUS.map((st) => ({ key: st.value, label: st.label, items: shown.filter((g) => (g.status ?? "recu") === st.value) }))}
                   selectedId={sel?.id}
@@ -564,7 +593,7 @@ function GiftDetail({ g, onClose, onEdit }: { g: GiftRow; onClose: () => void; o
           <dl className="divide-y divide-border">
             {rows.map(([k, v]) => (
               <div key={k} className="flex items-start justify-between gap-4 py-2.5">
-                <dt className="shrink-0 text-[12px] text-faint">{k}</dt>
+                <dt className="shrink-0 text-[12px] text-faint"><TitreChamp lecture>{k}</TitreChamp></dt>
                 <dd className="min-w-0 text-right text-[13px] font-medium text-foreground">{v}</dd>
               </div>
             ))}
@@ -688,7 +717,7 @@ function GiftPanel({ g, photoUrl, onStatus, onEdit, onRemove, onLinked }: {
       )}
       {g.note && (
         <div>
-          <div className="mb-1 text-[13px] font-medium text-muted-foreground">Note</div>
+          <div className="mb-1 text-[13px] font-medium text-muted-foreground"><TitreChamp>Note</TitreChamp></div>
           <p className="text-[14px] leading-relaxed text-foreground">{g.note}</p>
         </div>
       )}

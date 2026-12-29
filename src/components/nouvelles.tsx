@@ -107,7 +107,7 @@ export function CarteNouvelles({ titre, dernier, onChoisir }: { titre: string; d
   const lu = dernier ? lireNouvelle(dernier.body) : null;
   const reponse = dernier?.sender === "agence";
   return (
-    <section aria-label={titre} className="rounded-[20px] border border-border bg-surface p-4 shadow-card">
+    <section aria-label={titre} data-objet="nouvelles" className="rounded-[20px] border border-border bg-surface p-4 shadow-card">
       <h2 className="text-[17px] font-medium leading-tight text-foreground">{titre}</h2>
       {dernier && lu && (
         <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">

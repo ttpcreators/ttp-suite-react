@@ -7,6 +7,7 @@ import { toast } from "@/components/ui/toast";
 import { ImageField } from "@/components/ui/image-field";
 import { PublishSiteButton } from "@/components/publish-site-button";
 import { MediakitThemePicker } from "@/components/ui/mediakit-theme-picker";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /**
  * Éditeur du MEDIA KIT AGENCE (deck global ttpcreators.pro/mediakit/agence/).
@@ -316,7 +317,7 @@ export function AgencyTab() {
             <h3 className={`${H3} mb-4`}><FileText className="h-4 w-4 text-muted-foreground" /> Présentation de l'agence</h3>
             <div className="space-y-3">
               <div>
-                <label className={LBL}>Titre (une ligne par saut de ligne)</label>
+                <label className={LBL}><TitreChamp>Titre (une ligne par saut de ligne)</TitreChamp></label>
                 <textarea
                   value={kit.intro.title}
                   onChange={(e) => patchIntro({ title: e.target.value })}
@@ -326,7 +327,7 @@ export function AgencyTab() {
                 />
               </div>
               <div>
-                <label className={LBL}>Accroche</label>
+                <label className={LBL}><TitreChamp>Accroche</TitreChamp></label>
                 <textarea
                   value={kit.intro.lead}
                   onChange={(e) => patchIntro({ lead: e.target.value })}
@@ -347,7 +348,7 @@ export function AgencyTab() {
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className={LBL}>Nombre de créateurs</label>
+                  <label className={LBL}><TitreChamp>Nombre de créateurs</TitreChamp></label>
                   <input
                     value={kit.kpis.creatorsOverride}
                     onChange={(e) => patchKpis({ creatorsOverride: e.target.value })}
@@ -356,7 +357,7 @@ export function AgencyTab() {
                   />
                 </div>
                 <div>
-                  <label className={LBL}>Abonnés cumulés</label>
+                  <label className={LBL}><TitreChamp>Abonnés cumulés</TitreChamp></label>
                   <input
                     value={kit.kpis.followersOverride}
                     onChange={(e) => patchKpis({ followersOverride: e.target.value })}
@@ -452,11 +453,11 @@ export function AgencyTab() {
                 <div key={i} className="rounded-xl border border-border bg-card p-3">
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] md:items-end">
                     <div>
-                      <label className={LBL}>Nom du concept</label>
+                      <label className={LBL}><TitreChamp>Nom du concept</TitreChamp></label>
                       <input value={c.title} onChange={(e) => patchConcept(i, { title: e.target.value })} placeholder="Run Club by…" className={`${IN} font-semibold`} />
                     </div>
                     <div>
-                      <label className={LBL}>Porté par (@)</label>
+                      <label className={LBL}><TitreChamp>Porté par (@)</TitreChamp></label>
                       <input value={c.by} onChange={(e) => patchConcept(i, { by: e.target.value.replace(/^@/, "") })} placeholder="pseudo" className={IN} />
                     </div>
                     <button
@@ -470,11 +471,11 @@ export function AgencyTab() {
                   </div>
                   <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
                     <div>
-                      <label className={LBL}>Présentation</label>
+                      <label className={LBL}><TitreChamp>Présentation</TitreChamp></label>
                       <textarea value={c.text} onChange={(e) => patchConcept(i, { text: e.target.value })} rows={5} placeholder="L'idée, le déroulé, pourquoi ça marche…" className={`${IN} resize-y`} />
                     </div>
                     <div>
-                      <label className={LBL}>Chiffres & points forts (un par ligne)</label>
+                      <label className={LBL}><TitreChamp>Chiffres & points forts (un par ligne)</TitreChamp></label>
                       <textarea
                         value={c.highlights.join("\n")}
                         onChange={(e) => patchConcept(i, { highlights: e.target.value.split("\n") })}
@@ -485,7 +486,7 @@ export function AgencyTab() {
                     </div>
                   </div>
                   <div className="mt-3">
-                    <label className={LBL}>Déjà accompagné par</label>
+                    <label className={LBL}><TitreChamp>Déjà accompagné par</TitreChamp></label>
                     <input value={c.brands} onChange={(e) => patchConcept(i, { brands: e.target.value })} placeholder="Marque A, Marque B…" className={IN} />
                   </div>
                   <div className="mt-3 flex flex-wrap gap-3">
@@ -554,11 +555,11 @@ export function AgencyTab() {
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <div className="space-y-3">
                 <div>
-                  <label className={LBL}>Titre (une ligne par saut de ligne)</label>
+                  <label className={LBL}><TitreChamp>Titre (une ligne par saut de ligne)</TitreChamp></label>
                   <textarea value={kit.introEn.title ?? ""} onChange={(e) => patchIntroEn({ title: e.target.value })} rows={2} lang="en" placeholder={EN_DEF.title} className={`${IN} resize-y`} />
                 </div>
                 <div>
-                  <label className={LBL}>Accroche</label>
+                  <label className={LBL}><TitreChamp>Accroche</TitreChamp></label>
                   <textarea value={kit.introEn.lead ?? ""} onChange={(e) => patchIntroEn({ lead: e.target.value })} rows={4} lang="en" placeholder={EN_DEF.lead} className={`${IN} resize-y`} />
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -625,7 +626,7 @@ export function AgencyTab() {
             </h3>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
-                <label className={LBL}>Instagram (sans @)</label>
+                <label className={LBL}><TitreChamp>Instagram (sans @)</TitreChamp></label>
                 <input
                   value={kit.contact.instagram}
                   onChange={(e) => patchContact({ instagram: e.target.value.replace(/^@/, "") })}
@@ -635,7 +636,7 @@ export function AgencyTab() {
                 />
               </div>
               <div>
-                <label className={LBL}>Téléphone</label>
+                <label className={LBL}><TitreChamp>Téléphone</TitreChamp></label>
                 <input
                   value={kit.contact.phone}
                   onChange={(e) => patchContact({ phone: e.target.value })}
@@ -645,7 +646,7 @@ export function AgencyTab() {
                 />
               </div>
               <div>
-                <label className={LBL}>Email</label>
+                <label className={LBL}><TitreChamp>Email</TitreChamp></label>
                 <input
                   value={kit.contact.email}
                   onChange={(e) => patchContact({ email: e.target.value })}

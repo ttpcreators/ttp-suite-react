@@ -10,6 +10,7 @@
 // Les jetons ne quittent jamais le serveur.
 // ============================================================================
 
+import { gfetch } from "./gfetch.ts";
 import { getAccessToken, getServiceClient } from "./google.ts";
 
 export type Box = "partnerships" | "talent";
@@ -83,6 +84,19 @@ export async function serviceAccountToken(scope: string, sujet?: string): Promis
 export function boxToken(sb: ReturnType<typeof getServiceClient>, box: Box, mode: "read" | "send" | "modify"): Promise<string> {
   if (box === "talent") return serviceAccountToken(SCOPE[mode]);
   return getAccessToken(sb);
+}
+
+/**
+ * Envoie un mail déjà écrit (mimeMessage, _shared/backup.ts) depuis la boîte du jeton. Envoi
+ * « media » : jusqu'à 35 Mo, pièces jointes comprises (le format JSON raw s'arrête à 5 Mo). Retenté
+ * sur 429 seulement : après un délai dépassé ou une erreur du serveur, Gmail a pu l'envoyer.
+ */
+export function envoyerMime(token: string, mime: string, delai = 30_000): Promise<Response> {
+  return gfetch("https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "message/rfc822" },
+    body: mime,
+  }, { timeoutMs: delai, retries: 2, retryStatuses: [429], retryNetwork: false });
 }
 
 /** Message d'erreur lisible pour l'app selon la cause. */

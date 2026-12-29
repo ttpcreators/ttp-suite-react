@@ -274,7 +274,7 @@ export function Echeances() {
 
       {rows.length === 0 ? (
         <div className="rounded-[24px] bg-surface p-8 text-center text-sm text-muted-foreground">
-          Aucun contrat suivi. Ajoute un contrat (représentation, marque ou UGC) pour être alerté avant sa fin.
+          Aucun contrat suivi
         </div>
       ) : (
         <div className="space-y-3">

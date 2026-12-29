@@ -1,6 +1,6 @@
 import { addDaysISO, localISO } from "./aujourdhui";
 import { dbUpdate } from "./db";
-import { collabDeepLink, openDeepLink, parseDeepLink } from "./deepLink";
+import { collabDeepLink, lienNotif, openDeepLink, parseDeepLink } from "./deepLink";
 import { markActivity } from "./mailReadSync";
 import { natif, type OuvertureNative } from "./natif";
 import { suivreRaccourci } from "./raccourcis";
@@ -17,7 +17,7 @@ export async function ouvrirDepuisIphone({ url, action }: OuvertureNative): Prom
   if (action.startsWith("raccourci:")) return suivreRaccourci(action.slice("raccourci:".length));
   const l = parseDeepLink(url);
   if (action && l && (await agir(action, l))) return;
-  openDeepLink(url);
+  openDeepLink(lienNotif(url));
 }
 
 type Lien = NonNullable<ReturnType<typeof parseDeepLink>>;

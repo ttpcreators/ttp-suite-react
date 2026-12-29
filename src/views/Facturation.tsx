@@ -1,3 +1,4 @@
+import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { peekInvoicePrefill, putInvoicePrefill, takeInvoicePrefill } from "@/lib/invoicePrefill";
 import { addDaysISO, collabAProposer, collabDepuisDevis, nextQuoteRef, quoteShownStatus, QUOTE_STATUS_LABEL, QUOTE_STATUS_OPTIONS, QUOTE_VALIDITY_DAYS, type QuoteShownStatus, type QuoteStatus } from "@/lib/quotes";
@@ -1364,7 +1365,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       const collabId = draft.collabId || invoices.find((x) => x.id === id)?.collab_id || null;
       const brand = draft.brand.trim();
       if (brand && factureDonneReversement({ kind: draft.kind, collabId }, (appData?.collabCashMode as Record<string, string> | undefined) ?? {}))
-        notifyCreator("brand-paid", draft.creator, texteMarqueAPaye(brand), undefined, brand);
+        notifyCreator("brand-paid", draft.creator, texteMarqueAPaye(brand), collabId ?? undefined, brand);
     }
     // Facture d'une collab passée « Payée » : la collab atteint « Paiement marque reçu » (jamais bloquant).
     if (!wasPaid && draft.status === "payee" && id) void autoFacturePayee(id, draft.collabId).then((msgs) => msgs.forEach((m) => toast(m)));
@@ -2613,7 +2614,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
             </>
           }
         >
-          <iframe title={`Document ${preview.ref}`} srcDoc={preview.html} sandbox="" className="h-[62vh] w-full rounded-lg border border-border bg-white" />
+          <FeuilleA4 title={`Document ${preview.ref}`} html={preview.html} className="h-[62vh] rounded-lg border border-border" />
         </Modal>
       )}
     </>

@@ -1,3 +1,4 @@
+import { estAppNative } from "@/lib/appNative";
 import { BellRing, ChevronRight, Share, SquarePlus, X } from "@/components/icons";
 import { HelpTip } from "@/components/ui/help-tip";
 import { Spin } from "@/components/ui/loader";
@@ -9,17 +10,20 @@ import type { EtapeNotif } from "@/lib/notifIncitation";
  * (règles dans src/lib/notifIncitation.ts). Petite exprès : les 3 questions de l'Accueil
  * restent visibles sans défiler (règle de Marc, CreatorSpace.tsx).
  *   • « installer » (iPhone, Safari) : les 2 gestes, Partager puis « Sur l'écran d'accueil » ;
- *   • « activer » : le bouton lance l'activation de src/lib/push.ts (usePush().enable).
+ *   • « activer » : le bouton lance l'activation de src/lib/push.ts (usePush().enable) ;
+ *   • « bloquees » : refusées dans le téléphone, où les autoriser (app iPhone : la page s'ouvre).
  * La croix replie la carte (« Plus tard », 3 jours) ; le « ? » détaille les gestes. Une fois
  * actives, les notifications se gèrent dans Menu › Réglages (PushCard).
  */
-export function NotifIncitationCarte({ etape, mails = false, busy, onEnable, onLater }: {
+export function NotifIncitationCarte({ etape, mails = false, busy, onEnable, onLater, onReglages }: {
   etape: EtapeNotif;
   /** Mail du créateur activé : ses nouveaux mails sont notifiés aussi (sinon on ne les promet pas). */
   mails?: boolean;
   busy: boolean;
   onEnable: () => void;
   onLater: () => void;
+  /** App iPhone : ouvre les Réglages au bon endroit. */
+  onReglages?: () => void;
 }) {
   const t = useT();
   const plusTard = (
@@ -67,6 +71,29 @@ export function NotifIncitationCarte({ etape, mails = false, busy, onEnable, onL
             </HelpTip>
           </li>
         </ol>
+      </section>
+    );
+  }
+
+  if (etape === "bloquees") {
+    return (
+      <section aria-label={t("Notifications bloquées")} className="mb-4 flex items-center gap-3 rounded-[20px] border border-border bg-surface px-4 py-3 shadow-card">
+        <BellRing className="h-5 w-5 shrink-0 text-wait" />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[14px] font-medium leading-snug text-foreground">{t("Notifications bloquées")}</h2>
+          <p className="text-[12px] leading-snug text-muted-foreground">{t("Ton agence ne peut pas te prévenir.")}</p>
+        </div>
+        {onReglages ? (
+          <button type="button" onClick={onReglages} className="flex h-11 min-w-[80px] shrink-0 items-center justify-center rounded-full bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
+            {t("Autoriser")}
+          </button>
+        ) : (
+          <HelpTip title={t("Notifications bloquées")} align="end">
+            <span>{t("iPhone : Réglages, puis Notifications, puis TTP Suite.")}</span>
+            {!estAppNative() && <span>{t("Android et ordinateur : touche l'icône à gauche de l'adresse du site, puis autorise les notifications.")}</span>}
+          </HelpTip>
+        )}
+        {plusTard}
       </section>
     );
   }
