@@ -11,6 +11,7 @@ import { fmtCompact } from "@/lib/timeSeries";
 import { cn, initials } from "@/lib/utils";
 import { keyboardProps } from "@/lib/inputKeyboard";
 import { IgDmStart } from "@/components/ig-dm-start";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { sansFormule } from "@/lib/fichierSur";
 
 /** Un post de collab (ig-sourcing mode « collabs ») et le résumé par marque. */
@@ -311,7 +312,7 @@ function StatsSheet({ u, s, roster, inScouting, adding, onClose, onAdd }: {
           {s.bio && <p className="mt-5 whitespace-pre-line text-[14px] leading-relaxed text-foreground">{s.bio}</p>}
           {s.website && <a href={/^https?:\/\//i.test(s.website) ? s.website : `https://${s.website}`} target="_blank" rel="noreferrer" className="mt-1 inline-block max-w-full truncate text-[13px] text-primary hover:underline">{s.website.replace(/^https?:\/\/(www\.)?/i, "")}</a>}
           <div className="mt-4 flex items-center gap-3 rounded-[20px] bg-field px-3.5 py-3">
-            <span className="text-[13px] text-muted-foreground">Email</span>
+            <span className="shrink-0 text-[13px] text-muted-foreground"><TitreChamp lecture>Email</TitreChamp></span>
             {s.email ? (
               <>
                 <span className="min-w-0 flex-1 truncate text-right text-[14px] font-medium text-foreground">{s.email}</span>

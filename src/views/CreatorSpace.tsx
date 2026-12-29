@@ -2564,18 +2564,15 @@ export function CreatorSpace({
 
   // Ligne de coordonnée : label (+ icône réseau) au-dessus, valeur dessous (qui peut
   // passer à la ligne, plus de troncature). Les champs vides sont masqués (plus épuré).
-  // Carte « bento » d'une coordonnée : label (+ icône réseau) + valeur + copie.
+  // Carte « bento » d'une coordonnée : titre avec son icône + valeur + copie.
   // Champs vides masqués. `wide` = carte pleine largeur (email, adresse).
-  const coordRow = (label: string, val: string | null, copyable = false, platform?: string, wide = false) => {
+  const coordRow = (label: string, val: string | null, copyable = false, wide = false) => {
     if (!val || !val.trim() || val === "—") return null;
     // Téléphone : une ligne simple, qu'on touche pour copier (plus de cartes dans la carte).
     if (iosPhone) {
       const ligne = (
         <>
-          <span className="flex shrink-0 items-center gap-1.5 text-[15px] text-muted-foreground">
-            {platform ? <PlatformIcon platform={platform} className="h-4 w-4 text-foreground" /> : null}
-            {label}
-          </span>
+          <span className="shrink-0 text-[15px] text-muted-foreground"><TitreChamp lecture>{label}</TitreChamp></span>
           <span className="min-w-0 flex-1 break-words text-right text-[15px] font-medium text-foreground">{val}</span>
           {copyable && <Copy aria-hidden className="h-4 w-4 shrink-0 text-faint" />}
         </>
@@ -2599,10 +2596,7 @@ export function CreatorSpace({
     }
     return (
       <div className={cn("rounded-xl border border-border bg-panel/40 p-3 transition-colors hover:bg-rowhover", wide && "sm:col-span-2")}>
-        <div className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
-          {platform ? <PlatformIcon platform={platform} className="h-3.5 w-3.5 text-foreground" /> : null}
-          {label}
-        </div>
+        <div className="mb-1.5 text-[12px] font-medium text-muted-foreground"><TitreChamp lecture>{label}</TitreChamp></div>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 break-words text-[13px] font-medium text-foreground">{val}</div>
           {copyable && (
@@ -4350,15 +4344,15 @@ export function CreatorSpace({
                     })()}
                     <dl className="mt-3 flex flex-col gap-2.5 text-[14px]">
                       <div className="flex items-start justify-between gap-3">
-                        <dt className="shrink-0 text-muted-foreground">{t("Livrables")}</dt>
+                        <dt className="shrink-0 text-muted-foreground"><TitreChamp lecture>{t("Livrables")}</TitreChamp></dt>
                         <dd className="min-w-0 text-right font-medium text-foreground [overflow-wrap:anywhere]">{b.deliverables || t("Livrables à préciser")}</dd>
                       </div>
                       <div className="flex items-center justify-between gap-3">
-                        <dt className="text-muted-foreground">{t("Échéance")}</dt>
+                        <dt className="text-muted-foreground"><TitreChamp lecture>{t("Échéance")}</TitreChamp></dt>
                         <dd className="font-medium tabular-nums text-foreground">{toISODate(b.due) ? shortDay(toISODate(b.due)) : frDate(b.due)}</dd>
                       </div>
                       <div className="flex items-center justify-between gap-3">
-                        <dt className="text-muted-foreground">{t("Statut")}</dt>
+                        <dt className="text-muted-foreground"><TitreChamp lecture>{t("Statut")}</TitreChamp></dt>
                         <dd className="w-[150px] max-w-[60%]">
                           <StatusSelect value={briefKey(b.status ?? "attente")} options={opts.brief} onChange={(v) => setBriefStatus(b.id, v)} />
                         </dd>
@@ -5267,11 +5261,11 @@ export function CreatorSpace({
                           {coordRow(t("Téléphone"), creator?.phone ?? null, true)}
                           {coordRow(t("SIREN"), creator?.siren ?? null, true)}
                           {coordRow(t("Naissance"), frDate(creator?.birth))}
-                          {coordRow(t("Instagram"), creator?.instagram ?? null, true, "instagram")}
-                          {coordRow(t("TikTok"), creator?.tiktok ?? null, true, "tiktok")}
-                          {coordRow(t("Email perso"), creator?.email ?? null, true, undefined, true)}
-                          {coordRow(t("Email pro"), creator?.email_pro ?? null, true, undefined, true)}
-                          {coordRow(t("Adresse"), creator?.address ?? null, true, undefined, true)}
+                          {coordRow(t("Instagram"), creator?.instagram ?? null, true)}
+                          {coordRow(t("TikTok"), creator?.tiktok ?? null, true)}
+                          {coordRow(t("Email perso"), creator?.email ?? null, true, true)}
+                          {coordRow(t("Email pro"), creator?.email_pro ?? null, true, true)}
+                          {coordRow(t("Adresse"), creator?.address ?? null, true, true)}
                         </motion.div>
                       )}
                     </AnimatePresence>

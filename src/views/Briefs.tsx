@@ -33,6 +33,7 @@ import { PageHeaderRow } from "@/components/ui/page-header";
 import { CreatorPickerField } from "@/components/ui/creator-picker";
 import { useBlockedCreators } from "@/lib/useExclusivites";
 import { CollabField, ObjectCollabLink, linkNewToCollab, useCollabsLite } from "@/components/collab-links";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { guessCollabId } from "@/lib/collabLinks";
 import { briefDealKind } from "@/lib/dealKind";
 import { DealBadge } from "@/components/ui/deal-badge";
@@ -532,7 +533,7 @@ export function Briefs() {
                 <dl className="mt-3 divide-y divide-border text-[13px]">
                   {([["Livrables", deliverables], ["Budget", budget], ["Objectif", objectif]] as const).filter(([, v]) => v).map(([l, v]) => (
                     <div key={l} className="flex gap-3 py-1.5">
-                      <dt className="w-20 shrink-0 text-muted-foreground">{l}</dt>
+                      <dt className="w-24 shrink-0 text-muted-foreground"><TitreChamp lecture>{l}</TitreChamp></dt>
                       <dd className="min-w-0 flex-1 leading-snug text-foreground">{v}</dd>
                     </div>
                   ))}

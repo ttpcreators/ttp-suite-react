@@ -180,11 +180,11 @@ export function AddMenuButton({ label, items, navBar }: { label: string; items: 
  */
 export type FormeChamp = "ligne" | "nu" | "pile";
 
-export function Field({ label, children, className = "", icon, forme = "pile" }: { label: string; children: ReactNode; className?: string; /** Remplace l'icône trouvée d'après le titre. */ icon?: LucideIcon; forme?: FormeChamp }) {
+export function Field({ label, children, className = "", icon, forme = "pile", lecture }: { label: string; children: ReactNode; className?: string; /** Remplace l'icône trouvée d'après le titre. */ icon?: LucideIcon; forme?: FormeChamp; /** Un filtre : l'icône d'une ligne qu'on lit, pas d'un champ où écrire. */ lecture?: boolean }) {
   if (useDansFeuille())
     return (
       <label className="ligne-champ" data-forme={forme}>
-        <span className={forme === "nu" ? "sr-only" : "ligne-titre"}><TitreChamp icone={icon}>{label}</TitreChamp></span>
+        <span className={forme === "nu" ? "sr-only" : "ligne-titre"}><TitreChamp icone={icon} lecture={lecture}>{label}</TitreChamp></span>
         <span className="ligne-valeur"><DansLigne.Provider value={forme === "ligne"}>{children}</DansLigne.Provider></span>
       </label>
     );

@@ -449,7 +449,7 @@ function CopyField({ label, value, href }: { label: string; value: string; /** L
   const v = value && value.trim() && value.trim() !== "—" ? value.trim() : "";
   const text = (
     <>
-      <div className="text-[11px] font-medium text-muted-foreground">{label}</div>
+      <div className="text-[11px] font-medium text-muted-foreground"><TitreChamp lecture>{label}</TitreChamp></div>
       <div className={cn("truncate text-[13px]", !v ? "text-faint" : href ? "text-primary" : "text-foreground")}>{v || EMPTY}</div>
     </>
   );
@@ -1713,7 +1713,7 @@ export function Contacts() {
           {/* L'essentiel */}
           <div className="divide-y divide-border rounded-[20px] bg-panel text-[13px]">
             <div className={infoRow}>
-              <span className="text-muted-foreground">Email</span>
+              <span className="shrink-0 text-muted-foreground"><TitreChamp lecture>Email</TitreChamp></span>
               {row.email ? (
                 <span className="flex min-w-0 items-center gap-1">
                   <span className="truncate font-medium text-foreground" title={row.email}>{row.email}</span>
@@ -1732,26 +1732,26 @@ export function Contacts() {
               )}
             </div>
             <div className={infoRow}>
-              <span className="text-muted-foreground">Catégorie</span>
+              <span className="shrink-0 text-muted-foreground"><TitreChamp lecture>Catégorie</TitreChamp></span>
               <span className="truncate font-medium text-foreground">{row.tag || EMPTY}</span>
             </div>
             {origineLabel(row.origine) && (
               <div className={infoRow}>
-                <span className="text-muted-foreground">Origine</span>
+                <span className="shrink-0 text-muted-foreground"><TitreChamp lecture>Origine</TitreChamp></span>
                 <span className="truncate font-medium text-foreground" title={origineTitre(row.origine, row.origine_detail) ?? undefined}>
                   {origineTitre(row.origine, row.origine_detail)}
                 </span>
               </div>
             )}
             <div className={infoRow}>
-              <span className="text-muted-foreground">Dernier échange</span>
+              <span className="shrink-0 text-muted-foreground"><TitreChamp lecture>Dernier échange</TitreChamp></span>
               <span className={cn("truncate font-medium tabular-nums", info.days == null ? "text-faint" : info.due ? TONE_TEXT.wait : "text-foreground")}>
                 {info.days == null ? EMPTY : fmtAgoDays(info.days)}
               </span>
             </div>
             {row.creator && (
               <div className={infoRow}>
-                <span className="text-muted-foreground">Ajouté par</span>
+                <span className="shrink-0 text-muted-foreground"><TitreChamp lecture>Ajouté par</TitreChamp></span>
                 <span className="truncate font-medium text-signaltext">{titleCase(row.creator)}</span>
               </div>
             )}

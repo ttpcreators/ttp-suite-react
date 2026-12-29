@@ -18,6 +18,7 @@ import { MotionTabs, MotionTabsList, MotionTabsTrigger } from "@/components/ui/m
 import { PhoneDropdown } from "@/components/ui/phone-dropdown";
 import { IosActionSheet, Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
 import { ContractRelanceDialog } from "@/components/contracts/contract-relance";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import {
   CT_TYPES,
   STATUSES,
@@ -492,7 +493,7 @@ function ContractLine({
 function Cell({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
     <div role="cell" className={cn("min-w-0", className)}>
-      <div className="mb-0.5 text-[12px] text-muted-foreground md:hidden">{label}</div>
+      <div className="mb-0.5 text-[12px] text-muted-foreground md:hidden"><TitreChamp lecture>{label}</TitreChamp></div>
       {children}
     </div>
   );

@@ -7,6 +7,7 @@ import { IosSheet, useIosPhone } from "@/components/mobile/ios-sheet";
 import { Field } from "./form";
 import { PhoneDropdown } from "./phone-dropdown";
 import { BOUTON_LIGNE, DansFeuille } from "./feuille-contexte";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /**
  * Filtres d'une page : un bouton « Filtres » (nombre de filtres actifs) qui ouvre
@@ -81,7 +82,7 @@ export function FilterPanel({
               <div className="feuille-champs px-4 pt-4">
                 <DansFeuille.Provider value>
                   {groups.map((g) => (
-                    <Field key={g.id} label={g.label} forme="ligne">
+                    <Field key={g.id} label={g.label} forme="ligne" lecture>
                       <PhoneDropdown label={g.label} value={g.value} onChange={g.onChange} className={BOUTON_LIGNE} items={g.options} />
                     </Field>
                   ))}
@@ -123,7 +124,7 @@ export function FilterPanel({
           <div className={cn("grid gap-4", groups.length > 1 && "sm:grid-cols-2")}>
             {groups.map((g) => (
               <div key={g.id} className="flex flex-col gap-2">
-                <span className="text-[12px] font-medium text-muted-foreground">{g.label}</span>
+                <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp lecture>{g.label}</TitreChamp></span>
                 <Tabs
                   size="sm"
                   label={g.label}

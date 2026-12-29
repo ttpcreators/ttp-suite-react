@@ -1,5 +1,6 @@
 import { MailAvatar } from "@/components/mail-avatar";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { brandInitials } from "@/lib/mailAvatar";
 import { cn } from "@/lib/utils";
 
@@ -92,7 +93,7 @@ export function DetailRows({ rows }: { rows: [string, React.ReactNode][] }) {
     <dl className="divide-y divide-border rounded-[20px] bg-panel">
       {rows.map(([k, v]) => (
         <div key={k} className="flex min-h-11 items-center justify-between gap-4 px-4 py-2.5">
-          <dt className="shrink-0 text-[13px] text-muted-foreground">{k}</dt>
+          <dt className="shrink-0 text-[13px] text-muted-foreground"><TitreChamp lecture>{k}</TitreChamp></dt>
           <dd className="min-w-0 text-right text-[14px] font-medium text-foreground [overflow-wrap:anywhere]">{v}</dd>
         </div>
       ))}
