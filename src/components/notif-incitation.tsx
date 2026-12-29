@@ -1,3 +1,4 @@
+import { estAppNative } from "@/lib/appNative";
 import { BellRing, ChevronRight, Share, SquarePlus, X } from "@/components/icons";
 import { HelpTip } from "@/components/ui/help-tip";
 import { Spin } from "@/components/ui/loader";
@@ -89,7 +90,7 @@ export function NotifIncitationCarte({ etape, mails = false, busy, onEnable, onL
         ) : (
           <HelpTip title={t("Notifications bloquées")} align="end">
             <span>{t("iPhone : Réglages, puis Notifications, puis TTP Suite.")}</span>
-            <span>{t("Android et ordinateur : touche l'icône à gauche de l'adresse du site, puis autorise les notifications.")}</span>
+            {!estAppNative() && <span>{t("Android et ordinateur : touche l'icône à gauche de l'adresse du site, puis autorise les notifications.")}</span>}
           </HelpTip>
         )}
         {plusTard}

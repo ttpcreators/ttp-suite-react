@@ -5,6 +5,7 @@ import { Spin } from "@/components/ui/loader";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { toast } from "@/components/ui/toast";
+import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { supabase } from "@/lib/supabase";
 import { fmtAgo, fmtEr, igWhyText, noteQuota } from "@/lib/instagram";
 import { fmtCompact } from "@/lib/timeSeries";
@@ -67,12 +68,7 @@ function CreatorCollabs({ u, onLeave }: { u: string; onLeave?: () => void }) {
     const lines = [["Date", "Marques", "Format", "Payé", "Likes", "Commentaires", "Engagement %", "Lien", "Texte"], ...shown.map((p) => [
       fmtDate(p.at), p.brands.map((b) => `@${b}`).join(" "), p.kind, p.paid ? "oui" : "non", p.likes ?? "masqués", p.comments, p.er ?? "", p.url, p.caption,
     ])].map((l) => l.map(cell).join(";"));
-    const url = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `collabs-${u}-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+    telechargerFichier(new File(["\ufeff" + lines.join("\r\n")], `collabs-${u}-${new Date().toISOString().slice(0, 10)}.csv`, { type: "text/csv;charset=utf-8" }));
   };
   const seg = (on: boolean) => cn("h-8 rounded-full px-3 text-[12.5px] font-medium transition-colors", on ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground");
 

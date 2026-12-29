@@ -27,6 +27,10 @@ type Pont = {
   barreVisible(o: { visible: boolean; anime: boolean }): Promise<void>;
   vibrer(o: { type: string }): Promise<void>;
   apercu(o: { url: string; nom: string }): Promise<{ ouvert: boolean }>;
+  /** Un fichier fabriqué par l'app (base64) : visionneuse d'iOS, avec Partager, Enregistrer et Imprimer. */
+  fichier(o: { nom: string; contenu: string }): Promise<{ ouvert: boolean }>;
+  /** Un document HTML de l'app en PDF A4 (`contrat` : marges et paraphes des contrats), même visionneuse. */
+  pdf(o: { html: string; nom: string; contrat: boolean }): Promise<{ ouvert: boolean }>;
   prete(): Promise<void>;
   agenda(o: { titre: string; notes: string; debut: number; fin: number; journee: boolean; lien?: string }): Promise<{ ajoute: boolean }>;
   raccourcis(o: { actions: { id: string; titre: string; symbole: string }[] }): Promise<void>;

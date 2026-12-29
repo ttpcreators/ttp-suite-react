@@ -1,3 +1,26 @@
+import { toast } from "@/components/ui/toast";
+import { estAppNative } from "./appNative";
+import { natif } from "./natif";
+import { pdfAttachmentName } from "./pdfLayout";
+
+let enCours = false;
+async function pdfIphone(html: string): Promise<void> {
+  if (enCours) return; // deux appuis de suite : un seul document
+  enCours = true;
+  try {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const r = await natif((p) => p.pdf({ html, nom: pdfAttachmentName(doc.title), contrat: !!doc.querySelector(".ct") }));
+    if (!r?.ouvert) toast("PDF non créé, réessaie");
+  } finally {
+    enCours = false;
+  }
+}
+
+/** Dit où choisir « PDF » dans la fenêtre d'impression (ordinateur ; l'app iPhone ouvre le PDF). */
+export function aideImpression(): void {
+  if (!estAppNative()) toast("Dans la fenêtre : choisis « Enregistrer au format PDF »");
+}
+
 /**
  * Ouvre la boîte d'impression du navigateur sur un document HTML → l'utilisateur
  * choisit « Enregistrer au format PDF » (destination PDF). 0 €, texte NET
@@ -7,8 +30,12 @@
  * après impression. Le nom de fichier proposé = le <title> du document HTML : Chrome
  * prend celui de la PAGE (pas de l'iframe), donc on le prête à la page le temps
  * d'imprimer, puis on remet l'ancien.
+ *
+ * App iPhone : iOS n'imprime pas depuis une page. `TTPPdf.swift` en fait un vrai PDF, ouvert
+ * dans la visionneuse (partager, enregistrer, imprimer).
  */
 export function printHtml(html: string): void {
+  if (estAppNative()) return void pdfIphone(html);
   const iframe = document.createElement("iframe");
   iframe.setAttribute("aria-hidden", "true");
   iframe.style.position = "fixed";

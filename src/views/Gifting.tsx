@@ -404,7 +404,7 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
           const photoOf = (name?: string | null) => (name ? creators.find((c) => c.name.toLowerCase() === name.toLowerCase())?.photo_url ?? null : null);
           return (
             <div className="grid items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
-              <div className={cn(phoneDetail && "max-lg:hidden")}>
+              <div className={cn("min-w-0", phoneDetail && "max-lg:hidden")}>
                 <MasterList
                   groups={GIFT_STATUS.map((st) => ({ key: st.value, label: st.label, items: shown.filter((g) => (g.status ?? "recu") === st.value) }))}
                   selectedId={sel?.id}

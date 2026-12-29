@@ -1,4 +1,5 @@
 import { TtpPlanning } from "@/components/icons/ttp-icons";
+import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { contexte, programmer } from "@/lib/programmer";
 import { InstagramGlyph, WhatsAppGlyph } from "@/components/ui/canal-icons";
 import { SwipeRow } from "@/components/mobile/swipe-row";
@@ -1128,16 +1129,7 @@ export function Contacts() {
       return;
     }
     const csv = buildCsv(toExport);
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `contacts-ttp-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    // Révocation différée : sinon le téléchargement peut être annulé (Safari).
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    telechargerFichier(new File([csv], `contacts-ttp-${new Date().toISOString().slice(0, 10)}.csv`, { type: "text/csv;charset=utf-8" }));
     toast(`${toExport.length} contact${toExport.length > 1 ? "s" : ""} exporté${toExport.length > 1 ? "s" : ""} ✓`);
   };
 

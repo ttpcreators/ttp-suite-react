@@ -5,6 +5,7 @@ import { PageHeaderRow } from "@/components/ui/page-header";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { toast } from "@/components/ui/toast";
+import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { formatEuro } from "@/lib/money";
 import { periodName, socialRate, type ComptaDetail, type ComptaInvoice, type ComptaSettings, type InvoiceLine } from "@/lib/compta";
 import {
@@ -72,14 +73,7 @@ export function ComptaAnnee({ lines, invoices, details, payouts, settings, regle
         await navigator.share({ files: [file] });
         return;
       }
-      const url = URL.createObjectURL(file);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = file.name;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      telechargerFichier(file);
       toast("Dossier téléchargé ✓");
     } catch (e) {
       if ((e as Error)?.name === "AbortError") return; // partage fermé

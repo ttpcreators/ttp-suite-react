@@ -1,3 +1,4 @@
+import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useState } from "react";
 import { Pencil, Share2, Download, LayoutGrid, List, Table2, Trash2, Send, Eye, X, FileText, Activity } from "@/components/icons";
@@ -21,7 +22,7 @@ import { StatsBento } from "@/components/ui/stats-bento";
 import { useCreators } from "@/lib/useCreators";
 import { cn, titleCase } from "@/lib/utils";
 import { DebriefCalculator, ShotStrip, useShotUrls, resolveShots, type CalcState } from "@/views/DebriefCalculator";
-import { printHtml } from "@/lib/printPdf";
+import { aideImpression, printHtml } from "@/lib/printPdf";
 import { pdfFileTitle, pdfShell, pdfHeading, pdfMeta, pdfSection, pdfKpis, pdfTicks, pdfShots } from "@/lib/pdfDoc";
 import { totalsOf as engTotals, parseNum as engParse, fmtCompact, fmtPct, allHaveReach, singlePlatform } from "@/lib/engagement";
 import { campaignCosts } from "@/lib/pricing";
@@ -713,16 +714,7 @@ export function Debrief() {
   }
 
   function downloadDebrief(d: Debrief) {
-    const blob = new Blob([debriefToText(d)], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `debrief-${safeName(d.brand)}.txt`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    // Révocation différée : sinon le téléchargement peut être annulé (Safari).
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    telechargerFichier(new File([debriefToText(d)], `debrief-${safeName(d.brand)}.txt`, { type: "text/plain;charset=utf-8" }));
     toast("Debrief téléchargé ✓");
   }
 
@@ -755,7 +747,7 @@ export function Debrief() {
   // de « geste utilisateur perdu » comme avec window.open.
   async function printDebrief(d: Debrief) {
     printHtml(debriefPdfHTML(d, await resolveShots(d.calc?.shots)));
-    toast("Dans la fenêtre : choisis « Enregistrer au format PDF »");
+    aideImpression();
   }
   async function sendDebriefEmail() {
     if (!shareD || shareSending) return;

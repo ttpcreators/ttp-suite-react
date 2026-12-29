@@ -151,7 +151,7 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
       teamNames(),
       supabase.from("creators").select("id,name,birth,status"),
       // Concepts proposés par les créateurs (colonnes du SQL 2026-11-23 ; absentes : aucune ligne).
-      supabase.from("briefs").select("id,brand,creator,concept,concept_status,concept_at").eq("concept_status", "propose"),
+      supabase.from("briefs").select("id,brand,creator,collab_id,concept,concept_status,concept_at").eq("concept_status", "propose"),
       // Compteur anonyme des media kits (SQL 2026-12-16 ; table absente : aucune ligne).
       supabase.from("mediakit_ouvertures").select("creator_id,jour,n").eq("jour", ilYAJours(todayStr, 1)),
     ]).then(([inv, br, ev, app, tdC, idC, evC, mailIn, bugs, mailAvis, mailNotes, team, names, crea, conc, kits]) => {
@@ -355,13 +355,14 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
       if (conc.error) {
         if (!conceptColumnsMissing(conc.error)) console.warn("Concepts à valider non lus:", conc.error.message);
       } else {
-        ((conc.data as { id: string; brand: string | null; creator: string | null; concept: string | null; concept_status: string | null; concept_at: string | null }[]) ?? [])
+        ((conc.data as { id: string; brand: string | null; creator: string | null; concept: string | null; collab_id: string | null; concept_status: string | null; concept_at: string | null }[]) ?? [])
           .filter((b) => conceptState(b) === "propose")
           .forEach((b) =>
             out.push({
               id: `concept:${b.id}:${b.concept_at ?? ""}`,
               title: "Concept à valider",
-              page: "collabs",
+              page: b.collab_id ? "collabs" : "briefs",
+              link: b.collab_id ? lienVue("collabs", b.collab_id) : lienVue("briefs", b.id),
               description: `${b.brand?.trim() || EMPTY}${b.creator ? ` × ${titleCase(b.creator)}` : ""}`,
               time: b.concept_at ? agoLabel(b.concept_at) : "en attente",
               kind: "brief",

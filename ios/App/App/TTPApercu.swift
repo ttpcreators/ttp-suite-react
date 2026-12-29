@@ -23,12 +23,7 @@ final class TTPApercu: NSObject, QLPreviewControllerDataSource, QLPreviewControl
             } catch { return false }
         }
         func montrer() {
-            let source = TTPApercu(cible)
-            let v = QLPreviewController()
-            v.dataSource = source
-            v.delegate = source
-            ouvert = source
-            (hote.presentedViewController ?? hote).present(v, animated: true)
+            presenter(cible, depuis: hote)
             fini(true)
         }
         if adresse == "demo" {
@@ -41,14 +36,40 @@ final class TTPApercu: NSObject, QLPreviewControllerDataSource, QLPreviewControl
             // Le fichier reçu disparaît à la fin de ce bloc : on le range tout de suite.
             let bon = (reponse as? HTTPURLResponse)?.statusCode == 200 && recu.map { ranger($0, copie: false) } == true
             DispatchQueue.main.async {
-                attente?.removeFromSuperview()
-                attente = nil
+                finirAttente()
                 if bon { montrer() } else { fini(false) }
             }
         }.resume()
     }
 
-    private static func patienter(sur vue: UIView?) {
+    /// Un fichier fabriqué par l'app (PDF d'une facture, export en tableau) : iOS n'imprime pas et ne
+    /// télécharge pas depuis une page, la visionneuse sait faire les deux.
+    static func montrer(_ contenu: Data, nom: String, depuis hote: UIViewController) -> Bool {
+        let dossier = FileManager.default.temporaryDirectory.appendingPathComponent("apercu-\(UUID().uuidString)", isDirectory: true)
+        let cible = dossier.appendingPathComponent(nom.replacingOccurrences(of: "/", with: "-"))
+        do {
+            try FileManager.default.createDirectory(at: dossier, withIntermediateDirectories: true)
+            try contenu.write(to: cible, options: .completeFileProtection)
+        } catch { return false }
+        presenter(cible, depuis: hote)
+        return true
+    }
+
+    private static func presenter(_ fichier: URL, depuis hote: UIViewController) {
+        let source = TTPApercu(fichier)
+        let v = QLPreviewController()
+        v.dataSource = source
+        v.delegate = source
+        ouvert = source
+        (hote.presentedViewController ?? hote).present(v, animated: true)
+    }
+
+    static func finirAttente() {
+        attente?.removeFromSuperview()
+        attente = nil
+    }
+
+    static func patienter(sur vue: UIView?) {
         guard let vue, attente == nil else { return }
         let roue = UIActivityIndicatorView(style: .large)
         roue.center = CGPoint(x: vue.bounds.midX, y: vue.bounds.midY)

@@ -57,7 +57,7 @@ export function ContractDocument({ html, title, meta, actions }: { html: string;
   return (
     <section className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3 sm:px-5">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 max-sm:basis-full">
           <div className="text-[14px] font-medium text-foreground">Document</div>
           {meta && <div className="truncate text-[12px] text-muted-foreground">{meta}</div>}
         </div>

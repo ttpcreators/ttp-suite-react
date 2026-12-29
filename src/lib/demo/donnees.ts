@@ -4,6 +4,7 @@
  */
 import { langueAppareil } from "@/lib/i18n";
 import { STEP_COUNT } from "../collabs";
+import { bilanDemo, donneesAgence } from "./agence";
 import { ASSOCIE_DEMO, COMPTE_DEMO, type RoleDemo } from "./etat";
 
 export type Ligne = Record<string, unknown>;
@@ -186,8 +187,9 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
     ["tache", "Studio Velta", "Date de tournage à confirmer", "Proposer mardi ou jeudi matin."],
   ] as const).map(([type, cible, contexte, contenu], i) => ({ id: uid("8", i + 1), type, cible, contexte, contenu, lien_spark: null, statut: "a_valider", cree_le: iso(0, 8), traite_le: null, agent_id: agents[0].id, outil: null, cree_par: null, grant_id: null, reporte_jusqu: null }));
 
+  const suite = role === "agency" ? donneesAgence({ uid, iso, jour, creators }) : { tables: {}, reglages: {} };
   const module_rows: Ligne[] = [
-    { id: uid("b", 1), module: "__app_state__", a: JSON.stringify({ objectifs: null, engagementHistory: mesures, creatorJournal: journal, mailSettings: { signatureHtml: SIGNATURE_DEMO, signatureOn: true, delaySec: 10 } }), created_at: iso(-300) },
+    { id: uid("b", 1), module: "__app_state__", a: JSON.stringify({ objectifs: null, engagementHistory: mesures, creatorJournal: journal, mailSettings: { signatureHtml: SIGNATURE_DEMO, signatureOn: true, delaySec: 10 }, ...suite.reglages }), created_at: iso(-300) },
     { id: uid("b", 2), module: "__finance_state__", a: JSON.stringify({}), created_at: iso(-300) },
   ];
   const profil = { user_id: COMPTE_DEMO[role], role, creator_name: role === "creator" ? nom(0) : null, agency_role: role === "agency" ? "founder" : null, display_name: role === "creator" ? nom(0) : "Camille", created_at: iso(-300) };
@@ -221,7 +223,7 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
   const ig_messages = DMS.flatMap(([, , , , j, h, l], i) => l.map(([me, text], k) => ({ id: `dm${i + 1}-${k}`, thread_id: `dm${i + 1}`, at: new Date(Date.parse(iso(j, h)) - (l.length - 1 - k) * 420_000).toISOString(), me, text, media: null })));
   const ig_sync_state = [{ key: "inbox", data: { ok: true, threads: DMS.length, left: 0, me: "agence.demo" }, at: iso(0, 9) }];
   const creator_mail_settings = [{ creator: nom(0), alias: "nina@example.com", aliases: null, label_id: null, label_name: null, enabled: true }];
-  const tous: Tables = { creator_mail_settings, agents, actions, ig_threads, ig_messages, ig_sync_state, messages: nouvelles, profiles: [profil], creators, collabs, todos, events, briefs, contacts, invoices, ideas, gifting, module_rows, prospects, documents, agency_activity, creator_roadmap };
+  const tous: Tables = { ...suite.tables, creator_mail_settings, agents, actions, ig_threads, ig_messages, ig_sync_state, messages: nouvelles, profiles: [profil], creators, collabs, todos, events, briefs, contacts, invoices, ideas, gifting, module_rows, prospects, documents, agency_activity, creator_roadmap };
   // Côté créateur, les règles de la base ne laissent voir que ses lignes : même chose ici.
   const tables: Tables = role === "agency" ? tous : {
     ...tous, creators: creators.slice(0, 1), collabs: collabs.filter(aMoi), events: events.filter(aMoi), briefs: briefs.filter(aMoi), messages: nouvelles.filter(aMoi), invoices: invoices.filter(aMoi), documents: documents.filter(aMoi), agents: [], actions: [], ig_threads: [], ig_messages: [], ig_sync_state: [], prospects: [], contacts: [], module_rows: [], agency_activity: [],
@@ -247,6 +249,7 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
       return c.action ? { ok: true, action: c.action } : { ok: true, messages: i < 0 ? [] : messages(i) };
     }
     if (f === "creator-mail") return mailsCreateur(c);
+    if (f === "debrief-history") return { debriefs: role === "creator" ? [bilanDemo(nom(0))] : [] };
     if (f === "creator-history") return { entries: mesures.filter(aMoi) };
     if (f === "creator-report") {
       const releves = creators[0].followers_history.map((h) => ({ d: h.date, f: h.ig }));

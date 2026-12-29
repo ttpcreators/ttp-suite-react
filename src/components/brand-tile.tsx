@@ -60,6 +60,7 @@ export function MasterList<T extends { id: string }>({ groups, selectedId, onPic
             {g.items.map((it) => {
               const on = selectedId === it.id;
               const r = row(it, on);
+              // Téléphone : la liste occupe l'écran, aucune ligne n'est « ouverte à côté » : le bleu attend l'ordinateur.
               return (
                 <button
                   key={it.id}
@@ -68,15 +69,15 @@ export function MasterList<T extends { id: string }>({ groups, selectedId, onPic
                   aria-current={on ? "true" : undefined}
                   className={cn(
                     "flex min-h-11 w-full items-center gap-3 rounded-[20px] px-2.5 py-2 text-left transition-[background-color,transform] duration-[var(--dur-press)] active:scale-[0.99]",
-                    on ? "bg-primary text-primary-foreground" : "hover:bg-rowhover",
+                    on ? "max-lg:hover:bg-rowhover lg:bg-primary lg:text-primary-foreground" : "hover:bg-rowhover",
                   )}
                 >
                   {r.tile}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14px] font-semibold" title={r.title}>{r.title}</span>
-                    {r.sub && <span className={cn("block truncate text-[12px]", on ? "text-primary-foreground/80" : "text-muted-foreground")}>{r.sub}</span>}
+                    {r.sub && <span className={cn("block truncate text-[12px]", "text-muted-foreground", on && "lg:text-primary-foreground/80")}>{r.sub}</span>}
                   </span>
-                  {r.right && <span className={cn("shrink-0 text-[12px] font-semibold tabular-nums", on ? "text-primary-foreground/90" : "text-muted-foreground")}>{r.right}</span>}
+                  {r.right && <span className={cn("shrink-0 text-[12px] font-semibold tabular-nums", "text-muted-foreground", on && "lg:text-primary-foreground/90")}>{r.right}</span>}
                 </button>
               );
             })}

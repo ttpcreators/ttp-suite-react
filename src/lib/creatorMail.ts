@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import DOMPurify from "dompurify";
+import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { supabase } from "@/lib/supabase";
 import { linkifyHtml } from "@/lib/mailSend";
 
@@ -462,14 +463,7 @@ export function saveBase64(data: string, filename: string) {
   const bin = atob(data);
   const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
   // Type forcé en binaire : le fichier est enregistré, jamais interprété par la page.
-  const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename || "piece-jointe";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  telechargerFichier(new File([bytes], filename || "piece-jointe", { type: "application/octet-stream" }));
 }
 
 /** Le mail contient-il un historique cité (réponse précédente recopiée) ? */

@@ -195,6 +195,7 @@ export const EN_SHARED: Record<string, string> = {
   "Autoriser": "Allow",
   "quand le téléphone le demande.": "when your phone asks.",
   "Si tu avais refusé :": "If you said no before:",
+  "autorise.": "allow.",
   "autorise. (Sur Android / ordinateur : clique « Activer » et autorise.)": "allow. (On Android or a computer: click “Turn on” and allow.)",
 
   // ── Mails ──────────────────────────────────────────────────────────────────

@@ -143,22 +143,22 @@ export function PushCard({ mails = false }: { mails?: boolean }) {
         onClose={() => setHelpOpen(false)}
         icon={<HelpCircle className="h-5 w-5 text-primary" />}
         title={t("Comment recevoir mes notifications")}
-        description={t("En 3 étapes selon ton appareil.")}
+        description={estAppNative() ? undefined : t("En 3 étapes selon ton appareil.")}
         primaryLabel={t("J'ai compris")}
         onPrimary={() => setHelpOpen(false)}
       >
         <ol className="flex flex-col gap-3">
-          <li className="flex gap-3">
+          {!estAppNative() && <li className="flex gap-3">
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><Smartphone className="h-4 w-4" /></span>
             <div><span className="font-medium text-foreground">{t("iPhone d'abord :")}</span> {t("Partager → « Ajouter à l'écran d'accueil », puis ouvre l'app")} <span className="font-medium text-foreground">{t("depuis son icône")}</span> {t("(obligatoire pour les notifs iOS).")}</div>
-          </li>
+          </li>}
           <li className="flex gap-3">
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><Bell className="h-4 w-4" /></span>
             <div>{t("Reviens ici")} → <span className="font-medium text-foreground">{t("Activer")}</span> → <span className="font-medium text-foreground">{t("Autoriser")}</span> {t("quand le téléphone le demande.")}</div>
           </li>
           <li className="flex gap-3">
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><Shield className="h-4 w-4" /></span>
-            <div>{t("Si tu avais refusé :")} <span className="font-medium text-foreground">{t("Réglages → Notifications → TTP Suite")}</span> → {t("autorise. (Sur Android / ordinateur : clique « Activer » et autorise.)")}</div>
+            <div>{t("Si tu avais refusé :")} <span className="font-medium text-foreground">{t("Réglages → Notifications → TTP Suite")}</span> → {estAppNative() ? t("autorise.") : t("autorise. (Sur Android / ordinateur : clique « Activer » et autorise.)")}</div>
           </li>
         </ol>
       </WelcomeModal>

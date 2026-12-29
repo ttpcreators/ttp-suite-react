@@ -24,6 +24,8 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "barreVisible", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "vibrer", returnType: CAPPluginReturnNone),
         CAPPluginMethod(name: "apercu", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "fichier", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pdf", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "prete", returnType: CAPPluginReturnNone),
         CAPPluginMethod(name: "agenda", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "raccourcis", returnType: CAPPluginReturnPromise),
@@ -134,6 +136,29 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async {
             guard let hote = self.bridge?.viewController else { return call.reject("Écran absent") }
             TTPApercu.ouvrir(url, nom: nom, depuis: hote) { $0 ? call.resolve(["ouvert": true]) : call.reject("Fichier illisible") }
+        }
+    }
+
+    /// Un fichier fabriqué par l'app (`contenu` en base64), montré par la visionneuse d'iOS.
+    @objc func fichier(_ call: CAPPluginCall) {
+        guard let contenu = call.getString("contenu").flatMap({ Data(base64Encoded: $0) }), !contenu.isEmpty else { return call.reject("Fichier vide") }
+        let nom = call.getString("nom") ?? "Document"
+        DispatchQueue.main.async {
+            guard let hote = self.bridge?.viewController else { return call.reject("Écran absent") }
+            if TTPApercu.montrer(contenu, nom: nom, depuis: hote) { call.resolve(["ouvert": true]) } else { call.reject("Fichier illisible") }
+        }
+    }
+
+    /// Un document de l'app (`html`) en PDF, ouvert dans la visionneuse.
+    @objc func pdf(_ call: CAPPluginCall) {
+        guard let html = call.getString("html"), !html.isEmpty else { return call.reject("Document vide") }
+        let nom = call.getString("nom") ?? "Document.pdf", contrat = call.getBool("contrat") ?? false
+        DispatchQueue.main.async {
+            guard let hote = self.bridge?.viewController else { return call.reject("Écran absent") }
+            TTPPdf.fabriquer(html, contrat: contrat, depuis: hote) { contenu in
+                guard let contenu, TTPApercu.montrer(contenu, nom: nom, depuis: hote) else { return call.reject("PDF non créé") }
+                call.resolve(["ouvert": true])
+            }
         }
     }
 

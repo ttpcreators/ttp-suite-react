@@ -1,3 +1,7 @@
+import { toast } from "@/components/ui/toast";
+import { estAppNative } from "./appNative";
+import { natif } from "./natif";
+
 /*
  * Petits outils du navigateur autour d'un fichier fabriqué par l'app (PDF de stats, fiche
  * tarifs) : le fichier à partir de son contenu en base64, son téléchargement, et savoir si
@@ -12,8 +16,30 @@ export function base64EnFichier(b64: string, nom: string, type: string): File {
   return new File([octets], nom, { type });
 }
 
-/** Télécharge le fichier sous son nom. */
+/** Contenu du fichier en base64, sans l'en-tête « data: ». */
+function enBase64(fichier: Blob): Promise<string> {
+  return new Promise((ok, non) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).split(",")[1] ?? "");
+    r.onerror = () => non(r.error);
+    r.readAsDataURL(fichier);
+  });
+}
+
+/** App iPhone : le fichier s'ouvre dans la visionneuse d'iOS (lire, partager, enregistrer, imprimer). */
+export async function montrerFichierIphone(fichier: File): Promise<boolean> {
+  const contenu = await enBase64(fichier).catch(() => "");
+  const r = contenu ? await natif((p) => p.fichier({ nom: fichier.name, contenu })) : null;
+  if (!r?.ouvert) toast("Fichier non ouvert, réessaie");
+  return !!r?.ouvert;
+}
+
+/**
+ * Télécharge le fichier sous son nom. Seule façon de donner un fichier dans l'app : iOS ignore un
+ * lien de téléchargement dans l'app iPhone, le fichier s'y ouvre dans la visionneuse.
+ */
 export function telechargerFichier(fichier: File): void {
+  if (estAppNative()) return void montrerFichierIphone(fichier);
   const url = URL.createObjectURL(fichier);
   const a = document.createElement("a");
   a.href = url;

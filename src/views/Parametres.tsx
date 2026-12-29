@@ -1,3 +1,4 @@
+import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { estAppNative } from "@/lib/appNative";
 import { askConfirm } from "@/components/ui/action-menu";
 import { fmtDay, fmtDayTime } from "@/lib/dates";
@@ -148,7 +149,8 @@ const ENTRIES: Entry[] = [
       { title: "Sauvegarde mensuelle", keywords: ["sauvegarde", "backup", "csv", "export", "media kit", "crash"] },
       { title: "Sauvegarde de la semaine", keywords: ["sauvegarde", "excel", "xlsx", "lundi", "drive", "créateurs", "collabs", "factures", "export"] },
       { title: "Rendez-vous (page publique)", keywords: ["rendez-vous", "rdv", "visio", "calendly", "réserver", "demi-journée", "agenda"] },
-      { title: "Widget iPhone", keywords: ["widget", "iphone", "écran d'accueil", "scriptable", "écran verrouillé", "mails"] },
+      // L'app iPhone a ses propres widgets : la carte Scriptable ne sert qu'au site.
+      ...(estAppNative() ? [] : [{ title: "Widget iPhone", keywords: ["widget", "iphone", "écran d'accueil", "scriptable", "écran verrouillé", "mails"] }]),
     ],
   },
   {
@@ -403,14 +405,7 @@ function SauvegardeSemaineCard() {
         return;
       }
       // Type forcé en binaire : le fichier est enregistré, jamais ouvert par la page.
-      const url = URL.createObjectURL(new Blob([data], { type: "application/octet-stream" }));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = nomFichierSemaine(new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Paris" }));
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      telechargerFichier(new File([data], nomFichierSemaine(new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Paris" })), { type: "application/octet-stream" }));
       toast("Fichier Excel téléchargé ✓");
     } finally {
       setBusy(false);
@@ -1498,7 +1493,7 @@ export function Parametres() {
                 Notifications bloquées pour cette app. Autorise-les dans les réglages de l'appareil (Réglages → Notifications → TTP Suite).
               </p>
             ) : state === "unsupported" ? (
-              <p className="text-[13px] leading-relaxed text-muted-foreground">{estAppNative() ? "Les notifications arrivent bientôt dans l'app iPhone." : "Ce navigateur ne prend pas en charge les notifications push."}</p>
+              <p className="text-[13px] leading-relaxed text-muted-foreground">{estAppNative() ? "Notifications indisponibles pour l'instant." : "Ce navigateur ne prend pas en charge les notifications push."}</p>
             ) : (
               <button
                 type="button"
@@ -1568,7 +1563,7 @@ export function Parametres() {
             </Card>
             <BackupCard />
             <SauvegardeSemaineCard />
-            <WidgetCard />
+            {!estAppNative() && <WidgetCard />}
             <RdvCard />
           </>
         );

@@ -278,7 +278,7 @@ export function ContractsHome({
       </div>
 
       {/* ── Tes contrats ── */}
-      <section className="mt-8">
+      <section className="mt-2 md:mt-8">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <h2 className="text-[16px] font-medium text-foreground">Tes contrats</h2>
           <span className="text-[12.5px] tabular-nums text-muted-foreground">{visible.length}</span>
@@ -335,7 +335,7 @@ export function ContractsHome({
             <div className="px-5 py-10 text-center text-[13px] text-faint">Chargement des contrats…</div>
           ) : visible.length === 0 ? (
             <div className="px-5 py-10 text-center text-[13px] text-muted-foreground">
-              {rows.length === 0 ? "Aucun contrat enregistré pour l'instant. Crée le premier avec « Nouveau contrat »." : "Aucun contrat ne correspond à ces critères."}
+              {rows.length === 0 ? "Aucun contrat" : "Aucun résultat"}
             </div>
           ) : (
             <div role="table" aria-label="Tes contrats">
@@ -444,19 +444,22 @@ function ContractLine({
     );
   return (
     <div role="row" className={cn(LINE_COLS, "px-4 py-3 transition-colors hover:bg-rowhover/60 md:px-5")}>
-      <div role="cell" className="min-w-0">
+      {/* Téléphone : le titre nomme déjà le créateur, la date suit la référence, et un appui ouvre le contrat. */}
+      <div role="cell" className="min-w-0 max-md:cursor-pointer" onClick={() => window.matchMedia("(max-width: 767px)").matches && onView()}>
         <div className="truncate text-[14px] font-medium text-foreground">{rowName(row)}</div>
-        <div className="mt-0.5 truncate text-[12px] tabular-nums text-muted-foreground">{[TYPE_META[row.type].label, row.ref].filter(Boolean).join(" · ")}</div>
+        <div className="mt-0.5 truncate text-[12px] tabular-nums text-muted-foreground">
+          {[TYPE_META[row.type].label, row.ref].filter(Boolean).join(" · ")}
+          <span className="md:hidden"> · {fmtDate(row.ts)}</span>
+        </div>
       </div>
-      {/* Téléphone : date et créateur sous le titre, le statut sur la ligne des boutons */}
-      <div className="grid grid-cols-[64px_minmax(0,1fr)] gap-3 md:contents">
+      <div className="hidden md:contents">
         <Cell label="Créé le">
           <span className="text-[13px] tabular-nums text-foreground">{fmtDate(row.ts)}</span>
         </Cell>
         <Cell label={row.type === "apporteur" ? "Apporteur" : "Créateur"}>
           <span className="block truncate text-[13px] text-foreground">{nameCase(row.creatorLabel)}</span>
         </Cell>
-        <Cell label="Statut" className="max-md:hidden">
+        <Cell label="Statut">
           <StatusButton value={row.status} onChange={onStatus} />
         </Cell>
       </div>
