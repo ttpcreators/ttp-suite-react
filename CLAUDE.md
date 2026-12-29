@@ -419,7 +419,9 @@ Tous les PDF de l'app partagent UNE identité, celle des media kits du site (dir
   - `CONTRACT_CSS` pour les contrats.
   - `pdfFileTitle` pour le nom de fichier.
 - Polices Instrument Serif et Sans dans `public/fonts/`.
-- Impression via `printHtml` (`src/lib/printPdf.ts`), qui attend polices et images.
+- Impression via `printHtml` (`src/lib/printPdf.ts`), qui attend polices et images. Dans l'app
+  iPhone, le même document devient un vrai PDF (`ios/App/App/TTPPdf.swift`). À l'écran, un document
+  s'affiche avec `FeuilleA4` (`src/components/ui/feuille-a4.tsx`), jamais dans un iframe nu.
 - Vrai fichier PDF (pièce jointe, « Envoyer au client » de Facturation) : `htmlToPdfAttachment`
   (`src/lib/htmlPdf.ts`). Le même HTML est mis en page par le navigateur, puis jsPDF (chargé à
   la demande) écrit le fichier avec les polices `.ttf` de `public/fonts/` (à garder identiques

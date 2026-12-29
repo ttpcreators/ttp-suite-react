@@ -9,7 +9,6 @@ final class TTPPdf: NSObject, WKNavigationDelegate {
     private let contrat: Bool
     private let fini: (Data?) -> Void
     private var rendu = false
-    private var debut = Date()
 
     private init(contrat: Bool, fini: @escaping (Data?) -> Void) {
         let reglages = WKWebViewConfiguration()
@@ -30,16 +29,14 @@ final class TTPPdf: NSObject, WKNavigationDelegate {
         t.page.isUserInteractionEnabled = false
         t.page.accessibilityElementsHidden = true
         hote.view.insertSubview(t.page, at: 0)
-        let debut = Date(); NSLog("TTPPdf debut"); t.debut = debut
         t.page.loadHTMLString(html, baseURL: URL(string: "https://app.ttpcreators.pro/"))
         // Hors ligne, une image ou une police qui ne vient pas ne bloque pas le document.
         DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak t] in t?.rendre() }
     }
 
     func webView(_: WKWebView, didFinish _: WKNavigation!) {
-        NSLog("TTPPdf charge %.2f", Date().timeIntervalSince(debut))
         // Les polices du document finissent d'arriver juste après la page.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.rendre() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.rendre() }
     }
 
     func webView(_: WKWebView, didFail _: WKNavigation!, withError _: Error) { terminer(nil) }
@@ -53,7 +50,6 @@ final class TTPPdf: NSObject, WKNavigationDelegate {
     private func terminer(_ contenu: Data?) {
         guard !rendu else { return }
         rendu = true
-        NSLog("TTPPdf fini %.2f", Date().timeIntervalSince(debut))
         page.removeFromSuperview()
         TTPApercu.finirAttente()
         fini(contenu)

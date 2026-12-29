@@ -68,8 +68,6 @@ Sans lui, tout ce qui passe par une fonction (mails, Google Agenda…) échoue d
 ## Ce qui ne marche pas encore dans l'app
 
 - Recevoir une vraie notification : il faut le compte Apple (voir « Notifications et widgets »).
-- Imprimer ou « Enregistrer en PDF » (les fichiers, eux, s'ouvrent dans l'app : voir « Mise en page
-  de l'iPhone »).
 - Ouvrir l'app depuis un lien `https://app.ttpcreators.pro/…` (mail, WhatsApp) : il s'ouvre dans
   Safari. Il faut les liens universels, donc le compte développeur.
 - « Mot de passe oublié » : le lien du mail ouvre le site, on y change le mot de passe, puis on
@@ -199,6 +197,13 @@ Le site ne change pas : tout tient à la classe `app-iphone`, posée sur `<html>
   ou un classement (`carte-rangs.tsx`), sans bibliothèque.
 - **Clavier** : pas de barre ▲▼✓ (`CapacitorView.swift`) ; toucher la page ou la glisser vers le bas
   le ferme (`fermerClavierAuToucher`).
+- **PDF** : iOS n'imprime pas depuis une page. `printHtml` passe donc le document à
+  `ios/App/App/TTPPdf.swift`, qui le met en pages A4 (paraphes et numéros des contrats compris) et
+  l'ouvre dans l'aperçu : partager, enregistrer, imprimer. Polices et logo viennent de l'app, pas
+  d'internet. À l'écran, un document se montre en entier, réduit : `components/ui/feuille-a4.tsx`.
+- **Textes** : « € », « % », « ? », « » », une date ou une durée ne se coupent jamais à la ligne
+  (`src/lib/typographie.ts`, posé une fois dans `main.tsx`, textes de la base compris). Un titre ou
+  un nom court ne finit pas par « … » : le détail passe sur sa ligne ou disparaît sur téléphone.
 - **Fichiers** : PDF, images et documents s'ouvrent dans l'app (`TTPApercu.swift`, aperçu d'iOS, avec
   le partage), par `src/lib/fichierSur.ts`.
 
@@ -231,7 +236,8 @@ Le site ne change pas : tout tient à la classe `app-iphone`, posée sur `<html>
 ## Mode démonstration
 
 « Voir la démo » sur l'écran de connexion, dans l'app iPhone seulement : espace agence ou espace
-créateur, avec des personnes, des marques et des montants inventés (`src/lib/demo/`). Rien ne part sur
+créateur, avec des personnes, des marques et des montants inventés (`src/lib/demo/` ; pages de
+l'agence : `agence.ts`). Rien ne part sur
 Internet et rien n'est enregistré. Il sert à la vérification d'Apple (aucun compte à créer) et aux
 captures de l'App Store. Une nouvelle page qui lit une table s'y ajoute dans `donnees.ts`.
 

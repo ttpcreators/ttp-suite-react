@@ -1,7 +1,32 @@
 import { toast } from "@/components/ui/toast";
 import { estAppNative } from "./appNative";
 import { natif } from "./natif";
+import { APP_ORIGIN } from "./pdfDoc";
 import { pdfAttachmentName } from "./pdfLayout";
+
+const locaux = new Map<string, Promise<string>>();
+const enDonnees = async (chemin: string) => {
+  const blob = await (await fetch(`/${chemin}`)).blob();
+  return new Promise<string>((ok, non) => {
+    const f = new FileReader();
+    f.onload = () => ok(String(f.result));
+    f.onerror = non;
+    f.readAsDataURL(blob);
+  });
+};
+/** Les polices et le logo viennent de l'app, pas d'internet : le PDF s'ouvre vite, même sans réseau. */
+async function avecFichiersLocaux(html: string): Promise<string> {
+  const chemins = [...new Set([...html.matchAll(new RegExp(`${APP_ORIGIN}/((?:fonts/)?[\\w.-]+\\.(?:woff2?|ttf|png|svg))`, "g"))].map((m) => m[1]))];
+  for (const c of chemins) {
+    if (!locaux.has(c)) locaux.set(c, enDonnees(c));
+    try {
+      html = html.replaceAll(`${APP_ORIGIN}/${c}`, await locaux.get(c)!);
+    } catch {
+      locaux.delete(c); // l'adresse en ligne reste dans le document
+    }
+  }
+  return html;
+}
 
 let enCours = false;
 async function pdfIphone(html: string): Promise<void> {
@@ -9,7 +34,8 @@ async function pdfIphone(html: string): Promise<void> {
   enCours = true;
   try {
     const doc = new DOMParser().parseFromString(html, "text/html");
-    const r = await natif((p) => p.pdf({ html, nom: pdfAttachmentName(doc.title), contrat: !!doc.querySelector(".ct") }));
+    const complet = await avecFichiersLocaux(html);
+    const r = await natif((p) => p.pdf({ html: complet, nom: pdfAttachmentName(doc.title), contrat: !!doc.querySelector(".ct") }));
     if (!r?.ouvert) toast("PDF non créé, réessaie");
   } finally {
     enCours = false;

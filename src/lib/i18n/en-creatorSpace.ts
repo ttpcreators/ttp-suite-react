@@ -199,6 +199,7 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "La connexion TikTok n'est pas encore activée par l'agence": "The agency hasn't switched on the TikTok connection yet",
   "La connexion YouTube n'est pas encore activée par l'agence": "The agency hasn't switched on the YouTube connection yet",
   "Connexion impossible pour l'instant, réessaie": "Can't connect right now, try again",
+  "La démo ne se relie pas à un vrai compte": "The demo doesn't link to a real account",
   "Instagram déconnecté": "Instagram disconnected",
   "TikTok déconnecté": "TikTok disconnected",
   "YouTube déconnecté, tes données YouTube sont effacées": "YouTube disconnected, your YouTube data has been deleted",

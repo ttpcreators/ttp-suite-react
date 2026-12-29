@@ -133,7 +133,7 @@ export function MesTaches({
                 onClick={() => onOpen?.(t.id)}
                 className="min-w-0 flex-1 text-left outline-none focus-visible:underline disabled:cursor-default"
               >
-                <span className="block truncate text-[14px] font-medium text-foreground">{t.text}</span>
+                <span className="line-clamp-2 text-[14px] font-medium text-foreground">{t.text}</span>
                 <span className={cn("mt-0.5 block truncate text-[12px] text-muted-foreground sm:text-[13px]", t.late && "text-late")}>{t.sous}</span>
               </button>
               {onglet === "libres" && onPrendre && (

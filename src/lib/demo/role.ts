@@ -14,3 +14,6 @@ export function roleDemo(): RoleDemo | null {
     return null;
   }
 }
+
+/** Instagram, TikTok, YouTube : une démonstration ne se relie à aucun vrai compte. */
+export const DEMO_SANS_COMPTE = "La démo ne se relie pas à un vrai compte";

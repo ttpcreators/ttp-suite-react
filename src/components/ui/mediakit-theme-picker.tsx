@@ -60,7 +60,7 @@ export function MediakitThemePicker({ value, onChange, previewBase }: { value: s
               </span>
               <span className="border-t border-border px-3 py-2">
                 <span className="block text-[13px] font-medium text-foreground">{t.label}</span>
-                <span className="block truncate text-[11px] text-muted-foreground">{t.hint}</span>
+                <span className="line-clamp-2 text-[11px] text-muted-foreground">{t.hint}</span>
               </span>
             </button>
           );
