@@ -44,13 +44,12 @@
 -- Contrôle : la requête à la fin. Attendu : 1 · true · true · true · true · N (N = tâches
 -- demandées, 56 au 27/11).
 -- Relançable sans risque : la reprise ne se refait pas, le reste est create or replace.
--- À lancer AVANT 2026-11-27-etape-collab-auto.sql. Pas encore dans SETUP.sql (à replier
--- après la réécriture de SETUP.sql en cours).
+-- À lancer AVANT 2026-11-27-etape-collab-auto.sql. Replié dans SETUP.sql le 2026-12-29.
 -- Après ce SQL, ne plus relancer les anciens fichiers qui redéfinissent ces objets : ils
 -- les remettraient dans leur ancienne version sans aucune erreur (leur en-tête le dit :
 -- 2026-10-21-taches-plusieurs-createurs.sql, 2026-10-23-notifications-nouveautes.sql,
 -- 2026-11-24-taches-internes-privees.sql, 2026-11-24-reperes-taches-internes.sql,
--- 2026-11-27-securite-14.sql), ni SETUP.sql tant que la vague n'y est pas repliée.
+-- 2026-11-27-securite-14.sql).
 -- ============================================================================
 
 -- 1) Colonne, et reprise faite une seule fois ---------------------------------------

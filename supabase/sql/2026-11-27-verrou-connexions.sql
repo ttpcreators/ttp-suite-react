@@ -43,7 +43,7 @@
 --
 -- L'app et ttp-mcp marchent avant et après ce SQL (repli quand une colonne ou une fonction
 -- manque). Ordre libre avec la fusion et le déploiement de ttp-mcp.
--- Pas encore reporté dans SETUP.sql : le fichier daté fait foi.
+-- Replié dans SETUP.sql le 2026-12-29.
 -- ============================================================================
 
 -- 1. Qui a fait la proposition --------------------------------------------------

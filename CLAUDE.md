@@ -534,6 +534,6 @@ Depuis le 24 novembre 2026, Marc et Gianni (son associé) développent l'app tou
   - `supabase/PUSH_SETUP.sql` contient un ancien cron, remplacé par
     `sql/06-crons-resume-matin-semaine.sql` ;
   - ne jamais relancer l'ancien « schéma maître » côté Supabase : utiliser `SETUP.sql` ;
-  - `sql/2026-10-19-connecteur-claude.sql` n'est pas encore foldé dans `SETUP.sql` : le
-    fichier daté fait foi.
+  - un fichier daté oublié dans `SETUP.sql` fait échouer le contrôle « build »
+    (`src/lib/setupSql.test.ts`) : relancer `SETUP.sql` déferait ce qui y manque.
 - **DNS** : ne jamais toucher aux enregistrements mail (MX, SPF, DMARC) du domaine.

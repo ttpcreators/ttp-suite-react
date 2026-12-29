@@ -45,7 +45,7 @@
 -- Contrôle : la requête à la fin. Attendu : true · true · false
 -- Relançable sans risque (create or replace, drop puis create des déclencheurs).
 -- À lancer APRÈS 2026-11-27-taches-pour-createur.sql (le premier bloc le vérifie).
--- Pas encore dans SETUP.sql (à replier après la réécriture de SETUP.sql en cours).
+-- Replié dans SETUP.sql le 2026-12-29.
 -- ============================================================================
 
 -- Le fichier des tâches doit être passé : la garde et les repères connaissent le drapeau.

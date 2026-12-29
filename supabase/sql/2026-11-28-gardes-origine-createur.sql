@@ -30,7 +30,7 @@
 -- source 'creator' et n'écrit ni les champs Google ni l'ordre des tâches de l'agence.
 -- Contrôle : la requête à la fin. Attendu : true · true · 3 · 1 · false · false · false
 -- Relançable sans risque (create or replace, drop puis create des déclencheurs).
--- Pas encore dans SETUP.sql (à replier avec la vague du 27/11). Après ce SQL, ne plus
+-- Replié dans SETUP.sql le 2026-12-29. Après ce SQL, ne plus
 -- relancer 2026-11-27-taches-pour-createur.sql (ni les anciens fichiers que son en-tête
 -- cite) : la garde des tâches y perd ces verrous, sans aucune erreur.
 -- ============================================================================

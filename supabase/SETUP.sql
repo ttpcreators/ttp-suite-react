@@ -427,37 +427,37 @@ alter table public.creators add constraint creators_lang_check check (lang in ('
 alter table public.creators add column if not exists rappels_matin boolean not null default true;
 -- Mail du soir au créateur sans notifications : il peut le couper (sql/2026-12-29-mail-du-soir.sql).
 alter table public.creators add column if not exists mail_du_soir boolean not null default true;
+-- Objectif de revenus et avis du trimestre, remplis par le créateur (sql/2026-12-01-objectifs-createur.sql).
+alter table public.creators add column if not exists objectifs jsonb;
 
 -- Sans compte connecté (serveur, SQL Editor) : rien n'est bloqué (sql/2026-10-25-audit).
--- Tarifs du media kit verrouillés pour le créateur (sql/2026-11-27-securite-14).
+-- Le mois des stats, la niche, le réseau principal et tout le media kit restent à l'agence ; la
+-- photo vient seulement du bucket avatars du projet (sql/2026-11-28-creators-guard-kit).
 create or replace function public.creators_guard() returns trigger
-  language plpgsql security definer set search_path = public as $$
-declare
-  v jsonb;
-  k text;
+  language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   if auth.uid() is not null and not public.is_agency() then
-    new.ca         := old.ca;
-    new.commission := old.commission;
-    new.status     := old.status;
-    new.exclu      := old.exclu;
-    new.sort_order := old.sort_order;
-    if new.mediakit is distinct from old.mediakit then
-      if jsonb_typeof(new.mediakit) is distinct from 'object' then
-        new.mediakit := old.mediakit;
-      else
-        v := new.mediakit - array['hideRates', 'rates', 'ratesNote', 'ratesNoteEn'];
-        if jsonb_typeof(old.mediakit) = 'object' then
-          foreach k in array array['hideRates', 'rates', 'ratesNote', 'ratesNoteEn'] loop
-            if old.mediakit ? k then v := v || jsonb_build_object(k, old.mediakit -> k); end if;
-          end loop;
-        end if;
-        new.mediakit := v;
-      end if;
+    new.ca          := old.ca;
+    new.commission  := old.commission;
+    new.status      := old.status;
+    new.exclu       := old.exclu;
+    new.sort_order  := old.sort_order;
+    new.stats_month := old.stats_month;
+    -- Entrées de la calculette de prix et kit public (tarifs, vues, audience, adresse,
+    -- marques, photos) : à l'agence.
+    new.niche       := old.niche;
+    new.platform    := old.platform;
+    new.mediakit    := old.mediakit;
+    -- Photo : une adresse publique du bucket avatars de ce projet, ou rien.
+    if new.photo_url is distinct from old.photo_url
+       and nullif(btrim(new.photo_url), '') is not null
+       and new.photo_url !~ '^https://zizvggziggswhrbuyhuo\.supabase\.co/storage/v1/object/public/avatars/([A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.[A-Za-z0-9]+$' then
+      new.photo_url := old.photo_url;
     end if;
   end if;
   return new;
 end $$;
+revoke execute on function public.creators_guard() from public, anon, authenticated;
 drop trigger if exists creators_guard_upd on public.creators;
 create trigger creators_guard_upd before update on public.creators
   for each row execute function public.creators_guard();
@@ -555,6 +555,9 @@ create index if not exists ig_profiles_profil_lu_idx on public.ig_profiles (prof
 create index if not exists ig_profiles_followers_idx on public.ig_profiles ((data -> 'followers'));
 create index if not exists ig_profiles_marques_idx on public.ig_profiles (username) where (data ->> 'isBrand') = 'true';
 create index if not exists ig_radar_statut_vu_idx on public.ig_radar (status, last_seen desc) include (brand);
+-- Page Radar : marques vues en dernier, et trouvées depuis le début d'un passage (sql/2026-11-27-radar-page).
+create index if not exists ig_radar_last_seen_idx on public.ig_radar (last_seen desc, brand);
+create index if not exists ig_radar_first_seen_idx on public.ig_radar (first_seen desc);
 -- Radar à 75 000 marques : posts payés, bout de nom, marques très citées (sql/2026-12-25-radar-rapide).
 create extension if not exists pg_trgm with schema extensions;
 create index if not exists ig_radar_payes_idx on public.ig_radar (last_seen desc) include (brand)
@@ -568,13 +571,15 @@ alter table public.ig_profiles enable row level security;
 alter table public.ig_radar    enable row level security;
 revoke all on public.ig_profiles from anon;
 revoke all on public.ig_radar    from anon;
+-- (select public.is_agency()) : la fonction n'est appelée qu'une fois par requête, pas à chaque
+-- ligne (sql/2026-11-27-radar-page).
 drop policy if exists ig_profiles_agency_read on public.ig_profiles;
-create policy ig_profiles_agency_read on public.ig_profiles for select to authenticated using (public.is_agency());
+create policy ig_profiles_agency_read on public.ig_profiles for select to authenticated using ((select public.is_agency()));
 drop policy if exists ig_radar_agency_read on public.ig_radar;
-create policy ig_radar_agency_read on public.ig_radar for select to authenticated using (public.is_agency());
+create policy ig_radar_agency_read on public.ig_radar for select to authenticated using ((select public.is_agency()));
 drop policy if exists ig_radar_agency_update on public.ig_radar;
 create policy ig_radar_agency_update on public.ig_radar for update to authenticated
-  using (public.is_agency()) with check (public.is_agency());
+  using ((select public.is_agency())) with check ((select public.is_agency()));
 -- Marques chaudes du radar (sql/2026-11-25-radar-marques-chaudes.sql, rendue rapide par sql/2026-11-27-marques-chaudes-rapide.sql puis sql/2026-12-25-radar-rapide.sql) : lues par le connecteur.
 create or replace function public.radar_marques_chaudes(p_jours int default 30, p_limite int default 50)
 returns table (marque text, payes int, createurs text[], roster text[], dernier timestamptz)
@@ -1025,6 +1030,9 @@ create index if not exists todos_collab_idx    on public.todos (collab_id);
 create index if not exists events_collab_idx   on public.events (collab_id);
 create index if not exists briefs_collab_idx   on public.briefs (collab_id);
 create index if not exists gifting_collab_idx  on public.gifting (collab_id);
+-- Dépôt d'un créateur relié à sa collab (sql/2026-11-27-reperes-depots-infos.sql).
+alter table public.documents add column if not exists collab_id uuid references public.collabs(id) on delete set null;
+create index if not exists documents_collab_id_idx on public.documents (collab_id);
 -- Prospects : proposition venue de Tarifs + lien contact / collab (sql/2026-10-23-prospects-proposition.sql).
 alter table public.prospects add column if not exists creator      text;
 alter table public.prospects add column if not exists deliverables text;
@@ -1033,9 +1041,22 @@ alter table public.prospects add column if not exists contact_id   uuid referenc
 alter table public.prospects add column if not exists collab_id    uuid references public.collabs(id) on delete set null;
 create index if not exists prospects_contact_idx on public.prospects (contact_id);
 create index if not exists prospects_collab_idx  on public.prospects (collab_id);
+-- Date de la dernière modification d'un prospect (sql/2026-11-27-discussions-createur.sql). La
+-- reprise ne se fait qu'une fois ; le déclencheur prospects_touch est posé plus bas, après
+-- touch_updated_at_simple().
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = 'prospects' and column_name = 'updated_at') then
+    alter table public.prospects add column updated_at timestamptz not null default now();
+    -- Reprise, avant la pose du déclencheur : la date de création.
+    update public.prospects set updated_at = coalesce(created_at, updated_at);
+  end if;
+end $$;
 
 -- Espace créateur › Missions › « En discussion » (sql/2026-10-23-negociations-createur.sql) :
--- colonnes non sensibles de SES négociations, sans ouvrir la table prospects.
+-- colonnes non sensibles de SES négociations, sans ouvrir la table prospects. Seulement à partir
+-- du premier contact, et rien après 60 jours sans modification (sql/2026-11-27-discussions-createur.sql).
 create or replace function public.creator_discussions(p_creator text default null)
 returns table (id uuid, brand text, deliverables text, stage text, created_at timestamptz)
   language sql stable security definer set search_path = public, pg_temp as $$
@@ -1045,6 +1066,10 @@ returns table (id uuid, brand text, deliverables text, stage text, created_at ti
      and lower(btrim(coalesce(p.creator, ''))) <> ''
      and lower(btrim(p.creator)) = lower(btrim(
            case when public.is_agency() then coalesce(p_creator, '') else coalesce(public.my_creator(), '') end))
+     -- À partir du premier contact : jamais une marque seulement repérée, ni une piste perdue.
+     and lower(btrim(coalesce(p.stage, ''))) in ('contact', 'contactée', 'négociation', 'en négociation', 'signé', 'signée')
+     -- Rien de neuf depuis 60 jours : la discussion est éteinte.
+     and coalesce(p.updated_at, p.created_at) >= now() - interval '60 days'
    order by p.created_at desc
    limit 50;
 $$;
@@ -1054,13 +1079,14 @@ grant execute on function public.creator_discussions(text) to authenticated;
 -- Espace créateur › Agenda (sql/2026-11-04-echeances-createur.sql) : les fins de contrat
 -- (`contractDeadlines`) et les exclusivités CONFIRMÉES (`exclusivites`, pas celles « à
 -- confirmer ») du créateur connecté, lues dans le blob agence (module_rows, qu'il ne peut
--- pas lire). Rien d'autre ne sort (ni montant, ni droits). L'agence peut demander celles
+-- pas lire), et ses droits d'utilisation en cours (`usageRights`, sql/2026-12-01-echeances-createur-droits.sql).
+-- Rien d'autre ne sort (ni montant, ni note interne). L'agence peut demander celles
 -- d'un créateur précis (p_creator), comme creator_discussions. Appelée par
 -- supabase.rpc('creator_echeances') dans src/views/CreatorSpace.tsx.
 create or replace function public.creator_echeances(p_creator text default null)
 returns jsonb
 language sql stable security definer
-set search_path = public, pg_temp
+set search_path to 'public', 'pg_temp'
 as $$
   with me as (
     select lower(btrim(case when public.is_agency() then coalesce(p_creator, '') else coalesce(public.my_creator(), '') end)) as n
@@ -1076,13 +1102,22 @@ as $$
     where me.n <> '' and jsonb_typeof(x) = 'object'
       and lower(btrim(coalesce(x ->> 'creator', ''))) = me.n
       and coalesce(x -> 'pending', 'false'::jsonb) <> 'true'::jsonb
+  ), dr as (
+    select u from blob, me,
+      jsonb_array_elements(case when jsonb_typeof(blob.j -> 'usageRights') = 'array' then blob.j -> 'usageRights' else '[]'::jsonb end) u
+    where me.n <> '' and jsonb_typeof(u) = 'object'
+      and lower(btrim(coalesce(u ->> 'createur', ''))) = me.n
+      and coalesce(u -> 'clos', 'false'::jsonb) <> 'true'::jsonb
   )
   select jsonb_build_object(
     'contrats', coalesce((select jsonb_agg(jsonb_build_object(
         'id', d ->> 'id', 'creator', d ->> 'creator', 'type', d ->> 'type', 'start', d ->> 'start', 'months', d -> 'months')) from dl), '[]'::jsonb),
     'exclusivites', coalesce((select jsonb_agg(jsonb_build_object(
         'id', x ->> 'id', 'creator', x ->> 'creator', 'brand', x ->> 'brand', 'scope', x ->> 'scope',
-        'competitors', coalesce(x -> 'competitors', '[]'::jsonb), 'start', x ->> 'start', 'end', x ->> 'end')) from ex), '[]'::jsonb)
+        'competitors', coalesce(x -> 'competitors', '[]'::jsonb), 'start', x ->> 'start', 'end', x ->> 'end')) from ex), '[]'::jsonb),
+    'droits', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', u ->> 'id', 'brand', u ->> 'marque', 'type', u ->> 'type', 'start', u ->> 'debut', 'end', u ->> 'fin',
+        'content', u ->> 'contenu')) from dr), '[]'::jsonb)
   );
 $$;
 revoke all on function public.creator_echeances(text) from public, anon;
@@ -1115,6 +1150,9 @@ create trigger briefs_collab_link_guard before insert or update of collab_id on 
   for each row execute function public.collab_link_guard();
 drop trigger if exists invoices_collab_link_guard on public.invoices;
 create trigger invoices_collab_link_guard before insert or update of collab_id on public.invoices
+  for each row execute function public.collab_link_guard();
+drop trigger if exists documents_collab_link_guard on public.documents;
+create trigger documents_collab_link_guard before insert or update of collab_id on public.documents
   for each row execute function public.collab_link_guard();
 
 -- Briefs ⇄ Collabs (sql/2026-11-04-briefs-collabs-synchro.sql) : toujours à jour, sans
@@ -1258,10 +1296,27 @@ create policy documents_creator_insert on public.documents for insert to authent
 --    Accès réservé aux comptes connectés (anonyme = rien). Le cloisonnement
 --    par créateur est assuré par la table `documents` ci-dessus + URLs signées.
 -- ----------------------------------------------------------------------------
--- 25 Mo au plus par fichier, types libres (sql/2026-11-27-securite-lot2).
-insert into storage.buckets (id, name, public, file_size_limit)
-  values ('documents','documents', false, 26214400)
-  on conflict (id) do update set file_size_limit = excluded.file_size_limit;
+-- 25 Mo au plus par fichier (sql/2026-11-27-securite-lot2), types de fichiers en liste fermée :
+-- ni SVG, ni XHTML, ni XML (sql/2026-11-28-stockage-types-dossiers).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('documents','documents', false, 26214400, array[
+         'application/pdf',
+         'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/heic', 'image/heif',
+         'video/*', 'audio/*',
+         'text/plain', 'text/csv', 'text/html', 'text/markdown', 'text/rtf', 'text/calendar',
+         'application/rtf', 'application/json',
+         'application/msword', 'application/vnd.ms-excel', 'application/vnd.ms-powerpoint',
+         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+         'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+         'application/vnd.oasis.opendocument.text', 'application/vnd.oasis.opendocument.spreadsheet',
+         'application/vnd.oasis.opendocument.presentation',
+         'application/vnd.apple.keynote', 'application/vnd.apple.pages', 'application/vnd.apple.numbers',
+         'application/x-iwork-keynote-sffkey', 'application/x-iwork-pages-sffpages', 'application/x-iwork-numbers-sffnumbers',
+         'application/zip', 'application/x-zip-compressed',
+         'application/octet-stream'
+       ])
+  on conflict (id) do update set file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 -- Les fichiers lourds qu'Alfred partage par lien (plus de 25 Mo, jusqu'à 5 Go) : stockage privé,
 -- sans règle d'accès, seul le serveur y écrit (sql/2026-12-01-transferts-lourds.sql).
 insert into storage.buckets (id, name, public, file_size_limit)
@@ -1282,10 +1337,19 @@ create policy documents_obj_agency on storage.objects for all to authenticated
   with check (bucket_id = 'documents' and public.is_agency());
 -- (audit 2026-11-11) sans ce drop, relancer SETUP.sql s'arrêtait ici : « policy already exists ».
 drop policy if exists documents_obj_creator_insert on storage.objects;
+-- Dans son dossier, avec une extension de la liste (sql/2026-11-28-stockage-types-dossiers).
 create policy documents_obj_creator_insert on storage.objects for insert to authenticated
   with check (
     bucket_id = 'documents'
     and name like 'creator-uploads/' || auth.uid()::text || '/%'
+    and storage.filename(name) like '%.%'
+    and lower(coalesce(storage.extension(name), '')) = any (array[
+      'pdf',
+      'jpg', 'jpeg', 'jfif', 'png', 'webp', 'gif', 'avif', 'heic', 'heif',
+      'mp4', 'mov', 'm4v', 'webm', 'mp3', 'm4a', 'wav', 'aac',
+      'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp', 'key', 'pages', 'numbers',
+      'csv', 'txt', 'rtf', 'zip'
+    ])
   );
 create policy documents_obj_creator_read on storage.objects for select to authenticated
   using (
@@ -1319,8 +1383,9 @@ grant usage, select on sequence public.rdv_journal_id_seq to service_role;
 
 
 -- Lecture : publique (bucket public), pas de policy nécessaire.
--- Upload : tout compte connecté peut poser un avatar (chemins horodatés
---   `slug/<timestamp>.ext` → jamais de collision, toujours un INSERT neuf).
+-- Upload : une image seulement ; un compte qui n'est pas de l'agence ne dépose que dans
+--   creators/<id du compte>/ (sql/2026-11-28-stockage-types-dossiers). Chemins horodatés :
+--   jamais de collision, toujours un INSERT neuf.
 -- Écrasement / suppression : réservés à l'AGENCE — sinon n'importe quel
 --   créateur connecté pouvait supprimer ou remplacer l'avatar d'un autre.
 drop policy if exists avatars_obj_rw on storage.objects;
@@ -1328,7 +1393,12 @@ drop policy if exists avatars_obj_insert on storage.objects;
 drop policy if exists avatars_obj_update on storage.objects;
 drop policy if exists avatars_obj_delete on storage.objects;
 create policy avatars_obj_insert on storage.objects for insert to authenticated
-  with check (bucket_id = 'avatars');
+  with check (
+    bucket_id = 'avatars'
+    and storage.filename(name) like '%.%'
+    and lower(coalesce(storage.extension(name), '')) = any (array['jpg', 'jpeg', 'jfif', 'png', 'webp', 'gif', 'avif', 'heic', 'heif'])
+    and (public.is_agency() or name like 'creators/' || auth.uid()::text || '/%')
+  );
 create policy avatars_obj_update on storage.objects for update to authenticated
   using (bucket_id = 'avatars' and public.is_agency())
   with check (bucket_id = 'avatars' and public.is_agency());
@@ -1787,6 +1857,10 @@ begin
   return new;
 end;
 $$;
+-- Prospects : date de la dernière modification (sql/2026-11-27-discussions-createur.sql).
+drop trigger if exists prospects_touch on public.prospects;
+create trigger prospects_touch before update on public.prospects
+  for each row execute function public.touch_updated_at_simple();
 
 -- 7.5.b Table google_tokens (singleton id=1) — SECRETS, RLS deny-all.
 create table if not exists public.google_tokens (
@@ -2305,6 +2379,27 @@ create policy agents_agence on agent.agents for all to authenticated
 revoke all on agent.agents from anon;
 grant select, insert, update, delete on agent.agents to authenticated;
 
+-- Stratégie et règles de prix de l'agence, hors du dépôt public (sql/2026-12-16-strategie-privee.sql) :
+-- fondateurs et serveur seulement. Le contenu n'est jamais dans ce fichier.
+create table if not exists agent.strategie (
+  id      text primary key check (id in ('strategie', 'regles')),
+  texte   text not null check (length(btrim(texte)) > 0),
+  version date not null,
+  maj_le  timestamptz not null default now()
+);
+
+drop trigger if exists agent_strategie_touch on agent.strategie;
+create trigger agent_strategie_touch before update on agent.strategie
+  for each row execute function agent.touch_maj();
+
+alter table agent.strategie enable row level security;
+drop policy if exists strategie_fondateurs on agent.strategie;
+create policy strategie_fondateurs on agent.strategie for all to authenticated
+  using (public.is_founder()) with check (public.is_founder());
+
+revoke all on agent.strategie from anon, public;
+grant select, insert, update on agent.strategie to authenticated, service_role;
+
 -- Les nouvelles de l'app pour Alfred (tâche cochée, pièce déposée, facture payée, mail
 -- validé dans la page Agents, action de Gianni), relevées chaque minute par la fonction
 -- alfred-pont (sql/2026-11-18-alfred-relie-a-l-app.sql). Les déclencheurs qui écrivent ici
@@ -2453,6 +2548,44 @@ create policy profiles_agency_read on public.profiles for select to authenticate
   using (public.is_agency());
 create policy profiles_founder_write on public.profiles for all to authenticated
   using (public.is_founder()) with check (public.is_founder());
+-- La fiche d'un AUTRE fondateur ne change pas de rôle et ne s'efface pas avec la session d'un
+-- compte ; le serveur et le SQL Editor restent libres (sql/2026-11-28-comptes-fondateurs-proteges.sql).
+create or replace function public.proteger_profils_fondateurs()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+declare
+  appelant uuid := auth.uid();
+begin
+  if appelant is not null
+     and coalesce(auth.role(), '') <> 'service_role'
+     and old.role = 'agency'
+     and old.agency_role = 'founder'
+     and old.user_id <> appelant then
+    if tg_op = 'DELETE' then
+      raise exception 'profil_fondateur_protege' using errcode = '42501';
+    end if;
+    if new.role is distinct from old.role
+       or new.agency_role is distinct from old.agency_role
+       or new.user_id is distinct from old.user_id then
+      raise exception 'profil_fondateur_protege' using errcode = '42501';
+    end if;
+  end if;
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.proteger_profils_fondateurs() from public, anon, authenticated;
+drop trigger if exists proteger_profils_fondateurs on public.profiles;
+create trigger proteger_profils_fondateurs
+  before update or delete on public.profiles
+  for each row
+  execute function public.proteger_profils_fondateurs();
+-- Un TRUNCATE ignore les règles et les déclencheurs : jamais depuis un compte.
+revoke truncate on public.profiles from anon, authenticated;
 
 -- 2) SAUVEGARDES du blob (contient finance + anciens accès) : fondateurs seulement.
 drop policy if exists app_state_backups_agency on public.app_state_backups;
@@ -2568,8 +2701,8 @@ revoke insert, update, delete, truncate
 --    sql/2026-11-24-taches-internes-privees.sql) : l'ancienne version d'ici laissait la
 --    créatrice ouvrir les pièces jointes des tâches internes de l'agence.
 drop policy if exists documents_obj_creator_own_delete on storage.objects;
-create policy documents_obj_creator_own_delete on storage.objects for delete to authenticated
-  using (bucket_id = 'documents' and name like 'creator-uploads/' || auth.uid()::text || '/%');
+-- La suppression par un créateur est recréée plus bas, après la table collab_posts qu'elle lit
+-- (sql/2026-11-28-stockage-types-dossiers).
 
 -- 8) AGENT (Megan) : page réservée aux fondateurs dans l'app → idem en base.
 --    (Le rôle technique ttp_agent garde ses propres droits, inchangés.)
@@ -2588,7 +2721,6 @@ end $$;
 alter function public.is_agency() set search_path = public;
 alter function public.my_creator() set search_path = public;
 alter function public.handle_new_user() set search_path = public;
-alter function public.creators_guard() set search_path = public;
 alter function public.creator_roadmap_guard() set search_path = public;
 
 
@@ -3010,6 +3142,23 @@ grant select, insert, update on public.nav_seen to authenticated;
 alter table public.todos add column if not exists creators text[] not null default '{}';
 create index if not exists todos_creators_gin on public.todos using gin (creators);
 
+-- « Pour toi » (sql/2026-11-27-taches-pour-createur.sql) : l'agence demande cette tâche au
+-- créateur, c'est à lui de la faire ; toujours visible par lui. Les autres tâches visibles sont
+-- « suivies par ton agence » : il les lit, sans les terminer ni les changer (garde plus bas).
+-- La reprise ne se fait qu'une fois, quand la colonne est créée.
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = 'todos' and column_name = 'pour_createur') then
+    alter table public.todos add column pour_createur boolean not null default false;
+    -- Tâches écrites à la main pour un créateur et visibles par lui (pas les rappels des collabs).
+    update public.todos set pour_createur = true
+     where source = 'agency' and visible_createur and tag in ('CRÉATEUR', 'PERSO')
+       and (cardinality(creators) > 0 or nullif(btrim(creator), '') is not null)
+       and text !~* '^(Résumer le brief pour|Relancer .+ pour (le contenu|le paiement)|Envoyer le contenu à .+ pour validation|Relever les stats à 7 jours|Créer la facture|Reverser |Préparer le bilan pour)';
+  end if;
+end $$;
+
 -- Mise en ordre de la liste des créateurs, corps identique à la production (commentaires
 -- sortis du corps) :
 --   * ancien client : seul `creator` a changé → la liste devient ce seul nom ;
@@ -3042,23 +3191,96 @@ begin
 end $$;
 
 -- Triggers BEFORE par ordre alphabétique : la garde (a_) avant la mise en ordre (b_).
--- Garde, version en production (sql/2026-11-27-securite-14.sql, commentaires sortis du
--- corps) : un compte créateur ne crée que pour lui-même, ne change ni la liste ni l'origine
--- (source) d'une tâche, et le « Fait par » est le nom du compte connecté, jamais un texte
--- choisi par l'appelant.
+-- Garde (sql/2026-11-27-taches-pour-createur.sql puis sql/2026-11-28-gardes-origine-createur.sql) :
+-- un compte créateur ne crée que pour lui-même, ne change ni la liste ni l'origine (source)
+-- d'une tâche, ne réécrit pas une tâche de l'agence, et le « Fait par » est le nom du compte
+-- connecté, jamais un texte choisi par l'appelant.
 create or replace function public.todos_creators_guard() returns trigger
   language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  -- Blancs du début et de la fin : les mêmes que String.trim() de l'app (espace insécable
+  -- comprise). Sinon un point ajouté par l'app ne « commencerait » plus par l'ancien texte.
+  rogne constant text := '^[\u0009-\u000d\u0020\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+|[\u0009-\u000d\u0020\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+$';
+  ancien text;
+  nouveau text;
+  lignes_a text[];
+  lignes_n text[];
+  ajout text[] := '{}';
+  ligne text;
+  k int := 0;
+  i int;
 begin
+  -- Tâche de l'étape d'une collab, créée par la base (collabs_step_task) : elle reste à
+  -- l'agence telle quelle, même si l'étape a changé dans la session d'un créateur.
+  if pg_trigger_depth() > 1 and coalesce(current_setting('ttp.auto_step', true), '') = '1' then
+    return new;
+  end if;
   if auth.uid() is not null and not public.is_agency() then
     if tg_op = 'INSERT' then
       new.creators := case when nullif(btrim(new.creator), '') is null then '{}'::text[]
                            else array[btrim(new.creator)] end;
-      if new.source is not distinct from 'agency' then new.source := 'creator'; end if;
+      -- Une tâche écrite par un créateur est toujours la sienne (ni « agence », ni « Alfred »).
+      new.source := 'creator';
     else
+      -- Tâche de l'agence : le créateur lit tout, mais ne change ni ce qu'elle dit ni pour
+      -- qui elle est ; si elle est seulement suivie par l'agence, il ne la termine pas non
+      -- plus. Un refus plutôt qu'un retour silencieux : sinon l'app afficherait « Fait ✓ »
+      -- pour rien. L'app ne propose pas ces actions : ce refus est un filet.
+      if old.source is not distinct from 'agency' then
+        if new.text is distinct from old.text
+           or new.descr is distinct from old.descr
+           or new.due is distinct from old.due
+           or new.priority is distinct from old.priority
+           or new.tag is distinct from old.tag
+           or new.visible_createur is distinct from old.visible_createur
+           or new.pour_createur is distinct from old.pour_createur
+           or new.collab_id is distinct from old.collab_id
+           or new.id is distinct from old.id
+           or new.created_at is distinct from old.created_at
+           or (not coalesce(old.pour_createur, false) and (
+                 new.status is distinct from old.status
+                 or new.done is distinct from old.done
+                 or new.done_at is distinct from old.done_at
+                 or new.done_by is distinct from old.done_by
+                 or new.subtasks is distinct from old.subtasks
+                 or new.attachments is distinct from old.attachments)) then
+          raise exception 'Tâche suivie par ton agence' using errcode = '42501';
+        end if;
+        -- « Où j'en suis » : un point s'ajoute à la suite, rien ne s'efface.
+        ancien  := regexp_replace(coalesce(old.progress, ''), rogne, '', 'g');
+        nouveau := regexp_replace(coalesce(new.progress, ''), rogne, '', 'g');
+        if left(nouveau, length(ancien)) is distinct from ancien then
+          -- La page du créateur partait d'une copie ancienne (un point de l'agence ou
+          -- d'Alfred est arrivé depuis son chargement) : les lignes qu'elle ajoute vont à la
+          -- suite du texte enregistré. Rien de neuf, ou une ligne enregistrée qui revient
+          -- plus loin (il efface ou réécrit un point) : refus.
+          lignes_a := string_to_array(ancien, E'\n');
+          lignes_n := string_to_array(nouveau, E'\n');
+          while k < least(cardinality(lignes_a), cardinality(lignes_n))
+                and regexp_replace(lignes_a[k + 1], rogne, '', 'g') = regexp_replace(lignes_n[k + 1], rogne, '', 'g') loop
+            k := k + 1;
+          end loop;
+          for i in k + 1 .. cardinality(lignes_n) loop
+            ligne := regexp_replace(lignes_n[i], rogne, '', 'g');
+            continue when ligne = '';
+            if exists (select 1 from unnest(lignes_a[k + 1:]) x where regexp_replace(x, rogne, '', 'g') = ligne) then
+              raise exception 'Tâche suivie par ton agence' using errcode = '42501';
+            end if;
+            ajout := ajout || ligne;
+          end loop;
+          if cardinality(ajout) = 0 then
+            raise exception 'Tâche suivie par ton agence' using errcode = '42501';
+          end if;
+          new.progress := ancien || E'\n' || array_to_string(ajout, E'\n');
+        end if;
+        -- L'ordre de la To-do de l'agence reste le sien.
+        new.sort_order := old.sort_order;
+      end if;
       new.creator  := old.creator;
       new.creators := old.creators;
       new.source   := old.source;
     end if;
+    -- « Fait par » : le nom du compte connecté, jamais un texte choisi par l'appelant.
     if new.done_by is not null
        and (tg_op = 'INSERT' or new.done_by is distinct from old.done_by) then
       new.done_by := coalesce(
@@ -3069,6 +3291,7 @@ begin
   end if;
   return new;
 end $$;
+revoke execute on function public.todos_creators_guard() from public, anon, authenticated;
 
 drop trigger if exists todos_creators_sync on public.todos;
 drop trigger if exists todos_b_creators_sync on public.todos;
@@ -3079,11 +3302,74 @@ drop trigger if exists todos_a_creators_guard on public.todos;
 create trigger todos_a_creators_guard before insert or update on public.todos
   for each row execute function public.todos_creators_guard();
 
+-- Une tâche demandée au créateur est toujours visible par lui. Si seule la case « Visible »
+-- est décochée (« À faire par le créateur » pas touchée), le masquage l'emporte : la tâche
+-- n'est plus demandée, comme la case de la fiche.
+create or replace function public.todos_pour_createur_visible() returns trigger
+  language plpgsql set search_path = public, pg_temp as $$
+begin
+  if tg_op = 'UPDATE' and old.visible_createur and not new.visible_createur
+     and new.pour_createur is not distinct from old.pour_createur then
+    new.pour_createur := false;
+  elsif new.pour_createur then
+    new.visible_createur := true;
+  end if;
+  return new;
+end $$;
+drop trigger if exists todos_c_pour_createur on public.todos;
+create trigger todos_c_pour_createur before insert or update on public.todos
+  for each row execute function public.todos_pour_createur_visible();
+
+-- Origine des idées, cadeaux et rendez-vous, champs de synchro Google d'un rendez-vous : un
+-- compte créateur ne les choisit pas (sql/2026-11-28-gardes-origine-createur.sql).
+create or replace function public.source_createur_guard() returns trigger
+  language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if auth.uid() is not null and not public.is_agency() then
+    if tg_op = 'INSERT' then
+      new.source := 'creator';
+    else
+      new.source := old.source;
+    end if;
+  end if;
+  return new;
+end $$;
+revoke execute on function public.source_createur_guard() from public, anon, authenticated;
+
+drop trigger if exists ideas_source_guard on public.ideas;
+create trigger ideas_source_guard before insert or update on public.ideas
+  for each row execute function public.source_createur_guard();
+drop trigger if exists gifting_source_guard on public.gifting;
+create trigger gifting_source_guard before insert or update on public.gifting
+  for each row execute function public.source_createur_guard();
+drop trigger if exists events_source_guard on public.events;
+create trigger events_source_guard before insert or update on public.events
+  for each row execute function public.source_createur_guard();
+create or replace function public.events_creator_sync_guard() returns trigger
+  language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if auth.uid() is null or public.is_agency() then return new; end if;
+  if tg_op = 'INSERT' then
+    new.google_event_id := null;
+    new.google_etag     := null;
+    new.last_synced_at  := null;
+  else
+    new.google_event_id := old.google_event_id;
+    new.google_etag     := old.google_etag;
+    new.last_synced_at  := old.last_synced_at;
+  end if;
+  return new;
+end $$;
+revoke execute on function public.events_creator_sync_guard() from public, anon, authenticated;
+drop trigger if exists events_creator_sync_guard on public.events;
+create trigger events_creator_sync_guard before insert or update on public.events
+  for each row execute function public.events_creator_sync_guard();
+
 -- Tâches internes privées (2026-11-24, sql/2026-11-24-taches-internes-privees.sql) : une
 -- tâche de l'agence (source = 'agency', y compris celles d'Alfred et du connecteur) n'est
--- lue, modifiée ou supprimée par le créateur que si elle est cochée « Visible par le
--- créateur » (todos.visible_createur, colonne créée en section 1). Ses propres tâches
--- (source = 'creator') ne changent pas. La création reste limitée à ses propres tâches,
+-- lue ou modifiée par le créateur que si elle est cochée « Visible par le créateur »
+-- (todos.visible_createur, colonne créée en section 1), et il ne supprime que ses propres
+-- tâches (sql/2026-11-27-taches-pour-createur.sql). La création reste limitée à ses tâches,
 -- et la garde todos_a_creators_guard remet source à 'creator' quand un créateur crée.
 drop policy if exists todos_scoped on public.todos;
 drop policy if exists todos_read   on public.todos;
@@ -3107,9 +3393,7 @@ create policy todos_update on public.todos for update to authenticated
     (creator = public.my_creator() or public.my_creator() = any(creators))
     and (source is distinct from 'agency' or visible_createur)));
 create policy todos_delete on public.todos for delete to authenticated
-  using (public.is_agency() or (
-    creator = public.my_creator()
-    and (source is distinct from 'agency' or visible_createur)));
+  using (public.is_agency() or (creator = public.my_creator() and source is distinct from 'agency'));
 
 -- Pièces jointes des tâches (seule définition de cette règle, version en production) : le
 -- créateur ouvre (lien signé) ses propres dépôts et les pièces jointes des tâches qu'il lit,
@@ -3159,7 +3443,7 @@ create table if not exists public.activity_events (
   updated_at   timestamptz not null default now(),
   target       text not null check (target in ('creator', 'agency')),
   creator      text not null,                 -- créateur concerné (destinataire si target = creator)
-  object_type  text not null check (object_type in ('todo', 'idea', 'brief', 'mail')),
+  object_type  text not null check (object_type in ('todo', 'idea', 'brief', 'mail', 'document', 'creator')),
   object_id    text not null,
   object_title text,
   what         text not null,                 -- new | text | description | subtask | progress | update | note | status
@@ -3170,18 +3454,26 @@ create table if not exists public.activity_events (
 );
 create index if not exists activity_events_unread_idx on public.activity_events (target, creator, read_at, updated_at desc);
 create index if not exists activity_events_object_idx on public.activity_events (object_type, object_id);
+-- Dépôts et infos du créateur en plus (sql/2026-11-27-reperes-depots-infos.sql), aussi sur une base créée avant.
+alter table public.activity_events drop constraint if exists activity_events_object_type_check;
+alter table public.activity_events add constraint activity_events_object_type_check
+  check (object_type in ('todo', 'idea', 'brief', 'mail', 'document', 'creator'));
 
 alter table public.activity_events enable row level security;
--- Lecture : le créateur ne lit le repère d'une tâche que s'il lit la tâche elle-même ; la
--- sous-requête passe par la règle todos_read, donc les repères des tâches internes et des
--- tâches supprimées ne s'affichent plus chez lui (2026-11-24,
--- sql/2026-11-24-reperes-taches-internes.sql).
+-- Lecture : des deux côtés, un repère n'est lu que si son objet existe encore (tâche, idée,
+-- brief, document, fiche ; sql/2026-11-27-reperes-depots-infos.sql). Les sous-requêtes passent
+-- par les règles de ces tables : une tâche interne ou supprimée ne s'affiche pas chez le créateur.
 drop policy if exists activity_events_read on public.activity_events;
 create policy activity_events_read on public.activity_events for select to authenticated
   using (
-    (target = 'agency' and public.is_agency())
-    or (target = 'creator' and creator = public.my_creator()
-        and (object_type <> 'todo' or exists (select 1 from public.todos t where t.id::text = activity_events.object_id)))
+    ((target = 'agency' and public.is_agency()) or (target = 'creator' and creator = public.my_creator()))
+    and case object_type
+      when 'todo'     then exists (select 1 from public.todos t     where t.id::text = activity_events.object_id)
+      when 'idea'     then exists (select 1 from public.ideas i     where i.id::text = activity_events.object_id)
+      when 'brief'    then exists (select 1 from public.briefs b    where b.id::text = activity_events.object_id)
+      when 'document' then exists (select 1 from public.documents d where d.id::text = activity_events.object_id)
+      when 'creator'  then exists (select 1 from public.creators c  where c.id::text = activity_events.object_id)
+      else true end
   );
 drop policy if exists activity_events_mark_read on public.activity_events;
 create policy activity_events_mark_read on public.activity_events for update to authenticated
@@ -3218,22 +3510,62 @@ begin
 end $$;
 revoke all on function public.log_activity_event(text, text, text, text, text, text, text, text) from public, anon, authenticated;
 
--- Qui écrit : 'agency' (compte agence), 'creator' (compte créateur), null (pas de compte : on ne note rien).
+-- L'en-tête du connecteur Claude (sql/2026-11-27-acteur-connecteur.sql) : « alfred:<id> » ou
+-- « claude:<id> », lu seulement pour la clé serveur sans compte connecté.
+create or replace function public.acteur_connecteur() returns text
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare
+  v text;
+begin
+  -- Seulement la clé service_role, sans compte connecté.
+  if auth.uid() is not null or coalesce(auth.role(), '') <> 'service_role' then
+    return null;
+  end if;
+  v := lower(btrim(nullif(current_setting('request.headers', true), '')::json ->> 'x-ttp-acteur'));
+  if v ~ '^(alfred|claude)(:[0-9a-f-]{36})?$' then
+    return v;
+  end if;
+  return null;
+exception when others then
+  return null; -- valeur illisible : comme absente
+end $$;
+revoke all on function public.acteur_connecteur() from public, anon, authenticated;
+
+-- Qui écrit : 'agency' (compte agence, ou connecteur), 'creator' (compte créateur), null
+-- (pas de compte et pas d'en-tête du connecteur : on ne note rien).
 create or replace function public.activity_actor() returns text
-  language sql stable security definer set search_path = public as $$
+  language sql stable security definer set search_path = public, pg_temp as $$
   select case
-    when auth.uid() is null then null
+    when auth.uid() is null then (case when public.acteur_connecteur() is not null then 'agency' end)
     when public.is_agency() then 'agency'
     when public.my_creator() is not null then 'creator'
     else null end;
 $$;
 revoke all on function public.activity_actor() from public, anon;
 
+-- Nom affiché de l'auteur dans un repère.
 create or replace function public.activity_actor_name() returns text
-  language sql stable security definer set search_path = public as $$
-  select coalesce(nullif(btrim(p.display_name), ''), case when p.role = 'agency' then 'Agence' else p.creator_name end)
-    from public.profiles p where p.user_id = auth.uid();
-$$;
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare
+  v text;
+  v_nom text;
+begin
+  if auth.uid() is null then
+    v := public.acteur_connecteur();
+    if v is null then return null; end if;
+    if v like 'alfred%' then return 'Alfred'; end if;
+    begin
+      select nullif(btrim(p.display_name), '') into v_nom
+        from public.profiles p
+       where p.role = 'agency' and p.user_id = nullif(substr(v, 8), '')::uuid;
+    exception when others then
+      v_nom := null; -- id illisible
+    end;
+    return left(case when v_nom is null then 'Claude' else 'Claude · ' || v_nom end, 60);
+  end if;
+  return (select coalesce(nullif(btrim(p.display_name), ''), case when p.role = 'agency' then 'Agence' else p.creator_name end)
+            from public.profiles p where p.user_id = auth.uid());
+end $$;
 revoke all on function public.activity_actor_name() from public, anon;
 
 -- Dernière ligne non vide d'un texte (le dernier point d'avancement ajouté).
@@ -3254,42 +3586,62 @@ create or replace function public.activity_new_subtask(o jsonb, n jsonb) returns
 $$;
 
 -- ── Tâches ───────────────────────────────────────────────────────────────────
--- Version du 24/11 (sql/2026-11-24-reperes-taches-internes.sql), corps identique à la
--- production (commentaires sortis du corps) :
+-- Version du 27/11 (sql/2026-11-27-taches-pour-createur.sql) :
 --   * créateurs de la tâche : la liste `creators`, sinon `creator` ;
---   * tâche interne de l'agence (source 'agency', « Visible par le créateur » non cochée) :
---     aucun repère pour le créateur quand l'agence l'écrit (ni texte, ni titre) ;
---   * l'agence coche « Visible par le créateur » (devient_visible) : repère « nouveau » ;
---   * un créateur n'écrit que sur une tâche partagée avec lui (la RLS l'assure déjà) ;
+--   * tâche interne, ou seulement suivie par l'agence : aucun repère pour le créateur ;
+--   * « Pour toi » : repère « nouveau » à la création, quand la tâche devient demandée, et pour
+--     un créateur ajouté après coup (lui seul) ;
+--   * le créateur termine une tâche de l'agence : « Terminée » côté agence ;
 --   * jamais bloquant : une erreur ici n'empêche pas l'écriture de la tâche.
--- Va avec la règle activity_events_read du même script (le créateur ne lit le repère
--- d'une tâche que s'il lit la tâche) et la colonne todos.visible_createur (section 1).
 create or replace function public.todos_activity() returns trigger
   language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   actor text; who text; j jsonb; o jsonb; names text[]; nm text; sub text; title text;
   changes text[][] := '{}';
   i int;
-  interne boolean; devient_visible boolean;
+  agence boolean; pour_toi boolean; devient_demandee boolean;
+  anciens text[]; ajoutes text[] := '{}';
 begin
   begin
+    -- Tâche de l'étape d'une collab, créée par la base : rien à signaler.
+    if pg_trigger_depth() > 1 and coalesce(current_setting('ttp.auto_step', true), '') = '1' then
+      return new;
+    end if;
     actor := public.activity_actor();
     if actor is null then return new; end if;
     who := public.activity_actor_name();
     j := to_jsonb(new);
     o := case when tg_op = 'UPDATE' then to_jsonb(old) else '{}'::jsonb end;
-    interne := (j->>'source') is not distinct from 'agency' and not coalesce((j->>'visible_createur')::boolean, false);
-    if actor = 'agency' and interne then return new; end if;
-    devient_visible := tg_op = 'UPDATE'
-      and coalesce((j->>'visible_createur')::boolean, false)
-      and not coalesce((o->>'visible_createur')::boolean, false);
+    agence := (j->>'source') is not distinct from 'agency';
+    -- « Pour toi » : sa propre tâche, ou une tâche que l'agence lui demande (toujours visible).
+    pour_toi := not agence or coalesce((j->>'pour_createur')::boolean, false);
+    -- Tâche interne, ou seulement suivie par l'agence : rien pour le créateur.
+    if actor = 'agency' and not pour_toi then return new; end if;
+    devient_demandee := tg_op = 'UPDATE' and agence
+      and coalesce((j->>'visible_createur')::boolean, false) and coalesce((j->>'pour_createur')::boolean, false)
+      and not (coalesce((o->>'visible_createur')::boolean, false) and coalesce((o->>'pour_createur')::boolean, false));
     title := left(coalesce(j->>'text', ''), 120);
     select coalesce(array_agg(btrim(x)) filter (where btrim(x) <> ''), '{}') into names
       from jsonb_array_elements_text(case when jsonb_typeof(j->'creators') = 'array' and jsonb_array_length(j->'creators') > 0
                                           then j->'creators' else jsonb_build_array(coalesce(j->>'creator', '')) end) x;
     if coalesce(array_length(names, 1), 0) = 0 then return new; end if;
 
-    if tg_op = 'INSERT' or devient_visible then
+    -- Créateur ajouté par l'agence à une tâche « Pour toi » qui existait déjà : « nouveau »
+    -- pour lui seul (elle arrive dans sa liste) ; les autres gardent les repères habituels.
+    if tg_op = 'UPDATE' and actor = 'agency' and not devient_demandee then
+      select coalesce(array_agg(lower(btrim(x))), '{}') into anciens
+        from jsonb_array_elements_text(case when jsonb_typeof(o->'creators') = 'array' and jsonb_array_length(o->'creators') > 0
+                                            then o->'creators' else jsonb_build_array(coalesce(o->>'creator', '')) end) x;
+      foreach nm in array names loop
+        if not (lower(nm) = any (anciens)) then
+          perform public.log_activity_event('creator', nm, 'todo', new.id::text, title, 'new', who, title);
+          ajoutes := ajoutes || nm;
+        end if;
+      end loop;
+      names := array(select n from unnest(names) n where not (n = any (ajoutes)));
+    end if;
+
+    if tg_op = 'INSERT' or devient_demandee then
       changes := array[array['new', title]];
     else
       if (j->>'text') is distinct from (o->>'text') and coalesce(j->>'text', '') <> '' then
@@ -3302,6 +3654,11 @@ begin
       if sub is not null then changes := changes || array[array['subtask', sub]]; end if;
       if (j->>'progress') is distinct from (o->>'progress') and length(coalesce(j->>'progress', '')) > length(coalesce(o->>'progress', '')) then
         changes := changes || array[array['progress', public.activity_last_line(j->>'progress')]];
+      end if;
+      -- Le créateur termine une tâche de l'agence : l'agence le voit (« Terminée »).
+      if actor = 'creator' and agence
+         and coalesce((j->>'done')::boolean, false) and not coalesce((o->>'done')::boolean, false) then
+        changes := changes || array[array['done', title]];
       end if;
     end if;
     if coalesce(array_length(changes, 1), 0) = 0 then return new; end if;
@@ -3316,7 +3673,7 @@ begin
       end if;
     end loop;
   exception when others then
-    null;
+    null; -- jamais bloquant
   end;
   return new;
 end $$;
@@ -3402,6 +3759,69 @@ end $$;
 drop trigger if exists briefs_activity on public.briefs;
 create trigger briefs_activity after insert or update on public.briefs
   for each row execute function public.briefs_activity();
+
+-- ── Dépôts du créateur (sql/2026-11-27-reperes-depots-infos.sql) : l'agence voit « nouveau » ──
+create or replace function public.documents_activity() returns trigger
+  language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  begin
+    if public.activity_actor() = 'creator' then
+      perform public.log_activity_event('agency', coalesce(nullif(btrim(new.creator), ''), public.my_creator()),
+        'document', new.id::text, coalesce(nullif(btrim(new.name), ''), 'Document'), 'new',
+        public.activity_actor_name(), new.type);
+    end if;
+  exception when others then
+    null; -- jamais bloquant : le dépôt passe toujours
+  end;
+  return new;
+end $$;
+revoke execute on function public.documents_activity() from public, anon, authenticated;
+drop trigger if exists documents_activity on public.documents;
+create trigger documents_activity after insert on public.documents
+  for each row execute function public.documents_activity();
+
+-- ── Infos changées par le créateur : l'agence voit les noms des champs, jamais les valeurs ──
+-- (sql/2026-11-27-reperes-depots-infos.sql, puis abonnés, engagement et portée :
+-- sql/2026-11-28-creators-guard-kit.sql)
+create or replace function public.creators_infos_activity() returns trigger
+  language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  -- Colonne suivie, puis son nom affiché. Jamais la valeur.
+  champs constant text[][] := array[
+    array['address', 'adresse'], array['ville', 'ville'], array['siren', 'SIREN'],
+    array['email', 'email'], array['email_pro', 'email pro'], array['phone', 'téléphone'],
+    array['birth', 'date de naissance'], array['instagram', 'Instagram'], array['tiktok', 'TikTok'],
+    array['followers', 'abonnés'], array['er', 'engagement'], array['reach', 'portée']];
+  n jsonb; o jsonb; deja text[]; liste text[] := '{}'; change boolean := false; i int;
+begin
+  begin
+    if public.activity_actor() is distinct from 'creator' then return new; end if;
+    n := to_jsonb(new);
+    o := to_jsonb(old);
+    -- Champs déjà signalés et pas encore lus : on les garde dans le détail.
+    select coalesce(array_agg(btrim(x)), '{}') into deja
+      from public.activity_events e, unnest(string_to_array(coalesce(e.excerpt, ''), ',')) x
+     where e.target = 'agency' and e.object_type = 'creator' and e.object_id = new.id::text and e.read_at is null;
+    for i in 1 .. array_length(champs, 1) loop
+      if nullif(btrim(n->>champs[i][1]), '') is distinct from nullif(btrim(o->>champs[i][1]), '') then
+        change := true;
+        liste := liste || champs[i][2];
+      elsif champs[i][2] = any (deja) then
+        liste := liste || champs[i][2];
+      end if;
+    end loop;
+    if not change then return new; end if;
+    perform public.log_activity_event('agency', coalesce(public.my_creator(), new.name), 'creator', new.id::text,
+      new.name, 'update', public.activity_actor_name(), array_to_string(liste, ', '));
+  exception when others then
+    null; -- jamais bloquant : la fiche s'enregistre toujours
+  end;
+  return new;
+end $$;
+revoke execute on function public.creators_infos_activity() from public, anon, authenticated;
+drop trigger if exists creators_infos_activity on public.creators;
+create trigger creators_infos_activity after update on public.creators
+  for each row execute function public.creators_infos_activity();
 
 -- ── Mails : remarques (agence ↔ créateur) et statut d'un échange (agence → créateur) ──
 create or replace function public.mail_notes_activity() returns trigger
@@ -3564,8 +3984,22 @@ with (security_invoker = false) as
          l.dispos
   from public.creator_lists l
   where l.public;
-grant select on public.public_creator_lists to anon, authenticated;
-revoke insert, update, delete, truncate on public.public_creator_lists from anon, authenticated, public;
+-- Une liste ne s'ouvre qu'avec son lien : la page du site passe par liste_publique(), personne ne
+-- lit la vue en direct (sql/2026-11-28-listes-par-lien.sql).
+create or replace function public.liste_publique(p_slug text)
+  returns setof public.public_creator_lists
+  language sql stable security definer set search_path = public, pg_temp
+  rows 1
+as $$
+  select v.*
+    from public.public_creator_lists v
+   where p_slug ~ '^[a-z0-9-]{3,60}$'
+     and v.slug = p_slug
+   limit 1
+$$;
+revoke all on function public.liste_publique(text) from public;
+grant execute on function public.liste_publique(text) to anon, authenticated;
+revoke all on public.public_creator_lists from anon, authenticated, public;
 
 -- ════════════════════════════════════════════════════════════════════════════
 -- Boîtes Gmail des créateurs reliées à TTP Suite (2026-11-16, sql/2026-11-16-boites-createurs.sql).
@@ -3734,6 +4168,125 @@ drop trigger if exists collab_posts_advance on public.collab_posts;
 create trigger collab_posts_advance after insert or update on public.collab_posts
   for each row execute function public.collab_posts_advance();
 
+-- Un créateur ne supprime plus un fichier rattaché à une fiche documents ni la capture d'un
+-- post (sql/2026-11-28-stockage-types-dossiers.sql).
+drop policy if exists documents_obj_creator_own_delete on storage.objects;
+create policy documents_obj_creator_own_delete on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'documents'
+    and name like 'creator-uploads/' || auth.uid()::text || '/%'
+    and not exists (select 1 from public.documents d where d.path = storage.objects.name)
+    and not exists (select 1 from public.collab_posts p where p.capture_path = storage.objects.name)
+  );
+
+-- L'étape atteinte, d'où que vienne l'avance (sql/2026-11-27-etape-collab-auto.sql) : « gagnée »
+-- à la dernière étape, et la tâche de l'étape. Étape 9 sans facture payée : vérifier le paiement
+-- avant de reverser (sql/2026-11-28-etape9-paiement.sql). Textes et échéances : copie exacte de
+-- AUTO_TASKS et VERIF_PAIEMENT (src/lib/collabLinks.ts).
+create or replace function public.collabs_step_gagnee() returns trigger
+  language plpgsql set search_path = public, pg_temp as $$
+begin
+  if new.step >= 11 and new.step > old.step and new.status = 'active' then
+    new.status := 'gagnee';
+  end if;
+  return new;
+end $$;
+drop trigger if exists collabs_step_gagnee on public.collabs;
+create trigger collabs_step_gagnee before update of step on public.collabs
+  for each row execute function public.collabs_step_gagnee();
+create or replace function public.collabs_step_task() returns trigger
+  language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_modele text; v_jours int; v_blob text; v_finance text; v_paye boolean; v_createur text; v_prenom text; v_marque text; v_texte text;
+begin
+  if new.step is null or old.step is null or new.step <= old.step then return new; end if;
+  if coalesce(new.status, '') in ('perdue', 'archivee') then return new; end if;
+  -- Copie exacte de AUTO_TASKS (src/lib/collabLinks.ts).
+  select m.texte, m.jours into v_modele, v_jours
+    from (values
+      (2,  'Résumer le brief pour {prenom}', 1),
+      (4,  'Relancer {prenom} pour le contenu', 3),
+      (5,  'Envoyer le contenu à {marque} pour validation', 1),
+      (6,  'Relever les stats à 7 jours', 7),
+      (7,  'Créer la facture {marque}', 1),
+      (8,  'Relancer {marque} pour le paiement', 30),
+      (9,  'Reverser {prenom}', 3),
+      (10, 'Préparer le bilan pour {marque}', 3)
+    ) as m(etape, texte, jours)
+   where m.etape = new.step;
+  if v_modele is null then return new; end if;
+  -- Étape 9 « Paiement marque reçu » : « Reverser » seulement si une facture de la collab est
+  -- payée, ou si la marque paie le créateur (collabCashMode « createur », lu dans la ligne
+  -- argent puis dans la ligne commune, comme l'app). Sinon : vérifier le paiement de la marque.
+  -- Texte et échéance : copie exacte de VERIF_PAIEMENT (src/lib/collabLinks.ts).
+  if new.step = 9 then
+    begin
+      v_paye := exists (select 1 from public.invoices i where i.collab_id = new.id and i.status = 'payee');
+      if not v_paye then
+        select r.a into v_finance from public.module_rows r
+         where r.module = '__finance_state__' order by r.created_at desc limit 1;
+        select r.a into v_blob from public.module_rows r
+         where r.module = '__app_state__' order by r.created_at desc limit 1;
+        v_paye := coalesce(nullif(v_finance, '')::jsonb -> 'collabCashMode' ->> new.id::text,
+                           nullif(v_blob, '')::jsonb -> 'collabCashMode' ->> new.id::text) = 'createur';
+      end if;
+    exception when others then
+      v_paye := false; -- lecture impossible : on fait vérifier, jamais reverser à l'aveugle
+    end;
+    if not coalesce(v_paye, false) then
+      v_modele := 'Vérifier le paiement de {marque}';
+      v_jours := 3;
+    end if;
+    v_blob := null;
+  end if;
+  -- Réglage d'équipe collabAutoTasks : seul false l'arrête.
+  begin
+    select r.a into v_blob from public.module_rows r
+     where r.module = '__app_state__' order by r.created_at desc limit 1;
+    if position('"collabAutoTasks"' in coalesce(v_blob, '')) > 0
+       and (v_blob::jsonb -> 'collabAutoTasks') = 'false'::jsonb then
+      return new;
+    end if;
+  exception when others then
+    null; -- blob illisible : réglage absent, donc oui
+  end;
+  begin
+    v_createur := nullif(btrim(new.creator), '');
+    -- Premier mot du créateur, comme firstNameOf (« CRÉATRICE A » → « Créatrice »).
+    v_prenom := substring(coalesce(new.creator, '') from '\S+');
+    v_prenom := case when coalesce(v_prenom, '') = '' then 'le créateur'
+                     else upper(left(v_prenom, 1)) || lower(substr(v_prenom, 2)) end;
+    v_marque := coalesce(nullif(btrim(new.brand), ''), 'la marque');
+    v_texte := replace(replace(v_modele, '{prenom}', v_prenom), '{marque}', v_marque);
+    -- Même anti-doublon que l'app.
+    if exists (select 1 from public.todos t
+                where lower(t.text) = lower(v_texte)
+                  and (t.collab_id = new.id or (t.collab_id is null and not coalesce(t.done, false)))) then
+      return new;
+    end if;
+    perform set_config('ttp.auto_step', '1', true);
+    insert into public.todos (text, descr, due, creator, creators, tag, priority, source, status, done,
+                              sort_order, collab_id, visible_createur, pour_createur)
+    values (v_texte, null,
+            to_char((now() at time zone 'Europe/Paris')::date + v_jours, 'YYYY-MM-DD'),
+            v_createur,
+            case when v_createur is null then '{}'::text[] else array[v_createur] end,
+            case when v_createur is null then 'AGENCE' else 'CRÉATEUR' end,
+            'moyenne', 'agency', 'À faire', false,
+            floor(extract(epoch from now()))::int, new.id, false, false);
+    perform set_config('ttp.auto_step', '', true);
+  exception when others then
+    perform set_config('ttp.auto_step', '', true);
+    -- Pas de tâche, l'étape passe quand même ; la raison reste dans le journal de Postgres.
+    raise warning 'collabs_step_task : tâche de l''étape % non créée pour la collab % (%)', new.step, new.id, sqlerrm;
+  end;
+  return new;
+end $$;
+revoke execute on function public.collabs_step_task() from public, anon, authenticated;
+drop trigger if exists collabs_step_task on public.collabs;
+create trigger collabs_step_task after update of step on public.collabs
+  for each row execute function public.collabs_step_task();
+
 -- Exclusivité : rattrapage de creators.exclu depuis la clé de blob creatorExclusive
 -- (2026-11-23, sql/2026-11-23-exclu-rattrapage.sql). N'ajoute que des exclusivités.
 -- ════════════════════════════════════════════════════════════════════════════
@@ -3825,6 +4378,10 @@ create table if not exists public.mcp_clients (
   secret_hash   text,            -- null = client public (PKCE seul)
   created_at    timestamptz not null default now()
 );
+-- Empreinte salée de l'adresse IP, jamais l'adresse : 20 enregistrements par heure et par adresse
+-- (sql/2026-11-28-comptes-connexions-claude.sql).
+alter table public.mcp_clients add column if not exists ip_hash text;
+create index if not exists mcp_clients_ip_hash_idx on public.mcp_clients (ip_hash, created_at);
 alter table public.mcp_clients enable row level security;
 revoke all on public.mcp_clients from anon, authenticated;
 
@@ -3841,6 +4398,9 @@ create table if not exists public.mcp_grants (
 -- agent : connexion d'un agent autonome, Alfred (sql/2026-11-27-securite-alfred.sql) ;
 -- son commentaire est posé dans la section de ce script, plus bas.
 alter table public.mcp_grants add column if not exists agent boolean not null default false;
+-- valideur : le seul compte dont la validation compte pour cette connexion (sql/2026-11-27-verrou-connexions.sql).
+alter table public.mcp_grants add column if not exists valideur uuid;
+comment on column public.mcp_grants.valideur is 'Seul compte dont la validation (page Agents) compte pour cette connexion d''agent ; null = tout fondateur (ttp-mcp/verrou.ts)';
 create index if not exists mcp_grants_user_idx on public.mcp_grants (user_id, created_at desc);
 alter table public.mcp_grants enable row level security;
 revoke all on public.mcp_grants from anon;
@@ -3853,8 +4413,9 @@ drop policy if exists mcp_grants_own_read on public.mcp_grants;
 create policy mcp_grants_own_read on public.mcp_grants for select to authenticated
   using (user_id = auth.uid());
 drop policy if exists mcp_grants_own_revoke on public.mcp_grants;
+-- Une connexion coupée le reste (sql/2026-11-27-verrou-connexions.sql).
 create policy mcp_grants_own_revoke on public.mcp_grants for update to authenticated
-  using (user_id = auth.uid()) with check (user_id = auth.uid());
+  using (user_id = auth.uid()) with check (user_id = auth.uid() and revoked_at is not null);
 
 create table if not exists public.mcp_codes (
   code_hash      text primary key,
@@ -3904,6 +4465,196 @@ grant select on public.mcp_log to authenticated;
 drop policy if exists mcp_log_own_read on public.mcp_log;
 create policy mcp_log_own_read on public.mcp_log for select to authenticated
   using (user_id = auth.uid());
+
+-- Droits en trop retirés sur le journal et les connexions (sql/2026-11-27-verrou-connexions.sql).
+do $$
+declare t text;
+begin
+  foreach t in array array['public.mcp_log', 'public.mcp_grants'] loop
+    if to_regclass(t) is not null then
+      execute format('revoke truncate, trigger, references on %s from authenticated, anon, public', t);
+      -- Postgres 17 et plus : MAINTAIN (VACUUM, REINDEX, LOCK…) n'a rien à faire là non plus.
+      if current_setting('server_version_num')::int >= 170000 then
+        execute format('revoke maintain on %s from authenticated, anon, public', t);
+      end if;
+    end if;
+  end loop;
+end $$;
+
+-- Paramètres › Connexions Claude (fondateurs, sql/2026-11-27-verrou-connexions.sql) : toutes les
+-- connexions de l'agence, avec leur compte et les appels des 7 derniers jours. Jamais les jetons.
+create or replace function public.connexions_claude()
+returns table (
+  id uuid, nom text, compte uuid, compte_nom text, cree_le timestamptz, dernier_usage timestamptz,
+  coupee_le timestamptz, agent boolean, valideur uuid, appels_7j bigint
+)
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  if not public.is_founder() then
+    raise exception 'Réservé aux fondateurs' using errcode = '42501';
+  end if;
+  return query
+    select g.id, coalesce(nullif(btrim(g.client_name), ''), 'Claude'), g.user_id, p.display_name, g.created_at, g.last_used_at,
+           g.revoked_at, g.agent, g.valideur, coalesce(c.n, 0)::bigint
+      from public.mcp_grants g
+      left join public.profiles p on p.user_id = g.user_id
+      left join (
+        select l.grant_id, count(*) as n
+          from public.mcp_log l
+         where l.at > now() - interval '7 days'
+         group by l.grant_id
+      ) c on c.grant_id = g.id
+     order by g.revoked_at is not null, g.last_used_at desc nulls last, g.created_at desc;
+end $$;
+
+-- Un réglage d'un fondateur sur une connexion : {"agent": true|false}, {"valideur": "<uuid>"|null}
+-- ou {"couper": true}. Le valideur doit être un compte fondateur. Noté dans le journal des agents.
+create or replace function public.connexion_claude_regler(p_id uuid, p_reglage jsonb)
+returns jsonb
+language plpgsql volatile security definer set search_path = public, pg_temp as $$
+declare
+  g public.mcp_grants%rowtype;
+  v_valideur uuid;
+  v_fait text[] := '{}';
+  v_qui text;
+  v_compte text;
+begin
+  if not public.is_founder() then
+    raise exception 'Réservé aux fondateurs' using errcode = '42501';
+  end if;
+  if p_reglage is null or jsonb_typeof(p_reglage) <> 'object' then
+    raise exception 'Réglage illisible' using errcode = '22023';
+  end if;
+  select * into g from public.mcp_grants where id = p_id for update;
+  if not found then
+    raise exception 'Connexion introuvable' using errcode = 'P0002';
+  end if;
+  if g.revoked_at is not null then
+    raise exception 'Connexion déjà coupée' using errcode = '22023';
+  end if;
+
+  if p_reglage ? 'agent' then
+    if jsonb_typeof(p_reglage -> 'agent') <> 'boolean' then
+      raise exception 'Case agent illisible' using errcode = '22023';
+    end if;
+    if (p_reglage ->> 'agent')::boolean is distinct from g.agent then
+      update public.mcp_grants set agent = (p_reglage ->> 'agent')::boolean where id = p_id;
+      v_fait := v_fait || case when (p_reglage ->> 'agent')::boolean then 'agent autonome coché' else 'agent autonome décoché' end;
+    end if;
+  end if;
+
+  if p_reglage ? 'valideur' then
+    if jsonb_typeof(p_reglage -> 'valideur') = 'null' then
+      v_valideur := null;
+    elsif jsonb_typeof(p_reglage -> 'valideur') = 'string'
+      and (p_reglage ->> 'valideur') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+      v_valideur := (p_reglage ->> 'valideur')::uuid;
+      if not exists (select 1 from public.profiles p
+                      where p.user_id = v_valideur and p.role = 'agency' and coalesce(p.agency_role, 'member') = 'founder') then
+        raise exception 'Le valideur doit être un compte fondateur' using errcode = '22023';
+      end if;
+    else
+      raise exception 'Valideur illisible' using errcode = '22023';
+    end if;
+    if v_valideur is distinct from g.valideur then
+      update public.mcp_grants set valideur = v_valideur where id = p_id;
+      v_fait := v_fait || ('validation : ' || coalesce(
+        (select coalesce(nullif(btrim(p.display_name), ''), 'compte sans nom') from public.profiles p where p.user_id = v_valideur),
+        'tout fondateur'));
+    end if;
+  end if;
+
+  if p_reglage ? 'couper' then
+    if jsonb_typeof(p_reglage -> 'couper') <> 'boolean' then
+      raise exception 'Coupure illisible' using errcode = '22023';
+    end if;
+    if (p_reglage ->> 'couper')::boolean then
+      update public.mcp_grants set revoked_at = now() where id = p_id and revoked_at is null;
+      -- Ses jetons aussi (une écriture seule : les jetons ne sont jamais lus ici).
+      update public.mcp_tokens set revoked_at = now() where grant_id = p_id and revoked_at is null;
+      v_fait := v_fait || 'connexion coupée'::text;
+    end if;
+  end if;
+
+  if cardinality(v_fait) > 0 then
+    select coalesce(nullif(btrim(p.display_name), ''), 'Un fondateur') into v_qui from public.profiles p where p.user_id = auth.uid();
+    select coalesce(nullif(btrim(p.display_name), ''), 'compte sans nom') into v_compte from public.profiles p where p.user_id = g.user_id;
+    begin
+      insert into agent.journal (action, detail)
+      values ('connexion_reglee', left(format('%s : connexion « %s » de %s, %s',
+        coalesce(v_qui, 'Un fondateur'), coalesce(nullif(btrim(g.client_name), ''), 'Claude'), coalesce(v_compte, 'compte inconnu'),
+        array_to_string(v_fait, ', ')), 300));
+    exception when others then
+      null; -- le journal ne bloque jamais le réglage
+    end;
+  end if;
+
+  select * into g from public.mcp_grants where id = p_id;
+  return jsonb_build_object('id', g.id, 'agent', g.agent, 'valideur', g.valideur, 'coupee_le', g.revoked_at, 'fait', to_jsonb(v_fait));
+end $$;
+revoke all on function public.connexions_claude() from public, anon;
+revoke all on function public.connexion_claude_regler(uuid, jsonb) from public, anon;
+grant execute on function public.connexions_claude() to authenticated;
+grant execute on function public.connexion_claude_regler(uuid, jsonb) to authenticated;
+
+-- Tout réglage d'une connexion Claude est noté dans agent.journal, d'où qu'il vienne
+-- (sql/2026-11-28-verrou-agents.sql).
+create or replace function public.mcp_grants_journal() returns trigger
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_qui text;
+begin
+  if new.agent is distinct from old.agent or new.valideur is distinct from old.valideur
+     or new.revoked_at is distinct from old.revoked_at then
+    begin
+      select coalesce(nullif(btrim(p.display_name), ''), 'compte sans nom') into v_qui
+        from public.profiles p where p.user_id = auth.uid();
+      insert into agent.journal (action, detail)
+      values ('connexion_modifiee', left(format('connexion %s (%s) : agent %s → %s, valideur %s → %s%s, par %s',
+        left(old.id::text, 8), coalesce(nullif(btrim(old.client_name), ''), 'Claude'),
+        old.agent, new.agent,
+        coalesce(left(old.valideur::text, 8), 'aucun'), coalesce(left(new.valideur::text, 8), 'aucun'),
+        case when new.revoked_at is distinct from old.revoked_at
+             then case when new.revoked_at is null then ', rallumée' else ', coupée' end else '' end,
+        coalesce(v_qui, case when auth.uid() is null then coalesce(nullif(auth.role(), ''), session_user::text) else 'compte inconnu' end)), 300));
+    exception when others then
+      null; -- le journal ne bloque jamais le réglage
+    end;
+  end if;
+  return new;
+end $$;
+drop trigger if exists mcp_grants_journal on public.mcp_grants;
+create trigger mcp_grants_journal after update on public.mcp_grants
+  for each row execute function public.mcp_grants_journal();
+revoke execute on function public.mcp_grants_journal() from public, anon, authenticated;
+
+-- Un nouveau mot de passe, ou un lien de récupération utilisé, coupe les connexions Claude du
+-- compte (sql/2026-11-28-comptes-connexions-claude.sql).
+create or replace function public.couper_connexions_claude()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if new.encrypted_password is distinct from old.encrypted_password
+     or (coalesce(old.recovery_token, '') <> '' and coalesce(new.recovery_token, '') = '') then
+    update public.mcp_grants
+       set revoked_at = now()
+     where user_id = new.id
+       and revoked_at is null;
+  end if;
+  return new;
+end;
+$$;
+
+revoke execute on function public.couper_connexions_claude() from public, anon, authenticated;
+
+drop trigger if exists couper_connexions_claude on auth.users;
+create trigger couper_connexions_claude
+  after update of encrypted_password, recovery_token on auth.users
+  for each row
+  execute function public.couper_connexions_claude();
 
 -- Factures : garde-fous en base (audit du 1er novembre, sql/2026-11-01-factures-garde-fous.sql).
 -- 1) Une facture émise (tout sauf « brouillon ») ne se supprime pas, même hors de l'app :
@@ -4175,6 +4926,13 @@ alter table agent.actions
   add column if not exists valide_par uuid,
   add column if not exists valide_le timestamptz,
   add column if not exists outil jsonb;
+-- Qui a proposé : le compte et la connexion Claude, posés puis figés par la base
+-- (sql/2026-11-27-verrou-connexions.sql ; version finale du déclencheur plus bas, validation Telegram).
+alter table agent.actions
+  add column if not exists cree_par uuid,
+  add column if not exists grant_id uuid;
+comment on column agent.actions.cree_par is 'Compte qui a déposé la proposition (connecteur : le compte du jeton ; app : la session)';
+comment on column agent.actions.grant_id is 'Connexion du connecteur (mcp_grants.id) qui a déposé la proposition ; null si écrite depuis l''app';
 
 create or replace function agent.action_validation() returns trigger
   language plpgsql set search_path = public, agent, pg_temp as $$
@@ -4204,8 +4962,75 @@ do $$
 begin
   if to_regclass('public.envoi_file') is not null then
     alter table public.envoi_file add column if not exists valide_le timestamptz;
+    -- La proposition validée et la connexion qui a programmé l'envoi, relues juste avant l'envoi
+    -- (sql/2026-11-27-verrou-connexions.sql).
+    alter table public.envoi_file add column if not exists proposition uuid;
+    alter table public.envoi_file add column if not exists grant_id uuid;
+    comment on column public.envoi_file.proposition is 'Proposition agent.actions validée d''un brouillon programmé par un agent, relue juste avant l''envoi';
+    comment on column public.envoi_file.grant_id is 'Connexion du connecteur (mcp_grants.id) qui a programmé l''envoi, relue juste avant l''envoi : cochée « agent autonome » depuis, une ligne sans validation ne part pas ; valideur choisi depuis, seule sa validation compte';
   end if;
 end $$;
+
+-- 4. Leçons, journal et mémoire : qui écrit (sql/2026-11-28-verrou-agents.sql). Une leçon écrite
+-- par le connecteur attend sa confirmation dans la page Agents, sauf si l'appel exact vient d'y
+-- être validé (sql/2026-12-06-lecon-validee-dans-l-app.sql).
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'agent' and table_name = 'lecons' and column_name = 'confirmee') then
+    -- Les leçons déjà là restent suivies (confirmées) ; les suivantes attendent leur confirmation.
+    alter table agent.lecons add column confirmee boolean not null default true;
+    alter table agent.lecons alter column confirmee set default false;
+  end if;
+end $$;
+alter table agent.lecons
+  add column if not exists cree_par uuid,
+  add column if not exists grant_id uuid;
+comment on column agent.lecons.confirmee is 'Leçon confirmée par un fondateur dans la page Agents (ou écrite par lui dans l''app) : seule une leçon confirmée est présentée « à respecter » aux agents (ttp-mcp, lire_agent)';
+comment on column agent.lecons.grant_id is 'Connexion du connecteur (mcp_grants.id) qui a écrit la leçon ; null si écrite depuis l''app';
+create or replace function agent.lecon_origine() returns trigger
+language plpgsql set search_path = public, agent, pg_temp as $$
+begin
+  if tg_op = 'INSERT' then
+    if auth.uid() is not null then
+      -- Écrite dans l'app (la RLS la réserve aux fondateurs) : confirmée d'office.
+      new.cree_par := auth.uid();
+      new.grant_id := null;
+      new.confirmee := true;
+    else
+      -- Écrite par le serveur (connecteur) : à confirmer dans la page Agents, sauf si l'appel
+      -- exact vient d'être validé dans la page Agents (proposition consommée par le verrou).
+      new.confirmee := coalesce(new.confirmee, false) and new.grant_id is not null and exists (
+        select 1 from agent.actions a
+        where a.grant_id = new.grant_id
+          and a.statut = 'envoye'
+          and a.valide_par is not null
+          and a.traite_le > now() - interval '10 minutes'
+          and a.outil ->> 'nom' = 'noter_lecon'
+          and (
+            new.lecon = btrim(a.outil -> 'arguments' ->> 'lecon', E' \t\r\n')
+            or (length(new.lecon) >= 990 and starts_with(btrim(a.outil -> 'arguments' ->> 'lecon', E' \t\r\n'), new.lecon))
+          )
+      );
+    end if;
+    return new;
+  end if;
+  new.cree_par := old.cree_par;
+  new.grant_id := old.grant_id;
+  -- Seule une session (un fondateur dans la page Agents) change la confirmation.
+  if auth.uid() is null then
+    new.confirmee := old.confirmee;
+  end if;
+  return new;
+end $$;
+drop trigger if exists alfred_lecon_origine on agent.lecons;
+create trigger alfred_lecon_origine before insert or update on agent.lecons
+  for each row execute function agent.lecon_origine();
+revoke execute on function agent.lecon_origine() from public, anon, authenticated;
+alter table agent.journal add column if not exists grant_id uuid;
+alter table agent.memoire_createurs add column if not exists grant_id uuid;
+comment on column agent.journal.grant_id is 'Connexion du connecteur (mcp_grants.id) qui a écrit l''entrée ; null si écrite depuis l''app ou par la base';
+comment on column agent.memoire_createurs.grant_id is 'Connexion du connecteur (mcp_grants.id) qui a écrit la note ; null si écrite depuis l''app';
 
 -- ════════════════════════════════════════════════════════════════════════════
 -- Notes (repliée depuis la production le 27/11/2026). Aucun script daté : ni dans sql/,
@@ -4709,26 +5534,7 @@ create trigger maj_message_validation after update of statut on agent.actions
 -- agent.action_equipe et public.log_agency_activity, les versions plus haut dans ce fichier.
 -- ============================================================================
 
--- L'en-tête du connecteur (sql/2026-11-27-acteur-connecteur.sql, déjà en prod ; seule cette
--- fonction est reprise ici, celle que lit log_agency_activity ci-dessous).
-create or replace function public.acteur_connecteur() returns text
-  language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare
-  v text;
-begin
-  -- Seulement la clé service_role, sans compte connecté.
-  if auth.uid() is not null or coalesce(auth.role(), '') <> 'service_role' then
-    return null;
-  end if;
-  v := lower(btrim(nullif(current_setting('request.headers', true), '')::json ->> 'x-ttp-acteur'));
-  if v ~ '^(alfred|claude)(:[0-9a-f-]{36})?$' then
-    return v;
-  end if;
-  return null;
-exception when others then
-  return null; -- valeur illisible : comme absente
-end $$;
-revoke all on function public.acteur_connecteur() from public, anon, authenticated;
+-- L'en-tête du connecteur est lu par public.acteur_connecteur(), définie plus haut (repères « nouveau »).
 
 -- 1. Les nouvelles discrètes ------------------------------------------------------------------
 alter table agent.evenements add column if not exists silencieux boolean not null default false;

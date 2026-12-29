@@ -13,9 +13,9 @@
 -- ORDRE : APRÈS la mise en ligne de la page du site qui appelle /rest/v1/rpc/liste_publique
 --   (websitettpcreators, branche securite-listes-par-lien), et 10 minutes de plus (cache du
 --   site : max-age=600). Avant ce SQL, cette page relit la vue comme avant.
--- RELANCE : relançable sans risque. Relancer 2026-11-16-base-createurs.sql,
---   2026-11-22-dispos-du-mois.sql ou SETUP.sql (pas encore foldé) rend la vue lisible à
---   nouveau par anon : relancer ce fichier juste après.
+-- RELANCE : relançable sans risque. Relancer 2026-11-16-base-createurs.sql ou
+--   2026-11-22-dispos-du-mois.sql rend la vue lisible à nouveau par anon : relancer ce
+--   fichier juste après. Replié dans SETUP.sql le 2026-12-29.
 -- Contrôle en fin de fichier.
 -- ============================================================================
 

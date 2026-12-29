@@ -33,7 +33,7 @@
 -- PDF et d'une photo de profil.
 --
 -- Relançable sans risque (update, drop policy if exists puis create policy).
--- À reporter dans SETUP.sql (sections 6 et 7) après application.
+-- Replié dans SETUP.sql le 2026-12-29.
 -- ============================================================================
 
 -- 1. Bucket documents : types acceptés ------------------------------------------------

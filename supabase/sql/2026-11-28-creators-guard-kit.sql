@@ -28,8 +28,7 @@
 -- Puis l'essai annulé du bas (compte de test ZZZ seulement) : niche, kit, slug et photo
 -- hors bucket restent inchangés, abonnés changés.
 -- Relançable sans risque (create or replace).
--- Pas encore dans SETUP.sql (à replier avec 2026-11-27-reperes-depots-infos.sql, qui y manque
--- aussi). Après ce SQL, ne plus relancer 2026-11-27-reperes-depots-infos.sql ni
+-- Replié dans SETUP.sql le 2026-12-29. Après ce SQL, ne plus relancer 2026-11-27-reperes-depots-infos.sql ni
 -- 2026-11-27-securite-14.sql (ni un ancien fichier qui redéfinit creators_guard ou
 -- creators_infos_activity) : la garde y perd le kit et la photo, sans aucune erreur.
 -- ============================================================================

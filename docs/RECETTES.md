@@ -109,7 +109,9 @@ ou de Gianni pour ce SQL précis (`CLAUDE.md`, « Règle prod »). L'app doit ma
    - jamais de secret : mettre un marqueur (`<CRON_SECRET>`, `COLLE_ICI`) à remplacer dans le
      SQL Editor.
 2. **Le report dans `supabase/SETUP.sql`** : ajouter les mêmes lignes à leur place, avec un
-   commentaire qui renvoie au fichier daté.
+   commentaire qui renvoie au fichier daté. Un oubli fait échouer le build
+   (`src/lib/setupSql.test.ts` dit quoi recopier). Une tâche planifiée (`cron.schedule`) n'y va
+   jamais.
 3. **La sécurité** : nouvelle table = RLS activée, lecture large et écriture stricte
    (`is_agency() or creator = my_creator()`), jamais `creator is null` dans une écriture.
    Nouvelle table = aussi la classer pour la sauvegarde mensuelle
