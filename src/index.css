@@ -461,6 +461,12 @@ body {
   /* Champs en 16 px : taille de lecture iOS, et iOS ne zoome jamais dessus. */
   /* !important : les tailles de texte réduites des pages (.text-[12.5px]…) ne doivent
      jamais repasser un champ sous 16 px. */
+  .ios-ui input::placeholder {
+    text-overflow: ellipsis;
+  }
+  .ios-ui input:placeholder-shown {
+    text-overflow: ellipsis;
+  }
   .ios-ui input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
   .ios-ui textarea,
   .ios-ui select,
@@ -485,6 +491,13 @@ body {
      dans une app iOS, au lieu de flotter au-dessus du clavier sur le champ en cours. */
   .ios-ui.kb-open .ios-tabbar-nav {
     display: none;
+  }
+  /* La barre flottante du bas : verre dépoli, bord fin, ombre courte. */
+  .ios-verre {
+    background-color: color-mix(in srgb, var(--surface) 78%, transparent);
+    -webkit-backdrop-filter: blur(22px) saturate(170%);
+    backdrop-filter: blur(22px) saturate(170%);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent), 0 6px 24px rgba(16, 24, 40, 0.1);
   }
 }
 
@@ -560,6 +573,11 @@ body {
     letter-spacing: var(--ls-title);
     line-height: 1.05;
   }
+  /* La phrase du haut (accueil, collabs, fiche marque) : une taille sous le grand titre. */
+  .ios-ui .page-phrase {
+    font-size: 24px;
+    line-height: 1.25;
+  }
   /* Doublons de la barre de titre (ex. « Retour au roster » : la barre a déjà « ‹ Roster »). */
   .ios-ui .ios-phone-hide {
     display: none;
@@ -567,6 +585,28 @@ body {
   /* Pleine largeur : plus de cadre arrondi autour de l'app sur téléphone. */
   .ios-ui .shell-panel {
     box-shadow: none;
+  }
+}
+
+/* Champ « Heure » : sur iPhone, il est plus haut que les autres et n'affiche rien quand il est vide.
+   Ailleurs, le navigateur écrit déjà « --:-- ». */
+.champ-heure-vide {
+  display: none;
+}
+@supports (-webkit-touch-callout: none) {
+  .champ-heure {
+    -webkit-appearance: none;
+    appearance: none;
+    min-height: 1.25rem;
+    line-height: 1.25rem;
+    text-align: left;
+  }
+  .champ-heure::-webkit-date-and-time-value {
+    text-align: left;
+    min-height: 1.25rem;
+  }
+  .champ-heure-vide {
+    display: block;
   }
 }
 
@@ -629,30 +669,22 @@ body {
   }
 }
 
-/* Mode iPhone : échelle de texte façon app iOS, compacte et lisible (retour de Marc :
-   « légèrement trop gros »). Texte courant 14 px, détails 12 à 13 px, rien sous 12 px ;
-   les titres et gros chiffres descendent d'un cran. Pages et feuilles seulement. */
+/* Mode iPhone : une seule échelle de texte, celle d'une app iOS (Marc, 29/12/2026 : « même la
+   taille des textes »). Neuf tailles, pas une de plus : 12 (compteurs), 13 (détails), 14 (légendes),
+   15 (texte courant et lignes), 16 (texte lu), 17 (titres de carte), 20, 24 et 28 (chiffres et
+   phrases), sous le grand titre de 34. Pages et feuilles seulement. */
 @media (max-width: 767px) {
   /* Rien sous 12 px sur téléphone (Marc, 22/12/2026 : « sur mobile, assure-toi que ce soit nickel »). */
   .ios-ui :is(main, .ios-sheet) :is(.text-\[8px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\]) { font-size: 12px; }
   .ios-ui :is(main, .ios-sheet) .text-\[11\.5px\] { font-size: 12px; }
-  .ios-ui :is(main, .ios-sheet) .text-\[12px\] { font-size: 12.5px; }
-  .ios-ui :is(main, .ios-sheet) .text-\[12\.5px\] { font-size: 13px; }
-  .ios-ui :is(main, .ios-sheet) .text-\[13px\] { font-size: 13.5px; }
-  .ios-ui :is(main, .ios-sheet) .text-\[13\.5px\] { font-size: 13.5px; }
-  .ios-ui :is(main, .ios-sheet) .text-\[14px\] { font-size: 14px; }
-  .ios-ui :is(main, .ios-sheet) .text-\[14\.5px\] { font-size: 14px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[15px\], .text-body) { font-size: 14.5px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[16px\], .text-base) { font-size: 15px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[17px\], .text-row, .text-lg) { font-size: 16px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[18px\], .text-\[19px\]) { font-size: 17px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[20px\], .text-xl) { font-size: 18px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[22px\], .text-section, .text-2xl) { font-size: 19px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[24px\], .text-\[26px\]) { font-size: 21px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[28px\], .text-3xl) { font-size: 24px; }
+  .ios-ui :is(main, .ios-sheet) :is(.text-\[12px\], .text-\[12\.5px\], .text-xs) { font-size: 13px; }
+  .ios-ui :is(main, .ios-sheet) :is(.text-\[13px\], .text-\[13\.5px\]) { font-size: 14px; }
+  .ios-ui :is(main, .ios-sheet) :is(.text-\[14px\], .text-\[14\.5px\], .text-sm) { font-size: 15px; }
+  .ios-ui :is(main, .ios-sheet) :is(.text-\[15px\], .text-body, .text-\[16px\], .text-base) { font-size: 16px; }
+  .ios-ui :is(main, .ios-sheet) :is(.text-\[17px\], .text-row, .text-lg, .text-\[18px\], .text-\[19px\]) { font-size: 17px; }
+  .ios-ui :is(main, .ios-sheet) :is(.text-\[20px\], .text-xl, .text-\[22px\], .text-section, .text-2xl) { font-size: 20px; }
+  .ios-ui :is(main, .ios-sheet) :is(.text-\[24px\], .text-\[26px\], .text-\[28px\], .text-3xl) { font-size: 24px; }
   .ios-ui :is(main, .ios-sheet) :is(.text-\[30px\], .text-\[32px\], .text-\[34px\], .text-\[36px\], .text-\[40px\], .text-4xl) { font-size: 28px; }
-  .ios-ui :is(main, .ios-sheet) .text-xs { font-size: 12.5px; }
-  .ios-ui :is(main, .ios-sheet) .text-sm { font-size: 14px; }
 }
 
 /* Mode iPhone : tout ce qui se touche fait au moins 44 px sous le doigt (règle Apple).
@@ -661,7 +693,13 @@ body {
 @media (max-width: 767px) {
   /* Sélecteurs segmentés, champs, menus et boutons de 36 à 42 px : 44 px pleins. */
   .ios-ui :is(main, .ios-sheet) [role="tab"] {
-    min-height: 44px;
+    min-height: 40px;
+  }
+  /* 40 px de dessin, 44 sous le doigt : la zone de toucher prend aussi le bord de la barre. */
+  .ios-ui :is(main, .ios-sheet) [role="tab"]::after {
+    content: "";
+    position: absolute;
+    inset: -3px 0;
   }
   /* Onglet réduit à son icône sur téléphone (libellé en aria-label) : 44 px de large.
      Pas de min-width sur les autres : il écraserait la largeur de leur texte. */
@@ -710,6 +748,11 @@ body {
     content: "";
     position: absolute;
     inset: 0 -10px;
+  }
+  /* Le texte cliquable d'une ligne qui a déjà ses marges : la zone de toucher les recouvre au lieu
+     de s'y ajouter (les lignes faisaient 87 px de haut pour deux lignes de texte). */
+  .ios-ui :is(main, .ios-sheet) :is([class*="py-2"], [class*="py-3"], [class*="py-4"], [class^="p-3"], [class*=" p-3"], [class^="p-4"], [class*=" p-4"], [class^="p-5"], [class*=" p-5"]) > button.flex-1:not([class^="h-"]):not([class*=" h-"]):not([class*="py-"]):not([class^="p-"]):not([class*=" p-"]):not([role="tab"]):not([role="switch"]) {
+    margin-block: -10px;
   }
   .ios-ui :is(main, .ios-sheet) summary {
     min-height: 44px;
@@ -1024,7 +1067,7 @@ html[data-theme="verre"] {
 /* Règle 1 : le flou, seulement sur ce qui n'a rien d'autre dedans. */
 [data-theme="verre"] .bg-popover,
 [data-theme="verre"] .fixed:is(.bg-surface, .bg-card):is(.shadow-lg, .shadow-xl),
-[data-theme="verre"] .ios-tabbar-nav.fixed.bg-surface,
+[data-theme="verre"] .ios-verre,
 [data-theme="verre"] .ios-actions {
   background-color: var(--glass-float);
   -webkit-backdrop-filter: var(--glass-blur);

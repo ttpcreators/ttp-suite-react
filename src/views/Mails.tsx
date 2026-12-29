@@ -38,7 +38,6 @@ import { BOX_LABEL, BOX_STYLE, readDraft, readDraftRaw, replyDraftKey, scheduleS
 import { ForwardDialog, MailSettingsDialog, NewMailDialog, ReplyBox, useDeviceDraftKeys, type ForwardReopen } from "@/components/mail-tools";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { PageHeaderRow } from "@/components/ui/page-header";
-import { AddButton } from "@/components/ui/form";
 import { useNavActionSlot } from "@/lib/navAction";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { CreatorBoxMails, useCreatorBoxes } from "@/components/creator-box-mails";
@@ -594,11 +593,12 @@ function DraftRow({ k, subject, to, email, snippet, ts, byClaude, hint, on, onOp
 }
 /**
  * Action principale de l'en-tête : « Écrire » (bouton bleu de la refonte). Sur iPhone,
- * le « + » de la barre de titre reste celui de l'app (AddButton y monte de lui-même).
+ * c'est le « + » de la barre du bas.
  */
 function WriteButton({ onClick }: { onClick: () => void }) {
   const slot = useNavActionSlot();
-  if (slot) return <AddButton label="Mail" onClick={onClick} />;
+  // Téléphone : « Mail » est dans le « + » de la barre du bas.
+  if (slot) return null;
   return (
     <button
       type="button"
@@ -1728,6 +1728,7 @@ export function Mails() {
     setCreatorView({ name, threadId });
     setMode("creators");
   };
+  useIntent("mail:new", () => openNewMail());
   // Notification d'un nouveau mail (src/lib/deepLink.ts) : ouvre la Réception sur ce
   // fil, même avant que la liste soit chargée (l'objet arrive avec le fil).
   useIntent("mail:open", (data) => {

@@ -1,0 +1,167 @@
+/**
+ * Le serveur de la démonstration (voir `etat.ts`) : il répond à la place de Supabase, dans la
+ * mémoire du téléphone. Il comprend ce que l'app demande vraiment (filtres, ordre, limite,
+ * ajout, modification, suppression) et rend une liste vide pour une table sans exemple.
+ */
+import { COMPTE_DEMO, sessionDemo, type RoleDemo } from "./etat";
+import { donneesDemo, type Ligne, type Tables } from "./donnees";
+
+const json = (corps: unknown, status = 200, entetes: Record<string, string> = {}) =>
+  new Response(status === 204 ? null : JSON.stringify(corps), { status, headers: { "content-type": "application/json", ...entetes } });
+
+const NON_FILTRES = new Set(["select", "order", "limit", "offset", "on_conflict", "columns", "or", "and"]);
+
+/** Valeur d'une colonne, y compris « data->>champ ». */
+function valeur(l: Ligne, colonne: string): unknown {
+  return colonne.split(/->>?/).reduce<unknown>((v, k) => (v && typeof v === "object" ? (v as Ligne)[k] : undefined), l);
+}
+const enTexte = (v: unknown) => (v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v));
+const motif = (m: string) => new RegExp(`^${m.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/[*%]/g, ".*").replace(/_/g, ".")}$`, "i");
+const liste = (t: string) => (t.replace(/^\(|\)$/g, "").match(/"[^"]*"|[^,]+/g) ?? []).map((x) => x.replace(/^"|"$/g, ""));
+
+/** Une condition PostgREST : « eq.Nova », « not.is.null », « in.(a,b) »… Inconnue : vraie. */
+export function condition(l: Ligne, colonne: string, expr: string): boolean {
+  const i = expr.indexOf(".");
+  const op = i < 0 ? expr : expr.slice(0, i);
+  const arg = i < 0 ? "" : expr.slice(i + 1);
+  const v = valeur(l, colonne);
+  if (op === "not") return !condition(l, colonne, arg);
+  if (op === "is") return arg === "null" ? v == null : String(v ?? null) === arg;
+  if (op === "eq") return v != null && enTexte(v) === arg;
+  if (op === "neq") return v != null && enTexte(v) !== arg;
+  if (op === "in") return v != null && liste(arg).includes(enTexte(v));
+  if (op === "like" || op === "ilike") return v != null && motif(arg).test(enTexte(v));
+  if (op === "gt" || op === "gte" || op === "lt" || op === "lte") {
+    if (v == null) return false;
+    const [a, b] = typeof v === "number" ? [v, Number(arg)] : [enTexte(v), arg];
+    return op === "gt" ? a > b : op === "gte" ? a >= b : op === "lt" ? a < b : a <= b;
+  }
+  if (op === "cs") return Array.isArray(v) && liste(arg.replace(/^\{|\}$/g, "")).every((x) => v.map(enTexte).includes(x));
+  return true;
+}
+
+/** « a.eq.1,and(b.gt.2,c.is.null) » : coupe aux virgules hors parenthèses. */
+function morceaux(t: string): string[] {
+  const out: string[] = [];
+  let niveau = 0, debut = 0;
+  for (let i = 0; i <= t.length; i++) {
+    if (t[i] === "(") niveau++;
+    else if (t[i] === ")") niveau--;
+    else if (i === t.length || (t[i] === "," && !niveau)) {
+      out.push(t.slice(debut, i));
+      debut = i + 1;
+    }
+  }
+  return out.filter(Boolean);
+}
+function groupe(l: Ligne, t: string, tous: boolean): boolean {
+  const vrai = (m: string) => {
+    const g = /^(and|or)\((.*)\)$/.exec(m);
+    if (g) return groupe(l, g[2], g[1] === "and");
+    const i = m.indexOf(".");
+    return condition(l, m.slice(0, i), m.slice(i + 1));
+  };
+  const ms = morceaux(t.replace(/^\(|\)$/g, ""));
+  return tous ? ms.every(vrai) : ms.some(vrai);
+}
+
+export function filtrer(lignes: Ligne[], params: URLSearchParams): Ligne[] {
+  let r = lignes;
+  for (const [k, v] of params) {
+    if (k === "or" || k === "and") r = r.filter((l) => groupe(l, v, k === "and"));
+    else if (!NON_FILTRES.has(k)) r = r.filter((l) => condition(l, k, v));
+  }
+  const ordre = params.get("order");
+  if (ordre) {
+    const cles = ordre.split(",").map((o) => ({ c: o.split(".")[0], s: o.includes(".desc") ? -1 : 1 }));
+    r = [...r].sort((a, b) => {
+      for (const { c, s } of cles) {
+        const [x, y] = [valeur(a, c), valeur(b, c)];
+        if (x === y) continue;
+        if (x == null) return 1;
+        if (y == null) return -1;
+        return (typeof x === "number" && typeof y === "number" ? x - y : enTexte(x) < enTexte(y) ? -1 : 1) * s;
+      }
+      return 0;
+    });
+  }
+  const debut = Number(params.get("offset") ?? 0);
+  const max = params.get("limit");
+  return max || debut ? r.slice(debut, max ? debut + Number(max) : undefined) : r;
+}
+
+async function table(tables: Tables, nom: string, req: Request, url: URL): Promise<Response> {
+  const lignes = (tables[nom] ??= []);
+  const un = (req.headers.get("accept") ?? "").includes("vnd.pgrst.object");
+  const rend = (r: Ligne[], status = 200) => {
+    const entetes = { "content-range": `${r.length ? `0-${r.length - 1}` : "*"}/${r.length}` };
+    if (!un) return json(r, status, entetes);
+    if (r.length) return json(r[0], status, entetes);
+    return json({ code: "PGRST116", details: "The result contains 0 rows", hint: null, message: "Cannot coerce the result to a single JSON object" }, 406);
+  };
+  const relire = (req.headers.get("prefer") ?? "").includes("return=representation");
+  if (req.method === "GET" || req.method === "HEAD") return rend(filtrer(lignes, url.searchParams));
+  const corps = (await req.json().catch(() => null)) as Ligne | Ligne[] | null;
+  if (req.method === "POST") {
+    const cles = (url.searchParams.get("on_conflict") ?? "id").split(",");
+    const fusion = (req.headers.get("prefer") ?? "").includes("resolution=");
+    const faits = (Array.isArray(corps) ? corps : corps ? [corps] : []).map((n) => {
+      const deja = fusion ? lignes.find((l) => cles.every((c) => n[c] != null && l[c] === n[c])) : undefined;
+      if (deja) return Object.assign(deja, n);
+      const neuf = { id: crypto.randomUUID(), created_at: new Date().toISOString(), ...n };
+      lignes.push(neuf);
+      return neuf;
+    });
+    return relire ? rend(faits, 201) : json(null, 204);
+  }
+  const vises = filtrer(lignes, url.searchParams);
+  if (req.method === "PATCH") for (const l of vises) Object.assign(l, corps, "updated_at" in l ? { updated_at: new Date().toISOString() } : null);
+  if (req.method === "DELETE") tables[nom] = lignes.filter((l) => !vises.includes(l));
+  return relire ? rend(vises) : json(null, 204);
+}
+
+/** Écritures du bloc de réglages (`src/lib/appState.ts`) : gardées dans la ligne `__app_state__`. */
+function reglages(tables: Tables, a: Ligne): { ok: true } {
+  const lignes = (tables.module_rows ??= []);
+  let ligne = lignes.find((l) => l.module === "__app_state__");
+  if (!ligne) lignes.push((ligne = { id: crypto.randomUUID(), module: "__app_state__", a: "{}", created_at: new Date().toISOString() }));
+  const etat = JSON.parse(String(ligne.a ?? "{}")) as Ligne;
+  const cle = String(a.p_key ?? "");
+  const retires = (a.p_remove as string[] | undefined) ?? [];
+  if (a.p_upsert) {
+    const ups = a.p_upsert as Ligne[];
+    const cur = (Array.isArray(etat[cle]) ? (etat[cle] as Ligne[]) : []).filter((x) => !retires.includes(String(x.id)));
+    const neufs = ups.filter((u) => !cur.some((x) => x.id === u.id));
+    const gardes = cur.map((x) => ups.find((u) => u.id === x.id) ?? x);
+    etat[cle] = a.p_prepend ? [...neufs, ...gardes] : [...gardes, ...neufs];
+  } else if (a.p_set) {
+    const cur = { ...((etat[cle] as Ligne | undefined) ?? {}) };
+    for (const k of retires) delete cur[k];
+    etat[cle] = { ...cur, ...(a.p_set as Ligne) };
+  } else if (cle) etat[cle] = a.p_value;
+  ligne.a = JSON.stringify(etat);
+  return { ok: true };
+}
+
+export function serveurDemo(role: RoleDemo): (req: Request, url: URL) => Promise<Response> {
+  const d = donneesDemo(role, new Date());
+  return async (req, url) => {
+    const chemin = url.pathname;
+    if (chemin.startsWith("/auth/v1/user")) return json(sessionDemo(role).user);
+    if (chemin.startsWith("/auth/v1/")) return json(sessionDemo(role));
+    if (chemin.startsWith("/rest/v1/rpc/")) {
+      const nom = chemin.slice("/rest/v1/rpc/".length);
+      if (nom === "is_founder") return json(role === "agency");
+      if (nom === "taches_personnes") return json([{ user_id: COMPTE_DEMO.agency, nom: "Camille", role: "founder" }]);
+      if (nom.startsWith("app_state_")) return json(reglages(d.tables, ((await req.json().catch(() => ({}))) ?? {}) as Ligne));
+      return json(null);
+    }
+    if (chemin.startsWith("/rest/v1/")) return table(d.tables, chemin.slice("/rest/v1/".length), req, url);
+    if (chemin.startsWith("/functions/v1/")) {
+      const corps = ((await req.json().catch(() => ({}))) ?? {}) as Ligne;
+      return json(d.fonction(chemin.slice("/functions/v1/".length), corps));
+    }
+    if (chemin.startsWith("/storage/v1/")) return json({ message: "Fichiers indisponibles dans la démonstration", statusCode: "404", error: "not_found" }, 404);
+    return json({});
+  };
+}

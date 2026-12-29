@@ -1,4 +1,6 @@
-import { origineWeb } from "@/lib/appNative";
+import { estAppNative, origineWeb } from "@/lib/appNative";
+import { ouvrirDemo } from "@/lib/demo/etat";
+import { IosActionSheet } from "@/components/mobile/ios-sheet";
 import { useState, type FormEvent } from "react";
 import { Spin } from "@/components/ui/loader";
 import { motion, useReducedMotion } from "motion/react";
@@ -10,6 +12,7 @@ import { cn } from "@/lib/utils";
 
 const BASE = import.meta.env.BASE_URL;
 const LEGAL_URL = "https://ttpcreators.pro/mentions-legales/";
+const CONFIDENTIALITE_URL = "https://ttpcreators.pro/confidentialite/";
 
 /*
  * Page de connexion façon Efferd (auth 14), refaite à la main et adaptée à TTP :
@@ -103,7 +106,7 @@ function BrandCard() {
 }
 
 const fieldCls =
-  "h-10 w-full rounded-lg border border-border bg-surface text-[14px] text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground focus:border-foreground/30 focus:ring-2 focus:ring-foreground/10";
+  "h-10 w-full rounded-lg max-md:h-12 border border-border bg-surface text-[14px] text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground focus:border-foreground/30 focus:ring-2 focus:ring-foreground/10";
 
 /** `lienPerime` : on arrive d'un lien « Mot de passe oublié » déjà servi ou trop ancien. */
 export function Login({ lienPerime = false }: { lienPerime?: boolean } = {}) {
@@ -115,6 +118,8 @@ export function Login({ lienPerime = false }: { lienPerime?: boolean } = {}) {
   const [notice, setNotice] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [remember, setRememberChecked] = useState(true);
+  // App iPhone : voir l'app sans compte, avec des données inventées (src/lib/demo/etat.ts).
+  const [choixDemo, setChoixDemo] = useState(false);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -241,7 +246,7 @@ export function Login({ lienPerime = false }: { lienPerime?: boolean } = {}) {
             <button
               type="submit"
               disabled={isLoading}
-              className="mt-1 flex h-10 w-full items-center justify-center gap-2 rounded-full bg-primary text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+              className="mt-1 flex h-10 w-full max-md:h-12 max-md:text-[15px] items-center justify-center gap-2 rounded-full bg-primary text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
             >
               {isLoading ? <Spin size={16} /> : null}
               {isLoading ? "Connexion…" : "Se connecter"}
@@ -255,16 +260,36 @@ export function Login({ lienPerime = false }: { lienPerime?: boolean } = {}) {
             <span className="h-px flex-1 bg-border" />
           </div>
           <p className="-mt-3 text-balance text-center text-[13px] text-muted-foreground">Les comptes sont créés par l'agence. Demande le tien à Marc ou Gianni.</p>
+          {estAppNative() && (
+            <button type="button" onClick={() => setChoixDemo(true)} className="-mt-1 h-12 w-full rounded-full bg-muted text-[15px] font-medium text-foreground transition-opacity active:opacity-60">
+              Voir la démo
+            </button>
+          )}
 
           <p className="text-balance text-center text-[12px] leading-relaxed text-muted-foreground">
             En te connectant, tu acceptes les{" "}
             <a href={LEGAL_URL} target="_blank" rel="noreferrer" className="underline underline-offset-4 transition-colors hover:text-foreground">
               mentions légales
             </a>{" "}
-            de TTP Creators.
+            de TTP Creators.{" "}
+            <a href={CONFIDENTIALITE_URL} target="_blank" rel="noreferrer" className="whitespace-nowrap underline underline-offset-4 transition-colors hover:text-foreground">
+              Politique de confidentialité
+            </a>
           </p>
         </motion.div>
       </main>
+
+      {choixDemo && (
+        <IosActionSheet
+          title="Démonstration"
+          message="Des données inventées, rien n'est enregistré."
+          actions={[
+            { key: "agence", label: "Espace agence", onClick: () => ouvrirDemo("agency") },
+            { key: "createur", label: "Espace créateur", onClick: () => ouvrirDemo("creator") },
+          ]}
+          onCancel={() => setChoixDemo(false)}
+        />
+      )}
 
       {/* ── Panneau de marque (ordinateur) : titre + mur de tuiles estompé ── */}
       <aside className="relative hidden w-[36%] min-w-[440px] flex-col overflow-hidden border-l border-border lg:flex">

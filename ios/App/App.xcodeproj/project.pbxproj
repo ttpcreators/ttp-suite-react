@@ -21,6 +21,7 @@
 		77A1D6E0A1B2C3D4E5F600A2 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F600A0 /* PrivacyInfo.xcprivacy */; };
 		77A1D6E0A1B2C3D4E5F60018 /* Magasin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F60001 /* Magasin.swift */; };
 		77A1D6E0A1B2C3D4E5F60019 /* TTPNatif.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F60009 /* TTPNatif.swift */; };
+		77A1D6E0A1B2C3D4E5F600B1 /* TTPBarre.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F600B0 /* TTPBarre.swift */; };
 		77A1D6E0A1B2C3D4E5F6001A /* Magasin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F60001 /* Magasin.swift */; };
 		77A1D6E0A1B2C3D4E5F6001B /* Etat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F60002 /* Etat.swift */; };
 		77A1D6E0A1B2C3D4E5F6001C /* Style.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F60003 /* Style.swift */; };
@@ -72,6 +73,7 @@
 		77A1D6E0A1B2C3D4E5F60004 /* Vues.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Vues.swift; sourceTree = "<group>"; };
 		77A1D6E0A1B2C3D4E5F60005 /* TTPWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TTPWidgets.swift; sourceTree = "<group>"; };
 		77A1D6E0A1B2C3D4E5F60009 /* TTPNatif.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TTPNatif.swift; sourceTree = "<group>"; };
+		77A1D6E0A1B2C3D4E5F600B0 /* TTPBarre.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TTPBarre.swift; sourceTree = "<group>"; };
 		77A1D6E0A1B2C3D4E5F60006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		77A1D6E0A1B2C3D4E5F60007 /* TTPWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TTPWidgets.entitlements; sourceTree = "<group>"; };
 		77A1D6E0A1B2C3D4E5F60008 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
@@ -124,6 +126,7 @@
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				77A1D6E0A1B2C3D4E5F60009 /* TTPNatif.swift */,
+				77A1D6E0A1B2C3D4E5F600B0 /* TTPBarre.swift */,
 				77A1D6E0A1B2C3D4E5F60008 /* App.entitlements */,
 				9575E848302683D5004C1ED7 /* SceneDelegate.swift */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
@@ -270,6 +273,7 @@
 				9575E845302683A8004C1ED7 /* App.swift in Sources */,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				77A1D6E0A1B2C3D4E5F60019 /* TTPNatif.swift in Sources */,
+				77A1D6E0A1B2C3D4E5F600B1 /* TTPBarre.swift in Sources */,
 				77A1D6E0A1B2C3D4E5F60018 /* Magasin.swift in Sources */,
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,

@@ -8,6 +8,7 @@ import { toast } from "@/components/ui/toast";
 import { useAppState, type AppState } from "@/lib/appState";
 import { briefForCollab } from "@/lib/briefConcept";
 import { sameBrand, type BrandGift } from "@/lib/brandRecord";
+import { insecable } from "@/lib/typo";
 import type { BrandData } from "@/lib/brandRecordDb";
 import { contenusDeLaCollab, factureDeLaCollab, type FaitsCollab } from "@/lib/collabAction";
 import { useFaitsCollabs } from "@/lib/collabActionDb";
@@ -165,7 +166,7 @@ export function FicheMarque({ brand, data, contacts, prospects, onRetour, onCont
         <LoadingRows bare rows={3} label="Chargement de la fiche" />
       ) : (
         <>
-          <PhraseAccueil>{fiche.phrase.map((m, i) => (m.fort ? <b key={i}>{m.texte}</b> : <span key={i}>{m.texte}</span>))}</PhraseAccueil>
+          <PhraseAccueil>{fiche.phrase.map((m, i) => (m.fort ? <b key={i}>{insecable(m.texte)}</b> : <span key={i}>{insecable(m.texte)}</span>))}</PhraseAccueil>
           {/* Téléphone : une seule colonne, dans l'ordre des `order-…` ; grand écran : deux colonnes. */}
           <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-7">
             <div className={COLONNE}>

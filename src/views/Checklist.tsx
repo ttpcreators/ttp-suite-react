@@ -328,7 +328,7 @@ export function Checklist() {
                   key={ck.id}
                   className="group flex flex-col gap-3 rounded-[24px] bg-surface p-5 transition-colors hover:bg-rowhover"
                 >
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start justify-between gap-3 max-md:-my-2.5 max-md:items-center">
                     <button
                       type="button"
                       onClick={() => setSelectedId(ck.id)}

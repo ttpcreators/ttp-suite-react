@@ -66,6 +66,7 @@ import { WelcomeModal } from "@/components/ui/welcome-modal";
 import { FileCard, fileFormatOf } from "@/components/ui/file-card-collections";
 import { SubtaskChecklist } from "@/components/ui/subtask-checklist";
 import { StatsBento } from "@/components/ui/stats-bento";
+import { insecable } from "@/lib/typo";
 import { GIFT_COLS, GIFT_STATUS, DEFAULT_MENTIONS, type Gift as GiftRow } from "@/lib/gifting";
 import { PageFrame, PageHeaderRow } from "@/components/ui/page-header";
 import { useIsPhone } from "@/lib/iosUi";
@@ -78,7 +79,7 @@ import { IconTile } from "@/components/ui/icon-tile";
 import { TONE_TEXT } from "@/lib/statusTone";
 import { useTheme } from "@/lib/theme";
 import type { ThemeChoice } from "@/lib/accent";
-import { CS_BAR_TABS, CS_FAVORABLE, csFavoritesShown, isMainTab, normalizeCsTab, ownerTab, parseCsFavorites, toggleCsFavorite, type CsTab } from "@/lib/creatorTabs";
+import { CS_FAVORABLE, CS_MAIN_TABS, csFavoritesShown, isMainTab, normalizeCsTab, ownerTab, parseCsFavorites, toggleCsFavorite, type CsTab } from "@/lib/creatorTabs";
 import { discussionStage, normalizeMissionTab, sortDiscussions, type CreatorDiscussion, type MissionTab } from "@/lib/collabTabs";
 import { StaticFolderTabs } from "@/components/ui/folder-tabs";
 import { hasResume, parseResume, type BriefResume } from "@/lib/briefResume";
@@ -91,7 +92,9 @@ import { insertCreatorDoc } from "@/lib/creatorDocsDb";
 import { mailBadgeCount } from "@/lib/creatorMailBadge";
 import { collabIdMissing } from "@/lib/collabLinks";
 import { CreatorToday } from "@/components/CreatorToday";
+import { PointsAccueil, PointsCollabs, PointsMessage, PointsPlus, PointsTaches } from "@/components/icons/points";
 import { LigneAccueil, ListeAccueil, PhraseAccueil, ProchaineEtape } from "@/components/creator-accueil";
+import { LiensLegaux } from "@/components/liens-legaux";
 import { FenetreInfos, FenetreInstaller, ListeDepart, type LigneDepart } from "@/components/creator-demarrage";
 import { aFairePourDepart, carteDepart, etapesDepart, infosManquantes, jamaisDeCollab, phraseDepart, type ChampDepart, type EtapeDepart } from "@/lib/creatorDemarrage";
 import { etapeEnvoieContenu, listeAFaire, montantDevise, partDeCollab, phraseAccueil, type AFaire, type Attente } from "@/lib/creatorAccueil";
@@ -219,10 +222,11 @@ type Tab = CsTab;
  * Profil → ils ne peuvent plus diverger.
  * Premier groupe = l'essentiel (Accueil, Collabs, Gains, Mes informations, Mail, Menu) ;
  * toutes les autres rubriques suivent, rien n'est retiré. La barre du bas du téléphone,
- * elle, vient de CS_BAR_TABS (src/lib/creatorTabs.ts) : Accueil, Collabs, To-do, Mail, Plus.
+ * elle, vient de CS_MAIN_TABS (src/lib/creatorTabs.ts) : Accueil, Collabs, To-do, Mail, et un rond « + ».
  * Les ids de groupe sont préfixés `cs-` pour ne pas partager l'état d'ouverture
  * (localStorage) avec les groupes de l'espace agence.
  */
+const ICONES_BARRE = { accueil: PointsAccueil, missions: PointsCollabs, todo: PointsTaches, mails: PointsMessage };
 const CREATOR_GROUPS: {
   id: string;
   label: string;
@@ -726,7 +730,7 @@ export function CreatorSpace({
   }, [mailBadge, t, shownFavs, activity.counts]);
   const navTabs = useMemo(() => navGroups.flatMap((g) => g.items), [navGroups]);
 
-  // ── Affichage iPhone (téléphone) : barre du bas Accueil, Collabs, To-do, Mail et Plus (CS_BAR_TABS), Menu aussi sous l'avatar ──
+  // ── Affichage iPhone (téléphone) : barre du bas Accueil, Collabs, To-do, Mail (CS_MAIN_TABS) et le rond « + », Menu aussi sous l'avatar ──
   const iosPhone = useIsPhone();
   const [mailThreadOpen, setMailThreadOpen] = useState(false); // Mail : un échange est ouvert
   const [navSlot, setNavSlot] = useState<HTMLElement | null>(null); // « + » de l'onglet dans la barre de titre
@@ -3135,7 +3139,7 @@ export function CreatorSpace({
                       {g.mentions && g.mentions.trim() && g.mentions !== DEFAULT_MENTIONS && (
                         <div className="mt-2.5 flex items-start gap-1.5 rounded-lg bg-field px-3 py-2 text-[13px] leading-snug text-foreground">
                           <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                          <span>{g.mentions}</span>
+                          <span>{insecable(g.mentions)}</span>
                         </div>
                       )}
 
@@ -4876,6 +4880,7 @@ export function CreatorSpace({
               <div className={MENU_CARD}>
                 <MenuLine icon={preview ? ArrowLeft : LogOut} label={exitTitle} destructive onClick={exitAction} />
               </div>
+              <LiensLegaux />
             </div>
           )}
 
@@ -4940,6 +4945,7 @@ export function CreatorSpace({
                 <div className={cn(MENU_CARD, CARTE_REGLAGE)}>
                   <MenuLine icon={preview ? ArrowLeft : LogOut} label={exitTitle} destructive onClick={exitAction} />
                 </div>
+                <LiensLegaux />
               </div>
             </>
           )}
@@ -5330,19 +5336,27 @@ export function CreatorSpace({
       {iosPhone && <PullToRefresh scrollRef={mainRef} />}
       {iosPhone && (
         <IosTabBar
-          items={CS_BAR_TABS.map((id) => {
+          items={CS_MAIN_TABS.map((id) => {
             const tb = TABS.find((x) => x.id === id);
-            // « Plus » ouvre le Menu : toutes les autres rubriques (Gains, Idées, documents…).
-            const label = id === "profil" ? t("Plus") : tb ? t(tb.label) : id;
-            // Pastille : du nouveau de l'agence ; « Plus » compte les rubriques hors de la barre (Idées…).
-            const act = id === "profil"
-              ? Object.entries(activity.counts).reduce((s, [k, n]) => (CS_BAR_TABS.includes(k as CsTab) ? s : s + n), 0)
-              : activity.counts[id] ?? 0;
-            const n = id === "mails" ? mailBadge : act;
-            return { id, label, icon: tb?.icon ?? LayoutDashboard, badge: n || null };
+            // Pastille : du nouveau de l'agence.
+            const n = id === "mails" ? mailBadge : activity.counts[id] ?? 0;
+            return { id, label: tb ? t(tb.label) : id, icon: ICONES_BARRE[id], badge: n || null };
           })}
           active={ownerTab(tab)}
-          onSelect={(id) => setTab(id)}
+          // Le rond : ce qu'il peut créer, puis toutes ses autres rubriques. Il compte le nouveau qui s'y trouve.
+          rond={{
+            label: t("Créer et menu"),
+            icon: PointsPlus,
+            badge: Object.entries(activity.counts).reduce((s, [k, n]) => (isMainTab(k as CsTab) ? s : s + n), 0) || null,
+            actions: [
+              { id: "tache", label: t("Nouvelle tâche"), icon: TtpTodo, onClick: () => { setTab("todo"); setTdOpen(true); } },
+              { id: "idee", label: t("Nouvelle idée"), icon: TtpIdea, onClick: () => { setTab("ideas"); setIdOpen(true); } },
+              { id: "gains", label: t("Mes gains"), icon: TtpGains, onClick: () => setTab("gains") },
+              { id: "mediakit", label: t("Mon media kit"), icon: TtpMediakit, onClick: () => setTab("mediakit") },
+              { id: "menu", label: t("Tout le menu"), icon: TtpMore, onClick: () => setTab("profil") },
+            ],
+          }}
+          onSelect={(id) => setTab(id as Tab)}
           onReselect={(id) => {
             // Toucher l'onglet ouvert : retour à la liste (fiche mission, rubrique de Profil), sinon en haut.
             if (missionId || tab !== id) setTab(id);

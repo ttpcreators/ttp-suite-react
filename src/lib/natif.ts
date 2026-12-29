@@ -4,7 +4,7 @@ import type { EtatWidgets } from "./widgetsApp";
 
 /**
  * Le pont de l'app iPhone (`ios/App/App/TTPNatif.swift`) : widgets, notifications d'Apple,
- * pastille. Sur le site, `natif()` rend null et rien n'est chargé.
+ * pastille, barre de menu et vibrations. Sur le site, `natif()` rend null et rien n'est chargé.
  */
 export type OuvertureNative = { url: string; action: string };
 type Pont = {
@@ -17,7 +17,15 @@ type Pont = {
   jetonNotifs(): Promise<{ jeton: string; milieu: "test" | "prod"; simulateur: boolean }>;
   pastille(o: { nombre: number }): Promise<void>;
   fermerNotifs(o: { debut?: string; tags?: string[] }): Promise<void>;
+  barre(o: {
+    onglets: { id: string; titre: string; icone: string | null; pastille: string | null }[];
+    rond?: { titre: string; icone: string | null; pastille: string | null; actif: boolean; actions: { id: string; titre: string; icone: string | null }[] };
+    actif: string; sombre: boolean; pastille: string;
+  }): Promise<void>;
+  barreVisible(o: { visible: boolean; anime: boolean }): Promise<void>;
+  vibrer(o: { type: string }): Promise<void>;
   addListener(e: "ouvrir", f: (o: OuvertureNative) => void): Promise<PluginListenerHandle>;
+  addListener(e: "onglet" | "action", f: (o: { id: string }) => void): Promise<PluginListenerHandle>;
 };
 
 let pont: Promise<{ p: Pont }> | null = null;

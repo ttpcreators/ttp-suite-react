@@ -10,14 +10,20 @@
 // le premier await). Sans iOS 18 ou si Apple retire ce comportement : rien ne se
 // passe, sans erreur. Coupable dans Paramètres › Cet appareil › Vibrations.
 // Rien sur ordinateur (souris).
+// ----------------------------------------------------------------------------
+// App iPhone (App Store) : les vraies vibrations d'iOS (TTPVibration, TTPBarre.swift), plus deux
+// gestes de plus : « touche », un tic très léger sur chaque bouton (demande de Marc, 29 déc. 2026),
+// et « seuil », quand un geste glissé est allé assez loin pour agir.
 // ============================================================================
+import { estAppNative } from "./appNative";
+import { natif } from "./natif";
 
-export type HapticKind = "succes" | "retrait" | "erreur" | "nav";
+export type HapticKind = "succes" | "retrait" | "erreur" | "nav" | "touche" | "seuil";
 
 export const HAPTICS_KEY = "ttp.vibrations";
 
 /** Motifs Android (ms) : un tic net, un tic un peu plus long, un double tic sec. */
-export const PATTERNS: Record<HapticKind, number | number[]> = { succes: 12, retrait: 18, erreur: [14, 70, 14], nav: 8 };
+export const PATTERNS: Record<HapticKind, number | number[]> = { succes: 12, retrait: 18, erreur: [14, 70, 14], nav: 8, touche: 6, seuil: 10 };
 
 /** Deux actions à moins de 150 ms (ex. rond « Fait » puis statut) : un seul tic. */
 export const DEDUPE_MS = 150;
@@ -31,6 +37,8 @@ export type HapticEnv = {
   vibrate?: (p: number | number[]) => unknown;
   /** Le tic d'iOS (interrupteur invisible). */
   tick?: () => void;
+  /** App iPhone : la vibration d'iOS demandée par son nom. */
+  natif?: (kind: HapticKind) => void;
   enabled: () => boolean;
   now: () => number;
   later: (fn: () => void, ms: number) => void;
@@ -39,12 +47,22 @@ export type HapticEnv = {
 /** Fonction haptic() pour un environnement donné (testable sans navigateur). */
 export function createHaptics(env: HapticEnv): (kind: HapticKind) => boolean {
   let last = -Infinity;
+  let lastKind: HapticKind | null = null;
   return (kind) => {
     if (!env.touch || !env.enabled()) return false;
+    // Le toucher de chaque bouton et le seuil d'un geste : seulement les vraies vibrations d'iOS.
+    if ((kind === "touche" || kind === "seuil") && !env.natif) return false;
     const t = env.now();
-    if (t - last < DEDUPE_MS) return false;
+    // Le toucher d'un bouton ne cache pas le résultat de l'action (réussie, en erreur) qui le suit.
+    const suite = lastKind === "touche" && kind !== "touche" && kind !== "nav";
+    if (t - last < DEDUPE_MS && !suite) return false;
     last = t;
+    lastKind = kind;
     try {
+      if (env.natif) {
+        env.natif(kind);
+        return true;
+      }
       if (env.ios) {
         if (!env.tick) return false;
         env.tick();
@@ -116,6 +134,7 @@ function browserEnv(): HapticEnv {
     ios,
     vibrate: nav && typeof nav.vibrate === "function" ? (p) => nav.vibrate(p) : undefined,
     tick: typeof document !== "undefined" ? iosTick : undefined,
+    natif: estAppNative() ? (type) => void natif((p) => p.vibrer({ type })) : undefined,
     enabled: hapticsEnabled,
     now: () => Date.now(),
     later: (fn, ms) => void setTimeout(fn, ms),
@@ -136,6 +155,14 @@ export function navTarget(el: Element | null): Element | null {
   return t;
 }
 
+const TOUCHABLE = 'button, a[href], summary, select, label, [role="button"], [role="switch"], [role="checkbox"], [role="radio"], [role="menuitem"], [role="option"], input[type="checkbox"], input[type="radio"]';
+
+/** Un élément qui réagit au doigt et n'est pas désactivé : l'app iPhone y répond d'un tic léger. */
+export function toucheTarget(el: Element | null): Element | null {
+  const t = el?.closest?.(TOUCHABLE) ?? null;
+  return !t || t.hasAttribute("disabled") || t.getAttribute("aria-disabled") === "true" ? null : t;
+}
+
 let navInstalled = false;
 /** Un tic léger à chaque changement de page ou d'onglet (une écoute pour toute l'app). */
 export function installNavHaptics(): void {
@@ -143,7 +170,10 @@ export function installNavHaptics(): void {
   navInstalled = true;
   // Phase de capture : le tic part dans le geste, avant que la page change.
   document.addEventListener("click", (e) => {
-    if (navTarget(e.target as Element | null)) haptic("nav");
+    const el = e.target as Element | null;
+    if (navTarget(el)) haptic("nav");
+    // Après l'action : si elle a déjà son tic (fait, supprimé…), celui du toucher ne s'ajoute pas.
+    else if (e.isTrusted && toucheTarget(el)) setTimeout(() => haptic("touche"), 0);
   }, { capture: true });
 }
 

@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, LogOut, Moon, type LucideIcon } from "@/components/icons";
+import { LiensLegaux } from "@/components/liens-legaux";
 import { IosSwitch } from "@/components/mobile/ios-shell";
 import { useT } from "@/lib/i18n";
 import { menuCount } from "@/lib/menuCount";
@@ -200,6 +201,8 @@ export function MoreScreen({
           <span className="text-[16px]">{t("Se déconnecter")}</span>
         </button>
       </div>
+
+      <LiensLegaux />
     </div>
   );
 }

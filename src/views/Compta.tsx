@@ -359,7 +359,7 @@ export function Compta() {
                         {t.mode === "agence" ? (billing === "mandat" ? "Agence encaisse, au nom du créateur" : "Agence encaisse") : "Créateur encaisse"} · {t.received ? "Encaissé" : t.commissionToBill ? "Commission à facturer" : "À recevoir"}{t.estimated ? " · estimé" : ""}
                       </div>
                     </div>
-                    <div className="shrink-0 text-right tabular-nums">
+                    <div className="shrink-0 text-right tabular-nums max-sm:max-w-[46%]">
                       <div className="text-[14px] font-medium text-foreground">{formatEuro(t.net)}</div>
                       <div className="text-[12px] text-faint">{formatEuro(t.commission)} de commission − {formatEuro(t.social)} d'URSSAF</div>
                     </div>

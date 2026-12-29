@@ -1,11 +1,14 @@
-import { useEffect, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ChevronLeft, ChevronRight, type LucideIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
+import { useBarreNative } from "@/lib/barreNative";
+import { IosActionSheet } from "@/components/mobile/ios-sheet";
+import { motion, useReducedMotion } from "motion/react";
 
 /*
  * Coque « app iPhone » (mode iPhone, téléphone seulement) :
- *   - IosTabBar  : barre d'onglets en bas (icône + libellé), blanche, trait fin en haut ;
+ *   - IosTabBar  : barre flottante en bas (capsule d'onglets + rond pour créer) ;
  *   - IosNavBar  : barre de titre du haut, transparente en haut de page puis
  *                  floutée avec le titre centré quand le grand titre a défilé ;
  *   - IosGroup / IosRow / IosSwitch : listes groupées façon Réglages d'iOS.
@@ -15,48 +18,110 @@ import { useT } from "@/lib/i18n";
 /** `dot` : simple point (total agrégé de plusieurs pages, un nombre ne voudrait rien dire). */
 export type IosTab = { id: string; label: string; icon: LucideIcon; badge?: number | null; dot?: boolean };
 
-/** Barre d'onglets du bas. Toucher l'onglet déjà ouvert remonte en haut de la page. */
-export function IosTabBar({ items, active, onSelect, onReselect }: {
-  items: IosTab[]; active: string; onSelect: (id: string) => void; onReselect?: (id: string) => void;
+/** Le rond à droite de la barre : un menu (« + » : créer), ou une page (`onTouche`). */
+export type IosRond = {
+  label: string;
+  icon: LucideIcon;
+  badge?: number | null;
+  actif?: boolean;
+  actions?: { id: string; label: string; icon: LucideIcon; onClick: () => void }[];
+  onTouche?: () => void;
+};
+
+const nombre = (n?: number | null) => (n ? (n > 99 ? "99+" : String(n)) : null);
+
+function Pastille({ n }: { n?: number | null }) {
+  if (!n) return null;
+  return <span className="absolute -right-3.5 -top-1.5 grid h-[17px] min-w-[17px] place-items-center rounded-full bg-badge px-1 text-[11px] font-medium leading-none tabular-nums text-white">{nombre(n)}</span>;
+}
+
+/**
+ * Barre du bas (Marc, 29/12/2026, sur un modèle qu'il a choisi) : une capsule flottante avec les
+ * onglets, l'onglet ouvert dans sa propre capsule, et un rond à part pour créer. Toucher l'onglet
+ * déjà ouvert remonte en haut de la page.
+ */
+export function IosTabBar({ items, active, onSelect, onReselect, rond }: {
+  items: IosTab[]; active: string; onSelect: (id: string) => void; onReselect?: (id: string) => void; rond?: IosRond;
 }) {
   const tr = useT();
+  const nav = useRef<HTMLElement>(null);
+  const reduire = useReducedMotion();
+  const [menu, setMenu] = useState(false);
+  const toucher = (id: string) => (id === active ? onReselect?.(id) : onSelect(id));
+  const toucherRond = () => (rond?.actions?.length ? setMenu(true) : rond?.onTouche?.());
+  const place = items.findIndex((t) => t.id === active);
+  // App iPhone : la vraie barre d'iOS s'affiche par-dessus celle-ci, qui devient invisible.
+  const native = useBarreNative(
+    nav,
+    {
+      onglets: items.map((t) => ({ id: t.id, titre: t.label, pastille: nombre(t.badge) })),
+      actif: active,
+      rond: rond ? { titre: rond.label, pastille: nombre(rond.badge), actif: !!rond.actif, actions: (rond.actions ?? []).map((a) => ({ id: a.id, titre: a.label })) } : null,
+    },
+    { onglet: toucher, action: (id) => (id ? rond?.actions?.find((a) => a.id === id)?.onClick() : rond?.onTouche?.()) },
+  );
   return (
-    // Refonte (21 déc. 2026) : barre blanche pleine largeur, trait fin en haut ; onglet actif
-    // à l'encre, les autres en gris ; nombres sur pastille bordeaux.
-    <nav
-      aria-label={tr("Navigation principale")}
-      className="ios-chrome ios-tabbar-nav fixed inset-x-0 bottom-0 z-50 border-t border-border bg-surface px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 md:hidden"
-    >
-      <div className="grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
-        {items.map((t) => {
-          const on = t.id === active;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              aria-current={on ? "page" : undefined}
-              onClick={() => (on ? onReselect?.(t.id) : onSelect(t.id))}
-              className={cn(
-                "relative flex min-h-[50px] min-w-0 flex-col items-center justify-center gap-1 transition-colors duration-[var(--dur-press)]",
-                on ? "text-primary" : "text-foreground/45",
-              )}
-            >
-              <span className="relative">
-                <t.icon className="h-[22px] w-[22px]" strokeWidth={1.5} />
-                {t.badge ? (
-                  <span className="absolute -right-3 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-badge px-1 text-[11px] font-medium tabular-nums text-white">
-                    {t.badge > 99 ? "99+" : t.badge}
-                  </span>
-                ) : t.dot ? (
-                  <span aria-hidden className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-badge ring-2 ring-surface" />
-                ) : null}
-              </span>
-              <span className="max-w-full truncate px-0.5 text-[12px] leading-none">{t.label}</span>
-            </button>
-          );
-        })}
-      </div>
-    </nav>
+    <>
+      <nav
+        ref={nav}
+        aria-label={tr("Navigation principale")}
+        aria-hidden={native || undefined}
+        className={cn("ios-chrome ios-tabbar-nav fixed inset-x-0 bottom-[max(0.75rem,calc(env(safe-area-inset-bottom)-0.625rem))] z-50 flex h-16 gap-2.5 px-4 md:hidden", native && "opacity-0")}
+      >
+        <div className="ios-verre relative grid min-w-0 flex-1 rounded-full p-1" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+          {place >= 0 && (
+            <motion.span
+              aria-hidden
+              className="absolute inset-y-1 left-1 rounded-full bg-foreground/[0.08]"
+              style={{ width: `calc((100% - 0.5rem) / ${items.length})` }}
+              initial={false}
+              animate={{ x: `${place * 100}%` }}
+              transition={reduire ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 36 }}
+            />
+          )}
+          {items.map((t) => {
+            const on = t.id === active;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                data-onglet={t.id}
+                aria-current={on ? "page" : undefined}
+                onClick={() => toucher(t.id)}
+                className={cn("relative flex min-w-0 flex-col items-center justify-center gap-1 rounded-full transition-colors duration-[var(--dur-press)]", on ? "text-foreground" : "text-foreground/55")}
+              >
+                <span className="relative">
+                  <t.icon className="h-[22px] w-[22px]" />
+                  {t.badge ? <Pastille n={t.badge} /> : t.dot ? <span aria-hidden className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-badge" /> : null}
+                </span>
+                <span className="max-w-full truncate px-0.5 text-[11px] font-medium leading-[1.2]">{t.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        {rond && (
+          <button type="button" data-rond aria-label={rond.label} aria-haspopup={rond.actions?.length ? "menu" : undefined} onClick={toucherRond} className={cn("ios-verre grid h-16 w-16 shrink-0 place-items-center rounded-full", rond.actif || rond.actions ? "text-foreground" : "text-foreground/55")}>
+            <span className="relative">
+              <rond.icon className="h-[22px] w-[22px]" />
+              <Pastille n={rond.badge} />
+            </span>
+          </button>
+        )}
+        {/* Dessins des lignes du menu : lus par la barre d'iOS, jamais montrés ici. */}
+        {rond?.actions && (
+          <span hidden aria-hidden>
+            {rond.actions.map((a) => <span key={a.id} data-action={a.id}><a.icon /></span>)}
+          </span>
+        )}
+      </nav>
+      {menu && rond?.actions && (
+        <IosActionSheet
+          title={rond.label}
+          actions={rond.actions.map((a) => ({ key: a.id, label: a.label, icon: a.icon, onClick: () => { setMenu(false); a.onClick(); } }))}
+          onCancel={() => setMenu(false)}
+        />
+      )}
+    </>
   );
 }
 
@@ -131,7 +196,7 @@ export function IosBarIcon({ icon: Icon, label, onClick, dot }: { icon: LucideIc
   return (
     <button type="button" onClick={onClick} aria-label={label} className="relative grid h-11 w-11 place-items-center text-foreground">
       <Icon className="h-[22px] w-[22px]" strokeWidth={1.6} />
-      {dot && <span aria-hidden className="absolute right-2 top-2 h-2 w-2 rounded-full bg-badge ring-2 ring-background" />}
+      {dot && <span aria-hidden className="absolute right-[7px] top-[9px] h-2 w-2 rounded-full bg-badge ring-2 ring-background" />}
     </button>
   );
 }

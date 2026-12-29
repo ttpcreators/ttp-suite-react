@@ -1,9 +1,9 @@
 /**
  * Onglets de l'espace créateur (logique PURE, testable sous Node).
  *
- * Mobile d'abord : barre du bas Accueil, Missions, À faire, Mail, Plus (demande de
- * Marc, 2026-10-23 : « À faire » en bas et un bouton vers les autres pages). « Plus »
- * (id « profil ») ouvre le Menu : Gains, Idées, documents, profil, réglages… ; l'avatar
+ * Mobile d'abord : barre du bas Accueil, Collabs, To-do, Mail (demande de Marc, 2026-10-23 :
+ * « À faire » en bas et un bouton vers les autres pages), puis un rond « + » (29/12/2026) : ce
+ * qu'il crée, et le Menu (id « profil ») : Gains, Idées, documents, profil, réglages… ; l'avatar
  * en haut à droite l'ouvre aussi. Sur ordinateur, tout est dans le menu de gauche. L'onglet choisi est mémorisé (`ttp:cs-tab`) ; les
  * anciennes valeurs (« briefs », « facturation »…) sont ramenées vers le nouvel
  * onglet qui les contient, pour que personne n'atterrisse sur un onglet cassé.
@@ -16,15 +16,12 @@ export type CsTab =
   | "mediakit" | "documents" | "contacts" | "infos"
   | "reseaux" | "parametres";
 
-/** Les rubriques principales de la barre du bas (suivies de « Plus », le Menu). */
+/** Les rubriques principales de la barre du bas (suivies du rond « + » : créer, et le Menu). */
 export const CS_MAIN_TABS = ["accueil", "missions", "todo", "mails"] as const satisfies readonly CsTab[];
 export type CsMainTab = (typeof CS_MAIN_TABS)[number];
 
-/** Le Menu (« Plus » en bas, avatar en haut à droite) : profil, réglages et toutes les autres rubriques. */
+/** Le Menu (rond « + » en bas, avatar en haut à droite) : profil, réglages et toutes les autres rubriques. */
 export const CS_MENU_TAB = "profil" as const satisfies CsTab;
-
-/** Barre du bas du téléphone : les rubriques principales, puis « Plus ». */
-export const CS_BAR_TABS: readonly CsTab[] = [...CS_MAIN_TABS, CS_MENU_TAB];
 
 /** Toutes les rubriques (principales d'abord, puis le Menu et celles qu'il ouvre). */
 export const CS_ALL_TABS: readonly CsTab[] = [

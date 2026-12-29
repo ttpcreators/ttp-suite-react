@@ -1,3 +1,4 @@
+import { useIsPhone } from "@/lib/iosUi";
 import { fmtDay } from "@/lib/dates";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { TtpMail, TtpSpark } from "@/components/icons/ttp-icons";
@@ -20,7 +21,6 @@ import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { cachetAmount, collabIdMissing } from "@/lib/collabLinks";
 import { openLater } from "@/lib/openLater";
 import { depotsEnAttente, type Depot } from "../../supabase/functions/_shared/depots.ts";
-import { useNavActionSlot } from "@/lib/navAction";
 import { requestIntent } from "@/lib/openIntent";
 import { MesTaches, sousTitre, type TacheCarte } from "@/components/mes-taches";
 import { aLaColonne, libelleResponsable, mesTaches, nomDe, type AvecResponsable, type Personne } from "@/lib/todoResponsable";
@@ -82,7 +82,6 @@ import { PageHeaderRow } from "@/components/ui/page-header";
 import { IconTile } from "@/components/ui/icon-tile";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Kbd } from "@/components/ui/kbd";
-import { AddButton } from "@/components/ui/form";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { toast } from "@/components/ui/toast";
 import { formatEuro } from "@/lib/money";
@@ -1191,7 +1190,7 @@ export function Aujourdhui() {
   }, [select]);
 
   // En-tête : Alfred, « + » (nouvelle tâche).
-  const navSlot = useNavActionSlot();
+  const telephone = useIsPhone();
   const newTask = () => {
     requestIntent("todo:new");
     go("todo");
@@ -1199,12 +1198,12 @@ export function Aujourdhui() {
   const header = (
     <PageHeaderRow>
       {/* Téléphone : les boutons remontent à droite du titre, pour que la phrase vienne tout de suite. */}
-      <div className="flex min-w-0 items-center gap-2 max-sm:-mt-9 max-sm:ml-auto">
+      <div className="flex min-w-0 items-center gap-2 max-sm:-mt-[37px] max-sm:ml-auto">
         {canAgent && (
           <button
             type="button"
             onClick={() => go("agent")}
-            className="flex h-10 shrink-0 items-center gap-2 rounded-[14px] border border-border bg-surface px-3 text-[14px] text-foreground transition-colors hover:bg-rowhover max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:px-0"
+            className="flex h-10 shrink-0 items-center gap-2 rounded-[14px] border border-border bg-surface px-3 text-[14px] text-foreground transition-colors hover:bg-rowhover max-sm:w-10 max-sm:justify-center max-sm:px-0"
             aria-label="Demander à Alfred"
             title="Demander à Alfred"
           >
@@ -1212,9 +1211,8 @@ export function Aujourdhui() {
             <span className="max-sm:hidden">Demander à Alfred</span>
           </button>
         )}
-        {navSlot ? (
-          <AddButton label="Tâche" onClick={newTask} />
-        ) : (
+        {/* Téléphone : « Tâche » est dans le « + » de la barre du bas. */}
+        {!telephone && (
           <button
             type="button"
             onClick={newTask}
@@ -1325,7 +1323,7 @@ export function Aujourdhui() {
   // Seulement ce que la phrase du haut ne dit pas (elle donne déjà le « à faire », le retard et le mois).
   const chiffres: ChiffreCle[] = [
     { label: "Collabs en cours", valeur: enCours.length, onClick: () => go("collabs") },
-    { label: "Rendez-vous aujourd'hui", valeur: rdvDuJour.length, note: noteRdv, onClick: () => go("planning") },
+    { label: "Rendez-vous du jour", valeur: rdvDuJour.length, note: noteRdv, onClick: () => go("planning") },
     ...(resultats?.cible ? [] : [{ label: "Marques à relancer", valeur: marques.length, onClick: () => go("prospection") }]),
   ];
 

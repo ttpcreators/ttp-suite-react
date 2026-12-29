@@ -202,6 +202,7 @@ export function TextField({
   /** Clavier du téléphone (`src/lib/inputKeyboard.ts`) ; déduit de `type` pour « email » et « tel ». */
   keyboard?: KeyboardKind;
 }) {
+  const t = useT();
   const ref = useRef<HTMLInputElement>(null);
   const mention = useCreatorMention(ref, type === "text" ? mentions : undefined, value, onChange);
   const { type: kbType, ...kb } = keyboardProps(keyboard ?? keyboardForType(type));
@@ -217,8 +218,12 @@ export function TextField({
   }
   return (
     <Field label={label} className={className}>
-      <div className={cn(shellCls, mention.popup !== null && "relative")}>
+      <div className={cn(shellCls, (mention.popup !== null || type === "time") && "relative")}>
         {Icon && <Icon className="h-4 w-4 shrink-0 text-faint" />}
+        {/* Heure vide : l'iPhone n'affiche rien, le champ semblait cassé. */}
+        {type === "time" && !value && (
+          <span aria-hidden className="champ-heure-vide pointer-events-none absolute left-3 text-sm text-faint">{t("Choisir…")}</span>
+        )}
         <input
           ref={ref}
           type={kbType ?? type}
@@ -230,7 +235,7 @@ export function TextField({
           }}
           {...mention.fieldProps}
           placeholder={placeholder}
-          className={cn(bareCtrl, "py-2.5")}
+          className={cn(bareCtrl, "py-2.5", type === "time" && "champ-heure")}
         />
         {mention.popup}
       </div>

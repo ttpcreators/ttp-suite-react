@@ -1,0 +1,225 @@
+/**
+ * Les exemples de la démonstration (voir `etat.ts`). Tout est inventé : personnes, marques,
+ * montants et messages. Les dates suivent le jour où on l'ouvre.
+ */
+import { COMPTE_DEMO, type RoleDemo } from "./etat";
+
+export type Ligne = Record<string, unknown>;
+export type Tables = Record<string, Ligne[]>;
+export type DonneesDemo = { tables: Tables; fonction: (nom: string, corps: Ligne) => unknown };
+
+const uid = (prefixe: string, n: number) => `${prefixe}0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const sansAccent = (t: string) => t.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "");
+
+type Fil = { de: string; adresse: string; objet: string; extrait: string; texte: string[]; jours: number; heure: number; nonLu?: boolean; boite?: "partnerships" | "talent"; createur?: number; reponse?: string[] };
+
+export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
+  const instant = (jours: number, heure = 10, minute = 0) => {
+    const d = new Date(maintenant);
+    d.setDate(d.getDate() + jours);
+    d.setHours(heure, minute, 0, 0);
+    // Jamais un message « reçu » dans le futur.
+    return jours === 0 && d > maintenant ? new Date(maintenant.getTime() - 20 * 60_000) : d;
+  };
+  const iso = (jours: number, heure = 10) => instant(jours, heure).toISOString();
+  const jour = (n: number) => {
+    const d = new Date(maintenant);
+    d.setDate(d.getDate() + n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+
+  const CREATEURS: [string, string, number, string, string][] = [
+    ["Nina Valois", "Running", 184_000, "5,2 %", "Lyon"],
+    ["Théo Marchal", "Boxe", 92_400, "6,1 %", "Lille"],
+    ["Inès Coste", "Fitness", 231_000, "3,9 %", "Paris"],
+    ["Hugo Lenoir", "Trail", 67_800, "7,4 %", "Annecy"],
+    ["Maya Perrin", "Yoga", 118_000, "4,6 %", "Nantes"],
+    ["Sacha Roux", "Escalade", 54_200, "8,0 %", "Grenoble"],
+    ["Lina Faure", "Natation", 143_000, "4,1 %", "Nice"],
+  ];
+  const enK = (n: number) => `${Math.round(n / 1000)}K`;
+  const creators = CREATEURS.map(([name, niche, abonnes, er, ville], i) => ({
+    id: uid("1", i + 1), sort_order: i, name, handle: `@${sansAccent(name)}.demo`, niche, platform: "Instagram", followers: enK(abonnes), reach: enK(abonnes * 0.42), er, ca: null,
+    status: "actif", tone: "cyan", trend: 3 + (i % 4), ville, phone: null, email: `${sansAccent(name.split(" ")[0])}@example.com`, address: null, siren: null, birth: null, exclu: i % 2 === 0, commission: "20 %",
+    stats: { instagram: { followers: enK(abonnes), reach: enK(abonnes * 0.42), engagement: er } }, stats_month: null, stats_history: null,
+    followers_history: Array.from({ length: 8 }, (_, k) => ({ date: jour(-7 * (7 - k)), ig: Math.round(abonnes * (0.93 + k * 0.01)) })),
+    photo_url: null, email_pro: null, instagram: `@${sansAccent(name)}.demo`, tiktok: null, lang: "fr", rappels_matin: true, created_at: iso(-300 + i),
+    ig: { followers: abonnes, username: `${sansAccent(name)}.demo` }, tt: null, yt: null,
+    mediakit: {
+      slug: sansAccent(name), bio: `${name.split(" ")[0]} partage son quotidien autour de la discipline « ${niche} » : entraînements, conseils simples et coulisses.`, tags: [niche, "Lifestyle", ville],
+      audience: { age: [{ label: "18-24", value: "31" }, { label: "25-34", value: "46" }, { label: "35-44", value: "15" }], gender: { femmes: "58", hommes: "42" }, pays: [{ country: "France", value: "78" }, { country: "Belgique", value: "9" }] },
+      platforms: [{ name: "instagram", handle: `@${sansAccent(name)}.demo`, followers: enK(abonnes), engagement: er }],
+      rates: [{ label: "Reel", price: String(900 + i * 150) }, { label: "Story", price: String(300 + i * 40) }],
+    },
+  }));
+  const nom = (i: number) => creators[i].name;
+
+  const COLLABS: [string, number, string, number, number, string][] = [
+    ["Maison Alba", 0, "Lancement collection course", 7, 2400, "1 Reel + 3 stories"],
+    ["Orizon Nutrition", 1, "Programme de reprise", 5, 1800, "2 Reels"],
+    ["Studio Velta", 2, "Carte cadeau de janvier", 3, 3200, "1 Reel + 1 carrousel"],
+    ["Alpa Outdoor", 3, "Test de la veste trail", 8, 1500, "1 Reel + 2 stories"],
+    ["Lueur Bien-être", 4, "Rituel du matin", 9, 2100, "1 Reel"],
+    ["Brise Eyewear", 6, "Collection été", 4, 2750, "1 Reel + 4 stories"],
+    ["Cime Équipement", 5, "Chaussons d'escalade", 6, 1200, "1 Reel"],
+    ["Lueur Bien-être", 0, "Routine récupération", 10, 1900, "1 Reel + 2 stories"],
+    ["Orizon Nutrition", 0, "Recette d'avant course", 4, 1600, "1 Reel"],
+  ];
+  const euros = (n: number) => `${n.toLocaleString("fr-FR").replace(/\u202f/g, " ")} €`;
+  const collabs = COLLABS.map(([brand, c, title, step, montant, deliverables], i) => ({
+    id: uid("2", i + 1), brand, creator: nom(c), contact: null, title, deliverables, cachet: euros(montant), step, status: "active", brief_id: i < 4 ? uid("5", i + 1) : null, note: null, sort_order: i, created_at: iso(-30 + i * 2), updated_at: iso(-(i % 5)),
+  }));
+
+  const TACHES: [string, number, number | null, "haute" | "moyenne" | "basse", boolean?][] = [
+    ["Valider la vidéo de Nina pour Maison Alba", 0, 0, "haute"],
+    ["Envoyer le brief à Théo", 0, 1, "moyenne"],
+    ["Confirmer la date de tournage avec Studio Velta", 0, 2, "moyenne"],
+    ["Répondre à Cime Équipement", -1, 5, "haute"],
+    ["Préparer le media kit de Lina", 1, 6, "moyenne"],
+    ["Relancer Brise Eyewear sur les visuels", 2, 6, "moyenne"],
+    ["Demander les statistiques du Reel à Hugo", 3, 3, "moyenne"],
+    ["Mettre à jour le calendrier du mois", 4, null, "basse"],
+    ["Envoyer la facture Lueur Bien-être", -2, 4, "moyenne", true],
+  ];
+  const agence = COMPTE_DEMO.agency;
+  const tache = (i: number, text: string, due: number, creator: string | null, priority: string, fait = false, source = "agency"): Ligne => ({
+    id: uid("3", i), text, descr: null, tag: null, due: jour(due), creator, creators: creator ? [creator] : null, priority, source, done: fait, status: fait ? "Fait" : "À faire", progress: null, done_at: fait ? iso(-1) : null, done_by: fait ? "Camille" : null,
+    sort_order: i, created_at: iso(-4), assignee: i % 3 === 2 ? null : agence, assigned_by: agence, assigned_at: iso(-3), subtasks: null, attachments: null, visible_createur: true, collab_id: null,
+  });
+  const todos: Ligne[] = role === "agency"
+    ? TACHES.map(([text, due, c, p, fait], i) => tache(i + 1, text, due, c == null ? null : nom(c), p, fait))
+    : [
+        tache(1, "Filmer la séance de fractionné pour Maison Alba", 0, nom(0), "haute"),
+        tache(2, "Envoyer deux idées de miniature", 1, nom(0), "moyenne"),
+        tache(3, "Partager les statistiques du dernier Reel", 2, nom(0), "moyenne"),
+        tache(4, "Choisir les tenues du tournage", 3, nom(0), "basse", false, "creator"),
+        tache(5, "Relire le brief Orizon Nutrition", -1, nom(0), "moyenne", true),
+      ];
+
+  const RDV: [string, number, string, string, number | null, string][] = [
+    ["Point avec Maison Alba", 0, "11:00", "call", 0, "Retour sur le premier montage."],
+    ["Tournage Orizon Nutrition", 0, "14:30", "tournage", 1, "Studio du centre, prévoir deux tenues."],
+    ["Appel de cadrage Studio Velta", 1, "10:00", "call", 2, "Choisir le format et la date."],
+    ["Publication du Reel Maison Alba", 2, "18:00", "post", 0, "Validée par la marque."],
+    ["Point d'équipe", 3, "09:30", "call", null, "Priorités de la semaine."],
+    ["Shooting Brise Eyewear", 5, "13:00", "tournage", 6, "Extérieur, lumière de fin de journée."],
+    ["Point mensuel", 6, "16:00", "call", 0, "Statistiques et projets à venir."],
+  ];
+  const events = RDV.map(([title, j, time, type, c, description], i) => ({ id: uid("4", i + 1), day: null, date: jour(j), time, title, type, who: c == null ? null : nom(c), source: "agency", sort_order: i, created_at: iso(-2), description, google_event_id: null, collab_id: null, idea_id: null, interne: false }));
+
+  const BRIEFS: [number, string, string, string, number, boolean][] = [
+    [0, "cours", "Faire découvrir la collection course", "Montrer la tenue en conditions réelles, lumière naturelle, ton spontané.\nCiter la marque dans les trois premières secondes.\nPas de concurrent visible à l'image.", 3, true],
+    [1, "cours", "Présenter le programme de reprise", "Une séance complète, puis la recette d'après entraînement.\nRappeler que le programme dure quatre semaines.", 6, false],
+    [2, "attente", "Offrir une séance pour janvier", "Filmer l'arrivée au studio et l'ambiance du cours.\nTerminer sur la carte cadeau.", 10, false],
+    [3, "termine", "Tester la veste sous la pluie", "Sortie longue en montagne, sans musique, avec le bruit du vent.", -4, true],
+  ];
+  const briefs = BRIEFS.map(([c, status, objectif, consignes, due, validated], i) => ({ id: uid("5", i + 1), brand: collabs[c].brand, creator: collabs[c].creator, who: collabs[c].creator, deliverables: collabs[c].deliverables, due: jour(due), status, tone: "cyan", consignes, budget: null, objectif, validated, note: null, sort_order: i, created_at: iso(-8 + i), collab_id: collabs[c].id, pdf: null, resume: null, concept_validated_at: null }));
+
+  const CONTACTS: [string, string, string][] = [["Maison Alba", "Claire Aubert", "Responsable influence"], ["Orizon Nutrition", "Paul Vidal", "Chef de projet"], ["Studio Velta", "Sarah Klein", "Communication"], ["Alpa Outdoor", "Romain Ruiz", "Partenariats"], ["Brise Eyewear", "Julie Moreau", "Marketing"], ["Lueur Bien-être", "Anna Tessier", "Responsable de marque"], ["Cime Équipement", "Louis Garnier", "Partenariats"]];
+  const contacts = CONTACTS.map(([brand, person, r], i) => ({ id: uid("6", i + 1), brand, person, first_name: person.split(" ")[0], last_name: person.split(" ")[1], role: r, tag: "Marque", email: `${sansAccent(person)}@example.com`, phone: null, tone: "cyan", creator: null, instagram: null, city: null, linkedin: null, sort_order: i, created_at: iso(-60), touches: null, ig: null, sequence: null, email_check: null, origine: null, origine_detail: null, last_contacted: iso(-i - 1) }));
+
+  const FACTURES: [string, number, string, number][] = [["TTP-041", 7, "attente", -6], ["TTP-040", 4, "payee", -20], ["TTP-039", 3, "payee", -34], ["TTP-038", 0, "payee", -52]];
+  const invoices = FACTURES.map(([ref, c, status, j], i) => ({ id: uid("7", i + 1), ref, party: collabs[c].brand, amount: collabs[c].cachet, date: jour(j), status, creator: collabs[c].creator, sort_order: i, created_at: iso(j), paid_at: status === "payee" ? jour(j + 15) : null, collab_id: collabs[c].id }));
+
+  const ideas = ["Trois erreurs avant une course", "Une journée d'entraînement sans filtre", "Mon sac pour un départ à 6 h"].map((text, i) => ({ id: uid("8", i + 1), text, creator: nom(0), status: ["À explorer", "Validée", "À explorer"][i], source: i === 1 ? "creator" : "agency", sort_order: i, subtasks: null, created_at: iso(-5 + i) }));
+  const gifting = [["Maison Alba", "Paire de chaussures", "recu"], ["Brise Eyewear", "Lunettes de soleil", "attente"]].map(([brand, product, status], i) => ({ id: uid("9", i + 1), creator: nom(0), brand, product, value: null, contact_name: null, contact_email: null, received_on: jour(-6 - i), content_expected: "1 story", deliverables: "1 story", status, mentions: "À publier avec la mention « Produit offert ».", note: null, source: "agency", sort_order: i }));
+
+  const FILS: Fil[] = [
+    { de: "Claire Aubert", adresse: "claireaubert@example.com", objet: "Maison Alba x Nina : validation du Reel", extrait: "La vidéo est parfaite pour nous, nous validons la publication.", texte: ["Bonjour,", "La vidéo est parfaite pour nous, nous validons la publication. Pouvez-vous nous confirmer l'heure ?", "Belle journée,", "Claire Aubert, Maison Alba"], jours: 0, heure: 9, nonLu: true, createur: 0, reponse: ["Bonjour Claire,", "Voici le montage de Nina pour la collection course.", "Dites-nous si tout vous convient."] },
+    { de: "Paul Vidal", adresse: "paulvidal@example.com", objet: "Tournage de cet après-midi", extrait: "Tout est prêt de notre côté, le studio vous attend à 14 h 30.", texte: ["Bonjour,", "Tout est prêt de notre côté, le studio vous attend à 14 h 30. Prévoyez deux tenues.", "À tout à l'heure,", "Paul"], jours: 0, heure: 8, nonLu: true, createur: 1 },
+    { de: "Sarah Klein", adresse: "sarahklein@example.com", objet: "Studio Velta : dates de tournage", extrait: "Nous vous proposons deux dates, dites-nous ce qui vous arrange.", texte: ["Bonjour,", "Nous vous proposons deux dates en milieu de mois, dites-nous ce qui vous arrange.", "Merci,", "Sarah"], jours: -1, heure: 17, createur: 2 },
+    { de: "Julie Moreau", adresse: "juliemoreau@example.com", objet: "Brise Eyewear : visuels de la collection", extrait: "Les visuels arrivent en fin de semaine.", texte: ["Bonjour,", "Les visuels arrivent en fin de semaine, avec les couleurs définitives.", "Julie"], jours: -1, heure: 11, createur: 6 },
+    { de: "Romain Ruiz", adresse: "romainruiz@example.com", objet: "Alpa Outdoor : merci pour les statistiques", extrait: "Très belle performance, nous aimerions poursuivre au printemps.", texte: ["Bonjour,", "Très belle performance, nous aimerions poursuivre au printemps avec Hugo.", "Romain"], jours: -2, heure: 15, createur: 3 },
+    { de: "Anna Tessier", adresse: "annatessier@example.com", objet: "Lueur Bien-être : nouvelle proposition", extrait: "Nous préparons une routine récupération et pensons à Nina.", texte: ["Bonjour,", "Nous préparons une routine récupération et pensons à Nina. Est-elle disponible le mois prochain ?", "Anna"], jours: -3, heure: 10, createur: 0 },
+  ];
+  const lus = new Set<string>();
+  const idFil = (i: number) => `demo${i + 1}`;
+  const fils = () => FILS.map((f, i) => ({ threadId: idFil(i), subject: f.objet, name: f.de, email: f.adresse, snippet: f.extrait, ts: instant(f.jours, f.heure).getTime(), count: f.reponse ? 2 : 1, direction: "in", unread: !!f.nonLu && !lus.has(idFil(i)), box: f.boite ?? "partnerships", to: ["agence@example.com"] }));
+  const enHtml = (l: string[]) => l.map((x) => `<p>${x}</p>`).join("");
+  const messages = (i: number) => {
+    const f = FILS[i];
+    const recu = { id: `${idFil(i)}-m2`, from: `${f.de} <${f.adresse}>`, to: "agence@example.com", subject: f.objet, date: iso(f.jours, f.heure), html: enHtml(f.texte), text: f.texte.join("\n\n"), direction: "in", ts: instant(f.jours, f.heure).getTime(), attachments: [] };
+    if (!f.reponse) return [recu];
+    return [{ ...recu, id: `${idFil(i)}-m1`, from: "Agence <agence@example.com>", to: f.adresse, date: iso(f.jours - 1, 16), html: enHtml(f.reponse), text: f.reponse.join("\n\n"), direction: "out", ts: instant(f.jours - 1, 16).getTime() }, recu];
+  };
+
+  // Mesures d'engagement : trois mois par créateur, de plus en plus hautes.
+  const frJour = (n: number) => jour(n).split("-").reverse().join("/");
+  const mesures = CREATEURS.flatMap(([name, , abonnes, er], c) =>
+    [-2, -33, -63].map((j, k) => {
+      const taux = Number(er.replace(/[^\d,]/g, "").replace(",", ".")) - k * 0.4;
+      const vues = Math.round(abonnes * 0.42 * (1 - k * 0.08));
+      return { id: `m${c}-${k}`, date: frJour(j), creator: name, creatorId: creators[c].id, platform: "instagram", platformLabel: "Instagram", er: `${taux.toFixed(1).replace(".", ",")} %`, verdict: taux >= 6 ? "Excellent" : "Bon", detail: "30 derniers jours", vals: { views: String(vues), likes: String(Math.round((vues * taux) / 100)) }, followers: String(Math.round(abonnes * (1 - k * 0.02))) };
+    }),
+  );
+  const agency_activity: Ligne[] = ([["Camille", "add", "todos", "Relancer Brise Eyewear sur les visuels", 0], ["Alex", "step", "collabs", "Maison Alba", 0, "Publié"], ["Alex", "done", "todos", "Envoyer la facture Lueur Bien-être", -1], ["Camille", "add", "contacts", "Louis Garnier (Cime Équipement)", -2], ["Alex", "add", "briefs", "Studio Velta", -3]] as [string, string, string, string, number, string?][])
+    .map(([actor_name, verb, entity, label, j, detail], i) => ({ id: uid("d", i + 1), actor_id: actor_name === "Camille" ? COMPTE_DEMO.agency : uid("a", 99), actor_name, verb, entity, label, detail: detail ?? null, creator: null, pushed_at: null, created_at: iso(j, 9 + i) }));
+  const creator_roadmap: Ligne[] = [{
+    creator: nom(0), self_cadence: {}, updated_at: iso(-12),
+    roadmap: { piliers: ["Séances de course", "Conseils simples", "Coulisses"], positionnement: "La course à pied accessible, sans se prendre au sérieux.", tonalite: "Spontanée et directe", plateformes: ["instagram", "tiktok"], objectifs90: "Passer 200 000 abonnés et signer deux marques de course.", cadenceReco: { reels: 3, stories: 10 } },
+  }];
+
+  const module_rows: Ligne[] = [
+    { id: uid("b", 1), module: "__app_state__", a: JSON.stringify({ objectifs: null, engagementHistory: mesures }), created_at: iso(-300) },
+    { id: uid("b", 2), module: "__finance_state__", a: JSON.stringify({}), created_at: iso(-300) },
+  ];
+  const profil = { user_id: COMPTE_DEMO[role], role, creator_name: role === "creator" ? nom(0) : null, agency_role: role === "agency" ? "founder" : null, display_name: role === "creator" ? nom(0) : "Camille", created_at: iso(-300) };
+  const aMoi = (l: Ligne) => l.creator === nom(0) || l.who === nom(0);
+  const NEGOS: [string, string, string, string, number, string][] = [
+    ["Cime Équipement", "Louis Garnier", "2 400 €", "Négociation", 5, "1 vidéo + 2 stories"],
+    ["Alpa Outdoor", "Romain Ruiz", "3 200 €", "Contact", 3, "Série de printemps, 3 Reels"],
+    ["Lueur Bien-être", "Anna Tessier", "1 800 €", "Contact", 0, "1 Reel routine récupération"],
+    ["Studio Velta", "Sarah Klein", "1 500 €", "Prospection", 4, "Séance découverte"],
+  ];
+  const prospects = NEGOS.map(([brand, contact, value, stage, c, deliverables], i) => ({ id: uid("a", i + 1), brand, contact, value, stage, tone: "cyan", sort_order: i, created_at: iso(-9 + i), creator: nom(c), deliverables, proposal: null, contact_id: null, collab_id: null }));
+  const documents = [["Contrat de représentation", "contrat", "240 Ko", 0], ["Media kit 2026", "mediakit", "3,1 Mo", 0], ["Charte Maison Alba", "autre", "1,8 Mo", 0], ["Contrat Orizon Nutrition", "contrat", "310 Ko", 1]].map(([name, type, size, c], i) => ({ id: uid("d", i + 1), creator: nom(Number(c)), name, type, size, path: `demo/${i + 1}.pdf`, sort_order: i, created_at: iso(-30 + i * 6) }));
+  const tous: Tables = { profiles: [profil], creators, collabs, todos, events, briefs, contacts, invoices, ideas, gifting, module_rows, prospects, documents, agency_activity, creator_roadmap };
+  // Côté créateur, les règles de la base ne laissent voir que ses lignes : même chose ici.
+  const tables: Tables = role === "agency" ? tous : {
+    ...tous, creators: creators.slice(0, 1), collabs: collabs.filter(aMoi), events: events.filter(aMoi), briefs: briefs.filter(aMoi), invoices: invoices.filter(aMoi), documents: documents.filter(aMoi), prospects: [], contacts: [], module_rows: [], agency_activity: [],
+    public_mediakit: [{ name: nom(0), mediakit: creators[0].mediakit, sort_order: 0 }],
+    creator_mail_settings: [{ creator: nom(0), alias: "nina@example.com", aliases: null, label_id: null, label_name: null, enabled: true }],
+  };
+
+  /** Fonctions du serveur : les mails ; pour le reste, un simple « d'accord ». */
+  const fonction = (f: string, c: Ligne): unknown => {
+    if (f === "gmail-history") {
+      if (c.peek) return { ok: true, boxes: { partnerships: { historyId: "1", unread: fils().filter((x) => x.unread).length }, talent: { historyId: "1", unread: 0 } } };
+      if (c.folder === "drafts") return { ok: true, folder: "drafts", threads: [] };
+      if (c.contact) return { ok: true, messages: FILS.flatMap((x, i) => (x.adresse === c.contact ? messages(i).map((m) => ({ ...m, threadId: idFil(i), snippet: x.extrait })) : [])) };
+      const q = String(c.q ?? "").toLowerCase();
+      const recherche = q && q !== "is:unread";
+      return { ok: true, folder: c.folder, q: c.q, threads: c.folder === "sent" ? [] : fils().filter((x) => (q === "is:unread" ? x.unread : !recherche || `${x.subject} ${x.name} ${x.snippet}`.toLowerCase().includes(q))), nextPageTokens: {} };
+    }
+    if (f === "gmail-thread") {
+      const i = FILS.findIndex((_, k) => idFil(k) === c.threadId);
+      if (c.action === "read") lus.add(String(c.threadId));
+      if (c.action === "unread") lus.delete(String(c.threadId));
+      return c.action ? { ok: true, action: c.action } : { ok: true, messages: i < 0 ? [] : messages(i) };
+    }
+    if (f === "creator-mail") return mailsCreateur(c);
+    if (f === "creator-history") return { entries: mesures.filter(aMoi) };
+    if (f === "creator-report") {
+      const releves = creators[0].followers_history.map((h) => ({ d: h.date, f: h.ig }));
+      const mes = <T extends Ligne>(l: T[]) => l.filter(aMoi);
+      return {
+        money: true, creator: { name: nom(0), commission: "20 %", ig: { history: releves, insights: { at: iso(-1), reach: 412_000, views: 986_000, interactions: 38_400 } }, tt: null, yt: null },
+        invoices: mes(invoices), details: {}, payouts: [{ id: "v1", date: jour(-30), amount: 1920 }], collabs: mes(collabs), steps: [], gifting, engagement: [{ date: jour(-33), platform: "instagram", platformLabel: "Instagram", er: "4,9 %" }, { date: jour(-2), platform: "instagram", platformLabel: "Instagram", er: "5,2 %" }],
+      };
+    }
+    return { ok: true };
+  };
+  const mailsCreateur = (c: Ligne): unknown => {
+    const aNina = FILS.map((x, i) => ({ x, i })).filter(({ x }) => x.createur === 0);
+    const tete = ({ x, i }: { x: Fil; i: number }) => ({ id: idFil(i), subject: x.objet, brand: CONTACTS.find(([, p]) => p === x.de)?.[0] ?? x.de, excerpt: x.extrait, ts: instant(x.jours, x.heure).getTime(), count: x.reponse ? 2 : 1, status: i ? "nouvelle" : "a_valider", notes: 0, brandEmail: x.adresse, sent: !!x.reponse, decidedBy: null, decidedAt: null });
+    if (c.action === "thread") {
+      const t = aNina.find(({ i }) => idFil(i) === c.threadId);
+      return t ? { thread: { ...tete(t), notes: [], messages: messages(t.i).map((m) => ({ id: m.id, from: m.direction === "out" ? "TTP Creators" : t.x.de, fromEmail: m.direction === "out" ? "" : t.x.adresse, fromAgency: m.direction === "out", to: m.to, cc: "", ts: m.ts, html: m.html, text: m.text, attachments: [] })) } } : { error: "introuvable" };
+    }
+    if (c.action === "note") return { note: { id: crypto.randomUUID(), body: String(c.body ?? ""), created_at: new Date().toISOString(), agency_read_at: null, by_role: "creator", author_name: nom(0) } };
+    if (c.action === "decision") return { status: c.decision === "annuler" ? "nouvelle" : c.decision, decidedBy: "creator", decidedAt: new Date().toISOString(), logged: true };
+    if (c.action === "reply") return { to: "la marque" };
+    return { configured: true, alias: "nina@example.com", aliases: [], threads: aNina.map(tete) };
+  };
+  return { tables, fonction };
+}

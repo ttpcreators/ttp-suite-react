@@ -810,7 +810,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
         {bento}
         {toolbar}
         <div className="grid items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
-          <div className={cn(phoneDetail && "max-lg:hidden")}>
+          <div className={cn("min-w-0", phoneDetail && "max-lg:hidden")}>
             <MasterList
               groups={stages.map((st) => ({ key: st, label: stageLabel(st), items: filtered.filter((r) => stageKey(r.stage) === st) }))}
               selectedId={sel?.id}

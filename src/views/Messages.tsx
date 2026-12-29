@@ -418,7 +418,7 @@ export function Messages() {
             }) : (
               <div className="px-4 py-10 text-center text-[12px] text-muted-foreground">
                 <Inbox className="mx-auto mb-2 h-6 w-6 text-faint" />
-                {threads.length ? "Aucune conversation ne correspond." : "Aucune conversation pour l'instant. Clique « Actualiser » pour lire les DM."}
+                {threads.length ? "Aucune conversation ne correspond." : "Aucune conversation pour l'instant. Touche « Actualiser » pour lire les DM."}
               </div>
             )}
           </div>

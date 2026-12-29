@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
+import { insecable } from "@/lib/typo";
 import { cn } from "@/lib/utils";
 
 /*
@@ -23,7 +24,7 @@ export function EmptyState({ icon: Icon, title, text, action, bare = false, clas
         </span>
       )}
       <p className="text-[15px] font-medium text-foreground">{title}</p>
-      {text && <p className="max-w-[360px] text-[13px] leading-snug text-muted-foreground">{text}</p>}
+      {text && <p className="max-w-[360px] text-pretty text-[13px] leading-snug text-muted-foreground">{typeof text === "string" ? insecable(text) : text}</p>}
       {action && (
         <button
           type="button"

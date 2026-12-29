@@ -16,6 +16,11 @@ final class TTPViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(TTPNatif())
+        // Une app, pas une page : rien ne rebondit autour des écrans (chaque liste a son propre
+        // défilement) et un appui long sur un lien n'ouvre pas l'aperçu de Safari.
+        webView?.scrollView.bounces = false
+        webView?.scrollView.contentInsetAdjustmentBehavior = .never
+        webView?.allowsLinkPreview = false
         // Depuis iOS 26, le système floute le haut et le bas des pages qui défilent et y mélange le
         // fond de l'app : une bande rosée derrière l'heure. Le site gère déjà ses bords, on l'enlève.
         if #available(iOS 26.0, *) {

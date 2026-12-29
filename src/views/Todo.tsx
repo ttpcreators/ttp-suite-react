@@ -1,3 +1,4 @@
+import { useIsPhone } from "@/lib/iosUi";
 import { relanceRefOf } from "@/lib/relance";
 import { recordReminder } from "@/lib/useRelanceInvoices";
 import { supabase } from "@/lib/supabase";
@@ -286,6 +287,7 @@ const matchTodoFilter = (f: TodoFilter, r: Row) =>
 type KpiId = "encours" | "retard" | "prioritaires" | "terminees";
 
 export function Todo() {
+  const telephone = useIsPhone();
   const [rows, setRows] = useState<Row[] | null>(() => getCache<Row[]>("todos"));
   const [error, setError] = useState(false);
   const { query } = useSearch();
@@ -2131,7 +2133,7 @@ export function Todo() {
                   aria-busy={quickBusy || undefined}
                   enterKeyHint="done"
                   aria-label="Nouvelle tâche (ajout rapide)"
-                  placeholder="Nouvelle tâche, ex. « Relancer la marque demain »"
+                  placeholder={telephone ? "Nouvelle tâche" : "Nouvelle tâche, ex. « Relancer la marque demain »"}
                   className={cn("min-w-0 flex-1 bg-transparent text-[14px] text-foreground outline-none placeholder:text-faint", quickBusy && "opacity-60")}
                 />
                 <Kbd className="shrink-0 max-md:hidden">N</Kbd>

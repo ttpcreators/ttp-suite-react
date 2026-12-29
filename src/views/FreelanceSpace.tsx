@@ -1,9 +1,10 @@
+import { PointsAccueil, PointsCollabs, PointsMenu, PointsPersonnes, PointsTaches } from "@/components/icons/points";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft, Check, ExternalLink, LogOut, Moon, PanelLeftOpen, Plus, Sun,
 } from "@/components/icons";
 import {
-  TtpBrief, TtpCollabs, TtpHome, TtpIdea, TtpMore, TtpPerson, TtpPlanning, TtpSend, TtpStats, TtpTodo,
+  TtpBrief, TtpCollabs, TtpHome, TtpIdea, TtpPerson, TtpPlanning, TtpSend, TtpStats, TtpTodo,
 } from "@/components/icons/ttp-icons";
 import { SidebarBrand, SidebarLogo, SidebarNav, SidebarUser, sbRailCls, sbRailShellCls, type SbGroup } from "@/components/ui/dashboard-sidebar";
 import { IosBackButton, IosGroup, IosNavBar, IosRow, IosTabBar } from "@/components/mobile/ios-shell";
@@ -34,6 +35,8 @@ import {
  * refuse toute lecture directe. Même menu et mêmes briques que les autres espaces.
  */
 
+/** Barre du bas du téléphone : les mêmes rubriques, en petits points. */
+const ICONES_BARRE: Partial<Record<FlPage, typeof TtpHome>> = { accueil: PointsAccueil, createurs: PointsPersonnes, collabs: PointsCollabs, todo: PointsTaches };
 const ICONES: Record<FlPage, typeof TtpHome> = {
   accueil: TtpHome, createurs: TtpPerson, collabs: TtpCollabs, briefs: TtpBrief, planning: TtpPlanning,
   idees: TtpIdea, todo: TtpTodo, contenus: TtpStats, brouillons: TtpSend,
@@ -641,10 +644,8 @@ export function FreelanceSpace({ dark, onToggleTheme, onLogout }: { dark: boolea
       </div>
       {iosPhone && (
         <IosTabBar
-          items={[
-            ...FL_BARRE.map((id) => ({ id, label: id === "createurs" ? "Créateurs" : flLabel(id), icon: ICONES[id] })),
-            { id: "plus", label: "Plus", icon: TtpMore, badge: aValider || null },
-          ]}
+          items={FL_BARRE.map((id) => ({ id, label: id === "createurs" ? "Créateurs" : flLabel(id), icon: ICONES_BARRE[id] ?? ICONES[id] }))}
+          rond={{ label: "Plus", icon: PointsMenu, badge: aValider || null, actif: page === "plus", onTouche: () => setPage("plus") }}
           active={fiche ? "createurs" : page}
           onSelect={(id) => setPage(id as FlPage | "plus")}
           onReselect={() => (fiche ? setFiche(null) : mainRef.current?.scrollTo({ top: 0, behavior: "smooth" }))}

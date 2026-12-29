@@ -862,6 +862,7 @@ export function Contacts() {
     resetForm();
     setFormOpen(true);
   };
+  useIntent("contact:new", openAdd);
   const startEdit = (r: Row) => {
     setMarque(null); // le formulaire est au-dessus de la liste
     setEditId(r.id);

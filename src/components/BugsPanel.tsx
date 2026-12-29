@@ -108,7 +108,7 @@ export function BugsPanel() {
         <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full", open.length ? "bg-danger/10 text-dangertext" : "bg-muted text-muted-foreground")}>
           <Bug className="h-4 w-4" />
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 max-sm:basis-[70%]">
           <div className="text-sm font-semibold text-foreground">Bugs signalés</div>
           <div className="text-[11px] text-faint">Remontés automatiquement depuis l'app (30 derniers jours). Tu es aussi prévenu sur ton téléphone et dans le groupe Telegram.</div>
         </div>

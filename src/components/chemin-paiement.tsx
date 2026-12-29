@@ -1,11 +1,12 @@
+import { insecable } from "@/lib/typo";
 import { formatEuro } from "@/lib/money";
 import type { Morceau, Palier } from "@/lib/marquesDuJour";
 
 /** La phrase du haut d'Aujourd'hui : l'important dans la couleur du texte, le reste en gris. */
 export function PhraseDuJour({ morceaux }: { morceaux: Morceau[] }) {
   return (
-    <p className="mb-6 max-w-[780px] text-pretty px-1 text-[25px] font-medium leading-[1.22] tracking-mid text-muted-foreground md:px-0 md:text-[34px] md:tracking-title">
-      {morceaux.map((m, i) => (m.fort ? <span key={i} className="text-foreground">{m.texte}</span> : m.texte))}
+    <p className="mb-6 max-w-[780px] text-pretty text-[24px] font-medium leading-[1.25] tracking-mid text-muted-foreground md:text-[34px] md:tracking-title">
+      {morceaux.map((m, i) => (m.fort ? <span key={i} className="text-foreground">{insecable(m.texte)}</span> : insecable(m.texte)))}
     </p>
   );
 }

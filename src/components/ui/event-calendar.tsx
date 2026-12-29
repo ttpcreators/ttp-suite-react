@@ -1,3 +1,4 @@
+import { useIntent } from "@/lib/openIntent";
 import { CollabField, ObjectCollabLink } from "@/components/collab-links";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -329,6 +330,7 @@ export function EventCalendar({
   function openCreate(date: string, time?: string) {
     setDraft({ ...emptyDraft(date), ...(time ? { time } : {}) });
   }
+  useIntent("event:new", () => openCreate(tKey));
   /** Mini-calendrier : place l'agenda sur ce jour (sa semaine, son mois, ou le jour lui-même). */
   function pickDay(d: Date) {
     const x = new Date(d);
@@ -1068,7 +1070,7 @@ function EventModal({
             placeholder={t("Intitulé de l'événement")}
             mentions={hideWho ? undefined : creators}
           />
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3">
             <TextField
               label={t("Date")}
               type="date"

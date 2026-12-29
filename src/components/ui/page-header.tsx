@@ -35,7 +35,7 @@ export function PageFrame({ title, hint, hideHead, children }: { title: ReactNod
     <>
       <div className={hideHead ? "hidden" : `page-head mb-4 flex flex-wrap items-center justify-between gap-x-4 md:mb-7 ${slotEmpty ? "gap-y-0" : "gap-y-3"}`}>
         <div className="min-w-0">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 max-md:gap-1">
             <h1 className="page-title min-w-0 text-[34px] font-normal leading-[1.05] tracking-title md:text-title">{title}</h1>
             {/* À quoi sert la page (src/lib/viewHints.ts) : derrière un « ? », jamais affiché en permanence. */}
             {hint && (

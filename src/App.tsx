@@ -11,7 +11,8 @@ import { restoreTabs, navigateTab, addTab, closeTab as closeTabState } from "@/l
 import { prechargerPages } from "@/lib/prechargePages";
 import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 import { GlobalSearch } from "@/components/GlobalSearch";
-import { TtpCollabs, TtpHome, TtpMail, TtpMore, TtpPerson, TtpSearch, TtpTodo } from "@/components/icons/ttp-icons";
+import { TtpBrief, TtpCollabs, TtpContacts, TtpMail, TtpMore, TtpPerson, TtpPlanning, TtpSearch, TtpTodo } from "@/components/icons/ttp-icons";
+import { PointsAccueil, PointsCollabs, PointsMessage, PointsPersonnes, PointsPlus } from "@/components/icons/points";
 import { CommandPalette } from "@/components/CommandPalette";
 import { openCommandPalette } from "@/lib/commandPalette";
 import { RestrictedViewsContext } from "@/lib/restrictedViews";
@@ -62,7 +63,7 @@ import { KeptPage } from "@/components/mobile/kept-page";
 import { keptPages, subToRestore, touchRecent } from "@/lib/keptPages";
 import { creatorIdOf, onDeepLink, setCurrentPlace, takeDeepLink } from "@/lib/deepLink";
 import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
-import { requestIntent } from "@/lib/openIntent";
+import { requestIntent, type OpenIntent } from "@/lib/openIntent";
 import { collabTabRedirect } from "@/lib/collabTabs";
 import { PAGE_MERGES, pageMerge } from "@/lib/pageMerges";
 import { MergedPage } from "@/components/ui/merged-page";
@@ -229,13 +230,23 @@ const NO_PAGE_HEADER: ViewId[] = ["parametres"];
 
 /** Onglets du bas sur téléphone (refonte du 21 déc. 2026, toile Design validée par Marc). */
 type PhoneTab = { id: ViewId; label: string; icon: IosTab["icon"] };
+// Quatre onglets et un rond « + » (Marc, 29/12/2026, sur un modèle qu'il a choisi). La To-do est sur
+// l'Accueil (« Mes tâches »), dans le menu, et s'ouvre par « + » › « Tâche » ; Alfred est dans le menu.
 const PHONE_TABS: PhoneTab[] = [
-  { id: "aujourdhui", label: "Accueil", icon: TtpHome },
-  { id: "collabs", label: "Collabs", icon: TtpCollabs },
-  // Roster à la place d'Alfred (Marc, 22/12/2026) ; Alfred reste dans le menu.
-  { id: "roster", label: "Roster", icon: TtpPerson },
-  { id: "mails", label: "Messages", icon: TtpMail },
-  { id: "todo", label: "To-do", icon: TtpTodo },
+  { id: "aujourdhui", label: "Accueil", icon: PointsAccueil },
+  { id: "collabs", label: "Collabs", icon: PointsCollabs },
+  { id: "roster", label: "Roster", icon: PointsPersonnes },
+  { id: "mails", label: "Messages", icon: PointsMessage },
+];
+/** Le « + » : ce qu'on crée, dans la page qui le range. Le plus courant d'abord, près du pouce. */
+const PHONE_CREER: { id: OpenIntent; label: string; view: ViewId; icon: IosTab["icon"] }[] = [
+  { id: "todo:new", label: "Tâche", view: "todo", icon: TtpTodo },
+  { id: "mail:new", label: "Mail", view: "mails", icon: TtpMail },
+  { id: "event:new", label: "Rendez-vous", view: "planning", icon: TtpPlanning },
+  { id: "collab:new", label: "Collab", view: "collabs", icon: TtpCollabs },
+  { id: "brief:new", label: "Brief", view: "briefs", icon: TtpBrief },
+  { id: "contact:new", label: "Contact", view: "contacts", icon: TtpContacts },
+  { id: "roster:new", label: "Créateur", view: "roster", icon: TtpPerson },
 ];
 
 // Écran en cours de téléchargement : la forme de la page, pas un point qui tourne (22/12/2026).
@@ -1649,6 +1660,11 @@ export default function App() {
           <IosTabBar
             items={iosTabs}
             active={iosActive}
+            rond={{
+              label: "Créer",
+              icon: PointsPlus,
+              actions: PHONE_CREER.filter((c) => inNav(c.view)).map((c) => ({ id: c.id, label: c.label, icon: c.icon, onClick: () => { requestIntent(c.id); phoneSelect(c.view); } })),
+            }}
             onSelect={(id) => phoneSelect(id as ViewId)}
             onReselect={() => {
               // Comme iOS : retoucher l'onglet ouvert revient à sa racine, puis en haut.

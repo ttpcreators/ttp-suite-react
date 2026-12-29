@@ -1,3 +1,5 @@
+import { useIsPhone } from "@/lib/iosUi";
+import { useIntent } from "@/lib/openIntent";
 import { parseCommissionPct } from "@/lib/commission";
 import { useEffect, useState } from "react";
 import { typeHandle } from "@/lib/touches";
@@ -137,6 +139,11 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
   const activity = useActivityEvents("agency");
 
   const [formOpen, setFormOpen] = useState(false);
+  const telephone = useIsPhone();
+  useIntent("roster:new", () => {
+    onShow?.();
+    setFormOpen(true);
+  });
   const [name, setName] = useState("");
   const [handle, setHandle] = useState("");
   const [niche, setNiche] = useState("");
@@ -341,13 +348,16 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
           {rows.length} créateur{rows.length > 1 ? "s" : ""} représenté
           {rows.length > 1 ? "s" : ""}
         </div>
-        <AddButton
-          label="Créateur"
-          onClick={() => {
-            onShow?.();
-            setFormOpen(true);
-          }}
-        />
+        {/* Téléphone : « Créateur » est dans le « + » de la barre du bas. */}
+        {!telephone && (
+          <AddButton
+            label="Créateur"
+            onClick={() => {
+              onShow?.();
+              setFormOpen(true);
+            }}
+          />
+        )}
       </PageHeaderRow>
 
       {/* Chiffres clés : une carte blanche, grands chiffres fins (style B) */}
@@ -397,7 +407,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
 
       {rows.length > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <PillSearch value={pageQ} onChange={setPageQ} placeholder="Rechercher un créateur, un @…" />
+          <PillSearch value={pageQ} onChange={setPageQ} placeholder="Rechercher" />
           <FilterPanel
             groups={[
               {

@@ -255,7 +255,8 @@ export function Templates() {
             value={activeCategory}
             onValueChange={setActiveCategory}
           />
-          <div className="relative sm:w-64">
+          <div className="flex items-center gap-2 sm:contents">
+          <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" />
             <input
               type="text"
@@ -266,7 +267,7 @@ export function Templates() {
             />
           </div>
           <Tabs
-            className="shrink-0 self-start sm:self-auto"
+            className="shrink-0"
             label="Affichage"
             items={[
               { value: "cards", label: "Cartes", icon: <LayoutGrid className="h-4 w-4" />, hideLabel: "mobile" },
@@ -275,6 +276,7 @@ export function Templates() {
             value={viewT}
             onValueChange={(v) => setViewT(v as "cards" | "list")}
           />
+          </div>
         </div>
       )}
 

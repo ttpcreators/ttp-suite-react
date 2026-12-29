@@ -2,6 +2,7 @@ import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { TtpClock, TtpContacts, TtpGains, TtpNote, TtpPackage, TtpTrophy } from "@/components/icons/ttp-icons";
 import { supabase } from "@/lib/supabase";
+import { insecable } from "@/lib/typo";
 import { fetchAllRows } from "@/lib/fetchAllRows";
 import { Spin } from "@/components/ui/loader";
 import { useSearch, matchQuery } from "@/lib/search";
@@ -34,7 +35,7 @@ import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
 import { toastTrashed } from "@/lib/trashUndo";
-import { AddButton, InlineForm, TextField, AutoGrowTextField, Picker } from "@/components/ui/form";
+import { InlineForm, TextField, AutoGrowTextField, Picker } from "@/components/ui/form";
 import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { useCreators } from "@/lib/useCreators";
@@ -43,7 +44,6 @@ import { fmtDayAny } from "@/lib/dates";
 import { getCache, setCache } from "@/lib/viewCache";
 import { STEPS, STEP_COUNT, PHASES, PAYOUT_STEP, ETAPES_REFONTE, etapeRefonte, stepDef, phaseOf, isDone, isInProgress, payoutNotedSince, type EtapeRefonte, type PhaseKey } from "@/lib/collabs";
 import { ETAPE_BG } from "@/components/accueil-blocs";
-import { useNavActionSlot } from "@/lib/navAction";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { COLLAB_TABS, normalizeCollabTab, type CollabTab } from "@/lib/collabTabs";
 import { Gifting } from "@/views/Gifting";
@@ -210,7 +210,7 @@ export function Collabs() {
   const wide = useIsWide();
   const phone = useIsPhone();
   // Téléphone : le « + » monte dans la barre de titre (comme sur l'Accueil).
-  const navSlot = useNavActionSlot();
+  const telephone = useIsPhone();
   // Le mois en cours, sous le titre (« 12 collabs actives · décembre »).
   const [mois] = useState(() => new Date().toLocaleDateString("fr-FR", { month: "long" }));
   // Changer d'affichage referme la fiche ouverte (sinon « Par étape » s'ouvrirait sur elle).
@@ -1544,9 +1544,8 @@ export function Collabs() {
             <span className="text-[13px] text-muted-foreground">
               {rows === null ? <LoadingBar className="inline-block h-3 w-36 align-middle" /> : `${actives} collab${actives > 1 ? "s" : ""} active${actives > 1 ? "s" : ""} · ${mois}`}
             </span>
-            {navSlot ? (
-              <AddButton label="Collab" onClick={() => setFormOpen(true)} />
-            ) : (
+            {/* Téléphone : « Collab » est dans le « + » de la barre du bas. */}
+            {!telephone && (
               <button
                 type="button"
                 onClick={() => setFormOpen(true)}
@@ -1587,7 +1586,7 @@ export function Collabs() {
         const groupes = rangerCollabs(filtered, actionDe, () => null);
         const n = (chez: string) => groupes.find((g) => g.chez === chez)?.lignes.length ?? 0;
         const p = phraseCollabs(n("toi"), n("fondateur") + n("createur") + n("marque"));
-        return <div className={cn("mb-5 mt-1", ficheSeule)}><PhraseAccueil><b>{p.fort}</b>{p.suite}</PhraseAccueil></div>;
+        return <div className={cn("mb-5 mt-1", ficheSeule)}><PhraseAccueil><b>{insecable(p.fort)}</b>{insecable(p.suite)}</PhraseAccueil></div>;
       })()}
 
       {/* Filtres */}

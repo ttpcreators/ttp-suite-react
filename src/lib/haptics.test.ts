@@ -56,6 +56,26 @@ describe("haptics", () => {
     expect(log).toHaveLength(2);
   });
 
+  it("app iPhone : la vibration d'iOS par son nom ; le toucher ne cache pas le résultat", () => {
+    const noms: string[] = [];
+    const { e, log, avance } = env({ ios: true, natif: (k: string) => noms.push(k) });
+    const h = createHaptics(e);
+    expect(h("touche")).toBe(true);
+    avance(60);
+    expect(h("touche")).toBe(false);
+    expect(h("erreur")).toBe(true);
+    avance(60);
+    expect(h("touche")).toBe(false);
+    expect(noms).toEqual(["touche", "erreur"]);
+    expect(log).toEqual([]);
+  });
+
+  it("site web : pas de tic pour chaque bouton", () => {
+    const { e, log } = env();
+    expect(createHaptics(e)("touche")).toBe(false);
+    expect(log).toEqual([]);
+  });
+
   it("rien à la souris, ni quand c'est coupé", () => {
     const a = env({ touch: false });
     createHaptics(a.e)("succes");
