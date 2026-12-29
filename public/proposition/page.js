@@ -9,8 +9,6 @@
   const apercu = par.get("apercu") === "1" && window.parent !== window;
   const jeton = par.get("p") || "";
   const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // Sur téléphone, les formules sont des cartes toutes ouvertes (style.css, 700px).
-  const petit = matchMedia("(max-width:700px)");
 
   /** Un élément : h("p", { class: "x" }, "texte", autre). */
   const h = (tag, att, ...enfants) => {
@@ -26,6 +24,8 @@
   const jourFr = (iso) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "");
   const pose = (id, ...x) => $(id).replaceChildren(...x.flat().filter((y) => y !== "" && y !== null));
   const titre = (id, t) => pose(id, t.fin ? `${fr(t.fin)} ` : "", t.gras ? h("b", {}, fr(t.gras)) : "");
+  /** « Abonnés » devient « abonnés » derrière son chiffre ; un nom de réseau et « J’aime » gardent leur majuscule. */
+  const suite = (s) => (/^(Instagram|TikTok|YouTube|Facebook|Snapchat|Reels?\b|J’)|^.\p{Lu}/u.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
   const court = (c) => c.nom.split(" ")[0];
 
   // Un visiteur connecté à TTP Suite est de la maison : rien n'est compté ni envoyé.
@@ -58,34 +58,18 @@
   const base = (k) => createur().prix[k] || 0;
   const plus = (k) => P.options.filter((o) => opt.has(o.id) && !o.incluse.includes(k)).map((o) => ({ nom: o.nom, montant: Math.round((base(k) * o.pct) / 100) }));
   const total = (k) => base(k) + plus(k).reduce((s, o) => s + o.montant, 0);
-  const affiche = {};
-  function prix(e, k) {
-    const a = affiche[k] ?? total(k), b = total(k), t0 = performance.now();
-    affiche[k] = b;
-    if (!b) { e.textContent = "Sur devis"; return; }
-    if (calme || a === b) { e.textContent = eur(b); return; }
-    const pas = (t) => {
-      if (affiche[k] !== b || !e.isConnected) return;
-      const x = Math.min(1, (t - t0) / 420), y = 1 - (1 - x) ** 4;
-      e.textContent = eur(a + (b - a) * y);
-      if (x < 1) requestAnimationFrame(pas);
-    };
-    requestAnimationFrame(pas);
-  }
-
   function choixEnCours() {
-    for (const e of document.querySelectorAll("[data-prix]")) prix(e, e.dataset.prix);
-    const r = $(`r-${qui}`);
+    for (const e of document.querySelectorAll("[data-prix]")) e.textContent = base(e.dataset.prix) ? eur(base(e.dataset.prix)) : "Sur devis";
+    const r = $(`r-${qui}`), rf = $(`f-${f}`);
     if (r) r.checked = true;
+    if (rf) rf.checked = true;
     for (const e of document.querySelectorAll("[data-comparer]")) {
       const c = formule(e.dataset.comparer).comparer, x = c ? base(c.avec) * c.fois - base(e.dataset.comparer) : 0;
       e.textContent = x > 0 && base(c.avec) ? fr(`${eur(x)} de moins que ${c.fois} fois « ${formule(c.avec).nom} ».`) : "";
     }
-    for (const e of document.querySelectorAll("[data-li]")) {
-      const o = e.dataset.li === f;
-      e.classList.toggle("on", o);
-      e.querySelector("[data-f]").setAttribute("aria-expanded", o || petit.matches);
-    }
+    for (const e of document.querySelectorAll("[data-li]")) e.classList.toggle("on", e.dataset.li === f);
+    $("total").textContent = f && total(f) ? eur(total(f)) : "Sur devis";
+    $("choisir").textContent = !f || !total(f) ? "Demander le prix" : fr(`Je choisis « ${formule(f).nom} »`);
     const x = formule(f);
     [...$("bob").children].forEach((e, i) => {
       const m = x && x.mois[i];
@@ -94,7 +78,7 @@
     });
     for (const e of document.querySelectorAll("[data-e]")) {
       const o = P.options.find((y) => y.id === e.dataset.e);
-      e.textContent = o.incluse.includes(f) ? "Déjà comprise" : opt.has(o.id) ? "Ajoutée" : "Ajouter";
+      e.textContent = o.incluse.includes(f) ? "Déjà comprise" : f && base(f) ? `+ ${eur(Math.round((base(f) * o.pct) / 100))}` : `+ ${o.pct}\u00a0%`;
     }
   }
 
@@ -148,8 +132,7 @@
       h("figure", {}, c.photo ? image(c.photo, `Portrait de ${c.nom}`) : h("div", { class: "att" }, h("span", {}, ""), h("b", { "aria-hidden": "true" }, court(c)))),
       h("div", { class: "dit" },
         h("div", {}, h("h3", {}, fr(c.nom)), c.compte ? h("p", { class: "at" }, fr(c.compte)) : "", c.accroche ? h("p", { class: "pq" }, fr(c.accroche)) : ""),
-        c.vues ? h("p", { class: "vues" }, h("strong", {}, fr(c.vues)), h("span", {}, fr(c.vuesNom))) : "",
-        h("div", {}, h("dl", {}, c.chiffres.map((x) => h("div", {}, h("dt", {}, fr(x.nom)), h("dd", {}, fr(x.valeur))))),
+        h("div", {}, h("ul", { class: "dits" }, (c.vues ? [{ valeur: c.vues, nom: c.vuesNom }] : []).concat(c.chiffres).map((x) => h("li", {}, h("b", {}, fr(x.valeur)), ` ${suite(fr(x.nom))}`))),
           h("button", { class: "t", "data-qui": c.cle }, P.createurs.length > 1 ? `Voir les formules avec ${court(c)}` : "Voir les formules"))))));
     $("source").textContent = fr(P.source);
 
@@ -157,21 +140,26 @@
     titre("tFormules", P.titres.formules);
     $("avec").hidden = P.createurs.length < 2;
     pose("avec", P.createurs.map((c) => h("label", {}, h("input", { type: "radio", name: "qui", value: c.cle, id: `r-${c.cle}` }), h("span", {}, `Avec ${court(c)}`))));
-    pose("liste", P.formules.map((x) => h("div", { class: "li", "data-li": x.id },
-      h("h3", {}, h("button", { "data-f": x.id, "aria-controls": `p-${x.id}` }, h("span", {}, fr(x.nom)), h("span", { "data-prix": x.id }))),
-      h("div", { class: "pli", id: `p-${x.id}` }, h("div", {}, x.phrase ? h("p", {}, fr(x.phrase)) : "", h("p", {}, x.contenu ? `${fr(x.contenu)} ` : "", h("span", { "data-comparer": x.comparer ? x.id : null })),
-        x.mois.length > 1 ? h("p", { class: "mens" }, fr(`${x.mois.join(", ")}${x.parMois ? ` : ${x.parMois}${/mois/i.test(x.parMois) ? "" : " par mois"}` : ""}.`)) : "",
-        h("button", { class: "b p", "data-choix": x.id }, "Je choisis celle-ci"))))));
-    const mois = Math.max(0, ...P.formules.map((x) => x.mois.length));
     const visuels = [...T.map((t) => t.image), ...P.createurs.map((c) => c.photo)].filter(Boolean);
+    $("dvPour").textContent = `Proposition pour ${P.marque}`;
+    $("dvDate").textContent = P.validite ? `Valable jusqu’au ${jourFr(P.validite)}` : "";
+    pose("liste", P.formules.map((x) => h("label", { class: "li", "data-li": x.id },
+      h("input", { type: "radio", name: "formule", value: x.id, id: `f-${x.id}` }),
+      h("span", { class: "nom" }, fr(x.nom)), h("span", { class: "prix", "data-prix": x.id }),
+      x.contenu ? h("span", { class: "quoi" }, fr(x.contenu)) : "",
+      h("span", { class: "plus" }, x.phrase ? h("span", {}, fr(x.phrase)) : "", x.comparer ? h("span", { "data-comparer": x.id }) : "",
+        x.mois.length > 1 ? h("span", { class: "bande" }, x.mois.map((m, i) => h("span", {}, visuels.length ? image(visuels[i % visuels.length], "") : "", fr(m)))) : "",
+        x.mois.length > 1 && x.parMois ? h("span", { class: "rythme" }, `${fr(x.parMois)} à chaque fois`) : ""))));
+    const mois = Math.max(0, ...P.formules.map((x) => x.mois.length));
     pose("bob", Array.from({ length: mois }, (_, i) => h("figure", {}, h("div", {}, visuels.length ? image(visuels[i % visuels.length], "") : h("span", { class: "num" }, String(i + 1))), h("figcaption"))));
     $("blocOpt").hidden = !P.options.length;
-    pose("opts", P.options.map((x) => { const c = h("input", { type: "checkbox", value: x.id }); c.checked = opt.has(x.id); return h("label", {}, c, h("b", {}, fr(x.nom)), h("small", {}, fr(x.detail)), h("i", {}, h("span", {}, `+ ${x.pct}\u00a0%`), h("span", { "data-e": x.id }))); }));
+    pose("opts", P.options.map((x) => { const c = h("input", { type: "checkbox", value: x.id }); c.checked = opt.has(x.id); return h("label", {}, c, h("b", {}, fr(x.nom)), h("small", {}, fr(x.detail)), h("i", { "data-e": x.id })); }));
 
     // La suite
     titre("tSuite", P.titres.suite);
     pose("suite", P.suite.map((e) => h("li", {}, h("h3", {}, fr(e.titre)), h("p", {}, fr(e.texte)))));
-    pose("cond", [...P.conditions, P.validite ? `Cette proposition est réservée à ${P.marque}, jusqu'au ${jourFr(P.validite)}.` : ""].filter(Boolean).map((c) => h("li", {}, fr(c))));
+    const cond = [...P.conditions, P.validite ? `Cette proposition est réservée à ${P.marque}, jusqu'au ${jourFr(P.validite)}.` : ""].filter(Boolean);
+    $("cond").textContent = cond.map((c) => fr(c)).join(" ");
     titre("tQuestion", P.titres.question);
 
     $("attente").hidden = true;
@@ -237,15 +225,14 @@
   const neuf = () => (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(c) / 4)))).toString(16)));
   let envoi = "", envoiQ = neuf();
   $("avec").onchange = (e) => { qui = e.target.value; choixEnCours(); };
+  $("liste").onchange = (e) => { f = e.target.value; choixEnCours(); };
   $("opts").onchange = (e) => { e.target.checked ? opt.add(e.target.value) : opt.delete(e.target.value); choixEnCours(); };
   document.addEventListener("click", (e) => {
-    const g = (s) => e.target.closest(s), q = g("[data-qui]"), c = g("[data-choix]"), a = g("[data-ac]"), o = g("[data-f]");
-    if (o) { f = o.dataset.f; choixEnCours(); }
+    const g = (s) => e.target.closest(s), q = g("[data-qui]"), c = g("#choisir"), a = g("[data-ac]");
     if (q) { qui = q.dataset.qui; choixEnCours(); $("formules").scrollIntoView(); }
     if (a) accord(a.dataset.ac);
     if (c) {
-      f = c.dataset.choix;
-      if (!total(f)) { $("q").focus(); return; }
+      if (!f || !total(f)) { $("q").focus(); return; }
       envoi = neuf();
       dire("fdErr", "");
       pose("dt", `${fr(formule(f).nom)} `, h("b", {}, `avec ${court(createur())}`));
