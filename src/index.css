@@ -392,7 +392,7 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
   box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 /* Boutons et filtres : carrés arrondis, comme ceux de la barre du haut. Les étiquettes restent en gélule. */
-.app-iphone :is(button, a, [role="combobox"]).rounded-full:is(.bg-surface, .bg-primary, .bg-field, .bg-card, .border) {
+.app-iphone :is(button, a, [role="combobox"]).rounded-full:is(.bg-surface, .bg-primary, .bg-field, .bg-card, .bg-muted, .border) {
   border-radius: var(--commande);
 }
 /* Onglets segmentés d'iOS : piste grise, onglet choisi en blanc. */
