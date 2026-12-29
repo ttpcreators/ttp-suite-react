@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { buildMissions } from "../creatorMissions";
+import { etatCreateur } from "../widgetsApp";
 import { condition, filtrer } from "./serveur";
 import { donneesDemo, type Ligne } from "./donnees";
 import { buildRows } from "../contractRegistry";
@@ -47,6 +49,12 @@ describe("démonstration : données inventées", () => {
     expect(buildRows(etat.brandContractHistory, []).map((r) => r.status)).toEqual(["signed", "pending", "changes", "signed"]);
     expect(etat.debriefData).toHaveLength(1);
     expect(etat.contractDeadlines.length).toBeGreaterThan(0);
+  });
+  it("une publication à venir, pour l'écran verrouillé", () => {
+    const { tables } = donneesDemo("creator", jour);
+    const missions = buildMissions(tables.collabs as never, tables.briefs as never);
+    const e = etatCreateur({ lang: "fr", missions, todos: [], events: [], gains: null, now: jour, t: (s) => s });
+    expect(e.publier?.jour).toBe("2027-01-02");
   });
   it("aucune adresse ni aucun compte réel", () => {
     // Les contrats d'exemple chargent les polices et le logo de l'app par leur adresse : ce n'est pas un compte.

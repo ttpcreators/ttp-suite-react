@@ -1,3 +1,4 @@
+import { roleDemo } from "./demo/role";
 import { natif } from "./natif";
 import type { EtatPush } from "./notifIncitation";
 import { supabase } from "./supabase";
@@ -32,7 +33,8 @@ const noter = (v: string | null) => {
 };
 
 export async function etatPushNatif(): Promise<EtatPush> {
-  if (!NOTIFS_IPHONE) return "unsupported";
+  // La démonstration n'a pas de compte : aucune notification n'y arriverait, on ne les demande pas.
+  if (!NOTIFS_IPHONE || roleDemo()) return "unsupported";
   const r = await natif((p) => p.etatNotifs());
   if (!r) return "unsupported";
   if (r.etat === "denied") return "denied";

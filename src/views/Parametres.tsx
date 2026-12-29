@@ -1,5 +1,6 @@
 import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { estAppNative } from "@/lib/appNative";
+import { roleDemo } from "@/lib/demo/role";
 import { askConfirm } from "@/components/ui/action-menu";
 import { fmtDay, fmtDayTime } from "@/lib/dates";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -1493,7 +1494,7 @@ export function Parametres() {
                 Notifications bloquées pour cette app. Autorise-les dans les réglages de l'appareil (Réglages → Notifications → TTP Suite).
               </p>
             ) : state === "unsupported" ? (
-              <p className="text-[13px] leading-relaxed text-muted-foreground">{estAppNative() ? "Notifications indisponibles pour l'instant." : "Ce navigateur ne prend pas en charge les notifications push."}</p>
+              <p className="text-[13px] leading-relaxed text-muted-foreground">{roleDemo() ? "La démo n'envoie pas de notifications." : estAppNative() ? "Notifications indisponibles pour l'instant." : "Ce navigateur ne prend pas en charge les notifications push."}</p>
             ) : (
               <button
                 type="button"

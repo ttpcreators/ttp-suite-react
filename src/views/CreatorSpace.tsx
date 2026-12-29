@@ -3604,7 +3604,7 @@ export function CreatorSpace({
                       <CarteArgent
                         label={net.coming > 0 ? t("Tu vas toucher") : t("Déjà versé")}
                         valeur={formatEuro(net.coming > 0 ? net.coming : net.paid)}
-                        note={net.late > 0 ? t("Dont {a} en retard", { a: formatEuro(net.late) }) : net.coming > 0 ? `${t("Déjà versé")} : ${formatEuro(net.paid)}` : t("Rien en attente")}
+                        note={net.late > 0 ? t("Dont {a} en retard", { a: formatEuro(net.late) }) : net.coming > 0 ? t("Déjà versé : {a}", { a: formatEuro(net.paid) }) : t("Rien en attente")}
                         retard={net.late > 0}
                         ouvrir={t("Ouvrir tes gains")}
                         onOpen={() => setTab("gains")}
