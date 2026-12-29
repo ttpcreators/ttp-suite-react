@@ -69,6 +69,7 @@ import { activeRosterNames, amountOf, cents, contractList, invoiceTotals, pctOf,
 import { audienceOf, compact, perPlatformText, type EngEntry } from "../_shared/audience.ts";
 import { droitsTexte, etatDroit, lireDroits, noterPosts, postLigne, postsQuiCartonnent, type DroitUsage, type PostCourt } from "../_shared/alfredSuivi.ts";
 import { problemeTexteDestinataire } from "../_shared/texteDestinataire.ts";
+import { infosDestinataire, refusChampVide, remplirChamps } from "../_shared/champsVides.ts";
 import { ciblesEchange, requeteEchange, texteEchanges } from "../_shared/dejaEchange.ts";
 import { colonneErreurAbsente, ligneJournal, sansErreur } from "../_shared/mcpJournal.ts";
 import { couper, str } from "../_shared/texteSur.ts";
@@ -3782,6 +3783,25 @@ const brouillonMail: Tool = {
       const moi = a.autre_sujet === true ? null : await doublonDeMoi(sb, ctx.userId, adressesDe(to), fil, str(a.objet, 300));
       if (moi) return fail(`Brouillon non créé : tu as déjà préparé un autre mail à ${adressesDe(to).join(", ")} aujourd'hui, le ${new Date(moi.at).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} (${ligneActionEquipe(moi.tool, moi.summary)}). Même sujet : reprends ce brouillon-là (même objet, même fil) au lieu d'en faire un second. Vraiment un autre sujet : rappelle avec autre_sujet: true.`);
     }
+    // Un champ du modèle resté vide (« [prénom] », « la team , ») est remplacé par la valeur de la
+    // fiche contact ou par la formule de repli (demande de Gianni, 29 décembre 2026,
+    // _shared/champsVides.ts) ; ce qui ne se remplace pas sans inventer est refusé juste après.
+    let noteChamps = "";
+    {
+      const dests = adressesDe(to).map((x) => x.toLowerCase());
+      const { data: fiches } = await sb.from("contacts").select("email, person, brand, tag").in("email", dests).limit(20);
+      const infos = infosDestinataire(dests, (fiches as Json[] | null) ?? [], str(a.createur, 80) ? titleCase(str(a.createur, 80)) : "");
+      const avant = [str(a.objet, 300), str(a.message, 20000)];
+      const enReponse = /^[A-Za-z0-9]+$/.test(fil);
+      const objet = enReponse ? avant[0] : remplirChamps(avant[0], infos);
+      const message = remplirChamps(avant[1], infos);
+      if (objet !== avant[0] || message !== avant[1]) {
+        a = { ...a, objet, message };
+        noteChamps = `\nChamp vide remplacé tout seul : le mail commence par « ${(message.split("\n").find((l) => l.trim()) ?? "").trim().slice(0, 80)} », objet « ${objet} ». Relis-le.`;
+      }
+      const vide = refusChampVide(objet, message, enReponse);
+      if (vide) return fail(`Brouillon non créé : ${vide}.`);
+    }
     // Seulement le message : une note pour Marc ou un « [prénom] » partirait chez le destinataire.
     const probleme = problemeTexteDestinataire(str(a.message, 20000));
     if (probleme) return fail(probleme);
@@ -4007,7 +4027,7 @@ const brouillonMail: Tool = {
       if (maj.retires.length) noteCci += `\nRetiré de la copie cachée : ${maj.retires.map((x) => `${x.adresse} (${x.pourquoi})`).join(", ")}.`;
       if (ccPerdu) noteCci += `\n⚠ Le brouillon d'avant avait une copie visible (Cc : ${ccPerdu}), absente de cette version : à remettre à la main dans Gmail si elle compte.`;
       if (cartes.length) noteCci += `\nLa carte à valider montrait l'ancien texte : marquée périmée (${cartes.join(", ")}). Repropose ce brouillon avec proposer_action.`;
-      return ok(`${how}${pieces.liste.length ? ` avec ${pieces.liste.length} pièce(s) jointe(s) : ${pieces.liste.map((x) => x.nom).join(", ")}` : ""} : « ${str(a.objet, 300)} ». À relire et envoyer depuis Gmail, Spark ou l'app (Mails, dossier Brouillons).${r.id ? ` Id du brouillon : ${r.id}.` : ""}${liens}${noteCci}${noteBoite}${dejaVu}${kit.note}`);
+      return ok(`${how}${pieces.liste.length ? ` avec ${pieces.liste.length} pièce(s) jointe(s) : ${pieces.liste.map((x) => x.nom).join(", ")}` : ""} : « ${str(a.objet, 300)} ». À relire et envoyer depuis Gmail, Spark ou l'app (Mails, dossier Brouillons).${r.id ? ` Id du brouillon : ${r.id}.` : ""}${liens}${noteCci}${noteChamps}${noteBoite}${dejaVu}${kit.note}`);
     } catch (e) {
       return fail(`Brouillon non créé : ${(e as Error).message}`);
     }
