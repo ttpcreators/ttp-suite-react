@@ -1,5 +1,6 @@
 import { useIsPhone } from "@/lib/iosUi";
 import { fmtDay } from "@/lib/dates";
+import { traitRdv } from "@/lib/couleurRdv";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { TtpMail, TtpSpark } from "@/components/icons/ttp-icons";
 import { createPortal } from "react-dom";
@@ -1328,7 +1329,7 @@ export function Aujourdhui() {
   const parEtape = collabsParEtape(collabs ?? []);
   const rdvDuJour: RdvDuJour[] = (events ?? [])
     .filter((e) => eventISO(e, now) === todayISO)
-    .map((e) => ({ id: e.id, heure: (e.time ?? "").trim(), titre: e.title?.trim() || eventTypeLabel(e.type), detail: [eventTypeLabel(e.type), e.who].filter(Boolean).join(" · ") || undefined }))
+    .map((e) => ({ id: e.id, heure: (e.time ?? "").trim(), titre: e.title?.trim() || eventTypeLabel(e.type), detail: [eventTypeLabel(e.type), e.who].filter(Boolean).join(" · ") || undefined, type: e.type }))
     .sort((a, b) => a.heure.localeCompare(b.heure));
   // « Prochain à 12:00 » : le premier rendez-vous à heure pas encore passé (heures « HH:MM » / « 9h »).
   const minutesNow = now.getHours() * 60 + now.getMinutes();
@@ -1401,7 +1402,7 @@ export function Aujourdhui() {
                 {rdvDuJour.length === 0 && <CarteRdv titre="Rien de prévu aujourd'hui" quand="" fait onClick={() => go("planning")} />}
                 {rdvDuJour.map((r) => {
                   const m = parseTime(r.heure);
-                  return <CarteRdv key={r.id} titre={r.titre} detail={r.detail} quand={r.heure} fait={m != null && m < minutesNow} onClick={() => go("planning")} />;
+                  return <CarteRdv key={r.id} titre={r.titre} detail={r.detail} quand={r.heure} trait={traitRdv(r.type)} fait={m != null && m < minutesNow} onClick={() => go("planning")} />;
                 })}
               </div>
             </BlocAccueil>
