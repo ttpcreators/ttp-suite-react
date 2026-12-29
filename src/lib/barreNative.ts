@@ -28,7 +28,7 @@ export function initBarreNative(): void {
 
 /**
  * Les icônes de la barre et du menu « + » sont celles d'iOS (SF Symbols), comme dans une app
- * d'Apple (Marc, 29/12/2026). Pleines partout, comme le reste de l'app. Sans symbole ici, ou
+ * d'Apple (Marc, 29/12/2026) : pleines dans la barre, au trait dans les pages. Sans symbole ici, ou
  * sur un iOS qui ne le connaît pas, l'icône de la barre web est dessinée à sa place.
  */
 const SYMBOLES: Record<string, string> = {
