@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { Building2, LogOut, Moon, PanelLeftOpen, Settings, Star, Sun } from "@/components/icons";
-import { UsersRound } from "lucide-react";
+import { UsersRound } from "@/components/icons";
 import { NAV, findPinnable, orderByIds, type ViewId, FAVORIS_BASE, FAVORIS_ID, withFavorites } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { TtpSearch, TtpTrash } from "@/components/icons/ttp-icons";

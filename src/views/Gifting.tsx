@@ -1,3 +1,4 @@
+import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -391,9 +392,9 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
               </div>
               {sel && (
                 <div className={cn("min-w-0", !phoneDetail && "max-lg:hidden")}>
-                  <button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex min-h-11 items-center gap-1 text-[16px] font-medium text-primary lg:hidden">
+                  <RetourFiche label="Gifting" onClick={() => setPhoneDetail(false)} ouvert={phoneDetail}><button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex min-h-11 items-center gap-1 text-[16px] font-medium text-primary lg:hidden">
                     <ChevronLeft className="h-4 w-4" /> Gifting
-                  </button>
+                  </button></RetourFiche>
                   <GiftPanel
                     key={`${sel.id}:${linkKey}`}
                     g={sel}

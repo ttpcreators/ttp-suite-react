@@ -1,3 +1,4 @@
+import { estMiseEnPageIphone } from "@/lib/appNative";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ArrowUp, Check, Columns3, List, MessageSquarePlus, Paperclip, Pencil, Plus, RotateCcw, Trash2, Upload, X } from "@/components/icons";
 import { TtpPlanning } from "@/components/icons/ttp-icons";
@@ -298,11 +299,11 @@ export function CreatorTodos(p: Props) {
             {can.terminer && <DoneCircle done={td.done} high={td.priority === "haute"} onToggle={() => p.onToggleDone(td)} labels={doneLabels} />}
             <div className="min-w-0 flex-1">
               <div
-                className={cn("truncate text-[15px] font-medium leading-snug text-foreground", td.done && "text-muted-foreground line-through decoration-faint")}
+                className={cn("truncate text-[15px] font-medium leading-snug text-foreground iphone:line-clamp-2 iphone:whitespace-normal", td.done && "text-muted-foreground line-through decoration-faint")}
                 title={td.text.length > 45 ? td.text : undefined}
               >
                 {activity.keys.has(`todo:${td.id}`) && <NewDot label={t("Du nouveau de ton agence")} className="mr-1.5 align-middle" />}
-                {clip45(td.text)}
+                {estMiseEnPageIphone() ? td.text : clip45(td.text)}
               </div>
               {(meta.length > 0 || awaits) && (
                 <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
@@ -732,7 +733,7 @@ export function CreatorTodos(p: Props) {
     );
   } else {
     content = (
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 iphone:pt-4">
         {groups.map((g) => (
           <section key={g.key}>
             <div className="flex items-center gap-2 px-1 pb-2">
@@ -740,7 +741,7 @@ export function CreatorTodos(p: Props) {
               <h3 className="text-[13px] font-medium text-foreground">{t(GROUP_LABEL[g.key])}</h3>
               <span className="ml-auto text-[12px] font-medium tabular-nums text-muted-foreground">{g.rows.length}</span>
             </div>
-            <ul className="flex flex-col gap-0.5 rounded-[20px] border border-border bg-surface shadow-card p-1.5">{g.rows.map(renderRow)}</ul>
+            <ul className="lignes flex flex-col gap-0.5 iphone:[--retrait:46px] rounded-[20px] border border-border bg-surface shadow-card p-1.5">{g.rows.map(renderRow)}</ul>
           </section>
         ))}
       </div>
@@ -756,7 +757,7 @@ export function CreatorTodos(p: Props) {
           <HelpTip title={t("Ton agence s'en occupe")}>{t("Ce que ton agence fait pour toi. Tu peux lire et répondre, elle s'occupe du reste.")}</HelpTip>
           <span className="ml-auto text-[12px] font-medium tabular-nums text-muted-foreground">{agencyRows.length}</span>
         </div>
-        <ul className="flex flex-col gap-0.5 rounded-[20px] border border-border bg-surface shadow-card p-1.5">{agencyRows.map(renderRow)}</ul>
+        <ul className="lignes flex flex-col gap-0.5 iphone:[--retrait:46px] rounded-[20px] border border-border bg-surface shadow-card p-1.5">{agencyRows.map(renderRow)}</ul>
       </section>
     ) : null;
 
@@ -816,8 +817,8 @@ export function CreatorTodos(p: Props) {
         <div className="min-w-0">
           {mine.length > 0 && (
             // Même bande de chiffres que le To-do de l'agence (tour visuel du 22/12).
-            <CardB className="mb-5 p-2 sm:p-3">
-              <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
+            <CardB className="mb-5 p-2 iphone:mb-1 iphone:bg-transparent iphone:p-0! sm:p-3">
+              <div className="tuiles grid grid-cols-2 gap-1 sm:grid-cols-4">
                 {KPIS.map((k) => (
                   <BigStat
                     key={k.id}

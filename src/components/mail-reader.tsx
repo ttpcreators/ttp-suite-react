@@ -321,7 +321,7 @@ export function MailItem({
                 </span>
               )}
             </span>
-            <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-[13px] text-faint">
+            <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-[13px] text-faint iphone:[&_button]:-my-2.5">
               {!m.fromAgency && m.fromEmail && <CopyAddress email={m.fromEmail} className="text-[13px] text-muted-foreground" />}
               <Recipients m={m} className="" />
             </span>

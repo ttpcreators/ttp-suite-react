@@ -221,7 +221,7 @@ function Row({
           )}
         >
           {/* Épinglée : étoile à la couleur d'accent (dégradé compris, cf. ACCENT_GRAD_ID) */}
-          <Star className="h-3.5 w-3.5" style={pinned ? { stroke: `url(#${ACCENT_GRAD_ID})`, fill: `url(#${ACCENT_GRAD_ID})` } : undefined} />
+          <Star className="h-3.5 w-3.5" fill={pinned ? undefined : "none"} style={pinned ? { fill: `url(#${ACCENT_GRAD_ID})` } : undefined} />
         </button>
       )}
     </div>
@@ -343,7 +343,7 @@ function ItemBlock({
                         aria-pressed={pinnedChild}
                         className={cn("absolute right-1.5 opacity-0 focus-visible:opacity-100 group-hover:opacity-100", ghostBtn)}
                       >
-                        <Star className="h-3.5 w-3.5" style={pinnedChild ? { stroke: `url(#${ACCENT_GRAD_ID})`, fill: `url(#${ACCENT_GRAD_ID})` } : undefined} />
+                        <Star className="h-3.5 w-3.5" fill={pinnedChild ? undefined : "none"} style={pinnedChild ? { fill: `url(#${ACCENT_GRAD_ID})` } : undefined} />
                       </button>
                     )}
                   </div>

@@ -1,3 +1,4 @@
+import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { fmtDay as fmtDayShared, fmtDayTime } from "@/lib/dates";
 import { useStickyState } from "@/lib/useStickyState";
 import { dayGroup } from "@/lib/mailDayGroup";
@@ -210,7 +211,7 @@ function StatusPanel({
         <span className="text-[15px] font-medium text-foreground">{label}</span>
         <span className="flex-1" />
         {shownMeta ? (
-          <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] font-semibold", shownMeta.tile)}>
+          <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] font-semibold iphone:border-transparent", shownMeta.tile)}>
             <shownMeta.icon className="h-3.5 w-3.5" /> {t(shownMeta.label)}
           </span>
         ) : (
@@ -1092,7 +1093,8 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
   );
 
   // ── Même barre, en ligne (téléphone, tablette) ; masquée pendant la lecture ──
-  const pills = simple ? (
+  // Téléphone : « Envoyés » est un onglet de la liste (simpleHead), pas une rangée de plus.
+  const pills = simple && phone ? null : simple ? (
     <nav aria-label={t("Dossiers")} className={cn("flex gap-1.5 border-b border-border p-2 max-md:px-4 max-md:[&>button]:h-10 max-md:[&>button]:text-[15px] lg:hidden", openId && "max-lg:hidden")}>
       {([
         { key: "recus", label: t("Reçus"), icon: Inbox, on: filter !== "envoyes", n: mode === "creator" ? unseenReceived : 0, go: () => filter === "envoyes" && setFilter("tous") },
@@ -1159,11 +1161,11 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
           setUnreadOnly(null);
           setFilter(e.target.value as typeof filter);
         }}
-        className="h-8 min-w-0 max-w-[170px] appearance-none truncate rounded-lg border border-border bg-surface pl-2.5 pr-7 text-[12px] font-medium text-foreground outline-none transition-colors hover:bg-rowhover focus:border-primary"
+        className="h-8 min-w-0 max-w-[170px] appearance-none truncate rounded-lg border border-border bg-surface pl-2.5 pr-7 max-md:w-[104px] max-md:pl-4 iphone:rounded-full iphone:bg-surface! text-[12px] font-medium text-foreground outline-none transition-colors hover:bg-rowhover focus:border-primary"
       >
         {STATUS_KEYS.filter((k) => k !== "demarchage" || counts.demarchage > 0).map((k) => (
           <option key={k} value={k}>
-            {k === "tous" ? t("Tous les statuts") : `${t(FILTERS.find((x) => x.key === k)!.short)} · ${counts[k]}`}
+            {k === "tous" ? (phone ? t("Statut") : t("Tous les statuts")) : `${t(FILTERS.find((x) => x.key === k)!.short)} · ${counts[k]}`}
           </option>
         ))}
       </select>
@@ -1171,8 +1173,9 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
     </label>
   );
   const simpleHead = (
-    <div className={cn("shrink-0 border-b border-border px-3 pb-2.5 pt-3 sm:px-4", openId && "max-lg:hidden")}>
-      <div className="flex items-center gap-1">
+    <div className={cn("shrink-0 px-4 pb-2.5 pt-3 max-md:pb-1 max-md:pt-0 sm:px-4 md:border-b md:border-border", openId && "max-lg:hidden")}>
+      {/* Téléphone : ni titre (l'onglet choisi le dit) ni « Actualiser » (tirer la liste suffit). */}
+      <div className="flex items-center gap-1 max-md:hidden">
         <h2 className="min-w-0 flex-1 truncate pl-1 text-[17px] font-semibold text-foreground">{sentView ? t("Envoyés") : t("Réception")}</h2>
         {!sentView && statusSelect}
         <ToolButton icon={RefreshCw} label={t("Actualiser")} spin={loading} disabled={loading} onClick={retry} className="h-8 w-8 max-md:h-11 max-md:w-11" />
@@ -1186,10 +1189,11 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
           <span className="shrink-0 font-medium text-primary">{t("Copier")}</span>
         </button>
       ))}
-      <div className={shownAddresses.length ? "mt-1" : "mt-2"}>
-        <SearchField size="sm" value={query} onChange={setQuery} placeholder={t("Rechercher")} />
+      <div className={cn("flex items-center gap-2", shownAddresses.length ? "mt-1" : "mt-2 max-md:mt-0")}>
+        <div className="min-w-0 flex-1"><SearchField size="sm" value={query} onChange={setQuery} placeholder={t("Rechercher")} /></div>
+        {phone && !sentView && statusSelect}
       </div>
-      {sentView ? (
+      {sentView && !phone ? (
         <p className="mt-2 pl-1 text-[12.5px] text-muted-foreground">
           {asAgency ? t("Les échanges où l'agence a écrit pour {name}.", { name: creatorName.split(" ")[0] }) : t("Les mails que ton agence envoie pour toi : démarchages et réponses aux marques.")}
         </p>
@@ -1199,20 +1203,26 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
           size="sm"
           fullWidth
           label={t("Mails affichés")}
-          value={viewValue}
+          value={phone && sentView ? "sent" : viewValue}
           onValueChange={(v) => {
+            if (v === "sent") {
+              setUnreadOnly(null);
+              setFilter("envoyes");
+              return;
+            }
             if (v === "unread") {
               if (!unreadOnly) setUnreadOnly(new Set(unseen));
-              if (filter === "atraiter") setFilter("tous");
+              if (filter === "atraiter" || sentView) setFilter("tous");
               return;
             }
             setUnreadOnly(null);
-            setFilter(v === "todo" ? "atraiter" : filter === "atraiter" ? "tous" : filter);
+            setFilter(v === "todo" ? "atraiter" : filter === "atraiter" || sentView ? "tous" : filter);
           }}
           items={[
             { value: "todo", label: t("À traiter"), count: counts.atraiter || undefined },
             { value: "unread", label: t("Non lus"), count: unseen.size || undefined },
             { value: "all", label: t("Tout") },
+            ...(phone ? [{ value: "sent", label: t("Envoyés") }] : []),
           ]}
         />
       )}
@@ -1233,7 +1243,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
     </div>
   );
   const list = (
-    <section className={cn("flex min-h-0 min-w-0 flex-col bg-panel lg:border-r lg:border-border", openId && "max-lg:hidden")}>
+    <section className={cn("flex min-h-0 min-w-0 flex-col bg-panel iphone:bg-transparent lg:border-r lg:border-border", openId && "max-lg:hidden")}>
       {simple ? simpleHead : (
       <div className="shrink-0 px-3 pb-2.5 pt-3 sm:px-4">
         <div className="flex items-center gap-1">
@@ -1341,7 +1351,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         ) : (
           // Lignes simples, comme la page Mails de l'agence : qui et quand, l'objet, l'extrait,
           // puis où en est l'échange. Groupées par jour (sauf pendant une recherche).
-          <ul className={mailCardListCls}>
+          <ul className={cn(mailCardListCls, simple && "iphone:px-4")}>
             {shown.map((th, i) => {
               const on = openId === th.id;
               const fresh = unseen.has(th.id) || activity.keys.has(`mail:${th.id}`);
@@ -1377,7 +1387,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
               const g = dayGroup(th.ts, new Date(), locale);
               const head = i === 0 || dayGroup(shown[i - 1].ts, new Date(), locale) !== g;
               return head
-                ? [<li key={`g:${g}:${i}`} className="sticky top-0 z-[3] border-b border-border/70 bg-panel/95 px-4 pb-1.5 pt-3 text-[12px] font-medium text-muted-foreground backdrop-blur-sm">{t(g)}</li>, row]
+                ? [<li key={`g:${g}:${i}`} data-titre className="sticky top-0 z-[3] border-b border-border/70 bg-panel/95 px-4 pb-1.5 pt-3 text-[12px] font-medium text-muted-foreground backdrop-blur-sm">{t(g)}</li>, row]
                 : row;
             })}
           </ul>
@@ -1395,17 +1405,12 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
   // la barre d'onglets). Avant : collant (sticky) dans la page, il remontait en fin de défilement
   // et laissait un vide sous lui. Clavier ouvert : la barre d'onglets s'efface (`kb-open`), le
   // champ descend juste au-dessus du clavier.
-  const composerBottom = "max-lg:pb-[calc(env(safe-area-inset-bottom)+5.75rem)] [.kb-open_&]:max-lg:pb-[calc(env(safe-area-inset-bottom)+0.5rem)]";
+  const composerBottom = "max-lg:pb-[calc(env(safe-area-inset-bottom)+5.75rem)] [.kb-open_&]:max-lg:pb-[calc(env(safe-area-inset-bottom)+0.5rem)] [.app-iphone.kb-open_&]:max-lg:pb-2!";
   const toBrand = mode === "creator" && noteTarget === "brand";
   const brandName = thread ? prettyName(thread.brand) || thread.subject : "";
-  const view = openId ? (
-    <section ref={viewRef} className="flex min-h-0 min-w-0 flex-col">
-      <div className="flex h-12 shrink-0 items-center gap-0.5 px-1 lg:h-14 lg:border-b lg:border-border lg:px-3">
-        <button type="button" onClick={() => setOpenId(null)} className="flex h-11 items-center gap-0.5 rounded-full pl-0.5 pr-2.5 text-[17px] text-primary transition-opacity hover:opacity-80 lg:hidden">
-          <ChevronLeft className="h-6 w-6" /> {t("Mail")}
-        </button>
-        <ToolButton icon={ArrowLeft} label={t("Retour à la liste")} onClick={() => setOpenId(null)} className="max-lg:hidden" />
-        <span className="flex-1" />
+  // Précédent, suivant et « ⋯ » : dans l'en-tête du fil ; app iPhone : dans la barre du haut.
+  const filActions = (
+    <>
         {navIdx >= 0 && shown.length > 1 && (
           <>
             <span className="whitespace-nowrap px-1 text-[12.5px] tabular-nums text-muted-foreground max-lg:hidden">{t("{a} sur {b}", { a: navIdx + 1, b: shown.length })}</span>
@@ -1422,7 +1427,20 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
             ]}
           />
         )}
+    </>
+  );
+  const view = openId ? (
+    <section ref={viewRef} className="flex min-h-0 min-w-0 flex-col">
+      <RetourFiche label={t("Mail")} onClick={() => setOpenId(null)} actions={filActions}>
+      <div className="flex h-12 shrink-0 items-center gap-0.5 px-1 lg:h-14 lg:border-b lg:border-border lg:px-3">
+        <button type="button" onClick={() => setOpenId(null)} className="flex h-11 items-center gap-0.5 rounded-full pl-0.5 pr-2.5 text-[17px] text-primary transition-opacity hover:opacity-80 lg:hidden">
+          <ChevronLeft className="h-6 w-6" /> {t("Mail")}
+        </button>
+        <ToolButton icon={ArrowLeft} label={t("Retour à la liste")} onClick={() => setOpenId(null)} className="max-lg:hidden" />
+        <span className="flex-1" />
+        {filActions}
       </div>
+      </RetourFiche>
 
       <div className={cn("min-h-0 flex-1 lg:overflow-y-auto", thread && "max-lg:pb-[calc(env(safe-area-inset-bottom)+11rem)]")}>
         {threadErr ? (
@@ -1536,7 +1554,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
       </div>
 
       {thread && (
-        <div className={cn("z-10 shrink-0 border-t border-border bg-panel px-3 py-2 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0", composerBottom)}>
+        <div className={cn("z-10 shrink-0 border-t border-border bg-panel px-3 py-2 iphone:border-0 iphone:bg-background max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0", composerBottom)}>
           {mode === "creator" && (
             <div role="group" aria-label={t("Destinataire")} className="mb-1.5 flex items-center gap-1 px-1">
               {(["agency", "brand"] as const).map((k) => (
@@ -1566,7 +1584,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
               rows={1}
               aria-label={asAgency ? t("Écrire une remarque") : toBrand ? t("Répondre à la marque") : t("Écrire à ton agence")}
               placeholder={asAgency ? t("Écris à {name}…", { name: creatorName.split(" ")[0] }) : toBrand ? t("Ta réponse à {brand}…", { brand: brandName }) : t("Écris à ton agence…")}
-              className="max-h-40 min-h-11 min-w-0 flex-1 resize-none rounded-[24px] border border-border bg-surface px-4 py-2.5 text-[16px] leading-snug text-foreground outline-none [field-sizing:content] placeholder:text-faint focus:border-primary"
+              className="max-h-40 min-h-11 min-w-0 flex-1 resize-none rounded-[24px] border border-border bg-surface iphone:bg-surface! px-4 py-2.5 text-[16px] leading-snug text-foreground outline-none [field-sizing:content] placeholder:text-faint focus:border-primary"
             />
             <button
               type="button"

@@ -18,6 +18,7 @@ export function LangSwitch({
   return (
     <div
       role="group"
+      data-piste
       aria-label={lang === "en" ? "Language" : "Langue"}
       className={cn("inline-flex shrink-0 items-center rounded-full bg-field p-0.5", compact ? "h-8" : "h-11")}
     >
@@ -26,6 +27,7 @@ export function LangSwitch({
           key={l}
           type="button"
           aria-pressed={lang === l}
+          data-pouce={lang === l ? "" : undefined}
           disabled={disabled}
           onClick={() => lang !== l && onChange(l)}
           className={cn(

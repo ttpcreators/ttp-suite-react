@@ -1,3 +1,4 @@
+import { useIsPhone } from "@/lib/iosUi";
 import { fmtDay } from "@/lib/dates";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { TtpMail, TtpSpark } from "@/components/icons/ttp-icons";
@@ -20,7 +21,6 @@ import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { cachetAmount, collabIdMissing } from "@/lib/collabLinks";
 import { openLater } from "@/lib/openLater";
 import { depotsEnAttente, type Depot } from "../../supabase/functions/_shared/depots.ts";
-import { useNavActionSlot } from "@/lib/navAction";
 import { requestIntent } from "@/lib/openIntent";
 import { MesTaches, sousTitre, type TacheCarte } from "@/components/mes-taches";
 import { aLaColonne, libelleResponsable, mesTaches, nomDe, type AvecResponsable, type Personne } from "@/lib/todoResponsable";
@@ -74,6 +74,7 @@ import { ControleSection } from "@/components/controle-section";
 import { CheminPaiement, PhraseDuJour } from "@/components/chemin-paiement";
 import { AgendaDuJour, ChiffresCles, CollabsParEtape, type ChiffreCle, type RdvDuJour } from "@/components/accueil-blocs";
 import { AlfredMark } from "@/components/ui/alfred-mark";
+import { estMiseEnPageIphone } from "@/lib/appNative";
 import { collabsParEtape, isInProgress } from "@/lib/collabs";
 import { QuiAttend } from "@/components/qui-attend";
 import { EnvoisDuJour } from "@/components/envois-du-jour";
@@ -82,9 +83,10 @@ import { PageHeaderRow } from "@/components/ui/page-header";
 import { IconTile } from "@/components/ui/icon-tile";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Kbd } from "@/components/ui/kbd";
-import { AddButton } from "@/components/ui/form";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { toast } from "@/components/ui/toast";
+import { BlocAccueil, CarteMontant, CarteRdv } from "@/components/accueil-iphone";
+import { serieMois } from "@/lib/serieMois";
 import { formatEuro } from "@/lib/money";
 import { resultatsMois } from "@/lib/apporteurs";
 import { cheminPaiement, marquesDuJour, phraseDuJour, type MarqueDevis, type Palier } from "@/lib/marquesDuJour";
@@ -1043,7 +1045,7 @@ export function Aujourdhui() {
     toast(`Facture ${iv.ref} : Payée`);
   };
 
-  const finishTodo = async (it: TodayItem) => {
+  const finishTodo = async (it: Pick<TodayItem, "todo">) => {
     const t = it.todo;
     if (!t || busy) return;
     haptic("succes");
@@ -1191,7 +1193,7 @@ export function Aujourdhui() {
   }, [select]);
 
   // En-tête : Alfred, « + » (nouvelle tâche).
-  const navSlot = useNavActionSlot();
+  const telephone = useIsPhone();
   const newTask = () => {
     requestIntent("todo:new");
     go("todo");
@@ -1199,12 +1201,13 @@ export function Aujourdhui() {
   const header = (
     <PageHeaderRow>
       {/* Téléphone : les boutons remontent à droite du titre, pour que la phrase vienne tout de suite. */}
-      <div className="flex min-w-0 items-center gap-2 max-sm:-mt-9 max-sm:ml-auto">
-        {canAgent && (
+      <div className="flex min-w-0 items-center gap-2 max-sm:-mt-[37px] max-sm:ml-auto">
+        {/* App iPhone : « Demander à Alfred » est dans le « + » de la barre du bas. */}
+        {canAgent && !estMiseEnPageIphone() && (
           <button
             type="button"
             onClick={() => go("agent")}
-            className="flex h-10 shrink-0 items-center gap-2 rounded-[14px] border border-border bg-surface px-3 text-[14px] text-foreground transition-colors hover:bg-rowhover max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:px-0"
+            className="flex h-10 shrink-0 items-center gap-2 rounded-[14px] border border-border bg-surface px-3 text-[14px] text-foreground transition-colors hover:bg-rowhover max-sm:w-10 max-sm:justify-center max-sm:px-0"
             aria-label="Demander à Alfred"
             title="Demander à Alfred"
           >
@@ -1212,9 +1215,8 @@ export function Aujourdhui() {
             <span className="max-sm:hidden">Demander à Alfred</span>
           </button>
         )}
-        {navSlot ? (
-          <AddButton label="Tâche" onClick={newTask} />
-        ) : (
+        {/* Téléphone : « Tâche » est dans le « + » de la barre du bas. */}
+        {!telephone && (
           <button
             type="button"
             onClick={newTask}
@@ -1293,6 +1295,7 @@ export function Aujourdhui() {
   const aFaire = complet.filter(needsAction);
   const mois = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(now).slice(0, 7);
   const resultats = collabs && !restricted.includes("objectifs") ? resultatsMois(collabs.map((c) => ({ id: c.id, brand: c.brand, ht: cachetAmount(c.cachet), created_at: c.created_at ?? null, status: c.status })), null, mois) : null;
+  const natif = estMiseEnPageIphone();
   const phrase = phraseDuJour({
     choses: aFaire.length,
     marques: marques.length,
@@ -1322,10 +1325,13 @@ export function Aujourdhui() {
     return m != null && m >= minutesNow;
   });
   const noteRdv = prochain ? `Prochain à ${prochain.heure}` : rdvDuJour.length ? "Plus rien à heure fixe" : undefined;
+  // App iPhone : les six barres du mois (signé HT).
+  const nomDuMois = new Intl.DateTimeFormat("fr-FR", { month: "long" }).format(new Date(`${mois}-15T12:00:00`));
+  const serieSigne = serieMois((collabs ?? []).filter((c) => c.status !== "perdue").map((c) => ({ date: c.created_at, montant: cachetAmount(c.cachet) })), mois);
   // Seulement ce que la phrase du haut ne dit pas (elle donne déjà le « à faire », le retard et le mois).
   const chiffres: ChiffreCle[] = [
     { label: "Collabs en cours", valeur: enCours.length, onClick: () => go("collabs") },
-    { label: "Rendez-vous aujourd'hui", valeur: rdvDuJour.length, note: noteRdv, onClick: () => go("planning") },
+    { label: "Rendez-vous du jour", valeur: rdvDuJour.length, note: noteRdv, onClick: () => go("planning") },
     ...(resultats?.cible ? [] : [{ label: "Marques à relancer", valeur: marques.length, onClick: () => go("prospection") }]),
   ];
 
@@ -1337,6 +1343,11 @@ export function Aujourdhui() {
     requestIntent("todo:open", id);
     go("todo");
   };
+  /** Le rond devant une tâche (app iPhone) : la même fin de tâche que « C'est fait ». */
+  const cocherTache = async (id: string) => {
+    const todo = (todos ?? []).find((x) => x.id === id);
+    if (todo) await finishTodo({ todo });
+  };
   const prendreTache = async (id: string) => {
     if (!moi) return;
     const err = await prendre(id, moi);
@@ -1347,15 +1358,42 @@ export function Aujourdhui() {
   return (
     <div ref={rootRef}>
       {header}
-      <PhraseDuJour morceaux={phrase} />
-      <ChiffresCles items={chiffres} />
+      {natif ? (
+        resultats && (
+          <CarteMontant
+            label={`Signé en ${nomDuMois}`}
+            valeur={formatEuro(resultats.signeHt)}
+            note={!resultats.cible ? undefined : resultats.signeHt > resultats.cible ? "Objectif dépassé" : resultats.signeHt === resultats.cible ? "Objectif atteint" : `Objectif ${formatEuro(resultats.cible)}`}
+            ton={resultats.cible && resultats.signeHt >= resultats.cible ? "ok" : undefined}
+            serie={serieSigne}
+            ouvrir="Ouvrir les objectifs"
+            onOpen={() => go("objectifs")}
+          />
+        )
+      ) : (
+        <>
+          <PhraseDuJour morceaux={phrase} />
+          <ChiffresCles items={chiffres} />
+        </>
+      )}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
           {/* Sections */}
           {/* « Mes tâches » d'abord : ses lignes viennent du cache et s'affichent tout de suite. « Qui attend
               une réponse » arrive une à deux secondes plus tard ; placé au-dessus, il poussait « Mes tâches »
               hors de l'écran (Marc, 22/12 : « Mes tâches disparaît »). Puis les envois du jour (fondateurs). */}
-          {mesCartes && <MesTaches {...mesCartes} onOpen={ouvrirTache} onPrendre={(id) => void prendreTache(id)} />}
+          {mesCartes && <MesTaches {...mesCartes} onOpen={ouvrirTache} onPrendre={(id) => void prendreTache(id)} onCocher={cocherTache} />}
+          {natif && (
+            <BlocAccueil titre="Rendez-vous" compte={rdvDuJour.length}>
+              <div className="flex flex-col gap-2.5">
+                {rdvDuJour.length === 0 && <CarteRdv titre="Rien de prévu aujourd'hui" quand="" fait onClick={() => go("planning")} />}
+                {rdvDuJour.map((r) => {
+                  const m = parseTime(r.heure);
+                  return <CarteRdv key={r.id} titre={r.titre} detail={r.detail} quand={r.heure} fait={m != null && m < minutesNow} onClick={() => go("planning")} />;
+                })}
+              </div>
+            </BlocAccueil>
+          )}
           <QuiAttend voitAgent={canAgent} />
           {canAgent && <EnvoisDuJour />}
           <div ref={listRef} tabIndex={-1} role="listbox" aria-label="Actions à traiter" className="outline-none">
@@ -1370,7 +1408,7 @@ export function Aujourdhui() {
               shownSections.map((s) => (
                 <section key={s.id} className="mb-6">
                   <div className="divide-y divide-border overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
-                    <div className="flex items-baseline justify-between gap-3 px-4 py-3 sm:px-5">
+                    <div data-titre className="flex items-baseline justify-between gap-3 px-4 py-3 sm:px-5">
                       <h2 className="flex items-center gap-2 text-[17px] font-medium leading-tight text-foreground">
                         {/* Un soleil à côté de « Aujourd'hui » (Marc, 22/12). */}
                         {s.id === "today" && <Sun className="h-[18px] w-[18px] text-foreground" aria-hidden />}
@@ -1432,7 +1470,7 @@ export function Aujourdhui() {
           {/* Mobile et tablette : le chemin passe sous la liste */}
           {!isLg && (
             <div className="mb-6 mt-4 flex flex-col gap-5">
-              <AgendaDuJour rdv={rdvDuJour} onOpen={() => go("planning")} />
+              {!natif && <AgendaDuJour rdv={rdvDuJour} onOpen={() => go("planning")} />}
               <CollabsParEtape compte={parEtape} onOpen={() => go("collabs")} />
               <CheminPaiement paliers={paliers} onOpen={ouvrirPalier} />
             </div>

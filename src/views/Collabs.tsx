@@ -1,7 +1,10 @@
+import { RetourFiche } from "@/components/mobile/retour-fiche";
+import { estMiseEnPageIphone } from "@/lib/appNative";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { TtpClock, TtpContacts, TtpGains, TtpNote, TtpPackage, TtpTrophy } from "@/components/icons/ttp-icons";
 import { supabase } from "@/lib/supabase";
+import { insecable } from "@/lib/typo";
 import { fetchAllRows } from "@/lib/fetchAllRows";
 import { Spin } from "@/components/ui/loader";
 import { useSearch, matchQuery } from "@/lib/search";
@@ -34,7 +37,7 @@ import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
 import { toastTrashed } from "@/lib/trashUndo";
-import { AddButton, InlineForm, TextField, AutoGrowTextField, Picker } from "@/components/ui/form";
+import { InlineForm, TextField, AutoGrowTextField, Picker } from "@/components/ui/form";
 import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { useCreators } from "@/lib/useCreators";
@@ -43,7 +46,6 @@ import { fmtDayAny } from "@/lib/dates";
 import { getCache, setCache } from "@/lib/viewCache";
 import { STEPS, STEP_COUNT, PHASES, PAYOUT_STEP, ETAPES_REFONTE, etapeRefonte, stepDef, phaseOf, isDone, isInProgress, payoutNotedSince, type EtapeRefonte, type PhaseKey } from "@/lib/collabs";
 import { ETAPE_BG } from "@/components/accueil-blocs";
-import { useNavActionSlot } from "@/lib/navAction";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { COLLAB_TABS, normalizeCollabTab, type CollabTab } from "@/lib/collabTabs";
 import { Gifting } from "@/views/Gifting";
@@ -210,7 +212,7 @@ export function Collabs() {
   const wide = useIsWide();
   const phone = useIsPhone();
   // Téléphone : le « + » monte dans la barre de titre (comme sur l'Accueil).
-  const navSlot = useNavActionSlot();
+  const telephone = useIsPhone();
   // Le mois en cours, sous le titre (« 12 collabs actives · décembre »).
   const [mois] = useState(() => new Date().toLocaleDateString("fr-FR", { month: "long" }));
   // Changer d'affichage referme la fiche ouverte (sinon « Par étape » s'ouvrirait sur elle).
@@ -1221,7 +1223,7 @@ export function Collabs() {
         brandDomain={siteOf(row.brand) || brandDomainFrom(brandContacts, row.brand)}
         className={cn("shrink-0", className)}
         fallback={brandInitials(row.brand)}
-        fallbackClassName={cn("bg-foreground font-medium text-background", fallbackClassName)}
+        fallbackClassName={cn("bg-foreground font-medium text-background iphone:bg-field iphone:text-muted-foreground", fallbackClassName)}
       />
     );
   };
@@ -1233,7 +1235,7 @@ export function Collabs() {
     return (
       <span role="img" aria-label={lbl} title={lbl} className="flex min-w-0 flex-1 gap-0.5">
         {ETAPES_REFONTE.map((x, i) => (
-          <span key={x.key} className={cn("h-[3px] flex-1 rounded-[2px]", i <= at ? ETAPE_BG[e] : "bg-input")} />
+          <span key={x.key} className={cn("h-[3px] flex-1 rounded-[2px]", i <= at ? cn(ETAPE_BG[e], "iphone:bg-primary") : "bg-input")} />
         ))}
       </span>
     );
@@ -1250,7 +1252,7 @@ export function Collabs() {
     // Ce que dit chaque collab (mêmes textes que la liste du détail) et si elle est en retard.
     const infos = new Map<string, { texte: string; court: string; retard: boolean }>();
     for (const g of rangerCollabs(list, actionDe, (r) => daysSince(reachedAt(r))))
-      for (const l of g.lignes) infos.set(l.row.id, { texte: l.texte, court: l.action.ligne ?? depuis(l.jours), retard: l.retard });
+      for (const l of g.lignes) infos.set(l.row.id, { texte: l.texte, court: (l.action.ligne ?? depuis(l.jours)).replace("À payer avant le ", estMiseEnPageIphone() ? "Échéance " : "À payer avant le "), retard: l.retard });
     const infoOf = (r: Row) => {
       const hit = infos.get(r.id);
       if (hit) return hit;
@@ -1269,7 +1271,8 @@ export function Collabs() {
       const pleines = colonnes.filter((c) => c.rows.length > 0);
       return (
         <div className="flex flex-col gap-3">
-          <section aria-label="Collabs par étape" className="flex flex-col gap-2.5 rounded-[20px] border border-border bg-surface p-4 shadow-card">
+          {/* App iPhone : pas de barre de couleurs, les titres disent déjà l'étape et le nombre. */}
+          <section aria-label="Collabs par étape" className="flex flex-col gap-2.5 iphone:hidden rounded-[20px] border border-border bg-surface p-4 shadow-card">
             <span className="flex h-2.5 gap-0.5 overflow-hidden rounded-[3px]" aria-hidden>
               {pleines.map((c) => (
                 <span key={c.key} className={ETAPE_BG[c.key]} style={{ flex: c.rows.length }} />
@@ -1285,9 +1288,9 @@ export function Collabs() {
             </span>
           </section>
           {pleines.map((c) => (
-            <section key={c.key} aria-label={c.label} className="overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
-              <div className="flex items-center gap-2 px-4 pb-2.5 pt-3.5">
-                {carre(c.key)}
+            <section key={c.key} aria-label={c.label} className="lignes overflow-hidden rounded-[20px] border border-border bg-surface shadow-card iphone:[--retrait:65px]">
+              <div data-titre className="flex items-center gap-2 px-4 pb-2.5 pt-3.5">
+                <span className="contents iphone:hidden">{carre(c.key)}</span>
                 <h2 className="flex-1 text-[17px] font-medium leading-tight text-foreground">{c.label}</h2>
                 <span className="text-[14px] tabular-nums text-muted-foreground">{c.rows.length}</span>
               </div>
@@ -1306,7 +1309,7 @@ export function Collabs() {
                           <span className="truncate text-[13px] text-muted-foreground">{[r.creator ? firstName(r.creator) : "", quoi(r)].filter(Boolean).join(" · ")}</span>
                         )}
                         <span className="flex min-w-0 items-center gap-2">
-                          <span className={cn("inline-flex h-[22px] shrink-0 items-center rounded-[6px] px-2 text-[12px] text-foreground", ETAPE_DOUX[c.key])}>{stepDef(r.step).short}</span>
+                          <span className={cn("inline-flex h-[22px] shrink-0 items-center rounded-[6px] px-2 text-[12px] text-foreground iphone:h-auto iphone:bg-transparent iphone:px-0", ETAPE_DOUX[c.key])}>{stepDef(r.step).short}</span>
                           {trackFor(r)}
                         </span>
                       </span>
@@ -1503,9 +1506,9 @@ export function Collabs() {
     content = layout === "board" ? (
       boardSel && phoneDetail ? (
         <div className="min-w-0">
-          <button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex min-h-11 items-center gap-1 text-[14px] font-medium text-primary md:min-h-0">
+          <RetourFiche label="Collabs" onClick={() => setPhoneDetail(false)} ouvert={phoneDetail}><button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex min-h-11 items-center gap-1 text-[14px] font-medium text-primary md:min-h-0">
             <ChevronLeft className="h-4 w-4" /> Collabs
-          </button>
+          </button></RetourFiche>
           {renderDetail(boardSel)}
         </div>
       ) : (
@@ -1516,9 +1519,9 @@ export function Collabs() {
         <div className={cn(phoneDetail && "max-lg:hidden")}>{renderMaster(filtered, selected)}</div>
         {selected && (
           <div className={cn("min-w-0", !phoneDetail && "max-lg:hidden")}>
-            <button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex items-center gap-1 text-[14px] font-medium text-primary lg:hidden">
+            <RetourFiche label="Collabs" onClick={() => setPhoneDetail(false)} ouvert={phoneDetail}><button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex items-center gap-1 text-[14px] font-medium text-primary lg:hidden">
               <ChevronLeft className="h-4 w-4" /> Collabs
-            </button>
+            </button></RetourFiche>
             {renderDetail(selected)}
           </div>
         )}
@@ -1544,9 +1547,8 @@ export function Collabs() {
             <span className="text-[13px] text-muted-foreground">
               {rows === null ? <LoadingBar className="inline-block h-3 w-36 align-middle" /> : `${actives} collab${actives > 1 ? "s" : ""} active${actives > 1 ? "s" : ""} · ${mois}`}
             </span>
-            {navSlot ? (
-              <AddButton label="Collab" onClick={() => setFormOpen(true)} />
-            ) : (
+            {/* Téléphone : « Collab » est dans le « + » de la barre du bas. */}
+            {!telephone && (
               <button
                 type="button"
                 onClick={() => setFormOpen(true)}
@@ -1587,7 +1589,7 @@ export function Collabs() {
         const groupes = rangerCollabs(filtered, actionDe, () => null);
         const n = (chez: string) => groupes.find((g) => g.chez === chez)?.lignes.length ?? 0;
         const p = phraseCollabs(n("toi"), n("fondateur") + n("createur") + n("marque"));
-        return <div className={cn("mb-5 mt-1", ficheSeule)}><PhraseAccueil><b>{p.fort}</b>{p.suite}</PhraseAccueil></div>;
+        return <div className={cn("mb-5 mt-1", ficheSeule)}><PhraseAccueil><b>{insecable(p.fort)}</b>{insecable(p.suite)}</PhraseAccueil></div>;
       })()}
 
       {/* Filtres */}

@@ -678,7 +678,7 @@ export function Briefs() {
     const sorted = sortByAction(filtered);
     const open = sorted.filter((r) => colKey(r.status) !== "terminé");
     const done = sorted.filter((r) => colKey(r.status) === "terminé");
-    const list = "overflow-hidden rounded-[24px] bg-card";
+    const list = "lignes overflow-hidden rounded-[24px] bg-card";
     content =
       open.length === 0 || done.length === 0 ? (
         <div className={list}>{sorted.map((r) => renderRow(r))}</div>
@@ -715,7 +715,7 @@ export function Briefs() {
         const cnt = (k: string) => rows.filter((r) => colKey(r.status) === k).length;
         const attente = cnt("attente"), valider = cnt("valider"), cours = cnt("cours"), termine = cnt("terminé");
         return (
-          <div className="mb-5 flex flex-wrap items-baseline gap-x-8 gap-y-2 rounded-[24px] bg-surface px-5 py-3.5 max-md:grid max-md:grid-cols-4 max-md:gap-2 max-md:px-4">
+          <div className="tuiles quatre mb-5 flex flex-wrap items-baseline gap-x-8 gap-y-2 rounded-[24px] bg-surface px-5 py-3.5 max-md:grid max-md:grid-cols-4 max-md:gap-2 max-md:px-4">
             {([["À valider", valider], ["En cours", cours], ["En attente", attente], ["Terminés", termine]] as const).map(([l, n]) => (
               <span key={l} className="flex items-baseline gap-2 max-md:flex-col max-md:gap-1">
                 <span className="text-[24px] font-extralight leading-none tabular-nums text-foreground">{n}</span>

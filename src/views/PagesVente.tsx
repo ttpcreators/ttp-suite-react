@@ -1,3 +1,4 @@
+import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { useEffect, useState } from "react";
 import { ChevronLeft } from "@/components/icons";
 import { TtpProposition } from "@/components/icons/ttp-icons";
@@ -111,9 +112,9 @@ export function PagesVente() {
   if ("erreur" in lu) return <div>{entete}<EmptyState icon={TtpProposition} title="Lecture impossible" text="Vérifie ta connexion : la page se relit toute seule." /></div>;
 
   const retour = (
-    <button type="button" onClick={() => setDetail(false)} className="mb-2 flex min-h-11 items-center gap-1 text-[16px] font-medium text-primary lg:hidden">
+    <RetourFiche label={onglet === "pages" ? "Pages" : "Créateurs"} onClick={() => setDetail(false)} ouvert={detail}><button type="button" onClick={() => setDetail(false)} className="mb-2 flex min-h-11 items-center gap-1 text-[16px] font-medium text-primary lg:hidden">
       <ChevronLeft className="h-4 w-4" /> {onglet === "pages" ? "Pages" : "Créateurs"}
-    </button>
+    </button></RetourFiche>
   );
   return (
     <div>

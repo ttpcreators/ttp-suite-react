@@ -52,3 +52,9 @@ Règles à garder :
 - Fiche, onglet Mails : les sept rangements dans un menu déroulant, aide fermée d'office.
 - À revoir après la PR 534 : ses nouveaux blocs « Facturation » et « Mes factures ».
 - En ligne le 22/12/2026 (PR 624).
+
+## Lot 6 : app iPhone (29/12/2026)
+
+- Dans l'app seulement (classe `app-iphone`) : barre flottante, vibrations, cartes à plat, champs gris, retour rond, fichiers ouverts dans l'app. Détail dans `docs/app-iphone.md`.
+- Partout : en-tête des mails créateur sur deux lignes (recherche et « Statut », puis quatre onglets).
+- Style « claire façon Apple » de l'app iPhone : cartes blanches sur fond gris, listes d'une seule carte (`lignes`), chiffres clés (`tuiles`), chiffre du mois et ses barres sur les deux accueils. Le site ne change pas.

@@ -128,7 +128,7 @@ export function Activite() {
       ) : days.length === 0 ? (
         <DashPanel className="flex flex-col items-center gap-2 px-6 py-12 text-center">
           <History className="h-5 w-5 text-faint" />
-          <p className="text-[13px] text-muted-foreground">Aucune activité sur cette période. Essaie « 30 jours ».</p>
+          <p className="text-[13px] text-muted-foreground">Aucune activité sur cette période. Essaie « 30 jours ».</p>
         </DashPanel>
       ) : (
         <div className="flex flex-col gap-4">

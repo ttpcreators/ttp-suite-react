@@ -32,25 +32,44 @@ npx cap open ios     # puis Run dans Xcode
 Le simulateur s'éteint toutes les 2 minutes ? Sur le Mac de Marc, un petit programme
 (`auto-quit-simulator`) le ferme quand Xcode n'est pas ouvert : ouvrir Xcode le temps du test.
 
+## Installer sur un iPhone (version de test)
+
+Décision de Marc du 29 décembre 2026 : l'app se teste avec son compte développeur individuel, sous
+l'identifiant `pro.ttpcreators.suite.test`. L'identifiant définitif reste libre pour un compte au nom
+de TTP. Le numéro d'équipe Apple ne va jamais dans le dépôt : il se passe à la commande.
+
+```bash
+npm run ios
+cd ios/App
+xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+  -destination 'generic/platform=iOS' -derivedDataPath build/iphone -allowProvisioningUpdates \
+  DEVELOPMENT_TEAM=<équipe> TTP_ID=pro.ttpcreators.suite.test TTP_DROITS=-test build
+xcrun devicectl device install app --device "<nom de l'iPhone>" \
+  build/iphone/Build/Products/Release-iphoneos/App.app
+```
+
+`TTP_DROITS=-test` choisit les fichiers `*-test.entitlements`. Un nouveau groupe (App Group) n'est
+pas enregistré par `xcodebuild` : la première fois, construire une fois depuis l'app Xcode.
+
 ## À changer avant l'App Store
 
 - **Identifiant provisoire** : `pro.ttpcreators.suite`, dans `capacitor.config.json` (`appId`) et
-  `ios/App/App.xcodeproj/project.pbxproj` (`PRODUCT_BUNDLE_IDENTIFIER`, deux fois). Presque
-  impossible à changer après la première publication.
+  `ios/App/App.xcodeproj/project.pbxproj` (réglage `TTP_ID`, deux fois ; les widgets suivent), plus
+  le groupe des deux fichiers `.entitlements`. Presque impossible à changer après la première
+  publication.
 - L'icône (1024 px) est recomposée depuis `agents/alfred/charte/ttp-logo-white.png`.
 
 ## Réglage serveur nécessaire
 
 Les fonctions Supabase n'acceptent que les adresses listées dans le secret `APP_ALLOWED_ORIGINS`.
-Marc doit y **ajouter** `capacitor://localhost` (sans retirer les autres). Sans cela, dans l'app :
-connexion, tâches et collabs marchent, mais pas ce qui passe par une fonction (mails, Google Agenda,
-connexion des réseaux, notifications à l'équipe…).
+`capacitor://localhost` y est (vérifié le 29 décembre 2026) : ne pas l'enlever en changeant la liste.
+Sans lui, tout ce qui passe par une fonction (mails, Google Agenda…) échoue dans l'app.
 
 ## Ce qui ne marche pas encore dans l'app
 
 - Recevoir une vraie notification : il faut le compte Apple (voir « Notifications et widgets »).
-- Imprimer ou « Enregistrer en PDF », et télécharger un fichier (CSV, PDF, pièce jointe) : à
-  remplacer par la feuille de partage d'iOS.
+- Imprimer ou « Enregistrer en PDF » (les fichiers, eux, s'ouvrent dans l'app : voir « Mise en page
+  de l'iPhone »).
 - Ouvrir l'app depuis un lien `https://app.ttpcreators.pro/…` (mail, WhatsApp) : il s'ouvre dans
   Safari. Il faut les liens universels, donc le compte développeur.
 - « Mot de passe oublié » : le lien du mail ouvre le site, on y change le mot de passe, puis on
@@ -67,12 +86,24 @@ Codés et essayés dans le simulateur le 29 décembre 2026. Règles :
 - widgets agence : Prochain, À encaisser (fondateurs seulement), Ma journée (moyen, grand),
   À traiter ; widgets créateur : À publier, Mes gains, Mes missions, À faire ;
 - écran verrouillé : le prochain rendez-vous ou la prochaine publication, et deux compteurs ;
-- montants masqués quand l'iPhone est verrouillé ; tâches à cocher dans le widget ; couleurs et
-  icônes de l'app, clair et sombre, rouge pour l'argent en retard seulement.
+- montants masqués quand l'iPhone est verrouillé ; tâches à cocher dans le widget.
+
+**Dessin des widgets** (refait le 29 décembre 2026, sur un modèle donné par Marc) : une phrase en
+grand sur fond noir, les mots qui comptent en blanc, les mots de liaison en gris, une petite icône
+d'iOS dans la phrase. Une seule couleur : rouge pour l'argent en retard. Le texte prend la plus
+grande taille qui tient (`Ajuste`), rien n'est jamais coupé.
+
+- Réglage « Fond : Noir ou Verre » : appui long sur le widget › Modifier le widget.
+- Vrai verre d'Apple (le fond d'écran se voit à travers) : seulement si l'écran d'accueil de l'iPhone
+  est en « Transparent » (appui long › Modifier › Personnaliser). iOS ne laisse aucune app le forcer.
+  Sinon, « Verre » donne un gris dépoli opaque (vu dans le simulateur, iOS 27).
 
 ### Où est le code
 
 - `ios/App/TTPWidgets/` : l'extension des widgets (iOS 17 ou plus ; l'app reste en iOS 16).
+  `Style.swift` : les phrases (`Mot`, `Phrase`, `Ajuste`) et les deux fonds (`Encre`). `Vues.swift` :
+  ce que dit chaque widget. `Verrou.swift` : l'écran verrouillé. `TTPWidgets.swift` : la liste des
+  widgets, leur réglage et l'heure de mise à jour.
   `ios/App/Partage/Magasin.swift` : ce que l'app et les widgets se partagent (App Group
   `group.pro.ttpcreators.suite`).
 - `src/lib/widgetsApp.ts` : ce qui s'affiche, calculé dans l'app (testé). L'app l'écrit quand ses
@@ -97,17 +128,72 @@ Codés et essayés dans le simulateur le 29 décembre 2026. Règles :
 1. Dans le compte de TTP : identifiant définitif, App Group, notifications, et une clé d'envoi
    (`.p8`, jamais dans le dépôt).
 2. Secrets Supabase, par Marc : `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY`, `APNS_TOPIC`.
+   Une seule commande, qui n'affiche jamais la clé : `bash scripts/cle-notifs-iphone.sh`.
 3. Redéployer les fonctions qui envoient des notifications (celles qui importent `_shared/push.ts`).
 4. Construire l'app avec `VITE_NOTIFS_IPHONE=1` : sans lui, le bouton « Activer » reste caché.
 5. `aps-environment` passe à `production` pour TestFlight et l'App Store (Xcode le fait à l'export).
 
+## Mise en page de l'iPhone (29 décembre 2026)
+
+Demande de Marc : que l'app soit pensée pour l'iPhone, « une vraie application Apple », sans refonte.
+Le site ne change pas : tout tient à la classe `app-iphone`, posée sur `<html>` au lancement
+(`src/lib/appNative.ts`), et à la variante Tailwind `iphone:` (`src/index.css`).
+
+- **Barre du bas** : `ios/App/App/TTPBarre.swift` (capsule de verre, rond « + » avec un vrai menu
+  d'iOS, icônes SF Symbols : table `SYMBOLES`), pilotée par `src/lib/barreNative.ts`. La barre web reste dessous, invisible : elle sert de
+  source et de secours. Sur un téléphone, la to-do de l'agence est sortie de la barre (Menu ›
+  Favoris pour la remettre).
+- **Vibrations** : `src/lib/haptics.ts` et `TTPVibration`, au toucher d'un bouton, d'un onglet, d'un
+  interrupteur.
+- **Cartes et champs** : cartes blanches à plat sur le gris, champs gris sans trait, onglets
+  segmentés (`data-piste`, `data-pouce`). Une nouvelle page suit ces règles sans rien ajouter.
+- **Style « claire façon Apple »** (choisi par Marc sur trois maquettes, 29 décembre 2026 ; il
+  remplace le bento et sa tuile bordeaux, refusés) : fond gris clair, cartes blanches de 24 px
+  (`--tuile`) sans trait ni ombre, 10 px entre deux cartes (`--joint`), titres posés sur le fond.
+  En sombre : fond noir, cartes `#1c1c1e`. Règles dans `src/index.css`, blocs `.app-iphone` :
+  - une liste : classe `lignes` (ou `divide-y`) sur son conteneur, une seule carte et un filet
+    entre deux lignes. Le filet part du texte : `iphone:[--retrait:52px]` quand la ligne commence
+    par une icône. Rien ne change dans une fenêtre ni dans une carte qui a déjà sa marge (`p-4`…) ;
+  - un titre de section : `h2` ou `h3` en tête de sa `section`, 21 px, son nombre en gris juste à
+    côté (`tabular-nums`) ; parmi les lignes d'une liste, `data-titre` ;
+  - des chiffres clés : classe `tuiles` sur la grille, une carte par chiffre (`tuiles quatre` pour
+    quatre petites cases dans une seule carte) ;
+  - les deux accueils : `CarteMontant`, `BlocAccueil`, `LigneACocher`, `CarteRdv`
+    (`src/components/accueil-iphone.tsx`), barres calculées par `src/lib/serieMois.ts` ;
+  - boutons, filtres, onglets et recherche : en gélule, comme la barre du bas ;
+  - textes : 34 le titre de la page, 21 une section, 17 une ligne, 15 un détail, 12 au plus petit ;
+    deux graisses seulement (400 et 500).
+- **Haut de l'écran** : sur un onglet du bas de l'agence, un seul bouton, le logo (`BoutonLogo`). Il
+  ouvre le Menu, où sont la recherche et les notifications ; leur nombre est posé dessus.
+- **Retour d'une fiche** : `RetourFiche` (`src/components/mobile/retour-fiche.tsx`) met le bouton
+  retour et les actions de la fiche dans la barre du haut ; sur le site, il rend le bouton d'origine.
+- **Clavier** : pas de barre ▲▼✓ (`CapacitorView.swift`) ; toucher la page ou la glisser vers le bas
+  le ferme (`fermerClavierAuToucher`).
+- **Fichiers** : PDF, images et documents s'ouvrent dans l'app (`TTPApercu.swift`, aperçu d'iOS, avec
+  le partage), par `src/lib/fichierSur.ts`.
+
+## Mode démonstration
+
+« Voir la démo » sur l'écran de connexion, dans l'app iPhone seulement : espace agence ou espace
+créateur, avec des personnes, des marques et des montants inventés (`src/lib/demo/`). Rien ne part sur
+Internet et rien n'est enregistré. Il sert à la vérification d'Apple (aucun compte à créer) et aux
+captures de l'App Store. Une nouvelle page qui lit une table s'y ajoute dans `donnees.ts`.
+
 ## Pour TestFlight
 
-1. Compte Apple Developer au nom de TTP (99 $ par an), jamais celui d'une autre app.
+1. Compte : celui de Marc pour un lien privé (sa décision du 29 décembre 2026). Pour l'App Store,
+   un compte au nom de TTP afficherait TTP comme vendeur.
 2. Identifiant définitif, signature dans Xcode, `capacitor://localhost` dans `APP_ALLOWED_ORIGINS`.
 3. Notifications Apple et au moins un widget : Apple refuse souvent un site simplement emballé
    (règle 4.2).
-4. Fiche de confidentialité, et un compte de test `ZZZ-*` pour la vérification d'Apple.
+4. Fiche de confidentialité. La vérification d'Apple passe par le mode démonstration : aucun compte.
+5. Construire : `VITE_NOTIFS_IPHONE=1 npm run ios`, puis `xcodebuild … archive` et `-exportArchive`
+   (méthode `app-store-connect`), avec le même identifiant de test et l'équipe sur la ligne de
+   commande. Chaque envoi demande un `CURRENT_PROJECT_VERSION` plus grand que le précédent.
+6. `Partage/PrivacyInfo.xcprivacy` (réglages partagés avec les widgets) et
+   `ITSAppUsesNonExemptEncryption` (HTTPS seulement) : demandés par Apple à l'envoi.
+7. La clé d'envoi des notifications ne vaut que pour la production (TestFlight, App Store) : une
+   version installée en câble ne reçoit rien.
 
 ## Animation d'ouverture (choisie par Marc le 28 décembre 2026)
 

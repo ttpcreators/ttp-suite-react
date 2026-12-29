@@ -11,7 +11,9 @@ import { initIosUi } from './lib/iosUi'
 import { installGlobalErrorReporting } from './lib/errorReport'
 import { initDeepLinks } from './lib/deepLink'
 import { estAppNative, initAppNative } from './lib/appNative'
+import { initBarreNative } from './lib/barreNative'
 import { Tooltips } from './components/ui/tooltips'
+import { initDemo } from './lib/demo/etat'
 
 // Police de secours (Windows, Android) chargée sans bloquer l'affichage : Mac et iPhone ont
 // Helvetica Neue et n'en ont pas besoin (avant : feuille Google bloquante dans index.html).
@@ -37,6 +39,9 @@ installGlobalErrorReporting()
 initDeepLinks()
 // App iPhone seulement : les liens externes passent par iOS.
 initAppNative()
+initBarreNative()
+// Démonstration ouverte depuis l'écran de connexion : données inventées, rien ne part au serveur.
+initDemo()
 if (estAppNative()) import('./lib/notifNative').then((m) => m.initNotifsNatives()).catch(() => {})
 // Et son animation d'ouverture, posée par index.html (fichier jamais chargé par le site).
 const ouvertureApp = document.getElementById('ouverture-app')

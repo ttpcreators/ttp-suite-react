@@ -1,6 +1,7 @@
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback, type ComponentType, type MouseEvent as ReactMouseEvent } from "react";
 import { oublierEnvoi } from "@/lib/envoiInterrompu";
-import { estAppNative } from "@/lib/appNative";
+import { estAppNative, estMiseEnPageIphone } from "@/lib/appNative";
+import { AlfredIcon } from "@/components/ui/alfred-mark";
 import { lazyImport, preparerPage } from "@/lib/appUpdate";
 import { PageActiveContext } from "@/lib/useLive";
 import { SIGNATURE_KEY, setCurrentSignature, validSig } from "@/lib/agencySignature";
@@ -11,7 +12,7 @@ import { restoreTabs, navigateTab, addTab, closeTab as closeTabState } from "@/l
 import { prechargerPages } from "@/lib/prechargePages";
 import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 import { GlobalSearch } from "@/components/GlobalSearch";
-import { TtpCollabs, TtpHome, TtpMail, TtpMore, TtpPerson, TtpSearch, TtpTodo } from "@/components/icons/ttp-icons";
+import { TtpBrief, TtpCollabs, TtpContacts, TtpHome, TtpMail, TtpMore, TtpPerson, TtpPlanning, TtpSearch, TtpTodo } from "@/components/icons/ttp-icons";
 import { CommandPalette } from "@/components/CommandPalette";
 import { openCommandPalette } from "@/lib/commandPalette";
 import { RestrictedViewsContext } from "@/lib/restrictedViews";
@@ -21,6 +22,8 @@ import { UndoSendBar } from "@/components/ui/undo-send";
 import { FactureRelanceHost } from "@/components/facture-relance";
 import { PrevenirCreateurHost } from "@/components/prevenir-createur";
 import { Notifications } from "@/components/ui/notifications";
+import { BoutonLogo } from "@/components/mobile/bouton-logo";
+import { fmtDayTitle } from "@/lib/dates";
 import { useNotifications } from "@/lib/useNotifications";
 import { useNavBadges } from "@/lib/useNavBadges";
 import { useActivityEvents } from "@/lib/useActivityEvents";
@@ -62,7 +65,7 @@ import { KeptPage } from "@/components/mobile/kept-page";
 import { keptPages, subToRestore, touchRecent } from "@/lib/keptPages";
 import { creatorIdOf, onDeepLink, setCurrentPlace, takeDeepLink } from "@/lib/deepLink";
 import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
-import { requestIntent } from "@/lib/openIntent";
+import { requestIntent, type OpenIntent } from "@/lib/openIntent";
 import { collabTabRedirect } from "@/lib/collabTabs";
 import { PAGE_MERGES, pageMerge } from "@/lib/pageMerges";
 import { MergedPage } from "@/components/ui/merged-page";
@@ -229,13 +232,23 @@ const NO_PAGE_HEADER: ViewId[] = ["parametres"];
 
 /** Onglets du bas sur téléphone (refonte du 21 déc. 2026, toile Design validée par Marc). */
 type PhoneTab = { id: ViewId; label: string; icon: IosTab["icon"] };
+// Quatre onglets et un rond « + » (Marc, 29/12/2026, sur un modèle qu'il a choisi). La To-do est sur
+// l'Accueil (« Mes tâches »), dans le menu, et s'ouvre par « + » › « Tâche » ; Alfred est dans le menu.
 const PHONE_TABS: PhoneTab[] = [
   { id: "aujourdhui", label: "Accueil", icon: TtpHome },
   { id: "collabs", label: "Collabs", icon: TtpCollabs },
-  // Roster à la place d'Alfred (Marc, 22/12/2026) ; Alfred reste dans le menu.
   { id: "roster", label: "Roster", icon: TtpPerson },
   { id: "mails", label: "Messages", icon: TtpMail },
-  { id: "todo", label: "To-do", icon: TtpTodo },
+];
+/** Le « + » : ce qu'on crée, dans la page qui le range. Le plus courant d'abord, près du pouce. */
+const PHONE_CREER: { id: OpenIntent; label: string; view: ViewId; icon: IosTab["icon"] }[] = [
+  { id: "todo:new", label: "Tâche", view: "todo", icon: TtpTodo },
+  { id: "mail:new", label: "Mail", view: "mails", icon: TtpMail },
+  { id: "event:new", label: "Rendez-vous", view: "planning", icon: TtpPlanning },
+  { id: "collab:new", label: "Collab", view: "collabs", icon: TtpCollabs },
+  { id: "brief:new", label: "Brief", view: "briefs", icon: TtpBrief },
+  { id: "contact:new", label: "Contact", view: "contacts", icon: TtpContacts },
+  { id: "roster:new", label: "Créateur", view: "roster", icon: TtpPerson },
 ];
 
 // Écran en cours de téléchargement : la forme de la page, pas un point qui tourne (22/12/2026).
@@ -1404,6 +1417,9 @@ export default function App() {
   // (Le mode portail a déjà fait un return anticipé plus haut : ici space === "agency".)
   const primaryTitle = detailCreator ? titleCase(detailCreator) : canSee(active) ? title : "Accès réservé";
   // Paramètres n'a pas d'en-tête de page (le titre vit en tête de sa colonne de réglages).
+  // App iPhone : sur un onglet du bas, le Menu rejoint la recherche et les notifications à droite,
+  // et le grand titre de la page prend sa place à gauche.
+  const ongletPrincipal = estMiseEnPageIphone() && !phoneScreen && !detailCreator && tabIds.includes(active) && !NO_PAGE_HEADER.includes(active);
   const showPrimaryH1 = !detailCreator && !NO_PAGE_HEADER.includes(active);
   // Multi-pages actif dès qu'il y a ≥ 2 onglets ou un volet latéral.
   // (Mode iPhone : une seule page affichée à la fois, comme une app ; les onglets du bas déjà
@@ -1480,15 +1496,25 @@ export default function App() {
                       phoneScreen ? null
                         : detailCreator ? <IosBackButton label={title} onClick={() => setDetailCreator(null)} />
                         : !tabIds.includes(active) ? <IosBackButton label="Menu" onClick={() => setPhoneScreen("more")} />
+                        : ongletPrincipal ? null
                         : <IosBarIcon icon={TtpMore} label="Menu" dot={menuDot} onClick={() => setPhoneScreen("more")} />
                     }
+                    titreEnLigne={ongletPrincipal || phoneScreen === "more"}
                     right={
                       phoneScreen === "search" ? (
                         <button type="button" onClick={() => { setPhoneScreen(null); setQuery(""); }} className="h-11 px-3 text-[17px] text-primary">Annuler</button>
                       ) : (
                         <>
-                          <IosBarIcon icon={TtpSearch} label="Rechercher" onClick={() => setPhoneScreen("search")} />
-                          <Notifications items={notifs} onDismiss={dismissNotifs} onOpenPage={(p) => select(p as ViewId)} variant="bar" />
+                          {/* App iPhone : sur un onglet du bas, un seul bouton, le logo. Il ouvre le Menu, où
+                              vivent la recherche et les notifications (leur nombre est sur le logo). */}
+                          {ongletPrincipal ? (
+                            <BoutonLogo items={notifs} onClick={() => setPhoneScreen("more")} />
+                          ) : (
+                            <>
+                              <IosBarIcon icon={TtpSearch} label="Rechercher" onClick={() => setPhoneScreen("search")} />
+                              <Notifications items={notifs} onDismiss={dismissNotifs} onOpenPage={(p) => select(p as ViewId)} variant="bar" />
+                            </>
+                          )}
                         </>
                       )
                     }
@@ -1496,7 +1522,7 @@ export default function App() {
                 ) : (
                   topBar
                 )}
-                <main className={cn("px-4 md:px-8", iosPhone ? "pt-1" : "pt-5 md:pt-6")}>
+                <main className={cn("px-4 md:px-8", iosPhone ? "pt-1 iphone:pt-0" : "pt-5 md:pt-6")}>
                   {/* iPhone : les pages des onglets du bas déjà vues (et la dernière ouverte depuis « Plus »)
                       restent ouvertes et cachées ; une seule est affichée (src/lib/keptPages.ts). « Plus »,
                       « Rechercher » et la fiche créateur passent par-dessus sans les démonter. */}
@@ -1512,7 +1538,7 @@ export default function App() {
                                 {NO_PAGE_HEADER.includes(id) ? (
                                   <PhoneKeptView active={id} onOpenCreator={openDetail} />
                                 ) : (
-                                  <PageFrame title={viewTitle(id)} hint={VIEW_HINTS[id]}>
+                                  <PageFrame title={viewTitle(id)} {...(id === "aujourdhui" && estMiseEnPageIphone() ? { surtitre: fmtDayTitle() } : { hint: VIEW_HINTS[id] })}>
                                     <PhoneKeptView active={id} onOpenCreator={openDetail} />
                                   </PageFrame>
                                 )}
@@ -1649,6 +1675,14 @@ export default function App() {
           <IosTabBar
             items={iosTabs}
             active={iosActive}
+            rond={{
+              label: "Créer",
+              icon: Plus,
+              actions: [
+                ...PHONE_CREER.filter((c) => inNav(c.view)).map((c) => ({ id: c.id as string, label: c.label, icon: c.icon, onClick: () => { requestIntent(c.id); phoneSelect(c.view); } })),
+                ...(estMiseEnPageIphone() && canSee("agent") && inNav("agent") ? [{ id: "alfred", label: "Demander à Alfred", icon: AlfredIcon, onClick: () => phoneSelect("agent") }] : []),
+              ],
+            }}
             onSelect={(id) => phoneSelect(id as ViewId)}
             onReselect={() => {
               // Comme iOS : retoucher l'onglet ouvert revient à sa racine, puis en haut.

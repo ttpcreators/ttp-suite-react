@@ -94,7 +94,7 @@ export function IgFeedStats({
     <div className={cn("@container flex flex-col gap-6", className)}>
       {withKpis && (
         <section className="flex flex-col gap-3">
-          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border @3xl:grid-cols-4">
+          <div className="tuiles grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border @3xl:grid-cols-4">
             {kpi(
               t("Abonnés"),
               ig?.followers ? fmtCompact(ig.followers) : "—",
@@ -113,7 +113,7 @@ export function IgFeedStats({
                 ]}
           </div>
           {onConnect && !connected && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-border px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-border px-4 py-3 iphone:rounded-[24px]! iphone:border-transparent iphone:bg-surface">
               <span className="min-w-0 flex-1 text-[13px] text-muted-foreground">{t("Connecte ton Instagram pour voir tes vues, ta portée et ton audience.")}</span>
               <ConnectButton onClick={onConnect} busy={connectBusy} />
             </div>

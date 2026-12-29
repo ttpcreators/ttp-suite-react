@@ -1,3 +1,4 @@
+import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { useStickyState } from "@/lib/useStickyState";
 import { useIsPhone } from "@/lib/iosUi";
 import { useSeen } from "@/lib/useSeen";
@@ -38,7 +39,6 @@ import { BOX_LABEL, BOX_STYLE, readDraft, readDraftRaw, replyDraftKey, scheduleS
 import { ForwardDialog, MailSettingsDialog, NewMailDialog, ReplyBox, useDeviceDraftKeys, type ForwardReopen } from "@/components/mail-tools";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { PageHeaderRow } from "@/components/ui/page-header";
-import { AddButton } from "@/components/ui/form";
 import { useNavActionSlot } from "@/lib/navAction";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { CreatorBoxMails, useCreatorBoxes } from "@/components/creator-box-mails";
@@ -594,11 +594,12 @@ function DraftRow({ k, subject, to, email, snippet, ts, byClaude, hint, on, onOp
 }
 /**
  * Action principale de l'en-tête : « Écrire » (bouton bleu de la refonte). Sur iPhone,
- * le « + » de la barre de titre reste celui de l'app (AddButton y monte de lui-même).
+ * c'est le « + » de la barre du bas.
  */
 function WriteButton({ onClick }: { onClick: () => void }) {
   const slot = useNavActionSlot();
-  if (slot) return <AddButton label="Mail" onClick={onClick} />;
+  // Téléphone : « Mail » est dans le « + » de la barre du bas.
+  if (slot) return null;
   return (
     <button
       type="button"
@@ -1728,6 +1729,7 @@ export function Mails() {
     setCreatorView({ name, threadId });
     setMode("creators");
   };
+  useIntent("mail:new", () => openNewMail());
   // Notification d'un nouveau mail (src/lib/deepLink.ts) : ouvre la Réception sur ce
   // fil, même avant que la liste soit chargée (l'objet arrive avec le fil).
   useIntent("mail:open", (data) => {
@@ -2246,7 +2248,7 @@ export function Mails() {
   // Refonte : la liste et la lecture sont deux cartes blanches côte à côte (ordinateur) ;
   // sur téléphone, la liste des fils est la carte, l'en-tête (recherche, filtres) reste sur le fond.
   const cardCls = "lg:overflow-hidden lg:rounded-[20px] lg:border lg:border-border lg:bg-surface lg:shadow-card";
-  const phoneListCardCls = "max-lg:overflow-hidden max-lg:rounded-[20px] max-lg:border max-lg:border-border max-lg:bg-surface max-lg:shadow-card";
+  const phoneListCardCls = "iphone:overflow-visible! iphone:rounded-none! iphone:border-0! iphone:bg-transparent! max-lg:overflow-hidden max-lg:rounded-[20px] max-lg:border max-lg:border-border max-lg:bg-surface max-lg:shadow-card";
   const listCls = cn("flex min-h-0 min-w-0 flex-col", cardCls);
   const centerNote = (icon: ReactNode, text: string) => (
     <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
@@ -2551,7 +2553,7 @@ export function Mails() {
                         </li>,
                       );
                     }
-                    return head ? [<li key={`g:${g}:${i}`} className="sticky top-0 z-[3] border-b border-border bg-surface px-4 pb-1.5 pt-3 text-[12px] font-medium text-muted-foreground">{g}</li>, ...nodes] : nodes;
+                    return head ? [<li key={`g:${g}:${i}`} data-titre className="sticky top-0 z-[3] border-b border-border bg-surface px-4 pb-1.5 pt-3 text-[12px] font-medium text-muted-foreground">{g}</li>, ...nodes] : nodes;
                   })}
             </ul>
             {inboxQ && searchLive && search && !search.off && (
@@ -2795,14 +2797,8 @@ export function Mails() {
       <ToolButton icon={ChevronRight} label="Mail suivant" shortcut="j" className="h-8 w-8" disabled={navIdx >= navList.length - 1} onClick={() => openThread(navList[navIdx + 1])} />
     </>
   );
-  const threadReader = thread && tgt && (
-    <section className={cn("flex min-h-0 min-w-0 flex-col", cardCls)} aria-label="Lecture du mail">
-      {/* Téléphone : « ‹ Mails », précédent / suivant et « ⋯ » (toutes les actions du fil). */}
-      <div className="ios-bar sticky top-[calc(2.75rem+env(safe-area-inset-top))] z-20 flex h-12 shrink-0 items-center gap-0.5 px-1 md:hidden">
-        <button type="button" onClick={closeThread} className="flex h-11 items-center gap-0.5 pr-2 text-[17px] text-primary">
-          <ChevronLeft className="h-6 w-6" /> Mails
-        </button>
-        <span className="min-w-0 flex-1" />
+  const filActions = thread && tgt && (
+    <>
         {navIdx >= 0 && navList.length > 1 && (
           <>
             <button type="button" aria-label="Mail précédent" disabled={navIdx <= 0} onClick={() => openThread(navList[navIdx - 1])}
@@ -2828,7 +2824,20 @@ export function Mails() {
             { key: "trash", label: "Supprimer", icon: Trash2, danger: true, onClick: () => askTrash(tgt) },
           ]}
         />
+    </>
+  );
+  const threadReader = thread && tgt && (
+    <section className={cn("flex min-h-0 min-w-0 flex-col", cardCls)} aria-label="Lecture du mail">
+      {/* Téléphone : « ‹ Mails », précédent / suivant et « ⋯ » (toutes les actions du fil). */}
+      <RetourFiche label="Mails" onClick={closeThread} actions={filActions}>
+      <div className="ios-bar sticky top-[calc(2.75rem+env(safe-area-inset-top))] z-20 flex h-12 shrink-0 items-center gap-0.5 px-1 md:hidden">
+        <button type="button" onClick={closeThread} className="flex h-11 items-center gap-0.5 pr-2 text-[17px] text-primary">
+          <ChevronLeft className="h-6 w-6" /> Mails
+        </button>
+        <span className="min-w-0 flex-1" />
+        {filActions}
       </div>
+      </RetourFiche>
       <div className="@container sticky top-0 z-20 flex h-14 shrink-0 items-center gap-0.5 border-b border-border bg-surface px-2 max-md:hidden sm:px-3 lg:static">
         <ToolButton icon={ArrowLeft} label={selected ? "Retour aux échanges" : "Retour à la liste"} shortcut="Échap" tipSide="bottom-start" onClick={closeThread} />
         {/* Ordinateur : barre extensible (icônes, noms au survol). Téléphone : boutons simples. */}

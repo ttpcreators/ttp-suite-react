@@ -194,8 +194,8 @@ function monthsEndingAt(endKey: string, n: number): string[] {
 /** Carte de comparaison : valeur courante + variation vs période de référence (tuile grise : posée dans la carte blanche de la Comparaison). */
 function CompareCard({ label, current, previous, delta, prevLbl }: { label: string; current: string; previous: string; delta: number | null; prevLbl: string }) {
   return (
-    <div className="rounded-[16px] border border-border bg-surface p-4">
-      <div className="flex items-center justify-between gap-2">
+    <div className="rounded-[16px] border border-border bg-surface p-4 iphone:rounded-[14px] iphone:border-0 iphone:bg-field iphone:p-3">
+      <div className="flex items-center justify-between gap-2 iphone:flex-wrap">
         <div className="text-[12px] font-medium text-muted-foreground">{label}</div>
         {delta != null && (
           <span
@@ -210,7 +210,7 @@ function CompareCard({ label, current, previous, delta, prevLbl }: { label: stri
           </span>
         )}
       </div>
-      <div className="mt-2 text-2xl font-medium tracking-tight tabular-nums text-foreground">{current}</div>
+      <div className="mt-2 text-2xl font-medium tracking-tight tabular-nums text-foreground iphone:text-[18px]">{current}</div>
       {/* Les dates sont écrites une fois, au-dessus des trois cartes. */}
       <div className="mt-1 text-[12px] text-faint">
         {prevLbl} : <span className="font-medium text-muted-foreground">{previous}</span>
@@ -446,7 +446,7 @@ export function Stats() {
   return (
     <div className="space-y-4">
       {/* KPIs */}
-      <div className="grid grid-cols-2 gap-x-4 gap-y-5 rounded-[20px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
+      <div className="tuiles grid grid-cols-2 gap-x-4 gap-y-5 rounded-[20px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
         {money && (
           <>
             <StatCard
@@ -533,7 +533,7 @@ export function Stats() {
           <span className="font-medium text-muted-foreground">{curRange}</span>, comparé à <span className="font-medium text-muted-foreground">{compRange}</span>
         </div>
 
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="mt-3 grid grid-cols-1 gap-3 iphone:grid-cols-3 iphone:gap-1.5 sm:grid-cols-3">
           <CompareCard label="Facturé HT" current={formatEuro(cmpCur.tot)} previous={formatEuro(cmpPrev.tot)} delta={pctDelta(cmpCur.tot, cmpPrev.tot)} prevLbl={cmpAgainst === "year" ? "L'an dernier" : "Avant"} />
           <CompareCard label="Encaissé HT" current={formatEuro(cmpCur.paid)} previous={formatEuro(cmpPrev.paid)} delta={pctDelta(cmpCur.paid, cmpPrev.paid)} prevLbl={cmpAgainst === "year" ? "L'an dernier" : "Avant"} />
           <CompareCard label="Factures" current={String(cmpCur.count)} previous={String(cmpPrev.count)} delta={pctDelta(cmpCur.count, cmpPrev.count)} prevLbl={cmpAgainst === "year" ? "L'an dernier" : "Avant"} />

@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import type { LucideIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
+import { haptic } from "@/lib/haptics";
 import { useIosPhone } from "@/components/mobile/ios-sheet";
 
 /*
@@ -30,6 +31,8 @@ export function SwipeRow({ actions, children, className }: { actions: SwipeActio
   // aux coins arrondis d'une carte (liseré rouge autour des mails).
   const actionsShown = useTransform(x, (v) => (v < -0.5 ? 1 : 0));
   const [open, setOpen] = useState(false);
+  // Assez tirée pour s'ouvrir : un tic, comme dans Mail.
+  const passe = useRef(false);
   if (!ios || actions.length === 0) return <>{children}</>;
   const W = actions.length * BTN_W;
   const to = (v: number) => animate(x, v, reduce ? { duration: 0 } : SPRING);
@@ -65,6 +68,11 @@ export function SwipeRow({ actions, children, className }: { actions: SwipeActio
         dragConstraints={{ left: -W, right: 0 }}
         dragElastic={{ left: 0.12, right: 0 }}
         dragMomentum={false}
+        onDrag={(_, info) => {
+          const loin = !open && info.offset.x < -W / 3;
+          if (loin && !passe.current) haptic("seuil");
+          passe.current = loin;
+        }}
         onDragEnd={(_, info) => {
           const wantsOpen = info.offset.x < -W / 3 || info.velocity.x < -350;
           const wantsClose = info.offset.x > W / 4 || info.velocity.x > 350;

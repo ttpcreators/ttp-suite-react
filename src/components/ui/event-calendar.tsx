@@ -1,3 +1,4 @@
+import { useIntent } from "@/lib/openIntent";
 import { CollabField, ObjectCollabLink } from "@/components/collab-links";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -329,6 +330,7 @@ export function EventCalendar({
   function openCreate(date: string, time?: string) {
     setDraft({ ...emptyDraft(date), ...(time ? { time } : {}) });
   }
+  useIntent("event:new", () => openCreate(tKey));
   /** Mini-calendrier : place l'agenda sur ce jour (sa semaine, son mois, ou le jour lui-même). */
   function pickDay(d: Date) {
     const x = new Date(d);
@@ -461,13 +463,14 @@ export function EventCalendar({
               {hiddenKinds > 0 && <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[12px] font-medium leading-none text-primary-foreground">{hiddenKinds}</span>}
             </button>
           </div>
-          <div role="tablist" aria-label={t("Vue du calendrier")} className="grid grid-cols-4 rounded-[14px] bg-field p-1">
+          <div role="tablist" data-piste aria-label={t("Vue du calendrier")} className="grid grid-cols-4 rounded-[14px] bg-field p-1">
             {(["day", "week", "month", "list"] as const).map((v) => (
               <button
                 key={v}
                 type="button"
                 role="tab"
                 aria-selected={view === v}
+                data-pouce={view === v || undefined}
                 onClick={() => {
                   const now = new Date();
                   now.setHours(0, 0, 0, 0);
@@ -1068,7 +1071,7 @@ function EventModal({
             placeholder={t("Intitulé de l'événement")}
             mentions={hideWho ? undefined : creators}
           />
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3">
             <TextField
               label={t("Date")}
               type="date"

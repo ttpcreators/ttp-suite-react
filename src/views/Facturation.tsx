@@ -2058,7 +2058,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
           <FilterBar value={quoteFilter} onChange={(v) => setQuoteFilter(v as QuoteShownStatus | "Tous")} options={chips} className="min-w-0 flex-1 md:min-w-auto md:flex-initial" />
         </div>
 
-        <div className="overflow-hidden rounded-[20px] bg-surface">
+        <div className="lignes overflow-hidden rounded-[20px] bg-surface">
           <div className="hidden grid-cols-[1.1fr_2fr_1fr_1fr_1.1fr_1.4fr] gap-3 border-b border-border px-4 py-3 text-[12px] text-muted-foreground md:grid">
             <span>Réf.</span>
             <span>Marque × Créateur</span>
@@ -2208,7 +2208,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
 
       {/* Période : pilote les chiffres ci-dessous ET la liste */}
       {periods.length > 0 && (
-        <div className="mb-4 flex justify-end">
+        <div className="mb-4 flex justify-end iphone:mt-3">
           <PeriodFilter value={period} onChange={setPeriod} periods={periods} allLabel="Toutes échéances" forward className="shrink-0" />
         </div>
       )}
@@ -2243,7 +2243,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
 
       {/* Marge agence (sur le HT), séparée du TTC */}
       {billed.length > 0 && (
-        <div className="mb-5 grid grid-cols-2 gap-x-4 gap-y-5 rounded-[20px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
+        <div className="tuiles mb-5 grid grid-cols-2 gap-x-4 gap-y-5 rounded-[20px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
           {[
             { label: "Facturé HT", value: euroUi(finBilled.ht), foot: `${euroUi(finBilled.ttc)} TTC · TVA ${euroUi(finBilled.tva)}` },
             { label: "Commission TTP (HT)", value: euroUi(finBilled.commission), foot: `${fmtRate(Math.round(margePct * 10) / 10)} % du HT en moyenne` },
@@ -2274,7 +2274,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
 
       {/* Liste */}
       {/* Tableau dans UN panneau blanc (style B) */}
-      <div className="overflow-hidden rounded-[20px] bg-surface">
+      <div className="lignes overflow-hidden rounded-[20px] bg-surface">
         <div className="hidden grid-cols-[0.8fr_2fr_1fr_1.1fr_1fr_1fr_1.4fr] gap-3 border-b border-border px-4 py-3 text-[12px] text-muted-foreground md:grid">
           <span>Réf.</span>
           <span>Marque × Créateur</span>
@@ -2372,10 +2372,10 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                 </div>
 
                 {/* Mobile : carte compacte */}
-                <div onClick={() => setFinView(r)} className="flex cursor-pointer flex-col gap-2 px-3 py-3 md:hidden">
+                <div onClick={() => setFinView(r)} className="flex cursor-pointer flex-col gap-2 px-3 py-3 iphone:px-4 iphone:py-3.5 md:hidden">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 text-[10px] font-medium text-faint">
+                      <div className="flex items-center gap-1.5 text-[10px] font-medium text-faint iphone:hidden">
                         <FileText className="h-3 w-3" /> #{r.ref}
                       </div>
                       <div className="mt-0.5 truncate text-[15px] font-medium text-foreground">{r.party}</div>
@@ -2389,8 +2389,8 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                     </span>
                     {margeChip}
                   </div>
-                  <div className="mt-0.5 flex items-center justify-between border-t border-border pt-2.5">
-                    <span className="text-[11px] font-medium text-muted-foreground">Échéance · {uiDate(r.date)}</span>
+                  <div className="mt-0.5 flex items-center justify-between border-t border-border pt-2.5 iphone:-mb-2.5 iphone:mt-0 iphone:border-0 iphone:pt-0">
+                    <span className="text-[11px] font-medium text-muted-foreground"><span className="hidden iphone:inline">{r.ref} · </span>Échéance · {uiDate(r.date)}</span>
                     <span onClick={(e) => e.stopPropagation()}>
                       <ActionMenu items={menuItems} />
                     </span>

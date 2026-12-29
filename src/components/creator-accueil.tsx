@@ -14,7 +14,7 @@ import { TONE_TEXT } from "@/lib/statusTone";
 /** La phrase du haut : l'important dans la couleur du texte (<b>), le reste en gris. */
 export function PhraseAccueil({ children }: { children: ReactNode }) {
   return (
-    <h1 className="page-title min-w-0 max-w-[780px] text-pretty text-[25px] font-medium leading-[1.22] tracking-mid text-muted-foreground [overflow-wrap:anywhere] md:text-[34px] md:tracking-title [&_b]:font-medium [&_b]:text-foreground">
+    <h1 className="page-phrase min-w-0 max-w-[780px] text-pretty text-[25px] font-medium leading-[1.22] tracking-mid text-muted-foreground [overflow-wrap:anywhere] md:text-[34px] md:tracking-title [&_b]:font-medium [&_b]:text-foreground">
       {children}
     </h1>
   );
@@ -36,7 +36,7 @@ export function ProchaineEtape({ quand, titre, detail, bouton, boutonInactif, bu
 }) {
   const t = useT();
   return (
-    <section aria-label={t("Ta prochaine étape")} className="rounded-[20px] border border-border bg-surface p-5 shadow-card md:p-6">
+    <section aria-label={t("Ta prochaine étape")} className="rounded-[20px] border border-border bg-surface p-5 shadow-card iphone:px-4 md:p-6">
       <div className="flex items-center justify-between gap-3 text-[13px] font-medium">
         <span className="inline-flex items-center gap-1.5 text-primary"><span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />{t("Ta prochaine étape")}</span>
         {quand && <span className={cn("shrink-0 tabular-nums", /retard|late/i.test(quand) ? "text-late" : "text-muted-foreground")}>{quand}</span>}
@@ -95,11 +95,15 @@ export function LigneAccueil({ titre, detail, late, verbe, montant, note, onClic
   return (
     <button type="button" onClick={onClick} className="flex min-h-16 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-rowhover md:px-5">
       <span className="min-w-0">
-        <span className="block truncate text-[14px] font-medium text-foreground">{titre}</span>
+        <span className="block truncate text-[14px] font-medium text-foreground iphone:line-clamp-2 iphone:text-[15px] iphone:leading-snug iphone:whitespace-normal">{titre}</span>
         {detail && <span className={cn("mt-0.5 block text-[13px] leading-snug", late ? TONE_TEXT.wait : "text-muted-foreground")}>{detail}</span>}
       </span>
       {verbe ? (
-        <span className="shrink-0 rounded-full border border-border bg-surface px-3.5 py-1.5 text-[13px] font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.05)]">{verbe}</span>
+        <>
+          {/* App iPhone : la ligne entière s'ouvre, une flèche suffit (comme dans Réglages). */}
+          <span className="shrink-0 rounded-full border border-border bg-surface px-3.5 py-1.5 text-[13px] font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.05)] iphone:hidden">{verbe}</span>
+          <ChevronRight aria-hidden className="hidden h-[18px] w-[18px] shrink-0 text-faint iphone:block" />
+        </>
       ) : montant ? (
         <span className="shrink-0 text-right">
           <span className="block text-[14px] font-medium tabular-nums text-foreground">{montant}</span>

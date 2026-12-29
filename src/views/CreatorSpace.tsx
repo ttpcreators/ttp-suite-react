@@ -1,8 +1,9 @@
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
-import { estAppNative } from "@/lib/appNative";
-import { lazyImport } from "@/lib/appUpdate";
-import { TtpMail, TtpMore, TtpStar, TtpContacts, TtpEvolution, TtpFiles, TtpGains, TtpGuide, TtpHome, TtpIdea, TtpMediakit, TtpMission, TtpPlanning, TtpRoad, TtpTodo, TtpLinked, TtpSettings } from "@/components/icons/ttp-icons";
+import { estAppNative, estMiseEnPageIphone } from "@/lib/appNative";
+import { lazyImport, preparerPage } from "@/lib/appUpdate";
+import { prechargerPages } from "@/lib/prechargePages";
+import { TtpMail, TtpMore, TtpStar, TtpContacts, TtpEvolution, TtpFiles, TtpGains, TtpGuide, TtpHome, TtpIdea, TtpMediakit, TtpCollabs, TtpPlanning, TtpRoad, TtpTodo, TtpLinked, TtpSettings } from "@/components/icons/ttp-icons";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, lazy, Suspense, type ComponentProps, type ReactNode } from "react";
 
 import { motion, AnimatePresence } from "motion/react";
@@ -22,7 +23,7 @@ import { titleCase, cn, initials } from "@/lib/utils";
 import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
 import { UndoBar, undoable } from "@/components/creator-undo";
 import { HelpTip } from "@/components/ui/help-tip";
-import { fmtDay, frDate, todayISO, toISODate } from "@/lib/dates";
+import { fmtDay, fmtDayTitle, frDate, todayISO, toISODate } from "@/lib/dates";
 import { keyboardProps, type KeyboardKind } from "@/lib/inputKeyboard";
 import { notifyAgency, notifyAgencyChange, notifyCreator, usePush } from "@/lib/push";
 import { PushCard } from "@/components/ui/push-card";
@@ -66,11 +67,12 @@ import { WelcomeModal } from "@/components/ui/welcome-modal";
 import { FileCard, fileFormatOf } from "@/components/ui/file-card-collections";
 import { SubtaskChecklist } from "@/components/ui/subtask-checklist";
 import { StatsBento } from "@/components/ui/stats-bento";
+import { insecable } from "@/lib/typo";
 import { GIFT_COLS, GIFT_STATUS, DEFAULT_MENTIONS, type Gift as GiftRow } from "@/lib/gifting";
 import { PageFrame, PageHeaderRow } from "@/components/ui/page-header";
 import { useIsPhone } from "@/lib/iosUi";
 import { NavActionSlotContext } from "@/lib/navAction";
-import { MENU_CARD, MenuLine, MenuSection } from "@/components/mobile/more-screen";
+import { MENU_CARD, MENU_LISTE, MenuLine, MenuSection } from "@/components/mobile/more-screen";
 import { PhoneStrip } from "@/components/ui/phone-bar";
 import { IosBackButton, IosNavBar, IosTabBar } from "@/components/mobile/ios-shell";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -78,7 +80,7 @@ import { IconTile } from "@/components/ui/icon-tile";
 import { TONE_TEXT } from "@/lib/statusTone";
 import { useTheme } from "@/lib/theme";
 import type { ThemeChoice } from "@/lib/accent";
-import { CS_BAR_TABS, CS_FAVORABLE, csFavoritesShown, isMainTab, normalizeCsTab, ownerTab, parseCsFavorites, toggleCsFavorite, type CsTab } from "@/lib/creatorTabs";
+import { CS_FAVORABLE, CS_MAIN_TABS, csFavoritesShown, isMainTab, normalizeCsTab, ownerTab, parseCsFavorites, toggleCsFavorite, type CsTab } from "@/lib/creatorTabs";
 import { discussionStage, normalizeMissionTab, sortDiscussions, type CreatorDiscussion, type MissionTab } from "@/lib/collabTabs";
 import { StaticFolderTabs } from "@/components/ui/folder-tabs";
 import { hasResume, parseResume, type BriefResume } from "@/lib/briefResume";
@@ -91,7 +93,10 @@ import { insertCreatorDoc } from "@/lib/creatorDocsDb";
 import { mailBadgeCount } from "@/lib/creatorMailBadge";
 import { collabIdMissing } from "@/lib/collabLinks";
 import { CreatorToday } from "@/components/CreatorToday";
+import { BlocAccueil, CarteMontant, CarteRdv } from "@/components/accueil-iphone";
+import { serieMois } from "@/lib/serieMois";
 import { LigneAccueil, ListeAccueil, PhraseAccueil, ProchaineEtape } from "@/components/creator-accueil";
+import { LiensLegaux } from "@/components/liens-legaux";
 import { FenetreInfos, FenetreInstaller, ListeDepart, type LigneDepart } from "@/components/creator-demarrage";
 import { aFairePourDepart, carteDepart, etapesDepart, infosManquantes, jamaisDeCollab, phraseDepart, type ChampDepart, type EtapeDepart } from "@/lib/creatorDemarrage";
 import { etapeEnvoieContenu, listeAFaire, montantDevise, partDeCollab, phraseAccueil, type AFaire, type Attente } from "@/lib/creatorAccueil";
@@ -219,10 +224,11 @@ type Tab = CsTab;
  * Profil → ils ne peuvent plus diverger.
  * Premier groupe = l'essentiel (Accueil, Collabs, Gains, Mes informations, Mail, Menu) ;
  * toutes les autres rubriques suivent, rien n'est retiré. La barre du bas du téléphone,
- * elle, vient de CS_BAR_TABS (src/lib/creatorTabs.ts) : Accueil, Collabs, To-do, Mail, Plus.
+ * elle, vient de CS_MAIN_TABS (src/lib/creatorTabs.ts) : Accueil, Collabs, To-do, Mail, et un rond « + ».
  * Les ids de groupe sont préfixés `cs-` pour ne pas partager l'état d'ouverture
  * (localStorage) avec les groupes de l'espace agence.
  */
+const ICONES_BARRE = { accueil: TtpHome, missions: TtpCollabs, todo: TtpTodo, mails: TtpMail };
 const CREATOR_GROUPS: {
   id: string;
   label: string;
@@ -237,7 +243,7 @@ const CREATOR_GROUPS: {
     icon: LayoutDashboard,
     items: [
       { id: "accueil", label: "Accueil", icon: TtpHome },
-      { id: "missions", label: "Collabs", icon: TtpMission },
+      { id: "missions", label: "Collabs", icon: TtpCollabs },
       { id: "gains", label: "Gains", icon: TtpGains },
       // Messages (boîte mail) : section activée par l'agence (sinon un message l'explique).
       { id: "mails", label: "Mail", icon: TtpMail },
@@ -390,7 +396,9 @@ const FOLLOWER_PLAT: Record<string, { label: string; color: string }> = {
 };
 const WidgetsCreateur = lazy(lazyImport(() => import("@/components/widgets-iphone").then((m) => ({ default: m.WidgetsCreateur }))));
 const CreatorStatsCard = lazy(lazyImport(() => import("./charts/CreatorStatsCard")));
-const CreatorMailbox = lazy(lazyImport(() => import("./CreatorMails").then((m) => ({ default: m.CreatorMailbox }))));
+const CreatorMailbox = lazy(lazyImport(() => import("./CreatorMails").then((m) => ({ default: m.CreatorMailbox })), "CreatorMails"));
+/** Pages prises d'avance, comme côté agence : le premier toucher sur « Mail » n'attend rien. */
+const PAGES_CREATEUR = [() => preparerPage("CreatorMails"), () => import("./charts/CreatorStatsCard")];
 
 /** Salutation selon l'heure (comme l'Aperçu agence). */
 function greetingWord(): string {
@@ -509,6 +517,7 @@ export function CreatorSpace({
   const lang: Lang = useLangReady(savedLang) ? savedLang : "fr";
   const t = useCallback((fr: string, vars?: Vars) => translate(lang, fr, vars), [lang]);
   // Retenue sur l'appareil pour charger les bons textes dès la prochaine ouverture.
+  useEffect(() => prechargerPages(1800, PAGES_CREATEUR), []);
   useEffect(() => {
     if (creatorReady && !preview) rememberLang(savedLang);
   }, [creatorReady, preview, savedLang]);
@@ -726,7 +735,7 @@ export function CreatorSpace({
   }, [mailBadge, t, shownFavs, activity.counts]);
   const navTabs = useMemo(() => navGroups.flatMap((g) => g.items), [navGroups]);
 
-  // ── Affichage iPhone (téléphone) : barre du bas Accueil, Collabs, To-do, Mail et Plus (CS_BAR_TABS), Menu aussi sous l'avatar ──
+  // ── Affichage iPhone (téléphone) : barre du bas Accueil, Collabs, To-do, Mail (CS_MAIN_TABS) et le rond « + », Menu aussi sous l'avatar ──
   const iosPhone = useIsPhone();
   const [mailThreadOpen, setMailThreadOpen] = useState(false); // Mail : un échange est ouvert
   const [navSlot, setNavSlot] = useState<HTMLElement | null>(null); // « + » de l'onglet dans la barre de titre
@@ -3043,6 +3052,15 @@ export function CreatorSpace({
     .filter((e) => e.date && e.date.slice(0, 10) >= todayIso && e.date.slice(0, 10) <= finRdv)
     .sort((x, y) => `${x.date}${x.time ?? ""}`.localeCompare(`${y.date}${y.time ?? ""}`))
     .slice(0, 4);
+  // App iPhone : le chiffre des gains et ses barres (versé sur 5 mois, puis ce qui arrive en bleu).
+  const natif = estMiseEnPageIphone();
+  const mois5 = moisToday.slice(0, 7);
+  const serieGains = [
+    ...serieMois((money?.payouts ?? []).map((v) => ({ date: v.date, montant: Number(v.amount) })), mois5, 5),
+    { mois: "a-venir", total: net.coming },
+  ];
+  // Ses rendez-vous ont leurs propres cartes : la liste « À faire » de l'app ne les répète pas.
+  const aFaireApp = natif ? aFaire.filter((x) => x.type !== "etape" || x.etape.kind !== "event") : aFaire;
   /** Rien au planning (les rendez-vous à venir sont déjà dans « Ensuite ») : la carte dit où ils arriveront. */
   const blocRdvVide = prochainsRdv.length === 0 && (
     <ListeAccueil titre={t("Tes prochains rendez-vous")} onToutVoir={() => setTab("planning")}>
@@ -3135,7 +3153,7 @@ export function CreatorSpace({
                       {g.mentions && g.mentions.trim() && g.mentions !== DEFAULT_MENTIONS && (
                         <div className="mt-2.5 flex items-start gap-1.5 rounded-lg bg-field px-3 py-2 text-[13px] leading-snug text-foreground">
                           <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                          <span>{g.mentions}</span>
+                          <span>{insecable(g.mentions)}</span>
                         </div>
                       )}
 
@@ -3310,6 +3328,7 @@ export function CreatorSpace({
               scrollRef={mainRef}
               actionSlotRef={setNavSlot}
               title={openMission ? openMission.brand : tabLabel(tab)}
+              titreEnLigne={estMiseEnPageIphone() && !openMission && (isMainTab(tab) || tab === "profil")}
               left={
                 openMission ? (
                   <IosBackButton label={t("Collabs")} onClick={() => setMissionId(null)} />
@@ -3328,9 +3347,9 @@ export function CreatorSpace({
                     className="grid h-11 w-11 place-items-center rounded-full transition-transform duration-200 ease-out active:scale-90"
                   >
                     {creator?.photo_url ? (
-                      <img src={creator.photo_url} alt="" className="h-8 w-8 rounded-full object-cover" />
+                      <img src={creator.photo_url} alt="" className="h-8 w-8 rounded-full object-cover iphone:h-11 iphone:w-11" />
                     ) : (
-                      <span className="grid h-8 w-8 place-items-center rounded-full bg-field text-[12px] font-medium text-foreground">{initials(name)}</span>
+                      <span className="grid h-8 w-8 place-items-center rounded-full bg-field text-[12px] font-medium text-foreground iphone:h-11 iphone:w-11 iphone:bg-transparent iphone:text-[15px]">{initials(name)}</span>
                     )}
                   </button>
                 ) : null}
@@ -3342,10 +3361,15 @@ export function CreatorSpace({
           {/* En-tête de l'accueil : une phrase (docs/PARCOURS.md, lot 2) + photo sur ordinateur.
               Les autres onglets affichent leur propre titre (TabFrame). */}
           {tab === "accueil" && (
-            <div className="mb-6 flex items-start justify-between gap-4 px-1 md:mb-8 md:px-0">
+            <div className="tete-accueil mb-6 flex items-start justify-between gap-4 px-1 md:mb-8 md:px-0">
               {/* Phrase entière d'un coup, une fois les données là (avant : « Bon après-midi » puis la suite). */}
               {!etapes && !(accueilPret && !nouveau) ? (
                 <div className="min-w-0 flex-1"><LoadingPhrase lines={3} desk={2} /></div>
+              ) : natif && !etapes ? (
+                <div className="min-w-0">
+                  <p className="surtitre">{fmtDayTitle(locale)}</p>
+                  <h1 className="page-title min-w-0 text-foreground">{t("Bonjour {name}", { name: firstName })}</h1>
+                </div>
               ) : (
               <PhraseAccueil>
                 {etapes
@@ -3446,7 +3470,7 @@ export function CreatorSpace({
           {/* Accueil */}
           {tab === "accueil" && (!accueilPret || (nouveau && !etapes)) && (
             // Même grille que l'accueil chargé : la prochaine étape et la suite à gauche, collabs et gains à droite.
-            <div role="status" aria-label={t("Chargement de ton accueil")} className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[1.25fr_1fr]">
+            <div role="status" aria-label={t("Chargement de ton accueil")} className="grid grid-cols-1 items-start gap-7  lg:grid-cols-[1.25fr_1fr]">
               <div className="flex min-w-0 flex-col gap-7">
                 <SkeletonCard action className="min-h-[170px]" />
                 <LoadingRows rows={4} />
@@ -3460,7 +3484,7 @@ export function CreatorSpace({
           {/* Accueil (docs/PARCOURS.md, lot 2) : la prochaine étape, la suite, ses collabs, ses gains. */}
           {/* Nouveau créateur (lot 3) : sa prochaine étape et la liste de départ, rien d'autre. */}
           {tab === "accueil" && etapes && (
-            <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[1.25fr_1fr]">
+            <div className="grid grid-cols-1 items-start gap-7  lg:grid-cols-[1.25fr_1fr]">
               <div className="flex min-w-0 flex-col gap-7">
                 {carteProps && <ProchaineEtape {...carteProps} />}
                 {/* Ordinateur : sous l'étape. Téléphone : après la liste de départ (plus bas). */}
@@ -3485,13 +3509,53 @@ export function CreatorSpace({
             </div>
           )}
           {tab === "accueil" && accueilPret && !nouveau && (
-            <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[1.25fr_1fr]">
+            <div className="grid grid-cols-1 items-start gap-7  lg:grid-cols-[1.25fr_1fr]">
               <div className="flex min-w-0 flex-col gap-7">
-                {aFaire[0] && <ProchaineEtape {...carteAFaire(aFaire[0])} />}
-                {aFaire.length > 1 && (
-                  <ListeAccueil titre={t("Ensuite")} onToutVoir={aFaire.length > 5 ? () => setTab("aujourdhui") : undefined}>
-                    {aFaire.slice(1, 5).map((x) => <LigneAccueil key={x.id} {...ligneAFaire(x)} />)}
-                  </ListeAccueil>
+                {natif && (
+                  <CarteMontant
+                    label={net.coming > 0 ? t("Tu vas toucher") : t("Déjà versé")}
+                    valeur={formatEuro(net.coming > 0 ? net.coming : net.paid)}
+                    note={net.late > 0 ? t("Dont {a} en retard", { a: formatEuro(net.late) }) : net.coming > 0 ? `${t("Déjà versé")} : ${formatEuro(net.paid)}` : t("Rien en attente")}
+                    ton={net.late > 0 ? "retard" : undefined}
+                    serie={serieGains}
+                    ouvrir={t("Ouvrir tes gains")}
+                    onOpen={() => setTab("gains")}
+                  />
+                )}
+                {natif ? (
+                  <>
+                    {aFaireApp[0] && (
+                      <BlocAccueil
+                        titre={t("À faire")}
+                        compte={aFaireApp.length}
+                        droite={aFaireApp.length > 5 && <button type="button" onClick={() => setTab("aujourdhui")} className="-my-2 py-2 text-[17px] text-primary">{t("Tout voir")}</button>}
+                      >
+                        <div className="flex flex-col gap-2.5">
+                          <ProchaineEtape {...carteAFaire(aFaireApp[0])} />
+                          {aFaireApp.length > 1 && <div className="lignes">{aFaireApp.slice(1, 5).map((x) => <LigneAccueil key={x.id} {...ligneAFaire(x)} />)}</div>}
+                        </div>
+                      </BlocAccueil>
+                    )}
+                    {prochainsRdv.length > 0 && (
+                      <BlocAccueil titre={t("Tes rendez-vous")} compte={prochainsRdv.length}>
+                        <div className="flex flex-col gap-2.5">
+                          {prochainsRdv.map((e) => {
+                            const jour = e.date!.slice(0, 10);
+                            return <CarteRdv key={e.id} titre={e.title?.trim() || t("Rendez-vous")} detail={jour === todayIso ? t("Aujourd'hui") : e.time ? shortDay(jour) : undefined} quand={e.time?.trim() || shortDay(jour)} onClick={() => setTab("planning")} />;
+                          })}
+                        </div>
+                      </BlocAccueil>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {aFaire[0] && <ProchaineEtape {...carteAFaire(aFaire[0])} />}
+                    {aFaire.length > 1 && (
+                      <ListeAccueil titre={t("Ensuite")} onToutVoir={aFaire.length > 5 ? () => setTab("aujourdhui") : undefined}>
+                        {aFaire.slice(1, 5).map((x) => <LigneAccueil key={x.id} {...ligneAFaire(x)} />)}
+                      </ListeAccueil>
+                    )}
+                  </>
                 )}
                 {/* Après la liste (avant : en haut, elles repoussaient la prochaine étape hors de l'écran).
                     Notifications pas actives sur cet appareil ; sinon Instagram jamais connecté. */}
@@ -3561,8 +3625,9 @@ export function CreatorSpace({
                     })}
                   </ListeAccueil>
                 )}
-                <ListeAccueil titre={t("Tes gains")} onToutVoir={() => setTab("gains")}>
-                  <div className="px-4 pb-4 pt-4 md:px-5">
+                {/* App iPhone : le montant est tout en haut, il ne reste que les lignes attendues. */}
+                {(!natif || (owed ?? []).some((l) => l.status !== "verse")) && <ListeAccueil titre={natif ? t("Ce qu'on te doit") : t("Tes gains")} onToutVoir={() => setTab("gains")}>
+                  <div className="px-4 pb-4 pt-4 iphone:hidden md:px-5">
                     <div className="text-[13px] text-muted-foreground">{t("Tu vas toucher")}</div>
                     <div className="mt-1 truncate text-[42px] font-extralight leading-[1.1] tracking-[-0.04em] tabular-nums text-foreground">{formatEuro(net.coming)}</div>
                   </div>
@@ -3570,8 +3635,8 @@ export function CreatorSpace({
                     const phrase = owedPhrase(l, (iso) => fmtDay(iso, locale));
                     return <LigneAccueil key={l.key} titre={brandOnly(l.brand) || t("Versement")} detail={t(phrase.key, phrase.vars)} montant={formatEuro(l.amount)} onClick={() => setTab("gains")} />;
                   })}
-                  <LigneAccueil titre={t("Déjà versé")} detail={net.last ? lastPayoutText(net.last) : t("Pas encore de versement.")} montant={formatEuro(net.paid)} onClick={() => setTab("gains")} />
-                </ListeAccueil>
+                  {!natif && <LigneAccueil titre={t("Déjà versé")} detail={net.last ? lastPayoutText(net.last) : t("Pas encore de versement.")} montant={formatEuro(net.paid)} onClick={() => setTab("gains")} />}
+                </ListeAccueil>}
                 {aFaire[0] && blocDiscussions(false)}
               </div>
             </div>
@@ -3642,7 +3707,7 @@ export function CreatorSpace({
                 )}
                 {followerSeries.points.length >= 2 && (
                   <div className="flex flex-col gap-3">
-                    <div className="flex items-center justify-between gap-3 px-1">
+                    <div className="flex items-center justify-between gap-3 px-1 iphone:pt-4">
                       <div>
                         <div className="text-sm font-medium text-foreground">{t("Évolution des abonnés")}</div>
                         <div className="mt-0.5 text-[11px] text-faint">{t("D'après les mesures de ton agence")}</div>
@@ -4009,7 +4074,7 @@ export function CreatorSpace({
               discussions === null ? (
                 <SkeletonList count={2} label={t("Chargement")} />
               ) : discussions.length === 0 ? (
-                <EmptyState className={CARTE_VIDE} icon={TtpMission} title={t("Rien en discussion pour l'instant.")} text={t("Ton agence te prévient dès qu'une marque s'intéresse.")} />
+                <EmptyState className={CARTE_VIDE} icon={TtpCollabs} title={t("Rien en discussion pour l'instant.")} text={t("Ton agence te prévient dès qu'une marque s'intéresse.")} />
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   {discussions.map((d) => (
@@ -4731,8 +4796,8 @@ export function CreatorSpace({
 
               {/* Fichiers media kit déposés par l'agence (PDF / liens) */}
               {docs.filter((d) => d.type === "mediakit").length > 0 && (
-                <div className="overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
-                  <div className="border-b border-border px-4 py-2.5 text-[11px] font-medium text-muted-foreground">
+                <div className="lignes overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
+                  <div data-titre className="border-b border-border px-4 py-2.5 text-[11px] font-medium text-muted-foreground">
                     {t("Fichiers déposés par l'agence")}
                   </div>
                   {docs
@@ -4767,7 +4832,7 @@ export function CreatorSpace({
             docs.length === 0 ? (
               <EmptyState className={CARTE_VIDE} icon={Files} title={t("Aucun document pour l'instant")} text={t("Ton agence déposera ici tes documents (contrats, media kit…).")} />
             ) : (
-              <div className="flex flex-col gap-2.5">
+              <div className="lignes flex flex-col gap-2.5 iphone:[--retrait:96px]">
                 {docs.map((doc) => (
                   <div key={doc.id} className="flex items-center gap-4 rounded-[20px] border border-border bg-surface shadow-card px-4 py-3 transition-colors hover:bg-rowhover">
                     <div className="shrink-0 self-center pr-1"><FileCard formatFile={fileFormatOf(doc.name, doc.type)} /></div>
@@ -4798,7 +4863,7 @@ export function CreatorSpace({
             // Même Menu que l'agence (src/components/mobile/more-screen.tsx) : carte du profil, titres de
             // section en clair, lignes à icône nue. Seules les lignes changent (les rubriques du créateur).
             <div className="mx-auto flex w-full max-w-[720px] flex-col gap-7">
-              <div className={MENU_CARD}>
+              <div className={MENU_LISTE}>
                 <div className="flex items-center gap-3.5 p-4">
                   <AvatarUpload
                     creatorId={creator?.id}
@@ -4824,7 +4889,7 @@ export function CreatorSpace({
                   To-do, Mail) n'y sont pas répétés. */}
               {MENU_GROUPS.map((g) => (
                 <MenuSection key={g.id} title={t(g.title)}>
-                  <div className={MENU_CARD}>
+                  <div className={MENU_LISTE}>
                     {g.items.map((id) => {
                       const it = navTabs.find((x) => x.id === id);
                       if (!it) return null;
@@ -4847,7 +4912,7 @@ export function CreatorSpace({
                 </MenuSection>
               ))}
               {/* Favoris (menu de l'ordinateur) : les étoiles n'apparaissent qu'en modification */}
-              <div className="-mt-4 flex flex-col px-1">
+              <div className="-mt-4 flex flex-col px-1 iphone:mt-0">
                 <button type="button" onClick={() => setFavEdit((v) => !v)} className="flex min-h-11 items-center self-start text-[15px] font-medium text-primary">
                   {favEdit ? t("Terminé") : t("Modifier les favoris")}
                 </button>
@@ -4856,7 +4921,7 @@ export function CreatorSpace({
 
               {/* Recommander un créateur (lot 6) : une tâche pour l'agence, prévenue tout de suite. */}
               {!preview && (
-                <div className={MENU_CARD}>
+                <div className={MENU_LISTE}>
                   {!recoOpen ? (
                     <MenuLine icon={TtpContacts} label={t("Recommander un créateur")} onClick={() => setRecoOpen(true)} chevron />
                   ) : (
@@ -4873,9 +4938,10 @@ export function CreatorSpace({
                 </div>
               )}
 
-              <div className={MENU_CARD}>
+              <div className={MENU_LISTE}>
                 <MenuLine icon={preview ? ArrowLeft : LogOut} label={exitTitle} destructive onClick={exitAction} />
               </div>
+              <LiensLegaux />
             </div>
           )}
 
@@ -4931,15 +4997,16 @@ export function CreatorSpace({
                 {/* Mot de passe : jamais dans l'aperçu agence, il changerait celui du compte agence. */}
                 {!preview && (
                   <MenuSection title={t("Sécurité")}>
-                    <div className="flex flex-col gap-2">
+                    <div className="lignes flex flex-col gap-2 iphone:[--retrait:52px]">
                       <PasswordSettings variant="menu" className={CARTE_REGLAGE} />
                       <DoubleAuthSettings variant="menu" className={CARTE_REGLAGE} />
                     </div>
                   </MenuSection>
                 )}
-                <div className={cn(MENU_CARD, CARTE_REGLAGE)}>
+                <div className={cn(MENU_LISTE, CARTE_REGLAGE)}>
                   <MenuLine icon={preview ? ArrowLeft : LogOut} label={exitTitle} destructive onClick={exitAction} />
                 </div>
+                <LiensLegaux />
               </div>
             </>
           )}
@@ -5218,8 +5285,8 @@ export function CreatorSpace({
 
               {/* Ce qu'on te doit, collab par collab : la marque n'a pas payé, le versement arrive, ou versé (src/lib/creatorOwed.ts) */}
               <section>
-                <div className="overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
-                  <div className="border-b border-border px-4 py-3 md:px-5">
+                <div className="lignes overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
+                  <div data-titre className="border-b border-border px-4 py-3 md:px-5">
                     <h2 className="text-[17px] font-medium leading-tight text-foreground">{owed ? t("Ce qu'on te doit") : t("Tes versements")}</h2>
                   </div>
                   {owed ? (
@@ -5330,19 +5397,27 @@ export function CreatorSpace({
       {iosPhone && <PullToRefresh scrollRef={mainRef} />}
       {iosPhone && (
         <IosTabBar
-          items={CS_BAR_TABS.map((id) => {
+          items={CS_MAIN_TABS.map((id) => {
             const tb = TABS.find((x) => x.id === id);
-            // « Plus » ouvre le Menu : toutes les autres rubriques (Gains, Idées, documents…).
-            const label = id === "profil" ? t("Plus") : tb ? t(tb.label) : id;
-            // Pastille : du nouveau de l'agence ; « Plus » compte les rubriques hors de la barre (Idées…).
-            const act = id === "profil"
-              ? Object.entries(activity.counts).reduce((s, [k, n]) => (CS_BAR_TABS.includes(k as CsTab) ? s : s + n), 0)
-              : activity.counts[id] ?? 0;
-            const n = id === "mails" ? mailBadge : act;
-            return { id, label, icon: tb?.icon ?? LayoutDashboard, badge: n || null };
+            // Pastille : du nouveau de l'agence.
+            const n = id === "mails" ? mailBadge : activity.counts[id] ?? 0;
+            return { id, label: tb ? t(tb.label) : id, icon: ICONES_BARRE[id], badge: n || null };
           })}
           active={ownerTab(tab)}
-          onSelect={(id) => setTab(id)}
+          // Le rond : ce qu'il peut créer, puis toutes ses autres rubriques. Il compte le nouveau qui s'y trouve.
+          rond={{
+            label: t("Créer et menu"),
+            icon: Plus,
+            badge: Object.entries(activity.counts).reduce((s, [k, n]) => (isMainTab(k as CsTab) ? s : s + n), 0) || null,
+            actions: [
+              { id: "tache", label: t("Nouvelle tâche"), icon: TtpTodo, onClick: () => { setTab("todo"); setTdOpen(true); } },
+              { id: "idee", label: t("Nouvelle idée"), icon: TtpIdea, onClick: () => { setTab("ideas"); setIdOpen(true); } },
+              { id: "gains", label: t("Mes gains"), icon: TtpGains, onClick: () => setTab("gains") },
+              { id: "mediakit", label: t("Mon media kit"), icon: TtpMediakit, onClick: () => setTab("mediakit") },
+              { id: "menu", label: t("Tout le menu"), icon: TtpMore, onClick: () => setTab("profil") },
+            ],
+          }}
+          onSelect={(id) => setTab(id as Tab)}
           onReselect={(id) => {
             // Toucher l'onglet ouvert : retour à la liste (fiche mission, rubrique de Profil), sinon en haut.
             if (missionId || tab !== id) setTab(id);

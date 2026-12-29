@@ -1,3 +1,4 @@
+import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, FileDown, X } from "@/components/icons";
 import { LigneAccueil, ListeAccueil, PhraseAccueil } from "@/components/creator-accueil";
@@ -8,6 +9,7 @@ import { toast } from "@/components/ui/toast";
 import { useAppState, type AppState } from "@/lib/appState";
 import { briefForCollab } from "@/lib/briefConcept";
 import { sameBrand, type BrandGift } from "@/lib/brandRecord";
+import { insecable } from "@/lib/typo";
 import type { BrandData } from "@/lib/brandRecordDb";
 import { contenusDeLaCollab, factureDeLaCollab, type FaitsCollab } from "@/lib/collabAction";
 import { useFaitsCollabs } from "@/lib/collabActionDb";
@@ -152,11 +154,11 @@ export function FicheMarque({ brand, data, contacts, prospects, onRetour, onCont
   const action = fiche?.action;
 
   return (
-    <div id="fiche-marque" className="flex scroll-mt-24 flex-col gap-6 pb-4">
+    <div id="fiche-marque" className="flex scroll-mt-24 iphone:scroll-mt-32 flex-col gap-6 pb-4">
       <div>
-        <button type="button" onClick={onRetour} className="-ml-1 flex min-h-11 items-center gap-0.5 pr-3 text-[15px] font-medium text-primary">
+        <RetourFiche label="Contacts" onClick={onRetour}><button type="button" onClick={onRetour} className="-ml-1 flex min-h-11 items-center gap-0.5 pr-3 text-[15px] font-medium text-primary">
           <ChevronLeft className="h-5 w-5" /> Contacts
-        </button>
+        </button></RetourFiche>
         <h2 className="mt-1 text-[22px] font-semibold tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]">{brand}</h2>
         <p className="mt-0.5 min-h-5 text-[13px] text-muted-foreground">{fiche?.resume}</p>
       </div>
@@ -165,7 +167,7 @@ export function FicheMarque({ brand, data, contacts, prospects, onRetour, onCont
         <LoadingRows bare rows={3} label="Chargement de la fiche" />
       ) : (
         <>
-          <PhraseAccueil>{fiche.phrase.map((m, i) => (m.fort ? <b key={i}>{m.texte}</b> : <span key={i}>{m.texte}</span>))}</PhraseAccueil>
+          <PhraseAccueil>{fiche.phrase.map((m, i) => (m.fort ? <b key={i}>{insecable(m.texte)}</b> : <span key={i}>{insecable(m.texte)}</span>))}</PhraseAccueil>
           {/* Téléphone : une seule colonne, dans l'ordre des `order-…` ; grand écran : deux colonnes. */}
           <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-7">
             <div className={COLONNE}>

@@ -1,3 +1,4 @@
+import { useIsPhone } from "@/lib/iosUi";
 import { relanceRefOf } from "@/lib/relance";
 import { recordReminder } from "@/lib/useRelanceInvoices";
 import { supabase } from "@/lib/supabase";
@@ -286,6 +287,7 @@ const matchTodoFilter = (f: TodoFilter, r: Row) =>
 type KpiId = "encours" | "retard" | "prioritaires" | "terminees";
 
 export function Todo() {
+  const telephone = useIsPhone();
   const [rows, setRows] = useState<Row[] | null>(() => getCache<Row[]>("todos"));
   const [error, setError] = useState(false);
   const { query } = useSearch();
@@ -1841,7 +1843,7 @@ export function Todo() {
     content = <div className="rounded-[20px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">Aucune tâche pour ces filtres.</div>;
   } else {
     content = (
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 iphone:pt-4">
         {groups.map((g) => (
           <section key={g.key}>
             <div className="flex items-center gap-2 px-1 pb-2">
@@ -1849,7 +1851,7 @@ export function Todo() {
               <h3 className="text-[13px] font-medium text-foreground">{g.label}</h3>
               <span className="ml-auto text-[12px] font-medium tabular-nums text-muted-foreground">{g.rows.length}</span>
             </div>
-            <ul className="flex flex-col gap-0.5 rounded-[20px] bg-surface p-1.5">{g.rows.map(renderRow)}</ul>
+            <ul className="lignes flex flex-col gap-0.5 iphone:[--retrait:46px] rounded-[20px] bg-surface p-1.5">{g.rows.map(renderRow)}</ul>
           </section>
         ))}
       </div>
@@ -2005,15 +2007,15 @@ export function Todo() {
           {/* Grands chiffres fins (style B, 5 déc. 2026) : chacun filtre la liste. */}
           {/* Pendant le chargement : les mêmes quatre cases, à la même hauteur (rien ne saute). */}
           {rows === null && (
-            <CardB className="mb-4 p-2 sm:p-3">
-              <div aria-hidden className="grid grid-cols-2 gap-1 sm:grid-cols-4">
+            <CardB className="mb-4 p-2 iphone:mb-1 iphone:bg-transparent iphone:p-0! sm:p-3">
+              <div aria-hidden className="tuiles grid grid-cols-2 gap-1 sm:grid-cols-4">
                 {KPIS.map((k) => <LoadingStat key={k.id} />)}
               </div>
             </CardB>
           )}
           {rows !== null && rows.length > 0 && (
-            <CardB className="mb-4 p-2 sm:p-3">
-              <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
+            <CardB className="mb-4 p-2 iphone:mb-1 iphone:bg-transparent iphone:p-0! sm:p-3">
+              <div className="tuiles grid grid-cols-2 gap-1 sm:grid-cols-4">
                 {KPIS.map((k) => (
                   <BigStat
                     key={k.id}
@@ -2131,7 +2133,7 @@ export function Todo() {
                   aria-busy={quickBusy || undefined}
                   enterKeyHint="done"
                   aria-label="Nouvelle tâche (ajout rapide)"
-                  placeholder="Nouvelle tâche, ex. « Relancer la marque demain »"
+                  placeholder={telephone ? "Nouvelle tâche" : "Nouvelle tâche, ex. « Relancer la marque demain »"}
                   className={cn("min-w-0 flex-1 bg-transparent text-[14px] text-foreground outline-none placeholder:text-faint", quickBusy && "opacity-60")}
                 />
                 <Kbd className="shrink-0 max-md:hidden">N</Kbd>

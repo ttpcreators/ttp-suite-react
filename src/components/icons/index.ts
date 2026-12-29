@@ -2,71 +2,46 @@
  * Bibliothèque d'icônes de l'app : TOUT le code importe ses icônes d'ici, jamais
  * directement de « lucide-react ».
  *
- *   • Les icônes courantes (facture, mail, calendrier, personne, document, cloche…)
- *     sont remplacées par les icônes TTP dessinées pour l'app (motif du toit, voir
- *     ./ttp-icons.tsx) : un seul changement ici les met à jour partout.
- *   • Les petites icônes d'interface (flèches, croix, plus, crayon…) restent celles
- *     de lucide, avec le trait fin et les angles vifs posés par index.css.
+ *   • Tout ce qui a un corps (maison, mail, facture, personne, crayon, corbeille…) est
+ *     plein, dans l'esprit de la barre du bas de l'iPhone : voir ./ttp-icons.tsx. Un seul
+ *     changement là-bas les met à jour partout, app et site.
+ *   • Les signes sans corps (flèches, croix, coche, plus, loupe, liste…) restent ceux de
+ *     lucide, au trait arrondi (index.css). La liste exacte est dans ./icons.test.ts.
  *
  * Un export nommé l'emporte sur le même nom venu de `export *` : c'est ce qui fait
- * passer « Receipt », « Mail »… sur la version TTP sans toucher aux pages.
+ * passer « Receipt », « Mail »… sur la version pleine sans toucher aux pages.
  */
 export * from "lucide-react";
 export {
-  // Favoris et pages
-  TtpHome as House, TtpHome as Home, TtpHome as LayoutDashboard,
-  TtpTodo as ListChecks, TtpTodo as SquareCheck, TtpTodo as SquareCheckBig, TtpTodo as CheckSquare,
-  TtpMail as Mail, TtpMail as MailOpen, TtpMail as Inbox,
-  TtpMessages as MessageSquare, TtpMessages as MessagesSquare, TtpMessages as MessageCircle,
-  TtpCollabs as Milestone, TtpCollabs as Handshake,
-  TtpPlanning as CalendarDays, TtpPlanning as Calendar,
-  TtpDeadline as CalendarClock, TtpDeadline as Hourglass,
-  // Talents
-  TtpPerson as Users, TtpPerson as UsersRound, TtpPerson as User, TtpPerson as UserRound,
-  TtpScouting as UserPlus,
-  TtpEngagement as Heart,
-  TtpEvolution as TrendingUp,
-  TtpPulse as Activity, TtpPulse as HeartPulse,
-  TtpMediakit as Image, TtpMediakit as ImageIcon,
-  TtpTag as Tag,
-  TtpCamera as Camera,
-  // Prospection
-  TtpContacts as Contact,
-  TtpSourcing as Radar, TtpSourcing as Binoculars,
-  TtpSend as Send,
-  TtpBuilding as Building2, TtpBuilding as Store,
-  TtpPhone as Phone,
-  // Collaborations
-  TtpBrief as FileText, TtpBrief as File,
-  TtpContract as ScrollText,
-  TtpGift as Gift,
-  TtpReport as FileChartColumn,
-  TtpIdea as Lightbulb,
-  TtpMission as Flag,
-  TtpPackage as Package,
-  TtpNote as StickyNote,
-  TtpTrophy as Trophy,
-  // Finance
-  TtpInvoice as Receipt, TtpInvoice as ReceiptText,
-  TtpBell as Bell, TtpBell as AlarmClock,
-  TtpTransfer as ArrowLeftRight,
-  TtpGains as Wallet,
-  TtpStats as BarChart3, TtpStats as ChartColumn, TtpStats as FileBarChart,
-  TtpTarget as Target,
-  // Intelligence, ressources, réglages
-  TtpSpark as Sparkles, TtpSpark as Sparkle, TtpSpark as Bot,
-  TtpHistory as History,
-  TtpFiles as Files,
-  TtpFolder as FolderOpen, TtpFolder as Folder,
-  TtpTemplate as LayoutTemplate,
-  TtpChecklist as CheckCircle2, TtpChecklist as CircleCheck,
-  TtpLock as KeyRound, TtpLock as Lock,
-  TtpSliders as Settings, TtpSliders as Settings2, TtpSliders as SlidersHorizontal,
-  TtpGuide as BookOpen,
-  TtpClock as Clock,
-  TtpRepeat as RefreshCw, TtpRepeat as Repeat,
-  TtpAlert as AlertTriangle, TtpAlert as TriangleAlert,
-  TtpStar as Star,
-  TtpSearch as Search,
-  TtpTrash as Trash2, TtpTrash as Trash,
+  // Une icône de l'app sous le nom que les pages connaissent
+  TtpHome as House, TtpHome as Home, TtpHome as LayoutDashboard, TtpChecklist as ListChecks,
+  TtpTodo as SquareCheck, TtpTodo as SquareCheckBig, TtpTodo as CheckSquare, TtpTodo as CheckCircle2,
+  TtpMail as Mail, TtpMessages as MessageSquare, TtpMessages as MessageCircle, TtpCollabs as Milestone,
+  TtpCollabs as Handshake, TtpPlanning as CalendarDays, TtpPlanning as Calendar, TtpDeadline as Hourglass,
+  TtpPerson as Users, TtpPerson as UsersRound, TtpUser as User, TtpUser as UserRound, TtpScouting as UserPlus,
+  TtpEngagement as Heart, TtpMediakit as Image, TtpMediakit as ImageIcon, TtpTag as Tag, TtpCamera as Camera,
+  TtpSourcing as Radar, TtpSourcing as Binoculars, TtpSend as Send, TtpBuilding as Building2,
+  TtpPhone as Phone, TtpBrief as FileText, TtpBrief as File, TtpContract as ScrollText, TtpGift as Gift,
+  TtpReport as FileChartColumn, TtpIdea as Lightbulb, TtpMission as Flag, TtpPackage as Package,
+  TtpNote as StickyNote, TtpTrophy as Trophy, TtpInvoice as Receipt, TtpInvoice as ReceiptText,
+  TtpBell as Bell, TtpGains as Wallet, TtpStats as BarChart3, TtpStats as ChartColumn,
+  TtpStats as FileBarChart, TtpTarget as Target, TtpSpark as Sparkles, TtpSpark as Sparkle,
+  TtpHistory as History, TtpFiles as Files, TtpFolder as FolderOpen, TtpFolder as Folder,
+  TtpTemplate as LayoutTemplate, TtpKey as KeyRound, TtpLock as Lock, TtpSettings as Settings,
+  TtpSettings as Settings2, TtpGuide as BookOpen, TtpClock as Clock, TtpAlert as AlertTriangle,
+  TtpAlert as TriangleAlert, TtpStar as Star, TtpTrash as Trash2, TtpTrash as Trash, CircleHelp as HelpCircle,
+  GalleryHorizontal as GalleryHorizontalEnd,
+  // Même nom des deux côtés
+  Inbox, MailOpen, Store, CalendarClock, HeartPulse, Contact, AlarmClock, Bot, SlidersHorizontal, Copy, Pencil,
+  PencilLine, PenLine, FilePen, NotebookPen, Eye, EyeOff, Download, FileDown, Upload, LogOut, Columns3,
+  Columns2, LayoutGrid, PanelsTopLeft, Save, Share, Share2, Smartphone, BellRing, Moon, Sun, Sunrise,
+  ShieldCheck, Shield, ShieldAlert, CircleAlert, MessageSquarePlus, MessageSquareText, MessagesSquare,
+  Clapperboard, Archive, Info, CircleCheck, XCircle, Globe, Keyboard, PanelLeftOpen, PanelLeftClose, Layers,
+  Unplug, Ban, CircleSlash, Film, Gauge, SquarePlus, Reply, Forward, Video, ImagePlus, Palette, WifiOff,
+  FileSignature, BriefcaseBusiness, Calculator, Table2, Languages, SquareArrowRight, ExternalLink, Timer,
+  BadgeCheck, Play, MousePointerClick, Monitor, Laptop, Scissors, Bug, SmilePlus, GalleryHorizontal,
+  CircleHelp, Landmark, Crown, CalendarRange, CalendarHeart, Compass, Mic, Music2, MonitorPlay, ImageOff,
+  Megaphone, Rows3, CircleDot, Wand2, PiggyBank, Bookmark, Flame, PhoneOutgoing, BookUser, Banknote, MapPin,
+  // Étoile en contour : retirer des favoris
+  EtoileVide as StarOff,
 } from "./ttp-icons";

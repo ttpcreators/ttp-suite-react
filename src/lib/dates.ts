@@ -66,6 +66,12 @@ export function fmtDay(v: unknown, locale = "fr-FR", now: Date = new Date()): st
   return d.toLocaleDateString(locale, { day: "numeric", month: "short", ...(year ? { year: "numeric" as const } : {}) });
 }
 
+/** « Mardi 29 décembre » : la date du jour en tête d'un accueil (app iPhone). */
+export function fmtDayTitle(locale = "fr-FR", now: Date = new Date()): string {
+  const d = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(now);
+  return d.charAt(0).toUpperCase() + d.slice(1);
+}
+
 /** Une date et l'heure, seulement quand l'heure est l'information : « 21 oct. à 18:44 ». */
 export function fmtDayTime(v: unknown, locale = "fr-FR", now: Date = new Date()): string {
   const d = asDate(v);

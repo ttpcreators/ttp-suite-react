@@ -3,6 +3,7 @@ import { RefreshCw } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { refreshNow } from "@/lib/useLive";
 import { useT } from "@/lib/i18n";
+import { haptic } from "@/lib/haptics";
 
 /*
  * « Tirer pour actualiser » (mode iPhone) : en haut d'une page, tirer vers le bas
@@ -36,7 +37,9 @@ export function PullToRefresh({ scrollRef }: { scrollRef: RefObject<HTMLElement 
         if (dist) setPull((dist = 0));
         return;
       }
+      const avant = dist;
       dist = Math.min(dy * 0.5, 120);
+      if (avant < THRESHOLD && dist >= THRESHOLD) haptic("seuil");
       setPull(dist);
     };
     const onEnd = () => {

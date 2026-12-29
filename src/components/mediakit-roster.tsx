@@ -103,7 +103,7 @@ export function MediakitRoster({
           </HelpTip>
         )}
       </p>
-      <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+      <div className="lignes overflow-hidden rounded-2xl border border-border bg-surface">
         {rows.map(({ c, affiche, date, inactif, url }, i) => {
           const vieux = chiffresAnciens(date);
           return (

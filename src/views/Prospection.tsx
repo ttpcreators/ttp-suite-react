@@ -1,3 +1,4 @@
+import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/fetchAllRows";
 import { cn } from "@/lib/utils";
@@ -763,7 +764,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
             {query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune"}
           </div>
         ) : (
-          <div className="flex flex-col gap-0.5 rounded-[24px] bg-surface p-3">
+          <div className="lignes flex flex-col gap-0.5 rounded-[24px] bg-surface p-3">
             {liste.map((d) => {
               const ct = contactDeMarque(d.marque);
               return (
@@ -810,7 +811,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
         {bento}
         {toolbar}
         <div className="grid items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
-          <div className={cn(phoneDetail && "max-lg:hidden")}>
+          <div className={cn("min-w-0", phoneDetail && "max-lg:hidden")}>
             <MasterList
               groups={stages.map((st) => ({ key: st, label: stageLabel(st), items: filtered.filter((r) => stageKey(r.stage) === st) }))}
               selectedId={sel?.id}
@@ -833,9 +834,9 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
           </div>
           {sel && (
             <div className={cn("min-w-0", !phoneDetail && "max-lg:hidden")}>
-              <button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex min-h-11 items-center gap-1 text-[16px] font-medium text-primary lg:hidden">
+              <RetourFiche label="Négociations" onClick={() => setPhoneDetail(false)} ouvert={phoneDetail}><button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex min-h-11 items-center gap-1 text-[16px] font-medium text-primary lg:hidden">
                 <ChevronLeft className="h-4 w-4" /> Négociations
-              </button>
+              </button></RetourFiche>
               {(() => {
                 const ct = contactOf(sel);
                 const rowsInfo: [string, ReactNode][] = [
@@ -981,12 +982,12 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
             (row) => stageKey(row.stage) === stage,
           );
           return (
-            <div key={stage}>
+            <section key={stage}>
               <div className="flex items-center justify-between px-1.5 pb-3">
-                <span className="text-[12px] font-medium text-foreground">
+                <h3 className="text-[12px] font-medium text-foreground">
                   {stageLabel(stage)}
-                </span>
-                <span className="text-[10px] font-semibold text-muted-foreground">
+                </h3>
+                <span className="text-[10px] font-semibold tabular-nums text-muted-foreground">
                   {cards.length}
                 </span>
               </div>
@@ -995,7 +996,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                   <div
                     key={card.id}
                     className={cn(
-                      "rounded-xl bg-surface p-3.5 transition-colors hover:bg-rowhover",
+                      "rounded-xl bg-surface p-3.5 transition-colors hover:bg-rowhover iphone:rounded-[24px] iphone:px-4",
                     )}
                   >
                     <div className="flex items-center gap-2">
@@ -1081,7 +1082,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                   </div>
                 ))}
               </div>
-            </div>
+            </section>
           );
         })}
       </div>

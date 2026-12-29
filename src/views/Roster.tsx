@@ -1,3 +1,6 @@
+import { estMiseEnPageIphone } from "@/lib/appNative";
+import { useIsPhone } from "@/lib/iosUi";
+import { useIntent } from "@/lib/openIntent";
 import { parseCommissionPct } from "@/lib/commission";
 import { useEffect, useState } from "react";
 import { typeHandle } from "@/lib/touches";
@@ -137,6 +140,11 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
   const activity = useActivityEvents("agency");
 
   const [formOpen, setFormOpen] = useState(false);
+  const telephone = useIsPhone();
+  useIntent("roster:new", () => {
+    onShow?.();
+    setFormOpen(true);
+  });
   const [name, setName] = useState("");
   const [handle, setHandle] = useState("");
   const [niche, setNiche] = useState("");
@@ -322,6 +330,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
   // (factures encore là) n'y entre pas.
   const totalCa = rows.reduce((a, c) => a + (caByCreator[c.name.trim().toLowerCase()] ?? 0), 0);
   const caOf = (name: string) => caByCreator[name.trim().toLowerCase()] ?? 0;
+  const iphone = estMiseEnPageIphone();
   const kpis = [
     { label: "Créateurs actifs", value: String(actives.length), foot: `sur ${rows.length} au roster` },
     { label: "Abonnés cumulés", value: totalFollowers ? fmtCompact(totalFollowers) : "—", foot: "tous réseaux, créateurs actifs" },
@@ -341,18 +350,22 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
           {rows.length} créateur{rows.length > 1 ? "s" : ""} représenté
           {rows.length > 1 ? "s" : ""}
         </div>
-        <AddButton
-          label="Créateur"
-          onClick={() => {
-            onShow?.();
-            setFormOpen(true);
-          }}
-        />
+        {/* Téléphone : « Créateur » est dans le « + » de la barre du bas. */}
+        {!telephone && (
+          <AddButton
+            label="Créateur"
+            onClick={() => {
+              onShow?.();
+              setFormOpen(true);
+            }}
+          />
+        )}
       </PageHeaderRow>
 
-      {/* Chiffres clés : une carte blanche, grands chiffres fins (style B) */}
-      {rows.length > 0 && (
-        <div className="mb-4 grid grid-cols-2 gap-x-4 gap-y-5 rounded-[24px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
+      {/* Chiffres clés : une carte blanche, grands chiffres fins (style B). App iPhone : la liste d'abord,
+          les chiffres dessous, en lignes. */}
+      {rows.length > 0 && !iphone && (
+        <div className="tuiles mb-4 grid grid-cols-2 gap-x-4 gap-y-5 rounded-[24px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
           {kpis.map((k) => (
             <div key={k.label} className="flex min-w-0 flex-col px-1 py-1">
               <span className="text-[12px] text-muted-foreground sm:text-[13px]">{k.label}</span>
@@ -397,7 +410,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
 
       {rows.length > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <PillSearch value={pageQ} onChange={setPageQ} placeholder="Rechercher un créateur, un @…" />
+          <PillSearch value={pageQ} onChange={setPageQ} placeholder="Rechercher" />
           <FilterPanel
             groups={[
               {
@@ -450,7 +463,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
           {/* Ordinateur : un créateur = une carte. Téléphone (déc. 2026) : une seule carte blanche
               (la carte commune : coins de 20 px et bord fin, en clair comme en sombre), lignes
               séparées par un filet, sans pastilles ni boutons qui écrasent le nom. */}
-          <div className="flex flex-col max-md:divide-y max-md:divide-border max-md:overflow-hidden max-md:rounded-[20px] max-md:border max-md:border-border max-md:bg-surface max-md:shadow-card md:gap-2">
+          <div className="lignes flex flex-col iphone:[--retrait:69px] max-md:divide-y max-md:divide-border max-md:overflow-hidden max-md:rounded-[20px] max-md:border max-md:border-border max-md:bg-surface max-md:shadow-card md:gap-2">
           {filtered.map((c) => {
             const label = STATUS_LABEL[c.status] ?? "ACTIF";
             const dot = statusDot(c.status);
@@ -482,12 +495,12 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
                       {c.handle}
                       {c.niche && <span className="md:hidden"> · {c.niche}</span>}
                       {(() => {
-                        // Fiche incomplète : « Fiche 57 % » (orange sous le seuil), détail dans la fiche.
+                        // Fiche incomplète : « Fiche 57 % » (orange sous le seuil), détail dans la fiche. App iPhone : la place manque, dans la fiche seulement.
                         if (!c.fiche) return null; // roster en cache d'une version précédente
                         const f = ficheCompletude(c.fiche, signes);
                         if (f.pct >= 100) return null;
                         return (
-                          <span className={cn("tabular-nums", f.pct < SEUIL_FICHE && TONE_TEXT.wait)} title={`Manque : ${f.manque.map((m) => m.label.toLowerCase()).join(", ")}`}>
+                          <span className={cn("tabular-nums iphone:hidden", f.pct < SEUIL_FICHE && TONE_TEXT.wait)} title={`Manque : ${f.manque.map((m) => m.label.toLowerCase()).join(", ")}`}>
                             {c.handle || c.niche ? " · " : ""}Fiche {f.pct} %
                           </span>
                         );
@@ -623,6 +636,19 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
           })}
           </div>
         </div>
+      )}
+      {iphone && rows.length > 0 && (
+        <section aria-label="En chiffres" className="lignes mt-3 rounded-[20px] bg-surface">
+          <div data-titre className="px-4 pb-2.5 pt-3.5">
+            <h2 className="text-[17px] font-medium leading-tight text-foreground">En chiffres</h2>
+          </div>
+          {kpis.map((k) => (
+            <div key={k.label} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5">
+              <span className="text-[17px] text-foreground">{k.label}</span>
+              <span className="shrink-0 text-[17px] tabular-nums text-muted-foreground">{k.value}</span>
+            </div>
+          ))}
+        </section>
       )}
     </>
   );

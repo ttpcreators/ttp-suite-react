@@ -148,7 +148,7 @@ export type TabsProps = {
   wrap?: boolean;
 };
 
-export function Tabs({ items, value, defaultValue, onValueChange, activation = "automatic", renderPanel, label: labelProp, className = "", panelClassName = "", size = "md", fullWidth = false, wrap = false }: TabsProps) {
+export function Tabs({ items, value, defaultValue, onValueChange, activation = "automatic", renderPanel, label: labelProp, className = "", panelClassName = "", size = "md", fullWidth: large = false, wrap = false }: TabsProps) {
   const t = useT();
   const label = labelProp ?? t("Onglets");
   const sm = size === "sm";
@@ -164,7 +164,11 @@ export function Tabs({ items, value, defaultValue, onValueChange, activation = "
   // Téléphone, 4 onglets ou plus (sauf barre pleine largeur, faite pour tenir) : menu déroulant
   // au lieu d'une rangée qui défile ou passe à la ligne (Marc, déc. 2026).
   const phone = useIsPhone();
-  const asDropdown = phone && !fullWidth && items.length >= 4;
+  const asDropdown = phone && !large && items.length >= 4;
+  // Téléphone : la barre prend la largeur de la page (onglets à parts égales), comme un sélecteur
+  // d'iOS. Réduite à des icônes (affichage liste ou colonnes), elle garde sa taille.
+  const etiree = phone && !large && !wrap && items.every((i) => !i.hideLabel);
+  const fullWidth = large || etiree;
 
   useIso(() => {
     const node = tabRefs.current[selectedIndex];
@@ -243,12 +247,13 @@ export function Tabs({ items, value, defaultValue, onValueChange, activation = "
   }
 
   return (
-    <div className={cn("min-w-0 max-w-full", className)}>
+    <div className={cn("min-w-0 max-w-full", etiree && "flex-auto", className)}>
       <div
         {...tabs.tabListProps}
         ref={rowRef}
         style={wrap ? undefined : fadeStyle}
         aria-label={label}
+        data-piste
         className={cn(
           "relative flex max-w-full gap-0.5 overflow-x-auto overscroll-x-contain rounded-[16px] bg-surface p-[3px] shadow-card ring-1 ring-inset ring-border [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
           // Une seule ligne qui défile au doigt (iOS) ; `wrap` pour les filtres à nombreuses options.
@@ -260,14 +265,15 @@ export function Tabs({ items, value, defaultValue, onValueChange, activation = "
       >
         {/* Indicateur glissant (fond de l'onglet actif) : animé via `animate` (un simple
             `style` ne déclenche pas le ressort). Masqué si aucune valeur ne correspond. */}
-        <motion.span
+        {ind.ready && <motion.span
           aria-hidden
+          data-pouce
           // Fond blanc (Marc, 22/12) : l'onglet choisi prend le gris des champs.
-          className={cn("pointer-events-none absolute bg-field", lg ? "rounded-[11px]" : "rounded-[9px]")}
+          className={cn("pointer-events-none absolute bg-field", lg ? "rounded-[16px]" : sm ? "rounded-[14px]" : "rounded-[12px]")}
           initial={false}
-          animate={{ left: ind.x, top: ind.y, width: ind.width, height: ind.height, opacity: ind.ready && selectedIndex >= 0 ? 1 : 0 }}
-          transition={reduced || !ind.ready ? { duration: 0 } : INDICATOR}
-        />
+          animate={{ left: ind.x, top: ind.y, width: ind.width, height: ind.height, opacity: selectedIndex >= 0 ? 1 : 0 }}
+          transition={reduced ? { duration: 0 } : INDICATOR}
+        />}
         {items.map((item, index) => {
           const selected = item.value === tabs.value;
           return (

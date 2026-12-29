@@ -19,7 +19,12 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "jetonNotifs", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pastille", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "fermerNotifs", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "barre", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "barreVisible", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "vibrer", returnType: CAPPluginReturnNone),
+        CAPPluginMethod(name: "apercu", returnType: CAPPluginReturnPromise),
     ]
+    private var barreMenu: TTPBarre?
 
     /// Lien touché avant que la page soit prête (app fermée) : gardé, puis remis au pont.
     private static weak var actif: TTPNatif?
@@ -72,6 +77,74 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
     @objc func retirerFaites(_ call: CAPPluginCall) {
         Magasin.retirer(faites: call.getArray("ids", String.self) ?? [])
         call.resolve()
+    }
+
+    // MARK: Barre de menu et vibrations
+
+    @objc func barre(_ call: CAPPluginCall) {
+        let onglets = (call.getArray("onglets", JSObject.self) ?? []).compactMap { TTPNatif.ligne($0, taille: 19) }
+        let rond = call.getObject("rond").map { r in
+            TTPBarre.Rond(titre: r["titre"] as? String ?? "", icone: TTPNatif.symbole(r["symbole"], taille: 21) ?? TTPNatif.image(r["icone"]), pastille: r["pastille"] as? String, actif: r["actif"] as? Bool ?? false,
+                          actions: (r["actions"] as? [JSObject] ?? []).compactMap { TTPNatif.ligne($0) })
+        }
+        guard !onglets.isEmpty else { return call.reject("onglets manquants") }
+        DispatchQueue.main.async {
+            guard let vue = self.bridge?.viewController?.view else { return call.reject("vue absente") }
+            let b = self.barreMenu ?? {
+                let b = TTPBarre()
+                b.surOnglet = { [weak self] id in self?.notifyListeners("onglet", data: ["id": id]) }
+                b.surAction = { [weak self] id in self?.notifyListeners("action", data: ["id": id]) }
+                b.poser(dans: vue)
+                self.barreMenu = b
+                return b
+            }()
+            b.montrer(onglets, actif: call.getString("actif"), rond: rond, sombre: call.getBool("sombre") ?? false, pastille: TTPNatif.couleur(call.getString("pastille")))
+            call.resolve()
+        }
+    }
+
+    @objc func barreVisible(_ call: CAPPluginCall) {
+        let oui = call.getBool("visible") ?? false
+        let anime = call.getBool("anime") ?? true
+        DispatchQueue.main.async {
+            self.barreMenu?.afficher(oui, anime: anime)
+            call.resolve()
+        }
+    }
+
+    @objc func vibrer(_ call: CAPPluginCall) {
+        let type = call.getString("type") ?? ""
+        DispatchQueue.main.async { TTPVibration.jouer(type) }
+    }
+
+    @objc func apercu(_ call: CAPPluginCall) {
+        let url = call.getString("url") ?? "", nom = call.getString("nom") ?? "Document"
+        DispatchQueue.main.async {
+            guard let hote = self.bridge?.viewController else { return call.reject("Écran absent") }
+            TTPApercu.ouvrir(url, nom: nom, depuis: hote) { $0 ? call.resolve(["ouvert": true]) : call.reject("Fichier illisible") }
+        }
+    }
+
+    private static func ligne(_ o: JSObject, taille: CGFloat? = nil) -> TTPBarre.Ligne? {
+        guard let id = o["id"] as? String, let titre = o["titre"] as? String else { return nil }
+        return .init(id: id, titre: titre, icone: symbole(o["symbole"], taille: taille) ?? image(o["icone"]), pastille: o["pastille"] as? String)
+    }
+
+    /// Icône dessinée par la page (PNG en base64, 3 pixels par point), teintée par iOS.
+    /// Une icône d'iOS (SF Symbols) ; `taille` absente : la taille du système, pour un menu.
+    private static func symbole(_ v: Any?, taille: CGFloat?) -> UIImage? {
+        guard let nom = v as? String else { return nil }
+        return UIImage(systemName: nom, withConfiguration: taille.map { UIImage.SymbolConfiguration(pointSize: $0, weight: .medium) })
+    }
+
+    private static func image(_ v: Any?) -> UIImage? {
+        guard let t = v as? String, let d = Data(base64Encoded: t) else { return nil }
+        return UIImage(data: d, scale: 3)?.withRenderingMode(.alwaysTemplate)
+    }
+
+    private static func couleur(_ hex: String?) -> UIColor? {
+        guard let hex, hex.count == 7, let n = UInt32(hex.dropFirst(), radix: 16) else { return nil }
+        return UIColor(red: CGFloat(n >> 16 & 255) / 255, green: CGFloat(n >> 8 & 255) / 255, blue: CGFloat(n & 255) / 255, alpha: 1)
     }
 
     // MARK: Notifications

@@ -543,6 +543,26 @@ export function Contacts() {
   const [city, setCity] = useState("");
   const [origine, setOrigine] = useState("");
   const [origineDetail, setOrigineDetail] = useState("");
+  const resetForm = () => {
+    setEditId(null);
+    setBrand("");
+    setFirstName("");
+    setLastName("");
+    setRole("");
+    setTag("Marque");
+    setTagOld("");
+    setEmail("");
+    setPhone("");
+    setInsta("");
+    setCity("");
+    setOrigine("");
+    setOrigineDetail("");
+  };
+  const openAdd = () => {
+    resetForm();
+    setFormOpen(true);
+  };
+  useIntent("contact:new", openAdd);
 
   const [tagFilter, setTagFilter] = useState<string>(ALL_TAGS);
   const [contactFilter, setContactFilter] = useStickyState("contacts:suivi", ["all", "contacted", "never", "relancer"] as const, "all"); // déjà échangé ?
@@ -843,25 +863,6 @@ export function Contacts() {
     ...ORIGINES.filter((o) => origineCount.has(o.key)).map((o) => ({ value: o.key, label: `${o.label} (${origineCount.get(o.key)})` })),
   ];
 
-  const resetForm = () => {
-    setEditId(null);
-    setBrand("");
-    setFirstName("");
-    setLastName("");
-    setRole("");
-    setTag("Marque");
-    setTagOld("");
-    setEmail("");
-    setPhone("");
-    setInsta("");
-    setCity("");
-    setOrigine("");
-    setOrigineDetail("");
-  };
-  const openAdd = () => {
-    resetForm();
-    setFormOpen(true);
-  };
   const startEdit = (r: Row) => {
     setMarque(null); // le formulaire est au-dessus de la liste
     setEditId(r.id);
@@ -1387,7 +1388,7 @@ export function Contacts() {
               }
             }}
             className={cn(
-              "flex cursor-pointer items-center gap-3 rounded-[20px] px-2.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 sm:px-3",
+              "flex cursor-pointer items-center gap-3 rounded-[20px] px-2.5 py-2.5 iphone:px-3.5 iphone:py-3 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 sm:px-3",
               on ? "bg-primary/[0.06] ring-[1.5px] ring-inset ring-primary" : "hover:bg-rowhover",
             )}
           >
@@ -1412,7 +1413,7 @@ export function Contacts() {
                     ouvrirMarque(marqueDe(row));
                   }}
                   title={`Voir ${title}`}
-                  className="block max-w-full truncate text-left text-[14px] font-semibold text-foreground underline-offset-4 hover:underline"
+                  className="block max-w-full truncate text-left text-[14px] font-semibold text-foreground underline-offset-4 hover:underline iphone:-my-2.5! iphone:min-h-0!"
                 >
                   {title}
                 </button>
@@ -2020,7 +2021,7 @@ export function Contacts() {
             />
           )}
           {total > 0 && !iosPhone && (
-            <div className="mb-5 grid grid-cols-2 gap-x-4 gap-y-4 rounded-[24px] bg-surface p-4 sm:p-5 @2xl:grid-cols-4">
+            <div className="tuiles mb-5 grid grid-cols-2 gap-x-4 gap-y-4 rounded-[24px] bg-surface p-4 sm:p-5 @2xl:grid-cols-4">
               <div className={kpiCell}>
                 <span className={kpiLabel}>Répertoire</span>
                 <span className={kpiValue}>{total}</span>
@@ -2267,12 +2268,12 @@ export function Contacts() {
                     {g.type}
                     <span className="text-[12px] font-normal tabular-nums text-muted-foreground">{g.items.length}</span>
                   </h3>
-                  <ul className="flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5">{g.items.map((i) => renderRow(i.contact))}</ul>
+                  <ul className="lignes flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5">{g.items.map((i) => renderRow(i.contact))}</ul>
                 </section>
               ))}
             </div>
           ) : (
-            <ul className="flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5">{filtered.map(renderRow)}</ul>
+            <ul className="lignes flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5">{filtered.map(renderRow)}</ul>
           )}
         </div>
 
