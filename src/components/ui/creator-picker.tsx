@@ -93,7 +93,7 @@ export function CreatorPicker({
           type="button"
           aria-label={ariaLabel}
           className={cn(
-            "inline-flex h-[42px] w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 text-[13px] text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring",
+            "champ inline-flex h-[42px] w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 text-[13px] text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring",
             className,
           )}
         >

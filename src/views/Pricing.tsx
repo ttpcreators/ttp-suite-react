@@ -877,7 +877,7 @@ function CreatorSearch({ creators, value, onChange }: { creators: CreatorLite[];
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" aria-label="Créateur" className="flex h-[42px] w-full min-w-0 items-center gap-2 rounded-[14px] border border-border bg-surface px-3 text-[13px] text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring">
+        <button type="button" aria-label="Créateur" className="champ flex h-[42px] w-full min-w-0 items-center gap-2 rounded-[14px] border border-border bg-surface px-3 text-[13px] text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring">
           {picked ? (
             <>
               <CreatorAvatar name={picked.name} photoUrl={picked.photo_url} className="h-6 w-6 shrink-0 rounded-full text-[10px]" />

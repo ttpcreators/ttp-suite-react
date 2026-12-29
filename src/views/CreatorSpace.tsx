@@ -715,6 +715,8 @@ export function CreatorSpace({
         setMissionId(null);
         lsSet("ttp:cs-tab", next);
         if (next === "todo" && l.item) requestIntent("cs-todo:open", l.item);
+        // Widget de l'iPhone sur un rendez-vous : l'agenda s'ouvre sur sa fiche.
+        if (next === "planning" && l.item) setPlanningFocus(l.item);
         return;
       }
       if (l.open !== "cs-mails") return;
@@ -4792,7 +4794,8 @@ export function CreatorSpace({
                 setTab(kind === "brief" ? "briefs" : kind === "facture" ? "facturation" : kind === "contrat" || kind === "exclu" ? "documents" : kind === "anniv" ? "infos" : "todo")
               }
               creators={[]}
-              focusId={planningFocus}
+              // Ouverture à froid : on attend les rendez-vous avant de chercher celui du lien.
+              focusId={events.length ? planningFocus : null}
               onFocusDone={() => setPlanningFocus(null)}
               // Évènement partagé (« A, B ») : la RLS refuserait l'écriture → lecture seule.
               isReadOnly={(e) => (e.who ?? "").includes(",")}

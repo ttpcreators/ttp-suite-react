@@ -75,7 +75,7 @@ export function CachetField({ value, onChange, onInvalid, label = "Cachet", clas
       <Picker ariaLabel={`${label} : nature`} placeholder="Nature" value={st.nature} onChange={(v) => update({ nature: v as NatureCachet | "" })} options={NATURE_OPTIONS} />
       {withAmount && (
         <div className="flex items-center gap-2">
-          <div className="flex h-[42px] min-w-0 flex-1 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm text-foreground transition-shadow focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
+          <div className="champ flex h-[42px] min-w-0 flex-1 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm text-foreground transition-shadow focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
             <input
               inputMode="decimal"
               aria-label={`${label} : montant HT`}

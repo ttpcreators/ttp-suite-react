@@ -10,6 +10,8 @@ struct Suivant {
     var icone: String
     /// « Dans 49 min », « Demain », « À publier jeudi ».
     var quand: String
+    /// Quand le titre prend deux lignes, l'heure remonte ici : « Demain 10:00 », « Dans 3 h · 14:30 ».
+    var quandHeure: String?
     var titre: String
     var detail: String
     /// Au-dessus de l'heure, une seule ligne : l'heure d'abord, iOS coupe la fin.
@@ -55,9 +57,10 @@ extension Etat {
         }
         if let r {
             let demain = Mots.jours(de: maintenant, a: r.date) > 0, heure = m.heure(r.date)
-            let minutes = r.date.timeIntervalSince(maintenant) / 60
+            let minutes = r.date.timeIntervalSince(maintenant) / 60, quand = m.dans(r, maintenant)
             return Suivant(
-                icone: icone(r), quand: m.dans(r, maintenant), titre: sansMontant(r.titre),
+                icone: icone(r), quand: quand,
+                quandHeure: r.journee || minutes <= 60 ? nil : quand + (demain ? " " : " · ") + heure, titre: sansMontant(r.titre),
                 detail: r.journee ? m.t("Toute la journée", "All day") : [heure, r.detail].filter { !$0.isEmpty }.joined(separator: " · "),
                 ligne: (demain ? m.t("Demain ", "Tomorrow ") : "") + (r.journee ? "" : heure + " ") + sansMontant(r.titre),
                 url: r.url, debut: !r.journee && minutes > 0 && minutes <= 60 ? r.date : nil
@@ -98,28 +101,46 @@ struct VerrouProchainVue: View {
         .widgetURL(lien(s.url))
     }
 
+    /// Le nom de la marque est souvent à la fin du titre : plutôt deux lignes de titre que des points.
     var bloc: some View {
+        ViewThatFits(in: .horizontal) {
+            lignes(17, longues: false)
+            lignes(15, longues: false)
+            lignes(15, longues: true)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    func lignes(_ corps: CGFloat, longues: Bool) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             HStack(spacing: 5) {
                 Image(systemName: s.icone).font(.system(size: 13, weight: .semibold)).accessibilityHidden(true)
-                Text(s.quand).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                Text(longues ? s.quandHeure ?? s.quand : s.quand).font(.system(size: 15, weight: .semibold)).lineLimit(1)
             }
             .widgetAccentable()
-            Text(s.titre).font(.system(size: 17, weight: .semibold)).lineLimit(s.detail.isEmpty ? 2 : 1)
-            if let d = s.debut {
+            .sansPeser()
+            Text(s.titre).font(.system(size: corps, weight: .semibold)).lineLimit(longues ? 2 : 1)
+            if longues {
+                EmptyView()
+            } else if let d = s.debut {
                 HStack(spacing: 7) {
                     Text(d, format: .dateTime.hour().minute()).font(.system(size: 14))
                     ProgressView(timerInterval: d.addingTimeInterval(-3600)...d, countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() })
                         .progressViewStyle(.linear).widgetAccentable().accessibilityHidden(true)
                 }
+                .sansPeser()
             } else if !s.detail.isEmpty {
-                Text(s.detail).font(.system(size: 14)).foregroundStyle(.secondary).lineLimit(1)
+                Text(s.detail).font(.system(size: 14)).foregroundStyle(.secondary).lineLimit(1).sansPeser()
             }
         }
         .minimumScaleFactor(0.8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
     }
+}
+
+private extension View {
+    /// Seul le titre décide s'il faut deux lignes : le reste ne compte pas dans la largeur voulue.
+    func sansPeser() -> some View { frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading) }
 }
 
 /// « Ma journée » : trois lignes, chacune avec son icône.
@@ -131,7 +152,7 @@ struct VerrouJourneeVue: View {
             ForEach(Array(rangs.enumerated()), id: \.offset) { _, r in
                 HStack(spacing: 6) {
                     Image(systemName: r.icone).font(.system(size: 12, weight: .semibold)).frame(width: 17).widgetAccentable().accessibilityHidden(true)
-                    Text("\(Text(r.fort).fontWeight(.semibold))\(r.fort.isEmpty ? "" : " ")\(r.texte)").font(.system(size: 15))
+                    Text("\(Text(r.fort).fontWeight(.semibold))\(r.fort.isEmpty ? "" : " ")\(r.texte)").font(.system(size: 14)).allowsTightening(true)
                 }
             }
         }

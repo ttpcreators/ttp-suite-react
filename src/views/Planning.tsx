@@ -17,6 +17,7 @@ import { evenementInterne } from "@/lib/todoVisibility";
 import { FolderTabs, type FolderTabItem } from "@/components/ui/folder-tabs";
 import { useVisitedTabs } from "@/lib/useVisitedTabs";
 import { useNavSub, useSetNavSub } from "@/lib/navSub";
+import { useIntent } from "@/lib/openIntent";
 import { IgPlanner } from "@/components/IgPlanner";
 import { KIND_LABEL, type PlanKind } from "@/lib/igPlanner";
 import { useAppState, type AppState } from "@/lib/appState";
@@ -38,6 +39,7 @@ import { LoadingRows } from "@/components/ui/loading";
 export function Planning() {
   const [tab, setTab] = useState<"agenda" | "instagram">("agenda");
   const [focus, setFocus] = useState<string | null>(null);
+  const [rdv, setRdv] = useState<string | null>(null);
   const sub = useNavSub();
   const setNavSub = useSetNavSub();
   useEffect(() => {
@@ -47,6 +49,11 @@ export function Planning() {
     setTab(v);
     setNavSub(v);
   };
+  useIntent("event:open", (id) => {
+    if (!id) return;
+    go("agenda");
+    setRdv(id);
+  });
   // Onglet ouvert une fois = gardé monté (masqué) : une légende de post en cours n'est pas perdue.
   const visited = useVisitedTabs(tab);
   return (
@@ -55,6 +62,8 @@ export function Planning() {
       {visited.includes("agenda") && (
         <div hidden={tab !== "agenda"}>
           <Agenda
+            rdv={rdv}
+            onRdvOuvert={() => setRdv(null)}
             onOpenPost={(id) => {
               setFocus(id);
               go("instagram");
@@ -116,7 +125,7 @@ function resumeDuJour(evs: Ev[]): string {
   return `${list} aujourd’hui`;
 }
 
-function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
+function Agenda({ onOpenPost, rdv, onRdvOuvert }: { onOpenPost: (id: string) => void; rdv: string | null; onRdvOuvert: () => void }) {
   const phone = useIsPhone();
   const [rows, setRows] = useState<Ev[] | null>(() => getCache<Ev[]>("events"));
   // Échéances briefs + to-do datées, superposées en lecture seule.
@@ -386,6 +395,8 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
           window.dispatchEvent(new CustomEvent("ttp-navigate", { detail }));
         }}
         creators={creators}
+        focusId={rdv}
+        onFocusDone={onRdvOuvert}
         navAdd
         collabLinks
         toolbarExtra={
