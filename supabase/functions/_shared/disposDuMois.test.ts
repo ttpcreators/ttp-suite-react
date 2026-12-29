@@ -41,7 +41,7 @@ describe("dispos du mois : outils", () => {
     expect(slugDispos("2026-12", "A7k2")).toBe("dispos-2026-12-a7k2");
     expect(slugDispos("2026-12", "")).toMatch(/^dispos-2026-12-[0-9a-f]{12}$/);
     const h = hasardSlug();
-    expect(h).toMatch(/^[0-9a-f]{20}$/);
+    expect(h).toMatch(/^[0-9a-f]{12}$/);
     expect(hasardSlug()).not.toBe(h);
     expect(slugDispos("2026-12", h)).toBe(`dispos-2026-12-${h}`);
     expect(slugDispos("2026-12", h)).toMatch(/^[a-z0-9-]{3,60}$/);
