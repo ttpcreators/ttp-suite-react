@@ -142,7 +142,7 @@ const preparer: AdminTool = {
   name: "preparer_page_vente",
   title: "Préparer une page de vente",
   description:
-    "Prépare le BROUILLON de la page de vente d'une marque, avec un à trois créateurs : chiffres et photo du media kit, dossier de vente de chacun, trois formules (dont une sur 3 mois) au prix de la grille. À appeler dès qu'une marque est intéressée, après ouvrir_deal. La marque n'en voit rien. Vérifie l'exclusivité. Une page existe déjà pour cette négociation ou cette marque : elle est rendue telle quelle, sauf `nouvelle: true`. Ensuite, écris l'idée de vidéo pour CETTE marque avec modifier_page_vente.",
+    "Prépare le BROUILLON de la page de vente d'une marque, avec un à trois créateurs : chiffres et photo du media kit, dossier de vente de chacun, trois formules (dont une sur 3 mois) au prix de la grille. À appeler dès qu'une marque est intéressée, après ouvrir_deal. La marque n'en voit rien. Vérifie l'exclusivité. Une page existe déjà pour cette négociation ou cette marque : elle est rendue telle quelle, sauf `nouvelle: true`. Ensuite, écris l'idée de vidéo et les phrases pour CETTE marque avec modifier_page_vente, courtes et persuasives.",
   inputSchema: {
     type: "object",
     properties: {
@@ -207,7 +207,7 @@ const modifierPage: AdminTool = {
   name: "modifier_page_vente",
   title: "Modifier une page de vente ou le dossier d'un créateur",
   description:
-    "Change ce que tu veux dans une page de vente : langue (fr ou en), textes, images, vidéos, idée, chiffres, prix, formules, options, conditions, date. `page` seule : toute la page. `page` et `createur` : son bloc dans cette page (accroche, photo, vues, chiffres.1.valeur, prix.un…). `createur` seul : son dossier de vente, repris dans ses prochaines pages (accroche, photo, vues, chiffres, ouverture.image, ouverture.video, idee, prix). Écrit le BROUILLON : la marque garde la version en ligne jusqu'à la prochaine mise en ligne. Tout est fait ou rien. Les éléments d'une liste se comptent à partir de 1 (ou par leur nom). Images et vidéos : seulement celles déposées dans l'app. Un chiffre se lit dans le media kit, jamais inventé.",
+    "Change ce que tu veux dans une page de vente : langue (fr ou en), textes, images, vidéos, idée, chiffres, prix, formules, options, conditions, date. `page` seule : toute la page. `page` et `createur` : son bloc dans cette page (accroche, photo, vues, chiffres.1.valeur, prix.un…). `createur` seul : son dossier de vente, repris dans ses prochaines pages (accroche, photo, vues, chiffres, ouverture.image, ouverture.video, idee, prix). Écrit le BROUILLON : la marque garde la version en ligne jusqu'à la prochaine mise en ligne. Tout est fait ou rien. Les éléments d'une liste se comptent à partir de 1 (ou par leur nom). Images et vidéos : seulement celles déposées dans l'app. Un chiffre se lit dans le media kit, jamais inventé. Écris pour convaincre une marque pressée, sur son téléphone : une idée par texte, une phrase courte (ouverture 110 signes, le reste 90 au plus), ce qu'elle y gagne d'abord, le chiffre le plus fort bien en vue, des verbes et des scènes qu'on voit. Zéro remplissage, zéro superlatif, et rien qu'on ne puisse prouver : jamais de résultat promis.",
   inputSchema: {
     type: "object",
     properties: {

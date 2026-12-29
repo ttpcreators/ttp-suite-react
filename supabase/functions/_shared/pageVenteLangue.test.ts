@@ -35,7 +35,8 @@ describe("une page de vente en anglais", () => {
   it("une page d'avant reste en français", () => {
     expect(lirePage({ marque: "X" }).langue).toBe("fr");
     expect(pagePublique(lirePage({})).langue).toBe("fr");
-    expect(lirePage({ langue: "en" }).titres.question).toEqual({ fin: "A question", gras: "before you choose?" });
+    expect(lirePage({ langue: "en" }).titres.question).toEqual({ fin: "A question?", gras: "" });
+    expect(enLangue({ fin: "Une question", gras: "avant de choisir ?" }, "en")).toEqual({ fin: "A question", gras: "before you choose?" });
   });
   it("le lien dit la langue", () => {
     expect(lienPage("a", "en")).toContain("?p=a&l=en");

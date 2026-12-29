@@ -116,22 +116,22 @@ function avecIds<T extends { id: string }>(l: T[], lettre: string): T[] {
 }
 
 export const TITRES: PageVente["titres"] = {
-  createurs: { fin: "Les personnes", gras: "derrière l'idée" },
-  formules: { fin: "Trois façons", gras: "de le faire" },
-  suite: { fin: "Choisir ne vous", gras: "engage pas encore" },
-  question: { fin: "Une question", gras: "avant de choisir ?" },
+  createurs: { fin: "Devant", gras: "la caméra" },
+  formules: { fin: "Choisissez", gras: "votre formule" },
+  suite: { fin: "Rien à payer", gras: "aujourd'hui" },
+  question: { fin: "Une question ?", gras: "" },
 };
 export const SUITE: Etape[] = [
-  { titre: "Vous choisissez", texte: "Un clic sur cette page. Marc est prévenu." },
-  { titre: "Vous recevez le devis", texte: "Avec le contrat à relire. Rien ne démarre avant votre signature." },
-  { titre: "Vous validez la vidéo", texte: "Vous la voyez avant tout le monde, avec une série de retouches comprise." },
-  { titre: "Vous avez les résultats", texte: "Un bilan 30 jours après la publication." },
+  { titre: "Vous choisissez", texte: "Ici, sans engagement." },
+  { titre: "Vous signez le devis", texte: "Marc vous l'envoie avec le contrat." },
+  { titre: "Vous validez la vidéo", texte: "Avant tout le monde, avec une série de retouches comprise." },
+  { titre: "Vous recevez les résultats", texte: "30 jours après la publication." },
 ];
 export const CONDITIONS: string[] = [
   "Prix nets, TVA non applicable (article 293 B du CGI).",
-  "Acompte de 50 % à la signature, le solde après la publication.",
+  "Acompte de 50 % à la signature, le solde après publication.",
   "Tournage sous 3 semaines après réception des produits.",
-  "Chaque publication porte la mention « Collaboration commerciale », comme la loi le demande.",
+  "Mention « Collaboration commerciale » sur chaque publication, obligatoire.",
 ];
 
 /** Un contenu quelconque ramené à la forme d'une page : tout champ inconnu tombe, tout est borné. */
@@ -270,6 +270,20 @@ export function problemes(p: PageVente, jour: string): string[] {
   return [...new Set(out)];
 }
 
+/** Longueur visée, en signes : au-delà, une marque décroche sur son téléphone (Marc, 29 décembre 2026). */
+export const COURT = { ouverture: 110, temps: 90, accroche: 90, phrase: 80, contenu: 90, detail: 60, suite: 70 } as const;
+function tropLongs(p: PageVente): string[] {
+  const l: [string, string, number][] = [
+    ["la phrase d'ouverture", p.ouverture.phrase, COURT.ouverture],
+    ...p.idee.temps.map((t): [string, string, number] => [`l'idée « ${t.titre} »`, t.texte, COURT.temps]),
+    ...p.createurs.map((c): [string, string, number] => [`l'accroche de ${c.nom}`, c.accroche, COURT.accroche]),
+    ...p.formules.flatMap((f): [string, string, number][] => [[`la phrase de « ${f.nom} »`, f.phrase, COURT.phrase], [`le contenu de « ${f.nom} »`, f.contenu, COURT.contenu]]),
+    ...p.options.map((o): [string, string, number] => [`l'option « ${o.nom} »`, o.detail, COURT.detail]),
+    ...p.suite.map((e): [string, string, number] => [`l'étape « ${e.titre} »`, e.texte, COURT.suite]),
+  ];
+  return l.filter(([, t, max]) => t.length > max).map(([ou, t, max]) => `${ou} (${t.length} signes, vise ${max})`);
+}
+
 /** Ce que l'éditeur signale sans bloquer. `planchers` : plancher HT par créateur (id) et par formule. */
 export function avertissements(p: PageVente, o: { minimum: number; planchers?: Record<string, Record<string, number>> }): string[] {
   const out: string[] = [];
@@ -286,6 +300,8 @@ export function avertissements(p: PageVente, o: { minimum: number; planchers?: R
   const fr = resteFrancais(p);
   if (fr.length) out.push(`Encore en français : « ${couper(fr[0], 60)} »${fr.length > 1 ? `, et ${fr.length - 1} autre${fr.length > 2 ? "s" : ""} texte${fr.length > 2 ? "s" : ""}` : ""}`);
   if (!p.idee.temps.some((t) => t.titre)) out.push("L'idée de vidéo est vide : la page est plus faible sans elle");
+  const longs = tropLongs(p);
+  if (longs.length) out.push(`Trop long pour convaincre : ${longs.join(", ")}`);
   return out;
 }
 
@@ -406,9 +422,9 @@ export function blocCreateur(c: LigneCreateur, ficheBrute: unknown, prixGrille: 
 /** Les trois formules de départ, et leurs contenus pour la grille de prix (_shared/prixGrille.ts). */
 export const COMPOS: Record<string, { reel: number; stories: number }> = { trois: { reel: 3, stories: 9 }, deux: { reel: 2, stories: 6 }, un: { reel: 1, stories: 3 } };
 const FORMULES = (mois: string[]): Formule[] => [
-  { id: "trois", nom: "Trois mois", phrase: "Celle que nous conseillons. Une vidéo par mois : le public reconnaît le format au deuxième épisode, et attend le troisième.", contenu: "3 Reels et 9 stories. Vous pouvez republier les vidéos sur vos comptes pendant 3 mois.", mois: mois.slice(0, 3), parMois: "1 Reel, 3 stories", comparer: { avec: "un", fois: 3 } },
-  { id: "deux", nom: "Deux vidéos", phrase: "Deux vidéos le même mois, pour un lancement qui se voit.", contenu: "2 Reels et 6 stories.", mois: [`Début ${mois[0].toLowerCase()}`, `Fin ${mois[0].toLowerCase()}`], parMois: "1 Reel, 3 stories", comparer: null },
-  { id: "un", nom: "Une vidéo", phrase: "Une vidéo, pour essayer une fois.", contenu: "1 Reel et 3 stories.", mois: mois.slice(0, 1), parMois: "1 Reel, 3 stories", comparer: null },
+  { id: "trois", nom: "Trois mois", phrase: "Notre conseil. Une vidéo par mois, pour qu'on se souvienne de vous.", contenu: "3 Reels et 9 stories, à republier chez vous pendant 3 mois.", mois: mois.slice(0, 3), parMois: "1 Reel, 3 stories", comparer: { avec: "un", fois: 3 } },
+  { id: "deux", nom: "Deux vidéos", phrase: "Pour un lancement qui se voit.", contenu: "2 Reels et 6 stories.", mois: [`Début ${mois[0].toLowerCase()}`, `Fin ${mois[0].toLowerCase()}`], parMois: "1 Reel, 3 stories", comparer: null },
+  { id: "un", nom: "Une vidéo", phrase: "Pour un premier essai.", contenu: "1 Reel et 3 stories.", mois: mois.slice(0, 1), parMois: "1 Reel, 3 stories", comparer: null },
 ];
 
 const plusJours = (jour: string, n: number) => new Date(Date.parse(`${jour}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -436,18 +452,17 @@ export function nouvellePage(o: {
     marque: o.marque,
     ouverture: {
       fin: premiere.idee.fin || "Une idée", gras: premiere.idee.gras || `pour ${o.marque}`,
-      phrase: premiere.ouverture.phrase || `Une idée de vidéo pour ${o.marque}, ${blocs.length > 1 ? `${blocs.length} créateurs` : "un créateur"} pour la porter et trois façons de le faire.`,
+      phrase: premiere.ouverture.phrase || `Une vidéo pensée pour ${o.marque}${blocs.length ? `, avec ${blocs.map((b) => b.nom.split(" ")[0]).join(" ou ")}` : ""}.`,
       legende: blocs[0]?.nom ?? "", image: premiere.ouverture.image || blocs[0]?.photo || "", video: premiere.ouverture.video,
     },
     idee: premiere.idee,
-    titres: blocs.length > 1 ? {} : { createurs: { fin: "La personne", gras: "derrière l'idée" } },
     createurs: blocs,
-    source: blocs.length ? "Chiffres du media kit de chaque créateur, relevés par l'agence." : "",
+    source: blocs.length ? "Chiffres des media kits, relevés par l'agence." : "",
     formules: FORMULES([1, 2, 3].map((n) => nomMois(o.jour, n))),
     options: [
-      { id: "pub", nom: "Utiliser les vidéos dans vos publicités", detail: "Pendant 1 mois, sur Instagram et Facebook", pct: b.paidPct ?? 0, incluse: [] },
-      { id: "exc", nom: "Être la seule marque de votre secteur", detail: "Pas de concurrent direct chez ce créateur pendant 1 mois", pct: b.exclRestrictedPct ?? 0, incluse: [] },
-      { id: "dro", nom: "Republier les vidéos sur vos comptes", detail: "Pendant 3 mois. Déjà compris dans la formule de trois mois", pct: b.rightsPct ?? 0, incluse: ["trois"] },
+      { id: "pub", nom: "Diffusion en publicité", detail: "1 mois, sur Instagram et Facebook", pct: b.paidPct ?? 0, incluse: [] },
+      { id: "exc", nom: "Exclusivité dans votre secteur", detail: "Aucun concurrent direct pendant 1 mois", pct: b.exclRestrictedPct ?? 0, incluse: [] },
+      { id: "dro", nom: "Republication sur vos comptes", detail: "Pendant 3 mois", pct: b.rightsPct ?? 0, incluse: ["trois"] },
     ],
     suite: SUITE,
     conditions: CONDITIONS,
