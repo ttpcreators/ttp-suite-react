@@ -22,7 +22,7 @@ import {
 import { copieReglages, txtKey, useContractSettings } from "@/lib/contractModeles";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { fmtDay, todayISO } from "@/lib/dates";
-import { viewableUrl } from "@/lib/openLater";
+import { lienPartage } from "@/lib/lienPartage";
 import { dbTrash } from "@/lib/trash";
 import { CONTRACT_DRAFTS_KEY, lireBrouillons, type ContractDraft } from "../../supabase/functions/_shared/contractDraft.ts";
 import { ArticleAdjuster, CasesBar, ContractDocument, FoldSection, HistoryPanel, PanelSection, SettingsPanel, SwitchRow, docBtn, docIconBtn, docPrimaryBtn } from "@/components/contracts/contract-ui";
@@ -403,12 +403,11 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
     toast("Contrat chargé : modifie-le puis enregistre-le à nouveau");
   };
   const shareContract = async (e: ContractHist) => {
-    const { data, error } = await supabase.storage.from("documents").createSignedUrl(e.path, 60 * 60 * 24 * 7);
-    if (error || !data?.signedUrl) {
+    const url = await lienPartage(e.path, e.title);
+    if (!url) {
       toast("Lien indisponible, réessaie");
       return;
     }
-    const url = viewableUrl(data.signedUrl);
     // Après un await, iOS refuse souvent le presse-papiers : repli partage natif puis affichage du lien
     try {
       if (!navigator.clipboard) throw new Error("no clipboard");

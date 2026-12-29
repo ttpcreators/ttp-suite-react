@@ -48,8 +48,8 @@ const IN = "h-9 rounded-full border border-border bg-surface px-3 text-[13px] te
 const missingTable = (e: { code?: string } | null) => !!e && (e.code === "42P01" || e.code === "PGRST205" || e.code === "PGRST202");
 
 /**
- * Adresse publique d'une liste : le titre lisible (35 caractères au plus) + 20 caractères tirés
- * au hasard (80 bits, introuvable sans le lien), soit 60 caractères au plus comme le veut la table.
+ * Adresse publique d'une liste : le titre lisible (35 caractères au plus) + 12 caractères tirés
+ * au hasard (48 bits, introuvable sans le lien), soit 60 caractères au plus comme le veut la table.
  * La page du site la lit par la fonction SQL liste_publique, avec l'adresse exacte.
  */
 export function slugFor(title: string): string {
