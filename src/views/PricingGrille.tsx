@@ -371,8 +371,8 @@ function Detail({ l, taux, vues, onVues, onCopier, onDevis, onKit, onFiche, kitB
             <div className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-foreground">
               Devis sur mesure
               <HelpTip title="Devis sur mesure">
-                <p>Ajoute les contenus demandés par la marque avec + et −, ou pars d'un pack en le touchant.</p>
-                <p>Remise de volume : 2 contenus −15 %, 3 à 5 −20 %, 6 et plus −25 % (3 stories comptent pour un contenu, l'UGC n'est pas remisé). Les options suivent le barème de l'agence.</p>
+                <p>Ajoute les contenus avec + et −, ou touche un pack.</p>
+                <p>Remise : 2 contenus −15 %, 3 à 5 −20 %, 6 et plus −25 %. 3 stories comptent pour 1. Pas de remise sur l'UGC.</p>
               </HelpTip>
             </div>
             <div className="flex flex-col gap-1.5">
@@ -477,7 +477,7 @@ function Detail({ l, taux, vues, onVues, onCopier, onDevis, onKit, onFiche, kitB
               <span className={cn(SMALL, "flex items-center gap-1")}>
                 Vues médianes d'un reel
                 <HelpTip title="Vues d'un reel">
-                  <p>À remplir avec une capture de ses statistiques Instagram (moins de 60 jours), surtout quand les likes sont masqués. Non enregistré.</p>
+                  <p>Recopie ses statistiques Instagram, surtout si ses likes sont cachés. Rien n'est enregistré.</p>
                 </HelpTip>
               </span>
               <input inputMode="numeric" value={vues} onChange={(e) => onVues(e.target.value)} placeholder={p.vues ? String(p.vues) : "Ex : 8 000"} className={T_INPUT} />

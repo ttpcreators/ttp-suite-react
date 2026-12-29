@@ -30,6 +30,7 @@
       try {
         var t = localStorage.getItem("ttp:theme");
         var h = document.documentElement;
+        if (window.Capacitor) h.classList.add("boot-natif");
         // Session gardée sur l'appareil : le squelette de l'app s'affiche tout de suite (sinon,
         // fond seul jusqu'à l'écran de connexion).
         for (var i = 0; i < localStorage.length; i++) {
@@ -59,15 +60,11 @@
         }
         // Animation d'ouverture (Marc, 22/12/2026) : téléphone, au lancement seulement (pas au rechargement).
         if (matchMedia("(max-width: 767px)").matches && !matchMedia("(prefers-reduced-motion: reduce)").matches &&
-            (h.classList.contains("boot-app") || navigator.standalone || window.Capacitor || matchMedia("(display-mode: standalone)").matches) &&
+            !window.Capacitor && // l'app iPhone a son film, joué par iOS (TTPOuverture.swift)
+            (h.classList.contains("boot-app") || navigator.standalone || matchMedia("(display-mode: standalone)").matches) &&
             !sessionStorage.getItem("ttp:ouverture")) {
           sessionStorage.setItem("ttp:ouverture", "1");
-          // App iPhone : son animation à elle (src/lib/ouvertureApp.ts), sur le même fond uni que
-          // l'écran de lancement iOS. Le site garde les portes.
-          if (window.Capacitor) {
-            h.classList.add("ouverture-app");
-            document.querySelector('meta[name="theme-color"]').setAttribute("content", matchMedia("(prefers-color-scheme: dark)").matches ? "#0e0e10" : "#f4f5f7");
-          } else h.classList.add("ouverture");
+          h.classList.add("ouverture");
         }
       } catch (e) {}
     </script>
@@ -134,13 +131,15 @@
         html.boot-dark .boot-tabs, html.dark .boot-tabs { background: #0a0a0b; border-top-color: rgba(255, 255, 255, 0.07); }
         html.boot-verre .boot-tabs, html[data-theme="verre"] .boot-tabs { background: rgba(32, 35, 38, 0.72); border-top-color: rgba(255, 255, 255, 0.1); }
         .boot-row { flex-direction: column; }
+        /* App iPhone : la barre du bas est celle d'iOS, et l'heure garde sa place dès la première image. */
+        html.boot-natif:not(.boot-dark, .boot-verre, .dark) .boot { background: #f2f2f7; }
+        html.boot-natif .boot-main { padding-top: max(calc(env(safe-area-inset-top) + 14px), 72px); }
+        html.boot-natif .boot-tabs { display: none; }
       }
       /* Animation d'ouverture : le logo, coupé en deux dans la hauteur. Les moitiés glissent, se
          recalent, puis s'écartent comme deux portes sur l'app. Que des « transform » : elle reste
          fluide pendant que l'app se charge. Le bordeaux est un dégradé, pas une couleur de fond :
          Safari teinterait le haut de l'écran avec, et le garderait. */
-      #ouverture-app { position: fixed; inset: 0; z-index: 2147483000; overflow: hidden; background: #f4f5f7; }
-      @media (prefers-color-scheme: dark) { #ouverture-app { background: #0e0e10; } }
       #ouverture { display: none; position: fixed; inset: 0; z-index: 2147483000; overflow: hidden; }
       html.ouverture #ouverture { display: block; }
       #ouverture div { position: absolute; top: 0; bottom: 0; overflow: hidden; background-image: linear-gradient(#49060e, #49060e); animation-duration: 480ms; animation-timing-function: cubic-bezier(0.7, 0, 0.2, 1); animation-fill-mode: both; }
@@ -173,11 +172,6 @@
       // Première image identique à l'écran de lancement de l'iPhone (public/splash). Un appui la passe.
       (function () {
         var h = document.documentElement, o = document.getElementById("ouverture");
-        if (h.classList.contains("ouverture-app")) {
-          o.id = "ouverture-app"; o.removeAttribute("style"); o.textContent = "";
-          setTimeout(function () { o.remove(); }, 9000); // filet : l'app n'est jamais cachée
-          return;
-        }
         if (!h.classList.contains("ouverture")) { o.remove(); return; }
         // Centre de l'écran entier : en app installée, la page peut commencer sous l'heure et la batterie.
         if (navigator.standalone) o.style.setProperty("--cy", screen.height / 2 - (screen.height - innerHeight) + "px");

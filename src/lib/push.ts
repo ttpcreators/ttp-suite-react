@@ -25,7 +25,7 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
  *  supprimé une de SES tâches (sans `item`, elle n'existe plus). Ces deux-là suivent le réglage
  *  « Aussi quand il écrit sur une tâche » (pushCreatorUpdates), comme les « -maj ». */
 export function notifyAgency(
-  kind: "tache" | "idee" | "evenement" | "contact" | "gift" | "facture" | "stats" | "mail" | "contenu" | "tache-maj" | "idee-maj" | "brief-maj" | "tache-faite" | "tache-supprimee",
+  kind: "nouvelle" | "tache" | "idee" | "evenement" | "contact" | "gift" | "facture" | "stats" | "mail" | "contenu" | "tache-maj" | "idee-maj" | "brief-maj" | "tache-faite" | "tache-supprimee",
   creator: string,
   text: string,
   item?: string,

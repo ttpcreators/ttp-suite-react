@@ -1,4 +1,4 @@
-import { Bot, type LucideIcon } from "@/components/icons";
+import { Bot } from "@/components/icons";
 import { estAvatar } from "@/lib/alfredMark";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +23,3 @@ export function AlfredMark({ className }: { className?: string }) {
     </span>
   );
 }
-
-/** Le même, utilisable là où une icône est attendue (onglets, menus). */
-export const AlfredIcon = AlfredMark as unknown as LucideIcon;

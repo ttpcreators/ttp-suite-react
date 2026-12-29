@@ -1,3 +1,4 @@
+import { SwipeRow, type SwipeAction } from "@/components/mobile/swipe-row";
 import type { ReactNode } from "react";
 import { ChevronRight } from "@/components/icons";
 import { useT } from "@/lib/i18n";
@@ -71,7 +72,7 @@ export function ListeAccueil({ titre, note, onToutVoir, children }: { titre: str
         <h2 className="text-[17px] font-medium leading-tight text-foreground">{titre}</h2>
         {note && <span className="text-[14px] tabular-nums text-muted-foreground">{note}</span>}
         {onToutVoir && (
-          <button type="button" onClick={onToutVoir} aria-label={`${t("Tout voir")} : ${titre}`} className="-my-3 py-3 text-[14px] text-muted-foreground transition-colors hover:text-foreground">
+          <button type="button" onClick={onToutVoir} aria-label={`${t("Tout voir")}, ${titre}`} className="-my-3 py-3 text-[14px] text-muted-foreground transition-colors hover:text-foreground">
             {t("Tout voir")}
           </button>
         )}
@@ -82,7 +83,7 @@ export function ListeAccueil({ titre, note, onToutVoir, children }: { titre: str
 }
 
 /** Une ligne : titre, détail, et à droite un verbe, un montant ou un chevron. Toute la ligne s'ouvre. */
-export function LigneAccueil({ titre, detail, late, verbe, montant, note, onClick }: {
+export function LigneAccueil({ titre, detail, late, verbe, montant, note, fait, onClick }: {
   titre: string;
   detail: string;
   /** Échéance passée : le détail passe en orange. */
@@ -90,9 +91,11 @@ export function LigneAccueil({ titre, detail, late, verbe, montant, note, onClic
   verbe?: string;
   montant?: string;
   note?: string;
+  /** Une tâche : balayée vers la droite, elle est faite (app iPhone et téléphone). */
+  fait?: SwipeAction;
   onClick: () => void;
 }) {
-  return (
+  const ligne = (
     <button type="button" onClick={onClick} className="flex min-h-16 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-rowhover md:px-5">
       <span className="min-w-0">
         <span className="block truncate text-[14px] font-medium text-foreground iphone:line-clamp-2 iphone:text-[15px] iphone:leading-snug iphone:whitespace-normal">{titre}</span>
@@ -114,4 +117,5 @@ export function LigneAccueil({ titre, detail, late, verbe, montant, note, onClic
       )}
     </button>
   );
+  return fait ? <SwipeRow actions={[]} avant={fait}>{ligne}</SwipeRow> : ligne;
 }

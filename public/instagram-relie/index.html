@@ -38,12 +38,41 @@
   // supabase/functions/_shared/igConnexion.ts (à garder identiques, vérifié par les tests).
   // Les boutons ne mènent qu'à ig-callback ou à cette app (adresses relatives) : pas de redirection ouverte.
   var q = new URLSearchParams(location.search);
+  // La langue du navigateur : anglais pour tout le monde, sauf un navigateur en français.
+  var en = !/^fr\b/i.test(navigator.language || "fr");
+  if (en) document.documentElement.lang = "en";
+  var EN = {
+    "Meta n'a pas donné l'accès": "Meta didn't grant access",
+    "Réessaie : connecte-toi avec Facebook, choisis la page Facebook reliée à ton Instagram pro, garde tout coché et accepte tout jusqu'au bout. Si Facebook t'affiche une erreur à la place, ton compte n'est pas encore autorisé par Meta : l'agence est prévenue, elle t'ajoute comme testeur et te dit quand réessayer.": "Try again: log in with Facebook, choose the Facebook Page linked to your professional Instagram, keep everything ticked and accept all the way through. If Facebook shows you an error instead, your account isn't authorised by Meta yet: your agency has been told, they'll add you as a tester and let you know when to try again.",
+    "Aucun compte Instagram pro trouvé": "No professional Instagram account found",
+    "Ton Instagram pro doit être relié à une page Facebook, et c'est cette page que tu choisis pendant la connexion. Pas encore de page reliée ? Dans Instagram : ton profil › Modifier le profil › Page › Connecter ou créer (selon la version : Paramètres › Centre de comptes). Ou depuis ta page Facebook : Paramètres › Comptes liés › Instagram. Puis réessaie : connecte-toi avec Facebook, choisis cette page, garde ton compte Instagram coché et accepte tout.": "Your professional Instagram must be linked to a Facebook Page, and that is the Page you choose when you connect. No Page linked yet? In Instagram: your profile › Edit profile › Page › Connect or create (depending on the version: Settings › Accounts Center). Or from your Facebook Page: Settings › Linked accounts › Instagram. Then try again: log in with Facebook, choose that Page, keep your Instagram account ticked and accept everything.",
+    "Ton compte Instagram n'est pas un compte professionnel": "Your Instagram account isn't a professional account",
+    "Dans Instagram : ton profil › menu ☰ › Type de compte et outils › Passer à un compte professionnel, choisis « Créateur » (c'est gratuit), puis réessaie.": "In Instagram: your profile › ☰ menu › Account type and tools › Switch to professional account, choose “Creator” (it's free), then try again.",
+    "Ton compte n'est pas encore autorisé par Meta": "Your account isn't authorised by Meta yet",
+    "L'agence est prévenue : elle t'ajoute comme testeur. Accepte l'invitation de Meta si tu en reçois une, puis réessaie quand l'agence te le dit.": "Your agency has been told: they'll add you as a tester. Accept Meta's invitation if you get one, then try again when your agency tells you.",
+    "La connexion a expiré": "The connection timed out",
+    "Ça a pris un peu trop de temps. Recommence, ça prend une minute.": "It took a little too long. Start again, it only takes a minute.",
+    "Ce lien n'est plus valable": "This link is no longer valid",
+    "Il a expiré ou il a été mal copié. Demande un nouveau lien à l'agence, ou connecte ton Instagram depuis ton espace TTP.": "It has expired or wasn't copied correctly. Ask your agency for a new link, or connect your Instagram from your TTP space.",
+    "Problème de notre côté": "Problem on our side",
+    "Ce n'est pas toi : l'agence est prévenue et règle ça. Tu pourras réessayer ensuite.": "It's not you: your agency has been told and is fixing it. You can try again afterwards.",
+    "Instagram connecté ✓": "Instagram connected ✓",
+    "Ton compte ": "Your account ",
+    " est relié à TTP Creators.": " is linked to TTP Creators.",
+    "Ton compte Instagram est relié à TTP Creators.": "Your Instagram account is linked to TTP Creators.",
+    "Tes chiffres arrivent maintenant tout seuls. Tu peux fermer cette page.": "Your stats now come in by themselves. You can close this page.",
+    "Tu peux retirer l'accès quand tu veux : Facebook › Paramètres et confidentialité › Paramètres › Intégrations professionnelles.": "You can remove access anytime: Facebook › Settings & privacy › Settings › Business integrations.",
+    "Revenir à mon espace": "Back to my space",
+    "Réessayer": "Try again",
+    "Ouvrir mon espace TTP": "Open my TTP space"
+  };
+  function t(s) { return (en && EN[s]) || s; }
   var titre = document.getElementById("titre");
   var texte = document.getElementById("texte");
   function para(parts) {
     var p = document.createElement("p");
     parts.forEach(function (x) {
-      if (typeof x === "string") p.appendChild(document.createTextNode(x));
+      if (typeof x === "string") p.appendChild(document.createTextNode(t(x)));
       else { var b = document.createElement("b"); b.textContent = x.b; p.appendChild(b); }
     });
     texte.appendChild(p);
@@ -51,7 +80,7 @@
   function bouton(libelle, href, secondaire) {
     var a = document.createElement("a");
     a.className = secondaire ? "btn sec" : "btn";
-    a.textContent = libelle;
+    a.textContent = t(libelle);
     a.href = href;
     texte.appendChild(a);
   }
@@ -69,18 +98,18 @@
   // navigateur que l'app (iPhone, app sur l'écran d'accueil) : on ferme simplement cette page.
   var depuisApp = q.get("app") === "1";
   if (q.get("statut") === "ok") {
-    titre.textContent = "Instagram connecté ✓";
+    titre.textContent = t("Instagram connecté ✓");
     var compte = q.get("compte") || "";
     if (/^[A-Za-z0-9._]{1,30}$/.test(compte)) para(["Ton compte ", { b: "@" + compte }, " est relié à TTP Creators."]);
     else para(["Ton compte Instagram est relié à TTP Creators."]);
-    para(["Tes stats (vues, comptes touchés, audience) arrivent maintenant toutes seules, sans capture d'écran. Tu peux fermer cette page."]);
+    para(["Tes chiffres arrivent maintenant tout seuls. Tu peux fermer cette page."]);
     para(["Tu peux retirer l'accès quand tu veux : Facebook › Paramètres et confidentialité › Paramètres › Intégrations professionnelles."]);
     if (depuisApp) bouton("Revenir à mon espace", "/?instagram=connected");
   } else {
     var code = q.get("raison");
     if (!Object.prototype.hasOwnProperty.call(MESSAGES, code)) code = "agence";
     var m = MESSAGES[code];
-    titre.textContent = m[0];
+    titre.textContent = t(m[0]);
     para([m[1]]);
     var r = q.get("r") || "";
     var reessai = /^[A-Za-z0-9_-]{10,400}\.[A-Za-z0-9_-]{10,100}$/.test(r) && code !== "agence" && code !== "pas_autorise" && code !== "lien_invalide";

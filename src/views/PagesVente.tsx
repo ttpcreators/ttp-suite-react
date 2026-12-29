@@ -12,7 +12,8 @@ import { PageHeaderRow } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { toast } from "@/components/ui/toast";
 import { toastTrashed } from "@/lib/trashUndo";
-import { ChiffresChamps, IdeeChamps, Media, PETIT, Rang } from "@/components/page-vente-champs";
+import { ChiffresChamps, IdeeChamps, LanguePicker, Media, PETIT, Rang } from "@/components/page-vente-champs";
+import type { LanguePage } from "../../supabase/functions/_shared/pageVenteLangue.ts";
 import { EditeurPage, ETATS, mailDuContact } from "@/components/page-vente-editeur";
 import { fmtDay } from "@/lib/dates";
 import { useIntent } from "@/lib/openIntent";
@@ -39,7 +40,7 @@ export function PagesVente() {
   const [lu, setLu] = useState<Lecture | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [detail, setDetail] = useState(false); // téléphone : la fiche par-dessus la liste
-  const [form, setForm] = useState<{ marque: string; createurs: string[]; deal?: Deal } | null>(null);
+  const [form, setForm] = useState<{ marque: string; createurs: string[]; langue?: LanguePage; deal?: Deal } | null>(null);
   const [mail, setMail] = useState<Record<string, string>>({});
   const live = useLiveKey();
   const { query } = useSearch();
@@ -93,12 +94,12 @@ export function PagesVente() {
     const ids = form.createurs.flatMap((n) => { const c = creators.find((x) => x.name.toLowerCase() === n.toLowerCase()); return c ? [c.id] : []; });
     if (!form.marque.trim()) { toast("Écris le nom de la marque"); return; }
     if (!ids.length || ids.length > 3) { toast("Choisis un à trois créateurs"); return; }
-    const l = await creerPage({ marque: form.marque.trim(), createurs: ids, jour, contact_id: form.deal?.contact_id, prospect_id: form.deal?.id });
+    const l = await creerPage({ marque: form.marque.trim(), createurs: ids, jour, contact_id: form.deal?.contact_id, prospect_id: form.deal?.id, langue: form.langue });
     if (!l) { toast("Erreur, réessaie"); return; }
     poser(l);
     setForm(null);
     ouvrir(l.id);
-    toast("Brouillon prêt : relis le, puis mets le en ligne");
+    toast("Brouillon prêt ✓");
   };
 
   const entete = (
@@ -123,6 +124,7 @@ export function PagesVente() {
         <>
           <InlineForm open={!!form} title="Nouvelle page de vente" submitLabel="Préparer" onClose={() => setForm(null)} onSubmit={creer}>
             <TextField label="Marque" value={form?.marque ?? ""} onChange={(marque) => setForm((f) => f && { ...f, marque })} />
+            <LanguePicker value={form?.langue ?? "fr"} onChange={(langue) => setForm((f) => f && { ...f, langue })} />
             <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:min-w-[220px]">
               <span className="text-[12px] font-medium text-muted-foreground">Un à trois créateurs</span>
               <CreatorMultiPicker ariaLabel="Créateurs de la page" value={form?.createurs ?? []} onChange={(createurs) => setForm((f) => f && { ...f, createurs })} creators={creators} />

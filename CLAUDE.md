@@ -48,7 +48,7 @@ deux repos partagent le **même projet Supabase**.
 ## Stack
 
 React 19 + Vite + TypeScript strict, Tailwind v4 + briques shadcn/Radix
-(`src/components/ui/`), motion, recharts. Supabase : Postgres + RLS, Auth, Storage, Edge
+(`src/components/ui/`), motion. Graphiques : `carte-courbe.tsx`, sans bibliothèque. Supabase : Postgres + RLS, Auth, Storage, Edge
 Functions Deno (`supabase/functions/`). Icônes : **toujours** `@/components/icons` (voir
 Conventions). Vues = `src/views/`, coque = `src/App.tsx`, logique = `src/lib/`.
 
@@ -257,6 +257,13 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
     On ne confirme avant que ce qui est définitif ;
   - jamais `window.confirm` : `askConfirm` (`src/components/ui/action-menu.tsx`), feuille du bas
     sur téléphone, avec un bouton qui dit l'action exacte (« Supprimer la liste », pas « OK »).
+- **Des textes courts, écrits par une personne** (Marc, 29 déc. 2026) : une idée par phrase, des mots
+  que tout le monde comprend, rien de technique (ni « SQL », ni « quota », ni « push »). Si l'écran se
+  comprend sans la phrase, elle s'enlève.
+- **L'anglais** (Marc, 29 déc. 2026) : tout ce que voit un créateur ou une marque existe en anglais,
+  page de connexion, réservation d'une visio (`/rdv/?l=en`), pages de vente et pages de retour
+  comprises. Avant la connexion, la langue vient du dernier espace ouvert, sinon de l'appareil
+  (`langueAppareil`, `src/lib/i18n.tsx`). `i18n.test.ts` refuse un `t("…")` sans traduction.
 
 ## Conventions de code
 
@@ -508,8 +515,8 @@ Depuis le 24 novembre 2026, Marc et Gianni (son associé) développent l'app tou
     lancé à la main (`ig-sourcing`) ;
   - YouTube, 10 000 unités par jour (`yt_quota`).
 - **Traductions** : changer un texte français fait perdre sa traduction anglaise (la clé ne
-  correspond plus). Aucun test ne le voit : mettre à jour la clé dans `src/lib/i18n/` en même
-  temps.
+  correspond plus). `i18n.test.ts` le signale pour un `t("…")` écrit en dur, pas pour un texte
+  choisi par une variable : mettre à jour la clé dans `src/lib/i18n/` en même temps.
 - **Ids partagés avec le site** : les thèmes et l'adresse des media kits
   (`src/lib/mediakitThemes.ts`, `src/lib/mediakitSlug.ts`) doivent rester identiques au site
   vitrine.

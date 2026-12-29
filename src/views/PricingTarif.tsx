@@ -63,7 +63,7 @@ export function QualityBlock({ coef, suggested, manual, justifs, onCoef, onJusti
           Coefficient qualité
           <HelpTip title="Coefficient qualité">
             <p>Multiplie le prix média. 1 = neutre, +0,15 par justification cochée, entre 0,8 et 1,5.</p>
-            <p>Le curseur permet d'ajuster à la main. Les cases sont pré-cochées depuis le media kit et la crédibilité : à vérifier.</p>
+            <p>Les cases sont cochées depuis son media kit. Vérifie, puis ajuste.</p>
           </HelpTip>
         </span>
         <span className="text-[15px] font-semibold tabular-nums text-foreground">× {num1(coef)}</span>

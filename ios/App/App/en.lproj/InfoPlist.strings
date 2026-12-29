@@ -1,0 +1,5 @@
+/* Les demandes d'autorisation, quand l'iPhone est en anglais. Le français est dans Info.plist. */
+"NSCalendarsUsageDescription" = "To add a TTP Suite appointment to your calendar. The app does not read your other appointments.";
+"NSCameraUsageDescription" = "To take a photo or video to send in TTP Suite.";
+"NSMicrophoneUsageDescription" = "For the sound of the videos you film in TTP Suite.";
+"NSPhotoLibraryUsageDescription" = "To choose a photo or video to send in TTP Suite.";

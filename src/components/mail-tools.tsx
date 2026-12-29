@@ -33,7 +33,7 @@ import { useSender } from "@/lib/useSendAs";
 import { senderSignature } from "../../supabase/functions/_shared/sendAs.ts";
 
 /** Alias repris d'un brouillon mais pas encore vérifié dans Gmail : on n'envoie pas. */
-const UNVERIFIED_FROM = "Adresse d'envoi pas encore vérifiée dans Gmail : réessaie, ou repasse sur l'adresse de la boîte.";
+const UNVERIFIED_FROM = "Gmail n'a pas encore vérifié cette adresse. Choisis l'autre.";
 
 /*
  * Outils d'écriture des mails (agence) : réglages (signature collée, délai
@@ -79,7 +79,7 @@ export function MailSettingsDialog({ open, onClose }: { open: boolean; onClose: 
   const save = async () => {
     const html = cleanSignature(sig);
     // Logo collé comme image intégrée : trop lourd pour être ajouté à chaque mail.
-    if (html.length > 400_000) return toast("Signature trop lourde : copie-la depuis un mail envoyé (logo en lien), pas depuis une capture.");
+    if (html.length > 400_000) return toast("Signature trop lourde. Copie-la depuis un mail déjà envoyé.");
     setSaving(true);
     const r = await saveMailSettings({ signatureHtml: html, signatureOn: on, delaySec: delay });
     setSaving(false);
@@ -135,7 +135,7 @@ export function MailSettingsDialog({ open, onClose }: { open: boolean; onClose: 
           </section>
           <section>
             <div className="mb-1 text-[13px] font-semibold text-foreground">Délai d'annulation</div>
-            <p className="mb-2 text-[12px] text-muted-foreground">Le mail part après ce délai : tu as le temps de cliquer sur « Annuler » si tu as fait une erreur. Garde l'app ouverte pendant ce temps.</p>
+            <p className="mb-2 text-[12px] text-muted-foreground">Le temps pour annuler un envoi. Garde l'app ouverte pendant ce temps.</p>
             <Tabs
               size="sm"
               label="Délai d'annulation"
@@ -169,11 +169,11 @@ function IgnoredSendersSection() {
     <section>
       <div className="mb-1 text-[13px] font-semibold text-foreground">Pas à traiter</div>
       <p className="mb-2 text-[12px] text-muted-foreground">
-        Les mails de ces adresses restent dans la boîte de réception, mais pas dans « À traiter », et ne créent pas de tâche. Liste commune à toute l'équipe.
+        Leurs mails ne vont pas dans « À traiter ». La liste est la même pour toute l'équipe.
       </p>
       {list.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border px-3 py-2.5 text-[12px] text-faint">
-          Aucune adresse. Sur un mail de « À traiter », clique sur « Pas à traiter ».
+          Aucune adresse.
         </p>
       ) : (
         <ul className="max-h-56 divide-y divide-border overflow-y-auto rounded-xl border border-border">
@@ -943,7 +943,7 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
     }
     if (gmailDraft) {
       // Le brouillon reste dans Gmail ; les modifications faites ici restent sur cet appareil.
-      if (changed) toast("Modifications gardées sur cet appareil (le brouillon Gmail n'est pas modifié)");
+      if (changed) toast("Gardé sur cet appareil");
       return onClose();
     }
     if (ask) return onClose(); // 2ᵉ demande : on garde le brouillon
@@ -962,7 +962,7 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
     const dest = parseEmails(to);
     const copy = parseEmails(cc);
     const hidden = parseEmails(bcc);
-    if (dest.ok.length !== 1 || dest.bad.length) return toast("Indique une adresse de destinataire valide (une seule, les autres en Cc)");
+    if (dest.ok.length !== 1 || dest.bad.length) return toast("Écris une adresse valide. Les autres vont en Cc.");
     if (copy.bad.length) return toast(`Adresse en copie invalide : ${copy.bad[0]}`);
     if (hidden.bad.length) return toast(`Adresse en copie cachée invalide : ${hidden.bad[0]}`);
     if (!subject.trim() || !body.trim()) return toast("Objet et message requis");
@@ -1000,7 +1000,7 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
       const del = await deleteGmailDraft({ id: gmailDraft.draftId, box: gmailDraft.box });
       toast(del.ok
         ? `Mail envoyé depuis ${fromLabel} ✓`
-        : "Mail envoyé ✓ Le brouillon Gmail n'a pas pu être supprimé : retire-le depuis Brouillons.");
+        : "Mail envoyé ✓ Pense à retirer le brouillon.");
       onGmailDraftDone?.(gmailDraft, del.ok);
     }, { onCancel: reopen });
     onClose();
@@ -1009,8 +1009,8 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
   // Brouillon Gmail : ce que l'app ne reprend pas (pièces jointes, fin d'un texte très long).
   const gmailNotes = gmailDraft
     ? [
-        gmailDraft.attachments.length ? `Pièces jointes du brouillon Gmail non reprises (${gmailDraft.attachments.join(", ")}) : joins-les de nouveau avant d'envoyer.` : "",
-        gmailDraft.bodyCut ? "Brouillon très long : le texte a été coupé, vérifie-le avant d'envoyer." : "",
+        gmailDraft.attachments.length ? `Joins de nouveau : ${gmailDraft.attachments.join(", ")}` : "",
+        gmailDraft.bodyCut ? "Texte trop long, coupé. Relis-le avant d'envoyer." : "",
       ].filter(Boolean)
     : [];
   const gmailNote = gmailNotes.length > 0 && (
@@ -1030,7 +1030,7 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
   };
   const guessedTo = !!prefill?.toNote && !!to.trim() && to.trim().toLowerCase() === prefill.to.trim().toLowerCase();
   const prefillNotes = [
-    staleSeed ? "Le document a changé depuis ce brouillon : relis le destinataire, l'objet et le texte avant d'envoyer." : "",
+    staleSeed ? "Le document a changé. Relis tout avant d'envoyer." : "",
     guessedTo ? (prefill?.toNote ?? "") : "",
   ].filter(Boolean);
   const prefillNote = prefillNotes.length > 0 && (

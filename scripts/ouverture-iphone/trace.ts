@@ -2,9 +2,13 @@
  * Dessin de l'animation d'ouverture de l'app iPhone (Marc, 28/12/2026), image par image.
  * Repris tel quel de la vidéo : projet ttp-videos, remotion/src/brand/OuvertureApp.tsx (mêmes
  * tracés, durées et courbes ; 60 images par seconde). Rien ici ne touche à la page : `imageA`
- * donne ce qu'il faut dessiner, `ouvertureApp.ts` le dessine.
+ * donne ce qu'il faut dessiner, `dessin.ts` le dessine.
  */
-import NOM from "./ouvertureSignature.json"; // « trust the process », en tracés
+
+/** La signature, dans la typographie choisie par Marc (29/12/2026) : celle d'Apple, fine et serrée. */
+export const SIGNATURE = { texte: "trust the process.", graisse: 300, espacement: -0.053 };
+/** Place de chaque lettre et largeur de la ligne, mesurées par `dessin.ts` pour un corps de 1000. */
+export type Mesures = { x: number[]; largeur: number; xh: number };
 
 export const OUVERTURE_IPS = 60;
 export const OUVERTURE_DUREE = 204; // 3,4 s
@@ -79,12 +83,10 @@ function moitie(pousse: number, epais: number, fente: number, bras: number, pied
   ].join("");
 }
 
-export const LETTRES: string[] = NOM.lettres.map((l) => l.d);
-
 export type ImageOuverture = {
   /** Le bordeaux a rempli l'écran. */
   plein: boolean;
-  /** Logo de départ (bordeaux de jour, blanc de nuit) ; `null` une fois recouvert. */
+  /** Logo de départ (bordeaux) ; `null` une fois recouvert. */
   depart: { transform: string; ovale: string } | null;
   signe: string;
   /** Anneau bordeaux qui déborde du trait, et qui découpe le logo blanc ; vide avant. */
@@ -95,7 +97,7 @@ export type ImageOuverture = {
 };
 
 /** Ce qu'il faut dessiner à l'image `f` (0 à 204) sur un écran de W × H. */
-export function imageA(f: number, W: number, H: number, nuit: boolean): ImageOuverture {
+export function imageA(f: number, W: number, H: number, nom: Mesures): ImageOuverture {
   // 1. Un point grandit et s'étire en ovale ; il se creuse jusqu'au trait fin du logo.
   const rond = t(f, 4, 58);
   const etire = t(f, 14, 58, ETIRE);
@@ -123,11 +125,11 @@ export function imageA(f: number, W: number, H: number, nuit: boolean): ImageOuv
   const k = mix(taille * (1 - elan), petit, range);
   const espace = W * 0.036;
   const total = W * 0.76;
-  const lettre = (total - 2 * RX * petit - espace) / NOM.largeur;
-  const base = H / 2 + (NOM.xh * lettre) / 2;
+  const lettre = (total - 2 * RX * petit - espace) / nom.largeur;
+  const base = H / 2 + (nom.xh * lettre) / 2;
   const xLogo = mix(W / 2, (W - total) / 2 + RX * petit, range);
   const xNom = xLogo + RX * k + espace;
-  const traitBlanc = nuit ? 1 : t(f, 94, 118);
+  const traitBlanc = t(f, 94, 118);
   const trait = TRAIT * mix(1, 1.35, range) * traitBlanc;
 
   return {
@@ -143,10 +145,10 @@ export function imageA(f: number, W: number, H: number, nuit: boolean): ImageOuv
     blanc: inonde
       ? { transform: `translate(${xLogo} ${H / 2}) scale(${k})`, ovale: trait > 0 ? anneau(RX, RY, RX - trait, RY - trait) : "" }
       : null,
-    lettres: NOM.lettres.map((l, i) => {
+    lettres: nom.x.map((x, i) => {
       const e = t(f, 126 + i * 1.6, 154 + i * 1.6);
       return {
-        transform: `translate(${xNom + l.x * lettre - (1 - e) * W * 0.018} ${base}) scale(${lettre} ${-lettre})`,
+        transform: `translate(${xNom + x * lettre - (1 - e) * W * 0.018} ${base}) scale(${lettre})`,
         opacite: Math.min(1, e * 1.25),
       };
     }),

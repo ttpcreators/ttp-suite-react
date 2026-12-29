@@ -21,6 +21,7 @@ import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { cachetAmount, collabIdMissing } from "@/lib/collabLinks";
 import { openLater } from "@/lib/openLater";
 import { depotsEnAttente, type Depot } from "../../supabase/functions/_shared/depots.ts";
+import { EquipeAccueil } from "@/components/equipe-accueil";
 import { requestIntent } from "@/lib/openIntent";
 import { MesTaches, sousTitre, type TacheCarte } from "@/components/mes-taches";
 import { aLaColonne, libelleResponsable, mesTaches, nomDe, type AvecResponsable, type Personne } from "@/lib/todoResponsable";
@@ -77,6 +78,7 @@ import { AlfredMark } from "@/components/ui/alfred-mark";
 import { estMiseEnPageIphone } from "@/lib/appNative";
 import { collabsParEtape, isInProgress } from "@/lib/collabs";
 import { QuiAttend } from "@/components/qui-attend";
+import { NouvellesEquipe } from "@/components/nouvelles";
 import { EnvoisDuJour } from "@/components/envois-du-jour";
 import type { MailPrefill } from "@/components/mail-tools";
 import { PageHeaderRow } from "@/components/ui/page-header";
@@ -1065,7 +1067,16 @@ export function Aujourdhui() {
       else notifyCreator("task-closed", name, `Tâche terminée : « ${t.text} »`, t.id, t.text);
     }
     setTodos((prev) => (prev ?? []).map((x) => (x.id === t.id ? { ...x, ...saved } : x)));
-    toast("Tâche terminée ✓");
+    // Cochée ou balayée par erreur : un geste la remet (même règle que la corbeille).
+    toast("Tâche terminée ✓", {
+      action: {
+        label: "Annuler",
+        onClick: () => void writeTodoStatus(t.id, t.status || "À faire").then((avant) => {
+          if (avant) setTodos((prev) => (prev ?? []).map((x) => (x.id === t.id ? { ...x, ...avant } : x)));
+          else toast("Statut non enregistré, réessaie");
+        }),
+      },
+    });
     // « Contacter Nova pour Léa » : le petit message pour Léa, proposé tout de suite.
     proposerPrevenir(t, (creators ?? []).map((c) => c.name));
   };
@@ -1394,6 +1405,23 @@ export function Aujourdhui() {
               </div>
             </BlocAccueil>
           )}
+          {natif && (
+            <EquipeAccueil
+              taches={respRows}
+              personnes={personnes}
+              moi={moi}
+              agents={canAgent}
+              onAgents={(aValider) => {
+                if (aValider) requestIntent("agents:valider");
+                go("agent");
+              }}
+              onPersonne={(id) => {
+                requestIntent("todo:qui", id);
+                go("todo");
+              }}
+            />
+          )}
+          <NouvellesEquipe creators={creators} />
           <QuiAttend voitAgent={canAgent} />
           {canAgent && <EnvoisDuJour />}
           <div ref={listRef} tabIndex={-1} role="listbox" aria-label="Actions à traiter" className="outline-none">

@@ -76,7 +76,7 @@ export function AgencyAvatar({
     const path = `${userId ? `user/${userId}` : "agency"}/${Date.now()}.${ext}`;
     // Chemin horodaté = toujours unique → INSERT pur (upsert:false) : « remplacer »
     // (upsert) exige un droit de lecture que le bucket n'accorde pas, d'où l'échec.
-    const { error } = await supabase.storage.from("avatars").upload(path, blob, { upsert: false, cacheControl: "3600", contentType });
+    const { error } = await supabase.storage.from("avatars").upload(path, blob, { upsert: false, cacheControl: "31536000", contentType });
     if (error) {
       setBusy(false);
       console.warn("[avatar agence] upload", error);

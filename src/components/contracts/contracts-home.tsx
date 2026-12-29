@@ -261,20 +261,6 @@ export function ContractsHome({
         </section>
       )}
 
-      {/* Téléphone : le statut dans un menu déroulant, pas d'onglets qui défilent */}
-      <PhoneDropdown
-        className="md:hidden"
-        label="Statut"
-        value={tab}
-        onChange={(v) => setTab(v as StatusTab)}
-        items={(["all", "signed", "pending", "changes"] as StatusTab[]).map((t) => ({
-          value: t,
-          label: t === "all" ? "Statut : tous" : TAB_LABEL[t],
-          count: t === "all" ? undefined : counts[t] || undefined,
-          dot: t === "pending" && pending > 0 ? "bg-wait" : undefined,
-        }))}
-      />
-
       {/* Onglets de statut (soulignés) */}
       <div className="relative max-md:hidden">
         <span aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-border" />
@@ -296,15 +282,29 @@ export function ContractsHome({
           <h2 className="text-[16px] font-medium text-foreground">Tes contrats</h2>
           <span className="text-[12.5px] tabular-nums text-muted-foreground">{visible.length}</span>
           <div className="ml-auto flex items-center gap-2">
+            {/* Téléphone : le statut à côté des filtres, sur la même ligne que le titre. */}
+            <PhoneDropdown
+              className="md:hidden"
+              label="Statut"
+              value={tab}
+              onChange={(v) => setTab(v as StatusTab)}
+              items={(["all", "signed", "pending", "changes"] as StatusTab[]).map((t) => ({
+                value: t,
+                label: t === "all" ? "Tous" : TAB_LABEL[t],
+                count: t === "all" ? undefined : counts[t] || undefined,
+                dot: t === "pending" && pending > 0 ? "bg-wait" : undefined,
+              }))}
+            />
             <button type="button" onClick={() => setFilterOpen((o) => !o)} aria-expanded={filterOpen} className={cn(outlineBtn, "h-8 px-3", activeFilters > 0 && "border-foreground")}>
               <ListFilter className="h-3.5 w-3.5" /> Filtres
               {activeFilters > 0 && <span className="text-[12px] tabular-nums text-muted-foreground">{activeFilters}</span>}
             </button>
-            <Picker size="sm" className="w-36" ariaLabel="Trier par" value={sort} onChange={(v) => setSort(v as SortKey)} options={SORT_OPTS} />
+            <Picker size="sm" className="w-36 max-md:hidden" ariaLabel="Trier par" value={sort} onChange={(v) => setSort(v as SortKey)} options={SORT_OPTS} />
           </div>
         </div>
         {filterOpen && (
           <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface p-3">
+            <Picker size="sm" className="w-full md:hidden" ariaLabel="Trier par" value={sort} onChange={(v) => setSort(v as SortKey)} options={SORT_OPTS} />
             <Picker
               size="sm"
               className="w-full sm:w-56"

@@ -25,6 +25,7 @@ Le dossier de vente d'un créateur (onglet « Créateurs ») : accroche, photo, 
 - **Le téléphone d'abord** : les marques ouvrent le lien depuis leur boîte mail. « Voir les prix » est dès le premier écran. À vérifier de 320 à 430 px à chaque changement.
 - **La page de rendez-vous** (`public/rdv/`) suit la même charte et vouvoie, comme la page de vente : un jour, une heure, une phrase à compléter.
 - **Style ou script changé** : augmenter le `?v=` dans `index.html`, sinon les navigateurs gardent l'ancien quelques minutes.
+- **La langue** : « Français » ou « English » dans l'éditeur (`langue` du contenu). Les textes de départ, les boutons, les dates et les montants suivent (`_shared/pageVenteLangue.ts`) ; ce que tu as écrit toi-même n'est pas traduit.
 - **Images et vidéos** : stockage public `pages-vente`, noms au hasard. Les images sont réencodées (le lieu de la photo est retiré). Vidéo MP4, 50 Mo au plus.
 - **Deux personnes à la fois** : chaque écriture porte la `version` lue ; la deuxième est refusée et la page se recharge.
 
@@ -33,6 +34,7 @@ Le dossier de vente d'un créateur (onglet « Créateurs ») : accroche, photo, 
 | Quoi | Où |
 |---|---|
 | Contenu, contrôles, montants, modifications | `supabase/functions/_shared/pageVente.ts` (testé) |
+| Français et anglais | `supabase/functions/_shared/pageVenteLangue.ts` (testé) |
 | Page de la marque | `public/proposition/` et la fonction `proposition` |
 | Éditeur | `src/views/PagesVente.tsx`, `src/components/page-vente-*.tsx`, `src/lib/pagesVenteDb.ts` |
 | Outils d'Alfred | `supabase/functions/ttp-mcp/pagesVente.ts`, `node telegram.mjs media-page`, `agents/alfred/fiches/vente.md` |

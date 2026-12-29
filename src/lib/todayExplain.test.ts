@@ -6,7 +6,7 @@ describe("explications d'Aujourd'hui", () => {
   it("collab bloquée : sens + action de l'étape suivante, avec prénom et marque", () => {
     const e = explainCollab({ brand: "Seoni", creator: "ROMANE LEFORT", step: 1, stepLabel: "Signature", staleDays: 7 });
     expect(e.meaning).toContain("« Signature » depuis 7 jours");
-    expect(e.action).toBe("Vérifie que Seoni et Romane ont signé le contrat. Envoie ensuite le brief à Romane et passe la collab à « Brief transmis ».");
+    expect(e.action).toBe("Tout le monde a signé ? Envoie le brief à Romane, puis passe à « Brief transmis ».");
   });
   it("une explication pour chaque type de ligne utile, rien pour une tâche", () => {
     expect(explainItem({ kind: "relance", lateDays: 12, invoice: { party: "Nike x Sarah" } })?.meaning).toBe("Nike n'a pas payé cette facture : l'échéance est dépassée de 12 jours.");
@@ -30,21 +30,21 @@ describe("explication d'une déclaration URSSAF", () => {
   it("en retard : la date est passée, les cotisations restent à mettre de côté", () => {
     const e = explainItem({ kind: "declaration", daysLeft: -3, declaration: d });
     expect(e?.meaning).toContain("est passée");
-    expect(e?.action).toContain("Si c'est déjà fait");
+    expect(e?.action).toContain("Déjà fait ?");
     // Le bouton est sur la ligne même de l'Accueil, plus seulement dans la page Compta.
-    expect(e?.action).toContain("« C'est déclaré » ci-dessous");
+    expect(e?.action).toContain("« C'est déclaré »");
   });
 });
 
 describe("explication d'un point prévu avec un créateur", () => {
   it("le jour même : c'est prévu aujourd'hui, et noter l'échange fait disparaître la ligne", () => {
     const e = explainItem({ kind: "point", lateDays: 0, creatorName: "CRÉATRICE DÉMO" });
-    expect(e?.meaning).toBe("Tu as prévu de faire le point avec Créatrice aujourd'hui : c'est noté dans son journal d'accompagnement.");
-    expect(e?.action).toContain("note l'échange dans le journal de sa fiche");
+    expect(e?.meaning).toBe("Tu fais le point avec Créatrice aujourd'hui.");
+    expect(e?.action).toContain("note l'échange sur sa fiche");
   });
   it("en retard : la date est passée et aucun échange n'a été noté depuis", () => {
     const e = explainItem({ kind: "point", lateDays: 4, creatorName: "Créateur Démo" });
-    expect(e?.meaning).toBe("Le point prévu avec Créateur date d'il y a 4 jours, et aucun échange n'a été noté depuis.");
-    expect(e?.action).toContain("change sa date");
+    expect(e?.meaning).toBe("Le point prévu avec Créateur était il y a 4 jours.");
+    expect(e?.action).toContain("Change la date");
   });
 });

@@ -1,15 +1,19 @@
 import { useIntent } from "@/lib/openIntent";
 import { CollabField, ObjectCollabLink } from "@/components/collab-links";
 import { useStickyState } from "@/lib/useStickyState";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, X, Trash2, SlidersHorizontal } from "@/components/icons";
-import { AddButton, Field, TextField, TextAreaField, SelectField } from "@/components/ui/form";
+import { AddButton, FeuilleFormulaire, Field, TextField, TextAreaField, SelectField } from "@/components/ui/form";
 import { CreatorPicker } from "@/components/ui/creator-picker";
 import { ConfirmDialog } from "@/components/ui/action-menu";
 import { cn, titleCase } from "@/lib/utils";
 import { fmtDay } from "@/lib/dates";
 import { Tabs } from "@/components/ui/animated-tabs";
-import { Overlay } from "@/components/mobile/ios-sheet";
+import { Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
+import { lireRdv } from "@/lib/phraseRdv";
+import { contexte, lireRdvPrepare, type RdvPrepare } from "@/lib/programmer";
+import { agendaPossible, ajouterAgenda } from "@/lib/agendaDb";
+import { buildDeepLink } from "@/lib/deepLink";
 import { isPhoneNow, useIsPhone } from "@/lib/iosUi";
 import { useLang, useT, type Lang } from "@/lib/i18n";
 import { curseurAgenda, rdvAOuvrir } from "@/lib/agendaFocus";
@@ -330,7 +334,11 @@ export function EventCalendar({
   function openCreate(date: string, time?: string) {
     setDraft({ ...emptyDraft(date), ...(time ? { time } : {}) });
   }
-  useIntent("event:new", () => openCreate(tKey));
+  // Sans données : formulaire vide. Avec : préparé depuis un contact, une collab, un mail ou une tâche.
+  useIntent("event:new", (data) => {
+    const r = Object.fromEntries(Object.entries(lireRdvPrepare(data)).filter(([, v]) => v)) as RdvPrepare;
+    setDraft({ ...emptyDraft(r.date ?? tKey), ...r });
+  });
   /** Mini-calendrier : place l'agenda sur ce jour (sa semaine, son mois, ou le jour lui-même). */
   function pickDay(d: Date) {
     const x = new Date(d);
@@ -363,7 +371,8 @@ export function EventCalendar({
     const payload = {
       date: draft.date,
       time: draft.time,
-      title: draft.title.trim(),
+      // Nouvel événement : la date et l'heure lues dans le titre en sortent.
+      title: draft.id ? draft.title.trim() : lireRdv(draft.title).title,
       type: draft.type,
       who,
       description: draft.description.trim() ? draft.description.trim() : null,
@@ -1032,31 +1041,24 @@ function EventModal({
   const [showConfirm, setShowConfirm] = useState(false);
   const t = useT();
   const typeOptions = TYPE_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }));
-
-  return (
-    <Overlay className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClose={onClose}>
-      <form
-        onClick={(e) => e.stopPropagation()}
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (canSave) onSubmit();
-        }}
-        className="w-full max-w-md rounded-[20px] border border-border bg-surface p-5 shadow-card"
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <div className="text-[17px] font-medium text-foreground">
-            {ro ? t("Détail de l'événement") : isEdit ? t("Modifier l'événement") : t("Nouvel événement")}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="grid h-9 w-9 place-items-center rounded-[12px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
-            aria-label={t("Fermer")}
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
+  const ios = useIosPhone();
+  // Nouvel événement : la phrase du titre remplit la date, l'heure, le créateur et le type, sauf ce
+  // qui a été choisi à la main.
+  const choisis = useRef(new Set<string>());
+  const depart = useRef(draft);
+  const choisir = (cle: "date" | "time" | "type" | "who", v: string) => {
+    choisis.current.add(cle);
+    setDraft({ ...draft, [cle]: v });
+  };
+  const titre = (title: string) => {
+    if (isEdit) return setDraft({ ...draft, title });
+    const lu = lireRdv(title, hideWho ? [] : creators);
+    const garde = (cle: "date" | "time" | "type" | "who", v: string | null) => (choisis.current.has(cle) ? draft[cle] : (v ?? depart.current[cle]));
+    setDraft({ ...draft, title, date: garde("date", lu.date), time: garde("time", lu.time), type: garde("type", lu.type), who: hideWho ? draft.who : garde("who", lu.who) });
+  };
+  const nom = ro ? t("Détail de l'événement") : isEdit ? t("Modifier l'événement") : t("Nouvel événement");
+  const champs = (
+    <>
         {ro && (
           <div className="mb-3 rounded-[14px] bg-field px-3 py-2 text-[13px] text-muted-foreground">
             {t("Événement partagé avec plusieurs personnes : seule l'agence peut le modifier.")}
@@ -1067,8 +1069,8 @@ function EventModal({
           <TextField
             label={t("Titre")}
             value={draft.title}
-            onChange={(v) => setDraft({ ...draft, title: v })}
-            placeholder={t("Intitulé de l'événement")}
+            onChange={titre}
+            placeholder={isEdit ? t("Intitulé de l'événement") : t("Ex. Appel Maison Alba demain 15h")}
             mentions={hideWho ? undefined : creators}
           />
           <div className="grid grid-cols-2 gap-3">
@@ -1076,20 +1078,20 @@ function EventModal({
               label={t("Date")}
               type="date"
               value={draft.date}
-              onChange={(v) => setDraft({ ...draft, date: v })}
+              onChange={(v) => choisir("date", v)}
             />
             <TextField
               label={t("Heure")}
               type="time"
               value={draft.time === "—" ? "" : draft.time}
-              onChange={(v) => setDraft({ ...draft, time: v })}
+              onChange={(v) => choisir("time", v)}
             />
           </div>
           <div className={cn("grid grid-cols-1 gap-3", !hideWho && "sm:grid-cols-2")}>
             <SelectField
               label={t("Type")}
               value={draft.type}
-              onChange={(v) => setDraft({ ...draft, type: v })}
+              onChange={(v) => choisir("type", v)}
               options={typeOptions}
             />
             {!hideWho && (
@@ -1097,7 +1099,7 @@ function EventModal({
                 <CreatorPicker
                   ariaLabel={t("Avec qui")}
                   value={draft.who === "—" ? "" : draft.who}
-                  onChange={(v) => setDraft({ ...draft, who: v })}
+                  onChange={(v) => choisir("who", v)}
                   creators={creators}
                   extraNames={whoExtra}
                 />
@@ -1128,6 +1130,86 @@ function EventModal({
             placeholder={t("Notes, ordre du jour, lien visio… (synchronisé avec Google Agenda)")}
           />
         </fieldset>
+    </>
+  );
+  const confirmer = showConfirm && (
+          <ConfirmDialog
+            title={t("Supprimer l'événement")}
+            message={t("Cette action est irréversible.")}
+            confirmLabel={t("Supprimer définitivement")}
+            danger
+            onCancel={() => setShowConfirm(false)}
+            onConfirm={() => {
+              setShowConfirm(false);
+              onDelete();
+            }}
+          />
+        );
+
+  if (ios)
+    return (
+      <>
+        <FeuilleFormulaire
+          title={nom}
+          onClose={onClose}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (canSave) onSubmit();
+          }}
+          submitLabel={ro ? undefined : isEdit ? t("Enregistrer") : t("Ajouter")}
+          disabled={!canSave}
+        >
+          {champs}
+          {isEdit && agendaPossible() && draft.date && (
+            <button
+              type="button"
+              onClick={() => void ajouterAgenda({
+                titre: draft.title,
+                date: draft.date,
+                heure: draft.time,
+                notes: contexte([t("Avec qui"), draft.who === "—" ? "" : draft.who], ["", draft.description]),
+                vers: buildDeepLink(hideWho ? { open: "cs-tab", tab: "planning" } : { open: "view", view: "planning" }),
+              }, t)}
+              className="mt-2 h-12 w-full rounded-[14px] bg-surface text-[15px] text-primary"
+            >
+              {t("Ajouter à l'agenda")}
+            </button>
+          )}
+          {isEdit && !ro && (
+            <button type="button" disabled={busy} onClick={() => setShowConfirm(true)} className="mt-2 h-12 w-full rounded-[14px] bg-surface text-[15px] text-destructive">
+              {t("Supprimer")}
+            </button>
+          )}
+        </FeuilleFormulaire>
+        {confirmer}
+      </>
+    );
+
+  return (
+    <Overlay className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClose={onClose}>
+      <form
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (canSave) onSubmit();
+        }}
+        className="w-full max-w-md rounded-[20px] border border-border bg-surface p-5 shadow-card"
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <div className="text-[17px] font-medium text-foreground">
+            {nom}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="grid h-9 w-9 place-items-center rounded-[12px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
+            aria-label={t("Fermer")}
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {champs}
 
         <div className="mt-5 flex items-center justify-between gap-2">
           {isEdit && !ro ? (
@@ -1161,19 +1243,7 @@ function EventModal({
             )}
           </div>
         </div>
-        {showConfirm && (
-          <ConfirmDialog
-            title={t("Supprimer l'événement")}
-            message={t("Cette action est irréversible.")}
-            confirmLabel={t("Supprimer définitivement")}
-            danger
-            onCancel={() => setShowConfirm(false)}
-            onConfirm={() => {
-              setShowConfirm(false);
-              onDelete();
-            }}
-          />
-        )}
+        {confirmer}
       </form>
     </Overlay>
   );
@@ -1275,7 +1345,7 @@ function TimeGridView({
       {/* Toute la journée : échéances sans heure (briefs, to-do, factures…) */}
       {hasAllDay && (
         <div className="grid border-b border-border" style={{ gridTemplateColumns: cols }}>
-          <div className={cn("flex items-start justify-center pt-2 leading-tight text-muted-foreground", compact ? "text-[12px]" : "text-[11px]")}>{t("Journée")}</div>
+          <div className={cn("flex items-start justify-center pt-2 leading-tight text-muted-foreground", compact ? "text-[11px] iphone:text-[10px]" : "text-[11px]")}>{t("Journée")}</div>
           {allDay.map((list, i) => (
             <div key={i} className="flex min-w-0 flex-col gap-1 border-l border-border p-1.5">
               {list.slice(0, 3).map((e) => (
@@ -1297,7 +1367,7 @@ function TimeGridView({
           <div className="relative">
             {hours.slice(0, -1).map((h) => (
               <div key={h} className="absolute right-2 -translate-y-1/2 text-[12px] tabular-nums text-muted-foreground" style={{ top: (h - HOUR_START) * hourPx }}>
-                {h > HOUR_START ? (compact ? `${h}h` : `${h}:00`) : ""}
+                {h > HOUR_START && !(showNow && Math.abs(h * 60 - nowMin) < 18) ? (compact ? `${h}h` : `${h}:00`) : ""}
               </div>
             ))}
           </div>
@@ -1348,7 +1418,7 @@ function TimeGridView({
           })}
           {/* Heure actuelle */}
           {showNow && (
-            <div className="pointer-events-none absolute inset-x-0 z-20 flex items-center" style={{ top: nowTop }}>
+            <div className="pointer-events-none absolute inset-x-0 z-20 flex -translate-y-1/2 items-center" style={{ top: nowTop }}>
               <span className="ml-1 rounded-[6px] bg-primary px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-primary-foreground">{nowLabel}</span>
               <span className="h-[2px] flex-1 bg-primary" />
             </div>

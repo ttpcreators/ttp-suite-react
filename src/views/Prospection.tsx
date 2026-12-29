@@ -755,8 +755,8 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
         <div className="mb-2 flex items-center gap-1.5 px-1 text-[12px] font-medium text-muted-foreground">
           Sans collab depuis 4 mois ou plus
           <HelpTip title="Clientes qui dorment">
-            <p>Les marques qui ont déjà fait une vraie collab (publiée au moins) et plus rien depuis 4 mois. Exclues : une collab en cours, une négociation ouverte, un échange noté depuis moins de 30 jours.</p>
-            <p>C'est la même liste qu'Alfred : à relancer avec les nouveaux chiffres du créateur et le bilan de la dernière collab.</p>
+            <p>Elles ont déjà fait une collab, et plus rien depuis 4 mois.</p>
+            <p>Relance-les avec les nouveaux chiffres et le dernier bilan.</p>
           </HelpTip>
         </div>
         {liste.length === 0 ? (
@@ -909,7 +909,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                             icon: Trash2,
                             danger: true,
                             onClick: () => removeCard(sel.id),
-                            confirm: { title: "Supprimer la négociation", message: `Supprimer « ${sel.brand} » ? Elle ira dans la Corbeille, d'où tu pourras la restaurer.` },
+                            confirm: { title: "Supprimer la négociation", message: `Supprimer « ${sel.brand} » ? Tu pourras la reprendre dans la Corbeille.` },
                           },
                         ]}
                       />

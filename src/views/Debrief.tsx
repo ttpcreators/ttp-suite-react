@@ -580,7 +580,7 @@ export function Debrief() {
     setCalc({ ...CALC_EMPTY, mode: "detail", stats: r.stats, followers: r.followers ? String(r.followers) : "", basis: r.basis });
     setFromCollab(c.id);
     setFormOpen(true);
-    toast("Bilan pré-rempli avec les chiffres des posts : vérifie, complète le CA, puis enregistre");
+    toast("Bilan prêt : relis, ajoute le CA, enregistre");
   }
 
   async function save() {
@@ -593,7 +593,7 @@ export function Debrief() {
     const budN = parseAmountStrict(budget);
     const revN = parseAmountStrict(revenue);
     if ((budget.trim() && budN === null) || (revenue.trim() && revN === null)) {
-      toast("Montant à plusieurs nombres : enregistré tel quel, sans calcul. Indique un seul montant pour avoir les coûts");
+      toast("Écris un seul montant pour avoir le calcul");
     }
     // CA généré par la marque inconnu ou nul : pas de ratio (« 0,0× le budget » laissait croire à un échec).
     const roi = budN && budN > 0 && revN !== null && revN > 0 ? (revN / budN).toFixed(1).replace(".", ",") + "×" : "—";

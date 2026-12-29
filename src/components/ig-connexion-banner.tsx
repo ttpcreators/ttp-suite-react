@@ -30,8 +30,8 @@ export function IgConnexionBanner({ etat, joursRestants, raison, busy, onRetry, 
   const titre = reconnecter ? t("Reconnecte ton Instagram") : t(MESSAGES_RAISON[raison!].titre);
   const texte = reconnecter
     ? etat === "expire"
-      ? t("Ton lien avec Instagram a expiré : tes stats ne se mettent plus à jour. Ça prend une minute.")
-      : t("Ton lien avec Instagram expire dans {n} j. Reconnecte-le pour que tes stats continuent d'arriver.", { n: joursRestants ?? 0 })
+      ? t("Tes chiffres ne se mettent plus à jour. Ça prend une minute.")
+      : t("Il expire dans {n} j. Reconnecte-le pour garder tes chiffres à jour.", { n: joursRestants ?? 0 })
     : t(MESSAGES_RAISON[raison!].texte);
   // Un lien expiré ou un problème de l'agence : réessayer tout de suite ne sert à rien.
   const retry = reconnecter || (raison !== "agence" && raison !== "pas_autorise");
@@ -81,7 +81,7 @@ export function IgIncitationCarte({ busy, onConnect, onLater }: {
         <div className="min-w-0 flex-1">
           <h2 className="text-[15px] font-medium leading-snug text-foreground">{t("Connecte ton Instagram")}</h2>
           <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">
-            {t("Tes stats arrivent toutes seules, ton media kit reste à jour et ton rapport du mois se remplit sans capture.")}
+            {t("Tes chiffres et ton media kit se mettent à jour tout seuls.")}
           </p>
           <ol className="mt-3 flex flex-col gap-1.5">
             {ETAPES_IG.map((etape, i) => (
@@ -92,7 +92,7 @@ export function IgIncitationCarte({ busy, onConnect, onLater }: {
                   {i === 0 && (
                     <>
                       <HelpTip title={t("Passer en compte professionnel")} className="ml-1.5 align-[-2px]">
-                        {t("Dans Instagram : Paramètres › Compte › Passer à un compte professionnel (Créateur). C'est gratuit.")}
+                        {t("Dans Instagram : Paramètres › Compte › Passer à un compte professionnel. C'est gratuit.")}
                       </HelpTip>
                       <HelpTip title={t(TITRE_AIDE_PAGE_FB)} className="ml-1 align-[-2px]">
                         {t(AIDE_PAGE_FB)}
