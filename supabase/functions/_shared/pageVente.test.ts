@@ -33,7 +33,7 @@ describe("nouvelle page", () => {
     const p = nouvellePage({ marque: "Halto", jour: "2026-12-28", createurs: [{ ligne: ligne(ID1, "Théo"), fiche, prix: { trois: 4200, un: 1650 } }] });
     expect(p.ouverture).toMatchObject({ fin: "La minute", gras: "entre deux rounds" });
     expect(p.createurs[0]).toMatchObject({ accroche: "Il filme ses fins de séance.", prix: { trois: 5000, un: 1650 } });
-    expect(p.titres.createurs.fin).toBe("La personne");
+    expect(p.titres.createurs).toEqual({ fin: "Devant", gras: "la caméra" });
   });
   it("« Garder pour ses prochaines pages » : l'idée ne va qu'au créateur en tête", () => {
     const p = page();
@@ -74,6 +74,12 @@ describe("mise en ligne", () => {
     expect(t).toContain("date de fin est passée");
     expect(t).toContain("« commission » est un mot interne");
   });
+  it("une page neuve est courte ; un texte trop long est signalé, sans bloquer", () => {
+    const p = page(), long = () => avertissements(p, { minimum: 0 }).filter((x) => x.startsWith("Trop long"));
+    expect(long()).toEqual([]);
+    p.formules[0].phrase = "a".repeat(81);
+    expect(long()).toEqual([`Trop long pour convaincre : la phrase de « ${p.formules[0].nom} » (81 signes, vise 80)`]);
+  });
   it("signale un prix sous le plancher sans bloquer", () => {
     const a = avertissements(page(), { minimum: 500, planchers: { [ID1]: { un: 1700 } } }).join(" ").replace(/\s/g, " ");
     expect(a).toContain("Théo Varenne, Une vidéo : 1 650 € est sous le plancher (1 700 €)");
@@ -97,7 +103,7 @@ describe("mise en ligne", () => {
 describe("montants", () => {
   const p = pagePublique(page());
   it("options en pourcentage de la formule, sauf celles déjà comprises", () => {
-    expect(montant(p, "c1", "un", ["pub"])).toEqual({ base: 1650, options: [{ nom: "Utiliser les vidéos dans vos publicités", montant: 413 }], total: 2063 });
+    expect(montant(p, "c1", "un", ["pub"])).toEqual({ base: 1650, options: [{ nom: "Diffusion en publicité", montant: 413 }], total: 2063 });
     expect(montant(p, "c1", "trois", ["dro"])?.total).toBe(4200);
     expect(montant(p, "c2", "deux", ["exc", "inconnue"])?.total).toBe(2805);
   });

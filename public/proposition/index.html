@@ -8,26 +8,26 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src https://zizvggziggswhrbuyhuo.supabase.co; img-src 'self' https://zizvggziggswhrbuyhuo.supabase.co; media-src https://zizvggziggswhrbuyhuo.supabase.co; base-uri 'none'; form-action 'none'">
 <title>Proposition privée · TTP Creators</title>
 <link rel="icon" href="/favicon-32.png">
-<link rel="stylesheet" href="/proposition/style.css">
+<link rel="stylesheet" href="/proposition/style.css?v=4">
 </head>
 <body>
 <p class="attente" id="attente" role="status">Un instant…</p>
 
 <main id="page" hidden>
 <p class="equipe" id="equipe" hidden></p>
-<header class="une n" id="une">
-  <div class="coin"><img src="/proposition/logo.png" alt="TTP Creators"><span id="pour"></span></div>
+<header class="une" id="une">
+  <div class="coin"><img src="/proposition/logo-bordeaux.png" alt="TTP Creators"><span id="pour"></span></div>
   <div><h1 id="titre"></h1>
-    <div class="bas"><p id="phrase"></p><a class="b c" id="voir" href="#idee">Voir l’idée</a><small id="mentions"></small></div></div>
+    <div class="bas"><p id="phrase"></p><a class="b p" id="voir" href="#idee">Voir l’idée</a><a class="t" id="voirPrix" href="#formules">Voir les prix</a><small id="mentions"></small></div></div>
 </header>
 
-<aside class="accord n" id="accord" aria-label="Votre accord">
+<aside class="accord" id="accord" aria-label="Votre accord">
   <p id="acTexte" role="status"></p>
   <div id="acBoutons"><button class="b" data-ac="oui">Oui</button><button class="b" data-ac="non">Non</button></div>
   <button class="t" id="acChange" hidden>Changer d’avis</button>
 </aside>
 
-<section class="film n" id="idee">
+<section class="film" id="idee">
   <div class="scene">
     <h2 id="tIdee"></h2>
     <div class="ecran" id="ecran" aria-hidden="true"></div>
@@ -44,39 +44,48 @@
 </div>
 
 <div class="fait" id="fait" role="status" hidden><span id="faitTexte"></span><button class="t" id="faitChange">Changer mon choix</button></div>
-<section class="for n" id="formules">
+<section class="for" id="formules">
   <div class="tete"><h2 id="tFormules"></h2><fieldset class="avec" id="avec" aria-label="Avec quel créateur"></fieldset></div>
-  <div class="jeu"><div id="liste"></div><div class="bob" id="bob" aria-hidden="true"></div></div>
-  <div class="opt" id="blocOpt"><h3>En option, sur la formule de votre choix</h3><div id="opts"></div></div>
+  <div class="jeu">
+    <div class="devis">
+      <div class="entete"><img src="/proposition/logo-bordeaux.png" alt=""><p id="dvPour"></p><p id="dvDate"></p></div>
+      <div id="liste" role="radiogroup" aria-label="La formule"></div>
+      <div id="blocOpt"><h3>En option</h3><div id="opts"></div></div>
+      <p class="total" aria-live="polite"><span>Total</span><span id="total"></span></p>
+      <button class="b p" id="choisir"></button>
+      <p class="sur"><span class="n">Sans engagement.</span> Marc vous envoie le devis.</p>
+      <p class="petit" id="cond"></p>
+    </div>
+    <div class="bob" id="bob" aria-hidden="true"></div>
+  </div>
 </section>
 
 <section class="apres">
   <h2 id="tSuite"></h2>
   <ol id="suite"></ol>
-  <div class="cond" id="blocCond"><h3>Les conditions</h3><ul id="cond"></ul></div>
 </section>
 
-<section class="fin n">
+<section class="fin">
   <div class="duo"><h2 id="tQuestion"></h2>
     <form id="fq"><p class="err" id="fqErr" role="alert" hidden></p>
-      <label class="champ" for="q">Votre question à Marc<textarea id="q" required maxlength="1000"></textarea></label>
-      <label class="champ" for="qnom">Votre nom<input id="qnom" autocomplete="name" maxlength="80"></label>
-      <div class="act"><button class="b c">Envoyer</button><a class="t" href="/rdv/" rel="noopener">Réserver une visio avec Marc</a></div>
+      <label class="mot" for="q"><span>Bonjour Marc,</span><textarea id="q" required maxlength="1000" rows="3" placeholder="votre question ici" aria-label="Votre question à Marc"></textarea></label>
+      <label class="signe" for="qnom">Signé <input id="qnom" autocomplete="name" maxlength="80" placeholder="votre nom" aria-label="Votre nom"></label>
+      <div class="act"><button class="b p">Envoyer à Marc</button><a class="t" href="/rdv/" rel="noopener">ou en parler en visio</a></div>
       <p id="fqok" role="status"></p></form></div>
-  <footer class="pied"><img src="/proposition/logo.png" alt=""><div><p>Page privée préparée par TTP Creators. Elle n’utilise pas de cookie et ne garde pas votre adresse IP. Votre réponse sur les ouvertures reste dans votre navigateur ; les ouvertures comptées sont effacées avec la proposition, ou dès que vous changez d’avis. Si vous choisissez une formule ou posez une question, nous gardons votre nom et votre message pour vous répondre. Pour les voir ou les effacer : partnerships@ttpcreators.pro.</p><button class="t" id="revoir">Revoir mon accord sur les ouvertures</button></div></footer>
+  <footer class="pied"><img src="/proposition/logo-bordeaux.png" alt=""><div><p>Page privée préparée par TTP Creators. Elle n’utilise pas de cookie et ne garde pas votre adresse IP. Votre réponse sur les ouvertures reste dans votre navigateur ; les ouvertures comptées sont effacées avec la proposition, ou dès que vous changez d’avis. Si vous choisissez une formule ou posez une question, nous gardons votre nom et votre message pour vous répondre. Pour les voir ou les effacer : partnerships@ttpcreators.pro.</p><button class="t" id="revoir">Revoir mon accord sur les ouvertures</button></div></footer>
 </section>
 </main>
 
-<main id="coupe" class="coupe n" hidden><img src="/proposition/logo.png" alt="TTP Creators"><h2 id="coupeTitre"></h2><p id="coupeTexte"></p></main>
+<main id="coupe" class="coupe" hidden><img src="/proposition/logo-bordeaux.png" alt="TTP Creators"><h2 id="coupeTitre"></h2><p id="coupeTexte"></p></main>
 
 <dialog id="dia" aria-labelledby="dt"><form id="fd">
   <h2 id="dt"></h2><dl id="dl"></dl>
-  <p class="g">Ce n’est ni une commande ni un contrat. Marc vous envoie le devis, et rien ne démarre avant votre signature.</p>
+  <p class="g"><span class="n">Vous ne signez rien ici.</span> Marc vous envoie le devis, vous décidez ensuite.</p>
   <p class="err" id="fdErr" role="alert" hidden></p>
   <label class="champ" for="nom">Votre nom<input id="nom" required autocomplete="name" maxlength="80"></label>
   <label class="piege" aria-hidden="true">Site<input id="site" tabindex="-1" autocomplete="off"></label>
-  <div class="act"><button class="b p" id="oui">Confirmer mon choix</button><button type="button" class="t" id="retour">Revenir à la page</button></div>
+  <div class="act"><button class="b p" id="oui">Recevoir mon devis</button><button type="button" class="t" id="retour">Revenir à la page</button></div>
 </form></dialog>
-<script src="/proposition/page.js"></script>
+<script src="/proposition/page.js?v=4"></script>
 </body>
 </html>
