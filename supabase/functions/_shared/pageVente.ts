@@ -11,6 +11,7 @@
 // reversement, de note interne ni d'autre marque.
 // ============================================================================
 
+import { dansAdresse, lireCode } from "./lienCourt.ts";
 import { nombre } from "./mediakitChiffres.ts";
 import { enLangue, languePage, type LanguePage } from "./pageVenteLangue.ts";
 import { couper } from "./texteSur.ts";
@@ -64,8 +65,6 @@ export const MAX = { createurs: 3, formules: 4, options: 5, temps: 5, mois: 12, 
 export const BUCKET_PAGES = "pages-vente";
 /** L'adresse de la page, sans le jeton. */
 export const ADRESSE_PAGE = "https://app.ttpcreators.pro/proposition/";
-/** Le nom de la marque dans l'adresse : « Côte & Mer » → « cote-mer ». */
-const dansAdresse = (s: string) => plier(s).replace(/[^a-z0-9]+/g, "-").slice(0, 30).replace(/^-|-$/g, "");
 /** Un lien court qui inspire confiance (Marc, 29 décembre 2026) : le nom de la marque, puis les 12 premiers signes du jeton.
  *  `&l=en` : une page fermée ou en chargement ne sait pas encore sa langue. */
 export const lienPage = (jeton: string, marque: string, langue: LanguePage = "fr", origine = ADRESSE_PAGE) => `${origine}?${[dansAdresse(marque), jeton.slice(0, 12)].filter(Boolean).join("-")}${langue === "en" ? "&l=en" : ""}`;
@@ -73,8 +72,8 @@ export const lienPage = (jeton: string, marque: string, langue: LanguePage = "fr
 export function lireLien(p: unknown): { jeton: string } | { debut: string } | null {
   const s = String(p ?? "");
   if (JETON.test(s)) return { jeton: s };
-  const m = /^(?:[a-z0-9-]{1,30}-)?([0-9a-f]{12})$/.exec(s);
-  return m ? { debut: m[1] } : null;
+  const debut = lireCode(s);
+  return debut ? { debut } : null;
 }
 export const JETON = /^[0-9a-f]{64}$/;
 

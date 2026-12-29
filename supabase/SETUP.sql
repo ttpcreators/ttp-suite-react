@@ -6138,3 +6138,42 @@ begin
       || coalesce(' with check (' || v_check || ')', '');
   end loop;
 end $regles$;
+
+-- Liens courts (sql/2026-12-29-liens-courts.sql, _shared/lienCourt.ts) :
+create table if not exists public.liens_courts (
+  id         uuid primary key default gen_random_uuid(),
+  code       text not null unique,
+  type       text not null default 'fichier' check (type in ('fichier', 'gmail', 'instagram')),
+  titre      text not null check (char_length(titre) between 1 and 120),
+  bucket     text not null default 'documents' check (bucket in ('documents', 'transferts')),
+  cible      text not null check (char_length(cible) between 1 and 2000),
+  expire_le  timestamptz not null default now() + interval '7 days',
+  cree_par   uuid,
+  created_at timestamptz not null default now()
+);
+
+create or replace function public.liens_courts_garde() returns trigger
+  language plpgsql set search_path = public, pg_temp as $$
+begin
+  -- Les 12 premiers signes d'un uuid v4 sont tous tirés au hasard (la version vient après).
+  new.code := left(replace(gen_random_uuid()::text, '-', ''), 12);
+  new.expire_le := least(new.expire_le, now() + interval '31 days');
+  new.cree_par := auth.uid();
+  new.created_at := now();
+  return new;
+end $$;
+revoke execute on function public.liens_courts_garde() from public, anon, authenticated;
+drop trigger if exists liens_courts_garde on public.liens_courts;
+create trigger liens_courts_garde before insert on public.liens_courts
+  for each row execute function public.liens_courts_garde();
+
+alter table public.liens_courts enable row level security;
+revoke all on public.liens_courts from anon, authenticated;
+grant select, insert on public.liens_courts to authenticated;
+grant all on public.liens_courts to service_role;
+drop policy if exists liens_courts_lire on public.liens_courts;
+create policy liens_courts_lire on public.liens_courts for select to authenticated
+  using (type = 'fichier' and (select public.is_agency()) and not (select public.is_freelance()));
+drop policy if exists liens_courts_creer on public.liens_courts;
+create policy liens_courts_creer on public.liens_courts for insert to authenticated
+  with check (type = 'fichier' and bucket = 'documents' and (select public.is_agency()) and not (select public.is_freelance()));

@@ -11,6 +11,7 @@ import { useCreators } from "@/lib/useCreators";
 import { useAppState, updateAppStateKey, type AppState } from "@/lib/appState";
 import { titleCase } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
+import { lienPartage } from "@/lib/lienPartage";
 import { openLater, viewableUrl } from "@/lib/openLater";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { RecipientPicker } from "@/components/ui/recipient-picker";
@@ -304,7 +305,7 @@ function MediakitFiles() {
     if (!subject) return toast("Ajoute un objet");
     setSending(true);
     try {
-      const link = await resolveUrl(sendRow, 60 * 60 * 24 * 7); // lien valable 7 jours
+      const link = isLink(sendRow.path) ? sendRow.path : await lienPartage(sendRow.path, sendRow.name); // lien valable 7 jours
       if (!link) return toast("Lien indisponible, réessaie");
       const who = titleCase(sendRow.creator ?? "");
       const { html } = renderTemplate(activeTpl, { creator: who, lien: link, message: sendMsg.trim() });
