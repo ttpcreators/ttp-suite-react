@@ -319,7 +319,7 @@ function mergeList(prev: ListState | null, res: ListRes): ListState {
         seen.add(keyOf(t));
       }
     }
-    // Pages déjà chargées (« Charger plus ») : les fils plus anciens restent.
+    // Pages déjà chargées (« Voir plus ») : les fils plus anciens restent.
     if (prev.pages > 1) {
       const oldest: Partial<Record<MailBox, number>> = {};
       for (const t of fresh) oldest[t.box] = Math.min(oldest[t.box] ?? Infinity, t.ts);
@@ -1640,7 +1640,7 @@ export function Mails() {
     if (u.kind === "trash" && selected) setHistoryTick((n) => n + 1);
   };
 
-  // ── « Charger plus » (pages suivantes de Gmail) ──────────────────────────
+  // ── « Voir plus » (pages suivantes de Gmail) ──────────────────────────
   const cur = lists[folder];
   const canMore = !inboxQ && hasTokens(cur?.next, box);
   const loadMore = async () => {
@@ -2631,7 +2631,7 @@ export function Mails() {
               <div className="flex justify-center border-t border-border px-4 py-3">
                 <button type="button" onClick={() => void loadMore()} disabled={moreBusy}
                   className="flex h-9 items-center gap-1.5 rounded-[14px] border border-input bg-surface px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-60 max-md:h-11">
-                  {moreBusy && <Spin size={14} />} Charger plus
+                  {moreBusy && <Spin size={14} />} Voir plus
                 </button>
               </div>
             )}
