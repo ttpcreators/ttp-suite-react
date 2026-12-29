@@ -6150,6 +6150,25 @@ create policy pages_vente_obj_agence on storage.objects for all to authenticated
   using (bucket_id = 'pages-vente' and (select public.is_agency()) and not (select public.is_freelance()))
   with check (bucket_id = 'pages-vente' and (select public.is_agency()) and not (select public.is_freelance()));
 
+-- Signature et paraphe de chaque compte (sql/2026-12-29-signatures.sql) : chacun voit seulement les siens.
+create table if not exists public.signatures (
+  user_id    uuid primary key default auth.uid() references auth.users(id) on delete cascade,
+  signature  jsonb check (signature is null or pg_column_size(signature) < 60000),
+  paraphe    jsonb check (paraphe is null or pg_column_size(paraphe) < 60000),
+  maj_le     timestamptz not null default now()
+);
+alter table public.signatures enable row level security;
+revoke all on public.signatures from anon, authenticated;
+grant select, insert, update, delete on public.signatures to authenticated;
+grant all on public.signatures to service_role;
+drop policy if exists signatures_a_soi on public.signatures;
+create policy signatures_a_soi on public.signatures for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+-- Règle de toute nouvelle table (sql/2026-12-20-acces-freelance.sql) : jamais pour un freelance.
+drop policy if exists sans_freelance on public.signatures;
+create policy sans_freelance on public.signatures as restrictive for all to authenticated
+  using (not (select public.is_freelance())) with check (not (select public.is_freelance()));
+
 -- Règles d'accès calculées une fois par requête (sql/2026-12-22-regles-acces-rapides.sql).
 -- À garder en DERNIER : le bloc relit toutes les policies créées au-dessus.
 -- Une policy qui mélange une fonction de rôle et une colonne (« is_agency() or creator =

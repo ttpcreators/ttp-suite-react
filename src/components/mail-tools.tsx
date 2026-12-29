@@ -19,6 +19,7 @@ import { isPdfAttachment } from "@/lib/docMail";
 import { asPrefillText, rebasePrefillDraft, type PrefillText } from "@/lib/prefillDraft";
 import { AttachButton, AttachChips } from "@/components/mail-attach";
 import { BoxChip, BoxPicker } from "@/components/mail-box-chip";
+import { ecouterPieces } from "@/lib/docASigner";
 import { cleanSignature } from "@/lib/mailSignature";
 import type { MailMessage } from "@/lib/creatorMail";
 import { Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
@@ -345,6 +346,9 @@ export function ReplyBox({
       }}
     />
   );
+  // Un document signé depuis une pièce de ce fil (src/lib/docASigner.ts).
+  const { setFiles } = att;
+  useEffect(() => ecouterPieces((p) => setFiles((l) => [...l, p])), [setFiles]);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;

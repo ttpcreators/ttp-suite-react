@@ -61,7 +61,9 @@ final class TTPApercu: NSObject, QLPreviewControllerDataSource, QLPreviewControl
         v.dataSource = source
         v.delegate = source
         ouvert = source
-        (hote.presentedViewController ?? hote).present(v, animated: true)
+        // La visionneuse d'iOS met parfois un instant à venir : une roue le dit, au lieu d'un écran figé.
+        patienter(sur: (hote.presentedViewController ?? hote).view)
+        (hote.presentedViewController ?? hote).present(v, animated: true) { finirAttente() }
     }
 
     static func finirAttente() {

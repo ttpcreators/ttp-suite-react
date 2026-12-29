@@ -34,7 +34,7 @@ const AGENCE = (Deno.env.get("AGENCY_MAIL_DOMAIN") ?? "ttpcreators.pro").toLower
 const ENTETE = "Verrou agent : rien n'est parti, rien n'a été fait.";
 
 export type Verdict =
-  | { ok: true; validations?: Record<string, string>; propositions?: Record<string, string>; messages?: Record<string, string>; consommees?: number; appelValide?: boolean }
+  | { ok: true; validations?: Record<string, string>; propositions?: Record<string, string>; messages?: Record<string, string>; consommees?: number; appelValide?: boolean; validePar?: string }
   | { ok: false; texte: string };
 
 /**
@@ -162,7 +162,7 @@ export async function verrouAgent(sb: SupabaseClient, ctx: Ctx, nom: string, a: 
     }
     if (!pris.has(trouve.id)) return { ok: false, texte: `${ENTETE} ${nom} : cette validation a déjà servi (un autre appel l'a utilisée). Une validation = un appel : repropose avec proposer_action.` };
     // L'appel exact a été validé dans la page Agents : noter_lecon l'enregistre confirmée (lot 2).
-    return { ok: true, consommees: 1, appelValide: true };
+    return { ok: true, consommees: 1, appelValide: true, validePar: trouve.valide_par ?? undefined };
   }
 
   if (!besoin.ids.length) return { ok: false, texte: refusBrouillons(nom, [{ id: "?", pourquoi: "aucun id de brouillon valable" }], await nomValideur(sb, ctx)) };

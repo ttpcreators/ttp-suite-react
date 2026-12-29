@@ -253,6 +253,12 @@ describe("ce qu'un appel d'agent demande", () => {
     for (const b of [a, { ...a, apercu: false }, { ...a, apercu: "true" }]) expect(besoinValidation("remplir_mediakit", b, AGENCE)).toEqual({ genre: "outil" });
   });
 
+  it("signer un document : l'aperçu est libre, la signature se valide", () => {
+    const a = { document: ID, empreinte: "abc" };
+    expect(besoinValidation("signer_document", { document: ID, apercu: true }, AGENCE)).toBeNull();
+    for (const b of [a, { ...a, apercu: false }, { ...a, apercu: "true" }]) expect(besoinValidation("signer_document", b, AGENCE)).toEqual({ genre: "outil" });
+  });
+
   it("une page de vente : la préparer, la modifier et la couper sont libres, la montrer à la marque se valide", () => {
     for (const n of ["pages_vente", "preparer_page_vente", "modifier_page_vente"]) expect(besoinValidation(n, { page: ID }, AGENCE)).toBeNull();
     expect(besoinValidation("mettre_en_ligne_page_vente", { page: ID, action: "couper" }, AGENCE)).toBeNull();

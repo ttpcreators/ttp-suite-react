@@ -205,7 +205,7 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
     ["Studio Velta", "Sarah Klein", "1 500 €", "Prospection", 4, "Séance découverte"],
   ];
   const prospects = NEGOS.map(([brand, contact, value, stage, c, deliverables], i) => ({ id: uid("a", i + 1), brand, contact, value, stage, tone: "cyan", sort_order: i, created_at: iso(-9 + i), creator: nom(c), deliverables, proposal: null, contact_id: null, collab_id: null }));
-  const documents = [["Contrat de représentation", "contrat", "240 Ko", 0], ["Media kit 2026", "mediakit", "3,1 Mo", 0], ["Charte Maison Alba", "autre", "1,8 Mo", 0], ["Contrat Orizon Nutrition", "contrat", "310 Ko", 1]].map(([name, type, size, c], i) => ({ id: uid("d", i + 1), creator: nom(Number(c)), name, type, size, path: `demo/${i + 1}.pdf`, sort_order: i, created_at: iso(-30 + i * 6) }));
+  const documents = [["Contrat de représentation", "contract", "240 Ko", 0], ["Media kit 2026", "mediakit", "3,1 Mo", 0], ["Charte Maison Alba", "autre", "1,8 Mo", 0], ["Contrat Orizon Nutrition", "contract", "310 Ko", 1]].map(([name, type, size, c], i) => ({ id: uid("d", i + 1), creator: nom(Number(c)), name, type, size, path: `demo/${i + 1}.pdf`, sort_order: i, created_at: iso(-30 + i * 6) }));
   // « Donner des nouvelles » (src/lib/nouvelles.ts) : ce que les créateurs ont dit, et une réponse.
   const NOUVELLES: [number, string, string, number, number][] = [
     [0, "createur", "Maison Alba · Contenu tourné. Je monte ce soir, tu l'as demain matin.", 0, 8],

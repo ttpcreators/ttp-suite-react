@@ -80,6 +80,9 @@ export const OUTILS_A_VALIDER = [
   // Depuis le 28/12 : une page de vente visible par la marque (prix, engagement de l'agence). La
   // préparer et la modifier sont libres (brouillon) ; couper son lien aussi.
   "mettre_en_ligne_page_vente",
+  // Depuis le 29/12 : signer un document au nom de la personne qui valide. L'aperçu (où la signature
+  // tombera) n'écrit rien : libre.
+  "signer_document",
 ] as const;
 
 /**
@@ -92,7 +95,7 @@ export const OUTILS_A_VALIDER = [
 export const LIBRES_SELON_APPEL = [
   "modifier_element", "creer_element", "avancer_collab", "noter_droits", "memoire_createur", "maj_chiffres_mediakit",
   "ne_plus_contacter", "prevenir_createur", "creer_meet", "remplir_mediakit",
-  "mettre_en_ligne_page_vente",
+  "mettre_en_ligne_page_vente", "signer_document",
 ] as const;
 
 /** Outils qui envoient des brouillons (validation : une proposition brouillon_mail par id). */
@@ -282,6 +285,7 @@ export function besoinValidation(nom: string, a: Args, agence: string): Besoin {
       return { genre: "outil", libreSi: { quoi: "chiffres_mesures", createur: str(a.createur, 80), plateforme: str(a.plateforme, 20), ...Object.fromEntries(donnes.map((c) => [c, a[c]])) } };
     }
     case "remplir_mediakit":
+    case "signer_document":
       return a.apercu === true ? null : VALIDER;
     case "mettre_en_ligne_page_vente":
       return str(a.action, 10) === "couper" ? null : VALIDER;

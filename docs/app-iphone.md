@@ -207,6 +207,19 @@ Le site ne change pas : tout tient à la classe `app-iphone`, posée sur `<html>
 - **Fichiers** : PDF, images et documents s'ouvrent dans l'app (`TTPApercu.swift`, aperçu d'iOS, avec
   le partage), par `src/lib/fichierSur.ts`.
 
+## Signer et ranger un document (29 décembre 2026)
+
+- **D'où vient le document** : « Partager » › TTP Suite depuis Mail, Fichiers ou WhatsApp
+  (`CFBundleDocumentTypes`, `TTPNatif.recevoir`), une pièce jointe (« ⋯ »), la page Documents, ou
+  « + » › Signer un document. Sur ordinateur, on le glisse sur la fenêtre. Tout arrive au même endroit :
+  `src/components/documents-recus.tsx` propose « Signer » ou « Enregistrer ».
+- **Signer** : `src/components/signer-document.tsx`. La signature et le paraphe se tracent une fois
+  (`src/lib/signatureDb.ts`, table `signatures`, chacun la sienne) ; l'app propose la bonne place, on la
+  déplace au doigt. Le PDF signé est un nouveau fichier. Un document déjà signé par DocuSign ou Yousign
+  prévient avant : le modifier annule sa signature.
+- **Alfred** : outil `signer_document` (`supabase/functions/ttp-mcp/signature.ts`), mêmes règles
+  (`_shared/signature.ts`). Il signe après une carte validée, avec la signature de qui a validé.
+
 ## Gestes et aides (29 décembre 2026)
 
 - **Donner des nouvelles** (créateur) : « Où en es-tu ? » sur l'accueil, la page d'une mission, le « + »

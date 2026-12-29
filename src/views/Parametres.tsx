@@ -864,7 +864,7 @@ const TOOL_LABELS: Record<string, string> = {
   changer_statut_scouting: "Statut de scouting", avancer_collab: "Étape de collab",
   lire_donnees: "Lecture des données", creer_element: "Élément créé", modifier_element: "Élément modifié",
   supprimer_element: "Mis à la Corbeille", reglages_app: "Réglages", preparer_facture: "Facture préparée", preparer_devis: "Devis préparé", ouvrir_deal: "Deal ouvert ou avancé", noter_visio: "Résultat d'une visio noté", ranger_ventes: "Pipeline et prix rangés",
-  infos_createur: "Infos d'un créateur cherchées", qui_ecrit: "Qui écrit ? cherché", completer_fiche: "Fiche créateur complétée", captures_stats: "Captures de stats cherchées", remplir_mediakit: "Media kit rempli",
+  infos_createur: "Infos d'un créateur cherchées", qui_ecrit: "Qui écrit ? cherché", completer_fiche: "Fiche créateur complétée", captures_stats: "Captures de stats cherchées", remplir_mediakit: "Media kit rempli", signer_document: "Document signé",
   envoyer_mail: "Mail envoyé", envoyer_brouillon: "Brouillon envoyé", envoyer_dm: "DM Instagram envoyé",
 };
 const fmtWhen = (iso: string) => fmtDayTime(iso);

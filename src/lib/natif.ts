@@ -35,6 +35,8 @@ type Pont = {
   agenda(o: { titre: string; notes: string; debut: number; fin: number; journee: boolean; lien?: string }): Promise<{ ajoute: boolean }>;
   raccourcis(o: { actions: { id: string; titre: string; symbole: string }[] }): Promise<void>;
   symboles(o: { noms: string[]; cote: number; poids: "regular" | "medium" }): Promise<{ images: Record<string, string> }>;
+  /** Un fichier partagé vers l'app depuis une autre (Mail, Fichiers, WhatsApp), en base64. */
+  addListener(e: "document", f: (o: { nom: string; type: string; contenu: string; lourd?: boolean }) => void): Promise<PluginListenerHandle>;
   addListener(e: "ouvrir", f: (o: OuvertureNative) => void): Promise<PluginListenerHandle>;
   addListener(e: "onglet" | "action", f: (o: { id: string }) => void): Promise<PluginListenerHandle>;
 };

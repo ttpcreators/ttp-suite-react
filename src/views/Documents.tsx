@@ -20,6 +20,7 @@ import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
 import { useCreators } from "@/lib/useCreators";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
+import { demanderDocument, signable } from "@/lib/docASigner";
 import { notifyCreator } from "@/lib/push";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { NewDot } from "@/components/ui/new-dot";
@@ -68,10 +69,10 @@ const TYPE_FMT: Record<string, FormatFileProps> = {
   contenu: "img",
   stats: "img",
   facture: "pdf",
-  mediakit: "pptx",
+  mediakit: "pdf",
   brief: "doc",
-  contract: "doc",
-  autre: "txt",
+  contract: "pdf",
+  autre: "pdf",
 };
 
 const TYPE_OPTIONS = [
@@ -307,6 +308,22 @@ export function Documents() {
     setPreviewDoc({ name: row.name, url: signed, kind: kind === "html" ? "other" : kind });
   };
 
+  // Le fichier signé est rangé à côté, au même type et chez le même créateur ; l'original reste.
+  const signer = (row: Row) =>
+    demanderDocument({
+      quoi: "signer",
+      doc: {
+        nom: `${row.name}${/\.[a-z0-9]{3,4}$/i.test(row.name) ? "" : (/\.[a-z0-9]{3,4}$/i.exec(row.path)?.[0] ?? "")}`,
+        type: row.type || "autre",
+        createur: row.creator,
+        lire: async () => {
+          const { data, error } = await supabase.storage.from("documents").download(row.path);
+          if (error || !data) throw error ?? new Error("vide");
+          return data;
+        },
+      },
+    });
+
   const share = async (row: Row) => {
     if (!row.path) {
       toast("Fichier indisponible");
@@ -396,14 +413,14 @@ export function Documents() {
     return (
       <li key={row.id} data-objet={row.id} className="flex items-center gap-4 rounded-[24px] bg-surface px-4 py-3 transition-colors hover:bg-rowhover">
         <div className="relative shrink-0 self-center pr-1">
-          <FileCard formatFile={fileFormatOf(row.name, row.type)} />
+          <FileCard formatFile={fileFormatOf(row.path && !/\.[a-z0-9]{2,5}$/i.test(row.name) ? row.path : row.name, row.type)} />
           {/* Photo du créateur en petit rond sur le coin du fichier : on repère d'un coup d'œil à qui il est. */}
           {row.creator && (
             <CreatorAvatar name={row.creator} photoUrl={photoOf(row.creator)} alt="" className="absolute -bottom-1 -left-1.5 z-10 h-7 w-7 rounded-full text-[9px] ring-2 ring-surface" />
           )}
         </div>
         <button type="button" onClick={() => openDoc(row)} className="min-w-0 flex-1 text-left" title="Ouvrir / télécharger">
-          <div className="truncate text-[13px] font-semibold text-foreground hover:underline">
+          <div className="truncate text-[13px] font-semibold text-foreground hover:underline max-md:line-clamp-2 max-md:whitespace-normal max-md:leading-snug">
             {isNew(row) && <NewDot label="Envoyé par le créateur, pas encore vu" className="mr-1.5 align-middle" />}
             {row.name}
           </div>
@@ -415,12 +432,14 @@ export function Documents() {
             {titleCase(row.creator)}
           </span>
         ) : null}
-        <span className={cn("shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-medium", meta.tagClassName)}>{meta.label}</span>
+        {/* Dans un dossier, son titre dit déjà le type. */}
+        {!openType && <span className={cn("shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-medium", meta.tagClassName)}>{meta.label}</span>}
         <ActionMenu
           items={[
             ...(row.path
               ? [
                   { key: "preview", label: "Prévisualiser", icon: Eye, onClick: () => preview(row) },
+                  ...(signable(row.path) && !isExternalUrl(row.path) ? [{ key: "sign", label: "Signer", icon: FileSignature, onClick: () => signer(row) }] : []),
                   { key: "share", label: "Partager le lien", icon: Share2, onClick: () => share(row) },
                   { key: "download", label: "Télécharger", icon: Download, onClick: () => openDoc(row) },
                 ]

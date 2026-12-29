@@ -12,7 +12,7 @@ import { motion, AnimatePresence } from "motion/react";
 import NumberFlow from "@number-flow/react";
 import { fmtCompact, nombresEnAnglais } from "@/lib/timeSeries";
 import { cumulativeFollowers, type LiveOther } from "@/lib/rosterAudience";
-import { LayoutDashboard, MessageCircle, ListChecks, SquareCheckBig, ChevronLeft, ChevronRight, FileText, Sparkles, CalendarDays, Files, Image as ImageIcon, Upload, Mail, ShieldCheck, Package, LogOut, Moon, Sun, Pencil, Check, Trash2, TrendingUp, ExternalLink, BarChart3, Contact, X, Copy, List, Columns3, PanelLeftOpen, Share, Share2, Plus, Eye, ArrowLeft, WifiOff, Lightbulb, Clapperboard } from "@/components/icons";
+import { LayoutDashboard, FileSignature, MessageCircle, ListChecks, SquareCheckBig, ChevronLeft, ChevronRight, FileText, Sparkles, CalendarDays, Files, Image as ImageIcon, Upload, Mail, ShieldCheck, Package, LogOut, Moon, Sun, Pencil, Check, Trash2, TrendingUp, ExternalLink, BarChart3, Contact, X, Copy, List, Columns3, PanelLeftOpen, Share, Share2, Plus, Eye, ArrowLeft, WifiOff, Lightbulb, Clapperboard } from "@/components/icons";
 import { supabase, SUPABASE_URL } from "@/lib/supabase";
 import { endpointResumable, envoyerParMorceaux, estDoublon, estDoublonErreur, metadonneesTus, peutRelancerSeul, RELANCE_PAUSE_MS, typeFichier, utiliserResumable } from "@/lib/envoiResumable";
 import { envoyerSigneXhr, transportXhr } from "@/lib/envoiResumableXhr";
@@ -27,6 +27,7 @@ import { UndoBar, undoable } from "@/components/creator-undo";
 import { HelpTip } from "@/components/ui/help-tip";
 import { fmtDay, fmtDayTitle, frDate, todayISO, toISODate } from "@/lib/dates";
 import { keyboardProps, type KeyboardKind } from "@/lib/inputKeyboard";
+import { choisirASigner, demanderDocument, signable } from "@/lib/docASigner";
 import { notifyAgency, notifyAgencyChange, notifyCreator, usePush } from "@/lib/push";
 import { PushCard } from "@/components/ui/push-card";
 import { MailDuSoir, RappelsMatin } from "@/components/rappels-matin";
@@ -2000,6 +2001,24 @@ export function CreatorSpace({
     });
     if (!ok) toast(t("Lien indisponible, réessaie"));
   };
+  /** « Signer » se propose sur un contrat ou un autre document, pas sur un media kit, une facture ou un contenu. */
+  const aSigner = (doc: Doc) =>
+    !preview && !!doc.path && !/^https?:/i.test(doc.path) && signable(doc.path) && /^(contract|contrat|autre)?$/.test(doc.type ?? "") && !/\(signé\)/i.test(doc.name);
+  /** Signer un document reçu : le PDF signé revient dans ses documents et chez l'agence. */
+  const signerDoc = (doc: Doc) =>
+    demanderDocument({
+      quoi: "signer",
+      doc: {
+        nom: /\.[a-z0-9]{3,4}$/i.test(doc.name) ? doc.name : `${doc.name}${/\.[a-z0-9]{3,4}$/i.exec(doc.path ?? "")?.[0] ?? ""}`,
+        type: doc.type ?? undefined,
+        collabId: doc.collab_id,
+        lire: async () => {
+          const { data, error } = await supabase.storage.from("documents").download(doc.path ?? "");
+          if (error || !data) throw error ?? new Error("vide");
+          return data;
+        },
+      },
+    });
   const resetGiftForm = () => {
     setGiOpen(false);
     setGiBrand("");
@@ -2583,11 +2602,14 @@ export function CreatorSpace({
       const ligne = (
         <>
           <span className="shrink-0 text-[15px] text-muted-foreground"><TitreChamp lecture>{label}</TitreChamp></span>
-          <span className="min-w-0 flex-1 break-words text-right text-[15px] font-medium text-foreground">{val}</span>
-          {copyable && <Copy aria-hidden className="h-4 w-4 shrink-0 text-faint" />}
+          {/* Une adresse trop longue passe entière sous son libellé, au lieu d'être coupée en deux. */}
+          <span className="flex min-w-0 grow items-center justify-end gap-3">
+            <span className="min-w-0 break-words text-right text-[15px] font-medium text-foreground">{val}</span>
+            {copyable && <Copy aria-hidden className="h-4 w-4 shrink-0 text-faint" />}
+          </span>
         </>
       );
-      const cls = "flex min-h-[50px] w-full items-center gap-3 py-2.5 text-left";
+      const cls = "flex min-h-[50px] w-full flex-wrap items-center gap-x-3 gap-y-0.5 py-2.5 text-left";
       return copyable ? (
         <button
           type="button"
@@ -4965,10 +4987,10 @@ export function CreatorSpace({
               <div className="lignes flex flex-col gap-2.5 iphone:[--retrait:96px]">
                 {docs.map((doc) => (
                   <div key={doc.id} data-objet={doc.id} className="flex items-center gap-4 rounded-[20px] border border-border bg-surface shadow-card px-4 py-3 transition-colors hover:bg-rowhover">
-                    <div className="shrink-0 self-center pr-1"><FileCard formatFile={fileFormatOf(doc.name, doc.type)} /></div>
+                    <div className="shrink-0 self-center pr-1"><FileCard formatFile={fileFormatOf(doc.path && !/\.[a-z0-9]{2,5}$/i.test(doc.name) ? doc.path : doc.name, doc.type)} /></div>
                     <button type="button" onClick={() => openDocFile(doc)} className="min-w-0 flex-1 text-left" title={t("Ouvrir / télécharger")}>
                       <div className="truncate text-sm font-medium text-foreground hover:underline max-md:line-clamp-2 max-md:whitespace-normal max-md:text-[15px] max-md:leading-snug">{doc.name}</div>
-                      <div className="truncate text-xs text-faint max-md:mt-0.5">{[doc.type === "mediakit" ? t("Media kit") : doc.type && t(doc.type.charAt(0).toUpperCase() + doc.type.slice(1)), doc.size && tailleEn(lang, doc.size)].filter(Boolean).join(" · ")}</div>
+                      <div className="truncate text-xs text-faint max-md:mt-0.5">{[doc.type === "mediakit" ? t("Media kit") : doc.type === "contract" ? t("Contrat") : doc.type === "autre" ? "" : doc.type && t(doc.type.charAt(0).toUpperCase() + doc.type.slice(1)), doc.size && tailleEn(lang, doc.size)].filter(Boolean).join(" · ")}</div>
                     </button>
                     {doc.path && (
                       <button
@@ -4976,9 +4998,14 @@ export function CreatorSpace({
                         onClick={() => openDocFile(doc)}
                         title={t("Ouvrir")}
                         aria-label={t("Ouvrir")}
-                        className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground"
+                        className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground", aSigner(doc) && "max-md:hidden")}
                       >
                         <ExternalLink className="h-4 w-4" />
+                      </button>
+                    )}
+                    {aSigner(doc) && (
+                      <button type="button" onClick={() => signerDoc(doc)} className="h-11 shrink-0 rounded-full bg-panel px-4 md:-ml-2 text-[14px] font-medium transition-opacity active:opacity-70">
+                        {t("Signer")}
                       </button>
                     )}
                   </div>
@@ -5607,6 +5634,7 @@ export function CreatorSpace({
               ...(actionPage && tab !== "todo" && tab !== "ideas" ? [{ id: "page", label: actionPage.label, icon: Plus, onClick: actionPage.onClick }] : []),
               { id: "tache", label: t("Nouvelle tâche"), icon: TtpTodo, onClick: () => { setTab("todo"); setTdOpen(true); } },
               { id: "idee", label: t("Nouvelle idée"), icon: TtpIdea, onClick: () => { setTab("ideas"); setIdOpen(true); } },
+              ...(preview ? [] : [{ id: "signer", label: t("Signer un document"), icon: FileSignature, onClick: choisirASigner }]),
               { id: "gains", label: t("Mes gains"), icon: TtpGains, onClick: () => setTab("gains") },
               { id: "mediakit", label: t("Mon media kit"), icon: TtpMediakit, onClick: () => setTab("mediakit") },
               { id: "menu", label: t("Tout le menu"), icon: TtpMore, onClick: () => setTab("profil") },

@@ -34,6 +34,8 @@ import { Initial, MailItem, fmtWhen } from "@/components/mail-reader";
 import { dayGroup } from "@/lib/mailDayGroup";
 import { Kbd, SearchField, Tip, ToolButton, mailCardBtnCls, mailCardCls, mailCardListCls, mailRowCls, type TipSide } from "@/components/mail-shell";
 import { SwipeRow, type SwipeAction } from "@/components/mobile/swipe-row";
+import { joindreALaReponse } from "@/lib/docASigner";
+import { base64EnFichier } from "@/lib/fichierNavigateur";
 import { STORED_STATUSES, creatorOfThread, saveBase64, statusMeta, type MailAttachment, type MailMessage } from "@/lib/creatorMail";
 import { toast } from "@/components/ui/toast";
 import { parseTouches, nextKind, touchId, type Touch } from "@/lib/touches";
@@ -1979,6 +1981,15 @@ export function Mails() {
     saveBase64(r.data, a.filename);
   };
 
+  /** La pièce en fichier, pour l'enregistrer ou la signer dans l'app. */
+  const lirePieceAgence = async (a: MailAttachment): Promise<File> => {
+    const r = await invokeJson<{ ok?: boolean; data?: string; mimeType?: string; error?: string }>("gmail-thread", {
+      action: "attachment", messageId: a.messageId, attachmentId: a.attachmentId, box: thread?.box,
+    }, FILE_TIMEOUT);
+    if (!r.ok || !r.data) throw new Error(r.error ?? "vide");
+    return base64EnFichier(r.data, a.filename, a.mimeType || r.mimeType || "application/octet-stream");
+  };
+
   // ── Brouillons : ouvrir, envoyer, supprimer ─────────────────────────────
   const [replyNonce, setReplyNonce] = useState(0); // remonte la zone de réponse (brouillon repris)
   const pendingReplyFocus = useRef<string | null>(null);
@@ -2969,6 +2980,8 @@ export function Mails() {
                           m={m}
                           index={i}
                           onDownload={downloadAgencyAttachment}
+                          lire={lirePieceAgence}
+                          joindre={(p) => { joindreALaReponse(p); focusReply("reply"); }}
                           open={expanded.has(m.id)}
                           onToggle={() => setExpanded((s) => {
                             const n = new Set(s);

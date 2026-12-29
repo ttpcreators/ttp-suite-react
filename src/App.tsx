@@ -7,7 +7,7 @@ import { lazyImport, preparerPage } from "@/lib/appUpdate";
 import { PageActiveContext } from "@/lib/useLive";
 import { SIGNATURE_KEY, setCurrentSignature, validSig } from "@/lib/agencySignature";
 import { Loader } from "@/components/ui/loader";
-import { Bot, Moon, Sun, X, Columns2, SquareArrowRight, Plus, LogOut, Star, StarOff, Trash2, Eye } from "@/components/icons";
+import { Bot, FileSignature, Moon, Sun, X, Columns2, SquareArrowRight, Plus, LogOut, Star, StarOff, Trash2, Eye } from "@/components/icons";
 import { cn, titleCase } from "@/lib/utils";
 import { restoreTabs, navigateTab, addTab, closeTab as closeTabState } from "@/lib/tabs";
 import { prechargerPages } from "@/lib/prechargePages";
@@ -46,6 +46,7 @@ import { DoubleAuthCodeScreen } from "@/components/double-auth";
 import { codeAttendu } from "@/lib/doubleAuth";
 import { FAVORIS_BASE, FAVORIS_ID, MAX_PINS, NAV, findItem, findPinnable, viewTitle, withFavorites, type NavFamily, type NavItem, type ViewId } from "@/lib/nav";
 import { NavSubContext, NavSubSetContext } from "@/lib/navSub";
+import { choisirASigner } from "@/lib/docASigner";
 import { setTeamSession } from "@/lib/team";
 import { seDeconnecter } from "@/lib/push";
 import { forgetStoredSession, isDataBlocked, setDataBlocked, storedSessionRaw, supabase } from "@/lib/supabase";
@@ -120,6 +121,7 @@ const Checklist = lazy(lazyImport(() => import("@/views/Checklist").then((m) => 
 const Mediakit = lazy(lazyImport(() => import("@/views/Mediakit").then((m) => ({ default: m.Mediakit }))));
 const Templates = lazy(lazyImport(() => import("@/views/Templates").then((m) => ({ default: m.Templates }))));
 const CreatorDetail = lazy(lazyImport(() => import("@/views/CreatorDetail").then((m) => ({ default: m.CreatorDetail })), "CreatorDetail"));
+const DocumentsRecus = lazy(lazyImport(() => import("@/components/documents-recus")));
 const CreatorSpace = lazy(lazyImport(() => import("@/views/CreatorSpace").then((m) => ({ default: m.CreatorSpace }))));
 const FreelanceSpace = lazy(lazyImport(() => import("@/views/FreelanceSpace").then((m) => ({ default: m.FreelanceSpace }))));
 const Corbeille = lazy(lazyImport(() => import("@/views/Corbeille").then((m) => ({ default: m.Corbeille }))));
@@ -1306,6 +1308,7 @@ export default function App() {
         />
       </Suspense>
       {/* Notifications et questions de l'espace créateur (la coque agence n'est pas montée ici). */}
+      <Suspense fallback={null}><DocumentsRecus role="createur" nom={profile.creator_name} /></Suspense>
       <Toaster />
       <ConfirmHost />
       </ThemeContext.Provider>
@@ -1712,6 +1715,7 @@ export default function App() {
                 ...(actionPage && !phoneScreen ? [{ id: "page", label: actionPage.label, icon: Plus, onClick: actionPage.onClick }] : []),
                 // Sur sa propre page, l'action de la page remplace le raccourci (pas deux fois « Tâche »).
                 ...PHONE_CREER.filter((c) => inNav(c.view) && !(actionPage && !phoneScreen && c.view === active)).map((c) => ({ id: c.id as string, label: c.label, icon: c.icon, onClick: () => { requestIntent(c.id); phoneSelect(c.view); } })),
+                { id: "signer", label: "Signer un document", icon: FileSignature, onClick: choisirASigner },
                 ...(estMiseEnPageIphone() && canSee("agent") && inNav("agent") ? [{ id: "alfred", label: "Demander à Alfred", icon: Bot, onClick: () => parlerAlfred() }] : []),
               ],
             }}
@@ -1806,6 +1810,8 @@ export default function App() {
       <Toaster />
       <ConfirmHost />
       <AgencySignatureSync />
+      {/* Un document glissé dans l'app, partagé depuis l'iPhone, ou à signer. */}
+      {isAgency && <Suspense fallback={null}><DocumentsRecus role="agence" fondateur={isFounder} /></Suspense>}
       {/* App iPhone : les données de ses widgets. */}
       {estAppNative() && isAgency && <Suspense fallback={null}><WidgetsAgence fondateur={isFounder} /></Suspense>}
       <UndoSendBar />

@@ -125,6 +125,7 @@ import { QUI_ECRIT_TOOLS, enteteQuiEcrit } from "./quiEcrit.ts";
 import { completerContact, lienLinkedin, type ContactLu } from "../_shared/quiEcrit.ts";
 import { annonceTache, detailsTache } from "../_shared/annonceTache.ts";
 import { FICHE_TOOLS } from "./fiche.ts";
+import { SIGNATURE_TOOLS, carteSignature } from "./signature.ts";
 import { outilsVisio } from "./visio.ts";
 import { negosPerdues, VENTES_TOOLS } from "./ventes.ts";
 import { cleanUser, construireBase, filtrerBase, ligneBase, type BaseCreateur, type BaseMeta, type BaseRow } from "../_shared/baseCreateurs.ts";
@@ -4915,6 +4916,13 @@ const proposerAction: Tool = {
       type = "alerte";
       lien = null; // jamais lu comme une autre action (avancer une collab) par la page Agents
       contenu = texteOutil(p, vise.title, str(a.contenu, 2000));
+      // Une signature : le serveur ouvre lui même le document et dit ce qui sera signé, et où.
+      if (p.nom === "signer_document") {
+        const c = await carteSignature(sb, ctx, p.arguments);
+        if ("erreur" in c) return fail(`Proposition non déposée : ${c.erreur}`);
+        cible = c.nom;
+        contenu = `${c.texte}\n\n${contenu}`;
+      }
     }
     // Qui propose : le compte et la connexion du jeton (SQL 2026-11-27-verrou-connexions), pour
     // distinguer dans la page Agents Alfred, le Claude de Gianni et celui de Marc. Avant ce SQL,
@@ -6194,6 +6202,7 @@ export const TOOLS: Tool[] = [
   ...CAPTURES_TOOLS,
   ...PAGES_VENTE_TOOLS,
   ...QUI_ECRIT_TOOLS,
+  ...SIGNATURE_TOOLS,
   ...outilsVisio(creerTache, noterEchange),
   ...VENTES_TOOLS,
 ];
@@ -6205,7 +6214,7 @@ export const TOOLS: Tool[] = [
  */
 const DESTRUCTIFS = new Set([
   "envoyer_mail", "envoyer_dm", "envoyer_brouillon", "envoyer_brouillons_valides", "programmer_envoi", "creer_meet", "inviter_rdv",
-  "noter_reversement", "reglages_app", "preparer_facture", "ne_plus_contacter", "supprimer_element",
+  "noter_reversement", "reglages_app", "preparer_facture", "ne_plus_contacter", "supprimer_element", "signer_document",
 ]);
 const MONDE_OUVERT = new Set([
   "envoyer_mail", "envoyer_dm", "envoyer_brouillon", "envoyer_brouillons_valides", "programmer_envoi", "creer_meet", "inviter_rdv",
@@ -6276,7 +6285,7 @@ export async function callTool(sb: SupabaseClient, ctx: Ctx, name: string, args:
       // de libellé de connexion, voir _shared/acteurConnecteur.ts).
       const sbOutil = t.write ? getServiceClientAvecEntetes(entetesActeur({ libelle: ctx.agent ? "Alfred" : null, userId: ctx.userId })) : sb;
       const ctxRun = v.validations ? { ...ctx, validations: v.validations, propositions: v.propositions, messages: v.messages } : ctx;
-      res = await t.run(sbOutil, v.appelValide ? { ...ctxRun, appelValide: true } : ctxRun, lus);
+      res = await t.run(sbOutil, v.appelValide ? { ...ctxRun, appelValide: true, validePar: v.validePar } : ctxRun, lus);
       // Fait librement alors qu'une carte identique attendait : elle est soldée (verrou.ts).
       if (!res.isError && ctx.agent && !consommees) await solderCartes(sb, ctx, name, lus).catch(() => {});
     }

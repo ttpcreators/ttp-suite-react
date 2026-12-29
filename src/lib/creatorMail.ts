@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import DOMPurify from "dompurify";
-import { telechargerFichier } from "@/lib/fichierNavigateur";
+import { base64EnFichier, telechargerFichier } from "@/lib/fichierNavigateur";
 import { supabase } from "@/lib/supabase";
 import { linkifyHtml } from "@/lib/mailSend";
 
@@ -450,6 +450,14 @@ export const replyToBrand = (threadId: string, text: string) =>
   });
 export const listGmailLabels = () =>
   call<{ labels: { id: string; name: string }[] }>({ action: "labels" }).then((r) => r.labels);
+
+/** La pièce d'un mail en fichier, avec son vrai type (pour l'enregistrer ou la signer). */
+export async function lirePiece(threadId: string, a: MailAttachment, creator?: string): Promise<File> {
+  const r = await call<{ filename: string; mimeType: string; data: string }>({
+    action: "attachment", threadId, messageId: a.messageId, attachmentId: a.attachmentId, creator,
+  });
+  return base64EnFichier(r.data, r.filename || a.filename, r.mimeType || a.mimeType || "application/octet-stream");
+}
 
 export async function downloadAttachment(threadId: string, a: MailAttachment, creator?: string) {
   const r = await call<{ filename: string; mimeType: string; data: string }>({
