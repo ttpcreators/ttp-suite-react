@@ -600,7 +600,88 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
 .app-iphone textarea {
   resize: none;
 }
-/* Feuille de formulaire : tous les champs en blanc sur le fond gris, comme dans Contacts. */
+/* Feuille de formulaire du téléphone (components/ui/feuille-contexte.tsx) : des lignes dans une carte
+   blanche, rangées par groupes, comme dans Rappels et Calendrier. Deux lignes qui se suivent
+   partagent la même carte ; tout autre élément entre elles la coupe. */
+.feuille-champs {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+.feuille-champs > * + * {
+  margin-top: 1.125rem;
+}
+.feuille-champs .ligne-champ + .ligne-champ {
+  margin-top: 0;
+}
+.ligne-champ {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 52px;
+  align-items: center;
+  gap: 0.75rem;
+  background: var(--surface);
+  padding-inline: 1rem;
+}
+.ligne-champ:not(.ligne-champ + .ligne-champ) {
+  border-top-left-radius: 24px;
+  border-top-right-radius: 24px;
+}
+.ligne-champ:not(:has(+ .ligne-champ)) {
+  border-bottom-left-radius: 24px;
+  border-bottom-right-radius: 24px;
+}
+/* Le filet part du texte, pas de l'icône. */
+.ligne-champ + .ligne-champ::before {
+  position: absolute;
+  top: 0;
+  right: 1rem;
+  left: 3rem;
+  height: 0.5px;
+  background: var(--border);
+  content: "";
+}
+.ligne-champ[data-forme="nu"] + .ligne-champ[data-forme="nu"]::before {
+  left: 1rem;
+}
+.ligne-titre {
+  max-width: 62%;
+  flex-shrink: 0;
+  color: var(--foreground);
+  font-size: 17px;
+  line-height: 1.25;
+}
+.ligne-titre > span {
+  align-items: center;
+  gap: 0.75rem;
+}
+.ligne-titre > span > :first-child:not(:only-child) {
+  width: 20px;
+  height: 20px;
+  margin-top: 0;
+  color: var(--muted-foreground);
+}
+.ligne-valeur {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  justify-content: flex-end;
+}
+.ligne-champ[data-forme="pile"] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.375rem;
+  padding-block: 0.875rem;
+}
+.ligne-champ[data-forme="pile"] > .ligne-titre {
+  max-width: none;
+}
+.ligne-champ[data-forme="pile"] > .ligne-valeur {
+  justify-content: flex-start;
+  padding-left: 2rem;
+}
+/* Tous les autres champs d'une feuille en blanc sur le fond gris, comme dans Contacts. */
 .app-iphone:not([data-theme="verre"]) .feuille-form :is(.champ, input, textarea, button).bg-surface:not(.bg-surface *, .bg-card *),
 .app-iphone:not([data-theme="verre"]) .feuille-form .champ:not(.bg-surface *, .bg-card *) {
   background: var(--surface);
@@ -621,6 +702,12 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
 /* Une feuille ou une liste défile vers le bas, jamais sur le côté ; un lien trop long passe à la ligne. */
 .app-iphone body {
   overflow-wrap: break-word;
+}
+/* Une rangée qui défile sur le côté ne bouge jamais de haut en bas (Marc, 29 déc. 2026). */
+@media (max-width: 767px) {
+  .overflow-x-auto:not(.overflow-y-auto) {
+    overflow-y: hidden;
+  }
 }
 .app-iphone .overflow-y-auto:not(.overflow-x-auto),
 .app-iphone .ios-sheet-panel > :not([aria-hidden]) {
@@ -989,6 +1076,11 @@ body {
   .ios-ui [contenteditable="true"] {
     font-size: 16px !important;
   }
+  /* Lignes d'une feuille : la valeur a la taille du titre, 17 px. */
+  .ios-ui .ligne-champ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .ios-ui .ligne-champ textarea {
+    font-size: 17px !important;
+  }
   /* Retour au toucher façon iOS : l'élément pâlit pendant l'appui. */
   .ios-ui :is(button, a, [role="button"], [role="tab"], [role="radio"], summary) {
     -webkit-touch-callout: none;
@@ -1125,6 +1217,10 @@ body {
     text-align: left;
     min-height: 1.25rem;
   }
+  .ligne-champ .champ-heure,
+  .ligne-champ .champ-heure::-webkit-date-and-time-value {
+    text-align: right;
+  }
   .champ-heure-vide {
     display: block;
   }
@@ -1165,7 +1261,8 @@ body {
     box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.4) !important;
     animation: ios-sheet-up 0.32s cubic-bezier(0.2, 0.9, 0.25, 1) !important;
   }
-  .ios-ui [data-radix-popper-content-wrapper] > * > * {
+  /* Le champ « Rechercher » a des marges : à 100 % il dépassait à droite. */
+  .ios-ui [data-radix-popper-content-wrapper] > * > :not(label) {
     width: 100% !important;
   }
 }

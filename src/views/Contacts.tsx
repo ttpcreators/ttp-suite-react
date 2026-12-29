@@ -33,7 +33,9 @@ import {
   TextField,
   SelectField,
   Picker,
+  Field,
 } from "@/components/ui/form";
+import { Groupe } from "@/components/ui/feuille-contexte";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useLiveKey } from "@/lib/useLive";
 import { getCache, setCache } from "@/lib/viewCache";
@@ -2179,21 +2181,19 @@ export function Contacts() {
                 },
               ]}
               extra={cityList.length > 0 || origineOptions.length > 1 ? (
-                <div className="flex flex-col gap-4">
+                <>
                   {cityList.length > 0 && (
-                    <div className="flex flex-col gap-2">
-                      <span className="px-1 text-[13px] font-medium uppercase tracking-[0.02em] text-muted-foreground"><TitreChamp>Ville</TitreChamp></span>
+                    <Field label="Ville" forme="ligne">
                       <Picker ariaLabel="Filtrer par ville" className="w-full" value={cityFilter} onChange={setCityFilter}
-                        options={[{ value: "", label: "Toutes les villes" }, ...cityList.map((c) => ({ value: c, label: c }))]} />
-                    </div>
+                        options={[{ value: "", label: "Toutes" }, ...cityList.map((c) => ({ value: c, label: c }))]} />
+                    </Field>
                   )}
                   {origineOptions.length > 1 && (
-                    <div className="flex flex-col gap-2">
-                      <span className="px-1 text-[13px] font-medium uppercase tracking-[0.02em] text-muted-foreground"><TitreChamp>Origine</TitreChamp></span>
+                    <Field label="Origine" forme="ligne">
                       <Picker ariaLabel="Filtrer par origine" className="w-full" value={origineFilter} onChange={setOrigineFilter} options={origineOptions} />
-                    </div>
+                    </Field>
                   )}
-                </div>
+                </>
               ) : undefined}
             />
             </div>
@@ -2273,23 +2273,28 @@ export function Contacts() {
             onSubmit={submit}
             submitLabel={editId ? "Enregistrer" : "Ajouter"}
           >
+            <Groupe>
             <TextField
-              label="Marque / Entreprise"
+              label="Entreprise"
               value={brand}
               onChange={setBrand}
+              placeholder="Marque ou agence"
             />
             <TextField label="Prénom" value={firstName} onChange={setFirstName} className="sm:min-w-[130px]" />
             <TextField label="Nom de famille" value={lastName} onChange={setLastName} className="sm:min-w-[130px]" />
             <TextField label="Rôle" value={role} onChange={setRole} />
+            </Groupe>
+            <Groupe>
+            <TextField label="Email" value={email} onChange={setEmail} type="email" />
+            <TextField label="Téléphone" value={phone} onChange={setPhone} type="tel" />
+            <TextField label="Instagram" value={insta} onChange={(v) => setInsta(typeHandle(v))} placeholder="@lamarque" className="sm:min-w-[150px]" keyboard="handle" />
+            </Groupe>
             <SelectField
               label="Catégorie"
               value={tag}
               onChange={setTag}
               options={(SYSTEM_TAGS as readonly string[]).includes(tag) ? [...TAG_OPTIONS, { value: tag, label: tag }] : TAG_OPTIONS}
             />
-            <TextField label="Email" value={email} onChange={setEmail} type="email" />
-            <TextField label="Téléphone" value={phone} onChange={setPhone} type="tel" />
-            <TextField label="Instagram" value={insta} onChange={(v) => setInsta(typeHandle(v))} placeholder="@lamarque" className="sm:min-w-[150px]" keyboard="handle" />
             <TextField label="Ville" value={city} onChange={setCity} placeholder="Paris" className="sm:min-w-[130px]" />
             {origineDispo && (
               <SelectField

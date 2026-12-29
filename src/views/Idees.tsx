@@ -12,14 +12,16 @@ import {
   InlineForm,
   TextField,
   AutoGrowTextField,
-  } from "@/components/ui/form";
+  Field,
+  Picker,
+} from "@/components/ui/form";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { FilterPanel, type FilterGroup } from "@/components/ui/filter-panel";
 import { useCreators } from "@/lib/useCreators";
 import { notifyCreator, notifyCreatorsChange } from "@/lib/push";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { NewDot } from "@/components/ui/new-dot";
-import { Trash2, MessageSquarePlus, Check, X, Pencil, UserRound, Sparkles } from "@/components/icons";
+import { Trash2, MessageSquarePlus, Check, X, Pencil, Sparkles } from "@/components/icons";
 import { StatsBento } from "@/components/ui/stats-bento";
 import { StatusSelect, type StatusOption } from "@/components/ui/status-select";
 import { useEffect, useRef, useState } from "react";
@@ -27,7 +29,6 @@ import { useLiveKey } from "@/lib/useLive";
 import { useAppState, mergeAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { getCache, setCache } from "@/lib/viewCache";
 import { PageHeaderRow } from "@/components/ui/page-header";
-import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { CreatorPickerField } from "@/components/ui/creator-picker";
 import { fmtDay, todayISO } from "@/lib/dates";
 import { dateIdeeAuPlanning } from "@/lib/ideesPlanningDb";
@@ -357,19 +358,10 @@ export function Idees() {
             groups={groups}
             onClear={() => { setStatusFilter(ALL_STATUS); setCreatorFilter(""); }}
             extra={creators.length > 0 ? (
-              <div className="flex flex-col gap-2">
-                <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Créateur</TitreChamp></span>
-                <Select value={creatorFilter} onValueChange={setCreatorFilter}>
-                  <SelectTrigger icon={UserRound} className="h-10 w-full min-w-[220px] rounded-xl bg-surface sm:w-auto" placeholder="Tous les créateurs" />
-                  <SelectContent>
-                    <SelectItem index={0} value="">Tous les créateurs</SelectItem>
-                    <SelectItem index={1} value="__general__">Idées générales (non assignées)</SelectItem>
-                    {creatorOptions.map((o, i) => (
-                      <SelectItem key={o.value} index={i + 2} value={o.value} img={o.img}>{o.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              <Field label="Créateur" forme="ligne">
+                <Picker ariaLabel="Filtrer par créateur" value={creatorFilter} onChange={setCreatorFilter} className="min-w-[220px]"
+                  options={[{ value: "", label: "Tous" }, { value: "__general__", label: "Idées générales" }, ...creatorOptions]} />
+              </Field>
             ) : undefined}
           />
         );
@@ -381,9 +373,9 @@ export function Idees() {
         onClose={() => setFormOpen(false)}
         onSubmit={submit}
       >
-        <AutoGrowTextField label="Idée" value={text} onChange={setText} placeholder="Décris ton idée, le champ s'agrandit tout seul…" className="min-w-full" mentions={creators} />
+        <AutoGrowTextField nu label="Idée" value={text} onChange={setText} placeholder="Décris ton idée" className="min-w-full" mentions={creators} />
         <CreatorPickerField label="Créateur" value={formCreator} onChange={setFormCreator} creators={creators} emptyLabel="Idée générale" />
-        <TextField label="Commentaire (optionnel)" value={note} onChange={setNote} placeholder="Infos, rappel, lien…" />
+        <TextField label="Commentaire" value={note} onChange={setNote} placeholder="Infos, lien" />
       </InlineForm>
 
       {rows === null ? (

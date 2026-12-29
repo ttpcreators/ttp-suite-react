@@ -47,6 +47,7 @@ import { IgFeedStats } from "@/components/ig-feed-stats";
 import { consumeTtReturn, ttConnect, ttDisconnect, type TtCreator } from "@/lib/tiktok";
 import { consumeYtReturn, ytConnect, ytDisconnect, type YtCreator } from "@/lib/youtube";
 import { AddButton, InlineForm, TextField, SelectField, AutoGrowTextField } from "@/components/ui/form";
+import { Groupe } from "@/components/ui/feuille-contexte";
 import { CreatorPicker } from "@/components/ui/creator-picker";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { PlatformIcon } from "@/components/ui/platform-icon";
@@ -3150,12 +3151,16 @@ export function CreatorSpace({
                 onSubmit={addGift}
                 submitLabel={t("Signaler")}
               >
-                <TextField label={t("Marque")} value={giBrand} onChange={setGiBrand} placeholder={t("ex Sézane")} className="sm:min-w-[160px] flex-1" />
-                <TextField label={t("Produit reçu")} value={giProduct} onChange={setGiProduct} placeholder={t("ex Sac + foulard")} className="sm:min-w-[180px] flex-[2]" />
-                <TextField label={t("Valeur estimée")} value={giValue} onChange={setGiValue} placeholder="≈ 220 €" className="sm:min-w-[110px] flex-1" />
-                <TextField label={t("Interlocuteur")} value={giContactName} onChange={setGiContactName} placeholder={t("ex Julie (RP)")} className="sm:min-w-[140px] flex-1" />
-                <TextField label={t("Email interlocuteur")} value={giContactEmail} onChange={setGiContactEmail} type="email" placeholder={t("julie@marque.com")} className="sm:min-w-[170px] flex-1" />
-                <TextField label={t("Date de réception")} value={giReceivedOn} onChange={setGiReceivedOn} type="date" className="sm:min-w-[150px] flex-1" />
+                <Groupe>
+                  <TextField label={t("Marque")} value={giBrand} onChange={setGiBrand} placeholder={t("ex Sézane")} className="sm:min-w-[160px] flex-1" />
+                  <TextField label={t("Produit reçu")} value={giProduct} onChange={setGiProduct} placeholder={t("ex Sac + foulard")} className="sm:min-w-[180px] flex-[2]" />
+                  <TextField label={t("Valeur estimée")} value={giValue} onChange={setGiValue} placeholder="≈ 220 €" className="sm:min-w-[110px] flex-1" />
+                  <TextField label={t("Date de réception")} value={giReceivedOn} onChange={setGiReceivedOn} type="date" className="sm:min-w-[150px] flex-1" />
+                </Groupe>
+                <Groupe>
+                  <TextField label={t("Interlocuteur")} value={giContactName} onChange={setGiContactName} placeholder={t("ex Julie (RP)")} className="sm:min-w-[140px] flex-1" />
+                  <TextField label={t("Email interlocuteur")} value={giContactEmail} onChange={setGiContactEmail} type="email" placeholder={t("julie@marque.com")} className="sm:min-w-[170px] flex-1" />
+                </Groupe>
               </InlineForm>
 
               {gifts.length === 0 ? (
@@ -3853,14 +3858,20 @@ export function CreatorSpace({
               form={
                 <>
                   <InlineForm open={tdOpen} title={t("Nouvelle tâche")} onClose={() => setTdOpen(false)} onSubmit={addTodo}>
-                    <TextField label={t("Tâche")} value={tdText} onChange={setTdText} />
-                    <AutoGrowTextField label={t("Description")} value={tdDesc} onChange={setTdDesc} placeholder={t("Détaille, le champ s'agrandit tout seul…")} className="min-w-full" />
-                    <TextField label={t("Échéance")} type="date" value={tdDue} onChange={setTdDue} />
-                    <SelectField label={t("Priorité")} value={tdPrio} onChange={setTdPrio} options={opts.prio} />
+                    <Groupe>
+                      <TextField nu label={t("Tâche")} value={tdText} onChange={setTdText} placeholder={t("Nom de la tâche")} />
+                      <AutoGrowTextField nu label={t("Description")} value={tdDesc} onChange={setTdDesc} placeholder={t("Description")} className="min-w-full" />
+                    </Groupe>
+                    <Groupe>
+                      <TextField label={t("Échéance")} type="date" value={tdDue} onChange={setTdDue} />
+                      <SelectField label={t("Priorité")} value={tdPrio} onChange={setTdPrio} options={opts.prio} />
+                    </Groupe>
                   </InlineForm>
                   <InlineForm open={!!tdEditId} title={t("Modifier la tâche")} onClose={() => setTdEditId(null)} onSubmit={saveEditTodo}>
-                    <TextField label={t("Tâche")} value={teText} onChange={setTeText} />
-                    <AutoGrowTextField label={t("Description")} value={teDesc} onChange={setTeDesc} className="min-w-full" />
+                    <Groupe>
+                      <TextField nu label={t("Tâche")} value={teText} onChange={setTeText} />
+                      <AutoGrowTextField nu label={t("Description")} value={teDesc} onChange={setTeDesc} placeholder={t("Description")} className="min-w-full" />
+                    </Groupe>
                     <SelectField label={t("Priorité")} value={tePrio} onChange={setTePrio} options={opts.prio} />
                   </InlineForm>
                 </>
@@ -3924,7 +3935,7 @@ export function CreatorSpace({
                 </div>
               </PageHeaderRow>
               <InlineForm open={idOpen} title={t("Nouvelle idée")} onClose={() => setIdOpen(false)} onSubmit={addIdea}>
-                <AutoGrowTextField label={t("Idée de contenu")} value={idText} onChange={setIdText} placeholder={t("Décris ton idée, le champ s'agrandit tout seul…")} className="min-w-full" />
+                <AutoGrowTextField nu label={t("Idée de contenu")} value={idText} onChange={setIdText} placeholder={t("Décris ton idée")} className="min-w-full" />
               </InlineForm>
               {ideas.length === 0 ? (
                 <EmptyState className={CARTE_VIDE} icon={Lightbulb} title={t("Aucune idée pour l'instant")} text={t("Note tes idées. Ton agence peut les proposer aux marques.")} action={{ label: t("Nouvelle idée"), onClick: () => setIdOpen(true) }} />

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link2, Mail, Plus } from "@/components/icons";
-import { SelectField, Picker } from "@/components/ui/form";
+import { Field, SelectField, Picker } from "@/components/ui/form";
+import { useDansFeuille } from "@/components/ui/feuille-contexte";
 import { StatusPill } from "@/components/ui/status-pill";
 import { HelpTip } from "@/components/ui/help-tip";
 import { toast } from "@/components/ui/toast";
@@ -105,6 +106,7 @@ export function ObjectCollabLink({ table, id, creator, className, withLabel, asR
 }) {
   const ready = useCollabLinkReady();
   const collabs = useCollabsLite();
+  const feuille = useDansFeuille();
   const [collabId, setCollabId] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
@@ -143,6 +145,12 @@ export function ObjectCollabLink({ table, id, creator, className, withLabel, asR
     );
   }
   if (!withLabel) return body;
+  if (feuille)
+    return (
+      <Field label="Collab" forme="ligne">
+        <Picker ariaLabel="Relier à une collab" value={collabId ?? ""} onChange={(v) => void change(v)} options={options} />
+      </Field>
+    );
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
       <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Collab</TitreChamp></span>

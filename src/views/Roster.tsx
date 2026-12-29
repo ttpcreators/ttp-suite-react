@@ -19,6 +19,7 @@ import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
 import { AddButton, InlineForm, TextField } from "@/components/ui/form";
+import { Groupe } from "@/components/ui/feuille-contexte";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Trash2, Check, RefreshCw, ChevronUp, ChevronDown } from "@/components/icons";
 import { useLiveKey } from "@/lib/useLive";
@@ -396,18 +397,24 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
         onClose={() => setFormOpen(false)}
         onSubmit={submit}
       >
-        <TextField label="Nom" value={name} onChange={setName} />
-        <TextField
-          label="Handle"
-          value={handle}
-          onChange={(v) => setHandle(typeHandle(v))}
-          placeholder="@pseudo"
-          keyboard="handle"
-        />
-        <TextField label="Niche" value={niche} onChange={setNiche} />
-        <TextField label="Commission (%)" value={commission} onChange={setCommission} placeholder="20" keyboard="decimal" />
+        <Groupe>
+          <TextField label="Nom" value={name} onChange={setName} placeholder="Prénom Nom" />
+          <TextField
+            label="Pseudo"
+            value={handle}
+            onChange={(v) => setHandle(typeHandle(v))}
+            placeholder="@pseudo"
+            keyboard="handle"
+          />
+        </Groupe>
+        <Groupe>
+          <TextField label="Niche" value={niche} onChange={setNiche} placeholder="Sport, beauté" />
+          <TextField label="Commission (%)" value={commission} onChange={setCommission} placeholder="20" keyboard="decimal" />
+        </Groupe>
         {/* Son adresse perso : Alfred crée son accès à l'espace créateur avec elle (26 déc. 2026). */}
-        <TextField label="Email perso (pour son espace)" value={email} onChange={setEmail} placeholder="prenom@exemple.com" keyboard="email" />
+        <Groupe note="Elle sert à créer son espace.">
+          <TextField label="Email perso" value={email} onChange={setEmail} placeholder="prenom@exemple.com" keyboard="email" />
+        </Groupe>
       </InlineForm>
 
       {rows.length > 0 && (

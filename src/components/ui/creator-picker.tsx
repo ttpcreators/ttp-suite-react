@@ -6,6 +6,7 @@ import { cn, titleCase } from "@/lib/utils";
 import { mentionSuggestions } from "@/lib/todoQuickAdd";
 import { useT } from "@/lib/i18n";
 import { Field } from "@/components/ui/form";
+import { BOUTON_LIGNE, useDansLigne } from "@/components/ui/feuille-contexte";
 import { toast } from "@/components/ui/toast";
 import { estAVerifier, raisonPour } from "../../../supabase/functions/_shared/exclusivites.ts";
 
@@ -42,6 +43,7 @@ export function CreatorPicker({
   blocked?: ReadonlyMap<string, string>;
 }) {
   const t = useT();
+  const ligne = useDansLigne();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [idx, setIdx] = useState(0);
@@ -93,13 +95,15 @@ export function CreatorPicker({
           type="button"
           aria-label={ariaLabel}
           className={cn(
-            "champ inline-flex h-[42px] w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 text-[13px] text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring",
+            !ligne && "champ",
+            "inline-flex h-[42px] w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 text-[13px] text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring",
             className,
+            ligne && BOUTON_LIGNE,
           )}
         >
-          <span className="flex min-w-0 flex-1 items-center gap-2">
+          <span className={cn("flex min-w-0 flex-1 items-center gap-2", ligne && "justify-end")}>
             {current && <CreatorAvatar name={current.name} photoUrl={current.photo_url} alt="" className="h-6 w-6 shrink-0 rounded-full text-[9px]" />}
-            <span className={cn("min-w-0 flex-1 truncate text-left", !current && "text-muted-foreground")}>{current ? titleCase(current.name) : t(placeholder)}</span>
+            <span className={cn("min-w-0 truncate text-left", !ligne && "flex-1", !current && "text-muted-foreground")}>{current ? titleCase(current.name) : t(ligne && placeholder === "Choisir…" ? "Choisir" : placeholder)}</span>
           </span>
           <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted-foreground" aria-hidden>
             <path d="M6 9l6 6 6-6" />
@@ -170,7 +174,7 @@ export function CreatorPickerField({
   ...rest
 }: { label: string; className?: string } & Parameters<typeof CreatorPicker>[0]) {
   return (
-    <Field label={label} className={className}>
+    <Field label={label} className={className} forme="ligne">
       <CreatorPicker ariaLabel={label} {...rest} />
     </Field>
   );

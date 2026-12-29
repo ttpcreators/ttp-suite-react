@@ -15,7 +15,7 @@ import { supabase } from "@/lib/supabase";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { toast } from "@/components/ui/toast";
 import { notifyCreator } from "@/lib/push";
-import { AddButton, InlineForm, TextField } from "@/components/ui/form";
+import { AddButton, InlineForm, TextField, TextAreaField } from "@/components/ui/form";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { StatsBento } from "@/components/ui/stats-bento";
 import { useCreators } from "@/lib/useCreators";
@@ -945,26 +945,10 @@ export function Debrief() {
         <TextField label="Engagement" value={engagement} onChange={setEngagement} placeholder="6,4 %" className="sm:min-w-[110px] flex-1" />
         <TextField label="Clics" value={clics} onChange={setClics} placeholder="9 200" className="sm:min-w-[110px] flex-1" />
         <TextField label="Ventes attribuées" value={ventes} onChange={setVentes} placeholder="310" className="sm:min-w-[130px] flex-1" />
-        <label className="flex min-w-full flex-col gap-1.5">
-          <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Points forts (un par ligne)</TitreChamp></span>
-          <textarea
-            value={highlightsText}
-            onChange={(e) => setHighlightsText(e.target.value)}
-            rows={3}
-            placeholder={"Reel « routine matinale » : 210 K vues\nCode promo utilisé 310 fois en 10 jours"}
-            className="w-full resize-y rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-          />
-        </label>
-        <label className="flex min-w-full flex-col gap-1.5">
-          <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Et ensuite ? Proposition de renouvellement (fin du bilan, facultatif)</TitreChamp></span>
-          <textarea
-            value={renewal}
-            onChange={(e) => setRenewal(e.target.value)}
-            rows={3}
-            placeholder="Nous vous proposons de prolonger le partenariat sur trois mois…"
-            className="w-full resize-y rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-          />
-        </label>
+        <TextAreaField label="Points forts (un par ligne)" value={highlightsText} onChange={setHighlightsText} rows={3} className="min-w-full"
+          placeholder={"Reel « routine matinale » : 210 K vues\nCode promo utilisé 310 fois en 10 jours"} />
+        <TextAreaField label="Et ensuite ? Proposition de renouvellement (fin du bilan, facultatif)" value={renewal} onChange={setRenewal} rows={3} className="min-w-full"
+          placeholder="Nous vous proposons de prolonger le partenariat sur trois mois…" />
       </InlineForm>
 
       {/* À débriefer : UNE file (collabs publiées depuis 7 jours + briefs terminés, sans doublon) */}
