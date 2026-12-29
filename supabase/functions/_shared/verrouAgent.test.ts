@@ -449,6 +449,20 @@ describe("la validation d'un brouillon", () => {
     expect(montre({ ...b, subject: "x · À : ami@exemple.test" }).contexte.split(" · ").filter((x) => x.startsWith("À : "))).toEqual(["À : lea@marque.test"]);
   });
 
+  it("dit si le brouillon porte la signature, sans jamais l'inventer", () => {
+    const b: BrouillonComplet = {
+      message: "m1", from: "agence@exemple.test", to: "lea@marque.test", cc: "", bcc: "", subject: "Proposition",
+      corps: ["text/plain\nBonjour", '"text/html"\n<div>Bonjour</div><br><div class="ttp-signature"><b>Alex</b></div>'], texte: "Bonjour", pieces: [], claude: true,
+    };
+    expect(montre(b).contexte).toMatch(/ · À : lea@marque\.test · Signature : ajoutée$/);
+    expect(montre({ ...b, corps: ['text/html\n<div dir="ltr" class="gmail_signature">Alex</div>'] }).contexte).toContain(" · Signature : ajoutée");
+    expect(montre({ ...b, corps: ["text/plain\nBonjour"] }).contexte).toMatch(/ · Signature : aucune$/);
+    // Le mot dans le texte ne compte pas.
+    expect(montre({ ...b, corps: ["text/plain\nMa ttp-signature arrive"] }).contexte).toContain(" · Signature : aucune");
+    // Contenu pas lu : rien n'est affirmé.
+    expect(montre({ ...b, corps: [] }).contexte).not.toContain("Signature");
+  });
+
   it("rien n'est coupé : un Cci après un À et un objet longs reste visible, sinon la proposition est refusée", () => {
     const b: BrouillonComplet = {
       message: "m1", from: "agence@exemple.test", to: Array.from({ length: 20 }, (_, i) => `contact${i}@marque.test`).join(", "), cc: "", bcc: "cache@exemple.test",

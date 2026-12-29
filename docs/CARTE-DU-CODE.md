@@ -209,7 +209,7 @@ pour toute l'équipe dans Paramètres → Apparence → « Couleurs des classeur
 | `find-contacts.tsx` | « Trouver des contacts » de la page Contacts : recherche par postes chez une marque, e-mail pro sur demande (FullEnrich, `src/lib/fullenrich.ts`). |
 | `tel-field.tsx` | Ligne « Téléphone » des fiches marque (Contacts) et créateur : toucher le numéro propose Appeler, Ouvrir WhatsApp et Copier (feuille d'actions sur iPhone, menu sur ordinateur ; liens `src/lib/contactLinks.ts`). |
 | `kit-rates-dialog.tsx`, `mediakit-roster.tsx`, `publish-site-button.tsx` | Media kit : grille de tarifs remplie depuis la page Tarifs (`mediakitRates.ts`) ; liste du roster avec l'état de chaque kit et la date des derniers chiffres réels ; bouton « Publier maintenant » (fonction `mediakit-publish`). |
-| `mail-address-input.tsx`, `mail-models.tsx`, `mail-reactions.tsx`, `mail-sender.tsx` | Mails : champ À / Cc / Cci qui propose les adresses des créateurs et des contacts (`mailRecipients.ts`) ; modèles dans la réponse et le nouveau mail ; réactions emoji sous un message (`mailReactions.ts`) ; menu « De : » (boîte ou alias « Envoyer en tant que », `useSendAs.ts`). |
+| `mail-address-input.tsx`, `mail-models.tsx`, `mail-reactions.tsx`, `mail-sender.tsx` | Mails : champ À / Cc / Cci qui propose les adresses des créateurs et des contacts (`mailRecipients.ts`) ; modèles dans la réponse et le nouveau mail ; réactions emoji sous un message (`mailReactions.ts`) ; menu « De : » (boîte ou alias « Envoyer en tant que », `useSendAs.ts`). `mail-signature.tsx` : la signature qui partira, montrée sous le texte (ou « Sans signature »), dans toutes les fenêtres d'écriture. |
 
 ### Sous-dossiers
 

@@ -19,6 +19,18 @@ describe("la carte d'un mail (14 décembre 2026)", () => {
     expect(lireEntete("Pourquoi : relance")).toBeNull();
   });
 
+  it("la signature est dite sur la carte, et la note d'Alfred reste lue", () => {
+    const p = propositionBrouillon(brouillon("Bonjour Julie", { corps: ['text/html\nBonjour<div class="ttp-signature">Alex</div>'] }) as never, "talent", "r-84", NOTE, "aucun (raison)");
+    if ("erreur" in p) throw new Error(p.erreur);
+    expect(lireEntete(p.contexte)).toMatchObject({ cci: "aucun (raison)", signature: "ajoutée", note: NOTE });
+    expect(carteMail(p)).toContain("Signature : ajoutée");
+    // Une carte déposée avant : rien n'est affirmé.
+    const avant = propositionBrouillon(brouillon("Bonjour Julie") as never, "talent", "r-84", NOTE);
+    if ("erreur" in avant) throw new Error(avant.erreur);
+    expect(lireEntete(avant.contexte)?.signature).toBe("");
+    expect(carteMail(avant)).not.toContain("Signature");
+  });
+
   it("découpe la note : titre, deux lignes, citation", () => {
     expect(lireNote(NOTE)).toEqual({
       titre: "Réponse à Julie (Nova) pour Léa",

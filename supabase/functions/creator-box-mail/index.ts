@@ -8,6 +8,7 @@
 // POST { action: "thread", box, threadId }                  → messages du fil
 // POST { action: "send", box, to, cc?, subject?, text, threadId? } → envoi, avec la
 //      signature Gmail du créateur (jamais celle de l'agence)
+// POST { action: "signature", box }                         → cette signature, pour l'aperçu
 // Droits Gmail de ces boîtes : lire et écrire (gmail.readonly + gmail.compose). Pas
 // d'archive, de corbeille ni de « lu » : ces gestes se font dans la boîte du créateur.
 // AUTH : JWT (verify_jwt par défaut) ET fondateur (boîte personnelle d'un créateur).
@@ -68,6 +69,10 @@ Deno.serve(async (req: Request) => {
       const id = String(body.threadId ?? "");
       if (!/^[A-Za-z0-9]+$/.test(id)) return json({ error: "fil_invalide" }, 400);
       return json({ ok: true, ...(await readThreadMessages(sb, box, id)) });
+    }
+    if (action === "signature") {
+      const me = (await listSendAs(sb, box)).find((x) => x.primary);
+      return json({ ok: true, signature: me?.signature ?? "" });
     }
     if (action === "send") {
       const to = addressList(body.to);

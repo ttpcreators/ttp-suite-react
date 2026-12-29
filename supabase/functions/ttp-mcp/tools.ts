@@ -53,7 +53,7 @@ import { toutLire } from "../_shared/toutLire.ts";
 // deno-lint-ignore no-explicit-any
 const parPages = (fabrique: (de: number, a: number) => any) => toutLire<Json>(fabrique);
 import { CONTEXTE_HEURES, OUTILS_DOSSIER, cibleContexte, dossierCouvre, motsCible, refusContexte } from "../_shared/contexteAgent.ts";
-import { OUTIL_BROUILLON, brouillonCite, brouillonDe, LIBRES_SELON_APPEL, VALIDATION_JOURS, canonique, empreinteBrouillon, lireOutil, memeAppel, problemeOutilPropose, propositionBrouillon, texteOutil, type OutilPropose } from "../_shared/verrouAgent.ts";
+import { OUTIL_BROUILLON, brouillonCite, brouillonDe, LIBRES_SELON_APPEL, VALIDATION_JOURS, canonique, empreinteBrouillon, lireOutil, memeAppel, problemeOutilPropose, propositionBrouillon, signatureDuBrouillon, texteOutil, type OutilPropose } from "../_shared/verrouAgent.ts";
 import { lireBrouillonComplet } from "./brouillonVerrou.ts";
 import { perimerCartesDuBrouillon, relireCartes, type CarteMail } from "./cartesMail.ts";
 import { adressesEntete, cciApresMaj, cciCarte, cciDetaille, cciManquants, createurDeAdresse, indicesDuJournal, motifPerime, raisonSansCci, type CciMaj } from "../_shared/cciLecture.ts";
@@ -3618,6 +3618,7 @@ const lireBrouillon: Tool = {
       cciDetaille(lu.bcc, roster, raison),
       `Objet : ${une(lu.subject) || "(sans objet)"}`,
       `Pièces jointes : ${lu.pieces.length ? lu.pieces.map((x) => une(x.nom)).join(", ") : "aucune"}`,
+      `Signature : ${signatureDuBrouillon(lu.corps) ? "ajoutée" : "aucune"}`,
       "",
       externe("brouillon", lu.texte) || "(message vide)",
     ].join("\n"));

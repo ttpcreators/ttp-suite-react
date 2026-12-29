@@ -15,6 +15,9 @@ const sansAccent = (t: string) => t.toLowerCase().normalize("NFD").replace(/[^a-
 
 type Fil = { de: string; adresse: string; objet: string; extrait: string; texte: string[]; jours: number; heure: number; nonLu?: boolean; boite?: "partnerships" | "talent"; createur?: number; reponse?: string[] };
 
+/** Une signature inventée, pour montrer l'aperçu sous un mail. */
+const SIGNATURE_DEMO = '<table cellpadding="0" cellspacing="0"><tr><td style="padding-right:14px;border-right:2px solid #5a0f1b"><div style="width:44px;height:44px;border-radius:22px;background:#5a0f1b;color:#fff;text-align:center;font:600 15px/44px Arial">CD</div></td><td style="padding-left:14px;font:13px/1.5 Arial;color:#222"><b>Camille Durand</b><br>TTP Creators<br><span style="color:#777">partnerships@agence.example</span></td></tr></table>';
+
 export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
   const instant = (jours: number, heure = 10, minute = 0) => {
     const d = new Date(maintenant);
@@ -184,7 +187,7 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
   ] as const).map(([type, cible, contexte, contenu], i) => ({ id: uid("8", i + 1), type, cible, contexte, contenu, lien_spark: null, statut: "a_valider", cree_le: iso(0, 8), traite_le: null, agent_id: agents[0].id, outil: null, cree_par: null, grant_id: null, reporte_jusqu: null }));
 
   const module_rows: Ligne[] = [
-    { id: uid("b", 1), module: "__app_state__", a: JSON.stringify({ objectifs: null, engagementHistory: mesures, creatorJournal: journal }), created_at: iso(-300) },
+    { id: uid("b", 1), module: "__app_state__", a: JSON.stringify({ objectifs: null, engagementHistory: mesures, creatorJournal: journal, mailSettings: { signatureHtml: SIGNATURE_DEMO, signatureOn: true, delaySec: 10 } }), created_at: iso(-300) },
     { id: uid("b", 2), module: "__finance_state__", a: JSON.stringify({}), created_at: iso(-300) },
   ];
   const profil = { user_id: COMPTE_DEMO[role], role, creator_name: role === "creator" ? nom(0) : null, agency_role: role === "agency" ? "founder" : null, display_name: role === "creator" ? nom(0) : "Camille", created_at: iso(-300) };

@@ -410,6 +410,11 @@ export async function empreinteBrouillon(b: BrouillonComplet): Promise<string> {
 export const ENTETE_MAX = 4000;
 export const TEXTE_MAX = 30000;
 
+/** Le brouillon porte une signature : celle ajoutée par nos outils (« ttp-signature ») ou celle de Gmail. */
+export function signatureDuBrouillon(corps: string[]): boolean {
+  return corps.some((x) => /class\s*=\s*["'][^"']*\b(?:ttp-signature|gmail_signature)\b/i.test(x));
+}
+
 /** Repère de la note de l'agent, après l'en-tête du serveur (lue par la page Agents, src/lib/aValider.ts). */
 export const NOTE_AGENT = "Note de l'agent : ";
 
@@ -419,7 +424,8 @@ export const NOTE_AGENT = "Note de l'agent : ";
  * contexte écrit par l'agent (`note`) suit l'en-tête, après « Note de l'agent : », sur une ligne
  * et encadré comme une donnée ; s'il commence par « Prospection · », ce préfixe est repris en tête.
  * `cci` : la copie cachée en clair (« Léa (lea@x.fr) » ou « aucun (raison) », _shared/cciLecture.ts),
- * toujours écrite dans l'en-tête quand elle est donnée.
+ * toujours écrite dans l'en-tête quand elle est donnée. La signature (« ajoutée » ou « aucune »)
+ * ferme l'en-tête : le texte montré n'en contient pas.
  */
 export function propositionBrouillon(b: BrouillonComplet, boite: string, brouillon: string, note = "", cci?: string): { cible: string; contexte: string; contenu: string } | { erreur: string } {
   // Sur une ligne, sans « · » : un objet ou une note ne peut pas imiter un autre champ de l'en-tête.
@@ -427,7 +433,7 @@ export function propositionBrouillon(b: BrouillonComplet, boite: string, brouill
   const lignes = (cachee: string) => [`À : ${une(b.to) || "(personne)"}`, ...(b.cc ? [`Cc : ${une(b.cc)}`] : []), ...(cachee ? [`Cci : ${une(cachee)}`] : [])].join(" · ");
   const dest = lignes(b.bcc);
   const pieces = b.pieces.length ? `\n\nPièces jointes : ${b.pieces.map((p) => une(p.nom)).join(", ")}` : "";
-  const entete = `brouillon ${brouillon} · boîte ${boite} · De : ${une(b.from) || boite} · Objet : ${une(b.subject) || "(sans objet)"} · ${lignes(cci || b.bcc)}`;
+  const entete = `brouillon ${brouillon} · boîte ${boite} · De : ${une(b.from) || boite} · Objet : ${une(b.subject) || "(sans objet)"} · ${lignes(cci || b.bcc)}${b.corps?.length ? ` · Signature : ${signatureDuBrouillon(b.corps) ? "ajoutée" : "aucune"}` : ""}`;
   const texte = b.texte || "(message vide)";
   if (entete.length > ENTETE_MAX || texte.length + pieces.length > TEXTE_MAX) {
     return { erreur: "brouillon trop long pour être montré en entier dans la page Agents (destinataires, objet ou texte), raccourcis-le" };

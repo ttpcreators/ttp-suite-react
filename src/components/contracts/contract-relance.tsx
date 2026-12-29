@@ -5,6 +5,7 @@ import { toast } from "@/components/ui/toast";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { BoxPicker } from "@/components/mail-box-chip";
 import { useMailSettings } from "@/lib/useMailSettings";
+import { ApercuSignature } from "@/components/mail-signature";
 import { buildHtml, parseEmails, scheduleSend, sendErrorText, sendGmail, type MailBox } from "@/lib/mailSend";
 import { mailtoHref } from "@/lib/mailTemplates";
 import { findBrandContact, relanceDraft, rowName, type ContractRow } from "@/lib/contractRegistry";
@@ -114,6 +115,7 @@ export function ContractRelanceDialog({ row, email: knownEmail, onClose }: { row
           </div>
           <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Objet" className={cn(field, "font-medium")} aria-label="Objet" />
           <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={9} aria-label="Message" className={cn(field, "resize-y py-2.5 leading-relaxed")} />
+          <ApercuSignature html={settings.signatureOn ? settings.signatureHtml : ""} />
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t border-border px-5 py-3">
           <button type="button" onClick={openInMailApp} title="Ouvrir dans mon app mail" className="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-[12.5px] font-medium text-foreground transition-colors hover:bg-rowhover">
