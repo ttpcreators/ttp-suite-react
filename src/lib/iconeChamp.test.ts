@@ -37,8 +37,29 @@ describe("l'icône à côté du titre d'un champ", () => {
     });
   });
 
-  it("un titre inconnu garde une icône : on écrit ici", () => {
+  it("une fiche qu'on lit : chaque ligne a la sienne", () => {
+    attendu({
+      "Reçu le": "CalendarDays", "Proposée le": "CalendarDays", "Contenu attendu": "Clapperboard", "Valeur estimée": "Euro", "Marque / expéditeur": "Store", Interlocuteur: "User",
+      Proposition: "Euro", "Dernier mouvement": "Clock", "Suivi par": "User", Ouvertures: "Eye", Choix: "CheckCircle2", "Question du 21 déc.": "MessageSquare",
+      Rythme: "Timer", "Dernier post": "Clapperboard", Agence: "Building2", Partenariats: "Handshake", "Marques citées": "Store", "Lu par TTP": "Eye", "Email (interne)": "Mail",
+      Cachet: "Euro", Livrables: "Clapperboard", Budget: "Euro", Objectif: "Target", Détail: "AlignLeft", Deliverables: "Clapperboard", Details: "AlignLeft",
+      Collabs: "Handshake", Contrat: "FileText", "Dernier échange": "MessageSquare", "Prochain point": "CalendarDays", Tâches: "ListChecks", "À lui verser": "Euro",
+      "Fiche éditoriale": "FileText", "Suivi mensuel": "CalendarDays", "Rapport du mois": "BarChart3", "Contrat signé": "FileSignature", "Fin du contrat": "CalendarDays",
+      Commission: "Percent", "Visible dans son espace": "Eye", "Media kit": "ImageIcon", Plateforme: "Smartphone", "Se termine le": "CalendarDays", "Langue de son espace": "Languages",
+      "Ajouté par": "User", Origine: "Compass", Catégorie: "Tag",
+    });
+  });
+
+  it("les titres des filtres", () => {
+    attendu({
+      Statut: "CircleDot", Phase: "CircleDot", Trier: "ListFilter", Ordre: "ListFilter", "Pour un créateur": "User", "Pour l'agence": "Building2", "Qui s'en charge": "User",
+      Priorité: "Flag", "Engagement minimum": "Heart", "Prise de contact": "User",
+    });
+  });
+
+  it("un titre inconnu garde une icône : un crayon où on écrit, des lignes de texte où on lit", () => {
     expect(iconeChamp("Truc jamais vu")).toBe("PenLine");
     expect(iconeChamp("")).toBe("PenLine");
+    expect(iconeChamp("Truc jamais vu", true)).toBe("AlignLeft");
   });
 });

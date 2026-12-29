@@ -1850,7 +1850,7 @@ export function CreatorMailsAgency({ creator, suggestedAlias, initialThreadId, i
         {boite}
         {editing && (
           <FeuilleFormulaire title="Ses mails" submitLabel="Enregistrer" disabled={saving} onClose={() => setEditing(false)} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-            {linked && <LigneFiche titre="Visible dans son espace" droite={<IosSwitch checked={!!settings?.enabled} onChange={basculer} label="Visible dans son espace" />} />}
+            {linked && <LigneFiche sujet titre="Visible dans son espace" droite={<IosSwitch checked={!!settings?.enabled} onChange={basculer} label="Visible dans son espace" />} />}
             {champs}
           </FeuilleFormulaire>
         )}

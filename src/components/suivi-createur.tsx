@@ -77,7 +77,7 @@ function Ligne({ l }: { l: LigneSuivi }) {
     <div className={LIGNE}>
       {/* Le sujet, et dessous quand ça date : en rouge quand c'est en retard. */}
       <dt className={cn(SUJET, "flex items-baseline justify-between gap-3 @[30rem]:block")}>
-        <span>{l.libelle}</span>
+        <TitreChamp lecture>{l.libelle}</TitreChamp>
         {l.delai && <span className={cn("shrink-0 text-[12px] tabular-nums @[30rem]:mt-0.5 @[30rem]:block", l.retard && "text-late")}>{l.delai}</span>}
       </dt>
       <dd className="min-w-0 max-w-[36rem]">

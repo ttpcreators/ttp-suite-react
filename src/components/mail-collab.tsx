@@ -4,6 +4,7 @@ import { cn, titleCase } from "@/lib/utils";
 import { STEP_COUNT, stepDef } from "@/lib/collabs";
 import { phaseTagCls, type CollabLite } from "@/lib/mailCollab";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /*
  * Page Mails (agence) : encart « Collab liée » à côté du mail ouvert et étiquettes
@@ -36,13 +37,13 @@ function CollabBlock({ c, photoOf, onOpen, compact }: {
         <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[12px]">
           {c.cachet && (
             <>
-              <dt className="text-muted-foreground">Cachet</dt>
+              <dt className="text-muted-foreground"><TitreChamp lecture>Cachet</TitreChamp></dt>
               <dd className="min-w-0 font-medium tabular-nums text-foreground [overflow-wrap:anywhere]">{c.cachet}</dd>
             </>
           )}
           {c.deliverables && !compact && (
             <>
-              <dt className="text-muted-foreground">Livrables</dt>
+              <dt className="text-muted-foreground"><TitreChamp lecture>Livrables</TitreChamp></dt>
               <dd className="line-clamp-2 min-w-0 text-foreground [overflow-wrap:anywhere]">{c.deliverables}</dd>
             </>
           )}

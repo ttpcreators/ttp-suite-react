@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { Tabs } from "./animated-tabs";
 import { IosSheet, useIosPhone } from "@/components/mobile/ios-sheet";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /**
  * Filtres d'une page : un bouton « Filtres » (nombre de filtres actifs) qui ouvre
@@ -77,7 +78,7 @@ export function FilterPanel({
               <div className="flex flex-col gap-5 px-4 pt-4">
                 {groups.map((g) => (
                   <div key={g.id} className="flex flex-col gap-2">
-                    <span className="px-1 text-[13px] font-medium uppercase tracking-[0.02em] text-muted-foreground">{g.label}</span>
+                    <span className="px-1 text-[13px] font-medium uppercase tracking-[0.02em] text-muted-foreground"><TitreChamp lecture>{g.label}</TitreChamp></span>
                     <Tabs
                       size="sm"
                       label={g.label}
@@ -125,7 +126,7 @@ export function FilterPanel({
           <div className={cn("grid gap-4", groups.length > 1 && "sm:grid-cols-2")}>
             {groups.map((g) => (
               <div key={g.id} className="flex flex-col gap-2">
-                <span className="text-[12px] font-medium text-muted-foreground">{g.label}</span>
+                <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp lecture>{g.label}</TitreChamp></span>
                 <Tabs
                   size="sm"
                   label={g.label}

@@ -565,7 +565,7 @@ function GiftDetail({ g, onClose, onEdit }: { g: GiftRow; onClose: () => void; o
           <dl className="divide-y divide-border">
             {rows.map(([k, v]) => (
               <div key={k} className="flex items-start justify-between gap-4 py-2.5">
-                <dt className="shrink-0 text-[12px] text-faint">{k}</dt>
+                <dt className="shrink-0 text-[12px] text-faint"><TitreChamp lecture>{k}</TitreChamp></dt>
                 <dd className="min-w-0 text-right text-[13px] font-medium text-foreground">{v}</dd>
               </div>
             ))}

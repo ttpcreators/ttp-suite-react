@@ -9,7 +9,7 @@ export type NomIconeChamp =
   | "Building2" | "Cake" | "CalendarDays" | "Camera" | "CheckCircle2" | "CircleDot" | "Clapperboard" | "Clock"
   | "Compass" | "Dumbbell" | "Euro" | "Eye" | "FileSignature" | "FileText" | "Flag" | "Gauge" | "Gift" | "Globe"
   | "Handshake" | "Hash" | "Heart" | "HelpCircle" | "House" | "ImageIcon" | "KeyRound" | "Landmark" | "Languages"
-  | "Lightbulb" | "Link2" | "ListChecks" | "Lock" | "Mail" | "MapPin" | "Megaphone" | "MessageSquare" | "Mic"
+  | "Lightbulb" | "Link2" | "ListChecks" | "ListFilter" | "Lock" | "Mail" | "MapPin" | "Megaphone" | "MessageSquare" | "Mic"
   | "MousePointerClick" | "Paperclip" | "PawPrint" | "PenLine" | "Percent" | "Phone" | "Share2" | "Smartphone"
   | "Star" | "StickyNote" | "Store" | "Tag" | "Target" | "Timer" | "TrendingUp" | "Type" | "User" | "Users";
 
@@ -23,6 +23,19 @@ const REGLES: [RegExp, NomIconeChamp][] = [
   [/^notes?\b/, "StickyNote"],
   [/^description|^presentation|mot dans/, "AlignLeft"],
   [/^mentions\b/, "AtSign"],
+  // Seulement lus dans une fiche
+  [/^partenariats$|^partnerships$/, "Handshake"],
+  [/^(pour l')?agences?$|^agency$/, "Building2"],
+  [/^propositions?$/, "Euro"],
+  [/^ouvertures?$|^lue? par\b/, "Eye"],
+  [/^choix$/, "CheckCircle2"],
+  [/^questions?\b/, "MessageSquare"],
+  [/^dernier mouvement$/, "Clock"],
+  [/^fiche\b/, "FileText"],
+  [/^rapport\b|^bilan\b/, "BarChart3"],
+  [/^contrat signe$/, "FileSignature"],
+  [/^media ?kit$/, "ImageIcon"],
+  [/^trier$|^ordre$|^sort$/, "ListFilter"],
   [/libelle gmail/, "Tag"],
   [/notification|\brappels?\b/, "Bell"],
   // Joindre quelqu'un
@@ -41,11 +54,11 @@ const REGLES: [RegExp, NomIconeChamp][] = [
   // Une personne
   [/naissance|birth|anniversaire|\bage\b/, "Cake"],
   [/\brole\b|\bqualite\b|fonction|\bpostes?\b/, "BriefcaseBusiness"],
-  [/^cote createur|visible par/, "Eye"],
+  [/^cote createur|^visible\b|visible par/, "Eye"],
   [/^(cree|creee|created)\b|\brelances?\b/, "Clock"],
   [/^a proposer$/, "CalendarDays"],
   [/^(faite?|done|classee?)\b/, "CheckCircle2"],
-  [/^(a faire|demandee?|suivie?|requested|asked|followed|handled|assigned) (par|by|to)\b|^avec$|interlocuteur|\bcontacts?\b|personne\b|\bperson\b|\bprenom\b|nom de famille|nom affiche|avec qui|^with$|pour qui|^pour$|qui s'en charge|confier|porte par|\bgenre\b|represente/, "User"],
+  [/^(a faire|demandee?|suivie?|requested|asked|followed|handled|assigned|ajoutee?|added) (par|by|to)\b|^avec$|interlocuteur|\bcontacts?\b|personne\b|\bperson\b|\bprenom\b|nom de famille|nom affiche|avec qui|^with$|pour qui|^pour$|qui s'en charge|confier|porte par|\bgenre\b|represente/, "User"],
   [/nombre de createurs|un a trois createurs|invites|guests|participants|\bclub\b|\bequipe\b|\bteam\b/, "Users"],
   // Où
   [/adresse|\baddress\b|logement|housing/, "House"],
@@ -61,7 +74,7 @@ const REGLES: [RegExp, NomIconeChamp][] = [
   // L'argent
   [/%|\bcommission\b|\btva\b|\bvat\b|\btaux\b/, "Percent"],
   [/j'aime|\blikes?\b|engagement/, "Heart"],
-  [/budget|tarif|\bprix\b|\bprice\b|montant|amount|cachet|\bca\b|\bcpm\b|package|plancher|partenariat|valeur|\bvalue\b|acompte|devise|currency|paiement|payment|versement|payout|gagner|€/, "Euro"],
+  [/budget|tarif|\bprix\b|\bprice\b|montant|amount|cachet|\bca\b|\bcpm\b|package|plancher|partenariat|valeur|\bvalue\b|acompte|devise|currency|paiement|payment|versement|\bverser\b|payout|gagner|€/, "Euro"],
   // Le travail
   [/objectif|\bgoals?\b|\bcible\b|\btarget\b/, "Target"],
   [/\bidees?\b|\bideas?\b|concept/, "Lightbulb"],
@@ -71,12 +84,12 @@ const REGLES: [RegExp, NomIconeChamp][] = [
   [/interdit|ne plus/, "Ban"],
   [/exclusivite|exclusivity/, "Lock"],
   [/concurrent|competitor/, "Binoculars"],
-  [/duree|duration|cadence|retouches?|urgence/, "Timer"],
+  [/duree|duration|cadence|rythme|retouches?|urgence/, "Timer"],
   [/\bdroits?\b|cession|\brights\b|signature|conformite/, "FileSignature"],
   [/priorite|priority/, "Flag"],
   // Quand
   [/\bheures?\b|^time$/, "Clock"],
-  [/\bdates?\b|echeance|\bdue\b|\bdebut\b|\bfin\b|periode|\bperiod\b|jusqu'au|evenement|rendez-vous|\bmois\b|\bmonths?\b|\bemise? le\b|prochain point|\bstart\b|\bend\b/, "CalendarDays"],
+  [/\bdates?\b|echeance|\bdue\b|\bdebut\b|\bfin\b|periode|\bperiod\b|jusqu'au|evenement|rendez-vous|\bmois\b|mensuel|\bmonths?\b|\bemise? le\b|prochain point|\bstart\b|\bend\b| le$/, "CalendarDays"],
   // De quoi il s'agit
   [/animaux|\bpets?\b/, "PawPrint"],
   [/\bsports?\b|activites/, "Dumbbell"],
@@ -84,7 +97,7 @@ const REGLES: [RegExp, NomIconeChamp][] = [
   [/\blangue\b|language/, "Languages"],
   [/\bton\b|tonalite|\btone\b/, "Mic"],
   [/plateforme|platform/, "Smartphone"],
-  [/\bstatut\b|\bstatus\b|\betape\b|\bstage\b|avancement/, "CircleDot"],
+  [/\bstatut\b|\bstatus\b|\bphase\b|\betape\b|\bstage\b|avancement/, "CircleDot"],
   [/niveau|\blevel\b|credibilite|mesure/, "Gauge"],
   [/\btitre\b|\btitle\b|libelle|intitule|partie (fine|grasse)|\bobjet\b|\bsubject\b|\bsujet\b|accroche/, "Type"],
   [/\bproduits?\b|cadeau|\bproducts?\b|\bgift\b/, "Gift"],
@@ -96,7 +109,7 @@ const REGLES: [RegExp, NomIconeChamp][] = [
   [/pourquoi|raison|\bwhy\b|\breason\b/, "HelpCircle"],
   [/origine|\bsource\b|\borigin\b/, "Compass"],
   [/statisti(que|c)|indicateur|chiffre|\bstats?\b|\bfigures?\b/, "BarChart3"],
-  [/livrable|production|contenu|\bcontents?\b|publications?|\bposts?\b|\bformat\b|\bvideos?\b/, "Clapperboard"],
+  [/livrable|deliverable|production|contenu|\bcontents?\b|publications?|\bposts?\b|\bformat\b|\bvideos?\b/, "Clapperboard"],
   [/\bscript\b|\bbrief\b|facture|\bdevis\b|contrat|\barticle\b|reference|\btpo\b|document/, "FileText"],
   [/\btype\b|categorie|\bniche\b|etiquette|univers|secteur|category|\btags?\b/, "Tag"],
   [/collab|accompagne/, "Handshake"],
@@ -106,8 +119,8 @@ const REGLES: [RegExp, NomIconeChamp][] = [
 
 const simple = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[’ʼ]/g, "'").replace(/\s+/g, " ").trim().toLowerCase();
 
-/** Titre inconnu : un crayon, « on écrit ici ». */
-export function iconeChamp(titre: string): NomIconeChamp {
+/** Titre inconnu : un crayon, « on écrit ici ». `lecture` : une fiche qu'on lit, des lignes de texte à la place. */
+export function iconeChamp(titre: string, lecture = false): NomIconeChamp {
   const t = simple(titre);
-  return REGLES.find(([re]) => re.test(t))?.[1] ?? "PenLine";
+  return REGLES.find(([re]) => re.test(t))?.[1] ?? (lecture ? "AlignLeft" : "PenLine");
 }

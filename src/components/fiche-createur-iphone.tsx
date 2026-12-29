@@ -12,6 +12,7 @@ import { SwipeRow } from "@/components/mobile/swipe-row";
 import { askConfirm } from "@/components/ui/action-menu";
 import { FeuilleFormulaire, SelectField, TextAreaField, TextField } from "@/components/ui/form";
 import { toast } from "@/components/ui/toast";
+import { IconeTitre, TitreChamp } from "@/components/ui/titre-champ";
 import { useAppState, type AppState } from "@/lib/appState";
 import { enregistrerJournal } from "@/lib/creatorJournalDb";
 import { EXCHANGE_META, JOURNAL_KEY, type ExchangeType, type JournalEntry } from "@/lib/creatorTracking";
@@ -39,14 +40,16 @@ export function LienTitre({ children, onClick }: { children: ReactNode; onClick:
 
 /**
  * Une ligne : le sujet, sa valeur à droite, une précision dessous. Elle mène quelque part quand
- * `onClick` ou `href` est donné ; `action` en fait un bouton bleu (« Ajouter une note »).
+ * `onClick` ou `href` est donné ; `action` en fait un bouton bleu (« Ajouter une note »). `sujet` : le
+ * titre nomme une info (« Commission »), il prend donc son icône.
  */
-export function LigneFiche({ titre, valeur, detail, late, icon: Icon, logo, action, onClick, href, droite }: {
-  titre: string; valeur?: ReactNode; detail?: ReactNode; late?: boolean; icon?: Icone; /** Le logo d'un réseau, à la place d'une icône. */ logo?: ReactNode; action?: boolean; onClick?: () => void; href?: string; droite?: ReactNode;
+export function LigneFiche({ titre, sujet, valeur, detail, late, icon: Icon, logo, action, onClick, href, droite }: {
+  titre: string; sujet?: boolean; valeur?: ReactNode; detail?: ReactNode; late?: boolean; icon?: Icone; /** Le logo d'un réseau, à la place d'une icône. */ logo?: ReactNode; action?: boolean; onClick?: () => void; href?: string; droite?: ReactNode;
 }) {
   const contenu = (
     <>
       {Icon && <Icon className={cn("h-[22px] w-[22px] shrink-0", action ? "text-primary" : "text-muted-foreground")} />}
+      {sujet && !Icon && !logo && <IconeTitre titre={titre} className="h-[22px] w-[22px] shrink-0 text-muted-foreground" />}
       {logo && <span className="grid h-[22px] w-[22px] shrink-0 place-items-center text-foreground [&_svg]:h-5 [&_svg]:w-5">{logo}</span>}
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-3">
@@ -71,7 +74,7 @@ export function LigneContact({ label, valeur, href }: { label: string; valeur: s
   if (!v || v === "—") return null;
   const texte = (
     <>
-      <span className="block text-[14px] leading-snug text-muted-foreground">{label}</span>
+      <span className="block text-[14px] leading-snug text-muted-foreground"><TitreChamp lecture>{label}</TitreChamp></span>
       <span className={cn("block text-[17px] leading-snug [overflow-wrap:anywhere]", href ? "text-primary" : "text-foreground")}>{v}</span>
     </>
   );
@@ -196,6 +199,7 @@ export function SuiviIphone({ lignes, founder }: { lignes: readonly LigneSuivi[]
           {suite.map((l) => (
             <LigneFiche
               key={l.cle}
+              sujet
               titre={l.libelle}
               // Un texte court se lit à droite, comme dans Réglages ; une phrase passe dessous.
               valeur={l.texte.length <= 16 ? l.texte : undefined}

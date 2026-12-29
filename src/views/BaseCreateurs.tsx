@@ -471,20 +471,20 @@ function CreatorDetail({ c, onMeta, onScouting, onRetirer, onRemettre }: Paramet
       <div className="flex min-w-0 flex-col gap-3 text-[13px]">
         {d.bio && <p className="whitespace-pre-line text-foreground">{d.bio}</p>}
         <dl className="grid grid-cols-[120px_1fr] gap-x-3 gap-y-1 text-[12px]">
-          <dt className="text-muted-foreground">Abonnés</dt>
+          <dt className="text-muted-foreground"><TitreChamp lecture>Abonnés</TitreChamp></dt>
           <dd className="font-mono text-foreground">
             {(d.followers ?? 0).toLocaleString("fr-FR")}
             {delta != null && <span className={cn("ml-2", delta >= 0 ? "text-primary" : "text-muted-foreground")}>{delta >= 0 ? "+" : ""}{fmtCompact(delta)} depuis le {new Date(pts[0].d).toLocaleDateString("fr-FR")}</span>}
           </dd>
-          <dt className="text-muted-foreground">Engagement</dt><dd className="font-mono text-foreground">{fmtEr(d.er)}</dd>
-          {d.perWeek != null && <><dt className="text-muted-foreground">Rythme</dt><dd className="text-foreground">{d.perWeek} post{d.perWeek > 1 ? "s" : ""} par semaine</dd></>}
-          {d.lastPost && <><dt className="text-muted-foreground">Dernier post</dt><dd className="text-foreground">{fmtAgo(d.lastPost)}</dd></>}
-          {d.agency && <><dt className="text-muted-foreground">Agence</dt><dd className="text-foreground">{d.agency}</dd></>}
-          {d.email && <><dt className="text-muted-foreground">Email (interne)</dt><dd className="break-all text-foreground">{d.email}</dd></>}
-          {d.website && <><dt className="text-muted-foreground">Site</dt><dd className="break-all text-foreground">{d.website}</dd></>}
-          {!!d.deals?.length && <><dt className="text-muted-foreground">Partenariats</dt><dd className="text-foreground">{d.deals.map((b) => `@${b}`).join(" · ")}</dd></>}
-          {!!d.cites?.length && <><dt className="text-muted-foreground">Marques citées</dt><dd className="text-muted-foreground">{d.cites.slice(0, 10).map((b) => `@${b}`).join(" · ")}</dd></>}
-          {c.at && <><dt className="text-muted-foreground">Lu par TTP</dt><dd className="text-muted-foreground">{fmtAgo(c.at)}</dd></>}
+          <dt className="text-muted-foreground"><TitreChamp lecture>Engagement</TitreChamp></dt><dd className="font-mono text-foreground">{fmtEr(d.er)}</dd>
+          {d.perWeek != null && <><dt className="text-muted-foreground"><TitreChamp lecture>Rythme</TitreChamp></dt><dd className="text-foreground">{d.perWeek} post{d.perWeek > 1 ? "s" : ""} par semaine</dd></>}
+          {d.lastPost && <><dt className="text-muted-foreground"><TitreChamp lecture>Dernier post</TitreChamp></dt><dd className="text-foreground">{fmtAgo(d.lastPost)}</dd></>}
+          {d.agency && <><dt className="text-muted-foreground"><TitreChamp lecture>Agence</TitreChamp></dt><dd className="text-foreground">{d.agency}</dd></>}
+          {d.email && <><dt className="text-muted-foreground"><TitreChamp lecture>Email (interne)</TitreChamp></dt><dd className="break-all text-foreground">{d.email}</dd></>}
+          {d.website && <><dt className="text-muted-foreground"><TitreChamp lecture>Site</TitreChamp></dt><dd className="break-all text-foreground">{d.website}</dd></>}
+          {!!d.deals?.length && <><dt className="text-muted-foreground"><TitreChamp lecture>Partenariats</TitreChamp></dt><dd className="text-foreground">{d.deals.map((b) => `@${b}`).join(" · ")}</dd></>}
+          {!!d.cites?.length && <><dt className="text-muted-foreground"><TitreChamp lecture>Marques citées</TitreChamp></dt><dd className="text-muted-foreground">{d.cites.slice(0, 10).map((b) => `@${b}`).join(" · ")}</dd></>}
+          {c.at && <><dt className="text-muted-foreground"><TitreChamp lecture>Lu par TTP</TitreChamp></dt><dd className="text-muted-foreground">{fmtAgo(c.at)}</dd></>}
         </dl>
         <div className="flex flex-wrap gap-2">
           <a href={`https://www.instagram.com/${c.username}/`} target="_blank" rel="noreferrer" className="flex h-8 items-center rounded-full border border-border px-3 text-[12px] font-medium text-foreground hover:border-foreground/40">Ouvrir Instagram</a>
