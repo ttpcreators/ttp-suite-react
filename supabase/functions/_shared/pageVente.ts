@@ -61,7 +61,17 @@ export const MAX = { createurs: 3, formules: 4, options: 5, temps: 5, mois: 12, 
 export const BUCKET_PAGES = "pages-vente";
 /** L'adresse de la page, sans le jeton. */
 export const ADRESSE_PAGE = "https://app.ttpcreators.pro/proposition/";
-export const lienPage = (jeton: string, origine = ADRESSE_PAGE) => `${origine}?p=${jeton}`;
+/** Le nom de la marque dans l'adresse : « Côte & Mer » → « cote-mer ». */
+const dansAdresse = (s: string) => plier(s).replace(/[^a-z0-9]+/g, "-").slice(0, 30).replace(/^-|-$/g, "");
+/** Un lien court qui inspire confiance (Marc, 29 décembre 2026) : le nom de la marque, puis les 12 premiers signes du jeton. */
+export const lienPage = (jeton: string, marque: string, origine = ADRESSE_PAGE) => `${origine}?${[dansAdresse(marque), jeton.slice(0, 12)].filter(Boolean).join("-")}`;
+/** Ce qui désigne la page dans un lien : le jeton entier (ancien lien) ou son début, 48 bits au hasard. Le nom ne compte pas. Rien : null. */
+export function lireLien(p: unknown): { jeton: string } | { debut: string } | null {
+  const s = String(p ?? "");
+  if (JETON.test(s)) return { jeton: s };
+  const m = /^(?:[a-z0-9-]{1,30}-)?([0-9a-f]{12})$/.exec(s);
+  return m ? { debut: m[1] } : null;
+}
 export const JETON = /^[0-9a-f]{64}$/;
 
 // ── Lecture d'un contenu ─────────────────────────────────────────────────────
@@ -483,7 +493,7 @@ export function lireEnvoi(v: unknown): { e: Envoi; jeton: string } | { robot: tr
   const o = obj(v);
   if (txt(o.site, 200)) return { robot: true };
   const jeton = String(o.p ?? "");
-  if (!JETON.test(jeton)) return { erreur: "lien" };
+  if (!lireLien(jeton)) return { erreur: "lien" };
   if (o.type === "ouverture" || o.type === "retrait") return { e: { type: o.type }, jeton };
   const envoi = String(o.envoi ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(envoi)) return { erreur: "envoi" };

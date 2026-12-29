@@ -112,7 +112,7 @@ const pagesVente: AdminTool = {
       const s = resumeSuivi((data as LigneSuivi[] | null) ?? []), e = etatPage(l, jour), p = lirePage(l.brouillon);
       return ok([
         `Page de ${l.marque} · ${ETAT[e]} · version ${l.version} · id ${l.id}`,
-        e === "en_ligne" ? `Lien à donner à la marque : ${lienPage(l.jeton)}` : "Pas de lien à donner : la page n'est pas en ligne.",
+        e === "en_ligne" ? `Lien à donner à la marque : ${lienPage(l.jeton, l.marque)}` : "Pas de lien à donner : la page n'est pas en ligne.",
         ...(e === "en_ligne" && aRepublier(l) ? ["⚠ Le brouillon a changé : la marque voit encore l'ancienne version."] : []),
         `Ouvertures comptées : ${s.ouvertures || "aucune"}${s.derniere ? `, la dernière le ${jourFr(s.derniere.slice(0, 10))}` : ""}`,
         ...(s.choix ? [`Choix : « ${s.choix.formule} » avec ${s.choix.createur}, ${euros(s.choix.montant ?? 0)} HT, par ${s.choix.nom}`] : []),
@@ -286,7 +286,7 @@ const mettreEnLigne: AdminTool = {
     const { data, error } = await sb.from("propositions").update(patch).eq("id", l.id).eq("version", l.version).select("jeton");
     if (error) return muette(error);
     if (!data?.length) return fail("La page vient de changer ailleurs : relis la, puis recommence.");
-    return ok(action === "couper" ? `✓ Lien de ${l.marque} coupé.` : `✓ Page de ${p.marque} en ligne jusqu'au ${jourFr(p.validite)} compris.\nLien pour la marque : ${lienPage(data[0].jeton as string)}\nRien ne lui est envoyé : mets ce lien dans ta réponse, avec sa carte.`);
+    return ok(action === "couper" ? `✓ Lien de ${l.marque} coupé.` : `✓ Page de ${p.marque} en ligne jusqu'au ${jourFr(p.validite)} compris.\nLien pour la marque : ${lienPage(data[0].jeton as string, p.marque)}\nRien ne lui est envoyé : mets ce lien dans ta réponse, avec sa carte.`);
   },
 };
 

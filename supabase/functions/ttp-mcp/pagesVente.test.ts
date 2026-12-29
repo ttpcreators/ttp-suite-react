@@ -94,7 +94,7 @@ describe("les pages de vente d'Alfred", () => {
     expect((await b.lance("mettre_en_ligne_page_vente", { page: P1, action: "publier", version: Number(l.version) - 1 })).text).toMatch(/a changé depuis la relecture/);
     expect(l.publie).toBeNull();
     const r = await b.lance("mettre_en_ligne_page_vente", { page: P1, action: "publier", version: l.version });
-    expect(r.text).toContain(`/proposition/?p=${J}`);
+    expect(r.text).toContain(`/proposition/?halto-${J.slice(0, 12)}`);
     expect(l.publie).toEqual(l.brouillon);
     await b.lance("modifier_page_vente", { page: P1, modifications: [{ chemin: "ouverture.gras", valeur: "autre chose" }] });
     expect((l.publie as Page).ouverture.gras).toBe("qui tient"); // la marque garde l'ancienne

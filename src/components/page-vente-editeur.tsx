@@ -139,7 +139,7 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
   const bloque = problemes(propre, jour);
   const signale = avertissements(propre, { minimum: DEAL_MINIMUM_HT, planchers });
   const changee = aRepublier({ publie: base.publie, brouillon: propre });
-  const lien = lienPage(base.jeton);
+  const lien = lienPage(base.jeton, base.marque);
   const s = resumeSuivi(suivi);
 
   const agir = async (f: () => Promise<void>) => {
@@ -210,7 +210,7 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
           <div className="flex flex-wrap gap-2">
             {(!actif || changee) && <button type="button" disabled={occupe} onClick={() => void mettreEnLigne()} className={principal}><Globe className="h-4 w-4" /> {base.publie && actif ? "Mettre à jour" : "Mettre en ligne"}</button>}
             {actif && <button type="button" onClick={() => void copier()} className={changee ? PETIT : principal}><Copy className="h-4 w-4" /> Copier le lien</button>}
-            {actif && contactMail && <button type="button" onClick={() => setMail({ key: `page:${base.id}`, to: contactMail, subject: `Une idée pour ${p.marque}`, body: `Bonjour,\n\nJ'ai préparé une page rien que pour vous : l'idée, ${p.createurs.length > 1 ? "les créateurs" : "le créateur"} et trois façons de le faire.\n\n${lien}\n\nDites moi ce que vous en pensez.` })} className={PETIT}><Mail className="h-4 w-4" /> Écrire</button>}
+            {actif && contactMail && <button type="button" onClick={() => setMail({ key: `page:${base.id}`, to: contactMail, subject: `Une idée pour ${p.marque}`, body: `Bonjour,\n\nJ'ai une idée de vidéo pour ${p.marque}. L'idée, ${p.createurs.length > 1 ? "les créateurs" : "le créateur"} et les prix sont ici :\n\n${lien}\n\nQu'en pensez-vous ?` })} className={PETIT}><Mail className="h-4 w-4" /> Écrire</button>}
             <button type="button" onClick={() => setGrand(true)} className={PETIT}><Eye className="h-4 w-4" /> Aperçu</button>
           </div>
           {bloque.length > 0 && <ul className={cn("flex flex-col gap-1 rounded-[20px] px-4 py-3 text-[13px] font-medium", TONE_SOFT.wait)}>{bloque.map((x) => <li key={x}>À compléter : {x}</li>)}</ul>}

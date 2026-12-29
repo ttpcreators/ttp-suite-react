@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ADRESSE_PAGE, aRepublier, alerte, avertissements, blocCreateur, cleOuverture, etatPage, ficheDepuisPage, lienPage, lireEnvoi, lireFiche, lirePage, media, modifier, montant, nouvellePage, pagePublique, problemes, resumeSuivi, type PageVente } from "./pageVente.ts";
+import { ADRESSE_PAGE, aRepublier, alerte, avertissements, blocCreateur, cleOuverture, etatPage, ficheDepuisPage, lienPage, lireEnvoi, lireFiche, lireLien, lirePage, media, modifier, montant, nouvellePage, pagePublique, problemes, resumeSuivi, type PageVente } from "./pageVente.ts";
 
 // Marque, créateurs, chiffres et prix inventés.
 const IMG = "https://exemple.supabase.co/storage/v1/object/public/pages-vente/a/b.jpg";
@@ -91,7 +91,12 @@ describe("mise en ligne", () => {
     expect(etatPage(l, "2027-01-18")).toBe("en_ligne");
     expect(etatPage(l, "2027-01-19")).toBe("expiree");
     expect(etatPage({ ...l, coupe_le: "2026-12-29T10:00:00Z" }, "2026-12-30")).toBe("coupee");
-    expect(lienPage("a".repeat(64))).toBe(`${ADRESSE_PAGE}?p=${"a".repeat(64)}`);
+    const j = "3fa9c1d27b60" + "e".repeat(52);
+    expect(lienPage(j, "Côte & Mer !")).toBe(`${ADRESSE_PAGE}?cote-mer-3fa9c1d27b60`);
+    expect(lienPage(j, "東京")).toBe(`${ADRESSE_PAGE}?3fa9c1d27b60`);
+    for (const marque of ["Côte & Mer !", "東京", "Une marque au nom vraiment très très long"]) expect(lireLien(lienPage(j, marque).split("?")[1])).toEqual({ debut: "3fa9c1d27b60" });
+    expect(lireLien(j)).toEqual({ jeton: j }); // les liens d'avant marchent toujours
+    for (const non of ["", "cote-mer", "3fa9c1d27b6", "cote-mer-3fa9c1d27b6%", "cote_mer-3fa9c1d27b60", null]) expect(lireLien(non)).toBeNull();
   });
   it("« à republier » : seulement si la marque verrait une différence", () => {
     const publie = page();
