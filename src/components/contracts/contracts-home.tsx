@@ -1,3 +1,4 @@
+import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -278,7 +279,7 @@ export function ContractsHome({
       </div>
 
       {/* ── Tes contrats ── */}
-      <section className="mt-2 md:mt-8">
+      <section className="-mt-4 md:mt-8">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <h2 className="text-[16px] font-medium text-foreground">Tes contrats</h2>
           <span className="text-[12.5px] tabular-nums text-muted-foreground">{visible.length}</span>
@@ -375,7 +376,7 @@ export function ContractsHome({
               </button>
             </div>
             <div className="px-5 py-4">
-              <iframe title={preview.title} srcDoc={preview.html} sandbox="allow-same-origin" className="h-[70vh] w-full rounded-lg border border-border bg-white" />
+              <FeuilleA4 title={preview.title} html={preview.html} className="h-[70vh] rounded-lg border border-border" />
             </div>
             <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3.5">
               <button type="button" className={outlineBtn} onClick={() => setPreview(null)}>Fermer</button>
@@ -431,15 +432,15 @@ function ContractLine({
   const main =
     row.status === "pending" ? (
       <button type="button" onClick={onRelance} className={outlineBtn}>
-        <Send className="h-3.5 w-3.5" /> Relancer
+        <Send className="h-3.5 w-3.5 max-md:hidden" /> Relancer
       </button>
     ) : row.status === "changes" ? (
       <button type="button" onClick={onEdit} className={outlineBtn}>
-        <PenLine className="h-3.5 w-3.5" /> Modifier
+        <PenLine className="h-3.5 w-3.5 max-md:hidden" /> Modifier
       </button>
     ) : (
       <button type="button" onClick={onView} className={outlineBtn}>
-        <Eye className="h-3.5 w-3.5" /> Voir
+        <Eye className="h-3.5 w-3.5 max-md:hidden" /> Voir
       </button>
     );
   return (
@@ -448,8 +449,8 @@ function ContractLine({
       <div role="cell" className="min-w-0 max-md:cursor-pointer" onClick={() => window.matchMedia("(max-width: 767px)").matches && onView()}>
         <div className="truncate text-[14px] font-medium text-foreground">{rowName(row)}</div>
         <div className="mt-0.5 truncate text-[12px] tabular-nums text-muted-foreground">
-          {[TYPE_META[row.type].label, row.ref].filter(Boolean).join(" · ")}
-          <span className="md:hidden"> · {fmtDate(row.ts)}</span>
+          <span className="max-md:hidden">{[TYPE_META[row.type].label, row.ref].filter(Boolean).join(" · ")}</span>
+          <span className="md:hidden">{[TYPE_META[row.type].label, fmtDate(row.ts)].filter(Boolean).join(" · ")}</span>
         </div>
       </div>
       <div className="hidden md:contents">

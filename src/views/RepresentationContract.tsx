@@ -1,3 +1,4 @@
+import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Copy, Check, FileText, FileDown, Eye, X, Save, Maximize2, Link2, PenLine, Trash2 } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
@@ -668,7 +669,7 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
             </button>
           </>
         }>
-          <iframe title="Contrat de représentation" srcDoc={preview} sandbox="allow-same-origin" className="h-[70vh] w-full rounded-lg border border-border bg-white" />
+          <FeuilleA4 title="Contrat de représentation" html={preview} className="h-[70vh] rounded-lg border border-border" />
         </Modal>
       )}
       {pendingDel && (

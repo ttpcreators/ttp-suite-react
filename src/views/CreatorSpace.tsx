@@ -3827,7 +3827,8 @@ export function CreatorSpace({
                       )}
                     </div>
                     <div className="mt-2 text-[13px] text-muted-foreground">
-                      {d.budget} <span className="text-faint">→</span> <span className="font-medium text-foreground">{d.revenue}</span>
+                      {d.budget}
+                      {d.revenue && d.revenue !== "—" && <> <span className="text-faint">→</span> <span className="font-medium text-foreground">{d.revenue}</span></>}
                     </div>
                     {d.summary && d.summary !== "—" && <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">{d.summary}</p>}
                     {d.highlights?.length > 0 && (

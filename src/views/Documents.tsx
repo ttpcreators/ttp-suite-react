@@ -1,3 +1,4 @@
+import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { useIntent } from "@/lib/openIntent";
 import { viserObjet } from "@/lib/viser";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
@@ -587,7 +588,7 @@ export function Documents() {
               ) : previewDoc.kind === "pdf" ? (
                 <iframe title={previewDoc.name} src={previewDoc.src} className="h-[74vh] w-full rounded-lg bg-white" />
               ) : previewDoc.kind === "html" ? (
-                <iframe title={previewDoc.name} srcDoc={previewDoc.html} sandbox="" className="h-[74vh] w-full rounded-lg bg-white" />
+                <FeuilleA4 title={previewDoc.name} html={previewDoc.html ?? ""} sandbox="" className="h-[74vh] rounded-lg" />
               ) : (
                 <div className="flex flex-col items-center gap-3 py-10 text-center">
                   <FileText className="h-10 w-10 text-faint" />

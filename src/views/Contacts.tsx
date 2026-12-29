@@ -1441,7 +1441,7 @@ export function Contacts() {
               ) : (
                 <div className="truncate text-[14px] font-semibold text-foreground" title={title}>{title}</div>
               )}
-              {sub && <div className="mt-0.5 truncate text-[12px] text-muted-foreground">{sub}</div>}
+              {sub && <div className="mt-0.5 truncate text-[12px] text-muted-foreground"><span className="md:hidden">{sub.split(" · ")[0]}</span><span className="max-md:hidden">{sub}</span></div>}
               {fav && tagFilter === FAV_FILTER && (
                 <div className="mt-0.5 truncate text-[12px] text-foreground" title={fav.remarques.map((n) => `${n.qui} : ${n.note}`).join("\n") || undefined}>
                   <span className="font-medium">{listeNoms(fav.qui)}</span>
@@ -1643,7 +1643,7 @@ export function Contacts() {
             />
             <div className="min-w-0 flex-1 pt-0.5">
               <h2 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]">{title}</h2>
-              {sub && <p className="mt-0.5 truncate text-[13px] text-muted-foreground">{sub}</p>}
+              {sub && <p className="mt-0.5 line-clamp-2 text-[13px] text-muted-foreground">{sub}</p>}
               <BrandIgInline ig={row.ig} className="mt-0.5 block truncate text-[12px] text-faint" />
             </div>
             <div className="-mr-1.5 -mt-1 flex shrink-0 items-center">

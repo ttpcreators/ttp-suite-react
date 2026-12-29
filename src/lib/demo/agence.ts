@@ -89,11 +89,19 @@ export function donneesAgence({ uid, iso, jour, creators }: Outils): { tables: T
   const creator_lists = [{ id: uid("6", 50), slug: "demo-running", title: "Running, printemps", brand: "Alpa Outdoor", intro: "", usernames: [compte("Jade Roussel"), compte("Élise Morvan")], public: false, updated_at: iso(-3) }];
 
   // Pages de vente : une en ligne, une en préparation.
+  const IDEE = {
+    fin: "Une sortie", gras: "au lever du jour",
+    temps: [
+      { titre: "Le réveil", texte: "Il fait nuit, le sac est prêt.", secondes: 4 },
+      { titre: "La montée", texte: "Le souffle, le vent, le produit en situation.", secondes: 14 },
+      { titre: "Le sommet", texte: "Le soleil arrive, on voit la marque.", secondes: 7 },
+    ],
+  };
   const page = (n: number, marque: string, c: number, prix: Record<string, number>, publiee: boolean) => {
-    const brouillon = nouvellePage({ marque, jour: jour(-2), createurs: [{ ligne: creators[c], prix }] });
+    const brouillon = nouvellePage({ marque, jour: jour(-2), createurs: [{ ligne: creators[c], prix, fiche: { idee: IDEE } }] });
     return { id: uid("6", 60 + n), jeton: String(n).repeat(32), marque, contact_id: null, prospect_id: null, brouillon, publie: publiee ? brouillon : null, publie_le: publiee ? iso(-2) : null, coupe_le: null, version: 1, maj_par: "Camille", maj_le: iso(-2 + n), created_at: iso(-3 + n) };
   };
-  const propositions = [page(1, "Alpa Outdoor", 3, { un: 1600, deux: 3000, trois: 4200 }, true), page(2, "Lueur Bien-être", 0, { un: 1800, deux: 3400, trois: 4800 }, false)];
+  const propositions = [page(1, "Alpa Outdoor", 3, { un: 5200, deux: 10_200, trois: 15_000 }, true), page(2, "Lueur Bien-être", 0, { un: 5600, deux: 11_000, trois: 16_200 }, false)];
   const propositions_suivi = [{ id: uid("6", 70), proposition_id: propositions[0].id, type: "ouverture", cle: "v1", createur: null, formule: null, montant: null, detail: null, nom: null, message: null, created_at: iso(-1, 11) }];
 
   return {

@@ -1,3 +1,4 @@
+import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Copy, Check, FileText, FileDown, Eye, X, Maximize2, PenLine, Trash2 } from "@/components/icons";
 import { cn } from "@/lib/utils";
@@ -400,7 +401,7 @@ export function ApporteurContract({ initial = null }: { initial?: ApCfg | null }
             </>
           }
         >
-          <iframe title={`Contrat ${ref}`} srcDoc={preview.html} sandbox="allow-same-origin" className="h-[70vh] w-full rounded-lg border border-border bg-white" />
+          <FeuilleA4 title={`Contrat ${ref}`} html={preview.html} className="h-[70vh] rounded-lg border border-border" />
         </Modal>
       )}
       {pendingDel && (

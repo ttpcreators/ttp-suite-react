@@ -223,7 +223,7 @@ export function Reversements() {
   const photoOf = (name: string) => creators.find((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase())?.photo_url ?? null;
 
   const formulaire = (r: RevRow) => (
-    <div className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-border bg-panel p-3">
+    <div className="mt-3 grid grid-cols-[2fr_3fr] items-end gap-x-2 gap-y-3 rounded-xl border border-border bg-panel p-3 sm:flex sm:flex-wrap sm:gap-2">
       <label className="flex min-w-0 flex-1 flex-col gap-1 sm:min-w-[110px]">
         <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Montant (€)</TitreChamp></span>
         <input type="number" value={amt} onChange={(e) => setAmt(e.target.value)} className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary" />
@@ -232,7 +232,7 @@ export function Reversements() {
         <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Date</TitreChamp></span>
         <DateInput value={date} onChange={setDate} className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary" />
       </label>
-      <label className="flex min-w-0 flex-[2] flex-col gap-1 sm:min-w-[150px]">
+      <label className="flex min-w-0 flex-[2] flex-col gap-1 max-sm:col-span-2 sm:min-w-[150px]">
         <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Note (optionnel)</TitreChamp></span>
         <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Virement, espèces…" className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary" />
       </label>
@@ -511,7 +511,7 @@ function Chiffre({ label, value, children }: { label: string; value: string; chi
 function LigneFacture({ l, resteSeul = false }: { l: RevRow["lines"][number]; resteSeul?: boolean }) {
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[12.5px]">
-      <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+      <span className="min-w-0 flex-1 font-medium text-foreground sm:truncate">
         {l.collabId ? (
           <button type="button" onClick={() => void openCollab(l.collabId as string)} className="hover:text-primary hover:underline" title="Voir la collab">
             {l.brand || "Marque"}

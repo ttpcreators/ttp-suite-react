@@ -702,6 +702,8 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
 /* Une feuille ou une liste défile vers le bas, jamais sur le côté ; un lien trop long passe à la ligne. */
 .app-iphone body {
   overflow-wrap: break-word;
+  /* La dernière ligne d'un texte ne se réduit pas à un mot. */
+  text-wrap: pretty;
 }
 /* Une rangée qui défile sur le côté ne bouge jamais de haut en bas (Marc, 29 déc. 2026). */
 @media (max-width: 767px) {

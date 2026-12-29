@@ -1,3 +1,4 @@
+import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { peekInvoicePrefill, putInvoicePrefill, takeInvoicePrefill } from "@/lib/invoicePrefill";
 import { addDaysISO, collabAProposer, collabDepuisDevis, nextQuoteRef, quoteShownStatus, QUOTE_STATUS_LABEL, QUOTE_STATUS_OPTIONS, QUOTE_VALIDITY_DAYS, type QuoteShownStatus, type QuoteStatus } from "@/lib/quotes";
@@ -2613,7 +2614,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
             </>
           }
         >
-          <iframe title={`Document ${preview.ref}`} srcDoc={preview.html} sandbox="" className="h-[62vh] w-full rounded-lg border border-border bg-white" />
+          <FeuilleA4 title={`Document ${preview.ref}`} html={preview.html} className="h-[62vh] rounded-lg border border-border" />
         </Modal>
       )}
     </>

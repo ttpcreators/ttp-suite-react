@@ -993,7 +993,7 @@ function ListView({ events, onEventClick }: { events: Ev[]; onEventClick: (e: Ev
               className="relative flex w-full items-start gap-3 rounded-[20px] border border-border bg-surface py-3 pl-5 pr-4 text-left shadow-card transition-colors hover:bg-rowhover"
             >
               <span aria-hidden className={cn("absolute inset-y-3 left-2 w-[3px] rounded-full", chipBg(e))} />
-              <span className={cn("w-12 shrink-0 pt-0.5 tabular-nums", e.time ? "text-[13px] font-medium text-foreground" : "text-[12px] text-muted-foreground")}>{e.time || t("Journée")}</span>
+              <span className={cn("w-14 shrink-0 pt-0.5 tabular-nums", e.time ? "text-[13px] font-medium text-foreground" : "text-[12px] text-muted-foreground")}>{e.time || t("Journée")}</span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[12px] text-muted-foreground">{chipLabel(e, t)}</span>
                 <span className="block truncate text-[15px] font-medium text-foreground">{e.title}</span>
