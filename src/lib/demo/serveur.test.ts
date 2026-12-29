@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { buildMissions } from "../creatorMissions";
+import { etatCreateur } from "../widgetsApp";
 import { condition, filtrer } from "./serveur";
 import { donneesDemo, type Ligne } from "./donnees";
+import { buildRows } from "../contractRegistry";
 
 const LIGNES: Ligne[] = [
   { id: "1", brand: "Maison Alba", step: 7, creator: "Nina Valois", data: { a: "x" }, creators: ["Nina Valois"] },
@@ -39,8 +42,23 @@ describe("démonstration : données inventées", () => {
     expect(tables.contacts).toEqual([]);
     expect(tables.prospects).toEqual([]);
   });
+  it("les pages de l'agence ont toutes un exemple", () => {
+    const { tables } = donneesDemo("agency", jour);
+    for (const t of ["creator_pool", "athlete_pool", "ig_profiles", "creator_lists", "propositions"]) expect(tables[t].length).toBeGreaterThan(0);
+    const etat = JSON.parse(String(tables.module_rows[0].a)) as Record<string, unknown[]>;
+    expect(buildRows(etat.brandContractHistory, []).map((r) => r.status)).toEqual(["signed", "pending", "changes", "signed"]);
+    expect(etat.debriefData).toHaveLength(1);
+    expect(etat.contractDeadlines.length).toBeGreaterThan(0);
+  });
+  it("une publication à venir, pour l'écran verrouillé", () => {
+    const { tables } = donneesDemo("creator", jour);
+    const missions = buildMissions(tables.collabs as never, tables.briefs as never);
+    const e = etatCreateur({ lang: "fr", missions, todos: [], events: [], gains: null, now: jour, t: (s) => s });
+    expect(e.publier?.jour).toBe("2027-01-02");
+  });
   it("aucune adresse ni aucun compte réel", () => {
-    const tout = JSON.stringify(donneesDemo("agency", jour).tables);
+    // Les contrats d'exemple chargent les polices et le logo de l'app par leur adresse : ce n'est pas un compte.
+    const tout = JSON.stringify(donneesDemo("agency", jour).tables).replaceAll("https://app.ttpcreators.pro/", "");
     for (const [adresse] of tout.matchAll(/[\w.+-]+@[\w-]+\.[a-z]+/gi)) expect(adresse).toMatch(/@example\.com$|\.example$|\.demo$|^\S+@\S+\.demo$/);
     expect(tout).not.toMatch(/gmail|ttpcreators|\+33|FR\d{2}/i);
   });

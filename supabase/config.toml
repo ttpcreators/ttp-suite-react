@@ -70,6 +70,11 @@ verify_jwt = false
 [functions.proposition]
 verify_jwt = false
 
+# lien : ouvre un lien court envoyé par l'agence (pages /document/ et /relier/) → verify_jwt=false ;
+# CORS app, code au hasard de 48 bits, date de fin obligatoire, rien gardé du visiteur.
+[functions.lien]
+verify_jwt = false
+
 # report-error : reçoit les crashs de l'ErrorBoundary (même déconnecté, ex. écran
 # login) → verify_jwt=false. Ne fait que journaliser + notifier l'agence (anti-spam).
 [functions.report-error]

@@ -1,3 +1,4 @@
+import { estAppNative } from "@/lib/appNative";
 import {
   Smartphone,
   Laptop,
@@ -132,7 +133,7 @@ export function CreatorGuide({
 
         {/* ── Colonne pratique ── */}
         <div className="flex min-w-0 flex-col gap-4 xl:col-span-4">
-          <DashPanel className="px-5 pt-5">
+          {!estAppNative() && <DashPanel className="px-5 pt-5">
             <DashSectionTitle icon={Smartphone}>{t("Installe l'app")}</DashSectionTitle>
             <div className="-mt-2 divide-y divide-border">
               <InfoRow icon={Smartphone} title="iPhone (Safari)">
@@ -145,7 +146,7 @@ export function CreatorGuide({
                 <Rich text={t("Va sur **app.ttpcreators.pro** et mets-la en favori.")} />
               </InfoRow>
             </div>
-          </DashPanel>
+          </DashPanel>}
 
           <DashPanel className="p-5">
             <DashSectionTitle icon={BarChart3}>{t("Tes stats, chaque début de mois")}</DashSectionTitle>

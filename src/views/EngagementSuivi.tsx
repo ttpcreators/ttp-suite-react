@@ -13,6 +13,7 @@ import { Tabs } from "@/components/ui/animated-tabs";
 import { localeOf, useLang, useT } from "@/lib/i18n";
 import { fmtDayAny } from "@/lib/dates";
 import { LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /**
  * Suivi engagement — page dédiée à l'ÉVOLUTION des mesures enregistrées dans
@@ -328,7 +329,7 @@ function AllCreatorsPanel({ entries, onOpen, period, setPeriod }: { entries: Sui
     <div className="space-y-4">
       {/* Filtre par période (mois/année) */}
       <div className="flex items-center gap-2">
-        <span className="text-[12px] font-medium text-muted-foreground">Période</span>
+        <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Période</TitreChamp></span>
         <Select value={period || "__all__"} onValueChange={(v) => setPeriod(v === "__all__" ? "" : v)}>
           <SelectTrigger className="h-10 w-auto min-w-[240px] rounded-lg bg-surface text-[12px]" placeholder="Toutes périodes (dernière mesure)" />
           <SelectContent>

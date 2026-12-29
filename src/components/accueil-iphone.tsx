@@ -114,7 +114,7 @@ export function CarteRdv({ titre, detail, quand, fait, onClick }: {
       <span className={cn("h-9 w-1 shrink-0 rounded-full", fait ? "bg-foreground/20" : "bg-primary")} aria-hidden />
       <span className="min-w-0 flex-1">
         <span className={cn("block truncate text-[17px] leading-snug", fait ? "text-muted-foreground" : "text-foreground")}>{titre}</span>
-        {detail && <span className="block truncate text-[15px] leading-snug text-muted-foreground">{detail}</span>}
+        {detail && <span className="line-clamp-2 text-[15px] leading-snug text-muted-foreground">{detail}</span>}
       </span>
       <span className="shrink-0 text-[17px] tabular-nums text-muted-foreground">{quand}</span>
     </button>

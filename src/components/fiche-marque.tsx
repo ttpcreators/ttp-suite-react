@@ -1,3 +1,4 @@
+import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, FileDown, X } from "@/components/icons";
@@ -235,7 +236,7 @@ export function FicheMarque({ brand, data, contacts, prospects, onRetour, onCont
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <iframe title={contrat.titre} srcDoc={contrat.html} sandbox="allow-same-origin" className="h-[65dvh] w-full rounded-[20px] border border-border bg-white" />
+            <FeuilleA4 title={contrat.titre} html={contrat.html} className="h-[65dvh] rounded-[20px] border border-border" />
             <button type="button" onClick={() => printHtml(contrat.html)} className="flex h-11 items-center justify-center gap-2 self-end rounded-full bg-field px-5 text-[14px] font-semibold text-foreground transition-colors hover:bg-rowhover">
               <FileDown className="h-4 w-4" /> Enregistrer en PDF
             </button>

@@ -11,6 +11,8 @@ struct Etat: Codable {
         var debut: Double
         var journee: Bool
         var url: String
+        /// « call », « shoot »… : l'icône sur l'écran verrouillé.
+        var genre: String?
         var date: Date { Date(timeIntervalSince1970: debut / 1000) }
     }
     struct Argent: Codable {
@@ -120,6 +122,19 @@ struct Mots {
         }
     }
 
+    /// « Auj. », « Dem. », « Ven. », « 22 janv. » : devant un titre, sur l'écran verrouillé.
+    func jourBref(_ iso: String?, _ maintenant: Date) -> String {
+        guard let d = Mots.date(iso) else { return "" }
+        switch Mots.jours(de: maintenant, a: d) {
+        case 0: return t("Auj.", "Today")
+        case 1: return t("Dem.", "Tmrw")
+        case 2...6:
+            let s = format(d, "EEE")
+            return s.prefix(1).uppercased() + s.dropFirst()
+        default: return format(d, "d MMM")
+        }
+    }
+
     /// « 14 janv. »
     func jourCourt(_ iso: String?) -> String {
         guard let d = Mots.date(iso) else { return "" }
@@ -156,7 +171,7 @@ extension Etat {
         return Etat(
             v: 1, role: "agence", lang: "fr",
             rdv: [
-                .init(id: "1", titre: "Visio Nordik", detail: "Meet", debut: dans(49), journee: false, url: ""),
+                .init(id: "1", titre: "Visio Nordik", detail: "Meet", debut: dans(49), journee: false, url: "", genre: "call"),
                 .init(id: "2", titre: "Studio Kali", detail: "Appel", debut: dans(259), journee: false, url: ""),
             ],
             argent: .init(valeur: "4 800 €", ligne: "3 factures", detail: "1 en retard", ton: "retard"),

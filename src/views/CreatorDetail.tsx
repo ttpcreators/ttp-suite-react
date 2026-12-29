@@ -95,6 +95,8 @@ import type { TtCreator } from "@/lib/tiktok";
 import type { YtCreator } from "@/lib/youtube";
 import { fmtAgo, type IgCreator } from "@/lib/instagram";
 import { BioCheckAlert, controlerBiosKit, KitCheckAlert, useMesures } from "@/components/kit-check";
+import { LigneNotifications } from "@/components/createurs-prevenus";
+import { IconeTitre, TitreChamp } from "@/components/ui/titre-champ";
 import { mettreChiffresReels } from "@/lib/mediakitControleDb";
 import { controlerKit } from "../../supabase/functions/_shared/mediakitControle.ts";
 
@@ -584,7 +586,7 @@ export function CreatorDetail({
   // `kind` : « date », ou le clavier du téléphone pour ce champ (src/lib/inputKeyboard.ts).
   const field = (label: string, key: keyof Coord, kind?: KeyboardKind | "date") => (
     <div>
-      <label htmlFor={`fiche-${key}`} className={cn("block", LIBELLE)}>{label}</label>
+      <label htmlFor={`fiche-${key}`} className={cn("block", LIBELLE)}><TitreChamp>{label}</TitreChamp></label>
       <input
         id={`fiche-${key}`}
         type={kind === "date" ? "date" : undefined}
@@ -608,7 +610,7 @@ export function CreatorDetail({
     if (iosPhone && (!v || v === "—")) return null;
     const text = (
       <>
-        <div className="text-[12px] text-muted-foreground">{label}</div>
+        <div className="text-[12px] text-muted-foreground"><TitreChamp>{label}</TitreChamp></div>
         <div className={cn("truncate text-sm max-md:text-[15px]", v && href && "text-primary")}>{v || "—"}</div>
       </>
     );
@@ -916,6 +918,7 @@ export function CreatorDetail({
                   {copyRow("Adresse", form.address ?? "", null, true)}
                   {copyRow("SIREN", form.siren ?? "")}
                   {copyRow("Naissance", fmtDayAny(form.birth) || "—")}
+                  <LigneNotifications nom={name} className={COPY_ROW} />
                 </div>
                 {iosPhone && aCompleter.length > 0 && (
                   <p className="mt-3 text-[13px] leading-snug text-muted-foreground">À compléter : {aCompleter.join(", ")}</p>
@@ -926,7 +929,7 @@ export function CreatorDetail({
                 {/* Langue de SON espace (créateur anglophone) : l'espace agence reste en français. */}
                 {c && (
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
-                    <span className="text-[13px] text-muted-foreground">Langue de son espace</span>
+                    <span className="text-[13px] text-muted-foreground"><TitreChamp lecture>Langue de son espace</TitreChamp></span>
                     <div className="flex gap-0.5 rounded-[14px] p-[3px] ring-1 ring-inset ring-border" role="group" aria-label="Langue de son espace">
                       {(["fr", "en"] as const).map((l) => {
                         const on = (c.lang === "en" ? "en" : "fr") === l;
@@ -962,15 +965,15 @@ export function CreatorDetail({
                 <div className="space-y-3">
                   <div className="grid grid-cols-1 gap-3 @md:grid-cols-3">
                     <div>
-                      <div className={LIBELLE}>Date de début</div>
+                      <div className={LIBELLE}><TitreChamp>Date de début</TitreChamp></div>
                       <DateInput value={ctStart} onChange={setCtStart} className={CHAMP} />
                     </div>
                     <div>
-                      <label htmlFor="fiche-ct-mois" className={cn("block", LIBELLE)}>Durée (mois)</label>
+                      <label htmlFor="fiche-ct-mois" className={cn("block", LIBELLE)}><TitreChamp>Durée (mois)</TitreChamp></label>
                       <input id="fiche-ct-mois" type="number" min={1} value={ctMonths} onChange={(e) => setCtMonths(e.target.value)} className={CHAMP} />
                     </div>
                     <div>
-                      <label htmlFor="fiche-ct-type" className={cn("block", LIBELLE)}>Type</label>
+                      <label htmlFor="fiche-ct-type" className={cn("block", LIBELLE)}><TitreChamp>Type</TitreChamp></label>
                       <input id="fiche-ct-type" value={ctType} onChange={(e) => setCtType(e.target.value)} placeholder="représentation" className={CHAMP} />
                     </div>
                   </div>
@@ -987,11 +990,11 @@ export function CreatorDetail({
               ) : contractEnd ? (
                 <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
                   <div>
-                    <div className="text-[12px] text-muted-foreground">Se termine le</div>
+                    <div className="text-[12px] text-muted-foreground"><TitreChamp lecture>Se termine le</TitreChamp></div>
                     <div className="mt-1 text-[22px] leading-none tracking-mid tabular-nums text-foreground">{frDateShort(contractEnd)}</div>
                   </div>
                   <div>
-                    <div className="text-[12px] text-muted-foreground">Échéance</div>
+                    <div className="text-[12px] text-muted-foreground"><TitreChamp lecture>Échéance</TitreChamp></div>
                     <div
                       className={cn(
                         "mt-0.5 text-sm font-medium",
@@ -1331,9 +1334,9 @@ export function CreatorDetail({
           <JournalIphone name={name} />
           {founder && <ASavoir name={name} />}
           <Liste titre="Dossier">
-            <LigneFiche titre="Fiche éditoriale" onClick={() => setFeuille("editoriale")} />
-            <LigneFiche titre="Suivi mensuel" onClick={() => setFeuille("suivi")} />
-            <LigneFiche titre="Rapport du mois" onClick={() => setFeuille("rapport")} />
+            <LigneFiche sujet titre="Fiche éditoriale" onClick={() => setFeuille("editoriale")} />
+            <LigneFiche sujet titre="Suivi mensuel" onClick={() => setFeuille("suivi")} />
+            <LigneFiche sujet titre="Rapport du mois" onClick={() => setFeuille("rapport")} />
           </Liste>
           {founder && (
             <div className="mt-3">
@@ -1345,7 +1348,7 @@ export function CreatorDetail({
         <div className={cn("blocs-accueil", segHide("infos"))}>
           {manques.length > 0 && (
             <Liste titre="À compléter" compte={manques.length}>
-              {manques.map((m) => <LigneFiche key={m.key} titre={m.label} onClick={() => goToMissing(m.key)} />)}
+              {manques.map((m) => <LigneFiche key={m.key} sujet titre={m.label} onClick={() => goToMissing(m.key)} />)}
             </Liste>
           )}
           <Liste titre="Coordonnées" droite={<LienTitre onClick={() => setEditing(true)}>Modifier</LienTitre>}>
@@ -1360,8 +1363,8 @@ export function CreatorDetail({
             {aCompleter.length > 0 && <LigneFiche titre="Ajouter une info" detail={aCompleter.join(", ")} icon={Plus} action onClick={() => setEditing(true)} />}
           </Liste>
           <Liste titre="Contrat" droite={contractEnd ? <LienTitre onClick={openCtEdit}>Modifier</LienTitre> : undefined}>
-            {c?.commission?.trim() && <LigneFiche titre="Commission" valeur={c.commission} />}
-            {contractEnd && <LigneFiche titre="Fin du contrat" valeur={frDateShort(contractEnd)} detail={[fin, contractType && titleCase(contractType)].filter(Boolean).join(" · ")} late={contractLeft != null && contractLeft < 0} />}
+            {c?.commission?.trim() && <LigneFiche sujet titre="Commission" valeur={c.commission} />}
+            {contractEnd && <LigneFiche sujet titre="Fin du contrat" valeur={frDateShort(contractEnd)} detail={[fin, contractType && titleCase(contractType)].filter(Boolean).join(" · ")} late={contractLeft != null && contractLeft < 0} />}
             {!contractEnd && <LigneFiche titre="Ajouter la fin du contrat" icon={Plus} action onClick={openCtEdit} />}
           </Liste>
           {platCards.length > 0 && (
@@ -1386,7 +1389,7 @@ export function CreatorDetail({
           {c && (
             <Liste titre="Son espace">
               <div className="flex min-h-[52px] items-center justify-between gap-3 px-4 py-2">
-                <span className="text-[17px] text-foreground">Langue</span>
+                <span className="flex items-center gap-3 text-[17px] text-foreground"><IconeTitre titre="Langue" className="h-[22px] w-[22px] shrink-0 text-muted-foreground" />Langue</span>
                 <Tabs size="sm" label="Langue de son espace" value={lang} onValueChange={(l) => void changerLangue(l as "fr" | "en")} items={[{ value: "fr", label: "Français" }, { value: "en", label: "English" }]} />
               </div>
             </Liste>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLE_NOTIF_COUPEES, CLE_PLUS_TARD_NOTIF, etapeNotif, finPlusTardNotif, lirePlusTardNotif, PLUS_TARD_NOTIF_MS, type EtatPush } from "./notifIncitation";
+import { CLE_NOTIF_COUPEES, CLE_PLUS_TARD_NOTIF, etapeNotif, feuilleNotif, finPlusTardNotif, lirePlusTardNotif, PLUS_TARD_NOTIF_MS, type EtatPush } from "./notifIncitation";
 
 const now = Date.parse("2026-11-30T09:00:00Z");
 const JOUR = 86_400_000;
@@ -22,10 +22,29 @@ describe("carte « Installe l'app / Active les notifications » de l'Accueil cr�
     expect(etapeNotif({ ...base, etat: "default", coupeesExpres: true }, now)).toBe("activer");
   });
 
-  it("disparaît dès que c'est actif, et ne s'affiche pas si c'est impossible ou bloqué", () => {
+  it("disparaît dès que c'est actif, et ne s'affiche pas si c'est impossible", () => {
     expect(etapeNotif({ ...base, etat: "enabled" }, now)).toBeNull();
     expect(etapeNotif({ ...base, etat: "unsupported" }, now)).toBeNull();
-    expect(etapeNotif({ ...base, etat: "denied" }, now)).toBeNull();
+  });
+
+  it("refusées dans le téléphone : la carte dit où les autoriser", () => {
+    expect(etapeNotif({ ...base, etat: "denied" }, now)).toBe("bloquees");
+  });
+
+  it("app iPhone : reçues sans bruit, on demande encore le vrai accord", () => {
+    expect(etapeNotif({ ...base, etat: "discret" }, now)).toBe("activer");
+  });
+
+  it("s'ouvre toute seule à la première arrivée, puis tous les 3 jours", () => {
+    expect(feuilleNotif("activer", null, now)).toBe(true);
+    expect(feuilleNotif("installer", "", now)).toBe(true);
+    expect(feuilleNotif("activer", String(now - JOUR), now)).toBe(false);
+    expect(feuilleNotif("activer", String(now - 3 * JOUR), now)).toBe(true);
+    // Horloge changée ou valeur abîmée : elle revient, elle ne disparaît jamais pour toujours.
+    expect(feuilleNotif("activer", String(now + JOUR), now)).toBe(true);
+    expect(feuilleNotif("activer", "abc", now)).toBe(true);
+    expect(feuilleNotif("bloquees", null, now)).toBe(false);
+    expect(feuilleNotif(null, null, now)).toBe(false);
   });
 
   it("attend de connaître l'état de l'appareil (pas de carte qui s'affiche puis disparaît)", () => {

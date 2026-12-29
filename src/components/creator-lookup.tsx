@@ -5,12 +5,14 @@ import { Spin } from "@/components/ui/loader";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { toast } from "@/components/ui/toast";
+import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { supabase } from "@/lib/supabase";
 import { fmtAgo, fmtEr, igWhyText, noteQuota } from "@/lib/instagram";
 import { fmtCompact } from "@/lib/timeSeries";
 import { cn, initials } from "@/lib/utils";
 import { keyboardProps } from "@/lib/inputKeyboard";
 import { IgDmStart } from "@/components/ig-dm-start";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { sansFormule } from "@/lib/fichierSur";
 
 /** Un post de collab (ig-sourcing mode « collabs ») et le résumé par marque. */
@@ -66,12 +68,7 @@ function CreatorCollabs({ u, onLeave }: { u: string; onLeave?: () => void }) {
     const lines = [["Date", "Marques", "Format", "Payé", "Likes", "Commentaires", "Engagement %", "Lien", "Texte"], ...shown.map((p) => [
       fmtDate(p.at), p.brands.map((b) => `@${b}`).join(" "), p.kind, p.paid ? "oui" : "non", p.likes ?? "masqués", p.comments, p.er ?? "", p.url, p.caption,
     ])].map((l) => l.map(cell).join(";"));
-    const url = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `collabs-${u}-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+    telechargerFichier(new File(["\ufeff" + lines.join("\r\n")], `collabs-${u}-${new Date().toISOString().slice(0, 10)}.csv`, { type: "text/csv;charset=utf-8" }));
   };
   const seg = (on: boolean) => cn("h-8 rounded-full px-3 text-[12.5px] font-medium transition-colors", on ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground");
 
@@ -215,7 +212,7 @@ export function CreatorLookup({ inScouting, onAdd }: {
 
   return (
     <>
-      <form onSubmit={(e) => { e.preventDefault(); void look(); }} className="mb-4 flex items-center gap-2 rounded-[20px] bg-surface p-1.5 pl-4 shadow-sm shadow-black/[0.03] ring-1 ring-transparent transition-shadow focus-within:ring-primary/40">
+      <form onSubmit={(e) => { e.preventDefault(); void look(); }} className="mb-4 flex items-center gap-2 champ rounded-[20px] border border-input bg-surface p-1.5 pl-4 shadow-sm shadow-black/[0.03] transition-colors focus-within:border-primary">
         <PlatformIcon platform="instagram" className="h-4 w-4 shrink-0 text-faint" />
         <input
           value={q}
@@ -311,7 +308,7 @@ function StatsSheet({ u, s, roster, inScouting, adding, onClose, onAdd }: {
           {s.bio && <p className="mt-5 whitespace-pre-line text-[14px] leading-relaxed text-foreground">{s.bio}</p>}
           {s.website && <a href={/^https?:\/\//i.test(s.website) ? s.website : `https://${s.website}`} target="_blank" rel="noreferrer" className="mt-1 inline-block max-w-full truncate text-[13px] text-primary hover:underline">{s.website.replace(/^https?:\/\/(www\.)?/i, "")}</a>}
           <div className="mt-4 flex items-center gap-3 rounded-[20px] bg-field px-3.5 py-3">
-            <span className="text-[13px] text-muted-foreground">Email</span>
+            <span className="shrink-0 text-[13px] text-muted-foreground"><TitreChamp lecture>Email</TitreChamp></span>
             {s.email ? (
               <>
                 <span className="min-w-0 flex-1 truncate text-right text-[14px] font-medium text-foreground">{s.email}</span>

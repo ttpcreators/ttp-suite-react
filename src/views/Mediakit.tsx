@@ -11,6 +11,7 @@ import { useCreators } from "@/lib/useCreators";
 import { useAppState, updateAppStateKey, type AppState } from "@/lib/appState";
 import { titleCase } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
+import { lienPartage } from "@/lib/lienPartage";
 import { openLater, viewableUrl } from "@/lib/openLater";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { RecipientPicker } from "@/components/ui/recipient-picker";
@@ -23,6 +24,7 @@ import { useNavSub, useSetNavSub } from "@/lib/navSub";
 import { FolderTabs, type FolderTabItem } from "@/components/ui/folder-tabs";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /**
  * Media kit = bibliothèque de fichiers. L'agence dépose les media kits qu'elle a
@@ -259,7 +261,7 @@ function MediakitFiles() {
       return false;
     }
     setArchives((prev) => [created as unknown as ArchiveRow, ...(prev ?? [])]);
-    if (selected) notifyCreator("mediakit", selected, row.name); // push au créateur
+    if (selected) notifyCreator("mediakit", selected, row.name, (created as { id: string }).id); // push au créateur
     toast("Media kit ajouté, visible par le créateur");
     return true;
   };
@@ -304,7 +306,7 @@ function MediakitFiles() {
     if (!subject) return toast("Ajoute un objet");
     setSending(true);
     try {
-      const link = await resolveUrl(sendRow, 60 * 60 * 24 * 7); // lien valable 7 jours
+      const link = isLink(sendRow.path) ? sendRow.path : await lienPartage(sendRow.path, sendRow.name); // lien valable 7 jours
       if (!link) return toast("Lien indisponible, réessaie");
       const who = titleCase(sendRow.creator ?? "");
       const { html } = renderTemplate(activeTpl, { creator: who, lien: link, message: sendMsg.trim() });
@@ -520,7 +522,7 @@ function MediakitFiles() {
             <div className="flex flex-col gap-3">
               {/* Destinataires : recherche dans les contacts + « tout le monde » + emails libres */}
               <div>
-                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Destinataires</div>
+                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground"><TitreChamp>Destinataires</TitreChamp></div>
                 <RecipientPicker value={sendRecipients} onChange={setSendRecipients} contacts={contacts} />
                 {contactsError && (
                   <p className="mt-1.5 text-[11px] text-destructive">Contacts indisponibles (erreur de chargement). Tu peux saisir les adresses à la main.</p>
@@ -563,7 +565,7 @@ function MediakitFiles() {
 
               {/* Objet (éditable, pré-rempli depuis le template) */}
               <div>
-                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Objet</div>
+                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground"><TitreChamp>Objet</TitreChamp></div>
                 <input
                   value={sendSubject}
                   onChange={(e) => setSendSubject(e.target.value)}
@@ -574,7 +576,7 @@ function MediakitFiles() {
 
               {/* Message perso ({{message}}) */}
               <div>
-                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Mot personnalisé (optionnel)</div>
+                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground"><TitreChamp>Mot personnalisé (optionnel)</TitreChamp></div>
                 <textarea
                   value={sendMsg}
                   onChange={(e) => setSendMsg(e.target.value)}
@@ -586,7 +588,7 @@ function MediakitFiles() {
 
               {/* Signature image (optionnelle) */}
               <div>
-                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Signature</div>
+                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground"><TitreChamp>Signature</TitreChamp></div>
                 <SignaturePicker key={sendRow.id} value={sendSig} onChange={setSendSig} />
               </div>
             </div>
@@ -621,15 +623,15 @@ function MediakitFiles() {
             {tplDraft ? (
               <div className="flex flex-col gap-3">
                 <div>
-                  <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Nom</div>
+                  <div className="mb-1.5 text-[11px] font-medium text-muted-foreground"><TitreChamp>Nom</TitreChamp></div>
                   <input value={tplDraft.name} onChange={(e) => setTplDraft({ ...tplDraft, name: e.target.value })} className="w-full rounded-md border border-border bg-surface px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" />
                 </div>
                 <div>
-                  <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Objet</div>
+                  <div className="mb-1.5 text-[11px] font-medium text-muted-foreground"><TitreChamp>Objet</TitreChamp></div>
                   <input value={tplDraft.subject} onChange={(e) => setTplDraft({ ...tplDraft, subject: e.target.value })} className="w-full rounded-md border border-border bg-surface px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" />
                 </div>
                 <div>
-                  <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Corps</div>
+                  <div className="mb-1.5 text-[11px] font-medium text-muted-foreground"><TitreChamp>Corps</TitreChamp></div>
                   <textarea value={tplDraft.body} onChange={(e) => setTplDraft({ ...tplDraft, body: e.target.value })} rows={7} className="w-full resize-y rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" />
                   <p className="mt-1 text-[10px] text-faint">Variables : <code>{"{{creator}}"}</code> (nom), <code>{"{{message}}"}</code> (ton mot), <code>{"{{lien}}"}</code> (bouton du media kit, ajouté auto en bas si absent).</p>
                 </div>

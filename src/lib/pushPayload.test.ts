@@ -75,6 +75,8 @@ describe("liens d'ouverture (serveur ↔ app)", () => {
     const c = deepLinkUrl({ open: "cs-tab", tab: "ideas" });
     expect(parseDeepLink(c)).toEqual({ open: "cs-tab", tab: "ideas" });
     expect(deepLinkUrl({ open: "view", view: "<x>" })).toBe("/");
+    const conv = `aWdf${"Zm9vYmFy".repeat(20)}==`;
+    expect(deepLinkUrl({ open: "view", view: "messages", item: conv })).toBe(buildDeepLink({ open: "view", view: "messages", item: conv }));
     expect(parseDeepLink("?open=view&view=TODO")).toBeNull();
     expect(stripDeepLink("https://app.ttpcreators.pro/?open=cs-tab&tab=todo&item=a")).toBe("/");
   });

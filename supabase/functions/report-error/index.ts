@@ -94,7 +94,7 @@ Deno.serve(async (req: Request) => {
       kind: "error",
       title: "Erreur dans l'app",
       body: "Détail dans Diagnostique.",
-      url: "/",
+      url: "/?open=view&view=diagnostique",
       tag: "ttp-error",
     });
     pushed = (await sendTo(sb, { agency: true }, payload)).sent;

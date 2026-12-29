@@ -1,25 +1,14 @@
-import { Bot } from "@/components/icons";
-import { estAvatar } from "@/lib/alfredMark";
+import { AgentAvatar } from "@/components/agent-avatar";
 import { cn } from "@/lib/utils";
 
 /**
- * Alfred dans la refonte : un carré noir avec un robot blanc (Marc, 22 déc. 2026, à la place
- * du « A »), sans dégradé ni halo. Taille donnée par `className` (h-… w-…), comme une icône.
- * En thème Verre, le carré noir jurait avec la vitre (Marc, le même jour) : le robot y est
- * seul et garde une petite vitre claire quand il sert d'avatar. C'est le bloc VERRE
- * de index.css qui le fait, par la classe `alfred-mark` et l'attribut `data-alfred`.
+ * Alfred : la même peluche que les autres agents (Marc, 29 déc. 2026, à la place du carré noir au
+ * robot). Taille donnée par `className` (h-… w-…), comme une icône.
  */
 export function AlfredMark({ className }: { className?: string }) {
   return (
-    <span
-      aria-hidden
-      data-alfred={estAvatar(className) ? "avatar" : "icone"}
-      className={cn(
-        "alfred-mark inline-grid h-5 w-5 shrink-0 place-items-center rounded-[5px] bg-foreground text-background",
-        className,
-      )}
-    >
-      <Bot className="h-[70%] w-[70%]" />
+    <span aria-hidden className={cn("inline-block h-6 w-6 shrink-0 overflow-hidden rounded-[7px]", className)}>
+      <AgentAvatar className="h-full w-full rounded-none" />
     </span>
   );
 }

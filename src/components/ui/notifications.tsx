@@ -27,6 +27,8 @@ export interface NotificationItem {
   mail?: MailRef;
   /** Lien interne ouvert au toucher, à la place de la page (fiche d'un créateur, src/lib/deepLink.ts). */
   link?: string;
+  /** Lien à chercher au toucher (action de l'équipe : l'objet est retrouvé par son nom). */
+  lien?: () => Promise<string>;
 }
 
 /** Types de notifications (ordre d'affichage des filtres). */
@@ -185,6 +187,11 @@ export function Notifications({
     const n = items.find((x) => x.id === id);
     if (n?.link && openDeepLink(n.link)) {
       setOpen(false);
+      return;
+    }
+    if (n?.lien) {
+      setOpen(false);
+      void n.lien().then((l) => openDeepLink(l));
       return;
     }
     const page = n?.page;

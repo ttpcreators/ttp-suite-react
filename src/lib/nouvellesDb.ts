@@ -37,6 +37,6 @@ export async function envoyerNouvelle(creator: string, de: "createur" | "agence"
     return false;
   }
   if (de === "createur") notifyAgency("nouvelle", creator, body);
-  else notifyCreator("message", creator, body);
+  else notifyCreator("message", creator, body, "nouvelles");
   return true;
 }

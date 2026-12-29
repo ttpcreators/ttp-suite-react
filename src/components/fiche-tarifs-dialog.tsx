@@ -11,6 +11,7 @@ import { Download, Mail, Share, X } from "@/components/icons";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { Spin } from "@/components/ui/loader";
 import { toast } from "@/components/ui/toast";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { construireFiche, ficheTarifsHtml, lignesFiche, titreFiche, type FicheTarifs } from "@/lib/ficheTarifs";
 import { base64EnFichier, pointeurTactile, telechargerFichier } from "@/lib/fichierNavigateur";
 import { htmlToPdfAttachment } from "@/lib/htmlPdf";
@@ -205,7 +206,7 @@ export function FicheTarifsDialog({ profil, g, franchise, onMail, onClose }: {
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="min-w-0">
-            <span className={ETIQUETTE}>Marque, si la fiche est pour elle</span>
+            <span className={ETIQUETTE}><TitreChamp>Marque, si la fiche est pour elle</TitreChamp></span>
             <input value={marque} onChange={(e) => setMarque(e.target.value)} placeholder="Nom de la marque" maxLength={60} className={CHAMP} />
           </label>
           <label className="min-w-0">

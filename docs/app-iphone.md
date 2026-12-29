@@ -68,8 +68,6 @@ Sans lui, tout ce qui passe par une fonction (mails, Google Agenda…) échoue d
 ## Ce qui ne marche pas encore dans l'app
 
 - Recevoir une vraie notification : il faut le compte Apple (voir « Notifications et widgets »).
-- Imprimer ou « Enregistrer en PDF » (les fichiers, eux, s'ouvrent dans l'app : voir « Mise en page
-  de l'iPhone »).
 - Ouvrir l'app depuis un lien `https://app.ttpcreators.pro/…` (mail, WhatsApp) : il s'ouvre dans
   Safari. Il faut les liens universels, donc le compte développeur.
 - « Mot de passe oublié » : le lien du mail ouvre le site, on y change le mot de passe, puis on
@@ -85,7 +83,8 @@ Codés et essayés dans le simulateur le 29 décembre 2026. Règles :
 - créateur : contenu validé, nouveau brief, rappel de publication, versement envoyé, évènement ;
 - widgets agence : Prochain, À encaisser (fondateurs seulement), Ma journée (moyen, grand),
   À traiter ; widgets créateur : À publier, Mes gains, Mes missions, À faire ;
-- écran verrouillé : le prochain rendez-vous ou la prochaine publication, et deux compteurs ;
+- écran verrouillé : « Prochain » (sous l'heure, ou en une ligne au-dessus), « Ma journée » et deux
+  ronds, voir plus bas ;
 - montants masqués quand l'iPhone est verrouillé ; tâches à cocher dans le widget.
 
 **Dessin des widgets** (refait le 29 décembre 2026, sur un modèle donné par Marc) : une phrase en
@@ -97,6 +96,16 @@ grande taille qui tient (`Ajuste`), rien n'est jamais coupé.
 - Vrai verre d'Apple (le fond d'écran se voit à travers) : seulement si l'écran d'accueil de l'iPhone
   est en « Transparent » (appui long › Modifier › Personnaliser). iOS ne laisse aucune app le forcer.
   Sinon, « Verre » donne un gris dépoli opaque (vu dans le simulateur, iOS 27).
+
+**Écran verrouillé** (refait le 29 décembre 2026) : une icône d'Apple au trait, ce qui compte en gras,
+le reste en doux. Jamais de montant. `Etat.suivant` choisit quoi dire : le prochain rendez-vous
+d'aujourd'hui ou de demain, sinon la prochaine publication (elle passe devant si elle tombe un jour
+avant), sinon la tâche la plus urgente. Dans l'heure qui précède un rendez-vous, une barre avance
+toute seule jusqu'à son début. Un titre long prend deux lignes au lieu d'être coupé. Toucher un
+rendez-vous ouvre sa fiche dans le planning, même app fermée (`event:open` côté agence,
+`planningFocus` côté créateur). Ronds : agence, tâches du jour et mails ; créateur, jours avant sa
+publication (l'arc se remplit la dernière semaine) et ce qu'il a à faire. Pour les mettre : appui long
+sur l'écran verrouillé › Personnaliser › Écran verrouillé, puis toucher la zone sous l'heure.
 
 ### Où est le code
 
@@ -113,6 +122,17 @@ grande taille qui tient (`Ajuste`), rien n'est jamais coupé.
   `src/lib/notifNative.ts` : page ouverte au toucher et boutons de l'appui long.
 - `supabase/functions/_shared/apns.ts` et `apnsPayload.ts` : l'envoi par Apple, branché dans
   `push.ts`. Le Web Push du site ne change pas.
+
+### Notifications d'office côté créateur (29 décembre 2026)
+
+- À l'ouverture de l'app, `usePush().assurer()` inscrit l'iPhone sans rien demander : iOS accepte des
+  notifications « sans bruit » (rangées dans le centre de notifications, `.provisional`). La fenêtre
+  « Active les notifications » demande ensuite le vrai accord, dès la première arrivée puis tous les
+  3 jours (`src/lib/notifIncitation.ts`). Refusées : « Autoriser » ouvre les Réglages de l'iPhone.
+- Déconnexion : `seDeconnecter` retire d'abord l'adresse de cet iPhone, qui ne peut être qu'au nom
+  d'un seul compte.
+- L'agence voit qui est prévenu : Paramètres › Activité et alertes › « Créateurs prévenus », et la
+  fiche du créateur.
 
 ### À savoir
 
@@ -177,8 +197,28 @@ Le site ne change pas : tout tient à la classe `app-iphone`, posée sur `<html>
   ou un classement (`carte-rangs.tsx`), sans bibliothèque.
 - **Clavier** : pas de barre ▲▼✓ (`CapacitorView.swift`) ; toucher la page ou la glisser vers le bas
   le ferme (`fermerClavierAuToucher`).
+- **PDF** : iOS n'imprime pas depuis une page. `printHtml` passe donc le document à
+  `ios/App/App/TTPPdf.swift`, qui le met en pages A4 (paraphes et numéros des contrats compris) et
+  l'ouvre dans l'aperçu : partager, enregistrer, imprimer. Polices et logo viennent de l'app, pas
+  d'internet. À l'écran, un document se montre en entier, réduit : `components/ui/feuille-a4.tsx`.
+- **Textes** : « € », « % », « ? », « » », une date ou une durée ne se coupent jamais à la ligne
+  (`src/lib/typographie.ts`, posé une fois dans `main.tsx`, textes de la base compris). Un titre ou
+  un nom court ne finit pas par « … » : le détail passe sur sa ligne ou disparaît sur téléphone.
 - **Fichiers** : PDF, images et documents s'ouvrent dans l'app (`TTPApercu.swift`, aperçu d'iOS, avec
   le partage), par `src/lib/fichierSur.ts`.
+
+## Signer et ranger un document (29 décembre 2026)
+
+- **D'où vient le document** : « Partager » › TTP Suite depuis Mail, Fichiers ou WhatsApp
+  (`CFBundleDocumentTypes`, `TTPNatif.recevoir`), une pièce jointe (« ⋯ »), la page Documents, ou
+  « + » › Signer un document. Sur ordinateur, on le glisse sur la fenêtre. Tout arrive au même endroit :
+  `src/components/documents-recus.tsx` propose « Signer » ou « Enregistrer ».
+- **Signer** : `src/components/signer-document.tsx`. La signature et le paraphe se tracent une fois
+  (`src/lib/signatureDb.ts`, table `signatures`, chacun la sienne) ; l'app propose la bonne place, on la
+  déplace au doigt. Le PDF signé est un nouveau fichier. Un document déjà signé par DocuSign ou Yousign
+  prévient avant : le modifier annule sa signature.
+- **Alfred** : outil `signer_document` (`supabase/functions/ttp-mcp/signature.ts`), mêmes règles
+  (`_shared/signature.ts`). Il signe après une carte validée, avec la signature de qui a validé.
 
 ## Gestes et aides (29 décembre 2026)
 
@@ -209,7 +249,8 @@ Le site ne change pas : tout tient à la classe `app-iphone`, posée sur `<html>
 ## Mode démonstration
 
 « Voir la démo » sur l'écran de connexion, dans l'app iPhone seulement : espace agence ou espace
-créateur, avec des personnes, des marques et des montants inventés (`src/lib/demo/`). Rien ne part sur
+créateur, avec des personnes, des marques et des montants inventés (`src/lib/demo/` ; pages de
+l'agence : `agence.ts`). Rien ne part sur
 Internet et rien n'est enregistré. Il sert à la vérification d'Apple (aucun compte à créer) et aux
 captures de l'App Store. Une nouvelle page qui lit une table s'y ajoute dans `donnees.ts`.
 

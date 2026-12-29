@@ -6,6 +6,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { ProgressRing } from "@/components/ui/progress-ring";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { toast } from "@/components/ui/toast";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { cn } from "@/lib/utils";
 import { EMPTY, fmtAgoDays, fmtDay } from "@/lib/dates";
 import { useLang, useLocale, useT } from "@/lib/i18n";
@@ -468,7 +469,7 @@ function Inspector({ it, title, kind, rows, verb, busy, onPrimary, secondary, on
         <dl className="mt-5 divide-y divide-border overflow-hidden rounded-[20px] bg-panel">
           {rows.map(([k, v]) => (
             <div key={k} className="flex items-center justify-between gap-3 px-4 py-3 text-[14px]">
-              <dt className="shrink-0 text-muted-foreground">{k}</dt>
+              <dt className="shrink-0 text-muted-foreground"><TitreChamp lecture>{k}</TitreChamp></dt>
               <dd className="min-w-0 truncate text-right font-medium tabular-nums text-foreground" title={typeof v === "string" ? v : undefined}>{v}</dd>
             </div>
           ))}

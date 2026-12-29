@@ -395,6 +395,11 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   `src/lib/deepLink.ts`. Réception et affichage dans `public/sw.js` ; abonnement côté app
   dans `src/lib/push.ts`. Sur iPhone, le push ne marche que dans l'app installée sur l'écran
   d'accueil.
+- **Mail du soir** (Marc, 29 déc. 2026) : une notification à un créateur qui n'atteint aucun
+  appareil est gardée, puis réunie avec les autres dans un seul mail à 18 h
+  (`_shared/mailDuSoir*.ts`, envoyé par `gmail-poll`). Tout nouvel envoi `sendTo(sb, { creator })`
+  y entre tout seul : donner son `genre`, ou `secours: false` si ce n'est pas une nouveauté (un
+  rappel). Jamais de montant ni de tâche interne dans ce mail.
 - **Deux boîtes Gmail** (`supabase/functions/_shared/gmailBox.ts`) :
   - partnerships@ passe par la connexion Google OAuth de l'app ;
   - talent@ passe par un compte de service (délégation de domaine).
@@ -419,7 +424,9 @@ Tous les PDF de l'app partagent UNE identité, celle des media kits du site (dir
   - `CONTRACT_CSS` pour les contrats.
   - `pdfFileTitle` pour le nom de fichier.
 - Polices Instrument Serif et Sans dans `public/fonts/`.
-- Impression via `printHtml` (`src/lib/printPdf.ts`), qui attend polices et images.
+- Impression via `printHtml` (`src/lib/printPdf.ts`), qui attend polices et images. Dans l'app
+  iPhone, le même document devient un vrai PDF (`ios/App/App/TTPPdf.swift`). À l'écran, un document
+  s'affiche avec `FeuilleA4` (`src/components/ui/feuille-a4.tsx`), jamais dans un iframe nu.
 - Vrai fichier PDF (pièce jointe, « Envoyer au client » de Facturation) : `htmlToPdfAttachment`
   (`src/lib/htmlPdf.ts`). Le même HTML est mis en page par le navigateur, puis jsPDF (chargé à
   la demande) écrit le fichier avec les polices `.ttf` de `public/fonts/` (à garder identiques

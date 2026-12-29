@@ -49,6 +49,7 @@ import { Overlay } from "@/components/mobile/ios-sheet";
 import { useNavSub, useSetNavSub } from "@/lib/navSub";
 import { CREATOR_NICHES, SPORTS, guessNiche } from "@/lib/niche";
 import { LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /**
  * VIVIER créateurs (hors roster) : répertoire de créateurs à SOLLICITER pour des
@@ -1012,7 +1013,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
             <TextField label="Nom" value={fName} onChange={setFName} placeholder={K.namePh} className="min-w-[200px] flex-[2]" />
             <TextField label="Compte Instagram ou YouTube" value={fHandle} onChange={setFHandle} placeholder={K.handlePh} className="min-w-[150px] flex-1" keyboard="handle" />
             <TextField label="Email" value={fEmail} onChange={setFEmail} type="email" placeholder={K.emailPh} className="min-w-[180px] flex-1" />
-            <div className="flex min-w-full flex-col gap-1">
+            <div className="flex min-w-full flex-col gap-1 max-md:gap-2.5 max-md:rounded-[24px] max-md:bg-surface max-md:p-4">
               <span className="text-[12px] font-medium text-muted-foreground">{K.catLabel} <span className="font-normal text-faint">(vide : l'app la devine via Instagram)</span></span>
               <div className="flex flex-wrap gap-1.5">
                 {[...NICHES.map((n) => n.label), ...tagList.map((t) => t.label).filter((l) => !NICHES.some((n) => tagKey(n.label) === tagKey(l)))].map((l) => {
@@ -1034,8 +1035,8 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
             {athletes && (
               <>
                 <TextField label="Club / équipe" value={fClub} onChange={setFClub} placeholder="Ex : PSG, Stade Toulousain" className="min-w-[180px] flex-1" />
-                <div className="flex min-w-[220px] flex-1 flex-col gap-1">
-                  <span className="text-[12px] font-medium text-muted-foreground">Niveau</span>
+                <div className="flex min-w-[220px] flex-1 flex-col gap-1 max-md:gap-2.5 max-md:rounded-[24px] max-md:bg-surface max-md:p-4">
+                  <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Niveau</TitreChamp></span>
                   <div className="flex flex-wrap gap-1.5">
                     {LEVELS.map((l) => (
                       <button key={l} type="button" aria-pressed={fLevel === l} onClick={() => setFLevel(fLevel === l ? "" : l)}

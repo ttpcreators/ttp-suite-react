@@ -12,6 +12,7 @@ import { openCollab } from "@/lib/collabLinksDb";
 import { autoVersement } from "@/lib/collabAutoDb";
 import { notifyCreator } from "@/lib/push";
 import { marquesDuVersement, objetMarques } from "@/lib/argentPush";
+import { partyBrand } from "@/lib/brandRecord";
 import { activeRosterNames, noteCourte, owesMoney, overpaid, reversementRows, reversementTotals, type Payout, type PayoutsMap, type RevInvoice, type RevRow } from "@/lib/reversements";
 import { titleCase } from "@/lib/utils";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
@@ -24,6 +25,7 @@ import { fmtDayAny } from "@/lib/dates";
 import { HelpTip } from "@/components/ui/help-tip";
 import { cn } from "@/lib/utils";
 import { LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /** Valeurs vides stables : un `{}` neuf à chaque rendu relancerait le calcul des reversements. */
 const SANS_TAUX: Record<string, number> = {};
@@ -175,8 +177,10 @@ export function Reversements() {
         // ce versement couvre, jamais le montant. Après l'écriture réussie ; jamais sur un retrait.
         // Aucune marque couverte : pas de texte en français, le serveur met son texte de secours
         // dans la langue du créateur, sous le titre « Versement envoyé ».
-        const objet = objetMarques(marquesDuVersement(r.lines, r.reverse, n));
-        notifyCreator("payout", r.creator, objet ? `Ta part pour ${objet} est versée` : "", undefined, objet || undefined);
+        const marques = marquesDuVersement(r.lines, r.reverse, n);
+        const objet = objetMarques(marques);
+        const collab = r.lines.find((l) => l.collabId && partyBrand(l.brand) === marques[0])?.collabId ?? undefined;
+        notifyCreator("payout", r.creator, objet ? `Ta part pour ${objet} est versée` : "", collab, objet || undefined);
         // Factures que ce versement solde : leur collab atteint « Créateur payé » (jamais bloquant).
         void autoVersement({
           createur: r.creator,
@@ -219,17 +223,17 @@ export function Reversements() {
   const photoOf = (name: string) => creators.find((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase())?.photo_url ?? null;
 
   const formulaire = (r: RevRow) => (
-    <div className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-border bg-panel p-3">
+    <div className="mt-3 grid grid-cols-[2fr_3fr] items-end gap-x-2 gap-y-3 rounded-xl border border-border bg-panel p-3 sm:flex sm:flex-wrap sm:gap-2">
       <label className="flex min-w-0 flex-1 flex-col gap-1 sm:min-w-[110px]">
-        <span className="text-[11px] font-medium text-muted-foreground">Montant (€)</span>
+        <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Montant (€)</TitreChamp></span>
         <input type="number" value={amt} onChange={(e) => setAmt(e.target.value)} className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary" />
       </label>
       <label className="flex min-w-0 flex-1 flex-col gap-1 sm:min-w-[130px]">
-        <span className="text-[11px] font-medium text-muted-foreground">Date</span>
+        <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Date</TitreChamp></span>
         <DateInput value={date} onChange={setDate} className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary" />
       </label>
-      <label className="flex min-w-0 flex-[2] flex-col gap-1 sm:min-w-[150px]">
-        <span className="text-[11px] font-medium text-muted-foreground">Note (optionnel)</span>
+      <label className="flex min-w-0 flex-[2] flex-col gap-1 max-sm:col-span-2 sm:min-w-[150px]">
+        <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Note (optionnel)</TitreChamp></span>
         <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Virement, espèces…" className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary" />
       </label>
       <button type="button" onClick={() => submitPayout(r)} disabled={busy} className="h-[38px] shrink-0 rounded-full bg-primary px-4 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60">
@@ -507,7 +511,7 @@ function Chiffre({ label, value, children }: { label: string; value: string; chi
 function LigneFacture({ l, resteSeul = false }: { l: RevRow["lines"][number]; resteSeul?: boolean }) {
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[12.5px]">
-      <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+      <span className="min-w-0 flex-1 font-medium text-foreground sm:truncate">
         {l.collabId ? (
           <button type="button" onClick={() => void openCollab(l.collabId as string)} className="hover:text-primary hover:underline" title="Voir la collab">
             {l.brand || "Marque"}

@@ -425,6 +425,8 @@ alter table public.creators drop constraint if exists creators_lang_check;
 alter table public.creators add constraint creators_lang_check check (lang in ('fr', 'en'));
 -- Rappels du matin aux créateurs : le créateur peut les couper (sql/2026-11-30-rappels-createurs.sql).
 alter table public.creators add column if not exists rappels_matin boolean not null default true;
+-- Mail du soir au créateur sans notifications : il peut le couper (sql/2026-12-29-mail-du-soir.sql).
+alter table public.creators add column if not exists mail_du_soir boolean not null default true;
 
 -- Sans compte connecté (serveur, SQL Editor) : rien n'est bloqué (sql/2026-10-25-audit).
 -- Tarifs du media kit verrouillés pour le créateur (sql/2026-11-27-securite-14).
@@ -1463,6 +1465,46 @@ grant select on public.rappels_createurs to authenticated;
 drop policy if exists rappels_createurs_lecture on public.rappels_createurs;
 create policy rappels_createurs_lecture on public.rappels_createurs for select to authenticated
   using (public.is_agency() or creator = public.my_creator());
+
+-- Mail du soir aux créateurs sans notifications (sql/2026-12-29-mail-du-soir.sql) : ce qu'aucune
+-- notification n'a porté, et un mail par créateur et par jour (clé primaire). Serveur seulement
+-- (rôle service) ; « sans_freelance » est posée avec toutes les autres, en fin de fichier.
+create table if not exists public.nouvelles_createurs (
+  id         uuid primary key default gen_random_uuid(),
+  creator    text not null check (length(creator) between 1 and 200),
+  genre      text not null check (length(genre) between 1 and 60),
+  titre      text not null default '' check (length(titre) <= 300),
+  texte      text not null default '' check (length(texte) <= 1000),
+  url        text not null default '/' check (length(url) <= 2000),
+  nombre     integer not null default 1 check (nombre >= 0),
+  qui        text check (qui is null or length(qui) <= 200),
+  created_at timestamptz not null default now(),
+  vu_le      timestamptz,
+  mail_le    timestamptz
+);
+create index if not exists nouvelles_createurs_a_dire
+  on public.nouvelles_createurs (creator, created_at) where mail_le is null and vu_le is null;
+
+create table if not exists public.mails_du_soir (
+  creator    text not null,
+  jour       date not null,
+  nouvelles  integer not null default 0,
+  created_at timestamptz not null default now(),
+  primary key (creator, jour)
+);
+
+alter table public.nouvelles_createurs enable row level security;
+alter table public.mails_du_soir enable row level security;
+revoke all on public.nouvelles_createurs, public.mails_du_soir from anon, authenticated;
+grant all on public.nouvelles_createurs, public.mails_du_soir to service_role;
+-- L'espace du créateur s'ouvre : ce qu'il n'avait pas reçu est vu, aucun mail ne le redira.
+create or replace function public.nouvelles_vues() returns void
+  language sql security definer set search_path = public, pg_temp as $$
+  update public.nouvelles_createurs set vu_le = now()
+  where creator = (select public.my_creator()) and vu_le is null and mail_le is null;
+$$;
+revoke all on function public.nouvelles_vues() from public, anon;
+grant execute on function public.nouvelles_vues() to authenticated;
 
 -- ─── 7.4 Blob agence : écriture atomique + backup quotidien (sql/07) ──────────
 -- app_state_set : écrit UNE clé du blob __app_state__ en une instruction (jsonb_set
@@ -6108,6 +6150,25 @@ create policy pages_vente_obj_agence on storage.objects for all to authenticated
   using (bucket_id = 'pages-vente' and (select public.is_agency()) and not (select public.is_freelance()))
   with check (bucket_id = 'pages-vente' and (select public.is_agency()) and not (select public.is_freelance()));
 
+-- Signature et paraphe de chaque compte (sql/2026-12-29-signatures.sql) : chacun voit seulement les siens.
+create table if not exists public.signatures (
+  user_id    uuid primary key default auth.uid() references auth.users(id) on delete cascade,
+  signature  jsonb check (signature is null or pg_column_size(signature) < 60000),
+  paraphe    jsonb check (paraphe is null or pg_column_size(paraphe) < 60000),
+  maj_le     timestamptz not null default now()
+);
+alter table public.signatures enable row level security;
+revoke all on public.signatures from anon, authenticated;
+grant select, insert, update, delete on public.signatures to authenticated;
+grant all on public.signatures to service_role;
+drop policy if exists signatures_a_soi on public.signatures;
+create policy signatures_a_soi on public.signatures for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+-- Règle de toute nouvelle table (sql/2026-12-20-acces-freelance.sql) : jamais pour un freelance.
+drop policy if exists sans_freelance on public.signatures;
+create policy sans_freelance on public.signatures as restrictive for all to authenticated
+  using (not (select public.is_freelance())) with check (not (select public.is_freelance()));
+
 -- Règles d'accès calculées une fois par requête (sql/2026-12-22-regles-acces-rapides.sql).
 -- À garder en DERNIER : le bloc relit toutes les policies créées au-dessus.
 -- Une policy qui mélange une fonction de rôle et une colonne (« is_agency() or creator =
@@ -6138,3 +6199,42 @@ begin
       || coalesce(' with check (' || v_check || ')', '');
   end loop;
 end $regles$;
+
+-- Liens courts (sql/2026-12-29-liens-courts.sql, _shared/lienCourt.ts) :
+create table if not exists public.liens_courts (
+  id         uuid primary key default gen_random_uuid(),
+  code       text not null unique,
+  type       text not null default 'fichier' check (type in ('fichier', 'gmail', 'instagram')),
+  titre      text not null check (char_length(titre) between 1 and 120),
+  bucket     text not null default 'documents' check (bucket in ('documents', 'transferts')),
+  cible      text not null check (char_length(cible) between 1 and 2000),
+  expire_le  timestamptz not null default now() + interval '7 days',
+  cree_par   uuid,
+  created_at timestamptz not null default now()
+);
+
+create or replace function public.liens_courts_garde() returns trigger
+  language plpgsql set search_path = public, pg_temp as $$
+begin
+  -- Les 12 premiers signes d'un uuid v4 sont tous tirés au hasard (la version vient après).
+  new.code := left(replace(gen_random_uuid()::text, '-', ''), 12);
+  new.expire_le := least(new.expire_le, now() + interval '31 days');
+  new.cree_par := auth.uid();
+  new.created_at := now();
+  return new;
+end $$;
+revoke execute on function public.liens_courts_garde() from public, anon, authenticated;
+drop trigger if exists liens_courts_garde on public.liens_courts;
+create trigger liens_courts_garde before insert on public.liens_courts
+  for each row execute function public.liens_courts_garde();
+
+alter table public.liens_courts enable row level security;
+revoke all on public.liens_courts from anon, authenticated;
+grant select, insert on public.liens_courts to authenticated;
+grant all on public.liens_courts to service_role;
+drop policy if exists liens_courts_lire on public.liens_courts;
+create policy liens_courts_lire on public.liens_courts for select to authenticated
+  using (type = 'fichier' and (select public.is_agency()) and not (select public.is_freelance()));
+drop policy if exists liens_courts_creer on public.liens_courts;
+create policy liens_courts_creer on public.liens_courts for insert to authenticated
+  with check (type = 'fichier' and bucket = 'documents' and (select public.is_agency()) and not (select public.is_freelance()));

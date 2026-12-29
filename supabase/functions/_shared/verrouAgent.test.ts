@@ -253,6 +253,12 @@ describe("ce qu'un appel d'agent demande", () => {
     for (const b of [a, { ...a, apercu: false }, { ...a, apercu: "true" }]) expect(besoinValidation("remplir_mediakit", b, AGENCE)).toEqual({ genre: "outil" });
   });
 
+  it("signer un document : l'aperçu est libre, la signature se valide", () => {
+    const a = { document: ID, empreinte: "abc" };
+    expect(besoinValidation("signer_document", { document: ID, apercu: true }, AGENCE)).toBeNull();
+    for (const b of [a, { ...a, apercu: false }, { ...a, apercu: "true" }]) expect(besoinValidation("signer_document", b, AGENCE)).toEqual({ genre: "outil" });
+  });
+
   it("une page de vente : la préparer, la modifier et la couper sont libres, la montrer à la marque se valide", () => {
     for (const n of ["pages_vente", "preparer_page_vente", "modifier_page_vente"]) expect(besoinValidation(n, { page: ID }, AGENCE)).toBeNull();
     expect(besoinValidation("mettre_en_ligne_page_vente", { page: ID, action: "couper" }, AGENCE)).toBeNull();
@@ -447,6 +453,20 @@ describe("la validation d'un brouillon", () => {
     expect(vu.contenu).toBe("Bonjour Léa\n\nPièces jointes : kit.pdf");
     // Un objet qui imite un champ ne crée pas de faux champ.
     expect(montre({ ...b, subject: "x · À : ami@exemple.test" }).contexte.split(" · ").filter((x) => x.startsWith("À : "))).toEqual(["À : lea@marque.test"]);
+  });
+
+  it("dit si le brouillon porte la signature, sans jamais l'inventer", () => {
+    const b: BrouillonComplet = {
+      message: "m1", from: "agence@exemple.test", to: "lea@marque.test", cc: "", bcc: "", subject: "Proposition",
+      corps: ["text/plain\nBonjour", '"text/html"\n<div>Bonjour</div><br><div class="ttp-signature"><b>Alex</b></div>'], texte: "Bonjour", pieces: [], claude: true,
+    };
+    expect(montre(b).contexte).toMatch(/ · À : lea@marque\.test · Signature : ajoutée$/);
+    expect(montre({ ...b, corps: ['text/html\n<div dir="ltr" class="gmail_signature">Alex</div>'] }).contexte).toContain(" · Signature : ajoutée");
+    expect(montre({ ...b, corps: ["text/plain\nBonjour"] }).contexte).toMatch(/ · Signature : aucune$/);
+    // Le mot dans le texte ne compte pas.
+    expect(montre({ ...b, corps: ["text/plain\nMa ttp-signature arrive"] }).contexte).toContain(" · Signature : aucune");
+    // Contenu pas lu : rien n'est affirmé.
+    expect(montre({ ...b, corps: [] }).contexte).not.toContain("Signature");
   });
 
   it("rien n'est coupé : un Cci après un À et un objet longs reste visible, sinon la proposition est refusée", () => {

@@ -1,5 +1,6 @@
 import Capacitor
 import UIKit
+import UniformTypeIdentifiers
 import UserNotifications
 import WidgetKit
 
@@ -17,12 +18,15 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "etatNotifs", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "demanderNotifs", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "jetonNotifs", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "reglagesNotifs", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pastille", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "fermerNotifs", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "barre", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "barreVisible", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "vibrer", returnType: CAPPluginReturnNone),
         CAPPluginMethod(name: "apercu", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "fichier", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pdf", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "prete", returnType: CAPPluginReturnNone),
         CAPPluginMethod(name: "agenda", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "raccourcis", returnType: CAPPluginReturnPromise),
@@ -33,6 +37,8 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
     /// Lien touché avant que la page soit prête (app fermée) : gardé, puis remis au pont.
     private static weak var actif: TTPNatif?
     private static var enAttente: [String: Any]?
+    /// Fichier partagé vers l'app avant que la page soit prête : gardé de la même façon.
+    private static var fichierEnAttente: [String: Any]?
     private var demandesJeton: [CAPPluginCall] = []
 
     override func load() {
@@ -45,6 +51,10 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
             TTPNatif.enAttente = nil
             notifyListeners("ouvrir", data: l, retainUntilConsumed: true)
         }
+        if let f = TTPNatif.fichierEnAttente {
+            TTPNatif.fichierEnAttente = nil
+            notifyListeners("document", data: f, retainUntilConsumed: true)
+        }
     }
 
     private static func ouvrir(_ donnees: [String: Any]) {
@@ -54,10 +64,33 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
 
     /// Un widget a été touché (« ttpsuite://ouvrir?vers=/?open=… »). Vrai si l'adresse est à nous.
     static func ouvrir(url: URL) -> Bool {
+        if url.isFileURL {
+            recevoir(fichier: url)
+            return true
+        }
         guard url.scheme == "ttpsuite" else { return false }
         let vers = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "vers" }?.value
         if let vers, vers.hasPrefix("/") { ouvrir(["url": vers, "action": ""]) }
         return true
+    }
+
+    /// « Partager » › TTP Suite depuis Mail, Fichiers, WhatsApp… : le document part à la page
+    /// (src/components/documents-recus.tsx), et la copie qu'iOS a posée dans l'app est effacée.
+    private static func recevoir(fichier url: URL) {
+        DispatchQueue.main.async { TTPOuverture.passer() }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let ouvert = url.startAccessingSecurityScopedResource()
+            defer { if ouvert { url.stopAccessingSecurityScopedResource() } }
+            let taille = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            // Au-delà de 25 Mo, l'app ne garde pas de document : la page le dit (contenu vide).
+            let octets = taille <= 25 * 1024 * 1024 ? try? Data(contentsOf: url) : nil
+            let type = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+            let donnees: [String: Any] = ["nom": url.lastPathComponent, "type": type, "contenu": octets?.base64EncodedString() ?? "", "lourd": octets == nil && taille > 0]
+            if url.pathComponents.contains("Inbox") { try? FileManager.default.removeItem(at: url) }
+            DispatchQueue.main.async {
+                if let a = actif { a.notifyListeners("document", data: donnees, retainUntilConsumed: true) } else { fichierEnAttente = donnees }
+            }
+        }
     }
 
     // MARK: Widgets
@@ -136,6 +169,29 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    /// Un fichier fabriqué par l'app (`contenu` en base64), montré par la visionneuse d'iOS.
+    @objc func fichier(_ call: CAPPluginCall) {
+        guard let contenu = call.getString("contenu").flatMap({ Data(base64Encoded: $0) }), !contenu.isEmpty else { return call.reject("Fichier vide") }
+        let nom = call.getString("nom") ?? "Document"
+        DispatchQueue.main.async {
+            guard let hote = self.bridge?.viewController else { return call.reject("Écran absent") }
+            if TTPApercu.montrer(contenu, nom: nom, depuis: hote) { call.resolve(["ouvert": true]) } else { call.reject("Fichier illisible") }
+        }
+    }
+
+    /// Un document de l'app (`html`) en PDF, ouvert dans la visionneuse.
+    @objc func pdf(_ call: CAPPluginCall) {
+        guard let html = call.getString("html"), !html.isEmpty else { return call.reject("Document vide") }
+        let nom = call.getString("nom") ?? "Document.pdf", contrat = call.getBool("contrat") ?? false
+        DispatchQueue.main.async {
+            guard let hote = self.bridge?.viewController else { return call.reject("Écran absent") }
+            TTPPdf.fabriquer(html, contrat: contrat, depuis: hote) { contenu in
+                guard let contenu, TTPApercu.montrer(contenu, nom: nom, depuis: hote) else { return call.reject("PDF non créé") }
+                call.resolve(["ouvert": true])
+            }
+        }
+    }
+
     /// « Ajouter à l'agenda » : `debut` et `fin` en millisecondes ; `ajoute` : enregistré par la personne.
     @objc func agenda(_ call: CAPPluginCall) {
         guard let debut = call.getDouble("debut"), let fin = call.getDouble("fin") else { return call.reject("Date absente") }
@@ -195,7 +251,12 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
 
     private static func ligne(_ o: JSObject, taille: CGFloat? = nil) -> TTPBarre.Ligne? {
         guard let id = o["id"] as? String, let titre = o["titre"] as? String else { return nil }
-        return .init(id: id, titre: titre, icone: symbole(o["symbole"], taille: taille) ?? image(o["icone"]), pastille: o["pastille"] as? String)
+        return .init(id: id, titre: titre, icone: photo(o["photo"]) ?? symbole(o["symbole"], taille: taille) ?? image(o["icone"]), pastille: o["pastille"] as? String)
+    }
+
+    /// Une photo (la peluche d'Alfred) : iOS garde ses couleurs.
+    private static func photo(_ v: Any?) -> UIImage? {
+        image(v)?.withRenderingMode(.alwaysOriginal)
     }
 
     /// Icône dessinée par la page (PNG en base64, 3 pixels par point), teintée par iOS.
@@ -220,7 +281,8 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
     @objc func etatNotifs(_ call: CAPPluginCall) {
         UNUserNotificationCenter.current().getNotificationSettings { r in
             switch r.authorizationStatus {
-            case .authorized, .provisional, .ephemeral: call.resolve(["etat": "granted"])
+            case .authorized, .ephemeral: call.resolve(["etat": "granted"])
+            case .provisional: call.resolve(["etat": "provisional"])
             case .denied: call.resolve(["etat": "denied"])
             default: call.resolve(["etat": "default"])
             }
@@ -229,9 +291,19 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
 
     @objc func demanderNotifs(_ call: CAPPluginCall) {
         TTPNatif.preparerActions(anglais: call.getString("lang") == "en")
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { oui, erreur in
+        // `discret` : aucune question, iOS les range sans bruit en attendant le vrai accord.
+        let options: UNAuthorizationOptions = call.getBool("discret") == true ? [.alert, .sound, .badge, .provisional] : [.alert, .sound, .badge]
+        UNUserNotificationCenter.current().requestAuthorization(options: options) { oui, erreur in
             if let erreur { return call.reject(erreur.localizedDescription) }
             call.resolve(["etat": oui ? "granted" : "denied"])
+        }
+    }
+
+    /// La page « Notifications » de l'app dans les Réglages de l'iPhone.
+    @objc func reglagesNotifs(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
+            call.resolve()
         }
     }
 

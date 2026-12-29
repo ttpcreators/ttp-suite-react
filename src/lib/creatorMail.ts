@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import DOMPurify from "dompurify";
+import { base64EnFichier, telechargerFichier } from "@/lib/fichierNavigateur";
 import { supabase } from "@/lib/supabase";
 import { linkifyHtml } from "@/lib/mailSend";
 
@@ -450,6 +451,14 @@ export const replyToBrand = (threadId: string, text: string) =>
 export const listGmailLabels = () =>
   call<{ labels: { id: string; name: string }[] }>({ action: "labels" }).then((r) => r.labels);
 
+/** La pièce d'un mail en fichier, avec son vrai type (pour l'enregistrer ou la signer). */
+export async function lirePiece(threadId: string, a: MailAttachment, creator?: string): Promise<File> {
+  const r = await call<{ filename: string; mimeType: string; data: string }>({
+    action: "attachment", threadId, messageId: a.messageId, attachmentId: a.attachmentId, creator,
+  });
+  return base64EnFichier(r.data, r.filename || a.filename, r.mimeType || a.mimeType || "application/octet-stream");
+}
+
 export async function downloadAttachment(threadId: string, a: MailAttachment, creator?: string) {
   const r = await call<{ filename: string; mimeType: string; data: string }>({
     action: "attachment", threadId, messageId: a.messageId, attachmentId: a.attachmentId, creator,
@@ -462,14 +471,7 @@ export function saveBase64(data: string, filename: string) {
   const bin = atob(data);
   const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
   // Type forcé en binaire : le fichier est enregistré, jamais interprété par la page.
-  const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename || "piece-jointe";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  telechargerFichier(new File([bytes], filename || "piece-jointe", { type: "application/octet-stream" }));
 }
 
 /** Le mail contient-il un historique cité (réponse précédente recopiée) ? */
@@ -561,3 +563,13 @@ export function mailDocument(html: string, text: string, showQuoted: boolean, op
 
 export const fmtSize = (n: number) =>
   n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} Mo` : `${Math.max(1, Math.round(n / 1024))} Ko`;
+
+/** Le créateur à qui appartient un échange (notification d'un avis ou d'une remarque) ; null si inconnu. */
+export async function creatorOfThread(threadId: string): Promise<string | null> {
+  for (const table of ["creator_mail_threads", "creator_mail_notes"]) {
+    const { data } = await supabase.from(table).select("creator").eq("thread_id", threadId).limit(1);
+    const nom = (data as { creator: string }[] | null)?.[0]?.creator;
+    if (nom) return nom;
+  }
+  return null;
+}

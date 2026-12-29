@@ -7,8 +7,8 @@
  * Refonte (lot 6, 22 déc. 2026, toile Design « Agents ») : Alfred est un carré noir « A »
  * (AlfredMark : carré noir avec un robot) ; « Demander à Alfred » se lit comme une conversation.
  */
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowUp } from "@/components/icons";
+import { useCallback, useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
+import { ArrowUp, Bell, Binoculars, Clapperboard, Eye, Keyboard, ListChecks, Moon, Sunrise } from "@/components/icons";
 import { AlfredMark } from "@/components/ui/alfred-mark";
 import { supabase } from "@/lib/supabase";
 import { toast } from "@/components/ui/toast";
@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { alfredEnLigne, heuresTexte, lireReglages, type ReglagesAlfred } from "@/lib/alfredApp";
 import { collabDeepLink } from "@/lib/deepLink";
 import { usePageActive } from "@/lib/useLive";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 type AlfredRow = { id: string; nom: string; vu_le: string | null; passage: string | null; passage_le: string | null; reglages: Record<string, unknown> | null };
 type Demande = { id: string; texte: string; contexte: string | null; lien: string | null; auteur: string | null; statut: string; reponse: string | null; cree_le: string; repondu_le: string | null };
@@ -194,10 +195,10 @@ export function ReglagesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow | n
   }, [depart]);
   if (!alfred) return null;
 
-  const champ = (cle: keyof ReglagesAlfred["heures"], label: string) =>
+  const champ = (cle: keyof ReglagesAlfred["heures"], label: string, icone: ComponentType<{ className?: string }>) =>
     cle === "veille" ? null : (
       <label className="flex items-center justify-between gap-3 text-[13px] text-muted-foreground">
-        {label}
+        <TitreChamp icone={icone}>{label}</TitreChamp>
         <input
           type="number"
           min={0}
@@ -236,13 +237,13 @@ export function ReglagesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow | n
     <section aria-label="Réglages d'Alfred" className="flex flex-col gap-3 rounded-[20px] border border-border bg-surface p-4 shadow-card md:p-5">
       <h2 className="text-[17px] font-medium leading-tight text-foreground">Réglages d'Alfred</h2>
       <div className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
-        {champ("matin", "Point du matin (heure)")}
-        {champ("soir", "Point du soir et liste à valider")}
-        {champ("vigie", "Vigie des réseaux")}
-        {champ("contenu", "Point contenu (mardi, vendredi)")}
-        {champ("bilan_soir", "Bilan du soir")}
+        {champ("matin", "Point du matin (heure)", Sunrise)}
+        {champ("soir", "Point du soir et liste à valider", ListChecks)}
+        {champ("vigie", "Vigie des réseaux", Binoculars)}
+        {champ("contenu", "Point contenu (mardi, vendredi)", Clapperboard)}
+        {champ("bilan_soir", "Bilan du soir", Moon)}
         <label className="flex items-center justify-between gap-3 text-[13px] text-muted-foreground">
-          Veilles (heures)
+          <TitreChamp icone={Eye}>Veilles (heures)</TitreChamp>
           <input
             value={veille}
             onChange={(e) => setVeille(e.target.value)}
@@ -252,7 +253,7 @@ export function ReglagesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow | n
       </div>
       <p className="text-[12px] text-muted-foreground">{heuresTexte(r.heures)}</p>
       <div className="flex flex-col gap-1 text-[14px] text-foreground md:gap-1.5">
-        <span className="text-[13px] font-medium text-muted-foreground">Ton téléphone sonne pour :</span>
+        <span className="text-[13px] font-medium text-muted-foreground"><TitreChamp icone={Bell}>Ton téléphone sonne pour :</TitreChamp></span>
         <label className="flex min-h-11 items-center gap-2 md:min-h-0">
           <input type="checkbox" checked disabled /> Les réponses à tes messages et l'urgent (toujours)
         </label>
@@ -264,7 +265,7 @@ export function ReglagesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow | n
         </label>
       </div>
       <div className="flex flex-col gap-1.5">
-        <span className="text-[13px] font-medium text-muted-foreground">Tes commandes « / » (une par ligne : /commande = ce qu'Alfred fait)</span>
+        <span className="text-[13px] font-medium text-muted-foreground"><TitreChamp icone={Keyboard}>Tes commandes « / » (une par ligne : /commande = ce qu'Alfred fait)</TitreChamp></span>
         <textarea
           value={commandes}
           onChange={(e) => setCommandes(e.target.value)}

@@ -102,6 +102,8 @@ export function makePayload(p: PayloadInput, opts: { capitalize?: boolean } = {}
 // ─── Adresses d'ouverture (miroir de src/lib/deepLink.ts) ────────────────────
 export type MailBoxName = "partnerships" | "talent";
 const THREAD_RE = /^[A-Za-z0-9_-]{1,64}$/;
+/** Un objet : uuid, fil Gmail, ou conversation Instagram (longue, parfois finie par « = »). */
+const ITEM_RE = /^[A-Za-z0-9_-]{1,300}={0,2}$/;
 
 const PAGE_RE = /^[a-z][a-z-]{1,24}$/;
 
@@ -122,7 +124,7 @@ export function deepLinkUrl(
     const page = l.open === "view" ? l.view : l.tab;
     if (!PAGE_RE.test(page)) return "/";
     q.set(l.open === "view" ? "view" : "tab", page);
-    if (l.item && THREAD_RE.test(l.item)) q.set("item", l.item);
+    if (l.item && ITEM_RE.test(l.item)) q.set("item", l.item);
     return `/?${q.toString()}`;
   }
   if (l.thread && THREAD_RE.test(l.thread)) q.set("thread", l.thread);

@@ -7,6 +7,12 @@ describe("rappelsColonneAbsente", () => {
     expect(rappelsColonneAbsente({ code: "PGRST204", message: "Could not find the 'rappels_matin' column of 'creators' in the schema cache" })).toBe(true);
   });
 
+  it("« Mail du soir » : sa propre colonne, pas celle du matin", () => {
+    const absente = { code: "PGRST204", message: "Could not find the 'mail_du_soir' column of 'creators' in the schema cache" };
+    expect(rappelsColonneAbsente(absente, "mail_du_soir")).toBe(true);
+    expect(rappelsColonneAbsente(absente)).toBe(false);
+  });
+
   it("autre erreur ou aucune : pas une colonne absente", () => {
     expect(rappelsColonneAbsente(null)).toBe(false);
     expect(rappelsColonneAbsente({ code: "PGRST301", message: "JWT expired" })).toBe(false);

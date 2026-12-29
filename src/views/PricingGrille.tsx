@@ -22,6 +22,7 @@ import { readKit, writeKitRates } from "@/lib/mediakitRatesDb";
 import { KitRatesDialog } from "@/components/kit-rates-dialog";
 import { FicheTarifsDialog } from "@/components/fiche-tarifs-dialog";
 import { NewMailDialog, type MailPrefill } from "@/components/mail-tools";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { cleMailFiche, mailFiche } from "@/lib/ficheTarifs";
 import { readSettings } from "@/lib/compta";
 
@@ -475,7 +476,7 @@ function Detail({ l, taux, vues, onVues, onCopier, onDevis, onKit, onFiche, kitB
             </ul>
             <label className="mt-3 flex flex-col gap-1">
               <span className={cn(SMALL, "flex items-center gap-1")}>
-                Vues médianes d'un reel
+                <TitreChamp>Vues médianes d'un reel</TitreChamp>
                 <HelpTip title="Vues d'un reel">
                   <p>Recopie ses statistiques Instagram, surtout si ses likes sont cachés. Rien n'est enregistré.</p>
                 </HelpTip>

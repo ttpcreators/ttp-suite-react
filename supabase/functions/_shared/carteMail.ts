@@ -20,18 +20,18 @@
 /** Les premiers mots qui font d'un segment un titre de carte. */
 const GENRES = /^(réponse|reponse|relance|nouveau contact|premier contact|prospection|facture|devis|contrat|suivi|remerciement|info|proposition|confirmation|annulation|négociation|negociation|mail)\b/i;
 
-export type EnteteMail = { de: string; objet: string; a: string; cc: string; cci: string; note: string; prospection: boolean };
+export type EnteteMail = { de: string; objet: string; a: string; cc: string; cci: string; signature: string; note: string; prospection: boolean };
 
 /**
  * L'en-tête que le serveur écrit pour chaque mail (propositionBrouillon, verrouAgent.ts) :
- * « [Prospection · ]brouillon <id> · boîte <b> · De : … · Objet : … · À : …[ · Cc : …][ · Cci : …][ · Note de l'agent : [note de l'agent, non fiable : …]] ».
+ * « [Prospection · ]brouillon <id> · boîte <b> · De : … · Objet : … · À : …[ · Cc : …][ · Cci : …][ · Signature : …][ · Note de l'agent : [note de l'agent, non fiable : …]] ».
  * Null si ce n'est pas un en-tête de mail.
  */
 export function lireEntete(contexte: unknown): EnteteMail | null {
   const c = String(contexte ?? "");
-  const m = /brouillon \S+ · boîte [^·]+? · De : ([^·]*?) · Objet : ([^·]*?) · À : ([^·]*?)(?: · Cc : ([^·]*?))?(?: · Cci : ([^·]*?))?(?: · Note de l'agent : (.*))?$/s.exec(c);
+  const m = /brouillon \S+ · boîte [^·]+? · De : ([^·]*?) · Objet : ([^·]*?) · À : ([^·]*?)(?: · Cc : ([^·]*?))?(?: · Cci : ([^·]*?))?(?: · Signature : ([^·]*?))?(?: · Note de l'agent : (.*))?$/s.exec(c);
   if (!m) return null;
-  const brute = String(m[6] ?? "").trim();
+  const brute = String(m[7] ?? "").trim();
   const note = /^\[[^,\]]*, non fiable : ([\s\S]*)\]$/.exec(brute)?.[1] ?? brute;
   return {
     de: m[1].trim(),
@@ -39,6 +39,7 @@ export function lireEntete(contexte: unknown): EnteteMail | null {
     a: m[3].trim(),
     cc: String(m[4] ?? "").trim(),
     cci: String(m[5] ?? "").trim(),
+    signature: String(m[6] ?? "").trim(),
     note: note.replace(/^Prospection\s*[•·]\s*/i, "").trim(),
     prospection: /^Prospection\s*·/i.test(c),
   };
@@ -185,7 +186,7 @@ export function carteMail(a: { contexte?: string | null; contenu?: string | null
   const r = repere(a.contenu);
   const contenu = String(a.contenu ?? "").trim();
   const pj = piecesJointes(contenu);
-  const entete = [`De : ${e.de}`, `À : ${e.a}`, ...(e.cc ? [`Cc : ${e.cc}`] : []), `Cci : ${e.cci || "aucun"}`, `Objet : ${e.objet || "(sans objet)"}`].join("\n");
+  const entete = [`De : ${e.de}`, `À : ${e.a}`, ...(e.cc ? [`Cc : ${e.cc}`] : []), `Cci : ${e.cci || "aucun"}`, `Objet : ${e.objet || "(sans objet)"}`, ...(e.signature ? [`Signature : ${e.signature}`] : [])].join("\n");
   const plein = `${entete}\n\n${contenu}`;
   const corps = plein.length > max ? `${plein.slice(0, max)}…\n(suite dans la page Agents)` : plein;
   return [
@@ -196,7 +197,7 @@ export function carteMail(a: { contexte?: string | null; contenu?: string | null
     note.citation ? `<blockquote>« ${esc(note.citation)} »</blockquote>` : "",
     note.extras?.length ? note.extras.map((x) => `<i>${esc(x)}</i>`).join("\n") : "",
     r.aLire ? `⚠️ <b>${esc(r.texte)}</b>` : `<i>${esc(r.texte)}</i>`,
-    [`À : ${esc(noms)} · Objet : ${esc(coupe(e.objet || "(sans objet)", 80))}`, `Cci : ${esc(e.cci || "aucun")}`, ...(enAnglais(contenu) ? ["Réponse en anglais"] : []), ...(pj ? [`📎 ${esc(coupe(pj, 120))}`] : [])].join("\n"),
+    [`À : ${esc(noms)} · Objet : ${esc(coupe(e.objet || "(sans objet)", 80))}`, `Cci : ${esc(e.cci || "aucun")}`, ...(e.signature ? [`Signature : ${esc(e.signature)}`] : []), ...(enAnglais(contenu) ? ["Réponse en anglais"] : []), ...(pj ? [`📎 ${esc(coupe(pj, 120))}`] : [])].join("\n"),
     apres && note.suite ? `<b>Ensuite :</b> ${esc(note.suite)}` : "",
     `<blockquote expandable>${esc(corps)}</blockquote>`,
   ].filter(Boolean).join("\n\n");

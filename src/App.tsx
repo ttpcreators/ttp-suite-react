@@ -7,7 +7,7 @@ import { lazyImport, preparerPage } from "@/lib/appUpdate";
 import { PageActiveContext } from "@/lib/useLive";
 import { SIGNATURE_KEY, setCurrentSignature, validSig } from "@/lib/agencySignature";
 import { Loader } from "@/components/ui/loader";
-import { Bot, Moon, Sun, X, Columns2, SquareArrowRight, Plus, LogOut, Star, StarOff, Trash2, Eye } from "@/components/icons";
+import { Bot, FileSignature, Moon, Sun, X, Columns2, SquareArrowRight, Plus, LogOut, Star, StarOff, Trash2, Eye } from "@/components/icons";
 import { cn, titleCase } from "@/lib/utils";
 import { restoreTabs, navigateTab, addTab, closeTab as closeTabState } from "@/lib/tabs";
 import { prechargerPages } from "@/lib/prechargePages";
@@ -46,7 +46,9 @@ import { DoubleAuthCodeScreen } from "@/components/double-auth";
 import { codeAttendu } from "@/lib/doubleAuth";
 import { FAVORIS_BASE, FAVORIS_ID, MAX_PINS, NAV, findItem, findPinnable, viewTitle, withFavorites, type NavFamily, type NavItem, type ViewId } from "@/lib/nav";
 import { NavSubContext, NavSubSetContext } from "@/lib/navSub";
+import { choisirASigner } from "@/lib/docASigner";
 import { setTeamSession } from "@/lib/team";
+import { seDeconnecter } from "@/lib/push";
 import { forgetStoredSession, isDataBlocked, setDataBlocked, storedSessionRaw, supabase } from "@/lib/supabase";
 import { compteHorsLigne, jetonExpire, lireSessionGardee } from "@/lib/sessionHorsLigne";
 import { setReportRole } from "@/lib/errorReport";
@@ -119,6 +121,7 @@ const Checklist = lazy(lazyImport(() => import("@/views/Checklist").then((m) => 
 const Mediakit = lazy(lazyImport(() => import("@/views/Mediakit").then((m) => ({ default: m.Mediakit }))));
 const Templates = lazy(lazyImport(() => import("@/views/Templates").then((m) => ({ default: m.Templates }))));
 const CreatorDetail = lazy(lazyImport(() => import("@/views/CreatorDetail").then((m) => ({ default: m.CreatorDetail })), "CreatorDetail"));
+const DocumentsRecus = lazy(lazyImport(() => import("@/components/documents-recus")));
 const CreatorSpace = lazy(lazyImport(() => import("@/views/CreatorSpace").then((m) => ({ default: m.CreatorSpace }))));
 const FreelanceSpace = lazy(lazyImport(() => import("@/views/FreelanceSpace").then((m) => ({ default: m.FreelanceSpace }))));
 const Corbeille = lazy(lazyImport(() => import("@/views/Corbeille").then((m) => ({ default: m.Corbeille }))));
@@ -189,6 +192,23 @@ const VIEWS: Partial<Record<ViewId, ComponentType>> = {
   pricing: Pricing,
   corbeille: Corbeille,
   activite: Activite,
+};
+
+/** Ce qu'une notification touchée ouvre dans la page visée, à partir de l'identifiant qu'elle porte. */
+const OUVRIR_OBJET: Partial<Record<string, OpenIntent>> = {
+  todo: "todo:open",
+  collabs: "collab:open",
+  facturation: "facture:open",
+  planning: "event:open",
+  agent: "proposition:open",
+  pagesvente: "page-vente:open",
+  ideas: "idea:voir",
+  briefs: "brief:voir",
+  documents: "document:voir",
+  contacts: "contact:voir",
+  messages: "dm:open",
+  // Avis ou remarque d'un créateur sur un mail : sa boîte, sur cet échange.
+  mails: "mail:createur",
 };
 
 // `roster` est une vue valide gérée à part (pas dans VIEWS). hasOwn : `in`
@@ -1003,7 +1023,7 @@ export default function App() {
       });
       return;
     }
-    void supabase.auth.signOut();
+    void seDeconnecter();
   };
   // Stable : les pages gardées ouvertes sur iPhone (PhoneKeptView) ne se redessinent pas pour elle.
   const openDetail = useCallback((name: string) => {
@@ -1168,7 +1188,8 @@ export default function App() {
   useEffect(() => {
     if (!isAgency) return;
     const run = () => {
-      const l = takeDeepLink((x) => x.open === "mails" || (x.open === "view" && isNavView(x.view)));
+      const lu = takeDeepLink((x) => x.open === "mails" || x.open === "accueil" || (x.open === "view" && isNavView(x.view)));
+      const l = lu?.open === "accueil" ? { open: "view" as const, view: "aujourdhui" } : lu;
       if (!l || (l.open !== "mails" && l.open !== "view")) return;
       // Lien d'une fiche créateur (« Partager le lien », cloche) : sa fiche, par-dessus le Roster
       // (Retour y revient). Créateur introuvable (supprimé) : le Roster seul.
@@ -1189,24 +1210,23 @@ export default function App() {
       }
       creatorLinkReq.current++;
       if (l.open === "view") {
-        // Du nouveau d'un créateur (tâche, idée, brief) : la page, sur l'objet si possible.
-        if (l.view === "todo" && l.item) requestIntent("todo:open", l.item);
-        // Un lien d'Alfred (« Ouvrir dans l'app ») sur une collab : la fiche de la collab.
-        if (l.view === "collabs" && l.item) requestIntent("collab:open", l.item);
-        // Lien du contrôle sur une facture (brouillon échu) : la fiche de la facture.
-        if (l.view === "facturation" && l.item) requestIntent("facture:open", l.item);
-        // Le bouton « Confirmer l'envoi » d'Alfred (18 décembre 2026) : la page Agents, sur cette proposition.
-        if (l.view === "agent" && l.item) requestIntent("proposition:open", l.item);
-        // Une page de vente ouverte par la marque, ou préparée par Alfred.
-        if (l.view === "pagesvente" && l.item) requestIntent("page-vente:open", l.item);
         // Une marque proposée par Alfred : « Trouver des contacts » s'ouvre sur elle.
         if (l.view === "contacts" && l.chercher) requestIntent("contacts:chercher", l.chercher);
-        navigateCurrentTab(l.view as ViewId);
+        // Une page devenue l'onglet d'une autre (DM Instagram dans Messagerie) : l'hôte, sur cet onglet.
+        const hote = pageMerge(l.view);
+        navigateCurrentTab((hote?.view ?? l.view) as ViewId);
+        setSub(hote?.sub ?? null);
+        // Puis l'objet visé : la tâche, la collab, la facture, la conversation… Demandé après la page :
+        // Gifting et Négociations sont des onglets de Collabs, qui passe l'objet à l'onglet ouvert.
+        const onglet = collabTabRedirect(l.view);
+        const intention = OUVRIR_OBJET[l.view];
+        if (l.item && onglet) requestIntent("collabs:tab", `${onglet.tab}@${l.item}`);
+        else if (l.item && intention) requestIntent(intention, l.item);
       } else {
         requestIntent("mail:open", JSON.stringify({ thread: l.thread, box: l.box }));
         navigateCurrentTab("mails");
+        setSub(null);
       }
-      setSub(null);
       setDetailCreator(null);
       setSpace("agency");
       setPhoneScreen(null);
@@ -1288,6 +1308,7 @@ export default function App() {
         />
       </Suspense>
       {/* Notifications et questions de l'espace créateur (la coque agence n'est pas montée ici). */}
+      <Suspense fallback={null}><DocumentsRecus role="createur" nom={profile.creator_name} /></Suspense>
       <Toaster />
       <ConfirmHost />
       </ThemeContext.Provider>
@@ -1694,6 +1715,7 @@ export default function App() {
                 ...(actionPage && !phoneScreen ? [{ id: "page", label: actionPage.label, icon: Plus, onClick: actionPage.onClick }] : []),
                 // Sur sa propre page, l'action de la page remplace le raccourci (pas deux fois « Tâche »).
                 ...PHONE_CREER.filter((c) => inNav(c.view) && !(actionPage && !phoneScreen && c.view === active)).map((c) => ({ id: c.id as string, label: c.label, icon: c.icon, onClick: () => { requestIntent(c.id); phoneSelect(c.view); } })),
+                { id: "signer", label: "Signer un document", icon: FileSignature, onClick: choisirASigner },
                 ...(estMiseEnPageIphone() && canSee("agent") && inNav("agent") ? [{ id: "alfred", label: "Demander à Alfred", icon: Bot, onClick: () => parlerAlfred() }] : []),
               ],
             }}
@@ -1788,6 +1810,8 @@ export default function App() {
       <Toaster />
       <ConfirmHost />
       <AgencySignatureSync />
+      {/* Un document glissé dans l'app, partagé depuis l'iPhone, ou à signer. */}
+      {isAgency && <Suspense fallback={null}><DocumentsRecus role="agence" fondateur={isFounder} /></Suspense>}
       {/* App iPhone : les données de ses widgets. */}
       {estAppNative() && isAgency && <Suspense fallback={null}><WidgetsAgence fondateur={isFounder} /></Suspense>}
       <UndoSendBar />

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, ChevronDown, PenLine, RotateCcw, Save, X } from "@/components/icons";
 import { AutoGrowTextField } from "@/components/ui/form";
+import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { cn } from "@/lib/utils";
 
 /*
@@ -9,9 +10,6 @@ import { cn } from "@/lib/utils";
  * src/lib/pdfDoc.ts) posé comme une feuille, mis à jour pendant la saisie. Ce qu'on
  * voit à l'écran est donc exactement ce qui sortira en PDF.
  */
-
-/** Largeur d'une page A4 à l'écran (210 mm à 96 ppp) : la feuille est mise à l'échelle depuis cette largeur. */
-const A4_PX = 794;
 
 export const docBtn =
   "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-[12.5px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-50";
@@ -22,72 +20,18 @@ export const docPrimaryBtn =
 
 /** Le document en direct : la feuille A4 réduite à la largeur de la colonne, défilable. */
 export function ContractDocument({ html, title, meta, actions }: { html: string; title: string; meta?: ReactNode; actions?: ReactNode }) {
-  const boxRef = useRef<HTMLDivElement>(null);
-  const frameRef = useRef<HTMLIFrameElement>(null);
-  const scrollY = useRef(0);
-  const [shown, setShown] = useState(html);
-  const [dim, setDim] = useState({ w: 0, h: 0 });
-
-  // Saisie : on attend une courte pause avant de redessiner la feuille, et on garde
-  // l'endroit où l'on lisait (sinon chaque lettre ramènerait en haut du contrat).
-  useEffect(() => {
-    if (html === shown) return;
-    const t = window.setTimeout(() => {
-      try {
-        scrollY.current = frameRef.current?.contentWindow?.scrollY ?? 0;
-      } catch {
-        scrollY.current = 0;
-      }
-      setShown(html);
-    }, 260);
-    return () => window.clearTimeout(t);
-  }, [html, shown]);
-
-  useEffect(() => {
-    const el = boxRef.current;
-    if (!el) return;
-    const update = () => setDim({ w: el.clientWidth, h: el.clientHeight });
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  const scale = dim.w ? Math.min(1, dim.w / A4_PX) : 0;
-
   return (
     <section className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3 sm:px-5">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 max-sm:basis-full">
           <div className="text-[14px] font-medium text-foreground">Document</div>
           {meta && <div className="truncate text-[12px] text-muted-foreground">{meta}</div>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-1.5">{actions}</div>}
       </header>
-      {/* Le bureau (gris) et la feuille (toujours blanche, même en sombre : c'est le papier). */}
+      {/* Le bureau (gris) et la feuille. */}
       <div className="bg-panel p-3 sm:p-5">
-        <div
-          ref={boxRef}
-          className="relative mx-auto h-[68vh] w-full max-w-[794px] overflow-hidden rounded-[3px] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.06),0_14px_40px_-16px_rgba(0,0,0,0.28)] lg:h-[calc(100dvh-230px)] lg:min-h-[560px]"
-        >
-          {scale > 0 && (
-            <iframe
-              ref={frameRef}
-              title={title}
-              srcDoc={shown}
-              // allow-same-origin : les polices du document (public/fonts) se chargent, et on
-              // peut relire la position de lecture. Aucun script n'est autorisé.
-              sandbox="allow-same-origin"
-              onLoad={() => {
-                try {
-                  frameRef.current?.contentWindow?.scrollTo(0, scrollY.current);
-                } catch {
-                  /* rien : on reste en haut */
-                }
-              }}
-              style={{ width: A4_PX, height: dim.h / scale, transform: `scale(${scale})`, transformOrigin: "top left", border: 0 }}
-            />
-          )}
-        </div>
+        <FeuilleA4 html={html} title={title} delai={260} className="h-[68vh] rounded-[3px] shadow-[0_1px_2px_rgba(0,0,0,0.06),0_14px_40px_-16px_rgba(0,0,0,0.28)] lg:h-[calc(100dvh-230px)] lg:min-h-[560px]" />
       </div>
     </section>
   );

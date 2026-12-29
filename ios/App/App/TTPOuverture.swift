@@ -110,7 +110,11 @@ final class TTPOuverture: UIViewController {
         suiviImage = couche.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] c, _ in
             if c.isReadyForDisplay { DispatchQueue.main.async { self?.partir() } }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.partir() }
+        // Film illisible ou trop long à venir : on n'attend pas devant du blanc, l'app s'ouvre sans lui.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self, !self.parti else { return }
+            if self.couche.isReadyForDisplay { self.partir() } else { TTPOuverture.passer() }
+        }
     }
 
     override func viewDidAppear(_ animated: Bool) {

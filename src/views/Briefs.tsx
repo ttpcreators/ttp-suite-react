@@ -1,3 +1,4 @@
+import { viserObjet } from "@/lib/viser";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { supabase } from "@/lib/supabase";
@@ -5,7 +6,7 @@ import { useSearch, matchQuery } from "@/lib/search";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { NewDot } from "@/components/ui/new-dot";
 import { cn, titleCase } from "@/lib/utils";
-import { CalendarClock, Pencil, X, Columns3, List as ListIcon, Trash2, FileDown, Paperclip, FileText, UserRound, ChevronRight } from "@/components/icons";
+import { CalendarClock, Pencil, X, Columns3, List as ListIcon, Trash2, FileDown, Paperclip, FileText, ChevronRight } from "@/components/icons";
 import { FilterPanel, type FilterGroup } from "@/components/ui/filter-panel";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { useEffect, useRef, useState, type ReactElement } from "react";
@@ -15,7 +16,9 @@ import { printHtml } from "@/lib/printPdf";
 import { pdfFileTitle, pdfShell, pdfHeading, pdfMeta, pdfSection } from "@/lib/pdfDoc";
 import { toast } from "@/components/ui/toast";
 import { toastTrashed } from "@/lib/trashUndo";
-import { AddButton, InlineForm, TextField, AutoGrowTextField, SelectField, Picker } from "@/components/ui/form";
+import { AddButton, InlineForm, TextField, AutoGrowTextField, SelectField, Picker, Field } from "@/components/ui/form";
+import { useIosPhone } from "@/components/mobile/ios-sheet";
+import { Groupe } from "@/components/ui/feuille-contexte";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { StatusSelect, type StatusOption } from "@/components/ui/status-select";
 import { useCreators } from "@/lib/useCreators";
@@ -31,6 +34,7 @@ import { PageHeaderRow } from "@/components/ui/page-header";
 import { CreatorPickerField } from "@/components/ui/creator-picker";
 import { useBlockedCreators } from "@/lib/useExclusivites";
 import { CollabField, ObjectCollabLink, linkNewToCollab, useCollabsLite } from "@/components/collab-links";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { guessCollabId } from "@/lib/collabLinks";
 import { briefDealKind } from "@/lib/dealKind";
 import { DealBadge } from "@/components/ui/deal-badge";
@@ -100,6 +104,7 @@ function briefHTML(row: Row): string {
 }
 
 export function Briefs() {
+  const iosPhone = useIosPhone();
   const [rows, setRows] = useState<Row[] | null>(() => getCache<Row[]>("briefs"));
   // Repères « nouveau » : briefs modifiés par un créateur (activity_events).
   const activity = useActivityEvents("agency");
@@ -224,7 +229,7 @@ export function Briefs() {
     void linkNewToCollab("briefs", (created as { id: string }).id, collabId);
     setCollabId("");
     collabTouched.current = false;
-    if (creator) notifyCreator("brief", creator, brand.trim()); // push au créateur (s'il a activé les notifs)
+    if (creator) notifyCreator("brief", creator, brand.trim(), (created as { id: string }).id); // push au créateur (s'il a activé les notifs)
     toast("Brief ajouté ✓");
     setFormOpen(false);
     setBrand("");
@@ -318,6 +323,23 @@ export function Briefs() {
     setTimeout(() => document.getElementById(`brief-${row.id}`)?.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aOuvrir, rows]);
+  // Notification sur un brief (« Brief lu », « Concept proposé ») : il s'ouvre dans la liste.
+  const [aVoir, setAVoir] = useState<string | null>(null);
+  useIntent("brief:voir", (id) => id && setAVoir(id));
+  useEffect(() => {
+    const b = aVoir ? (rows ?? []).find((r) => r.id === aVoir) : undefined;
+    if (!b) return;
+    setAVoir(null);
+    setStatusFilter("__all__");
+    setCreatorFilter("");
+    setView("list");
+    setEditId(null);
+    if (colKey(b.status) === "terminé") setDoneOpen("1");
+    setOpenId(b.id);
+    if (activity.keys.has(`brief:${b.id}`)) void markActivityRead("brief", b.id);
+    viserObjet(b.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aVoir, rows]);
   const changeStatus = async (id: string, next: string) => {
     // MAJ optimiste → la carte se déplace immédiatement dans la bonne colonne.
     const prevStatus = (rows ?? []).find((r) => r.id === id)?.status;
@@ -387,7 +409,7 @@ export function Briefs() {
       // Brief à jour : on peut maintenant nettoyer l'ancien fichier + son doc.
       if (old?.path) await supabase.storage.from("documents").remove([old.path]).catch(() => {});
       if (old?.docId) await supabase.from("documents").delete().eq("id", old.docId).then(() => {}, () => {});
-      if (row.creator) notifyCreator("brief", row.creator, `PDF joint au brief ${row.brand}`);
+      if (row.creator) notifyCreator("brief", row.creator, `PDF joint au brief ${row.brand}`, row.id);
       toast("PDF joint, visible dans Documents et le portail créateur");
     } finally {
       setPdfBusy(null);
@@ -445,6 +467,29 @@ export function Briefs() {
   // `bare` : la carte sans son en-tête (marque, menu), affichée sous sa ligne dans la liste.
   const renderCard = (row: Row, bare = false): ReactElement => {
     if (editId === row.id) {
+      const champs = (
+        <>
+          <Groupe>
+            <TextField label="Marque" value={editBrand} onChange={setEditBrand} placeholder="Nom" />
+            <CreatorPickerField label="Créateur" value={editCreator} onChange={setEditCreator} creators={creators} blocked={blockedEdit} />
+            <ObjectCollabLink table="briefs" id={row.id} creator={editCreator || row.creator} withLabel />
+          </Groupe>
+          <Groupe>
+            <TextField label="Échéance" type="date" value={editDue} onChange={setEditDue} />
+            <TextField label="Livrables" value={editDeliverables} onChange={setEditDeliverables} placeholder="3 posts, 1 reel" />
+            <TextField label="Budget" value={editBudget} onChange={setEditBudget} placeholder="1 500 €" />
+            <TextField label="Objectif" value={editObjectif} onChange={setEditObjectif} />
+          </Groupe>
+          <AutoGrowTextField label="Script" value={editScript} onChange={setEditScript} placeholder="Le script à envoyer à la marque…" className="min-w-full" />
+          <div className="border-t border-border pt-3 text-[12px] font-semibold text-foreground max-md:border-0 max-md:px-4 max-md:pt-1 max-md:font-medium">Résumé pour le créateur</div>
+          <Groupe>
+            {RESUME_BLOCKS.map((b) => (
+              <AutoGrowTextField key={b.key} label={b.label} value={editResume[b.key]} onChange={(v) => setEditResume((r) => ({ ...r, [b.key]: v }))} placeholder="Un point par ligne" className="min-w-full" />
+            ))}
+          </Groupe>
+        </>
+      );
+      if (iosPhone) return <InlineForm key={row.id} open title="Modifier le brief" submitLabel="Enregistrer" onClose={() => setEditId(null)} onSubmit={() => saveEdit(row.id)}>{champs}</InlineForm>;
       return (
         <div key={row.id} className="flex flex-col rounded-[24px] bg-card p-4">
           <div className="mb-3 flex items-center justify-between">
@@ -454,31 +499,7 @@ export function Briefs() {
             </button>
           </div>
           <div className="flex flex-col gap-3">
-            <TextField label="Marque" value={editBrand} onChange={setEditBrand} />
-            <TextField label="Livrables" value={editDeliverables} onChange={setEditDeliverables} placeholder="ex 3 posts · 1 reel" />
-            <TextField label="Échéance" type="date" value={editDue} onChange={setEditDue} />
-            <TextField label="Objectif" value={editObjectif} onChange={setEditObjectif} />
-            <TextField label="Budget" value={editBudget} onChange={setEditBudget} />
-            <CreatorPickerField label="Créateur" value={editCreator} onChange={setEditCreator} creators={creators} blocked={blockedEdit} />
-            <ObjectCollabLink table="briefs" id={row.id} creator={editCreator || row.creator} withLabel />
-            <AutoGrowTextField
-              label="Script"
-              value={editScript}
-              onChange={setEditScript}
-              placeholder="Le script à envoyer à la marque…"
-              className="min-w-full"
-            />
-            <div className="border-t border-border pt-3 text-[12px] font-semibold text-foreground">Résumé pour le créateur</div>
-            {RESUME_BLOCKS.map((b) => (
-              <AutoGrowTextField
-                key={b.key}
-                label={b.label}
-                value={editResume[b.key]}
-                onChange={(v) => setEditResume((r) => ({ ...r, [b.key]: v }))}
-                placeholder="Un point par ligne"
-                className="min-w-full"
-              />
-            ))}
+            {champs}
             <button
               type="button"
               onClick={() => saveEdit(row.id)}
@@ -530,7 +551,7 @@ export function Briefs() {
                 <dl className="mt-3 divide-y divide-border text-[13px]">
                   {([["Livrables", deliverables], ["Budget", budget], ["Objectif", objectif]] as const).filter(([, v]) => v).map(([l, v]) => (
                     <div key={l} className="flex gap-3 py-1.5">
-                      <dt className="w-20 shrink-0 text-muted-foreground">{l}</dt>
+                      <dt className="w-24 shrink-0 text-muted-foreground"><TitreChamp lecture>{l}</TitreChamp></dt>
                       <dd className="min-w-0 flex-1 leading-snug text-foreground">{v}</dd>
                     </div>
                   ))}
@@ -606,7 +627,7 @@ export function Briefs() {
     const deliverables = filled(row.deliverables);
     const due = fmtDayAny(row.due);
     return (
-      <div key={row.id} className="border-t border-border first:border-t-0">
+      <div key={row.id} data-objet={row.id} className="border-t border-border first:border-t-0">
         <SwipeRow actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void del(row) }]}>
           <div className="flex items-center gap-1 bg-card pr-2 transition-colors hover:bg-rowhover">
             <button
@@ -764,28 +785,30 @@ export function Briefs() {
               />
             }
             extra={creators.length > 0 ? (
-              <div className="flex flex-col gap-2">
-                <span className="text-[12px] font-medium text-muted-foreground">Créateur</span>
-                <div className="flex items-center gap-2">
-                  <UserRound className="h-4 w-4 shrink-0 text-faint" />
-                  <Picker size="sm" ariaLabel="Filtrer par créateur" className="min-w-[200px]" value={creatorFilter} onChange={setCreatorFilter}
-                    options={[{ value: "", label: "Tous les créateurs" }, ...creators.map((c) => ({ value: c.name, label: titleCase(c.name), img: c.photo_url }))]} />
-                </div>
-              </div>
+              <Field label="Créateur" forme="ligne">
+                <Picker size="sm" ariaLabel="Filtrer par créateur" className="min-w-[200px]" value={creatorFilter} onChange={setCreatorFilter}
+                  options={[{ value: "", label: "Tous" }, ...creators.map((c) => ({ value: c.name, label: titleCase(c.name), img: c.photo_url }))]} />
+              </Field>
             ) : undefined}
           />
         );
       })()}
 
       <InlineForm open={formOpen} title="Nouveau brief" onClose={() => { setFormOpen(false); collabTouched.current = false; }} onSubmit={submit}>
-        <TextField label="Marque" value={brand} onChange={setBrand} />
-        <CreatorPickerField label="Créateur" value={creator} onChange={setCreator} creators={creators} blocked={blockedNew} />
-        <CollabField value={collabId} onChange={pickCollab} creator={creator} />
-        <TextField label="Livrables" value={deliverables} onChange={setDeliverables} placeholder="ex 3 posts · 1 reel" />
-        <TextField label="Échéance" type="date" value={due} onChange={setDue} />
-        <TextField label="Budget" value={budget} onChange={setBudget} placeholder="ex 1 500 € ou Gifting" />
-        <TextField label="Objectif" value={objectif} onChange={setObjectif} />
-        <SelectField label="Statut" value={status} onChange={setStatus} options={STATUS_OPTS.map((s) => ({ value: s.value, label: s.label }))} />
+        <Groupe>
+          <TextField label="Marque" value={brand} onChange={setBrand} placeholder="Nom" />
+          <CreatorPickerField label="Créateur" value={creator} onChange={setCreator} creators={creators} blocked={blockedNew} />
+          <CollabField value={collabId} onChange={pickCollab} creator={creator} />
+        </Groupe>
+        <Groupe>
+          <TextField label="Échéance" type="date" value={due} onChange={setDue} />
+          <SelectField label="Statut" value={status} onChange={setStatus} options={STATUS_OPTS.map((s) => ({ value: s.value, label: s.label }))} />
+        </Groupe>
+        <Groupe>
+          <TextField label="Livrables" value={deliverables} onChange={setDeliverables} placeholder="3 posts, 1 reel" />
+          <TextField label="Budget" value={budget} onChange={setBudget} placeholder="1 500 €" />
+          <TextField label="Objectif" value={objectif} onChange={setObjectif} />
+        </Groupe>
         <AutoGrowTextField
           label="Script"
           value={script}

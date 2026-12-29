@@ -341,14 +341,14 @@ export function AValiderFile({ items, alfredId, meta, agentBadge, origine, copie
                   const [k, v] = champMail(l);
                   return (
                     <div key={l} className="flex gap-4 border-b border-border px-4 py-2.5 text-[14px] md:px-6">
-                      <dt className="w-14 shrink-0 text-muted-foreground">{k}</dt>
+                      <dt className="w-[68px] shrink-0 text-muted-foreground">{k}</dt>
                       <dd className="min-w-0 flex-1 break-words text-foreground">{v}</dd>
                     </div>
                   );
                 })}
                 {a.lien_spark && (
                   <div className="flex gap-4 border-b border-border px-4 py-2.5 text-[14px] md:px-6">
-                    <dt className="w-14 shrink-0 text-muted-foreground">Lien</dt>
+                    <dt className="w-[68px] shrink-0 text-muted-foreground">Lien</dt>
                     <dd className="min-w-0 flex-1 truncate text-muted-foreground" title={a.lien_spark}>{a.lien_spark}</dd>
                   </div>
                 )}

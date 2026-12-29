@@ -1,3 +1,4 @@
+import { viserObjet } from "@/lib/viser";
 import { SwipeRow, type SwipeAction } from "@/components/mobile/swipe-row";
 import { EMOJI_BONJOUR } from "@/lib/salut";
 import { useStickyState } from "@/lib/useStickyState";
@@ -11,7 +12,7 @@ import { motion, AnimatePresence } from "motion/react";
 import NumberFlow from "@number-flow/react";
 import { fmtCompact, nombresEnAnglais } from "@/lib/timeSeries";
 import { cumulativeFollowers, type LiveOther } from "@/lib/rosterAudience";
-import { LayoutDashboard, MessageCircle, ListChecks, SquareCheckBig, ChevronLeft, ChevronRight, FileText, Sparkles, CalendarDays, Files, Image as ImageIcon, Upload, Mail, ShieldCheck, Package, LogOut, Moon, Sun, Pencil, Check, Trash2, TrendingUp, ExternalLink, BarChart3, Contact, X, Copy, List, Columns3, PanelLeftOpen, Share, Share2, Plus, Eye, ArrowLeft, WifiOff, Lightbulb, Clapperboard } from "@/components/icons";
+import { LayoutDashboard, FileSignature, MessageCircle, ListChecks, SquareCheckBig, ChevronLeft, ChevronRight, FileText, Sparkles, CalendarDays, Files, Image as ImageIcon, Upload, Mail, ShieldCheck, Package, LogOut, Moon, Sun, Pencil, Check, Trash2, TrendingUp, ExternalLink, BarChart3, Contact, X, Copy, List, Columns3, PanelLeftOpen, Share, Share2, Plus, Eye, ArrowLeft, WifiOff, Lightbulb, Clapperboard } from "@/components/icons";
 import { supabase, SUPABASE_URL } from "@/lib/supabase";
 import { endpointResumable, envoyerParMorceaux, estDoublon, estDoublonErreur, metadonneesTus, peutRelancerSeul, RELANCE_PAUSE_MS, typeFichier, utiliserResumable } from "@/lib/envoiResumable";
 import { envoyerSigneXhr, transportXhr } from "@/lib/envoiResumableXhr";
@@ -26,9 +27,10 @@ import { UndoBar, undoable } from "@/components/creator-undo";
 import { HelpTip } from "@/components/ui/help-tip";
 import { fmtDay, fmtDayTitle, frDate, todayISO, toISODate } from "@/lib/dates";
 import { keyboardProps, type KeyboardKind } from "@/lib/inputKeyboard";
+import { choisirASigner, demanderDocument, signable } from "@/lib/docASigner";
 import { notifyAgency, notifyAgencyChange, notifyCreator, usePush } from "@/lib/push";
 import { PushCard } from "@/components/ui/push-card";
-import { RappelsMatin } from "@/components/rappels-matin";
+import { MailDuSoir, RappelsMatin } from "@/components/rappels-matin";
 import { CarteVendredi } from "@/components/carte-vendredi";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { dbInsert, dbUpdate, dbDelete, nextOrder } from "@/lib/db";
@@ -40,11 +42,14 @@ import { consumeIgReturn, etatConnexion, igConnect, igDisconnect, MESSAGES_RAISO
 import { IgConnexionBanner, IgIncitationCarte } from "@/components/ig-connexion-banner";
 import { AIDE_PAGE_FB, CLE_PLUS_TARD_IG, finPlusTard, lirePlusTard, montrerIncitationIg, TITRE_AIDE_PAGE_FB } from "@/lib/igIncitation";
 import { NotifIncitationCarte } from "@/components/notif-incitation";
-import { CLE_NOTIF_COUPEES, CLE_PLUS_TARD_NOTIF, etapeNotif, finPlusTardNotif, lirePlusTardNotif } from "@/lib/notifIncitation";
+import { CLE_FEUILLE_NOTIF, CLE_NOTIF_COUPEES, CLE_PLUS_TARD_NOTIF, etapeNotif, feuilleNotif, finPlusTardNotif, lirePlusTardNotif } from "@/lib/notifIncitation";
+import { reglagesNotifsIphone } from "@/lib/pushNatif";
+import { prevenirRdv } from "@/lib/rdvNotifDb";
 import { IgFeedStats } from "@/components/ig-feed-stats";
 import { consumeTtReturn, ttConnect, ttDisconnect, type TtCreator } from "@/lib/tiktok";
 import { consumeYtReturn, ytConnect, ytDisconnect, type YtCreator } from "@/lib/youtube";
 import { AddButton, InlineForm, TextField, SelectField, AutoGrowTextField } from "@/components/ui/form";
+import { Groupe } from "@/components/ui/feuille-contexte";
 import { CreatorPicker } from "@/components/ui/creator-picker";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { PlatformIcon } from "@/components/ui/platform-icon";
@@ -76,6 +81,7 @@ import { NavActionSlotContext } from "@/lib/navAction";
 import { useActionPage } from "@/lib/actionPage";
 import { CarteNouvelles, FenetreNouvelles } from "@/components/nouvelles";
 import { useNouvelles } from "@/lib/nouvellesDb";
+import { useNouvellesVues } from "@/lib/nouvellesVues";
 import { lireNouvelle, type EtatNouvelle } from "@/lib/nouvelles";
 import { MENU_CARD, MENU_LISTE, MenuLine, MenuSection } from "@/components/mobile/more-screen";
 import { PhoneStrip } from "@/components/ui/phone-bar";
@@ -98,11 +104,14 @@ import { insertCreatorDoc } from "@/lib/creatorDocsDb";
 import { mailBadgeCount } from "@/lib/creatorMailBadge";
 import { collabIdMissing } from "@/lib/collabLinks";
 import { CreatorToday } from "@/components/CreatorToday";
-import { BlocAccueil, CarteMontant, CarteRdv } from "@/components/accueil-iphone";
+import { CochonTirelire } from "@/components/cochon-tirelire";
+import { CarteArgent, CarteEtape, GraphiqueMois, LigneCollab, LigneJour, LigneVersement, ListeIphone, MontantGeant, TuileAccueil } from "@/components/createur-iphone";
+import { attenteGains, jourProche, parJour, phraseCollab, rdvRestants } from "@/lib/creatorIphone";
+import { brandInitials } from "@/lib/mailAvatar";
 import { serieMois } from "@/lib/serieMois";
 import { LigneAccueil, ListeAccueil, PhraseAccueil, ProchaineEtape } from "@/components/creator-accueil";
 import { LiensLegaux } from "@/components/liens-legaux";
-import { FenetreInfos, FenetreInstaller, ListeDepart, type LigneDepart } from "@/components/creator-demarrage";
+import { FenetreInfos, FenetreInstaller, FenetreNotifs, ListeDepart, type LigneDepart } from "@/components/creator-demarrage";
 import { aFairePourDepart, carteDepart, etapesDepart, infosManquantes, jamaisDeCollab, phraseDepart, type ChampDepart, type EtapeDepart } from "@/lib/creatorDemarrage";
 import { etapeEnvoieContenu, listeAFaire, montantDevise, partDeCollab, phraseAccueil, type AFaire, type Attente } from "@/lib/creatorAccueil";
 import { contenuDejaEnvoye } from "@/lib/contenuEnvoye";
@@ -148,6 +157,7 @@ import { NewDot } from "@/components/ui/new-dot";
 import { useAppBadge, useCloseMailNotifications } from "@/lib/appBadge";
 import { LoadingFigures, LoadingPhrase, LoadingRows } from "@/components/ui/loading";
 import { EmptyState } from "@/components/ui/empty-state";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 
 type Creator = {
@@ -584,6 +594,8 @@ export function CreatorSpace({
   const [missionId, setMissionId] = useState<string | null>(null);
   // Rendez-vous à ouvrir dans le Planning (touché dans l'Accueil ou Aujourd'hui) ; vidé une fois ouvert.
   const [planningFocus, setPlanningFocus] = useState<string | null>(null);
+  /** Collab ou brief annoncé par une notification, pas encore chargé. */
+  const [missionVisee, setMissionVisee] = useState<string | null>(null);
   const setTab = (next: Tab | string) => {
     let n = normalizeCsTab(next);
     if (n === "gifting") {
@@ -594,6 +606,7 @@ export function CreatorSpace({
     setMissionId(null);
     lsSet("ttp:cs-tab", n);
   };
+  useNouvellesVues(!preview, tab); // il est là : son mail du soir ne redira pas ce qu'il a sous les yeux
   const [confirmDoneTodo, setConfirmDoneTodo] = useState<Todo | null>(null); // anti-missclick « fait »
   const [taskView, setTaskView] = useState<Todo | null>(null); // fiche tâche (texte complet)
   const [progressOn, setProgressOn] = useState(false); // colonne todos.progress présente (SQL 2026-10-22)
@@ -688,7 +701,8 @@ export function CreatorSpace({
   useEffect(() => {
     if (preview) return;
     const run = () => {
-      const l = takeDeepLink((x) => x.open === "cs-mails" || x.open === "cs-tab");
+      const lu = takeDeepLink((x) => x.open === "cs-mails" || x.open === "cs-tab" || x.open === "accueil");
+      const l = lu?.open === "accueil" ? { open: "cs-tab" as const, tab: "accueil" } : lu;
       if (!l) return;
       // Du nouveau sur une tâche, une idée, un brief… : l'onglet, sur l'objet si possible.
       if (l.open === "cs-tab") {
@@ -701,6 +715,11 @@ export function CreatorSpace({
         setMissionId(null);
         lsSet("ttp:cs-tab", next);
         if (next === "todo" && l.item) requestIntent("cs-todo:open", l.item);
+        // Widget de l'iPhone sur un rendez-vous : l'agenda s'ouvre sur sa fiche.
+        if (next === "planning" && l.item) setPlanningFocus(l.item);
+        // Collab ou brief : sa page, dès que ses collabs sont chargées. Le reste : sa ligne.
+        setMissionVisee(next === "missions" && l.tab !== "gifting" ? (l.item ?? null) : null);
+        if (l.item && (l.tab === "gifting" || !["todo", "planning", "missions"].includes(next))) viserObjet(l.item);
         return;
       }
       if (l.open !== "cs-mails") return;
@@ -1220,7 +1239,7 @@ export function CreatorSpace({
     setPosts((list) => [...(list ?? []), r.post]);
     setPostUrl("");
     bumpCollab(m.collab.id, false);
-    if (!preview) notifyAgency("contenu", name, `Post publié · ${m.brand}`);
+    if (!preview) notifyAgency("contenu", name, `Post publié · ${m.brand}`, m.collab.id, "collabs");
     toast(t("Lien envoyé ✓ Ton agence le voit"));
   };
   const EMPTY_STATS: Record<PostMetric, string> = { views: "", likes: "", comments: "", shares: "", saves: "" };
@@ -1300,7 +1319,7 @@ export function CreatorSpace({
       setPosts((list) => (list ?? []).map((x) => (x.id === p.id ? r.post : x)));
       setStatsFor(null);
       bumpCollab(p.collab_id, true);
-      if (!preview) notifyAgency("stats", name, `Stats à 7 jours · ${m.brand}`);
+      if (!preview) notifyAgency("stats", name, `Stats à 7 jours · ${m.brand}`, m.collab?.id ?? p.collab_id ?? undefined, "collabs");
       toast(t("Stats envoyées ✓ Ton agence s'en sert pour le bilan"));
     } finally {
       setPostBusy(false);
@@ -1361,8 +1380,8 @@ export function CreatorSpace({
       return;
     }
     setGifts([created as unknown as GiftRow, ...gifts]);
-    if (preview) notifyCreator("gift", name, b || p);
-    else notifyAgency("gift", name, b || p); // push immédiat côté agence
+    if (preview) notifyCreator("gift", name, b || p, (created as { id: string }).id);
+    else notifyAgency("gift", name, b || p, (created as { id: string }).id); // push immédiat côté agence
     toast(t("Cadeau signalé ✓"));
     resetGiftForm();
   };
@@ -1880,6 +1899,14 @@ export function CreatorSpace({
   const push = usePush();
   /** Petite fenêtre ouverte depuis la liste de départ (lot 3). */
   const [fenetreDepart, setFenetreDepart] = useState<"infos" | "installer" | null>(null);
+  // Déjà autorisées sur cet appareil : il se (ré)abonne sans rien demander.
+  const assurerPush = push.assurer;
+  const [pushAssure, setPushAssure] = useState(false);
+  useEffect(() => {
+    if (!preview) void assurerPush().finally(() => setPushAssure(true));
+  }, [preview, assurerPush]);
+  /** La demande, ouverte d'elle-même (feuilleNotif). */
+  const [feuilleOuverte, setFeuilleOuverte] = useState(false);
   // Relu à chaque retour sur l'Accueil : activées (ou coupées) entre-temps dans Paramètres.
   const refreshPush = push.refresh;
   useEffect(() => {
@@ -1974,6 +2001,24 @@ export function CreatorSpace({
     });
     if (!ok) toast(t("Lien indisponible, réessaie"));
   };
+  /** « Signer » se propose sur un contrat ou un autre document, pas sur un media kit, une facture ou un contenu. */
+  const aSigner = (doc: Doc) =>
+    !preview && !!doc.path && !/^https?:/i.test(doc.path) && signable(doc.path) && /^(contract|contrat|autre)?$/.test(doc.type ?? "") && !/\(signé\)/i.test(doc.name);
+  /** Signer un document reçu : le PDF signé revient dans ses documents et chez l'agence. */
+  const signerDoc = (doc: Doc) =>
+    demanderDocument({
+      quoi: "signer",
+      doc: {
+        nom: /\.[a-z0-9]{3,4}$/i.test(doc.name) ? doc.name : `${doc.name}${/\.[a-z0-9]{3,4}$/i.exec(doc.path ?? "")?.[0] ?? ""}`,
+        type: doc.type ?? undefined,
+        collabId: doc.collab_id,
+        lire: async () => {
+          const { data, error } = await supabase.storage.from("documents").download(doc.path ?? "");
+          if (error || !data) throw error ?? new Error("vide");
+          return data;
+        },
+      },
+    });
   const resetGiftForm = () => {
     setGiOpen(false);
     setGiBrand("");
@@ -2009,8 +2054,8 @@ export function CreatorSpace({
       return;
     }
     setTodos([created as unknown as Todo, ...todos]);
-    if (preview) notifyCreator("task", name, row.text);
-    else notifyAgency("tache", name, row.text); // push immédiat côté agence
+    if (preview) notifyCreator("task", name, row.text, (created as { id: string }).id);
+    else notifyAgency("tache", name, row.text, (created as { id: string }).id); // push immédiat côté agence
     toast(t("Tâche ajoutée ✓"));
     setTdOpen(false);
     setTdText("");
@@ -2031,8 +2076,8 @@ export function CreatorSpace({
       return;
     }
     setIdeas([created as unknown as Idea, ...ideas]);
-    if (preview) notifyCreator("idea", name, row.text);
-    else notifyAgency("idee", name, row.text); // push immédiat côté agence
+    if (preview) notifyCreator("idea", name, row.text, (created as { id: string }).id);
+    else notifyAgency("idee", name, row.text, (created as { id: string }).id); // push immédiat côté agence
     toast(t("Idée ajoutée ✓"));
     setIdOpen(false);
     setIdText("");
@@ -2082,7 +2127,7 @@ export function CreatorSpace({
   const ideaCard = (x: Idea) =>
     ideaEditId === x.id ? (
       <div key={x.id} className="flex flex-col gap-2 rounded-[20px] border border-border bg-surface shadow-card p-4">
-        <span className="text-[11px] font-medium text-muted-foreground">{t("Modifier l'idée")}</span>
+        <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>{t("Modifier l'idée")}</TitreChamp></span>
         <textarea
           value={ideaEditText}
           onChange={(e) => setIdeaEditText(e.target.value)}
@@ -2112,6 +2157,7 @@ export function CreatorSpace({
     ) : (
       <SwipeRow key={x.id} className="rounded-[20px]" actions={[{ key: "delete", label: t("Supprimer"), icon: Trash2, tone: "red", onClick: () => removeUndoable(setIdeas, ideas, x, "ideas", t("Idée supprimée")) }]}>
         <div
+          data-objet={x.id}
           // Un toucher sur l'idée efface son repère « nouveau ».
           onClickCapture={() => activity.keys.has(`idea:${x.id}`) && void markActivityRead("idea", x.id)}
           className="relative overflow-hidden rounded-[20px] border border-border bg-surface shadow-card p-4 pl-5"
@@ -2178,7 +2224,7 @@ export function CreatorSpace({
       return;
     }
     setContacts([created as unknown as Contact, ...contacts]);
-    pingAgency("contact", row.brand); // push immédiat côté agence
+    pingAgency("contact", row.brand, (created as { id: string }).id); // push immédiat côté agence
     toast(t("Contact ajouté ✓"));
     setCtOpen(false);
     setCtBrand("");
@@ -2528,7 +2574,7 @@ export function CreatorSpace({
     val ? (
       <div className="flex items-center justify-between gap-3 rounded-lg bg-panel px-3 py-2.5">
         <div className="min-w-0">
-          <div className="text-[11px] font-medium text-muted-foreground">{label}</div>
+          <div className="text-[11px] font-medium text-muted-foreground"><TitreChamp>{label}</TitreChamp></div>
           <div className="truncate text-sm text-foreground">{val}</div>
         </div>
         <button
@@ -2547,23 +2593,23 @@ export function CreatorSpace({
 
   // Ligne de coordonnée : label (+ icône réseau) au-dessus, valeur dessous (qui peut
   // passer à la ligne, plus de troncature). Les champs vides sont masqués (plus épuré).
-  // Carte « bento » d'une coordonnée : label (+ icône réseau) + valeur + copie.
+  // Carte « bento » d'une coordonnée : titre avec son icône + valeur + copie.
   // Champs vides masqués. `wide` = carte pleine largeur (email, adresse).
-  const coordRow = (label: string, val: string | null, copyable = false, platform?: string, wide = false) => {
+  const coordRow = (label: string, val: string | null, copyable = false, wide = false) => {
     if (!val || !val.trim() || val === "—") return null;
     // Téléphone : une ligne simple, qu'on touche pour copier (plus de cartes dans la carte).
     if (iosPhone) {
       const ligne = (
         <>
-          <span className="flex shrink-0 items-center gap-1.5 text-[15px] text-muted-foreground">
-            {platform ? <PlatformIcon platform={platform} className="h-4 w-4 text-foreground" /> : null}
-            {label}
+          <span className="shrink-0 text-[15px] text-muted-foreground"><TitreChamp lecture>{label}</TitreChamp></span>
+          {/* Une adresse trop longue passe entière sous son libellé, au lieu d'être coupée en deux. */}
+          <span className="flex min-w-0 grow items-center justify-end gap-3">
+            <span className="min-w-0 break-words text-right text-[15px] font-medium text-foreground">{val}</span>
+            {copyable && <Copy aria-hidden className="h-4 w-4 shrink-0 text-faint" />}
           </span>
-          <span className="min-w-0 flex-1 break-words text-right text-[15px] font-medium text-foreground">{val}</span>
-          {copyable && <Copy aria-hidden className="h-4 w-4 shrink-0 text-faint" />}
         </>
       );
-      const cls = "flex min-h-[50px] w-full items-center gap-3 py-2.5 text-left";
+      const cls = "flex min-h-[50px] w-full flex-wrap items-center gap-x-3 gap-y-0.5 py-2.5 text-left";
       return copyable ? (
         <button
           type="button"
@@ -2582,10 +2628,7 @@ export function CreatorSpace({
     }
     return (
       <div className={cn("rounded-xl border border-border bg-panel/40 p-3 transition-colors hover:bg-rowhover", wide && "sm:col-span-2")}>
-        <div className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
-          {platform ? <PlatformIcon platform={platform} className="h-3.5 w-3.5 text-foreground" /> : null}
-          {label}
-        </div>
+        <div className="mb-1.5 text-[12px] font-medium text-muted-foreground"><TitreChamp lecture>{label}</TitreChamp></div>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 break-words text-[13px] font-medium text-foreground">{val}</div>
           {copyable && (
@@ -2609,7 +2652,7 @@ export function CreatorSpace({
   // `kind` : « date », ou le clavier du téléphone pour ce champ (src/lib/inputKeyboard.ts).
   const editInput = (label: string, k: keyof Creator, placeholder?: string, kind?: KeyboardKind | "date") => (
     <label className="flex flex-col gap-1">
-      <span className="text-[12px] font-medium text-muted-foreground">{label}</span>
+      <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>{label}</TitreChamp></span>
       <input
         type={kind === "date" ? "date" : undefined}
         {...keyboardProps(kind === "date" ? undefined : kind)}
@@ -2724,6 +2767,13 @@ export function CreatorSpace({
     : mySuivi !== null && (!lastMeasure || Date.now() - lastMeasure > 35 * 86400000)) && !monthlyStatsSent(docs, nowD);
   const todayIso = todayISO();
   const missions = useMemo(() => buildMissions(collabs, briefs), [collabs, briefs]);
+  useEffect(() => {
+    if (!missionVisee || tab !== "missions") return;
+    const m = missions.find((x) => x.brief?.id === missionVisee || x.collab?.id === missionVisee);
+    if (!m) return;
+    setMissionVisee(null);
+    setMissionId(m.id);
+  }, [missionVisee, missions, tab]);
   // « J'ai lu » déjà touché pour le brief de la mission (colonnes absentes : non).
   const briefRead = (m: Mission) => !!(m.brief && concepts?.[m.brief.id]?.read_at);
   const openMission = missionId ? missions.find((m) => m.id === missionId) ?? null : null;
@@ -2784,7 +2834,7 @@ export function CreatorSpace({
     const created = await dbInsert("todos", { text, descr: recoNote.trim(), tag: "PERSO", due: "—", creator: name, priority: "moyenne", source: "createur", done: false, sort_order: nextOrder(todos) });
     if (!created) return toast(t("Ça n'a pas marché. Réessaie dans un instant."));
     setTodos([created as unknown as Todo, ...todos]);
-    notifyAgency("tache", name, text);
+    notifyAgency("tache", name, text, (created as { id: string }).id);
     toast(t("Merci ! Ton agence va le contacter ✓"));
     setRecoOpen(false);
     setRecoNom("");
@@ -2888,6 +2938,16 @@ export function CreatorSpace({
   // ── Accueil (docs/PARCOURS.md, lot 2 ; règles dans src/lib/creatorAccueil.ts) ──
   // Ses dépôts aussi : sinon « Envoyer tes stats du mois » s'affiche un instant puis disparaît.
   const accueilPret = ready.collabs && ready.briefs && ready.invoices && ready.docs;
+  // La page est là, puis la demande s'ouvre : il voit d'abord où il est.
+  useEffect(() => {
+    if (tab !== "accueil" || !accueilPret || !pushAssure || !feuilleNotif(notifEtape, lsGet(CLE_FEUILLE_NOTIF))) return;
+    const minuteur = setTimeout(() => {
+      lsSet(CLE_FEUILLE_NOTIF, String(Date.now()));
+      if (notifEtape === "installer") setFenetreDepart("installer");
+      else setFeuilleOuverte(true);
+    }, 900);
+    return () => clearTimeout(minuteur);
+  }, [tab, accueilPret, pushAssure, notifEtape]);
   const collabsEnCours = missions.filter((m) => !m.done);
   // Aperçu par l'agence : « ta part » suit la même règle que ses gains (creator-report ne les
   // donne qu'aux fondateurs).
@@ -3033,6 +3093,44 @@ export function CreatorSpace({
   ];
   // Ses rendez-vous ont leurs propres cartes : la liste « À faire » de l'app ne les répète pas.
   const aFaireApp = natif ? aFaire.filter((x) => x.type !== "etape" || x.etape.kind !== "event") : aFaire;
+  // Trois pages de l'app iPhone (Accueil, Collabs, Gains) : règles dans src/lib/creatorIphone.ts.
+  const maintenant = new Date();
+  const rdvApp = natif ? rdvRestants(prochainsRdv, todayIso, maintenant.getHours() * 60 + maintenant.getMinutes()) : [];
+  const attente = natif ? attenteGains(owed, moisToday) : null;
+  const majuscule = (x: string) => x.replace(/^./, (c) => c.toUpperCase());
+  /** « 7 janv. » : une échéance proche n'a pas besoin de son année. */
+  const sansAnnee = (iso: string) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(isoDate(iso));
+  const titreRdv = (e: Ev) => e.title?.trim() || t("Rendez-vous");
+  /** Le détail d'une tâche, seulement s'il apprend quelque chose (jamais « Tâche · Demain »). */
+  const detailJour = (x: AFaire) => {
+    if (x.type === "attente") return x.attente.kind === "brief" ? undefined : attenteVue(x.attente).detail;
+    const s = x.etape;
+    return [s.kind === "deliverable" && !s.id.startsWith("brief-read:") ? t(s.detail, s.detailVars) : "", s.days != null && s.days < 0 ? whenText(s.days) : ""].filter(Boolean).join(" · ") || undefined;
+  };
+  const joursApp = natif
+    ? parJour<{ id: string; date: string | null; urgent?: boolean; titre: string; detail?: string; heure?: string; onOpen: () => void }>([
+        ...aFaireApp.slice(1, 6).map((x) => {
+          const l = ligneAFaire(x);
+          return { id: x.id, date: x.type === "etape" ? x.etape.due : null, urgent: x.type === "attente", titre: l.titre, detail: detailJour(x), onOpen: l.onClick };
+        }),
+        ...rdvApp.slice(1).map((e) => ({ id: e.id, date: e.date, titre: titreRdv(e), detail: e.time ?? undefined, heure: e.time ?? undefined, onOpen: () => openRdv(e.id) })),
+      ], todayIso)
+    : [];
+  /** « Publié, paiement attendu » ; une fois versé, la date du versement. */
+  const etatCollab = (m: Mission) => {
+    const lignes = owedForCollab(owed, m.collab?.id)?.lines ?? [];
+    const versee = lignes.length > 0 && lignes.every((l) => l.status === "verse");
+    const etape = versee ? 4 : creatorStage(m); // l'argent est arrivé, même si l'agence n'a pas encore avancé la collab
+    const phrase = versee && lignes[0].date ? t("Versé le {date}", { date: shortDay(lignes[0].date) }) : t(phraseCollab(etape, { finie: m.done, payante: !!m.collab }));
+    return { etape, phrase };
+  };
+  /** Ce qu'elle peut faire tout de suite sur une collab ; rien une fois l'argent versé. */
+  const actionCollab = (m: Mission) => {
+    if (m.done || etatCollab(m).etape >= 4) return null;
+    const a = missionAction(m, briefRead(m), !!m.collab && invoiceDue.has(m.collab.id));
+    return a?.key === "open" ? null : a;
+  };
+  const nomMois = (mois: string, month: "short" | "long") => new Intl.DateTimeFormat(locale, { month }).format(new Date(`${mois}-15T12:00:00`));
   /** Rien au planning (les rendez-vous à venir sont déjà dans « Ensuite ») : la carte dit où ils arriveront. */
   const blocRdvVide = prochainsRdv.length === 0 && (
     <ListeAccueil titre={t("Tes prochains rendez-vous")} onToutVoir={() => setTab("planning")}>
@@ -3086,12 +3184,16 @@ export function CreatorSpace({
                 onSubmit={addGift}
                 submitLabel={t("Signaler")}
               >
-                <TextField label={t("Marque")} value={giBrand} onChange={setGiBrand} placeholder={t("ex Sézane")} className="sm:min-w-[160px] flex-1" />
-                <TextField label={t("Produit reçu")} value={giProduct} onChange={setGiProduct} placeholder={t("ex Sac + foulard")} className="sm:min-w-[180px] flex-[2]" />
-                <TextField label={t("Valeur estimée")} value={giValue} onChange={setGiValue} placeholder="≈ 220 €" className="sm:min-w-[110px] flex-1" />
-                <TextField label={t("Interlocuteur")} value={giContactName} onChange={setGiContactName} placeholder={t("ex Julie (RP)")} className="sm:min-w-[140px] flex-1" />
-                <TextField label={t("Email interlocuteur")} value={giContactEmail} onChange={setGiContactEmail} type="email" placeholder={t("julie@marque.com")} className="sm:min-w-[170px] flex-1" />
-                <TextField label={t("Date de réception")} value={giReceivedOn} onChange={setGiReceivedOn} type="date" className="sm:min-w-[150px] flex-1" />
+                <Groupe>
+                  <TextField label={t("Marque")} value={giBrand} onChange={setGiBrand} placeholder={t("ex Sézane")} className="sm:min-w-[160px] flex-1" />
+                  <TextField label={t("Produit reçu")} value={giProduct} onChange={setGiProduct} placeholder={t("ex Sac + foulard")} className="sm:min-w-[180px] flex-[2]" />
+                  <TextField label={t("Valeur estimée")} value={giValue} onChange={setGiValue} placeholder="≈ 220 €" className="sm:min-w-[110px] flex-1" />
+                  <TextField label={t("Date de réception")} value={giReceivedOn} onChange={setGiReceivedOn} type="date" className="sm:min-w-[150px] flex-1" />
+                </Groupe>
+                <Groupe>
+                  <TextField label={t("Interlocuteur")} value={giContactName} onChange={setGiContactName} placeholder={t("ex Julie (RP)")} className="sm:min-w-[140px] flex-1" />
+                  <TextField label={t("Email interlocuteur")} value={giContactEmail} onChange={setGiContactEmail} type="email" placeholder={t("julie@marque.com")} className="sm:min-w-[170px] flex-1" />
+                </Groupe>
               </InlineForm>
 
               {gifts.length === 0 ? (
@@ -3099,7 +3201,7 @@ export function CreatorSpace({
               ) : (
                 <div className="space-y-3">
                   {gifts.map((g) => (
-                    <div key={g.id} className="rounded-[20px] border border-border bg-surface shadow-card p-4">
+                    <div key={g.id} data-objet={g.id} className="rounded-[20px] border border-border bg-surface shadow-card p-4">
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-sm font-medium text-foreground">{g.brand || "—"}</div>
@@ -3310,6 +3412,11 @@ export function CreatorSpace({
               }
               right={
                 <div className="flex items-center gap-1">
+                {natif && tab === "gains" && (
+                  <button type="button" onClick={() => pickInvoice(null)} disabled={invUploading} className="h-11 whitespace-nowrap px-4 text-[17px] text-primary disabled:opacity-50">
+                    {invUploading ? t("Envoi…") : t("Déposer une facture")}
+                  </button>
+                )}
                 {/* La langue se choisit dans Menu › Paramètres (plus de petit FR / EN sur chaque page). */}
                 {tab !== "profil" && !(estMiseEnPageIphone() && (openMission || !isMainTab(tab))) ? (
                   <button
@@ -3393,12 +3500,12 @@ export function CreatorSpace({
           {/* App iPhone : les données de ses widgets (jamais dans l'aperçu de l'agence). */}
           {estAppNative() && !preview && ready.todos && (
             <Suspense fallback={null}>
-              <WidgetsCreateur pret={ready.collabs && ready.briefs} lang={lang} missions={missions} todos={todos} gains={real} t={t} terminer={terminerDepuisWidget} />
+              <WidgetsCreateur pret={ready.collabs && ready.briefs} lang={lang} missions={missions} todos={todos} events={events} gains={real} t={t} terminer={terminerDepuisWidget} />
             </Suspense>
           )}
           <ErrorBoundary variant="inline" label="Cette page" resetKey={tab}>
           <TabFrame
-            title={tab === "accueil" || openMission ? null : tabLabel(tab) || null}
+            title={tab === "accueil" || openMission || (natif && tab === "gains" && ready.invoices) ? null : tabLabel(tab) || null}
             hint={openMission ? undefined : tabHint ? t(tabHint) : undefined}
             hideHead={mailThreadFull}
           >
@@ -3458,7 +3565,7 @@ export function CreatorSpace({
           {tab === "accueil" && etapes && (
             <div className="grid grid-cols-1 items-start gap-7  lg:grid-cols-[1.25fr_1fr]">
               <div className="flex min-w-0 flex-col gap-7">
-                {carteProps && <ProchaineEtape {...carteProps} />}
+                {carteProps && (natif ? <CarteEtape {...carteProps} /> : <ProchaineEtape {...carteProps} />)}
                 {/* Ordinateur : sous l'étape. Téléphone : après la liste de départ (plus bas). */}
                 <div className="hidden min-w-0 flex-col gap-7 lg:flex">
                   {suiteDepart.length === 0 && blocRdvVide}
@@ -3483,42 +3590,65 @@ export function CreatorSpace({
           {tab === "accueil" && accueilPret && !nouveau && (
             <div className="grid grid-cols-1 items-start gap-7  lg:grid-cols-[1.25fr_1fr]">
               <div className="flex min-w-0 flex-col gap-7">
-                {natif && (
-                  <CarteMontant
-                    label={net.coming > 0 ? t("Tu vas toucher") : t("Déjà versé")}
-                    valeur={formatEuro(net.coming > 0 ? net.coming : net.paid)}
-                    note={net.late > 0 ? t("Dont {a} en retard", { a: formatEuro(net.late) }) : net.coming > 0 ? t("Déjà versé : {a}", { a: formatEuro(net.paid) }) : t("Rien en attente")}
-                    ton={net.late > 0 ? "retard" : undefined}
-                    serie={serieGains}
-                    ouvrir={t("Ouvrir tes gains")}
-                    onOpen={() => setTab("gains")}
-                  />
-                )}
                 {natif ? (
                   <>
-                    {aFaireApp[0] && (
-                      <BlocAccueil
-                        titre={t("À faire")}
-                        compte={aFaireApp.length}
-                        droite={aFaireApp.length > 5 && <button type="button" onClick={() => setTab("aujourdhui")} className="-my-2 py-2 text-[17px] text-primary">{t("Tout voir")}</button>}
+                    {aFaireApp[0] && (() => {
+                      const x = aFaireApp[0];
+                      const c = carteAFaire(x);
+                      const detail = x.type === "attente" ? attenteVue(x.attente).detail : [whenText(x.etape.days) ?? (x.etape.due ? shortDay(x.etape.due) : ""), t(x.etape.detail, x.etape.detailVars)].filter(Boolean).join(" · ");
+                      return <CarteEtape titre={c.titre} detail={majuscule(detail)} late={x.type === "etape" && (x.etape.days ?? 0) < 0} bouton={c.bouton} busy={c.busy} onAction={c.onAction} onOpen={c.onOpen} />;
+                    })()}
+                    {rdvApp[0] ? (
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <TuileAccueil
+                          label={net.coming > 0 ? t("Tu vas toucher") : t("Déjà versé")}
+                          valeur={formatEuro(net.coming > 0 ? net.coming : net.paid)}
+                          texte={net.coming <= 0 ? t("Rien en attente") : !attente ? t("Net, commission déduite") : attente.n > 1 ? t("{n} paiements", { n: attente.n }) : brandOnly(attente.marque) || t("Versement")}
+                          note={net.coming <= 0 || !attente ? undefined : attente.retards > 0 ? (attente.n > 1 ? t("{n} en retard", { n: attente.retards }) : t("en retard")) : attente.etat === "arrive" ? t("en route") : attente.date ? t("échéance {date}", { date: sansAnnee(attente.date) }) : undefined}
+                          ton={attente && attente.retards > 0 ? "retard" : undefined}
+                          dessin={<CochonTirelire className="-mr-2 w-9" />}
+                          onOpen={() => setTab("gains")}
+                        />
+                        {(() => {
+                          const e = rdvApp[0];
+                          const jour = e.date!.slice(0, 10);
+                          const dans = daysBetweenIso(todayIso, jour);
+                          return (
+                            <TuileAccueil
+                              label={t("Rendez-vous")}
+                              valeur={dans === 0 ? e.time || t("Aujourd'hui") : dans === 1 ? t("Demain") : sansAnnee(jour)}
+                              texte={[dans > 0 ? e.time : "", titreRdv(e)].filter(Boolean).join(" · ")}
+                              dessin={<CalendarDays className="h-6 w-6 shrink-0 text-muted-foreground" />}
+                              onOpen={() => openRdv(e.id)}
+                            />
+                          );
+                        })()}
+                      </div>
+                    ) : (
+                      <CarteArgent
+                        label={net.coming > 0 ? t("Tu vas toucher") : t("Déjà versé")}
+                        valeur={formatEuro(net.coming > 0 ? net.coming : net.paid)}
+                        note={net.late > 0 ? t("Dont {a} en retard", { a: formatEuro(net.late) }) : net.coming > 0 ? t("Déjà versé : {a}", { a: formatEuro(net.paid) }) : t("Rien en attente")}
+                        retard={net.late > 0}
+                        ouvrir={t("Ouvrir tes gains")}
+                        onOpen={() => setTab("gains")}
+                      />
+                    )}
+                    {joursApp.map((g, i) => (
+                      <ListeIphone
+                        key={g.quand}
+                        titre={g.quand === "aujourdhui" ? t("Aujourd'hui") : g.quand === "demain" ? t("Demain") : t("Ensuite")}
+                        droite={i === 0 && aFaireApp.length > 6 && <button type="button" onClick={() => setTab("aujourdhui")} className="-my-2 py-2 text-[17px] text-primary">{t("Tout voir")}</button>}
                       >
-                        <div className="flex flex-col gap-2.5">
-                          <ProchaineEtape {...carteAFaire(aFaireApp[0])} />
-                          {aFaireApp.length > 1 && <div className="lignes">{aFaireApp.slice(1, 5).map((x) => <LigneAccueil key={x.id} {...ligneAFaire(x)} />)}</div>}
-                        </div>
-                      </BlocAccueil>
+                        {g.items.map((x) => <LigneJour key={x.id} titre={x.titre} detail={x.detail} quand={(g.quand === "ensuite" && x.date ? jourProche(x.date, todayIso, locale) : x.heure) || undefined} onOpen={x.onOpen} />)}
+                      </ListeIphone>
+                    ))}
+                    {collabsEnCours.length > 0 && (
+                      <ListeIphone titre={t("Tes collabs")} droite={collabsEnCours.length > 3 && <button type="button" onClick={() => setTab("missions")} className="-my-2 py-2 text-[17px] text-primary">{t("Tout voir")}</button>}>
+                        {collabsEnCours.slice(0, 3).map((m) => <LigneCollab key={m.id} marque={m.brand} initiales={brandInitials(m.brand)} phrase={etatCollab(m).phrase} onOpen={() => goMission(m)} />)}
+                      </ListeIphone>
                     )}
                     {carteNouvelles}
-                    {prochainsRdv.length > 0 && (
-                      <BlocAccueil titre={t("Tes rendez-vous")} compte={prochainsRdv.length}>
-                        <div className="flex flex-col gap-2.5">
-                          {prochainsRdv.map((e) => {
-                            const jour = e.date!.slice(0, 10);
-                            return <CarteRdv key={e.id} titre={e.title?.trim() || t("Rendez-vous")} detail={jour === todayIso ? t("Aujourd'hui") : e.time ? shortDay(jour) : undefined} quand={e.time?.trim() || shortDay(jour)} onClick={() => setTab("planning")} />;
-                          })}
-                        </div>
-                      </BlocAccueil>
-                    )}
                   </>
                 ) : (
                   <>
@@ -3534,7 +3664,7 @@ export function CreatorSpace({
                 {/* Après la liste (avant : en haut, elles repoussaient la prochaine étape hors de l'écran).
                     Notifications pas actives sur cet appareil ; sinon Instagram jamais connecté. */}
                 {notifEtape ? (
-                  <NotifIncitationCarte etape={notifEtape} mails={mailsOn} busy={push.busy} onEnable={() => void activerNotifs()} onLater={notifPlusTardClic} />
+                  <NotifIncitationCarte etape={notifEtape} mails={mailsOn} busy={push.busy} onEnable={() => void activerNotifs()} onLater={notifPlusTardClic} onReglages={estAppNative() ? reglagesNotifsIphone : undefined} />
                 ) : igIncitation ? (
                   <IgIncitationCarte busy={igBusy} onConnect={() => void connectIg()} onLater={igPlusTardClic} />
                 ) : null}
@@ -3578,7 +3708,7 @@ export function CreatorSpace({
                 {!aFaire[0] && blocRdvVide}
               </div>
               <div className="flex min-w-0 flex-col gap-7">
-                {collabsEnCours.length > 0 && (
+                {!natif && collabsEnCours.length > 0 && (
                   <ListeAccueil titre={t("Tes collabs")} onToutVoir={() => setTab("missions")}>
                     {collabsEnCours.slice(0, 5).map((m) => {
                       const part = partVisible && m.collab ? partDeCollab(m.collab, [...invoices, ...(money?.invoices ?? [])], rate) : null;
@@ -3599,8 +3729,8 @@ export function CreatorSpace({
                     })}
                   </ListeAccueil>
                 )}
-                {/* App iPhone : le montant est tout en haut, il ne reste que les lignes attendues. */}
-                {(!natif || (owed ?? []).some((l) => l.status !== "verse")) && <ListeAccueil titre={natif ? t("Ce qu'on te doit") : t("Tes gains")} onToutVoir={() => setTab("gains")}>
+                {/* App iPhone : le montant et sa date sont dans la tuile du haut. */}
+                {!natif && <ListeAccueil titre={t("Tes gains")} onToutVoir={() => setTab("gains")}>
                   <div className="px-4 pb-4 pt-4 iphone:hidden md:px-5">
                     <div className="text-[13px] text-muted-foreground">{t("Tu vas toucher")}</div>
                     <div className="mt-1 truncate text-[42px] font-extralight leading-[1.1] tracking-[-0.04em] tabular-nums text-foreground">{formatEuro(net.coming)}</div>
@@ -3721,7 +3851,8 @@ export function CreatorSpace({
                       )}
                     </div>
                     <div className="mt-2 text-[13px] text-muted-foreground">
-                      {d.budget} <span className="text-faint">→</span> <span className="font-medium text-foreground">{d.revenue}</span>
+                      {d.budget}
+                      {d.revenue && d.revenue !== "—" && <> <span className="text-faint">→</span> <span className="font-medium text-foreground">{d.revenue}</span></>}
                     </div>
                     {d.summary && d.summary !== "—" && <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">{d.summary}</p>}
                     {d.highlights?.length > 0 && (
@@ -3761,14 +3892,20 @@ export function CreatorSpace({
               form={
                 <>
                   <InlineForm open={tdOpen} title={t("Nouvelle tâche")} onClose={() => setTdOpen(false)} onSubmit={addTodo}>
-                    <TextField label={t("Tâche")} value={tdText} onChange={setTdText} />
-                    <AutoGrowTextField label={t("Description")} value={tdDesc} onChange={setTdDesc} placeholder={t("Détaille, le champ s'agrandit tout seul…")} className="min-w-full" />
-                    <TextField label={t("Échéance")} type="date" value={tdDue} onChange={setTdDue} />
-                    <SelectField label={t("Priorité")} value={tdPrio} onChange={setTdPrio} options={opts.prio} />
+                    <Groupe>
+                      <TextField nu label={t("Tâche")} value={tdText} onChange={setTdText} placeholder={t("Nom de la tâche")} />
+                      <AutoGrowTextField nu label={t("Description")} value={tdDesc} onChange={setTdDesc} placeholder={t("Description")} className="min-w-full" />
+                    </Groupe>
+                    <Groupe>
+                      <TextField label={t("Échéance")} type="date" value={tdDue} onChange={setTdDue} />
+                      <SelectField label={t("Priorité")} value={tdPrio} onChange={setTdPrio} options={opts.prio} />
+                    </Groupe>
                   </InlineForm>
                   <InlineForm open={!!tdEditId} title={t("Modifier la tâche")} onClose={() => setTdEditId(null)} onSubmit={saveEditTodo}>
-                    <TextField label={t("Tâche")} value={teText} onChange={setTeText} />
-                    <AutoGrowTextField label={t("Description")} value={teDesc} onChange={setTeDesc} className="min-w-full" />
+                    <Groupe>
+                      <TextField nu label={t("Tâche")} value={teText} onChange={setTeText} />
+                      <AutoGrowTextField nu label={t("Description")} value={teDesc} onChange={setTeDesc} placeholder={t("Description")} className="min-w-full" />
+                    </Groupe>
                     <SelectField label={t("Priorité")} value={tePrio} onChange={setTePrio} options={opts.prio} />
                   </InlineForm>
                 </>
@@ -3832,7 +3969,7 @@ export function CreatorSpace({
                 </div>
               </PageHeaderRow>
               <InlineForm open={idOpen} title={t("Nouvelle idée")} onClose={() => setIdOpen(false)} onSubmit={addIdea}>
-                <AutoGrowTextField label={t("Idée de contenu")} value={idText} onChange={setIdText} placeholder={t("Décris ton idée, le champ s'agrandit tout seul…")} className="min-w-full" />
+                <AutoGrowTextField nu label={t("Idée de contenu")} value={idText} onChange={setIdText} placeholder={t("Décris ton idée")} className="min-w-full" />
               </InlineForm>
               {ideas.length === 0 ? (
                 <EmptyState className={CARTE_VIDE} icon={Lightbulb} title={t("Aucune idée pour l'instant")} text={t("Note tes idées. Ton agence peut les proposer aux marques.")} action={{ label: t("Nouvelle idée"), onClick: () => setIdOpen(true) }} />
@@ -4068,7 +4205,35 @@ export function CreatorSpace({
                 {([
                   { key: "active", label: t("En cours"), rows: missions.filter((m) => !m.done) },
                   { key: "done", label: t("Terminées"), rows: missions.filter((m) => m.done) },
-                ] as const).filter((g) => g.rows.length > 0).map((g) => (
+                ] as const).filter((g) => g.rows.length > 0).map((g) => natif ? (
+                  <ListeIphone key={g.key} titre={g.label}>
+                    {g.rows.map((m) => {
+                      const { etape, phrase } = etatCollab(m);
+                      const action = actionCollab(m);
+                      return (
+                        <LigneCollab
+                          key={m.id}
+                          marque={m.brand}
+                          initiales={brandInitials(m.brand)}
+                          phrase={phrase}
+                          etape={m.done ? undefined : etape}
+                          quand={!m.done && etape < 1 && m.due ? sansAnnee(m.due) : undefined}
+                          late={!!m.due && m.due < todayIso}
+                          nouveau={!!m.brief && activity.keys.has(`brief:${m.brief.id}`)}
+                          action={action ? t(action.label) : undefined}
+                          premier={g.rows.find(actionCollab) === m}
+                          onAction={() => {
+                            // Facture et contenu : le sélecteur de fichier s'ouvre dans le clic (sinon bloqué).
+                            if (action?.key === "invoice") pickInvoice(m.collab ? { id: m.collab.id, brand: m.brand } : null);
+                            else if (action?.key === "content") pickContent(m);
+                            else goMission(m);
+                          }}
+                          onOpen={() => goMission(m)}
+                        />
+                      );
+                    })}
+                  </ListeIphone>
+                ) : (
                   <section key={g.key}>
                     <h2 className="mb-2 flex items-baseline gap-2 px-1 text-[15px] font-medium text-foreground">
                       {g.label} <span className="tabular-nums text-faint">{g.rows.length}</span>
@@ -4219,15 +4384,15 @@ export function CreatorSpace({
                     })()}
                     <dl className="mt-3 flex flex-col gap-2.5 text-[14px]">
                       <div className="flex items-start justify-between gap-3">
-                        <dt className="shrink-0 text-muted-foreground">{t("Livrables")}</dt>
+                        <dt className="shrink-0 text-muted-foreground"><TitreChamp lecture>{t("Livrables")}</TitreChamp></dt>
                         <dd className="min-w-0 text-right font-medium text-foreground [overflow-wrap:anywhere]">{b.deliverables || t("Livrables à préciser")}</dd>
                       </div>
                       <div className="flex items-center justify-between gap-3">
-                        <dt className="text-muted-foreground">{t("Échéance")}</dt>
+                        <dt className="text-muted-foreground"><TitreChamp lecture>{t("Échéance")}</TitreChamp></dt>
                         <dd className="font-medium tabular-nums text-foreground">{toISODate(b.due) ? shortDay(toISODate(b.due)) : frDate(b.due)}</dd>
                       </div>
                       <div className="flex items-center justify-between gap-3">
-                        <dt className="text-muted-foreground">{t("Statut")}</dt>
+                        <dt className="text-muted-foreground"><TitreChamp lecture>{t("Statut")}</TitreChamp></dt>
                         <dd className="w-[150px] max-w-[60%]">
                           <StatusSelect value={briefKey(b.status ?? "attente")} options={opts.brief} onChange={(v) => setBriefStatus(b.id, v)} />
                         </dd>
@@ -4340,7 +4505,7 @@ export function CreatorSpace({
                     <div className="mt-4 border-t border-border pt-4">
                       {briefScriptId === b.id ? (
                         <div className="flex flex-col gap-2">
-                          <span className="text-[12px] font-medium text-muted-foreground">{t("Mon script")}</span>
+                          <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>{t("Mon script")}</TitreChamp></span>
                           <textarea
                             value={briefScriptText}
                             onChange={(e) => setBriefScriptText(e.target.value)}
@@ -4616,7 +4781,8 @@ export function CreatorSpace({
                 setTab(kind === "brief" ? "briefs" : kind === "facture" ? "facturation" : kind === "contrat" || kind === "exclu" ? "documents" : kind === "anniv" ? "infos" : "todo")
               }
               creators={[]}
-              focusId={planningFocus}
+              // Ouverture à froid : on attend les rendez-vous avant de chercher celui du lien.
+              focusId={events.length ? planningFocus : null}
               onFocusDone={() => setPlanningFocus(null)}
               // Évènement partagé (« A, B ») : la RLS refuserait l'écriture → lecture seule.
               isReadOnly={(e) => (e.who ?? "").includes(",")}
@@ -4647,8 +4813,8 @@ export function CreatorSpace({
                   return false;
                 }
                 setEvents([{ id: String((created as { id: string }).id), date: dateVal, day, time: e.time || "—", title: e.title, type: e.type, who: name, description }, ...events]);
-                if (preview) notifyCreator("event", name, e.title);
-                else notifyAgency("evenement", name, e.title); // push immédiat côté agence
+                if (preview) notifyCreator("event", name, e.title, String((created as { id: string }).id));
+                else notifyAgency("evenement", name, e.title, String((created as { id: string }).id)); // push immédiat côté agence
                 toast(t("Événement ajouté ✓"));
                 return true;
               }}
@@ -4661,6 +4827,7 @@ export function CreatorSpace({
                 if ((patch.description ?? "") === (orig.description ?? "").trim()) delete dbPatch.description;
                 if (patch.date) dbPatch.day = Number(patch.date.split("-")[2]) || 1;
                 if (await dbUpdate("events", id, dbPatch)) {
+                  if (preview) prevenirRdv(orig, { ...orig, ...patch, who: orig.who });
                   setEvents((prev) => prev.map((r) => (r.id === id ? ({ ...r, ...dbPatch } as Ev) : r)));
                   toast(t("Événement modifié ✓"));
                   return true;
@@ -4669,8 +4836,10 @@ export function CreatorSpace({
                 return false;
               }}
               onDelete={async (id) => {
-                if ((events.find((r) => r.id === id)?.who ?? "").includes(",")) return false;
+                const orig = events.find((r) => r.id === id);
+                if ((orig?.who ?? "").includes(",")) return false;
                 if (await dbDelete("events", id)) {
+                  if (preview) prevenirRdv(orig, null);
                   setEvents((prev) => prev.filter((r) => r.id !== id));
                   toast(t("Supprimé"));
                   return true;
@@ -4817,11 +4986,11 @@ export function CreatorSpace({
             ) : (
               <div className="lignes flex flex-col gap-2.5 iphone:[--retrait:96px]">
                 {docs.map((doc) => (
-                  <div key={doc.id} className="flex items-center gap-4 rounded-[20px] border border-border bg-surface shadow-card px-4 py-3 transition-colors hover:bg-rowhover">
-                    <div className="shrink-0 self-center pr-1"><FileCard formatFile={fileFormatOf(doc.name, doc.type)} /></div>
+                  <div key={doc.id} data-objet={doc.id} className="flex items-center gap-4 rounded-[20px] border border-border bg-surface shadow-card px-4 py-3 transition-colors hover:bg-rowhover">
+                    <div className="shrink-0 self-center pr-1"><FileCard formatFile={fileFormatOf(doc.path && !/\.[a-z0-9]{2,5}$/i.test(doc.name) ? doc.path : doc.name, doc.type)} /></div>
                     <button type="button" onClick={() => openDocFile(doc)} className="min-w-0 flex-1 text-left" title={t("Ouvrir / télécharger")}>
                       <div className="truncate text-sm font-medium text-foreground hover:underline max-md:line-clamp-2 max-md:whitespace-normal max-md:text-[15px] max-md:leading-snug">{doc.name}</div>
-                      <div className="truncate text-xs text-faint max-md:mt-0.5">{[doc.type === "mediakit" ? t("Media kit") : doc.type && t(doc.type.charAt(0).toUpperCase() + doc.type.slice(1)), doc.size && tailleEn(lang, doc.size)].filter(Boolean).join(" · ")}</div>
+                      <div className="truncate text-xs text-faint max-md:mt-0.5">{[doc.type === "mediakit" ? t("Media kit") : doc.type === "contract" ? t("Contrat") : doc.type === "autre" ? "" : doc.type && t(doc.type.charAt(0).toUpperCase() + doc.type.slice(1)), doc.size && tailleEn(lang, doc.size)].filter(Boolean).join(" · ")}</div>
                     </button>
                     {doc.path && (
                       <button
@@ -4829,9 +4998,14 @@ export function CreatorSpace({
                         onClick={() => openDocFile(doc)}
                         title={t("Ouvrir")}
                         aria-label={t("Ouvrir")}
-                        className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground"
+                        className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground", aSigner(doc) && "max-md:hidden")}
                       >
                         <ExternalLink className="h-4 w-4" />
+                      </button>
+                    )}
+                    {aSigner(doc) && (
+                      <button type="button" onClick={() => signerDoc(doc)} className="h-11 shrink-0 rounded-full bg-panel px-4 md:-ml-2 text-[14px] font-medium transition-opacity active:opacity-70">
+                        {t("Signer")}
                       </button>
                     )}
                   </div>
@@ -4978,6 +5152,7 @@ export function CreatorSpace({
                   <div className="flex flex-col gap-2">
                     <PushCard mails={mailsOn} />
                     <RappelsMatin creator={name} preview={!!preview} />
+                    <MailDuSoir creator={name} preview={!!preview} />
                   </div>
                 </MenuSection>
                 {/* Mot de passe : jamais dans l'aperçu agence, il changerait celui du compte agence. */}
@@ -5048,7 +5223,7 @@ export function CreatorSpace({
                       {editInput(t("SIREN"), "siren", undefined, "numeric")}
                       {editInput(t("Naissance"), "birth", undefined, "date")}
                     </div>
-                    <div className="text-[12px] font-medium text-muted-foreground">{t("Statistiques")}</div>
+                    <div className="text-[12px] font-medium text-muted-foreground"><TitreChamp>{t("Statistiques")}</TitreChamp></div>
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                       {editInput(t("Abonnés"), "followers")}
                       {editInput(t("Engagement"), "er")}
@@ -5132,11 +5307,11 @@ export function CreatorSpace({
                           {coordRow(t("Téléphone"), creator?.phone ?? null, true)}
                           {coordRow(t("SIREN"), creator?.siren ?? null, true)}
                           {coordRow(t("Naissance"), frDate(creator?.birth))}
-                          {coordRow(t("Instagram"), creator?.instagram ?? null, true, "instagram")}
-                          {coordRow(t("TikTok"), creator?.tiktok ?? null, true, "tiktok")}
-                          {coordRow(t("Email perso"), creator?.email ?? null, true, undefined, true)}
-                          {coordRow(t("Email pro"), creator?.email_pro ?? null, true, undefined, true)}
-                          {coordRow(t("Adresse"), creator?.address ?? null, true, undefined, true)}
+                          {coordRow(t("Instagram"), creator?.instagram ?? null, true)}
+                          {coordRow(t("TikTok"), creator?.tiktok ?? null, true)}
+                          {coordRow(t("Email perso"), creator?.email ?? null, true, true)}
+                          {coordRow(t("Email pro"), creator?.email_pro ?? null, true, true)}
+                          {coordRow(t("Adresse"), creator?.address ?? null, true, true)}
                         </motion.div>
                       )}
                     </AnimatePresence>
@@ -5154,6 +5329,41 @@ export function CreatorSpace({
           )}
           {tab === "gains" && ready.invoices && (
             <div className="flex flex-col gap-4">
+              {natif && (
+                <>
+                  <h1 className="sr-only">{t("Gains")}</h1>
+                  <MontantGeant
+                    label={net.coming > 0 ? t("Tu vas toucher") : t("Déjà versé")}
+                    valeur={formatEuro(net.coming > 0 ? net.coming : net.paid)}
+                    note={
+                      net.coming <= 0 ? (net.last ? lastPayoutText(net.last) : t("Pas encore de versement."))
+                      : !attente ? undefined
+                      : attente.n > 1
+                        ? attente.etat === "arrive" ? t("{n} paiements attendus, le prochain arrive", { n: attente.n })
+                          : attente.etat === "echeance" ? t("{n} paiements attendus, le prochain le {date}", { n: attente.n, date: sansAnnee(attente.date!) })
+                          : t("{n} paiements attendus", { n: attente.n })
+                        : attente.etat === "arrive" ? t("{marque}, ton versement arrive", { marque: brandOnly(attente.marque) || t("Versement") })
+                          : attente.etat === "echeance" ? t("{marque}, échéance le {date}", { marque: brandOnly(attente.marque) || t("Versement"), date: sansAnnee(attente.date!) })
+                          : brandOnly(attente.marque) || undefined
+                    }
+                    retard={net.late > 0 ? t("Une marque paie en retard. Ton agence s'en occupe.") : undefined}
+                    aide={<HelpTip title={t("Gains")}>{t(TAB_HINTS.gains ?? "")} {t("Montants nets : ce que tu touches, commission déduite.")}</HelpTip>}
+                  />
+                  {serieGains.some((m) => m.total > 0) && (
+                    <GraphiqueMois
+                      titre={net.coming > 0 ? t("Déjà versé") : t("Sur 5 mois")}
+                      total={net.coming > 0 ? formatEuro(net.paid) : serieGains.reduce((n, m) => n + m.total, 0) === net.paid ? undefined : formatEuro(serieGains.reduce((n, m) => n + m.total, 0))}
+                      serie={net.coming > 0 ? serieGains : serieGains.slice(0, -1)}
+                      aVenir={net.coming > 0 ? t("à venir") : undefined}
+                      montant={formatEuro}
+                      court={(m) => nomMois(m, "short")}
+                      long={(m) => nomMois(m, "long")}
+                      // Une partie seulement tombe ce mois-ci : on le dit.
+                      pied={moisGains && moisGains.total > 0 && moisGains.total < net.coming ? { label: t("D'ici fin {month}", { month: nomMois(moisGains.mois, "long") }), valeur: formatEuro(moisGains.total) } : undefined}
+                    />
+                  )}
+                </>
+              )}
               {/* Objectif de revenus (lot 6) : ce qu'elle veut gagner par mois, et où elle en est (versé + ce qui arrive). */}
               {objectifsOn && !preview && (
                 <div className="rounded-[20px] border border-border bg-surface shadow-card p-5 md:p-6">
@@ -5212,7 +5422,7 @@ export function CreatorSpace({
               )}
 
               {/* Ce mois-ci (2026-12-01) : ce qu'elle peut encore toucher d'ici la fin du mois, en net (src/lib/creatorMois.ts). */}
-              {moisGains && (moisGains.total > 0 || moisGains.verse > 0) && (
+              {!natif && moisGains && (moisGains.total > 0 || moisGains.verse > 0) && (
                 <div className="rounded-[20px] border border-border bg-surface shadow-card p-5 md:p-6">
                   <div className="text-[14px] font-medium text-muted-foreground">
                     {t("D'ici fin {month}", { month: new Intl.DateTimeFormat(locale, { month: "long" }).format(new Date(`${moisGains.mois}-15T12:00:00`)) })}
@@ -5246,6 +5456,7 @@ export function CreatorSpace({
                 </div>
               )}
 
+              {!natif && <>
               {/* Ce qui arrive : montants NETS, ce qu'elle touche vraiment (src/lib/creatorGains.ts). */}
               <div className="rounded-[20px] border border-border bg-surface shadow-card p-5 md:p-6">
                 <div className="text-[14px] font-medium text-muted-foreground">{t("Ce qui arrive")}</div>
@@ -5266,7 +5477,32 @@ export function CreatorSpace({
                 <span className={cn("text-[20px] font-medium tabular-nums", TONE_TEXT.ok)}>{formatEuro(net.paid)}</span>
               </div>
 
+              </>}
+
               {/* Ce qu'on te doit, collab par collab : la marque n'a pas payé, le versement arrive, ou versé (src/lib/creatorOwed.ts) */}
+              {natif ? (() => {
+                // Un seul paiement attendu : il est déjà en haut, avec sa marque et sa date.
+                const attendus = (owed ?? []).filter((l) => l.status !== "verse");
+                const verses = owed
+                  ? owed.filter((l) => l.status === "verse").map((l) => ({ key: l.key, objet: l.collabId ?? undefined, marque: brandOnly(l.brand) || t("Versement"), detail: l.date ? shortDay(l.date) : "", montant: formatEuro(l.amount) }))
+                  : invoices.map((inv, i) => ({ key: (inv.ref ?? "") + i, objet: undefined, marque: brandOnly(inv.party) || t("Versement"), detail: t(payoutStatus(inv).label), montant: formatEuro(netShare(parseAmount(inv.amount), rate)) }));
+                return (
+                  <>
+                    {attendus.length > 1 && (
+                      <ListeIphone titre={t("En attente")}>
+                        {attendus.map((l) => {
+                          const retard = l.status === "marque" && !!l.date && l.date < moisToday;
+                          const detail = l.status === "arrive" ? t("Ton versement arrive") : !l.date ? t("La marque n'a pas encore payé") : retard ? t("En retard depuis le {date}", { date: sansAnnee(l.date) }) : t("Échéance le {date}", { date: sansAnnee(l.date) });
+                          return <LigneVersement key={l.key} objet={l.collabId ?? undefined} marque={brandOnly(l.brand) || t("Versement")} detail={detail} retard={retard} montant={formatEuro(l.amount)} />;
+                        })}
+                      </ListeIphone>
+                    )}
+                    <ListeIphone titre={t("Versements")}>
+                      {verses.length ? verses.map((v) => <LigneVersement key={v.key} objet={v.objet} marque={v.marque} detail={v.detail} montant={v.montant} />) : <p className="px-4 py-4 text-[17px] leading-snug text-muted-foreground">{t("Rien pour l'instant. Tes versements arrivent ici.")}</p>}
+                    </ListeIphone>
+                  </>
+                );
+              })() : (
               <section>
                 <div className="lignes overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
                   <div data-titre className="border-b border-border px-4 py-3 md:px-5">
@@ -5282,7 +5518,7 @@ export function CreatorSpace({
                         // Échéance, jour où la marque a payé, ou jour du versement ; sans date connue, rien.
                         const phrase = owedPhrase(l, (iso) => fmtDay(iso, locale));
                         return (
-                          <div key={l.key} className={cn("flex min-h-[60px] items-center gap-3 px-4 py-2.5 md:px-5", i > 0 && "border-t border-border")}>
+                          <div key={l.key} data-objet={l.collabId ?? undefined} className={cn("flex min-h-[60px] items-center gap-3 px-4 py-2.5 md:px-5", i > 0 && "border-t border-border")}>
                             <IconTile tone="info"><span className="text-[17px] font-medium">{brandInitial(title)}</span></IconTile>
                             <div className="min-w-0 flex-1">
                               <div className="truncate text-[16px] font-medium text-foreground max-md:line-clamp-2 max-md:whitespace-normal max-md:leading-snug">{title}</div>
@@ -5317,10 +5553,11 @@ export function CreatorSpace({
                 </div>
                 <p className="mt-2 px-1 text-[13px] text-muted-foreground">{t("Montants nets : ce que tu touches, commission déduite.")}</p>
               </section>
+              )}
 
-              {/* Dépôt de facture — filet de sécurité si l'agence oublie de la saisir */}
-              <div className="rounded-[20px] border border-border bg-surface shadow-card p-4 md:p-5">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              {/* Dépôt de facture : filet de sécurité si l'agence oublie de la saisir. App iPhone : le bouton est en haut de la page, il ne reste que ses factures déposées. */}
+              {(!natif || docs.some((d) => d.type === "facture")) && <div className="rounded-[20px] border border-border bg-surface shadow-card p-4 md:p-5">
+                {!natif && <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0 flex-1">
                     <div className="text-[15px] font-medium">{t("Envoyer une facture")}</div>
                     <div className="mt-0.5 text-[13px] text-muted-foreground">
@@ -5335,10 +5572,10 @@ export function CreatorSpace({
                   >
                     <Upload className="h-4 w-4" /> {invUploading ? t("Envoi…") : t("Déposer ma facture")}
                   </button>
-                </div>
+                </div>}
 
                 {docs.filter((d) => d.type === "facture").length > 0 && (
-                  <div className="mt-3 border-t border-border pt-3">
+                  <div className="mt-3 border-t border-border pt-3 iphone:mt-0 iphone:border-0 iphone:pt-0">
                     <div className="mb-1.5 text-[12px] font-medium text-muted-foreground">
                       {t("Déposées par toi")}
                     </div>
@@ -5363,7 +5600,7 @@ export function CreatorSpace({
                     </div>
                   </div>
                 )}
-              </div>
+              </div>}
             </div>
           )}
           </TabFrame>
@@ -5397,6 +5634,7 @@ export function CreatorSpace({
               ...(actionPage && tab !== "todo" && tab !== "ideas" ? [{ id: "page", label: actionPage.label, icon: Plus, onClick: actionPage.onClick }] : []),
               { id: "tache", label: t("Nouvelle tâche"), icon: TtpTodo, onClick: () => { setTab("todo"); setTdOpen(true); } },
               { id: "idee", label: t("Nouvelle idée"), icon: TtpIdea, onClick: () => { setTab("ideas"); setIdOpen(true); } },
+              ...(preview ? [] : [{ id: "signer", label: t("Signer un document"), icon: FileSignature, onClick: choisirASigner }]),
               { id: "gains", label: t("Mes gains"), icon: TtpGains, onClick: () => setTab("gains") },
               { id: "mediakit", label: t("Mon media kit"), icon: TtpMediakit, onClick: () => setTab("mediakit") },
               { id: "menu", label: t("Tout le menu"), icon: TtpMore, onClick: () => setTab("profil") },
@@ -5503,6 +5741,14 @@ export function CreatorSpace({
         <FenetreInfos manque={infosManquantes(creator ?? {})} apercu={!!preview} onSave={saveDepart} onClose={() => setFenetreDepart(null)} />
       )}
       {fenetreDepart === "installer" && <FenetreInstaller onClose={() => setFenetreDepart(null)} />}
+      {feuilleOuverte && (
+        <FenetreNotifs
+          busy={push.busy}
+          onActiver={() => void activerNotifs().finally(() => setFeuilleOuverte(false))}
+          onPlusTard={() => { setFeuilleOuverte(false); notifPlusTardClic(); }}
+          onClose={() => setFeuilleOuverte(false)}
+        />
+      )}
       <WelcomeModal
         open={statsModalOpen}
         onClose={() => setStatsModalOpen(false)}

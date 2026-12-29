@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Building2, Check } from "@/components/icons";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { BOUTON_LIGNE, useDansLigne } from "@/components/ui/feuille-contexte";
 import { cn, titleCase } from "@/lib/utils";
 import { avatarStack, creatorsLabel, normalizeCreators, toggleCreator } from "@/lib/todoCreators";
 
@@ -35,6 +36,7 @@ export function CreatorMultiPicker({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const ligne = useDansLigne();
   const picked = normalizeCreators(value);
   const pickedKeys = new Set(picked.map((n) => n.toLocaleLowerCase("fr")));
   const photoOf = new Map(creators.map((c) => [c.name, c.photo_url ?? null]));
@@ -56,11 +58,12 @@ export function CreatorMultiPicker({
             pill ? "rounded-full" : "rounded-[14px]",
             size === "md" ? "h-[42px]" : "h-9",
             className,
+            ligne && BOUTON_LIGNE,
           )}
         >
-          <span className="flex min-w-0 flex-1 items-center gap-2">
+          <span className={cn("flex min-w-0 flex-1 items-center gap-2", ligne && "justify-end")}>
             {picked.length > 0 && <CreatorStack names={picked} photoOf={(n) => photoOf.get(n)} size="xs" />}
-            <span className={cn("min-w-0 flex-1 truncate text-left", !picked.length && !agencyLabel && "text-muted-foreground")}>{label}</span>
+            <span className={cn("min-w-0 truncate text-left", !ligne && "flex-1", !picked.length && !agencyLabel && "text-muted-foreground")}>{label}</span>
           </span>
           <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted-foreground" aria-hidden>
             <path d="M6 9l6 6 6-6" />

@@ -8,6 +8,8 @@
 // Mails des créateurs : un mail venu de l'extérieur et adressé à l'une des adresses d'un
 // créateur dont le Mail est activé prévient aussi ce créateur (sa langue, son fil).
 // Boîtes : partnerships@ (connexion de l'app) + talent@ (compte de service, si configuré).
+// De 18 h à 22 h à Paris, le même passage envoie le mail du soir aux créateurs qu'aucune
+// notification n'atteint (soir.ts, _shared/mailDuSoirDb.ts), même si la relève échoue.
 //
 // Appelé par pg_cron (Bearer CRON_SECRET) OU par l'agence (JWT) pour un check manuel.
 // Les demandes de ces mails deviennent des tâches de la To-do (tasks.ts, sans IA).
@@ -35,6 +37,7 @@ import { agencyMailPayloads, creatorMailPayloads, creatorsForMail, type CreatorM
 import { closeAnsweredTasks, tasksFromMails } from "./tasks.ts";
 import { suivreReponses } from "./sequences.ts";
 import { excluFromMails } from "./exclu.ts";
+import { mailDuSoir, mailDuSoirALaMain } from "./soir.ts";
 import { isUnread, rowsNowRead, threadsToClose, type UnreadByBox } from "../_shared/mailLu.ts";
 import { ancrerAvis } from "../_shared/ancreRebond.ts";
 import { adresseDe, authentificationGoogle, estAvisDeNonRemise, expediteurAuthentifie, nomAffiche, sourceDuJournal } from "../_shared/mailRecu.ts";
@@ -268,7 +271,9 @@ async function pushCreators(sb: Sb, mails: Fresh[]): Promise<number> {
   const langs = await creatorLangs(sb, [...byCreator.keys()]);
   let sent = 0;
   for (const [creator, list] of byCreator) {
-    sent += (await sendTo(sb, { creator }, creatorMailPayloads(list, langs.get(creator) ?? "fr"))).sent;
+    const lang = langs.get(creator) ?? "fr";
+    // Sans appareil, son mail du soir dit de qui sont ces mails : un par échange, jamais le résumé.
+    sent += (await sendTo(sb, { creator }, creatorMailPayloads(list, lang), { secours: creatorMailPayloads(list, lang, Infinity) })).sent;
   }
   return sent;
 }
@@ -280,6 +285,22 @@ Deno.serve(async (req: Request) => {
 
   const sb = getServiceClient();
   if (!(await authorized(req, sb))) return jsonRes({ error: "unauthorized" }, 401);
+
+  const demande = (await req.json().catch(() => null)) as { mail_du_soir?: unknown; createur?: unknown } | null;
+  if (demande?.mail_du_soir) return jsonRes(await mailDuSoirALaMain(sb, demande));
+
+  // En même temps, et chacun va au bout : une relève en panne ne coupe pas un mail en train de partir.
+  const enPanne = (e: unknown) => {
+    console.error("gmail-poll relève", (e as Error)?.message);
+    return { corps: { ok: false, error: "releve_echouee" }, status: 500 };
+  };
+  const [releve, soir] = await Promise.all([relever(sb).catch(enPanne), mailDuSoir(sb)]);
+  return jsonRes({ ...releve.corps, ...(soir ? { mailDuSoir: soir } : {}) }, releve.status);
+});
+
+/** La relève des boîtes : réponse et statut HTTP. */
+async function relever(sb: Sb): Promise<{ corps: Record<string, unknown>; status: number }> {
+  const jsonRes = (corps: Record<string, unknown>, status = 200) => ({ corps, status });
 
   // Jetons des boîtes disponibles (une boîte indisponible n'empêche pas l'autre).
   const tokens: Partial<Record<Box, string>> = {};
@@ -476,4 +497,4 @@ Deno.serve(async (req: Request) => {
     ...(more ? { more: true } : {}),
     ...(failedBoxes.length ? { partial: true, failedBoxes } : {}),
   });
-});
+}

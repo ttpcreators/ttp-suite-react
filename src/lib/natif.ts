@@ -12,23 +12,31 @@ type Pont = {
   effacerWidgets(): Promise<void>;
   tachesFaites(): Promise<{ ids: string[] }>;
   retirerFaites(o: { ids: string[] }): Promise<void>;
-  etatNotifs(): Promise<{ etat: "granted" | "denied" | "default" }>;
-  demanderNotifs(o: { lang: string }): Promise<{ etat: "granted" | "denied" }>;
+  etatNotifs(): Promise<{ etat: "granted" | "provisional" | "denied" | "default" }>;
+  /** `discret` : sans question, iOS les range sans bruit dans le centre de notifications. */
+  demanderNotifs(o: { lang: string; discret?: boolean }): Promise<{ etat: "granted" | "denied" }>;
+  reglagesNotifs(): Promise<void>;
   jetonNotifs(): Promise<{ jeton: string; milieu: "test" | "prod"; simulateur: boolean }>;
   pastille(o: { nombre: number }): Promise<void>;
   fermerNotifs(o: { debut?: string; tags?: string[] }): Promise<void>;
   barre(o: {
     onglets: { id: string; titre: string; symbole: string | null; icone: string | null; pastille: string | null }[];
-    rond?: { titre: string; symbole: string | null; icone: string | null; pastille: string | null; actif: boolean; actions: { id: string; titre: string; symbole: string | null; icone: string | null }[] };
+    rond?: { titre: string; symbole: string | null; icone: string | null; pastille: string | null; actif: boolean; actions: { id: string; titre: string; symbole: string | null; icone: string | null; photo: string | null }[] };
     actif: string; sombre: boolean; pastille: string;
   }): Promise<void>;
   barreVisible(o: { visible: boolean; anime: boolean }): Promise<void>;
   vibrer(o: { type: string }): Promise<void>;
   apercu(o: { url: string; nom: string }): Promise<{ ouvert: boolean }>;
+  /** Un fichier fabriqué par l'app (base64) : visionneuse d'iOS, avec Partager, Enregistrer et Imprimer. */
+  fichier(o: { nom: string; contenu: string }): Promise<{ ouvert: boolean }>;
+  /** Un document HTML de l'app en PDF A4 (`contrat` : marges et paraphes des contrats), même visionneuse. */
+  pdf(o: { html: string; nom: string; contrat: boolean }): Promise<{ ouvert: boolean }>;
   prete(): Promise<void>;
   agenda(o: { titre: string; notes: string; debut: number; fin: number; journee: boolean; lien?: string }): Promise<{ ajoute: boolean }>;
   raccourcis(o: { actions: { id: string; titre: string; symbole: string }[] }): Promise<void>;
   symboles(o: { noms: string[]; cote: number; poids: "regular" | "medium" }): Promise<{ images: Record<string, string> }>;
+  /** Un fichier partagé vers l'app depuis une autre (Mail, Fichiers, WhatsApp), en base64. */
+  addListener(e: "document", f: (o: { nom: string; type: string; contenu: string; lourd?: boolean }) => void): Promise<PluginListenerHandle>;
   addListener(e: "ouvrir", f: (o: OuvertureNative) => void): Promise<PluginListenerHandle>;
   addListener(e: "onglet" | "action", f: (o: { id: string }) => void): Promise<PluginListenerHandle>;
 };

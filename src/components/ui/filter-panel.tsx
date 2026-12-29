@@ -4,6 +4,10 @@ import { useState, type ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { Tabs } from "./animated-tabs";
 import { IosSheet, useIosPhone } from "@/components/mobile/ios-sheet";
+import { Field } from "./form";
+import { PhoneDropdown } from "./phone-dropdown";
+import { BOUTON_LIGNE, DansFeuille } from "./feuille-contexte";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /**
  * Filtres d'une page : un bouton « Filtres » (nombre de filtres actifs) qui ouvre
@@ -74,21 +78,16 @@ export function FilterPanel({
                 <div className="text-center text-[17px] font-semibold text-foreground">{title}</div>
                 <button type="button" onClick={() => setSheet(false)} className="justify-self-end text-[17px] font-semibold text-primary">OK</button>
               </div>
-              <div className="flex flex-col gap-5 px-4 pt-4">
-                {groups.map((g) => (
-                  <div key={g.id} className="flex flex-col gap-2">
-                    <span className="px-1 text-[13px] font-medium uppercase tracking-[0.02em] text-muted-foreground">{g.label}</span>
-                    <Tabs
-                      size="sm"
-                      label={g.label}
-                      wrap
-                      value={g.value}
-                      onValueChange={g.onChange}
-                      items={g.options.map((o) => ({ value: o.value, label: o.label, count: o.count ?? undefined }))}
-                    />
-                  </div>
-                ))}
-                {extra}
+              {/* Une ligne par filtre, dans une seule carte : son nom, et le choix en cours à droite. */}
+              <div className="feuille-champs px-4 pt-4">
+                <DansFeuille.Provider value>
+                  {groups.map((g) => (
+                    <Field key={g.id} label={g.label} forme="ligne" lecture>
+                      <PhoneDropdown label={g.label} value={g.value} onChange={g.onChange} className={BOUTON_LIGNE} items={g.options} />
+                    </Field>
+                  ))}
+                  {extra}
+                </DansFeuille.Provider>
               </div>
             </div>
           </IosSheet>
@@ -125,7 +124,7 @@ export function FilterPanel({
           <div className={cn("grid gap-4", groups.length > 1 && "sm:grid-cols-2")}>
             {groups.map((g) => (
               <div key={g.id} className="flex flex-col gap-2">
-                <span className="text-[12px] font-medium text-muted-foreground">{g.label}</span>
+                <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp lecture>{g.label}</TitreChamp></span>
                 <Tabs
                   size="sm"
                   label={g.label}

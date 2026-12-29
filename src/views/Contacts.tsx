@@ -1,4 +1,5 @@
 import { TtpPlanning } from "@/components/icons/ttp-icons";
+import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { contexte, programmer } from "@/lib/programmer";
 import { InstagramGlyph, WhatsAppGlyph } from "@/components/ui/canal-icons";
 import { SwipeRow } from "@/components/mobile/swipe-row";
@@ -33,7 +34,9 @@ import {
   TextField,
   SelectField,
   Picker,
+  Field,
 } from "@/components/ui/form";
+import { Groupe } from "@/components/ui/feuille-contexte";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useLiveKey } from "@/lib/useLive";
 import { getCache, setCache } from "@/lib/viewCache";
@@ -80,6 +83,7 @@ import {
 } from "../../supabase/functions/_shared/contactFavoris.ts";
 import { Star } from "@/components/icons";
 import { LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 type Row = {
   id: string;
@@ -446,7 +450,7 @@ function CopyField({ label, value, href }: { label: string; value: string; /** L
   const v = value && value.trim() && value.trim() !== "—" ? value.trim() : "";
   const text = (
     <>
-      <div className="text-[11px] font-medium text-muted-foreground">{label}</div>
+      <div className="text-[11px] font-medium text-muted-foreground"><TitreChamp lecture>{label}</TitreChamp></div>
       <div className={cn("truncate text-[13px]", !v ? "text-faint" : href ? "text-primary" : "text-foreground")}>{v || EMPTY}</div>
     </>
   );
@@ -530,6 +534,13 @@ export function Contacts() {
   };
   useIntent("contacts:marque", (nom) => {
     if (nom?.trim()) ouvrirMarque(nom.trim());
+  });
+  // Notification sur un contact : sa fiche, à droite ou en feuille.
+  useIntent("contact:voir", (id) => {
+    if (!id) return;
+    setMarque(null);
+    setSelId(id);
+    setSheetOpen(!isDesktop);
   });
   const [formOpen, setFormOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
@@ -1118,16 +1129,7 @@ export function Contacts() {
       return;
     }
     const csv = buildCsv(toExport);
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `contacts-ttp-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    // Révocation différée : sinon le téléchargement peut être annulé (Safari).
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    telechargerFichier(new File([csv], `contacts-ttp-${new Date().toISOString().slice(0, 10)}.csv`, { type: "text/csv;charset=utf-8" }));
     toast(`${toExport.length} contact${toExport.length > 1 ? "s" : ""} exporté${toExport.length > 1 ? "s" : ""} ✓`);
   };
 
@@ -1439,7 +1441,7 @@ export function Contacts() {
               ) : (
                 <div className="truncate text-[14px] font-semibold text-foreground" title={title}>{title}</div>
               )}
-              {sub && <div className="mt-0.5 truncate text-[12px] text-muted-foreground">{sub}</div>}
+              {sub && <div className="mt-0.5 truncate text-[12px] text-muted-foreground"><span className="md:hidden">{sub.split(" · ")[0]}</span><span className="max-md:hidden">{sub}</span></div>}
               {fav && tagFilter === FAV_FILTER && (
                 <div className="mt-0.5 truncate text-[12px] text-foreground" title={fav.remarques.map((n) => `${n.qui} : ${n.note}`).join("\n") || undefined}>
                   <span className="font-medium">{listeNoms(fav.qui)}</span>
@@ -1641,7 +1643,7 @@ export function Contacts() {
             />
             <div className="min-w-0 flex-1 pt-0.5">
               <h2 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]">{title}</h2>
-              {sub && <p className="mt-0.5 truncate text-[13px] text-muted-foreground">{sub}</p>}
+              {sub && <p className="mt-0.5 line-clamp-2 text-[13px] text-muted-foreground">{sub}</p>}
               <BrandIgInline ig={row.ig} className="mt-0.5 block truncate text-[12px] text-faint" />
             </div>
             <div className="-mr-1.5 -mt-1 flex shrink-0 items-center">
@@ -1710,7 +1712,7 @@ export function Contacts() {
           {/* L'essentiel */}
           <div className="divide-y divide-border rounded-[20px] bg-panel text-[13px]">
             <div className={infoRow}>
-              <span className="text-muted-foreground">Email</span>
+              <span className="shrink-0 text-muted-foreground"><TitreChamp lecture>Email</TitreChamp></span>
               {row.email ? (
                 <span className="flex min-w-0 items-center gap-1">
                   <span className="truncate font-medium text-foreground" title={row.email}>{row.email}</span>
@@ -1729,26 +1731,26 @@ export function Contacts() {
               )}
             </div>
             <div className={infoRow}>
-              <span className="text-muted-foreground">Catégorie</span>
+              <span className="shrink-0 text-muted-foreground"><TitreChamp lecture>Catégorie</TitreChamp></span>
               <span className="truncate font-medium text-foreground">{row.tag || EMPTY}</span>
             </div>
             {origineLabel(row.origine) && (
               <div className={infoRow}>
-                <span className="text-muted-foreground">Origine</span>
+                <span className="shrink-0 text-muted-foreground"><TitreChamp lecture>Origine</TitreChamp></span>
                 <span className="truncate font-medium text-foreground" title={origineTitre(row.origine, row.origine_detail) ?? undefined}>
                   {origineTitre(row.origine, row.origine_detail)}
                 </span>
               </div>
             )}
             <div className={infoRow}>
-              <span className="text-muted-foreground">Dernier échange</span>
+              <span className="shrink-0 text-muted-foreground"><TitreChamp lecture>Dernier échange</TitreChamp></span>
               <span className={cn("truncate font-medium tabular-nums", info.days == null ? "text-faint" : info.due ? TONE_TEXT.wait : "text-foreground")}>
                 {info.days == null ? EMPTY : fmtAgoDays(info.days)}
               </span>
             </div>
             {row.creator && (
               <div className={infoRow}>
-                <span className="text-muted-foreground">Ajouté par</span>
+                <span className="shrink-0 text-muted-foreground"><TitreChamp lecture>Ajouté par</TitreChamp></span>
                 <span className="truncate font-medium text-signaltext">{titleCase(row.creator)}</span>
               </div>
             )}
@@ -2178,21 +2180,19 @@ export function Contacts() {
                 },
               ]}
               extra={cityList.length > 0 || origineOptions.length > 1 ? (
-                <div className="flex flex-col gap-4">
+                <>
                   {cityList.length > 0 && (
-                    <div className="flex flex-col gap-2">
-                      <span className="px-1 text-[13px] font-medium uppercase tracking-[0.02em] text-muted-foreground">Ville</span>
+                    <Field label="Ville" forme="ligne">
                       <Picker ariaLabel="Filtrer par ville" className="w-full" value={cityFilter} onChange={setCityFilter}
-                        options={[{ value: "", label: "Toutes les villes" }, ...cityList.map((c) => ({ value: c, label: c }))]} />
-                    </div>
+                        options={[{ value: "", label: "Toutes" }, ...cityList.map((c) => ({ value: c, label: c }))]} />
+                    </Field>
                   )}
                   {origineOptions.length > 1 && (
-                    <div className="flex flex-col gap-2">
-                      <span className="px-1 text-[13px] font-medium uppercase tracking-[0.02em] text-muted-foreground">Origine</span>
+                    <Field label="Origine" forme="ligne">
                       <Picker ariaLabel="Filtrer par origine" className="w-full" value={origineFilter} onChange={setOrigineFilter} options={origineOptions} />
-                    </div>
+                    </Field>
                   )}
-                </div>
+                </>
               ) : undefined}
             />
             </div>
@@ -2272,23 +2272,28 @@ export function Contacts() {
             onSubmit={submit}
             submitLabel={editId ? "Enregistrer" : "Ajouter"}
           >
+            <Groupe>
             <TextField
-              label="Marque / Entreprise"
+              label="Entreprise"
               value={brand}
               onChange={setBrand}
+              placeholder="Marque ou agence"
             />
             <TextField label="Prénom" value={firstName} onChange={setFirstName} className="sm:min-w-[130px]" />
             <TextField label="Nom de famille" value={lastName} onChange={setLastName} className="sm:min-w-[130px]" />
             <TextField label="Rôle" value={role} onChange={setRole} />
+            </Groupe>
+            <Groupe>
+            <TextField label="Email" value={email} onChange={setEmail} type="email" />
+            <TextField label="Téléphone" value={phone} onChange={setPhone} type="tel" />
+            <TextField label="Instagram" value={insta} onChange={(v) => setInsta(typeHandle(v))} placeholder="@lamarque" className="sm:min-w-[150px]" keyboard="handle" />
+            </Groupe>
             <SelectField
               label="Catégorie"
               value={tag}
               onChange={setTag}
               options={(SYSTEM_TAGS as readonly string[]).includes(tag) ? [...TAG_OPTIONS, { value: tag, label: tag }] : TAG_OPTIONS}
             />
-            <TextField label="Email" value={email} onChange={setEmail} type="email" />
-            <TextField label="Téléphone" value={phone} onChange={setPhone} type="tel" />
-            <TextField label="Instagram" value={insta} onChange={(v) => setInsta(typeHandle(v))} placeholder="@lamarque" className="sm:min-w-[150px]" keyboard="handle" />
             <TextField label="Ville" value={city} onChange={setCity} placeholder="Paris" className="sm:min-w-[130px]" />
             {origineDispo && (
               <SelectField
@@ -2408,12 +2413,12 @@ export function Contacts() {
 
             <div className="flex flex-col gap-4">
               <div>
-                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Destinataires</div>
+                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground"><TitreChamp>Destinataires</TitreChamp></div>
                 <RecipientPicker value={mailRecipients} onChange={setMailRecipients} contacts={pickContacts} />
               </div>
 
               <label className="flex flex-col gap-1.5">
-                <span className="text-[11px] font-medium text-muted-foreground">Objet</span>
+                <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Objet</TitreChamp></span>
                 <input
                   value={mailSubject}
                   onChange={(e) => setMailSubject(e.target.value)}
@@ -2423,7 +2428,7 @@ export function Contacts() {
               </label>
 
               <label className="flex flex-col gap-1.5">
-                <span className="text-[11px] font-medium text-muted-foreground">Message</span>
+                <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Message</TitreChamp></span>
                 <textarea
                   value={mailBody}
                   onChange={(e) => setMailBody(e.target.value)}
@@ -2433,7 +2438,7 @@ export function Contacts() {
               </label>
 
               <div>
-                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Signature</div>
+                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground"><TitreChamp>Signature</TitreChamp></div>
                 <SignaturePicker key={mailSeed} value={mailSig} onChange={setMailSig} />
               </div>
 

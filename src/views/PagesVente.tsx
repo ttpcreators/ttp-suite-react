@@ -15,6 +15,7 @@ import { toastTrashed } from "@/lib/trashUndo";
 import { ChiffresChamps, IdeeChamps, LanguePicker, Media, PETIT, Rang } from "@/components/page-vente-champs";
 import type { LanguePage } from "../../supabase/functions/_shared/pageVenteLangue.ts";
 import { EditeurPage, ETATS, mailDuContact } from "@/components/page-vente-editeur";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { fmtDay } from "@/lib/dates";
 import { useIntent } from "@/lib/openIntent";
 import { creerPage, ecrireFicheVente, lireFicheVente, lirePages, relirePage, type Lecture, type Proposition } from "@/lib/pagesVenteDb";
@@ -126,7 +127,7 @@ export function PagesVente() {
             <TextField label="Marque" value={form?.marque ?? ""} onChange={(marque) => setForm((f) => f && { ...f, marque })} />
             <LanguePicker value={form?.langue ?? "fr"} onChange={(langue) => setForm((f) => f && { ...f, langue })} />
             <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:min-w-[220px]">
-              <span className="text-[12px] font-medium text-muted-foreground">Un à trois créateurs</span>
+              <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Un à trois créateurs</TitreChamp></span>
               <CreatorMultiPicker ariaLabel="Créateurs de la page" value={form?.createurs ?? []} onChange={(createurs) => setForm((f) => f && { ...f, createurs })} creators={creators} />
             </div>
           </InlineForm>
@@ -134,7 +135,7 @@ export function PagesVente() {
             <EmptyState icon={TtpProposition} title={query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune page"} />
           ) : (
             <div className="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
-              <div className={cn(detail && "max-lg:hidden")}>
+              <div className={cn("min-w-0", detail && "max-lg:hidden")}>
                 <MasterList
                   groups={ORDRE.map((e) => ({ key: e, label: ETATS[e].label, items: visibles.filter((p) => etatPage(p, jour) === e) }))}
                   selectedId={page.id}
@@ -174,7 +175,7 @@ function Dossiers({ creators, query, detail, setDetail, retour }: { creators: Cr
   if (!c) return <EmptyState icon={TtpProposition} title="Aucun" />;
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
-      <div className={cn(detail && "max-lg:hidden")}>
+      <div className={cn("min-w-0", detail && "max-lg:hidden")}>
         <MasterList groups={[{ key: "tous", label: "Créateurs", items: liste }]} selectedId={c.id} onPick={(id) => { setSel(id); setDetail(true); }}
           row={(x) => ({ tile: <CreatorAvatar name={x.name} photoUrl={x.photo_url} alt="" className="h-9 w-9 shrink-0 rounded-full text-[12px]" />, title: titleCase(x.name), sub: x.handle ?? "" })} />
       </div>

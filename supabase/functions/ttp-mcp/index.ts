@@ -69,6 +69,7 @@ const INSTRUCTIONS_AGENT =
   "Des captures de stats d'un créateur : lis les, remplir_mediakit avec apercu, puis une seule carte ; captures_stats dit celles qui attendent. " +
   "Une marque intéressée : ouvrir_deal, un seul appel (exclusivité, pipeline, devis en brouillon, carnet), puis une seule carte. " +
   "Sa page de vente : preparer_page_vente, puis modifier_page_vente autant que tu veux (brouillon, page entière ou dossier d'un créateur) ; mettre_en_ligne_page_vente se valide, sur la version que Marc a relue. " +
+  "Un document à signer : signer_document avec apercu, puis une seule carte avec son empreinte ; c'est la signature de la personne qui valide, jamais celle d'un créateur. " +
   "Une visio finie : noter_visio dès que son résultat est connu, puis la suite qu'il donne ; à chaque passage, visios_sans_suite, puis ranger_ventes (pipeline et prix à jour). " +
   "Le reste de l'app est à toi, sans carte : collabs avec leur cachet jusqu'à « Facture envoyée », pipeline, planning, tâches, contacts, briefs, droits, tes fichiers dans Documents, la correction d'une facture encore en brouillon, un media kit avec les chiffres relevés par l'app, une note de mémoire avec sa source. Fais le, puis dis le en une ligne avec la preuve.";
 

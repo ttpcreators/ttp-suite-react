@@ -91,8 +91,8 @@ export function WidgetsAgence({ fondateur }: { fondateur: boolean }) {
 type Createur = Omit<Parameters<typeof etatCreateur>[0], "now">;
 
 export function WidgetsCreateur({ pret, terminer, ...x }: Createur & { pret: boolean; terminer: (id: string) => Promise<boolean> }) {
-  const { lang, missions, todos, gains, t } = x;
-  const etat = useMemo(() => etatCreateur({ lang, missions, todos, gains, t, now: new Date() }), [lang, missions, todos, gains, t]);
+  const { lang, missions, todos, events, gains, t } = x;
+  const etat = useMemo(() => etatCreateur({ lang, missions, todos, events, gains, t, now: new Date() }), [lang, missions, todos, events, gains, t]);
   useEffect(() => {
     if (pret) void ecrireWidgets(etat);
   }, [pret, etat]);

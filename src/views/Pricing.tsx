@@ -32,6 +32,7 @@ import { loadInvoiceHistory, saveCreatorFloor, type InvoiceHistory } from "@/lib
 import { putInvoicePrefill } from "@/lib/invoicePrefill";
 import { saveProposal } from "@/lib/prospectsDb";
 import { Overlay } from "@/components/mobile/ios-sheet";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { audienceForAll, creatorAudience, NO_AUD, type Aud, type AudienceRow } from "@/lib/creatorAudience";
 import { CheckRow, QualityBlock, Stepper, T_INPUT, TarifDetail, TarifGridEditor, TarifPrice, TarifWarnings, type Justifs } from "./PricingTarif";
 import { PricingGrille } from "./PricingGrille";
@@ -462,12 +463,12 @@ export function Pricing() {
               </div>
               {mode === "influence" ? (
                 <div className="flex flex-col gap-1.5">
-                  <span className={LBL}>Crédibilité</span>
+                  <span className={LBL}><TitreChamp>Crédibilité</TitreChamp></span>
                   <Picker ariaLabel="Crédibilité" value={credibility} onChange={(v) => setCredibility(v as Credibility)} placeholder="À choisir" options={CREDIBILITY.map((c) => ({ value: c.value, label: c.label }))} />
                 </div>
               ) : (
                 <div className="flex flex-col gap-1.5">
-                  <span className={LBL}>Niveau</span>
+                  <span className={LBL}><TitreChamp>Niveau</TitreChamp></span>
                   <Picker ariaLabel="Niveau UGC" value={level} onChange={setLevel} options={UGC_LEVELS.map((l) => ({ value: l.value, label: `${l.label} ×${String(l.m).replace(".", ",")}` }))} />
                 </div>
               )}
@@ -476,7 +477,7 @@ export function Pricing() {
               <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1.5">
                   <span className={cn(LBL, "flex items-center gap-1.5")}>
-                    Plancher par contenu
+                    <TitreChamp>Plancher par contenu</TitreChamp>
                     <HelpTip title="Plancher">
                       <p>Prix minimum d'un contenu pour ce créateur : la base n'est jamais en dessous.</p>
                       <p>Sans réglage, celui du barème ({formatEuro(grid.floor)}).</p>
@@ -563,15 +564,15 @@ export function Pricing() {
               </div>
               <div className="mt-3 grid grid-cols-3 gap-2">
                 <label className="flex flex-col gap-1">
-                  <span className={SMALL}>% France</span>
+                  <span className={SMALL}><TitreChamp>% France</TitreChamp></span>
                   <input inputMode="decimal" value={meta.francePct} onChange={(e) => setMeta((m) => ({ ...m, francePct: e.target.value }))} placeholder="70" className={T_INPUT} />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className={SMALL}>% femmes</span>
+                  <span className={SMALL}><TitreChamp>% femmes</TitreChamp></span>
                   <input inputMode="decimal" value={meta.femalePct} onChange={(e) => setMeta((m) => ({ ...m, femalePct: e.target.value }))} placeholder="75" className={T_INPUT} />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className={SMALL}>Âge principal</span>
+                  <span className={SMALL}><TitreChamp>Âge principal</TitreChamp></span>
                   <input value={meta.mainAge} onChange={(e) => setMeta((m) => ({ ...m, mainAge: e.target.value }))} placeholder="25-34" className={T_INPUT} />
                 </label>
               </div>
@@ -606,7 +607,7 @@ export function Pricing() {
                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="flex flex-col gap-1.5">
                     <span className={cn(LBL, "flex items-center gap-1.5")}>
-                      Production
+                      <TitreChamp>Production</TitreChamp>
                       <HelpTip title="Production">
                         {PROD_LEVELS.map((p) => (
                           <p key={p.value}><b>{p.label}</b> ({formatEuro(grid.production[p.value])} par contenu) : {p.help.toLowerCase()}.</p>
@@ -651,12 +652,12 @@ export function Pricing() {
               <>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="flex flex-col gap-1.5">
-                    <span className={LBL}>Marque</span>
+                    <span className={LBL}><TitreChamp>Marque</TitreChamp></span>
                     <input value={deal.brand} onChange={(e) => setD({ brand: e.target.value })} placeholder="Nom de la marque" className={T_INPUT} />
                   </label>
                   <label className="flex flex-col gap-1.5">
                     <span className={cn(LBL, "flex items-center gap-1.5")}>
-                      Délai brief → publication
+                      <TitreChamp>Délai brief → publication</TitreChamp>
                       <HelpTip title="Délai">
                         <p>En jours. Sous {grid.rushDays} jours : urgence, +{grid.rushPct} %.</p>
                       </HelpTip>
@@ -717,7 +718,7 @@ export function Pricing() {
             ) : (
               <>
                 <label className="flex max-w-sm flex-col gap-1.5">
-                  <span className={LBL}>Droits d'exploitation</span>
+                  <span className={LBL}><TitreChamp>Droits d'exploitation</TitreChamp></span>
                   <Picker ariaLabel="Droits d'exploitation" value={ugcOpts.usage} onChange={(v) => setUgcOpts((o) => ({ ...o, usage: v }))}
                     options={UGC_USAGE.map((u) => ({ value: u.value, label: `${u.label}${u.m ? ` (+${Math.round(u.m * 100)} %)` : ""}` }))} />
                 </label>
@@ -876,7 +877,7 @@ function CreatorSearch({ creators, value, onChange }: { creators: CreatorLite[];
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" aria-label="Créateur" className="flex h-[42px] w-full min-w-0 items-center gap-2 rounded-[14px] border border-border bg-surface px-3 text-[13px] text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring">
+        <button type="button" aria-label="Créateur" className="champ flex h-[42px] w-full min-w-0 items-center gap-2 rounded-[14px] border border-border bg-surface px-3 text-[13px] text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring">
           {picked ? (
             <>
               <CreatorAvatar name={picked.name} photoUrl={picked.photo_url} className="h-6 w-6 shrink-0 rounded-full text-[10px]" />
@@ -1188,11 +1189,11 @@ function ProposeDialog({ price, initialBrand, onClose, onSave }: { price: string
           </button>
         </div>
         <label className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-medium text-muted-foreground">Marque</span>
+          <span className="text-[13px] font-medium text-muted-foreground"><TitreChamp>Marque</TitreChamp></span>
           <input autoFocus value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="Nike" className={field} />
         </label>
         <label className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-medium text-muted-foreground">Contact</span>
+          <span className="text-[13px] font-medium text-muted-foreground"><TitreChamp>Contact</TitreChamp></span>
           <input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Prénom, email…" className={field} />
         </label>
         <button type="submit" disabled={!brand.trim() || busy} className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40">

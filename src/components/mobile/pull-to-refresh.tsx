@@ -21,18 +21,30 @@ export function PullToRefresh({ scrollRef }: { scrollRef: RefObject<HTMLElement 
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
+    let startX = 0;
     let startY = 0;
+    let sens: "bas" | "autre" | null = null;
     let active = false;
     let dist = 0;
     const onStart = (e: TouchEvent) => {
       if (busyRef.current || el.scrollTop > 0 || e.touches.length !== 1) return;
+      startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
+      sens = null;
       active = true;
       dist = 0;
     };
     const onMove = (e: TouchEvent) => {
       if (!active) return;
       const dy = e.touches[0].clientY - startY;
+      // Un geste sur le côté (une rangée de choix, une ligne qu'on glisse) n'actualise pas la page :
+      // le sens se décide aux premiers points, puis ne change plus.
+      if (!sens) {
+        const dx = Math.abs(e.touches[0].clientX - startX);
+        if (Math.max(dx, Math.abs(dy)) < 10) return;
+        sens = dy > dx * 1.5 ? "bas" : "autre";
+      }
+      if (sens === "autre") return;
       if (dy <= 0 || el.scrollTop > 0) {
         if (dist) setPull((dist = 0));
         return;

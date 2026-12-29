@@ -1,5 +1,5 @@
 import { estAppNative } from "@/lib/appNative";
-import { activerPushNatif, couperPushNatif, etatPushNatif } from "@/lib/pushNatif";
+import { activerPushNatif, assurerPushNatif, couperPushNatif, etatPushNatif } from "@/lib/pushNatif";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { changeText, throttlePush, type ActivityWhat } from "@/lib/activityEvents";
@@ -18,6 +18,11 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   return arr;
 }
 
+/** Page à ouvrir quand le type de la notification ne suffit pas à la dire (avec `item`). */
+export type PageNotif = "collabs" | "planning";
+/** `cible` à part de `item` : un serveur pas encore à jour ouvrirait l'objet sur la mauvaise page. */
+const objetVise = (item?: string, page?: PageNotif) => (!item ? {} : page ? { page, cible: item } : { item });
+
 /** Signale à l'agence (push immédiat) qu'un créateur a ajouté quelque chose.
  *  Best-effort : ne bloque jamais l'action du créateur en cas d'échec.
  *  `item` : id de l'objet, pour que la notification l'ouvre directement.
@@ -29,10 +34,11 @@ export function notifyAgency(
   creator: string,
   text: string,
   item?: string,
+  page?: PageNotif,
 ) {
   try {
     supabase.functions
-      .invoke("daily-digest", { body: { event: "creator_activity", kind, creator, text: text.slice(0, 140), ...(item ? { item } : {}) } })
+      .invoke("daily-digest", { body: { event: "creator_activity", kind, creator, text: text.slice(0, 140), ...objetVise(item, page) } })
       .catch(() => {});
   } catch {
     /* jamais bloquant */
@@ -50,13 +56,14 @@ export function notifyCreator(
   text: string,
   item?: string,
   objet?: string,
+  page?: PageNotif,
 ) {
   const who = creator.trim();
   if (!who) return;
   const obj = objet?.trim().slice(0, 60);
   try {
     supabase.functions
-      .invoke("daily-digest", { body: { event: "agency_activity", kind, creator: who, text: text.slice(0, 140), ...(item ? { item } : {}), ...(obj ? { title: obj } : {}) } })
+      .invoke("daily-digest", { body: { event: "agency_activity", kind, creator: who, text: text.slice(0, 140), ...objetVise(item, page), ...(obj ? { title: obj } : {}) } })
       .catch(() => {});
   } catch {
     /* jamais bloquant */
@@ -87,6 +94,12 @@ function allowPush(key: string): boolean {
 }
 const CREATOR_KIND = { todo: "task-update", idea: "idea-update", brief: "brief-update" } as const;
 const AGENCY_KIND = { todo: "tache-maj", idea: "idee-maj", brief: "brief-maj" } as const;
+
+/** Un mot de l'agence, écrit dans la langue de l'espace du créateur. */
+export async function notifyCreatorMot(creator: string, texte: (lang: "fr" | "en") => string, item?: string, page?: PageNotif): Promise<void> {
+  const { data } = await supabase.from("creators").select("lang").eq("name", creator).maybeSingle();
+  notifyCreator("message", creator, texte((data as { lang?: string } | null)?.lang === "en" ? "en" : "fr"), item, undefined, page);
+}
 
 /** L'agence a écrit du nouveau sur un objet partagé : push aux créateurs concernés. */
 export function notifyCreatorsChange(object: "todo" | "idea" | "brief", creators: readonly string[], what: ActivityWhat, title: string, item: string) {
@@ -148,13 +161,54 @@ function noterChoixDesactive(off: boolean): void {
   }
 }
 
+export function notifsCoupeesExpres(): boolean {
+  try {
+    return localStorage.getItem(CLE_NOTIF_COUPEES) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export type PushState =
   | "unsupported" // navigateur incompatible
   | "needs-install" // iOS : à ouvrir depuis l'écran d'accueil
   | "default" // supporté, pas encore activé
   | "denied" // permission refusée
   | "enabled" // abonné ✓
-  | "disabled"; // permission accordée mais désabonné
+  | "disabled" // permission accordée mais désabonné
+  | "discret"; // app iPhone : abonné, mais rangées sans bruit tant qu'il n'a pas dit oui
+
+/**
+ * Abonne cet appareil (autorisation déjà donnée) et range son adresse au nom du compte connecté.
+ * « refuse » : la base n'en veut pas ; « panne » : réseau ou serveur, l'abonnement reste en place.
+ */
+async function abonnerAppareil(): Promise<"ok" | "refuse" | "panne"> {
+  const reg = await getReg();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return "panne";
+  for (let essai = 0; essai < 2; essai++) {
+    const sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY) as BufferSource,
+    });
+    const j = sub.toJSON();
+    const { error } = await supabase.from("push_subscriptions").upsert(
+      { endpoint: j.endpoint, p256dh: j.keys?.p256dh, auth: j.keys?.auth, user_id: auth.user.id, ua: navigator.userAgent.slice(0, 300) },
+      { onConflict: "endpoint" },
+    );
+    if (!error) return "ok";
+    // 42501 : cette adresse est au nom d'un autre compte du même téléphone. On en demande une neuve.
+    if (error.code !== "42501") return "panne";
+    await sub.unsubscribe().catch(() => {});
+  }
+  return "refuse";
+}
+
+/** Se déconnecter. App iPhone : son adresse n'est plus au nom de ce compte (2 s au plus). */
+export async function seDeconnecter(): Promise<void> {
+  if (estAppNative()) await Promise.race([couperPushNatif().catch(() => {}), new Promise((r) => setTimeout(r, 2000))]);
+  await supabase.auth.signOut();
+}
 
 /** Autorisation déjà donnée sur cet appareil ? (`Notification` n'existe pas dans l'app iPhone.) */
 export function notifsAutorisees(): boolean {
@@ -221,25 +275,9 @@ export function usePush() {
         setState(perm === "denied" ? "denied" : "default");
         return false;
       }
-      const sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY) as BufferSource,
-      });
-      const j = sub.toJSON();
-      const { data: auth } = await supabase.auth.getUser();
-      const { error } = await supabase.from("push_subscriptions").upsert(
-        {
-          endpoint: j.endpoint,
-          p256dh: j.keys?.p256dh,
-          auth: j.keys?.auth,
-          user_id: auth.user?.id ?? null,
-          ua: navigator.userAgent.slice(0, 300),
-        },
-        { onConflict: "endpoint" },
-      );
-      if (error) {
+      if ((await abonnerAppareil()) !== "ok") {
         // Le serveur n'a jamais reçu l'abonnement → ne pas afficher « Activées ».
-        await sub.unsubscribe().catch(() => {});
+        await (await reg.pushManager.getSubscription())?.unsubscribe().catch(() => {});
         setState("default");
         return false;
       }
@@ -278,6 +316,22 @@ export function usePush() {
     }
   }, [busy]);
 
+  /**
+   * À chaque ouverture de l'espace créateur, sans rien demander : un appareil déjà autorisé se
+   * (ré)abonne au nom du compte connecté (abonnement expiré, autre compte passé par ce téléphone).
+   * Jamais après « Désactiver ».
+   */
+  const assurer = useCallback(async () => {
+    if (notifsCoupeesExpres()) return;
+    try {
+      if (estAppNative()) return setState(await assurerPushNatif());
+      if (!pushSupported() || (isIOS() && !isStandalone()) || Notification.permission !== "granted") return;
+      if ((await abonnerAppareil()) === "ok") setState("enabled");
+    } catch {
+      /* la carte de l'Accueil reste là pour le proposer */
+    }
+  }, []);
+
   /** Déclenche une notification de test vers SES propres appareils (agence ou créateur). */
   const sendTest = useCallback(async (): Promise<{ ok: boolean; sent: number; total: number; detail: string | null }> => {
     const { data, error } = await supabase.functions.invoke("daily-digest", { body: { event: "self_test" } });
@@ -286,5 +340,5 @@ export function usePush() {
     return { ok: true, sent: d.sent ?? 0, total: d.total ?? 0, detail: d.firstError ?? null };
   }, []);
 
-  return { state, ready, busy, enable, disable, refresh, sendTest };
+  return { state, ready, busy, enable, disable, assurer, refresh, sendTest };
 }

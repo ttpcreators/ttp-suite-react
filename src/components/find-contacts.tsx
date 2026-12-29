@@ -9,6 +9,7 @@ import { mergeAppStateKey, useAppStateKey } from "@/lib/appState";
 import { feCredits, feEnrich, feSearch, type FePerson } from "@/lib/fullenrich";
 import { cn, initials } from "@/lib/utils";
 import { insererContactAvecOrigine } from "@/lib/contactOrigineDb";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /** Postes proposés : chaque pastille ajoute ses mots-clés à la recherche. */
 const ROLES: { label: string; words: string[] }[] = [
@@ -244,7 +245,7 @@ export function FindContactsDialog({ initialCompany = "", knownEmails, knownPeop
             </div>
           )}
           <div>
-            <div className="mb-1.5 text-[12px] font-medium text-muted-foreground">Postes recherchés</div>
+            <div className="mb-1.5 text-[12px] font-medium text-muted-foreground"><TitreChamp>Postes recherchés</TitreChamp></div>
             <div className="flex flex-wrap items-center gap-1.5">
               {ROLES.map((r) => (
                 <button key={r.label} type="button" aria-pressed={roles.includes(r.label)} onClick={() => toggleRole(r.label)} className={chip(roles.includes(r.label))}>

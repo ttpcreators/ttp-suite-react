@@ -36,7 +36,7 @@ import {
 import type { CollabIn } from "../../supabase/functions/_shared/marquesDormantes.ts";
 import { useEffect, useState, type ReactNode } from "react";
 import { useStickyState } from "@/lib/useStickyState";
-import { requestIntent } from "@/lib/openIntent";
+import { requestIntent, useIntent } from "@/lib/openIntent";
 import { TtpProposition } from "@/components/icons/ttp-icons";
 import { StatsBento } from "@/components/ui/stats-bento";
 import { BrandTile, DetailRows, MasterList } from "@/components/brand-tile";
@@ -195,6 +195,14 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
   const detailMode = embedded && layout === "detail";
   const [selId, setSelId] = useState<string | null>(null);
   const [phoneDetail, setPhoneDetail] = useState(false);
+  // Notification ou mention sur une négociation : sa fiche.
+  useIntent("prospect:voir", (id) => {
+    if (!id) return;
+    setStageFilter("Tous");
+    setLayout("detail");
+    setSelId(id);
+    setPhoneDetail(true);
+  });
   const [mail, setMail] = useState<{ key: string; to: string; subject: string; body: string } | null>(null);
   // Contacts des marques (fiche Contacts) : lien contact_id, sinon même nom de marque. Leur
   // journal (touches, last_contacted) donne le dernier échange noté avec la marque.

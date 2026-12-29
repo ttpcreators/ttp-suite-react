@@ -1,3 +1,4 @@
+import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { fmtDay } from "@/lib/dates";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Copy, Check, Plus, Trash2, FileText, FileDown, Eye, X, Maximize2 } from "@/components/icons";
@@ -24,6 +25,7 @@ import { Echeances } from "@/views/Echeances";
 import { Exclusivites } from "@/views/Exclusivites";
 import { ContratsModeles } from "@/views/ContratsModeles";
 import { Overlay } from "@/components/mobile/ios-sheet";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { durationToMonths } from "@/lib/contractDuration";
 import { CONTRACT_DRAFTS_KEY, type ContractDraft } from "../../supabase/functions/_shared/contractDraft.ts";
 import {
@@ -90,7 +92,7 @@ function Modal({ title, onClose, children, footer, wide }: { title: string; onCl
 function SelectField({ label, value, onChange, opts, className }: { label: string; value: string; onChange: (v: string) => void; opts: Opt[]; className?: string }) {
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
-      <span className="text-[12px] font-medium text-muted-foreground">{label}</span>
+      <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>{label}</TitreChamp></span>
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger className="h-[42px] w-full rounded-lg bg-surface" placeholder={label} />
         <SelectContent>
@@ -761,7 +763,7 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
             </>
           }
         >
-          <iframe title={`Contrat ${ref}`} srcDoc={preview.html} sandbox="allow-same-origin" className="h-[70vh] w-full rounded-lg border border-border bg-white" />
+          <FeuilleA4 title={`Contrat ${ref}`} html={preview.html} className="h-[70vh] rounded-lg border border-border" />
         </Modal>
       )}
       {pendingDel && (

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import { fetchAllRows } from "./fetchAllRows";
 import { useLiveKey } from "./useLive";
+import { lienPartage } from "./lienPartage";
 import { LIEN_DEPOT, lienDuDepot } from "./contenuEnvoye";
 import { writeTodoStatus } from "./todoStatus";
 import { autoTaskFor } from "./collabLinks";
@@ -68,9 +69,9 @@ export async function liensDuContenu(depots: readonly DepotCollab[]): Promise<{ 
       liens.push(url);
       continue;
     }
-    const { data, error } = await supabase.storage.from("documents").createSignedUrl(path, 60 * 60 * 24 * 7);
-    if (error || !data?.signedUrl) return null;
-    liens.push(data.signedUrl);
+    const lien = await lienPartage(path, d.name ?? "");
+    if (!lien) return null;
+    liens.push(lien);
   }
   return { liens: [...new Set(liens)], parMail };
 }

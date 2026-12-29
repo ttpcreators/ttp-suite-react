@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Copy, PenLine, X } from "@/components/icons";
 import { AgentAvatar } from "@/components/agent-avatar";
-import { assignFigurines } from "@/lib/agentAvatars";
-import { useAppState } from "@/lib/appState";
 import { claudeUrl, contextPrompt, threadTranscript, type ContextMessage } from "@/lib/mailThreadContext";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
@@ -223,8 +221,6 @@ export function ClaudeConsigne({ onStart, onCopy, onClose, withThread }: {
   const [consigne, setConsigne] = useState("");
   const [agentId, setAgentId] = useState<string>("");
   const agents = useAgents();
-  const { data: chosen } = useAppState<Record<string, string>>((st) => (st["agentAvatars"] as Record<string, string>) ?? {});
-  const figs = assignFigurines(agents, chosen);
   const agent = agents.find((a) => a.id === agentId) ?? null;
   const who = agent ? agent.nom : "Claude";
   const go = () => { onStart(consigne, agent?.nom ?? null); setConsigne(""); onClose(); };
@@ -240,7 +236,7 @@ export function ClaudeConsigne({ onStart, onCopy, onClose, withThread }: {
         </button>
         {agents.filter((a) => a.actif).map((a) => (
           <button key={a.id} type="button" role="radio" aria-checked={agentId === a.id} onClick={() => setAgentId(a.id)} className={chip(agentId === a.id)}>
-            <AgentAvatar figurine={figs[a.id]} className="h-6 w-6 rounded-full" />
+            <AgentAvatar className="h-6 w-6 rounded-full" />
             {a.nom}
           </button>
         ))}

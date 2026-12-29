@@ -1,9 +1,10 @@
+import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Copy, Check, FileText, FileDown, Eye, X, Save, Maximize2, Link2, PenLine, Trash2 } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { cn, titleCase } from "@/lib/utils";
 import { useCreators } from "@/lib/useCreators";
-import { printHtml } from "@/lib/printPdf";
+import { aideImpression, printHtml } from "@/lib/printPdf";
 import { useAppState, mergeAppStateDiff, listAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { TextField, SelectField, TextAreaField } from "@/components/ui/form";
 import { ConfirmDialog } from "@/components/ui/action-menu";
@@ -22,7 +23,7 @@ import {
 import { copieReglages, txtKey, useContractSettings } from "@/lib/contractModeles";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { fmtDay, todayISO } from "@/lib/dates";
-import { viewableUrl } from "@/lib/openLater";
+import { lienPartage } from "@/lib/lienPartage";
 import { dbTrash } from "@/lib/trash";
 import { CONTRACT_DRAFTS_KEY, lireBrouillons, type ContractDraft } from "../../supabase/functions/_shared/contractDraft.ts";
 import { ArticleAdjuster, CasesBar, ContractDocument, FoldSection, HistoryPanel, PanelSection, SettingsPanel, SwitchRow, docBtn, docIconBtn, docPrimaryBtn } from "@/components/contracts/contract-ui";
@@ -248,7 +249,7 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
   const downloadPDF = () => {
     // Ouvre la boîte d'impression → « Enregistrer au format PDF » (vrai PDF, texte net).
     printHtml(htmlOf(config));
-    toast("Dans la fenêtre : choisis « Enregistrer au format PDF »");
+    aideImpression();
   };
 
   // Relecture fraîche avant merge : ne pas écraser les cas d'autres créateurs.
@@ -403,12 +404,11 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
     toast("Contrat chargé : modifie-le puis enregistre-le à nouveau");
   };
   const shareContract = async (e: ContractHist) => {
-    const { data, error } = await supabase.storage.from("documents").createSignedUrl(e.path, 60 * 60 * 24 * 7);
-    if (error || !data?.signedUrl) {
+    const url = await lienPartage(e.path, e.title);
+    if (!url) {
       toast("Lien indisponible, réessaie");
       return;
     }
-    const url = viewableUrl(data.signedUrl);
     // Après un await, iOS refuse souvent le presse-papiers : repli partage natif puis affichage du lien
     try {
       if (!navigator.clipboard) throw new Error("no clipboard");
@@ -669,7 +669,7 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
             </button>
           </>
         }>
-          <iframe title="Contrat de représentation" srcDoc={preview} sandbox="allow-same-origin" className="h-[70vh] w-full rounded-lg border border-border bg-white" />
+          <FeuilleA4 title="Contrat de représentation" html={preview} className="h-[70vh] rounded-lg border border-border" />
         </Modal>
       )}
       {pendingDel && (

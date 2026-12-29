@@ -17,7 +17,8 @@ export type EtatWidgets = {
   v: 1;
   role: "agence" | "createur";
   lang: "fr" | "en";
-  rdv: { id: string; titre: string; detail: string; debut: number; journee: boolean; url: string }[];
+  /** `genre` : le type (« call », « shoot »), qui choisit l'icône sur l'écran verrouillé. */
+  rdv: { id: string; titre: string; detail: string; debut: number; journee: boolean; url: string; genre?: string }[];
   /** null : compte sans accès à l'argent (membre), ou rien à montrer. `verse` : jour du dernier versement. */
   argent: { valeur: string; ligne: string; detail: string; ton: "retard" | "ok" | ""; verse?: string } | null;
   /** null : chiffre inconnu (lecture ratée), ou réservé aux fondateurs (accords). */
@@ -48,24 +49,25 @@ function tachesDe(todos: readonly TacheLue[]) {
     .sort((a, b) => (a.jour ?? "9999").localeCompare(b.jour ?? "9999"));
 }
 
-/** Rendez-vous d'aujourd'hui et de demain, dans l'ordre. */
-function rdvDe(events: readonly AujEvent[], now: Date): EtatWidgets["rdv"] {
+/** Rendez-vous d'aujourd'hui et de demain, dans l'ordre. `t` : côté créateur, dans sa langue et sur son planning. */
+function rdvDe(events: readonly Omit<AujEvent, "who">[], now: Date, t?: T): EtatWidgets["rdv"] {
   const jour = localISO(now);
   const fin = addDaysISO(jour, 1);
   return events
     .flatMap((e) => {
-      const iso = eventISO(e, now);
+      const iso = eventISO({ who: null, ...e }, now);
       if (!iso || iso < jour || iso > fin) return [];
       const min = parseTime(e.time);
       const [a, m, d] = iso.split("-").map(Number);
-      const type = eventTypeLabel(e.type);
+      const type = t ? t(eventTypeLabel(e.type)) : eventTypeLabel(e.type);
       return [{
         id: e.id,
         titre: couper(propre(e.title) || type, 60),
         detail: propre(e.title) ? type : "",
         debut: new Date(a, m - 1, d, 0, min ?? 0).getTime(),
         journee: min == null,
-        url: buildDeepLink({ open: "view", view: "planning", item: e.id }),
+        url: buildDeepLink(t ? { open: "cs-tab", tab: "planning", item: e.id } : { open: "view", view: "planning", item: e.id }),
+        ...(e.type ? { genre: e.type } : {}),
       }];
     })
     .sort((a, b) => a.debut - b.debut || Number(b.journee) - Number(a.journee))
@@ -139,6 +141,7 @@ export function etatCreateur(x: {
   lang: "fr" | "en";
   missions: readonly Mission[];
   todos: readonly (TacheLue & { source?: string | null; pour_createur?: boolean | null })[];
+  events: readonly Omit<AujEvent, "who">[];
   gains: Pick<RealGains, "coming" | "lines"> | null;
   now: Date;
   t: T;
@@ -172,7 +175,7 @@ export function etatCreateur(x: {
     ...VIDE,
     role: "createur",
     lang: x.lang,
-    rdv: [],
+    rdv: rdvDe(x.events, x.now, x.t),
     argent,
     compteurs: { mails: null, valider: null, accords: null, taches: taches.filter((t) => t.jour && t.jour <= jour).length },
     publier: prochaine ? vue(prochaine, ETAPES_COURTES) : null,
