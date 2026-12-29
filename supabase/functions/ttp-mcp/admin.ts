@@ -28,6 +28,7 @@ import { gagneeHorsBilan, ligneAvance, ligneProspectSigne } from "../_shared/col
 import { apresAccord, prixDeLaCollab } from "./ventes.ts";
 import { listSendAs, parseMailBox, resolveSender, sendDraft, sendMail, type MailBox } from "./gmail.ts";
 import { LIEN_TTL_MS, PROJECT_URL, creatorBoxReady, listCreatorBoxes, normEmail } from "../_shared/creatorBox.ts";
+import { creerLien } from "../_shared/lienCourtDb.ts";
 import { genNonce, signState } from "../_shared/state.ts";
 import { etatConnexion, LIEN_IG_TTL_MS, MESSAGES_RAISON, essaisRates, lireRaison, RAISON_AGENCE, signerLien, urlLien, type EssaiIg } from "../_shared/igConnexion.ts";
 import { loginReady, unifiee } from "../_shared/instagram-login.ts";
@@ -915,7 +916,8 @@ const lienBoiteCreateur: AdminTool = {
     if (!creator) return fail(`« ${nom} » n'est pas au roster (nom exact de sa fiche).`);
     const t = await signState({ origin: "lien-boite", nonce: genNonce(), sub: `${email}|${creator}` });
     const jours = Math.round(LIEN_TTL_MS / 86_400_000);
-    return ok(`Lien pour relier ${email} (${creator}), valable ${jours} jours :\n${PROJECT_URL}/functions/v1/creator-box-callback?t=${encodeURIComponent(t)}\nLa personne qui l'ouvre se connecte à Google avec ${email}, passe l'écran « application non validée » (Paramètres avancés, puis Accéder à TTP Creators) et coche les deux autorisations Gmail.`);
+    const lien = await creerLien(sb, { type: "gmail", titre: creator, cible: t, jours, secours: `${PROJECT_URL}/functions/v1/creator-box-callback?t=${encodeURIComponent(t)}` });
+    return ok(`Lien pour relier ${email} (${creator}), valable ${jours} jours :\n${lien}\nLa personne qui l'ouvre se connecte à Google avec ${email}, passe l'écran « application non validée » (Paramètres avancés, puis Accéder à TTP Creators) et coche les deux autorisations Gmail.`);
   },
 };
 
@@ -958,7 +960,7 @@ const lienConnexionInstagram: AdminTool = {
     const jours = Math.round(LIEN_IG_TTL_MS / 86_400_000);
     return ok([
       `Lien de connexion Instagram de ${c.name}, valable ${jours} jours :`,
-      urlLien(jeton),
+      await creerLien(sb, { type: "instagram", titre: String(c.name), cible: jeton, jours, secours: urlLien(jeton) }),
       `État : ${ligneEtat}`,
       (unifiee()
         ? "Sur son téléphone, le créateur ouvre le lien, se connecte avec Facebook, choisit la page Facebook reliée à son Instagram pro (ou créateur) et accepte tout. Sans page reliée : Instagram › Modifier le profil › Page, ou page Facebook › Paramètres › Comptes liés."

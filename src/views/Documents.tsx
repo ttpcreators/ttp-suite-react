@@ -21,7 +21,8 @@ import { notifyCreator } from "@/lib/push";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { NewDot } from "@/components/ui/new-dot";
 import { getCache, setCache } from "@/lib/viewCache";
-import { goToTab, openBlankTab, openExternal, viewableUrl } from "@/lib/openLater";
+import { lienPartage } from "@/lib/lienPartage";
+import { goToTab, openBlankTab, openExternal } from "@/lib/openLater";
 import { estPdf, genreFichier, type GenreFichier } from "@/lib/fichierSur";
 import { useEffect, useRef, useState } from "react";
 import { PencilLine, LayoutGrid, ReceiptText, FileSignature, FileText, Download, Eye, Share2, X, Trash2, BarChart3, ChevronLeft, Clapperboard, type LucideIcon } from "@/components/icons";
@@ -296,12 +297,12 @@ export function Documents() {
     let url = row.path;
     if (!external) {
       // Lien signé longue durée (7 j) — partageable
-      const { data, error } = await supabase.storage.from("documents").createSignedUrl(row.path, 60 * 60 * 24 * 7);
-      if (error || !data?.signedUrl) {
+      const lien = await lienPartage(row.path, row.name);
+      if (!lien) {
         toast("Lien de partage indisponible");
         return;
       }
-      url = viewableUrl(data.signedUrl);
+      url = lien;
     }
     if (navigator.share) {
       try {

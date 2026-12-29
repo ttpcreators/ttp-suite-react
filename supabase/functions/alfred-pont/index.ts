@@ -59,6 +59,7 @@ import { paris } from "../_shared/rdv.ts";
 import { capturesDuKit, createurNomme, nouvellesCaptures, CLE_WHATSAPP_ATTENTE, LIEN_JOURS, STATUTS_OUVERTS, attenteWhatsApp, TYPES_A_COPIER, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lienVisio, lireSuiviWhatsApp, minutesEntre, placeCapture, poserCapture, propositionDeRef, rappelsPropres, rdvDuJour, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
 import { ACTION_VISIO, aRedemander, visiosSansSuite } from "../_shared/apresVisio.ts";
 import { capturable } from "../_shared/capturesStats.ts";
+import { creerLien } from "../_shared/lienCourtDb.ts";
 import { ligneJournal } from "../_shared/mcpJournal.ts";
 import { attachmentFromThread } from "../ttp-mcp/gmail.ts";
 import { enBase64, nomPropre, tailleBase64, typeAccepte, typeDuNom } from "../_shared/piecesJointes.ts";
@@ -267,9 +268,10 @@ Deno.serve(async (req: Request) => {
     const bucket = bucketDuChemin(path);
     if (!bucket) return json({ error: "chemin refusé" }, 400);
     const nom = nomPropre(String(body.nom ?? path.split("/").pop()));
-    const { data, error } = await getServiceClient().storage.from(bucket).createSignedUrl(path, LIEN_JOURS * 86400, { download: nom });
+    const sb = getServiceClient();
+    const { data, error } = await sb.storage.from(bucket).createSignedUrl(path, LIEN_JOURS * 86400, { download: nom });
     if (error || !data?.signedUrl) return json({ error: error?.message ?? "lien refusé (fichier pas encore arrivé ?)" }, 400);
-    return json({ ok: true, url: data.signedUrl, jours: LIEN_JOURS });
+    return json({ ok: true, url: await creerLien(sb, { type: "fichier", titre: nom, cible: path, bucket, jours: LIEN_JOURS, secours: data.signedUrl }), jours: LIEN_JOURS });
   }
 
   // Rappels et délégations d'Alfred, visibles dans la page Agents (lot 4, 6 décembre 2026).
