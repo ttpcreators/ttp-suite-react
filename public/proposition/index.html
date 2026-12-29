@@ -15,19 +15,19 @@
 
 <main id="page" hidden>
 <p class="equipe" id="equipe" hidden></p>
-<header class="une n" id="une">
+<header class="une" id="une">
   <div class="coin"><img src="/proposition/logo.png" alt="TTP Creators"><span id="pour"></span></div>
   <div><h1 id="titre"></h1>
-    <div class="bas"><p id="phrase"></p><a class="b c" id="voir" href="#idee">Voir l’idée</a><small id="mentions"></small></div></div>
+    <div class="bas"><p id="phrase"></p><a class="b p" id="voir" href="#idee">Voir l’idée</a><a class="t" id="voirPrix" href="#formules">Voir les prix</a><small id="mentions"></small></div></div>
 </header>
 
-<aside class="accord n" id="accord" aria-label="Votre accord">
+<aside class="accord" id="accord" aria-label="Votre accord">
   <p id="acTexte" role="status"></p>
   <div id="acBoutons"><button class="b" data-ac="oui">Oui</button><button class="b" data-ac="non">Non</button></div>
   <button class="t" id="acChange" hidden>Changer d’avis</button>
 </aside>
 
-<section class="film n" id="idee">
+<section class="film" id="idee">
   <div class="scene">
     <h2 id="tIdee"></h2>
     <div class="ecran" id="ecran" aria-hidden="true"></div>
@@ -44,7 +44,7 @@
 </div>
 
 <div class="fait" id="fait" role="status" hidden><span id="faitTexte"></span><button class="t" id="faitChange">Changer mon choix</button></div>
-<section class="for n" id="formules">
+<section class="for" id="formules">
   <div class="tete"><h2 id="tFormules"></h2><fieldset class="avec" id="avec" aria-label="Avec quel créateur"></fieldset></div>
   <div class="jeu"><div id="liste"></div><div class="bob" id="bob" aria-hidden="true"></div></div>
   <div class="opt" id="blocOpt"><h3>En option, sur la formule de votre choix</h3><div id="opts"></div></div>
@@ -56,18 +56,18 @@
   <div class="cond" id="blocCond"><h3>Les conditions</h3><ul id="cond"></ul></div>
 </section>
 
-<section class="fin n">
+<section class="fin">
   <div class="duo"><h2 id="tQuestion"></h2>
     <form id="fq"><p class="err" id="fqErr" role="alert" hidden></p>
       <label class="champ" for="q">Votre question à Marc<textarea id="q" required maxlength="1000"></textarea></label>
       <label class="champ" for="qnom">Votre nom<input id="qnom" autocomplete="name" maxlength="80"></label>
-      <div class="act"><button class="b c">Envoyer</button><a class="t" href="/rdv/" rel="noopener">Réserver une visio avec Marc</a></div>
+      <div class="act"><button class="b p">Envoyer</button><a class="t" href="/rdv/" rel="noopener">Réserver une visio avec Marc</a></div>
       <p id="fqok" role="status"></p></form></div>
   <footer class="pied"><img src="/proposition/logo.png" alt=""><div><p>Page privée préparée par TTP Creators. Elle n’utilise pas de cookie et ne garde pas votre adresse IP. Votre réponse sur les ouvertures reste dans votre navigateur ; les ouvertures comptées sont effacées avec la proposition, ou dès que vous changez d’avis. Si vous choisissez une formule ou posez une question, nous gardons votre nom et votre message pour vous répondre. Pour les voir ou les effacer : partnerships@ttpcreators.pro.</p><button class="t" id="revoir">Revoir mon accord sur les ouvertures</button></div></footer>
 </section>
 </main>
 
-<main id="coupe" class="coupe n" hidden><img src="/proposition/logo.png" alt="TTP Creators"><h2 id="coupeTitre"></h2><p id="coupeTexte"></p></main>
+<main id="coupe" class="coupe" hidden><img src="/proposition/logo.png" alt="TTP Creators"><h2 id="coupeTitre"></h2><p id="coupeTexte"></p></main>
 
 <dialog id="dia" aria-labelledby="dt"><form id="fd">
   <h2 id="dt"></h2><dl id="dl"></dl>

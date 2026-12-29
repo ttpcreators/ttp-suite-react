@@ -19,6 +19,8 @@ Le dossier de vente d'un créateur (onglet « Créateurs ») : accroche, photo, 
 - **Un choix est une intention**, ni commande ni contrat. Le serveur recalcule le montant ; s'il ne correspond plus, rien n'est gardé et la page se recharge. Le devis et le contrat suivent le chemin habituel.
 - **Une ouverture n'est comptée qu'avec l'accord du visiteur**, demandé sur la page (EDPB, lignes directrices 2/2023 ; CNIL, 12 mars 2026). « Aucune comptée » ne veut donc pas dire « pas venue ». S'il change d'avis, ses ouvertures sont effacées. Aucun cookie, aucune adresse IP. Les visites depuis un navigateur connecté à TTP Suite ne comptent pas. On ne dit jamais à une marque qu'on a vu son ouverture.
 - **Le lien** : 64 caractères tirés par la base, page non indexée. Toute personne qui l'a peut lire la page. « Changer le lien » s'il est parti chez la mauvaise personne.
+- **Le style** (Marc, 29 décembre 2026) : rien qui « fasse IA ». Fonds blancs ou gris très clair, jamais noirs ; le bordeaux pour les boutons, les chiffres et le choix en cours ; une seule graisse par titre (400) ; des filets de devis plutôt que des cartes, des coins droits, des photos bord à bord, jamais de texte sur une photo.
+- **Le téléphone d'abord** : les marques ouvrent le lien depuis leur boîte mail. Sous 700 px, les formules sont toutes ouvertes, prix et boutons visibles, sans la grille de photos ; « Voir les prix » est dès le premier écran. À vérifier de 320 à 430 px à chaque changement.
 - **Images et vidéos** : stockage public `pages-vente`, noms au hasard. Les images sont réencodées (le lieu de la photo est retiré). Vidéo MP4, 50 Mo au plus.
 - **Deux personnes à la fois** : chaque écriture porte la `version` lue ; la deuxième est refusée et la page se recharge.
 

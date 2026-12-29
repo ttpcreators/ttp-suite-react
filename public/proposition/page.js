@@ -9,6 +9,8 @@
   const apercu = par.get("apercu") === "1" && window.parent !== window;
   const jeton = par.get("p") || "";
   const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Sur téléphone, les formules sont des cartes toutes ouvertes (style.css, 700px).
+  const petit = matchMedia("(max-width:700px)");
 
   /** Un élément : h("p", { class: "x" }, "texte", autre). */
   const h = (tag, att, ...enfants) => {
@@ -77,12 +79,12 @@
     if (r) r.checked = true;
     for (const e of document.querySelectorAll("[data-comparer]")) {
       const c = formule(e.dataset.comparer).comparer, x = c ? base(c.avec) * c.fois - base(e.dataset.comparer) : 0;
-      e.textContent = x > 0 && base(c.avec) ? `${eur(x)} de moins que ${c.fois} fois « ${formule(c.avec).nom} ».` : "";
+      e.textContent = x > 0 && base(c.avec) ? fr(`${eur(x)} de moins que ${c.fois} fois « ${formule(c.avec).nom} ».`) : "";
     }
     for (const e of document.querySelectorAll("[data-li]")) {
       const o = e.dataset.li === f;
       e.classList.toggle("on", o);
-      e.querySelector("[data-f]").setAttribute("aria-expanded", o);
+      e.querySelector("[data-f]").setAttribute("aria-expanded", o || petit.matches);
     }
     const x = formule(f);
     [...$("bob").children].forEach((e, i) => {
@@ -116,7 +118,7 @@
       if (o.video && !calme) new IntersectionObserver(([x]) => (x.isIntersecting ? fond.play().catch(() => {}) : fond.pause())).observe(fond);
     }
     $("pour").textContent = `Pour ${P.marque}`;
-    pose("titre", o.fin ? h("span", {}, fr(o.fin)) : "", o.gras ? h("b", {}, fr(o.gras)) : "");
+    pose("titre", o.fin ? h("span", {}, fr(o.fin)) : "", o.fin && o.gras ? " " : "", o.gras ? h("b", {}, fr(o.gras)) : "");
     // Un grand titre long rapetisse au lieu de déborder.
     const long = Math.max(...`${o.fin} ${o.gras}`.split(/\s+/).map((m) => m.length), (o.fin.length + o.gras.length) / 3.4);
     $("titre").style.setProperty("--t", Math.min(1, 11 / Math.max(1, long)).toFixed(3));
@@ -127,6 +129,7 @@
     const T = P.idee.temps;
     $("idee").hidden = !T.length;
     $("voir").textContent = T.length ? "Voir l’idée" : "Voir les formules";
+    $("voirPrix").hidden = !T.length;
     $("voir").href = T.length ? "#idee" : "#formules";
     titre("tIdee", P.idee);
     $("idee").style.setProperty("--n", T.length);
@@ -157,7 +160,8 @@
     pose("liste", P.formules.map((x) => h("div", { class: "li", "data-li": x.id },
       h("h3", {}, h("button", { "data-f": x.id, "aria-controls": `p-${x.id}` }, h("span", {}, fr(x.nom)), h("span", { "data-prix": x.id }))),
       h("div", { class: "pli", id: `p-${x.id}` }, h("div", {}, x.phrase ? h("p", {}, fr(x.phrase)) : "", h("p", {}, x.contenu ? `${fr(x.contenu)} ` : "", h("span", { "data-comparer": x.comparer ? x.id : null })),
-        h("button", { class: "b c", "data-choix": x.id }, "Je choisis celle-ci"))))));
+        x.mois.length > 1 ? h("p", { class: "mens" }, fr(`${x.mois.join(", ")}${x.parMois ? ` : ${x.parMois}${/mois/i.test(x.parMois) ? "" : " par mois"}` : ""}.`)) : "",
+        h("button", { class: "b p", "data-choix": x.id }, "Je choisis celle-ci"))))));
     const mois = Math.max(0, ...P.formules.map((x) => x.mois.length));
     const visuels = [...T.map((t) => t.image), ...P.createurs.map((c) => c.photo)].filter(Boolean);
     pose("bob", Array.from({ length: mois }, (_, i) => h("figure", {}, h("div", {}, visuels.length ? image(visuels[i % visuels.length], "") : h("span", { class: "num" }, String(i + 1))), h("figcaption"))));
