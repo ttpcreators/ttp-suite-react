@@ -2491,6 +2491,18 @@ create policy briefs_creator_update on public.briefs for update to authenticated
 -- bas, dans la section « Espace créateur : brief lu, concept… »
 -- (sql/2026-11-23-espace-createur-collab.sql), après les colonnes qu'elle lit.
 
+-- Réglage des mails par créateur (alias, libellé facultatif, activation) : la vue juste après lit l'alias.
+-- Ses règles d'accès sont plus bas, section « Mails » de l'Espace Créateur.
+create table if not exists public.creator_mail_settings (
+  creator     text primary key,                 -- = creators.name (même clé que my_creator())
+  alias       text,                             -- ex. lea@ttpcreators.pro
+  label_id    text,                             -- id du libellé Gmail du créateur (facultatif)
+  label_name  text,
+  enabled     boolean not null default false,   -- le créateur voit l'onglet « Mails »
+  updated_at  timestamptz not null default now()
+);
+alter table public.creator_mail_settings enable row level security;
+
 -- 6) MEDIA KIT PUBLIC : les tarifs ne sont JAMAIS lisibles par l'API publique, case
 --    « Prix masqués » cochée ou non (décision de Marc, sql/2026-12-05-mediakit-sans-tarifs).
 --    `aliasMail` = l'alias principal du créateur, seulement en @ttpcreators.pro, écrit en
@@ -2590,15 +2602,7 @@ alter function public.creator_roadmap_guard() set search_path = public;
 -- « Écrire à mon manager ». Aucun contenu de mail n'est stocké.
 -- ════════════════════════════════════════════════════════════════════════════
 
--- 1) Réglage par créatrice : alias Gmail + libellé manuel facultatif + activation.
-create table if not exists public.creator_mail_settings (
-  creator     text primary key,                 -- = creators.name (même clé que my_creator())
-  alias       text,                             -- ex. lea@ttpcreators.pro
-  label_id    text,                             -- id du libellé Gmail « Créatrices/Léa » (facultatif)
-  label_name  text,
-  enabled     boolean not null default false,   -- la créatrice voit l'onglet « Mails »
-  updated_at  timestamptz not null default now()
-);
+-- 1) Réglage par créateur : table créée plus haut, avant la vue public_mediakit qui la lit.
 alter table public.creator_mail_settings enable row level security;
 -- Un alias = un seul créateur, jamais une boîte partagée (sql/2026-10-14-mails-fiabilite).
 create unique index if not exists creator_mail_settings_alias_uidx
@@ -5176,6 +5180,7 @@ begin
 exception when others then
   return new;
 end $$;
+revoke execute on function public.envoi_file_fiches_contactees() from public, anon, authenticated;
 drop trigger if exists envoi_file_fiches_contactees on public.envoi_file;
 create trigger envoi_file_fiches_contactees after update of statut on public.envoi_file
   for each row execute function public.envoi_file_fiches_contactees();
@@ -5238,6 +5243,7 @@ begin
   end if;
   return new;
 end $$;
+revoke execute on function public.idea_link_guard() from public, anon, authenticated;
 drop trigger if exists events_idea_link_guard on public.events;
 create trigger events_idea_link_guard before insert or update of idea_id on public.events
   for each row execute function public.idea_link_guard();
@@ -5468,6 +5474,8 @@ returns table (id uuid, text text, creator text, status text, echeance text, cre
    limit 500;
 $$;
 
+-- Relancer ce fichier : la version finale (plus bas) rend une colonne de plus, elle s'enlève d'abord.
+drop function if exists public.fl_taches(text);
 create or replace function public.fl_taches(p_creator text default null)
 returns table (id uuid, text text, descr text, due text, creator text, priority text,
                done boolean, created_at timestamptz)
@@ -6238,6 +6246,10 @@ create policy liens_courts_lire on public.liens_courts for select to authenticat
 drop policy if exists liens_courts_creer on public.liens_courts;
 create policy liens_courts_creer on public.liens_courts for insert to authenticated
   with check (type = 'fichier' and bucket = 'documents' and (select public.is_agency()) and not (select public.is_freelance()));
+-- Règle de toute nouvelle table : jamais pour un freelance (le bloc général est passé avant cette table).
+drop policy if exists sans_freelance on public.liens_courts;
+create policy sans_freelance on public.liens_courts as restrictive for all to authenticated
+  using (not (select public.is_freelance())) with check (not (select public.is_freelance()));
 
 -- Copie des fichiers dans Google Drive (sql/2026-12-29-copie-fichiers.sql, fonction copie-fichiers) :
 -- le registre, les fichiers qui restent à copier et les totaux de Paramètres. Serveur seulement.
