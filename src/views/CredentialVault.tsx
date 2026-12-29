@@ -11,7 +11,7 @@ import { TitreChamp } from "@/components/ui/titre-champ";
  * plus dans l'app (choix de Marc, 2 nov. 2026, audit n° 29) : ils vivent dans un
  * gestionnaire de mots de passe. Un ancien mot de passe encore en base n'est jamais
  * affiché ni copié ; il est conservé tel quel à l'enregistrement, en attendant sa purge.
- * Utilisé dans Accès → sous-page « E-mails créateurs ».
+ * Utilisé dans Accès → sous-page « Boîtes mail ».
  */
 type CredEntry = { id: string; label: string; email: string; password?: string; note: string };
 const CRED_KEY = "credVault";
@@ -79,7 +79,7 @@ export function CredentialVault() {
         <div className="flex items-center gap-2">
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><KeyRound className="h-4 w-4" /></span>
           <div>
-            <div className="text-sm font-semibold text-foreground">Boîtes e-mail des créateurs</div>
+            <div className="text-sm font-semibold text-foreground">Boîtes mail des créateurs</div>
             <div className="text-[11px] text-faint">Les boîtes que tu gères. Agence uniquement. Les mots de passe ne sont plus dans l'app : garde-les dans ton gestionnaire de mots de passe.</div>
           </div>
         </div>
@@ -100,7 +100,7 @@ export function CredentialVault() {
           </div>
         ) : rows.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border bg-panel/40 px-4 py-8 text-center text-[13px] text-muted-foreground">
-            Aucune boîte enregistrée. « Ajouter » crée une entrée (créateur, e-mail, note).
+            Aucune boîte enregistrée. « Ajouter » crée une entrée (créateur, mail, note).
           </div>
         ) : (
           <div className="flex flex-col gap-3">
@@ -121,10 +121,10 @@ export function CredentialVault() {
                 </div>
 
                 {/* E-mail */}
-                <label className="mb-1 block text-[12px] font-medium text-muted-foreground"><TitreChamp>Adresse e-mail</TitreChamp></label>
+                <label className="mb-1 block text-[12px] font-medium text-muted-foreground"><TitreChamp>Adresse mail</TitreChamp></label>
                 <div className="mb-2 flex items-center gap-2">
                   <input value={r.email} onChange={(e) => edit(r.id, { email: e.target.value })} placeholder="prenom@domaine.com" autoComplete="off" spellCheck={false} className={CIN} />
-                  <button type="button" onClick={() => copy(r.email, "E-mail")} title="Copier l'e-mail" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+                  <button type="button" onClick={() => copy(r.email, "Mail")} title="Copier le mail" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
                     <Copy className="h-4 w-4" />
                   </button>
                 </div>

@@ -869,7 +869,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
       ...(sec !== "contacter" && sec !== "roster" ? [{ key: "tocontact", label: "Ranger « À contacter »", icon: PhoneOutgoing, onClick: () => act({ c }, "contacter") }] : []),
       ...(canPass(sec) ? [{ key: "pass", label: "Écarter", icon: X, onClick: () => act({ c }, "pas") }] : []),
       ...(sec === "pas" && !inPool ? [{ key: "back", label: "Remettre à trier", icon: RotateCcw, onClick: () => void untriage(c) }] : []),
-      ...(c.data?.email ? [{ key: "mail", label: "Copier l'email", icon: Mail, onClick: () => { void navigator.clipboard?.writeText(c.data?.email ?? ""); toast("Email copié ✓"); } }] : []),
+      ...(c.data?.email ? [{ key: "mail", label: "Copier le mail", icon: Mail, onClick: () => { void navigator.clipboard?.writeText(c.data?.email ?? ""); toast("Mail copié ✓"); } }] : []),
     ];
   };
 
@@ -881,7 +881,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
     if (!d) return out;
     if (b) out.push(...b.flags.map((f) => `${f}.`));
     if (d.agency) out.push(`Sa bio ou son lien parle peut-être d'une agence (« ${d.agency} ») : vérifie avant d'écrire.`);
-    if (!d.email && !c.why) out.push(d.platform === "youtube" ? "Pas d'email trouvé sur la chaîne." : "Pas d'email trouvé : écris-lui plutôt en message Instagram.");
+    if (!d.email && !c.why) out.push(d.platform === "youtube" ? "Pas de mail trouvé sur la chaîne." : "Pas de mail trouvé : écris-lui plutôt en message Instagram.");
     return out;
   };
 
@@ -938,7 +938,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
               {inPool?.last_contacted && <span className="inline-flex h-5 items-center rounded-full bg-field px-2 text-[11px] font-medium text-muted-foreground">Contacté le {fmtDay(inPool.last_contacted)}</span>}
             </div>
             {d?.email && (
-              <button type="button" onClick={() => { void navigator.clipboard?.writeText(d.email ?? ""); toast("Email copié ✓"); }} title={d.emailFrom === "lien" ? "Trouvé sur son lien en bio · copier" : "Trouvé dans sa bio · copier"} className="mt-2 flex max-w-full items-center gap-1.5 rounded-full bg-field px-3 py-1 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover">
+              <button type="button" onClick={() => { void navigator.clipboard?.writeText(d.email ?? ""); toast("Mail copié ✓"); }} title={d.emailFrom === "lien" ? "Trouvé sur son lien en bio · copier" : "Trouvé dans sa bio · copier"} className="mt-2 flex max-w-full items-center gap-1.5 rounded-full bg-field px-3 py-1 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover">
                 <Mail className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{d.email}</span>{d.emailFrom === "lien" ? <span className="text-muted-foreground">(lien)</span> : null}
               </button>
             )}
@@ -1223,8 +1223,8 @@ function CreatorFinder({ paused }: { paused: boolean }) {
                   <p className="text-[11px] leading-snug text-muted-foreground">Une ville, une niche ou une langue : l'app cherche le mot dans la bio et le nom.</p>
                 </div>
               </FilterChip>
-              <FilterChip label={emailF === "avec" ? "Avec email" : emailF === "sans" ? "Sans email" : "Email"} active={emailF !== "tous"} onClear={() => setEmailF("tous")}>
-                <OptionList value={emailF} onPick={(v) => setEmailF(v as typeof emailF)} options={[{ value: "tous", label: "Tous" }, { value: "avec", label: "Avec email", hint: "Tu peux lui écrire tout de suite depuis l'app." }, { value: "sans", label: "Sans email" }]} />
+              <FilterChip label={emailF === "avec" ? "Avec mail" : emailF === "sans" ? "Sans mail" : "Mail"} active={emailF !== "tous"} onClear={() => setEmailF("tous")}>
+                <OptionList value={emailF} onPick={(v) => setEmailF(v as typeof emailF)} options={[{ value: "tous", label: "Tous" }, { value: "avec", label: "Avec mail", hint: "Tu peux lui écrire tout de suite depuis l'app." }, { value: "sans", label: "Sans mail" }]} />
               </FilterChip>
               <FilterChip label={agencyF === "sans" ? "Sans agence" : agencyF === "avec" ? "Déjà en agence" : "Agence"} active={agencyF !== "toutes"} onClear={() => setAgencyF("toutes")}>
                 <OptionList value={agencyF} onPick={(v) => setAgencyF(v as typeof agencyF)} options={[{ value: "toutes", label: "Toutes" }, { value: "sans", label: "Sans agence" }, { value: "avec", label: "Déjà en agence", hint: "Un indice dans la bio ou le lien (management, booking…), pas une certitude." }]} />
@@ -1350,7 +1350,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
                             const t = last.mode === "similaire" ? `${c.count} marque${c.count > 1 ? "s" : ""} en commun` : last.mode === "yt-brand" ? `${c.count} vidéo${c.count > 1 ? "s" : ""} sur la marque` : `cité ${c.count}×`;
                             metas.push({ key: "count", text: t, node: <span className={chip}>{t}</span> });
                           }
-                          if (d?.email) metas.push({ key: "mail", text: d.email, node: <span title={d.email} className={chip}><Mail className="mr-1 h-3 w-3" /> Email</span> });
+                          if (d?.email) metas.push({ key: "mail", text: d.email, node: <span title={d.email} className={chip}><Mail className="mr-1 h-3 w-3" /> Mail</span> });
                           if (inPool) metas.push({ key: "pool", text: KIND_ONE[inPool.kind], node: <span title={`Dans le ${KIND_LIST[inPool.kind]}`} className="inline-flex h-5 items-center rounded-full border border-border px-2 text-[11px] font-medium text-muted-foreground">{KIND_ONE[inPool.kind]}</span> });
                           if (inPool?.last_contacted) {
                             const t = `Contacté le ${fmtDay(inPool.last_contacted)}`;

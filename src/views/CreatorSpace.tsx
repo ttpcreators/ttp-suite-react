@@ -1357,7 +1357,7 @@ export function CreatorSpace({
     }
     const email = giContactEmail.trim().toLowerCase();
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-      toast(t("Email de l'interlocuteur invalide"));
+      toast(t("Mail de l'interlocuteur invalide"));
       return;
     }
     // RLS : le créateur ne peut insérer QUE pour lui-même (creator = name).
@@ -3192,7 +3192,7 @@ export function CreatorSpace({
                 </Groupe>
                 <Groupe>
                   <TextField label={t("Interlocuteur")} value={giContactName} onChange={setGiContactName} placeholder={t("ex Julie (RP)")} className="sm:min-w-[140px] flex-1" />
-                  <TextField label={t("Email interlocuteur")} value={giContactEmail} onChange={setGiContactEmail} type="email" placeholder={t("julie@marque.com")} className="sm:min-w-[170px] flex-1" />
+                  <TextField label={t("Mail de l'interlocuteur")} value={giContactEmail} onChange={setGiContactEmail} type="email" placeholder={t("julie@marque.com")} className="sm:min-w-[170px] flex-1" />
                 </Groupe>
               </InlineForm>
 
@@ -4015,7 +4015,7 @@ export function CreatorSpace({
                 <TextField label={t("Marque / société")} value={ctBrand} onChange={setCtBrand} placeholder={t("ex Sephora")} />
                 <TextField label={t("Nom du contact")} value={ctPerson} onChange={setCtPerson} placeholder={t("ex Julie Martin")} />
                 <TextField label={t("Rôle")} value={ctRole} onChange={setCtRole} placeholder={t("ex Responsable partenariats")} />
-                <TextField label={t("Email")} value={ctEmail} onChange={setCtEmail} placeholder={t("ex julie@marque.com")} />
+                <TextField label={t("Adresse mail")} value={ctEmail} onChange={setCtEmail} placeholder={t("ex julie@marque.com")} />
                 <TextField label={t("Téléphone")} value={ctPhone} onChange={setCtPhone} placeholder={t("ex 06 12 34 56 78")} />
               </InlineForm>
               <div className="flex flex-col gap-3">
@@ -4028,7 +4028,7 @@ export function CreatorSpace({
                         <TextField label={t("Marque / société")} value={ceBrand} onChange={setCeBrand} placeholder={t("ex Sephora")} />
                         <TextField label={t("Nom du contact")} value={cePerson} onChange={setCePerson} placeholder={t("ex Julie Martin")} />
                         <TextField label={t("Rôle")} value={ceRole} onChange={setCeRole} placeholder={t("ex Responsable partenariats")} />
-                        <TextField label={t("Email")} value={ceEmail} onChange={setCeEmail} placeholder={t("ex julie@marque.com")} />
+                        <TextField label={t("Adresse mail")} value={ceEmail} onChange={setCeEmail} placeholder={t("ex julie@marque.com")} />
                         <TextField label={t("Téléphone")} value={cePhone} onChange={setCePhone} placeholder={t("ex 06 12 34 56 78")} />
                       </InlineForm>
                     ) : (
@@ -4101,7 +4101,7 @@ export function CreatorSpace({
                       </button>
                     </div>
                     <div className="flex flex-col gap-2">
-                      {contactField(t("Email"), contactView.email)}
+                      {contactField(t("Adresse mail"), contactView.email)}
                       {contactField(t("Téléphone"), contactView.phone)}
                       {contactField(t("Personne"), contactView.person && contactView.person !== "—" ? contactView.person : null)}
                       {contactField(t("Rôle"), contactView.role)}
@@ -5215,8 +5215,8 @@ export function CreatorSpace({
                       {editInput(t("Ville"), "ville")}
                       {/* Son propre numéro proposé, sauf quand l'agence modifie la fiche depuis la preview. */}
                       {editInput(t("Téléphone"), "phone", undefined, preview ? "tel" : "telPerso")}
-                      {editInput(t("Email perso"), "email", undefined, "email")}
-                      {editInput(t("Email pro"), "email_pro", undefined, "email")}
+                      {editInput(t("Mail perso"), "email", undefined, "email")}
+                      {editInput(t("Mail pro"), "email_pro", undefined, "email")}
                       {editInput(t("Instagram"), "instagram", undefined, "handle")}
                       {editInput(t("TikTok"), "tiktok", undefined, "handle")}
                       {editInput(t("Adresse"), "address")}
@@ -5309,8 +5309,8 @@ export function CreatorSpace({
                           {coordRow(t("Naissance"), frDate(creator?.birth))}
                           {coordRow(t("Instagram"), creator?.instagram ?? null, true)}
                           {coordRow(t("TikTok"), creator?.tiktok ?? null, true)}
-                          {coordRow(t("Email perso"), creator?.email ?? null, true, true)}
-                          {coordRow(t("Email pro"), creator?.email_pro ?? null, true, true)}
+                          {coordRow(t("Mail perso"), creator?.email ?? null, true, true)}
+                          {coordRow(t("Mail pro"), creator?.email_pro ?? null, true, true)}
                           {coordRow(t("Adresse"), creator?.address ?? null, true, true)}
                         </motion.div>
                       )}

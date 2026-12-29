@@ -1747,7 +1747,7 @@ export function CreatorMailsAgency({ creator, suggestedAlias, initialThreadId, i
   const submit = async () => {
     const a = alias.trim().toLowerCase();
     if (a && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a)) {
-      toast("Alias invalide : il faut une adresse e-mail complète");
+      toast("Alias invalide : il faut une adresse mail complète");
       return;
     }
     // Sinon elle verrait TOUS les mails de cette boîte, pas seulement les siens.

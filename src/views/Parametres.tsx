@@ -160,12 +160,12 @@ const ENTRIES: Entry[] = [
   },
   {
     id: "activite", label: "Activité et alertes", group: "Notifications", icon: History, tile: TONE_SOLID.ok,
-    hint: "Ce que font l'équipe et les créateurs, les emails reçus et les bugs.",
+    hint: "Ce que font l'équipe et les créateurs, les mails reçus et les bugs.",
     sections: [
       { title: "Équipe agence", keywords: ["prénom", "collègue", "équipe", "cloche"] },
       { title: "Activité des créateurs", keywords: ["créateur", "cloche"] },
       { title: "Créateurs prévenus", keywords: ["créateur", "notification", "téléphone", "activées"] },
-      { title: "Emails", keywords: ["mail", "gmail", "boîte"] },
+      { title: "Mails", keywords: ["mail", "gmail", "boîte"] },
       { title: "Alertes techniques", keywords: ["bug", "erreur", "diagnostic"] },
     ],
   },
@@ -1656,9 +1656,9 @@ export function Parametres() {
               <PrefRow label="Afficher dans la cloche" hint="L'activité des 7 derniers jours en haut des notifications de l'app." checked={on(prefs.bellCreatorActivity)} onChange={(v) => setPref("bellCreatorActivity", v)} />
             </Card>
             <CreateursPrevenusCard />
-            <Card title="Emails" hint="Quand un email arrive sur la boîte de l'agence (Gmail connecté).">
+            <Card title="Mails" hint="Quand un mail arrive sur la boîte de l'agence (Gmail connecté).">
               <PrefRow label="Notification sur le téléphone" hint="Dès qu'un mail arrive. Regroupés s'il y en a plus de 3." checked={on(prefs.emailReceivedPush)} onChange={(v) => setPref("emailReceivedPush", v)} />
-              <PrefRow label="Afficher dans la cloche" hint="Les nouveaux emails en haut des notifications de l'app." checked={on(prefs.emailReceivedBell)} onChange={(v) => setPref("emailReceivedBell", v)} />
+              <PrefRow label="Afficher dans la cloche" hint="Les nouveaux mails en haut des notifications de l'app." checked={on(prefs.emailReceivedBell)} onChange={(v) => setPref("emailReceivedBell", v)} />
               <PrefRow label="Créer les tâches toutes seules" hint="Quand une marque demande quelque chose par mail, la tâche se crée toute seule." checked={on(prefs.mailTasks)} onChange={(v) => setPref("mailTasks", v)} />
             </Card>
             <Card title="DM Instagram" hint="Quand quelqu'un écrit au compte Instagram de l'agence.">

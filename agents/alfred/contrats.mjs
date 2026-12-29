@@ -522,12 +522,12 @@ const AGENCE_CHAMPS = [
 	},
 	{
 		key: "email",
-		label: "E-mail de contact",
+		label: "Mail de contact",
 		keyboard: "email"
 	},
 	{
 		key: "emailPartenariats",
-		label: "E-mail des partenariats",
+		label: "Mail des partenariats",
 		keyboard: "email",
 		help: "L'adresse que les talents affichent sur leurs profils (contrat de représentation)."
 	},
@@ -903,7 +903,7 @@ const RC_FIELDS = [
 	},
 	{
 		key: "talentEmailPro",
-		label: "Email professionnel géré",
+		label: "Mail professionnel géré",
 		type: "text",
 		default: "",
 		group: "Talent",
@@ -997,14 +997,14 @@ const RC_FIELDS = [
 	},
 	{
 		key: "essaiParEmail",
-		label: "Résiliation d'essai par email admise",
+		label: "Résiliation d'essai par mail admise",
 		type: "bool",
 		default: "false",
 		group: "Durée"
 	},
 	{
 		key: "resiliationLibre",
-		label: "Résiliation libre à tout moment (e-mail ou message)",
+		label: "Résiliation libre à tout moment (mail ou message)",
 		type: "bool",
 		default: "false",
 		group: "Durée",
@@ -1019,11 +1019,11 @@ const RC_FIELDS = [
 	},
 	{
 		key: "art6Souple",
-		label: "Article 6 simplifié : fin à tout moment par e-mail",
+		label: "Article 6 simplifié : fin à tout moment par mail",
 		type: "bool",
 		default: "false",
 		group: "Durée",
-		help: "Durée indéterminée, résiliation libre par e-mail avec le préavis de dénonciation ci-dessus (30 jours par défaut), sans recommandé ni périodes de reconduction. Remplace aussi l'article 10.1."
+		help: "Durée indéterminée, résiliation libre par mail avec le préavis de dénonciation ci-dessus (30 jours par défaut), sans recommandé ni périodes de reconduction. Remplace aussi l'article 10.1."
 	},
 	{
 		key: "modeCommission",

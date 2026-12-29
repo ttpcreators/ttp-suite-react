@@ -147,7 +147,7 @@ export function FindContactsDialog({ initialCompany = "", knownEmails, knownPeop
       if (!created) return toast("Contact non créé, réessaie");
       setAdded((a) => ({ ...a, [p.id]: email }));
       remember({ [p.id]: { ...(seenOf(p.id) ?? p), ...p, at: Date.now(), email, added: true } });
-      toast(email ? `${p.name} ajouté à Contacts avec son email ✓` : `${p.name} ajouté à Contacts (email introuvable)`);
+      toast(email ? `${p.name} ajouté à Contacts avec son mail ✓` : `${p.name} ajouté à Contacts (mail introuvable)`);
       onAdded();
       void feCredits().then(setBalance).catch(() => {});
     } finally {
@@ -174,20 +174,20 @@ export function FindContactsDialog({ initialCompany = "", knownEmails, knownPeop
           </div>
           <div className="truncate text-[13px] text-muted-foreground">{p.title || "Poste non précisé"}</div>
           <div className="truncate text-[12px] text-faint">{[p.company, p.location, when ? `trouvé le ${new Date(when).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}` : ""].filter(Boolean).join(" · ")}</div>
-          {email ? <div className="mt-0.5 truncate text-[12.5px] font-medium text-primary">{email}</div> : (p.id in added) ? <div className="mt-0.5 text-[12.5px] text-muted-foreground">Email introuvable</div> : null}
+          {email ? <div className="mt-0.5 truncate text-[12.5px] font-medium text-primary">{email}</div> : (p.id in added) ? <div className="mt-0.5 text-[12.5px] text-muted-foreground">Mail introuvable</div> : null}
         </div>
         <button
           type="button"
           onClick={() => void add(p)}
           disabled={done || !!adding}
-          title={done ? "Déjà dans tes contacts" : "Crée la fiche contact et cherche son email pro (1 crédit s'il est trouvé)"}
+          title={done ? "Déjà dans tes contacts" : "Crée la fiche contact et cherche son mail pro (1 crédit s'il est trouvé)"}
           className={cn(
             "flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-colors disabled:cursor-default",
             done ? "bg-ok/10 text-ok" : "bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50",
           )}
         >
           {adding === p.id ? <Spin size={13} /> : done ? <Check className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
-          <span className="max-sm:hidden">{done ? "Dans Contacts" : adding === p.id ? "Recherche de l'email…" : "Ajouter à Contacts"}</span>
+          <span className="max-sm:hidden">{done ? "Dans Contacts" : adding === p.id ? "Recherche du mail…" : "Ajouter à Contacts"}</span>
         </button>
       </div>
     );
@@ -210,7 +210,7 @@ export function FindContactsDialog({ initialCompany = "", knownEmails, knownPeop
         <div className="flex items-start gap-3 px-6 pb-2 pt-5">
           <div className="min-w-0 flex-1">
             <h2 className="text-[20px] font-bold tracking-[-0.01em] text-foreground">Trouver des contacts</h2>
-            <p className="mt-0.5 text-[13px] text-muted-foreground">Les bonnes personnes d'une marque, avec leur email pro.</p>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">Les bonnes personnes d'une marque, avec leur mail pro.</p>
           </div>
           {balance != null && (
             <span className="mt-1 shrink-0 rounded-full bg-field px-3 py-1 text-[12px] font-medium tabular-nums text-muted-foreground" title="Crédits FullEnrich restants">
@@ -281,7 +281,7 @@ export function FindContactsDialog({ initialCompany = "", knownEmails, knownPeop
                 <button key={o.l} type="button" aria-pressed={france === o.v} onClick={() => setFrance(o.v)} className={cn("h-8 rounded-full px-3.5 text-[12.5px] font-medium transition-colors", france === o.v ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{o.l}</button>
               ))}
             </div>
-            <span className="text-[11.5px] text-faint">0,25 crédit par personne trouvée · 1 crédit par email trouvé</span>
+            <span className="text-[11.5px] text-faint">0,25 crédit par personne trouvée · 1 crédit par mail trouvé</span>
           </div>
         </form>
 

@@ -554,7 +554,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
   };
 
   const openMail = (r: Row) => {
-    if (!r.email || !EMAIL_RE.test(r.email)) { toast(`Ce ${K.one} n'a pas d'email valide`); return; }
+    if (!r.email || !EMAIL_RE.test(r.email)) { toast(`Ce ${K.one} n'a pas de mail valide`); return; }
     setMailRow(r);
     setSubject("Collaboration avec TTP Creators");
     setMessage(`Bonjour ${r.name.split(" ")[0] || ""},\n\n`);
@@ -573,7 +573,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
       const next = (rows ?? []).map((r) => (r.id === mailRow.id ? { ...r, last_contacted: when } : r));
       setRows(next); setCache(K.cache, next);
       const saved = await dbUpdate(K.table, mailRow.id, { last_contacted: when }).catch(() => false);
-      toast(saved ? `Email envoyé à ${mailRow.name} ✓` : `Email envoyé à ${mailRow.name}, mais le suivi n'a pas été enregistré`);
+      toast(saved ? `Mail envoyé à ${mailRow.name} ✓` : `Mail envoyé à ${mailRow.name}, mais le suivi n'a pas été enregistré`);
       setMailRow(null);
     } finally {
       setSending(false);
@@ -790,12 +790,12 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
             <div className="mt-4 flex items-center gap-3 rounded-[20px] bg-panel p-3">
               <IconTile size="sm"><Mail /></IconTile>
               <div className="min-w-0 flex-1">
-                <div className="text-[11px] text-muted-foreground">Email trouvé</div>
+                <div className="text-[11px] text-muted-foreground">Mail trouvé</div>
                 <a href={`mailto:${r.email}`} className="block truncate text-[13px] font-medium text-foreground hover:underline">{r.email}</a>
               </div>
               <button
                 type="button"
-                onClick={() => { void navigator.clipboard?.writeText(r.email ?? "").then(() => toast("Email copié ✓"), () => toast("Copie impossible")); }}
+                onClick={() => { void navigator.clipboard?.writeText(r.email ?? "").then(() => toast("Mail copié ✓"), () => toast("Copie impossible")); }}
                 className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-field px-3 text-[12px] font-semibold text-foreground transition-colors hover:bg-rowhover"
               >
                 <Copy className="h-3.5 w-3.5" /> Copier
@@ -867,7 +867,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
             </button>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" disabled={!r.email} title={r.email ? `Écrire à ${r.name}` : "Pas d'email dans la fiche"} onClick={() => fromSheet(() => openMail(r))} className={btn2}>
+            <button type="button" disabled={!r.email} title={r.email ? `Écrire à ${r.name}` : "Pas de mail dans la fiche"} onClick={() => fromSheet(() => openMail(r))} className={btn2}>
               <Send className="h-3.5 w-3.5" /> Écrire
             </button>
             <button type="button" disabled={st === "ecarte"} onClick={() => void setStatus(r.id, "ecarte")} className={btn2}>
@@ -1012,7 +1012,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
           <InlineForm open={formOpen} title={editId ? K.editTitle : K.newTitle} onClose={() => setFormOpen(false)} onSubmit={submit} submitLabel={editId ? "Enregistrer" : "Ajouter"}>
             <TextField label="Nom" value={fName} onChange={setFName} placeholder={K.namePh} className="min-w-[200px] flex-[2]" />
             <TextField label="Compte Instagram ou YouTube" value={fHandle} onChange={setFHandle} placeholder={K.handlePh} className="min-w-[150px] flex-1" keyboard="handle" />
-            <TextField label="Email" value={fEmail} onChange={setFEmail} type="email" placeholder={K.emailPh} className="min-w-[180px] flex-1" />
+            <TextField label="Mail" value={fEmail} onChange={setFEmail} type="email" placeholder={K.emailPh} className="min-w-[180px] flex-1" />
             <div className="flex min-w-full flex-col gap-1 max-md:gap-2.5 max-md:rounded-[24px] max-md:bg-surface max-md:p-4">
               <span className="text-[12px] font-medium text-muted-foreground">{K.catLabel} <span className="font-normal text-faint">(vide : l'app la devine via Instagram)</span></span>
               <div className="flex flex-wrap gap-1.5">

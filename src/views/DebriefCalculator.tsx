@@ -607,7 +607,7 @@ export function DebriefCalculator({
         </div>
         {shots.length === 0 ? (
           <div className="text-[11px] text-faint">
-            Ajoute les captures de statistiques envoyées par le créateur. Elles sont jointes au bilan envoyé à la marque (e-mail et PDF).
+            Ajoute les captures de statistiques envoyées par le créateur. Elles sont jointes au bilan envoyé à la marque (mail et PDF).
           </div>
         ) : (
           <div className="flex flex-wrap gap-2">

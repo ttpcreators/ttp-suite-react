@@ -112,7 +112,7 @@ export function RecipientPicker({
               setQ("");
             }
           }}
-          placeholder={tag ? `Rechercher dans « ${tag} » ou taper un email…` : "Rechercher un contact ou taper un email…"}
+          placeholder={tag ? `Rechercher dans « ${tag} » ou taper un mail…` : "Rechercher un contact ou taper un mail…"}
           className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
         />
         {showList && (

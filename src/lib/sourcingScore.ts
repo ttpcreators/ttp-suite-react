@@ -64,7 +64,7 @@ function byShare(points: number, max: number, known: boolean): Pick<ScoreFactor,
 function common(d: ScoreInput, paid: boolean, quiet: number, activeDays: number): ScoreFactor[] {
   return [
     { key: "deals", label: "Partenariats", points: paid ? 15 : 0, max: 15, verdict: paid ? "Fort" : "Aucun", tone: paid ? "ok" : "closed" },
-    { key: "email", label: "Email", points: d.email ? 10 : 0, max: 10, verdict: d.email ? "Fort" : "Aucun", tone: d.email ? "ok" : "closed" },
+    { key: "email", label: "Mail", points: d.email ? 10 : 0, max: 10, verdict: d.email ? "Fort" : "Aucun", tone: d.email ? "ok" : "closed" },
     { key: "agency", label: "Agence", points: d.agency ? 0 : 10, max: 10, verdict: d.agency ? "Faible" : "Fort", tone: d.agency ? "wait" : "ok" },
     {
       key: "active",

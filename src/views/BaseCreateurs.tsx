@@ -370,7 +370,7 @@ export function BaseCreateurs() {
             </div>
           )}
           <p className="text-[11px] text-faint">
-            En gris : la niche et la ville devinées dans la bio. Les emails ne sont jamais montrés aux marques.
+            En gris : la niche et la ville devinées dans la bio. Les adresses mail ne sont jamais montrées aux marques.
           </p>
         </>
       ) : (
@@ -483,7 +483,7 @@ function CreatorDetail({ c, onMeta, onScouting, onRetirer, onRemettre }: Paramet
           {d.perWeek != null && <><dt className="text-muted-foreground"><TitreChamp lecture>Rythme</TitreChamp></dt><dd className="text-foreground">{d.perWeek} post{d.perWeek > 1 ? "s" : ""} par semaine</dd></>}
           {d.lastPost && <><dt className="text-muted-foreground"><TitreChamp lecture>Dernier post</TitreChamp></dt><dd className="text-foreground">{fmtAgo(d.lastPost)}</dd></>}
           {d.agency && <><dt className="text-muted-foreground"><TitreChamp lecture>Agence</TitreChamp></dt><dd className="text-foreground">{d.agency}</dd></>}
-          {d.email && <><dt className="text-muted-foreground"><TitreChamp lecture>Email (interne)</TitreChamp></dt><dd className="break-all text-foreground">{d.email}</dd></>}
+          {d.email && <><dt className="text-muted-foreground"><TitreChamp lecture>Mail (interne)</TitreChamp></dt><dd className="break-all text-foreground">{d.email}</dd></>}
           {d.website && <><dt className="text-muted-foreground"><TitreChamp lecture>Site</TitreChamp></dt><dd className="break-all text-foreground">{d.website}</dd></>}
           {!!d.deals?.length && <><dt className="text-muted-foreground"><TitreChamp lecture>Partenariats</TitreChamp></dt><dd className="text-foreground">{d.deals.map((b) => `@${b}`).join(" · ")}</dd></>}
           {!!d.cites?.length && <><dt className="text-muted-foreground"><TitreChamp lecture>Marques citées</TitreChamp></dt><dd className="text-muted-foreground">{d.cites.slice(0, 10).map((b) => `@${b}`).join(" · ")}</dd></>}
@@ -576,7 +576,7 @@ function Lists(props: {
         ))
       )}
       <p className="text-[11px] text-faint">
-        Une liste publique se lit sans compte sur ttpcreators.pro/selection/, à qui a le lien (la page n'est pas référencée sur Google). Elle montre la photo, le nom, le compte, la niche, la ville, les abonnés, l'engagement et le rythme. Jamais d'email, de bio ni de note.
+        Une liste publique se lit sans compte sur ttpcreators.pro/selection/, à qui a le lien (la page n'est pas référencée sur Google). Elle montre la photo, le nom, le compte, la niche, la ville, les abonnés, l'engagement et le rythme. Jamais de mail, de bio ni de note.
       </p>
     </div>
   );

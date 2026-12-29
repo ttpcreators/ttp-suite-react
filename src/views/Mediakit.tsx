@@ -301,7 +301,7 @@ function MediakitFiles() {
     if (!sendRow || sending) return;
     const recipients = [...new Set(sendRecipients.map((e) => e.trim().toLowerCase()).filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)))];
     if (recipients.length === 0) return toast("Ajoute au moins un destinataire");
-    if (!activeTpl) return toast("Choisis un modèle d'e-mail");
+    if (!activeTpl) return toast("Choisis un modèle de mail");
     const subject = sendSubject.trim();
     if (!subject) return toast("Ajoute un objet");
     setSending(true);
@@ -318,7 +318,7 @@ function MediakitFiles() {
       if (!res?.ok) {
         const d = (res?.detail ?? "").toLowerCase();
         if (d.includes("domain") || d.includes("verif") || d.includes("testing"))
-          toast("L'envoi d'e-mails n'est pas encore activé : pour l'instant, seule ton adresse peut recevoir.");
+          toast("L'envoi de mails n'est pas encore activé : pour l'instant, seule ton adresse peut recevoir.");
         else toast(res?.detail ? `Échec : ${res.detail}` : "Envoi échoué, réessaie");
         return;
       }
@@ -532,7 +532,7 @@ function MediakitFiles() {
               {/* Template */}
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <span className="text-[11px] font-medium text-muted-foreground">Modèle d'e-mail</span>
+                  <span className="text-[11px] font-medium text-muted-foreground">Modèle de mail</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -541,7 +541,7 @@ function MediakitFiles() {
                     }}
                     className="flex items-center gap-1 text-[10px] font-semibold text-primary transition-opacity hover:opacity-80"
                   >
-                    <Pencil className="h-3 w-3" /> Gérer les modèles d'e-mail
+                    <Pencil className="h-3 w-3" /> Gérer les modèles de mail
                   </button>
                 </div>
                 <Select
@@ -569,7 +569,7 @@ function MediakitFiles() {
                 <input
                   value={sendSubject}
                   onChange={(e) => setSendSubject(e.target.value)}
-                  placeholder="Objet de l'email"
+                  placeholder="Objet du mail"
                   className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
                 />
               </div>
@@ -614,7 +614,7 @@ function MediakitFiles() {
         <Overlay className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" onClose={() => setTplMgr(false)}>
           <div onClick={(e) => e.stopPropagation()} className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-[24px] bg-surface p-5">
             <div className="mb-4 flex items-center justify-between">
-              <div className="text-sm font-semibold">Modèles d'e-mail</div>
+              <div className="text-sm font-semibold">Modèles de mail</div>
               <button type="button" onClick={() => setTplMgr(false)} className="grid h-9 w-9 place-items-center rounded-full text-faint hover:bg-rowhover hover:text-foreground">
                 <X className="h-4 w-4" />
               </button>

@@ -60,7 +60,7 @@ function Gianni({ s }: { s: Semaine }) {
       ))}
       <Ligne label="Réponses" valeur={g.reponses} note={g.tauxReponse != null ? `(${g.tauxReponse} %)` : undefined} />
       <Ligne label="Contacts passés à Marc" valeur={g.passesAMarc} />
-      <Ligne label="Créatrices approchées" valeur={g.creatricesApprochees} cible={VOLUMES_SEMAINE.approchesCreatrices} />
+      <Ligne label="Créateurs approchés" valeur={g.creatricesApprochees} cible={VOLUMES_SEMAINE.approchesCreatrices} />
     </Colonne>
   );
 }
@@ -149,7 +149,7 @@ export function MondayBoard() {
           <span>{m.deals} deals ({m.dealsPayes} payés)</span>
           <span>Deal moyen {m.montantMoyen != null ? eur(m.montantMoyen) : "—"}</span>
           <span>Part de Léna {m.partLena != null ? `${m.partLena} %` : "—"}</span>
-          <span>{m.creatricesQuiSignent} créatrices signent</span>
+          <span>{m.creatricesQuiSignent} {m.creatricesQuiSignent > 1 ? "créateurs signent" : "créateur signe"}</span>
           <span>Carnet traité {m.carnetTraite} / {m.carnetTotal}</span>
           <span>{m.agencesActives} agences actives</span>
           <span>

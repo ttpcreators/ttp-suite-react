@@ -126,7 +126,7 @@ function Formulaire({ lienPerime, lang, changerLangue }: { lienPerime: boolean; 
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState(lienPerime ? "Ce lien ne marche plus. Écris ton email, puis touche « Mot de passe oublié ? »." : "");
+  const [error, setError] = useState(lienPerime ? "Ce lien ne marche plus. Écris ton adresse mail, puis touche « Mot de passe oublié ? »." : "");
   const [notice, setNotice] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [remember, setRememberChecked] = useState(true);
@@ -158,7 +158,7 @@ function Formulaire({ lienPerime, lang, changerLangue }: { lienPerime: boolean; 
       ) {
         setError("Ça ne marche pas pour l'instant. Réessaie dans un moment.");
       } else {
-        setError("Email ou mot de passe incorrect.");
+        setError("Adresse mail ou mot de passe incorrect.");
       }
     }
     setIsLoading(false);
@@ -168,7 +168,7 @@ function Formulaire({ lienPerime, lang, changerLangue }: { lienPerime: boolean; 
     setError("");
     setNotice("");
     if (!email.trim()) {
-      setError("Écris d'abord ton email.");
+      setError("Écris d'abord ton adresse mail.");
       return;
     }
     // Le lien du mail ramène dans l'app, sur l'écran « Choisis ton nouveau mot de passe »
@@ -182,7 +182,7 @@ function Formulaire({ lienPerime, lang, changerLangue }: { lienPerime: boolean; 
     // en 429) gardent le message d'erreur : rien n'est parti.
     const code = (resetErr as { code?: string } | null)?.code ?? "";
     if (resetErr && code !== "over_email_send_rate_limit") setError("Ça ne marche pas pour l'instant. Réessaie dans un moment.");
-    else setNotice("Email envoyé. Ouvre le lien pour choisir un nouveau mot de passe.");
+    else setNotice("Mail envoyé. Ouvre le lien pour choisir un nouveau mot de passe.");
   };
 
   const rise = (y: number, delay: number) =>
@@ -202,16 +202,16 @@ function Formulaire({ lienPerime, lang, changerLangue }: { lienPerime: boolean; 
 
           <div className="text-center">
             <h1 className="text-balance text-[20px] font-semibold tracking-tight">{t("Bienvenue")}</h1>
-            <p className="mt-1.5 text-balance text-[13px] text-muted-foreground">{t("Avec l'email et le mot de passe donnés par l'agence.")}</p>
+            <p className="mt-1.5 text-balance text-[13px] text-muted-foreground">{t("Avec l'adresse mail et le mot de passe donnés par l'agence.")}</p>
           </div>
 
           <form onSubmit={submit} className="flex flex-col gap-3">
             <label className="relative block">
-              <span className="sr-only">Email</span>
+              <span className="sr-only">Mail</span>
               <AtSign className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 type="email"
-                placeholder={t("Ton email")}
+                placeholder={t("Ton adresse mail")}
                 value={email}
                 autoComplete="username"
                 onChange={(e) => setEmail(e.target.value)}

@@ -47,7 +47,7 @@ export const TABLES: Record<string, TableRule> = {
   creator_roadmap: { label: "Feuille de route", search: ["creator"], key: "creator", json: ["roadmap", "self_cadence"] },
   creator_mail_settings: { label: "Réglage Mails du créateur", search: ["creator", "alias"], key: "creator" },
   ig_threads: { label: "Conversation Instagram", search: ["username", "name", "last_text"], noCreate: true, only: ["hidden", "contact_id"] },
-  email_sequences: { label: "Séquence d'emails", search: ["name"], json: ["steps"] },
+  email_sequences: { label: "Séquence de mails", search: ["name"], json: ["steps"] },
   agency_mediakit: { label: "Media kit agence", search: [], json: ["data"] },
 };
 

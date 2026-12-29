@@ -35,7 +35,7 @@ export interface NotificationItem {
 export const NOTIF_KINDS: { value: NotifKind; label: string }[] = [
   { value: "team", label: "Équipe" },
   { value: "creator", label: "Créateurs" },
-  { value: "email", label: "Emails" },
+  { value: "email", label: "Mails" },
   { value: "facture", label: "Factures" },
   { value: "brief", label: "Briefs" },
   { value: "event", label: "Agenda" },

@@ -2760,7 +2760,7 @@ export function Mails() {
       <div className="shrink-0 pb-3 pt-2 lg:border-b lg:border-border lg:px-4 lg:pt-3">
         <h2 className="truncate text-[17px] font-medium text-foreground lg:pl-1">Contacts</h2>
         <p className="mt-0.5 text-[12px] text-muted-foreground lg:pl-1">
-          {contacts ? `${filtered.length} contact${filtered.length > 1 ? "s" : ""} avec e-mail` : "Chargement…"}
+          {contacts ? `${filtered.length} contact${filtered.length > 1 ? "s" : ""} avec mail` : "Chargement…"}
         </p>
         <div className="mt-2 flex flex-col gap-2">
           <SearchField size="sm" inputRef={contactSearchRef} value={query} onChange={setQuery} placeholder="Rechercher un contact…" />
@@ -2795,7 +2795,7 @@ export function Mails() {
           <ListSkeleton rows={6} />
         ) : filtered.length === 0 ? (
           <div className="px-4 py-12 text-center text-[13px] text-muted-foreground">
-            {query.trim() || tagFilter !== "__all__" || contactFilter !== "all" ? "Aucun contact pour ce filtre." : "Aucun contact avec email."}
+            {query.trim() || tagFilter !== "__all__" || contactFilter !== "all" ? "Aucun contact pour ce filtre." : "Aucun contact avec une adresse mail."}
           </div>
         ) : (
           <ul className="divide-y divide-border">

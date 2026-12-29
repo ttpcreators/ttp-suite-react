@@ -134,7 +134,7 @@ function SequenceBlock({ sequence, emailCheck }: { sequence: unknown; emailCheck
           <p className="mt-1 text-[13px] text-foreground">{etat}</p>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
             Commencée le {jour(seq.debut)} · faites : {seq.faites.join(", ") || "—"}
-            {seq.createur ? ` · créatrice : ${seq.createur}` : ""}
+            {seq.createur ? ` · créateur : ${seq.createur}` : ""}
           </p>
         </>
       )}
@@ -277,7 +277,7 @@ const FAV_FILTER = "__favoris__"; // filtre : les favoris de l'équipe, rangés 
 // ─── CSV : export + import réels ─────────────────────────────────────────────
 
 // Colonnes ajoutées en fin (Prénom…Ville) : un CSV positionnel ancien reste lisible.
-const CSV_HEADERS = ["Marque", "Personne", "Rôle", "Tag", "Email", "Téléphone", "Prénom", "Nom", "Instagram", "Ville"] as const;
+const CSV_HEADERS = ["Marque", "Personne", "Rôle", "Tag", "Mail", "Téléphone", "Prénom", "Nom", "Instagram", "Ville"] as const;
 type CsvField = "brand" | "person" | "role" | "tag" | "email" | "phone" | "first_name" | "last_name" | "instagram" | "city";
 const CSV_FIELDS: CsvField[] = ["brand", "person", "role", "tag", "email", "phone", "first_name", "last_name", "instagram", "city"];
 
@@ -669,7 +669,7 @@ export function Contacts() {
   const openSpark = (row: Row) => {
     const email = row.email?.trim();
     if (!email) {
-      toast("Pas d'email pour ce contact");
+      toast("Pas de mail pour ce contact");
       return;
     }
     const contacted = parseTouches(row.touches).length > 0 || Boolean(row.last_contacted);
@@ -904,7 +904,7 @@ export function Contacts() {
   // reprend le modèle de relance. La prise de contact est notée à l'envoi.
   const writeTo = (row: Row, template: boolean) => {
     const email = row.email?.trim().toLowerCase() ?? "";
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast("Pas d'email pour ce contact");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast("Pas de mail pour ce contact");
     let subject = "";
     let body = "";
     if (template) {
@@ -1050,7 +1050,7 @@ export function Contacts() {
           toast(`${res.sent} envoyé${(res.sent ?? 0) > 1 ? "s" : ""}, ${bad.length} en échec`);
           return;
         }
-        toast(`Email envoyé ✓ (${res.sent}/${res.total} destinataire${(res.total ?? 0) > 1 ? "s" : ""})`);
+        toast(`Mail envoyé ✓ (${res.sent}/${res.total} destinataire${(res.total ?? 0) > 1 ? "s" : ""})`);
         await markContacted(recipients);
       }
       setMailOpen(false);
@@ -1243,7 +1243,7 @@ export function Contacts() {
   };
   const copyEmail = (r: Row) => {
     navigator.clipboard?.writeText(r.email);
-    toast("Email copié ✓");
+    toast("Mail copié ✓");
   };
   /**
    * « Écrire » à un contact (ligne et fiche) : un mail, sinon WhatsApp. Seul le style dit
@@ -1253,7 +1253,7 @@ export function Contacts() {
     row.email
       ? due
         ? { label: "Écrire", title: "Mail de relance pré-rempli (noté à l'envoi)", run: () => writeTo(row, true), urgent: true }
-        : { label: "Écrire", title: "Écrire un email à ce contact", run: () => openMail(row), urgent: false }
+        : { label: "Écrire", title: "Écrire un mail à ce contact", run: () => openMail(row), urgent: false }
       : waLink(firstPhone(row.phone))
         ? { label: "Écrire", title: "Ouvre WhatsApp et note le contact", run: () => openWhatsApp(row), urgent: due }
         : null;
@@ -1267,7 +1267,7 @@ export function Contacts() {
       description: contexte(
         ["Avec", [row.person, row.role].filter(Boolean).join(", ")],
         ["Téléphone", row.phone],
-        ["Email", row.email],
+        ["Mail", row.email],
         ["Dernier échange", row.last_contacted ? fmtDay(row.last_contacted) : null],
       ),
     });
@@ -1279,7 +1279,7 @@ export function Contacts() {
       ? [
           { key: "email", label: "Écrire", icon: Mail, onClick: () => openMail(row) },
           { key: "spark", label: "Ouvrir Spark", icon: Send, onClick: () => openSpark(row) },
-          { key: "copy", label: "Copier l'email", icon: Copy, onClick: () => copyEmail(row) },
+          { key: "copy", label: "Copier le mail", icon: Copy, onClick: () => copyEmail(row) },
         ]
       : []),
     { key: "rdv", label: "Planifier", icon: TtpPlanning, onClick: () => planifier(row) },
@@ -1543,7 +1543,7 @@ export function Contacts() {
     const write = writeAction(row, info.due);
     const primary = write
       ? { label: write.label, title: write.title, icon: row.email ? Mail : MessageCircle, run: write.run, urgent: write.urgent }
-      : { label: "Ajouter l'email", title: "Compléter la fiche", icon: Pencil, run: () => editRow(row), urgent: true };
+      : { label: "Ajouter le mail", title: "Compléter la fiche", icon: Pencil, run: () => editRow(row), urgent: true };
     // FullEnrich : email pro introuvable sur la fiche → on le cherche (1 crédit s'il est trouvé).
     const parts = (row.person && row.person !== "—" ? row.person : "").trim().split(/\s+/);
     const feFirst = row.first_name || parts[0] || "";
@@ -1553,10 +1553,10 @@ export function Contacts() {
       setFindingEmail(row.id);
       try {
         const r = await feEnrich({ first: feFirst, last: feLast, company: row.brand });
-        if (!r.email) return toast(`Email de ${feFirst} introuvable chez ${row.brand}`);
-        if (!(await dbUpdate("contacts", row.id, { email: r.email }))) return toast("Email trouvé mais non enregistré, réessaie");
+        if (!r.email) return toast(`Mail de ${feFirst} introuvable chez ${row.brand}`);
+        if (!(await dbUpdate("contacts", row.id, { email: r.email }))) return toast("Mail trouvé mais non enregistré, réessaie");
         setRows((prev) => (prev ? prev.map((x) => (x.id === row.id ? { ...x, email: r.email } : x)) : prev));
-        toast(`Email trouvé ✓ ${r.email}`);
+        toast(`Mail trouvé ✓ ${r.email}`);
       } catch (e) {
         toast((e as Error).message);
       } finally {
@@ -1619,8 +1619,8 @@ export function Contacts() {
       ...(row.email ? [{ label: "Écrire", icon: Mail, run: () => openMail(row) }] : []),
       ...(telHref(row.phone) ? [{ label: "Appeler", icon: Phone, run: () => callRow(row) }] : []),
       ...(waLink(firstPhone(row.phone)) ? [{ label: "WhatsApp", icon: WhatsAppGlyph, run: () => openWhatsApp(row) }] : []),
-      ...(!row.email ? [{ label: "Ajouter l'email", icon: Pencil, run: () => editRow(row) }] : []),
-      ...(canFind ? [{ label: findingEmail === row.id ? "Recherche…" : "Trouver l'email", icon: Search, run: () => void (findingEmail === row.id || findEmail()) }] : []),
+      ...(!row.email ? [{ label: "Ajouter le mail", icon: Pencil, run: () => editRow(row) }] : []),
+      ...(canFind ? [{ label: findingEmail === row.id ? "Recherche…" : "Trouver le mail", icon: Search, run: () => void (findingEmail === row.id || findEmail()) }] : []),
       { label: "Planifier", icon: TtpPlanning, run: () => planifier(row) },
       { label: "Noter", icon: NotebookPen, run: () => setLogOpen((v) => !v), on: logOpen },
     ].slice(0, 5);
@@ -1712,15 +1712,15 @@ export function Contacts() {
           {/* L'essentiel */}
           <div className="divide-y divide-border rounded-[20px] bg-panel text-[13px]">
             <div className={infoRow}>
-              <span className="shrink-0 text-muted-foreground"><TitreChamp lecture>Email</TitreChamp></span>
+              <span className="shrink-0 text-muted-foreground"><TitreChamp lecture>Mail</TitreChamp></span>
               {row.email ? (
                 <span className="flex min-w-0 items-center gap-1">
                   <span className="truncate font-medium text-foreground" title={row.email}>{row.email}</span>
                   <button
                     type="button"
                     onClick={() => copyEmail(row)}
-                    aria-label="Copier l'email"
-                    title="Copier l'email"
+                    aria-label="Copier le mail"
+                    title="Copier le mail"
                     className="-mr-1.5 grid h-7 w-7 shrink-0 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground"
                   >
                     <Copy className="h-3.5 w-3.5" />
@@ -1836,7 +1836,7 @@ export function Contacts() {
           {/* Historique Gmail */}
           {row.email && (
             <section>
-              <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-foreground">Historique email</h3>
+              <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-foreground">Historique des mails</h3>
               {historyBusy ? (
                 <p className="text-[12px] text-muted-foreground">Chargement des mails…</p>
               ) : !history ? null : mails.length === 0 ? (
@@ -1890,7 +1890,7 @@ export function Contacts() {
                 <CopyField label="Personne" value={row.person} />
               )}
               <CopyField label="Rôle" value={row.role} />
-              <CopyField label="Email" value={row.email} />
+              <CopyField label="Mail" value={row.email} />
               <TelField
                 value={row.phone}
                 onCall={() => callRow(row)}
@@ -1932,11 +1932,11 @@ export function Contacts() {
               type="button"
               onClick={() => void findEmail()}
               disabled={findingEmail === row.id}
-              title="Cherche son email pro avec FullEnrich (1 crédit s'il est trouvé)"
+              title="Cherche son mail pro avec FullEnrich (1 crédit s'il est trouvé)"
               className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-field px-4 text-[14px] font-semibold text-foreground transition-colors hover:bg-rowhover disabled:opacity-60"
             >
               {findingEmail === row.id ? <Spin size={15} /> : <Search className="h-4 w-4 shrink-0" />}
-              {findingEmail === row.id ? "Recherche de l'email…" : "Trouver son email"}
+              {findingEmail === row.id ? "Recherche du mail…" : "Trouver son mail"}
             </button>
           )}
           {/* Copie nom, rôle, marque, email et téléphone d'un coup. */}
@@ -1944,7 +1944,7 @@ export function Contacts() {
             type="button"
             onClick={() => copyCard(row)}
             className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-field px-4 text-[14px] font-semibold text-foreground transition-colors hover:bg-rowhover"
-            title="Copie le nom, le rôle, la marque, l'email et le téléphone"
+            title="Copie le nom, le rôle, la marque, le mail et le téléphone"
           >
             <Copy className="h-4 w-4 shrink-0" /> Copier la fiche
           </button>
@@ -2022,7 +2022,7 @@ export function Contacts() {
             type="button"
             onClick={() => setFindOpen(true)}
             className="ios-phone-hide flex h-10 items-center gap-1.5 rounded-full bg-surface px-4 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover"
-            title="Les bonnes personnes d'une marque, avec leur email pro (FullEnrich)"
+            title="Les bonnes personnes d'une marque, avec leur mail pro (FullEnrich)"
           >
             <UserPlus className="h-4 w-4" />
             <span>Trouver des contacts</span>
@@ -2031,7 +2031,7 @@ export function Contacts() {
             type="button"
             onClick={() => openMail()}
             className="ios-phone-hide flex h-10 items-center gap-1.5 rounded-full bg-surface px-4 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover"
-            title="Écrire un email (choisir les destinataires)"
+            title="Écrire un mail (choisir les destinataires)"
           >
             <Mail className="h-4 w-4" />
             <span>Écrire</span>
@@ -2087,7 +2087,7 @@ export function Contacts() {
               <div className={kpiCell}>
                 <span className={kpiLabel}>Répertoire</span>
                 <span className={kpiValue}>{total}</span>
-                <span className="text-[12px] text-muted-foreground">{withEmail} avec email</span>
+                <span className="text-[12px] text-muted-foreground">{withEmail} avec mail</span>
               </div>
               <div className={kpiCell}>
                 <span className={kpiLabel}>Déjà contactés</span>
@@ -2284,7 +2284,7 @@ export function Contacts() {
             <TextField label="Rôle" value={role} onChange={setRole} />
             </Groupe>
             <Groupe>
-            <TextField label="Email" value={email} onChange={setEmail} type="email" />
+            <TextField label="Mail" value={email} onChange={setEmail} type="email" />
             <TextField label="Téléphone" value={phone} onChange={setPhone} type="tel" />
             <TextField label="Instagram" value={insta} onChange={(v) => setInsta(typeHandle(v))} placeholder="@lamarque" className="sm:min-w-[150px]" keyboard="handle" />
             </Groupe>
@@ -2401,7 +2401,7 @@ export function Contacts() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between gap-3">
-              <div className="text-sm font-semibold">Envoyer un email</div>
+              <div className="text-sm font-semibold">Envoyer un mail</div>
               <button
                 type="button"
                 onClick={() => setMailOpen(false)}

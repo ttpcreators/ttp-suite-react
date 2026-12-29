@@ -753,7 +753,7 @@ export function Debrief() {
     if (!shareD || shareSending) return;
     const to = shareTo.trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) {
-      toast("Email destinataire invalide");
+      toast("Mail du destinataire invalide");
       return;
     }
     const subject = shareSubject.trim() || `Bilan de campagne · ${shareD.brand}`;
@@ -1123,7 +1123,7 @@ export function Debrief() {
             <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1">
-                  <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Email de la marque</TitreChamp></span>
+                  <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Mail de la marque</TitreChamp></span>
                   <input value={shareTo} onChange={(e) => setShareTo(e.target.value)} {...keyboardProps("email")} placeholder="contact@marque.com" className="rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" />
                 </label>
                 <label className="flex flex-col gap-1">

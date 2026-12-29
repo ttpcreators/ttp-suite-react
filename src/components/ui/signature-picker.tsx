@@ -217,7 +217,7 @@ export function SignaturePicker({
               <SigField label="Rôle" v={fields.role} set={(v) => setFields((x) => ({ ...x, role: v }))} />
               <SigField label="Mobile" v={fields.phone} set={(v) => setFields((x) => ({ ...x, phone: v }))} kind="telPerso" />
               <SigField label="Instagram (sans @)" v={fields.instagram} set={(v) => setFields((x) => ({ ...x, instagram: v }))} kind="handle" />
-              <SigField label="Email" v={fields.email} set={(v) => setFields((x) => ({ ...x, email: v }))} kind="email" />
+              <SigField label="Mail" v={fields.email} set={(v) => setFields((x) => ({ ...x, email: v }))} kind="email" />
 
               <div>
                 <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Aperçu</div>

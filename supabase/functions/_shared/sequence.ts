@@ -20,7 +20,7 @@ export type SeqCanal = "email" | "linkedin" | "instagram" | "whatsapp";
 export type EtapeDef = { etape: string; jour: number; canal: SeqCanal; quoi: string };
 
 export const ETAPES: EtapeDef[] = [
-  { etape: "J0", jour: 0, canal: "email", quoi: "mail : une créatrice, une idée, une date, une preuve, une question" },
+  { etape: "J0", jour: 0, canal: "email", quoi: "mail : un créateur, une idée, une date, une preuve, une question" },
   { etape: "J+1", jour: 1, canal: "linkedin", quoi: "invitation LinkedIn sans pitch" },
   { etape: "J+3", jour: 3, canal: "instagram", quoi: "réaction à une story, puis DM court" },
   { etape: "J+5", jour: 5, canal: "email", quoi: "mail avec un nouvel angle (exemple de contenu ou résultat)" },
@@ -297,7 +297,7 @@ export function tacheVisio(c: { brand?: unknown; person?: unknown; email?: unkno
     descr: [
       `${marque} a répondu à la prospection (séquence commencée le ${s.debut}, étapes faites : ${s.faites.join(", ") || "—"}).`,
       `Contact : ${String(c.person ?? "").trim() || "—"} · ${String(c.email ?? "")}`,
-      s.createur ? `Créatrice proposée : ${s.createur}` : "",
+      s.createur ? `Créateur proposé : ${s.createur}` : "",
       `Sa réponse : « ${couper(m.subject, 140)} » ${couper(m.snippet, 280)}`,
       hist.length ? `Historique :\n${hist.join("\n")}` : "",
       "Si c'est un non : noter la réponse négative (sequence_contact), puis supprimer cette tâche. Gifting ou affiliation seule : pas de visio, demander le budget par écrit.",

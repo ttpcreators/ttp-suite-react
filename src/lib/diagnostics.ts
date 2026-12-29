@@ -123,7 +123,7 @@ async function checkCoherence(): Promise<DiagCheck> {
         const x = r as { commission?: string | null; status?: string | null };
         return (x.status ?? "actif").toLowerCase() !== "inactif" && !String(x.commission ?? "").trim();
       });
-      if (noCom.length) issues.push(`${noCom.length} créatrice(s) sans commission (${noCom.map((r) => (r as { name: string }).name).slice(0, 4).join(", ")})`);
+      if (noCom.length) issues.push(`${noCom.length} créateur(s) sans commission (${noCom.map((r) => (r as { name: string }).name).slice(0, 4).join(", ")})`);
     }
     if (tt.error) issues.push("mise à jour de base en attente : radar TikTok (supabase/sql/2026-11-02-corrections-audit.sql)");
     return issues.length

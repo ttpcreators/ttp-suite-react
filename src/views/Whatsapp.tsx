@@ -145,7 +145,7 @@ export function WhatsappView() {
     } else if (canal === "email") {
       // Composeur avec modèles (prospection/relance) — la touche est notée
       // seulement après un envoi réussi.
-      if (!row.email) return toast("Pas d'email");
+      if (!row.email) return toast("Pas de mail");
       setComposeFor(row);
       setComposerOpen(true);
       return;
@@ -538,7 +538,7 @@ export function WhatsappView() {
           {jamais.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-[12px] text-faint">
               {jamaisSansCoord > 0
-                ? `Aucun contact jamais approché avec téléphone ou email (${jamaisSansCoord} sans coordonnées).`
+                ? `Aucun contact jamais approché avec téléphone ou mail (${jamaisSansCoord} sans coordonnées).`
                 : "Tout le carnet a déjà été approché au moins une fois."}
             </div>
           ) : (

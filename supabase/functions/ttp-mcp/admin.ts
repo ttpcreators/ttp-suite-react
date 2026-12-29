@@ -719,7 +719,7 @@ const envoyerMail: AdminTool = {
   name: "envoyer_mail",
   title: "Envoyer un mail",
   description:
-    "ENVOIE un mail depuis une boîte de l'agence (partnerships@ ou talent@) ou la boîte connectée d'un créateur (boites_createurs : sa signature Gmail), signature des Réglages Mails ajoutée. Avec `envoyer_en_tant_que` (alias d'une créatrice), le mail part DE cet alias, avec son nom affiché et la signature Gmail de l'alias (pas celle de l'agence). `fil` (id d'un fil, via rechercher_mails) : réponse dans ce fil. Toujours montrer le texte final, les destinataires (À, Cc, Cci), la boîte ET l'adresse d'envoi (« De »), et attendre un « oui » explicite de l'utilisateur avant d'appeler cet outil. Pour préparer sans envoyer : creer_brouillon_mail.",
+    "ENVOIE un mail depuis une boîte de l'agence (partnerships@ ou talent@) ou la boîte connectée d'un créateur (boites_createurs : sa signature Gmail), signature des Réglages Mails ajoutée. Avec `envoyer_en_tant_que` (alias d'un créateur), le mail part DE cet alias, avec son nom affiché et la signature Gmail de l'alias (pas celle de l'agence). `fil` (id d'un fil, via rechercher_mails) : réponse dans ce fil. Toujours montrer le texte final, les destinataires (À, Cc, Cci), la boîte ET l'adresse d'envoi (« De »), et attendre un « oui » explicite de l'utilisateur avant d'appeler cet outil. Pour préparer sans envoyer : creer_brouillon_mail.",
   inputSchema: {
     type: "object",
     properties: {

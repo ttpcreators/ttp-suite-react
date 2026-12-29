@@ -102,7 +102,7 @@ const contactsARelancer: AdminTool = {
   name: "contacts_a_relancer",
   title: "Contacts à relancer (séquences)",
   description:
-    `Les contacts dont la prochaine étape de séquence est due (date ≤ aujourd'hui par défaut), triés par date. Étapes : 100 % mail (décision de Gianni du 25/11) : J0 premier mail · J+5 relance avec un nouvel angle · J+12 dernière relance ; chaque relance est écrite pour la personne, naturelle, dans le même fil, sans insister si elle a fermé la porte. Filtres : canal (email, linkedin, instagram, whatsapp), étape (J+5…), jusqu'à une date. Une adresse en erreur n'est jamais proposée pour un mail. Pour chaque contact : ce qu'il faut faire, la créatrice proposée et l'historique. Rien n'est envoyé.`,
+    `Les contacts dont la prochaine étape de séquence est due (date ≤ aujourd'hui par défaut), triés par date. Étapes : 100 % mail (décision de Gianni du 25/11) : J0 premier mail · J+5 relance avec un nouvel angle · J+12 dernière relance ; chaque relance est écrite pour la personne, naturelle, dans le même fil, sans insister si elle a fermé la porte. Filtres : canal (email, linkedin, instagram, whatsapp), étape (J+5…), jusqu'à une date. Une adresse en erreur n'est jamais proposée pour un mail. Pour chaque contact : ce qu'il faut faire, le créateur proposé et l'historique. Rien n'est envoyé.`,
   inputSchema: {
     type: "object",
     properties: {
@@ -129,7 +129,7 @@ const contactsARelancer: AdminTool = {
         const s = r.seq;
         const dernier = (Array.isArray(r.touches) ? (r.touches as Json[]) : [])[0];
         const canal = s.canal === "linkedin" ? String(r.linkedin ?? "") : s.canal === "instagram" ? String(r.instagram ?? r.ig ?? "") : s.canal === "whatsapp" ? String(r.phone ?? "") : String(r.email ?? "");
-        return `- ${r.brand}${r.person ? ` (${r.person})` : ""} · id ${r.id}\n  ${s.etape} ${s.canal} prévu le ${frDay(s.prochaine!)} : ${quoi(s.etape)} · ${canal || "coordonnée manquante"}${s.createur ? ` · créatrice : ${s.createur}` : ""} · commencée le ${frDay(s.debut)}${dernier ? ` · dernier échange ${String(dernier.date ?? "").slice(0, 10)} ${dernier.canal}` : ""}`;
+        return `- ${r.brand}${r.person ? ` (${r.person})` : ""} · id ${r.id}\n  ${s.etape} ${s.canal} prévu le ${frDay(s.prochaine!)} : ${quoi(s.etape)} · ${canal || "coordonnée manquante"}${s.createur ? ` · créateur : ${s.createur}` : ""} · commencée le ${frDay(s.debut)}${dernier ? ` · dernier échange ${String(dernier.date ?? "").slice(0, 10)} ${dernier.canal}` : ""}`;
       }),
       "Après un message LinkedIn, Instagram ou WhatsApp envoyé à la main : sequence_contact (action etape_faite). Les mails partis par envoyer_mail ou envoyer_brouillon avancent tout seuls.",
     ].join("\n"));
@@ -148,7 +148,7 @@ const sequenceContact: AdminTool = {
       action: { type: "string", enum: ["voir", "demarrer", "etape_faite", "arreter", "reponse_positive", "reponse_negative"] },
       etape: { type: "string", enum: ETAPES.map((e) => e.etape) },
       date: { type: "string", description: "demarrer : AAAA-MM-JJ du J0 (défaut aujourd'hui)" },
-      createur: { type: "string", description: "demarrer : créatrice proposée dans la séquence" },
+      createur: { type: "string", description: "demarrer : créateur proposé dans la séquence" },
       raison: { type: "string" },
     },
     required: ["contact", "action"],
@@ -167,7 +167,7 @@ const sequenceContact: AdminTool = {
     const check = lireEmailCheck(c.email_check);
     const action = str(a.action);
     const dire = (s: Sequence | null) =>
-      !s ? "pas de séquence" : `${s.statut === "en_cours" ? `en cours, prochaine étape ${s.etape} (${s.canal}) le ${frDay(s.prochaine!)}` : s.statut === "finie" ? "terminée" : `arrêtée (${s.raison ?? "—"})`} · faites : ${s.faites.join(", ")} · réponse : ${s.reponse}${s.createur ? ` · créatrice : ${s.createur}` : ""}`;
+      !s ? "pas de séquence" : `${s.statut === "en_cours" ? `en cours, prochaine étape ${s.etape} (${s.canal}) le ${frDay(s.prochaine!)}` : s.statut === "finie" ? "terminée" : `arrêtée (${s.raison ?? "—"})`} · faites : ${s.faites.join(", ")} · réponse : ${s.reponse}${s.createur ? ` · créateur : ${s.createur}` : ""}`;
     if (action === "voir") return ok(`${c.brand} : ${dire(seq)}${check ? ` · adresse ${check.statut === "erreur" ? `EN ERREUR (${check.raison})` : "bonne"}` : ""}`);
     let next: Sequence | null = null;
     if (action === "demarrer") {

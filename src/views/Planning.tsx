@@ -402,13 +402,13 @@ function Agenda({ onOpenPost, rdv, onRdvOuvert }: { onOpenPost: (id: string) => 
         toolbarExtra={
           creatorNames.length > 1 && (
             <label className="relative mr-2 flex items-center">
-              <span className="sr-only">Créatrice affichée</span>
+              <span className="sr-only">Créateur affiché</span>
               <select
                 value={filterName}
                 onChange={(e) => setOnlyCreator(e.target.value)}
                 className={`${phone ? "h-11 text-[14px]" : "h-9 text-[13px]"} appearance-none rounded-[14px] border bg-surface pl-3 pr-8 text-foreground outline-none transition-colors hover:bg-rowhover focus-visible:border-primary ${filterName ? "border-primary" : "border-input"}`}
               >
-                <option value="">Toutes les créatrices</option>
+                <option value="">Tous les créateurs</option>
                 {creatorNames.map((n) => (
                   <option key={n} value={n}>
                     {titleCase(n)}
