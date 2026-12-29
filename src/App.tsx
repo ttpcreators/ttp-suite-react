@@ -1,6 +1,7 @@
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback, type ComponentType, type MouseEvent as ReactMouseEvent } from "react";
 import { oublierEnvoi } from "@/lib/envoiInterrompu";
-import { estAppNative } from "@/lib/appNative";
+import { estAppNative, estMiseEnPageIphone } from "@/lib/appNative";
+import { AlfredIcon } from "@/components/ui/alfred-mark";
 import { lazyImport, preparerPage } from "@/lib/appUpdate";
 import { PageActiveContext } from "@/lib/useLive";
 import { SIGNATURE_KEY, setCurrentSignature, validSig } from "@/lib/agencySignature";
@@ -1415,6 +1416,9 @@ export default function App() {
   // (Le mode portail a déjà fait un return anticipé plus haut : ici space === "agency".)
   const primaryTitle = detailCreator ? titleCase(detailCreator) : canSee(active) ? title : "Accès réservé";
   // Paramètres n'a pas d'en-tête de page (le titre vit en tête de sa colonne de réglages).
+  // App iPhone : sur un onglet du bas, le Menu rejoint la recherche et les notifications à droite,
+  // et le grand titre de la page prend sa place à gauche.
+  const ongletPrincipal = estMiseEnPageIphone() && !phoneScreen && !detailCreator && tabIds.includes(active) && !NO_PAGE_HEADER.includes(active);
   const showPrimaryH1 = !detailCreator && !NO_PAGE_HEADER.includes(active);
   // Multi-pages actif dès qu'il y a ≥ 2 onglets ou un volet latéral.
   // (Mode iPhone : une seule page affichée à la fois, comme une app ; les onglets du bas déjà
@@ -1491,8 +1495,10 @@ export default function App() {
                       phoneScreen ? null
                         : detailCreator ? <IosBackButton label={title} onClick={() => setDetailCreator(null)} />
                         : !tabIds.includes(active) ? <IosBackButton label="Menu" onClick={() => setPhoneScreen("more")} />
+                        : ongletPrincipal ? null
                         : <IosBarIcon icon={TtpMore} label="Menu" dot={menuDot} onClick={() => setPhoneScreen("more")} />
                     }
+                    titreEnLigne={ongletPrincipal || phoneScreen === "more"}
                     right={
                       phoneScreen === "search" ? (
                         <button type="button" onClick={() => { setPhoneScreen(null); setQuery(""); }} className="h-11 px-3 text-[17px] text-primary">Annuler</button>
@@ -1500,6 +1506,7 @@ export default function App() {
                         <>
                           <IosBarIcon icon={TtpSearch} label="Rechercher" onClick={() => setPhoneScreen("search")} />
                           <Notifications items={notifs} onDismiss={dismissNotifs} onOpenPage={(p) => select(p as ViewId)} variant="bar" />
+                          {ongletPrincipal && <IosBarIcon icon={TtpMore} label="Menu" dot={menuDot} onClick={() => setPhoneScreen("more")} />}
                         </>
                       )
                     }
@@ -1507,7 +1514,7 @@ export default function App() {
                 ) : (
                   topBar
                 )}
-                <main className={cn("px-4 md:px-8", iosPhone ? "pt-1" : "pt-5 md:pt-6")}>
+                <main className={cn("px-4 md:px-8", iosPhone ? "pt-1 iphone:pt-0" : "pt-5 md:pt-6")}>
                   {/* iPhone : les pages des onglets du bas déjà vues (et la dernière ouverte depuis « Plus »)
                       restent ouvertes et cachées ; une seule est affichée (src/lib/keptPages.ts). « Plus »,
                       « Rechercher » et la fiche créateur passent par-dessus sans les démonter. */}
@@ -1663,7 +1670,10 @@ export default function App() {
             rond={{
               label: "Créer",
               icon: PointsPlus,
-              actions: PHONE_CREER.filter((c) => inNav(c.view)).map((c) => ({ id: c.id, label: c.label, icon: c.icon, onClick: () => { requestIntent(c.id); phoneSelect(c.view); } })),
+              actions: [
+                ...PHONE_CREER.filter((c) => inNav(c.view)).map((c) => ({ id: c.id as string, label: c.label, icon: c.icon, onClick: () => { requestIntent(c.id); phoneSelect(c.view); } })),
+                ...(estMiseEnPageIphone() && canSee("agent") && inNav("agent") ? [{ id: "alfred", label: "Demander à Alfred", icon: AlfredIcon, onClick: () => phoneSelect("agent") }] : []),
+              ],
             }}
             onSelect={(id) => phoneSelect(id as ViewId)}
             onReselect={() => {

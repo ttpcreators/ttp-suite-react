@@ -1,7 +1,8 @@
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
-import { estAppNative } from "@/lib/appNative";
-import { lazyImport } from "@/lib/appUpdate";
+import { estAppNative, estMiseEnPageIphone } from "@/lib/appNative";
+import { lazyImport, preparerPage } from "@/lib/appUpdate";
+import { prechargerPages } from "@/lib/prechargePages";
 import { TtpMail, TtpMore, TtpStar, TtpContacts, TtpEvolution, TtpFiles, TtpGains, TtpGuide, TtpHome, TtpIdea, TtpMediakit, TtpMission, TtpPlanning, TtpRoad, TtpTodo, TtpLinked, TtpSettings } from "@/components/icons/ttp-icons";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, lazy, Suspense, type ComponentProps, type ReactNode } from "react";
 
@@ -394,7 +395,9 @@ const FOLLOWER_PLAT: Record<string, { label: string; color: string }> = {
 };
 const WidgetsCreateur = lazy(lazyImport(() => import("@/components/widgets-iphone").then((m) => ({ default: m.WidgetsCreateur }))));
 const CreatorStatsCard = lazy(lazyImport(() => import("./charts/CreatorStatsCard")));
-const CreatorMailbox = lazy(lazyImport(() => import("./CreatorMails").then((m) => ({ default: m.CreatorMailbox }))));
+const CreatorMailbox = lazy(lazyImport(() => import("./CreatorMails").then((m) => ({ default: m.CreatorMailbox })), "CreatorMails"));
+/** Pages prises d'avance, comme côté agence : le premier toucher sur « Mail » n'attend rien. */
+const PAGES_CREATEUR = [() => preparerPage("CreatorMails"), () => import("./charts/CreatorStatsCard")];
 
 /** Salutation selon l'heure (comme l'Aperçu agence). */
 function greetingWord(): string {
@@ -513,6 +516,7 @@ export function CreatorSpace({
   const lang: Lang = useLangReady(savedLang) ? savedLang : "fr";
   const t = useCallback((fr: string, vars?: Vars) => translate(lang, fr, vars), [lang]);
   // Retenue sur l'appareil pour charger les bons textes dès la prochaine ouverture.
+  useEffect(() => prechargerPages(1800, PAGES_CREATEUR), []);
   useEffect(() => {
     if (creatorReady && !preview) rememberLang(savedLang);
   }, [creatorReady, preview, savedLang]);
@@ -3314,6 +3318,7 @@ export function CreatorSpace({
               scrollRef={mainRef}
               actionSlotRef={setNavSlot}
               title={openMission ? openMission.brand : tabLabel(tab)}
+              titreEnLigne={estMiseEnPageIphone() && !openMission && (isMainTab(tab) || tab === "profil")}
               left={
                 openMission ? (
                   <IosBackButton label={t("Collabs")} onClick={() => setMissionId(null)} />
@@ -3346,7 +3351,7 @@ export function CreatorSpace({
           {/* En-tête de l'accueil : une phrase (docs/PARCOURS.md, lot 2) + photo sur ordinateur.
               Les autres onglets affichent leur propre titre (TabFrame). */}
           {tab === "accueil" && (
-            <div className="mb-6 flex items-start justify-between gap-4 px-1 md:mb-8 md:px-0">
+            <div className="tete-accueil mb-6 flex items-start justify-between gap-4 px-1 md:mb-8 md:px-0">
               {/* Phrase entière d'un coup, une fois les données là (avant : « Bon après-midi » puis la suite). */}
               {!etapes && !(accueilPret && !nouveau) ? (
                 <div className="min-w-0 flex-1"><LoadingPhrase lines={3} desk={2} /></div>

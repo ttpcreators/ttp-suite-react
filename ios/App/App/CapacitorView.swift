@@ -1,5 +1,6 @@
 import SwiftUI
 import Capacitor
+import WebKit
 
 public struct CapacitorView: UIViewControllerRepresentable {
     public func makeUIViewController(context: Context) -> CAPBridgeViewController {
@@ -9,9 +10,24 @@ public struct CapacitorView: UIViewControllerRepresentable {
     public func updateUIViewController(_ vc: CAPBridgeViewController, context: Context) {}
 }
 
+/// La page, sans la barre « précédent, suivant, valider » que Safari pose au-dessus du clavier :
+/// aucune app d'Apple ne l'a. Pour fermer le clavier, on touche ou on fait glisser la page
+/// (`fermerClavierAuToucher`, src/lib/appNative.ts).
+private final class PageSansBarreClavier: WKWebView {
+    override var inputAccessoryView: UIView? { nil }
+}
+
 /// Le pont `TTPNatif` et deux réglages que le site ne peut pas faire lui-même.
 final class TTPViewController: CAPBridgeViewController {
     private var suiviCouleur: NSKeyValueObservation?
+    private var suiviClavier: NSKeyValueObservation?
+    /// Quand le clavier pousse la page vers le haut, ses textes passeraient sous l'heure : ce voile,
+    /// de la couleur de la page, les cache le temps de la frappe.
+    private let voile = UIView()
+
+    override func webView(with frame: CGRect, configuration: WKWebViewConfiguration) -> WKWebView {
+        PageSansBarreClavier(frame: frame, configuration: configuration)
+    }
 
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
@@ -34,10 +50,26 @@ final class TTPViewController: CAPBridgeViewController {
             webView?.backgroundColor = fond
             webView?.scrollView.backgroundColor = fond
         }
-        suiviCouleur = webView?.observe(\.themeColor, options: [.new]) { vue, _ in
+        suiviCouleur = webView?.observe(\.themeColor, options: [.new]) { [weak self] vue, _ in
             guard let couleur = vue.themeColor else { return }
             vue.backgroundColor = couleur
             vue.scrollView.backgroundColor = couleur
+            self?.voile.backgroundColor = couleur
         }
+        voile.isHidden = true
+        voile.isUserInteractionEnabled = false
+        voile.backgroundColor = webView?.backgroundColor
+        suiviClavier = webView?.scrollView.observe(\.contentOffset, options: [.new]) { [weak self] defilement, _ in
+            guard let self else { return }
+            let pousse = defilement.contentOffset.y > 0.5
+            if self.voile.isHidden == pousse { self.voile.isHidden = !pousse }
+        }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // La page est la vue du contrôleur : le voile se pose sur la fenêtre de la page, sous la barre.
+        if voile.superview == nil { view.addSubview(voile) }
+        voile.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: view.safeAreaInsets.top)
     }
 }

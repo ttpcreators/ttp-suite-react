@@ -5,6 +5,7 @@
  */
 import { COMPTE_DEMO, sessionDemo, type RoleDemo } from "./etat";
 import { donneesDemo, type Ligne, type Tables } from "./donnees";
+import { CHEMIN_DEMO } from "../fichierSur";
 
 const json = (corps: unknown, status = 200, entetes: Record<string, string> = {}) =>
   new Response(status === 204 ? null : JSON.stringify(corps), { status, headers: { "content-type": "application/json", ...entetes } });
@@ -160,6 +161,12 @@ export function serveurDemo(role: RoleDemo): (req: Request, url: URL) => Promise
     if (chemin.startsWith("/functions/v1/")) {
       const corps = ((await req.json().catch(() => ({}))) ?? {}) as Ligne;
       return json(d.fonction(chemin.slice("/functions/v1/".length), corps));
+    }
+    // Documents : tous s'ouvrent sur le même exemple livré avec l'app ; un dépôt est accepté, puis oublié.
+    if (chemin.startsWith("/storage/v1/object/sign/documents/")) return json({ signedURL: `/object/sign/documents/${CHEMIN_DEMO}?token=demo` });
+    if (/^\/storage\/v1\/object\/(authenticated\/)?documents(\/|$)/.test(chemin)) {
+      if (req.method === "GET") return fetch(`/${CHEMIN_DEMO}`);
+      return req.method === "DELETE" ? json([]) : json({ Id: crypto.randomUUID(), Key: chemin.slice("/storage/v1/object/".length) });
     }
     if (chemin.startsWith("/storage/v1/")) return json({ message: "Fichiers indisponibles dans la démonstration", statusCode: "404", error: "not_found" }, 404);
     return json({});

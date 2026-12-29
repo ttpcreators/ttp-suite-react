@@ -68,8 +68,8 @@ Sans lui, tout ce qui passe par une fonction (mails, Google Agenda…) échoue d
 ## Ce qui ne marche pas encore dans l'app
 
 - Recevoir une vraie notification : il faut le compte Apple (voir « Notifications et widgets »).
-- Imprimer ou « Enregistrer en PDF », et télécharger un fichier (CSV, PDF, pièce jointe) : à
-  remplacer par la feuille de partage d'iOS.
+- Imprimer ou « Enregistrer en PDF » (les fichiers, eux, s'ouvrent dans l'app : voir « Mise en page
+  de l'iPhone »).
 - Ouvrir l'app depuis un lien `https://app.ttpcreators.pro/…` (mail, WhatsApp) : il s'ouvre dans
   Safari. Il faut les liens universels, donc le compte développeur.
 - « Mot de passe oublié » : le lien du mail ouvre le site, on y change le mot de passe, puis on
@@ -121,6 +121,34 @@ Codés et essayés dans le simulateur le 29 décembre 2026. Règles :
 4. Construire l'app avec `VITE_NOTIFS_IPHONE=1` : sans lui, le bouton « Activer » reste caché.
 5. `aps-environment` passe à `production` pour TestFlight et l'App Store (Xcode le fait à l'export).
 
+## Mise en page de l'iPhone (29 décembre 2026)
+
+Demande de Marc : que l'app soit pensée pour l'iPhone, « une vraie application Apple », sans refonte.
+Le site ne change pas : tout tient à la classe `app-iphone`, posée sur `<html>` au lancement
+(`src/lib/appNative.ts`), et à la variante Tailwind `iphone:` (`src/index.css`).
+
+- **Barre du bas** : `ios/App/App/TTPBarre.swift` (capsule de verre, rond « + » avec un vrai menu
+  d'iOS), pilotée par `src/lib/barreNative.ts`. La barre web reste dessous, invisible : elle sert de
+  source et de secours. Sur un téléphone, la to-do de l'agence est sortie de la barre (Menu ›
+  Favoris pour la remettre).
+- **Vibrations** : `src/lib/haptics.ts` et `TTPVibration`, au toucher d'un bouton, d'un onglet, d'un
+  interrupteur.
+- **Cartes et champs** : cartes blanches à plat sur le gris, champs gris sans trait, onglets
+  segmentés (`data-piste`, `data-pouce`). Une nouvelle page suit ces règles sans rien ajouter.
+- **Retour d'une fiche** : `RetourFiche` (`src/components/mobile/retour-fiche.tsx`) met le bouton
+  retour et les actions de la fiche dans la barre du haut ; sur le site, il rend le bouton d'origine.
+- **Clavier** : pas de barre ▲▼✓ (`CapacitorView.swift`) ; toucher la page ou la glisser vers le bas
+  le ferme (`fermerClavierAuToucher`).
+- **Fichiers** : PDF, images et documents s'ouvrent dans l'app (`TTPApercu.swift`, aperçu d'iOS, avec
+  le partage), par `src/lib/fichierSur.ts`.
+
+## Mode démonstration
+
+« Voir la démo » sur l'écran de connexion, dans l'app iPhone seulement : espace agence ou espace
+créateur, avec des personnes, des marques et des montants inventés (`src/lib/demo/`). Rien ne part sur
+Internet et rien n'est enregistré. Il sert à la vérification d'Apple (aucun compte à créer) et aux
+captures de l'App Store. Une nouvelle page qui lit une table s'y ajoute dans `donnees.ts`.
+
 ## Pour TestFlight
 
 1. Compte : celui de Marc pour un lien privé (sa décision du 29 décembre 2026). Pour l'App Store,
@@ -128,7 +156,7 @@ Codés et essayés dans le simulateur le 29 décembre 2026. Règles :
 2. Identifiant définitif, signature dans Xcode, `capacitor://localhost` dans `APP_ALLOWED_ORIGINS`.
 3. Notifications Apple et au moins un widget : Apple refuse souvent un site simplement emballé
    (règle 4.2).
-4. Fiche de confidentialité, et un compte de test `ZZZ-*` pour la vérification d'Apple.
+4. Fiche de confidentialité. La vérification d'Apple passe par le mode démonstration : aucun compte.
 5. Construire : `VITE_NOTIFS_IPHONE=1 npm run ios`, puis `xcodebuild … archive` et `-exportArchive`
    (méthode `app-store-connect`), avec le même identifiant de test et l'équipe sur la ligne de
    commande. Chaque envoi demande un `CURRENT_PROJECT_VERSION` plus grand que le précédent.

@@ -1,4 +1,4 @@
-import { Check } from "@/components/icons";
+import { Check, ChevronRight } from "@/components/icons";
 import { IconTile } from "@/components/ui/icon-tile";
 import { NewDot } from "@/components/ui/new-dot";
 import { cn } from "@/lib/utils";
@@ -31,7 +31,7 @@ export function MissionStages({ stage, compact = false }: { stage: number; compa
             <span
               className={cn(
                 "relative z-10 grid h-5 w-5 place-items-center rounded-full",
-                done ? "bg-primary text-primary-foreground" : now ? "border-2 border-primary bg-surface" : "bg-field",
+                done ? "bg-primary text-primary-foreground" : now ? "border-2 border-primary bg-surface" : "bg-field iphone:[background:linear-gradient(var(--field),var(--field)),var(--surface)]",
               )}
             >
               {done ? <Check className="h-3 w-3" strokeWidth={3} /> : now ? <span className="h-1.5 w-1.5 rounded-full bg-primary" /> : null}
@@ -87,15 +87,17 @@ export function MissionCard({ m, dateText, whenText, late, briefRead = false, in
             {whenText && <span className={cn("text-[12px]", late ? TONE_TEXT.late : "text-muted-foreground")}>{whenText}</span>}
           </span>
         )}
+        <ChevronRight aria-hidden className="hidden h-[18px] w-[18px] shrink-0 self-center text-faint iphone:block" />
       </button>
       <MissionStages stage={stage} />
+      {/* « Ouvrir » seul : dans l'app iPhone, toucher la carte suffit. */}
       {action && (
         <button
           type="button"
           onClick={() => onAction(action.key)}
           className={cn(
             "flex h-11 w-full items-center justify-center rounded-full px-4 text-[14px] font-medium transition-opacity hover:opacity-90",
-            action.key === "open" ? "bg-field text-foreground" : "bg-primary text-primary-foreground",
+            action.key === "open" ? "bg-field text-foreground iphone:hidden" : "bg-primary text-primary-foreground",
           )}
         >
           {t(action.label)}

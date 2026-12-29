@@ -1,3 +1,4 @@
+import { estMiseEnPageIphone } from "@/lib/appNative";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ArrowUp, Check, Columns3, List, MessageSquarePlus, Paperclip, Pencil, Plus, RotateCcw, Trash2, Upload, X } from "@/components/icons";
 import { TtpPlanning } from "@/components/icons/ttp-icons";
@@ -298,11 +299,11 @@ export function CreatorTodos(p: Props) {
             {can.terminer && <DoneCircle done={td.done} high={td.priority === "haute"} onToggle={() => p.onToggleDone(td)} labels={doneLabels} />}
             <div className="min-w-0 flex-1">
               <div
-                className={cn("truncate text-[15px] font-medium leading-snug text-foreground", td.done && "text-muted-foreground line-through decoration-faint")}
+                className={cn("truncate text-[15px] font-medium leading-snug text-foreground iphone:line-clamp-2 iphone:whitespace-normal", td.done && "text-muted-foreground line-through decoration-faint")}
                 title={td.text.length > 45 ? td.text : undefined}
               >
                 {activity.keys.has(`todo:${td.id}`) && <NewDot label={t("Du nouveau de ton agence")} className="mr-1.5 align-middle" />}
-                {clip45(td.text)}
+                {estMiseEnPageIphone() ? td.text : clip45(td.text)}
               </div>
               {(meta.length > 0 || awaits) && (
                 <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">

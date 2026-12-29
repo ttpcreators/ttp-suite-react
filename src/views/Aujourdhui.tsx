@@ -74,6 +74,7 @@ import { ControleSection } from "@/components/controle-section";
 import { CheminPaiement, PhraseDuJour } from "@/components/chemin-paiement";
 import { AgendaDuJour, ChiffresCles, CollabsParEtape, type ChiffreCle, type RdvDuJour } from "@/components/accueil-blocs";
 import { AlfredMark } from "@/components/ui/alfred-mark";
+import { estMiseEnPageIphone } from "@/lib/appNative";
 import { collabsParEtape, isInProgress } from "@/lib/collabs";
 import { QuiAttend } from "@/components/qui-attend";
 import { EnvoisDuJour } from "@/components/envois-du-jour";
@@ -1199,7 +1200,8 @@ export function Aujourdhui() {
     <PageHeaderRow>
       {/* Téléphone : les boutons remontent à droite du titre, pour que la phrase vienne tout de suite. */}
       <div className="flex min-w-0 items-center gap-2 max-sm:-mt-[37px] max-sm:ml-auto">
-        {canAgent && (
+        {/* App iPhone : « Demander à Alfred » est dans le « + » de la barre du bas. */}
+        {canAgent && !estMiseEnPageIphone() && (
           <button
             type="button"
             onClick={() => go("agent")}

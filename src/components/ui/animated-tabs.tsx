@@ -253,6 +253,7 @@ export function Tabs({ items, value, defaultValue, onValueChange, activation = "
         ref={rowRef}
         style={wrap ? undefined : fadeStyle}
         aria-label={label}
+        data-piste
         className={cn(
           "relative flex max-w-full gap-0.5 overflow-x-auto overscroll-x-contain rounded-[16px] bg-surface p-[3px] shadow-card ring-1 ring-inset ring-border [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
           // Une seule ligne qui défile au doigt (iOS) ; `wrap` pour les filtres à nombreuses options.
@@ -266,6 +267,7 @@ export function Tabs({ items, value, defaultValue, onValueChange, activation = "
             `style` ne déclenche pas le ressort). Masqué si aucune valeur ne correspond. */}
         {ind.ready && <motion.span
           aria-hidden
+          data-pouce
           // Fond blanc (Marc, 22/12) : l'onglet choisi prend le gris des champs.
           className={cn("pointer-events-none absolute bg-field", lg ? "rounded-[16px]" : sm ? "rounded-[14px]" : "rounded-[12px]")}
           initial={false}

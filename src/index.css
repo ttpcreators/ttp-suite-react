@@ -4,6 +4,8 @@
 @custom-variant dark (&:is(.dark *));
 /* `minuit:` : ancien nom du sombre, gardé comme alias de `dark:`. */
 @custom-variant minuit (&:is(.dark *));
+/* App iPhone seulement (classe posée par src/lib/appNative.ts) : jamais sur le site. */
+@custom-variant iphone (&:is(.app-iphone *));
 
 /* ═══════════════════════════════════════════════════════════════════════════
    JETONS TTP Suite 2.0 : SEUL endroit où vivent les couleurs, tailles, rayons et
@@ -213,6 +215,124 @@
   --signal: #2bd17e;
   --onsignal: #000000;
   --indigo: #e5e5ea;
+}
+
+/* App iPhone : San Francisco, la police d'iOS, comme la barre de menu, les feuilles et le clavier
+   qui l'entourent. Toujours deux graisses, jamais de gras. Le site garde sa police. */
+.app-iphone {
+  --font-app: -apple-system, system-ui, "Helvetica Neue", sans-serif;
+  --ls-mid: -0.012em;
+  --ls-title: -0.018em;
+  --ls-num: -0.022em;
+  /* Gris translucide des contrôles d'iOS (onglets, recherche, boutons gris) : il se voit autant
+     sur une carte blanche que sur le fond gris. */
+  --piste: rgba(118, 118, 128, 0.12);
+}
+.app-iphone:not(.dark) {
+  --field: var(--piste);
+  --accent: #0071e3; /* bleu d'Apple, lisible avec un texte blanc */
+  --badge: #0071e3;
+  --stage-brief: #0071e3;
+  --shadow-card: 0 0 #0000; /* cartes blanches à plat sur le gris, comme Réglages */
+}
+.app-iphone[data-theme="noir"] {
+  --accent: #0a84ff;
+  --badge: #0a84ff;
+  --stage-brief: #0a84ff;
+  --piste: rgba(118, 118, 128, 0.24);
+}
+/* Onglets segmentés d'iOS : piste grise, onglet choisi en blanc. */
+.app-iphone [data-piste] {
+  border-radius: 9999px;
+  background: var(--piste);
+  box-shadow: none;
+}
+.app-iphone [data-pouce] {
+  border-radius: 9999px;
+  background: var(--segment);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+/* Recherche : une gélule grise, sans trait. */
+.app-iphone input:is([type="search"], [placeholder^="Rechercher"], [placeholder^="Search"]) {
+  border-color: transparent;
+  border-radius: 9999px;
+  background: var(--piste);
+}
+/* Cartes sans trait, et boutons d'une carte blanche en gris (blanc sur blanc, ils disparaîtraient). */
+.app-iphone:not(.dark) .bg-surface.border-border,
+.app-iphone:not(.dark) button.bg-surface.border-input {
+  border-color: transparent;
+}
+/* Champs de saisie : gris et sans trait, comme ceux d'iOS (blanc sur blanc, ils disparaîtraient). */
+.app-iphone:not(.dark) :is(input, textarea).border-border.bg-surface {
+  background: var(--field);
+}
+.app-iphone:not(.dark) .bg-surface :is(button, a, select, span).border.bg-surface:not(.rounded-\[20px\]) {
+  border-color: transparent;
+  background: var(--field);
+  box-shadow: none;
+}
+.app-iphone:not(.dark) .shell-panel :is(.bg-surface, .bg-card):is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-\[26px\], .rounded-3xl):not(.border) {
+  box-shadow: none;
+}
+/* Barre du haut : les boutons dans une capsule de verre, comme la barre du bas. Sur un onglet
+   principal (data-seul), le grand titre se pose sur la même ligne : la page commence plus haut. */
+.app-iphone .barre-groupe {
+  display: flex;
+  align-items: center;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--foreground) 8%, transparent), 0 2px 10px rgba(0, 0, 0, 0.05);
+}
+.app-iphone div.barre-groupe:not(:has(button)) {
+  display: none;
+}
+.app-iphone .barre-titre:not([data-seul]) {
+  margin-bottom: 0.375rem;
+}
+.app-iphone .barre-titre[data-seul] {
+  margin-bottom: -3rem;
+  pointer-events: none;
+}
+.app-iphone .barre-titre[data-seul] button {
+  pointer-events: auto;
+}
+.app-iphone .barre-titre[data-seul] ~ .page-head > :first-child,
+.app-iphone .barre-titre[data-seul] ~ * .page-head > :first-child,
+.app-iphone .barre-titre[data-seul] ~ .tete-accueil {
+  display: flex;
+  min-height: 3rem;
+  align-items: center;
+  padding-right: calc(var(--barre-droite, 0px) + 0.5rem);
+}
+/* Clavier ouvert : toucher un mail affiché (un cadre à part) ferme le clavier, comme le reste. */
+.app-iphone.kb-open iframe {
+  pointer-events: none;
+}
+/* Les petits titres en capitales espacées : en minuscules, comme les titres de liste d'iOS. */
+.app-iphone .uppercase[class*="tracking-"] {
+  text-transform: none;
+  letter-spacing: 0;
+}
+/* Une fiche est ouverte dans la page (RetourFiche) : son retour prend la place du grand titre, et
+   ses actions celle des boutons de droite. */
+.app-iphone .barre-titre[data-fiche] {
+  margin-bottom: 0.375rem;
+}
+.app-iphone .barre-titre[data-fiche] ~ .page-head,
+.app-iphone .barre-titre[data-fiche] ~ * .page-head,
+.app-iphone .barre-titre[data-fiche] [data-gauche] > :not([data-retour]),
+.app-iphone .barre-titre[data-fiche="actions"] div.barre-groupe > :not([data-actions]) {
+  display: none;
+}
+.app-iphone [data-actions] button:not(:disabled) {
+  color: var(--foreground);
+}
+/* Mail ouvert : il n'y a plus de grand titre, la page repasse sous la barre. */
+.app-iphone .barre-titre[data-seul]:has(~ [data-mail-open], ~ * [data-mail-open]) {
+  margin-bottom: 0;
 }
 
 @theme inline {
@@ -572,6 +692,10 @@ body {
     font-weight: 400;
     letter-spacing: var(--ls-title);
     line-height: 1.05;
+  }
+  .app-iphone.ios-ui .page-title {
+    font-weight: 500;
+    white-space: nowrap;
   }
   /* La phrase du haut (accueil, collabs, fiche marque) : une taille sous le grand titre. */
   .ios-ui .page-phrase {

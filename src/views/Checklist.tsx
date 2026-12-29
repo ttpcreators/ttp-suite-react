@@ -1,3 +1,4 @@
+import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Pencil, LayoutGrid, List, Table2 } from "@/components/icons";
@@ -453,13 +454,13 @@ export function Checklist() {
 
   return (
     <div>
-      <button
+      <RetourFiche label="Toutes les checklists" onClick={() => setSelectedId(null)}><button
         type="button"
         onClick={() => setSelectedId(null)}
         className="mb-4 inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
       >
         <ChevronLeft className="h-3.5 w-3.5" /> Toutes les checklists
-      </button>
+      </button></RetourFiche>
 
       {/* Barre d'avancement globale */}
       <div className="mb-5 rounded-[24px] bg-surface p-5">

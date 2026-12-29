@@ -144,25 +144,42 @@ function useScrolledPast(scrollRef: RefObject<HTMLElement | null>, threshold = 4
  * elle est transparente (le grand titre de la page est visible dessous) ; dès que
  * le grand titre a défilé, elle devient floutée et affiche le titre au centre.
  */
-export function IosNavBar({ scrollRef, title, left, right, className, actionSlotRef }: {
+export function IosNavBar({ scrollRef, title, left, right, className, actionSlotRef, titreEnLigne }: {
   scrollRef: RefObject<HTMLElement | null>; title: string; left?: ReactNode; right?: ReactNode; className?: string;
+  /** App iPhone, onglet principal : le grand titre de la page se pose à gauche des boutons. */
+  titreEnLigne?: boolean;
   /** Emplacement du « + » de la page (tout à droite), rempli par AddButton / AddMenuButton. */
   actionSlotRef?: (el: HTMLElement | null) => void;
 }) {
   const collapsed = useScrolledPast(scrollRef, 40);
+  // App iPhone : le grand titre partage la ligne des boutons, il s'arrête à leur gauche.
+  const droite = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = droite.current;
+    const page = scrollRef.current;
+    if (!el || !page || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => page.style.setProperty("--barre-droite", `${el.offsetWidth}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [scrollRef]);
   return (
     <div
+      data-seul={titreEnLigne || undefined}
       className={cn(
-        "ios-chrome sticky top-0 z-40 border-b transition-[background-color,border-color] duration-200 md:hidden",
-        collapsed ? "ios-bar border-border/70" : "border-transparent",
+        "barre-titre ios-chrome sticky top-0 z-40 border-b transition-[background-color,border-color] duration-200 md:hidden",
+        collapsed ? "ios-bar border-border/70 iphone:border-transparent" : "border-transparent",
         className,
       )}
     >
       <div className="h-[env(safe-area-inset-top)]" />
-      <div className="relative flex h-11 items-center px-1.5">
+      <div className="relative flex h-11 items-center px-1.5 iphone:h-12 iphone:px-4">
         {/* Titre centré tant qu'il a la place ; avec 3 ou 4 icônes à droite, il glisse vers la
             gauche puis se coupe, au lieu de passer sous les icônes. */}
-        <div className="z-10 flex min-w-fit max-w-[45%] flex-1 basis-0 items-center">{left}</div>
+        <div className="z-10 flex min-w-fit max-w-[45%] flex-1 basis-0 items-center" data-gauche>
+          {left}
+          {/* Rempli par RetourFiche : le retour d'une fiche ouverte dans la page. */}
+          <div data-retour className="contents" />
+        </div>
         <div
           aria-hidden={!collapsed}
           className={cn(
@@ -173,8 +190,11 @@ export function IosNavBar({ scrollRef, title, left, right, className, actionSlot
           {title}
         </div>
         <div className="z-10 flex min-w-fit flex-1 basis-0 items-center justify-end gap-0.5">
-          {right}
-          {actionSlotRef && <div ref={actionSlotRef} className="flex items-center empty:hidden" />}
+          <div ref={droite} className="barre-groupe contents">
+            {right}
+            {actionSlotRef && <div ref={actionSlotRef} className="flex items-center empty:hidden" />}
+            <div data-actions className="flex items-center empty:hidden" />
+          </div>
         </div>
       </div>
     </div>
@@ -184,9 +204,9 @@ export function IosNavBar({ scrollRef, title, left, right, className, actionSlot
 /** Bouton « ‹ Retour » de la barre de titre. */
 export function IosBackButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} data-haptic="nav" className="flex h-11 min-w-0 items-center gap-0.5 pr-2 text-[17px] text-primary">
-      <ChevronLeft className="h-7 w-7 shrink-0" strokeWidth={2.2} />
-      <span className="truncate">{label}</span>
+    <button type="button" onClick={onClick} data-haptic="nav" className="barre-groupe flex h-11 min-w-0 items-center gap-0.5 pr-2 text-[17px] text-primary iphone:w-11 iphone:justify-center iphone:pr-0 iphone:text-foreground">
+      <ChevronLeft className="h-7 w-7 shrink-0 iphone:-ml-0.5" strokeWidth={2.2} />
+      <span className="truncate iphone:sr-only">{label}</span>
     </button>
   );
 }

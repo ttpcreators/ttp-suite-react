@@ -22,6 +22,7 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "barre", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "barreVisible", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "vibrer", returnType: CAPPluginReturnNone),
+        CAPPluginMethod(name: "apercu", returnType: CAPPluginReturnPromise),
     ]
     private var barreMenu: TTPBarre?
 
@@ -114,6 +115,14 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
     @objc func vibrer(_ call: CAPPluginCall) {
         let type = call.getString("type") ?? ""
         DispatchQueue.main.async { TTPVibration.jouer(type) }
+    }
+
+    @objc func apercu(_ call: CAPPluginCall) {
+        let url = call.getString("url") ?? "", nom = call.getString("nom") ?? "Document"
+        DispatchQueue.main.async {
+            guard let hote = self.bridge?.viewController else { return call.reject("Écran absent") }
+            TTPApercu.ouvrir(url, nom: nom, depuis: hote) { $0 ? call.resolve(["ouvert": true]) : call.reject("Fichier illisible") }
+        }
     }
 
     private static func ligne(_ o: JSObject) -> TTPBarre.Ligne? {

@@ -24,6 +24,7 @@ type Pont = {
   }): Promise<void>;
   barreVisible(o: { visible: boolean; anime: boolean }): Promise<void>;
   vibrer(o: { type: string }): Promise<void>;
+  apercu(o: { url: string; nom: string }): Promise<{ ouvert: boolean }>;
   addListener(e: "ouvrir", f: (o: OuvertureNative) => void): Promise<PluginListenerHandle>;
   addListener(e: "onglet" | "action", f: (o: { id: string }) => void): Promise<PluginListenerHandle>;
 };

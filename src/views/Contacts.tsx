@@ -543,6 +543,26 @@ export function Contacts() {
   const [city, setCity] = useState("");
   const [origine, setOrigine] = useState("");
   const [origineDetail, setOrigineDetail] = useState("");
+  const resetForm = () => {
+    setEditId(null);
+    setBrand("");
+    setFirstName("");
+    setLastName("");
+    setRole("");
+    setTag("Marque");
+    setTagOld("");
+    setEmail("");
+    setPhone("");
+    setInsta("");
+    setCity("");
+    setOrigine("");
+    setOrigineDetail("");
+  };
+  const openAdd = () => {
+    resetForm();
+    setFormOpen(true);
+  };
+  useIntent("contact:new", openAdd);
 
   const [tagFilter, setTagFilter] = useState<string>(ALL_TAGS);
   const [contactFilter, setContactFilter] = useStickyState("contacts:suivi", ["all", "contacted", "never", "relancer"] as const, "all"); // déjà échangé ?
@@ -843,26 +863,6 @@ export function Contacts() {
     ...ORIGINES.filter((o) => origineCount.has(o.key)).map((o) => ({ value: o.key, label: `${o.label} (${origineCount.get(o.key)})` })),
   ];
 
-  const resetForm = () => {
-    setEditId(null);
-    setBrand("");
-    setFirstName("");
-    setLastName("");
-    setRole("");
-    setTag("Marque");
-    setTagOld("");
-    setEmail("");
-    setPhone("");
-    setInsta("");
-    setCity("");
-    setOrigine("");
-    setOrigineDetail("");
-  };
-  const openAdd = () => {
-    resetForm();
-    setFormOpen(true);
-  };
-  useIntent("contact:new", openAdd);
   const startEdit = (r: Row) => {
     setMarque(null); // le formulaire est au-dessus de la liste
     setEditId(r.id);

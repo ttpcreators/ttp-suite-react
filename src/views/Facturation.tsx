@@ -2208,7 +2208,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
 
       {/* Période : pilote les chiffres ci-dessous ET la liste */}
       {periods.length > 0 && (
-        <div className="mb-4 flex justify-end">
+        <div className="mb-4 flex justify-end iphone:mt-3">
           <PeriodFilter value={period} onChange={setPeriod} periods={periods} allLabel="Toutes échéances" forward className="shrink-0" />
         </div>
       )}

@@ -95,11 +95,15 @@ export function LigneAccueil({ titre, detail, late, verbe, montant, note, onClic
   return (
     <button type="button" onClick={onClick} className="flex min-h-16 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-rowhover md:px-5">
       <span className="min-w-0">
-        <span className="block truncate text-[14px] font-medium text-foreground">{titre}</span>
+        <span className="block truncate text-[14px] font-medium text-foreground iphone:line-clamp-2 iphone:text-[15px] iphone:leading-snug iphone:whitespace-normal">{titre}</span>
         {detail && <span className={cn("mt-0.5 block text-[13px] leading-snug", late ? TONE_TEXT.wait : "text-muted-foreground")}>{detail}</span>}
       </span>
       {verbe ? (
-        <span className="shrink-0 rounded-full border border-border bg-surface px-3.5 py-1.5 text-[13px] font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.05)]">{verbe}</span>
+        <>
+          {/* App iPhone : la ligne entière s'ouvre, une flèche suffit (comme dans Réglages). */}
+          <span className="shrink-0 rounded-full border border-border bg-surface px-3.5 py-1.5 text-[13px] font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.05)] iphone:hidden">{verbe}</span>
+          <ChevronRight aria-hidden className="hidden h-[18px] w-[18px] shrink-0 text-faint iphone:block" />
+        </>
       ) : montant ? (
         <span className="shrink-0 text-right">
           <span className="block text-[14px] font-medium tabular-nums text-foreground">{montant}</span>

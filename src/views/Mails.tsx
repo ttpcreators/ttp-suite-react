@@ -1,3 +1,4 @@
+import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { useStickyState } from "@/lib/useStickyState";
 import { useIsPhone } from "@/lib/iosUi";
 import { useSeen } from "@/lib/useSeen";
@@ -2796,14 +2797,8 @@ export function Mails() {
       <ToolButton icon={ChevronRight} label="Mail suivant" shortcut="j" className="h-8 w-8" disabled={navIdx >= navList.length - 1} onClick={() => openThread(navList[navIdx + 1])} />
     </>
   );
-  const threadReader = thread && tgt && (
-    <section className={cn("flex min-h-0 min-w-0 flex-col", cardCls)} aria-label="Lecture du mail">
-      {/* Téléphone : « ‹ Mails », précédent / suivant et « ⋯ » (toutes les actions du fil). */}
-      <div className="ios-bar sticky top-[calc(2.75rem+env(safe-area-inset-top))] z-20 flex h-12 shrink-0 items-center gap-0.5 px-1 md:hidden">
-        <button type="button" onClick={closeThread} className="flex h-11 items-center gap-0.5 pr-2 text-[17px] text-primary">
-          <ChevronLeft className="h-6 w-6" /> Mails
-        </button>
-        <span className="min-w-0 flex-1" />
+  const filActions = thread && tgt && (
+    <>
         {navIdx >= 0 && navList.length > 1 && (
           <>
             <button type="button" aria-label="Mail précédent" disabled={navIdx <= 0} onClick={() => openThread(navList[navIdx - 1])}
@@ -2829,7 +2824,20 @@ export function Mails() {
             { key: "trash", label: "Supprimer", icon: Trash2, danger: true, onClick: () => askTrash(tgt) },
           ]}
         />
+    </>
+  );
+  const threadReader = thread && tgt && (
+    <section className={cn("flex min-h-0 min-w-0 flex-col", cardCls)} aria-label="Lecture du mail">
+      {/* Téléphone : « ‹ Mails », précédent / suivant et « ⋯ » (toutes les actions du fil). */}
+      <RetourFiche label="Mails" onClick={closeThread} actions={filActions}>
+      <div className="ios-bar sticky top-[calc(2.75rem+env(safe-area-inset-top))] z-20 flex h-12 shrink-0 items-center gap-0.5 px-1 md:hidden">
+        <button type="button" onClick={closeThread} className="flex h-11 items-center gap-0.5 pr-2 text-[17px] text-primary">
+          <ChevronLeft className="h-6 w-6" /> Mails
+        </button>
+        <span className="min-w-0 flex-1" />
+        {filActions}
       </div>
+      </RetourFiche>
       <div className="@container sticky top-0 z-20 flex h-14 shrink-0 items-center gap-0.5 border-b border-border bg-surface px-2 max-md:hidden sm:px-3 lg:static">
         <ToolButton icon={ArrowLeft} label={selected ? "Retour aux échanges" : "Retour à la liste"} shortcut="Échap" tipSide="bottom-start" onClick={closeThread} />
         {/* Ordinateur : barre extensible (icônes, noms au survol). Téléphone : boutons simples. */}

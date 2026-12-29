@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cheminAvatar, estPdf, extensionDepot, extensionImage, genreFichier, lienContrat, retirerApostrophe, sansFormule } from "./fichierSur";
+import { apercuIphone, CHEMIN_DEMO, cheminAvatar, estPdf, extensionDepot, extensionImage, genreFichier, lienContrat, retirerApostrophe, sansFormule } from "./fichierSur";
 
 const SIGN = "https://zizvggziggswhrbuyhuo.supabase.co/storage/v1/object/sign/documents";
 
@@ -101,5 +101,22 @@ describe("extensionDepot", () => {
     expect(extensionDepot({ name: "pdf", type: "" })).toBeNull();
     expect(extensionDepot({ name: "page.html", type: "text/html" })).toBeNull();
     expect(extensionDepot({ name: "dessin.svg", type: "image/svg+xml" })).toBeNull();
+  });
+});
+
+describe("apercuIphone", () => {
+  const doc = "https://zizvggziggswhrbuyhuo.supabase.co/storage/v1/object/sign/documents/";
+  it("ouvre dans l'app les fichiers que l'iPhone sait montrer", () => {
+    expect(apercuIphone(`${doc}briefs/1766999999999-Brief%20course.pdf?token=x`)?.nom).toBe("Brief course.pdf");
+    expect(apercuIphone(`${doc}a/b.pdf?token=x&download=Contrat%20signé`)?.nom).toBe("Contrat signé.pdf");
+  });
+  it("laisse le reste s'ouvrir comme avant", () => {
+    expect(apercuIphone(`${doc}contracts/a.html?token=x`)).toBeNull();
+    expect(apercuIphone("https://exemple.fr/storage/v1/object/sign/documents/a.pdf")).toBeNull();
+    expect(apercuIphone("mailto:a@exemple.fr")).toBeNull();
+    expect(apercuIphone("")).toBeNull();
+  });
+  it("sert le document d'exemple pendant la démonstration", () => {
+    expect(apercuIphone(`${doc}${CHEMIN_DEMO}?token=demo`)).toEqual({ url: "demo", nom: "exemple.pdf" });
   });
 });

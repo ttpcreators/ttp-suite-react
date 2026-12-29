@@ -62,7 +62,7 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
     ["Lueur Bien-être", 4, "Rituel du matin", 9, 2100, "1 Reel"],
     ["Brise Eyewear", 6, "Collection été", 4, 2750, "1 Reel + 4 stories"],
     ["Cime Équipement", 5, "Chaussons d'escalade", 6, 1200, "1 Reel"],
-    ["Lueur Bien-être", 0, "Routine récupération", 10, 1900, "1 Reel + 2 stories"],
+    ["Lueur Bien-être", 0, "Routine récupération", 8, 1900, "1 Reel + 2 stories"],
     ["Orizon Nutrition", 0, "Recette d'avant course", 4, 1600, "1 Reel"],
   ];
   const euros = (n: number) => `${n.toLocaleString("fr-FR").replace(/\u202f/g, " ")} €`;

@@ -1,3 +1,4 @@
+import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { fmtDay } from "@/lib/dates";
 import { supabase } from "@/lib/supabase";
 import { cn, titleCase } from "@/lib/utils";
@@ -478,13 +479,13 @@ export function Documents() {
         ) : openType ? (
           /* Dossier ouvert */
           <div>
-            <button
+            <RetourFiche label="Tous les dossiers" onClick={() => setOpenType(null)}><button
               type="button"
               onClick={() => setOpenType(null)}
               className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
             >
               <ChevronLeft className="h-3.5 w-3.5" /> Tous les dossiers
-            </button>
+            </button></RetourFiche>
             <div className="mb-3 flex items-center gap-3 text-sm font-semibold text-foreground">
               <FileCard formatFile={TYPE_FMT[openType] ?? "doc"} />
               <span>{metaFor(openType).label} <span className="font-normal text-faint">· {typeCount[openType] ?? 0}</span></span>

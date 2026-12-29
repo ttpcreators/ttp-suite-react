@@ -3,6 +3,7 @@
  * servis depuis « capacitor://localhost ». Ce module réunit ce qui diffère du navigateur. Sur le
  * web, `estAppNative()` est faux et rien ici ne change le comportement de l'app.
  */
+import { apercuIphone } from "./fichierSur";
 
 type PontCapacitor = { isNativePlatform?: () => boolean };
 
@@ -10,6 +11,11 @@ type PontCapacitor = { isNativePlatform?: () => boolean };
 export function estAppNative(): boolean {
   if (typeof window === "undefined") return false;
   return (window as Window & { Capacitor?: PontCapacitor }).Capacitor?.isNativePlatform?.() === true;
+}
+
+/** Mise en page propre à l'app iPhone (classe posée au lancement, réglages dans index.css) ? */
+export function estMiseEnPageIphone(): boolean {
+  return typeof document !== "undefined" && document.documentElement.classList.contains("app-iphone");
 }
 
 /** Adresse de l'app en ligne : la seule qu'on puisse partager ou donner à Google, Instagram… */
@@ -56,11 +62,54 @@ export function estLienExterne(url: string): boolean {
  */
 export function initAppNative(): void {
   if (!estAppNative()) return;
+  // Réglages propres à l'iPhone dans index.css (police d'Apple, titres).
+  document.documentElement.classList.add("app-iphone");
+  fermerClavierAuToucher();
   window.open = (url) => {
     const cible = String(url ?? "");
-    if (estLienExterne(cible)) window.location.href = cible;
+    const fichier = apercuIphone(cible);
+    // Un fichier de l'agence s'ouvre dans l'app (visionneuse d'iOS) ; s'il résiste, comme un lien.
+    if (fichier)
+      void import("./natif")
+        .then(({ natif }) => natif((p) => p.apercu(fichier)))
+        .then((r) => {
+          if (!r && fichier.url !== "demo") window.location.href = cible;
+        });
+    else if (estLienExterne(cible)) window.location.href = cible;
     return null;
   };
+}
+
+/** Ce qu'on peut toucher sans fermer le clavier : un champ, un bouton, un menu, un choix. */
+const GARDE_CLAVIER = "input, textarea, select, button, a, label, summary, [contenteditable], [role=button], [role=option], [role=menuitem], [role=tab], [role=switch]";
+
+/**
+ * L'app n'a pas la barre de Safari au-dessus du clavier (CapacitorView.swift) : comme dans
+ * Messages ou Mail, le clavier se ferme en touchant la page ou en la faisant glisser vers le bas.
+ */
+function fermerClavierAuToucher(): void {
+  let depart: { x: number; y: number; libre: boolean } | null = null;
+  const fermer = () => {
+    const champ = document.activeElement;
+    if (champ instanceof HTMLElement && champ !== document.body) champ.blur();
+  };
+  document.addEventListener("touchstart", (e) => {
+    const doigt = e.touches[0];
+    const cible = e.target instanceof Element ? e.target : null;
+    depart = document.documentElement.classList.contains("kb-open") && e.touches.length === 1
+      ? { x: doigt.clientX, y: doigt.clientY, libre: !cible?.closest(GARDE_CLAVIER) }
+      : null;
+  }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    if (!depart?.libre || e.touches[0].clientY - depart.y < 48) return;
+    depart = null;
+    fermer();
+  }, { passive: true });
+  document.addEventListener("touchend", (e) => {
+    const doigt = e.changedTouches[0];
+    if (depart?.libre && Math.hypot(doigt.clientX - depart.x, doigt.clientY - depart.y) < 10) fermer();
+    depart = null;
+  }, { passive: true });
 }
 
 function styleBarre(sombre: boolean): void {

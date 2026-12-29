@@ -463,13 +463,14 @@ export function EventCalendar({
               {hiddenKinds > 0 && <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[12px] font-medium leading-none text-primary-foreground">{hiddenKinds}</span>}
             </button>
           </div>
-          <div role="tablist" aria-label={t("Vue du calendrier")} className="grid grid-cols-4 rounded-[14px] bg-field p-1">
+          <div role="tablist" data-piste aria-label={t("Vue du calendrier")} className="grid grid-cols-4 rounded-[14px] bg-field p-1">
             {(["day", "week", "month", "list"] as const).map((v) => (
               <button
                 key={v}
                 type="button"
                 role="tab"
                 aria-selected={view === v}
+                data-pouce={view === v || undefined}
                 onClick={() => {
                   const now = new Date();
                   now.setHours(0, 0, 0, 0);

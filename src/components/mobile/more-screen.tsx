@@ -67,7 +67,10 @@ export function MenuLine({ icon: Icon, label, detail, count, chevron, destructiv
         <span className="min-w-0 flex-1 truncate text-[16px]">{label}</span>
         {detail != null && <span className="max-w-[45%] shrink-0 truncate text-[15px] text-muted-foreground">{detail}</span>}
         <MenuCount n={count} />
-        {chevron && <ChevronRight className="h-[18px] w-[18px] shrink-0 text-faint" strokeWidth={2} />}
+        {/* App iPhone : une flèche sur chaque ligne qui ouvre une page, comme dans Réglages. */}
+        {(chevron || (!trailing && !destructive && detail == null)) && (
+          <ChevronRight className={cn("h-[18px] w-[18px] shrink-0 text-faint", !chevron && "hidden iphone:block")} strokeWidth={2} />
+        )}
       </button>
       {trailing}
     </div>
@@ -87,6 +90,7 @@ function PageRow({ item, badges, onSelect }: { item: MoreItem; badges: Record<st
           <item.icon className="h-[22px] w-[22px] shrink-0 text-foreground" strokeWidth={1.5} />
           <span className="min-w-0 flex-1 truncate text-[16px] text-foreground">{item.label}</span>
           <MenuCount n={open ? badges[item.id] : menuCount(item, badges)} />
+          {!kids.length && <ChevronRight className="hidden h-[18px] w-[18px] shrink-0 text-faint iphone:block" strokeWidth={2} />}
         </button>
         {kids.length > 0 && (
           <button

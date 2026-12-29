@@ -1,3 +1,4 @@
+import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { TtpClock, TtpContacts, TtpGains, TtpNote, TtpPackage, TtpTrophy } from "@/components/icons/ttp-icons";
@@ -1503,9 +1504,9 @@ export function Collabs() {
     content = layout === "board" ? (
       boardSel && phoneDetail ? (
         <div className="min-w-0">
-          <button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex min-h-11 items-center gap-1 text-[14px] font-medium text-primary md:min-h-0">
+          <RetourFiche label="Collabs" onClick={() => setPhoneDetail(false)} ouvert={phoneDetail}><button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex min-h-11 items-center gap-1 text-[14px] font-medium text-primary md:min-h-0">
             <ChevronLeft className="h-4 w-4" /> Collabs
-          </button>
+          </button></RetourFiche>
           {renderDetail(boardSel)}
         </div>
       ) : (
@@ -1516,9 +1517,9 @@ export function Collabs() {
         <div className={cn(phoneDetail && "max-lg:hidden")}>{renderMaster(filtered, selected)}</div>
         {selected && (
           <div className={cn("min-w-0", !phoneDetail && "max-lg:hidden")}>
-            <button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex items-center gap-1 text-[14px] font-medium text-primary lg:hidden">
+            <RetourFiche label="Collabs" onClick={() => setPhoneDetail(false)} ouvert={phoneDetail}><button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex items-center gap-1 text-[14px] font-medium text-primary lg:hidden">
               <ChevronLeft className="h-4 w-4" /> Collabs
-            </button>
+            </button></RetourFiche>
             {renderDetail(selected)}
           </div>
         )}

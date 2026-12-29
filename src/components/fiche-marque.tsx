@@ -1,3 +1,4 @@
+import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, FileDown, X } from "@/components/icons";
 import { LigneAccueil, ListeAccueil, PhraseAccueil } from "@/components/creator-accueil";
@@ -153,11 +154,11 @@ export function FicheMarque({ brand, data, contacts, prospects, onRetour, onCont
   const action = fiche?.action;
 
   return (
-    <div id="fiche-marque" className="flex scroll-mt-24 flex-col gap-6 pb-4">
+    <div id="fiche-marque" className="flex scroll-mt-24 iphone:scroll-mt-32 flex-col gap-6 pb-4">
       <div>
-        <button type="button" onClick={onRetour} className="-ml-1 flex min-h-11 items-center gap-0.5 pr-3 text-[15px] font-medium text-primary">
+        <RetourFiche label="Contacts" onClick={onRetour}><button type="button" onClick={onRetour} className="-ml-1 flex min-h-11 items-center gap-0.5 pr-3 text-[15px] font-medium text-primary">
           <ChevronLeft className="h-5 w-5" /> Contacts
-        </button>
+        </button></RetourFiche>
         <h2 className="mt-1 text-[22px] font-semibold tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]">{brand}</h2>
         <p className="mt-0.5 min-h-5 text-[13px] text-muted-foreground">{fiche?.resume}</p>
       </div>
