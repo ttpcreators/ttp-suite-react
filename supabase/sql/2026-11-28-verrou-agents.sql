@@ -27,7 +27,7 @@
 -- 4. agent.journal.grant_id et agent.memoire_createurs.grant_id : la connexion du connecteur
 --    qui a écrit (posée par ttp-mcp ; vide pour une écriture de l'app).
 --
--- Pas encore reporté dans SETUP.sql : le fichier daté fait foi.
+-- Replié dans SETUP.sql le 2026-12-29.
 -- ============================================================================
 
 -- 1. Une validation n'est annoncée que si elle vient d'un compte connecté ---------------

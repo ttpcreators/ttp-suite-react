@@ -7,9 +7,10 @@
 #      bash scripts/rls-freelance/lancer.sh <dossier du supabase local> <conteneur db>
 #      (conteneur : supabase_db_<project_id>, `docker ps` le donne)
 #
-# Le script recrée le schéma (SETUP.sql, deux passages pour l'ordre), donne aux rôles
-# les droits par défaut d'un projet hébergé, applique la migration freelance, puis lance
-# test.sql (tout dans une transaction annulée à la fin) et api.mjs (vrais appels HTTP).
+# Le script recrée le schéma (SETUP.sql, deux passages pour l'ordre), vérifie que ses droits
+# suffisent sur un projet neuf (droits-setup.sql), donne aux rôles ceux du projet de l'agence,
+# applique la migration freelance, puis lance test.sql (tout dans une transaction annulée à la
+# fin) et api.mjs (vrais appels HTTP).
 set -euo pipefail
 LOCAL="${1:?dossier du supabase local}"
 DB="${2:-supabase_db_fltest}"
@@ -20,9 +21,12 @@ psql_local() { docker exec -i "$DB" psql -U postgres -d postgres -v ON_ERROR_STO
 
 echo "→ Schéma (SETUP.sql, deux passages)"
 STOP=0 psql_local < "$RACINE/supabase/SETUP.sql" > /dev/null 2>&1 || true
+echo "→ Droits d'un projet neuf (ceux de SETUP.sql, et rien d'autre)"
+psql_local < "$ICI/droits-setup.sql"
 # Les projets Supabase récents ne donnent plus de droits par défaut aux rôles de l'API ;
-# le projet de l'agence, plus ancien, les a. On les remet pour tester comme en prod, puis
-# SETUP.sql (2e passage) applique ses propres retraits.
+# le projet de l'agence, plus ancien, les a, visiteurs compris. On les remet pour tester comme en
+# prod (les règles d'accès doivent tout bloquer seules), puis SETUP.sql (2e passage) applique ses
+# propres retraits.
 psql_local -c "grant usage on schema public, agent to anon, authenticated, service_role;
   grant all on all tables in schema public, agent to anon, authenticated, service_role;
   grant all on all sequences in schema public, agent to anon, authenticated, service_role;" > /dev/null
@@ -43,6 +47,10 @@ done
 echo "→ Migration « favoris des contacts » (deux fois)"
 psql_local < "$RACINE/supabase/sql/2026-12-21-contacts-favoris.sql" > /dev/null
 psql_local < "$RACINE/supabase/sql/2026-12-21-contacts-favoris.sql" > /dev/null
+
+echo "→ Migration « tâches d'un freelance » (deux fois)"
+psql_local < "$RACINE/supabase/sql/2026-12-29-taches-freelance.sql" > /dev/null
+psql_local < "$RACINE/supabase/sql/2026-12-29-taches-freelance.sql" > /dev/null
 
 echo "→ Test SQL"
 psql_local -At < "$ICI/test.sql" | grep -Ev '^[0-9a-f-]{36}$|^$' | tee /tmp/rls-freelance-sql.txt | grep -Ev '^OK ' || true

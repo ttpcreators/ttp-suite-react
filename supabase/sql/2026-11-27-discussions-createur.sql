@@ -21,7 +21,7 @@
 -- Reprise des stades (Repérée, Perdue) : ménage de données à part, après accord de Marc.
 -- Contrôle : la requête à la fin. Attendu : 1 · true · true · false
 -- Relançable sans risque : la reprise ne se refait pas, le reste est create or replace.
--- Pas encore dans SETUP.sql (à replier après la réécriture de SETUP.sql en cours).
+-- Replié dans SETUP.sql le 2026-12-29.
 -- Après ce SQL, ne plus relancer 2026-10-23-negociations-createur.sql : il remettrait
 -- l'ancienne creator_discussions sans aucune erreur (son en-tête le dit).
 -- ============================================================================

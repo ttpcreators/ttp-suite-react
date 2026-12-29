@@ -159,11 +159,18 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   « Tâche : … » (`events.interne`, déclencheur `events_interne_auto`). Toute nouvelle lecture
   côté créateur applique la même règle : RLS en base, `visiblePourCreateur`
   (`src/lib/todoVisibility.ts`) dans l'app.
+- **Nouvelle table** : son fichier daté écrit aussi ses droits (`grant` ou `revoke` pour
+  `authenticated`, `grant all` pour `service_role`) et la règle `sans_freelance`. Modèle :
+  `sql/2026-12-29-signatures.sql` ; `src/lib/setupSql.test.ts` le vérifie. Un projet Supabase
+  neuf ne les donne plus d'office. Dans `SETUP.sql`, elle se place au-dessus du bloc
+  « DROITS DE L'API », qui reste le dernier.
 - **Freelances** (20/12) : toute NOUVELLE table doit recevoir la politique restrictive
-  `sans_freelance` (le bloc de `sql/2026-12-20-acces-freelance.sql`, gardé en fin de
-  `SETUP.sql`, la pose partout) ; une donnée à montrer à un freelance passe par une fonction
-  `fl_*` qui vérifie ses créateurs et ne rend aucune colonne d'argent. Le test
-  `scripts/rls-freelance/lancer.sh` (base locale) le vérifie, appels HTTP compris.
+  `sans_freelance` (dans `SETUP.sql`, le bloc de `sql/2026-12-20-acces-freelance.sql` la pose sur
+  les tables créées avant lui) ; une donnée à montrer à un freelance passe par une fonction
+  `fl_*` qui vérifie ses créateurs et ne rend aucune colonne d'argent. Une garde qui bride les
+  créateurs (« pas agence ») laisse passer un freelance (`is_freelance()`), sinon ses fonctions
+  `fl_*` écrivent comme un créateur. Le test `scripts/rls-freelance/lancer.sh` (base locale)
+  vérifie tout cela, appels HTTP compris : à relancer après tout changement de droits.
 - **Storage** : bucket `avatars` limité aux photos (pas de SVG) et à 25 Mo ; bucket `documents`
   limité à 25 Mo par fichier. Pages publiques plafonnées : `rdv` (table `rdv_journal` : 10
   réservations par heure, 2 par jour et par adresse) et `site-lead` (30 demandes par heure).
@@ -534,6 +541,6 @@ Depuis le 24 novembre 2026, Marc et Gianni (son associé) développent l'app tou
   - `supabase/PUSH_SETUP.sql` contient un ancien cron, remplacé par
     `sql/06-crons-resume-matin-semaine.sql` ;
   - ne jamais relancer l'ancien « schéma maître » côté Supabase : utiliser `SETUP.sql` ;
-  - `sql/2026-10-19-connecteur-claude.sql` n'est pas encore foldé dans `SETUP.sql` : le
-    fichier daté fait foi.
+  - un fichier daté oublié dans `SETUP.sql` fait échouer le contrôle « build »
+    (`src/lib/setupSql.test.ts`) : relancer `SETUP.sql` déferait ce qui y manque.
 - **DNS** : ne jamais toucher aux enregistrements mail (MX, SPF, DMARC) du domaine.

@@ -27,7 +27,7 @@
 -- Contrôle : la requête à la fin. Attendu : true · true · false
 -- Relançable sans risque (create or replace). Le déclencheur collabs_step_task ne change pas.
 -- À lancer APRÈS 2026-11-27-etape-collab-auto.sql (le premier bloc le vérifie).
--- Pas encore dans SETUP.sql (à replier avec la vague du 27/11). Après ce SQL, ne plus
+-- Replié dans SETUP.sql le 2026-12-29. Après ce SQL, ne plus
 -- relancer 2026-11-27-etape-collab-auto.sql : l'étape 9 y redevient « Reverser » sans
 -- condition, sans aucune erreur.
 -- ============================================================================

@@ -109,9 +109,14 @@ ou de Gianni pour ce SQL précis (`CLAUDE.md`, « Règle prod »). L'app doit ma
    - jamais de secret : mettre un marqueur (`<CRON_SECRET>`, `COLLE_ICI`) à remplacer dans le
      SQL Editor.
 2. **Le report dans `supabase/SETUP.sql`** : ajouter les mêmes lignes à leur place, avec un
-   commentaire qui renvoie au fichier daté.
+   commentaire qui renvoie au fichier daté. Un oubli fait échouer le build
+   (`src/lib/setupSql.test.ts` dit quoi recopier). Rien ne se place après le bloc « DROITS DE
+   L'API », le dernier du fichier. Une tâche planifiée (`cron.schedule`) n'y va jamais.
 3. **La sécurité** : nouvelle table = RLS activée, lecture large et écriture stricte
    (`is_agency() or creator = my_creator()`), jamais `creator is null` dans une écriture.
+   Nouvelle table = aussi ses droits écrits (`grant` ou `revoke` pour `authenticated`,
+   `grant all` pour `service_role`) et la règle `sans_freelance`, dans le fichier daté (modèle :
+   `supabase/sql/2026-12-29-signatures.sql`) : Supabase ne donne plus ces droits d'office.
    Nouvelle table = aussi la classer pour la sauvegarde mensuelle
    (`supabase/functions/_shared/backupTables.ts` : sauvegardée avec sa clé primaire si ce
    n'est pas `id`, ou exclue avec sa raison), sinon le build échoue.
