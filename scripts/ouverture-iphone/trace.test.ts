@@ -7,7 +7,7 @@ const NOM: Mesures = { x: [...SIGNATURE.texte].map((_, i) => i * 340), largeur: 
 
 describe("animation d'ouverture de l'app iPhone", () => {
   it("commence par un fond uni, comme l'écran de lancement", () => {
-    const im = imageA(0, W, H, false, NOM);
+    const im = imageA(0, W, H, NOM);
     expect(im.depart?.ovale).toBe("");
     expect(im.signe).toBe("");
     expect(im.flot).toBeNull();
@@ -16,7 +16,7 @@ describe("animation d'ouverture de l'app iPhone", () => {
   });
 
   it("finit sur le bordeaux plein, logo et signature entiers", () => {
-    const im = imageA(OUVERTURE_DUREE, W, H, false, NOM);
+    const im = imageA(OUVERTURE_DUREE, W, H, NOM);
     expect(im.plein).toBe(true);
     expect(im.depart).toBeNull();
     expect(im.lettres).toHaveLength(SIGNATURE.texte.length);
@@ -25,7 +25,7 @@ describe("animation d'ouverture de l'app iPhone", () => {
 
   it("le bordeaux couvre les coins de l'écran avant de devenir le fond", () => {
     for (const [w, h] of [[375, 667], [402, 874], [440, 956]]) {
-      const im = imageA(115.9, w, h, false, NOM);
+      const im = imageA(115.9, w, h, NOM);
       const k = Number(/scale\(([\d.]+)\)/.exec(im.flot!.transform)![1]);
       const [, rx, ry] = /^M-[\d.]+ 0A([\d.]+) ([\d.]+)/.exec(im.flot!.d)!.map(Number);
       expect(Math.hypot(w / 2 / (rx * k), h / 2 / (ry * k))).toBeLessThan(1);

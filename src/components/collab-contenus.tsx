@@ -65,7 +65,7 @@ export function CollabContenus({
       <div className="mb-3 flex items-center gap-1.5">
         <h3 className="text-[17px] font-semibold text-foreground">Contenus reçus</h3>
         <HelpTip title="Contenus reçus">
-          Ce que le créateur a déposé pour cette collab. « Envoyer à la marque » ouvre le mail avec le lien du fichier, à relire : il ne part qu'avec « Envoyer », puis le contenu passe « Transmis à la marque ».
+          Ce que le créateur a envoyé. « Envoyer à la marque » prépare le mail, tu relis avant l'envoi.
         </HelpTip>
       </div>
       <div className="flex flex-col gap-2">

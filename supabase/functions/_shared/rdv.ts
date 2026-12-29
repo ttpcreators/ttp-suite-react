@@ -168,6 +168,11 @@ export const INVITATION_RDV = {
   titre: "Visio TTP Creators",
   texte: "Visio avec l'agence TTP Creators. Le lien Google Meet est dans cette invitation.",
 } as const;
+/** La même, quand la page a été lue en anglais. */
+export const INVITATION_RDV_EN = {
+  titre: "Video call with TTP Creators",
+  texte: "Video call with the TTP Creators agency. The Google Meet link is in this invitation.",
+} as const;
 
 /** Ce que le carnet de contacts a fait de l'adresse saisie : fiche existante (jamais modifiée), nouveau contact, ou rien (lecture ou écriture ratée). */
 export type CarnetRdv =

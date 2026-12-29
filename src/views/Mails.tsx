@@ -5,6 +5,7 @@ import { contexte, programmer } from "@/lib/programmer";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { useStickyState } from "@/lib/useStickyState";
 import { useIsPhone } from "@/lib/iosUi";
+import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { useSeen } from "@/lib/useSeen";
 import { ExcluAlert } from "@/components/exclu-alert";
 import { lazyImport } from "@/lib/appUpdate";
@@ -92,7 +93,7 @@ type Contact = {
 };
 type MailMsg = { id: string; threadId: string; from: string; to?: string; subject: string; date: string; snippet: string; direction: "in" | "out"; source?: string; box?: MailBox };
 type ThreadMsg = {
-  id: string; from: string; to?: string; cc?: string; subject: string; date: string; html: string; text: string;
+  id: string; from: string; to?: string; cc?: string; /** Copie cachée : sur nos envois seulement (Gmail ne la garde que là). */ bcc?: string; subject: string; date: string; html: string; text: string;
   direction: "in" | "out"; ts: number; attachments?: MailAttachment[];
   /** En-têtes ajoutés par la v2 de gmail-thread (absents avec une ancienne version). */
   messageIdHeader?: string; inReplyTo?: string; references?: string; replyTo?: string;
@@ -146,7 +147,7 @@ const LIST_TIMEOUT = 20_000;
 const FILE_TIMEOUT = 60_000;
 const THREAD_TTL = 60_000;
 const OLD_RETRY_MS = 10 * 60_000;
-const OLD_SERVER_TEXT = "Pas encore disponible : la mise à jour des fonctions Gmail n'est pas encore déployée.";
+const OLD_SERVER_TEXT = "Pas encore disponible. Réessaie plus tard.";
 
 const tkey = (box: MailBox, threadId: string) => `${box}:${threadId}`;
 const keyOf = (t: { box: MailBox; threadId: string }) => tkey(t.box, t.threadId);
@@ -157,7 +158,7 @@ const prefetching = new Set<string>();
 let actionsOldAt = 0; // gmail-thread n'a pas reconnu `action` (ancienne version déployée)
 let searchOldAt = 0; // gmail-history n'a pas reconnu `q`
 let draftsOldAt = 0; // gmail-history n'a pas reconnu le dossier « drafts »
-const DRAFTS_OLD_TEXT = "Brouillons pas encore installés : la mise à jour des fonctions Gmail n'est pas encore déployée.";
+const DRAFTS_OLD_TEXT = "Brouillons pas encore disponibles.";
 let peekOff = false; // gmail-history n'a pas reconnu `peek` : actualisation complète toutes les 2 min
 let peekSig = ""; // derniers historyId vus (coup d'œil)
 // Lu / non lu, archivé, corbeille pas encore confirmés par une liste FRAÎCHE du serveur :
@@ -212,19 +213,19 @@ function loadErrText(code: string | null | undefined, fallback: string): string 
 const actionErrText = (code?: string) =>
   needsReconnect(code) ? "Reconnecte Google (droits Gmail) pour modifier tes mails."
     : code === "limite_gmail" ? "Gmail limite les demandes, réessaie dans une minute."
-    : code === "talent_droit_manquant" ? "Modification depuis talent@ pas encore autorisée (admin.google.com, droit gmail.modify)."
+    : code === "talent_droit_manquant" ? "talent@ n'a pas encore ce droit dans Google."
     : code === "reseau" ? "Pas de réponse du serveur : action non faite, réessaie."
     : "Action impossible, réessaie";
 const trashErrorText = (code?: string, b?: MailBox) =>
   code === "gmail_scope_manquant" || code === "talent_droit_manquant"
     ? b === "talent"
-      ? "Suppression depuis talent@ pas encore autorisée (admin.google.com, droit gmail.modify)."
-      : "Reconnecte Google (Planning → Google Agenda) pour autoriser la suppression."
+      ? "talent@ n'a pas encore le droit de supprimer dans Google."
+      : "Reconnecte Google dans Planning pour pouvoir supprimer."
     : code === "introuvable" ? "Mail introuvable dans Gmail (déjà supprimé ?)"
     : code === "limite_gmail" ? "Gmail limite les demandes : mail non supprimé, réessaie dans une minute."
     : code === "google_non_connecte" ? "Google n'est plus connecté à l'app : mail non supprimé."
     : code === "reseau" ? "Pas de réponse du serveur : mail non supprimé, réessaie."
-    : "Gmail a refusé la suppression : le mail est revenu dans la liste, réessaie.";
+    : "Pas supprimé. Le mail est revenu, réessaie.";
 
 /**
  * Appel d'une fonction Gmail, avec délai max. supabase-js met le corps JSON des
@@ -487,7 +488,7 @@ function RowAction({ icon: Icon, label, shortcut, onClick, danger, side = "botto
 }
 
 /** Une conversation de la liste : expéditeur et heure, objet, une ligne d'extrait. */
-function ThreadRow({ t, folder, on, cursor, draft, creator, creatorPhoto, tags, sentBy, onOpen, onArchive, onTrash, onToggleRead, onNotTodo }: {
+function ThreadRow({ t, folder, on, cursor, showBox, draft, creator, creatorPhoto, tags, sentBy, onOpen, onArchive, onTrash, onToggleRead, onNotTodo }: {
   t: InboxThread; folder: Folder; on: boolean; cursor: boolean; showBox?: boolean; draft: boolean;
   creator: string | null; creatorPhoto: string | null;
   /** Prénom de qui de l'équipe a envoyé le dernier mail du fil (« Envoyé par »), sinon "". */
@@ -498,7 +499,12 @@ function ThreadRow({ t, folder, on, cursor, draft, creator, creatorPhoto, tags, 
   /** Fil de « À traiter » : retire l'expéditeur de « À traiter » (absent sinon). */
   onNotTodo?: () => void;
 }) {
+  const phone = useIosPhone();
   const name = prettyName(t.name) || t.email;
+  const extrait = phone ? decodeEntities(t.snippet).trim() : "";
+  // Envoyés : depuis quelle boîte (quand la liste mélange les deux), et combien d'autres destinataires.
+  const depuis = folder === "sent" && showBox ? BOX_LABEL[t.box] : "";
+  const autres = folder === "sent" ? (t.to ?? []).filter((a) => a.toLowerCase() !== t.email.toLowerCase() && !a.toLowerCase().endsWith(AGENCY_DOMAIN)).length : 0;
   const swipe: SwipeAction[] = [
     ...(onNotTodo ? [{ key: "nottodo", label: "Pas à traiter", icon: CircleSlash, tone: "gray" as const, onClick: onNotTodo }] : []),
     ...(folder === "inbox" ? [{ key: "archive", label: "Archiver", icon: Archive, tone: "blue" as const, onClick: onArchive }] : []),
@@ -506,17 +512,18 @@ function ThreadRow({ t, folder, on, cursor, draft, creator, creatorPhoto, tags, 
   ];
   return (
     <li className={mailCardCls(on, cursor)} data-key={keyOf(t)}>
-      <SwipeRow actions={swipe}>
+      <SwipeRow actions={swipe} avant={{ key: "lu", label: t.unread ? "Marquer comme lu" : "Marquer non lu", icon: t.unread ? MailOpen : Mail, tone: "blue", onClick: onToggleRead }}>
         <button type="button" aria-current={on || undefined} onClick={onOpen} className={mailCardBtnCls}>
-          <span className="flex w-full min-w-0 items-center gap-3">
-            <Initial name={name} email={t.email} size="md" />
+          <span className="flex w-full min-w-0 items-center gap-3 max-md:items-start">
+            <Initial name={name} email={t.email} size={phone ? "lg" : "md"} />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               {/* Ligne 1 : qui, puis depuis quand (remplacé par les actions au survol). */}
               <span className="flex min-w-0 items-center gap-2">
                 {t.unread && <span className="sr-only">Non lu</span>}
-                <span className={cn("min-w-0 truncate text-[14px] leading-5 max-md:text-[15px]", t.unread ? "font-medium text-foreground" : "font-normal text-foreground")}>
+                <span className={cn("min-w-0 truncate text-[14px] leading-5 max-md:text-[16px] max-md:leading-[22px]", t.unread ? "font-medium text-foreground" : "font-normal text-foreground")}>
                   {folder === "sent" && <span className="font-normal text-muted-foreground">À : </span>}
                   {name}
+                  {autres > 0 && <span className="font-normal text-muted-foreground"> +{autres}</span>}
                 </span>
                 {creator && (
                   <span title={`Créateur : ${titleCase(creator)}`} className="shrink-0">
@@ -525,12 +532,12 @@ function ThreadRow({ t, folder, on, cursor, draft, creator, creatorPhoto, tags, 
                 )}
                 <span className="flex-1" />
                 <span className="flex shrink-0 items-center gap-1.5 lg:group-focus-within:invisible lg:group-hover:invisible">
-                  <span className="text-[12px] leading-5 tabular-nums text-faint">{fmtWhen(t.ts)}</span>
+                  <span className="text-[12px] leading-5 tabular-nums text-faint max-md:text-[13px]">{fmtWhen(t.ts)}</span>
                   {t.unread && <span aria-hidden className="size-2 rounded-full bg-primary" />}
                 </span>
               </span>
               {/* Ligne 2 : quoi. Où en est l'échange en tête, en texte discret ; l'extrait s'affiche au toucher (lecture). */}
-              <span className="flex min-w-0 items-center gap-1.5 text-[13px] leading-5 max-md:text-[14px]">
+              <span className="flex min-w-0 items-center gap-1.5 text-[13px] leading-5 max-md:text-[15px]">
                 {draft && <span className="shrink-0 font-medium text-foreground/80">Brouillon ·</span>}
                 {folder === "inbox" && t.direction === "out" && !draft && (
                   <span title="Tu as répondu en dernier : la balle est chez eux" className="shrink-0 text-faint">{sentBy ? `${sentBy} a répondu` : "Répondu"} ·</span>
@@ -539,8 +546,8 @@ function ThreadRow({ t, folder, on, cursor, draft, creator, creatorPhoto, tags, 
                 {folder === "inbox" && t.direction !== "out" && t.kind && (
                   <span title="N'attend pas de réponse : hors « À traiter »" className="shrink-0 text-faint">{KIND_LABEL[t.kind]} ·</span>
                 )}
-                {folder === "sent" && sentBy && <span className="shrink-0 text-faint">{sentBy} ·</span>}
-                <span title={decodeEntities(t.snippet)} className={cn("min-w-0 truncate", t.unread ? "text-foreground/80" : "text-muted-foreground")}>
+                {folder === "sent" && !phone && (depuis || sentBy) && <span className="shrink-0 text-faint">{[depuis, sentBy].filter(Boolean).join(" · ")} ·</span>}
+                <span title={decodeEntities(t.snippet)} className={cn("min-w-0 truncate", phone ? "text-foreground" : t.unread ? "text-foreground/80" : "text-muted-foreground")}>
                   {t.subject || "(sans objet)"}
                 </span>
                 {tags?.[0] && (
@@ -549,6 +556,8 @@ function ThreadRow({ t, folder, on, cursor, draft, creator, creatorPhoto, tags, 
                   </span>
                 )}
               </span>
+              {/* Ligne 3, sur téléphone : le début du mail, comme dans Mail. */}
+              {phone && (extrait || depuis) && <span className="truncate text-[13px] leading-5 text-muted-foreground">{[depuis, folder === "sent" ? sentBy : "", extrait].filter(Boolean).join(" · ")}</span>}
             </span>
           </span>
         </button>
@@ -1825,6 +1834,10 @@ export function Mails() {
         fromAgency: m.direction === "out",
         to: m.to ?? "",
         cc: m.cc ?? "",
+        bcc: m.bcc ?? "",
+        boite: thread ? `${thread.box}${AGENCY_DOMAIN}` : undefined,
+        // Notre boîte n'est ni dans À ni dans Cc (et ce n'est pas une liste) : reçu en copie cachée, comme Gmail le dit.
+        enCopieCachee: m.direction === "in" && !m.list && !!m.to && !addrsOf(`${m.to} ${m.cc ?? ""}`).some((a) => a.toLowerCase().endsWith(AGENCY_DOMAIN)),
         ts: m.ts || new Date(m.date).getTime(),
         html: m.html,
         text: m.html ? "" : m.text,
@@ -1919,7 +1932,7 @@ export function Mails() {
     }
     if (gd) {
       void finishGmailDraft({ draftId: gd.id, box: gd.box }).then((ok) =>
-        toast(ok ? "Réponse envoyée ✓" : "Réponse envoyée ✓ Le brouillon Gmail n'a pas pu être supprimé : retire-le depuis Brouillons."),
+        toast(ok ? "Réponse envoyée ✓" : "Réponse envoyée ✓ Pense à retirer le brouillon."),
       );
     } else toast("Réponse envoyée ✓");
     const key = keyOf(t);
@@ -1988,7 +2001,7 @@ export function Mails() {
     const had = !!readDraft<ReplyDraft>(key)?.text?.trim();
     const res = seedReplyDraft(key, r, { subject, toLabel: prettyName(r.name) || r.email });
     if (res === "kept") {
-      toast(had ? "Une réponse commencée sur cet appareil existe déjà pour ce fil : elle est gardée." : "Brouillon Gmail vide : rien à reprendre.");
+      toast(had ? "Tu avais déjà commencé une réponse. Elle est gardée." : "Brouillon Gmail vide : rien à reprendre.");
     }
     setReplyNonce((n) => n + 1);
     pendingReplyFocus.current = tkey(r.box, r.threadId);
@@ -2347,35 +2360,38 @@ export function Mails() {
   );
 
   // ── Même barre, en ligne (téléphone, tablette) ──────────────────────────
-  const mobileNav = (
-    <div className={cn("flex items-center gap-1 pb-1 lg:hidden", readerOpen && "max-lg:hidden")}>
-    <div className="flex min-w-0 flex-1 items-center gap-1">
-      <PhoneDropdown
-        label="Dossier"
-        value={linked.find((l) => creatorOn(l.creator)) ? `c:${linked.find((l) => creatorOn(l.creator))!.creator}` : mode}
-        onChange={(v) => {
-          if (v.startsWith("c:")) pickCreator(v.slice(2));
-          else goMode(v as typeof mode);
-        }}
-        items={[
-          ...modes.map((m) => ({
-            value: m.id as string,
-            label: m.label,
-            count: (m.id === "inbox" ? unreadShown : m.id === "creators" ? mailTotal : m.id === "drafts" ? draftsCount : 0) || undefined,
-          })),
-          ...linked.map((l, i) => ({
-            value: `c:${l.creator}`,
-            label: `Mails de ${firstName(l.creator)}`,
-            count: creatorUnread.get(l.creator.trim().toLowerCase()) || undefined,
-            dot: creatorTone(l.creator),
-            section: i === 0,
-          })),
-        ]}
-      />
-      <span className="flex-1" />
-      {(mode === "inbox" || mode === "sent") && boxSelect}
-    </div>
-    </div>
+  const dossiers = (
+    <PhoneDropdown
+      label="Dossier"
+      value={linked.find((l) => creatorOn(l.creator)) ? `c:${linked.find((l) => creatorOn(l.creator))!.creator}` : mode}
+      onChange={(v) => {
+        if (v.startsWith("b:")) setBox(v.slice(2) as "all" | MailBox);
+        else if (v.startsWith("c:")) pickCreator(v.slice(2));
+        else goMode(v as typeof mode);
+      }}
+      className="shrink-0"
+      items={[
+        ...modes.map((m) => ({
+          value: m.id as string,
+          label: m.label,
+          court: m.short,
+          count: (m.id === "inbox" ? unreadShown : m.id === "creators" ? mailTotal : m.id === "drafts" ? draftsCount : 0) || undefined,
+        })),
+        ...linked.map((l, i) => ({
+          value: `c:${l.creator}`,
+          label: `Mails de ${firstName(l.creator)}`,
+          count: creatorUnread.get(l.creator.trim().toLowerCase()) || undefined,
+          dot: creatorTone(l.creator),
+          section: i === 0,
+        })),
+        // Quelle boîte Gmail : dans la même liste, au lieu d'un second menu à côté.
+        ...(mode === "inbox" || mode === "sent" ? BOX_FILTERS.map((b, i) => ({ value: `b:${b.id}`, label: b.id === "all" ? "Toutes les boîtes" : `Boîte ${b.label}`, section: i === 0, coche: b.id === box })) : []),
+      ]}
+    />
+  );
+  // Boîte de réception et envoyés : le dossier est sur la rangée des filtres, sous la recherche.
+  const mobileNav = mode !== "inbox" && mode !== "sent" && (
+    <div className={cn("flex items-center gap-1 pb-1 lg:hidden", readerOpen && "max-lg:hidden")}>{dossiers}</div>
   );
 
   // ── Liste : boîte de réception / envoyés ────────────────────────────────
@@ -2386,7 +2402,7 @@ export function Mails() {
     : `${boxThreads.length} plus récente${boxThreads.length > 1 ? "s" : ""}`;
   const partialText = cur?.partial
     ? cur.failedBoxes.length
-      ? `${boxesText(cur.failedBoxes)} ${cur.failedBoxes.length > 1 ? "ne répondent" : "ne répond"} pas pour l'instant : ses mails affichés peuvent dater.`
+      ? `${boxesText(cur.failedBoxes)} ${cur.failedBoxes.length > 1 ? "ne répondent" : "ne répond"} pas : ses mails peuvent dater.`
       : cur.v2
         ? "Certains mails n'ont pas pu être lus : la liste peut être incomplète."
         : "Une des deux boîtes n'a pas répondu : la liste peut être incomplète."
@@ -2411,18 +2427,27 @@ export function Mails() {
         sentBy={folder === "sent" || t.direction === "out" ? auteurDuMessage({ id: "", threadId: t.threadId, ts: t.ts }, sendLog, teamNameMap) : ""}
         onOpen={() => openThread({ threadId: t.threadId, subject: t.subject, box: t.box, contact: t.email, name: t.name })}
         onArchive={() => archive(target)}
-        onTrash={() => askTrash(target)}
+        // Balayé au doigt : rien à confirmer, « Annuler » reste 10 s (règle des gestes, CLAUDE.md).
+        onTrash={() => (phone ? trash(target) : askTrash(target))}
         onToggleRead={() => void setRead(target, !t.unread)}
         onNotTodo={folder === "inbox" && needsReply(t, ignored) ? () => notTodo(t) : undefined}
       />
     );
   };
 
+  const voir = (v: string) => {
+    if (v === "unread") {
+      if (!unreadOnly) toggleUnread();
+      return;
+    }
+    setUnreadOnly(null);
+    setTodoOnly(v === "todo");
+  };
   const hasUnreadShown = boxAll.some((t) => t.unread);
   const inboxCol = (
     <section className={cn(listCls, readerOpen && "max-lg:hidden")} aria-label={folder === "sent" ? "Envoyés" : "Boîte de réception"}>
       <div className="shrink-0 pb-3 pt-2 lg:border-b lg:border-border lg:px-4 lg:pb-2.5 lg:pt-3">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1">
           <div className="min-w-0 flex-1">
             <SearchField size="sm" inputRef={searchRef} value={inboxQuery} onChange={setInboxQuery} placeholder="Rechercher"
               onKeyDown={(e) => {
@@ -2446,21 +2471,31 @@ export function Mails() {
             ]}
           />
         </div>
+        {/* Téléphone : une seule rangée, le dossier puis ce qu'on veut voir. */}
+        <div className="-mx-4 mt-2.5 flex items-center gap-2 overflow-x-auto px-4 lg:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {dossiers}
+          {(folder === "inbox"
+            ? [
+                { v: "todo", label: "À traiter", n: todoCount, on: !unreadOnly && todoOnly },
+                { v: "unread", label: "Non lus", n: unreadHere, on: !!unreadOnly },
+                { v: "all", label: "Tout", n: 0, on: !unreadOnly && !todoOnly },
+              ]
+            : (sentAuthors.length > 0 ? ["all", ...sentAuthors] : []).map((a) => ({ v: a, label: a === "all" ? "Tout" : a, n: 0, on: sentByEff === a }))
+          ).map((c) => (
+            <button key={c.v} type="button" aria-pressed={c.on} data-haptic="nav" onClick={() => (folder === "inbox" ? voir(c.v) : setSentByFilter(c.v))} className={cn("puce", c.on && "puce-on")}>
+              {c.label}
+              {c.n > 0 && <span className="tabular-nums opacity-60">{c.n}</span>}
+            </button>
+          ))}
+        </div>
         {folder === "inbox" && (
           <Tabs
-            className="mt-2"
+            className="mt-2 max-lg:hidden"
             size="sm"
             fullWidth
             label="Mails affichés"
             value={unreadOnly ? "unread" : todoOnly ? "todo" : "all"}
-            onValueChange={(v) => {
-              if (v === "unread") {
-                if (!unreadOnly) toggleUnread();
-                return;
-              }
-              setUnreadOnly(null);
-              setTodoOnly(v === "todo");
-            }}
+            onValueChange={voir}
             items={[
               { value: "todo", label: "À traiter", count: todoCount || undefined },
               { value: "unread", label: "Non lus", count: unreadHere || undefined },
@@ -2470,7 +2505,7 @@ export function Mails() {
         )}
         {folder === "sent" && sentAuthors.length > 0 && (
           <Tabs
-            className="mt-2"
+            className="mt-2 max-lg:hidden"
             size="sm"
             fullWidth
             label="Envoyés par"
@@ -2674,7 +2709,7 @@ export function Mails() {
           <ErrorBanner
             tone="info"
             text={drafts.failedBoxes.length
-              ? `${boxesText(drafts.failedBoxes)} ${drafts.failedBoxes.length > 1 ? "ne répondent" : "ne répond"} pas pour l'instant : ses brouillons affichés peuvent dater.`
+              ? `${boxesText(drafts.failedBoxes)} ${drafts.failedBoxes.length > 1 ? "ne répondent" : "ne répond"} pas : ses brouillons peuvent dater.`
               : "Certains brouillons n'ont pas pu être lus : la liste peut être incomplète."}
             onRetry={() => void refreshDrafts(true)}
           />
@@ -3054,7 +3089,7 @@ export function Mails() {
               <ErrorBanner
                 tone="info"
                 text={historyPartial.boxes.length
-                  ? `${boxesText(historyPartial.boxes)} ${historyPartial.boxes.length > 1 ? "ne répondent" : "ne répond"} pas pour l'instant : l'historique peut être incomplet.`
+                  ? `${boxesText(historyPartial.boxes)} ${historyPartial.boxes.length > 1 ? "ne répondent" : "ne répond"} pas : l'historique est peut-être incomplet.`
                   : "Une des deux boîtes n'a pas répondu : l'historique peut être incomplet."}
                 onRetry={() => setHistoryTick((n) => n + 1)}
               />
@@ -3113,7 +3148,7 @@ export function Mails() {
         text={mode === "contacts"
           ? "Choisis un contact pour voir tous vos échanges, dans les deux boîtes."
           : mode === "drafts"
-            ? "Choisis un brouillon pour le reprendre. Rien ne part sans ton clic sur Envoyer."
+            ? "Choisis un brouillon pour le reprendre."
             : "Choisis un mail dans la liste pour le lire et y répondre ici."}
       />
     </section>
@@ -3330,7 +3365,7 @@ export function Mails() {
         <ConfirmDialog
           title="Supprimer ce brouillon ?"
           message={delAsk.kind === "gmail"
-            ? `« ${delAsk.row.subject || "(sans objet)"} » sera supprimé de Gmail (${BOX_LABEL[delAsk.row.box]}). Un brouillon supprimé ne se récupère pas.`
+            ? `« ${delAsk.row.subject || "(sans objet)"} » sera supprimé pour de bon.`
             : `« ${delAsk.subject || "(sans objet)"} » sera supprimé de cet appareil.`}
           confirmLabel="Supprimer"
           danger

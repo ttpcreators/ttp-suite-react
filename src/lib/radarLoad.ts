@@ -36,7 +36,7 @@ export function radarLoadError(e: RadarDbError): RadarLoadError | null {
 
 /** Ce que l'écran affiche pour chaque erreur. */
 export const RADAR_ERROR_TEXT: Record<RadarLoadError, string> = {
-  absente: "Cette partie n'est pas encore activée : une mise à jour est en attente (voir Réglages › Diagnostic).",
+  absente: "Pas encore disponible. Va dans Réglages › Diagnostic.",
   lent: "Le radar met trop de temps à charger. Réessaie dans un instant.",
   autre: "Le radar n'a pas pu se charger. Réessaie dans un instant.",
 };

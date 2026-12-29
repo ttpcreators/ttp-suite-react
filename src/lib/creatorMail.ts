@@ -53,6 +53,10 @@ export type MailMessage = {
   id: string; from: string; fromEmail: string; fromAgency: boolean; to: string; cc: string;
   /** Copie cachée (vue agence, nos envois seulement ; jamais renvoyée à un créateur). */
   bcc?: string;
+  /** Vue agence : la boîte où vit ce message (partnerships@ ou talent@). */
+  boite?: string;
+  /** Vue agence : reçu sans que la boîte soit dans À ni Cc, donc en copie cachée. */
+  enCopieCachee?: boolean;
   ts: number; html: string; text: string; attachments: MailAttachment[];
   /** Vue agence : réponse envoyée sans l'adresse du créateur, il ne la voit pas dans son espace. */
   hiddenFromCreator?: boolean;

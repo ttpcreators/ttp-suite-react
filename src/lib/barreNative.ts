@@ -28,32 +28,32 @@ export function initBarreNative(): void {
 
 /**
  * Les icônes de la barre et du menu « + » sont celles d'iOS (SF Symbols), comme dans une app
- * d'Apple (Marc, 29/12/2026) : pleines dans la barre, au trait dans les pages. Sans symbole ici, ou
+ * d'Apple (Marc, 29/12/2026) : au trait fin partout, barre comprise (les pleines ont été refusées). Sans symbole ici, ou
  * sur un iOS qui ne le connaît pas, l'icône de la barre web est dessinée à sa place.
  */
 const SYMBOLES: Record<string, string> = {
-  "onglet:aujourdhui": "house.fill",
-  "onglet:accueil": "house.fill",
-  "onglet:collabs": "briefcase.fill",
-  "onglet:missions": "briefcase.fill",
-  "onglet:roster": "person.2.fill",
-  "onglet:createurs": "person.2.fill",
-  "onglet:mails": "envelope.fill",
-  "onglet:todo": "checkmark.circle.fill",
-  "action:todo:new": "checkmark.circle.fill",
-  "action:mail:new": "envelope.fill",
+  "onglet:aujourdhui": "house",
+  "onglet:accueil": "house",
+  "onglet:collabs": "briefcase",
+  "onglet:missions": "briefcase",
+  "onglet:roster": "person.2",
+  "onglet:createurs": "person.2",
+  "onglet:mails": "envelope",
+  "onglet:todo": "checkmark.circle",
+  "action:todo:new": "checkmark.circle",
+  "action:mail:new": "envelope",
   "action:event:new": "calendar",
-  "action:collab:new": "briefcase.fill",
-  "action:brief:new": "doc.text.fill",
-  "action:contact:new": "person.crop.circle.fill",
-  "action:roster:new": "person.fill.badge.plus",
-  "action:tache": "checkmark.circle.fill",
-  "action:idee": "lightbulb.fill",
-  "action:gains": "eurosign.circle.fill",
-  "action:mediakit": "photo.fill",
+  "action:collab:new": "briefcase",
+  "action:brief:new": "doc.text",
+  "action:contact:new": "person.crop.circle",
+  "action:roster:new": "person.badge.plus",
+  "action:tache": "checkmark.circle",
+  "action:idee": "lightbulb",
+  "action:gains": "eurosign.circle",
+  "action:mediakit": "photo",
   "action:menu": "line.3.horizontal",
   "action:page": "plus",
-  "action:nouvelles": "bubble.left.fill",
+  "action:nouvelles": "bubble.left",
 };
 const symbole = (cle: string): string | null => SYMBOLES[cle] ?? null;
 

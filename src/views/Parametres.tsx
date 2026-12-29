@@ -103,7 +103,7 @@ const ENTRIES: Entry[] = [
   },
   {
     id: "signature", label: "Signature", group: "Général", icon: PenLine, tile: INK_TILE,
-    hint: "Posée d'office dans le cadre « Pour TTP Creators » de tous les contrats. Le cadre du créateur ou de la marque reste vide.",
+    hint: "Ajoutée toute seule dans tous les contrats, côté TTP Creators.",
     sections: [{ title: "Signature", keywords: ["contrat", "signer", "gribouiller"] }],
   },
   {
@@ -113,13 +113,13 @@ const ENTRIES: Entry[] = [
   },
   {
     id: "claude", label: "Assistants IA", group: "Prospection et IA", icon: Bot, tile: TONE_SOLID.wait,
-    hint: "Branche TTP Suite sur ton assistant IA (Claude, ChatGPT, agents) avec ton propre compte : il lit tes données et agit avec ton accord.",
+    hint: "Relie Claude ou ChatGPT : il lit tes données et agit avec ton accord.",
     sections: [{ title: "Assistants IA", keywords: ["claude", "chatgpt", "openai", "connecteur", "assistant", "ia", "agent", "mcp", "accès", "connexion"] }],
   },
   {
     // Fondateurs seulement (FONDATEURS_SEULEMENT) : toutes les connexions de l'agence.
     id: "connexions", label: "Connexions Claude", group: "Prospection et IA", icon: KeyRound, tile: INK_TILE,
-    hint: "Toutes les connexions Claude de l'agence : qui, depuis quand, dernier usage. Coupe une connexion ou marque-la « agent autonome ».",
+    hint: "Qui a relié Claude à l'app. Tu peux couper une connexion.",
     keywords: ["connecteur", "agent autonome", "verrou", "couper", "accès"],
     sections: [{ title: "Connexions Claude", keywords: ["claude", "connecteur", "agent", "autonome", "verrou", "valideur", "couper", "accès", "alfred"] }],
   },
@@ -134,7 +134,7 @@ const ENTRIES: Entry[] = [
   },
   {
     id: "resumes", label: "Résumés et rappels", group: "Notifications", icon: Sunrise, tile: TONE_SOLID.info,
-    hint: "Les notifications groupées du matin, de 14h, du lundi, et le rappel des données créateurs.",
+    hint: "Quand l'app te prévient, et de quoi.",
     keywords: ["résumé", "digest"],
     sections: [
       { title: "Résumé du matin", keywords: ["8h", "évènements", "tâches", "briefs", "contrats", "factures", "rdv", "reversements", "anniversaires", "récap mensuel"] },
@@ -160,13 +160,13 @@ const ENTRIES: Entry[] = [
   },
   {
     id: "textes", label: "Textes des notifications", group: "Notifications", icon: BellRing, tile: INK_TILE,
-    hint: "Personnalise le titre de chaque notification push. Laisse vide = texte par défaut. Les modifs s'appliquent aux prochains envois.",
+    hint: "Change le titre des notifications. Vide : le texte de base.",
     sections: [{ title: "Textes des notifications", keywords: ["titre", "personnaliser", "message"] }],
   },
   {
     // Fondateurs seulement (FONDATEURS_SEULEMENT) : accès des talent managers externes (20/12).
     id: "freelances", label: "Freelances", group: "Compte", icon: Users, tile: INK_TILE,
-    hint: "Inviter un talent manager externe, choisir ses créateurs, retirer son accès, valider ses brouillons.",
+    hint: "Invite un freelance et choisis ses créateurs. Tu valides ses messages.",
     keywords: ["freelance", "talent manager", "accès", "inviter", "équipe", "externe"],
     sections: [{ title: "Freelances", keywords: ["freelance", "talent manager", "inviter", "créateurs", "retirer", "brouillon", "journal", "valider"] }],
   },
@@ -253,7 +253,7 @@ function RdvCard() {
   return (
     <Card
       title="Rendez-vous (page publique)"
-      hint="Le lien que reçoivent les contacts intéressés pour réserver une visio sur tes demi-journées. Les créneaux déjà pris dans ton Google Agenda sont retirés, le lien Meet et l'invitation partent tout seuls, et la fiche du contact arrive dans ta to-do."
+      hint="Un lien pour réserver une visio avec toi. Seules tes heures libres s'affichent, et l'invitation part toute seule."
       right={<Toggle checked={cur.actif} onChange={(v) => void save({ ...cur, actif: v })} label="Page ouverte" />}
     >
       <div className="space-y-3">
@@ -283,9 +283,12 @@ function RdvCard() {
         )}
         <p className="text-[12px] leading-snug text-muted-foreground">
           Lien à donner : <a href={RDV_URL} target="_blank" rel="noreferrer" className="font-medium text-foreground underline underline-offset-2">{RDV_URL}</a>
-          {cur.actif ? "" : " (fermé : la page dit que la prise de rendez-vous n'est pas ouverte)"}
-          {" "}
-          <button type="button" onClick={() => void navigator.clipboard.writeText(RDV_URL).then(() => toast("Lien copié ✓"), () => {})} className="font-medium text-primary">Copier</button>
+          {cur.actif ? "" : " (fermé pour l'instant)"}
+          <span className="mt-1 flex gap-4">
+            {[["Copier", RDV_URL], ["Copier en anglais", `${RDV_URL}?l=en`]].map(([nom, lien]) => (
+              <button key={nom} type="button" onClick={() => void navigator.clipboard.writeText(lien).then(() => toast("Lien copié ✓"), () => {})} className="py-1 font-medium text-primary">{nom}</button>
+            ))}
+          </span>
         </p>
       </div>
     </Card>
@@ -296,7 +299,7 @@ function RdvCard() {
 function VibrationsCard() {
   const [on, setOn] = useState(hapticsEnabled);
   return (
-    <Card title="Vibrations" hint="Un petit tic du téléphone quand tu changes de page ou d'onglet, quand une tâche est faite, qu'une collab avance d'étape, qu'un élément est supprimé ou archivé, et un double tic sur une erreur. Sur iPhone : iOS 18 ou plus récent.">
+    <Card title="Vibrations" hint="Une petite vibration quand tu touches, coches ou supprimes.">
       <PrefRow
         label="Vibrer sur les actions"
         hint="Réglé pour cet appareil seulement."
@@ -359,7 +362,7 @@ function BackupCard() {
   return (
     <Card
       title="Sauvegarde mensuelle"
-      hint="Le 1er de chaque mois, les fondateurs reçoivent par mail une archive : un fichier CSV par liste (contacts, roster, collabs, briefs, factures, to-do, planning, scouting…), les réglages de l'agence (sans le coffre des mots de passe) et les media kits en PDF, créateurs et agence. Si l'app tombe un jour, l'essentiel est dans ta boîte mail."
+      hint="Le 1er de chaque mois, tu reçois par mail une copie de tout : listes, réglages et media kits."
       right={
         <button
           type="button"
@@ -412,7 +415,7 @@ function SauvegardeSemaineCard() {
   return (
     <Card
       title="Sauvegarde de la semaine"
-      hint="Chaque lundi matin, un fichier Excel avec tes créateurs, tes collabs et tes factures, en clair, rangé dans ton Google Drive (dossier « TTP Suite · Sauvegardes », puis « Chaque semaine »). Si quelque chose bloque, tu reçois un message. « Télécharger » le prépare tout de suite sur cet appareil."
+      hint="Chaque lundi, un fichier Excel de tes créateurs, collabs et factures arrive dans ton Google Drive."
       right={
         <button
           type="button"
@@ -442,7 +445,7 @@ function WidgetCard() {
   const [voir, setVoir] = useState(false);
   const creer = async () => {
     const avant = cachedAppStateValue(WIDGET_KEY); // la clé que montre la carte
-    if (etat && !(await askConfirm({ title: "Créer une nouvelle clé ?", message: "Le widget déjà posé sur ton iPhone s'arrêtera : il faudra recoller le nouveau script dans Scriptable.", confirmLabel: "Créer la clé", danger: true }))) return;
+    if (etat && !(await askConfirm({ title: "Créer une nouvelle clé ?", message: "Ton widget actuel s'arrêtera : il faudra coller le nouveau script dans Scriptable.", confirmLabel: "Créer la clé", danger: true }))) return;
     setBusy(true);
     try {
       const cle = nouvelleCle();
@@ -471,7 +474,7 @@ function WidgetCard() {
   return (
     <Card
       title="Widget iPhone"
-      hint="Tes tâches, le planning des 7 prochains jours et tes mails non lus sur l'écran d'accueil ou l'écran verrouillé, avec l'app gratuite Scriptable. Lecture seule : ni factures, ni contacts, ni le contenu des mails."
+      hint="Tes tâches, ton planning et tes mails non lus sur l'écran d'accueil, avec l'app gratuite Scriptable."
       right={
         script ? null : (
           <button type="button" onClick={() => void creer()} disabled={busy} className={cn(btn, etat ? "bg-muted text-foreground" : "bg-primary text-primary-foreground")}>
@@ -502,7 +505,7 @@ function WidgetCard() {
           {voir && (
             <textarea readOnly value={script} onFocus={(e) => e.currentTarget.select()} rows={8} className="w-full rounded-xl bg-muted p-3 font-mono text-[11px] leading-snug text-foreground" />
           )}
-          <p className="text-[12px] leading-snug text-muted-foreground">Le script contient la clé du widget : ne le partage pas. Il n'est affiché qu'une fois ; en cas de perte, « Nouvelle clé » en refait un.</p>
+          <p className="text-[12px] leading-snug text-muted-foreground">Ne partage pas ce script, il contient ta clé. Il s'affiche une seule fois.</p>
         </div>
       ) : etat ? (
         <p className="text-[12px] leading-snug text-muted-foreground">Clé créée : {fmtDayTime(new Date(etat.ts).toISOString())}. Pour le poser sur un autre téléphone ou si tu as perdu le script : « Nouvelle clé ».</p>
@@ -692,7 +695,7 @@ function PhotoVerre({ fond, onChange }: { fond: FondVerre | null; onChange: (fon
       <div className="min-w-[12rem] flex-1">
         <p className="text-[14px] font-medium text-foreground">Photo de fond du Verre</p>
         <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">
-          La même pour toute l'équipe. Une photo trop claire est assombrie, pour que le texte reste lisible.
+          La même pour toute l'équipe.
         </p>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -1049,7 +1052,7 @@ function ConnexionsPane() {
               <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-2 text-[12px]">
                 <span className="flex items-center gap-2 text-foreground">
                   <Toggle checked={c.agent} label={`Agent autonome : ${titreConnexion(c)}`}
-                    onChange={(v) => (v ? void regler(c, { agent: true }, "Agent autonome ✓ Ses envois attendent une validation dans la page Agents ; ses mails programmés sans validation seront annulés") : setRetrait(c.id))} />
+                    onChange={(v) => (v ? void regler(c, { agent: true }, "Agent autonome ✓ Ses envois attendent ton accord dans la page Agents") : setRetrait(c.id))} />
                   Agent autonome
                   <HelpTip title="Agent autonome">
                     <span>Ses envois (brouillons, file d'envoi) et ses actions irréversibles (suppression, facture, versement, réglages) attendent une validation dans la page Agents. Un « oui » écrit ailleurs ne suffit pas.</span>
@@ -1083,7 +1086,7 @@ function ConnexionsPane() {
                       {c.valideur && !fondateurs.some((f) => f.id === c.valideur) && <option value={c.valideur}>Compte qui n'est plus fondateur</option>}
                     </select>
                     <HelpTip title="Validé par">
-                      <span>Le seul compte dont la validation compte, dans la page Agents, pour les envois et les actions de cette connexion, mails déjà dans la file d'envoi compris.</span>
+                      <span>La seule personne qui peut valider ses envois et ses actions, dans la page Agents.</span>
                       <span>« Tout fondateur » : n'importe quel fondateur, y compris celui de la connexion.</span>
                       <span>Ce choix protège contre une routine, pas entre fondateurs : tout fondateur peut le changer ou décocher « Agent autonome » en deux clics, y compris sur sa propre connexion (noté dans le journal des agents), et chacun peut recréer une connexion sans la case (elle apparaît alors dans cette liste).</span>
                     </HelpTip>
@@ -1227,7 +1230,7 @@ function SignatureCard() {
             <input type="checkbox" checked={on} disabled={busy} onChange={(e) => void save({ ...shown, on: e.target.checked })} className="h-4 w-4 accent-[var(--primary)]" />
           </label>
         )}
-        <p className="text-[12px] leading-snug text-muted-foreground">Dessine à la souris ou au doigt dans le cadre (plusieurs traits possibles), ou laisse l'app gribouiller une signature. Les contrats déjà enregistrés gardent la version du jour où ils ont été faits.</p>
+        <p className="text-[12px] leading-snug text-muted-foreground">Dessine ta signature au doigt. Les anciens contrats gardent la leur.</p>
       </div>
     </Card>
   );
@@ -1499,13 +1502,13 @@ export function Parametres() {
       case "resumes":
         return (
           <>
-            <Card title="Résumé du matin" hint="Chaque matin à 8h, une notification groupée, envoyée seulement s'il y a quelque chose à signaler.">
+            <Card title="Résumé du matin" hint="Chaque matin à 8 h, seulement s'il y a quelque chose.">
               <PrefRow label="Évènements du jour" hint="Tes rendez-vous du Planning prévus aujourd'hui." checked={on(prefs.digestEvents)} onChange={(v) => setPref("digestEvents", v)} />
               <PrefRow label="Tâches & briefs à échéance" hint="Ceux qui tombent aujourd'hui ou déjà en retard." checked={on(prefs.digestTasks)} onChange={(v) => setPref("digestTasks", v)} />
-              <PrefRow label="Contenus attendus" hint="Un créateur doit rendre un contenu aujourd'hui et n'a rien déposé dans l'app. Une tâche est aussi créée." checked={on(prefs.digestLivraisons)} onChange={(v) => setPref("digestLivraisons", v)} />
+              <PrefRow label="Contenus attendus" hint="Un créateur doit rendre un contenu aujourd'hui et n'a rien envoyé." checked={on(prefs.digestLivraisons)} onChange={(v) => setPref("digestLivraisons", v)} />
               <PrefRow
                 label="Envois de ton agent à valider"
-                hint="Une notification à part, une fois par jour, à celui qui valide les envois d'un agent (Paramètres › Connexions Claude), avec leur nombre."
+                hint="Une fois par jour, à celui qui valide les envois d'un agent."
                 checked={on(prefs.digestEnvois)}
                 onChange={(v) => setPref("digestEnvois", v)}
               />
@@ -1514,13 +1517,13 @@ export function Parametres() {
               <PrefRow label="RDV de demain" hint="Un rappel la veille des rendez-vous prévus le lendemain." checked={on(prefs.digestRdvTomorrow)} onChange={(v) => setPref("digestRdvTomorrow", v)} />
               <PrefRow
                 label="Reversements à faire"
-                hint="Créateurs à qui il reste de l'argent à reverser (encaissé − commission − déjà versé)."
+                hint="Les créateurs à payer."
                 checked={on(prefs.digestPayouts)}
                 onChange={(v) => setPref("digestPayouts", v)}
               />
               <PrefRow
                 label="Anniversaires créateurs"
-                hint="Une notification le jour J et un rappel la veille. Il faut que la date de naissance soit renseignée dans la fiche du créateur."
+                hint="La veille et le jour même, si sa date de naissance est sur sa fiche."
                 checked={on(prefs.digestBirthdays)}
                 onChange={(v) => setPref("digestBirthdays", v)}
               />
@@ -1532,16 +1535,16 @@ export function Parametres() {
             <Card title="Résumé de la semaine" hint="Chaque lundi à 8h, un aperçu des tâches et évènements de la semaine à venir.">
               <PrefRow label="Résumé du lundi" hint="Tâches, briefs et évènements prévus du lundi au dimanche." checked={on(prefs.digestWeekly)} onChange={(v) => setPref("digestWeekly", v)} />
             </Card>
-            <Card title="Carte du vendredi" hint="Chaque vendredi à 17h, chaque créateur reçoit « Ce que l'agence a fait pour toi » : tâches faites qui lui sont visibles, étapes de collab, briefs et documents envoyés. Jamais de montant ni rien d'interne.">
-              <PrefRow label="Notification aux créateurs" hint="La carte reste visible dans leur Accueil du vendredi au dimanche, même si la notification est coupée." checked={on(prefs.pushCarteVendredi)} onChange={(v) => setPref("pushCarteVendredi", v)} />
+            <Card title="Carte du vendredi" hint="Chaque vendredi à 17 h, chaque créateur voit ce que l'agence a fait pour lui. Jamais de montant.">
+              <PrefRow label="Notification aux créateurs" hint="Visible sur leur Accueil du vendredi au dimanche." checked={on(prefs.pushCarteVendredi)} onChange={(v) => setPref("pushCarteVendredi", v)} />
             </Card>
-            <Card title="Rappels du matin aux créateurs" hint="Chaque matin à 8h, chaque créateur qui a activé les notifications reçoit au plus un rappel, le plus urgent : contenu à rendre (3 jours avant, la veille et le jour même, tant que rien n'est déposé), stats à 7 jours, brief pas lu depuis 2 jours, stats du mois (du 1er au 3). Jamais de montant ni rien d'interne.">
+            <Card title="Rappels du matin aux créateurs" hint="Chaque matin à 8 h, un seul rappel par créateur : le plus urgent. Jamais de montant.">
               <PrefRow label="Rappels aux créateurs" hint="Chaque créateur peut aussi les couper dans ses réglages." checked={on(prefs.pushRappelsCreateurs)} onChange={(v) => setPref("pushRappelsCreateurs", v)} />
             </Card>
-            <Card title="Données créateurs à jour" hint="Chaque jour à 9h, tant que des créateurs ne sont pas cochés « à jour » pour le mois en cours (roster).">
+            <Card title="Données créateurs à jour" hint="Chaque jour à 9 h, tant qu'il manque des chiffres.">
               <PrefRow
                 label="Rappel mensuel des données"
-                hint="Liste les créateurs dont les stats (abonnés, engagement, CA…) ne sont pas encore à jour ce mois-ci. S'arrête quand tout est coché."
+                hint="Les créateurs dont les chiffres du mois manquent encore."
                 checked={on(prefs.digestStats)}
                 onChange={(v) => setPref("digestStats", v)}
               />
@@ -1555,12 +1558,12 @@ export function Parametres() {
       case "activite":
         return (
           <>
-            <Card title="Équipe agence" hint="Chaque ajout, « Fait », suppression ou avancée est noté dans Pilotage → Activité. Ces réglages valent pour toute l'équipe.">
+            <Card title="Équipe agence" hint="Les mêmes réglages pour toute l'équipe. Tout est noté dans Activité.">
               <TeamNameField />
               <div className="pt-3">
                 <PrefRow
                   label="Notification quand un collègue agit"
-                  hint="Un push sur ton téléphone dès qu'un autre compte de l'agence ajoute, termine ou supprime quelque chose. Plusieurs actions rapprochées = une seule notification."
+                  hint="Quand quelqu'un de l'équipe ajoute, termine ou supprime quelque chose."
                   checked={on(prefs.pushTeamActivity)}
                   onChange={(v) => setPref("pushTeamActivity", v)}
                 />
@@ -1568,20 +1571,20 @@ export function Parametres() {
               </div>
             </Card>
             <Card title="Activité des créateurs" hint="Quand un créateur ajoute une tâche, une idée ou un évènement depuis son espace.">
-              <PrefRow label="Media kits ouverts la veille, dans la cloche" hint="Une ligne par jour au plus, avec le nombre d'ouvertures par créateur. Compteur anonyme : on ne sait pas qui a ouvert." checked={on(prefs.bellMediakits)} onChange={(v) => setPref("bellMediakits", v)} />
+              <PrefRow label="Media kits ouverts la veille, dans la cloche" hint="Une fois par jour au plus. On ne sait pas qui a ouvert." checked={on(prefs.bellMediakits)} onChange={(v) => setPref("bellMediakits", v)} />
               <PrefRow label="Notification immédiate sur le téléphone" hint="Un push dès qu'un créateur ajoute quelque chose." checked={on(prefs.pushCreatorActivity)} onChange={(v) => setPref("pushCreatorActivity", v)} />
-              <PrefRow label="Aussi quand il écrit sur une tâche ou une idée" hint="Sous-tâche, description, message d'avancement, tâche demandée terminée ou tâche supprimée : un push par tâche toutes les 10 minutes au plus." checked={on(prefs.pushCreatorUpdates)} onChange={(v) => setPref("pushCreatorUpdates", v)} />
+              <PrefRow label="Aussi quand il écrit sur une tâche ou une idée" hint="Quand un créateur touche à une tâche." checked={on(prefs.pushCreatorUpdates)} onChange={(v) => setPref("pushCreatorUpdates", v)} />
               <PrefRow label="Afficher dans la cloche" hint="L'activité des 7 derniers jours en haut des notifications de l'app." checked={on(prefs.bellCreatorActivity)} onChange={(v) => setPref("bellCreatorActivity", v)} />
             </Card>
             <Card title="Emails" hint="Quand un email arrive sur la boîte de l'agence (Gmail connecté).">
-              <PrefRow label="Notification sur le téléphone" hint="Un push par fil dès qu'un mail arrive (expéditeur, objet, début du message), un résumé au-delà de 3." checked={on(prefs.emailReceivedPush)} onChange={(v) => setPref("emailReceivedPush", v)} />
+              <PrefRow label="Notification sur le téléphone" hint="Dès qu'un mail arrive. Regroupés s'il y en a plus de 3." checked={on(prefs.emailReceivedPush)} onChange={(v) => setPref("emailReceivedPush", v)} />
               <PrefRow label="Afficher dans la cloche" hint="Les nouveaux emails en haut des notifications de l'app." checked={on(prefs.emailReceivedBell)} onChange={(v) => setPref("emailReceivedBell", v)} />
-              <PrefRow label="Créer les tâches toutes seules" hint="Quand une marque demande quelque chose (stats, facture, contrat, brief, retours, adresse, tarifs, call, date de publication, paiement), la tâche arrive dans la To-do avec son échéance, reliée à la collab, avec la phrase du mail et un lien vers le mail." checked={on(prefs.mailTasks)} onChange={(v) => setPref("mailTasks", v)} />
+              <PrefRow label="Créer les tâches toutes seules" hint="Quand une marque demande quelque chose par mail, la tâche se crée toute seule." checked={on(prefs.mailTasks)} onChange={(v) => setPref("mailTasks", v)} />
             </Card>
             <Card title="DM Instagram" hint="Quand quelqu'un écrit au compte Instagram de l'agence.">
-              <PrefRow label="Notification sur le téléphone" hint="Un push par conversation dès qu'un DM arrive (le @ et le début du message), un résumé au-delà de 3." checked={on(prefs.dmReceivedPush)} onChange={(v) => setPref("dmReceivedPush", v)} />
+              <PrefRow label="Notification sur le téléphone" hint="Dès qu'un message Instagram arrive. Regroupés s'il y en a plus de 3." checked={on(prefs.dmReceivedPush)} onChange={(v) => setPref("dmReceivedPush", v)} />
             </Card>
-            <Card title="Alertes techniques" hint="Pour être prévenu si un bug survient dans l'app : chez toi, un collègue ou un créateur.">
+            <Card title="Alertes techniques" hint="Quand l'app a un bug, chez toi ou chez quelqu'un d'autre.">
               <PrefRow label="Notification en cas de bug" hint="Un seul avertissement par bug, détails dans Diagnostic." checked={on(prefs.pushErrors)} onChange={(v) => setPref("pushErrors", v)} />
             </Card>
           </>

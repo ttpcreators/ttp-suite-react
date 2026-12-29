@@ -2,8 +2,9 @@
  * Les exemples de la démonstration (voir `etat.ts`). Tout est inventé : personnes, marques,
  * montants et messages. Les dates suivent le jour où on l'ouvre.
  */
+import { langueAppareil } from "@/lib/i18n";
 import { STEP_COUNT } from "../collabs";
-import { COMPTE_DEMO, type RoleDemo } from "./etat";
+import { ASSOCIE_DEMO, COMPTE_DEMO, type RoleDemo } from "./etat";
 
 export type Ligne = Record<string, unknown>;
 export type Tables = Record<string, Ligne[]>;
@@ -44,7 +45,7 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
     status: "actif", tone: "cyan", trend: 3 + (i % 4), ville, phone: null, email: `${sansAccent(name.split(" ")[0])}@example.com`, address: null, siren: null, birth: null, exclu: i % 2 === 0, commission: "20 %",
     stats: { instagram: { followers: enK(abonnes), reach: enK(abonnes * 0.42), engagement: er } }, stats_month: null, stats_history: null,
     followers_history: Array.from({ length: 8 }, (_, k) => ({ date: jour(-7 * (7 - k)), ig: Math.round(abonnes * (0.93 + k * 0.01)) })),
-    photo_url: null, email_pro: null, instagram: `@${sansAccent(name)}.demo`, tiktok: null, lang: "fr", rappels_matin: true, created_at: iso(-300 + i),
+    photo_url: null, email_pro: null, instagram: `@${sansAccent(name)}.demo`, tiktok: null, lang: langueAppareil(), rappels_matin: true, created_at: iso(-300 + i),
     ig: { followers: abonnes, username: `${sansAccent(name)}.demo` }, tt: null, yt: null,
     mediakit: {
       slug: sansAccent(name), bio: `${name.split(" ")[0]} partage son quotidien autour de la discipline « ${niche} » : entraînements, conseils simples et coulisses.`, tags: [niche, "Lifestyle", ville],
@@ -92,7 +93,7 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
   const agence = COMPTE_DEMO.agency;
   const tache = (i: number, text: string, due: number, creator: string | null, priority: string, fait = false, source = "agency"): Ligne => ({
     id: uid("3", i), text, descr: null, tag: null, due: jour(due), creator, creators: creator ? [creator] : null, priority, source, done: fait, status: fait ? "Fait" : "À faire", progress: null, done_at: fait ? iso(-1) : null, done_by: fait ? "Camille" : null,
-    sort_order: i, created_at: iso(-4), assignee: i % 3 === 2 ? null : agence, assigned_by: agence, assigned_at: iso(-3), subtasks: null, attachments: null, visible_createur: true, collab_id: null,
+    sort_order: i, created_at: iso(-4), assignee: i % 3 === 2 ? null : role === "agency" && (i === 4 || i === 6 || i === 7) ? ASSOCIE_DEMO : agence, assigned_by: agence, assigned_at: iso(-3), subtasks: null, attachments: null, visible_createur: true, collab_id: null,
   });
   const todos: Ligne[] = role === "agency"
     ? TACHES.map(([text, due, c, p, fait], i) => tache(i + 1, text, due, c == null ? null : nom(c), p, fait))
@@ -124,7 +125,7 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
   const briefs = BRIEFS.map(([c, status, objectif, consignes, due, validated], i) => ({ id: uid("5", i + 1), brand: collabs[c].brand, creator: collabs[c].creator, who: collabs[c].creator, deliverables: collabs[c].deliverables, due: jour(due), status, tone: "cyan", consignes, budget: null, objectif, validated, note: null, sort_order: i, created_at: iso(-8 + i), collab_id: collabs[c].id, pdf: null, resume: null, concept_validated_at: null }));
 
   const CONTACTS: [string, string, string][] = [["Maison Alba", "Claire Aubert", "Responsable influence"], ["Orizon Nutrition", "Paul Vidal", "Chef de projet"], ["Studio Velta", "Sarah Klein", "Communication"], ["Alpa Outdoor", "Romain Ruiz", "Partenariats"], ["Brise Eyewear", "Julie Moreau", "Marketing"], ["Lueur Bien-être", "Anna Tessier", "Responsable de marque"], ["Cime Équipement", "Louis Garnier", "Partenariats"]];
-  const contacts = CONTACTS.map(([brand, person, r], i) => ({ id: uid("6", i + 1), brand, person, first_name: person.split(" ")[0], last_name: person.split(" ")[1], role: r, tag: "Marque", email: `${sansAccent(person)}@example.com`, phone: null, tone: "cyan", creator: null, instagram: null, city: null, linkedin: null, sort_order: i, created_at: iso(-60), touches: null, ig: null, sequence: null, email_check: null, origine: null, origine_detail: null, last_contacted: iso(-i - 1) }));
+  const contacts = CONTACTS.map(([brand, person, r], i) => ({ id: uid("6", i + 1), brand, person, first_name: person.split(" ")[0], last_name: person.split(" ")[1], role: r, tag: "Marque", email: `${sansAccent(person)}@${sansAccent(brand)}.example`, phone: null, tone: "cyan", creator: null, instagram: null, city: null, linkedin: null, sort_order: i, created_at: iso(-60), touches: null, ig: null, sequence: null, email_check: null, origine: null, origine_detail: null, last_contacted: iso(-i - 1) }));
 
   const FACTURES: [string, number, string, number][] = [["TTP-042", 5, "attente", -6], ["TTP-041", 7, "attente", 9], ["TTP-040", 4, "payee", -20], ["TTP-039", 3, "payee", -34], ["TTP-038", 0, "payee", -52]];
   const invoices = FACTURES.map(([ref, c, status, j], i) => ({ id: uid("7", i + 1), ref, party: collabs[c].brand, amount: collabs[c].cachet, date: jour(j), status, creator: collabs[c].creator, sort_order: i, created_at: iso(Math.min(j, -3)), paid_at: status === "payee" ? jour(j + 15) : null, collab_id: collabs[c].id }));
@@ -137,12 +138,12 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
   const gifting = [["Maison Alba", "Paire de chaussures", "recu"], ["Brise Eyewear", "Lunettes de soleil", "attente"]].map(([brand, product, status], i) => ({ id: uid("9", i + 1), creator: nom(0), brand, product, value: null, contact_name: null, contact_email: null, received_on: jour(-6 - i), content_expected: "1 story", deliverables: "1 story", status, mentions: "À publier avec la mention « Produit offert ».", note: null, source: "agency", sort_order: i }));
 
   const FILS: Fil[] = [
-    { de: "Claire Aubert", adresse: "claireaubert@example.com", objet: "Maison Alba x Nina : validation du Reel", extrait: "La vidéo est parfaite pour nous, nous validons la publication.", texte: ["Bonjour,", "La vidéo est parfaite pour nous, nous validons la publication. Pouvez-vous nous confirmer l'heure ?", "Belle journée,", "Claire Aubert, Maison Alba"], jours: 0, heure: 9, nonLu: true, createur: 0, reponse: ["Bonjour Claire,", "Voici le montage de Nina pour la collection course.", "Dites-nous si tout vous convient."] },
-    { de: "Paul Vidal", adresse: "paulvidal@example.com", objet: "Tournage de cet après-midi", extrait: "Tout est prêt de notre côté, le studio vous attend à 14 h 30.", texte: ["Bonjour,", "Tout est prêt de notre côté, le studio vous attend à 14 h 30. Prévoyez deux tenues.", "À tout à l'heure,", "Paul"], jours: 0, heure: 8, nonLu: true, createur: 1 },
-    { de: "Sarah Klein", adresse: "sarahklein@example.com", objet: "Studio Velta : dates de tournage", extrait: "Nous vous proposons deux dates, dites-nous ce qui vous arrange.", texte: ["Bonjour,", "Nous vous proposons deux dates en milieu de mois, dites-nous ce qui vous arrange.", "Merci,", "Sarah"], jours: -1, heure: 17, createur: 2 },
-    { de: "Julie Moreau", adresse: "juliemoreau@example.com", objet: "Brise Eyewear : visuels de la collection", extrait: "Les visuels arrivent en fin de semaine.", texte: ["Bonjour,", "Les visuels arrivent en fin de semaine, avec les couleurs définitives.", "Julie"], jours: -1, heure: 11, createur: 6 },
-    { de: "Romain Ruiz", adresse: "romainruiz@example.com", objet: "Alpa Outdoor : merci pour les statistiques", extrait: "Très belle performance, nous aimerions poursuivre au printemps.", texte: ["Bonjour,", "Très belle performance, nous aimerions poursuivre au printemps avec Hugo.", "Romain"], jours: -2, heure: 15, createur: 3 },
-    { de: "Anna Tessier", adresse: "annatessier@example.com", objet: "Lueur Bien-être : nouvelle proposition", extrait: "Nous préparons une routine récupération et pensons à Nina.", texte: ["Bonjour,", "Nous préparons une routine récupération et pensons à Nina. Est-elle disponible le mois prochain ?", "Anna"], jours: -3, heure: 10, createur: 0 },
+    { de: "Claire Aubert", adresse: "claireaubert@maisonalba.example", objet: "Maison Alba x Nina : validation du Reel", extrait: "La vidéo est parfaite pour nous, nous validons la publication.", texte: ["Bonjour,", "La vidéo est parfaite pour nous, nous validons la publication. Pouvez-vous nous confirmer l'heure ?", "Belle journée,", "Claire Aubert, Maison Alba"], jours: 0, heure: 9, nonLu: true, createur: 0, reponse: ["Bonjour Claire,", "Voici le montage de Nina pour la collection course.", "Dites-nous si tout vous convient."] },
+    { de: "Paul Vidal", adresse: "paulvidal@orizonnutrition.example", objet: "Tournage de cet après-midi", extrait: "Tout est prêt de notre côté, le studio vous attend à 14 h 30.", texte: ["Bonjour,", "Tout est prêt de notre côté, le studio vous attend à 14 h 30. Prévoyez deux tenues.", "À tout à l'heure,", "Paul"], jours: 0, heure: 8, nonLu: true, createur: 1 },
+    { de: "Sarah Klein", adresse: "sarahklein@studiovelta.example", objet: "Studio Velta : dates de tournage", extrait: "Nous vous proposons deux dates, dites-nous ce qui vous arrange.", texte: ["Bonjour,", "Nous vous proposons deux dates en milieu de mois, dites-nous ce qui vous arrange.", "Merci,", "Sarah"], jours: -1, heure: 17, createur: 2 },
+    { de: "Julie Moreau", adresse: "juliemoreau@briseeyewear.example", objet: "Brise Eyewear : visuels de la collection", extrait: "Les visuels arrivent en fin de semaine.", texte: ["Bonjour,", "Les visuels arrivent en fin de semaine, avec les couleurs définitives.", "Julie"], jours: -1, heure: 11, createur: 6 },
+    { de: "Romain Ruiz", adresse: "romainruiz@alpaoutdoor.example", objet: "Alpa Outdoor : merci pour les statistiques", extrait: "Très belle performance, nous aimerions poursuivre au printemps.", texte: ["Bonjour,", "Très belle performance, nous aimerions poursuivre au printemps avec Hugo.", "Romain"], jours: -2, heure: 15, createur: 3 },
+    { de: "Anna Tessier", adresse: "annatessier@lueurbienetre.example", objet: "Lueur Bien-être : nouvelle proposition", extrait: "Nous préparons une routine récupération et pensons à Nina.", texte: ["Bonjour,", "Nous préparons une routine récupération et pensons à Nina. Est-elle disponible le mois prochain ?", "Anna"], jours: -3, heure: 10, createur: 0 },
   ];
   const lus = new Set<string>();
   const idFil = (i: number) => `demo${i + 1}`;
@@ -150,9 +151,9 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
   const enHtml = (l: string[]) => l.map((x) => `<p>${x}</p>`).join("");
   const messages = (i: number) => {
     const f = FILS[i];
-    const recu = { id: `${idFil(i)}-m2`, from: `${f.de} <${f.adresse}>`, to: "agence@example.com", subject: f.objet, date: iso(f.jours, f.heure), html: enHtml(f.texte), text: f.texte.join("\n\n"), direction: "in", ts: instant(f.jours, f.heure).getTime(), attachments: [] };
+    const recu = { id: `${idFil(i)}-m2`, from: `${f.de} <${f.adresse}>`, to: "TTP Creators <partnerships@ttpcreators.pro>", cc: i ? "" : "Paul Vidal <paulvidal@orizonnutrition.example>", subject: f.objet, date: iso(f.jours, f.heure), html: enHtml(f.texte), text: f.texte.join("\n\n"), direction: "in", ts: instant(f.jours, f.heure).getTime(), attachments: [] };
     if (!f.reponse) return [recu];
-    return [{ ...recu, id: `${idFil(i)}-m1`, from: "Agence <agence@example.com>", to: f.adresse, date: iso(f.jours - 1, 16), html: enHtml(f.reponse), text: f.reponse.join("\n\n"), direction: "out", ts: instant(f.jours - 1, 16).getTime() }, recu];
+    return [{ ...recu, id: `${idFil(i)}-m1`, from: "TTP Creators <partnerships@ttpcreators.pro>", to: `${f.de} <${f.adresse}>`, bcc: i ? "" : "Nina Valois <nina@example.com>", date: iso(f.jours - 1, 16), html: enHtml(f.reponse), text: f.reponse.join("\n\n"), direction: "out", ts: instant(f.jours - 1, 16).getTime() }, recu];
   };
 
   // Mesures d'engagement : trois mois par créateur, de plus en plus hautes.
@@ -171,8 +172,19 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
     roadmap: { piliers: ["Séances de course", "Conseils simples", "Coulisses"], positionnement: "La course à pied accessible, sans se prendre au sérieux.", tonalite: "Spontanée et directe", plateformes: ["instagram", "tiktok"], objectifs90: "Passer 200 000 abonnés et signer deux marques de course.", cadenceReco: { reels: 3, stories: 10 } },
   }];
 
+  // Journal d'accompagnement : un point prévu pour l'un, un long silence pour un autre.
+  const echange = (c: number, j: number, prochain: string) => [nom(c).toLowerCase(), [{ id: uid("c", 90 + c), date: jour(j), type: "appel", resume: "Point sur les collabs du mois.", decisions: "", actions: "", prochainPoint: prochain }]];
+  const journal = Object.fromEntries([echange(0, -6, jour(8)), echange(3, -41, ""), echange(6, -12, jour(3))]);
+  // Alfred et ce qu'il a préparé : la page Agents et le bloc « Équipe » de l'accueil.
+  const agents: Ligne[] = [{ id: uid("9", 1), slug: "talent-manager", nom: "Alfred", role: "Prépare les mails, les relances et les briefs.", actif: true, sort_order: 0, routines: [], vu_le: maintenant.toISOString(), passage: "point du matin", passage_le: iso(0, 9), reglages: {}, created_at: iso(-60) }];
+  const actions: Ligne[] = ([
+    ["brouillon_mail", "Cime Équipement", "Répondre à leur contre-proposition", "Bonjour Louis, merci pour votre retour. Nous pouvons partir sur une vidéo et deux stories."],
+    ["brouillon_mail", "Brise Eyewear", "Relance : visuels attendus depuis 5 jours", "Bonjour, avez-vous pu avancer sur les visuels ? Le tournage est prévu cette semaine."],
+    ["tache", "Studio Velta", "Date de tournage à confirmer", "Proposer mardi ou jeudi matin."],
+  ] as const).map(([type, cible, contexte, contenu], i) => ({ id: uid("8", i + 1), type, cible, contexte, contenu, lien_spark: null, statut: "a_valider", cree_le: iso(0, 8), traite_le: null, agent_id: agents[0].id, outil: null, cree_par: null, grant_id: null, reporte_jusqu: null }));
+
   const module_rows: Ligne[] = [
-    { id: uid("b", 1), module: "__app_state__", a: JSON.stringify({ objectifs: null, engagementHistory: mesures }), created_at: iso(-300) },
+    { id: uid("b", 1), module: "__app_state__", a: JSON.stringify({ objectifs: null, engagementHistory: mesures, creatorJournal: journal }), created_at: iso(-300) },
     { id: uid("b", 2), module: "__finance_state__", a: JSON.stringify({}), created_at: iso(-300) },
   ];
   const profil = { user_id: COMPTE_DEMO[role], role, creator_name: role === "creator" ? nom(0) : null, agency_role: role === "agency" ? "founder" : null, display_name: role === "creator" ? nom(0) : "Camille", created_at: iso(-300) };
@@ -193,12 +205,24 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
     [2, "createur", "Ça avance", -2, 10],
   ];
   const nouvelles = NOUVELLES.map(([c, sender, body, j, h], i) => ({ id: uid("e", i + 1), thread_key: `nouvelles:${nom(c).toLowerCase()}`, sender, body, creator: nom(c), created_at: iso(j, h) }));
-  const tous: Tables = { messages: nouvelles, profiles: [profil], creators, collabs, todos, events, briefs, contacts, invoices, ideas, gifting, module_rows, prospects, documents, agency_activity, creator_roadmap };
+  // DM Instagram : des conversations inventées, avec des marques et des créateurs du jeu de démonstration.
+  const DMS: [string, string, string | null, number, number, number, [boolean, string][]][] = [
+    ["Maison Alba", "maisonalba.demo", null, 48200, 0, 9, [[false, "Bonjour ! On prépare une collection de printemps et on pense à Nina."], [true, "Bonjour, avec plaisir. Vous avez déjà des dates ?"], [false, "Mi-mars. Je peux vous envoyer le brief aujourd'hui ?"]]],
+    ["Inès Garance", "ines.garance.demo", null, 12900, 0, 8, [[true, "Salut Inès, tu as reçu le colis de Studio Velta ?"], [false, "Oui, ce matin ! Je filme le déballage ce soir."]]],
+    ["Lueur Bien-être", "lueur.demo", "contact@example.com", 23100, -1, 18, [[false, "Voici mon adresse : contact@example.com"], [true, "Merci, je vous écris tout de suite."]]],
+    ["Trail des Cimes", "traildescimes.demo", null, 8700, -2, 14, [[false, "Hugo serait partant pour courir avec nous en juin ?"], [true, "Je lui en parle et je reviens vers vous demain."]]],
+    ["Brise Eyewear", "brise.demo", null, 31400, -4, 11, [[true, "Les visuels sont superbes, merci !"], [false, "Avec plaisir. On vous envoie la paire définitive lundi."]]],
+    ["Paul Vidal", "paulvidal.demo", null, 1900, -9, 16, [[false, "Tout est prêt de notre côté."], [true, "Parfait, à demain."]]],
+  ];
+  const ig_threads = DMS.map(([name, username, email, followers, j, h, l], i) => ({ id: `dm${i + 1}`, name, username, picture: null, followers, updated_at: iso(j, h), last_text: l[l.length - 1][1], last_from_me: l[l.length - 1][0], emails: email ? [email] : [], contact_id: null, hidden: false }));
+  const ig_messages = DMS.flatMap(([, , , , j, h, l], i) => l.map(([me, text], k) => ({ id: `dm${i + 1}-${k}`, thread_id: `dm${i + 1}`, at: new Date(Date.parse(iso(j, h)) - (l.length - 1 - k) * 420_000).toISOString(), me, text, media: null })));
+  const ig_sync_state = [{ key: "inbox", data: { ok: true, threads: DMS.length, left: 0, me: "agence.demo" }, at: iso(0, 9) }];
+  const creator_mail_settings = [{ creator: nom(0), alias: "nina@example.com", aliases: null, label_id: null, label_name: null, enabled: true }];
+  const tous: Tables = { creator_mail_settings, agents, actions, ig_threads, ig_messages, ig_sync_state, messages: nouvelles, profiles: [profil], creators, collabs, todos, events, briefs, contacts, invoices, ideas, gifting, module_rows, prospects, documents, agency_activity, creator_roadmap };
   // Côté créateur, les règles de la base ne laissent voir que ses lignes : même chose ici.
   const tables: Tables = role === "agency" ? tous : {
-    ...tous, creators: creators.slice(0, 1), collabs: collabs.filter(aMoi), events: events.filter(aMoi), briefs: briefs.filter(aMoi), messages: nouvelles.filter(aMoi), invoices: invoices.filter(aMoi), documents: documents.filter(aMoi), prospects: [], contacts: [], module_rows: [], agency_activity: [],
+    ...tous, creators: creators.slice(0, 1), collabs: collabs.filter(aMoi), events: events.filter(aMoi), briefs: briefs.filter(aMoi), messages: nouvelles.filter(aMoi), invoices: invoices.filter(aMoi), documents: documents.filter(aMoi), agents: [], actions: [], ig_threads: [], ig_messages: [], ig_sync_state: [], prospects: [], contacts: [], module_rows: [], agency_activity: [],
     public_mediakit: [{ name: nom(0), mediakit: creators[0].mediakit, sort_order: 0 }],
-    creator_mail_settings: [{ creator: nom(0), alias: "nina@example.com", aliases: null, label_id: null, label_name: null, enabled: true }],
     // Le statut rangé par l'agence : sans cette ligne, « À valider » redevenait « Nouvelle demande ».
     creator_mail_threads: [{ creator: nom(0), thread_id: idFil(0), status: "a_valider", brand: "Maison Alba", decided_by: "agency", decided_at: iso(0), updated_at: iso(0) }],
   };
@@ -211,7 +235,7 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
       if (c.contact) return { ok: true, messages: FILS.flatMap((x, i) => (x.adresse === c.contact ? messages(i).map((m) => ({ ...m, threadId: idFil(i), snippet: x.extrait })) : [])) };
       const q = String(c.q ?? "").toLowerCase();
       const recherche = q && q !== "is:unread";
-      return { ok: true, folder: c.folder, q: c.q, threads: c.folder === "sent" ? [] : fils().filter((x) => (q === "is:unread" ? x.unread : !recherche || `${x.subject} ${x.name} ${x.snippet}`.toLowerCase().includes(q))), nextPageTokens: {} };
+      return { ok: true, folder: c.folder, q: c.q, threads: c.folder === "sent" ? fils().filter((_, i) => FILS[i].reponse).map((x, i) => ({ ...x, direction: "out", unread: false, ts: x.ts - 86400_000, to: [x.email, ...(i ? [] : ["paulvidal@orizonnutrition.example"])] })) : fils().filter((x) => (q === "is:unread" ? x.unread : !recherche || `${x.subject} ${x.name} ${x.snippet}`.toLowerCase().includes(q))), nextPageTokens: {} };
     }
     if (f === "gmail-thread") {
       const i = FILS.findIndex((_, k) => idFil(k) === c.threadId);

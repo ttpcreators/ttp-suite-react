@@ -276,12 +276,10 @@ export function CreatorTodos(p: Props) {
     return (
       <li key={td.id}>
         <SwipeRow
+          avant={!can.terminer ? undefined : td.done
+            ? { key: "reopen", label: t("Rouvrir"), icon: RotateCcw, tone: "blue", onClick: () => p.onToggleDone(td) }
+            : { key: "done", label: t("Fait"), icon: Check, tone: "green", onClick: () => { haptic("succes"); p.onToggleDone(td); } }}
           actions={[
-            ...(can.terminer
-              ? [td.done
-                  ? { key: "reopen", label: t("Rouvrir"), icon: RotateCcw, tone: "gray" as const, onClick: () => p.onToggleDone(td) }
-                  : { key: "done", label: t("Fait"), icon: Check, tone: "green" as const, onClick: () => { haptic("succes"); p.onToggleDone(td); } }]
-              : []),
             ...(can.supprimer ? [{ key: "delete", label: t("Supprimer"), icon: Trash2, tone: "red" as const, onClick: () => p.onDelete(td) }] : []),
           ]}
         >
@@ -761,7 +759,7 @@ export function CreatorTodos(p: Props) {
       <section className="mt-6">
         <div className="flex items-center gap-2 px-1 pb-2">
           <h2 className="text-[15px] font-medium text-foreground">{t("Ton agence s'en occupe")}</h2>
-          <HelpTip title={t("Ton agence s'en occupe")}>{t("Ce que ton agence fait pour toi. Tu peux lire et répondre, elle s'occupe du reste.")}</HelpTip>
+          <HelpTip title={t("Ton agence s'en occupe")}>{t("Ce que ton agence fait pour toi. Tu peux répondre.")}</HelpTip>
           <span className="ml-auto text-[12px] font-medium tabular-nums text-muted-foreground">{agencyRows.length}</span>
         </div>
         <ul className="lignes flex flex-col gap-0.5 iphone:[--retrait:46px] rounded-[20px] border border-border bg-surface shadow-card p-1.5">{agencyRows.map(renderRow)}</ul>

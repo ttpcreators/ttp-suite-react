@@ -302,7 +302,7 @@ export function Echeances() {
                   >
                     <Pencil className="h-4 w-4" />
                   </button>
-                  <DeleteButton onClick={() => setPendingDel({ message: `Ne plus suivre le contrat de ${titleCase(d.creator)} ? Les contrats enregistrés ne sont pas touchés.`, run: () => remove(d.id) })} />
+                  <DeleteButton onClick={() => setPendingDel({ message: `Ne plus suivre le contrat de ${titleCase(d.creator)} ? Le contrat reste enregistré.`, run: () => remove(d.id) })} />
                 </div>
               </div>
             );

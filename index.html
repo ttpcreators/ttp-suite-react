@@ -30,6 +30,7 @@
       try {
         var t = localStorage.getItem("ttp:theme");
         var h = document.documentElement;
+        if (window.Capacitor) h.classList.add("boot-natif");
         // Session gardée sur l'appareil : le squelette de l'app s'affiche tout de suite (sinon,
         // fond seul jusqu'à l'écran de connexion).
         for (var i = 0; i < localStorage.length; i++) {
@@ -130,6 +131,10 @@
         html.boot-dark .boot-tabs, html.dark .boot-tabs { background: #0a0a0b; border-top-color: rgba(255, 255, 255, 0.07); }
         html.boot-verre .boot-tabs, html[data-theme="verre"] .boot-tabs { background: rgba(32, 35, 38, 0.72); border-top-color: rgba(255, 255, 255, 0.1); }
         .boot-row { flex-direction: column; }
+        /* App iPhone : la barre du bas est celle d'iOS, et l'heure garde sa place dès la première image. */
+        html.boot-natif:not(.boot-dark, .boot-verre, .dark) .boot { background: #f2f2f7; }
+        html.boot-natif .boot-main { padding-top: max(calc(env(safe-area-inset-top) + 14px), 72px); }
+        html.boot-natif .boot-tabs { display: none; }
       }
       /* Animation d'ouverture : le logo, coupé en deux dans la hauteur. Les moitiés glissent, se
          recalent, puis s'écartent comme deux portes sur l'app. Que des « transform » : elle reste

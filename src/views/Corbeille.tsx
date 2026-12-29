@@ -52,9 +52,9 @@ export function Corbeille() {
     setLocal(bin.filter((x) => x.id !== e.id));
     if (res === "partial") {
       // Ligne ré-insérée mais toujours listée dans la corbeille : ne pas la restaurer 2 fois.
-      toast("Élément restauré, mais son retrait de la corbeille a échoué. Ne le restaure pas une 2e fois.");
+      toast("Restauré ✓ Il reste affiché ici, ne le restaure pas deux fois.");
     } else if (res === "unlinked") {
-      toast("Collab restaurée, mais une partie de ses liens ou de son historique n'est pas revenue.");
+      toast("Collab restaurée, mais une partie de son historique manque.");
     } else {
       toast(`${TABLE_LABELS[e.table] ?? "Élément"} restauré ✓`);
     }
@@ -112,7 +112,7 @@ export function Corbeille() {
             <Trash2 className="size-5" />
           </div>
           <div className="text-sm font-medium text-foreground">Rien dans la corbeille</div>
-          <div className="mt-1 text-xs text-faint">Ce que tu supprimes arrive ici. (Les documents et les modèles sont supprimés tout de suite.)</div>
+          <div className="mt-1 text-xs text-faint">Ce que tu supprimes arrive ici, sauf les documents et les modèles.</div>
         </div>
       ) : (
         <div className="lignes overflow-hidden rounded-[24px] bg-surface">
@@ -160,7 +160,7 @@ export function Corbeille() {
       {confirmEmpty && (
         <ConfirmDialog
           title="Vider la corbeille"
-          message={`Supprimer définitivement les ${bin.length} élément${bin.length > 1 ? "s" : ""} de la corbeille ? Cette action est irréversible.`}
+          message={`Supprimer définitivement les ${bin.length} élément${bin.length > 1 ? "s" : ""} de la corbeille ? C'est définitif.`}
           confirmLabel="Tout supprimer"
           danger
           onCancel={() => setConfirmEmpty(false)}

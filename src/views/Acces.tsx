@@ -52,7 +52,7 @@ function ResetPasswordButton({ email, onReset }: { email: string; onReset: (emai
       {ask && (
         <ConfirmDialog
           title="Nouveau mot de passe"
-          message={`Créer un nouveau mot de passe pour ${email} ? L'ancien ne marchera plus : tu verras le nouveau une seule fois, pour le transmettre.`}
+          message={`Créer un nouveau mot de passe pour ${email} ? L'ancien ne marchera plus. Le nouveau s'affiche une seule fois.`}
           confirmLabel="Créer"
           onConfirm={() => {
             setAsk(false);
@@ -582,7 +582,7 @@ export function Acces() {
         <LoadingRows label="Chargement des accès" />
       ) : rows.length === 0 ? (
         <div className="rounded-[24px] bg-card p-8 text-center text-sm text-muted-foreground">
-          Aucun accès pour le moment. Clique sur « + Accès » pour créer le premier compte créateur.
+          Aucun accès.
         </div>
       ) : query.trim() && filtered.length === 0 ? (
         <div className="rounded-xl bg-card">

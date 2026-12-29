@@ -3,6 +3,8 @@ import { FeuilleFormulaire, TextAreaField } from "@/components/ui/form";
 import { Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { ChevronRight, X } from "@/components/icons";
+import { BlocAccueil } from "@/components/accueil-iphone";
+import { estMiseEnPageIphone } from "@/lib/appNative";
 import { toast } from "@/components/ui/toast";
 import { useLocale, useT } from "@/lib/i18n";
 import { fmtAgoSince, fmtDay, fmtDayTime, fmtTime } from "@/lib/dates";
@@ -201,6 +203,24 @@ export function SesNouvelles({ creator }: { creator: string }) {
   const { liste, relire } = useNouvelles(creator);
   const [ouvert, setOuvert] = useState(false);
   const n = liste[0];
+  // App iPhone : une ligne qui ouvre le fil. Sans nouvelle, rien : « Écrire » est déjà sous son nom.
+  if (estMiseEnPageIphone())
+    return (
+      <>
+        {n && (
+          <BlocAccueil titre="Ses nouvelles">
+            <button type="button" data-haptic="nav" onClick={() => setOuvert(true)} className="w-full rounded-[20px] bg-surface px-4 py-3.5 text-left transition-colors active:bg-muted">
+              <span className="line-clamp-4 text-[17px] leading-snug text-foreground [overflow-wrap:anywhere]">{n.body}</span>
+              <span className="mt-1.5 flex items-center justify-between gap-3 text-[15px]">
+                <span className="min-w-0 truncate text-muted-foreground">{n.sender === "agence" ? "L'agence" : titleCase(creator).split(" ")[0]} · {quand(n.created_at)}</span>
+                {n.sender === "createur" && <span className="shrink-0 text-primary">Répondre</span>}
+              </span>
+            </button>
+          </BlocAccueil>
+        )}
+        {ouvert && <FenetreFilNouvelles creator={creator} onClose={() => setOuvert(false)} onRepondu={relire} />}
+      </>
+    );
   return (
     <section aria-label="Ses nouvelles" className="rounded-[20px] border border-border bg-surface p-4 shadow-card">
       <div className="flex items-center justify-between gap-3">

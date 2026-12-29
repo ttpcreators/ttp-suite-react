@@ -202,7 +202,7 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
     /// Une icône d'iOS (SF Symbols) ; `taille` absente : la taille du système, pour un menu.
     private static func symbole(_ v: Any?, taille: CGFloat?) -> UIImage? {
         guard let nom = v as? String else { return nil }
-        return UIImage(systemName: nom, withConfiguration: taille.map { UIImage.SymbolConfiguration(pointSize: $0, weight: .medium) })
+        return UIImage(systemName: nom, withConfiguration: taille.map { UIImage.SymbolConfiguration(pointSize: $0, weight: .regular) })
     }
 
     private static func image(_ v: Any?) -> UIImage? {

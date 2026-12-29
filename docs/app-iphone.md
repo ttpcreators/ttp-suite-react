@@ -167,6 +167,14 @@ Le site ne change pas : tout tient à la classe `app-iphone`, posée sur `<html>
   ouvre le Menu, où sont la recherche et les notifications ; leur nombre est posé dessus.
 - **Retour d'une fiche** : `RetourFiche` (`src/components/mobile/retour-fiche.tsx`) met le bouton
   retour et les actions de la fiche dans la barre du haut ; sur le site, il rend le bouton d'origine.
+- **Piloter l'équipe** : le bloc « Équipe » de l'accueil (Marc, Gianni, Alfred, freelances :
+  `src/components/equipe-accueil.tsx`, `src/lib/equipe.ts`) dit qui a quoi en cours et en retard. Le
+  Roster range les créateurs en « À suivre », « Rien à signaler » et « Inactifs »
+  (`src/components/roster-iphone.tsx`).
+- **Fiche d'un créateur** : `src/components/fiche-createur-iphone.tsx`, faite comme une fiche Contacts. Un
+  long formulaire s'ouvre dans une feuille, jamais au milieu de la page.
+- **Graphiques** : une carte, un chiffre, une courbe qu'on lit au doigt (`src/components/carte-courbe.tsx`)
+  ou un classement (`carte-rangs.tsx`), sans bibliothèque.
 - **Clavier** : pas de barre ▲▼✓ (`CapacitorView.swift`) ; toucher la page ou la glisser vers le bas
   le ferme (`fermerClavierAuToucher`).
 - **Fichiers** : PDF, images et documents s'ouvrent dans l'app (`TTPApercu.swift`, aperçu d'iOS, avec
@@ -187,6 +195,16 @@ Le site ne change pas : tout tient à la classe `app-iphone`, posée sur `<html>
   déconnexion.
 - **Appui long sur une ligne** : les mêmes actions que le menu « ⋯ » ou le glissement
   (`src/lib/appuiLong.ts`, `src/components/mobile/swipe-row.tsx`).
+- **Glisser une ligne**, comme dans Mail : un peu vers la gauche montre les actions, jusqu'au bout lance
+  la dernière ; vers la droite, l'action de tous les jours (fait, lu). Seuils : `src/lib/balayage.ts`.
+  Supprimer ne demande rien avant : le message propose « Annuler ».
+- **Toucher l'heure** remonte la page tout en haut (`remonterAuToucherDuHaut`).
+- **Confirmer** : `askConfirm` et les menus « ⋯ » montent dans une carte à part, posée au-dessus de la
+  barre (`src/components/ui/carte-action.tsx`, modèle donné par Marc). Elle se ferme en la baissant.
+- **Demander à Alfred** (« + », fiche d'un créateur) : ouvre sa discussion Telegram
+  (`src/components/parler-alfred.tsx`, `src/lib/alfredTelegram.ts`). La première fois, l'app demande le
+  nom de son bot, gardé avec les réglages d'Alfred (`agent.agents.reglages.telegram`) : jamais dans le
+  dépôt, qui est public. « Rester dans l'app » garde la page Agents. Le choix vaut par compte.
 
 ## Mode démonstration
 
@@ -218,12 +236,12 @@ se forment, le bordeaux remplit l'écran, « trust the process. » s'écrit (2,4
 La signature est dans la police d'Apple, en Light, lettres serrées de 5,3 % (modèle donné par Marc le
 29 décembre 2026) : le Mac la fournit au moment du rendu, sa licence interdit de la ranger ici.
 
-- C'est un film joué par iOS (`ios/App/App/TTPOuverture.swift`, `ouverture-jour.mp4` et
-  `ouverture-nuit.mp4`), dans sa propre fenêtre : il reste fluide pendant que la page se charge
+- C'est un film joué par iOS (`ios/App/App/TTPOuverture.swift`, `ouverture.mp4`), dans sa propre fenêtre : il reste fluide pendant que la page se charge
   dessous. Il s'efface quand la page dit être prête (`src/lib/premierEcran.ts`), 6 s au plus.
 - Le film est rendu par `scripts/ouverture-iphone/rendu.mjs` depuis le dessin (`trace.ts`,
   `dessin.ts`), en H.264 niveau 5.1 : au-dessus, la puce vidéo de certains iPhone ne le lit pas. Il
   s'ouvre dès le lancement (`preparer`, appelé par `AppDelegate`). Le dessin vient de la vidéo (projet `ttp-videos`, `video-agent/remotion/src/brand/OuvertureApp.tsx`).
-  Son premier fond est la couleur `Lancement` des Assets (`#F4F5F7`, ou `#0E0E10` en mode sombre).
+  Il part toujours du blanc, même iPhone en mode sombre (Marc, 29 décembre 2026) : son premier fond est
+  la couleur `Lancement` des Assets (`#FFFFFF`).
 - Un widget, une notification ou un raccourci qui ouvre l'app la passe.
 - Une fois par vrai lancement. Un appui la passe. « Réduire les animations » la supprime.

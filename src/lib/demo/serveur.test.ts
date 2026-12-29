@@ -41,7 +41,7 @@ describe("démonstration : données inventées", () => {
   });
   it("aucune adresse ni aucun compte réel", () => {
     const tout = JSON.stringify(donneesDemo("agency", jour).tables);
-    for (const [adresse] of tout.matchAll(/[\w.+-]+@[\w-]+\.[a-z]+/gi)) expect(adresse).toMatch(/@example\.com$|\.demo$|^\S+@\S+\.demo$/);
+    for (const [adresse] of tout.matchAll(/[\w.+-]+@[\w-]+\.[a-z]+/gi)) expect(adresse).toMatch(/@example\.com$|\.example$|\.demo$|^\S+@\S+\.demo$/);
     expect(tout).not.toMatch(/gmail|ttpcreators|\+33|FR\d{2}/i);
   });
 });

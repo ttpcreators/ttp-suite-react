@@ -22,7 +22,7 @@ import { alertesExclu, foldName, readExclusivites, texteAlerte } from "../_share
 import { lignePage } from "../_shared/lienApp.ts";
 import { nomDuRoster } from "../_shared/nomRoster.ts";
 import {
-  aRepublier, avertissements, COMPOS, etatPage, euros, ficheDepuisPage, jourFr, lienPage, lireFiche, lirePage, modifier, nouvellePage, problemes, resumeSuivi,
+  aRepublier, avertissements, changerLanguePage, COMPOS, etatPage, euros, ficheDepuisPage, jourFr, lienPage, lireFiche, lirePage, modifier, nouvellePage, problemes, resumeSuivi,
   type LigneCreateur, type LigneSuivi, type Modification, type PageVente,
 } from "../_shared/pageVente.ts";
 import { composer, grillePrix } from "../_shared/prixGrille.ts";
@@ -83,6 +83,7 @@ async function controle(sb: SupabaseClient, p: PageVente): Promise<string[]> {
   ];
 }
 const resume = (p: PageVente) => [
+  ...(p.langue === "en" ? ["- Langue : anglais"] : []),
   `- Titre : ${p.ouverture.fin} ${p.ouverture.gras}`,
   `- Idée : ${p.idee.temps.map((t) => t.titre).filter(Boolean).join(", ") || "à écrire"}`,
   ...p.createurs.map((c) => `- ${c.nom} : ${p.formules.map((f) => `${f.nom} ${c.prix[f.id] ? euros(c.prix[f.id]) : "prix à fixer"}`).join(", ")} (HT)`),
@@ -112,7 +113,7 @@ const pagesVente: AdminTool = {
       const s = resumeSuivi((data as LigneSuivi[] | null) ?? []), e = etatPage(l, jour), p = lirePage(l.brouillon);
       return ok([
         `Page de ${l.marque} · ${ETAT[e]} · version ${l.version} · id ${l.id}`,
-        e === "en_ligne" ? `Lien à donner à la marque : ${lienPage(l.jeton)}` : "Pas de lien à donner : la page n'est pas en ligne.",
+        e === "en_ligne" ? `Lien à donner à la marque : ${lienPage(l.jeton, p.langue)}` : "Pas de lien à donner : la page n'est pas en ligne.",
         ...(e === "en_ligne" && aRepublier(l) ? ["⚠ Le brouillon a changé : la marque voit encore l'ancienne version."] : []),
         `Ouvertures comptées : ${s.ouvertures || "aucune"}${s.derniere ? `, la dernière le ${jourFr(s.derniere.slice(0, 10))}` : ""}`,
         ...(s.choix ? [`Choix : « ${s.choix.formule} » avec ${s.choix.createur}, ${euros(s.choix.montant ?? 0)} HT, par ${s.choix.nom}`] : []),
@@ -149,6 +150,7 @@ const preparer: AdminTool = {
       createurs: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 3, description: "Un à trois créateurs du roster, le plus adapté d'abord" },
       negociation: { type: "string", description: "Id de la ligne du pipeline (ouvrir_deal ou pipeline le donne)" },
       nouvelle: { type: "boolean", description: "true : une deuxième page pour la même marque" },
+      langue: { type: "string", enum: ["fr", "en"], description: "La langue de la marque. en : écris ensuite l'idée et les accroches en anglais" },
     },
     required: ["marque", "createurs"],
     additionalProperties: false,
@@ -189,7 +191,7 @@ const preparer: AdminTool = {
     const { data: fiches } = await sb.from("fiches_vente").select("creator_id, contenu").in("creator_id", choisis.map((c) => c.id));
     const createurs = [];
     for (const c of choisis) createurs.push({ ligne: c, fiche: ((fiches as { creator_id: string; contenu: unknown }[] | null) ?? []).find((f) => f.creator_id === c.id)?.contenu, prix: (await prixDe(sb, c.name)).prix });
-    const p = nouvellePage({ marque, jour, createurs, bareme: readTarifGrid((st.pricingRates as Json | undefined)?.ttp) });
+    const p = nouvellePage({ marque, jour, createurs, langue: a.langue === "en" ? "en" : "fr", bareme: readTarifGrid((st.pricingRates as Json | undefined)?.ttp) });
     const { data, error: e } = await sb.from("propositions").insert({ jeton: "", marque, contact_id: contact, prospect_id: nego || null, brouillon: p, maj_par: PAR }).select("id, version").single();
     if (e || !data) return muette(e);
     return ok([`✓ Brouillon prêt pour ${marque} (version ${data.version}, id ${data.id}). La marque n'en voit rien.`, resume(p), ...aDire, ...(await controle(sb, p)), lignePage("pagesvente", data.id as string),
@@ -205,7 +207,7 @@ const modifierPage: AdminTool = {
   name: "modifier_page_vente",
   title: "Modifier une page de vente ou le dossier d'un créateur",
   description:
-    "Change ce que tu veux dans une page de vente : textes, images, vidéos, idée, chiffres, prix, formules, options, conditions, date. `page` seule : toute la page. `page` et `createur` : son bloc dans cette page (accroche, photo, vues, chiffres.1.valeur, prix.un…). `createur` seul : son dossier de vente, repris dans ses prochaines pages (accroche, photo, vues, chiffres, ouverture.image, ouverture.video, idee, prix). Écrit le BROUILLON : la marque garde la version en ligne jusqu'à la prochaine mise en ligne. Tout est fait ou rien. Les éléments d'une liste se comptent à partir de 1 (ou par leur nom). Images et vidéos : seulement celles déposées dans l'app. Un chiffre se lit dans le media kit, jamais inventé.",
+    "Change ce que tu veux dans une page de vente : langue (fr ou en), textes, images, vidéos, idée, chiffres, prix, formules, options, conditions, date. `page` seule : toute la page. `page` et `createur` : son bloc dans cette page (accroche, photo, vues, chiffres.1.valeur, prix.un…). `createur` seul : son dossier de vente, repris dans ses prochaines pages (accroche, photo, vues, chiffres, ouverture.image, ouverture.video, idee, prix). Écrit le BROUILLON : la marque garde la version en ligne jusqu'à la prochaine mise en ligne. Tout est fait ou rien. Les éléments d'une liste se comptent à partir de 1 (ou par leur nom). Images et vidéos : seulement celles déposées dans l'app. Un chiffre se lit dans le media kit, jamais inventé.",
   inputSchema: {
     type: "object",
     properties: {
@@ -244,7 +246,9 @@ const modifierPage: AdminTool = {
     const avant = lirePage(l.brouillon);
     const i = c ? avant.createurs.findIndex((x) => x.id === c.id) : -1;
     if (c && i < 0) return fail(`${titleCase(c.name)} n'est pas dans la page de ${l.marque}. Sans \`page\`, tu modifies son dossier de vente.`);
-    const r = modifier(avant, c ? modifs.map((m) => ({ ...m, chemin: `createurs.${i + 1}.${m.chemin}` })) : modifs, lirePage);
+    // Un changement de langue traduit d'abord les textes de départ ; les autres champs s'appliquent ensuite.
+    const langue = c ? undefined : modifs.find((m) => m.chemin === "langue")?.valeur;
+    const r = modifier(langue === "fr" || langue === "en" ? changerLanguePage(avant, langue) : avant, c ? modifs.map((m) => ({ ...m, chemin: `createurs.${i + 1}.${m.chemin}` })) : modifs, lirePage);
     if ("erreur" in r) return fail(`Rien n'est changé : ${r.erreur}. pages_vente avec cette page montre les champs.`);
     const { data, error } = await sb.from("propositions").update({ brouillon: r.contenu, marque: r.contenu.marque || l.marque, maj_par: PAR }).eq("id", l.id).eq("version", l.version).select("version");
     if (error) return muette(error);
@@ -286,7 +290,7 @@ const mettreEnLigne: AdminTool = {
     const { data, error } = await sb.from("propositions").update(patch).eq("id", l.id).eq("version", l.version).select("jeton");
     if (error) return muette(error);
     if (!data?.length) return fail("La page vient de changer ailleurs : relis la, puis recommence.");
-    return ok(action === "couper" ? `✓ Lien de ${l.marque} coupé.` : `✓ Page de ${p.marque} en ligne jusqu'au ${jourFr(p.validite)} compris.\nLien pour la marque : ${lienPage(data[0].jeton as string)}\nRien ne lui est envoyé : mets ce lien dans ta réponse, avec sa carte.`);
+    return ok(action === "couper" ? `✓ Lien de ${l.marque} coupé.` : `✓ Page de ${p.marque} en ligne jusqu'au ${jourFr(p.validite)} compris.\nLien pour la marque : ${lienPage(data[0].jeton as string, p.langue)}\nRien ne lui est envoyé : mets ce lien dans ta réponse, avec sa carte.`);
   },
 };
 

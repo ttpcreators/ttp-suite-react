@@ -133,19 +133,36 @@ function FoldButton({ onClick }: { onClick: () => void }) {
   );
 }
 
+/** Les copies cachées connues : celles de nos envois, ou notre boîte quand c'est elle qu'on a mise en Cci. */
+const cciDe = (m: MailMessage) => (m.enCopieCachee && m.boite ? [{ name: "", email: m.boite }] : addressParts(m.bcc ?? ""));
+
+/** « partnerships@ à Louis Garnier · 2 Cc · 1 Cci » (la boîte : côté agence, sur nos envois). */
+function resumeDestinataires(m: MailMessage, t: ReturnType<typeof useT>): string {
+  const a = t("à {to}", { to: cleanAddr(m.to) });
+  const cc = addressParts(m.cc ?? "").length;
+  const cci = cciDe(m).length;
+  return [m.fromAgency && m.boite ? `${m.boite.split("@")[0]}@ ${a}` : a, cc ? `${cc} Cc` : "", cci ? `${cci} ${t("Cci")}` : ""].filter(Boolean).join(" · ");
+}
+
 /**
- * Ligne « à … · cc … · cci … » : la liste complète (une adresse par ligne, À, Cc puis Cci)
- * est dépliée d'office dès qu'il y a des copies ; chaque adresse se copie d'un clic, et
- * « Copier les adresses » les copie toutes (pour les mettre dans un CRM).
+ * Qui a envoyé, depuis quelle boîte, à qui (Marc, 29/12/2026). Repliée, une ligne : « partnerships@ à
+ * Louis Garnier · 2 Cc · 1 Cci ». Dépliée (d'office dès qu'il y a des copies) : De, À, Cc puis Cci,
+ * une adresse par ligne ; chaque adresse se copie d'un clic, « Copier les adresses » les copie toutes.
+ * La boîte (`boite`) n'existe que côté agence : un créateur ne voit que À et Cc.
  */
 function Recipients({ m, className }: { m: MailMessage; className: string }) {
   const t = useT();
+  const cc = addressParts(m.cc ?? "");
+  const cci = cciDe(m);
   const groups = [
+    // Côté agence : l'adresse affichée au destinataire, et la boîte quand c'est un alias.
+    ...(m.boite && m.fromAgency ? [{ label: "De", list: [{ name: "", email: m.fromEmail || m.boite }] }] : []),
+    ...(m.boite && m.fromAgency && m.fromEmail && m.fromEmail.toLowerCase() !== m.boite ? [{ label: "Boîte", list: [{ name: "", email: m.boite }] }] : []),
     { label: t("À"), list: addressParts(m.to ?? "") },
-    { label: "Cc", list: addressParts(m.cc ?? "") },
-    { label: t("Cci"), list: addressParts(m.bcc ?? "") },
+    { label: "Cc", list: cc },
+    { label: t("Cci"), list: cci },
   ].filter((g) => g.list.length);
-  const [open, setOpen] = useState(() => !!(m.cc || m.bcc));
+  const [open, setOpen] = useState(() => !!(cc.length || cci.length));
   if (!groups.length) return null;
   const all = [...new Set(groups.flatMap((g) => g.list.map((a) => a.email)))];
   const copyAll = () => {
@@ -164,7 +181,7 @@ function Recipients({ m, className }: { m: MailMessage; className: string }) {
         className={`flex min-w-0 max-w-full items-center gap-1 text-left transition-colors hover:text-foreground ${className}`}
       >
         <span className="min-w-0 truncate">
-          {t("à {to}", { to: cleanAddr(m.to) })}{m.cc ? ` · cc ${cleanAddr(m.cc)}` : ""}{m.bcc ? ` · cci ${cleanAddr(m.bcc)}` : ""}
+          {resumeDestinataires(m, t)}
         </span>
         <ChevronDown className={`h-3 w-3 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
@@ -175,7 +192,7 @@ function Recipients({ m, className }: { m: MailMessage; className: string }) {
               <span className="pt-px text-muted-foreground">{g.label}</span>
               <span className="flex min-w-0 flex-col gap-0.5">
                 {g.list.map((a) => (
-                  <span key={a.email} className="flex min-w-0 items-baseline gap-1.5">
+                  <span key={a.email} className="flex min-w-0 items-baseline gap-x-1.5 max-md:flex-col">
                     {a.name && <span className="shrink-0 font-medium text-foreground">{a.name}</span>}
                     <CopyAddress email={a.email} className="min-w-0 text-muted-foreground" />
                   </span>
@@ -287,6 +304,8 @@ export function MailItem({
               <span className="min-w-0 truncate text-[15px] font-medium text-foreground">{name}</span>
               <span className="ml-auto shrink-0 text-[13px] tabular-nums text-faint">{fmtWhen(m.ts, locale)}</span>
             </span>
+            {/* Replié, un mail avec des copies le dit déjà : on n'a pas à l'ouvrir pour le savoir. */}
+            {(m.cc || m.bcc) && <span className="block truncate text-[13px] text-faint">{resumeDestinataires(m, t)}</span>}
             <span className="block truncate text-[14px] text-muted-foreground">{snippet}</span>
           </span>
         </motion.button>
