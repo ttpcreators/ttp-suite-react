@@ -34,6 +34,7 @@ import { useStickyState } from "@/lib/useStickyState";
 import { etatIgRoster, type EtatIgRoster } from "@/lib/igIncitation";
 import { IgRelancePastille } from "@/components/ig-relance";
 import { FEATURES } from "@/lib/features";
+import { RosterIphone } from "@/components/roster-iphone";
 import { LoadingFigures, LoadingRows } from "@/components/ui/loading";
 
 /** Filtre « Instagram » du Roster (créateurs qui n'ont pas connecté leur compte). */
@@ -345,7 +346,8 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
 
   return (
     <>
-      <PageHeaderRow>
+      {/* App iPhone : les groupes disent déjà combien ils sont, la liste commence plus haut. */}
+      {!iphone && <PageHeaderRow>
         <div className="text-sm text-muted-foreground">
           {rows.length} créateur{rows.length > 1 ? "s" : ""} représenté
           {rows.length > 1 ? "s" : ""}
@@ -360,7 +362,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
             }}
           />
         )}
-      </PageHeaderRow>
+      </PageHeaderRow>}
 
       {/* Chiffres clés : une carte blanche, grands chiffres fins (style B). App iPhone : la liste d'abord,
           les chiffres dessous, en lignes. */}
@@ -442,6 +444,11 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
             {pageQ.trim() || query.trim() ? `Aucun résultat pour « ${pageQ.trim() || query} »` : "Aucun"}
           </div>
         </div>
+      ) : iphone ? (
+        <RosterIphone
+          liste={filtered.map((c) => ({ id: c.id, name: c.name, photo: c.photo, status: c.status, nouveau: infosEvents(activity.events, c.name, c.id).length > 0 }))}
+          onOpen={onOpen}
+        />
       ) : (
         <div className="flex flex-col gap-2">
           {/* En-tête de tableau (desktop) */}
@@ -626,7 +633,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
                             toast("Déplacé dans la corbeille");
                           }
                         },
-                        confirm: { title: "Supprimer le créateur", message: `Supprimer « ${titleCase(c.name)} » du roster ? Tu pourras le restaurer depuis la corbeille.` },
+                        confirm: { title: "Supprimer le créateur", message: `Supprimer « ${titleCase(c.name)} » ? Tu pourras annuler depuis la corbeille.` },
                       },
                     ]}
                   />

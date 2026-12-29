@@ -57,8 +57,8 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "{a} et {b}": "{a} and {b}",
   "Complète tes informations": "Complete your details",
   "{liste} : 1 minute. Il les faut pour tes contrats et tes paiements.": "{liste}: 1 minute. They're needed for your contracts and payments.",
-  "Tes stats arrivent toutes seules. Il faut un compte professionnel, relié à une page Facebook.": "Your stats come in on their own. You need a professional account linked to a Facebook Page.",
-  "Deux gestes, et tu reçois les messages de ton agence sur ton téléphone.": "Two taps, and you get your agency's messages on your phone.",
+  "Tes chiffres arrivent tout seuls. Il te faut un compte pro.": "Your stats come in by themselves. You need a professional account.",
+  "Reçois les messages de ton agence sur ton téléphone.": "Get your agency's messages on your phone.",
   "Un message de ton agence, un paiement : tu le sais tout de suite.": "A message from your agency, a payment: you know right away.",
   "Seulement ce qui manque. Tu peux tout changer plus tard.": "Only what's missing. You can change everything later.",
   "Numéro, rue, code postal, ville": "Number, street, postcode, city",
@@ -129,22 +129,15 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Bonsoir": "Good evening",
 
   // ── Phrases d'aide des onglets
-  "Ton Instagram en un coup d'œil (derniers posts, ce qui marche, vues et audience), puis tes chiffres sur tous tes réseaux.":
-    "Your Instagram at a glance (latest posts, what works, views and audience), then your numbers on all your networks.",
-  "Ton mois en un coup d'œil : tes gains, tes collabs, tes chiffres et ce que l'agence t'a apporté.":
-    "Your month at a glance: your earnings, your collabs, your numbers and what the agency brought you.",
-  "Les bilans de tes campagnes envoyés aux marques : chiffres et points forts.":
-    "The reports on your campaigns sent to brands: numbers and highlights.",
-  "Ta stratégie définie avec ton agence, et ce que tu publies chaque mois.":
-    "The strategy you set with your agency, and what you post each month.",
-  "Ce que tu as à faire, et tout ce dont tu as besoin de la part de l'agence.":
-    "What you need to do, and everything you need from the agency.",
-  "Tes idées de contenus et de collabs : l'agence les voit et peut rebondir.":
-    "Your content and collab ideas: the agency sees them and can build on them.",
+  "Tes chiffres sur tous tes réseaux.": "Your stats on all your socials.",
+  "Ton mois : tes gains, tes collabs et tes chiffres.": "Your month: earnings, collabs and stats.",
+  "Les bilans envoyés aux marques.": "The reports sent to brands.",
+  "Ta stratégie, et ce que tu publies chaque mois.": "Your strategy, and what you post each month.",
+  "Ce que tu as à faire, et ce que tu demandes à l'agence.": "What you have to do, and what you need from the agency.",
+  "Tes idées. L'agence les voit.": "Your ideas. The agency sees them.",
   "Les campagnes des marques : livrables, échéances et ton script.":
     "Brand campaigns: deliverables, deadlines and your script.",
-  "Les produits que les marques t'ont offerts, et ce qu'ils attendent en retour.":
-    "The products brands have gifted you, and what they expect in return.",
+  "Les produits offerts, et ce qu'il faut publier en retour.": "Free products, and what to post in return.",
   "Tes rendez-vous, tournages, briefs et échéances au même endroit.":
     "Your meetings, shoots, briefs and deadlines in one place.",
   "Ta page publique à partager aux marques, toujours à jour.":
@@ -225,8 +218,7 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Connecter mon Instagram": "Connect my Instagram",
   // Carte « Connecte ton Instagram » en haut de l'Accueil (IgIncitationCarte, src/lib/igIncitation.ts)
   "Connecte ton Instagram": "Connect your Instagram",
-  "Tes stats arrivent toutes seules, ton media kit reste à jour et ton rapport du mois se remplit sans capture.":
-    "Your stats come in on their own, your media kit stays up to date and your monthly report fills itself, no screenshots.",
+  "Tes chiffres et ton media kit se mettent à jour tout seuls.": "Your stats and media kit update by themselves.",
   "Ton compte Instagram est professionnel et relié à une page Facebook": "Your Instagram account is professional and linked to a Facebook Page",
   "Touche « Connecter mon Instagram »": "Tap \"Connect my Instagram\"",
   "Connecte-toi avec Facebook, choisis cette page et accepte tout": "Log in with Facebook, choose that Page and accept everything",
@@ -234,8 +226,7 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Dans Instagram : ton profil › Modifier le profil › Page › Connecter ou créer une page (selon la version : Paramètres › Centre de comptes). Ou depuis ta page Facebook : Paramètres › Comptes liés › Instagram. Pas encore de page ? Tu peux en créer une gratuitement au même endroit.":
     "In Instagram: your profile › Edit profile › Page › Connect or create a Page (depending on the version: Settings › Accounts Center). Or from your Facebook Page: Settings › Linked accounts › Instagram. No Page yet? You can create one for free in the same place.",
   "Passer en compte professionnel": "Switch to a professional account",
-  "Dans Instagram : Paramètres › Compte › Passer à un compte professionnel (Créateur). C'est gratuit.":
-    "In Instagram: Settings › Account › Switch to professional account (Creator). It's free.",
+  "Dans Instagram : Paramètres › Compte › Passer à un compte professionnel. C'est gratuit.": "In Instagram: Settings › Account › Switch to professional account. It's free.",
   "Connecte aussi ton TikTok": "Connect your TikTok too",
   "Tes abonnés, tes j'aime et les vues de chacune de tes vidéos (collabs comprises) arrivent tout seuls chaque jour. Tu peux déconnecter quand tu veux.":
     "Your followers, likes and the views on each of your videos (collabs included) come in automatically every day. You can disconnect whenever you like.",
@@ -247,7 +238,7 @@ export const EN_CREATORSPACE: Record<string, string> = {
 
   // ── Envoi des stats (fenêtre)
   "Envoyer mes stats": "Send my stats",
-  "Les captures des 30 derniers jours : c'est ce qui prouve ton audience aux marques.": "Screenshots from the last 30 days: they're what proves your audience to brands.",
+  "Tes captures des 30 derniers jours, pour convaincre les marques.": "Your screenshots from the last 30 days, to win over brands.",
   "Envoi en cours…": "Sending…",
   "Envoyer mes captures": "Send my screenshots",
   "À envoyer {a} (statistiques des 30 derniers jours).": "To send {a} (stats for the last 30 days).",
@@ -270,8 +261,7 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "+ une capture de ton {a} par réseau. Astuce\u00A0: captures nettes, chiffres bien visibles.":
     "+ a screenshot of your {a} on each network. Tip: sharp screenshots, numbers clearly visible.",
   "nombre d'abonnés": "follower count",
-  "Jusqu'à 6 images · elles arrivent directement chez ton agence, qui est notifiée.":
-    "Up to 6 images · they go straight to your agency, which gets notified.",
+  "6 images au plus. Ton agence les reçoit tout de suite.": "6 images max. Your agency gets them right away.",
 
   // ── Accueil
   "Pense à {a} : ton agence s'en sert pour te proposer aux marques.":
@@ -345,7 +335,7 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Naissance": "Date of birth",
   "Statistiques": "Statistics",
   "Portée": "Reach",
-  "« Encaissé pour toi » se calcule tout seul depuis tes factures payées, commission déduite.": "“Received for you” is calculated automatically from your paid invoices, after commission.",
+  "Calculé depuis tes factures payées, commission déduite.": "Worked out from your paid invoices, after commission.",
   "Coordonnées": "Contact details",
   "Engagement par plateforme": "Engagement by platform",
   "Engagement global · {er}": "Overall engagement · {er}",
@@ -430,7 +420,7 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Décris ton idée, le champ s'agrandit tout seul…": "Describe your idea, the field grows as you type…",
   "Aucune idée. Ajoute la première": "No ideas yet. Add the first one",
   "Aucune idée pour l'instant": "No ideas yet",
-  "Note ici tes idées de contenu : ton agence les voit et peut les proposer aux marques.": "Write down your content ideas here: your agency sees them and can pitch them to brands.",
+  "Note tes idées. Ton agence peut les proposer aux marques.": "Write down your ideas. Your agency can pitch them to brands.",
   "Modifier l'idée": "Edit idea",
   "Ton idée de contenu…": "Your content idea…",
   "Supprimer l'idée": "Delete idea",
@@ -452,7 +442,7 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "ex julie@marque.com": "e.g. julie@brand.com",
   "ex 06 12 34 56 78": "e.g. 07700 900123",
   "Aucun contact": "No contacts yet",
-  "Ajoute une marque ou une personne que tu connais. Ton agence les verra.": "Add a brand or someone you know. Your agency will see them.",
+  "Ajoute une marque ou une personne que tu connais.": "Add a brand or someone you know.",
   "Fermer": "Close",
   "Personne": "Person",
   "Aucune info supplémentaire.": "No further details.",
@@ -513,8 +503,7 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Ton agence s'en occupe.": "Your agency is on it.",
   "Kit UGC": "UGC kit",
   "Media kit en préparation": "Media kit in progress",
-  "Ton agence prépare ta page. Elle s'affichera ici dès qu'elle sera en ligne.":
-    "Your agency is preparing your page. It will show up here as soon as it's live.",
+  "Ton agence prépare ta page.": "Your agency is preparing your page.",
   "Fichiers déposés par l'agence": "Files uploaded by the agency",
   "Aucun document pour l'instant": "No documents yet",
   "Ton agence déposera ici tes documents (contrats, media kit…).": "Your agency will upload your documents here (contracts, media kit…).",
@@ -542,16 +531,16 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Messages": "Messages",
   "Profil": "Profile",
   "Mon suivi": "My progress",
-  "Tes collabs et tes briefs : où en est chaque mission, ce qu'il faut livrer et pour quand.": "Your collabs and briefs: where each mission stands, what to deliver and by when.",
+  "Ce que tu dois livrer, et pour quand.": "What you need to deliver, and by when.",
   "Les mails des marques qui t'écrivent, suivis avec ton agence.": "Emails from brands writing to you, followed with your agency.",
-  "Ce que tu as gagné, ce qui arrive, et ta facture si l'agence ne l'a pas encore saisie.": "What you've earned, what's coming, and your invoice if the agency hasn't entered it yet.",
+  "Ce que tu as gagné, et ce qui arrive.": "What you've earned, and what's coming.",
   "Tes infos, tes réseaux connectés, tes réglages et toutes tes rubriques.": "Your details, connected accounts, settings and all your sections.",
 
   // ── Accueil : ta prochaine étape
   "Ta prochaine étape": "Your next step",
   "À faire depuis son espace": "To do from their space",
   "Tes prochains rendez-vous": "Your upcoming meetings",
-  "Rien de prévu ces 2 prochaines semaines. Tes tournages et tes rendez-vous s'afficheront ici.": "Nothing planned in the next 2 weeks. Your shoots and meetings will show here.",
+  "Rien de prévu ces 2 semaines.": "Nothing planned for the next 2 weeks.",
   "Marques en discussion": "Brands in talks",
   "Ton agence te prévient ici dès qu'une marque s'intéresse à toi.": "Your agency lets you know here as soon as a brand is interested.",
   "Tout est à jour": "You're all caught up",
@@ -620,7 +609,7 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Historique": "History",
   "En préparation": "In preparation",
   "Annulée": "Cancelled",
-  "Ta facture n'apparaît pas ci-dessus ? Dépose-la, ton agence la reçoit aussitôt.": "Your invoice isn't listed above? Upload it, your agency gets it right away.",
+  "Ta facture manque ? Dépose-la ici.": "Missing an invoice? Upload it here.",
 
   // ── Profil
   "Réseaux connectés": "Connected accounts",
@@ -674,7 +663,7 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Script": "Script",
   "Stats": "Stats",
   "Contenu": "Content",
-  "Tout ce qui t'attend, rangé par moment : contenus à rendre, rendez-vous, tâches, stats et factures. « Demain » repousse une action d'un jour, « C'est fait » la range.": "Everything ahead of you, sorted by time: content to deliver, meetings, tasks, stats and invoices. “Tomorrow” pushes an action back a day, “Done” puts it away.",
+  "Tout ce qui t'attend, dans l'ordre.": "Everything waiting for you, in order.",
   // ── « À faire » façon agence (2026-10-22)
   "+ 1 jour": "+ 1 day",
   "+ 1 semaine": "+ 1 week",
@@ -694,7 +683,7 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Pour toi": "For you",
   "Suivie par ton agence": "Handled by your agency",
   "Suivie par": "Handled by",
-  "Ce que ton agence fait pour toi. Tu peux lire et répondre, elle s'occupe du reste.": "What your agency is doing for you. You can read and reply, it handles the rest.",
+  "Ce que ton agence fait pour toi. Tu peux répondre.": "What your agency does for you. You can reply.",
   "Où ça en est ?": "Where it stands?",
   "Faite": "Done",
   "Fiche de la tâche": "Task details",
@@ -794,14 +783,14 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Un envoi est déjà en cours. Attends qu'il finisse.": "An upload is already in progress. Wait for it to finish.",
   "Un envoi est en pause. Reprends-le ou annule-le d'abord.": "An upload is paused. Resume or cancel it first.",
   "Ton agence : {label}": "Your agency: {label}",
-  "Ouvre un échange pour voir où il en est. Donne ton avis : En cours, Validé ou Refusé. Écris à ton manager avec « Ajouter une remarque ».": "Open a conversation to see where it stands. Give your view: In progress, Approved or Declined. Write to your manager with “Add a note”.",
+  "Ouvre un mail pour voir où il en est, donner ton avis ou écrire à ton manager.": "Open an email to see where it stands, give your opinion or write to your manager.",
   "Bienvenue {name}. Tout se fait ici, en **2 minutes** de lecture.": "Welcome {name}. Everything happens here, in a **2-minute** read.",
   "Bienvenue. Tout se fait ici, en **2 minutes** de lecture.": "Welcome. Everything happens here, in a **2-minute** read.",
   "Besoin de l'agence ? **Ajoute-le dans « To-do »**, pas par message.": "Need the agency? **Add it to “To-do”**, not by message.",
   "**Partager**, puis **Ajouter à l'écran d'accueil**. Ouvre-la depuis l'icône.": "**Share**, then **Add to Home Screen**. Open it from the icon.",
   "Menu **trois points**, puis **Installer l'application**.": "**Three-dot** menu, then **Install app**.",
   "Va sur **app.ttpcreators.pro** et mets-la en favori.": "Go to **app.ttpcreators.pro** and bookmark it.",
-  "Sur l'Accueil (ou dans Paramètres), touche **Activer**. Tu reçois une alerte quand ton agence te confie une tâche, ajoute un rendez-vous ou un document, et quand la marque a payé.": "On Home (or in Settings), tap **Turn on**. You'll get an alert when your agency gives you a task or adds a meeting or a document, and when the brand has paid.",
+  "Dans Paramètres, touche **Activer**. Tu es prévenu pour une tâche, un rendez-vous ou un paiement.": "In Settings, tap **Turn on**. You'll hear about new tasks, appointments and payments.",
   "À dire": "To say",
   "À éviter": "To avoid",
   "Aucun": "None",
@@ -821,7 +810,7 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "La marque a payé le {date}, ton versement arrive": "The brand paid on {date}, your payout is on its way",
   "La marque a payé, ton versement arrive": "The brand has paid, your payout is on its way",
   "Ton paiement": "Your payment",
-  "Montant net : ce que tu touches, commission déduite. Le détail de tous tes paiements est dans Gains.": "Net amount: what you receive, after commission. All your payments are listed in Earnings.",
+  "Ce que tu touches, commission déduite.": "What you receive, after commission.",
   // Partager son media kit (src/lib/partage.ts, 2026-11-30)
   "Media kit de {name}": "{name}'s media kit",
   "Copie ce lien :": "Copy this link:",
@@ -847,7 +836,7 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Proposer": "Propose",
   "Ouvrir le lien": "Open link",
   "Ta publication": "Your post",
-  "Colle le lien de ton post dès qu'il est en ligne, puis tes chiffres 7 jours après. Ton agence s'en sert pour le bilan de la marque.": "Paste the link to your post as soon as it's live, then your numbers 7 days later. Your agency uses them for the brand report.",
+  "Colle le lien de ton post, puis tes chiffres 7 jours après.": "Paste the link to your post, then your stats 7 days later.",
   "Stats envoyées": "Stats sent",
   "Stats le {date}": "Stats on {date}",
   "Stats à envoyer": "Stats to send",
@@ -878,17 +867,16 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Problème de notre côté": "Problem on our side",
   "Ce n'est pas toi : l'agence est prévenue et règle ça. Tu pourras réessayer ensuite.": "It's not you: your agency has been told and is fixing it. You can try again afterwards.",
   "Reconnecte ton Instagram": "Reconnect your Instagram",
-  "Ton lien avec Instagram a expiré : tes stats ne se mettent plus à jour. Ça prend une minute.": "Your Instagram connection has expired: your stats no longer update. It only takes a minute.",
-  "Ton lien avec Instagram expire dans {n} j. Reconnecte-le pour que tes stats continuent d'arriver.": "Your Instagram connection expires in {n} d. Reconnect it so your stats keep coming in.",
+  "Tes chiffres ne se mettent plus à jour. Ça prend une minute.": "Your stats have stopped updating. It takes a minute.",
+  "Il expire dans {n} j. Reconnecte-le pour garder tes chiffres à jour.": "It expires in {n} d. Reconnect it to keep your stats up to date.",
   "Reconnecter mon Instagram": "Reconnect my Instagram",
   "Lien expiré : reconnecter": "Connection expired: reconnect",
   "Expire dans {n} j : reconnecter": "Expires in {n} d: reconnect",
   // Carte « Installe l'app » / « Active les notifications » en haut de l'Accueil (notif-incitation.tsx)
   "Installe l'app pour tes notifications": "Install the app to get notifications",
   "Installer l'app sur iPhone": "Install the app on iPhone",
-  "Dans Safari, touche Partager (en bas de l'écran, ou dans « ••• »), puis « Sur l'écran d'accueil ».": "In Safari, tap Share (at the bottom of the screen, or in “•••”), then “Add to Home Screen”.",
-  "Ouvre ensuite TTP Suite depuis son icône et active les notifications : messages de ton agence, mails des marques, paiement de la marque.": "Then open TTP Suite from its icon and turn on notifications: messages from your agency, emails from brands, brand payments.",
-  "Ouvre ensuite TTP Suite depuis son icône et active les notifications : messages et tâches de ton agence, paiement de la marque.": "Then open TTP Suite from its icon and turn on notifications: messages and tasks from your agency, brand payments.",
+  "Dans Safari, touche Partager, puis « Sur l'écran d'accueil ».": "In Safari, tap Share, then “Add to Home Screen”.",
+  "Ouvre TTP Suite depuis son icône, puis active les notifications.": "Open TTP Suite from its icon, then turn on notifications.",
   "Si l'app te le demande, reconnecte-toi.": "If the app asks, sign in again.",
   "Sur l'écran d'accueil": "Add to Home Screen",
   "Les 2 gestes": "The 2 steps",
@@ -909,7 +897,7 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Notifications bloquées. Autorise-les dans les réglages de ton téléphone.": "Notifications are blocked. Allow them in your phone's settings.",
   // Envoi interrompu par la fermeture de l'app (src/lib/envoiInterrompu.ts)
   "Envoi interrompu : {file}": "Upload interrupted: {file}",
-  "Choisis à nouveau ce fichier : l'envoi reprend là où il s'était arrêté.": "Choose this file again: the upload picks up where it stopped.",
+  "Choisis le même fichier : l'envoi reprend.": "Choose the same file and the upload picks up again.",
   "Ce n'est pas le même fichier : l'envoi repart du début.": "This isn't the same file: the upload starts over.",
   // Mes réseaux et Paramètres (refonte du rangement, 2026-12-01)
   "Mon compte": "My account",
@@ -922,19 +910,18 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Déconnecter {name}": "Disconnect {name}",
   "Déconnecter {name} ?": "Disconnect {name}?",
   "Toutes tes rubriques, tes réseaux et tes paramètres.": "All your sections, your connected accounts and your settings.",
-  "Relie ton Instagram et ton TikTok : tes stats arrivent toutes seules, sans capture d'écran.": "Connect your Instagram and TikTok: your stats come in automatically, no screenshots needed.",
+  "Relie tes comptes : tes chiffres arrivent tout seuls.": "Link your accounts and your stats come in by themselves.",
   "Langue, apparence, notifications et sécurité de ton espace.": "Language, appearance, notifications and security of your space.",
-  "Tes vues, tes comptes touchés et ton audience arrivent tout seuls chaque jour, sans capture d'écran.": "Your views, accounts reached and audience come in automatically every day, no screenshots needed.",
+  "Tes vues et ton audience arrivent tout seuls, chaque jour.": "Your views and audience come in by themselves, every day.",
   "Lecture seule : on ne voit jamais tes messages et on ne publie rien.": "Read-only: we never see your messages and never post anything.",
-  "Il faut un compte Instagram pro ou créateur, relié à une page Facebook : tu te connectes avec Facebook, tu choisis cette page et tu acceptes.": "You need an Instagram professional or creator account linked to a Facebook Page: log in with Facebook, choose that Page and accept.",
-  "Tes stats Instagram ne seront plus mises à jour, et tes statistiques privées sont effacées. Tu pourras le reconnecter quand tu veux.": "Your Instagram stats will stop updating and your private insights will be deleted. You can reconnect it anytime.",
-  "Tes abonnés, tes j'aime et les vues de chacune de tes vidéos (collabs comprises) arrivent tout seuls chaque jour.": "Your followers, likes and the views of each of your videos (collabs included) come in automatically every day.",
+  "Il te faut un compte pro relié à une page Facebook. Connecte-toi, choisis cette page et accepte tout.": "You need a professional account linked to a Facebook Page. Log in, choose that Page and accept everything.",
+  "Tes chiffres ne se mettront plus à jour. Tu pourras le reconnecter quand tu veux.": "Your stats will stop updating. You can reconnect it anytime.",
+  "Tes abonnés et les vues de tes vidéos arrivent tout seuls, chaque jour.": "Your followers and video views come in by themselves, every day.",
   "Lecture seule : on ne publie rien sur ton compte.": "Read-only: we never post anything on your account.",
-  "Tes stats TikTok ne seront plus mises à jour. Tu pourras le reconnecter quand tu veux.": "Your TikTok stats will stop updating. You can reconnect it anytime.",
-  "Tes vues, tes heures regardées, tes abonnés gagnés et ton audience YouTube Studio arrivent tout seuls.": "Your views, watch hours, subscribers gained and YouTube Studio audience come in automatically.",
+  "Tes vues et tes abonnés arrivent tout seuls, chaque jour.": "Your views and subscribers come in by themselves, every day.",
   "Lecture seule : on ne peut rien publier ni modifier.": "Read-only: we can't post or change anything.",
-  "Tes stats YouTube ne seront plus mises à jour, et tes données YouTube sont effacées. Tu pourras la reconnecter quand tu veux.": "Your YouTube stats will stop updating and your YouTube data will be deleted. You can reconnect it anytime.",
-  "Pour tes autres réseaux, envoie une capture de tes statistiques une fois par mois.": "For your other networks, send a screenshot of your stats once a month.",
+  "Tes chiffres ne se mettront plus à jour. Tu pourras la reconnecter quand tu veux.": "Your stats will stop updating. You can reconnect it anytime.",
+  "Pour tes autres réseaux, envoie une capture une fois par mois.": "For your other socials, send a screenshot once a month.",
   // Stats en PDF, ce mois-ci, exclusivités et droits (2026-12-01)
   "D'ici fin {month}": "By the end of {month}",
   "Plus {amount} déjà versé ce mois-ci.": "Plus {amount} already paid out this month.",
@@ -944,11 +931,11 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "La marque doit payer avant le {date}": "The brand is due to pay by {date}",
   "PDF téléchargé ✓": "PDF downloaded ✓",
   "Choisis « Enregistrer en PDF »": "Choose “Save as PDF”",
-  "Document de preuve pour une marque : chiffres clés, audience et meilleurs posts (statistiques privées données par Meta)": "Proof document for a brand: key figures, audience and top posts (private insights provided by Meta)",
+  "Un PDF de tes chiffres, à montrer aux marques": "A PDF of your stats to show brands",
   "Exporter mes stats en PDF": "Export my stats as PDF",
   "Exporter les stats": "Export stats",
   "Une marque te demande une preuve de tes stats ?": "A brand is asking for proof of your stats?",
-  "Un PDF propre aux couleurs de TTP : tes chiffres sur 28 jours, ton audience et tes meilleurs posts, donnés par Instagram.": "A clean PDF in TTP colors: your 28-day figures, your audience and your top posts, provided by Instagram.",
+  "Un PDF avec tes chiffres sur 28 jours et tes meilleurs posts.": "A PDF with your 28-day stats and your best posts.",
   "À garder en tête avant d'accepter une collab": "Keep in mind before accepting a collab",
   "Exclusivité {brand}": "Exclusivity with {brand}",
   "Pas de collab avec : {names}.": "No collab with: {names}.",
@@ -960,8 +947,8 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Une marque te contacte en direct ? Parles-en à ton agence avant de dire oui.": "A brand contacts you directly? Talk to your agency before saying yes.",
   // Lot 6 : sponsorisé, objectif, avis du trimestre, recommandation (2026-12-01)
   "{n} posts sponsorisés sur tes {total} derniers ({pct} %)": "{n} sponsored posts out of your last {total} ({pct}%)",
-  "C'est beaucoup : au-delà de 30 %, ta communauté décroche souvent. Glisse plus de contenus perso entre deux collabs, tes prochaines collabs marcheront mieux.": "That's a lot: above 30%, your community often tunes out. Slip more personal content between collabs and your next collabs will perform better.",
-  "Bon équilibre : garde au moins 2 contenus perso pour 1 sponsorisé, c'est ce qui garde ta communauté engagée.": "Good balance: keep at least 2 personal posts for every sponsored one, that's what keeps your community engaged.",
+  "C'est beaucoup. Glisse plus de contenus perso entre deux collabs.": "That's a lot. Add more personal content between collabs.",
+  "Bon équilibre. Garde 2 contenus perso pour 1 sponsorisé.": "Good balance. Keep 2 personal posts for each sponsored one.",
   "Ton objectif : {amount} par mois": "Your goal: {amount} a month",
   "{verse} déjà versé ce mois-ci, {probable} avec ce qui arrive ({pct} % de ton objectif).": "{verse} already paid out this month, {probable} with what's on its way ({pct}% of your goal).",
   "Combien veux-tu gagner par mois ?": "How much do you want to earn per month?",

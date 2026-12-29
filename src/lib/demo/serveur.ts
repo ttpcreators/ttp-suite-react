@@ -3,7 +3,7 @@
  * mémoire du téléphone. Il comprend ce que l'app demande vraiment (filtres, ordre, limite,
  * ajout, modification, suppression) et rend une liste vide pour une table sans exemple.
  */
-import { COMPTE_DEMO, sessionDemo, type RoleDemo } from "./etat";
+import { ASSOCIE_DEMO, COMPTE_DEMO, sessionDemo, type RoleDemo } from "./etat";
 import { donneesDemo, type Ligne, type Tables } from "./donnees";
 import { CHEMIN_DEMO } from "../fichierSur";
 
@@ -153,7 +153,7 @@ export function serveurDemo(role: RoleDemo): (req: Request, url: URL) => Promise
     if (chemin.startsWith("/rest/v1/rpc/")) {
       const nom = chemin.slice("/rest/v1/rpc/".length);
       if (nom === "is_founder") return json(role === "agency");
-      if (nom === "taches_personnes") return json([{ user_id: COMPTE_DEMO.agency, nom: "Camille", role: "founder" }]);
+      if (nom === "taches_personnes") return json([{ user_id: COMPTE_DEMO.agency, nom: "Camille", genre: "agence" }, { user_id: ASSOCIE_DEMO, nom: "Alex", genre: "agence" }]);
       if (nom.startsWith("app_state_")) return json(reglages(d.tables, ((await req.json().catch(() => ({}))) ?? {}) as Ligne));
       return json(null);
     }

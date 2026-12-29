@@ -1021,7 +1021,7 @@ export function Contacts() {
         if (!res?.ok) {
           const d = (res?.detail ?? "").toLowerCase();
           if (d.includes("domain") || d.includes("verif") || d.includes("testing"))
-            toast("L'envoi automatique TTP n'est pas encore prêt (domaine à vérifier). Envoie via Gmail en attendant.");
+            toast("Pas encore prêt. Envoie avec Gmail en attendant.");
           else toast(res?.detail ? `Échec : ${res.detail}` : "Envoi échoué, réessaie");
           return;
         }
@@ -2311,11 +2311,11 @@ export function Contacts() {
 
           {currentRows.length === 0 ? (
             <div className="rounded-[24px] bg-surface p-6 text-center text-sm text-muted-foreground">
-              Aucun contact pour l'instant. Ajoute ta première marque avec « + », ou importe un fichier CSV.
+              Aucun contact.
             </div>
           ) : tagFilter === FAV_FILTER && favCount === 0 ? (
             <div className="rounded-[24px] bg-surface p-6 text-center text-sm text-muted-foreground">
-              Aucun favori pour l'instant. Touche l'étoile d'un contact avec qui ça se passe bien : il arrive ici, rangé par type.
+              Aucun favori. Touche l'étoile d'un contact pour l'ajouter.
             </div>
           ) : filtered.length === 0 ? (
             <div className="rounded-[24px] bg-surface p-6 text-center text-sm text-muted-foreground">

@@ -12,6 +12,7 @@
 // ============================================================================
 
 import { nombre } from "./mediakitChiffres.ts";
+import { enLangue, languePage, type LanguePage } from "./pageVenteLangue.ts";
 import { couper } from "./texteSur.ts";
 
 type Json = Record<string, unknown>;
@@ -33,6 +34,8 @@ export type Formule = { id: string; nom: string; phrase: string; contenu: string
 export type OptionPage = { id: string; nom: string; detail: string; pct: number; incluse: string[] };
 export type Etape = { titre: string; texte: string };
 export type PageVente = {
+  /** La langue de la page : les textes de départ et tout ce que la page ajoute (boutons, dates, montants). */
+  langue: LanguePage;
   marque: string;
   ouverture: Ouverture;
   idee: Idee;
@@ -61,7 +64,18 @@ export const MAX = { createurs: 3, formules: 4, options: 5, temps: 5, mois: 12, 
 export const BUCKET_PAGES = "pages-vente";
 /** L'adresse de la page, sans le jeton. */
 export const ADRESSE_PAGE = "https://app.ttpcreators.pro/proposition/";
-export const lienPage = (jeton: string, origine = ADRESSE_PAGE) => `${origine}?p=${jeton}`;
+/** Le nom de la marque dans l'adresse : « Côte & Mer » → « cote-mer ». */
+const dansAdresse = (s: string) => plier(s).replace(/[^a-z0-9]+/g, "-").slice(0, 30).replace(/^-|-$/g, "");
+/** Un lien court qui inspire confiance (Marc, 29 décembre 2026) : le nom de la marque, puis les 12 premiers signes du jeton.
+ *  `&l=en` : une page fermée ou en chargement ne sait pas encore sa langue. */
+export const lienPage = (jeton: string, marque: string, langue: LanguePage = "fr", origine = ADRESSE_PAGE) => `${origine}?${[dansAdresse(marque), jeton.slice(0, 12)].filter(Boolean).join("-")}${langue === "en" ? "&l=en" : ""}`;
+/** Ce qui désigne la page dans un lien : le jeton entier (ancien lien) ou son début, 48 bits au hasard. Le nom ne compte pas. Rien : null. */
+export function lireLien(p: unknown): { jeton: string } | { debut: string } | null {
+  const s = String(p ?? "");
+  if (JETON.test(s)) return { jeton: s };
+  const m = /^(?:[a-z0-9-]{1,30}-)?([0-9a-f]{12})$/.exec(s);
+  return m ? { debut: m[1] } : null;
+}
 export const JETON = /^[0-9a-f]{64}$/;
 
 // ── Lecture d'un contenu ─────────────────────────────────────────────────────
@@ -133,6 +147,8 @@ export const CONDITIONS: string[] = [
 /** Un contenu quelconque ramené à la forme d'une page : tout champ inconnu tombe, tout est borné. */
 export function lirePage(v: unknown): PageVente {
   const o = obj(v), ou = obj(o.ouverture), ti = obj(o.titres);
+  const langue = languePage(o.langue);
+  const T = enLangue(TITRES, langue);
   const formules = avecIds(liste(o.formules, MAX.formules).map((x): Formule => {
     const f = obj(x), c = obj(f.comparer);
     return {
@@ -142,10 +158,11 @@ export function lirePage(v: unknown): PageVente {
     };
   }), "f");
   return {
+    langue,
     marque: txt(o.marque, 120),
     ouverture: { ...titre(ou), phrase: txt(ou.phrase, 280), legende: txt(ou.legende, 80), image: estVideo(media(ou.image)) ? "" : media(ou.image), video: estVideo(media(ou.video)) ? media(ou.video) : "" },
     idee: idee(o.idee),
-    titres: { createurs: titre(ti.createurs, TITRES.createurs), formules: titre(ti.formules, TITRES.formules), suite: titre(ti.suite, TITRES.suite), question: titre(ti.question, TITRES.question) },
+    titres: { createurs: titre(ti.createurs, T.createurs), formules: titre(ti.formules, T.formules), suite: titre(ti.suite, T.suite), question: titre(ti.question, T.question) },
     createurs: liste(o.createurs, MAX.createurs).map((x): CreateurPage => {
       const c = obj(x);
       return { id: /^[0-9a-f-]{36}$/i.test(String(c.id ?? "")) ? String(c.id) : "", nom: txt(c.nom, 60), compte: txt(c.compte, 100), accroche: txt(c.accroche, 320), photo: media(c.photo), vues: txt(c.vues, 12), vuesNom: txt(c.vuesNom, 60), chiffres: chiffres(c.chiffres), prix: prix(c.prix) };
@@ -156,8 +173,8 @@ export function lirePage(v: unknown): PageVente {
       const p = obj(x);
       return { id: txt(p.id, 24), nom: txt(p.nom, 60), detail: txt(p.detail, 160), pct: entier(p.pct, 300), incluse: liste(p.incluse, MAX.formules).map(String).filter((k) => ID.test(k)) };
     }), "o"),
-    suite: ("suite" in o ? liste(o.suite, MAX.suite) : SUITE).map((x) => ({ titre: txt(obj(x).titre, 50), texte: txt(obj(x).texte, 220) })),
-    conditions: ("conditions" in o ? liste(o.conditions, MAX.conditions) : CONDITIONS).map((x) => txt(x, 220)),
+    suite: ("suite" in o ? liste(o.suite, MAX.suite) : enLangue(SUITE, langue)).map((x) => ({ titre: txt(obj(x).titre, 50), texte: txt(obj(x).texte, 220) })),
+    conditions: ("conditions" in o ? liste(o.conditions, MAX.conditions) : enLangue(CONDITIONS, langue)).map((x) => txt(x, 220)),
     validite: /^\d{4}-\d{2}-\d{2}$/.test(String(o.validite ?? "")) ? String(o.validite) : "",
     note: txt(o.note, 1000),
   };
@@ -181,6 +198,7 @@ export function pagePublique(p: PageVente): PagePublique {
   const formules = p.formules.filter((f) => f.nom);
   const ids = new Set(formules.map((f) => f.id));
   return {
+    langue: p.langue,
     marque: p.marque,
     ouverture: { fin: p.ouverture.fin, gras: p.ouverture.gras, phrase: p.ouverture.phrase, legende: p.ouverture.legende, image: p.ouverture.image, video: p.ouverture.video },
     idee: { fin: p.idee.fin, gras: p.idee.gras, temps: p.idee.temps.filter((t) => t.titre || t.texte).map((t) => ({ titre: t.titre, texte: t.texte, secondes: t.secondes, image: t.image, video: t.video })) },
@@ -232,7 +250,7 @@ export const euros = (n: number) => `${Math.round(n).toLocaleString("fr-FR").rep
 // ── Avant de mettre en ligne ─────────────────────────────────────────────────
 
 /** Mots qui ne doivent jamais arriver chez une marque (argent interne de l'agence). */
-const INTERNE = /(^|[^\p{L}])(commissions?|plancher|reversements?|revers[ée]e?s?|marge|part agence|net cr[ée]at\p{L}*|taux agence|en interne|note interne)(?=$|[^\p{L}])/iu;
+const INTERNE = /(^|[^\p{L}])(commissions?|plancher|reversements?|revers[ée]e?s?|marge|part agence|net cr[ée]at\p{L}*|taux agence|en interne|note interne|agency (?:fee|cut)|floor price|margin|payout|internal note)(?=$|[^\p{L}])/iu;
 
 function textes(v: unknown, chemin = ""): [string, string][] {
   if (typeof v === "string") return [[chemin, v]];
@@ -289,6 +307,8 @@ export function avertissements(p: PageVente, o: { minimum: number; planchers?: R
     }
     if (c.nom && !c.photo) out.push(`${c.nom} n'a pas de photo`);
   }
+  const fr = resteFrancais(p);
+  if (fr.length) out.push(`Encore en français : « ${couper(fr[0], 60)} »${fr.length > 1 ? `, et ${fr.length - 1} autre${fr.length > 2 ? "s" : ""} texte${fr.length > 2 ? "s" : ""}` : ""}`);
   if (!p.idee.temps.some((t) => t.titre)) out.push("L'idée de vidéo est vide : la page est plus faible sans elle");
   const longs = tropLongs(p);
   if (longs.length) out.push(`Trop long pour convaincre : ${longs.join(", ")}`);
@@ -433,11 +453,12 @@ export function nouvellePage(o: {
   jour: string;
   createurs: { ligne: LigneCreateur; fiche?: unknown; prix?: Record<string, number> }[];
   bareme?: Barreme;
+  langue?: LanguePage;
 }): PageVente {
   const premiere = o.createurs[0] ? lireFiche(o.createurs[0].fiche) : lireFiche({});
   const blocs = o.createurs.slice(0, MAX.createurs).map((c) => blocCreateur(c.ligne, c.fiche, c.prix));
   const b = o.bareme ?? {};
-  return lirePage({
+  return changerLanguePage(lirePage({
     marque: o.marque,
     ouverture: {
       fin: premiere.idee.fin || "Une idée", gras: premiere.idee.gras || `pour ${o.marque}`,
@@ -457,7 +478,18 @@ export function nouvellePage(o: {
     conditions: CONDITIONS,
     validite: plusJours(o.jour, 21),
     note: "",
-  });
+  }), o.langue ?? "fr");
+}
+
+/** La page dans l'autre langue : ce qui n'a pas été réécrit suit, le reste est à traduire à la main (ou par Alfred). */
+export const changerLanguePage = (p: PageVente, langue: LanguePage): PageVente =>
+  p.langue === langue ? p : lirePage({ ...enLangue({ ...p, createurs: [] }, langue), createurs: p.createurs.map((c) => ({ ...enLangue(c, langue), nom: c.nom })), langue });
+/** Les textes encore en français d'une page anglaise (ou l'inverse) : ce que `changerLanguePage` n'a pas su traduire. */
+const ACCENTS = /[éèêàùçœôîû]|\b(?:une|des|les|pour|avec|vous|est|dans)\b/i;
+export function resteFrancais(p: PageVente): string[] {
+  if (p.langue !== "en") return [];
+  const pub = pagePublique(p);
+  return textes({ ...pub, marque: "", createurs: pub.createurs.map((c) => ({ ...c, nom: "", photo: "", cle: "" })) }).filter(([, t]) => !/^https:/.test(t) && ACCENTS.test(t)).map(([, t]) => t);
 }
 
 /** Le dossier de vente tiré d'une page (« Garder pour ses prochaines pages ») : son bloc, et l'idée s'il est en tête. */
@@ -483,7 +515,7 @@ export function lireEnvoi(v: unknown): { e: Envoi; jeton: string } | { robot: tr
   const o = obj(v);
   if (txt(o.site, 200)) return { robot: true };
   const jeton = String(o.p ?? "");
-  if (!JETON.test(jeton)) return { erreur: "lien" };
+  if (!lireLien(jeton)) return { erreur: "lien" };
   if (o.type === "ouverture" || o.type === "retrait") return { e: { type: o.type }, jeton };
   const envoi = String(o.envoi ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(envoi)) return { erreur: "envoi" };

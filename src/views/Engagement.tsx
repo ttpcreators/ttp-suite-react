@@ -1,12 +1,11 @@
 import { askConfirm } from "@/components/ui/action-menu";
 import { useStickyState } from "@/lib/useStickyState";
-import { lazyImport } from "@/lib/appUpdate";
-import { useEffect, useRef, useState, lazy, Suspense } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Activity, Check, Save, Pencil, X, Calculator, Gauge, History } from "@/components/icons";
 import { TickMeter } from "@/components/ui/dash";
 import { supabase } from "@/lib/supabase";
 
-const GlassStatChart = lazy(lazyImport(() => import("@/components/ui/glass-stat-chart")));
+import CarteCourbe from "@/components/ui/carte-courbe";
 import { useCreators, invalidateCreators } from "@/lib/useCreators";
 import { dbUpdate } from "@/lib/db";
 import { useAppState, listAppStateKey, getAppState, invalidateAppState } from "@/lib/appState";
@@ -398,7 +397,7 @@ export function Engagement() {
       .sort((a, b) => (a[0] < b[0] ? -1 : 1))
       .map(([key, r]) => {
         const [y, mo] = key.split("-").map(Number);
-        const label = new Date(y, mo - 1, 1).toLocaleDateString("fr-FR", { month: "short" }).replace(".", "");
+        const label = new Date(y, mo - 1, 1).toLocaleDateString("fr-FR", { month: "short", year: "numeric" });
         return { label, value: Math.round((r.sum / r.n) * 100) / 100 };
       });
   })();
@@ -604,19 +603,9 @@ export function Engagement() {
       </section>
       </div>
 
-      {/* Tendance du taux d'engagement moyen (glass) */}
+      {/* Le taux moyen des mesures, mois par mois */}
       {erTrend.length >= 2 && (
-        <Suspense fallback={<div className="h-[300px] animate-pulse rounded-2xl bg-panel/50" />}>
-          <GlassStatChart
-            title="Taux d'engagement moyen"
-            subtitle="Moyenne de tes mesures, par mois"
-            points={erTrend}
-            format={(n) => `${n.toFixed(2).replace(".", ",")} %`}
-            color="var(--foreground)"
-            height={180}
-            compareLabel="vs mois préc."
-          />
-        </Suspense>
+        <CarteCourbe titre="Taux d'engagement moyen" aide="La moyenne de toutes tes mesures du mois." points={erTrend} format={(n) => `${n.toFixed(2).replace(".", ",")} %`} ecartFormat={(n) => `${n.toFixed(2).replace(".", ",")} pt`} />
       )}
 
       {/* Historique des mesures */}

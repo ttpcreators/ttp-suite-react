@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ImagePlus, Plus, Trash2, Video } from "@/components/icons";
-import { TextAreaField, TextField } from "@/components/ui/form";
+import { SelectField, TextAreaField, TextField } from "@/components/ui/form";
 import { Spin } from "@/components/ui/loader";
 import { toast } from "@/components/ui/toast";
 import { deposerMedia } from "@/lib/pagesVenteDb";
 import { cn } from "@/lib/utils";
 import type { ChiffrePage, Idee, PagePublique, Temps } from "../../supabase/functions/_shared/pageVente.ts";
+import { languePage, type LanguePage } from "../../supabase/functions/_shared/pageVenteLangue.ts";
 import { TitreChamp } from "@/components/ui/titre-champ";
 
 /* Briques de l'éditeur des pages de vente : blocs repliables, listes, images et aperçu. */
@@ -165,3 +166,8 @@ export function Apercu({ page, className }: { page: PagePublique; className?: st
   }, [texte]);
   return <iframe ref={ref} title="Aperçu de la page" src="/proposition/index.html?apercu=1" className={cn("border-0 bg-white", className)} />;
 }
+
+/** La langue de la page : celle de la marque. */
+export const LanguePicker = ({ value, onChange }: { value: LanguePage; onChange: (l: LanguePage) => void }) => (
+  <SelectField label="Langue" value={value} onChange={(v) => onChange(languePage(v))} options={[{ value: "fr", label: "Français" }, { value: "en", label: "English" }]} className="sm:max-w-[170px]" />
+);

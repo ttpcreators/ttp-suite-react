@@ -263,7 +263,7 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
               <span className="font-semibold text-foreground">{shown.length}</span>
               <span>{shown.length > 1 ? "cadeaux suivis" : "cadeau suivi"}</span>
               <HelpTip title="Mention obligatoire">
-                <p>Un cadeau reste une contrepartie : dès qu'il est mis en avant, le créateur doit le signaler comme communication commerciale (« Produit offert » ou « Cadeau »).</p>
+                <p>S'il montre le cadeau, le créateur doit écrire « Produit offert » ou « Cadeau ». C'est la loi.</p>
                 <p>C'est la loi n° 2023-451 sur l'influence commerciale.</p>
               </HelpTip>
               {attente > 0 && (

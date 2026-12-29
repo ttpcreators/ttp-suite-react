@@ -60,11 +60,11 @@ export function NotifIncitationCarte({ etape, mails = false, busy, onEnable, onL
           </li>
           <li className="ml-1 flex items-center">
             <HelpTip title={t("Installer l'app sur iPhone")} align="end">
-              <span>{t("Dans Safari, touche Partager (en bas de l'écran, ou dans « ••• »), puis « Sur l'écran d'accueil ».")}</span>
+              <span>{t("Dans Safari, touche Partager, puis « Sur l'écran d'accueil ».")}</span>
               <span>
                 {mails
-                  ? t("Ouvre ensuite TTP Suite depuis son icône et active les notifications : messages de ton agence, mails des marques, paiement de la marque.")
-                  : t("Ouvre ensuite TTP Suite depuis son icône et active les notifications : messages et tâches de ton agence, paiement de la marque.")}
+                  ? t("Ouvre TTP Suite depuis son icône, puis active les notifications.")
+                  : t("Ouvre TTP Suite depuis son icône, puis active les notifications.")}
               </span>
               <span>{t("Si l'app te le demande, reconnecte-toi.")}</span>
             </HelpTip>

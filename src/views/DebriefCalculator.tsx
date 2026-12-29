@@ -330,7 +330,7 @@ export function DebriefCalculator({
     const byId = new Map<string, TtVideoLite>();
     for (const c of (cols.data as { tt: TtCollab | null }[] | null) ?? []) for (const p of c.tt?.posts ?? []) byId.set(p.id, p);
     const posts = [...byId.values()].sort((a, b) => a.at.localeCompare(b.at));
-    if (!posts.length) return toast("Aucune vidéo TikTok repérée pour cette collab (le créateur doit avoir connecté son TikTok)");
+    if (!posts.length) return toast("Aucune vidéo TikTok trouvée. Son TikTok est-il relié ?");
     const n = (v?: number | null) => (v ? String(v) : "");
     const next: Row[] = posts.map((p) => ({ id: rid(), kind: "TikTok", reach: "", likes: n(p.likes), comments: n(p.comments), saves: "", shares: n(p.shares), views: n(p.views) }));
     const live = ((cr.data as { tt: TtCreator | null }[] | null) ?? [])[0]?.tt?.followers;
@@ -355,7 +355,7 @@ export function DebriefCalculator({
     const byId = new Map<string, YtVideoLite>();
     for (const c of (cols.data as { yt: YtCollab | null }[] | null) ?? []) for (const p of c.yt?.posts ?? []) byId.set(p.id, p);
     const posts = [...byId.values()].sort((a, b) => a.at.localeCompare(b.at));
-    if (!posts.length) return toast("Aucune vidéo YouTube repérée pour cette collab (le créateur doit avoir connecté sa chaîne)");
+    if (!posts.length) return toast("Aucune vidéo YouTube trouvée. Sa chaîne est-elle reliée ?");
     const n = (v?: number | null) => (v ? String(v) : "");
     const next: Row[] = posts.map((p) => ({ id: rid(), kind: p.short ? "Short" : "YouTube", reach: "", likes: n(p.likes), comments: n(p.comments), saves: "", shares: "", views: n(p.views) }));
     const live = ((cr.data as { yt?: YtCreator | null }[] | null) ?? [])[0]?.yt?.subscribers;
@@ -448,7 +448,7 @@ export function DebriefCalculator({
               onClick={() => void fillFromTikTok()}
               disabled={igBusy}
               className="flex items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-50"
-              title="Reprend les vidéos TikTok du créateur qui citent la marque (s'il a connecté son TikTok)"
+              title="Reprend ses vidéos TikTok qui citent la marque"
             >
               {igBusy ? <Spin size={14} /> : <PlatformIcon platform="tiktok" className="h-3.5 w-3.5" />} TikTok
             </button>
@@ -459,7 +459,7 @@ export function DebriefCalculator({
               onClick={() => void fillFromYouTube()}
               disabled={igBusy}
               className="flex items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-50"
-              title="Reprend les vidéos YouTube du créateur qui citent la marque (s'il a connecté sa chaîne)"
+              title="Reprend ses vidéos YouTube qui citent la marque"
             >
               {igBusy ? <Spin size={14} /> : <PlatformIcon platform="youtube" className="h-3.5 w-3.5" />} YouTube
             </button>

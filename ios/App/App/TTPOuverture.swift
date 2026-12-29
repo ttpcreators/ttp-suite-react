@@ -10,13 +10,13 @@ final class TTPOuverture: UIViewController {
     private static var pagePrete = false
     private static var filmFini = false
 
-    /// Le film de chaque thème, ouvert dès le lancement de l'app : sa première image est prête quand
-    /// la fenêtre arrive.
-    private static var prets: [Bool: AVPlayer] = [:]
+    /// Le film, ouvert dès le lancement de l'app : sa première image est prête quand la fenêtre arrive.
+    /// Il part du blanc même quand l'iPhone est en sombre (Marc, 29 décembre 2026).
+    private static var pret: AVPlayer?
 
     private let lecteur: AVPlayer
     private let couche = AVPlayerLayer()
-    private var barreClaire: Bool
+    private var barreClaire = false
     private var suivis: [Any] = []
     private var suiviImage: NSKeyValueObservation?
     private var visible = false
@@ -25,30 +25,27 @@ final class TTPOuverture: UIViewController {
     /// Appelé par `AppDelegate`, avant toute fenêtre.
     static func preparer() {
         guard !UIAccessibility.isReduceMotionEnabled else { return }
-        _ = lecteur(nuit: UITraitCollection.current.userInterfaceStyle == .dark)
+        pret = ouvrir()
     }
 
-    private static func lecteur(nuit: Bool) -> AVPlayer? {
-        if let l = prets[nuit] { return l }
-        guard let film = Bundle.main.url(forResource: nuit ? "ouverture-nuit" : "ouverture-jour", withExtension: "mp4") else { return nil }
+    private static func ouvrir() -> AVPlayer? {
+        guard let film = Bundle.main.url(forResource: "ouverture", withExtension: "mp4") else { return nil }
         let l = AVPlayer(url: film)
         l.isMuted = true
         l.automaticallyWaitsToMinimizeStalling = false // un fichier de l'app : rien à attendre
         l.preventsDisplaySleepDuringVideoPlayback = false
         l.actionAtItemEnd = .pause // la dernière image reste, le temps que la page arrive
-        prets[nuit] = l
         return l
     }
 
     /// À l'ouverture de l'app, jamais au retour d'arrière-plan.
     static func jouer(sur scene: UIWindowScene) {
         guard fenetre == nil, !filmFini, !UIAccessibility.isReduceMotionEnabled else { return }
-        let nuit = scene.traitCollection.userInterfaceStyle == .dark
-        guard let film = lecteur(nuit: nuit) else { return }
-        prets = [:]
+        guard let film = pret ?? ouvrir() else { return }
+        pret = nil
         let f = UIWindow(windowScene: scene)
         f.windowLevel = .normal + 1
-        f.rootViewController = TTPOuverture(film: film, nuit: nuit)
+        f.rootViewController = TTPOuverture(film: film)
         // Fenêtre clé le temps du film : c'est elle qui choisit la couleur de l'heure et de la batterie.
         f.makeKeyAndVisible()
         fenetre = f
@@ -78,8 +75,7 @@ final class TTPOuverture: UIViewController {
         }
     }
 
-    private init(film: AVPlayer, nuit: Bool) {
-        barreClaire = nuit
+    private init(film: AVPlayer) {
         lecteur = film
         super.init(nibName: nil, bundle: nil)
     }

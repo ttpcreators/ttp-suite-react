@@ -151,7 +151,7 @@ export function BaseCreateurs() {
   };
 
   const retirer = async (c: Creator) => {
-    if (!(await askConfirm({ title: `Retirer @${c.username} de la base ?`, message: "Il n'apparaîtra plus dans la base ni dans aucune liste (RGPD). Tu pourras le remettre depuis « Voir les retirés ».", confirmLabel: "Retirer de la base", danger: true }))) return;
+    if (!(await askConfirm({ title: `Retirer @${c.username} de la base ?`, message: "Il disparaît de la base et des listes. Tu pourras le remettre.", confirmLabel: "Retirer de la base", danger: true }))) return;
     if (!(await saveMeta(c.username, { excluded: true }))) return;
     for (const l of lists.filter((x) => x.usernames.includes(c.username))) await saveList(l, { usernames: l.usernames.filter((u) => u !== c.username) }, true);
     setOpen(null);
@@ -337,7 +337,7 @@ export function BaseCreateurs() {
           ) : filtered.length === 0 ? (
             <div className="rounded-[22px] bg-surface p-6 text-center text-[13px] text-muted-foreground">
               {creators.length === 0 ? (
-                <>La base est vide pour l'instant. Elle se remplit à chaque passage des radars du Sourcing.</>
+                <>Vide pour l'instant. Elle se remplit toute seule.</>
               ) : active ? "Personne ne correspond à ces filtres." : retires ? "Personne n'a été retiré." : "Personne à montrer."}
             </div>
           ) : (
@@ -370,7 +370,7 @@ export function BaseCreateurs() {
             </div>
           )}
           <p className="text-[11px] text-faint">
-            Chiffres relevés par Instagram au dernier passage. Niche et ville en gris : devinées dans la bio, à corriger dans la fiche. Les emails restent internes à l'agence et ne sont jamais montrés aux marques.
+            En gris : la niche et la ville devinées dans la bio. Les emails ne sont jamais montrés aux marques.
           </p>
         </>
       ) : (
@@ -565,7 +565,7 @@ function Lists(props: {
       {lists.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-[22px] bg-surface p-8 text-center text-[13px] text-muted-foreground">
           <TtpSpider className="h-6 w-6 text-faint" />
-          Pas encore de liste. Crée-en une ici, ou coche des créateurs dans « La base » puis « Nouvelle liste ».
+          Pas encore de liste.
         </div>
       ) : (
         lists.map((l) => (
@@ -597,7 +597,7 @@ function DisposDuMois({ onDone }: { onDone: () => void }) {
     const r = await genererDisposDuMois(supabase, mois);
     setBusy(null);
     if (!r.ok) return toast(r.error);
-    setNotes([...(r.sansDispos ? ["SQL 2026-11-22-dispos-du-mois.sql pas encore lancé : la page montre seulement les chiffres Instagram, sans prix ni exclusivités."] : []), ...r.resultat.notes]);
+    setNotes([...(r.sansDispos ? ["Pour l'instant : seulement les chiffres Instagram, sans les prix."] : []), ...r.resultat.notes]);
     toast(`${r.titre} ${r.cree ? "créée" : "mise à jour"} · lien actif`);
     onDone();
   };
@@ -615,7 +615,7 @@ function DisposDuMois({ onDone }: { onDone: () => void }) {
         )}
         <HelpTip title="Dispos du mois">
           <p>Une liste « Dispos de {moisLabel(cur)} » pour les agences : les créateurs actifs, leurs chiffres à jour, un prix agence indicatif (barème de la page Tarifs, seulement quand les vues sont mesurées) et les catégories prises en exclusivité, sans nommer la marque.</p>
-          <p>Une seule liste par mois : la regénérer la met à jour, le lien ne change pas. Elle se fait aussi toute seule le 1er du mois.</p>
+          <p>Une liste par mois, faite toute seule le 1er. Le lien ne change pas.</p>
         </HelpTip>
       </div>
       {notes.length > 0 && (

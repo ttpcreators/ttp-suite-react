@@ -1,21 +1,9 @@
 import { useStickyState } from "@/lib/useStickyState";
-import { lazyImport } from "@/lib/appUpdate";
 import { fmtCompact } from "@/lib/timeSeries";
-import { useMemo, useState, lazy, Suspense } from "react";
-import { Activity, TrendingUp, TrendingDown, Users, Hash } from "@/components/icons";
+import { useMemo, useState } from "react";
+import { Activity, TrendingUp, TrendingDown, Users } from "@/components/icons";
 
-const GlassStatChart = lazy(lazyImport(() => import("@/components/ui/glass-stat-chart")));
-import {
-  AreaChart,
-  Area,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-} from "recharts";
+import CarteCourbe from "@/components/ui/carte-courbe";
 import { useAppState, type AppState } from "@/lib/appState";
 import { SelectField } from "@/components/ui/form";
 import { Select, SelectTrigger, SelectContent, SelectItem } from "@/components/ui/select";
@@ -151,10 +139,8 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entries, creator, platform]);
 
-  const last = points[points.length - 1];
-  const prev = points[points.length - 2];
-  const dEr = last && prev ? Math.round((last.er - prev.er) * 100) / 100 : null;
-  const dFol = last && prev && last.followers > 0 && prev.followers > 0 ? last.followers - prev.followers : null;
+  const jour = (d: string) => fmtDayAny(d, localeOf(lang)) || d;
+  const record = Math.max(0, ...points.map((x) => x.er));
 
   if (entries.length === 0)
     return (
@@ -169,14 +155,6 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
         {!lockedCreator && <OpenEngagementButton />}
       </div>
     );
-
-  const tooltipStyle = {
-    borderRadius: 12,
-    border: "1px solid var(--border)",
-    background: "var(--surface)",
-    fontSize: 12,
-    boxShadow: "0 4px 16px rgba(0,0,0,.06)",
-  } as const;
 
   return (
     <div className="space-y-4">
@@ -197,7 +175,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
         ) : (
           <div className="text-sm font-semibold text-foreground">{t("Ton évolution")}</div>
         )}
-        {platforms.length > 0 && (
+        {platforms.length > 1 && (
           <Tabs
             label={t("Plateforme")}
             value={platform}
@@ -207,145 +185,18 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
         )}
       </div>
 
-      {/* Cartes de synthèse */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-[24px] bg-surface p-[18px]">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-            <Activity className="h-3 w-3" /> {t("Dernier taux")}
-          </div>
-          <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">{last ? pctFmt(last.er) : "—"}</div>
-          {dEr !== null && (
-            <div className={cn("mt-1 flex items-center gap-1 text-[11px] font-semibold", dEr >= 0 ? "text-signaltext" : "text-dangertext")}>
-              {dEr >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-              {t("{delta} pt vs mesure précédente", { delta: `${dEr >= 0 ? "+" : ""}${lang === "en" ? String(dEr) : String(dEr).replace(".", ",")}` })}
-            </div>
-          )}
-        </div>
-        <div className="rounded-[24px] bg-surface p-[18px]">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-            <Users className="h-3 w-3" /> {t("Abonnés")}
-          </div>
-          <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">{last && last.followers > 0 ? fmtCompact(last.followers) : "—"}</div>
-          {dFol !== null && dFol !== 0 && (
-            <div className={cn("mt-1 flex items-center gap-1 text-[11px] font-semibold", dFol >= 0 ? "text-signaltext" : "text-dangertext")}>
-              {dFol >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-              {dFol >= 0 ? "+" : ""}{fmtCompact(Math.abs(dFol))}
-            </div>
-          )}
-        </div>
-        <div className="rounded-[24px] bg-surface p-[18px]">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-            <Hash className="h-3 w-3" /> {t("Mesures")}
-          </div>
-          <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">{points.length}</div>
-          <div className="mt-1 text-[11px] text-faint">{PLATFORM_LABELS[platform] ?? platform}</div>
-        </div>
-        <div className="rounded-[24px] bg-surface p-[18px]">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-            <TrendingUp className="h-3 w-3" /> {t("Meilleur taux")}
-          </div>
-          <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
-            {points.length ? pctFmt(Math.max(...points.map((x) => x.er))) : "—"}
-          </div>
-        </div>
-      </div>
-
-      {/* Évolution du taux d'engagement */}
-      <div className="rounded-[24px] bg-surface p-5">
-        <div className="mb-4 text-sm font-semibold">{t("Évolution du taux d'engagement")}</div>
-        {points.length < 2 ? (
-          <p className="py-6 text-center text-xs text-muted-foreground">
-            {t("Il faut au moins 2 mesures pour tracer une courbe : enregistre une nouvelle mesure le mois prochain.")}
-          </p>
-        ) : (
-          <div className="h-[260px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={points} margin={{ top: 6, right: 8, left: -12, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="suiviEr" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--foreground)" stopOpacity={0.25} />
-                    <stop offset="100%" stopColor="var(--foreground)" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="label" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} />
-                <YAxis tickFormatter={(v) => (lang === "en" ? `${v}%` : `${v} %`)} tick={{ fontSize: 10 }} tickLine={false} axisLine={false} width={48} />
-                <Tooltip
-                  contentStyle={tooltipStyle}
-                  labelFormatter={(_, pl) => (pl?.[0]?.payload?.full ? t("Le {date}", { date: pl[0].payload.full }) : "")}
-                  formatter={(value) => [pctFmt(value), t("Taux")]}
-                />
-                <Area type="monotone" dataKey="er" stroke="var(--foreground)" strokeWidth={2.5} fill="url(#suiviEr)" dot={{ r: 3, fill: "var(--foreground)" }} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        )}
-      </div>
-
+      {/* Le taux d'abord : c'est lui que les marques regardent. Puis l'audience et ce qu'elle fait. */}
+      <CarteCourbe
+        titre={t("Taux d'engagement")}
+        droite={record > (points[points.length - 1]?.er ?? 0) ? <span className="font-normal text-muted-foreground">{t("Record : {taux}", { taux: pctFmt(record) })}</span> : undefined}
+        points={points.map((x) => ({ label: jour(x.full), t: x.t, value: x.er }))}
+        format={(n) => pctFmt(n)}
+        ecartFormat={(n) => `${lang === "en" ? n.toFixed(2) : n.toFixed(2).replace(".", ",")} pt`}
+        hauteur={170}
+      />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* Évolution des abonnés */}
-        <div className="rounded-[24px] bg-surface p-5">
-          <div className="mb-4 text-sm font-semibold">{t("Évolution des abonnés")}</div>
-          {points.filter((x) => x.followers > 0).length < 2 ? (
-            <p className="py-6 text-center text-xs text-muted-foreground">
-              {t("Renseigne les abonnés à chaque mesure pour suivre leur évolution ici.")}
-            </p>
-          ) : (
-            <div className="h-[220px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={points.filter((x) => x.followers > 0)} margin={{ top: 6, right: 8, left: -6, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="suiviFol" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--chart-5)" stopOpacity={0.25} />
-                      <stop offset="100%" stopColor="var(--chart-5)" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                  <XAxis dataKey="label" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} />
-                  <YAxis tickFormatter={(v) => fmtCompact(Number(v))} tick={{ fontSize: 10 }} tickLine={false} axisLine={false} width={44} />
-                  <Tooltip
-                    contentStyle={tooltipStyle}
-                    labelFormatter={(_, pl) => (pl?.[0]?.payload?.full ? t("Le {date}", { date: pl[0].payload.full }) : "")}
-                    formatter={(value) => [fmtCompact(Number(value ?? 0)), t("Abonnés")]}
-                  />
-                  <Area type="monotone" dataKey="followers" stroke="var(--chart-5)" strokeWidth={2.5} fill="url(#suiviFol)" dot={{ r: 3, fill: "var(--chart-5)" }} />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </div>
-
-        {/* Volume d'interactions par mesure */}
-        <div className="rounded-[24px] bg-surface p-5">
-          <div className="mb-4 text-sm font-semibold">{t("Interactions par mesure (30 j)")}</div>
-          {points.length === 0 ? (
-            <p className="py-6 text-center text-xs text-muted-foreground">{t("Aucune mesure.")}</p>
-          ) : points.every((x) => !x.interactions) ? (
-            <p className="py-6 text-center text-xs text-muted-foreground">{t("Pas encore de données.")}</p>
-          ) : (
-            <div className="h-[220px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={points} margin={{ top: 6, right: 8, left: -6, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="suiviInt" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--chart-4)" stopOpacity={0.9} />
-                      <stop offset="100%" stopColor="var(--chart-4)" stopOpacity={0.45} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                  <XAxis dataKey="label" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} />
-                  <YAxis tickFormatter={(v) => fmtCompact(Number(v))} tick={{ fontSize: 10 }} tickLine={false} axisLine={false} width={44} />
-                  <Tooltip
-                    contentStyle={tooltipStyle}
-                    labelFormatter={(_, pl) => (pl?.[0]?.payload?.full ? t("Le {date}", { date: pl[0].payload.full }) : "")}
-                    formatter={(value) => [fmtCompact(Number(value ?? 0)), t("Interactions")]}
-                  />
-                  <Bar dataKey="interactions" fill="url(#suiviInt)" radius={[6, 6, 0, 0]} maxBarSize={42} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </div>
+        <CarteCourbe titre={t("Abonnés")} points={points.filter((x) => x.followers > 0).map((x) => ({ label: jour(x.full), t: x.t, value: x.followers }))} format={fmtCompact} />
+        <CarteCourbe titre={t("Interactions sur 30 jours")} points={points.filter((x) => x.interactions > 0).map((x) => ({ label: jour(x.full), t: x.t, value: x.interactions }))} format={fmtCompact} />
       </div>
 
       {/* Détail des mesures */}
@@ -462,7 +313,7 @@ function AllCreatorsPanel({ entries, onOpen, period, setPeriod }: { entries: Sui
       .filter(([key]) => !period || key <= period)
       .map(([key, r]) => {
         const [y, mo] = key.split("-").map(Number);
-        const label = new Date(y, mo - 1, 1).toLocaleDateString("fr-FR", { month: "short" }).replace(".", "");
+        const label = new Date(y, mo - 1, 1).toLocaleDateString("fr-FR", { month: "short", year: "numeric" });
         return { label, value: Math.round((r.sum / r.n) * 100) / 100 };
       });
   }, [entries, period]);
@@ -507,19 +358,15 @@ function AllCreatorsPanel({ entries, onOpen, period, setPeriod }: { entries: Sui
         ))}
       </div>
 
-      {/* Tendance du taux d'engagement moyen du roster (glass) */}
+      {/* Le taux moyen du roster, mois par mois */}
       {erTrend.length >= 1 && (
-        <Suspense fallback={<div className="h-[300px] animate-pulse rounded-2xl bg-panel/50" />}>
-          <GlassStatChart
-            title="Taux d'engagement moyen du roster"
-            subtitle={period ? `Moyenne de toutes les mesures du mois, jusqu'à ${ymLabel(period).toLowerCase()}` : "Moyenne de toutes les mesures du mois"}
-            points={erTrend}
-            format={(n) => `${n.toFixed(2).replace(".", ",")} %`}
-            color="var(--foreground)"
-            height={190}
-            compareLabel="vs mois préc."
-          />
-        </Suspense>
+        <CarteCourbe
+          titre="Taux d'engagement du roster"
+          aide={period ? `La moyenne de toutes les mesures du mois, jusqu'à ${ymLabel(period).toLowerCase()}.` : "La moyenne de toutes les mesures du mois."}
+          points={erTrend}
+          format={(n) => `${n.toFixed(2).replace(".", ",")} %`}
+          ecartFormat={(n) => `${n.toFixed(2).replace(".", ",")} pt`}
+        />
       )}
 
       {rows.length === 0 ? (

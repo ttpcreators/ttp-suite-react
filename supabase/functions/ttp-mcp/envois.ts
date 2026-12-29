@@ -37,6 +37,7 @@ import { colonneAuteurAbsente, idDejaJournalise, lignesEnvoi, nomAuteur, sansAut
 import { couper, str, texteSur } from "../_shared/texteSur.ts";
 import { ilikeContient, ilikeExact, lignesExactes } from "../_shared/ilikeExact.ts";
 import { envoisVers } from "../_shared/ancreRebond.ts";
+import { refusChampVide } from "../_shared/champsVides.ts";
 import { fichesAManquer, texteFiches, type Connu, type FicheFile } from "../_shared/ficheFile.ts";
 import {
   ANCRE_REBOND_JOURS, MAX_PROGRAMMES, REGLES, parJourLe, adresses, cleSociete, dansLaFenetre, etatPalier, journalDesAdresses, jourParis, lignesCoupees, lignesVers, planifier, prevusParJour, quandCourt, raisonDeBloquer,
@@ -169,6 +170,9 @@ export function verifierAvantEnvoi(sb: SupabaseClient, createur?: string, doublo
   return async (b: BrouillonLu): Promise<string | null> => {
     const raison = await bloquant(sb, adresses(`${b.to}, ${b.cc}`), b.reponse, doublon);
     if (raison) return `Rien n'est parti : ${raison}.`;
+    // Un champ du modèle resté vide (« [prénom] ») : le mail ne part pas (Gianni, 29 décembre 2026).
+    const vide = refusChampVide(b.subject, b.text, b.reponse);
+    if (vide) return `Rien n'est parti : ${vide}.`;
     return await kit(b);
   };
 }

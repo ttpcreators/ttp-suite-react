@@ -26,10 +26,9 @@ function mesurer(svg: Element): Mesures {
 }
 
 /** Prépare le dessin dans `hote` et rend la fonction qui affiche une image. */
-export function preparerOuverture(hote: HTMLElement, W: number, H: number, nuit: boolean): (f: number) => void {
+export function preparerOuverture(hote: HTMLElement, W: number, H: number): (f: number) => void {
   const svg = noeud(hote, "svg", { viewBox: `0 0 ${W} ${H}`, width: String(W), height: String(H) });
   const decoupe = noeud(noeud(noeud(svg, "defs"), "clipPath", { id: "ouverture-flot" }), "path", { "clip-rule": "evenodd" });
-  const encre = nuit ? "#ffffff" : BORDEAUX;
 
   const logo = (parent: Element, fill: string) => {
     const g = noeud(parent, "g", { fill });
@@ -45,7 +44,7 @@ export function preparerOuverture(hote: HTMLElement, W: number, H: number, nuit:
       gauche.setAttribute("d", signe);
     };
   };
-  const depart = logo(svg, encre);
+  const depart = logo(svg, BORDEAUX);
   const flot = noeud(svg, "path", { fill: BORDEAUX, "fill-rule": "evenodd" });
   const dessus = noeud(svg, "g");
   const blanc = logo(dessus, "#ffffff");
@@ -57,7 +56,7 @@ export function preparerOuverture(hote: HTMLElement, W: number, H: number, nuit:
   });
 
   return (f) => {
-    const im = imageA(f, W, H, nuit, nom);
+    const im = imageA(f, W, H, nom);
     if (im.plein) hote.style.background = BORDEAUX;
     depart(im.depart, im.signe);
     flot.style.display = im.flot ? "" : "none";
@@ -67,8 +66,7 @@ export function preparerOuverture(hote: HTMLElement, W: number, H: number, nuit:
         n.setAttribute("d", im.flot.d);
       }
     }
-    // De nuit, le logo est déjà blanc : il reste au-dessus, sans découpe (sinon son bord rosit).
-    if (im.flot && !nuit) dessus.setAttribute("clip-path", "url(#ouverture-flot)");
+    if (im.flot) dessus.setAttribute("clip-path", "url(#ouverture-flot)");
     else dessus.removeAttribute("clip-path");
     blanc(im.blanc, im.signe);
     im.lettres.forEach((l, i) => {

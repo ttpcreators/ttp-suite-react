@@ -110,7 +110,7 @@ async function invokeSourcing<T>(body: Record<string, unknown>): Promise<T & { e
   return (data ?? { error: "reseau" }) as T & { error?: string };
 }
 const errorText = (e?: string) =>
-  e === "migration_manquante" ? "Cette partie n'est pas encore activée : une mise à jour est en attente (voir Réglages › Diagnostic)."
+  e === "migration_manquante" ? "Pas encore disponible. Va dans Réglages › Diagnostic."
     : e === "meta_non_configure" ? "Instagram n'est pas encore relié à Meta."
       : e === "reseau" ? "Le Sourcing n'est pas encore en ligne, ou Meta n'a pas répondu. Réessaie."
         : igWhyText(e) || "Erreur, réessaie.";
@@ -390,7 +390,7 @@ const firstName = (d: Prof | null, user: string) => (d?.name?.trim().split(/\s+/
 const REGIONS = [["FR", "France"], ["BE", "Belgique"], ["CH", "Suisse"], ["CA", "Canada"], ["GB", "Royaume-Uni"], ["US", "États-Unis"]] as const;
 const ytErr = (e?: string) =>
   e === "youtube_non_configure" ? "YouTube n'est pas encore relié (clé YouTube à ajouter)."
-    : e === "migration_manquante" ? "Cette partie n'est pas encore activée : une mise à jour est en attente (voir Réglages › Diagnostic)."
+    : e === "migration_manquante" ? "Pas encore disponible. Va dans Réglages › Diagnostic."
       : e === "recherche_vide" ? "Tape un thème ou une marque."
         : e === "quota_youtube" ? "Quota YouTube du jour atteint : ça repart demain."
           : "YouTube n'a pas répondu, réessaie.";
@@ -537,7 +537,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
     setBusy("");
     if (r.error || !r.candidates) return toast(errorText(r.error));
     keep({ mode: "similaire", label: `Créateurs proches de @${c}`, at: new Date().toISOString(), creator: r.creator, brands: r.brands, results: r.candidates.filter((x) => !rosterUsers.has(x.username)) });
-    if (!r.brands?.length) toast(`@${c} ne cite aucune marque dans ses derniers posts : impossible de trouver des profils proches`);
+    if (!r.brands?.length) toast(`@${c} ne cite aucune marque : impossible de trouver des profils proches`);
     finish(r);
   };
   const runList = async () => {
@@ -814,12 +814,12 @@ function CreatorFinder({ paused }: { paused: boolean }) {
   }, []);
 
   const SOURCES: Opt[] = [
-    { value: "marque", label: "Depuis une marque", hint: "L'app lit les 50 derniers posts de la marque et liste les @ qu'elle cite : souvent les créateurs avec qui elle a travaillé." },
-    { value: "similaire", label: "Comme un créateur", hint: "Les marques avec qui il travaille, puis les autres créateurs de ces marques. Plus ils en partagent, plus ils lui ressemblent." },
+    { value: "marque", label: "Depuis une marque", hint: "Les créateurs cités dans les 50 derniers posts de la marque." },
+    { value: "similaire", label: "Comme un créateur", hint: "Les créateurs qui travaillent avec les mêmes marques." },
     { value: "liste", label: "Liste de @", hint: "Colle des @ trouvés ailleurs pour voir tous leurs chiffres d'un coup." },
   ];
   const YT_SOURCES: Opt[] = [
-    { value: "search", label: "Par thème", hint: "Un sujet (« fitness lyon », « maman bébé ») et un pays : les chaînes qui en parlent. Impossible sur Instagram, possible ici." },
+    { value: "search", label: "Par thème", hint: "Un sujet (« fitness lyon ») et un pays : les chaînes qui en parlent." },
     { value: "brand", label: "Depuis une marque", hint: "Les chaînes qui ont fait des vidéos sur cette marque (tests, sponsors, avis)." },
     { value: "list", label: "Liste de chaînes", hint: "Colle des @ ou des liens YouTube pour voir leurs chiffres." },
   ];
@@ -966,11 +966,11 @@ function CreatorFinder({ paused }: { paused: boolean }) {
                 <span className="flex items-center text-muted-foreground">
                   <HelpTip title="Le score « Potentiel »" align="end">
                     {yt ? (
-                      <p>Une note sur 100 pour trier vite : vues moyennes par rapport aux abonnés (30), engagement des vidéos (10), rythme (15), déjà sponsorisé (15), email (10), pas d'agence (10), actif ce mois-ci (10).</p>
+                      <p>Une note sur 100 : ses vues, son engagement, son rythme, ses partenariats, et s'il est libre.</p>
                     ) : (
-                      <p>Une note sur 100 pour trier vite : engagement par rapport à sa taille (40), rythme de publication (15), déjà payé par des marques (15), email trouvé (10), pas d'agence (10), actif ces 2 dernières semaines (10).</p>
+                      <p>Une note sur 100 : son engagement, son rythme, ses partenariats, et s'il est libre.</p>
                     )}
-                    <p>Chaque signal d'alerte retire 15 points. 70 et plus : pépite. C'est une aide, pas un verdict.</p>
+                    <p>À partir de 70, c'est une pépite. Une aide, pas un verdict.</p>
                   </HelpTip>
                 </span>
               </div>
@@ -1144,7 +1144,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
           <div className="mt-2 flex flex-col gap-2 px-1 text-[12px] text-muted-foreground">
             {busy && <div>{busy}</div>}
             {isYt && ytQuota && (
-              <span title="Google offre 10 000 unités par jour : une recherche par thème ou par marque en coûte environ 150, une chaîne de la liste environ 3">
+              <span title="YouTube limite les recherches par jour. Ça repart à zéro chaque matin.">
                 Quota YouTube du jour : <span className={cn("font-semibold", ytQuota.used / ytQuota.limit > 0.85 ? TONE_TEXT.wait : "text-foreground")}>{ytQuota.used.toLocaleString("fr-FR")}</span> / {ytQuota.limit.toLocaleString("fr-FR")}
               </span>
             )}
@@ -1162,8 +1162,8 @@ function CreatorFinder({ paused }: { paused: boolean }) {
                     {plural(shown.length, "profil")} · recherche du {fmtDay(last.at)}
                   </span>
                   <HelpTip title="Le score « Potentiel »">
-                    <p>Une note sur 100 pour trier vite : engagement par rapport à sa taille (40), rythme de publication (15), déjà payé par des marques (15), email trouvé (10), pas d'agence (10), actif ces 2 dernières semaines (10).</p>
-                    <p>Chaque signal d'alerte retire 15 points : engagement très bas pour sa taille, compte qui suit plus de monde qu'il n'a d'abonnés, rien publié depuis 2 mois.</p>
+                    <p>Une note sur 100 : son engagement, son rythme, ses partenariats, et s'il est libre.</p>
+                    <p>Elle baisse s'il a peu d'engagement, suit trop de monde ou ne publie plus.</p>
                     <p>70 et plus : pépite. C'est une aide, pas un verdict.</p>
                   </HelpTip>
                 </p>
@@ -1191,7 +1191,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
               {hidden > 0 && (
                 <span className="px-1 text-[12px] text-muted-foreground">
                   {hidden} caché{hidden > 1 ? "s" : ""}{" "}
-                  <span title="Par tes filtres, ou d'office : comptes perso (Meta ne donne pas leurs chiffres), marques citées, @ introuvables">par tes filtres ou d'office</span>{" "}·{" "}
+                  <span title="Par tes filtres, ou parce que ce sont des comptes perso ou des marques">par tes filtres ou d'office</span>{" "}·{" "}
                   <button type="button" onClick={showAll} className="font-semibold text-primary hover:underline">tout afficher</button>
                 </span>
               )}
@@ -1213,7 +1213,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
                 <div className="flex flex-col gap-2">
                   <div className="text-[12px] font-semibold text-foreground"><TitreChamp>Engagement minimum (%)</TitreChamp></div>
                   <input aria-label="Engagement minimum" value={minEr} onChange={(e) => setMinEr(e.target.value)} placeholder="2" inputMode="decimal" className={cn(IN, "w-full")} />
-                  <p className="text-[11px] leading-snug text-muted-foreground">Likes et commentaires moyens de ses 12 derniers posts, divisés par ses abonnés. De 1 à 3 % c'est la moyenne, au-dessus de 3 % c'est bon.</p>
+                  <p className="text-[11px] leading-snug text-muted-foreground">Likes et commentaires par rapport à ses abonnés. Au-dessus de 3 %, c'est bon.</p>
                 </div>
               </FilterChip>
               <FilterChip label={bioWord.trim() ? `Bio : ${bioWord.trim()}` : "Mot dans la bio"} active={!!bioWord.trim()} onClear={() => setBioWord("")}>
@@ -1231,7 +1231,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
               </FilterChip>
               <FilterChip
                   label="Voir aussi les comptes perso, marques, @ introuvables"
-                  title="Cachés d'office : les comptes perso (Meta ne donne pas leurs chiffres), les marques citées et les @ introuvables."
+                  title="Les comptes perso et les marques sont cachés."
                   active={showOthers}
                   onToggle={() => setShowOthers(!showOthers)}
                   onClear={() => setShowOthers(false)}
@@ -1544,7 +1544,7 @@ function postType(p: RadarPost): PostType {
 }
 const TYPE_META: Record<PostType, { label: string; cls: string; tip: string }> = {
   paye: { label: "Payé", cls: "bg-ok-soft text-ok", tip: "Le post dit #ad, publicité, collaboration commerciale, sponsorisé…" },
-  offert: { label: "Offert / code", cls: "bg-info-soft text-info", tip: "Produit offert, code promo ou réduction : la marque envoie des produits ou rémunère à la vente" },
+  offert: { label: "Offert / code", cls: "bg-info-soft text-info", tip: "La marque offre des produits ou paie à la vente" },
   spontane: { label: "Spontané", cls: "bg-closed-soft text-closed", tip: "Aucun signe de partenariat dans le texte" },
 };
 /** Extrait du texte centré sur la marque, avec la marque en évidence. */
@@ -1894,8 +1894,8 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
       onRun={() => void runScan()}
       help={
             <HelpTip title="Comment marche le radar ?" align="end">
-              <p>Toutes les 2 heures, l'app lit les derniers posts de tes créateurs, de ceux de ton Scouting, et de créateurs hors agence découverts au fil des recherches (ceux que citent les marques du radar). Elle note les marques citées.</p>
-              <p>Elle vérifie ensuite chaque nom auprès de Meta pour savoir si c'est bien une marque. Chaque passage s'arrête à 60 % du quota Meta, pour te laisser de la marge.</p>
+              <p>Toutes les 2 heures, l'app lit les posts des créateurs et note les marques citées.</p>
+              <p>Elle vérifie ensuite que ce sont de vraies marques.</p>
               <p>« Lancer le radar » le fait tout de suite (1 à 2 minutes).</p>
             </HelpTip>
       }
@@ -1927,8 +1927,8 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
             ]}
           />
           <HelpTip title="Hors agence ?">
-            <p>Des créateurs que tu ne connais pas encore : ceux trouvés par le Sourcing, et ceux que citent les marques du radar. Le radar lit leurs posts petit à petit et ajoute leurs marques.</p>
-            <p>Double intérêt : de nouvelles marques à démarcher, et de nouveaux créateurs à recruter (bouton « + Scouting » sur leurs posts).</p>
+            <p>Des créateurs que tu ne connais pas encore, trouvés par l'app.</p>
+            <p>Tu peux démarcher leurs marques, ou les recruter avec « + Scouting ».</p>
           </HelpTip>
           <button type="button" onClick={() => setFiltersOpen((o) => !o)} className={cn("flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-colors", filtersOpen || activeFilters ? "border-primary bg-primary text-primary-foreground" : "border-border text-foreground hover:bg-rowhover")}>
             <SlidersHorizontal className="h-3.5 w-3.5" /> Filtres{activeFilters ? ` · ${activeFilters}` : ""}
@@ -1937,7 +1937,7 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
       }
       summary={
         queue && (queue.read > 0 || queue.waiting > 0) ? (
-          <span title="Créateurs hors agence : lus par le radar, et en file pour les prochains passages (toutes les 2 heures)">
+          <span title="Créateurs hors agence déjà lus, et ceux qui attendent">
             Hors agence : {queue.read} lu{queue.read > 1 ? "s" : ""}{queue.waiting > 0 ? ` · ${queue.waiting} en attente` : ""}
           </span>
         ) : undefined
@@ -1946,16 +1946,16 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
       {filtersOpen && (
         <div className="mb-3 flex flex-wrap items-end gap-2 rounded-[20px] bg-surface p-3">
 
-        <Field label="# ou mots dans le post" className="min-w-[180px] flex-1" help={<><p>Ne garde que les posts qui contiennent TOUS ces mots ou hashtags.</p><p>Exemple : « #running #ad » = les partenariats payés dans le running. « lyon » = les posts qui parlent de Lyon.</p><p>L'app lit le texte sous le post : les # mis en commentaire ne sont pas visibles.</p></>}><input aria-label="Hashtags ou mots" value={words} onChange={(e) => setWords(e.target.value)} placeholder="#running #ad" className={IN} /></Field>
+        <Field label="# ou mots dans le post" className="min-w-[180px] flex-1" help={<><p>Ne garde que les posts qui contiennent TOUS ces mots ou hashtags.</p><p>Ex. : « #running #ad » pour les partenariats running, « lyon » pour Lyon.</p><p>L'app lit le texte sous le post : les # mis en commentaire ne sont pas visibles.</p></>}><input aria-label="Hashtags ou mots" value={words} onChange={(e) => setWords(e.target.value)} placeholder="#running #ad" className={IN} /></Field>
         <label className="flex flex-col gap-1 text-[10px] font-medium text-faint">Période
           <Picker size="sm" ariaLabel="Période" className="w-32" value={period} onChange={setPeriod} options={PERIODS.map((p) => ({ value: p.value, label: p.label }))} />
         </label>
-        <Field label="Créateur : abonnés min" help={<p>La taille du créateur qui a fait le post. Utile pour trouver les marques qui travaillent avec des comptes de la taille des tiens.</p>}><input aria-label="Abonnés minimum du créateur" value={minF} onChange={(e) => setMinF(e.target.value)} placeholder="10k" className={cn(IN, "w-28")} /></Field>
+        <Field label="Créateur : abonnés min" help={<p>La taille du créateur qui a fait le post.</p>}><input aria-label="Abonnés minimum du créateur" value={minF} onChange={(e) => setMinF(e.target.value)} placeholder="10k" className={cn(IN, "w-28")} /></Field>
         <Field label="max"><input aria-label="Abonnés maximum du créateur" value={maxF} onChange={(e) => setMaxF(e.target.value)} placeholder="50k" className={cn(IN, "w-24")} /></Field>
         <Field label="Ville du créateur" help={<p>Cherche le mot dans la bio du créateur qui a fait le post (par exemple Lyon).</p>}><input aria-label="Ville du créateur" value={city} onChange={(e) => setCity(e.target.value)} placeholder="Lyon" className={cn(IN, "w-28")} /></Field>
         <div className="flex flex-wrap items-center gap-3 pb-2 text-[12px] text-muted-foreground">
-          <Check2 label="Déjà en contact" checked={showKnown} onChange={setShowKnown} help={<p>Les marques déjà dans tes Contacts, ou avec qui TTP a déjà une conversation en message privé Instagram, sont cachées pour ne garder que les nouvelles. Coche pour les voir aussi.</p>} />
-          <Check2 label="Comptes incertains" checked={showUnsure} onChange={setShowUnsure} help={<p>L'app devine si un @ est une marque (site web, bio, abonnés). Quand elle n'est pas sûre (ami tagué, autre créateur, profil pas encore lu), le compte est caché. Coche pour le voir.</p>} />
+          <Check2 label="Déjà en contact" checked={showKnown} onChange={setShowKnown} help={<p>Les marques que tu connais déjà sont cachées. Coche pour les voir.</p>} />
+          <Check2 label="Comptes incertains" checked={showUnsure} onChange={setShowUnsure} help={<p>Les comptes douteux sont cachés. Coche pour les voir.</p>} />
         </div>
         </div>
       )}
@@ -1968,7 +1968,7 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
               <span className="flex items-center gap-1 font-semibold text-foreground">
                 Vérification des marques
                 <HelpTip title="Vérification des marques">
-                  <p>L'app vérifie auprès de Meta que chaque nom trouvé dans les posts est bien une marque. Ça avance tout seul toutes les 2 heures (Meta limite les demandes par heure).</p>
+                  <p>L'app vérifie que chaque nom est bien une marque. Ça avance tout seul.</p>
                 </HelpTip>
               </span>
               <span className="tabular-nums text-muted-foreground"><span className="font-semibold text-foreground">{prog.verified}</span> sur {prog.total}</span>
@@ -1986,11 +1986,11 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
       {view.length === 0 ? (
         <div className="rounded-[24px] bg-surface px-6 py-10 text-center text-[13px] text-muted-foreground">
           {rows.length === 0
-            ? "Le radar n'a encore rien lu. Il passe toutes les 2 heures ; tu peux aussi « Lancer le radar » maintenant."
+            ? "Rien encore. Touche « Lancer le radar »."
             : pendingNow > 0
               ? "Les marques apparaissent ici au fur et à mesure qu'elles sont vérifiées."
               : srcF === "hors"
-                ? "Aucune marque vue chez des créateurs hors agence pour l'instant : le radar en lit de nouvelles toutes les 2 heures."
+                ? "Aucune marque pour l'instant."
                 : kind === "chauds" ? "Aucune marque citée spontanément par tes créateurs pour l'instant." : "Aucune marque avec ces réglages."}
         </div>
       ) : (

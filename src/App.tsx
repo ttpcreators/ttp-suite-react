@@ -1,12 +1,13 @@
+import { emojiDuJour } from "@/lib/salut";
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback, type ComponentType, type MouseEvent as ReactMouseEvent } from "react";
 import { oublierEnvoi } from "@/lib/envoiInterrompu";
 import { estAppNative, estMiseEnPageIphone } from "@/lib/appNative";
-import { AlfredIcon } from "@/components/ui/alfred-mark";
+import { ParlerAlfredHost, parlerAlfred } from "@/components/parler-alfred";
 import { lazyImport, preparerPage } from "@/lib/appUpdate";
 import { PageActiveContext } from "@/lib/useLive";
 import { SIGNATURE_KEY, setCurrentSignature, validSig } from "@/lib/agencySignature";
 import { Loader } from "@/components/ui/loader";
-import { Moon, Sun, X, Columns2, SquareArrowRight, Plus, LogOut, Star, StarOff, Trash2, Eye } from "@/components/icons";
+import { Bot, Moon, Sun, X, Columns2, SquareArrowRight, Plus, LogOut, Star, StarOff, Trash2, Eye } from "@/components/icons";
 import { cn, titleCase } from "@/lib/utils";
 import { restoreTabs, navigateTab, addTab, closeTab as closeTabState } from "@/lib/tabs";
 import { prechargerPages } from "@/lib/prechargePages";
@@ -1552,7 +1553,7 @@ export default function App() {
                                 {NO_PAGE_HEADER.includes(id) ? (
                                   <PhoneKeptView active={id} onOpenCreator={openDetail} />
                                 ) : (
-                                  <PageFrame title={viewTitle(id)} {...(id === "aujourdhui" && estMiseEnPageIphone() ? { surtitre: fmtDayTitle() } : { hint: VIEW_HINTS[id] })}>
+                                  <PageFrame title={viewTitle(id)} {...(id === "aujourdhui" && estMiseEnPageIphone() ? { surtitre: fmtDayTitle(), emoji: emojiDuJour() } : { hint: VIEW_HINTS[id] })}>
                                     <PhoneKeptView active={id} onOpenCreator={openDetail} />
                                   </PageFrame>
                                 )}
@@ -1696,7 +1697,7 @@ export default function App() {
                 ...(actionPage && !phoneScreen ? [{ id: "page", label: actionPage.label, icon: Plus, onClick: actionPage.onClick }] : []),
                 // Sur sa propre page, l'action de la page remplace le raccourci (pas deux fois « Tâche »).
                 ...PHONE_CREER.filter((c) => inNav(c.view) && !(actionPage && !phoneScreen && c.view === active)).map((c) => ({ id: c.id as string, label: c.label, icon: c.icon, onClick: () => { requestIntent(c.id); phoneSelect(c.view); } })),
-                ...(estMiseEnPageIphone() && canSee("agent") && inNav("agent") ? [{ id: "alfred", label: "Demander à Alfred", icon: AlfredIcon, onClick: () => phoneSelect("agent") }] : []),
+                ...(estMiseEnPageIphone() && canSee("agent") && inNav("agent") ? [{ id: "alfred", label: "Demander à Alfred", icon: Bot, onClick: () => parlerAlfred() }] : []),
               ],
             }}
             onSelect={(id) => phoneSelect(id as ViewId)}
@@ -1795,6 +1796,7 @@ export default function App() {
       <UndoSendBar />
       {/* Relance d'une facture envoyée depuis l'app (Aujourd'hui, Relances, palette ⌘K). */}
       <FactureRelanceHost />
+      {isAgency && isFounder && <ParlerAlfredHost versApp={() => phoneSelect("agent")} />}
       {/* « Contacter Nova pour Léa » cochée : le message pour Léa (To-do, Aujourd'hui). */}
       <PrevenirCreateurHost />
       {/* Palette ⌘K : actions, pages, recherche et Alfred, depuis n'importe quelle page. */}

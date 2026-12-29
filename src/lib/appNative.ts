@@ -65,6 +65,7 @@ export function initAppNative(): void {
   // Réglages propres à l'iPhone dans index.css (police d'Apple, titres).
   document.documentElement.classList.add("app-iphone");
   fermerClavierAuToucher();
+  remonterAuToucherDuHaut();
   window.open = (url) => {
     const cible = String(url ?? "");
     const fichier = apercuIphone(cible);
@@ -88,7 +89,7 @@ const GARDE_CLAVIER = "input, textarea, select, button, a, label, summary, [cont
  * Messages ou Mail, le clavier se ferme en touchant la page ou en la faisant glisser vers le bas.
  */
 function fermerClavierAuToucher(): void {
-  let depart: { x: number; y: number; libre: boolean } | null = null;
+  let depart: { x: number; y: number; libre: boolean; glisse: boolean } | null = null;
   const fermer = () => {
     const champ = document.activeElement;
     if (champ instanceof HTMLElement && champ !== document.body) champ.blur();
@@ -97,11 +98,15 @@ function fermerClavierAuToucher(): void {
     const doigt = e.touches[0];
     const cible = e.target instanceof Element ? e.target : null;
     depart = document.documentElement.classList.contains("kb-open") && e.touches.length === 1
-      ? { x: doigt.clientX, y: doigt.clientY, libre: !cible?.closest(GARDE_CLAVIER) }
+      ? { x: doigt.clientX, y: doigt.clientY, libre: !cible?.closest(GARDE_CLAVIER), glisse: !cible?.closest("input, textarea, select, [contenteditable]") }
       : null;
   }, { passive: true });
   document.addEventListener("touchmove", (e) => {
-    if (!depart?.libre || e.touches[0].clientY - depart.y < 48) return;
+    if (!depart?.glisse) return;
+    // Une recherche : faire défiler ses résultats, dans un sens ou dans l'autre, ferme le clavier.
+    const dy = e.touches[0].clientY - depart.y;
+    const recherche = (document.activeElement as HTMLInputElement | null)?.type === "search";
+    if ((recherche ? Math.abs(dy) : dy) < 48) return;
     depart = null;
     fermer();
   }, { passive: true });
@@ -110,6 +115,21 @@ function fermerClavierAuToucher(): void {
     if (depart?.libre && Math.hypot(doigt.clientX - depart.x, doigt.clientY - depart.y) < 10) fermer();
     depart = null;
   }, { passive: true });
+}
+
+/** Toucher l'heure, tout en haut : la page (ou la feuille ouverte) remonte au début, comme partout sur iPhone. */
+function remonterAuToucherDuHaut(): void {
+  void import("@capacitor/core")
+    .then(({ SystemBars }) => SystemBars.addListener("statusTap", () => {
+      let el: Element | null = document.elementFromPoint(window.innerWidth / 2, window.innerHeight * 0.6);
+      for (; el; el = el.parentElement) {
+        if (el.scrollTop > 0 && el.scrollHeight > el.clientHeight) {
+          el.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+      }
+    }))
+    .catch(() => {});
 }
 
 function styleBarre(sombre: boolean): void {

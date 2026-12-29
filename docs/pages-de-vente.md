@@ -18,13 +18,14 @@ Le dossier de vente d'un créateur (onglet « Créateurs ») : accroche, photo, 
 - **Ce qui sort est choisi champ par champ** (`pagePublique`, `_shared/pageVente.ts`) : jamais la note, l'identifiant d'un créateur, le plancher, la commission. `problemes` bloque la mise en ligne si un mot interne traîne dans un texte.
 - **Un choix est une intention**, ni commande ni contrat. Le serveur recalcule le montant ; s'il ne correspond plus, rien n'est gardé et la page se recharge. Le devis et le contrat suivent le chemin habituel.
 - **Une ouverture n'est comptée qu'avec l'accord du visiteur**, demandé sur la page (EDPB, lignes directrices 2/2023 ; CNIL, 12 mars 2026). « Aucune comptée » ne veut donc pas dire « pas venue ». S'il change d'avis, ses ouvertures sont effacées. Aucun cookie, aucune adresse IP. Les visites depuis un navigateur connecté à TTP Suite ne comptent pas. On ne dit jamais à une marque qu'on a vu son ouverture.
-- **Le lien** : 64 caractères tirés par la base, page non indexée. Toute personne qui l'a peut lire la page. « Changer le lien » s'il est parti chez la mauvaise personne.
+- **Le lien** : court, avec le nom de la marque puis 12 signes tirés par la base (`…/proposition/?cote-mer-3fa9c1d27b60`), pour inspirer confiance (Marc, 29 décembre 2026). Le nom n'ouvre rien, seul le code compte. Les anciens liens à 64 signes marchent toujours. Page non indexée. Toute personne qui a le lien peut lire la page. « Changer le lien » s'il est parti chez la mauvaise personne. Sur WhatsApp, en DM et dans certains mails, il s'affiche avec un titre et une image (`apercu.jpg`), sans le nom de la marque : la page est la même pour toutes.
 - **Le style** (Marc, 29 décembre 2026) : rien qui « fasse IA ». Un fond est bordeaux ou blanc, rien d'autre : ni noir, ni rose, ni gris. Une seule graisse par titre (400), coins droits, photos bord à bord, jamais de texte sur une photo. Pas de tableau ni de liste entre des traits gris : les chiffres sont des phrases, les prix une feuille de devis (on coche, le total suit, un seul bouton, les conditions en petit dessous), la question un mot à Marc à compléter, les étapes sont numérotées.
 - **Deux tons dans une phrase** (Marc, 29 décembre 2026) : l'information en noir, les mots de liaison en gris. C'est automatique : `tons` fait ressortir les quantités et les dates (« 3 Reels », « 3 mois »), `tete` la première phrase d'un texte.
 - **Des textes courts qui font choisir** (Marc, 29 décembre 2026) : une idée par texte, ce que la marque y gagne d'abord, le chiffre le plus fort en vue, aucune promesse qu'on ne peut pas prouver. `COURT` donne la longueur visée ; au-delà, l'éditeur et Alfred le signalent sans bloquer.
 - **Le téléphone d'abord** : les marques ouvrent le lien depuis leur boîte mail. « Voir les prix » est dès le premier écran. À vérifier de 320 à 430 px à chaque changement.
 - **La page de rendez-vous** (`public/rdv/`) suit la même charte et vouvoie, comme la page de vente : un jour, une heure, une phrase à compléter.
 - **Style ou script changé** : augmenter le `?v=` dans `index.html`, sinon les navigateurs gardent l'ancien quelques minutes.
+- **La langue** : « Français » ou « English » dans l'éditeur (`langue` du contenu). Les textes de départ, les boutons, les dates et les montants suivent (`_shared/pageVenteLangue.ts`) ; ce que tu as écrit toi-même n'est pas traduit.
 - **Images et vidéos** : stockage public `pages-vente`, noms au hasard. Les images sont réencodées (le lieu de la photo est retiré). Vidéo MP4, 50 Mo au plus.
 - **Deux personnes à la fois** : chaque écriture porte la `version` lue ; la deuxième est refusée et la page se recharge.
 
@@ -33,6 +34,7 @@ Le dossier de vente d'un créateur (onglet « Créateurs ») : accroche, photo, 
 | Quoi | Où |
 |---|---|
 | Contenu, contrôles, montants, modifications | `supabase/functions/_shared/pageVente.ts` (testé) |
+| Français et anglais | `supabase/functions/_shared/pageVenteLangue.ts` (testé) |
 | Page de la marque | `public/proposition/` et la fonction `proposition` |
 | Éditeur | `src/views/PagesVente.tsx`, `src/components/page-vente-*.tsx`, `src/lib/pagesVenteDb.ts` |
 | Outils d'Alfred | `supabase/functions/ttp-mcp/pagesVente.ts`, `node telegram.mjs media-page`, `agents/alfred/fiches/vente.md` |

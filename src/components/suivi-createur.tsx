@@ -10,7 +10,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Plus, Trash2, X } from "@/components/icons";
 import { DateInput } from "@/components/ui/date-range-picker";
-import { Picker } from "@/components/ui/form";
+import { FeuilleFormulaire, Picker, SelectField, TextAreaField, TextField } from "@/components/ui/form";
+import { Liste, LigneFiche } from "@/components/fiche-createur-iphone";
+import { SwipeRow } from "@/components/mobile/swipe-row";
+import { askConfirm } from "@/components/ui/action-menu";
+import { estMiseEnPageIphone } from "@/lib/appNative";
 import { toast } from "@/components/ui/toast";
 import { TitreChamp } from "@/components/ui/titre-champ";
 import { fmtDay } from "@/lib/dates";
@@ -267,6 +271,34 @@ export function ASavoir({ name }: { name: string }) {
     toast("Note supprimée ✓");
   };
 
+  // App iPhone : une ligne par note (la glisser la supprime) ; en ajouter une se fait dans une feuille.
+  if (estMiseEnPageIphone())
+    return (
+      <>
+        <Liste titre="À savoir" compte={rangees.length}>
+          {visibles.map(({ n, libelle }) => (
+            <SwipeRow key={n.id} actions={[{ key: "suppr", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void askConfirm({ title: "Supprimer cette note ?", message: "Alfred ne la lira plus.", confirmLabel: "Supprimer", danger: true }).then((oui) => { if (oui) void supprimer(n, libelle); }) }]}>
+              <div className="px-4 py-3">
+                <p className="whitespace-pre-wrap text-[17px] leading-snug text-foreground [overflow-wrap:anywhere]">{n.texte}</p>
+                <p className="mt-0.5 text-[15px] leading-snug text-muted-foreground">{[libelle, n.date && fmtDay(n.date), n.source].filter(Boolean).join(" · ")}</p>
+              </div>
+            </SwipeRow>
+          ))}
+          {(cachees > 0 || (tout && rangees.length > MEMOIRE_VISIBLES)) && <LigneFiche titre={tout ? "Voir moins" : `Voir les ${rangees.length} notes`} action onClick={() => setTout((v) => !v)} />}
+          {erreur && notes === null && <LigneFiche titre="Relire ses notes" detail="Elles n'ont pas pu être lues." action onClick={() => setEssai((x) => x + 1)} />}
+          <LigneFiche titre="Ajouter une note" icon={Plus} action onClick={() => setOuvert(true)} />
+        </Liste>
+        {ouvert && (
+          <FeuilleFormulaire title="À savoir" submitLabel="Ajouter" disabled={envoi || !categorie || !info.trim()} onClose={fermer} onSubmit={(e) => { e.preventDefault(); void enregistrer(); }}>
+            <SelectField label="Catégorie" value={categorie} onChange={setCategorie} options={[...MEMOIRE_CATEGORIES]} />
+            <TextAreaField label="Ce qu'il faut retenir" value={info} onChange={(v) => setInfo(v.slice(0, MEMOIRE_INFO_MAX))} placeholder="Une marque refusée, une envie, une absence…" />
+            <TextField label="Date, s'il y en a une" type="date" value={date} onChange={setDate} />
+            <p className="px-1 text-[13px] leading-snug text-muted-foreground">Alfred lit ces notes. Rien sur la santé ni la vie privée.</p>
+          </FeuilleFormulaire>
+        )}
+      </>
+    );
+
   return (
     <section className={CARTE} data-suivi="a-savoir" aria-labelledby={titre}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -319,7 +351,7 @@ export function ASavoir({ name }: { name: string }) {
             />
           </label>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <p className="text-[12px] leading-snug text-muted-foreground">Alfred lit ces notes avant de lui écrire. Jamais de santé ni de vie privée.</p>
+            <p className="text-[12px] leading-snug text-muted-foreground">Alfred lit ces notes. Rien sur la santé ni la vie privée.</p>
             <button type="submit" disabled={envoi} className={BTN_BLEU}>{envoi ? "…" : "Enregistrer"}</button>
           </div>
         </form>

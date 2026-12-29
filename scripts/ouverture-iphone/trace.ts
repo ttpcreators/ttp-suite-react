@@ -86,7 +86,7 @@ function moitie(pousse: number, epais: number, fente: number, bras: number, pied
 export type ImageOuverture = {
   /** Le bordeaux a rempli l'écran. */
   plein: boolean;
-  /** Logo de départ (bordeaux de jour, blanc de nuit) ; `null` une fois recouvert. */
+  /** Logo de départ (bordeaux) ; `null` une fois recouvert. */
   depart: { transform: string; ovale: string } | null;
   signe: string;
   /** Anneau bordeaux qui déborde du trait, et qui découpe le logo blanc ; vide avant. */
@@ -97,7 +97,7 @@ export type ImageOuverture = {
 };
 
 /** Ce qu'il faut dessiner à l'image `f` (0 à 204) sur un écran de W × H. */
-export function imageA(f: number, W: number, H: number, nuit: boolean, nom: Mesures): ImageOuverture {
+export function imageA(f: number, W: number, H: number, nom: Mesures): ImageOuverture {
   // 1. Un point grandit et s'étire en ovale ; il se creuse jusqu'au trait fin du logo.
   const rond = t(f, 4, 58);
   const etire = t(f, 14, 58, ETIRE);
@@ -129,7 +129,7 @@ export function imageA(f: number, W: number, H: number, nuit: boolean, nom: Mesu
   const base = H / 2 + (nom.xh * lettre) / 2;
   const xLogo = mix(W / 2, (W - total) / 2 + RX * petit, range);
   const xNom = xLogo + RX * k + espace;
-  const traitBlanc = nuit ? 1 : t(f, 94, 118);
+  const traitBlanc = t(f, 94, 118);
   const trait = TRAIT * mix(1, 1.35, range) * traitBlanc;
 
   return {

@@ -1,5 +1,4 @@
 import { AgentAvatar } from "@/components/agent-avatar";
-import type { LucideIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 /**
@@ -13,6 +12,3 @@ export function AlfredMark({ className }: { className?: string }) {
     </span>
   );
 }
-
-/** Le même, utilisable là où une icône est attendue (onglets, menus). */
-export const AlfredIcon = AlfredMark as unknown as LucideIcon;

@@ -349,7 +349,7 @@ export function Reversements() {
 
       {rows.length === 0 ? (
         <div className="rounded-[24px] bg-surface p-8 text-center text-sm text-muted-foreground">
-          Aucun reversement à suivre. Marque des factures comme « payées » dans Facturation pour voir ce que tu dois à chaque créateur.
+          Rien à verser. Une facture payée arrive ici.
         </div>
       ) : (
         <>
@@ -385,7 +385,7 @@ export function Reversements() {
                       </ul>
                     )}
                     {trop && (
-                      <p className="mt-3 text-[12.5px] text-muted-foreground">Versé plus que la part due : une facture a été supprimée ou repassée en attente après un virement.</p>
+                      <p className="mt-3 text-[12.5px] text-muted-foreground">Tu as versé trop : une facture a changé après le virement.</p>
                     )}
 
                     {openFor === r.creator ? (

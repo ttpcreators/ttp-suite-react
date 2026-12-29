@@ -5,7 +5,10 @@ import { dayGroup } from "@/lib/mailDayGroup";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { TONE_SOLID, TONE_TILE } from "@/lib/statusTone";
 import { Loader, Spin } from "@/components/ui/loader";
-import { Picker } from "@/components/ui/form";
+import { FeuilleFormulaire, Picker } from "@/components/ui/form";
+import { IosSwitch } from "@/components/mobile/ios-shell";
+import { Liste, LigneFiche } from "@/components/fiche-createur-iphone";
+import { estMiseEnPageIphone } from "@/lib/appNative";
 import { PhoneDropdown } from "@/components/ui/phone-dropdown";
 import { useIsPhone } from "@/lib/iosUi";
 import { ArrowLeft, AtSign, Check, ChevronLeft, ChevronRight, CircleAlert, CircleHelp, History, Hourglass, ImageOff, Inbox, Info, Link2, Mail, MessageSquare, MessageSquarePlus, Plus, RefreshCw, SearchCheck, Send, Settings2, Tag, X, Copy, type LucideIcon, Megaphone, EyeOff, ChevronDown } from "@/components/icons";
@@ -1067,8 +1070,8 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
       <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
       <span className="min-w-0 flex-1">
         {asAgency
-          ? t("Ouvre un échange et range-le avec le grand sélecteur : En cours, À vérifier, À valider, Validé ou Refusé. « Ajouter une remarque » lui écrit un mot sur cet échange. {name} voit tout dans son espace et donne son avis ; chaque changement (qui, quand, son mot) est gardé dans le suivi.", { name: creatorName })
-          : t("Ouvre un échange pour voir où il en est. Donne ton avis : En cours, Validé ou Refusé. Écris à ton manager avec « Ajouter une remarque ».")}
+          ? t("Ouvre un mail et choisis son statut. {name} le voit dans son espace et donne son avis.", { name: creatorName })
+          : t("Ouvre un mail pour voir où il en est, donner ton avis ou écrire à ton manager.")}
       </span>
       <button type="button" onClick={() => setHelp(false)} aria-label={t("Masquer l'aide")}
         className="relative -mr-1 -mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-faint before:absolute before:-inset-2.5 transition-colors hover:bg-rowhover hover:text-foreground">
@@ -1196,7 +1199,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
       </div>
       {sentView && !phone ? (
         <p className="mt-2 pl-1 text-[12.5px] text-muted-foreground">
-          {asAgency ? t("Les échanges où l'agence a écrit pour {name}.", { name: creatorName.split(" ")[0] }) : t("Les mails que ton agence envoie pour toi : démarchages et réponses aux marques.")}
+          {asAgency ? t("Les échanges où l'agence a écrit pour {name}.", { name: creatorName.split(" ")[0] }) : t("Les mails que ton agence envoie pour toi.")}
         </p>
       ) : (
         <Tabs
@@ -1286,7 +1289,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         )}
         {filter === "envoyes" ? (
           <p className="mt-1 pl-1 text-[12.5px] text-muted-foreground">
-            {asAgency ? t("Les échanges où l'agence a écrit pour {name}.", { name: creatorName.split(" ")[0] }) : t("Les mails que ton agence envoie pour toi : démarchages et réponses aux marques.")}
+            {asAgency ? t("Les échanges où l'agence a écrit pour {name}.", { name: creatorName.split(" ")[0] }) : t("Les mails que ton agence envoie pour toi.")}
           </p>
         ) : (
         <Tabs
@@ -1542,8 +1545,8 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
                 <span className="text-[13px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">{asAgency ? t("Suivi avec {name}", { name: creatorName }) : t("Suivi avec ton agence")}</span>
                 <HelpTip title={asAgency ? t("Suivi avec {name}", { name: creatorName }) : t("Suivi avec ton agence")}>
                   {asAgency
-                    ? t("Ses avis, ses questions, tes remarques et chaque changement de statut, avec la date. {name} voit tout ce suivi ; la marque, jamais.", { name: creatorName })
-                    : t("Tes avis, tes questions, les remarques et les choix de ton agence. La marque ne voit jamais rien de tout ça.")}
+                    ? t("{name} voit tout ce suivi. La marque, jamais.", { name: creatorName })
+                    : t("Tes échanges avec ton agence. La marque ne les voit jamais.")}
                 </HelpTip>
               </div>
               {feed.length > 0 ? <Feed items={feed} mode={mode} creatorName={creatorName} /> : (
@@ -1775,6 +1778,85 @@ export function CreatorMailsAgency({ creator, suggestedAlias, initialThreadId, i
   const champ = "h-9 rounded-[12px] border border-input bg-surface px-3 text-[13px] text-foreground outline-none placeholder:text-faint focus:border-primary";
   const libelle = "text-[12px] text-muted-foreground";
 
+  const champs = (
+    <>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="flex flex-col gap-1.5">
+          <span className={libelle}><TitreChamp>Son adresse pour les marques</TitreChamp></span>
+          <input value={alias} onChange={(e) => setAlias(e.target.value)} placeholder="prenom@ttpcreators.pro" inputMode="email"
+            className={champ} />
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className={libelle}><TitreChamp>Libellé Gmail, si besoin</TitreChamp></span>
+          <Picker size="sm" ariaLabel="Libellé Gmail" className="w-full" value={labelId} onChange={setLabelId}
+            options={[
+              { value: "", label: "Aucun" },
+              ...(labels === null && labelId ? [{ value: labelId, label: settings?.label_name ?? labelId }] : []),
+              ...(labels ?? []).map((l) => ({ value: l.id, label: l.name })),
+            ]} />
+        </label>
+      </div>
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <span className={libelle}><TitreChamp>Ses autres adresses</TitreChamp></span>
+        {extras.length > 0 && (
+          <ul className="flex flex-col gap-1.5">
+            {extras.map((x) => (
+              <li key={x} className="flex h-9 min-w-0 items-center gap-2 rounded-[12px] border border-input bg-surface pl-3 pr-1">
+                <AtSign className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{x}</span>
+                <button type="button" onClick={() => setExtras(extras.filter((e) => e !== x))} aria-label={`Retirer ${x}`}
+                  className="grid h-7 w-7 shrink-0 place-items-center rounded-[9px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex min-w-0 flex-wrap gap-2">
+          <input value={newAddress} onChange={(e) => setNewAddress(e.target.value)} placeholder="prenom.nom@gmail.com" inputMode="email" autoComplete="off"
+            aria-label="Autre adresse"
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addExtra();
+              }
+            }}
+            className={cn(champ, "min-w-0 flex-1 basis-[200px]")} />
+          <button type="button" onClick={addExtra} disabled={!newAddress.trim()} className={btnClair}>
+            <Plus className="h-3.5 w-3.5" /> Ajouter une adresse
+          </button>
+        </div>
+      </div>
+      <p className="text-[12px] leading-snug text-muted-foreground">
+        Seuls les mails avec ces adresses sont visibles. On peut les lire, pas les supprimer.
+      </p>
+    </>
+  );
+  const boite = linked && (
+    <CreatorMailbox creator={creator} mode="agency" creatorSees={!!settings?.enabled} initialThreadId={initialThreadId} initialFilter={initialFilter}
+      alias={settings?.alias} aliases={settings?.aliases} />
+  );
+  const basculer = () => void save({ enabled: !settings?.enabled }).then((ok) => ok && toast(settings?.enabled ? "Section Mails masquée" : "Section Mails activée ✓"));
+
+  // App iPhone : la boîte d'abord ; son réglage tient dans une ligne, qui s'ouvre dans une feuille.
+  if (estMiseEnPageIphone())
+    return (
+      <div className={cn("flex flex-col gap-3", className)}>
+        <Liste>
+          {linked
+            ? <LigneFiche icon={AtSign} titre={settings?.alias || savedExtras[0] || settings?.label_name || "Sa boîte"} detail={settings?.enabled ? "Visible dans son espace" : "Caché dans son espace"} onClick={openEdit} />
+            : <LigneFiche icon={Link2} titre="Relier son adresse" detail="Pour voir ses mails avec les marques." action onClick={openEdit} />}
+        </Liste>
+        {boite}
+        {editing && (
+          <FeuilleFormulaire title="Ses mails" submitLabel="Enregistrer" disabled={saving} onClose={() => setEditing(false)} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+            {linked && <LigneFiche titre="Visible dans son espace" droite={<IosSwitch checked={!!settings?.enabled} onChange={basculer} label="Visible dans son espace" />} />}
+            {champs}
+          </FeuilleFormulaire>
+        )}
+      </div>
+    );
+
   return (
     <div className={cn("mt-4 flex flex-col gap-4", className)}>
       <DashPanel className="p-4 md:p-5">
@@ -1800,56 +1882,7 @@ export function CreatorMailsAgency({ creator, suggestedAlias, initialThreadId, i
         )}
         {editing ? (
           <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="flex flex-col gap-1.5">
-                <span className={libelle}><TitreChamp>Alias (adresse utilisée avec les marques)</TitreChamp></span>
-                <input value={alias} onChange={(e) => setAlias(e.target.value)} placeholder="prenom@ttpcreators.pro" inputMode="email"
-                  className={champ} />
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className={libelle}><TitreChamp>Libellé Gmail (facultatif, en plus de l'alias)</TitreChamp></span>
-                <Picker size="sm" ariaLabel="Libellé Gmail" className="w-full" value={labelId} onChange={setLabelId}
-                  options={[
-                    { value: "", label: "Aucun" },
-                    ...(labels === null && labelId ? [{ value: labelId, label: settings?.label_name ?? labelId }] : []),
-                    ...(labels ?? []).map((l) => ({ value: l.id, label: l.name })),
-                  ]} />
-              </label>
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <span className={libelle}>Autres adresses (facultatif, ex. son adresse perso)</span>
-              {extras.length > 0 && (
-                <ul className="flex flex-col gap-1.5">
-                  {extras.map((x) => (
-                    <li key={x} className="flex h-9 min-w-0 items-center gap-2 rounded-[12px] border border-input bg-surface pl-3 pr-1">
-                      <AtSign className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                      <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{x}</span>
-                      <button type="button" onClick={() => setExtras(extras.filter((e) => e !== x))} aria-label={`Retirer ${x}`}
-                        className="grid h-7 w-7 shrink-0 place-items-center rounded-[9px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div className="flex min-w-0 flex-wrap gap-2">
-                <input value={newAddress} onChange={(e) => setNewAddress(e.target.value)} placeholder="prenom.nom@gmail.com" inputMode="email" autoComplete="off"
-                  aria-label="Autre adresse"
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      addExtra();
-                    }
-                  }}
-                  className={cn(champ, "min-w-0 flex-1 basis-[200px]")} />
-                <button type="button" onClick={addExtra} disabled={!newAddress.trim()} className={btnClair}>
-                  <Plus className="h-3.5 w-3.5" /> Ajouter une adresse
-                </button>
-              </div>
-            </div>
-            <p className="text-[12px] leading-snug text-muted-foreground">
-              Il verra uniquement les échanges où une de ses adresses apparaît (expéditeur, destinataire ou copie) et ceux qui portent ce libellé. Lecture seule : il ne peut ni répondre ni supprimer.
-            </p>
+            {champs}
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setEditing(false)} className={btnClair}>Annuler</button>
               <button type="button" onClick={() => void submit()} disabled={saving} className={btnBleu}>
@@ -1883,7 +1916,7 @@ export function CreatorMailsAgency({ creator, suggestedAlias, initialThreadId, i
                 role="switch"
                 aria-checked={!!settings?.enabled}
                 disabled={!linked || saving}
-                onClick={() => void save({ enabled: !settings?.enabled }).then((ok) => ok && toast(settings?.enabled ? "Section Mails masquée" : "Section Mails activée ✓"))}
+                onClick={basculer}
                 className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors", settings?.enabled ? "bg-primary" : "bg-faint/40")}
               >
                 <span className={cn("absolute top-0.5 h-4 w-4 rounded-full transition-all", settings?.enabled ? "left-[18px] bg-primary-foreground" : "left-0.5 bg-white")} />
@@ -1893,10 +1926,7 @@ export function CreatorMailsAgency({ creator, suggestedAlias, initialThreadId, i
         )}
       </DashPanel>
 
-      {linked && !editing && (
-        <CreatorMailbox creator={creator} mode="agency" creatorSees={!!settings?.enabled} initialThreadId={initialThreadId} initialFilter={initialFilter}
-          alias={settings?.alias} aliases={settings?.aliases} />
-      )}
+      {!editing && boite}
     </div>
   );
 }

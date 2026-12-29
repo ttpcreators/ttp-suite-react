@@ -14,7 +14,7 @@ import { useEffect, useRef } from "react";
  */
 export type OpenIntent = "todo:new" | "todo:open" | "cs-todo:open" | "collab:new" | "collab:open" | "collab:recap" | "mail:open" | "collabs:tab" | "cs-missions:tab" | "dm:open" | "brief:new" | "brief:open" | "facture:open" | "contacts:chercher" | "contacts:marque" | "proposition:open" | "page-vente:open" | "page-vente:deal"
   // Le « + » de la barre du bas (téléphone) : ouvre le formulaire vide de la page.
-  | "nouvelles:donner" | "mail:new" | "contact:new" | "event:new" | "roster:new"
+  | "todo:qui" | "agents:valider" | "nouvelles:donner" | "mail:new" | "contact:new" | "event:new" | "roster:new"
   // Un rendez-vous précis (widget de l'iPhone) : l'agenda se place sur son jour et ouvre sa fiche.
   | "event:open";
 

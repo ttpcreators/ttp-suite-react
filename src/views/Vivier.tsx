@@ -23,7 +23,7 @@ import { inRoster, rosterRow } from "@/lib/scoutToRoster";
 import { useLiveKey } from "@/lib/useLive";
 import { getCache, setCache } from "@/lib/viewCache";
 import { useAppStateKey, getAppStateKey, mergeAppStateKey } from "@/lib/appState";
-import GlassStatChart from "@/components/ui/glass-stat-chart";
+import CarteCourbe from "@/components/ui/carte-courbe";
 import { Mail, Pencil, Trash2, X, Send, PenLine, ArrowUpRight, Plus, Camera, Hash, Globe, Search, Check, ChevronDown, Copy } from "@/components/icons";
 import { igWhyText, fmtEr, fmtPerWeek, noteQuota } from "@/lib/instagram";
 import { MetaQuotaBadge } from "@/components/MetaQuotaBadge";
@@ -85,7 +85,7 @@ const KIND = {
     catLabel: "Catégorie", catPh: "Ex : Mode, Sport, Beauté", allCats: "Toutes les catégories",
     namePh: "Ex : Léna Marchand", handlePh: "@lena.mrchd", emailPh: "lena@email.com",
     newTitle: "Nouveau créateur à suivre", editTitle: "Modifier le créateur",
-    empty: "Ton scouting est vide. Ajoute des créateurs à repérer / solliciter le jour où tu en as besoin.",
+    empty: "Aucun créateur repéré.",
   },
   sportifs: {
     table: "athlete_pool", cache: "vivier-sportifs", track: "athleteTracking",
@@ -93,7 +93,7 @@ const KIND = {
     catLabel: "Sport", catPh: "Ex : Football, Tennis, Boxe", allCats: "Tous les sports",
     namePh: "Ex : Yanis Benali", handlePh: "@yanis.bnl", emailPh: "yanis@email.com",
     newTitle: "Nouveau sportif à suivre", editTitle: "Modifier le sportif",
-    empty: "Aucun sportif pour l'instant. Ajoute ceux que tu repères : sport, club, niveau, Instagram.",
+    empty: "Aucun sportif repéré.",
   },
 } as const;
 const LEVELS = ["Pro", "Semi-pro", "Espoir", "Amateur"];
@@ -818,31 +818,16 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
           )}
 
           {/* Suivi des abonnés : courbe, ajout et liste des relevés */}
-          <div className="mt-5">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-[15px] font-semibold text-foreground">Évolution des abonnés</span>
-              {g != null && g !== 0 && (
-                <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", g > 0 ? "bg-foreground/[0.08] text-foreground" : "bg-field text-muted-foreground")} title="Depuis le relevé précédent">
-                  {growthText(g)}
-                </span>
-              )}
-            </div>
-            {snaps.length >= 2 ? (
-              <GlassStatChart
-                title="Abonnés"
-                subtitle={`${snaps.length} relevés`}
-                points={snaps.map((sn) => ({ label: frShort(sn.date), value: sn.value }))}
-                format={(n) => Math.round(n).toLocaleString("fr-FR")}
-                height={170}
-                defaultType="area"
-              />
-            ) : (
-              <div className="rounded-[20px] border border-dashed border-border px-3 py-4 text-center text-[12px] text-muted-foreground">
-                {snaps.length === 1
-                  ? `${snaps[0].value.toLocaleString("fr-FR")} abonnés · ajoute un 2ᵉ relevé pour voir la courbe.`
-                  : "Aucun relevé. Note le nombre d'abonnés à chaque fois que tu regardes son compte."}
-              </div>
-            )}
+          <div className="-mx-5 mt-5">
+            <CarteCourbe
+              titre="Abonnés"
+              droite={g != null && g !== 0 ? <span className="font-normal text-muted-foreground">{growthText(g)} au dernier relevé</span> : undefined}
+              aide="Note le nombre d'abonnés à chaque fois que tu regardes son compte."
+              points={snaps.map((sn) => ({ label: frShort(sn.date), t: Date.parse(sn.date) || undefined, value: sn.value }))}
+              format={(n) => Math.round(n).toLocaleString("fr-FR")}
+            />
+          </div>
+          <div>
 
             {/* Ajouter un relevé */}
             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -910,7 +895,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
       {toRoster && (
         <ConfirmDialog
           title="Ajouter au roster"
-          message={`Ajouter ${toRoster.name} au roster avec ses chiffres du scouting ? Aucun accès n'est créé : tu le donnes ensuite depuis la page Accès.`}
+          message={`Ajouter ${toRoster.name} au roster avec ses chiffres du scouting ? Tu lui donneras son accès ensuite.`}
           confirmLabel="Ajouter"
           onCancel={() => setToRoster(null)}
           onConfirm={() => {

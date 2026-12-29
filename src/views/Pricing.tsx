@@ -304,7 +304,7 @@ export function Pricing() {
       const [platform, format] = key.split(".") as [PlatKey, string];
       return { key, label: lineLabel(platform, format), qty: 1, views: parseFollowers(tarifViews(format, audOf(platform))) };
     });
-    if (opts.length < 2) return toast("Pas assez de chiffres pour 3 options : il manque les vues des stories ou du TikTok de ce créateur");
+    if (opts.length < 2) return toast("Il manque ses vues en story ou sur TikTok");
     const ok = putInvoicePrefill({
       creator: selName ?? "", brand: deal.brand.trim(), lines: tarifQuoteLines(opts[0].result), doc: "devis",
       options: opts.map((o) => ({ titre: o.titre, resume: o.resume, lines: tarifQuoteLines(o.result) })),
@@ -513,7 +513,7 @@ export function Pricing() {
                 <StepNum n={2} />
                 Données du créateur
                 <HelpTip title="Données du créateur">
-                  <p>Vues médianes des 10 derniers contenus, hors viraux et boostés. Les chiffres repris du media kit ou des relevés automatiques sont des moyennes : à vérifier.</p>
+                  <p>Ses vues habituelles sur 10 contenus, sans les vidéos virales. À vérifier.</p>
                   <p>Une donnée manquante est signalée dans le résultat, jamais estimée.</p>
                 </HelpTip>
               </div>
@@ -675,7 +675,7 @@ export function Pricing() {
                     <span className={cn(LBL, "flex items-center gap-1.5")}>
                       Paid media (+{grid.paidPct} % par mois)
                       <HelpTip title="Paid media">
-                        <p>Pub depuis le compte du créateur : whitelisting, Spark Ads, partenariat sponsorisé. Ligne séparée du devis.</p>
+                        <p>La marque paie pour diffuser depuis le compte du créateur. À part dans le devis.</p>
                       </HelpTip>
                     </span>
                     <Stepper label="Paid media" value={deal.paidMonths} onChange={(n) => setD({ paidMonths: n })} max={12} unit={monthsLabel} />
@@ -1074,7 +1074,7 @@ function RatesEditor({ rates, onClose }: { rates: RateOverrides; onClose: () => 
   const errOf = (key: string): string => {
     const o = draft[key];
     if (!o) return "";
-    if (o.cpm && !(o.cpm[0] > 0 && o.cpm[1] >= o.cpm[0])) return "Fourchette invalide : le minimum doit être supérieur à 0 et ne pas dépasser le maximum.";
+    if (o.cpm && !(o.cpm[0] > 0 && o.cpm[1] >= o.cpm[0])) return "Le minimum doit être plus petit que le maximum.";
     if (o.rate !== undefined && !(o.rate > 0 && o.rate <= 3)) return "Part des abonnés invalide : entre 1 et 300 %.";
     return "";
   };

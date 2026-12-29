@@ -105,8 +105,8 @@ export function CollabTakeCard({ collab }: { collab: { id: string; brand: string
           Ce que je prends
           <HelpTip title="Ce que je prends">
             <p>Ta commission HT sur cette collab, les cotisations URSSAF de la micro-entreprise ({pct(socialRate(settings))}, réglage de la page Compta) et ce qu'il te reste.</p>
-            <p>« Agence encaisse » : la marque paie l'agence, qui reverse la part du créateur. « Créateur encaisse » : la marque paie le créateur, et « Créer la facture » prépare la facture de ta commission au créateur.</p>
-            <p>Quand l'agence encaisse, la facture à la marque est faite au nom de l'agence (tout le HT compte dans ton chiffre d'affaires) ou au nom du créateur, en mandat (seule ta commission compte, la facture porte son nom et la mention du mandat).</p>
+            <p>« Agence » : la marque paie l'agence, qui paie le créateur. « Créateur » : la marque paie le créateur, et tu lui factures ta commission.</p>
+            <p>La facture peut être au nom de l'agence (tout compte dans ton chiffre d'affaires) ou au nom du créateur (seule ta commission compte).</p>
             {take.estimated ? <p>Pas encore de facture reliée : estimation sur le cachet.</p> : null}
           </HelpTip>
         </h3>
