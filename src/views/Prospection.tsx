@@ -982,12 +982,12 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
             (row) => stageKey(row.stage) === stage,
           );
           return (
-            <div key={stage}>
+            <section key={stage}>
               <div className="flex items-center justify-between px-1.5 pb-3">
-                <span className="text-[12px] font-medium text-foreground">
+                <h3 className="text-[12px] font-medium text-foreground">
                   {stageLabel(stage)}
-                </span>
-                <span className="text-[10px] font-semibold text-muted-foreground">
+                </h3>
+                <span className="text-[10px] font-semibold tabular-nums text-muted-foreground">
                   {cards.length}
                 </span>
               </div>
@@ -996,7 +996,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                   <div
                     key={card.id}
                     className={cn(
-                      "rounded-xl bg-surface p-3.5 transition-colors hover:bg-rowhover iphone:rounded-[26px] iphone:px-4",
+                      "rounded-xl bg-surface p-3.5 transition-colors hover:bg-rowhover iphone:rounded-[24px] iphone:px-4",
                     )}
                   >
                     <div className="flex items-center gap-2">
@@ -1082,7 +1082,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                   </div>
                 ))}
               </div>
-            </div>
+            </section>
           );
         })}
       </div>

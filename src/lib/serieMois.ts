@@ -1,6 +1,6 @@
 /*
- * La petite courbe de la tuile du mois (app iPhone, 29 déc. 2026) : un total par mois, puis une
- * suite de tirets qui suit ces totaux. Calcul pur ; le dessin est dans src/components/tuile-mois.tsx.
+ * Les six barres du chiffre du mois (accueils de l'app iPhone, 29 déc. 2026) : un total par mois.
+ * Calcul pur ; le dessin est dans src/components/accueil-iphone.tsx.
  */
 
 export type MoisTotal = { mois: string; total: number };
@@ -22,15 +22,9 @@ export function serieMois(entrees: readonly { date: string | null | undefined; m
   return Array.from({ length: n }, (_, i) => decalerMois(mois, i - n + 1)).map((m) => ({ mois: m, total: Math.max(0, totaux.get(m) ?? 0) }));
 }
 
-/** Hauteur (0 en bas, 1 en haut) de chacun des `nb` tirets, adoucie d'un mois à l'autre. Vide si tout est à zéro. */
-export function hauteursTirets(serie: readonly MoisTotal[], nb = 22): number[] {
+/** Hauteur (1 = le plus haut) de chaque barre ; un mois à zéro garde un petit pied. Vide si tout est à zéro. */
+export function hauteursBarres(serie: readonly MoisTotal[]): number[] {
   const max = Math.max(0, ...serie.map((s) => s.total));
-  if (!max || serie.length < 2 || nb < 2) return [];
-  return Array.from({ length: nb }, (_, i) => {
-    const x = (i / (nb - 1)) * (serie.length - 1);
-    const g = Math.min(Math.floor(x), serie.length - 2);
-    const f = x - g;
-    const doux = f * f * (3 - 2 * f);
-    return (serie[g].total + (serie[g + 1].total - serie[g].total) * doux) / max;
-  });
+  if (!max || serie.length < 2) return [];
+  return serie.map((s) => Math.max(0.08, s.total / max));
 }

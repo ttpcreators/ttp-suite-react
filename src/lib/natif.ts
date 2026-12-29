@@ -18,8 +18,8 @@ type Pont = {
   pastille(o: { nombre: number }): Promise<void>;
   fermerNotifs(o: { debut?: string; tags?: string[] }): Promise<void>;
   barre(o: {
-    onglets: { id: string; titre: string; icone: string | null; pastille: string | null }[];
-    rond?: { titre: string; icone: string | null; pastille: string | null; actif: boolean; actions: { id: string; titre: string; icone: string | null }[] };
+    onglets: { id: string; titre: string; symbole: string | null; icone: string | null; pastille: string | null }[];
+    rond?: { titre: string; symbole: string | null; icone: string | null; pastille: string | null; actif: boolean; actions: { id: string; titre: string; symbole: string | null; icone: string | null }[] };
     actif: string; sombre: boolean; pastille: string;
   }): Promise<void>;
   barreVisible(o: { visible: boolean; anime: boolean }): Promise<void>;

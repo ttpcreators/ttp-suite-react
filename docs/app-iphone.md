@@ -86,12 +86,24 @@ Codés et essayés dans le simulateur le 29 décembre 2026. Règles :
 - widgets agence : Prochain, À encaisser (fondateurs seulement), Ma journée (moyen, grand),
   À traiter ; widgets créateur : À publier, Mes gains, Mes missions, À faire ;
 - écran verrouillé : le prochain rendez-vous ou la prochaine publication, et deux compteurs ;
-- montants masqués quand l'iPhone est verrouillé ; tâches à cocher dans le widget ; couleurs et
-  icônes de l'app, clair et sombre, rouge pour l'argent en retard seulement.
+- montants masqués quand l'iPhone est verrouillé ; tâches à cocher dans le widget.
+
+**Dessin des widgets** (refait le 29 décembre 2026, sur un modèle donné par Marc) : une phrase en
+grand sur fond noir, les mots qui comptent en blanc, les mots de liaison en gris, une petite icône
+d'iOS dans la phrase. Une seule couleur : rouge pour l'argent en retard. Le texte prend la plus
+grande taille qui tient (`Ajuste`), rien n'est jamais coupé.
+
+- Réglage « Fond : Noir ou Verre » : appui long sur le widget › Modifier le widget.
+- Vrai verre d'Apple (le fond d'écran se voit à travers) : seulement si l'écran d'accueil de l'iPhone
+  est en « Transparent » (appui long › Modifier › Personnaliser). iOS ne laisse aucune app le forcer.
+  Sinon, « Verre » donne un gris dépoli opaque (vu dans le simulateur, iOS 27).
 
 ### Où est le code
 
 - `ios/App/TTPWidgets/` : l'extension des widgets (iOS 17 ou plus ; l'app reste en iOS 16).
+  `Style.swift` : les phrases (`Mot`, `Phrase`, `Ajuste`) et les deux fonds (`Encre`). `Vues.swift` :
+  ce que dit chaque widget. `Verrou.swift` : l'écran verrouillé. `TTPWidgets.swift` : la liste des
+  widgets, leur réglage et l'heure de mise à jour.
   `ios/App/Partage/Magasin.swift` : ce que l'app et les widgets se partagent (App Group
   `group.pro.ttpcreators.suite`).
 - `src/lib/widgetsApp.ts` : ce qui s'affiche, calculé dans l'app (testé). L'app l'écrit quand ses
@@ -128,26 +140,31 @@ Le site ne change pas : tout tient à la classe `app-iphone`, posée sur `<html>
 (`src/lib/appNative.ts`), et à la variante Tailwind `iphone:` (`src/index.css`).
 
 - **Barre du bas** : `ios/App/App/TTPBarre.swift` (capsule de verre, rond « + » avec un vrai menu
-  d'iOS), pilotée par `src/lib/barreNative.ts`. La barre web reste dessous, invisible : elle sert de
+  d'iOS, icônes SF Symbols : table `SYMBOLES`), pilotée par `src/lib/barreNative.ts`. La barre web reste dessous, invisible : elle sert de
   source et de secours. Sur un téléphone, la to-do de l'agence est sortie de la barre (Menu ›
   Favoris pour la remettre).
 - **Vibrations** : `src/lib/haptics.ts` et `TTPVibration`, au toucher d'un bouton, d'un onglet, d'un
   interrupteur.
 - **Cartes et champs** : cartes blanches à plat sur le gris, champs gris sans trait, onglets
   segmentés (`data-piste`, `data-pouce`). Une nouvelle page suit ces règles sans rien ajouter.
-- **Bento** (demande de Marc, avec une image de référence) : des tuiles très arrondies (26 px,
-  `--tuile`) presque collées (5 px, `--joint`), une information par tuile, sans trait ni ombre, en
-  clair comme en sombre. Règles dans `src/index.css`, bloc « Bento de l'app iPhone » :
-  - une liste : classe `lignes` (ou `divide-y`) sur son conteneur, chaque ligne devient une tuile ;
-    rien ne change dans une fenêtre ni dans une carte qui a déjà sa marge (`p-4`…) ;
-  - un titre de groupe parmi les lignes : `data-titre`, il se pose sur le fond ;
-  - des chiffres clés : classe `tuiles` sur la grille (`tuiles quatre` pour quatre petites cases) ;
-  - la tuile bordeaux du mois et les demi-tuiles des deux accueils : `TuileMois`, `DemiTuiles`,
-    `DemiTuile` (`src/components/tuile-mois.tsx`), courbe en tirets calculée par
-    `src/lib/serieMois.ts`. Une seule tuile bordeaux par page ;
-  - boutons, filtres et recherche : carrés arrondis de 16 px (`--commande`), comme la barre du haut ;
-  - textes : 17 un titre, 16 une ligne, 14 un détail, 13 une légende, 12 au plus petit ; deux
-    graisses seulement (400 et 500).
+- **Style « claire façon Apple »** (choisi par Marc sur trois maquettes, 29 décembre 2026 ; il
+  remplace le bento et sa tuile bordeaux, refusés) : fond gris clair, cartes blanches de 24 px
+  (`--tuile`) sans trait ni ombre, 10 px entre deux cartes (`--joint`), titres posés sur le fond.
+  En sombre : fond noir, cartes `#1c1c1e`. Règles dans `src/index.css`, blocs `.app-iphone` :
+  - une liste : classe `lignes` (ou `divide-y`) sur son conteneur, une seule carte et un filet
+    entre deux lignes. Le filet part du texte : `iphone:[--retrait:52px]` quand la ligne commence
+    par une icône. Rien ne change dans une fenêtre ni dans une carte qui a déjà sa marge (`p-4`…) ;
+  - un titre de section : `h2` ou `h3` en tête de sa `section`, 21 px, son nombre en gris juste à
+    côté (`tabular-nums`) ; parmi les lignes d'une liste, `data-titre` ;
+  - des chiffres clés : classe `tuiles` sur la grille, une carte par chiffre (`tuiles quatre` pour
+    quatre petites cases dans une seule carte) ;
+  - les deux accueils : `CarteMontant`, `BlocAccueil`, `LigneACocher`, `CarteRdv`
+    (`src/components/accueil-iphone.tsx`), barres calculées par `src/lib/serieMois.ts` ;
+  - boutons, filtres, onglets et recherche : en gélule, comme la barre du bas ;
+  - textes : 34 le titre de la page, 21 une section, 17 une ligne, 15 un détail, 12 au plus petit ;
+    deux graisses seulement (400 et 500).
+- **Haut de l'écran** : sur un onglet du bas de l'agence, un seul bouton, le logo (`BoutonLogo`). Il
+  ouvre le Menu, où sont la recherche et les notifications ; leur nombre est posé dessus.
 - **Retour d'une fiche** : `RetourFiche` (`src/components/mobile/retour-fiche.tsx`) met le bouton
   retour et les actions de la fiche dans la barre du haut ; sur le site, il rend le bouton d'origine.
 - **Clavier** : pas de barre ▲▼✓ (`CapacitorView.swift`) ; toucher la page ou la glisser vers le bas

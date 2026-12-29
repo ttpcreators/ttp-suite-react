@@ -82,10 +82,10 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
     // MARK: Barre de menu et vibrations
 
     @objc func barre(_ call: CAPPluginCall) {
-        let onglets = (call.getArray("onglets", JSObject.self) ?? []).compactMap(TTPNatif.ligne)
+        let onglets = (call.getArray("onglets", JSObject.self) ?? []).compactMap { TTPNatif.ligne($0, taille: 19) }
         let rond = call.getObject("rond").map { r in
-            TTPBarre.Rond(titre: r["titre"] as? String ?? "", icone: TTPNatif.image(r["icone"]), pastille: r["pastille"] as? String, actif: r["actif"] as? Bool ?? false,
-                          actions: (r["actions"] as? [JSObject] ?? []).compactMap(TTPNatif.ligne))
+            TTPBarre.Rond(titre: r["titre"] as? String ?? "", icone: TTPNatif.symbole(r["symbole"], taille: 21) ?? TTPNatif.image(r["icone"]), pastille: r["pastille"] as? String, actif: r["actif"] as? Bool ?? false,
+                          actions: (r["actions"] as? [JSObject] ?? []).compactMap { TTPNatif.ligne($0) })
         }
         guard !onglets.isEmpty else { return call.reject("onglets manquants") }
         DispatchQueue.main.async {
@@ -125,12 +125,18 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    private static func ligne(_ o: JSObject) -> TTPBarre.Ligne? {
+    private static func ligne(_ o: JSObject, taille: CGFloat? = nil) -> TTPBarre.Ligne? {
         guard let id = o["id"] as? String, let titre = o["titre"] as? String else { return nil }
-        return .init(id: id, titre: titre, icone: image(o["icone"]), pastille: o["pastille"] as? String)
+        return .init(id: id, titre: titre, icone: symbole(o["symbole"], taille: taille) ?? image(o["icone"]), pastille: o["pastille"] as? String)
     }
 
     /// Icône dessinée par la page (PNG en base64, 3 pixels par point), teintée par iOS.
+    /// Une icône d'iOS (SF Symbols) ; `taille` absente : la taille du système, pour un menu.
+    private static func symbole(_ v: Any?, taille: CGFloat?) -> UIImage? {
+        guard let nom = v as? String else { return nil }
+        return UIImage(systemName: nom, withConfiguration: taille.map { UIImage.SymbolConfiguration(pointSize: $0, weight: .medium) })
+    }
+
     private static func image(_ v: Any?) -> UIImage? {
         guard let t = v as? String, let d = Data(base64Encoded: t) else { return nil }
         return UIImage(data: d, scale: 3)?.withRenderingMode(.alwaysTemplate)

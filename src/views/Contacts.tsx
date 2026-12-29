@@ -1413,7 +1413,7 @@ export function Contacts() {
                     ouvrirMarque(marqueDe(row));
                   }}
                   title={`Voir ${title}`}
-                  className="block max-w-full truncate text-left text-[14px] font-semibold text-foreground underline-offset-4 hover:underline iphone:min-h-0!"
+                  className="block max-w-full truncate text-left text-[14px] font-semibold text-foreground underline-offset-4 hover:underline iphone:-my-2.5! iphone:min-h-0!"
                 >
                   {title}
                 </button>

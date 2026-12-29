@@ -85,8 +85,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { Kbd } from "@/components/ui/kbd";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { toast } from "@/components/ui/toast";
-import { DemiTuile, DemiTuiles, TuileMois } from "@/components/tuile-mois";
-import { PointsArgent, PointsPersonnes, PointsPlanning } from "@/components/icons/points";
+import { BlocAccueil, CarteMontant, CarteRdv } from "@/components/accueil-iphone";
 import { serieMois } from "@/lib/serieMois";
 import { formatEuro } from "@/lib/money";
 import { resultatsMois } from "@/lib/apporteurs";
@@ -1046,7 +1045,7 @@ export function Aujourdhui() {
     toast(`Facture ${iv.ref} : Payée`);
   };
 
-  const finishTodo = async (it: TodayItem) => {
+  const finishTodo = async (it: Pick<TodayItem, "todo">) => {
     const t = it.todo;
     if (!t || busy) return;
     haptic("succes");
@@ -1296,13 +1295,12 @@ export function Aujourdhui() {
   const aFaire = complet.filter(needsAction);
   const mois = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(now).slice(0, 7);
   const resultats = collabs && !restricted.includes("objectifs") ? resultatsMois(collabs.map((c) => ({ id: c.id, brand: c.brand, ht: cachetAmount(c.cachet), created_at: c.created_at ?? null, status: c.status })), null, mois) : null;
-  const bento = estMiseEnPageIphone() && !!resultats;
+  const natif = estMiseEnPageIphone();
   const phrase = phraseDuJour({
     choses: aFaire.length,
     marques: marques.length,
     retard: aFaire.filter((i) => (i.lateDays ?? 0) > 0).length,
-    // App iPhone : le mois a sa propre tuile (TuileMois), la phrase ne le répète pas.
-    mois: resultats?.cible && !bento ? { nom: new Intl.DateTimeFormat("fr-FR", { month: "long" }).format(new Date(`${mois}-15T12:00:00`)), signe: resultats.signeHt, cible: resultats.cible } : null,
+    mois: resultats?.cible ? { nom: new Intl.DateTimeFormat("fr-FR", { month: "long" }).format(new Date(`${mois}-15T12:00:00`)), signe: resultats.signeHt, cible: resultats.cible } : null,
   });
   const paliers = cheminPaiement({ prospects: canPipeline ? prospects : null, collabs, factures: money ? invoices : null });
   const ouvrirPalier = (id: Palier["id"]) => {
@@ -1327,11 +1325,9 @@ export function Aujourdhui() {
     return m != null && m >= minutesNow;
   });
   const noteRdv = prochain ? `Prochain à ${prochain.heure}` : rdvDuJour.length ? "Plus rien à heure fixe" : undefined;
-  // App iPhone : la courbe du mois (signé HT, 6 mois) et les factures encore à encaisser.
+  // App iPhone : les six barres du mois (signé HT).
   const nomDuMois = new Intl.DateTimeFormat("fr-FR", { month: "long" }).format(new Date(`${mois}-15T12:00:00`));
-  const moisCourt = (m: string) => new Intl.DateTimeFormat("fr-FR", { month: "short" }).format(new Date(`${m}-15T12:00:00`));
   const serieSigne = serieMois((collabs ?? []).filter((c) => c.status !== "perdue").map((c) => ({ date: c.created_at, montant: cachetAmount(c.cachet) })), mois);
-  const aEncaisser = (invoices ?? []).filter((i) => !["payee", "annulee", "brouillon"].includes(i.status ?? "")).length;
   // Seulement ce que la phrase du haut ne dit pas (elle donne déjà le « à faire », le retard et le mois).
   const chiffres: ChiffreCle[] = [
     { label: "Collabs en cours", valeur: enCours.length, onClick: () => go("collabs") },
@@ -1347,6 +1343,11 @@ export function Aujourdhui() {
     requestIntent("todo:open", id);
     go("todo");
   };
+  /** Le rond devant une tâche (app iPhone) : la même fin de tâche que « C'est fait ». */
+  const cocherTache = async (id: string) => {
+    const todo = (todos ?? []).find((x) => x.id === id);
+    if (todo) await finishTodo({ todo });
+  };
   const prendreTache = async (id: string) => {
     if (!moi) return;
     const err = await prendre(id, moi);
@@ -1357,35 +1358,23 @@ export function Aujourdhui() {
   return (
     <div ref={rootRef}>
       {header}
-      <PhraseDuJour morceaux={phrase} />
-      {bento && resultats ? (
-        <>
-          <TuileMois
-            titre={nomDuMois.charAt(0).toUpperCase() + nomDuMois.slice(1)}
-            colonnes={[
-              { label: "Collabs", valeur: enCours.length, onClick: () => go("collabs") },
-              { label: "Rendez-vous", valeur: rdvDuJour.length, onClick: () => go("planning") },
-              { label: "À relancer", valeur: marques.length, onClick: () => go("prospection") },
-            ]}
-            label="Signé"
+      {natif ? (
+        resultats && (
+          <CarteMontant
+            label={`Signé en ${nomDuMois}`}
             valeur={formatEuro(resultats.signeHt)}
-            note={resultats.cible ? `sur ${formatEuro(resultats.cible)}` : undefined}
+            note={!resultats.cible ? undefined : resultats.signeHt > resultats.cible ? "Objectif dépassé" : resultats.signeHt === resultats.cible ? "Objectif atteint" : `Objectif ${formatEuro(resultats.cible)}`}
+            ton={resultats.cible && resultats.signeHt >= resultats.cible ? "ok" : undefined}
             serie={serieSigne}
-            bornes={[moisCourt(serieSigne[0].mois), moisCourt(mois)]}
             ouvrir="Ouvrir les objectifs"
             onOpen={() => go("objectifs")}
           />
-          <DemiTuiles className="mt-[var(--joint)]">
-            <DemiTuile icon={PointsPlanning} titre="Planning" detail={noteRdv ?? "Rien aujourd'hui"} onClick={() => go("planning")} />
-            {money ? (
-              <DemiTuile icon={PointsArgent} titre="Factures" detail={aEncaisser ? `${aEncaisser} en attente` : "Tout est payé"} onClick={() => go("facturation")} />
-            ) : (
-              <DemiTuile icon={PointsPersonnes} titre="Roster" detail="Les créateurs" onClick={() => go("roster")} />
-            )}
-          </DemiTuiles>
-        </>
+        )
       ) : (
-        <ChiffresCles items={chiffres} />
+        <>
+          <PhraseDuJour morceaux={phrase} />
+          <ChiffresCles items={chiffres} />
+        </>
       )}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
@@ -1393,7 +1382,18 @@ export function Aujourdhui() {
           {/* « Mes tâches » d'abord : ses lignes viennent du cache et s'affichent tout de suite. « Qui attend
               une réponse » arrive une à deux secondes plus tard ; placé au-dessus, il poussait « Mes tâches »
               hors de l'écran (Marc, 22/12 : « Mes tâches disparaît »). Puis les envois du jour (fondateurs). */}
-          {mesCartes && <MesTaches {...mesCartes} onOpen={ouvrirTache} onPrendre={(id) => void prendreTache(id)} />}
+          {mesCartes && <MesTaches {...mesCartes} onOpen={ouvrirTache} onPrendre={(id) => void prendreTache(id)} onCocher={cocherTache} />}
+          {natif && (
+            <BlocAccueil titre="Rendez-vous" compte={rdvDuJour.length}>
+              <div className="flex flex-col gap-2.5">
+                {rdvDuJour.length === 0 && <CarteRdv titre="Rien de prévu aujourd'hui" quand="" fait onClick={() => go("planning")} />}
+                {rdvDuJour.map((r) => {
+                  const m = parseTime(r.heure);
+                  return <CarteRdv key={r.id} titre={r.titre} detail={r.detail} quand={r.heure} fait={m != null && m < minutesNow} onClick={() => go("planning")} />;
+                })}
+              </div>
+            </BlocAccueil>
+          )}
           <QuiAttend voitAgent={canAgent} />
           {canAgent && <EnvoisDuJour />}
           <div ref={listRef} tabIndex={-1} role="listbox" aria-label="Actions à traiter" className="outline-none">
@@ -1408,7 +1408,7 @@ export function Aujourdhui() {
               shownSections.map((s) => (
                 <section key={s.id} className="mb-6">
                   <div className="divide-y divide-border overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
-                    <div className="flex items-baseline justify-between gap-3 px-4 py-3 sm:px-5">
+                    <div data-titre className="flex items-baseline justify-between gap-3 px-4 py-3 sm:px-5">
                       <h2 className="flex items-center gap-2 text-[17px] font-medium leading-tight text-foreground">
                         {/* Un soleil à côté de « Aujourd'hui » (Marc, 22/12). */}
                         {s.id === "today" && <Sun className="h-[18px] w-[18px] text-foreground" aria-hidden />}
@@ -1470,7 +1470,7 @@ export function Aujourdhui() {
           {/* Mobile et tablette : le chemin passe sous la liste */}
           {!isLg && (
             <div className="mb-6 mt-4 flex flex-col gap-5">
-              <AgendaDuJour rdv={rdvDuJour} onOpen={() => go("planning")} />
+              {!natif && <AgendaDuJour rdv={rdvDuJour} onOpen={() => go("planning")} />}
               <CollabsParEtape compte={parEtape} onOpen={() => go("collabs")} />
               <CheminPaiement paliers={paliers} onOpen={ouvrirPalier} />
             </div>

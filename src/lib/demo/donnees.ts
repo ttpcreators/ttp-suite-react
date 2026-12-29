@@ -2,6 +2,7 @@
  * Les exemples de la démonstration (voir `etat.ts`). Tout est inventé : personnes, marques,
  * montants et messages. Les dates suivent le jour où on l'ouvre.
  */
+import { STEP_COUNT } from "../collabs";
 import { COMPTE_DEMO, type RoleDemo } from "./etat";
 
 export type Ligne = Record<string, unknown>;
@@ -70,6 +71,13 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
     id: uid("2", i + 1), brand, creator: nom(c), contact: null, title, deliverables, cachet: euros(montant), step, status: "active", brief_id: i < 4 ? uid("5", i + 1) : null, note: null, sort_order: i, created_at: iso(-30 + i * 2), updated_at: iso(-(i % 5)),
   }));
 
+  // Des collabs terminées, sur les cinq mois d'avant : les six barres de l'accueil racontent une histoire.
+  const TERMINEES: [string, number, string, number, number][] = [["Maison Alba", 1, "Collection d'automne", 4200, 1], ["Alpa Outdoor", 0, "Carnet de sentier", 3100, 1], ["Orizon Nutrition", 5, "Rentrée active", 5400, 2], ["Brise Eyewear", 2, "Lumière d'octobre", 3600, 3], ["Studio Velta", 3, "Cours en plein air", 4800, 4], ["Lueur Bien-être", 6, "Été doux", 2600, 5]];
+  const auMois = (n: number) => { const d = new Date(iso(0)); d.setDate(10); d.setMonth(d.getMonth() - n); return d.toISOString(); };
+  collabs.push(...TERMINEES.map(([brand, c, title, montant, mois], i) => ({
+    id: uid("2", 50 + i), brand, creator: nom(c), contact: null, title, deliverables: "1 Reel", cachet: euros(montant), step: STEP_COUNT, status: "active", brief_id: null, note: null, sort_order: 50 + i, created_at: auMois(mois), updated_at: auMois(mois),
+  })));
+
   const TACHES: [string, number, number | null, "haute" | "moyenne" | "basse", boolean?][] = [
     ["Valider la vidéo de Nina pour Maison Alba", 0, 0, "haute"],
     ["Envoyer le brief à Théo", 0, 1, "moyenne"],
@@ -118,8 +126,12 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
   const CONTACTS: [string, string, string][] = [["Maison Alba", "Claire Aubert", "Responsable influence"], ["Orizon Nutrition", "Paul Vidal", "Chef de projet"], ["Studio Velta", "Sarah Klein", "Communication"], ["Alpa Outdoor", "Romain Ruiz", "Partenariats"], ["Brise Eyewear", "Julie Moreau", "Marketing"], ["Lueur Bien-être", "Anna Tessier", "Responsable de marque"], ["Cime Équipement", "Louis Garnier", "Partenariats"]];
   const contacts = CONTACTS.map(([brand, person, r], i) => ({ id: uid("6", i + 1), brand, person, first_name: person.split(" ")[0], last_name: person.split(" ")[1], role: r, tag: "Marque", email: `${sansAccent(person)}@example.com`, phone: null, tone: "cyan", creator: null, instagram: null, city: null, linkedin: null, sort_order: i, created_at: iso(-60), touches: null, ig: null, sequence: null, email_check: null, origine: null, origine_detail: null, last_contacted: iso(-i - 1) }));
 
-  const FACTURES: [string, number, string, number][] = [["TTP-041", 7, "attente", -6], ["TTP-040", 4, "payee", -20], ["TTP-039", 3, "payee", -34], ["TTP-038", 0, "payee", -52]];
-  const invoices = FACTURES.map(([ref, c, status, j], i) => ({ id: uid("7", i + 1), ref, party: collabs[c].brand, amount: collabs[c].cachet, date: jour(j), status, creator: collabs[c].creator, sort_order: i, created_at: iso(j), paid_at: status === "payee" ? jour(j + 15) : null, collab_id: collabs[c].id }));
+  const FACTURES: [string, number, string, number][] = [["TTP-042", 5, "attente", -6], ["TTP-041", 7, "attente", 9], ["TTP-040", 4, "payee", -20], ["TTP-039", 3, "payee", -34], ["TTP-038", 0, "payee", -52]];
+  const invoices = FACTURES.map(([ref, c, status, j], i) => ({ id: uid("7", i + 1), ref, party: collabs[c].brand, amount: collabs[c].cachet, date: jour(j), status, creator: collabs[c].creator, sort_order: i, created_at: iso(Math.min(j, -3)), paid_at: status === "payee" ? jour(j + 15) : null, collab_id: collabs[c].id }));
+
+  // Les factures plus anciennes de Nina : chacun de ses versements a la sienne.
+  const VERSEES: [string, number][] = [["Alpa Outdoor", 1600], ["Orizon Nutrition", 2000], ["Studio Velta", 1200], ["Cime Équipement", 1800]];
+  const anciennes = VERSEES.map(([party, n], i) => ({ id: uid("7", 20 + i), ref: `TTP-0${30 - i}`, party, amount: euros(n), date: jour(-85 - i * 30), status: "payee", creator: nom(0), sort_order: 20 + i, created_at: iso(-100 - i * 30), paid_at: jour(-70 - i * 30), collab_id: null }));
 
   const ideas = ["Trois erreurs avant une course", "Une journée d'entraînement sans filtre", "Mon sac pour un départ à 6 h"].map((text, i) => ({ id: uid("8", i + 1), text, creator: nom(0), status: ["À explorer", "Validée", "À explorer"][i], source: i === 1 ? "creator" : "agency", sort_order: i, subtasks: null, created_at: iso(-5 + i) }));
   const gifting = [["Maison Alba", "Paire de chaussures", "recu"], ["Brise Eyewear", "Lunettes de soleil", "attente"]].map(([brand, product, status], i) => ({ id: uid("9", i + 1), creator: nom(0), brand, product, value: null, contact_name: null, contact_email: null, received_on: jour(-6 - i), content_expected: "1 story", deliverables: "1 story", status, mentions: "À publier avec la mention « Produit offert ».", note: null, source: "agency", sort_order: i }));
@@ -204,7 +216,7 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
       const mes = <T extends Ligne>(l: T[]) => l.filter(aMoi);
       return {
         money: true, creator: { name: nom(0), commission: "20 %", ig: { history: releves, insights: { at: iso(-1), reach: 412_000, views: 986_000, interactions: 38_400 } }, tt: null, yt: null },
-        invoices: mes(invoices), details: {}, payouts: [{ id: "v1", date: jour(-30), amount: 1920 }], collabs: mes(collabs), steps: [], gifting, engagement: [{ date: jour(-33), platform: "instagram", platformLabel: "Instagram", er: "4,9 %" }, { date: jour(-2), platform: "instagram", platformLabel: "Instagram", er: "5,2 %" }],
+        invoices: [...mes(invoices), ...anciennes], details: {}, payouts: [1920, 1280, 1600, 960, 1440].map((amount, i) => ({ id: `v${i + 1}`, date: jour(-30 * (i + 1)), amount })).reverse(), collabs: mes(collabs), steps: [], gifting, engagement: [{ date: jour(-33), platform: "instagram", platformLabel: "Instagram", er: "4,9 %" }, { date: jour(-2), platform: "instagram", platformLabel: "Instagram", er: "5,2 %" }],
       };
     }
     return { ok: true };

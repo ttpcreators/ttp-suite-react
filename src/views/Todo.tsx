@@ -1851,7 +1851,7 @@ export function Todo() {
               <h3 className="text-[13px] font-medium text-foreground">{g.label}</h3>
               <span className="ml-auto text-[12px] font-medium tabular-nums text-muted-foreground">{g.rows.length}</span>
             </div>
-            <ul className="lignes flex flex-col gap-0.5 rounded-[20px] bg-surface p-1.5">{g.rows.map(renderRow)}</ul>
+            <ul className="lignes flex flex-col gap-0.5 iphone:[--retrait:46px] rounded-[20px] bg-surface p-1.5">{g.rows.map(renderRow)}</ul>
           </section>
         ))}
       </div>

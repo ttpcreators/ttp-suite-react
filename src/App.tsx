@@ -12,8 +12,7 @@ import { restoreTabs, navigateTab, addTab, closeTab as closeTabState } from "@/l
 import { prechargerPages } from "@/lib/prechargePages";
 import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 import { GlobalSearch } from "@/components/GlobalSearch";
-import { TtpBrief, TtpCollabs, TtpContacts, TtpMail, TtpMore, TtpPerson, TtpPlanning, TtpSearch, TtpTodo } from "@/components/icons/ttp-icons";
-import { PointsAccueil, PointsCollabs, PointsMessage, PointsPersonnes, PointsPlus } from "@/components/icons/points";
+import { TtpBrief, TtpCollabs, TtpContacts, TtpHome, TtpMail, TtpMore, TtpPerson, TtpPlanning, TtpSearch, TtpTodo } from "@/components/icons/ttp-icons";
 import { CommandPalette } from "@/components/CommandPalette";
 import { openCommandPalette } from "@/lib/commandPalette";
 import { RestrictedViewsContext } from "@/lib/restrictedViews";
@@ -23,6 +22,8 @@ import { UndoSendBar } from "@/components/ui/undo-send";
 import { FactureRelanceHost } from "@/components/facture-relance";
 import { PrevenirCreateurHost } from "@/components/prevenir-createur";
 import { Notifications } from "@/components/ui/notifications";
+import { BoutonLogo } from "@/components/mobile/bouton-logo";
+import { fmtDayTitle } from "@/lib/dates";
 import { useNotifications } from "@/lib/useNotifications";
 import { useNavBadges } from "@/lib/useNavBadges";
 import { useActivityEvents } from "@/lib/useActivityEvents";
@@ -234,10 +235,10 @@ type PhoneTab = { id: ViewId; label: string; icon: IosTab["icon"] };
 // Quatre onglets et un rond « + » (Marc, 29/12/2026, sur un modèle qu'il a choisi). La To-do est sur
 // l'Accueil (« Mes tâches »), dans le menu, et s'ouvre par « + » › « Tâche » ; Alfred est dans le menu.
 const PHONE_TABS: PhoneTab[] = [
-  { id: "aujourdhui", label: "Accueil", icon: PointsAccueil },
-  { id: "collabs", label: "Collabs", icon: PointsCollabs },
-  { id: "roster", label: "Roster", icon: PointsPersonnes },
-  { id: "mails", label: "Messages", icon: PointsMessage },
+  { id: "aujourdhui", label: "Accueil", icon: TtpHome },
+  { id: "collabs", label: "Collabs", icon: TtpCollabs },
+  { id: "roster", label: "Roster", icon: TtpPerson },
+  { id: "mails", label: "Messages", icon: TtpMail },
 ];
 /** Le « + » : ce qu'on crée, dans la page qui le range. Le plus courant d'abord, près du pouce. */
 const PHONE_CREER: { id: OpenIntent; label: string; view: ViewId; icon: IosTab["icon"] }[] = [
@@ -1504,9 +1505,16 @@ export default function App() {
                         <button type="button" onClick={() => { setPhoneScreen(null); setQuery(""); }} className="h-11 px-3 text-[17px] text-primary">Annuler</button>
                       ) : (
                         <>
-                          <IosBarIcon icon={TtpSearch} label="Rechercher" onClick={() => setPhoneScreen("search")} />
-                          <Notifications items={notifs} onDismiss={dismissNotifs} onOpenPage={(p) => select(p as ViewId)} variant="bar" />
-                          {ongletPrincipal && <IosBarIcon icon={TtpMore} label="Menu" dot={menuDot} onClick={() => setPhoneScreen("more")} />}
+                          {/* App iPhone : sur un onglet du bas, un seul bouton, le logo. Il ouvre le Menu, où
+                              vivent la recherche et les notifications (leur nombre est sur le logo). */}
+                          {ongletPrincipal ? (
+                            <BoutonLogo items={notifs} onClick={() => setPhoneScreen("more")} />
+                          ) : (
+                            <>
+                              <IosBarIcon icon={TtpSearch} label="Rechercher" onClick={() => setPhoneScreen("search")} />
+                              <Notifications items={notifs} onDismiss={dismissNotifs} onOpenPage={(p) => select(p as ViewId)} variant="bar" />
+                            </>
+                          )}
                         </>
                       )
                     }
@@ -1530,7 +1538,7 @@ export default function App() {
                                 {NO_PAGE_HEADER.includes(id) ? (
                                   <PhoneKeptView active={id} onOpenCreator={openDetail} />
                                 ) : (
-                                  <PageFrame title={viewTitle(id)} hint={VIEW_HINTS[id]}>
+                                  <PageFrame title={viewTitle(id)} {...(id === "aujourdhui" && estMiseEnPageIphone() ? { surtitre: fmtDayTitle() } : { hint: VIEW_HINTS[id] })}>
                                     <PhoneKeptView active={id} onOpenCreator={openDetail} />
                                   </PageFrame>
                                 )}
@@ -1669,7 +1677,7 @@ export default function App() {
             active={iosActive}
             rond={{
               label: "Créer",
-              icon: PointsPlus,
+              icon: Plus,
               actions: [
                 ...PHONE_CREER.filter((c) => inNav(c.view)).map((c) => ({ id: c.id as string, label: c.label, icon: c.icon, onClick: () => { requestIntent(c.id); phoneSelect(c.view); } })),
                 ...(estMiseEnPageIphone() && canSee("agent") && inNav("agent") ? [{ id: "alfred", label: "Demander à Alfred", icon: AlfredIcon, onClick: () => phoneSelect("agent") }] : []),

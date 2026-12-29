@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fmtAgoDays, fmtAgoSince, fmtDay, fmtDayAny, fmtDayTime } from "./dates";
+import { fmtAgoDays, fmtAgoSince, fmtDay, fmtDayTitle, fmtDayAny, fmtDayTime } from "./dates";
 
 const NOW = new Date(2026, 9, 22, 12);
 
@@ -28,5 +28,12 @@ describe("formats d'affichage", () => {
     expect(fmtDayAny("fin juin", "fr-FR", NOW)).toBe("fin juin");
     expect(fmtDayAny("", "fr-FR", NOW)).toBe("");
     expect(fmtDayAny("—", "fr-FR", NOW)).toBe("");
+  });
+});
+
+describe("fmtDayTitle", () => {
+  it("écrit le jour en entier, avec une majuscule", () => {
+    expect(fmtDayTitle("fr-FR", new Date(2026, 11, 29, 12))).toBe("Mardi 29 décembre");
+    expect(fmtDayTitle("en-GB", new Date(2026, 11, 29, 12))).toMatch(/^Tuesday,? 29 December$/);
   });
 });

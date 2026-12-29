@@ -27,6 +27,7 @@
 		77A1D6E0A1B2C3D4E5F6001B /* Etat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F60002 /* Etat.swift */; };
 		77A1D6E0A1B2C3D4E5F6001C /* Style.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F60003 /* Style.swift */; };
 		77A1D6E0A1B2C3D4E5F6001D /* Vues.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F60004 /* Vues.swift */; };
+		77A1D6E0A1B2C3D4E5F6005D /* Verrou.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F60054 /* Verrou.swift */; };
 		77A1D6E0A1B2C3D4E5F6001E /* TTPWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F60005 /* TTPWidgets.swift */; };
 		77A1D6E0A1B2C3D4E5F60017 /* TTPWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F6000A /* TTPWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -72,6 +73,7 @@
 		77A1D6E0A1B2C3D4E5F60002 /* Etat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Etat.swift; sourceTree = "<group>"; };
 		77A1D6E0A1B2C3D4E5F60003 /* Style.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Style.swift; sourceTree = "<group>"; };
 		77A1D6E0A1B2C3D4E5F60004 /* Vues.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Vues.swift; sourceTree = "<group>"; };
+		77A1D6E0A1B2C3D4E5F60054 /* Verrou.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Verrou.swift; sourceTree = "<group>"; };
 		77A1D6E0A1B2C3D4E5F60005 /* TTPWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TTPWidgets.swift; sourceTree = "<group>"; };
 		77A1D6E0A1B2C3D4E5F60009 /* TTPNatif.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TTPNatif.swift; sourceTree = "<group>"; };
 		77A1D6E0A1B2C3D4E5F600B0 /* TTPBarre.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TTPBarre.swift; sourceTree = "<group>"; };
@@ -146,6 +148,7 @@
 			children = (
 				77A1D6E0A1B2C3D4E5F60005 /* TTPWidgets.swift */,
 				77A1D6E0A1B2C3D4E5F60004 /* Vues.swift */,
+				77A1D6E0A1B2C3D4E5F60054 /* Verrou.swift */,
 				77A1D6E0A1B2C3D4E5F60003 /* Style.swift */,
 				77A1D6E0A1B2C3D4E5F60002 /* Etat.swift */,
 				77A1D6E0A1B2C3D4E5F60006 /* Info.plist */,
@@ -292,6 +295,7 @@
 				77A1D6E0A1B2C3D4E5F6001B /* Etat.swift in Sources */,
 				77A1D6E0A1B2C3D4E5F6001C /* Style.swift in Sources */,
 				77A1D6E0A1B2C3D4E5F6001D /* Vues.swift in Sources */,
+				77A1D6E0A1B2C3D4E5F6005D /* Verrou.swift in Sources */,
 				77A1D6E0A1B2C3D4E5F6001E /* TTPWidgets.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

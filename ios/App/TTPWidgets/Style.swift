@@ -1,15 +1,40 @@
 import SwiftUI
 import WidgetKit
 
-/// Couleurs et textes validés par Marc le 28 décembre 2026. Rouge : argent en retard seulement.
-struct Palette {
-    let fond, encre, gris, accent, rouge, vert, tuile, trait: Color
+/// Le style des widgets (Marc, 29/12/2026, sur un modèle qu'il a choisi) : une phrase en grand,
+/// les mots qui comptent en blanc, les autres en gris, sur fond noir. Rouge : argent en retard
+/// seulement. Rien d'autre : ni titre, ni cadre, ni couleur.
+struct Mot {
+    enum Ton { case fort, doux, retard }
+    let texte: String
+    let ton: Ton
+    /// Un symbole d'iOS (SF Symbols) à la place du texte.
+    var symbole = false
 
-    static let clair = Palette(fond: .white, encre: Color(hex: 0x0B0B0D), gris: Color(hex: 0x5F5F65), accent: Color(hex: 0x2563EB),
-                               rouge: Color(hex: 0xD92D20), vert: Color(hex: 0x15803D), tuile: Color(hex: 0xF1F2F4), trait: .black.opacity(0.08))
-    static let sombre = Palette(fond: Color(hex: 0x18181B), encre: Color(hex: 0xF5F5F7), gris: Color(hex: 0xA1A1AA), accent: Color(hex: 0x6AA3FF),
-                                rouge: Color(hex: 0xFF6B60), vert: Color(hex: 0x2BD17E), tuile: .white.opacity(0.08), trait: .white.opacity(0.1))
-    static func pour(_ s: ColorScheme) -> Palette { s == .dark ? sombre : clair }
+    static func fort(_ t: String) -> Mot { Mot(texte: t, ton: .fort) }
+    /// « à » ne reste jamais seul en bout de ligne.
+    static func doux(_ t: String) -> Mot { Mot(texte: t.replacingOccurrences(of: "à ", with: "à\u{00A0}"), ton: .doux) }
+    static func retard(_ t: String) -> Mot { Mot(texte: t.replacingOccurrences(of: " ", with: "\u{00A0}"), ton: .retard) }
+    static func icone(_ nom: String) -> Mot { Mot(texte: nom, ton: .fort, symbole: true) }
+}
+
+/// Le fond choisi dans « Modifier le widget ». L'encre est une seule couleur, plus ou moins
+/// opaque : la phrase reste lisible quand l'iPhone passe ses widgets en verre ou en teinté.
+struct Encre {
+    let base: Color
+    let fond: Color?
+
+    static let noir = Encre(base: .white, fond: Color(hex: 0x121212))
+    static let verre = Encre(base: .primary, fond: nil)
+
+    var doux: Color { base.opacity(0.48) }
+    func couleur(_ t: Mot.Ton) -> Color {
+        switch t {
+        case .fort: base
+        case .doux: doux
+        case .retard: Color(hex: 0xFF6B60)
+        }
+    }
 }
 
 extension Color {
@@ -18,95 +43,63 @@ extension Color {
     }
 }
 
-extension Font {
-    enum Graisse: String { case normal = "HelveticaNeue", moyen = "HelveticaNeue-Medium", gras = "HelveticaNeue-Bold" }
-    static func ttp(_ taille: CGFloat, _ g: Graisse = .normal) -> Font { .custom(g.rawValue, fixedSize: taille) }
+struct Phrase: View {
+    let mots: [Mot]
+    let taille: CGFloat
+    let encre: Encre
+
+    init(_ mots: [Mot], _ taille: CGFloat, _ encre: Encre) {
+        self.mots = mots
+        self.taille = taille
+        self.encre = encre
+    }
+
+    var body: some View {
+        texte.font(.system(size: taille, weight: .semibold)).kerning(-taille * 0.012)
+            .multilineTextAlignment(.leading)
+            .modifier(Interligne(points: taille * 1.08))
+            .accessibilityLabel(mots.filter { !$0.symbole }.map(\.texte).joined(separator: " "))
+    }
+
+    private var texte: Text {
+        mots.enumerated().reduce(Text(verbatim: "")) { avant, x in
+            let m = x.element
+            let t = (m.symbole ? Text(Image(systemName: m.texte)).font(.system(size: taille * 0.86, weight: .semibold)) : Text(verbatim: m.texte))
+                .foregroundStyle(encre.couleur(m.ton))
+            guard x.offset > 0 else { return t }
+            // Un peu d'air entre deux tons ; un petit mot (« à », « le », une icône) reste avec le suivant.
+            let p = mots[x.offset - 1]
+            let colle = p.symbole || p.ton == .doux && (p.texte.split(whereSeparator: { $0 == " " || $0 == "\u{00A0}" }).last?.count ?? 9) <= 2
+            let espace = Text(verbatim: colle ? "\u{00A0}" : " ").kerning(taille * 0.06)
+            return Text("\(avant)\(espace)\(t)")
+        }
+    }
 }
 
-/// Les icônes de l'app (`ttp-icons.tsx`), dessinées depuis leur tracé d'origine (repère 24 × 24).
-enum Icone: String {
-    case planning = "M3.5 9 L12 4 L20.5 9 V20.5 H3.5 Z M3.5 11.5 H20.5 M7.5 15 H8.5 M11.5 15 H12.5 M15.5 15 H16.5"
-    case argent = "M3 7 H21 V17 H3 Z M12 9.5 L14.5 12 L12 14.5 L9.5 12 Z"
-    case taches = "M6 7.5 L12 3.5 L18 7.5 V21 H6 Z M9 12.5 L11 14.5 L15 10.5 M9 18 H15"
-    case mails = "M3 9 L12 3.5 L21 9 V20 H3 Z M3 9 L12 14.5 L21 9"
-    case missions = "M2.5 11 L8.5 7 L14.5 11 V19 H2.5 Z M9.5 9 L15.5 5 L21.5 9 V17 H14.5"
-    case brief = "M6 7.5 L12 3.5 L18 7.5 V21 H6 Z M9 11 H15 M9 14 H15 M9 17 H13"
+/// Des lignes serrées, comme un titre. Avant iOS 26, l'interligne du système.
+struct Interligne: ViewModifier {
+    let points: CGFloat
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, macOS 26.0, *) { content.lineHeight(.exact(points: points)) } else { content }
+    }
 }
 
-/// Tracé SVG simple : M, L, H, V, Z en coordonnées absolues.
-struct Trace: Shape {
-    let d: String
-    let cadre: CGFloat
-
-    func path(in rect: CGRect) -> Path {
-        let e = min(rect.width, rect.height) / cadre
-        var p = Path()
-        var ici = CGPoint.zero
-        var commande: Character = "M"
-        var nombres: [CGFloat] = []
-        func jouer() {
-            switch commande {
-            case "M" where nombres.count == 2:
-                ici = CGPoint(x: nombres[0], y: nombres[1])
-                p.move(to: CGPoint(x: ici.x * e, y: ici.y * e))
-                return
-            case "L" where nombres.count == 2: ici = CGPoint(x: nombres[0], y: nombres[1])
-            case "H" where nombres.count == 1: ici.x = nombres[0]
-            case "V" where nombres.count == 1: ici.y = nombres[0]
-            default: return
+/// Le même contenu en plusieurs tailles : la plus grande qui tient en hauteur. Sur un petit widget,
+/// la première taille suit la largeur : « dans 49 min » reste sur une ligne sur tous les iPhone.
+struct Ajuste<Contenu: View>: View {
+    @ViewBuilder let contenu: (CGFloat) -> Contenu
+    var body: some View {
+        GeometryReader { g in
+            let t = min(23, g.size.width / 5.6)
+            ViewThatFits(in: .vertical) {
+                contenu(t)
+                contenu(t - 2)
+                contenu(t - 4)
+                contenu(t - 6)
+                contenu(t - 8)
             }
-            p.addLine(to: CGPoint(x: ici.x * e, y: ici.y * e))
+            .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
         }
-        for mot in d.split(separator: " ") {
-            var reste = mot
-            if let c = mot.first, c.isLetter {
-                jouer()
-                nombres = []
-                commande = c
-                reste = mot.dropFirst()
-                if c == "Z" { p.closeSubpath() }
-            }
-            if let n = Double(reste) { nombres.append(CGFloat(n)) }
-        }
-        jouer()
-        return p
-    }
-}
-
-struct IconeVue: View {
-    let icone: Icone
-    let couleur: Color
-    var body: some View {
-        Trace(d: icone.rawValue, cadre: 24)
-            .stroke(couleur, style: StrokeStyle(lineWidth: 1.35, lineCap: .butt, lineJoin: .miter))
-            .frame(width: 18, height: 18)
-            .accessibilityHidden(true)
-    }
-}
-
-/// Le titre d'un widget : l'icône, son nom, et à droite un compteur ou une date.
-struct Entete: View {
-    let icone: Icone
-    let titre: String
-    var droite: String = ""
-    let p: Palette
-    var body: some View {
-        HStack(spacing: 7) {
-            IconeVue(icone: icone, couleur: p.encre)
-            Text(titre).font(.ttp(14, .gras)).foregroundStyle(p.encre).lineLimit(1)
-            Spacer(minLength: 4)
-            if !droite.isEmpty { Text(droite).font(.ttp(13)).foregroundStyle(p.gris).lineLimit(1) }
-        }
-    }
-}
-
-/// « Aucun », ou « Ouvre TTP Suite » tant que rien n'a été écrit.
-struct Vide: View {
-    let texte: String
-    let p: Palette
-    var body: some View {
-        Text(texte).font(.ttp(15, .moyen)).foregroundStyle(p.gris)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }
 

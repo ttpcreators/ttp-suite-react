@@ -57,4 +57,4 @@ Règles à garder :
 
 - Dans l'app seulement (classe `app-iphone`) : barre flottante, vibrations, cartes à plat, champs gris, retour rond, fichiers ouverts dans l'app. Détail dans `docs/app-iphone.md`.
 - Partout : en-tête des mails créateur sur deux lignes (recherche et « Statut », puis quatre onglets).
-- Bento de l'app iPhone : tuiles presque collées, une ligne de liste par tuile (`lignes`), chiffres clés (`tuiles`), tuile bordeaux du mois sur les deux accueils. Le site ne change pas.
+- Style « claire façon Apple » de l'app iPhone : cartes blanches sur fond gris, listes d'une seule carte (`lignes`), chiffres clés (`tuiles`), chiffre du mois et ses barres sur les deux accueils. Le site ne change pas.

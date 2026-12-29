@@ -1222,7 +1222,7 @@ export function Collabs() {
         brandDomain={siteOf(row.brand) || brandDomainFrom(brandContacts, row.brand)}
         className={cn("shrink-0", className)}
         fallback={brandInitials(row.brand)}
-        fallbackClassName={cn("bg-foreground font-medium text-background", fallbackClassName)}
+        fallbackClassName={cn("bg-foreground font-medium text-background iphone:bg-field iphone:text-muted-foreground", fallbackClassName)}
       />
     );
   };
@@ -1234,7 +1234,7 @@ export function Collabs() {
     return (
       <span role="img" aria-label={lbl} title={lbl} className="flex min-w-0 flex-1 gap-0.5">
         {ETAPES_REFONTE.map((x, i) => (
-          <span key={x.key} className={cn("h-[3px] flex-1 rounded-[2px]", i <= at ? ETAPE_BG[e] : "bg-input")} />
+          <span key={x.key} className={cn("h-[3px] flex-1 rounded-[2px]", i <= at ? cn(ETAPE_BG[e], "iphone:bg-primary") : "bg-input")} />
         ))}
       </span>
     );
@@ -1270,7 +1270,8 @@ export function Collabs() {
       const pleines = colonnes.filter((c) => c.rows.length > 0);
       return (
         <div className="flex flex-col gap-3">
-          <section aria-label="Collabs par étape" className="flex flex-col gap-2.5 rounded-[20px] border border-border bg-surface p-4 shadow-card">
+          {/* App iPhone : pas de barre de couleurs, les titres disent déjà l'étape et le nombre. */}
+          <section aria-label="Collabs par étape" className="flex flex-col gap-2.5 iphone:hidden rounded-[20px] border border-border bg-surface p-4 shadow-card">
             <span className="flex h-2.5 gap-0.5 overflow-hidden rounded-[3px]" aria-hidden>
               {pleines.map((c) => (
                 <span key={c.key} className={ETAPE_BG[c.key]} style={{ flex: c.rows.length }} />
@@ -1286,9 +1287,9 @@ export function Collabs() {
             </span>
           </section>
           {pleines.map((c) => (
-            <section key={c.key} aria-label={c.label} className="lignes overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
+            <section key={c.key} aria-label={c.label} className="lignes overflow-hidden rounded-[20px] border border-border bg-surface shadow-card iphone:[--retrait:65px]">
               <div data-titre className="flex items-center gap-2 px-4 pb-2.5 pt-3.5">
-                {carre(c.key)}
+                <span className="contents iphone:hidden">{carre(c.key)}</span>
                 <h2 className="flex-1 text-[17px] font-medium leading-tight text-foreground">{c.label}</h2>
                 <span className="text-[14px] tabular-nums text-muted-foreground">{c.rows.length}</span>
               </div>
@@ -1307,7 +1308,7 @@ export function Collabs() {
                           <span className="truncate text-[13px] text-muted-foreground">{[r.creator ? firstName(r.creator) : "", quoi(r)].filter(Boolean).join(" · ")}</span>
                         )}
                         <span className="flex min-w-0 items-center gap-2">
-                          <span className={cn("inline-flex h-[22px] shrink-0 items-center rounded-[6px] px-2 text-[12px] text-foreground", ETAPE_DOUX[c.key])}>{stepDef(r.step).short}</span>
+                          <span className={cn("inline-flex h-[22px] shrink-0 items-center rounded-[6px] px-2 text-[12px] text-foreground iphone:h-auto iphone:bg-transparent iphone:px-0", ETAPE_DOUX[c.key])}>{stepDef(r.step).short}</span>
                           {trackFor(r)}
                         </span>
                       </span>

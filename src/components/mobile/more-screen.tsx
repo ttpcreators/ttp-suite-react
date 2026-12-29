@@ -16,7 +16,7 @@ export type MoreSection = { id: string; label: string; items: MoreItem[] };
 
 const CARD = "overflow-hidden rounded-[20px] border border-border/60 bg-surface";
 /** Carte de lignes : dans l'app iPhone, chaque ligne devient sa propre tuile (`lignes`, src/index.css). */
-const LISTE = `lignes ${CARD}`;
+const LISTE = `lignes iphone:[--retrait:52px] ${CARD}`;
 const PRESS = "transition-colors duration-[var(--dur-press)] active:bg-muted";
 const LINE = "border-t border-border/70 first:border-t-0";
 

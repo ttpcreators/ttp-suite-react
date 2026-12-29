@@ -36,7 +36,7 @@ export function ProchaineEtape({ quand, titre, detail, bouton, boutonInactif, bu
 }) {
   const t = useT();
   return (
-    <section aria-label={t("Ta prochaine étape")} className="rounded-[20px] border border-border bg-surface p-5 shadow-card md:p-6">
+    <section aria-label={t("Ta prochaine étape")} className="rounded-[20px] border border-border bg-surface p-5 shadow-card iphone:px-4 md:p-6">
       <div className="flex items-center justify-between gap-3 text-[13px] font-medium">
         <span className="inline-flex items-center gap-1.5 text-primary"><span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />{t("Ta prochaine étape")}</span>
         {quand && <span className={cn("shrink-0 tabular-nums", /retard|late/i.test(quand) ? "text-late" : "text-muted-foreground")}>{quand}</span>}

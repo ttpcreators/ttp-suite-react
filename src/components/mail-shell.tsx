@@ -156,7 +156,7 @@ export function SearchField({ value, onChange, placeholder, size = "md", inputRe
 }
 
 /** Liste des fils : lignes simples séparées d'un filet, dans une carte blanche (refonte). */
-export const mailCardListCls = "lignes flex flex-col";
+export const mailCardListCls = "lignes flex flex-col iphone:[--retrait:65px]";
 /** Ligne d'un fil : ouverte = fond gris léger (sans trait de couleur) ; au clavier = fond de survol. */
 export const mailCardCls = (on: boolean, cursor = false) =>
   cn(

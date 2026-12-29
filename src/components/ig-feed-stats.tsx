@@ -113,7 +113,7 @@ export function IgFeedStats({
                 ]}
           </div>
           {onConnect && !connected && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-border px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-border px-4 py-3 iphone:rounded-[24px]! iphone:border-transparent iphone:bg-surface">
               <span className="min-w-0 flex-1 text-[13px] text-muted-foreground">{t("Connecte ton Instagram pour voir tes vues, ta portée et ton audience.")}</span>
               <ConnectButton onClick={onConnect} busy={connectBusy} />
             </div>

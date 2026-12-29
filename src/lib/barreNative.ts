@@ -26,6 +26,35 @@ export function initBarreNative(): void {
   window.addEventListener("pagehide", ranger);
 }
 
+/**
+ * Les icônes de la barre et du menu « + » sont celles d'iOS (SF Symbols), comme dans une app
+ * d'Apple (Marc, 29/12/2026). Pleines dans la barre, au trait dans le menu. Sans symbole ici, ou
+ * sur un iOS qui ne le connaît pas, l'icône de la barre web est dessinée à sa place.
+ */
+const SYMBOLES: Record<string, string> = {
+  "onglet:aujourdhui": "house.fill",
+  "onglet:accueil": "house.fill",
+  "onglet:collabs": "briefcase.fill",
+  "onglet:missions": "briefcase.fill",
+  "onglet:roster": "person.2.fill",
+  "onglet:createurs": "person.2.fill",
+  "onglet:mails": "envelope.fill",
+  "onglet:todo": "checkmark.circle.fill",
+  "action:todo:new": "checkmark.circle",
+  "action:mail:new": "envelope",
+  "action:event:new": "calendar",
+  "action:collab:new": "briefcase",
+  "action:brief:new": "doc.text",
+  "action:contact:new": "person.crop.circle",
+  "action:roster:new": "person.badge.plus",
+  "action:tache": "checkmark.circle",
+  "action:idee": "lightbulb",
+  "action:gains": "eurosign.circle",
+  "action:mediakit": "photo",
+  "action:menu": "line.3.horizontal",
+};
+const symbole = (cle: string): string | null => SYMBOLES[cle] ?? null;
+
 /** L'icône en PNG (base64), 3 pixels par point : iOS la teinte lui-même. */
 async function dessiner(svg: SVGElement | null | undefined, cote: number): Promise<string | null> {
   if (!svg) return null;
@@ -83,8 +112,8 @@ export function useBarreNative(nav: RefObject<HTMLElement | null>, barre: BarreN
         const cible = [...el.querySelectorAll<HTMLElement>(`[data-${sorte}]`)].find((b) => sorte === "rond" || b.dataset[sorte] === id);
         return (icones.current[`${sorte}:${id}`] ??= await dessiner(cible?.querySelector<SVGElement>("svg"), cote).catch(() => null));
       };
-      const lignes = await Promise.all(onglets.map(async (o) => ({ ...o, icone: await icone("onglet", o.id, 22) })));
-      const bouton = rond && { ...rond, icone: await icone("rond", "rond", 22), actions: await Promise.all(rond.actions.map(async (a) => ({ ...a, icone: await icone("action", a.id, 22) }))) };
+      const lignes = await Promise.all(onglets.map(async (o) => ({ ...o, symbole: symbole(`onglet:${o.id}`), icone: await icone("onglet", o.id, 22) })));
+      const bouton = rond && { ...rond, symbole: rond.actions.length ? "plus" : "line.3.horizontal", icone: await icone("rond", "rond", 22), actions: await Promise.all(rond.actions.map(async (a) => ({ ...a, symbole: symbole(`action:${a.id}`), icone: await icone("action", a.id, 22) }))) };
       if (!vif) return;
       const fait = await natif((p) =>
         p.barre({ onglets: lignes, actif, ...(bouton ? { rond: bouton } : {}), sombre: document.documentElement.classList.contains("dark"), pastille: couleur("--badge") }).then(() => true),

@@ -23,7 +23,7 @@ import { titleCase, cn, initials } from "@/lib/utils";
 import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
 import { UndoBar, undoable } from "@/components/creator-undo";
 import { HelpTip } from "@/components/ui/help-tip";
-import { fmtDay, frDate, todayISO, toISODate } from "@/lib/dates";
+import { fmtDay, fmtDayTitle, frDate, todayISO, toISODate } from "@/lib/dates";
 import { keyboardProps, type KeyboardKind } from "@/lib/inputKeyboard";
 import { notifyAgency, notifyAgencyChange, notifyCreator, usePush } from "@/lib/push";
 import { PushCard } from "@/components/ui/push-card";
@@ -93,9 +93,7 @@ import { insertCreatorDoc } from "@/lib/creatorDocsDb";
 import { mailBadgeCount } from "@/lib/creatorMailBadge";
 import { collabIdMissing } from "@/lib/collabLinks";
 import { CreatorToday } from "@/components/CreatorToday";
-import { PointsAccueil, PointsCollabs, PointsMessage, PointsPlus, PointsTaches } from "@/components/icons/points";
-import { DemiTuile, DemiTuiles, TuileMois } from "@/components/tuile-mois";
-import { PointsPlanning, PointsStats } from "@/components/icons/points";
+import { BlocAccueil, CarteMontant, CarteRdv } from "@/components/accueil-iphone";
 import { serieMois } from "@/lib/serieMois";
 import { LigneAccueil, ListeAccueil, PhraseAccueil, ProchaineEtape } from "@/components/creator-accueil";
 import { LiensLegaux } from "@/components/liens-legaux";
@@ -230,7 +228,7 @@ type Tab = CsTab;
  * Les ids de groupe sont préfixés `cs-` pour ne pas partager l'état d'ouverture
  * (localStorage) avec les groupes de l'espace agence.
  */
-const ICONES_BARRE = { accueil: PointsAccueil, missions: PointsCollabs, todo: PointsTaches, mails: PointsMessage };
+const ICONES_BARRE = { accueil: TtpHome, missions: TtpMission, todo: TtpTodo, mails: TtpMail };
 const CREATOR_GROUPS: {
   id: string;
   label: string;
@@ -3054,10 +3052,15 @@ export function CreatorSpace({
     .filter((e) => e.date && e.date.slice(0, 10) >= todayIso && e.date.slice(0, 10) <= finRdv)
     .sort((x, y) => `${x.date}${x.time ?? ""}`.localeCompare(`${y.date}${y.time ?? ""}`))
     .slice(0, 4);
-  // App iPhone : la tuile « Tes gains » et sa courbe (ce qui a été versé, 6 mois).
-  const bento = estMiseEnPageIphone();
-  const serieVerse = serieMois((money?.payouts ?? []).map((v) => ({ date: v.date, montant: Number(v.amount) })), moisToday.slice(0, 7));
-  const moisCourt = (m: string) => new Intl.DateTimeFormat(locale, { month: "short" }).format(new Date(`${m}-15T12:00:00`));
+  // App iPhone : le chiffre des gains et ses barres (versé sur 5 mois, puis ce qui arrive en bleu).
+  const natif = estMiseEnPageIphone();
+  const mois5 = moisToday.slice(0, 7);
+  const serieGains = [
+    ...serieMois((money?.payouts ?? []).map((v) => ({ date: v.date, montant: Number(v.amount) })), mois5, 5),
+    { mois: "a-venir", total: net.coming },
+  ];
+  // Ses rendez-vous ont leurs propres cartes : la liste « À faire » de l'app ne les répète pas.
+  const aFaireApp = natif ? aFaire.filter((x) => x.type !== "etape" || x.etape.kind !== "event") : aFaire;
   /** Rien au planning (les rendez-vous à venir sont déjà dans « Ensuite ») : la carte dit où ils arriveront. */
   const blocRdvVide = prochainsRdv.length === 0 && (
     <ListeAccueil titre={t("Tes prochains rendez-vous")} onToutVoir={() => setTab("planning")}>
@@ -3344,9 +3347,9 @@ export function CreatorSpace({
                     className="grid h-11 w-11 place-items-center rounded-full transition-transform duration-200 ease-out active:scale-90"
                   >
                     {creator?.photo_url ? (
-                      <img src={creator.photo_url} alt="" className="h-8 w-8 rounded-full object-cover" />
+                      <img src={creator.photo_url} alt="" className="h-8 w-8 rounded-full object-cover iphone:h-11 iphone:w-11" />
                     ) : (
-                      <span className="grid h-8 w-8 place-items-center rounded-full bg-field text-[12px] font-medium text-foreground">{initials(name)}</span>
+                      <span className="grid h-8 w-8 place-items-center rounded-full bg-field text-[12px] font-medium text-foreground iphone:h-11 iphone:w-11 iphone:bg-transparent iphone:text-[15px]">{initials(name)}</span>
                     )}
                   </button>
                 ) : null}
@@ -3362,6 +3365,11 @@ export function CreatorSpace({
               {/* Phrase entière d'un coup, une fois les données là (avant : « Bon après-midi » puis la suite). */}
               {!etapes && !(accueilPret && !nouveau) ? (
                 <div className="min-w-0 flex-1"><LoadingPhrase lines={3} desk={2} /></div>
+              ) : natif && !etapes ? (
+                <div className="min-w-0">
+                  <p className="surtitre">{fmtDayTitle(locale)}</p>
+                  <h1 className="page-title min-w-0 text-foreground">{t("Bonjour {name}", { name: firstName })}</h1>
+                </div>
               ) : (
               <PhraseAccueil>
                 {etapes
@@ -3462,7 +3470,7 @@ export function CreatorSpace({
           {/* Accueil */}
           {tab === "accueil" && (!accueilPret || (nouveau && !etapes)) && (
             // Même grille que l'accueil chargé : la prochaine étape et la suite à gauche, collabs et gains à droite.
-            <div role="status" aria-label={t("Chargement de ton accueil")} className="grid grid-cols-1 items-start gap-7 iphone:gap-1.5 lg:grid-cols-[1.25fr_1fr]">
+            <div role="status" aria-label={t("Chargement de ton accueil")} className="grid grid-cols-1 items-start gap-7  lg:grid-cols-[1.25fr_1fr]">
               <div className="flex min-w-0 flex-col gap-7">
                 <SkeletonCard action className="min-h-[170px]" />
                 <LoadingRows rows={4} />
@@ -3476,7 +3484,7 @@ export function CreatorSpace({
           {/* Accueil (docs/PARCOURS.md, lot 2) : la prochaine étape, la suite, ses collabs, ses gains. */}
           {/* Nouveau créateur (lot 3) : sa prochaine étape et la liste de départ, rien d'autre. */}
           {tab === "accueil" && etapes && (
-            <div className="grid grid-cols-1 items-start gap-7 iphone:gap-1.5 lg:grid-cols-[1.25fr_1fr]">
+            <div className="grid grid-cols-1 items-start gap-7  lg:grid-cols-[1.25fr_1fr]">
               <div className="flex min-w-0 flex-col gap-7">
                 {carteProps && <ProchaineEtape {...carteProps} />}
                 {/* Ordinateur : sous l'étape. Téléphone : après la liste de départ (plus bas). */}
@@ -3501,35 +3509,53 @@ export function CreatorSpace({
             </div>
           )}
           {tab === "accueil" && accueilPret && !nouveau && (
-            <div className="grid grid-cols-1 items-start gap-7 iphone:gap-1.5 lg:grid-cols-[1.25fr_1fr]">
+            <div className="grid grid-cols-1 items-start gap-7  lg:grid-cols-[1.25fr_1fr]">
               <div className="flex min-w-0 flex-col gap-7">
-                {aFaire[0] && <ProchaineEtape {...carteAFaire(aFaire[0])} />}
-                {bento && (
-                  <>
-                    <TuileMois
-                      titre={t("Tes gains")}
-                      colonnes={[
-                        { label: t("Déjà versé"), valeur: formatEuro(net.paid) },
-                        net.late > 0 ? { label: t("En retard"), valeur: formatEuro(net.late) } : { label: t("Collabs"), valeur: collabsEnCours.length, onClick: () => setTab("missions") },
-                        { label: t("Rendez-vous"), valeur: prochainsRdv.length, onClick: () => setTab("planning") },
-                      ]}
-                      label={t("Tu vas toucher")}
-                      valeur={formatEuro(net.coming)}
-                      serie={serieVerse}
-                      bornes={[moisCourt(serieVerse[0].mois), moisCourt(moisToday.slice(0, 7))]}
-                      ouvrir={t("Ouvrir tes gains")}
-                      onOpen={() => setTab("gains")}
-                    />
-                    <DemiTuiles>
-                      <DemiTuile icon={PointsPlanning} titre={t("Planning")} detail={prochainsRdv[0]?.date ? t("Prochain : {date}", { date: shortDay(prochainsRdv[0].date) }) : t("Rien de prévu")} onClick={() => setTab("planning")} />
-                      <DemiTuile icon={PointsStats} titre={t("Mes stats")} detail={t("Tes chiffres du jour")} onClick={() => setTab("evolution")} />
-                    </DemiTuiles>
-                  </>
+                {natif && (
+                  <CarteMontant
+                    label={net.coming > 0 ? t("Tu vas toucher") : t("Déjà versé")}
+                    valeur={formatEuro(net.coming > 0 ? net.coming : net.paid)}
+                    note={net.late > 0 ? t("Dont {a} en retard", { a: formatEuro(net.late) }) : net.coming > 0 ? `${t("Déjà versé")} : ${formatEuro(net.paid)}` : t("Rien en attente")}
+                    ton={net.late > 0 ? "retard" : undefined}
+                    serie={serieGains}
+                    ouvrir={t("Ouvrir tes gains")}
+                    onOpen={() => setTab("gains")}
+                  />
                 )}
-                {aFaire.length > 1 && (
-                  <ListeAccueil titre={t("Ensuite")} onToutVoir={aFaire.length > 5 ? () => setTab("aujourdhui") : undefined}>
-                    {aFaire.slice(1, 5).map((x) => <LigneAccueil key={x.id} {...ligneAFaire(x)} />)}
-                  </ListeAccueil>
+                {natif ? (
+                  <>
+                    {aFaireApp[0] && (
+                      <BlocAccueil
+                        titre={t("À faire")}
+                        compte={aFaireApp.length}
+                        droite={aFaireApp.length > 5 && <button type="button" onClick={() => setTab("aujourdhui")} className="-my-2 py-2 text-[17px] text-primary">{t("Tout voir")}</button>}
+                      >
+                        <div className="flex flex-col gap-2.5">
+                          <ProchaineEtape {...carteAFaire(aFaireApp[0])} />
+                          {aFaireApp.length > 1 && <div className="lignes">{aFaireApp.slice(1, 5).map((x) => <LigneAccueil key={x.id} {...ligneAFaire(x)} />)}</div>}
+                        </div>
+                      </BlocAccueil>
+                    )}
+                    {prochainsRdv.length > 0 && (
+                      <BlocAccueil titre={t("Tes rendez-vous")} compte={prochainsRdv.length}>
+                        <div className="flex flex-col gap-2.5">
+                          {prochainsRdv.map((e) => {
+                            const jour = e.date!.slice(0, 10);
+                            return <CarteRdv key={e.id} titre={e.title?.trim() || t("Rendez-vous")} detail={jour === todayIso ? t("Aujourd'hui") : e.time ? shortDay(jour) : undefined} quand={e.time?.trim() || shortDay(jour)} onClick={() => setTab("planning")} />;
+                          })}
+                        </div>
+                      </BlocAccueil>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {aFaire[0] && <ProchaineEtape {...carteAFaire(aFaire[0])} />}
+                    {aFaire.length > 1 && (
+                      <ListeAccueil titre={t("Ensuite")} onToutVoir={aFaire.length > 5 ? () => setTab("aujourdhui") : undefined}>
+                        {aFaire.slice(1, 5).map((x) => <LigneAccueil key={x.id} {...ligneAFaire(x)} />)}
+                      </ListeAccueil>
+                    )}
+                  </>
                 )}
                 {/* Après la liste (avant : en haut, elles repoussaient la prochaine étape hors de l'écran).
                     Notifications pas actives sur cet appareil ; sinon Instagram jamais connecté. */}
@@ -3599,8 +3625,8 @@ export function CreatorSpace({
                     })}
                   </ListeAccueil>
                 )}
-                {/* App iPhone : le montant est dans la tuile du mois, il ne reste que les lignes attendues. */}
-                {(!bento || (owed ?? []).some((l) => l.status !== "verse")) && <ListeAccueil titre={bento ? t("Ce qu'on te doit") : t("Tes gains")} onToutVoir={() => setTab("gains")}>
+                {/* App iPhone : le montant est tout en haut, il ne reste que les lignes attendues. */}
+                {(!natif || (owed ?? []).some((l) => l.status !== "verse")) && <ListeAccueil titre={natif ? t("Ce qu'on te doit") : t("Tes gains")} onToutVoir={() => setTab("gains")}>
                   <div className="px-4 pb-4 pt-4 iphone:hidden md:px-5">
                     <div className="text-[13px] text-muted-foreground">{t("Tu vas toucher")}</div>
                     <div className="mt-1 truncate text-[42px] font-extralight leading-[1.1] tracking-[-0.04em] tabular-nums text-foreground">{formatEuro(net.coming)}</div>
@@ -3609,7 +3635,7 @@ export function CreatorSpace({
                     const phrase = owedPhrase(l, (iso) => fmtDay(iso, locale));
                     return <LigneAccueil key={l.key} titre={brandOnly(l.brand) || t("Versement")} detail={t(phrase.key, phrase.vars)} montant={formatEuro(l.amount)} onClick={() => setTab("gains")} />;
                   })}
-                  {!bento && <LigneAccueil titre={t("Déjà versé")} detail={net.last ? lastPayoutText(net.last) : t("Pas encore de versement.")} montant={formatEuro(net.paid)} onClick={() => setTab("gains")} />}
+                  {!natif && <LigneAccueil titre={t("Déjà versé")} detail={net.last ? lastPayoutText(net.last) : t("Pas encore de versement.")} montant={formatEuro(net.paid)} onClick={() => setTab("gains")} />}
                 </ListeAccueil>}
                 {aFaire[0] && blocDiscussions(false)}
               </div>
@@ -4806,7 +4832,7 @@ export function CreatorSpace({
             docs.length === 0 ? (
               <EmptyState className={CARTE_VIDE} icon={Files} title={t("Aucun document pour l'instant")} text={t("Ton agence déposera ici tes documents (contrats, media kit…).")} />
             ) : (
-              <div className="flex flex-col gap-2.5">
+              <div className="lignes flex flex-col gap-2.5 iphone:[--retrait:96px]">
                 {docs.map((doc) => (
                   <div key={doc.id} className="flex items-center gap-4 rounded-[20px] border border-border bg-surface shadow-card px-4 py-3 transition-colors hover:bg-rowhover">
                     <div className="shrink-0 self-center pr-1"><FileCard formatFile={fileFormatOf(doc.name, doc.type)} /></div>
@@ -4971,7 +4997,7 @@ export function CreatorSpace({
                 {/* Mot de passe : jamais dans l'aperçu agence, il changerait celui du compte agence. */}
                 {!preview && (
                   <MenuSection title={t("Sécurité")}>
-                    <div className="flex flex-col gap-2">
+                    <div className="lignes flex flex-col gap-2 iphone:[--retrait:52px]">
                       <PasswordSettings variant="menu" className={CARTE_REGLAGE} />
                       <DoubleAuthSettings variant="menu" className={CARTE_REGLAGE} />
                     </div>
@@ -5381,7 +5407,7 @@ export function CreatorSpace({
           // Le rond : ce qu'il peut créer, puis toutes ses autres rubriques. Il compte le nouveau qui s'y trouve.
           rond={{
             label: t("Créer et menu"),
-            icon: PointsPlus,
+            icon: Plus,
             badge: Object.entries(activity.counts).reduce((s, [k, n]) => (isMainTab(k as CsTab) ? s : s + n), 0) || null,
             actions: [
               { id: "tache", label: t("Nouvelle tâche"), icon: TtpTodo, onClick: () => { setTab("todo"); setTdOpen(true); } },
