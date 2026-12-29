@@ -191,6 +191,8 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
     ...tous, creators: creators.slice(0, 1), collabs: collabs.filter(aMoi), events: events.filter(aMoi), briefs: briefs.filter(aMoi), invoices: invoices.filter(aMoi), documents: documents.filter(aMoi), prospects: [], contacts: [], module_rows: [], agency_activity: [],
     public_mediakit: [{ name: nom(0), mediakit: creators[0].mediakit, sort_order: 0 }],
     creator_mail_settings: [{ creator: nom(0), alias: "nina@example.com", aliases: null, label_id: null, label_name: null, enabled: true }],
+    // Le statut rangé par l'agence : sans cette ligne, « À valider » redevenait « Nouvelle demande ».
+    creator_mail_threads: [{ creator: nom(0), thread_id: idFil(0), status: "a_valider", brand: "Maison Alba", decided_by: "agency", decided_at: iso(0), updated_at: iso(0) }],
   };
 
   /** Fonctions du serveur : les mails ; pour le reste, un simple « d'accord ». */
