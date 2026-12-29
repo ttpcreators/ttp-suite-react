@@ -77,7 +77,29 @@ do $$ begin
   perform 1 from public.taches_personnes();
   insert into r (ok, test) select count(*) = 0, 'freelance : taches_personnes vide' from public.taches_personnes();
 end $$;
+-- Ce qu'il ajoute reste à l'agence (sql/2026-12-29-taches-freelance.sql).
+select public.fl_ajouter_tache('ZZZ-RSuivi', 'Note interne', null);
+select public.fl_ajouter_idee('ZZZ-RSuivi', 'Idée du freelance');
+insert into r (ok, test) select bool_or(a_moi), 'freelance : la tâche ajoutée est à lui' from public.fl_taches() where text = 'Note interne';
 reset role;
+insert into r (ok, test) select bool_and(source = 'agency' and not visible_createur), 'freelance : la tâche ajoutée reste interne' from public.todos where text = 'Note interne';
+insert into r (ok, test) select bool_and(source = 'agency'), 'freelance : l''idée ajoutée vient de l''agence' from public.ideas where text = 'Idée du freelance';
+
+-- Le créateur suivi : la garde tient toujours pour lui.
+update public.profiles set creator_name = 'ZZZ-RSuivi' where user_id = '00000000-0000-4000-8000-0000000001c1';
+update public.todos set visible_createur = true where id = '00000000-0000-4000-8000-00000000e001';
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000001c1","role":"authenticated"}';
+set local role authenticated;
+insert into r (ok, test) select count(*) = 0, 'créateur : ne lit pas la tâche interne du freelance' from public.todos where text = 'Note interne';
+insert into r (ok, test) select count(*) = 1, 'créateur : lit la tâche rendue visible' from public.todos where id = '00000000-0000-4000-8000-00000000e001';
+do $$ begin
+  update public.todos set done = true where id = '00000000-0000-4000-8000-00000000e001';
+  insert into r (ok, test) values (false, 'créateur : coche une tâche suivie par l''agence');
+exception when others then insert into r (ok, test) values (sqlerrm = 'Tâche suivie par ton agence', 'créateur : tâche suivie par l''agence refusée');
+end $$;
+insert into public.todos (text, creator, source) values ('Dite de l''agence', 'ZZZ-RSuivi', 'agency');
+reset role;
+insert into r (ok, test) select bool_and(source = 'creator'), 'créateur : la tâche qu''il écrit reste la sienne' from public.todos where text = 'Dite de l''agence';
 
 select case when ok then 'OK    ' else 'ÉCHEC ' end || test from r order by ok, n;
 select format('%s tests responsable, %s échec(s)', count(*), count(*) filter (where not ok)) from r;

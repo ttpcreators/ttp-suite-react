@@ -32,7 +32,8 @@
 -- Relançable sans risque (create or replace, drop puis create des déclencheurs).
 -- Replié dans SETUP.sql le 2026-12-29. Après ce SQL, ne plus
 -- relancer 2026-11-27-taches-pour-createur.sql (ni les anciens fichiers que son en-tête
--- cite) : la garde des tâches y perd ces verrous, sans aucune erreur.
+-- cite) : la garde des tâches y perd ces verrous, sans aucune erreur. Relancer ce fichier-ci
+-- demande de relancer 2026-12-29-taches-freelance.sql juste après (freelances).
 -- ============================================================================
 
 -- 1) Garde des tâches -------------------------------------------------------------------------

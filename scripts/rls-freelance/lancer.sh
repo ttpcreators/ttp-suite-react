@@ -44,6 +44,10 @@ echo "→ Migration « favoris des contacts » (deux fois)"
 psql_local < "$RACINE/supabase/sql/2026-12-21-contacts-favoris.sql" > /dev/null
 psql_local < "$RACINE/supabase/sql/2026-12-21-contacts-favoris.sql" > /dev/null
 
+echo "→ Migration « tâches d'un freelance » (deux fois)"
+psql_local < "$RACINE/supabase/sql/2026-12-29-taches-freelance.sql" > /dev/null
+psql_local < "$RACINE/supabase/sql/2026-12-29-taches-freelance.sql" > /dev/null
+
 echo "→ Test SQL"
 psql_local -At < "$ICI/test.sql" | grep -Ev '^[0-9a-f-]{36}$|^$' | tee /tmp/rls-freelance-sql.txt | grep -Ev '^OK ' || true
 grep -q ", 0 échec(s)" /tmp/rls-freelance-sql.txt

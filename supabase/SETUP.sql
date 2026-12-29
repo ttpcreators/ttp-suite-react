@@ -3216,6 +3216,9 @@ begin
     return new;
   end if;
   if auth.uid() is not null and not public.is_agency() then
+    -- Un freelance n'écrit que par les fonctions fl_*, qui vérifient ses créateurs et posent
+    -- l'origine : ce qu'il ajoute reste à l'agence (sql/2026-12-29-taches-freelance).
+    if public.is_freelance() then return new; end if;
     if tg_op = 'INSERT' then
       new.creators := case when nullif(btrim(new.creator), '') is null then '{}'::text[]
                            else array[btrim(new.creator)] end;
@@ -3326,6 +3329,9 @@ create or replace function public.source_createur_guard() returns trigger
   language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   if auth.uid() is not null and not public.is_agency() then
+    -- Un freelance n'écrit que par les fonctions fl_*, qui vérifient ses créateurs et posent
+    -- l'origine : ce qu'il ajoute reste à l'agence (sql/2026-12-29-taches-freelance).
+    if public.is_freelance() then return new; end if;
     if tg_op = 'INSERT' then
       new.source := 'creator';
     else

@@ -162,8 +162,10 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
 - **Freelances** (20/12) : toute NOUVELLE table doit recevoir la politique restrictive
   `sans_freelance` (le bloc de `sql/2026-12-20-acces-freelance.sql`, gardé en fin de
   `SETUP.sql`, la pose partout) ; une donnée à montrer à un freelance passe par une fonction
-  `fl_*` qui vérifie ses créateurs et ne rend aucune colonne d'argent. Le test
-  `scripts/rls-freelance/lancer.sh` (base locale) le vérifie, appels HTTP compris.
+  `fl_*` qui vérifie ses créateurs et ne rend aucune colonne d'argent. Une garde qui bride les
+  créateurs (« pas agence ») laisse passer un freelance (`is_freelance()`), sinon ses fonctions
+  `fl_*` écrivent comme un créateur. Le test `scripts/rls-freelance/lancer.sh` (base locale)
+  vérifie tout cela, appels HTTP compris : à relancer après tout changement de droits.
 - **Storage** : bucket `avatars` limité aux photos (pas de SVG) et à 25 Mo ; bucket `documents`
   limité à 25 Mo par fichier. Pages publiques plafonnées : `rdv` (table `rdv_journal` : 10
   réservations par heure, 2 par jour et par adresse) et `site-lead` (30 demandes par heure).
