@@ -50,5 +50,7 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>TTPGroupe</key>
+	<string>group.$(TTP_ID)</string>
 </dict>
 </plist>

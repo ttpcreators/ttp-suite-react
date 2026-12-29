@@ -25,5 +25,7 @@
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.widgetkit-extension</string>
 	</dict>
+	<key>TTPGroupe</key>
+	<string>group.$(TTP_ID)</string>
 </dict>
 </plist>

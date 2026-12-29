@@ -4,7 +4,8 @@ import Foundation
 /// écrit par l'app, et les tâches cochées depuis un widget, que l'app enregistre à son retour.
 /// Tout est effacé à la déconnexion. Contrat du JSON : `src/lib/widgetsApp.ts`.
 enum Magasin {
-    static let groupe = "group.pro.ttpcreators.suite"
+    /// Suit l'identifiant de l'app (réglage `TTP_ID` du projet) : la version de test a le sien.
+    static let groupe = Bundle.main.object(forInfoDictionaryKey: "TTPGroupe") as? String ?? "group.pro.ttpcreators.suite"
     private static let cleEtat = "widgets.etat"
     private static let cleFaites = "widgets.faites"
 

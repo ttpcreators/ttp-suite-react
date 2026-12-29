@@ -32,11 +32,31 @@ npx cap open ios     # puis Run dans Xcode
 Le simulateur s'éteint toutes les 2 minutes ? Sur le Mac de Marc, un petit programme
 (`auto-quit-simulator`) le ferme quand Xcode n'est pas ouvert : ouvrir Xcode le temps du test.
 
+## Installer sur un iPhone (version de test)
+
+Décision de Marc du 29 décembre 2026 : l'app se teste avec son compte développeur individuel, sous
+l'identifiant `pro.ttpcreators.suite.test`. L'identifiant définitif reste libre pour un compte au nom
+de TTP. Le numéro d'équipe Apple ne va jamais dans le dépôt : il se passe à la commande.
+
+```bash
+npm run ios
+cd ios/App
+xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+  -destination 'generic/platform=iOS' -derivedDataPath build/iphone -allowProvisioningUpdates \
+  DEVELOPMENT_TEAM=<équipe> TTP_ID=pro.ttpcreators.suite.test TTP_DROITS=-test build
+xcrun devicectl device install app --device "<nom de l'iPhone>" \
+  build/iphone/Build/Products/Release-iphoneos/App.app
+```
+
+`TTP_DROITS=-test` choisit les fichiers `*-test.entitlements`. Un nouveau groupe (App Group) n'est
+pas enregistré par `xcodebuild` : la première fois, construire une fois depuis l'app Xcode.
+
 ## À changer avant l'App Store
 
 - **Identifiant provisoire** : `pro.ttpcreators.suite`, dans `capacitor.config.json` (`appId`) et
-  `ios/App/App.xcodeproj/project.pbxproj` (`PRODUCT_BUNDLE_IDENTIFIER`, deux fois). Presque
-  impossible à changer après la première publication.
+  `ios/App/App.xcodeproj/project.pbxproj` (réglage `TTP_ID`, deux fois ; les widgets suivent), plus
+  le groupe des deux fichiers `.entitlements`. Presque impossible à changer après la première
+  publication.
 - L'icône (1024 px) est recomposée depuis `agents/alfred/charte/ttp-logo-white.png`.
 
 ## Réglage serveur nécessaire
@@ -103,7 +123,8 @@ Codés et essayés dans le simulateur le 29 décembre 2026. Règles :
 
 ## Pour TestFlight
 
-1. Compte Apple Developer au nom de TTP (99 $ par an), jamais celui d'une autre app.
+1. Compte : celui de Marc pour un lien privé (sa décision du 29 décembre 2026). Pour l'App Store,
+   un compte au nom de TTP afficherait TTP comme vendeur.
 2. Identifiant définitif, signature dans Xcode, `capacitor://localhost` dans `APP_ALLOWED_ORIGINS`.
 3. Notifications Apple et au moins un widget : Apple refuse souvent un site simplement emballé
    (règle 4.2).
