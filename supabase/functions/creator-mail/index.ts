@@ -45,7 +45,8 @@ import { serviceAccountToken, talentAddress } from "../_shared/gmailBox.ts";
 import { replyHtml, replyRaw, replyRecipient, replyReferences, replySubject } from "../_shared/creatorReply.ts";
 import { gfetch, classifyGmail, mapPool, charsetOf, decodeGmailBody, type GfetchOptions } from "../_shared/gfetch.ts";
 import { REACTION_MIME, parseReactionJson } from "../_shared/emailReaction.ts";
-import { KIND_HEADERS, threadKind } from "../_shared/mailKind.ts";
+import { EN_TETE_APP, KIND_HEADERS, threadKind } from "../_shared/mailKind.ts";
+import { HORS_MAIL_DU_SOIR } from "../_shared/mailDuSoir.ts";
 import {
   addressList, aliasQuery, aliasRefused, brandAddressOf, brandOf, cleanComment, concernedMessages, displayName, header, isVisibleMessage,
   maskAgencyAddresses, normEmail, parseChoice, threadMatches, writesOutside,
@@ -57,7 +58,7 @@ const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
 const AGENCY_DOMAIN = (Deno.env.get("AGENCY_MAIL_DOMAIN") ?? "ttpcreators.pro").toLowerCase();
 const LIST_MAX = 40;
 const ATTACHMENT_MAX_BYTES = 20 * 1024 * 1024;
-const META_HEADERS = ["From", "To", "Cc", "Bcc", "Delivered-To", "X-Original-To", "Reply-To", "Subject", "Date", ...KIND_HEADERS];
+const META_HEADERS = ["From", "To", "Cc", "Bcc", "Delivered-To", "X-Original-To", "Reply-To", "Subject", "Date", EN_TETE_APP, ...KIND_HEADERS];
 const NOTE_COLUMNS = "id, body, created_at, agency_read_at, by_role, author_name";
 
 type Sb = ReturnType<typeof getServiceClient>;
@@ -389,7 +390,7 @@ function gmailThreads(token: string, s: Settings, fresh: boolean): Promise<{ thr
     const ids = new Set<string>();
     const q = aliasQuery(s.addresses);
     if (q) {
-      const r = await gmail<{ threads?: { id: string }[] }>(token, `/threads?maxResults=${LIST_MAX}&q=${encodeURIComponent(q)}`);
+      const r = await gmail<{ threads?: { id: string }[] }>(token, `/threads?maxResults=${LIST_MAX}&q=${encodeURIComponent(`${q} ${HORS_MAIL_DU_SOIR}`)}`);
       for (const t of r.threads ?? []) ids.add(t.id);
     }
     if (s.label_id) {

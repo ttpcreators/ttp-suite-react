@@ -29,7 +29,7 @@ import { fmtDay, fmtDayTitle, frDate, todayISO, toISODate } from "@/lib/dates";
 import { keyboardProps, type KeyboardKind } from "@/lib/inputKeyboard";
 import { notifyAgency, notifyAgencyChange, notifyCreator, usePush } from "@/lib/push";
 import { PushCard } from "@/components/ui/push-card";
-import { RappelsMatin } from "@/components/rappels-matin";
+import { MailDuSoir, RappelsMatin } from "@/components/rappels-matin";
 import { CarteVendredi } from "@/components/carte-vendredi";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { dbInsert, dbUpdate, dbDelete, nextOrder } from "@/lib/db";
@@ -80,6 +80,7 @@ import { NavActionSlotContext } from "@/lib/navAction";
 import { useActionPage } from "@/lib/actionPage";
 import { CarteNouvelles, FenetreNouvelles } from "@/components/nouvelles";
 import { useNouvelles } from "@/lib/nouvellesDb";
+import { useNouvellesVues } from "@/lib/nouvellesVues";
 import { lireNouvelle, type EtatNouvelle } from "@/lib/nouvelles";
 import { MENU_CARD, MENU_LISTE, MenuLine, MenuSection } from "@/components/mobile/more-screen";
 import { PhoneStrip } from "@/components/ui/phone-bar";
@@ -604,6 +605,7 @@ export function CreatorSpace({
     setMissionId(null);
     lsSet("ttp:cs-tab", n);
   };
+  useNouvellesVues(!preview, tab); // il est là : son mail du soir ne redira pas ce qu'il a sous les yeux
   const [confirmDoneTodo, setConfirmDoneTodo] = useState<Todo | null>(null); // anti-missclick « fait »
   const [taskView, setTaskView] = useState<Todo | null>(null); // fiche tâche (texte complet)
   const [progressOn, setProgressOn] = useState(false); // colonne todos.progress présente (SQL 2026-10-22)
@@ -5123,6 +5125,7 @@ export function CreatorSpace({
                   <div className="flex flex-col gap-2">
                     <PushCard mails={mailsOn} />
                     <RappelsMatin creator={name} preview={!!preview} />
+                    <MailDuSoir creator={name} preview={!!preview} />
                   </div>
                 </MenuSection>
                 {/* Mot de passe : jamais dans l'aperçu agence, il changerait celui du compte agence. */}

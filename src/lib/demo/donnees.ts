@@ -50,7 +50,7 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
     status: "actif", tone: "cyan", trend: 3 + (i % 4), ville, phone: null, email: `${sansAccent(name.split(" ")[0])}@example.com`, address: null, siren: null, birth: null, exclu: i % 2 === 0, commission: "20 %",
     stats: { instagram: { followers: enK(abonnes), reach: enK(abonnes * 0.42), engagement: er } }, stats_month: null, stats_history: null,
     followers_history: Array.from({ length: 8 }, (_, k) => ({ date: jour(-7 * (7 - k)), ig: Math.round(abonnes * (0.93 + k * 0.01)) })),
-    photo_url: null, email_pro: null, instagram: `@${sansAccent(name)}.demo`, tiktok: null, lang: langueAppareil(), rappels_matin: true, created_at: iso(-300 + i),
+    photo_url: null, email_pro: null, instagram: `@${sansAccent(name)}.demo`, tiktok: null, lang: langueAppareil(), rappels_matin: true, mail_du_soir: true, created_at: iso(-300 + i),
     ig: { followers: abonnes, username: `${sansAccent(name)}.demo` }, tt: null, yt: null,
     mediakit: {
       slug: sansAccent(name), bio: `${name.split(" ")[0]} partage son quotidien autour de la discipline « ${niche} » : entraînements, conseils simples et coulisses.`, tags: [niche, "Lifestyle", ville],

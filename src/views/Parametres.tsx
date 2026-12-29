@@ -74,6 +74,7 @@ export type NotifPrefs = {
   digestWeekly?: boolean; // résumé du lundi : tâches & évènements de la semaine
   pushCarteVendredi?: boolean; // vendredi 17 h : push « Ce que l'agence a fait pour toi » à chaque créateur
   pushRappelsCreateurs?: boolean; // 8 h : le rappel du matin de chaque créateur (au plus un, daily-digest)
+  mailDuSoir?: boolean; // 18 h : le mail aux créateurs sans notifications (au plus un par jour, gmail-poll)
   digestAfternoon?: boolean; // point de mi-journée (14h) : ce qu'il reste à traiter
   digestStats?: boolean; // rappel quotidien : données créateurs à mettre à jour ce mois
   emailReceivedBell?: boolean; // cloche : mail reçu sur la boîte agence
@@ -146,6 +147,7 @@ const ENTRIES: Entry[] = [
       { title: "Point de mi-journée", keywords: ["14h", "après-midi", "rappel"] },
       { title: "Résumé de la semaine", keywords: ["lundi", "semaine"] },
       { title: "Rappels du matin aux créateurs", keywords: ["rappel", "créateurs", "rendu", "brief", "stats", "notification"] },
+      { title: "Mail du soir aux créateurs", keywords: ["mail", "18h", "créateurs", "sans notification", "nouveautés"] },
       { title: "Données créateurs à jour", keywords: ["stats", "roster", "mensuel", "abonnés"] },
       { title: "Sauvegarde mensuelle", keywords: ["sauvegarde", "backup", "csv", "export", "media kit", "crash"] },
       { title: "Sauvegarde de la semaine", keywords: ["sauvegarde", "excel", "xlsx", "lundi", "drive", "créateurs", "collabs", "factures", "export"] },
@@ -1553,6 +1555,9 @@ export function Parametres() {
             </Card>
             <Card title="Rappels du matin aux créateurs" hint="Chaque matin à 8 h, un seul rappel par créateur : le plus urgent. Jamais de montant.">
               <PrefRow label="Rappels aux créateurs" hint="Chaque créateur peut aussi les couper dans ses réglages." checked={on(prefs.pushRappelsCreateurs)} onChange={(v) => setPref("pushRappelsCreateurs", v)} />
+            </Card>
+            <Card title="Mail du soir aux créateurs" hint="À 18 h, pour ceux que les notifications n'atteignent pas : ce qu'il y a de nouveau pour eux. Jamais de montant.">
+              <PrefRow label="Mail aux créateurs" hint="Un seul par jour. Chaque créateur peut aussi le couper dans ses réglages." checked={on(prefs.mailDuSoir)} onChange={(v) => setPref("mailDuSoir", v)} />
             </Card>
             <Card title="Données créateurs à jour" hint="Chaque jour à 9 h, tant qu'il manque des chiffres.">
               <PrefRow

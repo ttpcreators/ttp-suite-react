@@ -14,7 +14,8 @@
 import { getServiceClient, corsHeaders, timingSafeEqualStr } from "../_shared/google.ts";
 import { readAppState } from "../_shared/appState.ts";
 import { reversementRows, reversementTotals, type Detail, type Payout } from "../_shared/reversements.ts";
-import { deepLinkUrl, loadAppBlob, makePayload, pushReady, sendTo, type Audience } from "../_shared/push.ts";
+import { deepLinkUrl, loadAppBlob, makePayload, pushReady, sendTo, type Audience, type OptionsEnvoi } from "../_shared/push.ts";
+import { enAnglais } from "../_shared/notifAnglais.ts";
 import { cibleAgence, urlAgence, urlCreateur } from "../_shared/pushCible.ts";
 import { creatorFicheUrl, type PushKind } from "../_shared/pushPayload.ts";
 import { factureEnRetard } from "../_shared/factureRetard.ts";
@@ -177,8 +178,8 @@ async function sendToAll(sb: ReturnType<typeof getServiceClient>, msg: Msg, audi
 
 /** Push vers les appareils d'UN créateur (résolu par profiles.creator_name).
  *  Réservé à l'agence : la résolution se fait côté serveur, pas de fuite croisée. */
-async function pushToCreator(sb: ReturnType<typeof getServiceClient>, creatorName: string, msg: Msg, lang: "fr" | "en") {
-  const r = await sendTo(sb, { creator: creatorName }, makePayload({ kind: "agency-activity", url: "/", lang, ...msg }, { capitalize: true }));
+async function pushToCreator(sb: ReturnType<typeof getServiceClient>, creatorName: string, msg: Msg, lang: "fr" | "en", options: OptionsEnvoi) {
+  const r = await sendTo(sb, { creator: creatorName }, makePayload({ kind: "agency-activity", url: "/", lang, ...msg }, { capitalize: true }), options);
   return r.total ? r : { ...r, reason: "creator_sans_appareil" };
 }
 
@@ -421,8 +422,8 @@ Deno.serve(async (req: Request) => {
     };
     const tpl = (en ? BODY_EN : BODY_FR)[kind];
     const text = label
-      ? (objTitle ? `${label} · « ${objTitle} »` : label)
-      : tpl && objTitle ? tpl.replace("{objet}", () => objTitle) : what;
+      ? (objTitle ? `${label} · ${en ? `“${objTitle}”` : `« ${objTitle} »`}` : label)
+      : tpl && objTitle ? tpl.replace("{objet}", () => objTitle) : en ? enAnglais(what) : what;
     // Ce qui s'ouvre au toucher : l'objet annoncé (_shared/pushCible.ts).
     const url = urlCreateur(body);
     const r = await pushToCreator(sb, creator, {
@@ -430,7 +431,7 @@ Deno.serve(async (req: Request) => {
       body: text || (en ? "Tap to see the details." : "Touche pour voir le détail."),
       url,
       tag: `ttp-agency-${Date.now()}`,
-    }, lang);
+    }, lang, { genre: kind || "task" });
     return jsonRes({ ok: true, agencyActivity: true, ...r });
   }
 
@@ -452,7 +453,7 @@ Deno.serve(async (req: Request) => {
   // Le vrai passage est dans le résumé QUOTIDIEN ci-dessous (_shared/rappelsCreateursDb.ts).
   if (body?.kind === "rappels") {
     const essai = String((body as { essai?: string }).essai ?? "").trim();
-    const envoi = (nom: string, lang: "fr" | "en", msg: Msg) => pushToCreator(sb, nom, msg, lang);
+    const envoi = (nom: string, lang: "fr" | "en", msg: Msg) => pushToCreator(sb, nom, msg, lang, { secours: false });
     if (essai) {
       if (!nomEssaiValide(essai)) return jsonRes({ error: "essai_reserve_aux_comptes_zzz" }, 400);
       return jsonRes({ ok: true, essai: true, today, ...(await essaiRappel(sb, today, essai, envoi)) });
@@ -574,7 +575,8 @@ Deno.serve(async (req: Request) => {
     ? { saute: "hors_passage_du_cron" }
     : !prefOn(prefs, "pushRappelsCreateurs")
       ? { saute: "pref_off" }
-      : await envoyerRappels(sb, today, (nom, lang, msg) => pushToCreator(sb, nom, msg, lang));
+      // Un rappel du matin n'est pas une nouveauté : jamais dans le mail du soir.
+      : await envoyerRappels(sb, today, (nom, lang, msg) => pushToCreator(sb, nom, msg, lang, { secours: false }));
 
   // 0 ter) Envois des agents en attente (idée 18 du 13/12) : une notification par jour à chaque
   //    valideur (prevenirValideurs). Seulement au vrai passage du cron, comme les rappels ;
