@@ -18,7 +18,7 @@
     return e;
   };
   /** Les espaces insécables et les apostrophes du français. */
-  const fr = (s) => String(s ?? "").replace(/ ([:?!;€%»])/g, "\u00a0$1").replace(/« /g, "«\u00a0").replace(/(\p{L})'(?=\p{L})/gu, "$1’");
+  const fr = (s) => String(s ?? "").replace(/ ([:?!;€%»])/g, "\u00a0$1").replace(/« /g, "«\u00a0").replace(/(\d) (?=\p{L}{2})/gu, "$1\u00a0").replace(/(\p{L})'(?=\p{L})/gu, "$1’");
   const n = (v) => Math.round(v).toLocaleString("fr-FR").replace(/\s/g, "\u00a0");
   const eur = (v) => `${n(v)}\u00a0€`;
   const jourFr = (iso) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "");
@@ -29,7 +29,7 @@
   // Deux tons dans une phrase : l'information en noir, les mots de liaison en gris.
   const fort = (s) => h("span", { class: "n" }, s);
   /** Les quantités et les dates ressortent : « 3 Reels et 9 stories », « pendant 3 mois ». « 293 B du CGI » n'en est pas une. */
-  const tons = (s) => fr(s).split(/(\d[\d\s.,]*(?:er\b)?\s?(?:%|€|\p{L}{3,}|ans?\b)(?:\s\d{4}\b)?)/u).map((x, i) => (i % 2 ? fort(x.replace(/\s/g, "\u00a0")) : x));
+  const tons = (s) => fr(s).split(/(\d[\d\s.,]*(?:er\b)?\s?(?:%|€|[MkK]\b(?:\s(?:de\s)?\p{L}{3,})?|\p{L}{3,}|ans?\b)(?:\s\d{4}\b)?)/u).map((x, i) => (i % 2 ? fort(x.replace(/\s/g, "\u00a0")) : x));
   /** La première phrase en noir, la suite en gris (avec ses quantités en noir). */
   const tete = (s) => { const m = /^(.+?[.!?…])\s+(.+)$/su.exec(String(s ?? "").trim()); return m ? [fort(fr(m[1])), " ", tons(m[2])].flat() : [fort(fr(s))]; };
   const court = (c) => c.nom.split(" ")[0];
@@ -71,7 +71,7 @@
     if (rf) rf.checked = true;
     for (const e of document.querySelectorAll("[data-comparer]")) {
       const c = formule(e.dataset.comparer).comparer, x = c ? base(c.avec) * c.fois - base(e.dataset.comparer) : 0;
-      e.replaceChildren(...(x > 0 && base(c.avec) ? [fort(`${eur(x)} de moins`), fr(` que ${c.fois} fois « ${formule(c.avec).nom} ».`)] : []));
+      e.replaceChildren(...(x > 0 && base(c.avec) ? [fort(`Vous économisez ${eur(x)}`), fr(` par rapport à ${c.fois} fois « ${formule(c.avec).nom} ».`)] : []));
     }
     for (const e of document.querySelectorAll("[data-li]")) e.classList.toggle("on", e.dataset.li === f);
     $("total").textContent = f && total(f) ? eur(total(f)) : "Sur devis";
@@ -118,7 +118,7 @@
     // L'idée
     const T = P.idee.temps;
     $("idee").hidden = !T.length;
-    $("voir").textContent = T.length ? "Voir l’idée" : "Voir les formules";
+    $("voir").textContent = T.length ? "Voir l’idée" : "Voir les prix";
     $("voirPrix").hidden = !T.length;
     $("voir").href = T.length ? "#idee" : "#formules";
     titre("tIdee", P.idee);
@@ -139,7 +139,7 @@
       h("div", { class: "dit" },
         h("div", {}, h("h3", {}, fr(c.nom)), c.compte ? h("p", { class: "at" }, fr(c.compte)) : "", c.accroche ? h("p", { class: "pq" }, tete(c.accroche)) : ""),
         h("div", {}, h("ul", { class: "dits" }, (c.vues ? [{ valeur: c.vues, nom: c.vuesNom }] : []).concat(c.chiffres).map((x) => { const [un, ...r] = suite(fr(x.nom)).split(" "); return h("li", {}, fort(`${fr(x.valeur)} ${un}`), r.length ? ` ${r.join(" ")}` : ""); })),
-          h("button", { class: "t", "data-qui": c.cle }, P.createurs.length > 1 ? `Voir les formules avec ${court(c)}` : "Voir les formules"))))));
+          h("button", { class: "t", "data-qui": c.cle }, P.createurs.length > 1 ? `Voir les prix avec ${court(c)}` : "Voir les prix"))))));
     pose("source", tons(P.source));
 
     // Les formules
@@ -215,7 +215,7 @@
   const garde = { lire: () => { try { return localStorage.getItem(CLE); } catch { return null; } }, poser: (v) => { try { v ? localStorage.setItem(CLE, v) : localStorage.removeItem(CLE); } catch { /* cette visite seulement */ } } };
   function montreAccord(v) {
     if (v) $("acTexte").textContent = v === "oui" ? "Merci. Marc est prévenu quand vous ouvrez cette page." : "C’est noté : rien n’est compté.";
-    else pose("acTexte", h("strong", {}, "Prévenir Marc quand vous ouvrez cette page\u00a0?"), " Il saura quel jour et combien de fois, pour vous rappeler au bon moment. Sans votre accord, rien n’est compté, et la page reste la même.");
+    else pose("acTexte", h("strong", {}, "Prévenir Marc de vos visites\u00a0?"), " Il voit le jour et le nombre, pour vous rappeler au bon moment. Si c’est non, rien n’est compté et la page reste la même.");
     $("acBoutons").hidden = !!v;
     $("acChange").hidden = !v;
   }
@@ -257,7 +257,7 @@
     $("oui").disabled = false;
     if (r.erreur) { dire("fdErr", r.erreur); return; }
     $("dia").close();
-    $("faitTexte").textContent = fr(muet ? `Essai : ${formule(f).nom} avec ${court(createur())}, ${eur(t)}. Rien n'est envoyé d'ici.` : `C'est noté : ${formule(f).nom} avec ${court(createur())}, ${eur(t)}. Marc est prévenu et vous envoie le devis.`);
+    $("faitTexte").textContent = fr(muet ? `Essai : ${formule(f).nom} avec ${court(createur())}, ${eur(t)}. Rien n'est envoyé d'ici.` : `C'est noté : ${formule(f).nom} avec ${court(createur())}, ${eur(t)}. Marc vous envoie le devis.`);
     $("fait").hidden = false;
     $("fait").scrollIntoView({ block: "center" });
   };

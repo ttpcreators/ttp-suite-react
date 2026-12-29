@@ -30,7 +30,7 @@
       return;
     }
     var duree = d.duree || 30;
-    deuxTons(document.getElementById("sous"), ["", duree + " minutes", " pour parler de ", "votre projet", " et des ", "créateurs", " qui y correspondent."]);
+    deuxTons(document.getElementById("sous"), ["", duree + " minutes", " pour trouver ", "le créateur", " qu’il vous faut."]);
     zone.appendChild(el("h2", {}, "Quel jour vous arrange ?"));
     var jours = el("div", { class: "jours" });
     var heures = el("div", {});

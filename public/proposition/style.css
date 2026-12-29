@@ -99,6 +99,7 @@ dd{flex:none;font-weight:500;font-variant-numeric:tabular-nums}
 #opts i{font-style:normal;grid-area:1/3;color:var(--g)}#opts label:has(:checked) i{color:var(--bx)}
 .total{display:flex;justify-content:space-between;align-items:baseline;margin-top:22px;padding-top:16px;border-top:1px solid var(--ink);font-size:clamp(26px,2.2vw,32px);letter-spacing:-.025em}
 .devis>.b{width:100%;margin-top:18px;white-space:normal}
+.sur{margin-top:12px;text-wrap:balance;text-align:center;color:var(--g)}
 .petit{margin-top:22px;font-size:14px;line-height:1.5;color:var(--g);letter-spacing:0}
 .bob{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,.9vw,14px)}
 .bob figure{position:relative}
