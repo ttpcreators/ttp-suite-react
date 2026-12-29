@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { buildMissions } from "../creatorMissions";
+import { etatCreateur } from "../widgetsApp";
 import { condition, filtrer } from "./serveur";
 import { donneesDemo, type Ligne } from "./donnees";
 
@@ -38,6 +40,12 @@ describe("démonstration : données inventées", () => {
     for (const t of ["collabs", "events", "invoices", "documents"]) for (const l of tables[t]) expect(l.creator ?? l.who).toBe("Nina Valois");
     expect(tables.contacts).toEqual([]);
     expect(tables.prospects).toEqual([]);
+  });
+  it("une publication à venir, pour l'écran verrouillé", () => {
+    const { tables } = donneesDemo("creator", jour);
+    const missions = buildMissions(tables.collabs as never, tables.briefs as never);
+    const e = etatCreateur({ lang: "fr", missions, todos: [], events: [], gains: null, now: jour, t: (s) => s });
+    expect(e.publier?.jour).toBe("2027-01-02");
   });
   it("aucune adresse ni aucun compte réel", () => {
     const tout = JSON.stringify(donneesDemo("agency", jour).tables);

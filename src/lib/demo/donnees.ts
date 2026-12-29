@@ -4,6 +4,7 @@
  */
 import { langueAppareil } from "@/lib/i18n";
 import { STEP_COUNT } from "../collabs";
+import type { EventKind } from "../eventKind";
 import { ASSOCIE_DEMO, COMPTE_DEMO, type RoleDemo } from "./etat";
 
 export type Ligne = Record<string, unknown>;
@@ -67,9 +68,11 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
     ["Lueur Bien-être", 0, "Routine récupération", 8, 1900, "1 Reel + 2 stories"],
     ["Orizon Nutrition", 0, "Recette d'avant course", 4, 1600, "1 Reel"],
   ];
+  /** Les collabs qui ont un brief, dans l'ordre de BRIEFS (la dernière donne une date à « À publier »). */
+  const AVEC_BRIEF = [0, 1, 2, 3, 8];
   const euros = (n: number) => `${n.toLocaleString("fr-FR").replace(/\u202f/g, " ")} €`;
   const collabs = COLLABS.map(([brand, c, title, step, montant, deliverables], i) => ({
-    id: uid("2", i + 1), brand, creator: nom(c), contact: null, title, deliverables, cachet: euros(montant), step, status: "active", brief_id: i < 4 ? uid("5", i + 1) : null, note: null, sort_order: i, created_at: iso(-30 + i * 2), updated_at: iso(-(i % 5)),
+    id: uid("2", i + 1), brand, creator: nom(c), contact: null, title, deliverables, cachet: euros(montant), step, status: "active", brief_id: AVEC_BRIEF.includes(i) ? uid("5", AVEC_BRIEF.indexOf(i) + 1) : null, note: null, sort_order: i, created_at: iso(-30 + i * 2), updated_at: iso(-(i % 5)),
   }));
 
   // Des collabs terminées, sur les cinq mois d'avant : les six barres de l'accueil racontent une histoire.
@@ -105,13 +108,13 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
         tache(5, "Relire le brief Orizon Nutrition", -1, nom(0), "moyenne", true),
       ];
 
-  const RDV: [string, number, string, string, number | null, string][] = [
+  const RDV: [string, number, string, EventKind, number | null, string][] = [
     ["Point avec Maison Alba", 0, "11:00", "call", 0, "Retour sur le premier montage."],
-    ["Tournage Orizon Nutrition", 0, "14:30", "tournage", 1, "Studio du centre, prévoir deux tenues."],
+    ["Tournage Orizon Nutrition", 0, "14:30", "shoot", 1, "Studio du centre, prévoir deux tenues."],
     ["Appel de cadrage Studio Velta", 1, "10:00", "call", 2, "Choisir le format et la date."],
-    ["Publication du Reel Maison Alba", 2, "18:00", "post", 0, "Validée par la marque."],
+    ["Publication du Reel Maison Alba", 2, "18:00", "deadline", 0, "Validée par la marque."],
     ["Point d'équipe", 3, "09:30", "call", null, "Priorités de la semaine."],
-    ["Shooting Brise Eyewear", 5, "13:00", "tournage", 6, "Extérieur, lumière de fin de journée."],
+    ["Shooting Brise Eyewear", 5, "13:00", "shoot", 6, "Extérieur, lumière de fin de journée."],
     ["Point mensuel", 6, "16:00", "call", 0, "Statistiques et projets à venir."],
   ];
   const events = RDV.map(([title, j, time, type, c, description], i) => ({ id: uid("4", i + 1), day: null, date: jour(j), time, title, type, who: c == null ? null : nom(c), source: "agency", sort_order: i, created_at: iso(-2), description, google_event_id: null, collab_id: null, idea_id: null, interne: false }));
@@ -121,6 +124,7 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
     [1, "cours", "Présenter le programme de reprise", "Une séance complète, puis la recette d'après entraînement.\nRappeler que le programme dure quatre semaines.", 6, false],
     [2, "attente", "Offrir une séance pour janvier", "Filmer l'arrivée au studio et l'ambiance du cours.\nTerminer sur la carte cadeau.", 10, false],
     [3, "termine", "Tester la veste sous la pluie", "Sortie longue en montagne, sans musique, avec le bruit du vent.", -4, true],
+    [8, "valider", "Donner envie de cuisiner avant une course", "Filmer la recette du début à la fin, en vue de dessus.\nMontrer le produit une seule fois, sans le nommer dans le titre.", 4, false],
   ];
   const briefs = BRIEFS.map(([c, status, objectif, consignes, due, validated], i) => ({ id: uid("5", i + 1), brand: collabs[c].brand, creator: collabs[c].creator, who: collabs[c].creator, deliverables: collabs[c].deliverables, due: jour(due), status, tone: "cyan", consignes, budget: null, objectif, validated, note: null, sort_order: i, created_at: iso(-8 + i), collab_id: collabs[c].id, pdf: null, resume: null, concept_validated_at: null }));
 
