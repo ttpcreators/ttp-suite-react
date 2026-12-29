@@ -157,7 +157,7 @@
     pose("liste", P.formules.map((x) => h("div", { class: "li", "data-li": x.id },
       h("h3", {}, h("button", { "data-f": x.id, "aria-controls": `p-${x.id}` }, h("span", {}, fr(x.nom)), h("span", { "data-prix": x.id }))),
       h("div", { class: "pli", id: `p-${x.id}` }, h("div", {}, x.phrase ? h("p", {}, fr(x.phrase)) : "", h("p", {}, x.contenu ? `${fr(x.contenu)} ` : "", h("span", { "data-comparer": x.comparer ? x.id : null })),
-        h("button", { class: "b c", "data-choix": x.id }, "Je choisis celle-ci"))))));
+        h("button", { class: "b p", "data-choix": x.id }, "Je choisis celle-ci"))))));
     const mois = Math.max(0, ...P.formules.map((x) => x.mois.length));
     const visuels = [...T.map((t) => t.image), ...P.createurs.map((c) => c.photo)].filter(Boolean);
     pose("bob", Array.from({ length: mois }, (_, i) => h("figure", {}, h("div", {}, visuels.length ? image(visuels[i % visuels.length], "") : h("span", { class: "num" }, String(i + 1))), h("figcaption"))));
