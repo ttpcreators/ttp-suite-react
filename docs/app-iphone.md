@@ -129,6 +129,13 @@ Codés et essayés dans le simulateur le 29 décembre 2026. Règles :
 3. Notifications Apple et au moins un widget : Apple refuse souvent un site simplement emballé
    (règle 4.2).
 4. Fiche de confidentialité, et un compte de test `ZZZ-*` pour la vérification d'Apple.
+5. Construire : `VITE_NOTIFS_IPHONE=1 npm run ios`, puis `xcodebuild … archive` et `-exportArchive`
+   (méthode `app-store-connect`), avec le même identifiant de test et l'équipe sur la ligne de
+   commande. Chaque envoi demande un `CURRENT_PROJECT_VERSION` plus grand que le précédent.
+6. `Partage/PrivacyInfo.xcprivacy` (réglages partagés avec les widgets) et
+   `ITSAppUsesNonExemptEncryption` (HTTPS seulement) : demandés par Apple à l'envoi.
+7. La clé d'envoi des notifications ne vaut que pour la production (TestFlight, App Store) : une
+   version installée en câble ne reçoit rien.
 
 ## Animation d'ouverture (choisie par Marc le 28 décembre 2026)
 
