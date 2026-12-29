@@ -120,6 +120,7 @@ import { ESPACE_TOOLS } from "./espace.ts";
 import { compositionDe, grilleDuRoster, optionsDe } from "./grille.ts";
 import { DEAL_TOOLS } from "./deal.ts";
 import { CAPTURES_TOOLS } from "./captures.ts";
+import { FICHIERS_TOOLS } from "./fichiers.ts";
 import { PAGES_VENTE_TOOLS } from "./pagesVente.ts";
 import { QUI_ECRIT_TOOLS, enteteQuiEcrit } from "./quiEcrit.ts";
 import { completerContact, lienLinkedin, type ContactLu } from "../_shared/quiEcrit.ts";
@@ -6200,6 +6201,7 @@ export const TOOLS: Tool[] = [
   ...DEAL_TOOLS,
   ...FICHE_TOOLS,
   ...CAPTURES_TOOLS,
+  ...FICHIERS_TOOLS,
   ...PAGES_VENTE_TOOLS,
   ...QUI_ECRIT_TOOLS,
   ...SIGNATURE_TOOLS,

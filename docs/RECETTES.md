@@ -25,6 +25,7 @@ sur `main`.
 6. [Ajouter un document PDF](#6-ajouter-un-document-pdf)
 7. [Mettre en ligne et vérifier](#7-mettre-en-ligne-et-vérifier)
 8. [Revenir en arrière](#8-revenir-en-arrière)
+9. [La copie des fichiers dans Drive : un créateur part, tout recopier](#9-la-copie-des-fichiers-dans-drive--un-créateur-part-tout-recopier)
 
 ---
 
@@ -346,3 +347,34 @@ La base :
   « oui » comme tout SQL.
 - Le blob agence a une sauvegarde quotidienne de 30 jours (`app_state_backups`, cron
   `ttp-app-state-backup`, voir `supabase/sql/07-blob-atomique-et-backup.sql`).
+
+---
+
+## 9. La copie des fichiers dans Drive : un créateur part, tout recopier
+
+La fonction `copie-fichiers` garde chaque fichier, même supprimé dans l'app : c'est une
+sauvegarde. Effacer se fait donc à la main, dans cet ordre.
+
+Un créateur part et demande l'effacement de ses fichiers :
+
+1. **Ce qui doit rester.** Les factures se gardent dix ans : les laisser où elles sont. Pour un
+   contrat, demander au comptable.
+2. **Dans l'app** : supprimer ses fichiers (Documents, briefs, captures). Sinon la copie les remet
+   la nuit suivante.
+3. **Dans Drive** : « TTP Suite · Fichiers », supprimer son dossier, puis vider la corbeille.
+4. **Dans la base**, après le « oui » de Marc pour ce SQL : le registre garde le nom et l'objet de
+   chaque fichier. Le nom s'écrit comme au Roster.
+   ```sql
+   delete from public.fichiers_copies where createur = 'NOM DU ROSTER';
+   ```
+5. Ses mails restent dans Gmail. La copie ne relit que les trois derniers jours.
+
+Le dossier a été supprimé par erreur :
+
+- Depuis moins de 30 jours : le restaurer depuis la corbeille de Drive. Rien d'autre à faire.
+- Sinon, tout recopier depuis le début, après le « oui » de Marc pour ce SQL. Ce qui n'existe plus
+  ni dans l'app ni dans les mails ne revient pas.
+  ```sql
+  delete from public.fichiers_copies;
+  select public.app_state_set('copieFichiers', null);
+  ```

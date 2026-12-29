@@ -24,6 +24,7 @@ import { NOTIF_TEXTS_CREATOR, NOTIF_TEXTS_AGENCY, type NotifTextField } from "@/
 import { useAppState, saveAppStateKeyIf, updateAppStateKey, mergeAppStateKey, cachedAppStateValue, refreshAppState, type AppState } from "@/lib/appState";
 import { BACKUP_STATUS_KEY, backupStatusLine, latestStatus } from "../../supabase/functions/_shared/backupStatus.ts";
 import { SAUVEGARDE_SEMAINE_KEY, ligneEtatSemaine, nomFichierSemaine } from "../../supabase/functions/_shared/sauvegardeLisible.ts";
+import { COPIE_FICHIERS_KEY, etatRecent, ligneEtatCopie } from "../../supabase/functions/_shared/copieFichiers.ts";
 import { WIDGET_KEY, sha256Hex, widgetKeyOf } from "../../supabase/functions/_shared/widget.ts";
 import { SCRIPTABLE_APP_STORE, nouvelleCle, widgetScript } from "@/lib/widgetScript";
 import { haptic, hapticsEnabled, setHapticsEnabled } from "@/lib/haptics";
@@ -151,6 +152,7 @@ const ENTRIES: Entry[] = [
       { title: "Données créateurs à jour", keywords: ["stats", "roster", "mensuel", "abonnés"] },
       { title: "Sauvegarde mensuelle", keywords: ["sauvegarde", "backup", "csv", "export", "media kit", "crash"] },
       { title: "Sauvegarde de la semaine", keywords: ["sauvegarde", "excel", "xlsx", "lundi", "drive", "créateurs", "collabs", "factures", "export"] },
+      { title: "Copie des fichiers", keywords: ["sauvegarde", "copie", "drive", "google", "pdf", "contrats", "factures", "devis", "captures", "fichiers", "documents"] },
       { title: "Rendez-vous (page publique)", keywords: ["rendez-vous", "rdv", "visio", "calendly", "réserver", "demi-journée", "agenda"] },
       // L'app iPhone a ses propres widgets : la carte Scriptable ne sert qu'au site.
       ...(estAppNative() ? [] : [{ title: "Widget iPhone", keywords: ["widget", "iphone", "écran d'accueil", "scriptable", "écran verrouillé", "mails"] }]),
@@ -430,6 +432,64 @@ function SauvegardeSemaineCard() {
       }
     >
       <p className={cn("text-[12px] leading-snug", ligne.echec ? "text-danger" : "text-muted-foreground")}>{ligne.texte}</p>
+    </Card>
+  );
+}
+
+/**
+ * Copie des fichiers dans Google Drive (fonction copie-fichiers, chaque nuit) : contrats, factures,
+ * captures et PDF des mails, rangés par créateur. Sous le titre : l'état du dernier passage (clé
+ * `copieFichiers` du blob). « Copier » lance un passage tout de suite (fondateurs) : il avance d'un
+ * morceau, la nuit fait le reste.
+ */
+function CopieFichiersCard() {
+  const [busy, setBusy] = useState(false);
+  const { data: saved } = useAppState((s) => s[COPIE_FICHIERS_KEY]);
+  // État rendu par le passage lancé ici (sans attendre la prochaine lecture du blob).
+  const [frais, setFrais] = useState<unknown>(null);
+  const ligne = ligneEtatCopie(etatRecent(saved, frais), (iso) => fmtDay(iso));
+  const copier = async () => {
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("copie-fichiers", { body: {}, timeout: 150_000 });
+      if (error) {
+        const statut = (error as { context?: { status?: number } }).context?.status;
+        toast(statut === 404 || statut === 503 ? "La copie n'est pas encore installée." : statut === 401 ? "Réservé aux fondateurs." : "Copie pas finie, réessaie dans un instant.");
+        return;
+      }
+      const d = (data ?? {}) as { ok?: boolean; etat?: unknown };
+      setFrais(d.etat ?? null);
+      toast(d.ok ? "Fichiers copiés ✓" : "La copie s'est arrêtée, la raison est écrite ici.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card
+      title="Copie des fichiers"
+      hint="Chaque nuit, tes contrats, tes factures et les PDF de tes mails arrivent dans ton Google Drive."
+      right={
+        <button
+          type="button"
+          onClick={() => void copier()}
+          disabled={busy}
+          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-muted px-4 text-[13px] font-semibold text-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+        >
+          {busy ? "Copie en cours…" : "Copier maintenant"}
+        </button>
+      }
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] leading-snug">
+        <p className={ligne.echec ? "text-danger" : "text-muted-foreground"}>{ligne.texte}</p>
+        {ligne.lien && (
+          <span className="inline-flex items-center gap-1">
+            <a href={ligne.lien} target="_blank" rel="noreferrer" className="font-semibold text-primary">Ouvrir Drive</a>
+            <HelpTip title="Copie des fichiers">
+              Tu peux déplacer ou renommer ce dossier dans Drive : la copie continue dedans. Un fichier supprimé dans l'app reste ici. Les vidéos ne sont pas copiées.
+            </HelpTip>
+          </span>
+        )}
+      </div>
     </Card>
   );
 }
@@ -1569,6 +1629,7 @@ export function Parametres() {
             </Card>
             <BackupCard />
             <SauvegardeSemaineCard />
+            <CopieFichiersCard />
             {!estAppNative() && <WidgetCard />}
             <RdvCard />
           </>

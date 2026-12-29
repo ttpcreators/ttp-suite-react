@@ -10,7 +10,7 @@ const FOLDER = "application/vnd.google-apps.folder";
 export type DriveError = "autorisation_manquante" | "api_desactivee" | "drive_indisponible";
 
 export class DriveFail extends Error {
-  constructor(public code: DriveError, detail = "") {
+  constructor(public code: DriveError, detail = "", public statut = 0) {
     super(`${code}${detail ? `: ${detail}` : ""}`);
   }
 }
@@ -25,7 +25,7 @@ export function driveErrorOf(status: number, body: string): DriveError {
 async function call(token: string, url: string, init: RequestInit = {}): Promise<Record<string, unknown>> {
   const r = await fetch(url, { ...init, headers: { Authorization: `Bearer ${token}`, ...(init.headers ?? {}) }, signal: AbortSignal.timeout(60_000) });
   const text = await r.text();
-  if (!r.ok) throw new DriveFail(driveErrorOf(r.status, text), `${r.status} ${text.slice(0, 200)}`);
+  if (!r.ok) throw new DriveFail(driveErrorOf(r.status, text), `${r.status} ${text.slice(0, 200)}`, r.status);
   return text ? JSON.parse(text) : {};
 }
 
@@ -76,4 +76,60 @@ export async function putFile(token: string, folder: string, name: string, mimeT
     body: new Blob([body as BlobPart]),
   });
   return String(res.id);
+}
+
+// Un dossier déplacé dans un Drive partagé reste à sa place pour l'app.
+const PARTAGES = { supportsAllDrives: "true", includeItemsFromAllDrives: "true" };
+
+/** Un fichier ou un dossier de l'app, retrouvé par sa marque invisible : où qu'il soit rangé, quel que soit son nom. */
+async function parMarque(token: string, cle: string): Promise<string | null> {
+  const where = `appProperties has { key='ttp' and value='${q(cle)}' } and trashed = false`;
+  const res = await call(token, `${API}?${new URLSearchParams({ q: where, fields: "files(id)", pageSize: "1", spaces: "drive", ...PARTAGES })}`);
+  return ((res.files ?? []) as { id: string }[])[0]?.id ?? null;
+}
+
+/** Le dossier qui porte la marque `cle`, créé dans `parent` (racine sinon) s'il n'existe pas. Le déplacer ou le renommer dans Drive ne le perd pas. */
+export async function dossierMarque(token: string, nom: string, parent: string | null, cle: string): Promise<string> {
+  const connu = await parMarque(token, cle);
+  if (connu) return connu;
+  const res = await call(token, `${API}?fields=id&supportsAllDrives=true`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: nom, mimeType: FOLDER, ...(parent ? { parents: [parent] } : {}), appProperties: { ttp: cle } }),
+  });
+  return String(res.id);
+}
+
+/**
+ * Crée un NOUVEAU fichier : à la différence de putFile, il n'en remplace jamais un autre, même du
+ * même nom. S'il en existe déjà un avec la marque `cle` (passage coupé juste après l'envoi), c'est
+ * lui qui est rendu, sans doublon.
+ */
+export async function creerFichier(token: string, f: { dossier: string; nom: string; mime: string; octets: Uint8Array; cle: string }): Promise<string> {
+  const connu = await parMarque(token, f.cle);
+  if (connu) return connu;
+  // Envoi en deux temps : la fiche, puis les octets tels quels (l'envoi en une fois s'arrête à 5 Mo).
+  const r = await fetch(`${UPLOAD}?uploadType=resumable&fields=id&supportsAllDrives=true`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": f.mime, "X-Upload-Content-Length": String(f.octets.length) },
+    body: JSON.stringify({ name: f.nom, mimeType: f.mime, parents: [f.dossier], appProperties: { ttp: f.cle } }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const texte = await r.text();
+  if (!r.ok) throw new DriveFail(driveErrorOf(r.status, texte), `${r.status} ${texte.slice(0, 200)}`, r.status);
+  const lieu = r.headers.get("location") ?? "";
+  if (!lieu.startsWith("https://www.googleapis.com/")) throw new DriveFail("drive_indisponible", "adresse d'envoi absente");
+  const res = await call(token, lieu, { method: "PUT", headers: { "Content-Type": f.mime }, body: f.octets as BodyInit });
+  return String(res.id);
+}
+
+/** Les octets d'un fichier créé par l'app (null s'il n'est plus dans Drive). */
+export async function lireFichier(token: string, id: string): Promise<Uint8Array | null> {
+  const r = await fetch(`${API}/${encodeURIComponent(id)}?alt=media&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(60_000) });
+  if (r.status === 404) return null;
+  if (!r.ok) {
+    const texte = await r.text();
+    throw new DriveFail(driveErrorOf(r.status, texte), `${r.status} ${texte.slice(0, 200)}`, r.status);
+  }
+  return new Uint8Array(await r.arrayBuffer());
 }

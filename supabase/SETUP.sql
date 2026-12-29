@@ -6238,3 +6238,93 @@ create policy liens_courts_lire on public.liens_courts for select to authenticat
 drop policy if exists liens_courts_creer on public.liens_courts;
 create policy liens_courts_creer on public.liens_courts for insert to authenticated
   with check (type = 'fichier' and bucket = 'documents' and (select public.is_agency()) and not (select public.is_freelance()));
+
+-- Copie des fichiers dans Google Drive (sql/2026-12-29-copie-fichiers.sql, fonction copie-fichiers) :
+-- le registre, les fichiers qui restent à copier et les totaux de Paramètres. Serveur seulement.
+-- La tâche de nuit est dans le fichier daté (elle reprend le secret des crons).
+create table if not exists public.fichiers_copies (
+  id         uuid primary key default gen_random_uuid(),
+  cle        text not null unique check (length(cle) between 5 and 1500),
+  source     text not null check (source in ('app', 'mail')),
+  sens       text not null default 'depose' check (sens in ('depose', 'recu', 'envoye')),
+  createur   text,
+  marque     text,
+  genre      text not null default 'autre',
+  nom        text not null default '',
+  objet      text,
+  dossier    text,
+  jour       date,
+  mime       text,
+  octets     bigint,
+  empreinte  text,
+  boite      text,
+  message    text,
+  fil        text,
+  drive_id   text,
+  etat       text not null check (etat in ('copie', 'doublon', 'video', 'trop_lourd', 'vide', 'echec')),
+  essais     integer not null default 0,
+  erreur     text,
+  recherche  text not null default '',
+  cree_le    timestamptz not null default now(),
+  maj_le     timestamptz not null default now()
+);
+create index if not exists fichiers_copies_empreinte_idx on public.fichiers_copies (empreinte) where etat = 'copie';
+create index if not exists fichiers_copies_dossier_idx on public.fichiers_copies (dossier) where etat = 'copie';
+create index if not exists fichiers_copies_message_idx on public.fichiers_copies (message) where message is not null;
+create index if not exists fichiers_copies_jour_idx on public.fichiers_copies (jour desc) where etat = 'copie';
+create index if not exists documents_path_idx on public.documents (path);
+
+alter table public.fichiers_copies enable row level security;
+revoke all on public.fichiers_copies from anon, authenticated;
+grant all on public.fichiers_copies to service_role;
+-- Règle de toute nouvelle table (sql/2026-12-20-acces-freelance.sql) : jamais pour un freelance.
+drop policy if exists sans_freelance on public.fichiers_copies;
+create policy sans_freelance on public.fichiers_copies as restrictive for all to authenticated
+  using (not (select public.is_freelance())) with check (not (select public.is_freelance()));
+
+create or replace function public.fichiers_a_copier(p_max integer default 40)
+returns table (chemin text, octets bigint, mime text, depose_le timestamptz, createur text, type text, nom text, marque text, essais integer)
+language sql stable security definer set search_path = public, pg_temp as $$
+  select o.name, nullif(o.metadata->>'size', '')::bigint, o.metadata->>'mimetype', o.created_at,
+         coalesce(nullif(d.creator, ''), nullif(p.creator_name, ''), t.createur),
+         d.type, coalesce(d.name, t.nom), c.brand, coalesce(f.essais, 0)
+    from storage.objects o
+    left join public.fichiers_copies f on f.cle = 'app:' || o.name
+    -- to_jsonb : la colonne collab_id a été ajoutée après coup (2026-11-27).
+    left join lateral (
+      select x.creator, x.type, x.name, to_jsonb(x)->>'collab_id' as collab_id
+        from public.documents x where x.path = o.name order by x.created_at limit 1
+    ) d on true
+    left join public.profiles p on o.name like 'creator-uploads/%' and p.user_id::text = split_part(o.name, '/', 2)
+    left join lateral (
+      select coalesce(nullif(x.creator, ''), case when cardinality(x.creators) = 1 then x.creators[1] end) as createur,
+             (select a->>'name' from jsonb_array_elements(case when jsonb_typeof(x.attachments) = 'array' then x.attachments else '[]'::jsonb end) a
+               where a->>'path' = o.name limit 1) as nom
+        from public.todos x where x.id::text = substring(o.name from 'todo-attachments/([0-9a-f-]{36})/')
+    ) t on true
+    left join public.collabs c on c.id::text = d.collab_id
+   where o.bucket_id = 'documents'
+     -- Ni les logos des signatures de mails, ni la mémoire d'Alfred, ni les dossiers vides.
+     and o.name !~ '^(signatures|alfred/(historique|dernier))/'
+     and o.name !~ '(^|/)\.[^/]*$'
+     and (f.cle is null or (f.etat = 'echec' and f.essais < 5 and f.maj_le < now() - interval '20 hours'))
+   order by coalesce(f.essais, 0), o.created_at, o.name
+   limit greatest(1, least(coalesce(p_max, 40), 500));
+$$;
+revoke all on function public.fichiers_a_copier(integer) from public, anon, authenticated;
+grant execute on function public.fichiers_a_copier(integer) to service_role;
+
+create or replace function public.copie_fichiers_bilan() returns jsonb
+  language sql stable security definer set search_path = public, pg_temp as $$
+  select jsonb_build_object(
+    'fichiers', count(*) filter (where etat = 'copie'),
+    'videos', count(*) filter (where etat = 'video'),
+    'videosOctets', coalesce(sum(octets) filter (where etat = 'video'), 0),
+    'echecs', count(*) filter (where etat in ('echec', 'trop_lourd')),
+    'restants', (select count(*) from public.fichiers_a_copier(500)),
+    'etat', (select (m.a::jsonb)->'copieFichiers' from public.module_rows m
+              where m.module = '__app_state__' and coalesce(m.a, '') <> '' order by m.created_at desc limit 1))
+  from public.fichiers_copies;
+$$;
+revoke all on function public.copie_fichiers_bilan() from public, anon, authenticated;
+grant execute on function public.copie_fichiers_bilan() to service_role;
