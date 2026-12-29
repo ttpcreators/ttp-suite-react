@@ -62,9 +62,8 @@ pas enregistré par `xcodebuild` : la première fois, construire une fois depuis
 ## Réglage serveur nécessaire
 
 Les fonctions Supabase n'acceptent que les adresses listées dans le secret `APP_ALLOWED_ORIGINS`.
-Marc doit y **ajouter** `capacitor://localhost` (sans retirer les autres). Sans cela, dans l'app :
-connexion, tâches et collabs marchent, mais pas ce qui passe par une fonction (mails, Google Agenda,
-connexion des réseaux, notifications à l'équipe…).
+`capacitor://localhost` y est (vérifié le 29 décembre 2026) : ne pas l'enlever en changeant la liste.
+Sans lui, tout ce qui passe par une fonction (mails, Google Agenda…) échoue dans l'app.
 
 ## Ce qui ne marche pas encore dans l'app
 
@@ -117,6 +116,7 @@ Codés et essayés dans le simulateur le 29 décembre 2026. Règles :
 1. Dans le compte de TTP : identifiant définitif, App Group, notifications, et une clé d'envoi
    (`.p8`, jamais dans le dépôt).
 2. Secrets Supabase, par Marc : `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY`, `APNS_TOPIC`.
+   Une seule commande, qui n'affiche jamais la clé : `bash scripts/cle-notifs-iphone.sh`.
 3. Redéployer les fonctions qui envoient des notifications (celles qui importent `_shared/push.ts`).
 4. Construire l'app avec `VITE_NOTIFS_IPHONE=1` : sans lui, le bouton « Activer » reste caché.
 5. `aps-environment` passe à `production` pour TestFlight et l'App Store (Xcode le fait à l'export).
