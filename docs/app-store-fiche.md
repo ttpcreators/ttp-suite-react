@@ -104,4 +104,23 @@ créateurs et les marques : répondre « oui » à la question sur les messages.
 
 - Chiffrement : HTTPS seulement (`ITSAppUsesNonExemptEncryption` = non).
 - Droits de contenu : l'app montre du contenu dont l'agence et ses créateurs ont les droits.
-- Version suivante : augmenter `CURRENT_PROJECT_VERSION` à chaque envoi.
+- Mise en ligne : « Publier cette version manuellement ». L'app ne sort pas avant l'accord d'Apple pour
+  le lien privé.
+
+## Captures
+
+Huit écrans du mode démonstration, à 9 h 41, dans cet ordre : créateur (accueil, collabs, gains, mail),
+agence (accueil, collabs, messages), signature. PNG sans transparence, déposés dans le « Gestionnaire
+des visuels » :
+
+- iPhone avec Dynamic Island, écran moyen : 1206 × 2622 (obligatoire) ;
+- iPhone avec Dynamic Island, grand écran : 1320 × 2868 (facultatif).
+
+## Envoyer une version
+
+1. Augmenter `CURRENT_PROJECT_VERSION`, puis `VITE_NOTIFS_IPHONE=1 npx vite build` et `npx cap sync ios`.
+2. Faire l'archive (`xcodebuild archive`, équipe donnée en ligne de commande, jamais dans le dépôt).
+3. L'ouvrir dans Xcode, fenêtre Organizer : « Distribute App », « App Store Connect ». L'envoi en ligne de
+   commande (`-exportArchive`, destination `upload`) échoue avec ce compte (« providerId »).
+4. Attendre la fin du traitement (TestFlight), choisir le build sur la page de la version, puis
+   « Ajouter pour vérification ».
