@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avatarCandidates, brandDomainFrom, brandInitials, buildBrandDomains, brandKey, emailOf, hostOf, isGenericBrand, isWebmail, letterColor, logoUrl, parentDomain, siteDomain } from "./mailAvatar";
+import { avatarCandidates, brandDomainFrom, brandInitials, buildBrandDomains, brandKey, emailOf, hostOf, isGenericBrand, isWebmail, letterColor, logoImmediat, logoUrl, parentDomain, retenirSites, siteConnu, siteDomain } from "./mailAvatar";
 import { brandAddressOf, type GMessageLite } from "../../supabase/functions/creator-mail/logic.ts";
 
 describe("photos de profil des mails", () => {
@@ -110,5 +110,18 @@ describe("photo de profil Google", () => {
     const c = avatarCandidates("anna@nike.com", { googlePhoto: "https://lh3.googleusercontent.com/a/x=s96", hash: "h" });
     expect(c[0]).toEqual({ url: "https://lh3.googleusercontent.com/a/x=s96", kind: "photo", probe: true });
     expect(avatarCandidates("marc@ttpcreators.pro", { googlePhoto: "https://x", agency: true }).some((x) => x.url === "https://x")).toBe(false);
+  });
+});
+
+describe("logo montré tout de suite", () => {
+  it("lu dans l'adresse, ou appris d'un autre contact de la marque", () => {
+    expect(logoImmediat("lea@news.maison-alba.fr")).toBe(logoUrl("maison-alba.fr"));
+    expect(logoImmediat("lea@gmail.com", { brand: "Brise Eyewear" })).toBe("");
+    retenirSites(new Map([[brandKey("Brise Eyewear"), "brise.example"]]));
+    expect(siteConnu("brise eyewear")).toBe("brise.example");
+    expect(logoImmediat("lea@gmail.com", { brand: "Brise Eyewear" })).toBe(logoUrl("brise.example"));
+  });
+  it("jamais pour l'agence", () => {
+    expect(logoImmediat("talent@ttpcreators.pro")).toBe("");
   });
 });

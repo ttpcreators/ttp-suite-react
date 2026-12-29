@@ -64,7 +64,7 @@ const PAGES: { icon: LucideIcon; label: string; desc: string }[] = [
   { icon: Mail, label: "Mail", desc: "Tes échanges avec les marques, quand ton agence a activé ta boîte." },
   { icon: UserRound, label: "Mes informations", desc: "Tes coordonnées et tes comptes (Instagram, TikTok)\u00A0: garde-les à jour, ton agence s'en sert." },
   { icon: Target, label: "Ma feuille de route", desc: "Ta stratégie (niche, piliers, objectifs) et ta cadence du mois." },
-  { icon: TrendingUp, label: "Mes stats", desc: "Tes réseaux (connecte ton TikTok, tes chiffres arrivent seuls), le rapport du mois et les bilans de tes campagnes." },
+  { icon: TrendingUp, label: "Mes stats", desc: "Tes réseaux, ton mois et les bilans de tes campagnes." },
   { icon: ImageIcon, label: "Media kit", desc: "Ta page pro à partager aux marques, mise à jour par l'agence." },
   { icon: Files, label: "Documents", desc: "Tes fichiers\u00A0: factures, media kits, briefs, stats." },
   { icon: Receipt, label: "Gains", desc: "Tes factures et leur statut ; dépose une facture si besoin." },
@@ -170,7 +170,7 @@ export function CreatorGuide({
           <DashPanel className="p-5">
             <DashSectionTitle icon={Bell}>{t("Active les notifications")}</DashSectionTitle>
             <p className="-mt-1 text-[12px] leading-relaxed text-muted-foreground">
-              <Rich text={t("Sur l'Accueil (ou dans Paramètres), touche **Activer**. Tu reçois une alerte quand ton agence te confie une tâche, ajoute un rendez-vous ou un document, et quand la marque a payé.")} />
+              <Rich text={t("Dans Paramètres, touche **Activer**. Tu es prévenu pour une tâche, un rendez-vous ou un paiement.")} />
             </p>
           </DashPanel>
 

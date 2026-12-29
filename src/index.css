@@ -494,6 +494,52 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 2px 8px rgba(0, 0, 0, 0.08);
   }
 }
+/* L'emoji à la fin d'un titre d'accueil (src/lib/salut.ts) : un peu plus petit, posé sur la ligne. */
+.emoji-titre {
+  margin-left: 0.28em;
+  font-size: 0.82em;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+/* Puces de filtre du téléphone : une rangée qui défile, la choisie en bleu. */
+.puce {
+  display: inline-flex;
+  height: 2.25rem;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 999px;
+  background: var(--surface);
+  padding-inline: 0.875rem;
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 0.15s;
+}
+.puce-on {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+/* La ligne d'une carte à courbe se dessine de gauche à droite (components/ui/carte-courbe.tsx). */
+.courbe-trace {
+  stroke-dasharray: 1;
+  animation: courbe-trace 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes courbe-trace {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .courbe-trace {
+    animation: none;
+  }
+}
+
 /* Recherche : un champ gris en gélule, sans trait. */
 .app-iphone input:is([type="search"], [placeholder^="Rechercher"], [placeholder^="Search"]) {
   border-color: transparent;
@@ -515,8 +561,21 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
   border-color: transparent;
 }
 /* Champs de saisie : gris et sans trait, comme ceux d'iOS (blanc sur blanc, ils disparaîtraient). */
-.app-iphone:not([data-theme="verre"]) :is(input, textarea).border-border.bg-surface {
+.app-iphone:not([data-theme="verre"]) :is(input, textarea).border-border.bg-surface,
+.app-iphone .champ {
   background: var(--field);
+}
+/* La poignée d'agrandissement d'une zone de texte n'existe pas sur iPhone. */
+.app-iphone textarea {
+  resize: none;
+}
+/* Feuille de formulaire : tous les champs en blanc sur le fond gris, comme dans Contacts. */
+.app-iphone:not([data-theme="verre"]) .feuille-form :is(.champ, input, textarea, button).bg-surface:not(.bg-surface *, .bg-card *),
+.app-iphone:not([data-theme="verre"]) .feuille-form .champ:not(.bg-surface *, .bg-card *) {
+  background: var(--surface);
+}
+.app-iphone .champ:not(:focus-within) {
+  border-color: transparent;
 }
 .app-iphone:not([data-theme="verre"]) .bg-surface :is(button, a, select, span).border.bg-surface:not(.rounded-\[20px\]) {
   border-color: transparent;
@@ -526,6 +585,18 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
 .app-iphone:not([data-theme="verre"]) .shell-panel :is(.bg-surface, .bg-card):is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-\[26px\], .rounded-3xl):not(.border) {
   border-radius: var(--tuile);
   box-shadow: none;
+}
+/* Aperçu d'un espace créateur par l'agence : la barre d'aperçu porte déjà la marge du haut. */
+.app-iphone [data-apercu] .barre-titre > :first-child {
+  display: none;
+}
+/* Une feuille ou une liste défile vers le bas, jamais sur le côté ; un lien trop long passe à la ligne. */
+.app-iphone body {
+  overflow-wrap: break-word;
+}
+.app-iphone .overflow-y-auto:not(.overflow-x-auto),
+.app-iphone .ios-sheet-panel > :not([aria-hidden]) {
+  overflow-x: hidden;
 }
 /* Barre du haut : un rond blanc par bouton, comme le « + » de la barre du bas. Sur un
    onglet principal (data-seul), le grand titre se pose sur la même ligne. */
@@ -610,6 +681,23 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
 }
 .app-iphone [data-actions] button:not(:disabled) {
   color: var(--foreground);
+}
+/* L'en-tête d'une feuille a la couleur de la feuille (sinon une bande noire en mode sombre). */
+.app-iphone:not([data-theme="verre"]) .ios-sheet .bg-panel > .ios-bar {
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+}
+/* Une carte de la fiche créateur ouverte dans sa feuille (FeuilleFiche) : le titre est déjà dans la
+   barre, et ses chiffres se posent sur la carte sans boîte grise. */
+.app-iphone .fiche-feuille > div > section:first-child > div:first-child > h2 {
+  display: none;
+}
+.app-iphone .fiche-feuille section :is(div, dl).bg-field {
+  padding-inline: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.app-iphone .fiche-feuille section :is(div, dl).bg-field.text-center {
+  padding-block: 0.5rem;
 }
 /* Mail ouvert : il n'y a plus de grand titre, la page repasse sous la barre. */
 .app-iphone .barre-titre[data-seul]:has(~ [data-mail-open], ~ * [data-mail-open]) {
@@ -734,9 +822,8 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
   }
 }
 
-/* Icônes (Marc, 29 déc. 2026 : le style de la barre de l'iPhone partout) : pleines et arrondies
-   (components/icons/ttp-icons.tsx). Cette règle ne règle que les signes restés au trait
-   (flèches, croix, coche, plus, loupe…). */
+/* Icônes (Marc, 29 déc. 2026) : au trait fin et arrondi (components/icons/ttp-icons.tsx) ; dans
+   l'app iPhone, les symboles d'Apple. Cette règle ne règle que les dessins au trait. */
 svg.lucide {
   stroke-width: var(--icon-stroke);
   stroke-linecap: round;
@@ -1029,12 +1116,6 @@ body {
   overscroll-behavior: contain;
   padding-bottom: max(1.25rem, calc(env(safe-area-inset-bottom) + 0.75rem)) !important;
   box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.12) !important;
-}
-/* Matière des feuilles d'actions (menus ⋯, confirmations). */
-.ios-actions {
-  background: color-mix(in srgb, var(--surface) 90%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
-  backdrop-filter: saturate(180%) blur(24px);
 }
 @media (max-width: 767px) {
   /* Bulles flottantes (notifications, calendriers) → feuille du bas, fond assombri. */
@@ -1472,8 +1553,7 @@ html[data-theme="verre"] {
 /* Règle 1 : le flou, seulement sur ce qui n'a rien d'autre dedans. */
 [data-theme="verre"] .bg-popover,
 [data-theme="verre"] .fixed:is(.bg-surface, .bg-card):is(.shadow-lg, .shadow-xl),
-[data-theme="verre"] .ios-verre,
-[data-theme="verre"] .ios-actions {
+[data-theme="verre"] .ios-verre {
   background-color: var(--glass-float);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);

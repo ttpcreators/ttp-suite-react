@@ -146,8 +146,8 @@ export function useClaudeReply(opts: ClaudeThread | undefined, current: string, 
       full
         ? `${agent ?? "Claude"} s'ouvre avec tout l'échange${copied ? " (aussi copié)" : ""}. La réponse arrivera ici.`
         : copied
-          ? "Échange long : il est copié, colle-le dans Claude (Cmd+V). La réponse arrivera ici."
-          : "Échange trop long pour le lien et copie impossible : utilise « Copier le fil » sur un autre appareil.",
+          ? "Échange copié : colle-le dans Claude. La réponse arrivera ici."
+          : "Échange trop long. Essaie « Copier le fil » sur un autre appareil.",
     );
   };
 
@@ -253,7 +253,7 @@ export function ClaudeConsigne({ onStart, onCopy, onClose, withThread }: {
           if (e.key === "Enter") { e.preventDefault(); go(); }
           if (e.key === "Escape") onClose();
         }}
-        placeholder="Consigne (facultatif) : accepte pour le 14, décline poliment, demande le budget…"
+        placeholder="Que veux-tu répondre ? Ex. : demande le budget"
         aria-label="Consigne pour la réponse"
         className="h-9 min-w-0 rounded-[14px] border border-border bg-surface px-3 text-[13px] text-foreground outline-none placeholder:text-faint focus:border-primary"
       />

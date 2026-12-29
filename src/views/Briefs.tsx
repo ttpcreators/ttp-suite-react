@@ -545,7 +545,7 @@ export function Briefs() {
                     <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
                       <span className="truncate">Pour le créateur</span>
                       <HelpTip title="Résumé pour le créateur">
-                        <p>À faire, à ne pas faire, livrables et mentions : Claude lit le brief et le PDF de la marque, puis le résumé arrive ici tout seul.</p>
+                        <p>Claude lit le brief de la marque et le résume ici.</p>
                       </HelpTip>
                     </span>
                     <ResumeClaudeButton has waiting={claude.waitingId === row.id} onClick={() => claude.ask(row)} onCancel={claude.cancel} />
@@ -556,7 +556,7 @@ export function Briefs() {
                 <div className="mt-2.5 flex items-center gap-1.5 px-1">
                   <ResumeClaudeButton has={false} waiting={claude.waitingId === row.id} onClick={() => claude.ask(row)} onCancel={claude.cancel} />
                   <HelpTip title="Résumé pour le créateur">
-                    <p>À faire, à ne pas faire, livrables et mentions : Claude lit le brief et le PDF de la marque, puis le résumé arrive ici tout seul.</p>
+                    <p>Claude lit le brief de la marque et le résume ici.</p>
                   </HelpTip>
                 </div>
               )}
@@ -645,7 +645,7 @@ export function Briefs() {
   } else if (error && rows.length === 0) {
     content = <div className="rounded-xl bg-card px-4 py-3 text-sm text-muted-foreground">Erreur de chargement.</div>;
   } else if (rows.length === 0) {
-    content = <EmptyState icon={FileText} title="Aucun brief pour l'instant" text="Un brief rassemble ce que la marque attend : livrables, dates, messages clés." action={{ label: "Nouveau brief", onClick: () => setFormOpen(true) }} />;
+    content = <EmptyState icon={FileText} title="Aucun brief pour l'instant" text="Un brief dit ce que la marque attend." action={{ label: "Nouveau brief", onClick: () => setFormOpen(true) }} />;
   } else if (view === "board") {
     content = (
       <div className="flex items-start gap-4 overflow-x-auto pb-4 [-ms-overflow-style:none] [scrollbar-width:thin]">
@@ -790,7 +790,7 @@ export function Briefs() {
           label="Script"
           value={script}
           onChange={setScript}
-          placeholder="Colle ici le script (écrit par toi ou le créateur). Il devient le corps du PDF envoyé à la marque…"
+          placeholder="Colle le script ici. Il part en PDF à la marque."
           className="min-w-full"
         />
       </InlineForm>

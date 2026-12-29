@@ -1,9 +1,13 @@
 import { EMPTY } from "@/lib/dates";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Loader, Spin } from "@/components/ui/loader";
-import { ArrowLeft, AtSign, Check, Contact, Copy, EyeOff, Inbox, Mail, MessagesSquare, Plus, RefreshCw, Search, Send, Tag, X } from "@/components/icons";
+import { AtSign, Check, ChevronLeft, Contact, Copy, EyeOff, Inbox, Mail, MessagesSquare, Plus, RefreshCw, Search, Send, Tag, X } from "@/components/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Overlay } from "@/components/mobile/ios-sheet";
+import { Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
+import { SwipeRow } from "@/components/mobile/swipe-row";
+import { getCache, setCache } from "@/lib/viewCache";
+import { fmtWhen } from "@/components/mail-reader";
+import { mailCardListCls } from "@/components/mail-shell";
 import { mergeAppStateKey, useAppState, useAppStateKey, type AppState } from "@/lib/appState";
 import { supabase } from "@/lib/supabase";
 import { cn, initials } from "@/lib/utils";
@@ -18,6 +22,7 @@ import { dbInsert } from "@/lib/db";
 import { fmtCompact } from "@/lib/timeSeries";
 import { fmtAgo, igWhyText, noteQuota } from "@/lib/instagram";
 import { useIntent } from "@/lib/openIntent";
+import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
 import { couper } from "../../supabase/functions/_shared/texteSur.ts";
 import { sansFormule } from "@/lib/fichierSur";
 import { insererContactAvecOrigine } from "@/lib/contactOrigineDb";
@@ -53,13 +58,20 @@ type Msg = { id: string; at: string; me: boolean; text: string; media?: Media[] 
 /** Texte posé par ig-inbox sur un message sans texte (photo, vidéo, story…). */
 const NO_TEXT = "(photo, vidéo ou story)";
 type SyncState = { ok?: boolean; why?: string; detail?: string | null; threads?: number; left?: number; touches?: number; emails?: number; me?: string | null };
-type Filter = "toutes" | "fiches" | "emails" | "sans" | "masquees" | `label:${string}`;
+type Filter = "toutes" | "repondre" | "fiches" | "emails" | "sans" | "masquees" | `label:${string}`;
 /** Dossiers proposés tant que l'agence n'a rien changé. */
 const DEFAULT_LABELS = ["Créateurs", "Marques", "Refus", "Sans réponse"];
 const toOrder = (names: string[]) => Object.fromEntries(names.map((n, i) => [n, i]));
 
+const COLONNES = "id, username, name, picture, followers, updated_at, last_text, last_from_me, emails, contact_id, hidden";
+/** Première lecture : ce qui tient dans les premiers écrans. Le reste suit. */
+const PREMIERS = 40;
+/** Son dernier message a moins de 24 h : Meta permet encore de lui répondre depuis l'app. */
+const aRepondre = (t: Thread) => t.last_from_me === false && !!t.updated_at && Date.now() - Date.parse(t.updated_at) < 86_400_000;
+
 const FILTERS: { v: Filter; label: string }[] = [
   { v: "toutes", label: "Toutes" },
+  { v: "repondre", label: "À répondre" },
   { v: "fiches", label: "Avec fiche" },
   { v: "emails", label: "Email trouvé" },
   { v: "sans", label: "Sans fiche" },
@@ -88,19 +100,32 @@ function inboxWhy(s: SyncState | null): string {
   if (!s || s.ok !== false) return "";
   // Réglage à faire côté Meta (Page Facebook non attribuée, autorisations manquantes) : détail dans Diagnostic.
   if (s.why === "page_introuvable" || s.why === "meta_autorisation")
-    return "Un réglage est à faire côté Meta (Page Facebook ou autorisations). Détails dans Réglages › Diagnostic.";
+    return "Instagram demande un réglage. Va dans Réglages › Diagnostic.";
   // « meta_-2 » / Timeout : ancienne réponse de la fonction pour le même blocage.
   if (s.why === "meta_validation" || s.why === "meta_-2" || /timeout/i.test(s.detail ?? ""))
-    return "Meta bloque encore la lecture complète des conversations (accès avancé). Si la validation vient d'être accordée, clique « Réessayer ».";
+    return "Instagram bloque encore la lecture. Touche « Réessayer ».";
   return igWhyText(s.why) || "Lecture des messages impossible pour l'instant.";
 }
 
+const vus = new Set<string>();
 function Avatar({ t, size = 40 }: { t: Pick<Thread, "picture" | "name" | "username">; size?: number }) {
   const [ok, setOk] = useState(true);
   return (
     <div className="relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-panel text-[12px] font-medium text-foreground" style={{ width: size, height: size }}>
       {initials(t.name || t.username || "?")}
-      {t.picture && ok && <img src={t.picture} alt="" loading="lazy" onError={() => setOk(false)} className="absolute inset-0 h-full w-full object-cover" />}
+      {t.picture && ok && (
+        <img
+          src={t.picture}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          // Déjà vue : affichée d'un coup. Sinon elle apparaît en douceur, sans clignoter.
+          onLoad={(e) => { vus.add(t.picture ?? ""); e.currentTarget.style.opacity = "1"; }}
+          onError={() => setOk(false)}
+          style={{ opacity: vus.has(t.picture) ? 1 : 0 }}
+          className="absolute inset-0 h-full w-full object-cover transition-opacity duration-200"
+        />
+      )}
     </div>
   );
 }
@@ -123,8 +148,41 @@ function Rich({ text, q }: { text: string; q: string }) {
   return <>{parts}</>;
 }
 
+/** Bas de la liste : appelle la suite quand il approche de l'écran. */
+function Suite({ onVue }: { onVue: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const faire = useRef(onVue);
+  faire.current = onVue;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) faire.current(); }, { rootMargin: "600px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return <div ref={ref} aria-hidden className="h-10" />;
+}
+
+/** Première ouverture sur téléphone : la forme de la page, sans rien qui saute à l'arrivée des messages. */
+function ListeEnAttente() {
+  return (
+    <div role="status" aria-label="Chargement des messages" className="flex flex-col">
+      <div className="h-11 rounded-full bg-field" />
+      <div className="my-2.5 flex gap-2 pb-0.5">{[56, 112, 122].map((w) => <span key={w} className="h-9 rounded-full bg-surface" style={{ width: w }} />)}</div>
+      <div className="overflow-hidden rounded-[24px] bg-surface">
+        {[62, 44, 70, 52, 58, 40, 66].map((w, i) => (
+          <div key={i} className="flex animate-pulse items-start gap-3 px-4 py-3 motion-reduce:animate-none">
+            <span className="size-[52px] shrink-0 rounded-full bg-field" />
+            <span className="flex flex-1 flex-col gap-2.5 pt-1.5"><span className="h-3.5 rounded-full bg-field" style={{ width: `${w - 14}%` }} /><span className="h-3 rounded-full bg-field" style={{ width: `${w + 22}%` }} /></span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function Messages() {
-  const [threads, setThreads] = useState<Thread[] | null>(null);
+  const [threads, setThreads] = useState<Thread[] | null>(() => getCache<Thread[]>("dm:fils"));
   const [missing, setMissing] = useState(false);
   const [state, setState] = useState<{ data: SyncState; at: string } | null>(null);
   // Lecture en direct (un DM reçu → ig-webhook → lecture de cette conversation).
@@ -137,6 +195,9 @@ export function Messages() {
   const [syncing, setSyncing] = useState(false);
   const [emailsOpen, setEmailsOpen] = useState(false);
   const [reload, setReload] = useState(0);
+  const phone = useIosPhone();
+  // Lignes affichées : la suite se dessine en descendant.
+  const [montrees, setMontrees] = useState(PREMIERS);
   const live = useLiveKey();
   // « Écrire à @marque » ailleurs dans l'app (comptes cités d'un créateur) : ouvre ce fil.
   useIntent("dm:open", (id) => {
@@ -198,18 +259,28 @@ export function Messages() {
   useEffect(() => {
     let alive = true;
     void (async () => {
+      const lire = (n: number) => supabase.from("ig_threads").select(COLONNES).order("updated_at", { ascending: false, nullsFirst: false }).limit(n);
+      // Première visite : les plus récentes d'abord, pour que la page s'affiche sans attendre les 1 000.
+      if (!getCache("dm:fils")) {
+        const vite = await lire(PREMIERS);
+        if (!alive) return;
+        if (!vite.error && vite.data?.length) setThreads((cur) => cur ?? (vite.data as Thread[]));
+      }
       const [t, s] = await Promise.all([
-        supabase.from("ig_threads").select("id, username, name, picture, followers, updated_at, last_text, last_from_me, emails, contact_id, hidden").order("updated_at", { ascending: false, nullsFirst: false }).limit(1000),
+        lire(1000),
         supabase.from("ig_sync_state").select("key, data, at").in("key", ["inbox", "inbox_direct"]),
       ]);
       if (!alive) return;
       if (t.error) {
+        // Coupure de réseau avec une liste déjà à l'écran : on la garde.
+        if (getCache("dm:fils")) return;
         setMissing(true);
         setThreads([]);
         return;
       }
       const list = (t.data as Thread[] | null) ?? [];
       setThreads(list);
+      setCache("dm:fils", list);
       const rows = (s.data as { key: string; data: SyncState; at: string }[] | null) ?? [];
       setState(rows.find((r) => r.key === "inbox") ?? null);
       setDirect(rows.find((r) => r.key === "inbox_direct") ?? null);
@@ -266,6 +337,7 @@ export function Messages() {
     const needle = q.trim().toLowerCase();
     return (threads ?? []).filter((t) => {
       if (filter === "masquees" ? !t.hidden : t.hidden) return false;
+      if (filter === "repondre" && !aRepondre(t)) return false;
       if (filter === "fiches" && !t.contact_id) return false;
       if (filter === "emails" && !t.emails?.length) return false;
       if (filter === "sans" && t.contact_id) return false;
@@ -281,16 +353,35 @@ export function Messages() {
   }, [threads, threadLabels]);
   const counts = useMemo(() => {
     const list = (threads ?? []).filter((t) => !t.hidden);
-    return { all: list.length, linked: list.filter((t) => t.contact_id).length, emails: list.filter((t) => t.emails?.length).length };
+    return { all: list.length, repondre: list.filter(aRepondre).length, linked: list.filter((t) => t.contact_id).length, emails: list.filter((t) => t.emails?.length).length };
   }, [threads]);
   const current = (threads ?? []).find((t) => t.id === sel) ?? null;
   const problem = inboxWhy(state?.data ?? null);
+  const pageRef = useRef<HTMLDivElement>(null);
+  // Doigt depuis le bord gauche : retour à la liste, comme dans Messages.
+  useEdgeSwipeBack(pageRef, current ? () => setSel(null) : null, phone);
 
-  if (threads === null) return <LoadingRows label="Chargement des messages" />;
+  const masquer = async (t: Thread, hide: boolean) => {
+    const poser = (h: boolean) => setThreads((cur) => cur?.map((x) => (x.id === t.id ? { ...x, hidden: h } : x)) ?? cur);
+    poser(hide);
+    const { error } = await supabase.from("ig_threads").update({ hidden: hide }).eq("id", t.id);
+    if (error) {
+      poser(!hide);
+      return toast("Erreur, réessaie");
+    }
+    if (hide) toast("Conversation masquée", { action: { label: "Annuler", onClick: () => void masquer(t, false) } });
+    setReload((n) => n + 1);
+  };
+  const changerFiltre = (v: string) => {
+    setFilter(v as Filter);
+    setMontrees(PREMIERS);
+  };
+
+  if (threads === null) return phone ? <ListeEnAttente /> : <LoadingRows label="Chargement des messages" />;
   if (missing) {
     return (
       <div className="rounded-[20px] border border-dashed border-primary/30 bg-primary/[0.04] px-6 py-10 text-center text-sm text-muted-foreground">
-        Cette partie n'est pas encore activée : une mise à jour est en attente (voir Réglages › Diagnostic).
+        Pas encore disponible. Va dans Réglages › Diagnostic.
       </div>
     );
   }
@@ -298,7 +389,10 @@ export function Messages() {
   return (
     <>
       <PageHeaderRow>
-        <PhoneMenu items={[{ key: "sync", label: syncing ? "Actualisation…" : "Actualiser", icon: RefreshCw, onClick: () => { if (!syncing) void sync(); } }]} />
+        <PhoneMenu items={current ? [] : [
+          { key: "sync", label: syncing ? "Actualisation…" : "Actualiser", icon: RefreshCw, onClick: () => { if (!syncing) void sync(); } },
+          ...(counts.emails > 0 ? [{ key: "emails", label: counts.emails > 1 ? `Copier les ${counts.emails} emails` : "Copier l'email", icon: Mail, onClick: () => setEmailsOpen(true) }] : []),
+        ]} />
         <button type="button" onClick={() => void sync()} disabled={syncing} className="ios-phone-hide flex h-10 items-center gap-1.5 rounded-[14px] border border-input bg-surface px-3.5 text-[14px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-50">
           <RefreshCw className={cn("h-3.5 w-3.5", syncing && "animate-spin")} /> Actualiser
         </button>
@@ -336,8 +430,77 @@ export function Messages() {
         />
       )}
 
+      {/* Téléphone : comme Messages. La recherche, une rangée de choix, puis les conversations. */}
+      {phone && !current && (
+        <div className="flex flex-col">
+          <label className="relative block">
+            <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
+            <input type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Chercher un nom, un @, un mot, un email" className="h-11 w-full bg-field pl-10 pr-10 [&::-webkit-search-cancel-button]:hidden text-[16px] outline-none placeholder:text-faint" />
+            {q && <button type="button" onClick={() => setQ("")} className="absolute right-0 top-0 grid h-11 w-11 place-items-center text-faint" aria-label="Effacer"><X className="h-4 w-4" /></button>}
+          </label>
+          <div className="-mx-4 mt-2.5 flex items-center gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {[{ v: "toutes", label: "Tout", n: 0 }, { v: "repondre", label: "À répondre", n: counts.repondre }, { v: "emails", label: "Email trouvé", n: counts.emails }].map((c) => (
+              <button key={c.v} type="button" aria-pressed={filter === c.v} data-haptic="nav" onClick={() => changerFiltre(c.v)} className={cn("puce", filter === c.v && "puce-on")}>
+                {c.label}
+                {c.n > 0 && <span className="tabular-nums opacity-60">{c.n}</span>}
+              </button>
+            ))}
+            <PhoneDropdown label="Dossiers" value={filter} onChange={changerFiltre} className="shrink-0"
+              items={[
+                ...labels.map((l) => ({ value: `label:${l}`, label: l, count: labelCounts.get(l) || undefined })),
+                { value: "fiches", label: "Avec fiche contact", count: counts.linked || undefined, section: true },
+                { value: "sans", label: "Sans fiche contact" },
+                { value: "masquees", label: "Masquées" },
+              ]} />
+          </div>
+          {view.length ? (
+            <>
+              <ul className={mailCardListCls} style={{ "--retrait": "80px" } as CSSProperties}>
+                {view.slice(0, montrees).map((t) => {
+                  const hit = hits?.get(t.id);
+                  const attend = aRepondre(t);
+                  return (
+                    <li key={t.id}>
+                      <SwipeRow actions={[t.hidden
+                        ? { key: "voir", label: "Réafficher", icon: Inbox, tone: "gray", onClick: () => void masquer(t, false) }
+                        : { key: "masquer", label: "Masquer", icon: EyeOff, tone: "gray", onClick: () => void masquer(t, true) }]}>
+                        <button type="button" onClick={() => setSel(t.id)} className="flex w-full items-start gap-3 px-4 py-3 text-left">
+                          <Avatar t={t} size={52} />
+                          <span className="flex min-w-0 flex-1 flex-col">
+                            <span className="flex items-baseline gap-2">
+                              <span className={cn("min-w-0 flex-1 truncate text-[16px] leading-[22px] text-foreground", attend && "font-medium")}>{display(t)}</span>
+                              <span className="flex shrink-0 items-center gap-1.5 text-[13px] tabular-nums text-faint">
+                                {t.updated_at ? fmtWhen(Date.parse(t.updated_at)) : ""}
+                                {attend && <><span className="sr-only">À répondre</span><span aria-hidden className="size-2 rounded-full bg-primary" /></>}
+                              </span>
+                            </span>
+                            <span className="line-clamp-2 text-pretty text-[15px] leading-5 text-muted-foreground">
+                              {hit ? <Rich text={hit} q={q} /> : <>{t.last_from_me ? "Toi : " : ""}{t.last_text || "Photo ou vidéo"}</>}
+                            </span>
+                          </span>
+                        </button>
+                      </SwipeRow>
+                    </li>
+                  );
+                })}
+              </ul>
+              {view.length > montrees && <Suite onVue={() => setMontrees((n) => n + PREMIERS)} />}
+              {state?.at && !problem && (
+                <p className="py-5 text-center text-[13px] text-faint">
+                  À jour {since(direct && Date.parse(direct.at) > Date.parse(state.at) ? direct.at : state.at)}
+                </p>
+              )}
+            </>
+          ) : threads.length ? (
+            <EmptyState icon={Search} title={q ? "Rien trouvé" : "Aucune conversation ici"} text={q ? "Essaie un autre nom, un @ ou un mot du message." : undefined} action={filter !== "toutes" || q ? { label: "Tout voir", onClick: () => { setQ(""); changerFiltre("toutes"); } } : undefined} />
+          ) : (
+            <EmptyState icon={MessagesSquare} title="Aucun message pour l'instant" text="Les DM reçus sur le compte Instagram de TTP arrivent ici tout seuls." action={{ label: syncing ? "Lecture…" : "Actualiser", onClick: () => { if (!syncing) void sync(); } }} />
+          )}
+        </div>
+      )}
+
       {/* Refonte : la liste des conversations et la conversation ouverte, deux cartes blanches côte à côte. */}
-      <div data-mail-open={current ? "" : undefined} className="grid min-h-[60vh] grid-cols-1 gap-4 md:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
+      {(!phone || current) && <div ref={pageRef} data-mail-open={current ? "" : undefined} className="grid min-h-[60vh] grid-cols-1 gap-4 md:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
         {/* Liste */}
         <div className={cn("flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[20px] border border-border bg-surface shadow-card", current && "hidden md:flex")}>
           <div className="space-y-2 border-b border-border px-4 pb-3 pt-4">
@@ -347,18 +510,11 @@ export function Messages() {
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Chercher un nom, un @, un mot, un email" className="h-9 w-full rounded-[14px] border border-input bg-surface pl-8 pr-8 text-[13px] outline-none placeholder:text-faint focus:border-primary max-md:h-11" />
               {q && <button type="button" onClick={() => setQ("")} className="absolute right-1 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center text-faint hover:text-foreground" aria-label="Effacer"><X className="h-3.5 w-3.5" /></button>}
             </div>
-            {/* Téléphone : filtres et dossiers dans un menu, à côté de la recherche. */}
-            <PhoneDropdown label="Filtrer" value={filter} onChange={(v) => setFilter(v as Filter)} className="h-11 max-w-[46%] shrink-0 bg-field md:hidden"
-              items={[
-                ...FILTERS.filter((f) => f.v !== "masquees").map((f) => ({ value: f.v as string, label: f.label, count: (f.v === "toutes" ? counts.all : f.v === "fiches" ? counts.linked : f.v === "emails" ? counts.emails : 0) || undefined })),
-                ...labels.map((l, i) => ({ value: `label:${l}`, label: l, count: labelCounts.get(l) || undefined, section: i === 0 })),
-                { value: "masquees", label: "Masquées", section: true },
-              ]} />
             </div>
             {/* Filtres et dossiers sur UNE rangée qui défile (plus quatre lignes de pastilles). */}
             <div className="-mx-4 flex items-center gap-1 overflow-x-auto px-4 max-md:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {FILTERS.filter((f) => f.v !== "masquees").map((f) => {
-                const n = f.v === "toutes" ? counts.all : f.v === "fiches" ? counts.linked : f.v === "emails" ? counts.emails : 0;
+                const n = f.v === "toutes" ? counts.all : f.v === "repondre" ? counts.repondre : f.v === "fiches" ? counts.linked : f.v === "emails" ? counts.emails : 0;
                 return (
                   <button key={f.v} type="button" onClick={() => setFilter(f.v)} className={pill(filter === f.v)}>
                     {f.label}{n ? <span className={cn("ml-1 tabular-nums", filter === f.v ? "opacity-70" : "text-faint")}>{n}</span> : null}
@@ -385,11 +541,11 @@ export function Messages() {
                 {(state?.data.left ?? 0) > 0 && <> · {state?.data.left} encore à lire</>}
               </span>
               <HelpTip title="Comment ça marche ?" align="start">
-                <p>Chaque DM reçu arrive en direct, avec une notification. En plus, toutes les 5 heures, l'app relit les conversations du compte Instagram de TTP (les 20 derniers messages de chacune : c'est la limite de Meta).</p>
-                <p><span className="font-medium text-foreground">Répondre</span> : possible depuis l'app dans les 24 h qui suivent le dernier message de la personne (règle de Meta). Au-delà, « Répondre sur Instagram ».</p>
-                <p><span className="font-medium text-foreground">Dossiers</span> : range une conversation avec « Classer » ; crée tes propres titres avec « + ».</p>
-                <p><span className="font-medium text-foreground">Fiches contact</span> : si le @ correspond à une fiche, l'email donné en message y est ajouté s'il manque, et chaque échange est noté dans son suivi de prospection (canal Instagram).</p>
-                <p><span className="font-medium text-foreground">Radar à marques</span> : les marques avec qui tu as déjà une conversation sont mises de côté.</p>
+                <p>Les messages arrivent en direct. Instagram ne donne que les 20 derniers de chaque conversation.</p>
+                <p><span className="font-medium text-foreground">Répondre</span> : ici dans les 24 h après son message. Après, seulement sur Instagram.</p>
+                <p><span className="font-medium text-foreground">Dossiers</span> : range avec « Classer », crée un dossier avec « + ».</p>
+                <p><span className="font-medium text-foreground">Fiches contact</span> : l'email donné en message s'ajoute tout seul à la fiche.</p>
+                <p><span className="font-medium text-foreground">Radar à marques</span> : les marques à qui tu parles déjà sont mises de côté.</p>
               </HelpTip>
               {counts.emails > 0 && (
                 <button type="button" onClick={() => setEmailsOpen(true)} className="ml-auto shrink-0 font-medium text-foreground/80 transition-colors hover:text-foreground">
@@ -418,7 +574,7 @@ export function Messages() {
             }) : (
               <div className="px-4 py-10 text-center text-[12px] text-muted-foreground">
                 <Inbox className="mx-auto mb-2 h-6 w-6 text-faint" />
-                {threads.length ? "Aucune conversation ne correspond." : "Aucune conversation pour l'instant. Touche « Actualiser » pour lire les DM."}
+                {threads.length ? "Aucune conversation ne correspond." : "Aucun message."}
               </div>
             )}
           </div>
@@ -445,7 +601,7 @@ export function Messages() {
             </div>
           )}
         </div>
-      </div>
+      </div>}
     </>
   );
 }
@@ -542,7 +698,7 @@ function EmailsPanel({ threads, contacts, onClose, onOpen }: {
               <button type="button" onClick={() => onOpen(r.t.id)} className={BTN}>Conversation</button>
             </div>
           )) : (
-            <p className="px-5 py-10 text-center text-[13px] text-muted-foreground">{rows.length ? "Aucun email ne correspond." : "Aucun email trouvé pour l'instant : dès qu'une personne donne son adresse en DM, elle apparaît ici."}</p>
+            <p className="px-5 py-10 text-center text-[13px] text-muted-foreground">{rows.length ? "Aucun email ne correspond." : "Aucun email pour l'instant."}</p>
           )}
         </div>
       </div>
@@ -635,22 +791,26 @@ function LabelPicker({ labels, mine, onChange, onAdd, onRemove }: {
 
 /** Message d'erreur d'envoi (fonction ig-send). */
 const SEND_ERRORS: Record<string, string> = {
-  hors_fenetre: "Plus de 24 h depuis son dernier message : Instagram oblige à répondre depuis l'app Instagram.",
-  indisponible: "Ce compte n'accepte pas ce message (bloqué ou réglages de confidentialité).",
+  hors_fenetre: "Après 24 h, réponds depuis l'app Instagram.",
+  indisponible: "Ce compte n'accepte pas ton message.",
   texte_invalide: "Message vide ou trop long (1 000 caractères max).",
-  destinataire_inconnu: "Conversation pas encore synchronisée : clique « Actualiser » puis réessaie.",
-  meta_autorisation: "Meta refuse l'envoi : une autorisation manque (voir Réglages › Diagnostic).",
+  destinataire_inconnu: "Touche « Actualiser », puis réessaie.",
+  meta_autorisation: "Instagram refuse l'envoi. Va dans Réglages › Diagnostic.",
   meta_jeton: "Connexion à Meta expirée (voir Réglages › Diagnostic).",
   meta_limite: "Trop d'envois d'un coup : réessaie dans un moment.",
 };
+
+/** Conversations déjà ouvertes depuis le lancement (mémoire seulement). */
+const lues = new Map<string, Msg[]>();
 
 function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels, onAddLabel, onRemoveLabel }: {
   t: Thread; q: string; contact: { brand: string; email: string | null } | null; onBack: () => void; onChange: () => void;
   labels: string[]; mine: string[]; onLabels: (l: string[]) => void; onAddLabel: (name: string) => Promise<boolean>; onRemoveLabel: (l: string) => void;
 }) {
-  const [msgs, setMsgs] = useState<Msg[] | null>(null);
+  const [msgs, setMsgs] = useState<Msg[] | null>(() => lues.get(t.id) ?? null);
   const [busy, setBusy] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const phone = useIosPhone();
   const [sending, setSending] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   // Clavier qui s'ouvre : la liste raccourcit, on garde le dernier message en vue s'il l'était.
@@ -674,10 +834,14 @@ function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels,
 
   useEffect(() => {
     let alive = true;
-    setMsgs(null);
+    // Déjà ouverte : ses messages s'affichent tout de suite, puis se mettent à jour.
+    setMsgs(lues.get(t.id) ?? null);
     // « * » : marche avant et après l'ajout de la colonne `media` (photos, vidéos).
     void supabase.from("ig_messages").select("*").eq("thread_id", t.id).order("at").then(({ data }) => {
-      if (alive) setMsgs((data as Msg[] | null) ?? []);
+      if (!alive || (!data && lues.has(t.id))) return;
+      const list = (data as Msg[] | null) ?? [];
+      lues.set(t.id, list);
+      setMsgs(list);
     });
     return () => {
       alive = false;
@@ -814,14 +978,13 @@ function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels,
     // reste visible (titre et onglets masqués par `data-mail-open`, comme un mail ouvert).
     <div className="ios-chat flex h-full max-h-[78vh] flex-col max-md:h-[calc(100dvh-126px-env(safe-area-inset-top)-max(0.75rem,env(safe-area-inset-bottom)))] max-md:max-h-none max-md:min-h-[320px]">
       <div className="flex items-center gap-3 border-b border-border px-4 py-3.5 max-md:gap-2 max-md:py-2 max-md:pl-1 max-md:pr-2 md:flex-wrap md:px-6">
-        <button type="button" onClick={onBack} className="grid h-11 w-11 place-items-center rounded-[14px] text-muted-foreground hover:bg-rowhover md:hidden" aria-label="Retour"><ArrowLeft className="h-4 w-4" /></button>
-        <Avatar t={t} size={42} />
+        <button type="button" onClick={onBack} className="grid h-11 w-11 place-items-center rounded-[14px] text-muted-foreground hover:bg-rowhover max-md:w-9 max-md:text-foreground md:hidden" aria-label="Retour"><ChevronLeft className="h-6 w-6" /></button>
+        <Avatar t={t} size={phone ? 36 : 42} />
         {/* Nom lisible : les boutons passent à la ligne plutôt que d'écraser le nom. */}
         <div className="min-w-0 flex-1 md:min-w-[180px]">
-          <div className="truncate text-[20px] leading-tight tracking-mid text-foreground">{display(t)}</div>
+          <div className="truncate text-[20px] leading-tight tracking-mid text-foreground max-md:text-[16px] max-md:font-medium max-md:tracking-normal">{display(t)}</div>
           <div className="truncate text-[13px] text-muted-foreground">
-            {t.username ? `@${t.username}` : ""}
-            {t.followers != null ? ` · ${fmtCompact(t.followers)} abonnés` : ""}
+            {phone && t.followers != null ? `${fmtCompact(t.followers)} abonnés` : [t.username ? `@${t.username}` : "", t.followers != null ? `${fmtCompact(t.followers)} abonnés` : ""].filter(Boolean).join(" · ")}
           </div>
         </div>
         <div className="flex shrink-0 gap-1.5 max-md:gap-0 md:shrink md:flex-wrap">
@@ -870,26 +1033,31 @@ function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels,
           <div className="grid place-items-center py-10"><Loader variant="dots" size={18} className="text-faint" /></div>
         ) : (
           <>
-            {msgs.length >= 20 && <p className="text-center text-[12px] text-faint">Meta ne donne que les 20 derniers messages de chaque conversation (plus anciens : dans l'app Instagram).</p>}
+            {msgs.length >= 20 && <p className="text-center text-[12px] text-faint">Les messages plus anciens sont dans l'app Instagram.</p>}
             {days.map((g) => (
               <div key={g.day} className="space-y-1.5">
                 <div className="text-center text-[12px] text-faint first-letter:uppercase">{dayLabel(g.list[0].at)}</div>
-                {g.list.map((m) => (
-                  <div key={m.id} className={cn("flex", m.me ? "justify-end" : "justify-start")}>
-                    <div className={cn("max-w-[80%] whitespace-pre-wrap break-words rounded-[20px] px-3.5 py-2.5 text-[14px] leading-normal", m.me ? "rounded-tr-[4px] bg-foreground text-background" : "rounded-tl-[4px] bg-panel text-foreground")}>
-                      {m.media?.length ? (
-                        <MediaList media={m.media} signed={signed} me={m.me} />
-                      ) : m.text === NO_TEXT ? (
-                        <span>
-                          {m.media ? "Contenu non disponible (supprimé ou expiré)" : "Photo, vidéo ou story : chargement au prochain passage"}
-                          {t.username && <> · <a href={`https://ig.me/m/${encodeURIComponent(t.username)}`} target="_blank" rel="noreferrer" className="underline underline-offset-2">voir dans Instagram</a></>}
-                        </span>
-                      ) : null}
-                      {m.text !== NO_TEXT && (m.me ? m.text : <Rich text={m.text} q={q} />)}
-                      <div className={cn("mt-0.5 text-right text-[12px]", m.me ? "text-background/70" : "text-faint")}>{hour(m.at)}</div>
+                {g.list.map((m, i) => {
+                  const suite = g.list[i + 1];
+                  // Comme dans Messages : l'heure une seule fois, sous le dernier d'une série rapprochée.
+                  const fin = !suite || suite.me !== m.me || Date.parse(suite.at) - Date.parse(m.at) > 600_000;
+                  return (
+                    <div key={m.id} className={cn("flex flex-col", m.me ? "items-end" : "items-start", fin && "pb-1.5")}>
+                      <div className={cn("max-w-[78%] whitespace-pre-wrap break-words rounded-[20px] px-3.5 py-2 text-[14px] leading-snug", m.me ? "bg-primary text-primary-foreground" : "bg-panel text-foreground", fin && (m.me ? "rounded-br-[6px]" : "rounded-bl-[6px]"))}>
+                        {m.media?.length ? (
+                          <MediaList media={m.media} signed={signed} me={m.me} />
+                        ) : m.text === NO_TEXT ? (
+                          <span>
+                            {m.media ? "Contenu non disponible (supprimé ou expiré)" : "Photo, vidéo ou story : chargement au prochain passage"}
+                            {t.username && <> · <a href={`https://ig.me/m/${encodeURIComponent(t.username)}`} target="_blank" rel="noreferrer" className="underline underline-offset-2">voir dans Instagram</a></>}
+                          </span>
+                        ) : null}
+                        {m.text !== NO_TEXT && (m.me ? m.text : <Rich text={m.text} q={q} />)}
+                      </div>
+                      {fin && <span className="px-1.5 pt-1 text-[12px] tabular-nums text-faint">{hour(m.at)}</span>}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ))}
             <div ref={endRef} />
@@ -918,7 +1086,7 @@ function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels,
         ) : (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border bg-muted/60 px-4 py-3 text-[13px] text-muted-foreground md:px-6">
             <span className="min-w-0 flex-1">
-              {lastIn ? "Plus de 24 h depuis son dernier message : Instagram n'autorise la réponse que depuis son app." : "Instagram n'autorise à écrire depuis l'app qu'après un message de la personne."}
+              {lastIn ? "Après 24 h, réponds depuis l'app Instagram." : "Tu peux écrire ici quand la personne t'a écrit en premier."}
             </span>
             {t.username && <a href={`https://ig.me/m/${encodeURIComponent(t.username)}`} target="_blank" rel="noreferrer" className="shrink-0 font-medium text-foreground underline-offset-2 hover:underline">Répondre sur Instagram</a>}
           </div>
@@ -929,7 +1097,7 @@ function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels,
 }
 /** Photos, vidéos, vocaux et partages d'un message. */
 function MediaList({ media, signed, me }: { media: Media[]; signed: Map<string, string>; me: boolean }) {
-  const link = cn("underline underline-offset-2", me ? "text-background" : "text-primary");
+  const link = cn("underline underline-offset-2", me ? "text-primary-foreground" : "text-primary");
   return (
     <div className="flex flex-col gap-1.5">
       {media.map((x, i) => {

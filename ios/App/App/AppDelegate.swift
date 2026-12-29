@@ -7,6 +7,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         // Dès le lancement : une notification touchée app fermée arrive avant que Capacitor soit prêt.
         // Capacitor prend ensuite la relève et passe par `TTPNatif`.
         UNUserNotificationCenter.current().delegate = self
+        TTPOuverture.preparer()
         return true
     }
 
@@ -22,6 +23,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
     ) -> UISceneConfiguration {
         let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
         configuration.delegateClass = SceneDelegate.self
+        if let r = options.shortcutItem { TTPNatif.ouvrir(raccourci: r) }
         return configuration
     }
 

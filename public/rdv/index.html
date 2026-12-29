@@ -19,7 +19,11 @@
   [hidden] { display: none !important; }
   :focus-visible { outline: 2px solid var(--bx); outline-offset: 3px; }
   main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 32px clamp(32px, 6vw, 104px); align-items: start; max-width: 1320px; margin: 0 auto; padding: clamp(24px, 4.4vw, 72px); }
-  .intro img { display: block; width: 40px; margin-bottom: clamp(48px, 9vh, 112px); }
+  .haut { display: flex; align-items: center; justify-content: space-between; margin-bottom: clamp(48px, 9vh, 112px); }
+  .haut img { display: block; width: 40px; }
+  #langue { min-height: 44px; padding: 0; border: 0; background: none; color: rgba(255, 255, 255, .7); font-size: 16px; cursor: pointer; }
+  #langue:hover { color: #fff; }
+  #langue:focus-visible { outline-color: #fff; }
   h1 { font-size: clamp(34px, 4.2vw, 60px); line-height: 1.04; letter-spacing: -.035em; text-wrap: balance; }
   .sous { margin-top: 18px; max-width: 36ch; color: rgba(255, 255, 255, .7); }
   .sous .n { color: #fff; }
@@ -64,7 +68,8 @@
     body { font-size: 16px; }
     main { grid-template-columns: minmax(0, 1fr); gap: 26px; padding: 22px 12px 12px; }
     .intro { padding-inline: 8px; }
-    .intro img { width: 38px; margin-bottom: 26px; }
+    .haut { margin-bottom: 20px; }
+    .haut img { width: 38px; }
     .sous { margin-top: 10px; }
     .moment { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 16px; }
     .moment h3 { line-height: 32px; }
@@ -81,7 +86,7 @@
 <body>
 <main>
   <div class="intro">
-    <img src="/proposition/logo-blanc.png" alt="TTP Creators">
+    <div class="haut"><img src="/proposition/logo-blanc.png" alt="TTP Creators"><button type="button" id="langue" lang="en">English</button></div>
     <h1>Réserver une visio avec Marc</h1>
     <p class="sous" id="sous">Trouvons <span class="n">le créateur</span> qu’il vous faut.</p>
   </div>
@@ -90,6 +95,7 @@
     <section id="formulaire" hidden>
       <form id="form" novalidate>
         <h2 id="choisi"></h2>
+        <p class="note" id="fuseau" hidden></p>
         <div class="hp" aria-hidden="true"><label>Ne pas remplir <input name="site" tabindex="-1" autocomplete="off"></label></div>
         <div class="phrase">
           <label>Je suis <input name="nom" required autocomplete="name" placeholder="votre nom" aria-label="Votre nom"></label>
@@ -104,6 +110,6 @@
     <section class="ok" id="ok" role="status" hidden></section>
   </div>
 </main>
-<script src="rdv.js?v=3"></script>
+<script src="rdv.js?v=4"></script>
 </body>
 </html>

@@ -106,7 +106,7 @@ export function ImageField({
     // Rangé dans le dossier du compte qui dépose (creators/<id>/…, règle avatars_obj_insert).
     const { data: sess } = await supabase.auth.getSession();
     const path = cheminAvatar(sess.session?.user.id, `mediakit/${s}/${field}-${Date.now()}.${ext}`);
-    const { error } = await supabase.storage.from("avatars").upload(path, blob, { upsert: false, cacheControl: "3600", contentType });
+    const { error } = await supabase.storage.from("avatars").upload(path, blob, { upsert: false, cacheControl: "31536000", contentType });
     setBusy(false);
     if (error) return toast("Échec de l'upload, réessaie");
     const { data } = supabase.storage.from("avatars").getPublicUrl(path);

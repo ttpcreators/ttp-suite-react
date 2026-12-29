@@ -180,7 +180,7 @@ export function RivalWatch() {
   if (missing) {
     return (
       <div className="rounded-[24px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
-        Cette partie n'est pas encore activée : une mise à jour est en attente (voir Réglages › Diagnostic).
+        Pas encore disponible. Va dans Réglages › Diagnostic.
       </div>
     );
   }

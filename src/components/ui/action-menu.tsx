@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { MoreHorizontal, AlertTriangle, type LucideIcon } from "@/components/icons";
+import { MoreHorizontal, type LucideIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
-import { IosActionSheet, useIosPhone } from "@/components/mobile/ios-sheet";
+import { CarteAction, Confirmation, ListeActions } from "@/components/ui/carte-action";
+import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { useT } from "@/lib/i18n";
 
 export type ActionItem = {
@@ -15,64 +16,23 @@ export type ActionItem = {
   confirm?: { title?: string; message: string; confirmLabel?: string };
 };
 
-/** Dialogue de confirmation (destructif) — réutilisable seul. */
-export function ConfirmDialog({
-  title: titleProp,
-  message,
-  confirmLabel: confirmLabelProp,
-  cancelLabel: cancelLabelProp,
-  danger,
-  onConfirm,
-  onCancel,
-}: {
+/** Confirmation (suppression, envoi, remise à zéro…), réutilisable seule : `carte-action.tsx`. */
+export function ConfirmDialog({ title: titleProp, message, confirmLabel, cancelLabel, danger, icon, onConfirm, onCancel }: {
   title?: string;
   message: string;
   confirmLabel?: string;
   cancelLabel?: string;
   danger?: boolean;
+  icon?: LucideIcon;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  // Mode iPhone : feuille d'actions iOS (bouton rouge si destructif, « Annuler » à part).
-  const ios = useIosPhone();
   const t = useT();
   const title = titleProp ?? t("Confirmer");
-  const confirmLabel = confirmLabelProp ?? t("Confirmer");
-  const cancelLabel = cancelLabelProp ?? t("Annuler");
-  if (ios) {
-    return (
-      <IosActionSheet
-        title={title}
-        message={message}
-        actions={[{ key: "ok", label: confirmLabel, danger, onClick: onConfirm }]}
-        onCancel={onCancel}
-        cancelLabel={cancelLabel}
-      />
-    );
-  }
-  return createPortal(
-    <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" onClick={onCancel}>
-      <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-start gap-3">
-          <div className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full", danger ? "bg-danger/10 text-dangertext" : "bg-primary/10 text-primary")}>
-            <AlertTriangle className="h-5 w-5" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-semibold text-foreground">{title}</div>
-            <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{message}</p>
-          </div>
-        </div>
-        <div className="mt-5 flex items-center justify-end gap-2">
-          <button type="button" onClick={onCancel} className="rounded-full border border-border bg-surface px-4 py-2 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
-            {cancelLabel}
-          </button>
-          <button type="button" onClick={onConfirm} className={cn("rounded-full px-4 py-2 text-[12px] font-semibold transition-opacity hover:opacity-90", danger ? "bg-danger text-white" : "bg-primary text-primary-foreground")}>
-            {confirmLabel}
-          </button>
-        </div>
-      </div>
-    </div>,
-    document.body,
+  return (
+    <CarteAction onClose={onCancel} label={title}>
+      <Confirmation title={title} message={message} confirmLabel={confirmLabel ?? t("Confirmer")} cancelLabel={cancelLabel ?? t("Annuler")} danger={danger} icon={icon} onConfirm={onConfirm} onCancel={onCancel} />
+    </CarteAction>
   );
 }
 
@@ -118,14 +78,39 @@ export function ActionMenu({
   };
 
   const runItem = (item: ActionItem) => {
+    if (item.confirm) {
+      if (!ios) setOpen(false); // iPhone : la question remplace le menu dans la même carte
+      return setConfirmItem(item);
+    }
     setOpen(false);
-    if (item.confirm) setConfirmItem(item);
-    else item.onClick();
+    item.onClick();
+  };
+  const toutFermer = () => {
+    setOpen(false);
+    setConfirmItem(null);
   };
   const run = (item: ActionItem, e: React.MouseEvent) => {
     e.stopPropagation();
     runItem(item);
   };
+
+  const question = (it: ActionItem) => (
+    <Confirmation
+      title={it.confirm?.title ?? t("Confirmer la suppression")}
+      message={it.confirm?.message ?? t("Cette action est irréversible.")}
+      // Le bouton dit exactement l'action (« Marquer gagnée », « Supprimer le devis »), jamais un « Supprimer » par défaut.
+      confirmLabel={it.confirm?.confirmLabel ?? it.label}
+      cancelLabel={t("Annuler")}
+      danger={it.danger}
+      icon={it.icon}
+      onCancel={() => setConfirmItem(null)} // iPhone : retour au menu
+      onClose={toutFermer}
+      onConfirm={() => {
+        toutFermer();
+        it.onClick();
+      }}
+    />
+  );
 
   const W = 210;
   const vw = typeof window !== "undefined" ? window.innerWidth : 1024;
@@ -152,12 +137,14 @@ export function ActionMenu({
         {children ?? <MoreHorizontal className="h-4 w-4" />}
       </button>
 
-      {open && ios && (
-        <IosActionSheet
-          title={sheetTitle}
-          actions={items.map((it) => ({ key: it.key, label: it.label, icon: it.icon, danger: it.danger, onClick: () => runItem(it) }))}
-          onCancel={() => setOpen(false)}
-        />
+      {ios && (open || confirmItem) && (
+        <CarteAction onClose={toutFermer} label={confirmItem?.confirm?.title ?? sheetTitle ?? t("Actions")} vue={confirmItem?.key ?? "menu"}>
+          {confirmItem ? (
+            question(confirmItem)
+          ) : (
+            <ListeActions title={sheetTitle ?? t("Actions")} actions={items.map((it) => ({ key: it.key, label: it.label, icon: it.icon, danger: it.danger, onClick: () => runItem(it) }))} onClose={toutFermer} />
+          )}
+        </CarteAction>
       )}
       {open &&
         !ios &&
@@ -190,28 +177,18 @@ export function ActionMenu({
           document.body,
         )}
 
-      {confirmItem && (
-        <ConfirmDialog
-          title={confirmItem.confirm?.title ?? t("Confirmer la suppression")}
-          message={confirmItem.confirm?.message ?? t("Cette action est irréversible.")}
-          // Le bouton dit exactement l'action (« Marquer gagnée », « Supprimer le devis »), jamais un « Supprimer » par défaut.
-          confirmLabel={confirmItem.confirm?.confirmLabel ?? confirmItem.label}
-          danger={confirmItem.danger}
-          onCancel={() => setConfirmItem(null)}
-          onConfirm={() => {
-            const it = confirmItem;
-            setConfirmItem(null);
-            it.onClick();
-          }}
-        />
+      {!ios && confirmItem && (
+        <CarteAction onClose={toutFermer} label={confirmItem.confirm?.title ?? t("Confirmer la suppression")}>
+          {question(confirmItem)}
+        </CarteAction>
       )}
     </>
   );
 }
 
 /*
- * Question posée depuis du code (à la place de window.confirm) : feuille du bas sur
- * téléphone, fenêtre sur ordinateur, avec un bouton qui dit exactement l'action
+ * Question posée depuis du code (à la place de window.confirm) : la carte en bas du
+ * téléphone, au centre sur ordinateur, avec un bouton qui dit exactement l'action
  * (principe Apple « Simplicity », Marc, 8 déc. 2026). `<ConfirmHost />` est posé une fois
  * dans chaque espace (agence et créateur), à côté du `<Toaster />`.
  */

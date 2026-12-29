@@ -4,6 +4,8 @@ import { Plus, X, ChevronDown, type LucideIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { IosActionSheet, IosSheet, useIosPhone } from "@/components/mobile/ios-sheet";
 import { useNavActionSlot } from "@/lib/navAction";
+import { usePoserActionPage } from "@/lib/actionPage";
+import { estMiseEnPageIphone } from "@/lib/appNative";
 import { Select, SelectTrigger, SelectContent, SelectItem } from "./select";
 import { DateInput } from "./date-range-picker";
 import { useT } from "@/lib/i18n";
@@ -14,15 +16,18 @@ import { keyboardForType, keyboardProps, type KeyboardKind } from "@/lib/inputKe
 // conteneur (pas par l'input), et une icône optionnelle vit à l'intérieur du champ
 // — même principe que le composant de référence. L'input est transparent/sans bord.
 const shellCls =
-  "flex w-full items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm text-foreground transition-shadow focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15";
+  "champ flex w-full items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm text-foreground transition-shadow focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15";
 const shellTopCls =
-  "flex w-full items-start gap-2 rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-foreground transition-shadow focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15";
+  "champ flex w-full items-start gap-2 rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-foreground transition-shadow focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15";
 const bareCtrl =
   "min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-faint";
 
 /** « + » de la barre de titre (iPhone) : remplace le bouton « + Label » de la page. */
-function NavPlus({ slot, label, onClick, expanded }: { slot: HTMLElement; label: string; onClick: (e: React.MouseEvent) => void; expanded?: boolean }) {
+function NavPlus({ slot, label, onClick, expanded }: { slot: HTMLElement; label: string; onClick: (e?: React.MouseEvent) => void; expanded?: boolean }) {
   const t = useT();
+  const app = estMiseEnPageIphone();
+  usePoserActionPage(app, label, () => onClick());
+  if (app) return null;
   return createPortal(
     <button type="button" onClick={onClick} aria-label={t("Ajouter : {label}", { label })} aria-expanded={expanded} className="grid h-11 w-11 place-items-center text-primary">
       <Plus className="h-[25px] w-[25px]" strokeWidth={2} />
@@ -77,8 +82,8 @@ export function AddMenuButton({ label, items, navBar }: { label: string; items: 
   const [rect, setRect] = useState<DOMRect | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
 
-  const toggle = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const toggle = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
     if (open) {
       setOpen(false);
       return;
@@ -428,6 +433,28 @@ export function Picker({
   );
 }
 
+/**
+ * Mode iPhone : la feuille de formulaire d'iOS (« Annuler » · titre · « Ajouter »), la même pour tous
+ * les formulaires. Sans `submitLabel`, elle se lit seulement (« Fermer »).
+ */
+export function FeuilleFormulaire({ title, onClose, onSubmit, submitLabel, disabled, children }: {
+  title: string; onClose: () => void; onSubmit: (e: React.FormEvent) => void; submitLabel?: string; disabled?: boolean; children: ReactNode;
+}) {
+  const t = useT();
+  return (
+    <IosSheet onClose={onClose} label={title}>
+      <form onSubmit={onSubmit} className="feuille-form bg-panel">
+        <div className="ios-bar sticky top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-border/70 px-4 pb-3 pt-6">
+          <button type="button" onClick={onClose} className="justify-self-start text-[17px] text-primary">{submitLabel ? t("Annuler") : t("Fermer")}</button>
+          <div className="max-w-[190px] truncate text-center text-[17px] font-medium text-foreground">{title}</div>
+          {submitLabel ? <button type="submit" disabled={disabled} className="justify-self-end text-[17px] font-medium text-primary disabled:opacity-40">{submitLabel}</button> : <span />}
+        </div>
+        <div className="flex flex-col gap-3.5 px-4 pt-4">{children}</div>
+      </form>
+    </IosSheet>
+  );
+}
+
 /** Formulaire en ligne (carte) qui s'ouvre au-dessus d'une liste. */
 export function InlineForm({
   open,
@@ -464,21 +491,7 @@ export function InlineForm({
       setBusy(false);
     }
   };
-  // Mode iPhone : feuille de formulaire iOS (« Annuler » · titre · « Ajouter »).
-  if (ios) {
-    return (
-      <IosSheet onClose={onClose} label={title}>
-        <form onSubmit={submit} className="bg-panel">
-          <div className="ios-bar sticky top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-border/70 px-4 pb-3 pt-6">
-            <button type="button" onClick={onClose} className="justify-self-start text-[17px] text-primary">{t("Annuler")}</button>
-            <div className="max-w-[190px] truncate text-center text-[17px] font-semibold text-foreground">{title}</div>
-            <button type="submit" disabled={busy} className="justify-self-end text-[17px] font-semibold text-primary disabled:opacity-40">{submitLabel}</button>
-          </div>
-          <div className="flex flex-col gap-3.5 px-4 pt-4">{children}</div>
-        </form>
-      </IosSheet>
-    );
-  }
+  if (ios) return <FeuilleFormulaire title={title} onClose={onClose} onSubmit={submit} submitLabel={submitLabel} disabled={busy}>{children}</FeuilleFormulaire>;
   return (
     <form
       onSubmit={submit}

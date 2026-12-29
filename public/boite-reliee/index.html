@@ -29,12 +29,36 @@
   // ?ok=<adresse> : c'est fait. ?erreur=<texte> : ce qui a coincé.
   // Tout passe par textContent : rien de ce qui vient de l'adresse n'est interprété comme du HTML.
   var q = new URLSearchParams(location.search);
+  // La langue du navigateur : anglais pour tout le monde, sauf un navigateur en français.
+  var en = !/^fr\b/i.test(navigator.language || "fr");
+  if (en) document.documentElement.lang = "en";
+  var EN = {
+    "C'est fait ✓": "All done ✓",
+    "Ta boîte ": "Your inbox ",
+    " est reliée à TTP Creators.": " is linked to TTP Creators.",
+    "Ta boîte est reliée à TTP Creators.": "Your inbox is linked to TTP Creators.",
+    "L'agence prépare maintenant tes réponses aux marques dans ta boîte. Marc relit tout avant l'envoi. Tu peux retirer l'accès quand tu veux : compte Google › Sécurité › Applications tierces.": "The agency now drafts your replies to brands in your inbox. Marc reads everything before it goes out. You can remove access anytime: Google Account › Security › Third-party apps.",
+    "Connexion impossible": "Couldn't connect",
+    "Écris à TTP Creators pour recevoir un nouveau lien.": "Ask TTP Creators for a new link.",
+    "Ce lien n'est pas valide.": "This link isn't valid.",
+    "La connexion des boîtes n'est pas encore réglée côté agence.": "Inbox linking isn't set up on the agency side yet.",
+    "Ce lien a expiré (il reste valable 7 jours).": "This link has expired (it lasts 7 days).",
+    "Tu as refusé sur l'écran de Google : rien n'est relié.": "You declined on Google's screen: nothing is linked.",
+    "Ça n'a pas marché. Rouvre le lien et recommence.": "That didn't work. Open the link again and start over.",
+    "La connexion a pris plus de 10 minutes : rouvre le lien et recommence.": "It took more than 10 minutes: open the link again and start over.",
+    "Google a refusé la connexion. Rouvre le lien et recommence.": "Google refused the connection. Open the link again and start over.",
+    "Ce n'est pas la bonne adresse Gmail. Rouvre le lien et choisis l'autre.": "That's not the right Gmail address. Open the link again and choose the other one.",
+    "Il manque une case. Rouvre le lien et coche les deux cases sur l'écran de Google.": "One box is missing. Open the link again and tick both boxes on Google's screen.",
+    "Ça n'a pas été enregistré. Préviens TTP Creators.": "It wasn't saved. Please tell TTP Creators.",
+    "Google n'a pas gardé l'accès. Rouvre le lien et recommence.": "Google didn't keep the access. Open the link again and start over."
+  };
+  function t(s) { return (en && EN[s]) || s; }
   var titre = document.getElementById("titre");
   var texte = document.getElementById("texte");
   function para(parts) {
     var p = document.createElement("p");
     parts.forEach(function (x) {
-      if (typeof x === "string") p.appendChild(document.createTextNode(x));
+      if (typeof x === "string") p.appendChild(document.createTextNode(t(x)));
       else { var b = document.createElement("b"); b.textContent = x.b; p.appendChild(b); }
     });
     texte.appendChild(p);
@@ -44,24 +68,24 @@
     lien: "Ce lien n'est pas valide.",
     agence: "La connexion des boîtes n'est pas encore réglée côté agence.",
     expire: "Ce lien a expiré (il reste valable 7 jours).",
-    refus: "Tu n'as pas donné l'accord sur l'écran de Google : rien n'a été connecté.",
-    retour: "Le retour de Google n'a pas été reconnu. Rouvre le lien et recommence.",
+    refus: "Tu as refusé sur l'écran de Google : rien n'est relié.",
+    retour: "Ça n'a pas marché. Rouvre le lien et recommence.",
     delai: "La connexion a pris plus de 10 minutes : rouvre le lien et recommence.",
     google: "Google a refusé la connexion. Rouvre le lien et recommence.",
-    adresse: "Tu t'es connecté avec une autre adresse que celle prévue par le lien. Rouvre le lien et choisis la bonne adresse Gmail.",
-    droits: "Il faut cocher les deux autorisations Gmail (lire et préparer les brouillons) sur l'écran de Google. Rouvre le lien et coche les deux cases.",
-    enregistrement: "La connexion a marché, mais l'enregistrement a échoué. Préviens TTP Creators.",
-    durable: "Google n'a pas donné d'accès durable. Rouvre le lien et recommence."
+    adresse: "Ce n'est pas la bonne adresse Gmail. Rouvre le lien et choisis l'autre.",
+    droits: "Il manque une case. Rouvre le lien et coche les deux cases sur l'écran de Google.",
+    enregistrement: "Ça n'a pas été enregistré. Préviens TTP Creators.",
+    durable: "Google n'a pas gardé l'accès. Rouvre le lien et recommence."
   };
   var ok = q.get("ok");
   var code = q.get("erreur");
   if (ok !== null) {
-    titre.textContent = "C'est fait ✓";
+    titre.textContent = t("C'est fait ✓");
     if (/^[^\s@<>]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,}$/i.test(ok)) para(["Ta boîte ", { b: ok }, " est reliée à TTP Creators."]);
     else para(["Ta boîte est reliée à TTP Creators."]);
-    para(["L'agence peut maintenant préparer tes réponses aux marques directement dans ta boîte. Rien ne part sans validation de Marc, et tu peux retirer l'accès quand tu veux dans ton compte Google (Sécurité › Applications tierces)."]);
+    para(["L'agence prépare maintenant tes réponses aux marques dans ta boîte. Marc relit tout avant l'envoi. Tu peux retirer l'accès quand tu veux : compte Google › Sécurité › Applications tierces."]);
   } else {
-    titre.textContent = "Connexion impossible";
+    titre.textContent = t("Connexion impossible");
     para([Object.prototype.hasOwnProperty.call(MESSAGES, code) ? MESSAGES[code] : MESSAGES.lien]);
     para(["Écris à TTP Creators pour recevoir un nouveau lien."]);
   }

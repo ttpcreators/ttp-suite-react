@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------------------
 // GET  → { actif, duree, jours: [{ jour, label, heures[] }] } : créneaux libres de Marc
 //        (ses demi-journées réglées dans Paramètres, moins ce qui est déjà dans Google Agenda).
-// POST { jour, heure, nom, email, marque, message?, site? (piège à robots) } →
+// POST { jour, heure, nom, email, marque, message?, langue?, site? (piège à robots) } →
 //        rendez-vous Google Agenda avec lien Meet et invitation Google au contact (titre et
 //        texte fixes : INVITATION_RDV, rien de ce que le visiteur a écrit), tâche
 //        « Visio : marque » avec la fiche pour Marc, push générique à l'agence, message Telegram
@@ -28,7 +28,7 @@ import { LEAD_TAG } from "../_shared/siteLead.ts";
 import { envoyerAlerte } from "../_shared/validationBot.ts";
 import { ilikeExact, lignesExactes } from "../_shared/ilikeExact.ts";
 import {
-  INVITATION_RDV, RDV_KEY, RDV_ORIGINS, creneauOk, creneauxLibres, lireRdv, lireReservation, mailRdv, occupeDepuisEvenements, quandFr, tacheRdv, texteTelegramRdv,
+  INVITATION_RDV, INVITATION_RDV_EN, RDV_KEY, RDV_ORIGINS, creneauOk, creneauxLibres, lireRdv, lireReservation, mailRdv, occupeDepuisEvenements, quandFr, tacheRdv, texteTelegramRdv,
   type CarnetRdv, type EvenementAgenda, type Occupe, type RdvConfig,
 } from "../_shared/rdv.ts";
 import { couper } from "../_shared/texteSur.ts";
@@ -123,7 +123,8 @@ Deno.serve(async (req: Request) => {
   }
   if (req.method !== "POST") return json({ error: "method" }, 405);
 
-  const lu = lireReservation(await req.json().catch(() => null));
+  const corps = await req.json().catch(() => null) as { langue?: unknown } | null;
+  const lu = lireReservation(corps);
   if ("robot" in lu) return json({ ok: true });
   if ("erreur" in lu) return json({ error: lu.erreur }, 400);
   const r = lu.r;
@@ -151,10 +152,11 @@ Deno.serve(async (req: Request) => {
 
   // Le rendez-vous, avec Meet et l'invitation Google au contact : titre et texte fixes
   // (INVITATION_RDV). Le nom, la marque et le message du visiteur restent dans la tâche interne.
+  const invitation = corps?.langue === "en" ? INVITATION_RDV_EN : INVITATION_RDV;
   const cal = `/calendars/${encodeURIComponent(CALENDAR_ID)}/events`;
   const res = await gcalFetch(sb, `${cal}?conferenceDataVersion=1&sendUpdates=all`, {
     method: "POST",
-    body: JSON.stringify(meetEventBody({ title: INVITATION_RDV.titre, date: r.jour, time: r.heure, duration: c.duree, guests: [r.email], meet: true, invite: true, note: INVITATION_RDV.texte, who: null }, APP_TIMEZONE, crypto.randomUUID())),
+    body: JSON.stringify(meetEventBody({ title: invitation.titre, date: r.jour, time: r.heure, duration: c.duree, guests: [r.email], meet: true, invite: true, note: invitation.texte, who: null }, APP_TIMEZONE, crypto.randomUUID())),
   }, { maxRetries: 2 }).catch(() => null);
   const ev = res ? await res.json().catch(() => ({})) as { id?: string; hangoutLink?: string; conferenceData?: { entryPoints?: { entryPointType?: string; uri?: string }[] } } : {};
   if (!res?.ok || !ev.id) {

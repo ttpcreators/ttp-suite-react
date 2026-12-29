@@ -6,7 +6,7 @@ import type { TrendBar } from "@/lib/objectivesTrend";
  * « Réussite mois par mois » : une barre arrondie par mois (noir = var(--foreground)),
  * la valeur au-dessus, le mois dessous, une ligne pointillée à 100 % (« Objectif
  * atteint ») et un axe 0 / 50 / 100 %. Le mois courant sans objectif est une barre
- * vide en pointillés « À définir ». Pur HTML/CSS (plus de recharts ici) : léger,
+ * vide en pointillés « À définir ». Pur HTML/CSS : léger,
  * lisible en clair comme en sombre (jetons uniquement).
  * Mobile : seules les 6 dernières barres, pour ne jamais déborder à 390 px.
  */

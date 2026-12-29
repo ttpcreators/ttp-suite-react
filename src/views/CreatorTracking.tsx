@@ -488,7 +488,7 @@ export function MonthlyTracking({ name }: { name: string }) {
       {mode === "view" && (
         sorted.length === 0 ? (
           <div className={VIDE}>
-            Aucun mois suivi. <button type="button" onClick={() => setMode("edit")} className={LIEN}>Ajouter un mois</button> pour suivre la cadence réelle.
+            Aucun mois noté. <button type="button" onClick={() => setMode("edit")} className={LIEN}>Ajouter un mois</button>
           </div>
         ) : (
           <div className="divide-y divide-border">
@@ -527,7 +527,7 @@ export function MonthlyTracking({ name }: { name: string }) {
       {/* ─────────── ÉDITION ─────────── */}
       {mode === "edit" && (sorted.length === 0 ? (
         <div className={VIDE}>
-          Aucun mois suivi. « Ajouter le mois » crée l'enregistrement du mois en cours.
+          Aucun mois noté pour l'instant.
         </div>
       ) : (
         <div className="divide-y divide-border">

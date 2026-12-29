@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { tailleEn, useLang } from "@/lib/i18n";
 import { Check, Paperclip, Pencil, X } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
@@ -78,6 +79,7 @@ export function AttachChips({ files, onRemove, onOpen, onRename }: {
   onOpen?: (i: number) => void;
   onRename?: (i: number, titre: string) => void;
 }) {
+  const lang = useLang();
   const [edit, setEdit] = useState<{ i: number; titre: string } | null>(null);
   // Saisie terminée (validée ou annulée) : un seul renommage, même si le champ perd aussi
   // le focus en disparaissant.
@@ -137,7 +139,7 @@ export function AttachChips({ files, onRemove, onOpen, onRename }: {
           ) : (
             <span className="min-w-0 truncate font-medium text-foreground">{f.filename}</span>
           )}
-          <span className="shrink-0 text-faint">{fmtSize(f.size)}</span>
+          <span className="shrink-0 text-faint">{tailleEn(lang, fmtSize(f.size))}</span>
           {onRename && (
             <button type="button" onClick={() => ouvrir(i, decouperNom(f.filename).base)} title="Renommer" aria-label={`Renommer ${f.filename}`} className={PUCE_BOUTON}>
               <Pencil className="h-3 w-3" />

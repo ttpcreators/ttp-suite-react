@@ -102,7 +102,7 @@ export function IgStatsExportButton({ name, ig, big }: { name: string; ig: IgCre
         type="button"
         onClick={exporter}
         disabled={busy}
-        title={t("Document de preuve pour une marque : chiffres clés, audience et meilleurs posts (statistiques privées données par Meta)")}
+        title={t("Un PDF de tes chiffres, à montrer aux marques")}
         className={cls}
       >
         {busy ? <Spin size={14} /> : <FileDown className={big ? "h-4 w-4" : "h-3.5 w-3.5"} />} {big ? t("Exporter mes stats en PDF") : t("Exporter les stats")}

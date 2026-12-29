@@ -1,3 +1,6 @@
+import { buildDeepLink } from "@/lib/deepLink";
+import { agendaPossible, ajouterAgenda } from "@/lib/agendaDb";
+import { contexte, programmer } from "@/lib/programmer";
 import { useIsPhone } from "@/lib/iosUi";
 import { relanceRefOf } from "@/lib/relance";
 import { recordReminder } from "@/lib/useRelanceInvoices";
@@ -315,8 +318,10 @@ export function Todo() {
   // créateur dans une tâche que le créateur verrait) : la tâche est créée avec les deux cases à false.
   const [formInterne, setFormInterne] = useState(false);
   // « + » d'Aujourd'hui ou « Nouvelle tâche » de la palette ⌘K : ouvre le formulaire.
-  useIntent("todo:new", () => {
+  // Avec un nom (balayage d'un créateur dans le Roster) : la tâche est déjà pour lui.
+  useIntent("todo:new", (createur) => {
     setForceAgency(false);
+    if (createur) setCreatorList([createur]);
     setFormOpen(true);
   });
   // Repères « nouveau » : tâches sur lesquelles un créateur a écrit (activity_events).
@@ -421,6 +426,14 @@ export function Todo() {
   const priorityFilter: PriorityFilter = prioRaw === "__all__" ? null : prioRaw;
   const setPriorityFilter = (p: PriorityFilter) => setPrioRaw(p ?? "__all__");
   const [todoFilter, setTodoFilter] = useStickyState<TodoFilter>("todo:statut", ["encours", "retard", "terminees", "toutes"], "encours");
+  // Bloc « Équipe » de l'accueil (app iPhone) : les tâches en cours d'une personne.
+  useIntent("todo:qui", (id) => {
+    if (!id) return;
+    setQuiFilter(`u:${id}`);
+    setCreatorFilter(null);
+    setPriorityFilter(null);
+    setTodoFilter("encours");
+  });
 
   // Tâche ouverte dans la fiche (à droite sur grand écran, en feuille sinon).
   const [selId, setSelId] = useState<string | null>(null);
@@ -459,7 +472,7 @@ export function Todo() {
       : demande;
     if (forcee) {
       gardeesInternes.current.add(id);
-      toast(`Tâche gardée interne : elle contient ${verdict.alerte!.dit}. Retire ce passage pour la rendre visible.`);
+      toast(`Tâche gardée interne : elle contient ${verdict.alerte!.dit}. Retire ce passage pour la montrer.`);
     } else gardeesInternes.current.delete(id);
     const next = { ...cur, ...patch };
     const keys = Object.keys(patch) as (keyof Row)[];
@@ -608,6 +621,7 @@ export function Todo() {
     if (saved) {
       setRows((prev) => (prev ?? []).map((r) => (r.id === id ? { ...r, ...saved } : r)));
       notifyTaskDone(row, status);
+      if (status === "Fait" && !row.done) toast("Tâche terminée ✓", { action: { label: "Annuler", onClick: () => void setStatusTo(id, row.status || "À faire") } });
       // « Contacter Nova pour Léa » cochée : le petit message pour Léa, proposé tout de suite.
       if (status === "Fait" && !row.done) proposerPrevenir(row, (creators ?? []).map((c) => c.name));
       // Tâche de relance d'une facture cochée : la relance est notée sur la facture.
@@ -831,7 +845,7 @@ export function Todo() {
       return null;
     }
     const createdRow = created as unknown as Row;
-    if (!("creators" in row) && f.creators.length > 1) toast("Un seul créateur enregistré : la mise à jour de la base (SQL) n'est pas encore faite");
+    if (!("creators" in row) && f.creators.length > 1) toast("Un seul créateur enregistré pour l'instant");
     setRows((prev) => [createdRow, ...(prev ?? [])]);
     // Le commentaire ne bloque jamais la réinitialisation du formulaire (saveNote ne lève pas).
     if (f.note.trim() && !(await saveNote(createdRow.id, f.note))) toast("Avancement non enregistré, réessaie");
@@ -839,7 +853,7 @@ export function Todo() {
     for (const name of shownTo(createdRow)) notifyCreator("task", name, f.text.trim(), createdRow.id);
     toast(
       alerte
-        ? `Tâche ajoutée, gardée interne : elle contient ${alerte.dit}. Retire ce passage pour la rendre visible.`
+        ? `Tâche ajoutée, gardée interne : elle contient ${alerte.dit}. Retire ce passage pour la montrer.`
         : f.creators.length && !f.interne
           ? `Tâche ajoutée ✓ · visible par ${creatorsLabel(f.creators)}`
           : f.creators.length
@@ -1143,10 +1157,10 @@ export function Todo() {
     return (
       <li key={row.id}>
         <SwipeRow
+          avant={row.done
+            ? { key: "reopen", label: "Rouvrir", icon: RotateCcw, tone: "blue", onClick: () => void setStatusTo(row.id, "À faire") }
+            : { key: "done", label: "Fait", icon: Check, tone: "green", onClick: () => void setStatusTo(row.id, "Fait") }}
           actions={[
-            row.done
-              ? { key: "reopen", label: "Rouvrir", icon: RotateCcw, tone: "gray", onClick: () => void setStatusTo(row.id, "À faire") }
-              : { key: "done", label: "Fait", icon: Check, tone: "green", onClick: () => void setStatusTo(row.id, "Fait") },
             { key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void trashTodo(row) },
           ]}
         >
@@ -1349,6 +1363,11 @@ export function Todo() {
               <ActionMenu
                 items={[
                   { key: "edit", label: "Modifier", icon: Pencil, onClick: () => openEdit(row) },
+                  { key: "rdv", label: "Planifier", icon: TtpPlanning, onClick: () => {
+                    closeSheet();
+                    programmer({ title: row.text, date: row.due ? toISODate(row.due) || undefined : undefined, who: row.creator ?? undefined, description: row.descr ?? undefined });
+                  } },
+                  ...(agendaPossible() && row.due && toISODate(row.due) ? [{ key: "agenda", label: "Ajouter à l'agenda", icon: TtpPlanning, onClick: () => void ajouterAgenda({ titre: row.text, date: toISODate(row.due), notes: contexte(["Créateur", row.creator], ["", row.descr]), vers: buildDeepLink({ open: "view", view: "todo", item: row.id }) }) }] : []),
                   { key: "file", label: "Ajouter un fichier", icon: Upload, onClick: () => attFileRef.current?.click() },
                   { key: "delete", label: "Mettre à la corbeille", icon: Trash2, danger: true, onClick: () => void trashTodo(row) },
                 ]}
@@ -1801,7 +1820,7 @@ export function Todo() {
   } else if (rows.length === 0) {
     content = (
       <div className="rounded-[20px] bg-surface px-4 py-3">
-        <p className="text-sm text-muted-foreground">Aucune tâche pour l'instant. Ajoute-en une avec « + Tâche » ou la barre d'ajout rapide.</p>
+        <p className="text-sm text-muted-foreground">Aucune tâche.</p>
       </div>
     );
   } else if (triOpen) {

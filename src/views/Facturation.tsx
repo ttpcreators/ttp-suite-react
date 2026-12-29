@@ -1,3 +1,4 @@
+import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { peekInvoicePrefill, putInvoicePrefill, takeInvoicePrefill } from "@/lib/invoicePrefill";
 import { addDaysISO, collabAProposer, collabDepuisDevis, nextQuoteRef, quoteShownStatus, QUOTE_STATUS_LABEL, QUOTE_STATUS_OPTIONS, QUOTE_VALIDITY_DAYS, type QuoteShownStatus, type QuoteStatus } from "@/lib/quotes";
 import { requestIntent, useIntent } from "@/lib/openIntent";
@@ -723,6 +724,9 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
   const [statusFilter, setStatusFilter] = useStickyState<InvoiceStatus | "Tous">("facturation:statut", ["Tous", "brouillon", "attente", "payee", "retard", "annulee"], "Tous");
   const [quoteFilter, setQuoteFilter] = useStickyState<QuoteShownStatus | "Tous">("devis:statut", ["Tous", "brouillon", "envoye", "accepte", "refuse", "expire"], "Tous");
   const [period, setPeriod] = useState("");
+  // Téléphone : la liste d'abord, la marge de l'agence sur demande.
+  const iosPhone = useIosPhone();
+  const [margeVue, setMargeVue] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [issuerDraft, setIssuerDraft] = useState<Issuer | null>(null);
   // Émetteur en base à l'ouverture de la fenêtre : l'écriture est refusée s'il a changé depuis.
@@ -2091,7 +2095,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                     collabFromQuote(q);
                   }}
                   className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-primary px-2.5 text-[11px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
-                  title="Ouvre le formulaire de collab prérempli. Le prospect de la marque passe « Signé » à la création."
+                  title="Crée la collab, déjà remplie."
                 >
                   <Handshake className="h-3.5 w-3.5" /> Créer la collab
                 </button>
@@ -2242,7 +2246,12 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       )}
 
       {/* Marge agence (sur le HT), séparée du TTC */}
-      {billed.length > 0 && (
+      {billed.length > 0 && iosPhone && (
+        <button type="button" onClick={() => setMargeVue(!margeVue)} aria-expanded={margeVue} className="-mt-2 mb-3 h-11 px-1 text-[14px] text-primary">
+          {margeVue ? "Masquer la marge" : "Voir la marge"}
+        </button>
+      )}
+      {billed.length > 0 && (!iosPhone || margeVue) && (
         <div className="tuiles mb-5 grid grid-cols-2 gap-x-4 gap-y-5 rounded-[20px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
           {[
             { label: "Facturé HT", value: euroUi(finBilled.ht), foot: `${euroUi(finBilled.ttc)} TTC · TVA ${euroUi(finBilled.tva)}` },
@@ -2337,10 +2346,10 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
               // Une facture émise ne se supprime pas (numérotation continue, obligation légale) :
               // elle s'annule et garde son numéro. Seul un brouillon part à la corbeille.
               r.status === "brouillon"
-                ? { key: "delete", label: "Mettre à la corbeille", icon: Trash2, danger: true, onClick: del, confirm: { title: "Mettre à la corbeille", message: `Déplacer le brouillon ${r.ref} (${r.party}) vers la corbeille ? Tu pourras le restaurer.`, confirmLabel: "Mettre à la corbeille" } }
+                ? { key: "delete", label: "Mettre à la corbeille", icon: Trash2, danger: true, onClick: del, confirm: { title: "Mettre à la corbeille", message: `Déplacer le brouillon ${r.ref} (${r.party}) vers la corbeille ?`, confirmLabel: "Mettre à la corbeille" } }
                 : r.status === "annulee"
                   ? { key: "restore", label: "Réactiver", icon: Undo2, onClick: () => void pickStatus("attente") }
-                  : { key: "cancel", label: "Annuler", icon: Ban, danger: true, onClick: () => void pickStatus("annulee"), confirm: { title: "Annuler la facture", message: `Annuler la facture ${r.ref} (${r.party}) ? Elle garde son numéro et reste dans la liste, marquée « Annulée ». Elle ne compte plus dans le chiffre d'affaires.`, confirmLabel: "Annuler la facture" } },
+                  : { key: "cancel", label: "Annuler", icon: Ban, danger: true, onClick: () => void pickStatus("annulee"), confirm: { title: "Annuler la facture", message: `Annuler la facture ${r.ref} (${r.party}) ? Elle reste dans la liste, marquée « Annulée », et ne compte plus dans le chiffre d'affaires.`, confirmLabel: "Annuler la facture" } },
             ];
             const margeChip = (
               <span className="inline-block whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
@@ -2450,7 +2459,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
               {underFloor
                 ? "Pas de commission : la facture est sous 100 € HT (seuil du contrat). "
                 : "La commission se calcule sur le HT, jamais sur la TVA (reversée à l'État). "}
-              {d?.items?.length ? "Calcul à partir des lignes de la facture." : "Ancienne facture sans détail : le montant enregistré est traité comme HT, sans TVA. Ouvre « Modifier » pour préciser."}
+              {d?.items?.length ? "Calcul à partir des lignes de la facture." : "Ancienne facture : montant lu comme HT, sans TVA. Corrige avec « Modifier »."}
             </p>
           </Modal>
         );
@@ -2496,7 +2505,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
             {reemission.confirmer && (
               <ConfirmDialog
                 title="Émettre la facture"
-                message={`Émettre la facture ${r.ref} (${r.party}), échéance le ${frDate(due)} ? C'est définitif : une facture émise ne se supprime plus, elle peut seulement être annulée.`}
+                message={`Émettre la facture ${r.ref} (${r.party}), échéance le ${frDate(due)} ? Ensuite, tu pourras l'annuler mais plus la supprimer.`}
                 confirmLabel="Émettre"
                 onConfirm={() => void go()}
                 onCancel={() => setReemission({ ...reemission, confirmer: false })}
@@ -2529,7 +2538,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
             <TextField label="Email" type="email" value={issuerDraft.email} onChange={(v) => setIssuerDraft({ ...issuerDraft, email: v })} className="min-w-[170px] flex-1" />
             <TextField label="Téléphone" value={issuerDraft.phone} onChange={(v) => setIssuerDraft({ ...issuerDraft, phone: v })} className="min-w-[150px] flex-1" type="tel" />
           </div>
-          <p className="mt-3 text-[11px] text-faint">Ces informations apparaissent en en-tête de chaque facture (mentions légales obligatoires).</p>
+          <p className="mt-3 text-[11px] text-faint">En haut de chaque facture. La loi les demande.</p>
         </Modal>
       )}
 

@@ -285,6 +285,8 @@ export function AgentView() {
   const [mesSeuls, setMesSeuls] = useState(false);
   // Lien « Confirmer l'envoi » d'Alfred : l'onglet À valider, toute la file, sur cette proposition.
   const [cible, setCible] = useState<string | null>(null);
+  // Bloc « Équipe » de l'accueil (app iPhone) : droit sur la file à valider.
+  useIntent("agents:valider", () => setTab("valider"));
   useIntent("proposition:open", (id) => {
     if (!id) return;
     setTab("valider");
@@ -494,7 +496,7 @@ export function AgentView() {
     if (lotMes || !n) return;
     const ok0 = await askConfirm({
       title: n > 1 ? `Valider les ${n} envois ?` : "Valider cet envoi ?",
-      message: "Ton agent les envoie à son prochain passage, tels qu'ils sont dans la liste.",
+      message: "Ton agent les envoie à son prochain passage.",
       confirmLabel: "Tout valider",
     });
     if (!ok0) return;
@@ -687,7 +689,7 @@ export function AgentView() {
 
   const agentsTab = agentsMissing ? (
     <div className="rounded-[20px] border border-border bg-surface px-5 py-10 text-center text-[14px] text-muted-foreground shadow-card">
-      La configuration des agents n'est pas encore activée : une mise à jour est en attente.
+      Les réglages des agents arrivent bientôt.
     </div>
   ) : editing ? (
     <AgentEditor
@@ -758,7 +760,7 @@ export function AgentView() {
         <>
           {agentsMissing ? (
             <div className="rounded-2xl border border-dashed border-border px-5 py-6 text-center text-[13px] text-muted-foreground">
-              La configuration des agents n'est pas encore activée : une mise à jour est en attente.
+              Les réglages des agents arrivent bientôt.
             </div>
           ) : overview}
       {/* Rappels et délégations d'Alfred (agent.rappels) : Gianni voit ce qui est délégué */}
@@ -808,7 +810,7 @@ export function AgentView() {
             <div className="whitespace-pre-wrap rounded-[16px] bg-background px-4 py-3 text-[14px] leading-relaxed text-foreground">{dernierCockpit.contenu}</div>
           </div>
         ) : (
-          <Empty text="L'agent n'a pas encore déposé de cockpit. Il apparaîtra ici à son premier passage." />
+          <Empty text="Rien pour l'instant." />
         )}
       </Section>
 
@@ -1022,7 +1024,7 @@ export function AgentView() {
       {/* 4) Le cercle */}
       <Section title="Cercle" count={cercleValides.length + cercleProposes.length}>
         {cercleProposes.length + cercleValides.length === 0 ? (
-          <Empty text="Aucune relation suivie pour le moment. L'agent proposera des contacts à entretenir." />
+          <Empty text="Aucun contact suivi." />
         ) : (
           <div className="flex flex-col gap-1.5">
             {cercleProposes.map((c) => (
@@ -1062,7 +1064,7 @@ export function AgentView() {
       {/* 5) La mémoire créatrices */}
       <Section title="Mémoire créateurs" count={memoire.length}>
         {memoire.length === 0 ? (
-          <Empty text="Rien en mémoire pour le moment. L'agent y notera ce que les créateurs partagent (jamais de santé ni de vie privée)." />
+          <Empty text="Rien en mémoire pour l'instant." />
         ) : (
           <div>
             <Tabs
@@ -1136,7 +1138,7 @@ export function AgentView() {
           )}
         </div>
         {lecons.length === 0 ? (
-          <Empty text="Aucune leçon pour le moment. Chaque correction que tu enregistres ici guide l'agent." />
+          <Empty text="Aucune leçon. Tes corrections s'affichent ici." />
         ) : (
           <div className="flex flex-col gap-1.5">
             {lecons.map((l) => (
