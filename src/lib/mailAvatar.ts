@@ -129,8 +129,52 @@ export function brandDomainFrom(rows: readonly { brand?: string | null; email?: 
   if (!m) {
     m = buildBrandDomains(rows);
     learned.set(rows, m);
+    if (m.size) retenirSites(m);
   }
   return m.get(brandKey(brand)) ?? "";
+}
+
+// Les sites appris des contacts restent sur l'appareil : au lancement suivant, le logo d'une marque
+// s'affiche tout de suite, avant même que les contacts soient lus.
+const SITES_STORE = "ttp:sites-marques:v1";
+let sites: Map<string, string> | null = null;
+function sitesAppris(): Map<string, string> {
+  if (sites) return sites;
+  try {
+    sites = new Map(Object.entries(JSON.parse(localStorage.getItem(SITES_STORE) ?? "{}") as Record<string, string>));
+  } catch {
+    sites = new Map();
+  }
+  return sites;
+}
+export function retenirSites(m: ReadonlyMap<string, string>): void {
+  const tous = sitesAppris();
+  let change = false;
+  for (const [k, d] of m) {
+    if (tous.get(k) === d) continue;
+    tous.set(k, d);
+    change = true;
+  }
+  if (!change) return;
+  try {
+    localStorage.setItem(SITES_STORE, JSON.stringify(Object.fromEntries([...tous].slice(-3000))));
+  } catch {
+    /* stockage indisponible : la mémoire suffit */
+  }
+}
+/** Site connu d'une marque sans rien demander au réseau, sinon "". */
+export function siteConnu(brand: string | null | undefined): string {
+  return isGenericBrand(brand) ? "" : (sitesAppris().get(brandKey(brand)) ?? "");
+}
+
+/**
+ * Logo à essayer tout de suite, sans attendre les recherches plus longues (photo Google, Gravatar,
+ * Wikidata) : celui du site de la marque, déjà connu ou lu dans l'adresse. "" si on n'en sait rien.
+ */
+export function logoImmediat(email: string, hint: { brand?: string | null; brandDomain?: string | null } = {}): string {
+  const d = domainOf(email).toLowerCase();
+  const site = d && !isWebmail(d) ? parentDomain(d) || d : (hint.brandDomain || siteConnu(hint.brand)).toLowerCase();
+  return site && !isWebmail(site) && site !== AGENCY_DOMAIN ? logoUrl(site) : "";
 }
 
 /** Description Wikidata d'une entreprise ou d'une marque (pas une personne, une ville…). */
@@ -265,31 +309,48 @@ function readStore(): Stored {
     return {};
   }
 }
+let ecriture = 0;
+/** Une seule écriture pour une rafale de photos trouvées (toute une liste à l'écran). */
+function ecrireBientot() {
+  if (ecriture) return;
+  ecriture = window.setTimeout(() => {
+    ecriture = 0;
+    try {
+      localStorage.setItem(STORE, JSON.stringify(enregistre()));
+    } catch {
+      /* stockage indisponible */
+    }
+  }, 400);
+}
 function remember(key: string, a: Avatar) {
   memory.set(key, a);
   try {
-    const s = readStore();
+    const s = enregistre();
     s[key] = [a?.url ?? "", a?.kind ?? "", Date.now()];
     const keys = Object.keys(s);
     if (keys.length > 800) for (const k of keys.slice(0, keys.length - 800)) delete s[k];
-    localStorage.setItem(STORE, JSON.stringify(s));
+    ecrireBientot();
   } catch {
     /* stockage indisponible : la mémoire suffit */
   }
 }
-function recalled(key: string): Avatar | undefined {
+// Le fichier de l'appareil n'est relu qu'une fois : une longue liste le demandait à chaque ligne.
+let garde: Stored | null = null;
+const enregistre = () => (garde ??= readStore());
+function recalled(key: string, perime = false): Avatar | undefined {
   if (memory.has(key)) return memory.get(key);
-  const hit = readStore()[key];
+  const hit = enregistre()[key];
   if (!hit) return undefined;
   const [url, kind, at] = hit;
-  // Trouvé : 7 jours. Rien trouvé : on réessaie au bout de 2 jours.
-  if (Date.now() - at > (url ? 7 : 2) * DAY) return undefined;
+  // Trouvé : 7 jours. Rien trouvé : on réessaie au bout de 2 jours. `perime` : on montre quand même
+  // l'ancienne image, le temps que la recherche recommence.
+  if (Date.now() - at > (url ? 7 : 2) * DAY) return perime && url ? { url, kind: (kind || "photo") as AvatarKind } : undefined;
   const a: Avatar = url ? { url, kind: (kind || "photo") as AvatarKind } : null;
   memory.set(key, a);
   return a;
 }
 
-// Pas plus de 6 images testées en même temps (une longue liste ne bloque pas le reste).
+// Pas plus de 10 images testées en même temps (une longue liste ne bloque pas le reste).
 let running = 0;
 const queue: (() => void)[] = [];
 function slot<T>(fn: () => Promise<T>): Promise<T> {
@@ -301,12 +362,20 @@ function slot<T>(fn: () => Promise<T>): Promise<T> {
         queue.shift()?.();
       });
     };
-    if (running < 6) go();
+    if (running < 10) go();
     else queue.push(go);
   });
 }
-/** Largeur réelle de l'image (0 = introuvable). */
+/** Largeur réelle de l'image (0 = introuvable). Une même image n'est essayée qu'une fois à la fois. */
+const essais = new Map<string, Promise<number>>();
 function probeWidth(url: string): Promise<number> {
+  const deja = essais.get(url);
+  if (deja) return deja;
+  const p = essayer(url).finally(() => window.setTimeout(() => essais.delete(url), 5000));
+  essais.set(url, p);
+  return p;
+}
+function essayer(url: string): Promise<number> {
   return slot(() => new Promise<number>((resolve) => {
     const img = new Image();
     img.referrerPolicy = "no-referrer";
@@ -365,23 +434,37 @@ function creatorPhotos(): Promise<Map<string, string>> {
   return photosLoad;
 }
 
+function cleAvatar(email: string, agency: boolean, hint: { brand?: string | null; brandDomain?: string | null }) {
+  const brand = isGenericBrand(hint.brand) ? "" : String(hint.brand ?? "").trim();
+  const brandDomain = brand ? hint.brandDomain || siteConnu(brand) : "";
+  const base = agency && !email ? "@agence" : email;
+  return { brand, brandDomain, key: brand ? `${base}|${brandKey(brand)}|${brandDomain}` : base };
+}
+
+/** Photo déjà trouvée, lue sans attendre (premier affichage) ; undefined si on ne sait pas encore. */
+export function avatarConnu(email: string, agency = false, hint: { brand?: string | null; brandDomain?: string | null } = {}): Avatar | undefined {
+  const { key } = cleAvatar(email, agency, hint);
+  return key ? recalled(key, true) : null;
+}
+
 /**
  * Photo à afficher pour une adresse (null = la lettre). `brand` (nom de la marque du
  * contact) et `brandDomain` (son site appris d'un autre contact) servent de repli.
  */
 export function resolveAvatar(email: string, agency = false, hint: { brand?: string | null; brandDomain?: string | null } = {}): Promise<Avatar> {
-  const brand = isGenericBrand(hint.brand) ? "" : String(hint.brand ?? "").trim();
-  const base = agency && !email ? "@agence" : email;
-  const key = brand ? `${base}|${brandKey(brand)}|${hint.brandDomain ?? ""}` : base;
+  const { brand, brandDomain, key } = cleAvatar(email, agency, hint);
   if (!key) return Promise.resolve(null);
   const known = recalled(key);
   if (known !== undefined) return Promise.resolve(known);
   const pending = inflight.get(key);
   if (pending) return pending;
   const p = (async (): Promise<Avatar> => {
-    const photos = email ? await creatorPhotos() : new Map<string, string>();
-    const hash = email && !isAgencyEmail(email) && !agency ? await sha256(email) : null;
-    const gphoto = email && !isAgencyEmail(email) && !agency ? await googlePhoto(email) : null;
+    const dehors = !!email && !isAgencyEmail(email) && !agency;
+    const [photos, hash, gphoto] = await Promise.all([
+      email ? creatorPhotos() : new Map<string, string>(),
+      dehors ? sha256(email) : null,
+      dehors ? googlePhoto(email) : null,
+    ]);
     const tried = new Set<string>();
     const keep = (a: Avatar, persist: boolean): Avatar => {
       // La photo d'une créatrice peut changer : pas gardée sur l'appareil.
@@ -397,7 +480,9 @@ export function resolveAvatar(email: string, agency = false, hint: { brand?: str
       // renvoie pour un site inconnu (impossible à distinguer d'une vraie petite icône).
       return w >= (c.kind === "logo" ? 48 : 1) ? keep({ url: c.url, kind: c.kind }, true) : null;
     };
-    const cands = avatarCandidates(email, { agency, creatorPhoto: photos.get(email) ?? null, hash, brandDomain: brand ? hint.brandDomain : null, googlePhoto: gphoto });
+    const cands = avatarCandidates(email, { agency, creatorPhoto: photos.get(email) ?? null, hash, brandDomain: brandDomain || null, googlePhoto: gphoto });
+    // Toutes les images partent ensemble ; la première de la liste qui existe est gardée.
+    for (const c of cands) if (c.probe) void probeWidth(c.url);
     for (const c of cands) {
       const a = await attempt(c);
       if (a) return a;

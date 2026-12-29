@@ -3,7 +3,8 @@ import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 
 import type { LucideIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptics";
-import { useIosPhone } from "@/components/mobile/ios-sheet";
+import { IosActionSheet, useIosPhone } from "@/components/mobile/ios-sheet";
+import { useAppuiLong } from "@/lib/appuiLong";
 
 /*
  * Ligne qu'on fait glisser vers la gauche pour révéler des actions (comme Mail et
@@ -33,6 +34,13 @@ export function SwipeRow({ actions, children, className }: { actions: SwipeActio
   const [open, setOpen] = useState(false);
   // Assez tirée pour s'ouvrir : un tic, comme dans Mail.
   const passe = useRef(false);
+  // Appui long : le menu « ⋯ » de la ligne s'il existe, sinon ses actions cachées sous le doigt.
+  const [menu, setMenu] = useState(false);
+  const appui = useAppuiLong((ligne) => {
+    const plus = ligne.querySelector<HTMLElement>('[aria-haspopup="menu"]');
+    if (plus) plus.click();
+    else setMenu(true);
+  });
   if (!ios || actions.length === 0) return <>{children}</>;
   const W = actions.length * BTN_W;
   const to = (v: number) => animate(x, v, reduce ? { duration: 0 } : SPRING);
@@ -62,6 +70,7 @@ export function SwipeRow({ actions, children, className }: { actions: SwipeActio
         ))}
       </motion.div>
       <motion.div
+        {...appui}
         style={{ x, touchAction: "pan-y" }}
         drag="x"
         dragDirectionLock
@@ -83,15 +92,22 @@ export function SwipeRow({ actions, children, className }: { actions: SwipeActio
         }}
         // Ligne ouverte : un toucher la referme au lieu d'ouvrir la tâche.
         onClickCapture={(e) => {
+          appui.onClickCapture(e);
           if (!open) return;
           e.stopPropagation();
           e.preventDefault();
           close();
         }}
-        className="relative bg-surface"
+        className="relative select-none bg-surface [-webkit-touch-callout:none]"
       >
         {children}
       </motion.div>
+      {menu && (
+        <IosActionSheet
+          actions={actions.map((a) => ({ key: a.key, label: a.label, icon: a.icon, danger: a.tone === "red", onClick: () => { setMenu(false); a.onClick(); } }))}
+          onCancel={() => setMenu(false)}
+        />
+      )}
     </div>
   );
 }

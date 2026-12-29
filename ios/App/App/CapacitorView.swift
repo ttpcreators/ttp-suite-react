@@ -4,7 +4,11 @@ import WebKit
 
 public struct CapacitorView: UIViewControllerRepresentable {
     public func makeUIViewController(context: Context) -> CAPBridgeViewController {
-        TTPViewController()
+        // Avant la page : le film part pendant qu'elle se prépare.
+        if let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first {
+            TTPOuverture.jouer(sur: scene)
+        }
+        return TTPViewController()
     }
 
     public func updateUIViewController(_ vc: CAPBridgeViewController, context: Context) {}

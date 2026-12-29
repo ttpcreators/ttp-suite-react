@@ -23,6 +23,10 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "barreVisible", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "vibrer", returnType: CAPPluginReturnNone),
         CAPPluginMethod(name: "apercu", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "prete", returnType: CAPPluginReturnNone),
+        CAPPluginMethod(name: "agenda", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "raccourcis", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "symboles", returnType: CAPPluginReturnPromise),
     ]
     private var barreMenu: TTPBarre?
 
@@ -44,6 +48,7 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
     }
 
     private static func ouvrir(_ donnees: [String: Any]) {
+        DispatchQueue.main.async { TTPOuverture.passer() }
         if let a = actif { a.notifyListeners("ouvrir", data: donnees, retainUntilConsumed: true) } else { enAttente = donnees }
     }
 
@@ -117,12 +122,75 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async { TTPVibration.jouer(type) }
     }
 
+    /// Le premier écran est affiché : l'animation d'ouverture peut s'effacer.
+    @objc func prete(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { TTPOuverture.prete() }
+        call.resolve()
+    }
+
     @objc func apercu(_ call: CAPPluginCall) {
         let url = call.getString("url") ?? "", nom = call.getString("nom") ?? "Document"
         DispatchQueue.main.async {
             guard let hote = self.bridge?.viewController else { return call.reject("Écran absent") }
             TTPApercu.ouvrir(url, nom: nom, depuis: hote) { $0 ? call.resolve(["ouvert": true]) : call.reject("Fichier illisible") }
         }
+    }
+
+    /// « Ajouter à l'agenda » : `debut` et `fin` en millisecondes ; `ajoute` : enregistré par la personne.
+    @objc func agenda(_ call: CAPPluginCall) {
+        guard let debut = call.getDouble("debut"), let fin = call.getDouble("fin") else { return call.reject("Date absente") }
+        let r = TTPAgenda.Rdv(titre: call.getString("titre") ?? "", notes: call.getString("notes") ?? "",
+                              debut: Date(timeIntervalSince1970: debut / 1000), fin: Date(timeIntervalSince1970: fin / 1000),
+                              journee: call.getBool("journee") ?? false, lien: call.getString("lien").flatMap(URL.init(string:)))
+        DispatchQueue.main.async {
+            guard let hote = self.bridge?.viewController else { return call.reject("Écran absent") }
+            TTPAgenda.ouvrir(r, depuis: hote) { ok in
+                if let ok { call.resolve(["ajoute": ok]) } else { call.reject("refuse") }
+            }
+        }
+    }
+
+    /// Le menu de l'icône (appui long sur l'écran d'accueil) : 4 actions au plus, selon l'espace.
+    /// Les icônes des pages, dessinées par iOS (SF Symbols) : un carré transparent, le symbole en noir
+    /// au centre, que la page teinte (`src/components/icons/symbolesApple.ts`). Un nom qu'iOS ne connaît
+    /// pas est absent de la réponse.
+    @objc func symboles(_ call: CAPPluginCall) {
+        let noms = call.getArray("noms", String.self) ?? []
+        let cote = CGFloat(min(max(call.getInt("cote") ?? 96, 24), 256))
+        let poids: UIImage.SymbolWeight = call.getString("poids") == "medium" ? .medium : .regular
+        DispatchQueue.global(qos: .userInitiated).async {
+            let reglage = UIImage.SymbolConfiguration(pointSize: cote * 0.78, weight: poids)
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            format.opaque = false
+            let dessin = UIGraphicsImageRenderer(size: CGSize(width: cote, height: cote), format: format)
+            var images: [String: String] = [:]
+            for nom in noms {
+                autoreleasepool {
+                    guard let s = UIImage(systemName: nom, withConfiguration: reglage)?.withTintColor(.black, renderingMode: .alwaysOriginal) else { return }
+                    let k = min(1, cote / max(s.size.width, s.size.height))
+                    let t = CGSize(width: s.size.width * k, height: s.size.height * k)
+                    images[nom] = dessin.pngData { _ in
+                        s.draw(in: CGRect(x: (cote - t.width) / 2, y: (cote - t.height) / 2, width: t.width, height: t.height))
+                    }.base64EncodedString()
+                }
+            }
+            call.resolve(["images": images])
+        }
+    }
+
+    @objc func raccourcis(_ call: CAPPluginCall) {
+        let liste = (call.getArray("actions") ?? []).compactMap { $0 as? JSObject }.compactMap { o -> UIApplicationShortcutItem? in
+            guard let id = o["id"] as? String, let titre = o["titre"] as? String else { return nil }
+            let icone = (o["symbole"] as? String).map { UIApplicationShortcutIcon(systemImageName: $0) }
+            return UIApplicationShortcutItem(type: id, localizedTitle: titre, localizedSubtitle: nil, icon: icone)
+        }
+        DispatchQueue.main.async { UIApplication.shared.shortcutItems = liste }
+        call.resolve()
+    }
+
+    static func ouvrir(raccourci: UIApplicationShortcutItem) {
+        ouvrir(["url": "", "action": "raccourci:" + raccourci.type])
     }
 
     private static func ligne(_ o: JSObject, taille: CGFloat? = nil) -> TTPBarre.Ligne? {

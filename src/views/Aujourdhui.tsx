@@ -77,6 +77,7 @@ import { AlfredMark } from "@/components/ui/alfred-mark";
 import { estMiseEnPageIphone } from "@/lib/appNative";
 import { collabsParEtape, isInProgress } from "@/lib/collabs";
 import { QuiAttend } from "@/components/qui-attend";
+import { NouvellesEquipe } from "@/components/nouvelles";
 import { EnvoisDuJour } from "@/components/envois-du-jour";
 import type { MailPrefill } from "@/components/mail-tools";
 import { PageHeaderRow } from "@/components/ui/page-header";
@@ -1394,6 +1395,7 @@ export function Aujourdhui() {
               </div>
             </BlocAccueil>
           )}
+          <NouvellesEquipe creators={creators} />
           <QuiAttend voitAgent={canAgent} />
           {canAgent && <EnvoisDuJour />}
           <div ref={listRef} tabIndex={-1} role="listbox" aria-label="Actions à traiter" className="outline-none">

@@ -1,3 +1,6 @@
+import { buildDeepLink } from "@/lib/deepLink";
+import { agendaPossible, ajouterAgenda } from "@/lib/agendaDb";
+import { contexte, programmer } from "@/lib/programmer";
 import { useIsPhone } from "@/lib/iosUi";
 import { relanceRefOf } from "@/lib/relance";
 import { recordReminder } from "@/lib/useRelanceInvoices";
@@ -1349,6 +1352,11 @@ export function Todo() {
               <ActionMenu
                 items={[
                   { key: "edit", label: "Modifier", icon: Pencil, onClick: () => openEdit(row) },
+                  { key: "rdv", label: "Planifier", icon: TtpPlanning, onClick: () => {
+                    closeSheet();
+                    programmer({ title: row.text, date: row.due ? toISODate(row.due) || undefined : undefined, who: row.creator ?? undefined, description: row.descr ?? undefined });
+                  } },
+                  ...(agendaPossible() && row.due && toISODate(row.due) ? [{ key: "agenda", label: "Ajouter à l'agenda", icon: TtpPlanning, onClick: () => void ajouterAgenda({ titre: row.text, date: toISODate(row.due), notes: contexte(["Créateur", row.creator], ["", row.descr]), vers: buildDeepLink({ open: "view", view: "todo", item: row.id }) }) }] : []),
                   { key: "file", label: "Ajouter un fichier", icon: Upload, onClick: () => attFileRef.current?.click() },
                   { key: "delete", label: "Mettre à la corbeille", icon: Trash2, danger: true, onClick: () => void trashTodo(row) },
                 ]}

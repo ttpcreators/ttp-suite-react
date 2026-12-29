@@ -1,3 +1,4 @@
+import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { peekInvoicePrefill, putInvoicePrefill, takeInvoicePrefill } from "@/lib/invoicePrefill";
 import { addDaysISO, collabAProposer, collabDepuisDevis, nextQuoteRef, quoteShownStatus, QUOTE_STATUS_LABEL, QUOTE_STATUS_OPTIONS, QUOTE_VALIDITY_DAYS, type QuoteShownStatus, type QuoteStatus } from "@/lib/quotes";
 import { requestIntent, useIntent } from "@/lib/openIntent";
@@ -723,6 +724,9 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
   const [statusFilter, setStatusFilter] = useStickyState<InvoiceStatus | "Tous">("facturation:statut", ["Tous", "brouillon", "attente", "payee", "retard", "annulee"], "Tous");
   const [quoteFilter, setQuoteFilter] = useStickyState<QuoteShownStatus | "Tous">("devis:statut", ["Tous", "brouillon", "envoye", "accepte", "refuse", "expire"], "Tous");
   const [period, setPeriod] = useState("");
+  // Téléphone : la liste d'abord, la marge de l'agence sur demande.
+  const iosPhone = useIosPhone();
+  const [margeVue, setMargeVue] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [issuerDraft, setIssuerDraft] = useState<Issuer | null>(null);
   // Émetteur en base à l'ouverture de la fenêtre : l'écriture est refusée s'il a changé depuis.
@@ -2242,7 +2246,12 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       )}
 
       {/* Marge agence (sur le HT), séparée du TTC */}
-      {billed.length > 0 && (
+      {billed.length > 0 && iosPhone && (
+        <button type="button" onClick={() => setMargeVue(!margeVue)} aria-expanded={margeVue} className="-mt-2 mb-3 h-11 px-1 text-[14px] text-primary">
+          {margeVue ? "Masquer la marge" : "Voir la marge"}
+        </button>
+      )}
+      {billed.length > 0 && (!iosPhone || margeVue) && (
         <div className="tuiles mb-5 grid grid-cols-2 gap-x-4 gap-y-5 rounded-[20px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
           {[
             { label: "Facturé HT", value: euroUi(finBilled.ht), foot: `${euroUi(finBilled.ttc)} TTC · TVA ${euroUi(finBilled.tva)}` },

@@ -312,5 +312,5 @@ export function viewTitle(id: string): string {
   const it = ALL_ITEMS.find((i) => i.id === id);
   if (it) return it.label;
   for (const i of ALL_ITEMS) for (const c of i.children ?? []) if (c.id === id) return c.label;
-  return id === "corbeille" ? "Corbeille" : "Aujourd'hui";
+  return id === "corbeille" ? "Corbeille" : id === "gifting" ? "Gifting" : "Aujourd'hui";
 }

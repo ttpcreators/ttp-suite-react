@@ -1,3 +1,4 @@
+import { SesNouvelles } from "@/components/nouvelles";
 import { origineWeb } from "@/lib/appNative";
 import { useStickyState } from "@/lib/useStickyState";
 import { contractEnd as contractEndIso } from "@/lib/anticipation";
@@ -684,7 +685,7 @@ export function CreatorDetail({
     nPlatforms > 1
       ? `cumul ${nPlatforms} plateformes${latestMeasure ? ` · au ${latestMeasure.date}` : ""}`
       : liveIg > 0
-        ? `Instagram · donné par Meta ${fmtAgo(c?.ig?.ok)}`
+        ? ["Instagram", c?.ig?.ok ? fmtAgo(c.ig.ok) : "Meta"].join(" · ")
         : `${perPlatform[0]?.platformLabel ?? ""} · au ${latestMeasure?.date ?? "—"}`;
   const mainEntry =
     perPlatform.length === 0
@@ -777,6 +778,7 @@ export function CreatorDetail({
           journal (d'où les `order`). */}
       <div className={cn("flex min-w-0 flex-col gap-4", segHide("suivi"))}>
         <CreatorAlerts alerts={suivi.alertes} />
+        <SesNouvelles creator={name} />
         <div className="flex min-w-0 flex-col gap-4 min-[90rem]:grid min-[90rem]:grid-cols-2 min-[90rem]:items-start">
           <div className="contents min-[90rem]:flex min-[90rem]:min-w-0 min-[90rem]:flex-col min-[90rem]:gap-4">
             {/* Suivi, lot 1 : où on en est (calculé), en tête de l'onglet. */}

@@ -10,7 +10,7 @@ import { motion, AnimatePresence } from "motion/react";
 import NumberFlow from "@number-flow/react";
 import { fmtCompact } from "@/lib/timeSeries";
 import { cumulativeFollowers, type LiveOther } from "@/lib/rosterAudience";
-import { LayoutDashboard, ListChecks, SquareCheckBig, ChevronRight, FileText, Sparkles, CalendarDays, Files, Image as ImageIcon, Upload, Mail, ShieldCheck, Package, LogOut, Moon, Sun, Pencil, Check, Trash2, TrendingUp, ExternalLink, BarChart3, Contact, X, Copy, List, Columns3, PanelLeftOpen, Share, Share2, Plus, Eye, ArrowLeft, WifiOff, Lightbulb, Clapperboard } from "@/components/icons";
+import { LayoutDashboard, MessageCircle, ListChecks, SquareCheckBig, ChevronLeft, ChevronRight, FileText, Sparkles, CalendarDays, Files, Image as ImageIcon, Upload, Mail, ShieldCheck, Package, LogOut, Moon, Sun, Pencil, Check, Trash2, TrendingUp, ExternalLink, BarChart3, Contact, X, Copy, List, Columns3, PanelLeftOpen, Share, Share2, Plus, Eye, ArrowLeft, WifiOff, Lightbulb, Clapperboard } from "@/components/icons";
 import { supabase, SUPABASE_URL } from "@/lib/supabase";
 import { endpointResumable, envoyerParMorceaux, estDoublon, estDoublonErreur, metadonneesTus, peutRelancerSeul, RELANCE_PAUSE_MS, typeFichier, utiliserResumable } from "@/lib/envoiResumable";
 import { envoyerSigneXhr, transportXhr } from "@/lib/envoiResumableXhr";
@@ -72,6 +72,10 @@ import { GIFT_COLS, GIFT_STATUS, DEFAULT_MENTIONS, type Gift as GiftRow } from "
 import { PageFrame, PageHeaderRow } from "@/components/ui/page-header";
 import { useIsPhone } from "@/lib/iosUi";
 import { NavActionSlotContext } from "@/lib/navAction";
+import { useActionPage } from "@/lib/actionPage";
+import { CarteNouvelles, FenetreNouvelles } from "@/components/nouvelles";
+import { useNouvelles } from "@/lib/nouvellesDb";
+import { lireNouvelle, type EtatNouvelle } from "@/lib/nouvelles";
 import { MENU_CARD, MENU_LISTE, MenuLine, MenuSection } from "@/components/mobile/more-screen";
 import { PhoneStrip } from "@/components/ui/phone-bar";
 import { IosBackButton, IosNavBar, IosTabBar } from "@/components/mobile/ios-shell";
@@ -133,8 +137,11 @@ import { IgStatsExportButton } from "@/components/IgStatsExportButton";
 import { hasPrivateStats } from "@/lib/igStatsExport";
 import { DoubleAuthSettings } from "@/components/double-auth";
 import { FEATURES } from "@/lib/features";
-import { onDeepLink, setCurrentPlace, takeDeepLink } from "@/lib/deepLink";
-import { requestIntent } from "@/lib/openIntent";
+import { buildDeepLink, onDeepLink, setCurrentPlace, takeDeepLink } from "@/lib/deepLink";
+import { agendaPossible, ajouterAgenda } from "@/lib/agendaDb";
+import { contexte } from "@/lib/programmer";
+import { poserRaccourcis } from "@/lib/raccourcis";
+import { requestIntent, useIntent } from "@/lib/openIntent";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { NewDot } from "@/components/ui/new-dot";
 import { useAppBadge, useCloseMailNotifications } from "@/lib/appBadge";
@@ -739,6 +746,16 @@ export function CreatorSpace({
   const iosPhone = useIsPhone();
   const [mailThreadOpen, setMailThreadOpen] = useState(false); // Mail : un échange est ouvert
   const [navSlot, setNavSlot] = useState<HTMLElement | null>(null); // « + » de l'onglet dans la barre de titre
+  const actionPage = useActionPage();
+  // « Donner des nouvelles » : où il en est, en deux touches (jamais depuis l'aperçu de l'agence).
+  const { liste: mesNouvelles, relire: relireNouvelles } = useNouvelles(name);
+  const [nouvelle, setNouvelle] = useState<{ sujet?: string | null; etat?: EtatNouvelle | null } | null>(null);
+  useIntent("nouvelles:donner", () => {
+    if (!preview) setNouvelle({});
+  });
+  useEffect(() => {
+    if (estAppNative() && !preview) poserRaccourcis("createur", t);
+  }, [preview, t]);
   const mainRef = useRef<HTMLElement>(null);
   // Chaque onglet (et chaque fiche mission) garde sa position de défilement (comme une app iOS).
   const screenKey = missionId ? `${tab}:${missionId}` : tab;
@@ -3026,6 +3043,7 @@ export function CreatorSpace({
     if (e.id === "mediakit") return { etape: e, titre: t("Ton media kit"), detail: e.etat === "fait" ? t("En ligne") : mkLive === null ? undefined : t("Ton agence le prépare"), ...(e.etat === "fait" ? { verbe: t("Voir"), onClick: () => setTab("mediakit") } : {}) };
     return { etape: e, titre: t("Ta première collab"), detail: t("Elle s'affichera ici") };
   };
+  const carteNouvelles = !preview && <CarteNouvelles titre={t("Où en es-tu ?")} dernier={mesNouvelles[0] ?? null} onChoisir={(etat) => setNouvelle({ etat })} />;
   const carteDuHaut = (): ComponentProps<typeof ProchaineEtape> | null => {
     if (!carteHaut) return null;
     if (carteHaut.type === "tache") return carteAFaire(carteHaut.tache);
@@ -3176,7 +3194,7 @@ export function CreatorSpace({
     <LangProvider lang={lang}>
     {/* Retour au toucher (espace créateur) : chaque bouton s'enfonce un instant, 200 ms, ease-out. */}
     <style>{`@media (prefers-reduced-motion: no-preference){.cs-press button{transition:transform .2s ease-out,background-color .2s ease-out,color .2s ease-out,opacity .2s ease-out}.cs-press button:not(:disabled):active{transform:scale(.97)}}`}</style>
-    <div className={iosPhone ? "cs-press app-frame flex h-[100dvh] flex-col bg-background" : "cs-press app-frame flex h-[100dvh] flex-col bg-background p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] md:p-0"}>
+    <div data-apercu={preview ? true : undefined} className={iosPhone ? "cs-press app-frame flex h-[100dvh] flex-col bg-background" : "cs-press app-frame flex h-[100dvh] flex-col bg-background p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] md:p-0"}>
       {/* Aperçu par l'agence : barre sobre en haut (ordinateur), pastille flottante au-dessus
           de la barre d'onglets (téléphone) ; choix de la créatrice avec photos, retour à l'agence. */}
       {preview && !iosPhone && (
@@ -3205,8 +3223,15 @@ export function CreatorSpace({
       {/* Téléphone : la barre d'aperçu est EN HAUT, dans le flux (avant : pastille flottante en bas,
           qui recouvrait le champ « Écris à ton agence… » d'un échange ouvert). */}
       {preview && iosPhone && (
-        <div className="z-[60] flex shrink-0 items-center gap-2 border-b border-border bg-surface px-3 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
-          <Eye className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+        <div className="z-[60] flex shrink-0 items-center gap-2 border-b border-border bg-surface px-3 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] iphone:gap-1 iphone:border-transparent iphone:pl-1.5 iphone:pr-4 iphone:pt-[env(safe-area-inset-top)]">
+          <button
+            type="button"
+            onClick={preview.onExit}
+            data-haptic="nav"
+            className="flex h-11 shrink-0 items-center gap-0.5 rounded-full pr-2 text-[17px] text-primary"
+          >
+            <ChevronLeft className="h-7 w-7 shrink-0" /> Agence
+          </button>
           <CreatorPicker
             value={name}
             onChange={(n) => n && preview.onPick(n)}
@@ -3214,13 +3239,6 @@ export function CreatorSpace({
             ariaLabel="Changer de créateur"
             className="min-w-0 flex-1"
           />
-          <button
-            type="button"
-            onClick={preview.onExit}
-            className="flex h-10 shrink-0 items-center gap-1 rounded-full border border-border bg-surface px-3.5 text-[14px] font-medium text-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" /> Agence
-          </button>
         </div>
       )}
       {/* Même coque que l'agence (App.tsx) : menu collé à gauche, contenu sans cadre flottant sur ordinateur. */}
@@ -3339,7 +3357,7 @@ export function CreatorSpace({
               right={
                 <div className="flex items-center gap-1">
                 {/* La langue se choisit dans Menu › Paramètres (plus de petit FR / EN sur chaque page). */}
-                {tab !== "profil" ? (
+                {tab !== "profil" && !(estMiseEnPageIphone() && (openMission || !isMainTab(tab))) ? (
                   <button
                     type="button"
                     onClick={() => setTab("profil")}
@@ -3536,6 +3554,7 @@ export function CreatorSpace({
                         </div>
                       </BlocAccueil>
                     )}
+                    {carteNouvelles}
                     {prochainsRdv.length > 0 && (
                       <BlocAccueil titre={t("Tes rendez-vous")} compte={prochainsRdv.length}>
                         <div className="flex flex-col gap-2.5">
@@ -3555,6 +3574,7 @@ export function CreatorSpace({
                         {aFaire.slice(1, 5).map((x) => <LigneAccueil key={x.id} {...ligneAFaire(x)} />)}
                       </ListeAccueil>
                     )}
+                    {carteNouvelles}
                   </>
                 )}
                 {/* Après la liste (avant : en haut, elles repoussaient la prochaine étape hors de l'écran).
@@ -3827,7 +3847,7 @@ export function CreatorSpace({
           {/* Idées */}
           {tab === "ideas" && (
             <>
-              {ideas.length > 0 && (() => {
+              {ideas.length > 0 && !estMiseEnPageIphone() && (() => {
                 const iCnt = (s: string) => ideas.filter((i) => (i.status ?? "À faire") === s).length;
                 if (iosPhone) return (
                   <PhoneStrip
@@ -3854,7 +3874,7 @@ export function CreatorSpace({
                   {ideas.length > 0 && plural(ideas.length, "{n} idée", "{n} idées")}
                 </div>
                 <div className="flex items-center gap-2">
-                  {ideas.length > 0 && (
+                  {ideas.length > 0 && !estMiseEnPageIphone() && (
                     <Tabs
                       size="sm"
                       label={t("Affichage des idées")}
@@ -3874,7 +3894,7 @@ export function CreatorSpace({
               </InlineForm>
               {ideas.length === 0 ? (
                 <EmptyState className={CARTE_VIDE} icon={Lightbulb} title={t("Aucune idée pour l'instant")} text={t("Note ici tes idées de contenu : ton agence les voit et peut les proposer aux marques.")} action={{ label: t("Nouvelle idée"), onClick: () => setIdOpen(true) }} />
-              ) : ideaView === "liste" ? (
+              ) : ideaView === "liste" || estMiseEnPageIphone() ? (
                 <div className="flex flex-col gap-3">{ideas.map(ideaCard)}</div>
               ) : (
                 /* Colonnes par statut (kanban) — défile horizontalement sur mobile. */
@@ -4170,6 +4190,14 @@ export function CreatorSpace({
                   <MissionStages stage={creatorStage(m)} />
                 </div>
 
+                {!preview && !m.done && (
+                  <CarteNouvelles
+                    titre={t("Où en es-tu ?")}
+                    dernier={mesNouvelles.find((n) => n.sender === "createur" && lireNouvelle(n.body).sujet === m.brand) ?? null}
+                    onChoisir={(etat) => setNouvelle({ sujet: m.brand, etat })}
+                  />
+                )}
+
                 {/* Ton paiement : montant net et où en est l'argent, en une phrase datée */}
                 {pay && (
                   <div className="rounded-[20px] border border-border bg-surface shadow-card p-5">
@@ -4208,7 +4236,20 @@ export function CreatorSpace({
                     <div className="mt-1 text-[14px] text-muted-foreground first-letter:uppercase">
                       {longDay(m.due)}{m.deliverables ? ` · ${m.deliverables}` : ""}
                     </div>
-
+                    {agendaPossible() && (
+                      <button
+                        type="button"
+                        onClick={() => void ajouterAgenda({
+                          titre: m.brand,
+                          date: m.due!,
+                          notes: contexte([t("Livrables"), m.deliverables]),
+                          vers: buildDeepLink({ open: "cs-tab", tab: "missions", ...(b ? { item: b.id } : {}) }),
+                        }, t)}
+                        className="mt-4 h-11 w-full rounded-full bg-field text-[15px] text-foreground"
+                      >
+                        {t("Ajouter à l'agenda")}
+                      </button>
+                    )}
                   </div>
                 )}
 
@@ -4938,9 +4979,12 @@ export function CreatorSpace({
                 </div>
               )}
 
-              <div className={MENU_LISTE}>
-                <MenuLine icon={preview ? ArrowLeft : LogOut} label={exitTitle} destructive onClick={exitAction} />
-              </div>
+              {/* Aperçu de l'agence : le retour est déjà dans la barre du haut. */}
+              {!preview && (
+                <div className={MENU_LISTE}>
+                  <MenuLine icon={LogOut} label={exitTitle} destructive onClick={exitAction} />
+                </div>
+              )}
               <LiensLegaux />
             </div>
           )}
@@ -5003,9 +5047,6 @@ export function CreatorSpace({
                     </div>
                   </MenuSection>
                 )}
-                <div className={cn(MENU_LISTE, CARTE_REGLAGE)}>
-                  <MenuLine icon={preview ? ArrowLeft : LogOut} label={exitTitle} destructive onClick={exitAction} />
-                </div>
                 <LiensLegaux />
               </div>
             </>
@@ -5410,6 +5451,8 @@ export function CreatorSpace({
             icon: Plus,
             badge: Object.entries(activity.counts).reduce((s, [k, n]) => (isMainTab(k as CsTab) ? s : s + n), 0) || null,
             actions: [
+              ...(preview ? [] : [{ id: "nouvelles", label: t("Donner des nouvelles"), icon: MessageCircle, onClick: () => setNouvelle(openMission ? { sujet: openMission.brand } : {}) }]),
+              ...(actionPage && tab !== "todo" && tab !== "ideas" ? [{ id: "page", label: actionPage.label, icon: Plus, onClick: actionPage.onClick }] : []),
               { id: "tache", label: t("Nouvelle tâche"), icon: TtpTodo, onClick: () => { setTab("todo"); setTdOpen(true); } },
               { id: "idee", label: t("Nouvelle idée"), icon: TtpIdea, onClick: () => { setTab("ideas"); setIdOpen(true); } },
               { id: "gains", label: t("Mes gains"), icon: TtpGains, onClick: () => setTab("gains") },
@@ -5423,6 +5466,15 @@ export function CreatorSpace({
             if (missionId || tab !== id) setTab(id);
             else mainRef.current?.scrollTo({ top: 0, behavior: "smooth" });
           }}
+        />
+      )}
+      {nouvelle && (
+        <FenetreNouvelles
+          creator={name}
+          sujets={[...new Set([...(nouvelle.sujet ? [nouvelle.sujet] : []), ...collabsEnCours.map((m) => m.brand)])].slice(0, 8)}
+          depart={nouvelle}
+          onClose={() => setNouvelle(null)}
+          onEnvoye={relireNouvelles}
         />
       )}
       {/* Envoi de contenu (pellicule) + bandeau d'avancement et coche de succès */}

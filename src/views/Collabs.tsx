@@ -1,8 +1,9 @@
+import { contexte, programmer } from "@/lib/programmer";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { estMiseEnPageIphone } from "@/lib/appNative";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
-import { TtpClock, TtpContacts, TtpGains, TtpNote, TtpPackage, TtpTrophy } from "@/components/icons/ttp-icons";
+import { TtpPlanning, TtpClock, TtpContacts, TtpGains, TtpNote, TtpPackage, TtpTrophy } from "@/components/icons/ttp-icons";
 import { supabase } from "@/lib/supabase";
 import { insecable } from "@/lib/typo";
 import { fetchAllRows } from "@/lib/fetchAllRows";
@@ -815,6 +816,12 @@ export function Collabs() {
     <ActionMenu
       items={[
         { key: "edit", label: "Modifier", icon: Pencil, onClick: () => startEdit(row) },
+        { key: "rdv", label: "Planifier", icon: TtpPlanning, onClick: () => programmer({
+          title: `Point ${row.brand}`,
+          who: row.creator ?? undefined,
+          collabId: row.id,
+          description: contexte(["Collab", [row.brand, row.title].filter(Boolean).join(", ")], ["Livrables", row.deliverables], ["Étape", `${row.step} sur ${STEP_COUNT}`], ["Contact marque", row.contact], ["Note", row.note]),
+        }) },
         { key: "marque", label: "Voir la marque", icon: TtpContacts, onClick: () => voirMarque(row.brand) },
         ...(row.status !== "active" ? [{ key: "reopen", label: "Remettre en cours", icon: RotateCcw, onClick: () => setStatus(row, "active") }] : []),
         { key: "won", label: "Marquer gagnée", icon: TtpTrophy, onClick: () => setStatus(row, "gagnee"),

@@ -3,6 +3,7 @@ import { dbUpdate } from "./db";
 import { collabDeepLink, openDeepLink, parseDeepLink } from "./deepLink";
 import { markActivity } from "./mailReadSync";
 import { natif, type OuvertureNative } from "./natif";
+import { suivreRaccourci } from "./raccourcis";
 import { supabase } from "./supabase";
 import { writeTodoStatus } from "./todoStatus";
 import { toast } from "@/components/ui/toast";
@@ -13,6 +14,7 @@ import { toast } from "@/components/ui/toast";
  * a la session, iOS non. Une action ratée ouvre la page, pour finir à la main.
  */
 export async function ouvrirDepuisIphone({ url, action }: OuvertureNative): Promise<void> {
+  if (action.startsWith("raccourci:")) return suivreRaccourci(action.slice("raccourci:".length));
   const l = parseDeepLink(url);
   if (action && l && (await agir(action, l))) return;
   openDeepLink(url);

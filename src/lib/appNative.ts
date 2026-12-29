@@ -118,19 +118,8 @@ function styleBarre(sombre: boolean): void {
     .catch(() => {});
 }
 
-let barreVoulue = false;
-let barreTenue = false;
-
 /** Heure et batterie lisibles sur le thème choisi (le site le fait par ses balises meta). */
 export function barreEtatNative(sombre: boolean): void {
   if (!estAppNative()) return;
-  barreVoulue = sombre;
-  if (!barreTenue) styleBarre(sombre);
-}
-
-/** L'animation d'ouverture choisit la barre à la place du thème ; `null` : elle la rend. */
-export function barreEtatOuverture(sombre: boolean | null): void {
-  if (!estAppNative()) return;
-  barreTenue = sombre !== null;
-  styleBarre(sombre ?? barreVoulue);
+  styleBarre(sombre);
 }

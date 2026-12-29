@@ -515,8 +515,21 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
   border-color: transparent;
 }
 /* Champs de saisie : gris et sans trait, comme ceux d'iOS (blanc sur blanc, ils disparaîtraient). */
-.app-iphone:not([data-theme="verre"]) :is(input, textarea).border-border.bg-surface {
+.app-iphone:not([data-theme="verre"]) :is(input, textarea).border-border.bg-surface,
+.app-iphone .champ {
   background: var(--field);
+}
+/* La poignée d'agrandissement d'une zone de texte n'existe pas sur iPhone. */
+.app-iphone textarea {
+  resize: none;
+}
+/* Feuille de formulaire : tous les champs en blanc sur le fond gris, comme dans Contacts. */
+.app-iphone:not([data-theme="verre"]) .feuille-form :is(.champ, input, textarea, button).bg-surface:not(.bg-surface *, .bg-card *),
+.app-iphone:not([data-theme="verre"]) .feuille-form .champ:not(.bg-surface *, .bg-card *) {
+  background: var(--surface);
+}
+.app-iphone .champ:not(:focus-within) {
+  border-color: transparent;
 }
 .app-iphone:not([data-theme="verre"]) .bg-surface :is(button, a, select, span).border.bg-surface:not(.rounded-\[20px\]) {
   border-color: transparent;
@@ -526,6 +539,18 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
 .app-iphone:not([data-theme="verre"]) .shell-panel :is(.bg-surface, .bg-card):is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-\[26px\], .rounded-3xl):not(.border) {
   border-radius: var(--tuile);
   box-shadow: none;
+}
+/* Aperçu d'un espace créateur par l'agence : la barre d'aperçu porte déjà la marge du haut. */
+.app-iphone [data-apercu] .barre-titre > :first-child {
+  display: none;
+}
+/* Une feuille ou une liste défile vers le bas, jamais sur le côté ; un lien trop long passe à la ligne. */
+.app-iphone body {
+  overflow-wrap: break-word;
+}
+.app-iphone .overflow-y-auto:not(.overflow-x-auto),
+.app-iphone .ios-sheet-panel > :not([aria-hidden]) {
+  overflow-x: hidden;
 }
 /* Barre du haut : un rond blanc par bouton, comme le « + » de la barre du bas. Sur un
    onglet principal (data-seul), le grand titre se pose sur la même ligne. */

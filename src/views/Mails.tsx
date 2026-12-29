@@ -1,3 +1,7 @@
+import { TtpPlanning } from "@/components/icons/ttp-icons";
+import { absoluteDeepLink, buildDeepLink } from "@/lib/deepLink";
+import { lireRdv } from "@/lib/phraseRdv";
+import { contexte, programmer } from "@/lib/programmer";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { useStickyState } from "@/lib/useStickyState";
 import { useIsPhone } from "@/lib/iosUi";
@@ -2779,6 +2783,20 @@ export function Mails() {
   const openThreadCreator = () => {
     if (thread && threadCreator) openCreator(threadCreator.creator, thread.threadId);
   };
+  /** Un rendez-vous tiré du mail ouvert : son sujet, qui écrit, et la date si le mail en propose une. */
+  const planifierFil = () => {
+    if (!thread) return;
+    const recu = [...readerMsgs].reverse().find((m) => !m.fromAgency) ?? readerMsgs[readerMsgs.length - 1];
+    const lu = lireRdv((recu?.text ?? "").slice(0, 600), []);
+    programmer({
+      title: thread.subject.replace(/^(\s*(re|fwd?|tr)\s*:\s*)+/i, "").slice(0, 80),
+      date: lu.date ?? undefined,
+      time: lu.time ?? undefined,
+      type: "call",
+      who: threadCreator?.creator,
+      description: contexte(["Mail de", recu ? `${recu.from} (${recu.fromEmail})` : null], ["", recu?.text?.trim().slice(0, 300)], ["Fil", absoluteDeepLink(buildDeepLink({ open: "mails", thread: thread.threadId, box: thread.box }), "https://app.ttpcreators.pro")]),
+    });
+  };
   const tgt: Target | null = thread ? { threadId: thread.threadId, box: thread.box, subject: thread.subject } : null;
   // Fil ouvert qui est dans « À traiter » : « Pas à traiter » proposé dans la barre du lecteur.
   const tgtRow = tgt ? findRow(keyOf(tgt)) : null;
@@ -2816,6 +2834,7 @@ export function Mails() {
           items={[
             { key: "reply", label: "Répondre", icon: Reply, onClick: () => focusReply("reply") },
             { key: "forward", label: "Transférer", icon: Forward, onClick: forwardLast },
+            { key: "rdv", label: "Planifier", icon: TtpPlanning, onClick: planifierFil },
             { key: "archive", label: "Archiver", icon: Archive, onClick: () => archive(tgt) },
             ...(tgtTodo ? [{ key: "nottodo", label: "Pas à traiter", icon: CircleSlash, onClick: () => notTodo(tgtTodo) }] : []),
             { key: "unread", label: "Marquer non lu", icon: Mail, onClick: () => void setRead(tgt, true) },

@@ -185,10 +185,18 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
   ];
   const prospects = NEGOS.map(([brand, contact, value, stage, c, deliverables], i) => ({ id: uid("a", i + 1), brand, contact, value, stage, tone: "cyan", sort_order: i, created_at: iso(-9 + i), creator: nom(c), deliverables, proposal: null, contact_id: null, collab_id: null }));
   const documents = [["Contrat de représentation", "contrat", "240 Ko", 0], ["Media kit 2026", "mediakit", "3,1 Mo", 0], ["Charte Maison Alba", "autre", "1,8 Mo", 0], ["Contrat Orizon Nutrition", "contrat", "310 Ko", 1]].map(([name, type, size, c], i) => ({ id: uid("d", i + 1), creator: nom(Number(c)), name, type, size, path: `demo/${i + 1}.pdf`, sort_order: i, created_at: iso(-30 + i * 6) }));
-  const tous: Tables = { profiles: [profil], creators, collabs, todos, events, briefs, contacts, invoices, ideas, gifting, module_rows, prospects, documents, agency_activity, creator_roadmap };
+  // « Donner des nouvelles » (src/lib/nouvelles.ts) : ce que les créateurs ont dit, et une réponse.
+  const NOUVELLES: [number, string, string, number, number][] = [
+    [0, "createur", "Maison Alba · Contenu tourné. Je monte ce soir, tu l'as demain matin.", 0, 8],
+    [1, "createur", "Orizon Nutrition · A une question. Je peux garder ma musique ou il faut une piste libre de droits ?", -1, 18],
+    [2, "agence", "Parfait, merci Inès !", -2, 11],
+    [2, "createur", "Ça avance", -2, 10],
+  ];
+  const nouvelles = NOUVELLES.map(([c, sender, body, j, h], i) => ({ id: uid("e", i + 1), thread_key: `nouvelles:${nom(c).toLowerCase()}`, sender, body, creator: nom(c), created_at: iso(j, h) }));
+  const tous: Tables = { messages: nouvelles, profiles: [profil], creators, collabs, todos, events, briefs, contacts, invoices, ideas, gifting, module_rows, prospects, documents, agency_activity, creator_roadmap };
   // Côté créateur, les règles de la base ne laissent voir que ses lignes : même chose ici.
   const tables: Tables = role === "agency" ? tous : {
-    ...tous, creators: creators.slice(0, 1), collabs: collabs.filter(aMoi), events: events.filter(aMoi), briefs: briefs.filter(aMoi), invoices: invoices.filter(aMoi), documents: documents.filter(aMoi), prospects: [], contacts: [], module_rows: [], agency_activity: [],
+    ...tous, creators: creators.slice(0, 1), collabs: collabs.filter(aMoi), events: events.filter(aMoi), briefs: briefs.filter(aMoi), messages: nouvelles.filter(aMoi), invoices: invoices.filter(aMoi), documents: documents.filter(aMoi), prospects: [], contacts: [], module_rows: [], agency_activity: [],
     public_mediakit: [{ name: nom(0), mediakit: creators[0].mediakit, sort_order: 0 }],
     creator_mail_settings: [{ creator: nom(0), alias: "nina@example.com", aliases: null, label_id: null, label_name: null, enabled: true }],
     // Le statut rangé par l'agence : sans cette ligne, « À valider » redevenait « Nouvelle demande ».

@@ -25,6 +25,10 @@ type Pont = {
   barreVisible(o: { visible: boolean; anime: boolean }): Promise<void>;
   vibrer(o: { type: string }): Promise<void>;
   apercu(o: { url: string; nom: string }): Promise<{ ouvert: boolean }>;
+  prete(): Promise<void>;
+  agenda(o: { titre: string; notes: string; debut: number; fin: number; journee: boolean; lien?: string }): Promise<{ ajoute: boolean }>;
+  raccourcis(o: { actions: { id: string; titre: string; symbole: string }[] }): Promise<void>;
+  symboles(o: { noms: string[]; cote: number; poids: "regular" | "medium" }): Promise<{ images: Record<string, string> }>;
   addListener(e: "ouvrir", f: (o: OuvertureNative) => void): Promise<PluginListenerHandle>;
   addListener(e: "onglet" | "action", f: (o: { id: string }) => void): Promise<PluginListenerHandle>;
 };

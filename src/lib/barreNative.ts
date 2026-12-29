@@ -52,6 +52,8 @@ const SYMBOLES: Record<string, string> = {
   "action:gains": "eurosign.circle.fill",
   "action:mediakit": "photo.fill",
   "action:menu": "line.3.horizontal",
+  "action:page": "plus",
+  "action:nouvelles": "bubble.left.fill",
 };
 const symbole = (cle: string): string | null => SYMBOLES[cle] ?? null;
 

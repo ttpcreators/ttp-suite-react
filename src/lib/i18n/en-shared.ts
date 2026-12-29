@@ -134,7 +134,7 @@ export const EN_SHARED: Record<string, string> = {
 
   // ── Photo de profil ────────────────────────────────────────────────────────
   "Choisis une image": "Choose an image",
-  "Image trop lourde (max 5 Mo)": "Image too large (max 5 MB)",
+  "Image trop lourde (max 25 Mo)": "Image too large (max 25 MB)",
   "Échec de l'upload : {error}": "Upload failed: {error}",
   "Photo envoyée mais non enregistrée (droits ?)": "Photo uploaded but not saved (permissions?)",
   "Photo mise à jour ✓": "Photo updated ✓",

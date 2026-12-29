@@ -22,7 +22,11 @@
 		77A1D6E0A1B2C3D4E5F60018 /* Magasin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F60001 /* Magasin.swift */; };
 		77A1D6E0A1B2C3D4E5F60019 /* TTPNatif.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F60009 /* TTPNatif.swift */; };
 		77A1D6E0A1B2C3D4E5F600B1 /* TTPBarre.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F600B0 /* TTPBarre.swift */; };
+		77A1D6E0A1B2C3D4E5F600D1 /* TTPOuverture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F600D0 /* TTPOuverture.swift */; };
+		77A1D6E0A1B2C3D4E5F600D3 /* ouverture-jour.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F600D2 /* ouverture-jour.mp4 */; };
+		77A1D6E0A1B2C3D4E5F600D5 /* ouverture-nuit.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F600D4 /* ouverture-nuit.mp4 */; };
 		77A1D6E0A1B2C3D4E5F600C1 /* TTPApercu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F600C0 /* TTPApercu.swift */; };
+		77A1D6E0A1B2C3D4E5F600D7 /* TTPAgenda.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F600D6 /* TTPAgenda.swift */; };
 		77A1D6E0A1B2C3D4E5F6001A /* Magasin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F60001 /* Magasin.swift */; };
 		77A1D6E0A1B2C3D4E5F6001B /* Etat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F60002 /* Etat.swift */; };
 		77A1D6E0A1B2C3D4E5F6001C /* Style.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A1D6E0A1B2C3D4E5F60003 /* Style.swift */; };
@@ -77,7 +81,11 @@
 		77A1D6E0A1B2C3D4E5F60005 /* TTPWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TTPWidgets.swift; sourceTree = "<group>"; };
 		77A1D6E0A1B2C3D4E5F60009 /* TTPNatif.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TTPNatif.swift; sourceTree = "<group>"; };
 		77A1D6E0A1B2C3D4E5F600B0 /* TTPBarre.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TTPBarre.swift; sourceTree = "<group>"; };
+		77A1D6E0A1B2C3D4E5F600D0 /* TTPOuverture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TTPOuverture.swift"; sourceTree = "<group>"; };
+		77A1D6E0A1B2C3D4E5F600D2 /* ouverture-jour.mp4 */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ouverture-jour.mp4"; sourceTree = "<group>"; };
+		77A1D6E0A1B2C3D4E5F600D4 /* ouverture-nuit.mp4 */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ouverture-nuit.mp4"; sourceTree = "<group>"; };
 		77A1D6E0A1B2C3D4E5F600C0 /* TTPApercu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TTPApercu.swift; sourceTree = "<group>"; };
+		77A1D6E0A1B2C3D4E5F600D6 /* TTPAgenda.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TTPAgenda.swift; sourceTree = "<group>"; };
 		77A1D6E0A1B2C3D4E5F60006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		77A1D6E0A1B2C3D4E5F60007 /* TTPWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TTPWidgets.entitlements; sourceTree = "<group>"; };
 		77A1D6E0A1B2C3D4E5F60008 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
@@ -132,6 +140,10 @@
 				77A1D6E0A1B2C3D4E5F60009 /* TTPNatif.swift */,
 				77A1D6E0A1B2C3D4E5F600B0 /* TTPBarre.swift */,
 				77A1D6E0A1B2C3D4E5F600C0 /* TTPApercu.swift */,
+				77A1D6E0A1B2C3D4E5F600D6 /* TTPAgenda.swift */,
+				77A1D6E0A1B2C3D4E5F600D4 /* ouverture-nuit.mp4 */,
+				77A1D6E0A1B2C3D4E5F600D2 /* ouverture-jour.mp4 */,
+				77A1D6E0A1B2C3D4E5F600D0 /* TTPOuverture.swift */,
 				77A1D6E0A1B2C3D4E5F60008 /* App.entitlements */,
 				9575E848302683D5004C1ED7 /* SceneDelegate.swift */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
@@ -252,6 +264,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				77A1D6E0A1B2C3D4E5F600D5 /* ouverture-nuit.mp4 in Resources */,
+				77A1D6E0A1B2C3D4E5F600D3 /* ouverture-jour.mp4 in Resources */,
 				504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */,
 				50B271D11FEDC1A000F3C39B /* public in Resources */,
 				504EC30F1FED79650016851F /* Assets.xcassets in Resources */,
@@ -281,6 +295,8 @@
 				77A1D6E0A1B2C3D4E5F60019 /* TTPNatif.swift in Sources */,
 				77A1D6E0A1B2C3D4E5F600B1 /* TTPBarre.swift in Sources */,
 				77A1D6E0A1B2C3D4E5F600C1 /* TTPApercu.swift in Sources */,
+				77A1D6E0A1B2C3D4E5F600D7 /* TTPAgenda.swift in Sources */,
+				77A1D6E0A1B2C3D4E5F600D1 /* TTPOuverture.swift in Sources */,
 				77A1D6E0A1B2C3D4E5F60018 /* Magasin.swift in Sources */,
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
