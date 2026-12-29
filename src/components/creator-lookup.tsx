@@ -215,7 +215,7 @@ export function CreatorLookup({ inScouting, onAdd }: {
 
   return (
     <>
-      <form onSubmit={(e) => { e.preventDefault(); void look(); }} className="mb-4 flex items-center gap-2 rounded-[20px] bg-surface p-1.5 pl-4 shadow-sm shadow-black/[0.03] ring-1 ring-transparent transition-shadow focus-within:ring-primary/40">
+      <form onSubmit={(e) => { e.preventDefault(); void look(); }} className="mb-4 flex items-center gap-2 champ rounded-[20px] border border-input bg-surface p-1.5 pl-4 shadow-sm shadow-black/[0.03] transition-colors focus-within:border-primary">
         <PlatformIcon platform="instagram" className="h-4 w-4 shrink-0 text-faint" />
         <input
           value={q}

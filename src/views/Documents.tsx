@@ -30,6 +30,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/u
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { CreatorPickerField } from "@/components/ui/creator-picker";
 import { LoadingBar, LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 type Row = {
   id: string;
@@ -422,7 +423,7 @@ export function Documents() {
 
       <InlineForm open={formOpen} title="Ajouter un document" onClose={() => setFormOpen(false)} onSubmit={submit} submitLabel={busy ? "Envoi…" : "Téléverser"}>
         <label className="flex min-w-[220px] flex-1 flex-col gap-1.5">
-          <span className="text-[11px] font-medium text-muted-foreground">Fichier</span>
+          <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Fichier</TitreChamp></span>
           <input
             ref={fileRef}
             type="file"

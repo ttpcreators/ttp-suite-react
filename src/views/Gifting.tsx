@@ -32,6 +32,7 @@ import { StatsBento } from "@/components/ui/stats-bento";
 import { BrandTile, DetailRows, MasterList } from "@/components/brand-tile";
 import { firstNameOf, giftCounts } from "@/lib/gifting";
 import { LoadingBar, LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 type GView = "detail" | "cards" | "list";
 
@@ -688,7 +689,7 @@ function GiftPanel({ g, photoUrl, onStatus, onEdit, onRemove, onLinked }: {
       )}
       {g.note && (
         <div>
-          <div className="mb-1 text-[13px] font-medium text-muted-foreground">Note</div>
+          <div className="mb-1 text-[13px] font-medium text-muted-foreground"><TitreChamp>Note</TitreChamp></div>
           <p className="text-[14px] leading-relaxed text-foreground">{g.note}</p>
         </div>
       )}

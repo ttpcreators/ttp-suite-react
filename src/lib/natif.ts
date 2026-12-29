@@ -12,14 +12,16 @@ type Pont = {
   effacerWidgets(): Promise<void>;
   tachesFaites(): Promise<{ ids: string[] }>;
   retirerFaites(o: { ids: string[] }): Promise<void>;
-  etatNotifs(): Promise<{ etat: "granted" | "denied" | "default" }>;
-  demanderNotifs(o: { lang: string }): Promise<{ etat: "granted" | "denied" }>;
+  etatNotifs(): Promise<{ etat: "granted" | "provisional" | "denied" | "default" }>;
+  /** `discret` : sans question, iOS les range sans bruit dans le centre de notifications. */
+  demanderNotifs(o: { lang: string; discret?: boolean }): Promise<{ etat: "granted" | "denied" }>;
+  reglagesNotifs(): Promise<void>;
   jetonNotifs(): Promise<{ jeton: string; milieu: "test" | "prod"; simulateur: boolean }>;
   pastille(o: { nombre: number }): Promise<void>;
   fermerNotifs(o: { debut?: string; tags?: string[] }): Promise<void>;
   barre(o: {
     onglets: { id: string; titre: string; symbole: string | null; icone: string | null; pastille: string | null }[];
-    rond?: { titre: string; symbole: string | null; icone: string | null; pastille: string | null; actif: boolean; actions: { id: string; titre: string; symbole: string | null; icone: string | null }[] };
+    rond?: { titre: string; symbole: string | null; icone: string | null; pastille: string | null; actif: boolean; actions: { id: string; titre: string; symbole: string | null; icone: string | null; photo: string | null }[] };
     actif: string; sombre: boolean; pastille: string;
   }): Promise<void>;
   barreVisible(o: { visible: boolean; anime: boolean }): Promise<void>;

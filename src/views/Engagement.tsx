@@ -18,6 +18,7 @@ import { PlatformIcon } from "@/components/ui/platform-icon";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { cn, titleCase } from "@/lib/utils";
 import { Overlay } from "@/components/mobile/ios-sheet";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /**
  * Calculateur de taux d'engagement — la formule ET les métriques DIFFÈRENT selon
@@ -806,7 +807,7 @@ function NumField({
 }) {
   return (
     <label className={cn("flex flex-col gap-1.5", className)}>
-      <span className="text-[11px] font-medium text-muted-foreground">{label}</span>
+      <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>{label}</TitreChamp></span>
       <input
         type="number"
         inputMode="numeric"

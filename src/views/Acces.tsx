@@ -22,6 +22,7 @@ import { CreatorPickerField } from "@/components/ui/creator-picker";
 import { couper } from "../../supabase/functions/_shared/texteSur.ts";
 import { MIN_MOT_DE_PASSE } from "@/lib/passwordRecovery";
 import { LoadingBar, LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 type AccessAccount = {
   email: string;
@@ -91,7 +92,7 @@ function AgencyAccountEditor({ a, onSaved, onClose }: { a: AgencyAccount; onSave
         <span className="max-w-[9rem] text-[11px] leading-snug text-muted-foreground">Clique sur la photo pour la changer.</span>
       </div>
       <label className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="text-[11px] font-medium text-muted-foreground">Nom affiché</span>
+        <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Nom affiché</TitreChamp></span>
         <input
           value={name}
           onChange={(e) => setName(couper(e.target.value, 40))}

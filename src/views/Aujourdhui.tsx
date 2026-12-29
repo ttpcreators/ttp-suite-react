@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { ArrowUpRight, Banknote, Check, ChevronRight, Pencil, Plus, Sun, X } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { dbUpdate } from "@/lib/db";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { cn, titleCase } from "@/lib/utils";
 import { useAppState, type AppState } from "@/lib/appState";
 import { useLiveKey } from "@/lib/useLive";
@@ -243,7 +244,7 @@ function InfoRows({ rows }: { rows: [string, ReactNode][] }) {
     <dl className="divide-y divide-border overflow-hidden rounded-[20px] bg-panel">
       {rows.map(([k, v]) => (
         <div key={k} className="flex items-center justify-between gap-3 px-4 py-3 text-[14px]">
-          <dt className="shrink-0 text-muted-foreground">{k}</dt>
+          <dt className="shrink-0 text-muted-foreground"><TitreChamp>{k}</TitreChamp></dt>
           <dd className="min-w-0 truncate text-right font-medium tabular-nums text-foreground">{v}</dd>
         </div>
       ))}

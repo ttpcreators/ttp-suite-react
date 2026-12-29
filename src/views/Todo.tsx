@@ -76,6 +76,7 @@ import { haptic } from "@/lib/haptics";
 import { TodoTri } from "@/components/todo-tri";
 import { aTrier, autreTacheDansFiche, dateReport, estClassee, faitParSansMarque, ouvrirTache, relancesSansReponse, vueAAfficher } from "@/lib/todoTri";
 import { LoadingRows, LoadingStat } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 type Priority = "haute" | "moyenne" | "basse";
 type Source = "agency" | "creator";
@@ -1374,7 +1375,7 @@ export function Todo() {
             className="flex w-full flex-col gap-1 rounded-[20px] bg-panel px-3.5 py-3 text-left transition-colors hover:bg-rowhover"
           >
             <span className="flex items-baseline justify-between gap-2">
-              <span className="text-[12px] font-medium text-muted-foreground">Où j'en suis ?</span>
+              <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp titre="étape">Où j'en suis ?</TitreChamp></span>
               {last?.date && <span className="text-[11px] tabular-nums text-faint">{last.who === "Créateur" ? "Le créateur, " : ""}le {last.date}</span>}
             </span>
             {last ? (
@@ -1653,7 +1654,7 @@ export function Todo() {
         <div className="flex flex-col gap-2 border-t border-border pt-4">
           {paneKind === "reporter" && (
             <div className="flex flex-col gap-2 rounded-[20px] bg-panel p-3">
-              <span className="text-[12px] font-medium text-muted-foreground">Nouvelle échéance</span>
+              <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Nouvelle échéance</TitreChamp></span>
               <div className="flex flex-wrap gap-1.5">
                 {[
                   { label: "+ 1 jour", n: 1 },
@@ -1682,7 +1683,7 @@ export function Todo() {
           )}
           {paneKind === "deleguer" && (
             <div className="flex flex-col gap-2 rounded-[20px] bg-panel p-3">
-              <span className="text-[12px] font-medium text-muted-foreground">Confier la tâche à</span>
+              <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Confier la tâche à</TitreChamp></span>
               <CreatorMultiPicker
                 size="sm"
                 pill
@@ -1924,7 +1925,7 @@ export function Todo() {
               onClear={() => { setQuiFilter("tous"); setCreatorFilter(null); setPriorityFilter(null); setTodoFilter("encours"); }}
               extra={
                 <div className="flex flex-col gap-2">
-                  <span className="text-[12px] font-medium text-muted-foreground">Périmètre</span>
+                  <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp titre="équipe">Périmètre</TitreChamp></span>
                   <div className="flex flex-wrap items-center gap-2">
                     <Tabs
                       size="sm"

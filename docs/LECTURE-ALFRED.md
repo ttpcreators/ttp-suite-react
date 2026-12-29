@@ -71,7 +71,6 @@ Format (lu par le test, une ligne par nom) : `` | `nom` | table ou clé | catég
 | `statsSnapshots` | clé | technique | Photos des statistiques pour les courbes de la page Stats ; l'outil stats lit les chiffres du moment. |
 | `collabAutoTasks` | clé | interface | Interrupteur des tâches automatiques des collabs. |
 | `agencyPhoto` | clé | interface | Photo de l'agence affichée dans l'app. |
-| `agentAvatars` | clé | interface | Figures choisies pour les agents dans l'app. |
 | `favoritesOrder` | clé | interface | Ordre des favoris du menu. |
 | `pinnedPages` | clé | interface | Pages épinglées du menu. |
 | `hiddenPages` | clé | interface | Pages masquées du menu. |

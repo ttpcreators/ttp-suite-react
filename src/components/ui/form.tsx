@@ -8,6 +8,7 @@ import { usePoserActionPage } from "@/lib/actionPage";
 import { estMiseEnPageIphone } from "@/lib/appNative";
 import { Select, SelectTrigger, SelectContent, SelectItem } from "./select";
 import { DateInput } from "./date-range-picker";
+import { TitreChamp } from "./titre-champ";
 import { useT } from "@/lib/i18n";
 import { useCreatorMention, type MentionCreator } from "./creator-mention";
 import { keyboardForType, keyboardProps, type KeyboardKind } from "@/lib/inputKeyboard";
@@ -171,14 +172,14 @@ export function AddMenuButton({ label, items, navBar }: { label: string; items: 
   );
 }
 
-export function Field({ label, children, className = "" }: { label: string; children: ReactNode; className?: string }) {
+export function Field({ label, children, className = "", icon }: { label: string; children: ReactNode; className?: string; /** Remplace l'icône trouvée d'après le titre. */ icon?: LucideIcon }) {
   // `min-w-full` = le champ occupe TOUTE la largeur (sa propre ligne). Sinon,
   // la contrainte `sm:min-w-[150px]` l'écrasait sur desktop → il restait en ligne
   // avec les autres et cassait l'alignement (ex. Description multi-lignes).
   const full = /(?:^|\s)min-w-full(?:\s|$)/.test(className);
   return (
     <label className={cn("flex flex-col gap-1.5", full ? "w-full basis-full" : "min-w-0 flex-1 sm:min-w-[150px]", className)}>
-      <span className="text-[12px] font-medium text-muted-foreground">{label}</span>
+      <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp icone={icon}>{label}</TitreChamp></span>
       {children}
     </label>
   );
@@ -191,7 +192,7 @@ export function TextField({
   placeholder,
   type = "text",
   className,
-  icon: Icon,
+  icon,
   mentions,
   keyboard,
 }: {
@@ -214,7 +215,7 @@ export function TextField({
   // Dates : même calendrier que le sélecteur de période (pas le calendrier natif).
   if (type === "date") {
     return (
-      <Field label={label} className={className}>
+      <Field label={label} className={className} icon={icon}>
         <div className={shellCls}>
           <DateInput value={value} onChange={onChange} placeholder={placeholder} ariaLabel={label} alignOffset={-13} className={cn(bareCtrl, "w-full py-2.5")} />
         </div>
@@ -222,9 +223,8 @@ export function TextField({
     );
   }
   return (
-    <Field label={label} className={className}>
+    <Field label={label} className={className} icon={icon}>
       <div className={cn(shellCls, (mention.popup !== null || type === "time") && "relative")}>
-        {Icon && <Icon className="h-4 w-4 shrink-0 text-faint" />}
         {/* Heure vide : l'iPhone n'affiche rien, le champ semblait cassé. */}
         {type === "time" && !value && (
           <span aria-hidden className="champ-heure-vide pointer-events-none absolute left-3 text-sm text-faint">{t("Choisir…")}</span>
@@ -255,7 +255,7 @@ export function TextAreaField({
   placeholder,
   rows = 3,
   className,
-  icon: Icon,
+  icon,
   mentions,
 }: {
   label: string;
@@ -271,9 +271,8 @@ export function TextAreaField({
   const ref = useRef<HTMLTextAreaElement>(null);
   const mention = useCreatorMention(ref, mentions, value, onChange);
   return (
-    <Field label={label} className={className}>
+    <Field label={label} className={className} icon={icon}>
       <div className={cn(shellTopCls, mention.popup !== null && "relative")}>
-        {Icon && <Icon className="mt-0.5 h-4 w-4 shrink-0 text-faint" />}
         <textarea
           ref={ref}
           value={value}
@@ -301,7 +300,7 @@ export function AutoGrowTextField({
   placeholder,
   minRows = 2,
   className,
-  icon: Icon,
+  icon,
   mentions,
 }: {
   label: string;
@@ -325,9 +324,8 @@ export function AutoGrowTextField({
     el.style.height = `${el.scrollHeight}px`;
   }, [value]);
   return (
-    <Field label={label} className={className}>
+    <Field label={label} className={className} icon={icon}>
       <div className={cn(shellTopCls, mention.popup !== null && "relative")}>
-        {Icon && <Icon className="mt-0.5 h-4 w-4 shrink-0 text-faint" />}
         <textarea
           ref={ref}
           value={value}

@@ -1,3 +1,4 @@
+import { notifyCreator } from "@/lib/push";
 import { supabase } from "@/lib/supabase";
 import { titleCase } from "@/lib/utils";
 
@@ -28,5 +29,6 @@ export async function fileContractDoc(e: { creator: string; brand: string; docPa
     return !upErr;
   }
   const { error: insErr } = await supabase.from("documents").insert({ creator, name, type: "contract", size: null, path, sort_order: 0 });
+  if (!insErr && creator) notifyCreator("document", creator, name);
   return !insErr;
 }

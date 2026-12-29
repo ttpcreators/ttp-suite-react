@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CalendarDays, Video, X } from "@/components/icons";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { toast } from "@/components/ui/toast";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { supabase } from "@/lib/supabase";
 import { parseEmails } from "@/lib/mailSend";
 import { cn } from "@/lib/utils";
@@ -104,21 +105,21 @@ export function MeetDialog({ guests, title, who, onClose, onDone }: { guests: st
         </div>
         <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
           <label className="flex flex-col gap-1">
-            <span className="text-[12px] font-medium text-muted-foreground">Titre</span>
+            <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Titre</TitreChamp></span>
             <input value={t} onChange={(e) => setT(e.target.value)} className={field} />
           </label>
           <div className="grid grid-cols-[1fr_auto] gap-2.5">
             <label className="flex flex-col gap-1">
-              <span className="text-[12px] font-medium text-muted-foreground">Date</span>
+              <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Date</TitreChamp></span>
               <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-[12px] font-medium text-muted-foreground">Heure</span>
+              <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Heure</TitreChamp></span>
               <input type="time" step={300} value={time} onChange={(e) => setTime(e.target.value)} className={cn(field, "w-[110px]")} />
             </label>
           </div>
           <div className="space-y-1">
-            <span className="text-[12px] font-medium text-muted-foreground">Durée</span>
+            <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Durée</TitreChamp></span>
             <div role="group" aria-label="Durée" className="flex flex-wrap gap-1.5">
               {DURATIONS.map((d) => (
                 <button
@@ -134,11 +135,11 @@ export function MeetDialog({ guests, title, who, onClose, onDone }: { guests: st
             </div>
           </div>
           <label className="flex flex-col gap-1">
-            <span className="text-[12px] font-medium text-muted-foreground">Invités</span>
+            <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Invités</TitreChamp></span>
             <input value={to} onChange={(e) => setTo(e.target.value)} placeholder="adresse@marque.com, autre@exemple.com" className={field} inputMode="email" />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-[12px] font-medium text-muted-foreground">Note dans l'invitation (facultatif)</span>
+            <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Note dans l'invitation (facultatif)</TitreChamp></span>
             <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className="w-full resize-none rounded-lg border border-border bg-surface px-3 py-2 text-[13px] text-foreground outline-none placeholder:text-faint focus:border-primary" placeholder="Ordre du jour, numéro à appeler…" />
           </label>
           <div className="space-y-2 pt-1">

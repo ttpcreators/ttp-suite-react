@@ -4,6 +4,7 @@ import { SelectField, Picker } from "@/components/ui/form";
 import { StatusPill } from "@/components/ui/status-pill";
 import { HelpTip } from "@/components/ui/help-tip";
 import { toast } from "@/components/ui/toast";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { cn } from "@/lib/utils";
 import { fmtDayAny } from "@/lib/dates";
 import { useLiveKey } from "@/lib/useLive";
@@ -136,7 +137,7 @@ export function ObjectCollabLink({ table, id, creator, className, withLabel, asR
   if (asRow) {
     return (
       <div className={cn("flex min-h-11 items-center justify-between gap-3 px-3.5 py-2", className)}>
-        <dt className="shrink-0 text-[13px] text-muted-foreground">Collab</dt>
+        <dt className="shrink-0 text-[13px] text-muted-foreground"><TitreChamp>Collab</TitreChamp></dt>
         <dd className="flex min-w-0 items-center justify-end gap-2 text-right text-[13px] text-foreground">{body}</dd>
       </div>
     );
@@ -144,7 +145,7 @@ export function ObjectCollabLink({ table, id, creator, className, withLabel, asR
   if (!withLabel) return body;
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
-      <span className="text-[12px] font-medium text-muted-foreground">Collab</span>
+      <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Collab</TitreChamp></span>
       {body}
     </div>
   );

@@ -27,7 +27,9 @@ import { SCRIPTABLE_APP_STORE, nouvelleCle, widgetScript } from "@/lib/widgetScr
 import { haptic, hapticsEnabled, setHapticsEnabled } from "@/lib/haptics";
 import { RDV_KEY, RDV_URL, lireRdv, type Plage, type RdvConfig } from "../../supabase/functions/_shared/rdv.ts";
 import { RELANCE_DAYS, type ProspectSettings, type WaMode } from "@/lib/touches";
-import { notifsAutorisees, usePush } from "@/lib/push";
+import { notifsAutorisees, seDeconnecter, usePush } from "@/lib/push";
+import { CreateursPrevenus } from "@/components/createurs-prevenus";
+import { useCreators } from "@/lib/useCreators";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { Tabs } from "@/components/ui/animated-tabs";
@@ -45,6 +47,7 @@ import fondVerreNet from "@/assets/verre/fond.webp";
 import type { FondVerre } from "@/lib/fondVerre";
 import { changerFondVerre, fondVerreDe, remettreFondOrigine } from "@/lib/fondVerreEquipe";
 import { Spin } from "@/components/ui/loader";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /**
  * Préférences de notifications (agence) — stockées dans le blob `notifPrefs`.
@@ -154,6 +157,7 @@ const ENTRIES: Entry[] = [
     sections: [
       { title: "Équipe agence", keywords: ["prénom", "collègue", "équipe", "cloche"] },
       { title: "Activité des créateurs", keywords: ["créateur", "cloche"] },
+      { title: "Créateurs prévenus", keywords: ["créateur", "notification", "téléphone", "activées"] },
       { title: "Emails", keywords: ["mail", "gmail", "boîte"] },
       { title: "Alertes techniques", keywords: ["bug", "erreur", "diagnostic"] },
     ],
@@ -271,7 +275,7 @@ function RdvCard() {
         ))}
         <div className="flex flex-wrap items-center gap-2 text-[13px]">
           <button type="button" onClick={() => edit({ plages: [...cur.plages, { jour: 5, debut: "14:00", fin: "17:00" }] })} className="text-[12px] font-medium text-primary">+ Une demi-journée</button>
-          <span className="ml-auto text-muted-foreground">Durée</span>
+          <span className="ml-auto text-muted-foreground"><TitreChamp>Durée</TitreChamp></span>
           <select value={cur.duree} onChange={(e) => edit({ duree: Number(e.target.value) })} className={field} aria-label="Durée">
             {[15, 20, 30, 45, 60].map((m) => <option key={m} value={m}>{m} min</option>)}
           </select>
@@ -526,6 +530,19 @@ function Card({ anchor, title, hint, right, children }: { anchor?: string; title
       )}
       {children}
     </section>
+  );
+}
+
+function CreateursPrevenusCard() {
+  const noms = useCreators().map((c) => c.name);
+  return (
+    <CreateursPrevenus noms={noms}>
+      {(compte, liste) => (
+        <Card title="Créateurs prévenus" hint="Ceux dont l'appareil reçoit ce que tu fais pour eux." right={<span className="text-[13px] tabular-nums text-muted-foreground">{compte}</span>}>
+          {liste}
+        </Card>
+      )}
+    </CreateursPrevenus>
   );
 }
 
@@ -1155,7 +1172,7 @@ function NotifTextsList({ fields, texts, onChange, onSave }: { fields: NotifText
             key={x.key}
             className="grid items-center gap-x-4 gap-y-1.5 py-2.5 @xl/reglages:grid-cols-[minmax(0,220px)_1fr]"
           >
-            <span className="text-[13px] text-foreground/80">{x.label}</span>
+            <span className="text-[13px] text-foreground/80"><TitreChamp>{x.label}</TitreChamp></span>
             <input
               value={texts[x.key] ?? ""}
               onChange={(e) => onChange(x.key, e.target.value)}
@@ -1573,6 +1590,7 @@ export function Parametres() {
               <PrefRow label="Aussi quand il écrit sur une tâche ou une idée" hint="Sous-tâche, description, message d'avancement, tâche demandée terminée ou tâche supprimée : un push par tâche toutes les 10 minutes au plus." checked={on(prefs.pushCreatorUpdates)} onChange={(v) => setPref("pushCreatorUpdates", v)} />
               <PrefRow label="Afficher dans la cloche" hint="L'activité des 7 derniers jours en haut des notifications de l'app." checked={on(prefs.bellCreatorActivity)} onChange={(v) => setPref("bellCreatorActivity", v)} />
             </Card>
+            <CreateursPrevenusCard />
             <Card title="Emails" hint="Quand un email arrive sur la boîte de l'agence (Gmail connecté).">
               <PrefRow label="Notification sur le téléphone" hint="Un push par fil dès qu'un mail arrive (expéditeur, objet, début du message), un résumé au-delà de 3." checked={on(prefs.emailReceivedPush)} onChange={(v) => setPref("emailReceivedPush", v)} />
               <PrefRow label="Afficher dans la cloche" hint="Les nouveaux emails en haut des notifications de l'app." checked={on(prefs.emailReceivedBell)} onChange={(v) => setPref("emailReceivedBell", v)} />
@@ -1608,7 +1626,7 @@ export function Parametres() {
             </div>
             <button
               type="button"
-              onClick={() => supabase.auth.signOut()}
+              onClick={() => void seDeconnecter()}
               className="flex w-full items-center justify-center gap-2 rounded-full border border-border bg-surface px-4 py-2.5 text-[13px] font-medium text-destructive transition-colors hover:bg-rowhover"
             >
               <LogOut className="h-3.5 w-3.5" /> Se déconnecter

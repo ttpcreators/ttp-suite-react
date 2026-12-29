@@ -6,6 +6,7 @@ import { toast } from "@/components/ui/toast";
 import { deposerMedia } from "@/lib/pagesVenteDb";
 import { cn } from "@/lib/utils";
 import type { ChiffrePage, Idee, PagePublique, Temps } from "../../supabase/functions/_shared/pageVente.ts";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /* Briques de l'éditeur des pages de vente : blocs repliables, listes, images et aperçu. */
 
@@ -131,7 +132,7 @@ export function IdeeChamps({ v, onChange }: { v: Idee; onChange: (v: Idee) => vo
 export function ChiffresChamps({ v, onChange }: { v: ChiffrePage[]; onChange: (v: ChiffrePage[]) => void }) {
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-[12px] font-medium text-muted-foreground">Ses chiffres</span>
+      <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Ses chiffres</TitreChamp></span>
       {v.map((c, i) => (
         <div key={i} className="flex items-end gap-2">
           <TextField label={`Chiffre ${i + 1}`} value={c.nom} onChange={(nom) => onChange(v.map((x, k) => (k === i ? { ...x, nom } : x)))} />

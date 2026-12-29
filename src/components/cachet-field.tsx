@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Picker } from "@/components/ui/form";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { cn } from "@/lib/utils";
 import { TONE_TEXT } from "@/lib/statusTone";
 import {
@@ -70,7 +71,7 @@ export function CachetField({ value, onChange, onInvalid, label = "Cachet", clas
   const withAmount = natureAvecMontant(st.nature);
   return (
     <div className={cn("flex min-w-0 flex-1 flex-col gap-1.5 sm:min-w-[260px]", className)}>
-      <span className="text-[12px] font-medium text-muted-foreground">{label}</span>
+      <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>{label}</TitreChamp></span>
       <Picker ariaLabel={`${label} : nature`} placeholder="Nature" value={st.nature} onChange={(v) => update({ nature: v as NatureCachet | "" })} options={NATURE_OPTIONS} />
       {withAmount && (
         <div className="flex items-center gap-2">

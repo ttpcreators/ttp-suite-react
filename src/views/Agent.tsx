@@ -16,11 +16,9 @@ import { useLiveKey } from "@/lib/useLive";
 import { EMPTY, fmtDayAny, fmtDayTime } from "@/lib/dates";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { AgentEditor, type AgentDraft, type AgentRow } from "@/components/AgentEditor";
-import { AgentAvatar } from "@/components/agent-avatar";
+import { AgentAvatar, PHOTO_AGENT } from "@/components/agent-avatar";
 import { useAlfred } from "@/components/alfred-app";
 import { OngletAlfred } from "@/components/alfred-page";
-import { assignFigurines, figurineSrc, type AgentFigurine } from "@/lib/agentAvatars";
-import { mergeAppStateKey, useAppState as useAgentAppState } from "@/lib/appState";
 import { AValiderFile } from "@/components/a-valider-file";
 import { FiabiliteAlfred } from "@/components/fiabilite-alfred";
 import { avanceCollabOf, gesteValider, statutApresValidation, texteModifie, typeAffiche, validablesEnLot } from "@/lib/aValider";
@@ -34,10 +32,10 @@ import { origineProposition, prenom, type ConnexionClaude } from "../../supabase
 import { envoisDe, resumeJours } from "../../supabase/functions/_shared/envoisAValider.ts";
 import { askConfirm } from "@/components/ui/action-menu";
 import { HelpTip } from "@/components/ui/help-tip";
-import { AlfredMark } from "@/components/ui/alfred-mark";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { ChiffresCles } from "@/components/accueil-blocs";
 import { LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /**
  * Section « Agents » (Espace Agence, fondateurs) : les agents de TTP, créés et réglés
@@ -52,7 +50,7 @@ import { LoadingRows } from "@/components/ui/loading";
  * Textes visibles : ponctuation française propre, pas de tirets (spec).
  *
  * Refonte (lot 6, 22 déc. 2026, toile Design « Agents ») : cartes blanches, onglets segmentés,
- * chiffres de la file en tête de « À valider », Alfred en carré noir « A » (AlfredMark).
+ * chiffres de la file en tête de « À valider ». La photo des agents : components/agent-avatar.tsx.
  */
 
 type Cockpit = { id: string; jour: string; contenu: string; cree_le: string };
@@ -576,18 +574,6 @@ export function AgentView() {
 
   // ── agents ──
   const agentOf = (id: string | null | undefined) => (id ? agents.find((a) => a.id === id) ?? null : null);
-  // Photos de profil : figurines (lib/agentAvatars), choix enregistrés dans le blob `agentAvatars`.
-  const { data: chosenFigs } = useAgentAppState<Record<string, string>>((st) => (st["agentAvatars"] as Record<string, string>) ?? {});
-  const figs = useMemo(() => assignFigurines(agents, chosenFigs), [agents, chosenFigs]);
-  const figOf = (id: string | null | undefined): AgentFigurine => (id && figs[id]) || "circuit";
-  /** Photo d'un agent : Alfred est un carré noir « A » (refonte), les autres gardent leur figurine. */
-  const avatarDe = (id: string | null | undefined, className: string, name?: string, lettre = "text-[12px]") =>
-    id && alfred?.id === id
-      ? <AlfredMark className={cn(className, lettre)} />
-      : <AgentAvatar figurine={figOf(id)} name={name} className={className} />;
-  const pickFigurine = async (id: string, f: AgentFigurine) => {
-    if (!(await mergeAppStateKey("agentAvatars", { [id]: f }))) toast("Photo non enregistrée, réessaie");
-  };
   const slugify = (n: string) => n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "agent";
   const saveAgent = async (a: AgentDraft): Promise<boolean> => {
     const row = { nom: a.nom, emoji: a.emoji, role: a.role?.trim() || null, moteur: a.moteur, consignes: a.consignes, routines: a.routines, actif: a.actif };
@@ -661,7 +647,7 @@ export function AgentView() {
           <button key={a.id} type="button" onClick={() => { setEditing(a); setTab("agents"); }}
             className="flex flex-col gap-3 rounded-[20px] border border-border bg-surface p-4 text-left shadow-card transition-colors hover:bg-rowhover md:p-5">
             <div className="flex items-center gap-3">
-              {avatarDe(a.id, "h-11 w-11 rounded-[14px]", a.nom, "text-[18px]")}
+              <AgentAvatar name={a.nom} className="h-11 w-11 rounded-[14px]" />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[15px] font-medium text-foreground">{a.nom}</div>
                 <div className="text-[13px] text-muted-foreground">{a.moteur === "claude" ? "Joué par Claude" : "Programme externe"}</div>
@@ -692,8 +678,6 @@ export function AgentView() {
   ) : editing ? (
     <AgentEditor
       agent={editing}
-      figurine={editing.id ? figOf(editing.id) : assignFigurines([...agents, { id: "__new__" }], chosenFigs).__new__}
-      onPickFigurine={editing.id ? (f) => void pickFigurine(editing.id!, f) : undefined}
       onSave={saveAgent}
       onDelete={editing.id ? () => deleteAgent(editing.id!) : undefined}
       onClose={() => setEditing(null)}
@@ -703,7 +687,7 @@ export function AgentView() {
       {agents.map((a) => (
         <button key={a.id} type="button" onClick={() => setEditing(a)}
           className="flex min-h-14 items-center gap-3 rounded-[20px] border border-border bg-surface px-4 py-3 text-left shadow-card transition-colors hover:bg-rowhover">
-          {avatarDe(a.id, "h-10 w-10 rounded-[14px]", a.nom, "text-[16px]")}
+          <AgentAvatar name={a.nom} className="h-10 w-10 rounded-[14px]" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[14px] font-medium text-foreground">{a.nom}{!a.actif && <span className="ml-2 text-[12px] font-normal text-muted-foreground">en pause</span>}</span>
             <span className="block truncate text-[13px] text-muted-foreground">{a.role || "Sans rôle"}</span>
@@ -825,7 +809,7 @@ export function AgentView() {
               label="Agent"
               value={agentFilter}
               onValueChange={setAgentFilter}
-              items={[{ value: "tous", label: "Tous", count: queue.length || undefined }, ...agents.map((a) => ({ value: a.id, label: a.nom, icon: avatarDe(a.id, "h-4 w-4 rounded-[4px]", undefined, "text-[12px]"), count: queueOf(a) || undefined }))]}
+              items={[{ value: "tous", label: "Tous", count: queue.length || undefined }, ...agents.map((a) => ({ value: a.id, label: a.nom, icon: <AgentAvatar className="h-5 w-5 rounded-[6px]" />, count: queueOf(a) || undefined }))]}
             />
           )}
       {staleQueue.length > 0 && (
@@ -899,7 +883,7 @@ export function AgentView() {
               const ag = agentOf(a.agent_id);
               return ag ? (
                 <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
-                  {avatarDe(ag.id, "h-4 w-4 rounded-[4px]", undefined, "text-[12px]")} <span className="truncate">{ag.nom}</span>
+                  <AgentAvatar className="h-5 w-5 rounded-[6px]" /> <span className="truncate">{ag.nom}</span>
                 </span>
               ) : null;
             }}
@@ -1104,19 +1088,19 @@ export function AgentView() {
           {leconOpen ? (
             <div className="flex flex-col gap-2 rounded-[16px] border border-border bg-surface p-4 sm:flex-row sm:items-end">
               <label className="flex flex-col gap-1 sm:w-40">
-                <span className="text-[12px] font-medium text-faint">Sujet</span>
+                <span className="text-[12px] font-medium text-faint"><TitreChamp>Sujet</TitreChamp></span>
                 <input value={leconModule} onChange={(e) => setLeconModule(e.target.value)} placeholder="ex Prospection"
                   className="h-11 md:h-10 rounded-[14px] border border-input bg-field px-3 text-[12px] text-foreground outline-none focus:border-primary" />
               </label>
               {!agentsMissing && agents.length > 0 && (
                 <label className="flex flex-col gap-1 sm:w-44">
-                  <span className="text-[12px] font-medium text-faint">Pour</span>
+                  <span className="text-[12px] font-medium text-faint"><TitreChamp>Pour</TitreChamp></span>
                   <Picker size="sm" ariaLabel="Agent concerné" className="w-full" value={leconAgent} onChange={setLeconAgent}
-                    options={[{ value: "", label: "Tous les agents" }, ...agents.map((a) => ({ value: a.id, label: a.nom, img: figurineSrc(figOf(a.id)) }))]} />
+                    options={[{ value: "", label: "Tous les agents" }, ...agents.map((a) => ({ value: a.id, label: a.nom, img: PHOTO_AGENT }))]} />
                 </label>
               )}
               <label className="flex flex-1 flex-col gap-1">
-                <span className="text-[12px] font-medium text-faint">La leçon</span>
+                <span className="text-[12px] font-medium text-faint"><TitreChamp>La leçon</TitreChamp></span>
                 <input value={leconTexte} onChange={(e) => setLeconTexte(e.target.value)} placeholder="Ce que l'agent doit retenir…"
                   onKeyDown={(e) => { if (e.key === "Enter") ajouterLecon(); }}
                   className="h-11 md:h-10 rounded-[14px] border border-input bg-field px-3 text-[12px] text-foreground outline-none focus:border-primary" />
@@ -1142,7 +1126,7 @@ export function AgentView() {
             {lecons.map((l) => (
               <div key={l.id} className="flex items-start gap-2.5 rounded-[14px] bg-background px-3 py-2.5">
                 {l.module && <span className="mt-0.5 shrink-0 rounded-[6px] bg-field px-2 py-0.5 text-[12px] font-medium text-muted-foreground">{titleCase(l.module)}</span>}
-                {agentOf(l.agent_id) && <span title={agentOf(l.agent_id)!.nom}>{avatarDe(l.agent_id, "mt-0.5 h-5 w-5 rounded-[5px]", undefined, "text-[11px]")}</span>}
+                {agentOf(l.agent_id) && <span title={agentOf(l.agent_id)!.nom}><AgentAvatar className="mt-0.5 h-5 w-5 rounded-[6px]" /></span>}
                 <div className="min-w-0 flex-1">
                   <div className="text-[14px] leading-[1.45] text-foreground">{l.lecon}</div>
                   <div className="mt-0.5 text-[12px] text-faint">{fmtDT(l.cree_le)}{l.confirmee === false ? " · proposée par un agent, pas encore suivie" : ""}</div>
@@ -1179,7 +1163,7 @@ export function AgentView() {
             {journal.map((j) => (
               <div key={j.id} className="flex items-baseline gap-2.5 rounded-[12px] px-2 py-2 text-[13px] hover:bg-rowhover">
                 <span className="shrink-0 tabular-nums text-faint">{fmtDT(j.cree_le)}</span>
-                {agentOf(j.agent_id) && <span className="shrink-0 self-center" title={agentOf(j.agent_id)!.nom}>{avatarDe(j.agent_id, "h-4 w-4 rounded-[4px]", undefined, "text-[10px]")}</span>}
+                {agentOf(j.agent_id) && <span className="shrink-0 self-center" title={agentOf(j.agent_id)!.nom}><AgentAvatar className="h-5 w-5 rounded-[6px]" /></span>}
                 <span className="shrink-0 font-medium text-foreground">{journalLabel(j.action)}</span>
                 {j.detail && <span className="min-w-0 truncate text-muted-foreground">{j.detail}</span>}
               </div>

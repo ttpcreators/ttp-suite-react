@@ -17,6 +17,7 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "etatNotifs", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "demanderNotifs", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "jetonNotifs", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "reglagesNotifs", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pastille", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "fermerNotifs", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "barre", returnType: CAPPluginReturnPromise),
@@ -195,7 +196,12 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
 
     private static func ligne(_ o: JSObject, taille: CGFloat? = nil) -> TTPBarre.Ligne? {
         guard let id = o["id"] as? String, let titre = o["titre"] as? String else { return nil }
-        return .init(id: id, titre: titre, icone: symbole(o["symbole"], taille: taille) ?? image(o["icone"]), pastille: o["pastille"] as? String)
+        return .init(id: id, titre: titre, icone: photo(o["photo"]) ?? symbole(o["symbole"], taille: taille) ?? image(o["icone"]), pastille: o["pastille"] as? String)
+    }
+
+    /// Une photo (la peluche d'Alfred) : iOS garde ses couleurs.
+    private static func photo(_ v: Any?) -> UIImage? {
+        image(v)?.withRenderingMode(.alwaysOriginal)
     }
 
     /// Icône dessinée par la page (PNG en base64, 3 pixels par point), teintée par iOS.
@@ -220,7 +226,8 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
     @objc func etatNotifs(_ call: CAPPluginCall) {
         UNUserNotificationCenter.current().getNotificationSettings { r in
             switch r.authorizationStatus {
-            case .authorized, .provisional, .ephemeral: call.resolve(["etat": "granted"])
+            case .authorized, .ephemeral: call.resolve(["etat": "granted"])
+            case .provisional: call.resolve(["etat": "provisional"])
             case .denied: call.resolve(["etat": "denied"])
             default: call.resolve(["etat": "default"])
             }
@@ -229,9 +236,19 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
 
     @objc func demanderNotifs(_ call: CAPPluginCall) {
         TTPNatif.preparerActions(anglais: call.getString("lang") == "en")
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { oui, erreur in
+        // `discret` : aucune question, iOS les range sans bruit en attendant le vrai accord.
+        let options: UNAuthorizationOptions = call.getBool("discret") == true ? [.alert, .sound, .badge, .provisional] : [.alert, .sound, .badge]
+        UNUserNotificationCenter.current().requestAuthorization(options: options) { oui, erreur in
             if let erreur { return call.reject(erreur.localizedDescription) }
             call.resolve(["etat": oui ? "granted" : "denied"])
+        }
+    }
+
+    /// La page « Notifications » de l'app dans les Réglages de l'iPhone.
+    @objc func reglagesNotifs(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
+            call.resolve()
         }
     }
 

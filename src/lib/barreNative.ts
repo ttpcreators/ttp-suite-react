@@ -75,6 +75,19 @@ async function dessiner(svg: SVGElement | null | undefined, cote: number): Promi
   return toile.toDataURL("image/png").split(",")[1] ?? null;
 }
 
+/** Une photo (la peluche d'Alfred) en PNG, coins arrondis : iOS garde ses couleurs. */
+async function dessinerPhoto(photo: HTMLImageElement | null | undefined, cote: number): Promise<string | null> {
+  if (!photo) return null;
+  await photo.decode();
+  const toile = document.createElement("canvas");
+  const n = (toile.width = toile.height = cote * 3);
+  const c = toile.getContext("2d");
+  c?.roundRect(0, 0, n, n, n * 0.3);
+  c?.clip();
+  c?.drawImage(photo, 0, 0, n, n);
+  return toile.toDataURL("image/png").split(",")[1] ?? null;
+}
+
 /** Une couleur du thème en « #rrggbb » (iOS ne lit pas les jetons CSS). */
 function couleur(jeton: string): string {
   const v = getComputedStyle(document.documentElement).getPropertyValue(jeton).trim();
@@ -114,8 +127,12 @@ export function useBarreNative(nav: RefObject<HTMLElement | null>, barre: BarreN
         const cible = [...el.querySelectorAll<HTMLElement>(`[data-${sorte}]`)].find((b) => sorte === "rond" || b.dataset[sorte] === id);
         return (icones.current[`${sorte}:${id}`] ??= await dessiner(cible?.querySelector<SVGElement>("svg"), cote).catch(() => null));
       };
+      const photo = async (id: string) => {
+        const cible = [...el.querySelectorAll<HTMLElement>("[data-action]")].find((b) => b.dataset.action === id);
+        return (icones.current[`photo:${id}`] ??= await dessinerPhoto(cible?.querySelector("img"), 26).catch(() => null));
+      };
       const lignes = await Promise.all(onglets.map(async (o) => ({ ...o, symbole: symbole(`onglet:${o.id}`), icone: await icone("onglet", o.id, 22) })));
-      const bouton = rond && { ...rond, symbole: rond.actions.length ? "plus" : "line.3.horizontal", icone: await icone("rond", "rond", 22), actions: await Promise.all(rond.actions.map(async (a) => ({ ...a, symbole: symbole(`action:${a.id}`), icone: await icone("action", a.id, 22) }))) };
+      const bouton = rond && { ...rond, symbole: rond.actions.length ? "plus" : "line.3.horizontal", icone: await icone("rond", "rond", 22), actions: await Promise.all(rond.actions.map(async (a) => ({ ...a, symbole: symbole(`action:${a.id}`), icone: await icone("action", a.id, 22), photo: await photo(a.id) }))) };
       if (!vif) return;
       const fait = await natif((p) =>
         p.barre({ onglets: lignes, actif, ...(bouton ? { rond: bouton } : {}), sombre: document.documentElement.classList.contains("dark"), pastille: couleur("--badge") }).then(() => true),

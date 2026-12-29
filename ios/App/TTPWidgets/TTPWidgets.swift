@@ -68,7 +68,7 @@ struct Cadre<Contenu: View>: View {
     @ViewBuilder let contenu: (Etat, Encre) -> Contenu
     @Environment(\.widgetFamily) private var taille
 
-    private var verrou: Bool { [.accessoryRectangular, .accessoryCircular].contains(taille) }
+    private var verrou: Bool { [.accessoryRectangular, .accessoryCircular, .accessoryInline].contains(taille) }
 
     var body: some View {
         let encre: Encre = i.fond == .verre || verrou ? .verre : .noir
@@ -136,9 +136,21 @@ struct Traiter: Widget {
 
 struct VerrouProchain: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "ttp.verrou.prochain", provider: HorlogeVerrou()) { i in Cadre(i: i) { e, _ in VerrouLignes(e: e, maintenant: i.date) } }
-            .configurationDisplayName("Prochain").description("Ton prochain rendez-vous, ou ta prochaine publication.")
-            .supportedFamilies([.accessoryRectangular])
+        StaticConfiguration(kind: "ttp.verrou.prochain", provider: HorlogeVerrou()) { i in
+            Cadre(i: i) { e, _ in VerrouProchainVue(s: e.suivant(i.date, i.faites)) }
+        }
+        .configurationDisplayName("Prochain").description("Ton prochain rendez-vous, ou ta prochaine publication.")
+        .supportedFamilies([.accessoryRectangular, .accessoryInline])
+    }
+}
+
+struct VerrouJournee: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "ttp.verrou.journee", provider: HorlogeVerrou()) { i in
+            Cadre(i: i) { e, _ in VerrouJourneeVue(rangs: e.rangs(i.date, i.faites), vers: e.createur ? "/?open=cs-tab&tab=accueil" : "/?open=view&view=aujourdhui") }
+        }
+        .configurationDisplayName("Ma journée").description("Tes rendez-vous, tes publications et tes tâches.")
+        .supportedFamilies([.accessoryRectangular])
     }
 }
 
@@ -149,10 +161,14 @@ struct VerrouPremier: Widget {
             Cadre(i: i) { e, _ in
                 if e.createur {
                     let n = Mots.date(e.publier?.jour).map { max(0, Mots.jours(de: i.date, a: $0)) }
-                    let un = (n ?? 2) < 2
-                    VerrouRond(nombre: n.map(String.init) ?? "—", nom: e.anglais ? (un && n == 1 ? "day" : "days") : (un ? "jour" : "jours"), vers: e.publier?.url ?? "/?open=cs-tab&tab=missions")
+                    VerrouRond(
+                        icone: "paperplane", nombre: n.map { $0 == 0 ? e.mots.t("Auj.", "Today") : e.mots.t("\($0)\u{00A0}j", "\($0)d") } ?? "—",
+                        dit: n.map { $0 == 0 ? e.mots.t("À publier aujourd'hui", "To post today") : e.mots.t("Prochaine publication dans \($0) jour\($0 > 1 ? "s" : "")", "Next post in \($0) day\($0 > 1 ? "s" : "")") } ?? e.mots.t("Rien à publier", "Nothing to post"),
+                        vers: e.publier?.url ?? "/?open=cs-tab&tab=missions", part: n.map { 1 - Double(min($0, 7)) / 7 }
+                    )
                 } else {
-                    VerrouRond(nombre: "\(e.compteurs.taches)", nom: e.compteurs.taches < 2 ? "tâche" : "tâches", vers: "/?open=view&view=todo")
+                    let n = e.aFaire(i.faites, i.date)
+                    VerrouRond(icone: "checkmark.circle", nombre: "\(n)", dit: e.enTaches(n), vers: "/?open=view&view=todo")
                 }
             }
         }
@@ -167,9 +183,10 @@ struct VerrouSecond: Widget {
         StaticConfiguration(kind: "ttp.verrou.second", provider: HorlogeVerrou()) { i in
             Cadre(i: i) { e, _ in
                 if e.createur {
-                    VerrouRond(nombre: "\(e.nbTaches)", nom: e.anglais ? "to do" : "à faire", vers: "/?open=cs-tab&tab=todo")
+                    let n = e.aFaire(i.faites, i.date)
+                    VerrouRond(icone: "checkmark.circle", nombre: "\(n)", dit: e.enTaches(n), vers: "/?open=cs-tab&tab=todo")
                 } else {
-                    VerrouRond(nombre: e.compteurs.mails.map(String.init) ?? "—", nom: (e.compteurs.mails ?? 0) < 2 ? "mail" : "mails", vers: "/?open=mails")
+                    VerrouRond(icone: "envelope", nombre: e.compteurs.mails.map(String.init) ?? "—", dit: "\(e.compteurs.mails.map(String.init) ?? "—") mails non lus", vers: "/?open=mails")
                 }
             }
         }
@@ -186,6 +203,7 @@ struct TTPWidgets: WidgetBundle {
         Journee()
         Traiter()
         VerrouProchain()
+        VerrouJournee()
         VerrouPremier()
         VerrouSecond()
     }

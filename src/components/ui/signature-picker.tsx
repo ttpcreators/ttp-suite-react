@@ -11,6 +11,7 @@ import {
   type SigFields,
 } from "@/lib/useMailSignatures";
 import { Overlay } from "@/components/mobile/ios-sheet";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /**
  * Choix de la signature d'un email : miniatures (image ou carte HTML), ajout
@@ -249,7 +250,7 @@ export function SignaturePicker({
 function SigField({ label, v, set, kind }: { label: string; v: string; set: (v: string) => void; kind?: KeyboardKind }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[11px] font-medium text-muted-foreground">{label}</span>
+      <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>{label}</TitreChamp></span>
       <input
         {...keyboardProps(kind)}
         value={v}

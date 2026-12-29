@@ -39,6 +39,7 @@ import { HelpTip } from "@/components/ui/help-tip";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { reactionOf, splitThreadReactions } from "@/lib/mailThreadReactions";
 import { Tabs } from "@/components/ui/animated-tabs";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { useLocale, useT, type Vars } from "@/lib/i18n";
 import { couper } from "../../supabase/functions/_shared/texteSur.ts";
 
@@ -1801,12 +1802,12 @@ export function CreatorMailsAgency({ creator, suggestedAlias, initialThreadId, i
           <div className="flex flex-col gap-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="flex flex-col gap-1.5">
-                <span className={libelle}>Alias (adresse utilisée avec les marques)</span>
+                <span className={libelle}><TitreChamp>Alias (adresse utilisée avec les marques)</TitreChamp></span>
                 <input value={alias} onChange={(e) => setAlias(e.target.value)} placeholder="prenom@ttpcreators.pro" inputMode="email"
                   className={champ} />
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className={libelle}>Libellé Gmail (facultatif, en plus de l'alias)</span>
+                <span className={libelle}><TitreChamp>Libellé Gmail (facultatif, en plus de l'alias)</TitreChamp></span>
                 <Picker size="sm" ariaLabel="Libellé Gmail" className="w-full" value={labelId} onChange={setLabelId}
                   options={[
                     { value: "", label: "Aucun" },

@@ -46,6 +46,7 @@ import { codeAttendu } from "@/lib/doubleAuth";
 import { FAVORIS_BASE, FAVORIS_ID, MAX_PINS, NAV, findItem, findPinnable, viewTitle, withFavorites, type NavFamily, type NavItem, type ViewId } from "@/lib/nav";
 import { NavSubContext, NavSubSetContext } from "@/lib/navSub";
 import { setTeamSession } from "@/lib/team";
+import { seDeconnecter } from "@/lib/push";
 import { forgetStoredSession, isDataBlocked, setDataBlocked, storedSessionRaw, supabase } from "@/lib/supabase";
 import { compteHorsLigne, jetonExpire, lireSessionGardee } from "@/lib/sessionHorsLigne";
 import { setReportRole } from "@/lib/errorReport";
@@ -1002,7 +1003,7 @@ export default function App() {
       });
       return;
     }
-    void supabase.auth.signOut();
+    void seDeconnecter();
   };
   // Stable : les pages gardées ouvertes sur iPhone (PhoneKeptView) ne se redessinent pas pour elle.
   const openDetail = useCallback((name: string) => {

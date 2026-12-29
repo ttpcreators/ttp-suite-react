@@ -14,6 +14,7 @@ import { toast } from "@/components/ui/toast";
 import { toastTrashed } from "@/lib/trashUndo";
 import { ChiffresChamps, IdeeChamps, Media, PETIT, Rang } from "@/components/page-vente-champs";
 import { EditeurPage, ETATS, mailDuContact } from "@/components/page-vente-editeur";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { fmtDay } from "@/lib/dates";
 import { useIntent } from "@/lib/openIntent";
 import { creerPage, ecrireFicheVente, lireFicheVente, lirePages, relirePage, type Lecture, type Proposition } from "@/lib/pagesVenteDb";
@@ -124,7 +125,7 @@ export function PagesVente() {
           <InlineForm open={!!form} title="Nouvelle page de vente" submitLabel="Préparer" onClose={() => setForm(null)} onSubmit={creer}>
             <TextField label="Marque" value={form?.marque ?? ""} onChange={(marque) => setForm((f) => f && { ...f, marque })} />
             <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:min-w-[220px]">
-              <span className="text-[12px] font-medium text-muted-foreground">Un à trois créateurs</span>
+              <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Un à trois créateurs</TitreChamp></span>
               <CreatorMultiPicker ariaLabel="Créateurs de la page" value={form?.createurs ?? []} onChange={(createurs) => setForm((f) => f && { ...f, createurs })} creators={creators} />
             </div>
           </InlineForm>

@@ -80,6 +80,7 @@ import {
 } from "../../supabase/functions/_shared/contactFavoris.ts";
 import { Star } from "@/components/icons";
 import { LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 type Row = {
   id: string;
@@ -2181,14 +2182,14 @@ export function Contacts() {
                 <div className="flex flex-col gap-4">
                   {cityList.length > 0 && (
                     <div className="flex flex-col gap-2">
-                      <span className="px-1 text-[13px] font-medium uppercase tracking-[0.02em] text-muted-foreground">Ville</span>
+                      <span className="px-1 text-[13px] font-medium uppercase tracking-[0.02em] text-muted-foreground"><TitreChamp>Ville</TitreChamp></span>
                       <Picker ariaLabel="Filtrer par ville" className="w-full" value={cityFilter} onChange={setCityFilter}
                         options={[{ value: "", label: "Toutes les villes" }, ...cityList.map((c) => ({ value: c, label: c }))]} />
                     </div>
                   )}
                   {origineOptions.length > 1 && (
                     <div className="flex flex-col gap-2">
-                      <span className="px-1 text-[13px] font-medium uppercase tracking-[0.02em] text-muted-foreground">Origine</span>
+                      <span className="px-1 text-[13px] font-medium uppercase tracking-[0.02em] text-muted-foreground"><TitreChamp>Origine</TitreChamp></span>
                       <Picker ariaLabel="Filtrer par origine" className="w-full" value={origineFilter} onChange={setOrigineFilter} options={origineOptions} />
                     </div>
                   )}
@@ -2408,12 +2409,12 @@ export function Contacts() {
 
             <div className="flex flex-col gap-4">
               <div>
-                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Destinataires</div>
+                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground"><TitreChamp>Destinataires</TitreChamp></div>
                 <RecipientPicker value={mailRecipients} onChange={setMailRecipients} contacts={pickContacts} />
               </div>
 
               <label className="flex flex-col gap-1.5">
-                <span className="text-[11px] font-medium text-muted-foreground">Objet</span>
+                <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Objet</TitreChamp></span>
                 <input
                   value={mailSubject}
                   onChange={(e) => setMailSubject(e.target.value)}
@@ -2423,7 +2424,7 @@ export function Contacts() {
               </label>
 
               <label className="flex flex-col gap-1.5">
-                <span className="text-[11px] font-medium text-muted-foreground">Message</span>
+                <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Message</TitreChamp></span>
                 <textarea
                   value={mailBody}
                   onChange={(e) => setMailBody(e.target.value)}
@@ -2433,7 +2434,7 @@ export function Contacts() {
               </label>
 
               <div>
-                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Signature</div>
+                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground"><TitreChamp>Signature</TitreChamp></div>
                 <SignaturePicker key={mailSeed} value={mailSig} onChange={setMailSig} />
               </div>
 

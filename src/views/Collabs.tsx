@@ -86,6 +86,7 @@ import { useIsPhone, useIsWide } from "@/lib/iosUi";
 import { haptic } from "@/lib/haptics";
 import { LoadingBar, LoadingBoard, LoadingPhrase, LoadingRows, LoadingToolbar } from "@/components/ui/loading";
 import { EmptyState } from "@/components/ui/empty-state";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /** Chargée au premier mail : la page reste légère. */
 const NewMailDialog = lazy(() => import("@/components/mail-tools").then((m) => ({ default: m.NewMailDialog })));
@@ -1649,7 +1650,7 @@ export function Collabs() {
             }
             extra={creators.length > 0 ? (
               <div className="flex flex-col gap-2">
-                <span className="text-[12px] font-medium text-muted-foreground">Créateur</span>
+                <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Créateur</TitreChamp></span>
                 <div className="flex items-center gap-2">
                   <UserRound className="h-4 w-4 shrink-0 text-faint" />
                   <Picker size="sm" ariaLabel="Filtrer par créateur" className="min-w-[200px]" value={creatorFilter} onChange={setCreatorFilter}

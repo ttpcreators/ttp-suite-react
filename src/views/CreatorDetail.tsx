@@ -88,6 +88,8 @@ import type { TtCreator } from "@/lib/tiktok";
 import type { YtCreator } from "@/lib/youtube";
 import { fmtAgo, type IgCreator } from "@/lib/instagram";
 import { BioCheckAlert, controlerBiosKit, KitCheckAlert, useMesures } from "@/components/kit-check";
+import { LigneNotifications } from "@/components/createurs-prevenus";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { mettreChiffresReels } from "@/lib/mediakitControleDb";
 import { controlerKit } from "../../supabase/functions/_shared/mediakitControle.ts";
 
@@ -567,7 +569,7 @@ export function CreatorDetail({
   // `kind` : « date », ou le clavier du téléphone pour ce champ (src/lib/inputKeyboard.ts).
   const field = (label: string, key: keyof Coord, kind?: KeyboardKind | "date") => (
     <div>
-      <label htmlFor={`fiche-${key}`} className={cn("block", LIBELLE)}>{label}</label>
+      <label htmlFor={`fiche-${key}`} className={cn("block", LIBELLE)}><TitreChamp>{label}</TitreChamp></label>
       <input
         id={`fiche-${key}`}
         type={kind === "date" ? "date" : undefined}
@@ -591,7 +593,7 @@ export function CreatorDetail({
     if (iosPhone && (!v || v === "—")) return null;
     const text = (
       <>
-        <div className="text-[12px] text-muted-foreground">{label}</div>
+        <div className="text-[12px] text-muted-foreground"><TitreChamp>{label}</TitreChamp></div>
         <div className={cn("truncate text-sm max-md:text-[15px]", v && href && "text-primary")}>{v || "—"}</div>
       </>
     );
@@ -887,6 +889,7 @@ export function CreatorDetail({
                   {copyRow("Adresse", form.address ?? "", null, true)}
                   {copyRow("SIREN", form.siren ?? "")}
                   {copyRow("Naissance", fmtDayAny(form.birth) || "—")}
+                  <LigneNotifications nom={name} className={COPY_ROW} />
                 </div>
                 {iosPhone && aCompleter.length > 0 && (
                   <p className="mt-3 text-[13px] leading-snug text-muted-foreground">À compléter : {aCompleter.join(", ")}</p>
@@ -938,15 +941,15 @@ export function CreatorDetail({
                 <div className="space-y-3">
                   <div className="grid grid-cols-1 gap-3 @md:grid-cols-3">
                     <div>
-                      <div className={LIBELLE}>Date de début</div>
+                      <div className={LIBELLE}><TitreChamp>Date de début</TitreChamp></div>
                       <DateInput value={ctStart} onChange={setCtStart} className={CHAMP} />
                     </div>
                     <div>
-                      <label htmlFor="fiche-ct-mois" className={cn("block", LIBELLE)}>Durée (mois)</label>
+                      <label htmlFor="fiche-ct-mois" className={cn("block", LIBELLE)}><TitreChamp>Durée (mois)</TitreChamp></label>
                       <input id="fiche-ct-mois" type="number" min={1} value={ctMonths} onChange={(e) => setCtMonths(e.target.value)} className={CHAMP} />
                     </div>
                     <div>
-                      <label htmlFor="fiche-ct-type" className={cn("block", LIBELLE)}>Type</label>
+                      <label htmlFor="fiche-ct-type" className={cn("block", LIBELLE)}><TitreChamp>Type</TitreChamp></label>
                       <input id="fiche-ct-type" value={ctType} onChange={(e) => setCtType(e.target.value)} placeholder="représentation" className={CHAMP} />
                     </div>
                   </div>

@@ -24,6 +24,7 @@ import { fmtDayAny } from "@/lib/dates";
 import { HelpTip } from "@/components/ui/help-tip";
 import { cn } from "@/lib/utils";
 import { LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /** Valeurs vides stables : un `{}` neuf à chaque rendu relancerait le calcul des reversements. */
 const SANS_TAUX: Record<string, number> = {};
@@ -221,15 +222,15 @@ export function Reversements() {
   const formulaire = (r: RevRow) => (
     <div className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-border bg-panel p-3">
       <label className="flex min-w-0 flex-1 flex-col gap-1 sm:min-w-[110px]">
-        <span className="text-[11px] font-medium text-muted-foreground">Montant (€)</span>
+        <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Montant (€)</TitreChamp></span>
         <input type="number" value={amt} onChange={(e) => setAmt(e.target.value)} className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary" />
       </label>
       <label className="flex min-w-0 flex-1 flex-col gap-1 sm:min-w-[130px]">
-        <span className="text-[11px] font-medium text-muted-foreground">Date</span>
+        <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Date</TitreChamp></span>
         <DateInput value={date} onChange={setDate} className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary" />
       </label>
       <label className="flex min-w-0 flex-[2] flex-col gap-1 sm:min-w-[150px]">
-        <span className="text-[11px] font-medium text-muted-foreground">Note (optionnel)</span>
+        <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Note (optionnel)</TitreChamp></span>
         <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Virement, espèces…" className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary" />
       </label>
       <button type="button" onClick={() => submitPayout(r)} disabled={busy} className="h-[38px] shrink-0 rounded-full bg-primary px-4 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60">

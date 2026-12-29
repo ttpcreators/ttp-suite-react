@@ -42,7 +42,7 @@ describe("widgets du créateur", () => {
     collab: { id, brand: "Nordik", title: null, deliverables: null, step, status: "active", brief_id: null },
     brief: { id: `b${id}`, brand: "Nordik", deliverables: null, due, status: "cours", consignes: null }, ...plus,
   });
-  const x = { lang: "fr" as const, missions: [], todos: [], gains: null, now, t: (fr: string, v?: Record<string, string | number>) => fr.replace("{mois}", String(v?.mois ?? "")) };
+  const x = { lang: "fr" as const, missions: [], todos: [], events: [], gains: null, now, t: (fr: string, v?: Record<string, string | number>) => fr.replace("{mois}", String(v?.mois ?? "")) };
 
   it("prochaine publication : la plus proche à venir, jamais une mission publiée", () => {
     const e = etatCreateur({ ...x, missions: [mission("1", 6, "2026-01-13"), mission("2", 2, "2026-01-22"), mission("3", 5, "2026-01-14"), mission("4", 2, "2026-01-05")] });
@@ -56,6 +56,12 @@ describe("widgets du créateur", () => {
     expect(g).toMatchObject({ ligne: "En janvier", ton: "ok", verse: "2026-01-12" });
     expect(g?.valeur.replace(/\s/g, " ")).toBe("1 250 €");
     expect(etatCreateur({ ...x, gains: { coming: 300, lines: [] } }).argent).toMatchObject({ ligne: "À venir", ton: "" });
+  });
+  it("ses rendez-vous d'aujourd'hui et de demain, sur son planning", () => {
+    const e = etatCreateur({ ...x, events: [ev("b", "2026-01-14", "10:00", "Shooting Alba"), ev("a", "2026-01-13", "16:00"), ev("c", "2026-01-16", "10:00")] });
+    expect(e.rdv.map((r) => r.id)).toEqual(["a", "b"]);
+    expect(e.rdv[0]).toMatchObject({ genre: "meeting", journee: false });
+    expect(e.rdv[0].url).toContain("tab=planning");
   });
   it("les tâches suivies par l'agence ne sont pas à cocher", () => {
     const e = etatCreateur({ ...x, todos: [{ ...todo("a", null), source: "agency", pour_createur: false }, { ...todo("b", null), source: "creator" }] });

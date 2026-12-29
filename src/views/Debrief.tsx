@@ -38,6 +38,7 @@ import { EMPTY, fmtDay, todayISO } from "@/lib/dates";
 import { keyboardProps } from "@/lib/inputKeyboard";
 import { CreatorPickerField } from "@/components/ui/creator-picker";
 import { LoadingBar, LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /** Une petite statistique de campagne (label / valeur). */
 type Kpi = { l: string; v: string };
@@ -945,7 +946,7 @@ export function Debrief() {
         <TextField label="Clics" value={clics} onChange={setClics} placeholder="9 200" className="sm:min-w-[110px] flex-1" />
         <TextField label="Ventes attribuées" value={ventes} onChange={setVentes} placeholder="310" className="sm:min-w-[130px] flex-1" />
         <label className="flex min-w-full flex-col gap-1.5">
-          <span className="text-[11px] font-medium text-muted-foreground">Points forts (un par ligne)</span>
+          <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Points forts (un par ligne)</TitreChamp></span>
           <textarea
             value={highlightsText}
             onChange={(e) => setHighlightsText(e.target.value)}
@@ -955,7 +956,7 @@ export function Debrief() {
           />
         </label>
         <label className="flex min-w-full flex-col gap-1.5">
-          <span className="text-[11px] font-medium text-muted-foreground">Et ensuite ? Proposition de renouvellement (fin du bilan, facultatif)</span>
+          <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Et ensuite ? Proposition de renouvellement (fin du bilan, facultatif)</TitreChamp></span>
           <textarea
             value={renewal}
             onChange={(e) => setRenewal(e.target.value)}
@@ -1146,11 +1147,11 @@ export function Debrief() {
             <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1">
-                  <span className="text-[11px] font-medium text-muted-foreground">Email de la marque</span>
+                  <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Email de la marque</TitreChamp></span>
                   <input value={shareTo} onChange={(e) => setShareTo(e.target.value)} {...keyboardProps("email")} placeholder="contact@marque.com" className="rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="text-[11px] font-medium text-muted-foreground">Objet</span>
+                  <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Objet</TitreChamp></span>
                   <input value={shareSubject} onChange={(e) => setShareSubject(e.target.value)} className="rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" />
                 </label>
               </div>

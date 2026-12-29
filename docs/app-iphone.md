@@ -85,7 +85,8 @@ Codés et essayés dans le simulateur le 29 décembre 2026. Règles :
 - créateur : contenu validé, nouveau brief, rappel de publication, versement envoyé, évènement ;
 - widgets agence : Prochain, À encaisser (fondateurs seulement), Ma journée (moyen, grand),
   À traiter ; widgets créateur : À publier, Mes gains, Mes missions, À faire ;
-- écran verrouillé : le prochain rendez-vous ou la prochaine publication, et deux compteurs ;
+- écran verrouillé : « Prochain » (sous l'heure, ou en une ligne au-dessus), « Ma journée » et deux
+  ronds, voir plus bas ;
 - montants masqués quand l'iPhone est verrouillé ; tâches à cocher dans le widget.
 
 **Dessin des widgets** (refait le 29 décembre 2026, sur un modèle donné par Marc) : une phrase en
@@ -97,6 +98,14 @@ grande taille qui tient (`Ajuste`), rien n'est jamais coupé.
 - Vrai verre d'Apple (le fond d'écran se voit à travers) : seulement si l'écran d'accueil de l'iPhone
   est en « Transparent » (appui long › Modifier › Personnaliser). iOS ne laisse aucune app le forcer.
   Sinon, « Verre » donne un gris dépoli opaque (vu dans le simulateur, iOS 27).
+
+**Écran verrouillé** (refait le 29 décembre 2026) : une icône d'Apple au trait, ce qui compte en gras,
+le reste en doux. Jamais de montant. `Etat.suivant` choisit quoi dire : le prochain rendez-vous
+d'aujourd'hui ou de demain, sinon la prochaine publication (elle passe devant si elle tombe un jour
+avant), sinon la tâche la plus urgente. Dans l'heure qui précède un rendez-vous, une barre avance
+toute seule jusqu'à son début. Ronds : agence, tâches du jour et mails ; créateur, jours avant sa
+publication (l'arc se remplit la dernière semaine) et ce qu'il a à faire. Pour les mettre : appui long
+sur l'écran verrouillé › Personnaliser › Écran verrouillé, puis toucher la zone sous l'heure.
 
 ### Où est le code
 
@@ -113,6 +122,17 @@ grande taille qui tient (`Ajuste`), rien n'est jamais coupé.
   `src/lib/notifNative.ts` : page ouverte au toucher et boutons de l'appui long.
 - `supabase/functions/_shared/apns.ts` et `apnsPayload.ts` : l'envoi par Apple, branché dans
   `push.ts`. Le Web Push du site ne change pas.
+
+### Notifications d'office côté créateur (29 décembre 2026)
+
+- À l'ouverture de l'app, `usePush().assurer()` inscrit l'iPhone sans rien demander : iOS accepte des
+  notifications « sans bruit » (rangées dans le centre de notifications, `.provisional`). La fenêtre
+  « Active les notifications » demande ensuite le vrai accord, dès la première arrivée puis tous les
+  3 jours (`src/lib/notifIncitation.ts`). Refusées : « Autoriser » ouvre les Réglages de l'iPhone.
+- Déconnexion : `seDeconnecter` retire d'abord l'adresse de cet iPhone, qui ne peut être qu'au nom
+  d'un seul compte.
+- L'agence voit qui est prévenu : Paramètres › Activité et alertes › « Créateurs prévenus », et la
+  fiche du créateur.
 
 ### À savoir
 

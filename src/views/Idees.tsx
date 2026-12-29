@@ -33,6 +33,7 @@ import { fmtDay, todayISO } from "@/lib/dates";
 import { dateIdeeAuPlanning } from "@/lib/ideesPlanningDb";
 import { ORIGINE_LABEL, etatEcheance, lireOrigine } from "../../supabase/functions/_shared/idees.ts";
 import { LoadingBar, LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 type Row = {
   id: string;
@@ -357,7 +358,7 @@ export function Idees() {
             onClear={() => { setStatusFilter(ALL_STATUS); setCreatorFilter(""); }}
             extra={creators.length > 0 ? (
               <div className="flex flex-col gap-2">
-                <span className="text-[12px] font-medium text-muted-foreground">Créateur</span>
+                <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Créateur</TitreChamp></span>
                 <Select value={creatorFilter} onValueChange={setCreatorFilter}>
                   <SelectTrigger icon={UserRound} className="h-10 w-full min-w-[220px] rounded-xl bg-surface sm:w-auto" placeholder="Tous les créateurs" />
                   <SelectContent>
@@ -406,7 +407,7 @@ export function Idees() {
               >
                 {editId === row.id ? (
                   <div className="flex flex-col gap-2">
-                    <span className="text-[11px] font-medium text-muted-foreground">Modifier l'idée</span>
+                    <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Modifier l'idée</TitreChamp></span>
                     <textarea
                       value={editText}
                       onChange={(e) => setEditText(e.target.value)}
@@ -499,7 +500,7 @@ export function Idees() {
                 {/* Commentaire (agence) */}
                 {editNoteId === row.id ? (
                   <div className="mt-3 flex flex-col gap-2 rounded-xl border border-border bg-panel p-3">
-                    <span className="text-[11px] font-medium text-muted-foreground">Commentaire</span>
+                    <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Commentaire</TitreChamp></span>
                     <textarea
                       value={editNoteText}
                       onChange={(e) => setEditNoteText(e.target.value)}

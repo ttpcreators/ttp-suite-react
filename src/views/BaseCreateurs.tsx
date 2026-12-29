@@ -16,6 +16,7 @@ import { FilterPanel } from "@/components/ui/filter-panel";
 import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { IosGroup, IosRow, IosSwitch } from "@/components/mobile/ios-shell";
 import { HelpTip } from "@/components/ui/help-tip";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { hasardSlug, moisCourant, moisDecale, moisLabel } from "../../supabase/functions/_shared/disposDuMois.ts";
 import { genererDisposDuMois } from "../../supabase/functions/_shared/disposDuMoisDb.ts";
 
@@ -496,15 +497,15 @@ function CreatorDetail({ c, onMeta, onScouting, onRetirer, onRemettre }: Paramet
         </div>
       </div>
       <div className="flex flex-col gap-2">
-        <label className="text-[12px] font-medium text-muted-foreground" htmlFor={`n-${c.username}`}>Niche</label>
+        <label className="text-[12px] font-medium text-muted-foreground" htmlFor={`n-${c.username}`}><TitreChamp>Niche</TitreChamp></label>
         <select id={`n-${c.username}`} value={niche} onChange={(e) => setNiche(e.target.value)} className={IN}>
           <option value="">{c.guessed && c.niche ? `Devinée : ${c.niche}` : "Pas de niche"}</option>
           {CREATOR_NICHES.map((n) => <option key={n.label} value={n.label}>{n.label}</option>)}
         </select>
-        <label className="text-[12px] font-medium text-muted-foreground" htmlFor={`v-${c.username}`}>Ville</label>
+        <label className="text-[12px] font-medium text-muted-foreground" htmlFor={`v-${c.username}`}><TitreChamp>Ville</TitreChamp></label>
         <input id={`v-${c.username}`} value={ville} onChange={(e) => setVille(e.target.value)} list="base-villes" placeholder="Ex. Lyon" className={IN} />
         <datalist id="base-villes">{VILLES.map((v) => <option key={v} value={v} />)}</datalist>
-        <label className="text-[12px] font-medium text-muted-foreground" htmlFor={`o-${c.username}`}>Note de l'agence</label>
+        <label className="text-[12px] font-medium text-muted-foreground" htmlFor={`o-${c.username}`}><TitreChamp>Note de l'agence</TitreChamp></label>
         <textarea id={`o-${c.username}`} value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="Jamais montrée aux marques" className="rounded-[20px] border border-border bg-surface px-3 py-2 text-[13px] text-foreground outline-none focus:border-primary" />
         <button type="button" onClick={() => void save()} className="h-9 rounded-full bg-primary text-[13px] font-semibold text-primary-foreground">Enregistrer</button>
       </div>

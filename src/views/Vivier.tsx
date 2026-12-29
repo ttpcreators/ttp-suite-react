@@ -49,6 +49,7 @@ import { Overlay } from "@/components/mobile/ios-sheet";
 import { useNavSub, useSetNavSub } from "@/lib/navSub";
 import { CREATOR_NICHES, SPORTS, guessNiche } from "@/lib/niche";
 import { LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /**
  * VIVIER créateurs (hors roster) : répertoire de créateurs à SOLLICITER pour des
@@ -1050,7 +1051,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
               <>
                 <TextField label="Club / équipe" value={fClub} onChange={setFClub} placeholder="Ex : PSG, Stade Toulousain" className="min-w-[180px] flex-1" />
                 <div className="flex min-w-[220px] flex-1 flex-col gap-1">
-                  <span className="text-[12px] font-medium text-muted-foreground">Niveau</span>
+                  <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Niveau</TitreChamp></span>
                   <div className="flex flex-wrap gap-1.5">
                     {LEVELS.map((l) => (
                       <button key={l} type="button" aria-pressed={fLevel === l} onClick={() => setFLevel(fLevel === l ? "" : l)}

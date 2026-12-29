@@ -3,6 +3,7 @@ import { Spin } from "@/components/ui/loader";
 import { InstagramIcon } from "@/components/ui/canal-icons";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { toast } from "@/components/ui/toast";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { igLien } from "@/lib/instagram";
 import { messageRelanceIg, type EtatIgRoster } from "@/lib/igIncitation";
 import { cn } from "@/lib/utils";
@@ -99,7 +100,7 @@ export function IgRelancePastille({ nom, lang, etat, founder }: {
         </button>
       </PopoverAnchor>
       <PopoverContent align="end" className="w-[min(22rem,calc(100vw-2rem))] p-3" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-1.5 text-[12px] font-medium text-muted-foreground">Message de relance</div>
+        <div className="mb-1.5 text-[12px] font-medium text-muted-foreground"><TitreChamp>Message de relance</TitreChamp></div>
         <textarea
           readOnly
           value={texte ?? ""}

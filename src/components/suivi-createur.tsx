@@ -12,6 +12,7 @@ import { Plus, Trash2, X } from "@/components/icons";
 import { DateInput } from "@/components/ui/date-range-picker";
 import { Picker } from "@/components/ui/form";
 import { toast } from "@/components/ui/toast";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { fmtDay } from "@/lib/dates";
 import { MEMOIRE_CATEGORIES, MEMOIRE_INFO_MAX, categorieRefusee, noteAEcrire, noteEnTete, notesDe, rangerMemoire, repliAncien, type NoteMemoire } from "@/lib/memoireCreateur";
 import { supabase } from "@/lib/supabase";
@@ -291,16 +292,16 @@ export function ASavoir({ name }: { name: string }) {
         >
           <div className="grid gap-3 @[30rem]:grid-cols-2">
             <div className="flex min-w-0 flex-col gap-1.5">
-              <span className={LBL}>Catégorie</span>
+              <span className={LBL}><TitreChamp>Catégorie</TitreChamp></span>
               <Picker ariaLabel="Catégorie de la note" placeholder="Choisir" value={categorie} onChange={setCategorie} options={[...MEMOIRE_CATEGORIES]} />
             </div>
             <label className="flex min-w-0 flex-col gap-1.5">
-              <span className={LBL}>Date, s'il y en a une</span>
+              <span className={LBL}><TitreChamp>Date, s'il y en a une</TitreChamp></span>
               <DateInput value={date} onChange={setDate} ariaLabel="Date de la note" className={cn(CHAMP, "h-[42px]")} />
             </label>
           </div>
           <label className="mt-3 flex flex-col gap-1.5">
-            <span className={LBL}>Ce qu'il faut retenir</span>
+            <span className={LBL}><TitreChamp>Ce qu'il faut retenir</TitreChamp></span>
             <textarea
               ref={texte}
               value={info}

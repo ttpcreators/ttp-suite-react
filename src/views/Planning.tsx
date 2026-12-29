@@ -12,6 +12,7 @@ import { useLiveKey } from "@/lib/useLive";
 import { getCache, setCache } from "@/lib/viewCache";
 import { toISODate, todayISO } from "@/lib/dates";
 import { notifyCreator } from "@/lib/push";
+import { prevenirRdv } from "@/lib/rdvNotifDb";
 import { evenementInterne } from "@/lib/todoVisibility";
 import { FolderTabs, type FolderTabItem } from "@/components/ui/folder-tabs";
 import { useVisitedTabs } from "@/lib/useVisitedTabs";
@@ -326,7 +327,9 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
   const onUpdate = async (id: string, patch: Partial<Ev>): Promise<boolean> => {
     const dbPatch: Record<string, unknown> = { ...patch };
     if (patch.date) dbPatch.day = Number(patch.date.split("-")[2]) || 1;
+    const avant = rows?.find((r) => r.id === id);
     if (await dbUpdate("events", id, dbPatch)) {
+      if (avant) prevenirRdv(avant, { ...avant, ...patch });
       setRows((prev) => (prev ?? []).map((r) => (r.id === id ? { ...r, ...patch } : r)));
       toast("Événement modifié ✓");
       return true;
@@ -336,7 +339,9 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
   };
 
   const onDelete = async (id: string): Promise<boolean> => {
+    const avant = rows?.find((r) => r.id === id);
     if (await dbDelete("events", id)) {
+      prevenirRdv(avant, null);
       setRows((prev) => (prev ?? []).filter((r) => r.id !== id));
       toast("Supprimé définitivement");
       return true;
