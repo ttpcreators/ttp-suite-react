@@ -495,12 +495,12 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
                       {c.handle}
                       {c.niche && <span className="md:hidden"> · {c.niche}</span>}
                       {(() => {
-                        // Fiche incomplète : « Fiche 57 % » (orange sous le seuil), détail dans la fiche.
+                        // Fiche incomplète : « Fiche 57 % » (orange sous le seuil), détail dans la fiche. App iPhone : la place manque, dans la fiche seulement.
                         if (!c.fiche) return null; // roster en cache d'une version précédente
                         const f = ficheCompletude(c.fiche, signes);
                         if (f.pct >= 100) return null;
                         return (
-                          <span className={cn("tabular-nums", f.pct < SEUIL_FICHE && TONE_TEXT.wait)} title={`Manque : ${f.manque.map((m) => m.label.toLowerCase()).join(", ")}`}>
+                          <span className={cn("tabular-nums iphone:hidden", f.pct < SEUIL_FICHE && TONE_TEXT.wait)} title={`Manque : ${f.manque.map((m) => m.label.toLowerCase()).join(", ")}`}>
                             {c.handle || c.niche ? " · " : ""}Fiche {f.pct} %
                           </span>
                         );

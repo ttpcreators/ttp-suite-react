@@ -3,7 +3,7 @@ import { useStickyState } from "@/lib/useStickyState";
 import { estAppNative, estMiseEnPageIphone } from "@/lib/appNative";
 import { lazyImport, preparerPage } from "@/lib/appUpdate";
 import { prechargerPages } from "@/lib/prechargePages";
-import { TtpMail, TtpMore, TtpStar, TtpContacts, TtpEvolution, TtpFiles, TtpGains, TtpGuide, TtpHome, TtpIdea, TtpMediakit, TtpMission, TtpPlanning, TtpRoad, TtpTodo, TtpLinked, TtpSettings } from "@/components/icons/ttp-icons";
+import { TtpMail, TtpMore, TtpStar, TtpContacts, TtpEvolution, TtpFiles, TtpGains, TtpGuide, TtpHome, TtpIdea, TtpMediakit, TtpCollabs, TtpPlanning, TtpRoad, TtpTodo, TtpLinked, TtpSettings } from "@/components/icons/ttp-icons";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, lazy, Suspense, type ComponentProps, type ReactNode } from "react";
 
 import { motion, AnimatePresence } from "motion/react";
@@ -228,7 +228,7 @@ type Tab = CsTab;
  * Les ids de groupe sont préfixés `cs-` pour ne pas partager l'état d'ouverture
  * (localStorage) avec les groupes de l'espace agence.
  */
-const ICONES_BARRE = { accueil: TtpHome, missions: TtpMission, todo: TtpTodo, mails: TtpMail };
+const ICONES_BARRE = { accueil: TtpHome, missions: TtpCollabs, todo: TtpTodo, mails: TtpMail };
 const CREATOR_GROUPS: {
   id: string;
   label: string;
@@ -243,7 +243,7 @@ const CREATOR_GROUPS: {
     icon: LayoutDashboard,
     items: [
       { id: "accueil", label: "Accueil", icon: TtpHome },
-      { id: "missions", label: "Collabs", icon: TtpMission },
+      { id: "missions", label: "Collabs", icon: TtpCollabs },
       { id: "gains", label: "Gains", icon: TtpGains },
       // Messages (boîte mail) : section activée par l'agence (sinon un message l'explique).
       { id: "mails", label: "Mail", icon: TtpMail },
@@ -4074,7 +4074,7 @@ export function CreatorSpace({
               discussions === null ? (
                 <SkeletonList count={2} label={t("Chargement")} />
               ) : discussions.length === 0 ? (
-                <EmptyState className={CARTE_VIDE} icon={TtpMission} title={t("Rien en discussion pour l'instant.")} text={t("Ton agence te prévient dès qu'une marque s'intéresse.")} />
+                <EmptyState className={CARTE_VIDE} icon={TtpCollabs} title={t("Rien en discussion pour l'instant.")} text={t("Ton agence te prévient dès qu'une marque s'intéresse.")} />
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   {discussions.map((d) => (

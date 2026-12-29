@@ -209,7 +209,7 @@ pour toute l'équipe dans Paramètres → Apparence → « Couleurs des classeur
 
 | Dossier | Contenu |
 |---|---|
-| `icons/` | `index.ts` : seule source d'icônes de l'app (réexporte `lucide-react` et remplace les icônes courantes par les icônes TTP) ; `ttp-icons.tsx` : icônes `Ttp*` dessinées pour l'app. |
+| `icons/` | `index.ts` : seule source d'icônes, app et site (réexporte `lucide-react` et remplace tout ce qui a un corps par la version pleine) ; `ttp-icons.tsx` : les icônes pleines (dessins Phosphor, MIT) ; `icons.test.ts` : liste des signes qui restent au trait. |
 | `contracts/` | `contracts-home.tsx` (page d'arrivée Contrats), `contract-ui.tsx` (réglages, document), `contract-relance.tsx` (relancer une signature). |
 | `mobile/` | Affichage iPhone : `ios-shell` (barre d'onglets, barre de titre, groupes), `ios-sheet` (feuilles, cachées avec leur page quand elle passe en arrière-plan), `more-screen` (écran « Plus »), `swipe-row`, `pull-to-refresh`, `offline-banner` (« Hors connexion » et mention « À jour à … » de la copie de l'appareil), `kept-page` (page d'un onglet du bas gardée ouverte et cachée : rafraîchissements, vidéos, animations et « + » de la barre de titre en pause tant qu'elle est cachée). |
 | `ui/` | Briques d'interface (voir ci-dessous). |

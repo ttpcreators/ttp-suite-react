@@ -28,7 +28,7 @@ export function initBarreNative(): void {
 
 /**
  * Les icônes de la barre et du menu « + » sont celles d'iOS (SF Symbols), comme dans une app
- * d'Apple (Marc, 29/12/2026). Pleines dans la barre, au trait dans le menu. Sans symbole ici, ou
+ * d'Apple (Marc, 29/12/2026). Pleines partout, comme le reste de l'app. Sans symbole ici, ou
  * sur un iOS qui ne le connaît pas, l'icône de la barre web est dessinée à sa place.
  */
 const SYMBOLES: Record<string, string> = {
@@ -40,17 +40,17 @@ const SYMBOLES: Record<string, string> = {
   "onglet:createurs": "person.2.fill",
   "onglet:mails": "envelope.fill",
   "onglet:todo": "checkmark.circle.fill",
-  "action:todo:new": "checkmark.circle",
-  "action:mail:new": "envelope",
+  "action:todo:new": "checkmark.circle.fill",
+  "action:mail:new": "envelope.fill",
   "action:event:new": "calendar",
-  "action:collab:new": "briefcase",
-  "action:brief:new": "doc.text",
-  "action:contact:new": "person.crop.circle",
-  "action:roster:new": "person.badge.plus",
-  "action:tache": "checkmark.circle",
-  "action:idee": "lightbulb",
-  "action:gains": "eurosign.circle",
-  "action:mediakit": "photo",
+  "action:collab:new": "briefcase.fill",
+  "action:brief:new": "doc.text.fill",
+  "action:contact:new": "person.crop.circle.fill",
+  "action:roster:new": "person.fill.badge.plus",
+  "action:tache": "checkmark.circle.fill",
+  "action:idee": "lightbulb.fill",
+  "action:gains": "eurosign.circle.fill",
+  "action:mediakit": "photo.fill",
   "action:menu": "line.3.horizontal",
 };
 const symbole = (cle: string): string | null => SYMBOLES[cle] ?? null;

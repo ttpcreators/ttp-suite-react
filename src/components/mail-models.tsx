@@ -90,7 +90,7 @@ export function ModelPicker({ vars, onPick, className }: { vars?: ModelVars; onP
                           title={fav ? "Retirer des favoris" : "Ajouter aux favoris"}
                           className={cn("mr-1 grid h-7 w-7 shrink-0 place-items-center rounded-md transition-opacity", fav ? "text-primary" : "text-faint opacity-0 hover:text-foreground group-hover/m:opacity-100 focus-visible:opacity-100 max-sm:opacity-100")}
                         >
-                          <Star className={cn("h-3.5 w-3.5", fav && "fill-current")} />
+                          <Star className="h-3.5 w-3.5" fill={fav ? "currentColor" : "none"} />
                         </button>
                       </div>
                     );

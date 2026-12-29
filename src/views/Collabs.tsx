@@ -1,4 +1,5 @@
 import { RetourFiche } from "@/components/mobile/retour-fiche";
+import { estMiseEnPageIphone } from "@/lib/appNative";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { TtpClock, TtpContacts, TtpGains, TtpNote, TtpPackage, TtpTrophy } from "@/components/icons/ttp-icons";
@@ -1251,7 +1252,7 @@ export function Collabs() {
     // Ce que dit chaque collab (mêmes textes que la liste du détail) et si elle est en retard.
     const infos = new Map<string, { texte: string; court: string; retard: boolean }>();
     for (const g of rangerCollabs(list, actionDe, (r) => daysSince(reachedAt(r))))
-      for (const l of g.lignes) infos.set(l.row.id, { texte: l.texte, court: l.action.ligne ?? depuis(l.jours), retard: l.retard });
+      for (const l of g.lignes) infos.set(l.row.id, { texte: l.texte, court: (l.action.ligne ?? depuis(l.jours)).replace("À payer avant le ", estMiseEnPageIphone() ? "Échéance " : "À payer avant le "), retard: l.retard });
     const infoOf = (r: Row) => {
       const hit = infos.get(r.id);
       if (hit) return hit;
