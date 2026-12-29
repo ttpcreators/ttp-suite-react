@@ -57,8 +57,9 @@ TTP Suite is the internal work app of TTP Creators, a French talent agency. It i
 agency team and by the creators it represents (a limited, known audience).
 
 DISTRIBUTION
-We intend to distribute this app as an UNLISTED app, available only with a direct link. We are
-submitting the unlisted app request for this app. It is final, not a beta.
+We intend to distribute this app as an UNLISTED app, available only with a direct link. The unlisted
+app request will be sent separately, and the release is set to manual until then. It is final, not a
+beta.
 
 HOW TO REVIEW, NO ACCOUNT NEEDED
 1. Open the app. On the sign-in screen, tap "Voir la démo" (See the demo).
