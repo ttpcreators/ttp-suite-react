@@ -30,7 +30,7 @@
       return;
     }
     var duree = d.duree || 30;
-    document.getElementById("sous").textContent = duree + " minutes pour parler de votre projet et des créateurs qui y correspondent.";
+    deuxTons(document.getElementById("sous"), ["", duree + " minutes", " pour parler de ", "votre projet", " et des ", "créateurs", " qui y correspondent."]);
     zone.appendChild(el("h2", {}, "Quel jour vous arrange ?"));
     var jours = el("div", { class: "jours" });
     var heures = el("div", {});
@@ -48,6 +48,13 @@
     zone.appendChild(jours);
     zone.appendChild(heures);
     zone.appendChild(el("p", { class: "note bas" }, "Heures de Paris."));
+  }
+
+  /** Une phrase en deux tons : un morceau de liaison, un morceau fort, et ainsi de suite. */
+  function deuxTons(p, morceaux) {
+    p.textContent = "";
+    morceaux.forEach(function (m, i) { if (m) p.appendChild(i % 2 ? el("span", { class: "n" }, m) : document.createTextNode(m)); });
+    return p;
   }
 
   function presser(groupe, b) {
@@ -117,8 +124,8 @@
         ok.hidden = false;
         ok.appendChild(el("h2", {}, "C’est réservé"));
         ok.appendChild(el("p", { class: "quand" }, x.d.quand || ""));
-        ok.appendChild(el("p", {}, (x.d.duree || 30) + " minutes avec Marc, à l’heure de Paris."));
-        ok.appendChild(el("p", { class: "note" }, "L’invitation est partie à " + corps.email + ", avec le lien de la visio."));
+        ok.appendChild(deuxTons(el("p", { class: "note" }), ["", (x.d.duree || 30) + " minutes avec Marc", ", à l’heure de Paris."]));
+        ok.appendChild(deuxTons(el("p", { class: "note" }), ["L’invitation est partie à ", corps.email, ", avec le lien de la visio."]));
         ok.scrollIntoView({ block: "center" });
       })
       .catch(function () { erreur.textContent = "Connexion impossible. Réessayez dans un moment."; })

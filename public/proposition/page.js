@@ -26,6 +26,12 @@
   const titre = (id, t) => pose(id, t.fin ? `${fr(t.fin)} ` : "", t.gras ? h("b", {}, fr(t.gras)) : "");
   /** « Abonnés » devient « abonnés » derrière son chiffre ; un nom de réseau et « J’aime » gardent leur majuscule. */
   const suite = (s) => (/^(Instagram|TikTok|YouTube|Facebook|Snapchat|Reels?\b|J’)|^.\p{Lu}/u.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
+  // Deux tons dans une phrase : l'information en noir, les mots de liaison en gris.
+  const fort = (s) => h("span", { class: "n" }, s);
+  /** Les quantités et les dates ressortent : « 3 Reels et 9 stories », « pendant 3 mois ». « 293 B du CGI » n'en est pas une. */
+  const tons = (s) => fr(s).split(/(\d[\d\s.,]*(?:er\b)?\s?(?:%|€|\p{L}{3,}|ans?\b)(?:\s\d{4}\b)?)/u).map((x, i) => (i % 2 ? fort(x.replace(/\s/g, "\u00a0")) : x));
+  /** La première phrase en noir, la suite en gris (avec ses quantités en noir). */
+  const tete = (s) => { const m = /^(.+?[.!?…])\s+(.+)$/su.exec(String(s ?? "").trim()); return m ? [fort(fr(m[1])), " ", tons(m[2])].flat() : [fort(fr(s))]; };
   const court = (c) => c.nom.split(" ")[0];
 
   // Un visiteur connecté à TTP Suite est de la maison : rien n'est compté ni envoyé.
@@ -65,7 +71,7 @@
     if (rf) rf.checked = true;
     for (const e of document.querySelectorAll("[data-comparer]")) {
       const c = formule(e.dataset.comparer).comparer, x = c ? base(c.avec) * c.fois - base(e.dataset.comparer) : 0;
-      e.textContent = x > 0 && base(c.avec) ? fr(`${eur(x)} de moins que ${c.fois} fois « ${formule(c.avec).nom} ».`) : "";
+      e.replaceChildren(...(x > 0 && base(c.avec) ? [fort(`${eur(x)} de moins`), fr(` que ${c.fois} fois « ${formule(c.avec).nom} ».`)] : []));
     }
     for (const e of document.querySelectorAll("[data-li]")) e.classList.toggle("on", e.dataset.li === f);
     $("total").textContent = f && total(f) ? eur(total(f)) : "Sur devis";
@@ -106,8 +112,8 @@
     // Un grand titre long rapetisse au lieu de déborder.
     const long = Math.max(...`${o.fin} ${o.gras}`.split(/\s+/).map((m) => m.length), (o.fin.length + o.gras.length) / 3.4);
     $("titre").style.setProperty("--t", Math.min(1, 11 / Math.max(1, long)).toFixed(3));
-    $("phrase").textContent = fr(o.phrase);
-    pose("mentions", o.legende ? fr(o.legende) : "", o.legende && P.validite ? h("br") : "", P.validite ? `Valable jusqu’au ${jourFr(P.validite)}` : "");
+    pose("phrase", tete(o.phrase));
+    pose("mentions", o.legende ? fr(o.legende) : "", o.legende && P.validite ? h("br") : "", P.validite ? tons(`Valable jusqu’au ${jourFr(P.validite)}`) : "");
 
     // L'idée
     const T = P.idee.temps;
@@ -119,7 +125,7 @@
     $("idee").style.setProperty("--n", T.length);
     const repli = P.createurs[0]?.photo || "";
     pose("ecran", T.map((t, i) => (t.video ? film(t.video, t.image) : t.image || repli ? image(t.image || repli, "") : h("div", { class: "mot" }, String(i + 1)))));
-    pose("temps", T.map((t) => h("li", {}, h("h3", {}, fr(t.titre)), h("p", {}, fr(t.texte)))));
+    pose("temps", T.map((t) => h("li", {}, h("h3", {}, fr(t.titre)), h("p", {}, tons(t.texte)))));
     pose("regle", T.map(() => h("i")));
     const secondes = T.reduce((s, t) => s + t.secondes, 0);
     let reste = secondes;
@@ -131,10 +137,10 @@
     pose("qui", P.createurs.map((c) => h("section", { class: "qui" },
       h("figure", {}, c.photo ? image(c.photo, `Portrait de ${c.nom}`) : h("div", { class: "att" }, h("span", {}, ""), h("b", { "aria-hidden": "true" }, court(c)))),
       h("div", { class: "dit" },
-        h("div", {}, h("h3", {}, fr(c.nom)), c.compte ? h("p", { class: "at" }, fr(c.compte)) : "", c.accroche ? h("p", { class: "pq" }, fr(c.accroche)) : ""),
-        h("div", {}, h("ul", { class: "dits" }, (c.vues ? [{ valeur: c.vues, nom: c.vuesNom }] : []).concat(c.chiffres).map((x) => h("li", {}, h("b", {}, fr(x.valeur)), ` ${suite(fr(x.nom))}`))),
+        h("div", {}, h("h3", {}, fr(c.nom)), c.compte ? h("p", { class: "at" }, fr(c.compte)) : "", c.accroche ? h("p", { class: "pq" }, tete(c.accroche)) : ""),
+        h("div", {}, h("ul", { class: "dits" }, (c.vues ? [{ valeur: c.vues, nom: c.vuesNom }] : []).concat(c.chiffres).map((x) => { const [un, ...r] = suite(fr(x.nom)).split(" "); return h("li", {}, fort(`${fr(x.valeur)} ${un}`), r.length ? ` ${r.join(" ")}` : ""); })),
           h("button", { class: "t", "data-qui": c.cle }, P.createurs.length > 1 ? `Voir les formules avec ${court(c)}` : "Voir les formules"))))));
-    $("source").textContent = fr(P.source);
+    pose("source", tons(P.source));
 
     // Les formules
     titre("tFormules", P.titres.formules);
@@ -142,24 +148,24 @@
     pose("avec", P.createurs.map((c) => h("label", {}, h("input", { type: "radio", name: "qui", value: c.cle, id: `r-${c.cle}` }), h("span", {}, `Avec ${court(c)}`))));
     const visuels = [...T.map((t) => t.image), ...P.createurs.map((c) => c.photo)].filter(Boolean);
     $("dvPour").textContent = `Proposition pour ${P.marque}`;
-    $("dvDate").textContent = P.validite ? `Valable jusqu’au ${jourFr(P.validite)}` : "";
+    pose("dvDate", P.validite ? tons(`Valable jusqu’au ${jourFr(P.validite)}`) : "");
     pose("liste", P.formules.map((x) => h("label", { class: "li", "data-li": x.id },
       h("input", { type: "radio", name: "formule", value: x.id, id: `f-${x.id}` }),
       h("span", { class: "nom" }, fr(x.nom)), h("span", { class: "prix", "data-prix": x.id }),
-      x.contenu ? h("span", { class: "quoi" }, fr(x.contenu)) : "",
-      h("span", { class: "plus" }, x.phrase ? h("span", {}, fr(x.phrase)) : "", x.comparer ? h("span", { "data-comparer": x.id }) : "",
+      x.contenu ? h("span", { class: "quoi" }, tons(x.contenu)) : "",
+      h("span", { class: "plus" }, x.phrase ? h("span", {}, tete(x.phrase)) : "", x.comparer ? h("span", { "data-comparer": x.id }) : "",
         x.mois.length > 1 ? h("span", { class: "bande" }, x.mois.map((m, i) => h("span", {}, visuels.length ? image(visuels[i % visuels.length], "") : "", fr(m)))) : "",
-        x.mois.length > 1 && x.parMois ? h("span", { class: "rythme" }, `${fr(x.parMois)} à chaque fois`) : ""))));
+        x.mois.length > 1 && x.parMois ? h("span", { class: "rythme" }, tons(x.parMois), " à chaque fois") : ""))));
     const mois = Math.max(0, ...P.formules.map((x) => x.mois.length));
     pose("bob", Array.from({ length: mois }, (_, i) => h("figure", {}, h("div", {}, visuels.length ? image(visuels[i % visuels.length], "") : h("span", { class: "num" }, String(i + 1))), h("figcaption"))));
     $("blocOpt").hidden = !P.options.length;
-    pose("opts", P.options.map((x) => { const c = h("input", { type: "checkbox", value: x.id }); c.checked = opt.has(x.id); return h("label", {}, c, h("b", {}, fr(x.nom)), h("small", {}, fr(x.detail)), h("i", { "data-e": x.id })); }));
+    pose("opts", P.options.map((x) => { const c = h("input", { type: "checkbox", value: x.id }); c.checked = opt.has(x.id); return h("label", {}, c, h("b", {}, fr(x.nom)), h("small", {}, tons(x.detail)), h("i", { "data-e": x.id })); }));
 
     // La suite
     titre("tSuite", P.titres.suite);
-    pose("suite", P.suite.map((e) => h("li", {}, h("h3", {}, fr(e.titre)), h("p", {}, fr(e.texte)))));
+    pose("suite", P.suite.map((e) => h("li", {}, h("h3", {}, fr(e.titre)), h("p", {}, tons(e.texte)))));
     const cond = [...P.conditions, P.validite ? `Cette proposition est réservée à ${P.marque}, jusqu'au ${jourFr(P.validite)}.` : ""].filter(Boolean);
-    $("cond").textContent = cond.map((c) => fr(c)).join(" ");
+    pose("cond", tons(cond.join(" ")));
     titre("tQuestion", P.titres.question);
 
     $("attente").hidden = true;

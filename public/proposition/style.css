@@ -1,6 +1,6 @@
 /* La page de vente privée d'une marque (docs/pages-de-vente.md). Charte TTP : bordeaux ou blanc, jamais de rose ni de teinte entre les deux, Bricolage Grotesque. Jamais de fond noir, des titres mesurés et peu gras, rien qui « fasse IA » (Marc, 29 décembre 2026) : une seule graisse par titre, les prix sur une feuille de devis, la question comme un mot à Marc, des coins droits, des photos bord à bord. */
 @font-face{font-family:"Bricolage Grotesque";src:url(/fonts/bricolage-grotesque.woff) format("woff");font-weight:200 800;font-display:swap}
-:root{color-scheme:light;--bx:#49060E;--ink:#0B0B0D;--g:#5C5C62;--l:#DCDCDF;--bxh:#6B1520;--pad:clamp(20px,4.4vw,72px);--e:cubic-bezier(.16,1,.3,1)}
+:root{color-scheme:light;--bx:#49060E;--ink:#0B0B0D;--g:#6E6E73;--l:#DCDCDF;--bxh:#6B1520;--pad:clamp(20px,4.4vw,72px);--e:cubic-bezier(.16,1,.3,1)}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{margin:0;background:#fff;color:var(--ink);font:400 17px/1.55 "Bricolage Grotesque","Helvetica Neue",Arial,sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased;overflow-x:clip}
@@ -60,8 +60,11 @@ h1 span,h1 b{display:block}
 .dit{display:flex;flex-direction:column;justify-content:space-between;gap:40px;padding:clamp(32px,4.4vw,72px) var(--pad)}
 .dit h3{font-size:clamp(28px,2.6vw,40px);line-height:1.08;letter-spacing:-.025em}
 .dit .at{color:var(--g);margin-top:8px}.dit .pq{font-size:clamp(19px,1.6vw,24px);line-height:1.4;letter-spacing:-.02em;margin-top:28px;max-width:30ch}
+/* Deux tons dans une phrase (page.js : tons et tete) : l'information en noir, le reste en gris */
+.n{color:var(--ink)}
+.dits,.dit .pq,#phrase{color:var(--g)}
 .dits{display:grid;gap:10px;font-size:clamp(18px,1.45vw,21px);line-height:1.35;letter-spacing:-.01em}
-.dits b{font-weight:400;color:var(--bx)}.dits li:first-child{font-size:clamp(28px,2.7vw,42px);line-height:1.14;letter-spacing:-.025em;margin-bottom:10px;max-width:16ch}
+.dits li:first-child{font-size:clamp(28px,2.7vw,42px);line-height:1.14;letter-spacing:-.025em;margin-bottom:10px;max-width:16ch}
 dl div{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-top:1px solid var(--l)}
 dl div:last-child{border-bottom:1px solid var(--l)}
 dd{flex:none;font-weight:500;font-variant-numeric:tabular-nums}
@@ -86,7 +89,7 @@ dd{flex:none;font-weight:500;font-variant-numeric:tabular-nums}
 .nom,.prix{font-size:clamp(21px,1.7vw,25px);line-height:1.25;letter-spacing:-.02em}.on .nom,.on .prix{color:var(--bx)}
 .prix,.total,#opts i{font-variant-numeric:tabular-nums;white-space:nowrap}
 .quoi,.plus{grid-column:2/-1;color:var(--g)}.quoi{margin-top:2px}
-.plus{display:none}.on .plus{display:grid;gap:6px;margin-top:6px;color:var(--ink)}.plus [data-comparer]{color:var(--bx)}
+.plus{display:none}.on .plus{display:grid;gap:6px;margin-top:6px}
 .bande,.rythme{display:none}
 #blocOpt{margin-top:22px}#blocOpt h3{font-size:17px;color:var(--g);letter-spacing:-.01em;margin-bottom:4px}
 #opts label{padding:9px 0}#opts input{border-radius:3px;margin-top:1px}
