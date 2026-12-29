@@ -1,7 +1,7 @@
 // ============================================================================
 // proposition/index.ts : la page de vente privée d'une marque (app.ttpcreators.pro/proposition/).
 // ----------------------------------------------------------------------------
-// GET  ?p=<jeton> → { page } : la version mise en ligne, champ par champ (pagePublique). Lien
+// GET  ?p=<lien> → { page } : la version mise en ligne, champ par champ (pagePublique). Lien
 //        inconnu, brouillon, coupé ou expiré : la même réponse 404, pour ne rien apprendre.
 //        Lire la page ne compte RIEN et ne prévient personne.
 // POST { p, type } →
@@ -14,14 +14,14 @@
 //        Choix et question : Telegram de Marc, push de l'agence, une tâche, et Alfred est prévenu.
 //        Le texte du visiteur ne va que dans l'app, jamais dans une notification.
 // Aucune adresse IP, aucun appareil, aucun cookie : ni gardés, ni écrits dans les journaux.
-// AUTH : verify_jwt = false (page publique). Garde-fous : CORS app seulement, jeton de 244 bits, piège
+// AUTH : verify_jwt = false (page publique). Garde-fous : CORS app seulement, lien au hasard (48 bits, page fermée après sa date), piège
 // à robots, un envoi = une ligne (proposition_id, cle), plafonds par page et par jour.
 // Règles : _shared/pageVente.ts. Page : public/proposition/.
 // ============================================================================
 
 import { getServiceClient } from "../_shared/google.ts";
 import { APP_ORIGIN, ligneOuvrir } from "../_shared/lienApp.ts";
-import { JETON, PLAFONDS, alerte, cleOuverture, etatPage, lireEnvoi, lirePage, montant, pagePublique, type Envoi } from "../_shared/pageVente.ts";
+import { PLAFONDS, alerte, cleOuverture, etatPage, lireEnvoi, lireLien, lirePage, montant, pagePublique, type Envoi } from "../_shared/pageVente.ts";
 import { makePayload, pushReady, sendTo } from "../_shared/push.ts";
 import { couper } from "../_shared/texteSur.ts";
 import { envoyerAlerte } from "../_shared/validationBot.ts";
@@ -32,7 +32,11 @@ type Sb = ReturnType<typeof getServiceClient>;
 type Ligne = { id: string; marque: string; publie: unknown; publie_le: string | null; coupe_le: string | null };
 
 async function lire(sb: Sb, jeton: string): Promise<Ligne | null | "panne"> {
-  const { data, error } = await sb.from("propositions").select("id, marque, publie, publie_le, coupe_le").eq("jeton", jeton).maybeSingle();
+  const l = lireLien(jeton);
+  if (!l) return null;
+  const q = sb.from("propositions").select("id, marque, publie, publie_le, coupe_le");
+  // Lien court : le début du jeton, qui n'est fait que de 0-9 et a-f.
+  const { data, error } = await ("jeton" in l ? q.eq("jeton", l.jeton) : q.like("jeton", `${l.debut}%`)).maybeSingle();
   if (error) return "panne";
   return data && etatPage(data as Ligne, jourParis()) === "en_ligne" ? (data as Ligne) : null;
 }
@@ -69,7 +73,7 @@ Deno.serve(async (req: Request) => {
 
   if (req.method === "GET") {
     const jeton = new URL(req.url).searchParams.get("p") ?? "";
-    const l = JETON.test(jeton) ? await lire(sb, jeton) : null;
+    const l = await lire(sb, jeton);
     if (l === "panne") return json({ error: "indisponible" }, 503);
     return l ? json({ page: pagePublique(lirePage(l.publie)) }) : json({ error: "fermee" }, 404);
   }

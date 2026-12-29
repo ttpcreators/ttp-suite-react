@@ -139,7 +139,7 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
   const bloque = problemes(propre, jour);
   const signale = avertissements(propre, { minimum: DEAL_MINIMUM_HT, planchers });
   const changee = aRepublier({ publie: base.publie, brouillon: propre });
-  const lien = lienPage(base.jeton, lirePage(base.publie ?? p).langue);
+  const lien = lienPage(base.jeton, base.marque, lirePage(base.publie ?? p).langue);
   const s = resumeSuivi(suivi);
 
   const agir = async (f: () => Promise<void>) => {

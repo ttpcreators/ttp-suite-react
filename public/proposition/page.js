@@ -7,7 +7,8 @@
   const $ = (i) => document.getElementById(i);
   const par = new URLSearchParams(location.search);
   const apercu = par.get("apercu") === "1" && window.parent !== window;
-  const jeton = par.get("p") || "";
+  // « ?neo-3fa9c1d27b60 » : le nom, puis le code. Un ancien lien : « ?p= » et 64 signes. Le reste (fbclid…) est ignoré.
+  const jeton = par.get("p") || [...par.keys()].find((k) => /^(?:[a-z0-9-]{1,30}-)?[0-9a-f]{12}$/.test(k)) || "";
   const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /** Un élément : h("p", { class: "x" }, "texte", autre). */
@@ -262,7 +263,7 @@
   addEventListener("resize", bouge);
 
   // ── L'accord sur les ouvertures ─────────────────────────────────────────────
-  const CLE = `ttp:page-vente:${jeton.slice(0, 12)}`;
+  const CLE = `ttp:page-vente:${jeton.length === 64 ? jeton.slice(0, 12) : jeton.slice(-12)}`;
   const garde = { lire: () => { try { return localStorage.getItem(CLE); } catch { return null; } }, poser: (v) => { try { v ? localStorage.setItem(CLE, v) : localStorage.removeItem(CLE); } catch { /* cette visite seulement */ } } };
   function montreAccord(v) {
     if (v) $("acTexte").textContent = tr(v === "oui" ? "Merci. Marc est prévenu quand vous ouvrez cette page." : "C’est noté : rien n’est compté.");

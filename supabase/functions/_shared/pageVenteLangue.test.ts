@@ -39,7 +39,7 @@ describe("une page de vente en anglais", () => {
     expect(enLangue({ fin: "Une question", gras: "avant de choisir ?" }, "en")).toEqual({ fin: "A question", gras: "before you choose?" });
   });
   it("le lien dit la langue", () => {
-    expect(lienPage("a", "en")).toContain("?p=a&l=en");
+    expect(lienPage("3fa9c1d27b60", "Halto", "en")).toContain("?halto-3fa9c1d27b60&l=en");
     expect(texteDepart("Texte libre", "en")).toBe("Texte libre");
     expect(enLangue({ id: "Une vidéo", nom: "Une vidéo" }, "en")).toEqual({ id: "Une vidéo", nom: "One video" });
   });
