@@ -7152,3 +7152,37 @@ create or replace function public.copie_fichiers_bilan() returns jsonb
 $$;
 revoke all on function public.copie_fichiers_bilan() from public, anon, authenticated;
 grant execute on function public.copie_fichiers_bilan() to service_role;
+
+-- ============================================================================
+-- DROITS DE L'API : ce bloc reste le DERNIER du fichier (vérifié par src/lib/setupSql.test.ts)
+-- ----------------------------------------------------------------------------
+-- Avant le 30/05/2026, Supabase donnait ces droits d'office à chaque nouvelle table. Un projet créé
+-- depuis ne les donne plus (https://supabase.com/changelog/45329) : sans ce bloc, une base recréée
+-- avec ce fichier aurait toutes ses tables, mais l'app ne pourrait ni les lire ni y écrire.
+--
+-- Ce sont les droits de la base en ligne, relevés le 29/12/2026. Ils n'ouvrent rien à eux seuls :
+-- les règles d'accès (RLS) décident ensuite, ligne par ligne. Un visiteur sans compte n'a rien ici.
+-- Une nouvelle table n'entre pas dans la liste : elle écrit ses droits à côté d'elle, comme
+-- public.signatures.
+-- ============================================================================
+-- Le serveur (Edge Functions).
+grant all on all tables in schema public to service_role;
+grant usage, select, update on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
+
+-- Un compte connecté.
+grant select, insert, update, delete on
+  public.agency_activity, public.agency_mediakit, public.app_state_backups, public.athlete_pool,
+  public.briefs, public.collab_steps, public.collabs, public.contacts, public.creator_base_meta,
+  public.creator_lists, public.creator_mail_notes, public.creator_mail_settings,
+  public.creator_mail_status_log, public.creator_mail_threads, public.creator_pool,
+  public.creator_roadmap, public.creators, public.dm_a_envoyer, public.documents,
+  public.email_activity, public.email_sequences, public.envoi_file, public.error_log, public.events,
+  public.gifting, public.ideas, public.ig_messages, public.ig_planned, public.ig_profile_history,
+  public.ig_profiles, public.ig_quota, public.ig_radar, public.ig_rivals, public.ig_sync_state,
+  public.ig_threads, public.invoices, public.mail_reply_drafts, public.messages, public.module_rows,
+  public.nav_seen, public.ne_plus_contacter, public.notes, public.profiles, public.prospects,
+  public.push_subscriptions, public.regles_agence, public.sequence_enrollments, public.todo_routines,
+  public.todos, public.tt_brand_status, public.tt_commercial, public.yt_channels, public.yt_quota,
+  public.yt_radar
+  to authenticated;

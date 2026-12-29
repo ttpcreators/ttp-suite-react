@@ -5,8 +5,8 @@ import setup from "../../supabase/SETUP.sql?raw";
  * supabase/SETUP.sql doit suffire à recréer la base. Tout ce qu'un fichier daté de supabase/sql
  * ajoute y est donc recopié, dans sa dernière version (règle de supabase/sql/README.md). Le
  * 29/12/2026, 61 éléments y manquaient, dont des protections, certains depuis un mois, sans que
- * rien ne le dise. Ce test lit les fichiers, sans base : il voit un oubli, pas une erreur de SQL
- * ni un droit (grant, revoke) en moins.
+ * rien ne le dise. Ce test lit les fichiers, sans base : il voit un oubli, pas une erreur de SQL.
+ * Les droits eux-mêmes s'essaient sur une base locale (scripts/rls-freelance/droits-setup.sql).
  */
 const fichiers = import.meta.glob<string>("../../supabase/sql/20*.sql", { query: "?raw", import: "default", eager: true });
 
@@ -94,6 +94,17 @@ function regles(sql: string): Map<string, string> {
   return new Map([...texte.matchAll(f)].map((m) => [`${complet(m[2])}.${nu(m[1])}`, net(m[3])]));
 }
 
+/** Les tables dont le script donne (grant) ou retire (revoke) les droits à ce rôle, nommément. */
+function droitsEcrits(sql: string, role: string): Set<string> {
+  const f = forme(String.raw`\b(?:grant|revoke)\s[^;]*?\son\s+(?:table\s+)?([^;]*?)\s+(?:to|from)\s+([^;]*);`);
+  return new Set(
+    [...sansCommentaires(sql).matchAll(f)]
+      .filter((m) => m[2].split(",").some((r) => r.trim().toLowerCase() === role))
+      .flatMap((m) => m[1].split(",").map((table) => complet(table.trim()))),
+  );
+}
+const tablesCreees = (sql: string) => [...objets(sql).cree].filter((cle) => cle.startsWith("table public.")).map((cle) => cle.slice(6));
+
 /** Ce qui est présent dans SETUP.sql, mais plus ancien que dans le dernier fichier daté qui le définit. */
 function depasses(lire: (sql: string) => Map<string, string>): string[] {
   const derniers = new Map<string, { jour: string; versions: string[]; nom: string }>();
@@ -142,6 +153,37 @@ describe("SETUP.sql : tout ce qui est dans les fichiers datés y est", () => {
   it("chaque règle d'accès y est dans sa dernière version", () => {
     expect(regles(setup).size).toBeGreaterThan(100);
     expect(depasses(regles), A_RECOPIER).toEqual([]);
+  });
+
+  /*
+   * Un projet Supabase créé depuis le 30/05/2026 ne donne plus aucun droit d'office : une table
+   * sans droit écrit y serait illisible pour l'app (il en manquait 54 le 29/12/2026).
+   */
+  it("chaque table écrit les droits d'un compte connecté", () => {
+    const ecrits = droitsEcrits(setup, "authenticated");
+    expect(tablesCreees(setup).length).toBeGreaterThan(80);
+    expect(tablesCreees(setup).filter((table) => !ecrits.has(table)), "Écrire « grant … to authenticated » ou « revoke … from authenticated » à côté de la table").toEqual([]);
+  });
+
+  it("le bloc « DROITS DE L'API » reste le dernier : il couvre tout ce qui est créé avant lui", () => {
+    const texte = sansCommentaires(setup);
+    const bloc = texte.lastIndexOf("grant all on all tables in schema public to service_role;");
+    expect(bloc).toBeGreaterThan(0);
+    expect([...objets(texte.slice(bloc)).cree], "À remonter au-dessus de ce bloc").toEqual([]);
+  });
+
+  it("une nouvelle table arrive complète : ses droits, et la règle des freelances", () => {
+    // Depuis le 29/12/2026. La base en ligne ne lit que les fichiers datés, jamais SETUP.sql.
+    const recents = dates.filter((f) => f.nom >= "2026-12-29").map((f) => f.sql).join("\n");
+    const compte = droitsEcrits(recents, "authenticated");
+    const serveur = droitsEcrits(recents, "service_role");
+    const { cree } = objets(recents);
+    const manques = tablesCreees(recents).flatMap((table) => [
+      ...(compte.has(table) ? [] : [`${table} : droits d'un compte connecté`]),
+      ...(serveur.has(table) ? [] : [`${table} : droits du serveur (service_role)`]),
+      ...(cree.has(`règle ${table}.sans_freelance`) ? [] : [`${table} : règle sans_freelance`]),
+    ]);
+    expect(manques, "À ajouter dans le fichier daté qui crée la table (modèle : 2026-12-29-signatures.sql)").toEqual([]);
   });
 
   it("les fichiers laissés dehors existent encore", () => {

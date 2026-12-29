@@ -1,5 +1,5 @@
 -- ============================================================================
--- 2026-12-29 · Freelances : cocher une tâche de l'agence, et garder ses tâches internes
+-- 2026-12-29 · Freelances : cocher une tâche de l'agence, garder ses tâches internes, liens courts
 -- Titre Supabase : « Tâches freelance »
 -- ----------------------------------------------------------------------------
 -- Pourquoi : les gardes du 27 et du 28/11 prennent tout compte hors agence pour un créateur.
@@ -16,10 +16,12 @@
 --      2026-11-28-gardes-origine-createur.sql : rien ne change pour un créateur, l'agence ou le
 --      serveur.
 --   3) Reprise : ce qu'un freelance a déjà ajouté redevient à l'agence.
+--   4) La règle sans_freelance sur liens_courts, oubliée dans 2026-12-29-liens-courts.sql (vu en
+--      ligne le 29/12, lecture seule). Rien n'était ouvert : ses deux règles écartent un freelance.
 --
 -- ORDRE : après 2026-11-28-gardes-origine-createur.sql, qui remet ces gardes sans la nouvelle
 -- condition. Si on le relance un jour, relancer ce fichier juste après. L'app marche avant et après.
--- Contrôle : la requête à la fin. Attendu : true · true · 0 · false · false
+-- Contrôle : la requête à la fin. Attendu : true · true · 0 · false · false · 1
 -- Relançable sans risque. Déjà replié dans SETUP.sql.
 -- ============================================================================
 
@@ -154,7 +156,12 @@ update public.ideas i set source = 'agency'
  where j.action = 'idee' and j.creator = i.creator and j.created_at = i.created_at
    and i.source = 'creator';
 
--- Contrôle (une ligne). Attendu : true · true · 0 · false · false
+-- 4) Liens courts : la règle de toute nouvelle table (sql/2026-12-20-acces-freelance.sql) -------
+drop policy if exists sans_freelance on public.liens_courts;
+create policy sans_freelance on public.liens_courts as restrictive for all to authenticated
+  using (not (select public.is_freelance())) with check (not (select public.is_freelance()));
+
+-- Contrôle (une ligne). Attendu : true · true · 0 · false · false · 1
 select
   position('is_freelance()' in pg_get_functiondef('public.todos_creators_guard'::regproc)) > 0
     and position('new.collab_id is distinct from old.collab_id' in pg_get_functiondef('public.todos_creators_guard'::regproc)) > 0 as taches,
@@ -163,4 +170,6 @@ select
      on j.action = 'tache' and j.creator = t.creator and j.created_at = t.created_at
     where t.source = 'creator') as taches_a_reprendre,
   has_function_privilege('authenticated', 'public.todos_creators_guard()', 'execute') as taches_appelable,
-  has_function_privilege('authenticated', 'public.source_createur_guard()', 'execute') as origine_appelable;
+  has_function_privilege('authenticated', 'public.source_createur_guard()', 'execute') as origine_appelable,
+  (select count(*) from pg_policies
+    where schemaname = 'public' and tablename = 'liens_courts' and policyname = 'sans_freelance') as liens_courts;
