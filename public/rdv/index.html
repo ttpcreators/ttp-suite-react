@@ -11,7 +11,7 @@
 <style>
   /* Même charte que la page de vente (docs/pages-de-vente.md) : bordeaux, blanc, une feuille blanche posée sur le bordeaux. */
   @font-face { font-family: "Bricolage Grotesque"; src: url(/fonts/bricolage-grotesque.woff) format("woff"); font-weight: 200 800; font-display: swap; }
-  :root { color-scheme: light; --bx: #49060E; --bxh: #6B1520; --ink: #0B0B0D; --g: #5C5C62; --l: #DCDCDF; --m: clamp(20px, 3.4vw, 48px); }
+  :root { color-scheme: light; --bx: #49060E; --bxh: #6B1520; --ink: #0B0B0D; --g: #6E6E73; --l: #DCDCDF; --m: clamp(20px, 3.4vw, 48px); }
   * { box-sizing: border-box; min-width: 0; }
   body { margin: 0; min-height: 100svh; background: var(--bx); color: #fff; font: 400 17px/1.5 "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif; letter-spacing: -.01em; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
   h1, h2, h3, p { margin: 0; font-weight: 400; }
@@ -21,7 +21,8 @@
   main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 32px clamp(32px, 6vw, 104px); align-items: start; max-width: 1320px; margin: 0 auto; padding: clamp(24px, 4.4vw, 72px); }
   .intro img { display: block; width: 40px; margin-bottom: clamp(48px, 9vh, 112px); }
   h1 { font-size: clamp(34px, 4.2vw, 60px); line-height: 1.04; letter-spacing: -.035em; text-wrap: balance; }
-  .sous { margin-top: 18px; max-width: 36ch; }
+  .sous { margin-top: 18px; max-width: 36ch; color: rgba(255, 255, 255, .7); }
+  .sous .n { color: #fff; }
   .feuille { background: #fff; color: var(--ink); padding: var(--m); }
   h2 { font-size: clamp(22px, 1.9vw, 27px); line-height: 1.2; letter-spacing: -.025em; }
   /* Les jours : un petit agenda, le chiffre d'abord */
@@ -50,6 +51,7 @@
   .envoyer:hover { background: var(--bxh); }
   .envoyer:disabled { opacity: .55; cursor: default; }
   .note { color: var(--g); }
+  .note .n { color: var(--ink); }
   .note.bas { margin-top: 24px; font-size: 15px; }
   .erreur { margin-top: 14px; color: #B00020; }
   .erreur:empty { display: none; }
@@ -81,7 +83,7 @@
   <div class="intro">
     <img src="/proposition/logo-blanc.png" alt="TTP Creators">
     <h1>Réserver une visio avec Marc</h1>
-    <p class="sous" id="sous">On parle de votre projet et des créateurs qui y correspondent.</p>
+    <p class="sous" id="sous">Trouvons <span class="n">le créateur</span> qu’il vous faut.</p>
   </div>
   <div class="feuille">
     <section id="creneaux" aria-live="polite"><p class="note">Un instant…</p></section>
@@ -102,6 +104,6 @@
     <section class="ok" id="ok" role="status" hidden></section>
   </div>
 </main>
-<script src="rdv.js?v=2"></script>
+<script src="rdv.js?v=3"></script>
 </body>
 </html>
