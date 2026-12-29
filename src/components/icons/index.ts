@@ -2,14 +2,12 @@
  * Bibliothèque d'icônes de l'app : TOUT le code importe ses icônes d'ici, jamais
  * directement de « lucide-react ».
  *
- *   • Tout ce qui a un corps (maison, mail, facture, personne, crayon, corbeille…) est
- *     plein, dans l'esprit de la barre du bas de l'iPhone : voir ./ttp-icons.tsx. Un seul
- *     changement là-bas les met à jour partout, app et site.
- *   • Les signes sans corps (flèches, croix, coche, plus, loupe, liste…) restent ceux de
- *     lucide, au trait arrondi (index.css). La liste exacte est dans ./icons.test.ts.
+ *   • Dans l'app iPhone : les vrais symboles d'Apple, dessinés par iOS (./symbolesApple.ts).
+ *   • Sur le site : des dessins libres au trait fin, choisis pour leur ressembler (./ttp-icons.tsx).
+ *     Un seul changement là-bas les met à jour partout.
  *
  * Un export nommé l'emporte sur le même nom venu de `export *` : c'est ce qui fait
- * passer « Receipt », « Mail »… sur la version pleine sans toucher aux pages.
+ * passer « Receipt », « Mail », « X »… sur nos dessins sans toucher aux pages.
  */
 export * from "lucide-react";
 export {
@@ -42,6 +40,12 @@ export {
   BadgeCheck, Play, MousePointerClick, Monitor, Laptop, Scissors, Bug, SmilePlus, GalleryHorizontal,
   CircleHelp, Landmark, Crown, CalendarRange, CalendarHeart, Compass, Mic, Music2, MonitorPlay, ImageOff,
   Megaphone, Rows3, CircleDot, Wand2, PiggyBank, Bookmark, Flame, PhoneOutgoing, BookUser, Banknote, MapPin,
+  // Les signes sans corps
+  X, Check, Plus, Minus, ChevronRight, ChevronDown, ChevronLeft, ChevronUp, ChevronsUpDown, ArrowUpRight,
+  ArrowLeft, ArrowRight, ArrowUp, ArrowDown, ArrowDownLeft, ArrowLeftRight, RefreshCw, RotateCcw, RotateCw,
+  Repeat, Undo2, Search, SearchCheck, List, ListFilter, AlignLeft, Type, Hash, AtSign, Link2, Unlink,
+  Paperclip, TrendingUp, TrendingDown, Activity, Maximize2, MoreHorizontal, Euro, Code2, Circle,
+  CircleDashed, LoaderCircle, CheckCheck, Menu,
   // Étoile en contour : retirer des favoris
   EtoileVide as StarOff,
 } from "./ttp-icons";

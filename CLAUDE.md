@@ -207,12 +207,13 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   `src/lib/i18n.test.ts` vérifie que chaque traduction garde les mêmes `{variables}`. Tout
   nouveau texte de l'espace créateur passe par `t()` et reçoit sa traduction.
 - **Icônes** : toujours importées depuis `@/components/icons`, jamais depuis `lucide-react`.
-  Un seul style partout, app et site (Marc, 29 déc. 2026) : pleines et arrondies, comme la barre
-  du bas de l'iPhone. Les dessins (Phosphor, licence MIT) sont dans
-  `src/components/icons/ttp-icons.tsx`, exportés par `index.ts` sous les noms de lucide ; seuls
-  les signes sans corps (flèches, croix, coche, plus, loupe…) restent au trait. Le test
-  `icons.test.ts` refuse toute autre icône au trait. Ajouter une icône : voir l'en-tête de
-  `ttp-icons.tsx`. Les icônes d'Apple (SF Symbols) sont réservées à la barre native.
+  Un seul style partout, app et site (Marc, 29 déc. 2026) : au trait fin et arrondi, comme dans les
+  apps d'Apple. Dans l'app iPhone, ce sont les vrais symboles d'Apple (SF Symbols), dessinés par iOS
+  au lancement (`src/components/icons/symbolesApple.ts`) ; leur licence interdit de les mettre sur le
+  site ou dans le dépôt. Ailleurs, le dessin libre le plus proche (Ionicons, Fluent, Phosphor, licence
+  MIT) dans `src/components/icons/ttp-icons.tsx`, exporté par `index.ts` sous les noms de lucide. Le
+  test `icons.test.ts` refuse une icône venue d'ailleurs, sans symbole Apple, ou un symbole qu'Apple
+  réserve à ses produits. Ajouter une icône : voir l'en-tête de `ttp-icons.tsx`.
 - **Couleurs** : jetons uniquement, définis dans `src/index.css` (seul endroit des couleurs,
   tailles, rayons). Accent : `--accent` (bleu par défaut, `--primary` et `--ring` le
   relisent). Thèmes par `data-theme` sur `<html>` : `clair`, `verre`, `noir` (`auto` choisit
