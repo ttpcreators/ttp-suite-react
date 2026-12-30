@@ -36,7 +36,7 @@ export function CarteEtape({ titre, detail, late, bouton, boutonInactif, busy, o
 }) {
   const t = useT();
   return (
-    <section aria-label={t("Ta prochaine étape")} className="rounded-[24px] bg-surface p-5">
+    <section aria-label={t("Ta prochaine étape")} data-cote="long" className="tuile-verre rounded-[24px] p-5">
       <button type="button" onClick={onOpen ?? onAction} disabled={!onOpen && !onAction} className="block w-full py-0! text-left">
         <span role="heading" aria-level={2} className="block text-balance text-[18px] font-semibold leading-[1.2] tracking-[-0.015em] text-foreground [overflow-wrap:anywhere]">{titre}</span>
         {detail && <span className={cn("mt-1.5 line-clamp-2", PETIT, late ? "text-foreground" : "text-muted-foreground")}>{detail}</span>}

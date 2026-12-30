@@ -1258,13 +1258,15 @@ body {
   background: linear-gradient(150deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0) 72%, rgba(255, 255, 255, 0.45) 100%);
   box-shadow: inset 1.5px 1.5px 0.5px -0.5px #fff, inset -1.5px -1.5px 0.5px -0.5px #fff, inset 0 0 0 1px rgba(255, 255, 255, 0.55), inset 0 0 9px 1px rgba(70, 82, 98, 0.13), inset 0 -10px 16px -13px rgba(70, 82, 98, 0.22);
 }
+/* Le vert de « Objectif dépassé », un peu plus foncé : sur le verre clair, il se lisait mal. */
+:root:not([data-theme="noir"], [data-theme="verre"]) .tuile-verre .text-ok { color: #137a39; }
 [data-theme="noir"] .tuile-verre { --muted-foreground: #b9bdc3; background-color: rgba(255, 255, 255, 0.07); box-shadow: none; }
 [data-theme="noir"] .tuile-verre::before { filter: blur(16px) grayscale(1) contrast(0.8) brightness(0.8); opacity: 0.14; }
 [data-theme="noir"] .tuile-verre::after {
   background: linear-gradient(150deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0) 32%, rgba(255, 255, 255, 0) 74%, rgba(255, 255, 255, 0.07) 100%);
   box-shadow: inset 1.5px 1.5px 0.5px -0.5px rgba(255, 255, 255, 0.42), inset -1.5px -1.5px 0.5px -0.5px rgba(255, 255, 255, 0.26), inset 0 0 0 1px rgba(255, 255, 255, 0.09), inset 0 0 10px rgba(255, 255, 255, 0.05);
 }
-.app-iphone[data-theme="verre"] .tuile-verre { --muted-foreground: rgb(255 255 255 / 0.9); background-color: rgba(22, 25, 27, 0.2); }
+.app-iphone[data-theme="verre"] .tuile-verre { --filet: rgb(255 255 255 / 0.24); --muted-foreground: rgb(255 255 255 / 0.9); background-color: rgba(22, 25, 27, 0.2); }
 .app-iphone[data-theme="verre"] .tuile-verre::before { content: none; }
 .app-iphone[data-theme="verre"] .tuile-verre::after {
   background: linear-gradient(150deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 34%, rgba(255, 255, 255, 0) 74%, rgba(255, 255, 255, 0.08) 100%);

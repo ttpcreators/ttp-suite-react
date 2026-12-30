@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
  * Présentation seulement : les chiffres viennent de la page.
  */
 
-/** Le signé du mois et sa jauge : le montant, l'objectif, et des traits qui s'allument jusqu'à lui. */
+/** Le signé du mois et sa jauge : le montant, l'objectif, et des traits qui s'allument jusqu'à lui. En verre, comme les tuiles dessous. */
 export function CarteObjectif({ mois, signe, cible, onOpen }: {
   /** « décembre » */
   mois: string;
@@ -23,7 +23,7 @@ export function CarteObjectif({ mois, signe, cible, onOpen }: {
   const atteint = !!cible && signe >= cible;
   const note = !cible ? null : signe > cible ? "Objectif dépassé" : atteint ? "Objectif atteint" : `Objectif ${formatEuro(cible)}`;
   return (
-    <button type="button" data-haptic="nav" onClick={onOpen} className="block w-full rounded-[24px] bg-surface px-4 pb-4 pt-3.5 text-left transition-colors active:bg-muted">
+    <button type="button" data-haptic="nav" data-cote="long" onClick={onOpen} className="tuile-verre block w-full rounded-[24px] px-4 pb-4 pt-3.5 text-left transition-opacity active:opacity-80">
       <span className="flex items-center justify-between gap-3 text-[13px] text-muted-foreground">
         <span className="min-w-0 truncate">Signé en {mois}</span>
         {note && <span className={cn("shrink-0", atteint && "text-ok")}>{note}</span>}
