@@ -26,6 +26,9 @@ import { useSuiviBlobs, useSuiviSignals } from "@/lib/useSuiviCreateur";
 import { LoadingRows } from "@/components/ui/loading";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TitreChamp } from "@/components/ui/titre-champ";
+import { Accordeon } from "@/components/ui/accordeon";
+import { HelpTip } from "@/components/ui/help-tip";
+import { useIsPhone } from "@/lib/iosUi";
 
 const LBL = "mb-1 block text-[12px] font-medium text-muted-foreground";
 
@@ -930,6 +933,7 @@ const FMT_ICON: Record<keyof Cadence, LucideIcon> = {
  */
 export function CreatorRoadmap({ name, preview = false }: { name: string; /** agence en aperçu → pas de push agence */ preview?: boolean }) {
   const t = useT();
+  const telephone = useIsPhone();
   const [roadmap, setRoadmap] = useState<Record<string, unknown> | null>(null);
   const [selfCad, setSelfCad] = useState<SelfCadence>({});
   const [loading, setLoading] = useState(true);
@@ -1010,11 +1014,49 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
   // Libellés complets des formats (pas d'abréviations côté créatrice).
   const FMT_LABEL: Record<keyof Cadence, string> = { reels: "Reels", carrousels: t("Carrousels"), stories: "Stories", tiktoks: "TikTok", youtube: "YouTube" };
   const chip = "inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-[12px] font-medium text-foreground";
+  const propre = (p: string) => p.replace(/\(\s+/g, "(").replace(/\s+\)/g, ")");
+  const strategie = [
+    ...(rm.positionnement ? [{ cle: "niche", icone: Compass, titre: t("Niche & positionnement"), contenu: rm.positionnement }] : []),
+    ...(rm.tonalite ? [{ cle: "ton", icone: Mic, titre: t("Ton de voix"), contenu: rm.tonalite }] : []),
+    ...(rm.piliers.length ? [{ cle: "piliers", icone: Target, titre: t("Piliers de contenu"), droite: String(rm.piliers.length), contenu: <ul className="flex list-disc flex-col gap-1.5 pl-4">{rm.piliers.map((p, i) => <li key={i}>{propre(p)}</li>)}</ul> }] : []),
+    ...(rm.plateformes.length ? [{ cle: "plateformes", icone: MonitorPlay, titre: t("Plateformes prioritaires"), droite: <span className="flex gap-1.5">{rm.plateformes.map((pl) => <PlatformIcon key={pl} platform={pl} className="h-[18px] w-[18px]" />)}</span>, contenu: rm.plateformes.map((pl) => platPrioLabel[pl]).join(", ") }] : []),
+  ];
 
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+      {/* Téléphone : le cap et le rythme dans une carte de verre, la stratégie en lignes à ouvrir. */}
+      {telephone && hasRoadmap && (rm.objectifs90 || recoTot > 0) && (
+        <section data-cote="long" className="tuile-verre rounded-[24px] p-4">
+          {rm.objectifs90 && (
+            <div className="px-1">
+              <p className="text-[13px] leading-[1.35] text-muted-foreground">{t("Objectifs 90 jours")}</p>
+              <p className="mt-1 whitespace-pre-wrap text-[17px] font-medium leading-snug text-foreground">{rm.objectifs90}</p>
+            </div>
+          )}
+          {recoTot > 0 && (
+            <>
+              <p className={cn("px-1 text-[13px] leading-[1.35] text-muted-foreground", rm.objectifs90 && "mt-4")}>{t("À publier chaque mois")}</p>
+              <div className="mt-2 grid grid-cols-3 gap-2">
+                {CADENCE_FIELDS.filter((f) => rm.cadenceReco[f.key] > 0).map((f) => (
+                  <div key={f.key} className="vitre flex min-w-0 flex-col items-center gap-0.5 rounded-[16px] px-2 py-2.5 text-center">
+                    <span className="text-[12px] leading-tight text-muted-foreground">{FMT_LABEL[f.key]}</span>
+                    <span className="text-[17px] font-medium leading-snug tabular-nums text-foreground">{rm.cadenceReco[f.key]}</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </section>
+      )}
+      {telephone && hasRoadmap && strategie.length > 0 && (
+        <section>
+          <h2 className="mb-2 px-1 text-[17px] font-medium leading-tight text-foreground">{t("Ma stratégie")}</h2>
+          <Accordeon lignes={strategie} />
+        </section>
+      )}
+
       {/* ── Ma stratégie (lecture seule, définie avec l'agence) ── */}
-      <DashPanel className="rounded-[20px] border border-border p-5 shadow-card xl:col-span-7">
+      {!(telephone && hasRoadmap) && <DashPanel className="rounded-[20px] border border-border p-5 shadow-card xl:col-span-7">
         <DashSectionTitle icon={Target} right={<span className="text-[12px] text-muted-foreground">{t("Définie avec ton agence")}</span>}>
           {t("Ma stratégie")}
         </DashSectionTitle>
@@ -1037,7 +1079,7 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
                 <div className="mt-1.5 flex flex-wrap gap-2">
                   {rm.piliers.map((p, i) => (
                     <span key={i} className={chip}>
-                      <span className="h-1.5 w-1.5 rounded-full bg-foreground/40" /> {p.replace(/\(\s+/g, "(").replace(/\s+\)/g, ")")}
+                      <span className="h-1.5 w-1.5 rounded-full bg-foreground/40" /> {propre(p)}
                     </span>
                   ))}
                 </div>
@@ -1088,7 +1130,7 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
             )}
           </div>
         )}
-      </DashPanel>
+      </DashPanel>}
 
       {/* ── Reporter ma cadence du mois ── */}
       <DashPanel className="flex flex-col rounded-[20px] border border-border p-5 shadow-card xl:col-span-5 xl:self-start">
@@ -1098,9 +1140,9 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
             <div className="max-md:hidden"><MonthPicker value={month} onChange={setMonth} max={currentMonth()} /></div>
           }
         >
-          {t("Reporter ma cadence")}
+          <span className="flex items-center gap-1">{t("Reporter ma cadence")}{telephone && <HelpTip title={t("Reporter ma cadence")}>{t("Ce que tu as réellement publié ce mois-ci, pour suivre ta régularité.")}</HelpTip>}</span>
         </DashSectionTitle>
-        <p className="-mt-2 text-[12px] leading-relaxed text-muted-foreground">{t("Ce que tu as réellement publié ce mois-ci, pour suivre ta régularité.")}</p>
+        <p className="-mt-2 text-[12px] leading-relaxed text-muted-foreground max-md:hidden">{t("Ce que tu as réellement publié ce mois-ci, pour suivre ta régularité.")}</p>
         {/* Téléphone : le mois sur sa propre ligne, sinon le titre se casse en deux. */}
         <div className="mt-3 flex md:hidden [&>div]:h-11 [&>div]:w-full [&>div]:justify-between [&>div]:px-2 [&_span]:text-[15px]">
           <MonthPicker value={month} onChange={setMonth} max={currentMonth()} />
@@ -1127,8 +1169,8 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
                         {reached && <Check className="h-3 w-3 text-signaltext" />}{t("objectif {n}", { n: reco })}
                       </span>
                     </>
-                  ) : (
-                    <span className="text-[11px] text-muted-foreground max-md:text-[12px]">{t("pas d'objectif")}</span>
+                  ) : !telephone && (
+                    <span className="text-[11px] text-muted-foreground">{t("pas d'objectif")}</span>
                   )}
                 </span>
                 <input
@@ -1150,8 +1192,8 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
               {draftTot > 1 ? t("contenus") : t("contenu")}{recoTot > 0 ? t(" sur {n} recommandés", { n: recoTot }) : ""}
             </span>
           </div>
-          <button type="button" onClick={saveCadence} disabled={saving} className="flex items-center gap-1.5 rounded-full bg-primary px-4 py-2.5 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50">
-            <Save className="h-3.5 w-3.5" /> {saving ? t("Envoi…") : t("Envoyer ma cadence")}
+          <button type="button" onClick={saveCadence} disabled={saving} className={cn("flex items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50", telephone ? "h-[50px] w-full text-[15px]" : "py-2.5 text-[12px] font-medium")}>
+            {!telephone && <Save className="h-3.5 w-3.5" />} {saving ? t("Envoi…") : t("Envoyer ma cadence")}
           </button>
         </div>
       </DashPanel>

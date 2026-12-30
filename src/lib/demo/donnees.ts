@@ -277,6 +277,8 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
       if (c.action === "unread") lus.delete(String(c.threadId));
       return c.action ? { ok: true, action: c.action } : { ok: true, messages: i < 0 ? [] : messages(i) };
     }
+    // Les adresses d'envoi : la boîte, puis celle d'un créateur (menu « De »).
+    if (f === "gmail-send" && c.action === "sendas") return { ok: true, list: [{ email: "partnerships@example.com", name: "TTP Creators", primary: true }, { email: "nina@example.com", name: nom(0) }] };
     if (f === "creator-mail") return mailsCreateur(c);
     if (f === "debrief-history") return { debriefs: role === "creator" ? [bilanDemo(nom(0))] : [] };
     if (f === "creator-history") return { entries: mesures.filter(aMoi) };

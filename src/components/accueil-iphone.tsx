@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
  * Présentation seulement : les chiffres viennent de la page.
  */
 
-/** Le signé du mois et sa jauge : le montant, l'objectif, et des traits qui s'allument jusqu'à lui. */
+/** Le signé du mois et sa jauge : le montant, l'objectif, et des traits qui s'allument jusqu'à lui. En verre, comme les tuiles dessous. */
 export function CarteObjectif({ mois, signe, cible, onOpen }: {
   /** « décembre » */
   mois: string;
@@ -23,7 +23,7 @@ export function CarteObjectif({ mois, signe, cible, onOpen }: {
   const atteint = !!cible && signe >= cible;
   const note = !cible ? null : signe > cible ? "Objectif dépassé" : atteint ? "Objectif atteint" : `Objectif ${formatEuro(cible)}`;
   return (
-    <button type="button" data-haptic="nav" onClick={onOpen} className="block w-full rounded-[24px] bg-surface px-4 pb-4 pt-3.5 text-left transition-colors active:bg-muted">
+    <button type="button" data-haptic="nav" data-cote="long" onClick={onOpen} className="tuile-verre block w-full rounded-[24px] px-4 pb-4 pt-3.5 text-left transition-opacity active:opacity-80">
       <span className="flex items-center justify-between gap-3 text-[13px] text-muted-foreground">
         <span className="min-w-0 truncate">Signé en {mois}</span>
         {note && <span className={cn("shrink-0", atteint && "text-ok")}>{note}</span>}
@@ -120,25 +120,25 @@ export function CarteRdv({ titre, detail, quand, trait, fait, onClick }: {
 }
 
 /** Le nombre d'un titre, dans un rond bleu (« Collabs 9 »). Rien à zéro. */
-function Rond({ n, verre }: { n: number; verre?: boolean }) {
+function Rond({ n }: { n: number }) {
   if (!n) return null;
-  return <span className={cn("grid h-[22px] min-w-[22px] shrink-0 place-items-center rounded-full px-1.5 text-[12px] font-medium leading-none tabular-nums", verre ? "bg-white text-[#101418]" : "bg-primary text-primary-foreground")}>{n > 99 ? "99+" : n}</span>;
+  return <span className="grid h-[22px] min-w-[22px] shrink-0 place-items-center rounded-full bg-primary px-1.5 text-[12px] font-medium leading-none tabular-nums text-primary-foreground">{n > 99 ? "99+" : n}</span>;
 }
 
 /**
- * Une demi-tuile de l'accueil, en verre dépoli sur une photo floue (Marc, 30/12/2026) : le titre et
- * son nombre, une phrase, un dessin en bas à droite. Deux tuiles côte à côte laissent voir la même
- * photo : `cote` dit laquelle des deux moitiés (`.tuile-verre`, index.css).
+ * Une demi-tuile de l'accueil, en verre clair (Marc, 30/12/2026) : le titre et son nombre, une phrase,
+ * un dessin en bas à droite. Deux tuiles côte à côte laissent voir les reflets de la même photo :
+ * `cote` dit laquelle des deux moitiés (`.tuile-verre`, index.css).
  */
 export function TuileDuo({ titre, nombre, texte, dessin, cote, onOpen }: { titre: string; nombre: number; texte: string; dessin: ReactNode; cote: "gauche" | "droite"; onOpen: () => void }) {
   return (
-    <button type="button" data-haptic="nav" data-cote={cote} onClick={onOpen} className="tuile-verre relative flex h-[132px] min-w-0 flex-col items-start overflow-hidden rounded-[24px] p-4! text-left text-white transition-opacity active:opacity-80">
+    <button type="button" data-haptic="nav" data-cote={cote} onClick={onOpen} className="tuile-verre flex h-[132px] min-w-0 flex-col items-start rounded-[24px] p-4! text-left transition-opacity active:opacity-80">
       <span className="relative z-[2] flex max-w-full items-center gap-2">
         <span className="min-w-0 truncate text-[17px] font-medium leading-tight">{titre}</span>
-        <Rond n={nombre} verre />
+        <Rond n={nombre} />
       </span>
-      <span className={cn("relative z-[2] mt-1 text-pretty text-[13px] leading-snug text-white/90", cote === "gauche" ? "max-w-[92px]" : "max-w-[112px]")}>{texte}</span>
-      <span aria-hidden className="absolute bottom-3.5 right-3.5 z-[1] text-white">{dessin}</span>
+      <span className={cn("relative z-[2] mt-1 text-pretty text-[13px] leading-snug text-muted-foreground", cote === "gauche" ? "max-w-[92px]" : "max-w-[112px]")}>{texte}</span>
+      <span aria-hidden className="absolute bottom-3.5 right-3.5 z-[1] text-foreground">{dessin}</span>
     </button>
   );
 }

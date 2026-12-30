@@ -2,7 +2,7 @@ import { useViser } from "@/lib/viser";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { supabase } from "@/lib/supabase";
-import { titleCase } from "@/lib/utils";
+import { cn, titleCase } from "@/lib/utils";
 import { SubtaskChecklist, type Subtask } from "@/components/ui/subtask-checklist";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
@@ -22,7 +22,8 @@ import { useCreators } from "@/lib/useCreators";
 import { notifyCreator, notifyCreatorsChange } from "@/lib/push";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { NewDot } from "@/components/ui/new-dot";
-import { Trash2, MessageSquarePlus, Check, X, Pencil, Sparkles } from "@/components/icons";
+import { CalendarDays, Check, ListChecks, MessageSquarePlus, Pencil, Sparkles, Trash2, X } from "@/components/icons";
+import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { StatsBento } from "@/components/ui/stats-bento";
 import { StatusSelect, type StatusOption } from "@/components/ui/status-select";
 import { useEffect, useRef, useState } from "react";
@@ -96,6 +97,9 @@ export function Idees() {
   useEffect(() => {
     if (notesData) setNotes(notesData);
   }, [notesData]);
+  const telephone = useIosPhone();
+  // Sous-tâches ouvertes (téléphone : une idée à la fois).
+  const [sousId, setSousId] = useState<string | null>(null);
   const [editNoteId, setEditNoteId] = useState<string | null>(null);
   const [editNoteText, setEditNoteText] = useState("");
   // Renvoie true si enregistré ; ne lève jamais (échec de lecture compris).
@@ -395,13 +399,47 @@ export function Idees() {
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          {(filtered ?? []).map((row) => (
+          {(filtered ?? []).map((row) => {
+            const e = etatEcheance(row, todayISO());
+            const date = avecDates && (row.echeance || row.status === "En cours") && (
+              <label
+                className={cn(
+                  "relative flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 font-medium transition-colors",
+                  telephone ? "h-[34px] bg-field text-[13px]" : "h-9 border border-border bg-surface text-[12px] hover:bg-rowhover",
+                  e?.retard ? "text-wait" : row.echeance ? "text-foreground" : telephone ? "text-primary" : "text-faint",
+                )}
+                title={e ? `Date de l'idée, ${e.texte}` : "Date de l'idée, ajoutée au Planning"}
+              >
+                {telephone && <CalendarDays className="h-4 w-4 shrink-0" />}
+                {row.echeance ? fmtDay(row.echeance) : "Date"}
+                <input
+                  type="date"
+                  aria-label="Date de l'idée"
+                  value={row.echeance ?? ""}
+                  onChange={(ev) => void updateEcheance(row.id, ev.target.value)}
+                  className="absolute inset-0 cursor-pointer opacity-0"
+                />
+              </label>
+            );
+            const statut = <StatusSelect pastille={telephone} value={row.status ?? "À faire"} options={STATUS_OPTS} onChange={(v) => updateStatus(row.id, v)} />;
+            const menu = (
+              <ActionMenu
+                buttonClassName={telephone ? "-mr-2 -mt-2.5 h-10 w-10" : undefined}
+                items={[
+                  { key: "edit", label: "Modifier l'idée", icon: Pencil, onClick: () => startEdit(row) },
+                  { key: "delete", label: "Mettre à la corbeille", icon: Trash2, danger: true, onClick: () => removeRow(row.id) },
+                ]}
+              />
+            );
+            const subs = row.subtasks ?? [];
+            const sousOuverte = sousId === row.id;
+            return (
             <SwipeRow key={row.id} className="rounded-[24px]" actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void removeRow(row.id) }]}>
               <div
                 data-objet={row.id}
                 // Un clic sur l'idée efface son repère « nouveau ».
                 onClickCapture={() => activity.keys.has(`idea:${row.id}`) && void markActivityRead("idea", row.id)}
-                className="relative overflow-hidden rounded-[24px] bg-card p-4 pl-5 transition-colors hover:bg-rowhover"
+                className="relative overflow-hidden rounded-[24px] bg-card p-4 transition-colors hover:bg-rowhover md:pl-5"
               >
                 {editId === row.id ? (
                   <div className="flex flex-col gap-2">
@@ -433,13 +471,13 @@ export function Idees() {
                     </div>
                   </div>
                 ) : (
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="whitespace-pre-wrap text-sm font-medium leading-relaxed text-foreground">
+                      <div className="whitespace-pre-wrap text-sm font-medium leading-relaxed text-foreground max-md:text-[15px] max-md:leading-snug">
                         {activity.keys.has(`idea:${row.id}`) && <NewDot label="Du nouveau d'un créateur" className="mr-1.5 align-middle" />}
                         {row.text}
                       </div>
-                      <div className="mt-0.5 text-xs text-muted-foreground">
+                      <div className="mt-0.5 text-xs text-muted-foreground max-md:mt-1 max-md:text-[13px]">
                         {row.creator ? titleCase(row.creator) : "Idée générale"} ·{" "}
                         {row.source === "creator" ? "Proposée par le créateur" : "Ajoutée par l'agence"}
                         {(() => {
@@ -448,50 +486,11 @@ export function Idees() {
                         })()}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 sm:shrink-0">
-                      {avecDates && (row.echeance || row.status === "En cours") && (() => {
-                        const e = etatEcheance(row, todayISO());
-                        return (
-                          <label
-                            className={`relative flex h-9 shrink-0 cursor-pointer items-center rounded-full border border-border bg-surface px-3 text-[12px] font-medium transition-colors hover:bg-rowhover ${e?.retard ? "text-wait" : row.echeance ? "text-foreground" : "text-faint"}`}
-                            title={e ? `Date de l'idée, ${e.texte}` : "Date de l'idée, ajoutée au Planning"}
-                          >
-                            {row.echeance ? fmtDay(row.echeance) : "Date"}
-                            <input
-                              type="date"
-                              aria-label="Date de l'idée"
-                              value={row.echeance ?? ""}
-                              onChange={(ev) => void updateEcheance(row.id, ev.target.value)}
-                              className="absolute inset-0 cursor-pointer opacity-0"
-                            />
-                          </label>
-                        );
-                      })()}
-                      <div className="flex-1 sm:w-[160px] sm:flex-none">
-                        <StatusSelect
-                          value={row.status ?? "À faire"}
-                          options={STATUS_OPTS}
-                          onChange={(v) => updateStatus(row.id, v)}
-                        />
-                      </div>
-                      <ActionMenu
-                        items={[
-                          {
-                            key: "edit",
-                            label: "Modifier l'idée",
-                            icon: Pencil,
-                            onClick: () => startEdit(row),
-                          },
-                          {
-                            key: "delete",
-                            label: "Mettre à la corbeille",
-                            icon: Trash2,
-                            danger: true,
-                            onClick: () => removeRow(row.id),
-                          },
-                        ]}
-                      />
-                    </div>
+                    {telephone ? menu : <div className="flex shrink-0 items-center gap-2">
+                      {date}
+                      <div className="w-[160px]">{statut}</div>
+                      {menu}
+                    </div>}
                   </div>
                 )}
 
@@ -542,7 +541,7 @@ export function Idees() {
                     <MessageSquarePlus className="mt-0.5 h-3.5 w-3.5 shrink-0 text-faint" />
                     <span className="whitespace-pre-wrap text-[13px] leading-relaxed text-muted-foreground">{notes[row.id]}</span>
                   </button>
-                ) : (
+                ) : telephone ? null : (
                   <button
                     type="button"
                     onClick={() => {
@@ -555,15 +554,37 @@ export function Idees() {
                   </button>
                 )}
 
+                {/* Téléphone : tout ce qu'on peut faire de l'idée tient sur une rangée (Marc, 30/12/2026 : des
+                    mots gris perdus et une boîte pâle « faisaient vide »). */}
+                {telephone && editId !== row.id && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {statut}
+                    {date}
+                    <span className="flex-1" />
+                    {!notes[row.id] && editNoteId !== row.id && (
+                      <button type="button" aria-label="Ajouter un commentaire" onClick={() => { setEditNoteId(row.id); setEditNoteText(""); }} className="relative after:absolute after:-inset-1.5 after:content-[''] grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full bg-field text-foreground active:opacity-60">
+                        <MessageSquarePlus className="h-[18px] w-[18px]" />
+                      </button>
+                    )}
+                    <button type="button" aria-label="Sous-tâches" aria-expanded={sousOuverte} onClick={() => setSousId(sousOuverte ? null : row.id)}
+                      className={cn("relative after:absolute after:-inset-1.5 after:content-[''] flex h-[34px] min-w-[34px] shrink-0 items-center justify-center gap-1.5 rounded-full text-[13px] font-medium tabular-nums active:opacity-60", subs.length > 0 && "px-3", sousOuverte ? "bg-primary/12 text-primary" : "bg-field text-foreground")}>
+                      <ListChecks className="h-[18px] w-[18px]" />
+                      {subs.length > 0 && `${subs.filter((x) => x.done).length}/${subs.length}`}
+                    </button>
+                  </div>
+                )}
+
                 {/* Sous-tâches (checklist repliable) */}
                 <SubtaskChecklist
                   className="mt-3"
+                  ouvert={telephone ? sousOuverte : undefined}
                   value={row.subtasks ?? []}
                   onChange={(next) => saveSubtasks(row.id, next)}
                 />
               </div>
             </SwipeRow>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

@@ -4,6 +4,7 @@
  * web, `estAppNative()` est faux et rien ici ne change le comportement de l'app.
  */
 import { apercuIphone } from "./fichierSur";
+import { lienInstagram, type LienInstagram } from "./lienInstagram";
 
 type PontCapacitor = { isNativePlatform?: () => boolean };
 
@@ -66,8 +67,14 @@ export function initAppNative(): void {
   document.documentElement.classList.add("app-iphone");
   fermerClavierAuToucher();
   remonterAuToucherDuHaut();
+  instagramDansSonApp();
   window.open = (url) => {
     const cible = String(url ?? "");
+    const instagram = lienInstagram(cible);
+    if (instagram) {
+      ouvrirInstagram(instagram);
+      return null;
+    }
     const fichier = apercuIphone(cible);
     // Un fichier de l'agence s'ouvre dans l'app (visionneuse d'iOS) ; s'il résiste, comme un lien.
     if (fichier)
@@ -79,6 +86,26 @@ export function initAppNative(): void {
     else if (estLienExterne(cible)) window.location.href = cible;
     return null;
   };
+}
+
+/** L'app Instagram ; Safari seulement si elle n'est pas installée. */
+function ouvrirInstagram(l: LienInstagram): void {
+  void import("./natif")
+    .then(({ natif }) => natif((p) => p.ouvrirLien(l.app ? { lien: l.lien, app: l.app } : { lien: l.lien })))
+    .then((r) => {
+      if (!r?.ouvert) window.location.href = l.lien;
+    });
+}
+
+/** Tout lien Instagram touché dans l'app, où qu'il soit. Pris avant la page : un lien posé dans une ligne arrête souvent le geste. */
+function instagramDansSonApp(): void {
+  document.addEventListener("click", (e) => {
+    const a = e.target instanceof Element ? e.target.closest("a[href]") : null;
+    const l = a && lienInstagram((a as HTMLAnchorElement).href);
+    if (!l) return;
+    e.preventDefault();
+    ouvrirInstagram(l);
+  }, { capture: true });
 }
 
 /** Ce qu'on peut toucher sans fermer le clavier : un champ, un bouton, un menu, un choix. */

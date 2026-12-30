@@ -308,6 +308,7 @@ export function ReplyBox({
   sendLabel?: string;
 }) {
   const settings = useMailSettings();
+  const telephone = useIosPhone();
   const [initial] = useState(() => (draftKey ? readDraft<ReplyDraft>(draftKey) : null));
   const [text, setText] = useState(initial?.text ?? "");
   const [ccOpen, setCcOpen] = useState(!!initial?.cc);
@@ -462,6 +463,93 @@ export function ReplyBox({
     }, { onCancel: restore });
   };
 
+  // Téléphone : comme dans Mail, une ligne par information (À, Cc, De), puis le texte ; en bas, les
+  // outils en tuiles « icône et mot », et « Envoyer » sur toute la largeur (Marc, 30/12/2026).
+  if (variant === "card" && telephone) {
+    const ligne = "relative flex min-h-12 min-w-0 items-center gap-3 px-4 after:absolute after:inset-x-4 after:bottom-0 after:h-px after:bg-border after:content-['']";
+    const nom = "w-7 shrink-0 text-[15px] text-muted-foreground";
+    const champ = "h-11 min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-faint";
+    const copie = (on: boolean) => cn("grid h-11 min-w-9 shrink-0 place-items-center text-[15px]", on ? "text-muted-foreground" : "text-primary");
+    const tuile = "flex h-[58px] min-w-0 flex-auto flex-col items-center justify-center gap-1 rounded-[16px]! bg-field px-0! text-[11.5px] font-medium leading-none tracking-[-0.01em] text-foreground transition-opacity active:opacity-60";
+    return (
+      <div className="overflow-hidden rounded-[24px] bg-surface">
+        {replyAllCc.length > 0 && (
+          <div className="px-3 pt-3">
+            <Tabs
+              size="sm"
+              fullWidth
+              label="Destinataires"
+              value={replyAll ? "tous" : "un"}
+              onValueChange={(v) => setMode(v === "tous")}
+              items={[{ value: "un", label: "Répondre" }, { value: "tous", label: "À tous" }]}
+            />
+          </div>
+        )}
+        <div className={ligne}>
+          <span className={nom}>À</span>
+          <span title={toTitle} className="min-w-0 flex-1 truncate text-[15px] text-foreground">{to}</span>
+          <span className="-mr-2 flex shrink-0">
+            <button type="button" aria-expanded={ccOpen} aria-label="Copie" onClick={() => setCcOpen((v) => !v)} className={copie(ccOpen)}>Cc</button>
+            <button type="button" aria-expanded={bccOpen} aria-label="Copie cachée" onClick={() => setBccOpen((v) => !v)} className={copie(bccOpen)}>Cci</button>
+          </span>
+        </div>
+        {ccOpen && (
+          <div className={ligne}>
+            <span className={nom}>Cc</span>
+            <AddressInput value={cc} onChange={setCc} placeholder="Adresse ou @nom" className={champ} inputMode="email" aria-label="Copie" />
+          </div>
+        )}
+        {bccOpen && (
+          <div className={ligne}>
+            <span className={nom}>Cci</span>
+            <AddressInput value={bcc} onChange={setBcc} placeholder="Invisible pour les autres" className={champ} autoFocus inputMode="email" aria-label="Copie cachée" />
+          </div>
+        )}
+        {showSender ? (
+          <SenderLine s={sender} className={cn(ligne, "de-tel")} labelClassName={nom} />
+        ) : (
+          <div className={ligne}>
+            <span className={nom}>De</span>
+            <span className="min-w-0 flex-1 truncate text-[15px] text-foreground">{BOX_LABEL[box]}</span>
+          </div>
+        )}
+        {ai.ready && <ClaudeReadyBanner onInsert={ai.insert} onDismiss={ai.dismiss} />}
+        <textarea
+          ref={ref}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          rows={3}
+          placeholder={placeholder}
+          aria-label="Ta réponse"
+          className="block max-h-80 min-h-[120px] w-full resize-none bg-transparent px-4 py-3.5 text-[16px] leading-relaxed text-foreground outline-none [field-sizing:content] placeholder:text-faint"
+        />
+        {!sender.unverified && <ApercuSignature html={signature} replie className="px-4 pb-3" />}
+        {att.files.length > 0 && <div className="px-4 pb-3"><AttachChips files={att.files} onRemove={att.remove} onRename={att.rename} /></div>}
+        {claude && aiOpen && !ai.waiting && <ClaudeConsigne withThread={!!claude.messages?.length} onStart={(c, a) => void ai.start(c, a)} onCopy={(c, a) => void ai.copy(c, a)} onClose={() => setAiOpen(false)} />}
+        <div className="flex flex-col gap-2 px-3 pb-3">
+          <div className="flex gap-2">
+            <AttachButton tuile={tuile} onFiles={(f) => void att.add(f)} total={att.total} />
+            {claude && <ClaudeReplyButton tuile={tuile} open={aiOpen} onToggle={() => setAiOpen((v) => !v)} waiting={ai.waiting} onCancel={ai.cancelWait} />}
+            <ModelPicker tuile={tuile} vars={modelVars} onPick={(t) => {
+              setText((cur) => insertModel(cur, t));
+              requestAnimationFrame(() => ref.current?.focus());
+            }} />
+            {meet && <MeetButton tuile={tuile} onClick={() => setMeetOpen(true)} />}
+          </div>
+          {/* Rien d'écrit : le bouton ouvre le clavier, il n'est jamais éteint. */}
+          <button
+            type="button"
+            onClick={() => (text.trim() ? submit() : ref.current?.focus())}
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-[16px] font-medium text-primary-foreground transition-opacity active:opacity-80"
+          >
+            <Send className="h-[18px] w-[18px]" /> Envoyer
+          </button>
+        </div>
+        {meetDialog}
+      </div>
+    );
+  }
+
   if (variant === "card") {
     const line = "flex items-center gap-2 border-b border-border px-3.5 py-1.5";
     const addr = "h-7 min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-faint";
@@ -475,12 +563,10 @@ export function ReplyBox({
             <div role="group" aria-label="Destinataires" className="flex shrink-0 rounded-full bg-muted p-0.5">
               <button type="button" aria-pressed={!replyAll} onClick={() => setMode(false)} className={seg(!replyAll)}>Répondre</button>
               <button type="button" aria-pressed={replyAll} onClick={() => setMode(true)} className={seg(replyAll)}>
-                <span className="max-sm:hidden">Répondre à tous</span><span className="sm:hidden">À tous</span>
+                Répondre à tous
               </button>
             </div>
           )}
-          {/* Téléphone : « À : » passe à la ligne avec l'adresse, il restait seul en bout de rangée. */}
-          {replyAllCc.length > 0 && <span aria-hidden className="basis-full sm:hidden" />}
           <span className="shrink-0 text-muted-foreground">À :</span>
           {to && <span title={toTitle} className="min-w-0 truncate rounded-md bg-muted px-2 py-0.5 font-medium text-foreground">{to}</span>}
           <span className="flex-1" />

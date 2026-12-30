@@ -4,7 +4,7 @@ import { buildDeepLink } from "@/lib/deepLink";
 import { agendaPossible, ajouterAgenda } from "@/lib/agendaDb";
 import { estMiseEnPageIphone } from "@/lib/appNative";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ArrowUp, Check, Columns3, List, MessageSquarePlus, Paperclip, Pencil, Plus, RotateCcw, Trash2, Upload, X } from "@/components/icons";
+import { ArrowUp, Check, ChevronDown, Columns3, List, MessageSquarePlus, Pencil, Plus, RotateCcw, Trash2, Upload, X } from "@/components/icons";
 import { TtpPlanning } from "@/components/icons/ttp-icons";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Tabs } from "@/components/ui/animated-tabs";
@@ -18,6 +18,7 @@ import { FileCard, fileFormatOf } from "@/components/ui/file-card-collections";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { DoneCircle, InfoRow } from "@/components/todo-parts";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { NewDot } from "@/components/ui/new-dot";
 import { HelpTip } from "@/components/ui/help-tip";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
@@ -99,6 +100,8 @@ const STATUS: { value: string; label: string; dot: string }[] = [
   { value: "En cours", label: "En cours", dot: TONE_DOT.progress },
   { value: "Fait", label: "Fait", dot: TONE_DOT.ok },
 ];
+/** « + Ajouter », à droite d'une ligne de la fiche encore vide. */
+const AJOUTER = "flex shrink-0 items-center gap-1 text-[13px] font-medium text-primary";
 const PRIO_LABEL: Record<string, string> = { haute: "Haute", moyenne: "Moyenne", basse: "Basse" };
 const GROUP_LABEL: Record<CtPriority | "autre", string> = { haute: "Priorité haute", moyenne: "Priorité moyenne", basse: "Priorité basse", autre: "Autre priorité" };
 const FILTERS: { id: CtFilter; label: string }[] = [
@@ -153,6 +156,7 @@ export function CreatorTodos(p: Props) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [postponeOpen, setPostponeOpen] = useState(false);
   const [subInput, setSubInput] = useState("");
+  const [subsOpenId, setSubsOpenId] = useState<string | null>(null);
   const [pointInput, setPointInput] = useState("");
   const pointRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -352,6 +356,7 @@ export function CreatorTodos(p: Props) {
     const late = ctLateDays(td, today);
     const subs = td.subtasks ?? [];
     const subDone = subs.filter((s) => s.done).length;
+    const subsOpen = subsOpenId === td.id;
     const atts = td.attachments ?? [];
     const due = dueText(td);
     const created = td.created_at ? fmtDay(td.created_at, locale) : "";
@@ -412,21 +417,19 @@ export function CreatorTodos(p: Props) {
                 pointRef.current?.focus({ preventScroll: true });
               }}
               className={cn(
-                "flex w-full flex-col gap-1 rounded-[20px] px-3.5 py-3 text-left transition-colors",
+                "flex w-full flex-col gap-1 rounded-[20px] px-3.5 text-left transition-colors",
+                last ? "py-3" : "min-h-12 justify-center",
                 awaits ? "bg-primary/[0.07] hover:bg-primary/[0.11]" : "bg-panel hover:bg-rowhover",
               )}
             >
-              <span className="flex items-baseline justify-between gap-2">
-                <span className={cn("text-[12px] font-medium", awaits ? "text-primary" : "text-muted-foreground")}>
-                  {awaits ? t("Message de l'agence") : suivie ? t("Où ça en est ?") : t("Où j'en suis ?")}
+              <span className={cn("flex justify-between gap-2", last ? "items-baseline" : "items-center")}>
+                <span className={cn("font-medium", last ? "text-[12px]" : "text-[13px]", awaits ? "text-primary" : "text-muted-foreground")}>
+                  <TitreChamp titre={awaits ? "message" : "étape"}>{awaits ? t("Message de l'agence") : suivie ? t("Où ça en est ?") : t("Où j'en suis ?")}</TitreChamp>
                 </span>
+                {!last && <span className={AJOUTER}><Plus className="h-3.5 w-3.5" /> {t("Écrire")}</span>}
                 {last?.date && <span className="text-[11px] tabular-nums text-faint">{last.date}</span>}
               </span>
-              {last ? (
-                <span className="line-clamp-3 whitespace-pre-wrap text-[13px] leading-snug text-foreground [overflow-wrap:anywhere]">{last.text}</span>
-              ) : (
-                <span className="text-[13px] leading-snug text-muted-foreground">{t("Aucun point pour l'instant.")}</span>
-              )}
+              {last && <span className="line-clamp-3 whitespace-pre-wrap text-[13px] leading-snug text-foreground [overflow-wrap:anywhere]">{last.text}</span>}
             </button>
           )}
 
@@ -457,92 +460,108 @@ export function CreatorTodos(p: Props) {
                 {late > 0 ? ` · ${t("{n} j de retard", { n: late })}` : ""}
               </span>
             </InfoRow>
-            {created && <InfoRow label={t("Créée le")}>{created}</InfoRow>}
+            {/* Qui l'a demandée (ou la suit) et quand : une seule ligne. */}
             {suivie ? (
-              <InfoRow label={t("Suivie par")}>{t("Ton agence")}</InfoRow>
+              <InfoRow label={t("Suivie par")} titre="équipe">{t("Ton agence")}</InfoRow>
             ) : (
-              <InfoRow label={t("Demandée par")}>{td.source === "agency" ? t("L'agence") : t("Toi")}</InfoRow>
+              <InfoRow label={t("Demandée")} titre="Créée le">{[created, td.source === "agency" ? t("par l'agence") : t("par toi")].filter(Boolean).join(" ")}</InfoRow>
             )}
           </dl>
 
-          {/* Sous-tâches (en lecture seule sur une tâche suivie par l'agence) */}
+          {/* Sous-tâches et pièces jointes : une ligne chacune, qui s'ouvre ou s'ajoute d'un toucher, comme
+              côté agence (en lecture seule sur une tâche suivie par l'agence). */}
           {(can.sousTaches || subs.length > 0) && (
-            <section className="flex flex-col gap-2">
-              <div className="flex items-baseline justify-between gap-2">
-                <h3 className="text-[14px] font-medium text-foreground">{t("Sous-tâches")}</h3>
-                <span className="text-[12px] tabular-nums text-muted-foreground">{subs.length ? t("{done} sur {total}", { done: subDone, total: subs.length }) : t("Aucune")}</span>
-              </div>
+            <section className="flex flex-col rounded-[20px] bg-panel">
+              <button type="button" onClick={() => setSubsOpenId(subsOpen ? null : td.id)} aria-expanded={subsOpen} className="flex min-h-12 w-full items-center justify-between gap-3 px-3.5 text-left">
+                <span className="text-[13px] font-medium text-muted-foreground"><TitreChamp titre="tâches">{t("Sous-tâches")}</TitreChamp></span>
+                {subs.length ? (
+                  <span className="flex shrink-0 items-center gap-1.5 text-[13px] font-medium tabular-nums text-foreground">
+                    {t("{done} sur {total}", { done: subDone, total: subs.length })} <ChevronDown className={cn("h-4 w-4 text-faint transition-transform", subsOpen && "rotate-180")} />
+                  </span>
+                ) : !subsOpen && (
+                  <span className={AJOUTER}><Plus className="h-3.5 w-3.5" /> {t("Ajouter")}</span>
+                )}
+              </button>
               {subs.length > 0 && (
-                <div className="h-1 w-full overflow-hidden rounded-full bg-field">
+                <div className="mx-3.5 mb-3 h-1 overflow-hidden rounded-full bg-field">
                   <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${(subDone / subs.length) * 100}%` }} />
                 </div>
               )}
-              {subs.map((s) => (
-                <div key={s.id} className="group flex items-center gap-2.5 rounded-[16px] bg-panel px-3 py-2">
-                  {can.sousTaches ? (
-                    <button
-                      type="button"
-                      onClick={() => toggleSubtask(td, s.id)}
-                      aria-label={s.done ? t("Décocher") : t("Cocher")}
-                      className={cn(
-                        "grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] transition-colors",
-                        s.done ? "bg-primary text-primary-foreground" : "border-2 border-faint hover:border-foreground/60",
+              {subsOpen && (
+                <div className="flex flex-col gap-1.5 px-2.5 pb-2.5">
+                  {subs.map((s) => (
+                    <div key={s.id} className="group flex items-center gap-2.5 rounded-[14px] bg-surface px-3 py-2">
+                      {can.sousTaches ? (
+                        <button
+                          type="button"
+                          onClick={() => toggleSubtask(td, s.id)}
+                          aria-label={s.done ? t("Décocher") : t("Cocher")}
+                          className={cn(
+                            "grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] transition-colors",
+                            s.done ? "bg-primary text-primary-foreground" : "border-2 border-faint hover:border-foreground/60",
+                          )}
+                        >
+                          {s.done && <Check className="h-3 w-3" strokeWidth={3} />}
+                        </button>
+                      ) : (
+                        <span
+                          aria-hidden
+                          className={cn("grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px]", s.done ? "bg-primary text-primary-foreground" : "border-2 border-faint")}
+                        >
+                          {s.done && <Check className="h-3 w-3" strokeWidth={3} />}
+                        </span>
                       )}
-                    >
-                      {s.done && <Check className="h-3 w-3" strokeWidth={3} />}
-                    </button>
-                  ) : (
-                    <span
-                      aria-hidden
-                      className={cn("grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px]", s.done ? "bg-primary text-primary-foreground" : "border-2 border-faint")}
-                    >
-                      {s.done && <Check className="h-3 w-3" strokeWidth={3} />}
-                    </span>
-                  )}
-                  <span className={cn("min-w-0 flex-1 break-words text-[13px]", s.done ? "text-faint line-through" : "text-foreground")}>{s.text}</span>
+                      <span className={cn("min-w-0 flex-1 break-words text-[13px]", s.done ? "text-faint line-through" : "text-foreground")}>{s.text}</span>
+                      {can.sousTaches && (
+                        <button
+                          type="button"
+                          onClick={() => delSubtask(td, s.id)}
+                          aria-label={t("Supprimer la sous-tâche")}
+                          className="shrink-0 text-faint transition-opacity hover:text-destructive pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
                   {can.sousTaches && (
-                    <button
-                      type="button"
-                      onClick={() => delSubtask(td, s.id)}
-                      aria-label={t("Supprimer la sous-tâche")}
-                      className="shrink-0 text-faint transition-opacity hover:text-destructive pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        addSubtask(td);
+                      }}
+                      className="flex h-10 items-center gap-2 rounded-full bg-surface pl-3.5 pr-1"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                      <input
+                        value={subInput}
+                        onChange={(e) => setSubInput(e.target.value)}
+                        placeholder={t("Ajouter une sous-tâche…")}
+                        aria-label={t("Nouvelle sous-tâche")}
+                        className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-faint"
+                      />
+                      <button type="submit" disabled={!subInput.trim()} aria-label={t("Ajouter")} className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40">
+                        <Plus className="h-4 w-4" />
+                      </button>
+                    </form>
                   )}
                 </div>
-              ))}
-              {can.sousTaches && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    addSubtask(td);
-                  }}
-                  className="flex h-10 items-center gap-2 rounded-full bg-field pl-3.5 pr-1"
-                >
-                  <input
-                    value={subInput}
-                    onChange={(e) => setSubInput(e.target.value)}
-                    placeholder={t("Ajouter une sous-tâche…")}
-                    aria-label={t("Nouvelle sous-tâche")}
-                    className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-faint"
-                  />
-                  <button type="submit" disabled={!subInput.trim()} aria-label={t("Ajouter")} className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40">
-                    <Plus className="h-4 w-4" />
-                  </button>
-                </form>
               )}
             </section>
           )}
 
           {/* Pièces jointes (tâche demandée : il ne retire que les siennes ; tâche suivie : il les ouvre) */}
           {(can.deposer || atts.length > 0) && (
-            <section className="flex flex-col gap-2">
-              <h3 className="text-[14px] font-medium text-foreground">
-                {t("Pièces jointes")}{atts.length ? <span className="font-normal text-muted-foreground"> · {atts.length}</span> : null}
-              </h3>
+            <section className="-mt-2.5 flex flex-col rounded-[20px] bg-panel">
+              {can.deposer ? (
+                <button type="button" onClick={() => fileRef.current?.click()} disabled={p.uploading} className="flex min-h-12 w-full items-center justify-between gap-3 px-3.5 text-left disabled:opacity-50">
+                  <span className="text-[13px] font-medium text-muted-foreground"><TitreChamp titre="pièce jointe">{t("Pièces jointes")}{atts.length ? ` · ${atts.length}` : ""}</TitreChamp></span>
+                  <span className={AJOUTER}>{p.uploading ? t("Envoi…") : <><Plus className="h-3.5 w-3.5" /> {t("Ajouter")}</>}</span>
+                </button>
+              ) : (
+                <div className="flex min-h-12 items-center px-3.5 text-[13px] font-medium text-muted-foreground"><TitreChamp titre="pièce jointe">{t("Pièces jointes")} · {atts.length}</TitreChamp></div>
+              )}
               {atts.map((a) => (
-                <div key={a.path} className="group flex items-center gap-3 rounded-[16px] bg-panel p-2.5">
+                <div key={a.path} className="group mx-2.5 mb-2 flex items-center gap-3 rounded-[14px] bg-surface p-2.5">
                   <button type="button" onClick={() => p.onOpenAttachment(a)} className="shrink-0" title={t("Ouvrir")}><FileCard formatFile={fileFormatOf(a.name)} /></button>
                   <button type="button" onClick={() => p.onOpenAttachment(a)} className="min-w-0 flex-1 text-left">
                     <div className="truncate text-[13px] font-medium text-foreground hover:underline">{a.name}</div>
@@ -555,19 +574,7 @@ export function CreatorTodos(p: Props) {
                   )}
                 </div>
               ))}
-              {can.deposer && (
-                <>
-                  <input ref={fileRef} type="file" multiple className="hidden" onChange={(e) => p.onUpload(td, e.target.files)} />
-                  <button
-                    type="button"
-                    onClick={() => fileRef.current?.click()}
-                    disabled={p.uploading}
-                    className="flex items-center justify-center gap-2 rounded-full border-2 border-dashed border-border px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-50"
-                  >
-                    <Paperclip className="h-4 w-4" /> {p.uploading ? t("Envoi…") : t("Ajouter un fichier")}
-                  </button>
-                </>
-              )}
+              {can.deposer && <input ref={fileRef} type="file" multiple className="hidden" onChange={(e) => p.onUpload(td, e.target.files)} />}
             </section>
           )}
 
@@ -588,9 +595,7 @@ export function CreatorTodos(p: Props) {
                     </li>
                   ))}
                 </ol>
-              ) : (
-                <p className="text-[13px] leading-snug text-muted-foreground">{t("Aucun échange pour l'instant.")}</p>
-              )}
+              ) : null}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -656,7 +661,7 @@ export function CreatorTodos(p: Props) {
               <button
                 type="button"
                 onClick={() => p.onToggleDone(td)}
-                className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 max-md:h-12 max-md:text-[16px]"
               >
                 {td.done ? <RotateCcw className="h-4 w-4" /> : <Check className="h-4 w-4" strokeWidth={2.5} />}
                 {td.done ? t("Rouvrir") : t("Terminer")}
@@ -668,7 +673,7 @@ export function CreatorTodos(p: Props) {
                 onClick={() => setPostponeOpen((v) => !v)}
                 aria-expanded={postponeOpen}
                 className={cn(
-                  "flex h-10 items-center justify-center gap-1.5 rounded-full bg-field px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover",
+                  "flex h-10 items-center justify-center gap-1.5 rounded-full bg-field px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover max-md:h-12 max-md:text-[15px]",
                   postponeOpen && "ring-[1.5px] ring-inset ring-primary",
                 )}
               >

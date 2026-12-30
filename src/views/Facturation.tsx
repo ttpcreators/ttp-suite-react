@@ -2295,7 +2295,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
             valeur: formatEuro(resume.aEncaisser),
             note: encaisserLegende(resume),
             droite: billed.length > 0 ? (
-              <button type="button" onClick={() => setMargeVue(!margeVue)} aria-expanded={margeVue} className="h-9 rounded-full bg-field px-3.5 text-[13px] text-foreground">Marge</button>
+              <button type="button" onClick={() => setMargeVue(!margeVue)} aria-expanded={margeVue} className="vitre h-9 rounded-full px-3.5 text-[13px] text-foreground">Marge</button>
             ) : undefined,
             blocs: [
               { label: barsLabel, valeur: formatEuro(barsValue) },

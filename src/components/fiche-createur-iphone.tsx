@@ -127,7 +127,7 @@ export function EnTeteFiche({ photo, nom, identite, etat, touches }: { photo: Re
       {etat && <div className="mt-1.5 text-[13px] leading-snug text-muted-foreground">{etat}</div>}
       <div className="mt-4 flex w-full gap-2">
         {touches.map((t, i) => {
-          const classe = carreAction(i === 0, "flex-1");
+          const classe = carreAction(i === 0 ? "principale" : "verre", "flex-1");
           const dedans = (
             <>
               {t.icon}
@@ -150,7 +150,7 @@ export function ChiffresIphone({ items }: { items: { label: string; valeur: stri
   const connus = items.filter((x) => x.valeur && x.valeur !== "—");
   if (!connus.length) return null;
   return (
-    <dl className="grid grid-cols-2 overflow-hidden rounded-[20px] bg-surface">
+    <dl data-cote="long" className="tuile-verre grid grid-cols-2 rounded-[20px]">
       {connus.map((x, i) => (
         <div
           key={x.label}

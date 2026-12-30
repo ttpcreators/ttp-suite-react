@@ -2868,7 +2868,7 @@ export function Mails() {
   const filActions = thread && tgt && (
     <>
         {navIdx >= 0 && navList.length > 1 && (
-          <>
+          <div className="paire flex">
             <button type="button" aria-label="Mail précédent" disabled={navIdx <= 0} onClick={() => openThread(navList[navIdx - 1])}
               className="grid h-11 w-11 place-items-center rounded-full text-primary disabled:text-faint">
               <ChevronLeft className="h-5 w-5" />
@@ -2877,7 +2877,7 @@ export function Mails() {
               className="grid h-11 w-11 place-items-center rounded-full text-primary disabled:text-faint">
               <ChevronRight className="h-5 w-5" />
             </button>
-          </>
+          </div>
         )}
         <ActionMenu
           buttonClassName="h-11 w-11 text-primary"
@@ -2936,7 +2936,17 @@ export function Mails() {
               {/* En-tête : l'objet en titre, puis avec qui, la boîte et le nombre de messages. */}
               <div className="flex flex-col gap-2">
                 <h1 className="text-[22px] font-normal leading-tight tracking-mid text-foreground [overflow-wrap:anywhere]">{thread.subject || "(sans objet)"}</h1>
-                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
+                {/* Téléphone : deux lignes à côté de l'avatar, sans pastille ni points perdus. */}
+                <div className="flex min-w-0 items-center gap-3 md:hidden">
+                  <Initial name={listName || thread.contact} email={thread.contact} size="md" />
+                  <div className="min-w-0">
+                    <div className="truncate text-[15px] text-foreground">{listName || thread.contact}</div>
+                    <div className="truncate text-[13px] tabular-nums text-muted-foreground">
+                      {[BOX_LABEL[thread.box], threadMsgs ? `${threadMsgs.length} message${threadMsgs.length > 1 ? "s" : ""}` : null].filter(Boolean).join(" · ")}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground max-md:hidden">
                   <Initial name={listName || thread.contact} email={thread.contact} size="sm" />
                   <span className="min-w-0 truncate font-medium text-foreground">{listName || thread.contact}</span>
                   <span aria-hidden className="text-faint">·</span>
@@ -2965,9 +2975,10 @@ export function Mails() {
                   {/* Fil long (maquette) : les anciens messages repliés derrière un bouton en haut. */}
                   {many && (
                     <button type="button" onClick={() => setShowAllMsgs(true)}
-                      className="flex h-9 items-center gap-2 self-start rounded-[14px] px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground max-md:h-11">
-                      <ChevronDown className="h-4 w-4" />
-                      Charger {readerMsgs.length - 2 > 1 ? `les ${readerMsgs.length - 2} messages précédents` : "le message précédent"}
+                      className="flex h-9 items-center gap-2 self-start rounded-[14px] px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground max-md:h-11 max-md:self-stretch max-md:justify-center max-md:rounded-full max-md:bg-surface max-md:text-[14px] max-md:text-foreground">
+                      <ChevronDown className="h-4 w-4 max-md:text-primary" />
+                      {/* « Charger » en moins sur téléphone : la flèche le dit. */}
+                      {readerMsgs.length - 2 > 1 ? `${phone ? "" : "Charger les "}${readerMsgs.length - 2} messages précédents` : phone ? "Message précédent" : "Charger le message précédent"}
                     </button>
                   )}
                   {readerMsgs.map((m, i) => {
@@ -2987,7 +2998,8 @@ export function Mails() {
                             if (n.has(m.id)) n.delete(m.id); else n.add(m.id);
                             return n;
                           })}
-                          actions={[
+                          // Téléphone, dernier message : les deux boutons sont déjà en bas de l'écran.
+                          actions={phone && i === readerMsgs.length - 1 ? [] : [
                             { icon: Reply, label: "Répondre", onClick: () => focusReply("reply") },
                             { icon: Forward, label: "Transférer", onClick: () => setForward({ msg: m, subject: thread.subject, box: thread.box }) },
                           ]}
@@ -3057,12 +3069,12 @@ export function Mails() {
           s'efface dès qu'elle est à l'écran : elle recouvrait « Envoyer ». */}
       <div className={cn("fixed inset-x-4 bottom-[calc(62px+max(0.75rem,env(safe-area-inset-bottom))+0.5rem)] z-40 flex items-center gap-2 md:hidden", replySeen && "hidden")}>
         <button type="button" onClick={() => focusReply("reply")} disabled={!loaded}
-          className="ios-bar flex h-12 min-w-0 flex-1 items-center gap-2 rounded-full px-4 text-left text-[16px] text-muted-foreground shadow-[0_8px_24px_-12px_rgba(15,23,42,0.35)] ring-1 ring-border/60 disabled:opacity-50">
-          <Reply className="h-4 w-4 shrink-0" />
-          <span className="min-w-0 truncate">{replyName && !replyName.includes("@") ? `Répondre à ${replyName.split(" ")[0]}…` : "Répondre…"}</span>
+          className="flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-4 text-[16px] font-medium text-primary-foreground shadow-[0_10px_24px_-10px_rgba(15,23,42,0.45)] disabled:opacity-50">
+          <Reply className="h-[18px] w-[18px] shrink-0" />
+          <span className="min-w-0 truncate">{replyName && !replyName.includes("@") ? `Répondre à ${replyName.split(" ")[0]}` : "Répondre"}</span>
         </button>
         <button type="button" onClick={forwardLast} disabled={!loaded} aria-label="Transférer"
-          className="ios-bar grid h-12 w-12 shrink-0 place-items-center rounded-full text-foreground shadow-[0_8px_24px_-12px_rgba(15,23,42,0.35)] ring-1 ring-border/60 disabled:opacity-50">
+          className="barre-groupe grid h-12 w-12 shrink-0 place-items-center rounded-full text-foreground shadow-[0_10px_24px_-10px_rgba(15,23,42,0.45)] disabled:opacity-50">
           <Forward className="h-5 w-5" />
         </button>
       </div>

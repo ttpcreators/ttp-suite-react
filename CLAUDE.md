@@ -252,11 +252,14 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   se passer » ou « voilà où tu en es » (message, annuler, envoi, hors connexion, tirer pour actualiser).
   Blanche dans le thème clair, sombre dans Noir et Verre : son texte suit le thème, jamais `text-white`.
   Toujours `AnneauLueur` (`src/components/ui/anneau-lueur.tsx`) et `PASTILLE_MESSAGE` (`toast.tsx`),
-  jamais une lueur ailleurs. L'accueil iPhone montre les publications qui marchent dans la même forme
-  (`publications-accueil.tsx`, calcul dans `src/lib/publications.ts`).
+  jamais une lueur ailleurs.
 - **Verre liquide, jamais de noir sur du blanc** (Marc, 30 déc. 2026) : une carte mise en avant sur une
   page blanche est en verre liquide (`.verre-liquide`, posé sur la photo floue ; ses boutons et tuiles :
-  `.vitre`), pas une carte noire. Les pastilles de statut prennent `--pill-ok`, `--pill-wait` et
+  `.vitre`), pas une carte noire. Sur téléphone, le verre clair et transparent (`.tuile-verre`,
+  presque pas de teinte : c'est le bord qui le dessine) est réservé à ce qui compte : publications,
+  objectif du mois, prochaine étape et tuiles des deux accueils, total en haut d'une page (`CarteTotal`),
+  chiffres et carrés d'action d'une fiche (`ChiffresIphone`, `carreAction`), carte d'Alfred. Jamais les
+  listes, les messages, les onglets, les filtres ni les formulaires. Les pastilles de statut prennent `--pill-ok`, `--pill-wait` et
   `--pill-late` : un vert, un orange et un rouge vifs, de même force.
 - **Les placements sur iPhone** (Marc, 30 déc. 2026) : le premier bloc commence à la même hauteur sur
   chaque page ; une ligne de liste a un titre de 15 px sans gras (en gras, `font-titre`, dans
@@ -293,6 +296,9 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
 - **Des textes courts, écrits par une personne** (Marc, 29 déc. 2026) : une idée par phrase, des mots
   que tout le monde comprend, rien de technique (ni « SQL », ni « quota », ni « push »). Si l'écran se
   comprend sans la phrase, elle s'enlève.
+- **Des lignes à ouvrir plutôt qu'un mur de texte** (Marc, 30 déc. 2026) : dès qu'une page explique plusieurs
+  choses, on lit les titres et le texte s'ouvre d'un toucher, un seul à la fois (`Accordeon`,
+  `src/components/ui/accordeon.tsx`).
 - **L'anglais** (Marc, 29 déc. 2026) : tout ce que voit un créateur ou une marque existe en anglais,
   page de connexion, réservation d'une visio (`/rdv/?l=en`), pages de vente et pages de retour
   comprises. Avant la connexion, la langue vient du dernier espace ouvert, sinon de l'appareil
@@ -585,7 +591,10 @@ Depuis le 24 novembre 2026, Marc et Gianni (son associé) développent l'app tou
   - un `window.open` lancé après un `await` est bloqué : ouvrir l'onglet dans le clic
     (`src/lib/openLater.ts`) ;
   - le push exige l'app installée ;
-  - la barre d'état change au lancement suivant seulement.
+  - la barre d'état change au lancement suivant seulement ;
+  - sous iOS 26, un élément avec `filter: blur` n'est pas coupé par les coins ronds de sa carte
+    (`overflow: hidden`) : un carré dépasse. Flouter l'image d'avance (`reflet-gris.jpg`) ou couper
+    l'élément lui-même (`clip-path`). Le simulateur, en iOS 27, ne montre pas ce défaut.
 - **Service worker** : il ne met en cache que la même origine (jamais Supabase ni Google). La
   page d'accueil est demandée au réseau d'abord. Pour tout purger, changer le nom des caches
   (`ttp-shell-v2`, `ttp-assets-v2`).

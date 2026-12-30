@@ -13,7 +13,9 @@ import { AnneauLueur } from "@/components/ui/anneau-lueur";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingRows } from "@/components/ui/loading";
+import { CarteTotal } from "@/components/ui/carte-total";
 import { PlatformIcon } from "@/components/ui/platform-icon";
+import { useIsPhone } from "@/lib/iosUi";
 import { StatusPill } from "@/components/ui/status-pill";
 
 /**
@@ -187,6 +189,7 @@ function Chiffre({ label, valeur, note }: { label: string; valeur: string; note?
 export function MonthlyReport({ name, photo = null, agencyView = false }: { name: string; photo?: string | null; agencyView?: boolean }) {
   const t = useT();
   const lang = useLang();
+  const telephone = useIsPhone();
   const [month, setMonth] = useState(() => currentMonth());
   const [data, setData] = useState<ReportData | null>(null);
   const [err, setErr] = useState(false);
@@ -276,7 +279,18 @@ export function MonthlyReport({ name, photo = null, agencyView = false }: { name
               <Trace points={s.points} />
             </section>
           ))}
-          {(r.reach || r.engagement) && (
+          {telephone && !!r.reach?.reach && (
+            <CarteTotal
+              label={t("Personnes touchées")}
+              valeur={fmtCompact(r.reach.reach)}
+              note={t("28 derniers jours")}
+              blocs={[
+                ...(r.reach.views ? [{ label: t("Vues"), valeur: fmtCompact(r.reach.views) }] : []),
+                ...(r.engagement ? [{ label: t("Engagement {platform}", { platform: r.engagement.label }), valeur: r.engagement.er }] : []),
+              ]}
+            />
+          )}
+          {!(telephone && r.reach?.reach) && (r.reach || r.engagement) && (
             <div className="grid grid-cols-2 gap-3 [&>*:last-child:nth-child(odd)]:col-span-2">
               {!!r.reach?.reach && <Chiffre label={t("Personnes touchées")} valeur={fmtCompact(r.reach.reach)} note={t("28 derniers jours")} />}
               {!!r.reach?.views && <Chiffre label={t("Vues")} valeur={fmtCompact(r.reach.views)} note={t("28 derniers jours")} />}

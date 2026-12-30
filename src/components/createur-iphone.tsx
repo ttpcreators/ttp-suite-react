@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { ChevronRight } from "@/components/icons";
 import { CochonTirelire } from "@/components/cochon-tirelire";
+import { MissionStages } from "@/components/creator-missions";
 import { NewDot } from "@/components/ui/new-dot";
 import { StatusPill } from "@/components/ui/status-pill";
 import { useT } from "@/lib/i18n";
@@ -36,7 +37,7 @@ export function CarteEtape({ titre, detail, late, bouton, boutonInactif, busy, o
 }) {
   const t = useT();
   return (
-    <section aria-label={t("Ta prochaine étape")} className="rounded-[24px] bg-surface p-5">
+    <section aria-label={t("Ta prochaine étape")} data-cote="long" className="tuile-verre rounded-[24px] p-5">
       <button type="button" onClick={onOpen ?? onAction} disabled={!onOpen && !onAction} className="block w-full py-0! text-left">
         <span role="heading" aria-level={2} className="block text-balance text-[18px] font-semibold leading-[1.2] tracking-[-0.015em] text-foreground [overflow-wrap:anywhere]">{titre}</span>
         {detail && <span className={cn("mt-1.5 line-clamp-2", PETIT, late ? "text-foreground" : "text-muted-foreground")}>{detail}</span>}
@@ -47,6 +48,52 @@ export function CarteEtape({ titre, detail, late, bouton, boutonInactif, busy, o
         </button>
       )}
       {!bouton && boutonInactif && <span aria-disabled className="mt-[18px] flex h-[50px] w-full items-center justify-center truncate rounded-full bg-field px-6 text-[15px] text-muted-foreground">{boutonInactif}</span>}
+    </section>
+  );
+}
+
+/**
+ * En haut d'une collab : quand rendre, où elle en est (les 5 étapes) et la seule chose à faire maintenant,
+ * dans la même carte de verre. Sans échéance, il reste les étapes.
+ */
+export function CarteCollab({ label, valeur, detail, late, etape, publication, bouton, busy, note, onAction }: {
+  label: string;
+  /** « Dans 4 j ». Absent : rien à rendre. */
+  valeur?: string;
+  detail?: string;
+  late?: boolean;
+  etape: number;
+  /** Le jour de publication choisi par l'agence. */
+  publication?: { quand: string; aide?: ReactNode };
+  bouton?: string;
+  busy?: boolean;
+  /** Une limite à connaître avant de toucher le bouton. */
+  note?: string;
+  onAction?: () => void;
+}) {
+  const t = useT();
+  return (
+    <section data-cote="long" className="tuile-verre rounded-[24px] p-4">
+      {valeur && (
+        <div className="px-1 pb-4">
+          <p className={cn("text-muted-foreground", PETIT)}>{label}</p>
+          <p className={cn("mt-0.5 text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] first-letter:uppercase", late ? "text-late" : "text-foreground")}>{valeur}</p>
+          {detail && <p className={cn("mt-1 text-muted-foreground first-letter:uppercase", PETIT)}>{detail}</p>}
+        </div>
+      )}
+      <div className={valeur ? undefined : "py-1"}><MissionStages stage={etape} /></div>
+      {publication && (
+        <div className="vitre mt-4 flex min-h-11 items-center justify-between gap-3 rounded-[16px] px-3.5 text-[13px]">
+          <span className="flex items-center gap-1 text-muted-foreground">{t("Publication")}{publication.aide}</span>
+          <span className="font-medium text-foreground">{publication.quand}</span>
+        </div>
+      )}
+      {bouton && (
+        <button type="button" onClick={onAction} disabled={busy} className="mt-4 h-[50px] w-full truncate rounded-full bg-primary px-6 text-[15px] text-primary-foreground transition-opacity active:opacity-80 disabled:opacity-60">
+          {bouton}
+        </button>
+      )}
+      {bouton && note && <p className="mt-2 text-center text-[12px] text-muted-foreground">{note}</p>}
     </section>
   );
 }
@@ -62,7 +109,7 @@ export function CarteArgent({ label, valeur, note, retard, ouvrir, onOpen }: {
   onOpen: () => void;
 }) {
   return (
-    <button type="button" data-haptic="nav" onClick={onOpen} className="flex w-full items-end justify-between gap-3 overflow-hidden rounded-[24px] bg-surface p-4! pt-[18px]! text-left transition-colors active:bg-muted">
+    <button type="button" data-haptic="nav" onClick={onOpen} data-cote="long" className="tuile-verre flex w-full items-end justify-between gap-3 rounded-[24px] p-4! pt-[18px]! text-left transition-opacity active:opacity-70">
       <span className="min-w-0">
         <span className={cn("block truncate text-muted-foreground", PETIT)}>{label}</span>
         <span className="montant mt-0.5 block truncate text-[36px] font-medium leading-[1.2] tracking-[-0.03em] tabular-nums text-foreground">{valeur}</span>
@@ -75,7 +122,9 @@ export function CarteArgent({ label, valeur, note, retard, ouvrir, onOpen }: {
 }
 
 /** Un chiffre, son nom au-dessus, et ce qu'il veut dire en dessous. Un dessin en haut à droite. */
-export function TuileAccueil({ label, valeur, texte, note, ton, dessin, onOpen }: {
+export function TuileAccueil({ cote, label, valeur, texte, note, ton, dessin, onOpen }: {
+  /** La moitié de la rangée : les deux verres ne montrent pas le même reflet. */
+  cote: "gauche" | "droite";
   label: string;
   valeur: string;
   texte: string;
@@ -85,7 +134,7 @@ export function TuileAccueil({ label, valeur, texte, note, ton, dessin, onOpen }
   onOpen: () => void;
 }) {
   return (
-    <button type="button" data-haptic="nav" onClick={onOpen} className="flex min-w-0 flex-col overflow-hidden rounded-[24px] bg-surface p-4! text-left transition-colors active:bg-muted">
+    <button type="button" data-haptic="nav" onClick={onOpen} data-cote={cote} className="tuile-verre flex min-w-0 flex-col rounded-[24px] p-4! text-left transition-opacity active:opacity-70">
       <span className="flex h-9 w-full items-start justify-between gap-1">
         <span className={cn("block min-w-0 truncate text-muted-foreground", PETIT)}>{label}</span>
         {dessin}

@@ -20,6 +20,11 @@ Le site et l'app installée depuis Safari ou Android ne changent pas.
   `src/components/pastille-maj.tsx`). Le bouton ouvre l'App Store, le « i » dit comment faire. Rien
   pendant une démonstration ni dans une version d'essai. Le lien de l'app n'est écrit nulle part :
   il est privé, et `TTPNatif.ouvrirAppStore` retrouve son numéro dans le reçu remis par Apple.
+- **Liens Instagram** (Marc, 30 décembre 2026) : ils ouvrent l'app Instagram, pas Safari
+  (`src/lib/lienInstagram.ts`, puis `TTPNatif.ouvrirLien`). Le lien normal est essayé avec l'app
+  seule, puis l'adresse `instagram://` (utile quand la personne a un jour choisi Safari : iOS s'en
+  souvient) ; Safari ne sert que si Instagram n'est pas installé. Meta ne documente pas
+  `instagram://media` : à revérifier sur un vrai iPhone à chaque grosse version d'Instagram.
 - Liens externes, mail, téléphone, WhatsApp : confiés à iOS. Accords Google, Instagram, TikTok,
   YouTube : fenêtre Safari par-dessus l'app, qui se recharge quand on la ferme.
 

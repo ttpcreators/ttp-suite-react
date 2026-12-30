@@ -34,6 +34,7 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "symboles", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "version", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ouvrirAppStore", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "ouvrirLien", returnType: CAPPluginReturnPromise),
     ]
     private var barreMenu: TTPBarre?
 
@@ -363,6 +364,25 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
             }
             guard let url = URL(string: adresse) else { return call.resolve(["ouvert": false]) }
             call.resolve(["ouvert": await UIApplication.shared.open(url)])
+        }
+    }
+
+    /// Un lien Instagram dans l'app Instagram (Marc, 30/12/2026). iOS garde le dernier choix de la
+    /// personne : après un passage par Safari, un lien « https » y retourne toujours. On demande donc
+    /// d'abord l'app seule, puis son adresse propre ; Safari n'arrive que si elle n'est pas installée.
+    @objc func ouvrirLien(_ call: CAPPluginCall) {
+        guard let lien = URL(string: call.getString("lien") ?? ""), lien.scheme == "https" else {
+            return call.resolve(["ouvert": false])
+        }
+        let app = URL(string: call.getString("app") ?? "").flatMap { $0.scheme == "instagram" ? $0 : nil }
+        Task { @MainActor in
+            if await UIApplication.shared.open(lien, options: [.universalLinksOnly: true]) {
+                return call.resolve(["ouvert": true])
+            }
+            if let app, await UIApplication.shared.open(app) {
+                return call.resolve(["ouvert": true])
+            }
+            call.resolve(["ouvert": await UIApplication.shared.open(lien)])
         }
     }
 

@@ -898,6 +898,37 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
 .app-iphone [data-actions] button:not(:disabled) {
   color: var(--foreground);
 }
+/* Fiche avec ses propres boutons : son titre est dans la page, celui de la liste s'efface de la barre
+   (il se collait aux boutons). Précédent et suivant tiennent dans une seule capsule, comme dans Mail. */
+.app-iphone .barre-titre[data-fiche="actions"] [data-titre-barre] {
+  display: none;
+}
+.app-iphone .barre-groupe .paire {
+  display: flex;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
+}
+.app-iphone .barre-groupe .paire button {
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* Réponse à un mail : l'adresse d'envoi est une ligne comme « À », pas une grosse gélule. */
+.de-tel > div {
+  max-width: none;
+  flex: 1;
+}
+.de-tel button[role="combobox"] {
+  height: 44px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  padding: 0;
+  font-size: 15px !important;
+}
 /* L'en-tête d'une feuille a la couleur de la feuille (sinon une bande noire en mode sombre). */
 .app-iphone:not([data-theme="verre"]) .ios-sheet .bg-panel > .ios-bar {
   background: color-mix(in srgb, var(--panel) 92%, transparent);
@@ -1004,8 +1035,8 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
   --color-tuile-noire: var(--tuile-noire);
   --color-brand: var(--brand);
   --color-tuile-mois: var(--brand-doux);
-  /* Priorité haute (tâches) : rouge vif, demandé par Marc. Même rouge que les pastilles de nombre. */
-  --color-priority: var(--badge);
+  /* Priorité haute (tâches) : rouge vif, demandé par Marc. Plus celui des pastilles de nombre, passées au bleu. */
+  --color-priority: var(--pill-late);
   --color-ring: var(--ring);
   --color-panel: var(--panel);
   --color-surface: var(--surface);
@@ -1237,27 +1268,57 @@ html:not(.dark) :is(.pastille-message, .rond-message) .anneau-lueur::before {
     transition: none;
   }
 }
+/* Le petit verre (`.vitre`) : un bouton rond, un carré d'action, un bloc dans une carte de verre. */
+:root {
+  --vitre: linear-gradient(150deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.5));
+  --vitre-bord: inset 0 0 0 1px rgba(255, 255, 255, 0.9), inset 0 -3px 6px -3px rgba(70, 82, 98, 0.2), 0 0 0 0.5px rgba(40, 48, 58, 0.1), 0 5px 12px -5px rgba(24, 30, 38, 0.3);
+}
+:is([data-theme="noir"], [data-theme="verre"]) {
+  --vitre: linear-gradient(150deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.08));
+  --vitre-bord: inset 1px 1.5px 0.5px -0.5px rgba(255, 255, 255, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.13);
+}
 /*
- * Les deux tuiles de l'accueil : du verre dépoli (Marc, 30/12/2026). Hors du thème Verre il n'y a rien
- * de coloré derrière elles : elles portent donc leur photo, floue, la même pour les deux moitiés.
- * Dans le thème Verre, c'est la photo de l'app qu'on voit au travers.
+ * Les cartes de verre (Marc, 30/12/2026 : « liquid glass », puis « moins gris et plus transparent ») :
+ * les publications et les deux tuiles de l'accueil de l'agence, celles de l'accueil des créateurs, le
+ * total en haut d'une page. Pas les listes ni les graphiques : si tout est en verre, rien ne ressort. Un verre clair, presque
+ * sans teinte : on voit la page au travers, et c'est le bord qui le dessine (lumière en haut à gauche
+ * et en bas à droite, ombre fine à l'intérieur). La photo floue n'y laisse qu'un léger reflet, sans
+ * sa couleur. Dans le thème Verre, c'est la photo de l'app qu'on voit au travers.
  */
-.tuile-verre { background-color: #24343d; isolation: isolate; box-shadow: 0 14px 28px -18px rgba(12, 28, 40, 0.6); }
+.tuile-verre {
+  --muted-foreground: #55595f;
+  position: relative; isolation: isolate; overflow: hidden; color: var(--foreground); background-color: rgba(255, 255, 255, 0.34);
+  box-shadow: 0 0 0 0.5px rgba(40, 48, 58, 0.09), 0 10px 24px -14px rgba(24, 30, 38, 0.26);
+}
 .tuile-verre::before {
-  content: ""; position: absolute; inset: -22px; z-index: -1;
-  background: url("./assets/verre/fond-soir.webp") 22% 62% / 330% auto no-repeat;
-  filter: blur(9px) saturate(1.7) brightness(0.68);
+  /* La photo est déjà floue et grise dans le fichier, et le reflet porte lui-même l'arrondi : sous iOS 26,
+     un « filter: blur » n'est pas coupé par les coins ronds de la carte (Marc, 30/12/2026 : « ça déborde »). */
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  background: url("./assets/verre/reflet-gris.jpg") 22% 62% / 410% auto no-repeat; opacity: 0.1;
 }
-.tuile-verre[data-cote="droite"]::before { background-position: 78% 62%; filter: blur(9px) saturate(1.7) brightness(0.55); } /* plus claire de ce côté : assez sombre pour lire du blanc */
-/* L'épaisseur du verre : la lumière entre par le haut, le bord accroche. */
+.tuile-verre[data-cote="droite"]::before { background-position: 78% 62%; }
+.tuile-verre[data-cote="long"]::before { background-position: 50% 58%; background-size: 190% auto; }
+.tuile-verre[data-cote]::after { inset: 0 !important; } /* la zone de toucher des liens agrandit leur « ::after » : ici, c'est le bord du verre */
+/* L'épaisseur du verre : le bord accroche la lumière, et s'assombrit à peine juste après. */
 .tuile-verre::after {
-  content: ""; position: absolute; inset: 0; z-index: 0; border-radius: inherit; pointer-events: none;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.05) 30%, rgba(10, 18, 24, 0.12) 100%);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22), inset 0 1.5px 1px rgba(255, 255, 255, 0.55), inset 0 -10px 18px -12px rgba(255, 255, 255, 0.35);
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0) 72%, rgba(255, 255, 255, 0.45) 100%);
+  box-shadow: inset 1.5px 1.5px 0.5px -0.5px #fff, inset -1.5px -1.5px 0.5px -0.5px #fff, inset 0 0 0 1px rgba(255, 255, 255, 0.55), inset 0 0 9px 1px rgba(70, 82, 98, 0.13), inset 0 -10px 16px -13px rgba(70, 82, 98, 0.22);
 }
-.app-iphone[data-theme="verre"] .tuile-verre { background-color: rgba(22, 25, 27, 0.34); }
+/* Le vert de « Objectif dépassé », un peu plus foncé : sur le verre clair, il se lisait mal. */
+:root:not([data-theme="noir"], [data-theme="verre"]) .tuile-verre .text-ok { color: #137a39; }
+[data-theme="noir"] .tuile-verre { --muted-foreground: #b9bdc3; background-color: rgba(255, 255, 255, 0.07); box-shadow: none; }
+[data-theme="noir"] .tuile-verre::before { opacity: 0.075; }
+[data-theme="noir"] .tuile-verre::after {
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0) 32%, rgba(255, 255, 255, 0) 74%, rgba(255, 255, 255, 0.07) 100%);
+  box-shadow: inset 1.5px 1.5px 0.5px -0.5px rgba(255, 255, 255, 0.42), inset -1.5px -1.5px 0.5px -0.5px rgba(255, 255, 255, 0.26), inset 0 0 0 1px rgba(255, 255, 255, 0.09), inset 0 0 10px rgba(255, 255, 255, 0.05);
+}
+.app-iphone[data-theme="verre"] .tuile-verre { --filet: rgb(255 255 255 / 0.24); --muted-foreground: rgb(255 255 255 / 0.9); background-color: rgba(22, 25, 27, 0.2); }
 .app-iphone[data-theme="verre"] .tuile-verre::before { content: none; }
-.app-iphone[data-theme="verre"] .tuile-verre::after { background: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.02) 40%); box-shadow: none; }
+.app-iphone[data-theme="verre"] .tuile-verre::after {
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 34%, rgba(255, 255, 255, 0) 74%, rgba(255, 255, 255, 0.08) 100%);
+  box-shadow: inset 1.5px 1.5px 0.5px -0.5px rgba(255, 255, 255, 0.5), inset -1.5px -1.5px 0.5px -0.5px rgba(255, 255, 255, 0.3);
+}
 
 /*
  * Le verre liquide (Marc, 30/12/2026 : « j'aime pas le noir sur le blanc ») : une grande carte claire,
@@ -1274,8 +1335,10 @@ html:not(.dark) :is(.pastille-message, .rond-message) .anneau-lueur::before {
   position: relative; isolation: isolate; overflow: hidden; color: var(--foreground); background-color: #e6ebef;
   box-shadow: 0 18px 40px -26px rgba(20, 34, 48, 0.55);
 }
+.verre-liquide.rounded-\[26px\] { --rayon: 26px; }
 .verre-liquide::before {
-  content: ""; position: absolute; inset: -60px; z-index: -2;
+  /* Le flou déborde exprès, puis l'image se coupe elle-même à l'arrondi (`--rayon`) : sous iOS 26, la carte ne le fait pas. */
+  content: ""; position: absolute; inset: -60px; z-index: -2; clip-path: inset(60px round var(--rayon, 28px));
   background: var(--photo) center / cover no-repeat; filter: blur(30px) saturate(1.9) brightness(1.12);
 }
 .verre-liquide::after {
@@ -1283,6 +1346,9 @@ html:not(.dark) :is(.pastille-message, .rond-message) .anneau-lueur::before {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), inset 0 2px 1px rgba(255, 255, 255, 0.9);
 }
 .vitre { background: var(--vitre); box-shadow: var(--vitre-bord); -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); }
+/* Un carré d'action en verre : le mot en couleur sur le verre clair, en blanc sur un verre sombre, où le bleu se lit mal. */
+.carre-verre { color: var(--primary); }
+:is([data-theme="noir"], [data-theme="verre"]) .carre-verre { color: var(--foreground); }
 :is([data-theme="noir"], [data-theme="verre"]) .verre-liquide {
   --voile: linear-gradient(180deg, rgba(12, 15, 18, 0.5), rgba(12, 15, 18, 0.62));
   --vitre: linear-gradient(160deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.07));
@@ -1293,11 +1359,8 @@ html:not(.dark) :is(.pastille-message, .rond-message) .anneau-lueur::before {
 :is([data-theme="noir"], [data-theme="verre"]) .verre-liquide::before { filter: blur(30px) saturate(1.7) brightness(0.62); }
 :is([data-theme="noir"], [data-theme="verre"]) .verre-liquide::after { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 1.5px 1px rgba(255, 255, 255, 0.3); }
 
-/* Les publications qui marchent (accueil) : pastille noire et petites barres vertes qui bougent. */
-.pastille-publication { background-color: #000; }
-[data-theme="noir"] .pastille-publication { background-color: #1c1c1e; }
-[data-theme="verre"] .pastille-publication { background-color: rgba(0, 0, 0, 0.62); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
-.barres-son > i { width: 3px; border-radius: 2px; background: #32d74b; transform-origin: bottom; animation: barres-son 1.5s ease-in-out infinite alternate; }
+/* Les publications qui marchent (accueil) : de petites barres vertes qui bougent. */
+.barres-son > i { width: 3px; border-radius: 2px; background: var(--pill-ok); transform-origin: bottom; animation: barres-son 1.5s ease-in-out infinite alternate; }
 .barres-son > i:nth-child(2) { animation-duration: 1.1s; animation-delay: -0.5s; }
 .barres-son > i:nth-child(3) { animation-duration: 1.3s; animation-delay: -0.9s; }
 @keyframes barres-son { from { transform: scaleY(0.55); } to { transform: scaleY(1); } }
