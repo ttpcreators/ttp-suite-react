@@ -2,6 +2,7 @@ import { hasResume, type BriefResume } from "@/lib/briefResume";
 import type { StatusTone } from "./statusTone";
 import { STEP_COUNT, isDone, stepDef } from "./collabs";
 import { toISODate } from "./dates";
+import { publicationAttendue } from "../../supabase/functions/_shared/publication.ts";
 
 /**
  * Missions de l'espace créateur (logique PURE, testable sous Node) : ses collabs
@@ -20,6 +21,8 @@ export type MissionCollab = {
   status: string | null;
   brief_id: string | null;
   created_at?: string | null;
+  /** Jour où publier pour la marque (SQL 2026-12-30) ; absent tant que la colonne manque. */
+  publication_le?: string | null;
   /** Cachet écrit par l'agence : sert seulement à « ta part » (creatorAccueil.ts), jamais affiché brut. */
   cachet?: string | null;
 };
@@ -38,6 +41,8 @@ export type Mission = {
   brief: MissionBrief | null;
   /** Échéance ISO (celle du brief), "" si inconnue. */
   due: string;
+  /** Jour de publication ISO tant que rien n'est publié, "" sinon. */
+  publication: string;
   done: boolean;
 };
 
@@ -118,6 +123,7 @@ export function buildMissions(collabs: MissionCollab[], briefs: MissionBrief[]):
       // Échéance du brief jusqu'au tournage seulement (sinon « Échéance passée » sur une
       // collab publiée ou payée).
       due: c.step <= BRIEF_DUE_LAST_STEP ? toISODate(brief?.due) : "",
+      publication: publicationAttendue(c),
       // Terminée à la dernière étape seulement, qu'elle soit en cours ou gagnée : une collab
       // gagnée tôt a encore des étapes devant elle (même règle que isInProgress, collabs.ts).
       done: isDone(c.step),
@@ -134,6 +140,7 @@ export function buildMissions(collabs: MissionCollab[], briefs: MissionBrief[]):
       collab: null,
       brief: b,
       due: toISODate(b.due),
+      publication: "",
       done: briefKey(b.status ?? "attente") === "terminé",
     });
   }

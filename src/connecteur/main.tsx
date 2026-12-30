@@ -135,7 +135,7 @@ function App() {
   };
 
   const switchAccount = async () => {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" }); // pas les autres appareils (push.ts, seDeconnecter)
     setWho("");
     setStep("login");
   };

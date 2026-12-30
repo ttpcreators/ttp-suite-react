@@ -4,7 +4,9 @@ import { isInProgress, stepDef } from "./collabs";
 import { prochaineAction } from "./collabQui";
 import { isOverdueInvoice } from "./relance";
 import { fmtDay } from "./dates";
+import { localISO } from "./aujourdhui";
 import { firstNameOf } from "./collabLinks";
+import { publicationAttendue } from "../../supabase/functions/_shared/publication.ts";
 
 /**
  * La vraie action d'une collab (docs/PARCOURS.md, lot 4) : à chaque étape, ce que fait le gros
@@ -46,7 +48,7 @@ export type ActionCollab = {
   ligne?: string;
 };
 
-export type CollabPourAction = { id: string; brand: string; creator: string | null; deliverables: string | null; step: number; status: string };
+export type CollabPourAction = { id: string; brand: string; creator: string | null; deliverables: string | null; step: number; status: string; publication_le?: string | null };
 export type BriefFaits = { id: string; consignes?: string | null; objectif?: string | null; resume?: unknown; pdf?: unknown; read_at?: string | null; concept?: string | null; concept_status?: string | null };
 export type FactureFaits = { id: string; ref: string; status: string; date: string | null; created_at?: string | null };
 export type FaitsCollab = {
@@ -124,8 +126,11 @@ export function actionCollab(c: CollabPourAction, f: FaitsCollab, now: Date = ne
     case 4:
       if (f.contenu) return { chez: "toi", titre: "Envoie le contenu à la marque", detail: `${prenom} a envoyé son contenu. Le mail pour ${marque} est prêt.`, geste: "envoyer-contenu", bouton: "Préparer le mail", court: "Envoyer", ligne: "Contenu reçu" };
       return relancer("contenu", c.step === 3 ? "Tournage à faire" : "Contenu attendu", `${prenom} n'a pas encore envoyé son contenu.`);
-    case 5:
-      return relancer("publication", "Publication attendue", `Une fois le contenu validé par ${marque}, ${prenom} publie et ajoute son lien.`);
+    case 5: {
+      const le = publicationAttendue(c);
+      if (le && le < localISO(now)) return relancer("publication", "Publication attendue", `Elle était prévue le ${fmtDay(le, "fr-FR", now)}. ${prenom} publie et ajoute son lien.`);
+      return relancer("publication", le ? `Publication le ${fmtDay(le, "fr-FR", now)}` : "Publication attendue", `Une fois le contenu validé par ${marque}, ${prenom} publie et ajoute son lien.`);
+    }
     case 6:
       return relancer("stats", "Stats attendues", `C'est publié. ${prenom} ajoute ses stats au bout de 7 jours.`);
     case 7:

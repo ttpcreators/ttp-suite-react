@@ -52,6 +52,7 @@ type ItemLike = {
   contract?: { creator: string; end: string } | null;
   collab?: { brand: string | null; creator: string | null; step: number; stepLabel: string; staleDays: number } | null;
   brief?: { brand?: string | null; creator?: string | null } | null;
+  publication?: { brand: string | null; creator: string | null; step: number } | null;
   staleCreators?: string[];
   unread?: number;
   marque?: { raison: "devis" | "sequence" | "immobile"; brand: string; jours: number; email: string; sansReponse?: number } | null;
@@ -103,6 +104,15 @@ export function explainItem(it: ItemLike): Explain | null {
       if ((m.sansReponse ?? 0) >= 3)
         return { meaning: `${m.sansReponse} mails sont partis chez ${m.brand || "cette marque"} sans réponse. Mieux vaut s'arrêter là.`, action: "Classe-la en perdue. Tu pourras la reprendre. Ou choisis « Plus tard »." };
       return { meaning: `Rien n'a bougé avec ${m.brand || "cette marque"} depuis ${m.jours} jours.`, action: m.email ? "Écris-lui un mot court. Si c'est perdu, touche « Classer »." : "Ajoute son mail pour lui écrire. C'est perdu ? Range-la dans « Perdue »." };
+    }
+    case "publication": {
+      const p = it.publication;
+      const name = first(p?.creator) || "le créateur";
+      const quand = (it.daysLeft ?? 0) < 0 ? "aurait dû publier" : (it.daysLeft ?? 0) === 0 ? "publie aujourd'hui" : (it.daysLeft ?? 0) === 1 ? "publie demain" : "publie bientôt";
+      return {
+        meaning: `${name.charAt(0).toUpperCase()}${name.slice(1)} ${quand} pour ${p?.brand?.trim() || "la marque"}.`,
+        action: (p?.step ?? 0) >= 5 ? "Une fois en ligne, passe la collab à « Publication »." : "Fais valider le contenu par la marque avant cette date, ou change la date.",
+      };
     }
     case "tempsfort":
       return {

@@ -3,6 +3,8 @@ import { activerPushNatif, assurerPushNatif, couperPushNatif, etatPushNatif } fr
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { changeText, throttlePush, type ActivityWhat } from "@/lib/activityEvents";
+import { CLE_RELAIS, gesteRelais, recuesDansApp, surIphone, type AppIphone } from "@/lib/ancienneIcone";
+import { lireAppIphone } from "@/lib/appIphoneDb";
 import { CLE_NOTIF_COUPEES } from "@/lib/notifIncitation";
 
 /** Clé publique VAPID — sûre à exposer côté client (la privée est un secret Supabase). */
@@ -176,7 +178,8 @@ export type PushState =
   | "denied" // permission refusée
   | "enabled" // abonné ✓
   | "disabled" // permission accordée mais désabonné
-  | "discret"; // app iPhone : abonné, mais rangées sans bruit tant qu'il n'a pas dit oui
+  | "discret" // app iPhone : abonné, mais rangées sans bruit tant qu'il n'a pas dit oui
+  | "dans-app"; // site sur un iPhone dont le compte a aussi l'app : c'est elle qui les reçoit
 
 /**
  * Abonne cet appareil (autorisation déjà donnée) et range son adresse au nom du compte connecté.
@@ -204,10 +207,85 @@ async function abonnerAppareil(): Promise<"ok" | "refuse" | "panne"> {
   return "refuse";
 }
 
-/** Se déconnecter. App iPhone : son adresse n'est plus au nom de ce compte (2 s au plus). */
+async function desabonnerAppareil(): Promise<void> {
+  const reg = await getReg();
+  const sub = await reg.pushManager.getSubscription();
+  if (!sub) return;
+  await supabase.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
+  await sub.unsubscribe();
+}
+
+/** Ouverte depuis une icône ajoutée par Safari sur un iPhone, et pas depuis l'app de l'App Store. */
+const ancienneIcone = () => !estAppNative() && surIphone(navigator.userAgent) && isStandalone();
+
+function relaisPris(): boolean {
+  try {
+    return localStorage.getItem(CLE_RELAIS) === "1";
+  } catch {
+    return false;
+  }
+}
+function noterRelais(pris: boolean): void {
+  try {
+    if (pris) localStorage.setItem(CLE_RELAIS, "1");
+    else localStorage.removeItem(CLE_RELAIS);
+  } catch {
+    /* stockage indisponible : la règle se rejouera à la prochaine ouverture */
+  }
+}
+
+/**
+ * Ancienne icône : se tait quand l'app iPhone affiche les notifications à sa place, et reprend si
+ * l'app n'y est plus (règles dans ancienneIcone.ts). Rend l'état de l'app, null partout ailleurs.
+ */
+export function accorderAvecApp(): Promise<AppIphone | null> {
+  // L'accueil et l'espace créateur le demandent en même temps : un seul passage, jamais croisé.
+  return (accord ??= accorder().finally(() => (accord = null)));
+}
+let accord: Promise<AppIphone | null> | null = null;
+
+async function accorder(): Promise<AppIphone | null> {
+  if (!ancienneIcone()) return null;
+  const app = await lireAppIphone();
+  try {
+    const reg = pushSupported() ? await navigator.serviceWorker.getRegistration() : undefined;
+    const geste = gesteRelais({ app, relais: relaisPris(), abonnee: !!(await reg?.pushManager.getSubscription()) });
+    if (geste === "taire") {
+      await desabonnerAppareil();
+      noterRelais(true);
+    } else if (geste === "reprendre") {
+      noterRelais(false);
+      if (Notification.permission === "granted") await abonnerAppareil();
+    }
+  } catch {
+    /* la règle se rejouera au prochain passage */
+  }
+  return app;
+}
+
+/** Site ouvert sur un iPhone dont le compte a aussi l'app ? */
+const appPrendLeRelais = async (): Promise<boolean> => surIphone(navigator.userAgent) && recuesDansApp(await lireAppIphone().catch(() => null), relaisPris());
+
+/**
+ * Se déconnecter de CET appareil seulement : se déconnecter du site laisse l'app iPhone connectée
+ * (Marc, 30 déc. 2026). App iPhone : son adresse n'est plus au nom de ce compte (2 s au plus).
+ */
 export async function seDeconnecter(): Promise<void> {
   if (estAppNative()) await Promise.race([couperPushNatif().catch(() => {}), new Promise((r) => setTimeout(r, 2000))]);
-  await supabase.auth.signOut();
+  await supabase.auth.signOut({ scope: "local" });
+}
+
+async function etatSite(): Promise<PushState> {
+  if (isIOS() && !isStandalone()) return "needs-install";
+  if (!pushSupported()) return "unsupported";
+  if (Notification.permission === "denied") return "denied";
+  try {
+    const reg = await getReg();
+    const sub = await reg.pushManager.getSubscription();
+    return sub ? "enabled" : Notification.permission === "granted" ? "disabled" : "default";
+  } catch {
+    return "default";
+  }
 }
 
 /** Autorisation déjà donnée sur cet appareil ? (`Notification` n'existe pas dans l'app iPhone.) */
@@ -225,25 +303,9 @@ export function usePush() {
   const read = useCallback(async () => {
     // App iPhone : les notifications passent par Apple (src/lib/pushNatif.ts).
     if (estAppNative()) return setState(await etatPushNatif());
-    if (!pushSupported()) {
-      setState(isIOS() && !isStandalone() ? "needs-install" : "unsupported");
-      return;
-    }
-    if (isIOS() && !isStandalone()) {
-      setState("needs-install");
-      return;
-    }
-    if (Notification.permission === "denied") {
-      setState("denied");
-      return;
-    }
-    try {
-      const reg = await getReg();
-      const sub = await reg.pushManager.getSubscription();
-      setState(sub ? "enabled" : Notification.permission === "granted" ? "disabled" : "default");
-    } catch {
-      setState("default");
-    }
+    const etat = await etatSite();
+    // Pas actives ici mais reçues dans l'app iPhone : on ne propose pas de les activer en double.
+    setState(etat !== "enabled" && etat !== "unsupported" && (await appPrendLeRelais()) ? "dans-app" : etat);
   }, []);
   const refresh = useCallback(async () => {
     try {
@@ -302,15 +364,26 @@ export function usePush() {
         noterChoixDesactive(true);
         return;
       }
-      const reg = await getReg();
-      const sub = await reg.pushManager.getSubscription();
-      if (sub) {
-        await supabase.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
-        await sub.unsubscribe();
-      }
+      await desabonnerAppareil();
       setState("disabled");
       // Coupées exprès sur cet appareil : la carte de l'Accueil ne les repropose pas.
       noterChoixDesactive(true);
+    } finally {
+      setBusy(false);
+    }
+  }, [busy]);
+
+  /** Ancienne icône : coupées ici, l'app iPhone les reçoit. Vrai si c'est fait. */
+  const passerALApp = useCallback(async (): Promise<boolean> => {
+    if (busy) return false;
+    setBusy(true);
+    try {
+      await desabonnerAppareil();
+      noterRelais(true);
+      setState("dans-app");
+      return true;
+    } catch {
+      return false;
     } finally {
       setBusy(false);
     }
@@ -326,6 +399,8 @@ export function usePush() {
     try {
       if (estAppNative()) return setState(await assurerPushNatif());
       if (!pushSupported() || (isIOS() && !isStandalone()) || Notification.permission !== "granted") return;
+      await accorderAvecApp();
+      if (relaisPris()) return;
       if ((await abonnerAppareil()) === "ok") setState("enabled");
     } catch {
       /* la carte de l'Accueil reste là pour le proposer */
@@ -340,5 +415,5 @@ export function usePush() {
     return { ok: true, sent: d.sent ?? 0, total: d.total ?? 0, detail: d.firstError ?? null };
   }, []);
 
-  return { state, ready, busy, enable, disable, assurer, refresh, sendTest };
+  return { state, ready, busy, enable, disable, assurer, refresh, sendTest, passerALApp };
 }

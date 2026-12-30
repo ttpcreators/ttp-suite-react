@@ -96,7 +96,8 @@ import { estAgence, refusDate, refusMarque, refusPrenom } from "../_shared/contr
 import { collabsSansFacture, pointArgent, texteArgent, type ArgCollab, type ArgEtape, type ArgFacture } from "../_shared/argentSuivi.ts";
 import { createursAbonnes, lireLivraisons } from "../_shared/livraisonsDb.ts";
 import { JOURS_RENDU } from "../_shared/rappelsCreateurs.ts";
-import { messagesDuJour, plusJours, texteMessages, type MPaiement, type MVersement } from "../_shared/messagesCreateursJour.ts";
+import { datePublication, lireAvecPublication, type CollabDatee } from "../_shared/publication.ts";
+import { messagesDuJour, plusJours, publicationsSansRendezVous, texteMessages, type MPaiement, type MVersement } from "../_shared/messagesCreateursJour.ts";
 import { motsEtires, refusTon, tonFamilier } from "../_shared/tonPro.ts";
 import { refusIA, refusMessage } from "../_shared/ticsIA.ts";
 import { BOUCLE, montantsDuTexte, refusDatePlanning, refusMontant, refusNouveauFil, refusPieceJointe, texteBoucle } from "../_shared/gardesMail.ts";
@@ -1611,22 +1612,24 @@ const noterPerte: Tool = {
 const collabs: Tool = {
   name: "collabs",
   title: "Collabs",
-  description: "Collaborations marque × créateur et leur avancement sur 11 étapes (Signature → Bilan), avec le contact de la marque, la note de la collab, le brief relié, l'apporteur, l'origine du deal (agence, talent, talent seul) et la check-list de conformité loi influence quand elles sont notées. Filtre par créateur, marque ou statut (active, gagnee, perdue, terminee, archivee).",
+  description: "Collaborations marque × créateur et leur avancement sur 11 étapes (Signature → Bilan), avec le contact de la marque, la date de publication prévue, la note de la collab, le brief relié, l'apporteur, l'origine du deal (agence, talent, talent seul) et la check-list de conformité loi influence quand elles sont notées. Filtre par créateur, marque ou statut (active, gagnee, perdue, terminee, archivee).",
   inputSchema: { type: "object", properties: { createur: { type: "string" }, marque: { type: "string" }, statut: { type: "string", enum: ["active", "gagnee", "perdue", "terminee", "archivee", "toutes"] } }, additionalProperties: false },
   run: async (sb, _c, a) => {
-    let q = sb.from("collabs").select("id, brand, creator, title, step, status, cachet, deliverables, updated_at, contact, note, brief_id").order("updated_at", { ascending: false }).limit(500);
     const st = str(a.statut) || "active";
-    if (str(a.createur)) q = q.ilike("creator", like(str(a.createur)));
-    if (str(a.marque)) q = q.ilike("brand", like(str(a.marque)));
-    const { data, error } = await q;
+    const { data, error } = await lireAvecPublication("id, brand, creator, title, step, status, cachet, deliverables, updated_at, contact, note, brief_id", (cols) => {
+      let q = sb.from("collabs").select(cols).order("updated_at", { ascending: false }).limit(500);
+      if (str(a.createur)) q = q.ilike("creator", like(str(a.createur)));
+      if (str(a.marque)) q = q.ilike("brand", like(str(a.marque)));
+      return q;
+    });
     if (error) return fail(`Lecture des collabs impossible : ${error.message}`);
     const stateOf = collabState;
-    const rows = ((data as Json[] | null) ?? []).filter((r) => st === "toutes" || stateOf(r) === st).slice(0, 60);
+    const rows = ((data as unknown as Json[] | null) ?? []).filter((r) => st === "toutes" || stateOf(r) === st).slice(0, 60);
     const since = await stepSince(sb, rows);
     const LABEL = COLLAB_LABEL;
     // Lot 5 : apporteur, origine du deal et conformité (blob agence, clé = id de la collab).
     const blob = await appState(sb).catch(() => null);
-    return ok([`# Collabs (${st}) · ${rows.length}`, ...(blob ? [] : ["(Réglages de l'agence illisibles : apporteur, origine et conformité non lus.)"]), ...rows.map((r) => `- ${r.brand} × ${titleCase(String(r.creator ?? ""))}${r.title ? ` · ${r.title}` : ""} · étape ${r.step}/11 « ${COLLAB_STEPS[Number(r.step) - 1] ?? ""} » · ${LABEL[stateOf(r)] ?? stateOf(r)}${r.cachet ? ` · ${r.cachet}` : ""}${r.deliverables ? ` · ${r.deliverables}` : ""} · sur cette étape depuis le ${String(since.get(String(r.id)) ?? "").slice(0, 10) || "?"}${clean(r.contact) ? ` · contact : ${str(r.contact, 80)}` : ""}${blob ? texteCollabBlob(String(r.id), blob) : ""}${r.brief_id ? ` · brief ${r.brief_id}` : ""} [collab ${r.id}]${clean(r.note) ? `\n  Note : ${str(String(r.note).replace(/\s+/g, " "), 200)}` : ""}`)].join("\n"));
+    return ok([`# Collabs (${st}) · ${rows.length}`, ...(blob ? [] : ["(Réglages de l'agence illisibles : apporteur, origine et conformité non lus.)"]), ...rows.map((r) => `- ${r.brand} × ${titleCase(String(r.creator ?? ""))}${r.title ? ` · ${r.title}` : ""} · étape ${r.step}/11 « ${COLLAB_STEPS[Number(r.step) - 1] ?? ""} » · ${LABEL[stateOf(r)] ?? stateOf(r)}${r.cachet ? ` · ${r.cachet}` : ""}${r.deliverables ? ` · ${r.deliverables}` : ""}${datePublication(r as unknown as CollabDatee) ? ` · publication le ${datePublication(r as unknown as CollabDatee)}` : ""} · sur cette étape depuis le ${String(since.get(String(r.id)) ?? "").slice(0, 10) || "?"}${clean(r.contact) ? ` · contact : ${str(r.contact, 80)}` : ""}${blob ? texteCollabBlob(String(r.id), blob) : ""}${r.brief_id ? ` · brief ${r.brief_id}` : ""} [collab ${r.id}]${clean(r.note) ? `\n  Note : ${str(String(r.note).replace(/\s+/g, " "), 200)}` : ""}`)].join("\n"));
   },
 };
 
@@ -2179,7 +2182,7 @@ const messagesCreateursDuJour: Tool = {
     const depuis = !brut ? plusJours(aujourdhui, -1) : brut < plancher ? plancher : brut > aujourdhui ? aujourdhui : brut;
     const [ev, cs, et, inv, cr, st] = await Promise.all([
       sb.from("events").select("id, date, time, title, type, who, deleted").gte("date", plusJours(aujourdhui, -8)).lte("date", plusJours(aujourdhui, 3)).limit(1000),
-      sb.from("collabs").select("id, brand, creator, step, status").limit(2000),
+      lireAvecPublication("id, brand, creator, step, status", (cols) => sb.from("collabs").select(cols).limit(2000)),
       sb.from("collab_steps").select("collab_id, step, reached_at").eq("step", 6).gte("reached_at", `${plusJours(aujourdhui, -9)}T00:00:00Z`).limit(2000),
       sb.from("invoices").select("id, ref, party, amount, status, creator, collab_id, paid_at, date").eq("status", "payee").limit(5000),
       sb.from("creators").select("name, commission, status"),
@@ -2217,7 +2220,7 @@ const messagesCreateursDuJour: Tool = {
       aujourdhui, depuis,
       roster: creators.map((c) => String(c.name ?? "")).filter(Boolean),
       events: (ev.data as Json[] | null) ?? [],
-      collabs: (cs.data as Json[] | null) ?? [],
+      collabs: (cs.data as unknown as Json[] | null) ?? [],
       etapes: (et.data as Json[] | null) ?? [],
       paiements, versements,
       bilans: Array.isArray(st.debriefData) ? (st.debriefData as Json[]) : [],
@@ -2439,7 +2442,7 @@ const marquesDormantesTool: Tool = {
 const planning: Tool = {
   name: "planning",
   title: "Planning",
-  description: "Rendez-vous, tournages, calls et deadlines de l'agenda entre deux dates (défaut : les 7 prochains jours). 80 lignes par page : « depuis » pour la page suivante (indiqué en tête quand il en reste). Quand la période commence aujourd'hui, ajoute en tête les échéances à surveiller : idées en retard ou dues d'ici 2 jours (pas encore publiées), à dire à Marc et à Gianni.",
+  description: "Rendez-vous, tournages, calls et deadlines de l'agenda entre deux dates (défaut : les 7 prochains jours), avec les publications prévues, lues sur les collabs. 80 lignes par page : « depuis » pour la page suivante (indiqué en tête quand il en reste). Quand la période commence aujourd'hui, ajoute en tête les échéances à surveiller : idées en retard ou dues d'ici 2 jours (pas encore publiées), à dire à Marc et à Gianni.",
   inputSchema: { type: "object", properties: { du: { type: "string", description: "AAAA-MM-JJ" }, au: { type: "string", description: "AAAA-MM-JJ" }, depuis: { type: "number", description: "Position de départ (pagination, défaut 0)" } }, additionalProperties: false },
   run: async (sb, _c, a) => {
     const from = /^\d{4}-\d{2}-\d{2}$/.test(str(a.du)) ? str(a.du) : isoDay();
@@ -2455,7 +2458,21 @@ const planning: Tool = {
       const s = ideesASurveiller(lignes, from);
       if (s.length) alertes = ["## Échéances à surveiller", ...s.map((x) => ligneIdee(x.idee, from, titleCase)), ""];
     }
-    return ok([`# Planning du ${frDay(from)} au ${frDay(to)}`, ...alertes, ...(page.entete ? [page.entete] : []), lines(page.lignes.map((e) => `- ${frDay(String(e.date))} ${timeOf(e.time) || "(journée)"} · ${e.title}${e.who ? ` · ${titleCase(String(e.who))}` : ""} [${e.type}]${e.description ? `\n  ${String(e.description).slice(0, 200)}` : ""}`), "Rien de prévu.")].join("\n"));
+    // Publications notées sur les collabs (`publication_le`), sauf celles qui ont déjà leur rendez-vous.
+    let publications: string[] = [];
+    if (depuis === 0) {
+      const [cs, ros] = await Promise.all([
+        lireAvecPublication("id, brand, creator, step, status", (cols) => {
+          const q = sb.from("collabs").select(cols).limit(200);
+          return cols.includes("publication_le") ? q.gte("publication_le", from).lte("publication_le", to) : q.limit(0);
+        }),
+        sb.from("creators").select("name"),
+      ]);
+      const l = publicationsSansRendezVous((cs.data as unknown as Json[] | null) ?? [], (data as Json[] | null) ?? [], ((ros.data as Json[] | null) ?? []).map((c) => String(c.name ?? "")).filter(Boolean));
+      if (cs.error) publications = ["(Publications des collabs illisibles : à vérifier avec collabs.)", ""];
+      else if (l.length) publications = ["## Publications des collabs", ...l.map(({ collab: c, date }) => `- ${frDay(date)} · ${c.brand} × ${titleCase(String(c.creator ?? ""))} · étape ${c.step}/11 [collab ${c.id}]`), ""];
+    }
+    return ok([`# Planning du ${frDay(from)} au ${frDay(to)}`, ...alertes, ...publications, ...(page.entete ? [page.entete] : []), lines(page.lignes.map((e) => `- ${frDay(String(e.date))} ${timeOf(e.time) || "(journée)"} · ${e.title}${e.who ? ` · ${titleCase(String(e.who))}` : ""} [${e.type}]${e.description ? `\n  ${String(e.description).slice(0, 200)}` : ""}`), publications.length ? "Aucun rendez-vous." : "Rien de prévu.")].join("\n"));
   },
 };
 
@@ -3014,7 +3031,7 @@ const FORCER = { type: "boolean", description: "true : créer même si un rendez
 const creerEvenement: Tool = {
   name: "creer_evenement",
   title: "Ajouter au planning",
-  description: "Ajoute au planning de l'agence (synchronisé avec Google Agenda) un rendez-vous, un tournage, une date de publication ou une deadline (type deadline), un event. Pour un rendez-vous en visio avec lien Google Meet : creer_meet.",
+  description: "Ajoute au planning de l'agence (synchronisé avec Google Agenda) un rendez-vous, un tournage, une deadline (type deadline), un event. La date de publication d'une collab ne se met pas ici mais sur la collab (modifier_element, champ publication_le) : elle s'affiche alors au Planning toute seule. Pour un rendez-vous en visio avec lien Google Meet : creer_meet.",
   write: true,
   inputSchema: {
     type: "object",
@@ -5229,7 +5246,7 @@ const remplirBrief: Tool = {
       marque: { type: "string", description: "Marque (sans collab ni brief : retrouve le brief ouvert, sinon en crée un)" },
       createur: { type: "string", description: "Créateur du roster" },
       livrables: { type: "string", description: "Ex. « 1 Reel + 3 stories »" },
-      echeance: { type: "string", description: "Date AAAA-MM-JJ (ou JJ/MM/AAAA) ; vide pour l'effacer" },
+      echeance: { type: "string", description: "Date de rendu du contenu à l'agence, AAAA-MM-JJ (ou JJ/MM/AAAA) ; vide pour l'effacer. La date de publication va sur la collab (publication_le)" },
       budget: { type: "string", description: "Ex. « 1 500 € HT » (le créateur ne le voit pas dans son espace)" },
       objectif: { type: "string" },
       script: { type: "string", description: "Consignes ou script pour le créateur (champ Script de la page Briefs, visible par le créateur)" },

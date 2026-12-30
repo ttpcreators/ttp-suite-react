@@ -17,7 +17,7 @@ import { evenementInterne } from "@/lib/todoVisibility";
 import { FolderTabs, type FolderTabItem } from "@/components/ui/folder-tabs";
 import { useVisitedTabs } from "@/lib/useVisitedTabs";
 import { useNavSub, useSetNavSub } from "@/lib/navSub";
-import { useIntent } from "@/lib/openIntent";
+import { requestIntent, useIntent } from "@/lib/openIntent";
 import { IgPlanner } from "@/components/IgPlanner";
 import { KIND_LABEL, type PlanKind } from "@/lib/igPlanner";
 import { useAppState, type AppState } from "@/lib/appState";
@@ -27,7 +27,7 @@ import { ChevronDown } from "@/components/icons";
 import { titleCase } from "@/lib/utils";
 import { fmtDay } from "@/lib/dates";
 import { useIsPhone } from "@/lib/iosUi";
-import { birthdayEcheances, contractEcheances, excluEcheances, type BirthCreator } from "@/lib/planningEcheances";
+import { birthdayEcheances, contractEcheances, excluEcheances, joursDeMarque, publicationEcheances, type BirthCreator, type PubliCollab } from "@/lib/planningEcheances";
 import { LoadingRows } from "@/components/ui/loading";
 
 /**
@@ -107,16 +107,19 @@ function resumeDuJour(evs: Ev[]): string {
   let rdv = 0;
   let ech = 0;
   let posts = 0;
+  let publi = 0;
   let anniv = 0;
   for (const e of evs) {
     if (!e.kind || e.kind === "event") rdv++;
     else if (e.kind === "post") posts++;
+    else if (e.kind === "publication") publi++;
     else if (e.kind === "anniv") anniv++;
     else ech++;
   }
   const parts = [
     rdv && `${rdv} rendez-vous`,
     ech && `${ech} échéance${ech > 1 ? "s" : ""}`,
+    publi && `${publi} publication${publi > 1 ? "s" : ""}`,
     posts && `${posts} post${posts > 1 ? "s" : ""} Instagram`,
     anniv && `${anniv} anniversaire${anniv > 1 ? "s" : ""}`,
   ].filter((p): p is string => !!p);
@@ -146,12 +149,23 @@ function Agenda({ onOpenPost, rdv, onRdvOuvert }: { onOpenPost: (id: string) => 
       alive = false;
     };
   }, [live]);
+  const [publis, setPublis] = useState<PubliCollab[]>([]);
+  useEffect(() => {
+    let alive = true;
+    // Colonne pas encore créée (SQL 2026-12-30) ou lecture ratée : aucune publication affichée.
+    void supabase.from("collabs").select("id,brand,creator,step,status,publication_le").not("publication_le", "is", null).then(({ data }) => {
+      if (alive && data) setPublis(data as PubliCollab[]);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [live]);
   const echeances = useMemo<Ev[]>(
     () =>
-      [...contractEcheances(deadlines ?? []), ...excluEcheances(exclus), ...birthdayEcheances(births, todayISO())].map(
+      [...contractEcheances(deadlines ?? []), ...excluEcheances(exclus), ...publicationEcheances(publis), ...birthdayEcheances(births, todayISO())].map(
         ({ label: _label, ...e }): Ev => ({ ...e, time: "", type: "deadline" }),
       ),
-    [deadlines, exclus, births],
+    [deadlines, exclus, publis, births],
   );
 
   useEffect(() => {
@@ -359,9 +373,9 @@ function Agenda({ onOpenPost, rdv, onRdvOuvert }: { onOpenPost: (id: string) => 
     return false;
   };
 
-  // Lot 3 (2026-12-01) : un créateur avec deux marques à moins de 2 jours d'écart (rendus des briefs).
+  // Lot 3 (2026-12-01) : un créateur avec deux marques à moins de 2 jours d'écart (publications, sinon rendus des briefs).
   const proches = sponsosRapproches(
-    overlays.filter((e) => e.kind === "brief").map((e) => ({ id: e.id, brand: e.title, creator: e.who, due: e.date })),
+    joursDeMarque(overlays.filter((e) => e.kind === "brief").map((e) => ({ id: e.id, brand: e.title, creator: e.who, due: e.date })), publis),
     new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()),
   );
 
@@ -389,7 +403,8 @@ function Agenda({ onOpenPost, rdv, onRdvOuvert }: { onOpenPost: (id: string) => 
         onDelete={onDelete}
         onNavigate={(kind, ev) => {
           if (kind === "post") return onOpenPost(ev.id.replace(/^post:/, ""));
-          const page: Record<string, string> = { brief: "briefs", facture: "facturation", todo: "todo", contrat: "echeances", exclu: "exclusivites" };
+          if (kind === "publication") requestIntent("collab:open", ev.id.replace(/^publication:/, "")); // la page Collabs ouvre sa fiche
+          const page: Record<string, string> = { publication: "collabs", brief: "briefs", facture: "facturation", todo: "todo", contrat: "echeances", exclu: "exclusivites" };
           // Anniversaire : la fiche du créateur.
           const detail = kind === "anniv" ? `creator:${ev.who ?? ""}` : page[kind] ?? "todo";
           window.dispatchEvent(new CustomEvent("ttp-navigate", { detail }));

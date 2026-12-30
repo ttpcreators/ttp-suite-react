@@ -29,6 +29,11 @@ describe("actionCollab", () => {
     expect(a(5)?.geste).toEqual({ relancer: "publication" });
     expect(a(6)?.geste).toEqual({ relancer: "stats" });
   });
+  it("publication datée : la date en titre, puis « attendue » une fois passée", () => {
+    expect(a(5)?.titre).toBe("Publication attendue");
+    expect(a(5, {}, { publication_le: "2026-01-25" })?.titre).toBe("Publication le 25 janv.");
+    expect(a(5, {}, { publication_le: "2026-01-18" })).toMatchObject({ titre: "Publication attendue", detail: expect.stringContaining("prévue le 18 janv.") });
+  });
   it("facture : créée une seule fois", () => {
     expect(a(7)?.geste).toBe("creer-facture");
     expect(a(7, { facture: iv({ status: "brouillon" }) })?.geste).toBe("ouvrir-facture");

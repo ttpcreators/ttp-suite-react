@@ -140,9 +140,25 @@ sur l'écran verrouillé › Personnaliser › Écran verrouillé, puis toucher 
   « Active les notifications » demande ensuite le vrai accord, dès la première arrivée puis tous les
   3 jours (`src/lib/notifIncitation.ts`). Refusées : « Autoriser » ouvre les Réglages de l'iPhone.
 - Déconnexion : `seDeconnecter` retire d'abord l'adresse de cet iPhone, qui ne peut être qu'au nom
-  d'un seul compte.
+  d'un seul compte, puis ferme la session de cet appareil seulement (30 décembre 2026). Avant, se
+  déconnecter du site déconnectait aussi l'app. La version 1.0 garde l'ancien comportement : s'y
+  déconnecter ferme encore le site.
 - L'agence voit qui est prévenu : Paramètres › Activité et alertes › « Créateurs prévenus », et la
   fiche du créateur.
+
+### L'ancienne icône (30 décembre 2026)
+
+Qui avait ajouté le site à l'écran d'accueil de son iPhone a maintenant deux icônes identiques, et
+chacune reçoit les notifications de son côté. Règles dans `src/lib/ancienneIcone.ts`, gestes dans
+`src/lib/push.ts` (`accorderAvecApp`), écran dans `src/components/ancienne-icone.tsx`.
+
+- Quand le compte a aussi l'app, l'ancienne icône montre « Supprimer l'icône » en haut de l'accueil
+  et dit comment faire. iOS écrit « Supprimer le signet » pour elle, « Supprimer l'app » pour la vraie.
+- Sur cet iPhone, le site ne propose plus d'activer ses notifications ni d'installer l'icône.
+- L'app note dans `push_subscriptions.ua` que ses notifications s'affichent vraiment
+  (`uaAppIphone`) : l'ancienne icône se tait alors toute seule. **La version 1.0 ne l'écrit pas** :
+  avec elle, il faut toucher « Couper les notifications ici » ou supprimer l'icône.
+- L'app supprimée ou déconnectée, l'ancienne icône reprend à sa prochaine ouverture.
 
 ### À savoir
 

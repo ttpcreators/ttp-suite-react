@@ -499,6 +499,10 @@ Depuis le 24 novembre 2026, Marc et Gianni (son associé) développent l'app tou
 - **Nouvelle version d'une Edge Function** : l'app peut parler à l'ancienne version encore
   déployée. Garder le contrat compatible et faire renvoyer un écho que l'app teste
   (`docs/mails-contrat-v2.md`). Ne rien ajouter à `gmail-trash`.
+- **App iPhone installée** : elle garde son code jusqu'à la version suivante de l'App Store, bien
+  après une fusion. Ne jamais retirer ni renommer une colonne, une fonction (SQL ou Edge) ou un champ
+  qu'elle lit encore : ajouter à côté, et ne retirer l'ancien que lorsque plus personne ne s'en sert
+  (`docs/app-iphone.md`).
 - **`verify_jwt`** : une fonction de cron, de webhook ou de retour OAuth sans bloc
   `verify_jwt = false` dans `config.toml` est rejetée en 401 avant le code.
 - **GitHub Pages et `.well-known/`** : `upload-pages-artifact` ignore les dossiers cachés.

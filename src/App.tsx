@@ -38,6 +38,7 @@ import { applyTheme, getThemeChoice, resolveTheme, setThemeChoice, type Resolved
 import { Sidebar } from "@/components/Sidebar";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { PageFrame } from "@/components/ui/page-header";
+import { AncienneIcone } from "@/components/ancienne-icone";
 import { PastilleMiseAJour } from "@/components/pastille-maj";
 import { VIEW_HINTS } from "@/lib/viewHints";
 import { PasswordRecoveryScreen } from "@/components/password-form";
@@ -1584,6 +1585,7 @@ export default function App() {
                     return (
                       <KeptPage key={id} shown={shown} navSlot={navSlot}>
                         {id === "aujourdhui" && <PastilleMiseAJour />}
+                        {id === "aujourdhui" && <AncienneIcone />}
                         <ErrorBoundary variant="inline" label="Cette page" resetKey={shown ? `tab:${id}` : `tab:${id}:cachée`}>
                           <Suspense fallback={PANE_FALLBACK}>
                             <NavSubSetContext.Provider value={current ? setSub : subSetterFor(id)}>

@@ -15,6 +15,7 @@
 // ============================================================================
 
 import { CONTENU_JOURS, choisirRappel, messageRappel, type Rappel, type RappelType, type RcBrief, type RcCollab, type RcDoc, type RcEtape, type RcPost } from "./rappelsCreateurs.ts";
+import { lireAvecPublication } from "./publication.ts";
 
 // deno-lint-ignore no-explicit-any
 type Sb = { from: (table: string) => any };
@@ -116,7 +117,9 @@ export async function prevoirRappels(sb: Sb, aujourdhui: string, seul?: string):
     briefs = (await sb.from("briefs").select(TOUS).in("creator", cibles).limit(5000)) as Res<RcBrief & { creator: string }>;
   }
   if (briefs.error) return { arret: `briefs illisibles (${briefs.error.message ?? "?"})` };
-  const collabs = (await sb.from("collabs").select("id,brand,creator,step,status,brief_id").in("creator", cibles).limit(5000)) as Res<RcCollab & { creator: string }>;
+  // La date de publication : relu sans elle tant que son SQL n'est pas lancé.
+  const collabs = await lireAvecPublication("id,brand,creator,step,status,brief_id", (cols) =>
+    sb.from("collabs").select(cols).in("creator", cibles).limit(5000) as PromiseLike<Res<RcCollab & { creator: string }>>);
   if (collabs.error) return { arret: `collabs illisibles (${collabs.error.message ?? "?"})` };
 
   // 4) Arrivée à l'étape 2 (brief transmis) des collabs qui y sont : pour « brief pas lu ».

@@ -142,6 +142,8 @@ export function creatorKindLabel(s: Pick<NextStep, "kind">): string {
       return "Script";
     case "validate":
       return "Brief";
+    case "publication":
+      return "Publication";
     case "stats":
       return "Stats";
     case "invoice":

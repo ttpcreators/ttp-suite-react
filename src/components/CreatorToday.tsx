@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { BarChart3, CalendarDays, Camera, Check, ChevronRight, EyeOff, FileText, ListChecks, Mail, PenLine, Phone, Receipt, X, type LucideIcon } from "@/components/icons";
+import { BarChart3, CalendarDays, Camera, Check, ChevronRight, EyeOff, FileText, ListChecks, Mail, PenLine, Phone, Receipt, Send, X, type LucideIcon } from "@/components/icons";
 import { IconTile } from "@/components/ui/icon-tile";
 import { Kbd } from "@/components/ui/kbd";
 import { ProgressRing } from "@/components/ui/progress-ring";
@@ -43,14 +43,14 @@ function useIsLg(): boolean {
 }
 
 const ICON: Record<NextStep["kind"], LucideIcon> = {
-  deliverable: Camera, validate: FileText, script: PenLine, event: CalendarDays, todo: ListChecks, stats: BarChart3, invoice: Receipt,
+  deliverable: Camera, publication: Send, validate: FileText, script: PenLine, event: CalendarDays, todo: ListChecks, stats: BarChart3, invoice: Receipt,
 };
 const iconOf = (s: CtItem): LucideIcon => (s.kind === "event" && /call|appel/i.test(s.vars.text ?? "") ? Phone : ICON[s.kind]);
 // Teinte de la tuile : jamais de rouge (réservé à l'argent en retard côté agence).
 const toneOf = (s: CtItem): StatusTone | undefined =>
   s.section === "late" ? "wait"
   : s.kind === "validate" || s.kind === "script" || s.kind === "stats" ? "info"
-  : s.kind === "deliverable" || s.kind === "event" ? "progress"
+  : s.kind === "deliverable" || s.kind === "publication" || s.kind === "event" ? "progress"
   : s.kind === "invoice" ? "wait"
   : undefined;
 

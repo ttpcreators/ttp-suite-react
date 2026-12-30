@@ -153,6 +153,12 @@ describe("envoyerRappels", () => {
     expect(await envoyerRappels(sb, AUJ, f)).toMatchObject({ envoyes: 2 });
     expect(envoyes).toHaveLength(2);
   });
+
+  it("sans la date de publication des collabs : les autres rappels partent quand même", async () => {
+    const { sb } = fauxClient(base({ collabs: { ...base().collabs, sansColonne: "publication_le" } }));
+    const { f } = envoi();
+    expect(await envoyerRappels(sb, AUJ, f)).toMatchObject({ envoyes: 2 });
+  });
 });
 
 describe("essais", () => {

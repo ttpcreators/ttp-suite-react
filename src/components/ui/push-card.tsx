@@ -29,6 +29,15 @@ export function PushCard({ mails = false }: { mails?: boolean }) {
   const [helpOpen, setHelpOpen] = useState(false);
   const t = useT();
   if (state === "unsupported") return null;
+  // iPhone dont le compte a aussi l'app : rien à activer ici (src/lib/ancienneIcone.ts).
+  if (state === "dans-app") {
+    return (
+      <div className="flex min-h-[60px] flex-col justify-center rounded-[20px] border border-border bg-surface px-3.5 py-2 shadow-card">
+        <span className="text-[15px] text-foreground">{t("Notifications")}</span>
+        <span className="text-[13px] text-muted-foreground">{t("Elles arrivent dans l'app iPhone.")}</span>
+      </div>
+    );
+  }
 
   const enabled = state === "enabled";
   const etatTexte = enabled ? t("Activées") : state === "discret" ? t("Sans bruit") : state === "denied" ? t("Bloquées") : t("Désactivées");
