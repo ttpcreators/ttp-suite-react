@@ -1333,7 +1333,7 @@ export default function App() {
   // Espace CRÉATEUR : vue dédiée quand un créateur se connecte
   if (profile?.role === "creator" && profile.creator_name) {
     return (
-      // Thème partagé (Profil → Thème : Clair, Noir, Auto), comme côté agence.
+      // Thème partagé (Paramètres : Clair, Verre, Sombre, Auto), comme côté agence.
       <ThemeContext.Provider value={{ dark, toggle: toggleTheme, theme, setTheme }}>
       <Suspense fallback={<BootSkeleton />}>
         <CreatorSpace
