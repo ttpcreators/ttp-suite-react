@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { ChevronRight } from "@/components/icons";
 import { CochonTirelire } from "@/components/cochon-tirelire";
+import { MissionStages } from "@/components/creator-missions";
 import { NewDot } from "@/components/ui/new-dot";
 import { StatusPill } from "@/components/ui/status-pill";
 import { useT } from "@/lib/i18n";
@@ -47,6 +48,52 @@ export function CarteEtape({ titre, detail, late, bouton, boutonInactif, busy, o
         </button>
       )}
       {!bouton && boutonInactif && <span aria-disabled className="mt-[18px] flex h-[50px] w-full items-center justify-center truncate rounded-full bg-field px-6 text-[15px] text-muted-foreground">{boutonInactif}</span>}
+    </section>
+  );
+}
+
+/**
+ * En haut d'une collab : quand rendre, où elle en est (les 5 étapes) et la seule chose à faire maintenant,
+ * dans la même carte de verre. Sans échéance, il reste les étapes.
+ */
+export function CarteCollab({ label, valeur, detail, late, etape, publication, bouton, busy, note, onAction }: {
+  label: string;
+  /** « Dans 4 j ». Absent : rien à rendre. */
+  valeur?: string;
+  detail?: string;
+  late?: boolean;
+  etape: number;
+  /** Le jour de publication choisi par l'agence. */
+  publication?: { quand: string; aide?: ReactNode };
+  bouton?: string;
+  busy?: boolean;
+  /** Une limite à connaître avant de toucher le bouton. */
+  note?: string;
+  onAction?: () => void;
+}) {
+  const t = useT();
+  return (
+    <section data-cote="long" className="tuile-verre rounded-[24px] p-4">
+      {valeur && (
+        <div className="px-1 pb-4">
+          <p className={cn("text-muted-foreground", PETIT)}>{label}</p>
+          <p className={cn("mt-0.5 text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] first-letter:uppercase", late ? "text-late" : "text-foreground")}>{valeur}</p>
+          {detail && <p className={cn("mt-1 text-muted-foreground first-letter:uppercase", PETIT)}>{detail}</p>}
+        </div>
+      )}
+      <div className={valeur ? undefined : "py-1"}><MissionStages stage={etape} /></div>
+      {publication && (
+        <div className="vitre mt-4 flex min-h-11 items-center justify-between gap-3 rounded-[16px] px-3.5 text-[13px]">
+          <span className="flex items-center gap-1 text-muted-foreground">{t("Publication")}{publication.aide}</span>
+          <span className="font-medium text-foreground">{publication.quand}</span>
+        </div>
+      )}
+      {bouton && (
+        <button type="button" onClick={onAction} disabled={busy} className="mt-4 h-[50px] w-full truncate rounded-full bg-primary px-6 text-[15px] text-primary-foreground transition-opacity active:opacity-80 disabled:opacity-60">
+          {bouton}
+        </button>
+      )}
+      {bouton && note && <p className="mt-2 text-center text-[12px] text-muted-foreground">{note}</p>}
     </section>
   );
 }
