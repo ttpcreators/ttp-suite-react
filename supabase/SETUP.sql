@@ -4776,6 +4776,11 @@ create table if not exists public.avoirs (
 alter table public.avoirs enable row level security;
 revoke all on public.avoirs from anon, authenticated;
 grant select on public.avoirs to authenticated;
+grant all on public.avoirs to service_role;
+-- Règle de toute nouvelle table (sql/2026-12-20-acces-freelance.sql) : jamais pour un freelance.
+drop policy if exists sans_freelance on public.avoirs;
+create policy sans_freelance on public.avoirs as restrictive for all to authenticated
+  using (not (select public.is_freelance())) with check (not (select public.is_freelance()));
 drop policy if exists avoirs_fondateurs on public.avoirs;
 create policy avoirs_fondateurs on public.avoirs for select to authenticated using (public.is_founder());
 
