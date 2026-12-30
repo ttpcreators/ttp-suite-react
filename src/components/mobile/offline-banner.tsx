@@ -104,11 +104,11 @@ export function OfflineBanner({ copyAt = null, forced = false }: { copyAt?: numb
           {texte && (
             <button type="button" disabled={!liste} data-haptic="nav" onClick={() => setOuvert(true)} className={cn(PASTILLE_MESSAGE, "min-h-12 py-2 pe-5 text-left", !liste && "pointer-events-none")}>
               <AnneauLueur ton={soucis && !offline ? "encours" : offline ? "calme" : "encours"} etat={soucis && !offline ? "ferme" : "tourne"} taille={32}>
-                {soucis && !offline ? <span className="text-[15px] font-semibold leading-none text-white">!</span> : offline ? <WifiOff className="h-3.5 w-3.5 text-white" /> : <ArrowUp className="h-3.5 w-3.5 text-white" />}
+                {soucis && !offline ? <span className="text-[15px] font-semibold leading-none">!</span> : offline ? <WifiOff className="h-3.5 w-3.5" /> : <ArrowUp className="h-3.5 w-3.5" />}
               </AnneauLueur>
               <span className="min-w-0">
                 <span className="block text-[15px] leading-snug">{texte}</span>
-                {detail && <span className="block text-[13px] leading-snug text-white/65">{detail}</span>}
+                {detail && <span className="block text-[13px] leading-snug text-muted-foreground">{detail}</span>}
               </span>
             </button>
           )}

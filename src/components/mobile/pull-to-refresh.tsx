@@ -90,7 +90,7 @@ export function PullToRefresh({ scrollRef }: { scrollRef: RefObject<HTMLElement 
       style={{ top: `calc(env(safe-area-inset-top) + 50px + ${busy ? 6 : Math.min(pull, THRESHOLD) * 0.35}px)` }}
     >
       {/* L'anneau se remplit sous le doigt, plein au point où on peut lâcher, puis il tourne. */}
-      <span className="rond-noir grid h-12 w-12 place-items-center rounded-full" style={{ transform: `scale(${busy ? 1 : 0.6 + Math.min(pull / THRESHOLD, 1) * 0.4})` }}>
+      <span className="rond-message grid h-12 w-12 place-items-center rounded-full" style={{ transform: `scale(${busy ? 1 : 0.6 + Math.min(pull / THRESHOLD, 1) * 0.4})` }}>
         <AnneauLueur ton={ready && !busy ? "ok" : "encours"} etat={busy ? "tourne" : Math.min(pull / THRESHOLD, 1)} taille={26} trait={4.5} className="[&_.anneau-part]:transition-none" />
         <span className="sr-only">{busy ? t("Actualisation…") : ready ? t("Relâcher pour actualiser") : t("Tirer pour actualiser")}</span>
       </span>

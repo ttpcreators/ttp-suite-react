@@ -1145,16 +1145,17 @@ body {
   animation: ttp-pulse 1.6s infinite;
 }
 
-/* L'anneau de lumière (src/components/ui/anneau-lueur.tsx) et la pastille noire des messages.
-   La lumière ne se voit que sur du sombre : halo dans la pastille, dans une tuile noire et dans
-   les thèmes sombres ; sur une carte claire, l'anneau reste net, avec les couleurs des statuts. */
+/* L'anneau de lumière (src/components/ui/anneau-lueur.tsx) et la pastille des messages : blanche
+   dans le thème clair (Marc, 30/12 : « en blanc, pas en noir »), sombre dans Noir et Verre. Le halo
+   est fort sur du sombre, léger dans la pastille blanche ; sur une carte claire, l'anneau reste net.
+   Les couleurs de l'anneau sont celles des statuts, plus vives sur du sombre. */
 .anneau-lueur {
   --lueur-ok: var(--st-ok);
   --lueur-erreur: var(--dangertext);
   --lueur-info: var(--primary);
   --lueur-calme: var(--faint);
 }
-:is(.pastille-message, .bg-tuile-noire, .rond-noir) .anneau-lueur,
+.bg-tuile-noire .anneau-lueur,
 [data-theme="noir"] .anneau-lueur,
 [data-theme="verre"] .anneau-lueur {
   --lueur-ok: #1ff09a;
@@ -1163,15 +1164,21 @@ body {
   --lueur-calme: #d6d6db;
 }
 .pastille-message,
-.rond-noir {
+.rond-message {
+  background: #ffffff;
+  box-shadow:
+    0 0 0 1px rgba(16, 24, 40, 0.07),
+    0 2px 6px rgba(16, 24, 40, 0.08),
+    0 20px 44px -12px rgba(16, 24, 40, 0.32);
+}
+.dark :is(.pastille-message, .rond-message) {
   background: #232224;
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.07),
     0 22px 44px -14px rgba(0, 0, 0, 0.5);
 }
-.pastille-message .anneau-lueur::before,
+:is(.pastille-message, .rond-message) .anneau-lueur::before,
 .bg-tuile-noire .anneau-lueur::before,
-.rond-noir .anneau-lueur::before,
 [data-theme="noir"] .anneau-lueur::before,
 [data-theme="verre"] .anneau-lueur::before {
   /* La lumière que l'anneau jette autour de lui, un peu vers la droite et le bas. */
@@ -1183,7 +1190,10 @@ body {
   opacity: 0.3;
   filter: blur(14px);
 }
-:is(.pastille-message, .bg-tuile-noire, .rond-noir) .anneau-trait,
+html:not(.dark) :is(.pastille-message, .rond-message) .anneau-lueur::before {
+  opacity: 0.2;
+}
+.bg-tuile-noire .anneau-trait,
 [data-theme="noir"] .anneau-trait,
 [data-theme="verre"] .anneau-trait {
   filter: drop-shadow(0 0 3px color-mix(in srgb, var(--lueur) 70%, transparent));

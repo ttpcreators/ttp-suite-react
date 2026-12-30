@@ -86,7 +86,7 @@ export function UndoBar() {
           className={`${PASTILLE_MESSAGE} animate-[ttp-toast-in_.2s_ease-out]`}
         >
           <AnneauLueur ton="ok" etat="compte" duree={DELAY_MS}>
-            <Undo2 className="h-4 w-4 text-white" />
+            <Undo2 className="h-4 w-4" />
           </AnneauLueur>
           <span className="min-w-0 flex-1 text-[15px] leading-snug">{i.label}</span>
           <button type="button" onClick={() => cancel(i.id)} className={BOUTON_MESSAGE}>

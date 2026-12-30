@@ -6,8 +6,8 @@ import { enDict } from "@/lib/i18n";
 import { haptic } from "@/lib/haptics";
 
 /*
- * Messages du bas (agence + créateur) : une pastille noire, et un anneau de lumière à gauche
- * (Marc, 30/12/2026, d'après une image qu'il a montrée). L'anneau dit deux choses : sa couleur, le
+ * Messages du bas (agence + créateur) : une pastille (blanche dans le thème clair, sombre dans
+ * les autres) et un anneau de lumière à gauche (Marc, 30/12/2026, d'après une image qu'il a montrée). L'anneau dit deux choses : sa couleur, le
  * résultat (vert réussi, rouge erreur, couleur principale pour une info) ; et, quand le message
  * propose « Annuler », le temps qu'il reste pour le faire. Un même message déjà affiché n'est pas
  * empilé une deuxième fois : il reste et son minuteur repart. Le type est déduit du message
@@ -76,14 +76,14 @@ const TON: Record<AlertVariant, TonAnneau> = { success: "ok", error: "erreur", w
 function Anneau({ variant, compte }: { variant: AlertVariant; compte: number | null }) {
   return (
     <AnneauLueur ton={TON[variant]} etat={compte === null ? "ferme" : "compte"} duree={compte ?? 0}>
-      {variant === "success" ? <Check className="h-4 w-4 text-white" /> : <span className="text-[16px] font-semibold leading-none text-white">{variant === "info" || variant === "default" ? "i" : "!"}</span>}
+      {variant === "success" ? <Check className="h-4 w-4" /> : <span className="text-[16px] font-semibold leading-none">{variant === "info" || variant === "default" ? "i" : "!"}</span>}
     </AnneauLueur>
   );
 }
 
-/** La pastille noire de tous les messages (celui-ci, « Annuler », l'envoi d'un mail, hors connexion). */
-export const PASTILLE_MESSAGE = "pastille-message pointer-events-auto flex min-h-[56px] w-fit max-w-[min(440px,100%)] items-center gap-3 rounded-[28px] py-2.5 pe-2.5 ps-3 text-white";
-export const BOUTON_MESSAGE = "relative ms-1 h-9 shrink-0 rounded-full bg-white/15 px-4 text-[15px] font-medium text-white transition-colors after:absolute after:-inset-1.5 after:content-[''] hover:bg-white/25 active:bg-white/25";
+/** La pastille de tous les messages (celui-ci, « Annuler », l'envoi d'un mail, hors connexion). Son texte suit le thème : jamais `text-white` dedans. */
+export const PASTILLE_MESSAGE = "pastille-message pointer-events-auto flex min-h-[56px] w-fit max-w-[min(440px,100%)] items-center gap-3 rounded-[28px] py-2.5 pe-2.5 ps-3 text-foreground";
+export const BOUTON_MESSAGE = "relative ms-1 h-9 shrink-0 rounded-full bg-foreground/10 px-4 text-[15px] font-medium text-foreground transition-colors after:absolute after:-inset-1.5 after:content-[''] hover:bg-foreground/15 active:bg-foreground/15";
 
 export function Toaster() {
   const [items, setItems] = useState<Item[]>([]);
@@ -171,7 +171,7 @@ export function Toaster() {
               onClick={() => close(i.id)}
               aria-label="Fermer la notification"
               // Zone de toucher de 44 px (le rond visible reste de 28 px).
-              className="relative grid h-7 w-7 shrink-0 place-items-center rounded-full text-white/55 transition-colors after:absolute after:-inset-2 after:content-[''] hover:bg-white/15 hover:text-white"
+              className="relative grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors after:absolute after:-inset-2 after:content-[''] hover:bg-foreground/10 hover:text-foreground"
             >
               <X className="h-3.5 w-3.5" />
             </button>
