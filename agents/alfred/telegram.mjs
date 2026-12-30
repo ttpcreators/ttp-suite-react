@@ -24,7 +24,7 @@
 //   node telegram.mjs deposer <etat/…>     dépose un fichier de l'iMac dans l'app, pour le joindre à un mail
 //   node telegram.mjs rapport-pdf <etat/…rapport.json>  fabrique le PDF d'un rapport de stats, à déposer ensuite
 //   node telegram.mjs document-pdf <etat/…document.json> [--envoyer 02]  fabrique le PDF d'un document de l'agence
-//   node telegram.mjs joindre <id> [ordre] copie une pièce jointe d'un mail (Spark) dans le dossier
+//   node telegram.mjs joindre <id ou etat/…> [ordre] copie une pièce jointe d'un mail (Spark) dans le dossier
 //                                          d'envoi du passage (ALFRED_ENVOI, sinon etat/envoi) :
 //                                          elle part à Marc avec le prochain envoi, sous son nom d'origine
 //
@@ -36,7 +36,7 @@
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { homedir, tmpdir } from "node:os";
-import { appendFileSync, closeSync, copyFileSync, createReadStream, createWriteStream, openSync, readSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, copyFileSync, createReadStream, createWriteStream, openSync, readSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -2030,6 +2030,17 @@ export function nomAffiche(nom) {
   return String(nom).replace(/^\d{1,3}-(?=.)/, "");
 }
 
+/** Un fichier de l'iMac à montrer à Marc : seulement etat/pieces, previews ou documents (liens suivis), et un type accepté. */
+export function fichierPourMarc(here, chemin) {
+  const src = resolve(here, String(chemin ?? ""));
+  if (!existsSync(src)) return { refus: `fichier introuvable : ${chemin}` };
+  const vrai = realpathSync(src);
+  const permis = ["pieces", "previews", "documents"].some((d) => existsSync(join(here, "etat", d)) && vrai.startsWith(realpathSync(join(here, "etat", d)) + sep));
+  if (!permis) return { refus: "seulement un fichier de etat/pieces/, etat/previews/ ou etat/documents/" };
+  const refus = refusPiece({ path: vrai, name: src.split(sep).pop(), size: statSync(vrai).size });
+  return refus ? { refus } : { fichier: vrai };
+}
+
 /** Vérifie une pièce jointe décrite par `spark attachment --json` : la raison du refus, ou null si elle peut partir. */
 export function refusPiece(info) {
   if (!info?.path || !info?.name) return "pièce jointe introuvable dans Spark";
@@ -2836,7 +2847,20 @@ async function main() {
   // Pièce jointe d'un mail (Spark) : copiée dans etat/envoi, elle part avec le prochain envoi à Marc.
   // Pas besoin du bot ici : rien ne part tant que le dossier n'est pas envoyé.
   if (mode === "joindre") {
-    if (!/^\d+$/.test(arg ?? "")) throw new Error("Usage : node telegram.mjs joindre <id de la pièce jointe dans Spark> [ordre]");
+    // Un fichier déjà sur l'iMac (pièce d'un mail ou de WhatsApp, capture, preview) : « mets-moi la
+    // capture ici » (30 décembre 2026). Seulement les dossiers de fichiers reçus ou fabriqués.
+    if (/^(\.\/)?etat\//.test(arg ?? "") || String(arg ?? "").startsWith(join(here, "etat") + sep)) {
+      const { fichier, refus } = fichierPourMarc(here, arg);
+      if (refus) throw new Error(refus);
+      const envoi = dossierEnvoi(process.env.ALFRED_ENVOI);
+      mkdirSync(join(here, envoi), { recursive: true });
+      // Sans la date ajoutée par nomPieceMail : Marc voit le nom d'origine.
+      const nom = nomPieceJointe(fichier.split(sep).pop().replace(/^\d{8}-\d{6}-/, ""), process.argv[4]);
+      copyFileSync(fichier, join(here, envoi, nom));
+      console.log(`Prêt : ${envoi}/${nom}. Il part à Marc avec ton message.`);
+      return;
+    }
+    if (!/^\d+$/.test(arg ?? "")) throw new Error("Usage : node telegram.mjs joindre <id de la pièce jointe dans Spark, ou etat/pieces/…> [ordre]");
     // Seulement une pièce jointe d'une boîte de TTP Creators (spark.mjs refuse les autres boîtes).
     let info;
     try {
@@ -2950,7 +2974,7 @@ async function main() {
     const nom = reste.join(" ").trim();
     if (!boite || !fil || !nom) return console.log('Usage : node telegram.mjs piece-mail <boîte> <id du fil> "<nom du fichier>" (boîte, fil et noms des pièces : rechercher_mails puis lire_mail).');
     const r = await pont(env, { action: "piece_mail", boite, fil, nom }, { attente: 90_000, erreurs: true });
-    if (!r?.contenu) return console.log(`Pièce jointe pas récupérée : ${r?.error ?? "réponse vide"}. Vérifie le nom exact avec lire_mail ; sinon, dis à Marc de te la transférer sur Telegram.`);
+    if (!r?.contenu) return console.log(`Pièce jointe pas récupérée : ${r?.error ?? "réponse vide"}. N'abandonne pas : reprends un des noms donnés ici, ou relis le fil avec lire_mail (bonne boîte, bon fil) ; puis Spark (node spark.mjs search … --filter "has:attachment", thread, attachment). Marc n'est dérangé qu'après ces essais.`);
     const dir = join(here, "etat", "pieces");
     mkdirSync(dir, { recursive: true });
     const dest = join(dir, nomPieceMail(r.nom));
@@ -2959,7 +2983,7 @@ async function main() {
     const quoi = /^video\//.test(r.type) || VIDEO_EXT.test(r.nom)
       ? `C'est une vidéo : node telegram.mjs preparer "${rel}" te donne ses images et sa transcription.`
       : /pdf|image\//.test(r.type) ? "Lis la avec Read (un PDF de plus de 10 pages : par tranches de 20 avec pages)." : "Lis la avec Read ; un document Word ou Excel illisible : demande le PDF.";
-    console.log(`Pièce jointe prête : ${rel} (${Math.ceil(statSync(dest).size / 1024)} Ko). ${quoi}`);
+    console.log(`Pièce jointe prête : ${rel} (${Math.ceil(statSync(dest).size / 1024)} Ko). ${quoi} Marc veut la voir : node telegram.mjs joindre "${rel}" 02 (elle part avec ton message).`);
     return;
   }
 

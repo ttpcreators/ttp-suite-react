@@ -4100,7 +4100,7 @@ async function piecesDuBrouillon(sb: SupabaseClient, box: MailBox, v: unknown, f
       }
     } catch (e) {
       const m = (e as Error).message ?? "";
-      return { erreur: m.startsWith("piece_introuvable") ? `Pièce « ${str(src.nom, 200)} » introuvable dans ce fil.` : `Pièce jointe non récupérée : ${m}` };
+      return { erreur: m.startsWith("piece_introuvable") ? `Pièce « ${str(src.nom, 200)} » introuvable dans ce fil.${m.match(/ (Fichiers de ce fil : .*|Aucun fichier joint.*)$/)?.[0] ?? ""}` : `Pièce jointe non récupérée : ${m}` };
     }
   }
   const probleme = problemePieces(liste);

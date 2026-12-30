@@ -534,7 +534,7 @@ if [[ "$mode" == "l'examen de la semaine" || "$mode" == "la correction de l'exam
   [[ "$mode" == "la correction de l'examen" ]] && allowed+=("Edit($ici/$ENVOI/**)")
 fi
 if [[ "$mode" == "la réponse à Marc" ]]; then
-  messages="RÉPONSE RAPIDE (voir « La réponse rapide ») : Marc t'a écrit $recus message(s) sur Telegram, ils sont dans $RECU (le fil complet est dans etat/conversation.md). Réponds-lui seulement à ça, vite : chaque fichier de $ENVOI/ lui part dès que tu l'as écrit."
+  messages="RÉPONSE RAPIDE (voir « La réponse rapide ») : Marc t'a écrit $recus message(s) sur Telegram, ils sont dans $RECU (le fil complet est dans etat/conversation.md). Réponds-lui seulement à ça, vite : chaque fichier de $ENVOI/ lui part dès que tu l'as écrit. Un outil échoue : tu passes par un autre chemin (voir « Se débrouiller »), tu ne le renvoies pas à lui."
 elif (( recus > 0 )); then
   messages="Marc t'a écrit $recus message(s) sur Telegram : ils sont dans $RECU (le fil complet est dans etat/conversation.md). Réponds-lui en premier."
 else

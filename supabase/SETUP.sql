@@ -589,22 +589,28 @@ stable
 security invoker
 set search_path = public
 as $$
-  -- Rapide (2026-11-27, 2026-12-25) : le carnet est normalisé une seule fois (cles), et les marques
-  -- confirmées, hors carnet, sont choisies AVANT de déplier leurs posts.
+  -- Rapide (2026-11-27, 2026-12-25, 2026-12-30) : chaque liste de noms est lue une seule fois
+  -- (materialized), croisée en mémoire, et les posts ne sont ouverts que pour les marques gardées.
   with cles as materialized (
     select regexp_replace(regexp_replace(lower(coalesce(c.instagram, '')), '^(https?://(www\.)?instagram\.com/|@)', ''), '[/?#].*$', '') as k
     from public.contacts c
     union
     select lower(replace(coalesce(c.brand, ''), ' ', '')) from public.contacts c
-  ), marques as (
-    select r.brand, r.posts
+  ), payees as materialized (
+    -- Mot pour mot la condition de l'index ig_radar_payes_idx.
+    select r.brand
     from public.ig_radar r
-    join public.ig_profiles ip on ip.username = r.brand and (ip.data->>'isBrand') = 'true'
     where r.status = 'nouveau'
-      -- Mot pour mot la condition de l'index ig_radar_payes_idx : les 5 000 marques avec un post payé.
       and r.posts @> '[{"paid": true}]'::jsonb
       and r.last_seen > now() - make_interval(days => greatest(least(p_jours, 90), 1))
-      and not exists (select 1 from cles where cles.k = r.brand)
+  ), pros as materialized (
+    select ip.username from public.ig_profiles ip where (ip.data->>'isBrand') = 'true'
+  ), choix as materialized (
+    select y.brand from payees y
+    where y.brand in (select username from pros)
+      and y.brand not in (select k from cles where k is not null)
+  ), marques as (
+    select r.brand, r.posts from choix join public.ig_radar r on r.brand = choix.brand
   ), p as (
     select m.brand, e
     from marques m
