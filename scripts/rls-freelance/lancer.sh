@@ -57,7 +57,7 @@ psql_local < "$RACINE/supabase/sql/2026-12-30-mails-pour-createur.sql" > /dev/nu
 psql_local < "$RACINE/supabase/sql/2026-12-30-mails-pour-createur.sql" > /dev/null
 
 echo "→ Migrations « factures » : numéro à l'émission, avoirs, factures figées (deux fois)"
-for f in 2026-12-01-factures-numero-a-lemission 2026-12-16-factures-avoirs 2026-12-30-factures-figees; do
+for f in 2026-12-01-factures-numero-a-lemission 2026-12-16-factures-avoirs 2026-12-30-factures-figees 2026-12-30-factures-numero-par-la-base; do
   psql_local < "$RACINE/supabase/sql/$f.sql" > /dev/null
   psql_local < "$RACINE/supabase/sql/$f.sql" > /dev/null
 done
