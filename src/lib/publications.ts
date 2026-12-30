@@ -69,3 +69,6 @@ export function publicationsQuiMarchent(comptes: readonly CompteCreateur[], main
   const court = depuis(14);
   return court.length >= 4 ? court : depuis(30);
 }
+
+/** Ce que veut dire l'écart, en mots (Marc, 30/12/2026 : « ×4,2 » ne se comprenait pas). Arrondi en dessous : on n'exagère jamais. */
+export const phraseHabitude = (ratio: number): string => (ratio < 2 ? "Mieux que d'habitude" : `${Math.floor(ratio)} fois plus que d'habitude`);

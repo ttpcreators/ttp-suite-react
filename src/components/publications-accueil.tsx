@@ -4,7 +4,7 @@ import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { useLiveKey } from "@/lib/useLive";
 import { getCache, setCache } from "@/lib/viewCache";
-import { publicationsQuiMarchent, type CompteCreateur, type Publication } from "@/lib/publications";
+import { phraseHabitude, publicationsQuiMarchent, type CompteCreateur, type Publication } from "@/lib/publications";
 import { supabase } from "@/lib/supabase";
 import { fmtCompact } from "@/lib/timeSeries";
 import { cn, titleCase } from "@/lib/utils";
@@ -44,7 +44,7 @@ const imageDe = (p: Publication): string | null => (p.image ? supabase.storage.f
 /** Les trois petites barres vertes : ça monte. Elles bougent doucement, sauf si l'appareil demande moins d'animations. */
 function Barres() {
   return (
-    <span aria-hidden className="barres-son flex h-[18px] items-end gap-[3px]">
+    <span aria-hidden className="barres-son flex h-[12px] shrink-0 items-end gap-[2px]">
       <i style={{ height: "45%" }} />
       <i style={{ height: "100%" }} />
       <i style={{ height: "70%" }} />
@@ -54,13 +54,13 @@ function Barres() {
 
 /**
  * Une publication, en pastille allongée (Marc, 30/12/2026 : la forme du lecteur de musique de
- * l'iPhone, en verre clair) : l'image, combien de fois l'habituel, le nom et les vues, puis la flèche :
+ * l'iPhone, en verre clair) : l'image, le nom et les vues, la même chose en mots (« 4 fois plus que d'habitude »), puis la flèche :
  * toucher ouvre la publication dans l'app du réseau.
  */
 function Carte({ p, seule }: { p: Publication; seule: boolean }) {
   const [cassee, setCassee] = useState(false);
   const src = cassee ? null : imageDe(p);
-  const fois = `×${String(p.ratio >= 10 ? Math.round(p.ratio) : p.ratio).replace(".", ",")}`;
+  const phrase = phraseHabitude(p.ratio);
   const prenom = titleCase(p.nom).split(" ")[0];
   const chiffre = `${fmtCompact(p.score)} ${p.mesure === "vues" ? "vues" : "réactions"}`;
   return (
@@ -69,9 +69,9 @@ function Carte({ p, seule }: { p: Publication; seule: boolean }) {
       target="_blank"
       rel="noreferrer"
       data-haptic="nav"
-      aria-label={`${prenom}, ${chiffre}, ${fois} l'habituel. Ouvrir la publication.`}
+      aria-label={`${prenom}, ${chiffre}. ${phrase}. Ouvrir la publication.`}
       data-cote="long"
-      className={cn("tuile-verre flex h-[76px] shrink-0 snap-start items-center gap-3 rounded-full pe-3.5 ps-[18px] transition-opacity active:opacity-70", seule ? "w-full" : "w-[322px]")}
+      className={cn("tuile-verre flex h-[76px] shrink-0 snap-start items-center gap-3 rounded-full pe-3.5 ps-[18px] transition-opacity active:opacity-70", seule ? "w-full" : "w-[332px]")}
     >
       {/* Pas d'image : la photo du créateur ou ses initiales tiennent la place, jamais un cadre vide. */}
       {src ? (
@@ -79,15 +79,15 @@ function Carte({ p, seule }: { p: Publication; seule: boolean }) {
       ) : (
         <CreatorAvatar name={p.nom} photoUrl={p.photo} alt="" className="relative z-[2] h-12 w-12 shrink-0 rounded-[12px]" />
       )}
-      <span className="relative z-[2] flex shrink-0 items-center gap-1.5">
-        <Barres />
-        <span className="text-[17px] tabular-nums leading-none">{fois}</span>
-      </span>
-      <span className="relative z-[2] min-w-0 flex-1 ps-1">
-        <span className="block truncate text-[16px] font-medium leading-tight">{prenom}</span>
-        <span className="mt-1 flex min-w-0 items-center gap-1 text-[13px] leading-tight tabular-nums text-muted-foreground">
-          <PlatformIcon platform={p.reseau} className="h-[13px] w-[13px] shrink-0" />
-          <span className="truncate">{chiffre}</span>
+      <span className="relative z-[2] min-w-0 flex-1">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate text-[16px] font-medium leading-tight">{prenom}</span>
+          <PlatformIcon platform={p.reseau} className="ms-0.5 h-[13px] w-[13px] shrink-0" />
+          <span className="shrink-0 text-[13px] leading-tight tabular-nums text-muted-foreground">{chiffre}</span>
+        </span>
+        <span className="mt-1.5 flex min-w-0 items-center gap-1.5 text-[13px] leading-tight">
+          <Barres />
+          <span className="truncate">{phrase}</span>
         </span>
       </span>
       {/* Sans la couleur du réseau (Marc, 30/12/2026) : son vrai logo est juste à côté. */}

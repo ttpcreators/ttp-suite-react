@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { publicationsQuiMarchent, type CompteCreateur } from "./publications";
+import { phraseHabitude, publicationsQuiMarchent, type CompteCreateur } from "./publications";
 
 const maintenant = new Date("2026-12-30T12:00:00Z");
 const il_y_a = (j: number) => new Date(maintenant.getTime() - j * 86_400_000).toISOString();
@@ -27,5 +27,8 @@ describe("publications qui marchent", () => {
     const piege = { ...post("x", 1, 900), url: "javascript:alert(1)" };
     expect(publicationsQuiMarchent([compte("a", [piege, post("2", 2, 100), post("3", 3, 100), post("4", 4, 100)])], maintenant)).toEqual([]);
     expect(publicationsQuiMarchent([{ id: "a", nom: "A", posts: { tiktok: null } }], maintenant)).toEqual([]);
+  });
+  it("dit l'écart en mots, sans l'exagérer", () => {
+    expect([1.3, 1.9, 2, 4.2, 4.9, 12].map(phraseHabitude)).toEqual(["Mieux que d'habitude", "Mieux que d'habitude", "2 fois plus que d'habitude", "4 fois plus que d'habitude", "4 fois plus que d'habitude", "12 fois plus que d'habitude"]);
   });
 });
