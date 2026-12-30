@@ -29,8 +29,18 @@ if [[ "$1" == "--bot" ]]; then
   exit 0
 fi
 
-cp "$SRC/CLAUDE.md" "$SRC/alfred.sh" "$SRC/verrou.sh" "$SRC/ecoute.sh" "$SRC/installer-whatsapp.sh" "$SRC/telegram.mjs" "$SRC/whatsapp.mjs" "$SRC/spark.mjs" "$SRC/passage.mjs" "$SRC/contrats.mjs" "$SRC/texte.mjs" "$SRC/araignee.mjs" "$SRC/formulaires.mjs" "$SRC/appel.mjs" "$SRC/alarmes.mjs" "$SRC/tri.mjs" "$SRC/photo.mjs" "$SRC/fiche.mjs" "$SRC/mise-a-jour.sh" "$SRC/relais.sh" "$DEST/"
-chmod +x "$DEST/alfred.sh" "$DEST/ecoute.sh" "$DEST/mise-a-jour.sh"
+# Chaque fichier est remplacé d'un coup (copie à côté, puis renommage) : un script en cours garde sa
+# version jusqu'à sa fin. Copié par dessus, zsh lisait la suite dans le nouveau fichier.
+poser() {
+  local f tmp
+  for f in "$@"; do
+    tmp="$DEST/.pose-${f:t}"
+    cp "$f" "$tmp"
+    [[ "$f" == *.sh ]] && chmod +x "$tmp"
+    mv -f "$tmp" "$DEST/${f:t}"
+  done
+}
+poser "$SRC/CLAUDE.md" "$SRC/alfred.sh" "$SRC/verrou.sh" "$SRC/ecoute.sh" "$SRC/installer-whatsapp.sh" "$SRC/telegram.mjs" "$SRC/whatsapp.mjs" "$SRC/spark.mjs" "$SRC/passage.mjs" "$SRC/contrats.mjs" "$SRC/texte.mjs" "$SRC/araignee.mjs" "$SRC/formulaires.mjs" "$SRC/appel.mjs" "$SRC/alarmes.mjs" "$SRC/tri.mjs" "$SRC/photo.mjs" "$SRC/fiche.mjs" "$SRC/mise-a-jour.sh" "$SRC/relais.sh"
 # Ses fiches (consignes détaillées par sujet, lues à la demande) : toujours la version du dépôt.
 [ -d "$SRC/fiches" ] && rsync -a --delete "$SRC/fiches/" "$DEST/fiches/"
 # L'oreille du copilote d'appel (16 décembre 2026) : le code seulement ; appel.mjs fabrique l'app au premier /appel.
@@ -155,10 +165,14 @@ if [[ "$1" == "--sans-horaires" ]]; then
   exit 0
 fi
 for nom in com.ttp.alfred com.ttp.alfred.ecoute com.ttp.alfred.maj; do
+  avant=$(cat "$AGENTS/$nom.plist" 2>/dev/null || true)
   sed "s#__HOME__#$HOME#g" "$SRC/lancement/$nom.plist" > "$AGENTS/$nom.plist"
   # Lancé par la mise à jour automatique elle même : elle ne se relance pas en cours de route
   # (sa nouvelle version sera prise au prochain démarrage).
   [[ "$nom" == com.ttp.alfred.maj && -n "$ALFRED_MAJ" ]] && continue
+  # La minuterie des passages n'est relancée que si elle a changé : l'arrêter tue le passage en cours
+  # (le tour de minuit du 31 décembre 2026, perdu pendant une mise à jour).
+  [[ "$nom" == com.ttp.alfred && "$avant" == "$(cat "$AGENTS/$nom.plist")" ]] && launchctl print "gui/$(id -u)/$nom" >/dev/null 2>&1 && continue
   launchctl bootout "gui/$(id -u)/$nom" 2>/dev/null || true
   launchctl bootstrap "gui/$(id -u)" "$AGENTS/$nom.plist"
 done
