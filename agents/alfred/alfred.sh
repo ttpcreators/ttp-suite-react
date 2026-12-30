@@ -87,13 +87,27 @@ if [ ! -f config.env ]; then
   exit 0
 fi
 
-# Un seul passage de chaque sorte à la fois : on attend la fin du précédent (20 minutes au plus).
-for i in {1..120}; do
-  mkdir "$VERROU" 2>/dev/null && break
-  (( i == 120 )) && { echo "$(date) : verrou toujours pris, passage sauté" >> "$LOG"; exit 0; }
-  sleep 10
+# Un seul passage de chaque sorte à la fois : on attend la fin du précédent (20 minutes au plus). Un
+# verrou laissé par une coupure est retiré tout de suite (verrou.sh).
+source ./verrou.sh || exit 1
+VERROU_REPRIS=0
+for i in {1..240}; do
+  prendre_verrou "$VERROU" && break
+  # 75 : passage pas fait. L'écoute ne met pas 👌 sur un message resté sans réponse.
+  (( i == 240 )) && { echo "$(date) : verrou toujours pris, passage sauté" >> "$LOG"; exit 75; }
+  sleep 5
 done
-trap 'rmdir "$VERROU" 2>/dev/null' EXIT
+trap 'rendre_verrou "$VERROU"' EXIT
+# Arrêté de l'extérieur (écoute relancée, mise à jour) : Claude s'arrête aussi et le verrou est rendu.
+trap '[[ -n "$cpid" ]] && kill "$cpid" 2>/dev/null; exit 143' TERM INT HUP
+if (( VERROU_REPRIS )); then
+  echo "$(date) : $VERROU était resté coincé après une coupure, retiré" >> "$LOG"
+  # Le message de Marc coupé en route repart en tête de la file, s'il a moins d'une heure et que rien n'était encore parti.
+  if [[ "$1" != "--evenements" && -s "$RECU" && ! -f "$ENVOI/.deja-cite" && -n "$(find "$RECU" -mmin -60 2>/dev/null)" ]]; then
+    { cat "$RECU"; cat etat/file-recue.txt 2>/dev/null; true; } > etat/file-recue.tmp && mv etat/file-recue.tmp etat/file-recue.txt
+    { cat "$RECU_IDS" 2>/dev/null; cat etat/file-recue-ids.txt 2>/dev/null; true; } > etat/file-recue-ids.tmp && mv etat/file-recue-ids.tmp etat/file-recue-ids.txt
+  fi
+fi
 
 # Les fichiers restent légers : on ne garde que la fin.
 garder() { [ -f "$1" ] && (( $(wc -l < "$1") > $2 )) && { tail -n "$2" "$1" > "$1.tmp" && mv "$1.tmp" "$1"; } }
@@ -651,6 +665,14 @@ lancer() {
     --max-turns 150 \
     --output-format json < /dev/null > "$SORTIE" 2>> "$LOG" &
   cpid=$!
+  # Claude figé (réseau perdu en route) : arrêté au bout de 30 minutes pour une réponse, 60 pour le
+  # reste, sinon il garderait le verrou sans fin.
+  duree_max=${ALFRED_DUREE_MAX:-$([[ "$mode" == "la réponse à Marc" ]] && echo 1800 || echo 3600)}
+  ( fin=$(( $(date +%s) + duree_max ))
+    while kill -0 "$cpid" 2>/dev/null; do
+      (( $(date +%s) >= fin )) && { echo "$(date) : Claude figé depuis $duree_max s, arrêté" >> "$LOG"; kill "$cpid"; sleep 10; kill -9 "$cpid"; break; }
+      sleep 5
+    done ) > /dev/null 2>&1 &
   # Réponse rapide : chaque message part dès qu'il est écrit, pendant que Claude travaille encore.
   spid=""
   if [[ "$mode" == "la réponse à Marc" ]]; then
@@ -742,8 +764,8 @@ else
   message=$(node passage.mjs echec "$SORTIE" "$mode" "$origine" "$code" 2>> "$LOG")
   if (( $? != 0 )); then
     # passage.mjs illisible : on garde au moins les messages de Marc et on le prévient.
-    [ -s "$RECU" ] && { cat "$RECU"; [ -f etat/file-recue.txt ] && cat etat/file-recue.txt; } > etat/file-recue.tmp && mv etat/file-recue.tmp etat/file-recue.txt
-    [ -s "$RECU_IDS" ] && { cat "$RECU_IDS"; [ -f etat/file-recue-ids.txt ] && cat etat/file-recue-ids.txt; } > etat/file-recue-ids.tmp && mv etat/file-recue-ids.tmp etat/file-recue-ids.txt
+    [ -s "$RECU" ] && { cat "$RECU"; cat etat/file-recue.txt 2>/dev/null; true; } > etat/file-recue.tmp && mv etat/file-recue.tmp etat/file-recue.txt
+    [ -s "$RECU_IDS" ] && { cat "$RECU_IDS"; cat etat/file-recue-ids.txt 2>/dev/null; true; } > etat/file-recue-ids.tmp && mv etat/file-recue-ids.tmp etat/file-recue-ids.txt
     message="Je n'ai pas pu faire $mode (${bilan//$'\t'/ : }). Ton message est gardé."
   fi
   [[ -n "$message" ]] && node telegram.mjs texte "$message" >> "$LOG" 2>&1
@@ -753,7 +775,7 @@ fi
 [[ "$etat" == ok ]] && node telegram.mjs passage "$mode" >> "$LOG" 2>&1
 # L'examen fait, la correction suit tout de suite (autre passage : elle seule lit les réponses attendues).
 if [[ "$etat" == ok && "$mode" == "l'examen de la semaine" ]]; then
-  rmdir "$VERROU" 2>/dev/null
+  rendre_verrou "$VERROU"
   zsh "$0" --correction
   exit $?
 fi
