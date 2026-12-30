@@ -17,7 +17,7 @@ import { agendaPossible, ajouterAgenda } from "@/lib/agendaDb";
 import { buildDeepLink } from "@/lib/deepLink";
 import { isPhoneNow, useIsPhone } from "@/lib/iosUi";
 import { useLang, useT, type Lang } from "@/lib/i18n";
-import { curseurAgenda, rdvAOuvrir } from "@/lib/agendaFocus";
+import { curseurAgenda, curseurPourVue, rdvAOuvrir } from "@/lib/agendaFocus";
 
 type T = (fr: string, vars?: Record<string, string | number>) => string;
 
@@ -329,6 +329,11 @@ export function EventCalendar({
     const r = Object.fromEntries(Object.entries(lireRdvPrepare(data)).filter(([, v]) => v)) as RdvPrepare;
     setDraft({ ...emptyDraft(r.date ?? tKey), ...r });
   });
+  /** Jour, Semaine, Mois ou Liste : la date suit, avec la même règle au téléphone et sur ordinateur. */
+  function changerVue(v: View) {
+    setCursor((c) => curseurPourVue(v, view, c, new Date()));
+    setView(v);
+  }
   /** Mini-calendrier : place l'agenda sur ce jour (sa semaine, son mois, ou le jour lui-même). */
   function pickDay(d: Date) {
     const x = new Date(d);
@@ -470,14 +475,7 @@ export function EventCalendar({
                 role="tab"
                 aria-selected={view === v}
                 data-pouce={view === v || undefined}
-                onClick={() => {
-                  const now = new Date();
-                  now.setHours(0, 0, 0, 0);
-                  if (v === "week") setCursor((c) => startOfWeek(view === "day" ? c : now));
-                  if (v === "day") setCursor((c) => (toKey(startOfWeek(now)) === toKey(startOfWeek(c)) ? now : new Date(c)));
-                  if (v === "month") setCursor((c) => { const ref = view === "week" ? addDays(startOfWeek(c), 3) : c; return new Date(ref.getFullYear(), ref.getMonth(), 1); });
-                  setView(v);
-                }}
+                onClick={() => changerVue(v)}
                 className={cn("h-11 rounded-[12px] text-[14px] font-medium transition-colors", view === v ? "bg-surface text-foreground shadow-[0_1px_2px_rgba(16,24,40,0.08)]" : "text-muted-foreground")}
               >
                 {t(v === "day" ? "Jour" : v === "week" ? "Semaine" : v === "month" ? "Mois" : "Liste")}
@@ -538,16 +536,7 @@ export function EventCalendar({
           size="md"
           label={t("Vue du calendrier")}
           value={view}
-          onValueChange={(next) => {
-            const v = next as View;
-            // Mois en cours affiché : la semaine d'aujourd'hui, sinon celle du 1er du mois affiché.
-            if (v === "week") setCursor((c) => { const now = new Date(); now.setHours(0, 0, 0, 0); return startOfWeek(c.getFullYear() === now.getFullYear() && c.getMonth() === now.getMonth() ? now : c); });
-            // Jour : aujourd'hui s'il est dans la semaine ou le mois affiché, sinon le premier jour affiché.
-            if (v === "day") setCursor((c) => { const now = new Date(); now.setHours(0, 0, 0, 0); const memeSemaine = toKey(startOfWeek(now)) === toKey(startOfWeek(c)); const memeMois = c.getFullYear() === now.getFullYear() && c.getMonth() === now.getMonth(); return memeSemaine || (view === "month" && memeMois) ? now : new Date(c); });
-            // Mois : recale au 1er du mois du curseur (cohérent + pas d'overflow).
-            if (v === "month") setCursor((c) => { const ref = view === "week" ? addDays(startOfWeek(c), 3) : c; return new Date(ref.getFullYear(), ref.getMonth(), 1); });
-            setView(v);
-          }}
+          onValueChange={(v) => changerVue(v as View)}
           items={[
             { value: "day", label: t("Jour") },
             { value: "week", label: t("Semaine") },

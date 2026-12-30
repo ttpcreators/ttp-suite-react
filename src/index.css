@@ -1677,7 +1677,11 @@ textarea[rows="1"]::placeholder {
   .ios-ui :is(main, .ios-sheet) [role="tab"] {
     min-height: 40px;
   }
-  /* 40 px de dessin, 44 sous le doigt : la zone de toucher prend aussi le bord de la barre. */
+  /* 40 px de dessin, 44 sous le doigt : la zone de toucher prend aussi le bord de la barre.
+     L'onglet est positionné lui-même : sinon sa zone s'échappe et recouvre toute la page. */
+  .ios-ui :is(main, .ios-sheet) [role="tab"]:not(.absolute):not(.fixed):not(.sticky) {
+    position: relative;
+  }
   .ios-ui :is(main, .ios-sheet) [role="tab"]::after {
     content: "";
     position: absolute;
