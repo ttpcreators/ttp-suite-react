@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createursDe, estPublication, jourLong, jourParis, messagesDuJour, plusJours, texteMessages, type Entrees } from "./messagesCreateursJour.ts";
+import { createursDe, estPublication, jourLong, jourParis, messagesDuJour, plusJours, publicationsSansRendezVous, texteMessages, type Entrees } from "./messagesCreateursJour.ts";
 
 // Noms et marques fictifs (dépôt public).
 const ROSTER = ["Léa Test", "Zoé Test", "Léo Test"];
@@ -145,5 +145,35 @@ describe("texteMessages", () => {
     expect(t).toContain("## Léa Test");
     expect(t).toContain("- [rappel J-2] Nova · samedi 12 déc. [collab c1] [planning e1]");
     expect(t).not.toMatch(/[—–]/);
+  });
+});
+
+describe("date de publication notée sur la collab", () => {
+  const c = (x = {}) => ({ id: "c1", brand: "Nova", creator: "LÉA TEST", step: 5, status: "active", publication_le: "2026-12-12", ...x });
+  const types = (x: Partial<Entrees>) => messagesDuJour(base(x)).flatMap((m) => m.items.map((i) => i.type));
+
+  it("rappel à J-2 et le jour même, sans rendez-vous au Planning", () => {
+    expect(messagesDuJour(base({ collabs: [c()] }))).toEqual([{ createur: "Léa Test", items: [{ type: "rappel J-2", texte: "Nova · samedi 12 déc. · étape 5", collabId: "c1", ref: null }] }]);
+    expect(types({ collabs: [c({ publication_le: "2026-12-10" })] })).toEqual(["rappel J"]);
+    expect(types({ collabs: [c({ publication_le: "2026-12-11" })] })).toEqual([]);
+  });
+
+  it("déjà en ligne, perdue ou sans date : aucun rappel", () => {
+    expect(types({ collabs: [c({ step: 6 })], bilans: [{ brand: "Nova" }] })).toEqual([]);
+    expect(types({ collabs: [c({ status: "perdue" }), c({ publication_le: null })] })).toEqual([]);
+  });
+
+  it("le même jour au Planning : un seul rappel, celui qui a l'heure", () => {
+    const events = [{ id: "e1", date: "2026-12-12", time: "18:00", title: "Reel Nova", who: "Léa Test" }];
+    const r = messagesDuJour(base({ collabs: [c()], events }));
+    expect(r[0].items).toHaveLength(1);
+    expect(r[0].items[0].texte).toContain("à 18:00");
+    expect(publicationsSansRendezVous([c()], events, ROSTER)).toEqual([]);
+  });
+
+  it("un autre jour, un autre créateur ou un tournage : la publication reste annoncée", () => {
+    for (const ev of [{ date: "2026-12-13", title: "Story Nova", who: "Léa Test" }, { date: "2026-12-12", title: "Reel Nova", who: "Zoé Test" }, { date: "2026-12-12", title: "Tournage Nova", who: "Léa Test" }]) {
+      expect(publicationsSansRendezVous([c()], [ev], ROSTER)).toMatchObject([{ date: "2026-12-12", collab: { id: "c1" } }]);
+    }
   });
 });

@@ -19,12 +19,14 @@
 // messagesCreateursJour.test.ts. Aucune vraie donnée dans les tests (dépôt public).
 // ============================================================================
 
+import { datePublication } from "./publication.ts";
+
 export type MType = "contenu à rendre" | "rappel J" | "rappel J-2" | "stats 48 h" | "stats 7 j" | "argent marque" | "argent virement" | "sans bilan";
 /** Ordre d'urgence dans le message d'un créateur (le plus urgent d'abord). */
 export const ORDRE: MType[] = ["contenu à rendre", "rappel J", "rappel J-2", "stats 48 h", "argent virement", "argent marque", "stats 7 j", "sans bilan"];
 
 export type MEvent = { id?: unknown; date?: unknown; time?: unknown; title?: unknown; type?: unknown; who?: unknown; deleted?: unknown };
-export type MCollab = { id?: unknown; brand?: unknown; creator?: unknown; step?: unknown; status?: unknown };
+export type MCollab = { id?: unknown; brand?: unknown; creator?: unknown; step?: unknown; status?: unknown; publication_le?: unknown };
 export type MEtape = { collab_id?: unknown; step?: unknown; reached_at?: unknown };
 /** Une facture payée, avec la part du créateur (ligne de reversementRows). */
 export type MPaiement = { creator: string; id: string; brand: string; ref: string; paidAt: unknown; part: number; collabId: string | null };
@@ -104,6 +106,22 @@ function collabDuTitre(createur: string, titre: string, collabs: MCollab[]): MCo
   return siennes.length === 1 ? siennes[0] : null;
 }
 
+/** La date de publication notée sur la collab (`_shared/publication.ts`) ; "" : aucune. */
+const dateDe = (c: MCollab): string => datePublication({ step: Number(c.step) || 1, status: str(c.status), publication_le: str(c.publication_le) });
+
+/**
+ * Les publications notées sur les collabs, moins celles qui ont déjà leur rendez-vous le même jour :
+ * une publication n'est annoncée qu'une fois.
+ */
+export function publicationsSansRendezVous<C extends MCollab>(collabs: C[], events: MEvent[], roster: string[]): { collab: C; date: string }[] {
+  return collabs
+    .map((collab) => ({ collab, date: dateDe(collab) }))
+    .filter(({ collab, date }) => date && vivante(collab) && !events.some((ev) =>
+      ev.deleted !== true && estPublication(ev.title) && jourParis(ev.date) === date
+      && plie(ev.title).includes(plie(collab.brand)) && createursDe(ev, roster).some((n) => plie(n) === plie(collab.creator))))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export type Entrees = {
   /** Jour de Paris du passage, « AAAA-MM-JJ ». */
   aujourdhui: string;
@@ -164,6 +182,15 @@ export function messagesDuJour(e: Entrees): MCreateur[] {
       const texte = `${quoi} · ${quand}${col ? ` · étape ${Number(col.step) || "?"}` : " · collab non reconnue (à relier)"}`;
       ajoute(cr, { type, texte, collabId: col ? str(col.id) : null, ref: ev.id ? `planning ${str(ev.id)}` : null }, col ? `c:${str(col.id)}` : `t:${plie(ev.title)}`);
     }
+  }
+
+  // 1 bis. La date de publication notée sur la collab, tant que rien n'est en ligne. Pas de captures
+  // d'après cette date : elle dit ce qui est prévu, l'étape « Publication » dit ce qui est fait.
+  for (const c of e.collabs) {
+    const d = vivante(c) && (Number(c.step) || 1) < ETAPE_PUBLICATION ? dateDe(c) : "";
+    const type: MType | null = d === jPlus2 ? "rappel J-2" : d === j ? "rappel J" : null;
+    if (!type) continue;
+    ajoute(str(c.creator), { type, texte: `${str(c.brand)} · ${type === "rappel J" ? "aujourd'hui" : jourLong(d)} · étape ${Number(c.step) || "?"}`, collabId: str(c.id), ref: null }, `c:${str(c.id)}`);
   }
 
   // 2. L'étape « Publication » des collabs : captures à 48 h et à 7 jours.
