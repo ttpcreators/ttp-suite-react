@@ -101,7 +101,8 @@ import { discussionStage, normalizeMissionTab, sortDiscussions, type CreatorDisc
 import { StaticFolderTabs } from "@/components/ui/folder-tabs";
 import { hasResume, parseResume, type BriefResume } from "@/lib/briefResume";
 import { briefPdfDoc, type BriefPdfLink } from "@/lib/briefPdf";
-import { briefCreateurPdf } from "@/lib/briefCreateurPdf";
+import { briefCreateurPdf, PHOTO_BRIEF } from "@/lib/briefCreateurPdf";
+import { photoDocument } from "@/lib/photoDocument";
 import { printHtml } from "@/lib/printPdf";
 import { brandInitial, briefKey, buildMissions, CREATOR_STAGES, creatorStage, missionAction, missionState, type Mission, type MissionCollab } from "@/lib/creatorMissions";
 import { BriefBlocks, MissionCard, MissionStages } from "@/components/creator-missions";
@@ -4713,12 +4714,12 @@ export function CreatorSpace({
                         <FileText className="h-4 w-4" /> {t("Brief complet")}
                       </button>
                     )}
-                    {/* Le brief mis en page par TTP : la date, ce qu'il fait, ce qu'il évite, ce qu'il livre. */}
+                    {/* Le brief mis en page par TTP : ce qu'il publie, oui et non, son script, la suite. */}
                     {(hasResume(b.resume) || !!b.consignes) && (
                       <button
                         type="button"
                         aria-label={t("Télécharger le brief en PDF")}
-                        onClick={() => printHtml(briefCreateurPdf(b, titleCase(name), t, lang))}
+                        onClick={() => void photoDocument(creator?.photo_url, ...PHOTO_BRIEF).then((photo) => printHtml(briefCreateurPdf(b, titleCase(name), t, lang, { photo })))}
                         className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-field px-4 text-[15px] font-medium text-foreground transition-transform duration-200 ease-out active:scale-[0.98]"
                       >
                         <FileDown className="h-4 w-4" /> {t("Télécharger")}

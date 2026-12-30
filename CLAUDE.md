@@ -511,9 +511,10 @@ Tous les PDF de l'app partagent UNE identité, celle des media kits du site (dir
 - Polices Instrument Serif et Sans dans `public/fonts/`.
 - Le rapport du mois (`src/lib/rapportPdf.ts`) suit la direction de la page de vente (bordeaux ou blanc,
   Bricolage Grotesque, coins droits : `docs/pages-de-vente.md`), pas « Éditorial » (Marc, 30 déc. 2026).
-- Le brief remis au créateur (`src/lib/briefCreateurPdf.ts`) suit la même charte que le rapport (`charteCss`) : la
-  date, ce qu'il fait face à ce qu'il évite, ce qu'il livre, le script. Jamais de budget. Celui de la marque
-  reste dans `src/views/Briefs.tsx`.
+- Le brief remis au créateur (`src/lib/briefCreateurPdf.ts`) suit la même charte que le rapport (`charteCss`), et
+  ce sont les images qui parlent (Marc, 31 déc. 2026 : des puces et des blocs vides font « 5 ans ») : sa photo, chaque
+  contenu dessiné à sa vraie forme avec ses mentions, oui face à non, le script moment par moment (ce qui se dit en
+  bordeaux), la suite. Jamais de budget. Celui de la marque reste dans `src/views/Briefs.tsx`.
 - Impression via `printHtml` (`src/lib/printPdf.ts`), qui attend polices et images. Dans l'app
   iPhone, le même document devient un vrai PDF (`ios/App/App/TTPPdf.swift`). À l'écran, un document
   s'affiche avec `FeuilleA4` (`src/components/ui/feuille-a4.tsx`), jamais dans un iframe nu.
