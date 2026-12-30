@@ -13,8 +13,9 @@
 --    de l'année en cours, heure de Paris : « AAAA-NNN ». Le 1er janvier, la suite repart à
 --    AAAA-001. Verrou : deux émissions en même temps ne prennent jamais le même numéro.
 --    Le numéro éventuellement envoyé par l'app est ignoré : c'est toujours la base qui décide.
--- 3) Une facture émise garde son numéro pour toujours (on ne peut plus le changer) et ne
---    redevient jamais un brouillon : elle s'annule (statut « annulee ») et garde son numéro.
+-- 3) Une facture émise garde son numéro et ne redevient jamais un brouillon : elle s'annule
+--    (statut « annulee »). Un numéro faux se corrige par « Changer le numéro », jamais autrement
+--    (fonction facture_changer_numero, sql/2026-12-30-factures-figees.sql).
 --    La suppression d'une facture émise est déjà refusée (invoices_no_delete, 01/11).
 -- 4) Réintégration : une facture insérée déjà numérotée et pas en brouillon (restauration
 --    d'une sauvegarde par exemple) garde son numéro (le numéro unique invoices_ref_unique
@@ -52,8 +53,10 @@ begin
     end if;
     if coalesce(trim(new.ref), '') = '' then
       new.ref := old.ref;
-    elsif new.ref is distinct from old.ref then
-      raise exception 'Facture % émise : son numéro ne change plus.', old.ref
+    elsif new.ref is distinct from old.ref
+      and coalesce(current_setting('ttp.facture_numero', true), '') <> old.id::text then
+      -- Seule facture_changer_numero pose ce réglage, le temps de sa correction.
+      raise exception 'Facture % émise : son numéro se corrige avec « Changer le numéro ».', old.ref
         using errcode = '42501';
     end if;
     return new;

@@ -42,7 +42,7 @@ export async function estFigee(id: string): Promise<boolean | null> {
   return error ? (["PGRST205", "42P01"].includes(error.code) ? false : null) : !!data;
 }
 
-/** Un PDF à la fois, et jamais deux fois le même en même temps (émission et rattrapage). */
+/** Un PDF à la fois, et jamais deux fois le même en même temps (émission et rattrapage). Le numéro compte : corrigé, le PDF est refait. */
 const enCours = new Map<string, Promise<string | null>>();
 let file: Promise<unknown> = Promise.resolve();
 
@@ -51,14 +51,15 @@ let file: Promise<unknown> = Promise.resolve();
  * puis l'envoie dans Drive. Rend son chemin, ou null : réessayé au prochain rattrapage.
  */
 export function rangerPdf(d: DocEmis): Promise<string | null> {
-  const deja = enCours.get(d.id);
+  const cle = `${d.id} ${d.ref}`;
+  const deja = enCours.get(cle);
   if (deja) return deja;
   const p = file.then(() => fabriquerEtRanger(d)).catch((e) => {
     console.warn("[factures] pdf", d.ref, e instanceof Error ? e.message : e);
     return null;
-  }).finally(() => enCours.delete(d.id));
+  }).finally(() => enCours.delete(cle));
   file = p;
-  enCours.set(d.id, p);
+  enCours.set(cle, p);
   return p;
 }
 

@@ -65,16 +65,41 @@ select pg_temp.refuse('fondateur : ajouter une copie', $q$ insert into public.fa
 select pg_temp.refuse('fondateur : contenu d''une facture, fonction interne', $q$ select public.facture_contenu('00000000-0000-4000-8000-00000000e001') $q$, '42501');
 
 -- ── PDF : déposé une fois, gardé ─────────────────────────────────────────────
-insert into storage.objects (bucket_id, name) values ('documents', 'factures/2026/zzz-a.pdf'), ('documents', 'factures/2026/zzz-b.pdf'), ('documents', 'factures/2026/zzz-avoir.pdf'), ('documents', 'zzz-autre.pdf');
+-- Le chemin d'un PDF porte le numéro de sa facture (cheminPdf, src/lib/factureFigee.ts).
+create temp table chemins as
+  select 'factures/2026/facture-' || ref || '-zzz-a.pdf' as a, 'factures/2026/facture-' || ref || '-zzz-b.pdf' as b from public.invoices where id = '00000000-0000-4000-8000-00000000e001';
+insert into storage.objects (bucket_id, name) select 'documents', x from chemins, unnest(array[a, b, 'factures/2026/zzz-avoir.pdf', 'factures/2026/zzz-sans-numero.pdf', 'zzz-autre.pdf']) x;
 select pg_temp.refuse('PDF : chemin hors du dossier', $q$ select public.facture_pdf('00000000-0000-4000-8000-00000000e001', 'zzz-autre.pdf') $q$, '22023');
 select pg_temp.refuse('PDF : remonter d''un dossier', $q$ select public.facture_pdf('00000000-0000-4000-8000-00000000e001', 'factures/2026/../zzz-autre.pdf') $q$, '22023');
 select pg_temp.refuse('PDF : fichier absent', $q$ select public.facture_pdf('00000000-0000-4000-8000-00000000e001', 'factures/2026/absent.pdf') $q$, 'P0002');
-insert into r (ok, test) select public.facture_pdf('00000000-0000-4000-8000-00000000e001', 'factures/2026/zzz-a.pdf') = 'factures/2026/zzz-a.pdf', 'PDF : retenu';
-insert into r (ok, test) select public.facture_pdf('00000000-0000-4000-8000-00000000e001', 'factures/2026/zzz-b.pdf') = 'factures/2026/zzz-a.pdf', 'PDF : le premier reste, jamais remplacé';
-update storage.objects set name = 'factures/2026/change.pdf' where name = 'factures/2026/zzz-a.pdf';
+select pg_temp.refuse('PDF : fichier d''un autre numéro', $q$ select public.facture_pdf('00000000-0000-4000-8000-00000000e001', 'factures/2026/zzz-sans-numero.pdf') $q$, 'P0002');
+insert into r (ok, test) select public.facture_pdf('00000000-0000-4000-8000-00000000e001', a) = a, 'PDF : retenu' from chemins;
+insert into r (ok, test) select public.facture_pdf('00000000-0000-4000-8000-00000000e001', b) = a, 'PDF : le premier reste, jamais remplacé' from chemins;
+update storage.objects set name = 'factures/2026/change.pdf' where name = (select a from chemins);
 set local storage.allow_delete_query = 'true'; -- sinon le stockage refuse toute suppression directe, règle ou pas
 delete from storage.objects where name like 'factures/%';
-insert into r (ok, test) select count(*) = 3, 'PDF : ni renommé ni supprimé, même par un fondateur' from storage.objects where name like 'factures/2026/zzz-%';
+insert into r (ok, test) select count(*) = 4, 'PDF : ni renommé ni supprimé, même par un fondateur' from storage.objects where name like 'factures/2026/%zzz-%';
+
+-- ── Un numéro faux se corrige ────────────────────────────────────────────────
+create temp table avant as select id, ref from public.invoices where id::text like '00000000-0000-4000-8000-00000000e00%';
+insert into r (ok, test) select public.facture_changer_numero('00000000-0000-4000-8000-00000000e001', ' 2026-127 ') = '2026-127', 'numéro : changé, espaces retirés';
+insert into r (ok, test) select f.ref = '2026-127' and g.ref = '2026-127' and g.pdf_path is null and g.anciens->0->>'ref' = v.ref and g.anciens->0->>'pdf_path' = c.a
+    and g.anciens->0->>'par' = '00000000-0000-4000-8000-0000000003a1' and g.contenu->'details'->'items'->0->>'label' = 'Reel', 'numéro : la copie suit, l''ancien et son PDF restent notés, le contenu ne bouge pas'
+  from public.invoices f join public.factures_figees g on g.invoice_id = f.id join avant v on v.id = f.id, chemins c where f.id = '00000000-0000-4000-8000-00000000e001';
+select pg_temp.refuse('numéro : le PDF fabriqué avec l''ancien', format($q$ select public.facture_pdf('00000000-0000-4000-8000-00000000e001', %L) $q$, b), 'P0002') from chemins;
+select pg_temp.refuse('numéro : déjà pris', format($q$ select public.facture_changer_numero('00000000-0000-4000-8000-00000000e001', %L) $q$, ref), '23505') from avant where id = '00000000-0000-4000-8000-00000000e002';
+select pg_temp.refuse('numéro : mal écrit (' || x || ')', format($q$ select public.facture_changer_numero('00000000-0000-4000-8000-00000000e001', %L) $q$, x), '22023') from unnest(array['', '127', '2026-000', 'D-2026-005', '2026-12', '1999-001']) x;
+select pg_temp.refuse('numéro : facture introuvable', $q$ select public.facture_changer_numero('00000000-0000-4000-8000-00000000e0ff', '2026-300') $q$, 'P0002');
+insert into public.invoices (id, party, amount, date, status) values ('00000000-0000-4000-8000-00000000e004', 'ZZZ-Suivante', '100', '2027-01-29', 'brouillon');
+select pg_temp.refuse('numéro : d''un brouillon', $q$ select public.facture_changer_numero('00000000-0000-4000-8000-00000000e004', '2026-300') $q$, '22023');
+select pg_temp.refuse('numéro : après une correction, l''écriture directe', $q$ update public.invoices set ref = '2026-999' where id = '00000000-0000-4000-8000-00000000e001' $q$, '42501');
+select pg_temp.refuse('numéro : après une correction, le contenu', $q$ update public.invoices set party = 'Autre' where id = '00000000-0000-4000-8000-00000000e001' $q$, '42501');
+insert into r (ok, test) select public.facture_changer_numero('00000000-0000-4000-8000-00000000e003', to_char(now() at time zone 'Europe/Paris', 'YYYY') || '-200') like '%-200' and not exists (select 1 from public.factures_figees where invoice_id = '00000000-0000-4000-8000-00000000e003'), 'numéro : une ancienne facture sans détails aussi';
+update public.invoices set status = 'attente' where id = '00000000-0000-4000-8000-00000000e004';
+insert into r (ok, test) select ref = to_char(now() at time zone 'Europe/Paris', 'YYYY') || '-201', 'numéro : la suivante repart du plus grand' from public.invoices where id = '00000000-0000-4000-8000-00000000e004';
+insert into r (ok, test) select public.facture_changer_numero('00000000-0000-4000-8000-00000000e001', v.ref) = v.ref and public.facture_pdf('00000000-0000-4000-8000-00000000e001', c.a) = c.a, 'numéro : remis comme avant, il retrouve son PDF' from avant v, chemins c where v.id = '00000000-0000-4000-8000-00000000e001';
+insert into r (ok, test) select jsonb_array_length(anciens) = 2, 'numéro : les deux changements sont notés' from public.factures_figees where invoice_id = '00000000-0000-4000-8000-00000000e001';
+select pg_temp.refuse('numéro : effacer les anciens', $q$ update public.factures_figees set anciens = '[]' where invoice_id = '00000000-0000-4000-8000-00000000e001' $q$, '42501');
 
 -- ── Avoir ───────────────────────────────────────────────────────────────────
 select public.facture_avoir('00000000-0000-4000-8000-00000000e001', 'Erreur', 600, 0, 600, '{}');
@@ -83,6 +108,7 @@ insert into r (ok, test) select count(*) = 1 and bool_and(a.ref ~ '^AV-\d{4}-\d{
   from public.avoirs a join public.invoices f on f.id = a.invoice_id where a.invoice_id = '00000000-0000-4000-8000-00000000e001';
 select pg_temp.refuse('facture annulée par un avoir, la réactiver', $q$ update public.invoices set status = 'attente' where id = '00000000-0000-4000-8000-00000000e001' $q$, '42501');
 insert into r (ok, test) select public.facture_pdf(id, 'factures/2026/zzz-avoir.pdf') = 'factures/2026/zzz-avoir.pdf', 'avoir : son PDF est retenu' from public.avoirs where invoice_id = '00000000-0000-4000-8000-00000000e001';
+select pg_temp.refuse('numéro : facture citée par un avoir', $q$ select public.facture_changer_numero('00000000-0000-4000-8000-00000000e001', '2026-300') $q$, '42501');
 update public.invoices set status = 'payee' where id = '00000000-0000-4000-8000-00000000e002';
 select pg_temp.refuse('avoir sur une facture payée', $q$ select public.facture_avoir('00000000-0000-4000-8000-00000000e002', '', 600, 0, 600, '{}') $q$, '22023');
 reset role;
@@ -109,6 +135,7 @@ begin
     insert into r (ok, test) values (n = 0, qui.nom || ' : aucun PDF de facture visible');
     perform pg_temp.refuse(qui.nom || ' : figer', $q$ select public.facture_figer('00000000-0000-4000-8000-00000000e002') $q$, '42501');
     perform pg_temp.refuse(qui.nom || ' : faire un avoir', $q$ select public.facture_avoir('00000000-0000-4000-8000-00000000e002', '', 1, 0, 1, '{}') $q$, '42501');
+    perform pg_temp.refuse(qui.nom || ' : changer un numéro', $q$ select public.facture_changer_numero('00000000-0000-4000-8000-00000000e002', '2026-300') $q$, '42501');
     perform pg_temp.refuse(qui.nom || ' : retenir un PDF', $q$ select public.facture_pdf('00000000-0000-4000-8000-00000000e002', 'factures/2026/zzz-b.pdf') $q$, '42501');
     perform pg_temp.refuse(qui.nom || ' : déposer dans factures/', $q$ insert into storage.objects (bucket_id, name) values ('documents', 'factures/2026/zzz-pirate.pdf') $q$, '42501');
     reset role;
@@ -120,7 +147,7 @@ insert into r (ok, test) select count(*) = 1, 'membre : les autres documents res
 select pg_temp.refuse('membre : glisser un document dans factures/', $q$ update storage.objects set name = 'factures/2026/zzz-glisse.pdf' where name = 'zzz-autre.pdf' $q$, '42501');
 reset role;
 insert into r (ok, test) select not has_function_privilege('anon', f, 'execute'), 'visiteur : pas de ' || f
-  from unnest(array['public.facture_figer(uuid)', 'public.facture_pdf(uuid, text)', 'public.facture_contenu(uuid)', 'public.facture_avoir(uuid, text, numeric, numeric, numeric, jsonb)']) f;
+  from unnest(array['public.facture_figer(uuid)', 'public.facture_changer_numero(uuid, text)', 'public.facture_pdf(uuid, text)', 'public.facture_contenu(uuid)', 'public.facture_avoir(uuid, text, numeric, numeric, numeric, jsonb)']) f;
 
 select case when ok then 'OK    ' else 'ÉCHEC ' end || test from r order by ok, n;
 select format('%s tests factures, %s échec(s)', count(*), count(*) filter (where not ok)) from r;
