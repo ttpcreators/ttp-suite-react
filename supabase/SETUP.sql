@@ -4726,8 +4726,8 @@ create trigger invoices_paid_at before insert or update of status, paid_at on pu
 -- Factures : numéro donné à l'ÉMISSION, suite sans trou (sql/2026-12-01-factures-numero-a-lemission.sql).
 -- Un brouillon n'a pas de numéro ; au passage en attente / payée / en retard, la base donne le
 -- numéro suivant de l'année (heure de Paris, « AAAA-NNN », AAAA-001 au 1er janvier), sous
--- verrou ; une facture émise garde son numéro et ne redevient jamais un brouillon ; une
--- facture insérée déjà numérotée et pas en brouillon (restauration) garde le sien. Règles
+-- verrou ; une facture émise garde son numéro et ne redevient jamais un brouillon ; seule une
+-- restauration, sans compte connecté, garde le sien (sql/2026-12-30-factures-numero-par-la-base.sql). Règles
 -- partagées avec l'app et Alfred : supabase/functions/_shared/factureNumero.ts. Le rattrapage
 -- du script daté (numéros libérés par les anciens brouillons) n'est pas repris ici.
 create or replace function public.invoices_numero_emission()
@@ -4762,8 +4762,9 @@ begin
     return new;
   end if;
 
-  -- 4) Réintégration d'une facture déjà numérotée (insertion seulement).
-  if tg_op = 'INSERT' and coalesce(trim(new.ref), '') <> '' then
+  -- 4) Restauration d'une facture déjà numérotée : seulement sans compte connecté (SQL Editor,
+  --    clé service). Depuis l'app, le numéro envoyé est ignoré.
+  if tg_op = 'INSERT' and coalesce(trim(new.ref), '') <> '' and auth.uid() is null then
     return new;
   end if;
 

@@ -20,6 +20,8 @@
 -- 4) Réintégration : une facture insérée déjà numérotée et pas en brouillon (restauration
 --    d'une sauvegarde par exemple) garde son numéro (le numéro unique invoices_ref_unique
 --    empêche un doublon).
+--    Resserré ensuite aux restaurations sans compte connecté : après une relance de ce
+--    fichier, relancer 2026-12-30-factures-numero-par-la-base.sql.
 -- 5) Les brouillons existants libèrent le numéro qu'ils bloquaient : ils n'ont jamais été
 --    émis. AUCUNE facture émise (en attente, payée, en retard, annulée) n'est touchée,
 --    supprimée ni renumérotée.

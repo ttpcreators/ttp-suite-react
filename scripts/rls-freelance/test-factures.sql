@@ -1,5 +1,6 @@
 -- Test des factures émises, de leurs avoirs et de leurs PDF (sql/2026-12-01-factures-numero-a-lemission.sql,
--- 2026-12-16-factures-avoirs.sql, 2026-12-30-factures-figees.sql), base LOCALE seulement.
+-- 2026-12-16-factures-avoirs.sql, 2026-12-30-factures-figees.sql, 2026-12-30-factures-numero-par-la-base.sql),
+-- base LOCALE seulement.
 -- Comptes et factures fictifs ZZZ, tout est annulé à la fin. Lancé par lancer.sh.
 \set ON_ERROR_STOP 1
 set client_min_messages = warning;
@@ -100,6 +101,20 @@ insert into r (ok, test) select ref = to_char(now() at time zone 'Europe/Paris',
 insert into r (ok, test) select public.facture_changer_numero('00000000-0000-4000-8000-00000000e001', v.ref) = v.ref and public.facture_pdf('00000000-0000-4000-8000-00000000e001', c.a) = c.a, 'numéro : remis comme avant, il retrouve son PDF' from avant v, chemins c where v.id = '00000000-0000-4000-8000-00000000e001';
 insert into r (ok, test) select jsonb_array_length(anciens) = 2, 'numéro : les deux changements sont notés' from public.factures_figees where invoice_id = '00000000-0000-4000-8000-00000000e001';
 select pg_temp.refuse('numéro : effacer les anciens', $q$ update public.factures_figees set anciens = '[]' where invoice_id = '00000000-0000-4000-8000-00000000e001' $q$, '42501');
+
+-- ── Créée déjà émise (app iPhone 1.0) : le numéro envoyé est ignoré ───────────
+create temp table suivant as select y || '-' || lpad((max(substring(ref from '^\d{4}-(\d+)$')::int) + 1)::text, 3, '0') as ref
+  from public.invoices, (select to_char(now() at time zone 'Europe/Paris', 'YYYY') as y) a where ref ~ ('^' || y || '-\d+$') group by y;
+insert into public.invoices (id, ref, party, amount, date, status) values ('00000000-0000-4000-8000-00000000e005', '2099-777', 'ZZZ-iPhone', '100', '2027-01-29', 'attente');
+insert into r (ok, test) select i.ref = s.ref, 'créée émise : le numéro de la base, pas celui de l''app' from public.invoices i, suivant s where i.id = '00000000-0000-4000-8000-00000000e005';
+insert into public.invoices (id, ref, party, amount, date, status) values ('00000000-0000-4000-8000-00000000e006', '2099-778', 'ZZZ-iPhone', '100', '2027-01-29', 'annulee');
+insert into r (ok, test) select ref is null, 'créée annulée : pas de numéro' from public.invoices where id = '00000000-0000-4000-8000-00000000e006';
+reset role;
+set local request.jwt.claims = '';
+insert into public.invoices (id, ref, party, amount, date, status) values ('00000000-0000-4000-8000-00000000e007', '2024-055', 'ZZZ-Restaurée', '100', '2024-01-29', 'payee');
+insert into r (ok, test) select ref = '2024-055', 'restauration sans compte connecté : le numéro est gardé' from public.invoices where id = '00000000-0000-4000-8000-00000000e007';
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000003a1","role":"authenticated"}';
+set local role authenticated;
 
 -- ── Avoir ───────────────────────────────────────────────────────────────────
 select public.facture_avoir('00000000-0000-4000-8000-00000000e001', 'Erreur', 600, 0, 600, '{}');
