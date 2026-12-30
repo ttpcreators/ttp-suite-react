@@ -1222,17 +1222,25 @@ body {
     transition: none;
   }
 }
+/* Le petit verre (`.vitre`) : un bouton rond, un carré d'action, un bloc dans une carte de verre. */
+:root {
+  --vitre: linear-gradient(150deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.5));
+  --vitre-bord: inset 0 0 0 1px rgba(255, 255, 255, 0.9), inset 0 -3px 6px -3px rgba(70, 82, 98, 0.2), 0 0 0 0.5px rgba(40, 48, 58, 0.1), 0 5px 12px -5px rgba(24, 30, 38, 0.3);
+}
+:is([data-theme="noir"], [data-theme="verre"]) {
+  --vitre: linear-gradient(150deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.08));
+  --vitre-bord: inset 1px 1.5px 0.5px -0.5px rgba(255, 255, 255, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.13);
+}
 /*
- * Les tuiles de verre de l'accueil : « À valider », « Mails » et les publications qui marchent (Marc,
- * 30/12/2026 : « liquid glass », puis « moins gris et plus transparent »). Un verre clair, presque
+ * Les cartes de verre (Marc, 30/12/2026 : « liquid glass », puis « moins gris et plus transparent ») :
+ * les publications et les deux tuiles de l'accueil de l'agence, celles de l'accueil des créateurs, le
+ * total en haut d'une page. Pas les listes ni les graphiques : si tout est en verre, rien ne ressort. Un verre clair, presque
  * sans teinte : on voit la page au travers, et c'est le bord qui le dessine (lumière en haut à gauche
  * et en bas à droite, ombre fine à l'intérieur). La photo floue n'y laisse qu'un léger reflet, sans
  * sa couleur. Dans le thème Verre, c'est la photo de l'app qu'on voit au travers.
  */
 .tuile-verre {
   --muted-foreground: #55595f;
-  --vitre: linear-gradient(150deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.5));
-  --vitre-bord: inset 0 0 0 1px rgba(255, 255, 255, 0.9), inset 0 -3px 6px -3px rgba(70, 82, 98, 0.2), 0 0 0 0.5px rgba(40, 48, 58, 0.1), 0 5px 12px -5px rgba(24, 30, 38, 0.3);
   position: relative; isolation: isolate; overflow: hidden; color: var(--foreground); background-color: rgba(255, 255, 255, 0.34);
   box-shadow: 0 0 0 0.5px rgba(40, 48, 58, 0.09), 0 10px 24px -14px rgba(24, 30, 38, 0.26);
 }
@@ -1246,13 +1254,9 @@ body {
 .tuile-verre[data-cote]::after { inset: 0 !important; } /* la zone de toucher des liens agrandit leur « ::after » : ici, c'est le bord du verre */
 /* L'épaisseur du verre : le bord accroche la lumière, et s'assombrit à peine juste après. */
 .tuile-verre::after {
-  content: ""; position: absolute; inset: 0; z-index: 0; border-radius: inherit; pointer-events: none;
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
   background: linear-gradient(150deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0) 72%, rgba(255, 255, 255, 0.45) 100%);
   box-shadow: inset 1.5px 1.5px 0.5px -0.5px #fff, inset -1.5px -1.5px 0.5px -0.5px #fff, inset 0 0 0 1px rgba(255, 255, 255, 0.55), inset 0 0 9px 1px rgba(70, 82, 98, 0.13), inset 0 -10px 16px -13px rgba(70, 82, 98, 0.22);
-}
-:is([data-theme="noir"], [data-theme="verre"]) .tuile-verre {
-  --vitre: linear-gradient(150deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.1));
-  --vitre-bord: inset 1px 1.5px 0.5px -0.5px rgba(255, 255, 255, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.13);
 }
 [data-theme="noir"] .tuile-verre { --muted-foreground: #b9bdc3; background-color: rgba(255, 255, 255, 0.07); box-shadow: none; }
 [data-theme="noir"] .tuile-verre::before { filter: blur(16px) grayscale(1) contrast(0.8) brightness(0.8); opacity: 0.14; }
@@ -1291,6 +1295,9 @@ body {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), inset 0 2px 1px rgba(255, 255, 255, 0.9);
 }
 .vitre { background: var(--vitre); box-shadow: var(--vitre-bord); -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); }
+/* Un carré d'action en verre : le mot en couleur sur le verre clair, en blanc sur un verre sombre, où le bleu se lit mal. */
+.carre-verre { color: var(--primary); }
+:is([data-theme="noir"], [data-theme="verre"]) .carre-verre { color: var(--foreground); }
 :is([data-theme="noir"], [data-theme="verre"]) .verre-liquide {
   --voile: linear-gradient(180deg, rgba(12, 15, 18, 0.5), rgba(12, 15, 18, 0.62));
   --vitre: linear-gradient(160deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.07));

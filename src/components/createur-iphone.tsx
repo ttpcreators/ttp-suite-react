@@ -62,7 +62,7 @@ export function CarteArgent({ label, valeur, note, retard, ouvrir, onOpen }: {
   onOpen: () => void;
 }) {
   return (
-    <button type="button" data-haptic="nav" onClick={onOpen} className="flex w-full items-end justify-between gap-3 overflow-hidden rounded-[24px] bg-surface p-4! pt-[18px]! text-left transition-colors active:bg-muted">
+    <button type="button" data-haptic="nav" onClick={onOpen} data-cote="long" className="tuile-verre flex w-full items-end justify-between gap-3 rounded-[24px] p-4! pt-[18px]! text-left transition-opacity active:opacity-70">
       <span className="min-w-0">
         <span className={cn("block truncate text-muted-foreground", PETIT)}>{label}</span>
         <span className="montant mt-0.5 block truncate text-[36px] font-medium leading-[1.2] tracking-[-0.03em] tabular-nums text-foreground">{valeur}</span>
@@ -75,7 +75,9 @@ export function CarteArgent({ label, valeur, note, retard, ouvrir, onOpen }: {
 }
 
 /** Un chiffre, son nom au-dessus, et ce qu'il veut dire en dessous. Un dessin en haut à droite. */
-export function TuileAccueil({ label, valeur, texte, note, ton, dessin, onOpen }: {
+export function TuileAccueil({ cote, label, valeur, texte, note, ton, dessin, onOpen }: {
+  /** La moitié de la rangée : les deux verres ne montrent pas le même reflet. */
+  cote: "gauche" | "droite";
   label: string;
   valeur: string;
   texte: string;
@@ -85,7 +87,7 @@ export function TuileAccueil({ label, valeur, texte, note, ton, dessin, onOpen }
   onOpen: () => void;
 }) {
   return (
-    <button type="button" data-haptic="nav" onClick={onOpen} className="flex min-w-0 flex-col overflow-hidden rounded-[24px] bg-surface p-4! text-left transition-colors active:bg-muted">
+    <button type="button" data-haptic="nav" onClick={onOpen} data-cote={cote} className="tuile-verre flex min-w-0 flex-col rounded-[24px] p-4! text-left transition-opacity active:opacity-70">
       <span className="flex h-9 w-full items-start justify-between gap-1">
         <span className={cn("block min-w-0 truncate text-muted-foreground", PETIT)}>{label}</span>
         {dessin}

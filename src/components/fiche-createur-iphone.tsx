@@ -127,7 +127,7 @@ export function EnTeteFiche({ photo, nom, identite, etat, touches }: { photo: Re
       {etat && <div className="mt-1.5 text-[13px] leading-snug text-muted-foreground">{etat}</div>}
       <div className="mt-4 flex w-full gap-2">
         {touches.map((t, i) => {
-          const classe = carreAction(i === 0, "flex-1");
+          const classe = carreAction(i === 0 ? "principale" : "verre", "flex-1");
           const dedans = (
             <>
               {t.icon}

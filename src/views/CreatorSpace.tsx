@@ -3640,6 +3640,7 @@ export function CreatorSpace({
                     {rdvApp[0] ? (
                       <div className="grid grid-cols-2 gap-2.5">
                         <TuileAccueil
+                          cote="gauche"
                           label={net.coming > 0 ? t("Tu vas toucher") : t("Déjà versé")}
                           valeur={formatEuro(net.coming > 0 ? net.coming : net.paid)}
                           texte={net.coming <= 0 ? t("Rien en attente") : !attente ? t("Net, commission déduite") : attente.n > 1 ? t("{n} paiements", { n: attente.n }) : brandOnly(attente.marque) || t("Versement")}
@@ -3654,6 +3655,7 @@ export function CreatorSpace({
                           const dans = daysBetweenIso(todayIso, jour);
                           return (
                             <TuileAccueil
+                              cote="droite"
                               label={t("Rendez-vous")}
                               valeur={dans === 0 ? e.time || t("Aujourd'hui") : dans === 1 ? t("Demain") : sansAnnee(jour)}
                               texte={[dans > 0 ? e.time : "", titreRdv(e)].filter(Boolean).join(" · ")}

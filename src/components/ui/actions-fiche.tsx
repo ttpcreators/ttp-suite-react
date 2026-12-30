@@ -30,7 +30,7 @@ export function ActionsFiche({ actions, plus = [], className }: { actions: Actio
         </button>
       ))}
       {plus.length > 0 && (
-        <ActionMenu items={plus} buttonClassName={carreAction(false, "w-full")} label="Plus d'actions">
+        <ActionMenu items={plus} buttonClassName={carreAction("verre", "w-full")} label="Plus d'actions">
           <Dessin icone={MoreHorizontal} mot="Plus" />
         </ActionMenu>
       )}
