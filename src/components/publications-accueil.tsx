@@ -41,13 +41,6 @@ function useComptes(actif: boolean): CompteCreateur[] | null {
 
 const imageDe = (p: Publication): string | null => (p.image ? supabase.storage.from("avatars").getPublicUrl(p.image).data.publicUrl : (p.couverture ?? null));
 
-/** La flèche qui emmène vers la publication, dans la couleur du réseau (Marc, 30/12/2026). */
-const ROND_RESEAU: Record<Publication["reseau"], string> = {
-  instagram: "bg-[var(--brand-instagram)] text-white",
-  tiktok: "vitre text-foreground",
-  youtube: "bg-[#ff0033] text-white",
-};
-
 /** Les trois petites barres vertes : ça monte. Elles bougent doucement, sauf si l'appareil demande moins d'animations. */
 function Barres() {
   return (
@@ -97,7 +90,8 @@ function Carte({ p, seule }: { p: Publication; seule: boolean }) {
           <span className="truncate">{chiffre}</span>
         </span>
       </span>
-      <span className={cn("relative z-[2] grid h-11 w-11 shrink-0 place-items-center rounded-full", ROND_RESEAU[p.reseau])}>
+      {/* Sans la couleur du réseau (Marc, 30/12/2026) : son vrai logo est juste à côté. */}
+      <span className="vitre relative z-[2] grid h-11 w-11 shrink-0 place-items-center rounded-full">
         <ArrowUpRight className="h-[22px] w-[22px]" />
       </span>
     </a>
