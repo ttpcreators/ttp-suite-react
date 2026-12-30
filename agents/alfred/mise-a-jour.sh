@@ -56,14 +56,17 @@ if ! github -f --max-time 300 "https://api.github.com/repos/$REPO/tarball/$sha" 
 fi
 neuf="$tmp/alfred"
 # Contrôle avant d'installer : les fichiers attendus sont là et lisibles.
-for f in installer.sh alfred.sh ecoute.sh telegram.mjs spark.mjs passage.mjs contrats.mjs texte.mjs photo.mjs fiche.mjs CLAUDE.md mise-a-jour.sh fiches/points.md; do
+for f in installer.sh alfred.sh verrou.sh ecoute.sh telegram.mjs spark.mjs passage.mjs contrats.mjs texte.mjs photo.mjs fiche.mjs CLAUDE.md mise-a-jour.sh fiches/points.md; do
   [ -s "$neuf/$f" ] || { note "version $sha incomplète ($f manquant), pas installée"; exit 0; }
 done
-zsh -n "$neuf/alfred.sh" && zsh -n "$neuf/installer.sh" && node --check "$neuf/telegram.mjs" && node --check "$neuf/spark.mjs" && node --check "$neuf/passage.mjs" && node --check "$neuf/contrats.mjs" && node --check "$neuf/texte.mjs" && node --check "$neuf/photo.mjs" && node --check "$neuf/fiche.mjs" && { [ ! -f "$neuf/whatsapp.mjs" ] || node --check "$neuf/whatsapp.mjs"; } && { [ ! -f "$neuf/alarmes.mjs" ] || node --check "$neuf/alarmes.mjs"; } && { [ ! -f "$neuf/araignee.mjs" ] || node --check "$neuf/araignee.mjs"; } && { [ ! -f "$neuf/formulaires.mjs" ] || node --check "$neuf/formulaires.mjs"; } || { note "version $sha illisible, pas installée"; exit 0; }
+zsh -n "$neuf/alfred.sh" && zsh -n "$neuf/verrou.sh" && zsh -n "$neuf/installer.sh" && node --check "$neuf/telegram.mjs" && node --check "$neuf/spark.mjs" && node --check "$neuf/passage.mjs" && node --check "$neuf/contrats.mjs" && node --check "$neuf/texte.mjs" && node --check "$neuf/photo.mjs" && node --check "$neuf/fiche.mjs" && { [ ! -f "$neuf/whatsapp.mjs" ] || node --check "$neuf/whatsapp.mjs"; } && { [ ! -f "$neuf/alarmes.mjs" ] || node --check "$neuf/alarmes.mjs"; } && { [ ! -f "$neuf/araignee.mjs" ] || node --check "$neuf/araignee.mjs"; } && { [ ! -f "$neuf/formulaires.mjs" ] || node --check "$neuf/formulaires.mjs"; } || { note "version $sha illisible, pas installée"; exit 0; }
 
 # On attend qu'Alfred ait fini son passage en cours, point ou réponse rapide (30 minutes au plus).
+# Un verrou laissé par une coupure ne compte pas (verrou.sh de la nouvelle version).
+source "$neuf/verrou.sh"
+occupe() { [ -d "$1" ] && ! verrou_mort "$1"; }
 for i in {1..180}; do
-  [ -d "$DEST/etat/verrou" ] || [ -d "$DEST/etat/verrou-reponse" ] || [ -d "$DEST/etat/verrou-nouvelles" ] || break
+  occupe "$DEST/etat/verrou" || occupe "$DEST/etat/verrou-reponse" || occupe "$DEST/etat/verrou-nouvelles" || break
   sleep 10
 done
 
