@@ -2,6 +2,7 @@ import { fmtDay } from "./dates";
 import type { ContractRow } from "./contractRegistry";
 import { sourceSignee } from "./fichierSur";
 import { manquesParties, type Coords } from "./partiesContrat";
+import type { StatusTone } from "./statusTone";
 import type { Agence } from "../../supabase/functions/_shared/contractSettings.ts";
 
 /*
@@ -30,12 +31,13 @@ export type Circuit = {
 
 export const ETAPES: EtapeContrat[] = ["signer", "envoyer", "attente", "modifs", "signe"];
 
-export const ETAPE_META: Record<EtapeContrat, { label: string; dot: string }> = {
-  signer: { label: "À signer", dot: "bg-wait" },
-  envoyer: { label: "À envoyer", dot: "bg-wait" },
-  attente: { label: "Envoyé", dot: "bg-progress" },
-  modifs: { label: "Modifs demandées", dot: "bg-progress" },
-  signe: { label: "Signé", dot: "bg-ok" },
+/** Orange : à nous de jouer. Bleu : chez l'autre. Vert : fini. */
+export const ETAPE_META: Record<EtapeContrat, { label: string; tone: StatusTone; dot: string }> = {
+  signer: { label: "À signer", tone: "wait", dot: "bg-pill-wait" },
+  envoyer: { label: "À envoyer", tone: "wait", dot: "bg-pill-wait" },
+  attente: { label: "Envoyé", tone: "progress", dot: "bg-pill-progress" },
+  modifs: { label: "Modifs demandées", tone: "wait", dot: "bg-pill-wait" },
+  signe: { label: "Signé", tone: "ok", dot: "bg-pill-ok" },
 };
 
 const heure = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
