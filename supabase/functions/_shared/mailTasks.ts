@@ -138,19 +138,19 @@ export function sentences(subject: string, body: string): string[] {
 }
 
 // ── Échéances ─────────────────────────────────────────────────────────────────
-const MONTHS: Record<string, number> = {
+export const MONTHS: Record<string, number> = {
   janvier: 1, janv: 1, january: 1, jan: 1, fevrier: 2, fevr: 2, fev: 2, february: 2, feb: 2, mars: 3, march: 3, mar: 3,
   avril: 4, avr: 4, april: 4, apr: 4, mai: 5, may: 5, juin: 6, june: 6, jun: 6, juillet: 7, juil: 7, july: 7, jul: 7,
   aout: 8, august: 8, aug: 8, septembre: 9, sept: 9, september: 9, sep: 9, octobre: 10, october: 10, oct: 10,
   novembre: 11, november: 11, nov: 11, decembre: 12, december: 12, dec: 12,
 };
-const DAYS: Record<string, number> = {
+export const DAYS: Record<string, number> = {
   dimanche: 0, sunday: 0, lundi: 1, monday: 1, mardi: 2, tuesday: 2, mercredi: 3, wednesday: 3,
   jeudi: 4, thursday: 4, vendredi: 5, friday: 5, samedi: 6, saturday: 6,
 };
 const pad = (n: number) => String(n).padStart(2, "0");
-const iso = (d: Date) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
-const addDays = (d: Date, n: number) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + n));
+export const iso = (d: Date) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+export const addDays = (d: Date, n: number) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + n));
 
 /** Jour de réception à Paris (minuit UTC de ce jour-là, pour compter en jours). */
 export function parisDay(ts: number): Date {
@@ -160,7 +160,7 @@ export function parisDay(ts: number): Date {
 }
 
 /** Date jour/mois sans année : cette année, ou l'an prochain si elle est déjà passée de plus de 2 mois. */
-function dayMonth(day: Date, d: number, m: number, y?: number): Date | null {
+export function dayMonth(day: Date, d: number, m: number, y?: number): Date | null {
   if (!(d >= 1 && d <= 31 && m >= 1 && m <= 12)) return null;
   let year = y ?? day.getUTCFullYear();
   if (y !== undefined && y < 100) year = 2000 + y;

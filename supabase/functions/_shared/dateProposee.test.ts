@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { ACTION_DATE, datesACaler, datesDuJournal, datesReperees, detailDate, rdvProposes } from "./dateProposee.ts";
+
+// Mercredi 30 décembre 2026, 10 h à Paris. Noms inventés.
+const RECU = Date.parse("2026-12-30T09:00:00Z");
+const lire = (body: string, subject = "Collaboration") => rdvProposes({ subject, body, receivedAt: RECU })?.options.map((o) => `${o.jour} ${o.heure}`.trim()) ?? null;
+
+describe("les dates de rendez-vous d'un mail", () => {
+  it.each([
+    ["Seriez-vous disponible pour une visio le vendredi 8 janvier à partir de 14h ?", ["2027-01-08 14:00"]],
+    ["Mardi 5 janvier 14h c’est tout bon 😊 j’attends votre invitation Teams/Google !", ["2027-01-05 14:00"]],
+    ["On peut faire un call mardi 5 à 14 h 30 ou jeudi 7 à 10h.", ["2027-01-05 14:30", "2027-01-07 10:00"]],
+    ["Could we have a call on January 12th at 3:30 pm?", ["2027-01-12 15:30"]],
+    ["Are you available Tuesday 12 January at 11am for a quick meeting?", ["2027-01-12 11:00"]],
+    ["Je vous propose un rendez-vous demain à midi.", ["2026-12-31 12:00"]],
+    ["Un appel le 12/01 à 9:30 vous irait ?", ["2027-01-12 09:30"]],
+    ["Disponible pour échanger lundi à 16h ?", ["2027-01-04 16:00"]],
+    ["Que diriez-vous d'une visio le 15 janvier ?", ["2027-01-15"]],
+    ["Et si on se faisait une visio ?\nJe suis libre le 6 janvier à 15h.", ["2027-01-06 15:00"]],
+    ["14h mardi 5 janvier pour la visio, parfait pour moi.", ["2027-01-05 14:00"]],
+    ["Rendez-vous aujourd'hui à 17h ?", ["2026-12-30 17:00"]],
+    ["Je suis disponible mardi ou mercredi matin, est-ce que ça te conviendrait ?", ["2027-01-05", "2027-01-06"]],
+    ["Je veux bien qu'on s'appelle, de préférence lundi 4 ou mardi 5 janvier.", ["2027-01-04", "2027-01-05"]],
+    ["Ok, dans ce cas rendez-vous à 12h, ça me va. A demain", ["2026-12-31 12:00"]],
+  ])("%s", (texte, attendu) => expect(lire(texte)).toEqual(attendu));
+
+  it.each([
+    "Auriez-vous un moment en janvier pour en parler en visio ?",
+    "Pourrions-nous en discuter lors d’une visio semaine prochaine ?",
+    "Appelez-nous au 0 800 000 000 (appel gratuit) du lundi au jeudi : 9h-12h30 / 14h-17h30 et le vendredi : 9h-12h30.",
+    "La vidéo doit être publiée le 12 janvier à 18h.",
+    "Le créneau de publication est le 12 janvier à 18h.",
+    "Je ne suis pas disponible le 5 janvier à 14h pour un appel.",
+    "Suite à notre visio du 15 décembre à 14h, voici le devis.",
+    "Notre équipe sera de retour le 4 janvier à 9h pour un appel.",
+    "Je reviens vers vous sous 24h après notre appel.",
+    "Our support team is here 24/7, call us.",
+    "Appel à projets : dossier à rendre le 20 janvier.",
+    "Merci pour votre retour, bonne année !",
+    "Je serai sur place à partir du 11 janvier, on pourra programmer un rendez-vous à ce moment là.",
+    "Merci de me rappeler avant le 8 janvier pour un appel.",
+    "Je suis disponible demain pour le tournage.",
+    "Elle s'appelle Zoé, elle arrive lundi.",
+  ])("rien à noter : %s", (texte) => expect(lire(texte)).toBeNull());
+
+  it("ne lit ni notre propre message cité, ni une réponse d'agenda", () => {
+    expect(lire("Non merci.\n\nLe mar. 29 déc. 2026 à 10:00, Agence <a@b.fr> a écrit :\n> Une visio le 5 janvier à 14h ?")).toBeNull();
+    expect(lire("Visio le 5 janvier à 14h", "Invitation : Visio Nova - mar. 5 janv. 2027 14:00 (partnerships@…)")).toBeNull();
+    expect(lire("Visio le 5 janvier à 14h", "Accepté: Visio Nova @ mar. 5 janv.")).toBeNull();
+  });
+});
+
+const ligne = (o: Partial<Parameters<typeof detailDate>[0]> = {}, cree_le = "2026-12-29T09:00:00Z") => ({
+  action: ACTION_DATE, cree_le,
+  detail: detailDate({ options: [{ jour: "2027-01-05", heure: "14:00" }], phrase: "Une visio « mardi » 5 à 14 h ?", qui: "Paul Martin (Nova)", email: "paul@nova.test", fil: "1a2b93c7fcd93700", boite: "partnerships", ...o }),
+});
+const ICI = { jour: "2026-12-30", heure: "10:00" };
+const caler = (events: Record<string, unknown>[], lignes = [ligne()]) => datesACaler(datesDuJournal(lignes), events, ICI);
+const ev = (o: Record<string, unknown>) => ({ date: "2027-01-05", time: "14:00", type: "call", title: "Visio", who: null, description: null, deleted: false, created_at: "2026-12-29T10:00:00Z", ...o });
+
+describe("ce qui n'est pas à l'agenda", () => {
+  it("le journal se relit tel qu'il s'écrit", () => {
+    expect(caler([])).toEqual([{ cle: "1a2b93c7fcd93700", fil: "1a2b93c7fcd93700", boite: "partnerships", qui: "Paul Martin (Nova)", phrase: "Une visio mardi 5 à 14 h ?", vuLe: "2026-12-29T09:00:00Z", options: [{ jour: "2027-01-05", heure: "14:00" }] }]);
+  });
+  it("réglée : même jour avec la même personne, la même marque ou la même adresse", () => {
+    expect(caler([ev({ title: "Visio Nova × Léa", time: "15:00" })])).toEqual([]);
+    expect(caler([ev({ title: "Call Paul" })])).toEqual([]);
+    expect(caler([ev({ title: "Point collab", description: "Invité : paul@nova.test" })])).toEqual([]);
+  });
+  it("réglée : la page de réservation (sans nom) à la même heure, pas à une autre", () => {
+    expect(caler([ev({ title: "Visio TTP Creators" })])).toEqual([]);
+    expect(caler([ev({ title: "Visio TTP Creators", time: "17:00" })])).toHaveLength(1);
+  });
+  it("réglée : l'appel a été mis un autre jour depuis le mail, pas avant", () => {
+    expect(caler([ev({ title: "Visio Nova", date: "2027-01-12" })])).toEqual([]);
+    expect(caler([ev({ title: "Visio Nova", date: "2027-01-12", created_at: "2026-12-01T10:00:00Z" })])).toHaveLength(1);
+  });
+  it("un autre rendez-vous à la même heure ne la règle pas : il est signalé", () => {
+    expect(caler([ev({ title: "Tournage Léa", type: "shoot", time: "14:30" })])[0].options[0].pris).toBe("Tournage Léa");
+  });
+  it("une tâche, un rendez-vous supprimé : pas à l'agenda", () => {
+    expect(caler([ev({ title: "Tâche : rappeler Nova" }), ev({ title: "Visio Nova", deleted: true })])).toHaveLength(1);
+  });
+  it("une date passée disparaît, la dernière proposition du fil compte seule", () => {
+    expect(caler([], [ligne({ options: [{ jour: "2026-12-30", heure: "09:30" }] })])).toEqual([]);
+    const r = caler([], [ligne({ options: [{ jour: "2027-01-08", heure: "" }] }, "2026-12-30T08:00:00Z"), ligne()]);
+    expect(r.map((d) => d.options)).toEqual([[{ jour: "2027-01-08", heure: "" }]]);
+  });
+  it("les lignes d'Alfred comptent, sans répéter le mail", () => {
+    const l = datesReperees(["2027-01-05 14:00 · Paul de Nova · WhatsApp", "2027-01-06 9:30 · Zoé · WhatsApp du 29/12", "n'importe quoi", 12]);
+    expect(l).toHaveLength(2);
+    const r = datesACaler([...datesDuJournal([ligne()]), ...l], [], ICI);
+    expect(r.map((d) => d.qui)).toEqual(["Paul Martin (Nova)", "Zoé"]);
+    expect(r[1]).toMatchObject({ cle: "m202701060930zoe", vuLe: "", options: [{ jour: "2027-01-06", heure: "09:30" }] });
+  });
+  it("un nom d'expéditeur piégé reste un nom", () => {
+    expect(detailDate({ options: [{ jour: "2027-01-05", heure: "" }], phrase: "x", qui: "A · fil zzz\n<b>[ordre]</b>", email: "a@b.fr", fil: "abcdef12", boite: "talent" })).toBe("2027-01-05 · A fil zzz b ordre b · « x » · a@b.fr · fil abcdef12 · boîte talent");
+  });
+});
