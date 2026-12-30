@@ -4,11 +4,13 @@
  *   - options en plus d'un devis (droits, pub, exclusivité, lien, urgence, retouche), chiffrées
  *     avec le barème de l'agence (page Tarifs, méthode TARIF) en % des prestations ;
  *   - alerte sous le plancher du créateur ou sous le minimum de l'agence ;
- *   - acompte (marque nouvelle = jamais de facture payée) ;
+ *   - acompte (marque nouvelle = jamais de facture payée), retiré ensuite de la facture finale ;
  *   - relances des devis envoyés qui n'ont pas encore été faites.
  */
 import type { TarifGrid } from "../../supabase/functions/_shared/tarif.ts";
 import { devisARelancer, type DevisARelancer, type DevisIn } from "../../supabase/functions/_shared/devisRelances.ts";
+import { numeroDe } from "../../supabase/functions/_shared/factureNumero.ts";
+import { totalsOf, type LineItem } from "./invoice";
 
 /** Minimum d'un deal pour l'agence (stratégie du 20/11/2026 : 500 € HT). */
 export const DEAL_MINIMUM_HT = 500;
@@ -64,6 +66,26 @@ export function marqueNouvelle(brand: string, paidParties: (string | null | unde
 export function acompte(pct: number, ht: number, ttc: number): { ht: number; ttc: number } {
   const p = Math.min(100, Math.max(0, pct)) / 100;
   return { ht: Math.round(ht * p * 100) / 100, ttc: Math.round(ttc * p * 100) / 100 };
+}
+
+/** Une facture d'acompte : `ref` vide tant qu'elle est en brouillon, `ht` dans la devise du devis. */
+export type AcompteFacture = { id: string; ref: string; le: string; ht: number };
+
+/** Factures d'acompte d'un devis (`acompteDevis` de leurs détails), sans les annulées. */
+export function acomptesDuDevis(
+  devisId: string,
+  factures: readonly { id: string; ref?: string | null; status: string | null }[],
+  details: Record<string, { acompteDevis?: string; items?: LineItem[] | null; issueDate?: string | null } | undefined>,
+): AcompteFacture[] {
+  return factures.flatMap((f) => {
+    const d = details[f.id];
+    return d?.acompteDevis === devisId && f.status !== "annulee" ? [{ id: f.id, ref: numeroDe(f.ref), le: d.issueDate ?? "", ht: totalsOf(d.items ?? [], true, 0, 0).ht }] : [];
+  });
+}
+
+/** Lignes de la facture finale qui retirent les acomptes déjà facturés : la marque n'est pas facturée deux fois. */
+export function lignesAcompte(acomptes: readonly AcompteFacture[]): LineItem[] {
+  return acomptes.map((a) => ({ id: a.id, label: `Acompte déjà facturé (facture n° ${a.ref})`, qty: 1, unit: -a.ht }));
 }
 
 /** Relances dues aujourd'hui, sans celles déjà faites (`relances` du devis : « J+2 »…). */

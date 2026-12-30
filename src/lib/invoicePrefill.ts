@@ -45,6 +45,8 @@ export type InvoicePrefill = {
     vatRate: number;
     commissionRate: number;
     notes: string;
+    /** Facture d'acompte de ce devis. */
+    acompteDevis?: string;
   };
 };
 

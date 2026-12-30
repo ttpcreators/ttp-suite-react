@@ -10,10 +10,10 @@ import type { DocASigner } from "@/lib/docASigner";
 import { estPdf } from "@/lib/fichierSur";
 import { useLang, useT } from "@/lib/i18n";
 import { chargerPdfJs } from "@/lib/pdfJs";
-import { garderSignatures, lireSignatures, type Signatures } from "@/lib/signatureDb";
+import { garderSignatures, lireSignatures, traceAgence, type Signatures } from "@/lib/signatureDb";
 import { cn } from "@/lib/utils";
 import {
-  chemin, dateDuJour, dejaCertifie, hauteur, imageEnPdf, lirePage, nomSigne, placeSignature, placesParaphes, rogner, tamponner, type PageLue, type Tampon, type Trace,
+  avecTextes, chemin, dateDuJour, dejaCertifie, demandeParaphes, hauteur, imageEnPdf, lirePage, nomSigne, placeSignature, placesParaphes, rogner, tamponner, type PageLue, type Tampon, type Trace,
 } from "../../supabase/functions/_shared/signature.ts";
 
 /*
@@ -67,7 +67,7 @@ async function enPdf(doc: DocASigner): Promise<Uint8Array> {
   return imageEnPdf(await import("pdf-lib"), await photoDroite(blob).catch(() => Promise.reject(new Error("format"))));
 }
 
-export default function SignerDocument({ doc, role, onClose, onFini }: { doc: DocASigner; role: "agence" | "createur"; onClose: () => void; onFini: (signe: File) => void }) {
+export default function SignerDocument({ doc, role, signataire, onClose, onFini }: { doc: DocASigner; role: "agence" | "createur"; /** Nom du créateur connecté : « Pour Léna Essai » est sa place. */ signataire?: string; onClose: () => void; onFini: (signe: File) => void }) {
   const t = useT();
   const anglais = useLang() === "en";
   const [octets, setOctets] = useState<Uint8Array | null>(null);
@@ -79,6 +79,8 @@ export default function SignerDocument({ doc, role, onClose, onFini }: { doc: Do
   const [choisi, setChoisi] = useState<number | null>(null);
   const [fenetre, setFenetre] = useState<"signature" | "paraphe" | "texte" | "menu" | null>(null);
   const [fabrique, setFabrique] = useState(false);
+  /** La signature proposée est celle de l'agence (Paramètres), pas celle de ce compte : elle n'y est pas enregistrée. */
+  const empruntee = useRef(false);
   const defile = useRef<HTMLDivElement>(null);
   const feuilles = useRef<(HTMLDivElement | null)[]>([]);
 
@@ -98,6 +100,15 @@ export default function SignerDocument({ doc, role, onClose, onFini }: { doc: Do
           lues.push(lirePage(v, items));
         }
         if (!vif) return;
+        if (doc.pret && role === "agence" && !s.signature) {
+          s.signature = traceAgence();
+          empruntee.current = !!s.signature;
+        }
+        if (doc.pret && s.signature) {
+          const l = [...enPlace(lues, s.signature), ...(s.paraphe ? placesParaphes(lues, s.paraphe, role) : [])];
+          setPoses(l.map((x) => ({ ...x, id: ++suite })));
+        }
+        if (doc.pret) setFenetre(!s.signature ? "signature" : !s.paraphe && demandeParaphes(lues) ? "paraphe" : null);
         setTraces(s);
         setOctets(o);
         setPages(lues);
@@ -124,6 +135,14 @@ export default function SignerDocument({ doc, role, onClose, onFini }: { doc: Do
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Contrat de l'app : on arrive là où la signature vient de se poser.
+  useEffect(() => {
+    const s = pdf && doc.pret ? poses.find((p) => p.genre === "signature") : null;
+    if (s) voir(s.page, s.y);
+    // Une fois, à l'ouverture.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pdf]);
+
   const voir = (page: number, y: number) => {
     const f = feuilles.current[page], d = defile.current;
     if (f && d) d.scrollTo({ top: Math.max(0, f.offsetTop + f.offsetHeight * y - d.clientHeight * 0.45), behavior: "smooth" });
@@ -140,16 +159,22 @@ export default function SignerDocument({ doc, role, onClose, onFini }: { doc: Do
   const ajouter = (l: Tampon[], montrer = true) => {
     const n = l.map((x) => ({ ...x, id: ++suite }));
     setPoses((p) => [...p, ...n]);
-    if (n.length === 1) setChoisi(n[0].id);
+    const principal = n.find((x) => x.genre === "signature") ?? (n.length === 1 ? n[0] : null);
+    if (principal) setChoisi(principal.id);
     if (montrer && n.length) voir(n[0].page, n[0].y);
   };
 
+  /** La signature à sa place, avec la mention et la date que le document demande à côté d'elle. */
+  const enPlace = (lues: PageLue[], trace: Trace): Tampon[] => {
+    const { cadre, ...auto } = placeSignature(lues, trace, role, signataire);
+    return avecTextes({ ...auto, cadre }, lues[auto.page], trace, { mention: cadre?.mention, date: cadre?.date ? dateDuJour(cadre.mention === "Read and approved") : "" });
+  };
   const signer = (trace = traces.signature) => {
     if (!trace) return setFenetre("signature");
-    const auto = placeSignature(pages, trace, role);
-    if (!poses.some((p) => p.genre === "signature")) return ajouter([auto]);
+    if (!poses.some((p) => p.genre === "signature")) return ajouter(enPlace(pages, trace));
+    const auto = placeSignature(pages, trace, role, signataire);
     const ici = milieu();
-    ajouter([{ ...auto, page: ici.page, x: 0.5 - auto.l / 2, y: ici.y }], false);
+    ajouter([{ page: ici.page, genre: "signature", l: auto.l, x: 0.5 - auto.l / 2, y: ici.y }], false);
   };
   const parapher = (trace = traces.paraphe) => {
     if (!trace) return setFenetre("paraphe");
@@ -157,7 +182,7 @@ export default function SignerDocument({ doc, role, onClose, onFini }: { doc: Do
       setPoses((l) => l.filter((p) => p.genre !== "paraphe"));
       return toast(t("Paraphes retirés"));
     }
-    const l = placesParaphes(pages, trace);
+    const l = placesParaphes(pages, trace, role);
     ajouter(l, false);
     setChoisi(null);
     toast(l.length > 1 ? t("Paraphé sur {n} pages ✓", { n: l.length }) : t("Paraphe ajouté ✓"));
@@ -175,11 +200,14 @@ export default function SignerDocument({ doc, role, onClose, onFini }: { doc: Do
     const s = { ...traces, [genre]: trace };
     setTraces(s);
     setFenetre(null);
-    void garderSignatures(s);
+    if (genre === "signature") empruntee.current = false;
+    void garderSignatures({ ...s, signature: empruntee.current ? null : s.signature });
     // Refaite depuis le menu alors qu'elle est posée : le nouveau tracé prend sa place.
     if (poses.some((p) => p.genre === genre)) return;
     if (genre === "signature") signer(trace);
     else parapher(trace);
+    // Un contrat de l'app demande aussi les initiales : la première fois, on les trace à la suite.
+    if (doc.pret && genre === "signature" && !s.paraphe && demandeParaphes(pages)) setFenetre("paraphe");
   };
 
   const quitter = async () => {
@@ -260,7 +288,7 @@ export default function SignerDocument({ doc, role, onClose, onFini }: { doc: Do
       )}
 
       {fabrique && <div className="absolute inset-0 z-10 grid place-items-center bg-panel/70"><Spin size={28} className="text-muted-foreground" /></div>}
-      {(fenetre === "signature" || fenetre === "paraphe") && <Tracer genre={fenetre} onClose={() => setFenetre(null)} onFini={(x) => garder(fenetre, x)} />}
+      {(fenetre === "signature" || fenetre === "paraphe") && <Tracer key={fenetre} genre={fenetre} onClose={() => setFenetre(null)} onFini={(x) => garder(fenetre, x)} />}
       {fenetre === "texte" && <Ecrire onClose={() => setFenetre(null)} onFini={(x) => { setFenetre(null); ecrire(x); }} />}
       {fenetre === "menu" && (
         <CarteAction onClose={() => setFenetre(null)} label={t("Ma signature")}>
@@ -417,7 +445,7 @@ export function Tracer({ genre, onFini, onClose }: { genre: "signature" | "parap
   return (
     <CarteAction onClose={onClose} label={genre === "signature" ? t("Ta signature") : t("Tes initiales")}>
       <h2 className="text-[18px] font-medium leading-snug">{genre === "signature" ? t("Ta signature") : t("Tes initiales")}</h2>
-      <p className="mt-1 text-[15px] leading-snug text-muted-foreground">{t("Trace-la une fois, elle reste dans l'app.")}</p>
+      <p className="mt-1 text-[15px] leading-snug text-muted-foreground">{genre === "signature" ? t("Trace-la une fois, elle reste dans l'app.") : t("Trace-les une fois, elles restent dans l'app.")}</p>
       <svg
         ref={zone}
         className="mt-4 h-[200px] w-full cursor-crosshair touch-none select-none rounded-2xl bg-white ring-1 ring-inset ring-black/10"

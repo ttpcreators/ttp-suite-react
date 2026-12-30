@@ -142,7 +142,7 @@ export const AP_FIELDS: ApField[] = [
 
   // Signature
   { key: "lieuSignature", label: "Fait à", type: "text", default: "Lyon", group: "Signature" },
-  { key: "dateSignature", label: "Le", type: "date", default: "", group: "Signature", help: "Vide : la date s'écrit à la main." },
+  { key: "dateSignature", label: "Le", type: "date", default: "", group: "Signature", help: "Vide : la date du jour où l'agence signe dans l'app." },
 
   // Conditions particulières
   { key: "conditionsParticulieres", label: "Conditions particulières", type: "textarea", default: "", group: "Conditions particulières", placeholder: "ex Par exception, la commission sur le client Nova est de 15 %.", help: "Elles priment sur le reste du contrat." },
@@ -408,22 +408,14 @@ export function apTerms(c: ApCfg): { l: string; v: string }[] {
   ];
 }
 
-/** Référence imprimée : TTP-AA-2026-123 (stable pour un même apporteur). */
-export function apRef(c: ApCfg, year = new Date().getFullYear()): string {
-  const name = v(c, "apporteurNom") || "apporteur";
-  let h = 0;
-  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 900;
-  return `TTP-AA-${year}-${String(100 + h).padStart(3, "0")}`;
-}
-
 export const AP_TITLE = "Contrat d'apporteur d'affaires";
 
-/** Le texte brut du contrat (bouton « Copier »). */
-export function apporteurText(c: ApCfg, reglages?: ContractSettings | null): string {
+/** Le texte brut du contrat (bouton « Copier »). `ref` : son numéro une fois enregistré, sinon c'est un projet. */
+export function apporteurText(c: ApCfg, reglages?: ContractSettings | null, ref = ""): string {
   const { agence, apporteur } = apParties(c, reglages);
   return [
     AP_TITLE.toUpperCase(),
-    `Réf. ${apRef(c)}`,
+    ref ? `Réf. ${ref}` : "Projet",
     "",
     "ENTRE LES SOUSSIGNÉS :",
     agence,

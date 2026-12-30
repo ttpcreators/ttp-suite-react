@@ -48,6 +48,7 @@ Format (lu par le test, une ligne par nom) : `` | `nom` | table ou clé | catég
 | `invoiceIssuer` | clé | argent | Émetteur des factures (société, numéros légaux) : bloqué pour Claude, posé par la facture elle même. |
 | `gianniCommission` | clé | argent | Commission de Gianni : réservée aux fondateurs, hors du travail d'Alfred. |
 | `brandContractHistory` | clé | à décider | Contrats marque et UGC déjà faits : pas encore d'outil (audit 3.1, contrats). |
+| `contractRefs` | clé | technique | Dernier numéro donné aux contrats, par série et par année. |
 | `contractConfigs` | clé | à décider | Réglages des modèles de contrats : pas encore d'outil (audit 3.1, contrats). |
 | `representationConfigs` | clé | à décider | Réglages des contrats de représentation : pas encore d'outil (audit 3.1, contrats). |
 | `sourcingRejects` | clé | à décider | Profils écartés du sourcing : pas encore d'outil (audit 3.1, prospection). |

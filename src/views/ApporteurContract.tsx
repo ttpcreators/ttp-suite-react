@@ -3,21 +3,22 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Copy, Check, FileText, FileDown, Eye, X, Maximize2, PenLine, Trash2 } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { fmtDay } from "@/lib/dates";
-import { printHtml } from "@/lib/printPdf";
 import { useAppState, mergeAppStateDiff, listAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { AutoGrowTextField, SelectField, TextField } from "@/components/ui/form";
 import { ConfirmDialog } from "@/components/ui/action-menu";
 import { toast } from "@/components/ui/toast";
 import { Overlay } from "@/components/mobile/ios-sheet";
-import { historyOverflow, type ContractStatus } from "@/lib/contractRegistry";
+import type { ContractStatus } from "@/lib/contractRegistry";
+import type { Suivi } from "@/lib/contratCircuit";
+import type { Entry } from "@/lib/contractRegistryDb";
+import { ContratOuvert, actionDuGenerateur, dossierDe, useContratEnCours, type CircuitContrats, type Dossier } from "@/components/contracts/contract-circuit";
 import { useContractSettings } from "@/lib/contractModeles";
-import { ArticleAdjuster, CasesBar, ContractDocument, FoldSection, HistoryPanel, PanelSection, SettingsPanel, SwitchRow, docBtn, docIconBtn, docPrimaryBtn } from "@/components/contracts/contract-ui";
+import { ArticleAdjuster, CasesBar, ContractDocument, FoldSection, HistoryPanel, PanelSection, SettingsPanel, SwitchRow, montrerInfos, docBtn, docIconBtn, docPrimaryBtn } from "@/components/contracts/contract-ui";
 import {
   AP_GROUPS,
   AP_TITLE,
   apArticles,
   apDefaultConfig,
-  apRef,
   apTxtKey,
   apVisibleFields,
   apporteurHTML,
@@ -29,8 +30,8 @@ import {
 
 /*
  * Générateur « Apporteur d'affaires » de la page Contrats : même mécanisme que Marque ×
- * Créateur (réglages à gauche, le vrai PDF en direct à droite, « PDF » range le contrat dans
- * `brandContractHistory` avec ses réglages, « Modifier » les recharge). L'apporteur n'est pas
+ * Créateur (réglages à gauche, le vrai PDF en direct à droite, « PDF » et « Signer » rangent le contrat
+ * dans `brandContractHistory` avec ses réglages, « Modifier » les recharge). L'apporteur n'est pas
  * un créateur du roster : son nom se tape, et aucune fin de contrat n'est suivie.
  * Pensé pour le téléphone : une colonne, claviers adaptés, et chaque article se réajuste
  * à la main (« Ajuster les textes »).
@@ -80,11 +81,12 @@ function Modal({ title, onClose, children, footer }: { title: string; onClose: (
   );
 }
 
-export function ApporteurContract({ initial = null }: { initial?: ApCfg | null }) {
+/** `suivi` : le contrat ouvert par « Modifier », ses réglages dans `initial`. */
+export function ApporteurContract({ initial = null, suivi, circuit, onRange }: { initial?: ApCfg | null; suivi?: Suivi; circuit: CircuitContrats; onRange?: () => void }) {
   const [config, setConfig] = useState<ApCfg>(() => ({ ...apDefaultConfig(), ...(initial ?? {}) }));
   const [caseName, setCaseName] = useState(initial ? "Modifié" : "Standard");
   const [copied, setCopied] = useState(false);
-  const [preview, setPreview] = useState<{ html: string; hist: boolean } | null>(null);
+  const [preview, setPreview] = useState<{ html: string; hist?: Dossier } | null>(null);
   const [pendingDel, setPendingDel] = useState<null | { title?: string; message: string; run: () => void }>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({ "L'apporteur": true, Commission: true });
 
@@ -130,9 +132,10 @@ export function ApporteurContract({ initial = null }: { initial?: ApCfg | null }
   }, [cfgData]);
 
   const set = (k: string, val: string) => setConfig((c) => ({ ...c, [k]: val }));
-  const html = useMemo(() => apporteurHTML(config, effectifs), [config, effectifs]);
-  const ref = apRef(config);
   const nom = (config.apporteurNom ?? "").trim();
+  const enCours = useContratEnCours({ depart: suivi ?? null, serie: "TTP-AA", ctType: "apporteur", ctName: nom, brand: "", title: AP_TITLE, form: config, html: (r) => apporteurHTML(config, effectifs, r), onRange });
+  const { ref } = enCours;
+  const html = useMemo(() => apporteurHTML(config, effectifs, ref), [config, effectifs, ref]);
   // « Ajuster les textes » : chaque article tel qu'il s'imprime, et sans ajustement pour ce contrat.
   const articles = apArticles(config, effectifs);
   const base = apArticles(Object.fromEntries(Object.entries(config).filter(([k]) => !k.startsWith("txt:"))), effectifs);
@@ -203,32 +206,37 @@ export function ApporteurContract({ initial = null }: { initial?: ApCfg | null }
       return false;
     }
   };
-  /** Range le contrat (sauf s'il l'est déjà à l'identique). */
-  const archive = async (doc: string): Promise<boolean> => {
-    invalidateAppState();
-    let fresh: { id: string; html?: string; status?: unknown }[] = [];
-    try {
-      fresh = (((await getAppState())[HIST_KEY] as unknown[]) ?? []) as typeof fresh;
-    } catch {
-      toast("Erreur, réessaie");
-      return false;
-    }
-    if (fresh.some((h) => h.html === doc)) return true;
-    const entry: ApporteurHist = { id: uid(), ts: Date.now(), ctType: "apporteur", ctName: nom, brand: "", ref, title: AP_TITLE, html: doc, status: "pending", form: config };
-    return mutateHistory([entry], historyOverflow(fresh));
-  };
-  const downloadPDF = async () => {
+  /** Range le contrat : son numéro lui est donné ici, avant l'impression ou la signature. */
+  const ranger = async (muet = false): Promise<Dossier | null> => {
     if (!nom) {
       toast("Renseigne le nom de l'apporteur");
       setOpen((o) => ({ ...o, "L'apporteur": true }));
-      return;
+      return null;
     }
-    printHtml(html);
-    if (await archive(html)) toast("PDF prêt, contrat ajouté aux contrats enregistrés");
+    const r = await enCours.ranger();
+    if (muet) return r?.d ?? null; // « Signer » ouvre sa fenêtre : pas de message par-dessus ses boutons.
+    if (r?.quoi === "nouveau") toast(`Contrat ${r.d.r.ref} enregistré ✓`);
+    if (r?.quoi === "remplacer") toast(`Contrat ${r.d.r.ref} mis à jour ✓`);
+    return r?.d ?? null;
+  };
+  const downloadPDF = async () => {
+    const d = await ranger();
+    if (d) circuit.enregistrer(d);
+  };
+  const signer = async () => {
+    const d = await ranger(true);
+    if (d) circuit.signer(d, { completer: () => { setOpen((o) => ({ ...o, "L'apporteur": true })); montrerInfos("apporteur"); } });
+  };
+  const action = actionDuGenerateur(circuit, enCours.ouvert, () => void signer());
+  /** Un contrat déjà rangé : son PDF signé s'il existe, sinon son aperçu. */
+  const voirRange = (h: ApporteurHist) => {
+    const d = dossierDe(h as unknown as Entry);
+    if (circuit.pdfSigne(d)) circuit.ouvrir(d);
+    else setPreview({ html: h.html, hist: d });
   };
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(apporteurText(config, effectifs));
+      await navigator.clipboard.writeText(apporteurText(config, effectifs, ref));
       setCopied(true);
       toast("Contrat copié");
       window.setTimeout(() => setCopied(false), 1600);
@@ -295,12 +303,17 @@ export function ApporteurContract({ initial = null }: { initial?: ApCfg | null }
       <button type="button" onClick={copy} className={docIconBtn} title="Copier le texte du contrat" aria-label="Copier le texte du contrat">
         {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
       </button>
-      <button type="button" onClick={() => setPreview({ html, hist: false })} className={docIconBtn} title="Ouvrir en grand" aria-label="Ouvrir en grand">
+      <button type="button" onClick={() => setPreview({ html })} className={docIconBtn} title="Ouvrir en grand" aria-label="Ouvrir en grand">
         <Maximize2 className="h-4 w-4" />
       </button>
-      <button type="button" onClick={downloadPDF} className={docPrimaryBtn}>
+      <button type="button" onClick={downloadPDF} className={action ? docBtn : docPrimaryBtn}>
         <FileDown className="h-4 w-4" /> PDF
       </button>
+      {action && (
+        <button type="button" onClick={action.onClick} className={docPrimaryBtn}>
+          <action.Icon className="h-4 w-4" /> {action.label}
+        </button>
+      )}
     </>
   );
 
@@ -339,17 +352,23 @@ export function ApporteurContract({ initial = null }: { initial?: ApCfg | null }
 
           {/* Téléphone : les actions au bout du formulaire, sans remonter. */}
           <div className="flex items-center gap-2 px-4 py-3.5 lg:hidden">
-            <button type="button" onClick={() => setPreview({ html, hist: false })} className={cn(docBtn, "h-11 flex-1")}>
-              <Eye className="h-4 w-4" /> Voir le contrat
+            <button type="button" onClick={() => setPreview({ html })} className={cn(docBtn, "h-11 flex-1")}>
+              <Eye className="h-4 w-4" /> Voir
             </button>
-            <button type="button" onClick={downloadPDF} className={cn(docPrimaryBtn, "h-11 flex-1")}>
+            <button type="button" onClick={downloadPDF} className={cn(action ? docBtn : docPrimaryBtn, "h-11 flex-1")}>
               <FileDown className="h-4 w-4" /> PDF
             </button>
+            {action && (
+              <button type="button" onClick={action.onClick} className={cn(docPrimaryBtn, "h-11 flex-1")}>
+                <action.Icon className="h-4 w-4" /> {action.label}
+              </button>
+            )}
           </div>
         </SettingsPanel>
 
         {/* ============ DOCUMENT (le vrai PDF, en direct) ============ */}
         <div className="lg:sticky lg:top-4">
+          {enCours.avant && <ContratOuvert nom={`le contrat ${enCours.suivi}`} entree={enCours.avant} change={enCours.change} onDupliquer={enCours.dupliquer} />}
           <ContractDocument html={html} title={`Contrat ${ref}`} meta={`Apporteur d'affaires${nom ? ` · ${nom}` : ""} · Réf. ${ref}`} actions={docActions} />
         </div>
       </div>
@@ -365,14 +384,14 @@ export function ApporteurContract({ initial = null }: { initial?: ApCfg | null }
                   <div className="mt-0.5 truncate text-[12px] text-muted-foreground">{h.ref} · {fmtDay(h.ts)}</div>
                 </div>
                 {h.form && (
-                  <button type="button" onClick={() => { setConfig({ ...apDefaultConfig(), ...h.form }); setCaseName("Modifié"); toast("Contrat chargé : modifie-le puis enregistre le PDF"); }} title="Modifier" aria-label="Modifier" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+                  <button type="button" onClick={() => { setConfig({ ...apDefaultConfig(), ...h.form }); setCaseName("Modifié"); enCours.reprendre(h as unknown as Entry); }} title="Modifier" aria-label="Modifier" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
                     <PenLine className="h-4 w-4" />
                   </button>
                 )}
-                <button type="button" onClick={() => setPreview({ html: h.html, hist: true })} title="Ouvrir" aria-label="Ouvrir" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+                <button type="button" onClick={() => voirRange(h)} title="Ouvrir" aria-label="Ouvrir" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
                   <Eye className="h-4 w-4" />
                 </button>
-                <button type="button" onClick={() => setPendingDel({ title: "Supprimer définitivement", message: `Retirer le contrat de ${h.ctName || "cet apporteur"} (${h.ref}) des contrats enregistrés ? Cette action est irréversible.`, run: () => void mutateHistory([], [h.id]) })} title="Supprimer définitivement" aria-label="Supprimer définitivement" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-dangertext">
+                <button type="button" onClick={() => setPendingDel({ title: "Supprimer définitivement", message: `Retirer le contrat de ${h.ctName || "cet apporteur"} (${h.ref}) des contrats enregistrés ?${(h as unknown as Entry).docSigne || (h as unknown as Entry).docFinal ? " Le PDF signé reste dans Documents." : ""} Cette action est irréversible.`, run: () => void mutateHistory([], [h.id]) })} title="Supprimer définitivement" aria-label="Supprimer définitivement" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-dangertext">
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
@@ -383,21 +402,28 @@ export function ApporteurContract({ initial = null }: { initial?: ApCfg | null }
 
       {preview && (
         <Modal
-          title={`Contrat · ${ref}`}
+          title={`Contrat · ${preview.hist?.r.ref ?? ref}`}
           onClose={() => setPreview(null)}
           footer={
             <>
-              <button type="button" className={ghostBtn} onClick={() => setPreview(null)}>Fermer</button>
+              <button type="button" className={cn(ghostBtn, "max-sm:hidden")} onClick={() => setPreview(null)}>Fermer</button>
               <button
                 type="button"
-                className={cn(primaryBtn, "flex items-center gap-1.5")}
+                className={cn(action && !preview.hist ? ghostBtn : primaryBtn, "flex items-center gap-1.5")}
                 onClick={() => {
-                  if (preview.hist) printHtml(preview.html);
-                  else void downloadPDF();
+                  // Contrat déjà rangé : simple réimpression, rien n'est rangé de nouveau.
+                  if (preview.hist) return circuit.enregistrer(preview.hist);
+                  setPreview(null);
+                  void downloadPDF();
                 }}
               >
                 <FileDown className="h-3.5 w-3.5" /> Enregistrer en PDF
               </button>
+              {action && !preview.hist && (
+                <button type="button" className={cn(primaryBtn, "flex items-center gap-1.5")} onClick={() => { setPreview(null); action.onClick(); }}>
+                  <action.Icon className="h-3.5 w-3.5" /> {action.label}
+                </button>
+              )}
             </>
           }
         >

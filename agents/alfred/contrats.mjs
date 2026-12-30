@@ -55,6 +55,8 @@ const REPR_KEYS = [
 	"talentDateNaissance",
 	"talentAdresse",
 	"talentSiret",
+	"talentMail",
+	"talentPays",
 	"talentEmailPro",
 	"talentStatutTva",
 	"modeDuree",
@@ -216,6 +218,35 @@ function estAppNative() {
 	if (typeof window === "undefined") return false;
 	return window.Capacitor?.isNativePlatform?.() === true;
 }
+// src/lib/pdfLayout.ts
+/** Page A4 et marges de `@page` dans `BASE_CSS` (`src/lib/pdfDoc.ts`) : 14 mm, 14 mm, 16 mm. */
+const PDF_PAGE = {
+	width: 210,
+	height: 297,
+	top: 14,
+	right: 14,
+	bottom: 16,
+	left: 14
+};
+/** Celles des contrats (`CONTRACT_CSS` les relit ici) : 16 mm, 17 mm, 18 mm. */
+const PDF_PAGE_CONTRAT = {
+	width: 210,
+	height: 297,
+	top: 16,
+	right: 17,
+	bottom: 18,
+	left: 17
+};
+/** Largeur du contenu imprimé (210 − 2 × 14 mm). */
+const pdfContentWidth = (p) => p.width - p.left - p.right;
+/** Hauteur utile d'une page (297 − 14 − 16 mm). */
+const pdfContentHeight = (p) => p.height - p.top - p.bottom;
+pdfContentWidth(PDF_PAGE);
+pdfContentHeight(PDF_PAGE);
+/** Bas de page d'un contrat : la place des initiales de chacun, à gauche. */
+const PARAPHES = "Paraphes\xA0:\xA0\xA0\xA0_______________\xA0\xA0\xA0_______________";
+/** Nom CSS de la police des contrats (`@font-face` de `pdfDoc.ts`). */
+const POLICE_LIVRE = "TTP Livre";
 // src/lib/pdfDoc.ts
 /**
 * Identité des DOCUMENTS PDF de l'agence : brief, bilan de campagne, facture, contrats.
@@ -399,54 +430,71 @@ function docTitle(main, tail) {
 /**
 * CONTRATS (Marque × Créateur, UGC, représentation, apporteur d'affaires) : mise en page
 * d'acte, comme un contrat signé chez un notaire (demande de Marc, 2026-12-22 : la police
-* de titre étroite « fait IA »). Tout le contrat dans une serif de livre déjà présente sur
-* l'appareil (Iowan sur Mac, Charter ou Georgia ailleurs), titre aligné à gauche, numéros
-* d'articles en marge, texte justifié, conditions en grille sur deux colonnes, signatures
+* de titre étroite « fait IA »). Tout le contrat dans une serif de livre, titre aligné à gauche,
+* numéros d'articles en marge, texte justifié, conditions en grille sur deux colonnes, signatures
 * sur une ligne, paraphes et « Page n sur N » en bas de chaque page. Encre seule, aucune
 * graisse forte. Classes préfixées `ct-` : rien ne déborde sur la facture, le brief ou le bilan.
+*
+* La police est embarquée (`public/fonts/livre.ttf` : Libre Baskerville réduite et renommée, comme
+* sa licence OFL le demande) : le contrat est le même à l'écran, imprimé, joint à un mail et signé,
+* sur tous les appareils. Les marges et le bas de page viennent de `pdfLayout.ts`, que le vrai
+* fichier PDF (`htmlPdf.ts`) lit aussi.
 */
-const BOOK = `"Iowan Old Style","Charter","Bitstream Charter","Sitka Text",Cambria,Georgia,serif`;
+const BOOK = `"${POLICE_LIVRE}",Georgia,"Times New Roman",serif`;
+/** La police des contrats, à déclarer dans le document. */
+function livreFace() {
+	return `@font-face{font-family:"${POLICE_LIVRE}";font-style:normal;font-weight:400;font-display:block;src:url("${esc$2(appAssetUrl("fonts/livre.ttf"))}") format("truetype")}`;
+}
+const mm = PDF_PAGE_CONTRAT;
 const CONTRACT_CSS = `
-@page{margin:16mm 17mm 18mm;
-  @bottom-left{content:"Paraphes\\00a0:\\00a0\\00a0\\00a0_______________\\00a0\\00a0\\00a0_______________";font-family:${BOOK};
-    font-size:7.6pt;letter-spacing:0;color:#8a8a85}
+@page{margin:${mm.top}mm ${mm.right}mm ${mm.bottom}mm;
+  @bottom-left{content:"${PARAPHES.replace(/\u00a0/g, "\\00a0")}";font-family:${BOOK};
+    font-size:6.8pt;letter-spacing:0;color:#8a8a85}
   @bottom-right{content:"Page " counter(page) " sur " counter(pages);font-family:${BOOK};
-    font-size:7.6pt;letter-spacing:0;color:#8a8a85;font-variant-numeric:tabular-nums}}
-.ct{--book:${BOOK};--gut:11mm;font-family:var(--book);font-size:9.8pt;line-height:1.55;color:#1d1d1b;font-variant-numeric:tabular-nums}
+    font-size:6.8pt;letter-spacing:0;color:#8a8a85}}
+.ct{--book:${BOOK};--gut:11mm;font-family:var(--book);font-size:8.7pt;line-height:1.7;color:#1d1d1b;font-variant-numeric:tabular-nums}
 .ct-head{display:flex;align-items:flex-end;justify-content:space-between;gap:8mm;padding-bottom:3mm;border-bottom:.5pt solid var(--ink)}
 .ct-head .id{display:flex;align-items:center;gap:2.6mm}
-.ct-head .wm{display:block;font-family:var(--book);font-size:12.5pt;line-height:1.1;color:var(--ink)}
-.ct-head .tl{display:block;margin-top:.6mm;font-size:7.8pt;color:var(--grey)}
-.ct-head .r{text-align:right;font-size:7.8pt;line-height:1.55;color:var(--grey)}
+.ct-head .wm{display:block;font-family:var(--book);font-size:11.2pt;line-height:1.1;color:var(--ink)}
+.ct-head .tl{display:block;margin-top:.6mm;font-size:7pt;color:var(--grey)}
+.ct-head .r{text-align:right;font-size:7pt;line-height:1.7;color:var(--grey)}
 .ct-head .r b{color:var(--ink);font-weight:400}
 .ct-title{margin:12mm 0 0;padding-left:var(--gut)}
-.ct-title h1{font-family:var(--book);font-weight:400;font-size:20pt;line-height:1.18;letter-spacing:0;margin:0;text-wrap:balance}
-.ct-title p{margin:1.6mm 0 0;font-size:10pt;color:var(--grey)}
+.ct-title h1{font-family:var(--book);font-weight:400;font-size:18pt;line-height:1.2;letter-spacing:0;margin:0;text-wrap:balance}
+.ct-title p{margin:1.6mm 0 0;font-size:8.9pt;color:var(--grey)}
 .ct-intro{margin:8mm 0 0;padding-left:var(--gut);text-align:justify;hyphens:auto;-webkit-hyphens:auto}
+div.ct-intro{text-align:left;hyphens:manual;-webkit-hyphens:manual}
+.ct-intro p{margin:0 0 1.5mm}
+.ct-intro .nc{white-space:nowrap}
 .ct-art{position:relative;margin-top:5.5mm;padding-left:var(--gut)}
-.ct-art>h2{position:relative;margin:0 0 1.4mm;font-family:var(--book);font-size:10.8pt;font-weight:400;line-height:1.35;letter-spacing:0;
+.ct-art>h2{position:relative;margin:0 0 1.4mm;font-family:var(--book);font-size:9.7pt;font-weight:400;line-height:1.4;letter-spacing:0;
   text-transform:none;color:var(--ink);break-after:avoid;page-break-after:avoid}
-.ct-art>h2 .no{position:absolute;left:calc(-1 * var(--gut));width:calc(var(--gut) - 3mm);color:var(--grey);font-size:9.8pt;line-height:inherit}
-.ct-art>h3{margin:2.6mm 0 1mm;font-size:9.8pt;font-weight:400;color:var(--ink);text-decoration:underline;text-decoration-thickness:.4pt;text-underline-offset:1.2pt;break-after:avoid;page-break-after:avoid}
+.ct-art>h2 .no{position:absolute;left:calc(-1 * var(--gut));width:calc(var(--gut) - 3mm);color:var(--grey);font-size:8.7pt;line-height:inherit}
+.ct-art>h3{margin:2.6mm 0 1mm;font-size:8.7pt;font-weight:400;color:var(--ink);text-decoration:underline;text-decoration-thickness:.4pt;text-underline-offset:1.2pt;break-after:avoid;page-break-after:avoid}
 .ct-art p{margin:0 0 1.5mm;text-align:justify;hyphens:auto;-webkit-hyphens:auto;orphans:3;widows:3}
 .ct-art ul{margin:.6mm 0 1.8mm;padding:0;list-style:none}
 .ct-art li{position:relative;margin:0 0 .9mm;padding-left:5mm;text-align:justify;hyphens:auto;-webkit-hyphens:auto}
 .ct-art li::before{content:"–";position:absolute;left:1.2mm;color:var(--grey)}
 .ct-terms{display:grid;grid-template-columns:1fr 1fr;column-gap:9mm;margin:2mm 0 0;padding:0;border-bottom:.5pt solid var(--soft)}
 .ct-terms>div{display:grid;grid-template-columns:28mm 1fr;gap:3mm;padding:1.5mm 0;border-top:.5pt solid var(--soft);break-inside:avoid}
-.ct-terms dt{margin:0;font-size:8.6pt;color:var(--grey)}
-.ct-terms dd{margin:0;font-size:9.4pt;color:var(--ink)}
-.ct-sign{margin-top:10mm;padding-left:var(--gut);break-inside:avoid;page-break-inside:avoid}
-.ct-sign .place{margin:0 0 6mm}
+.ct-terms dt{margin:0;font-size:7.7pt;color:var(--grey)}
+.ct-terms dd{margin:0;font-size:8.4pt;color:var(--ink)}
+.ct-sign{margin-top:8mm;padding-left:var(--gut);break-inside:avoid;page-break-inside:avoid}
+.ct-sign .place{margin:0 0 4mm}
 .ct-sign .cols{display:grid;grid-template-columns:1fr 1fr;gap:12mm}
-.ct-sign .who{color:var(--ink)}
-.ct-sign .det{margin-top:.6mm;min-height:9.6mm;font-size:9pt;line-height:1.45;color:var(--grey);white-space:pre-line}
+.ct-sign .trois{grid-template-columns:1fr 1fr 1fr;gap:7mm}
+.ct-sign .who{color:var(--ink);overflow-wrap:anywhere}
+.ct-sign .det{margin-top:.6mm;min-height:9.6mm;font-size:8pt;line-height:1.6;color:var(--grey);white-space:pre-line}
 .ct-sign .box{position:relative;margin-top:2mm;height:22mm;border-bottom:.5pt solid var(--ink)}
 .ct-sign .box img.sig{position:absolute;inset:1.5mm 0 1.5mm 0;width:100%;height:calc(100% - 3mm);object-fit:contain;object-position:left bottom}
-.ct-sign .cap{margin-top:1.4mm;font-size:8pt;line-height:1.4;color:var(--grey)}
+.ct-sign .cap{margin-top:1.4mm;font-size:7.1pt;line-height:1.5;color:var(--grey)}
 .ct-signtext{margin-top:9mm;padding-left:var(--gut);white-space:pre-line;break-inside:avoid}
-.ct-legal{margin-top:8mm;padding-top:3mm;border-top:.5pt solid var(--soft);font-size:7.8pt;line-height:1.5;color:var(--faint)}
+.ct-legal{margin-top:8mm;padding-top:3mm;border-top:.5pt solid var(--soft);font-size:7pt;line-height:1.6;color:var(--faint)}
 `;
+/** `<head>` d'un contrat : sa police et sa mise en page. `title` = nom de fichier proposé. */
+function contractDocHead(title) {
+	return docHead(title, livreFace() + CONTRACT_CSS);
+}
 /** En-tête de contrat : monogramme + nom à gauche, nature du document à droite (lignes déjà échappées). */
 function contractHead(name, tagline, right) {
 	const nice = name.trim().split(/\s+/).map((w, k) => k > 0 && w === w.toUpperCase() ? w.charAt(0) + w.slice(1).toLowerCase() : w).join(" ");
@@ -871,7 +919,8 @@ const RC_FIELDS = [
 		label: "Date de signature",
 		type: "date",
 		default: "",
-		group: "Général"
+		group: "Général",
+		help: "Vide : la date du jour où l'agence signe dans l'app."
 	},
 	{
 		key: "talentNom",
@@ -897,6 +946,21 @@ const RC_FIELDS = [
 	{
 		key: "talentSiret",
 		label: "SIRET / statut juridique",
+		type: "text",
+		default: "",
+		group: "Talent"
+	},
+	{
+		key: "talentMail",
+		label: "Mail du Talent",
+		type: "text",
+		default: "",
+		group: "Talent",
+		help: "Le sien, pour lui écrire à propos du contrat."
+	},
+	{
+		key: "talentPays",
+		label: "Pays de résidence fiscale",
 		type: "text",
 		default: "",
 		group: "Talent"
@@ -1405,7 +1469,7 @@ const RC_ARTICLES = [
 		number: "",
 		title: "Entre les soussignés",
 		variant: "both",
-		body: "ENTRE LES SOUSSIGNÉS :\n\n{agencyBlock}\n\nET\n\nLE TALENT — {talentNom}, né(e) le {talentDateNaissance}, demeurant {talentAdresse}, exerçant sous le SIRET / statut : {talentSiret}.\nCi-après « le Talent ».\n\nEnsemble « les Parties »."
+		body: "ENTRE LES SOUSSIGNÉS :\n\n{agencyBlock}\n\nET\n\nLE TALENT — {talentNom}, né(e) le {talentDateNaissance}, demeurant {talentAdresse}, exerçant sous le SIRET / statut : {talentSiret}{talentContact}.\nCi-après « le Talent ».\n\nEnsemble « les Parties »."
 	},
 	{
 		id: "art1_objet_exclusif",
@@ -1688,6 +1752,9 @@ function ph(key, c) {
 		case "agencyBlock": return c.__agencyBlock || RC_META.agencyBlock;
 		case "emailAgence": return c.__emailAgence || RC_META.emailAgence;
 		case "talentNom": return c.talentNom || "……………";
+		case "talentAdresse": return c.talentAdresse?.trim() || "……………";
+		case "talentSiret": return c.talentSiret?.trim() || "……………";
+		case "talentContact": return [["mail", c.talentMail], ["résidence fiscale", c.talentPays]].map(([l, v]) => v?.trim() ? `, ${l} : ${v.trim()}` : "").join("");
 		case "talentDateNaissance": return frLong(c.talentDateNaissance);
 		case "dateSignature": return frLong(c.dateSignature);
 		case "dateDebut": return frLong(c.dateDebut || c.dateSignature);
@@ -1956,7 +2023,7 @@ function representationHTML(config, reglages) {
 	}).join("");
 	const [headTitle, ...more] = c.title.split(/\s+—\s+/);
 	const details = [...more.map(sentence), c.subtitle].filter(Boolean).join(" · ");
-	return `${docHead(pdfFileTitle("Contrat de représentation", config.variante === "nonexclusif" ? "non exclusif" : "exclusif", config.talentNom), CONTRACT_CSS)}<body><div class="wrap ct">
+	return `${contractDocHead(pdfFileTitle("Contrat de représentation", config.variante === "nonexclusif" ? "non exclusif" : "exclusif", config.talentNom))}<body><div class="wrap ct">
 ${contractHead(c.entete.nom, c.entete.accroche, [
 		"<b>Contrat de représentation</b>",
 		esc$1(docToday()),
@@ -2035,6 +2102,105 @@ function parseAmount(x) {
 	const strict = parseAmountStrict(x);
 	if (strict !== null) return strict;
 	return readNumber(String(x ?? "").replace(/\s/g, ""));
+}
+// src/lib/partiesContrat.ts
+const PAYS = "pays de résidence fiscale";
+const COORDS_MARQUE = [
+	{
+		key: "marqueSociete",
+		label: "Société",
+		ex: "ex Maison Alba SAS"
+	},
+	{
+		key: "marqueSiren",
+		label: "SIREN",
+		ex: "ex 123 456 789",
+		clavier: "numeric"
+	},
+	{
+		key: "marqueAdresse",
+		label: "Adresse",
+		large: true,
+		requis: "adresse"
+	},
+	{
+		key: "marqueMail",
+		label: "Mail",
+		clavier: "email",
+		requis: "mail"
+	},
+	{
+		key: "marquePays",
+		label: "Pays de résidence fiscale",
+		ex: "ex France",
+		requis: PAYS
+	},
+	{
+		key: "marqueSignataire",
+		label: "Représentée par",
+		ex: "ex Camille Martin, directrice marketing",
+		large: true
+	}
+];
+const COORDS_CREATEUR = [
+	{
+		key: "ctAdresse",
+		label: "Adresse",
+		large: true,
+		requis: "adresse",
+		aide: "La marque la verra. Tu peux mettre celle de l'agence."
+	},
+	{
+		key: "ctMail",
+		label: "Mail",
+		clavier: "email",
+		requis: "mail"
+	},
+	{
+		key: "ctPays",
+		label: "Pays de résidence fiscale",
+		ex: "ex France",
+		requis: PAYS
+	},
+	{
+		key: "ctSiret",
+		label: "SIRET",
+		clavier: "numeric"
+	}
+];
+const DE_LA_MARQUE = COORDS_MARQUE.map((f) => f.key);
+const DU_CREATEUR = COORDS_CREATEUR.map((f) => f.key);
+const lire = (c, k) => typeof c?.[k] === "string" ? c[k].replace(/\s+/g, " ").trim() : "";
+/** Un nom comparé sans accents ni majuscules. */
+const cleNom = (s) => typeof s === "string" ? s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim() : "";
+/** Seulement ce qui est rempli ; undefined s'il n'y a rien (un ancien contrat garde alors sa phrase). */
+function coordsPropres(c) {
+	const l = [...DE_LA_MARQUE, ...DU_CREATEUR].flatMap((k) => lire(c, k) ? [[k, lire(c, k)]] : []);
+	return l.length ? Object.fromEntries(l) : void 0;
+}
+/** « 123456789 » → « SIREN 123 456 789 » ; un numéro étranger, ou un statut, reste tel quel. */
+function immatriculation(v) {
+	const n = v.replace(/^siren?t?\s*:?\s*/i, "").replace(/[\s.]/g, "");
+	if (/^\d{14}$/.test(n)) return `SIRET ${n.replace(/^(\d{3})(\d{3})(\d{3})/, "$1 $2 $3 ")}`;
+	if (/^\d{9}$/.test(n)) return `SIREN ${n.replace(/^(\d{3})(\d{3})/, "$1 $2 ")}`;
+	return v;
+}
+/** Les parties du contrat, un paragraphe chacune. Sans coordonnées : la phrase courte des anciens contrats. */
+function phraseParties(o) {
+	const { ugc, createur, agence: ag } = o;
+	const c = coordsPropres(o.coords);
+	if (!c) return ugc ? `Entre ${o.marque || "[Client]"} (le Client) et ${createur} (Créateur UGC), via ${ag.nomCommercial}.` : `Entre ${o.marque || "[Annonceur]"} (l'Annonceur) et ${createur}, représenté(e) par ${ag.nomCommercial} (l'Agent).`;
+	const v = (k) => lire(c, k);
+	const suite = (...l) => l.filter(Boolean).join(", ");
+	const pays = (p) => p ? `résidence fiscale : ${p}` : "";
+	const marque = o.marque.trim() || (ugc ? "[Client]" : "[Annonceur]");
+	const societe = v("marqueSociete") && cleNom(v("marqueSociete")) !== cleNom(marque) ? `${v("marqueSociete")} (marque ${marque})` : marque;
+	const signataire = v("marqueSignataire") ? `représentée par ${v("marqueSignataire")}` : "";
+	return [
+		`Entre ${suite(societe, immatriculation(v("marqueSiren")), v("marqueAdresse"), v("marqueMail"), pays(v("marquePays")), signataire)}, ci-après « ${ugc ? "le Client" : "l'Annonceur"} »,`,
+		`${suite(createur, immatriculation(v("ctSiret")), v("ctAdresse"), v("ctMail"), pays(v("ctPays")))}, ci-après « ${ugc ? "le Créateur UGC" : "le Créateur"} »,`,
+		`et ${suite(ag.entrepreneur.trim() ? `${ag.entrepreneur.trim()}, entrepreneur individuel sous le nom ${ag.nomCommercial}` : ag.nomCommercial, immatriculation(ag.siret), ag.adresse.trim(), (ag.emailPartenariats || ag.email).trim(), pays("France"))}, agent du Créateur, ci-après « l'Agent ».`
+	].join("\n\n");
 }
 // supabase/functions/_shared/brandClauses.ts
 /**
@@ -2403,38 +2569,43 @@ const esc = (s) => String(s ?? "").replace(/[<>&]/g, (c) => ({
 	">": "&gt;",
 	"&": "&amp;"
 })[c] ?? c);
-function refFor(name) {
-	let h = 0;
-	for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 900;
-	return `TTP-${(/* @__PURE__ */ new Date()).getFullYear()}-${String(90 + h).padStart(3, "0")}`;
+/** « 2400 » → « 2 400 € » : un montant tapé sans devise reste clair ; tout le reste est gardé tel quel. */
+function montantEcrit(v) {
+	const n = /^[\d\s.,]+$/.test(v.trim()) ? parseAmountStrict(v) : null;
+	return nbspFr(n ? `${n.toLocaleString("fr-FR", { minimumFractionDigits: n % 1 ? 2 : 0 })} €` : v);
 }
+/** `ref` : le numéro donné quand le contrat est enregistré dans l'app ; sans lui, c'est un projet. */
 function contractHTML(o) {
 	const { ref, meta, ctName, brand, parties, terms, clauses } = o;
 	const ag = o.agence ?? agenceDe(null);
 	const termRows = terms.map((t) => `<div><dt>${esc(t.l)}</dt><dd>${esc(t.v)}</dd></div>`).join("");
 	const clauseBlocks = clauses.map((c, i) => `<section class="ct-art">${contractArtTitle(String(i + 1), sansNumero(c.l))}<p>${esc(c.v)}</p></section>`).join("");
+	const p = parties.split("\n\n");
+	const para = (x) => `<p>${esc(x.replace(/ (?=[:»])/g, "\xA0").replace(/([«:]) /g, "$1\xA0")).replace(/[^\s,]+@[^\s,]+/g, "<span class=\"nc\">$&</span>")}</p>`;
+	const intro = p.length > 1 ? `<div class="ct-intro">${p.map(para).join("")}</div>` : `<p class="ct-intro">${esc(parties)}</p>`;
 	const kind = meta.label.charAt(0) + meta.label.slice(1).toLowerCase().replace("× créateur", "× Créateur").replace("ugc", "UGC");
-	return `${docHead(pdfFileTitle(`Contrat ${ref}`, [brand, ctName].filter(Boolean).join(" x ")), CONTRACT_CSS)}<body><div class="wrap ct">
+	return `${contractDocHead(pdfFileTitle(`Contrat ${ref}`.trim(), [brand, ctName].filter(Boolean).join(" x ")))}<body><div class="wrap ct">
 ${contractHead(ag.nomCommercial, ag.accroche, [
 		`<b>${esc(kind)}</b>`,
-		`Réf. ${esc(ref)} · ${esc(docToday())}`,
+		`${ref ? `Réf. ${esc(ref)}` : "Projet"} · ${esc(docToday())}`,
 		"Confidentiel"
 	])}
 ${contractTitle(meta.title, `${ctName} × ${brand || "[Marque]"}`)}
-<p class="ct-intro">${esc(parties)}</p>
+${intro}
 <section class="ct-art"><h2>Conditions particulières</h2><dl class="ct-terms">${termRows}</dl></section>
 ${clauseBlocks}
-<div class="ct-sign"><div class="cols">
+<div class="ct-sign"><p class="place">Fait à ${esc(ag.villeSignature)}.</p><div class="cols trois">
   <div><div class="who">Pour ${esc(ag.nomCommercial)}</div><div class="box">${sigImgHtml()}</div><div class="cap">Date et signature, précédées de « Lu et approuvé »</div></div>
   <div><div class="who">Pour ${esc(ctName)}</div><div class="box"></div><div class="cap">Date et signature, précédées de « Lu et approuvé »</div></div>
+  <div><div class="who">Pour ${esc(brand || "la marque")}</div><div class="box"></div><div class="cap">Nom, fonction, date et signature, précédés de « Lu et approuvé »</div></div>
 </div></div>
-<div class="ct-legal">Contrat régi par le droit français · Conforme RGPD (UE 2016/679) · Directive 2011/83/UE · Fait à ${esc(ag.villeSignature)}. Document généré par TTP Suite.</div>
 </div></body></html>`;
 }
 /** Les parties et les conditions particulières du contrat. */
 function brandTerms(f, ctDisplay, agence) {
 	const { ctType, brand, deliverables, value, duration, collab, territory, defraiement } = f;
-	const nomAg = (agence ?? agenceDe(null)).nomCommercial;
+	const ag = agence ?? agenceDe(null);
+	const nomAg = ag.nomCommercial;
 	const exclLabel = labelOf(EXCL_OPTS, f.exclScope);
 	const commClean = String(f.commission).replace(/[^0-9.]/g, "") || "20";
 	const payTerms = [{
@@ -2445,7 +2616,13 @@ function brandTerms(f, ctDisplay, agence) {
 		v: labelOf(TVA_OPTS, f.tva)
 	}];
 	if (ctType === "marque") return {
-		parties: `Entre ${brand || "[Annonceur]"} (l'Annonceur) et ${ctDisplay}, représenté(e) par ${nomAg} (l'Agent).`,
+		parties: phraseParties({
+			ugc: false,
+			marque: brand,
+			createur: ctDisplay,
+			coords: f.coords,
+			agence: ag
+		}),
 		terms: [
 			{
 				l: "Objet",
@@ -2461,7 +2638,7 @@ function brandTerms(f, ctDisplay, agence) {
 			},
 			{
 				l: "Montant",
-				v: nbspFr(value || "—")
+				v: montantEcrit(value || "—")
 			},
 			{
 				l: "Cession de droits",
@@ -2517,7 +2694,13 @@ function brandTerms(f, ctDisplay, agence) {
 		]
 	};
 	return {
-		parties: `Entre ${brand || "[Client]"} (le Client) et ${ctDisplay} (Créateur UGC), via ${nomAg}.`,
+		parties: phraseParties({
+			ugc: true,
+			marque: brand,
+			createur: ctDisplay,
+			coords: f.coords,
+			agence: ag
+		}),
 		terms: [
 			{
 				l: "Objet",
@@ -2529,7 +2712,7 @@ function brandTerms(f, ctDisplay, agence) {
 			},
 			{
 				l: "Montant",
-				v: nbspFr(value || "—")
+				v: montantEcrit(value || "—")
 			},
 			{
 				l: "Cession de droits",
@@ -2561,7 +2744,7 @@ function brandVars(f, ctDisplay, agence) {
 		...variablesAgence(agence),
 		marque: f.brand || "[Marque]",
 		createur: ctDisplay,
-		montant: nbspFr(f.value || "[montant]"),
+		montant: montantEcrit(f.value || "[montant]"),
 		livrables: f.deliverables || "[livrables]",
 		duree: f.duration || "[durée]",
 		duree_droits: f.rightsDuration,
@@ -2588,12 +2771,11 @@ function ctDisplayName(ctName) {
 	if (ctName === "[Créateur]") return ctName;
 	return String(ctName ?? "").toLowerCase().replace(/(^|[\s'’-])([a-zà-ÿ])/g, (_m, a, b) => a + b.toUpperCase());
 }
-/** Le contrat complet (HTML du PDF) pour ces réglages : le même que « Générer le PDF » dans l'app. */
+/** Le contrat complet (HTML du PDF) pour ces réglages : le même que dans l'app, sans numéro (« Projet »). */
 function brandContractDoc(f, ctName, o = {}) {
 	const ctDisplay = ctDisplayName(ctName);
 	const agence = o.agence ?? agenceDe(o.reglages);
 	const meta = TYPE_META[f.ctType];
-	const ref = refFor(ctName);
 	const { parties, terms } = brandTerms(f, ctDisplay, agence);
 	const type = f.ctType === "ugc" ? "ugc" : "marque";
 	const clauses = brandClauses(f, f.value, f.extra, {
@@ -2603,7 +2785,7 @@ function brandContractDoc(f, ctName, o = {}) {
 		propres: f.textes
 	});
 	const html = contractHTML({
-		ref,
+		ref: "",
 		meta,
 		ctName: ctDisplay,
 		brand: f.brand,
@@ -2613,7 +2795,6 @@ function brandContractDoc(f, ctName, o = {}) {
 		agence
 	});
 	return {
-		ref,
 		title: meta.title,
 		html
 	};

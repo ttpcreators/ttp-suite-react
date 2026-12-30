@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
  */
 export function carreAction(principale = false, className?: string): string {
   return cn(
-    "flex h-[68px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-[18px]! p-1! text-[13px] font-medium leading-none transition-opacity active:opacity-60",
+    "flex h-[68px] min-w-0 flex-col items-center justify-center gap-1 rounded-[18px]! p-1! text-[13px] font-medium leading-tight transition-opacity active:opacity-60",
     principale ? "bg-primary text-primary-foreground" : "bg-primary/12 text-primary dark:bg-primary/20",
     className,
   );

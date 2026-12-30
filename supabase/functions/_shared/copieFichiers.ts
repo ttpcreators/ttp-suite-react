@@ -36,7 +36,7 @@ const TYPES: Readonly<Record<string, Genre>> = {
   brief: "brief", mediakit: "mediakit", contenu: "contenu", bilan: "bilan", debrief: "bilan",
 };
 const CHEMINS: readonly [RegExp, Genre][] = [
-  [/^contra(ts|cts)\//, "contrat"], [/^briefs\//, "brief"], [/^mediakits\//, "mediakit"], [/^debrief\//, "capture"],
+  [/^contra(ts|cts)\//, "contrat"], [/^factures\//, "facture"], [/^briefs\//, "brief"], [/^mediakits\//, "mediakit"], [/^debrief\//, "capture"],
   [/^creator-uploads\/[^/]+\/facture-/, "facture"], [/^creator-uploads\/[^/]+\/stats-/, "capture"], [/^creator-uploads\/[^/]+\/contenu-/, "contenu"],
 ];
 /** Mots sûrs, dans le nom du fichier comme dans l'objet du mail. L'ordre compte. */
@@ -88,8 +88,9 @@ export function nomLisible(chemin: string): string {
   const fichier = seg[seg.length - 1] ?? "";
   const ext = extension(fichier);
   const nu = seg[0] === "alfred" ? fichier.replace(/^[0-9a-f]{8}-/, "") : fichier;
-  const brut = seg[0] === "debrief" && seg.length > 2 ? `bilan-${seg[1]}` : nu.slice(0, nu.length - ext.length).replace(/^\d{13}-/, "").replace(/[-_]?\d{13}(-\d+)?$/, "");
-  const t = brut.replace(/[-_]+/g, " ").trim().replace(/^\d{1,3}$/, "");
+  const brut = seg[0] === "debrief" && seg.length > 2 ? `bilan-${seg[1]}` : nu.slice(0, nu.length - ext.length).replace(/^\d{13}-/, "").replace(/^de-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}-/, "").replace(/[-_]?\d{13}(-\d+)?$/, "");
+  // « 2026-014 » garde son tiret : c'est un numéro de facture ou de contrat.
+  const t = brut.replace(/(20\d\d)-(?=\d{3}(\D|$))/g, "$1\u0001").replace(/[-_]+/g, " ").replace(/\u0001/g, "-").trim().replace(/^\d{1,3}$/, "");
   return `${t ? t.charAt(0).toUpperCase() + t.slice(1) : "Fichier"}${ext}`;
 }
 
@@ -106,8 +107,46 @@ export function nomDrive(f: { jour: string; nom: string; mime?: string | null; m
   return nom;
 }
 
+/** « LÉNA ESSAI » au roster devient « Léna Essai » : tous les dossiers s'écrivent pareil. Un nom déjà bien écrit ne change pas. */
+const enNomPropre = (s: string): string =>
+  s === s.toLocaleUpperCase("fr-FR") ? s.toLocaleLowerCase("fr-FR").replace(/(^|[^\p{L}])(\p{L})/gu, (_m, p: string, c: string) => p + c.toLocaleUpperCase("fr-FR")) : s;
 /** Les deux sous-dossiers : le créateur (ou « Agence »), puis le type. */
-export const dossiersDe = (f: { createur?: string | null; genre: Genre }): [string, string] => [propre(f.createur ?? "") || SANS_CREATEUR, DOSSIERS[f.genre]];
+export const dossiersDe = (f: { createur?: string | null; genre: Genre }): [string, string] => [enNomPropre(propre(f.createur ?? "")) || SANS_CREATEUR, DOSSIERS[f.genre]];
+
+/** Ce que l'app sait d'un fichier qui n'a pas de fiche dans Documents, ou pas tout : facture, avoir, contrat signé, exclusivité. */
+export type FicheConnue = { createur?: string | null; marque?: string | null; nom?: string; jour?: string };
+/** Le PDF d'un contrat marqué signé sans en avoir un (signé sur papier, ou avant ce circuit) : son texte, rangé par l'app sous l'identifiant du contrat. */
+export const pdfDuContrat = (id: string): string => `contracts/${id}.pdf`;
+type Entree = Record<string, unknown>;
+const entrees = (v: unknown): Entree[] => (Array.isArray(v) ? v.filter((x): x is Entree => !!x && typeof x === "object") : []);
+const texte = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+const ENTITES: Readonly<Record<string, string>> = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" };
+/** Le nom d'un contrat de marque : le titre de son document. */
+const titreDuDocument = (html: unknown): string =>
+  (/<title>([^<]*)<\/title>/i.exec(typeof html === "string" ? html : "")?.[1] ?? "").replace(/&(amp|lt|gt|quot|#39);/g, (_m, c: string) => ENTITES[c]).trim();
+/** Le jour à Paris, « AAAA-MM-JJ » ; vide si la date est illisible. */
+export function jourParis(v: unknown): string {
+  const d = v instanceof Date ? v : new Date(typeof v === "number" || (typeof v === "string" && v) ? v : NaN);
+  return Number.isNaN(d.getTime()) ? "" : new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
+/** Les contrats du blob : par identifiant de document (signé dans l'app), et par chemin (`pdfDuContrat`). */
+export function contratsConnus(marques: unknown, representations: unknown): { parDocument: Map<string, FicheConnue>; parChemin: Map<string, FicheConnue> } {
+  const parDocument = new Map<string, FicheConnue>(), parChemin = new Map<string, FicheConnue>();
+  const voir = (c: Entree, f: FicheConnue) => {
+    // Signé hors de l'app : la date de son statut, sinon celle du contrat, pas celle du jour où son PDF est fabriqué.
+    // Son nom le dit : ce n'est que le texte, l'exemplaire signé est ailleurs.
+    if (texte(c.id)) parChemin.set(pdfDuContrat(texte(c.id)), { ...f, nom: `${f.nom} (non signé)`, jour: jourParis(c.statusAt) || jourParis(c.ts) || jourParis(c.createdAt) || undefined });
+    for (const d of [texte(c.docSigne), texte(c.docFinal)]) if (d) parDocument.set(d, { createur: f.createur, marque: f.marque });
+  };
+  for (const c of entrees(marques)) {
+    // « Externe » n'est pas un créateur, et le contrat d'un apporteur n'en a pas.
+    const nom = c.ctType === "apporteur" ? "" : texte(c.ctName);
+    voir(c, { createur: /^(externe|\[.*\])?$/i.test(nom) ? null : nom, marque: texte(c.brand) || null, nom: titreDuDocument(c.html) || "Contrat" });
+  }
+  for (const c of entrees(representations)) voir(c, { createur: texte(c.creator) || null, marque: null, nom: texte(c.title) || "Contrat de représentation" });
+  return { parDocument, parChemin };
+}
 
 /** Ce que l'outil des bots cherche : tout ce qui nomme le fichier, sans accents. */
 export const texteRecherche = (f: { createur?: string | null; marque?: string | null; nom?: string | null; objet?: string | null; genre: Genre }): string =>

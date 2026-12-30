@@ -35,6 +35,7 @@ import { fusionInvites, meetEventBody, meetLinkOf, parseMeetRequest } from "../_
 import { doublonPlanning, type Candidat, type PlanEvent } from "../_shared/planningDoublon.ts";
 import { ORIGINES, ORIGINE_LABEL, STATUTS_IDEE, completerCommentaire, ideeEnDouble, ideesASurveiller, jourCourt, ligneIdee, lireJour, lireOrigine, lireStatut, titrePlanning, type Idee } from "../_shared/idees.ts";
 import { readAppState } from "../_shared/appState.ts";
+import { numeroAffiche } from "../_shared/factureNumero.ts";
 import { aVerifierLine, alertesExclu, excluLine, excluState, foldName, memeCreateur, readExclusivites, texteAlerte, trouverCreateur, type Exclusivite } from "../_shared/exclusivites.ts";
 import { CONTACT_TAGS } from "../_shared/contactTags.ts";
 import { appliquerReleve, compactBilan } from "../_shared/statsBilan.ts";
@@ -250,6 +251,8 @@ const statutScout = (s: string): string | null => {
   if (/^signe/.test(t)) return "signe";
   return /observ/.test(t) ? "observation" : null;
 };
+/** Un brouillon de facture n'a pas de numéro : il le reçoit à l'émission. */
+const SANS_NUMERO = "sans numéro";
 const INVOICE_STATUS: Record<string, string> = { brouillon: "Brouillon", attente: "En attente", retard: "En retard", payee: "Payée", annulee: "Annulée" };
 /** Montant tel qu'enregistré (« 600,00 € ») : « € » ajouté seulement s'il manque. */
 const money = (v: unknown) => {
@@ -341,7 +344,7 @@ const pointDuJour: Tool = {
       lines(stuck.map(({ c, d }) => `- ${c.brand} × ${titleCase(String(c.creator ?? ""))} · étape ${c.step} « ${COLLAB_STEPS[Number(c.step) - 1] ?? ""} » depuis ${d} j`), "Aucune."),
     ];
     if (ctx.founder) {
-      out.push(`\n## Factures en retard`, lines(late.map((f) => `- ${f.ref} · ${f.party} · ${money(f.amount)} · échéance ${dueText(f.date)}`), "Aucune."));
+      out.push(`\n## Factures en retard`, lines(late.map((f) => `- ${numeroAffiche(f.ref, SANS_NUMERO)} · ${f.party} · ${money(f.amount)} · échéance ${dueText(f.date)}`), "Aucune."));
       // Ce que les agents (Alfred…) ont fait : Marc et Gianni sur la même longueur d'onde.
       const j = await agentJournalSince(sb, 1, null).catch(() => [] as JournalLine[]);
       out.push(`\n## Ce que les agents ont fait (24 h) · détail avec journal_agents`, lines(j.slice(0, 20).map((e) => `- ${e.quand} · ${e.agent} · ${e.action}${e.detail ? ` : ${e.detail.slice(0, 220)}` : ""}`), "Rien de noté."));
@@ -379,7 +382,7 @@ const rechercher: Tool = {
       ...sec("Scouting créateurs", sp.data as Json[], (r) => `${r.name} · ${r.handle ?? ""} · ${r.tag ?? ""} [scouting ${r.id}]`),
       ...sec("Scouting sportifs", ap.data as Json[], (r) => `${r.name} · ${r.tag ?? ""}${r.club ? ` · ${r.club}` : ""} · ${r.handle ?? ""} [sportif ${r.id}]`),
       ...sec("DM Instagram", ig.data as Json[], (r) => `${dmWho(r)} : « ${String(r.last_text ?? "").slice(0, 100)} » [dm ${r.id}]`),
-      ...sec("Factures", inv.data as Json[], (r) => `${r.ref} · ${r.party} · ${money(r.amount)} · ${INVOICE_STATUS[invoiceStatus(r, isoDay())] ?? r.status}`),
+      ...sec("Factures", inv.data as Json[], (r) => `${numeroAffiche(r.ref, SANS_NUMERO)} · ${r.party} · ${money(r.amount)} · ${INVOICE_STATUS[invoiceStatus(r, isoDay())] ?? r.status}`),
     ];
     return ok(out.length > 1 ? out.join("\n") : `Rien trouvé pour « ${q} » (essaie rechercher_mails pour les mails).`);
   },
@@ -543,7 +546,7 @@ const ficheCreateur: Tool = {
         ...aVerif.map((e) => `- ${aVerifierLine(e)}${e.quote ? `\n  Phrase lue : « ${str(e.quote, 300)} »` : ""}`),
         `Avant de proposer ${titleCase(name)} à une marque de ce secteur : demander à Marc de confirmer ou d'écarter la ligne (page Exclusivités). Ne pas écarter non plus le créateur sur la seule foi de cette ligne.`,
       );
-    if (ctx.founder) out.push(`\n## Factures`, lines(((inv.data as Json[] | null) ?? []).map((f) => `- ${f.ref} · ${f.party} · ${money(f.amount)} · ${INVOICE_STATUS[invoiceStatus(f, today)] ?? f.status} · échéance ${dueText(f.date)}`), "Aucune."));
+    if (ctx.founder) out.push(`\n## Factures`, lines(((inv.data as Json[] | null) ?? []).map((f) => `- ${numeroAffiche(f.ref, SANS_NUMERO)} · ${f.party} · ${money(f.amount)} · ${INVOICE_STATUS[invoiceStatus(f, today)] ?? f.status} · échéance ${dueText(f.date)}`), "Aucune."));
     // Lien de sa fiche dans l'app (son identifiant seul) : à recopier tel quel quand Alfred parle de ce créateur.
     const fiche = ligneFicheCreateur(c.id);
     if (fiche) out.push(`\n${fiche}`);
@@ -577,7 +580,7 @@ async function formerCreator(sb: SupabaseClient, ctx: Ctx, n: string, notFound: 
       collabModes: (st.collabCashMode ?? {}) as Record<string, string>,
       contractHistory: st.contractHistory,
     }).filter((r) => names.some((x) => x.trim().toLowerCase() === r.creator.trim().toLowerCase()));
-    out.push(`\n## Factures`, lines(invs.map((f) => `- ${f.ref} · ${f.party} · ${money(f.amount)} · ${INVOICE_STATUS[invoiceStatus(f, today)] ?? f.status} · échéance ${dueText(f.date)}`), "Aucune."));
+    out.push(`\n## Factures`, lines(invs.map((f) => `- ${numeroAffiche(f.ref, SANS_NUMERO)} · ${f.party} · ${money(f.amount)} · ${INVOICE_STATUS[invoiceStatus(f, today)] ?? f.status} · échéance ${dueText(f.date)}`), "Aucune."));
     out.push(`\n## Reversements`, lines(rows.map((r) => `- dû ${eur(r.du)} · versé ${eur(r.reverse)} · reste ${eur(r.reste)}`), "Rien à reverser."));
   }
   out.push(`\n## Briefs`, lines(briefs.map((b) => `- ${b.brand} · ${b.status ?? ""}${b.due ? ` · échéance ${b.due}` : ""}`), "Aucun."));
@@ -2597,7 +2600,7 @@ const factures: Tool = {
       ...(Object.entries(totals).map(([k, v]) => `- ${INVOICE_STATUS[k] ?? k} (${v.n}) : HT ${eur(v.ht)} · TVA ${eur(v.tva)} · TTC ${eur(v.ttc)} · commission ${eur(v.commission)} · créateurs ${eur(v.reversal)}`)),
       Object.keys(totals).length ? "" : "Aucune facture.",
       "## Factures",
-      ...shown.map(({ r, d, st, fin }) => `- ${r.ref} · ${r.party}${r.creator ? ` · ${titleCase(String(r.creator))}` : ""}${clientOf(d)} · HT ${eur(fin.ht)} · TVA ${eur(fin.tva)} · TTC ${eur(fin.ttc)} · commission ${eur(fin.commission)} (${fin.rate} %) · créateur ${eur(fin.reversal)} · échéance ${dueText(r.date)} · ${INVOICE_STATUS[st] ?? st}${texteRelances(String(r.id), app)}`),
+      ...shown.map(({ r, d, st, fin }) => `- ${numeroAffiche(r.ref, SANS_NUMERO)} · ${r.party}${r.creator ? ` · ${titleCase(String(r.creator))}` : ""}${clientOf(d)} · HT ${eur(fin.ht)} · TVA ${eur(fin.tva)} · TTC ${eur(fin.ttc)} · commission ${eur(fin.commission)} (${fin.rate} %) · créateur ${eur(fin.reversal)} · échéance ${dueText(r.date)} · ${INVOICE_STATUS[st] ?? st}${texteRelances(String(r.id), app)}`),
     ].filter((x) => x !== "").join("\n"));
   },
 };
@@ -6099,7 +6102,7 @@ const notifications: Tool = {
         out.push([`${b.when === "today" ? "bday" : "bday-eve"}:${b.date}:${b.name}`, `Anniversaire de ${titleCase(b.name)} ${b.when === "today" ? "aujourd'hui" : "demain"}${b.age ? ` (${b.age} ans)` : ""}`]);
       }
     }
-    for (const r of (inv.data as Json[] | null) ?? []) if (invoiceLate(r, today)) out.push([`inv:${r.id}`, `Facture en retard · ${r.ref} · ${r.party} · ${money(r.amount)}`]);
+    for (const r of (inv.data as Json[] | null) ?? []) if (invoiceLate(r, today)) out.push([`inv:${r.id}`, `Facture en retard · ${numeroAffiche(r.ref, SANS_NUMERO)} · ${r.party} · ${money(r.amount)}`]);
     for (const r of (br.data as Json[] | null) ?? []) out.push([`brief:${r.id}`, `Brief à valider · ${r.brand}${r.creator ? ` × ${titleCase(String(r.creator))}` : ""}`]);
     for (const r of (ev.data as Json[] | null) ?? []) out.push([`ev:${r.id}`, `Rendez-vous · ${frDay(String(r.date))}${r.time && r.time !== "—" ? ` ${r.time}` : ""} · ${r.title}`]);
     // Même clé que la cloche de l'app (src/lib/useNotifications.ts : couper, jamais slice), sinon

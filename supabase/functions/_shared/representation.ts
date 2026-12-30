@@ -39,12 +39,14 @@ export const RC_FIELDS: RcField[] = [
   { key: "contratTest", label: "Mention « Contrat test » dans le titre", type: "bool", default: "true", group: "Général" },
   { key: "titrePersonnalise", label: "Sous-titre / mention personnalisée", type: "text", default: "", group: "Général" },
   { key: "lieuSignature", label: "Lieu de signature", type: "text", default: "Lyon", group: "Général" },
-  { key: "dateSignature", label: "Date de signature", type: "date", default: "", group: "Général" },
+  { key: "dateSignature", label: "Date de signature", type: "date", default: "", group: "Général", help: "Vide : la date du jour où l'agence signe dans l'app." },
 
   { key: "talentNom", label: "Nom et prénom du Talent", type: "text", default: "", group: "Talent" },
   { key: "talentDateNaissance", label: "Date de naissance", type: "date", default: "", group: "Talent" },
   { key: "talentAdresse", label: "Adresse complète", type: "text", default: "", group: "Talent" },
   { key: "talentSiret", label: "SIRET / statut juridique", type: "text", default: "", group: "Talent" },
+  { key: "talentMail", label: "Mail du Talent", type: "text", default: "", group: "Talent", help: "Le sien, pour lui écrire à propos du contrat." },
+  { key: "talentPays", label: "Pays de résidence fiscale", type: "text", default: "", group: "Talent" },
   { key: "talentEmailPro", label: "Mail professionnel géré", type: "text", default: "", group: "Talent", help: "Requis si gestion de la boîte mail." },
   { key: "talentStatutTva", label: "Statut TVA du Talent", type: "select", default: "franchise", group: "Talent", options: [{ value: "franchise", label: "Franchise en base (non assujetti)" }, { value: "assujetti", label: "Assujetti à la TVA" }] },
 
@@ -131,7 +133,7 @@ export const RC_VARIANTS: Variant[] = [
 type Article = { id: string; number: string; title: string; variant: "both" | "exclusif" | "nonexclusif"; includeIf?: string; body: string };
 
 export const RC_ARTICLES: Article[] = [
-  { id: "parties", number: "", title: "Entre les soussignés", variant: "both", body: "ENTRE LES SOUSSIGNÉS :\n\n{agencyBlock}\n\nET\n\nLE TALENT — {talentNom}, né(e) le {talentDateNaissance}, demeurant {talentAdresse}, exerçant sous le SIRET / statut : {talentSiret}.\nCi-après « le Talent ».\n\nEnsemble « les Parties »." },
+  { id: "parties", number: "", title: "Entre les soussignés", variant: "both", body: "ENTRE LES SOUSSIGNÉS :\n\n{agencyBlock}\n\nET\n\nLE TALENT — {talentNom}, né(e) le {talentDateNaissance}, demeurant {talentAdresse}, exerçant sous le SIRET / statut : {talentSiret}{talentContact}.\nCi-après « le Talent ».\n\nEnsemble « les Parties »." },
   { id: "art1_objet_exclusif", number: "Article 1", title: "Objet du contrat", variant: "exclusif", body: "Le Talent confie à l'Agence, qui l'accepte, un mandat de représentation de manière EXCLUSIVE aux fins de :\n• représenter le Talent auprès de toutes marques, annonceurs et tiers, pour toute collaboration commerciale ;\n{puceBoiteMail}• négocier et sécuriser les contrats (volets financier, juridique, logistique) ;\n• gérer les encaissements et paiements au nom et pour le compte du Talent (mandat d'encaissement) ;\n• accompagner le développement stratégique du Talent (conseil éditorial, positionnement, diversification).\n\nCaractère exclusif — Pendant toute la durée du présent contrat, le Talent s'interdit de conclure, directement ou par l'intermédiaire d'un tiers, toute collaboration commerciale sans intervention préalable de l'Agence, sous réserve des exceptions prévues à l'article 4." },
   { id: "art1_objet_nonexclusif", number: "Article 1", title: "Objet du contrat", variant: "nonexclusif", body: "Le Talent confie à l'Agence, qui l'accepte, un mandat de représentation à caractère NON EXCLUSIF aux fins de :\n• représenter le Talent pour les collaborations apportées ou gérées par l'Agence ;\n{puceBoiteMail}• négocier et sécuriser les contrats (volets financier, juridique, logistique) ;\n• gérer les encaissements et paiements dans le cadre des deals où l'Agence est impliquée (mandat d'encaissement) ;\n• accompagner le développement stratégique du Talent (conseil éditorial, positionnement, diversification).\n\nCaractère non exclusif — Le Talent conserve la liberté de conclure directement des collaborations sans passer par l'Agence, sans obligation de tout confier à cette dernière." },
   { id: "art2_champ_exclusif", number: "Article 2", title: "Champ d'application", variant: "exclusif", body: "Le présent contrat couvre l'ensemble des activités monétisables du Talent : publications, stories, Reels, contenus TikTok ; contenus UGC ; événements, shootings, activations ; lancements de produits ou projets gérés par l'Agence ; et toute rémunération, en numéraire ou en avantages en nature, d'une valeur supérieure ou égale à {seuil} €.\nL'exclusivité s'applique à toutes les plateformes, présentes ou futures (Instagram, TikTok, YouTube et autres)." },
@@ -206,6 +208,10 @@ function ph(key: string, c: Record<string, string>): string {
     case "agencyBlock": return c.__agencyBlock || RC_META.agencyBlock;
     case "emailAgence": return c.__emailAgence || RC_META.emailAgence;
     case "talentNom": return c.talentNom || "……………";
+    case "talentAdresse": return c.talentAdresse?.trim() || "……………";
+    case "talentSiret": return c.talentSiret?.trim() || "……………";
+    // Absents des contrats faits avant le 30 décembre 2026 : leur texte ne change pas.
+    case "talentContact": return [["mail", c.talentMail], ["résidence fiscale", c.talentPays]].map(([l, v]) => (v?.trim() ? `, ${l} : ${v.trim()}` : "")).join("");
     case "talentDateNaissance": return frLong(c.talentDateNaissance);
     case "dateSignature": return frLong(c.dateSignature);
     case "dateDebut": return frLong(c.dateDebut || c.dateSignature);

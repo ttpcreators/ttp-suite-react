@@ -16,6 +16,7 @@
  */
 
 import { estAppNative } from "./appNative";
+import { PARAPHES, PDF_PAGE_CONTRAT, POLICE_LIVRE } from "./pdfLayout";
 
 export function esc(s: unknown): string {
   return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
@@ -213,54 +214,72 @@ export function docTitle(main: string, tail?: string): string {
 /**
  * CONTRATS (Marque × Créateur, UGC, représentation, apporteur d'affaires) : mise en page
  * d'acte, comme un contrat signé chez un notaire (demande de Marc, 2026-12-22 : la police
- * de titre étroite « fait IA »). Tout le contrat dans une serif de livre déjà présente sur
- * l'appareil (Iowan sur Mac, Charter ou Georgia ailleurs), titre aligné à gauche, numéros
- * d'articles en marge, texte justifié, conditions en grille sur deux colonnes, signatures
+ * de titre étroite « fait IA »). Tout le contrat dans une serif de livre, titre aligné à gauche,
+ * numéros d'articles en marge, texte justifié, conditions en grille sur deux colonnes, signatures
  * sur une ligne, paraphes et « Page n sur N » en bas de chaque page. Encre seule, aucune
  * graisse forte. Classes préfixées `ct-` : rien ne déborde sur la facture, le brief ou le bilan.
+ *
+ * La police est embarquée (`public/fonts/livre.ttf` : Libre Baskerville réduite et renommée, comme
+ * sa licence OFL le demande) : le contrat est le même à l'écran, imprimé, joint à un mail et signé,
+ * sur tous les appareils. Les marges et le bas de page viennent de `pdfLayout.ts`, que le vrai
+ * fichier PDF (`htmlPdf.ts`) lit aussi.
  */
-const BOOK = `"Iowan Old Style","Charter","Bitstream Charter","Sitka Text",Cambria,Georgia,serif`;
+const BOOK = `"${POLICE_LIVRE}",Georgia,"Times New Roman",serif`;
+/** La police des contrats, à déclarer dans le document. */
+export function livreFace(): string {
+  return `@font-face{font-family:"${POLICE_LIVRE}";font-style:normal;font-weight:400;font-display:block;src:url("${esc(appAssetUrl("fonts/livre.ttf"))}") format("truetype")}`;
+}
+const mm = PDF_PAGE_CONTRAT;
 export const CONTRACT_CSS = `
-@page{margin:16mm 17mm 18mm;
-  @bottom-left{content:"Paraphes\\00a0:\\00a0\\00a0\\00a0_______________\\00a0\\00a0\\00a0_______________";font-family:${BOOK};
-    font-size:7.6pt;letter-spacing:0;color:#8a8a85}
+@page{margin:${mm.top}mm ${mm.right}mm ${mm.bottom}mm;
+  @bottom-left{content:"${PARAPHES.replace(/\u00a0/g, "\\00a0")}";font-family:${BOOK};
+    font-size:6.8pt;letter-spacing:0;color:#8a8a85}
   @bottom-right{content:"Page " counter(page) " sur " counter(pages);font-family:${BOOK};
-    font-size:7.6pt;letter-spacing:0;color:#8a8a85;font-variant-numeric:tabular-nums}}
-.ct{--book:${BOOK};--gut:11mm;font-family:var(--book);font-size:9.8pt;line-height:1.55;color:#1d1d1b;font-variant-numeric:tabular-nums}
+    font-size:6.8pt;letter-spacing:0;color:#8a8a85}}
+.ct{--book:${BOOK};--gut:11mm;font-family:var(--book);font-size:8.7pt;line-height:1.7;color:#1d1d1b;font-variant-numeric:tabular-nums}
 .ct-head{display:flex;align-items:flex-end;justify-content:space-between;gap:8mm;padding-bottom:3mm;border-bottom:.5pt solid var(--ink)}
 .ct-head .id{display:flex;align-items:center;gap:2.6mm}
-.ct-head .wm{display:block;font-family:var(--book);font-size:12.5pt;line-height:1.1;color:var(--ink)}
-.ct-head .tl{display:block;margin-top:.6mm;font-size:7.8pt;color:var(--grey)}
-.ct-head .r{text-align:right;font-size:7.8pt;line-height:1.55;color:var(--grey)}
+.ct-head .wm{display:block;font-family:var(--book);font-size:11.2pt;line-height:1.1;color:var(--ink)}
+.ct-head .tl{display:block;margin-top:.6mm;font-size:7pt;color:var(--grey)}
+.ct-head .r{text-align:right;font-size:7pt;line-height:1.7;color:var(--grey)}
 .ct-head .r b{color:var(--ink);font-weight:400}
 .ct-title{margin:12mm 0 0;padding-left:var(--gut)}
-.ct-title h1{font-family:var(--book);font-weight:400;font-size:20pt;line-height:1.18;letter-spacing:0;margin:0;text-wrap:balance}
-.ct-title p{margin:1.6mm 0 0;font-size:10pt;color:var(--grey)}
+.ct-title h1{font-family:var(--book);font-weight:400;font-size:18pt;line-height:1.2;letter-spacing:0;margin:0;text-wrap:balance}
+.ct-title p{margin:1.6mm 0 0;font-size:8.9pt;color:var(--grey)}
 .ct-intro{margin:8mm 0 0;padding-left:var(--gut);text-align:justify;hyphens:auto;-webkit-hyphens:auto}
+div.ct-intro{text-align:left;hyphens:manual;-webkit-hyphens:manual}
+.ct-intro p{margin:0 0 1.5mm}
+.ct-intro .nc{white-space:nowrap}
 .ct-art{position:relative;margin-top:5.5mm;padding-left:var(--gut)}
-.ct-art>h2{position:relative;margin:0 0 1.4mm;font-family:var(--book);font-size:10.8pt;font-weight:400;line-height:1.35;letter-spacing:0;
+.ct-art>h2{position:relative;margin:0 0 1.4mm;font-family:var(--book);font-size:9.7pt;font-weight:400;line-height:1.4;letter-spacing:0;
   text-transform:none;color:var(--ink);break-after:avoid;page-break-after:avoid}
-.ct-art>h2 .no{position:absolute;left:calc(-1 * var(--gut));width:calc(var(--gut) - 3mm);color:var(--grey);font-size:9.8pt;line-height:inherit}
-.ct-art>h3{margin:2.6mm 0 1mm;font-size:9.8pt;font-weight:400;color:var(--ink);text-decoration:underline;text-decoration-thickness:.4pt;text-underline-offset:1.2pt;break-after:avoid;page-break-after:avoid}
+.ct-art>h2 .no{position:absolute;left:calc(-1 * var(--gut));width:calc(var(--gut) - 3mm);color:var(--grey);font-size:8.7pt;line-height:inherit}
+.ct-art>h3{margin:2.6mm 0 1mm;font-size:8.7pt;font-weight:400;color:var(--ink);text-decoration:underline;text-decoration-thickness:.4pt;text-underline-offset:1.2pt;break-after:avoid;page-break-after:avoid}
 .ct-art p{margin:0 0 1.5mm;text-align:justify;hyphens:auto;-webkit-hyphens:auto;orphans:3;widows:3}
 .ct-art ul{margin:.6mm 0 1.8mm;padding:0;list-style:none}
 .ct-art li{position:relative;margin:0 0 .9mm;padding-left:5mm;text-align:justify;hyphens:auto;-webkit-hyphens:auto}
 .ct-art li::before{content:"–";position:absolute;left:1.2mm;color:var(--grey)}
 .ct-terms{display:grid;grid-template-columns:1fr 1fr;column-gap:9mm;margin:2mm 0 0;padding:0;border-bottom:.5pt solid var(--soft)}
 .ct-terms>div{display:grid;grid-template-columns:28mm 1fr;gap:3mm;padding:1.5mm 0;border-top:.5pt solid var(--soft);break-inside:avoid}
-.ct-terms dt{margin:0;font-size:8.6pt;color:var(--grey)}
-.ct-terms dd{margin:0;font-size:9.4pt;color:var(--ink)}
-.ct-sign{margin-top:10mm;padding-left:var(--gut);break-inside:avoid;page-break-inside:avoid}
-.ct-sign .place{margin:0 0 6mm}
+.ct-terms dt{margin:0;font-size:7.7pt;color:var(--grey)}
+.ct-terms dd{margin:0;font-size:8.4pt;color:var(--ink)}
+.ct-sign{margin-top:8mm;padding-left:var(--gut);break-inside:avoid;page-break-inside:avoid}
+.ct-sign .place{margin:0 0 4mm}
 .ct-sign .cols{display:grid;grid-template-columns:1fr 1fr;gap:12mm}
-.ct-sign .who{color:var(--ink)}
-.ct-sign .det{margin-top:.6mm;min-height:9.6mm;font-size:9pt;line-height:1.45;color:var(--grey);white-space:pre-line}
+.ct-sign .trois{grid-template-columns:1fr 1fr 1fr;gap:7mm}
+.ct-sign .who{color:var(--ink);overflow-wrap:anywhere}
+.ct-sign .det{margin-top:.6mm;min-height:9.6mm;font-size:8pt;line-height:1.6;color:var(--grey);white-space:pre-line}
 .ct-sign .box{position:relative;margin-top:2mm;height:22mm;border-bottom:.5pt solid var(--ink)}
 .ct-sign .box img.sig{position:absolute;inset:1.5mm 0 1.5mm 0;width:100%;height:calc(100% - 3mm);object-fit:contain;object-position:left bottom}
-.ct-sign .cap{margin-top:1.4mm;font-size:8pt;line-height:1.4;color:var(--grey)}
+.ct-sign .cap{margin-top:1.4mm;font-size:7.1pt;line-height:1.5;color:var(--grey)}
 .ct-signtext{margin-top:9mm;padding-left:var(--gut);white-space:pre-line;break-inside:avoid}
-.ct-legal{margin-top:8mm;padding-top:3mm;border-top:.5pt solid var(--soft);font-size:7.8pt;line-height:1.5;color:var(--faint)}
+.ct-legal{margin-top:8mm;padding-top:3mm;border-top:.5pt solid var(--soft);font-size:7pt;line-height:1.6;color:var(--faint)}
 `;
+
+/** `<head>` d'un contrat : sa police et sa mise en page. `title` = nom de fichier proposé. */
+export function contractDocHead(title: string): string {
+  return docHead(title, livreFace() + CONTRACT_CSS);
+}
 
 /** En-tête de contrat : monogramme + nom à gauche, nature du document à droite (lignes déjà échappées). */
 export function contractHead(name: string, tagline: string, right: string[]): string {

@@ -11,7 +11,7 @@
 // ============================================================================
 
 import {
-  aCopier, type BoiteCopiee, createurDuMail, dossiersDe, type EtatCopie, ESSAIS_MAX, extension, fenetre, type Genre, genreDe, nomDrive, nomLisible,
+  aCopier, type BoiteCopiee, createurDuMail, dossiersDe, type EtatCopie, ESSAIS_MAX, extension, fenetre, type FicheConnue, type Genre, genreDe, jourParis, nomDrive, nomLisible,
   OCTETS_MAX, octetsDeBase64, type Partie, piecesDuMail, RACINE_DRIVE, type Reperes, requeteMails, type Sens, texteRecherche,
 } from "../_shared/copieFichiers.ts";
 import { creerFichier, dossierMarque, DriveFail } from "../_shared/drive.ts";
@@ -30,8 +30,10 @@ export type Acces = {
   /** De quoi lire chaque boîte ; lève une erreur si elle ne répond pas. */
   boites: Partial<Record<BoiteCopiee, () => Promise<string>>>;
   domaine: string;
-  /** Contrats rangés depuis Exclusivités : chemin du PDF → créateur et marque. */
-  contrats?: ReadonlyMap<string, { createur: string; marque: string }>;
+  /** Factures, avoirs, contrats signés et exclusivités : chemin du fichier → ce que l'app en sait. */
+  fiches?: ReadonlyMap<string, FicheConnue>;
+  /** Un seul fichier de l'app, copié tout de suite : la facture émise, le contrat signé à l'instant. */
+  seul?: string;
   maintenant?: Date;
   budgetMs?: number;
 };
@@ -59,7 +61,6 @@ type Fichier = {
 type Connu = { cle: string; etat: string; essais: number; maj_le: string };
 type Message = { threadId?: string; labelIds?: string[]; internalDate?: string; payload?: Partie & { headers?: { name: string; value: string }[] } };
 
-const jourParis = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 async function empreinteDe(o: Uint8Array | string): Promise<string> {
   const b = await crypto.subtle.digest("SHA-256", (typeof o === "string" ? new TextEncoder().encode(o) : o) as BufferSource);
   return Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, "0")).join("");
@@ -235,13 +236,13 @@ export async function passage(a: Acces, avant: Partial<EtatCopie> | null): Promi
 
   // ── 1. Les fichiers de l'app ──
   async function depuisApp(l: LigneApp): Promise<Fichier> {
-    const contrat = a.contrats?.get(l.chemin);
-    const nomme = l.nom?.trim() || nomLisible(l.chemin);
+    const fiche = a.fiches?.get(l.chemin);
+    const nomme = l.nom?.trim() || fiche?.nom || nomLisible(l.chemin);
     const nom = extension(nomme) ? nomme : `${nomme}${extension(l.chemin)}`;
-    const createur = l.createur?.trim() || contrat?.createur || createurDuMail({ adresses: [], libelles: [], fil: "", texte: `${l.chemin} ${nom}` }, await reperes());
+    const createur = l.createur?.trim() || fiche?.createur || createurDuMail({ adresses: [], libelles: [], fil: "", texte: `${l.chemin} ${nom}` }, await reperes());
     return {
-      cle: `app:${l.chemin}`, source: "app", sens: "depose", createur, marque: l.marque?.trim() || contrat?.marque || null, nom, objet: null, chemin: l.chemin,
-      genre: genreDe({ type: l.type, chemin: l.chemin, nom }), jour: jourParis(new Date(l.depose_le)), mime: l.mime, octets: l.octets, essais: l.essais,
+      cle: `app:${l.chemin}`, source: "app", sens: "depose", createur, marque: l.marque?.trim() || fiche?.marque || null, nom, objet: null, chemin: l.chemin,
+      genre: genreDe({ type: l.type, chemin: l.chemin, nom }), jour: fiche?.jour || jourParis(new Date(l.depose_le)), mime: l.mime, octets: l.octets, essais: l.essais,
       lire: async () => {
         const { data, error } = await a.sb.storage.from("documents").download(l.chemin);
         if (error || !data) throw new Error(`stockage: ${error?.message ?? "vide"}`);
@@ -251,7 +252,7 @@ export async function passage(a: Acces, avant: Partial<EtatCopie> | null): Promi
   }
   const vus = new Set<string>();
   while (!fini()) {
-    const lot = lu<LigneApp[]>(await a.sb.rpc("fichiers_a_copier", { p_max: LOT }), "fichiers_a_copier").filter((l) => !vus.has(l.chemin));
+    const lot = lu<LigneApp[]>(await a.sb.rpc("fichiers_a_copier", { p_max: LOT, ...(a.seul ? { p_chemin: a.seul } : {}) }), "fichiers_a_copier").filter((l) => !vus.has(l.chemin));
     if (!lot.length) break;
     for (const l of lot) vus.add(l.chemin);
     await mapPool(lot, A_LA_FOIS, async (l) => {

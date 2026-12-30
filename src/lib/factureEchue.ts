@@ -28,10 +28,10 @@ export function estBrouillonEchu(f: { status: string | null | undefined; date: s
 /** Échéance proposée : aujourd'hui + le délai habituel. */
 export const nouvelleEcheance = (aujourdhui: string): string => ajouterJours(aujourdhui, DELAI_PAIEMENT_JOURS);
 
-/** Échéance choisie : une vraie date, après aujourd'hui (jamais le jour même ni passée). */
+/** Échéance d'une facture qu'on émet : une vraie date, pas encore passée (le jour même : paiement à réception). */
 export function erreurEcheance(due: string, aujourdhui: string): string | null {
   const ok = /^\d{4}-\d{2}-\d{2}$/.test(due) && !Number.isNaN(Date.parse(`${due}T00:00:00Z`));
   if (!ok) return "Choisis une date d'échéance";
-  if (due <= aujourdhui) return "L'échéance doit être après aujourd'hui";
+  if (due < aujourdhui) return "Cette échéance est déjà passée";
   return null;
 }

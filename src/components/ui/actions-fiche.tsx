@@ -8,7 +8,7 @@ function Dessin({ icone: Icone, mot }: { icone: LucideIcon; mot: string }): Reac
   return (
     <>
       <Icone className="h-[22px] w-[22px]" />
-      <span className="max-w-full truncate leading-none">{mot}</span>
+      <span className="max-w-full truncate">{mot}</span>
     </>
   );
 }

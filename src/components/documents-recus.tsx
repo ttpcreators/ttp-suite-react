@@ -14,11 +14,9 @@ import { lazyImport } from "@/lib/appUpdate";
 import { readAttachment, type OutAttachment } from "@/lib/mailSend";
 import { natif } from "@/lib/natif";
 import { notifyAgency, notifyCreator } from "@/lib/push";
-import { DOC_MAX, rangerDocument } from "@/lib/rangerDocument";
+import { DOC_MAX, partagerDocument, rangerDocument } from "@/lib/rangerDocument";
 import { devinerRangement } from "@/lib/rangement";
-import { supabase } from "@/lib/supabase";
 import { useCreators } from "@/lib/useCreators";
-import { refreshNow } from "@/lib/useLive";
 import { titleCase } from "@/lib/utils";
 import type { MailPrefill } from "@/components/mail-tools";
 
@@ -31,7 +29,7 @@ const NewMailDialog = lazy(lazyImport(() => import("@/components/mail-tools").th
  * alors de le signer ou de l'enregistrer. Monté une fois par espace ; les autres pages lui confient
  * leurs documents par `demanderDocument` (src/lib/docASigner.ts).
  */
-type Fini = { fichier: File; id: string; joindre?: DocASigner["joindre"]; /** Créateur cité dans le nom : le document lui sera montré seulement si on le demande. */ pour?: string };
+type Fini = { fichier: File; id: string; joindre?: DocASigner["joindre"]; suite?: DocASigner["suite"]; /** Créateur cité dans le nom : le document lui sera montré seulement si on le demande. */ pour?: string };
 
 export default function DocumentsRecus({ role, nom = "", fondateur = false }: { role: "agence" | "createur"; nom?: string; fondateur?: boolean }) {
   const t = useT();
@@ -88,20 +86,22 @@ export default function DocumentsRecus({ role, nom = "", fondateur = false }: { 
     const type = doc.type ?? (ou.type === "autre" ? "contract" : ou.type);
     // Un document reçu peut parler de commission : il reste à l'agence tant qu'on ne le partage pas.
     const createur = agence ? (doc.createur ?? "") : nom;
-    const ligne = await rangerDocument({ fichier, nom: fichier.name.replace(/\.pdf$/i, ""), type, createur, collabId: doc.collabId, role });
+    const ligne = await (doc.ranger?.(fichier) ?? rangerDocument({ fichier, nom: fichier.name.replace(/\.pdf$/i, ""), type, createur, collabId: doc.collabId, source: doc.source, role }));
     if (!ligne) {
       // Signé mais pas enregistré : le travail n'est pas perdu, le fichier est donné tel quel.
       toast(t("Signé, mais pas enregistré : garde le fichier qui s'ouvre"), { variant: "warning" });
       return telechargerFichier(fichier);
     }
     prevenir(createur, fichier.name.replace(/\.pdf$/i, ""), ligne.id);
-    setFini({ fichier, id: ligne.id, joindre: doc.joindre, pour: createur ? undefined : ou.createur || undefined });
+    doc.fini?.({ ...ligne, fichier });
+    setFini({ fichier, id: ligne.id, joindre: doc.joindre, suite: doc.suite, pour: createur ? undefined : (doc.pour ?? ou.createur) || undefined });
   };
 
   const piece = (f: File): Promise<OutAttachment | null> => readAttachment(f).catch(() => null);
   const actionsFini = (f: Fini): LigneAction[] => [
     ...(f.joindre ? [{ key: "joindre", label: t("Joindre à ma réponse"), icon: Paperclip, onClick: () => { setFini(null); void piece(f.fichier).then((p) => p && f.joindre!(p)); } }] : []),
-    ...(agence && !f.joindre ? [{
+    ...(f.suite ? [{ key: "suite", label: f.suite.label, icon: Mail, onClick: () => { setFini(null); f.suite!.lancer(f); } }] : []),
+    ...(agence && !f.joindre && !f.suite ? [{
       key: "mail", label: t("Envoyer par mail"), icon: Mail, onClick: () => {
         setFini(null);
         void piece(f.fichier).then((p) => p && setMail({ key: `signe:${f.id}`, to: "", subject: f.fichier.name.replace(/\.pdf$/i, ""), body: "Bonjour,\n\nVoici le document signé.\n", attachments: [p], rev: Date.now() }));
@@ -110,12 +110,7 @@ export default function DocumentsRecus({ role, nom = "", fondateur = false }: { 
     ...(f.pour ? [{
       key: "donner", label: `Partager avec ${titleCase(f.pour)}`, icon: UserRound, onClick: () => {
         setFini(null);
-        void supabase.from("documents").update({ creator: f.pour }).eq("id", f.id).then(({ error }) => {
-          if (error) return void toast("Partage impossible, réessaie");
-          prevenir(f.pour!, f.fichier.name.replace(/\.pdf$/i, ""), f.id);
-          refreshNow();
-          toast(`Ajouté aux documents de ${titleCase(f.pour!)} ✓`);
-        });
+        void partagerDocument(f.id, f.pour!, f.fichier.name.replace(/\.pdf$/i, ""));
       },
     }] : []),
     { key: "partager", label: t("Ouvrir ou partager"), icon: Share2, onClick: () => { setFini(null); telechargerFichier(f.fichier); } },
@@ -170,7 +165,7 @@ export default function DocumentsRecus({ role, nom = "", fondateur = false }: { 
       )}
       {aSigner && (
         <Suspense fallback={null}>
-          <SignerDocument doc={aSigner} role={role} onClose={() => setASigner(null)} onFini={(f) => void signe(f)} />
+          <SignerDocument doc={aSigner} role={role} signataire={agence ? undefined : nom} onClose={() => setASigner(null)} onFini={(f) => void signe(f)} />
         </Suspense>
       )}
       {fini && (

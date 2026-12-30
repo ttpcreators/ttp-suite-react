@@ -1,4 +1,5 @@
-import { lireTrace, type Trace } from "../../supabase/functions/_shared/signature.ts";
+import { lireTrace, rogner, type Trace } from "../../supabase/functions/_shared/signature.ts";
+import { signatureAgence } from "./agencySignature";
 import { supabase } from "./supabase";
 
 /**
@@ -24,6 +25,22 @@ export async function lireSignatures(): Promise<Signatures> {
   const { data, error } = await supabase.from("signatures").select("signature, paraphe").eq("user_id", uid).maybeSingle<{ signature: unknown; paraphe: unknown }>();
   if (error) return ici;
   return { signature: lireTrace(data?.signature) ?? ici.signature, paraphe: lireTrace(data?.paraphe) ?? ici.paraphe };
+}
+
+/**
+ * La signature de l'agence (Paramètres › Signature) en tracé : proposée sur un contrat de l'app à qui
+ * n'a pas encore tracé la sienne. Ses courbes sont suivies point par point.
+ */
+export function traceAgence(): Trace | null {
+  const s = signatureAgence();
+  if (!s) return null;
+  const traits = s.paths.flatMap((d) => d.split(/(?=M)/)).map((d) => {
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    p.setAttribute("d", d);
+    const long = p.getTotalLength(), n = Math.min(400, Math.max(1, Math.ceil(long / 1.5)));
+    return Array.from({ length: n + 1 }, (_, i) => p.getPointAtLength((long * i) / n)).flatMap((q) => [q.x, q.y]);
+  });
+  return rogner(traits, 2.4);
 }
 
 /** Garde les deux tracés. Le compte d'abord ; l'appareil seulement si la base ne peut pas. */

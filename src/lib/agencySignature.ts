@@ -41,6 +41,7 @@ let current: SignatureData | null = null;
 export function setCurrentSignature(sig: SignatureData | null): void {
   current = sig;
 }
+export const signatureAgence = (): SignatureData | null => current;
 
 /** <img> de la signature pour le cadre de l'agence ("" si aucune ou désactivée). */
 export function sigImgHtml(): string {

@@ -1,4 +1,4 @@
-import { CONTRACT_CSS, contractArtTitle, contractHead, contractTitle, docHead, docToday, pdfFileTitle } from "./pdfDoc";
+import { contractArtTitle, contractDocHead, contractHead, contractTitle, docToday, pdfFileTitle } from "./pdfDoc";
 import { sigImgHtml } from "./agencySignature";
 import { buildRepresentation, CONDITIONS_TITLE } from "../../supabase/functions/_shared/representation.ts";
 import type { ContractSettings } from "../../supabase/functions/_shared/contractSettings.ts";
@@ -82,7 +82,7 @@ export function representationHTML(config: Record<string, string>, reglages?: Co
   const [headTitle, ...more] = c.title.split(/\s+—\s+/);
   const details = [...more.map(sentence), c.subtitle].filter(Boolean).join(" · ");
   const fileTitle = pdfFileTitle("Contrat de représentation", config.variante === "nonexclusif" ? "non exclusif" : "exclusif", config.talentNom);
-  return `${docHead(fileTitle, CONTRACT_CSS)}<body><div class="wrap ct">
+  return `${contractDocHead(fileTitle)}<body><div class="wrap ct">
 ${contractHead(c.entete.nom, c.entete.accroche, ["<b>Contrat de représentation</b>", esc(docToday()), "Confidentiel"])}
 ${contractTitle(sentence(headTitle || c.title), details)}
 <section class="ct-art" style="margin-top:9mm"><h2>Préambule</h2>${htmlBody(c.preambule)}</section>

@@ -1,4 +1,5 @@
 import { estMiseEnPageIphone } from "./appNative";
+import { sourceSignee } from "./fichierSur";
 import type { OutAttachment } from "./mailSend";
 
 /**
@@ -12,9 +13,21 @@ export type DocASigner = {
   lire: () => Promise<Blob>;
   type?: string;
   createur?: string | null;
+  /** Créateur à qui le proposer une fois signé (« Partager avec Léna »), sinon celui cité dans le nom. */
+  pour?: string | null;
   collabId?: string | null;
+  /** Sa ligne dans Documents : la copie signée s'en souvient (`sourceSignee`). */
+  source?: string;
   /** Le mail d'où il vient : le document signé peut s'y joindre. */
   joindre?: (piece: OutAttachment) => void;
+  /** Un contrat de l'app : signature, mention, date et paraphes se posent dès l'ouverture, il reste à vérifier. */
+  pret?: boolean;
+  /** Range le PDF signé à sa façon, au lieu d'ajouter une ligne dans Documents. */
+  ranger?: (fichier: File) => Promise<{ id: string; path: string } | null>;
+  /** Signé et rangé : la page qui l'a confié en prend note. */
+  fini?: (d: { id: string; path: string; fichier: File }) => void;
+  /** Proposé en premier une fois signé, à la place de « Envoyer par mail ». */
+  suite?: { label: string; lancer: (d: { id: string; fichier: File }) => void };
 };
 export type Demande = { quoi: "ranger"; fichier: File; joindre?: DocASigner["joindre"]; createur?: string | null; /** « Enregistrer » déjà choisi : droit au formulaire. */ direct?: boolean } | { quoi: "signer"; doc: DocASigner } | { quoi: "choisir" };
 
@@ -78,6 +91,19 @@ export function ecouterPieces(f: (p: OutAttachment) => void): () => void {
   const on = (e: Event) => f((e as CustomEvent<OutAttachment>).detail);
   window.addEventListener(JOINDRE, on);
   return () => window.removeEventListener(JOINDRE, on);
+}
+
+type Depose = { id?: string; name: string; path?: string | null; created_at?: string | null };
+/** Heure du fichier : elle est dans son nom (« 1798656697595-contrat.pdf ») et change quand il est remplacé. */
+const heureDuFichier = (d: Depose): number => Number(/(?:^|\D)(\d{13})(?!\d)/.exec(d.path?.split("/").pop() ?? "")?.[1]) || Date.parse(d.created_at ?? "") || 0;
+/** Ce document a déjà sa version « (signé) », arrivée après lui. Un contrat modifié depuis est de nouveau à signer. */
+export function dejaSigne(doc: Depose, docs: readonly Depose[]): boolean {
+  const attendu = `${doc.name.trim().replace(/\.(pdf|html?|png|jpe?g|webp)$/i, "")} (signé)`.toLowerCase();
+  return docs.some((d) => {
+    if (heureDuFichier(d) <= heureDuFichier(doc)) return false;
+    const source = sourceSignee(d.path);
+    return source ? source === doc.id : d.name.trim().toLowerCase() === attendu;
+  });
 }
 
 /** Ce que l'app sait signer : un PDF, une photo, un contrat fait dans l'app. */
