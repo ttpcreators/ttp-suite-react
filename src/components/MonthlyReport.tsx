@@ -10,7 +10,6 @@ import { rapportPdf } from "@/lib/rapportPdf";
 import { buildMonthlyReport, currentMonth, monthLabel, phraseDuMois, shiftMonth, type MonthlyReport as Report, type PlatformStat, type ReportData } from "@/lib/monthlyReport";
 import { useLang, useT, type Lang } from "@/lib/i18n";
 import { JaugeObjectif } from "@/components/jauge-objectif";
-import { CarteTotal } from "@/components/ui/carte-total";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingRows } from "@/components/ui/loading";
