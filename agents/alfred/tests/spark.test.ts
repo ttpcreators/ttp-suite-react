@@ -1,9 +1,29 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { boiteAutorisee, boiteDeLien, boiteDePortee, filtrerComptes, filtrerReunions, lireArgs, listeBoites, refusPortees } from "../spark.mjs";
+import { avecSpark, boiteAutorisee, boiteDeLien, boiteDePortee, filtrerComptes, filtrerReunions, lireArgs, listeBoites, refusPortees } from "../spark.mjs";
 
 const lien = (boite: string) =>
   `https://sparkmailapp.com/dpl/bl?token=${encodeURIComponent(Buffer.from(`A:${boite};ID:abc@mail.example.com;gID:123`).toString("base64"))}`;
+
+describe("Alfred : Spark fermé", () => {
+  const ferme = Object.assign(new Error("Command failed"), { stderr: "Error: Spark Desktop is not running" });
+  it("l'ouvre et relance la commande", async () => {
+    let essais = 0;
+    let ouvertures = 0;
+    const r = await avecSpark(async () => { if (++essais < 3) throw ferme; return "ok"; }, async () => { ouvertures++; }, 1);
+    expect([r, essais, ouvertures]).toEqual(["ok", 3, 1]);
+  });
+  it("l'ouvre aussi quand le message est inconnu mais que le programme n'est pas lancé", async () => {
+    let essais = 0;
+    const r = await avecSpark(async () => { if (++essais < 2) throw new Error("???"); return "ok"; }, async () => {}, 1, async () => false);
+    expect([r, essais]).toEqual(["ok", 2]);
+  });
+  it("ne relance jamais une autre erreur (un brouillon ne part pas en double)", async () => {
+    let essais = 0;
+    await expect(avecSpark(async () => { essais++; throw new Error("Permission denied"); }, async () => {}, 1)).rejects.toThrow("Permission denied");
+    expect(essais).toBe(1);
+  });
+});
 
 describe("Alfred : Spark limité aux boîtes de TTP Creators", () => {
   const liste = listeBoites("contact.lea@example.com, Nova.Pro@example.com  pas-une-adresse");
