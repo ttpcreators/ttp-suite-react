@@ -1097,4 +1097,6 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "À proposer": "To suggest",
   "Écrit": "Written",
   "À écrire": "To write",
+  "Aucun chiffre pour l'instant": "No numbers yet",
+  "Envoie tes stats, ton agence les ajoute ici.": "Send your stats, your agency adds them here.",
 };

@@ -3202,6 +3202,30 @@ export function CreatorSpace({
   const suiteDepart = carteHaut?.type === "tache" ? aFaireDepart.filter((x) => x.id !== carteHaut.tache.id) : aFaireDepart;
   const resteDepart = (etapes ?? []).filter((e) => e.etat === "a_faire").length;
   // Contact de la marque : uniquement les contacts du créateur lui-même (RLS).
+  const abonnesTotal = totalFollowers || toNum(creator?.followers) || 0;
+  const ongletsInfos = (
+    <Tabs
+      size="sm"
+      fullWidth
+      label={t("Mes infos")}
+      value={infoTab}
+      onValueChange={(v) => setInfoTab(v as "stats" | "coord")}
+      items={[{ value: "coord", label: t("Coordonnées") }, { value: "stats", label: t("Statistiques") }]}
+    />
+  );
+  const lignesCoord = (
+    <>
+      {coordRow(t("Ville"), creator?.ville ?? null)}
+      {coordRow(t("Téléphone"), creator?.phone ?? null, true)}
+      {coordRow(t("SIREN"), creator?.siren ?? null, true)}
+      {coordRow(t("Naissance"), frDate(creator?.birth))}
+      {coordRow(t("Instagram"), creator?.instagram ?? null, true)}
+      {coordRow(t("TikTok"), creator?.tiktok ?? null, true)}
+      {coordRow(t("Mail perso"), creator?.email ?? null, true, true)}
+      {coordRow(t("Mail pro"), creator?.email_pro ?? null, true, true)}
+      {coordRow(t("Adresse"), creator?.address ?? null, true, true)}
+    </>
+  );
   /** L'échéance d'une collab dans l'agenda du téléphone. */
   const ajouterCollab = (m: Mission) =>
     void ajouterAgenda({
@@ -3924,7 +3948,7 @@ export function CreatorSpace({
             ) : (
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {myDebriefs.map((d, i) => natif ? (
-                  <section key={i} data-cote="long" className="tuile-verre rounded-[24px] p-4">
+                  <section key={i} data-cote="gauche" className="tuile-verre rounded-[24px] p-4">
                     <div className="px-1">
                       <h2 className="truncate text-[20px] font-semibold leading-tight tracking-[-0.015em] text-foreground">{d.brand}</h2>
                       {connu(d.period) && <p className="mt-0.5 text-[13px] text-muted-foreground">{d.period}</p>}
@@ -5062,8 +5086,26 @@ export function CreatorSpace({
           {/* Media kit — la créatrice consulte SA page publique générée */}
           {tab === "mediakit" && (
             <div className="space-y-4">
+              {/* App iPhone : la page dans un cadre de verre, « Ouvrir » dessous, le reste en carrés. */}
+              {natif && mkLive === true && mkUrl && (
+                <>
+                  <section data-cote="gauche" className="tuile-verre rounded-[24px] p-3">{/* carte haute : le reflet « long » n'irait pas jusqu'aux bords */}
+                    <div className="overflow-hidden rounded-[16px]"><ScaledPreview src={mkUrl} title={t("Mon media kit")} height="46vh" /></div>
+                    <a href={lienInterne(mkUrl)} target="_blank" rel="noreferrer" className="mt-3 flex h-[50px] w-full items-center justify-center rounded-full bg-primary px-6 text-[15px] text-primary-foreground transition-opacity active:opacity-80">
+                      {t("Ouvrir")}
+                    </a>
+                  </section>
+                  <ActionsFiche
+                    actions={[
+                      ...(canShare ? [{ mot: t("Partager"), icone: Share, onClick: () => shareMediakit(mkUrl) }] : []),
+                      { mot: t("Copier"), nom: t("Copier le lien"), icone: Copy, onClick: () => { void navigator.clipboard?.writeText(mkUrl); toast(t("Lien copié ✓")); } },
+                      ...(creator?.mediakit?.ugc?.enabled ? [{ mot: t("Kit UGC"), icone: Clapperboard, onClick: () => openExternal(lienInterne(`${mkUrl}ugc/`)) }] : []),
+                    ]}
+                  />
+                </>
+              )}
               {/* Téléphone : tant que la page n'est pas en ligne, le message du dessous dit déjà tout. */}
-              <div className={cn("flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-border bg-surface shadow-card p-4", mkLive !== true && "max-md:hidden")}>
+              <div className={cn("flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-border bg-surface shadow-card p-4", (natif || mkLive !== true) && "max-md:hidden")}>
                 <div className="min-w-0">
                   <div className="text-sm font-medium">{t("Mon media kit")}</div>
                   <div className="mt-0.5 text-[11px] text-faint max-md:text-[13px]">
@@ -5123,7 +5165,7 @@ export function CreatorSpace({
 
               {/* Aperçu intégré de la page publique (le bouton « Télécharger en PDF »
                   vit dans la page elle-même — pas de lien PDF en dur, il est versionné). */}
-              {mkLive === true && mkUrl ? (
+              {mkLive === true && mkUrl ? !natif && (
                 <div className="overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
                   {/* Desktop : iframe pleine largeur. Mobile : rendu paysage « ordinateur » mis à l'échelle. */}
                   <iframe title={t("Mon media kit")} src={mkUrl} className="hidden h-[68vh] w-full bg-white md:block" />
@@ -5368,7 +5410,51 @@ export function CreatorSpace({
           {/* Gains (ex-Facturation) : à recevoir, encaissé, à venir, historique + dépôt de facture.
               Calculs purs : src/lib/creatorGains.ts (le rouge = argent en retard, seulement). */}
           {/* Mes informations : coordonnées + chiffres, modifiables */}
-          {tab === "infos" && (
+          {tab === "infos" && natif && !editing && (
+            <div className="flex flex-col gap-4">
+              {ongletsInfos}
+              {infoTab === "coord" ? (
+                <Card index={0}><div className="-my-2 divide-y divide-border/70">{lignesCoord}</div></Card>
+              ) : abonnesTotal > 0 || encaisse > 0 ? (
+                <>
+                  <CarteTotal
+                    label={abonnesTotal > 0 ? t("Abonnés cumulés") : t("Encaissé pour toi")}
+                    valeur={abonnesTotal > 0 ? new Intl.NumberFormat(locale).format(abonnesTotal) : formatEuro(encaisse)}
+                    note={abonnesTotal > 0 && platformLatest.length > 1 ? t("{n} réseaux", { n: platformLatest.length }) : undefined}
+                    blocs={[
+                      ...(abonnesTotal > 0 && encaisse > 0 ? [{ label: t("Encaissé pour toi"), valeur: formatEuro(encaisse) }] : []),
+                      ...(platformLatest.length === 1 && toNum(platformLatest[0].er) != null
+                        ? [{ label: t("Engagement {platform}", { platform: platformLatest[0].platformLabel }), valeur: platformLatest[0].er }]
+                        : platformLatest.length === 0 && toNum(creator?.er) != null ? [{ label: t("Engagement"), valeur: String(creator?.er) }] : []),
+                    ]}
+                  />
+                  {platformLatest.length > 1 && (
+                    <section>
+                      <h2 className="mb-2 px-1 text-[17px] font-medium leading-tight text-foreground">{t("Engagement par plateforme")}</h2>
+                      <div className="lignes overflow-hidden rounded-[20px] border border-border bg-surface shadow-card iphone:[--retrait:52px]">
+                        {platformLatest.map((e, i) => (
+                          <div key={e.platform} className={cn("flex min-h-[52px] items-center gap-3 px-4 py-2", i > 0 && "border-t border-border")}>
+                            <PlatformIcon platform={e.platform} className="h-6 w-6 shrink-0" />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[15px] leading-snug text-foreground">{e.platformLabel}</span>
+                              {toNum(e.followers) ? <span className="block text-[13px] text-muted-foreground">{t("{n} abonnés", { n: fmtCompact(toNum(e.followers) as number) })}</span> : null}
+                            </span>
+                            <span className="shrink-0 text-[15px] font-medium tabular-nums text-foreground">{e.er}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                </>
+              ) : (
+                <EmptyState className={CARTE_VIDE} icon={BarChart3} title={t("Aucun chiffre pour l'instant")} text={t("Envoie tes stats, ton agence les ajoute ici.")} action={{ label: t("Envoyer mes stats"), onClick: () => setStatsModalOpen(true) }} />
+              )}
+              <button type="button" onClick={startEdit} disabled={!creator} className="flex h-[50px] w-full items-center justify-center rounded-full bg-primary px-6 text-[15px] text-primary-foreground transition-opacity active:opacity-80 disabled:opacity-50">
+                {t("Modifier")}
+              </button>
+            </div>
+          )}
+          {tab === "infos" && !(natif && !editing) && (
             <div className="flex flex-col gap-4">
               <Card index={0}>
                 <div className="mb-4 flex items-center justify-between gap-3">
@@ -5429,15 +5515,7 @@ export function CreatorSpace({
                   </div>
                 ) : (
                   <>
-                    <Tabs
-                      size="sm"
-                      fullWidth
-                      className="mb-4"
-                      label={t("Mes infos")}
-                      value={infoTab}
-                      onValueChange={(v) => setInfoTab(v as "stats" | "coord")}
-                      items={[{ value: "coord", label: t("Coordonnées") }, { value: "stats", label: t("Statistiques") }]}
-                    />
+                    <div className="mb-4">{ongletsInfos}</div>
 
                     <AnimatePresence mode="wait" initial={false}>
                       {infoTab === "stats" ? (
@@ -5499,15 +5577,7 @@ export function CreatorSpace({
                           transition={{ duration: 0.2 }}
                           className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 max-sm:gap-0 max-sm:divide-y max-sm:divide-border/70"
                         >
-                          {coordRow(t("Ville"), creator?.ville ?? null)}
-                          {coordRow(t("Téléphone"), creator?.phone ?? null, true)}
-                          {coordRow(t("SIREN"), creator?.siren ?? null, true)}
-                          {coordRow(t("Naissance"), frDate(creator?.birth))}
-                          {coordRow(t("Instagram"), creator?.instagram ?? null, true)}
-                          {coordRow(t("TikTok"), creator?.tiktok ?? null, true)}
-                          {coordRow(t("Mail perso"), creator?.email ?? null, true, true)}
-                          {coordRow(t("Mail pro"), creator?.email_pro ?? null, true, true)}
-                          {coordRow(t("Adresse"), creator?.address ?? null, true, true)}
+                          {lignesCoord}
                         </motion.div>
                       )}
                     </AnimatePresence>
