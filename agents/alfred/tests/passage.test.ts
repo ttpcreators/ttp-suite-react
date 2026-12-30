@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { bilanConso, ligneConso, manquants, numeroter, decider, heureReprise, lireReprise, lireSortie, messageAttente, messageEchec, oublierRepriseSi, VEILLE, VIGIE, quand, repriseDue } from "../passage.mjs";
+import { aJuger, bilanConso, ligneConso, manquants, numeroter, decider, heureReprise, lireReprise, lireSortie, messageAttente, messageEchec, oublierRepriseSi, VEILLE, VIGIE, quand, repriseDue } from "../passage.mjs";
 
 // Mercredi 12 novembre 2026, 12 h 56 (heure locale).
 const MAINTENANT = new Date(2026, 10, 12, 12, 56).getTime();
@@ -209,5 +209,21 @@ describe("rien d'oublié : messages numérotés et cochés", () => {
     expect(manquants(texte, "n° 1 · répondu\nn° 3 · rien à répondre")).toEqual([{ n: 2, debut: "Facture Léa ?" }]);
     expect(manquants(texte, "")).toHaveLength(3);
     expect(manquants(texte, "n°1 répondu, n° 2 fait, n° 3 rien")).toEqual([]);
+  });
+});
+
+describe("ce qui décide du modèle", () => {
+  const carte = "(en réponse à ton message : « Nova propose 600 €, on tient notre prix ? »)";
+  const lu = (dit: string) => aJuger(`[30/12 17:00] (message n° 1) ${carte}\n${dit}\n\n`);
+  it.each(["ok", "Oui, envoie", "C’est fait", "oui nova (bouton « Oui, 750 € »)", "Déjà fait"])("un simple accord : la carte citée ne compte pas (%s)", (dit) => {
+    expect(lu(dit)).not.toContain("notre prix");
+    expect(lu(dit)).toContain(dit);
+  });
+  it.each(["propose plutôt 700", "oui 750 pour Nova", "oui mais rends le mail plus ferme sur les droits, et rappelle nos conditions", "non", "okapi"])("autre chose : tout compte (%s)", (dit) => expect(lu(dit)).toContain("notre prix"));
+  it("les autres messages du passage restent entiers", () => {
+    const t = aJuger(`[30/12 17:00] ${carte}\nok\n\n[30/12 17:01] fais le devis de Nova\n\n`);
+    expect(t).not.toContain("notre prix");
+    expect(t).toContain("fais le devis");
+    expect(aJuger("")).toBe("");
   });
 });
