@@ -15,7 +15,10 @@ Règles à garder :
 
 - `IosNavBar` : le titre est centré s'il a la place, sinon il glisse vers la gauche puis se coupe.
 - Zones de toucher de 44 px : posées par `src/index.css`. Un interrupteur (`role="switch"`) et un
-  bouton en `size-N` gardent leur dessin ; seule leur zone invisible grandit.
+  bouton en `size-N` gardent leur dessin ; seule leur zone invisible grandit. Un bouton qui reçoit cette
+  zone doit être positionné (`relative`), sinon elle s'échappe et recouvre toute la page : c'était le
+  bug du Planning (« Jour », « Semaine » et « Mois » ouvraient « Liste »), du 29 au 31/12/2026.
+  `src/lib/zonesToucher.test.ts` le vérifie.
 - Clavier : `src/lib/iosUi.ts` pose `kb-sheet`, `--kb-top` et `--kb-h` ; une nouvelle fenêtre passe par
   `Overlay` ou `Popover` et n'a rien à faire de plus.
 - Conversation ou fil ouvert : `data-mail-open` sur le bloc masque le titre et les onglets de la page.
