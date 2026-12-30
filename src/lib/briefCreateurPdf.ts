@@ -95,6 +95,8 @@ const ordre = (x: string) => {
 /** Dans un script, ce qui se dit (entre guillemets) ressort de ce qui se montre. */
 const CITATION = /[«“"]\s?([^«»“”"]{2,}?)\s?[»”"]/g;
 const paroles = (x: string) => esc(x.replace(CITATION, (m) => `\u0001${m}\u0002`)).replace(/\s*\u0001/g, " <q>").replace(/\u0002\s*/g, "</q> ").trim().replace(/^<q>/, '<q class="un">');
+/** « 45 s », « 10 % » : le nombre et son unité restent sur la même ligne. */
+const soude = (x: string) => x.replace(/(\d) (?=(?:s|h|j|min|sec|mn|cm|kg|k|M|€|%)(?![\p{L}\d]))/gu, "$1\u00a0");
 const majuscule = (x: string) => x.charAt(0).toLocaleUpperCase("fr") + x.slice(1);
 
 /** Nombre de lignes à l'impression, pour choisir la taille et couper les pages (un PDF ne défile pas). */
@@ -170,13 +172,13 @@ export function pagesDeScript(texte: string, place = 26, parLigne = 62): string[
 }
 
 export function briefCreateurPdf(b: BriefAPresenter, nom: string, t: T, lang: "fr" | "en", o: { photo?: string | null } = {}): string {
-  const dit = (x: string | null | undefined) => (x && x.trim() !== "—" ? x.trim() : "");
+  const dit = (x: string | null | undefined) => (x && x.trim() !== "—" ? soude(x.trim()) : "");
   const marque = dit(b.brand) || t("Ta collab");
   const r = parseResume(b.resume);
-  const faire = r?.faire ?? [];
-  const eviter = r?.eviter ?? [];
-  const mentions = r?.mentions ?? [];
-  const livrables = r?.livrables.length ? r.livrables : dit(b.deliverables) ? [dit(b.deliverables)] : [];
+  const faire = (r?.faire ?? []).map(soude);
+  const eviter = (r?.eviter ?? []).map(soude);
+  const mentions = (r?.mentions ?? []).map(soude);
+  const livrables = r?.livrables.length ? r.livrables.map(soude) : dit(b.deliverables) ? [dit(b.deliverables)] : [];
   const resumeLivre = accorde(dit(b.deliverables)).replace(/(\p{L})\s+(?=\d+\s+sets? de )/giu, "$1, ");
   const iso = toISODate(b.due);
   const jour = iso ? new Date(`${iso}T12:00:00`).toLocaleDateString(lang === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "long" }) : dit(b.due);

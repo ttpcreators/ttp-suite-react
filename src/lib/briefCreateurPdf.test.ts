@@ -52,6 +52,9 @@ describe("brief du créateur en PDF", () => {
     expect(h).toContain("Filmer dehors");
     expect(h).toContain("Ce que tu fais");
   });
+  it("un nombre ne se sépare pas de son unité", () => {
+    expect(briefCreateurPdf({ ...base, deliverables: "1 Reel de 45 s minimum" }, "Nina Valois", fr, "fr")).toContain("de 45\u00a0s minimum");
+  });
   it("une vidéo UGC ne se publie pas", () => {
     expect(briefCreateurPdf({ ...base, deliverables: "6 contenus UGC" }, "Nina Valois", fr, "fr")).toContain("Rien à publier");
     expect(briefCreateurPdf(base, "Nina Valois", fr, "fr")).not.toContain("Rien à publier");
