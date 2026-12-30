@@ -2,6 +2,7 @@ import { supabase } from "./supabase";
 import { loadAvoirs } from "./avoir";
 import { cheminPdf, docAvoir, docFigee, nomPdf, type DocEmis, type FactureFigee } from "./factureFigee";
 import type { AvoirContenu } from "./factureHtml";
+import { copierDansDrive } from "./driveDb";
 import { base64EnFichier } from "./fichierNavigateur";
 import { dejaEmise } from "../../supabase/functions/_shared/factureNumero.ts";
 
@@ -46,8 +47,8 @@ const enCours = new Map<string, Promise<string | null>>();
 let file: Promise<unknown> = Promise.resolve();
 
 /**
- * Fabrique le PDF d'une facture figée ou d'un avoir et le range pour toujours (stockage, dossier factures/ ;
- * la copie de nuit l'envoie dans Drive). Rend son chemin, ou null : réessayé au prochain rattrapage.
+ * Fabrique le PDF d'une facture figée ou d'un avoir et le range pour toujours (stockage, dossier factures/),
+ * puis l'envoie dans Drive. Rend son chemin, ou null : réessayé au prochain rattrapage.
  */
 export function rangerPdf(d: DocEmis): Promise<string | null> {
   const deja = enCours.get(d.id);
@@ -70,6 +71,7 @@ async function fabriquerEtRanger(d: DocEmis): Promise<string | null> {
   if (envoi.error && !/exist|duplicate/i.test(envoi.error.message)) throw new Error(envoi.error.message);
   const { data, error } = await supabase.rpc("facture_pdf", { p_id: d.id, p_path: chemin });
   if (error) throw new Error(error.message);
+  copierDansDrive(chemin);
   return typeof data === "string" ? data : null;
 }
 

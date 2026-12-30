@@ -17,10 +17,13 @@ import { FileCard, fileFormatOf, type FormatFileProps } from "@/components/ui/fi
 import { ActionMenu } from "@/components/ui/action-menu";
 import { dbInsert, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
+import { toastTrashed } from "@/lib/trashUndo";
 import { toast } from "@/components/ui/toast";
 import { useCreators } from "@/lib/useCreators";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { demanderDocument, signable } from "@/lib/docASigner";
+import { actionDrive, BoutonDrive } from "@/components/voir-drive";
+import { useDrive } from "@/lib/driveDb";
 import { documentsEmis } from "@/lib/factureFigeeDb";
 import { notifyCreator } from "@/lib/push";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
@@ -132,6 +135,7 @@ export function Documents() {
   const { query } = useSearch();
   const [pageQ, setPageQ] = useState("");
   const live = useLiveKey();
+  const drive = useDrive();
   const creators = useCreators();
   const photoOf = (name: string) => creators.find((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase())?.photo_url ?? null;
   // Dépôts d'un créateur pas encore vus par l'agence (repère « document », SQL 2026-11-27) :
@@ -372,7 +376,7 @@ export function Documents() {
       return;
     }
     setRows((prev) => (prev ?? []).filter((r) => r.id !== row.id));
-    toast("Déplacé dans la corbeille");
+    toastTrashed("documents", row.id, () => setRows((prev) => [row, ...(prev ?? []).filter((r) => r.id !== row.id)]));
   };
 
   const formatDate = (value: string) => {
@@ -450,9 +454,10 @@ export function Documents() {
                   ...(!row.emis && signable(row.path) && !isExternalUrl(row.path) ? [{ key: "sign", label: "Signer", icon: FileSignature, onClick: () => signer(row) }] : []),
                   { key: "share", label: "Partager le lien", icon: Share2, onClick: () => share(row) },
                   { key: "download", label: "Télécharger", icon: Download, onClick: () => openDoc(row) },
+                  ...actionDrive(drive.lien(row.path)),
                 ]
               : []),
-            ...(row.emis ? [] : [{ key: "delete", label: "Supprimer", icon: Trash2, danger: true, onClick: () => del(row), confirm: { title: "Supprimer le document", message: `Supprimer « ${row.name} » ? Cette action est irréversible.` } }]),
+            ...(row.emis ? [] : [{ key: "delete", label: "Supprimer", icon: Trash2, danger: true, onClick: () => void del(row) }]),
           ]}
         />
       </li>
@@ -465,7 +470,10 @@ export function Documents() {
         <div className="text-sm text-muted-foreground">
           {rows === null ? <LoadingBar className="inline-block h-3 w-24 align-middle" /> : `${rows.length} document${rows.length > 1 ? "s" : ""}`}
         </div>
-        <AddButton label="Document" onClick={() => setFormOpen(true)} />
+        <div className="flex items-center gap-2">
+          <BoutonDrive dossier={drive.dossier} />
+          <AddButton label="Document" onClick={() => setFormOpen(true)} />
+        </div>
       </PageHeaderRow>
 
       <InlineForm open={formOpen} title="Ajouter un document" onClose={() => setFormOpen(false)} onSubmit={submit} submitLabel={busy ? "Envoi…" : "Téléverser"}>

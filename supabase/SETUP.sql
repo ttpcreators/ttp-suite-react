@@ -7414,7 +7414,8 @@ drop policy if exists sans_freelance on public.fichiers_copies;
 create policy sans_freelance on public.fichiers_copies as restrictive for all to authenticated
   using (not (select public.is_freelance())) with check (not (select public.is_freelance()));
 
-create or replace function public.fichiers_a_copier(p_max integer default 40)
+drop function if exists public.fichiers_a_copier(integer); -- première version, sans p_chemin
+create or replace function public.fichiers_a_copier(p_max integer default 40, p_chemin text default null)
 returns table (chemin text, octets bigint, mime text, depose_le timestamptz, createur text, type text, nom text, marque text, essais integer)
 language sql stable security definer set search_path = public, pg_temp as $$
   select o.name, nullif(o.metadata->>'size', '')::bigint, o.metadata->>'mimetype', o.created_at,
@@ -7439,12 +7440,15 @@ language sql stable security definer set search_path = public, pg_temp as $$
      -- Ni les logos des signatures de mails, ni la mémoire d'Alfred, ni les dossiers vides.
      and o.name !~ '^(signatures|alfred/(historique|dernier))/'
      and o.name !~ '(^|/)\.[^/]*$'
+     -- Un contrat pas encore signé est une page de l'app, illisible dans Drive : c'est son PDF signé qui y va.
+     and o.name !~ '^contracts/[^/]+\.html?$'
+     and (p_chemin is null or o.name = p_chemin)
      and (f.cle is null or (f.etat = 'echec' and f.essais < 5 and f.maj_le < now() - interval '20 hours'))
    order by coalesce(f.essais, 0), o.created_at, o.name
    limit greatest(1, least(coalesce(p_max, 40), 500));
 $$;
-revoke all on function public.fichiers_a_copier(integer) from public, anon, authenticated;
-grant execute on function public.fichiers_a_copier(integer) to service_role;
+revoke all on function public.fichiers_a_copier(integer, text) from public, anon, authenticated;
+grant execute on function public.fichiers_a_copier(integer, text) to service_role;
 
 create or replace function public.copie_fichiers_bilan() returns jsonb
   language sql stable security definer set search_path = public, pg_temp as $$
@@ -7460,6 +7464,22 @@ create or replace function public.copie_fichiers_bilan() returns jsonb
 $$;
 revoke all on function public.copie_fichiers_bilan() from public, anon, authenticated;
 grant execute on function public.copie_fichiers_bilan() to service_role;
+
+-- « Voir dans Drive » : pour un fondateur, où est chaque fichier de l'app dans Drive, par chemin et par
+-- document. Vide pour tout autre compte.
+create or replace function public.liens_drive() returns jsonb
+  language sql stable security definer set search_path = public, pg_temp as $$
+  select coalesce(jsonb_object_agg(k.cle, f.drive_id), '{}'::jsonb)
+    from public.fichiers_copies f
+    cross join lateral (
+      select substr(f.cle, 5) as cle
+      union
+      select d.id::text from public.documents d where d.path = substr(f.cle, 5)
+    ) k
+   where f.source = 'app' and f.etat in ('copie', 'doublon') and f.drive_id is not null and (select public.is_founder());
+$$;
+revoke all on function public.liens_drive() from public, anon;
+grant execute on function public.liens_drive() to authenticated, service_role;
 
 -- Espace créateur › Accueil › « Mails envoyés pour toi » (sql/2026-12-30-mails-pour-createur.sql) :
 -- combien de mails l'agence a envoyés pour lui, à combien de marques, combien ont répondu, sur 30 et

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  aAlerter, aCopier, createurDuMail, dejaFait, dossiersDe, etatRecent, fenetre, genreDe, ligneEtatCopie, nomDrive, nomLisible, octetsDeBase64, piecesDuMail, requeteMails, texteRecherche, type Reperes,
+  aAlerter, aCopier, contratsConnus, createurDuMail, dejaFait, dossiersDe, etatRecent, fenetre, genreDe, jourParis, ligneEtatCopie, nomDrive, nomLisible, octetsDeBase64, pdfDuContrat, piecesDuMail, requeteMails, texteRecherche, type Reperes,
 } from "./copieFichiers.ts";
 
 describe("genreDe : le type d'un fichier", () => {
@@ -178,5 +178,43 @@ describe("les passages d'une même nuit", () => {
     expect(aAlerter({ ok: false, dernierOk: iso(-27) }, h(0))).toBe(true);
     expect(aAlerter({ ok: false, dernierOk: iso(-27), alerte: iso(-1) }, h(0))).toBe(false);
     expect(aAlerter({ ok: true, dernierOk: iso(-27) }, h(0))).toBe(false);
+  });
+});
+
+describe("factures et contrats de l'app", () => {
+  it("une facture émise va dans « Factures », et garde le tiret de son numéro", () => {
+    expect(genreDe({ chemin: "factures/2026/facture-2026-014-maison-alba-x-lea-exemple.pdf" })).toBe("facture");
+    expect(nomLisible("factures/2026/facture-2026-014-maison-alba.pdf")).toBe("Facture 2026-014 maison alba.pdf");
+    expect(nomLisible("contrats/releve-2026-12-29.pdf")).toBe("Releve 2026 12 29.pdf");
+  });
+  it("la copie signée par un créateur perd sa marque technique", () => {
+    expect(nomLisible("creator-uploads/u1/1766990000000-de-b9e3309c-2222-4333-8444-555566667777-contrat-lea.pdf")).toBe("Contrat lea.pdf");
+  });
+  it("un nom tout en majuscules s'écrit comme les autres", () => {
+    expect(dossiersDe({ createur: "LÉA D'EXEMPLE", genre: "contrat" })).toEqual(["Léa D'Exemple", "Contrats"]);
+    expect(dossiersDe({ createur: "Léa McExemple", genre: "contrat" })[0]).toBe("Léa McExemple");
+  });
+  it("retrouve la marque, le créateur et la date d'un contrat signé", () => {
+    const { parDocument, parChemin } = contratsConnus(
+      [
+        { id: "c1", ctType: "marque", ctName: "Léa Exemple", brand: "Maison Alba", docSigne: "d1", docFinal: "d2", html: "<title>Contrat · Maison Alba &amp; Léa</title>", statusAt: Date.parse("2026-12-30T10:00:00Z") },
+        { id: "c2", ctType: "apporteur", ctName: "Studio Nord", brand: "Studio Nord" },
+        { id: "c3", ctType: "ugc", ctName: "Externe", brand: "Lumen", ts: Date.parse("2026-11-02T10:00:00Z") },
+        null, "x",
+      ],
+      [{ id: "r1", creator: "Léa Exemple", title: "Contrat de représentation · Léa Exemple", createdAt: "2026-06-30T22:30:00Z" }],
+    );
+    expect(parDocument.get("d1")).toEqual({ createur: "Léa Exemple", marque: "Maison Alba" });
+    expect(parDocument.get("d2")).toEqual(parDocument.get("d1"));
+    expect(parChemin.get("contracts/c1.pdf")).toEqual({ createur: "Léa Exemple", marque: "Maison Alba", nom: "Contrat · Maison Alba & Léa (non signé)", jour: "2026-12-30" });
+    expect(parChemin.get(pdfDuContrat("c2"))?.createur).toBeNull();
+    expect(parChemin.get(pdfDuContrat("c3"))).toMatchObject({ createur: null, nom: "Contrat (non signé)", jour: "2026-11-02" });
+    expect(parChemin.get(pdfDuContrat("r1"))).toEqual({ createur: "Léa Exemple", marque: null, nom: "Contrat de représentation · Léa Exemple (non signé)", jour: "2026-07-01" });
+    expect(contratsConnus(undefined, null).parChemin.size).toBe(0);
+  });
+  it("le jour est celui de Paris, et une date illisible n'en invente pas", () => {
+    expect(jourParis("2026-12-31T23:30:00Z")).toBe("2027-01-01");
+    expect(jourParis(Date.parse("2026-06-30T10:00:00Z"))).toBe("2026-06-30");
+    for (const v of ["", "bientôt", null, undefined, {}]) expect(jourParis(v)).toBe("");
   });
 });

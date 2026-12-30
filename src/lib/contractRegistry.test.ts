@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildCategories, buildRows, countByStatus, filterRows, findBrandContact, normStatus, rowName, sortRows } from "./contractRegistry";
+import { buildCategories, buildRows, contratsSansPdf, countByStatus, filterRows, findBrandContact, normStatus, rowName, sortRows } from "./contractRegistry";
 
 const brandHist = [
   { id: "b1", ts: Date.UTC(2026, 9, 10), ctType: "marque", ctName: "ROMANE", brand: "Saucony", ref: "TTP-2026-118", title: "Contrat de partenariat commercial", html: "<p>1</p>", status: "signed" },
@@ -89,5 +89,20 @@ describe("registre des contrats : rien de signé ne disparaît (audit 2026-11-11
     expect(out.some((id) => id.startsWith("s"))).toBe(false);
     // Signé par l'agence ou envoyé : il compte autant qu'un contrat signé.
     expect(historyOverflow(pending.map((p, i) => ({ ...p, [i % 2 ? "signeLe" : "envoyeLe"]: 1 })))).toEqual([]);
+  });
+});
+
+describe("contratsSansPdf : les contrats signés hors de l'app, pour Drive", () => {
+  const marque = (o: Record<string, unknown>) => ({ id: "c1", ctType: "marque", ctName: "Léa", brand: "Nova", ref: "TTP-2026-001", ts: 1, html: "<p>contrat</p>", status: "signed", ...o });
+  const repr = (o: Record<string, unknown>) => ({ id: "r1", creator: "Léa", title: "Contrat de représentation · Léa", createdAt: "2026-06-30T10:00:00Z", path: "contracts/lea.html", config: {}, status: "signed", ...o });
+  it("prend un contrat signé sans PDF, et lui seul", () => {
+    expect(contratsSansPdf([marque({})], [repr({})]).sort((a, b) => a.id.localeCompare(b.id))).toEqual([
+      { id: "c1", html: "<p>contrat</p>", path: "" },
+      { id: "r1", html: "", path: "contracts/lea.html" },
+    ]);
+  });
+  it("laisse un contrat qui a déjà son PDF signé, qui n'est pas signé, ou dont il ne reste rien", () => {
+    expect(contratsSansPdf([marque({ docFinal: "d1" }), marque({ id: "c2", docSigne: "d2", signeLe: 5 }), marque({ id: "c3", status: "pending" }), marque({ id: "c4", html: "" }), marque({ id: "../c5" })], [repr({ path: "contracts/lea.pdf" })])).toEqual([]);
+    expect(contratsSansPdf(undefined, null)).toEqual([]);
   });
 });

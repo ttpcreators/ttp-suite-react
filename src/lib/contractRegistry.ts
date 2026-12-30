@@ -203,3 +203,12 @@ export function historyOverflow(list: { id: string; status?: unknown; signeLe?: 
   const pending = list.filter((h) => etapeDe(normStatus(h.status), h) === "signer");
   return pending.slice(PENDING_HISTORY_MAX - 1).map((h) => h.id);
 }
+
+/** Les contrats marqués signés dont aucun PDF n'est rangé (signés sur papier, ou avant le circuit). `path` : la page enregistrée d'une représentation. */
+export function contratsSansPdf(brandHist: unknown, reprHist: unknown): { id: string; html: string; path: string }[] {
+  const brut = new Map([brandHist, reprHist].flatMap((l) => (Array.isArray(l) ? l : [])).map((e) => [str(rec(e)?.id), rec(e)]));
+  return buildRows(brandHist, reprHist)
+    .filter((r) => r.etape === "signe" && !r.docFinal && !r.docSigne && /^[\w-]+$/.test(r.id))
+    .map((r) => ({ id: r.id, html: r.key === "brandContractHistory" ? str(brut.get(r.id)?.html) : "", path: r.key === "contractHistory" ? str(brut.get(r.id)?.path) : "" }))
+    .filter((c) => c.html || /\.html?$/i.test(c.path));
+}

@@ -367,7 +367,8 @@ Un créateur part et demande l'effacement de ses fichiers :
 1. **Ce qui doit rester.** Les factures se gardent dix ans : les laisser où elles sont. Pour un
    contrat, demander au comptable.
 2. **Dans l'app** : supprimer ses fichiers (Documents, briefs, captures). Sinon la copie les remet
-   la nuit suivante.
+   la nuit suivante. Le texte d'un contrat signé hors de l'app est à part, sans ligne dans
+   Documents : `contracts/<identifiant du contrat>.pdf`, dans le stockage.
 3. **Dans Drive** : « TTP Suite · Fichiers », supprimer son dossier, puis vider la corbeille.
 4. **Dans la base**, après le « oui » de Marc pour ce SQL : le registre garde le nom et l'objet de
    chaque fichier. Le nom s'écrit comme au Roster.

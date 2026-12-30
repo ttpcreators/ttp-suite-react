@@ -10,6 +10,7 @@ import { buildRows, rowName, type ContractRow } from "@/lib/contractRegistry";
 import { REFS_KEY, archiverContrat, destinataireContrat, docsSignesCreateurs, lienDocument, lireCompteurs, lireDocument, patchContrat, rangementDe, type Entry } from "@/lib/contractRegistryDb";
 import { ETAPE_META, aSignatureAuto, dateDeSignature, mailEnvoi, mailRelance, manquesDuContrat, memeContrat, numeroSuivant, patchEtape, phraseContrat, refDe, sansSignatureAuto, signeParCreateur, teteRef, titreDuContrat, type DocSigne, type EtapeContrat, type Rangement, type Suivi } from "@/lib/contratCircuit";
 import { todayISO } from "@/lib/dates";
+import { copierDansDrive, rattraperContrats } from "@/lib/driveDb";
 import { demanderDocument, signable } from "@/lib/docASigner";
 import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { readAttachment, type OutAttachment } from "@/lib/mailSend";
@@ -112,7 +113,9 @@ export function useCircuitContrats() {
     if (etape === d.r.etape) return;
     const faire = async () => {
       const now = Date.now();
-      toast((await noter(d.r, { ...patchEtape(etape, d.raw, now), statusAt: now })) ? `${rowName(d.r)} : ${ETAPE_META[etape].label.toLowerCase()}` : "Statut non enregistré, réessaie");
+      const ok = await noter(d.r, { ...patchEtape(etape, d.raw, now), statusAt: now });
+      toast(ok ? `${rowName(d.r)} : ${ETAPE_META[etape].label.toLowerCase()}` : "Statut non enregistré, réessaie");
+      if (ok && etape === "signe") void rattraperContrats(); // signé hors de l'app : son PDF va quand même dans Drive
     };
     if (etape === "signe") saufTest(d, () => void faire());
     else void faire();
@@ -195,6 +198,8 @@ export function useCircuitContrats() {
         fini: ({ id, path }) => {
           const now = Date.now();
           void noter(r, { signeLe: now, docSigne: id, statusAt: now, ...(r.type === "repr" ? { path } : {}), ...(complet ? { status: "signed", docFinal: id } : { status: "pending" }) }).then((ok) => {
+            // Après la note : la copie y lit la marque et le créateur.
+            copierDansDrive(path);
             if (!ok) toast("Signé et rangé dans Documents, mais la liste n'est pas à jour : change son statut", { variant: "warning" });
           });
         },
@@ -227,7 +232,7 @@ export function useCircuitContrats() {
       if (!f) return;
       if (f.size > DOC_MAX) return void toast("Fichier trop lourd (25 Mo au plus)");
       if (!signable(f.name) && !/^(image|application\/pdf)/.test(f.type)) return void toast("Choisis un PDF ou une photo");
-      if (d.r.signeLe || d.r.signeAuto || !fondateur) saufTest(d, () => void classer(d, f));
+      if (d.r.etape === "signe" || d.r.signeLe || d.r.signeAuto || !fondateur) saufTest(d, () => void classer(d, f));
       else setRetour({ d, fichier: f });
     };
     champ.oncancel = () => champ.remove();
@@ -240,7 +245,8 @@ export function useCircuitContrats() {
     const createur = d.r.type === "repr" ? (d.r.creator ?? "") : "";
     const doc = (d.r.type === "repr" ? await remplacerFichier(d.r.id, fichier, nom) : null) ?? (await rangerDocument({ fichier, nom, type: "contract", createur, role: "agence" }));
     if (!doc) return void toast("Contrat non enregistré, réessaie");
-    const ok = await noter(d.r, { status: "signed", statusAt: Date.now(), docFinal: doc.id, ...(d.r.type === "repr" ? { path: doc.path } : {}) });
+    const ok = await noter(d.r, { status: "signed", ...(d.r.etape === "signe" ? {} : { statusAt: Date.now() }), docFinal: doc.id, ...(d.r.type === "repr" ? { path: doc.path } : {}) });
+    copierDansDrive(doc.path);
     toast(ok ? "Contrat signé, rangé dans Documents ✓" : "Rangé dans Documents, mais la liste n'est pas à jour : change son statut");
   };
 
@@ -269,7 +275,11 @@ export function useCircuitContrats() {
       const doc = recu(d);
       if (!doc || estContratTest((d.raw.config ?? {}) as Record<string, string>)) continue;
       vus.current.add(cleContrat(d.r));
-      void noter(d.r, { status: "signed", statusAt: Date.now(), docFinal: doc.id }).then((ok) => ok && toast(`${rowName(d.r)} : signé par tous ✓`));
+      void noter(d.r, { status: "signed", statusAt: Date.now(), docFinal: doc.id }).then((ok) => {
+        if (!ok) return;
+        copierDansDrive(doc.path);
+        toast(`${rowName(d.r)} : signé par tous ✓`);
+      });
     }
   };
 

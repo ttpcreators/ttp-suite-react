@@ -415,6 +415,12 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   - Contrat de marque ou UGC : l'adresse, le mail et le pays de résidence fiscale de chacun
     (`src/lib/partiesContrat.ts`), repris de ce que l'app sait déjà. « Signer » prévient de ce qui
     manque, pour tous les contrats (`manquesDuContrat`).
+- **Google Drive** (Marc, 29 et 30 déc. 2026) : une facture émise et un contrat signé partent tout de
+  suite dans « TTP Suite · Fichiers › créateur › type » (`copierDansDrive`, `src/lib/driveDb.ts`), le
+  reste chaque nuit (`copie-fichiers`). Un contrat pas signé n'y va pas : c'est une page de l'app,
+  illisible dans Drive. Signé hors de l'app, son texte y va, « (non signé) » dans son nom. Un nouveau PDF
+  rangé dans `documents` y va tout seul ; sans ligne dans la table, lui donner son nom, sa marque et sa
+  date dans `fichesConnues` (`copie-fichiers/index.ts`).
 - **Notifications push** : un seul module d'envoi `supabase/functions/_shared/push.ts`
   (VAPID). Format unique `_shared/pushPayload.ts`, miroir des liens profonds de
   `src/lib/deepLink.ts`. Réception et affichage dans `public/sw.js` ; abonnement côté app

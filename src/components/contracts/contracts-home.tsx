@@ -15,6 +15,9 @@ import { printHtml } from "@/lib/printPdf";
 import { toast } from "@/components/ui/toast";
 import { AddMenuButton, Picker } from "@/components/ui/form";
 import { ActionMenu } from "@/components/ui/action-menu";
+import { actionDrive } from "@/components/voir-drive";
+import { useDrive } from "@/lib/driveDb";
+import { pdfDuContrat } from "../../../supabase/functions/_shared/copieFichiers.ts";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { MotionTabs, MotionTabsList, MotionTabsTrigger } from "@/components/ui/motion-tabs";
@@ -92,6 +95,7 @@ export function ContractsHome({
   /** Nombre de contrats enregistrés (compteur de l'onglet « Tous » de la page Contrats). */
   onCount?: (n: number) => void;
 }) {
+  const drive = useDrive();
   const creators = useCreators();
   const { data, loading } = useAppState<Hist>((s: AppState) => ({ brand: s["brandContractHistory"], repr: s["contractHistory"] }));
   // Brouillons préparés par Claude (outil `preparer_contrat` du connecteur), à relire avant de générer.
@@ -319,7 +323,7 @@ export function ContractsHome({
               <div className="divide-y divide-border">
             {visible.map((r) => {
               const d = dossier(r);
-              return <ContractLine key={cleContrat(r)} d={d} circuit={circuit} onView={() => view(d)} onEdit={() => onEdit(r, d.raw)} onDelete={() => void remove(r)} />;
+              return <ContractLine key={cleContrat(r)} d={d} circuit={circuit} lienDrive={drive.lien} onView={() => view(d)} onEdit={() => onEdit(r, d.raw)} onDelete={() => void remove(r)} />;
             })}
               </div>
             </div>
@@ -358,7 +362,7 @@ export function ContractsHome({
 }
 
 /** Une ligne « Tes contrats » : empilée sur téléphone, en colonnes dès md. */
-function ContractLine({ d, circuit, onView, onEdit, onDelete }: { d: Dossier; circuit: CircuitContrats; onView: () => void; onEdit: () => void; onDelete: () => void }) {
+function ContractLine({ d, circuit, lienDrive, onView, onEdit, onDelete }: { d: Dossier; circuit: CircuitContrats; lienDrive: ReturnType<typeof useDrive>["lien"]; onView: () => void; onEdit: () => void; onDelete: () => void }) {
   const row = d.r, etape = row.etape;
   // Le créateur a signé dans son espace : c'est cette version qu'on ouvre, qu'on signe et qu'on envoie.
   const recu = circuit.recu(d);
@@ -404,9 +408,10 @@ function ContractLine({ d, circuit, onView, onEdit, onDelete }: { d: Dossier; ci
         <ActionMenu
           items={[
             ...menu.filter((k) => k !== principale).map((k) => ({ key: k, ...actions[k] })),
-            ...(etape !== "signe" ? [{ key: "ajouter", label: "Ajouter le signé", icon: Upload, onClick: () => circuit.ajouter(d) }] : []),
+            ...(etape !== "signe" || !row.docFinal ? [{ key: "ajouter", label: "Ajouter le signé", icon: Upload, onClick: () => circuit.ajouter(d) }] : []),
             ...(row.docSigne && row.creator && row.type !== "repr" && etape !== "signe" && !recu ? [{ key: "partager", label: `Partager avec ${titleCase(row.creatorLabel.split(" ")[0])}`, icon: UserRound, onClick: () => circuit.partager(d) }] : []),
             { key: "pdf", label: "Enregistrer en PDF", icon: FileDown, onClick: () => circuit.enregistrer(d) },
+            ...actionDrive(lienDrive(row.docFinal, recu?.id, row.docSigne, pdfDuContrat(row.id))),
             {
               key: "del",
               label: "Supprimer",

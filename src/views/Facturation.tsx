@@ -63,6 +63,8 @@ import { parisDay, readSettings } from "@/lib/compta";
 import { printHtml } from "@/lib/printPdf";
 import { partyBrand } from "@/lib/brandRecord";
 import { changerStatutFacture, lireFacture } from "@/lib/factureStatutDb";
+import { actionDrive } from "@/components/voir-drive";
+import { useDrive } from "@/lib/driveDb";
 import { estFigee, figerFacture, lirePdf, loadFigees, rangerPdf } from "@/lib/factureFigeeDb";
 import { detailsDepuis, docAvoir, docFigee, htmlAvoir, htmlFigee, type DocEmis, type FactureFigee } from "@/lib/factureFigee";
 import { FactureSuivi } from "@/components/facture-suivi";
@@ -527,6 +529,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
   const [avoirs, setAvoirs] = useState<Record<string, Avoir<AvoirContenu>> | null>(null);
   /** Copies des factures émises (null : pas encore lues, ou base pas à jour) : une facture figée ne se modifie plus. */
   const [figees, setFigees] = useState<Record<string, FactureFigee> | null>(null);
+  const drive = useDrive();
   /** `corriger` : l'avoir est suivi d'une nouvelle facture en brouillon, déjà remplie. */
   const [avoirPour, setAvoirPour] = useState<{ row: Row; motif: string; corriger?: boolean } | null>(null);
   const [avoirEnCours, setAvoirEnCours] = useState(false);
@@ -2267,6 +2270,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
               { key: "preview", label: "Aperçu", icon: Eye, onClick: () => setPreview({ html: buildHTML(r), ref: r.ref, emis: emisDe(r) }) },
               r.status !== "annulee" ? { key: "send", label: "Envoyer au client", icon: Send, onClick: () => void sendInvoice(r) } : null,
               { key: "download", label: "Enregistrer en PDF", icon: Download, onClick: () => void enregistrerPdf(buildHTML(r), emisDe(r)) },
+              ...actionDrive(drive.lien(figee?.pdf_path)),
               { key: "copy", label: "Dupliquer", icon: Copy, onClick: () => dupliquer(r) },
               // Une facture émise ne se supprime pas (numérotation continue, obligation légale) :
               // elle s'annule et garde son numéro. Seul un brouillon part à la corbeille.
