@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { SesNouvelles } from "@/components/nouvelles";
 import { estMiseEnPageIphone, origineWeb } from "@/lib/appNative";
 import { useStickyState } from "@/lib/useStickyState";
@@ -5,7 +6,7 @@ import { contractEnd as contractEndIso } from "@/lib/anticipation";
 import { lazyImport } from "@/lib/appUpdate";
 import { fmtCompact } from "@/lib/timeSeries";
 import { useEffect, useRef, useState, lazy, Suspense, type ReactNode } from "react";
-import { ExternalLink, Copy, Pencil, Check, X, ArrowUpRight, Share, Mail, TrendingUp, Phone, AlertTriangle, MessageCircle, MoreHorizontal, Plus, RefreshCw, FileText, Bot } from "@/components/icons";
+import { ExternalLink, Copy, Pencil, Check, X, ArrowUpRight, Share, Mail, TrendingUp, Phone, AlertTriangle, MessageCircle, MoreHorizontal, Plus, RefreshCw, FileText, Bot, Clock } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { selectTodosFor } from "@/lib/todoCreatorsDb";
 import { cn, titleCase } from "@/lib/utils";
@@ -21,7 +22,7 @@ import { invoiceHT, type InvoiceDetailLike } from "@/lib/invoice";
 import { EXCLU_BLOB_KEY, estExclusif, excluAEcrire, excluKey, hasExcluColumn } from "@/lib/creatorExclu";
 import { SEUIL_FICHE, contratsSignes, ficheCompletude, type ChampFiche } from "@/lib/ficheComplete";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { TONE_SOFT } from "@/lib/statusTone";
+import { TONE_PILL } from "@/lib/statusTone";
 import { useAppState, mergeAppStateKey, listAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { champsModifies, infosEvents, type ActivityEvent } from "@/lib/activityEvents";
@@ -753,7 +754,7 @@ export function CreatorDetail({
           title="Ce qui manque à la fiche"
           className={cn(
             "inline-flex h-7 items-center rounded-full px-2.5 text-[12.5px] tabular-nums transition-opacity hover:opacity-80",
-            completude.pct < SEUIL_FICHE ? TONE_SOFT.wait : "border border-border bg-surface text-muted-foreground",
+            completude.pct < SEUIL_FICHE ? TONE_PILL.wait : "border border-border bg-surface text-muted-foreground",
           )}
         >
           Fiche {completude.pct} %
@@ -1397,7 +1398,7 @@ export function CreatorDetail({
         </div>
 
         <div className={cn("blocs-accueil", segHide("activite"))}>
-          {rienDActif && <p className="py-10 text-center text-[17px] text-muted-foreground">Aucune</p>}
+          {rienDActif && <EmptyState icon={Clock} title="Aucune activité" />}
           {tachesOuvertes.length > 0 && (
             <Liste titre="À faire" compte={tachesOuvertes.length}>
               {tachesOuvertes.map((t) => <LigneACocher key={t.id} titre={t.text} cocher="Terminer" onCocher={() => cocher(t)} onOpen={() => aller("todo")} />)}

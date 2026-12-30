@@ -9,6 +9,7 @@ import { docTitle, esc, pdfFileTitle, pdfKpis, pdfMeta, pdfSection, pdfShell, pd
 import { buildMonthlyReport, currentMonth, shiftMonth, type MonthlyReport as Report, type ReportData } from "@/lib/monthlyReport";
 import { useLang, useT, type Lang, type Vars } from "@/lib/i18n";
 import { LoadingRows } from "@/components/ui/loading";
+import { TONE_PILL } from "@/lib/statusTone";
 import { EmptyState } from "@/components/ui/empty-state";
 
 /**
@@ -177,7 +178,7 @@ export function MonthlyReport({ name, agencyView = false }: { name: string; agen
                   <li key={k} className="flex items-center justify-between gap-3 py-2.5 text-[13px]">
                     <span className="min-w-0 truncate text-foreground">{i.party || i.ref}</span>
                     <span className="flex shrink-0 items-center gap-2">
-                      <span className={cn("rounded-full px-2 py-0.5 text-[12px] font-medium", i.status === "payee" ? "bg-ok-soft text-ok" : "bg-wait-soft text-wait")}>
+                      <span className={cn("rounded-full px-2 py-0.5 text-[12px] font-medium", i.status === "payee" ? TONE_PILL.ok : TONE_PILL.wait)}>
                         {i.status === "payee" ? t("Payée") : t("En attente")}
                       </span>
                       <span className="tabular-nums font-medium text-foreground">{formatEuro(i.share)}</span>

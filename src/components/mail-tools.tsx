@@ -151,7 +151,7 @@ export function MailSettingsDialog({ open, onClose }: { open: boolean; onClose: 
           </section>
           <IgnoredSendersSection />
         </div>
-        <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
+        <div className="pied-fiche flex justify-end gap-2 border-t border-border px-5 py-3">
           <button type="button" onClick={onClose} className="h-9 rounded-lg px-3 text-[13px] text-muted-foreground hover:text-foreground">Annuler</button>
           <button type="button" onClick={() => void save()} disabled={saving} className="h-9 rounded-full bg-primary px-4 text-[13px] font-medium text-primary-foreground hover:opacity-90 disabled:opacity-40">
             Enregistrer
@@ -177,7 +177,7 @@ function IgnoredSendersSection() {
         Leurs mails ne vont pas dans « À traiter ». La liste est la même pour toute l'équipe.
       </p>
       {list.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border px-3 py-2.5 text-[12px] text-faint">
+        <p className="rounded-[14px] bg-field px-3 py-2.5 text-[12px] text-muted-foreground">
           Aucune adresse.
         </p>
       ) : (

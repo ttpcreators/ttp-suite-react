@@ -74,7 +74,7 @@ export function PrevenirCreateurHost() {
             </span>
           </div>
         </div>
-        <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3">
+        <div className="pied-fiche flex items-center justify-end gap-2 border-t border-border px-5 py-3">
           <button type="button" onClick={fermer} className={ghostBtn}>
             Plus tard
           </button>

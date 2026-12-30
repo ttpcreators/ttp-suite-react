@@ -1,4 +1,5 @@
 import { telechargerFichier } from "@/lib/fichierNavigateur";
+import { longueurTitre } from "@/components/ui/page-header";
 import { estAppNative } from "@/lib/appNative";
 import { roleDemo } from "@/lib/demo/role";
 import { askConfirm } from "@/components/ui/action-menu";
@@ -1713,8 +1714,8 @@ export function Parametres() {
 
   return (
     <div className="@container/reglages">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <h1 className="page-title text-[34px] font-normal leading-[1.05] tracking-title text-foreground md:text-title">Paramètres</h1>
+      <div className="page-head mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <h1 style={longueurTitre("Paramètres")} className="page-title text-[34px] font-normal leading-[1.05] tracking-title text-foreground md:text-title">Paramètres</h1>
         <div className="relative w-full @2xl/reglages:w-72">
           <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <input

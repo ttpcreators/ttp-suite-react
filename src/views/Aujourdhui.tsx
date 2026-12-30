@@ -4,7 +4,7 @@ import { traitRdv } from "@/lib/couleurRdv";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { TtpMail, TtpSpark } from "@/components/icons/ttp-icons";
 import { createPortal } from "react-dom";
-import { ArrowUpRight, Banknote, Check, ChevronRight, Pencil, Plus, Sun, X } from "@/components/icons";
+import { ArrowUpRight, Banknote, CalendarDays, Check, ChevronRight, Mail, Pencil, Plus, Sun, X } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { dbUpdate } from "@/lib/db";
 import { TitreChamp } from "@/components/ui/titre-champ";
@@ -23,7 +23,7 @@ import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { cachetAmount, collabIdMissing } from "@/lib/collabLinks";
 import { openLater } from "@/lib/openLater";
 import { depotsEnAttente, type Depot } from "../../supabase/functions/_shared/depots.ts";
-import { EquipeAccueil } from "@/components/equipe-accueil";
+import { RangeeEquipe, useAccords } from "@/components/equipe-accueil";
 import { requestIntent } from "@/lib/openIntent";
 import { MesTaches, sousTitre, type TacheCarte } from "@/components/mes-taches";
 import { aLaColonne, libelleResponsable, mesTaches, nomDe, type AvecResponsable, type Personne } from "@/lib/todoResponsable";
@@ -78,7 +78,9 @@ import { CheminPaiement, PhraseDuJour } from "@/components/chemin-paiement";
 import { AgendaDuJour, ChiffresCles, CollabsParEtape, type ChiffreCle, type RdvDuJour } from "@/components/accueil-blocs";
 import { AlfredMark } from "@/components/ui/alfred-mark";
 import { estMiseEnPageIphone } from "@/lib/appNative";
-import { collabsParEtape, isInProgress } from "@/lib/collabs";
+import { collabsParEtape, ETAPES_REFONTE, isInProgress } from "@/lib/collabs";
+import { creatorDeepLink, openDeepLink } from "@/lib/deepLink";
+import { sameName } from "@/lib/nameMatch";
 import { QuiAttend } from "@/components/qui-attend";
 import { NouvellesEquipe } from "@/components/nouvelles";
 import { EnvoisDuJour } from "@/components/envois-du-jour";
@@ -89,7 +91,8 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { Kbd } from "@/components/ui/kbd";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { toast } from "@/components/ui/toast";
-import { BlocAccueil, CarteObjectif, CarteRdv } from "@/components/accueil-iphone";
+import { BlocAccueil, CarteCollabs, CarteObjectif, CarteRdv, TuileDuo } from "@/components/accueil-iphone";
+import { parlerAlfred } from "@/components/parler-alfred";
 import { formatEuro } from "@/lib/money";
 import { resultatsMois } from "@/lib/apporteurs";
 import { cheminPaiement, marquesDuJour, phraseCourte, phraseDuJour, type MarqueDevis, type Palier } from "@/lib/marquesDuJour";
@@ -649,6 +652,7 @@ export function Aujourdhui() {
     [pendingDeclarations, declaredNow],
   );
   const mails = useMailUnread();
+  const accords = useAccords(canAgent && estMiseEnPageIphone());
 
   // Mêmes requêtes que To-do, Planning (agenda) et Aperçu (briefs).
   const [todos, setTodos] = useState<AujTodo[] | null>(() => getCache<AujTodo[]>("todos"));
@@ -1314,6 +1318,12 @@ export function Aujourdhui() {
     ...aTraiter,
     mois: resultats?.cible ? { nom: nomDuMois, signe: resultats.signeHt, cible: resultats.cible } : null,
   });
+  // Rangée des visages (app iPhone) : les créateurs actifs, les plus occupés d'abord.
+  const nonLus = (mails ?? []).reduce((n, b) => n + b.count, 0);
+  const visages = !natif ? [] : (creators ?? [])
+    .filter((c) => c.status !== "inactif")
+    .map((c) => ({ id: c.id, nom: c.name, photo: c.photo_url, enCours: (collabs ?? []).filter((x) => sameName(x.creator, c.name) && isInProgress(x.status, x.step)).length }))
+    .sort((a, b) => b.enCours - a.enCours);
   const paliers = cheminPaiement({ prospects: canPipeline ? prospects : null, collabs, factures: money ? invoices : null });
   const ouvrirPalier = (id: Palier["id"]) => {
     if (id === "contactees" || id === "negociation") return go("prospection");
@@ -1370,7 +1380,34 @@ export function Aujourdhui() {
       {natif ? (
         <>
           <PhraseDuJour className="mb-4 mt-1 text-wrap" morceaux={phraseCourte({ ...aTraiter, rdv: rdvDuJour.length })} />
-          {resultats && <CarteObjectif mois={nomDuMois} signe={resultats.signeHt} cible={resultats.cible} onOpen={() => go("objectifs")} />}
+          <RangeeEquipe
+            taches={respRows}
+            personnes={personnes}
+            moi={moi}
+            agents={canAgent}
+            createurs={visages}
+            onTache={newTask}
+            onAlfred={() => parlerAlfred()}
+            onPersonne={(id) => {
+              requestIntent("todo:qui", id);
+              go("todo");
+            }}
+            onCreateur={(id) => openDeepLink(creatorDeepLink(id))}
+          />
+          <div className="mt-4 flex flex-col gap-2.5">
+            {resultats && <CarteObjectif mois={nomDuMois} signe={resultats.signeHt} cible={resultats.cible} onOpen={() => go("objectifs")} />}
+            <div className="grid grid-cols-2 gap-2.5">
+              {canAgent ? (
+                <TuileDuo noire titre="À valider" nombre={accords ?? 0} texte={accords ? "Alfred attend ton accord" : "Alfred n'attend rien"} dessin={<AlfredMark className="h-11 w-11 rounded-full" />} onOpen={() => {
+                  if (accords) requestIntent("agents:valider");
+                  go("agent");
+                }} />
+              ) : (
+                <TuileDuo noire titre="Agenda" nombre={rdvDuJour.length} texte={noteRdv ?? "Rien de prévu"} dessin={<CalendarDays className="h-8 w-8" />} onOpen={() => go("planning")} />
+              )}
+              <TuileDuo bleue titre="Mails" nombre={nonLus} texte={nonLus ? "à lire dans les deux boîtes" : "Tout est lu"} dessin={<Mail className="h-8 w-8" />} onOpen={() => go("mails")} />
+            </div>
+          </div>
         </>
       ) : (
         <>
@@ -1396,22 +1433,7 @@ export function Aujourdhui() {
               </div>
             </BlocAccueil>
           )}
-          {natif && (
-            <EquipeAccueil
-              taches={respRows}
-              personnes={personnes}
-              moi={moi}
-              agents={canAgent}
-              onAgents={(aValider) => {
-                if (aValider) requestIntent("agents:valider");
-                go("agent");
-              }}
-              onPersonne={(id) => {
-                requestIntent("todo:qui", id);
-                go("todo");
-              }}
-            />
-          )}
+          {natif && <div className="mt-6"><CarteCollabs etapes={ETAPES_REFONTE.map((e) => ({ label: e.key === "publication" ? "Publié" : e.label, n: parEtape[e.key] }))} onOpen={() => go("collabs")} /></div>}
           <NouvellesEquipe creators={creators} />
           <QuiAttend voitAgent={canAgent} />
           {canAgent && <EnvoisDuJour />}
@@ -1490,7 +1512,7 @@ export function Aujourdhui() {
           {!isLg && (
             <div className="mb-6 mt-4 flex flex-col gap-5">
               {!natif && <AgendaDuJour rdv={rdvDuJour} onOpen={() => go("planning")} />}
-              <CollabsParEtape compte={parEtape} onOpen={() => go("collabs")} />
+              {!natif && <CollabsParEtape compte={parEtape} onOpen={() => go("collabs")} />}
               <CheminPaiement paliers={paliers} onOpen={ouvrirPalier} />
             </div>
           )}

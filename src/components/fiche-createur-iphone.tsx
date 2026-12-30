@@ -4,6 +4,7 @@
  * Un long formulaire ne s'étale jamais dans la page : sa ligne l'ouvre dans une feuille.
  * L'ordinateur garde ses cartes (views/CreatorDetail.tsx, views/CreatorTracking.tsx).
  */
+import { carreAction } from "@/components/ui/carre-action";
 import { useState, type ComponentType, type FormEvent, type ReactNode } from "react";
 import { BlocAccueil } from "@/components/accueil-iphone";
 import { ChevronRight, Copy, Plus, Trash2 } from "@/components/icons";
@@ -118,19 +119,19 @@ export function FeuilleFiche({ titre, onClose, children }: { titre: string; onCl
 export type ToucheFiche = { key: string; label: string; icon: ReactNode; onClick?: () => void; href?: string };
 
 export function EnTeteFiche({ photo, nom, identite, etat, touches }: { photo: ReactNode; nom: string; identite: string; etat?: ReactNode; touches: ToucheFiche[] }) {
-  const classe = "flex h-[62px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[16px] bg-surface px-1 text-primary transition-colors active:bg-muted";
   return (
     <section aria-label="Identité" className="flex flex-col items-center pb-4 text-center">
       {photo}
-      <h1 className="mt-3 text-balance text-[28px] font-medium leading-[1.12] tracking-title text-foreground">{nom}</h1>
+      <h1 className="mt-3 text-balance text-[32px] font-medium leading-[1.12] tracking-title text-foreground">{nom}</h1>
       {identite && <p className="mt-1 text-[16px] leading-snug text-muted-foreground">{identite}</p>}
       {etat && <div className="mt-1.5 text-[13px] leading-snug text-muted-foreground">{etat}</div>}
       <div className="mt-4 flex w-full gap-2">
-        {touches.map((t) => {
+        {touches.map((t, i) => {
+          const classe = carreAction(i === 0, "flex-1");
           const dedans = (
             <>
               {t.icon}
-              <span className="max-w-full truncate text-[12px] leading-tight">{t.label}</span>
+              <span className="max-w-full truncate">{t.label}</span>
             </>
           );
           return t.href ? (

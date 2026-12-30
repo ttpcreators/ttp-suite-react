@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { estMiseEnPageIphone } from "@/lib/appNative";
 import { useIsPhone } from "@/lib/iosUi";
 import { useIntent } from "@/lib/openIntent";
@@ -21,7 +22,7 @@ import { toast } from "@/components/ui/toast";
 import { AddButton, InlineForm, TextField } from "@/components/ui/form";
 import { Groupe } from "@/components/ui/feuille-contexte";
 import { ActionMenu } from "@/components/ui/action-menu";
-import { Trash2, Check, RefreshCw, ChevronUp, ChevronDown } from "@/components/icons";
+import { Trash2, Check, RefreshCw, ChevronUp, ChevronDown, Search } from "@/components/icons";
 import { useLiveKey } from "@/lib/useLive";
 import { getCache, setCache } from "@/lib/viewCache";
 import { useIsFounder } from "@/lib/useFounder";
@@ -451,11 +452,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
       )}
 
       {(query.trim() || pageQ.trim() || igFiltre !== "tous") && filtered.length === 0 ? (
-        <div className="rounded-xl bg-card">
-          <div className="px-4 py-8 text-center text-sm text-muted-foreground">
-            {pageQ.trim() || query.trim() ? `Aucun résultat pour « ${pageQ.trim() || query} »` : "Aucun"}
-          </div>
-        </div>
+        <EmptyState icon={Search} title={pageQ.trim() || query.trim() ? `Aucun résultat pour « ${pageQ.trim() || query} »` : "Aucun créateur"} />
       ) : iphone ? (
         <RosterIphone
           liste={filtered.map((c) => ({ id: c.id, name: c.name, photo: c.photo, status: c.status, nouveau: infosEvents(activity.events, c.name, c.id).length > 0 }))}

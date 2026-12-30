@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { buildDeepLink } from "@/lib/deepLink";
 import { agendaPossible, ajouterAgenda } from "@/lib/agendaDb";
 import { contexte, programmer } from "@/lib/programmer";
@@ -64,7 +65,7 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { X, Pencil, Trash2, MessageSquarePlus, Check, List, Columns3, UserRound, Building2, Plus, Upload, Type, AlignLeft, CalendarClock, ArrowUp, Forward, RotateCcw, Paperclip, ChevronRight } from "@/components/icons";
+import { X, Pencil, Trash2, MessageSquarePlus, Check, List, Columns3, UserRound, Building2, Plus, Upload, Type, AlignLeft, CalendarClock, ArrowUp, Forward, RotateCcw, Paperclip, ChevronRight, Search } from "@/components/icons";
 import { WeeklyRoutines } from "@/components/WeeklyRoutines";
 import { aLaColonne, filtrerQui, LIBRE, libelleResponsable, nomDe, optionsResponsable, type FiltreQui, type Personne } from "@/lib/todoResponsable";
 import { chargerPersonnes, designer, noteResponsableColumn, prendre, relireResponsable, todosHaveAssignee } from "@/lib/todoResponsableDb";
@@ -1428,7 +1429,7 @@ export function Todo() {
               />
             </InfoRow>
             <InfoRow label="Priorité">
-              <StatusPill tone={prioTone(row.priority)} className={row.priority === "haute" ? "text-priority" : undefined}>{prioLabel(row.priority)}</StatusPill>
+              <StatusPill tone={prioTone(row.priority)} className={row.priority === "haute" ? "bg-priority" : undefined}>{prioLabel(row.priority)}</StatusPill>
             </InfoRow>
             <InfoRow label="Échéance">
               <span className={cn("font-medium", late > 0 ? TONE_TEXT.late : !dueText && "text-muted-foreground")}>
@@ -1871,9 +1872,9 @@ export function Todo() {
   } else if (vueAffichee === "colonnes") {
     content = renderColumns();
   } else if (query.trim() && filtered.length === 0) {
-    content = <div className="rounded-[20px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">Aucun résultat pour « {query} »</div>;
+    content = <EmptyState icon={Search} title={`Aucun résultat pour « ${query} »`} />;
   } else if (noFilterMatch) {
-    content = <div className="rounded-[20px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">Aucune tâche pour ces filtres.</div>;
+    content = <EmptyState icon={Search} title="Aucune tâche pour ces filtres" />;
   } else {
     content = (
       <div className="flex flex-col gap-4 iphone:pt-4">

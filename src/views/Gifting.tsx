@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { useIntent } from "@/lib/openIntent";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { SwipeRow } from "@/components/mobile/swipe-row";
@@ -42,7 +43,7 @@ type GView = "detail" | "cards" | "list";
 /** Chip « contenu attendu / spontané ». */
 function ContentChip({ expected }: { expected: boolean | null }) {
   return expected ? (
-    <span className="inline-flex items-center gap-1 rounded-full bg-foreground/[0.06] px-2.5 py-1 text-[12px] font-medium text-amber">
+    <span className="inline-flex items-center gap-1 rounded-full bg-pill-wait text-white px-2 py-0.5 text-[12px] font-medium">
       Contenu attendu
     </span>
   ) : (
@@ -283,7 +284,7 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
                 <p>C'est la loi n° 2023-451 sur l'influence commerciale.</p>
               </HelpTip>
               {attente > 0 && (
-                <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-foreground/[0.06] px-2 py-0.5 text-[10px] font-semibold text-amber">
+                <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-pill-wait text-white px-2 py-0.5 text-[11px] font-medium">
                   {attente} contenu{attente > 1 ? "s" : ""} en attente
                 </span>
               )}
@@ -391,13 +392,7 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
       ) : loading ? (
         <LoadingRows label="Chargement" />
       ) : shown.length === 0 ? (
-        <div className="rounded-[24px] bg-surface px-6 py-12 text-center">
-          <div className="mx-auto mb-4 grid size-12 place-items-center rounded-2xl bg-signalsoft text-signaltext">
-            <Gift className="size-5" />
-          </div>
-          <div className="text-sm font-medium text-foreground">{period ? "Aucun gifting sur cette période" : "Aucun gifting suivi"}</div>
-          <div className="mt-1.5 text-xs text-faint">{period ? "Change de période ou choisis « Toutes périodes »." : "Ajoute un cadeau reçu pour tracer sa provenance et le contenu attendu."}</div>
-        </div>
+        <EmptyState icon={Gift} title={period ? "Aucun cadeau sur cette période" : "Aucun cadeau suivi"} text={period ? "Choisis « Toutes périodes »." : "Ajoute un cadeau reçu pour suivre le contenu attendu."} />
       ) : view === "detail" ? (
         (() => {
           const sel = shown.find((g) => g.id === selId) ?? shown[0];
@@ -612,7 +607,7 @@ function GiftDetail({ g, onClose, onEdit }: { g: GiftRow; onClose: () => void; o
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3.5">
+        <div className="pied-fiche flex items-center justify-end gap-2 border-t border-border px-5 py-3.5">
           <button type="button" onClick={onEdit} className="flex items-center gap-1.5 rounded-full bg-primary px-5 py-2 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
             <Pencil className="h-3.5 w-3.5" /> Modifier
           </button>

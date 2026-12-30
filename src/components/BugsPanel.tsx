@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { fmtDayTime } from "@/lib/dates";
 import { useStickyState } from "@/lib/useStickyState";
 import { useCallback, useEffect, useState } from "react";
@@ -133,9 +134,7 @@ export function BugsPanel() {
       {rows === null ? (
         <div className="py-6 text-center text-[12px] text-faint">Chargement…</div>
       ) : shown.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border px-3 py-6 text-center text-[12px] text-muted-foreground">
-          {filter === "open" ? "Aucun bug à régler." : "Aucun bug signalé ces 30 derniers jours."}
-        </div>
+        <EmptyState bare icon={Check} title={filter === "open" ? "Aucun bug à régler" : "Aucun bug depuis 30 jours"} />
       ) : (
         <ul className="flex flex-col gap-2">
           {shown.map((g) => {

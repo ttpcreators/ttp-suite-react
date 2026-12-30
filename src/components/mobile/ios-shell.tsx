@@ -146,7 +146,7 @@ function useScrolledPast(scrollRef: RefObject<HTMLElement | null>, threshold = 4
  */
 export function IosNavBar({ scrollRef, title, left, right, className, actionSlotRef, titreEnLigne }: {
   scrollRef: RefObject<HTMLElement | null>; title: string; left?: ReactNode; right?: ReactNode; className?: string;
-  /** App iPhone, onglet principal : le grand titre de la page se pose à gauche des boutons. */
+  /** App iPhone : le grand titre de la page se pose sur la ligne des boutons, après la flèche s'il y en a une. */
   titreEnLigne?: boolean;
   /** Emplacement du « + » de la page (tout à droite), rempli par AddButton / AddMenuButton. */
   actionSlotRef?: (el: HTMLElement | null) => void;
@@ -165,6 +165,7 @@ export function IosNavBar({ scrollRef, title, left, right, className, actionSlot
   return (
     <div
       data-seul={titreEnLigne || undefined}
+      data-fleche={(titreEnLigne && !!left) || undefined}
       className={cn(
         "barre-titre ios-chrome sticky top-0 z-40 border-b transition-[background-color,border-color] duration-200 md:hidden",
         collapsed ? "ios-bar border-border/70 iphone:border-transparent" : "border-transparent",

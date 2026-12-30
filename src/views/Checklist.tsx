@@ -1,7 +1,8 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Pencil, LayoutGrid, List, Table2 } from "@/components/icons";
+import { Check, ChevronLeft, ChevronRight, Pencil, LayoutGrid, List, Table2, ListChecks } from "@/components/icons";
 import { Progress } from "@/components/ui/progress";
 import { useAppState, updateAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { AddButton, InlineForm, TextField, DeleteButton } from "@/components/ui/form";
@@ -316,9 +317,7 @@ export function Checklist() {
         </InlineForm>
 
         {shown.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-border bg-panel/50 px-5 py-10 text-center text-[13px] text-muted-foreground">
-            {finished.length ? "Aucune en cours." : "Aucune checklist."}
-          </div>
+          <EmptyState icon={ListChecks} title={finished.length ? "Aucune en cours" : "Aucune checklist"} />
         ) : view === "cards" ? (
           <div className="grid gap-3 sm:grid-cols-2">
             {shown.map((ck) => {

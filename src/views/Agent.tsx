@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { InstagramGlyph, WhatsAppGlyph } from "@/components/ui/canal-icons";
 import { useStickyState } from "@/lib/useStickyState";
 import { useIntent } from "@/lib/openIntent";
@@ -674,9 +675,7 @@ export function AgentView() {
   );
 
   const agentsTab = agentsMissing ? (
-    <div className="rounded-[20px] border border-border bg-surface px-5 py-10 text-center text-[14px] text-muted-foreground shadow-card">
-      Les réglages des agents arrivent bientôt.
-    </div>
+    <EmptyState title="Bientôt disponible" />
   ) : editing ? (
     <AgentEditor
       agent={editing}
@@ -743,9 +742,7 @@ export function AgentView() {
       {tab === "apercu" && (
         <>
           {agentsMissing ? (
-            <div className="rounded-2xl border border-dashed border-border px-5 py-6 text-center text-[13px] text-muted-foreground">
-              Les réglages des agents arrivent bientôt.
-            </div>
+            <EmptyState title="Bientôt disponible" />
           ) : overview}
       {/* Rappels et délégations d'Alfred (agent.rappels) : Gianni voit ce qui est délégué */}
       {rappelsAlfred && (() => {
@@ -865,7 +862,7 @@ export function AgentView() {
           <span className="text-[13px] tabular-nums text-muted-foreground">{shownQueue.length}</span>
         </div>
         {shownQueue.length === 0 ? (
-          <div className="rounded-[20px] border border-border bg-surface px-4 py-8 text-center text-[14px] text-muted-foreground shadow-card">{traiteesSemaine > 0 ? `Rien à valider. ${traiteesSemaine} action${traiteesSemaine > 1 ? "s" : ""} traitée${traiteesSemaine > 1 ? "s" : ""} ces 7 derniers jours.` : "Rien à valider pour le moment."}</div>
+          <EmptyState icon={Check} title="Rien à valider" text={traiteesSemaine > 0 ? `${traiteesSemaine} action${traiteesSemaine > 1 ? "s" : ""} traitée${traiteesSemaine > 1 ? "s" : ""} cette semaine.` : undefined} />
         ) : (
           <AValiderFile
             cible={cible}

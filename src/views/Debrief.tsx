@@ -1,8 +1,8 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useState } from "react";
 import { Pencil, Share2, Download, LayoutGrid, List, Table2, Trash2, Send, Eye, X, FileText, Activity } from "@/components/icons";
-import { FileCard } from "@/components/ui/file-card-collections";
 import {
   useAppState,
   updateAppStateKey,
@@ -1012,13 +1012,7 @@ export function Debrief() {
           </AnimatedBadge>
         </div>
       ) : shown.length === 0 ? (
-        <div className="rounded-[24px] bg-surface px-6 py-12 text-center">
-          <div className="mx-auto mb-3 w-fit"><FileCard formatFile="doc" /></div>
-          <div className="text-sm font-medium text-foreground">Aucun debrief pour le moment</div>
-          <div className="mt-1.5 text-xs text-faint">
-            Crée un bilan de campagne avec le bouton « + Debrief ».
-          </div>
-        </div>
+        <EmptyState icon={FileText} title="Aucun debrief" text="Touche « + » pour créer le premier bilan." />
       ) : view === "cards" ? (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {shown.map((d, index) => (
@@ -1303,7 +1297,7 @@ function DebriefDetail({
         </div>
 
         {/* Actions */}
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-5 py-3.5">
+        <div className="pied-fiche flex flex-wrap items-center justify-end gap-2 border-t border-border px-5 py-3.5">
           <button type="button" onClick={onEdit} className="flex items-center gap-1.5 rounded-full border border-border px-4 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
             <Pencil className="h-3.5 w-3.5" /> Modifier
           </button>

@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { buildDeepLink } from "@/lib/deepLink";
 import { agendaPossible, ajouterAgenda } from "@/lib/agendaDb";
@@ -446,7 +447,7 @@ export function CreatorTodos(p: Props) {
               )}
             </InfoRow>
             <InfoRow label={t("Priorité")}>
-              <StatusPill tone={td.priority === "haute" ? "wait" : "closed"} className={td.priority === "haute" ? "text-priority" : undefined}>{prioLabel(td.priority)}</StatusPill>
+              <StatusPill tone={td.priority === "haute" ? "wait" : "closed"} className={td.priority === "haute" ? "bg-priority" : undefined}>{prioLabel(td.priority)}</StatusPill>
             </InfoRow>
             <InfoRow label={t("Échéance")}>
               <span className={cn("font-medium", late > 0 ? TONE_TEXT.late : !due && "text-muted-foreground")}>
@@ -732,9 +733,7 @@ export function CreatorTodos(p: Props) {
     content = renderColumns();
   } else if (groups.length === 0) {
     content = (
-      <div className="rounded-[20px] border border-border bg-surface shadow-card px-4 py-8 text-center text-sm text-muted-foreground">
-        {mine.length === 0 ? t("Aucune tâche.") : filter === "terminees" ? t("Aucune tâche faite.") : t("Aucune tâche pour ces filtres.")}
-      </div>
+      <EmptyState icon={Check} title={mine.length === 0 ? t("Aucune tâche.") : filter === "terminees" ? t("Aucune tâche faite.") : t("Aucune tâche pour ces filtres.")} />
     );
   } else {
     content = (

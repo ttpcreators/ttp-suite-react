@@ -13,7 +13,7 @@ import { contextPrompt, threadTranscript } from "@/lib/mailThreadContext";
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ExpandableActionBar } from "@/components/ui/expandable-action-bar";
 import { Loader, Spin } from "@/components/ui/loader";
-import { Mail, MailOpen, ArrowDownLeft, ArrowUpRight, ArrowLeft, Archive, Inbox, Search, PenLine, Reply, Forward, Settings2, RefreshCw, Send, Copy, MessageSquareText, Trash2, Undo2, BookUser, UsersRound, ChevronLeft, ChevronRight, ChevronDown, CircleAlert, Keyboard, RotateCw, X, FilePen, Smartphone, CircleSlash, type LucideIcon } from "@/components/icons";
+import { Mail, MailOpen, ArrowDownLeft, ArrowUpRight, ArrowLeft, Archive, Inbox, Search, PenLine, Reply, Forward, Settings2, RefreshCw, Send, Copy, MessageSquareText, Trash2, Undo2, BookUser, UsersRound, ChevronLeft, ChevronRight, ChevronDown, CircleAlert, Keyboard, RotateCw, X, FilePen, Smartphone, CircleSlash, type LucideIcon, UserRound } from "@/components/icons";
 import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
 import {
   deleteGmailDraft, draftBodyText, draftDeleteErrText, gmailDraftLocalKey, isReplyDraft, parseDraftsRes, parseReplyDraftKey, seedReplyDraft,
@@ -785,7 +785,7 @@ export function Mails() {
       out.push({ key: "suivi", label: m.label, cls: m.badge, title: `Suivi de ${titleCase(cm.creator)} : ${m.label}` });
     }
     const r = relanceDays(t);
-    if (r != null) out.push({ key: "relance", label: `Relance J+${r}`, cls: "bg-wait-soft text-wait", title: `Dernier message envoyé par l'agence il y a ${r} jours, sans réponse depuis` });
+    if (r != null) out.push({ key: "relance", label: `Relance J+${r}`, cls: "bg-pill-wait text-white", title: `Dernier message envoyé par l'agence il y a ${r} jours, sans réponse depuis` });
     return out;
   };
   // Dossier de couleur choisi dans la colonne de gauche : filtre la liste sur un créateur.
@@ -2284,9 +2284,9 @@ export function Mails() {
   const phoneListCardCls = "iphone:overflow-visible! iphone:rounded-none! iphone:border-0! iphone:bg-transparent! max-lg:overflow-hidden max-lg:rounded-[20px] max-lg:border max-lg:border-border max-lg:bg-surface max-lg:shadow-card";
   const listCls = cn("flex min-h-0 min-w-0 flex-col", cardCls);
   const centerNote = (icon: ReactNode, text: string) => (
-    <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
-      {icon}
-      <p className="text-[13px] text-muted-foreground">{text}</p>
+    <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
+      <span className="grid h-14 w-14 place-items-center rounded-full bg-field text-muted-foreground [&_svg]:h-6 [&_svg]:w-6">{icon}</span>
+      <p className="text-pretty text-[15px] font-medium text-foreground">{text}</p>
     </div>
   );
   const boxesText = (boxes: MailBox[]) => boxes.map((b) => BOX_LABEL[b]).join(" et ");
@@ -2794,9 +2794,7 @@ export function Mails() {
         {!contacts ? (
           <ListSkeleton rows={6} />
         ) : filtered.length === 0 ? (
-          <div className="px-4 py-12 text-center text-[13px] text-muted-foreground">
-            {query.trim() || tagFilter !== "__all__" || contactFilter !== "all" ? "Aucun contact pour ce filtre." : "Aucun contact avec une adresse mail."}
-          </div>
+          <EmptyState bare icon={UserRound} title={query.trim() || tagFilter !== "__all__" || contactFilter !== "all" ? "Aucun contact pour ce filtre" : "Aucun contact avec une adresse mail"} />
         ) : (
           <ul className="divide-y divide-border">
             {filtered.map((c) => (

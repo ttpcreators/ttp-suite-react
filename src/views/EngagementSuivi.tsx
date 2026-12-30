@@ -370,8 +370,8 @@ function AllCreatorsPanel({ entries, onOpen, period, setPeriod }: { entries: Sui
       )}
 
       {rows.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border bg-surface px-4 py-10 text-center text-[13px] text-muted-foreground">
-          {period ? "Aucune mesure sur cette période." : "Aucune mesure pour l'instant."} Enregistre-en une depuis la page Engagement.
+        <div className="rounded-[20px] bg-surface px-6 py-10 text-center">
+          <p className="text-[15px] font-medium text-foreground">{period ? "Aucune mesure sur cette période" : "Aucune mesure"}</p>
           <div><OpenEngagementButton /></div>
         </div>
       ) : (<>

@@ -118,3 +118,55 @@ export function CarteRdv({ titre, detail, quand, trait, fait, onClick }: {
     </button>
   );
 }
+
+/** Le nombre d'un titre, dans un rond bleu (« Collabs 9 »). Rien à zéro. */
+function Rond({ n, clair }: { n: number; clair?: boolean }) {
+  if (!n) return null;
+  return <span className={cn("grid h-[22px] min-w-[22px] shrink-0 place-items-center rounded-full px-1.5 text-[12px] font-medium leading-none tabular-nums", clair ? "bg-primary-foreground text-primary" : "bg-primary text-primary-foreground")}>{n > 99 ? "99+" : n}</span>;
+}
+
+/** Une demi-tuile de l'accueil : le titre et son nombre, une phrase grise, un dessin en bas à droite. `noire` : une seule par écran, la plus importante ; `bleue` : dans la couleur principale. */
+export function TuileDuo({ titre, nombre, texte, dessin, noire, bleue, onOpen }: { titre: string; nombre: number; texte: string; dessin: ReactNode; noire?: boolean; bleue?: boolean; onOpen: () => void }) {
+  return (
+    <button type="button" data-haptic="nav" onClick={onOpen} className={cn("relative flex h-[132px] min-w-0 flex-col items-start overflow-hidden rounded-[24px] p-4! text-left transition-opacity active:opacity-80", noire ? "bg-tuile-noire text-white" : bleue ? "bg-primary text-primary-foreground" : "bg-surface text-foreground")}>
+      <span className="flex max-w-full items-center gap-2">
+        <span className="min-w-0 truncate text-[17px] font-medium leading-tight">{titre}</span>
+        <Rond n={nombre} clair={bleue} />
+      </span>
+      <span className={cn("mt-1 max-w-[128px] text-pretty text-[13px] leading-snug", noire ? "text-white/65" : bleue ? "opacity-85" : "text-muted-foreground")}>{texte}</span>
+      <span aria-hidden className={cn("absolute bottom-3.5 right-3.5", noire ? "text-white/80" : bleue ? "opacity-90" : "text-foreground/45")}>{dessin}</span>
+    </button>
+  );
+}
+
+/** Les collabs en cours : le total dans son rond, puis une barre par grande étape. La plus chargée est en bleu. */
+export function CarteCollabs({ etapes, onOpen }: { etapes: { label: string; n: number }[]; onOpen: () => void }) {
+  const total = etapes.reduce((s, e) => s + e.n, 0);
+  const max = Math.max(1, ...etapes.map((e) => e.n));
+  const pic = etapes.findIndex((e) => e.n === max);
+  return (
+    <button type="button" data-haptic="nav" onClick={onOpen} className="block w-full rounded-[24px] bg-surface p-4! text-left transition-colors active:bg-muted">
+      <span className="flex items-center justify-between gap-3">
+        <span className="flex items-center gap-2 text-[17px] font-medium leading-tight text-foreground">Collabs <Rond n={total} /></span>
+        <span aria-hidden className="grid h-8 place-items-center rounded-full border border-border px-3.5 text-[13px] text-foreground">Tout voir</span>
+      </span>
+      <span className="mt-1 block text-[13px] leading-snug text-muted-foreground">{total ? "En cours, par étape" : "Aucune en cours"}</span>
+      {total > 0 && (
+        <span className="mt-4 flex items-end gap-1.5">
+          {etapes.map((e, i) => {
+            const bleu = i === pic;
+            return (
+              <span key={e.label} className="flex min-w-0 flex-1 flex-col items-center">
+                <span className={cn("mb-1.5 grid h-[22px] min-w-[26px] place-items-center rounded-full px-1.5 text-[12px] tabular-nums", bleu ? "bg-primary text-primary-foreground" : e.n ? "bg-field text-foreground" : "text-muted-foreground")}>{e.n}</span>
+                {/* Un trait net en haut, le corps plus pâle dessous. */}
+                <span className={cn("mb-[3px] block h-[2px] w-[calc(100%-10px)] rounded-full", bleu ? "bg-primary" : "bg-foreground/20")} />
+                <span className={cn("block w-full rounded-[10px]", bleu ? "bg-primary/30" : "bg-field")} style={{ height: 8 + Math.round((e.n / max) * 54) }} />
+                <span className="mt-1.5 w-full truncate text-center text-[12px] text-muted-foreground">{e.label}</span>
+              </span>
+            );
+          })}
+        </span>
+      )}
+    </button>
+  );
+}

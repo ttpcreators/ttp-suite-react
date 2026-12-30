@@ -10,7 +10,7 @@ import { fetchAllRows } from "@/lib/fetchAllRows";
 import { Spin } from "@/components/ui/loader";
 import { useSearch, matchQuery } from "@/lib/search";
 import { cn, titleCase } from "@/lib/utils";
-import { Pencil, Trash2, X, UserRound, XCircle, Archive, CircleDot, Check, ListChecks, ChevronDown, ChevronLeft, RotateCcw, LayoutGrid, List as ListIcon, PanelsTopLeft, RefreshCw, Heart, MessageCircle, ExternalLink, Columns3 } from "@/components/icons";
+import { Pencil, Trash2, X, UserRound, XCircle, Archive, CircleDot, Check, ListChecks, ChevronDown, ChevronLeft, RotateCcw, LayoutGrid, List as ListIcon, PanelsTopLeft, RefreshCw, Heart, MessageCircle, ExternalLink, Columns3, Search } from "@/components/icons";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { FilterPanel, type FilterGroup } from "@/components/ui/filter-panel";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
@@ -1518,16 +1518,14 @@ export function Collabs() {
     );
   } else if (missing) {
     content = (
-      <div className="rounded-xl border border-dashed border-primary/30 bg-primary/[0.04] px-4 py-8 text-center text-sm text-muted-foreground">
-        Collabs indisponibles. Va dans Réglages › Diagnostic.
-      </div>
+      <EmptyState icon={TtpPackage} title="Collabs indisponibles" text="Va dans Réglages › Diagnostic." />
     );
   } else if (error && rows.length === 0) {
     content = <div className="rounded-[24px] bg-card px-4 py-3 text-sm text-muted-foreground">Erreur de chargement.</div>;
   } else if (rows.length === 0) {
     content = <EmptyState icon={TtpPackage} title="Aucune collab pour l'instant" text="Ajoute une collab dès qu'une marque signe." action={{ label: "Nouvelle collab", onClick: () => setFormOpen(true) }} />;
   } else if (filtered.length === 0) {
-    content = <div className="rounded-[24px] bg-card px-4 py-8 text-center text-sm text-muted-foreground">{query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune collab pour ces filtres."}</div>;
+    content = <EmptyState icon={Search} title={query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune collab pour ces filtres"} />;
   } else {
     // Rien d'ouvert : la première de la liste (la plus pressée), pas la première enregistrée.
     const selected = filtered.find((r) => r.id === selId) ?? rangerCollabs(filtered, actionDe, (r) => daysSince(reachedAt(r)))[0]?.lignes[0]?.row ?? filtered[0];

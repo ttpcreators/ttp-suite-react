@@ -6,6 +6,8 @@ import { NotificationPanel, type PanelItem } from "@/components/ui/notification-
 import { notifsAutorisees, usePush } from "@/lib/push";
 import { toast } from "@/components/ui/toast";
 import { viewTitle } from "@/lib/nav";
+import { estMiseEnPageIphone } from "@/lib/appNative";
+import { IosSheet } from "@/components/mobile/ios-sheet";
 import { actorInitials, toggleIds, unreadCount as countUnread, useNotifLocal, writeIds } from "@/lib/notifLocal";
 import type { StatusTone } from "@/lib/statusTone";
 import { syncMailsRead, type MailRef } from "@/lib/mailReadSync";
@@ -43,11 +45,11 @@ export const NOTIF_KINDS: { value: NotifKind; label: string }[] = [
   { value: "bug", label: "Bugs" },
 ];
 
-/** Bouton d'activation des notifications push (par téléphone) — au-dessus de la liste. */
-function PushRow() {
+/** Bouton d'activation des notifications push (par téléphone), au-dessus de la liste. `discret` : rien quand elles marchent déjà. */
+function PushRow({ discret }: { discret?: boolean }) {
   const { state, busy, enable, disable, sendTest } = usePush();
   const [testing, setTesting] = React.useState(false);
-  if (state === "unsupported") return null;
+  if (state === "unsupported" || (discret && state === "enabled")) return null;
   const runTest = async () => {
     if (testing) return;
     setTesting(true);
@@ -201,6 +203,42 @@ export function Notifications({
     }
   };
 
+  // App iPhone : la cloche ouvre une grande feuille, pas une bulle.
+  const feuille = variant === "bar" && estMiseEnPageIphone();
+  const panneau = (
+    <NotificationPanel
+      items={panelItems}
+      maxHeight={feuille ? "none" : 440}
+      top={<PushRow discret={feuille} />}
+      onOpenItem={(it) => go(it.id)}
+      onAction={(it) => go(it.id)}
+      onReadChange={(it, unread) => mark([it.id], !unread)}
+      onArchiveChange={(it, on) => archive([it.id], on)}
+      onDelete={onDismiss ? (it) => onDismiss([it.id]) : undefined}
+      onMarkAllRead={() => mark(items.map((n) => n.id), true)}
+      onSettings={onOpenPage ? () => {
+        onOpenPage("parametres");
+        setOpen(false);
+      } : undefined}
+    />
+  );
+
+  if (feuille) {
+    return (
+      <>
+        <button type="button" data-haptic="nav" onClick={() => setOpen(true)} aria-label={unreadCount ? `Notifications, ${unreadCount} non lues` : "Notifications"} className="relative grid h-11 w-11 place-items-center text-foreground">
+          <TtpBell className="h-[23px] w-[23px]" strokeWidth={1.7} />
+          {unreadCount > 0 && (
+            <span aria-hidden className="absolute -right-1.5 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-badge px-1 text-[12px] font-medium leading-none tabular-nums text-on-badge ring-2 ring-background">
+              {unreadCount > 9 ? "9+" : unreadCount}
+            </span>
+          )}
+        </button>
+        {open && <IosSheet onClose={() => setOpen(false)} label="Notifications"><div className="bg-panel pt-3">{panneau}</div></IosSheet>}
+      </>
+    );
+  }
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -227,21 +265,7 @@ export function Notifications({
         align="end"
         sideOffset={variant === "sidebar" ? 14 : 8}
       >
-        <NotificationPanel
-          items={panelItems}
-          maxHeight={440}
-          top={<PushRow />}
-          onOpenItem={(it) => go(it.id)}
-          onAction={(it) => go(it.id)}
-          onReadChange={(it, unread) => mark([it.id], !unread)}
-          onArchiveChange={(it, on) => archive([it.id], on)}
-          onDelete={onDismiss ? (it) => onDismiss([it.id]) : undefined}
-          onMarkAllRead={() => mark(items.map((n) => n.id), true)}
-          onSettings={onOpenPage ? () => {
-            onOpenPage("parametres");
-            setOpen(false);
-          } : undefined}
-        />
+        {panneau}
       </PopoverContent>
     </Popover>
   );

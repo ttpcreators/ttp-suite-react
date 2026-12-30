@@ -6,7 +6,7 @@ import { useSearch, matchQuery } from "@/lib/search";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { NewDot } from "@/components/ui/new-dot";
 import { cn, titleCase } from "@/lib/utils";
-import { CalendarClock, Pencil, X, Columns3, List as ListIcon, Trash2, FileDown, Paperclip, FileText, ChevronRight } from "@/components/icons";
+import { CalendarClock, Pencil, X, Columns3, List as ListIcon, Trash2, FileDown, Paperclip, FileText, ChevronRight, Search } from "@/components/icons";
 import { FilterPanel, type FilterGroup } from "@/components/ui/filter-panel";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { useEffect, useRef, useState, type ReactElement } from "react";
@@ -681,7 +681,7 @@ export function Briefs() {
               </div>
               <div className="flex flex-col gap-3 rounded-2xl bg-panel/60 p-2 min-h-[120px]">
                 {items.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-border px-3 py-6 text-center text-[11px] text-faint">Aucun brief</div>
+                  <p className="px-3 py-6 text-center text-[13px] text-muted-foreground">Aucun</p>
                 ) : (
                   items.map((r) => renderCard(r))
                 )}
@@ -692,7 +692,7 @@ export function Briefs() {
       </div>
     );
   } else if (filtered.length === 0) {
-    content = <div className="rounded-xl bg-card px-4 py-8 text-center text-sm text-muted-foreground">{query.trim() ? `Aucun résultat pour « ${query} »` : "Aucun brief pour ces filtres."}</div>;
+    content = <EmptyState icon={Search} title={query.trim() ? `Aucun résultat pour « ${query} »` : "Aucun brief pour ces filtres"} />;
   } else {
     // Liste : ce qui demande une action d'abord (À valider, en cours, en attente) ; les
     // terminés à la fin, repliés dans leur propre section.

@@ -146,11 +146,11 @@ export type MailTag = { key: string; label: string; cls: string; title?: string 
 
 /** Couleur d'étiquette par phase de collab (tokens de l'app, lisibles en sombre). */
 const PHASE_TAG: Record<PhaseKey, string> = {
-  negociation: "bg-wait-soft text-wait",
-  production: "bg-progress-soft text-progress",
-  mesure: "bg-info-soft text-info",
-  facturation: "bg-ok-soft text-ok",
-  cloture: "bg-closed-soft text-closed",
+  negociation: "bg-pill-wait text-white",
+  production: "bg-pill-progress text-white",
+  mesure: "bg-pill-info text-white",
+  facturation: "bg-pill-ok text-white",
+  cloture: "bg-pill-closed text-white",
 };
 export const phaseTagCls = (step: number) => PHASE_TAG[phaseOf(step)];
 

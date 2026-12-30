@@ -242,6 +242,10 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   (accent).
 - **Garder** les boutons bleus et la police Inter (`--font-app` dans `src/index.css`). Une
   maquette sert pour la mise en page, pas pour changer ces deux choix.
+- **Rien qui « fait vide »** (Marc, 30 déc. 2026) : un statut est une petite pastille pleine au texte
+  blanc (`TONE_PILL`) ; une section vide disparaît, une page vide montre `EmptyState` ; pas de cadre en
+  pointillés ; le bas d'une fiche a de vrais boutons (classe `pied-fiche`), et ses actions sont des
+  carrés avec icône (`ActionsFiche`), jamais des mots gris alignés.
 - **Une phrase d'aide par page** (`src/lib/viewHints.ts`, `TAB_HINTS` côté créateur), en mots
   simples, derrière le « ? » à côté du titre (`PageFrame`), jamais affichée en permanence.
 - **Règles d'écriture de l'interface** (Marc, 2026-10-22), à respecter partout :

@@ -151,11 +151,11 @@ export function GoogleConnect() {
             <Spin size={12} /> …
           </span>
         ) : connected ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-signal/15 px-2.5 py-1 text-[10px] font-medium text-signaltext">
+          <span className="inline-flex items-center gap-1 rounded-full bg-pill-ok text-white px-2 py-0.5 text-[11px] font-medium">
             <CheckCircle2 className="h-3.5 w-3.5" /> Connecté
           </span>
         ) : needsReconnect ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber/15 px-2.5 py-1 text-[10px] font-medium text-amber">
+          <span className="inline-flex items-center gap-1 rounded-full bg-pill-wait text-white px-2 py-0.5 text-[11px] font-medium">
             <AlertTriangle className="h-3.5 w-3.5" /> Reconnexion requise
           </span>
         ) : (

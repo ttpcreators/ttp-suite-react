@@ -1,4 +1,5 @@
 import { TtpPlanning } from "@/components/icons/ttp-icons";
+import { carreAction } from "@/components/ui/carre-action";
 import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { contexte, programmer } from "@/lib/programmer";
 import { InstagramGlyph, WhatsAppGlyph } from "@/components/ui/canal-icons";
@@ -1665,16 +1666,16 @@ export function Contacts() {
           {fiche && (
             <div className="flex flex-col gap-2">
               <div className="grid auto-cols-fr grid-flow-col gap-2">
-                {gestes.map((g) => (
+                {gestes.map((g, i) => (
                   <button
                     key={g.label}
                     type="button"
                     onClick={g.run}
                     aria-pressed={"on" in g ? g.on : undefined}
-                    className={cn("flex h-[62px] min-w-0 flex-col items-center justify-center gap-1 rounded-[18px] px-1", "on" in g && g.on ? "bg-foreground text-background" : "bg-field text-foreground")}
+                    className={carreAction(i === 0, "on" in g && g.on ? "bg-foreground text-background" : undefined)}
                   >
                     <g.icon className="h-[22px] w-[22px] shrink-0" />
-                    <span className="max-w-full truncate text-[12px] font-medium">{g.label}</span>
+                    <span className="max-w-full truncate">{g.label}</span>
                   </button>
                 ))}
               </div>

@@ -16,7 +16,7 @@ import {
   SelectField,
 } from "@/components/ui/form";
 import { ActionMenu } from "@/components/ui/action-menu";
-import { ArrowRight, Handshake, Pencil, Trash2, PanelsTopLeft, Columns3, ChevronLeft, Mail, Clock, UserRound } from "@/components/icons";
+import { ArrowRight, Handshake, Pencil, Trash2, PanelsTopLeft, Columns3, ChevronLeft, Mail, Clock, UserRound, Search } from "@/components/icons";
 import { CreatorPickerField } from "@/components/ui/creator-picker";
 import { todayParis, useBlockedCreators, useExclusivites } from "@/lib/useExclusivites";
 import { conflictsFor } from "../../supabase/functions/_shared/exclusivites.ts";
@@ -28,7 +28,7 @@ import { fmtAgoDays, fmtAgoSince, fmtDay } from "@/lib/dates";
 import { titleCase } from "@/lib/utils";
 import { FilterPanel } from "@/components/ui/filter-panel";
 import { HelpTip } from "@/components/ui/help-tip";
-import { TONE_SOFT, TONE_TEXT } from "@/lib/statusTone";
+import { TONE_PILL, TONE_TEXT } from "@/lib/statusTone";
 import {
   IMMOBILE_JOURS, cleMarque, clientesQuiDorment, dernierEchange, dernierMouvement, joursImmobile, plusAnciennesDabord,
   quelMouvement, updatedAtAbsente, type MarqueDormante,
@@ -653,11 +653,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
         {relaisForm}
         {perteForm}
         {toolbar}
-        <div className="rounded-[24px] bg-surface">
-          <div className="px-4 py-8 text-center text-sm text-muted-foreground">
-            Aucun résultat pour « {query} »
-          </div>
-        </div>
+        <EmptyState icon={Search} title={`Aucun résultat pour « ${query} »`} />
       </div>
     );
   }
@@ -720,7 +716,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
     if (d === null || !m) return null;
     return (
       <span
-        className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold", TONE_SOFT.wait, className)}
+        className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold", TONE_PILL.wait, className)}
         title={`${quelMouvement(m)} le ${fmtDay(m.date)}${m.source === "fiche" ? ", aucun échange noté depuis" : ""}`}
       >
         <Clock className="h-3 w-3" /> Immobile depuis {fmtAgoDays(d)}
@@ -768,9 +764,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
           </HelpTip>
         </div>
         {liste.length === 0 ? (
-          <div className="rounded-[24px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">
-            {query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune"}
-          </div>
+          <EmptyState icon={query.trim() ? Search : Handshake} title={query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune marque ici"} />
         ) : (
           <div className="lignes flex flex-col gap-0.5 rounded-[24px] bg-surface p-3">
             {liste.map((d) => {
@@ -863,7 +857,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                   ["Créateur", sel.creator ? (
                     <span className="inline-flex flex-wrap items-center gap-2">
                       {titleCase(sel.creator)}
-                      {excluOf(sel.creator, sel.brand) && <span className="rounded-full bg-wait-soft px-2 py-0.5 text-[11px] font-medium text-wait">{excluOf(sel.creator, sel.brand)}</span>}
+                      {excluOf(sel.creator, sel.brand) && <span className="rounded-full bg-pill-wait text-white px-2 py-0.5 text-[11px] font-medium">{excluOf(sel.creator, sel.brand)}</span>}
                     </span>
                   ) : "—"],
                   ["Livrables", sel.deliverables || sel.proposal?.deliverables || "—"],

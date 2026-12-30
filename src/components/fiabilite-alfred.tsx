@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { lireConnexionsClaude } from "@/lib/connexionsClaudeDb";
-import { TONE_SOFT } from "@/lib/statusTone";
+import { TONE_PILL } from "@/lib/statusTone";
 import { cn } from "@/lib/utils";
 import { semaine, type Appel, type Semaine } from "../../supabase/functions/_shared/qualiteAgent.ts";
 import { permisParFamille, PERMIS, type Proposition } from "../../supabase/functions/_shared/permis.ts";
@@ -91,7 +91,7 @@ export function FiabiliteAlfred() {
                 <span>{f.famille}</span>
                 <span className="flex items-center gap-2 tabular-nums">
                   {f.envoyees} validée(s) · {f.ecartees} écartée(s)
-                  {f.permis && <span className={cn("rounded-[6px] px-2 py-0.5 text-[12px]", TONE_SOFT.ok)}>Permis</span>}
+                  {f.permis && <span className={cn("rounded-[6px] px-2 py-0.5 text-[12px]", TONE_PILL.ok)}>Permis</span>}
                 </span>
               </li>
             ))}

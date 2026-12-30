@@ -1,7 +1,7 @@
 import type { LucideIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { useIosPhone } from "@/components/mobile/ios-sheet";
-import { PhoneStrip } from "@/components/ui/phone-bar";
+import { CarteTotal, type CarteTotalProps } from "@/components/ui/carte-total";
 
 /**
  * Bandeau de chiffres clés, dans le langage de l'Aperçu : UN panneau bordé,
@@ -15,7 +15,8 @@ import { PhoneStrip } from "@/components/ui/phone-bar";
  *   small   → chiffre simple (+ légende)
  *   accent  → chiffre avec icône (+ légende)
  *
- * Responsive : 2 colonnes sur mobile, 4 dès lg ; iPhone : PhoneStrip (2 × 2). Style B (docs/STYLE-B.md).
+ * Responsive : 2 colonnes sur mobile, 4 dès lg ; téléphone : CarteTotal (le premier
+ * chiffre en grand, les autres en petits blocs). Style B (docs/STYLE-B.md).
  */
 
 export type StatsBentoProps = {
@@ -25,8 +26,10 @@ export type StatsBentoProps = {
   small: { value: string; label: string; caption?: string };
   accent: { value: string; label: string; icon?: LucideIcon; caption?: string };
   className?: string;
-  /** Ancien choix « bande qui défile » : le téléphone montre toujours la carte 2 × 2 (style B). */
+  /** Ancien choix « bande qui défile » : sans effet, le téléphone montre toujours CarteTotal. */
   phoneStrip?: boolean;
+  /** Téléphone : un autre chiffre en grand, ou d'autres blocs que ceux de l'ordinateur. */
+  telephone?: CarteTotalProps;
 };
 
 // Style B (déc. 2026) : une carte blanche très arrondie, grands chiffres fins, sans filets.
@@ -37,7 +40,7 @@ const label = "line-clamp-2 min-h-[2lh] text-[12.5px] leading-snug text-muted-fo
 const big = "mt-1.5 truncate text-[28px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[36px]";
 const foot = "mt-2.5 line-clamp-2 text-[12px] leading-snug text-muted-foreground";
 
-export function StatsBento({ primary, bars, small, accent, className, phoneStrip }: StatsBentoProps) {
+export function StatsBento({ primary, bars, small, accent, className, phoneStrip, telephone }: StatsBentoProps) {
   const series = bars.series ?? [];
   const finite = series.filter((n) => Number.isFinite(n));
   const max = Math.max(1, ...finite);
@@ -46,18 +49,17 @@ export function StatsBento({ primary, bars, small, accent, className, phoneStrip
   const top = empty ? -1 : series.indexOf(Math.max(...finite));
   const AccentIcon = accent.icon;
   const ios = useIosPhone();
-  // Mode iPhone : la même carte en 2 × 2, en version compacte (PhoneStrip).
   if (ios) {
     void phoneStrip;
     return (
-      <PhoneStrip
+      <CarteTotal
         className={className}
-        items={[
-          { label: primary.eyebrow, value: primary.value },
-          { label: bars.label, value: bars.value },
-          { label: small.label, value: small.value },
-          { label: accent.label, value: accent.value },
-        ]}
+        {...(telephone ?? {
+          label: primary.eyebrow,
+          valeur: primary.value,
+          note: primary.caption,
+          blocs: [bars, small, accent].map((b) => ({ label: b.label, valeur: b.value })),
+        })}
       />
     );
   }

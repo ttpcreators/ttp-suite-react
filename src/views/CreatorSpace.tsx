@@ -107,10 +107,11 @@ import { mailBadgeCount } from "@/lib/creatorMailBadge";
 import { collabIdMissing } from "@/lib/collabLinks";
 import { CreatorToday } from "@/components/CreatorToday";
 import { CochonTirelire } from "@/components/cochon-tirelire";
-import { CarteArgent, CarteEtape, GraphiqueMois, LigneCollab, LigneJour, LigneVersement, ListeIphone, MontantGeant, TuileAccueil } from "@/components/createur-iphone";
+import { CarteArgent, CarteEtape, GraphiqueMois, LigneCollab, LigneJour, LigneVersement, ListeIphone, TuileAccueil } from "@/components/createur-iphone";
 import { attenteGains, jourProche, parJour, phraseCollab, rdvRestants } from "@/lib/creatorIphone";
 import { lireMailsPourToi, type MailsPourToi } from "@/lib/mailsPourToi";
 import { brandInitials } from "@/lib/mailAvatar";
+import { CarteTotal } from "@/components/ui/carte-total";
 import { serieMois } from "@/lib/serieMois";
 import { LigneAccueil, ListeAccueil, PhraseAccueil, ProchaineEtape } from "@/components/creator-accueil";
 import { LiensLegaux } from "@/components/liens-legaux";
@@ -491,7 +492,7 @@ const PRIORITY_OPTIONS = [
   { value: "moyenne", label: "Moyenne" },
   { value: "basse", label: "Basse" },
 ];
-const prioBadge = (p: string | null) => (p === "haute" ? "danger" : p === "basse" ? "neutral" : "warning");
+const prioBadge = (p: string | null) => (p === "haute" ? "info" : "neutral");
 
 const TODO_STATUS_OPTS: StatusOption[] = [
   { value: "À faire", label: "À faire", dot: "bg-wait" },
@@ -3411,7 +3412,7 @@ export function CreatorSpace({
               scrollRef={mainRef}
               actionSlotRef={setNavSlot}
               title={openMission ? openMission.brand : tabLabel(tab)}
-              titreEnLigne={estMiseEnPageIphone() && !openMission && (isMainTab(tab) || tab === "profil")}
+              titreEnLigne={estMiseEnPageIphone() && !openMission}
               left={
                 openMission ? (
                   <IosBackButton label={t("Collabs")} onClick={() => setMissionId(null)} />
@@ -3515,7 +3516,7 @@ export function CreatorSpace({
           )}
           <ErrorBoundary variant="inline" label="Cette page" resetKey={tab}>
           <TabFrame
-            title={tab === "accueil" || openMission || (natif && tab === "gains" && ready.invoices) ? null : tabLabel(tab) || null}
+            title={tab === "accueil" || openMission ? null : tabLabel(tab) || null}
             hint={openMission ? undefined : tabHint ? t(tabHint) : undefined}
             hideHead={mailThreadFull}
           >
@@ -5346,27 +5347,28 @@ export function CreatorSpace({
               {natif && (
                 <>
                   <h1 className="sr-only">{t("Gains")}</h1>
-                  <MontantGeant
+                  <CarteTotal
                     label={net.coming > 0 ? t("Tu vas toucher") : t("Déjà versé")}
                     valeur={formatEuro(net.coming > 0 ? net.coming : net.paid)}
                     note={
                       net.coming <= 0 ? (net.last ? lastPayoutText(net.last) : t("Pas encore de versement."))
                       : !attente ? undefined
-                      : attente.n > 1
-                        ? attente.etat === "arrive" ? t("{n} paiements attendus, le prochain arrive", { n: attente.n })
-                          : attente.etat === "echeance" ? t("{n} paiements attendus, le prochain le {date}", { n: attente.n, date: sansAnnee(attente.date!) })
-                          : t("{n} paiements attendus", { n: attente.n })
-                        : attente.etat === "arrive" ? t("{marque}, ton versement arrive", { marque: brandOnly(attente.marque) || t("Versement") })
-                          : attente.etat === "echeance" ? t("{marque}, échéance le {date}", { marque: brandOnly(attente.marque) || t("Versement"), date: sansAnnee(attente.date!) })
-                          : brandOnly(attente.marque) || undefined
+                      : attente.n > 1 ? t("{n} paiements attendus", { n: attente.n })
+                      : brandOnly(attente.marque) || undefined
                     }
                     retard={net.late > 0 ? t("Une marque paie en retard. Ton agence s'en occupe.") : undefined}
                     aide={<HelpTip title={t("Gains")}>{t(TAB_HINTS.gains ?? "")} {t("Montants nets : ce que tu touches, commission déduite.")}</HelpTip>}
+                    // Ce qui vient, puis ce qui est déjà là.
+                    blocs={net.coming > 0 ? [
+                      ...(attente?.etat === "echeance" ? [{ label: t("Prochaine échéance"), valeur: sansAnnee(attente.date!) }]
+                        : attente?.etat === "arrive" ? [{ label: t("Prochain versement"), valeur: t("En route") }] : []),
+                      { label: t("Déjà versé"), valeur: formatEuro(net.paid) },
+                    ] : []}
                   />
                   {serieGains.some((m) => m.total > 0) && (
                     <GraphiqueMois
-                      titre={net.coming > 0 ? t("Déjà versé") : t("Sur 5 mois")}
-                      total={net.coming > 0 ? formatEuro(net.paid) : serieGains.reduce((n, m) => n + m.total, 0) === net.paid ? undefined : formatEuro(serieGains.reduce((n, m) => n + m.total, 0))}
+                      titre={net.coming > 0 ? t("Mois par mois") : t("Sur 5 mois")}
+                      total={net.coming > 0 ? undefined : serieGains.reduce((n, m) => n + m.total, 0) === net.paid ? undefined : formatEuro(serieGains.reduce((n, m) => n + m.total, 0))}
                       serie={net.coming > 0 ? serieGains : serieGains.slice(0, -1)}
                       aVenir={net.coming > 0 ? t("à venir") : undefined}
                       montant={formatEuro}
@@ -5498,21 +5500,22 @@ export function CreatorSpace({
                 // Un seul paiement attendu : il est déjà en haut, avec sa marque et sa date.
                 const attendus = (owed ?? []).filter((l) => l.status !== "verse");
                 const verses = owed
-                  ? owed.filter((l) => l.status === "verse").map((l) => ({ key: l.key, objet: l.collabId ?? undefined, marque: brandOnly(l.brand) || t("Versement"), detail: l.date ? shortDay(l.date) : "", montant: formatEuro(l.amount) }))
-                  : invoices.map((inv, i) => ({ key: (inv.ref ?? "") + i, objet: undefined, marque: brandOnly(inv.party) || t("Versement"), detail: t(payoutStatus(inv).label), montant: formatEuro(netShare(parseAmount(inv.amount), rate)) }));
+                  ? owed.filter((l) => l.status === "verse").map((l) => ({ key: l.key, ton: OWED_LABEL.verse.tone, statut: t(OWED_LABEL.verse.pill), objet: l.collabId ?? undefined, marque: brandOnly(l.brand) || t("Versement"), detail: l.date ? shortDay(l.date) : "", montant: formatEuro(l.amount) }))
+                  : invoices.map((inv, i) => ({ key: (inv.ref ?? "") + i, ton: payoutStatus(inv).tone, statut: t(payoutStatus(inv).label), objet: undefined, marque: brandOnly(inv.party) || t("Versement"), detail: "", montant: formatEuro(netShare(parseAmount(inv.amount), rate)) }));
                 return (
                   <>
                     {attendus.length > 1 && (
                       <ListeIphone titre={t("En attente")}>
                         {attendus.map((l) => {
                           const retard = l.status === "marque" && !!l.date && l.date < moisToday;
-                          const detail = l.status === "arrive" ? t("Ton versement arrive") : !l.date ? t("La marque n'a pas encore payé") : retard ? t("En retard depuis le {date}", { date: sansAnnee(l.date) }) : t("Échéance le {date}", { date: sansAnnee(l.date) });
-                          return <LigneVersement key={l.key} objet={l.collabId ?? undefined} marque={brandOnly(l.brand) || t("Versement")} detail={detail} retard={retard} montant={formatEuro(l.amount)} />;
+                          const detail = l.status === "arrive" ? t("Ton versement arrive") : !l.date ? t("La marque n'a pas encore payé") : t("Échéance le {date}", { date: sansAnnee(l.date) });
+                          const marque = brandOnly(l.brand) || t("Versement");
+                          return <LigneVersement key={l.key} objet={l.collabId ?? undefined} marque={marque} initiales={brandInitials(marque)} detail={detail} ton={retard ? "late" : OWED_LABEL[l.status].tone} statut={retard ? t("En retard") : t(OWED_LABEL[l.status].pill)} montant={formatEuro(l.amount)} />;
                         })}
                       </ListeIphone>
                     )}
                     <ListeIphone titre={t("Versements")}>
-                      {verses.length ? verses.map((v) => <LigneVersement key={v.key} objet={v.objet} marque={v.marque} detail={v.detail} montant={v.montant} />) : <p className="px-4 py-4 text-[17px] leading-snug text-muted-foreground">{t("Rien pour l'instant. Tes versements arrivent ici.")}</p>}
+                      {verses.length ? verses.map((v) => <LigneVersement key={v.key} objet={v.objet} marque={v.marque} initiales={brandInitials(v.marque)} detail={v.detail} ton={v.ton} statut={v.statut} montant={v.montant} />) : <p className="px-4 py-4 text-[17px] leading-snug text-muted-foreground">{t("Rien pour l'instant. Tes versements arrivent ici.")}</p>}
                     </ListeIphone>
                   </>
                 );
@@ -5864,7 +5867,7 @@ export function CreatorSpace({
               </div>
             )}
             {taskView.due && taskView.due !== "—" && (
-              <div className="mt-4 text-xs text-faint">{t("Échéance · {date}", { date: frDate(taskView.due) })}</div>
+              <div className="mt-4 text-xs text-faint">{t("Échéance · {date}", { date: fmtDay(taskView.due, locale) })}</div>
             )}
             {sharedWithText(taskView, name, t) && <div className="mt-2 text-xs text-faint">{sharedWithText(taskView, name, t)}</div>}
 

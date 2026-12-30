@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { isAvatarImage } from "@/lib/safeUrl";
@@ -601,7 +602,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
       </PageHeaderRow>
     ) : null;
 
-  if (missing && rows === null) return <>{header(false)}<div className="rounded-[24px] border border-dashed border-border bg-surface px-6 py-10 text-center text-sm text-muted-foreground">Le scouting des {K.many} n'est pas encore activé : une mise à jour est en attente.</div></>;
+  if (missing && rows === null) return <>{header(false)}<EmptyState icon={Search} title="Pas encore activé" text="Une mise à jour est en attente." /></>;
   if (error && rows === null) return <>{header(false)}<div className="rounded-[24px] bg-surface px-4 py-6 text-sm text-muted-foreground">Impossible de charger le Scouting.</div></>;
   if (rows === null) return <>{header(false)}<LoadingRows label="Chargement" /></>;
 

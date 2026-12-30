@@ -34,7 +34,7 @@ const BTN_BLEU = "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 r
 const CHAMP = "w-full rounded-[12px] border border-input bg-surface px-3 py-2 text-sm text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-primary/15";
 const LBL = "text-[12px] font-medium text-muted-foreground";
 const PUCE = "inline-flex shrink-0 items-center rounded-full bg-field px-2.5 py-1 text-[12px] font-medium text-foreground";
-const VIDE = "rounded-[14px] bg-field px-4 py-6 text-center text-[13px] leading-relaxed text-muted-foreground";
+const VIDE = "py-2 text-[14px] leading-relaxed text-muted-foreground";
 const LIEN = "font-medium text-primary underline-offset-2 hover:underline";
 /** Le sujet à gauche (180 px, comme la fiche éditoriale juste dessous), le contenu à droite ; l'un sous l'autre quand la carte est étroite. */
 const LIGNE = "grid gap-x-5 gap-y-1.5 py-3.5 first:pt-0 last:pb-0 @[30rem]:grid-cols-[180px_minmax(0,1fr)]";

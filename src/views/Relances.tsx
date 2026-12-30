@@ -8,6 +8,9 @@ import { recordReminder, useRelanceInvoices } from "@/lib/useRelanceInvoices";
 import { ecouterRelanceNotee, ouvrirRelanceFacture } from "@/lib/factureRelance";
 import { toast } from "@/components/ui/toast";
 import { LoadingRows } from "@/components/ui/loading";
+import { StatusPill } from "@/components/ui/status-pill";
+import { CarteTotal } from "@/components/ui/carte-total";
+import { useIosPhone } from "@/components/mobile/ios-sheet";
 
 /**
  * Relances de factures impayées : liste des factures « en retard » (+ « en attente »
@@ -40,6 +43,7 @@ export function Relances() {
 
   const overdue = useMemo(() => (invoices ? overdueInvoices(invoices) : []), [invoices]);
 
+  const phone = useIosPhone();
   const totalDue = overdue.reduce((s, o) => s + parseAmount(o.iv.amount), 0);
 
   const markReminded = async (id: string) => {
@@ -83,6 +87,16 @@ export function Relances() {
 
   return (
     <div className="space-y-4">
+      {phone ? (
+        <CarteTotal
+          label="En retard"
+          valeur={formatEuro(totalDue)}
+          blocs={overdue.length ? [
+            { label: "Factures à relancer", valeur: String(overdue.length) },
+            { label: "La plus ancienne", valeur: `${Math.max(0, ...overdue.map((o) => o.late ?? 0))} j` },
+          ] : []}
+        />
+      ) : (
       <div className="tuiles grid grid-cols-2 gap-x-4 rounded-[24px] bg-surface p-5 sm:p-6">
         <div className="min-w-0 px-1 py-1">
           <div className="text-[13px] text-muted-foreground">Total en retard</div>
@@ -93,6 +107,7 @@ export function Relances() {
           <div className="mt-1.5 text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[36px]">{overdue.length}</div>
         </div>
       </div>
+      )}
 
       {overdue.length === 0 ? (
         <div className="rounded-[24px] bg-surface p-8 text-center text-sm text-muted-foreground">
@@ -106,16 +121,13 @@ export function Relances() {
               <div key={iv.id} className="rounded-[24px] bg-surface p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    {/* Réf. toujours sur sa propre ligne sous le titre : mise en page identique quelle que soit la longueur du nom */}
                     <div className="truncate text-sm font-semibold text-foreground">{iv.party || "—"}</div>
-                    <div className="mt-1">
-                      <span className="inline-block rounded-full bg-rowhover px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">#{iv.ref}</span>
-                    </div>
+                    <div className="mt-0.5 truncate text-[13px] text-muted-foreground">{iv.ref}</div>
                   </div>
                   <div className="flex shrink-0 flex-col items-end text-right">
                     <div className="whitespace-nowrap text-lg font-semibold tracking-tight text-foreground">{formatEuro(parseAmount(iv.amount))}</div>
                     {late != null && late > 0 && (
-                      <div className="mt-0.5 whitespace-nowrap rounded-full bg-danger/10 px-2 py-0.5 text-[10px] font-semibold text-dangertext">En retard de {late} j</div>
+                      <StatusPill tone="late" size="xs" className="mt-0.5">En retard de {late} j</StatusPill>
                     )}
                   </div>
                 </div>

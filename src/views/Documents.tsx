@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { useIntent } from "@/lib/openIntent";
 import { viserObjet } from "@/lib/viser";
@@ -29,7 +30,7 @@ import { lienPartage } from "@/lib/lienPartage";
 import { goToTab, openBlankTab, openExternal } from "@/lib/openLater";
 import { estPdf, genreFichier, type GenreFichier } from "@/lib/fichierSur";
 import { useEffect, useRef, useState } from "react";
-import { PencilLine, LayoutGrid, ReceiptText, FileSignature, FileText, Download, Eye, Share2, X, Trash2, BarChart3, ChevronLeft, Clapperboard, type LucideIcon } from "@/components/icons";
+import { PencilLine, LayoutGrid, ReceiptText, FileSignature, FileText, Download, Eye, Share2, X, Trash2, BarChart3, ChevronLeft, Clapperboard, type LucideIcon, Search } from "@/components/icons";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Overlay } from "@/components/mobile/ios-sheet";
@@ -507,12 +508,12 @@ export function Documents() {
             <AnimatedBadge status="danger" size="sm">Erreur de chargement</AnimatedBadge>
           </div>
         ) : rows.length === 0 ? (
-          <div className="rounded-[24px] bg-surface px-4 py-6 text-sm text-muted-foreground">Aucun document. Ajoute le premier.</div>
+          <EmptyState icon={FileText} title="Aucun document" text="Touche « + » pour ajouter le premier." />
         ) : query.trim() && filtered.length === 0 ? (
-          <div className="rounded-[24px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">Aucun résultat pour « {query} »</div>
+          <EmptyState icon={Search} title={`Aucun résultat pour « ${query} »`} />
         ) : !query.trim() && filtered.length === 0 ? (
           /* Période / Créateur ne laissent aucun document */
-          <div className="rounded-[24px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">Aucun document pour ces filtres.</div>
+          <EmptyState icon={Search} title="Aucun document pour ces filtres" />
         ) : query.trim() ? (
           /* Recherche : liste plate transversale */
           <ul className="flex flex-col gap-2.5">{filtered.map(docCard)}</ul>

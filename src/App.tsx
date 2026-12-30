@@ -230,8 +230,8 @@ function ViewContent({
   const View = VIEWS[active];
   if (View) return <View />;
   return (
-    <div className="grid min-h-[40vh] place-items-center rounded-xl border border-dashed border-border bg-surface/50">
-      <div className="text-center">
+    <div className="grid min-h-[40vh] place-items-center rounded-[24px] bg-surface">
+      <div className="px-6 text-center">
         {item && <item.icon className="mx-auto h-8 w-8 text-muted-foreground" />}
         <div className="mt-3 text-sm font-medium">Page introuvable</div>
         <div className="mt-1 text-xs text-muted-foreground">
@@ -1547,16 +1547,19 @@ export default function App() {
                         : ongletPrincipal ? null
                         : <IosBarIcon icon={TtpMore} label="Menu" dot={menuDot} onClick={() => setPhoneScreen("more")} />
                     }
-                    titreEnLigne={ongletPrincipal || phoneScreen === "more"}
+                    titreEnLigne={ongletPrincipal || phoneScreen === "more" || (pageSecondaire && !detailCreator) || (estMiseEnPageIphone() && phoneScreen === "search")}
                     right={
                       phoneScreen === "search" ? (
                         <button type="button" onClick={() => { setPhoneScreen(null); setQuery(""); }} className="h-11 px-3 text-[17px] text-primary">Annuler</button>
                       ) : (
                         <>
-                          {/* App iPhone : sur un onglet du bas, un seul bouton, le logo. Il ouvre le Menu, où
-                              vivent la recherche et les notifications (leur nombre est sur le logo). */}
+                          {/* App iPhone : sur un onglet du bas, la cloche puis le logo, qui ouvre le Menu
+                              (Marc, 30/12/2026). La recherche vit dans le Menu. */}
                           {ongletPrincipal ? (
-                            <BoutonLogo items={notifs} onClick={() => setPhoneScreen("more")} />
+                            <>
+                              <Notifications items={notifs} onDismiss={dismissNotifs} onOpenPage={(p) => select(p as ViewId)} variant="bar" />
+                              <BoutonLogo onClick={() => setPhoneScreen("more")} />
+                            </>
                           ) : pageSecondaire ? null : (
                             <>
                               <IosBarIcon icon={TtpSearch} label="Rechercher" onClick={() => setPhoneScreen("search")} />

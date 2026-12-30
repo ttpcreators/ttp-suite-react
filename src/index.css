@@ -41,6 +41,7 @@
   --jauge-2: var(--bleu);
   --jauge-3: #1bc4f3;
   --on-accent: #ffffff;
+  --tuile-noire: #18181b; /* la seule tuile noire de l'accueil */
   --on-badge: #ffffff; /* texte posé sur une pastille de nombre (--badge) */
   --primary: var(--accent);
   --primary-foreground: var(--on-accent);
@@ -147,6 +148,15 @@
   --st-closed-bg: var(--field); /* clôturé, écarté */
   --st-closed: #55555a;
 
+  /* Petites pastilles de statut (Marc, 30/12) : fond de carte, trait fin, seul le mot porte la
+     couleur. Vert un peu plus profond et « en attente » en ambre, pour rester lisibles si petits. */
+  --pill-ok: #12873f;
+  --pill-progress: #0a66d0;
+  --pill-info: #0b6f7a;
+  --pill-wait: #c05600;
+  --pill-late: #d92d20;
+  --pill-closed: #6b6b70;
+
   --on-status: #ffffff; /* texte posé sur un aplat de statut */
 
   /* Anciens noms, branchés sur les statuts. */
@@ -201,6 +211,7 @@
   --shadow-card: 0 0 #0000;
   --signalsoft-mint: rgba(43, 209, 126, 0.15);
   --segment: #636366;
+  --tuile-noire: #2c2c30;
   --nav: #0a0a0b;
   --badge: #3b82f6;
   --chart-2: #40c8e0;
@@ -220,6 +231,7 @@
   --st-late: #ff4b4b;
   --st-closed-bg: var(--field);
   --st-closed: #aeaeb2;
+
 
   --on-status: #000000;
   --signal: #2bd17e;
@@ -297,7 +309,7 @@ html:not([data-theme="verre"]) :is(.bg-surface, .bg-card) .border:is(.border-bor
    (`divide-y` ou `lignes` pour une liste, `tuiles` pour des chiffres, `data-titre` pour un groupe). */
 .app-iphone {
   --tuile: 24px;
-  --joint: 10px;
+  --joint: 14px;
   --font-weight-medium: 400;
   --font-weight-semibold: 500;
   --filet: rgba(60, 60, 67, 0.18);
@@ -323,7 +335,7 @@ html:not([data-theme="verre"]) :is(.bg-surface, .bg-card) .border:is(.border-bor
 .app-iphone :is(.bg-surface, .bg-card):is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-2xl) {
   border-radius: var(--tuile);
 }
-/* Deux cartes qui se suivent : 10 px. */
+/* Deux cartes qui se suivent : 14 px (Marc, 30/12/2026 : des pages plus aérées). */
 .app-iphone :is(.bg-surface, .bg-card, .tuiles):is(.mb-4, .mb-5, .mb-6, .mb-7) {
   margin-bottom: var(--joint);
 }
@@ -606,6 +618,36 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
 .app-iphone:not([data-theme="verre"]) button.bg-surface.border-input {
   border-color: transparent;
 }
+/* « Ajouter… » : un bouton plein, jamais un cadre en pointillés, qui a l'air vide. */
+.app-iphone:not([data-theme="verre"]) :is(button, label, [role="button"]).border-dashed {
+  border-color: transparent;
+  background: var(--surface);
+}
+.app-iphone:not([data-theme="verre"]) :is(.bg-surface, .bg-card) :is(button, label, [role="button"]).border-dashed {
+  background: var(--field);
+}
+/* Bas d'une fiche : de vrais boutons pleins qui se partagent la largeur, jamais des mots seuls. */
+.app-iphone .ios-sheet .pied-fiche {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-top: 0;
+  padding: 8px 20px 12px;
+}
+.app-iphone .ios-sheet .pied-fiche > :is(button, a):not(.absolute) {
+  flex: 1 1 40%;
+  justify-content: center;
+  min-height: 50px;
+  border-color: transparent;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.app-iphone:not([data-theme="verre"]) .ios-sheet .pied-fiche > :is(button, a):not(.bg-primary, .bg-foreground, .absolute) {
+  background: var(--field);
+  color: var(--foreground);
+}
 /* La poignée d'agrandissement d'une zone de texte n'existe pas sur iPhone. */
 .app-iphone textarea {
   resize: none;
@@ -740,6 +782,10 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
   -webkit-backdrop-filter: blur(22px) saturate(170%);
   backdrop-filter: blur(22px) saturate(170%);
 }
+/* Onglet principal : les boutons de la page d'abord, puis la cloche et le logo, toujours au bout. */
+.app-iphone .barre-titre[data-seul] div.barre-groupe > div {
+  order: -1;
+}
 .app-iphone div.barre-groupe > div:empty {
   display: none;
 }
@@ -766,6 +812,14 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
   min-height: 3rem;
   align-items: center;
   padding-right: calc(var(--barre-droite, 0px) + 0.5rem);
+}
+/* Page ouverte depuis le Menu : le titre à côté de la flèche, pas une ligne plus bas. */
+.app-iphone .barre-titre[data-fleche] ~ .page-head > :first-child,
+.app-iphone .barre-titre[data-fleche] ~ * .page-head > :first-child {
+  padding-left: 3.5rem;
+}
+.app-iphone .page-head {
+  margin-bottom: 1.25rem;
 }
 .app-iphone .barre-titre[data-seul] ~ * .page-head > :has(> .surtitre) {
   flex-direction: column;
@@ -908,6 +962,7 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
   --color-nav: var(--nav);
   --color-badge: var(--badge);
   --color-on-badge: var(--on-badge);
+  --color-tuile-noire: var(--tuile-noire);
   --color-brand: var(--brand);
   --color-tuile-mois: var(--brand-doux);
   /* Priorité haute (tâches) : rouge vif, demandé par Marc. Même rouge que les pastilles de nombre. */
@@ -930,6 +985,12 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
   --color-late-soft: var(--st-late-bg);
   --color-closed: var(--st-closed);
   --color-closed-soft: var(--st-closed-bg);
+  --color-pill-ok: var(--pill-ok);
+  --color-pill-progress: var(--pill-progress);
+  --color-pill-info: var(--pill-info);
+  --color-pill-wait: var(--pill-wait);
+  --color-pill-late: var(--pill-late);
+  --color-pill-closed: var(--pill-closed);
   --color-on-status: var(--on-status);
   --color-signal: var(--signal);
   --color-signaltext: var(--signaltext);
@@ -1207,7 +1268,15 @@ textarea[rows="1"]::placeholder {
   }
   .app-iphone.ios-ui .page-title {
     font-weight: 500;
+    text-wrap: balance;
+  }
+  .app-iphone.ios-ui .barre-titre[data-seul] ~ * .page-title {
     white-space: nowrap;
+  }
+  /* La place qui reste entre la flèche et les boutons, partagée entre les lettres du titre. */
+  .app-iphone.ios-ui main .barre-titre[data-fleche] ~ * .page-title:not(.text-\[28px\]),
+  .app-iphone.ios-ui .barre-titre[data-fleche] ~ main .page-title:not(.text-\[28px\]) {
+    font-size: clamp(20px, calc((100vw - 8rem - var(--barre-droite, 0px)) / (var(--lettres, 10) * 0.54)), var(--t-page));
   }
   /* La phrase du haut (accueil, collabs, fiche marque) : une taille sous le grand titre. */
   /* Jauge de l'objectif (src/components/jauge-objectif.tsx) : chaque trait grandit et s'allume à son tour. */
@@ -1223,7 +1292,7 @@ textarea[rows="1"]::placeholder {
     opacity: 1;
   }
   .ios-ui .page-phrase {
-    font-size: var(--t-phrase);
+    font-size: 22px;
     line-height: 1.25;
   }
   /* Doublons de la barre de titre (ex. « Retour au roster » : la barre a déjà « ‹ Roster »). */
@@ -1321,11 +1390,11 @@ textarea[rows="1"]::placeholder {
    Rien sous 12 px (Marc, 22/12/2026). Un champ où l'on écrit reste à 16 px : en dessous, l'iPhone
    agrandit la page quand on le touche. */
 :is(.ios-ui, .app-iphone) {
-  --t-page: 28px; /* le titre de la page */
+  --t-page: 34px; /* le titre de la page */
   --t-montant: 30px; /* le chiffre du mois */
   --t-chiffre: 24px; /* un gros chiffre */
   --t-phrase: 20px; /* un chiffre dans une carte, la phrase du haut */
-  --t-section: 18px; /* le titre d'une liste */
+  --t-section: 20px; /* le titre d'une liste */
   --t-ligne: 15px; /* une ligne, un titre de carte */
   --t-texte: 14px; /* un texte */
   --t-detail: 13px; /* un détail */

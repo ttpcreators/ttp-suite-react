@@ -249,9 +249,7 @@ export function IgPlanner({ focusId, onFocused }: { focusId?: string | null; onF
   if (rows === null) return <LoadingRows label="Chargement des posts" />;
   if (missing) {
     return (
-      <div className="rounded-2xl border border-dashed border-primary/30 bg-primary/[0.04] px-6 py-10 text-center text-sm text-muted-foreground">
-        La programmation des posts n'est pas encore activée.
-      </div>
+      <EmptyState icon={CalendarClock} title="Pas encore activé" text="La programmation des posts arrive bientôt." />
     );
   }
 

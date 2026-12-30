@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -335,9 +336,7 @@ export function ContractsHome({
           {loading && !data ? (
             <div className="px-5 py-10 text-center text-[13px] text-faint">Chargement des contrats…</div>
           ) : visible.length === 0 ? (
-            <div className="px-5 py-10 text-center text-[13px] text-muted-foreground">
-              {rows.length === 0 ? "Aucun contrat" : "Aucun résultat"}
-            </div>
+            <EmptyState bare icon={FileText} title={rows.length === 0 ? "Aucun contrat" : "Aucun résultat"} />
           ) : (
             <div role="table" aria-label="Tes contrats">
               <div role="row" className={cn(LINE_COLS, "border-b border-border px-5 py-2.5 text-[12px] text-muted-foreground max-md:hidden")}>
@@ -378,7 +377,7 @@ export function ContractsHome({
             <div className="px-5 py-4">
               <FeuilleA4 title={preview.title} html={preview.html} className="h-[70vh] rounded-lg border border-border" />
             </div>
-            <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3.5">
+            <div className="pied-fiche flex items-center justify-end gap-2 border-t border-border px-5 py-3.5">
               <button type="button" className={outlineBtn} onClick={() => setPreview(null)}>Fermer</button>
               <button type="button" className={primaryBtn} onClick={() => printHtml(preview.html)}>
                 <FileDown className="h-3.5 w-3.5" /> Enregistrer en PDF

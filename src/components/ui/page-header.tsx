@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { InPageHeaderContext } from "@/lib/navAction";
 import { HelpTip } from "@/components/ui/help-tip";
@@ -17,6 +17,11 @@ import { useT } from "@/lib/i18n";
  * L'emplacement est posé via une ref de rappel : la mise à jour se fait pendant
  * le commit, avant l'affichage, donc aucun saut visible.
  */
+
+/** Téléphone : le nombre de lettres du titre, pour qu'un long titre rétrécisse au lieu de passer à la ligne (index.css). */
+export function longueurTitre(titre: ReactNode): CSSProperties | undefined {
+  return typeof titre === "string" ? ({ "--lettres": Math.max(titre.length, 6) } as CSSProperties) : undefined;
+}
 
 const PageSlotContext = createContext<HTMLElement | null>(null);
 
@@ -39,7 +44,7 @@ export function PageFrame({ title, emoji, surtitre, hint, hideHead, children }: 
         <div className="min-w-0">
           {surtitre && <p className="surtitre">{surtitre}</p>}
           <div className="flex items-center gap-2.5 max-md:gap-1">
-            <h1 className="page-title min-w-0 text-[34px] font-normal leading-[1.05] tracking-title md:text-title">
+            <h1 style={longueurTitre(title)} className="page-title min-w-0 text-[34px] font-normal leading-[1.05] tracking-title md:text-title">
               {title}
               {emoji && <span className="emoji-titre" aria-hidden>{emoji}</span>}
             </h1>

@@ -381,9 +381,7 @@ export function Messages() {
   if (threads === null) return phone ? <ListeEnAttente /> : <LoadingRows label="Chargement des messages" />;
   if (missing) {
     return (
-      <div className="rounded-[20px] border border-dashed border-primary/30 bg-primary/[0.04] px-6 py-10 text-center text-sm text-muted-foreground">
-        Pas encore disponible. Va dans Réglages › Diagnostic.
-      </div>
+      <EmptyState icon={MessagesSquare} title="Pas encore disponible" text="Va dans Réglages › Diagnostic." />
     );
   }
 
@@ -573,10 +571,7 @@ export function Messages() {
                 </button>
               );
             }) : (
-              <div className="px-4 py-10 text-center text-[12px] text-muted-foreground">
-                <Inbox className="mx-auto mb-2 h-6 w-6 text-faint" />
-                {threads.length ? "Aucune conversation ne correspond." : "Aucun message."}
-              </div>
+              <EmptyState bare icon={Inbox} title={threads.length ? "Aucune conversation ne correspond" : "Aucun message"} />
             )}
           </div>
         </div>
@@ -694,7 +689,7 @@ function EmailsPanel({ threads, contacts, onClose, onOpen }: {
               <button type="button" onClick={() => onOpen(r.t.id)} className={BTN}>Conversation</button>
             </div>
           )) : (
-            <p className="px-5 py-10 text-center text-[13px] text-muted-foreground">{rows.length ? "Aucun mail ne correspond." : "Aucun mail pour l'instant."}</p>
+            <EmptyState bare icon={Inbox} title={rows.length ? "Aucun mail ne correspond" : "Aucun mail"} />
           )}
         </div>
       </div>
