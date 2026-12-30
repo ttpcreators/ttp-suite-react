@@ -35,6 +35,10 @@ type Pont = {
   agenda(o: { titre: string; notes: string; debut: number; fin: number; journee: boolean; lien?: string }): Promise<{ ajoute: boolean }>;
   raccourcis(o: { actions: { id: string; titre: string; symbole: string }[] }): Promise<void>;
   symboles(o: { noms: string[]; cote: number; poids: "regular" | "medium" }): Promise<{ images: Record<string, string> }>;
+  /** Le numéro installé (« 1.0 »). `essai` : version posée par câble, qui ne vient pas de l'App Store. */
+  version(): Promise<{ version: string; essai: boolean }>;
+  /** La page de TTP Suite dans l'App Store. */
+  ouvrirAppStore(): Promise<{ ouvert: boolean }>;
   /** Un fichier partagé vers l'app depuis une autre (Mail, Fichiers, WhatsApp), en base64. */
   addListener(e: "document", f: (o: { nom: string; type: string; contenu: string; lourd?: boolean }) => void): Promise<PluginListenerHandle>;
   addListener(e: "ouvrir", f: (o: OuvertureNative) => void): Promise<PluginListenerHandle>;

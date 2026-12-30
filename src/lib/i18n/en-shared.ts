@@ -357,4 +357,13 @@ export const EN_SHARED: Record<string, string> = {
   "Tracer mon paraphe": "Draw my initials",
   "Un document à la fois : le premier est pris": "One document at a time: the first one is used",
   "Voir dans Documents": "See in Documents",
+
+  // ── App iPhone : pastille « Mettre à jour », en haut de l'accueil ──
+  "Mettre à jour": "Update",
+  "Comment mettre à jour": "How to update",
+  "Touche « Mettre à jour » : l'App Store s'ouvre.": "Tap “Update”: the App Store opens.",
+  "Là, touche encore « Mettre à jour ».": "There, tap “Update” again.",
+  "Rouvre TTP Suite, c'est fait.": "Open TTP Suite again, and you're done.",
+  "Pour que ça se fasse tout seul :": "To make it automatic:",
+  "Réglages › Apps › App Store › Mises à jour d'apps": "Settings › Apps › App Store › App Updates",
 };
