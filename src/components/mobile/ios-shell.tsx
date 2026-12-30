@@ -32,7 +32,7 @@ const nombre = (n?: number | null) => (n ? (n > 99 ? "99+" : String(n)) : null);
 
 function Pastille({ n }: { n?: number | null }) {
   if (!n) return null;
-  return <span className="absolute -right-3.5 -top-1.5 grid h-[17px] min-w-[17px] place-items-center rounded-full bg-badge px-1 text-[11px] font-medium leading-none tabular-nums text-white">{nombre(n)}</span>;
+  return <span className="absolute -right-3.5 -top-1.5 grid h-[17px] min-w-[17px] place-items-center rounded-full bg-badge px-1 text-[11px] font-medium leading-none tabular-nums text-on-badge">{nombre(n)}</span>;
 }
 
 /**

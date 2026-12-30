@@ -1,6 +1,6 @@
 /*
- * Les six barres du chiffre du mois (accueils de l'app iPhone, 29 déc. 2026) : un total par mois.
- * Calcul pur ; le dessin est dans src/components/accueil-iphone.tsx.
+ * Les barres des gains d'un créateur (app iPhone, 29 déc. 2026) : un total par mois.
+ * Calcul pur ; le dessin est dans src/components/createur-iphone.tsx.
  */
 
 export type MoisTotal = { mois: string; total: number };

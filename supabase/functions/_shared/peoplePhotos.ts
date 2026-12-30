@@ -9,6 +9,15 @@ export type PeoplePerson = {
   photos?: { url?: string; default?: boolean }[];
 };
 
+/**
+ * « Autres contacts », avec leur photo de profil. Sans `sources`, Google ne rend que ce que la boîte a
+ * noté elle-même (CONTACT) : jamais une photo, et la fonction répondait toujours « aucune » (vu le
+ * 30/12/2026). PROFILE n'est accepté qu'avec CONTACT. Le droit contacts.other.readonly suffit.
+ */
+export const OTHER_CONTACTS_URL =
+  "https://people.googleapis.com/v1/otherContacts?readMask=emailAddresses,photos&pageSize=1000" +
+  "&sources=READ_SOURCE_TYPE_CONTACT&sources=READ_SOURCE_TYPE_PROFILE";
+
 /** Adresse → photo (jamais l'avatar par défaut à initiale que Google génère). */
 export function photoMapFrom(people: readonly PeoplePerson[]): Map<string, string> {
   const out = new Map<string, string>();

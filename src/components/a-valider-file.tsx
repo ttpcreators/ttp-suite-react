@@ -292,7 +292,7 @@ export function AValiderFile({ items, alfredId, meta, agentBadge, origine, copie
                     <span className="ml-auto shrink-0 tabular-nums">{fmtDayTime(x.cree_le)}</span>
                   </span>
                   <button type="button" onClick={(e) => { e.stopPropagation(); lire(x); }} aria-current={actif || undefined}
-                    className="min-w-0 truncate text-left text-[15px] font-medium leading-snug text-foreground max-md:text-[17px] max-md:whitespace-normal">
+                    className="min-w-0 truncate text-left text-[15px] font-medium leading-snug text-foreground max-md:text-[15px] max-md:whitespace-normal">
                     {titre}
                   </button>
                   {qui && <span className="truncate text-[13px] text-muted-foreground">Proposé par {qui}</span>}

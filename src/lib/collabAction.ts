@@ -203,7 +203,8 @@ export function rangerCollabs<R extends CollabPourAction>(rows: readonly R[], ac
 /** La phrase du haut : l'important, puis le reste. */
 export function phraseCollabs(aToi: number, ailleurs: number): { fort: string; suite: string } {
   const s = (n: number) => (n > 1 ? "s" : "");
-  const reste = ailleurs > 0 ? `, ${ailleurs} avance${ailleurs > 1 ? "nt" : ""} sans toi.` : ".";
+  // La fin ne se coupe pas : si la phrase passe à la ligne, c'est après la virgule.
+  const reste = ailleurs > 0 ? `, ${`${ailleurs} avance${ailleurs > 1 ? "nt" : ""} sans toi.`.replace(/ /g, "\u00a0")}` : ".";
   if (aToi > 0) return { fort: `${aToi} collab${s(aToi)}`, suite: ` attend${aToi > 1 ? "ent" : ""} ton action${reste}` };
   if (ailleurs > 0) return { fort: "Rien à faire", suite: `, ${ailleurs} collab${s(ailleurs)} avance${ailleurs > 1 ? "nt" : ""} sans toi.` };
   return { fort: "Aucune collab", suite: " en cours." };

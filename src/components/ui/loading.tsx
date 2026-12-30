@@ -77,8 +77,8 @@ export function LoadingPhrase({ className, lines = 1, desk }: { className?: stri
   return (
     <div aria-hidden className={cn("flex flex-col", className)}>
       {Array.from({ length: Math.max(lines, d) }, (_, i) => (
-        <div key={i} className={cn("flex h-[31px] items-center md:h-[41px]", i >= lines && "max-md:hidden", i >= d && "md:hidden")}>
-          <span className={cn(bar, "h-6 md:h-7")} style={{ width: i === Math.max(lines, d) - 1 && i > 0 ? "min(360px,55%)" : "min(620px,88%)" }} />
+        <div key={i} className={cn("flex h-[25px] items-center md:h-[41px]", i >= lines && "max-md:hidden", i >= d && "md:hidden")}>
+          <span className={cn(bar, "h-[18px] md:h-7")} style={{ width: i === Math.max(lines, d) - 1 && i > 0 ? "min(360px,55%)" : "min(620px,88%)" }} />
         </div>
       ))}
     </div>

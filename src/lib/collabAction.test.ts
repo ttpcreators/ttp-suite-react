@@ -115,7 +115,7 @@ it("rangerCollabs : par « chez qui », le retard en tête", () => {
 });
 
 it("phraseCollabs s'accorde", () => {
-  const t = (x: number, y: number) => { const p = phraseCollabs(x, y); return p.fort + p.suite; };
+  const t = (x: number, y: number) => { const p = phraseCollabs(x, y); return (p.fort + p.suite).replace(/\u00a0/g, " "); };
   expect(t(2, 2)).toBe("2 collabs attendent ton action, 2 avancent sans toi.");
   expect(t(1, 1)).toBe("1 collab attend ton action, 1 avance sans toi.");
   expect(t(1, 0)).toBe("1 collab attend ton action.");

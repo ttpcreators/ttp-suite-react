@@ -1,23 +1,25 @@
 import { barreEtatNative } from "@/lib/appNative";
 import { CLE_LOCALE_FOND, barreGardee } from "./fondVerre";
+import { degrade, lireCouleur, teintes } from "./couleurPrincipale";
 
 /**
- * Thème de l'appareil (Clair, Verre, Noir, Auto). La couleur d'accent est toujours le bleu
- * du thème : l'ancien choix de couleur et de dégradé (« ttp:accent ») est effacé au
- * démarrage.
+ * Thème de l'appareil (Clair, Verre, Noir, Auto) et couleur principale (le bleu, ou celle choisie
+ * dans Paramètres › Apparence). Les deux sont propres à l'appareil.
  */
 
-const KEY = "ttp:accent";
+/** L'ancien choix de couleur et de dégradé, retiré le 22/12/2026. */
+const ANCIENNE_CLE = "ttp:accent";
+const COULEUR_KEY = "ttp:couleur";
 
 /** À appeler au démarrage (avant le rendu) pour éviter tout flash de bleu. */
 export function initAccent(): void {
-  // Couleur d'accent et dégradés retirés (22/12/2026) : bleu pour tout le monde.
   try {
-    localStorage.removeItem(KEY);
+    localStorage.removeItem(ANCIENNE_CLE);
+    couleur = lireCouleur(localStorage.getItem(COULEUR_KEY));
   } catch {
     /* stockage indispo */
   }
-  // Thème mémorisé : posé AVANT le premier rendu (pas de flash blanc).
+  // Thème et couleur mémorisés : posés AVANT le premier rendu (pas de flash blanc ni bleu).
   applyTheme(resolveTheme(getThemeChoice()));
   // L'ancien réglage « style sombre » (Minuit / Classique) n'existe plus.
   try {
@@ -25,6 +27,49 @@ export function initAccent(): void {
   } catch {
     /* stockage indispo */
   }
+}
+
+// ── Couleur principale mémorisée par appareil : une couleur prête, « #rrggbb », ou rien (le bleu) ──
+let couleur = "";
+const suiveurs = new Set<() => void>();
+
+export const couleurChoisie = (): string => couleur;
+
+/** Prévient quand la couleur change (pour useSyncExternalStore). */
+export function suivreCouleur(f: () => void): () => void {
+  suiveurs.add(f);
+  return () => suiveurs.delete(f);
+}
+
+/** Garde la couleur sur cet appareil et repeint l'app tout de suite. Vide : le bleu. */
+export function choisirCouleur(choix: string): void {
+  couleur = lireCouleur(choix);
+  try {
+    if (couleur) localStorage.setItem(COULEUR_KEY, couleur);
+    else localStorage.removeItem(COULEUR_KEY);
+  } catch {
+    /* stockage indispo : la couleur reste valable pour la session */
+  }
+  poserCouleur(resolveTheme(getThemeChoice()));
+  suiveurs.forEach((f) => f());
+}
+
+/** Pose la couleur en ligne sur <html> : elle passe devant celle du thème. Le bleu n'écrit rien. */
+function poserCouleur(theme: ResolvedTheme): void {
+  const el = document.documentElement;
+  const t = teintes(couleur, theme);
+  const jauge = t && degrade(t.fond, theme);
+  const jetons = {
+    "--accent": t?.fond, "--on-accent": t?.sur, "--accent-texte": t?.texte, "--badge": t?.fond, "--on-badge": t?.sur,
+    "--jauge-1": jauge?.[0], "--jauge-2": jauge?.[1], "--jauge-3": jauge?.[2],
+  };
+  for (const [nom, valeur] of Object.entries(jetons)) {
+    if (valeur) el.style.setProperty(nom, valeur);
+    else el.style.removeProperty(nom);
+  }
+  // Suivi par la barre d'onglets d'iOS, qui ne lit pas les jetons (lib/barreNative.ts).
+  if (couleur) el.dataset.couleur = couleur;
+  else delete el.dataset.couleur;
 }
 
 // ── Thème mémorisé par appareil : Clair (par défaut, valeur « studio »), Verre (un verre fumé posé
@@ -110,6 +155,7 @@ export function applyTheme(theme: ResolvedTheme): void {
     window.setTimeout(() => void import("@/components/ui/toast").then(({ toast }) =>
       toast("Ferme puis rouvre l'app : le haut de l'écran prendra aussi ce thème.", { duration: 7000 })), 300);
   }
+  poserCouleur(theme);
   el.dataset.theme = theme;
   el.classList.toggle("dark", dark);
   // Posée au lancement par index.html pour le squelette : elle suit ensuite le thème choisi.

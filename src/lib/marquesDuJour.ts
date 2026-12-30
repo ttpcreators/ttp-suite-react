@@ -177,6 +177,7 @@ export type Morceau = { texte: string; fort?: boolean };
 
 /** Montant en grand : espace insécable pleine, la fine se lit mal à cette taille. */
 const euros = (n: number) => formatEuro(n).replace(/\u202f/g, "\u00a0");
+const dunSeulBloc = (t: string) => t.replace(/ /g, "\u00a0");
 const nb = (n: number, un: string, des = `${un}s`) => `${n} ${n > 1 ? des : un}`;
 
 /** « Tu as 6 choses à faire, dont 3 marques à relancer. Décembre : 3 400 € signés sur 8 000 € visés. » */
@@ -198,4 +199,17 @@ export function phraseDuJour(o: { choses: number; marques: number; retard: numbe
     else out.push({ texte: ` ${nom} : ` }, { texte: `${euros(o.mois.signe)} signés`, fort: true }, { texte: ` sur ${euros(o.mois.cible)} visés.` });
   }
   return out;
+}
+
+/**
+ * La même en court pour l'accueil de l'app iPhone, sur le modèle de celle de Collabs (Marc, 30 déc. 2026) :
+ * l'important d'abord, en noir, la suite en gris. Rien sur le mois : la carte de l'objectif le dit dessous.
+ */
+export function phraseCourte(o: { choses: number; marques: number; retard: number; rdv: number }): Morceau[] {
+  const marques = Math.min(o.marques, o.choses);
+  if (o.choses === 0) return [{ texte: "Rien à faire", fort: true }, { texte: o.rdv ? `, ${nb(o.rdv, "rendez-vous", "rendez-vous")} dans la journée.` : " pour l'instant." }];
+  if (marques === o.choses) return [{ texte: nb(marques, "marque"), fort: true }, { texte: ` attend${marques > 1 ? "ent" : ""} ta relance.` }];
+  // La fin ne se coupe pas : si la phrase passe à la ligne, c'est après la virgule.
+  const reste = marques ? `, ${dunSeulBloc(`dont ${nb(marques, "marque")} à relancer.`)}` : o.retard ? `, ${dunSeulBloc(`dont ${o.retard} en retard.`)}` : ".";
+  return [{ texte: nb(o.choses, "chose"), fort: true }, { texte: ` attend${o.choses > 1 ? "ent" : ""} ton action${reste}` }];
 }

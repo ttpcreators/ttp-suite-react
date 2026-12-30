@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { needsAction, sectionsOf } from "./aujourdhui";
-import { cheminPaiement, mailsSansReponse, marquesDuJour, phraseDuJour, type MarqueProspect } from "./marquesDuJour";
+import { cheminPaiement, mailsSansReponse, marquesDuJour, phraseCourte, phraseDuJour, type MarqueProspect } from "./marquesDuJour";
 
 const TODAY = "2026-12-16";
 const NOW = Date.parse("2026-12-16T09:00:00Z");
@@ -80,6 +80,17 @@ describe("phrase du haut", () => {
     expect(dit({ choses: 4, marques: 0, retard: 2 })).toBe("Tu as 4 choses à faire, dont 2 en retard.");
     expect(dit({ choses: 1, marques: 0, retard: 0 })).toBe("Tu as 1 chose à faire.");
     expect(dit({ choses: 0, marques: 0, retard: 0 })).toBe("Rien à faire pour l'instant.");
+  });
+  it("app iPhone : la version courte, l'important d'abord", () => {
+    const court = (choses: number, marques = 0, retard = 0, rdv = 0) => phraseCourte({ choses, marques, retard, rdv });
+    const lu = (...a: Parameters<typeof court>) => plat(court(...a).map((m) => m.texte).join(""));
+    expect(lu(6, 3, 1)).toBe("6 choses attendent ton action, dont 3 marques à relancer.");
+    expect(lu(4, 0, 2)).toBe("4 choses attendent ton action, dont 2 en retard.");
+    expect(lu(1)).toBe("1 chose attend ton action.");
+    expect(lu(1, 1)).toBe("1 marque attend ta relance.");
+    expect(lu(0)).toBe("Rien à faire pour l'instant.");
+    expect(lu(0, 0, 0, 2)).toBe("Rien à faire, 2 rendez-vous dans la journée.");
+    expect(court(6, 3).map((m) => !!m.fort)).toEqual([true, false]);
   });
 });
 

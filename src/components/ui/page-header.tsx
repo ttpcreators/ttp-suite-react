@@ -64,6 +64,12 @@ export function PageFrame({ title, emoji, surtitre, hint, hideHead, children }: 
   );
 }
 
+/** L'en-tête des pages qu'il contient s'affiche là où elles l'écrivent, pas sous le titre de la page. */
+export function EnTeteSurPlace({ actif, children }: { actif: boolean; children: ReactNode }) {
+  const slot = useContext(PageSlotContext);
+  return <PageSlotContext.Provider value={actif ? null : slot}>{children}</PageSlotContext.Provider>;
+}
+
 export function PageHeaderRow({ children }: { children: ReactNode }) {
   const slot = useContext(PageSlotContext);
   // Contexte « en-tête de page » : sur iPhone, le bouton « + » qui s'y trouve monte dans la barre de titre.

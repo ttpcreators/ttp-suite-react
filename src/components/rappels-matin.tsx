@@ -87,7 +87,7 @@ function Interrupteur({ creator, preview = false, reglage, icon: Icon, label, ai
 
   return (
     <div className="flex items-center justify-between gap-3 rounded-[20px] border border-border bg-surface py-1 pl-3.5 pr-1.5 shadow-card">
-      <div className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-foreground iphone:text-[17px]!">
+      <div className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-foreground iphone:text-[15px]!">
         <Icon className="h-4 w-4 shrink-0 text-primary" />
         <span className="truncate">{label}</span>
         <HelpTip title={label}>{aide}</HelpTip>

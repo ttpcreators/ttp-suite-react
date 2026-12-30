@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { estAppNative } from "./appNative";
+import { pourBlanc } from "./couleurPrincipale";
 import { natif } from "./natif";
 
 /**
@@ -99,6 +100,9 @@ function couleur(jeton: string): string {
   return /^#[0-9a-f]{6}$/i.test(r) ? r : "#2563eb";
 }
 
+/** iOS écrit toujours le nombre en blanc : une couleur choisie trop claire est foncée. Le bleu reste tel quel. */
+const pastille = (): string => (document.documentElement.dataset.couleur ? pourBlanc(couleur("--badge")) : couleur("--badge"));
+
 /** La barre web est-elle à découvert ? (rien par-dessus, clavier fermé, page affichée) */
 export function decouverte(nav: HTMLElement | null, touche: (x: number, y: number) => Element | null = (x, y) => document.elementFromPoint(x, y)): boolean {
   const r = nav?.getBoundingClientRect();
@@ -136,7 +140,7 @@ export function useBarreNative(nav: RefObject<HTMLElement | null>, barre: BarreN
       const bouton = rond && { ...rond, symbole: rond.actions.length ? "plus" : "line.3.horizontal", icone: await icone("rond", "rond", 22), actions: await Promise.all(rond.actions.map(async (a) => ({ ...a, symbole: symbole(`action:${a.id}`), icone: await icone("action", a.id, 22), photo: await photo(a.id) }))) };
       if (!vif) return;
       const fait = await natif((p) =>
-        p.barre({ onglets: lignes, actif, ...(bouton ? { rond: bouton } : {}), sombre: document.documentElement.classList.contains("dark"), pastille: couleur("--badge") }).then(() => true),
+        p.barre({ onglets: lignes, actif, ...(bouton ? { rond: bouton } : {}), sombre: document.documentElement.classList.contains("dark"), pastille: pastille() }).then(() => true),
       );
       if (vif && fait) setPrise(true);
     })();
@@ -184,10 +188,10 @@ export function useBarreNative(nav: RefObject<HTMLElement | null>, barre: BarreN
       suite = window.setTimeout(lire, 360);
     };
     const obs = new MutationObserver((ms) => {
-      if (ms.some((m) => m.attributeName === "data-theme" && m.target === document.documentElement)) setTheme((n) => n + 1);
+      if (ms.some((m) => (m.attributeName === "data-theme" || m.attributeName === "data-couleur") && m.target === document.documentElement)) setTheme((n) => n + 1);
       bientot();
     });
-    obs.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "hidden", "data-theme", "inert"] });
+    obs.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "hidden", "data-theme", "data-couleur", "inert"] });
     window.addEventListener("resize", bientot);
     document.addEventListener("visibilitychange", bientot);
     bientot();

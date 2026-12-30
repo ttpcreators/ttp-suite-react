@@ -2,6 +2,7 @@ import { useRef, useEffect, useState, type ReactNode, type MouseEvent as ReactMo
 import { LayoutGroup, Reorder, motion, useReducedMotion } from "motion/react";
 import { Check, ChevronDown, ChevronRight, ChevronsUpDown, Columns2, PanelLeftClose, Star, type LucideIcon } from "@/components/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { LOGO_T } from "@/lib/logo";
 import { cn } from "@/lib/utils";
 import { VIEW_HINTS } from "@/lib/viewHints";
 import { useLang, useT } from "@/lib/i18n";
@@ -9,7 +10,6 @@ import { useLang, useT } from "@/lib/i18n";
 /** À quoi sert la page (bulle au survol du menu). */
 const hintOf = (id: string) => (VIEW_HINTS as Record<string, string | undefined>)[id];
 
-const BASE = import.meta.env.BASE_URL;
 
 /** Sous-page ; `pinnable` = aussi une vraie page, à mettre en favoris (étoile, clic droit). */
 export type SbChild = { id: string; label: string; pinnable?: boolean; badge?: number };
@@ -501,11 +501,11 @@ function Group({
   );
 }
 
-/** Logo carré TTP : monogramme blanc sur le bordeaux de la marque. */
+/** Le T de TTP, blanc sur le bordeaux de la marque. */
 export function SidebarLogo({ className = "h-8 w-8" }: { className?: string }) {
   return (
     <div className={cn("shrink-0 overflow-hidden rounded-[12px] bg-brand", className)}>
-      <img src={`${BASE}cover.png?v=3`} alt="TTP" className="h-full w-full object-cover" />
+      <img src={LOGO_T} alt="TTP" className="h-full w-full object-cover" />
     </div>
   );
 }

@@ -20,6 +20,8 @@ import { HelpTip } from "@/components/ui/help-tip";
 import { supabase, SUPABASE_URL, SUPABASE_KEY } from "@/lib/supabase";
 import { useTheme } from "@/lib/theme";
 import { THEME_CHOICES, type ThemeChoice } from "@/lib/accent";
+import { teintes } from "@/lib/couleurPrincipale";
+import { ChoixCouleur, useCouleur } from "@/components/choix-couleur";
 import { NOTIF_TEXTS_CREATOR, NOTIF_TEXTS_AGENCY, type NotifTextField } from "@/lib/notifTexts";
 import { useAppState, saveAppStateKeyIf, updateAppStateKey, mergeAppStateKey, cachedAppStateValue, refreshAppState, type AppState } from "@/lib/appState";
 import { BACKUP_STATUS_KEY, backupStatusLine, latestStatus } from "../../supabase/functions/_shared/backupStatus.ts";
@@ -101,10 +103,11 @@ const INK_TILE = "bg-foreground text-background";
 const ENTRIES: Entry[] = [
   {
     id: "apparence", label: "Apparence", group: "Général", icon: Palette, tile: "bg-primary text-primary-foreground",
-    hint: "Thème de cet appareil. Photo du Verre et pages du menu de toute l'équipe.",
+    hint: "Thème et couleur de cet appareil. Photo du Verre et pages du menu de toute l'équipe.",
     keywords: ["thème", "look", "couleur"],
     sections: [
       { title: "Apparence", keywords: ["thème", "clair", "verre", "glass", "translucide", "noir", "sombre", "auto", "mode nuit", "photo", "fond", "image", "fond d'écran", "ambiance"] },
+      { title: "Couleur", keywords: ["couleur principale", "accent", "bleu", "bouton", "boutons", "liens", "bordeaux", "violet", "rose", "orange", "vert", "personnaliser"] },
       { title: "Pages affichées", keywords: ["menu", "masquer", "ranger", "cacher", "pages"] },
     ],
   },
@@ -688,11 +691,13 @@ const PREVIEW_COLORS = {
 
 function MiniWindow({ kind, photo }: { kind: keyof typeof PREVIEW_COLORS; photo?: string }) {
   const c = PREVIEW_COLORS[kind];
+  // La page active porte la couleur choisie sur cet appareil (dans le Verre, elle reste blanche).
+  const choisie = teintes(useCouleur(), kind)?.fond;
   const line = (w: string, h = 3) => <span className="block rounded-full" style={{ width: w, height: h, background: c.line }} />;
   return (
     <div className="absolute inset-0 flex gap-[6%] p-[7px]" style={{ background: photo ? `#1d2123 url("${photo}") center / cover` : c.bg }}>
       <div className="flex w-[28%] flex-col gap-[4px] rounded-[5px] p-[5px]" style={{ background: c.side }}>
-        <span className="block h-[4px] w-[70%] rounded-full" style={{ background: c.accent }} />
+        <span className="block h-[4px] w-[70%] rounded-full" style={{ background: kind === "verre" ? c.accent : (choisie ?? c.accent) }} />
         {line("85%")}
         {line("60%")}
         {line("75%")}
@@ -1456,6 +1461,9 @@ export function Parametres() {
         return (
           <>
             <ThemeCard />
+            <Card title="Couleur" right={<HelpTip title="Couleur" align="end">Celle des boutons, des liens et de la sélection. Elle reste sur cet appareil, comme le thème. Les couleurs qui disent un état ne changent pas : vert pour payé, rouge pour un retard.</HelpTip>}>
+              <ChoixCouleur />
+            </Card>
             <PagesCard />
           </>
         );

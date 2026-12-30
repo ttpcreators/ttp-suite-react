@@ -89,11 +89,10 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { Kbd } from "@/components/ui/kbd";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { toast } from "@/components/ui/toast";
-import { BlocAccueil, CarteMontant, CarteRdv } from "@/components/accueil-iphone";
-import { serieMois } from "@/lib/serieMois";
+import { BlocAccueil, CarteObjectif, CarteRdv } from "@/components/accueil-iphone";
 import { formatEuro } from "@/lib/money";
 import { resultatsMois } from "@/lib/apporteurs";
-import { cheminPaiement, marquesDuJour, phraseDuJour, type MarqueDevis, type Palier } from "@/lib/marquesDuJour";
+import { cheminPaiement, marquesDuJour, phraseCourte, phraseDuJour, type MarqueDevis, type Palier } from "@/lib/marquesDuJour";
 import { useMarquesDuJour } from "@/lib/useMarquesDuJour";
 import { useSetNavSub } from "@/lib/navSub";
 import { haptic } from "@/lib/haptics";
@@ -1259,8 +1258,8 @@ export function Aujourdhui() {
         ) : (
           // La forme de la journée : la phrase (deux lignes), les chiffres, puis la liste et l'agenda.
           <div role="status" aria-label="Chargement de ta journée" className="flex flex-col gap-5">
-            <LoadingPhrase lines={3} desk={2} />
-            <LoadingFigures />
+            <LoadingPhrase lines={estMiseEnPageIphone() ? 2 : 3} desk={2} />
+            {estMiseEnPageIphone() ? <div aria-hidden className="h-[142px] rounded-[24px] bg-surface motion-safe:animate-pulse" /> : <LoadingFigures />}
             <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
               <LoadingRows rows={4} />
               <LoadingRows rows={3} className="max-lg:hidden" />
@@ -1308,12 +1307,12 @@ export function Aujourdhui() {
   const aFaire = complet.filter(needsAction);
   const mois = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(now).slice(0, 7);
   const resultats = collabs && !restricted.includes("objectifs") ? resultatsMois(collabs.map((c) => ({ id: c.id, brand: c.brand, ht: cachetAmount(c.cachet), created_at: c.created_at ?? null, status: c.status })), null, mois) : null;
+  const nomDuMois = new Intl.DateTimeFormat("fr-FR", { month: "long" }).format(new Date(`${mois}-15T12:00:00`));
   const natif = estMiseEnPageIphone();
+  const aTraiter = { choses: aFaire.length, marques: marques.length, retard: aFaire.filter((i) => (i.lateDays ?? 0) > 0).length };
   const phrase = phraseDuJour({
-    choses: aFaire.length,
-    marques: marques.length,
-    retard: aFaire.filter((i) => (i.lateDays ?? 0) > 0).length,
-    mois: resultats?.cible ? { nom: new Intl.DateTimeFormat("fr-FR", { month: "long" }).format(new Date(`${mois}-15T12:00:00`)), signe: resultats.signeHt, cible: resultats.cible } : null,
+    ...aTraiter,
+    mois: resultats?.cible ? { nom: nomDuMois, signe: resultats.signeHt, cible: resultats.cible } : null,
   });
   const paliers = cheminPaiement({ prospects: canPipeline ? prospects : null, collabs, factures: money ? invoices : null });
   const ouvrirPalier = (id: Palier["id"]) => {
@@ -1338,9 +1337,6 @@ export function Aujourdhui() {
     return m != null && m >= minutesNow;
   });
   const noteRdv = prochain ? `Prochain à ${prochain.heure}` : rdvDuJour.length ? "Plus rien à heure fixe" : undefined;
-  // App iPhone : les six barres du mois (signé HT).
-  const nomDuMois = new Intl.DateTimeFormat("fr-FR", { month: "long" }).format(new Date(`${mois}-15T12:00:00`));
-  const serieSigne = serieMois((collabs ?? []).filter((c) => c.status !== "perdue").map((c) => ({ date: c.created_at, montant: cachetAmount(c.cachet) })), mois);
   // Seulement ce que la phrase du haut ne dit pas (elle donne déjà le « à faire », le retard et le mois).
   const chiffres: ChiffreCle[] = [
     { label: "Collabs en cours", valeur: enCours.length, onClick: () => go("collabs") },
@@ -1372,17 +1368,10 @@ export function Aujourdhui() {
     <div ref={rootRef}>
       {header}
       {natif ? (
-        resultats && (
-          <CarteMontant
-            label={`Signé en ${nomDuMois}`}
-            valeur={formatEuro(resultats.signeHt)}
-            note={!resultats.cible ? undefined : resultats.signeHt > resultats.cible ? "Objectif dépassé" : resultats.signeHt === resultats.cible ? "Objectif atteint" : `Objectif ${formatEuro(resultats.cible)}`}
-            ton={resultats.cible && resultats.signeHt >= resultats.cible ? "ok" : undefined}
-            serie={serieSigne}
-            ouvrir="Ouvrir les objectifs"
-            onOpen={() => go("objectifs")}
-          />
-        )
+        <>
+          <PhraseDuJour className="mb-4 mt-1 text-wrap" morceaux={phraseCourte({ ...aTraiter, rdv: rdvDuJour.length })} />
+          {resultats && <CarteObjectif mois={nomDuMois} signe={resultats.signeHt} cible={resultats.cible} onOpen={() => go("objectifs")} />}
+        </>
       ) : (
         <>
           <PhraseDuJour morceaux={phrase} />

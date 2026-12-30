@@ -10,13 +10,15 @@
 //     admin.google.com.
 // Sans ces droits (ou API People désactivée), la fonction répond simplement sans photo :
 // l'app garde les logos et les initiales.
-// Entrée : { emails: string[] } (200 max). Sortie : { ok, photos: { email: url }, boxes }.
+// Entrée : { emails: string[] } (200 max). Sortie : { ok, photos: { email: url }, boxes, connues,
+// profils }. `connues` : nombre de photos par boîte. `profils` dit à l'app que cette version demande
+// bien les photos de profil : un « rien » est alors sûr, et l'app peut le retenir.
 // Agence seulement. Cache mémoire 6 h par boîte (une seule lecture People par instance).
 // ============================================================================
 
 import { corsHeaders, getAccessToken, getServiceClient } from "../_shared/google.ts";
 import { serviceAccountToken, talentAddress } from "../_shared/gmailBox.ts";
-import { photoMapFrom, requestedEmails, type PeoplePerson } from "../_shared/peoplePhotos.ts";
+import { OTHER_CONTACTS_URL, photoMapFrom, requestedEmails, type PeoplePerson } from "../_shared/peoplePhotos.ts";
 
 const PEOPLE = "https://people.googleapis.com/v1";
 const TTL = 6 * 3600_000;
@@ -59,7 +61,7 @@ async function boxPhotos(sb: ReturnType<typeof getServiceClient>, box: Box) {
     if (box === "talent" && !talentAddress()) state = "non_configure";
     else {
       const token = box === "talent" ? await serviceAccountToken(OTHER_SCOPE) : await getAccessToken(sb);
-      const other = await pages(token, `${PEOPLE}/otherContacts?readMask=emailAddresses,photos&pageSize=1000`, "otherContacts");
+      const other = await pages(token, OTHER_CONTACTS_URL, "otherContacts");
       // Contacts enregistrés : en plus, s'ils sont lisibles (droit contacts.readonly).
       const saved = await pages(token, `${PEOPLE}/people/me/connections?personFields=emailAddresses,photos&pageSize=1000`, "connections").catch(() => [] as PeoplePerson[]);
       if (other === "droit_manquant") state = "droit_manquant";
@@ -94,5 +96,5 @@ Deno.serve(async (req: Request) => {
     const url = p.map.get(e) ?? t.map.get(e);
     if (url) photos[e] = url;
   }
-  return json({ ok: true, photos, boxes: { partnerships: p.state, talent: t.state } });
+  return json({ ok: true, photos, boxes: { partnerships: p.state, talent: t.state }, connues: { partnerships: p.map.size, talent: t.map.size }, profils: true });
 });

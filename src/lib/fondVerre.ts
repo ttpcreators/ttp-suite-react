@@ -75,7 +75,8 @@ export const VITRES_VERRE = [
     regle: '[data-theme="verre"]',
     teinte: [13, 15, 17],
     alpha: 0.7,
-    textes: { "--faint": [157, 161, 168], "--accent": [106, 163, 255], "--st-late": [255, 122, 112] },
+    // « --bleu » : les liens. Une autre couleur choisie est réglée sur un fond encore plus clair (couleurPrincipale.ts).
+    textes: { "--faint": [157, 161, 168], "--bleu": [106, 163, 255], "--st-late": [255, 122, 112] },
   },
   {
     jeton: "--glass-menu",
