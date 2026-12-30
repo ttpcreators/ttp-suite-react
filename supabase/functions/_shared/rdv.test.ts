@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { INVITATION_RDV, RDV_DEFAUT, creneauOk, creneauxLibres, instantParis, lireRdv, lireReservation, paris, mailRdv, occupeDepuisEvenements, quandFr, tacheRdv, texteTelegramRdv } from "./rdv.ts";
+import { INVITATION_RDV, RDV_DEFAUT, compteInsta, comptesPossibles, creneauOk, creneauxLibres, instantParis, lireRdv, lireReservation, paris, mailRdv, occupeDepuisEvenements, quandFr, tacheRdv, texteTelegramRdv, titreRdv } from "./rdv.ts";
 
 const cfg = { ...RDV_DEFAUT, actif: true }; // mardi 14 h-18 h, jeudi 9 h-12 h 30, 30 min, 20 h de délai
 // Dimanche 22 novembre 2026, 16 h à Paris (15 h UTC).
@@ -141,5 +141,32 @@ describe("réservation : invitation fixe, fiche et tâche jamais réécrites", (
     const t = tacheRdv({ r, duree: 45, carnet: { etat: "nouveau" }, visioOuverte: true });
     expect(t.text).toBe("Réservation : Nova");
     expect(t.descr).toContain("Une tâche « Visio : Nova » était déjà ouverte : elle n'a pas été modifiée.");
+  });
+});
+
+describe("titre du rendez-vous : on voit tout de suite avec qui", () => {
+  it("le compte Instagram d'abord, puis le nom", () => {
+    expect(titreRdv({ nom: "Julie Martin", marque: "Les Secrets de Nova", compte: "@lessecretsdenova" })).toBe("Visio @lessecretsdenova (Julie Martin) · TTP Creators");
+    expect(titreRdv({ nom: "Julie", marque: "@julie.nova" })).toBe("Visio @julie.nova (Julie) · TTP Creators");
+  });
+  it("sans compte connu : la marque et la personne, sans répéter", () => {
+    expect(titreRdv({ nom: "Julie Martin", marque: "Maison Nova" })).toBe("Visio Maison Nova (Julie Martin) · TTP Creators");
+    expect(titreRdv({ nom: "Julie Martin", marque: "julie martin" })).toBe("Visio julie martin · TTP Creators");
+  });
+  it("page publique : ni lien, ni adresse, ni texte long dans le titre", () => {
+    const t = titreRdv({ nom: "Gagnez https://exemple.fr/x ".repeat(5), marque: "promo@exemple.fr <b>" });
+    expect(t).not.toMatch(/https?:|[/@<>.]/);
+    expect(t.length).toBeLessThan(110);
+    expect(titreRdv({ nom: "!!!", marque: "..." })).toBe(INVITATION_RDV.titre);
+  });
+  it("compteInsta lit un @ ou un lien, et rien d'autre", () => {
+    expect(compteInsta("https://www.instagram.com/Julie.Nova/?hl=fr")).toBe("julie.nova");
+    expect(compteInsta("@julie_nova")).toBe("julie_nova");
+    for (const v of ["", null, "Julie Martin", "julie@nova-exemple.fr"]) expect(compteInsta(v)).toBe("");
+  });
+  it("comptesPossibles : les écritures d'un nom, jamais un nom trop court", () => {
+    expect(comptesPossibles("Les Secrets de Nova")).toEqual(["lessecretsdenova", "les.secrets.de.nova", "les_secrets_de_nova"]);
+    expect(comptesPossibles("Zoé N")).toEqual([]);
+    expect(comptesPossibles("@zoe")).toEqual(["zoe"]);
   });
 });
