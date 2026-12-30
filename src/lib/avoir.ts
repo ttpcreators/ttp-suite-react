@@ -8,6 +8,8 @@ import { supabase } from "./supabase";
 export type Avoir<C = unknown> = {
   id: string; ref: string; invoice_id: string; invoice_ref: string; date_emission: string; motif: string;
   ht: number; tva: number; ttc: number; contenu: C;
+  /** Son PDF dans le stockage (SQL 2026-12-30-factures-figees.sql ; absent avant). */
+  pdf_path?: string | null;
 };
 
 const lu = <C,>(a: Avoir<C>): Avoir<C> => ({ ...a, ht: Number(a.ht), tva: Number(a.tva), ttc: Number(a.ttc) });

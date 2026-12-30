@@ -986,7 +986,11 @@ export default function App() {
   // Audit de santé auto (matin/soir) : au chargement, si le dernier date de +8 h.
   // Réservé au fondateur (les checks lisent des données finance/RLS), jamais sur le rôle retenu.
   useEffect(() => {
-    if (profile?.role === "agency" && agencyRole === "founder" && !profileFromCopy) void maybeAutoRun();
+    if (profile?.role !== "agency" || agencyRole !== "founder" || profileFromCopy) return;
+    void maybeAutoRun();
+    // Factures émises ailleurs (Alfred, ancienne app iPhone) ou PDF pas encore rangé : rattrapés sans bruit.
+    const t = setTimeout(() => void import("@/lib/factureFigeeDb").then((m) => m.rattraperFactures()).catch(() => {}), 20_000);
+    return () => clearTimeout(t);
   }, [profile, agencyRole, profileFromCopy]);
 
   const select = (id: ViewId, subId?: string) => {

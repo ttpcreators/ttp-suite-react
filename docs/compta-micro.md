@@ -132,6 +132,14 @@ Depuis le lot 2 (16 décembre 2026), `src/lib/factureMentions.ts` écrit et cont
 - Mode de règlement : choisi sur la facture (virement par défaut), repris dans le livre des recettes.
   Vide sur les anciennes factures : l'app ne devine pas.
 
+**Facture émise** (depuis le 30 décembre 2026) : la base en garde une copie complète
+(`factures_figees`) et refuse tout changement de client, montant, échéance ou numéro. Le PDF est rangé
+une seule fois. « Corriger » fait l'avoir, puis ouvre une nouvelle facture qui cite celle qu'elle
+remplace. La commission, jamais imprimée, reste modifiable.
+
+**Acompte** : l'acompte d'un devis est une « Facture d'acompte » ; la facture finale le retire, avec
+son numéro et sa date.
+
 **Avoir** : il cite le numéro et la date de la facture annulée
 (BOI-TVA-DECLA-30-20-20-20, V). Table `avoirs`,
 suite à part « AV-AAAA-NNN », créé par la fonction `facture_avoir` qui annule aussi la facture.

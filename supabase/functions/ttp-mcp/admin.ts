@@ -44,7 +44,7 @@ import { nomDuRoster } from "../_shared/nomRoster.ts";
 import { couper, str } from "../_shared/texteSur.ts";
 import { triggerSync } from "../_shared/google.ts";
 import { lireLignes, problemeTaux, problemeTotalHt } from "../_shared/lignesFacture.ts";
-import { estStatutEmis, numeroDe, passeEmise, prochainNumeroFacture, retourBrouillonInterdit } from "../_shared/factureNumero.ts";
+import { dejaEmise, estStatutEmis, numeroDe, passeEmise, prochainNumeroFacture, retourBrouillonInterdit } from "../_shared/factureNumero.ts";
 import { nomTable } from "../_shared/argsAlias.ts";
 import { fichierAlfred } from "../_shared/verrouAgent.ts";
 
@@ -126,12 +126,35 @@ async function numeroApresEmission(sb: SupabaseClient, id: string): Promise<stri
   return "";
 }
 
-/** Facture émise à l'instant : datée du jour d'émission dans ses détails (blob invoiceDetails). */
-async function dateeDuJour(sb: SupabaseClient, id: string): Promise<void> {
-  const st = await readAppState(sb);
-  const prev = ((st.invoiceDetails as Record<string, Json> | undefined) ?? {})[id];
-  if (prev) await sb.rpc("app_state_merge", { p_key: "invoiceDetails", p_set: { [id]: { ...prev, issueDate: todayIso() } }, p_remove: [] });
+/** Échéance d'une facture qu'on met en attente : une vraie date, pas encore passée (même règle que l'app). */
+const echeanceKo = (statut: string, due: string): string | null =>
+  statut !== "attente" || (/^\d{4}-\d{2}-\d{2}$/.test(due) && due >= todayIso()) ? null : `Facture non émise : son échéance (${due || "absente"}) est passée ou illisible. Donne une nouvelle échéance avec preparer_facture (echeance), puis émets-la.`;
+
+/**
+ * Brouillon sur le point d'être émis par un simple changement de statut : ses détails (ce que le document
+ * imprime) sont datés du jour et prennent l'échéance de sa ligne. Renvoie ce qui empêche l'émission.
+ */
+async function avantEmission(sb: SupabaseClient, id: string, statut: string, due: unknown): Promise<string | null> {
+  const prev = (((await readAppState(sb)).invoiceDetails as Record<string, Json> | undefined) ?? {})[id];
+  if (!prev || !Array.isArray(prev.items) || !prev.items.length) return "Facture non émise : elle n'a pas encore de lignes. Complète-la avec preparer_facture, puis émets-la.";
+  const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(String(due ?? "")) ? String(due) : String(prev.dueDate ?? "");
+  const ko = echeanceKo(statut, dueDate);
+  if (ko) return ko;
+  const { error } = await sb.rpc("app_state_merge", { p_key: "invoiceDetails", p_set: { [id]: { ...prev, issueDate: todayIso(), dueDate } }, p_remove: [] });
+  return error ? `Facture non émise : ${error.message}` : null;
 }
+
+/** Facture émise : son numéro, puis sa copie gardée telle quelle (sql/2026-12-30-factures-figees.sql). Copie pas faite : l'app la reprend à sa prochaine ouverture. */
+async function apresEmission(sb: SupabaseClient, id: string): Promise<string> {
+  const ref = await numeroApresEmission(sb, id);
+  await sb.rpc("facture_figer", { p_invoice: id });
+  return ref;
+}
+
+/** Ce qui se change encore sur une facture émise, et comment la corriger. */
+const FACTURE_EMISE = (ref: unknown) =>
+  `La facture ${numeroDe(ref)} est émise : elle ne change plus. Ici, seuls son statut et sa collab se modifient. Pour la corriger : Facturation, menu de la facture, « Corriger » (un avoir, puis une nouvelle facture). Sa commission se change sur sa fiche, dans l'app.`;
+const ANNULEE_SANS_AVOIR = "Facture annulée sans avoir : si elle a été envoyée au client, crée l'avoir dans Facturation (menu de la facture, « Créer l'avoir »).";
 
 const todayIso = () => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
@@ -363,6 +386,10 @@ const modifierElement: AdminTool = {
     if (t.table === "invoices" && "status" in fields && retourBrouillonInterdit(before as Json, fields.status)) {
       return fail(`La facture ${numeroDe((before as Json).ref)} est émise : elle ne redevient pas un brouillon. Pour l'arrêter, passe-la en « annulee » (elle garde son numéro).`);
     }
+    if (t.table === "invoices" && dejaEmise(before as Json) && ("date" in fields || "creator" in fields)) return fail(FACTURE_EMISE((before as Json).ref));
+    const emission = t.table === "invoices" && "status" in fields && passeEmise(before as Json, fields.status);
+    const blocage = emission ? await avantEmission(sb, id, String(fields.status), "date" in fields ? fields.date : (before as Json).date) : null;
+    if (blocage) return fail(blocage);
     // Tâche qui deviendrait (ou resterait) visible avec un passage que le créateur ne doit pas
     // lire, et dont on touche le texte, les créateurs ou la visibilité : repassée en interne
     // (_shared/tacheDiscrete.ts). Une modification sans rapport (échéance, statut) la laisse
@@ -386,13 +413,12 @@ const modifierElement: AdminTool = {
     const devient = (v: string) => (after as Json | null)?.status === v && (before as Json).status !== v;
     const auto: string[] = [];
     // Brouillon émis ici : numéro suivant de la suite (donné par la base), daté du jour.
-    if (t.table === "invoices" && after && passeEmise(before as Json, (after as Json).status)) {
-      const ref = await numeroApresEmission(sb, id);
-      await dateeDuJour(sb, id);
+    if (emission && after) {
+      const ref = await apresEmission(sb, id);
       auto.push(ref ? `Facture émise : numéro ${ref}, datée d'aujourd'hui.` : "⚠️ Facture émise, mais son numéro n'a pas pu être relu : vérifie dans Facturation.");
     }
     if (t.table === "invoices" && devient("annulee") && numeroDe((before as Json).ref)) {
-      auto.push("Facture annulée sans avoir : si elle a été envoyée au client, crée l'avoir dans Facturation (menu de la facture, « Créer l'avoir »).");
+      auto.push(ANNULEE_SANS_AVOIR);
     }
     if (t.table === "invoices" && devient("payee")) {
       const av = await apresFacturePayee(sb, id);
@@ -543,7 +569,7 @@ const preparerFacture: AdminTool = {
   name: "preparer_facture",
   title: "Préparer une facture",
   description:
-    "Crée ou met à jour une facture dans Facturation (fondateurs), avec les mêmes règles que l'app : lignes HT, TVA selon le régime réglé dans Compta (franchise par défaut ; avec TVA seulement si `tva` ou `franchise: false` est donné), commission du créateur (fiche roster, sinon dernière facture, sinon 20 %), numéro « AAAA-NNN » donné seulement à l'émission (un brouillon n'en a pas ; au passage en attente, payée ou en retard, la facture reçoit le numéro suivant de la suite, sans trou, datée du jour, et ce numéro ne change plus ; une facture émise ne redevient jamais un brouillon), libellé « Marque × Prénom ». Sans `id`/`ref` : nouvelle facture en brouillon. Avec `id` ou `ref` : modifie cette facture (seuls les champs donnés changent ; `lignes` remplace toutes les lignes). Rappelle à l'utilisateur de vérifier puis d'envoyer depuis Facturation (le PDF est fait par l'app). Demande l'accord avant.",
+    "Crée ou met à jour une facture dans Facturation (fondateurs), avec les mêmes règles que l'app : lignes HT, TVA selon le régime réglé dans Compta (franchise par défaut ; avec TVA seulement si `tva` ou `franchise: false` est donné), commission du créateur (fiche roster, sinon dernière facture, sinon 20 %), numéro « AAAA-NNN » donné seulement à l'émission (un brouillon n'en a pas ; au passage en attente, payée ou en retard, la facture reçoit le numéro suivant de la suite, sans trou, datée du jour, et ce numéro ne change plus ; une facture émise ne redevient jamais un brouillon), libellé « Marque × Prénom ». Sans `id`/`ref` : nouvelle facture en brouillon. Avec `id` ou `ref` : modifie ce brouillon (seuls les champs donnés changent ; `lignes` remplace toutes les lignes). Une facture émise ne change plus : seuls `statut` et `collab_id` passent ; pour la corriger, un avoir puis une nouvelle facture, dans Facturation (« Corriger »). Rappelle à l'utilisateur de vérifier puis d'envoyer depuis Facturation (le PDF est fait par l'app). Demande l'accord avant.",
   inputSchema: {
     type: "object",
     properties: {
@@ -576,9 +602,20 @@ const preparerFacture: AdminTool = {
     const avant: Json = row ?? { status: "brouillon", ref: "" };
     const statutVoulu = str(a.statut) || String(row?.status ?? "brouillon");
     if (retourBrouillonInterdit(avant, statutVoulu)) return fail(`La facture ${numeroDe(avant.ref)} est émise : elle ne redevient pas un brouillon. Pour l'arrêter, passe-la en « annulee » (elle garde son numéro).`);
+    if (lockedInvoiceChange(avant, a)) return fail(FACTURE_EMISE(avant.ref));
+    if (row && dejaEmise(row)) {
+      // Facture émise : ni sa ligne ni ses détails ne sont réécrits.
+      const { error } = await sb.from("invoices").update({ status: statutVoulu, ...(str(a.collab_id) ? { collab_id: str(a.collab_id) } : {}) }).eq("id", row.id);
+      if (error) return fail(`Facture non modifiée : ${error.message}`);
+      const avance = statutVoulu === "payee" && row.status !== "payee" ? await apresFacturePayee(sb, String(row.id), str(a.collab_id) || null) : null;
+      return ok([
+        `✓ Facture ${numeroDe(row.ref)} mise à jour : statut ${row.status} → ${statutVoulu}${str(a.collab_id) ? ", reliée à sa collab" : ""}.`,
+        ...(statutVoulu === "annulee" && row.status !== "annulee" ? [ANNULEE_SANS_AVOIR] : []),
+        ...(avance ? [ligneAvance(avance)] : []),
+      ].join("\n"));
+    }
     // Émission (brouillon → en attente, payée, en retard) : datée du jour, numéro donné par la base.
     const emission = passeEmise(avant, statutVoulu);
-    if (row && lockedInvoiceChange(row.status, a)) return fail(`La facture ${row.ref} est déjà émise (${row.status}) : ses lignes, sa TVA et sa commission se modifient dans l'app, pas ici. Tu peux encore changer son statut, son échéance ou ses notes.`);
     const st = await readAppState(sb);
     const allDetails = (st.invoiceDetails as Record<string, Json> | undefined) ?? {};
     const prev = row ? allDetails[String(row.id)] ?? {} : {};
@@ -622,10 +659,13 @@ const preparerFacture: AdminTool = {
     // Nouvelle facture ou nouvelles lignes : total HT positif (une facture déjà là garde ses lignes).
     const totalKo = !row || lues ? problemeTotalHt(tot.ht) : null;
     if (totalKo) return fail(totalKo);
+    const dueKo = emission ? echeanceKo(statutVoulu, detail.dueDate) : null;
+    if (dueKo) return fail(dueKo);
     const summary: Json = {
       // Montant enregistré = TTC en euros (facture en devise : au taux de la facture, comme l'app).
       party: invoiceParty(brand, creator), amount: euro2(tot.ttc * (eurRateOf(detail) ?? 1)), date: detail.dueDate || "—",
-      status: statutVoulu, creator: creator || null,
+      // L'émission vient en dernier, une fois les détails enregistrés.
+      status: emission ? "brouillon" : statutVoulu, creator: creator || null,
       ...(str(a.collab_id) ? { collab_id: str(a.collab_id) } : {}),
     };
     let id = row ? String(row.id) : "";
@@ -641,15 +681,19 @@ const preparerFacture: AdminTool = {
       id = String((data as Json).id);
       ref = numeroDe((data as Json).ref);
     }
-    if (emission) ref = await numeroApresEmission(sb, id);
     const { error: e2 } = await sb.rpc("app_state_merge", { p_key: "invoiceDetails", p_set: { [id]: detail }, p_remove: [] });
+    if (emission) {
+      const { error } = e2 ? { error: e2 } : await sb.from("invoices").update({ status: statutVoulu }).eq("id", id);
+      if (error) return fail(`Facture enregistrée en brouillon (id ${id}), mais pas émise : ${error.message}`);
+      ref = await apresEmission(sb, id);
+    }
     // Taux par défaut du créateur : seulement une facture qui sort du brouillon (un brouillon ne le change pas).
-    if (creator && summary.status !== "brouillon") await sb.rpc("app_state_merge", { p_key: "creatorCommission", p_set: { [creator]: commission }, p_remove: [] });
+    if (creator && statutVoulu !== "brouillon") await sb.rpc("app_state_merge", { p_key: "creatorCommission", p_set: { [creator]: commission }, p_remove: [] });
     // Facture passée « payée » : sa collab atteint « Paiement marque reçu » (étapes automatiques).
-    const avance = summary.status === "payee" && String(row?.status ?? "") !== "payee" ? await apresFacturePayee(sb, id, str(a.collab_id) || null) : null;
+    const avance = statutVoulu === "payee" && String(row?.status ?? "") !== "payee" ? await apresFacturePayee(sb, id, str(a.collab_id) || null) : null;
     const fmt = (n: number) => euro2(n).replace(/ /g, " ");
     return ok([
-      `✓ Facture ${ref || (emission ? "émise (numéro illisible : vérifie dans Facturation)" : "brouillon (numéro donné à l'émission)")} ${row ? "mise à jour" : "créée"} (${summary.status}) : ${summary.party}`,
+      `✓ Facture ${ref || (emission ? "émise (numéro illisible : vérifie dans Facturation)" : "brouillon (numéro donné à l'émission)")} ${row ? "mise à jour" : "créée"} (${statutVoulu}) : ${summary.party}`,
       ...(emission && ref ? [`Émise : numéro définitif ${ref}, datée d'aujourd'hui.`] : []),
       ...items.map((l) => `- ${l.label} : ${l.qty} × ${fmt(l.unit)}`),
       `HT ${fmt(tot.ht)} · TVA ${detail.franchise ? "franchise" : `${detail.vatRate} %`} ${fmt(tot.tva)} · TTC ${fmt(tot.ttc)}`,

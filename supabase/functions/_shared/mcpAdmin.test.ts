@@ -73,12 +73,12 @@ describe("factures préparées par Claude (audit 2026-11-11)", () => {
     expect(defaultFranchise(undefined, 20, undefined, { vatRegime: "franchise" })).toBe(false); // taux demandé
     expect(defaultFranchise(true, 20, false, { vatRegime: "assujetti" })).toBe(true); // demandé noir sur blanc
   });
-  it("facture émise : lignes, TVA et commission ne se modifient plus ici", async () => {
+  it("facture émise : seuls son statut et sa collab changent encore", async () => {
     const { lockedInvoiceChange, INVOICE_STATUSES } = await import("./mcpAdmin.ts");
-    expect(lockedInvoiceChange("brouillon", { lignes: [] })).toBe(false);
-    expect(lockedInvoiceChange("payee", { statut: "payee", notes: "ok" })).toBe(false);
-    expect(lockedInvoiceChange("attente", { lignes: [] })).toBe(true);
-    expect(lockedInvoiceChange("payee", { commission: 10 })).toBe(true);
+    const emise = { status: "attente", ref: "2026-014" };
+    expect(lockedInvoiceChange({ status: "brouillon", ref: null }, { lignes: [], notes: "x" })).toBe(false);
+    expect(lockedInvoiceChange(emise, { ref: "2026-014", statut: "payee", collab_id: "c1" })).toBe(false);
+    for (const k of ["lignes", "tva", "franchise", "commission", "client", "marque", "createur", "echeance", "date_emission", "notes"]) expect(lockedInvoiceChange(emise, { [k]: "x" })).toBe(true);
     expect(INVOICE_STATUSES).toContain("annulee");
   });
 });
