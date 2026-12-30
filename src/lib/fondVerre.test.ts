@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { VITRES_VERRE, barreDe, barreGardee, flouPourVerre, fondVerreValide, recadrage1610 } from "./fondVerre";
+import { VITRES_VERRE, VOILE_MAX, VOILE_MIN, VOILE_TELEPHONE, barreDe, barreGardee, flouPourVerre, fondVerreValide, recadrage1610, voilePhoto } from "./fondVerre";
 
 // La feuille de style est lue sur le disque (Vitest remplace tout import d'un .css par une
 // chaîne vide). Le nom du module est assemblé pour que TypeScript ne cherche pas les types
@@ -117,6 +117,41 @@ describe("photo de fond du Verre : le texte reste lisible quelle que soit la pho
   it("laisse telle quelle une photo grise et sombre, jusque dans les coins", () => {
     const { pixels } = flouPourVerre(aplat(32, 20, [50, 50, 50]), 32, 20);
     expect(pixels).toEqual(aplat(32, 20, [50, 50, 50]));
+  });
+});
+
+describe("app iPhone : la photo nette sous son voile", () => {
+  const lin = (c: number) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+  const lum = (c: readonly number[]) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+  // Le texte gris (un blanc à 80 %) posé sur la photo, elle-même sous le voile sombre.
+  const contraste = (p: readonly number[], voile: number) => {
+    const fond = p.map((c, i) => [10, 12, 14][i] * voile + c * (1 - voile));
+    return (lum(fond.map((c) => c + (255 - c) * 0.8)) + 0.05) / (lum(fond) + 0.05);
+  };
+
+  it("assombrit une photo blanche juste assez pour lire le texte gris", () => {
+    const voile = voilePhoto(aplat(8, 5, [255, 255, 255]));
+    expect(contraste([255, 255, 255], voile)).toBeGreaterThanOrEqual(4.5);
+    expect(contraste([255, 255, 255], voile)).toBeLessThan(5);
+  });
+
+  it("se règle sur le point le plus clair, et reste léger sur une photo sombre", () => {
+    const px = aplat(8, 5, [20, 20, 20]);
+    expect(voilePhoto(px)).toBe(VOILE_MIN);
+    px.set([255, 255, 255, 255], 12);
+    expect(contraste([255, 255, 255], voilePhoto(px))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("garde un voile mesuré, et refuse une valeur hors bornes", () => {
+    expect(fondVerreValide({ ...PHOTO, voile: 0.5 }, BASE)).toEqual({ ...PHOTO, voile: 0.5 });
+    expect(fondVerreValide({ ...PHOTO, voile: 0 }, BASE)).toEqual(PHOTO);
+    expect(fondVerreValide({ ...PHOTO, voile: "0.5" }, BASE)).toEqual(PHOTO);
+    expect(VOILE_MAX).toBeLessThan(1);
+  });
+
+  it("reprend la teinte et l'encre de la feuille de style", () => {
+    expect(css).toContain(`--voile-teinte: ${VOILE_TELEPHONE.teinte.join(" ")};`);
+    expect(css).toContain(`--muted-foreground: rgb(255 255 255 / ${VOILE_TELEPHONE.encre});`);
   });
 });
 

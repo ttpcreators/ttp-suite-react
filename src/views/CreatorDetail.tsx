@@ -1,3 +1,5 @@
+import { EmptyState } from "@/components/ui/empty-state";
+import { useAssistant } from "@/lib/useAssistant";
 import { SesNouvelles } from "@/components/nouvelles";
 import { estMiseEnPageIphone, origineWeb } from "@/lib/appNative";
 import { useStickyState } from "@/lib/useStickyState";
@@ -5,7 +7,7 @@ import { contractEnd as contractEndIso } from "@/lib/anticipation";
 import { lazyImport } from "@/lib/appUpdate";
 import { fmtCompact } from "@/lib/timeSeries";
 import { useEffect, useRef, useState, lazy, Suspense, type ReactNode } from "react";
-import { ExternalLink, Copy, Pencil, Check, X, ArrowUpRight, Share, Mail, TrendingUp, Phone, AlertTriangle, MessageCircle, MoreHorizontal, Plus, RefreshCw, FileText, Bot } from "@/components/icons";
+import { ExternalLink, Copy, Pencil, Check, X, ArrowUpRight, Share, Mail, TrendingUp, Phone, AlertTriangle, MessageCircle, MoreHorizontal, Plus, RefreshCw, FileText, Bot, Clock } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { selectTodosFor } from "@/lib/todoCreatorsDb";
 import { cn, titleCase } from "@/lib/utils";
@@ -21,7 +23,7 @@ import { invoiceHT, type InvoiceDetailLike } from "@/lib/invoice";
 import { EXCLU_BLOB_KEY, estExclusif, excluAEcrire, excluKey, hasExcluColumn } from "@/lib/creatorExclu";
 import { SEUIL_FICHE, contratsSignes, ficheCompletude, type ChampFiche } from "@/lib/ficheComplete";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { TONE_SOFT } from "@/lib/statusTone";
+import { TONE_PILL } from "@/lib/statusTone";
 import { useAppState, mergeAppStateKey, listAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { champsModifies, infosEvents, type ActivityEvent } from "@/lib/activityEvents";
@@ -83,6 +85,7 @@ import { EditorialProfileCard, MonthlyTracking, JournalCard, CreatorAlerts } fro
 import { ASavoir, OuOnEnEst } from "@/components/suivi-createur";
 import { useSuiviFiche } from "@/lib/useSuiviCreateur";
 import { MonthlyReport } from "@/components/MonthlyReport";
+import { InstagramIcon, SnapchatIcon, TikTokIcon, XIcon, YouTubeIcon } from "@/components/ui/canal-icons";
 import { DateInput } from "@/components/ui/date-range-picker";
 import { TelField } from "@/components/tel-field";
 import { instagramUrl, telHref, tiktokUrl } from "@/lib/contactLinks";
@@ -253,46 +256,6 @@ function ChiffresFiche({ items }: { items: { label: string; valeur: string; note
   );
 }
 
-/** Icônes réseaux en SVG inline (lucide a retiré les logos de marque). */
-function InstagramIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
-      <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
-      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-      <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
-    </svg>
-  );
-}
-function TikTokIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
-      <path d="M16.6 5.82A4.28 4.28 0 0 1 15.54 3h-3.09v12.4a2.59 2.59 0 1 1-2.59-2.59c.27 0 .53.04.77.12v-3.2a5.67 5.67 0 0 0-.77-.05A5.68 5.68 0 1 0 15.54 15.4V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3a4.28 4.28 0 0 1-3.24-1.48z" />
-    </svg>
-  );
-}
-function YoutubeIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
-      <path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z" />
-      <polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
-function XIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
-      <path d="M18.9 1.5h3.3l-7.2 8.2L23.7 22.5h-6.6l-5.2-6.8-6 6.8H2.6l7.7-8.8L2.3 1.5h6.8l4.7 6.2 5.1-6.2zm-1.2 18.9h1.8L7.4 3.4H5.5l12.2 17z" />
-    </svg>
-  );
-}
-function SnapchatIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
-      <path d="M12.206.793c.99 0 4.347.276 5.93 3.821.529 1.193.403 3.219.299 4.847l-.003.06c-.012.18-.022.345-.03.51.075.045.203.09.401.09.3-.016.659-.12 1.033-.301.165-.088.344-.104.464-.104.182 0 .359.029.509.09.45.149.734.479.734.838.015.449-.39.839-1.213 1.168-.089.029-.209.075-.344.119-.45.135-1.139.36-1.333.81-.09.224-.061.524.12.868l.015.015c.06.136 1.526 3.475 4.791 4.014.255.044.435.27.42.509 0 .075-.015.149-.045.225-.24.569-1.273.988-3.146 1.271-.059.091-.12.375-.164.57-.029.179-.074.36-.134.553-.076.271-.27.405-.555.405h-.03c-.135 0-.313-.031-.538-.074-.36-.075-.765-.135-1.273-.135-.3 0-.599.015-.913.074-.6.104-1.123.464-1.723.884-.853.599-1.826 1.288-3.294 1.288-.06 0-.119-.015-.18-.015h-.149c-1.468 0-2.427-.675-3.279-1.288-.599-.42-1.107-.779-1.707-.884-.314-.045-.629-.074-.928-.074-.54 0-.958.089-1.272.149-.211.043-.391.074-.54.074-.374 0-.523-.224-.583-.42-.061-.192-.09-.389-.135-.567-.046-.181-.105-.494-.166-.57-1.918-.222-2.95-.642-3.189-1.226-.031-.063-.052-.15-.055-.225-.015-.243.165-.465.42-.509 3.264-.54 4.73-3.879 4.791-4.02l.016-.029c.18-.345.224-.645.119-.869-.195-.434-.884-.658-1.332-.809-.121-.029-.24-.074-.346-.119-1.107-.435-1.257-.93-1.197-1.273.09-.479.674-.793 1.168-.793.146 0 .27.029.383.074.42.194.789.3 1.104.3.234 0 .384-.06.465-.105l-.046-.569c-.098-1.626-.225-3.651.307-4.837C7.392 1.077 10.739.807 11.727.807l.419-.015h.06z" />
-    </svg>
-  );
-}
-
 /** Construit une URL de profil à partir d'un @handle ou d'une URL déjà complète. */
 function socialUrl(base: string, raw: string | null | undefined): string | null {
   const v = (raw ?? "").trim();
@@ -315,6 +278,7 @@ export function CreatorDetail({
   // « dossier » sur ordinateur, sélecteur collé sous la barre de titre sur téléphone.
   // Section choisie gardée sur l'appareil, la même pour les deux affichages.
   const iosPhone = useIosPhone();
+  const assistant = useAssistant();
   const [phoneSeg, setPhoneSeg] = useStickyState("fiche-createur:section", ["suivi", "infos", "activite", "mails"] as const, "suivi");
   const segHide = (seg: typeof phoneSeg) => (phoneSeg !== seg ? "hidden" : "");
   // App iPhone : une fiche façon Contacts (components/fiche-createur-iphone.tsx) ; ce qui est long s'ouvre dans une feuille.
@@ -655,7 +619,7 @@ export function CreatorDetail({
   if (tt) socialLinks.push({ label: "TikTok", url: tt, icon: <TikTokIcon className="h-4 w-4" /> });
   if (platform.includes("youtube") && c?.handle) {
     const yt = socialUrl("https://youtube.com/@", c.handle);
-    if (yt) socialLinks.push({ label: "YouTube", url: yt, icon: <YoutubeIcon className="h-4 w-4" /> });
+    if (yt) socialLinks.push({ label: "YouTube", url: yt, icon: <YouTubeIcon className="h-4 w-4" /> });
   }
   if ((platform.includes("twitter") || platform === "x" || platform.includes(" x")) && c?.handle) {
     const xu = socialUrl("https://x.com/", c.handle);
@@ -683,7 +647,7 @@ export function CreatorDetail({
     ) : k === "tiktok" ? (
       <TikTokIcon className="h-4 w-4" />
     ) : k === "youtube" ? (
-      <YoutubeIcon className="h-4 w-4" />
+      <YouTubeIcon className="h-4 w-4" />
     ) : k === "snapchat" ? (
       <SnapchatIcon className="h-4 w-4" />
     ) : (
@@ -753,7 +717,7 @@ export function CreatorDetail({
           title="Ce qui manque à la fiche"
           className={cn(
             "inline-flex h-7 items-center rounded-full px-2.5 text-[12.5px] tabular-nums transition-opacity hover:opacity-80",
-            completude.pct < SEUIL_FICHE ? TONE_SOFT.wait : "border border-border bg-surface text-muted-foreground",
+            completude.pct < SEUIL_FICHE ? TONE_PILL.wait : "border border-border bg-surface text-muted-foreground",
           )}
         >
           Fiche {completude.pct} %
@@ -854,7 +818,7 @@ export function CreatorDetail({
             {/* Suivi, lot 1 : où on en est (calculé), en tête de l'onglet. */}
             <div className="-order-2 min-w-0 empty:hidden"><OuOnEnEst lignes={suivi.lignes} chargement={suivi.chargement} /></div>
             <div className="order-1 min-w-0"><EditorialProfileCard name={name} /></div>
-            <div className="order-3 min-w-0"><MonthlyReport name={name} agencyView /></div>
+            <div className="order-3 min-w-0"><MonthlyReport name={name} photo={c?.photo_url} agencyView /></div>
           </div>
           <div className="contents min-[90rem]:flex min-[90rem]:min-w-0 min-[90rem]:flex-col min-[90rem]:gap-4">
             {/* La mémoire du créateur : la base ne la donne qu'aux fondateurs (règle is_founder). */}
@@ -1340,7 +1304,7 @@ export function CreatorDetail({
           </Liste>
           {founder && (
             <div className="mt-3">
-              <Liste><LigneFiche titre="Demander à Alfred" icon={Bot} action onClick={() => parlerAlfred(`${titleCase(name)} : `)} /></Liste>
+              <Liste><LigneFiche titre={`Demander à ${assistant.nom}`} icon={Bot} action onClick={() => parlerAlfred(`${titleCase(name)} : `)} /></Liste>
             </div>
           )}
         </div>
@@ -1397,7 +1361,7 @@ export function CreatorDetail({
         </div>
 
         <div className={cn("blocs-accueil", segHide("activite"))}>
-          {rienDActif && <p className="py-10 text-center text-[17px] text-muted-foreground">Aucune</p>}
+          {rienDActif && <EmptyState icon={Clock} title="Aucune activité" />}
           {tachesOuvertes.length > 0 && (
             <Liste titre="À faire" compte={tachesOuvertes.length}>
               {tachesOuvertes.map((t) => <LigneACocher key={t.id} titre={t.text} cocher="Terminer" onCocher={() => cocher(t)} onOpen={() => aller("todo")} />)}
@@ -1429,7 +1393,7 @@ export function CreatorDetail({
         {feuille === "ecrire" && <FenetreFilNouvelles creator={name} onClose={() => setFeuille(null)} />}
         {feuille === "editoriale" && <FeuilleFiche titre="Fiche éditoriale" onClose={() => setFeuille(null)}><EditorialProfileCard name={name} /></FeuilleFiche>}
         {feuille === "suivi" && <FeuilleFiche titre="Suivi mensuel" onClose={() => setFeuille(null)}><MonthlyTracking name={name} /></FeuilleFiche>}
-        {feuille === "rapport" && <FeuilleFiche titre={`Rapport de ${prenom}`} onClose={() => setFeuille(null)}><MonthlyReport name={name} agencyView /></FeuilleFiche>}
+        {feuille === "rapport" && <FeuilleFiche titre={`Rapport de ${prenom}`} onClose={() => setFeuille(null)}><MonthlyReport name={name} photo={c?.photo_url} agencyView /></FeuilleFiche>}
         {c?.id && feuille === "instagram" && (
           <FeuilleFiche titre="Instagram" onClose={() => setFeuille(null)}>
             <InstagramCard creatorId={c.id} name={c.name} ig={c.ig} onChange={(ig) => setC((prev) => (prev ? { ...prev, ig } : prev))} />

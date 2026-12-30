@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { buildDeepLink } from "@/lib/deepLink";
 import { agendaPossible, ajouterAgenda } from "@/lib/agendaDb";
@@ -11,6 +12,7 @@ import { FilterPanel, type FilterGroup } from "@/components/ui/filter-panel";
 import { AddButton } from "@/components/ui/form";
 import { BigStat, CardB } from "@/components/ui/big-stat";
 import { PageHeaderRow } from "@/components/ui/page-header";
+import { AnneauLueur } from "@/components/ui/anneau-lueur";
 import { StatusPill } from "@/components/ui/status-pill";
 import { FileCard, fileFormatOf } from "@/components/ui/file-card-collections";
 import { SwipeRow } from "@/components/mobile/swipe-row";
@@ -26,7 +28,7 @@ import { EMPTY, fmtDay, toISODate, todayISO } from "@/lib/dates";
 import { useLocale, useT } from "@/lib/i18n";
 import { TONE_DOT, TONE_TEXT } from "@/lib/statusTone";
 import { agencyAwaits, appendPoint, latestPoint, parsePoints } from "@/lib/todoProgress";
-import { clip45, ctDroits, ctGroups, ctKpis, ctLateDays, ctMatchFilter, ctPeutRetirer, ctPostpone, ctSorte, ctStatus, type CtFilter, type CtKpi, type CtPriority } from "@/lib/creatorTodos";
+import { clip45, ctDroits, ctGroups, ctKpis, ctLateDays, ctMatchFilter, ctPeutRetirer, ctPoint, ctPostpone, ctSorte, ctStatus, type CtFilter, type CtKpi, type CtPriority } from "@/lib/creatorTodos";
 import { pourToi } from "@/lib/todoVisibility";
 import { haptic } from "@/lib/haptics";
 
@@ -59,6 +61,7 @@ export type CreatorTodo = {
   creator?: string | null;
   creators?: string[] | null;
   created_at?: string | null;
+  done_at?: string | null;
   source?: string | null;
   progress?: string | null;
   /** Tâche de l'agence demandée au créateur (SQL 2026-11-27 ; undefined tant que la colonne manque). */
@@ -446,7 +449,7 @@ export function CreatorTodos(p: Props) {
               )}
             </InfoRow>
             <InfoRow label={t("Priorité")}>
-              <StatusPill tone={td.priority === "haute" ? "wait" : "closed"} className={td.priority === "haute" ? "text-priority" : undefined}>{prioLabel(td.priority)}</StatusPill>
+              <StatusPill tone={td.priority === "haute" ? "wait" : "closed"} className={td.priority === "haute" ? "bg-priority" : undefined}>{prioLabel(td.priority)}</StatusPill>
             </InfoRow>
             <InfoRow label={t("Échéance")}>
               <span className={cn("font-medium", late > 0 ? TONE_TEXT.late : !due && "text-muted-foreground")}>
@@ -732,9 +735,7 @@ export function CreatorTodos(p: Props) {
     content = renderColumns();
   } else if (groups.length === 0) {
     content = (
-      <div className="rounded-[20px] border border-border bg-surface shadow-card px-4 py-8 text-center text-sm text-muted-foreground">
-        {mine.length === 0 ? t("Aucune tâche.") : filter === "terminees" ? t("Aucune tâche faite.") : t("Aucune tâche pour ces filtres.")}
-      </div>
+      <EmptyState icon={Check} title={mine.length === 0 ? t("Aucune tâche.") : filter === "terminees" ? t("Aucune tâche faite.") : t("Aucune tâche pour ces filtres.")} />
     );
   } else {
     content = (
@@ -791,20 +792,43 @@ export function CreatorTodos(p: Props) {
   ];
   const activeCount = (prio ? 1 : 0) + (view === "liste" && filter !== "encours" ? 1 : 0);
 
+  const filtres = (
+    <FilterPanel
+      title={t("Filtres")}
+      activeCount={activeCount}
+      groups={filterGroups}
+      rond={iosPhone}
+      onClear={() => {
+        setFilter("encours");
+        setPrio(null);
+      }}
+    />
+  );
+  const point = ctPoint(rows, today);
+
   return (
     <div>
+      {/* Téléphone : où il en est, en un coup d'œil, avec les filtres au bout (le bouton seul faisait vide). */}
+      {iosPhone && rows.length > 0 && (
+        <section className="flex items-center gap-3.5 verre-liquide rounded-[26px] p-4">
+          <AnneauLueur ton={point.reste ? "encours" : "ok"} etat={point.reste ? point.part : "ferme"} taille={60} trait={3.6}>
+            {point.reste ? <span className="text-[15px] font-medium tabular-nums leading-none text-foreground">{point.faites}/{point.reste + point.faites}</span> : <Check className="h-6 w-6 text-foreground" />}
+          </AnneauLueur>
+          <div className="min-w-0 flex-1">
+            <p className="text-[20px] font-medium leading-tight tracking-[-0.01em]">{point.reste ? t("{n} à faire", { n: point.reste }) : t("Tout est fait")}</p>
+            <p className="mt-1 text-pretty text-[13px] leading-snug text-muted-foreground">
+              {[
+                point.retard ? t("{n} en retard", { n: point.retard }) : null,
+                point.aujourdhui ? t("{n} pour aujourd'hui", { n: point.aujourdhui }) : null,
+                point.faites ? t(point.faites > 1 ? "{n} faites cette semaine" : "{n} faite cette semaine", { n: point.faites }) : null,
+              ].filter(Boolean)[0] || t("Rien pour aujourd'hui")}
+            </p>
+          </div>
+          {filtres}
+        </section>
+      )}
       <PageHeaderRow>
-        {rows.length > 0 && (
-          <FilterPanel
-            title={t("Filtres")}
-            activeCount={activeCount}
-            groups={filterGroups}
-            onClear={() => {
-              setFilter("encours");
-              setPrio(null);
-            }}
-          />
-        )}
+        {rows.length > 0 && !iosPhone && filtres}
         {!iosPhone && (
           <Tabs
             size="sm"

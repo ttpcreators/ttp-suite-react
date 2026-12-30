@@ -23,12 +23,19 @@ struct Etat: Codable {
         var ton: String
         /// Jour du dernier versement (« AAAA-MM-JJ ») : « Versé hier ».
         var verse: String?
+        /// Créateur : ce qui arrive encore, quand le mois est déjà affiché.
+        var suite: String?
+        /// Créateur : jour prévu du prochain paiement, tant que rien n'est versé ce mois.
+        var echeance: String?
     }
     struct Compteurs: Codable {
         var mails: Int?
         var valider: Int?
         var accords: Int?
         var taches: Int
+        /// Créateur : ses contenus à envoyer, puis ceux validés à publier.
+        var envoyer: Int?
+        var publier: Int?
     }
     struct Mission: Codable, Identifiable {
         var id: String
@@ -37,11 +44,36 @@ struct Etat: Codable {
         /// « AAAA-MM-JJ » ou nil.
         var jour: String?
         var url: String
+        /// Dernière étape faite, de -1 (en signature) à 4 (payé) : `creatorStage`.
+        var etape: Int?
     }
     struct Tache: Codable, Identifiable {
         var id: String
         var texte: String
         var jour: String?
+    }
+
+    /// Ce qui tombe un jour donné, un genre par chose (« call », « publication », « rendu », « tache »).
+    struct Jour: Codable {
+        var jour: String
+        var genres: [String]
+    }
+    /// Fondateurs : le signé du mois face à sa cible. `part` : de 0 à 1 et plus.
+    struct Objectif: Codable {
+        var mois: String
+        var signe: String
+        var cible: String
+        var part: Double
+    }
+    /// Mails partis sur 30 jours et sur 7 jours ; créateur : ceux envoyés pour lui.
+    struct Envoyes: Codable {
+        var mois: Int
+        var semaine: Int
+    }
+    /// La couleur principale choisie dans l'app : accent, texte posé dessus, début et fin du dégradé.
+    struct Couleur: Codable {
+        var clair: [String]
+        var sombre: [String]
     }
 
     var v: Int
@@ -55,6 +87,13 @@ struct Etat: Codable {
     var nbMissions: Int
     var taches: [Tache]
     var nbTaches: Int
+    // Arrivés avec la version 1.1 : absents d'un état écrit par la 1.0.
+    var semaine: [Jour]?
+    var objectif: Objectif?
+    /// Collabs en cours : contrat, brief, contenu, publication, facture.
+    var etapes: [Int]?
+    var envoyes: Envoyes?
+    var couleur: Couleur?
 
     var createur: Bool { role == "createur" }
     var anglais: Bool { lang == "en" }
@@ -64,7 +103,7 @@ struct Etat: Codable {
         return e
     }
 
-    /// Rendez-vous encore à venir à cette heure (gardés un quart d'heure après leur début).
+    /// Rendez-vous de la semaine encore à venir à cette heure (gardés un quart d'heure après leur début).
     func aVenir(_ maintenant: Date) -> [RendezVous] {
         let cal = Calendar.current
         return rdv.filter { r in
@@ -90,6 +129,21 @@ struct Mots {
 
     func heure(_ d: Date) -> String { format(d, "HH:mm") }
 
+    /// « Mercredi », « M », « 30 décembre » : l'en-tête d'une journée, les colonnes d'une semaine.
+    func nomJour(_ d: Date) -> String {
+        let s = format(d, "EEEE")
+        return s.prefix(1).uppercased() + s.dropFirst()
+    }
+    func lettre(_ d: Date) -> String { format(d, "EEEEE").uppercased() }
+    func quantieme(_ d: Date) -> String { format(d, "d") }
+    func mois(_ d: Date) -> String { format(d, "MMMM") }
+
+    /// « 2 923 »
+    func nombre(_ n: Int) -> String { n.formatted(.number.locale(locale)) }
+
+    /// « 3 rendez-vous », « 1 tâche » : le nom au pluriel s'il le faut.
+    func n(_ n: Int, _ un: String, _ des: String) -> String { "\(n)\u{00A0}\(n > 1 ? des : un)" }
+
     /// « Mar. 13 janv. »
     func jourTitre(_ d: Date) -> String {
         let s = format(d, "EEE d MMM")
@@ -101,6 +155,12 @@ struct Mots {
         let p = iso.split(separator: "-").compactMap { Int($0) }
         guard p.count == 3 else { return nil }
         return Calendar.current.date(from: DateComponents(year: p[0], month: p[1], day: p[2]))
+    }
+
+    /// « AAAA-MM-JJ »
+    static func iso(_ d: Date) -> String {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: d)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
     static func jours(de a: Date, a b: Date) -> Int {
@@ -151,12 +211,12 @@ struct Mots {
         }
     }
 
-    /// « Dans 49 min », « Dans 3 h », « Maintenant », « Demain ».
-    func dans(_ r: Etat.RendezVous, _ maintenant: Date) -> String {
+    /// « Dans 49 min », « Dans 3 h », « Maintenant », « Demain ». Sans `compte` : « Aujourd'hui ».
+    func dans(_ r: Etat.RendezVous, _ maintenant: Date, compte: Bool = true) -> String {
         let j = Mots.jours(de: maintenant, a: r.date)
         if j == 1 { return t("Demain", "Tomorrow") }
         if j > 1 { return jourTitre(r.date) }
-        if r.journee { return t("Aujourd'hui", "Today") }
+        if r.journee || !compte { return t("Aujourd'hui", "Today") }
         let min = Int((r.date.timeIntervalSince(maintenant) / 60).rounded(.up))
         if min <= 0 { return t("Maintenant", "Now") }
         if min < 60 { return t("Dans \(min) min", "In \(min) min") }
@@ -180,8 +240,15 @@ extension Etat {
             taches: [
                 .init(id: "a", texte: "Relancer Studio Kali", jour: nil),
                 .init(id: "b", texte: "Préparer le brief Alba", jour: nil),
+                .init(id: "c", texte: "Envoyer le contrat Nordik", jour: nil),
             ],
-            nbTaches: 4
+            nbTaches: 4,
+            semaine: [["call", "call", "tache", "tache"], ["reunion", "tache"], ["shoot", "publication"], ["call"], [], ["voyage"], ["call", "publication", "tache"]].enumerated().map { i, g in
+                .init(jour: Mots.iso(Calendar.current.date(byAdding: .day, value: i, to: maintenant) ?? maintenant), genres: g)
+            },
+            objectif: .init(mois: Mots(anglais: false).mois(maintenant), signe: "12 400 €", cible: "20 000 €", part: 0.62),
+            etapes: [2, 3, 4, 1, 2],
+            envoyes: .init(mois: 214, semaine: 46)
         )
     }
 }

@@ -370,8 +370,8 @@ function AllCreatorsPanel({ entries, onOpen, period, setPeriod }: { entries: Sui
       )}
 
       {rows.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border bg-surface px-4 py-10 text-center text-[13px] text-muted-foreground">
-          {period ? "Aucune mesure sur cette période." : "Aucune mesure pour l'instant."} Enregistre-en une depuis la page Engagement.
+        <div className="rounded-[20px] bg-surface px-6 py-10 text-center">
+          <p className="text-[15px] font-medium text-foreground">{period ? "Aucune mesure sur cette période" : "Aucune mesure"}</p>
           <div><OpenEngagementButton /></div>
         </div>
       ) : (<>
@@ -387,7 +387,7 @@ function AllCreatorsPanel({ entries, onOpen, period, setPeriod }: { entries: Sui
             <div className="min-w-0 flex-1">
               <div className="truncate text-[13px] font-semibold text-foreground">{titleCase(r.creator)}</div>
               <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-muted-foreground">
-                <PlatformIcon platform={r.platform} className="h-3 w-3 shrink-0" /> {PLATFORM_LABELS[r.platform] ?? r.platform}
+                <PlatformIcon platform={r.platform} className="h-3.5 w-3.5 shrink-0" /> {PLATFORM_LABELS[r.platform] ?? r.platform}
                 <span className="text-faint">·</span> {r.followers > 0 ? fmtCompact(r.followers) : "—"} ab.
                 <span className="text-faint">·</span> {r.measures} mes.
                 <span className="text-faint">·</span> record {String(r.bestEr).replace(".", ",")} %

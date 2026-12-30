@@ -6,6 +6,8 @@ import { NotificationPanel, type PanelItem } from "@/components/ui/notification-
 import { notifsAutorisees, usePush } from "@/lib/push";
 import { toast } from "@/components/ui/toast";
 import { viewTitle } from "@/lib/nav";
+import { estMiseEnPageIphone } from "@/lib/appNative";
+import { IosSheet } from "@/components/mobile/ios-sheet";
 import { actorInitials, toggleIds, unreadCount as countUnread, useNotifLocal, writeIds } from "@/lib/notifLocal";
 import type { StatusTone } from "@/lib/statusTone";
 import { syncMailsRead, type MailRef } from "@/lib/mailReadSync";
@@ -43,11 +45,12 @@ export const NOTIF_KINDS: { value: NotifKind; label: string }[] = [
   { value: "bug", label: "Bugs" },
 ];
 
-/** Bouton d'activation des notifications push (par téléphone) — au-dessus de la liste. */
-function PushRow() {
+/** Bouton d'activation des notifications push (par téléphone), au-dessus de la liste. `discret` : rien quand elles marchent déjà. */
+function PushRow({ discret }: { discret?: boolean }) {
   const { state, busy, enable, disable, sendTest } = usePush();
   const [testing, setTesting] = React.useState(false);
-  if (state === "unsupported" || state === "dans-app") return null; // rien à régler ici
+  // Rien à régler ici, ou déjà en marche quand la rangée doit rester discrète.
+  if (state === "unsupported" || state === "dans-app" || (discret && state === "enabled")) return null;
   const runTest = async () => {
     if (testing) return;
     setTesting(true);
@@ -139,7 +142,7 @@ export function Notifications({
   variant = "default",
 }: {
   /** « bar » : simple icône pour la barre de titre du mode iPhone ; « sidebar » : bouton du pied de menu (s'ouvre à droite). */
-  variant?: "default" | "bar" | "sidebar";
+  variant?: VarianteCloche;
   items?: NotificationItem[];
   /** Effacement PERSISTANT (mémorisé côté serveur) — sinon la notif revient au refresh. */
   onDismiss?: (ids: string[]) => void;
@@ -201,12 +204,61 @@ export function Notifications({
     }
   };
 
+  const feuille = variant === "bar" && estMiseEnPageIphone();
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <CadreCloche variant={variant} open={open} onOpenChange={setOpen} aLire={unreadCount} label={unreadCount ? `Notifications, ${unreadCount} non lues` : "Notifications"}>
+      <NotificationPanel
+        items={panelItems}
+        maxHeight={feuille ? "none" : 440}
+        top={<PushRow discret={feuille} />}
+        onOpenItem={(it) => go(it.id)}
+        onAction={(it) => go(it.id)}
+        onReadChange={(it, unread) => mark([it.id], !unread)}
+        onArchiveChange={(it, on) => archive([it.id], on)}
+        onDelete={onDismiss ? (it) => onDismiss([it.id]) : undefined}
+        onMarkAllRead={() => mark(items.map((n) => n.id), true)}
+        onSettings={onOpenPage ? () => {
+          onOpenPage("parametres");
+          setOpen(false);
+        } : undefined}
+      />
+    </CadreCloche>
+  );
+}
+
+export type VarianteCloche = "default" | "bar" | "sidebar";
+
+/** La cloche, son chiffre et ce qu'elle ouvre : une grande feuille dans l'app iPhone, une bulle ailleurs. Agence et créateurs. */
+export function CadreCloche({ variant, open, onOpenChange, aLire, label, children }: {
+  variant: VarianteCloche;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  aLire: number;
+  label: string;
+  children: React.ReactNode;
+}) {
+  if (variant === "bar" && estMiseEnPageIphone()) {
+    return (
+      <>
+        <button type="button" data-haptic="nav" onClick={() => onOpenChange(true)} aria-label={label} className="relative grid h-11 w-11 place-items-center text-foreground">
+          <TtpBell className="h-[23px] w-[23px]" strokeWidth={1.7} />
+          {aLire > 0 && (
+            <span aria-hidden className="absolute -right-1.5 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-badge px-1 text-[12px] font-medium leading-none tabular-nums text-on-badge ring-2 ring-background">
+              {aLire > 9 ? "9+" : aLire}
+            </span>
+          )}
+        </button>
+        {open && <IosSheet onClose={() => onOpenChange(false)} label={label}><div className="bg-panel pt-3">{children}</div></IosSheet>}
+      </>
+    );
+  }
+
+  return (
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label="Notifications"
+          aria-label={label}
           className={variant === "bar"
             ? "relative grid h-11 w-11 place-items-center text-foreground"
             : variant === "sidebar"
@@ -214,9 +266,9 @@ export function Notifications({
               : "relative grid h-10 w-10 place-items-center rounded-full bg-surface text-foreground shadow-sm transition-colors hover:bg-rowhover"}
         >
           <TtpBell className={variant === "bar" ? "h-[22px] w-[22px]" : "h-4 w-4"} strokeWidth={variant === "bar" ? 1.9 : 2} />
-          {unreadCount > 0 && (
+          {aLire > 0 && (
             <span className={(variant === "bar" ? "absolute left-[25px] top-[5px] h-4 min-w-4 !text-[11px]" : variant === "sidebar" ? "absolute -right-0.5 -top-0.5 h-5 min-w-5" : "absolute -right-1 -top-1 h-5 min-w-5") + " grid place-items-center rounded-full bg-badge px-1 text-[12px] font-medium leading-none text-on-badge"}>
-              {unreadCount > 9 ? "9+" : unreadCount}
+              {aLire > 9 ? "9+" : aLire}
             </span>
           )}
         </button>
@@ -227,21 +279,7 @@ export function Notifications({
         align="end"
         sideOffset={variant === "sidebar" ? 14 : 8}
       >
-        <NotificationPanel
-          items={panelItems}
-          maxHeight={440}
-          top={<PushRow />}
-          onOpenItem={(it) => go(it.id)}
-          onAction={(it) => go(it.id)}
-          onReadChange={(it, unread) => mark([it.id], !unread)}
-          onArchiveChange={(it, on) => archive([it.id], on)}
-          onDelete={onDismiss ? (it) => onDismiss([it.id]) : undefined}
-          onMarkAllRead={() => mark(items.map((n) => n.id), true)}
-          onSettings={onOpenPage ? () => {
-            onOpenPage("parametres");
-            setOpen(false);
-          } : undefined}
-        />
+        {children}
       </PopoverContent>
     </Popover>
   );

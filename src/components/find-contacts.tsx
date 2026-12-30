@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { useEffect, useMemo, useState } from "react";
 import { Check, Plus, Search, UserPlus, X } from "@/components/icons";
 import { Spin } from "@/components/ui/loader";
@@ -294,14 +295,14 @@ export function FindContactsDialog({ initialCompany = "", knownEmails, knownPeop
           </div>
           {tab === "history" ? (
             history.length === 0 ? (
-              <p className="py-10 text-center text-[13px] text-muted-foreground">Les personnes trouvées s'afficheront ici, pour les retrouver sans repayer la recherche.</p>
+              <EmptyState bare icon={Search} title="Aucune recherche" text="Les personnes trouvées restent ici, sans repayer." />
             ) : (
               <div className="flex flex-col gap-2">
                 <div className="flex items-center gap-2 rounded-[16px] bg-surface px-3 shadow-sm shadow-black/[0.03]">
                   <Search className="h-3.5 w-3.5 text-faint" />
                   <input value={histQ} onChange={(e) => setHistQ(e.target.value)} placeholder="Chercher dans l'historique (nom, marque, poste)" aria-label="Chercher dans l'historique" className="h-9 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-faint max-md:text-[16px]" />
                 </div>
-                {histShown.length ? histShown.slice(0, 200).map((x) => card(x, x.at)) : <p className="py-6 text-center text-[13px] text-muted-foreground">Rien ne correspond.</p>}
+                {histShown.length ? histShown.slice(0, 200).map((x) => card(x, x.at)) : <EmptyState bare icon={Search} title="Rien ne correspond" />}
               </div>
             )
           ) : busy && !res ? (

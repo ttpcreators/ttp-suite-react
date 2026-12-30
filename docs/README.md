@@ -20,6 +20,7 @@
 | [`app-iphone.md`](app-iphone.md) | App iPhone (Capacitor) : comment elle marche, la lancer, ce qui manque, design validé des notifications et des widgets, étapes vers TestFlight |
 | [`app-store-fiche.md`](app-store-fiche.md) | Textes, confidentialité et notes de vérification de la fiche App Store. |
 | [`compta-micro.md`](compta-micro.md) | Règles de la page Compta (micro-entreprise : cotisations, TVA, compte pro) et leurs sources |
+| [`connecter-muse.md`](connecter-muse.md) | Brancher Muse (l'agent de Meta) à côté d'Alfred : la clé, ses droits, ce qui n'est pas sûr |
 | [`meta-app-review.md`](meta-app-review.md) | Validation Meta (lecture des DM Instagram) |
 | [`ALIAS-GOOGLE.md`](ALIAS-GOOGLE.md) | Créer les alias mail depuis l'app (Alfred, `creer_espace_createur`) : le réglage Google à faire une seule fois, ce qu'il ouvre, comment l'arrêter |
 | [`INSTAGRAM-CONNEXION.md`](INSTAGRAM-CONNEXION.md) | « Connecter mon Instagram » : parcours, causes d'échec relevées, checklist des réglages Meta (mode, testeurs, configuration, accès avancé, examen) |

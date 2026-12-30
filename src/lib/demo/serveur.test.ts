@@ -53,7 +53,7 @@ describe("démonstration : données inventées", () => {
   it("une publication à venir, pour l'écran verrouillé", () => {
     const { tables } = donneesDemo("creator", jour);
     const missions = buildMissions(tables.collabs as never, tables.briefs as never);
-    const e = etatCreateur({ lang: "fr", missions, todos: [], events: [], gains: null, now: jour, t: (s) => s });
+    const e = etatCreateur({ lang: "fr", missions, todos: [], events: [], gains: null, mails: null, couleur: "", now: jour, t: (s) => s });
     expect(e.publier?.jour).toBe("2027-01-02");
   });
   it("aucune adresse ni aucun compte réel", () => {

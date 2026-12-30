@@ -9,12 +9,11 @@ import {
 import { InstagramIcon } from "@/components/ui/canal-icons";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { iconeChamp, type NomIconeChamp } from "@/lib/iconeChamp";
-import { cn } from "@/lib/utils";
 
 type Dessin = ComponentType<{ className?: string }>;
 
-const TikTok: Dessin = ({ className }) => <PlatformIcon platform="tiktok" className={cn("text-foreground", className)} />;
-const YouTube: Dessin = ({ className }) => <PlatformIcon platform="youtube" className={cn("text-[#ff0000]", className)} />;
+const TikTok: Dessin = ({ className }) => <PlatformIcon platform="tiktok" className={className} />;
+const YouTube: Dessin = ({ className }) => <PlatformIcon platform="youtube" className={className} />;
 
 const DESSINS: Record<NomIconeChamp, Dessin> = {
   Instagram: InstagramIcon, TikTok, YouTube,

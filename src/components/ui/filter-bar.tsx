@@ -32,7 +32,7 @@ export function FilterBar({
       {/* Mobile : sélecteur compact */}
       <div className={cn("md:hidden", className)}>
         <Select value={value} onValueChange={onChange}>
-          <SelectTrigger className="h-9 w-full rounded-full bg-surface" placeholder={placeholder} />
+          <SelectTrigger className="h-9 w-full rounded-full bg-surface iphone:h-11 iphone:px-4 iphone:text-[15px]!" placeholder={placeholder} />
           <SelectContent>
             {options.map((o, i) => (
               <SelectItem key={o.value} index={i} value={o.value}>

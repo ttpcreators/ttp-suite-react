@@ -6,7 +6,8 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { lireConnexionsClaude } from "@/lib/connexionsClaudeDb";
-import { TONE_SOFT } from "@/lib/statusTone";
+import { secondAgent } from "../../supabase/functions/_shared/connexionsClaude.ts";
+import { TONE_PILL } from "@/lib/statusTone";
 import { cn } from "@/lib/utils";
 import { semaine, type Appel, type Semaine } from "../../supabase/functions/_shared/qualiteAgent.ts";
 import { permisParFamille, PERMIS, type Proposition } from "../../supabase/functions/_shared/permis.ts";
@@ -26,7 +27,7 @@ export function FiabiliteAlfred() {
     (async () => {
       const lc = await lireConnexionsClaude();
       if (lc.etat !== "ok") return vivant && setE({ etat: "erreur", message: lc.etat === "sql" ? "Mise à jour de la base en attente." : lc.message });
-      const ids = lc.liste.filter((c) => c.agent && !c.coupeeLe).map((c) => c.id);
+      const ids = lc.liste.filter((c) => c.agent && !c.coupeeLe && !secondAgent(c)).map((c) => c.id);
       if (!ids.length) return vivant && setE({ etat: "vide" });
       const maintenant = Date.now();
       const d14 = new Date(maintenant - 14 * 86400000).toISOString();
@@ -91,7 +92,7 @@ export function FiabiliteAlfred() {
                 <span>{f.famille}</span>
                 <span className="flex items-center gap-2 tabular-nums">
                   {f.envoyees} validée(s) · {f.ecartees} écartée(s)
-                  {f.permis && <span className={cn("rounded-[6px] px-2 py-0.5 text-[12px]", TONE_SOFT.ok)}>Permis</span>}
+                  {f.permis && <span className={cn("rounded-[6px] px-2 py-0.5 text-[12px]", TONE_PILL.ok)}>Permis</span>}
                 </span>
               </li>
             ))}

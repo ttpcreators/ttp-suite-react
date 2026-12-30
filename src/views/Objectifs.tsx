@@ -26,7 +26,7 @@ import {
   trendBars,
   type ObjectiveStatus,
 } from "@/lib/objectivesTrend";
-import { cn } from "@/lib/utils";
+import { AnneauLueur } from "@/components/ui/anneau-lueur";
 import ObjectivesTrend from "./charts/ObjectivesTrend";
 import { MondayBoard } from "@/components/monday-board";
 import { PointLundi } from "@/components/point-lundi";
@@ -193,29 +193,12 @@ const STATUS_PILL: Record<ObjectiveStatus, { tone: StatusTone; label: string }> 
   missed: { tone: "wait", label: "Non atteint" },
 };
 
-/** Anneau de progression (jetons : piste `text-field`, arc `text-primary` ou `text-ok` si atteint). */
+/** Anneau d'un objectif : il se remplit, puis se referme en vert quand c'est atteint. */
 function ProgressRing({ pct, reached }: { pct: number; reached: boolean }) {
-  const r = 24;
-  const c = 2 * Math.PI * r;
   return (
-    <span className="relative grid h-[56px] w-[56px] shrink-0 place-items-center" aria-hidden>
-      <svg viewBox="0 0 56 56" className="absolute inset-0 -rotate-90">
-        <circle cx="28" cy="28" r={r} fill="none" strokeWidth="5" stroke="currentColor" className="text-field" />
-        <circle
-          cx="28"
-          cy="28"
-          r={r}
-          fill="none"
-          strokeWidth="5"
-          strokeLinecap="round"
-          stroke="currentColor"
-          strokeDasharray={c}
-          strokeDashoffset={c * (1 - pct / 100)}
-          className={cn("transition-[stroke-dashoffset] duration-500 ease-out", reached ? "text-ok" : "text-primary")}
-        />
-      </svg>
-      <span className="text-[11px] font-semibold tabular-nums text-foreground">{pct}&nbsp;%</span>
-    </span>
+    <AnneauLueur ton={reached ? "ok" : "encours"} etat={reached ? "ferme" : pct / 100} taille={56} trait={3.4}>
+      <span className="text-[12px] font-semibold tabular-nums text-foreground">{pct}&nbsp;%</span>
+    </AnneauLueur>
   );
 }
 
