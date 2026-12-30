@@ -1266,14 +1266,15 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
           ]}
         />
       )}
-      {/* Démarchage de l'agence : une ligne compacte, un tap filtre ces échanges */}
+      {/* Démarchage de l'agence : une ligne compacte, un tap filtre ces échanges. « Dans ta boîte » : la
+          carte de l'accueil compte tous les mails de l'agence, pas seulement ceux qu'il voit ici. */}
       {pitch.pitched > 0 && !sentView && (
         <button type="button" onClick={() => { setUnreadOnly(null); setFilter(filter === "demarchage" ? "tous" : "demarchage"); }} aria-pressed={filter === "demarchage"}
           className={cn("mt-2 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[12px] transition-colors",
             filter === "demarchage" ? "bg-primary text-primary-foreground" : "bg-primary/[0.07] text-foreground hover:bg-primary/[0.12]")}>
           <Megaphone className={cn("h-4 w-4 shrink-0", filter === "demarchage" ? "" : "text-primary")} />
           <span className="min-w-0 flex-1">
-            {t(pitch.pitched > 1 ? "Ton agence a démarché {n} marques ce mois-ci" : "Ton agence a démarché {n} marque ce mois-ci", { n: pitch.pitched })}
+            {t(pitch.pitched > 1 ? "Dans ta boîte : {n} marques démarchées ce mois-ci" : "Dans ta boîte : {n} marque démarchée ce mois-ci", { n: pitch.pitched })}
             {pitch.replied > 0 && <span className={filter === "demarchage" ? "opacity-80" : "text-muted-foreground"}>{t(pitch.replied > 1 ? " · {n} ont répondu" : " · {n} a répondu", { n: pitch.replied })}</span>}
           </span>
           <span className="shrink-0 font-semibold">{filter === "demarchage" ? t("Tout voir") : t("Voir")}</span>
@@ -1346,7 +1347,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
             <Megaphone className={cn("h-4 w-4 shrink-0", filter === "demarchage" ? "" : "text-primary")} />
             <span className="min-w-0 flex-1">
               {mode === "creator"
-                ? t(pitch.pitched > 1 ? "L'agence a démarché {n} marques pour toi ce mois-ci" : "L'agence a démarché {n} marque pour toi ce mois-ci", { n: pitch.pitched })
+                ? t(pitch.pitched > 1 ? "Dans ta boîte : {n} marques démarchées ce mois-ci" : "Dans ta boîte : {n} marque démarchée ce mois-ci", { n: pitch.pitched })
                 : t(pitch.pitched > 1 ? "{n} marques démarchées ce mois-ci" : "{n} marque démarchée ce mois-ci", { n: pitch.pitched })}
               {pitch.replied > 0 && <span className={filter === "demarchage" ? "opacity-80" : "text-muted-foreground"}>{t(pitch.replied > 1 ? " · {n} ont répondu" : " · {n} a répondu", { n: pitch.replied })}</span>}
             </span>

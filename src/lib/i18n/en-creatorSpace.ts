@@ -71,6 +71,16 @@ export const EN_CREATORSPACE: Record<string, string> = {
   // ── Carte du vendredi « Ce que l'agence a fait pour toi » (src/components/carte-vendredi.tsx) :
   //    les lignes viennent du serveur, leurs traductions de _shared/carteVendredi.ts.
   ...CARTE_EN,
+  // Carte « Mails envoyés pour toi » (src/components/mails-pour-toi.tsx).
+  "Mails envoyés pour toi": "Emails sent for you",
+  "Les mails de ton agence aux marques à ton sujet, relances comprises.": "Your agency's emails to brands about you, follow-ups included.",
+  "Un trait, un mail. Les plus vifs ont moins de 7 jours.": "One line, one email. The brightest are less than 7 days old.",
+  "30 jours": "30 days",
+  "{n} ces 7 derniers jours": "{n} in the last 7 days",
+  "{n} marque contactée.": "{n} brand contacted.",
+  "{n} marques contactées.": "{n} brands contacted.",
+  "{n} a répondu.": "{n} replied.",
+  "{n} ont répondu.": "{n} replied.",
   "Du {du} au {au}": "From {du} to {au}",
   "Collab": "Collab",
   "Document": "Document",

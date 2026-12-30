@@ -33,6 +33,7 @@ import { notifyAgency, notifyAgencyChange, notifyCreator, usePush } from "@/lib/
 import { PushCard } from "@/components/ui/push-card";
 import { MailDuSoir, RappelsMatin } from "@/components/rappels-matin";
 import { CarteVendredi } from "@/components/carte-vendredi";
+import { CarteMailsPourToi } from "@/components/mails-pour-toi";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { dbInsert, dbUpdate, dbDelete, nextOrder } from "@/lib/db";
 import { writeTodoStatus } from "@/lib/todoStatus";
@@ -108,6 +109,7 @@ import { CreatorToday } from "@/components/CreatorToday";
 import { CochonTirelire } from "@/components/cochon-tirelire";
 import { CarteArgent, CarteEtape, GraphiqueMois, LigneCollab, LigneJour, LigneVersement, ListeIphone, MontantGeant, TuileAccueil } from "@/components/createur-iphone";
 import { attenteGains, jourProche, parJour, phraseCollab, rdvRestants } from "@/lib/creatorIphone";
+import { lireMailsPourToi, type MailsPourToi } from "@/lib/mailsPourToi";
 import { brandInitials } from "@/lib/mailAvatar";
 import { serieMois } from "@/lib/serieMois";
 import { LigneAccueil, ListeAccueil, PhraseAccueil, ProchaineEtape } from "@/components/creator-accueil";
@@ -870,6 +872,8 @@ export function CreatorSpace({
   // Futures collabs qui la concernent (fonction SQL creator_discussions : marque, livrables,
   // étape, date ; jamais les montants, le contact ni les notes). Avant le SQL : liste vide.
   const [discussions, setDiscussions] = useState<CreatorDiscussion[] | null>(null);
+  // Mails envoyés pour lui (fonction SQL creator_mails_envoyes : des nombres). Avant le SQL : pas de carte.
+  const [mailsPourToi, setMailsPourToi] = useState<MailsPourToi | null>(null);
   const [events, setEvents] = useState<Ev[]>([]);
   // Ses fins de contrat et ses exclusivités confirmées (fonction creator_echeances : le blob
   // agence n'est pas lisible par le créateur). Fonction absente ou erreur : rien.
@@ -1028,6 +1032,9 @@ export function CreatorSpace({
     void supabase.rpc("creator_discussions", { p_creator: name }).then(({ data, error }) => {
       if (!alive) return;
       setDiscussions(error ? [] : sortDiscussions((data as CreatorDiscussion[]) ?? []));
+    });
+    void supabase.rpc("creator_mails_envoyes", { p_creator: name }).then(({ data, error }) => {
+      if (alive) setMailsPourToi(error ? null : lireMailsPourToi(data));
     });
     // Rendez-vous internes (case `interne`, ou recopiés d'une tâche « Tâche : … ») : cachés.
     const EV_COLS = "id,date,day,time,title,type,who,description";
@@ -3058,6 +3065,7 @@ export function CreatorSpace({
     if (e.id === "mediakit") return { etape: e, titre: t("Ton media kit"), detail: e.etat === "fait" ? t("En ligne") : mkLive === null ? undefined : t("Ton agence le prépare"), ...(e.etat === "fait" ? { verbe: t("Voir"), onClick: () => setTab("mediakit") } : {}) };
     return { etape: e, titre: t("Ta première collab"), detail: t("Elle s'affichera ici") };
   };
+  const carteMails = mailsPourToi && <CarteMailsPourToi mails={mailsPourToi} natif={estMiseEnPageIphone()} />;
   const carteNouvelles = !preview && <CarteNouvelles titre={t("Où en es-tu ?")} dernier={mesNouvelles[0] ?? null} onChoisir={(etat) => setNouvelle({ etat })} />;
   const carteDuHaut = (): ComponentProps<typeof ProchaineEtape> | null => {
     if (!carteHaut) return null;
@@ -3581,6 +3589,7 @@ export function CreatorSpace({
                     {suiteDepart.slice(0, 4).map((x) => <LigneAccueil key={x.id} {...ligneAFaire(x)} />)}
                   </ListeAccueil>
                 )}
+                {carteMails}
                 <CarteVendredi creator={name} />
                 <div className="flex min-w-0 flex-col gap-7 lg:hidden">
                   {suiteDepart.length === 0 && blocRdvVide}
@@ -3636,6 +3645,7 @@ export function CreatorSpace({
                         onOpen={() => setTab("gains")}
                       />
                     )}
+                    {carteMails}
                     {joursApp.map((g, i) => (
                       <ListeIphone
                         key={g.quand}
@@ -3660,6 +3670,7 @@ export function CreatorSpace({
                         {aFaire.slice(1, 5).map((x) => <LigneAccueil key={x.id} {...ligneAFaire(x)} />)}
                       </ListeAccueil>
                     )}
+                    {carteMails && <div className="lg:hidden">{carteMails}</div>}
                     {carteNouvelles}
                   </>
                 )}
@@ -3743,6 +3754,7 @@ export function CreatorSpace({
                   })}
                   {!natif && <LigneAccueil titre={t("Déjà versé")} detail={net.last ? lastPayoutText(net.last) : t("Pas encore de versement.")} montant={formatEuro(net.paid)} onClick={() => setTab("gains")} />}
                 </ListeAccueil>}
+                {!natif && carteMails && <div className="hidden lg:block">{carteMails}</div>}
                 {aFaire[0] && blocDiscussions(false)}
               </div>
             </div>
