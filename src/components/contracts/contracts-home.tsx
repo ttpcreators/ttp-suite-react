@@ -3,7 +3,7 @@ import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, Eye, FileDown, FileSignature, FileText, ListFilter, PenLine, Search, Send, Trash2, Upload, UserRound, X } from "@/components/icons";
+import { Check, Eye, FileDown, FileSignature, FileText, ListFilter, PenLine, Search, Send, Trash2, Upload, UserRound, X } from "@/components/icons";
 import { cn, titleCase } from "@/lib/utils";
 import { fmtAgoSince, fmtDay } from "@/lib/dates";
 import { ETAPES, ETAPE_META, type EtapeContrat } from "@/lib/contratCircuit";
@@ -23,6 +23,7 @@ import { PageHeaderRow } from "@/components/ui/page-header";
 import { ACoteDesOnglets } from "@/components/ui/folder-tabs";
 import { useIsPhone } from "@/lib/iosUi";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
+import { StatusPill } from "@/components/ui/status-pill";
 import { MotionTabs, MotionTabsList, MotionTabsTrigger } from "@/components/ui/motion-tabs";
 import { PhoneDropdown } from "@/components/ui/phone-dropdown";
 import { IosActionSheet, Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
@@ -448,7 +449,7 @@ function Cell({ label, children, className }: { label: string; children: ReactNo
   );
 }
 
-/** Statut cliquable : pastille de couleur + libellé, petit menu pour le changer. */
+/** Statut cliquable : la même pastille que les factures, petit menu pour le changer. */
 function StatusButton({ value, depuis = 0, onChange }: { value: EtapeContrat; /** Envoyé depuis (heure) : « 3 j » à côté du statut. */ depuis?: number; onChange: (s: EtapeContrat) => void }) {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -469,11 +470,11 @@ function StatusButton({ value, depuis = 0, onChange }: { value: EtapeContrat; /*
         aria-expanded={!!rect}
         title="Changer le statut"
         onClick={() => setRect(rect ? null : (btn.current?.getBoundingClientRect() ?? null))}
-        className={cn("-mx-1.5 flex max-w-full items-center gap-2 rounded-md px-1.5 py-0.5 text-[13px] text-foreground transition-colors hover:bg-rowhover")}
+        aria-label={`Statut : ${[meta.label, attente].filter(Boolean).join(", ")}. Changer`}
+        className="flex max-w-full items-center gap-1.5 rounded-full transition-opacity hover:opacity-80"
       >
-        <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", meta.dot)} />
-        <span className="truncate">{[meta.label, attente].filter(Boolean).join(" · ")}</span>
-        <ChevronDown className="h-3 w-3 shrink-0 opacity-60" />
+        <StatusPill tone={meta.tone}>{meta.label}</StatusPill>
+        {attente && <span className="truncate text-[12px] tabular-nums text-muted-foreground">{attente}</span>}
       </button>
       {rect && ios && (
         <span className="contents" onClick={(e) => e.stopPropagation()}>
